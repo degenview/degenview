@@ -9,15 +9,12 @@ fn rect() -> Rect {
 
 #[test]
 fn hex_parses_the_forms_people_type() {
-    let color = |r, g, b| Some(Color32::from_rgb(r, g, b));
+    let color = |r, g, b| Some([r, g, b, 255]);
     assert_eq!(parse_hex("#FF8000", false), color(255, 128, 0));
     assert_eq!(parse_hex("ff8000", false), color(255, 128, 0));
     assert_eq!(parse_hex("  #0a0b0c ", true), color(10, 11, 12));
     assert_eq!(parse_hex("#f80", false), color(255, 136, 0));
-    assert_eq!(
-        parse_hex("#11223344", true),
-        Some(Color32::from_rgba_unmultiplied(0x11, 0x22, 0x33, 0x44))
-    );
+    assert_eq!(parse_hex("#11223344", true), Some([0x11, 0x22, 0x33, 0x44]));
 }
 
 #[test]
@@ -42,20 +39,16 @@ fn hex_rejects_what_is_not_a_colour() {
 
 #[test]
 fn hex_formats_and_round_trips() {
-    assert_eq!(format_hex(Color32::from_rgb(255, 128, 0), true), "#FF8000");
-    assert_eq!(format_hex(Color32::from_rgb(1, 2, 3), false), "#010203");
-    let translucent = Color32::from_rgba_unmultiplied(255, 0, 0, 128);
+    assert_eq!(format_hex([255, 128, 0, 255], true), "#FF8000");
+    assert_eq!(format_hex([1, 2, 3, 255], false), "#010203");
+    let translucent = [255, 0, 0, 128];
     assert_eq!(format_hex(translucent, true), "#FF000080");
     assert_eq!(
         format_hex(translucent, false),
         "#FF0000",
         "opacity is not shown when not offered"
     );
-    for color in [
-        Color32::from_rgb(0, 0, 0),
-        Color32::from_rgb(255, 255, 255),
-        Color32::from_rgba_unmultiplied(12, 34, 56, 78),
-    ] {
+    for color in [[0, 0, 0, 255], [255, 255, 255, 255], [12, 34, 56, 78]] {
         assert_eq!(parse_hex(&format_hex(color, true), true), Some(color));
     }
 }
@@ -128,6 +121,11 @@ fn recents_put_the_newest_first_without_repeats_up_to_a_limit() {
     recents.push([5, 0, 0, 128]);
     assert_eq!(recents.0[0], [5, 0, 0, 128]);
     assert!(recents.0.contains(&[5, 0, 0, 255]));
+    // An invisible colour is not one to pick again, whatever it would show at more opacity.
+    let before = recents.0.clone();
+    recents.push([9, 0, 0, 0]);
+    recents.push([0, 9, 0, 0]);
+    assert_eq!(recents.0, before);
 }
 
 #[test]
@@ -147,13 +145,13 @@ const ORIGIN: Pos2 = pos2(20.0, 20.0);
 
 struct Harness {
     ctx: egui::Context,
-    color: Color32,
+    color: [u8; 4],
     alpha: Alpha,
     time: f64,
 }
 
 impl Harness {
-    fn new(color: Color32, alpha: Alpha) -> Self {
+    fn new(color: [u8; 4], alpha: Alpha) -> Self {
         Self {
             ctx: egui::Context::default(),
             color,
@@ -211,11 +209,11 @@ impl Harness {
 fn the_picker_draws_with_and_without_opacity_and_with_every_kind_of_colour() {
     for alpha in [Alpha::Opaque, Alpha::OnlyBlend] {
         for color in [
-            Color32::BLACK,
-            Color32::WHITE,
-            Color32::from_rgb(10, 200, 90),
-            Color32::from_rgba_unmultiplied(200, 30, 30, 90),
-            Color32::TRANSPARENT,
+            [0, 0, 0, 255],
+            [255; 4],
+            [10, 200, 90, 255],
+            [200, 30, 30, 90],
+            [0; 4],
         ] {
             let mut harness = Harness::new(color, alpha);
             harness.settle();
@@ -231,18 +229,18 @@ fn the_picker_draws_with_and_without_opacity_and_with_every_kind_of_colour() {
 
 #[test]
 fn clicking_the_square_picks_saturation_and_brightness() {
-    let mut harness = Harness::new(Color32::from_rgb(255, 0, 0), Alpha::Opaque);
+    let mut harness = Harness::new([255, 0, 0, 255], Alpha::Opaque);
     harness.settle();
     let square = harness.layout().square;
     // The top-right corner is the fully saturated, fully bright hue: red stays red.
     harness.click(square.right_top() - vec2(0.001, -0.001));
-    assert_eq!(harness.color, Color32::from_rgb(255, 0, 0));
+    assert_eq!(harness.color, [255, 0, 0, 255]);
     // The bottom is black whatever the hue.
     assert!(harness.click(square.center_bottom() - vec2(0.0, 0.001)));
-    assert_eq!(harness.color, Color32::BLACK);
+    assert_eq!(harness.color, [0, 0, 0, 255]);
     // Halfway across the top is white mixed halfway with the hue.
     harness.click(square.center_top() + vec2(0.0, 0.001));
-    let [r, g, b, a] = harness.color.to_srgba_unmultiplied();
+    let [r, g, b, a] = harness.color;
     assert_eq!((r, a), (255, 255));
     assert!(
         (120..=135).contains(&g) && (120..=135).contains(&b),
@@ -252,90 +250,84 @@ fn clicking_the_square_picks_saturation_and_brightness() {
 
 #[test]
 fn the_hue_survives_a_trip_through_black() {
-    let mut harness = Harness::new(Color32::from_rgb(0, 0, 255), Alpha::Opaque);
+    let mut harness = Harness::new([0, 0, 255, 255], Alpha::Opaque);
     harness.settle();
     let square = harness.layout().square;
     harness.click(square.center_bottom() - vec2(0.0, 0.001));
-    assert_eq!(harness.color, Color32::BLACK);
+    assert_eq!(harness.color, [0, 0, 0, 255]);
     harness.settle();
     // Back up to full brightness and saturation: the blue it came from, not a default red.
     harness.click(square.right_top() - vec2(0.001, -0.001));
-    assert_eq!(harness.color, Color32::from_rgb(0, 0, 255));
+    assert_eq!(harness.color, [0, 0, 255, 255]);
 }
 
 #[test]
 fn the_hue_slider_changes_only_the_hue() {
-    let mut harness = Harness::new(Color32::from_rgb(255, 0, 0), Alpha::Opaque);
+    let mut harness = Harness::new([255, 0, 0, 255], Alpha::Opaque);
     harness.settle();
     let hue = harness.layout().hue;
     harness.click(pos2(hue.left() + hue.width() / 3.0, hue.center().y));
-    let [r, g, b, _] = harness.color.to_srgba_unmultiplied();
+    let [r, g, b, _] = harness.color;
     assert!(r <= 3 && g >= 253 && b <= 3, "green: {r} {g} {b}");
 }
 
 #[test]
 fn the_opacity_slider_sets_the_alpha_and_keeps_the_colour() {
-    let mut harness = Harness::new(Color32::from_rgb(10, 200, 90), Alpha::OnlyBlend);
+    let mut harness = Harness::new([10, 200, 90, 255], Alpha::OnlyBlend);
     harness.settle();
     let opacity = harness.layout().opacity.expect("an opacity slider");
     harness.click(pos2(opacity.center().x, opacity.center().y));
-    let [r, g, b, a] = harness.color.to_srgba_unmultiplied();
+    let [r, g, b, a] = harness.color;
     assert!((120..=135).contains(&a), "{a}");
     assert!(
         r.abs_diff(10) <= 2 && g.abs_diff(200) <= 2 && b.abs_diff(90) <= 2,
         "{r} {g} {b}"
     );
     harness.click(pos2(opacity.right() - 0.001, opacity.center().y));
-    assert_eq!(harness.color.a(), 255);
+    assert_eq!(harness.color[3], 255);
 }
 
 #[test]
 fn without_opacity_the_colour_is_made_opaque_the_moment_it_is_edited() {
-    let mut harness = Harness::new(
-        Color32::from_rgba_unmultiplied(40, 80, 120, 100),
-        Alpha::Opaque,
-    );
+    let mut harness = Harness::new([40, 80, 120, 100], Alpha::Opaque);
     assert!(harness.layout().opacity.is_none());
     harness.settle();
-    assert_eq!(harness.color.a(), 100, "looking is not editing");
+    assert_eq!(harness.color[3], 100, "looking is not editing");
     let square = harness.layout().square;
     harness.click(square.center());
-    assert_eq!(harness.color.a(), 255);
+    assert_eq!(harness.color[3], 255);
 }
 
 #[test]
 fn a_system_swatch_sets_its_colour_and_keeps_the_opacity() {
-    let mut harness = Harness::new(
-        Color32::from_rgba_unmultiplied(1, 2, 3, 128),
-        Alpha::OnlyBlend,
-    );
+    let mut harness = Harness::new([1, 2, 3, 128], Alpha::OnlyBlend);
     harness.settle();
     let swatches = harness.layout().swatches;
     harness.click(Layout::swatch(swatches, 7).center());
-    let [r, g, b, a] = harness.color.to_srgba_unmultiplied();
+    let [r, g, b, a] = harness.color;
     assert_eq!([r, g, b], SYSTEM_SWATCHES[7]);
     assert!((126..=130).contains(&a), "{a}");
-    let mut opaque = Harness::new(Color32::from_rgb(1, 2, 3), Alpha::Opaque);
+    let mut opaque = Harness::new([1, 2, 3, 255], Alpha::Opaque);
     opaque.settle();
     opaque.click(Layout::swatch(opaque.layout().swatches, 0).center());
     let [r, g, b] = SYSTEM_SWATCHES[0];
-    assert_eq!(opaque.color, Color32::from_rgb(r, g, b));
+    assert_eq!(opaque.color, [r, g, b, 255]);
 }
 
 #[test]
 fn a_picked_colour_shows_up_in_the_recents_and_can_be_picked_again() {
-    let mut harness = Harness::new(Color32::from_rgb(1, 2, 3), Alpha::Opaque);
+    let mut harness = Harness::new([1, 2, 3, 255], Alpha::Opaque);
     harness.settle();
     let swatches = harness.layout().swatches;
     harness.click(Layout::swatch(swatches, 3).center());
     let [r, g, b] = SYSTEM_SWATCHES[3];
-    let picked = Color32::from_rgb(r, g, b);
+    let picked = [r, g, b, 255];
     harness.settle();
     let recents: Recents = harness
         .ctx
         .data_mut(|data| data.get_persisted(recents_id()))
         .expect("remembered");
-    assert_eq!(recents.0[0], picked.to_srgba_unmultiplied());
+    assert_eq!(recents.0[0], picked);
     // Another colour, then the first from the Recent row.
     harness.click(Layout::swatch(swatches, 9).center());
     harness.settle();
@@ -346,7 +338,7 @@ fn a_picked_colour_shows_up_in_the_recents_and_can_be_picked_again() {
 
 #[test]
 fn typing_a_hex_colour_and_pressing_return_sets_it() {
-    let mut harness = Harness::new(Color32::from_rgb(1, 2, 3), Alpha::Opaque);
+    let mut harness = Harness::new([1, 2, 3, 255], Alpha::Opaque);
     harness.settle();
     let fields = harness.layout().fields;
     let field = pos2(fields.left() + PREVIEW + 8.0 + 30.0, fields.center().y);
@@ -367,12 +359,12 @@ fn typing_a_hex_colour_and_pressing_return_sets_it() {
         modifiers: Modifiers::NONE,
     }]);
     harness.settle();
-    assert_eq!(harness.color, Color32::from_rgb(0, 255, 127));
+    assert_eq!(harness.color, [0, 255, 127, 255]);
 }
 
 #[test]
 fn a_bad_hex_leaves_the_colour_alone() {
-    let mut harness = Harness::new(Color32::from_rgb(1, 2, 3), Alpha::Opaque);
+    let mut harness = Harness::new([1, 2, 3, 255], Alpha::Opaque);
     harness.settle();
     let fields = harness.layout().fields;
     harness.click(pos2(
@@ -395,7 +387,7 @@ fn a_bad_hex_leaves_the_colour_alone() {
         modifiers: Modifiers::NONE,
     }]);
     harness.settle();
-    assert_eq!(harness.color, Color32::from_rgb(1, 2, 3));
+    assert_eq!(harness.color, [1, 2, 3, 255]);
 }
 
 #[test]
@@ -629,14 +621,14 @@ fn a_text_field_hands_back_only_a_kept_change() {
 /// The picker in its popover, as a colour swatch opens it.
 struct InPopover {
     ctx: egui::Context,
-    color: Color32,
+    color: [u8; 4],
     /// Where the picker starts, and the id it is drawn under.
     origin: Pos2,
     hex: Id,
 }
 
 impl InPopover {
-    fn new(color: Color32) -> Self {
+    fn new(color: [u8; 4]) -> Self {
         let mut picker = Self {
             ctx: egui::Context::default(),
             color,
@@ -693,12 +685,12 @@ impl InPopover {
 #[test]
 fn escape_in_the_hex_field_leaves_the_field_before_the_popover() {
     use crate::ui::kit::focus::testing::key;
-    let mut picker = InPopover::new(Color32::from_rgb(255, 0, 0));
+    let mut picker = InPopover::new([255, 0, 0, 255]);
     picker.type_hex(Some("#00FF00"));
     let escape = || vec![key(egui::Key::Escape, Modifiers::NONE)];
     assert!(!picker.frame(escape()), "the popover stays");
     assert!(!picker.frame(Vec::new()));
-    assert_eq!(picker.color, Color32::from_rgb(255, 0, 0));
+    assert_eq!(picker.color, [255, 0, 0, 255]);
     assert!(picker.frame(escape()), "the next Esc closes it");
 }
 
@@ -739,7 +731,7 @@ fn the_pickers_gradients_stand_on_whole_pixels_wherever_it_opens() {
                 UiBuilder::new()
                     .max_rect(Rect::from_min_size(pos2(10.3, 20.5), vec2(320.0, 600.0))),
                 |ui| {
-                    let mut color = Color32::from_rgba_unmultiplied(200, 40, 40, 90);
+                    let mut color = [200, 40, 40, 90];
                     show(ui, &mut color, Alpha::OnlyBlend);
                 },
             );
@@ -765,4 +757,112 @@ fn the_pickers_gradients_stand_on_whole_pixels_wherever_it_opens() {
         }
         assert!(meshes > 0, "the picker drew no gradient");
     }
+}
+
+// MARK: Opacity never touches the colour
+
+fn settled(color: [u8; 4]) -> Harness {
+    let mut harness = Harness::new(color, Alpha::OnlyBlend);
+    harness.settle();
+    harness
+}
+
+fn along(rect: Rect, share: f32) -> Pos2 {
+    // Just inside the right end, so that the whole share is still on the slider.
+    pos2(rect.left() + (rect.width() - 0.01) * share, rect.center().y)
+}
+
+#[test]
+fn every_opacity_keeps_the_colour_to_the_byte() {
+    for [r, g, b] in [
+        [10, 200, 90],
+        [255, 0, 0],
+        [1, 2, 3],
+        [255, 255, 255],
+        [0, 0, 0],
+        [128, 128, 128],
+    ] {
+        let mut harness = settled([r, g, b, 255]);
+        let opacity = harness.layout().opacity.expect("an opacity slider");
+        for share in [0.5, 0.01, 0.0, 0.004, 0.99, 0.0, 1.0] {
+            harness.click(along(opacity, share));
+            assert_eq!(harness.color[..3], [r, g, b], "at opacity {share}");
+        }
+        assert_eq!(harness.color, [r, g, b, 255]);
+    }
+}
+
+#[test]
+fn a_see_through_colour_is_picked_exactly_where_the_pointer_is() {
+    for opacity in [0, 1, 3, 40] {
+        let mut harness = settled([10, 200, 90, opacity]);
+        let square = harness.layout().square;
+        for at in [
+            square.lerp_inside(vec2(0.8, 0.3)),
+            square.center(),
+            square.lerp_inside(vec2(0.2, 0.9)),
+        ] {
+            harness.click(at);
+            let held = harness.color;
+            harness.settle();
+            assert_eq!(harness.color, held, "a still picker changes nothing");
+            assert_eq!(held[3], opacity, "the square leaves opacity alone");
+        }
+        // The last pick: a fifth across, a tenth up from the bottom.
+        let picked = Hsv::from_srgba_unmultiplied(harness.color);
+        assert!(
+            (picked.s - 0.2).abs() < 0.05 && (picked.v - 0.1).abs() < 0.01,
+            "{picked:?}"
+        );
+    }
+}
+
+#[test]
+fn an_invisible_colour_still_takes_a_hue_and_a_swatch() {
+    let mut harness = settled([10, 200, 90, 0]);
+    let hue = harness.layout().hue;
+    harness.click(pos2(hue.left() + hue.width() * 2.0 / 3.0, hue.center().y));
+    let [r, g, b, a] = harness.color;
+    assert!(
+        r <= 13 && g <= 13 && b >= 197 && a == 0,
+        "{:?}",
+        harness.color
+    );
+    let [sr, sg, sb] = SYSTEM_SWATCHES[0];
+    harness.click(Layout::swatch(harness.layout().swatches, 0).center());
+    assert_eq!(harness.color, [sr, sg, sb, 0]);
+}
+
+#[test]
+fn the_right_end_of_the_hue_slider_stays_there() {
+    // Both ends are red; the handle must not jump back to the left one.
+    let mut harness = settled([10, 200, 90, 255]);
+    let hue = harness.layout().hue;
+    harness.click(pos2(hue.right() - 0.001, hue.center().y));
+    let red = harness.color;
+    harness.settle();
+    assert_eq!(harness.color, red);
+    assert!(red[0] >= 197 && red[1] <= 13, "{red:?}");
+}
+
+#[test]
+fn a_drag_past_the_ends_of_the_opacity_slider_stops_at_them() {
+    let mut harness = settled([10, 200, 90, 128]);
+    let opacity = harness.layout().opacity.expect("an opacity slider");
+    let button = |at, pressed| Event::PointerButton {
+        pos: at,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    let start = opacity.center();
+    harness.frame(vec![Event::PointerMoved(start)]);
+    harness.frame(vec![button(start, true)]);
+    for (x, expected) in [(-500.0, 0), (900.0, 255), (-500.0, 0)] {
+        harness.frame(vec![Event::PointerMoved(pos2(x, start.y + 300.0))]);
+        assert_eq!(harness.color, [10, 200, 90, expected]);
+    }
+    harness.frame(vec![button(pos2(-500.0, start.y + 300.0), false)]);
+    harness.settle();
+    assert_eq!(harness.color, [10, 200, 90, 0]);
 }

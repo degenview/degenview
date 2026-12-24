@@ -22,9 +22,7 @@ use crate::model::annotation::table::MAX_CELL_CHARS;
 use crate::model::drawings::style::{HorizontalAlign, TextStyle};
 use crate::model::{Caps, Drawing, DrawingCommand, Geometry};
 use crate::ui::{chart::series, kit, theme};
-use eframe::egui::{
-    self, Align, Align2, Event, FontId, Id, Key, Margin, Order, Pos2, Stroke, TextEdit, Ui,
-};
+use eframe::egui::{self, Align, Align2, Event, FontId, Id, Key, Margin, Order, Pos2, Stroke, Ui};
 
 /// How close (px) a click must be to the text's box to be on it. Almost none: the text sits a few
 /// pixels from its line, and a click on the line itself is the line's (a double-click there opens
@@ -74,6 +72,12 @@ pub(super) struct TextEditing {
 }
 
 impl TextEditing {
+    /// The pane of the draft: `Some(pane)` when the text is not on the chart yet, `None` when it
+    /// is (its drawing says where it stands).
+    pub(super) fn draft_pane(&self) -> Option<Option<u64>> {
+        self.draft.as_ref().map(Drawing::pane)
+    }
+
     /// The draft as it looks with the text typed so far, so a box grows as it is typed into.
     /// `None` once the drawing is on the chart.
     pub(super) fn preview(&self) -> Option<Drawing> {
@@ -569,7 +573,7 @@ impl DrawingLayer {
                     })
                     .show(ui, |ui| {
                         let response = ui.add(
-                            TextEdit::multiline(&mut editing.buffer)
+                            crate::ui::kit::TextEdit::multiline(&mut editing.buffer)
                                 .id(field)
                                 .font(FontId::proportional(style.size))
                                 .text_color(series::color(style.color).to_opaque())

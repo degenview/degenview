@@ -14,6 +14,7 @@
 
 use crate::i18n::{tr, tr_n};
 use crate::model::ChartAppearance;
+use crate::model::chart::appearance::{FACTORY_BEARISH, FACTORY_BULLISH};
 use crate::model::chart::canvas::{
     BackgroundAppearance, BackgroundMode, ChartCanvas, ChartMargins, LineAppearance,
     ScaleAppearance, ScaleTextSize, WatermarkAppearance, WatermarkMode,
@@ -209,7 +210,7 @@ fn default_dark() -> ChartAppearance {
         canvas: ChartCanvas {
             background: BackgroundAppearance {
                 mode: BackgroundMode::Solid,
-                solid: Some([20, 26, 28, 255]),
+                solid: Some([12, 16, 18, 255]),
                 ..BackgroundAppearance::default()
             },
             vertical_grid: LineAppearance {
@@ -227,6 +228,8 @@ fn default_dark() -> ChartAppearance {
             },
             ..ChartCanvas::default()
         },
+        bullish: Some(FACTORY_BULLISH),
+        bearish: Some(FACTORY_BEARISH),
         ..ChartAppearance::default()
     }
 }
@@ -258,6 +261,8 @@ fn default_light() -> ChartAppearance {
             },
             ..ChartCanvas::default()
         },
+        bullish: Some(FACTORY_BULLISH),
+        bearish: Some(FACTORY_BEARISH),
         ..ChartAppearance::default()
     }
 }
@@ -291,8 +296,8 @@ fn minimal() -> ChartAppearance {
 
 fn high_contrast() -> ChartAppearance {
     ChartAppearance {
-        bullish: [0, 230, 118],
-        bearish: [255, 61, 87],
+        bullish: Some([0, 230, 118]),
+        bearish: Some([255, 61, 87]),
         canvas: ChartCanvas {
             background: BackgroundAppearance {
                 mode: BackgroundMode::Solid,

@@ -316,7 +316,7 @@ fn search_field(ui: &mut Ui, state: &mut LogsState, width: f32) {
     let (well, hover) = ui.allocate_exact_size(vec2(width, FIELD_HEIGHT), Sense::hover());
     ui.painter().rect_filled(well, 7.0, theme::ink(10));
     let (stroke_color, stroke_width) = if invalid {
-        (theme::DOWN, 1.5)
+        (theme::down(), 1.5)
     } else if focused {
         (kit::ACCENT, 1.5)
     } else {
@@ -414,7 +414,7 @@ fn search_field(ui: &mut Ui, state: &mut LogsState, width: f32) {
         pos2(well.left() + 26.0, well.top()),
         pos2(right - 2.0, well.bottom()),
     );
-    let edit = egui::TextEdit::singleline(&mut state.filter.query)
+    let edit = crate::ui::kit::TextEdit::singleline(&mut state.filter.query)
         .id(id)
         .frame(egui::Frame::NONE)
         .hint_text(tr!("Search"))

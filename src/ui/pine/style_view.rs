@@ -4,7 +4,6 @@
 //! reads the overrides and returns the next map when something changed.
 
 use crate::i18n::tr;
-use crate::pine_studio::inputs::{color_from_rgba, rgba_from_color};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, MEDIUM, REGULAR, size};
 use crate::ui::theme;
@@ -189,11 +188,11 @@ fn row_view(
                         ui,
                         vec2(COLOR_COLUMN - 6.0, 22.0),
                         &tr!("{output} color", output = row.title),
-                        color_from_rgba(current),
+                        current.to_be_bytes(),
                         egui::color_picker::Alpha::OnlyBlend,
                     );
                     if let Some(color) = picked {
-                        let rgba = rgba_from_color(color);
+                        let rgba = u32::from_be_bytes(color);
                         next = Some(StyleOverrides::setting(
                             overrides.clone(),
                             row.kind,

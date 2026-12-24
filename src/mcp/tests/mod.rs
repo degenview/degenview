@@ -1138,6 +1138,25 @@ fn stub_app(
                 },
             ))
         }
+        McpCommand::Chart(ChartCommand::SetSymbol {
+            workspace_id,
+            chart_id,
+            item,
+        }) => {
+            stub.draw_calls.lock().unwrap().push(format!(
+                "symbol:{workspace_id:?}:{chart_id:?}:{}",
+                item.instrument.key()
+            ));
+            Ok(McpReply::ChartChanged(Box::new(
+                crate::mcp::chart::control::ChartChangeResult {
+                    workspace_id: "1".into(),
+                    chart_id: "2".into(),
+                    status: "changed".into(),
+                    chart: None,
+                    charts_in_workspace: 1,
+                },
+            )))
+        }
         McpCommand::Chart(ChartCommand::SetChartType {
             workspace_id,
             chart_id,
@@ -1380,6 +1399,49 @@ fn tool_names(url: &str, token: &str) -> Vec<String> {
         .collect();
     names.sort();
     names
+}
+
+/// Fails when a tool's answer holds a minus zero, in its structured content or in the text that
+/// repeats it (a client that reads and writes the answer again refuses it; see `mcp::zero`).
+fn assert_no_minus_zero(answer: &Value) {
+    fn minus_zeros(value: &Value, found: &mut Vec<String>, at: String) {
+        match value {
+            Value::Number(number) => {
+                if number
+                    .as_f64()
+                    .is_some_and(|n| n == 0.0 && n.is_sign_negative())
+                {
+                    found.push(at);
+                }
+            }
+            Value::Array(items) => items
+                .iter()
+                .enumerate()
+                .for_each(|(i, item)| minus_zeros(item, found, format!("{at}[{i}]"))),
+            Value::Object(fields) => fields
+                .iter()
+                .for_each(|(key, field)| minus_zeros(field, found, format!("{at}.{key}"))),
+            Value::Null | Value::Bool(_) | Value::String(_) => {}
+        }
+    }
+    let mut found = Vec::new();
+    minus_zeros(
+        &answer["structuredContent"],
+        &mut found,
+        "structured".into(),
+    );
+    for (i, block) in answer["content"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
+        let text = block["text"].as_str().unwrap_or_default();
+        if let Ok(value) = serde_json::from_str::<Value>(text) {
+            minus_zeros(&value, &mut found, format!("text{i}"));
+        }
+    }
+    assert!(found.is_empty(), "minus zero at {found:?} in {answer}");
 }
 
 fn error_code(result: &Value) -> String {
@@ -1635,7 +1697,7 @@ fn every_routed_tool_has_a_permission_and_an_unmapped_name_is_not_run() {
 #[test]
 fn the_tool_list_and_its_permissions_are_pinned() {
     use crate::mcp::tools::{DegenViewMcp, required_permission};
-    const TOOLS: [(&str, &str); 68] = [
+    const TOOLS: [(&str, &str); 70] = [
         ("degenview_add_chart", "charts.create"),
         ("degenview_add_data_observations", "data_sources.ingest"),
         ("degenview_add_drawings", "drawings.write"),
@@ -1658,6 +1720,7 @@ fn the_tool_list_and_its_permissions_are_pinned() {
         ("degenview_get_chart_snapshot", "charts.snapshot.read"),
         ("degenview_get_data_diagnostics", "data_sources.read"),
         ("degenview_get_data_observations", "data_sources.read"),
+        ("degenview_get_economic_events", "markets.read"),
         ("degenview_get_fear_greed", "markets.read"),
         ("degenview_get_fundamentals", "markets.read"),
         ("degenview_get_indicator_values", "charts.candles.read"),
@@ -1707,6 +1770,7 @@ fn the_tool_list_and_its_permissions_are_pinned() {
         ("degenview_save_pine_script", "pine.scripts.save"),
         ("degenview_search_symbols", "markets.read"),
         ("degenview_set_chart_type", "charts.view.write"),
+        ("degenview_set_symbol", "charts.view.write"),
         ("degenview_set_timeframe", "charts.view.write"),
         ("degenview_update_drawing", "drawings.write"),
         (
@@ -4172,6 +4236,7 @@ fn a_symbol_may_be_as_long_as_a_formula() {
 }
 
 mod audit;
+mod calendar;
 mod chart_control;
 mod confirmation;
 mod create_script;

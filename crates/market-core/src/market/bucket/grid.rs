@@ -26,7 +26,7 @@
 //! [`Grid::Us23h`] from 21:00 (`21:00 01:00 05:00 …`). A half day's post market ends at 17:00.
 
 use super::{
-    DAY_MS, ZoneRules, bucket_start_ms as utc_bucket_start_ms, nests_in,
+    DAY_MS, ZoneRules, bucket_start_ms as utc_bucket_start_ms, gcd, nests_in,
     next_bucket_start_ms as utc_next_bucket_start_ms,
 };
 use crate::market::session::{self, Exchanges, forex};
@@ -434,6 +434,46 @@ impl Grid {
         }
     }
 
+    /// The longest length, an hour at most, that fits a whole number of times between a UTC
+    /// midnight and every moment a session of this grid opens, shuts or starts its buckets over.
+    /// New York is a whole number of hours from UTC, so its clock is as good.
+    pub(crate) fn step_ms(self) -> i64 {
+        let cut = self.cut_step_ms();
+        if self.is_forex_day() {
+            return self
+                .session_windows()
+                .iter()
+                .flat_map(|(from, to)| [*from, *to])
+                .fold(cut, gcd);
+        }
+        if !self.is_us_session() {
+            return cut;
+        }
+        let late = match self {
+            Self::CboeFull => session::CBOE_LATE_MS,
+            _ => 0,
+        };
+        [session::CLOSE_MS, session::EARLY_CLOSE_MS]
+            .iter()
+            .fold(cut, |step, close| gcd(step, close + late))
+    }
+
+    /// The longest length, an hour at most, that fits a whole number of times between a UTC
+    /// midnight and every moment this grid starts its intraday buckets over at. The sessions of the
+    /// forex trading day open on the hour, and a pause within one starts nothing over.
+    pub(crate) fn cut_step_ms(self) -> i64 {
+        match self {
+            Self::Zoned(zone) => zone.step_ms(),
+            _ if self.is_us_session() => [
+                self.open_offset_ms(),
+                self.second_anchor_ms().unwrap_or_default(),
+            ]
+            .iter()
+            .fold(HOUR_MS, |step, anchor| gcd(step, anchor.abs())),
+            _ => HOUR_MS,
+        }
+    }
+
     /// Whether every bucket of `base` candles lies in the session grid of `target`: a base length
     /// that divides the open's offset into the day and the session's length, so a base bucket never
     /// straddles the open, a target bucket's start or the close. Always true on the UTC grid. On the
@@ -558,6 +598,12 @@ impl Grid {
                 t_ms
             }
         }
+    }
+
+    /// The trading day of the bar that opens at `t_ms`, in days since the epoch: the date
+    /// [`Self::dated_ms`] writes it as. The one answer to which day a bar belongs to.
+    pub fn trading_day(self, t_ms: i64) -> i64 {
+        self.dated_ms(t_ms).div_euclid(DAY_MS)
     }
 
     /// `candles` without the ones that open outside the session, on the session and forex grids,

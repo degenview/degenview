@@ -3,7 +3,6 @@ use super::DegenViewApp;
 use super::alert::SharedFxRates;
 use super::mcp::McpQuestions;
 use super::now_ms;
-use super::open_system_settings;
 use super::session::SessionSaveError;
 use super::tabs::SharedTabs;
 use super::tabs::TabContent;
@@ -451,9 +450,10 @@ impl DegenViewApp {
                     Some((content.title(), matches!(&*content, TabContent::Pine(_))))
                 })
                 .unwrap_or_default();
-            // The Pine Studio shrinks to what its panes' minimums allow.
+            // The Pine Studio shrinks to what its panes' minimums allow, and no further than
+            // its market picker fits.
             let min = if is_scripts {
-                [620.0, 420.0]
+                [620.0, crate::ui::chart::symbol_picker::MIN_HOST_SIZE[1]]
             } else {
                 [960.0, 620.0]
             };
@@ -681,7 +681,7 @@ impl DegenViewApp {
                             BackgroundAlertService::open_login_items();
                         }
                         SettingsHostAction::OpenNotificationSettings => {
-                            open_system_settings("com.apple.Notifications-Settings.extension");
+                            crate::platform::open_notification_settings();
                         }
                         SettingsHostAction::RetryRegistration => {
                             registration.retry(now);

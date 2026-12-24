@@ -16,29 +16,15 @@ use crate::model::editor_theme::{
 };
 use crate::pine_studio::theme_preview::ThemePreview;
 use crate::ui::icons::{self, Icon};
+use crate::ui::settings::theme_parts::{
+    self, MINIATURE_RADIUS, Outcome, menu_row, name_dialog, tile_row,
+};
 use crate::ui::settings::window::{SettingsSection, page_shell, section, status_message};
-use crate::ui::{
-    kit::{self, sheet},
-    settings::card,
-    theme,
-};
-use eframe::egui::{
-    self, Color32, CornerRadius, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2,
-};
+use crate::ui::{kit, settings::card, theme};
+use eframe::egui::{self, Color32, CornerRadius, Id, Key, Rect, Stroke, Ui, pos2, vec2};
 use font_picker::FontPickerState;
 use theme_editor::Editing;
 
-const TILE_GAP: f32 = 12.0;
-/// A tile's width when the row has room for them all; otherwise they are sized so the last one
-/// visible is cut off by the edge, which says the row goes on.
-const TILE_WIDTH: f32 = 150.0;
-const TILE_MIN_WIDTH: f32 = 124.0;
-/// The round arrow over each end of a row that goes on.
-const ARROW_SIZE: f32 = 28.0;
-const PREVIEW_HEIGHT: f32 = 66.0;
-const TILE_HEIGHT: f32 = 10.0 + PREVIEW_HEIGHT + 9.0 + 34.0 + 8.0;
-const DIALOG_WIDTH: f32 = 420.0;
-const MINIATURE_RADIUS: f32 = 8.0;
 /// What a typography row's control takes, so the text beside it never runs under it: the line height
 /// menu, the size field with its stepper, and the room of a reset button beside any of them.
 const LINE_HEIGHT_WIDTH: f32 = 130.0;
@@ -274,201 +260,29 @@ fn overview(ui: &mut Ui, state: &mut PineStudioState, host: &EditorThemeHost, vi
     );
 }
 
-/// The width of a theme tile in a row `width` wide holding `count` of them.
-fn tile_width(width: f32, count: usize) -> f32 {
-    let all = count as f32 * TILE_WIDTH + count.saturating_sub(1) as f32 * TILE_GAP;
-    if all <= width {
-        return TILE_WIDTH;
-    }
-    // Whole tiles that fit, and a part of the next one.
-    let whole = (width / (TILE_WIDTH + TILE_GAP)).floor().max(1.0);
-    ((width - whole * TILE_GAP) / (whole + 0.4)).max(TILE_MIN_WIDTH)
-}
-
-/// The themes as one row of tiles that scrolls sideways. It is made obvious that it does: the
-/// scroll bar stays visible under it, the tile at the edge is cut off, and a round arrow over
-/// each end that has more beyond it moves the row.
+/// The themes as one row of tiles.
 fn theme_tiles(ui: &mut Ui, state: &mut PineStudioState, host: &EditorThemeHost, view: &View) {
     let tiles = tiles(view);
-    let width = ui.available_width();
-    let tile_width = tile_width(width, tiles.len());
-    let content = tiles.len() as f32 * tile_width + tiles.len().saturating_sub(1) as f32 * TILE_GAP;
-    let reach = (content - width).max(0.0);
-    let row_id = Id::unique("editor-theme-row");
     let ids: Vec<Id> = tiles
         .iter()
         .map(|tile| Id::unique(("editor-theme-tile", tile.selection.as_text())))
         .collect();
-    let mut action = None;
-
-    let mut scroll = egui::ScrollArea::horizontal()
-        .id_salt(row_id)
-        .auto_shrink([false, true]);
-    // An arrow asked for a new place last frame; the first time, the worn theme is brought in view.
-    let target: Option<f32> = ui.data_mut(|data| data.remove_temp(row_id.with("target")));
-    if let Some(x) = target {
-        scroll = scroll.horizontal_scroll_offset(x);
-    } else if ui.data(|data| data.get_temp::<bool>(row_id.with("seen")).is_none()) {
-        ui.data_mut(|data| data.insert_temp(row_id.with("seen"), true));
-        let worn = tiles
-            .iter()
-            .position(|tile| tile.selection == view.selected)
-            .unwrap_or(0);
-        let at = worn as f32 * (tile_width + TILE_GAP) - (width - tile_width) / 2.0;
-        scroll = scroll.horizontal_scroll_offset(at.clamp(0.0, reach));
-    }
-    let output = ui
-        .scope(|ui| {
-            // A bar that stays, with room of its own under the row, not one that floats in on hover.
-            ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
-            scroll.show(ui, |ui| {
-                let (area, _) = ui.allocate_exact_size(vec2(content, TILE_HEIGHT), Sense::hover());
-                for (index, tile) in tiles.iter().enumerate() {
-                    let rect = Rect::from_min_size(
-                        pos2(
-                            area.left() + index as f32 * (tile_width + TILE_GAP),
-                            area.top(),
-                        ),
-                        vec2(tile_width, TILE_HEIGHT),
-                    );
-                    if let Some(chosen) =
-                        draw_tile(ui, rect, tile, tile.selection == view.selected, ids[index])
-                    {
-                        action = Some(chosen);
-                    }
-                }
-            })
-        })
-        .inner;
-    let offset = output.state.clamped_offset().x;
-    let viewport = output.inner_rect;
-    let step = (tile_width + TILE_GAP) * 2.0;
-    let mut go = None;
-    if offset > 1.0 {
-        go = row_arrow(ui, viewport, false, row_id).then(|| (offset - step).max(0.0));
-    }
-    if offset < reach - 1.0 {
-        let right = row_arrow(ui, viewport, true, row_id).then(|| (offset + step).min(reach));
-        go = go.or(right);
-    }
-    if let Some(x) = go {
-        ui.data_mut(|data| data.insert_temp(row_id.with("target"), x));
-        ui.ctx().request_repaint();
-    }
-    // One row: left and right move between tiles, up and down have nowhere to go.
-    arrow_focus(ui, &ids, ids.len());
+    let worn = tiles
+        .iter()
+        .position(|tile| tile.selection == view.selected)
+        .unwrap_or(0);
+    let action = tile_row(
+        ui,
+        Id::unique("editor-theme-row"),
+        &ids,
+        worn,
+        |ui, rect, index| {
+            let tile = &tiles[index];
+            draw_tile(ui, rect, tile, tile.selection == view.selected, ids[index])
+        },
+    );
     if let Some(action) = action {
         apply(action, state, host, view);
-    }
-}
-
-/// A fade and a round arrow over one end of the row; whether it was clicked.
-fn row_arrow(ui: &mut Ui, viewport: Rect, right: bool, row_id: Id) -> bool {
-    let fade_width = ARROW_SIZE + 24.0;
-    let edge = if right {
-        viewport.right()
-    } else {
-        viewport.left()
-    };
-    let fade = Rect::from_x_y_ranges(
-        if right {
-            edge - fade_width..=edge
-        } else {
-            edge..=edge + fade_width
-        },
-        viewport.top()..=viewport.top() + TILE_HEIGHT,
-    );
-    let solid = kit::window();
-    let clear = solid.gamma_multiply(0.0);
-    let (near, far) = if right {
-        (clear, solid)
-    } else {
-        (solid, clear)
-    };
-    let mut mesh = egui::Mesh::default();
-    let (a, b, c, d) = (
-        fade.left_top(),
-        fade.right_top(),
-        fade.right_bottom(),
-        fade.left_bottom(),
-    );
-    for (point, color) in [(a, near), (b, far), (c, far), (d, near)] {
-        mesh.colored_vertex(point, color);
-    }
-    mesh.add_triangle(0, 1, 2);
-    mesh.add_triangle(0, 2, 3);
-    ui.painter().add(mesh);
-
-    let centre = pos2(
-        if right {
-            edge - ARROW_SIZE / 2.0 - 4.0
-        } else {
-            edge + ARROW_SIZE / 2.0 + 4.0
-        },
-        viewport.top() + TILE_HEIGHT / 2.0,
-    );
-    let rect = Rect::from_center_size(centre, Vec2::splat(ARROW_SIZE));
-    let response = ui
-        .interact(rect, row_id.with(("arrow", right)), Sense::click())
-        .on_hover_cursor(egui::CursorIcon::PointingHand);
-    let response = crate::ui::accessibility::label(
-        response,
-        if right {
-            tr!("Show more themes")
-        } else {
-            tr!("Show earlier themes")
-        },
-    );
-    let painter = ui.painter();
-    painter.circle_filled(
-        centre,
-        ARROW_SIZE / 2.0,
-        solid.blend(theme::card_fill(response.hovered())),
-    );
-    painter.circle_stroke(
-        centre,
-        ARROW_SIZE / 2.0,
-        Stroke::new(1.0, theme::card_border(response.hovered())),
-    );
-    icons::paint(
-        painter,
-        Rect::from_center_size(centre, vec2(10.0, 12.0)),
-        if right {
-            Icon::ChevronRight
-        } else {
-            Icon::ChevronLeft
-        },
-        theme::text_primary(),
-    );
-    response.clicked()
-}
-
-/// Moves the focus between tiles with the arrow keys, as radio buttons do.
-fn arrow_focus(ui: &Ui, ids: &[Id], columns: usize) {
-    let Some(at) = ids.iter().position(|id| ui.memory(|m| m.has_focus(*id))) else {
-        return;
-    };
-    let (left, right, up, down) = ui.input_mut(|input| {
-        (
-            input.consume_key(egui::Modifiers::NONE, Key::ArrowLeft),
-            input.consume_key(egui::Modifiers::NONE, Key::ArrowRight),
-            input.consume_key(egui::Modifiers::NONE, Key::ArrowUp),
-            input.consume_key(egui::Modifiers::NONE, Key::ArrowDown),
-        )
-    });
-    let next = if left {
-        at.checked_sub(1)
-    } else if right {
-        Some(at + 1).filter(|next| *next < ids.len())
-    } else if up {
-        at.checked_sub(columns)
-    } else if down {
-        Some(at + columns).filter(|next| *next < ids.len())
-    } else {
-        None
-    };
-    if let Some(next) = next {
-        ui.memory_mut(|memory| memory.request_focus(ids[next]));
     }
 }
 
@@ -544,209 +358,72 @@ fn paint_miniature(painter: &egui::Painter, rect: Rect, palette: &Palette) {
 }
 
 fn draw_tile(ui: &mut Ui, rect: Rect, tile: &Tile, selected: bool, id: Id) -> Option<TileAction> {
-    let response = ui
-        .interact(rect, id, Sense::click())
-        .on_hover_cursor(egui::CursorIcon::PointingHand);
-    let response = crate::ui::accessibility::label_as(
-        response,
-        egui::Role::RadioButton,
-        tr!("{name} editor theme", name = tile.name),
-    );
-    let focused = response.has_focus();
-    if response.gained_focus() {
-        // Arrow keys can reach a tile that is scrolled out of sight.
-        response.scroll_to_me(None);
-    }
-    if focused {
-        // The arrows move between tiles (see `arrow_focus`), not to whatever egui finds nearest.
-        ui.memory_mut(|memory| {
-            memory.set_focus_lock_filter(
-                id,
-                egui::EventFilter {
-                    horizontal_arrows: true,
-                    vertical_arrows: true,
-                    ..Default::default()
-                },
-            );
-        });
-    }
-    let painter = ui.painter().clone();
-    let fill = if selected {
-        theme::selected_tint(false)
-    } else if response.hovered() {
-        kit::primary(0.07)
-    } else {
-        kit::primary(0.03)
-    };
-    painter.rect_filled(rect, 12.0, fill);
-    painter.rect_stroke(
-        rect,
-        12.0,
-        if selected {
-            theme::selected_stroke()
+    let custom_rows = [
+        tr!("Edit…"),
+        tr!("Duplicate"),
+        tr!("Rename…"),
+        tr!("Export…"),
+        tr!("Delete…"),
+    ];
+    let built_in_rows = [tr!("Duplicate & Customize"), tr!("Export…")];
+    let face = theme_parts::Tile {
+        id,
+        name: &tile.name,
+        caption: &tile.caption,
+        label: tr!("{name} editor theme", name = tile.name),
+        selected,
+        menu_rows: if tile.custom.is_some() {
+            &custom_rows
         } else {
-            Stroke::new(1.0, kit::primary(0.12))
+            &built_in_rows
         },
-        StrokeKind::Inside,
-    );
-    if focused {
-        painter.rect_stroke(
-            rect.expand(2.0),
-            14.0,
-            Stroke::new(2.0, theme::with_alpha(theme::text_secondary(), 0.7)),
-            StrokeKind::Outside,
-        );
-    }
-    let preview = Rect::from_min_size(
-        rect.min + Vec2::splat(10.0),
-        vec2(rect.width() - 20.0, PREVIEW_HEIGHT),
-    );
-    match tile.palettes.as_slice() {
-        [one] => paint_miniature(&painter, preview, one),
-        [dark, light] => {
-            let (left, right) = preview.split_left_right_at_fraction(0.5);
-            paint_miniature(&painter.with_clip_rect(left), preview, dark);
-            paint_miniature(&painter.with_clip_rect(right), preview, light);
-        }
-        _ => {}
-    }
-    painter.rect_stroke(
-        preview,
-        MINIATURE_RADIUS,
-        Stroke::new(1.0, theme::separator()),
-        StrokeKind::Inside,
-    );
-
-    // The name, its caption and the mark of the selection.
-    let text_left = preview.left();
-    let name_y = preview.bottom() + 9.0;
-    let name = kit::galley(
+    };
+    let (clicked, action) = theme_parts::tile(
         ui,
-        &tile.name,
-        kit::size::SUBHEADLINE,
-        kit::SEMIBOLD,
-        theme::text_primary(),
-        preview.width() - 22.0,
-    );
-    let name_height = name.size().y;
-    painter.galley(pos2(text_left, name_y), name, Color32::PLACEHOLDER);
-    let caption = kit::galley(
-        ui,
-        &tile.caption,
-        kit::size::CAPTION,
-        kit::REGULAR,
-        theme::text_secondary(),
-        preview.width() - 22.0,
-    );
-    painter.galley(
-        pos2(text_left, name_y + name_height + 1.0),
-        caption,
-        Color32::PLACEHOLDER,
-    );
-    let check = Rect::from_center_size(
-        pos2(preview.right() - 7.0, name_y + name_height / 2.0),
-        Vec2::splat(14.0),
-    );
-    if selected {
-        icons::paint(
-            &painter,
-            check,
-            Icon::CheckCircleFill,
-            theme::text_primary(),
-        );
-    } else {
-        icons::paint(
-            &painter,
-            check,
-            Icon::Circle,
-            theme::text_secondary().gamma_multiply(0.6),
-        );
-    }
-
-    let mut action = response
-        .clicked()
-        .then_some(TileAction::Select(tile.selection));
-    // The menu: a button over the miniature's corner, and the right-click anywhere on the tile.
-    let menu_rect = Rect::from_center_size(
-        pos2(preview.right() - 13.0, preview.top() + 13.0),
-        Vec2::splat(22.0),
-    );
-    let menu_response = ui
-        .interact(menu_rect, id.with("menu"), Sense::click())
-        .on_hover_cursor(egui::CursorIcon::PointingHand);
-    let menu_response =
-        crate::ui::accessibility::label(menu_response, tr!("Actions for {name}", name = tile.name));
-    painter.circle_filled(menu_rect.center(), 11.0, Color32::from_black_alpha(110));
-    icons::paint(
-        &painter,
-        Rect::from_center_size(menu_rect.center(), Vec2::splat(13.0)),
-        Icon::Ellipsis,
-        Color32::WHITE,
-    );
-    for popup in [
-        kit::menu_popup(&menu_response),
-        kit::context_popup(&response),
-    ] {
-        popup.show(|ui| {
-            kit::menu_scope(ui, 0.0);
-            let custom_rows = [
-                tr!("Edit…"),
-                tr!("Duplicate"),
-                tr!("Rename…"),
-                tr!("Export…"),
-                tr!("Delete…"),
-            ];
-            let built_in_rows = [tr!("Duplicate & Customize"), tr!("Export…")];
-            kit::menu_fit(
-                ui,
-                if tile.custom.is_some() {
-                    &custom_rows[..]
-                } else {
-                    &built_in_rows[..]
-                },
-            );
-            if let Some(chosen) = tile_menu(ui, tile) {
-                action = Some(chosen);
+        rect,
+        &face,
+        |painter, preview| match tile.palettes.as_slice() {
+            [one] => paint_miniature(painter, preview, one),
+            [dark, light] => {
+                let (left, right) = preview.split_left_right_at_fraction(0.5);
+                paint_miniature(&painter.with_clip_rect(left), preview, dark);
+                paint_miniature(&painter.with_clip_rect(right), preview, light);
             }
-        });
-    }
-    action
+            _ => {}
+        },
+        |ui| tile_menu(ui, tile),
+    );
+    action.or(clicked.then_some(TileAction::Select(tile.selection)))
 }
 
 fn tile_menu(ui: &mut Ui, tile: &Tile) -> Option<TileAction> {
     let mut action = None;
-    let row = |ui: &mut Ui, icon: Icon, label: &str, destructive: bool| {
-        let clicked = kit::menu_item(ui, icon, label, true, destructive);
-        if clicked {
-            ui.close();
-        }
-        clicked
-    };
     match (tile.selection, tile.custom) {
         (_, Some(custom)) => {
             let id = custom.theme.id;
-            if row(ui, Icon::Pencil, tr!("Edit…"), false) {
+            if menu_row(ui, Icon::Pencil, tr!("Edit…"), false) {
                 action = Some(TileAction::Customize(tile.selection));
             }
-            if row(ui, Icon::CopyDoc, tr!("Duplicate"), false) {
+            if menu_row(ui, Icon::CopyDoc, tr!("Duplicate"), false) {
                 action = Some(TileAction::Duplicate(ThemeSource::Custom(id)));
             }
-            if row(ui, Icon::TextFormat, tr!("Rename…"), false) {
+            if menu_row(ui, Icon::TextFormat, tr!("Rename…"), false) {
                 action = Some(TileAction::Rename(id));
             }
-            if row(ui, Icon::Download, tr!("Export…"), false) {
+            if menu_row(ui, Icon::Download, tr!("Export…"), false) {
                 action = Some(TileAction::Export(ThemeSource::Custom(id)));
             }
             kit::menu_separator(ui);
-            if row(ui, Icon::Trash, tr!("Delete…"), true) {
+            if menu_row(ui, Icon::Trash, tr!("Delete…"), true) {
                 action = Some(TileAction::Delete(id));
             }
         }
         (selection, None) => {
-            if row(ui, Icon::Palette, tr!("Duplicate & Customize"), false) {
+            if menu_row(ui, Icon::Palette, tr!("Duplicate & Customize"), false) {
                 action = Some(TileAction::Customize(selection));
             }
-            if selection != ThemeSelection::Auto && row(ui, Icon::Download, tr!("Export…"), false)
+            if selection != ThemeSelection::Auto
+                && menu_row(ui, Icon::Download, tr!("Export…"), false)
             {
                 action = Some(TileAction::Export(source_of(selection)));
             }
@@ -1105,23 +782,10 @@ fn poll(state: &mut PineStudioState, host: &EditorThemeHost) {
                 state.status = Some(match host.import(&text) {
                     Ok(imported) => {
                         let name = &imported.name;
-                        let skipped = imported.skipped.first();
-                        let said = match (imported.skipped.len(), skipped) {
-                            (0, _) | (_, None) => tr!("Imported “{name}”.", name = name),
-                            (1, Some(value)) => tr!(
-                                "Imported “{name}”. One value in the file was not usable and was skipped: {value}",
-                                name = name,
-                                value = value
-                            ),
-                            (count, Some(value)) => tr_n!(
-                                count,
-                                "Imported “{name}”. {count} value in the file was not usable and was skipped, such as: {value}",
-                                "Imported “{name}”. {count} values in the file were not usable and were skipped, such as: {value}",
-                                name = name,
-                                value = value
-                            ),
-                        };
-                        (said, false)
+                        (
+                            theme_parts::imported_message(name, &imported.skipped),
+                            false,
+                        )
                     }
                     Err(error) => (error, true),
                 });
@@ -1161,6 +825,7 @@ fn dialogs(ctx: &egui::Context, state: &mut PineStudioState, host: &EditorThemeH
             mut error,
         } => {
             let sources = create_sources(view);
+            let names: Vec<&str> = sources.iter().map(|(name, _)| name.as_str()).collect();
             let problem = name_problem(host, &name, None);
             match name_dialog(
                 ctx,
@@ -1171,7 +836,7 @@ fn dialogs(ctx: &egui::Context, state: &mut PineStudioState, host: &EditorThemeH
                 &mut focus,
                 problem.as_deref().or(error.as_deref()),
                 tr!("Create Theme"),
-                Some((&mut source, &sources)),
+                Some((&mut source, &names)),
             ) {
                 Outcome::Confirm => {
                     match host.create(&name, sources[source.min(sources.len() - 1)].1) {
@@ -1326,158 +991,6 @@ fn name_problem(host: &EditorThemeHost, name: &str, renaming: Option<ThemeId>) -
     (!name.trim().is_empty())
         .then(|| host.name_problem(name, renaming))
         .flatten()
-}
-
-/// A small label over a field of a sheet.
-fn caption(ui: &mut Ui, text: &str) {
-    ui.label(kit::text(
-        text,
-        kit::size::SUBHEADLINE,
-        kit::MEDIUM,
-        theme::text_secondary(),
-    ));
-    ui.add_space(6.0);
-}
-
-/// A choice from a short list, drawn as the sheet's text fields are (same frame, same height) and
-/// as wide as they are, with the choices in a menu under it. Returns the index chosen this frame.
-fn field_select(
-    ui: &mut Ui,
-    id: Id,
-    icon: Icon,
-    labels: &[&str],
-    selected: usize,
-) -> Option<usize> {
-    let current = labels.get(selected).copied().unwrap_or_default();
-    let shown = kit::field_frame(false).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 8.0;
-            icons::inline(ui, icon, 13.0, theme::text_secondary());
-            ui.label(kit::text(
-                current,
-                kit::size::BODY,
-                kit::REGULAR,
-                theme::text_primary(),
-            ));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                icons::inline(ui, Icon::ChevronUpDown, 12.0, theme::text_secondary());
-            });
-        });
-    });
-    let rect = shown.response.rect;
-    let response = ui
-        .interact(rect, id, Sense::click())
-        .on_hover_cursor(egui::CursorIcon::PointingHand);
-    let response =
-        crate::ui::accessibility::label(response, tr!("Based on: {current}", current = current));
-    if response.has_focus() {
-        ui.painter().rect_stroke(
-            rect.expand(1.0),
-            10.0,
-            Stroke::new(2.0, theme::with_alpha(theme::text_secondary(), 0.7)),
-            StrokeKind::Outside,
-        );
-    }
-    let mut picked = None;
-    kit::menu_popup(&response).show(|ui| {
-        kit::menu_scope(ui, rect.width() - 16.0);
-        for (index, label) in labels.iter().enumerate() {
-            let row = kit::menu_row(
-                ui,
-                kit::MenuRow {
-                    current: index == selected,
-                    reserve_icon: false,
-                    ..kit::MenuRow::new(label)
-                },
-            );
-            if row.clicked() {
-                picked = Some(index);
-                ui.close();
-            }
-        }
-    });
-    picked
-}
-
-enum Outcome {
-    Confirm,
-    Cancel,
-    Stay,
-}
-
-#[allow(clippy::too_many_arguments)]
-fn name_dialog(
-    ctx: &egui::Context,
-    id: &'static str,
-    title: &str,
-    subtitle: &str,
-    name: &mut String,
-    focus: &mut bool,
-    problem: Option<&str>,
-    action: &str,
-    based_on: Option<(&mut usize, &[(String, ThemeSource)])>,
-) -> Outcome {
-    let valid = !name.trim().is_empty() && problem.is_none();
-    let mut outcome = Outcome::Stay;
-    sheet::show(ctx, Id::unique(id), DIALOG_WIDTH, |ui| {
-        ui.add_space(24.0);
-        sheet::inset(ui, |ui| {
-            sheet::header(ui, Icon::Palette, title, subtitle, theme::ACCENT);
-            ui.add_space(20.0);
-            caption(ui, tr!("Name"));
-            crate::ui::chart::settings::templates::text_field(
-                ui,
-                Id::unique((id, "name")),
-                Icon::Tag,
-                name,
-                tr!("Theme name"),
-                focus,
-                MAX_NAME_CHARS,
-            );
-            if let Some(problem) = problem {
-                ui.add_space(8.0);
-                ui.label(kit::text(
-                    problem,
-                    kit::size::SUBHEADLINE,
-                    kit::REGULAR,
-                    kit::ORANGE,
-                ));
-            }
-            if let Some((selected, sources)) = based_on {
-                ui.add_space(18.0);
-                caption(ui, tr!("Based on"));
-                let labels: Vec<&str> = sources.iter().map(|(label, _)| label.as_str()).collect();
-                if let Some(picked) = field_select(
-                    ui,
-                    Id::unique((id, "based-on")),
-                    Icon::Palette,
-                    &labels,
-                    *selected,
-                ) {
-                    *selected = picked;
-                }
-            }
-            ui.add_space(22.0);
-        });
-        sheet::footer(ui, |ui| {
-            if kit::sheet_button(ui, action, true, valid).clicked() {
-                outcome = Outcome::Confirm;
-            }
-            if kit::sheet_button(ui, tr!("Cancel"), false, true).clicked() {
-                outcome = Outcome::Cancel;
-            }
-        });
-    });
-    if ctx.input(|input| input.key_pressed(Key::Escape)) {
-        outcome = Outcome::Cancel;
-    } else if matches!(outcome, Outcome::Stay)
-        && valid
-        && ctx.input(|input| input.key_pressed(Key::Enter))
-    {
-        outcome = Outcome::Confirm;
-    }
-    outcome
 }
 
 pub mod font_picker;

@@ -86,6 +86,27 @@ impl WatchlistPane {
         self.visible = visible;
     }
 
+    pub(super) fn selected_list_id(&self) -> Option<EntryId> {
+        self.sidebar.selected_list_id()
+    }
+
+    pub(super) fn restore_selected_list(&mut self, id: Option<EntryId>) {
+        self.sidebar.restore_selected_list(id);
+    }
+
+    #[cfg(test)]
+    pub(super) fn shown_list<'a>(
+        &self,
+        lists: &'a [crate::model::watchlist::Watchlist],
+    ) -> Option<&'a crate::model::watchlist::Watchlist> {
+        self.sidebar.shown_list(lists)
+    }
+
+    #[cfg(test)]
+    pub(super) fn select_list(&mut self, id: EntryId) {
+        self.sidebar.select_list(id);
+    }
+
     pub(super) fn toggle(&mut self) {
         self.visible = !self.visible;
     }
@@ -175,7 +196,8 @@ impl ChartWorkspace {
             let store = lock(&watchlist);
             let lists = store.lists();
             let flags = store.flags();
-            let quote = |id: &InstrumentId| self.quote_book.get(id);
+            let (book, now_ms) = (&self.quote_book, crate::clock::now_ms());
+            let quote = |id: &InstrumentId| book.get_at_chart(id, now_ms);
             let trends = crate::service::month_trends().snapshot();
             let focused_market = self
                 .resolved_focused_id()

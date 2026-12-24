@@ -64,7 +64,11 @@ const SIMPLE_STRINGS: &[&str] = &[
     "syminfo.basecurrency",
 ];
 
-const SIMPLE_FLOATS: &[&str] = &["syminfo.mintick", "syminfo.pointvalue"];
+const SIMPLE_FLOATS: &[&str] = &[
+    "syminfo.mintick",
+    "syminfo.pointvalue",
+    "syminfo.mincontract",
+];
 const SIMPLE_COLORS: &[&str] = &["chart.fg_color", "chart.bg_color"];
 
 const INT_CONSTANTS: &[&str] = &[

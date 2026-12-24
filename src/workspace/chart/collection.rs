@@ -10,7 +10,7 @@ use crate::model::portfolio::card::PortfolioCard;
 use crate::model::watchlist::WatchlistInstrument;
 use crate::model::{ChartType, Drawing, IndicatorConfig};
 use crate::service::provider_message;
-use crate::workspace::ChartWorkspace;
+use crate::workspace::{ChartWorkspace, WorkspaceAction};
 use degenview_chart_core::grid;
 use degenview_market::venue::search::SearchResult;
 use degenview_market_core::market::session::SessionMode;
@@ -449,6 +449,35 @@ impl ChartWorkspace {
         Ok(true)
     }
 
+    /// The market chart a command that names none means: the focused one. `None` when that is a
+    /// portfolio card, or the tab has no chart.
+    pub fn focused_market_chart_id(&self) -> Option<u64> {
+        self.focused_market_chart().map(|chart| chart.id)
+    }
+
+    /// Puts `item` on a market chart, as picking it in the symbol search does: one undo step,
+    /// linked charts and tabs follow. `Ok`'s flag is false when nothing changed; `None` for an
+    /// unknown chart or a portfolio card.
+    pub fn set_symbol_for_mcp(
+        &mut self,
+        chart_id: u64,
+        item: &WatchlistInstrument,
+        ctx: &egui::Context,
+    ) -> Option<bool> {
+        if !self
+            .charts
+            .iter()
+            .any(|chart| chart.id == chart_id && chart.is_market())
+        {
+            return None;
+        }
+        let changed = self.replace_chart_market(chart_id, item, None, ctx);
+        if changed {
+            self.announce_market(item);
+        }
+        Some(changed)
+    }
+
     /// Removes a market chart (and with it its drawings) as the chart's Remove button does once
     /// confirmed. `false` for an unknown chart or a portfolio card.
     pub fn remove_market_chart(&mut self, chart_id: u64) -> bool {
@@ -539,6 +568,28 @@ impl ChartWorkspace {
         self.forget_views(Some(chart_id));
     }
 
+    /// What a button of a chart's error card asked for: another attempt at its candles, or the
+    /// provider's Settings page.
+    pub(in crate::workspace) fn recover_chart(
+        &mut self,
+        chart_id: u64,
+        action: crate::ui::ErrorAction,
+        ctx: &egui::Context,
+    ) {
+        use crate::ui::ErrorAction;
+        match action {
+            ErrorAction::Retry => {
+                let shared = self.shared_timeframe;
+                if let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) {
+                    chart.fetch(chart.timeframe_in(shared), ctx);
+                }
+            }
+            ErrorAction::OpenSettings(source) => {
+                self.error_outbox.extend(settings_action(source));
+            }
+        }
+    }
+
     /// Gives the cards on this tab their portfolios. Cheap to call every frame.
     pub fn set_card_env(&mut self, env: &PortfolioCardEnv) {
         if self.card_env.is_none() {
@@ -570,24 +621,51 @@ impl ChartWorkspace {
         }
         let title = chart.display_title();
         // A stock's chart is titled by its ticker; its row carries the company as a search hit does.
-        let title = match crate::service::discovery::names::stock_company(&chart.symbol)
-            .filter(|_| chart.source.lists_stocks() && chart.chart.title().is_none())
-        {
-            Some(company) => format!(
-                "{title}{}{company}",
-                degenview_market::venue::search::NAME_SEPARATOR
-            ),
-            None => title,
-        };
+        let title =
+            match crate::service::discovery::names::stock_company(chart.source, &chart.symbol)
+                .filter(|_| {
+                    chart.source.lists_stock(&chart.symbol) && chart.chart.title().is_none()
+                }) {
+                Some(company) => format!(
+                    "{title}{}{company}",
+                    degenview_market::venue::search::NAME_SEPARATOR
+                ),
+                None => title,
+            };
         let mut item = WatchlistInstrument::from_market(chart.source, &title, &chart.symbol);
         item.image_url = chart.image_url.clone();
         item
     }
 }
 
+/// The app's request to open the Settings page of `source`, for the providers that have one.
+fn settings_action(source: DataSource) -> Option<WorkspaceAction> {
+    match source {
+        DataSource::Alpaca => Some(WorkspaceAction::OpenAlpacaSettings),
+        DataSource::Oanda => Some(WorkspaceAction::OpenOandaSettings),
+        DataSource::Tiingo => Some(WorkspaceAction::OpenTiingoSettings),
+        DataSource::Bitpanda => Some(WorkspaceAction::OpenBitpandaSettings),
+        DataSource::TwelveData => Some(WorkspaceAction::OpenTwelveDataSettings),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The error card offers Open Settings for every provider the picker has a page for; a
+    /// provider missing here would show a button that does nothing.
+    #[test]
+    fn every_provider_with_a_settings_page_can_be_opened_from_its_error_card() {
+        for source in DataSource::ALL {
+            assert_eq!(
+                crate::ui::has_settings_page(source),
+                settings_action(source).is_some(),
+                "{source:?}"
+            );
+        }
+    }
     use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
     use crate::store::SharedStore;
     use crate::store::watchlist::WatchlistStore;
@@ -614,7 +692,7 @@ mod tests {
         assert_eq!(
             look_of(&workspace, before.chart_id),
             app_look,
-            "none chosen"
+            "none chosen yet: the app's look"
         );
 
         let preset = &crate::model::chart::template::BUILT_INS[3];
@@ -629,12 +707,12 @@ mod tests {
         );
         assert_ne!(preset.appearance().canvas, app_look.canvas);
         assert_eq!(
-            look_of(&workspace, before.chart_id),
-            app_look,
+            look_of(&workspace, before.chart_id).canvas,
+            app_look.canvas,
             "an open chart is left alone"
         );
 
-        // Choosing none again puts the app's look back for the next chart.
+        // Choosing none puts the app's look back for the next chart.
         degenview_market_core::lock::lock(&workspace.store)
             .set_default_chart_template(None)
             .expect("cleared");
@@ -649,7 +727,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(9);
         let look = crate::model::ChartAppearance {
-            bullish: [1, 2, 3],
+            bullish: Some([1, 2, 3]),
             style: crate::model::ChartStyle {
                 chart_type: ChartType::Renko,
                 ..Default::default()
@@ -682,12 +760,32 @@ mod tests {
             .expect("chart")
             .chart
             .appearance();
-        assert_eq!(appearance.bullish, [1, 2, 3], "the colors come");
+        assert_eq!(appearance.bullish, Some([1, 2, 3]), "the colors come");
         assert_ne!(
             appearance.style.chart_type,
             ChartType::Renko,
             "a line has no types"
         );
+    }
+
+    #[test]
+    fn a_symbol_set_from_outside_is_one_undo_step_on_a_market_chart() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(11);
+        let chart = workspace
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+            .chart_id;
+        let item = WatchlistInstrument::from_market(DataSource::Binance, "ETHUSDT", "ETHUSDT");
+        assert_eq!(workspace.focused_market_chart_id(), Some(chart));
+        assert_eq!(workspace.set_symbol_for_mcp(chart, &item, &ctx), Some(true));
+        assert_eq!(workspace.chart_summaries()[0].instrument.symbol, "ETHUSDT");
+        assert_eq!(
+            workspace.set_symbol_for_mcp(chart, &item, &ctx),
+            Some(false)
+        );
+        assert_eq!(workspace.set_symbol_for_mcp(chart + 1, &item, &ctx), None);
+        workspace.undo(&ctx);
+        assert_eq!(workspace.chart_summaries()[0].instrument.symbol, "BTCUSDT");
     }
 
     #[test]

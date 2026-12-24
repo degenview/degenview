@@ -208,7 +208,7 @@ fn label(ui: &mut egui::Ui, text: &str) {
 fn footnote(ui: &mut egui::Ui, error: Option<&String>, hint: Option<&str>) {
     if let Some(error) = error {
         ui.add_space(5.0);
-        ui.label(RichText::new(error).small().color(theme::DOWN));
+        ui.label(RichText::new(error).small().color(theme::down()));
     } else if let Some(hint) = hint {
         ui.add_space(5.0);
         ui.label(RichText::new(hint).small().weak());
@@ -257,7 +257,7 @@ fn field(
                 };
                 let trailing = suffix_width + 7.0 + market_width;
                 let response = ui.add(
-                    egui::TextEdit::singleline(text)
+                    crate::ui::kit::TextEdit::singleline(text)
                         .id(field_id)
                         .frame(egui::Frame::NONE)
                         .font(egui::FontId::proportional(kit::size::BODY))
@@ -290,7 +290,7 @@ fn field(
             .inner
         });
     let (stroke_width, stroke_color) = if error {
-        (1.5, theme::DOWN)
+        (1.5, theme::down())
     } else if focused {
         (1.5, theme::text_secondary())
     } else {
@@ -549,7 +549,7 @@ fn form(ui: &mut egui::Ui, state: &mut TransactionEditorState) {
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.add(
-                egui::TextEdit::multiline(&mut state.draft.notes)
+                crate::ui::kit::TextEdit::multiline(&mut state.draft.notes)
                     .id(notes_id)
                     .frame(egui::Frame::NONE)
                     .hint_text(tr!("Add a note (optional)"))
@@ -611,7 +611,7 @@ fn form(ui: &mut egui::Ui, state: &mut TransactionEditorState) {
         kit::notice_card(
             ui,
             Icon::TriangleFill,
-            theme::DOWN,
+            theme::down(),
             tr!("Transaction not saved"),
             Some(error),
             None,

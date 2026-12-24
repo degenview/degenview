@@ -183,7 +183,7 @@ fn a_row_that_turns_bad_after_the_sheet_opened_blocks_the_next_change() {
 }
 
 #[test]
-fn deleting_the_template_new_charts_use_puts_them_back_to_the_app_look() {
+fn deleting_the_template_new_charts_use_puts_them_back_to_default_dark() {
     let store = shared();
     let mut templates = ChartTemplateStore::new(store.clone());
     let id = templates.save("Mine", "", &look()).expect("saved");
@@ -199,7 +199,11 @@ fn deleting_the_template_new_charts_use_puts_them_back_to_the_app_look() {
     assert_eq!(lock(&store).default_chart_template().id, Some(id));
 
     templates.delete(id).expect("deleted");
-    assert_eq!(lock(&store).default_chart_template().id, None);
+    assert_eq!(
+        lock(&store).default_chart_template().id,
+        None,
+        "back to the app's look"
+    );
 }
 
 #[test]

@@ -38,7 +38,7 @@ impl DrawingProperties {
         let focused = ui.memory(|memory| memory.has_focus(focused_id));
         kit::field_frame(focused).show(ui, |ui| {
             let response = ui.add(
-                egui::TextEdit::singleline(&mut name)
+                crate::ui::kit::TextEdit::singleline(&mut name)
                     .id(focused_id)
                     .frame(egui::Frame::NONE)
                     .hint_text(tr!("Name this image"))

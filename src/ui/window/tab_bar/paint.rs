@@ -38,6 +38,8 @@ impl TabBar<'_> {
             chart.layout.hash(&mut hasher);
             chart.custom_title.hash(&mut hasher);
             (self.style as u8, detail as u8, self.quotes.revision()).hash(&mut hasher);
+            // A chart's price lapses with the clock, with no revision to say so.
+            (crate::clock::now_ms() / 1_000).hash(&mut hasher);
             hasher.finish()
         };
         let id = self.id("segments").with(tab.id);
@@ -49,8 +51,10 @@ impl TabBar<'_> {
         let quote = chart
             .wants_quote()
             .then(|| {
-                self.quotes
-                    .get(&InstrumentId::new(chart.source, &chart.symbol))
+                self.quotes.get_at_chart(
+                    &InstrumentId::new(chart.source, &chart.symbol),
+                    crate::clock::now_ms(),
+                )
             })
             .flatten();
         let segments = Arc::new(tab::title::compose(
@@ -152,12 +156,17 @@ impl TabBar<'_> {
             );
         }
 
-        let primary = fade(if raised || look.hovered {
-            theme::text_primary()
-        } else {
-            theme::text_secondary()
-        });
-        let secondary = fade(theme::text_secondary());
+        // An idle tab recedes: its title, logo and price are dimmed, and come back to full
+        // strength as the pointer reaches it or it becomes the showing tab.
+        let emphasis = ui.ctx().animate_bool_with_time(
+            self.id("emphasis").with(tab.id),
+            raised || look.hovered || look.close_hovered,
+            EMPHASIS_SECONDS,
+        );
+        let idle = theme::tab_idle_text();
+        let primary = fade(idle.lerp_to_gamma(theme::text_primary(), emphasis));
+        let secondary = fade(idle.lerp_to_gamma(theme::text_secondary(), emphasis));
+        let tone_strength = look.opacity * egui::lerp(IDLE_TONE..=1.0, emphasis);
         let weight = if raised { kit::SEMIBOLD } else { kit::MEDIUM };
         let close_rect = close_rect(rect);
         let right = close_rect.left() - 6.0;
@@ -172,6 +181,14 @@ impl TabBar<'_> {
                 let logo =
                     Rect::from_center_size(pos2(x + LOGO_SIZE / 2.0, cy), Vec2::splat(LOGO_SIZE));
                 kit::chart_icon(ui, logo, &chart.symbol, chart.source, false);
+                let veil = (1.0 - emphasis) * IDLE_LOGO_VEIL;
+                if veil > 0.0 {
+                    painter.circle_filled(
+                        logo.center(),
+                        LOGO_SIZE / 2.0 + 0.75,
+                        fade(theme::with_alpha(theme::tab_strip(), veil)),
+                    );
+                }
                 x = logo.right() + 8.0;
                 if detail > Detail::Logo {
                     let text = kit::galley(
@@ -193,7 +210,7 @@ impl TabBar<'_> {
                             (x, cy, right),
                             (tab.id, chart, detail),
                             block,
-                            (primary, weight, look.opacity),
+                            (primary, weight, tone_strength),
                         );
                     }
                     if let Some(layout) = &segments.layout
@@ -298,8 +315,8 @@ impl TabBar<'_> {
     ) -> f32 {
         let dim = if block.stale { 0.55 } else { 1.0 };
         let tone = match block.direction {
-            Direction::Up => theme::UP,
-            Direction::Down => theme::DOWN,
+            Direction::Up => theme::up(),
+            Direction::Down => theme::down(),
             Direction::Flat => theme::text_secondary(),
         }
         .gamma_multiply(opacity * dim);
@@ -370,6 +387,13 @@ impl TabBar<'_> {
 const CURVE_STEPS: usize = 8;
 /// The radius of a tab's top corners.
 const TAB_RADIUS: u8 = 8;
+/// How long a tab takes to come forward as the pointer reaches it, or to recede as it leaves.
+const EMPHASIS_SECONDS: f32 = 0.12;
+/// How much of the strip's colour is laid over an idle tab's logo.
+const IDLE_LOGO_VEIL: f32 = 0.5;
+/// How strongly an idle tab's up and down colours show. Those are data and stay readable; the
+/// least a red can be dimmed on the strip and keep 4.5:1 is about this.
+const IDLE_TONE: f32 = 0.9;
 
 /// The concave curves either side of the showing tab's bottom, which run its fill out into the
 /// bar below.

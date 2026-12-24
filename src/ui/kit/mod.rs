@@ -50,6 +50,7 @@ mod steps;
 mod tab_bar;
 pub mod table;
 mod text;
+mod text_edit;
 mod ticker_icon;
 pub mod time_text;
 pub mod timeframe_picker;
@@ -78,10 +79,11 @@ pub use form::{
 };
 pub use menu::{
     HEADING_INSET, MenuRow, ModelMenuEvent, context_popup, fitted_context_menu,
-    fitted_context_menu_min, fitted_menu, fitted_menu_rows, menu_fill, menu_fit, menu_fit_rows,
-    menu_frame, menu_heading, menu_item, menu_item_marked, menu_item_with_shortcut, menu_picker,
-    menu_picker_field, menu_picker_fitted, menu_picker_hinted, menu_popup, menu_row, menu_scope,
-    menu_separator, menu_submenu, model_menu, picker_trigger, show_popup,
+    fitted_context_menu_min, fitted_menu, fitted_menu_rows, fitted_picker_width, menu_fill,
+    menu_fit, menu_fit_rows, menu_frame, menu_heading, menu_item, menu_item_marked,
+    menu_item_with_shortcut, menu_picker, menu_picker_field, menu_picker_fitted,
+    menu_picker_hinted, menu_popup, menu_row, menu_scope, menu_separator, menu_submenu, model_menu,
+    picker_trigger, show_popup,
 };
 pub(crate) use menu::{
     MENU_FRAME_MARGIN, MENU_MAX_HEIGHT, MENU_ROW_HEIGHT, menu_width_for, menu_width_for_rows,
@@ -104,6 +106,7 @@ pub use text::{
     BOLD, MEDIUM, REGULAR, SEMIBOLD, centered_paragraph, digits, galley, galley_fitted, galley_on,
     galley_rows, galley_words, paragraph, size, text,
 };
+pub use text_edit::TextEdit;
 pub use ticker_icon::{
     cached_logo, chart_icon, chart_icon_with_label, fits_a_circle, monogram_on, monogram_with,
     round_image, source_badge, ticker_icon,

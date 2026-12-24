@@ -209,8 +209,8 @@ impl Default for BrokerPanelState {
 
 fn side_color(side: Side) -> Color32 {
     match side {
-        Side::Buy => theme::UP,
-        Side::Sell => theme::DOWN,
+        Side::Buy => theme::up(),
+        Side::Sell => theme::down(),
     }
 }
 

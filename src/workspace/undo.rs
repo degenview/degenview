@@ -790,6 +790,7 @@ mod tests {
                 time_ms: 1,
                 price: 2.0,
             },
+            pane: None,
         };
         let style = DrawingCommand::Style {
             id: 3,
@@ -866,6 +867,7 @@ mod tests {
                 time_ms: 9,
                 price: 2.0,
             },
+            pane: None,
         };
         workspace.apply_drawing_commands(chart, vec![DrawingCommand::Add(ruler)]);
         workspace.apply_drawing_commands(
@@ -901,6 +903,7 @@ mod tests {
                 time_ms: 9,
                 price: 2.0,
             },
+            pane: None,
         };
         workspace.apply_drawing_commands(chart, vec![DrawingCommand::Add(ruler)]);
         workspace.toggle_tool(Tool::Ruler);

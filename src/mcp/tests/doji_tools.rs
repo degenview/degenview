@@ -137,6 +137,7 @@ fn ask_offers_only_tools_that_look_and_act_offers_what_is_granted() {
     let ask = tools(&harness, Mode::Ask).specs();
     let ask: Vec<&str> = ask.iter().map(|tool| tool.name.as_str()).collect();
     assert!(ask.contains(&"degenview_list_workspaces"));
+    assert!(ask.contains(&"degenview_get_economic_events"));
     assert!(!ask.contains(&"degenview_add_indicator"));
 
     let act = tools(&harness, Mode::Act).specs();

@@ -68,6 +68,8 @@ impl RuntimeState {
             local_history_bar,
             expression_values,
             ta_states,
+            // Stays drawn when the bar is taken back, as on TradingView.
+            random: _,
             once_finished,
             plots,
             hlines,

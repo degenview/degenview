@@ -31,6 +31,8 @@ struct Inner {
     ai_prefs_read_at: Option<Instant>,
     /// The saved SEC contact address, read again only after a write.
     sec_contact: ChangeCached<String>,
+    /// The saved connection to Trader Workstation or IB Gateway, read again only after a write.
+    ibkr: ChangeCached<crate::service::ibkr::Connection>,
 }
 
 impl SharedForms {
@@ -52,9 +54,16 @@ impl SharedForms {
                 .setting::<String>(fundamentals::CONTACT_KEY)
                 .unwrap_or_default()
         });
+        let ibkr = inner.ibkr.get(store.change_stamp(), || {
+            store
+                .setting(crate::service::ibkr::CONNECTION_KEY)
+                .unwrap_or_default()
+        });
         FormInputs {
             ai_prefs,
             sec_contact: sec_contact.to_string(),
+            ibkr: (*ibkr).clone(),
+            metatrader: crate::service::metatrader::bridge().settings(),
         }
     }
 
@@ -79,6 +88,29 @@ impl SharedForms {
                             error = error
                         ))),
                     };
+            }
+            FormAction::SetIbkrConnection(connection) => {
+                inner.forms.ibkr.status =
+                    match store.set_setting(crate::service::ibkr::CONNECTION_KEY, &connection) {
+                        Ok(()) => {
+                            crate::service::ibkr::apply(connection);
+                            None
+                        }
+                        Err(error) => Some(StatusMessage::error(tr!(
+                            "Could not save the settings: {error}",
+                            error = error
+                        ))),
+                    };
+            }
+            FormAction::SetMetaTrader(enabled) => {
+                let bridge = crate::service::metatrader::bridge();
+                let settings = crate::model::metatrader::Settings {
+                    enabled,
+                    ..bridge.settings()
+                };
+                // Applied even when the save fails, like the time zone.
+                let _ = store.set_metatrader(&settings);
+                bridge.configure(settings);
             }
             FormAction::Ai(AiAction::SavePrefs(prefs)) => {
                 if let Err(error) = prefs.save(store) {

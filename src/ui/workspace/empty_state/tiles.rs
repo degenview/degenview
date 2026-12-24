@@ -303,7 +303,7 @@ pub fn market_row(ui: &mut Ui, rect: Rect, id: Id, market: Market, frame: &mut F
 /// The week's move, right-aligned to `right`: the share over the amount, or the amount alone
 /// where the move has no share, in the colour of the direction. Returns where it starts.
 fn paint_change(ui: &Ui, row: Rect, right: f32, change: &ChangeText, up: bool) -> f32 {
-    let color = if up { theme::UP } else { theme::DOWN };
+    let color = if up { theme::up() } else { theme::down() };
     let (lead, under) = match &change.percent {
         Some(percent) => (percent.as_str(), change.amount.as_deref()),
         None => (change.amount.as_deref().unwrap_or_default(), None),

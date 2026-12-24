@@ -50,12 +50,18 @@ Every colour is optional: unset follows the app theme (the swatch shows what it 
 stays put through a theme change until **Reset** hands it back. The picker's alpha is the
 opacity. Every row writes straight into the chart, which repaints at once.
 
+Candle colours work the same way (`ChartAppearance::bullish`/`bearish`, `None` = the theme's).
+Builds before themes wrote both on every chart, so a stored factory colour (`#089981`,
+`#F23645`) reads as "the theme's" unless the row says `keep_factory`, which a preset that fixes
+those colours writes.
+
 - **Background.** Solid, or a vertical gradient (top and bottom). Both fill the plot, its scales
   and every script pane in one rectangle, so there is no seam between them. A gradient is one
   four-vertex mesh the GPU interpolates: no texture to rebuild, exact at any size or display
   scale. The solid colour and the two stops are each remembered while the other mode is on. The
   default gradient bottom is the chart surface leaning towards the accent. Pine's
-  `chart.bg_color` still reads the theme's, not the custom backdrop.
+  `chart.bg_color` reads this backdrop (the chart's own, else the theme's; the middle of a
+  gradient, as TradingView returns it) and `chart.fg_color` the text colour that reads best on it.
 - **Vertical / horizontal grid lines.** On/off, colour (with opacity) and solid/dashed/dotted.
   The horizontal lines stand on the price axis' labels and the vertical lines on the time axis'
   labels: one tick list each, from `degenview_chart_core::axis::{price, time}` (below). The
@@ -127,8 +133,16 @@ opacity. Every row writes straight into the chart, which repaints at once.
   price being drawn off the scale (`scale_chart_only`; [what the range fits](price-scale.md#what-the-automatic-range-fits)).
   Per chart, in the Scales section of this page and in the price axis' right-click menu. Off by
   default; written only when set.
+- **Last price label / Last price line.** On/off for the last price's tag on the price axis and for
+  its dotted line across the plot (`last_price_label`, `last_price_line`), apart from each other, as
+  TradingView's *Symbol last price label* and line. A price-based chart's own last close, the dashed
+  line and outlined tag, goes with them. The countdown stays without the label, alone in the tag, and
+  the "D" of a late market stays beside whatever the tag holds. Hiding the label does not change the
+  axis's width, and an extended-hours price keeps its own tag and line. Per chart, in the Scales
+  section of this page and in the price axis' right-click menu, under *Labels* and *Lines* as in
+  TradingView. On by default; written only when off.
 - **Countdown to bar close.** On/off for the time the forming bar has left, a second row inside the
-  main series' last-price tag on the price axis ([the countdown](#countdown-to-bar-close) below).
+  main series' last-price tag (the only row where the label is off) on the price axis ([the countdown](#countdown-to-bar-close) below).
   Per chart, in the Scales section of this page and in the price axis' right-click menu. On by
   default (TradingView's Supercharts default could not be established: its charting library's is
   off, the chart the page was checked on had it on). Persisted in the canvas, so templates and
@@ -320,7 +334,7 @@ Not offered: an eyedropper and a numeric RGB/HSB mode.
 ## Layering
 
 Back to front: backdrop → grid → watermark → script backgrounds → the price chart's sources →
-strategy trades → [DegenView mark, when the price chart is the lowest pane] → drawings → replay
+strategy trades → drawings → event markers → [DegenView mark, when the price chart is the lowest pane] → replay
 overlay → last-price tag → time axis → script panes ([DegenView mark] in the lowest one) and their
 separators → crosshair → paper-trading markers → navigation buttons.
 
@@ -356,10 +370,12 @@ A snapshot lifts nothing.
 corner of the lowest pane, as TradingView puts its logo. Measured on the live TradingView chart
 (2026-12-17): the logo is the last thing painted on the pane's background canvas, so it stands over
 the grid, the volume, the bars and every indicator line of that pane; drawings, the crosshair, the
-legend and the header are on the canvas above it. A chart with panes under the price chart carries
+legend and the header are on the canvas above it. Ours floats over the drawings and the event
+markers as well, so nothing hides it or moves it. A chart with panes under the price chart carries
 it in the lowest one only, where the navigation buttons also stand (`FrameLayout::mark_pane`, `foot`: the last pane that shows values, not a title
-strip); otherwise it is in the price chart, above the stock event markers on the plot's foot, with
-the navigation group on the same row, in the middle of the foot.
+strip); otherwise it is in the price chart, on the plot's foot, with the navigation group on the
+same row, in the middle of the foot. Event markers never lift either: the mark and the group stay
+at the foot whatever markers stand there, and are painted over them.
 
 - **Look.** 22 pt tall, 10 pt from the pane's left and bottom edges, 70 % of its colour. The name
   is ink chosen against the fill at the pane's foot (`ink_on`: near black on a light canvas, near
@@ -467,16 +483,19 @@ market, not the look.
   code, never stored, cannot be changed and can be duplicated into editable templates.
 - **Manage**: apply, duplicate (`<name> copy`, numbered), rename (with description), update from
   this chart (asks first, never silent), delete (asks first), created/updated time.
-- **New charts** start from one template, chosen with the star on its row in Manage (a preset
-  can be chosen; the star again goes back to the app's own look). The choice is the setting
-  `chart.defaultTemplate`, an id, so updating or renaming the template changes what new charts get,
-  and deleting it clears the choice. It applies where a chart is added (Add Chart, ⌘K, a
+- **New charts** start from the app's own look, which follows the app theme, or from one template
+  chosen with the star on its row in Manage (a preset can be chosen; the star on that row again
+  goes back to the app's look). The choice is the setting `chart.defaultTemplate`, an id (`0` or no
+  setting is the app's look), so updating or renaming the template changes what new charts get, and
+  deleting it forgets the choice. It applies where a chart is added (Add Chart, ⌘K, a
   watchlist row, MCP `add_chart`, a new tab), through `ChartWorkspace::new_chart`, with the same
   rule as Apply to all: a market that cannot draw the template's chart type, or is drawn as a
   line, takes its colors and canvas only (`scope_for_new_chart`). Charts that already exist, saved
   layouts and duplicated charts keep their own look, and *Reset chart appearance* still returns to
   the app's own defaults. A Mac that has the choice but not yet the template (iCloud) starts
   charts from the app's look until it arrives.
+  The Pine Studio preview chart follows the same choice (`PreviewState::follow_default_look`, colours
+  and canvas only: it keeps its own chart type) and restyles when the choice or the template changes.
 - **Names** are trimmed, 1–48 characters, no control characters, unique ignoring case (presets
   included); descriptions are up to 200 characters.
 - **Storage**: the `chart_template` document table (`id/position/payload`). The sheet reads it
@@ -500,10 +519,7 @@ market, not the look.
   bar's prices.
 - The watermark has no separate symbol/description/interval toggles or custom text.
 - Only solid/dashed/dotted line styles (TradingView's library has more).
-- Pine `chart.bg_color`/`fg_color` follow the app theme, not a custom backdrop.
 - Charts are per-chart settings only; there is no document-wide "apply to every window".
-- No toggles for the last-price label or line (TradingView has *Symbol last price label* and a
-  line one); only the countdown can be turned off.
 - The crosshair's price pill and a drawing's price tag paint over the last-price tag, countdown
   row included, as they do over the price alone.
 - No countdown for the stocks of other exchanges (European, Saudi, Vietnamese, Russian), options,

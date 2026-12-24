@@ -160,11 +160,11 @@ pub fn credential_saved_hint() -> &'static str {
 pub fn ai_server_url_hint() -> &'static str {
     if cfg!(target_os = "macos") {
         tr!(
-            "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a server on this Mac."
+            "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this Mac, a local network IP address or a .local name."
         )
     } else {
         tr!(
-            "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a server on this computer."
+            "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this computer, a local network IP address or a .local name."
         )
     }
 }
@@ -172,9 +172,13 @@ pub fn ai_server_url_hint() -> &'static str {
 /// Why a plain HTTP address elsewhere is refused.
 pub fn ai_plain_http_refused() -> &'static str {
     if cfg!(target_os = "macos") {
-        tr!("Use https://, or http:// only for a server on this Mac.")
+        tr!(
+            "Use https://, or http:// only for this Mac, a local network IP address or a .local name."
+        )
     } else {
-        tr!("Use https://, or http:// only for a server on this computer.")
+        tr!(
+            "Use https://, or http:// only for this computer, a local network IP address or a .local name."
+        )
     }
 }
 
@@ -466,9 +470,60 @@ pub const fn has_file_dialogs() -> bool {
     cfg!(any(target_os = "macos", target_os = "linux", windows))
 }
 
-/// Whether the background alert agent, Login Items and the macOS notification centre exist.
+/// Whether the background alert agent and Login Items exist.
 pub const fn has_system_notifications() -> bool {
     cfg!(target_os = "macos")
+}
+
+/// Whether alerts can go out as system notifications (`service::alert::macos_notifications`):
+/// the macOS notification centre or Windows notifications.
+pub const fn has_desktop_notifications() -> bool {
+    cfg!(any(target_os = "macos", windows))
+}
+
+/// The name of the system-notifications switch in Settings ▸ Notifications.
+pub fn desktop_notifications_title() -> &'static str {
+    if cfg!(windows) {
+        tr!("Windows Notifications")
+    } else {
+        tr!("macOS Notifications")
+    }
+}
+
+/// What the system-notifications switch does. Windows has no background agent: only while open.
+pub fn desktop_notifications_hint() -> &'static str {
+    if cfg!(windows) {
+        tr!("Send alerts as Windows notifications while DegenView is open.")
+    } else {
+        tr!("Send alerts through Notification Center, including in the background.")
+    }
+}
+
+/// The Alerts window's note when the system has DegenView's notifications turned off.
+pub fn desktop_notifications_denied() -> &'static str {
+    if cfg!(windows) {
+        tr!(
+            "Alerts still fire and are logged here, but Windows will not show them. Turn on notifications for DegenView in Windows Settings."
+        )
+    } else {
+        tr!(
+            "Alerts still fire and are logged here, but macOS will not show them. Allow DegenView in System Settings."
+        )
+    }
+}
+
+/// Opens the system's own notification settings, where DegenView's are turned back on.
+pub fn open_notification_settings() {
+    let mut command = if cfg!(windows) {
+        let mut command = std::process::Command::new("explorer");
+        command.arg("ms-settings:notifications");
+        command
+    } else {
+        let mut command = std::process::Command::new("/usr/bin/open");
+        command.arg("x-apple.systempreferences:com.apple.Notifications-Settings.extension");
+        command
+    };
+    let _ = command.spawn();
 }
 
 /// Opens the OS file browser on `path`, selecting it where the OS can.
@@ -495,6 +550,12 @@ pub const fn has_icloud_sync() -> bool {
     cfg!(all(target_os = "macos", feature = "icloud"))
 }
 
+/// Whether this build can read a MetaTrader 5 terminal, which only runs on Windows. Settings
+/// hides the page otherwise.
+pub const fn reads_metatrader() -> bool {
+    cfg!(windows)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -516,6 +577,7 @@ mod tests {
             );
             assert_eq!(show_in_file_manager(), "Show in Explorer");
             assert!(!has_system_notifications());
+            assert!(has_desktop_notifications());
         } else {
             assert_eq!(
                 webhook_secret_in_use(),

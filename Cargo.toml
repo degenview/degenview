@@ -57,7 +57,7 @@ tar = { version = "0.4.46", default-features = false }
 
 [package]
 name = "degenview"
-version = "0.6.0-rc.56"
+version = "0.6.0-rc.59"
 edition.workspace = true
 rust-version.workspace = true
 description = "A native macOS market dashboard, rewritten in Rust"
@@ -90,8 +90,8 @@ dev-mock-broker = ["degenview-brokers/testing"]
 # their first painted frame; issue #622 and #733): AGENTS.md "Supply chain".
 # The library is still called `eframe`, so `use eframe::...` is unchanged.
 # Its default features are listed, all but `system_fonts` (on-demand system font fallback, new in 0.37):
-# the app picks its own fonts (`ui::theme`).
-eframe = { package = "degenview-eframe", version = "=0.37.4", default-features = false, features = [
+# the app picks its own fonts and wraps that lookup itself (`ui::theme`).
+eframe = { package = "degenview-eframe", version = "=0.37.5", default-features = false, features = [
     "accesskit",
     "clipboard",
     "default_fonts",
@@ -109,6 +109,10 @@ egui = { version = "0.37.0", default-features = false, features = [
     "experimental",
     "monochrome_emoji_fonts",
 ] }
+# egui's system-font lookup (CoreText, DirectWrite, fontconfig) for the writing systems no font of
+# ours has. `eframe` can install it itself (`system_fonts`), but the app sets its own providers and
+# wraps this one (`ui::theme::system_fallback`).
+egui_system_font_provider = "0.37.0"
 # Only for winit's default features (Wayland loaded at run time, client-side decorations), which
 # eframe's own defaults turn on and the list above cannot name. Not used from code.
 winit = "0.30.13"
@@ -135,7 +139,7 @@ thiserror.workspace = true
 # system is set to, CLDR locale fallback, and dates and lists written the way a language writes them. ICU4X
 # formatters use their compiled-in data (every language, about 1.5 MB in a release build); no
 # build script and no data files to ship.
-ferrocat-po = { version = "3.6.0", default-features = false }
+ferrocat-po = { version = "4.0.1", default-features = false }
 sys-locale = "0.3.2"
 icu_locale = "2.4.0"
 icu_locale_core = "2.4.0"
@@ -151,6 +155,11 @@ icu_normalizer = { version = "2.4.0", default-features = false, features = ["com
 hmac = "0.12.1"
 rusqlite.workspace = true
 tungstenite = { version = "0.30", features = ["rustls-tls-native-roots"] }
+# Interactive Brokers' Trader Workstation / IB Gateway socket (`service::wiring::gateway`): the
+# blocking client only, no async runtime. Pinned exactly like the other broker client.
+ibapi = { version = "=6.2.0", default-features = false, features = ["sync"] }
+# The date type `ibapi` takes and returns (already in the tree through it).
+time = { version = "0.3", default-features = false }
 # 3.5.1 percent-encodes proxy credentials; `Spec::build` relies on it (3.4.x mangles `@`, `:`, `/`).
 ureq = { version = "3.5.1", features = ["socks-proxy"] }
 # `client` and tokio's `io-util` are for the pipe the built-in assistant calls the tools through
@@ -176,7 +185,7 @@ rustls-webpki = { version = "0.103", default-features = false, features = ["ring
 # account in sync, in their own repository (degenview/brokers) and published to crates.io. Pinned to
 # one exact version; no UI, database or async runtime lives in it. DegenView supplies the secret
 # store, the pending-order journal and everything on screen. docs/broker-trading.md.
-degenview-brokers = { version = "=0.11.0", features = ["coinbase", "binance", "kraken", "okx", "alpaca", "bitvavo", "robinhood", "bitpanda"] }
+degenview-brokers = { version = "=0.13.0", features = ["coinbase", "binance", "kraken", "okx", "alpaca", "bitvavo", "robinhood", "bitpanda", "bybit", "bingx"] }
 # The market's own crates: its pure types, and the venues that serve them behind ports the app
 # implements (the network, the clock, the credentials, the cache).
 degenview-data = { workspace = true, features = ["parquet"] }
@@ -199,6 +208,9 @@ futures-util = { version = "0.3.34", default-features = false }
 rustls-native-certs = "0.8"
 
 # Secret storage on Linux (docs/flatpak.md): the Secret Service, or the Secret portal in a Flatpak.
+# The syllables a text field measures, cut as epaint cuts them (`ui::kit::TextEdit`).
+unicode-segmentation = "1.13.3"
+
 [target.'cfg(target_os = "linux")'.dependencies]
 oo7 = "0.7"
 # The XDG file chooser portal, which a Flatpak has no other way to reach a file through. No GTK:
@@ -219,7 +231,13 @@ tar.workspace = true
 # The system's own open and save panels (`service::system::file_dialog`).
 rfd = { version = "0.18", default-features = false }
 zip.workspace = true
-windows-sys = { version = "0.61.2", default-features = false, features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Security_Credentials", "Win32_Security_Cryptography", "Win32_System_Registry", "Win32_System_Time", "Win32_UI_WindowsAndMessaging"] }
+# Reads a MetaTrader 5 terminal over its local pipe (`service::metatrader`). Pinned, and read
+# before pinning: it can also sign in and trade, which `layout_tests.rs` forbids here.
+metatrader5 = "=0.1.0"
+windows-sys = { version = "0.61.2", default-features = false, features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Security_Credentials", "Win32_Security_Cryptography", "Win32_System_Registry", "Win32_System_Threading", "Win32_System_Time", "Win32_UI_WindowsAndMessaging"] }
+# Alerts as Windows notifications (`service::alert::macos_notifications`). Already in the tree
+# (accesskit, fontique).
+windows = { version = "0.62.2", default-features = false, features = ["Data_Xml_Dom", "UI_Notifications"] }
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"
@@ -253,6 +271,7 @@ objc2-foundation = { version = "0.3.2", features = [
     "NSError",
     "NSNotification",
     "NSObject",
+    "NSProcessInfo",
     "NSRunLoop",
     "NSString",
 ] }
@@ -298,6 +317,9 @@ zip.workspace = true
 # The fake ports and venues the app's own tests build the market from (`degenview-market`'s
 # `test-support` feature); no release build has them.
 degenview-market = { workspace = true, features = ["test-support"] }
+# The fake Trader Workstation of `service::wiring::gateway` (`fake_tws.rs`, also `examples/fake_tws.rs`)
+# writes the protobuf messages `ibapi` speaks; the crate is already in the tree through `ibapi`.
+prost = { version = "0.14", default-features = false, features = ["derive"] }
 # `i18n` tests: read the `tr!` calls out of the source (both already in the tree) and check the
 # gettext plural formulas of the catalogs against CLDR (`icu_plurals`). The layout tests read the
 # source as Rust with the same two (`visit`).
@@ -305,6 +327,6 @@ syn = { version = "3", features = ["full", "visit"] }
 proc-macro2 = { version = "1", features = ["span-locations"] }
 icu_plurals = "2.4.0"
 # The crate's loopback mock exchange, for tests of the live-trading host.
-degenview-brokers = { version = "=0.11.0", features = ["testing"] }
+degenview-brokers = { version = "=0.13.0", features = ["testing"] }
 degenview-fundamentals = { version = "=0.1.2", default-features = false, features = ["testing"] }
 parquet = { version = "60.2.0", default-features = false }

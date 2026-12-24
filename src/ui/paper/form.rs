@@ -22,7 +22,7 @@ pub fn field_label(ui: &mut egui::Ui, text: &str) {
 /// The red error, or the quiet hint, under a field.
 pub fn field_footer(ui: &mut egui::Ui, error: Option<&String>, hint: Option<&str>) {
     let (text, color) = match (error, hint) {
-        (Some(error), _) => (error.as_str(), theme::DOWN),
+        (Some(error), _) => (error.as_str(), theme::down()),
         (None, Some(hint)) => (hint, theme::text_tertiary()),
         _ => return,
     };
@@ -56,7 +56,7 @@ pub fn text_field(
         egui::Sense::click(),
     );
     let (border, width) = if is_error {
-        (theme::with_alpha(theme::DOWN, 0.8), 1.5)
+        (theme::with_alpha(theme::down(), 0.8), 1.5)
     } else if focused {
         (theme::with_alpha(theme::text_secondary(), 0.8), 1.5)
     } else {
@@ -69,10 +69,6 @@ pub fn text_field(
         egui::Stroke::new(width, border),
         egui::StrokeKind::Inside,
     );
-    if background.clicked() {
-        ui.memory_mut(|memory| memory.request_focus(id));
-    }
-
     let mut clicked = false;
     let mut inner = ui.new_child(
         egui::UiBuilder::new()
@@ -118,6 +114,11 @@ pub fn text_field(
     }
     let room = inner.available_width().max(36.0);
     kit::plain_field(&mut inner, id, text, placeholder, 14.0, kit::REGULAR, room);
+    // After the text box exists: its own press check gives up a focus taken before it, as the
+    // press was not on it, and the box is only as wide as its text.
+    if background.clicked() {
+        ui.memory_mut(|memory| memory.request_focus(id));
+    }
     clicked
 }
 
@@ -239,4 +240,24 @@ pub fn dropdown_field_with(
         });
     }
     chosen
+}
+
+#[cfg(test)]
+mod focus_tests {
+    use super::*;
+    use crate::ui::render_tests::Clicker;
+
+    /// The box looks like the input: a press in its padding, beside the text, focuses the text too.
+    #[test]
+    fn a_press_in_the_blank_part_of_the_box_focuses_the_field() {
+        let mut text = "0.001".to_owned();
+        let mut body = |ui: &mut egui::Ui| {
+            text_field(ui, "focus-test", &mut text, "Size", "BTC", false, None);
+        };
+        let mut screen = Clicker::new(egui::vec2(400.0, 200.0));
+        screen.frame(Vec::new(), &mut body);
+        screen.click_at(egui::Pos2::new(4.0, 17.0), &mut body);
+        let id = Id::unique(("paper-text-field", "focus-test"));
+        assert!(screen.context().memory(|memory| memory.has_focus(id)));
+    }
 }

@@ -25,6 +25,7 @@ const OANDA_ACCOUNT: &str = "credentials-v1";
 const CMC_SERVICE: &str = "es.nico.degenview.coinmarketcap";
 const TIINGO_SERVICE: &str = "es.nico.degenview.tiingo";
 const BITPANDA_SERVICE: &str = "es.nico.degenview.bitpanda-data";
+const TWELVEDATA_SERVICE: &str = "es.nico.degenview.twelvedata";
 /// The account every single-key item is saved under.
 const API_KEY_ACCOUNT: &str = "api-key-v1";
 
@@ -456,6 +457,12 @@ pub const BITPANDA_KEY: ApiKeyItem = ApiKeyItem(Scope {
     shared_group: false,
 });
 
+/// Twelve Data's API key.
+pub const TWELVEDATA_KEY: ApiKeyItem = ApiKeyItem(Scope {
+    service: TWELVEDATA_SERVICE,
+    shared_group: false,
+});
+
 /// Tiingo's API token.
 pub const TIINGO_KEY: ApiKeyItem = ApiKeyItem(Scope {
     service: TIINGO_SERVICE,
@@ -469,7 +476,7 @@ struct KeyCache {
     exists: Option<bool>,
 }
 
-/// A provider's one API key (CoinMarketCap, Tiingo, Bitpanda).
+/// A provider's one API key (CoinMarketCap, Tiingo, Bitpanda, Twelve Data).
 pub struct ApiKeyStore {
     item: ApiKeyItem,
     backend: Box<dyn KeyBackend>,
@@ -504,6 +511,12 @@ impl ApiKeyStore {
     pub fn bitpanda() -> &'static Self {
         static STORE: OnceLock<ApiKeyStore> = OnceLock::new();
         STORE.get_or_init(|| Self::with_backend(BITPANDA_KEY, default_backend()))
+    }
+
+    /// Twelve Data's key, as the app saves it.
+    pub fn twelvedata() -> &'static Self {
+        static STORE: OnceLock<ApiKeyStore> = OnceLock::new();
+        STORE.get_or_init(|| Self::with_backend(TWELVEDATA_KEY, default_backend()))
     }
 
     /// Tiingo's token, as the app saves it.
@@ -587,6 +600,7 @@ pub const OANDA_ENVIRONMENT_ENV: &str = "DEGENVIEW_OANDA_ENVIRONMENT";
 pub const CMC_API_KEY_ENV: &str = "DEGENVIEW_CMC_API_KEY";
 pub const TIINGO_API_KEY_ENV: &str = "DEGENVIEW_TIINGO_API_KEY";
 pub const BITPANDA_API_KEY_ENV: &str = "DEGENVIEW_BITPANDA_API_KEY";
+pub const TWELVEDATA_API_KEY_ENV: &str = "DEGENVIEW_TWELVEDATA_API_KEY";
 
 fn non_empty(value: Option<String>) -> Option<String> {
     value
@@ -666,6 +680,7 @@ fn holder(source: DataSource) -> Option<&'static dyn KeyHolder> {
         DataSource::CoinMarketCap => Some(ApiKeyStore::cmc()),
         DataSource::Tiingo => Some(ApiKeyStore::tiingo()),
         DataSource::Bitpanda => Some(ApiKeyStore::bitpanda()),
+        DataSource::TwelveData => Some(ApiKeyStore::twelvedata()),
         _ => None,
     }
 }
@@ -779,6 +794,16 @@ pub fn oanda_configured() -> bool {
     OandaCredentialsStore::shared().is_configured()
 }
 
+/// Whether a Tiingo token is saved or in the environment, without reading the saved one.
+pub fn tiingo_configured() -> bool {
+    ApiKeyStore::tiingo().is_configured() || from_environment(DataSource::Tiingo)
+}
+
+/// Whether a Twelve Data key is saved or in the environment, without reading the saved one.
+pub fn twelvedata_configured() -> bool {
+    ApiKeyStore::twelvedata().is_configured() || from_environment(DataSource::TwelveData)
+}
+
 /// The Oanda login to send: what the user saved in Settings, else the environment.
 pub fn oanda_credentials_with(
     store: &OandaCredentialsStore,
@@ -832,6 +857,18 @@ pub fn bitpanda_api_key() -> Option<String> {
     bitpanda_api_key_with(ApiKeyStore::bitpanda(), &|name| std::env::var(name).ok())
 }
 
+/// The Twelve Data key to send: the saved one, else the environment.
+pub fn twelvedata_api_key_with(
+    store: &ApiKeyStore,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Option<String> {
+    saved_or_env(store, env, TWELVEDATA_API_KEY_ENV)
+}
+
+pub fn twelvedata_api_key() -> Option<String> {
+    twelvedata_api_key_with(ApiKeyStore::twelvedata(), &|name| std::env::var(name).ok())
+}
+
 /// The Tiingo token to send: the saved one, else the environment.
 pub fn tiingo_api_key_with(
     store: &ApiKeyStore,
@@ -858,6 +895,7 @@ fn from_environment_with(source: DataSource, env: &dyn Fn(&str) -> Option<String
         DataSource::CoinMarketCap => non_empty(env(CMC_API_KEY_ENV)).is_some(),
         DataSource::Tiingo => non_empty(env(TIINGO_API_KEY_ENV)).is_some(),
         DataSource::Bitpanda => non_empty(env(BITPANDA_API_KEY_ENV)).is_some(),
+        DataSource::TwelveData => non_empty(env(TWELVEDATA_API_KEY_ENV)).is_some(),
         _ => false,
     }
 }
@@ -1627,6 +1665,7 @@ mod tests {
             DataSource::CoinMarketCap,
             DataSource::Tiingo,
             DataSource::Bitpanda,
+            DataSource::TwelveData,
         ] {
             assert!(key_stamp(source).is_some(), "{source:?}");
             assert!(
@@ -1642,6 +1681,7 @@ mod tests {
                     | DataSource::CoinMarketCap
                     | DataSource::Tiingo
                     | DataSource::Bitpanda
+                    | DataSource::TwelveData
             );
             assert_eq!(key_stamp(source).is_some(), needs, "{source:?}");
         }
