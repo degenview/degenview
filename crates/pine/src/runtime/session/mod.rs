@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use super::arrays::Array;
 use super::fast_hash::FastMap;
-use super::state::{AlertEvent, RuntimeState};
+use super::state::{AlertEvent, RequestContext, RuntimeState, SiteId};
 use super::support::{LibraryLinkage, SecurityDataProvider};
 use super::types::{Flow, RuntimeFunction};
 use super::value::RuntimeValue;
@@ -105,9 +105,12 @@ pub struct Session {
     /// The same for the requests: what the last live tick of a candle left
     /// (`detached_copies_written`), by the call sites that lead to the request and then by the
     /// candle's open time. Not part of a site's own state, which a rewind may drop with the site.
-    pub(crate) request_carried: FastMap<Vec<usize>, FastMap<i64, CarriedCandle>>,
-    /// The call sites of the requests now running, outermost first.
-    pub(crate) request_path: Vec<usize>,
+    pub(crate) request_carried: FastMap<Vec<SiteId>, FastMap<i64, CarriedCandle>>,
+    /// The requests now running, outermost first.
+    pub(crate) request_path: Vec<SiteId>,
+    /// Everything requests have asked for in this run: a [`SiteId`] names one by its index, so a
+    /// call does not copy its symbol on every bar. Never rolled back, so the ids stay.
+    pub(crate) request_contexts: Vec<RequestContext>,
     /// Scratch for the key a `varip` name is kept under, so reading it does not allocate.
     intrabar_key: String,
     /// The arrays a `var` has claimed on the running bar (`slice_claims`).
@@ -353,6 +356,7 @@ impl Session {
         self.intrabar_objects.clear();
         self.request_carried.clear();
         self.request_path.clear();
+        self.request_contexts.clear();
         self.halted = None;
         self.last_open_time = None;
         self.last_committed_open_time = None;

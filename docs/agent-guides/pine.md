@@ -963,6 +963,15 @@ slug in `DataSource::watchlist_slug` and scripts have it.
 Known gap, unchanged: inside a `request.security` expression `syminfo.*` still describes the chart's
 symbol, not the requested one.
 
+### request.security state
+
+One call site reads many series when `symbol` or `timeframe` varies (a loop, a `series` argument).
+State is kept per `SiteId`: the call site and what it asked for there (`RequestContext`: symbol,
+timeframe, `gaps`, `lookahead`, `calc_bars_count`). Never key request state by call site alone. A new
+argument that changes what a site holds or answers belongs in `RequestContext`. The `expression` is
+not part of it: TradingView refuses one that depends on a loop's variables, which this engine does
+not check yet.
+
 ### request.security slices
 
 A `request.security` expression that reads script variables (`longTrend` in
