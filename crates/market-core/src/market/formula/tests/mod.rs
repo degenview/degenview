@@ -12,6 +12,11 @@ fn canonical(text: &str) -> String {
     formula(text).canonical()
 }
 
+/// The candles of `formula` from those of its legs.
+fn combine(formula: &Formula, series: &[Vec<Kline>], timeframe: Timeframe) -> Vec<Kline> {
+    Plan::new(formula, timeframe).candles(series)
+}
+
 #[test]
 fn tradingviews_stored_spelling() {
     for (typed, stored) in [
@@ -290,34 +295,6 @@ fn a_bar_needs_every_leg_and_a_value() {
 }
 
 #[test]
-fn a_shares_hours_meet_a_coins() {
-    let hour = 3_600_000;
-    let at = |open_time| {
-        let mut bar = bar(open_time, 2.0, 2.0, 2.0, 2.0, 1.0);
-        bar.close_time = open_time + hour - 1;
-        bar
-    };
-    // 14:30 against 15:00, and so on.
-    let share = vec![at(14 * hour + hour / 2), at(15 * hour + hour / 2)];
-    let coin = vec![at(14 * hour), at(15 * hour), at(16 * hour)];
-    let both = combine(
-        &formula("BTC/ETH"),
-        &[share.clone(), coin],
-        Timeframe::HOUR_1,
-    );
-    assert_eq!(
-        both.iter().map(|bar| bar.open_time).collect::<Vec<_>>(),
-        [15 * hour, 16 * hour]
-    );
-    let shares = combine(
-        &formula("BTC/ETH"),
-        &[share.clone(), share],
-        Timeframe::HOUR_1,
-    );
-    assert_eq!(shares[0].open_time, 14 * hour + hour / 2);
-}
-
-#[test]
 fn a_bare_share_or_index_is_not_looked_for_on_an_exchange() {
     let formula = parse("AAPL/SPY*^GSPC+SOL", US).unwrap();
     assert_eq!(
@@ -363,6 +340,17 @@ fn a_formula_keeps_the_hours_of_the_leg_open_least_whichever_side_it_is_written_
     ] {
         for symbol in [format!("{share}*{other}"), format!("{other}*{share}")] {
             assert_eq!(formula.hours_market(&symbol).0, keeps, "{symbol}");
+        }
+    }
+    // Open as many days, but gold rests for an hour of each.
+    for (gold, pair) in [
+        ("OANDA:XAU_USD", "OANDA:EUR_USD"),
+        ("OANDA:XAU_USD", "YAHOO:EURUSD=X"),
+        ("TIINGO:xauusd", "TIINGO:eurusd"),
+    ] {
+        for symbol in [format!("{gold}*{pair}"), format!("{pair}*{gold}")] {
+            let (_, name) = formula.hours_market(&symbol);
+            assert_eq!(gold.split_once(':').unwrap().1, name, "{symbol}");
         }
     }
     // Two of Yahoo's: Paris is open longer than New York, Riyadh not as long.
@@ -584,7 +572,9 @@ fn a_week_rolled_up_from_days_is_tradingviews() {
             volume: 1.0,
         })
         .collect();
-    let weeks = roll_up(&candles, Timeframe::WEEK_1);
+    let ratio = formula("BTCUSDT*1");
+    let plan = Plan::new(&ratio, Timeframe::WEEK_1);
+    let weeks = plan.candles(std::slice::from_ref(&candles));
     assert_eq!(weeks.len(), 1);
     let week = &weeks[0];
     assert_eq!(
@@ -592,10 +582,17 @@ fn a_week_rolled_up_from_days_is_tradingviews() {
         (3.112157951, 3.419611123, 3.063961103, 3.256122293)
     );
     assert_eq!((week.open_time, week.volume), (monday, 7.0));
-    assert!(opens_its_bucket(&candles[0], Timeframe::WEEK_1));
-    assert!(!opens_its_bucket(&candles[1], Timeframe::WEEK_1));
-    assert_eq!(leg_timeframe(Timeframe::WEEK_1), Timeframe::DAY_1);
-    assert_eq!(leg_timeframe(Timeframe::DAY_1), Timeframe::DAY_1);
+    assert_eq!(plan.asked(0), Timeframe::DAY_1);
+    // A week that starts on Tuesday lacks Monday, which a venue may stamp the evening before.
+    assert_eq!(plan.missing(0, monday, &candles[0]), None);
+    let evening = monday - 4 * 3_600_000;
+    assert_eq!(
+        plan.missing(0, monday, &candles[1]),
+        Some((evening, monday + DAY))
+    );
+    let days = Plan::new(&ratio, Timeframe::DAY_1);
+    assert_eq!(days.asked(0), Timeframe::DAY_1);
+    assert_eq!(days.missing(0, monday, &candles[1]), None);
 }
 
 /// Every spelling of one market a venue's naming reads, bare and with its prefix, stays one market.
@@ -957,4 +954,31 @@ fn a_formula_answers_for_the_users_data_in_it() {
     // A value that stands keeps no hours: the formula keeps those of the legs that make bars.
     assert_eq!(source.market_grid(beside_a_coin), Grid::Utc);
     assert_eq!(source.market_grid(beside_candles), Grid::UsEquities);
+}
+
+#[test]
+fn a_formula_over_a_terminals_history_reads_the_terminal() {
+    let source = DataSource::Formula;
+    assert!(source.reads_terminal("MT5:EURUSD/MT5:GBPUSD"));
+    assert!(source.reads_terminal("BINANCE:BTCUSDT/MT5:EURUSD"));
+    assert!(!source.reads_terminal("BINANCE:ETHUSDT/BINANCE:BTCUSDT"));
+    assert!(DataSource::MetaTrader.reads_terminal("EURUSD"));
+    assert!(!DataSource::Binance.reads_terminal("BTCUSDT"));
+}
+
+mod spans;
+
+/// dxFeed writes a pair with a slash, a venue after a colon and a future with a leading slash:
+/// none of them is a formula.
+#[test]
+fn a_dxfeed_id_with_a_slash_is_one_market() {
+    for text in ["DXFEED:EUR/USD", "DXFEED:BTC/USD:CXDXF", "DXFEED:/ES:XCME"] {
+        let id = text.strip_prefix("DXFEED:").unwrap_or_default();
+        assert_eq!(
+            crate::market::venue::resolve(text, DataSource::Alpaca),
+            Some((DataSource::DxFeed, id.to_owned())),
+            "{text}"
+        );
+        assert_eq!(detect(text, US), None, "{text}");
+    }
 }

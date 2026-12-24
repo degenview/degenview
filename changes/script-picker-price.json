@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "The market picker in Pine Studio and in script alerts now shows prices instead of staying on “Loading price…”.",
+      "de": "Die Marktauswahl in Pine Studio und bei Skript-Alarmen zeigt jetzt Kurse, statt bei „Kurs wird geladen…“ stehen zu bleiben.",
+      "es": "El selector de mercado de Pine Studio y de las alertas de scripts ahora muestra precios en lugar de quedarse en «Cargando precio…».",
+      "hi": "Pine Studio और स्क्रिप्ट अलर्ट का मार्केट पिकर अब “कीमत लोड हो रही है…” पर अटके रहने के बजाय कीमतें दिखाता है।",
+      "pl": "Wybór rynku w Pine Studio i w alertach skryptów pokazuje teraz ceny, zamiast zatrzymywać się na „Ładowanie ceny…”.",
+      "ru": "Выбор рынка в Pine Studio и в оповещениях скриптов теперь показывает цены, а не застревает на «Загрузка цены…».",
+      "zh": "Pine Studio 和脚本提醒中的市场选择器现在会显示价格，不再停留在“正在加载价格…”。",
+      "zh-Hant": "Pine Studio 和腳本提醒中的市場選擇器現在會顯示價格，不再停留在「正在載入價格…」。"
+    }
+  }
+]

@@ -57,10 +57,13 @@ replaces a theme. Files over 256 KB are refused.
 Custom themes follow the Templates switch; `appTheme` and `app.themeSlots` follow Preferences. With
 Preferences on and Templates off, a slot can name a theme that never arrives, and the built-in shows.
 
+What arrives is laid under this Mac's unsaved changes (`model::editor_theme::lay_over`, shared with the
+editor's themes): an edit beats a delete, and a change to the theme open in the editor becomes what
+*Reset Changes* goes back to.
+
 ## Limits
 
 - Secondary windows' native title bars are only light or dark.
-- Pine's `chart.bg_color` and `chart.fg_color` stay TradingView's fixed light and dark values.
 - Brand logos, picture headers, snapshot backgrounds and status colours do not follow a theme.
 
 ## Looking at it

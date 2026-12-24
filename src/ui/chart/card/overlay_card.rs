@@ -111,6 +111,8 @@ impl ChartCard {
         plot: Rect,
         view: &View,
         frame: &OverlayFrame,
+        // `false` while a drawing is being placed: the card shows and takes nothing.
+        interactive: bool,
     ) -> CardResult {
         if frame.lines.is_empty() {
             return CardResult::default();
@@ -197,7 +199,8 @@ impl ChartCard {
         // The room for the controls is only there while the pointer is on the card (or a settings
         // popover is up): at rest the card is as wide as its text. The pointer is on the narrow card
         // before it widens and on the wide one until it leaves, so the width cannot flip-flop.
-        let pointer_on_card = memo.rect.is_some_and(|rect| ui.rect_contains_pointer(rect));
+        let pointer_on_card =
+            interactive && memo.rect.is_some_and(|rect| ui.rect_contains_pointer(rect));
         let on_card = pointer_on_card || open.is_some() || memo.menu.is_some();
         let controls_room = if on_card { 8.0 + controls_width } else { 0.0 };
         let lines = shown_rows + usize::from(more > 0);
@@ -225,11 +228,13 @@ impl ChartCard {
             StrokeKind::Inside,
         );
         // The card takes the pointer: a press on it must not pan the chart under it.
-        let _ = ui.interact(
-            card,
-            memo_id(chart_id).with("card"),
-            Sense::click_and_drag(),
-        );
+        if interactive {
+            let _ = ui.interact(
+                card,
+                memo_id(chart_id).with("card"),
+                Sense::click_and_drag(),
+            );
+        }
 
         let mut action = None;
         let mut menu = None;
@@ -252,16 +257,9 @@ impl ChartCard {
                 Pos2::new(origin.x + 2.0, top - READOUT_ROW_GAP / 2.0),
                 vec2(card.width() - 4.0, row_h + READOUT_ROW_GAP),
             );
-            let response = ui
-                .interact(
-                    row_rect,
-                    memo_id(chart_id).with(("row", id)),
-                    Sense::click(),
-                )
-                .on_hover_cursor(egui::CursorIcon::PointingHand);
             // Its settings or its menu are open: the row stays marked while the pointer is on them.
             let held = open == Some((chart_id, id)) || memo.menu == Some(id);
-            let hovered = ui.rect_contains_pointer(row_rect) || held;
+            let hovered = interactive && (ui.rect_contains_pointer(row_rect) || held);
             if hovered {
                 painter.rect_filled(row_rect, 3.0, theme::ink(if held { 18 } else { 10 }));
             }
@@ -272,6 +270,16 @@ impl ChartCard {
                 (origin.x + pad.x, top),
                 (name_width, row_h),
             );
+            if !interactive {
+                continue;
+            }
+            let response = ui
+                .interact(
+                    row_rect,
+                    memo_id(chart_id).with(("row", id)),
+                    Sense::click(),
+                )
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
             let mut on_control = false;
             if hovered {
                 let controls =

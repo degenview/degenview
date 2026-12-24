@@ -299,17 +299,16 @@ fn strategy_settings_the_broker_ignores_are_warned_about() {
         assert!(program.is_valid(), "{:?}", program.diagnostics);
         program.diagnostics
     };
-    for (arguments, name) in [
-        (", calc_on_order_fills = true", "calc_on_order_fills"),
-        (", close_entries_rule = \"ANY\"", "close_entries_rule"),
-    ] {
-        let found = diagnostics(arguments);
-        assert_eq!(found.len(), 1, "{found:?}");
-        assert_eq!(found[0].code, "PINE7001");
-        assert!(found[0].message.contains(name), "{}", found[0].message);
-    }
+    let found = diagnostics(", calc_on_order_fills = true");
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].code, "PINE7001");
+    assert!(
+        found[0].message.contains("calc_on_order_fills"),
+        "{}",
+        found[0].message
+    );
     // The default, written out, changes nothing and is not warned about.
-    assert!(diagnostics(", calc_on_order_fills = false, close_entries_rule = \"FIFO\"").is_empty());
+    assert!(diagnostics(", calc_on_order_fills = false, close_entries_rule = \"ANY\"").is_empty());
     // Standard-OHLC fills are a documented no-op on a standard chart (docs/chart-types.md), and the
     // report says so on a price-based chart, so the argument stays quiet.
     assert!(diagnostics(", fill_orders_on_standard_ohlc = true").is_empty());
@@ -5616,22 +5615,6 @@ fn the_account_currency_is_the_strategys_or_the_symbols() {
 }
 
 #[test]
-fn the_margin_liquidation_price_is_na_with_a_warning() {
-    let body = "//@version=6\nstrategy(\"S\")\nprice = strategy.margin_liquidation_price";
-    let codes: Vec<String> = compiler::compile(body, Limits::default(), &NoLibraries)
-        .diagnostics
-        .into_iter()
-        .map(|d| d.code)
-        .collect();
-    assert!(codes.contains(&"PINE7003".to_owned()), "{codes:?}");
-    let session = run_strategy(
-        "price = strategy.margin_liquidation_price",
-        &STRATEGY_PRICES[..2],
-    );
-    assert_eq!(value(&session, "price"), RuntimeValue::Na);
-}
-
-#[test]
 fn order_comments_and_trade_excursions_are_readable_per_trade() {
     let source = "//@version=6\n\
         strategy(\"S\", default_qty_type = strategy.fixed, default_qty_value = 1)\n\
@@ -7708,6 +7691,253 @@ fn colors_comments_and_invisible_characters() {
     let codes: Vec<&str> = hidden.diagnostics.iter().map(|d| d.code.as_str()).collect();
     assert_eq!(codes, ["PINE1001"]);
     assert!(hidden.diagnostics[0].message.contains("U+200B"));
+}
+
+/// Two contracts bought at 100 and sold at 120 with 1% commission, then a tenth of the equity
+/// held from 120 to 130, on a market whose point is worth `point_value`.
+fn run_a_future(declaration: &str, point_value: f64, currency: &str) -> Session {
+    let source = format!(
+        "//@version=6\nstrategy(\"F\", initial_capital=1000000, \
+         default_qty_type=strategy.percent_of_equity, default_qty_value=10, \
+         commission_type=strategy.commission.percent, commission_value=1, \
+         margin_long=0{declaration})\n\
+         if bar_index == 0\n    strategy.entry(\"L\", strategy.long, qty=2)\n\
+         if bar_index == 2\n    strategy.close(\"L\")\n\
+         if bar_index == 3\n    strategy.entry(\"P\", strategy.long)\n\
+         point = syminfo.pointvalue\n\
+         profit = strategy.closedtrades.profit(0)\n\
+         profit_pct = strategy.closedtrades.profit_percent(0)\n\
+         commission = strategy.closedtrades.commission(0)\n\
+         runup = strategy.closedtrades.max_runup(0)\n\
+         runup_pct = strategy.closedtrades.max_runup_percent(0)\n\
+         held = strategy.opentrades.size(0)\n\
+         open = strategy.opentrades.profit(0)\n\
+         open_total = strategy.openprofit\n\
+         to_account = strategy.convert_to_account(250.0)\n\
+         to_symbol = strategy.convert_to_symbol(2.5)\n\
+         capital = strategy.opentrades.capital_held\n"
+    );
+    let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let symbol = SymbolInfo {
+        currency: currency.to_owned(),
+        point_value,
+        ..SymbolInfo::default()
+    };
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        symbol,
+        None,
+        None,
+    );
+    let prices = [100.0, 100.0, 110.0, 120.0, 120.0, 130.0];
+    if let Err(error) = session.evaluate(&flat_bars(&prices)) {
+        panic!("{error:?}");
+    }
+    session
+}
+
+fn number(session: &Session, name: &str) -> f64 {
+    match value(session, name) {
+        RuntimeValue::Float(number) => number,
+        other => panic!("{name} is {other:?}"),
+    }
+}
+
+#[test]
+fn a_strategy_counts_money_by_the_point_value() {
+    let session = run_a_future("", 50.0, "USD");
+    let close = |name: &str, expected: f64| {
+        let got = number(&session, name);
+        assert!((got - expected).abs() < 1e-6, "{name}: {got} != {expected}");
+    };
+    close("point", 50.0);
+    // 2 x 20 points x 50, less 1% of 10,000 in and 12,000 out.
+    close("commission", 220.0);
+    close("profit", 1_780.0);
+    close("profit_pct", 17.8);
+    close("runup", 2_000.0);
+    close("runup_pct", 20.0);
+    // A tenth of 1,001,780 at 120 x 50 a contract, with room for the 1% commission.
+    let held = 100_178.0 / 6_060.0;
+    close("held", held);
+    close("open", held * 10.0 * 50.0);
+    close("open_total", held * 10.0 * 50.0);
+    close("capital", held * 6_000.0);
+}
+
+#[test]
+fn a_dollar_strategy_on_a_market_in_cents_counts_dollars() {
+    let cents = run_a_future("", 5_000.0, "USX");
+    assert_eq!(number(&cents, "profit"), 178_000.0);
+    let dollars = run_a_future(", currency=currency.USD", 5_000.0, "USX");
+    assert_eq!(number(&dollars, "profit"), 1_780.0);
+    assert_eq!(number(&dollars, "to_account"), 2.5);
+    assert_eq!(number(&dollars, "to_symbol"), 250.0);
+    assert_eq!(number(&cents, "to_account"), 250.0);
+    // What the script reads of the market is in its cents either way.
+    assert_eq!(number(&dollars, "point"), 5_000.0);
+}
+
+/// Every number a strategy can read, after trading long and short (pyramided, partly closed, one
+/// left open) over `PRICES` times `price_scale`, on a market whose point is worth `point_value`.
+fn everything_a_strategy_reads(
+    declaration: &str,
+    point_value: f64,
+    price_scale: f64,
+) -> Vec<(String, RuntimeValue)> {
+    use crate::strategy::builtins::{CLOSED_TRADE_PROPERTIES, OPEN_TRADE_PROPERTIES};
+    const PRICES: [f64; 16] = [
+        100.0, 100.0, 110.0, 105.0, 120.0, 112.0, 90.0, 95.0, 130.0, 125.0, 100.0, 104.0, 118.0,
+        80.0, 85.0, 99.0,
+    ];
+    let money = [
+        "netprofit",
+        "openprofit",
+        "equity",
+        "grossprofit",
+        "grossloss",
+        "max_drawdown",
+        "max_runup",
+        "position_size",
+        "closedtrades",
+        "opentrades",
+        "wintrades",
+        "losstrades",
+        "eventrades",
+        "max_contracts_held_all",
+        "max_contracts_held_long",
+        "max_contracts_held_short",
+        "avg_trade",
+        "avg_trade_percent",
+        "avg_winning_trade",
+        "avg_winning_trade_percent",
+        "avg_losing_trade",
+        "avg_losing_trade_percent",
+        "netprofit_percent",
+        "grossprofit_percent",
+        "grossloss_percent",
+        "openprofit_percent",
+        "max_drawdown_percent",
+        "max_runup_percent",
+    ];
+    let mut read: Vec<(String, String)> = money
+        .iter()
+        .map(|name| (format!("v_{name}"), format!("strategy.{name}")))
+        .collect();
+    read.push((
+        "v_capital".into(),
+        "strategy.opentrades.capital_held".into(),
+    ));
+    read.push(("v_next".into(), "strategy.default_entry_qty(close)".into()));
+    let text = ["entry_id", "exit_id", "entry_comment", "exit_comment"];
+    for trade in 0..4 {
+        for name in CLOSED_TRADE_PROPERTIES {
+            if !text.contains(&name) {
+                read.push((
+                    format!("c{trade}_{name}"),
+                    format!("strategy.closedtrades.{name}({trade})"),
+                ));
+            }
+        }
+    }
+    for name in OPEN_TRADE_PROPERTIES {
+        if !text.contains(&name) {
+            read.push((
+                format!("o_{name}"),
+                format!("strategy.opentrades.{name}(0)"),
+            ));
+        }
+    }
+    let reads: String = read
+        .iter()
+        .map(|(variable, call)| format!("{variable} = {call}\n"))
+        .collect();
+    let source = format!(
+        "//@version=6\nstrategy(\"E\", initial_capital=1000000, pyramiding=3{declaration})\n\
+         if bar_index == 0 or bar_index == 2\n    strategy.entry(\"L\" + str.tostring(bar_index), strategy.long)\n\
+         if bar_index == 4\n    strategy.close(\"L0\")\n\
+         if bar_index == 6\n    strategy.entry(\"S\", strategy.short)\n    strategy.exit(\"X\", \"S\", stop=close * 1.2, limit=close * 0.5)\n\
+         if bar_index == 10\n    strategy.entry(\"R\", strategy.long)\n\
+         if bar_index == 12\n    strategy.close(\"R\", qty_percent=50)\n\
+         {reads}"
+    );
+    let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let symbol = SymbolInfo {
+        currency: "USD".to_owned(),
+        point_value,
+        ..SymbolInfo::default()
+    };
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        symbol,
+        None,
+        None,
+    );
+    let data: Vec<Kline> = flat_bars(&PRICES)
+        .into_iter()
+        .map(|bar| Kline {
+            open: bar.open * price_scale,
+            high: bar.high * price_scale,
+            low: bar.low * price_scale,
+            close: bar.close * price_scale,
+            ..bar
+        })
+        .collect();
+    if let Err(error) = session.evaluate(&data) {
+        panic!("{error:?}");
+    }
+    read.into_iter()
+        .map(|(variable, _)| {
+            let found = value(&session, &variable);
+            (variable, found)
+        })
+        .collect()
+}
+
+/// A market worth 50 a point is, in money, the market whose prices are 50 times as large: any
+/// figure that leaves the point value out, or counts it twice, comes out different.
+#[test]
+fn every_strategy_figure_counts_the_point_value_once() {
+    for declaration in [
+        ", default_qty_type=strategy.percent_of_equity, default_qty_value=10, \
+         commission_type=strategy.commission.percent, commission_value=0.5",
+        ", default_qty_type=strategy.cash, default_qty_value=50000, \
+         commission_type=strategy.commission.cash_per_contract, commission_value=3",
+        ", default_qty_type=strategy.fixed, default_qty_value=4, \
+         commission_type=strategy.commission.cash_per_order, commission_value=25",
+    ] {
+        let future = everything_a_strategy_reads(declaration, 50.0, 1.0);
+        let expensive = everything_a_strategy_reads(declaration, 1.0, 50.0);
+        let mut compared = 0;
+        for ((name, got), (_, expected)) in future.iter().zip(&expensive) {
+            let (RuntimeValue::Float(got), RuntimeValue::Float(expected)) = (got, expected) else {
+                assert_eq!(got, expected, "{name} {declaration}");
+                continue;
+            };
+            let price = name.ends_with("entry_price") || name.ends_with("exit_price");
+            let expected = if price { expected / 50.0 } else { *expected };
+            assert!(
+                (got - expected).abs() <= 1e-9 * expected.abs().max(1.0),
+                "{name}: {got} != {expected} {declaration}"
+            );
+            compared += 1;
+        }
+        assert!(compared > 60, "only {compared} figures were numbers");
+        assert!(
+            future
+                .iter()
+                .any(|(name, value)| name == "c3_profit" && *value != RuntimeValue::Na),
+            "fewer trades than the script means to make"
+        );
+    }
 }
 
 #[test]

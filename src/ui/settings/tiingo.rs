@@ -1,4 +1,4 @@
-//! Settings ▸ Tiingo, below the key: the history kept on this computer. This view only draws and
+//! Settings ▸ Market Data ▸ Tiingo, below the key: the history kept on this computer. This view only draws and
 //! returns what was asked for; the host reads and saves.
 
 use crate::i18n::tr;

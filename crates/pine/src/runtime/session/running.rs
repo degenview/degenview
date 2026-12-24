@@ -208,7 +208,7 @@ impl Session {
                 format!(
                     "A strategy cannot run on {}: its values are not prices. Run it on a price \
                      series and read this one with request.security(), or set what the series \
-                     measures to Price in Settings ▸ Data Sources.",
+                     measures to Price in Settings ▸ Custom Sources.",
                     self.symbol.ticker_id
                 ),
                 SourceRange::default(),
@@ -355,9 +355,11 @@ impl Session {
         };
         let candle = event.candle;
         let mut context = RuntimeContext::new(candle.clone(), flags);
+        context.time = self.bar_opens(candle.open_time);
         if self.is_strategy() {
             self.working.broker.process(
                 candle.clone(),
+                context.time,
                 self.working.bar_index as usize,
                 self.mintick,
             );
@@ -393,7 +395,7 @@ impl Session {
                 });
             }
             let builtins = self.read_history_builtins(&mut context);
-            self.commit_histories(candle, builtins);
+            self.commit_histories(candle, context.time, builtins);
             if self.uncommitted {
                 self.working.release();
                 self.uncommitted = false;
@@ -431,6 +433,11 @@ impl Session {
     fn finish_strategy_bar(&mut self, candle: Kline) {
         let close = candle.close;
         let candle_for_risk = candle.clone();
+        let bar_index = self.working.bar_index as usize;
+        // Immediate closes go first, also where every market order fills at the close.
+        self.working
+            .broker
+            .fill_immediate_closes(candle.clone(), bar_index, self.mintick);
         if self
             .program
             .declaration
@@ -438,13 +445,10 @@ impl Session {
             .as_ref()
             .is_some_and(|s| s.process_orders_on_close)
         {
-            self.working.broker.fill_market_orders_at_close(
-                candle,
-                self.working.bar_index as usize,
-                self.mintick,
-            );
+            self.working
+                .broker
+                .fill_orders_at_close(candle, bar_index, self.mintick);
         }
-        let bar_index = self.working.bar_index as usize;
         self.working.broker.record_equity(close);
         self.working
             .broker
@@ -528,10 +532,16 @@ impl Session {
         };
         // A bar that has not closed is in no history yet.
         let recorded = w.histories.get("time").map_or(0, |times| times.len());
-        let forming = self
-            .last_open_time
-            .filter(|_| (w.bar_index + 1) as usize > recorded);
-        drawings::place_by_time(&mut output, w, forming, self.calendar(), self.bar_seconds);
+        let forming = (w.bar_index + 1) as usize > recorded;
+        let stamps = self.first_bar_time.zip(self.last_open_time);
+        drawings::place_by_time(
+            &mut output,
+            w,
+            stamps,
+            forming,
+            self.calendar(),
+            self.bar_seconds,
+        );
         output
     }
 }

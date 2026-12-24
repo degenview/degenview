@@ -106,6 +106,7 @@ pub(crate) fn session(args: &[Value]) -> Session {
             .map(|args| json!({"op": "subscribe", "args": args}).to_string())
             .collect(),
         // A thin market is quiet for minutes: the heartbeat answers say the socket is alive.
+        after: None,
         max_data_silence: Duration::from_secs(600),
         keepalive: Keepalive::Text {
             ping: "ping",

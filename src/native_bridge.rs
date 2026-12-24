@@ -7,6 +7,8 @@ pub enum NativeCommand {
     /// File ▸ New Script, for the focused Pine Studio.
     NewScript,
     OpenSettings,
+    /// DegenView ▸ Check for Updates….
+    CheckForUpdates,
     /// View ▸ Pine Studio.
     OpenPineStudio,
     /// View ▸ Portfolio.
@@ -137,6 +139,7 @@ mod menu_titles {
             // The application menu. winit makes the standard items in English; they are titled
             // again here by their selectors, which stay the system's.
             "openSettings:" => tr!("Settings…").to_string(),
+            "checkForUpdates:" => tr!("Check for Updates…").to_string(),
             "hide:" => tr!("Hide {app}", app = APP_NAME),
             "hideOtherApplications:" => tr!("Hide Others").to_string(),
             "unhideAllApplications:" => tr!("Show All").to_string(),
@@ -312,6 +315,10 @@ mod platform {
         if let Some(ctx) = CONTEXT.get() {
             ctx.request_repaint();
         }
+    }
+
+    extern "C-unwind" fn check_for_updates(_d: &AnyObject, _s: Sel, _sender: Option<&AnyObject>) {
+        push(NativeCommand::CheckForUpdates);
     }
 
     extern "C-unwind" fn open_pine_studio(_d: &AnyObject, _s: Sel, _sender: Option<&AnyObject>) {
@@ -616,6 +623,7 @@ mod platform {
         install_action(delegate_class, sel!(newWindowForTab:), new_window_for_tab);
         install_action(delegate_class, sel!(newScript:), new_script);
         install_action(delegate_class, sel!(openSettings:), open_settings);
+        install_action(delegate_class, sel!(checkForUpdates:), check_for_updates);
         install_action(delegate_class, sel!(openPineStudio:), open_pine_studio);
         install_action(delegate_class, sel!(openPortfolio:), open_portfolio);
         install_action(delegate_class, sel!(toggleDoji:), toggle_doji);
@@ -727,14 +735,18 @@ mod platform {
                 menu
             };
         remove_about_item(&app_menu);
-        if let Some(existing) = item_sending(&app_menu, sel!(openSettings:)) {
-            unsafe { existing.setTarget(Some(delegate)) };
+        let settings = if let Some(existing) = item_sending(&app_menu, sel!(openSettings:)) {
             existing.setKeyEquivalent(ns_string!(","));
+            existing
         } else {
             let settings = menu_item(mtm, sel!(openSettings:), ns_string!(","));
-            unsafe { settings.setTarget(Some(delegate)) };
             app_menu.insertItem_atIndex(&settings, 0);
-        }
+            settings
+        };
+        unsafe { settings.setTarget(Some(delegate)) };
+        let updates = menu_item(mtm, sel!(checkForUpdates:), ns_string!(""));
+        unsafe { updates.setTarget(Some(delegate)) };
+        app_menu.insertItem_atIndex(&updates, app_menu.indexOfItem(&settings) + 1);
 
         let file_menu = submenu(mtm, menu_titles::FILE);
         for (selector, key) in [
@@ -1464,8 +1476,9 @@ mod menu_title_tests {
     use crate::i18n::{Locale, with_locale};
 
     /// Every action the menus send, as `install_menus` builds them.
-    const ACTIONS: [&str; 28] = [
+    const ACTIONS: [&str; 29] = [
         "openSettings:",
+        "checkForUpdates:",
         "hide:",
         "hideOtherApplications:",
         "unhideAllApplications:",

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 8,
+    "text": {
+      "en": "Pine scripts that call request.security in a loop now get each symbol and timeframe’s own values instead of the first one’s.",
+      "de": "Pine-Skripte, die request.security in einer Schleife aufrufen, erhalten nun für jedes Symbol und jeden Zeitrahmen dessen eigene Werte statt die des ersten.",
+      "es": "Los scripts de Pine que llaman a request.security dentro de un bucle ahora obtienen los valores propios de cada símbolo y temporalidad, en lugar de los del primero.",
+      "hi": "लूप में request.security कॉल करने वाली Pine स्क्रिप्ट को अब पहले वाले के बजाय हर सिंबल और टाइमफ़्रेम के अपने मान मिलते हैं।",
+      "pl": "Skrypty Pine wywołujące request.security w pętli otrzymują teraz własne wartości każdego symbolu i interwału zamiast wartości pierwszego.",
+      "ru": "Скрипты Pine, вызывающие request.security в цикле, теперь получают собственные значения каждого символа и таймфрейма, а не значения первого.",
+      "zh": "在循环中调用 request.security 的 Pine 脚本，现在会得到每个品种和周期各自的值，而不是第一个的值。",
+      "zh-Hant": "在迴圈中呼叫 request.security 的 Pine 腳本，現在會取得每個商品和週期各自的值，而不是第一個的值。"
+    }
+  }
+]

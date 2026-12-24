@@ -14,9 +14,12 @@ mod cache;
 mod clock;
 mod credentials;
 mod diagnostics;
+pub mod gateway;
 mod http;
 mod legs;
 mod socket;
+
+pub(crate) use cache::SharedLookups;
 
 use degenview_market::catalog::registry::Registry;
 use degenview_market::ports::context::MarketContext;
@@ -29,6 +32,7 @@ fn context() -> MarketContext {
     MarketContext {
         http: Arc::new(http::NetHttp),
         socket: Arc::new(socket::NetSocket::default()),
+        gateway: gateway(),
         clock: Arc::new(clock::SystemClock),
         credentials: Arc::new(credentials::KeychainCredentials::app()),
         cache: Arc::new(cache::SharedLookups),
@@ -38,7 +42,15 @@ fn context() -> MarketContext {
         catalogs: Arc::default(),
         legs: Arc::new(legs::AppLegs),
         series: crate::service::custom::library(),
+        terminal: crate::service::metatrader::bridge(),
+        dxlink: crate::service::dxfeed::link(),
     }
+}
+
+/// The one connection to Trader Workstation or IB Gateway.
+fn gateway() -> Arc<gateway::TwsGateway> {
+    static GATEWAY: OnceLock<Arc<gateway::TwsGateway>> = OnceLock::new();
+    GATEWAY.get_or_init(Arc::default).clone()
 }
 
 /// The app's venues and the registry of the catalogs they were built with.

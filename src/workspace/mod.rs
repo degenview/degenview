@@ -119,6 +119,8 @@ pub enum WorkspaceAction {
     OpenTiingoSettings,
     /// Open Settings on the Bitpanda page.
     OpenBitpandaSettings,
+    /// Open Settings on the Twelve Data page.
+    OpenTwelveDataSettings,
     /// Open Settings on the Brokers page (the live trading panel).
     OpenBrokerSettings,
     /// Open Settings on the Snapshots page (the camera menu's "Configure Snapshots…").
@@ -273,6 +275,8 @@ pub struct ChartWorkspace {
     /// The candles of every overlay market on this workspace's charts, fetched once per market.
     overlay_hub: overlay::OverlayHub,
     settings_chart: Option<u64>,
+    /// Settings pages that a chart's error card asked for, until the app is told.
+    error_outbox: Vec<WorkspaceAction>,
     /// The Inputs and Style popover of an applied script, up beside its chip or settings row.
     script_popover: Option<PineSettingsPopover>,
     /// Scripts being set up by clicking their chart.
@@ -434,6 +438,7 @@ impl ChartWorkspace {
             trade_feeds: HashMap::new(),
             overlay_hub: overlay::OverlayHub::new(),
             settings_chart: None,
+            error_outbox: Vec::new(),
             script_popover: None,
             script_setups: Default::default(),
             selected_indicator: None,
@@ -558,6 +563,7 @@ impl ChartWorkspace {
         {
             workspace.focused = workspace.charts.first().map(|chart| chart.id);
         }
+        workspace.take_library_scripts();
         workspace.restore_baseline(unsaved);
         workspace.shared = drawing::shared::SharedDrawings::with_unsaved(shared);
         workspace.follow_shared_drawings();
@@ -844,6 +850,7 @@ impl ChartWorkspace {
         self.show_studio(&ctx);
         actions.extend(self.show_context_ui(&ctx, &mut lock(paper)));
         actions.extend(self.take_logs_actions());
+        actions.append(&mut self.error_outbox);
         actions.extend(self.take_financials_requests());
         self.take_event_settings_requests();
         self.take_calendar_requests();
@@ -869,6 +876,9 @@ impl Drop for ChartWorkspace {
             .release(chart::extended::extended_quote_owner(self.id));
         self.quote_coordinator
             .release(chart::market_state::market_state_owner(self.id));
+        // The rows of other windows stop reading this workspace's charts.
+        self.quote_book
+            .observe_charts(self.id, std::collections::HashMap::new(), 0);
     }
 }
 
@@ -1145,6 +1155,7 @@ mod tests {
                 time_ms: None,
                 price: None,
                 target: crate::model::chart::context::Target::Background,
+                button: None,
             },
         );
         workspace_frame(
@@ -1685,6 +1696,53 @@ mod tests {
         );
         assert_eq!(deleted.layout.active_view_name(), None);
         assert_eq!(restore(None).layout.active_view_id(), None);
+    }
+
+    #[test]
+    fn a_stored_chart_opens_on_the_script_as_saved_since_and_is_no_edit() {
+        use crate::model::pine::script::ScriptType;
+        let ctx = egui::Context::default();
+        let root = std::env::temp_dir().join(format!("degenview-reopen-{}", std::process::id()));
+        let mut scripts = crate::store::scripts::ScriptStore::new(
+            root.join("Scripts"),
+            root.join("ScriptMetadata"),
+        );
+        let script = scripts
+            .create("Reopened", ScriptType::Indicator, None, true)
+            .expect("script");
+        let mut workspace = empty_workspace(19);
+        workspace.add_chart_with_symbol("BTCUSDT", DataSource::Binance, &ctx);
+        workspace.charts[0].chart.add_pine_instance(
+            Some(script.id.clone()),
+            "Reopened",
+            &script.source,
+        );
+        assert!(workspace.save_named("Nico".to_owned(), None));
+        let layout = workspace.layout.active_view_id().expect("saved");
+        let session = workspace.persisted();
+
+        let newer = "//@version=6\nindicator(\"Reopened\")\nplot(open)\n";
+        scripts.save(&script.id, newer).expect("save");
+        let source = |workspace: &ChartWorkspace| {
+            workspace.charts[0].chart.pine_instances()[0].source.clone()
+        };
+
+        let restored = ChartWorkspace::restored(
+            session,
+            workspace.watchlist.clone(),
+            workspace.quote_book.clone(),
+            workspace.quote_coordinator.clone(),
+            workspace.store.clone(),
+            &ctx,
+        );
+        assert_eq!(&*source(&restored), newer);
+        assert_eq!(restored.layout.active_view_id(), Some(layout));
+        assert!(!restored.is_dirty());
+
+        workspace.request_open_saved_view(layout, &ctx);
+        assert_eq!(&*source(&workspace), newer);
+        assert!(!workspace.is_dirty());
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]

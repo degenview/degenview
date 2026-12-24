@@ -8,8 +8,8 @@
 //! with a ledger the screen cannot show.
 
 use super::{
-    ConflictRecord, EntityKind, EntityLink, InboxRecord, Local, RecordName, RemoteRecord, Work,
-    remote_from_inbox, row_decodes, sha256_hex,
+    ConflictRecord, EntityKind, EntityLink, InboxRecord, Local, ORPHAN, RecordName, RemoteRecord,
+    Work, project_transaction, remote_from_inbox, row_decodes, sha256_hex,
 };
 use crate::model::portfolio::PortfolioTransaction;
 use crate::model::portfolio::accounting::holdings;
@@ -130,7 +130,7 @@ impl Work<'_> {
             return self.keep(record, "invalid");
         }
         if !self.portfolio_exists(portfolio)? {
-            return self.keep(record, "orphan");
+            return self.keep(record, ORPHAN);
         }
         let local_id = row_id(&row);
         self.ledger.staged.push(Staged {
@@ -191,17 +191,20 @@ impl Work<'_> {
         let ids = self.ids;
         let now = self.ctx.now_ms;
         let rows = self.rows(TRANSACTIONS)?;
-        let gone: Vec<String> = rows
+        let gone: Vec<(String, String)> = rows
             .iter()
             .filter(|row| portfolio_of(row) == Some(portfolio))
-            .map(row_id)
+            .map(|row| (row_id(row), row.to_string()))
             .collect();
         if gone.is_empty() {
             self.ledger.removed.insert(portfolio);
             return Ok(());
         }
         rows.retain(|row| portfolio_of(row) != Some(portfolio));
-        for id in &gone {
+        for (id, row) in &gone {
+            if let Some(child) = project_transaction(ids, id, row) {
+                self.set_aside_child(&child)?;
+            }
             let sync_id = ids.to_global_string(id);
             let kind = EntityKind::PortfolioTransaction;
             self.store.tombstone_entity(kind, &sync_id, id, now)?;
@@ -284,7 +287,7 @@ impl Work<'_> {
             .inbox()?
             .into_iter()
             .filter(|r| {
-                r.reason == "orphan" && r.entity_type == EntityKind::PortfolioTransaction.prefix()
+                r.reason == ORPHAN && r.entity_type == EntityKind::PortfolioTransaction.prefix()
             })
             .collect();
         for entry in waiting {
@@ -426,6 +429,7 @@ impl Work<'_> {
                     local_id: change.local_id,
                     synced_hash: sha256_hex(&canonical_json(&record.value)),
                     system_fields: record.system_fields.clone(),
+                    server_modified_ms: record.record.server_modified_ms,
                     base_payload: None,
                     revision: record.record.revision as i64,
                     origin_device: record.record.origin_device.clone(),

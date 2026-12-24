@@ -13,6 +13,7 @@ fn source(source: DataSource) -> ImageSource<'static> {
         DataSource::Bybit => egui::include_image!("../../../assets/source_logos/bybit.svg"),
         DataSource::Bitget => egui::include_image!("../../../assets/source_logos/bitget.svg"),
         DataSource::KuCoin => egui::include_image!("../../../assets/source_logos/kucoin.svg"),
+        DataSource::BingX => egui::include_image!("../../../assets/source_logos/bingx.svg"),
         DataSource::Gate => egui::include_image!("../../../assets/source_logos/gateio.svg"),
         DataSource::Mexc => egui::include_image!("../../../assets/source_logos/mexc.svg"),
         DataSource::Bitvavo => egui::include_image!("../../../assets/source_logos/bitvavo.svg"),
@@ -30,9 +31,17 @@ fn source(source: DataSource) -> ImageSource<'static> {
         }
         DataSource::Alpaca => egui::include_image!("../../../assets/source_logos/alpaca.png"),
         DataSource::Yahoo => egui::include_image!("../../../assets/source_logos/yahoo.svg"),
+        DataSource::Ibkr => egui::include_image!("../../../assets/source_logos/ibkr.svg"),
         DataSource::Oanda => egui::include_image!("../../../assets/source_logos/oanda.svg"),
         DataSource::Tiingo => egui::include_image!("../../../assets/source_logos/tiingo.svg"),
+        DataSource::TwelveData => {
+            egui::include_image!("../../../assets/source_logos/twelvedata.svg")
+        }
+        DataSource::DxFeed => egui::include_image!("../../../assets/source_logos/dxfeed.svg"),
         DataSource::Biquote => egui::include_image!("../../../assets/source_logos/biquote.svg"),
+        DataSource::MetaTrader => {
+            egui::include_image!("../../../assets/source_logos/metatrader.svg")
+        }
         DataSource::Deriv => egui::include_image!("../../../assets/source_logos/deriv.svg"),
         DataSource::Vci => egui::include_image!("../../../assets/source_logos/vci.svg"),
         DataSource::Moex => egui::include_image!("../../../assets/source_logos/moex.svg"),
@@ -154,12 +163,13 @@ mod tests {
             DataSource::DexScreener,
             DataSource::Alpaca,
             DataSource::Yahoo,
+            DataSource::Ibkr,
             DataSource::Oanda,
             DataSource::Polymarket,
             DataSource::Kalshi,
             DataSource::CoinMarketCap,
         ];
-        let mut screen = Screen::new(vec2(800.0, 280.0));
+        let mut screen = Screen::new(vec2(848.0, 280.0));
         egui_extras::install_image_loaders(&screen.ctx);
         let mut last = None;
         for _ in 0..4 {

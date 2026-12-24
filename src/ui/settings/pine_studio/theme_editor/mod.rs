@@ -34,14 +34,17 @@ pub(in crate::ui) struct Editing {
     pub(in crate::ui) id: ThemeId,
     /// The theme as it was when the editor opened: what Reset Changes goes back to.
     entry: EditorTheme,
+    /// How many changes from elsewhere `entry` has taken in.
+    arrivals: u64,
     tab: Tab,
     query: String,
 }
 
 impl Editing {
-    pub(in crate::ui) fn new(theme: EditorTheme) -> Self {
+    pub(in crate::ui) fn new(theme: EditorTheme, view: &View) -> Self {
         Self {
             id: theme.id,
+            arrivals: view.arrivals.get(&theme.id).copied().unwrap_or(0),
             entry: theme,
             tab: Tab::Syntax,
             query: String::new(),
@@ -51,6 +54,16 @@ impl Editing {
     /// The theme was renamed: its new name is what Reset Changes keeps, not a change to undo.
     pub(in crate::ui) fn renamed(&mut self, name: &str) {
         self.entry.name = name.to_owned();
+    }
+
+    /// A change that arrived from another Mac is the theme now, not something of this editor's to
+    /// undo.
+    pub(in crate::ui) fn take_arrivals(&mut self, theme: &EditorTheme, view: &View) {
+        let arrivals = view.arrivals.get(&self.id).copied().unwrap_or(0);
+        if arrivals != self.arrivals {
+            self.arrivals = arrivals;
+            self.entry = theme.clone();
+        }
     }
 
     /// Whether `theme` differs from how it was opened, apart from the time it was touched.
@@ -120,6 +133,7 @@ pub(in crate::ui) fn show(
     else {
         return true;
     };
+    editing.take_arrivals(&theme, view);
     let mut done = false;
     let area = ui.max_rect();
     let body_rect = Rect::from_min_max(

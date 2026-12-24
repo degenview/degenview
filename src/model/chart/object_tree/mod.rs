@@ -264,6 +264,8 @@ struct Writer {
     price: PriceFormat,
     /// A drawing from a newer version is numbered among those, by id.
     unreadable: Vec<u64>,
+    /// The scripts, whose panes hold drawings: a drawing on one says whose.
+    scripts: Vec<(u64, String)>,
 }
 
 impl Writer {
@@ -278,6 +280,11 @@ impl Writer {
         Self {
             price: inputs.price,
             unreadable,
+            scripts: inputs
+                .scripts
+                .iter()
+                .map(|script| (script.id, script.name.clone()))
+                .collect(),
         }
     }
 
@@ -298,7 +305,18 @@ impl Writer {
             });
         }
         let tool = drawing.tool().filter(|_| !drawing.is_ruler())?;
-        let (label, detail) = self.words(drawing, tool);
+        let (label, mut detail) = self.words(drawing, tool);
+        // A drawing on an indicator's pane says which: its values are the indicator's.
+        if let Some((_, name)) = drawing
+            .pane()
+            .and_then(|pane| self.scripts.iter().find(|(id, _)| *id == pane))
+        {
+            detail = if detail.is_empty() {
+                name.clone()
+            } else {
+                format!("{detail} · {name}")
+            };
+        }
         Some(Row {
             detail,
             name: drawing

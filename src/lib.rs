@@ -40,6 +40,11 @@ pub fn run_gui_with(
     sync: Option<std::sync::Arc<dyn TransportFactory>>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     crash_report::begin_startup_log();
+    // A clicked notification starts the program again: show the running one and leave.
+    #[cfg(windows)]
+    if service::system::window_activation::answered_by_running_app() {
+        return Ok(());
+    }
     // Started by an update on Windows or Linux: let the process it replaces exit before the database
     // opens, and do not open it at all if that process never does (two instances on one store).
     service::update::install::wait_for_predecessor()?;
@@ -73,6 +78,9 @@ pub fn run_gui_with(
     model::watchlist::daily_change::set_active(
         degenview_market_core::lock::lock(&store).daily_change(),
     );
+    // Before the first chart loads: whether MetaTrader is read, and its broker's symbols and clock.
+    service::metatrader::bridge().configure(degenview_market_core::lock::lock(&store).metatrader());
+    service::dxfeed::link().configure(degenview_market_core::lock::lock(&store).dxfeed());
     // A database copied from another Mac becomes this Mac's own before anything reads its ids.
     host::sync::adopt_this_mac(&store);
     // A finished update leaves the previous app in a hidden folder until the new one has started.
@@ -96,7 +104,7 @@ pub fn run_gui_with(
             wgpu_options: graphics.configure(eframe::NativeOptions::default().wgpu_options),
             viewport: egui::ViewportBuilder::default()
                 .with_title("DegenView")
-                .with_app_id(ui::window::chrome::APP_ID)
+                .with_app_id(build_info::APP_ID)
                 // The surface is shared by every window, and eframe reads whether it may be
                 // transparent from this first one (`ui::window::corners`).
                 .with_transparent(ui::window::chrome::rounded_corners())

@@ -194,7 +194,7 @@ pub fn update_draft(
 
 /// Saves the current draft over the saved source (which records a revision, as the editor's Save
 /// does) — but only a draft that compiles without errors, and only the text the caller reviewed.
-/// Charts keep their own copy of the source they were applied with.
+/// Charts running the script take the saved source (`store::scripts::saved`); alerts keep theirs.
 ///
 /// The write is compared against what the file held when its author last saw it, exactly like the
 /// editor's Save (`ScriptStore::save_if_unchanged`): `open` is the open editor's disk baseline

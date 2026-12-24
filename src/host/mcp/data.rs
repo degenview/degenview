@@ -87,7 +87,7 @@ pub fn run(
             }
             if !source.enabled || !world.read_now(&source.id) {
                 return Err(McpError::Conflict(
-                    "The source is switched off in Settings > Data Sources".into(),
+                    "The source is switched off in Settings > Custom Sources".into(),
                 ));
             }
             Ok(McpReply::DataSourceRead(ReadResult {
@@ -114,7 +114,7 @@ fn handle(
     };
     if !source.enabled {
         return Err(McpError::Conflict(
-            "The source is switched off in Settings > Data Sources".into(),
+            "The source is switched off in Settings > Custom Sources".into(),
         ));
     }
     let store = world.observations().map_err(|error| {

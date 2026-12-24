@@ -29,6 +29,7 @@ fn session(products: &[VenueSymbol]) -> Session {
             .collect(),
         // A thin market's ticker is quiet for minutes: the pong says the socket is alive, and REST
         // refreshes a product the socket stays quiet about.
+        after: None,
         max_data_silence: Duration::from_secs(600),
         keepalive: KEEPALIVE,
     }

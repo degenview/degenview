@@ -122,7 +122,11 @@ in a file or a mapping is run.
 - **Time.** Unix seconds to nanoseconds, ISO 8601, or a `strftime` pattern, in a named time zone
   when the text carries none. A local time that a clock change makes happen twice or never is
   refused, not guessed.
-- **Rows.** A row that cannot be read is refused and counted; the rest are kept. Candles and values
+- **Rows.** A row that cannot be read is refused and counted; the rest are kept. A candle whose
+  open, high, low and close are all there and all written blank (an empty cell, `NaN`, `-`) is a
+  marker, not a bar: it is counted apart (`Report::empty`) and not refused, as dxFeed's end-of-snapshot
+  events are (`eventFlags` 10, all prices `"NaN"`). A column the data does not have is a wrong mapping
+  and still refuses every row, and so does a single blank price. Candles and values
   are one per time, so a later row corrects an earlier one. Trades, ticks and quotes of one time are
   all kept.
 - **Reading again** adds and corrects, and removes nothing: rows taken out of a file stay in the
@@ -222,6 +226,14 @@ every 250 ms at most, so a slow disk slows the reading instead of filling memory
 - **Reconnecting.** At once at first, then doubling to a minute; after a connection that brought
   data, short again. A refused sign-in is not tried again until "Reconnect" or a save. A
   connection silent for the set seconds (60) is made again.
+- **Waiting for the server.** `StreamSettings::send` goes as soon as the socket is open;
+  `StreamSettings::then` goes only once a message arrives whose JSON Pointer `after.pointer` reads
+  `after.equals` (`/state` = `AUTHORIZED`), and goes once per connection (`stream::FollowUp`, the first
+  look included). Some servers refuse anything sent before they have accepted the sign-in:
+  Tastytrade's dxLink answers a channel asked for early with "AUTH step missing" and never sends data.
+  Both are set or neither; the secret may stand in `then` too. Under Advanced options: "Reply to wait
+  for" (`/state=AUTHORIZED`) and "Messages to send after that reply". A reply that never comes is a
+  silent connection, made again after the seconds of silence.
 - **Heartbeat.** `StreamSettings::heartbeat`: a message the client sends on its own every 1 to 3,600
   seconds (30 in the form), counted from the connection being made, for a server that closes a client
   that says nothing (dxFeed's dxLink wants `{"type":"KEEPALIVE"}` within its 60 seconds, and
@@ -294,8 +306,9 @@ a script and its alerts go on through them.
 
 - A chart or overlay reads its series again as soon as the count moves, and wakes an idle window.
   As much is asked for as is on screen, so a correction far back shows too
-  (`DataSource::restates_history`). After a rewrite the answer replaces what is held; otherwise the
-  oldest candle stays, as on a venue's chart.
+  (`DataSource::restates_history`). After a rewrite the answer replaces what is held, and what was
+  said to be the series' start is asked again (`OlderHistory::rewritten`): a history filled in
+  backwards is paged to. Otherwise the oldest candle stays, as on a venue's chart.
 - The cache behind `request.security` asks from its newest candle on after an append, and for the
   whole series after a rewrite. A script that read a rewritten series is run again from the start.
 - A script on the chart of the series needs nothing of its own: changed bars rerun it.
@@ -315,7 +328,9 @@ a script, on a chart and in an alert.
 
 - `syminfo.type` follows what the series measures (`index`, `economic`, `fund`, else `custom`);
   `syminfo.currency` is empty for bare numbers; `syminfo.mintick` is the declared step, else the
-  last declared decimal place, else worked out from the bars.
+  last declared decimal place, else worked out from the bars. Prices are written with the declared
+  decimal places, else with the places the declared step needs (a step of 0.25 is two:
+  `CustomMarket::quoted_decimals`), else by their size, which writes 28,000 as a whole number.
 - Trading hours and `syminfo.timezone` follow the series' calendar and time zone, never its type.
 - A strategy runs on a series only where its values are prices: classed **Price** or **Index**, or
   left as **Other** with observations that are prices (candles, trades, ticks, quotes). Elsewhere it
@@ -375,7 +390,7 @@ tool creates or edits a connection or removes anything. A source is described by
 server (scheme, host, port), never a path, an address's rest, a user or a secret. Changes by a
 client with remote access wait for the user's approval, like every MCP change.
 
-## Settings ▸ Data Sources
+## Settings ▸ Custom Sources
 
 `ui::settings::data_sources` draws, `host::custom` acts, `model::custom::Draft` holds a source
 being set up and says what is still wrong with it.
@@ -386,7 +401,7 @@ proposed from the file; for a plain candle or price file a person only presses C
 A file with a column naming its series becomes one symbol per name found in the first rows.
 
 With no source yet the page shows one card per kind (`data_sources/kinds.rs`: File, Web API, Stream,
-Database, Push source, MetaTrader 5, dxFeed), so nothing has to be opened to see what can be added; once there
+Database, Push source, MetaTrader 5), so nothing has to be opened to see what can be added; once there
 is a source, **Add a source** opens a menu of the same kinds. Both are built from `Kind::ALL`: a new
 kind is added there once, with its icon, titles, one-line detail and what starts it. The cards are two
 columns, one below 430 points, all as tall as the tallest in the language in use; a detail longer than
@@ -412,23 +427,7 @@ name that holds no symbols (nothing ever sent to it) gets a new token and its sh
 symbols is left alone, because replacing its token would cut off a running bridge, and a line says
 where to make a new one (`push::metatrader`, `MetaTrader::InUse`). The bridge sends to port 8766 unless told; another port adds a line saying so.
 
-**Add dxFeed…** opens a sheet of its own (`data_sources/dxfeed.rs`) and adds an ordinary stream source:
-`model::custom::DxFeedForm::build` writes the dxLink conversation (SETUP, AUTH when signing in,
-CHANNEL_REQUEST `FEED`, FEED_SETUP asking for objects, one FEED_SUBSCRIPTION adding a `Candle` per
-symbol from now minus the days of history) and a 20-second KEEPALIVE heartbeat, reads rows at `/data`
-and takes the series from `eventSymbol`. The sheet asks for the public demo
-(`wss://demo.dxfeed.com/market-data/dxlink-ws`, US stocks and ETFs about 15 minutes late) or for an
-account's address and token; the token goes to the keychain and `{secret}` stands for it in the AUTH
-message, as for any stream. Up to 50 symbols, one candle length (1m, 5m, 15m, 1h, 1D) and one market
-(which sets the calendar and time zone) per source. A symbol becomes the series `DX_` plus the symbol
-with anything but letters and digits turned to `_` (`BRK.B` is `DX_BRK_B`, `/ES:XCME` is `DX_ES_XCME`),
-named as dxFeed knows it. dxFeed writes a candle's symbol back in its own spelling (`SPY{=5m}`,
-`SPY{=m}`, `SPY{=h}`, `SPY{=d}`), which is the alias of each series. Nothing is remembered about
-the preset: **Edit** shows the generated source like any other stream, and the history is asked for
-again after every reconnect (candles are corrected by their time, so nothing is stored twice). Not
-checked: an account's endpoint and token (only the public demo was reachable), futures roots such as
-`/ES:XCME` and which candle lengths an account's subscription allows. A symbol dxFeed does not know
-simply sends nothing.
+dxFeed is a market source of its own, not a custom one: [dxFeed](dxfeed.md).
 
 Each source shows its state, symbols, file, how much it holds and which days, and rows refused.
 It can be switched off, read now, edited, duplicated, cleared or removed. Removing takes its
@@ -474,7 +473,7 @@ cargo run --release -p degenview-data-sqlite --example bench -- ticks
 | Push, 500 observations per request | 479,000 observations/s | |
 
 With 1,000 series (`cargo test --release -p degenview --lib what_a_thousand_series_cost -- --ignored
---nocapture`): the Data Sources page reads its rows in 1.0 ms (once in a while, not each frame), the
+--nocapture`): the Custom Sources page reads its rows in 1.0 ms (once in a while, not each frame), the
 symbol picker lists them in 0.15 ms and searches them in 0.08 ms, and a market's facts take 60 ns.
 
 Built-in markets are not slower: their facts and candle buckets cost the same within 1 ns before

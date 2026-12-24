@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 7,
+    "text": {
+      "en": "Pine scripts no longer stop on MetaTrader 5 charts with an incorrect time zone error.",
+      "de": "Pine-Skripte brechen auf MetaTrader-5-Charts nicht mehr mit einem Zeitzonenfehler ab.",
+      "es": "Los scripts Pine ya no se detienen en los gráficos de MetaTrader 5 con un error de zona horaria.",
+      "hi": "MetaTrader 5 चार्ट पर Pine स्क्रिप्ट अब गलत टाइम ज़ोन त्रुटि से नहीं रुकतीं।",
+      "pl": "Skrypty Pine nie zatrzymują się już na wykresach MetaTrader 5 z błędem strefy czasowej.",
+      "ru": "Скрипты Pine больше не останавливаются на графиках MetaTrader 5 с ошибкой часового пояса.",
+      "zh": "Pine 脚本在 MetaTrader 5 图表上不再因时区错误而停止运行。",
+      "zh-Hant": "Pine 腳本在 MetaTrader 5 圖表上不再因時區錯誤而停止執行。"
+    }
+  }
+]

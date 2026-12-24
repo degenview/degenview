@@ -145,7 +145,7 @@ pub fn show_moved(
     ctx.data_mut(|data| data.insert_temp(key, frame));
     // A menu or colour picker opened from inside is not "outside": its clicks and its Esc are its
     // own.
-    let nested_open = egui::Popup::is_any_open(ctx);
+    let nested_open = crate::ui::kit::focus::any_menu_open(ctx);
     let (rect, offset) = panel(
         ctx, id, anchor, placement, width, padding, true, offset, body,
     );

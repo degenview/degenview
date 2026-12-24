@@ -439,19 +439,5 @@ pub fn renumber_drawing(layout: &mut Value, chart_id: u64, old_id: u64, new_id: 
     false
 }
 
-/// The next free drawing id in a chart, counting both sides' drawings.
-pub fn next_drawing_id(layout: &Value, chart_id: u64, also_taken: &[u64]) -> u64 {
-    let used = layout
-        .get("charts")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter(|chart| chart.get("id").and_then(Value::as_u64) == Some(chart_id))
-        .filter_map(|chart| chart.get("drawings").and_then(Value::as_array))
-        .flatten()
-        .filter_map(|drawing| drawing.as_object()?.values().next()?.get("id")?.as_u64());
-    used.chain(also_taken.iter().copied()).max().unwrap_or(0) + 1
-}
-
 #[cfg(test)]
 mod tests;

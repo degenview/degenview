@@ -595,6 +595,7 @@ fn everything_imported_is_accepted_by_sync() {
             revision: 1,
             origin_device: "d".into(),
             modified_ms: 0,
+            server_modified_ms: None,
             payload: entity.payload,
         });
         assert!(

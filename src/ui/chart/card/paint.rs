@@ -392,8 +392,9 @@ impl ChartCard {
     }
 
     /// The last price: a dotted line across the plot and a tag on the axis, which carries the
-    /// time the forming bar has left on a second row when there is a `countdown`. Returns where
-    /// the tag stands, so what else sits on the axis keeps clear of it.
+    /// time the forming bar has left on a second row when there is a `countdown`. The canvas can
+    /// hide the line and the price, not the countdown with them. Returns where the tag stands, so
+    /// what else sits on the axis keeps clear of it.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn draw_last_price(
         &self,
@@ -407,32 +408,36 @@ impl ChartCard {
         style: &CanvasStyle,
         colors: BarColors,
     ) -> Option<TagBand> {
-        let half = style.tag_half_height();
         // A price-based chart's own last close is not what the market last traded at: it gets its
         // own dashed line and an outlined tag, and the solid tag stays the market's.
         if let Some(bar) = constructed_last {
             let y = scale.y(bar.close);
             if plot.y_range().contains(y) {
                 let tint = theme::text_secondary();
-                painter.extend(Shape::dashed_line(
-                    &[Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
-                    Stroke::new(1.0, tint.gamma_multiply(0.7)),
-                    3.0,
-                    3.0,
-                ));
-                let tag = Rect::from_min_max(
-                    Pos2::new(plot.right() + 3.0, y - half),
-                    Pos2::new(rect.right() - 3.0, y + half),
-                );
-                painter.rect_stroke(tag, 3.0, Stroke::new(1.0, tint), StrokeKind::Inside);
-                price_text::paint(
-                    painter,
-                    tag.center(),
-                    Align2::CENTER_CENTER,
-                    &scale.tag_label(self.price_format(), bar.close),
-                    style.price_font(),
-                    tint,
-                );
+                if style.last_price_line {
+                    painter.extend(Shape::dashed_line(
+                        &[Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
+                        Stroke::new(1.0, tint.gamma_multiply(0.7)),
+                        3.0,
+                        3.0,
+                    ));
+                }
+                if style.last_price_label {
+                    let half = style.tag_half_height();
+                    let tag = Rect::from_min_max(
+                        Pos2::new(plot.right() + 3.0, y - half),
+                        Pos2::new(rect.right() - 3.0, y + half),
+                    );
+                    painter.rect_stroke(tag, 3.0, Stroke::new(1.0, tint), StrokeKind::Inside);
+                    price_text::paint(
+                        painter,
+                        tag.center(),
+                        Align2::CENTER_CENTER,
+                        &scale.tag_label(self.price_format(), bar.close),
+                        style.price_font(),
+                        tint,
+                    );
+                }
             }
         }
         let last = candles.last()?;
@@ -446,19 +451,48 @@ impl ChartCard {
             .map(|before| candles[before].close);
         let color = colors.of(last, previous_close);
         // Dotted, so the line that follows the price reads apart from the grid and the drawings.
-        canvas::horizontal(
-            painter,
-            (plot.left(), plot.right()),
-            y,
-            canvas::LineStyle {
-                stroke: Stroke::new(1.0, color.gamma_multiply(0.65)),
-                dash: crate::model::chart::kind::LineDash::Dotted,
-            },
-        );
+        if style.last_price_line {
+            canvas::horizontal(
+                painter,
+                (plot.left(), plot.right()),
+                y,
+                canvas::LineStyle {
+                    stroke: Stroke::new(1.0, color.gamma_multiply(0.65)),
+                    dash: crate::model::chart::kind::LineDash::Dotted,
+                },
+            );
+        }
+        let price = style
+            .last_price_label
+            .then(|| scale.tag_label(self.price_format(), last.close));
+        Self::paint_last_price_tag(painter, plot, rect, y, price, countdown, color, style)
+    }
+
+    /// The solid tag on the axis beside the last price's line at `y`: the `price`, the `countdown`,
+    /// or both on two rows. None of the two, no tag.
+    #[allow(clippy::too_many_arguments)]
+    fn paint_last_price_tag(
+        painter: &egui::Painter,
+        plot: Rect,
+        rect: Rect,
+        y: f32,
+        price: Option<String>,
+        countdown: Option<Countdown>,
+        color: Color32,
+        style: &CanvasStyle,
+    ) -> Option<TagBand> {
+        if price.is_none() && countdown.is_none() {
+            return None;
+        }
+        let half = style.tag_half_height();
         // The price stays on the line it is the price of; the countdown hangs under it, or over
-        // it where the plot ends too soon for a second row. Both rows start at the same left edge,
-        // the widest of the two centred in the tag.
-        let pitch = countdown.map_or(0.0, |_| style.countdown_pitch());
+        // it where the plot ends too soon for a second row. Alone, it takes the line itself. Both
+        // rows start at the same left edge, the widest of the two centred in the tag.
+        let pitch = if price.is_some() && countdown.is_some() {
+            style.countdown_pitch()
+        } else {
+            0.0
+        };
         let below = y + half + pitch <= plot.bottom();
         let (top, bottom) = if below {
             (y - half, y + half + pitch)
@@ -467,7 +501,7 @@ impl ChartCard {
         };
         let ink = on_color(color);
         let rows = [
-            Some((scale.tag_label(self.price_format(), last.close), y)),
+            price.map(|price| (price, y)),
             countdown
                 .map(|countdown| (countdown.text(), if below { y + pitch } else { y - pitch })),
         ];

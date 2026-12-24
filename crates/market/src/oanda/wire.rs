@@ -99,7 +99,7 @@ pub(super) fn instruments_path(account_id: &str) -> String {
 }
 
 impl Oanda {
-    /// Settings ▸ Oanda ▸ Test Connection: the account's instrument list, asked for with the given
+    /// Settings ▸ Market Data ▸ Oanda ▸ Test Connection: the account's instrument list, asked for with the given
     /// login (the one typed on the page, saved or not), which is what Oanda charts need it for.
     pub fn test_connection(&self, login: &OandaCredentials) -> Result<(), ProviderError> {
         let login = login.trimmed();

@@ -95,6 +95,10 @@ fn a_new_profile_has_no_venue_enabled_and_lists_every_one_to_choose_from() {
             TradingVenue::Broker(degenview_brokers::bitvavo::ID),
             TradingVenue::Broker(degenview_brokers::robinhood::ID),
             TradingVenue::Broker(degenview_brokers::bitpanda::ID),
+            TradingVenue::Broker(degenview_brokers::bybit::ID),
+            TradingVenue::Broker(degenview_brokers::bingx::ID),
+            TradingVenue::Broker(degenview_brokers::bitget::ID),
+            TradingVenue::Broker(degenview_brokers::bitget::DEMO_ID),
             TradingVenue::Broker(degenview_brokers::alpaca::ID),
             TradingVenue::Broker(degenview_brokers::alpaca::PAPER_ID)
         ]
@@ -113,9 +117,13 @@ fn a_new_profile_has_no_venue_enabled_and_lists_every_one_to_choose_from() {
             VenueKind::Live,
             VenueKind::Live,
             VenueKind::Live,
+            VenueKind::Live,
+            VenueKind::Live,
+            VenueKind::Test,
+            VenueKind::Live,
             VenueKind::Test
         ],
-        "the sandbox and the paper account are not real money"
+        "the sandbox, the demo and the paper account are not real money"
     );
     // Nothing was created behind the user's back.
     assert!(rig.paper.lock().unwrap().snapshot().accounts.is_empty());

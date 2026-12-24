@@ -182,7 +182,8 @@ pub(super) fn text_view(
                 .desired_width(f32::INFINITY)
                 .min_size(Vec2::new(visible_width, viewport.height()))
                 .lock_focus(true)
-                .layouter(&mut layouter);
+                .layouter(&mut layouter)
+                .own_context_menu();
             let text_edit = show_then_surrender(ui, id, field);
             if text_edit.response.response.changed() {
                 *edited = true;

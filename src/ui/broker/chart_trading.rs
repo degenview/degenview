@@ -22,7 +22,7 @@ use crate::model::broker::ticket::display;
 use crate::ui::accessibility;
 use crate::ui::broker::badge::LIVE;
 use crate::ui::chart::card::PriceScale;
-use crate::ui::paper::chart_trading::{Drag, Pill, marker};
+use crate::ui::paper::chart_trading::{Drag, Pill, marker, paint_resting_marker};
 use crate::ui::theme;
 
 /// One working order, as a line.
@@ -149,6 +149,23 @@ impl BrokerCardState {
             }
         }
         actions
+    }
+
+    /// The lines as they rest, with nothing to point at.
+    pub(in crate::ui) fn paint_markers(
+        &self,
+        painter: &egui::Painter,
+        plot: Rect,
+        scale: &PriceScale,
+        text_color: Color32,
+    ) {
+        if !self.show_lines {
+            return;
+        }
+        for line in &self.lines {
+            let pill = line_pill(line, &line.price_text);
+            paint_resting_marker(painter, plot, scale.y(line.price), &pill, text_color);
+        }
     }
 
     /// Where a dragged line would land: the pointer's price on the chart's scale, on the market's

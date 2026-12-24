@@ -11,18 +11,21 @@
 
 use crate::i18n::{tr, tr_n};
 use crate::model::Anchor;
+use crate::model::Tool;
 use crate::model::alert::{AlertCondition, Way};
 use crate::model::chart;
 use crate::model::chart::clipboard::{DrawingClip, Origin};
 use crate::model::chart::context::IndicatorFacts;
 use crate::model::chart::context::{
-    ChartContext, Command, Facts, Live, OrderFacts, PaneFacts, PaperAccess, TemplateRow,
+    ChartContext, Command, Entry, Facts, Hint, Live, OrderFacts, PaneFacts, PaperAccess,
+    TemplateRow,
 };
 use crate::model::chart::object_tree::Key as TreeKey;
 use crate::model::chart::price_scale::{PriceScaleMode, ScalePick};
 use crate::model::chart::template::ApplyScope;
 use crate::model::drawings::filing::{MAX_GROUP_DEPTH, new_group_id};
 use crate::model::drawings::groups;
+use crate::model::drawings::template::style_for;
 use crate::model::overlay::{Move, OverlayCommand};
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::pine::command::ScriptCommand;
@@ -36,6 +39,7 @@ use crate::ui::chart::object_tree::{self as tree_view, TreeAction, TreeState};
 use crate::ui::chart::session_stats_view::{self, StatsViewState};
 use crate::ui::chart::settings::templates::{self, TemplateState};
 use crate::ui::chart::table_view::{self, TableAction, TableViewState};
+use crate::ui::{PlusButton, PlusSpot, shortcut};
 use crate::workspace::alerts::AlertRequest;
 use crate::workspace::overlay::actions::reverts_to_regular;
 use crate::workspace::undo::Snapshot;
@@ -48,6 +52,8 @@ const NOTICE_LIFETIME: Duration = Duration::from_secs(4);
 pub(in crate::workspace) struct OpenMenu {
     context: ChartContext,
     at: Pos2,
+    /// The plus button that opened it, whose level stays marked and which closes it.
+    button: Option<PlusButton>,
     state: MenuState,
     serial: u64,
     /// The templates the submenu lists, read once when the menu opened.
@@ -85,6 +91,8 @@ pub(in crate::workspace) struct ContextState {
     table: TableViewState,
     tree: TreeState,
     stats: StatsViewState,
+    /// A plus button shortcut waiting for the frame's paper account.
+    plus_key: Option<(u64, PlusSpot, Hint)>,
 }
 
 impl ContextState {
@@ -95,6 +103,7 @@ impl ContextState {
         self.confirm_remove_indicators = None;
         self.templates_chart = None;
         self.hover = None;
+        self.plus_key = None;
         self.tree.forget_chart();
     }
 }
@@ -125,6 +134,17 @@ impl ChartWorkspace {
             return;
         };
         if !chart.is_market() {
+            return;
+        }
+        // A second click on the plus button shuts its menu.
+        if request.button.is_some()
+            && self
+                .context
+                .menu
+                .as_ref()
+                .is_some_and(|open| open.button.is_some() && open.context.chart_id == chart_id)
+        {
+            self.context.menu = None;
             return;
         }
         let current = Some(chart.chart.appearance());
@@ -160,10 +180,109 @@ impl ChartWorkspace {
         self.context.menu = Some(OpenMenu {
             context,
             at: request.at,
+            button: request.button,
             state: MenuState::default(),
             serial: self.context.serial,
             templates,
         });
+    }
+
+    /// The chart and level of the plus button whose menu is up.
+    pub(in crate::workspace) fn open_plus_level(&self) -> Option<(u64, PlusSpot)> {
+        let open = self.context.menu.as_ref()?;
+        let button = open.button.as_ref()?;
+        Some((open.context.chart_id, button.spot.clone()))
+    }
+
+    /// The plus button's shortcuts, at the level it stands on under the pointer. Each runs what
+    /// the button's own menu offers, so a key does nothing where the row would be greyed out or
+    /// missing, and none of them places an order by itself.
+    pub(in crate::workspace) fn handle_plus_keys(&mut self, ui: &egui::Ui) {
+        let Some((chart_id, spot)) = self
+            .charts
+            .iter()
+            .find_map(|chart| chart.chart.plus_spot().map(|spot| (chart.id, spot.clone())))
+        else {
+            return;
+        };
+        for (hint, shortcut) in [
+            (Hint::AddAlert, shortcut::ADD_ALERT),
+            (Hint::BuyLimit, shortcut::BUY_LIMIT),
+            (Hint::SellLimit, shortcut::SELL_LIMIT),
+            (Hint::AddOrder, shortcut::ADD_ORDER),
+            (Hint::HorizontalLine, shortcut::TOOL_HORIZONTAL_LINE),
+        ] {
+            if ui.input_mut(|input| shortcut.consume(input)) {
+                self.context.plus_key = Some((chart_id, spot.clone(), hint));
+            }
+        }
+    }
+
+    /// Runs the key [`Self::handle_plus_keys`] took, now that the paper account is at hand.
+    fn run_plus_key(&mut self, ctx: &Context, host: &mut PaperHost) -> Vec<WorkspaceAction> {
+        let Some((chart_id, spot, hint)) = self.context.plus_key.take() else {
+            return Vec::new();
+        };
+        let Some(chart) = self.charts.iter().find(|chart| chart.id == chart_id) else {
+            return Vec::new();
+        };
+        let context = ChartContext {
+            chart_id,
+            symbol: chart.symbol.clone(),
+            title: chart.display_title(),
+            source: chart.source,
+            time_ms: Some(spot.time_ms),
+            price: Some(spot.value),
+            target: chart::context::Target::PriceAdd { pane: spot.pane },
+        };
+        let Some(facts) = self.context_facts(ctx, &context, &[]) else {
+            return Vec::new();
+        };
+        let command = chart::context::menu(&context, &facts)
+            .into_iter()
+            .find_map(|entry| match entry {
+                Entry::Item(item) if item.hint == Some(hint) && item.is_enabled() => item.command,
+                _ => None,
+            });
+        match command {
+            Some(command) => self.run_context_command(ctx, host, context, command),
+            None => Vec::new(),
+        }
+    }
+
+    /// A horizontal line at the level `context` was opened on, selected, as one undo step.
+    fn draw_horizontal_line(&mut self, context: &ChartContext) {
+        let Some(price) = context.price() else {
+            return;
+        };
+        let pane = match &context.target {
+            chart::context::Target::PriceAdd { pane } => pane.as_ref().map(|pane| pane.instance),
+            _ => None,
+        };
+        let tool = Tool::HorizontalLine;
+        let style = style_for(tool, self.drawing_templates().defaults());
+        let chart_id = context.chart_id;
+        let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) else {
+            return;
+        };
+        // A pane's drawings are the chart's own, never shared.
+        let id = if pane.is_some() {
+            chart.drawings.own_next_id()
+        } else {
+            chart.drawings.next_id()
+        };
+        let anchor = Anchor {
+            time_ms: context.time_ms.unwrap_or_default(),
+            price,
+        };
+        let Some(mut drawing) = Drawing::build(tool, id, &[anchor], style) else {
+            return;
+        };
+        drawing.set_pane(pane);
+        chart.drawings.reserve_ids(id + 1);
+        self.tools.reveal_all();
+        self.apply_drawing_commands(chart_id, vec![DrawingCommand::Add(drawing)]);
+        self.tools.select(chart_id, vec![id]);
     }
 
     /// Whether a chart menu is up, so Escape closes it before it disarms a tool.
@@ -302,8 +421,7 @@ impl ChartWorkspace {
             session: chart.chart.session(),
             sessions: chart.sessions_offered(self.shared_timeframe),
             own_sessions: chart.source.sessions(&chart.symbol),
-            bar_countdown: appearance.canvas.bar_countdown,
-            status: appearance.canvas,
+            canvas: appearance.canvas,
             bar_countdown_eligible: chart::countdown::eligible(
                 chart.chart.effective_chart_type(chart.source),
                 chart.source,
@@ -400,6 +518,7 @@ impl ChartWorkspace {
         host: &mut PaperHost,
     ) -> Vec<WorkspaceAction> {
         let mut actions = self.apply_alert_moves();
+        actions.extend(self.run_plus_key(ctx, host));
         self.apply_scale_requests();
         actions.extend(self.apply_session_requests(ctx));
         if let Some(mut open) = self.context.menu.take() {
@@ -416,6 +535,7 @@ impl ChartWorkspace {
                         &entries,
                         &mut open.state,
                         ctx.content_rect(),
+                        open.button.as_ref().map(|button| button.rect),
                     );
                     match outcome {
                         Outcome::Open => self.context.menu = Some(open),
@@ -534,6 +654,7 @@ impl ChartWorkspace {
             Command::DuplicateChart => self.duplicate_chart(chart_id, ctx),
             Command::RemoveChart => self.removing_chart = Some(chart_id),
             Command::AddAlert => self.start_alert(&context, host),
+            Command::DrawHorizontalLine => self.draw_horizontal_line(&context),
             Command::QuickOrder(order) => {
                 if let Some(price) = context.price() {
                     self.open_ticket(host, index, Some((order.side, order.kind)), price);
@@ -614,6 +735,14 @@ impl ChartWorkspace {
             Command::ToggleBarCountdown => {
                 let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
                 canvas.bar_countdown = !canvas.bar_countdown;
+            }
+            Command::ToggleLastPriceLabel => {
+                let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
+                canvas.last_price_label = !canvas.last_price_label;
+            }
+            Command::ToggleLastPriceLine => {
+                let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
+                canvas.last_price_line = !canvas.last_price_line;
             }
             Command::OpenFinancials => {
                 let chart = &self.charts[index];
@@ -749,7 +878,7 @@ impl ChartWorkspace {
             self.say(tr!("There is no price at that point."), true);
             return;
         };
-        let last = chart.candles.last().map(|candle| candle.close);
+        let last = chart.market_close();
         self.alerts.request(AlertRequest {
             asset: Self::alert_asset(chart),
             price: Some(price),
@@ -966,7 +1095,18 @@ impl ChartWorkspace {
         };
         let log = chart.scale_mode.is_logarithmic();
         let first_own_id = chart.drawings.own_next_id();
-        let drawings = match clip.placed(log, first_own_id, position) {
+        // A pane's drawings go back to their pane, on the chart they were copied from.
+        let panes: Vec<u64> = if same_chart {
+            chart
+                .chart
+                .pine_instances()
+                .iter()
+                .map(|instance| instance.id)
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let drawings = match clip.placed(log, first_own_id, &panes, position) {
             Ok(drawings) => drawings,
             Err(error) => {
                 self.say(error.to_string(), true);

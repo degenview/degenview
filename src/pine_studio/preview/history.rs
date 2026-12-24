@@ -149,7 +149,10 @@ impl PreviewState {
             return None;
         }
         let end = history::page_end(&stretch.older).unwrap_or(oldest);
-        Some((end, (stretch.wanted - stretch.older.len()).min(PAGE)))
+        Some((
+            end,
+            (stretch.wanted - stretch.older.len()).min(history::page(self.market.source)),
+        ))
     }
 
     pub(super) fn request_older(&mut self, ctx: &egui::Context) {
