@@ -2,6 +2,7 @@
 //! socket: the wire, the connection, pacing, the kept live bars, and how the program's refusals
 //! come back. Nothing here says what Interactive Brokers really answers; see `fake_tws.rs`.
 
+use super::bars::Patience;
 use super::fake_tws::{CLIENT_ID_IN_USE, FakeTws, NO_SECURITY_DEFINITION, PACING_VIOLATION};
 use super::{Connection, TwsGateway};
 use degenview_market::ports::gateway::{Bar, BarsRequest, Error, Gateway, Stamp};
@@ -561,4 +562,70 @@ fn an_account_refused_market_data_still_lists_contracts_without_waiting() {
         started.elapsed() < Duration::from_secs(2),
         "a refusal ends the wait"
     );
+}
+
+/// A gateway that gives up on a kept request after `quiet` of silence, with the market's clock at
+/// `now_ms`, against a program that answers history and then says nothing.
+fn silent_rig(now_ms: fn() -> i64) -> (FakeTws, TwsGateway) {
+    let (fake, mut gateway) = rig();
+    fake.options().silent_updates = true;
+    gateway.patience = Patience {
+        quiet: Duration::from_millis(200),
+        now_ms,
+    };
+    (fake, gateway)
+}
+
+fn newest_start(gateway: &TwsGateway) -> i64 {
+    let bars = gateway
+        .bars(&newest("AAPL", Timeframe::MINUTE_5, 40))
+        .expect("bars");
+    start_ms(bars.last().expect("a bar"))
+}
+
+#[test]
+fn a_live_request_that_says_nothing_is_asked_again() {
+    let (fake, gateway) = silent_rig(|| MIDSESSION * 1000);
+    let first = newest_start(&gateway);
+    fake.set_now(MIDSESSION + 600);
+    std::thread::sleep(Duration::from_millis(300));
+
+    assert_eq!(newest_start(&gateway), first + 600_000);
+    assert_eq!(fake.requests_of("historical").len(), 2);
+    // The one replaced is given back: the program limits what a connection streams.
+    fake.wait_for("cancel-historical", 1);
+}
+
+/// A shut market updates nothing, which is no reason to ask again: after the close, after a half
+/// day's early one, and on a holiday.
+#[test]
+fn a_live_request_is_kept_through_the_quiet_of_a_shut_market() {
+    let shut: [fn() -> i64; 3] = [
+        || AFTER_CLOSE * 1000,
+        // 2026-12-24 13:31:30 in New York.
+        || (MIDSESSION + 8 * 86_400 + 3 * 3_600) * 1000,
+        // 2026-12-25 10:31:30, a Friday.
+        || (MIDSESSION + 9 * 86_400) * 1000,
+    ];
+    for now_ms in shut {
+        let (fake, gateway) = silent_rig(now_ms);
+        newest_start(&gateway);
+        std::thread::sleep(Duration::from_millis(300));
+        newest_start(&gateway);
+
+        assert_eq!(fake.requests_of("historical").len(), 1, "{}", now_ms());
+    }
+}
+
+#[test]
+fn a_silent_request_that_cannot_be_replaced_keeps_its_bars() {
+    let (fake, gateway) = silent_rig(|| MIDSESSION * 1000);
+    let first = newest_start(&gateway);
+    fake.options().pacing_gap = Some(Duration::from_secs(60));
+    std::thread::sleep(Duration::from_millis(300));
+
+    assert_eq!(newest_start(&gateway), first);
+    // Not tried again until it has been quiet for as long once more.
+    assert_eq!(newest_start(&gateway), first);
+    assert_eq!(fake.requests_of("historical").len(), 2);
 }

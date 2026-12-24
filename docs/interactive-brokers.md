@@ -82,6 +82,9 @@ to the program that is its local symbol with the root padded to six (`bars::cont
   (`bars::Live`): the first ask sends it and waits for the bars; later asks (the chart refreshes every
   5 s) are served from what it streamed since. At most 6 are kept, each dropped after 150 s unasked;
   asking for more bars than it holds replaces it.
+- TWS updates a kept request every 5 s while its market trades. Without real-time permission it
+  sends the first bars and then nothing, with no error, so a request that has been silent for 60 s
+  while the market is open is replaced (`bars::Patience`).
 - Older pages are one request each, `ending` where the chart's oldest bar begins.
 - Duration is asked as whole days with two to spare for holidays (`bars::duration`); the venue keeps
   the newest `count`.
