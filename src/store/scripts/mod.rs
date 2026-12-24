@@ -1215,7 +1215,7 @@ fn read_source(path: &Path) -> Option<String> {
 }
 
 fn decode_utf16(bytes: &[u8], decode: fn([u8; 2]) -> u16) -> String {
-    let units = bytes.chunks_exact(2).map(|pair| decode([pair[0], pair[1]]));
+    let units = (0..bytes.len() / 2).map(|index| decode([bytes[index * 2], bytes[index * 2 + 1]]));
     char::decode_utf16(units)
         .map(|unit| unit.unwrap_or(char::REPLACEMENT_CHARACTER))
         .collect()
