@@ -27318,3 +27318,55 @@ msgstr "演示版无需账户，行情延迟约 15 分钟"
 
 msgid "dxFeed's public demo charts a few US stocks, ETFs and indices without an account. With a dxFeed account of your own you get the markets it includes."
 msgstr "dxFeed 的公开演示无需账户即可查看部分美股、ETF 和指数。使用你自己的 dxFeed 账户，可获得账户包含的市场。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Your Bitget account must be a Unified Trading Account. A Classic account can be upgraded on bitget.com."
+msgstr "你的 Bitget 账户必须是统一交易账户（Unified Trading Account）。经典账户可在 bitget.com 上升级。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to bitget.com and open API key management. Create a system-generated API key and choose a passphrase."
+msgstr "登录 bitget.com，打开 API 密钥管理。创建一个系统生成的 API 密钥，并设置一个 Passphrase。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Give the key read-only access to Unified account management and Unified account trade. To place orders from DegenView, make Unified account trade read and write."
+msgstr "为密钥授予“Unified account management”和“Unified account trade”的只读权限。若要从 DegenView 下单，请将“Unified account trade”设为读写。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Do not enable withdrawals or transfers. DegenView never moves funds and does not need them."
+msgstr "不要启用提现或划转。DegenView 从不移动资金，也不需要这些权限。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Bind the key to this computer's public IP address. Bitget then refuses the key from anywhere else."
+msgstr "将密钥绑定到这台电脑的公网 IP 地址。之后 Bitget 会拒绝来自其他地方的该密钥。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key, the secret key (shown once) and your passphrase into the fields below."
+msgstr "将 API 密钥、私密密钥（仅显示一次）和你的 Passphrase 填入下方字段。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Read-only lets DegenView read balances and orders. Read and write trading lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "只读权限让 DegenView 读取余额和订单。读写交易权限让它可以下、改、撤现货订单。永远不需要提现和划转权限。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown on the API key management page of your account"
+msgstr "显示在你账户的 API 密钥管理页面上"
+
+#: src/ui/settings/broker_words.rs
+msgid "The one you chose when creating the key"
+msgstr "创建密钥时你设置的那个"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to bitget.com and switch to demo trading."
+msgstr "登录 bitget.com 并切换到模拟交易。"
+
+#: src/ui/settings/broker_words.rs
+msgid "While in demo trading, open API key management and create a Demo API key with a passphrase. A demo key works only for demo trading; a live key is refused here."
+msgstr "在模拟交易中打开 API 密钥管理，创建带 Passphrase 的模拟 API 密钥。模拟密钥只能用于模拟交易；这里不接受实盘密钥。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Give the key read access to Unified account management, and read and write access to Unified account trade."
+msgstr "为密钥授予“Unified account management”的读取权限，以及“Unified account trade”的读写权限。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Demo keys read and trade the demo account only. No real money is involved."
+msgstr "模拟密钥只读取和交易模拟账户。不涉及真实资金。"
