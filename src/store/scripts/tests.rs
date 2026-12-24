@@ -1,6 +1,30 @@
 use super::*;
 
 #[test]
+fn read_source_decodes_utf16_and_strips_utf8_bom() {
+    let (_, root) = temp_store("encoding");
+    fs::create_dir_all(&root).unwrap();
+    let le = root.join("le.mq5");
+    let mut bytes = vec![0xFF, 0xFE];
+    for unit in "int x = 7;".encode_utf16() {
+        bytes.extend_from_slice(&unit.to_le_bytes());
+    }
+    fs::write(&le, bytes).unwrap();
+    assert_eq!(read_source(&le).as_deref(), Some("int x = 7;"));
+    let be = root.join("be.mq5");
+    let mut bytes = vec![0xFE, 0xFF];
+    for unit in "int y = 8;".encode_utf16() {
+        bytes.extend_from_slice(&unit.to_be_bytes());
+    }
+    fs::write(&be, bytes).unwrap();
+    assert_eq!(read_source(&be).as_deref(), Some("int y = 8;"));
+    let bom = root.join("bom.mq5");
+    fs::write(&bom, b"\xEF\xBB\xBFint z = 9;").unwrap();
+    assert_eq!(read_source(&bom).as_deref(), Some("int z = 9;"));
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
 fn source_hash_is_sha256() {
     assert_eq!(
         hash_source("abc"),

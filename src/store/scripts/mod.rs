@@ -1197,13 +1197,28 @@ fn system_time_ms(time: std::time::SystemTime) -> i64 {
         .unwrap_or(0)
 }
 
-/// UTF-8, falling back to ISO Latin-1.
+/// UTF-8 (with or without BOM), UTF-16 LE/BE with BOM (as MetaEditor writes), falling back to
+/// ISO Latin-1.
 fn read_source(path: &Path) -> Option<String> {
     let data = fs::read(path).ok()?;
-    Some(match String::from_utf8(data) {
+    if let Some(rest) = data.strip_prefix(&[0xFF, 0xFE]) {
+        return Some(decode_utf16(rest, u16::from_le_bytes));
+    }
+    if let Some(rest) = data.strip_prefix(&[0xFE, 0xFF]) {
+        return Some(decode_utf16(rest, u16::from_be_bytes));
+    }
+    let data = data.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(&data);
+    Some(match String::from_utf8(data.to_vec()) {
         Ok(text) => text,
         Err(error) => error.into_bytes().iter().map(|&b| b as char).collect(),
     })
+}
+
+fn decode_utf16(bytes: &[u8], decode: fn([u8; 2]) -> u16) -> String {
+    let units = bytes.chunks_exact(2).map(|pair| decode([pair[0], pair[1]]));
+    char::decode_utf16(units)
+        .map(|unit| unit.unwrap_or(char::REPLACEMENT_CHARACTER))
+        .collect()
 }
 
 fn read_json<T: DeserializeOwned>(path: &Path) -> Option<T> {
