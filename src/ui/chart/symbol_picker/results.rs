@@ -4,7 +4,7 @@ use super::columns::{self, Columns};
 use super::dashboards;
 use super::list::{self, RowState};
 use super::lookup::{self, Lookup};
-use super::notice::{NOTICE_HEIGHT, Pressed, SettingsPage, show_notice};
+use super::notice::{self, NOTICE_HEIGHT, Pressed, show_notice};
 use super::offer::{self, Offer, Primary};
 use super::options::{
     self, StrikeRow,
@@ -425,14 +425,7 @@ impl SymbolPicker {
                 Rect::from_center_size(rect.center(), Vec2::splat(40.0)),
                 LoadingIndicator::new().size(40.0),
             );
-        } else if let Some((source, error)) = listing.errors.iter().find(|(source, error)| {
-            // A missing key is the notice card's job, not the empty state's: on a broad
-            // search it must not override the ordinary no-results message.
-            error.missing_key().is_none()
-                && SettingsPage::for_source(*source)
-                    .and_then(SettingsPage::search_failure_title)
-                    .is_none()
-        }) {
+        } else if let Some((source, error)) = notice::empty_list_failure(listing, lookup) {
             widgets::no_results(
                 ui,
                 &tr!(

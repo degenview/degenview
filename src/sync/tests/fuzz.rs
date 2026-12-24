@@ -274,9 +274,12 @@ impl World {
         put(&self.macs[who], &lists);
     }
 
-    /// An id no Mac has a drawing under. The app gives the next one above what a Mac holds, so
-    /// two Macs can draw under one id and an id can come back; `SYNC_FUZZ_REUSE_IDS` does the
-    /// same here, where it still finds ways for the Macs to differ or lose a drawing.
+    /// An id no Mac has a drawing under, as the app's random ones are ([`own::new_id`]), but the
+    /// same on every run. Builds before that gave the next one above what a Mac held, so two Macs
+    /// could draw under one id and an id could come back: `SYNC_FUZZ_REUSE_IDS` does the same
+    /// here, where the Macs can still end up showing different drawings.
+    ///
+    /// [`own::new_id`]: crate::model::drawings::own::new_id
     fn new_drawing_id(&mut self, who: usize) -> u64 {
         let reuse = std::env::var_os("SYNC_FUZZ_REUSE_IDS").is_some();
         let macs = if reuse { who..who + 1 } else { 0..3 };
@@ -739,7 +742,7 @@ fn three_macs_doing_random_things_to_portfolios_agree_and_lose_nothing_unseen() 
 /// Far longer, by hand. `SYNC_FUZZ_FROM` and `SYNC_FUZZ_SEEDS` choose which seeds,
 /// `SYNC_FUZZ_KIND` is `lists`, `portfolios` or (by default) layouts, and `SYNC_FUZZ_TRACE` is how
 /// much of a failing seed's history to print:
-/// `SYNC_FUZZ_REUSE_IDS=1` numbers drawings as the app does.
+/// `SYNC_FUZZ_REUSE_IDS=1` numbers drawings by counting, as older builds do.
 /// `cargo test -p degenview --lib long_random_sync -- --ignored`
 #[test]
 #[ignore]

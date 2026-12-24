@@ -1299,6 +1299,10 @@ msgid "Add order on {symbol} at {price}…"
 msgstr "Разместить ордер по {symbol} на {price}…"
 
 #: src/model/chart/context/mod.rs
+msgid "Draw horizontal line at {price}"
+msgstr "Нарисовать горизонтальную линию на {price}"
+
+#: src/model/chart/context/mod.rs
 msgid "Add order on {symbol}…"
 msgstr "Разместить ордер по {symbol}…"
 
@@ -9045,7 +9049,7 @@ msgstr "Размещение метки"
 msgid "Label position"
 msgstr "Положение метки"
 
-#: src/ui/chart/settings/style.rs src/ui/drawing/layer/menu.rs
+#: src/model/chart/context/mod.rs src/ui/chart/settings/style.rs src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/fib_pages.rs src/ui/drawing/properties/levels.rs
 msgid "Labels"
 msgstr "Метки"
@@ -9113,6 +9117,14 @@ msgstr "Последняя минута: не наблюдалась, сокет
 #: src/model/watchlist/mod.rs
 msgid "Last price"
 msgstr "Последняя цена"
+
+#: src/model/chart/context/mod.rs src/ui/chart/settings/canvas.rs
+msgid "Last price label"
+msgstr "Метка последней цены"
+
+#: src/model/chart/context/mod.rs src/ui/chart/settings/canvas.rs
+msgid "Last price line"
+msgstr "Линия последней цены"
 
 #: src/ui/settings/data_sources/detail.rs
 msgid "Last reading"
@@ -9516,7 +9528,7 @@ msgstr "Строка {line}: {snippet}"
 msgid "Linear Regression Bands"
 msgstr "Полосы линейной регрессии"
 
-#: src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
+#: src/model/chart/context/mod.rs src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
 msgid "Lines"
 msgstr "Линии"
 
@@ -17672,6 +17684,14 @@ msgstr "Не удалось записать автосохранение. Вы�
 #: src/ui/chart/settings/canvas.rs
 msgid "The last price's tag shows the price alone."
 msgstr "Метка последней цены показывает только цену."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The dotted line across the chart at the last price."
+msgstr "Точечная линия через весь график на уровне последней цены."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The last price's tag on the price axis."
+msgstr "Метка последней цены на шкале цен."
 
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."
@@ -28180,6 +28200,14 @@ msgstr[2] "Доступно {count} моделей."
 msgid "Change model in Settings…"
 msgstr "Сменить модель в настройках…"
 
+#: src/model/paper/note.rs
+msgid "PAPER order for {symbol} canceled: it was not placed at the contract's size"
+msgstr "PAPER-ордер по {symbol} отменён: он выставлен без учёта размера контракта"
+
+#: src/model/paper/note.rs
+msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it was not opened at the contract's size"
+msgstr "PAPER-позиция {quantity} {symbol} удалена без прибыли и убытка: она открыта без учёта размера контракта"
+
 #: src/ui/settings/broker_words.rs
 msgid "Robinhood asks you for a public key and keeps only that. Generate an Ed25519 key pair with the script in Robinhood's API documentation (docs.robinhood.com/crypto/trading, \"Creating a key pair\")."
 msgstr "Robinhood запрашивает публичный ключ и хранит только его. Создайте пару ключей Ed25519 скриптом из документации API Robinhood (docs.robinhood.com/crypto/trading, «Creating a key pair»)."
@@ -29192,3 +29220,7 @@ msgstr "Оповещения по-прежнему срабатывают и з�
 #: src/ui/watchlist/sidebar/header.rs
 msgid "Add Source & Favorite"
 msgstr "Импортируйте локальный файл данных как пользовательский источник из заголовка списка наблюдения, добавив в Избранное."
+
+#: src/native_bridge.rs
+msgid "Check for Updates…"
+msgstr "Проверить обновления…"

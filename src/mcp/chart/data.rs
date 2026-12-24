@@ -16,7 +16,7 @@ use crate::mcp::types::{
 use crate::model::chart::kind::{LineDash, Rgba};
 use crate::model::chart::session_choice;
 use crate::model::drawings::style::DrawingStyle;
-use crate::model::drawings::synced::{END_ID, FIRST_ID, Reach};
+use crate::model::drawings::synced::Reach;
 use crate::model::{Anchor, ChartType, Drawing, DrawingCommand, Tool};
 use degenview_market_core::Timeframe;
 use degenview_market_core::calendar::civil_from_days;
@@ -414,24 +414,6 @@ fn check_extent(tool: McpDrawingTool, points: &[Anchor]) -> Result<(), McpError>
     Ok(())
 }
 
-/// The id a new drawing takes: the chart's counter, or past the highest id already stored
-/// (rows this version cannot read included), whichever is larger. The counter normally leads, but
-/// an id must never repeat, so the drawings are the final word.
-///
-/// Shared drawings are numbered apart and at random: a counter in their range is a fresh one, and
-/// their ids say nothing about the chart's own.
-pub fn next_free_id(drawings: &[Drawing], counter: u64) -> u64 {
-    if (FIRST_ID..END_ID).contains(&counter) {
-        return counter;
-    }
-    drawings
-        .iter()
-        .map(Drawing::stored_id)
-        .filter(|id| !(FIRST_ID..END_ID).contains(id))
-        .map(|id| id.saturating_add(1))
-        .fold(counter.max(1), u64::max)
-}
-
 /// The drawings for `specs`, with ids from `first_id`. All or none: one bad spec refuses the call.
 pub fn plan_add(
     existing: &[Drawing],
@@ -440,14 +422,6 @@ pub fn plan_add(
     first_id: u64,
     specs: &[NewDrawing],
 ) -> Result<Vec<Drawing>, McpError> {
-    // The ids `first_id..first_id + specs.len()`, and the counter after them, must exist. A
-    // stored drawing with the highest possible id (a corrupt or newer-version layout) leaves none:
-    // refuse instead of wrapping to zero or to an id already in use.
-    if first_id.checked_add(specs.len() as u64).is_none() {
-        return Err(McpError::ResourceLimit(
-            "This chart has run out of drawing ids; no more drawings can be added".into(),
-        ));
-    }
     if counted(existing) + specs.len() > MAX_DRAWINGS_PER_CHART {
         return Err(McpError::ResourceLimit(format!(
             "A chart holds at most {MAX_DRAWINGS_PER_CHART} drawings; this one has {}",
@@ -973,58 +947,6 @@ mod tests {
                 "{why}: {error:?}"
             );
         }
-    }
-
-    #[test]
-    fn a_new_id_never_repeats_one_the_chart_already_holds() {
-        assert_eq!(next_free_id(&[], 0), 1);
-        assert_eq!(next_free_id(&[], 5), 5);
-        let drawings = vec![
-            line(7, false),
-            Drawing::Unreadable(serde_json::json!({"Shape": {"id": 12}})),
-        ];
-        // The counter has fallen behind the stored ids: the drawings win.
-        assert_eq!(next_free_id(&drawings, 2), 13);
-        assert_eq!(next_free_id(&drawings, 40), 40);
-        // A shared drawing on the chart says nothing about the chart's own ids, and a counter
-        // among the shared ids is a fresh one.
-        let drawings = vec![line(7, false), line(FIRST_ID + 5, false)];
-        assert_eq!(next_free_id(&drawings, 2), 8);
-        assert_eq!(next_free_id(&drawings, FIRST_ID + 90), FIRST_ID + 90);
-    }
-
-    #[test]
-    fn running_out_of_drawing_ids_is_refused_not_wrapped() {
-        let data = bars(3);
-        let one = spec(
-            (T0, value(100.0)),
-            (T0 + DAY, value(101.0)),
-            McpDrawingTool::TrendLine,
-        );
-        let two = vec![one.clone(), one.clone()];
-        // The last id still fits one drawing; two would need an id past it.
-        assert!(plan_add(&[], &data, false, u64::MAX - 1, std::slice::from_ref(&one)).is_ok());
-        assert!(matches!(
-            plan_add(&[], &data, false, u64::MAX - 1, &two),
-            Err(McpError::ResourceLimit(_))
-        ));
-        assert!(matches!(
-            plan_add(&[], &data, false, u64::MAX, std::slice::from_ref(&one)),
-            Err(McpError::ResourceLimit(_))
-        ));
-        // A stored drawing holding the highest id leaves the counter at the saturated maximum.
-        let top = plan_add(&[], &data, false, u64::MAX - 1, std::slice::from_ref(&one)).unwrap();
-        assert_eq!(next_free_id(&top, 1), u64::MAX);
-        assert!(matches!(
-            plan_add(
-                &top,
-                &data,
-                false,
-                next_free_id(&top, 1),
-                std::slice::from_ref(&one)
-            ),
-            Err(McpError::ResourceLimit(_))
-        ));
     }
 
     #[test]

@@ -1154,6 +1154,7 @@ mod tests {
                 time_ms: None,
                 price: None,
                 target: crate::model::chart::context::Target::Background,
+                button: None,
             },
         );
         workspace_frame(

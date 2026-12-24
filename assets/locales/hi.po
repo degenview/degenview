@@ -994,6 +994,10 @@ msgid "Add order on {symbol} at {price}…"
 msgstr "{symbol} पर {price} का ऑर्डर जोड़ें…"
 
 #: src/model/chart/context/mod.rs
+msgid "Draw horizontal line at {price}"
+msgstr "{price} पर हॉरिज़ॉन्टल लाइन बनाएँ"
+
+#: src/model/chart/context/mod.rs
 msgid "Add order on {symbol}…"
 msgstr "{symbol} पर ऑर्डर जोड़ें…"
 
@@ -9030,7 +9034,7 @@ msgstr "लेबल प्लेसमेंट"
 msgid "Label position"
 msgstr "लेबल की स्थिति"
 
-#: src/ui/chart/settings/style.rs src/ui/drawing/layer/menu.rs
+#: src/model/chart/context/mod.rs src/ui/chart/settings/style.rs src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/fib_pages.rs src/ui/drawing/properties/levels.rs
 msgid "Labels"
 msgstr "लेबल"
@@ -9122,6 +9126,14 @@ msgstr "पिछली भुगतान तारीख"
 #: src/model/watchlist/mod.rs src/ui/fundamentals/financials/overview.rs
 msgid "Last price"
 msgstr "अंतिम कीमत"
+
+#: src/model/chart/context/mod.rs src/ui/chart/settings/canvas.rs
+msgid "Last price label"
+msgstr "आखिरी कीमत का टैग"
+
+#: src/model/chart/context/mod.rs src/ui/chart/settings/canvas.rs
+msgid "Last price line"
+msgstr "आखिरी कीमत की लाइन"
 
 #: src/ui/settings/data_sources/detail.rs
 msgid "Last reading"
@@ -9522,7 +9534,7 @@ msgstr "लाइन {line}: {snippet}"
 msgid "Linear Regression Bands"
 msgstr "लीनियर रिग्रेशन बैंड"
 
-#: src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
+#: src/model/chart/context/mod.rs src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
 msgid "Lines"
 msgstr "लाइनें"
 
@@ -17951,6 +17963,14 @@ msgstr "पिछला ऑटोसेव लिखा नहीं जा स�
 #: src/ui/chart/settings/canvas.rs
 msgid "The last price's tag shows the price alone."
 msgstr "आखिरी कीमत के टैग में केवल कीमत दिखती है।"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The dotted line across the chart at the last price."
+msgstr "आखिरी कीमत पर चार्ट के आर-पार बिंदीदार लाइन।"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The last price's tag on the price axis."
+msgstr "कीमत अक्ष पर आखिरी कीमत का टैग।"
 
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."
@@ -26581,6 +26601,14 @@ msgstr[1] "{count} मॉडल उपलब्ध।"
 msgid "Change model in Settings…"
 msgstr "सेटिंग्स में मॉडल बदलें…"
 
+#: src/model/paper/note.rs
+msgid "PAPER order for {symbol} canceled: it was not placed at the contract's size"
+msgstr "{symbol} का पेपर ऑर्डर रद्द: यह कॉन्ट्रैक्ट के आकार पर नहीं लगाया गया था"
+
+#: src/model/paper/note.rs
+msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it was not opened at the contract's size"
+msgstr "{quantity} {symbol} की पेपर पोज़िशन बिना मुनाफ़े या घाटे के हटाई गई: यह कॉन्ट्रैक्ट के आकार पर नहीं खोली गई थी"
+
 #: src/ui/settings/broker_words.rs
 msgid "Robinhood asks you for a public key and keeps only that. Generate an Ed25519 key pair with the script in Robinhood's API documentation (docs.robinhood.com/crypto/trading, \"Creating a key pair\")."
 msgstr "Robinhood आपसे पब्लिक कुंजी माँगता है और केवल वही रखता है। Robinhood के API दस्तावेज़ की स्क्रिप्ट से Ed25519 कुंजी-जोड़ी बनाएँ (docs.robinhood.com/crypto/trading, \"Creating a key pair\")।"
@@ -27591,3 +27619,7 @@ msgstr "अलर्ट अब भी ट्रिगर होते हैं 
 #: src/ui/watchlist/sidebar/header.rs
 msgid "Add Source & Favorite"
 msgstr "वॉचलिस्ट हेडर से स्थानीय डेटा फ़ाइल को कस्टम स्रोत के रूप में आयात करें, पसंदीदा में जोड़ें।"
+
+#: src/native_bridge.rs
+msgid "Check for Updates…"
+msgstr "अपडेट जाँचें…"

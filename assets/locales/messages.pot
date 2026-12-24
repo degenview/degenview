@@ -1273,6 +1273,10 @@ msgid "Add order on {symbol} at {price}…"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
+msgid "Draw horizontal line at {price}"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
 msgid "Add order on {symbol}…"
 msgstr ""
 
@@ -11248,7 +11252,7 @@ msgstr ""
 msgid "Label position"
 msgstr ""
 
-#: src/ui/chart/settings/style.rs
+#: src/model/chart/context/mod.rs src/ui/chart/settings/style.rs
 #: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/fib_pages.rs
 #: src/ui/drawing/properties/levels.rs
@@ -11345,6 +11349,16 @@ msgstr ""
 #: src/model/watchlist/mod.rs
 #: src/ui/fundamentals/financials/overview.rs
 msgid "Last price"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/settings/canvas.rs
+msgid "Last price label"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/settings/canvas.rs
+msgid "Last price line"
 msgstr ""
 
 #: src/ui/settings/data_sources/detail.rs
@@ -11806,7 +11820,7 @@ msgstr ""
 msgid "Linear Regression Bands"
 msgstr ""
 
-#: src/model/drawings/tool.rs
+#: src/model/chart/context/mod.rs src/model/drawings/tool.rs
 #: src/ui/chart/settings/canvas.rs
 msgid "Lines"
 msgstr ""
@@ -15261,6 +15275,11 @@ msgid ""
 msgstr ""
 
 #: src/model/paper/note.rs
+msgid ""
+"PAPER order for {symbol} canceled: it was not placed at the contract's size"
+msgstr ""
+
+#: src/model/paper/note.rs
 msgid "PAPER order modified"
 msgstr ""
 
@@ -15268,6 +15287,12 @@ msgstr ""
 msgid ""
 "PAPER position of {quantity} {symbol} removed with no profit or loss: it is "
 "priced in {quote}, which a {currency} account cannot book"
+msgstr ""
+
+#: src/model/paper/note.rs
+msgid ""
+"PAPER position of {quantity} {symbol} removed with no profit or loss: it was "
+"not opened at the contract's size"
 msgstr ""
 
 #: src/model/paper/note.rs
@@ -21849,6 +21874,14 @@ msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
 msgid "The last price's tag shows the price alone."
+msgstr ""
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The dotted line across the chart at the last price."
+msgstr ""
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The last price's tag on the price axis."
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs
@@ -29825,5 +29858,10 @@ msgctxt "window button"
 msgid "Minimize"
 msgstr ""
 
+#: src/ui/watchlist/sidebar/header.rs
 msgid "Add Source & Favorite"
+msgstr ""
+
+#: src/native_bridge.rs
+msgid "Check for Updates…"
 msgstr ""

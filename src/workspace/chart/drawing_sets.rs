@@ -9,6 +9,7 @@
 use super::Chart;
 use crate::model::drawings::layers::{self, Layer};
 use crate::model::drawings::market::MarketDrawings;
+use crate::model::drawings::own;
 use crate::model::drawings::patch::{DrawingPatch, Renumbered};
 use crate::model::drawings::synced::{FIRST_ID, Reach, SyncedDrawing};
 use crate::model::drawings::{apply_commands, moved_by};
@@ -52,7 +53,7 @@ pub(in crate::workspace) struct ChartDrawings {
     shown: Vec<Drawing>,
     /// The chart's own drawings of the markets it showed before, by market key.
     parked: MarketDrawings,
-    /// The next id an own drawing takes: one counter for every market, ids being unique per chart.
+    /// The next id an own drawing takes, of whichever market ([`own::new_id`]).
     next_id: u64,
     /// Every shared drawing the chart has shown, so an undo can put one back where it was.
     places: HashMap<u64, Place>,
@@ -86,7 +87,7 @@ impl Default for ChartDrawings {
         Self {
             shown: Vec::new(),
             parked: MarketDrawings::default(),
-            next_id: 1,
+            next_id: own::new_id(),
             places: HashMap::new(),
             layout: 0,
             new_reach: None,
@@ -111,10 +112,12 @@ impl ChartDrawings {
         self.next_id
     }
 
-    /// Takes every id below `next` as used. The counter of own drawings never goes back.
+    /// Takes every id below `next` as used: if the one on offer is among them, another is drawn.
     pub(in crate::workspace) fn reserve_ids(&mut self, next: u64) {
         if next <= FIRST_ID {
-            self.next_id = self.next_id.max(next);
+            if next > self.next_id {
+                self.next_id = own::new_id();
+            }
         } else if next > self.next_shared {
             self.next_shared = SyncedDrawing::new_id();
         }
@@ -495,6 +498,8 @@ impl Chart {
 mod tests {
     use super::ChartDrawings;
     use crate::model::Drawing;
+    use crate::model::drawings::market::MarketDrawings;
+    use crate::model::drawings::synced::FIRST_ID;
     use crate::model::watchlist::WatchlistInstrument;
     use crate::workspace::test_support::{
         chart_with_drawings, drawing_ids, empty_workspace, rectangle,
@@ -602,6 +607,28 @@ mod tests {
         assert!(workspace.charts[0].drawings.next_id() >= 8);
         let stored = workspace.charts[0].stored_drawings();
         assert_eq!(stored.highest_id(), Some(7));
+    }
+
+    /// A drawing's id names its record in iCloud. Two Macs that hold one layout, or one that
+    /// opens it again after a delete, must not give different drawings one id.
+    #[test]
+    fn a_new_drawing_takes_an_id_no_other_mac_will_take() {
+        let open = || {
+            let mut saved = MarketDrawings::default();
+            saved.put("BINANCE:BTCUSDT", vec![rectangle(3, 0)]);
+            let mut set = ChartDrawings::default();
+            set.set_stored("BINANCE:BTCUSDT", saved);
+            set
+        };
+        let (mut here, elsewhere) = (open(), open());
+        let first = here.next_id();
+        assert_ne!(first, elsewhere.next_id());
+        assert_ne!(first, open().next_id(), "nor does a deleted one come back");
+        assert!(first < FIRST_ID, "it stays the chart's own");
+
+        here.reserve_ids(first + 1);
+        let second = here.next_id();
+        assert!(second != first && second < FIRST_ID);
     }
 
     #[test]

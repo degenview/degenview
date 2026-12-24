@@ -4,7 +4,7 @@
 mod database;
 mod request;
 
-use super::{detail, words};
+use super::{detail, pinned, pinned_height, words};
 use crate::i18n::{tr, tr_n};
 use crate::model::custom::{Draft, Form, Problem, Reuse, Role, WebForm};
 use crate::ui::icons::Icon;
@@ -80,6 +80,9 @@ pub struct Sheet {
 pub(super) struct Trouble {
     /// What the first step asked when it happened.
     asked: Option<Form>,
+    /// What an Add was refused with: the symbols and how they are read. `None` for a failure of
+    /// the first step, which the draft has no say in.
+    draft: Option<Box<Draft>>,
     said: String,
 }
 
@@ -133,13 +136,29 @@ impl Sheet {
     /// Says that something did not work with what the first step now says.
     pub fn fail(&mut self, said: String) {
         let asked = self.form.clone();
-        self.trouble = Some(Trouble { asked, said });
+        self.trouble = Some(Trouble {
+            asked,
+            draft: None,
+            said,
+        });
+    }
+
+    /// Says why `draft` could not be added.
+    pub fn fail_add(&mut self, draft: Box<Draft>, said: String) {
+        self.fail(said);
+        if let Some(trouble) = &mut self.trouble {
+            trouble.draft = Some(draft);
+        }
     }
 
     /// Says why the last attempt failed, which may be of a request since changed.
     pub fn fail_attempt(&mut self, said: String) {
         let asked = self.tried.take();
-        self.trouble = Some(Trouble { asked, said });
+        self.trouble = Some(Trouble {
+            asked,
+            draft: None,
+            said,
+        });
     }
 
     pub fn clear_problem(&mut self) {
@@ -147,12 +166,37 @@ impl Sheet {
     }
 
     /// What did not work, for as long as the first step still asks the same: a changed request,
-    /// key or sign-in has not been refused yet.
+    /// key or sign-in has not been refused yet. A refused Add also lasts only as long as what was
+    /// to be added.
     pub fn problem(&self) -> Option<&str> {
         self.trouble
             .as_ref()
             .filter(|trouble| trouble.asked == self.form)
+            .filter(|trouble| {
+                trouble
+                    .draft
+                    .as_deref()
+                    .is_none_or(|refused| self.draft.as_ref() == Some(refused))
+            })
             .map(|trouble| trouble.said.as_str())
+    }
+
+    /// What keeps the last step's button from working or made it fail, said above it. A symbol's
+    /// own problem is said at its field.
+    fn wrong_at_the_buttons(&self) -> Vec<String> {
+        if self.step != Step::Series {
+            return Vec::new();
+        }
+        let Some(draft) = &self.draft else {
+            return Vec::new();
+        };
+        draft
+            .problems()
+            .iter()
+            .filter(|problem| !matches!(problem, Problem::Code { .. } | Problem::CodeTaken { .. }))
+            .map(words::problem)
+            .chain(self.problem().map(str::to_owned))
+            .collect()
     }
 
     /// Whether a source is being changed. Asked of what the sheet was opened for, not of the draft,
@@ -203,6 +247,9 @@ pub(crate) fn show(ctx: &egui::Context, sheet: &mut Option<Sheet>) -> Vec<SheetE
             };
             sheet::inset(ui, |ui| header(ui, open.step, editing, first));
             ui.add_space(14.0);
+            // What the messages take comes off the form, so the sheet stays in the window.
+            let wrong = open.wrong_at_the_buttons();
+            let height = height - pinned_height(ui, &wrong);
             let mut area = egui::ScrollArea::vertical()
                 .id_salt(("data-source-step", open.step as u8))
                 .max_height(height)
@@ -226,6 +273,7 @@ pub(crate) fn show(ctx: &egui::Context, sheet: &mut Option<Sheet>) -> Vec<SheetE
                     ui.add_space(8.0);
                 });
             });
+            pinned(ui, &wrong);
             footer(ui, open, &mut events)
         });
     if matches!(outcome, Outcome::Close) || escaped {
@@ -937,15 +985,6 @@ fn series_step(ui: &mut egui::Ui, open: &mut Sheet) {
             }
         };
         note(ui, text);
-    }
-    // Symbol problems are said at their fields.
-    for problem in &problems {
-        if !matches!(problem, Problem::Code { .. } | Problem::CodeTaken { .. }) {
-            status_message(ui, &words::problem(problem), true);
-        }
-    }
-    if let Some(problem) = open.problem() {
-        status_message(ui, problem, true);
     }
 }
 

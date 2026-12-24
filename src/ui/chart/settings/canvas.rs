@@ -430,6 +430,7 @@ fn scales_rows(ui: &mut Ui, canvas: &mut ChartCanvas, defaults: &CanvasStyle) {
         },
     );
     scale_chart_only_row(ui, &mut canvas.scale_chart_only);
+    last_price_rows(ui, canvas);
     countdown_row(ui, &mut canvas.bar_countdown);
 }
 
@@ -453,6 +454,28 @@ fn scale_chart_only_row(ui: &mut Ui, on: &mut bool) {
         Some(hint),
         |ui| {
             card::switch(ui, on);
+        },
+    );
+}
+
+/// The last price's tag on the axis and its line across the plot, each with a switch.
+fn last_price_rows(ui: &mut Ui, canvas: &mut ChartCanvas) {
+    card::card(
+        ui,
+        Icon::Tag,
+        tr!("Last price label"),
+        Some(tr!("The last price's tag on the price axis.")),
+        |ui| {
+            card::switch(ui, &mut canvas.last_price_label);
+        },
+    );
+    card::card(
+        ui,
+        Icon::LineDiagonal,
+        tr!("Last price line"),
+        Some(tr!("The dotted line across the chart at the last price.")),
+        |ui| {
+            card::switch(ui, &mut canvas.last_price_line);
         },
     );
 }
@@ -603,6 +626,8 @@ mod tests {
             canvas.watermark.mode = WatermarkMode::Symbol;
             canvas.ohlc_readout = false;
             canvas.bar_countdown = false;
+            canvas.last_price_label = false;
+            canvas.last_price_line = false;
         }
         assert!(draw(&mut card) > 600.0);
         assert!(

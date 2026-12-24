@@ -444,7 +444,7 @@ impl SettingsSection {
 pub(in crate::ui) fn status_message(ui: &mut egui::Ui, text: &str, is_error: bool) {
     let color = if is_error { kit::RED } else { kit::GREEN };
     ui.horizontal_top(|ui| {
-        ui.spacing_mut().item_spacing.x = 6.0;
+        ui.spacing_mut().item_spacing.x = STATUS_GAP;
         icons::inline(
             ui,
             if is_error {
@@ -452,19 +452,32 @@ pub(in crate::ui) fn status_message(ui: &mut egui::Ui, text: &str, is_error: boo
             } else {
                 Icon::CheckCircleFill
             },
-            12.0,
+            STATUS_ICON,
             color,
         );
-        ui.add(
-            egui::Label::new(kit::text(
-                text,
-                kit::size::CAPTION + 0.5,
-                kit::REGULAR,
-                color,
-            ))
-            .wrap(),
-        );
+        ui.add(egui::Label::new(status_text(text, color)).wrap());
     });
+}
+
+const STATUS_ICON: f32 = 12.0;
+const STATUS_GAP: f32 = 6.0;
+
+fn status_text(text: &str, color: egui::Color32) -> egui::RichText {
+    kit::text(text, kit::size::CAPTION + 0.5, kit::REGULAR, color)
+}
+
+/// How tall [`status_message`] is where it has `width`, for a layout that makes room for it first.
+pub(in crate::ui) fn status_message_height(ui: &egui::Ui, text: &str, width: f32) -> f32 {
+    egui::WidgetText::from(status_text(text, kit::RED))
+        .into_galley(
+            ui,
+            Some(egui::TextWrapMode::Wrap),
+            width - STATUS_ICON - STATUS_GAP,
+            egui::FontSelection::Default,
+        )
+        .size()
+        .y
+        .max(STATUS_ICON)
 }
 
 pub fn show(

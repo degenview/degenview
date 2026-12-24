@@ -1201,6 +1201,10 @@ msgid "Add order on {symbol} at {price}…"
 msgstr "在 {price} 为 {symbol} 添加订单…"
 
 #: src/model/chart/context/mod.rs
+msgid "Draw horizontal line at {price}"
+msgstr "在 {price} 绘制水平线"
+
+#: src/model/chart/context/mod.rs
 msgid "Add order on {symbol}…"
 msgstr "为 {symbol} 添加订单…"
 
@@ -8430,7 +8434,7 @@ msgstr "标签位置"
 msgid "Label position"
 msgstr "标签位置"
 
-#: src/ui/chart/settings/style.rs src/ui/drawing/layer/menu.rs
+#: src/model/chart/context/mod.rs src/ui/chart/settings/style.rs src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/fib_pages.rs src/ui/drawing/properties/levels.rs
 msgid "Labels"
 msgstr "标签"
@@ -8498,6 +8502,14 @@ msgstr "近 1 分钟：未观测到，连接尚未建立"
 #: src/model/watchlist/mod.rs
 msgid "Last price"
 msgstr "最新价"
+
+#: src/model/chart/context/mod.rs src/ui/chart/settings/canvas.rs
+msgid "Last price label"
+msgstr "最新价标签"
+
+#: src/model/chart/context/mod.rs src/ui/chart/settings/canvas.rs
+msgid "Last price line"
+msgstr "最新价线"
 
 #: src/ui/settings/data_sources/detail.rs
 msgid "Last reading"
@@ -8879,7 +8891,7 @@ msgstr "第 {line} 行：{snippet}"
 msgid "Linear Regression Bands"
 msgstr "线性回归带"
 
-#: src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
+#: src/model/chart/context/mod.rs src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
 msgid "Lines"
 msgstr "线条"
 
@@ -16578,6 +16590,14 @@ msgstr "上次自动保存写入失败。选择“保存布局”。"
 #: src/ui/chart/settings/canvas.rs
 msgid "The last price's tag shows the price alone."
 msgstr "最新价标签仅显示价格。"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The dotted line across the chart at the last price."
+msgstr "图表上最新价位置的横向点线。"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The last price's tag on the price axis."
+msgstr "价格轴上的最新价标签。"
 
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."
@@ -26254,6 +26274,14 @@ msgstr[0] "可用模型：{count} 个。"
 msgid "Change model in Settings…"
 msgstr "在设置中更换模型…"
 
+#: src/model/paper/note.rs
+msgid "PAPER order for {symbol} canceled: it was not placed at the contract's size"
+msgstr "已取消 {symbol} 的 PAPER 订单：下单时未按合约规模计算"
+
+#: src/model/paper/note.rs
+msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it was not opened at the contract's size"
+msgstr "已移除 {quantity} {symbol} 的 PAPER 持仓，不计盈亏：开仓时未按合约规模计算"
+
 #: src/ui/settings/broker_words.rs
 msgid "Robinhood asks you for a public key and keeps only that. Generate an Ed25519 key pair with the script in Robinhood's API documentation (docs.robinhood.com/crypto/trading, \"Creating a key pair\")."
 msgstr "Robinhood 只要求并保存公钥。请用 Robinhood API 文档中的脚本生成一对 Ed25519 密钥（docs.robinhood.com/crypto/trading，“Creating a key pair”）。"
@@ -27262,3 +27290,7 @@ msgstr "提醒仍会触发并记录在这里，但 Windows 不会显示它们。
 #: src/ui/watchlist/sidebar/header.rs
 msgid "Add Source & Favorite"
 msgstr "从自选表头导入本地数据文件作为自定义数据源，并将其加入收藏。"
+
+#: src/native_bridge.rs
+msgid "Check for Updates…"
+msgstr "检查更新…"

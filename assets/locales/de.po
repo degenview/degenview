@@ -1205,6 +1205,10 @@ msgid "Add order on {symbol} at {price}…"
 msgstr "Order für {symbol} bei {price} hinzufügen …"
 
 #: src/model/chart/context/mod.rs
+msgid "Draw horizontal line at {price}"
+msgstr "Horizontale Linie bei {price} zeichnen"
+
+#: src/model/chart/context/mod.rs
 msgid "Add order on {symbol}…"
 msgstr "Order für {symbol} hinzufügen …"
 
@@ -8466,7 +8470,7 @@ msgstr "Label-Platzierung"
 msgid "Label position"
 msgstr "Label-Position"
 
-#: src/ui/chart/settings/style.rs src/ui/drawing/layer/menu.rs
+#: src/model/chart/context/mod.rs src/ui/chart/settings/style.rs src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/fib_pages.rs src/ui/drawing/properties/levels.rs
 msgid "Labels"
 msgstr "Labels"
@@ -8534,6 +8538,14 @@ msgstr "Letzte Minute: nicht beobachtet, die Sockets waren nicht verbunden"
 #: src/model/watchlist/mod.rs
 msgid "Last price"
 msgstr "Letzter Preis"
+
+#: src/model/chart/context/mod.rs src/ui/chart/settings/canvas.rs
+msgid "Last price label"
+msgstr "Label des letzten Preises"
+
+#: src/model/chart/context/mod.rs src/ui/chart/settings/canvas.rs
+msgid "Last price line"
+msgstr "Linie des letzten Preises"
 
 #: src/ui/settings/data_sources/detail.rs
 msgid "Last reading"
@@ -8915,7 +8927,7 @@ msgstr "Zeile {line}: {snippet}"
 msgid "Linear Regression Bands"
 msgstr "Lineare Regressionsbänder"
 
-#: src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
+#: src/model/chart/context/mod.rs src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
 msgid "Lines"
 msgstr "Linien"
 
@@ -16631,6 +16643,14 @@ msgstr "Das letzte Autosave konnte nicht geschrieben werden. Wähle „Layout sp
 #: src/ui/chart/settings/canvas.rs
 msgid "The last price's tag shows the price alone."
 msgstr "Das Label des letzten Preises zeigt nur den Preis."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The dotted line across the chart at the last price."
+msgstr "Die gepunktete Linie quer durch den Chart auf Höhe des letzten Preises."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The last price's tag on the price axis."
+msgstr "Das Label des letzten Preises an der Preisachse."
 
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."
@@ -26545,6 +26565,14 @@ msgstr[1] "{count} Modelle verfügbar."
 msgid "Change model in Settings…"
 msgstr "Modell in den Einstellungen ändern…"
 
+#: src/model/paper/note.rs
+msgid "PAPER order for {symbol} canceled: it was not placed at the contract's size"
+msgstr "PAPER-Order für {symbol} storniert: Sie wurde nicht mit der Kontraktgröße aufgegeben"
+
+#: src/model/paper/note.rs
+msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it was not opened at the contract's size"
+msgstr "PAPER-Position von {quantity} {symbol} ohne Gewinn oder Verlust entfernt: Sie wurde nicht mit der Kontraktgröße eröffnet"
+
 #: src/ui/settings/broker_words.rs
 msgid "Robinhood asks you for a public key and keeps only that. Generate an Ed25519 key pair with the script in Robinhood's API documentation (docs.robinhood.com/crypto/trading, \"Creating a key pair\")."
 msgstr "Robinhood verlangt einen öffentlichen Schlüssel und speichert nur diesen. Erzeuge ein Ed25519-Schlüsselpaar mit dem Skript aus der API-Dokumentation von Robinhood (docs.robinhood.com/crypto/trading, „Creating a key pair“)."
@@ -27555,3 +27583,7 @@ msgstr "Alarme werden weiterhin ausgelöst und hier protokolliert, aber Windows 
 #: src/ui/watchlist/sidebar/header.rs
 msgid "Add Source & Favorite"
 msgstr "Lokale Datendatei über die Watchlist-Kopfzeile als benutzerdefinierte Quelle importieren und zu Favoriten hinzufügen."
+
+#: src/native_bridge.rs
+msgid "Check for Updates…"
+msgstr "Nach Updates suchen …"

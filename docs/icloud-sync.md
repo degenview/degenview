@@ -145,13 +145,22 @@ reported (asset upload is not implemented). A deflated record cannot unpack past
 ### Identity
 
 Entity ids are nanosecond timestamps (watchlists, layouts, templates, alerts) or random 128-bit
-(scripts), so they do not collide across Macs. Chart ids are stable inside a layout; drawing ids
-are per chart (one counter for every market the chart showed: a drawing names its market inside its
-body, `{"Shape": {"market": "BINANCE:BTCUSDT", "since": 2, …}}`), so a drawing is keyed `layout.chart.drawing`. When two Macs give different
-drawings the same id, the local one is renumbered so both survive; so is an unsaved local drawing
-whose id a drawing of another market arrives with (`separate_ids`, in the tab's merge of an
-adopted layout: markets merge one by one, ids are per chart). Each Mac's Favorites list has
-a different local id, so it syncs as the singleton `watchlist.favorites` and keeps its own id.
+(scripts), so they do not collide across Macs. Chart ids are stable inside a layout. A chart's own
+drawing is keyed `layout.chart.drawing`, and its id is random, between 2^24 and 3 × 2^30
+(`model::drawings::own`), unique per chart across the markets it showed (a drawing names its market
+inside its body, `{"Shape": {"market": "BINANCE:BTCUSDT", "since": 2, …}}`). Each Mac's Favorites
+list has a different local id, so it syncs as the singleton `watchlist.favorites` and keeps its own
+id.
+
+**Counted drawing ids (builds up to 0.6.0-rc.58).** Those gave a new drawing the highest id the
+chart held plus one, so two Macs could draw under one record name, and a deleted drawing's name
+could be used again. Their records and layouts are read as they are. What still happens with them:
+
+* Two Macs that have not synced yet give different drawings one id: the local one is renumbered so
+  both survive. So is an unsaved local drawing whose id another arrives with (`separate_ids`, in the
+  tab's merge of an adopted layout).
+* A name used again counts its changes from one. Versions are ordered by the server's time, so a
+  Mac holding the earlier drawing under it takes the new one.
 
 ## Pictures
 
@@ -193,7 +202,7 @@ picture, and a record near the size limit.
 A drawing that is not tied to one chart is its own row in `synced_drawing` and its own record
 (`EntityKind::SyncedDrawing`, prefix `syncdrawing`, category Layouts):
 `{ id, scope, market, z, drawing }`, `scope` being `"global"` or `{"layout": id}`
-(`model::drawings::synced`). The id is random, from 2^32 up, so it never meets a chart's own counter.
+(`model::drawings::synced`). The id is random, from 2^32 up, so it never meets a chart's own ids.
 
 * **Rows one at a time.** Store and apply read and write single rows. A row a newer version wrote
   (a scope this one does not know) is not shown, not written over, and blocks no other row; a record
@@ -221,7 +230,7 @@ stays safe. (Read from the code; it has not been tried between two real builds.)
 | A drawing on an indicator's pane (`filing.pane`, `"since": 4`) | Kept whole as `Unreadable`: not drawn until the app is updated, so a pane value is never shown as a price. Other drawings are unchanged. |
 | A drawing with a name or in a group (`"filing"`, `"since": 3`) | Kept whole as `Unreadable`: that drawing is not drawn until the app is updated. Drawings never named or grouped stay `"since": 2` and show as before. |
 | A new field on an existing tool **without** the marker | The older build decodes the drawing, ignores the field and re-saves it without it, and the stripped copy syncs back over the newer one. Not allowed: see the rule below. |
-| A new kind of paper journal note (`order_retired`, `position_retired`: [currency checks](architecture/runtime.md)) | The paper account holding it does not decode there, so the record is kept in the inbox as `invalid` and the mirror stays as it was until the app is updated. A downgrade on the same Mac cannot read paper trading at all. |
+| A new kind of paper journal note (`order_retired`, `position_retired`, `order_resized`, `position_resized`: [currency and contract size checks](architecture/runtime.md)) | The paper account holding it does not decode there, so the record is kept in the inbox as `invalid` and the mirror stays as it was until the app is updated. A downgrade on the same Mac cannot read paper trading at all. |
 | A sound on a price alert (`sound_choice`, [alert sounds](../assets/sounds/README.md)) | The older build does not know the field: it reads the alert as silent and its next upload of that alert carries no `sound_choice`, which every other Mac then applies, because a definition is what the cloud holds. Downgrading one Mac and editing any alert there turns the sound off on **every** Mac until an upgraded build saves that alert again. Nothing else is lost. No `"since"` marker exists for alerts, so this is accepted, like the compared markets of a layout. |
 | Text saved with a drawing template (`text`) | The older build does not know the field. Any template it saves, renames or deletes rewrites the whole table without it, and every template that had text is uploaded without, so it is gone on **every** Mac until each is saved again. Styles and names are kept, and so is the text of the drawings themselves: a template that lost its text applies only its style. The field is left out of the row of a tool without text. No `"since"` marker exists for templates, so this is accepted, like the sound of an alert. |
 | A market on a venue the older build lacks, in a watchlist, price alert, portfolio or paper account | The record from iCloud is kept in the inbox as `invalid` and applied after an update. A **downgrade on the same Mac** cannot read that whole table (`documents_strict`): for watchlists, none of the lists, and nothing is overwritten. Every venue added has this effect. |
@@ -272,6 +281,7 @@ A chart's countdown to the bar's close (`canvas.bar_countdown`, [chart canvas](c
 written only while it is off. A build that predates it drops the key when it re-saves the layout, which
 turns the countdown back on and, by changing `layout_structure_hash`, can make a "conflict from" copy.
 The default is part of the format: changing it later would silently change every row that has no key.
+The last price's label and line (`canvas.last_price_label`, `canvas.last_price_line`) are stored the same way.
 
 A chart's price-scale mode (`scale_mode` in the layout's chart rows) is not a drawing field and has no
 such marker. A layout field an older build does not know is dropped when that build re-saves the

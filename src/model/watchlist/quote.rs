@@ -516,7 +516,7 @@ pub fn is_shut((symbol, source): (&str, DataSource), now_ms: i64) -> bool {
     let market_ms = source.market_time_ms(symbol, SessionMode::Regular, now_ms);
     // A currency market rests over the weekend, and a future also in the hours its exchange keeps
     // between sessions.
-    let resting = match source.contract(symbol) {
+    let resting = match source.trading_day_contract(symbol) {
         Some(_) => !source.trades_at(symbol, SessionMode::Regular, market_ms),
         None => source.answers_from_kept_prices() && !forex::is_open(now_ms),
     };

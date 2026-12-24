@@ -436,7 +436,10 @@ symbol from now minus the days of history). For an account the last three wait f
 writes a 20-second KEEPALIVE heartbeat, reads rows at `/data` and takes the series from `eventSymbol`. The sheet asks for the public demo
 (`wss://demo.dxfeed.com/market-data/dxlink-ws`, US stocks and ETFs about 15 minutes late) or for an
 account's address and token; the token goes to the keychain and `{secret}` stands for it in the AUTH
-message, as for any stream. Up to 50 symbols, one candle length (1m, 5m, 15m, 1h, 1D) and one market
+message, as for any stream. Why an Add was refused is said between the scrolling form and the
+buttons, until the form is changed. The last step of the sheet for files, web series and databases
+says the same there, with whatever else keeps its Add from working, and a push sheet's refusal
+likewise goes once the sheet is changed. Up to 50 symbols, one candle length (1m, 5m, 15m, 1h, 1D) and one market
 (which sets the calendar and time zone) per source. A symbol becomes the series `DX_` plus the symbol
 with anything but letters and digits turned to `_` (`BRK.B` is `DX_BRK_B`, `/ES:XCME` is `DX_ES_XCME`),
 named as dxFeed knows it. dxFeed writes a candle's symbol back in its own spelling (`SPY{=5m}`,
