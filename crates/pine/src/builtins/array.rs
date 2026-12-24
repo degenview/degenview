@@ -396,7 +396,14 @@ pub fn call(
         let size = bound
             .get("size")
             .and_then(RuntimeValue::int_value)
-            .map_or(0, |size| size.max(0) as usize);
+            .unwrap_or(0);
+        let size = usize::try_from(size).map_err(|_| {
+            runtime_error(
+                "PINE4010",
+                format!("{name}: cannot create an array with a negative size ({size})."),
+                range,
+            )
+        })?;
         // An element nothing set is `na`, or `false` in a bool array: v6 has no `na` bool.
         let initial = match bound.get("initial_value") {
             None | Some(RuntimeValue::Na) if name == "array.new_bool" => RuntimeValue::Bool(false),
@@ -423,6 +430,7 @@ pub fn call(
         id,
         size: span.len,
         past_parent: name == "array.copy" && state.arrays.starts_past_parent(id),
+        sliced: state.arrays.depth(id) > 0,
         bound,
         mintick,
         range,
@@ -460,6 +468,8 @@ struct Context<'a> {
     /// Whether it is a slice that begins after its parent ends. Asked before a query lends the
     /// elements out.
     past_parent: bool,
+    /// Whether it is a slice, asked before the elements are lent out.
+    sliced: bool,
     bound: &'a Bound,
     mintick: f64,
     range: SourceRange,
@@ -564,23 +574,19 @@ impl Context<'_> {
                 return Ok(state.arrays.remove_at(id, index, 1, Removal::End));
             }
             "array.clear" => state.arrays.clear_array(id),
+            // `index_from` has to name an element, so an empty array cannot be filled; an
+            // `index_to` at or before it fills nothing.
             "array.fill" => {
-                let from = match self.whole("index_from") {
-                    Some(from) => element_index(self.name, from, size + 1, self.range)?,
-                    None => 0,
-                };
+                let from = self.whole("index_from").unwrap_or(0);
+                let from = element_index(self.name, from, size, self.range)?;
                 let to = self.whole("index_to").unwrap_or(size as i64);
-                if to < from as i64 || to as usize > size {
-                    return Err(runtime_error(
-                        "PINE4010",
-                        format!("array.fill end index {to} is out of bounds."),
-                        self.range,
-                    ));
+                let to = element_index(self.name, to, size + 1, self.range)?;
+                if to > from {
+                    if let Some(items) = state.arrays.items_mut(id) {
+                        items[from..to].fill(self.value());
+                    }
+                    state.arrays.clamp_ends(id);
                 }
-                if let Some(items) = state.arrays.items_mut(id) {
-                    items[from..to as usize].fill(self.value());
-                }
-                state.arrays.clamp_ends(id);
             }
             "array.reverse" => {
                 let id = state.arrays.reordered(id);
@@ -626,17 +632,15 @@ impl Context<'_> {
                 end.cloned()
                     .ok_or_else(|| no_element(self.name, self.range))?
             }
-            "array.includes" => RuntimeValue::Bool(items.contains(&value)),
+            "array.includes" => RuntimeValue::Bool(matches_in(items, &value).any(|found| found)),
             "array.indexof" => RuntimeValue::Int(
-                items
-                    .iter()
-                    .position(|item| *item == value)
+                matches_in(items, &value)
+                    .position(|found| found)
                     .map_or(-1, |i| i as i64),
             ),
             "array.lastindexof" => RuntimeValue::Int(
-                items
-                    .iter()
-                    .rposition(|item| *item == value)
+                matches_in(items, &value)
+                    .rposition(|found| found)
                     .map_or(-1, |i| i as i64),
             ),
             "array.binary_search"
@@ -694,15 +698,16 @@ impl Context<'_> {
                 new_array(state, items.to_vec())
             }
             "array.slice" => self.slice(state, items.len())?,
+            // An empty slice sums to 0; an empty array of its own has no sum.
+            "array.sum" if self.sliced && items.is_empty() => RuntimeValue::Int(0),
             "array.sum" | "array.avg" => aggregate(self.name, items),
-            "array.max" | "array.min" => self.extreme(items),
-            "array.median"
-            | "array.mode"
-            | "array.range"
-            | "array.variance"
-            | "array.stdev"
-            | "array.percentile_nearest_rank"
-            | "array.percentile_linear_interpolation" => statistic(self.name, self.bound, items),
+            "array.max" | "array.min" => self.extreme(items)?,
+            "array.median" | "array.mode" | "array.range" | "array.variance" | "array.stdev" => {
+                statistic(self.name, self.bound, items)
+            }
+            "array.percentile_nearest_rank" | "array.percentile_linear_interpolation" => {
+                self.percentile(items)?
+            }
             "array.covariance" => self.covariance(state, items)?,
             "array.percentrank" => self.percentrank(items)?,
             "array.every" => RuntimeValue::Bool(items.iter().all(is_truthy)),
@@ -712,20 +717,69 @@ impl Context<'_> {
     }
 
     /// `array.max(id, nth)` / `array.min(id, nth)`: the greatest (smallest) number, or the `nth`
-    /// greatest (smallest) counting from 0; `na` entries are left out, and `na` is the answer when
-    /// there are not that many numbers.
-    fn extreme(&self, items: &[RuntimeValue]) -> RuntimeValue {
+    /// greatest (smallest) counting from 0. `nth` has to be below the array's size; `na` entries
+    /// are left out, so an `nth` past the last number gives that number. `na` when there is none.
+    fn extreme(&self, items: &[RuntimeValue]) -> Result<RuntimeValue, Diagnostic> {
+        let nth = self.whole("nth").unwrap_or(0);
+        let nth = if items.is_empty() {
+            0
+        } else {
+            element_index(self.name, nth, items.len(), self.range)?
+        };
         let mut numbers: Vec<f64> = items.iter().filter_map(RuntimeValue::number).collect();
         numbers.sort_by(f64::total_cmp);
         if self.name == "array.max" {
             numbers.reverse();
         }
-        let nth = match self.bound.get("nth") {
-            None | Some(RuntimeValue::Na) => Some(0),
-            Some(value) => value.int_value().and_then(|n| usize::try_from(n).ok()),
+        Ok(numbers
+            .get(nth)
+            .or(numbers.last())
+            .map_or(RuntimeValue::Na, |number| RuntimeValue::Float(*number)))
+    }
+
+    /// `array.percentile_nearest_rank` / `array.percentile_linear_interpolation`. Unlike the other
+    /// statistics, `na` entries count towards the size and sort last, so a rank that lands on one
+    /// is `na`. A `na` percentage is 0 for the nearest rank and `na` for the interpolation.
+    fn percentile(&self, items: &[RuntimeValue]) -> Result<RuntimeValue, Diagnostic> {
+        let percentage = self.bound.get("percentage").and_then(RuntimeValue::number);
+        if let Some(outside) = percentage.filter(|p| !(0.0..=100.0).contains(p)) {
+            return Err(runtime_error(
+                "PINE4010",
+                format!("{}: percentage {outside} is not in 0..100.", self.name),
+                self.range,
+            ));
+        }
+        let mut numbers: Vec<f64> = items.iter().filter_map(RuntimeValue::number).collect();
+        numbers.sort_by(f64::total_cmp);
+        if numbers.is_empty() {
+            return Ok(RuntimeValue::Na);
+        }
+        let size = items.len() as f64;
+        let at = |index: usize| {
+            numbers
+                .get(index)
+                .map_or(RuntimeValue::Na, |number| RuntimeValue::Float(*number))
         };
-        nth.and_then(|nth| numbers.get(nth).copied())
-            .map_or(RuntimeValue::Na, RuntimeValue::Float)
+        if self.name == "array.percentile_nearest_rank" {
+            let rank = (percentage.unwrap_or(0.0) * size / 100.0).ceil().max(1.0) as usize;
+            return Ok(at(rank - 1));
+        }
+        let Some(percentage) = percentage else {
+            return Ok(RuntimeValue::Na);
+        };
+        // Hazen's position, `p * n - 0.5` counting from 0, held inside the array (TradingView).
+        let position = (percentage * size / 100.0 - 0.5).clamp(0.0, size - 1.0);
+        let lower = position.floor() as usize;
+        let between = position - lower as f64;
+        Ok(if between == 0.0 {
+            at(lower)
+        } else if numbers.len() < items.len() {
+            // With a `na` in the array only a position on an element has a value.
+            RuntimeValue::Na
+        } else {
+            let upper = (numbers.len() - 1).min(lower + 1);
+            RuntimeValue::Float(numbers[lower] + (numbers[upper] - numbers[lower]) * between)
+        })
     }
 
     /// `array.slice(id, index_from, index_to)`: a window onto the array. `index_from` has to name
@@ -761,9 +815,9 @@ impl Context<'_> {
         Ok(allocate(state, Array::Window(window)))
     }
 
-    /// `array.percentrank(id, index)`: the share of the numbers in the array that are at most the
-    /// element at `index`, as a percentage. `na` for an empty array or a `na` element; `na` entries
-    /// count on neither side, as in the other statistics here.
+    /// `array.percentrank(id, index)`: the share of the other elements that are at most the one
+    /// at `index`, as a percentage. `na` for an empty array, a single element or a `na` element;
+    /// other `na` entries are elements that are not at most it.
     fn percentrank(&self, items: &[RuntimeValue]) -> Result<RuntimeValue, Diagnostic> {
         if items.is_empty() {
             return Ok(RuntimeValue::Na);
@@ -773,14 +827,18 @@ impl Context<'_> {
             return Ok(RuntimeValue::Float(0.0));
         };
         let index = element_index(self.name, index, items.len(), self.range)?;
-        let Some(reference) = items[index].number() else {
+        let others = items.len() - 1;
+        let Some(reference) = items[index].number().filter(|_| others > 0) else {
             return Ok(RuntimeValue::Na);
         };
-        let numbers = || items.iter().filter_map(RuntimeValue::number);
-        let at_most = numbers().filter(|number| *number <= reference).count();
-        Ok(RuntimeValue::Float(
-            at_most as f64 / numbers().count() as f64 * 100.0,
-        ))
+        // The element itself is one of those counted.
+        let at_most = items
+            .iter()
+            .filter_map(RuntimeValue::number)
+            .filter(|number| *number <= reference)
+            .count()
+            - 1;
+        Ok(RuntimeValue::Float(at_most as f64 / others as f64 * 100.0))
     }
 
     /// `array.covariance(id1, id2, biased)` over the first `min(size)` pairs.
@@ -813,44 +871,74 @@ impl Context<'_> {
     }
 }
 
-/// Numbers first (ascending or descending), then everything else by its printed text (`na`
-/// prints as "NaN"). Matches `PineRuntimeSession.precedes`.
-fn compare(lhs: &RuntimeValue, rhs: &RuntimeValue, descending: bool, mintick: f64) -> Ordering {
+/// Ascending: numbers first, then everything else by its printed text (`na` prints as "NaN", but
+/// a `na` string is `""`). A descending sort is the ascending one backwards, `na` and ties too.
+fn compare(lhs: &RuntimeValue, rhs: &RuntimeValue, mintick: f64) -> Ordering {
     match (lhs.number(), rhs.number()) {
-        (Some(x), Some(y)) => {
-            let order = x.total_cmp(&y);
-            if descending { order.reverse() } else { order }
-        }
+        (Some(x), Some(y)) => x.total_cmp(&y),
         (None, Some(_)) => Ordering::Greater,
         (Some(_), None) => Ordering::Less,
-        (None, None) => number_format::text(lhs, mintick).cmp(&number_format::text(rhs, mintick)),
+        (None, None) => match (lhs, rhs) {
+            (RuntimeValue::Na, RuntimeValue::String(text)) => "".cmp(&**text),
+            (RuntimeValue::String(text), RuntimeValue::Na) => (**text).cmp(""),
+            _ => number_format::text(lhs, mintick).cmp(&number_format::text(rhs, mintick)),
+        },
     }
 }
 
 fn sort(items: &mut [RuntimeValue], descending: bool, mintick: f64) {
-    items.sort_by(|a, b| compare(a, b, descending, mintick));
+    items.sort_by(|a, b| compare(a, b, mintick));
+    if descending {
+        items.reverse();
+    }
 }
 
-/// `array.sort_indices`: the indexes that would sort `items`, ties keeping their original order.
+/// `array.sort_indices`: the indexes that would sort `items`.
 pub(crate) fn sorted_indices(
     items: &[RuntimeValue],
     descending: bool,
     mintick: f64,
 ) -> Vec<RuntimeValue> {
     let mut indices: Vec<usize> = (0..items.len()).collect();
-    indices.sort_by(|a, b| compare(&items[*a], &items[*b], descending, mintick).then(a.cmp(b)));
+    indices.sort_by(|a, b| compare(&items[*a], &items[*b], mintick).then(a.cmp(b)));
+    if descending {
+        indices.reverse();
+    }
     indices
         .into_iter()
         .map(|i| RuntimeValue::Int(i as i64))
         .collect()
 }
 
+/// Which `items` are `value`, for `indexof`, `lastindexof` and `includes`. A `na` number is no
+/// value at all, so it is never found; a `na` string is `""`.
+fn matches_in<'a>(
+    items: &'a [RuntimeValue],
+    value: &'a RuntimeValue,
+) -> impl DoubleEndedIterator<Item = bool> + ExactSizeIterator + 'a {
+    let strings = matches!(value, RuntimeValue::String(_))
+        || items
+            .iter()
+            .any(|item| matches!(item, RuntimeValue::String(_)));
+    let numbers = items.iter().any(|item| item.number().is_some());
+    items.iter().map(move |item| {
+        let text = |v: &'a RuntimeValue| v.text_value().or(v.is_na().then_some(""));
+        match (strings, text(item), text(value)) {
+            (true, Some(item), Some(value)) => item == value,
+            _ => !(value.is_na() && numbers) && item == value,
+        }
+    })
+}
+
 /// `array.binary_search*` over a sorted array. Plain: the index of a match or -1. Leftmost: the first
-/// match, else the index of the next smaller element (-1 when none is smaller). Rightmost: the last
-/// match, else the index of the next larger element (the size when none is larger).
+/// match, else the index of the next smaller element (0 when none is smaller). Rightmost: the last
+/// match, else the index of the next larger element (the size when none is larger). A `na` value
+/// is larger than every number and matches none.
 fn binary_search(name: &str, items: &[RuntimeValue], target: &RuntimeValue) -> RuntimeValue {
-    let Some(target) = target.number() else {
-        return RuntimeValue::Int(-1);
+    let target = match target.number() {
+        Some(target) => target,
+        None if target.is_na() => f64::INFINITY,
+        None => return RuntimeValue::Int(-1),
     };
     let values: Vec<f64> = items
         .iter()
@@ -871,7 +959,7 @@ fn binary_search(name: &str, items: &[RuntimeValue], target: &RuntimeValue) -> R
             if found {
                 first_not_below as i64
             } else {
-                first_not_below as i64 - 1
+                first_not_below.saturating_sub(1) as i64
             }
         }
         _ => {
@@ -896,6 +984,7 @@ fn is_truthy(item: &RuntimeValue) -> bool {
 fn aggregate(name: &str, items: &[RuntimeValue]) -> RuntimeValue {
     let numbers: Vec<f64> = items.iter().filter_map(RuntimeValue::number).collect();
     match name {
+        "array.sum" if numbers.is_empty() => RuntimeValue::Na,
         "array.sum" => {
             let total: f64 = numbers.iter().sum();
             let integral = items
@@ -953,7 +1042,8 @@ pub(crate) fn statistic(name: &str, bound: &Bound, items: &[RuntimeValue]) -> Ru
             float(best)
         }
         "array.range" => float(numbers[numbers.len() - 1] - numbers[0]),
-        "array.variance" | "array.stdev" => {
+        // `array.variance` and `array.stdev`.
+        _ => {
             let mean = numbers.iter().sum::<f64>() / count;
             let squares: f64 = numbers.iter().map(|x| (x - mean) * (x - mean)).sum();
             let biased = bound
@@ -969,25 +1059,6 @@ pub(crate) fn statistic(name: &str, bound: &Bound, items: &[RuntimeValue]) -> Ru
             } else {
                 variance.sqrt()
             })
-        }
-        "array.percentile_nearest_rank" => {
-            let Some(percentage) = bound.get("percentage").and_then(RuntimeValue::number) else {
-                return RuntimeValue::Na;
-            };
-            let rank = ((percentage / 100.0 * count).ceil().max(1.0)) as usize;
-            float(numbers[rank.min(numbers.len()) - 1])
-        }
-        _ => {
-            // percentile_linear_interpolation
-            let Some(percentage) = bound.get("percentage").and_then(RuntimeValue::number) else {
-                return RuntimeValue::Na;
-            };
-            // Hazen's position, `p * n - 0.5` counting from 0, held inside the array (TradingView).
-            let position =
-                (percentage.clamp(0.0, 100.0) / 100.0 * count - 0.5).clamp(0.0, count - 1.0);
-            let lower = position.floor() as usize;
-            let upper = (numbers.len() - 1).min(lower + 1);
-            float(numbers[lower] + (numbers[upper] - numbers[lower]) * (position - lower as f64))
         }
     }
 }
@@ -1063,8 +1134,8 @@ mod tests {
         assert_eq!(f.items(&filled), [Float(1.5), Float(1.5), Float(1.5)]);
         let empty = f.ok("array.new_int", &[]);
         assert_eq!(f.items(&empty), []);
-        let negative = f.ok("array.new_int", &[Int(-4), Int(1)]);
-        assert_eq!(f.items(&negative), [], "a negative size is empty");
+        let negative = f.run("array.new_int", &[Int(-4), Int(1)]);
+        assert_eq!(negative.unwrap_err().code, "PINE4010");
         let from = f.ok("array.from", &ints(&[3, 1, 2]));
         assert_eq!(f.items(&from), ints(&[3, 1, 2]));
         assert_ne!(filled, from, "each array has its own handle");
@@ -1300,9 +1371,11 @@ mod tests {
             [Float(1.5), Int(2), Int(3), Na, s("a"), s("b")]
         );
         f.ok("array.sort", &[a.clone(), s("order.descending")]);
-        let descending = f.items(&a);
-        assert_eq!(&descending[..3], [Int(3), Int(2), Float(1.5)]);
-        assert_eq!(descending.len(), 6);
+        assert_eq!(
+            f.items(&a),
+            [s("b"), s("a"), Na, Int(3), Int(2), Float(1.5)],
+            "the ascending order backwards"
+        );
     }
 
     #[test]
@@ -1316,7 +1389,11 @@ mod tests {
             "equal values keep their order"
         );
         let descending = f.ok("array.sort_indices", &[a.clone(), s("order.descending")]);
-        assert_eq!(f.items(&descending), ints(&[0, 2, 1, 3]));
+        assert_eq!(
+            f.items(&descending),
+            ints(&[0, 2, 3, 1]),
+            "equal values too come out backwards"
+        );
         assert_eq!(f.items(&a), ints(&[30, 10, 20, 10]));
     }
 
@@ -1335,7 +1412,7 @@ mod tests {
         let mixed = f.array(&[Int(1), Float(2.5)]);
         assert_eq!(f.ok("array.sum", &[mixed]), Float(3.5));
         let empty = f.array(&[]);
-        assert_eq!(f.ok("array.sum", std::slice::from_ref(&empty)), Int(0));
+        assert_eq!(f.ok("array.sum", std::slice::from_ref(&empty)), Na);
         assert_eq!(f.ok("array.avg", std::slice::from_ref(&empty)), Na);
         assert_eq!(f.ok("array.max", &[empty]), Na);
     }
@@ -1350,6 +1427,14 @@ mod tests {
         assert_eq!(f.ok("array.get", &[a.clone(), Int(3)]), Int(5));
         f.ok("array.fill", &[a.clone(), Int(0)]);
         assert_eq!(f.ok("array.sum", std::slice::from_ref(&a)), Int(0));
+        // An end at or before the start fills nothing; the start has to name an element.
+        f.ok("array.fill", &[a.clone(), Int(8), Int(3), Int(1)]);
+        assert_eq!(f.ok("array.sum", std::slice::from_ref(&a)), Int(0));
+        let past = f.run("array.fill", &[a.clone(), Int(8), Int(5)]);
+        assert_eq!(past.unwrap_err().code, "PINE4010");
+        let empty = f.array(&[]);
+        let nothing = f.run("array.fill", &[empty, Int(8)]);
+        assert_eq!(nothing.unwrap_err().code, "PINE4010");
         let repeated = f.array(&[Int(2), Int(7), Int(2)]);
         assert_eq!(
             f.ok("array.lastindexof", &[repeated.clone(), Int(2)]),
@@ -1369,7 +1454,18 @@ mod tests {
         assert_eq!(search(&mut f, "array.binary_search_rightmost", 3), Int(2));
         assert_eq!(search(&mut f, "array.binary_search_leftmost", 4), Int(2));
         assert_eq!(search(&mut f, "array.binary_search_rightmost", 4), Int(3));
-        assert_eq!(search(&mut f, "array.binary_search_leftmost", 0), Int(-1));
+        assert_eq!(search(&mut f, "array.binary_search_leftmost", 0), Int(0));
+        // `na` is above every number and is none of them.
+        let na = |f: &mut Fixture, name: &str| f.ok(name, &[sorted.clone(), Na]);
+        assert_eq!(na(&mut f, "array.binary_search"), Int(-1));
+        assert_eq!(na(&mut f, "array.binary_search_leftmost"), Int(3));
+        assert_eq!(na(&mut f, "array.binary_search_rightmost"), Int(4));
+        let gappy = f.array(&[Int(1), Na, Int(2)]);
+        assert_eq!(f.ok("array.indexof", &[gappy.clone(), Na]), Int(-1));
+        assert_eq!(f.ok("array.includes", &[gappy, Na]), Bool(false));
+        let words = f.array(&[s("b"), Na]);
+        assert_eq!(f.ok("array.indexof", &[words.clone(), s("")]), Int(1));
+        assert_eq!(f.ok("array.indexof", &[words, Na]), Int(1));
         assert_eq!(search(&mut f, "array.binary_search_rightmost", 9), Int(4));
         let signed = f.array(&[Int(-2), Float(1.5), Float(-0.5)]);
         let absolute = f.ok("array.abs", &[signed]);
@@ -1435,15 +1531,40 @@ mod tests {
             ),
             Float(2.0)
         );
+        for name in [
+            "array.percentile_linear_interpolation",
+            "array.percentile_nearest_rank",
+        ] {
+            let outside = f.run(name, &[a.clone(), Int(150)]);
+            assert_eq!(outside.unwrap_err().code, "PINE4010", "{name}");
+        }
         assert_eq!(
+            f.ok("array.percentile_linear_interpolation", &[a.clone(), Na]),
+            Na
+        );
+        assert_eq!(
+            f.ok("array.percentile_nearest_rank", &[a, Na]),
+            Float(2.0),
+            "a `na` percentage is 0"
+        );
+        // `na` entries count towards the size and sort last.
+        let gappy = f.array(&[Int(10), Na, Int(30), Int(20), Na]);
+        let rank = |f: &mut Fixture, percentage| {
+            f.ok(
+                "array.percentile_nearest_rank",
+                &[gappy.clone(), Int(percentage)],
+            )
+        };
+        assert_eq!(rank(&mut f, 50), Float(30.0));
+        assert_eq!(rank(&mut f, 75), Na);
+        let between = |f: &mut Fixture, percentage| {
             f.ok(
                 "array.percentile_linear_interpolation",
-                &[a.clone(), Int(150)]
-            ),
-            Float(9.0),
-            "clamped"
-        );
-        assert_eq!(f.ok("array.percentile_linear_interpolation", &[a, Na]), Na);
+                &[gappy.clone(), Int(percentage)],
+            )
+        };
+        assert_eq!(between(&mut f, 50), Float(30.0));
+        assert_eq!(between(&mut f, 25), Na, "between two elements");
         let one = f.array(&[Int(5)]);
         assert_eq!(
             f.ok("array.variance", &[one, Bool(false)]),
@@ -1485,30 +1606,25 @@ mod tests {
     }
 
     #[test]
-    fn percentrank_is_the_share_of_numbers_at_most_the_element() {
+    fn percentrank_is_the_share_of_the_other_elements_at_most_it() {
         let mut f = Fixture::new();
-        let a = f.array(&ints(&[10, 20, 30, 40]));
-        assert_eq!(f.ok("array.percentrank", &[a.clone(), Int(0)]), Float(25.0));
-        assert_eq!(f.ok("array.percentrank", &[a.clone(), Int(2)]), Float(75.0));
+        let a = f.array(&ints(&[30, 10, 20]));
+        for (index, rank) in [(0, 100.0), (1, 0.0), (2, 50.0)] {
+            let got = f.ok("array.percentrank", &[a.clone(), Int(index)]);
+            assert_eq!(got, Float(rank), "{index}");
+        }
+        // A `na` entry is one of the others, never at most the element.
+        let gappy = f.array(&[Int(10), Na, Int(20)]);
         assert_eq!(
-            f.ok("array.percentrank", &[a.clone(), Int(3)]),
-            Float(100.0)
-        );
-        // Ties count as "at most": both 5s rank at 100 of three numbers 1, 5, 5.
-        let ties = f.array(&ints(&[5, 1, 5]));
-        let rank = f.ok("array.percentrank", &[ties, Int(0)]);
-        assert_eq!(rank, Float(100.0));
-        // `na` entries are in neither the count nor the total.
-        let gappy = f.array(&[Int(1), Na, Int(3)]);
-        assert_eq!(
-            f.ok("array.percentrank", &[gappy.clone(), Int(0)]),
+            f.ok("array.percentrank", &[gappy.clone(), Int(2)]),
             Float(50.0)
         );
-        assert_eq!(f.ok("array.percentrank", &[gappy.clone(), Int(1)]), Na);
-        let empty = f.array(&[]);
-        assert_eq!(f.ok("array.percentrank", &[empty, Int(0)]), Na);
+        assert_eq!(f.ok("array.percentrank", &[gappy, Int(1)]), Na);
+        for none in [f.array(&[]), f.array(&[Int(5)])] {
+            assert_eq!(f.ok("array.percentrank", &[none, Int(0)]), Na);
+        }
         assert_eq!(
-            f.run("array.percentrank", &[a, Int(4)]).unwrap_err().code,
+            f.run("array.percentrank", &[a, Int(3)]).unwrap_err().code,
             "PINE4010"
         );
     }
@@ -1582,12 +1698,15 @@ mod tests {
         assert_eq!(f.ok("array.max", &[a.clone(), Int(4)]), Float(1.0));
         assert_eq!(
             f.ok("array.max", &[a.clone(), Int(5)]),
-            Na,
-            "only five numbers"
+            Float(1.0),
+            "past the last number: that number"
         );
+        for nth in [-1, 6] {
+            let outside = f.run("array.max", &[a.clone(), Int(nth)]);
+            assert_eq!(outside.unwrap_err().code, "PINE4010", "{nth}");
+        }
         assert_eq!(f.ok("array.min", &[a.clone(), Int(0)]), Float(1.0));
         assert_eq!(f.ok("array.min", &[a.clone(), Int(2)]), Float(5.0));
-        assert_eq!(f.ok("array.min", &[a.clone(), Int(-1)]), Na);
         assert_eq!(
             f.ok("array.min", &[a, Na]),
             Float(1.0),

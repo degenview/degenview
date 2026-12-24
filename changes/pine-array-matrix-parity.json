@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Pine: array and matrix functions now match TradingView, including percentrank, percentiles with na, descending sorts and binary search. Invalid ranges, sizes and percentages stop the script, as there.",
+      "de": "Pine: Array- und Matrix-Funktionen entsprechen jetzt TradingView, auch percentrank, Perzentile mit na, absteigende Sortierung und binäre Suche. Ungültige Bereiche, Größen und Prozentwerte brechen wie dort das Skript ab.",
+      "es": "Pine: las funciones de array y matriz ahora coinciden con TradingView, incluidos percentrank, los percentiles con na, la ordenación descendente y la búsqueda binaria. Los rangos, tamaños y porcentajes no válidos detienen el script, igual que allí.",
+      "hi": "Pine: array और matrix फ़ंक्शन अब TradingView जैसे हैं, जिनमें percentrank, na वाले percentile, घटते क्रम की sorting और binary search शामिल हैं। अमान्य range, size और percentage पर वहाँ की तरह स्क्रिप्ट रुक जाती है।",
+      "pl": "Pine: funkcje tablic i macierzy działają teraz jak w TradingView, w tym percentrank, percentyle z na, sortowanie malejące i wyszukiwanie binarne. Nieprawidłowe zakresy, rozmiary i wartości procentowe zatrzymują skrypt, tak jak tam.",
+      "ru": "Pine: функции массивов и матриц теперь работают как в TradingView, включая percentrank, перцентили с na, сортировку по убыванию и бинарный поиск. Недопустимые диапазоны, размеры и проценты останавливают скрипт, как и там.",
+      "zh": "Pine：数组和矩阵函数现在与 TradingView 一致，包括 percentrank、含 na 的百分位数、降序排序和二分查找。无效的范围、大小和百分比会像那里一样使脚本停止。",
+      "zh-Hant": "Pine：陣列和矩陣函數現在與 TradingView 一致，包括 percentrank、含 na 的百分位數、遞減排序和二分搜尋。無效的範圍、大小和百分比會像那裡一樣使腳本停止。"
+    }
+  }
+]
