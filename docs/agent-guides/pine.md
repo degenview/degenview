@@ -210,9 +210,19 @@ workers that fetch candles.
     pushed meanwhile is visited, and `clear()` ends the loop. A snapshot loop made BigBeluga's
     OrderFlow Volume S/R keep a different `topFlow`. Maps still refuse key changes (PINE4039).
     The walked array is the one the loop started on, also if its variable is reassigned.
-  - `array.pop()`, `shift()`, `first()` and `last()` on an empty array stop the script (`PINE4010`), as
-    TradingView documents (`pop`, `shift` in the user manual, `first`, `last` in the reference); only
-    `pop()` on an empty slice was measured there (2026-12-02).
+  - **What a collection does with an index it cannot use** (TradingView, measured 2026-12-24, v6 and
+    v5; only v6 runs here):
+    - `array.pop()`, `shift()`, `first()` and `last()` on an empty array or slice stop the script
+      (`PINE4010`).
+    - `array.get`, `set`, `insert` and `remove` count a negative index from the end in v6 (an error
+      in v5). `slice`, `fill`, `percentrank` and every `matrix.*` index do not.
+    - A `na` index is not an error. Arrays: `get` and `remove` give `na` (`false` from bools), `set`
+      does nothing, `insert` appends, `slice` and `fill` take their default, `percentrank` gives 0.
+      Matrices: `get` gives `na`, `set` and the swaps do nothing, also when the other index is out of
+      range; `row` and `col` give a `na` array; `add_row`/`add_col` append and
+      `remove_row`/`remove_col` take the last one.
+    - `na` is a map key like any other; in a `string` map it is the key `""`.
+    - Any other index out of range stops the script.
   - **`array.slice()` is a window onto its array** (TradingView, measured 2026-12-02;
     `runtime::arrays`, expected values in `tests/array_slice.rs`). It is the only function probed
     that shares data: `copy`, `abs`, `sort_indices`, `matrix.row/col/submatrix/copy/transpose/

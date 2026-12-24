@@ -26,12 +26,16 @@ pub enum MapKey {
     Bool(bool),
     String(String),
     Color(u32),
+    /// `na` is a key like any other, as on TradingView. A string map stores it as `""`.
+    Na,
 }
 
 impl MapKey {
-    /// None for a value that cannot be a key (`na`, handles, tuples).
+    /// None for a value that cannot be a key (handles, tuples).
     pub fn from_value(value: &RuntimeValue) -> Option<Self> {
         match value {
+            RuntimeValue::Na => Some(Self::Na),
+            RuntimeValue::Float(x) if x.is_nan() => Some(Self::Na),
             RuntimeValue::Int(x) => Some(Self::Int(*x)),
             RuntimeValue::Float(x) => {
                 if *x == x.round() && x.abs() < 9_007_199_254_740_992.0 {
@@ -54,6 +58,7 @@ impl MapKey {
             Self::Bool(x) => RuntimeValue::Bool(*x),
             Self::String(x) => RuntimeValue::String(x.clone()),
             Self::Color(x) => RuntimeValue::Color(*x),
+            Self::Na => RuntimeValue::Na,
         }
     }
 }
@@ -108,10 +113,23 @@ impl Map {
     /// The key a read (`get`, `contains`, `remove`) looks `value` up by. A typed float map widens an
     /// integer to the float it means; a read never refuses a key of another type, it finds nothing.
     pub fn lookup_key(&self, value: &RuntimeValue) -> Option<MapKey> {
+        if let Some(key) = self.na_key(value) {
+            return Some(key);
+        }
         if self.types.is_some_and(|[key, _]| key == ValueType::Float) {
             return float_key(value).or_else(|| MapKey::from_value(value));
         }
         MapKey::from_value(value)
+    }
+
+    /// The key `value` is when it is `na`: `""` in a map declared with string keys, where the two
+    /// are one key.
+    fn na_key(&self, value: &RuntimeValue) -> Option<MapKey> {
+        let key = MapKey::from_value(value).filter(|key| *key == MapKey::Na)?;
+        Some(match self.types {
+            Some([ValueType::String, _]) => MapKey::String(String::new()),
+            _ => key,
+        })
     }
 
     /// The key and value as this map stores them, or what its declared types refuse. A `float` slot
@@ -129,6 +147,7 @@ impl Map {
                 .ok_or(Rejected::Key(None));
         };
         let key = match key_type {
+            _ if self.na_key(key).is_some() => self.na_key(key),
             ValueType::Float => float_key(key),
             _ if slot_takes(key_type, key) => MapKey::from_value(key),
             _ => None,
@@ -270,6 +289,11 @@ pub struct Matrix {
 }
 
 impl Matrix {
+    /// What a cell nothing set holds, which is also what reading no cell gives.
+    pub fn unset(&self) -> &RuntimeValue {
+        &self.unset
+    }
+
     pub fn new(rows: usize, columns: usize, initial: RuntimeValue) -> Self {
         let unset = match initial {
             RuntimeValue::Bool(_) => RuntimeValue::Bool(false),

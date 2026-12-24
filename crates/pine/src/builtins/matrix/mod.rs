@@ -3,9 +3,6 @@
 //! matrix arithmetic (`sum`, `diff`, `mult`, `pow`, `kron`), reshaping and sorting work on the
 //! interpreter's values; linear algebra works on `f64`s in `pine::linalg`. Pure over the run's
 //! `RuntimeState`.
-//!
-//! One deliberate difference: `matrix.row` / `matrix.col` with a missing (`na`) index are an
-//! out-of-bounds error here; Swift resolved a missing index to `count` and then read past the end.
 
 pub mod linalg;
 
@@ -126,30 +123,28 @@ fn cell(
     matrix: &Matrix,
     name: &str,
     range: SourceRange,
-) -> Result<(usize, usize), Diagnostic> {
-    let row = bound.get("row").and_then(RuntimeValue::int_value);
-    let column = bound.get("column").and_then(RuntimeValue::int_value);
-    match (row, column) {
-        (Some(row), Some(column))
-            if row >= 0 && column >= 0 && matrix.contains(row as usize, column as usize) =>
-        {
-            Ok((row as usize, column as usize))
-        }
-        _ => {
-            let shown = |value: Option<i64>| value.map_or("na".to_owned(), |v| v.to_string());
-            Err(runtime_error(
-                "PINE4010",
-                format!(
-                    "{name} cell ({}, {}) is out of bounds ({}×{}).",
-                    shown(row),
-                    shown(column),
-                    matrix.rows(),
-                    matrix.columns()
-                ),
-                range,
-            ))
-        }
+) -> Result<Option<(usize, usize)>, Diagnostic> {
+    // A `na` row or column names no cell, whatever the other one says.
+    let (Some(row), Some(column)) = (whole(bound, "row"), whole(bound, "column")) else {
+        return Ok(None);
+    };
+    if row >= 0 && column >= 0 && matrix.contains(row as usize, column as usize) {
+        return Ok(Some((row as usize, column as usize)));
     }
+    Err(runtime_error(
+        "PINE4010",
+        format!(
+            "{name} cell ({row}, {column}) is out of bounds ({}×{}).",
+            matrix.rows(),
+            matrix.columns()
+        ),
+        range,
+    ))
+}
+
+/// The whole number bound to `key`, none when it is left out or `na`.
+fn whole(bound: &Bound, key: &str) -> Option<i64> {
+    bound.get(key).and_then(RuntimeValue::int_value)
 }
 
 fn bounds(
@@ -306,22 +301,26 @@ fn apply(
         ..
     } = *call;
     let result = match member {
-        "get" => {
-            let (row, column) = cell(bound, matrix, name, range)?;
-            matrix.get(row, column).clone()
-        }
+        "get" => match cell(bound, matrix, name, range)? {
+            Some((row, column)) => matrix.get(row, column).clone(),
+            None => matrix.unset().clone(),
+        },
         "set" => {
-            let (row, column) = cell(bound, matrix, name, range)?;
-            matrix.set(
-                row,
-                column,
-                bound.get("value").cloned().unwrap_or(RuntimeValue::Na),
-            );
+            if let Some((row, column)) = cell(bound, matrix, name, range)? {
+                matrix.set(
+                    row,
+                    column,
+                    bound.get("value").cloned().unwrap_or(RuntimeValue::Na),
+                );
+            }
             RuntimeValue::Void
         }
         "rows" => RuntimeValue::Int(matrix.rows() as i64),
         "columns" => RuntimeValue::Int(matrix.columns() as i64),
         "elements_count" => RuntimeValue::Int(matrix.count() as i64),
+        // A `na` index gives a `na` array.
+        "row" if whole(bound, "row").is_none() => RuntimeValue::Na,
+        "col" if whole(bound, "column").is_none() => RuntimeValue::Na,
         "row" => {
             let at = index(bound.get("row"), matrix.rows(), false, None, name, range)?;
             return Ok(new_array(state, matrix.row(at)));
@@ -446,6 +445,15 @@ fn apply(
         }
         "reverse" => {
             matrix.reverse();
+            RuntimeValue::Void
+        }
+        // A `na` index swaps nothing, and the other one is not looked at.
+        "swap_rows" if whole(bound, "row1").is_none() || whole(bound, "row2").is_none() => {
+            RuntimeValue::Void
+        }
+        "swap_columns"
+            if whole(bound, "column1").is_none() || whole(bound, "column2").is_none() =>
+        {
             RuntimeValue::Void
         }
         "swap_rows" => {
@@ -1032,13 +1040,37 @@ mod tests {
             assert_eq!(error.code, "PINE4010");
             assert!(error.message.contains("(2×3)"), "{}", error.message);
         }
-        let error = run(&mut state, "matrix.set", &[m.clone(), Na, Int(0), Int(1)]).unwrap_err();
-        assert!(error.message.contains("cell (na, 0)"), "{}", error.message);
         assert_eq!(
             run(&mut state, "matrix.get", &[Na, Int(0), Int(0)])
                 .unwrap_err()
                 .code,
             "PINE4028"
+        );
+    }
+
+    /// Expected values measured on TradingView (2026-12-24, v6).
+    #[test]
+    fn a_na_index_names_no_cell_row_or_column() {
+        let mut state = RuntimeState::default();
+        let m = sample(&mut state);
+        for cell in [[Na, Int(0)], [Int(0), Na], [Na, Int(9)], [Int(9), Na]] {
+            let get = [m.clone(), cell[0].clone(), cell[1].clone()];
+            assert_eq!(ok(&mut state, "matrix.get", &get), Na);
+            let set = [m.clone(), cell[0].clone(), cell[1].clone(), Int(99)];
+            ok(&mut state, "matrix.set", &set);
+        }
+        assert_eq!(ok(&mut state, "matrix.row", &[m.clone(), Na]), Na);
+        assert_eq!(ok(&mut state, "matrix.col", &[m.clone(), Na]), Na);
+        ok(&mut state, "matrix.swap_rows", &[m.clone(), Na, Int(9)]);
+        ok(&mut state, "matrix.swap_columns", &[m.clone(), Int(9), Na]);
+        for (row, expected) in [[1, 2, 3], [4, 5, 6]].into_iter().enumerate() {
+            let values = ok(&mut state, "matrix.row", &[m.clone(), Int(row as i64)]);
+            assert_eq!(items(&state, &values), expected.map(Int));
+        }
+        let bools = ok(&mut state, "matrix.new", &[Int(1), Int(1), Bool(true)]);
+        assert_eq!(
+            ok(&mut state, "matrix.get", &[bools, Na, Int(0)]),
+            Bool(false)
         );
     }
 
@@ -1055,13 +1087,6 @@ mod tests {
                 .unwrap_err()
                 .code,
             "PINE4010"
-        );
-        assert_eq!(
-            run(&mut state, "matrix.row", &[m.clone(), Na])
-                .unwrap_err()
-                .code,
-            "PINE4010",
-            "no read past the end"
         );
         assert!(run(&mut state, "matrix.col", &[m, Int(-1)]).is_err());
     }
