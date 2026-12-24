@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 1,
+    "text": {
+      "en": "Drawing settings: a long number, such as an account size of 10,000,000, is shown whole on one line instead of being broken across two.",
+      "de": "Zeichnungseinstellungen: Eine lange Zahl, etwa eine Kontogröße von 10.000.000, steht vollständig in einer Zeile, statt auf zwei umgebrochen zu werden.",
+      "es": "Ajustes de dibujos: un número largo, como un tamaño de cuenta de 10.000.000, se muestra entero en una línea en lugar de partirse en dos.",
+      "hi": "ड्रॉइंग सेटिंग: लंबी संख्या, जैसे खाते का साइज़ 10,000,000, अब दो पंक्तियों में टूटने के बजाय एक ही पंक्ति में पूरी दिखती है।",
+      "pl": "Ustawienia rysunków: długa liczba, na przykład saldo konta 10 000 000, jest widoczna w całości w jednym wierszu, zamiast dzielić się na dwa.",
+      "ru": "Настройки рисунков: длинное число, например размер счёта 10 000 000, показывается целиком в одной строке, а не разбивается на две.",
+      "zh": "绘图设置：较长的数字（例如 10,000,000 的账户规模）现在会完整显示在一行内，不再断成两行。",
+      "zh-Hant": "繪圖設定：較長的數字（例如 10,000,000 的帳戶規模）現在會完整顯示在一行內，不再斷成兩行。"
+    }
+  }
+]
