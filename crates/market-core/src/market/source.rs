@@ -455,7 +455,7 @@ impl DataSource {
 
     /// Whether this source lists option chains and charts their contracts.
     pub fn lists_options(self) -> bool {
-        matches!(self, Self::Alpaca | Self::Yahoo)
+        matches!(self, Self::Alpaca | Self::Yahoo | Self::Ibkr)
     }
 
     /// The option contract `symbol` names on this source: `AAPL261218C00200000`.
@@ -1558,6 +1558,8 @@ mod tests {
         ] {
             assert!(ibkr.serves(timeframe), "{timeframe:?}");
         }
+        // Its options are as late as its shares, unlike the other sources'.
+        assert_eq!(ibkr.data_delay("AAPL261218C00200000"), None);
     }
 
     #[test]

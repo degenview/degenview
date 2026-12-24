@@ -542,14 +542,15 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   details card, the search preview, the tab tooltip, and `delay_minutes` on MCP quotes. Alpaca is
   unmarked by choice (`bars_are_real_time` covers its late daily bars for paper trading). Paper
   orders on a delayed market fill at the late price (degenview/degenview#1067).
-- **Option contracts are ordinary markets of Yahoo and Alpaca** (`DataSource::lists_options`),
+- **Option contracts are ordinary markets of Yahoo, Alpaca and Interactive Brokers** (`DataSource::lists_options`;
+  Interactive Brokers' specifics are in [its guide](../interactive-brokers.md#options)),
   named by their OCC symbol (`AAPL261218C00200000`). `degenview_market_core::market::option` is the
   one reader of that spelling (`DataSource::option`); `option_price` beside it prices a contract
   (Black–Scholes delta and theoretical price, the implied volatility solved from the bid/ask mid with the source's own as fallback, one assumed rate),
   because neither source sends greeks. A contract is not a share: no pre or post market, fundamentals or
   portfolio; `syminfo.type` is `option` (New York's regular hours), volume counts contracts, prices are in cents, the logo is the underlying's
   (`multiple_of`) and quotes are taken as 15 minutes late (what Alpaca's free feed says; not
-  measured on Yahoo). Paper trading counts whole
+  measured on Yahoo; Interactive Brokers' are not marked, as its shares are not). Paper trading counts whole
   contracts of 100 that carry an expiration; the engine does not settle a position that has expired.
   A share class loses its separator in the root (`BRKB`), so such a chart does not reopen its
   chain. ETF options trade to 16:15, but bars past 16:00 are dropped by the stock session grid.

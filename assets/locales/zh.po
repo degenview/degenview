@@ -24222,8 +24222,8 @@ msgstr "搜索美股或 ETF 以查看其期权"
 msgid "Show options"
 msgstr "显示期权"
 
-msgid "Yahoo Finance lists no options on it."
-msgstr "Yahoo Finance 未提供其期权。"
+msgid "{venue} lists no options on it."
+msgstr "{venue} 未提供其期权。"
 
 msgctxt "market kind"
 msgid "Option"
