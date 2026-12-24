@@ -27,8 +27,9 @@ files are misses.
   CoinGecko, DexScreener, Coinbase, OKX (300 candles a request), Alpaca; Binance answers in one request and has a live feed).
   Fresh candles are served as held (CoinGecko 120 s, DexScreener 30 s); older ones are patched by
   fetching the last four candles (`TAIL_LIMIT`) instead of the whole series, and a tail that leaves
-  a gap falls back to a whole fetch. Calls for one series share one request. `cache::control::clear`
-  empties it.
+  a gap falls back to a whole fetch. A series' age counts on the wall clock from when its request
+  was sent, so it grows while the computer sleeps and no candle that closed later counts as known.
+  Calls for one series share one request. `cache::control::clear` empties it.
 - Older candle pages (`service::chart_series::store`) are memory-only too, keyed by market (with
   session) and timeframe, so a timeframe switch and back, or a replay start years back, does not
   page the history down again. A series holds sorted candles and the time ranges known complete:
