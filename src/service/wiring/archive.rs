@@ -38,9 +38,9 @@ pub struct ArchiveFile {
 }
 
 impl ArchiveFile {
-    /// Deletes the candles kept, not the ledger (`CandleArchiveStore::delete_candles`).
-    pub fn delete_candles(&self) -> Result<(), Error> {
-        self.with(CandleArchiveStore::delete_candles)
+    /// Deletes the candles kept of `source`, not the ledger (`CandleArchiveStore::delete_candles`).
+    pub fn delete_candles(&self, source: DataSource) -> Result<(), Error> {
+        self.with(|store| store.delete_candles(source))
     }
 
     /// Shrinks the file by what was deleted (`CandleArchiveStore::compact`).

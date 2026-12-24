@@ -429,7 +429,9 @@ impl Lanes {
             Some(Pace::CryptoCap) => &self.crypto_cap,
             Some(Pace::Deriv | Pace::DerivHistory) => &self.deriv,
             Some(Pace::Alpaca { .. }) => &self.alpaca,
-            Some(Pace::Binance { futures: true, .. }) => &self.binance_futures,
+            Some(Pace::Binance { futures: true, .. } | Pace::BinanceOpenInterest) => {
+                &self.binance_futures
+            }
             Some(Pace::Binance { .. }) => &self.binance,
             Some(Pace::TwelveData { .. }) => &self.twelvedata,
             None => &self.general,

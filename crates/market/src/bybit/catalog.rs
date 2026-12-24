@@ -16,9 +16,11 @@ use std::collections::HashMap;
 
 impl SymbolSearch for Bybit {
     fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
-        search::both_markets(query, |market| {
-            let list = || self.catalog(market).get(|| self.download_pairs(market));
-            Ok(search::find(query, list)?.hits)
+        crate::open_interest::search(query, |query| {
+            search::both_markets(query, |market| {
+                let list = || self.catalog(market).get(|| self.download_pairs(market));
+                Ok(search::find(query, list)?.hits)
+            })
         })
     }
 }
