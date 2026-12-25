@@ -482,7 +482,7 @@ fn a_bool_with_no_value_is_false() {
          k = for i = 0 to 3\n    if true\n        break\n    true\n\
          var bool y = for i = 0 to 2\n    if true\n        continue\n    true\n\
          t() =>\n    if close < 0\n        [close > 0, 2]\n[r, s] = t()\n\
-         outer() => inner()\ninner() =>\n    if close < 0\n        close > open\nz = outer()\n\
+         inner() =>\n    if close < 0\n        close > open\nouter() => inner()\nz = outer()\n\
          m = map.new<int, bool>()\nn = if close < 0\n    m.contains(1)\n\
          u = if close < 0\n    barstate.isfirst",
         &[

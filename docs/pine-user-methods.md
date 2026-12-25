@@ -60,7 +60,7 @@ handling in `type_checker.rs`, `user_methods.rs`, or `Session::invoke_with`.
 | `PINE3063` | a function or method reaches itself through resolved calls. A plain call to a name declared once counts even when its arguments do not fit |
 | `PINE3064` | `x.name(…)` where `x`'s type is known, the script declares no method of that name that takes it, and the type has no builtin method of that name (skipped when the script imports a library) |
 | `PINE3065` | every method of that name refuses the receiver's type |
-| `PINE3066` | wrong argument count, a name no parameter has, or an argument of the wrong type. Only for methods |
+| `PINE3066` | wrong argument count, a name no parameter has, or an argument of the wrong type. A plain function's call (and `T.new`) is refused for the first two only: where arguments land is judged before their types (`Callable::fit`), and a type the checker judged may be wrong |
 | `PINE3067` | an argument that changes bar to bar for a `simple` or `const` parameter |
 | `PINE3068` | two overloads fit equally well and every argument's type is known |
 

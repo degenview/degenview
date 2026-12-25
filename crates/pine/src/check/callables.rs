@@ -218,11 +218,12 @@ impl Callable {
     /// How well the arguments fit: a rank to compare overloads by (lower is better) and whether any
     /// part of the fit rests on something unknown.
     fn fit(&self, given: &[Given]) -> Result<(u32, bool), NoFit> {
+        // Where each argument lands is certain; what type it has may not be, so the shape is
+        // judged first and a call that has no room is never put down to a type.
         let mut supplied = vec![false; self.params.len()];
+        let mut slots = Vec::with_capacity(given.len());
         let mut position = 0;
-        let mut rank = 0;
-        let mut loose = false;
-        for (index, argument) in given.iter().enumerate() {
+        for argument in given {
             let slot = match &argument.label {
                 Some(label) => self
                     .params
@@ -234,13 +235,24 @@ impl Callable {
                     position - 1
                 }
             };
-            let Some(parameter) = self.params.get(slot) else {
-                return Err(NoFit::Arity);
-            };
-            if supplied[slot] {
+            if supplied.get(slot) != Some(&false) {
                 return Err(NoFit::Arity);
             }
             supplied[slot] = true;
+            slots.push(slot);
+        }
+        let complete = self
+            .params
+            .iter()
+            .zip(&supplied)
+            .all(|(parameter, given)| *given || parameter.optional);
+        if !complete {
+            return Err(NoFit::Arity);
+        }
+        let mut rank = 0;
+        let mut loose = false;
+        for (index, (argument, slot)) in given.iter().zip(slots).enumerate() {
+            let parameter = &self.params[slot];
             if let Some(expected) = &parameter.ty {
                 match expected.accepts(&argument.ty) {
                     Some(Fit::Exact) => {}
@@ -276,16 +288,7 @@ impl Callable {
                 loose = true;
             }
         }
-        let complete = self
-            .params
-            .iter()
-            .zip(&supplied)
-            .all(|(parameter, given)| *given || parameter.optional);
-        if complete {
-            Ok((rank, loose))
-        } else {
-            Err(NoFit::Arity)
-        }
+        Ok((rank, loose))
     }
 }
 
