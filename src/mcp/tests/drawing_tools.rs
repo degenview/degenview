@@ -204,6 +204,7 @@ fn a_tool_gets_only_the_points_and_styles_it_takes() {
         json!({"tool": "arrow", "a": a, "b": b, "extend_right": true}),
         json!({"tool": "horizontal_line", "a": a, "text": "x"}),
         json!({"tool": "text", "a": a, "text": "x", "fill_color": "#FF0000"}),
+        json!({"tool": "horizontal_line", "a": a, "time_label": false}),
         json!({"tool": "ellipse", "a": a, "b": b}),
         json!({"tool": "fib_extension", "a": a, "b": b}),
     ] {
@@ -264,4 +265,40 @@ fn drawings_of_other_tools_are_still_listed_read_only() {
         with(chart(), json!({"drawing_ids": ["7"]})),
     );
     assert_eq!(deleted["isError"], json!(false), "{deleted}");
+}
+
+#[test]
+fn a_vertical_line_can_drop_its_time_label_over_mcp() {
+    let harness = Harness::start(&[("c", "tok", DRAW)]);
+    let url = harness.url();
+    let a = json!({"time": "2025-10-25T00:00:00Z", "price": 104.0});
+    let added = add(&url, json!([{"tool": "vertical_line", "a": a}]));
+    assert_eq!(added["isError"], json!(false), "{added}");
+    assert_eq!(
+        added["structuredContent"]["drawings"][0]["style"]["time_label"],
+        json!(true)
+    );
+    let edit = |id: &str, extra: Value| {
+        call(
+            &url,
+            "tok",
+            "degenview_update_drawing",
+            with(with(chart(), json!({"drawing_id": id})), extra),
+        )
+    };
+    let off = edit("1", json!({"time_label": false}));
+    assert_eq!(off["isError"], json!(false), "{off}");
+    assert_eq!(
+        off["structuredContent"]["drawings"][0]["style"]["time_label"],
+        json!(false)
+    );
+    let on = edit("1", json!({"time_label": true}));
+    assert_eq!(
+        on["structuredContent"]["drawings"][0]["style"]["time_label"],
+        json!(true)
+    );
+    // A line without a time tag refuses it.
+    add(&url, json!([{"tool": "horizontal_line", "a": a}]));
+    let refused = edit("2", json!({"time_label": false}));
+    assert_eq!(error_code(&refused), "INVALID_ARGUMENT");
 }

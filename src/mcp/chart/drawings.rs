@@ -127,6 +127,11 @@ impl McpDrawingTool {
         matches!(self, Self::TrendLine | Self::Rectangle)
     }
 
+    /// Whether the tool prints a time tag on the time axis.
+    pub fn takes_time_label(self) -> bool {
+        matches!(self, Self::VerticalLine | Self::Crossline)
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Self::TrendLine => "trend lines",
@@ -164,6 +169,12 @@ impl McpDrawingTool {
         {
             return Err(invalid(format!(
                 "extend_left and extend_right do not apply to {}",
+                self.name()
+            )));
+        }
+        if patch.time_label.is_some() && !self.takes_time_label() {
+            return Err(invalid(format!(
+                "time_label does not apply to {}",
                 self.name()
             )));
         }
@@ -250,6 +261,8 @@ pub struct StylePatch {
     pub fill_color: Option<Rgba>,
     /// A label; rectangles only. An empty string clears it.
     pub text: Option<String>,
+    /// Print the time on the time axis; vertical lines and crosslines only.
+    pub time_label: Option<bool>,
 }
 
 impl StylePatch {
@@ -307,6 +320,9 @@ pub struct NewDrawingArg {
     /// Rectangles: a label inside the box. Text: the label itself (required).
     #[schemars(length(max = 500))]
     pub text: Option<String>,
+    /// Print the time on the time axis. Vertical lines and crosslines only; a new one starts
+    /// with its label on.
+    pub time_label: Option<bool>,
 }
 
 fn invalid(message: impl Into<String>) -> McpError {
@@ -410,6 +426,7 @@ impl StylePatch {
         extend: (Option<bool>, Option<bool>),
         fill_color: Option<&str>,
         text: Option<&str>,
+        time_label: Option<bool>,
     ) -> Result<Self, McpError> {
         let colour = |name: &str, value: &str| {
             parse_color(value).ok_or_else(|| {
@@ -464,6 +481,7 @@ impl StylePatch {
                     rgba
                 }),
             text,
+            time_label,
         })
     }
 }
@@ -477,6 +495,7 @@ impl NewDrawingArg {
             (self.extend_left, self.extend_right),
             self.fill_color.as_deref(),
             self.text.as_deref(),
+            self.time_label,
         )?;
         self.tool.check_patch(&patch)?;
         if self.tool == McpDrawingTool::Text
@@ -633,7 +652,7 @@ mod tests {
     #[test]
     fn colours_widths_and_text_are_checked() {
         let check = |color, width, fill, text| {
-            StylePatch::check(color, width, None, (None, None), fill, text)
+            StylePatch::check(color, width, None, (None, None), fill, text, None)
         };
         let patch = check(Some("#FFC107"), Some(2.5), Some("#2962FF"), Some("Supply")).unwrap();
         assert_eq!(patch.color, Some([255, 193, 7, 255]));
@@ -679,6 +698,7 @@ mod tests {
             extend_right: Some(true),
             fill_color: fill.map(str::to_owned),
             text: label.map(str::to_owned),
+            time_label: None,
         };
         let line = arg(None, None).check().unwrap();
         assert_eq!(line.patch.extend_right, Some(true));
@@ -747,6 +767,14 @@ mod tests {
                         ..StylePatch::default()
                     }),
                     tool.takes_extension(),
+                ),
+                (
+                    "time_label",
+                    one(StylePatch {
+                        time_label: Some(false),
+                        ..StylePatch::default()
+                    }),
+                    tool.takes_time_label(),
                 ),
                 (
                     "color",

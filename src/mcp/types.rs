@@ -868,6 +868,8 @@ pub struct DrawingStyleInfo {
     pub extend_right: bool,
     /// `#RRGGBBAA` when the drawing is filled.
     pub fill_color: Option<String>,
+    /// Whether the drawing prints its time on the time axis (vertical lines and crosslines).
+    pub time_label: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]

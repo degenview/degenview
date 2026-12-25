@@ -228,6 +228,7 @@ fn style_info(style: &DrawingStyle) -> DrawingStyleInfo {
         extend_left: style.extend_left,
         extend_right: style.extend_right,
         fill_color: style.fill.enabled.then(|| hex(style.fill.color)),
+        time_label: style.time_label,
     }
 }
 
@@ -393,6 +394,9 @@ fn apply_patch(
     if let Some(fill) = patch.fill_color {
         style.fill.enabled = true;
         style.fill.color = fill;
+    }
+    if let Some(time_label) = patch.time_label {
+        style.time_label = time_label;
     }
     Ok(())
 }
@@ -1052,6 +1056,76 @@ mod tests {
             ..edit(3)
         };
         assert_eq!(plan_edit(&existing, &data, false, &same).unwrap(), None);
+    }
+
+    #[test]
+    fn a_vertical_line_can_turn_its_time_label_off_and_on() {
+        let data = bars(10);
+        let vertical = plan_add(
+            &[],
+            &data,
+            false,
+            5,
+            &[NewDrawing {
+                tool: McpDrawingTool::VerticalLine,
+                a: AnchorSpec {
+                    time_ms: T0 + 2 * DAY,
+                    price: PriceSpec::Value(100.0),
+                },
+                b: None,
+                patch: StylePatch::default(),
+            }],
+        )
+        .unwrap();
+        assert!(vertical[0].style().unwrap().time_label);
+        assert!(drawing_info(&vertical[0]).unwrap().style.unwrap().time_label);
+
+        let off = DrawingEdit {
+            patch: StylePatch {
+                time_label: Some(false),
+                ..StylePatch::default()
+            },
+            ..edit(5)
+        };
+        let Some(DrawingCommand::Replace { drawing, .. }) =
+            plan_edit(&vertical, &data, false, &off).unwrap()
+        else {
+            panic!("a replacement was expected");
+        };
+        assert!(!drawing.style().unwrap().time_label);
+        assert!(!drawing_info(&drawing).unwrap().style.unwrap().time_label);
+
+        // Saying it again changes nothing; turning it back on replaces.
+        assert_eq!(
+            plan_edit(std::slice::from_ref(&drawing), &data, false, &off).unwrap(),
+            None
+        );
+        let on = DrawingEdit {
+            patch: StylePatch {
+                time_label: Some(true),
+                ..StylePatch::default()
+            },
+            ..edit(5)
+        };
+        let Some(DrawingCommand::Replace { drawing, .. }) =
+            plan_edit(std::slice::from_ref(&drawing), &data, false, &on).unwrap()
+        else {
+            panic!("a replacement was expected");
+        };
+        assert!(drawing.style().unwrap().time_label);
+
+        // Only vertical lines and crosslines print a time tag.
+        let line_with_label = DrawingEdit {
+            patch: StylePatch {
+                time_label: Some(false),
+                ..StylePatch::default()
+            },
+            ..edit(3)
+        };
+        assert!(matches!(
+            plan_edit(&[line(3, false)], &data, false, &line_with_label),
+            Err(McpError::InvalidArgument(_))
+        ));
     }
 
     #[test]

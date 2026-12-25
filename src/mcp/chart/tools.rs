@@ -141,6 +141,8 @@ pub struct UpdateDrawingParams {
     /// Rectangles only: the label; an empty string clears it.
     #[schemars(length(max = 500))]
     pub text: Option<String>,
+    /// Print the time on the time axis. Vertical lines and crosslines only.
+    pub time_label: Option<bool>,
     /// Hide or show the drawing.
     pub hidden: Option<bool>,
 }
@@ -524,6 +526,7 @@ impl DegenViewMcp {
             (params.extend_left, params.extend_right),
             params.fill_color.as_deref(),
             params.text.as_deref(),
+            params.time_label,
         )
         .map_err(|error| failure(&error))?;
         let a = params
