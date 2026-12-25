@@ -569,15 +569,16 @@ fn is_session_share(symbol: &str, grid: Grid) -> bool {
     grid == Grid::UsEquities && DataSource::Yahoo.has_extended_hours(symbol)
 }
 
-/// The `period2` of a request up to `end_ms`. On a half day, a regular-session request that ends
-/// at the 13:00 close or just after it has the prints after the close folded into its last bar
-/// (measured 2026-12-25, `BRK-B` of 12-24: the half hour from 12:30 says 576,350 shares and a high
-/// of 588.50 for 118,316 and 587.83, at 1m, 5m, 30m and 1h alike). Half an hour later they are a
-/// bar of their own, which the grid drops.
+/// The `period2` of a request up to `end_ms`. On a half day, a US share's request that ends at the
+/// 13:00 close or just after it, extended hours or not, has the prints after the close folded into
+/// its last bar (measured 2026-12-25, `BRK-B` of 12-24: the half hour from 12:30 says 576,350
+/// shares and a high of 588.50 for 118,316 and 587.83, at 1m, 5m, 30m and 1h alike; 12 of 40 large
+/// shares did, all listed on the NYSE). Fifteen minutes later they are bars of their own; half an
+/// hour is asked, which a regular-session grid drops and `until` keeps out of the rest.
 fn period_end_ms(grid: Grid, end_ms: i64) -> i64 {
     const CLEAR_MS: i64 = 30 * 60_000;
     let day = session::local_day(end_ms);
-    if grid == Grid::UsEquities && session::is_early_close(day) {
+    if matches!(grid, Grid::UsEquities | Grid::UsExtended) && session::is_early_close(day) {
         let close = session::Exchanges::UnitedStates.close_ms(day);
         if (close..close + CLEAR_MS).contains(&end_ms) {
             return close + CLEAR_MS;
@@ -2399,6 +2400,24 @@ mod tests {
             false,
         );
         assert_eq!(&folded[0], last);
+    }
+
+    /// A request that ends at a half day's close, or soon after, asks half an hour past it, with
+    /// extended hours too; every other request ends where it was asked to.
+    #[test]
+    fn a_request_ending_at_a_half_days_close_reaches_past_it() {
+        // 2026-11-27, New York: 09:30, then 13:00.
+        let close = (1_795_789_800 + 210 * 60) * 1000;
+        let half_hour = 30 * 60_000;
+        for grid in [Grid::UsEquities, Grid::UsExtended] {
+            for end in [close, close + half_hour - 1] {
+                assert_eq!(period_end_ms(grid, end), close + half_hour);
+            }
+            for end in [close - 1, close + half_hour, close - 7 * DAY_MS] {
+                assert_eq!(period_end_ms(grid, end), end);
+            }
+        }
+        assert_eq!(period_end_ms(Grid::Globex, close), close);
     }
 
     /// The 2h and 4h of a half day end at the close with the price of the last half hour, not
