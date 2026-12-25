@@ -208,18 +208,26 @@ impl CatalogEntry {
     }
 
     fn script(script: &Arc<LocalScript>) -> Self {
-        let (summary, description) = match script.script_type {
-            ScriptType::Library => (
+        let (summary, description) = match (script.language, script.script_type) {
+            (crate::model::pine::script::ScriptLanguage::Pine, ScriptType::Library) => (
                 tr!("Your saved Pine library."),
                 tr!("A Pine library from your Scripts folder."),
             ),
-            ScriptType::Strategy => (
+            (crate::model::pine::script::ScriptLanguage::Pine, ScriptType::Strategy) => (
                 tr!("Your saved Pine strategy."),
                 tr!("A Pine strategy from your Scripts folder."),
             ),
-            ScriptType::Indicator => (
+            (crate::model::pine::script::ScriptLanguage::Pine, ScriptType::Indicator) => (
                 tr!("Your saved Pine indicator."),
                 tr!("A Pine indicator from your Scripts folder."),
+            ),
+            (crate::model::pine::script::ScriptLanguage::Mql5, ScriptType::Library) => (
+                tr!("Your saved MQL5 library."),
+                tr!("An MQL5 library from your Scripts folder."),
+            ),
+            (crate::model::pine::script::ScriptLanguage::Mql5, _) => (
+                tr!("Your saved MQL5 indicator."),
+                tr!("An MQL5 indicator from your Scripts folder."),
             ),
         };
         Self {
@@ -342,6 +350,29 @@ mod tests {
         assert_eq!(rsi[0], "RSI", "{rsi:?}");
         assert!(rsi.contains(&"Stochastic RSI".to_owned()), "{rsi:?}");
         assert_eq!(search(&found, "   ", Depth::Names).len(), found.len());
+    }
+
+    #[test]
+    fn mql5_scripts_are_described_as_mql5() {
+        let mut indicator = sample("i", "MQL Indicator", ScriptType::Indicator);
+        indicator.language = crate::model::pine::script::ScriptLanguage::Mql5;
+        let mut library = sample("l", "MQL Library", ScriptType::Library);
+        library.language = crate::model::pine::script::ScriptLanguage::Mql5;
+        let found = all(&[Arc::new(indicator), Arc::new(library)]);
+        let entry = |name: &str| {
+            found
+                .iter()
+                .find(|entry| entry.title == name)
+                .expect("the script")
+        };
+        assert_eq!(
+            entry("MQL Indicator").description,
+            "An MQL5 indicator from your Scripts folder."
+        );
+        assert_eq!(
+            entry("MQL Library").description,
+            "An MQL5 library from your Scripts folder."
+        );
     }
 
     #[test]

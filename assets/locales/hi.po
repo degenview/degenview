@@ -12773,10 +12773,6 @@ msgstr "Pine लॉग"
 msgid "Pine scripts"
 msgstr "Pine स्क्रिप्ट"
 
-#: src/ui/chart/settings/scripts/mod.rs
-msgid "Pine scripts running on this chart."
-msgstr "इस चार्ट पर चल रही Pine स्क्रिप्ट।"
-
 #: src/model/tab/link/mod.rs
 msgid "Pink"
 msgstr "गुलाबी"
@@ -27600,3 +27596,36 @@ msgstr "कुल समय का {share}: बार तैयार करन�
 
 msgid "Fetching data the script asked for; in no time here"
 msgstr "स्क्रिप्ट द्वारा मांगा गया डेटा लाया जा रहा है; यहाँ इसका समय शामिल नहीं"
+
+
+#: src/model/indicators/catalog.rs
+msgid "Your saved MQL5 indicator."
+msgstr "आपका सहेजा हुआ MQL5 इंडिकेटर।"
+
+#: src/model/indicators/catalog.rs
+msgid "An MQL5 indicator from your Scripts folder."
+msgstr "आपके Scripts फ़ोल्डर का एक MQL5 इंडिकेटर।"
+
+#: src/model/indicators/catalog.rs
+msgid "Your saved MQL5 library."
+msgstr "आपकी सहेजी हुई MQL5 लाइब्रेरी।"
+
+#: src/model/indicators/catalog.rs
+msgid "An MQL5 library from your Scripts folder."
+msgstr "आपके Scripts फ़ोल्डर की एक MQL5 लाइब्रेरी।"
+
+#: src/ui/indicator_picker/card.rs
+msgid "MQL5 · Your library"
+msgstr "MQL5 · आपकी लाइब्रेरी"
+
+#: src/ui/chart/settings/scripts/mod.rs
+msgid "Scripts running on this chart."
+msgstr "इस चार्ट पर चल रही स्क्रिप्ट।"
+
+#: src/pine_studio/profiler/marks.rs
+msgid "Partial: cancelled before the script finished."
+msgstr "आंशिक: स्क्रिप्ट पूरी होने से पहले रद्द किया गया।"
+
+#: src/pine_studio/profiler/marks.rs
+msgid "Partial: the script ran out of time before it finished."
+msgstr "आंशिक: स्क्रिप्ट पूरी होने से पहले समय खत्म हो गया।"

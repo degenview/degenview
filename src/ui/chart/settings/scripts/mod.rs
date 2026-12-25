@@ -67,7 +67,7 @@ pub(super) fn scripts_page(
         card::section_title(
             ui,
             tr!("Scripts"),
-            Some(tr!("Pine scripts running on this chart.")),
+            Some(tr!("Scripts running on this chart.")),
         );
         empty_state(ui, &mut action);
         return action;

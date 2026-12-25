@@ -2003,6 +2003,14 @@ msgstr ""
 msgid "An HTTP proxy that allows CONNECT, as most do."
 msgstr ""
 
+#: src/model/indicators/catalog.rs
+msgid "An MQL5 indicator from your Scripts folder."
+msgstr ""
+
+#: src/model/indicators/catalog.rs
+msgid "An MQL5 library from your Scripts folder."
+msgstr ""
+
 #: src/ui/chart/settings/events.rs
 msgid "An S on each day the shares first trade split."
 msgstr ""
@@ -8396,6 +8404,10 @@ msgid "Evaluate armed alerts and deliver them when their conditions are met."
 msgstr ""
 
 #: src/pine_studio/debug/panel/lists.rs
+msgid "Evaluate expressions"
+msgstr ""
+
+#: src/pine_studio/debug/panel/lists.rs
 msgid "Evaluate…"
 msgstr ""
 
@@ -8875,6 +8887,10 @@ msgstr ""
 
 #: src/workspace/drawing/links.rs
 msgid "Fetched the preview."
+msgstr ""
+
+#: src/pine_studio/profiler/marks.rs
+msgid "Fetching data the script asked for; in no time here"
 msgstr ""
 
 #: src/ui/portfolio/cmc_import.rs
@@ -10724,6 +10740,7 @@ msgstr ""
 
 #: src/model/pine/script.rs
 #: src/pine_studio/drawer/mod.rs
+#: src/pine_studio/sheets.rs
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/chart/settings/scripts/rows.rs
 msgid "Indicator"
@@ -11252,6 +11269,7 @@ msgid "Landscape"
 msgstr ""
 
 #: src/model/editor_theme/roles.rs
+#: src/pine_studio/sheets.rs
 #: src/ui/settings/appearance.rs
 msgid "Language"
 msgstr ""
@@ -11570,6 +11588,7 @@ msgstr ""
 
 #: src/model/pine/script.rs
 #: src/pine_studio/library/picker.rs
+#: src/pine_studio/sheets.rs
 #: src/ui/chart/indicator_host.rs
 msgid "Library"
 msgstr ""
@@ -12290,6 +12309,18 @@ msgstr ""
 
 #: src/model/watchlist/text.rs
 msgid "MOEX markets are written like SBER or GAZP"
+msgstr ""
+
+#: src/pine_studio/sheets.rs
+msgid "MQL5"
+msgstr ""
+
+#: src/ui/indicator_picker/card.rs
+msgid "MQL5 · Your indicator"
+msgstr ""
+
+#: src/ui/indicator_picker/card.rs
+msgid "MQL5 · Your library"
 msgstr ""
 
 #: src/ui/settings/mcp/security.rs
@@ -15380,6 +15411,10 @@ msgid "Partial: cancelled after {bars} bars."
 msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
+msgid "Partial: cancelled before the script finished."
+msgstr ""
+
+#: src/pine_studio/profiler/marks.rs
 msgid "Partial: cancelled during bar {bars}."
 msgstr ""
 
@@ -15389,6 +15424,10 @@ msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
 msgid "Partial: the script ran out of time after {bars} bars."
+msgstr ""
+
+#: src/pine_studio/profiler/marks.rs
+msgid "Partial: the script ran out of time before it finished."
 msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
@@ -15745,6 +15784,10 @@ msgstr ""
 msgid "Pin to screen"
 msgstr ""
 
+#: src/pine_studio/sheets.rs
+msgid "Pine"
+msgstr ""
+
 #: src/pine_studio/library/empty_library.rs
 msgid "Pine Script documentation"
 msgstr ""
@@ -15767,10 +15810,6 @@ msgstr ""
 #: src/ui/tradingview/done.rs
 #: src/ui/tradingview/preview/mod.rs
 msgid "Pine scripts"
-msgstr ""
-
-#: src/ui/chart/settings/scripts/mod.rs
-msgid "Pine scripts running on this chart."
 msgstr ""
 
 #: src/model/tab/link/mod.rs
@@ -18608,6 +18647,10 @@ msgstr ""
 msgid "Scripts"
 msgstr ""
 
+#: src/ui/chart/settings/scripts/mod.rs
+msgid "Scripts running on this chart."
+msgstr ""
+
 #: src/ui/pine/logs_view/mod.rs
 msgid "Scroll to bar"
 msgstr ""
@@ -20418,6 +20461,7 @@ msgid "Stop reached"
 msgstr ""
 
 #: src/pine_studio/debug/mod.rs
+#: src/pine_studio/debug/panel/lists.rs
 msgid "Stop the script at a breakpoint to evaluate expressions."
 msgstr ""
 
@@ -20469,6 +20513,10 @@ msgstr ""
 
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Stops on hit number {n} only."
+msgstr ""
+
+#: src/pine_studio/debug/panel/lists.rs
+msgid "Stops only when this expression is true."
 msgstr ""
 
 #: src/ui/settings/window.rs
@@ -22275,6 +22323,11 @@ msgstr ""
 msgid "The script failed when it ran: {message}"
 msgstr ""
 
+#: src/pine_studio/profiler/marks.rs
+#: src/pine_studio/profiler/mod.rs
+msgid "The script failed: {message}"
+msgstr ""
+
 #: src/pine_studio/sheets.rs
 msgid "The script file will be moved to the Trash."
 msgstr ""
@@ -23775,6 +23828,7 @@ msgstr ""
 msgid "Two columns are named {name}. Give one another name with AS."
 msgstr ""
 
+#: src/pine_studio/sheets.rs
 #: src/trading/confirm.rs
 #: src/ui/broker/panel.rs
 #: src/ui/fundamentals/event_popover.rs
@@ -25558,6 +25612,14 @@ msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Your saved API keys stay, and are used again if you sign out."
+msgstr ""
+
+#: src/model/indicators/catalog.rs
+msgid "Your saved MQL5 indicator."
+msgstr ""
+
+#: src/model/indicators/catalog.rs
+msgid "Your saved MQL5 library."
 msgstr ""
 
 #: src/model/indicators/catalog.rs
@@ -28073,6 +28135,12 @@ msgstr ""
 msgid "{share} ({time} of {total})"
 msgstr ""
 
+#: src/pine_studio/profiler/marks.rs
+msgid ""
+"{share} of the total: setting bars up, committing them and part of the "
+"profiler's own bookkeeping"
+msgstr ""
+
 #: src/ui/chart/session_stats_view/parts.rs
 msgid "{share}% of days, 95% interval {low}% to {high}%"
 msgstr ""
@@ -29811,38 +29879,4 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
-msgstr ""
-
-#: src/ui/indicator_picker/card.rs:35
-msgid "MQL5 · Your indicator"
-msgstr ""
-
-#: src/pine_studio/commands.rs:249
-
-#: src/pine_studio/sheets.rs:341
-msgid "Pine"
-msgstr ""
-
-#: src/pine_studio/sheets.rs:341
-msgid "MQL5"
-msgstr ""
-
-#: src/pine_studio/profiler/mod.rs
-msgid "The script failed: {message}"
-msgstr ""
-
-#: src/pine_studio/debug/panel/lists.rs
-msgid "Stops only when this expression is true."
-msgstr ""
-
-#: src/pine_studio/debug/panel/lists.rs
-msgid "Evaluate expressions"
-msgstr ""
-
-#: src/pine_studio/profiler/marks.rs
-msgid "{share} of the total: setting bars up, committing them and part of the profiler's own bookkeeping"
-msgstr ""
-
-#: src/pine_studio/profiler/marks.rs
-msgid "Fetching data the script asked for; in no time here"
 msgstr ""

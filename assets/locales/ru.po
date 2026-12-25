@@ -12701,10 +12701,6 @@ msgstr "Pine Studio"
 msgid "Pine logs"
 msgstr "Логи Pine"
 
-#: src/ui/chart/settings/scripts/mod.rs
-msgid "Pine scripts running on this chart."
-msgstr "Скрипты Pine, запущенные на этом графике."
-
 #: src/model/tab/link/mod.rs
 msgid "Pink"
 msgstr "Розовый"
@@ -29194,3 +29190,36 @@ msgstr "{share} от общего времени: настройка баров,
 
 msgid "Fetching data the script asked for; in no time here"
 msgstr "Загрузка запрошенных скриптом данных; здесь не учитывается"
+
+
+#: src/model/indicators/catalog.rs
+msgid "Your saved MQL5 indicator."
+msgstr "Ваш сохранённый индикатор MQL5."
+
+#: src/model/indicators/catalog.rs
+msgid "An MQL5 indicator from your Scripts folder."
+msgstr "Индикатор MQL5 из вашей папки Scripts."
+
+#: src/model/indicators/catalog.rs
+msgid "Your saved MQL5 library."
+msgstr "Ваша сохранённая библиотека MQL5."
+
+#: src/model/indicators/catalog.rs
+msgid "An MQL5 library from your Scripts folder."
+msgstr "Библиотека MQL5 из вашей папки Scripts."
+
+#: src/ui/indicator_picker/card.rs
+msgid "MQL5 · Your library"
+msgstr "MQL5 · Ваша библиотека"
+
+#: src/ui/chart/settings/scripts/mod.rs
+msgid "Scripts running on this chart."
+msgstr "Скрипты, запущенные на этом графике."
+
+#: src/pine_studio/profiler/marks.rs
+msgid "Partial: cancelled before the script finished."
+msgstr "Частично: отменено до завершения скрипта."
+
+#: src/pine_studio/profiler/marks.rs
+msgid "Partial: the script ran out of time before it finished."
+msgstr "Частично: время работы скрипта истекло до его завершения."

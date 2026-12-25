@@ -30,7 +30,10 @@ pub(super) fn meta_line(entry: &CatalogEntry) -> String {
         (Some(family), false) => tr!("{family} · Separate pane", family = family.title()),
         (None, _) => match entry.script.as_ref() {
             Some(script) if script.language == crate::model::pine::script::ScriptLanguage::Mql5 => {
-                tr!("MQL5 · Your indicator").to_owned()
+                match script.script_type {
+                    ScriptType::Library => tr!("MQL5 · Your library").to_owned(),
+                    _ => tr!("MQL5 · Your indicator").to_owned(),
+                }
             }
             Some(script) => match script.script_type {
                 ScriptType::Strategy => tr!("Your strategy").to_owned(),
@@ -208,4 +211,27 @@ pub(super) fn star_button(ui: &mut Ui, favorite: bool) -> egui::Response {
     } else {
         tr!("Add to favorites")
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::pine::script_catalog::sample;
+    use std::sync::Arc;
+
+    #[test]
+    fn mql5_scripts_name_their_kind() {
+        let mut indicator = sample("i", "MQL Indicator", ScriptType::Indicator);
+        indicator.language = crate::model::pine::script::ScriptLanguage::Mql5;
+        let mut library = sample("l", "MQL Library", ScriptType::Library);
+        library.language = crate::model::pine::script::ScriptLanguage::Mql5;
+        let entries =
+            crate::model::indicators::catalog::all(&[Arc::new(indicator), Arc::new(library)]);
+        let meta = |title: &str| {
+            let entry = entries.iter().find(|entry| entry.title == title).unwrap();
+            meta_line(entry)
+        };
+        assert_eq!(meta("MQL Indicator"), "MQL5 · Your indicator");
+        assert_eq!(meta("MQL Library"), "MQL5 · Your library");
+    }
 }

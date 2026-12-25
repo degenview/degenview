@@ -11881,10 +11881,6 @@ msgstr "Pine Studio"
 msgid "Pine logs"
 msgstr "Pine 日志"
 
-#: src/ui/chart/settings/scripts/mod.rs
-msgid "Pine scripts running on this chart."
-msgstr "在此图表上运行的 Pine 脚本。"
-
 #: src/model/tab/link/mod.rs
 msgid "Pink"
 msgstr "粉色"
@@ -27271,3 +27267,36 @@ msgstr "占总时间的 {share}：设置柱线、提交柱线以及分析器自�
 
 msgid "Fetching data the script asked for; in no time here"
 msgstr "正在获取脚本请求的数据；不计入此处时间"
+
+
+#: src/model/indicators/catalog.rs
+msgid "Your saved MQL5 indicator."
+msgstr "你保存的 MQL5 指标。"
+
+#: src/model/indicators/catalog.rs
+msgid "An MQL5 indicator from your Scripts folder."
+msgstr "来自你的脚本文件夹的 MQL5 指标。"
+
+#: src/model/indicators/catalog.rs
+msgid "Your saved MQL5 library."
+msgstr "你保存的 MQL5 库。"
+
+#: src/model/indicators/catalog.rs
+msgid "An MQL5 library from your Scripts folder."
+msgstr "来自你的脚本文件夹的 MQL5 库。"
+
+#: src/ui/indicator_picker/card.rs
+msgid "MQL5 · Your library"
+msgstr "MQL5 · 你的库"
+
+#: src/ui/chart/settings/scripts/mod.rs
+msgid "Scripts running on this chart."
+msgstr "在此图表上运行的脚本。"
+
+#: src/pine_studio/profiler/marks.rs
+msgid "Partial: cancelled before the script finished."
+msgstr "部分结果：脚本完成前已取消。"
+
+#: src/pine_studio/profiler/marks.rs
+msgid "Partial: the script ran out of time before it finished."
+msgstr "部分结果：脚本完成前已超时。"

@@ -145,13 +145,20 @@ impl ProfileTool {
                 return Outcome::error(format!("The script could not be run: {}", error.message));
             }
         };
-        // What it measured stops at the failing bar and leaves out all after it, so a failure has no profile.
+        // What it measured stops at the failing point and leaves out all after it, so a failure has no profile.
         if let Completeness::Partial(Interruption::Failed(error)) = &report.completeness {
-            return Outcome::error(format!(
-                "The script failed on bar {}, so there is no profile: {}",
-                count(report.summary.bars),
-                error.message
-            ));
+            return Outcome::error(if report.per_bar {
+                format!(
+                    "The script failed on bar {}, so there is no profile: {}",
+                    count(report.summary.bars),
+                    error.message
+                )
+            } else {
+                format!(
+                    "The script failed, so there is no profile: {}",
+                    error.message
+                )
+            });
         }
         if cancelled {
             return Outcome::error("Stopped.");
@@ -400,6 +407,50 @@ mod tests {
             outcome.content.contains("so there is no profile"),
             "{}",
             outcome.content
+        );
+    }
+
+    #[test]
+    fn an_mql5_failure_is_not_given_a_bar() {
+        use degenview_pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
+        let report = ProfileReport {
+            table: Default::default(),
+            stats: Vec::new(),
+            call_sites: Vec::new(),
+            summary: crate::pine_studio::profiler::model::Summary {
+                bars: 500,
+                realtime_bars: 0,
+                total_ns: 0,
+                cut_bar: true,
+                attributed_ns: 0,
+                measured_executions: 0,
+                overhead_ns: 0,
+                waited_ns: 0,
+                pair_cost_ns: 0,
+                call_pair_cost_ns: 0,
+                resolution_ns: 0,
+            },
+            completeness: Completeness::Partial(Interruption::Failed(Diagnostic::error(
+                "PINE8004",
+                DiagnosticCategory::Runtime,
+                "division by zero",
+                SourceRange::ZERO,
+            ))),
+            per_bar: false,
+        };
+        let outcome = tool(1).answer(
+            ProfileOutcome {
+                result: Ok(report),
+                compile_ns: 0,
+            },
+            "ignored",
+            "TEST \u{b7} 1m",
+            false,
+        );
+        assert!(outcome.is_error);
+        assert_eq!(
+            outcome.content,
+            "The script failed, so there is no profile: division by zero"
         );
     }
 

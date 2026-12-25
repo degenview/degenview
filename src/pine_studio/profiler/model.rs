@@ -147,6 +147,9 @@ pub struct ProfileReport {
     pub call_sites: Vec<CallSiteStats>,
     pub summary: Summary,
     pub completeness: Completeness,
+    /// Whether the run can be stopped part-way through a bar (Pine), as opposed to one call over
+    /// the whole series (MQL5, where `summary.bars` is the series length and no bar is "current").
+    pub per_bar: bool,
 }
 
 impl ProfileReport {
@@ -383,6 +386,7 @@ pub fn from_pine_report(report: &degenview_pine::profile::ProfileReport) -> Prof
             resolution_ns: s.resolution_ns,
         },
         completeness,
+        per_bar: true,
     }
 }
 
@@ -468,5 +472,6 @@ pub fn from_mql_report(
             resolution_ns: s.resolution_ns,
         },
         completeness,
+        per_bar: false,
     }
 }

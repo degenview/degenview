@@ -689,3 +689,14 @@ inputs. DegenView pins 0.1.10; the Studio's debugger and profiler panels now run
 through neutral models/session adapters, hide/disable Pine-only bar controls for MQL5, show
 indeterminate MQL5 profile progress, and keep docs, catalogs and changelog translations updated. App
 catalog tests and MQL5 Studio debug/profiler tests cover the integration.
+
+**MQL5 debugger/profiler real-app QA (2026-12-25):** Exercised the built app in a scratch HOME
+with original MQL5 scripts: gutter breakpoints, condition/hit-rule/logpoint editing, continue,
+step over/into/out, call-stack frame selection, variable expansion, watches, console evaluation,
+restart/stop, runtime-error stop, profiler ready/stale/rerun/failed/partial and indeterminate
+running/cancel states, plus the `en-XA` pseudo-locale. MQL5 hides Step bar and the bar strip; the
+runtime-error wording and stale/partial/failed profile states are correct. Fixed two real-app
+findings: MQL5 scripts now read as MQL5 (not Pine) in the script picker/detail and library meta, and
+a partial single-pass MQL5 profile no longer claims a current bar ("cancelled before the script
+finished" / "ran out of time before it finished"); all catalogs updated. App suite: 9815 passed,
+247 ignored; fmt, clippy and changelog checks clean.

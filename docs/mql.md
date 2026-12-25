@@ -138,14 +138,14 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
   `v0.1.7` adds the public-indicator sweep fixes; `v0.1.8` adds functional casts, C math
   aliases, multidimensional indexing and chart constants; `v0.1.9` pins the math/cast oracle and
   reports named MQL7002/3/4/7 sandbox refusals; `v0.1.10` adds the debugger and profiler).
-- `cargo test -p degenview --lib` passes the full app library suite (9811 passed, 247 ignored), including
+- `cargo test -p degenview --lib` passes the full app library suite (9815 passed, 247 ignored), including
   `host::mql::chart::tests` (indicator run, mapped plots/objects, input overrides, style overrides,
   a live-tick update keeping history, top-level and `iCustom` `.mqh` includes, and included-file
   diagnostic locations), MQL5 debugger/profiler Studio tests (gutter breakpoints, stopping and
   variable/watch inspection, MQL5 profiling and line marks), MQL5 alert runner/subscription/editor
   tests (warm-up, includes, inputs, compile failures, live-tick and bar-close frequency), Store `.mq5`/`.mqh`
-  compile/import/rescan/sync/include tests, Studio MQL5 preview/editor/library tests, MCP
-  `language` tests and iCloud script sync tests.
+  compile/import/rescan/sync/include tests, Studio MQL5 preview/editor/library tests, language-aware
+  picker descriptions, MCP `language` tests and iCloud script sync tests.
 - `layout_tests` pass for the workspace layout; `cargo clippy` is clean for the root crate and the
   engine repository; all `assets/locales/*.po` catalogs and the template pass the i18n tests and
   `tools/changelog.sh check` accepts `changes/mql5-indicators.json`.
