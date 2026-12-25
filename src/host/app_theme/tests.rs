@@ -87,6 +87,32 @@ fn saving_waits_for_the_last_change() {
 }
 
 #[test]
+fn a_save_that_failed_is_tried_again_after_the_same_pause() {
+    let _theme = RestoreDefaultTheme;
+    let store = Store::open_in_memory().expect("open");
+    let host = loaded(&store);
+    host.create("Mine", NORD).expect("made");
+    store
+        .raw_connection()
+        .execute_batch(
+            "CREATE TRIGGER refuse BEFORE INSERT ON app_theme BEGIN SELECT RAISE(ABORT, 'full'); END",
+        )
+        .unwrap();
+    let failed_at = Instant::now() + SAVE_DELAY;
+    host.tick(&store, failed_at);
+    assert!(host.view().notice.is_some());
+    store
+        .raw_connection()
+        .execute_batch("DROP TRIGGER refuse")
+        .unwrap();
+    host.tick(&store, failed_at + SAVE_DELAY / 2);
+    assert!(store.load_app_themes().book.saved().is_empty(), "too soon");
+    host.tick(&store, failed_at + SAVE_DELAY);
+    assert_eq!(store.load_app_themes().book.saved().len(), 1);
+    assert_eq!(host.view().notice, None);
+}
+
+#[test]
 fn deleting_the_worn_theme_wears_the_built_in() {
     let _theme = RestoreDefaultTheme;
     let store = Store::open_in_memory().expect("open");

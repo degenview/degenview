@@ -867,7 +867,9 @@ impl ChartWorkspace {
 
     /// Whether a menu or popover is up, which the next press outside it only shuts.
     fn menu_over_charts(&self, ctx: &egui::Context) -> bool {
-        egui::Popup::is_any_open(ctx) || ui::kit::popover::is_open(ctx) || self.context_menu_open()
+        ui::kit::focus::any_menu_open(ctx)
+            || ui::kit::popover::is_open(ctx)
+            || self.context_menu_open()
     }
 
     /// Whether something lies over the charts that a plain key press is for, Esc or typing: any

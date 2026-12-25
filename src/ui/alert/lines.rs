@@ -362,7 +362,7 @@ fn arrow(painter: &egui::Painter, centre: Pos2, open: bool, color: Color32) {
 }
 
 /// Draws the alert lines over `plot` and nothing else: no tag answers a pointer. What a
-/// snapshot shows.
+/// snapshot shows, and the chart while a drawing is being placed.
 pub(in crate::ui) fn paint(
     painter: &egui::Painter,
     plot: Rect,

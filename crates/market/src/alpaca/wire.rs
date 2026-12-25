@@ -50,7 +50,7 @@ pub(super) const ACCOUNT_STATUSES: Statuses = &[
 ];
 
 impl Alpaca {
-    /// Settings ▸ Alpaca ▸ Test Connection: one bar of one stock, asked for with the given login
+    /// Settings ▸ Market Data ▸ Alpaca ▸ Test Connection: one bar of one stock, asked for with the given login
     /// (the keys typed in the fields, saved or not, or the sign-in), which is what stock charts
     /// need it for.
     pub fn test_connection(&self, auth: &AlpacaAuth) -> Result<(), ProviderError> {

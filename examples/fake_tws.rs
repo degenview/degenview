@@ -1,11 +1,11 @@
 //! A fake Trader Workstation to try Interactive Brokers charts without an account:
 //!
 //! ```text
-//! cargo run --example fake_tws -- [port] [--delayed] [--refuse-data] [--pacing=SECONDS] [--now=UNIX_SECONDS] [--start=UNIX_SECONDS]
+//! cargo run --example fake_tws -- [port] [--delayed] [--refuse-data] [--silent] [--pacing=SECONDS] [--now=UNIX_SECONDS] [--start=UNIX_SECONDS]
 //! ```
 //!
 //! Listens on every interface (so a virtual machine can reach it) on `port` (default 7497) and
-//! serves AAPL, MSFT, SPY and BRK B with made-up prices. Point Settings ▸ Interactive Brokers at
+//! serves AAPL, MSFT, SPY and BRK B with made-up prices. Point Settings ▸ Market Data ▸ Interactive Brokers at
 //! the address it prints. Prices are invented: this proves the connection and the charts work,
 //! nothing about Interactive Brokers' data. See `docs/interactive-brokers.md`.
 
@@ -18,12 +18,15 @@ fn main() {
     let mut port = 7497u16;
     let mut delayed = false;
     let mut refuse = false;
+    let mut silent = false;
     let mut pacing = None;
     let mut now = 0i64;
     let mut start = 0i64;
     for argument in std::env::args().skip(1) {
         if argument == "--delayed" {
             delayed = true;
+        } else if argument == "--silent" {
+            silent = true;
         } else if argument == "--refuse-data" {
             refuse = true;
         } else if let Some(seconds) = argument.strip_prefix("--pacing=") {
@@ -51,6 +54,7 @@ fn main() {
         let mut options = fake.options();
         options.delayed_only = delayed;
         options.refuse_market_data = refuse;
+        options.silent_updates = silent;
         options.pacing_gap = pacing;
     }
     fake.set_now(if start > 0 { start } else { now });

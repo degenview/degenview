@@ -523,7 +523,7 @@ impl WatchlistInstrument {
             (symbol.to_owned(), String::new(), Some(symbol.to_owned()))
         } else {
             match source {
-                source if source.lists_stock(full_symbol) => {
+                source if source.is_named_by_listing(full_symbol) => {
                     let name = match symbol.split_once(" — ") {
                         Some((_, company)) => company.to_owned(),
                         None => symbol.to_owned(),
@@ -587,7 +587,10 @@ impl WatchlistInstrument {
     /// A stock whose name is only its ticker: it was saved before anything said the company.
     pub fn is_named_by_ticker(&self) -> bool {
         self.card.is_none()
-            && self.instrument.source.lists_stock(&self.instrument.symbol)
+            && self
+                .instrument
+                .source
+                .is_named_by_listing(&self.instrument.symbol)
             && self
                 .name
                 .trim()
@@ -1827,6 +1830,10 @@ mod tests {
 
     #[test]
     fn hyperliquid_search_hit_splits_ticker_and_alias_preserving_case() {
+        // dxFeed's indices are named by its list, as its shares are.
+        let index =
+            WatchlistInstrument::from_market(DataSource::DxFeed, "SPX — S&P 500 Index", "SPX");
+        assert_eq!((&*index.name, &*index.label), ("S&P 500 Index", "SPX"));
         let spx = WatchlistInstrument::from_market(
             DataSource::Hyperliquid,
             "xyz:SP500 — S&P 500 (SPX)",

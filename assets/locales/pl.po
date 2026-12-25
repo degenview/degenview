@@ -1297,9 +1297,9 @@ msgid "Add your Tiingo API key in Settings to see Tiingo quotes"
 msgstr "Dodaj swój klucz API Tiingo w Ustawieniach, aby zobaczyć ceny Tiingo."
 
 #: src/ui/fundamentals/message.rs
-msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
+msgid "Add your email under Settings ▸ Market Data ▸ SEC EDGAR to load earnings and filings."
 msgstr ""
-"Dodaj swój adres e-mail w Ustawienia ▸ SEC EDGAR, aby załadować wyniki "
+"Dodaj swój adres e-mail w Ustawienia ▸ Dane rynkowe ▸ SEC EDGAR, aby załadować wyniki "
 "finansowe i raporty."
 
 #: src/ui/chart/symbol_picker/notice.rs
@@ -5703,8 +5703,8 @@ msgid "Dashed"
 msgstr "Przerywany"
 
 #: src/ui/settings/window.rs
-msgid "Data Sources"
-msgstr "Źródła danych"
+msgid "Custom Sources"
+msgstr "Własne źródła"
 
 #: src/ui/chart/card/header.rs
 msgid "Data is delayed"
@@ -9271,15 +9271,8 @@ msgid "Ichimoku Cloud"
 msgstr "Chmura Ichimoku"
 
 #: src/model/pine/bundled/mod.rs
-msgid ""
-"Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between "
-"two leading spans shifted forward. Price above the cloud is bullish, below "
-"is bearish, inside is indecision. The lagging span is not drawn."
-msgstr ""
-"Ichimoku Kinko Hyo rysuje linię konwersji i linię bazową oraz chmurę między "
-"dwiema przesuniętymi do przodu liniami prowadzącymi. Cena powyżej chmury "
-"jest bycza, poniżej niedźwiedzia, wewnątrz niezdecydowana. Linia opóźniona "
-"nie jest rysowana."
+msgid "Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two leading spans shifted forward. Price above the cloud is bullish, below is bearish, inside is indecision. The lagging span is the close, drawn back by the same distance."
+msgstr "Ichimoku Kinko Hyo rysuje linię konwersji i linię bazową oraz chmurę między dwiema przesuniętymi do przodu liniami prowadzącymi. Cena powyżej chmury jest bycza, poniżej niedźwiedzia, wewnątrz niezdecydowana. Linia opóźniona to cena zamknięcia cofnięta o tę samą odległość."
 
 #: src/ui/settings/window.rs
 msgid ""
@@ -20924,23 +20917,23 @@ msgstr "To wysyła prawdziwe zlecenie do {name}. Sprawdź każdą linię."
 msgid ""
 "This series has no update schedule, so only a value from the last {count} "
 "minute can set off an alert. Set “New data expected every” in Settings ▸ "
-"Data Sources."
+"Custom Sources."
 msgid_plural ""
 "This series has no update schedule, so only a value from the last {count} "
 "minutes can set off an alert. Set “New data expected every” in Settings ▸ "
-"Data Sources."
+"Custom Sources."
 msgstr[0] ""
 "Ta seria nie ma harmonogramu aktualizacji, więc alert może wywołać tylko "
 "wartość z ostatniej {count} minuty. Ustaw „Nowe dane oczekiwane co” w "
-"Ustawienia ▸ Źródła danych."
+"Ustawienia ▸ Własne źródła."
 msgstr[1] ""
 "Ta seria nie ma harmonogramu aktualizacji, więc alert może wywołać tylko "
 "wartość z ostatnich {count} minut. Ustaw „Nowe dane oczekiwane co” w "
-"Ustawienia ▸ Źródła danych."
+"Ustawienia ▸ Własne źródła."
 msgstr[2] ""
 "Ta seria nie ma harmonogramu aktualizacji, więc alert może wywołać tylko "
 "wartość z ostatnich {count} minut. Ustaw „Nowe dane oczekiwane co” w "
-"Ustawienia ▸ Źródła danych."
+"Ustawienia ▸ Własne źródła."
 
 #: src/ui/settings/network/dns.rs
 msgid "This server answered with HTTP status {status}. Check its URL."
@@ -23037,8 +23030,8 @@ msgid "XABCD pattern"
 msgstr "Wzór XABCD"
 
 #: src/ui/chart/symbol_picker/results.rs
-msgid "Yahoo Finance lists no options on it."
-msgstr "Yahoo Finance nie udostępnia opcji dla tego instrumentu."
+msgid "{venue} lists no options on it."
+msgstr "{venue} nie udostępnia opcji dla tego instrumentu."
 
 #: src/ui/chart/session_menu.rs
 msgid "Yahoo reports no volume outside regular hours."
@@ -28606,35 +28599,8 @@ msgstr "Sekret API"
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 znaki, z ustawień API Bitvavo"
 
-msgid "A series called {code} already exists. Remove it first, or use another symbol."
-msgstr "Seria o nazwie {code} już istnieje. Najpierw ją usuń albo użyj innego symbolu."
-
-msgid "Add dxFeed"
-msgstr "Dodaj dxFeed"
-
-msgid "Add dxFeed…"
-msgstr "Dodaj dxFeed…"
-
-msgid "Candle length"
-msgstr "Długość świecy"
-
-msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
-msgstr "Świece z danych rynkowych dxFeed. Każdy symbol staje się serią o nazwie takiej jak {example}, na wykresach, w listach obserwowanych, skryptach i alertach."
-
-msgid "Candles from dxFeed, the public demo or your own account."
-msgstr "Świece z dxFeed, z publicznego demo lub z własnego konta."
-
-msgid "Days of history"
-msgstr "Dni historii"
-
 msgid "From your dxFeed welcome letter."
 msgstr "Znajdziesz go w powitalnej wiadomości od dxFeed."
-
-msgid "Hours of the market"
-msgstr "Godziny rynku"
-
-msgid "How far back the first read goes. Empty takes the usual for the length."
-msgstr "Jak daleko wstecz sięga pierwszy odczyt. Puste pole przyjmuje zwykłą wartość dla tej długości."
 
 msgid "My account"
 msgstr "Moje konto"
@@ -28642,44 +28608,11 @@ msgstr "Moje konto"
 msgid "Public demo"
 msgstr "Publiczne demo"
 
-msgid "Separated by commas or spaces, as dxFeed writes them. One it does not know shows nothing."
-msgstr "Oddzielone przecinkami lub spacjami, tak jak zapisuje je dxFeed. Nieznany symbol nic nie pokaże."
-
-msgid "Symbols"
-msgstr "Symbole"
-
-msgid "The public demo has US stocks and ETFs, about 15 minutes late. It needs no account."
-msgstr "Publiczne demo ma amerykańskie akcje i fundusze ETF z opóźnieniem około 15 minut. Nie wymaga konta."
-
 msgid "Token"
 msgstr "Token"
 
-msgid "Type at least one symbol, such as SPY."
-msgstr "Wpisz co najmniej jeden symbol, na przykład SPY."
-
-msgid "Type the days of history as a whole number from 1 to {max}."
-msgstr "Wpisz liczbę dni historii jako liczbę całkowitą od 1 do {max}."
-
-msgid "Type the token for your dxFeed account."
-msgstr "Wpisz token do swojego konta dxFeed."
-
-msgid "US stocks"
-msgstr "Akcje amerykańskie"
-
-msgid "Use at most {count} symbols in one source."
-msgstr "Użyj w jednym źródle najwyżej {count} symboli."
-
 msgid "WebSocket address"
 msgstr "Adres WebSocket"
-
-msgid "dxFeed"
-msgstr "dxFeed"
-
-msgid "{symbol} and another symbol would be the same series."
-msgstr "{symbol} i inny symbol byłyby tą samą serią."
-
-msgid "{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ - only, up to 24 of them."
-msgstr "{symbol} nie może być tu symbolem dxFeed: tylko litery, cyfry oraz / . : ^ - , do 24 znaków."
 
 #: src/mcp/state.rs
 msgid "Doji"
@@ -30141,3 +30074,142 @@ msgstr "Przeliczony rocznie zysk sekwencji cen zamknięcia między kotwicami, na
 #: src/ui/drawing/properties/style.rs
 msgid "Largest peak-to-trough decline of the close sequence between the anchors."
 msgstr "Największe spadki od szczytu do dołka sekwencji cen zamknięcia między kotwicami."
+
+#: src/ui/settings/window.rs
+msgid "Market Data"
+msgstr "Dane rynkowe"
+
+#: src/ui/settings/market_data.rs
+msgid "Crypto markets"
+msgstr "Rynki kryptowalut"
+
+#: src/ui/settings/market_data.rs
+msgid "US shares and funds"
+msgstr "Akcje i fundusze z USA"
+
+#: src/ui/settings/market_data.rs
+msgid "Stocks, forex, metals and coins"
+msgstr "Akcje, forex, metale i monety"
+
+#: src/ui/settings/window.rs
+msgid "Connect the services DegenView reads market data and company filings from."
+msgstr "Połącz usługi, z których DegenView pobiera dane rynkowe i raporty spółek."
+
+#: src/ui/settings/market_data.rs
+msgid "Recommended"
+msgstr "Zalecane"
+
+#: src/ui/settings/market_data.rs
+msgctxt "price"
+msgid "Free"
+msgstr "Za darmo"
+
+#: src/ui/settings/market_data.rs
+msgid "Free demo"
+msgstr "Darmowe demo"
+
+msgid "Kept in the system's password storage. Leave empty to keep the saved one."
+msgstr "Przechowywany w systemowym magazynie haseł. Zostaw puste, aby zachować zapisany."
+
+msgid "Chart markets from dxFeed: its public demo, or the data your own dxFeed account has."
+msgstr "Wykresy rynków z dxFeed: publiczne demo albo dane z własnego konta dxFeed."
+
+msgid "Enter the whole address, starting with wss://"
+msgstr "Wpisz cały adres, zaczynając od wss://"
+
+msgid "Lists its markets in the symbol search. DXFEED: before a symbol searches it alone."
+msgstr "Pokazuje jego rynki w wyszukiwarce symboli. DXFEED: przed symbolem przeszukuje tylko dxFeed."
+
+msgid "On"
+msgstr "Włączone"
+
+msgid "The public demo has a few US stocks, ETFs and indices, about 15 minutes late. It needs no account."
+msgstr "Publiczne demo ma kilka akcji, ETF-ów i indeksów z USA, opóźnionych o około 15 minut. Nie wymaga konta."
+
+msgid "Turn on dxFeed in Settings to use its charts"
+msgstr "Włącz dxFeed w Ustawieniach, aby korzystać z jego wykresów"
+
+msgid "US stocks, indices, forex and futures"
+msgstr "Akcje z USA, indeksy, forex i kontrakty futures"
+
+msgid "Use dxFeed"
+msgstr "Używaj dxFeed"
+
+msgid "dxFeed could not be reached"
+msgstr "Nie można połączyć się z dxFeed"
+
+msgid "dxFeed symbols are written like AAPL, SPX or BTC/USD:CXDXF"
+msgstr "Symbole dxFeed zapisuje się np. AAPL, SPX lub BTC/USD:CXDXF"
+
+msgid "Add your dxFeed address and token in Settings"
+msgstr "Dodaj adres i token dxFeed w Ustawieniach"
+
+msgid "The token could not be saved: {error}"
+msgstr "Nie udało się zapisać tokenu: {error}"
+
+msgid "dxFeed refused your token. Check it in Settings"
+msgstr "dxFeed odrzucił Twój token. Sprawdź go w Ustawieniach"
+
+msgid "US stocks and indices"
+msgstr "Akcje i indeksy z USA"
+
+msgid "Live quotes and candles, searched with DXFEED: before a symbol"
+msgstr "Notowania i świece na żywo, wyszukiwane z DXFEED: przed symbolem"
+
+msgid "No account needed for the demo, which runs about 15 minutes late"
+msgstr "Demo nie wymaga konta i działa z opóźnieniem około 15 minut"
+
+msgid "dxFeed's public demo charts a few US stocks, ETFs and indices without an account. With a dxFeed account of your own you get the markets it includes."
+msgstr "Publiczne demo dxFeed pokazuje bez konta kilka amerykańskich akcji, ETF-ów i indeksów. Z własnym kontem dxFeed dostajesz rynki, które ono obejmuje."
+
+#: src/ui/settings/broker_words.rs
+msgid "Your Bitget account must be a Unified Trading Account. A Classic account can be upgraded on bitget.com."
+msgstr "Twoje konto Bitget musi być Unified Trading Account. Konto klasyczne można zaktualizować na bitget.com."
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to bitget.com and open API key management. Create a system-generated API key and choose a passphrase."
+msgstr "Zaloguj się na bitget.com i otwórz zarządzanie kluczami API. Utwórz klucz API generowany przez system i wybierz hasło (passphrase)."
+
+#: src/ui/settings/broker_words.rs
+msgid "Give the key read-only access to Unified account management and Unified account trade. To place orders from DegenView, make Unified account trade read and write."
+msgstr "Daj kluczowi dostęp tylko do odczytu do „Unified account management” i „Unified account trade”. Aby składać zlecenia z DegenView, ustaw „Unified account trade” na odczyt i zapis."
+
+#: src/ui/settings/broker_words.rs
+msgid "Do not enable withdrawals or transfers. DegenView never moves funds and does not need them."
+msgstr "Nie włączaj wypłat ani transferów. DegenView nigdy nie przenosi środków i ich nie potrzebuje."
+
+#: src/ui/settings/broker_words.rs
+msgid "Bind the key to this computer's public IP address. Bitget then refuses the key from anywhere else."
+msgstr "Powiąż klucz z publicznym adresem IP tego komputera. Bitget odrzuci wtedy klucz z każdego innego miejsca."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key, the secret key (shown once) and your passphrase into the fields below."
+msgstr "Skopiuj klucz API, klucz tajny (pokazywany tylko raz) i hasło (passphrase) do pól poniżej."
+
+#: src/ui/settings/broker_words.rs
+msgid "Read-only lets DegenView read balances and orders. Read and write trading lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "Tylko odczyt pozwala DegenView czytać salda i zlecenia. Handel z odczytem i zapisem pozwala składać, zmieniać i anulować zlecenia spot. Uprawnienia do wypłat i transferów nigdy nie są potrzebne."
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown on the API key management page of your account"
+msgstr "Widoczny na stronie zarządzania kluczami API na Twoim koncie"
+
+#: src/ui/settings/broker_words.rs
+msgid "The one you chose when creating the key"
+msgstr "To, które wybrano przy tworzeniu klucza"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to bitget.com and switch to demo trading."
+msgstr "Zaloguj się na bitget.com i przełącz na handel demo."
+
+#: src/ui/settings/broker_words.rs
+msgid "While in demo trading, open API key management and create a Demo API key with a passphrase. A demo key works only for demo trading; a live key is refused here."
+msgstr "W handlu demo otwórz zarządzanie kluczami API i utwórz klucz API demo z hasłem (passphrase). Klucz demo działa tylko w handlu demo; klucz prawdziwego konta jest tu odrzucany."
+
+#: src/ui/settings/broker_words.rs
+msgid "Give the key read access to Unified account management, and read and write access to Unified account trade."
+msgstr "Daj kluczowi dostęp do odczytu „Unified account management” oraz do odczytu i zapisu „Unified account trade”."
+
+#: src/ui/settings/broker_words.rs
+msgid "Demo keys read and trade the demo account only. No real money is involved."
+msgstr "Klucze demo czytają i handlują tylko na koncie demo. Nie ma w tym prawdziwych pieniędzy."

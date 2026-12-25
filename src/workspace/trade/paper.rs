@@ -22,7 +22,7 @@ impl ChartWorkspace {
         let shared_timeframe = self.shared_timeframe;
         let mut snapshot_demand = Vec::new();
         for chart in &mut self.charts {
-            if !chart.is_market() || !chart.source.has_tradable_price() {
+            if !chart.is_market() || !chart.source.has_tradable_price_of(&chart.symbol) {
                 continue;
             }
             let timeframe = chart.timeframe_in(shared_timeframe);
@@ -101,7 +101,8 @@ impl ChartWorkspace {
         let currency = account.map_or(PaperCurrency::Usd, |account| account.base_currency);
         for chart in &mut self.charts {
             let key = Self::paper_instrument(chart).key;
-            let chart_enabled = enabled && chart.is_market() && chart.source.has_tradable_price();
+            let chart_enabled =
+                enabled && chart.is_market() && chart.source.has_tradable_price_of(&chart.symbol);
             chart.chart.paper.trading_enabled = chart_enabled;
             chart.chart.paper.show_markers = chart_enabled;
             chart.chart.paper.currency = currency;

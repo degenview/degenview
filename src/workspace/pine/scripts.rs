@@ -1,6 +1,9 @@
 //! The one way scripts are put on a chart and changed there: each call is one undo step.
 
 use crate::model::pine::command::{NewScript, ScriptCommand};
+use crate::model::pine::instance::PineInstance;
+use crate::model::pine::script::SavedScript;
+use crate::store::scripts::saved;
 use crate::workspace::ChartWorkspace;
 use crate::workspace::chart::Chart;
 use crate::workspace::pine::setup::AddOutcome;
@@ -31,6 +34,35 @@ impl ChartWorkspace {
             Some(id) => self.add_script(id, script),
             None => AddOutcome::Refused,
         }
+    }
+
+    /// Runs a script's newly saved source on every chart it is on, where the person's inputs,
+    /// style and layout stay. Not an undo step. Returns whether any chart changed.
+    pub fn script_saved(&mut self, saved: &SavedScript) -> bool {
+        let changed = self.update_scripts(|instance| instance.take_saved(saved));
+        self.history.take_saved_script(saved);
+        self.script_setups.take_saved_script(saved);
+        changed
+    }
+
+    /// Charts just loaded from a layout or a session run their scripts as the library has them
+    /// now, not as they were when the chart was stored.
+    pub(in crate::workspace) fn take_library_scripts(&mut self) {
+        self.update_scripts(|instance| {
+            instance
+                .saved_script_id()
+                .and_then(saved::current)
+                .is_some_and(|script| instance.take_saved(&script))
+        });
+    }
+
+    /// Lets `update` change each chart's scripts. Returns whether it changed any.
+    fn update_scripts(&mut self, mut update: impl FnMut(&mut PineInstance) -> bool) -> bool {
+        let mut changed = false;
+        for chart in &mut self.charts {
+            changed |= chart.chart.update_pine_instances(&mut update);
+        }
+        changed
     }
 
     /// The eye of an applied script: shows it, or hides it and keeps its settings.

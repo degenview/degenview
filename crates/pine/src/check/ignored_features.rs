@@ -51,10 +51,6 @@ fn ignored_arguments() -> HashMap<&'static str, HashMap<&'static str, &'static s
             HashMap::from([("alert_message", "Order fill alerts are not sent.")]),
         );
     }
-    table.insert("hline", hline());
-    table.insert("bgcolor", color_series());
-    table.insert("barcolor", color_series());
-    table.insert("fill", fill());
     table.insert("plotcandle", plotcandle());
     table.insert("box.new", box_new());
     table.insert("label.new", label_new());
@@ -121,17 +117,8 @@ fn close() -> HashMap<&'static str, &'static str> {
 
 fn plot() -> HashMap<&'static str, &'static str> {
     HashMap::from([
-        (
-            "offset",
-            "Partly. The plot is shifted, but values that land past the last bar are not drawn.",
-        ),
         ("trackprice", "No price line is drawn across the chart."),
         ("join", "Isolated points are not connected."),
-        ("editable", "Plot settings cannot be edited from the chart."),
-        (
-            "show_last",
-            "The plot is drawn on every bar, not only the last ones.",
-        ),
         ("format", "The value is formatted by the chart's own rules."),
         (
             "precision",
@@ -143,33 +130,10 @@ fn plot() -> HashMap<&'static str, &'static str> {
 
 fn plotarrow() -> HashMap<&'static str, &'static str> {
     HashMap::from([
-        (
-            "offset",
-            "Partly. The arrows are shifted, but those that land past the last bar are not drawn.",
-        ),
-        ("editable", "Plot settings cannot be edited from the chart."),
         ("format", "The value is formatted by the chart's own rules."),
         (
             "precision",
             "The value is formatted by the chart's own rules.",
-        ),
-    ])
-}
-
-fn hline() -> HashMap<&'static str, &'static str> {
-    HashMap::from([("editable", "The line cannot be edited from the chart.")])
-}
-
-fn color_series() -> HashMap<&'static str, &'static str> {
-    HashMap::from([("editable", "The color cannot be edited from the chart.")])
-}
-
-fn fill() -> HashMap<&'static str, &'static str> {
-    HashMap::from([
-        ("editable", "The fill cannot be edited from the chart."),
-        (
-            "show_last",
-            "The fill is drawn on every bar, not only the last ones.",
         ),
     ])
 }
@@ -203,13 +167,10 @@ fn request() -> HashMap<&'static str, &'static str> {
 }
 
 fn marker() -> HashMap<&'static str, &'static str> {
-    HashMap::from([
-        (
-            "transp",
-            "Transparency is not applied; use `color.new(color, transparency)` instead.",
-        ),
-        ("editable", "The markers cannot be edited from the chart."),
-    ])
+    HashMap::from([(
+        "transp",
+        "Transparency is not applied; use `color.new(color, transparency)` instead.",
+    )])
 }
 
 /// Whole functions that do nothing, by name prefix. None today: the risk rules are enforced.

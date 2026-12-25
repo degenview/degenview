@@ -8356,15 +8356,8 @@ msgid "Ichimoku Cloud"
 msgstr "Облако Ишимоку"
 
 #: src/model/pine/bundled/mod.rs
-msgid ""
-"Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between "
-"two leading spans shifted forward. Price above the cloud is bullish, below "
-"is bearish, inside is indecision. The lagging span is not drawn."
-msgstr ""
-"Ichimoku Kinko Hyo строит линии переворота и базы, а также облако между "
-"двумя опережающими линиями, сдвинутыми вперёд. Цена выше облака — бычий "
-"сигнал, ниже — медвежий, внутри — неопределённость. Запаздывающая линия не "
-"отображается."
+msgid "Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two leading spans shifted forward. Price above the cloud is bullish, below is bearish, inside is indecision. The lagging span is the close, drawn back by the same distance."
+msgstr "Ichimoku Kinko Hyo строит линии переворота и базы, а также облако между двумя опережающими линиями, сдвинутыми вперёд. Цена выше облака — бычий сигнал, ниже — медвежий, внутри — неопределённость. Запаздывающая линия — это цена закрытия, сдвинутая назад на то же расстояние."
 
 #: src/ui/settings/window.rs
 msgid ""
@@ -13940,8 +13933,8 @@ msgid "Remove from watchlist"
 msgstr "Удалить из избранного"
 
 #: src/ui/settings/window.rs
-msgid "Data Sources"
-msgstr "Источники данных"
+msgid "Custom Sources"
+msgstr "Свои источники"
 
 #: src/ui/chart/card/header.rs
 msgid "Data is delayed"
@@ -18728,11 +18721,11 @@ msgid "This sends a real order to {name}. Check every line."
 msgstr "Это отправит реальный ордер в {name}. Проверьте каждую строку."
 
 #: src/model/alert/draft/mod.rs
-msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
+msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Custom Sources."
 msgid_plural ""
-msgstr[0] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последнюю {count} минуту. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Источники данных."
-msgstr[1] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последние {count} минуты. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Источники данных."
-msgstr[2] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последние {count} минут. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Источники данных."
+msgstr[0] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последнюю {count} минуту. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Свои источники."
+msgstr[1] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последние {count} минуты. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Свои источники."
+msgstr[2] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последние {count} минут. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Свои источники."
 
 #: src/pine_studio/ai/mod.rs
 msgid "This server does not accept tools, so Doji answered without them."
@@ -24918,8 +24911,8 @@ msgid "{shares} shares per share"
 msgstr "{shares} акций на акцию"
 
 #: src/ui/fundamentals/message.rs
-msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
-msgstr "Укажите свой email в разделе Настройки ▸ SEC EDGAR, чтобы загружать отчётности и документы."
+msgid "Add your email under Settings ▸ Market Data ▸ SEC EDGAR to load earnings and filings."
+msgstr "Укажите свой email в разделе Настройки ▸ Рыночные данные ▸ SEC EDGAR, чтобы загружать отчётности и документы."
 
 #: src/ui/settings/sec_edgar.rs
 msgid "Address saved"
@@ -26127,8 +26120,8 @@ msgstr "Найдите акцию или ETF США, чтобы увидеть �
 msgid "Show options"
 msgstr "Показать опционы"
 
-msgid "Yahoo Finance lists no options on it."
-msgstr "В Yahoo Finance нет опционов на этот инструмент."
+msgid "{venue} lists no options on it."
+msgstr "В {venue} нет опционов на этот инструмент."
 
 msgctxt "market kind"
 msgid "Option"
@@ -27720,35 +27713,8 @@ msgstr "API-секрет"
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 символа, из настроек API Bitvavo"
 
-msgid "A series called {code} already exists. Remove it first, or use another symbol."
-msgstr "Ряд с именем {code} уже существует. Сначала удалите его или возьмите другой символ."
-
-msgid "Add dxFeed"
-msgstr "Добавить dxFeed"
-
-msgid "Add dxFeed…"
-msgstr "Добавить dxFeed…"
-
-msgid "Candle length"
-msgstr "Длина свечи"
-
-msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
-msgstr "Свечи из рыночных данных dxFeed. Каждый символ становится рядом вида {example} — на графиках, в списках наблюдения, скриптах и оповещениях."
-
-msgid "Candles from dxFeed, the public demo or your own account."
-msgstr "Свечи dxFeed: из публичного демо или с вашего счёта."
-
-msgid "Days of history"
-msgstr "Дней истории"
-
 msgid "From your dxFeed welcome letter."
 msgstr "Указан в приветственном письме dxFeed."
-
-msgid "Hours of the market"
-msgstr "Часы работы рынка"
-
-msgid "How far back the first read goes. Empty takes the usual for the length."
-msgstr "Насколько далеко назад заходит первое чтение. Если пусто, берётся обычное значение для этой длины."
 
 msgid "My account"
 msgstr "Мой счёт"
@@ -27756,44 +27722,11 @@ msgstr "Мой счёт"
 msgid "Public demo"
 msgstr "Публичное демо"
 
-msgid "Separated by commas or spaces, as dxFeed writes them. One it does not know shows nothing."
-msgstr "Через запятую или пробел, как их пишет dxFeed. Неизвестный ему символ ничего не покажет."
-
-msgid "Symbols"
-msgstr "Символы"
-
-msgid "The public demo has US stocks and ETFs, about 15 minutes late. It needs no account."
-msgstr "В публичном демо есть акции США и ETF с задержкой около 15 минут. Счёт не нужен."
-
 msgid "Token"
 msgstr "Токен"
 
-msgid "Type at least one symbol, such as SPY."
-msgstr "Введите хотя бы один символ, например SPY."
-
-msgid "Type the days of history as a whole number from 1 to {max}."
-msgstr "Введите число дней истории — целое число от 1 до {max}."
-
-msgid "Type the token for your dxFeed account."
-msgstr "Введите токен вашего счёта dxFeed."
-
-msgid "US stocks"
-msgstr "Акции США"
-
-msgid "Use at most {count} symbols in one source."
-msgstr "Используйте в одном источнике не больше {count} символов."
-
 msgid "WebSocket address"
 msgstr "Адрес WebSocket"
-
-msgid "dxFeed"
-msgstr "dxFeed"
-
-msgid "{symbol} and another symbol would be the same series."
-msgstr "{symbol} и другой символ дали бы один и тот же ряд."
-
-msgid "{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ - only, up to 24 of them."
-msgstr "{symbol} нельзя использовать здесь как символ dxFeed: только буквы, цифры и / . : ^ - , не более 24 знаков."
 
 #: src/mcp/state.rs
 msgid "Doji"
@@ -29255,3 +29188,142 @@ msgstr "Годовая доходность последовательности
 #: src/ui/drawing/properties/style.rs
 msgid "Largest peak-to-trough decline of the close sequence between the anchors."
 msgstr "Самое большое снижение от пика к впадине последовательности цен закрытия между якорями."
+
+#: src/ui/settings/window.rs
+msgid "Market Data"
+msgstr "Рыночные данные"
+
+#: src/ui/settings/market_data.rs
+msgid "Crypto markets"
+msgstr "Криптовалютные рынки"
+
+#: src/ui/settings/market_data.rs
+msgid "US shares and funds"
+msgstr "Акции и фонды США"
+
+#: src/ui/settings/market_data.rs
+msgid "Stocks, forex, metals and coins"
+msgstr "Акции, форекс, металлы и монеты"
+
+#: src/ui/settings/window.rs
+msgid "Connect the services DegenView reads market data and company filings from."
+msgstr "Подключите сервисы, из которых DegenView получает рыночные данные и отчётность компаний."
+
+#: src/ui/settings/market_data.rs
+msgid "Recommended"
+msgstr "Рекомендуется"
+
+#: src/ui/settings/market_data.rs
+msgctxt "price"
+msgid "Free"
+msgstr "Бесплатно"
+
+#: src/ui/settings/market_data.rs
+msgid "Free demo"
+msgstr "Бесплатное демо"
+
+msgid "Kept in the system's password storage. Leave empty to keep the saved one."
+msgstr "Хранится в системном хранилище паролей. Оставьте пустым, чтобы сохранить прежний."
+
+msgid "Chart markets from dxFeed: its public demo, or the data your own dxFeed account has."
+msgstr "Графики рынков из dxFeed: открытая демоверсия или данные вашего собственного счёта dxFeed."
+
+msgid "Enter the whole address, starting with wss://"
+msgstr "Введите адрес целиком, начиная с wss://"
+
+msgid "Lists its markets in the symbol search. DXFEED: before a symbol searches it alone."
+msgstr "Показывает его рынки в поиске символов. DXFEED: перед символом ищет только в dxFeed."
+
+msgid "On"
+msgstr "Включено"
+
+msgid "The public demo has a few US stocks, ETFs and indices, about 15 minutes late. It needs no account."
+msgstr "В открытой демоверсии есть несколько акций, ETF и индексов США с задержкой около 15 минут. Учётная запись не нужна."
+
+msgid "Turn on dxFeed in Settings to use its charts"
+msgstr "Включите dxFeed в настройках, чтобы открывать его графики"
+
+msgid "US stocks, indices, forex and futures"
+msgstr "Акции США, индексы, форекс и фьючерсы"
+
+msgid "Use dxFeed"
+msgstr "Использовать dxFeed"
+
+msgid "dxFeed could not be reached"
+msgstr "Не удалось связаться с dxFeed"
+
+msgid "dxFeed symbols are written like AAPL, SPX or BTC/USD:CXDXF"
+msgstr "Символы dxFeed пишутся так: AAPL, SPX или BTC/USD:CXDXF"
+
+msgid "Add your dxFeed address and token in Settings"
+msgstr "Добавьте адрес и токен dxFeed в настройках"
+
+msgid "The token could not be saved: {error}"
+msgstr "Не удалось сохранить токен: {error}"
+
+msgid "dxFeed refused your token. Check it in Settings"
+msgstr "dxFeed отклонил ваш токен. Проверьте его в настройках"
+
+msgid "US stocks and indices"
+msgstr "Акции и индексы США"
+
+msgid "Live quotes and candles, searched with DXFEED: before a symbol"
+msgstr "Котировки и свечи в реальном времени, поиск с DXFEED: перед символом"
+
+msgid "No account needed for the demo, which runs about 15 minutes late"
+msgstr "Демо не требует аккаунта и отстаёт примерно на 15 минут"
+
+msgid "dxFeed's public demo charts a few US stocks, ETFs and indices without an account. With a dxFeed account of your own you get the markets it includes."
+msgstr "Открытое демо dxFeed без аккаунта показывает несколько акций, ETF и индексов США. С собственным аккаунтом dxFeed вы получаете входящие в него рынки."
+
+#: src/ui/settings/broker_words.rs
+msgid "Your Bitget account must be a Unified Trading Account. A Classic account can be upgraded on bitget.com."
+msgstr "Ваш аккаунт Bitget должен быть Unified Trading Account. Классический аккаунт можно обновить на bitget.com."
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to bitget.com and open API key management. Create a system-generated API key and choose a passphrase."
+msgstr "Войдите на bitget.com и откройте управление API-ключами. Создайте системный API-ключ и придумайте парольную фразу."
+
+#: src/ui/settings/broker_words.rs
+msgid "Give the key read-only access to Unified account management and Unified account trade. To place orders from DegenView, make Unified account trade read and write."
+msgstr "Дайте ключу доступ только на чтение к «Unified account management» и «Unified account trade». Чтобы отправлять ордера из DegenView, установите для «Unified account trade» чтение и запись."
+
+#: src/ui/settings/broker_words.rs
+msgid "Do not enable withdrawals or transfers. DegenView never moves funds and does not need them."
+msgstr "Не включайте вывод средств и переводы. DegenView никогда не перемещает средства, и они ему не нужны."
+
+#: src/ui/settings/broker_words.rs
+msgid "Bind the key to this computer's public IP address. Bitget then refuses the key from anywhere else."
+msgstr "Привяжите ключ к публичному IP-адресу этого компьютера. Тогда Bitget отклонит ключ из любого другого места."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key, the secret key (shown once) and your passphrase into the fields below."
+msgstr "Скопируйте API-ключ, секретный ключ (показывается один раз) и парольную фразу в поля ниже."
+
+#: src/ui/settings/broker_words.rs
+msgid "Read-only lets DegenView read balances and orders. Read and write trading lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "Доступ только на чтение позволяет DegenView читать балансы и ордера. Торговля с чтением и записью позволяет создавать, изменять и отменять спотовые ордера. Права на вывод и переводы не нужны никогда."
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown on the API key management page of your account"
+msgstr "Отображается на странице управления API-ключами вашего аккаунта"
+
+#: src/ui/settings/broker_words.rs
+msgid "The one you chose when creating the key"
+msgstr "Та, что вы задали при создании ключа"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to bitget.com and switch to demo trading."
+msgstr "Войдите на bitget.com и переключитесь на демо-торговлю."
+
+#: src/ui/settings/broker_words.rs
+msgid "While in demo trading, open API key management and create a Demo API key with a passphrase. A demo key works only for demo trading; a live key is refused here."
+msgstr "В режиме демо-торговли откройте управление API-ключами и создайте демо-API-ключ с парольной фразой. Демо-ключ работает только для демо-торговли; реальный ключ здесь отклоняется."
+
+#: src/ui/settings/broker_words.rs
+msgid "Give the key read access to Unified account management, and read and write access to Unified account trade."
+msgstr "Дайте ключу доступ на чтение к «Unified account management» и на чтение и запись к «Unified account trade»."
+
+#: src/ui/settings/broker_words.rs
+msgid "Demo keys read and trade the demo account only. No real money is involved."
+msgstr "Демо-ключи читают и торгуют только на демо-счёте. Реальные деньги не участвуют."
