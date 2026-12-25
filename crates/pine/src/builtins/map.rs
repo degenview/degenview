@@ -170,6 +170,16 @@ fn run(
         return Ok(new_map(state, Map::default()));
     }
     let member = name.strip_prefix("map.").unwrap_or(name);
+    // On a `na` map TradingView ignores `clear` and `put_all`, either way round, and counts none.
+    let missing = |value: Option<&RuntimeValue>| matches!(value, None | Some(RuntimeValue::Na));
+    match member {
+        "clear" if missing(operands.id) => return Ok(RuntimeValue::Void),
+        "put_all" if missing(operands.id) || missing(operands.third) => {
+            return Ok(RuntimeValue::Void);
+        }
+        "size" if missing(operands.id) => return Ok(RuntimeValue::Int(0)),
+        _ => {}
+    }
     let Some(RuntimeValue::Ref(RefKind::Map, id)) = operands.id else {
         return Err(runtime_error(
             "PINE4026",
@@ -385,17 +395,48 @@ mod tests {
             s("v"),
             "1.0 is the key 1"
         );
-        let error = run(&mut state, "map.put", &[map.clone(), Na, Int(1)]).unwrap_err();
+        let array = new_array(&mut state, Vec::new());
+        let error = run(&mut state, "map.put", &[map.clone(), array, Int(1)]).unwrap_err();
         assert_eq!(error.code, "PINE4027");
         assert!(
             error
                 .message
                 .contains("map.put needs a number, bool, string or color")
         );
-        assert_eq!(
-            run(&mut state, "map.get", &[map, Na]).unwrap_err().code,
-            "PINE4027"
-        );
+    }
+
+    /// Expected values measured on TradingView (2026-12-24, v6).
+    #[test]
+    fn na_is_a_key_like_any_other() {
+        for key_type in [ValueType::Int, ValueType::Float, ValueType::Color] {
+            let mut state = RuntimeState::default();
+            let map = construct(&mut state, [key_type, ValueType::Int]);
+            assert_eq!(ok(&mut state, "map.get", &[map.clone(), Na]), Na);
+            assert_eq!(
+                ok(&mut state, "map.contains", &[map.clone(), Na]),
+                Bool(false)
+            );
+            ok(&mut state, "map.put", &[map.clone(), Na, Int(1)]);
+            assert_eq!(
+                ok(
+                    &mut state,
+                    "map.put",
+                    &[map.clone(), Float(f64::NAN), Int(2)]
+                ),
+                Int(1)
+            );
+            let keys = ok(&mut state, "map.keys", std::slice::from_ref(&map));
+            let RuntimeValue::Ref(RefKind::Array, keys) = keys else {
+                panic!("keys is an array");
+            };
+            assert_eq!(state.arrays.items(keys), Some(&[Na][..]));
+            assert_eq!(ok(&mut state, "map.remove", &[map.clone(), Na]), Int(2));
+            assert_eq!(ok(&mut state, "map.size", &[map]), Int(0));
+        }
+        let mut state = RuntimeState::default();
+        let map = construct(&mut state, [ValueType::String, ValueType::Int]);
+        ok(&mut state, "map.put", &[map.clone(), Na, Int(1)]);
+        assert_eq!(ok(&mut state, "map.get", &[map, s("")]), Int(1));
     }
 
     #[test]
@@ -423,10 +464,8 @@ mod tests {
         );
         assert_eq!(ok(&mut state, "map.get", &[a, s("y")]), Int(2));
         assert_eq!(
-            run(&mut state, "map.put_all", &[copy, Na])
-                .unwrap_err()
-                .code,
-            "PINE4026"
+            ok(&mut state, "map.put_all", &[copy, Na]),
+            RuntimeValue::Void
         );
     }
 
@@ -456,7 +495,7 @@ mod tests {
             assert_eq!(actual, expected, "{name}");
         }
         assert_eq!(bound_state.maps, positional_state.maps);
-        // A slot the script left out is `na`: a missing value is stored as na, a missing key fails.
+        // A slot the script left out is `na` as a value; a key left out is still missing.
         call_positional(
             "map.put",
             &[bound_map.clone(), Int(5)],

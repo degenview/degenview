@@ -219,6 +219,46 @@ workers that fetch candles.
     pushed meanwhile is visited, and `clear()` ends the loop. A snapshot loop made BigBeluga's
     OrderFlow Volume S/R keep a different `topFlow`. Maps still refuse key changes (PINE4039).
     The walked array is the one the loop started on, also if its variable is reassigned.
+  - **What a collection does with an index it cannot use** (TradingView, measured 2026-12-24, v6 and
+    v5; only v6 runs here):
+    - `array.pop()`, `shift()`, `first()` and `last()` on an empty array or slice stop the script
+      (`PINE4010`).
+    - `array.get`, `set`, `insert` and `remove` count a negative index from the end in v6 (an error
+      in v5). `slice`, `fill`, `percentrank` and every `matrix.*` index do not.
+    - A `na` index is not an error. Arrays: `get` and `remove` give `na` (`false` from bools), `set`
+      does nothing, `insert` appends, `slice` and `fill` take their default, `percentrank` gives 0.
+      Matrices: `get` gives `na`, `set` and the swaps do nothing, also when the other index is out of
+      range; `row` and `col` give a `na` array; `add_row`/`add_col` append and
+      `remove_row`/`remove_col` take the last one.
+    - `na` is a map key like any other; in a `string` map it is the key `""`.
+    - Any other index out of range stops the script. `array.max/min`'s `nth` must be below the
+      size; past the last number it gives that number. A slice does not check `nth` (negative is 0)
+      nor a percentile's percentage, except a nearest rank above 100.
+    - Ranges: `array.fill` needs `index_from` to name an element (an empty array cannot be filled)
+      and fills nothing when `index_to` is at or before it; `matrix.fill` and `submatrix` need
+      `from < to` on both axes; `array.slice` may be empty.
+    - Also errors: a negative size (`array.new*`, `matrix.new`), a percentage outside 0..100, a
+      negative `matrix.pow` power (`na` is 1), `array.covariance` of two sizes, and an
+      `add_row`/`add_col` array whose length does not fit (a 0×0 matrix takes any).
+  - **What `array.*` does with `na` and order** (TradingView, measured 2026-12-24):
+    - `percentile_nearest_rank` and `percentile_linear_interpolation` count `na` elements and sort
+      them last; with one present, the interpolation has a value only on an element. A `na`
+      percentage is 0 for the nearest rank. The other statistics skip `na`; `sum` of no number is
+      `na`, but of an empty slice 0.
+    - `percentrank` is the share of the *other* elements at most the one named.
+    - A descending `sort`, `sort_indices` or `matrix.sort` is the ascending one backwards: `na`
+      first and ties reversed.
+    - `indexof`, `lastindexof` and `includes` never find a `na` number or color; a `na` string is
+      `""`.
+    - Not matched, because a `na` value carries no type here: an array of nothing but `na` numbers
+      or colors does find `na`, and `join`, `str.tostring` and `matrix` text write a `na` string as
+      `NaN` where TradingView writes nothing.
+    - `binary_search_leftmost` gives 0, not -1, below every element; `na` is above all.
+    - `join` without a separator joins with nothing.
+  - **A `na` array, matrix or map ignores writes** (TradingView, 2026-12-25): `push`, `set`,
+    `sort`, `concat`, `add_row`, `clear`, `put_all` and the rest do nothing, in either call form,
+    while a read stops the script, as does `for ... in` over one. `map.size` of one is 0, but
+    `p.size()` still stops: a `na` value carries no type to tell a map from an array.
   - **`array.slice()` is a window onto its array** (TradingView, measured 2026-12-02;
     `runtime::arrays`, expected values in `tests/array_slice.rs`). It is the only function probed
     that shares data: `copy`, `abs`, `sort_indices`, `matrix.row/col/submatrix/copy/transpose/
@@ -268,7 +308,10 @@ workers that fetch candles.
       the elements visible); `pop`, `shift` and reads do not (the windows above the one popped do,
       as for a `remove`); `concat` appends at the stored end
       and so fails. Parent shrunk below `from`: reads as empty; `copy`, `push`, `get` fail.
+      `last` alone reads at the stored end, and fails when the parent no longer reaches it.
       `copy` also fails when a slice further up the chain starts past its own parent.
+    - `a.concat(b)` where both look at the same elements reads each of `b`'s as it gets to it,
+      with those already added in place (as many as `b` held at the start).
     - Slices nest only so deep (`MAX_SLICE_DEPTH`): eleven slices of a slice run, the twelfth is a
       runtime error (TradingView: "more than 10 times"), also across bars, so
       `a := a.slice(1, a.size())` stops on bar 11. Slices side by side and `copy()` do not count.

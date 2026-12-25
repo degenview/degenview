@@ -317,13 +317,32 @@ plot(holder.items.size() + color.get(0) + value.doubled() + (na(missing) ? 100 :
     for (call, code) in [
         ("none.size()", "PINE4007"),
         ("ints.get(9)", "PINE4010"),
-        ("ints.get(index = -1)", "PINE4010"),
+        ("ints.get(index = -2)", "PINE4010"),
+        ("array.new<int>().pop()", "PINE4010"),
+        ("array.first(array.new<int>())", "PINE4010"),
     ] {
         let output = same_both_ways(&format!(
             "//@version=6\nindicator(\"T\")\nints = array.from(1)\narray<int> none = na\nplot({call})\n"
         ));
         assert!(output.contains(code), "{call}: {output}");
     }
+
+    // A negative index counts from the end and a `na` one names nothing, through either route.
+    let output = same_both_ways(
+        "//@version=6
+indicator(\"T\")
+a = array.from(1, 2, 3)
+int n = na
+a.set(n, 9)
+a.insert(n, 4)
+grid = matrix.new<int>(1, 1, 5)
+m = map.new<float, int>()
+float k = na
+m.put(k, 100)
+plot(a.get(-1) * 10000 + array.get(a, -4) * 1000 + m.get(k) + (na(a.get(n)) and na(grid.get(n, 0)) ? 7 : 0))
+",
+    );
+    assert!(output.contains("41107"), "{output}");
 }
 
 #[test]

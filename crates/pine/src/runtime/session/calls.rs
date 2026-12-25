@@ -18,6 +18,28 @@ use crate::{
     builtins::strings, builtins::ta, outputs::drawings, outputs::visuals, strategy::builtins,
 };
 
+/// The methods of arrays, matrices and maps that TradingView ignores on a `na` one. A `na` value
+/// carries no type, so a read (`get`, `size`) stays an unknown call, which stops the script too.
+const COLLECTION_WRITES: [&str; 17] = [
+    "push",
+    "unshift",
+    "insert",
+    "set",
+    "clear",
+    "reverse",
+    "sort",
+    "fill",
+    "concat",
+    "put_all",
+    "add_row",
+    "add_col",
+    "remove_row",
+    "remove_col",
+    "reshape",
+    "swap_rows",
+    "swap_columns",
+];
+
 impl Session {
     pub(crate) fn call(
         &mut self,
@@ -275,6 +297,16 @@ impl Session {
             }
             Err(_) => return Ok(None),
         };
+        // The writes of an array, matrix or map that is still `na` do nothing either.
+        if value == RuntimeValue::Na
+            && COLLECTION_WRITES.contains(&member)
+            && !self.methods.contains_key(member)
+        {
+            for argument in arguments {
+                self.eval(&argument.value, context)?;
+            }
+            return Ok(Some(RuntimeValue::Void));
+        }
         // `l.delete()` and `l.set_x1(…)` on a drawing variable that is still `na` do nothing, as the
         // same calls on a missing id do in Pine; a `get_*` gives `na`.
         if value == RuntimeValue::Na

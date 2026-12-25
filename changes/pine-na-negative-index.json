@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Pine: scripts no longer stop on a negative array index (-1 is the last element), an na array or matrix index, or an na map key. They behave as on TradingView.",
+      "de": "Pine: Skripte brechen nicht mehr bei einem negativen Array-Index (-1 ist das letzte Element), einem na-Index in Array oder Matrix oder einem na-Schlüssel in einer Map ab. Sie verhalten sich wie auf TradingView.",
+      "es": "Pine: los scripts ya no se detienen con un índice de array negativo (-1 es el último elemento), un índice na en un array o una matriz, o una clave na en un map. Se comportan como en TradingView.",
+      "hi": "Pine: ऋणात्मक array index (-1 आखिरी element है), array या matrix के na index, या map की na key पर स्क्रिप्ट अब नहीं रुकती। व्यवहार TradingView जैसा है।",
+      "pl": "Pine: skrypty nie zatrzymują się już na ujemnym indeksie tablicy (-1 to ostatni element), indeksie na w tablicy lub macierzy ani kluczu na w mapie. Działają jak w TradingView.",
+      "ru": "Pine: скрипты больше не останавливаются из-за отрицательного индекса массива (-1 — последний элемент), индекса na в массиве или матрице и ключа na в map. Они ведут себя как в TradingView.",
+      "zh": "Pine：遇到负的数组索引（-1 表示最后一个元素）、数组或矩阵的 na 索引，或 map 的 na 键时，脚本不再停止，行为与 TradingView 一致。",
+      "zh-Hant": "Pine：遇到負的陣列索引（-1 表示最後一個元素）、陣列或矩陣的 na 索引，或 map 的 na 鍵時，腳本不再停止，行為與 TradingView 一致。"
+    }
+  }
+]
