@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Pine: assigning a new value to a function's parameter or a loop's counter, or reading the counter's history, now shows an error, as on TradingView.",
+      "de": "Pine: Einem Funktionsparameter oder Schleifenzähler einen neuen Wert zuzuweisen oder die Historie des Zählers zu lesen zeigt jetzt wie bei TradingView einen Fehler.",
+      "es": "Pine: asignar un valor nuevo a un parámetro de función o al contador de un bucle, o leer el historial del contador, muestra ahora un error, como en TradingView.",
+      "hi": "Pine: फ़ंक्शन के पैरामीटर या लूप के काउंटर को नया मान देने पर, या काउंटर का इतिहास पढ़ने पर, अब TradingView की तरह त्रुटि दिखती है।",
+      "pl": "Pine: przypisanie nowej wartości parametrowi funkcji lub licznikowi pętli albo odczyt historii licznika pokazuje teraz błąd, tak jak w TradingView.",
+      "ru": "Pine: присваивание нового значения параметру функции или счётчику цикла, а также чтение истории счётчика теперь выдаёт ошибку, как на TradingView.",
+      "zh": "Pine：给函数参数或循环计数器重新赋值，或读取计数器的历史值，现在会像 TradingView 一样报错。",
+      "zh-Hant": "Pine：為函式參數或迴圈計數器重新賦值，或讀取計數器的歷史值，現在會像 TradingView 一樣報錯。"
+    }
+  }
+]

@@ -193,8 +193,8 @@ workers that fetch candles.
   global always does. `Parameter::name` is the label named arguments use, `Parameter::slot` the
   variable. Nothing saves or restores values around blocks, loops or calls to hide a global, and a
   function reads the global whatever its caller declared. A call still parks its locals' previous
-  values (`invoke_with`'s `saved`, `restore_saved`) so none outlives it. A loop counter or block local
-  that nothing shares stays in the table, so `i[1]` reads the previous bar's last count. `var`/`varip`
+  values (`invoke_with`'s `saved`, `restore_saved`) so none outlives it. A block local that
+  nothing shares stays in the table, so `x[1]` in a loop reads what the previous bar's last pass left. `var`/`varip`
   locals are set at entry (stash value, else unset so the declaration initialises them). A call
   stashes only the ones that are set: "declared" is "present in the table", so a `var` in a block
   that has not run must leave no entry (not an `na`). TradingView initialises it on the block's
@@ -204,11 +204,14 @@ workers that fetch candles.
     `=` declaration or loop variable of a name (parameters not counted: a global wins over a
     parameter of its name) is an `=` declaration, the body reads that variable;
     `scopes::resolve` binds it so and lists the loop's slot as `unread`, which the rename turns
-    into `_`. The single form and the counting loop always read their own variable. A `for ... in`
-    name cannot be assigned (`PINE3075`, CE10174). The type checker gives a shadowing pair name the
+    into `_`. The single form and the counting loop always read their own variable. The type checker gives a shadowing pair name the
     outer variable's type, which is what runs. Not copied: TradingView refuses a use that does not
-    type-check for both the loop's type and the variable's (we check the variable's), and `name[1]`
-    on a `for ... in` name (CE10070).
+    type-check for both the loop's type and the variable's (we check the variable's).
+  - **A loop's variable and a parameter are fixed** (TradingView, measured 2026-12-25;
+    `structure_validator`, `tests/loop_names.rs`). Neither can be assigned (`PINE3075`, CE10174;
+    `CE10175`), and a loop's variable has no history, alone or in an expression `[]` reads
+    (`CE10070`), though a call it is given to has. A loop's body may declare the variable's name
+    again; a function's body may not declare a parameter's.
   - **`for row in matrix`** (TradingView, measured 2026-12-02; `tests/matrix_for_in.rs`) walks the
     live matrix: the row count is read again before every step, and each row is copied into an
     array of its own as its step starts (`row.set` leaves the matrix alone). `[i, row]` gives the
