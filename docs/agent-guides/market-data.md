@@ -1039,7 +1039,9 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   (`schedule::NSE`, `bucket::KOLKATA_ZONE`, no holidays modeled). Measured 2026-12-25 on
   `RELIANCE.NS` and `^NSEI`: days are stamped at the open, intraday bars run from 09:15
   (`ZoneRules::intraday_from_ms`), the hour is native (the last one a quarter hour from 15:15), and
-  every intraday answer ends a session with a flat row at 15:30 that closes its last candle. Index
+  every intraday answer ends a session with a flat row at 15:30, the official close, which is left
+  out as TradingView leaves it out (`ClosingPrint::LeftOut`; compared 2026-12-25 on `NSE:RELIANCE`
+  and `NSE:NIFTY`, whose hourly candles otherwise match Yahoo's). Index
   intraday bars have no volume, and none is drawn for them. Tickers may hold `&` (`M&M.NS`).
   `NSE:RELIANCE` reads as `RELIANCE.NS`, `NSE:NIFTY` and `NSE:BANKNIFTY` as the indices.
   **Not done**: BSE (`.BO`), other Indian indices, TradingView's `_` spellings (`NSE:M_M`), a

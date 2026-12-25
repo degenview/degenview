@@ -32,6 +32,19 @@ pub enum SessionDays {
     Kolkata,
 }
 
+/// What becomes of the one more price, with no volume, that Yahoo stamps at the moment a session
+/// shuts, in an intraday answer.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ClosingPrint {
+    /// None is stamped.
+    Absent,
+    /// It closes the session's last candle.
+    Closes,
+    /// It is in no candle: an exchange's official closing price that TradingView's intraday
+    /// candles do not take either.
+    LeftOut,
+}
+
 /// A supported listing outside the US, read from its symbol.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Listing {
@@ -45,8 +58,7 @@ pub struct Listing {
     pub schedule: Option<&'static Schedule>,
     /// Whether its shares are charted, and not its ETFs alone.
     pub shares: bool,
-    /// Whether Yahoo stamps one more price at the moment a session shuts, with no volume.
-    pub closing_print: bool,
+    pub closing_print: ClosingPrint,
     /// What a day of it is in session statistics.
     pub days: SessionDays,
 }
@@ -57,7 +69,7 @@ const EUROPE: Listing = Listing {
     grid: Grid::WeekdayUtc,
     schedule: Some(&schedule::CENTRAL_EUROPE),
     shares: false,
-    closing_print: false,
+    closing_print: ClosingPrint::Absent,
     days: SessionDays::CentralEurope,
 };
 
@@ -72,7 +84,7 @@ const TSX: Listing = Listing {
     grid: Grid::Toronto,
     schedule: None,
     shares: true,
-    closing_print: false,
+    closing_print: ClosingPrint::Absent,
     days: SessionDays::Toronto,
 };
 
@@ -87,7 +99,7 @@ const TADAWUL: Listing = Listing {
     grid: Grid::Zoned(&RIYADH_ZONE),
     schedule: Some(&schedule::TADAWUL),
     shares: true,
-    closing_print: true,
+    closing_print: ClosingPrint::Closes,
     days: SessionDays::Riyadh,
 };
 
@@ -97,7 +109,7 @@ const BVC: Listing = Listing {
     grid: Grid::Zoned(&BOGOTA_ZONE),
     schedule: Some(&schedule::BVC),
     shares: true,
-    closing_print: false,
+    closing_print: ClosingPrint::Absent,
     days: SessionDays::Bogota,
 };
 
@@ -107,7 +119,7 @@ const NSE: Listing = Listing {
     grid: Grid::Zoned(&KOLKATA_ZONE),
     schedule: Some(&schedule::NSE),
     shares: true,
-    closing_print: true,
+    closing_print: ClosingPrint::LeftOut,
     days: SessionDays::Kolkata,
 };
 
@@ -228,7 +240,8 @@ mod tests {
         assert_eq!(listing.exchange, Some("NSE"));
         assert_eq!(listing.currency, "INR");
         assert_eq!(listing.schedule, Some(&schedule::NSE));
-        assert!(listing.shares && listing.closing_print);
+        assert!(listing.shares);
+        assert_eq!(listing.closing_print, super::ClosingPrint::LeftOut);
         assert_eq!(suffix_of("nse"), Some("NS"));
         for symbol in ["M&M.NS", "bajaj-auto.ns", "J&KBANK.NS"] {
             assert!(find(symbol).is_some(), "{symbol}");
@@ -266,7 +279,8 @@ mod tests {
         assert_eq!(listing.currency, "SAR");
         assert_eq!(listing.grid, Grid::Zoned(&RIYADH_ZONE));
         assert_eq!(listing.schedule, Some(&schedule::TADAWUL));
-        assert!(listing.shares && listing.closing_print);
+        assert!(listing.shares);
+        assert_eq!(listing.closing_print, super::ClosingPrint::Closes);
         assert_eq!(currency("1120.sr"), Some("SAR"));
         assert_eq!(suffix_of("tadawul"), Some("SR"));
         assert_eq!(find("2222"), None);

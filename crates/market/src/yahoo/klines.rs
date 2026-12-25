@@ -46,9 +46,10 @@ use crate::error::{ErrorKind, ProviderError};
 use crate::venue::candles::{CandleRequest, CandleSource, Span};
 use degenview_market_core::market::bucket::{FoldPlan, Grid};
 use degenview_market_core::market::contract::ContractKind;
+use degenview_market_core::market::index::{self, IndexHours};
 use degenview_market_core::market::schedule::Schedule;
 use degenview_market_core::market::session::{self, forex};
-use degenview_market_core::market::yahoo_listing;
+use degenview_market_core::market::yahoo_listing::{self, ClosingPrint};
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
 use serde_json::Value;
 use std::ops::Range;
@@ -665,24 +666,31 @@ fn take_closing_print(bars: &mut Vec<Kline>, length: Timeframe, grid: Grid) {
     *bars = kept;
 }
 
+/// What becomes of the price Yahoo stamps where a session of `symbol` shuts: its listing's rule,
+/// and an Indian index's is its shares'.
+fn closing_print(symbol: &str) -> ClosingPrint {
+    if let Some(listing) = yahoo_listing::find(symbol) {
+        return listing.closing_print;
+    }
+    match index::find(symbol).map(|index| index.hours) {
+        Some(IndexHours::Nse) => ClosingPrint::LeftOut,
+        _ => ClosingPrint::Absent,
+    }
+}
+
 /// Yahoo stamps one more price at the moment a session of `schedule` shuts
-/// ([`yahoo_listing::Listing::closing_print`]: a Saudi one, 15:00 in Riyadh), with no
+/// ([`ClosingPrint::Closes`]: a Saudi one, 15:00 in Riyadh), with no
 /// volume (measured 2026-12-15, `2222.SR`: 1m, 5m and 30m answers all end with one, a flat bar
 /// holding the closing price its daily bar closes at). No candle opens there, so it closes the
 /// session's last one, as for `^VIX`; where the answer holds no such candle it is left out.
-fn take_session_close_print(
-    bars: &mut Vec<Kline>,
-    length: Timeframe,
-    grid: Grid,
-    schedule: &Schedule,
-) {
+fn take_session_close_print(bars: &mut Vec<Kline>, length: Timeframe, schedule: &Schedule) {
     let mut kept: Vec<Kline> = Vec::with_capacity(bars.len());
     for bar in bars.drain(..) {
         if !schedule.is_close(bar.open_time) {
             kept.push(bar);
         } else if let Some(last) = kept
             .last_mut()
-            .filter(|last| last.open_time == grid.bucket_start_ms(length, bar.open_time - 1))
+            .filter(|last| last.open_time == bar.open_time - length.nominal_ms())
         {
             last.high = last.high.max(bar.high);
             last.low = last.low.min(bar.low);
@@ -746,11 +754,11 @@ fn parse_bars(body: &str, length: Timeframe, until: i64) -> Result<Vec<Kline>, P
     // none is drawn for them.
     let has_volume = DataSource::Yahoo.provides_volume(symbol, length);
     let grid = DataSource::Yahoo.market_grid(symbol);
-    // The exchange whose closing price Yahoo stamps as a row of its own.
-    let prints_close = DataSource::Yahoo.schedule(symbol).filter(|_| {
-        length.is_intraday()
-            && yahoo_listing::find(symbol).is_none_or(|listing| listing.closing_print)
-    });
+    // The exchange whose closing price Yahoo stamps as a row of its own, and what becomes of it.
+    let print = closing_print(symbol);
+    let prints_close = DataSource::Yahoo
+        .schedule(symbol)
+        .filter(|_| length.is_intraday() && print != ClosingPrint::Absent);
     let mut out = Vec::with_capacity(stamps.len());
     for (row, stamp) in stamps.iter().enumerate() {
         let (Some(stamp), Some(o), Some(h), Some(l), Some(c)) = (
@@ -763,8 +771,8 @@ fn parse_bars(body: &str, length: Timeframe, until: i64) -> Result<Vec<Kline>, P
             continue;
         };
         let stamped = stamp * 1000;
-        // Left where it is stamped, to close the candle before it: a session that ends inside a
-        // bucket (India's 15:30, in the hour from 15:15) would otherwise open it twice.
+        // Left where it is stamped, to be told apart below: a session that ends inside a bucket
+        // (India's 15:30, in the hour from 15:15) would otherwise take it for a trade.
         let opened = if prints_close.is_some_and(|schedule| schedule.is_close(stamped)) {
             stamped
         } else {
@@ -785,8 +793,14 @@ fn parse_bars(body: &str, length: Timeframe, until: i64) -> Result<Vec<Kline>, P
     }
     if length.is_intraday() {
         take_closing_print(&mut out, length, grid);
-        if let Some(schedule) = prints_close {
-            take_session_close_print(&mut out, length, grid, schedule);
+        match (print, prints_close) {
+            (ClosingPrint::Closes, Some(schedule)) => {
+                take_session_close_print(&mut out, length, schedule);
+            }
+            (ClosingPrint::LeftOut, Some(schedule)) => {
+                out.retain(|bar| !schedule.is_close(bar.open_time));
+            }
+            _ => {}
         }
     }
     Ok(out)
@@ -806,9 +820,10 @@ mod tests {
     }
 
     /// As Yahoo answered `^NSEI` on 24 December 2026: hours stamped from 09:15 in Mumbai, and a
-    /// flat row at the 15:30 close that closes the quarter hour from 15:15.
+    /// flat row at the 15:30 close that no candle takes: TradingView's hour from 15:15 closes at
+    /// the last trade, 25,263.65 that day where the row says 25,280.40.
     #[test]
-    fn an_indian_hour_runs_from_the_open_and_takes_the_closing_print() {
+    fn an_indian_hour_runs_from_the_open_and_leaves_the_closing_print_out() {
         // 14:15, 15:15 and 15:30 in Mumbai.
         let body = r#"{"chart":{"result":[{"meta":{"symbol":"^NSEI","exchangeName":"NSI",
             "instrumentType":"INDEX","currency":"INR"},"timestamp":[1798101900,1798105500,1798106400],
@@ -817,7 +832,7 @@ mod tests {
         let bars = parse_bars(body, Timeframe::HOUR_1, i64::MAX).expect("bars");
         let opens: Vec<i64> = bars.iter().map(|bar| bar.open_time).collect();
         assert_eq!(opens, [1_798_101_900_000, 1_798_105_500_000]);
-        assert_eq!((bars[1].high, bars[1].close), (13.0, 13.0));
+        assert_eq!((bars[1].high, bars[1].close), (12.0, 12.0));
     }
 
     #[test]
@@ -951,7 +966,6 @@ mod tests {
         take_session_close_print(
             &mut bars,
             Timeframe::MINUTE_30,
-            DataSource::Yahoo.market_grid("2222.SR"),
             &degenview_market_core::market::schedule::TADAWUL,
         );
         assert!(bars.is_empty());
