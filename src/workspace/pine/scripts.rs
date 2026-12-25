@@ -56,11 +56,11 @@ impl ChartWorkspace {
         });
     }
 
-    /// Lets `update` change each chart's scripts. Returns whether it changed any.
+    /// Lets `update` change each chart's scripts, those that wait included. Returns whether it changed any.
     fn update_scripts(&mut self, mut update: impl FnMut(&mut PineInstance) -> bool) -> bool {
         let mut changed = false;
         for chart in &mut self.charts {
-            changed |= chart.chart.update_pine_instances(&mut update);
+            changed |= chart.update_scripts(&mut update);
         }
         changed
     }

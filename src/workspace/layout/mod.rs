@@ -112,21 +112,21 @@ impl ChartWorkspace {
             configs: self
                 .charts
                 .iter()
-                .map(|chart| ChartConfig {
-                    id: chart.id,
-                    symbol: chart.symbol.clone(),
-                    source: chart.source,
-                    timeframe: chart.own_timeframe,
-                    scale_mode: chart.scale_mode,
-                    scale_inverted: chart.scale_inverted,
-                    session: chart.session,
-                    appearance: chart.chart.appearance(),
-                    card: chart.card,
-                    overlays: chart.overlays.clone(),
-                    studies: Some(ChartStudies::new(
-                        chart.indicators,
-                        chart.chart.pine_instances(),
-                    )),
+                .map(|chart| {
+                    let (indicators, scripts) = chart.studies();
+                    ChartConfig {
+                        id: chart.id,
+                        symbol: chart.symbol.clone(),
+                        source: chart.source,
+                        timeframe: chart.own_timeframe,
+                        scale_mode: chart.scale_mode,
+                        scale_inverted: chart.scale_inverted,
+                        session: chart.session,
+                        appearance: chart.chart.appearance(),
+                        card: chart.card,
+                        overlays: chart.overlays.clone(),
+                        studies: Some(ChartStudies::new(indicators, scripts)),
+                    }
                 })
                 .collect(),
             columns: self
