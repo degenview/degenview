@@ -3,15 +3,12 @@
 use crate::model::Tool;
 use crate::ui::ViewMove;
 use crate::ui::workspace::tool_sidebar::{self, ToolSidebarAction};
-use crate::workspace::{ChartWorkspace, WorkspaceAction};
+use crate::workspace::ChartWorkspace;
 use degenview_market_core::DataSource;
 use eframe::egui;
 
 impl ChartWorkspace {
-    pub(in crate::workspace) fn show_tool_rail(
-        &mut self,
-        ui: &mut egui::Ui,
-    ) -> Vec<WorkspaceAction> {
+    pub(in crate::workspace) fn show_tool_rail(&mut self, ui: &mut egui::Ui) {
         // The strip shows the remembered options, so they are read before it is drawn.
         let _ = self.drawing_templates();
         let (has_drawings, all_locked) = self.drawing_lock_state();
@@ -42,10 +39,8 @@ impl ChartWorkspace {
                 .charts
                 .iter()
                 .any(|chart| chart.is_market() && chart.source != DataSource::CoinMarketCap),
-            unseen_alerts: self.alerts.unseen(),
             favorites,
         };
-        let mut actions = Vec::new();
         for action in tool_sidebar::show(ui, &input) {
             match action {
                 ToolSidebarAction::Arm(tool) => self.arm_tool(tool),
@@ -69,12 +64,10 @@ impl ChartWorkspace {
                 ToolSidebarAction::TogglePaper => {
                     self.trade.toggle_panel();
                 }
-                ToolSidebarAction::OpenAlerts => actions.push(WorkspaceAction::OpenAlerts),
                 ToolSidebarAction::ToggleFavorite(item) => self.toggle_favorite(item),
             }
         }
         self.sync_drawing_prefs();
-        actions
     }
 
     /// Back to the crosshair after the drawing layer put the held tool down (a one-shot drawing was

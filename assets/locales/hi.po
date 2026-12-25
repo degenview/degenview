@@ -7914,7 +7914,7 @@ msgstr "छिपाएँ"
 msgid "Hide Drawer"
 msgstr "ड्रॉअर छिपाएँ"
 
-#: src/ui/workspace/toolbar.rs
+#: src/ui/workspace/side_rail.rs
 msgid "Hide Market Flow"
 msgstr "मार्केट फ़्लो छिपाएँ"
 
@@ -7974,7 +7974,7 @@ msgstr "पसंदीदा टूलबार छिपाएँ"
 msgid "Hide indicators legend"
 msgstr "इंडिकेटर लेजेंड छिपाएँ"
 
-#: src/ui/workspace/toolbar.rs
+#: src/ui/workspace/side_rail.rs
 msgid "Hide object tree ({shortcut})"
 msgstr "ऑब्जेक्ट ट्री छिपाएँ ({shortcut})"
 
@@ -15861,7 +15861,7 @@ msgstr "विवरण दिखाएँ"
 msgid "Show Drawer"
 msgstr "ड्रॉअर दिखाएँ"
 
-#: src/ui/workspace/toolbar.rs
+#: src/ui/workspace/side_rail.rs
 msgid "Show Market Flow"
 msgstr "मार्केट फ़्लो दिखाएँ"
 
@@ -15961,7 +15961,7 @@ msgstr "और दिखाएँ ({total} में से {loaded} दिख �
 msgid "Show more themes"
 msgstr "और थीम दिखाएँ"
 
-#: src/ui/workspace/toolbar.rs
+#: src/ui/workspace/side_rail.rs
 msgid "Show object tree ({shortcut})"
 msgstr "ऑब्जेक्ट ट्री दिखाएँ ({shortcut})"
 
@@ -20166,11 +20166,11 @@ msgstr "सभी देखें"
 msgid "View All Activity…"
 msgstr "सारी गतिविधि देखें…"
 
-#: src/ui/workspace/tool_sidebar.rs
+#: src/ui/workspace/side_rail.rs
 msgid "View Price Alerts"
 msgstr "कीमत अलर्ट देखें"
 
-#: src/ui/workspace/tool_sidebar.rs
+#: src/ui/workspace/side_rail.rs
 msgid "View Price Alerts, {count} new"
 msgid_plural "View Price Alerts, {count} new"
 msgstr[0] "कीमत अलर्ट देखें, {count} नया"

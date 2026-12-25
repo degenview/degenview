@@ -70,7 +70,7 @@ are on the market's price only, so a pane has none.
 | Duplicate chart | Adds a copy of the chart with its drawings, indicators, scripts and view. Alerts stay with the original. | `duplicate_chart`, `Chart::persisted` / `Chart::restored` |
 | Remove chart | Asks, then removes the chart. Only with another chart in the tab, whose header then has a ✕ for the same. | `confirm_chart_removal` |
 | Table view | Docks the bars and indicator values as a table under the charts. | `model::chart::table`, `ui::chart::table_view` |
-| Object tree | Docks the symbol, compared symbols, indicators, scripts, drawings and their groups as a list on the right (also the toolbar's layers button and Alt+O). | `model::chart::object_tree`, `ui::chart::object_tree` |
+| Object tree | Docks the symbol, compared symbols, indicators, scripts, drawings and their groups as a list on the right (also the [side rail](workspace-toolbar.md#side-rail)'s layers button and Alt+O). | `model::chart::object_tree`, `ui::chart::object_tree` |
 | Session statistics | Docks a panel on the right that counts how often something happened on the chart's days, with N and a 95% interval. See [Session statistics](session-stats.md). | `model::session_stats`, `ui::chart::session_stats_view` |
 | Chart template ▸ | Applies a preset or saved appearance template, saves the current look, manages templates, resets. | `ChartTemplateStore`, `ChartCard::apply_template`, the settings sheet's dialogs |
 | Remove *N* drawings | Asks, then removes the chart's drawings as one undo step. | `confirm_drawings_removal`, `apply_drawing_commands` |
@@ -148,7 +148,7 @@ price format, the compact volume, and the chart's UTC times. Only the rows on sc
 ## Object tree
 
 The symbol, the markets compared on the chart (in the legend's order), the built-in indicators and
-scripts, and the drawings (topmost first). It opens from the right-click menu, from the toolbar's
+scripts, and the drawings (topmost first). It opens from the right-click menu, from the side rail's
 layers button or with Alt+O, and follows the focused chart. A compared market has an eye and a
 trash; double-click or Settings… opens the Compare page; it has no lock. Everything goes through
 the paths the chart's own controls use, so drawing changes are undoable.

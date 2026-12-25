@@ -16,7 +16,7 @@ use crate::ui::kit::{self, MEDIUM, REGULAR, size};
 use crate::ui::theme;
 use crate::ui::window::chrome;
 use eframe::egui::{
-    self, Color32, Galley, Id, Painter, Rect, Response, Sense, Ui, Vec2, pos2, vec2,
+    self, Color32, Galley, Id, Painter, Pos2, Rect, Response, Sense, Ui, Vec2, pos2, vec2,
 };
 use std::sync::Arc;
 
@@ -24,6 +24,8 @@ use std::sync::Arc;
 mod tests;
 
 pub const HEIGHT: f32 = 44.0;
+/// The width of a column of buttons ([`show_column`]) down a window's side.
+pub const COLUMN_WIDTH: f32 = 41.0;
 /// A button's height.
 const BUTTON: f32 = 30.0;
 const RADIUS: f32 = 6.0;
@@ -76,6 +78,8 @@ pub struct Button<A, M> {
     pub active: bool,
     /// Work is going on behind it: the candle indicator runs where its icon is.
     pub busy: bool,
+    /// A count bubble on its corner (what is new behind it); none at zero.
+    pub badge: usize,
     /// The colour of its content while lit.
     pub tint: Option<Color32>,
     /// The label stays when the bar is too narrow for labels: it is what the button says.
@@ -108,6 +112,7 @@ impl<A, M> Button<A, M> {
             enabled: true,
             active: false,
             busy: false,
+            badge: 0,
             tint: None,
             keep_label: false,
             quiet: false,
@@ -149,6 +154,11 @@ impl<A, M> Button<A, M> {
 
     pub fn busy(mut self, busy: bool) -> Self {
         self.busy = busy;
+        self
+    }
+
+    pub fn badge(mut self, count: usize) -> Self {
+        self.badge = count;
         self
     }
 
@@ -639,5 +649,35 @@ fn paint_button<A, M>(ui: &mut Ui, measured: &Measured<A, M>, x: f32, y: f32) ->
             theme::text_secondary(),
         );
     }
+    if button.badge > 0 {
+        paint_badge(ui, rect.right_top() + vec2(-4.0, 5.0), button.badge);
+    }
     response
+}
+
+/// The red count bubble, centred on `at`.
+fn paint_badge(ui: &Ui, at: Pos2, count: usize) {
+    let text = if count > 99 {
+        "99+".to_owned()
+    } else {
+        count.to_string()
+    };
+    let galley = kit::digits(
+        ui,
+        &text,
+        10.0,
+        kit::SEMIBOLD,
+        Color32::WHITE,
+        f32::INFINITY,
+    );
+    let size = vec2((galley.size().x + 8.0).max(16.0), 16.0);
+    let bubble = Rect::from_center_size(at, size);
+    let painter = ui.painter();
+    painter.rect_filled(bubble.expand(1.5), 9.5, theme::chrome());
+    painter.rect_filled(bubble, 8.0, kit::RED);
+    painter.galley(
+        bubble.center() - galley.size() / 2.0,
+        galley,
+        Color32::WHITE,
+    );
 }

@@ -228,7 +228,8 @@ fn a_click_that_only_shuts_a_menu_keeps_the_selection() {
         window.workspace.selected_on(window.chart),
         Some(IndicatorKey::Script(id))
     );
-    window.click(PLOT);
+    // Empty plot: clear of the script's line.
+    window.click(PLOT + vec2(0.0, 150.0));
     assert_eq!(window.workspace.selected_on(window.chart), None);
 }
 

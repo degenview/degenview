@@ -7459,7 +7459,7 @@ msgstr "Ocultar"
 msgid "Hide Drawer"
 msgstr "Ocultar panel inferior"
 
-#: src/ui/workspace/toolbar.rs
+#: src/ui/workspace/side_rail.rs
 msgid "Hide Market Flow"
 msgstr "Ocultar flujo de mercado"
 
@@ -7515,7 +7515,7 @@ msgstr "Ocultar detalles, {caption}"
 msgid "Hide favorites toolbar"
 msgstr "Ocultar barra de favoritos"
 
-#: src/ui/workspace/toolbar.rs
+#: src/ui/workspace/side_rail.rs
 msgid "Hide object tree ({shortcut})"
 msgstr "Ocultar árbol de objetos ({shortcut})"
 
@@ -14747,7 +14747,7 @@ msgstr "Mostrar detalles"
 msgid "Show Drawer"
 msgstr "Mostrar panel inferior"
 
-#: src/ui/workspace/toolbar.rs
+#: src/ui/workspace/side_rail.rs
 msgid "Show Market Flow"
 msgstr "Mostrar flujo de mercado"
 
@@ -14843,7 +14843,7 @@ msgstr "Mostrar más ({loaded} de {total} mostrados)"
 msgid "Show more themes"
 msgstr "Mostrar más temas"
 
-#: src/ui/workspace/toolbar.rs
+#: src/ui/workspace/side_rail.rs
 msgid "Show object tree ({shortcut})"
 msgstr "Mostrar árbol de objetos ({shortcut})"
 
@@ -18681,11 +18681,11 @@ msgstr "Ver todo"
 msgid "View All Activity…"
 msgstr "Ver toda la actividad…"
 
-#: src/ui/workspace/tool_sidebar.rs
+#: src/ui/workspace/side_rail.rs
 msgid "View Price Alerts"
 msgstr "Ver alertas de precio"
 
-#: src/ui/workspace/tool_sidebar.rs
+#: src/ui/workspace/side_rail.rs
 msgid "View Price Alerts, {count} new"
 msgid_plural "View Price Alerts, {count} new"
 msgstr[0] "Ver alertas de precio, {count} nueva"
