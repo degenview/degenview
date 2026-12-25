@@ -59,23 +59,22 @@ impl SampleCache {
         new
     }
 
-    /// The current reading of `perpetual`, asking `fetch` once the held one is old, and whether
-    /// it was just asked. `None` where the venue gives none: the history still draws.
+    /// The current reading of `perpetual`, asking `fetch` once the held one is old. `None` where the venue gives none: the history still draws.
     pub fn reading(
         &self,
         perpetual: &str,
         now_ms: i64,
         fetch: impl FnOnce() -> Result<Sample, ProviderError>,
-    ) -> Option<(Sample, bool)> {
+    ) -> Option<Sample> {
         let held = lock(&self.readings).get(perpetual).copied();
         if let Some((asked_ms, sample)) = held
             && now_ms - asked_ms < READ_AGAIN_MS
         {
-            return Some((sample, false));
+            return Some(sample);
         }
         let sample = fetch().ok()?;
         lock(&self.readings).insert(perpetual.to_owned(), (now_ms, sample));
-        Some((sample, true))
+        Some(sample)
     }
 
     /// The samples from `from_ms` to `to_ms`, asking `fetch` for what is not held. One series is

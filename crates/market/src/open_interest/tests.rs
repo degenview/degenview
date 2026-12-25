@@ -193,6 +193,21 @@ fn the_current_reading_moves_the_forming_candle_and_leaves_its_wick() {
     rig.http
         .on("fapi/v1/openInterest", &reading(NOON + 2 * MINUTE, "110"));
     assert_eq!(at(&venue, NOON + 2 * MINUTE), (100.0, 130.0, 110.0));
+    // However many readings, one row holds what those five minutes reached.
+    let series = seen_series(&kept_series(DataSource::Binance, "BTCUSDT.P_OI"));
+    let rows = venue
+        .archive()
+        .candles(&series, 0, NOON + HOUR, usize::MAX)
+        .expect("rows");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(
+        (rows[0].open, rows[0].high, rows[0].low),
+        (130.0, 130.0, 110.0)
+    );
+    // A new run keeps the wick.
+    rig.http.on("openInterestHist", &history);
+    let relaunched = crate::binance::Binance::new(&rig.context());
+    assert_eq!(at(&relaunched, NOON + 3 * MINUTE).1, 130.0);
 }
 
 #[test]

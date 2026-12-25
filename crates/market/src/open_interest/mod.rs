@@ -1,8 +1,9 @@
 //! A perpetual's open interest as a market of its own (`BTCUSDT.P_OI`), for the venues that keep
 //! its history: candles made from samples of it, a watchlist price, and the search that finds it.
 //! The venue only says how samples and the current reading are asked for ([`Samples`]); what was
-//! read is kept ([`SampleCache`]), and a chart's finest samples and readings are kept on this
-//! computer too, so that its candles are the same after a relaunch.
+//! read is kept ([`SampleCache`]). A chart's finest samples are kept on this computer too, and of
+//! its readings the range seen within each five minutes, so that its candles are the same after a
+//! relaunch.
 //!
 //! TradingView builds these candles from readings taken several times a minute, and the venues'
 //! histories hold one every five. So the recent candles are made from the five-minute history,
@@ -75,19 +76,12 @@ fn kept_series(source: DataSource, symbol: &str) -> Series {
 /// Stores those of `samples` this run has not stored yet. An archive that cannot be written
 /// leaves the chart as it is, with candles that may be narrower after a relaunch.
 fn keep(venue: &impl Samples, series: &Series, samples: &[Sample]) {
-    store(
-        venue,
-        series,
-        &venue.cache().unkept(&series.symbol, samples),
-    );
-}
-
-fn store(venue: &impl Samples, series: &Series, samples: &[Sample]) {
-    if samples.is_empty() {
+    let new = venue.cache().unkept(&series.symbol, samples);
+    if new.is_empty() {
         return;
     }
     let step = series.length.nominal_ms();
-    let candles: Vec<Kline> = samples
+    let candles: Vec<Kline> = new
         .iter()
         .map(|sample| Kline {
             open_time: sample.time_ms,
@@ -100,6 +94,41 @@ fn store(venue: &impl Samples, series: &Series, samples: &[Sample]) {
         })
         .collect();
     let _ = venue.archive().store(series, &candles, None);
+}
+
+/// What the readings of each five minutes reached: one candle for all of them, however often the
+/// venue is asked.
+fn seen_series(kept: &Series) -> Series {
+    Series {
+        symbol: format!("{}#seen", kept.symbol),
+        ..kept.clone()
+    }
+}
+
+/// Widens the kept candle of `reading`'s five minutes to take it in.
+fn note(venue: &impl Samples, series: &Series, reading: Sample) {
+    let step = series.length.nominal_ms();
+    let open_time = reading.time_ms - reading.time_ms.rem_euclid(step);
+    let value = reading.value;
+    let _ = venue.archive().merge(series, open_time, &mut |held, _| {
+        let mut seen = held.cloned().unwrap_or(Kline {
+            open_time,
+            close_time: open_time + step - 1,
+            open: value,
+            high: value,
+            low: value,
+            close: value,
+            volume: 0.0,
+        });
+        seen.high = seen.high.max(value);
+        seen.low = seen.low.min(value);
+        seen.close = value;
+        // The same reading again writes nothing.
+        let unchanged = held.is_some_and(|held| {
+            (held.high, held.low, held.close) == (seen.high, seen.low, seen.close)
+        });
+        (!unchanged).then_some(seen)
+    });
 }
 
 /// The samples kept from `from_ms` to `to_ms`, both included.
@@ -242,21 +271,53 @@ pub(crate) fn candles(
         samples.extend(fine);
     }
     // A venue that answered nothing is not asked what the contract holds now.
-    if to == now_ms
-        && !samples.is_empty()
-        && let Some((reading, new)) = venue
-            .cache()
-            .reading(perpetual, now_ms, || venue.reading(perpetual))
-    {
-        if new {
-            store(venue, &series, &[reading]);
-        }
-        samples.push(reading);
+    let seen_series = seen_series(&series);
+    let reading = (to == now_ms && !samples.is_empty())
+        .then(|| {
+            venue
+                .cache()
+                .reading(perpetual, now_ms, || venue.reading(perpetual))
+        })
+        .flatten();
+    if let Some(reading) = reading {
+        note(venue, &seen_series, reading);
     }
+    let seen = venue
+        .archive()
+        .candles(
+            &seen_series,
+            from - from.rem_euclid(Timeframe::MINUTE_5.nominal_ms()),
+            to + 1,
+            usize::MAX,
+        )
+        .unwrap_or_default();
     samples.extend(kept(venue, &series, (from, to)));
     samples.sort_by_key(|sample| sample.time_ms);
     samples.dedup_by_key(|sample| sample.time_ms);
+    // Until the venue publishes the sample that opens a bar, its first reading does.
+    let unopened: Vec<Sample> = seen
+        .iter()
+        .filter(|bar| {
+            samples
+                .binary_search_by_key(&bar.open_time, |sample| sample.time_ms)
+                .is_err()
+        })
+        .map(|bar| Sample {
+            time_ms: bar.open_time,
+            value: bar.open,
+        })
+        .collect();
+    samples.extend(unopened);
+    samples.extend(reading);
+    samples.sort_by_key(|sample| sample.time_ms);
     let mut candles = candles_of(&samples, base);
+    for bar in &seen {
+        let open_time = bar.open_time - bar.open_time.rem_euclid(step);
+        if let Ok(at) = candles.binary_search_by_key(&open_time, |candle| candle.open_time) {
+            candles[at].high = candles[at].high.max(bar.high);
+            candles[at].low = candles[at].low.min(bar.low);
+        }
+    }
     candles.retain(|candle| candle.open_time >= start_ms && candle.open_time < end_ms);
     if candles.len() > requested {
         candles.drain(..candles.len() - requested);
@@ -287,7 +348,7 @@ pub(crate) fn quotes(venue: &impl Samples, now_ms: i64, requests: &[QuoteRequest
         ) {
             Ok(mut samples) => match quote_of({
                 if !samples.is_empty()
-                    && let Some((reading, _)) = venue
+                    && let Some(reading) = venue
                         .cache()
                         .reading(perpetual, now_ms, || venue.reading(perpetual))
                     && samples
