@@ -895,7 +895,14 @@ fn run_one(
             }
             let lowered: LoweredProgram = lower(checked.program);
             let metadata = lowered.indicator.clone();
-            let host = MqlHost::new(&config, &request, cancellation, Arc::default());
+            let mut other_timeframes = OtherTimeframes::new(&config);
+            other_timeframes.refresh();
+            let host = MqlHost::new(
+                &config,
+                &request,
+                cancellation,
+                Arc::clone(&other_timeframes.bars),
+            );
             let mut interp = Box::new(Interpreter::new_owned(
                 lowered,
                 Box::new(host),
@@ -930,7 +937,6 @@ fn run_one(
                     },
                 );
             }
-            let other_timeframes = OtherTimeframes::new(&config);
             let ready = ReadyEngine {
                 interp,
                 config,
