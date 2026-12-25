@@ -529,6 +529,9 @@ impl eframe::App for DegenViewApp {
 
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         crate::ui::theme::sync(ctx);
+        // Before the menus and MCP write: a save made from what is in memory would undo what sync
+        // stored meanwhile.
+        self.tick_sync(ctx);
         self.process_commands(ctx);
         crate::graphics::apply_surface(frame, self.graphics_prefs);
         self.sync_viewports(ctx);
@@ -549,12 +552,14 @@ impl eframe::App for DegenViewApp {
         // Runs once per frame (not in `ui`, which also fires for the root viewport).
         self.migrate_pine_alerts();
         self.tick_mcp(ctx);
+        // The next change from another Mac may be applied before the next frame, so sync has to know
+        // what MCP left unsaved.
+        self.tell_sync_of_scripts();
         crate::ingest::follow(&self.store);
         self.updates.tick(ctx);
         if self.setup.poll() {
             self.tabs.repaint_windows(ctx);
         }
-        self.tick_sync(ctx);
         // After MCP and sync, whose saves it carries in this same frame.
         self.tick_saved_scripts(ctx);
         self.tick_themes();
