@@ -90,11 +90,13 @@ impl Ibkr {
                 _ => Some(before.map_or(end, |before| before.min(end))),
             };
             let id = product.month_id(segment.listed.month);
-            let mut page = self.month_since(&id, base, limit - candles.len(), ask_before, from)?;
+            let (mut page, whole) =
+                self.month_since(&id, base, limit - candles.len(), ask_before, from)?;
             empty = if page.is_empty() { empty + 1 } else { 0 };
             page.append(&mut candles);
             candles = page;
-            if candles.len() >= limit || empty >= EMPTY_MONTHS {
+            // The month before must not follow one that was not read back to its take-over.
+            if !whole || candles.len() >= limit || empty >= EMPTY_MONTHS {
                 break;
             }
         }
@@ -111,7 +113,7 @@ impl Ibkr {
         limit: usize,
         before: Option<i64>,
         from: i64,
-    ) -> Result<Vec<Kline>, ProviderError> {
+    ) -> Result<(Vec<Kline>, bool), ProviderError> {
         let mut before = before;
         let mut candles: Vec<Kline> = Vec::new();
         for _ in 0..MOST_PARTS {
@@ -123,11 +125,11 @@ impl Ibkr {
             part.append(&mut candles);
             candles = part;
             if done {
-                break;
+                return Ok((candles, true));
             }
             before = oldest;
         }
-        Ok(candles)
+        Ok((candles, false))
     }
 
     /// Up to `limit` bars of one contract month. An expired one is asked from where it stopped:

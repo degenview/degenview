@@ -10,15 +10,16 @@
 
 use super::Ibkr;
 use super::wire::{self, provider_error};
-use crate::candles::normalize;
+use crate::candles::{market_plan, normalize};
 use crate::error::{ErrorKind, ProviderError};
 use crate::kline_endpoint::{self, KlineEndpoint};
 use crate::paging::{HistoryStart, Paging};
 use crate::ports::gateway::{Bar, BarsRequest, Stamp};
 use crate::venue::candles::{CandleRequest, CandleSource};
 use degenview_market_core::lock::lock;
+use degenview_market_core::market::bucket::FoldPlan;
 use degenview_market_core::market::cme::{self, Term};
-use degenview_market_core::{DataSource, Kline, Timeframe};
+use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
 use std::time::Duration;
 
 const DAY_MS: i64 = 86_400_000;
@@ -28,8 +29,15 @@ const HELD_FOR: i64 = 600_000;
 /// The most answers of past futures bars held.
 const HELD_ANSWERS: usize = 64;
 
-/// A request for futures bars before a moment: ticker, bar length, moment and count.
-pub(super) type PastBars = (String, Timeframe, i64, usize);
+/// A request for futures bars before a moment: ticker, bar length and moment.
+pub(super) type PastBars = (String, Timeframe, i64);
+
+/// What the program answered to one, when, and for how many bars it was asked.
+pub(super) struct Held {
+    asked: i64,
+    count: usize,
+    candles: Vec<Kline>,
+}
 
 const PAGING: Paging = Paging {
     // A page of the shortest bars is five sessions: one request, a second or less on this computer.
@@ -43,6 +51,11 @@ const PAGING: Paging = Paging {
 impl KlineEndpoint for Ibkr {
     const SOURCE: DataSource = DataSource::Ibkr;
     const PAGING: Paging = PAGING;
+
+    /// A future keeps its exchange's hours, not the New York session of a share.
+    fn plan(&self, symbol: &VenueSymbol, timeframe: Timeframe) -> Result<FoldPlan, ProviderError> {
+        market_plan(symbol, timeframe)
+    }
 
     fn page(
         &self,
@@ -72,15 +85,20 @@ impl Ibkr {
     ) -> Result<Vec<Kline>, ProviderError> {
         // A front month is cut from months that are over, asked again on every refresh: the
         // program refuses the same request twice in a short while.
+        // A held answer serves a shorter ask too: the program counts its duration in whole days,
+        // so two counts can be one request to it. A month's day bars end at a UTC midnight that
+        // can still be hours ahead when the month after it has begun.
         let now = self.clock.now_ms();
         let past = before
-            .filter(|before| cme::parse(ticker).is_some() && *before <= now)
-            .map(|before| (ticker.to_owned(), base, before, limit));
+            .filter(|before| cme::parse(ticker).is_some() && *before <= now + DAY_MS)
+            .map(|before| (ticker.to_owned(), base, before));
         if let Some(key) = &past
-            && let Some((asked, held)) = lock(&self.past).get(key)
-            && now - asked < HELD_FOR
+            && let Some(held) = lock(&self.past).get(key)
+            && now - held.asked < HELD_FOR
+            && held.count >= limit
         {
-            return Ok(held.clone());
+            let skip = held.candles.len().saturating_sub(limit);
+            return Ok(held.candles[skip..].to_vec());
         }
         let request = BarsRequest {
             ticker,
@@ -91,7 +109,7 @@ impl Ibkr {
         let bars = match self.gateway.bars(&request) {
             Ok(bars) => bars,
             // Nothing before what was held: the start of the history, not a failure.
-            Err(error) if before.is_some() && is_no_data(&error) => return Ok(Vec::new()),
+            Err(error) if before.is_some() && is_no_data(&error) => Vec::new(),
             Err(error) => return Err(provider_error(error)),
         };
         let mut candles = normalize(
@@ -103,12 +121,17 @@ impl Ibkr {
             candles.retain(|candle| candle.open_time < before);
         }
         candles.drain(..candles.len().saturating_sub(limit));
-        if let Some(key) = past.filter(|_| !candles.is_empty()) {
+        if let Some(key) = past {
             let mut held = lock(&self.past);
             if held.len() >= HELD_ANSWERS {
                 held.clear();
             }
-            held.insert(key, (now, candles.clone()));
+            let answer = Held {
+                asked: now,
+                count: limit,
+                candles: candles.clone(),
+            };
+            held.insert(key, answer);
         }
         Ok(candles)
     }

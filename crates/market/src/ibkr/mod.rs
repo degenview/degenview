@@ -28,7 +28,7 @@ use super::venue::info::{Caching, VenueInfo};
 use super::venue::options::OptionChains;
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
-use degenview_market_core::{DataSource, Kline};
+use degenview_market_core::DataSource;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -36,8 +36,8 @@ use std::time::Duration;
 pub struct Ibkr {
     gateway: Arc<dyn Gateway>,
     clock: Arc<dyn Clock>,
-    /// Futures bars that are over, as they were answered, and when.
-    past: Mutex<HashMap<klines::PastBars, (i64, Vec<Kline>)>>,
+    /// Futures bars before a moment, as they were answered.
+    past: Mutex<HashMap<klines::PastBars, klines::Held>>,
 }
 
 impl Ibkr {

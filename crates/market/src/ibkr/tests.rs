@@ -511,7 +511,7 @@ fn a_front_month_is_cut_from_the_months_that_were_in_front() {
     // December's own bars from before it took over are not the front month's.
     rig.gateway
         .answer_bars(day_bars(&[roll - 1, roll, roll + 1]))
-        .answer_bars(day_bars(&[roll - 2, roll - 1]));
+        .answer_bars(day_bars(&[roll - 4, roll - 1]));
     let candles = venue(&rig)
         .fetch_candles(&CandleRequest::latest(&symbol("ES1!"), Timeframe::DAY_1, 4))
         .unwrap();
@@ -520,7 +520,7 @@ fn a_front_month_is_cut_from_the_months_that_were_in_front() {
             .iter()
             .map(|candle| candle.open_time / DAY_MS)
             .collect::<Vec<_>>(),
-        [roll - 2, roll - 1, roll, roll + 1]
+        [roll - 4, roll - 1, roll, roll + 1]
     );
     let asked: Vec<(String, Option<i64>)> = rig
         .gateway
@@ -650,4 +650,40 @@ fn a_thin_month_is_read_back_to_where_it_took_over() {
             ("ESZ2026".to_owned(), Some((roll + 2) * DAY_MS)),
         ]
     );
+}
+
+#[test]
+fn a_past_answer_of_nothing_is_not_asked_again() {
+    let rig = Rig::new();
+    es_months(&rig);
+    let venue = venue(&rig);
+    rig.gateway.fail_bars(Error::Refused {
+        code: 162,
+        message: "HMDS query returned no data".to_owned(),
+    });
+    // The second ask wants fewer bars, which the program may count as the same request.
+    for limit in [5, 4] {
+        let candles = venue
+            .page("ESU2026", Timeframe::DAY_1, limit, Some(Rig::NOON))
+            .unwrap();
+        assert!(candles.is_empty());
+    }
+    assert_eq!(bar_requests(&rig).len(), 1);
+}
+
+#[test]
+fn a_futures_night_is_part_of_its_intraday_chart() {
+    let rig = Rig::new();
+    es_months(&rig);
+    // 03:00 New York on Friday 2026-11-13, hours before a share opens.
+    let night = OPEN - 390 * MINUTE;
+    rig.gateway.answer_bars(minute_bars(night, 1, 3));
+    let candles = venue(&rig)
+        .fetch_candles(&CandleRequest::latest(
+            &symbol("ESZ2026"),
+            Timeframe::MINUTE_1,
+            3,
+        ))
+        .unwrap();
+    assert_eq!(candles.len(), 3);
 }

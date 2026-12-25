@@ -115,7 +115,7 @@ pub(super) fn prices(gateway: &TwsGateway, tickers: &[&str]) -> Result<Vec<Price
                 Some(Err(_)) | None => break,
             }
         }
-        let now_ms = now_ms();
+        let now_ms = (gateway.patience.now_ms)();
         // The close the program streams is the one of the session before; with no trade yet it is
         // the only price there is, and then it is no "close before" either.
         if let Some(price) = last.or(close) {

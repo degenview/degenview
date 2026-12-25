@@ -648,8 +648,9 @@ const fn future(
     }
 }
 
-/// E-mini S&P 500 quarters around the tests' day, and silver beside the micro that shares its
-/// symbol.
+/// E-mini S&P 500 quarters around the tests' day, silver beside the micro that shares its
+/// symbol, and a monthly (oil), a delivered (gold), a grain (corn) and a small-priced (yen)
+/// product.
 const FUTURES: &[Stock] = &[
     future(500_001, "ES", "CME", "202609", "20260918", 50.0, 6_000.0),
     future(500_002, "ES", "CME", "202612", "20261218", 50.0, 6_050.0),
@@ -657,6 +658,61 @@ const FUTURES: &[Stock] = &[
     future(500_004, "ES", "CME", "202706", "20270618", 50.0, 6_150.0),
     future(500_005, "SI", "COMEX", "202703", "20270329", 5_000.0, 30.0),
     future(500_006, "SI", "COMEX", "202703", "20270329", 1_000.0, 30.0),
+    future(500_007, "CL", "NYMEX", "202607", "20260622", 1_000.0, 70.0),
+    future(500_008, "CL", "NYMEX", "202608", "20260721", 1_000.0, 70.0),
+    future(500_009, "CL", "NYMEX", "202609", "20260820", 1_000.0, 70.0),
+    future(500_010, "CL", "NYMEX", "202610", "20260922", 1_000.0, 70.0),
+    future(500_011, "CL", "NYMEX", "202611", "20261020", 1_000.0, 70.0),
+    future(500_012, "CL", "NYMEX", "202612", "20261120", 1_000.0, 70.0),
+    future(500_013, "CL", "NYMEX", "202701", "20261221", 1_000.0, 70.0),
+    future(500_014, "CL", "NYMEX", "202702", "20270120", 1_000.0, 70.0),
+    future(500_015, "CL", "NYMEX", "202703", "20270222", 1_000.0, 70.0),
+    future(500_016, "CL", "NYMEX", "202704", "20270322", 1_000.0, 70.0),
+    future(500_017, "GC", "COMEX", "202608", "20260827", 100.0, 2_600.0),
+    future(500_018, "GC", "COMEX", "202610", "20261028", 100.0, 2_600.0),
+    future(500_019, "GC", "COMEX", "202612", "20261229", 100.0, 2_600.0),
+    future(500_020, "GC", "COMEX", "202702", "20270224", 100.0, 2_600.0),
+    future(500_021, "GC", "COMEX", "202704", "20270428", 100.0, 2_600.0),
+    future(500_022, "ZC", "CBOT", "202609", "20260914", 5_000.0, 450.0),
+    future(500_023, "ZC", "CBOT", "202612", "20261214", 5_000.0, 450.0),
+    future(500_024, "ZC", "CBOT", "202703", "20270312", 5_000.0, 450.0),
+    future(500_025, "ZC", "CBOT", "202705", "20270514", 5_000.0, 450.0),
+    future(
+        500_026,
+        "JPY",
+        "CME",
+        "202609",
+        "20260914",
+        12_500_000.0,
+        0.0064,
+    ),
+    future(
+        500_027,
+        "JPY",
+        "CME",
+        "202612",
+        "20261214",
+        12_500_000.0,
+        0.0064,
+    ),
+    future(
+        500_028,
+        "JPY",
+        "CME",
+        "202703",
+        "20270315",
+        12_500_000.0,
+        0.0064,
+    ),
+    future(
+        500_029,
+        "JPY",
+        "CME",
+        "202706",
+        "20270614",
+        12_500_000.0,
+        0.0064,
+    ),
 ];
 
 fn price_at(base: f64, secs: f64) -> f64 {
@@ -664,7 +720,13 @@ fn price_at(base: f64, secs: f64) -> f64 {
         + 0.03 * (secs / (86_400.0 * 6.3)).sin()
         + 0.004 * (secs / 5400.0).sin()
         + 0.001 * (secs / 300.0).sin();
-    (base * wave * 100.0).round() / 100.0
+    round(base, base * wave)
+}
+
+/// `value` to the places a market priced around `base` is quoted in.
+fn round(base: f64, value: f64) -> f64 {
+    let places = if base < 1.0 { 10_000_000.0 } else { 100.0 };
+    (value * places).round() / places
 }
 
 /// One minute of trading: open, high, low, close, volume in shares.
@@ -685,8 +747,8 @@ fn minute(stock: &Stock, start: i64, now: i64) -> Candle {
     let close = price_at(stock.base, end as f64);
     let m = start / MINUTE;
     let reach = stock.base * 0.0004 * ((m % 7) + 1) as f64;
-    let high = ((open.max(close) + reach) * 100.0).round() / 100.0;
-    let low = ((open.min(close) - reach) * 100.0).round() / 100.0;
+    let high = round(stock.base, open.max(close) + reach);
+    let low = round(stock.base, open.min(close) - reach);
     let share = (end - start) as f64 / MINUTE as f64;
     Candle {
         start,
@@ -757,10 +819,20 @@ fn parse_bar_size(text: &str) -> Option<i64> {
     })
 }
 
+fn is_grain(stock: &Stock) -> bool {
+    stock.sec_type == "FUT" && stock.primary == "CBOT"
+}
+
 /// When `stock`'s session of `day` opens and closes: a future's runs from 18:00 the evening
 /// before to 17:00.
 fn hours_of(stock: &Stock, day: i64) -> (i64, i64) {
-    if stock.sec_type == "FUT" {
+    if is_grain(stock) {
+        // 20:00 the evening before to 14:20, with a break `history` leaves out.
+        (
+            open_of(day) - 13 * 3600 - 1800,
+            open_of(day) + 4 * 3600 + 3000,
+        )
+    } else if stock.sec_type == "FUT" {
         (
             open_of(day) - 15 * 3600 - 1800,
             open_of(day) + 7 * 3600 + 1800,
@@ -815,7 +887,9 @@ fn history(
         while start < close && start < end {
             let complete = start + size <= end.min(now);
             let current = end >= now && start <= now;
-            if complete || current {
+            // Grains rest from 08:45 to 09:30.
+            let resting = is_grain(stock) && (open_of(day) - 2700..open_of(day)).contains(&start);
+            if (complete || current) && !resting {
                 if let Window::Seconds(n) = window
                     && start < end - n
                 {

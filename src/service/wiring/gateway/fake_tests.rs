@@ -632,7 +632,9 @@ fn a_silent_request_that_cannot_be_replaced_keeps_its_bars() {
 
 #[test]
 fn futures_months_are_listed_expired_ones_among_them_and_charted_by_their_contract() {
-    let (_fake, gateway) = rig();
+    let (_fake, mut gateway) = rig();
+    // Whether a price is of a shut market is asked of the clock, not of the day the test runs.
+    gateway.patience.now_ms = || MIDSESSION * 1000;
     let mut months: Vec<(u16, u8)> = gateway
         .futures("ES")
         .expect("months")
