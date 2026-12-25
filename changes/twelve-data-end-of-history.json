@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 3,
+    "text": {
+      "en": "Scrolling back to the first candle of a Twelve Data market no longer reports it as an unknown market.",
+      "de": "Wer bei einem Markt von Twelve Data bis zur ersten Kerze zurückscrollt, bekommt nicht mehr gemeldet, der Markt sei unbekannt.",
+      "es": "Al retroceder hasta la primera vela de un mercado de Twelve Data, ya no aparece como mercado desconocido.",
+      "pl": "Przewinięcie do pierwszej świecy rynku Twelve Data nie zgłasza już, że rynek jest nieznany.",
+      "ru": "Прокрутка до первой свечи рынка Twelve Data больше не сообщает, что рынок неизвестен.",
+      "zh": "向左滚动到 Twelve Data 市场的第一根 K 线时，不再提示该市场未知。",
+      "zh-Hant": "向左捲動到 Twelve Data 市場的第一根 K 線時，不再提示該市場未知。",
+      "hi": "Twelve Data के किसी मार्केट की पहली कैंडल तक पीछे स्क्रॉल करने पर अब उसे अज्ञात मार्केट नहीं बताया जाता।"
+    }
+  }
+]

@@ -726,7 +726,7 @@ impl DataSource {
     }
 
     /// The markets a formula is made of; none for any other market.
-    pub(crate) fn legs(self, symbol: &str) -> Vec<InstrumentId> {
+    pub fn legs(self, symbol: &str) -> Vec<InstrumentId> {
         if self != Self::Formula {
             return Vec::new();
         }

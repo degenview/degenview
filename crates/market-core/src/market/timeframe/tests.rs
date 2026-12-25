@@ -351,3 +351,21 @@ fn the_shortest_candle_of_a_timeframe_bounds_how_many_open_in_a_span() {
         assert!(timeframe.shortest_ms() <= timeframe.nominal_ms());
     }
 }
+
+#[test]
+fn the_longest_candle_of_a_timeframe_bounds_when_one_that_opened_is_closed() {
+    const DAY: i64 = 86_400_000;
+    const HOUR: i64 = 3_600_000;
+    assert_eq!(
+        Timeframe::HOUR_1.longest_ms(),
+        Timeframe::HOUR_1.nominal_ms()
+    );
+    // A day with a daylight-saving change has 25 hours.
+    assert_eq!(Timeframe::DAY_1.longest_ms(), DAY + HOUR);
+    assert_eq!(Timeframe::MONTH_1.longest_ms(), 31 * DAY);
+    assert_eq!(Timeframe::MONTH_3.longest_ms(), 92 * DAY);
+    assert_eq!(Timeframe::YEAR_1.longest_ms(), 366 * DAY);
+    for timeframe in Timeframe::PRESETS {
+        assert!(timeframe.longest_ms() >= timeframe.nominal_ms());
+    }
+}

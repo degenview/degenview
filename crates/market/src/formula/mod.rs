@@ -28,7 +28,7 @@ use super::ports::context::MarketContext;
 use super::ports::legs::Legs;
 use super::venue::Venue;
 use super::venue::candles::{CandleRequest, CandleSource, Candles, Span};
-use super::venue::info::{Caching, VenueInfo};
+use super::venue::info::{Caching, OlderPages, VenueInfo};
 use super::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use super::venue::search::{Found, SymbolSearch};
 use crate::error::{ErrorKind, ProviderError};
@@ -401,6 +401,7 @@ static INFO: VenueInfo = VenueInfo {
     id: DataSource::Formula,
     // Held, so a chart's refresh asks each leg for its last few candles and not its history.
     caching: Caching::Always(Duration::ZERO),
+    older_pages: OlderPages::Reuse,
     pace: None,
 };
 

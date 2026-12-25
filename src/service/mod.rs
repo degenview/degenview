@@ -320,8 +320,10 @@ pub fn fetch_klines_live(
     limit: u32,
 ) -> Result<LiveCandles, ProviderError> {
     chart_series::fetch(symbol, timeframe, limit, || {
+        let asked = std::time::Instant::now();
         let candles = fetch_candles(&CandleRequest::latest(symbol, timeframe, limit as usize))?;
-        let age = cache::age(symbol, timeframe).unwrap_or_default();
+        // A series that is not held was answered by this request.
+        let age = cache::age(symbol, timeframe).unwrap_or_else(|| asked.elapsed());
         let bars = symbol
             .plan(timeframe)
             .filter(|plan| {

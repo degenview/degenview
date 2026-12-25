@@ -29,7 +29,7 @@ use super::venue::candles::Candles;
 use super::venue::depth::DepthSource;
 use super::venue::exchange::ExchangeVenue;
 use super::venue::flows::{LiquidationStream, TakerFlowStream};
-use super::venue::info::{Caching, VenueInfo};
+use super::venue::info::{Caching, OlderPages, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use super::venue::streams::{CandleStream, QuoteStream};
@@ -91,6 +91,7 @@ pub const KEEPALIVE: Keepalive = Keepalive::Text {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Bybit,
     caching: Caching::WhenFolded,
+    older_pages: OlderPages::Reuse,
     pace: None,
 };
 

@@ -24,7 +24,7 @@ use super::venue::candles::Candles;
 use super::venue::depth::DepthSource;
 use super::venue::exchange::ExchangeVenue;
 use super::venue::flows::{LiquidationStream, TakerFlowStream};
-use super::venue::info::{Caching, VenueInfo};
+use super::venue::info::{Caching, OlderPages, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::{Found, SymbolSearch, TraditionalListings};
 use super::venue::streams::CandleStream;
@@ -131,6 +131,7 @@ impl SymbolSearch for Binance {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Binance,
     caching: Caching::WhenFolded,
+    older_pages: OlderPages::Reuse,
     // The workers' lane; each request says its own host and weight.
     pace: Some(Pace::Binance {
         futures: false,

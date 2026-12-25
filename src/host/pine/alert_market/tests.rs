@@ -39,7 +39,8 @@ impl Backend for Fake {
         Ok(vec![candle(0, 3.0)].into())
     }
 
-    fn page(&self, _: &MarketKey, end: i64) -> Result<Vec<Kline>, ProviderError> {
+    fn page(&self, _: &MarketKey, end: i64, room: usize) -> Result<Vec<Kline>, ProviderError> {
+        assert!((history::PAGE..=history::SCRIPT_DEPTH).contains(&room));
         lock(&self.pages).push(end);
         let count = history::PAGE as i64;
         Ok((-count..0)
