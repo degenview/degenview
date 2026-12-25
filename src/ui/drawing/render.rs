@@ -155,6 +155,7 @@ pub struct ArrowReadout {
 }
 
 impl ArrowReadout {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         start_price: f64,
         end_price: f64,
@@ -226,30 +227,30 @@ impl ArrowReadout {
         if !shape.is_empty() {
             lines.push(shape.join(" · "));
         }
-        if stats.annualized {
-            if let Some(v) = self.annualized_return {
-                lines.push(format!("{} {:.2}%", tr!("Annualized"), v * 100.0));
-            }
+        if stats.annualized
+            && let Some(v) = self.annualized_return
+        {
+            lines.push(format!("{} {:.2}%", tr!("Annualized"), v * 100.0));
         }
-        if stats.max_drawdown {
-            if let Some(v) = self.max_drawdown {
-                lines.push(format!("{} {:.2}%", tr!("Max Drawdown"), v * 100.0));
-            }
+        if stats.max_drawdown
+            && let Some(v) = self.max_drawdown
+        {
+            lines.push(format!("{} {:.2}%", tr!("Max Drawdown"), v * 100.0));
         }
-        if stats.sharpe {
-            if let Some(v) = self.sharpe {
-                lines.push(format!("{} {:.2}", tr!("Sharpe"), v));
-            }
+        if stats.sharpe
+            && let Some(v) = self.sharpe
+        {
+            lines.push(format!("{} {:.2}", tr!("Sharpe"), v));
         }
-        if stats.calmar {
-            if let Some(v) = self.calmar {
-                lines.push(format!("{} {:.2}", tr!("Calmar"), v));
-            }
+        if stats.calmar
+            && let Some(v) = self.calmar
+        {
+            lines.push(format!("{} {:.2}", tr!("Calmar"), v));
         }
-        if stats.volatility {
-            if let Some(v) = self.volatility {
-                lines.push(format!("{} {:.2}%", tr!("Volatility"), v * 100.0));
-            }
+        if stats.volatility
+            && let Some(v) = self.volatility
+        {
+            lines.push(format!("{} {:.2}%", tr!("Volatility"), v * 100.0));
         }
         lines
     }
