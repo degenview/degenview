@@ -117,7 +117,7 @@ footprint.vah:id
 footprint.val:id
 hline:price,title,color,linestyle,linewidth,editable,display
 hour:time,timezone
-indicator:title,shorttitle,overlay,format,precision,scale,max_bars_back,timeframe,timeframe_gaps,explicit_plot_zorder,max_lines_count,max_labels_count,max_boxes_count,calc_bars_count,max_polylines_count,dynamic_requests,behind_chart
+indicator:title,shorttitle,overlay,format,precision,scale,max_bars_back,timeframe,timeframe_gaps,explicit_plot_zorder,max_lines_count,max_labels_count,max_boxes_count,calc_bars_count,max_polylines_count,dynamic_requests,behind_chart|symbol
 input:defval,title,tooltip,inline,group,display,active|defval,title,inline,group,tooltip,display,active
 input.bool:defval,title,tooltip,inline,group,confirm,display,active
 input.color:defval,title,tooltip,inline,group,confirm,display,active
@@ -315,7 +315,7 @@ str.tonumber:string
 str.tostring:value|value,format
 str.trim:source
 str.upper:source
-strategy:title,shorttitle,overlay,format,precision,scale,pyramiding,calc_on_order_fills,calc_on_every_tick,max_bars_back,backtest_fill_limits_assumption,default_qty_type,default_qty_value,initial_capital,currency,slippage,commission_type,commission_value,process_orders_on_close,close_entries_rule,margin_long,margin_short,explicit_plot_zorder,max_lines_count,max_labels_count,max_boxes_count,calc_bars_count,risk_free_rate,use_bar_magnifier,fill_orders_on_standard_ohlc,max_polylines_count,dynamic_requests,behind_chart,calc_on_every_history_tick
+strategy:title,shorttitle,overlay,format,precision,scale,pyramiding,calc_on_order_fills,calc_on_every_tick,max_bars_back,backtest_fill_limits_assumption,default_qty_type,default_qty_value,initial_capital,currency,slippage,commission_type,commission_value,process_orders_on_close,close_entries_rule,margin_long,margin_short,explicit_plot_zorder,max_lines_count,max_labels_count,max_boxes_count,calc_bars_count,risk_free_rate,use_bar_magnifier,fill_orders_on_standard_ohlc,max_polylines_count,dynamic_requests,behind_chart,calc_on_every_history_tick|alert_message
 strategy.cancel:id
 strategy.cancel_all:
 strategy.close:id,comment,qty,qty_percent,alert_message,immediately,disable_alert

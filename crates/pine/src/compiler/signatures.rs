@@ -634,14 +634,16 @@ pub fn parameters(name: &str) -> Option<Vec<&'static str>> {
     (!collection.is_empty()).then(|| collection.to_vec())
 }
 
-/// The names a function's other forms take beyond the list above: `label.new()` also takes a
-/// `chart.point`, `timestamp()` a date string.
+/// The names a function takes beyond the list above: those of its other forms (`label.new()` also
+/// takes a `chart.point`, `timestamp()` a date string) and those TradingView's compiler accepts
+/// though its reference does not list them.
 const OTHER_FORMS: &[(&str, &str)] = &[
     ("box.new", "top_left, bottom_right"),
     (
         "fill",
         "hline1, hline2, top_value, bottom_value, top_color, bottom_color",
     ),
+    ("indicator", "symbol"),
     ("input.float", "options"),
     ("input.int", "options"),
     ("label.new", "point"),
@@ -649,6 +651,7 @@ const OTHER_FORMS: &[(&str, &str)] = &[
     ("log.error", "message"),
     ("log.info", "message"),
     ("log.warning", "message"),
+    ("strategy", "alert_message"),
     ("ticker.kagi", "param, style"),
     ("time", "timezone"),
     ("time_close", "timezone"),
@@ -721,7 +724,8 @@ mod tests {
     use super::accepted;
 
     /// Each function's parameter lists as TradingView's v6 reference gives them (`a|b` for two
-    /// forms), checked against its compiler.
+    /// forms), checked against its compiler, which also takes `indicator(symbol)` and
+    /// `strategy(alert_message)`.
     const TRADINGVIEW: &str = include_str!("tradingview_parameters.txt");
 
     /// A variadic tail (`…`, `...`, `arg0`) names no parameter of its own.
