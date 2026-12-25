@@ -13,12 +13,18 @@ pub(super) const QUOTE_URL: &str = "https://query1.finance.yahoo.com/v7/finance/
 pub(super) const OPTIONS_URL: &str = "https://query1.finance.yahoo.com/v7/finance/options";
 
 /// The US exchanges of Yahoo's `exchange` codes: Nasdaq (`NMS` Global Select, `NGM` Global, `NCM`
-/// Capital), NYSE (`NYQ`), NYSE American (`ASE`), NYSE Arca (`PCX`) and Cboe BZX (`BTS`). Some of
-/// Yahoo's search servers write Nasdaq and NYSE as `NAS` and `NYSE` instead: the same search,
-/// repeated, answered `COST` with `NMS` and then `NAS` (measured 2026-12-07, about one answer in
-/// ten when four run at once).
-const US_EXCHANGES: [&str; 9] = [
+/// Capital), NYSE (`NYQ`), NYSE American (`ASE`), NYSE Arca (`PCX`) and Cboe BZX (`BTS`), plus
+/// OTC markets (`OQX` for OTCQX / foreign ADRs such as `BASFY`, `PNK` for Pink / OTCQB, `OID`
+/// for OTC international ADRs such as `NSRGY` and `DHLGY`, and `OTC` where Yahoo reports it
+/// generically) and the Texas Stock Exchange (`TEX`, e.g. `ET`). OTC has different hours and
+/// thinner quotes than the listed boards, but Yahoo serves the same daily/weekly/monthly bars
+/// that `yfinance` uses.
+/// Some of Yahoo's search servers write Nasdaq and NYSE as `NAS` and `NYSE` instead: the same
+/// search, repeated, answered `COST` with `NMS` and then `NAS` (measured 2026-12-07, about one
+/// answer in ten when four run at once).
+const US_EXCHANGES: [&str; 14] = [
     "NMS", "NGM", "NCM", "NAS", "NYQ", "NYSE", "ASE", "PCX", "BTS",
+    "OQX", "PNK", "OID", "OTC", "TEX",
 ];
 
 /// Whether the market Yahoo describes as `symbol`'s is one this venue charts: one of the indices
@@ -74,6 +80,8 @@ pub(super) fn exchange_name(code: &str) -> &'static str {
         "NMS" | "NGM" | "NCM" | "NAS" => "NASDAQ",
         "NYQ" | "NYSE" => "NYSE",
         "ASE" | "PCX" => "AMEX",
+        "OQX" | "PNK" | "OID" | "OTC" => "OTC",
+        "TEX" => "TXSE",
         _ => "BATS",
     }
 }
@@ -170,6 +178,19 @@ mod tests {
             assert_eq!(exchange_name(code), name);
         }
         assert!(!is_us_stock(Some("MEX"), Some("EQUITY"), Some("USD")));
+    }
+
+    #[test]
+    fn otc_adr_exchanges_are_charted_as_us_stocks_named_otc() {
+        for code in ["OQX", "PNK", "OID", "OTC"] {
+            assert!(is_us_stock(Some(code), Some("EQUITY"), Some("USD")), "{code}");
+            assert!(is_charted("BASFY", Some(code), Some("EQUITY"), Some("USD")));
+            assert_eq!(exchange_name(code), "OTC");
+        }
+        assert!(is_us_stock(Some("TEX"), Some("EQUITY"), Some("USD")));
+        assert!(is_charted("ET", Some("TEX"), Some("EQUITY"), Some("USD")));
+        assert_eq!(exchange_name("TEX"), "TXSE");
+        assert!(!is_us_stock(Some("OQX"), Some("EQUITY"), Some("EUR")));
     }
 
     #[test]
