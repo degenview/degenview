@@ -382,6 +382,19 @@ fn no_element(name: &str, range: SourceRange) -> Diagnostic {
     )
 }
 
+/// The writes TradingView ignores on a `na` array, where every read stops the script.
+const IGNORED_ON_NA: [&str; 9] = [
+    "array.push",
+    "array.unshift",
+    "array.insert",
+    "array.set",
+    "array.clear",
+    "array.reverse",
+    "array.sort",
+    "array.fill",
+    "array.concat",
+];
+
 /// Runs one `array.*` call. `all_arguments` is every evaluated argument in order (for
 /// `array.from`).
 pub fn call(
@@ -392,6 +405,10 @@ pub fn call(
     mintick: f64,
     range: SourceRange,
 ) -> Result<RuntimeValue, Diagnostic> {
+    let id = bound.get("id").or_else(|| bound.get("id1"));
+    if IGNORED_ON_NA.contains(&name) && matches!(id, None | Some(RuntimeValue::Na)) {
+        return Ok(RuntimeValue::Void);
+    }
     if name.starts_with("array.new_") {
         let size = bound
             .get("size")
@@ -430,6 +447,7 @@ pub fn call(
         id,
         size: span.len,
         past_parent: name == "array.copy" && state.arrays.starts_past_parent(id),
+        overhang: state.arrays.overhang(id),
         sliced: state.arrays.depth(id) > 0,
         bound,
         mintick,
@@ -468,6 +486,8 @@ struct Context<'a> {
     /// Whether it is a slice that begins after its parent ends. Asked before a query lends the
     /// elements out.
     past_parent: bool,
+    /// Where a slice's stored end points when its parent has shrunk under it (`Table::overhang`).
+    overhang: Option<(usize, usize)>,
     /// Whether it is a slice, asked before the elements are lent out.
     sliced: bool,
     bound: &'a Bound,
@@ -601,9 +621,28 @@ impl Context<'_> {
                 }
             }
             "array.concat" => {
-                let added = self.require_array(state, self.bound.get("id2"))?;
-                let end = state.arrays.end(id);
-                state.arrays.insert_at(id, end, added).map_err(refused)?;
+                let mut added = self.require_array(state, self.bound.get("id2"))?;
+                let Some(&RuntimeValue::Ref(_, other)) = self.bound.get("id2") else {
+                    return Ok(None);
+                };
+                let root = |id| state.arrays.span(id).map(|span| span.root);
+                if root(id) != root(other) {
+                    let end = state.arrays.end(id);
+                    state.arrays.insert_at(id, end, added).map_err(refused)?;
+                } else {
+                    // Both look at the same elements: TradingView reads each one as it gets to
+                    // it, with those already added in place.
+                    let count = added.len();
+                    for at in 0..count {
+                        let Some(item) = state.arrays.items(other).and_then(|items| items.get(at))
+                        else {
+                            break;
+                        };
+                        added = vec![item.clone()];
+                        let end = state.arrays.end(id);
+                        state.arrays.insert_at(id, end, added).map_err(refused)?;
+                    }
+                }
                 return Ok(Some(RuntimeValue::Ref(RefKind::Array, id)));
             }
             _ => return Ok(None),
@@ -624,6 +663,16 @@ impl Context<'_> {
                 new_array(state, indices)
             }
             "array.first" | "array.last" => {
+                if let ("array.last", Some((index, size)), false) =
+                    (self.name, self.overhang, items.is_empty())
+                {
+                    return Err(out_of_bounds(
+                        self.name,
+                        &index.to_string(),
+                        size,
+                        self.range,
+                    ));
+                }
                 let end = if self.name == "array.first" {
                     items.first()
                 } else {
@@ -678,7 +727,7 @@ impl Context<'_> {
                     .bound
                     .get("separator")
                     .and_then(RuntimeValue::text_value)
-                    .unwrap_or(",");
+                    .unwrap_or("");
                 RuntimeValue::String(
                     items
                         .iter()
@@ -1330,10 +1379,7 @@ mod tests {
         );
         assert_eq!(f.ok("array.indexof", &[a.clone(), s("x")]), Int(2));
         assert_eq!(f.ok("array.indexof", &[a.clone(), s("y")]), Int(-1));
-        assert_eq!(
-            f.ok("array.join", std::slice::from_ref(&a)),
-            s("5,2.5,x,NaN")
-        );
+        assert_eq!(f.ok("array.join", std::slice::from_ref(&a)), s("52.5xNaN"));
         assert_eq!(
             f.ok("array.join", &[a.clone(), s(" | ")]),
             s("5 | 2.5 | x | NaN")
