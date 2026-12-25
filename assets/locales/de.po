@@ -12105,6 +12105,10 @@ msgid "Popular"
 msgstr "Beliebt"
 
 #: src/ui/portfolio/asset_picker.rs
+msgid "Popular US stocks and ETFs"
+msgstr "Beliebte US-Aktien und ETFs"
+
+#: src/ui/portfolio/asset_picker.rs
 msgid "Popular US stocks and ETFs · free IEX feed"
 msgstr "Beliebte US-Aktien und ETFs · kostenloser IEX-Feed"
 

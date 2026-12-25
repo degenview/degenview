@@ -14355,6 +14355,10 @@ msgid "Popular"
 msgstr "Popularne"
 
 #: src/ui/portfolio/asset_picker.rs
+msgid "Popular US stocks and ETFs"
+msgstr "Popularne amerykańskie akcje i ETF-y"
+
+#: src/ui/portfolio/asset_picker.rs
 msgid "Popular US stocks and ETFs · free IEX feed"
 msgstr "Popularne amerykańskie akcje i ETF-y · darmowy kanał IEX"
 

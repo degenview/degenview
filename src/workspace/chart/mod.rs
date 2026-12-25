@@ -98,6 +98,9 @@ pub(super) struct Chart {
     data_version: crate::service::custom::changes::Version,
     /// The `restated` of the version `candles` were read at.
     candles_restated: u64,
+    /// The feed the candles held came from. Another one (an Alpaca account's plan changed) is
+    /// another series, which the older candles are no part of.
+    candles_feed: Option<&'static str>,
     pub(super) inbox: Option<Receiver<Result<Fetched, ProviderError>>>,
     /// What is known of the history behind the oldest candle, and the request for it, if any.
     pub(super) older: OlderHistory,
@@ -251,6 +254,7 @@ impl Chart {
             last_fetch: Instant::now(),
             data_version: Default::default(),
             candles_restated: 0,
+            candles_feed: None,
             inbox: None,
             older: OlderHistory::default(),
             older_inbox: None,
@@ -931,7 +935,16 @@ impl Chart {
                         self.source.opening_candles(CANDLE_LIMIT),
                     ) as usize,
                 );
-                let rewritten = self.data_version.restated != self.candles_restated;
+                let feed = self.source.chart_feed_label(
+                    self.symbol.as_str(),
+                    timeframe,
+                    self.shown_session,
+                );
+                let rewritten = self.data_version.restated != self.candles_restated
+                    || self
+                        .candles_feed
+                        .replace(feed)
+                        .is_some_and(|held| held != feed);
                 let refreshed =
                     market::history::refreshed(self.source, &self.candles, fresh, rewritten);
                 if refreshed.restarted || rewritten {
@@ -1268,6 +1281,17 @@ mod tests {
             .unwrap();
         chart.inbox = Some(receiver);
         chart.receive_fetch(Timeframe::HOUR_1);
+    }
+
+    #[test]
+    fn candles_of_another_feed_keep_nothing_of_the_one_held() {
+        let mut chart = Chart::blank(1, "AAPL", DataSource::Alpaca);
+        refresh(&mut chart, vec![candle(10, 1.0), candle(20, 2.0)]);
+        refresh(&mut chart, vec![candle(20, 2.0)]);
+        assert_eq!(chart.candles.len(), 2, "one feed's refresh keeps the older");
+        chart.candles_feed = Some("another feed");
+        refresh(&mut chart, vec![candle(20, 2.0)]);
+        assert_eq!(chart.candles.len(), 1);
     }
 
     /// A refresh asked for before the live stream broke can be answered after it, with candles

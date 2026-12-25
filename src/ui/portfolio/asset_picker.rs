@@ -16,6 +16,7 @@ use crate::ui::theme;
 use degenview_market::error::ProviderError;
 use degenview_market::venue::search::SearchResult;
 use degenview_market_core::DataSource;
+use degenview_market_core::market::feed::AlpacaPlan;
 use degenview_market_core::market::well_known;
 use eframe::egui::{self, Color32, Id, Rect, Stroke, Ui, pos2, vec2};
 use std::sync::Arc;
@@ -543,11 +544,12 @@ fn idle(ui: &mut Ui, state: &mut AssetPickerState, outcome: &mut Option<AssetPic
                 PickerTab::Stocks => {
                     let items = well_known::STOCKS
                         .map(|stock| Chip::Logo(stock.ticker, DataSource::Alpaca));
-                    if let Some(index) = suggestions::suggestion_grid(
-                        ui,
-                        tr!("Popular US stocks and ETFs · free IEX feed"),
-                        &items,
-                    ) {
+                    let title = if AlpacaPlan::current().is_paid() {
+                        tr!("Popular US stocks and ETFs")
+                    } else {
+                        tr!("Popular US stocks and ETFs · free IEX feed")
+                    };
+                    if let Some(index) = suggestions::suggestion_grid(ui, title, &items) {
                         search = Some(well_known::STOCKS[index].ticker);
                     }
                 }

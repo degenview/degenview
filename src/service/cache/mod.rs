@@ -1,4 +1,4 @@
-//! Candles held in memory by `(source, symbol, session, timeframe)`, in front of the slow providers.
+//! Candles held in memory by `(source, symbol, session, timeframe, feed)`, in front of the slow providers.
 //!
 //! A refresh is not a download: a held series is brought up to date by asking for its last few
 //! candles only (`TAIL_LIMIT`), which turns Coinbase's weekly fold (a dozen paged requests) and
@@ -69,7 +69,10 @@ fn held() -> &'static Mutex<Held> {
 fn key(symbol: &VenueSymbol, timeframe: Timeframe) -> String {
     let source = symbol.source();
     let id = source.id_key(symbol.as_str());
-    format!("{source:?}:{id}:{:?}:{timeframe}", symbol.session())
+    // The feed too: an Alpaca account whose plan changes must not have one feed's end patched
+    // onto another's history.
+    let feed = source.chart_feed_label(symbol.as_str(), timeframe, symbol.session());
+    format!("{source:?}:{id}:{:?}:{timeframe}:{feed}", symbol.session())
 }
 
 /// The newest `limit` candles of `candles`.

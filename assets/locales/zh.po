@@ -12062,6 +12062,10 @@ msgid "Popular"
 msgstr "热门"
 
 #: src/ui/portfolio/asset_picker.rs
+msgid "Popular US stocks and ETFs"
+msgstr "热门美股和 ETF"
+
+#: src/ui/portfolio/asset_picker.rs
 msgid "Popular US stocks and ETFs · free IEX feed"
 msgstr "热门美股和 ETF · 免费 IEX 行情"
 

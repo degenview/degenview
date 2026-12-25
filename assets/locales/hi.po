@@ -12958,6 +12958,10 @@ msgid "Popular"
 msgstr "लोकप्रिय"
 
 #: src/ui/portfolio/asset_picker.rs
+msgid "Popular US stocks and ETFs"
+msgstr "लोकप्रिय US स्टॉक और ETF"
+
+#: src/ui/portfolio/asset_picker.rs
 msgid "Popular US stocks and ETFs · free IEX feed"
 msgstr "लोकप्रिय US स्टॉक और ETF · मुफ़्त IEX फ़ीड"
 
