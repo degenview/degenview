@@ -12183,10 +12183,8 @@ msgid "No data arrived. The server's last message: {message}"
 msgstr "Brak danych. Ostatnia wiadomość serwera: {message}"
 
 #: src/service/provider_message.rs
-msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
-msgstr ""
-"Nie ma dostępnych danych dla {symbol} w bezpłatnym {feed} źródle danych "
-"Alpaca."
+msgid "No data is available for {symbol} on Alpaca's {feed} feed."
+msgstr "Nie ma dostępnych danych dla {symbol} w źródle danych {feed} od Alpaca."
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No data series yet"
@@ -19797,6 +19795,10 @@ msgstr "Mnożnik musi być liczbą inną niż zero."
 #: src/ui/workspace/layout_prompts.rs
 msgid "The name is also the tab title."
 msgstr "Nazwa jest również tytułem zakładki."
+
+#: src/ui/chart/session_menu.rs
+msgid "Intraday bars of this session may be 15 minutes late."
+msgstr "Świece śróddzienne tej sesji mogą być opóźnione o 15 minut."
 
 #: src/ui/chart/session_menu.rs
 msgid "The night is Blue Ocean's, one overnight venue."

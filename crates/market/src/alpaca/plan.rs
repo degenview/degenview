@@ -12,7 +12,7 @@ use degenview_market_core::DataSource;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::feed::{AlpacaFeed, AlpacaPlan};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 /// How long an answer about the plan stands.
 const HOLD_MS: i64 = 60 * 60_000;
@@ -25,6 +25,8 @@ pub(super) struct Held {
     asked: Mutex<Option<Asked>>,
     /// The answer, for what must not wait on a request (the socket's thread).
     paid: AtomicBool,
+    /// The login stamp `paid` was found under: another login is another account.
+    paid_stamp: AtomicU64,
 }
 
 struct Asked {
@@ -69,13 +71,17 @@ impl Alpaca {
         plan
     }
 
-    /// The plan as last found out, without asking.
+    /// The plan as last found out, without asking. A login saved or removed since is another
+    /// account: the answer is taken back, from the labels too.
     pub(super) fn known_plan(&self) -> AlpacaPlan {
-        if self.plan.paid.load(Ordering::Relaxed) {
-            AlpacaPlan::AlgoTraderPlus
-        } else {
-            AlpacaPlan::Basic
+        if !self.plan.paid.load(Ordering::Relaxed) {
+            return AlpacaPlan::Basic;
         }
+        if self.plan.paid_stamp.load(Ordering::Relaxed) != self.credentials.alpaca_login_stamp() {
+            self.publish_plan(AlpacaPlan::Basic);
+            return AlpacaPlan::Basic;
+        }
+        AlpacaPlan::AlgoTraderPlus
     }
 
     /// Drops the answer held: a SIP request was refused as outside the plan, so the next request
@@ -85,6 +91,9 @@ impl Alpaca {
     }
 
     fn publish_plan(&self, plan: AlpacaPlan) {
+        self.plan
+            .paid_stamp
+            .store(self.credentials.alpaca_login_stamp(), Ordering::Relaxed);
         self.plan.paid.store(plan.is_paid(), Ordering::Relaxed);
         plan.publish();
     }
@@ -93,6 +102,9 @@ impl Alpaca {
     /// whose other tests read it.
     #[cfg(test)]
     pub(super) fn assume_plan(&self, plan: AlpacaPlan) {
+        self.plan
+            .paid_stamp
+            .store(self.credentials.alpaca_login_stamp(), Ordering::Relaxed);
         self.plan.paid.store(plan.is_paid(), Ordering::Relaxed);
         *lock(&self.plan.asked) = Some(Asked {
             login: None,
@@ -151,6 +163,24 @@ mod tests {
         assert_eq!(session.url, "wss://stream.data.alpaca.markets/v2/sip");
         assert_ne!(alpaca.login_stamp(), before, "the socket is opened again");
         assert_eq!(alpaca.symbol_allowance(), None);
+    }
+
+    #[test]
+    fn a_paid_plan_ends_with_the_login_it_was_found_for() {
+        for change in [
+            |rig: &Rig| rig.credentials.save_alpaca("other", "secret"),
+            |rig: &Rig| rig.credentials.forget_alpaca(),
+        ] {
+            let rig = Rig::new();
+            let alpaca = unasked(&rig);
+            alpaca.assume_plan(AlpacaPlan::AlgoTraderPlus);
+            assert_eq!(alpaca.symbol_allowance(), None);
+
+            change(&rig);
+            let (session, _) = alpaca.open(&[]);
+            assert_eq!(session.url, "wss://stream.data.alpaca.markets/v2/iex");
+            assert_eq!(alpaca.symbol_allowance(), Some(30));
+        }
     }
 
     #[test]

@@ -10263,8 +10263,8 @@ msgid "No data arrived. The server's last message: {message}"
 msgstr "没有收到数据。服务器的最后一条消息：{message}"
 
 #: src/service/provider_message.rs
-msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
-msgstr "Alpaca 免费的 {feed} 数据源中没有 {symbol} 的数据。"
+msgid "No data is available for {symbol} on Alpaca's {feed} feed."
+msgstr "Alpaca 的 {feed} 数据源中没有 {symbol} 的数据。"
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No data series yet"
@@ -24282,6 +24282,10 @@ msgstr "成交量"
 msgctxt "symbol picker tab"
 msgid "Options"
 msgstr "期权"
+
+#: src/ui/chart/session_menu.rs
+msgid "Intraday bars of this session may be 15 minutes late."
+msgstr "本时段的日内 K 线可能延迟 15 分钟。"
 
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr "夜间数据来自夜盘交易场所 Blue Ocean。"

@@ -121,9 +121,9 @@ pub fn fetch(
     fetch_keyed(symbol.source(), key, limit, policy, fetch)
 }
 
-/// [`fetch`] with the series' name asked for before and after `fetch`: a request may be the one
-/// that finds out which feed serves it (Alpaca's plan), so what it brought is held under the name
-/// it has afterwards, and never patched onto a series of another feed.
+/// [`fetch`] with the series' name asked for before and after `fetch`: which feed serves it
+/// (Alpaca's plan) can be found out, or change, while a request is out. What such a request
+/// brought may be either feed's, so it is given to the caller and held under neither.
 fn fetch_keyed(
     source: degenview_market_core::DataSource,
     key_now: impl Fn() -> String,
@@ -182,7 +182,10 @@ fn fetch_keyed(
         }
     }
     let candles = fetch(limit)?;
-    Ok(store(&key_now(), limit, candles, limit))
+    if key_now() != key {
+        return Ok(newest(&candles, limit));
+    }
+    Ok(store(&key, limit, candles, limit))
 }
 
 /// How long ago the provider answered the series held: what a request served from it is as old as.
@@ -294,7 +297,7 @@ mod tests {
     }
 
     #[test]
-    fn a_series_whose_feed_changes_during_a_request_is_held_under_the_new_one() {
+    fn a_series_whose_feed_changes_during_a_request_is_not_held() {
         let feed = std::cell::Cell::new("iex");
         let key = || format!("feed-change-test:{}", feed.get());
         let asked = Mutex::new(Vec::new());
@@ -306,12 +309,13 @@ mod tests {
             })
             .unwrap()
         };
-        // The first request finds the feed out: what it brought is that feed's.
+        // The first request finds the feed out, so the second asks for the whole series again.
+        ask(10, "sip");
         ask(10, "sip");
         ask(10, "sip");
         // The feed changes while the tail is fetched: nothing is patched, all is asked again.
         ask(10, "iex");
-        assert_eq!(*asked.lock().unwrap(), [10, TAIL_LIMIT, TAIL_LIMIT, 10]);
+        assert_eq!(*asked.lock().unwrap(), [10, 10, TAIL_LIMIT, TAIL_LIMIT, 10]);
     }
 
     #[test]

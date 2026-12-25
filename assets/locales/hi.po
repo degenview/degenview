@@ -10997,8 +10997,8 @@ msgid "No data arrived. The server's last message: {message}"
 msgstr "कोई डेटा नहीं आया। सर्वर का आखिरी संदेश: {message}"
 
 #: src/service/provider_message.rs
-msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
-msgstr "Alpaca के मुफ़्त {feed} फ़ीड पर {symbol} का कोई डेटा उपलब्ध नहीं है।"
+msgid "No data is available for {symbol} on Alpaca's {feed} feed."
+msgstr "Alpaca के {feed} फ़ीड पर {symbol} का कोई डेटा उपलब्ध नहीं है।"
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No data series yet"
@@ -24597,6 +24597,10 @@ msgstr "वॉल्यूम"
 msgctxt "symbol picker tab"
 msgid "Options"
 msgstr "ऑप्शन"
+
+#: src/ui/chart/session_menu.rs
+msgid "Intraday bars of this session may be 15 minutes late."
+msgstr "इस सेशन की इंट्राडे बार 15 मिनट देर से आ सकती हैं।"
 
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr "रात का डेटा Blue Ocean का है, जो रात का एक ट्रेडिंग वेन्यू है।"

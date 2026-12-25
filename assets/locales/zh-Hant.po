@@ -11545,8 +11545,8 @@ msgid "No data arrived. The server's last message: {message}"
 msgstr "沒有收到資料。伺服器的最後一則訊息：{message}"
 
 #: src/service/provider_message.rs
-msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
-msgstr "Alpaca 免費的 {feed} 資料來源中沒有 {symbol} 的資料。"
+msgid "No data is available for {symbol} on Alpaca's {feed} feed."
+msgstr "Alpaca 的 {feed} 資料來源中沒有 {symbol} 的資料。"
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No data series yet"
@@ -18752,6 +18752,10 @@ msgstr "乘數必須是非零數字。"
 #: src/ui/workspace/layout_prompts.rs
 msgid "The name is also the tab title."
 msgstr "名稱同時也是分頁標題。"
+
+#: src/ui/chart/session_menu.rs
+msgid "Intraday bars of this session may be 15 minutes late."
+msgstr "本時段的日內 K 線可能延遲 15 分鐘。"
 
 #: src/ui/chart/session_menu.rs
 msgid "The night is Blue Ocean's, one overnight venue."

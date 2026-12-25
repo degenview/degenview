@@ -10958,8 +10958,8 @@ msgid "No data arrived. The server's last message: {message}"
 msgstr "Данные не пришли. Последнее сообщение сервера: {message}"
 
 #: src/service/provider_message.rs
-msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
-msgstr "Нет данных по {symbol} в бесплатной ленте {feed} от Alpaca."
+msgid "No data is available for {symbol} on Alpaca's {feed} feed."
+msgstr "Нет данных по {symbol} в ленте {feed} от Alpaca."
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No data series yet"
@@ -26180,6 +26180,10 @@ msgstr "Объём"
 msgctxt "symbol picker tab"
 msgid "Options"
 msgstr "Опционы"
+
+#: src/ui/chart/session_menu.rs
+msgid "Intraday bars of this session may be 15 minutes late."
+msgstr "Внутридневные свечи этой сессии могут приходить с задержкой 15 минут."
 
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr "Ночь — данные Blue Ocean, одной из ночных площадок."

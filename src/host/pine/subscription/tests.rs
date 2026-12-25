@@ -367,6 +367,16 @@ fn distinct_inputs_markets_or_construction_keep_separate_controllers() {
 }
 
 #[test]
+fn a_run_built_for_another_bar_delay_is_built_again() {
+    let (_, mut host) = setup(&[row(1, "//@version=6\nindicator(\"S\")")]);
+    update(&mut host, &market(), NOW);
+    host.running[0].key.delay = Some(std::time::Duration::from_secs(900));
+    update(&mut host, &market(), NOW);
+    assert_eq!(host.running.len(), 1);
+    assert_eq!(host.running[0].key.delay, None);
+}
+
+#[test]
 fn legacy_rows_wait_for_review_unless_one_chart_verifies_the_old_attachment() {
     let mut legacy = row(1, CALL);
     legacy.snapshot = None;

@@ -95,6 +95,12 @@ impl SessionButton {
         match (source, session) {
             (DataSource::Alpaca, SessionMode::Hours24) => {
                 lines.push(tr!("The night is Blue Ocean's, one overnight venue.").to_owned());
+                // Blue Ocean is taken as late on every plan; the free plan's line says so above.
+                if AlpacaPlan::current().is_paid() {
+                    lines.push(
+                        tr!("Intraday bars of this session may be 15 minutes late.").to_owned(),
+                    );
+                }
             }
             (DataSource::Alpaca, SessionMode::Hours23) => {
                 lines.push(tr!("The night is the exchanges' own trading.").to_owned());
