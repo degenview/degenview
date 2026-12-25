@@ -6,8 +6,7 @@ use super::{CryptoCap, index_of, rest, windows};
 use crate::error::ProviderError;
 use crate::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use degenview_market_core::exchange::Market;
-use degenview_market_core::market::crypto_cap::CryptoCap as Index;
-use degenview_market_core::market::crypto_cap::Reading;
+use degenview_market_core::market::crypto_cap::{CryptoCap as Index, Needs, Reading};
 use degenview_market_core::market::quote::SourceQuote;
 
 const DAY_MS: i64 = 86_400_000;
@@ -37,31 +36,29 @@ impl QuoteSource for CryptoCap {
             complete: true,
             ..Outcome::default()
         };
-        // Tether's history is asked for once, and only when a dominance of it is.
-        let mut tethered = None;
+        // A coin's history is asked for once a round, and only when an index of it is.
+        let mut completed: Vec<(Needs, Result<Vec<Reading>, ProviderError>)> = Vec::new();
         for request in requests {
             let id = request.symbol.as_str().to_owned();
             let Ok(index) = index_of(&request.symbol) else {
                 outcome.rejected.insert(id);
                 continue;
             };
-            let found = if index.needs_tether() {
-                let held = tethered
-                    .get_or_insert_with(|| self.with_tether_of(index, from, now, readings.clone()));
-                match held {
-                    Ok(held) => self
-                        .counted(&composition, held)
-                        .map(|counted| quote(&counted, index))?,
-                    Err(error) => {
-                        outcome.failed.push((vec![id], error.clone()));
-                        continue;
+            let needs = index.needs();
+            let held = if let Some((_, held)) = completed.iter().find(|(had, _)| *had == needs) {
+                held
+            } else {
+                let held = self.completed(index, &composition, from, now, readings.clone());
+                completed.push((needs, held));
+                &completed[completed.len() - 1].1
+            };
+            match held {
+                Ok(held) => {
+                    if let Some(found) = quote(&self.counted(&composition, held)?, index) {
+                        outcome.quotes.insert(id, found);
                     }
                 }
-            } else {
-                quote(&self.counted(&composition, &readings)?, index)
-            };
-            if let Some(found) = found {
-                outcome.quotes.insert(id, found);
+                Err(error) => outcome.failed.push((vec![id], error.clone())),
             }
         }
         Ok(outcome.into())

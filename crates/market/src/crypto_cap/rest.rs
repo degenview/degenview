@@ -5,7 +5,7 @@ use super::{PACE, parse};
 use crate::error::ProviderError;
 use crate::ports::http::{Http, Request, Retry};
 use degenview_market_core::DataSource;
-use degenview_market_core::market::crypto_cap::{Reading, TetherCap};
+use degenview_market_core::market::crypto_cap::{CoinCap, Reading};
 
 const URL: &str = "https://api.coinmarketcap.com/data-api/v3/global-metrics/quotes/historical";
 
@@ -17,15 +17,15 @@ pub(super) fn url(interval: Interval, window: &Window) -> String {
     )
 }
 
-/// Tether's own history, which the same website serves by the coin's id (825) priced in dollars
-/// (2781). It has hourly and daily points; asked for five minutes it answers an error.
-const TETHER_URL: &str =
-    "https://api.coinmarketcap.com/data-api/v3/cryptocurrency/historical?id=825&convertId=2781";
+/// One coin's own history, which the same website serves by the coin's id priced in dollars
+/// (2781). It has hourly and daily points; asked for five minutes it answers an error. A long
+/// range is thinned to some 730 points, so a window of 2,000 spacings has one every second one.
+const COIN_URL: &str = "https://api.coinmarketcap.com/data-api/v3/cryptocurrency/historical";
 
-pub(super) fn tether_url(interval: Interval, window: &Window) -> String {
+pub(super) fn coin_url(id: u64, interval: Interval, window: &Window) -> String {
     let (from, to) = window.query_seconds();
     format!(
-        "{TETHER_URL}&timeStart={from}&timeEnd={to}&interval={}",
+        "{COIN_URL}?id={id}&convertId=2781&timeStart={from}&timeEnd={to}&interval={}",
         interval.query()
     )
 }
@@ -49,14 +49,15 @@ pub(super) fn fetch_window(
     parse::readings(&body)
 }
 
-/// Tether's market caps in `window`, on the same terms as [`fetch_window`]. `interval` is one
-/// Tether has points at ([`Interval::tether`]).
-pub(super) fn fetch_tether_window(
+/// One coin's market caps in `window`, on the same terms as [`fetch_window`]. `interval` is one
+/// coins have points at (an hour or a day).
+pub(super) fn fetch_coin_window(
     http: &dyn Http,
+    id: u64,
     interval: Interval,
     window: &Window,
-) -> Result<Vec<TetherCap>, ProviderError> {
-    let url = tether_url(interval, window);
+) -> Result<Vec<CoinCap>, ProviderError> {
+    let url = coin_url(id, interval, window);
     let body = http.fetch(
         DataSource::CryptoCap,
         &Request::get(&url)
@@ -64,7 +65,7 @@ pub(super) fn fetch_tether_window(
             .retry(Retry::Never)
             .paced(PACE),
     )?;
-    parse::tether_caps(&body)
+    parse::coin_caps(&body)
 }
 
 /// CoinMarketCap's listing of coins by market cap, which the website's own table is made of:
