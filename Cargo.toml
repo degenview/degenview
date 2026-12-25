@@ -54,6 +54,10 @@ zip = { version = "9.2.2", default-features = false, features = ["deflate-flate2
 # Linux self-update unpacks the release tarball in-process (`update::archive::extract_tar_gz_binary`).
 # No xattr support: nothing but the one binary is ever written.
 tar = { version = "0.4.46", default-features = false }
+# Checksums of downloads: the app's, and the market crate's of an exchange's history files.
+sha2 = "0.10.9"
+# The zlib behind `zip`, which leaves the choice to whoever builds with it.
+flate2 = "1"
 
 [package]
 name = "degenview"
@@ -127,13 +131,13 @@ egui_extras = { version = "0.37.0", features = ["file", "image", "svg", "gif", "
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 # Oversize sync payloads (a long paper-trading history) are deflated to fit one CloudKit record.
 # Already in the tree through the image crates.
-flate2 = "1"
+flate2.workspace = true
 # TradingView import: the app's HTTP cache holds brotli and zstd bodies beside gzip.
 brotli-decompressor = "~6.3.1"
 ruzstd = "0.9.1"
 serde.workspace = true
 serde_json.workspace = true
-sha2 = "0.10.9"
+sha2.workspace = true
 thiserror.workspace = true
 # Interface languages (`i18n`, docs/localization.md): gettext `.po` catalogs (a parser that follows gettext's grammar), the languages the
 # system is set to, CLDR locale fallback, and dates and lists written the way a language writes them. ICU4X

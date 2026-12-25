@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "Binance open interest charts no longer stop after 30 days: scroll back to see years of history.",
+      "de": "Open-Interest-Charts von Binance enden nicht mehr nach 30 Tagen: Beim Zurückscrollen erscheint die Historie mehrerer Jahre.",
+      "es": "Los gráficos de interés abierto de Binance ya no terminan a los 30 días: al desplazarte hacia atrás aparecen años de historial.",
+      "hi": "Binance के ओपन इंटरेस्ट चार्ट अब 30 दिन पर नहीं रुकते: पीछे स्क्रॉल करने पर कई साल का इतिहास दिखता है।",
+      "pl": "Wykresy otwartych pozycji z Binance nie kończą się już po 30 dniach: przewiń wstecz, aby zobaczyć lata historii.",
+      "ru": "Графики открытого интереса Binance больше не обрываются на 30 днях: прокрутите назад и увидите историю за несколько лет.",
+      "zh-Hant": "Binance 未平倉量圖表不再只有 30 天：往回捲動即可查看數年的歷史。",
+      "zh": "Binance 持仓量图表不再只有 30 天：向回滚动即可查看数年的历史。"
+    }
+  }
+]

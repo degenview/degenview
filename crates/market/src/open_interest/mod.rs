@@ -54,6 +54,23 @@ pub(crate) trait Samples {
     /// The open interest of `symbol`'s perpetual now, at the venue's time of reading it.
     fn reading(&self, perpetual: &str) -> Result<Sample, ProviderError>;
 
+    /// How far back [`Self::samples`] reaches, for a venue whose history forgets.
+    fn kept_from(&self, _now_ms: i64) -> Option<i64> {
+        None
+    }
+
+    /// What is older than that, from wherever else the venue has it: all of `from_ms` to `to_ms`,
+    /// or the newest stretch of it, ascending.
+    fn older(
+        &self,
+        _perpetual: &str,
+        _period: Timeframe,
+        _from_ms: i64,
+        _to_ms: i64,
+    ) -> Result<Vec<Sample>, ProviderError> {
+        Ok(Vec::new())
+    }
+
     fn cache(&self) -> &SampleCache;
 
     fn archive(&self) -> &dyn CandleArchive;
@@ -317,6 +334,15 @@ pub(crate) fn candles(
         keep(venue, &series, &fine);
         samples.extend(fine);
     }
+    // Only a page of the past reads it: opening a chart does not wait for it.
+    let forgotten = venue
+        .kept_from(now_ms)
+        .filter(|kept_from| from < *kept_from);
+    if let Some(kept_from) = forgotten
+        && matches!(span, Span::Between { .. })
+    {
+        samples.extend(venue.older(perpetual, period, from, to.min(kept_from - 1))?);
+    }
     // A venue that answered nothing is not asked what the contract holds now.
     let seen_series = seen_series(&series);
     let reading = (to == now_ms && !samples.is_empty())
@@ -369,7 +395,16 @@ pub(crate) fn candles(
     if candles.len() > requested {
         candles.drain(..candles.len() - requested);
     }
-    Ok(plan.shape(candles, requested, max))
+    let mut shaped = plan.shape(candles, requested, max);
+    // Where what was read starts inside a candle and there is more to read, the candle waits for
+    // the page that has all of it: the next page ends where this one starts.
+    if forgotten.is_some()
+        && let (Some(candle), Some(sample)) = (shaped.first(), samples.first())
+        && sample.time_ms > candle.open_time
+    {
+        shaped.remove(0);
+    }
+    Ok(shaped)
 }
 
 /// The watchlist price of each open interest series of `requests`: the current reading (the newest
