@@ -27399,6 +27399,154 @@ msgstr "提醒仍會觸發並記錄在這裡，但 Windows 不會顯示它們。
 msgid "Check for Updates…"
 msgstr "檢查更新…"
 
+msgid "Turn off iCloud Sync before restoring."
+msgstr "請先關閉 iCloud Sync，再進行還原。"
+
+msgid "App themes"
+msgstr "應用程式主題"
+
+msgid "{count} portfolio card points at a portfolio that is not on this computer. It will show All Portfolios."
+msgid_plural "{count} portfolio cards point at portfolios that are not on this computer. They will show All Portfolios."
+msgstr[0] "有 {count} 張投資組合卡片指向這部電腦上沒有的投資組合，將顯示全部投資組合。"
+
+msgid "Portable backup"
+msgstr "便攜備份"
+
+msgid "Working on the backup…"
+msgstr "正在處理備份…"
+
+msgid "Encrypted backup saved."
+msgstr "已儲存加密備份。"
+
+msgid "Transfer watchlists, layouts, tabs, drawings, Pine scripts and preferences between desktop installations in one encrypted file."
+msgstr "將自選清單、版面配置、分頁、繪圖、Pine 指令碼和偏好設定放在一個加密檔案中，在不同的桌面安裝之間傳輸。"
+
+msgid "Restoring replaces this installation’s portable settings and content, including collections that are empty in the backup."
+msgstr "還原會取代此安裝中的便攜設定和內容，包括備份中為空的集合。"
+
+msgid "Export backup…"
+msgstr "匯出備份…"
+
+msgid "Restore backup…"
+msgstr "還原備份…"
+
+msgid "Credentials, broker connections, webhook endpoints, permissions, proxy settings, iCloud Sync state, portfolios, paper accounts, orders, alerts, window positions and caches stay on this computer."
+msgstr "憑證、券商連線、Webhook 端點、權限、代理設定、iCloud 同步狀態、投資組合、模擬帳戶、委託單、快訊、視窗位置和快取會保留在這部電腦上。"
+
+msgid "Choose a unique passphrase with at least 16 characters. The passphrase cannot be recovered. Script source and drafts may contain private information."
+msgstr "請選擇至少 16 個字元的專用密碼短語。密碼短語無法找回。指令碼原始碼和草稿可能包含私人資訊。"
+
+msgid "Repeat passphrase"
+msgstr "再次輸入密碼短語"
+
+msgid "Choose where to save…"
+msgstr "選擇儲存位置…"
+
+msgid "Review backup"
+msgstr "檢查備份"
+
+msgid "Created {date} with DegenView {version}"
+msgstr "於 {date} 使用 DegenView {version} 建立"
+
+msgid "Open tabs"
+msgstr "開啟的分頁"
+
+msgid "Chart templates"
+msgstr "圖表範本"
+
+msgid "Drawing templates"
+msgstr "繪圖範本"
+
+msgid "Editor themes"
+msgstr "編輯器主題"
+
+msgid "Shared drawings"
+msgstr "共用繪圖"
+
+msgid "Chart drawings"
+msgstr "圖表繪圖"
+
+msgid "Script drafts"
+msgstr "指令碼草稿"
+
+msgid "Script revisions"
+msgstr "指令碼修訂紀錄"
+
+msgid "Collection"
+msgstr "集合"
+
+msgid "On this device"
+msgstr "在這部裝置上"
+
+msgid "In the backup"
+msgstr "在備份中"
+
+msgid "Provider credentials are missing for {providers}. Their markets will stay in place."
+msgstr "缺少 {providers} 的憑證。這些供應商的市場仍會保留。"
+
+msgid "DegenView will save an encrypted copy of the current settings before replacing them. Restore that file with the same passphrase to undo this change."
+msgstr "DegenView 會先儲存目前設定的加密副本，再進行取代。使用同一密碼短語還原該檔案即可復原這次變更。"
+
+msgid "Replace and restart"
+msgstr "取代並重新啟動"
+
+msgid "The passphrase is incorrect or the backup is damaged."
+msgstr "密碼短語錯誤或備份已損壞。"
+
+msgid "This backup was made with an unsupported format version."
+msgstr "此備份使用不支援的格式版本。"
+
+msgid "The backup exceeds the supported size limits."
+msgstr "備份超出支援的大小限制。"
+
+msgid "This file is not a DegenView backup."
+msgstr "此檔案不是 DegenView 備份。"
+
+msgid "The backup or profile contains incomplete or invalid data."
+msgstr "備份或設定檔包含不完整或無效的資料。"
+
+msgid "DegenView could not read or write the backup or profile. Check the file, permissions and available space."
+msgstr "DegenView 無法讀取或寫入備份或設定檔。請檢查檔案、權限和可用空間。"
+
+msgid "DegenView could not get exclusive access to this profile. Close other instances or retry after the background alert service finishes its current check."
+msgstr "DegenView 無法獨佔存取此設定檔。請關閉其他執行個體，或等背景快訊服務完成目前的檢查後重試。"
+
+msgid "Pine alert {id} depends on a chart or script that would change. Review that alert before restoring."
+msgstr "Pine 快訊 {id} 依賴的圖表或指令碼將會變更。請在還原前檢查該快訊。"
+
+msgid "The profile or script library changed during backup. Review it again before continuing."
+msgstr "備份期間設定檔或指令碼庫發生變更。請重新檢查後再繼續。"
+
+msgid "A script name, file or backup destination is unsafe or conflicts with an existing file."
+msgstr "指令碼名稱、檔案或備份目的地不安全，或與現有檔案衝突。"
+
+msgid "DegenView could not get the randomness needed to encrypt the backup."
+msgstr "DegenView 無法取得加密備份所需的隨機資料。"
+
+msgid "DegenView must recover this profile before opening it again. The recovery files are in {path}."
+msgstr "DegenView 必須先復原此設定檔，才能再次開啟。復原檔案位於 {path}。"
+
+msgid "Export or restore an encrypted copy of your settings and workspace."
+msgstr "匯出或還原設定和工作區的加密副本。"
+
+msgid "Open backup tools…"
+msgstr "開啟備份工具…"
+
+msgid "DegenView backup"
+msgstr "DegenView 備份"
+
+msgid "Choose a backup"
+msgstr "選擇備份"
+
+msgid "Save encrypted backup"
+msgstr "儲存加密備份"
+
+msgid "Another operation is using this profile. Try again shortly."
+msgstr "另一項操作正在使用此設定檔。請稍後重試。"
+
+msgid "Custom data sources and their observations stay on this computer."
+msgstr "自訂資料來源及其觀測資料會保留在這部電腦上。"
+
 #: src/ui/settings/window.rs
 msgid "Market Data"
 msgstr "行情資料"

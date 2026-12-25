@@ -245,6 +245,7 @@ impl DegenViewApp {
         window::sync_viewport(
             ctx,
             AlertsWindowEnv {
+                backup_frozen: self.backup.freeze_flag(),
                 window: alerts.window.clone(),
                 market: self.focused_pine_target().map(|target| {
                     crate::ui::alert::pine_editor::PineAlertMarket {

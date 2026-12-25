@@ -35,7 +35,7 @@ fn a_picture_reaches_the_other_mac_whole_and_does_not_echo_back() {
     let on_b = b.store.lock().unwrap().asset(&kept.id).unwrap();
     assert_eq!(on_b.as_ref(), Some(&kept));
     assert!(
-        crate::service::annotation::ingest::verified_bytes(&on_b.unwrap()).is_some(),
+        crate::model::annotation::asset::verified_bytes(&on_b.unwrap()).is_some(),
         "the bytes are the picture"
     );
     assert_eq!(
@@ -240,5 +240,5 @@ fn a_drawing_that_arrives_before_its_picture_is_kept_and_the_picture_follows() {
     settle(&mut a, &mut b);
     let arrived = b.store.lock().unwrap().asset(&kept.id).unwrap();
     assert_eq!(arrived.as_ref(), Some(&kept));
-    assert!(crate::service::annotation::ingest::verified_bytes(&arrived.unwrap()).is_some());
+    assert!(crate::model::annotation::asset::verified_bytes(&arrived.unwrap()).is_some());
 }

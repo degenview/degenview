@@ -1,5 +1,6 @@
 pub mod alert;
 pub mod app_theme;
+pub(crate) mod backup;
 pub mod broker;
 pub mod calendar;
 pub mod custom;

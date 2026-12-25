@@ -172,6 +172,10 @@ hyper = { version = "1.12.0", features = ["http1", "server"] }
 hyper-util = { version = "0.1.21", features = ["tokio"] }
 schemars = "1.2.2"
 getrandom = "0.4.3"
+aes-gcm = { version = "=0.10.3", default-features = false, features = ["aes", "zeroize"] }
+pbkdf2 = { version = "=0.13.0", default-features = false, features = ["sha2"] }
+tempfile = "=3.27.0"
+zeroize = "=1.9.1"
 subtle = "2.6.1"
 http = "1.5.0"
 tokio-util = "0.7.20"
@@ -212,6 +216,7 @@ rustls-native-certs = "0.8"
 unicode-segmentation = "1.13.3"
 
 [target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
 oo7 = "0.7"
 # The XDG file chooser portal, which a Flatpak has no other way to reach a file through. No GTK:
 # `rfd` talks to the portal itself and loads libdbus when a dialog opens.
@@ -234,7 +239,7 @@ zip.workspace = true
 # Reads a MetaTrader 5 terminal over its local pipe (`service::metatrader`). Pinned, and read
 # before pinning: it can also sign in and trade, which `layout_tests.rs` forbids here.
 metatrader5 = "=0.1.0"
-windows-sys = { version = "0.61.2", default-features = false, features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Security_Credentials", "Win32_Security_Cryptography", "Win32_System_Registry", "Win32_System_Threading", "Win32_System_Time", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61.2", default-features = false, features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Security_Credentials", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Registry", "Win32_System_Threading", "Win32_System_Time", "Win32_UI_WindowsAndMessaging"] }
 # Alerts as Windows notifications (`service::alert::macos_notifications`). Already in the tree
 # (accesskit, fontique).
 windows = { version = "0.62.2", default-features = false, features = ["Data_Xml_Dom", "UI_Notifications"] }

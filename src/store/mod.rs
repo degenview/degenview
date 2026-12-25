@@ -14,6 +14,7 @@ use std::time::Duration;
 pub mod alert;
 pub mod app_theme;
 pub mod asset_store;
+pub(crate) mod backup;
 mod calendar;
 pub mod candle_archive;
 pub mod chart;
@@ -57,6 +58,12 @@ pub fn open_default() -> Result<SharedStore, Box<dyn std::error::Error>> {
     Ok(Arc::new(Mutex::new(Store::open(
         &dir.join("degenview.sqlite"),
     )?)))
+}
+
+impl Document for crate::model::tab::session::PersistedTab {
+    fn document_id(&self) -> String {
+        self.id().to_string()
+    }
 }
 
 /// A row in a document table: a stable id plus an ordered JSON payload.

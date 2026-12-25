@@ -9,9 +9,6 @@ pub struct Demo {
     pub source: &'static str,
 }
 
-/// Set once the first launch has offered the demos, so ones the user deletes stay deleted.
-pub const SEEDED_KEY: &str = "scripts.demosSeeded";
-
 macro_rules! demo {
     ($name:literal) => {
         Demo {
