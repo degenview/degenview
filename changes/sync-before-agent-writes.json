@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 7,
+    "text": {
+      "en": "iCloud Sync: when an AI agent changes a watchlist, portfolio or paper account while DegenView is hidden, what another Mac added in the meantime is no longer deleted.",
+      "de": "iCloud Sync: Ändert ein KI-Agent eine Watchlist, ein Portfolio oder ein Paper-Konto, während DegenView ausgeblendet ist, wird nicht mehr gelöscht, was ein anderer Mac inzwischen hinzugefügt hat.",
+      "es": "iCloud Sync: cuando un agente de IA cambia una lista de seguimiento, una cartera o una cuenta simulada con DegenView oculto, ya no se borra lo que otro Mac añadió mientras tanto.",
+      "hi": "iCloud Sync: DegenView छिपा होने पर जब कोई AI एजेंट वॉचलिस्ट, पोर्टफ़ोलियो या पेपर खाता बदलता है, तो इस बीच दूसरे Mac पर जोड़ी गई चीज़ें अब नहीं मिटतीं।",
+      "pl": "iCloud Sync: gdy agent AI zmienia listę obserwowanych, portfel lub konto symulowane przy ukrytym oknie DegenView, to, co w międzyczasie dodał inny Mac, nie jest już usuwane.",
+      "ru": "iCloud Sync: когда ИИ-агент меняет список наблюдения, портфель или демо-счёт при скрытом окне DegenView, добавленное за это время на другом Mac больше не удаляется.",
+      "zh": "iCloud Sync：在 DegenView 隐藏时，如果 AI 代理更改了自选列表、投资组合或模拟账户，另一台 Mac 在此期间添加的内容不会再被删除。",
+      "zh-Hant": "iCloud Sync：在 DegenView 隱藏時，如果 AI 代理變更了自選清單、投資組合或模擬帳戶，另一台 Mac 在此期間新增的內容不會再被刪除。"
+    }
+  }
+]

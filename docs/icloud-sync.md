@@ -662,7 +662,9 @@ It is on `main` too.
 * Behaviour with all windows hidden: remote changes are applied on the app thread while windows
   draw. When it has not ticked for 3 seconds (a covered or hidden window draws nothing) the sync
   worker applies them itself and the app reloads what it holds from the reports on its first frame
-  back. Measured with a covered instance: a change arrived within one 20-second poll.
+  back, before that frame runs menu commands and MCP requests: stores save from memory, so a write
+  from an MCP client would otherwise put back what they held before. Measured with a covered
+  instance: a change arrived within one 20-second poll.
 
 ## Known limitations
 

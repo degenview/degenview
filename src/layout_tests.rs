@@ -1694,3 +1694,18 @@ fn the_metatrader_terminal_is_only_read() {
         }
     }
 }
+
+/// While no window draws, the sync worker stores what it fetched and the app still holds what was
+/// there before. A store saves from memory, so a menu command or an MCP request that ran before
+/// sync's reports were read would delete what another Mac added, on every Mac.
+#[test]
+fn a_frame_takes_what_sync_stored_before_menus_and_mcp_write() {
+    let app = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/app/mod.rs");
+    let text = fs::read_to_string(&app).expect("source readable");
+    let code = production_code(&text);
+    let frame = &code[code.find("fn logic(").expect("the frame")..];
+    let first = (frame.split("self."))
+        .nth(1)
+        .and_then(|call| call.split('(').next());
+    assert_eq!(first, Some("tick_sync"), "the frame's first step");
+}
