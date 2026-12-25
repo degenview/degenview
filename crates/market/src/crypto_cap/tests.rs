@@ -9,9 +9,7 @@ use crate::venue::search::{Cut, NAME_SEPARATOR, Order};
 use degenview_market_core::calendar::iso8601;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::bucket::bucket_start_ms;
-use degenview_market_core::market::crypto_cap::{
-    CRYPTO_CAPS, Composition, Factors, TetherCap, Unit,
-};
+use degenview_market_core::market::crypto_cap::{CRYPTO_CAPS, CoinCap, Composition, Factors, Unit};
 use std::time::Duration;
 
 const NOW: i64 = Rig::NOON;
@@ -42,6 +40,8 @@ fn venue(rig: &Rig) -> CryptoCap {
             bitcoin_cap: 6e11,
             ether_cap: 1e11,
             tether_cap: None,
+            leader_ids: [0; 10],
+            leaders_cap: None,
         },
     );
     cache.put(
@@ -886,6 +886,7 @@ fn a_search_finds_the_listed_indices_and_asks_nobody() {
             format!("TOTAL{NAME_SEPARATOR}Crypto Total Market Cap"),
             format!("TOTAL2{NAME_SEPARATOR}Crypto Total Market Cap Excluding BTC"),
             format!("TOTAL3{NAME_SEPARATOR}Crypto Total Market Cap Excluding BTC and ETH"),
+            format!("OTHERS{NAME_SEPARATOR}Crypto Total Market Cap Excluding Top 10"),
         ]
     );
     let ids: Vec<_> = found
@@ -893,7 +894,7 @@ fn a_search_finds_the_listed_indices_and_asks_nobody() {
         .iter()
         .map(|hit| hit.full_symbol.as_str())
         .collect();
-    assert_eq!(ids, ["TOTAL", "TOTAL2", "TOTAL3"]);
+    assert_eq!(ids, ["TOTAL", "TOTAL2", "TOTAL3", "OTHERS"]);
     assert!(
         found
             .hits
@@ -958,7 +959,9 @@ fn the_units_of_the_list_are_what_the_figures_are() {
             Unit::Dollars,
             Unit::Percent,
             Unit::Percent,
-            Unit::Percent
+            Unit::Percent,
+            Unit::Dollars,
+            Unit::Percent,
         ]
     );
 }
@@ -1573,7 +1576,7 @@ fn tether_urls(rig: &Rig) -> Vec<String> {
 fn tethers_history_is_read_by_its_coin_hourly_or_daily_and_never_by_five_minutes() {
     for interval in [Interval::Hour1, Interval::Day1] {
         let window = interval.windows(NOW, NOW)[0];
-        let url = rest::tether_url(interval, &window);
+        let url = rest::coin_url(825, interval, &window);
         let (from, to) = window.query_seconds();
         assert_eq!(
             url,
@@ -1596,7 +1599,7 @@ fn tethers_points_are_read_oldest_first_by_the_time_they_were_made() {
       {"timeOpen":"2026-12-06T22:00:00.000Z","timeClose":"2026-12-06T22:59:59.999Z","quote":{"marketCap":0,"timestamp":"2026-12-06T22:59:59.999Z"}},
       {"timeOpen":"2026-12-06T23:00:00.000Z","timeClose":"2026-12-06T23:59:59.999Z","quote":{"marketCap":172e9,"timestamp":"not a time"}}
     ]},"status":{"error_code":"0"}}"#;
-    let caps = parse::tether_caps(body).unwrap();
+    let caps = parse::coin_caps(body).unwrap();
     let times: Vec<i64> = caps.iter().map(|cap| cap.time_ms).collect();
     assert_eq!(
         times,
@@ -1613,24 +1616,24 @@ fn tethers_points_are_read_oldest_first_by_the_time_they_were_made() {
 #[test]
 fn tethers_history_fails_as_the_global_one_does() {
     // Asked for five minutes it answers an error in its body, with no `data` at all.
-    let error = parse::tether_caps(&error_body(
+    let error = parse::coin_caps(&error_body(
         "500",
         "The system is busy, please try again later!",
     ))
     .unwrap_err();
     assert_eq!(error.kind, ErrorKind::Transport(http::Error::Status(500)));
     assert!(
-        parse::tether_caps(&error_body("429", "Too many requests"))
+        parse::coin_caps(&error_body("429", "Too many requests"))
             .unwrap_err()
             .is_rate_limited()
     );
     for body in ["", "<html></html>", r#"{"data":{}}"#] {
-        let error = parse::tether_caps(body).unwrap_err();
+        let error = parse::coin_caps(body).unwrap_err();
         assert!(matches!(error.kind, ErrorKind::Malformed(_)), "{body}");
     }
     assert_eq!(
-        parse::tether_caps(r#"{"data":{"quotes":[]},"status":{"error_code":"0"}}"#),
-        Ok(Vec::<TetherCap>::new())
+        parse::coin_caps(r#"{"data":{"quotes":[]},"status":{"error_code":"0"}}"#),
+        Ok(Vec::<CoinCap>::new())
     );
 }
 
@@ -1687,6 +1690,38 @@ fn a_five_minute_chart_of_it_holds_the_hourly_cap_across_the_readings_of_the_hou
             candle.close
         );
     }
+}
+
+/// Records, for every coin but Tether that could be asked, one window's history of `cap` dollars
+/// at the hour before noon; Tether's is its own ([`serve_tether`]).
+fn serve_coins(rig: &Rig, cap: f64) {
+    let body = format!(
+        r#"{{"data":{{"quotes":[{{"quote":{{"marketCap":{cap},"timestamp":"{}"}}}}]}},"status":{{"error_code":"0"}}}}"#,
+        iso8601(NOW - 2 * HOUR_MS)
+    );
+    // A reply each for more requests than the coins of a chart make.
+    for _ in 0..100 {
+        rig.http.on("cryptocurrency/historical?id=", &body);
+    }
+}
+
+#[test]
+fn others_is_the_market_without_the_biggest_coins_of_the_day() {
+    let rig = Rig::new();
+    let from = NOW - 20 * 300_000;
+    serve(&rig, Interval::Minutes5, from, NOW);
+    serve_coins(&rig, 10e9);
+    let dominance = fetch(&rig, "OTHERS.D", "5m", 3).expect("candles");
+    let dollars = fetch(&rig, "OTHERS", "5m", 3).expect("candles");
+    // Seven of the coins of the day beside Bitcoin and Ether, each 10 bn of the market as it
+    // stood at their point, are left out with Bitcoin's 60 % and Ether's 10 %.
+    let at_point = total_at(NOW - 2 * HOUR_MS);
+    let percent = 100.0 - 60.0 - 10.0 - 7.0 * 10e9 / at_point * 100.0;
+    let last = dominance.last().unwrap();
+    assert!((last.close - percent).abs() < 0.2, "{}", last.close);
+    let total = total_at(NOW);
+    let expected = total * last.close / 100.0;
+    assert!((dollars.last().unwrap().close / expected - 1.0).abs() < 1e-9);
 }
 
 /// Tether's daily history as the website answers it: one point a day, `cap` dollars, stamped at

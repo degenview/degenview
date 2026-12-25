@@ -1572,14 +1572,14 @@ fn the_empty_indices_tab_lists_every_index_that_is_known_under_its_own_caption()
         ]
     );
     let names = rig.names();
-    assert_eq!(names.len(), 11 + 6 + 6 + 52, "{names:?}");
+    assert_eq!(names.len(), 11 + 8 + 6 + 52, "{names:?}");
     assert_eq!(names[11], "TOTAL — Crypto Total Market Cap");
     assert!(names.contains(&"BTC.D — Bitcoin Dominance".to_owned()));
     assert!(names.contains(&"VNINDEX — VN-Index".to_owned()));
     // The caps are one provider's: narrowed to it, they stand alone under their own caption.
     rig.picker.set_venue(Some(DataSource::CryptoCap));
     assert_eq!(rig.heads(), ["Crypto market cap"]);
-    assert_eq!(rig.names().len(), 6);
+    assert_eq!(rig.names().len(), 8);
     // Vietcap's boards stand alone the same way, narrowed to it.
     rig.picker.set_venue(Some(DataSource::Vci));
     assert_eq!(rig.heads(), ["Vietnam indices"]);
@@ -1593,7 +1593,7 @@ fn the_empty_indices_tab_lists_every_index_that_is_known_under_its_own_caption()
     rig.picker.set_scope(Scope::Stocks);
     rig.settle();
     assert!(!rig.names().iter().any(|name| name.starts_with("TOTAL")));
-    // Its box is empty to popular markets (or recent picks), not to a headed list of the six.
+    // Its box is empty to popular markets (or recent picks), not to a headed list of the eight.
     rig.picker.set_scope(Scope::Crypto);
     rig.settle();
     assert_eq!(rig.heads(), ["Popular"]);

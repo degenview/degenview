@@ -186,8 +186,8 @@ watchlists.
 ## Crypto market caps
 
 `DataSource::CryptoCap` (slug `CRYPTOCAP`, TradingView's exchange name, which is also its display name: a name, not words;
-the picker's heading for its six is `tr!("Crypto market cap")`)
-lists `TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D`, `ETH.D` and `USDT.D`, a fixed table in
+the picker's heading for its eight is `tr!("Crypto market cap")`)
+lists `TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D`, `ETH.D`, `USDT.D`, `OTHERS` and `OTHERS.D`, a fixed table in
 `market-core`'s `market::crypto_cap` like Yahoo's stock indices (`CRYPTO_CAPS`: symbol, name, other
 tickers, `Unit`, artwork). Their `syminfo.type` is `index`, `DataSource::is_index` is true, they take
 indicators and alerts, and paper trading refuses them (`DataSource::has_tradable_price`). A cap is raw
@@ -314,6 +314,21 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   before the first point of both is left out. A chart's forming candle and a watchlist quote therefore
   say the same of one global reading. That history is asked for only when `USDT.D` is, kept in its own
   namespaces and on the same lane.
+- **`OTHERS` and `OTHERS.D`** are `TOTAL` without the ten biggest coins **of each day** (TradingView's
+  history follows the ten of the day, not today's names). From 2026-05-18 one of the ten is Lido
+  Staked ETH, which `TOTAL` does not count, so nine counted coins are left out
+  (`crypto_cap::excluded_coins`; measured 2026-12-25: 8.93 % at TradingView, 8.85 % computed with
+  nine, 8.09 % with ten). Bitcoin and Ether come from the global reading; every other coin that was
+  ever among the ten at a month's end (`crypto_cap::others`, `LEADERS`) has its cap history read as
+  Tether's is, and its **share** of the market at each point is held until the next
+  (`crypto_cap::with_others`), so a market that moves between points does not move `OTHERS` by the
+  others' size. The newest figure is the listing's own. A long daily range comes thinned to a point
+  every two days. The history's drift from TradingView (below) lands on the remainder whole: 0.3 to
+  1 point high in 2025 and early 2026, under 0.1 at the newest figure. A dozen coins are asked about, so a
+  first picture takes half a minute or so; they are kept, and their open window is asked again every
+  half hour. Regenerate `LEADERS` from `listings/historical` (month ends, top 11 without wrapped
+  tokens) when a new coin has been among the ten at a month's end; the listing's ten are read
+  whatever the table says.
 - **Candles** are folded from the readings with `samples::fold_samples` (CoinGecko's fold: a sample on a
   boundary closes the candle that ends there; a candle opens at the previous close; no volume). A
   length is served when it is a whole number of five minutes (`DataSource::serves`), from the coarsest of
@@ -321,7 +336,7 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   request. Requests are windows of 2,000 readings on a grid fixed from the epoch (`interval.rs`), at
   most the newest four per chart, so a window that is over is the same request for ever: kept per window
   through the `CacheStore` port (namespaces `crypto_cap_5m`, `crypto_cap_1h`, `crypto_cap_1d`,
-  `crypto_cap_tether_1h`, `crypto_cap_tether_1d`; never renamed), the open window for 60 s,
+  `crypto_cap_tether_1h`, `crypto_cap_tether_1d`, `crypto_cap_coin_1h`, `crypto_cap_coin_1d`; never renamed), the open window for 60 s,
   5 and 30 minutes, a failed request served from what was kept however old. The first candle of a
   series whose first window does not reach the start of the history (2013-04-29) is left out: the
   window cut it. No older-history paging (`Candles::Newest`).
