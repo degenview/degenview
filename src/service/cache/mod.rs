@@ -117,8 +117,21 @@ pub fn fetch(
     policy: Policy,
     fetch: impl Fn(u32) -> Result<Vec<Kline>, ProviderError>,
 ) -> Result<Vec<Kline>, ProviderError> {
-    let source = symbol.source();
-    let key = key(symbol, timeframe);
+    let key = || self::key(symbol, timeframe);
+    fetch_keyed(symbol.source(), key, limit, policy, fetch)
+}
+
+/// [`fetch`] with the series' name asked for before and after `fetch`: a request may be the one
+/// that finds out which feed serves it (Alpaca's plan), so what it brought is held under the name
+/// it has afterwards, and never patched onto a series of another feed.
+fn fetch_keyed(
+    source: degenview_market_core::DataSource,
+    key_now: impl Fn() -> String,
+    limit: u32,
+    policy: Policy,
+    fetch: impl Fn(u32) -> Result<Vec<Kline>, ProviderError>,
+) -> Result<Vec<Kline>, ProviderError> {
+    let key = key_now();
     let flight = {
         let mut held = held()
             .lock()
@@ -156,7 +169,7 @@ pub fn fetch(
         if age < MAX_PATCH_AGE {
             match fetch(TAIL_LIMIT) {
                 Ok(tail) => {
-                    if let Some(merged) = patched(&candles, &tail) {
+                    if let Some(merged) = patched(&candles, &tail).filter(|_| key_now() == key) {
                         return Ok(store(&key, requested, merged, limit));
                     }
                 }
@@ -169,7 +182,7 @@ pub fn fetch(
         }
     }
     let candles = fetch(limit)?;
-    Ok(store(&key, limit, candles, limit))
+    Ok(store(&key_now(), limit, candles, limit))
 }
 
 /// How long ago the provider answered the series held: what a request served from it is as old as.
@@ -278,6 +291,27 @@ mod tests {
         );
         assert!(patched(&[], &tail).is_none());
         assert!(patched(&held, &[]).is_none());
+    }
+
+    #[test]
+    fn a_series_whose_feed_changes_during_a_request_is_held_under_the_new_one() {
+        let feed = std::cell::Cell::new("iex");
+        let key = || format!("feed-change-test:{}", feed.get());
+        let asked = Mutex::new(Vec::new());
+        let ask = |limit: u32, answers: &'static str| {
+            fetch_keyed(DataSource::Alpaca, key, limit, STALE, |count| {
+                asked.lock().unwrap().push(count);
+                feed.set(answers);
+                Ok(series(0..10))
+            })
+            .unwrap()
+        };
+        // The first request finds the feed out: what it brought is that feed's.
+        ask(10, "sip");
+        ask(10, "sip");
+        // The feed changes while the tail is fetched: nothing is patched, all is asked again.
+        ask(10, "iex");
+        assert_eq!(*asked.lock().unwrap(), [10, TAIL_LIMIT, TAIL_LIMIT, 10]);
     }
 
     #[test]
