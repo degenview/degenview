@@ -18,6 +18,7 @@ use crate::ports::archive::{CandleArchive, Series};
 use crate::venue::candles::{CandleRequest, Span};
 use crate::venue::quotes::{Outcome, QuoteRequest};
 use crate::venue::search::Found;
+use degenview_market_core::Listing;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::grammar::perpetual::{
     OPEN_INTEREST_SUFFIX, split_market, split_open_interest,
@@ -143,6 +144,52 @@ fn kept(venue: &impl Samples, series: &Series, (from_ms, to_ms): (i64, i64)) -> 
             value: candle.close,
         })
         .collect()
+}
+
+/// The samples from `from_ms` to `to_ms`, both included, read `page_ms` at a time and several
+/// pages at once: a month of them is dozens of requests. `inherit` carries the caller's network
+/// settings to each thread.
+pub(crate) fn paged(
+    listing: Listing,
+    (from_ms, to_ms): (i64, i64),
+    page_ms: i64,
+    inherit: impl Fn() + Sync,
+    page: impl Fn(i64, i64) -> Result<Vec<Sample>, ProviderError> + Sync,
+) -> Result<Vec<Sample>, ProviderError> {
+    const PARALLEL: usize = 8;
+    let starts: Vec<i64> = (0..)
+        .map(|index| from_ms + index * page_ms)
+        .take_while(|start| *start <= to_ms)
+        .collect();
+    let (inherit, page) = (&inherit, &page);
+    let mut samples = Vec::new();
+    for batch in starts.chunks(PARALLEL) {
+        let pages: Vec<_> = std::thread::scope(|scope| {
+            let handles: Vec<_> = batch
+                .iter()
+                .map(|&from| {
+                    scope.spawn(move || {
+                        inherit();
+                        page(from, (from + page_ms - 1).min(to_ms))
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|handle| {
+                    handle
+                        .join()
+                        .unwrap_or_else(|_| Err(ProviderError::interrupted(listing)))
+                })
+                .collect()
+        });
+        for read in pages {
+            samples.extend(read?);
+        }
+    }
+    samples.sort_by_key(|sample| sample.time_ms);
+    samples.dedup_by_key(|sample| sample.time_ms);
+    Ok(samples)
 }
 
 /// [`Samples::samples`], asking the venue only for what it has not answered before.

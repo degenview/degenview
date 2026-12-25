@@ -80,14 +80,14 @@ fn binance_candles_come_from_its_open_interest_history() {
 }
 
 #[test]
-fn bybit_reads_older_pages_until_the_window_is_covered() {
+fn bybit_reads_a_window_of_more_than_one_page() {
     let rig = Rig::new();
-    let page = |newest: i64, count: i64| {
+    let page = |first: i64, count: i64| {
         let rows: Vec<String> = (0..count)
-            .map(|back| {
+            .map(|at| {
                 format!(
                     r#"{{"openInterest":"10","singleOpenInterest":"5","timestamp":"{}"}}"#,
-                    newest - back * 5 * MINUTE
+                    first + at * 5 * MINUTE
                 )
             })
             .collect();
@@ -96,12 +96,11 @@ fn bybit_reads_older_pages_until_the_window_is_covered() {
             rows.join(",")
         )
     };
-    let oldest_of_first = NOON - 199 * 5 * MINUTE;
-    rig.http.on(&format!("endTime={NOON}&"), &page(NOON, 200));
-    rig.http.on(
-        &format!("endTime={}&", oldest_of_first - 1),
-        &page(oldest_of_first - 5 * MINUTE, 50),
-    );
+    let from = NOON - 249 * 5 * MINUTE;
+    let second = from + 200 * 5 * MINUTE;
+    rig.http.on(&format!("startTime={from}&"), &page(from, 200));
+    rig.http
+        .on(&format!("startTime={second}&"), &page(second, 50));
     let venue = crate::bybit::Bybit::new(&rig.context());
     let symbol = VenueSymbol::new(DataSource::Bybit, "BTCUSDT.P_OI");
     let candles = venue
@@ -109,7 +108,7 @@ fn bybit_reads_older_pages_until_the_window_is_covered() {
         .expect("candles");
     assert_eq!(candles.len(), 250);
     assert_eq!(candles[0].close, 10.0, "both sides, as TradingView counts");
-    assert!(rig.http.sent()[0].url.contains("intervalTime=5min"));
+    assert!(rig.http.urls()[0].contains("intervalTime=5min"));
 }
 
 #[test]

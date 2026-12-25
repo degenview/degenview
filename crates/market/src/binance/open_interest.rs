@@ -2,7 +2,7 @@
 
 use super::{Binance, MARKET_STATUSES};
 use crate::error::ProviderError;
-use crate::open_interest::{Sample, SampleCache, Samples};
+use crate::open_interest::{Sample, SampleCache, Samples, paged};
 use crate::ports::archive::CandleArchive;
 use crate::ports::http::{Pace, Request};
 use crate::url::encode_component;
@@ -48,23 +48,23 @@ impl Samples for Binance {
         let listing = Listing::BINANCE_PERPETUAL;
         let pair = encode_component(perpetual.trim_end_matches(".P"));
         let period_name = period.interval();
-        let page_ms = period.nominal_ms() * PAGE;
-        let mut from = from_ms.max(self.clock.now_ms() - KEPT_MS);
-        let mut samples = Vec::new();
-        while from <= to_ms {
-            let to = (from + page_ms - 1).min(to_ms);
-            let url = format!(
-                "{URL}?symbol={pair}&period={period_name}&limit={PAGE}&startTime={from}&endTime={to}"
-            );
-            let request = Request::get(&url)
-                .statuses(MARKET_STATUSES)
-                .paced(Pace::BinanceOpenInterest);
-            samples.extend(parse(&self.http.fetch(listing, &request)?)?);
-            from = to + 1;
-        }
-        samples.sort_by_key(|sample| sample.time_ms);
-        samples.dedup_by_key(|sample| sample.time_ms);
-        Ok(samples)
+        let from = from_ms.max(self.clock.now_ms() - KEPT_MS);
+        let inherit = self.http.inherit();
+        paged(
+            listing,
+            (from, to_ms),
+            period.nominal_ms() * PAGE,
+            inherit,
+            |from, to| {
+                let url = format!(
+                    "{URL}?symbol={pair}&period={period_name}&limit={PAGE}&startTime={from}&endTime={to}"
+                );
+                let request = Request::get(&url)
+                    .statuses(MARKET_STATUSES)
+                    .paced(Pace::BinanceOpenInterest);
+                parse(&self.http.fetch(listing, &request)?)
+            },
+        )
     }
 }
 
