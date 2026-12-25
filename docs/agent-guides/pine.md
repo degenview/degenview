@@ -881,8 +881,12 @@ workers that fetch candles.
   fits none. The run chooses among those only (`call_overload`), never again by name. Keep it that
   way: whatever reads a call by spelling may then trust a bare builtin name, and code that looks up
   the script's functions by a call's name goes through `builtin_overloads::split`.
-  Known gaps: which `nz` runs for `nz(source = 3)` beside a user `nz(x)` is unconfirmed, the
-  builtin here (#1091); a `na` of a type the checker cannot tell goes to the script's function
+  The builtin's parameter names count for the script's function by their place in the builtin
+  (`nz(source = 3)` runs a user `nz(x)` with 3; measured 2026-12-25), and `mark` writes such a call
+  without them, in the builtin's order. A call that skips a parameter stays the builtin's
+  (unmeasured).
+  Known gaps: a builtin without a parameter list in `signatures` (`input`, `int`, `timestamp`) keeps
+  a call with its own names; a `na` of a type the checker cannot tell goes to the script's function
   (#1092). `time`, `time_close`
   and `max_bars_back` are not in the list, so a script's function of one takes every call of it,
   where TradingView gives the builtin a call that does not fit. TradingView also warns about a

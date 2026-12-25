@@ -665,6 +665,59 @@ fn a_call_inside_a_function_of_its_own_builtin_name_is_the_builtin() {
 }
 
 #[test]
+fn a_builtins_parameter_names_reach_a_function_of_its_name_by_their_place() {
+    // Every value but the last two is what TradingView showed for the same call (2026-12-25).
+    let one = run(
+        "nz(x) => na(x) ? -1 : x * 10\n\
+         a = nz(source = 3)\n\
+         b = nz(source = 3, replacement = 4)\n\
+         c = nz(x = 3)",
+        3,
+    );
+    let two = run(
+        "nz(a, b) => na(b) ? -a : na(a) ? -b * 100 : a * 10 + b\n\
+         d = nz(source = 1, replacement = 2)\n\
+         e = nz(replacement = 2, source = 1)\n\
+         f = nz(1, replacement = 2)\n\
+         g = nz(b = 2, a = 1)\n\
+         h = nz(source = 1)",
+        3,
+    );
+    // The function takes no number, so the builtin has the call and reads its own names.
+    let other = run(
+        "nz(string s) => 100\nk = nz(replacement = 2, source = 1)",
+        3,
+    );
+    for (session, name, expected) in [
+        (&one, "a", 30.0),
+        (&one, "b", 3.0),
+        (&one, "c", 30.0),
+        (&two, "d", 12.0),
+        (&two, "e", 12.0),
+        (&two, "f", 12.0),
+        (&two, "g", 12.0),
+        (&two, "h", 1.0),
+        (&other, "k", 1.0),
+    ] {
+        assert_eq!(value(session, name).number(), Some(expected), "{name}");
+    }
+}
+
+/// Where only the value tells whose the call is, both of them get the arguments by place.
+#[test]
+fn a_builtins_parameter_names_work_where_the_run_chooses() {
+    let session = run(
+        "nz(string a, float b) => 100\n\
+         pick(v) => nz(replacement = 2.0, source = v)\n\
+         a = pick(\"text\")\n\
+         b = pick(5.0)",
+        3,
+    );
+    assert_eq!(value(&session, "a").number(), Some(100.0));
+    assert_eq!(value(&session, "b").number(), Some(5.0));
+}
+
+#[test]
 fn a_function_named_like_a_drawing_builtin_leaves_other_calls_to_it() {
     let session = run(
         "fill(x) => x\np1 = plot(high)\np2 = plot(low)\nfill(p1, p2)\ny = 0.0\n\
