@@ -114,7 +114,8 @@ pub struct SymbolTable {
     pub types: Vec<TypeInfo>,
     /// Where each statement's tokens sit, and the scope they read in.
     statement_scopes: Vec<(Range<usize>, ScopeId)>,
-    /// Functions named like a builtin with a call that only the run can give to one of the two.
+    /// Functions named like a builtin with a call that needs that name: one that only the run can
+    /// give to one of the two, or one written with the builtin's parameter names.
     undecided: Vec<SymbolId>,
 }
 
@@ -828,6 +829,12 @@ impl Builder<'_> {
                 });
                 if let Some(parameter) = parameter {
                     self.reference(token.range.clone(), parameter);
+                } else if self.table.symbols[*function].kind.callable()
+                    && symbol_catalog::is_function(&self.table.symbols[*function].name)
+                {
+                    // One of the builtin's own names, which the function has only while it shares
+                    // the builtin's: under another name the call would lose the argument.
+                    self.table.undecided.push(*function);
                 }
                 continue;
             }
@@ -1718,6 +1725,18 @@ mod tests {
             renamed(&source, "fixnan", 0, "custom"),
             Err(RenameError::Conflict)
         ));
+    }
+
+    #[test]
+    fn rename_refuses_a_function_called_with_the_builtins_parameter_names() {
+        let source = script("nz(x) => x * 10\na = nz(source = 3)\n");
+        assert!(matches!(
+            renamed(&source, "nz", 0, "custom"),
+            Err(RenameError::Conflict)
+        ));
+        let own = script("nz(x) => x * 10\na = nz(x = 3)\n");
+        let own = renamed(&own, "nz", 0, "custom").unwrap();
+        assert!(own.contains("a = custom(x = 3)"), "{own}");
     }
 
     #[test]

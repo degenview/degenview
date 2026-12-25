@@ -99,11 +99,11 @@ impl Session {
                 self.arg_value(arguments, 0, None, context)?.is_na(),
             ))),
             "nz" => {
-                let v = self.arg_value(arguments, 0, None, context)?;
+                let v = self.arg_value(arguments, 0, Some("source"), context)?;
                 if !v.is_na() {
                     return Ok(Some(v));
                 }
-                let replacement = self.arg_value(arguments, 1, None, context)?;
+                let replacement = self.arg_value(arguments, 1, Some("replacement"), context)?;
                 Ok(Some(if replacement.is_na() {
                     RuntimeValue::Float(0.0)
                 } else {

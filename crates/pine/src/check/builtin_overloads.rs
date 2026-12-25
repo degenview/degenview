@@ -7,7 +7,8 @@
 //! - `nz`: the builtin, even where the script declares an `nz`;
 //! - `nz#own`: a call the script's declarations take. Its [`Overload`] lists which of them the
 //!   checker found, and whether the builtin takes it when a value of a type the checker could not
-//!   tell fits none. The run chooses among those and no others.
+//!   tell fits none. The run chooses among those and no others. Arguments it takes by the builtin's
+//!   parameter names are put in the builtin's order, without their names.
 //!
 //! The mark starts with `rename::MARK`, so what a person reads (`rename::display_text`) is `nz`.
 
@@ -16,8 +17,8 @@ use std::sync::Arc;
 
 use super::type_checker::TypeChecker;
 use crate::compiler::program::Overload;
-use crate::compiler::symbol_catalog;
-use crate::syntax::ast::{Expression, Statement};
+use crate::compiler::{signatures, symbol_catalog};
+use crate::syntax::ast::{Argument, Expression, Statement};
 use crate::syntax::lexer::Lexer;
 use crate::syntax::parser::Parser;
 use crate::syntax::token::{DiagnosticCategory, Limits};
@@ -46,6 +47,28 @@ fn declared_builtins(statements: &[Statement]) -> HashSet<&str> {
         .collect()
 }
 
+/// The order `arguments` have as the parameters of the builtin `name`, for a call that names some of
+/// them. None for one that names none, that names a parameter the builtin lacks, or that leaves one
+/// out before another it gives.
+pub(super) fn places(name: &str, arguments: &[Argument]) -> Option<Vec<usize>> {
+    if arguments.iter().all(|argument| argument.name.is_none()) {
+        return None;
+    }
+    let parameters = signatures::parameters(name)?;
+    let mut order = vec![None; arguments.len()];
+    for (at, argument) in arguments.iter().enumerate() {
+        let place = match &argument.name {
+            Some(label) => parameters.iter().position(|parameter| parameter == label)?,
+            None => at,
+        };
+        let slot = order.get_mut(place)?;
+        if slot.replace(at).is_some() {
+            return None;
+        }
+    }
+    order.into_iter().collect()
+}
+
 /// Marks the calls that mean the script's own function of a builtin's name and says, by call
 /// site, what each may run. `imports`: the script imports a library, as the type checker needs to
 /// know. Does nothing, and costs one look at the top level, for a script that declares no such
@@ -63,7 +86,13 @@ pub fn mark(statements: &mut [Statement], imports: bool) -> HashMap<usize, Arc<O
         .map(|statement| statement.range().start.offset)
         .collect();
     let mut write = |expression: &mut Expression| {
-        let Expression::Call { name, site, .. } = expression else {
+        let Expression::Call {
+            name,
+            site,
+            arguments,
+            ..
+        } = expression
+        else {
             return;
         };
         if !symbol_catalog::is_function(name) {
@@ -87,6 +116,17 @@ pub fn mark(statements: &mut [Statement], imports: bool) -> HashMap<usize, Arc<O
             }),
         );
         name.push_str(OWN);
+        // By place they fit the script's function and the builtin alike, whichever the run takes.
+        if let Some(order) = checked.by_place.get(site) {
+            let mut written: Vec<Option<Argument>> = arguments.drain(..).map(Some).collect();
+            arguments.extend(order.iter().filter_map(|&at| {
+                written[at].take().map(|argument| Argument {
+                    name: None,
+                    name_range: None,
+                    ..argument
+                })
+            }));
+        }
     };
     traversal::for_each_expression_mut(statements, &mut write);
     // A parameter's default is no statement's own expression.

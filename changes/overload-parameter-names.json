@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Pine: when a script has its own function named like a built-in one, such as nz, a call that uses the built-in's parameter names now runs the script's function, as on TradingView.",
+      "de": "Pine: Hat ein Skript eine eigene Funktion mit dem Namen einer eingebauten, etwa nz, ruft ein Aufruf mit den Parameternamen der eingebauten jetzt die Funktion des Skripts auf, wie in TradingView.",
+      "es": "Pine: si un script tiene una función propia con el nombre de una integrada, como nz, una llamada con los nombres de parámetros de la integrada ejecuta ahora la función del script, como en TradingView.",
+      "hi": "Pine: जब स्क्रिप्ट में nz जैसे बिल्ट-इन फ़ंक्शन के नाम का अपना फ़ंक्शन हो, तो बिल्ट-इन के पैरामीटर नामों वाली कॉल अब TradingView की तरह स्क्रिप्ट का फ़ंक्शन चलाती है।",
+      "pl": "Pine: gdy skrypt ma własną funkcję o nazwie funkcji wbudowanej, np. nz, wywołanie z nazwami parametrów tej wbudowanej uruchamia teraz funkcję skryptu, jak w TradingView.",
+      "ru": "Pine: если в скрипте есть своя функция с именем встроенной, например nz, вызов с именами параметров встроенной теперь выполняет функцию скрипта, как в TradingView.",
+      "zh": "Pine：当脚本自定义了与内置函数同名的函数（如 nz）时，使用内置函数参数名的调用现在会运行脚本的函数，与 TradingView 一致。",
+      "zh-Hant": "Pine：當腳本自訂了與內建函式同名的函式（如 nz）時，使用內建函式參數名稱的呼叫現在會執行腳本的函式，與 TradingView 一致。"
+    }
+  }
+]

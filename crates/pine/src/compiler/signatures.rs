@@ -30,12 +30,12 @@ const SIGNATURES: &[(&str, &str, &str)] = &[
     ),
     (
         "plotshape",
-        "series, title, style, location, color, offset, text, textcolor, size, display",
+        "series, title, style, location, color, offset, text, textcolor, editable, size, show_last, display",
         "",
     ),
     (
         "plotchar",
-        "series, title, char, location, color, offset, text, textcolor, size, display",
+        "series, title, char, location, color, offset, text, textcolor, editable, size, show_last, display",
         "",
     ),
     (
@@ -50,7 +50,7 @@ const SIGNATURES: &[(&str, &str, &str)] = &[
     ),
     (
         "plotcandle",
-        "open, high, low, close, title, color, wickcolor, bordercolor, display",
+        "open, high, low, close, title, color, wickcolor, editable, show_last, bordercolor, display",
         "",
     ),
     (
