@@ -37,6 +37,7 @@
 use crate::i18n::tr;
 use degenview_market_core::Kline;
 use degenview_market_core::calendar::days_from_civil;
+use degenview_market_core::market::index::IndexHours;
 use degenview_market_core::market::session;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::market::yahoo_listing::SessionDays;
@@ -380,6 +381,9 @@ pub enum MarketHours {
     /// A Colombian listing: the trading date on the Bogotá clock, which for a session from 09:30
     /// to 16:00 New York time (13:30 to 21:00 UTC over the year) is the UTC date.
     ColombianDays,
+    /// A National Stock Exchange of India listing: the trading date on India's clock, which for a
+    /// session from 09:15 to 15:30 (03:45 to 10:00 UTC) is the UTC date.
+    IndianDays,
 }
 
 impl MarketHours {
@@ -409,7 +413,13 @@ impl MarketHours {
                 SessionDays::Toronto => Self::TorontoStock,
                 SessionDays::Riyadh => Self::SaudiDays,
                 SessionDays::Bogota => Self::ColombianDays,
+                SessionDays::Kolkata => Self::IndianDays,
             }
+        } else if source
+            .index(symbol)
+            .is_some_and(|index| index.hours == IndexHours::Nse)
+        {
+            Self::IndianDays
         } else if matches!(
             source,
             degenview_market_core::DataSource::TwelveData
@@ -435,6 +445,7 @@ impl MarketHours {
             Self::ExchangeDays => "exchange days",
             Self::SaudiDays => "Saudi exchange days",
             Self::ColombianDays => "Colombian exchange days",
+            Self::IndianDays => "Indian exchange days",
         }
     }
 
@@ -453,6 +464,7 @@ impl MarketHours {
             Self::ExchangeDays => tr!("Exchange days"),
             Self::SaudiDays => tr!("Saudi exchange days"),
             Self::ColombianDays => tr!("Colombian exchange days"),
+            Self::IndianDays => tr!("Indian exchange days"),
         }
     }
 }

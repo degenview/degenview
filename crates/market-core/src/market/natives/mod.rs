@@ -5,7 +5,7 @@
 //! source folds the coarsest finer native candle for a timeframe it lacks and never substitutes a
 //! nearby length (`Grid::fold_base` says what nests).
 
-use super::bucket::{FoldPlan, Grid};
+use super::bucket::{FoldPlan, Grid, KOLKATA_ZONE};
 use super::crypto_cap;
 use super::custom;
 use super::grammar::biquote::Class;
@@ -422,7 +422,8 @@ const YAHOO: [Timeframe; 5] = [
 
 /// What Yahoo has of a future on the Globex grid, of a currency pair and of a share on the regular
 /// session: [`YAHOO`]'s and its `1h`, which reaches back about two years where its 30 minute
-/// candles reach 59 days. Yahoo stamps a future's and a pair's hours on the whole hour, which
+/// candles reach 59 days; and of an Indian share or index, whose hours it stamps from the 09:15
+/// open. Yahoo stamps a future's and a pair's hours on the whole hour, which
 /// nests in the hours of both grids, and a share's from 09:30, where the session grid cuts them
 /// ([`YAHOO_SESSION_CUT`]). The grains' shut at quarter hours: they stay on [`YAHOO`].
 const YAHOO_HOURLY: [Timeframe; 6] = [
@@ -628,7 +629,8 @@ impl DataSource {
         if self.option(symbol).is_some() {
             return Some(YAHOO_OPTION.as_slice());
         }
-        if self.has_session_cut_hours(symbol, grid) {
+        // Yahoo's hours of an Indian market run from its 09:15 open, as the grid's do.
+        if self.has_session_cut_hours(symbol, grid) || grid == Grid::Zoned(&KOLKATA_ZONE) {
             return Some(YAHOO_HOURLY.as_slice());
         }
         self.contract(symbol)
@@ -772,6 +774,7 @@ impl DataSource {
         }
         match self.index(symbol).map(|index| index.hours) {
             Some(IndexHours::CboeFull) => Grid::CboeFull,
+            Some(IndexHours::Nse) => Grid::Zoned(&KOLKATA_ZONE),
             Some(IndexHours::Stocks) | None => self.grid(),
         }
     }
@@ -783,9 +786,12 @@ impl DataSource {
             return held.schedule(&name);
         }
         match self {
-            Self::Yahoo => {
-                crate::market::yahoo_listing::find(symbol).and_then(|listing| listing.schedule)
-            }
+            Self::Yahoo => match self.index(symbol).map(|index| index.hours) {
+                Some(IndexHours::Nse) => Some(&schedule::NSE),
+                _ => {
+                    crate::market::yahoo_listing::find(symbol).and_then(|listing| listing.schedule)
+                }
+            },
             Self::Vci => Some(&schedule::VIETNAM),
             Self::Moex => Some(&schedule::MOEX),
             _ => None,

@@ -380,6 +380,10 @@ msgid ""
 msgstr "एक दिन एक UTC तारीख है: कोलंबियाई एक्सचेंज न्यूयॉर्क के समय में 09:30 से 16:00 तक कारोबार करता है।"
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid "A day is a UTC date: India's National Stock Exchange trades from 09:15 to 15:30 in Mumbai."
+msgstr "एक दिन एक UTC तारीख है: भारत का नेशनल स्टॉक एक्सचेंज मुंबई में 09:15 से 15:30 तक कारोबार करता है।"
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid ""
 "A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
 "Riyadh."
@@ -3901,6 +3905,14 @@ msgstr "सेक्शन समेटें"
 #: src/model/session_stats/mod.rs
 msgid "Colombian exchange days"
 msgstr "कोलंबियाई एक्सचेंज के दिन"
+
+#: src/model/session_stats/mod.rs
+msgid "Indian exchange days"
+msgstr "भारतीय एक्सचेंज के दिन"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Indian indices"
+msgstr "भारतीय इंडेक्स"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Color"

@@ -199,6 +199,7 @@ impl ServerClock {
             first_offset_ms,
             changes: Box::leak(changes.into_boxed_slice()),
             week_starts_sunday: true,
+            intraday_from_ms: 0,
         }));
         built.push((self, rules));
         rules

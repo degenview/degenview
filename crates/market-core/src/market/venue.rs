@@ -10,7 +10,7 @@
 //! here lists; the parse keeps the prefix so callers can say so.
 
 use crate::DataSource;
-use crate::market::{crypto_cap, formula, grammar, well_known, yahoo_listing};
+use crate::market::{crypto_cap, formula, grammar, index, well_known, yahoo_listing};
 
 /// The US stock exchanges, whose listings Alpaca and Yahoo Finance both serve.
 pub const US_EXCHANGES: [&str; 7] = [
@@ -82,7 +82,10 @@ pub fn listed_ticker(prefix: &str, source: DataSource, ticker: &str) -> String {
     if is_us_exchange(prefix) {
         us_ticker(source, ticker)
     } else if let Some(suffix) = yahoo_listing::suffix_of(prefix) {
-        suffixed_ticker(suffix, ticker)
+        match index::nse_index(ticker).filter(|_| suffix == "NS") {
+            Some(index) => index.symbol.to_owned(),
+            None => suffixed_ticker(suffix, ticker),
+        }
     } else {
         ticker.to_owned()
     }
@@ -182,6 +185,10 @@ mod tests {
             ("TSXV:DEF", "DEF.V"),
             ("TSX:", ""),
             ("TADAWUL:2222", "2222.SR"),
+            ("NSE:RELIANCE", "RELIANCE.NS"),
+            ("NSE:M&M", "M&M.NS"),
+            ("NSE:NIFTY", "^NSEI"),
+            ("nse:banknifty", "^NSEBANK"),
             ("tadawul: 1120.SR", "1120.SR"),
             ("BVC:ECOPETROL", "ECOPETROL.CL"),
             (" bvc : ECOPETROL.CL ", "ECOPETROL.CL"),

@@ -69,6 +69,8 @@ condition about the gap or the previous day leaves out a day that has no previou
   A daily bar is its UTC date, which is the date of its 04:00/05:00 UTC stamp.
 - **A Toronto listing** (Yahoo Finance, `MarketHours::TorontoStock`): the regular session as for a
   US stock, on Toronto's half days.
+- **An Indian share or index** (Yahoo Finance, `MarketHours::IndianDays`): the UTC date, which holds
+  the whole 09:15 to 15:30 Mumbai session.
 - **A Saudi share** (Yahoo Finance, `MarketHours::SaudiDays`): the UTC date, which holds the
   exchange's whole session (10:00–15:00 in Riyadh, 07:00–12:00 UTC). Its week is Sunday to Thursday,
   so the weekday toggles of a Friday or Saturday never match a day.

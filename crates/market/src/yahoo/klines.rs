@@ -617,6 +617,12 @@ fn open_ms(timeframe: Timeframe, grid: Grid, symbol: &str, stamp_ms: i64) -> i64
         // from 12:30: that is the bucket the close's own moment falls in (measured 2026-12-14,
         // five half days in two years of `AAPL` and `SPY`).
         grid.bucket_start_ms(timeframe, stamp_ms)
+    } else if let Grid::Zoned(zone) = grid
+        && zone.intraday_from_ms != 0
+        && timeframe.is_intraday()
+    {
+        // Cut from the session's open, not the clock hour.
+        grid.bucket_start_ms(timeframe, stamp_ms)
     } else if timeframe.is_intraday() {
         stamp_ms - stamp_ms.rem_euclid(timeframe.nominal_ms())
     } else if grid == Grid::WeekdayUtc {
@@ -664,14 +670,19 @@ fn take_closing_print(bars: &mut Vec<Kline>, length: Timeframe, grid: Grid) {
 /// volume (measured 2026-12-15, `2222.SR`: 1m, 5m and 30m answers all end with one, a flat bar
 /// holding the closing price its daily bar closes at). No candle opens there, so it closes the
 /// session's last one, as for `^VIX`; where the answer holds no such candle it is left out.
-fn take_session_close_print(bars: &mut Vec<Kline>, length: Timeframe, schedule: &Schedule) {
+fn take_session_close_print(
+    bars: &mut Vec<Kline>,
+    length: Timeframe,
+    grid: Grid,
+    schedule: &Schedule,
+) {
     let mut kept: Vec<Kline> = Vec::with_capacity(bars.len());
     for bar in bars.drain(..) {
         if !schedule.is_close(bar.open_time) {
             kept.push(bar);
         } else if let Some(last) = kept
             .last_mut()
-            .filter(|last| last.open_time == bar.open_time - length.nominal_ms())
+            .filter(|last| last.open_time == grid.bucket_start_ms(length, bar.open_time - 1))
         {
             last.high = last.high.max(bar.high);
             last.low = last.low.min(bar.low);
@@ -735,6 +746,11 @@ fn parse_bars(body: &str, length: Timeframe, until: i64) -> Result<Vec<Kline>, P
     // none is drawn for them.
     let has_volume = DataSource::Yahoo.provides_volume(symbol, length);
     let grid = DataSource::Yahoo.market_grid(symbol);
+    // The exchange whose closing price Yahoo stamps as a row of its own.
+    let prints_close = DataSource::Yahoo.schedule(symbol).filter(|_| {
+        length.is_intraday()
+            && yahoo_listing::find(symbol).is_none_or(|listing| listing.closing_print)
+    });
     let mut out = Vec::with_capacity(stamps.len());
     for (row, stamp) in stamps.iter().enumerate() {
         let (Some(stamp), Some(o), Some(h), Some(l), Some(c)) = (
@@ -746,7 +762,14 @@ fn parse_bars(body: &str, length: Timeframe, until: i64) -> Result<Vec<Kline>, P
         ) else {
             continue;
         };
-        let opened = open_ms(length, grid, symbol, stamp * 1000);
+        let stamped = stamp * 1000;
+        // Left where it is stamped, to close the candle before it: a session that ends inside a
+        // bucket (India's 15:30, in the hour from 15:15) would otherwise open it twice.
+        let opened = if prints_close.is_some_and(|schedule| schedule.is_close(stamped)) {
+            stamped
+        } else {
+            open_ms(length, grid, symbol, stamped)
+        };
         if opened > until {
             continue;
         }
@@ -762,11 +785,8 @@ fn parse_bars(body: &str, length: Timeframe, until: i64) -> Result<Vec<Kline>, P
     }
     if length.is_intraday() {
         take_closing_print(&mut out, length, grid);
-        if let Some(listing) = yahoo_listing::find(symbol)
-            && listing.closing_print
-            && let Some(schedule) = listing.schedule
-        {
-            take_session_close_print(&mut out, length, schedule);
+        if let Some(schedule) = prints_close {
+            take_session_close_print(&mut out, length, grid, schedule);
         }
     }
     Ok(out)
@@ -783,6 +803,21 @@ mod tests {
 
     fn symbol(text: &str) -> VenueSymbol {
         VenueSymbol::new(DataSource::Yahoo, text)
+    }
+
+    /// As Yahoo answered `^NSEI` on 24 December 2026: hours stamped from 09:15 in Mumbai, and a
+    /// flat row at the 15:30 close that closes the quarter hour from 15:15.
+    #[test]
+    fn an_indian_hour_runs_from_the_open_and_takes_the_closing_print() {
+        // 14:15, 15:15 and 15:30 in Mumbai.
+        let body = r#"{"chart":{"result":[{"meta":{"symbol":"^NSEI","exchangeName":"NSI",
+            "instrumentType":"INDEX","currency":"INR"},"timestamp":[1798101900,1798105500,1798106400],
+            "indicators":{"quote":[{"open":[10,11,13],"high":[12,12,13],"low":[9,10,13],
+            "close":[11,12,13],"volume":[0,0,0]}]}}],"error":null}}"#;
+        let bars = parse_bars(body, Timeframe::HOUR_1, i64::MAX).expect("bars");
+        let opens: Vec<i64> = bars.iter().map(|bar| bar.open_time).collect();
+        assert_eq!(opens, [1_798_101_900_000, 1_798_105_500_000]);
+        assert_eq!((bars[1].high, bars[1].close), (13.0, 13.0));
     }
 
     #[test]
@@ -916,6 +951,7 @@ mod tests {
         take_session_close_print(
             &mut bars,
             Timeframe::MINUTE_30,
+            DataSource::Yahoo.market_grid("2222.SR"),
             &degenview_market_core::market::schedule::TADAWUL,
         );
         assert!(bars.is_empty());
