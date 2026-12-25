@@ -516,6 +516,9 @@ pub struct Broker {
     pub closed_trades: Log<Trade>,
     pub net_profit: f64,
     pub orders: Vec<Order>,
+    /// How far TradingView's running total of the pending market orders has moved away from what
+    /// they will really leave open: see [`Self::to_reverse`].
+    drift: f64,
     equity_curve: Log<f64>,
     extremes: super::EquityExtremes,
     last_close: f64,
@@ -548,6 +551,7 @@ impl Broker {
             closed_trades: Log::default(),
             net_profit: 0.0,
             orders: Vec::new(),
+            drift: 0.0,
             equity_curve: Log::default(),
             extremes,
             last_close: 0.0,
@@ -782,6 +786,10 @@ impl Broker {
         order.called = order.sequence;
         self.next_sequence += 1;
         if order.kind.is_entry_like() {
+            if self.market_orders().is_empty() {
+                // They have filled, and the total starts at the position again.
+                self.drift = 0.0;
+            }
             order.called = self
                 .orders
                 .iter()
@@ -810,6 +818,12 @@ impl Broker {
             OrderKind::CloseAll => return self.place_close_all(order),
             OrderKind::Entry | OrderKind::Order => {}
         }
+        let replaced_sell = admitted && self.replaces_a_market_sell(&order);
+        let before = if replaced_sell {
+            self.projected(None).position()
+        } else {
+            0.0
+        };
         // `retain` keeps what is true: drop the pending entry or order this one replaces, and
         // nothing else.
         self.orders
@@ -817,6 +831,12 @@ impl Broker {
         // A refused order still takes the one it was to replace with it.
         if admitted {
             self.orders.push(order);
+        } else {
+            self.drift = 0.0;
+        }
+        if replaced_sell {
+            // The total moves as far as the position will, and the other way.
+            self.drift += 2.0 * (before - self.projected(None).position());
         }
     }
 
@@ -824,8 +844,8 @@ impl Broker {
     /// may be placed at all. Nothing of this is checked again at the fill.
     fn admit(&self, order: &mut Order) -> bool {
         // Before the order it replaces goes: a market order placed twice on one bar finds the
-        // first still pending, and gets no reversal quantity, as on TradingView.
-        order.reversal = self.projected(None).opposite(order.is_long);
+        // first still pending, which has turned the position around for it, as on TradingView.
+        order.reversal = self.to_reverse(order);
         // The limits count what the pending market orders will leave open.
         // A market order is not counted against the one it replaces; a price order is.
         let book = self.projected(order.is_market().then_some(order.id.as_str()));
@@ -856,7 +876,7 @@ impl Broker {
             .filter(|trade| trade.is_long != order.is_long)
             .map(|trade| trade.quantity)
             .sum();
-        let waiting = self.projected(None).opposite(order.is_long) - open;
+        let waiting = self.to_reverse(order) - open;
         let affordable = order
             .quantity
             .is_some_and(|own| self.affords(order, own, self.mark));
@@ -892,7 +912,7 @@ impl Broker {
                 return false;
             }
             _ if order.is_market() => {
-                if self.projected(None).opposite(order.is_long) > EPSILON {
+                if self.to_reverse(order) > EPSILON {
                     return true;
                 }
                 own
@@ -902,6 +922,31 @@ impl Broker {
             _ => own + order.reversal,
         };
         needed <= EPSILON || self.affords(order, needed, self.mark)
+    }
+
+    /// What an entry trades besides its own quantity to turn the position around: the position the
+    /// pending market orders will leave. A market entry is sized by TradingView's running total of
+    /// it, which starts at what is held and takes every market order as it is placed. There an
+    /// order placed again under its id adds what its size grew by, and does so without a sign: a
+    /// smaller sell takes from the total where it should add to it. Measured for entries and
+    /// orders of one side replaced on one bar; a price entry was not, and goes by the position.
+    fn to_reverse(&self, order: &Order) -> f64 {
+        let drift = if order.is_market() { self.drift } else { 0.0 };
+        let position = self.projected(None).position() + drift;
+        if order.is_long { -position } else { position }.max(0.0)
+    }
+
+    /// Whether `order` is a market sell taking the place of another, which moves [`Self::drift`]. A
+    /// replaced buy moves the total as it moves the position. One that turns to the other side or
+    /// comes from a level has not been measured and moves nothing.
+    fn replaces_a_market_sell(&self, order: &Order) -> bool {
+        let sells =
+            |order: &Order| order.kind.is_entry_like() && order.is_market() && !order.is_long;
+        sells(order)
+            && self
+                .orders
+                .iter()
+                .any(|other| other.id == order.id && sells(other))
     }
 
     /// The pending market orders as they fill at one price: every buy before any sell, each in
@@ -1268,7 +1313,12 @@ impl Broker {
     }
 
     pub fn cancel(&mut self, id: &str) {
+        let pending = self.orders.len();
         self.orders.retain(|order| order.id != id);
+        if self.orders.len() < pending {
+            // Not measured, so an entry goes by the position from here on.
+            self.drift = 0.0;
+        }
     }
 
     pub fn cancel_all(&mut self) {

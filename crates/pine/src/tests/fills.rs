@@ -202,6 +202,120 @@ fn capped(body: &str) -> f64 {
     position(&run_with("pyramiding=1", body, &FLAT))
 }
 
+/// Several market orders on one bar, some placed again under their id: the position held, the calls
+/// (`e` an entry, `o` an order; its id, side and quantity) and the position after they filled, as
+/// TradingView gave them on `BINANCE:BTCUSDT` (25 December 2026).
+#[test]
+fn an_entry_reverses_the_total_that_orders_placed_again_have_left() {
+    type Call = (char, char, f64);
+    let cases: [(f64, &[Call], f64); 8] = [
+        (
+            2.0,
+            &[('e', 'R', -6.0), ('e', 'R', -2.0), ('e', 'D', 1.0)],
+            13.0,
+        ),
+        (
+            1.0,
+            &[
+                ('o', 's', -7.0),
+                ('o', 's', -5.0),
+                ('o', 's', -6.0),
+                ('e', 'B', 4.0),
+                ('o', 's', -7.0),
+            ],
+            5.0,
+        ),
+        (
+            13.0,
+            &[('e', 'R', -4.0), ('e', 'R', -6.0), ('e', 'B', 6.0)],
+            28.0,
+        ),
+        (1.0, &[('e', 'R', -6.0), ('e', 'R', -2.0)], -1.0),
+        (1.0, &[('e', 'R', -2.0), ('e', 'D', 1.0)], 1.0),
+        (
+            1.0,
+            &[('e', 'D', 1.0), ('e', 'R', -2.0), ('e', 'D', 3.0)],
+            2.0,
+        ),
+        (
+            1.0,
+            &[('o', 's', -7.0), ('e', 'B', 4.0), ('o', 's', -5.0)],
+            6.0,
+        ),
+        (
+            3.0,
+            &[('e', 'R', -2.0), ('e', 'R', -6.0), ('e', 'D', 1.0)],
+            -1.0,
+        ),
+    ];
+    for (held, calls, after) in cases {
+        let calls: String = calls
+            .iter()
+            .map(|(kind, id, quantity)| {
+                let call = if *kind == 'e' { "entry" } else { "order" };
+                let side = if *quantity > 0.0 { "long" } else { "short" };
+                let quantity = quantity.abs();
+                format!("    strategy.{call}(\"{id}\", strategy.{side}, qty={quantity})\n")
+            })
+            .collect();
+        let body = |bar: usize| {
+            format!(
+                "if bar_index == {bar}\n    strategy.order(\"A\", strategy.long, qty={held})\n\
+                 if bar_index == {}\n{calls}",
+                bar + 1
+            )
+        };
+        let bars = [[100.0; 4]; 3];
+        let session = run("", &body(0), &bars);
+        assert_eq!(position(&session), after, "from {held}:\n{calls}");
+        // And the same with a total that has moved away on an earlier bar.
+        let earlier = "if bar_index == 0\n    strategy.order(\"x\", strategy.short, qty=9)\n    \
+                       strategy.order(\"x\", strategy.short, qty=2)\n\
+                       if bar_index == 1\n    strategy.close_all()\n";
+        let session = run("", &format!("{earlier}{}", body(2)), &[[100.0; 4]; 5]);
+        assert_eq!(position(&session), after, "later, from {held}:\n{calls}");
+    }
+}
+
+/// What was not measured with an order placed again goes by the position alone: one the account
+/// cannot afford, one a rule forbids, one cancelled since, and an entry at a price.
+#[test]
+fn a_replaced_order_that_will_not_trade_leaves_the_next_entry_its_size() {
+    let after = |calls: &str| {
+        let body = format!(
+            "if bar_index == 0\n    strategy.order(\"A\", strategy.long, qty=2)\n\
+             if bar_index == 1\n{calls}"
+        );
+        run("", &body, &[[100.0; 4]; 4])
+    };
+    let short =
+        |quantity: u32| format!("    strategy.entry(\"R\", strategy.short, qty={quantity})\n");
+    let long = "    strategy.entry(\"D\", strategy.long, qty=1)\n";
+    let unaffordable = after(&format!("{}{}{long}", short(100_000), short(2)));
+    assert_eq!(position(&unaffordable), 1.0);
+    let cancelled = after(&format!(
+        "    strategy.order(\"E\", strategy.long, qty=1)\n{}{}    strategy.cancel(\"R\")\n{long}",
+        short(6),
+        short(2)
+    ));
+    assert_eq!(position(&cancelled), 4.0);
+    let at_a_price = after(&format!(
+        "{}{}    strategy.entry(\"D\", strategy.long, qty=1, limit=100)\n",
+        short(6),
+        short(2)
+    ));
+    assert_eq!(position(&at_a_price), 1.0);
+    let forbidden = after(&format!(
+        "    strategy.risk.allow_entry_in(strategy.direction.long)\n{}{}{long}",
+        short(6),
+        short(2)
+    ));
+    let bought: f64 = (forbidden.working.broker.closed_trades.iter())
+        .map(|trade| trade.quantity)
+        .sum();
+    assert_eq!(position(&forbidden) + bought, 3.0);
+}
+
 /// A short limit below the market: it fills at the next open.
 const SELL: &str = "strategy.entry(\"P\", strategy.short, qty=2, limit=close - 1)";
 const SHORT: &str = "if bar_index == 0\n    strategy.entry(\"s\", strategy.short, qty=4)";

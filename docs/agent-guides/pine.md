@@ -739,7 +739,10 @@ workers that fetch candles.
 - An entry's reversal is fixed as it is placed (`Order::reversal`): the opposite position once the
   pending market orders have filled (price orders not counted, one the account cannot afford not
   counted). The order trades that plus its own quantity whatever the position is by its fill. An
-  entry placed again under the same id finds the first still pending and reverses nothing.
+  entry placed again under the same id finds the first still pending, which reversed already.
+  TradingView keeps that position as a running total, and an order placed again adds what its size
+  grew by without a sign, so a replaced sell moves the total away from what will really be held
+  (`Broker::drift`, added for market entries only): long 2, `R` short 6, `R` short 2, `D` long 1 makes `D` buy 13.
 - At one price, market orders fill before price orders, every buy before any sell, each group in
   call order (`Broker::market_orders`; a close buys when it closes a short). Price orders reached at
   one price, exits included, fill stops before limits, then buys before sells (`consider`). One
