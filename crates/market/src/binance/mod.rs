@@ -11,6 +11,7 @@ mod endpoints;
 mod klines;
 mod liquidations;
 mod open_interest;
+mod open_interest_files;
 mod quotes;
 mod taker_flow;
 

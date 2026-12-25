@@ -860,6 +860,10 @@ impl Http for SlowHttp {
         self.inner.get(request)
     }
 
+    fn get_bytes(&self, request: &Request<'_>) -> Result<Vec<u8>, crate::ports::http::Error> {
+        self.inner.get_bytes(request)
+    }
+
     fn get_raw(&self, request: &Request<'_>) -> Result<Answer, crate::ports::http::Error> {
         self.inner.get_raw(request)
     }
