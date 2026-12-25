@@ -20,14 +20,13 @@ use crate::ui::chart::series::{
 use crate::ui::pine::geometry::{
     self as geometry, LabelGlyph, LabelShape, arrowhead, arrowheads, band_triangles,
     block_font_size, box_text_placement, candle_index_for_bar, dash_pattern, extended_box,
-    extended_line, faded, is_visible, label_font_size, label_layout, polyline_points, rgba,
-    series_index,
+    extended_line, faded, is_visible, label_layout, polyline_points, rgba, series_index,
 };
 use degenview_market_core::Kline;
 use degenview_pine::compiler::program::VisualOutput;
 use degenview_pine::outputs::{
     DISPLAY_PANE, FillAnchors, FillGradient, FillOutput, FontFamily, LabelOutput, LabelStyle,
-    LineExtend, LineOutput, MarkerLocation, MarkerOutput, MarkerShape, PlotOutput, PlotStyle, Size,
+    LineExtend, LineOutput, MarkerLocation, MarkerOutput, MarkerShape, PlotOutput, PlotStyle,
     TableOutput, TextAlign, YLocation,
 };
 use degenview_pine::strategy::StrategyReport;
@@ -1148,7 +1147,7 @@ impl PineLayer<'_> {
             let Some(layout) = self.label_geometry(painter, label) else {
                 continue;
             };
-            let font = font_id(label_font_size(label.size), label.font_family);
+            let font = font_id(self.label_font(label), label.font_family);
             let text = rgba(label.text_color);
             if let Some(fill) = label.color.filter(|c| is_visible(*c)) {
                 draw_label_shape(painter, &layout, rgba(fill), LABEL_RADIUS);
@@ -1170,6 +1169,11 @@ impl PineLayer<'_> {
         }
     }
 
+    /// The point size a label's text is set at: `size.auto` follows the zoom.
+    fn label_font(&self, label: &LabelOutput) -> f32 {
+        geometry::label_font_size(label.size, self.slot_width)
+    }
+
     /// Where a label sits: its bubble, pointer and glyph, from its anchor and measured text. None
     /// when the bar is not on screen.
     fn label_geometry(
@@ -1179,7 +1183,7 @@ impl PineLayer<'_> {
     ) -> Option<geometry::LabelLayout> {
         let y = self.label_y(label)?;
         let anchor = Pos2::new(self.x_bar(label.x), y);
-        let font = label_font_size(label.size);
+        let font = self.label_font(label);
         let measured = measure(painter, &label.text, font_id(font, label.font_family));
         Some(label_layout(
             label.style,
@@ -1204,7 +1208,7 @@ impl PineLayer<'_> {
             self.count(),
         );
         let candle = self.candles.get(usize::try_from(slot).ok()?)?;
-        let gap = geometry::label_off_bar(label.style, label_font_size(label.size));
+        let gap = geometry::label_off_bar(label.style, self.label_font(label));
         Some(self.off_candle(candle, below, gap))
     }
 
@@ -1241,7 +1245,7 @@ impl PineLayer<'_> {
                     Some(_) => geometry::char_stand(marker.size, slot, below),
                     None => geometry::marker_stand(marker.size, slot),
                 };
-                let font = FontId::proportional(label_font_size(Size::Normal));
+                let font = FontId::proportional(geometry::MARKER_FONT_SIZE);
                 let line = text.map_or(0.0, |_| measure(painter, "A", font.clone()).y);
                 // From the marker's point to the centre of the text's first line.
                 let past = stand.text - stand.shape;
@@ -1301,7 +1305,7 @@ impl PineLayer<'_> {
             .slot(&marker.texts, &ahead.texts, i)
             .and_then(|text| text.as_deref())
             .unwrap_or("");
-        let font = FontId::proportional(label_font_size(Size::Normal));
+        let font = FontId::proportional(geometry::MARKER_FONT_SIZE);
         // An empty string still measures a line high, so the bubble without text has its own size.
         let body = if text.is_empty() {
             metrics.empty
@@ -4212,6 +4216,38 @@ mod tests {
             hovered(&[&b_layer, &c_layer]).as_deref(),
             Some("label under")
         );
+    }
+
+    /// The bubble of a label as it is laid out: `size.auto` follows the layer's bar spacing, a
+    /// number is the font size itself.
+    #[test]
+    fn a_labels_bubble_follows_its_size_and_the_zoom() {
+        let candles = candles(5);
+        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
+        let height = |size: Size, slot: f32| {
+            let mut output = empty();
+            let mut label = tip_label(2, 150.0, "a", Some("tip"));
+            label.size = size;
+            label.style = LabelStyle::LabelCenter;
+            output.labels.push(label);
+            let mut layer = layer(&output, &candles, &x, &y);
+            layer.slot_width = slot;
+            with_painter(|painter| layer.hover_targets(painter))[0]
+                .rect
+                .height()
+        };
+        // A line of text is laid out in whole pixels, at 30 points two short of its share.
+        let near = |drawn: f32, expected: f32| {
+            assert!(
+                (drawn / expected - 1.0).abs() <= 0.05,
+                "{drawn}, not {expected}"
+            );
+        };
+        // 0.24 of the spacing, and a bubble 2.1 font sizes high.
+        near(height(Size::Auto, 50.0), 25.2);
+        near(height(Size::Auto, 100.0), 50.4);
+        near(height(Size::Points(30), 50.0), 63.0);
+        near(height(Size::Normal, 100.0), 25.2);
     }
 
     #[test]

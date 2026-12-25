@@ -546,7 +546,9 @@ workers that fetch candles.
     edge. Cells are 1.68 font sizes high and add 0.58 font sizes to text width (`cell_padding`).
   - Label sizes (`label_font_size`): 7, 9, 12, 18, 24 px. Bubbles are 2.1 font sizes high
     and add 1.55 font sizes to text width (`label_padding`, `label_pointer`). Numeric `Size::Points(n)`
-    is `n` for a table/box and `n * 12 / 14` for a label. `shape_label` keeps normal text
+    is `n` for a table, a box and a label alike, though a label's `size.normal` is 12 and theirs 14.
+    `size.auto` is 0.24 of the bar spacing. A `yloc.abovebar` label stands 2.5 font sizes off its
+    bar, bare text 8/3 (`label_off_bar`). `shape_label` keeps normal text
     size while the bubble and tip offset grow (11, 23, 38, 56, 75 pt). Font widths differ a few
     percent. Non-label shape text uses the label scale and `plotchar` glyphs use 12 pt, both
     unmeasured against TradingView.
