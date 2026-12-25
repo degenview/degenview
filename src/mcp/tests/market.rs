@@ -41,6 +41,8 @@ impl QuoteProvider for OneMarket {
                     SourceQuote {
                         price: 64_250.5,
                         previous_day_price: Some(63_000.0),
+                        bid: None,
+                        ask: None,
                         volume_24h: Some(1.5e9),
                         volume_kind: Some(
                             degenview_market_core::market::quote::VolumeKind::QuoteCurrency,

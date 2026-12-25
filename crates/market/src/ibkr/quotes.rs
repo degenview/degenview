@@ -1,12 +1,14 @@
-//! Watchlist prices: the program's latest trade of each share and the close before it, one call
-//! for a round. A share it has no price for (not listed, or no subscription) is left out of the
-//! answer, so it is shown as having none.
+//! Watchlist prices: the program's latest trade of each share or option contract and the close
+//! before it, one call for a round. An option contract also carries its bid and ask. A market it
+//! has no price for (not listed, or no subscription) is left out of the answer, so it is shown as
+//! having none.
 
 use super::Ibkr;
 use super::wire::{self, provider_error};
 use crate::error::ProviderError;
 use crate::venue::quotes::{Fetched, QuoteRequest, QuoteSource};
 use degenview_market_core::exchange::Market;
+use degenview_market_core::market::option;
 use degenview_market_core::market::quote::SourceQuote;
 use std::collections::HashMap;
 
@@ -38,11 +40,14 @@ impl QuoteSource for Ibkr {
             .zip(&tickers)
             .filter_map(|(request, ticker)| {
                 let price = by_ticker.get(ticker)?;
+                let contract = option::parse(request.symbol.as_str()).is_some();
                 Some((
                     request.symbol.as_str().to_owned(),
                     SourceQuote {
                         price: price.last,
                         previous_day_price: price.previous_close,
+                        bid: price.bid.filter(|_| contract),
+                        ask: price.ask.filter(|_| contract),
                         timestamp_ms: Some(price.at_ms),
                         market_closed: price.closed,
                         ..SourceQuote::default()

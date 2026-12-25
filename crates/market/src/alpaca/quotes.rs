@@ -335,6 +335,8 @@ fn parse<R: Borrow<QuoteRequest>>(
             SourceQuote {
                 price,
                 previous_day_price: priced_ms.and_then(|ms| close_before(snapshot, ms)),
+                bid: None,
+                ask: None,
                 volume_24h: volume,
                 volume_kind: volume.map(|_| VolumeKind::Shares),
                 timestamp_ms: trade_ms,

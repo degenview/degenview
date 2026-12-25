@@ -24406,6 +24406,14 @@ msgid "Note"
 msgstr "ध्यान दें"
 
 #: src/model/watchlist/mod.rs
+msgctxt "watchlist column"
+msgid "Ask"
+msgstr "आस्क"
+
+msgctxt "watchlist column"
+msgid "Bid"
+msgstr "बिड"
+
 msgctxt "watchlist column, extended hours"
 msgid "Ext"
 msgstr "विस्ता."

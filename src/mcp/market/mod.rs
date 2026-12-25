@@ -698,6 +698,8 @@ mod tests {
         let id = InstrumentId::new(DataSource::Alpaca, "AAPL");
         let quote = WatchlistQuote {
             last: Some(190.5),
+            bid: None,
+            ask: None,
             change: Some(1.5),
             change_percent: Some(0.79),
             change_basis: Some(ChangeBasis::PreviousClose),

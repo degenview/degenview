@@ -142,6 +142,8 @@ fn parse(
                 SourceQuote {
                     price: mid,
                     previous_day_price: None,
+                    bid: None,
+                    ask: None,
                     volume_24h: None,
                     volume_kind: None,
                     timestamp_ms: price
@@ -388,6 +390,8 @@ mod tests {
         SourceQuote {
             price,
             previous_day_price: None,
+            bid: None,
+            ask: None,
             volume_24h: None,
             volume_kind: None,
             timestamp_ms: None,

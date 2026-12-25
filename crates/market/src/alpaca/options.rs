@@ -320,6 +320,8 @@ fn chain_quote(
 /// A contract's watchlist price: the last trade, else the newest daily close, measured from the
 /// daily close before the day of that price.
 fn contract_quote(snapshot: &Value) -> Option<SourceQuote> {
+    let bid = price(Some(snapshot), "/latestQuote/bp");
+    let ask = price(Some(snapshot), "/latestQuote/ap");
     let trade_ms = time(snapshot.get("latestTrade"));
     let (price, priced_ms) = price(Some(snapshot), "/latestTrade/p")
         .map(|last| (last, trade_ms))
@@ -333,6 +335,8 @@ fn contract_quote(snapshot: &Value) -> Option<SourceQuote> {
     Some(SourceQuote {
         price,
         previous_day_price: priced_ms.and_then(|ms| super::quotes::close_before(snapshot, ms)),
+        bid,
+        ask,
         volume_24h: volume,
         volume_kind: volume.map(|_| VolumeKind::Contracts),
         timestamp_ms: trade_ms,
@@ -498,7 +502,14 @@ mod tests {
         let value: Value = serde_json::from_str(SNAPSHOTS).expect("json");
         let quote = contract_quote(&value["snapshots"]["AAPL261218C00200000"]).expect("a quote");
         assert_eq!((quote.price, quote.previous_day_price), (4.35, Some(4.0)));
+        assert_eq!((quote.bid, quote.ask), (Some(4.3), Some(4.4)));
         assert_eq!(quote.volume_24h, Some(1200.0));
         assert_eq!(quote.volume_kind, Some(VolumeKind::Contracts));
+        let untraded = contract_quote(&value["snapshots"]["AAPL261218C00210000"]).expect("a quote");
+        assert_eq!(
+            (untraded.bid, untraded.ask),
+            (None, None),
+            "zero sides are no quote"
+        );
     }
 }

@@ -254,7 +254,9 @@ pub fn merge_of(kind: EntityKind, sync_id: &str) -> Merge {
 
 fn setting_category(key: &str) -> Option<Category> {
     match key {
-        "watchlist.flags" | "watchlist.symbolDisplay" => Some(Category::Watchlists),
+        "watchlist.flags" | "watchlist.symbolDisplay" | "watchlist.columnsChosen" => {
+            Some(Category::Watchlists)
+        }
         _ => None,
     }
 }
@@ -288,7 +290,9 @@ pub fn setting_policy(key: &str) -> SettingPolicy {
         | "timeframePicker.favorites"
         | "timeframePicker.hidden"
         | "chart.defaultTemplate" => SettingPolicy::Portable(Merge::LastWriterWins),
-        "watchlist.flags" | "watchlist.symbolDisplay" => SettingPolicy::Portable(Merge::ThreeWay),
+        "watchlist.flags" | "watchlist.symbolDisplay" | "watchlist.columnsChosen" => {
+            SettingPolicy::Portable(Merge::ThreeWay)
+        }
         _ => SettingPolicy::Local,
     }
 }

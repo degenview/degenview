@@ -83,12 +83,21 @@ fn parse(
         let volume = raw_number(entry.get("regularMarketVolume"))
             // A day's figure, as a daily bar's.
             .filter(|_| DataSource::Yahoo.provides_volume(symbol, Timeframe::DAY_1));
+        let contract = DataSource::Yahoo.option(symbol).is_some();
+        let side = |name: &str| {
+            if !contract {
+                return None;
+            }
+            number(symbol, entry.get(name)).filter(|price| *price > 0.0)
+        };
         quotes.insert(
             symbol.to_uppercase(),
             SourceQuote {
                 price,
                 previous_day_price: number(symbol, entry.get("regularMarketPreviousClose"))
                     .filter(|close| *close > 0.0),
+                bid: side("bid"),
+                ask: side("ask"),
                 volume_24h: volume,
                 volume_kind: volume.map(|_| volume_kind(symbol)),
                 timestamp_ms: seconds(entry.get("regularMarketTime")),
@@ -255,6 +264,26 @@ mod tests {
         let extended = extended_quote("AAPL", &entry, 190.5).expect("extended");
         assert_eq!(extended.session, ExtendedSession::Post);
         assert_eq!(extended.price, 191.0);
+    }
+
+    #[test]
+    fn an_option_quote_carries_its_bid_and_ask_and_a_share_does_not() {
+        let body = r#"{"quoteResponse":{"result":[{"symbol":"AAPL261218C00200000",
+        "exchange":"OPR","quoteType":"OPTION","currency":"USD","regularMarketPrice":4.35,
+        "regularMarketPreviousClose":4.1,"regularMarketVolume":1200,
+        "regularMarketTime":1794603600,"bid":4.3,"ask":4.4},
+        {"symbol":"AAPL","exchange":"NMS","quoteType":"EQUITY","currency":"USD",
+        "regularMarketPrice":190.5,"regularMarketPreviousClose":188.0,
+        "regularMarketTime":1794603600,"bid":190.4,"ask":190.6}]}}"#;
+        let (quotes, rejected) = parse(body, OPEN).expect("quotes");
+        assert!(rejected.is_empty());
+        let quote = &quotes["AAPL261218C00200000"];
+        assert_eq!(quote.price, 4.35);
+        assert_eq!(quote.previous_day_price, Some(4.1));
+        assert_eq!((quote.bid, quote.ask), (Some(4.3), Some(4.4)));
+        assert_eq!(quote.volume_kind, Some(VolumeKind::Contracts));
+        let share = &quotes["AAPL"];
+        assert_eq!((share.bid, share.ask), (None, None));
     }
 
     #[test]
