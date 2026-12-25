@@ -11,8 +11,9 @@ use crate::model::watchlist::layout::{Filter, Flags, Row};
 use crate::model::watchlist::quote::WatchlistQuote;
 use crate::model::watchlist::text::ImportReport;
 use crate::model::watchlist::{
-    EntryId, Watchlist, WatchlistColumn, WatchlistDisplaySettings, WatchlistError, WatchlistFlag,
-    WatchlistInstrument, WatchlistNotice, WatchlistSort, WatchlistSymbolDisplay,
+    EntryId, Watchlist, WatchlistChartRange, WatchlistColumn, WatchlistDisplaySettings,
+    WatchlistError, WatchlistFlag, WatchlistInstrument, WatchlistNotice, WatchlistSort,
+    WatchlistSymbolDisplay,
 };
 use crate::service::work_queue::Pending;
 use crate::ui::fundamentals::financials::Place;
@@ -131,6 +132,11 @@ pub enum WatchlistAction {
     SetShowsChart {
         list: EntryId,
         shows: bool,
+    },
+    /// Draw the list's small charts over this range.
+    SetChartRange {
+        list: EntryId,
+        range: WatchlistChartRange,
     },
     SetSymbolDisplay {
         list: EntryId,
@@ -391,7 +397,7 @@ impl WatchlistSidebarState {
         self.detail_demand.as_ref()
     }
 
-    /// Markets whose month of closes the rows drawn this frame chart; none when the chart is off.
+    /// Markets whose recent closes the rows drawn this frame chart; none when the chart is off.
     pub fn trend_demand(&self) -> &[InstrumentId] {
         if self.demands_trends {
             &self.demand

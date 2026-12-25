@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "A watchlist's small charts can show the last 3 or 7 days instead of the month: choose 3D, 7D or 1M under Columns in the watchlist options, for each list on its own.",
+      "de": "Die kleinen Charts einer Watchlist können statt des Monats die letzten 3 oder 7 Tage zeigen: Wähle 3T, 7T oder 1M unter Spalten in den Watchlist-Optionen, für jede Liste einzeln.",
+      "es": "Los gráficos pequeños de una lista de seguimiento pueden mostrar los últimos 3 o 7 días en lugar del mes: elige 3D, 7D o 1M en Columnas, dentro de las opciones de la lista, para cada lista por separado.",
+      "hi": "वॉचलिस्ट के छोटे चार्ट अब महीने की जगह पिछले 3 या 7 दिन दिखा सकते हैं: वॉचलिस्ट विकल्पों में कॉलम के अंदर हर लिस्ट के लिए अलग से 3D, 7D या 1M चुनें।",
+      "pl": "Małe wykresy na liście obserwowanych mogą pokazywać ostatnie 3 lub 7 dni zamiast miesiąca: wybierz 3D, 7D lub 1M w Kolumnach w opcjach listy, osobno dla każdej listy.",
+      "ru": "Мини-графики списка наблюдения могут показывать последние 3 или 7 дней вместо месяца: выберите 3Д, 7Д или 1М в разделе «Столбцы» в параметрах списка, для каждого списка отдельно.",
+      "zh": "自选列表的小图表可以显示最近 3 天或 7 天，而不只是一个月：在列表选项的“列”中选择 3天、7天或 1M，每个列表单独设置。",
+      "zh-Hant": "自選清單的小圖表可以顯示最近 3 天或 7 天，而不只是一個月：在清單選項的「欄」中選擇 3天、7天或 1M，每個清單單獨設定。"
+    }
+  }
+]

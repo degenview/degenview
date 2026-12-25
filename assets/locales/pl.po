@@ -17421,8 +17421,8 @@ msgid "Show"
 msgstr "Pokaż"
 
 #: src/ui/watchlist/sidebar/header.rs src/ui/watchlist/sidebar/menus.rs
-msgid "Show 1M Chart"
-msgstr "Pokaż wykres 1M"
+msgid "Show Chart"
+msgstr "Pokaż wykres"
 
 #: src/native_bridge.rs src/ui/watchlist/sidebar/header.rs
 msgid "Show All"
@@ -27121,10 +27121,20 @@ msgctxt "side"
 msgid "Sell"
 msgstr "Sprzedaż"
 
-#: src/ui/watchlist/rows.rs
+#: src/model/watchlist/mod.rs
 msgctxt "sparkline column"
 msgid "1M"
 msgstr "1M"
+
+#: src/model/watchlist/mod.rs
+msgctxt "sparkline column"
+msgid "3D"
+msgstr "3D"
+
+#: src/model/watchlist/mod.rs
+msgctxt "sparkline column"
+msgid "7D"
+msgstr "7D"
 
 #: src/pine_studio/ai/panel.rs
 msgctxt "stop button"

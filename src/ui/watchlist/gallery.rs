@@ -5,7 +5,7 @@
 use crate::model::watchlist::layout::Flags;
 use crate::model::watchlist::quote::{Freshness, WatchlistQuote};
 use crate::model::watchlist::{
-    Watchlist, WatchlistColumn, WatchlistInstrument, WatchlistSymbolDisplay,
+    Watchlist, WatchlistChartRange, WatchlistColumn, WatchlistInstrument, WatchlistSymbolDisplay,
 };
 use crate::ui::render_tests::Screen;
 use crate::ui::theme;
@@ -375,4 +375,52 @@ fn the_sidebar_draws_in_the_pseudo_locale() {
             }
         }
     });
+}
+
+/// The title over the charts names the range the list draws, and goes with them.
+#[test]
+fn the_chart_column_is_titled_with_the_range_of_its_list() {
+    let quote = |_: &InstrumentId| None;
+    let flags = Flags::default();
+    let titles = |shows_chart: bool, range: WatchlistChartRange| {
+        let mut list = Watchlist::new("Favorites");
+        let (source, symbol, id, ..) = MARKETS[0];
+        list.add(WatchlistInstrument::from_market(source, symbol, id), None)
+            .expect("added");
+        list.display.shows_chart = shows_chart;
+        list.display.chart_range = range;
+        let width = style::minimum_panel_width(&list.display);
+        let lists = [list];
+        let input = WatchlistSidebarInput {
+            volume: &|_| None,
+            fundamentals: &|_| None,
+            today: crate::model::chart::events::new_york(0).0,
+            lists: &lists,
+            flags: &flags,
+            quote: &quote,
+            trends: &HashMap::new(),
+            focused_market: None,
+            load_failed: false,
+            error: None,
+            import_report: None,
+        };
+        let mut state = WatchlistSidebarState::default();
+        let mut screen = Screen::new(Vec2::new(width, 520.0));
+        let mut last = None;
+        for _ in 0..3 {
+            last = Some(screen.run(vec![], |ui| {
+                sidebar::show(ui, &mut state, &input);
+            }));
+        }
+        let output = last.expect("a frame");
+        WatchlistChartRange::ALL
+            .map(WatchlistChartRange::title)
+            .into_iter()
+            .filter(|title| Screen::rect_of(&output, title).is_some())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(titles(true, WatchlistChartRange::ThreeDays), ["3D"]);
+    assert_eq!(titles(true, WatchlistChartRange::Week), ["7D"]);
+    assert_eq!(titles(true, WatchlistChartRange::Month), ["1M"]);
+    assert!(titles(false, WatchlistChartRange::Week).is_empty());
 }

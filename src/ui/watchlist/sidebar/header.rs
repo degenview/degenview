@@ -6,8 +6,8 @@ use super::{PromptKind, WatchlistAction, WatchlistSidebarInput, WatchlistSidebar
 
 use crate::i18n::{tr, tr_c};
 use crate::model::watchlist::{
-    Watchlist, WatchlistColumn, WatchlistFlag, WatchlistSort, WatchlistSortKey,
-    WatchlistSymbolDisplay,
+    Watchlist, WatchlistChartRange, WatchlistColumn, WatchlistFlag, WatchlistSort,
+    WatchlistSortKey, WatchlistSymbolDisplay,
 };
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
@@ -390,7 +390,7 @@ fn options_menu(
                     ui,
                     kit::MenuRow {
                         checked: shows,
-                        ..kit::MenuRow::new(tr!("Show 1M Chart"))
+                        ..kit::MenuRow::new(tr!("Show Chart"))
                     },
                 );
                 if chart.clicked() {
@@ -398,6 +398,22 @@ fn options_menu(
                         list: list.id,
                         shows: !shows,
                     });
+                }
+                for range in WatchlistChartRange::ALL {
+                    let drawn = shows && list.display.chart_range == range;
+                    let chosen = kit::menu_row(
+                        ui,
+                        kit::MenuRow {
+                            checked: drawn,
+                            ..kit::MenuRow::new(range.title())
+                        },
+                    );
+                    if chosen.clicked() && !drawn {
+                        actions.push(WatchlistAction::SetChartRange {
+                            list: list.id,
+                            range,
+                        });
+                    }
                 }
             },
         );
