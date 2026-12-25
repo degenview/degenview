@@ -72,7 +72,10 @@ pub(super) fn prices(gateway: &TwsGateway, tickers: &[&str]) -> Result<Vec<Price
     let client = gateway.client()?;
     let mut prices = Vec::new();
     for ticker in tickers {
-        let contract = super::bars::contract(ticker);
+        // A month the program no longer lists has no price.
+        let Ok(contract) = super::futures::contract(gateway, ticker) else {
+            continue;
+        };
         let subscription = match client.market_data(&contract).subscribe() {
             Ok(subscription) => subscription,
             Err(error) => {
@@ -121,7 +124,7 @@ pub(super) fn prices(gateway: &TwsGateway, tickers: &[&str]) -> Result<Vec<Price
                 last: price,
                 previous_close: close.filter(|_| last.is_some()),
                 at_ms: now_ms,
-                closed: !degenview_market_core::market::session::is_trading(now_ms),
+                closed: !super::bars::is_open(ticker, now_ms),
             });
         }
     }

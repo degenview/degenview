@@ -1,4 +1,6 @@
-//! Interactive Brokers' bars of the regular session: minutes to the half hour, and days.
+//! Interactive Brokers' bars, minutes to the half hour and days: of the regular session for shares
+//! and options, of the whole electronic session for futures (`futures`, which also cuts a front
+//! month from its contracts).
 //!
 //! The program answers the bars that end at a moment, counted in trading time, and is asked for
 //! more than are wanted so that a holiday cannot leave a page short of its count (`wire`): a page
@@ -14,6 +16,7 @@ use crate::kline_endpoint::{self, KlineEndpoint};
 use crate::paging::{HistoryStart, Paging};
 use crate::ports::gateway::{Bar, BarsRequest, Stamp};
 use crate::venue::candles::{CandleRequest, CandleSource};
+use degenview_market_core::market::cme::{self, Term};
 use degenview_market_core::{DataSource, Kline, Timeframe};
 use std::time::Duration;
 
@@ -39,9 +42,27 @@ impl KlineEndpoint for Ibkr {
         limit: usize,
         before: Option<i64>,
     ) -> Result<Vec<Kline>, ProviderError> {
-        let ticker = wire::ticker(id);
+        match cme::parse(id) {
+            Some((product, Term::Continuous)) => self.continuous_page(product, base, limit, before),
+            Some((product, Term::Month(month))) => {
+                self.month_page(product, month, base, limit, before)
+            }
+            None => self.bars_of(&wire::ticker(id), base, limit, before),
+        }
+    }
+}
+
+impl Ibkr {
+    /// Up to `limit` bars of `ticker`, oldest first: those before `before`, or the newest.
+    pub(super) fn bars_of(
+        &self,
+        ticker: &str,
+        base: Timeframe,
+        limit: usize,
+        before: Option<i64>,
+    ) -> Result<Vec<Kline>, ProviderError> {
         let request = BarsRequest {
-            ticker: &ticker,
+            ticker,
             length: base,
             before_ms: before,
             count: limit,

@@ -19,6 +19,7 @@
 use std::time::Duration;
 
 use super::bucket::{Grid, VIETNAM_ZONE};
+use super::cme;
 use super::search_text::normalize;
 use super::session::forex;
 use crate::DataSource;
@@ -415,16 +416,22 @@ pub const CONTRACTS: [Contract; 58] = [
     vietnam_future("VN100F2Q", "VN100 Futures, 2nd quarter"),
 ];
 
-/// The contracts `source` charts, in the list's order.
+/// The contracts `source` charts, in the list's order. Interactive Brokers' are its CME Group
+/// futures' front months ([`cme`]).
 pub fn listed_by(source: DataSource) -> impl Iterator<Item = &'static Contract> {
     CONTRACTS
         .iter()
+        .chain(cme::PRODUCTS.iter().map(|product| &product.contract))
         .filter(move |contract| contract.source == source)
 }
 
 /// The contract `source` calls `symbol`, in any case.
 pub fn find(source: DataSource, symbol: &str) -> Option<&'static Contract> {
     let symbol = symbol.trim();
+    // A dated month is its product's contract too.
+    if source == DataSource::Ibkr {
+        return cme::parse(symbol).map(|(product, _)| &product.contract);
+    }
     listed_by(source).find(|contract| contract.symbol.eq_ignore_ascii_case(symbol))
 }
 

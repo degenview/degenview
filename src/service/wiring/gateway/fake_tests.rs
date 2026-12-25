@@ -629,3 +629,55 @@ fn a_silent_request_that_cannot_be_replaced_keeps_its_bars() {
     assert_eq!(newest_start(&gateway), first);
     assert_eq!(fake.requests_of("historical").len(), 2);
 }
+
+#[test]
+fn futures_months_are_listed_expired_ones_among_them_and_charted_by_their_contract() {
+    let (_fake, gateway) = rig();
+    let mut months: Vec<(u16, u8)> = gateway
+        .futures("ES")
+        .expect("months")
+        .iter()
+        .map(|listed| (listed.month.year, listed.month.month))
+        .collect();
+    months.sort_unstable();
+    assert_eq!(months, [(2026, 9), (2026, 12), (2027, 3), (2027, 6)]);
+    // Silver and its micro share a symbol; only the multiplier tells them apart.
+    assert_eq!(gateway.futures("SIL").expect("months").len(), 1);
+
+    // The month's own session, evening hours among it, not the share session of New York.
+    let bars = gateway
+        .bars(&newest("ESH2027", Timeframe::MINUTE_30, 40))
+        .expect("bars");
+    assert_eq!(bars.len(), 40);
+    assert_ascending(&bars);
+    let Stamp::Instant(first) = bars[0].stamp else {
+        panic!("{:?}", bars[0])
+    };
+    assert!(
+        MIDSESSION * 1000 - first > 12 * 3_600_000,
+        "forty half hours of one morning reach into the night"
+    );
+
+    // An expired month still has its history, up to its last day.
+    let old = gateway
+        .bars(&BarsRequest {
+            ticker: "ESU2026",
+            length: Timeframe::DAY_1,
+            before_ms: Some(MIDSESSION * 1000),
+            count: 5,
+        })
+        .expect("bars");
+    let Some(Stamp::Day(last)) = old.last().map(|bar| bar.stamp) else {
+        panic!("{old:?}")
+    };
+    // 2026-09-18.
+    assert_eq!(last, 20_714);
+
+    assert!(matches!(
+        gateway.bars(&newest("ESM2031", Timeframe::DAY_1, 5)),
+        Err(Error::Refused { code, .. }) if code == NO_SECURITY_DEFINITION
+    ));
+    let prices = gateway.prices(&["ESH2027", "ESM2031"]).expect("prices");
+    assert_eq!(prices.len(), 1);
+    assert!(!prices[0].closed);
+}

@@ -9,6 +9,7 @@
 //! question and reads the answer.
 
 use degenview_market_core::Timeframe;
+use degenview_market_core::market::cme::Listed;
 
 /// When a bar opened, as the program states it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -19,7 +20,8 @@ pub enum Stamp {
     Day(i64),
 }
 
-/// One bar as the program sends it. The prices are the trades' of the regular session.
+/// One bar as the program sends it. The prices are the trades': of the regular session for a
+/// share or option, of the whole electronic session for a future.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Bar {
     pub stamp: Stamp,
@@ -27,14 +29,15 @@ pub struct Bar {
     pub high: f64,
     pub low: f64,
     pub close: f64,
-    /// The shares traded; `None` where the program sends none.
+    /// The shares (or a future's contracts) traded; `None` where the program sends none.
     pub volume: Option<f64>,
 }
 
 /// Which bars are asked for.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct BarsRequest<'a> {
-    /// The share as the program writes it (`AAPL`, `BRK B`).
+    /// The share as the program writes it (`AAPL`, `BRK B`), an option contract's symbol, or a
+    /// futures month (`ESZ2026`); never a front month (`ES1!`), which is a month by then.
     pub ticker: &'a str,
     /// A length the program serves itself (`DataSource::natives`).
     pub length: Timeframe,
@@ -119,7 +122,12 @@ pub trait Gateway: Send + Sync {
     /// The shares and funds whose ticker or name matches `pattern`, as the program lists them.
     fn search(&self, pattern: &str) -> Result<Vec<Share>, Error>;
 
-    /// The latest price of each of `tickers` (a share, or an option contract's symbol). One the
+    /// The contract months of the CME Group product `root` (`ES`), expired ones the program
+    /// still has history for among them, in any order.
+    fn futures(&self, root: &str) -> Result<Vec<Listed>, Error>;
+
+    /// The latest price of each of `tickers` (a share, an option contract's symbol or a futures
+    /// month). One the
     /// program has no price for is left out.
     fn prices(&self, tickers: &[&str]) -> Result<Vec<Price>, Error>;
 

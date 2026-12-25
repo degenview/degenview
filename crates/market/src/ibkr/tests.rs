@@ -10,6 +10,7 @@ use crate::venue::options::{OptionChains, OptionQuote};
 use crate::venue::quotes::{QuoteRequest, QuoteSource};
 use crate::venue::search::{NAME_SEPARATOR, SymbolSearch};
 use degenview_market_core::exchange::Market;
+use degenview_market_core::market::cme::{Listed, Month};
 use degenview_market_core::{DataSource, Timeframe, VenueSymbol};
 
 const MINUTE: i64 = 60_000;
@@ -474,4 +475,117 @@ fn the_chain_of_a_class_share_is_found_from_its_option_root() {
 
     assert_eq!(chain.underlying, "BRK.B");
     assert_eq!(chain.calls.len(), 1);
+}
+
+/// Days since 1970 of 2026-09-18, the day the September `ES` expires.
+const SEPTEMBER_EXPIRY: i64 = 20_714;
+
+fn es_months(rig: &Rig) {
+    let listed = |month: u8, year: u16, day: i64| Listed {
+        month: Month { year, month },
+        last_trade_day: day,
+    };
+    rig.gateway.list_futures(
+        "ES",
+        vec![
+            listed(9, 2026, SEPTEMBER_EXPIRY),
+            listed(12, 2026, SEPTEMBER_EXPIRY + 91),
+            listed(3, 2027, SEPTEMBER_EXPIRY + 182),
+        ],
+    );
+}
+
+fn day_bars(days: &[i64]) -> Vec<Bar> {
+    days.iter()
+        .map(|&day| bar(Stamp::Day(day), 100.0))
+        .collect()
+}
+
+#[test]
+fn a_front_month_is_cut_from_the_months_that_were_in_front() {
+    let rig = Rig::new();
+    es_months(&rig);
+    // December is in front from three sessions before September expires.
+    let roll = SEPTEMBER_EXPIRY - 3;
+    // December's own bars from before it took over are not the front month's.
+    rig.gateway
+        .answer_bars(day_bars(&[roll - 1, roll, roll + 1]))
+        .answer_bars(day_bars(&[roll - 2, roll - 1]));
+    let candles = venue(&rig)
+        .fetch_candles(&CandleRequest::latest(&symbol("ES1!"), Timeframe::DAY_1, 4))
+        .unwrap();
+    assert_eq!(
+        candles
+            .iter()
+            .map(|candle| candle.open_time / DAY_MS)
+            .collect::<Vec<_>>(),
+        [roll - 2, roll - 1, roll, roll + 1]
+    );
+    let asked: Vec<(String, Option<i64>)> = rig
+        .gateway
+        .asked()
+        .into_iter()
+        .filter_map(|asked| match asked {
+            GatewayAsked::Bars {
+                ticker, before_ms, ..
+            } => Some((ticker, before_ms)),
+            _ => None,
+        })
+        .collect();
+    // The month in front streams its newest; the one before stops at the roll.
+    assert_eq!(
+        asked,
+        [
+            ("ESZ2026".to_owned(), None),
+            ("ESU2026".to_owned(), Some(roll * DAY_MS)),
+        ]
+    );
+}
+
+#[test]
+fn a_front_month_is_quoted_as_the_month_it_is_today() {
+    let rig = Rig::new();
+    es_months(&rig);
+    rig.gateway.answer_prices(vec![Price {
+        ticker: "ESZ2026".to_owned(),
+        last: 6_000.25,
+        previous_close: Some(5_990.0),
+        at_ms: Rig::NOON,
+        closed: false,
+    }]);
+    let fetched = venue(&rig)
+        .fetch_quotes(
+            Market::Spot,
+            &[QuoteRequest::plain(DataSource::Ibkr, "ES1!")],
+        )
+        .unwrap();
+    assert_eq!(
+        rig.gateway.asked()[0],
+        GatewayAsked::Prices(vec!["ESZ2026".to_owned()])
+    );
+    assert_eq!(fetched.outcome.quotes["ES1!"].price, 6_000.25);
+}
+
+#[test]
+fn a_root_finds_its_front_month_and_the_coming_ones_beside_the_share() {
+    let rig = Rig::new();
+    es_months(&rig);
+    rig.gateway
+        .answer_shares(vec![share("ES", "EVERSOURCE ENERGY", "NYSE", "USD", false)]);
+    let found = venue(&rig).search_tickers("es").unwrap();
+    let ids: Vec<&str> = found
+        .hits
+        .iter()
+        .map(|hit| hit.full_symbol.as_str())
+        .collect();
+    assert_eq!(ids, ["ES", "ES1!", "ESZ2026", "ESH2027"]);
+}
+
+#[test]
+fn a_month_typed_with_a_short_year_is_found_without_a_symbol_search() {
+    let rig = Rig::new();
+    es_months(&rig);
+    let found = venue(&rig).search_tickers("/ESH7").unwrap();
+    assert_eq!(found.hits[0].full_symbol, "ESH2027");
+    assert!(rig.gateway.asked().is_empty());
 }

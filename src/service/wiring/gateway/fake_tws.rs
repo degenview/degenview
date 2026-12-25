@@ -151,6 +151,10 @@ mod wire {
         pub valid_exchanges: Option<String>,
         #[prost(string, optional, tag = "7")]
         pub long_name: Option<String>,
+        #[prost(string, optional, tag = "8")]
+        pub contract_month: Option<String>,
+        #[prost(string, optional, tag = "22")]
+        pub real_expiration_date: Option<String>,
         #[prost(string, optional, tag = "12")]
         pub time_zone_id: Option<String>,
         #[prost(string, optional, tag = "21")]
@@ -510,6 +514,11 @@ pub struct Stock {
     pub sec_type: &'static str,
     pub stock_type: &'static str,
     pub base: f64,
+    /// A future's contract month (`YYYYMM`), last trading day (`YYYYMMDD`) and multiplier; empty
+    /// for a share.
+    pub month: &'static str,
+    pub expiry: &'static str,
+    pub multiplier: f64,
 }
 
 impl Stock {
@@ -529,6 +538,9 @@ const STOCKS: &[Stock] = &[
         sec_type: "STK",
         stock_type: "COMMON",
         base: 190.0,
+        month: "",
+        expiry: "",
+        multiplier: 0.0,
     },
     Stock {
         con_id: 272_093,
@@ -539,6 +551,9 @@ const STOCKS: &[Stock] = &[
         sec_type: "STK",
         stock_type: "COMMON",
         base: 420.0,
+        month: "",
+        expiry: "",
+        multiplier: 0.0,
     },
     Stock {
         con_id: 756_733,
@@ -549,6 +564,9 @@ const STOCKS: &[Stock] = &[
         sec_type: "STK",
         stock_type: "ETF",
         base: 560.0,
+        month: "",
+        expiry: "",
+        multiplier: 0.0,
     },
     Stock {
         con_id: 72_063_691,
@@ -559,6 +577,9 @@ const STOCKS: &[Stock] = &[
         sec_type: "STK",
         stock_type: "COMMON",
         base: 470.0,
+        month: "",
+        expiry: "",
+        multiplier: 0.0,
     },
     // Listings a search finds that the gateway leaves out: another currency, another kind, a pink
     // sheet.
@@ -571,6 +592,9 @@ const STOCKS: &[Stock] = &[
         sec_type: "STK",
         stock_type: "COMMON",
         base: 3_300.0,
+        month: "",
+        expiry: "",
+        multiplier: 0.0,
     },
     Stock {
         con_id: 265_599,
@@ -581,6 +605,9 @@ const STOCKS: &[Stock] = &[
         sec_type: "WAR",
         stock_type: "",
         base: 12.0,
+        month: "",
+        expiry: "",
+        multiplier: 0.0,
     },
     Stock {
         con_id: 99_000_001,
@@ -591,7 +618,45 @@ const STOCKS: &[Stock] = &[
         sec_type: "STK",
         stock_type: "COMMON",
         base: 2.0,
+        month: "",
+        expiry: "",
+        multiplier: 0.0,
     },
+];
+
+const fn future(
+    con_id: i32,
+    symbol: &'static str,
+    exchange: &'static str,
+    month: &'static str,
+    expiry: &'static str,
+    multiplier: f64,
+    base: f64,
+) -> Stock {
+    Stock {
+        con_id,
+        symbol,
+        name: "FUTURE",
+        primary: exchange,
+        currency: "USD",
+        sec_type: "FUT",
+        stock_type: "",
+        base,
+        month,
+        expiry,
+        multiplier,
+    }
+}
+
+/// E-mini S&P 500 quarters around the tests' day, and silver beside the micro that shares its
+/// symbol.
+const FUTURES: &[Stock] = &[
+    future(500_001, "ES", "CME", "202609", "20260918", 50.0, 6_000.0),
+    future(500_002, "ES", "CME", "202612", "20261218", 50.0, 6_050.0),
+    future(500_003, "ES", "CME", "202703", "20270319", 50.0, 6_100.0),
+    future(500_004, "ES", "CME", "202706", "20270618", 50.0, 6_150.0),
+    future(500_005, "SI", "COMEX", "202703", "20270329", 5_000.0, 30.0),
+    future(500_006, "SI", "COMEX", "202703", "20270329", 1_000.0, 30.0),
 ];
 
 fn price_at(base: f64, secs: f64) -> f64 {
@@ -692,17 +757,42 @@ fn parse_bar_size(text: &str) -> Option<i64> {
     })
 }
 
+/// When `stock`'s session of `day` opens and closes: a future's runs from 18:00 the evening
+/// before to 17:00.
+fn hours_of(stock: &Stock, day: i64) -> (i64, i64) {
+    if stock.sec_type == "FUT" {
+        (
+            open_of(day) - 15 * 3600 - 1800,
+            open_of(day) + 7 * 3600 + 1800,
+        )
+    } else {
+        (open_of(day), close_of(day))
+    }
+}
+
 /// The bars a history request for `stock` answers, oldest first, as the program cuts them: from
 /// the session's open in steps of `size`, the last only as far as `now` has seen.
-fn history(stock: &Stock, size: i64, end: i64, window: Window, now: i64) -> Vec<(bool, Candle)> {
+fn history(
+    stock: &Stock,
+    size: i64,
+    end: i64,
+    window: Window,
+    now: i64,
+) -> Vec<(Option<i64>, Candle)> {
+    let hours = |day| hours_of(stock, day);
+    let last_day = stock
+        .expiry
+        .parse::<i64>()
+        .ok()
+        .map(|date| days_from_civil(date / 10_000, date / 100 % 100, date % 100));
     let mut days = Vec::new();
     let mut day = local_days(end);
     let floor = day - 4000;
     while day > floor {
-        if is_session_day(day) && open_of(day) < end {
+        if is_session_day(day) && hours(day).0 < end && last_day.is_none_or(|last| day <= last) {
             let wanted = match window {
                 Window::Days(n) => (days.len() as i64) < n,
-                Window::Seconds(n) => close_of(day) > end - n,
+                Window::Seconds(n) => hours(day).1 > end - n,
             };
             if !wanted {
                 break;
@@ -714,11 +804,10 @@ fn history(stock: &Stock, size: i64, end: i64, window: Window, now: i64) -> Vec<
     days.reverse();
     let mut bars = Vec::new();
     for day in days {
-        let (open, close) = (open_of(day), close_of(day));
+        let (open, close) = hours(day);
         if size == 0 {
-            if let Some(candle) = bar_of(stock, open, SESSION_MINUTES * MINUTE, close, end.min(now))
-            {
-                bars.push((true, candle));
+            if let Some(candle) = bar_of(stock, open, close - open, close, end.min(now)) {
+                bars.push((Some(day), candle));
             }
             continue;
         }
@@ -734,7 +823,7 @@ fn history(stock: &Stock, size: i64, end: i64, window: Window, now: i64) -> Vec<
                     continue;
                 }
                 if let Some(candle) = bar_of(stock, start, size, close, end.min(now)) {
-                    bars.push((false, candle));
+                    bars.push((None, candle));
                 }
             }
             start += size;
@@ -743,12 +832,11 @@ fn history(stock: &Stock, size: i64, end: i64, window: Window, now: i64) -> Vec<
     bars
 }
 
-fn bar_message(daily: bool, candle: Candle) -> wire::HistoricalDataBar {
+fn bar_message(day: Option<i64>, candle: Candle) -> wire::HistoricalDataBar {
     wire::HistoricalDataBar {
-        date: Some(if daily {
-            day_string(local_days(candle.start))
-        } else {
-            candle.start.to_string()
+        date: Some(match day {
+            Some(day) => day_string(day),
+            None => candle.start.to_string(),
         }),
         open: Some(candle.open),
         high: Some(candle.high),
@@ -1028,6 +1116,19 @@ fn find(contract: &wire::Contract) -> Vec<&'static Stock> {
             .filter(|stock| stock.symbol.replace(' ', "") == root)
             .collect();
     }
+    if sec_type == "FUT" || FUTURES.iter().any(|future| future.con_id == wanted) {
+        let exchange = contract.exchange.clone().unwrap_or_default();
+        return FUTURES
+            .iter()
+            .filter(|future| {
+                if wanted != 0 {
+                    future.con_id == wanted
+                } else {
+                    future.symbol == symbol && future.primary == exchange
+                }
+            })
+            .collect();
+    }
     STOCKS
         .iter()
         .filter(|stock| {
@@ -1044,6 +1145,19 @@ fn find(contract: &wire::Contract) -> Vec<&'static Stock> {
 }
 
 fn contract_of(stock: &Stock) -> wire::Contract {
+    if stock.sec_type == "FUT" {
+        return wire::Contract {
+            con_id: Some(stock.con_id),
+            symbol: Some(stock.symbol.to_owned()),
+            sec_type: Some(stock.sec_type.to_owned()),
+            exchange: Some(stock.primary.to_owned()),
+            currency: Some(stock.currency.to_owned()),
+            last_trade_date: Some(stock.expiry.to_owned()),
+            multiplier: Some(stock.multiplier),
+            local_symbol: Some(stock.symbol.to_owned()),
+            ..Default::default()
+        };
+    }
     wire::Contract {
         con_id: Some(stock.con_id),
         symbol: Some(stock.symbol.to_owned()),
@@ -1241,6 +1355,8 @@ fn serve(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<()> {
                     continue;
                 }
                 for stock in found {
+                    let month = Some(stock.month.to_owned()).filter(|month| !month.is_empty());
+                    let expiry = Some(stock.expiry.to_owned()).filter(|day| !day.is_empty());
                     send(
                         &writer,
                         CONTRACT_DATA,
@@ -1255,6 +1371,8 @@ fn serve(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<()> {
                                 time_zone_id: Some("US/Eastern".to_owned()),
                                 market_rule_ids: Some("26".to_owned()),
                                 stock_type: Some(stock.stock_type.to_owned()),
+                                contract_month: month,
+                                real_expiration_date: expiry,
                             }),
                         },
                     )?;
@@ -1610,14 +1728,14 @@ fn ticker(
             let result = match sub {
                 Sub::Bars { stock, size, sent } => {
                     let days = local_days(now);
-                    if silent || !is_open(now) {
+                    let (open, close) = hours_of(stock, days);
+                    if silent || !is_session_day(days) || !(open..close).contains(&now) {
                         continue;
                     }
-                    let (open, close) = (open_of(days), close_of(days));
                     let (daily, size) = if *size == 0 {
-                        (true, SESSION_MINUTES * MINUTE)
+                        (Some(days), close - open)
                     } else {
-                        (false, *size)
+                        (None, *size)
                     };
                     let start = open + (now - open).div_euclid(size) * size;
                     let mut result = Ok(());

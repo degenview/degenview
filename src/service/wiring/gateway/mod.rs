@@ -16,6 +16,7 @@ mod config;
 mod fake_tests;
 #[cfg(test)]
 mod fake_tws;
+mod futures;
 mod lookup;
 mod options;
 
@@ -25,6 +26,7 @@ use degenview_market::ports::gateway::{
     Bar, BarsRequest, Error, Gateway, OptionMark, Price, Share,
 };
 use degenview_market_core::lock::lock;
+use degenview_market_core::market::cme::Listed;
 use ibapi::client::blocking::Client;
 use ibapi::market_data::MarketDataType;
 use std::collections::HashMap;
@@ -70,6 +72,7 @@ pub struct TwsGateway {
     live: Mutex<HashMap<bars::LiveKey, Arc<bars::Live>>>,
     patience: bars::Patience,
     details: Mutex<HashMap<String, lookup::Details>>,
+    futures: Mutex<HashMap<&'static str, futures::Chain>>,
 }
 
 impl TwsGateway {
@@ -196,6 +199,10 @@ impl Gateway for TwsGateway {
 
     fn search(&self, query: &str) -> Result<Vec<Share>, Error> {
         lookup::search(self, query)
+    }
+
+    fn futures(&self, root: &str) -> Result<Vec<Listed>, Error> {
+        futures::months(self, root)
     }
 
     fn prices(&self, tickers: &[&str]) -> Result<Vec<Price>, Error> {

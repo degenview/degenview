@@ -119,7 +119,8 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     currency pairs (`EURUSD=X`), from `market::contract` (found by `EURUSD` too). Yahoo's rows say
     "Forex". With the box empty, and nothing recent, the tab lists Yahoo's pairs
     (`search::contracts`).
-  - **Futures** lists the futures of the fixed list, `market::contract`. Yahoo's (metals and energy such as `GC=F` gold and `CL=F` WTI,
+  - **Futures** lists the futures of the fixed list, `market::contract`, and searches Interactive Brokers'
+  CME Group futures (`market::cme`, shown only once the program answers; not listed with the box empty). Yahoo's (metals and energy such as `GC=F` gold and `CL=F` WTI,
     the equity indices `ES=F`, `NQ=F`, `YM=F`, `RTY=F`, and the grains `ZC=F` corn, `ZW=F`, `KE=F`,
     `ZS=F`, `ZM=F`, `ZL=F`; found by `GOLD`, `BRENT`, `CORN` too), then Vietcap's index futures
     (`VN30F1M`, `F2M`, `F1Q`, `F2Q` and the VN100's four), and nothing else: the venue pull-down
