@@ -127,7 +127,7 @@ pane count matches its `overlay` flag.
 
 ## Bundled indicators
 
-`model/pine/bundled/mod.rs` lists 21 Pine indicators, each a `.pine` file in `model/pine/bundled/`
+`model/pine/bundled/mod.rs` lists 23 Pine indicators, each a `.pine` file in `model/pine/bundled/`
 included with `include_str!`. They are not the demo scripts (`pine_studio::library::demo`, which are copied
 once into the user's library and then belong to the user): a bundled indicator is always available
 and is never written to the Scripts folder.

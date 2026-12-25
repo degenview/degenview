@@ -62,7 +62,7 @@ macro_rules! indicator {
 }
 
 /// Every bundled indicator: overlays first, then the ones with a pane of their own.
-pub static ALL: [BundledIndicator; 22] = [
+pub static ALL: [BundledIndicator; 23] = [
     indicator!(
         "ichimoku-cloud",
         tr_noop!("Ichimoku Cloud"),
@@ -117,6 +117,17 @@ pub static ALL: [BundledIndicator; 22] = [
             "The average price weighted by volume since the start of the day, with bands a multiple of the volume-weighted standard deviation away. Traders use it as the fair price of the session. It needs volume."
         ),
         ["volume weighted average price", "anchored vwap"]
+    ),
+    indicator!(
+        "sma",
+        tr_noop!("SMA"),
+        Trend,
+        true,
+        tr_noop!("Simple moving average, drawn on the price scale."),
+        tr_noop!(
+            "The plain average of the last N values, each weighing the same. It smooths out noise to show the trend and turns later than an EMA. Set the length and source in its settings, and add more copies to compare lengths such as 50 and 200."
+        ),
+        ["simple moving average", "moving average", "ma"]
     ),
     indicator!(
         "moving-average-ribbon",
@@ -467,6 +478,52 @@ mod tests {
         assert_eq!(first_value(plotted[1]), Some(21));
         assert!(plotted[0][1..].iter().all(Option::is_some));
         assert!(plotted[1][21..].iter().all(Option::is_some));
+    }
+
+    /// The bundled SMA is the plain mean of the last `length` values of its source: na until the
+    /// window is full, then equal to a hand-computed average, for any length and source.
+    #[test]
+    fn the_bundled_sma_is_the_plain_mean_of_its_window() {
+        use degenview_pine::compiler::program::InputValue;
+
+        let sma = find("sma").expect("the bundled SMA");
+        let series = bars(120);
+        let value = |source: &str, bar: &Kline| match source {
+            "close" => bar.close,
+            "open" => bar.open,
+            _ => (bar.high + bar.low) / 2.0,
+        };
+        for source in ["close", "open", "hl2"] {
+            for length in [1_usize, 20, 50, 200] {
+                let mut inputs = std::collections::HashMap::new();
+                inputs.insert("length".to_owned(), InputValue::Int(length as i64));
+                inputs.insert("source".to_owned(), InputValue::Source(source.to_owned()));
+                let (output, failure) =
+                    crate::host::pine::run_script_checked(sma.source, &series, &symbol(), &inputs);
+                assert!(failure.is_none(), "{source} {length}: {failure:?}");
+                assert_eq!(output.plots.len(), 1, "{source} {length}");
+                let plotted = &output.plots[0].values;
+                assert_eq!(plotted.len(), series.len(), "{source} {length}");
+                for (bar, shown) in plotted.iter().enumerate() {
+                    if bar + 1 < length {
+                        assert_eq!(
+                            *shown, None,
+                            "{source} {length}: bar {bar} is before the window"
+                        );
+                        continue;
+                    }
+                    let window = &series[bar + 1 - length..=bar];
+                    let mean =
+                        window.iter().map(|bar| value(source, bar)).sum::<f64>() / length as f64;
+                    let shown =
+                        shown.unwrap_or_else(|| panic!("{source} {length}: bar {bar} is na"));
+                    assert!(
+                        (shown - mean).abs() < 1e-9,
+                        "{source} {length}: bar {bar} shows {shown}, the mean is {mean}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

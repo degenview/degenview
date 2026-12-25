@@ -62,7 +62,7 @@ Write TradingView-style Pine Script v6 and run it locally. Nothing is uploaded.
 - **Other markets by TradingView-style names**: `request.security` reads `CRYPTOCAP:TOTAL`, `NASDAQ:AAPL` or `BINANCE:ETHUSDT`.
 - **Pine Studio** with a script library, a smart editor and a live preview chart.
 - **Step debugger** and **profiler** to find bugs and slow lines fast.
-- **20 bundled Pine indicators** such as Ichimoku Cloud, MACD, VWAP and Stochastic.
+- **23 bundled Pine indicators** such as Ichimoku Cloud, MACD, VWAP and Stochastic.
 - **Vibe-code your indicators.** Describe what you want in plain English and the AI assistant writes, compiles and fixes the script for you, using your own API key.
 - **Editor themes** to match your taste.
 

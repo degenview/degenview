@@ -445,6 +445,14 @@ msgstr "प्रतिशत अलर्ट के लिए ताज़ा �
 msgid "A key in a message is only for streams."
 msgstr "संदेश में कुंजी केवल स्ट्रीम के लिए है।"
 
+#: src/model/pine/bundled/mod.rs
+msgid "SMA"
+msgstr "SMA"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Simple moving average, drawn on the price scale."
+msgstr "सिंपल मूविंग एवरेज, प्राइस स्केल पर खींचा गया।"
+
 #: src/ui/settings/data_sources/words.rs
 msgid "The heartbeat needs a message without the key, and a whole number of seconds from 1 to 3600."
 msgstr "हार्टबीट के लिए कुंजी के बिना एक संदेश और 1 से 3600 के बीच पूर्णांक सेकंड चाहिए।"
@@ -2830,6 +2838,10 @@ msgstr "ऋणात्मक नहीं हो सकता।"
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Can't trade this market here"
 msgstr "यह मार्केट यहाँ ट्रेड नहीं हो सकता"
+
+#: src/model/pine/bundled/mod.rs
+msgid "The plain average of the last N values, each weighing the same. It smooths out noise to show the trend and turns later than an EMA. Set the length and source in its settings, and add more copies to compare lengths such as 50 and 200."
+msgstr "पिछले N मानों का साधारण औसत, जिसमें हर मान का भार बराबर होता है। यह शोर को कम करके ट्रेंड दिखाता है और EMA से देर में मुड़ता है। लंबाई और स्रोत इसकी सेटिंग्स में चुनें, और 50 तथा 200 जैसी लंबाइयों की तुलना के लिए और प्रतियाँ जोड़ें।"
 
 #: src/model/portfolio/mod.rs
 msgid "Vietnamese Dong"
