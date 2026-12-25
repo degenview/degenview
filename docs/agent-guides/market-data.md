@@ -1048,7 +1048,9 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   `NSE:RELIANCE` reads as `RELIANCE.NS`, `NSE:NIFTY` and `NSE:BANKNIFTY` as the indices.
   **Not done**: BSE (`.BO`), other Indian indices, TradingView's `_` spellings (`NSE:M_M`), a
   countdown, rupee portfolios. Yahoo's daily bars lack the Sunday Diwali session (8 November 2026)
-  that its monthly ones and TradingView hold. **Not measured**: Yahoo's delay (the market was shut).
+  that its monthly ones and TradingView hold. Every intraday
+  length also omits the first five minutes' volume, opening auction included (2m keeps some of it);
+  daily volume has it. **Not measured**: Yahoo's delay (the market was shut).
 - **Saudi Exchange listings** (Yahoo Finance only: `.SR`, shown as `TADAWUL`, a row of `yahoo_listing::LISTINGS`)
   are shares and funds priced in riyals on `Grid::Zoned(&RIYADH_ZONE)`, the Riyadh clock (UTC+3 all
   year, like Vietnam's and Moscow's). Measured 2026-12-15 on `2222.SR` and `1120.SR`: Yahoo says

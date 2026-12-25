@@ -836,6 +836,24 @@ mod tests {
     }
 
     #[test]
+    fn the_price_now_of_an_indian_market_opens_no_candle_off_the_grid() {
+        // 11:15, then the price at 11:47:13 in Mumbai, which no row of Yahoo's has a candle for.
+        let body = r#"{"chart":{"result":[{"meta":{"symbol":"^NSEI","exchangeName":"NSI",
+            "instrumentType":"INDEX","currency":"INR"},"timestamp":[1798091100,1798093033],
+            "indicators":{"quote":[{"open":[10,14],"high":[12,14],"low":[9,14],
+            "close":[11,14],"volume":[0,0]}]}}],"error":null}}"#;
+        for (length, forming) in [
+            (Timeframe::MINUTE_5, 1_798_092_900_000_i64),
+            (Timeframe::MINUTE_30, 1_798_092_900_000),
+            // The same hour as 11:15's row, which the fetch keeps one of.
+            (Timeframe::HOUR_1, 1_798_091_100_000),
+        ] {
+            let bars = parse_bars(body, length, i64::MAX).expect("bars");
+            assert_eq!(bars[1].open_time, forming, "{length}");
+        }
+    }
+
+    #[test]
     fn a_row_with_no_price_is_left_out_and_its_neighbours_kept() {
         let bars = parse_bars(MINUTES, Timeframe::MINUTE_5, i64::MAX).expect("bars");
         assert_eq!(bars.len(), 2);
