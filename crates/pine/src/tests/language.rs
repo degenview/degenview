@@ -3434,15 +3434,19 @@ fn a_lazy_history_inside_a_request_expression_still_runs() {
 #[test]
 fn a_lazy_history_directly_inside_a_request_expression_is_not_run_ahead() {
     // Supported scope: the hoist works on the chart's own statements. A request's expression runs on
-    // the requested series, so a lazy `call[]` written inside it keeps the pre-hoist reading (`na` on
-    // the bars the branch skips, which is every bar here). The same expression on the chart is hoisted.
+    // the requested series, so a lazy `call[]` written inside it reads the history of a call that runs
+    // on the branch's bars only, where a skipped bar holds the last value. The same expression on the
+    // chart is hoisted.
     let guarded = "int(close) % 2 == 1 ? ta.sma(close, 3)[1] : na";
     let source = format!(
         "y = request.security(syminfo.tickerid, timeframe.period, {guarded})\n\
          x = {guarded}\nplot(x, \"x\")\nplot(y, \"y\")"
     );
     assert!(plot_values(&source, 30, "x").iter().flatten().count() > 10);
-    assert!(plot_values(&source, 30, "y").iter().all(Option::is_none));
+    let hoisted = plot_values(&source, 30, "x");
+    let held = plot_values(&source, 30, "y");
+    assert!(held.iter().flatten().count() > 10);
+    assert_ne!(held, hoisted);
 }
 
 // What may run ahead of its guard: a hoisted call runs on bars its branch skips, so it must not be
@@ -6120,7 +6124,7 @@ fn an_input_called_inside_an_expression_is_a_setting() {
     let session = run(body, 5);
     assert_eq!(value(&session, "shown"), RuntimeValue::Float(3.5));
     let plotted =
-        &super::ta_reference::plots(&format!("//@version=6\nindicator(\"T\")\n{body}"), 5)[0];
+        &super::ta::reference::plots(&format!("//@version=6\nindicator(\"T\")\n{body}"), 5)[0];
     assert!(
         plotted[4].is_some_and(f64::is_finite),
         "the plot holds a value: {plotted:?}"

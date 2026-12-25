@@ -507,6 +507,7 @@ impl Session {
             .number()
             .filter(|n| n.is_finite())
         else {
+            self.record_expression(base, range, context)?;
             return Ok(RuntimeValue::Na);
         };
         let i = history_bars(n);
@@ -519,7 +520,10 @@ impl Session {
             ));
         }
         if i == 0 {
-            return self.eval(base, context);
+            return match self.record_expression(base, range, context)? {
+                Some((_, value)) => Ok(value),
+                None => self.eval(base, context),
+            };
         }
         let key = match base {
             // A local of the running function that the body reads a history of keeps one series per
@@ -533,18 +537,15 @@ impl Session {
                 format!("fn:{}:{name}", context.site_prefix)
             }
             Expression::Identifier(name, _) => name.clone(),
-            _ => {
-                let key = format!(
-                    "{INTERNAL_PREFIX}expr:{}",
-                    self.site_key(range.start.offset, context)
-                );
-                let value = self.eval(base, context)?;
-                self.reclaim.name_expression(&key, range.start.offset);
-                self.working.expression_values.insert(key.clone(), value);
-                key
-            }
+            _ => match self.record_expression(base, range, context)? {
+                Some((key, _)) => key,
+                None => return Ok(RuntimeValue::Na),
+            },
         };
-        let i = i as usize;
+        // A further run of a loop finds what the run before left on this bar already in the
+        // history of a function's local: the bars before begin one further back.
+        let runs = self.working.local_history_bar.get(&key) == Some(&self.working.bar_index);
+        let i = i as usize + usize::from(runs);
         let past = match self.working.histories.get(&key) {
             Some(history) if i <= history.len() => history[history.len() - i].clone(),
             _ => RuntimeValue::Na,
@@ -573,5 +574,28 @@ impl Session {
             RuntimeValue::Bool(_) => RuntimeValue::Bool(false),
             _ => RuntimeValue::Na,
         })
+    }
+
+    /// Works out the base of a `[]` that is not a plain name and records it as this bar's entry of
+    /// the expression's own history, whatever offset the script reads. None for a name.
+    fn record_expression(
+        &mut self,
+        base: &Expression,
+        range: SourceRange,
+        context: &mut RuntimeContext,
+    ) -> Result<Option<(String, RuntimeValue)>, Diagnostic> {
+        if matches!(base, Expression::Identifier(..)) {
+            return Ok(None);
+        }
+        let key = format!(
+            "{INTERNAL_PREFIX}expr:{}",
+            self.site_key(range.start.offset, context)
+        );
+        let value = self.eval(base, context)?;
+        self.reclaim.name_expression(&key, range.start.offset);
+        self.working
+            .expression_values
+            .insert(key.clone(), value.clone());
+        Ok(Some((key, value)))
     }
 }

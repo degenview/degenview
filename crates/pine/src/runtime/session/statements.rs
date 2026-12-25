@@ -27,6 +27,14 @@ struct Counting<'s> {
     integral: bool,
 }
 
+/// Runs a loop, letting the calls it makes know that they are in one (`ta::State::begin`).
+fn in_loop<T>(context: &mut RuntimeContext, run: impl FnOnce(&mut RuntimeContext) -> T) -> T {
+    context.loops += 1;
+    let ran = run(context);
+    context.loops -= 1;
+    ran
+}
+
 impl Session {
     /// Runs a list of statements: the script's top level, a function body or a block. Its value is
     /// the last statement's, and no value when that one has none (a trailing `if` that did not run),
@@ -115,7 +123,9 @@ impl Session {
                 body,
                 range,
                 ..
-            } => self.run_for_range(variable, from, to, step.as_ref(), body, *range, context),
+            } => in_loop(context, |context| {
+                self.run_for_range(variable, from, to, step.as_ref(), body, *range, context)
+            }),
             Statement::ForIn {
                 index,
                 value,
@@ -123,13 +133,17 @@ impl Session {
                 body,
                 range,
                 ..
-            } => self.run_for_in(index.as_deref(), value, collection, body, *range, context),
+            } => in_loop(context, |context| {
+                self.run_for_in(index.as_deref(), value, collection, body, *range, context)
+            }),
             Statement::WhileLoop {
                 condition,
                 body,
                 range,
                 ..
-            } => self.run_while(condition, body, *range, context),
+            } => in_loop(context, |context| {
+                self.run_while(condition, body, *range, context)
+            }),
             Statement::Once {
                 condition,
                 body,

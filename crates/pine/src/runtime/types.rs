@@ -57,6 +57,8 @@ pub struct RuntimeContext {
     /// body keep separate histories per call site.
     pub site_prefix: usize,
     pub depth: usize,
+    /// How many loops are running, those around the call of the function that is running included.
+    pub loops: usize,
     /// The library whose code is running (`user/name/version`); None for the script itself.
     pub scope: Option<String>,
     /// Inside a library function: the names that are variables there.
@@ -75,6 +77,7 @@ impl RuntimeContext {
             intrabar_names: HashSet::new(),
             site_prefix: 0,
             depth: 0,
+            loops: 0,
             scope: None,
             locals: None,
             history_locals: None,

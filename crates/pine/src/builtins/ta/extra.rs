@@ -369,20 +369,33 @@ fn pivot_levels(kind: &str, period: &PivotPeriod, next_open: f64) -> [Option<f64
 
 /// `ta.rci(source, length)`: Spearman's rank correlation between the last `length` values of the
 /// source and their bar order, from -100 (always falling) to 100 (always rising). Equal values
-/// share the mean of the ranks they span. `na` while the window is short or holds a `na`, and when
-/// every value is equal (the correlation is undefined).
+/// share the mean of the ranks they span. `na` up to chart bar `length - 1` and when every value is
+/// equal (the correlation is undefined).
+///
+/// The values are those of the last `length` chart bars as [`State::ring_window`] has them. A
+/// missing value is not written there and gives the last result again (TradingView).
 pub fn rci(source: &RuntimeValue, length: i64, state: &mut State) -> RuntimeValue {
     state.inputs.push(source.clone());
+    let at = state.advance();
+    state.place(at);
     let length = count(length);
-    let Some(values) = window(&state.inputs, length) else {
-        return RuntimeValue::Na;
-    };
-    if length < 2 {
+    if length < 2 || length > at {
         return RuntimeValue::Na;
     }
-    let ranks = mean_ranks(&values);
+    let values = state.ring_window(at, length, true);
+    if source.number().is_none() {
+        return state.results.last().cloned().unwrap_or(RuntimeValue::Na);
+    }
+    let result = rank_correlation(&values);
+    state.results.push(result.clone());
+    result
+}
+
+/// Pearson's correlation of the ranks of `values` with their order, in percent.
+fn rank_correlation(values: &[f64]) -> RuntimeValue {
+    let ranks = mean_ranks(values);
     // The bar order is 1…n and has the same mean and spread as any ranking without ties.
-    let n = length as f64;
+    let n = values.len() as f64;
     let mean = (n + 1.0) / 2.0;
     let (mut covariance, mut spread_time, mut spread_value) = (0.0, 0.0, 0.0);
     for (index, rank) in ranks.iter().enumerate() {
@@ -503,7 +516,7 @@ pub fn cog(source: &RuntimeValue, length: i64, state: &mut State) -> RuntimeValu
 pub fn mode(source: &RuntimeValue, length: i64, state: &mut State) -> RuntimeValue {
     state.inputs.push(source.clone());
     let at = state.advance();
-    let Some(window) = ta::last_present(state.keep_input(at), count(length)) else {
+    let Some(window) = ta::last_present(state.hold_input(at), count(length)) else {
         return RuntimeValue::Na;
     };
     let mut values = ta::values(window);
@@ -525,6 +538,11 @@ pub fn mode(source: &RuntimeValue, length: i64, state: &mut State) -> RuntimeVal
 }
 
 /// `ta.percentile_nearest_rank` / `ta.percentile_linear_interpolation` over the last `length` values.
+///
+/// TradingView keeps the window as a list it never sorts again: the new value goes in before the
+/// first one greater than it, then the first one equal to the value that leaves goes out. No
+/// comparison with `na` is true, so an `na` goes in at the end, and later values go in around it.
+/// `na` when the place read holds one.
 pub fn percentile(
     source: &RuntimeValue,
     length: i64,
@@ -533,14 +551,12 @@ pub fn percentile(
     state: &mut State,
 ) -> RuntimeValue {
     state.inputs.push(source.clone());
-    let Some(mut values) = window(&state.inputs, count(length)) else {
-        return RuntimeValue::Na;
-    };
-    if !(0.0..=100.0).contains(&percentage) {
+    let n = count(length);
+    slide_sorted(state, n);
+    if n == 0 || state.inputs.len() < n || !(0.0..=100.0).contains(&percentage) {
         return RuntimeValue::Na;
     }
-    values.sort_by(f64::total_cmp);
-    let n = values.len();
+    let values = &state.sorted;
     if interpolate {
         // Hazen's position, `p * n - 0.5` counting from 0, held inside the window (TradingView).
         let position = (percentage / 100.0 * n as f64 - 0.5).clamp(0.0, n as f64 - 1.0);
@@ -553,6 +569,37 @@ pub fn percentile(
         let rank = ((percentage / 100.0 * n as f64).ceil() as usize).clamp(1, n);
         out(Some(values[rank - 1]))
     }
+}
+
+/// Moves the percentiles' window of `length` values on to the input just pushed.
+fn slide_sorted(state: &mut State, length: usize) {
+    let numbers = |values: &[RuntimeValue]| -> Vec<f64> {
+        (values.iter())
+            .map(|value| value.number().unwrap_or(f64::NAN))
+            .collect()
+    };
+    let before = state.inputs.len() - 1;
+    // Another length than the call before had: the window is made anew from what it covers.
+    if state.sorted.len() != before.min(length) {
+        state.sorted.clear();
+        for value in numbers(&state.inputs[before.saturating_sub(length)..before]) {
+            insert_sorted(&mut state.sorted, value);
+        }
+    }
+    insert_sorted(&mut state.sorted, numbers(&state.inputs[before..])[0]);
+    if let Some(leaving) = before.checked_sub(length) {
+        let leaving = numbers(&state.inputs[leaving..=leaving])[0];
+        let same = |value: &f64| *value == leaving || value.is_nan() && leaving.is_nan();
+        if let Some(index) = state.sorted.iter().position(same) {
+            state.sorted.remove(index);
+        }
+    }
+}
+
+/// Puts `value` before the first one greater than it, at the end when none is.
+fn insert_sorted(values: &mut Vec<f64>, value: f64) {
+    let index = (values.iter().position(|other| *other > value)).unwrap_or(values.len());
+    values.insert(index, value);
 }
 
 /// `ta.valuewhen(condition, source, occurrence)`: the source on the bar the condition was last
@@ -1084,33 +1131,37 @@ mod pivot_and_rank_tests {
 
     #[test]
     fn rci_is_100_for_a_rise_minus_100_for_a_fall_and_in_between_otherwise() {
-        close_to(&rank(&[1.0, 2.0, 3.0, 4.0], 4), 100.0);
-        close_to(&rank(&[9.0, 7.0, 4.0, 1.0], 4), -100.0);
+        close_to(&rank(&[7.0, 1.0, 2.0, 3.0, 4.0], 4), 100.0);
+        close_to(&rank(&[7.0, 9.0, 7.0, 4.0, 1.0], 4), -100.0);
         // Ranks 1, 3, 2, 4 against 1…4: 1 - 6·2 / (4·15) = 0.8.
-        close_to(&rank(&[10.0, 30.0, 20.0, 40.0], 4), 80.0);
+        close_to(&rank(&[7.0, 10.0, 30.0, 20.0, 40.0], 4), 80.0);
         // Only the last `length` values count.
-        close_to(&rank(&[100.0, 1.0, 2.0, 3.0, 4.0], 4), 100.0);
+        close_to(&rank(&[100.0, 0.5, 1.0, 2.0, 3.0, 4.0], 4), 100.0);
     }
 
     #[test]
     fn rci_gives_equal_values_the_mean_of_their_ranks() {
         // Ranks 1.5, 1.5, 3, 4 against 1…4: 4.5 / sqrt(5 · 4.5).
         close_to(
-            &rank(&[1.0, 1.0, 2.0, 3.0], 4),
+            &rank(&[7.0, 1.0, 1.0, 2.0, 3.0], 4),
             4.5 / 22.5_f64.sqrt() * 100.0,
         );
         assert_eq!(
-            rank(&[5.0, 5.0, 5.0], 3),
+            rank(&[7.0, 5.0, 5.0, 5.0], 3),
             RuntimeValue::Na,
             "undefined when all are equal"
         );
     }
 
     #[test]
-    fn rci_waits_for_a_full_window_without_gaps() {
-        assert_eq!(rank(&[1.0, 2.0], 3), RuntimeValue::Na);
+    fn rci_waits_for_a_full_window() {
         assert_eq!(
-            rank(&[1.0, 2.0, 3.0], 1),
+            rank(&[1.0, 2.0, 3.0], 3),
+            RuntimeValue::Na,
+            "TradingView starts one bar after the window is full"
+        );
+        assert_eq!(
+            rank(&[1.0, 2.0, 3.0, 4.0], 1),
             RuntimeValue::Na,
             "one value has no order"
         );
