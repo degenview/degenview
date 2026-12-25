@@ -306,7 +306,7 @@ impl ChartWorkspace {
                         && InstrumentId::new(chart.source, &chart.symbol).is_same_market(&market)
                 });
                 if still_there {
-                    self.put_back(chart_id, before.returning_from(market.source), ctx);
+                    self.put_back(chart_id, before, ctx);
                     self.forget_steps_of_a_left_market(chart_id);
                 }
             }

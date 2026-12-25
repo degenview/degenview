@@ -69,13 +69,10 @@ pub(super) enum Snapshot {
 }
 
 impl Snapshot {
-    /// The market `chart` shows, with the indicators a new one may take from it.
+    /// The market `chart` shows. The indicators and scripts are no part of it: the chart fits them
+    /// to whatever market it is given.
     pub(super) fn market_of(chart: &Chart) -> Self {
-        Self::All(vec![
-            Self::Market(chart.market_state()),
-            Self::built_ins_of(chart),
-            Self::scripts_of(chart),
-        ])
+        Self::Market(chart.market_state())
     }
 
     /// This snapshot with `part` restored in the same step.
@@ -87,25 +84,6 @@ impl Snapshot {
             }
             other => Self::All(vec![other, part]),
         }
-    }
-
-    /// What of a [`Self::market_of`] snapshot puts a chart back from a market of `failed` that
-    /// never loaded. Where both markets take indicators, those stayed on the chart with whatever
-    /// was done to them since, so the market alone; otherwise all of it, which also takes off
-    /// what the old market cannot hold.
-    pub(super) fn returning_from(self, failed: degenview_market_core::DataSource) -> Self {
-        let Self::All(parts) = self else {
-            return self;
-        };
-        let stayed = failed.takes_indicators()
-            && parts
-                .iter()
-                .any(|part| matches!(part, Self::Market(was) if was.takes_indicators()));
-        Self::All(if stayed {
-            parts.into_iter().filter(Self::changes_market).collect()
-        } else {
-            parts
-        })
     }
 
     /// The built-in indicators `chart` has now.
@@ -498,10 +476,9 @@ impl ChartWorkspace {
         self.step_through(false, ctx);
     }
 
-    /// Shows `item` on `chart_id` as one undo step: the market it had comes back, with the
-    /// indicators a market that takes none removes. `prediction` is the pick of a prediction
-    /// event's choices. With symbols linked the other charts follow, in the same step. Returns
-    /// whether anything changed.
+    /// Shows `item` on `chart_id` as one undo step: the market it had comes back.
+    /// `prediction` is the pick of a prediction event's choices. With symbols linked the other
+    /// charts follow, in the same step. Returns whether anything changed.
     pub(super) fn replace_chart_market(
         &mut self,
         chart_id: u64,
