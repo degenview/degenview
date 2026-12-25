@@ -1,6 +1,7 @@
 //! Reusable drawing styles. A template is a named copy of one drawing's [`DrawingStyle`] and its
 //! text content for one tool: its colours, thickness, fill, text style and the like, never its
-//! coordinates or visibility, so applying it restyles a drawing and moves nothing. It follows
+//! coordinates, so applying it restyles a drawing and moves nothing. It also keeps the timeframes
+//! the drawing is shown on, as TradingView's templates do. It follows
 //! TradingView's drawing templates (save a drawing's look, apply it to another drawing of the same
 //! kind, make it the tool's default).
 //!
@@ -8,7 +9,7 @@
 //! naming rules. Pure: no egui types, no storage.
 
 use crate::model::chart::template::{TemplateError, TemplateId, clean_name};
-use crate::model::drawings::style::DrawingStyle;
+use crate::model::drawings::style::{DrawingStyle, Visibility};
 use crate::model::drawings::tool::Tool;
 use serde::{Deserialize, Serialize};
 
@@ -23,6 +24,9 @@ pub struct DrawingTemplate {
     /// held text, or one of a tool that has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    /// The timeframes a drawing is shown on. Templates saved before this was kept show everywhere.
+    #[serde(default)]
+    pub visibility: Visibility,
     #[serde(default)]
     pub created_at: i64,
     #[serde(default)]
@@ -66,7 +70,8 @@ impl TemplateBook {
         })
     }
 
-    /// Saves `style` and `text` as a template of `tool` named `name`.
+    /// Saves `style`, `text` and `visibility` as a template of `tool` named `name`.
+    #[allow(clippy::too_many_arguments)]
     pub fn save(
         &mut self,
         id: TemplateId,
@@ -74,6 +79,7 @@ impl TemplateBook {
         tool: Tool,
         style: DrawingStyle,
         text: Option<String>,
+        visibility: Visibility,
         now: i64,
     ) -> Result<TemplateId, TemplateError> {
         let name = clean_name(name)?;
@@ -86,6 +92,7 @@ impl TemplateBook {
             tool,
             style: style.sanitized(),
             text,
+            visibility,
             created_at: now,
             updated_at: now,
         });
@@ -101,13 +108,14 @@ impl TemplateBook {
             .find(|template| template.tool == tool && template.name.to_lowercase() == name)
     }
 
-    /// Gives the template `style` and `text`, keeping its name and id. This is saving over a
+    /// Gives the template `style`, `text` and `visibility`, keeping its name and id. This is saving over a
     /// template, so nothing of what it held stays.
     pub fn save_over(
         &mut self,
         id: TemplateId,
         style: DrawingStyle,
         text: Option<String>,
+        visibility: Visibility,
         now: i64,
     ) -> Result<(), TemplateError> {
         let template = self
@@ -117,6 +125,7 @@ impl TemplateBook {
             .ok_or(TemplateError::Missing)?;
         template.style = style.sanitized();
         template.text = text;
+        template.visibility = visibility;
         template.updated_at = now;
         Ok(())
     }
@@ -185,22 +194,54 @@ mod tests {
     fn templates_are_named_per_tool_and_unique_ignoring_case() {
         let mut book = TemplateBook::default();
         let a = FIRST_USER_ID;
-        book.save(a, "  Support zone ", Tool::Rectangle, style(2.0), None, 5)
-            .unwrap();
+        book.save(
+            a,
+            "  Support zone ",
+            Tool::Rectangle,
+            style(2.0),
+            None,
+            Visibility::ALL,
+            5,
+        )
+        .unwrap();
         assert_eq!(book.get(a).unwrap().name, "Support zone");
         assert_eq!(
-            book.save(a + 1, "support ZONE", Tool::Rectangle, style(3.0), None, 6),
+            book.save(
+                a + 1,
+                "support ZONE",
+                Tool::Rectangle,
+                style(3.0),
+                None,
+                Visibility::ALL,
+                6
+            ),
             Err(TemplateError::DuplicateName)
         );
         // The same name on another tool is fine.
-        book.save(a + 1, "Support zone", Tool::Ellipse, style(3.0), None, 6)
-            .unwrap();
+        book.save(
+            a + 1,
+            "Support zone",
+            Tool::Ellipse,
+            style(3.0),
+            None,
+            Visibility::ALL,
+            6,
+        )
+        .unwrap();
         assert_eq!(book.for_tool(Tool::Rectangle).len(), 1);
         assert_eq!(book.for_tool(Tool::Ellipse).len(), 1);
         assert!(book.for_tool(Tool::Arc).is_empty());
         // An id in use is not reused.
         assert_eq!(
-            book.save(a, "Other", Tool::Rectangle, style(1.0), None, 7),
+            book.save(
+                a,
+                "Other",
+                Tool::Rectangle,
+                style(1.0),
+                None,
+                Visibility::ALL,
+                7
+            ),
             Err(TemplateError::DuplicateName)
         );
     }
@@ -208,8 +249,16 @@ mod tests {
     #[test]
     fn a_name_finds_the_template_it_would_collide_with() {
         let mut book = TemplateBook::default();
-        book.save(1, "Support zone", Tool::Rectangle, style(2.0), None, 5)
-            .unwrap();
+        book.save(
+            1,
+            "Support zone",
+            Tool::Rectangle,
+            style(2.0),
+            None,
+            Visibility::ALL,
+            5,
+        )
+        .unwrap();
         assert_eq!(
             book.named(Tool::Rectangle, " support ZONE ").map(|t| t.id),
             Some(1)
@@ -228,10 +277,11 @@ mod tests {
             Tool::Rectangle,
             style(2.0),
             Some("Support".into()),
+            Visibility::ALL,
             5,
         )
         .unwrap();
-        book.save_over(1, style(4.0), Some("Resistance".into()), 9)
+        book.save_over(1, style(4.0), Some("Resistance".into()), Visibility::ALL, 9)
             .unwrap();
         let template = book.get(1).unwrap();
         assert_eq!(template.name, "Zone");
@@ -239,7 +289,7 @@ mod tests {
         assert_eq!(template.text.as_deref(), Some("Resistance"));
         assert_eq!((template.created_at, template.updated_at), (5, 9));
         assert_eq!(
-            book.save_over(7, style(1.0), None, 9),
+            book.save_over(7, style(1.0), None, Visibility::ALL, 9),
             Err(TemplateError::Missing)
         );
     }
@@ -247,16 +297,33 @@ mod tests {
     #[test]
     fn a_row_tells_no_text_saved_from_an_empty_one() {
         let mut book = TemplateBook::default();
-        book.save(1, "Old", Tool::Rectangle, style(1.0), None, 0)
-            .unwrap();
-        book.save(2, "Plain", Tool::Rectangle, style(1.0), Some("".into()), 0)
-            .unwrap();
+        book.save(
+            1,
+            "Old",
+            Tool::Rectangle,
+            style(1.0),
+            None,
+            Visibility::ALL,
+            0,
+        )
+        .unwrap();
+        book.save(
+            2,
+            "Plain",
+            Tool::Rectangle,
+            style(1.0),
+            Some("".into()),
+            Visibility::ALL,
+            0,
+        )
+        .unwrap();
         book.save(
             3,
             "Zone",
             Tool::Rectangle,
             style(1.0),
             Some("Support".into()),
+            Visibility::ALL,
             0,
         )
         .unwrap();
@@ -274,11 +341,11 @@ mod tests {
     fn bad_names_are_refused() {
         let mut book = TemplateBook::default();
         assert_eq!(
-            book.save(1, "  ", Tool::Arc, style(1.0), None, 0),
+            book.save(1, "  ", Tool::Arc, style(1.0), None, Visibility::ALL, 0),
             Err(TemplateError::EmptyName)
         );
         assert_eq!(
-            book.save(1, "a\nb", Tool::Arc, style(1.0), None, 0),
+            book.save(1, "a\nb", Tool::Arc, style(1.0), None, Visibility::ALL, 0),
             Err(TemplateError::ControlCharacters)
         );
         assert_eq!(
@@ -288,6 +355,7 @@ mod tests {
                 Tool::Arc,
                 style(1.0),
                 None,
+                Visibility::ALL,
                 0
             ),
             Err(TemplateError::NameTooLong)
@@ -298,10 +366,26 @@ mod tests {
     #[test]
     fn rename_and_delete_follow_the_same_rules() {
         let mut book = TemplateBook::default();
-        book.save(1, "One", Tool::Triangle, style(1.0), None, 0)
-            .unwrap();
-        book.save(2, "Two", Tool::Triangle, style(2.0), None, 0)
-            .unwrap();
+        book.save(
+            1,
+            "One",
+            Tool::Triangle,
+            style(1.0),
+            None,
+            Visibility::ALL,
+            0,
+        )
+        .unwrap();
+        book.save(
+            2,
+            "Two",
+            Tool::Triangle,
+            style(2.0),
+            None,
+            Visibility::ALL,
+            0,
+        )
+        .unwrap();
         assert_eq!(book.rename(2, "one", 9), Err(TemplateError::DuplicateName));
         assert_eq!(
             book.rename(2, "Two", 9),
@@ -322,7 +406,7 @@ mod tests {
         let mut book = TemplateBook::default();
         let mut wild = style(2.0);
         wild.stroke.width = f32::NAN;
-        book.save(1, "Wild", Tool::Rectangle, wild, None, 0)
+        book.save(1, "Wild", Tool::Rectangle, wild, None, Visibility::ALL, 0)
             .unwrap();
         assert_eq!(book.get(1).unwrap().style.stroke.width, 2.0);
         let json = serde_json::to_string(book.get(1).unwrap()).unwrap();
@@ -336,11 +420,19 @@ mod tests {
     fn free_names_count_up() {
         let mut book = TemplateBook::default();
         assert_eq!(book.free_name(Tool::Arc, "My arc"), "My arc");
-        book.save(1, "My arc", Tool::Arc, style(1.0), None, 0)
+        book.save(1, "My arc", Tool::Arc, style(1.0), None, Visibility::ALL, 0)
             .unwrap();
         assert_eq!(book.free_name(Tool::Arc, "My arc"), "My arc 2");
-        book.save(2, "My arc 2", Tool::Arc, style(1.0), None, 0)
-            .unwrap();
+        book.save(
+            2,
+            "My arc 2",
+            Tool::Arc,
+            style(1.0),
+            None,
+            Visibility::ALL,
+            0,
+        )
+        .unwrap();
         assert_eq!(book.free_name(Tool::Arc, "my ARC"), "my ARC 3");
         assert_eq!(book.free_name(Tool::Curve, "My arc"), "My arc");
     }

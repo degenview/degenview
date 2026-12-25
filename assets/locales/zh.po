@@ -25761,12 +25761,12 @@ msgid "Replace “{name}”?"
 msgstr "替换“{name}”？"
 
 #: src/ui/drawing/properties/templates.rs
-msgid "A template with that name already exists. Replacing it gives it this drawing's style. Drawings that already use it keep theirs."
-msgstr "已存在同名模板。替换后，它会采用此绘图的样式。已使用该模板的绘图保持各自的样式。"
+msgid "A template with that name already exists. Replacing it gives it this drawing's style and timeframes. Drawings that already use it keep theirs."
+msgstr "已存在同名模板。替换后，它会采用此绘图的样式和时间周期。已使用该模板的绘图保持各自的样式。"
 
 #: src/ui/drawing/properties/templates.rs
-msgid "A template with that name already exists. Replacing it gives it this drawing's style and text. Drawings that already use it keep theirs."
-msgstr "已存在同名模板。替换后，它会采用此绘图的样式和文本。已使用该模板的绘图保持各自的样式和文本。"
+msgid "A template with that name already exists. Replacing it gives it this drawing's style, text and timeframes. Drawings that already use it keep theirs."
+msgstr "已存在同名模板。替换后，它会采用此绘图的样式、文本和时间周期。已使用该模板的绘图保持各自的样式、文本和时间周期。"
 
 #: src/ui/drawing/properties/templates.rs
 msgid "Replaced “{name}”"

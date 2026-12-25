@@ -26049,12 +26049,12 @@ msgid "Replace “{name}”?"
 msgstr "„{name}“ ersetzen?"
 
 #: src/ui/drawing/properties/templates.rs
-msgid "A template with that name already exists. Replacing it gives it this drawing's style. Drawings that already use it keep theirs."
-msgstr "Eine Vorlage mit diesem Namen gibt es bereits. Beim Ersetzen übernimmt sie den Stil dieser Zeichnung. Zeichnungen, die sie bereits nutzen, behalten ihren."
+msgid "A template with that name already exists. Replacing it gives it this drawing's style and timeframes. Drawings that already use it keep theirs."
+msgstr "Eine Vorlage mit diesem Namen gibt es bereits. Beim Ersetzen übernimmt sie den Stil und die Zeitrahmen dieser Zeichnung. Zeichnungen, die sie bereits nutzen, behalten ihren."
 
 #: src/ui/drawing/properties/templates.rs
-msgid "A template with that name already exists. Replacing it gives it this drawing's style and text. Drawings that already use it keep theirs."
-msgstr "Eine Vorlage mit diesem Namen gibt es bereits. Beim Ersetzen übernimmt sie den Stil und den Text dieser Zeichnung. Zeichnungen, die sie bereits nutzen, behalten beides."
+msgid "A template with that name already exists. Replacing it gives it this drawing's style, text and timeframes. Drawings that already use it keep theirs."
+msgstr "Eine Vorlage mit diesem Namen gibt es bereits. Beim Ersetzen übernimmt sie den Stil, den Text und die Zeitrahmen dieser Zeichnung. Zeichnungen, die sie bereits nutzen, behalten alles."
 
 #: src/ui/drawing/properties/templates.rs
 msgid "Replaced “{name}”"

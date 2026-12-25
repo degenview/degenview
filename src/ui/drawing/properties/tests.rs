@@ -3,7 +3,9 @@ use super::*;
 use crate::format;
 use crate::model::Placement;
 use crate::model::drawings::style::MAX_STROKE_WIDTH;
-use crate::model::{Anchor, Caps, Drawing, Geometry, PitchforkVariant, Tool};
+use crate::model::{
+    Anchor, Caps, Drawing, Geometry, PitchforkVariant, Tool, Visibility, VisibilityRow,
+};
 use crate::store::drawing_template::DrawingTemplateStore;
 use eframe::egui::{self, Id, Key, vec2};
 use std::sync::{Arc, Mutex};
@@ -340,7 +342,13 @@ fn a_saved_style_applies_to_the_draft_and_can_become_the_default() {
     dialog.set_style(thick);
     // Save as a template, as the prompt does.
     let id = store
-        .save("Thick zone", Tool::Rectangle, &dialog.style(), None)
+        .save(
+            "Thick zone",
+            Tool::Rectangle,
+            &dialog.style(),
+            None,
+            dialog.draft.visibility(),
+        )
         .unwrap();
     // Back to the built-in look, then apply the template to the draft.
     dialog.set_style(Tool::Rectangle.default_style());
@@ -348,7 +356,9 @@ fn a_saved_style_applies_to_the_draft_and_can_become_the_default() {
     dialog.apply_template(store.book().get(id).expect("saved"));
     assert_eq!(dialog.style().stroke.width, 9.0);
     // Making it the default changes what a new rectangle starts with, nothing already drawn.
-    store.set_default(Tool::Rectangle, &dialog.style()).unwrap();
+    store
+        .set_default(Tool::Rectangle, &dialog.style(), Visibility::ALL)
+        .unwrap();
     assert_eq!(
         crate::model::drawings::template::style_for(Tool::Rectangle, store.defaults())
             .stroke
@@ -368,7 +378,13 @@ fn a_template_replaces_the_drawings_text_unless_it_saved_none() {
         let mut style = Tool::Rectangle.default_style();
         style.stroke.width = width;
         let id = store
-            .save(name, Tool::Rectangle, &style, text.map(str::to_owned))
+            .save(
+                name,
+                Tool::Rectangle,
+                &style,
+                text.map(str::to_owned),
+                Visibility::ALL,
+            )
             .unwrap();
         store.book().get(id).unwrap().clone()
     };
@@ -389,6 +405,33 @@ fn a_template_replaces_the_drawings_text_unless_it_saved_none() {
     }
 }
 
+#[test]
+fn a_template_keeps_the_timeframes_a_drawing_is_shown_on() {
+    let mut store = templates();
+    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
+    let higher_off = Visibility::ALL
+        .with_row(VisibilityRow::Weeks, false)
+        .with_row(VisibilityRow::Months, false);
+    dialog.draft.set_visibility(higher_off);
+    dialog.prompt = Some(Prompt {
+        rename: None,
+        name: "Intraday".to_owned(),
+        error: None,
+        focus: false,
+        replace: None,
+    });
+    dialog.submit_prompt(&mut store);
+    assert!(dialog.prompt.is_none(), "saved");
+    let saved = store.book().for_tool(Tool::Rectangle)[0].clone();
+    assert_eq!(saved.visibility, higher_off);
+
+    // Another drawing, shown everywhere, takes the template: its timeframes follow.
+    let mut other = DrawingProperties::new(2, &drawing(Tool::Rectangle)).expect("dialog");
+    assert!(other.draft.visibility().is_all());
+    other.apply_template(&saved);
+    assert_eq!(other.draft.visibility(), higher_off);
+}
+
 /// A dialog for a rectangle drawn 9 thick that says "Resistance", whose "Save as template" prompt
 /// holds `name`, and a store that already has the template "Zone" with the built-in look and the
 /// text "Support".
@@ -400,6 +443,7 @@ fn prompting(name: &str) -> (DrawingProperties, DrawingTemplateStore, u64) {
             Tool::Rectangle,
             &Tool::Rectangle.default_style(),
             Some("Support".to_owned()),
+            Visibility::ALL,
         )
         .unwrap();
     let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
@@ -764,7 +808,9 @@ fn forgetting_the_default_is_not_undone_by_ok() {
     let mut style = dialog.style();
     style.stroke.width = 4.0;
     dialog.set_style(style);
-    store.set_default(Tool::Rectangle, &style).expect("set");
+    store
+        .set_default(Tool::Rectangle, &style, Visibility::ALL)
+        .expect("set");
 
     dialog.forget_default(&mut store).expect("forget");
     assert!(store.defaults().is_empty());

@@ -6,8 +6,10 @@ use super::edit::{self, Part};
 use super::{DrawingFrame, DrawingLayer, Projection};
 use crate::i18n::{tr, tr_c};
 use crate::model::chart::kind::LineDash;
+use crate::model::chart::template::TemplateId;
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::drawings::synced::Reach;
+use crate::model::drawings::template::DrawingTemplate;
 use crate::model::{Caps, Drawing, DrawingCommand, Geometry, MagnetMode, Tool};
 use crate::ui::drawing::geometry as geo;
 use crate::ui::drawing::sync;
@@ -80,6 +82,8 @@ pub(super) enum Action {
     Duplicate,
     CopyStyle,
     PasteStyle,
+    /// Gives the drawings the style of a saved template of their tool.
+    Template(TemplateId),
     ToggleLock,
     Hide,
     /// How far to share it.
@@ -241,6 +245,7 @@ impl DrawingLayer {
         let all_locked = selected.iter().all(|drawing| drawing.locked());
         let mut action: Option<Action> = None;
         let mut restyled: Option<Drawing> = None;
+        let templates = &frame.templates;
 
         egui::Area::new(Id::unique("drawing-toolbar"))
             .order(Order::Foreground)
@@ -317,6 +322,9 @@ impl DrawingLayer {
                                 .clicked()
                                 {
                                     action = Some(Action::Settings);
+                                }
+                                if let Some(id) = template_button(ui, drawing, templates) {
+                                    action = Some(Action::Template(id));
                                 }
                             }
                             let lock_icon = if all_locked {
@@ -557,7 +565,13 @@ impl DrawingLayer {
                 });
             });
         ctx.data_mut(|data| data.insert_temp(widest_id, widest));
-        let outside = pressed.is_some_and(|point| !area.response.rect.contains(point));
+        // A press in the Templates submenu, a popup of its own beside the menu, is not outside.
+        let outside = pressed.is_some_and(|point| {
+            let in_submenu = ctx
+                .data(|data| data.get_temp::<egui::LayerId>(submenu_layer_id()))
+                .is_some_and(|layer| ctx.layer_id_at(point) == Some(layer));
+            !area.response.rect.contains(point) && !in_submenu
+        });
         if escape {
             frame.escape_consumed = true;
         }
@@ -580,19 +594,21 @@ impl DrawingLayer {
         frame: &DrawingFrame,
         widest: &mut f32,
     ) -> Option<Action> {
-        let mut chosen = None;
-        let mut item = |ui: &mut Ui,
-                        icon: Icon,
-                        label: &str,
-                        hint: Option<String>,
-                        enabled: bool,
-                        destructive: bool,
-                        action: Action| {
+        // Cells, so the Templates submenu can answer while `item` is still in use.
+        let chosen = std::cell::Cell::new(None::<Action>);
+        let widest_row = std::cell::Cell::new(*widest);
+        let item = |ui: &mut Ui,
+                    icon: Icon,
+                    label: &str,
+                    hint: Option<String>,
+                    enabled: bool,
+                    destructive: bool,
+                    action: Action| {
             let row = kit::menu_width_for_rows(ui, &[(label, hint.as_deref())], 0.0);
-            *widest = widest.max(row - kit::MENU_FRAME_MARGIN);
+            widest_row.set(widest_row.get().max(row - kit::MENU_FRAME_MARGIN));
             if kit::menu_item_with_shortcut(ui, icon, label, hint.as_deref(), enabled, destructive)
             {
-                chosen = Some(action);
+                chosen.set(Some(action));
             }
         };
         {
@@ -823,6 +839,38 @@ impl DrawingLayer {
                 false,
                 Action::PasteStyle,
             );
+            if let Some(tool) = first
+                .filter(|d| single && !d.locked())
+                .and_then(|d| d.style().and(d.tool()))
+            {
+                let saved: Vec<&DrawingTemplate> = frame.templates_for(tool).collect();
+                if !saved.is_empty() {
+                    kit::menu_separator(ui);
+                    let label = tr!("Templates");
+                    let row = kit::menu_width_for_rows(ui, &[(label, None)], 0.0);
+                    widest_row.set(widest_row.get().max(row - kit::MENU_FRAME_MARGIN));
+                    let names: Vec<&str> = saved.iter().map(|t| t.name.as_str()).collect();
+                    let width = kit::menu_width_for(ui, &names, 0.0);
+                    kit::menu_submenu(
+                        ui,
+                        kit::MenuRow {
+                            icon: Some(Icon::Layers),
+                            ..kit::MenuRow::new(label)
+                        },
+                        width,
+                        |ui| {
+                            ui.ctx().data_mut(|data| {
+                                data.insert_temp(submenu_layer_id(), ui.layer_id());
+                            });
+                            for template in &saved {
+                                if kit::menu_item(ui, Icon::Layers, &template.name, true, false) {
+                                    chosen.set(Some(Action::Template(template.id)));
+                                }
+                            }
+                        },
+                    );
+                }
+            }
             kit::menu_separator(ui);
             let (lock_icon, lock_label) = if all_locked {
                 (Icon::LockOpen, tr!("Unlock"))
@@ -949,7 +997,8 @@ impl DrawingLayer {
                 Action::Delete,
             );
         }
-        chosen
+        *widest = widest_row.get();
+        chosen.get()
     }
 
     // MARK: Actions
@@ -1048,6 +1097,25 @@ impl DrawingLayer {
                     {
                         let mut changed = drawing.clone();
                         changed.set_style(style);
+                        frame.commands.push(DrawingCommand::Style {
+                            id: changed.id(),
+                            drawing: changed,
+                        });
+                    }
+                }
+            }
+            Action::Template(id) => {
+                if let Some(template) = frame.templates.iter().find(|t| t.id == id) {
+                    for drawing in targets
+                        .iter()
+                        .filter(|d| !d.locked() && d.tool() == Some(template.tool))
+                    {
+                        let mut changed = drawing.clone();
+                        changed.set_style(template.style);
+                        if let Some(text) = &template.text {
+                            changed.set_text(text);
+                        }
+                        changed.set_visibility(template.visibility);
                         frame.commands.push(DrawingCommand::Style {
                             id: changed.id(),
                             drawing: changed,
@@ -1261,6 +1329,56 @@ pub(super) fn has_style_controls(drawing: &Drawing) -> bool {
 
 /// The toolbar's style controls for one drawing: colours, thickness and pattern, only those its
 /// tool has. Returns the drawing restyled when the user changed something.
+/// Where the layer of the Templates submenu is remembered, for the press that lands in it.
+fn submenu_layer_id() -> Id {
+    Id::unique("drawing-menu-templates-layer")
+}
+
+/// The toolbar's Templates button: a menu of the saved templates of the drawing's tool. Returns
+/// the one picked.
+fn template_button(
+    ui: &mut Ui,
+    drawing: &Drawing,
+    templates: &[DrawingTemplate],
+) -> Option<TemplateId> {
+    let tool = drawing.tool()?;
+    drawing.style()?;
+    let saved: Vec<&DrawingTemplate> = templates.iter().filter(|t| t.tool == tool).collect();
+    let button = icons::button(
+        ui,
+        Icon::Layers,
+        26.0,
+        theme::text_primary(),
+        tr!("Templates"),
+    );
+    let none = tr!("No saved templates yet");
+    let mut rows: Vec<&str> = saved
+        .iter()
+        .map(|template| template.name.as_str())
+        .collect();
+    if rows.is_empty() {
+        rows.push(none);
+    }
+    let width = kit::menu_width_for(ui, &rows, 0.0);
+    let popup = egui::Popup::menu(&button)
+        .frame(kit::menu_frame())
+        .width(width);
+    let mut picked = None;
+    kit::show_popup(&button, popup, |ui| {
+        ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+        if saved.is_empty() {
+            kit::menu_item(ui, Icon::Layers, none, false, false);
+        }
+        for template in &saved {
+            if kit::menu_item(ui, Icon::Layers, &template.name, true, false) {
+                picked = Some(template.id);
+                ui.close();
+            }
+        }
+    });
+    picked
+}
+
 fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
     let tool = drawing.tool()?;
     let caps = tool.caps();

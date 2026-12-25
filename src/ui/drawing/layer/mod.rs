@@ -50,6 +50,7 @@ use crate::model::chart::viewport::BarWidths;
 use crate::model::chart::viewport::zoom::Slots;
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::drawings::synced::{FIRST_ID, Reach, SyncedDrawing};
+use crate::model::drawings::template::DrawingTemplate;
 use crate::model::{
     Anchor, Caps, CursorMode, Drawing, DrawingCommand, Geometry, MAX_POINTS, MagnetMode, Placement,
     PriceFormat, Tool,
@@ -102,8 +103,12 @@ pub struct DrawingFrame<'a> {
     pub keep_drawing: bool,
     /// Per-tool styles that replace the built-in defaults.
     pub defaults: Option<&'a HashMap<Tool, DrawingStyle>>,
+    /// Per-tool timeframes a new drawing is shown on; a tool without one shows everywhere.
+    pub default_visibility: Option<&'a HashMap<Tool, crate::model::Visibility>>,
     /// The style the user copied, for the menu's Paste style.
     pub style_clipboard: Option<(Tool, DrawingStyle)>,
+    /// The saved drawing templates, for the toolbar's and the menu's Templates.
+    pub templates: Arc<[DrawingTemplate]>,
     /// A dialog or sheet has the keyboard: Return, Delete and the duplicate shortcut are its.
     pub keys_blocked: bool,
     /// A drawing shown in place of the stored one with its id: the properties dialog's live
@@ -214,7 +219,9 @@ impl<'a> DrawingFrame<'a> {
             hide_all: false,
             keep_drawing: true,
             defaults: None,
+            default_visibility: None,
             style_clipboard: None,
+            templates: Arc::from([]),
             keys_blocked: false,
             price_step: None,
             pane: None,
@@ -282,6 +289,14 @@ impl<'a> DrawingFrame<'a> {
         self
     }
 
+    pub fn with_default_visibility(
+        mut self,
+        visibility: &'a HashMap<Tool, crate::model::Visibility>,
+    ) -> Self {
+        self.default_visibility = Some(visibility);
+        self
+    }
+
     pub fn with_defaults(mut self, defaults: &'a HashMap<Tool, DrawingStyle>) -> Self {
         self.defaults = Some(defaults);
         self
@@ -290,6 +305,18 @@ impl<'a> DrawingFrame<'a> {
     pub fn with_style_clipboard(mut self, clipboard: Option<(Tool, DrawingStyle)>) -> Self {
         self.style_clipboard = clipboard;
         self
+    }
+
+    pub fn with_templates(mut self, templates: Arc<[DrawingTemplate]>) -> Self {
+        self.templates = templates;
+        self
+    }
+
+    /// The saved templates of `tool`, in the order they were made.
+    pub fn templates_for(&self, tool: Tool) -> impl Iterator<Item = &DrawingTemplate> {
+        self.templates
+            .iter()
+            .filter(move |template| template.tool == tool)
     }
 
     pub fn with_keys_blocked(mut self, blocked: bool) -> Self {
@@ -372,6 +399,14 @@ impl<'a> DrawingFrame<'a> {
             .and_then(|defaults| defaults.get(&tool))
             .copied()
             .unwrap_or_else(|| tool.default_style())
+    }
+
+    /// The timeframes a new drawing of `tool` is shown on.
+    fn visibility_for(&self, tool: Tool) -> crate::model::Visibility {
+        self.default_visibility
+            .and_then(|shown| shown.get(&tool))
+            .copied()
+            .unwrap_or_default()
     }
 
     /// Whether the drawing is shown and can be picked, on the pane being worked on.
@@ -2065,6 +2100,7 @@ impl DrawingLayer {
             return;
         };
         drawing.smooth_stroke();
+        drawing.set_visibility(frame.visibility_for(tool));
         drawing.set_pane(proj.pane);
         if closed && let Some(Geometry::Polyline { closed, .. }) = drawing.geometry_mut() {
             *closed = true;
