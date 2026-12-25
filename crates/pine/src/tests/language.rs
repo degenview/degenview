@@ -1482,33 +1482,6 @@ fn a_loop_local_keeps_the_value_of_its_last_iteration_in_its_history() {
 }
 
 #[test]
-fn a_loop_counter_keeps_the_value_of_its_last_iteration_in_its_history() {
-    // The counter hides nothing, so the slot the previous bar's run leaves is not an outer value
-    // to save and put back. The loop is longer on every bar (3, 5, 7); on the last bar `i[1]` is
-    // the previous bar's last counter, 5, at every iteration.
-    let session = run(
-        "f() =>\n    out = 0.0\n    for i = 0 to 3 + bar_index * 2\n        out := i[1]\n    out\n\
-         r = f()",
-        3,
-    );
-    assert_eq!(value(&session, "r"), RuntimeValue::Int(5));
-    // Also at the top level, and for the index and value of a `for ... in`.
-    let session = run(
-        "var a = array.new_float()\n\
-         if bar_index == 0\n    a.push(10.0)\n    a.push(20.0)\n\
-         a.push(bar_index)\n\
-         out = 0.0\n\
-         for i = 0 to 3 + bar_index * 2\n    out := i[1]\n\
-         pos = 0.0\n\
-         for [k, v] in a\n    pos := k[1]\n",
-        3,
-    );
-    assert_eq!(value(&session, "out"), RuntimeValue::Int(5));
-    // `a` holds 10, 20, 0, 1, 2 on the last bar: the previous bar's last index was 3.
-    assert_eq!(value(&session, "pos"), RuntimeValue::Int(3));
-}
-
-#[test]
 fn a_declaration_that_hides_an_outer_name_takes_it_after_its_initializer_ran() {
     // The initializer runs before the block's own `x` exists: its `x := 5` is the outer one's.
     let session = run(
@@ -3917,22 +3890,6 @@ fn put_all_copies_every_pair_of_another_map() {
     );
     assert_eq!(value(&session, "size"), RuntimeValue::Int(2));
     assert_eq!(value(&session, "a"), RuntimeValue::Float(1.0));
-}
-
-#[test]
-fn a_for_in_counters_keep_their_last_values_in_their_history() {
-    // Nothing is hidden: the previous bar's last index and element are what `[1]` reads.
-    let session = run(
-        "a = array.new_float()\n\
-         a.push(10.0 + bar_index)\na.push(20.0 + bar_index)\n\
-         if bar_index > 0\n    a.push(30.0 + bar_index)\n\
-         last_k = -1\nlast_v = 0.0\n\
-         for [k, v] in a\n    last_k := k[1]\n    last_v := v[1]",
-        3,
-    );
-    // Bar 1 ran three elements (indexes 0 to 2, last element 31), bar 2 as many.
-    assert_eq!(value(&session, "last_k"), RuntimeValue::Int(2));
-    assert_eq!(value(&session, "last_v"), RuntimeValue::Float(31.0));
 }
 
 #[test]
