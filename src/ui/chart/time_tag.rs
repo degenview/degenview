@@ -5,6 +5,7 @@
 use crate::i18n::tr;
 use crate::model::MomentFormat;
 use crate::ui::chart::canvas::CanvasStyle;
+use crate::ui::chart::price_text;
 use crate::ui::kit::fit::keep_within;
 use degenview_market_core::Timeframe;
 use degenview_market_core::calendar::civil_from_days;
@@ -90,7 +91,8 @@ pub(in crate::ui) fn paint(
     fill: Color32,
     style: &CanvasStyle,
 ) {
-    let words = painter.layout_no_wrap(text, style.time_font(), Color32::WHITE);
+    let ink = price_text::on_color(fill);
+    let words = painter.layout_no_wrap(text, style.time_font(), ink);
     let width = words.size().x + 2.0 * PADDING;
     let x = keep_within(x, plot.left() + width / 2.0, plot.right() - width / 2.0);
     let tag = Rect::from_center_size(
@@ -98,7 +100,7 @@ pub(in crate::ui) fn paint(
         Vec2::new(width, style.time_axis_height() - 6.0),
     );
     painter.rect_filled(tag, 3.0, fill);
-    painter.galley(tag.center() - words.size() / 2.0, words, Color32::WHITE);
+    painter.galley(tag.center() - words.size() / 2.0, words, ink);
 }
 
 #[cfg(test)]

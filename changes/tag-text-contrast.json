@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Price and time tags of light-coloured drawings, such as white or yellow lines, are readable again: their text turns dark on a light fill.",
+      "de": "Preis- und Zeitmarken heller Zeichnungen, etwa weißer oder gelber Linien, sind wieder lesbar: Auf heller Fläche wird die Schrift dunkel.",
+      "es": "Las etiquetas de precio y hora de los dibujos claros, como las líneas blancas o amarillas, vuelven a leerse: el texto se oscurece sobre un fondo claro.",
+      "hi": "हल्के रंग की ड्रॉइंग, जैसे सफ़ेद या पीली रेखाओं, के मूल्य और समय टैग फिर से पढ़े जा सकते हैं: हल्की पृष्ठभूमि पर उनका टेक्स्ट गहरा हो जाता है।",
+      "pl": "Etykiety ceny i czasu jasnych rysunków, na przykład białych lub żółtych linii, są znów czytelne: na jasnym tle tekst staje się ciemny.",
+      "ru": "Метки цены и времени у светлых объектов рисования, например белых или жёлтых линий, снова читаются: на светлом фоне текст становится тёмным.",
+      "zh": "浅色绘图（如白色或黄色线条）的价格和时间标签重新清晰可读：在浅色底上文字会变为深色。",
+      "zh-Hant": "淺色繪圖（如白色或黃色線條）的價格和時間標籤重新清晰可讀：在淺色底上文字會變為深色。"
+    }
+  }
+]

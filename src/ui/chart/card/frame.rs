@@ -783,24 +783,35 @@ impl ChartCard {
                 target_at(&targets, pointer).cloned()
             });
 
-        let last_price_tag = self.draw_last_price(
+        // The constructed close's line first: the market's own line reads over it.
+        let constructed_last = shown_synthetic.and_then(|_| bars.last());
+        let constructed =
+            self.draw_constructed_close(&main_painter, plot, scale, constructed_last, style);
+        let last_price = self.draw_last_price(
             &main_painter,
             plot,
             rect,
             scale,
             candles,
-            shown_synthetic.and_then(|_| bars.last()),
             data.countdown.filter(|_| style.bar_countdown),
             style,
             colors,
         );
-        let session_tag = self.draw_extended_line(&main_painter, plot, scale, data.extended);
-        // The band of a late market's price, which its "D" stands beside.
-        let delayed_tag = last_price_tag.filter(|_| data.delay.is_some());
-        if let (Some(tag), Some(last)) = (delayed_tag, candles.last()) {
-            Self::paint_delay_chip(&main_painter, tag, scale.y(last.close), style);
+        let mut axis_tags: Vec<_> = [
+            constructed,
+            self.draw_extended_line(&main_painter, plot, scale, data.extended),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        if main_visible {
+            axis_tags.extend(
+                layer
+                    .price_tags(&projection)
+                    .map(|(y, color, text)| (y, AxisTag::filled(color, text))),
+            );
         }
-        self.paint_overlay_tags(
+        self.paint_axis_tags(
             &main_painter,
             &clipped,
             plot,
@@ -808,17 +819,17 @@ impl ChartCard {
             &overlay_frame,
             view,
             style,
-            last_price_tag,
-            session_tag,
-            delayed_tag,
+            last_price,
+            data.delay.is_some(),
+            axis_tags,
         );
         self.draw_time_axis(painter, rect, &time_labels, &x_for, plot.right(), style);
-        // The tags of the lines at a price or a time sit on the axes, which the drawings'
-        // clipped painter cannot reach.
+        // The tags of the lines at a time sit on the time axis, which the drawings' clipped
+        // painter cannot reach.
         let time_text =
             |time_ms| time_tag::text(time_ms, self.timeframe, grid, moment_format::active());
         if main_visible {
-            layer.paint_tags(&main_painter, rect, plot, &projection, style, &time_text);
+            layer.paint_time_tags(&main_painter, rect, plot, &projection, style, &time_text);
         }
         // The bar under the crosshair, or else the last one: what the values line and the legend
         // name.
@@ -901,7 +912,12 @@ impl ChartCard {
                     drawing.pane = Some(*id);
                     layer.paint_pane(painter, &projection, drawing, pass);
                     if pass == Pass::Over {
-                        layer.paint_tags(painter, rect, plot, &projection, style, &time_text);
+                        let tags = layer
+                            .price_tags(&projection)
+                            .map(|(y, color, text)| (y, AxisTag::filled(color, text)));
+                        let axis = (plot.right(), rect.right());
+                        axis_tags::paint_pane_tags(painter, projection.plot, axis, tags, style);
+                        layer.paint_time_tags(painter, rect, plot, &projection, style, &time_text);
                         overlays.pane_overlay(layer, &projection, drawing);
                     }
                 };

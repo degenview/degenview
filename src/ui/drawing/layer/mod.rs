@@ -2335,10 +2335,28 @@ impl DrawingLayer {
         self.gesture = gesture;
     }
 
-    /// Paints the tags the drawings painted this frame asked for on the price and time axes.
-    /// `proj` is the pane whose tags these are, written in its own scale; a time tag is painted
-    /// by the pane that first painted its line, and once.
-    pub(in crate::ui) fn paint_tags(
+    /// The price-axis tags asked for by the drawings painted on `proj`'s pane this frame, each
+    /// at its line's height and written in that pane's scale. The chart places them with the
+    /// axis' other tags.
+    pub(in crate::ui) fn price_tags(
+        &self,
+        proj: &Projection,
+    ) -> impl Iterator<Item = (f32, Color32, String)> {
+        self.tags.iter().filter_map(|(pane, tag)| match *tag {
+            shape::Tag::Price { y, price, color } if *pane == proj.pane => Some((
+                y,
+                crate::ui::chart::series::color(color).to_opaque(),
+                // On the axis it reads as the axis does (a change in Percent), while the line
+                // stays anchored to the real price.
+                proj.scale.tag_label(proj.format, price),
+            )),
+            _ => None,
+        })
+    }
+
+    /// Paints the time-axis tags of the drawings painted on `proj`'s pane this frame: a time
+    /// tag is painted by the pane that first painted its line, and once.
+    pub(in crate::ui) fn paint_time_tags(
         &self,
         painter: &Painter,
         rect: Rect,
@@ -2348,8 +2366,19 @@ impl DrawingLayer {
         time_text: &dyn Fn(i64) -> String,
     ) {
         for (pane, tag) in &self.tags {
-            if *pane == proj.pane {
-                draw::paint_tag(painter, *tag, rect, plot, proj, style, time_text);
+            if let shape::Tag::Time { x, time_ms, color } = *tag
+                && *pane == proj.pane
+            {
+                let fill = crate::ui::chart::series::color(color).to_opaque();
+                crate::ui::chart::time_tag::paint(
+                    painter,
+                    plot,
+                    rect,
+                    x,
+                    time_text(time_ms),
+                    fill,
+                    style,
+                );
             }
         }
     }

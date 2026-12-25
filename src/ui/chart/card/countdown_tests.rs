@@ -67,7 +67,7 @@ fn the_price_and_the_countdown_start_at_one_left_edge() {
 
 #[test]
 fn the_tag_text_is_dark_on_the_greens_and_white_on_the_reds() {
-    use super::overlays::on_color;
+    use crate::ui::chart::price_text::on_color;
     use eframe::egui::Color32;
     assert_eq!(on_color(Color32::from_rgb(48, 209, 88)), Color32::BLACK);
     assert_eq!(on_color(Color32::from_rgb(242, 54, 69)), Color32::WHITE);
@@ -308,8 +308,8 @@ fn a_card_nobody_resolved_a_countdown_for_draws_none() {
 }
 
 mod placement {
-    use super::super::overlays::{TagBand, spread};
-    use eframe::egui::{Color32, Pos2, Rect};
+    use super::super::axis_tags::{TagBand, make_room, spread};
+    use eframe::egui::{Pos2, Rect};
 
     const HALF: f32 = 9.0;
 
@@ -318,23 +318,42 @@ mod placement {
     }
 
     fn place(ys: &[f32], plot: Rect, band: Option<TagBand>) -> Vec<f32> {
-        let tags = ys
-            .iter()
-            .map(|y| (*y, Color32::GRAY, String::new()))
-            .collect();
+        let tags = ys.iter().map(|y| (*y, ())).collect();
         spread(tags, HALF, plot, band)
             .into_iter()
             .map(|tag| tag.0)
             .collect()
     }
 
-    fn clear_of(placed: &[f32], band: TagBand) {
-        for y in placed {
+    /// The last price's two-row tag with its price on `line`.
+    fn band(line: f32) -> TagBand {
+        TagBand {
+            top: line - HALF,
+            bottom: line + HALF + 13.0,
+            left: 0.0,
+            line,
+        }
+    }
+
+    /// Gives the band room for `ys` and places them around it: the tags' heights and the band.
+    fn around(ys: &[f32], plot: Rect, band: TagBand) -> (Vec<f32>, TagBand) {
+        let above = ys.iter().filter(|y| **y < band.line).count();
+        let top = make_room(band, (above, ys.len() - above), HALF, plot);
+        let band = TagBand {
+            top,
+            bottom: band.bottom + (top - band.top),
+            ..band
+        };
+        let placed = place(ys, plot, Some(band));
+        for y in &placed {
             assert!(
                 y + HALF <= band.top || y - HALF >= band.bottom,
                 "a tag at {y} overlaps the band {band:?}"
             );
         }
+        // Higher on the axis than the band is higher than the price, and so for lower.
+        assert_eq!(placed.iter().filter(|y| **y < band.top).count(), above);
+        (placed, band)
     }
 
     fn apart(placed: &[f32]) {
@@ -352,63 +371,46 @@ mod placement {
     }
 
     #[test]
-    fn tags_keep_clear_of_the_two_row_tag_on_both_sides() {
-        let band = TagBand {
-            top: 100.0,
-            bottom: 131.0,
-            left: 0.0,
-        };
-        let placed = place(&[95.0, 105.0, 118.0, 130.0, 140.0], plot(400.0), Some(band));
-        clear_of(&placed, band);
+    fn a_tag_stays_on_its_side_of_the_price_even_beside_the_countdown_row() {
+        // 118 is under the price line at 109 but above the middle of the two rows.
+        let (placed, moved) = around(&[95.0, 105.0, 118.0, 140.0], plot(400.0), band(109.0));
+        assert_eq!(moved, band(109.0), "with room, the price stays on its line");
         apart(&placed);
-        assert_eq!(placed.iter().filter(|y| **y < band.top).count(), 2);
     }
 
     #[test]
-    fn a_tag_the_bottom_edge_leaves_no_room_for_goes_above_instead_of_into_the_tag() {
-        // The last price is near the bottom: its countdown row went above the price, so the
-        // tag ends at the plot's bottom and a tag that was below it has nowhere to stand there.
+    fn the_last_price_tag_gives_way_when_an_edge_leaves_its_neighbours_no_room() {
         let plot = plot(200.0);
-        let band = TagBand {
-            top: 150.0,
-            bottom: 181.0,
-            left: 0.0,
-        };
-        for ys in [&[185.0][..], &[185.0, 190.0, 195.0][..]] {
-            let placed = place(ys, plot, Some(band));
-            assert_eq!(placed.len(), ys.len());
-            clear_of(&placed, band);
+        for (line, ys) in [(20.0, [2.0, 6.0, 10.0]), (170.0, [185.0, 190.0, 195.0])] {
+            let (placed, moved) = around(&ys, plot, band(line));
+            assert_ne!(moved, band(line));
             apart(&placed);
             inside(&placed, plot);
         }
     }
 
     #[test]
-    fn a_tag_the_top_edge_leaves_no_room_for_goes_below() {
-        let plot = plot(200.0);
-        let band = TagBand {
-            top: 10.0,
-            bottom: 41.0,
-            left: 0.0,
-        };
-        let placed = place(&[5.0, 12.0, 30.0], plot, Some(band));
-        clear_of(&placed, band);
-        apart(&placed);
-        inside(&placed, plot);
-    }
-
-    #[test]
     fn more_tags_than_the_axis_holds_overlap_inside_the_plot_without_panicking() {
-        let plot = plot(60.0);
-        let band = TagBand {
-            top: 20.0,
-            bottom: 50.0,
-            left: 0.0,
-        };
-        let placed = place(&[10.0, 30.0, 55.0], plot, Some(band));
-        assert_eq!(placed.len(), 3);
-        for y in &placed {
-            assert!(*y >= plot.top() && *y <= plot.bottom());
+        let plot = plot(120.0);
+        let many: Vec<f32> = (0..10).map(|i| 5.0 + 11.0 * i as f32).collect();
+        // Tags on both sides of the price, only above it, only below it.
+        for line in [60.0, 118.0, 2.0] {
+            let band = band(line);
+            let above = many.iter().filter(|y| **y < line).count();
+            let top = make_room(band, (above, many.len() - above), HALF, plot);
+            let bottom = top + (band.bottom - band.top);
+            assert!(
+                top >= plot.top() && bottom <= plot.bottom(),
+                "{top}..{bottom}"
+            );
+            let moved = TagBand {
+                top,
+                bottom,
+                ..band
+            };
+            let placed = place(&many, plot, Some(moved));
+            assert_eq!(placed.len(), many.len());
+            inside(&placed, plot);
         }
     }
 

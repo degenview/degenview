@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Line prices on the price axis no longer hide under the current price tag, or cover it: all tags line up one below another, in price order.",
+      "de": "Linienpreise auf der Preisachse verschwinden nicht mehr unter der Marke des aktuellen Preises und verdecken sie nicht: Alle Marken stehen nach Preis geordnet untereinander.",
+      "es": "Los precios de las líneas en el eje de precios ya no quedan ocultos bajo la etiqueta del precio actual ni la tapan: todas las etiquetas se colocan una debajo de otra, ordenadas por precio.",
+      "hi": "मूल्य अक्ष पर रेखाओं के मूल्य अब मौजूदा मूल्य टैग के नीचे नहीं छिपते और न उसे ढकते हैं: सभी टैग मूल्य के क्रम में एक के नीचे एक दिखते हैं।",
+      "pl": "Ceny linii na osi cen nie chowają się już pod etykietą bieżącej ceny ani jej nie zasłaniają: wszystkie etykiety ustawiają się jedna pod drugą, w kolejności cen.",
+      "ru": "Цены линий на ценовой шкале больше не прячутся под меткой текущей цены и не закрывают её: все метки выстраиваются одна под другой по порядку цен.",
+      "zh": "价格轴上的线条价格不再被当前价格标签遮住，也不再遮挡它：所有标签按价格顺序上下排列。",
+      "zh-Hant": "價格軸上的線條價格不再被目前價格標籤遮住，也不再遮擋它：所有標籤依價格順序上下排列。"
+    }
+  }
+]

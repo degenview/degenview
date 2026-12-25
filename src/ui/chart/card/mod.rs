@@ -158,6 +158,7 @@ pub enum HoverLevel {
     Pane { id: u64, value: f64 },
 }
 
+use axis_tags::{AxisTag, LastPriceTag, TagBand};
 use bar_colors::BarColors;
 pub use context::ContextRequest;
 use crosshair::{CrosshairBars, READOUT_MARGIN, READOUT_PAD, READOUT_ROW_GAP};
@@ -166,7 +167,6 @@ pub use error_state::ErrorAction;
 pub use error_state::has_settings_page;
 use legend_change::BarChange;
 use live_overlays::LiveOverlays;
-use overlays::TagBand;
 use paint::VolumeBars;
 pub use plot_map::PlotMap;
 pub use plus_button::{PlusButton, PlusSpot};
@@ -1237,6 +1237,7 @@ impl ChartCard {
     }
 }
 
+mod axis_tags;
 mod bar_colors;
 mod bar_marker;
 mod body;
