@@ -1376,8 +1376,21 @@ TradingView writes it. The suffix is read by `grammar::perpetual` (`split_open_i
 orders, no socket (`DataSource::streams_symbol`), prices counted in the asset.
 
 `crates/market/src/open_interest/` makes candles from samples of the open interest (a venue only
-implements `Samples`), and answers the watchlist price and the `_OI` search. Candles start at five
-minutes. Binance keeps 30 days; Bybit everything. The forming candle of a longer length and the one
-before it are made from the five-minute samples, which are kept in the candle archive (`ports::archive`), so
-a candle has the same high and low after a relaunch. Adding a venue: implement `Samples`, list it in
-`open_interest_of` and in its grammar, give it its lengths in `natives`.
+implements `Samples`: its history and its current reading), and answers the watchlist price and the
+`_OI` search. Candles start at five minutes. Binance keeps 30 days; Bybit everything.
+
+TradingView takes readings several times a minute; the venues' histories hold one every five. So:
+
+- Candles of the last 29 days are made from the five-minute history, older ones from a coarser
+  history fine enough for their length.
+- The forming candle also takes the current reading (`fapi/v1/openInterest`, Bybit's ticker), at
+  most every ten seconds. The five-minute samples are kept in the candle archive
+  (`ports::archive`), and of the readings one row for each five minutes with the range they
+  reached, so a candle keeps its wicks after a relaunch. History pages are read side by side.
+- Five-minute candles of the past have no wicks and cannot: there are only the readings at their two
+  ends. TradingView's have them.
+- Bybit's `openInterest` counts both sides, which is what TradingView charts;
+  `singleOpenInterest` is half of it.
+
+Adding a venue: implement `Samples`, list it in `open_interest_of` and in its grammar, give it its
+lengths in `natives`.

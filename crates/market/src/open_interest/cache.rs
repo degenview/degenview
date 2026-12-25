@@ -12,6 +12,8 @@ use std::sync::{Arc, Mutex};
 /// The least time between two requests for a sample that is due: a venue publishes one some
 /// minutes after its time.
 const ASK_AGAIN_MS: i64 = 30_000;
+/// The least time between two requests for the current reading of one contract.
+const READ_AGAIN_MS: i64 = 10_000;
 
 /// One series at one spacing: every sample the venue has from `from_ms` to `upto_ms`.
 #[derive(Default)]
@@ -29,6 +31,8 @@ pub(crate) struct SampleCache {
     series: Mutex<HashMap<(String, i64), Series>>,
     /// The span of each series already handed to the archive.
     kept: Mutex<HashMap<String, (i64, i64)>>,
+    /// The newest current reading of each contract, and when it was asked for.
+    readings: Mutex<HashMap<String, (i64, Sample)>>,
 }
 
 impl SampleCache {
@@ -53,6 +57,24 @@ impl SampleCache {
             (from.min(first.time_ms), to.max(last.time_ms)),
         );
         new
+    }
+
+    /// The current reading of `perpetual`, asking `fetch` once the held one is old. `None` where the venue gives none: the history still draws.
+    pub fn reading(
+        &self,
+        perpetual: &str,
+        now_ms: i64,
+        fetch: impl FnOnce() -> Result<Sample, ProviderError>,
+    ) -> Option<Sample> {
+        let held = lock(&self.readings).get(perpetual).copied();
+        if let Some((asked_ms, sample)) = held
+            && now_ms - asked_ms < READ_AGAIN_MS
+        {
+            return Some(sample);
+        }
+        let sample = fetch().ok()?;
+        lock(&self.readings).insert(perpetual.to_owned(), (now_ms, sample));
+        Some(sample)
     }
 
     /// The samples from `from_ms` to `to_ms`, asking `fetch` for what is not held. One series is
