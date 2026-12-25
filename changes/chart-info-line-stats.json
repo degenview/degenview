@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "The info line beside an arrow or trend line can show annualized return, max drawdown, Sharpe ratio, Calmar ratio and volatility for the close sequence between its two points, each with its own on/off switch.",
+      "de": "Die Info-Zeile neben einem Pfeil oder Trendlinie kann annualisierte Rendite, Maximalrückgang, Sharpe-Ratio, Calmar-Ratio und Volatilität für die Schlusskursequenz zwischen den beiden Punkten anzeigen, jede mit einem eigenen Ein-/Ausschalter.",
+      "es": "La línea de información junto a una flecha o línea de tendencia puede mostrar rentabilidad anualizada, caída máxima, ratio de Sharpe, ratio de Calmar y volatilidad para la secuencia de precios de cierre entre sus dos puntos, cada una con su propio interruptor de encendido/apagado.",
+      "hi": "तीर या ट्रेंड लाइन के बगल में सूचना रेखा अपने दो बिंदुओं के बीच बंद अनुक्रम के लिए वार्षिकित रिटर्न, अधिकतम ड्रॉडाउन, शार्प अनुपात, कारमार अनुपात और अस्थिरता दिखा सकती है, प्रत्येक का अपना स्वयं का चालू/बंद स्विच।",
+      "pl": "Linia informacji obok strzałki lub linii trendu może pokazywać zswapienty zysk roczny, maksymalne spadki, wskaźnik Sharpe'a, wskaźnik Calmara i zmienność dla sekwencji cen zamknięcia między seus dwoma punktami, każdy z własnym włącznikiem włącz/wyłącz.",
+      "ru": "Информационная линия рядом со стрелкой или линией тренда может показывать anualized return, max drawdown, коэффициент Шарпа, коэффициент Калмара и волатильность для последовательности цен закрытия между двумя точками, каждый со своим выключателем.",
+      "zh-Hant": "箭頭或趨勢線旁的資訊行現在可顯示其兩點之間收盤價序列的年化收益、最大回撤、夏普比率、卡瑪比率與波動率，各自獨立開關。",
+      "zh": "箭头或趋势线旁的信息行现在可显示其两点之间收盘价序列的年化收益、最大回撤、夏普比率、卡玛比率与波动率，各自独立开关。"
+    }
+  }
+]

@@ -64,7 +64,7 @@ a focused text field alone.
 |---|---|---|---|
 | Trend line | 2 | segment, extend left/right (past the first / second anchor) | DegenView's own `#0A84FF` 1.5 px |
 | Ray | 2 | from the first anchor through the second, on to the plot's edge | `#2962FF` 2 px, extend right on |
-| Info line | 2 | trend line and a statistics box (price range, %, bars, time, distance, angle) | stats on and always shown |
+| Info line | 2 | trend line and a statistics box (price range, %, bars, time, distance, angle) plus optional annualised return, max drawdown, Sharpe ratio, Calmar ratio and volatility, each with its own on/off switch | stats on and always shown |
 | Extended line | 2 | through both anchors, no end | extend both on |
 | Trend angle | 2 | trend line, a level reference, an arc and the angle in degrees | angle **inferred**: the line's rise to the right on screen, positive up |
 | Horizontal line | 1 | across the plot at a price; price tag on the axis | price tag on, text above |
@@ -577,6 +577,22 @@ Price range, percent change, bars, time and distance reuse the ruler's formattin
 end (TradingView: "distance in periods"). **Angle** is the arrow's direction as drawn on screen;
 TradingView does not document its formula, so this is inferred. Pips are not offered: no market
 here has a pip convention to follow.
+
+The optional **info-line statistics** are computed on the price sequence between the two anchors:
+the anchor prices are the first and last points, and the close prices of the K-lines between them
+form the intermediate path. All are annualised on a 365-day basis and are shown only when their
+switch is on; each appears on its own line.
+
+- **Annualized:** annualised return (CAGR) from the first anchor price to the second.
+- **Max drawdown:** largest peak-to-trough decline of the price sequence between the anchors.
+- **Sharpe ratio:** risk-adjusted return; uses the adjustable risk-free rate (default 0%) set on the
+  same card.
+- **Calmar ratio:** annualised return divided by max drawdown (undefined when max drawdown is 0).
+- **Volatility:** annualised standard deviation of close-to-close daily returns.
+
+The **risk-free rate** is stored internally as a decimal (0.05 = 5%) and shown as a percentage with
+2 decimals on the Sharpe card. When fewer than 2 bars are available or a denominator is zero, the
+statistic is silently omitted—no placeholder text is shown.
 
 ## Persistence and undo
 

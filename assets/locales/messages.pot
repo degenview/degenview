@@ -2090,6 +2090,26 @@ msgstr ""
 msgid "Annual report"
 msgstr ""
 
+#: src/ui/drawing/properties/style.rs
+msgid ""
+"Annualised return divided by max drawdown of the close sequence between the "
+"anchors."
+msgstr ""
+
+#: src/ui/drawing/properties/style.rs
+msgid ""
+"Annualised return of the close sequence between the anchors, 365-day basis."
+msgstr ""
+
+#: src/ui/drawing/properties/style.rs
+msgid "Annualised volatility of the close sequence between the anchors."
+msgstr ""
+
+#: src/ui/drawing/properties/style.rs
+#: src/ui/drawing/render.rs
+msgid "Annualized"
+msgstr ""
+
 #: src/mcp/transport/tls.rs
 msgid ""
 "Another DegenView has held {path} for {count} second; try again in a moment"
@@ -3486,6 +3506,14 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgid "Calls"
+msgstr ""
+
+#: src/ui/drawing/render.rs
+msgid "Calmar"
+msgstr ""
+
+#: src/ui/drawing/properties/style.rs
+msgid "Calmar ratio"
 msgstr ""
 
 #: src/ui/settings/mcp/clients.rs
@@ -11270,6 +11298,11 @@ msgstr ""
 msgid "Larger labels, a title block and the DegenView mark"
 msgstr ""
 
+#: src/ui/drawing/properties/style.rs
+msgid ""
+"Largest peak-to-trough decline of the close sequence between the anchors."
+msgstr ""
+
 #: src/ui/portfolio/holdings.rs
 msgid "Largest · {name} {share}"
 msgstr ""
@@ -12560,7 +12593,12 @@ msgstr ""
 msgid "Max"
 msgstr ""
 
+#: src/ui/drawing/render.rs
+msgid "Max Drawdown"
+msgstr ""
+
 #: src/pine_studio/drawer/figures.rs
+#: src/ui/drawing/properties/style.rs
 #: src/ui/pine/report.rs
 msgid "Max drawdown"
 msgstr ""
@@ -18185,6 +18223,10 @@ msgstr ""
 msgid "Risk is"
 msgstr ""
 
+#: src/ui/drawing/properties/style.rs
+msgid "Risk-adjusted return of the close sequence between the anchors."
+msgstr ""
+
 #: src/ui/drawing/layer/forecast_shapes.rs
 msgid "Risk/Reward Ratio: {ratio}"
 msgstr ""
@@ -19366,6 +19408,14 @@ msgstr ""
 
 #: src/ui/settings/snapshots.rs
 msgid "Sharing to {host}"
+msgstr ""
+
+#: src/ui/drawing/render.rs
+msgid "Sharpe"
+msgstr ""
+
+#: src/ui/drawing/properties/style.rs
+msgid "Sharpe ratio"
 msgstr ""
 
 #: src/model/app_theme/color.rs
@@ -24699,6 +24749,8 @@ msgid "Vol"
 msgstr ""
 
 #: src/model/indicators/catalog.rs
+#: src/ui/drawing/properties/style.rs
+#: src/ui/drawing/render.rs
 msgid "Volatility"
 msgstr ""
 

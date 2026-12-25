@@ -3,6 +3,7 @@
 //! anchors through its time/price scales and hands the results to these helpers.
 
 use crate::i18n::{tr, tr_n};
+use crate::model::chart::chart_stats::ChartStats;
 use crate::model::{Anchor, PriceFormat};
 use crate::ui::theme;
 use degenview_market_core::Kline;
@@ -141,9 +142,20 @@ pub struct ArrowReadout {
     /// (so an arrow rising to the right reads positive). This is the visual angle; TradingView
     /// does not document its own formula.
     pub angle_deg: f32,
+    /// Annualised return of the close sequence between the two anchors (365-day basis).
+    pub annualized_return: Option<f64>,
+    /// Max drawdown of the close sequence between the two anchors.
+    pub max_drawdown: Option<f64>,
+    /// Sharpe ratio of the close sequence between the two anchors.
+    pub sharpe: Option<f64>,
+    /// Calmar ratio of the close sequence between the two anchors.
+    pub calmar: Option<f64>,
+    /// Annualised volatility of the close sequence between the two anchors.
+    pub volatility: Option<f64>,
 }
 
 impl ArrowReadout {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         start_price: f64,
         end_price: f64,
@@ -152,6 +164,7 @@ impl ArrowReadout {
         span_secs: i64,
         start: Pos2,
         end: Pos2,
+        chart_stats: &ChartStats,
     ) -> Self {
         let delta = end - start;
         let angle_deg = if delta.length() > 1e-3 {
@@ -163,6 +176,11 @@ impl ArrowReadout {
             ruler: RulerReadout::new(start_price, end_price, bars, span_secs),
             periods,
             angle_deg,
+            annualized_return: chart_stats.annualized_return,
+            max_drawdown: chart_stats.max_drawdown,
+            sharpe: chart_stats.sharpe,
+            calmar: chart_stats.calmar,
+            volatility: chart_stats.volatility,
         }
     }
 
@@ -208,6 +226,31 @@ impl ArrowReadout {
         }
         if !shape.is_empty() {
             lines.push(shape.join(" · "));
+        }
+        if stats.annualized
+            && let Some(v) = self.annualized_return
+        {
+            lines.push(format!("{} {:.2}%", tr!("Annualized"), v * 100.0));
+        }
+        if stats.max_drawdown
+            && let Some(v) = self.max_drawdown
+        {
+            lines.push(format!("{} {:.2}%", tr!("Max Drawdown"), v * 100.0));
+        }
+        if stats.sharpe
+            && let Some(v) = self.sharpe
+        {
+            lines.push(format!("{} {:.2}", tr!("Sharpe"), v));
+        }
+        if stats.calmar
+            && let Some(v) = self.calmar
+        {
+            lines.push(format!("{} {:.2}", tr!("Calmar"), v));
+        }
+        if stats.volatility
+            && let Some(v) = self.volatility
+        {
+            lines.push(format!("{} {:.2}%", tr!("Volatility"), v * 100.0));
         }
         lines
     }
@@ -487,6 +530,13 @@ mod tests {
     #[test]
     fn an_arrow_reads_out_only_the_statistics_that_are_on() {
         use crate::model::drawings::style::ArrowStats;
+        let empty_stats = ChartStats {
+            annualized_return: None,
+            max_drawdown: None,
+            sharpe: None,
+            calmar: None,
+            volatility: None,
+        };
         let up = ArrowReadout::new(
             100.0,
             110.0,
@@ -495,6 +545,7 @@ mod tests {
             36_000,
             Pos2::new(0.0, 100.0),
             Pos2::new(100.0, 0.0),
+            &empty_stats,
         );
         assert!((up.angle_deg - 45.0).abs() < 1e-3);
         assert!(
@@ -535,6 +586,7 @@ mod tests {
             30,
             Pos2::new(100.0, 0.0),
             Pos2::new(0.0, 100.0),
+            &empty_stats,
         );
         assert!((back.angle_deg + 135.0).abs() < 1e-3);
         let lines = back.lines(&all, PriceFormat::AUTO);
@@ -545,8 +597,50 @@ mod tests {
         );
         assert!(lines[2].starts_with("-2 periods"), "{lines:?}");
         // A zero-length arrow has a defined angle.
-        let dot = ArrowReadout::new(1.0, 1.0, 1, 0, 0, Pos2::ZERO, Pos2::ZERO);
+        let dot = ArrowReadout::new(1.0, 1.0, 1, 0, 0, Pos2::ZERO, Pos2::ZERO, &empty_stats);
         assert_eq!(dot.angle_deg, 0.0);
+    }
+
+    #[test]
+    fn info_line_stats_each_on_own_line() {
+        use crate::model::drawings::style::ArrowStats;
+        let full_stats = ChartStats {
+            annualized_return: Some(0.10),
+            max_drawdown: Some(0.20),
+            sharpe: Some(1.5),
+            calmar: Some(0.5),
+            volatility: Some(0.25),
+        };
+        let up = ArrowReadout::new(
+            100.0,
+            110.0,
+            11,
+            10,
+            36_000,
+            Pos2::new(0.0, 100.0),
+            Pos2::new(100.0, 0.0),
+            &full_stats,
+        );
+        let all_stats = ArrowStats {
+            annualized: true,
+            max_drawdown: true,
+            sharpe: true,
+            calmar: true,
+            volatility: true,
+            ..ArrowStats::default()
+        };
+        let lines = up.lines(&all_stats, PriceFormat::AUTO);
+        assert_eq!(
+            lines,
+            vec![
+                "Annualized 10.00%".to_owned(),
+                "Max Drawdown 20.00%".to_owned(),
+                "Sharpe 1.50".to_owned(),
+                "Calmar 0.50".to_owned(),
+                "Volatility 25.00%".to_owned(),
+            ],
+            "{lines:?}"
+        );
     }
 
     #[test]

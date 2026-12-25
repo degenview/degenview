@@ -27463,6 +27463,40 @@ msgstr "Las alertas se siguen activando y se registran aquí, pero Windows no la
 msgid "Check for Updates…"
 msgstr "Buscar actualizaciones…"
 
+#: src/ui/drawing/properties/style.rs
+msgid "Annualised volatility of the close sequence between the anchors."
+msgstr "Volatilidad anualizada de la secuencia de precios de cierre entre los anclajes."
+#: src/ui/drawing/properties/style.rs
+msgid "Annualized"
+msgstr "Rentabilidad anualizada"
+#: src/ui/drawing/properties/style.rs
+msgid "Calmar"
+msgstr "Calmar"
+#: src/ui/drawing/properties/style.rs
+msgid "Calmar ratio"
+msgstr "Ratio de Calmar"
+#: src/ui/drawing/properties/style.rs
+msgid "Max Drawdown"
+msgstr "Caída máxima"
+#: src/ui/drawing/properties/style.rs
+msgid "Risk-adjusted return of the close sequence between the anchors."
+msgstr "Rentabilidad ajustada al riesgo de la secuencia de precios de cierre entre los anclajes."
+#: src/ui/drawing/properties/style.rs
+msgid "Sharpe"
+msgstr "Sharpe"
+#: src/ui/drawing/properties/style.rs
+msgid "Sharpe ratio"
+msgstr "Ratio de Sharpe"
+#: src/ui/drawing/properties/style.rs
+msgid "Annualised return divided by max drawdown of the close sequence between the anchors."
+msgstr "Rentabilidad anualizada dividida por la caída máxima de la secuencia de precios de cierre entre los anclajes."
+#: src/ui/drawing/properties/style.rs
+msgid "Annualised return of the close sequence between the anchors, 365-day basis."
+msgstr "Rentabilidad anualizada de la secuencia de precios de cierre entre los anclajes, base 365 días."
+#: src/ui/drawing/properties/style.rs
+msgid "Largest peak-to-trough decline of the close sequence between the anchors."
+msgstr "Mayor declive de pico a valle de la secuencia de precios de cierre entre los anclajes."
+
 #: src/ui/settings/window.rs
 msgid "Market Data"
 msgstr "Datos de mercado"

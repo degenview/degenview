@@ -30041,6 +30041,40 @@ msgstr "Alerty nadal się uruchamiają i są tu zapisywane, ale Windows ich nie 
 msgid "Check for Updates…"
 msgstr "Sprawdź aktualizacje…"
 
+#: src/ui/drawing/properties/style.rs
+msgid "Annualised volatility of the close sequence between the anchors."
+msgstr "Przeliczona rocznie zmienność sekwencji cen zamknięcia między kotwicami."
+#: src/ui/drawing/properties/style.rs
+msgid "Annualized"
+msgstr "Zswapienty zysk roczny"
+#: src/ui/drawing/properties/style.rs
+msgid "Calmar"
+msgstr "Calmar"
+#: src/ui/drawing/properties/style.rs
+msgid "Calmar ratio"
+msgstr "Wskaźnik Calmara"
+#: src/ui/drawing/properties/style.rs
+msgid "Max Drawdown"
+msgstr "Maksymalne spadki"
+#: src/ui/drawing/properties/style.rs
+msgid "Risk-adjusted return of the close sequence between the anchors."
+msgstr "Zwrot skorygowany o ryzyko sekwencji cen zamknięcia między kotwicami."
+#: src/ui/drawing/properties/style.rs
+msgid "Sharpe"
+msgstr "Sharpe"
+#: src/ui/drawing/properties/style.rs
+msgid "Sharpe ratio"
+msgstr "Wskaźnik Sharpe'a"
+#: src/ui/drawing/properties/style.rs
+msgid "Annualised return divided by max drawdown of the close sequence between the anchors."
+msgstr "Przeliczony rocznie zysk podzielony przez maksymalne spadki sekwencji cen zamknięcia między kotwicami."
+#: src/ui/drawing/properties/style.rs
+msgid "Annualised return of the close sequence between the anchors, 365-day basis."
+msgstr "Przeliczony rocznie zysk sekwencji cen zamknięcia między kotwicami, na podstawie 365 dni."
+#: src/ui/drawing/properties/style.rs
+msgid "Largest peak-to-trough decline of the close sequence between the anchors."
+msgstr "Największe spadki od szczytu do dołka sekwencji cen zamknięcia między kotwicami."
+
 #: src/ui/settings/window.rs
 msgid "Market Data"
 msgstr "Dane rynkowe"

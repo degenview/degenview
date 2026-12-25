@@ -886,6 +886,12 @@ impl Tool {
                     angle: true,
                     position: StatsPosition::Center,
                     always_show: true,
+                    annualized: false,
+                    max_drawdown: false,
+                    sharpe: false,
+                    calmar: false,
+                    volatility: false,
+                    risk_free_rate: 0.0,
                 };
             }),
             Self::TrendAngle => line_style(|style| {

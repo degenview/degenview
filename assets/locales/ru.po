@@ -29155,6 +29155,40 @@ msgstr "Оповещения по-прежнему срабатывают и з�
 msgid "Check for Updates…"
 msgstr "Проверить обновления…"
 
+#: src/ui/drawing/properties/style.rs
+msgid "Annualised volatility of the close sequence between the anchors."
+msgstr "Годовая волатильность последовательности цен закрытия между якорями."
+#: src/ui/drawing/properties/style.rs
+msgid "Annualized"
+msgstr "Годовая доходность"
+#: src/ui/drawing/properties/style.rs
+msgid "Calmar"
+msgstr "Калмар"
+#: src/ui/drawing/properties/style.rs
+msgid "Calmar ratio"
+msgstr "Коэффициент Калмара"
+#: src/ui/drawing/properties/style.rs
+msgid "Max Drawdown"
+msgstr "Максимальная просадка"
+#: src/ui/drawing/properties/style.rs
+msgid "Risk-adjusted return of the close sequence between the anchors."
+msgstr "Доходность последовательности цен закрытия между якорями, скорректированная на риск."
+#: src/ui/drawing/properties/style.rs
+msgid "Sharpe"
+msgstr "Шарп"
+#: src/ui/drawing/properties/style.rs
+msgid "Sharpe ratio"
+msgstr "Коэффициент Шарпа"
+#: src/ui/drawing/properties/style.rs
+msgid "Annualised return divided by max drawdown of the close sequence between the anchors."
+msgstr "Годовая доходность, деленная на максимальную просадку последовательности цен закрытия между якорями."
+#: src/ui/drawing/properties/style.rs
+msgid "Annualised return of the close sequence between the anchors, 365-day basis."
+msgstr "Годовая доходность последовательности цен закрытия между якорем, на основе 365 дней."
+#: src/ui/drawing/properties/style.rs
+msgid "Largest peak-to-trough decline of the close sequence between the anchors."
+msgstr "Самое большое снижение от пика к впадине последовательности цен закрытия между якорями."
+
 #: src/ui/settings/window.rs
 msgid "Market Data"
 msgstr "Рыночные данные"
