@@ -1273,10 +1273,6 @@ msgid "Add order on {symbol} at {price}…"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
-msgid "Draw horizontal line at {price}"
-msgstr ""
-
-#: src/model/chart/context/mod.rs
 msgid "Add order on {symbol}…"
 msgstr ""
 
@@ -2101,6 +2097,26 @@ msgstr ""
 
 #: src/ui/fundamentals/event_popover.rs
 msgid "Annual report"
+msgstr ""
+
+#: src/ui/drawing/properties/style.rs
+msgid ""
+"Annualised return divided by max drawdown of the close sequence between the "
+"anchors."
+msgstr ""
+
+#: src/ui/drawing/properties/style.rs
+msgid ""
+"Annualised return of the close sequence between the anchors, 365-day basis."
+msgstr ""
+
+#: src/ui/drawing/properties/style.rs
+msgid "Annualised volatility of the close sequence between the anchors."
+msgstr ""
+
+#: src/ui/drawing/properties/style.rs
+#: src/ui/drawing/render.rs
+msgid "Annualized"
 msgstr ""
 
 #: src/mcp/transport/tls.rs
@@ -3502,6 +3518,14 @@ msgstr ""
 msgid "Calls"
 msgstr ""
 
+#: src/ui/drawing/render.rs
+msgid "Calmar"
+msgstr ""
+
+#: src/ui/drawing/properties/style.rs
+msgid "Calmar ratio"
+msgstr ""
+
 #: src/ui/settings/mcp/clients.rs
 msgid "Can be used from other machines"
 msgstr ""
@@ -4160,6 +4184,10 @@ msgstr ""
 #: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Check every (seconds)"
+msgstr ""
+
+#: src/native_bridge.rs
+msgid "Check for Updates…"
 msgstr ""
 
 #: src/model/labels.rs
@@ -7566,6 +7594,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/levels.rs
 msgid "Draw every line in the median's color."
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "Draw horizontal line at {price}"
 msgstr ""
 
 #: src/model/mcp/operation.rs
@@ -11252,7 +11284,8 @@ msgstr ""
 msgid "Label position"
 msgstr ""
 
-#: src/model/chart/context/mod.rs src/ui/chart/settings/style.rs
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/settings/style.rs
 #: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/fib_pages.rs
 #: src/ui/drawing/properties/levels.rs
@@ -11274,6 +11307,11 @@ msgstr ""
 
 #: src/model/chart/snapshot/studio.rs
 msgid "Larger labels, a title block and the DegenView mark"
+msgstr ""
+
+#: src/ui/drawing/properties/style.rs
+msgid ""
+"Largest peak-to-trough decline of the close sequence between the anchors."
 msgstr ""
 
 #: src/ui/portfolio/holdings.rs
@@ -11820,7 +11858,8 @@ msgstr ""
 msgid "Linear Regression Bands"
 msgstr ""
 
-#: src/model/chart/context/mod.rs src/model/drawings/tool.rs
+#: src/model/chart/context/mod.rs
+#: src/model/drawings/tool.rs
 #: src/ui/chart/settings/canvas.rs
 msgid "Lines"
 msgstr ""
@@ -12550,7 +12589,12 @@ msgstr ""
 msgid "Max"
 msgstr ""
 
+#: src/ui/drawing/render.rs
+msgid "Max Drawdown"
+msgstr ""
+
 #: src/pine_studio/drawer/figures.rs
+#: src/ui/drawing/properties/style.rs
 #: src/ui/pine/report.rs
 msgid "Max drawdown"
 msgstr ""
@@ -18161,6 +18205,10 @@ msgstr ""
 msgid "Risk is"
 msgstr ""
 
+#: src/ui/drawing/properties/style.rs
+msgid "Risk-adjusted return of the close sequence between the anchors."
+msgstr ""
+
 #: src/ui/drawing/layer/forecast_shapes.rs
 msgid "Risk/Reward Ratio: {ratio}"
 msgstr ""
@@ -19348,6 +19396,14 @@ msgstr ""
 
 #: src/ui/settings/snapshots.rs
 msgid "Sharing to {host}"
+msgstr ""
+
+#: src/ui/drawing/render.rs
+msgid "Sharpe"
+msgstr ""
+
+#: src/ui/drawing/properties/style.rs
+msgid "Sharpe ratio"
 msgstr ""
 
 #: src/model/app_theme/color.rs
@@ -21667,6 +21723,10 @@ msgid ""
 " is growing. A MACD line crossing its signal is the classic trigger."
 msgstr ""
 
+#: src/ui/chart/settings/canvas.rs
+msgid "The dotted line across the chart at the last price."
+msgstr ""
+
 #: src/service/update/archive.rs
 msgid "The download contains an unsafe file path."
 msgstr ""
@@ -21873,15 +21933,11 @@ msgid "The last autosave could not be written. Choose Save layout."
 msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
-msgid "The last price's tag shows the price alone."
-msgstr ""
-
-#: src/ui/chart/settings/canvas.rs
-msgid "The dotted line across the chart at the last price."
-msgstr ""
-
-#: src/ui/chart/settings/canvas.rs
 msgid "The last price's tag on the price axis."
+msgstr ""
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The last price's tag shows the price alone."
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs
@@ -24676,6 +24732,8 @@ msgid "Vol"
 msgstr ""
 
 #: src/model/indicators/catalog.rs
+#: src/ui/drawing/properties/style.rs
+#: src/ui/drawing/render.rs
 msgid "Volatility"
 msgstr ""
 
@@ -29856,8 +29914,4 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
-msgstr ""
-
-#: src/native_bridge.rs
-msgid "Check for Updates…"
 msgstr ""

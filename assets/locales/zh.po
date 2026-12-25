@@ -27291,3 +27291,37 @@ msgstr "提醒仍会触发并记录在这里，但 Windows 不会显示它们。
 #: src/native_bridge.rs
 msgid "Check for Updates…"
 msgstr "检查更新…"
+
+#: src/ui/drawing/properties/style.rs
+msgid "Annualised volatility of the close sequence between the anchors."
+msgstr "两个锚点之间收盘价序列的年化波动率。"
+#: src/ui/drawing/properties/style.rs
+msgid "Annualized"
+msgstr "年化收益"
+#: src/ui/drawing/properties/style.rs
+msgid "Calmar"
+msgstr "卡玛"
+#: src/ui/drawing/properties/style.rs
+msgid "Calmar ratio"
+msgstr "卡玛比率"
+#: src/ui/drawing/properties/style.rs
+msgid "Max Drawdown"
+msgstr "最大回撤"
+#: src/ui/drawing/properties/style.rs
+msgid "Risk-adjusted return of the close sequence between the anchors."
+msgstr "两个锚点之间收盘价序列的风险调整后收益率。"
+#: src/ui/drawing/properties/style.rs
+msgid "Sharpe"
+msgstr "夏普"
+#: src/ui/drawing/properties/style.rs
+msgid "Sharpe ratio"
+msgstr "夏普比率"
+#: src/ui/drawing/properties/style.rs
+msgid "Annualised return divided by max drawdown of the close sequence between the anchors."
+msgstr "两个锚点之间收盘价序列的年化收益除以最大回撤。"
+#: src/ui/drawing/properties/style.rs
+msgid "Annualised return of the close sequence between the anchors, 365-day basis."
+msgstr "两个锚点之间收盘价序列的年化收益率，按 365 天基准计算。"
+#: src/ui/drawing/properties/style.rs
+msgid "Largest peak-to-trough decline of the close sequence between the anchors."
+msgstr "两个锚点之间收盘价序列从最高点到最低点的最大跌幅。"

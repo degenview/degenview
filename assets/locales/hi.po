@@ -27620,3 +27620,37 @@ msgstr "अलर्ट अब भी ट्रिगर होते हैं 
 #: src/native_bridge.rs
 msgid "Check for Updates…"
 msgstr "अपडेट जाँचें…"
+
+#: src/ui/drawing/properties/style.rs
+msgid "Annualised volatility of the close sequence between the anchors."
+msgstr "एंकर के बीच बंद अनुक्रम की वार्षिकित अस्थिरता।"
+#: src/ui/drawing/properties/style.rs
+msgid "Annualized"
+msgstr "वार्षिकित रिटर्न"
+#: src/ui/drawing/properties/style.rs
+msgid "Calmar"
+msgstr "कारमार"
+#: src/ui/drawing/properties/style.rs
+msgid "Calmar ratio"
+msgstr "कारमार अनुपात"
+#: src/ui/drawing/properties/style.rs
+msgid "Max Drawdown"
+msgstr "अधिकतम ड्रॉडाउन"
+#: src/ui/drawing/properties/style.rs
+msgid "Risk-adjusted return of the close sequence between the anchors."
+msgstr "एंकर के बीच बंद अनुक्रम का जोखिम-समायोजित रिटर्न।"
+#: src/ui/drawing/properties/style.rs
+msgid "Sharpe"
+msgstr "शार्प"
+#: src/ui/drawing/properties/style.rs
+msgid "Sharpe ratio"
+msgstr "शार्प अनुपात"
+#: src/ui/drawing/properties/style.rs
+msgid "Annualised return divided by max drawdown of the close sequence between the anchors."
+msgstr "एंकर के बीच बंद अनुक्रम में वार्षिकित रिटर्न को अधिकतम ड्रॉडाउन से विभाजित।"
+#: src/ui/drawing/properties/style.rs
+msgid "Annualised return of the close sequence between the anchors, 365-day basis."
+msgstr "एंकर के बीच बंद अनुक्रम का वार्षिक रिटर्न, 365 दिन के आधार पर वार्षिकित।"
+#: src/ui/drawing/properties/style.rs
+msgid "Largest peak-to-trough decline of the close sequence between the anchors."
+msgstr "एंकर के बीच बंद अनुक्रम में चोटी से तल तक की सबसे बड़ी गिरावट।"

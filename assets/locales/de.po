@@ -27584,3 +27584,37 @@ msgstr "Alarme werden weiterhin ausgelöst und hier protokolliert, aber Windows 
 #: src/native_bridge.rs
 msgid "Check for Updates…"
 msgstr "Nach Updates suchen …"
+
+#: src/ui/drawing/properties/style.rs
+msgid "Annualised volatility of the close sequence between the anchors."
+msgstr "Annualisierte Volatilität der Schlusskursequenz zwischen den Ankern."
+#: src/ui/drawing/properties/style.rs
+msgid "Annualized"
+msgstr "Jahresrendite"
+#: src/ui/drawing/properties/style.rs
+msgid "Calmar"
+msgstr "Calmar"
+#: src/ui/drawing/properties/style.rs
+msgid "Calmar ratio"
+msgstr "Calmar-Ratio"
+#: src/ui/drawing/properties/style.rs
+msgid "Max Drawdown"
+msgstr "Maximalrückgang"
+#: src/ui/drawing/properties/style.rs
+msgid "Risk-adjusted return of the close sequence between the anchors."
+msgstr "Risikoadjusterte Rendite der Schlusskursequenz zwischen den Ankern."
+#: src/ui/drawing/properties/style.rs
+msgid "Sharpe"
+msgstr "Sharpe"
+#: src/ui/drawing/properties/style.rs
+msgid "Sharpe ratio"
+msgstr "Sharpe-Ratio"
+#: src/ui/drawing/properties/style.rs
+msgid "Annualised return divided by max drawdown of the close sequence between the anchors."
+msgstr "Jahresrendite geteilt durch Maximalrückgang der Schlusskursequenz zwischen den Ankern."
+#: src/ui/drawing/properties/style.rs
+msgid "Annualised return of the close sequence between the anchors, 365-day basis."
+msgstr "Annualisierte Rendite der Schlusskursequenz zwischen den Ankern, Basis 365 Tage."
+#: src/ui/drawing/properties/style.rs
+msgid "Largest peak-to-trough decline of the close sequence between the anchors."
+msgstr "Größter Rückgang von Höchststand zu Tiefststand der Schlusskursequenz zwischen den Ankern."

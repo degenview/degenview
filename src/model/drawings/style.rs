@@ -231,11 +231,33 @@ pub struct ArrowStats {
     pub position: StatsPosition,
     /// Show them on an unselected arrow too; off prints them only while it is selected.
     pub always_show: bool,
+    /// Annualised return of the close sequence between the two anchors (365-day basis).
+    pub annualized: bool,
+    /// Max drawdown of the close sequence between the two anchors.
+    pub max_drawdown: bool,
+    /// Sharpe ratio of the close sequence between the two anchors.
+    pub sharpe: bool,
+    /// Calmar ratio of the close sequence between the two anchors.
+    pub calmar: bool,
+    /// Annualised volatility of the close sequence between the two anchors.
+    pub volatility: bool,
+    /// Annualised risk-free rate used by Sharpe, stored as a decimal (0.05 = 5%).
+    pub risk_free_rate: f64,
 }
 
 impl ArrowStats {
     pub fn any(&self) -> bool {
-        self.price_range || self.percent || self.bars || self.time || self.distance || self.angle
+        self.price_range
+            || self.percent
+            || self.bars
+            || self.time
+            || self.distance
+            || self.angle
+            || self.annualized
+            || self.max_drawdown
+            || self.sharpe
+            || self.calmar
+            || self.volatility
     }
 }
 
