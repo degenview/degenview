@@ -6,9 +6,13 @@
 //! interpreter its own copy of the bar context, and gives back the instruction budget and any
 //! handle the evaluation allocated, so the script goes on exactly as if nothing had been asked.
 
+use crate::runtime::collection_history::HistoricalReads;
 use crate::runtime::session::Session;
 use crate::runtime::types::RuntimeContext;
 use crate::runtime::value::RuntimeValue;
+use crate::syntax::ast::Expression;
+use crate::syntax::rename::display_text;
+use crate::syntax::traversal;
 
 use super::expression::DebugExpression;
 use super::frames::Frame;
@@ -32,6 +36,15 @@ pub(crate) fn evaluate(
             "This frame is outside the request.security() expression that is running, so nothing can be evaluated in it."
                 .to_owned(),
         );
+    }
+    let call = frames.get(frame);
+    let offset = call.and_then(|call| call.location).map_or(0, |l| l.offset);
+    let resolved = expression.in_scope(map, offset);
+    if let Some(name) = call.and_then(|call| unread_local(&resolved, call)) {
+        return Err(format!(
+            "The script reads no earlier value of {}, so what it held then was not kept.",
+            display_text(name)
+        ));
     }
     // A call in progress removed the names it declares from the table and parked the caller's
     // values with its frame. Looking at an outer frame means putting those values back, briefly.
@@ -59,18 +72,20 @@ pub(crate) fn evaluate(
     let next_reference = session.working.next_reference;
     session.working.instructions = session.limits.instructions_per_bar.saturating_sub(BUDGET);
 
+    let history = call.and_then(|call| call.history.as_ref());
     let mut scratch = context.clone();
-    scratch.site_prefix = 0;
+    // A function's local is read back from its own call's series, as the body reads it.
+    scratch.site_prefix = history.map_or(0, |history| history.site_prefix);
     scratch.depth = 0;
     scratch.scope = None;
     scratch.locals = None;
-    scratch.history_locals = None;
-    let offset = frames
-        .get(frame)
-        .and_then(|f| f.location)
-        .map_or(0, |l| l.offset);
-    let resolved = expression.in_scope(map, offset);
+    scratch.history_locals = history.map(|history| history.locals.clone());
+    let reads = std::mem::replace(
+        &mut session.working.historical,
+        HistoricalReads::inspecting(),
+    );
     let outcome = session.eval(&resolved, &mut scratch);
+    session.working.historical = reads;
 
     session.working.instructions = instructions;
     let allocated = session.working.next_reference != next_reference;
@@ -95,6 +110,24 @@ pub(crate) fn evaluate(
         Ok(value) => Ok(value),
         Err(diagnostic) => Err(diagnostic.message),
     }
+}
+
+/// A local of the function `call` that the expression looks back at and the body never does. It has
+/// no series, and the script's variable of the same name is another one.
+fn unread_local<'a>(expression: &'a Expression, call: &Frame) -> Option<&'a str> {
+    if let Expression::History { base, .. } = expression
+        && let Expression::Identifier(name, _) = base.as_ref()
+        && call.declares(name)
+        && !call
+            .history
+            .as_ref()
+            .is_some_and(|history| history.locals.contains(name))
+    {
+        return Some(name);
+    }
+    traversal::children(expression)
+        .into_iter()
+        .find_map(|child| unread_local(child, call))
 }
 
 /// Forgets the containers and objects created since `before`, and the counter that numbered them.

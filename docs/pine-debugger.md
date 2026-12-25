@@ -185,8 +185,14 @@ script's) and accepted only if every part is a read:
 A watch is added with Enter or the **Add** button beside the field. Its edit and remove buttons appear
 on hover in a strip kept at the row's right edge, beside the type rather than over it.
 
-Evaluation also restores the instruction counter, any handle it allocated, and the variables it put
-back for a caller frame. Tests evaluate watches, take variables and expand values at every statement
+`x[n]` of an array, map or matrix shows what it held on that bar. The interpreter keeps that only for a
+name the script itself reads back (`Session::snapshot_collections`), so for another `var` collection the
+watch says that it was not kept. Inside a function, `x[n]` of one of its locals reads that call's own
+series (`Frame::history`), and is refused for a local the body never reads back, rather than answered
+with the script's variable of the same name. An evaluation gives the kept value itself, not a copy as a script gets.
+
+Evaluation also restores the instruction counter, any handle it allocated, what the bar had read of the
+histories (`HistoricalReads`), and the variables it put back for a caller frame. Tests evaluate watches, take variables and expand values at every statement
 of six workloads and of a script with requests and compare plots and strategy reports with a clean
 run (identical), and compare the whole `RuntimeState` before and after an evaluation.
 

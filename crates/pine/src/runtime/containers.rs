@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 
 use super::fast_hash::FastMap;
+use super::shared::Shared;
 use super::value::{RefKind, RuntimeValue};
 use crate::syntax::token::ValueType;
 
@@ -63,8 +64,8 @@ impl MapKey {
 /// relies on (a `for [key, value]` loop's bindings) always hold.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Map {
-    order: Vec<MapKey>,
-    storage: FastMap<MapKey, RuntimeValue>,
+    order: Shared<Vec<MapKey>>,
+    storage: Shared<FastMap<MapKey, RuntimeValue>>,
     types: Option<[ValueType; 2]>,
     key_revision: u64,
 }
@@ -87,6 +88,16 @@ impl Map {
 
     pub fn count(&self) -> usize {
         self.order.len()
+    }
+
+    /// Whether neither was written to since one was cloned from the other.
+    pub(crate) fn is_shared_with(&self, other: &Self) -> bool {
+        self.order.is_shared_with(&other.order) && self.storage.is_shared_with(&other.storage)
+    }
+
+    /// Whether a write copies the entries first, as another map has them too.
+    pub(crate) fn is_shared(&self) -> bool {
+        self.order.is_shared() || self.storage.is_shared()
     }
 
     /// What reading a key that is not there gives: `false` from a map of bools, `na` otherwise.
@@ -264,7 +275,7 @@ fn slot_takes(kind: ValueType, value: &RuntimeValue) -> bool {
 pub struct Matrix {
     rows: usize,
     columns: usize,
-    elements: Vec<RuntimeValue>,
+    elements: Shared<Vec<RuntimeValue>>,
     /// What a cell nothing set holds: `na`, or `false` in a matrix built from a bool.
     unset: RuntimeValue,
 }
@@ -279,7 +290,7 @@ impl Matrix {
             unset,
             rows,
             columns,
-            elements: vec![initial; rows * columns],
+            elements: vec![initial; rows * columns].into(),
         }
     }
 
@@ -291,7 +302,7 @@ impl Matrix {
             unset: RuntimeValue::Na,
             rows,
             columns,
-            elements,
+            elements: elements.into(),
         }
     }
 
@@ -309,6 +320,17 @@ impl Matrix {
 
     pub fn count(&self) -> usize {
         self.elements.len()
+    }
+
+    /// Whether neither was written to since one was cloned from the other.
+    pub(crate) fn is_shared_with(&self, other: &Self) -> bool {
+        (self.rows, self.columns) == (other.rows, other.columns)
+            && self.elements.is_shared_with(&other.elements)
+    }
+
+    /// Whether a write copies the elements first, as another matrix has them too.
+    pub(crate) fn is_shared(&self) -> bool {
+        self.elements.is_shared()
     }
 
     pub fn all_elements(&self) -> &[RuntimeValue] {
@@ -352,7 +374,7 @@ impl Matrix {
         if self.is_empty() {
             self.rows = rows;
             self.columns = columns;
-            self.elements = vec![self.unset.clone(); rows * columns];
+            self.elements = vec![self.unset.clone(); rows * columns].into();
         }
     }
 
@@ -377,7 +399,7 @@ impl Matrix {
                 }
             }
         }
-        self.elements = next;
+        self.elements = next.into();
         self.columns += 1;
     }
 
@@ -404,7 +426,7 @@ impl Matrix {
                 }
             }
         }
-        self.elements = next;
+        self.elements = next.into();
         self.columns -= 1;
         removed
     }

@@ -68,15 +68,19 @@ workers that fetch candles.
     traced or marked as holding no handle. A handle kept anywhere else (a `Session` field that
     outlives a bar, a `SecuritySite` field, a new vector in `ta::State`) must be added there.
   - A history is a root as far back as the program can read it, read off the syntax
-    (`reclaim::history_reads`): `a[3]` keeps three bars, a computed offset keeps all. Each
-    `expression[n]` has its own depth. Older
+    (`reclaim::history_reads`): `a[3]` keeps three bars, `a[n]` of an input `n` as many as it is set
+    to, any other offset all, or 5,000 bars
+    of collections (`collection_history::LONGEST`). Each `expression[n]` has its own depth. Older
     entries keep their now dangling handle, so a new reader of a history by name has to be counted
     there. The replay of a skipped request bar (`variables_as_of`) does not count: a request
     looks handles up in its own state, never in the chart's.
   - Only series that have held a handle are walked: a new place that appends to a history calls
     `Reclaimer::note`.
-  - A debugging session frees nothing (`keep_everything`). Garbage made inside one bar (a loop
-    allocating a million arrays) lives until the bar ends.
+  - A debugging session keeps what any history names, read by the program or not
+    (`keep_all_histories`), but for the snapshots of collections past their limits
+    (`runtime::collection_history`). What shares its elements with another (`runtime::shared`)
+    weighs them once it is written to (`RuntimeState::may_run`). Garbage made inside one bar (a loop allocating a million arrays) lives
+    until the bar ends.
   - Check changes with the differential tests in `reclaim/tests.rs` (`collect_every_time`).
 - `log.*()` goes to `Session.logs`, never `RuntimeState` (rollback would discard it). Opt-in
   (`ExecutionController::with_logs`); readers apply `LogBatch`es in order via `LogHistory`. Limits in
@@ -339,6 +343,34 @@ workers that fetch candles.
   at each confirmed bar's end; names found once by `history_builtin_names`. Inside
   `request.security` the same call runs in the request's frame, before its candle is committed
   (`evaluate_higher_timeframe`), so `ta.tr[1]` reads the requested series' previous bar.
+- `a[n]` of an array, map or matrix is what it held as that bar ended (TradingView, measured
+  2026-12-02; `runtime::collection_history`). `commit_histories` puts a snapshot in the history of each
+  series the program reads back, once the bar is recorded, since a function leaves its locals there
+  before the bar is over. The history of any other series still names the live collection.
+  - Collections share their storage with their copies until one is written to (`runtime::shared`), so a
+    snapshot of a list that does not change costs nothing and one that does is copied once a bar.
+  - Kept are as many bars as the program can read (`HistoryReads`: offsets of numbers and inputs are
+    known, any other reaches all the way), at most 5,000 (TradingView's longest buffer) and at most
+    `MOST_ELEMENTS` for all the collections a bar snapshots together. Further back stops the script
+    (`PINE4006`).
+  - A read gives out a copy, one per entry and bar (`RuntimeState::historical`). Writing to it, or
+    through a slice of it, on that bar is `PINE4047` with TradingView's text (a matrix's is the
+    array's); the functions that write are `WRITES` in `builtins/{array,map,matrix}`. After the bar
+    it belongs to whatever kept it, and the history stays as it was. A `varip` that kept it may not
+    write to it on the bar's next ticks either.
+  - TradingView lets three things through, measured 2026-12-24: `matrix.reshape`, which gives the
+    history the new shape too, a `matrix.sort` that moves no row, and `map.put_all` of an empty map.
+    Array functions refuse also where they would change nothing.
+  - `for … in` ignores a `[n]` written as its collection and walks what is there now: `for v in
+    a[1]` is `for v in a`, for arrays, maps, matrices, `line.all` and a call's result. Inside a
+    function that is so only for the names its body declares: a parameter and a global keep their
+    `[n]`. So does a past value that reaches the loop through a variable or a condition
+    (`past = a[1]`, `c ? a[1] : b`). Measured 2026-12-24; `looped_collection`.
+  - `a[0]` is the collection itself. An object is never a snapshot: `o[1]` is the same object, and so
+    are the objects in `a[1]`.
+  - A function run again on one bar (in a loop) reads the bar before each time, as TradingView's docs
+    describe a scope's history (measured with one call run twice, 2026-12-24). A number read there (`x[1]`) is still what the run before
+    it left, finding 21 of the [audit](../reviews/pine-execution-model-audit.md).
 - `strategy.*` state reaching the `expression` of `request.security`, `request.security_lower_tf` or
   `request.seed` is a compile error (`PINE3074`, TradingView's CE10059), `check/request_rules.rs`.
   A request's own broker is empty, so nothing it could read there is meaningful. It is a
@@ -1381,7 +1413,8 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
     infallible math (excluding `math.random`) and table-driven `ta`; fallible inline/extra
     `ta` and scalars must be tested in `total::NAMES` or `REFUSED`. Unknown, collection,
     string, request, method and drawing calls stay. History offsets must be literal and
-    nonnegative (`PINE4006`). A call that reads its own statement's binding stays.
+    nonnegative (`PINE4006`; a collection's can still fail thousands of bars back, where it is no
+    longer kept). A call that reads its own statement's binding stays.
   - Total user functions compute with local declarations and total calls, including default
     arguments. Exclude global assignments, field reads/writes, methods, `while` and
     `for … in`. Counting loops need literal bounds and a nonzero step with guaranteed

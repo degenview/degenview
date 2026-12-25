@@ -126,7 +126,6 @@ impl Session {
         let history_builtins =
             history_builtin_names(&program.statements, &linkage, &declared_builtins);
         let security_slices = security_slice::build(&program.statements);
-        let reclaim = Reclaimer::new(&program);
         // A call a script skips is replayed from the log (`request.security`), and a stock's periods
         // are named by the first bar the series has in them (`timeframe.change`).
         let keeps_series_bars = calls(&program, "request.security")
@@ -152,6 +151,10 @@ impl Session {
                 .entry(input.id.clone())
                 .or_insert_with(|| input.default_value.clone());
         }
+        let reclaim = Reclaimer::new(
+            &program,
+            whole_inputs(&input_variables, &input_ids, &inputs),
+        );
         let random_seed = Generator::clock_seed();
         let mut session = Self {
             program,
@@ -267,6 +270,12 @@ impl Session {
         session
     }
 
+    /// The inputs were given other values: what is kept of the histories goes by them.
+    pub(super) fn inputs_changed(&mut self) {
+        let inputs = whole_inputs(&self.input_variables, &self.input_ids, &self.inputs);
+        self.reclaim.inputs_changed(&self.program, inputs);
+    }
+
     pub(super) fn fresh_state(&self) -> RuntimeState {
         let mut broker = Broker::new(
             self.program
@@ -306,10 +315,10 @@ fn rename_locals(program: &mut CompiledProgram, kind: rename::Program, libraries
     }
 }
 
-/// The variables the input calls at `sites` declare in `statements`, by the names the renamed
-/// tree gives them: a local that shares an input's written name has one of its own.
-fn input_variables(statements: &[Statement], sites: &HashSet<usize>) -> HashSet<String> {
-    let mut variables = HashSet::new();
+/// The variables the input calls at `sites` declare in `statements`, each with its call's, by the
+/// names the renamed tree gives them: a local that shares an input's written name has one of its own.
+fn input_variables(statements: &[Statement], sites: &HashSet<usize>) -> HashMap<String, usize> {
+    let mut variables = HashMap::new();
     for statement in statements {
         if let Statement::Declaration {
             name,
@@ -318,13 +327,29 @@ fn input_variables(statements: &[Statement], sites: &HashSet<usize>) -> HashSet<
         } = statement
             && sites.contains(site)
         {
-            variables.insert(name.clone());
+            variables.insert(name.clone(), *site);
         }
         for block in crate::syntax::traversal::blocks_within(statement) {
             variables.extend(input_variables(block, sites));
         }
     }
     variables
+}
+
+/// What each of the input `variables` is set to, where that is a whole number. `ids` names the input
+/// of each call site, `inputs` holds the values.
+fn whole_inputs(
+    variables: &HashMap<String, usize>,
+    ids: &HashMap<usize, String>,
+    inputs: &HashMap<String, InputValue>,
+) -> FastMap<String, i64> {
+    variables
+        .iter()
+        .filter_map(|(name, site)| match inputs.get(ids.get(site)?)? {
+            InputValue::Int(value) => Some((name.clone(), *value)),
+            _ => None,
+        })
+        .collect()
 }
 
 /// Collects the names of `program` and its libraries that `var x = for …` (or `while`, `for … in`)

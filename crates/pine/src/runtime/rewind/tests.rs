@@ -39,6 +39,14 @@ fn a_log_goes_back_after_appending_removing_and_replacing() {
     assert!(log.rewind());
     assert_eq!(read(&log), [1, 2, 3]);
     assert!(!log.rewind(), "no checkpoint left");
+    log.checkpoint();
+    log.push(4);
+    log.replace(2, 30);
+    log.replace(0, 10);
+    log.push(5);
+    assert_eq!(read(&log), [10, 2, 30, 4, 5]);
+    assert!(log.rewind());
+    assert_eq!(read(&log), [1, 2, 3]);
 }
 
 #[test]
@@ -180,7 +188,7 @@ fn populated() -> RuntimeState {
     site.inputs.push(number(1.0));
     site.highs.push(1.0);
     state.ta_states.insert(7, site);
-    state.arrays.insert(1, Array::Own(vec![number(3.0)]));
+    state.arrays.insert(1, Array::from(vec![number(3.0)]));
     state.securities.insert(site_id(9), request);
     state
 }
@@ -205,7 +213,7 @@ fn a_state_goes_back_with_its_sites_arrays_and_requests() {
     site.dmi = Some(Default::default());
     state.ta_states.insert(8, ta::State::default());
     state.arrays.insert_at(1, 1, [number(4.0)]).expect("array");
-    state.arrays.insert(2, Array::Own(Vec::new()));
+    state.arrays.insert(2, Array::from(Vec::new()));
     let request = state.securities.get_mut(&site_id(9)).expect("request site");
     request.completed_through = Some(3);
     let history = request.state.histories.get_mut("close").expect("history");

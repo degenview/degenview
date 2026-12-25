@@ -32,6 +32,9 @@ const MEMBERS: [&str; 10] = [
     "put", "get", "contains", "remove", "size", "clear", "keys", "values", "copy", "put_all",
 ];
 
+/// Those that change the map they are given.
+const WRITES: [&str; 4] = ["put", "remove", "clear", "put_all"];
+
 /// Every `map.*` name this module handles, `MEMBERS` in the same order with the prefix.
 pub const NAMES: [&str; 11] = [
     "map.new",
@@ -178,6 +181,22 @@ fn run(
         ));
     };
     let id = *id;
+    // Putting all of an empty map writes nothing (TradingView, 2026-12-24).
+    let puts_nothing = member == "put_all"
+        && matches!(
+            operands.third,
+            Some(RuntimeValue::Ref(RefKind::Map, other))
+                if state.maps.get(other).is_some_and(|map| map.count() == 0)
+        );
+    if !state.may_run(RefKind::Map, id, || {
+        WRITES.contains(&member) && !puts_nothing
+    }) {
+        return Err(runtime_error(
+            "PINE4047",
+            "Historical values of the map cannot be changed.".to_owned(),
+            range,
+        ));
+    }
     // The map leaves the table while one operation runs on it, so `map.get` in a loop does not copy it.
     let Some(mut map) = state.maps.lend(&id) else {
         return Err(runtime_error(
@@ -514,5 +533,34 @@ mod tests {
         );
         assert_eq!(parameters("map.put"), ["id", "key", "value"]);
         assert_eq!(parameters("map.size"), ["id"]);
+    }
+
+    /// `WRITES` is what a historical map refuses: every function that changes its map, no other.
+    #[test]
+    fn the_writes_are_the_functions_that_change_their_map() {
+        for member in MEMBERS {
+            let mut state = RuntimeState::default();
+            let map = ok(&mut state, "map.new", &[]);
+            ok(&mut state, "map.put", &[map.clone(), Int(1), Int(2)]);
+            let other = ok(&mut state, "map.new", &[]);
+            ok(&mut state, "map.put", &[other.clone(), Int(3), Int(4)]);
+            let RuntimeValue::Ref(RefKind::Map, id) = map else {
+                panic!("not a map");
+            };
+            let before = state.maps.get(&id).expect("map").pairs();
+            let name = format!("map.{member}");
+            let arguments: Vec<RuntimeValue> = parameters(&name)
+                .iter()
+                .map(|parameter| match *parameter {
+                    "id" => map.clone(),
+                    "id2" => other.clone(),
+                    "key" => Int(1),
+                    _ => Int(9),
+                })
+                .collect();
+            ok(&mut state, &name, &arguments);
+            let changed = state.maps.get(&id).expect("map").pairs() != before;
+            assert_eq!(changed, WRITES.contains(&member), "{member}");
+        }
     }
 }

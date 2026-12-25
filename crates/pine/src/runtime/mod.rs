@@ -3,6 +3,7 @@
 pub mod arrays;
 pub mod call_binding;
 pub(crate) mod call_routes;
+pub(crate) mod collection_history;
 pub mod containers;
 pub mod execution;
 pub mod fast_hash;
@@ -13,6 +14,7 @@ pub(crate) mod rewind;
 pub mod security_call;
 pub(crate) mod security_slice;
 pub mod session;
+pub(crate) mod shared;
 pub mod site_value;
 pub mod state;
 pub mod support;

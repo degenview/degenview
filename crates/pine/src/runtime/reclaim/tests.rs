@@ -7,6 +7,7 @@ use crate::compiler::{self, LibraryResolver};
 use crate::fixtures::{MINUTE_MS, bars, run_script};
 use crate::outputs::PlotOutput;
 use crate::runtime::arrays::Array;
+use crate::runtime::collection_history::LONGEST;
 use crate::runtime::session::Session;
 use crate::runtime::state::RuntimeState;
 use crate::runtime::value::{RefKind, RuntimeValue};
@@ -90,7 +91,8 @@ fn a_history_keeps_what_it_can_still_be_read_for() {
          plot(na(one) ? 0 : array.get(one, 0))\n\
          plot(na(three) ? 0 : array.get(three, 0))",
     );
-    assert!(live <= 4, "{live}");
+    // The snapshots of the last four bars, and what `a`, `one` and `three` name.
+    assert_eq!(live, 7);
 }
 
 #[test]
@@ -100,7 +102,8 @@ fn a_history_read_at_a_computed_offset_keeps_every_bar() {
          first = a[bar_index]\n\
          plot(array.get(first, 0))",
     );
-    assert_eq!(live, 300);
+    // A snapshot of every bar, and what `a` and `first` name.
+    assert_eq!(live, 302);
 }
 
 #[test]
@@ -405,6 +408,68 @@ fn what_a_live_script_lets_go_of_is_freed_after_quiet_bars() {
     assert_eq!(collections(&session), 1);
 }
 
+/// The most elements the collections of the chart hold after any of `data`, each a bar that closes
+/// on a live chart, and what the sweeps walked. Those that share their elements count too.
+fn live_garbage(body: &str, data: &[Kline]) -> (usize, usize) {
+    let mut session = run(body, &data[..2], Collect::WhenDue);
+    let mut most = 0;
+    for bar in &data[2..] {
+        let event = BarEvent {
+            candle: bar.clone(),
+            phase: BarPhase::RealtimeClose { is_new: true },
+        };
+        session.execute(event, true, None).expect("the bar runs");
+        let state = &session.working;
+        let maps: usize = state.maps.values().map(|map| map.count()).sum();
+        let matrices: usize = state.matrices.values().map(|matrix| matrix.count()).sum();
+        most = most.max(elements(&session) + maps + matrices);
+    }
+    (most, session.reclaim.walked)
+}
+
+/// What a read of a history gives out shares its elements until it is written to, on a later bar.
+/// Then it has some of its own, which are garbage once the script lets go of it.
+#[test]
+fn a_past_collection_weighs_its_elements_once_it_is_written_to() {
+    let data = bars(300, MINUTE_MS);
+    let kinds = [
+        (
+            "array<float>",
+            "array.new_float(4000, 0.0)",
+            "kept.set(0, close)",
+        ),
+        (
+            "matrix<float>",
+            "matrix.new<float>(40, 100, 0.0)",
+            "kept.set(0, 0, close)",
+        ),
+        (
+            "map<int, float>",
+            "map.new<int, float>()",
+            "kept.put(0, close)",
+        ),
+    ];
+    for (kind, new, write) in kinds {
+        let fill = if kind.starts_with("map") {
+            "if bar_index == 0\n    for i = 0 to 3999\n        a.put(i, 0.0)\n"
+        } else {
+            ""
+        };
+        let start = format!("var a = {new}\n{fill}");
+        let (_, walked) = live_garbage(&format!("{start}p = a[1]\nplot(na(p) ? 0 : 1)"), &data);
+        assert!(
+            walked < 100_000,
+            "{kind}: {walked} walked for a list that never changes"
+        );
+        let keeps = format!(
+            "{start}var {kind} kept = na\nif not na(kept)\n    {write}\nkept := a[1]\n\
+             plot(na(kept) ? 0 : 1)"
+        );
+        let (most, _) = live_garbage(&keeps, &data);
+        assert!(most < 100_000, "{kind}: {most} elements held");
+    }
+}
+
 #[test]
 fn bigger_collections_than_before_are_freed_as_soon() {
     let session = run(
@@ -419,11 +484,11 @@ fn bigger_collections_than_before_are_freed_as_soon() {
 fn walking_long_histories_costs_no_more_than_what_is_made() {
     const BARS: usize = 16_000;
     const MADE: usize = 1_000;
-    // Sixteen series that name one array on every bar and are read any number of bars back. A
+    // Sixteen series that name one array on every bar and are read as far back as one is kept. A
     // sweep that came at a fixed interval would walk four times as much as this bound.
     let mut body = "var held = array.from(1.0)\n".to_owned();
     for i in 0..16 {
-        body += &format!("alias{i} = held\nfirst{i} = alias{i}[bar_index]\n");
+        body += &format!("alias{i} = held\nfirst{i} = alias{i}[math.min(bar_index, {LONGEST})]\n");
     }
     body += &format!("made = array.new_float({MADE}, close)\nplot(array.get(made, 0))");
     let session = run(&body, &bars(BARS, MINUTE_MS), Collect::WhenDue);
@@ -469,7 +534,7 @@ fn a_checkpointed_state_keeps_what_its_checkpoint_holds_aside() {
     };
     state
         .arrays
-        .insert(1, Array::Own(vec![RuntimeValue::Int(7)]));
+        .insert(1, Array::from(vec![RuntimeValue::Int(7)]));
     state.variables.insert("a".to_owned(), array.clone());
     // An evaluation that will be thrown away, and one nested inside it, let go of the array.
     state.checkpoint();
@@ -513,18 +578,75 @@ fn a_requests_state_stays_small_over_live_bars() {
 }
 
 #[test]
-fn a_debugging_session_keeps_everything() {
+fn a_debugging_session_keeps_what_any_history_names() {
     let data = bars(100, MINUTE_MS);
     let session = run_script(
-        "//@version=6\nindicator(\"T\")\na = array.from(close)\nplot(array.get(a, 0))\n",
+        "//@version=6\nindicator(\"T\")\na = array.from(close)\nplot(array.get(a, 0) + array.sum(array.from(open, close)))\n",
         &data,
         false,
         |session| {
             session.reclaim.collect_every_time();
-            session.reclaim.keep_everything();
+            session.reclaim.keep_all_histories();
         },
     );
+    // The program reads no earlier `a`, but the debugger can. Nothing can show the other array.
     assert_eq!(collections(&session), 100);
+}
+
+/// What is kept of a history follows the offsets that are the same on every bar, not only those
+/// written as a number.
+#[test]
+fn an_input_offset_keeps_no_more_than_it_reads() {
+    let kept = |body: &str| {
+        let body = format!("n = input.int(10)\nvar a = array.new_int()\na.push(bar_index)\n{body}");
+        collections(&run(&body, &bars(1_000, MINUTE_MS), Collect::EveryTime))
+    };
+    let read = |offset: &str| kept(&format!("p = a[{offset}]\nplot(na(p) ? 0 : p.size())"));
+    // The array, the last bar's snapshot and one for each bar back it can read, and the copy the
+    // last bar read.
+    assert_eq!(read("n"), 1 + 11 + 1);
+    assert_eq!(read("n - 1"), 1 + 10 + 1);
+    assert_eq!(read("2 * n + 1"), 1 + 22 + 1);
+    assert_eq!(read("bar_index % 2 + n"), 1 + 1_000 + 1);
+    // Another value from the tenth bar on.
+    let assigned = kept("if bar_index == 10\n    n := 500\np = a[n]\nplot(na(p) ? 0 : p.size())");
+    assert_eq!(assigned, 1 + 1_000 + 1);
+    // A parameter or a local that shares the input's name is another variable.
+    for body in [
+        "back(array<int> x, int n) => x[n]\np = back(a, bar_index % 50)",
+        "p = a\nif bar_index % 2 == 0\n    int n = bar_index % 50\n    p := a[n]",
+    ] {
+        let kept = same_when_freed(&format!(
+            "n = input.int(1)\nvar a = array.new_int()\na.push(bar_index)\n{body}\nplot(na(p) ? 0 : p.size())"
+        ));
+        assert!(kept > 300, "{body}: {kept}");
+    }
+}
+
+#[test]
+fn an_input_offset_follows_the_value_the_input_is_given() {
+    let source = "//@version=6\nindicator(\"T\")\nn = input.int(3)\nvar a = array.new_int()\na.push(bar_index)\n\
+                  p = a[n]\nplot(na(p) ? 0 : p.size())\n";
+    let program =
+        crate::compiler::compile(source, Default::default(), &crate::compiler::NoLibraries);
+    let id = program.input_schema.inputs[0].id.clone();
+    let data = bars(200, MINUTE_MS);
+    let mut session = run_script(source, &data, false, |session| {
+        session.reclaim.collect_every_time();
+    });
+    let last = |session: &Session| *plots(session)[0].values.last().unwrap();
+    assert_eq!(last(&session), Some(197.0));
+    session.reset(Some(
+        [(id, crate::compiler::program::InputValue::Int(50))].into(),
+    ));
+    for bar in &data {
+        let event = crate::compiler::program::BarEvent {
+            candle: bar.clone(),
+            phase: crate::compiler::program::BarPhase::Historical,
+        };
+        session.execute(event, true, None).expect("the bar runs");
+    }
+    assert_eq!(last(&session), Some(150.0));
 }
 
 /// A deleted table is kept only while a handle could ask something of it. Moving `first` deletes the

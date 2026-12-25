@@ -22,7 +22,7 @@ use super::breakpoints::{self, BreakpointSpec, CompiledBreakpoint};
 use super::commands::Resume;
 use super::evaluate;
 use super::expression::DebugExpression;
-use super::frames::{Frame, FrameInfo, FrameKind, Location};
+use super::frames::{CallHistory, Frame, FrameInfo, FrameKind, Location};
 use super::inspect::{self, Env, InspectError, Page, ValueRef, VariableGroup, Watched};
 use super::source_map::SourceMap;
 use super::stepping::StepMode;
@@ -411,6 +411,7 @@ impl DebugRuntime {
         call_site: SourceRange,
         scope: Option<&str>,
         shadowed: Vec<(String, Option<RuntimeValue>)>,
+        history: Option<CallHistory>,
     ) {
         let kind = match scope {
             Some(scope) => FrameKind::Library {
@@ -419,8 +420,9 @@ impl DebugRuntime {
             },
             None => FrameKind::Function(call_name.to_owned()),
         };
-        self.frames
-            .push(Frame::new(kind, Some(call_site), shadowed));
+        let mut frame = Frame::new(kind, Some(call_site), shadowed);
+        frame.history = history;
+        self.frames.push(frame);
     }
 
     pub(crate) fn enter_security(&mut self, symbol: &str, interval_seconds: f64) {

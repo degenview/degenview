@@ -64,6 +64,8 @@ pub struct RuntimeContext {
     /// Inside a user function: the locals the body reads a history of (`value[1]`), which keep a
     /// series per call site.
     pub history_locals: Option<std::sync::Arc<HashSet<String>>>,
+    /// The names the running function's body declares itself; none outside a function.
+    pub declared_locals: Option<std::sync::Arc<HashSet<String>>>,
 }
 
 impl RuntimeContext {
@@ -78,6 +80,7 @@ impl RuntimeContext {
             scope: None,
             locals: None,
             history_locals: None,
+            declared_locals: None,
         }
     }
 
@@ -103,6 +106,8 @@ pub struct RuntimeFunction {
     pub persistent_locals: std::sync::Arc<HashSet<String>>,
     /// The locals (and parameters) whose history the body reads: only those keep a series.
     pub history_locals: std::sync::Arc<HashSet<String>>,
+    /// `locals` without the parameters: the names the body declares itself.
+    pub declared_locals: std::sync::Arc<HashSet<String>>,
     /// The library that defines the function; its body runs in that library's scope.
     pub scope: Option<String>,
     /// Whether the importing script may call it (a library's helpers are private).
@@ -126,6 +131,10 @@ impl RuntimeFunction {
             .filter(|name| locals.contains(name))
             .collect();
         let saved_order: Vec<String> = locals.iter().cloned().collect();
+        let mut declared_locals = locals.clone();
+        for parameter in &parameters {
+            declared_locals.remove(&parameter.slot);
+        }
         Self {
             parameters: parameters.into(),
             body: body.into(),
@@ -133,6 +142,7 @@ impl RuntimeFunction {
             saved_order: saved_order.into(),
             persistent_locals: persistent.into(),
             history_locals: history.into(),
+            declared_locals: declared_locals.into(),
             scope: None,
             is_exported: true,
             declared_at,

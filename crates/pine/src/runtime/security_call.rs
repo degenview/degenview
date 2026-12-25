@@ -2276,6 +2276,25 @@ mod tests {
         assert_eq!(values, [Some(102.0), Some(202.0), Some(302.0)]);
     }
 
+    /// Each requested series holds the past of its own collections, also where the call is first
+    /// reached on a later bar and replays the ones before.
+    #[test]
+    fn each_requested_series_keeps_what_its_collections_held() {
+        let values = last_values(
+            "before() =>\n    \
+                 var seen = array.new_float()\n    \
+                 seen.push(close)\n    \
+                 past = seen[1]\n    \
+                 na(past) ? na : past.last() * 1000 + past.size()\n\
+             out = array.new_float()\n\
+             for symbol in array.from(\"A\", \"B\")\n    \
+                 array.push(out, request.security(symbol, \"1\", before()))\n\
+             plot(array.get(out, 0))\nplot(array.get(out, 1))\n\
+             plot(bar_index == 2 ? request.security(\"C\", \"1\", before()) : na)",
+        );
+        assert_eq!(values, [Some(101_002.0), Some(201_002.0), Some(301_002.0)]);
+    }
+
     #[test]
     fn one_request_reads_each_timeframe_and_option() {
         let values = last_values(

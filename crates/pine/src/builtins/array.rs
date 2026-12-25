@@ -7,6 +7,7 @@ use std::cmp::Ordering;
 
 use super::number_format;
 use crate::runtime::arrays::{Array, MAX_SLICE_DEPTH, OutOfBounds, Removal, Window};
+use crate::runtime::collection_history::HISTORICAL_ELEMENTS;
 use crate::runtime::fast_hash::FastMap;
 use crate::runtime::state::RuntimeState;
 use crate::runtime::value::{RefKind, RuntimeValue};
@@ -160,13 +161,29 @@ pub const KNOWN: [&str; 50] = [
     "array.new_color",
 ];
 
+/// The functions that change the array they are given.
+const WRITES: [&str; 12] = [
+    "array.push",
+    "array.unshift",
+    "array.set",
+    "array.insert",
+    "array.remove",
+    "array.shift",
+    "array.pop",
+    "array.clear",
+    "array.fill",
+    "array.reverse",
+    "array.sort",
+    "array.concat",
+];
+
 fn runtime_error(code: &str, message: String, range: SourceRange) -> Diagnostic {
     Diagnostic::error(code, DiagnosticCategory::Runtime, message, range)
 }
 
 /// A fresh array holding `items`; the handle value a script keeps.
 pub fn new_array(state: &mut RuntimeState, items: Vec<RuntimeValue>) -> RuntimeValue {
-    allocate(state, Array::Own(items))
+    allocate(state, Array::from(items))
 }
 
 fn allocate(state: &mut RuntimeState, array: Array) -> RuntimeValue {
@@ -380,6 +397,13 @@ pub fn call(
     let id = *id;
     let missing = || not_an_array(name, range);
     let span = state.arrays.span(id).ok_or_else(missing)?;
+    if !state.may_run(RefKind::Array, span.root, || WRITES.contains(&name)) {
+        return Err(runtime_error(
+            "PINE4047",
+            HISTORICAL_ELEMENTS.to_owned(),
+            range,
+        ));
+    }
     let context = Context {
         name,
         id,
@@ -1495,5 +1519,36 @@ mod tests {
         let x = f.array(&[Int(1), Int(2), Int(3)]);
         let y = f.array(&[Int(2), Int(4), Int(6)]);
         assert!(matches!(f.ok("array.covariance", &[x, y]), Float(c) if c > 0.0));
+    }
+
+    /// `WRITES` is what a historical array refuses: every function that changes its array, no other.
+    #[test]
+    fn the_writes_are_the_functions_that_change_their_array() {
+        for name in KNOWN {
+            if name.starts_with("array.new") || name == "array.from" {
+                continue;
+            }
+            let mut f = Fixture::new();
+            let held = [Int(3), Int(1), Int(2)];
+            let (array, other) = (f.array(&held), f.array(&[Int(5), Int(6), Int(7)]));
+            let bound: Bound = parameters(name)
+                .iter()
+                .filter_map(|parameter| {
+                    let value = match *parameter {
+                        "id" | "id1" => array.clone(),
+                        "id2" => other.clone(),
+                        "index" | "index_from" | "nth" => Int(0),
+                        "index_to" => Int(2),
+                        "value" | "val" => Int(9),
+                        "percentage" => Int(50),
+                        _ => return None,
+                    };
+                    Some((*parameter, value))
+                })
+                .collect();
+            call(name, &bound, &[], &mut f.state, 0.01, SourceRange::ZERO)
+                .unwrap_or_else(|e| panic!("{name}: {}", e.message));
+            assert_eq!(f.items(&array) != held, WRITES.contains(&name), "{name}");
+        }
     }
 }

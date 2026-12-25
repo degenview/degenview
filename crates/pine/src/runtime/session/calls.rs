@@ -1,7 +1,7 @@
 //! Calls: dispatch by route and name, argument binding, collection and method calls, field
 //! access, and invoking the script's own functions.
 
-use super::{INTERNAL_PREFIX, SavedNames, Session, Step};
+use super::{INTERNAL_PREFIX, LOCAL_PREFIX, SavedNames, Session, Step};
 use crate::builtins::array::Bound;
 use crate::compiler::program::InputValue;
 use crate::compiler::registry;
@@ -747,6 +747,9 @@ impl Session {
         let caller_history_locals = context
             .history_locals
             .replace(function.history_locals.clone());
+        let caller_declared_locals = context
+            .declared_locals
+            .replace(function.declared_locals.clone());
         context.site_prefix = prefix;
         context.depth += 1;
         context.scope = function.scope.clone();
@@ -762,6 +765,7 @@ impl Session {
                 function.scope.as_deref(),
                 function.declared_at,
                 &saved,
+                context,
             );
         }
         let result = self.run(&function.body, context);
@@ -773,6 +777,7 @@ impl Session {
         context.scope = caller_scope;
         context.locals = caller_locals;
         context.history_locals = caller_history_locals;
+        context.declared_locals = caller_declared_locals;
 
         // What the call leaves in a local that is read as `local[n]` becomes that call site's next
         // value of the series, one per bar. A local the call did not reach (its block did not run)
@@ -780,7 +785,7 @@ impl Session {
         if result.is_ok() {
             let bar = self.working.bar_index;
             for local in function.history_locals.iter() {
-                let key = format!("fn:{prefix}:{local}");
+                let key = format!("{LOCAL_PREFIX}{prefix}:{local}");
                 let series = self.working.histories.entry(key.clone()).or_default();
                 let value = self
                     .working

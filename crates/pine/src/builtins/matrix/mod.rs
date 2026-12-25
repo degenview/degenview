@@ -10,6 +10,7 @@
 pub mod linalg;
 
 use super::array::{self, Bound, new_array};
+use crate::runtime::collection_history::HISTORICAL_ELEMENTS;
 use crate::runtime::containers::Matrix;
 use crate::runtime::operators;
 use crate::runtime::rewind::Lent;
@@ -103,6 +104,24 @@ pub const MEMBERS: [&str; 49] = [
 
 /// The functions that take two matrices (or a matrix and a number or vector) as `id1` and `id2`.
 const BINARY: [&str; 5] = ["sum", "diff", "mult", "kron", "concat"];
+
+/// The functions that change the matrix they are given. A matrix read from a history refuses them
+/// (measured 2026-12-24), but for `reshape`, which moves no element and reaches the history, and a
+/// `sort` of rows already in order.
+const WRITES: [&str; 12] = [
+    "set",
+    "add_row",
+    "add_col",
+    "remove_row",
+    "remove_col",
+    "fill",
+    "reverse",
+    "swap_rows",
+    "swap_columns",
+    "sort",
+    "reshape",
+    "concat",
+];
 
 /// Whether `name` is a `matrix.*` function this module handles.
 pub fn handles(name: &str) -> bool {
@@ -259,6 +278,17 @@ pub fn call(
         return Err(not_a_matrix());
     };
     let id = *id;
+    let in_order = member == "sort"
+        && state.historical.contains(id)
+        && rows_are_in_order(bound, state, id, mintick);
+    let refused = || WRITES.contains(&member) && member != "reshape" && !in_order;
+    if !state.may_run(RefKind::Matrix, id, refused) {
+        return Err(runtime_error(
+            "PINE4047",
+            HISTORICAL_ELEMENTS.to_owned(),
+            range,
+        ));
+    }
     let operand = if binary {
         Some(match bound.get("id2") {
             Some(RuntimeValue::Ref(RefKind::Matrix, other)) => Operand::Matrix(
@@ -290,7 +320,61 @@ pub fn call(
     };
     let outcome = apply(&call, &mut matrix, state);
     state.matrices.give_back(id, matrix);
+    if member == "reshape" && outcome.is_ok() {
+        reshape_history(state, id);
+    }
     outcome
+}
+
+/// The row order `matrix.sort` asks for: by the column it names, the first by default.
+fn sorted_rows(bound: &Bound, matrix: &Matrix, column: usize, mintick: f64) -> Vec<usize> {
+    let descending =
+        bound.get("order").and_then(RuntimeValue::text_value) == Some("order.descending");
+    array::sorted_indices(&matrix.column(column), descending, mintick)
+        .iter()
+        .filter_map(RuntimeValue::int_value)
+        .map(|row| row as usize)
+        .collect()
+}
+
+/// Whether `matrix.sort` would move no row of `id`. True for a column it does not have, which the
+/// sort itself refuses.
+fn rows_are_in_order(bound: &Bound, state: &RuntimeState, id: usize, mintick: f64) -> bool {
+    let Some(matrix) = state.matrices.get(&id) else {
+        return true;
+    };
+    let column = bound
+        .get("column")
+        .and_then(RuntimeValue::int_value)
+        .unwrap_or(0);
+    let Some(column) = usize::try_from(column)
+        .ok()
+        .filter(|column| *column < matrix.columns())
+    else {
+        return true;
+    };
+    sorted_rows(bound, matrix, column, mintick)
+        .into_iter()
+        .enumerate()
+        .all(|(at, row)| at == row)
+}
+
+/// Gives the history `id` was read from the shape `id` now has: TradingView shows a reshaped past
+/// matrix at that shape on later bars too.
+fn reshape_history(state: &mut RuntimeState, id: usize) {
+    let Some(snapshot) = state.historical.source_of(id) else {
+        return;
+    };
+    let Some((rows, columns)) = state
+        .matrices
+        .get(&id)
+        .map(|matrix| (matrix.rows(), matrix.columns()))
+    else {
+        return;
+    };
+    if let Some(snapshot) = state.matrices.get_mut(&snapshot) {
+        snapshot.reshape(rows, columns);
+    }
 }
 
 fn apply(
@@ -484,14 +568,7 @@ fn apply(
                     name,
                     range,
                 )?;
-                let descending = bound.get("order").and_then(RuntimeValue::text_value)
-                    == Some("order.descending");
-                let order: Vec<usize> =
-                    array::sorted_indices(&matrix.column(column), descending, call.mintick)
-                        .iter()
-                        .filter_map(RuntimeValue::int_value)
-                        .map(|row| row as usize)
-                        .collect();
+                let order = sorted_rows(bound, matrix, column, call.mintick);
                 **matrix = matrix.with_rows_ordered(&order);
             }
             RuntimeValue::Void
@@ -1074,7 +1151,7 @@ mod tests {
         let array_id = state.next_reference;
         state
             .arrays
-            .insert(array_id, Array::Own(vec![Int(7), Int(8), Int(9)]));
+            .insert(array_id, Array::from(vec![Int(7), Int(8), Int(9)]));
         let array = RuntimeValue::Ref(RefKind::Array, array_id);
         ok(
             &mut state,
@@ -1763,5 +1840,48 @@ mod tests {
             ok(&mut state, "matrix.is_square", &[empty]),
             RuntimeValue::Bool(true)
         );
+    }
+
+    /// `WRITES` is what a historical matrix refuses: every function that changes its matrix, no other.
+    #[test]
+    fn the_writes_are_the_functions_that_change_their_matrix() {
+        for member in MEMBERS {
+            if member == "new" {
+                continue;
+            }
+            let mut state = RuntimeState::default();
+            // Symmetric, as the eigenvalues ask, and changed by turning it round.
+            let held = Matrix::from_elements(2, 2, vec![Int(4), Int(2), Int(2), Int(3)]);
+            let matrix = new_matrix(&mut state, held.clone());
+            let other = new_matrix(&mut state, held.clone());
+            let row = array::new_array(&mut state, vec![Int(8), Int(9)]);
+            let name = format!("matrix.{member}");
+            let bound: Bound = parameters(&name)
+                .iter()
+                .filter_map(|parameter| {
+                    let value = match *parameter {
+                        "id" | "id1" => matrix.clone(),
+                        "id2" => other.clone(),
+                        "array_id" => row.clone(),
+                        "row" | "column" | "row1" | "column1" | "from_row" | "from_column" => {
+                            Int(0)
+                        }
+                        "row2" | "column2" | "to_row" | "to_column" | "rows" => Int(1),
+                        "columns" => Int(4),
+                        "power" => Int(2),
+                        "value" => Int(7),
+                        _ => return None,
+                    };
+                    Some((*parameter, value))
+                })
+                .collect();
+            call(&name, &bound, &mut state, 0.01, SourceRange::ZERO)
+                .unwrap_or_else(|e| panic!("{name}: {}", e.message));
+            let RuntimeValue::Ref(RefKind::Matrix, id) = matrix else {
+                panic!("not a matrix");
+            };
+            let changed = state.matrices.get(&id) != Some(&held);
+            assert_eq!(changed, WRITES.contains(&member), "{member}");
+        }
     }
 }
