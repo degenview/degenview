@@ -28,7 +28,7 @@ test needs no network.
 | Test | Fixture | Covers |
 | --- | --- | --- |
 | `the_true_range_family_matches_tradingview_on_its_first_bars` | inline | bars 0-8, short lengths: `tr`, `tr(true/false)`, `atr(3)`, `supertrend(2, 3)`, `kc(3)`, `kcw`, `dmi(3, 3)` |
-| `the_true_range_family_matches_tradingview_over_eighty_bars` | `crates/pine/src/tests/data/tradingview-true-range-family.log` | default lengths over 80 bars, and the same calls under `if bar_index % 3 == 1` (conditional `atr`, `kc`, `dmi` match; conditional `supertrend` is skipped, see below) |
+| `the_true_range_family_matches_tradingview_over_eighty_bars` | `crates/pine/src/tests/data/tradingview-true-range-family.log` | default lengths over 80 bars, and the same calls under `if bar_index % 3 == 1` (all of them match) |
 | `the_true_range_family_matches_tradingview_with_other_inputs_and_deeper_history` | `crates/pine/src/tests/data/tradingview-true-range-inputs.log` | 200 bars: `kc(.., false)` and its `kcw`, `dmi(7, 20)`, the defaults out to bar 199 |
 
 Also checked, against the Pine reference code written in the same script rather than TradingView:
@@ -39,17 +39,11 @@ replay-style shorter charts, `request.security`
 
 ## Differences that are left
 
-1. **A conditional `ta.supertrend` does not match TradingView.** In the 80-bar fixture the `B` lines'
-   `gSt` column is TradingView's `ta.supertrend(3, 10)` called on bars where `bar_index % 3 == 1`.
-   TradingView prints `na` on calls 1-3 (bars 1, 4, 7), `0` on bars 10, 16 and 22, `78123.805` on bars 28
-   and 31, then a band that moves (`78134.7589`, `78178.29251`, `78277.241259`, `78354.6386331` held for
-   bars 43-61, ...). That is neither what the reference code gives when run conditionally (what the
-   engine does, pinned by `a_conditional_supertrend_follows_the_reference_code`) nor the chart's band.
-   `ta.supertrend` unconditionally matches on all 200
-   bars. The test skips the column (`the_true_range_family_matches_tradingview_over_eighty_bars`).
-   To fix it: probe a conditional call with a gap in the condition (every call, every 2nd, every 3rd)
-   and log `ta.atr` inside the same `if`, to see which of TradingView's internal series the built-in
-   reads per chart bar and which per call. Remove the skip once it matches.
+1. **`ta.supertrend` keeps the factor of its first call.** A factor that changes later, from bar to bar
+   or from run to run of a loop, changes nothing: TradingView does the same
+   (`supertrend_keeps_the_factor_of_its_first_call`). Its direction is 1 up to chart bar
+   `atrPeriod - 1`, whatever the call's own ATR has, and the line before the first call reads 0.
+   That is what a call under an `if` shows (the `gSt` column of the 80-bar fixture).
 2. **`ta.sar` is not the true-range family's model.** Its previous bars are chart bars holding the
    last call's high, low and close, and it starts on bar 1 only
    ([below](#calls-made-on-some-bars-only)).
@@ -98,8 +92,8 @@ logged value matches:
 | `windows_over_long_and_sparse_gaps_give_what_tradingview_gives` | `tradingview-missing-bar-windows.log` | BINANCE:BTCUSDT 1h, bars 0-99: twelve missing bars at the start and again mid-chart, and a source that exists on two bars in seven |
 | `the_first_wma_and_anchored_vwap_values_match_tradingview` | `tradingview-wma-vwap-start.log` | BINANCE:BTCUSDT 1h, bars 0-59 |
 | `a_missing_source_leaves_vwap_na_until_the_next_anchor_like_tradingview` | `tradingview-vwap-missing-source.log` | BINANCE:BTCUSDT 1h, bars 0-49 |
-| `small_windows_over_ties_and_gaps_match_tradingview` (`ta_windows.rs`) | `tradingview-stress.log` | BINANCE:BTCUSDT 1D, small integers with ties, negatives and gaps, lengths 1-8, on every bar and on irregular bars |
-| `windows_over_missing_values_follow_their_rules_over_long_histories` (`ta_windows.rs`) | `ta-window-rules.pine` | `highest`, `lowest`, their `bars` forms, `percentrank`, `rising`, `falling` against a Pine version of their rules; also run on TradingView over 2500 bars without a difference (2026-12-03) |
+| `small_windows_over_ties_and_gaps_match_tradingview` (`ta/windows.rs`) | `tradingview-stress.log` | BINANCE:BTCUSDT 1D, small integers with ties, negatives and gaps, lengths 1-8, on every bar and on irregular bars |
+| `windows_over_missing_values_follow_their_rules_over_long_histories` (`ta/windows.rs`) | `ta-window-rules.pine` | `highest`, `lowest`, their `bars` forms, `percentrank`, `rising`, `falling` against a Pine version of their rules; also run on TradingView over 2500 bars without a difference (2026-12-03) |
 
 | Function | Over a missing value |
 | --- | --- |
@@ -119,9 +113,15 @@ logged value matches:
 | `ta.vwap` | `na` until the next anchor |
 | `ta.dev`, `ta.cci`, `ta.cog` | strict: `na` until `length` bars without a hole |
 
-`ta.alma`, `ta.linreg`, `ta.swma` and the percentiles are strict here too; the first three are
-columns of the 120-bar fixture. Pivots have their own rule ([below](#pivots)). The percentiles and
-`ta.rci` over a hole differ from TradingView ([below](#differences-that-are-left-1)).
+`ta.alma`, `ta.linreg` and `ta.swma` are strict here too and are columns of the 120-bar fixture.
+Pivots have their own rule ([below](#pivots)).
+
+**The percentiles** keep the window as a sorted list and never sort it again. The new value goes in
+before the first one greater than it, then the first one equal to the value that leaves goes out. No
+comparison with `na` is true, so an `na` goes in at the end and later values go in around it. The
+result is `na` when the place it reads holds one.
+
+**`ta.rci`** writes nothing for a missing value and gives its last result again.
 
 Functions that skip holes read a series that keeps only the values that exist (`ta::Sample`,
 `State::keep`), so a window costs its length however far apart the values are.
@@ -165,9 +165,17 @@ TradingView.
 | Chart bars, a bar without a call holding the last call's value | `ta.wma` (and so `ta.hma`), `ta.alma`, `ta.swma`, `ta.change`, `ta.mom`, `ta.roc`, `ta.percentrank`, the previous bars of `ta.sar`, the deviation of `ta.dev` and `ta.cci`, the weighted sum of `ta.cog` |
 | Counted in chart bars | the offsets of `ta.highestbars` and `ta.lowestbars`, the warm-up of those, `ta.highest`, `ta.lowest`, `ta.stoch` and `ta.wpr` (a value from bar `length - 1`, however few calls ran), and of `ta.percentrank` (from bar `length`) |
 
-`ta::State::advance` places each evaluation on its chart bar. A call that runs several times on one
-bar (a loop) steps on by one each time, as if each run were a bar: TradingView does not do that,
-and it is not fixed here (every stateful `ta.*` pushes once per iteration).
+`ta::State::advance` places each evaluation on its chart bar.
+
+**`ta.linreg` and `ta.rci`** keep `length + 1` slots that start at 0 and give a bar the slot
+`bar_index % (length + 1)` (`State::ring_window`). A bar without a call leaves its slot as it was, so
+the window shows 0 there, or the value of a bar `length + 1` (or a multiple) earlier. `ta.rci` has no
+value before chart bar `length`. A `ta.linreg` whose length is a series reads chart bars instead, a
+bar without a call holding the last call's value. The engine takes a length for a series from the
+first time it changes.
+
+**The history of an expression** (`(x + 1)[1]`) under an `if`: a bar that does not reach the
+expression holds its last value (`the_history_of_an_expression_under_an_if_matches_tradingview`).
 
 **Also compared inside TradingView, not kept as fixtures** (2026-12-03): a call in a ternary, a
 `switch` arm, a user function called from a branch, the right side of `and` and a `while` inside the
@@ -203,20 +211,38 @@ time the two differed. Leaving a tie is a `ta.crossover` or `ta.crossunder` but 
 
 ### Differences that are left
 
-- **`ta.linreg` under an `if`.** TradingView keeps running sums that go wrong when bars are
-  skipped: with a call every third bar `ta.linreg(close, 5, 0)` is exactly 0.6 times the close
-  (52,554 on a close of 87,590), and over irregular calls it passes 105,000 on an 88,000 price.
-  Part of it reads as a sum that drops "the value five bars back", whether or not it ever added it.
-  Not copied: the engine fits the call's own last values. Without an `if` both agree.
-- **`ta.rci`.** Under an `if` TradingView ranks a window in which a bar without a call looks like
-  0 when calls are regular; irregular calls fit no rule found. Over a missing value it keeps giving
-  numbers (the engine gives `na`).
-- **Percentiles over a missing value.** TradingView often gives a value, as if `na` sorted above
-  every number, and sometimes `na`; no rule fits all bars. The engine is `na` while the window has a
-  hole. Without a hole they match, also under an `if`.
+- **`ta.linreg` under an `if` with a series length that has not changed yet.** TradingView goes by the
+  type of the argument (`int(4 + bar_index * 0)` reads chart bars, `4` the slots), the engine by
+  whether the length has changed. Without an `if` both agree.
+- **`ta.hma` in a loop, on its first bars.** With a run that ended on a missing value among them,
+  TradingView has its first value one bar later than the engine (3 of 48 runs).
 - **`ta.percentile_nearest_rank` with a length that changes between calls, under an `if`.** Without
   an `if` it matches; under one no window rule found fits all bars. The percentiles with a changing
   length were measured for the nearest rank only.
+
+## Calls a loop makes several times on one bar
+
+Tests in `crates/pine/src/tests/ta/loops.rs`, probed 2026-12-25 on BINANCE:BTCUSDT, 1D and 1m. The logs
+hold every run: `tradingview-loops.log` (`L` runs one to three times on every bar, `G` also over a source
+with holes and on no run at all on every fourth bar, as do the other two), `tradingview-loops-gaps.log`
+(38 other columns) and `tradingview-loops-lengths.log` (lengths and factors that change from run to
+run).
+
+A bar has one entry in the call's history. Each run starts from what the bars before left, and the
+last run is what the bar keeps. `State::begin` takes the run before back. The functions that differ
+are listed in `rerun` (`builtins/ta/mod.rs`):
+
+| Functions | A further run on the same bar |
+| --- | --- |
+| `ta.valuewhen`, `ta.rising`, `ta.falling`, both percentiles | follows the run before, as if it had a bar of its own |
+| `fixnan`, `ta.median`, `ta.mode`, `ta.range` | with a value: replaces the newest value the function holds, also when that came on an earlier bar because this bar's runs before had none. Without one: does nothing |
+| `ta.max`, `ta.min` | goes back to the figure before the newest one, with or without a value |
+| `ta.highest`, `ta.lowest`, their `bars` forms, `ta.wma`, `ta.hma`, `ta.stoch`, `ta.rci`, `ta.pivothigh`, `ta.pivotlow` | without a value: leaves the bar what the run before gave it |
+| `ta.supertrend` | gives what the first run of the bar gave, as the factor is fixed |
+| all others | takes the place of the run before, also without a value |
+
+A history read in a function the loop calls (`v[1]`) means the bar before for every run, not the run
+before.
 
 ## Windows where the price does not move
 

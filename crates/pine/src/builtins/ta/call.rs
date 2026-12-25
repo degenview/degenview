@@ -65,7 +65,9 @@ impl Session {
         let key = self.site_key(site, context);
         let bar = context.bar.clone();
         let previous_close = market_values::previous_close(&self.working);
-        let state = self.ta_state(key);
+        // Those that ask whether their source is missing have it first.
+        let missing = (parameters.first()).is_some_and(|first| source(first).number().is_none());
+        let state = self.ta_state(key, name, missing, context);
         let value = match name {
             "ta.alma" => extra::alma(
                 &source("series"),
@@ -192,11 +194,19 @@ impl Session {
         Ok(Some(value))
     }
 
-    /// The state of the `ta.*` call site `key`, told which bar of its series is running.
-    pub(crate) fn ta_state(&mut self, key: usize) -> &mut super::State {
+    /// The state of the `ta.*` call site `key`, for the evaluation that is about to run: taken
+    /// once for each, with the arguments already evaluated. `missing` is whether the source of the
+    /// function `name` is `na`.
+    pub(crate) fn ta_state(
+        &mut self,
+        key: usize,
+        name: &str,
+        missing: bool,
+        context: &RuntimeContext,
+    ) -> &mut super::State {
         let bar = usize::try_from(self.working.bar_index).unwrap_or(0);
         let state = self.working.ta_states.entry(key).or_default();
-        state.bar = bar;
+        state.begin(name, missing, bar, context.loops > 0);
         state
     }
 

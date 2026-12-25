@@ -1,0 +1,30 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 6,
+    "text": {
+      "en": "Pine: a ta.* call inside a loop now gives the values TradingView gives. It used to count every pass of the loop as a new bar.",
+      "de": "Pine: Ein ta.*-Aufruf in einer Schleife liefert jetzt dieselben Werte wie TradingView. Bisher zählte jeder Durchlauf der Schleife als neue Kerze.",
+      "es": "Pine: una llamada a ta.* dentro de un bucle da ahora los mismos valores que TradingView. Antes, cada pasada del bucle contaba como una vela nueva.",
+      "hi": "Pine: लूप के अंदर ta.* कॉल अब वही मान देता है जो TradingView देता है। पहले लूप का हर चक्कर एक नई कैंडल गिना जाता था।",
+      "pl": "Pine: wywołanie ta.* wewnątrz pętli daje teraz te same wartości co TradingView. Wcześniej każdy przebieg pętli liczył się jako nowa świeca.",
+      "ru": "Pine: вызов ta.* внутри цикла теперь даёт те же значения, что и TradingView. Раньше каждый проход цикла считался новой свечой.",
+      "zh": "Pine：循环中的 ta.* 调用现在给出与 TradingView 相同的值。以前循环的每一次执行都会被当作一根新的 K 线。",
+      "zh-Hant": "Pine：迴圈中的 ta.* 呼叫現在會給出與 TradingView 相同的值。以前迴圈的每一次執行都會被當成一根新的 K 線。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Pine: ta.linreg, ta.rci, ta.supertrend and a history such as (x + 1)[1] match TradingView when they run on some bars only, and ta.rci and the percentiles also when a value is missing.",
+      "de": "Pine: ta.linreg, ta.rci, ta.supertrend und eine Historie wie (x + 1)[1] stimmen mit TradingView überein, wenn sie nur auf manchen Kerzen laufen, ta.rci und die Perzentile auch dann, wenn ein Wert fehlt.",
+      "es": "Pine: ta.linreg, ta.rci, ta.supertrend y un historial como (x + 1)[1] coinciden con TradingView cuando se ejecutan solo en algunas velas, y ta.rci y los percentiles también cuando falta un valor.",
+      "hi": "Pine: ta.linreg, ta.rci, ta.supertrend और (x + 1)[1] जैसा इतिहास केवल कुछ कैंडल पर चलने पर भी TradingView से मेल खाते हैं, और ta.rci तथा पर्सेंटाइल कोई मान न होने पर भी।",
+      "pl": "Pine: ta.linreg, ta.rci, ta.supertrend i historia taka jak (x + 1)[1] są zgodne z TradingView, gdy działają tylko na niektórych świecach, a ta.rci i percentyle także wtedy, gdy brakuje wartości.",
+      "ru": "Pine: ta.linreg, ta.rci, ta.supertrend и история вида (x + 1)[1] совпадают с TradingView, когда выполняются только на части свечей, а ta.rci и процентили — и когда значение пропущено.",
+      "zh": "Pine：ta.linreg、ta.rci、ta.supertrend 以及 (x + 1)[1] 这样的历史值，在只有部分 K 线执行时与 TradingView 一致；ta.rci 和百分位数在缺少数值时也一致。",
+      "zh-Hant": "Pine：ta.linreg、ta.rci、ta.supertrend 以及 (x + 1)[1] 這樣的歷史值，在只有部分 K 線執行時與 TradingView 一致；ta.rci 和百分位數在缺少數值時也一致。"
+    }
+  }
+]

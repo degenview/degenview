@@ -4,11 +4,11 @@
 //! gave no difference on TradingView (BINANCE:BTCUSDT 1h, 2500 bars, one source at a
 //! time to fit the calculation limit, 2026-12-03).
 
-use super::ta_reference::{assert_matches_log, logged_bars, logged_rows, plots};
+use super::reference::{assert_matches_log, logged_bars, logged_rows, plots};
 
 #[test]
 fn windows_over_missing_values_follow_their_rules_over_long_histories() {
-    let plotted = plots(include_str!("data/ta-window-rules.pine"), 900);
+    let plotted = plots(include_str!("../data/ta-window-rules.pine"), 900);
     let bad = plotted[0].last().copied().flatten();
     let seen = plotted[1].last().copied().flatten();
     assert_eq!(bad, Some(0.0), "differences");
@@ -38,7 +38,7 @@ const STRESS_COLUMNS: [&str; 15] = [
 /// and 8, on every bar (`P`, `Q`) and on irregular bars (`R`, `S`).
 #[test]
 fn small_windows_over_ties_and_gaps_match_tradingview() {
-    let text = include_str!("data/tradingview-stress.log");
+    let text = include_str!("../data/tradingview-stress.log");
     let data = logged_bars(text);
     let blocks: [(char, &str, [usize; 2], bool); 4] = [
         ('P', "true", [1, 2], true),
@@ -133,7 +133,7 @@ gappy = bar_index % 4 == 0 ? na : vary
 /// at a time to fit the calculation limit, 2026-12-03).
 #[test]
 fn calls_under_if_follow_their_rules_over_long_histories() {
-    let plotted = plots(include_str!("data/ta-conditional-rules.pine"), 900);
+    let plotted = plots(include_str!("../data/ta-conditional-rules.pine"), 900);
     let last: Vec<_> = plotted
         .iter()
         .map(|plot| plot.last().copied().flatten())
