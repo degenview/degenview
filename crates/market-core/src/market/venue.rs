@@ -3,7 +3,8 @@
 //! its market when typed and a script can ask for it.
 //!
 //! A prefix is a provider's watchlist slug ([`DataSource::watchlist_slug`]), a US stock exchange
-//! or a Toronto one (`TSX`, `TSXV`) or the Saudi Exchange (`TADAWUL`), which only Yahoo Finance lists. A US exchange names a
+//! or a Toronto one (`TSX`, `TSXV`), the Saudi Exchange (`TADAWUL`), the Colombian one (`BVC`) or
+//! Borsa Istanbul (`BIST`), which only Yahoo Finance lists. A US exchange names a
 //! listing, not a provider: the caller says who the user's US stocks come from (`us_stocks`:
 //! Alpaca once its keys are saved, else Yahoo Finance, which needs none).
 //! Anything else (POLONIEX, BITFINEX, HKEX) names a venue no provider
@@ -186,6 +187,8 @@ mod tests {
             ("BVC:ECOPETROL", "ECOPETROL.CL"),
             (" bvc : ECOPETROL.CL ", "ECOPETROL.CL"),
             ("bvc:ecopetrol.cl", "ecopetrol.CL"),
+            ("BIST:THYAO", "THYAO.IS"),
+            (" bist : THYAO.IS ", "THYAO.IS"),
         ] {
             let query = parse(text).expect(text);
             assert_eq!(query.source, Some(DataSource::Yahoo), "{text}");

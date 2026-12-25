@@ -3,13 +3,19 @@
 //! half days), so that a new exchange is data and not another branch. Which market keeps which is
 //! `DataSource::schedule`.
 //!
-//! Holidays are not modeled: they count as the day of the week they fall on.
+//! A schedule may name a [`Calendar`] of the days its exchange is shut or closes early; without
+//! one (every exchange but Borsa Istanbul so far) holidays are not modeled and count as the day of
+//! the week they fall on.
+
+mod bist;
 
 #[cfg(test)]
 mod tests;
 
 use crate::calendar::{civil_from_days, days_from_civil};
-use crate::market::bucket::{MOSCOW_ZONE, RIYADH_ZONE, VIETNAM_ZONE, ZoneRules, gcd};
+use crate::market::bucket::{
+    ISTANBUL_ZONE, MOSCOW_ZONE, RIYADH_ZONE, VIETNAM_ZONE, ZoneRules, gcd,
+};
 use crate::market::session::eastern_offset_ms;
 
 const DAY_MS: i64 = 86_400_000;
@@ -61,18 +67,57 @@ struct Window {
     close: i64,
 }
 
+/// What an exchange does on a day of its calendar.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Day {
+    /// Its sessions as the week says.
+    Regular,
+    /// Shut all day.
+    Shut,
+    /// Every session ends by this time into the day (and one that starts after it does not run).
+    Early(i64),
+}
+
+/// The days an exchange is shut or closes early, beside its weekly sessions.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Calendar {
+    /// Holidays are not modeled.
+    None,
+    /// Borsa Istanbul's ([`bist`]).
+    Bist,
+}
+
+impl Calendar {
+    /// The last year whose religious holidays the calendar holds, where it has a table of them.
+    fn last_year(self) -> Option<i64> {
+        match self {
+            Self::None => None,
+            Self::Bist => Some(bist::last_year()),
+        }
+    }
+
+    /// What the exchange does on the day `day` of its clock (days since the epoch).
+    fn day(self, day: i64) -> Day {
+        match self {
+            Self::None => Day::Regular,
+            Self::Bist => bist::day(day),
+        }
+    }
+}
+
 /// The sessions of an exchange's week.
 #[derive(Debug, Eq, PartialEq)]
 pub struct Schedule {
     clock: Clock,
     windows: &'static [Window],
+    calendar: Calendar,
 }
 
 impl Schedule {
     /// Whether the exchange trades at `t_ms`: from each session's open up to its close.
     pub fn is_open(&self, t_ms: i64) -> bool {
         self.sessions_at(t_ms)
-            .any(|(window, into_day)| (window.open..window.close).contains(&into_day))
+            .any(|(open, close, into_day)| (open..close).contains(&into_day))
     }
 
     /// How much of its week the exchange trades.
@@ -92,6 +137,13 @@ impl Schedule {
         }
     }
 
+    /// The last year whose religious holidays the schedule's calendar holds; `None` without a
+    /// table. A later year reads as having none, so whatever tests the calendar against the
+    /// clock asks this.
+    pub fn calendar_last_year(&self) -> Option<i64> {
+        self.calendar.last_year()
+    }
+
     /// The longest length, an hour at most, that fits a whole number of times between a UTC
     /// midnight and every moment a session opens or shuts.
     pub(crate) fn step_ms(&self) -> i64 {
@@ -109,19 +161,26 @@ impl Schedule {
     /// Whether a session shuts at the very moment `t_ms`.
     pub fn is_close(&self, t_ms: i64) -> bool {
         self.sessions_at(t_ms)
-            .any(|(window, into_day)| window.close == into_day)
+            .any(|(_, close, into_day)| close == into_day)
     }
 
-    /// The sessions of the clock's day that holds `t_ms`, each with how far into that day it is.
-    fn sessions_at(&self, t_ms: i64) -> impl Iterator<Item = (&Window, i64)> {
+    /// The sessions of the clock's day that holds `t_ms` as their open and close, each with how
+    /// far into that day it is. None on a day the calendar shuts the exchange; on an early close
+    /// a session ends where the day does.
+    fn sessions_at(&self, t_ms: i64) -> impl Iterator<Item = (i64, i64, i64)> {
         let local = self.clock.local_ms(t_ms);
+        let number = local.div_euclid(DAY_MS);
         // 1970-01-01 (day 0) was a Thursday, which is 3 from Monday.
-        let day = 1 << (local.div_euclid(DAY_MS) + 3).rem_euclid(7);
+        let day = 1 << (number + 3).rem_euclid(7);
         let into_day = local.rem_euclid(DAY_MS);
+        let kind = self.calendar.day(number);
         self.windows
             .iter()
-            .filter(move |window| window.days & day != 0)
-            .map(move |window| (window, into_day))
+            .filter(move |window| window.days & day != 0 && kind != Day::Shut)
+            .map(move |window| match kind {
+                Day::Early(end) => (window.open, window.close.min(end), into_day),
+                _ => (window.open, window.close, into_day),
+            })
     }
 }
 
@@ -138,6 +197,7 @@ const fn window(days: Days, open: i64, close: i64) -> Window {
 pub static CENTRAL_EUROPE: Schedule = Schedule {
     clock: Clock::CentralEurope,
     windows: &[window(MONDAY_TO_FRIDAY, at(9, 0), at(17, 30))],
+    calendar: Calendar::None,
 };
 
 /// The Saudi Exchange (Tadawul): continuous trading, Sunday to Thursday. Yahoo Finance reports
@@ -145,6 +205,7 @@ pub static CENTRAL_EUROPE: Schedule = Schedule {
 pub static TADAWUL: Schedule = Schedule {
     clock: Clock::Zone(&RIYADH_ZONE),
     windows: &[window(SUNDAY_TO_THURSDAY, at(10, 0), at(15, 0))],
+    calendar: Calendar::None,
 };
 
 /// HOSE, HNX and UPCOM: a morning and an afternoon session, the opening and closing auctions
@@ -155,6 +216,7 @@ pub static VIETNAM: Schedule = Schedule {
         window(MONDAY_TO_FRIDAY, at(9, 0), at(11, 30)),
         window(MONDAY_TO_FRIDAY, at(13, 0), at(14, 45)),
     ],
+    calendar: Calendar::None,
 };
 
 /// The Moscow Exchange's shares: a morning, a main (its closing auction inside it) and an evening
@@ -167,6 +229,7 @@ pub static MOEX: Schedule = Schedule {
         window(MONDAY_TO_FRIDAY, at(19, 5), at(23, 50)),
         window(WEEKEND, at(9, 50), at(19, 0)),
     ],
+    calendar: Calendar::None,
 };
 
 /// The Bolsa de Valores de Colombia's shares. The exchange moves its hours with US summer time,
@@ -175,6 +238,16 @@ pub static MOEX: Schedule = Schedule {
 pub static BVC: Schedule = Schedule {
     clock: Clock::NewYork,
     windows: &[window(MONDAY_TO_FRIDAY, at(9, 30), at(16, 0))],
+    calendar: Calendar::None,
+};
+
+/// Borsa Istanbul's shares: the continuous session, weekdays 10:00 to 18:00 in Istanbul (the
+/// opening auction before it and the closing session after it are not counted). The hours are the
+/// exchange's published ones; its holidays and half days are its calendar's ([`bist`]).
+pub static BIST: Schedule = Schedule {
+    clock: Clock::Zone(&ISTANBUL_ZONE),
+    windows: &[window(MONDAY_TO_FRIDAY, at(10, 0), at(18, 0))],
+    calendar: Calendar::Bist,
 };
 
 /// Central European time's offset from UTC at `t_ms`: one hour, two from the last Sunday of March

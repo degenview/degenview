@@ -509,6 +509,13 @@ mod tests {
         assert!(!holdable(DataSource::Yahoo, "ECOPETROL.CL"));
     }
 
+    /// Turkish liras are no `PortfolioCurrency` yet either: a Borsa Istanbul share would be valued
+    /// as dollars.
+    #[test]
+    fn a_turkish_share_is_not_an_asset_a_portfolio_holds() {
+        assert!(!holdable(DataSource::Yahoo, "THYAO.IS"));
+    }
+
     #[test]
     fn an_option_is_not_an_asset_a_portfolio_holds() {
         assert!(holdable(DataSource::Yahoo, "AAPL"));

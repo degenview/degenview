@@ -753,9 +753,9 @@ mod tests {
     #[test]
     fn a_yahoo_listing_abroad_imports_and_exports_as_yahoo_writes_it() {
         let text = "YAHOO:ry.to\nYAHOO:DCAM.PA\nYAHOO:AP-UN.TO\nYAHOO:3USL.MI\n\
-                    TSX:ENB\ntsx:bbd.b\nTSXV:DEF\nYAHOO:ECOPETROL.CL\nBVC:ECOPETROL";
+                    TSX:ENB\ntsx:bbd.b\nTSXV:DEF\nYAHOO:ECOPETROL.CL\nBVC:ECOPETROL\nYAHOO:thyao.is\nBIST:THYAO";
         let expected = "YAHOO:RY.TO\nYAHOO:DCAM.PA\nYAHOO:AP-UN.TO\nYAHOO:3USL.MI\n\
-                        YAHOO:ENB.TO\nYAHOO:BBD-B.TO\nYAHOO:DEF.V\nYAHOO:ECOPETROL.CL";
+                        YAHOO:ENB.TO\nYAHOO:BBD-B.TO\nYAHOO:DEF.V\nYAHOO:ECOPETROL.CL\nYAHOO:THYAO.IS";
         let mut list = Watchlist::new("L");
         let report = import_into(&mut list, &parse(text)).unwrap();
         assert!(report.skipped.is_empty(), "{:?}", report.skipped);

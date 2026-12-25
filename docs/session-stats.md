@@ -72,6 +72,8 @@ condition about the gap or the previous day leaves out a day that has no previou
 - **A Saudi share** (Yahoo Finance, `MarketHours::SaudiDays`): the UTC date, which holds the
   exchange's whole session (10:00–15:00 in Riyadh, 07:00–12:00 UTC). Its week is Sunday to Thursday,
   so the weekday toggles of a Friday or Saturday never match a day.
+- **A Turkish share** (Yahoo Finance, `MarketHours::TurkishDays`): the UTC date, which holds Borsa
+  Istanbul's whole session (10:00–18:00 in Istanbul, 07:00–15:00 UTC).
 - **A European ETF** (Yahoo Finance, `MarketHours::ExchangeDays`): the UTC date, which holds its
   exchange's whole session (09:00–17:30 Central European time). Its hourly bars are cut on UTC, not
   on the session, so a day's first bar can hold only the open.

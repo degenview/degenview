@@ -532,6 +532,7 @@ fn a_yahoo_future_or_currency_pair_keeps_trading_days_where_its_stocks_keep_the_
         ("CHDVD.SW", MarketHours::ExchangeDays),
         ("2222.SR", MarketHours::SaudiDays),
         ("ECOPETROL.CL", MarketHours::ColombianDays),
+        ("THYAO.IS", MarketHours::TurkishDays),
     ] {
         assert_eq!(
             MarketHours::for_market(DataSource::Yahoo, symbol),

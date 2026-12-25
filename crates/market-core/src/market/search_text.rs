@@ -1,7 +1,8 @@
 //! How a search query and the names it is matched against are made comparable.
 
-/// Letters and digits only, upper-cased, with Vietnamese letters on their ASCII base: `btc/usd`,
-/// `BTC-USD` and `BTC USD` are all `BTCUSD`, and an unaccented `sua viet` finds `Sữa Việt`.
+/// Letters and digits only, upper-cased, with Vietnamese and Turkish letters on their ASCII base:
+/// `btc/usd`, `BTC-USD` and `BTC USD` are all `BTCUSD`, an unaccented `sua viet` finds `Sữa Việt`
+/// and `turk hava yollari` finds `Türk Hava Yolları`.
 pub fn normalize(text: &str) -> String {
     text.chars()
         .filter(|c| c.is_alphanumeric())
@@ -10,7 +11,8 @@ pub fn normalize(text: &str) -> String {
         .collect()
 }
 
-/// A Vietnamese letter (upper case) on its ASCII base; every other character as it is.
+/// A Vietnamese or Turkish letter (upper case) on its ASCII base; every other character as it is.
+/// Turkish has a dotless `ı` that upper-cases to `I` already, and a dotted `İ` that does not.
 fn base_letter(c: char) -> char {
     match c {
         'À' | 'Á' | 'Ả' | 'Ã' | 'Ạ' | 'Ă' | 'Ằ' | 'Ắ' | 'Ẳ' | 'Ẵ' | 'Ặ' | 'Â' | 'Ầ' | 'Ấ' | 'Ẩ'
@@ -21,7 +23,13 @@ fn base_letter(c: char) -> char {
         | 'Ỡ' | 'Ợ' => 'O',
         'Ù' | 'Ú' | 'Ủ' | 'Ũ' | 'Ụ' | 'Ư' | 'Ừ' | 'Ứ' | 'Ử' | 'Ữ' | 'Ự' => 'U',
         'Ỳ' | 'Ý' | 'Ỷ' | 'Ỹ' | 'Ỵ' => 'Y',
+        'Ö' => 'O',
+        'Ü' => 'U',
         'Đ' => 'D',
+        'İ' => 'I',
+        'Ş' => 'S',
+        'Ğ' => 'G',
+        'Ç' => 'C',
         other => other,
     }
 }
@@ -59,6 +67,18 @@ mod tests {
         assert_eq!(normalize("sua viet"), "SUAVIET");
         assert_eq!(normalize("Đầu tư"), "DAUTU");
         assert_eq!(normalize("BTC-USD"), "BTCUSD");
+    }
+
+    #[test]
+    fn turkish_letters_are_matched_on_their_ascii_base() {
+        assert_eq!(
+            normalize("Türk Hava Yolları"),
+            normalize("turk hava yollari")
+        );
+        assert_eq!(normalize("İş Bankası"), "ISBANKASI");
+        assert_eq!(normalize("Koç Holding"), "KOCHOLDING");
+        assert_eq!(normalize("Şişecam"), "SISECAM");
+        assert_eq!(normalize("Doğan"), "DOGAN");
     }
 
     #[test]
