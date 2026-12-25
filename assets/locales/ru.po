@@ -29223,3 +29223,20 @@ msgstr "Частично: отменено до завершения скрип�
 #: src/pine_studio/profiler/marks.rs
 msgid "Partial: the script ran out of time before it finished."
 msgstr "Частично: время работы скрипта истекло до его завершения."
+
+
+#: src/pine_studio/debug/panel/lists.rs
+msgid "Hits are the times the condition held, counted across the run."
+msgstr "Срабатывания — это число раз, когда условие выполнялось, за весь запуск."
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Close logs"
+msgstr "Закрыть логи"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "See what your script prints."
+msgstr "Посмотрите, что выводит ваш скрипт."
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Use Print, Comment or Alert in the script."
+msgstr "Используйте Print, Comment или Alert в скрипте."

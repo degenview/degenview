@@ -394,7 +394,7 @@ PR. Do not fork `chart_render.rs`.
   create/save scripts, inputs, chart instances, styles, logs). Either language-tag the existing
   pine domain commands or add an `mql` domain following `docs/agent-guides/mcp.md`; keep
   app-thread command routing, revision checks, permissions and confirmation rules.
-- **Debugger/profiler.** Implemented for MQL5 (engine 0.1.10): the engine adds `debug` and
+- **Debugger/profiler.** Implemented for MQL5 (engine 0.1.10; 0.1.11 fixes the built-in struct id collision): the engine adds `debug` and
   `profile` modules (source map, breakpoint compile/conditions/logpoints/hit rules, stepping,
   inspection/expansion/watches/evaluation, runtime-error stops and logs; statement/function/loop/
   branch region profiling and reports) and the Studio drives both Pine and MQL5 through neutral
@@ -590,8 +590,8 @@ check` and layout tests pass; `docs/mql.md` and `AGENTS.md` row added (commits `
 editor highlighting/completion from symbol table, Problems, inputs via `pine_studio::inputs`,
 legend rows, plot rendering/draw order, alerts, Print in Logs, settings popover), MCP tools,
 iCloud ScriptSink, pseudo-locale check, docs PR on `degenview/docs` with screenshots, changelog
-fragment, `docs/mql.md` + `AGENTS.md` row, debugger/profiler support added in engine 0.1.10 and
-Studio neutral debug/profiler integration. Exit:
+fragment, `docs/mql.md` + `AGENTS.md` row, debugger/profiler support added in engine 0.1.10 (0.1.11 fixes debugger
+struct inspection) and Studio neutral debug/profiler integration. Exit:
 an MQL5 indicator runs on a chart in the real app and is visually indistinguishable from MT5's
 drawing in the paired comparison; all above checks pass on scratch HOME; release build GUI test.
 
@@ -685,7 +685,7 @@ breakpoints/conditions/logpoints/hit rules, stepping, call stack, variables/expa
 watches/evaluation, runtime-error stops, logs, emitted debug events) and `profile` (region table,
 recording runtime, reports, sessions) with interpreter hooks designed alongside the interpreter and
 tests covering stepping, conditions, logpoints, errors, pause, expansion, profiles, failures and
-inputs. DegenView pins 0.1.10; the Studio's debugger and profiler panels now run both languages
+inputs. DegenView pins 0.1.11; the Studio's debugger and profiler panels now run both languages
 through neutral models/session adapters, hide/disable Pine-only bar controls for MQL5, show
 indeterminate MQL5 profile progress, and keep docs, catalogs and changelog translations updated. App
 catalog tests and MQL5 Studio debug/profiler tests cover the integration.
@@ -698,5 +698,17 @@ running/cancel states, plus the `en-XA` pseudo-locale. MQL5 hides Step bar and t
 runtime-error wording and stale/partial/failed profile states are correct. Fixed two real-app
 findings: MQL5 scripts now read as MQL5 (not Pine) in the script picker/detail and library meta, and
 a partial single-pass MQL5 profile no longer claims a current bar ("cancelled before the script
-finished" / "ran out of time before it finished"); all catalogs updated. App suite: 9815 passed,
+finished" / "ran out of time before it finished"); all catalogs updated. App suite: 9816 passed,
 247 ignored; fmt, clippy and changelog checks clean.
+
+**MQL5 debugger/profiler Windows VM QA (2026-12-26):** Built and exercised the Windows app in a
+scratch `DEGENVIEW_DATA_DIR` on the VM with original MQL5 scripts covering shadowed scopes, static
+locals, arrays, nested structs, class methods/`this`, templates, macros, switch, runtime error
+through four call-stack frames, invalid syntax, heavy-loop pause, profiler ready/partial/cancel and
+instruction-limit timeout, and MQL5 Logs/Problems. Windows shortcuts F5/F6/F10/F11/Shift+F11/F9/Shift+F5/
+Ctrl+Shift+F5/Ctrl+Alt+R all worked. Windows QA found and fixed two root-cause bugs: engine 0.1.11
+reserves the built-in struct type id (`u32::MAX`) instead of colliding with the first user struct
+id 0 (nested struct fields were nameless and failed watches/console/member access); DegenView
+clears the debug panel UI drafts/filter/open breakpoint editor on script switch, and MQL5 uses
+language-aware breakpoint hints, logpoint placeholder and Logs onboarding (Print/Comment/Alert)
+instead of Pine copy. Engine tests, catalogs, full app tests and release 0.1.11 published/pinned.

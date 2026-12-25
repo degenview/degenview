@@ -4766,6 +4766,10 @@ msgstr ""
 msgid "Close line"
 msgstr ""
 
+#: src/ui/pine/logs_view/mod.rs
+msgid "Close logs"
+msgstr ""
+
 #: src/ui/market_flow/mod.rs
 msgid "Close market flow"
 msgstr ""
@@ -10181,6 +10185,10 @@ msgstr ""
 msgid "Hits are the times the condition held, counted across bars."
 msgstr ""
 
+#: src/pine_studio/debug/panel/lists.rs
+msgid "Hits are the times the condition held, counted across the run."
+msgstr ""
+
 #: src/trading/broker/backend.rs
 #: src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/tab/mod.rs
@@ -12160,6 +12168,7 @@ msgstr ""
 
 #: src/pine_studio/drawer/mod.rs
 #: src/ui/chart/card/logs_range.rs
+#: src/ui/pine/logs_view/mod.rs
 #: src/ui/replay/overlay.rs
 msgid "Logs"
 msgstr ""
@@ -18905,6 +18914,10 @@ msgstr ""
 msgid "See what your script does, bar by bar."
 msgstr ""
 
+#: src/ui/pine/logs_view/mod.rs
+msgid "See what your script prints."
+msgstr ""
+
 #: src/pine_studio/profiler/ui.rs
 msgid "See where its time goes, line by line."
 msgstr ""
@@ -24267,6 +24280,10 @@ msgstr ""
 
 #: src/host/tradingview/mod.rs
 msgid "Use Market"
+msgstr ""
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Use Print, Comment or Alert in the script."
 msgstr ""
 
 #: src/ui/settings/sync.rs

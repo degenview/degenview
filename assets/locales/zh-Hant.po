@@ -27467,3 +27467,20 @@ msgstr "部分結果：腳本完成前已取消。"
 #: src/pine_studio/profiler/marks.rs
 msgid "Partial: the script ran out of time before it finished."
 msgstr "部分結果：腳本完成前已逾時。"
+
+
+#: src/pine_studio/debug/panel/lists.rs
+msgid "Hits are the times the condition held, counted across the run."
+msgstr "命中指條件成立的次數，於整次執行中累計。"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Close logs"
+msgstr "關閉日誌"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "See what your script prints."
+msgstr "查看指令碼的輸出。"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Use Print, Comment or Alert in the script."
+msgstr "在指令碼中使用 Print、Comment 或 Alert。"

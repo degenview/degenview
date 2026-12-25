@@ -136,6 +136,14 @@ impl ChartWorkspace {
         let scripts = script_entries(card.pine_instances());
         self.context.logs.view.select_valid(&scripts);
         let selected = self.context.logs.view.selected;
+        let language = selected
+            .and_then(|id| {
+                card.pine_instances()
+                    .iter()
+                    .find(|instance| instance.id == id)
+                    .map(|instance| instance.language)
+            })
+            .unwrap_or(crate::model::pine::script::ScriptLanguage::Pine);
         // A script that has not run yet (or is hidden) has nothing written, not nothing to show.
         let nothing = LogHistory::default();
         let feed = selected.map(|id| match card.pine_logs(id) {
@@ -143,11 +151,13 @@ impl ChartWorkspace {
                 epoch: logs.epoch,
                 history: logs.history,
                 logging: card.pine_logging(id),
+                language,
             },
             None => Feed {
                 epoch: 0,
                 history: &nothing,
                 logging: card.pine_logging(id),
+                language,
             },
         });
         self.context.logs.view.picking = self.context.logs.picking;

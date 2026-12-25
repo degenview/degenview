@@ -27629,3 +27629,20 @@ msgstr "आंशिक: स्क्रिप्ट पूरी होने �
 #: src/pine_studio/profiler/marks.rs
 msgid "Partial: the script ran out of time before it finished."
 msgstr "आंशिक: स्क्रिप्ट पूरी होने से पहले समय खत्म हो गया।"
+
+
+#: src/pine_studio/debug/panel/lists.rs
+msgid "Hits are the times the condition held, counted across the run."
+msgstr "जितनी बार शर्त पूरी हुई, उतने हिट; इन्हें पूरे रन में मिलाकर गिना जाता है।"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Close logs"
+msgstr "लॉग बंद करें"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "See what your script prints."
+msgstr "देखें कि आपकी स्क्रिप्ट क्या प्रिंट करती है।"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Use Print, Comment or Alert in the script."
+msgstr "स्क्रिप्ट में Print, Comment या Alert इस्तेमाल करें।"

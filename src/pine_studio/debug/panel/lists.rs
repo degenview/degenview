@@ -703,7 +703,11 @@ fn breakpoint_editor(
             label(ui, tr!("Hit count"));
             hint(
                 ui,
-                tr!("Hits are the times the condition held, counted across bars."),
+                if panel.has_bar_controls() {
+                    tr!("Hits are the times the condition held, counted across bars.")
+                } else {
+                    tr!("Hits are the times the condition held, counted across the run.")
+                },
             );
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
@@ -764,7 +768,11 @@ fn breakpoint_editor(
                     ui,
                     ui.scope_id().with(("bp-message", id)),
                     &mut editor.message,
-                    "Bar {bar_index}: close={close}",
+                    if panel.has_bar_controls() {
+                        "Bar {bar_index}: close={close}"
+                    } else {
+                        "i={i} total={total}"
+                    },
                     width,
                     true,
                 );

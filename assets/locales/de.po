@@ -27593,3 +27593,20 @@ msgstr "Unvollständig: abgebrochen, bevor das Skript fertig war."
 #: src/pine_studio/profiler/marks.rs
 msgid "Partial: the script ran out of time before it finished."
 msgstr "Unvollständig: Dem Skript ging die Zeit aus, bevor es fertig war."
+
+
+#: src/pine_studio/debug/panel/lists.rs
+msgid "Hits are the times the condition held, counted across the run."
+msgstr "Als Treffer zählt jedes Mal, wenn die Bedingung zutraf, über den gesamten Lauf hinweg."
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Close logs"
+msgstr "Logs schließen"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "See what your script prints."
+msgstr "Sieh, was dein Skript ausgibt."
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Use Print, Comment or Alert in the script."
+msgstr "Verwende Print, Comment oder Alert im Skript."

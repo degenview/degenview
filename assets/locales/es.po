@@ -27531,3 +27531,20 @@ msgstr "Parcial: cancelado antes de que el script terminara."
 #: src/pine_studio/profiler/marks.rs
 msgid "Partial: the script ran out of time before it finished."
 msgstr "Parcial: el script agotó el tiempo antes de terminar."
+
+
+#: src/pine_studio/debug/panel/lists.rs
+msgid "Hits are the times the condition held, counted across the run."
+msgstr "Las ocurrencias son las veces que se cumplió la condición, contadas durante toda la ejecución."
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Close logs"
+msgstr "Cerrar registros"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "See what your script prints."
+msgstr "Mira qué imprime tu script."
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Use Print, Comment or Alert in the script."
+msgstr "Usa Print, Comment o Alert en el script."

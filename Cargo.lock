@@ -1492,9 +1492,9 @@ dependencies = [
 
 [[package]]
 name = "degenview-mql"
-version = "0.1.10"
+version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "831d6cea7674f7f3fdeaf6627d4ee04eda44470f3c8bd5232e040ff850bfdc58"
+checksum = "0bb5df8fbc38de73c682f613c5a96f2613f4a962fa1e8c636a23d4098d95d5dc"
 dependencies = [
  "serde",
  "thiserror 2.0.21",

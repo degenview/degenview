@@ -554,6 +554,11 @@ fn switching_scripts_ends_the_session_and_deleting_one_forgets_its_state() {
     rig.paused();
     let alive = rig.manager.debug.state_of_session();
     assert_eq!(alive, DebugState::Paused);
+    let stored = rig.manager.debug.state.breakpoints[0].clone();
+    rig.manager.debug.ui.open_editor(&stored, false);
+    rig.manager.debug.ui.filter = "old".to_owned();
+    rig.manager.debug.ui.watch_input = "old".to_owned();
+    rig.manager.debug.ui.console_input = "old".to_owned();
     let first = rig.manager.open.as_ref().unwrap().id.clone();
     let other = rig.manager.scripts[1].id.clone();
     rig.manager.open_script(&other);
@@ -562,6 +567,13 @@ fn switching_scripts_ends_the_session_and_deleting_one_forgets_its_state() {
     assert!(
         rig.manager.debug.state.breakpoints.is_empty(),
         "each script has its own"
+    );
+    assert_eq!(rig.manager.debug.ui.filter, "");
+    assert_eq!(rig.manager.debug.ui.watch_input, "");
+    assert_eq!(rig.manager.debug.ui.console_input, "");
+    assert!(
+        rig.manager.debug.ui.editor.is_none(),
+        "an editor for the old script's breakpoint does not stay open"
     );
     rig.manager.open_script(&first);
     rig.frame();

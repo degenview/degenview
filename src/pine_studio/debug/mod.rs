@@ -430,6 +430,9 @@ impl DebugPanel {
         self.notice = None;
         self.console.clear();
         self.bar_break = None;
+        self.open_rows.clear();
+        // Filters, inputs and an open breakpoint editor belong to the script just closed.
+        self.ui = PanelUi::default();
     }
 
     /// Records the open script's language, for expression validation and language capabilities.
