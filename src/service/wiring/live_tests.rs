@@ -3315,6 +3315,79 @@ fn live_yahoo_serves_colombian_listings() {
     assert!(quotes.outcome.rejected.is_empty());
 }
 
+/// The National Stock Exchange of India: rupees, weekdays 09:15 to 15:30 on India's clock (UTC+5:30),
+/// intraday candles cut from the open.
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_serves_indian_shares_and_indices() {
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    const MINUTE: i64 = 60_000;
+    const DAY: i64 = 86_400_000;
+    const OFFSET: i64 = 330 * MINUTE;
+    let yahoo = &venues().yahoo;
+    for (query, wanted) in [
+        ("reliance", "RELIANCE.NS"),
+        ("M&M.NS", "M&M.NS"),
+        ("banknifty", "^NSEBANK"),
+    ] {
+        let hits = search(yahoo, query).expect("search");
+        assert!(
+            hits.iter().any(|hit| hit.full_symbol == wanted),
+            "{query}: {hits:?}"
+        );
+    }
+    let local = |time: i64| time + OFFSET;
+    for symbol in ["RELIANCE.NS", "M&M.NS", "^NSEI"] {
+        for timeframe in [
+            Timeframe::MINUTE_1,
+            Timeframe::MINUTE_30,
+            Timeframe::HOUR_1,
+            Timeframe::HOUR_4,
+            Timeframe::DAY_1,
+            Timeframe::WEEK_1,
+        ] {
+            let bars = fetch_klines(DataSource::Yahoo, symbol, timeframe, 100).expect("candles");
+            assert!(!bars.is_empty(), "{symbol} {timeframe}");
+            assert!(
+                bars.windows(2)
+                    .all(|pair| pair[0].open_time < pair[1].open_time),
+                "{symbol} {timeframe}: opened twice"
+            );
+            if timeframe.is_intraday() {
+                let length = timeframe.nominal_ms();
+                assert!(
+                    bars.iter().all(|bar| {
+                        let into = local(bar.open_time).rem_euclid(DAY) - 555 * MINUTE;
+                        (0..375 * MINUTE).contains(&into) && into % length == 0
+                    }),
+                    "{symbol} {timeframe}: a candle off the grid from 09:15"
+                );
+            }
+        }
+    }
+    // The opening hour has its volume, which Yahoo's own hourly candle of a share lacks.
+    let hours = fetch_klines(DataSource::Yahoo, "RELIANCE.NS", Timeframe::HOUR_1, 30).expect("1h");
+    assert!(
+        hours
+            .iter()
+            .filter(|bar| local(bar.open_time).rem_euclid(DAY) == 555 * MINUTE)
+            .all(|bar| bar.volume > 0.0),
+        "an opening hour with no volume"
+    );
+    let requests = [
+        QuoteRequest::plain(DataSource::Yahoo, "M&M.NS"),
+        QuoteRequest::plain(DataSource::Yahoo, "^NSEI"),
+    ];
+    let quotes = yahoo.fetch_quotes(Market::Spot, &requests).expect("quotes");
+    assert_eq!(
+        quotes.outcome.quotes.len(),
+        2,
+        "{:?}",
+        quotes.outcome.rejected
+    );
+}
+
 /// Twelve Data's own public `demo` key serves AAPL, EUR/USD and BTC/USD only; any other key serves
 /// the rest. The app never uses `demo` by itself: it is set here for the run, in the environment.
 #[test]

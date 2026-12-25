@@ -46,9 +46,10 @@ use crate::error::{ErrorKind, ProviderError};
 use crate::venue::candles::{CandleRequest, CandleSource, Span};
 use degenview_market_core::market::bucket::{FoldPlan, Grid};
 use degenview_market_core::market::contract::ContractKind;
+use degenview_market_core::market::index::{self, IndexHours};
 use degenview_market_core::market::schedule::Schedule;
 use degenview_market_core::market::session::{self, forex};
-use degenview_market_core::market::yahoo_listing;
+use degenview_market_core::market::yahoo_listing::{self, ClosingPrint};
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
 use serde_json::Value;
 use std::ops::Range;
@@ -635,6 +636,12 @@ fn open_ms(timeframe: Timeframe, grid: Grid, symbol: &str, stamp_ms: i64) -> i64
         // from 12:30: that is the bucket the close's own moment falls in (measured 2026-12-14,
         // five half days in two years of `AAPL` and `SPY`).
         grid.bucket_start_ms(timeframe, stamp_ms)
+    } else if let Grid::Zoned(zone) = grid
+        && zone.intraday_from_ms != 0
+        && timeframe.is_intraday()
+    {
+        // Cut from the session's open, not the clock hour.
+        grid.bucket_start_ms(timeframe, stamp_ms)
     } else if timeframe.is_intraday() {
         stamp_ms - stamp_ms.rem_euclid(timeframe.nominal_ms())
     } else if grid == Grid::WeekdayUtc {
@@ -677,8 +684,20 @@ fn take_closing_print(bars: &mut Vec<Kline>, length: Timeframe, grid: Grid) {
     *bars = kept;
 }
 
+/// What becomes of the price Yahoo stamps where a session of `symbol` shuts: its listing's rule,
+/// and an Indian index's is its shares'.
+fn closing_print(symbol: &str) -> ClosingPrint {
+    if let Some(listing) = yahoo_listing::find(symbol) {
+        return listing.closing_print;
+    }
+    match index::find(symbol).map(|index| index.hours) {
+        Some(IndexHours::Nse) => ClosingPrint::LeftOut,
+        _ => ClosingPrint::Absent,
+    }
+}
+
 /// Yahoo stamps one more price at the moment a session of `schedule` shuts
-/// ([`yahoo_listing::Listing::closing_print`]: a Saudi one, 15:00 in Riyadh), with no
+/// ([`ClosingPrint::Closes`]: a Saudi one, 15:00 in Riyadh), with no
 /// volume (measured 2026-12-15, `2222.SR`: 1m, 5m and 30m answers all end with one, a flat bar
 /// holding the closing price its daily bar closes at). No candle opens there, so it closes the
 /// session's last one, as for `^VIX`; where the answer holds no such candle it is left out.
@@ -753,6 +772,11 @@ fn parse_bars(body: &str, length: Timeframe, until: i64) -> Result<Vec<Kline>, P
     // none is drawn for them.
     let has_volume = DataSource::Yahoo.provides_volume(symbol, length);
     let grid = DataSource::Yahoo.market_grid(symbol);
+    // The exchange whose closing price Yahoo stamps as a row of its own, and what becomes of it.
+    let print = closing_print(symbol);
+    let prints_close = DataSource::Yahoo
+        .schedule(symbol)
+        .filter(|_| length.is_intraday() && print != ClosingPrint::Absent);
     let mut out = Vec::with_capacity(stamps.len());
     for (row, stamp) in stamps.iter().enumerate() {
         let (Some(stamp), Some(o), Some(h), Some(l), Some(c)) = (
@@ -764,7 +788,14 @@ fn parse_bars(body: &str, length: Timeframe, until: i64) -> Result<Vec<Kline>, P
         ) else {
             continue;
         };
-        let opened = open_ms(length, grid, symbol, stamp * 1000);
+        let stamped = stamp * 1000;
+        // Left where it is stamped, to be told apart below: a session that ends inside a bucket
+        // (India's 15:30, in the hour from 15:15) would otherwise take it for a trade.
+        let opened = if prints_close.is_some_and(|schedule| schedule.is_close(stamped)) {
+            stamped
+        } else {
+            open_ms(length, grid, symbol, stamped)
+        };
         if opened > until {
             continue;
         }
@@ -780,11 +811,14 @@ fn parse_bars(body: &str, length: Timeframe, until: i64) -> Result<Vec<Kline>, P
     }
     if length.is_intraday() {
         take_closing_print(&mut out, length, grid);
-        if let Some(listing) = yahoo_listing::find(symbol)
-            && listing.closing_print
-            && let Some(schedule) = listing.schedule
-        {
-            take_session_close_print(&mut out, length, schedule);
+        match (print, prints_close) {
+            (ClosingPrint::Closes, Some(schedule)) => {
+                take_session_close_print(&mut out, length, schedule);
+            }
+            (ClosingPrint::LeftOut, Some(schedule)) => {
+                out.retain(|bar| !schedule.is_close(bar.open_time));
+            }
+            _ => {}
         }
     }
     Ok(out)
@@ -801,6 +835,40 @@ mod tests {
 
     fn symbol(text: &str) -> VenueSymbol {
         VenueSymbol::new(DataSource::Yahoo, text)
+    }
+
+    /// As Yahoo answered `^NSEI` on 24 December 2026: hours stamped from 09:15 in Mumbai, and a
+    /// flat row at the 15:30 close that no candle takes: TradingView's hour from 15:15 closes at
+    /// the last trade, 25,263.65 that day where the row says 25,280.40.
+    #[test]
+    fn an_indian_hour_runs_from_the_open_and_leaves_the_closing_print_out() {
+        // 14:15, 15:15 and 15:30 in Mumbai.
+        let body = r#"{"chart":{"result":[{"meta":{"symbol":"^NSEI","exchangeName":"NSI",
+            "instrumentType":"INDEX","currency":"INR"},"timestamp":[1798101900,1798105500,1798106400],
+            "indicators":{"quote":[{"open":[10,11,13],"high":[12,12,13],"low":[9,10,13],
+            "close":[11,12,13],"volume":[0,0,0]}]}}],"error":null}}"#;
+        let bars = parse_bars(body, Timeframe::HOUR_1, i64::MAX).expect("bars");
+        let opens: Vec<i64> = bars.iter().map(|bar| bar.open_time).collect();
+        assert_eq!(opens, [1_798_101_900_000, 1_798_105_500_000]);
+        assert_eq!((bars[1].high, bars[1].close), (12.0, 12.0));
+    }
+
+    #[test]
+    fn the_price_now_of_an_indian_market_opens_no_candle_off_the_grid() {
+        // 11:15, then the price at 11:47:13 in Mumbai, which no row of Yahoo's has a candle for.
+        let body = r#"{"chart":{"result":[{"meta":{"symbol":"^NSEI","exchangeName":"NSI",
+            "instrumentType":"INDEX","currency":"INR"},"timestamp":[1798091100,1798093033],
+            "indicators":{"quote":[{"open":[10,14],"high":[12,14],"low":[9,14],
+            "close":[11,14],"volume":[0,0]}]}}],"error":null}}"#;
+        for (length, forming) in [
+            (Timeframe::MINUTE_5, 1_798_092_900_000_i64),
+            (Timeframe::MINUTE_30, 1_798_092_900_000),
+            // The same hour as 11:15's row, which the fetch keeps one of.
+            (Timeframe::HOUR_1, 1_798_091_100_000),
+        ] {
+            let bars = parse_bars(body, length, i64::MAX).expect("bars");
+            assert_eq!(bars[1].open_time, forming, "{length}");
+        }
     }
 
     #[test]

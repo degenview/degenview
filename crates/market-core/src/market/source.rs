@@ -929,6 +929,9 @@ impl DataSource {
         if let Some(contract) = self.contract(symbol) {
             return contract.currency.to_owned();
         }
+        if let Some(index) = self.index(symbol) {
+            return index.currency().to_owned();
+        }
         if self == Self::Yahoo
             && let Some(currency) = crate::market::yahoo_listing::currency(symbol)
         {
@@ -1300,6 +1303,26 @@ mod tests {
         assert_eq!(yahoo.market_grid("RY.TO"), Grid::Toronto);
         assert_eq!(yahoo.price_currency("RY.TO"), "CAD");
         assert!(yahoo.sessions("RY.TO").is_empty());
+        // An Indian share and index are in rupees, cut from the 09:15 open, with the hour native.
+        for symbol in ["RELIANCE.NS", "M&M.NS", "^NSEI", "^NSEBANK"] {
+            assert_eq!(yahoo.price_currency(symbol), "INR", "{symbol}");
+            assert_eq!(
+                yahoo.market_grid(symbol),
+                Grid::Zoned(&crate::market::bucket::KOLKATA_ZONE),
+                "{symbol}"
+            );
+            assert_eq!(yahoo.schedule(symbol), Some(&schedule::NSE), "{symbol}");
+            assert!(!yahoo.has_extended_hours(symbol), "{symbol}");
+        }
+        // The hour is Yahoo's own for an Indian index, and made of half hours for a share, whose
+        // own carries no volume at the open.
+        let native_hour = |symbol: &str| {
+            let grid = yahoo.market_grid(symbol);
+            yahoo
+                .own_natives(symbol, grid)
+                .is_some_and(|natives| natives.contains(&Timeframe::HOUR_1))
+        };
+        assert!(native_hour("^NSEI") && !native_hour("RELIANCE.NS"));
         // A Saudi share is a stock in riyals on the Riyadh clock, with no US company data and no
         // pre or post market.
         assert!(yahoo.is_stock("2222.SR") && !yahoo.is_us_stock("2222.SR"));

@@ -9,7 +9,7 @@
 mod tests;
 
 use crate::calendar::{civil_from_days, days_from_civil};
-use crate::market::bucket::{MOSCOW_ZONE, RIYADH_ZONE, VIETNAM_ZONE, ZoneRules, gcd};
+use crate::market::bucket::{KOLKATA_ZONE, MOSCOW_ZONE, RIYADH_ZONE, VIETNAM_ZONE, ZoneRules, gcd};
 use crate::market::session::eastern_offset_ms;
 
 const DAY_MS: i64 = 86_400_000;
@@ -138,6 +138,13 @@ const fn window(days: Days, open: i64, close: i64) -> Window {
 pub static CENTRAL_EUROPE: Schedule = Schedule {
     clock: Clock::CentralEurope,
     windows: &[window(MONDAY_TO_FRIDAY, at(9, 0), at(17, 30))],
+};
+
+/// The National Stock Exchange of India: continuous trading, its pre-open auction not counted.
+/// Yahoo Finance reports this as the regular session (measured 2026-12-25, `RELIANCE.NS`).
+pub static NSE: Schedule = Schedule {
+    clock: Clock::Zone(&KOLKATA_ZONE),
+    windows: &[window(MONDAY_TO_FRIDAY, at(9, 15), at(15, 30))],
 };
 
 /// The Saudi Exchange (Tadawul): continuous trading, Sunday to Thursday. Yahoo Finance reports
