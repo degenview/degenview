@@ -461,6 +461,8 @@ pub struct PlotOutput {
     pub ahead: PlotAhead,
     /// `force_overlay`: draw on the main chart even when the script has its own pane.
     pub force_overlay: bool,
+    /// `editable = false` keeps the output out of the Style settings.
+    pub editable: bool,
 }
 
 /// A line, label, box or polyline with `time_anchored` has its x in Unix milliseconds while the
@@ -595,6 +597,8 @@ pub struct ColorOutput {
     pub ahead: Vec<Option<u32>>,
     /// `show_last`: only the last this many bars the script ran on keep their colour.
     pub show_last: Option<usize>,
+    /// `editable = false` keeps the output out of the Style settings.
+    pub editable: bool,
 }
 
 impl ColorOutput {
@@ -642,6 +646,8 @@ pub struct HorizontalLine {
     pub width: usize,
     /// A hidden level stays in the output, as a hidden plot does: a `fill()` may span it.
     pub display: u32,
+    /// `editable = false` keeps the output out of the Style settings.
+    pub editable: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -739,6 +745,8 @@ pub struct FillOutput {
     /// What lies past the view of a `fillgaps` fill, indexed once the output is laid on the
     /// chart's bars ([`VisualOutput::index_fill_gaps`]); without it the drawing builds one itself.
     pub gap_index: Option<Arc<fill_gaps::GapIndex>>,
+    /// `editable = false` keeps the output out of the Style settings.
+    pub editable: bool,
     /// The colours past the last bar, under the parts of shifted plots that reach there.
     pub ahead: FillAhead,
 }
@@ -824,6 +832,8 @@ pub struct MarkerOutput {
     pub show_last: Option<usize>,
     pub display: u32,
     pub force_overlay: bool,
+    /// `editable = false` keeps the output out of the Style settings.
+    pub editable: bool,
 }
 
 impl MarkerOutput {
@@ -1124,6 +1134,7 @@ mod tests {
             show_last: None,
             display: 0,
             force_overlay: false,
+            editable: true,
         };
         let shifted = output.clone().finished();
         assert_eq!(shifted.values, [false, true, false, true]);

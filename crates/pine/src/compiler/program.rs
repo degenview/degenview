@@ -726,6 +726,7 @@ strategy.entry("L", strategy.long)"#;
             hist_base: 0.0,
             offset: 0,
             force_overlay,
+            editable: true,
             show_last: None,
             drawn_from: 0,
         };
@@ -739,6 +740,7 @@ strategy.entry("L", strategy.long)"#;
             gradients: Vec::new(),
             fill_gaps: false,
             gap_index: None,
+            editable: true,
             show_last: None,
             drawn_from: 0,
         };
