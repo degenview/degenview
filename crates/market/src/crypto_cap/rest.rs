@@ -30,42 +30,51 @@ pub(super) fn coin_url(id: u64, interval: Interval, window: &Window) -> String {
     )
 }
 
-/// The readings of `window`. No key is sent or needed. It answers 403 to a request with no
-/// `User-Agent` at all and any other value is accepted, so the transport's own is enough. The
-/// caller owns backoff: a refused request is not asked again.
+/// One request, `parse`d. No key is sent or needed. It answers 403 to a request with no
+/// `User-Agent` at all and any other value is accepted, so the transport's own is enough.
+///
+/// A failure that may pass is asked about once more, a pace later: the website says "the system is
+/// busy" in the body of an HTTP 200, which the transport's own retry cannot see, and a chart of
+/// `OTHERS` makes dozens of requests, any one of which would fail it. A rate limit is not asked
+/// again.
+fn ask<T>(
+    http: &dyn Http,
+    url: &str,
+    parse: impl Fn(&str) -> Result<T, ProviderError>,
+) -> Result<T, ProviderError> {
+    let once = || {
+        let body = http.fetch(
+            DataSource::CryptoCap,
+            &Request::get(url)
+                .headers(&[("Accept", "application/json")])
+                .retry(Retry::Never)
+                .paced(PACE),
+        )?;
+        parse(&body)
+    };
+    match once() {
+        Err(error) if error.is_transient() && !error.is_rate_limited() => once(),
+        answer => answer,
+    }
+}
+
+/// The readings of `window`.
 pub(super) fn fetch_window(
     http: &dyn Http,
     interval: Interval,
     window: &Window,
 ) -> Result<Vec<Reading>, ProviderError> {
-    let url = url(interval, window);
-    let body = http.fetch(
-        DataSource::CryptoCap,
-        &Request::get(&url)
-            .headers(&[("Accept", "application/json")])
-            .retry(Retry::Never)
-            .paced(PACE),
-    )?;
-    parse::readings(&body)
+    ask(http, &url(interval, window), parse::readings)
 }
 
-/// One coin's market caps in `window`, on the same terms as [`fetch_window`]. `interval` is one
-/// coins have points at (an hour or a day).
+/// One coin's market caps in `window`. `interval` is one coins have points at (an hour or a day).
 pub(super) fn fetch_coin_window(
     http: &dyn Http,
     id: u64,
     interval: Interval,
     window: &Window,
 ) -> Result<Vec<CoinCap>, ProviderError> {
-    let url = coin_url(id, interval, window);
-    let body = http.fetch(
-        DataSource::CryptoCap,
-        &Request::get(&url)
-            .headers(&[("Accept", "application/json")])
-            .retry(Retry::Never)
-            .paced(PACE),
-    )?;
-    parse::coin_caps(&body)
+    ask(http, &coin_url(id, interval, window), parse::coin_caps)
 }
 
 /// CoinMarketCap's listing of coins by market cap, which the website's own table is made of:
@@ -73,14 +82,7 @@ pub(super) fn fetch_coin_window(
 /// there is room); some 290 KB.
 const LISTING_URL: &str = "https://api.coinmarketcap.com/data-api/v3/cryptocurrency/listing?start=1&limit=200&sortBy=market_cap&sortType=desc&convert=USD&cryptoType=all&tagType=all&audited=false";
 
-/// The coins of the listing with their caps, on the terms of [`fetch_window`].
+/// The coins of the listing with their caps.
 pub(super) fn fetch_listing(http: &dyn Http) -> Result<parse::Listing, ProviderError> {
-    let body = http.fetch(
-        DataSource::CryptoCap,
-        &Request::get(LISTING_URL)
-            .headers(&[("Accept", "application/json")])
-            .retry(Retry::Never)
-            .paced(PACE),
-    )?;
-    parse::listing(&body)
+    ask(http, LISTING_URL, parse::listing)
 }

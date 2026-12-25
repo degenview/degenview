@@ -359,6 +359,9 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   few minutes late and a snapshot of the listing is up to two and a half minutes old): after it the row
   reads Stale, the tab title dims, and a price alert does not judge the price
   (`maximum_price_age_secs`, against `source_timestamp_ms`). A cold profile offline is an error as before.
+- **A passing failure is asked again once** (`crypto_cap/rest.rs`, `ask`), a pace later: "the system
+  is busy" comes in the body of an HTTP 200, and one failed request out of the dozens `OTHERS` makes
+  would fail its chart. A rate limit is not asked again.
 - **One request a second** (`Pace::CryptoCap`, `rate_limit::crypto_cap`) on a lane of its own
   (`work_queue`), so charts of these markets refresh slowly like CoinGecko's. Prices for a watchlist
   come from the same kept readings (`QuoteSource`: the newest reading and the one a day before it,
