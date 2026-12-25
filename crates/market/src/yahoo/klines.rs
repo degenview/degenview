@@ -544,7 +544,7 @@ impl Yahoo {
             path_segment(symbol),
             token(bar),
             skip_weekend(grid, asked.start).div_euclid(1000),
-            (asked.end + 999).div_euclid(1000),
+            (period_end_ms(grid, asked.end) + 999).div_euclid(1000),
             grid == Grid::UsExtended,
         );
         let answer = self.send_answer(&url, Auth::Cookie)?;
@@ -567,6 +567,24 @@ impl Yahoo {
 /// (`DataSource::own_natives`).
 fn is_session_share(symbol: &str, grid: Grid) -> bool {
     grid == Grid::UsEquities && DataSource::Yahoo.has_extended_hours(symbol)
+}
+
+/// The `period2` of a request up to `end_ms`. On a half day, a US share's request that ends at the
+/// 13:00 close or just after it, extended hours or not, has the prints after the close folded into
+/// its last bar (measured 2026-12-25, `BRK-B` of 12-24: the half hour from 12:30 says 576,350
+/// shares and a high of 588.50 for 118,316 and 587.83, at 1m, 5m, 30m and 1h alike; 12 of 40 large
+/// shares did, all listed on the NYSE). Fifteen minutes later they are bars of their own; half an
+/// hour is asked, which a regular-session grid drops and `until` keeps out of the rest.
+fn period_end_ms(grid: Grid, end_ms: i64) -> i64 {
+    const CLEAR_MS: i64 = 30 * 60_000;
+    let day = session::local_day(end_ms);
+    if matches!(grid, Grid::UsEquities | Grid::UsExtended) && session::is_early_close(day) {
+        let close = session::Exchanges::UnitedStates.close_ms(day);
+        if (close..close + CLEAR_MS).contains(&end_ms) {
+            return close + CLEAR_MS;
+        }
+    }
+    end_ms
 }
 
 /// Whether nothing traded in `bar` and its price did not move: a quiet minute, or one Yahoo made up.
@@ -2364,6 +2382,14 @@ mod tests {
             (last.open, last.high, last.low, last.close, last.volume),
             (358.02, 359.0, 357.46, 358.70, 300.0)
         );
+        // The half hours are asked past the close: a request that ends at it has the prints
+        // after it folded into the 12:30 half.
+        let urls = rig.http.urls();
+        let halves_url = urls.iter().find(|url| url.contains("interval=30m"));
+        assert!(
+            halves_url.is_some_and(|url| url.contains(&format!("period2={}&", day(13, 30)))),
+            "{urls:?}"
+        );
         // Its close is the session's, 13:00; the hours before it are as they came.
         assert_eq!(last.close_time + 1, day(13, 0) * 1000);
         assert_eq!(bars[0].volume, 10.0);
@@ -2374,6 +2400,24 @@ mod tests {
             false,
         );
         assert_eq!(&folded[0], last);
+    }
+
+    /// A request that ends at a half day's close, or soon after, asks half an hour past it, with
+    /// extended hours too; every other request ends where it was asked to.
+    #[test]
+    fn a_request_ending_at_a_half_days_close_reaches_past_it() {
+        // 2026-11-27, New York: 09:30, then 13:00.
+        let close = (1_795_789_800 + 210 * 60) * 1000;
+        let half_hour = 30 * 60_000;
+        for grid in [Grid::UsEquities, Grid::UsExtended] {
+            for end in [close, close + half_hour - 1] {
+                assert_eq!(period_end_ms(grid, end), close + half_hour);
+            }
+            for end in [close - 1, close + half_hour, close - 7 * DAY_MS] {
+                assert_eq!(period_end_ms(grid, end), end);
+            }
+        }
+        assert_eq!(period_end_ms(Grid::Globex, close), close);
     }
 
     /// The 2h and 4h of a half day end at the close with the price of the last half hour, not

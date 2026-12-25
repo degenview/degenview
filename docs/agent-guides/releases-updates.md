@@ -310,8 +310,9 @@ installs the ARM64 installer over it (same `AppId`) or unzips the ARM64 zip. Ass
 
 ### Windows
 
-- **Trust**: signed tag, immutable release, GitHub SHA-256 (macOS's root). **No** Authenticode: the
-  build is unsigned (no certificate, no CI step). Follow-up: a signer pin like macOS's Team ID.
+- **Trust**: signed tag, immutable release, GitHub SHA-256 (macOS's root). The build is Authenticode
+  signed ([Windows signing](#windows-signing)), but the updater does not check the signature yet.
+  Follow-up: a signer pin like macOS's Team ID.
 - **Unpack**: `zip` crate in-process (inflate only), no `ditto`. `precheck` bounds the directory;
   `extract_exe` takes only root `degenview.exe`, fixed output name, `MAX_UNPACKED_BYTES` cap; all else
   ignored. `check_exe` requires a PE image for the running CPU.
@@ -340,7 +341,7 @@ installs the ARM64 installer over it (same `AppId`) or unzips the ARM64 zip. Ass
   `release.yml`; `ci.yml`'s `test-windows` runs there too, so `ring` (rustls), bundled SQLite (`cc`),
   `winresource` and the windowing stack build for `aarch64-pc-windows-msvc` on every PR. If `ring`
   needs a missing tool, fix the workflow (install LLVM, set `CC`), not the code.
-- **Not done**: Authenticode signing, winget/Scoop manifests (Homebrew: see above).
+- **Not done**: winget/Scoop manifests (Homebrew: see above).
 
 ### Linux
 
@@ -459,7 +460,7 @@ before a panic or window (observed with Intel UHD in rc.33; GL/DX12 worked).
 `DegenView-<tag>-windows-x64-setup.exe` / `-windows-arm64-setup.exe` via
 `tools/windows-installer.sh <tag> <exe> [x64|arm64]` from `packaging/windows/degenview.iss` (`Arch`
 define), Inno Setup pinned in `release.yml` and `windows-installer-check.yml` (change both).
-Unsigned. The zip (`-windows-x64.zip` / `-windows-arm64.zip`) stays as the updater asset; `-setup.exe`
+Signed in releases, uninstaller included. The zip (`-windows-x64.zip` / `-windows-arm64.zip`) stays as the updater asset; `-setup.exe`
 names never match it (test-pinned, both CPUs).
 
 - **Two installers, one product.** x64 is `x64os` (**not** Windows on ARM; `x64compatible` would
@@ -484,8 +485,31 @@ names never match it (test-pinned, both CPUs).
   checks files/shortcut/uninstall entry, uninstalls, checks user data survived. Registry sync has a
   Windows-only unit test on `test-windows`.
 - **Not verified**: wizard pages, shortcuts in a real session, closing a running app on upgrade,
-  SmartScreen on the unsigned installer, the full loop (install rc.N, self-update to rc.N+1, see
+  SmartScreen on the signed installer, the full loop (install rc.N, self-update to rc.N+1, see
   rc.N+1 in Installed apps, uninstall). CI's silent install/uninstall is the only run.
+
+## Windows signing
+
+Authenticode with a Certum Open Source cloud certificate: the key stays in Certum's HSM, so there is
+no certificate file in CI. `release.yml`: `build` uploads the unsigned exes, `ssign` compiles the
+signer, `sign-windows` runs `tools/windows-sign.sh`, which signs both exes, zips them, builds both
+installers (Inno signs setup and uninstaller) and checks every signature
+(`tools/verify-authenticode.ps1`: valid, timestamped, the expected serial).
+
+- **Signer**: [`ssign`](https://github.com/Le-Syl21/ssign), unofficial, one maintainer, a
+  reverse-engineered protocol that Certum may change. Version pinned in `tools/install-ssign.sh`.
+  Read the new source before raising it: the seed goes into it. 0.1.13 was read: it talks to
+  `cloudsign.webnotarius.pl` and the timestamp server, sends the 6-digit code and never the seed,
+  and keeps a 20-minute token in `~/.cache/ssign` (the script removes it). Its locked `serde_json`
+  and `url` have denial-of-service class advisories; they parse only Certum's replies.
+- **Secrets**: environment `windows-signing`, deploying from `v*` tags and `main` (for the check).
+  Secrets `CERTUM_EMAIL`, `CERTUM_OTP` (the TOTP seed, best as the whole `otpauth://` URI); variable
+  `CERTUM_CERT_SERIAL`. The seed with the e-mail signs as the maintainer from anywhere: if it may
+  have leaked, renew the SimplySign QR code. Missing values fail the release.
+- **Separate jobs** so the seed never shares a runner with build scripts or proc-macros.
+- **Try it** without a release: run the `Windows signing check` workflow.
+- A renewed certificate changes `CERTUM_CERT_SERIAL`.
+- **Not verified**: a real signature from this pipeline, SmartScreen's reaction.
 
 ## iCloud entitlements
 
