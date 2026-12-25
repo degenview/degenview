@@ -648,17 +648,20 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
     }
 
     #[test]
-    fn alerts_discover_other_timeframes_and_the_host_serves_them() {
+    fn multi_timeframe_alert_runs_end_to_end_on_fetched_series() {
         let source = r#"
 #property indicator_chart_window
 int h4;
 int OnInit()
 {
-    h4 = iMA(_Symbol, PERIOD_H4, 14, 0, MODE_EMA, PRICE_CLOSE);
+    h4 = iRSI(_Symbol, PERIOD_H4, 3, PRICE_CLOSE);
     return h4 == INVALID_HANDLE ? INIT_FAILED : INIT_SUCCEEDED;
 }
 int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
 {
+    double values[];
+    if(CopyBuffer(h4, 0, 0, 1, values) > 0 && prev_calculated < rates_total)
+        Alert("h4 ", DoubleToString(values[0], 1));
     return rates_total;
 }
 "#;
@@ -667,11 +670,11 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
             ticker_id: "BINANCE:BTCUSDT".into(),
             ..SymbolInfo::default()
         };
-        let state = MqlAlertState::new(
+        let mut state = MqlAlertState::new(
             source,
             &BTreeMap::new(),
             HashMap::new(),
-            symbol.clone(),
+            symbol,
             Timeframe::HOUR_1,
         )
         .unwrap();
@@ -679,31 +682,33 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
             state.other_timeframes.wanted_timeframes(),
             &[(16_388, Timeframe::HOUR_4)]
         );
-        let host = MqlAlertHost {
-            bars: Vec::new(),
-            other_bars: Arc::new(HashMap::from([(
-                16_388,
-                vec![Bar {
-                    time: 1,
-                    open: 1.0,
-                    high: 1.0,
-                    low: 1.0,
-                    close: 1.0,
-                    tick_volume: 0,
-                    real_volume: 0,
-                    spread: 0,
-                }],
-            )])),
-            symbol: "BTCUSDT".into(),
-            period: 16_385,
-            digits: 2,
-            point: 0.01,
-            now_ms: 0,
-            info: symbol,
-            custom_files: Arc::default(),
-        };
-        assert_eq!(host.bars("BTCUSDT", 16_388).map(<[Bar]>::len), Some(1));
-        assert!(host.bars("BTCUSDT", 32769).is_none());
-        assert!(host.bars("AAPL", 16_388).is_none());
+        state
+            .other_timeframes
+            .refresh_with(|source, symbol, timeframe, limit| {
+                assert_eq!(source, degenview_market_core::DataSource::Binance);
+                assert_eq!(symbol, "BTCUSDT");
+                assert_eq!(timeframe, Timeframe::HOUR_4);
+                assert_eq!(limit, 1_000);
+                Ok((0..20)
+                    .map(|index| Kline {
+                        open_time: index as i64 * 4 * 3_600_000,
+                        close_time: (index as i64 + 1) * 4 * 3_600_000 - 1,
+                        open: 100.0 + index as f64,
+                        high: 101.0 + index as f64,
+                        low: 99.0 + index as f64,
+                        close: 100.5 + index as f64,
+                        volume: 10.0,
+                    })
+                    .collect())
+            });
+        assert!(
+            state
+                .advance(&bars(1, false), 1_000, None, false)
+                .is_empty()
+        );
+        let events = state.advance(&bars(2, false), 2_000, None, false);
+        assert_eq!(events.len(), 1, "{events:?}");
+        assert!(events[0].message.starts_with("h4 "), "{events:?}");
+        assert!(state.failure().is_none());
     }
 }

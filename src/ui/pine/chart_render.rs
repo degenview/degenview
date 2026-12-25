@@ -44,6 +44,8 @@ pub const LOSS_COLOR: u32 = 0xef53_50ff;
 const AREA_OPACITY: f32 = 0.3;
 /// The corner radius of a `label.new` bubble.
 const LABEL_RADIUS: f32 = 3.0;
+/// Top space kept clear of the chart header and script legend for MQL screen-anchored labels.
+const SCREEN_LABEL_HEADER: f32 = 44.0;
 const CROSS_HALF_SIZE: f32 = 3.0;
 /// How far from its bar a `plotarrow()` tip stands.
 const MARKER_OFFSET: f32 = 8.0;
@@ -246,6 +248,14 @@ fn measure(painter: &Painter, text: &str, font: FontId) -> Vec2 {
     painter
         .layout_no_wrap(text.to_owned(), font, Color32::WHITE)
         .size()
+}
+
+/// MQL5 font sizes are pixels here; named Pine sizes keep their own scale.
+fn screen_label_font(label: &ScreenLabelOutput) -> f32 {
+    match label.size {
+        Size::Points(points) => f32::from(points),
+        other => label_font_size(other),
+    }
 }
 
 impl PineLayer<'_> {
@@ -1111,7 +1121,7 @@ impl PineLayer<'_> {
                 continue;
             }
             let rect = self.screen_label_rect(painter, label);
-            let font = font_id(label_font_size(label.size), label.font_family);
+            let font = font_id(screen_label_font(label), label.font_family);
             aligned_text_at(
                 painter,
                 &label.text,
@@ -1124,8 +1134,42 @@ impl PineLayer<'_> {
         }
     }
 
+    /// Top-anchored labels that would sit under the chart header are moved down as a group so
+    /// their rows keep their spacing and the script legend stays readable.
+    fn screen_label_shift(&self, painter: &Painter) -> f32 {
+        let top = self
+            .pine
+            .screen_labels
+            .iter()
+            .filter(|label| {
+                matches!(
+                    label.corner,
+                    ScreenCorner::LeftUpper | ScreenCorner::RightUpper
+                )
+            })
+            .map(|label| self.screen_label_rect_raw(painter, label).min.y)
+            .fold(f32::INFINITY, f32::min);
+        if top.is_finite() && top < SCREEN_LABEL_HEADER {
+            SCREEN_LABEL_HEADER - top
+        } else {
+            0.0
+        }
+    }
+
     fn screen_label_rect(&self, painter: &Painter, label: &ScreenLabelOutput) -> Rect {
-        let font = font_id(label_font_size(label.size), label.font_family);
+        let rect = self.screen_label_rect_raw(painter, label);
+        if matches!(
+            label.corner,
+            ScreenCorner::LeftUpper | ScreenCorner::RightUpper
+        ) {
+            rect.translate(Vec2::new(0.0, self.screen_label_shift(painter)))
+        } else {
+            rect
+        }
+    }
+
+    fn screen_label_rect_raw(&self, painter: &Painter, label: &ScreenLabelOutput) -> Rect {
+        let font = font_id(screen_label_font(label), label.font_family);
         let measured = measure(painter, &label.text, font);
         let point = match label.corner {
             ScreenCorner::LeftUpper => {
@@ -4172,7 +4216,10 @@ mod tests {
             let first = layer.screen_label_rect(ui.painter(), &output.screen_labels[0]);
             let second = layer.screen_label_rect(ui.painter(), &output.screen_labels[1]);
             assert!((first.min.x - 10.0).abs() < 0.01, "{first:?}");
-            assert!((first.min.y - 20.0).abs() < 0.01, "{first:?}");
+            assert!(
+                (first.min.y - SCREEN_LABEL_HEADER).abs() < 0.01,
+                "{first:?}"
+            );
             assert!((second.max.x - 188.0).abs() < 0.01, "{second:?}");
             assert!((second.max.y - 86.0).abs() < 0.01, "{second:?}");
             layer.draw_screen_labels(ui.painter());
