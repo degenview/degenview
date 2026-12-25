@@ -495,6 +495,7 @@ mod tests {
                 open_trades: vec![open(1), open(3)],
                 equity: Vec::new(),
                 open_profit: 0.0,
+                intrabar: Default::default(),
                 chart: degenview_bars::ChartKind::Standard,
             }),
             ..VisualOutput::default()

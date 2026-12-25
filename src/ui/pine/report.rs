@@ -199,7 +199,7 @@ fn metric_grid(ui: &mut egui::Ui, report: &StrategyReport, neutral: Color32) {
             format!(
                 "{}  {}",
                 PineReportFormat::signed_money(net),
-                PineReportFormat::percent(report.return_fraction(), true)
+                PineReportFormat::percent(report.net_profit_fraction(), true)
             ),
             net,
         ),
@@ -501,6 +501,7 @@ mod tests {
             open_trades: Vec::new(),
             equity: vec![1_000_000.0, 1_020_000.0, 1_010_000.0, 1_050_000.0],
             open_profit: 0.0,
+            intrabar: Default::default(),
             chart: crate::model::ChartKind::Renko,
         };
         egui::__run_test_ui(|ui| {

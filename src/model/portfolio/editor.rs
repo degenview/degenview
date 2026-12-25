@@ -321,14 +321,16 @@ impl TransactionDraft {
         parse_date_text(&self.date_text, self.utc_offset_secs)
     }
 
-    /// The price per unit: typed, or derived from the typed total.
+    /// The price per unit: typed, or derived from the typed total. A derived price is kept whole:
+    /// the total is what was typed, and a token bought by the billion costs less than the eighth
+    /// decimal, so rounding it would record another cost, or none.
     pub fn price(&self) -> Option<f64> {
         match self.last_edited {
             PricedField::Price => Self::parse(&self.price_text),
             PricedField::Total => {
                 let total = Self::parse(&self.total_text)?;
                 let quantity = self.quantity().filter(|quantity| *quantity > 0.0)?;
-                Some(round8(total / quantity))
+                Some(total / quantity)
             }
         }
     }
@@ -656,6 +658,15 @@ mod tests {
         assert_eq!(draft.last_edited(), PricedField::Price);
         draft.quantity_text = "0".into();
         assert_eq!(draft.total(), None);
+    }
+
+    #[test]
+    fn a_total_for_a_billion_tokens_is_the_cost_recorded() {
+        let mut draft = TransactionDraft::new(&blank(), 0);
+        draft.quantity_text = "20000000000".into();
+        draft.set_total("50");
+        let price = draft.price().unwrap();
+        assert!((price * 20_000_000_000.0 - 50.0).abs() < 1e-9, "{price}");
     }
 
     #[test]

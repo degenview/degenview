@@ -12378,6 +12378,10 @@ msgid "PAPER order canceled"
 msgstr "पेपर ऑर्डर रद्द हुआ"
 
 #: src/model/paper/note.rs
+msgid "PAPER day order expired"
+msgstr "पेपर दिन का ऑर्डर समाप्त हुआ"
+
+#: src/model/paper/note.rs
 msgid "PAPER order for {symbol} canceled: it is priced in {quote}, which a {currency} account cannot book"
 msgstr "{symbol} का पेपर ऑर्डर रद्द: इसकी कीमत {quote} में है, जिसे {currency} खाता दर्ज नहीं कर सकता"
 
@@ -23267,6 +23271,22 @@ msgstr "“{account}” पर {side} {quantity} {market}: {changes}"
 #: src/host/mcp/confirmation.rs
 msgid "{side} {quantity} {market} {kind} on “{account}”"
 msgstr "“{account}” पर {side} {quantity} {market} {kind}"
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; take profit {take_profit}, stop loss {stop_loss}"
+msgstr "{order}; टेक प्रॉफ़िट {take_profit}, स्टॉप लॉस {stop_loss}"
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; take profit {price}"
+msgstr "{order}; टेक प्रॉफ़िट {price}"
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; stop loss {price}"
+msgstr "{order}; स्टॉप लॉस {price}"
+
+#: src/host/mcp/confirmation.rs
+msgid "Simulated money. Expires when the trading day ends."
+msgstr "सिम्युलेटेड पैसा। ट्रेडिंग दिन ख़त्म होने पर समाप्त हो जाता है।"
 
 #: src/model/paper/note.rs
 msgid "{side} {quantity} {symbol} {kind} order submitted"

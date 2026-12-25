@@ -324,9 +324,12 @@ fn snapshot_at(
         .flatten()
         .filter_map(|holding| holding.current_value)
         .sum();
+    // Only what has a price is set against its cost: an unpriced holding has no value here, and
+    // its whole cost would read as a loss.
     let cost: f64 = held
         .iter()
         .flatten()
+        .filter(|holding| holding.current_value.is_some())
         .map(|holding| holding.cost_basis)
         .sum();
     // Positions closed by `at` still earned what they earned.
@@ -828,6 +831,8 @@ mod tests {
         assert_eq!(points[7].value, 30.0);
         assert_eq!(points[8].value, 0.0);
         assert!(!points[8].is_complete);
+        // Unpriced, its cost is no loss.
+        assert_eq!(points[8].unrealized_pnl, 0.0);
     }
 
     #[test]

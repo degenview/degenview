@@ -47,7 +47,7 @@ fn run(body: &str, count: usize) -> Session {
     session
 }
 
-fn value(session: &Session, name: &str) -> RuntimeValue {
+pub(super) fn value(session: &Session, name: &str) -> RuntimeValue {
     session
         .working
         .variables
@@ -5562,23 +5562,25 @@ fn drawdown_and_run_up_follow_the_equity_curve() {
         &STRATEGY_PRICES,
     );
     let number = |name: &str| value(&session, name).number().unwrap();
-    // Equity runs 1000 → 1040 and falls back to 1000 when the last trade loses 40.
+    // The realized equity runs 1000, 1020, 1040, 1040 and ends on 1000: the fall from its peak
+    // is 40. With two units the short is worth 1042 at bar 6's low of 89, 42 above the lowest
+    // realized equity.
     assert_eq!(number("drawdown"), 40.0);
     assert!((number("drawdown_pct") - 40.0 / 1040.0 * 100.0).abs() < 1e-9);
-    assert_eq!(number("runup"), 40.0);
-    assert!((number("runup_pct") - 4.0).abs() < 1e-9);
+    assert_eq!(number("runup"), 42.0);
+    assert!((number("runup_pct") - 42.0 / 1042.0 * 100.0).abs() < 1e-9);
 }
 
 #[test]
 fn the_extremes_include_the_bar_being_run() {
-    // On bar 6 the short is 20 in profit and not yet closed: equity 1040 is already the peak, and
-    // the bar-2 close of the long had put it at 1020.
+    // On bar 6 the short is 20 in profit and not yet closed, 22 at the bar's low. The deepest
+    // fall so far is 2: the first long at bar 1's low, and the short at bar 5's high.
     let session = run_strategy(
         "runup = strategy.max_runup\ndrawdown = strategy.max_drawdown",
         &STRATEGY_PRICES[..7],
     );
-    assert_eq!(value(&session, "runup"), RuntimeValue::Float(40.0));
-    assert_eq!(value(&session, "drawdown"), RuntimeValue::Float(0.0));
+    assert_eq!(value(&session, "runup"), RuntimeValue::Float(42.0));
+    assert_eq!(value(&session, "drawdown"), RuntimeValue::Float(2.0));
 }
 
 #[test]
@@ -7785,8 +7787,12 @@ fn a_strategy_counts_money_by_the_point_value() {
     // A tenth of 1,001,780 at 120 x 50 a contract, with room for the 1% commission.
     let held = 100_178.0 / 6_060.0;
     close("held", held);
-    close("open", held * 10.0 * 50.0);
     close("open_total", held * 10.0 * 50.0);
+    // The trade's own profit is net of the 1% to open it at 120 and to close it at 130.
+    close(
+        "open",
+        held * 10.0 * 50.0 - held * (120.0 + 130.0) * 50.0 / 100.0,
+    );
     close("capital", held * 6_000.0);
 }
 

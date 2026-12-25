@@ -318,6 +318,7 @@ mod tests {
             open_trades: Vec::new(),
             equity: Vec::new(),
             open_profit: 0.0,
+            intrabar: Default::default(),
             chart: crate::model::ChartKind::Standard,
         }
     }

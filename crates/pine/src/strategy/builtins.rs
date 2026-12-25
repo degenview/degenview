@@ -258,7 +258,13 @@ pub fn trade_property(
         return Some(RuntimeValue::Na);
     };
     let value = trade.quantity * broker.point_value;
-    let profit = if trade.is_long { 1.0 } else { -1.0 } * (close - trade.entry_price) * value;
+    // As on TradingView: what closing it here would book, so net of the commission paid to open
+    // it and of the one to close it.
+    let profit = if trade.is_long { 1.0 } else { -1.0 } * (close - trade.entry_price) * value
+        - trade.entry_commission
+        - broker.closing_commission(trade.quantity, close);
+    // Of what opening it cost, its commission included.
+    let cost = trade.entry_price.abs() * value + trade.entry_commission;
     Some(match property {
         "entry_bar_index" => RuntimeValue::Int(trade.entry_bar as i64),
         "entry_id" => RuntimeValue::String(trade.entry_id.clone()),
@@ -266,7 +272,7 @@ pub fn trade_property(
         "entry_time" => RuntimeValue::Int(trade.entry_time),
         "size" => float(signed(trade.is_long, trade.quantity)),
         "profit" => float(profit),
-        "profit_percent" => percent(profit, trade.entry_price, trade.quantity),
+        "profit_percent" => share(profit, cost),
         "entry_comment" => comment_or_id(&trade.entry_comment, &trade.entry_id),
         "max_runup" | "max_runup_percent" | "max_drawdown" | "max_drawdown_percent" => {
             let (runup, drawdown) = trade.excursions(broker.point_value);
@@ -339,14 +345,15 @@ fn statistic(name: &str, broker: &Broker, close: f64) -> Option<RuntimeValue> {
             RuntimeValue::Int(trades.iter().filter(|trade| trade.profit == 0.0).count() as i64)
         }
         "strategy.grossprofit_percent" => share(wins().map(|trade| trade.profit).sum(), initial),
-        "strategy.netprofit_percent" => share(broker.net_profit, initial),
+        "strategy.netprofit_percent" => share(broker.net_profit_paid(), initial),
         "strategy.grossloss_percent" => {
             share(-losses().map(|trade| trade.profit).sum::<f64>(), initial)
         }
         // Unrealized profit against the equity the closed trades have realized.
-        "strategy.openprofit_percent" => {
-            share(broker.open_profit(close), initial + broker.net_profit)
-        }
+        "strategy.openprofit_percent" => share(
+            broker.open_profit(close),
+            initial + broker.net_profit_paid(),
+        ),
         "strategy.max_drawdown" => RuntimeValue::Float(broker.equity_extremes(close).max_drawdown),
         "strategy.max_drawdown_percent" => {
             RuntimeValue::Float(broker.equity_extremes(close).max_drawdown_percent)
@@ -418,7 +425,7 @@ pub fn strategy_value(name: &str, broker: &Broker, close: f64) -> Option<Runtime
             }
         }
         "strategy.equity" => Some(RuntimeValue::Float(broker.equity(close))),
-        "strategy.netprofit" => Some(RuntimeValue::Float(broker.net_profit)),
+        "strategy.netprofit" => Some(RuntimeValue::Float(broker.net_profit_paid())),
         "strategy.openprofit" => Some(RuntimeValue::Float(broker.open_profit(close))),
         "strategy.initial_capital" => Some(RuntimeValue::Float(broker.settings.initial_capital)),
         "strategy.closedtrades" => Some(RuntimeValue::Int(broker.closed_trades.len() as i64)),

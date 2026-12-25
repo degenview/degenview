@@ -818,6 +818,8 @@ mod tests {
             rejection_reason: None,
             created_at: 0,
             updated_at: 0,
+            take_profit: None,
+            stop_loss: None,
         }
     }
 

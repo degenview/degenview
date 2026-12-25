@@ -27,7 +27,7 @@ use crate::model::Drawing;
 use crate::model::alert::AlertId;
 use crate::model::alert::pine::{ChartKey, PineAlertSubscription};
 use crate::model::mcp::{McpAuditEntry, McpAuditKind, McpAuditOutcome, is_in_app_client};
-use crate::model::paper::{PaperOrderChanges, PaperOrderRequest, PaperOrderType};
+use crate::model::paper::{PaperOrderChanges, PaperOrderRequest, PaperOrderType, PaperTimeInForce};
 use crate::model::watchlist::new_id;
 use crate::store::watchlist::{ListChanges, WatchlistStore, preview_edit};
 use crate::workspace::ChartWorkspace;
@@ -528,18 +528,41 @@ pub fn place_order(host: &PaperHost, request: &PaperOrderRequest) -> Result<Summ
     {
         return Err(McpError::InvalidArgument(error.message()));
     }
-    Ok(Summary::new(
-        Operation::PlaceOrder,
-        tr!(
-            "{side} {quantity} {market} {kind} on “{account}”",
-            side = request.side.label(),
-            quantity = number(request.quantity),
-            market = request.instrument.display_name,
-            kind = kind_text(request.kind, request.limit_price, request.stop_price),
-            account = account
+    let order = tr!(
+        "{side} {quantity} {market} {kind} on “{account}”",
+        side = request.side.label(),
+        quantity = number(request.quantity),
+        market = request.instrument.display_name,
+        kind = kind_text(request.kind, request.limit_price, request.stop_price),
+        account = account
+    );
+    // The exits the order arms when it fills are part of what is approved.
+    let target = match (request.take_profit, request.stop_loss) {
+        (Some(take_profit), Some(stop_loss)) => tr!(
+            "{order}; take profit {take_profit}, stop loss {stop_loss}",
+            order = order,
+            take_profit = number(take_profit),
+            stop_loss = number(stop_loss)
         ),
-    )
-    .with_note(tr!("Simulated money.")))
+        (Some(price), None) => tr!(
+            "{order}; take profit {price}",
+            order = order,
+            price = number(price)
+        ),
+        (None, Some(price)) => tr!(
+            "{order}; stop loss {price}",
+            order = order,
+            price = number(price)
+        ),
+        (None, None) => order,
+    };
+    let note = match request.time_in_force {
+        PaperTimeInForce::Day => {
+            tr!("Simulated money. Expires when the trading day ends.").to_owned()
+        }
+        PaperTimeInForce::GoodTilCanceled => tr!("Simulated money.").to_owned(),
+    };
+    Ok(Summary::new(Operation::PlaceOrder, target).with_note(note))
 }
 
 pub fn modify_order(

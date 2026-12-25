@@ -11531,6 +11531,10 @@ msgid "PAPER order canceled"
 msgstr "模拟订单已取消"
 
 #: src/model/paper/note.rs
+msgid "PAPER day order expired"
+msgstr "模拟当日订单已过期"
+
+#: src/model/paper/note.rs
 msgid "PAPER order modified"
 msgstr "模拟订单已修改"
 
@@ -21291,6 +21295,22 @@ msgstr "{side} {quantity} {market}（“{account}”）：{changes}"
 #: src/host/mcp/confirmation.rs
 msgid "{side} {quantity} {market} {kind} on “{account}”"
 msgstr "{side} {quantity} {market} {kind}（“{account}”）"
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; take profit {take_profit}, stop loss {stop_loss}"
+msgstr "{order}；止盈 {take_profit}，止损 {stop_loss}"
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; take profit {price}"
+msgstr "{order}；止盈 {price}"
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; stop loss {price}"
+msgstr "{order}；止损 {price}"
+
+#: src/host/mcp/confirmation.rs
+msgid "Simulated money. Expires when the trading day ends."
+msgstr "模拟资金。交易日结束时到期。"
 
 #: src/model/paper/note.rs
 msgid "{side} {quantity} {symbol} {kind} order submitted"

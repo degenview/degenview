@@ -166,3 +166,76 @@ fn a_finished_restart_is_a_registration_that_gives_the_new_agent_time() {
     assert!(control.restart.is_none());
     assert!(control.agent_restarted);
 }
+
+/// The login item fires an alert while this window follows it. The turn the window takes the
+/// runtime over must start from what the agent saved, not save its own older copy over it.
+#[test]
+fn taking_the_runtime_over_keeps_what_the_agent_fired() {
+    use crate::model::alert::{AlertAsset, AlertCondition, AlertState, PriceAlert};
+    use crate::model::watchlist::quote::WatchlistQuote;
+
+    let now = now_ms();
+    let store: SharedStore = Arc::new(Mutex::new(crate::store::Store::open_in_memory().unwrap()));
+    // Built over an empty host: a host with alerts would register the login item.
+    let mut window = AlertCoordinator::new(
+        AlertHost::load(&lock(&store), now),
+        Arc::new(CountingNotifier::default()),
+        Arc::new(FxRateService::live(None)),
+        false,
+    );
+    let book = WatchlistQuoteBook::default();
+    let quotes = WatchlistQuoteCoordinator::new(book.clone(), Arc::new(|| {}));
+    let turn = |owns: bool| RuntimeTurn {
+        decision: if owns {
+            GuiRuntimeDecision::Foreground
+        } else {
+            GuiRuntimeDecision::Agent
+        },
+        owns_lease: owns,
+        service_state: AlertServiceState::Disabled,
+    };
+
+    let instrument = degenview_market_core::InstrumentId::new(DataSource::Binance, "BTCUSDT");
+    let key = instrument.key();
+    let alert = PriceAlert::new(
+        AlertAsset::new(instrument, "BTC", "Bitcoin"),
+        AlertCondition::CrossesAbove { target: 20.0 },
+        now,
+    );
+    let mut agent = {
+        let db = lock(&store);
+        db.enqueue_alert_command(&crate::model::alert::AlertRuntimeCommand::new(
+            crate::model::alert::AlertRuntimeCommandPayload::Save {
+                alert: Box::new(alert),
+                baseline: Some(18.0),
+            },
+            now,
+        ))
+        .unwrap();
+        let mut agent = AlertHost::load(&db, now);
+        agent.drain_commands(&db, now);
+        agent.save_if_dirty(&db);
+        agent
+    };
+    window.take_turn(turn(false), &store, &book, &quotes, now);
+
+    // Only the agent sees the price: the window must not be able to fire the alert itself.
+    let agents_book = WatchlistQuoteBook::default();
+    agents_book.apply(HashMap::from([(
+        key,
+        WatchlistQuote {
+            last: Some(21.0),
+            timestamp_ms: Some(now),
+            ..WatchlistQuote::default()
+        },
+    )]));
+    let fired = agent.evaluate_from_book_with_rates(&agents_book, &Default::default(), now);
+    assert_eq!(fired.len(), 1);
+    agent.save_if_dirty(&lock(&store));
+
+    let taken = window.take_turn(turn(true), &store, &book, &quotes, now);
+    assert_eq!(taken.len(), 1, "what the agent fired shows here");
+    let kept = lock(&store).load_alert_snapshot().unwrap().unwrap();
+    assert_eq!(kept.history.len(), 1);
+    assert_eq!(kept.alerts[0].state, AlertState::Triggered);
+}

@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::i18n::tr;
 use degenview_market_core::DataSource;
+use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::contract::ContractKind;
 use degenview_market_core::market::currency::is_dollar_quote;
 use degenview_market_core::market::session;
@@ -324,6 +325,62 @@ impl PaperInstrument {
         }
     }
 
+    /// `quantity` on the market's quantity grid. Sums of fills drift off it in binary floating
+    /// point (0.1 + 0.1 + 0.1 - 0.3 is not 0), and a position must still come out flat, or
+    /// closed rather than reversed, when its fills add up to nothing.
+    pub fn snap_quantity(&self, quantity: f64) -> f64 {
+        let step = self.quantity_increment;
+        if step > 0.0 && step.is_finite() && quantity.is_finite() {
+            (quantity / step).round() * step
+        } else {
+            quantity
+        }
+    }
+
+    /// When a day order placed at `placed_ms` expires, by the hours the market's bars are cut
+    /// on ([`DataSource::market_grid`]): at the close of the regular session it was placed for on
+    /// a US or Toronto listing (the next one when placed after the close or on a day without one),
+    /// at the 17:00 New York rollover for a currency pair or a CME, CBOT or COMEX future, at the
+    /// end of the next weekday (UTC) for another weekday market, and at the end of its own day for
+    /// one that trades around the clock.
+    pub fn day_order_end(&self, placed_ms: i64) -> i64 {
+        const DAY_MS: i64 = 86_400_000;
+        let grid = self.source.market_grid(&self.symbol);
+        if matches!(grid, Grid::UsEquities | Grid::CboeFull | Grid::Toronto) {
+            let exchange = grid.exchanges();
+            let mut day = session::local_day(placed_ms);
+            while !exchange.is_trading_day(day) || placed_ms >= exchange.close_ms(day) {
+                day += 1;
+            }
+            return exchange.close_ms(day);
+        }
+        if matches!(grid, Grid::Forex | Grid::Globex | Grid::Grains)
+            || self.asset_class == PaperAssetClass::Forex
+        {
+            let mut day = session::forex::trading_day(placed_ms);
+            while !session::forex::is_trading_day(day) {
+                day += 1;
+            }
+            return session::forex::day_open_ms(day + 1);
+        }
+        if grid == Grid::WeekdayUtc {
+            let mut day = placed_ms.div_euclid(DAY_MS);
+            while !session::is_weekday(day) {
+                day += 1;
+            }
+            return (day + 1) * DAY_MS;
+        }
+        // Midnight UTC, or of the zone the market keeps: no zone is offset by less than a
+        // quarter hour.
+        const STEP_MS: i64 = 900_000;
+        let today = grid.trading_day(placed_ms);
+        let mut end = (placed_ms.div_euclid(STEP_MS) + 1) * STEP_MS;
+        while grid.trading_day(end) == today && end < placed_ms + 2 * DAY_MS {
+            end += STEP_MS;
+        }
+        end
+    }
+
     /// Whether a stored copy values a point as the market does. An earlier build booked every
     /// future at one.
     pub fn point_value_is_current(&self) -> bool {
@@ -465,6 +522,12 @@ pub struct PaperOrder {
     pub created_at: i64,
     #[serde(default)]
     pub updated_at: i64,
+    /// The take profit and stop loss an entry arms when it fills, kept on the order so an entry
+    /// that waits for its price still gets them.
+    #[serde(default)]
+    pub take_profit: Option<f64>,
+    #[serde(default)]
+    pub stop_loss: Option<f64>,
 }
 
 impl PaperOrder {
@@ -824,6 +887,33 @@ mod tests {
     }
 
     #[test]
+    fn a_day_order_lasts_until_its_market_s_trading_day_ends() {
+        // Friday 18 December 2026; New York is five hours behind UTC.
+        let utc = |day: i64, hour: i64| 1_797_552_000_000 + day * 86_400_000 + hour * 3_600_000;
+        let share = PaperInstrument::chart("AAPL", "AAPL", DataSource::Yahoo);
+        // Placed in the session: its 16:00 close. After the close: Monday's.
+        assert_eq!(share.day_order_end(utc(0, 20)), utc(0, 21));
+        assert_eq!(share.day_order_end(utc(0, 22)), utc(3, 21));
+
+        let euro = PaperInstrument::chart("EURUSD=X", "EURUSD", DataSource::Yahoo);
+        // Wednesday morning: Wednesday's 17:00 rollover. Friday evening: Monday's.
+        assert_eq!(euro.day_order_end(utc(-2, 15)), utc(-2, 22));
+        assert_eq!(euro.day_order_end(utc(0, 23)), utc(3, 22));
+
+        let coin = instrument(DataSource::Binance);
+        assert_eq!(coin.day_order_end(utc(0, 20)), utc(1, 0));
+
+        // A CME future's day ends at 17:00 New York, not at midnight UTC.
+        let future = PaperInstrument::chart("ES=F", "ES=F", DataSource::Yahoo);
+        assert_eq!(future.day_order_end(utc(-2, 15)), utc(-2, 22));
+        assert_eq!(future.day_order_end(utc(-2, 23)), utc(-1, 22));
+
+        // Placed on Saturday in Paris: it lasts Monday out, rather than ending before it opens.
+        let paris = PaperInstrument::chart("DCAM.PA", "DCAM.PA", DataSource::Yahoo);
+        assert_eq!(paris.day_order_end(utc(1, 12)), utc(4, 0));
+    }
+
+    #[test]
     fn a_yahoo_future_is_worth_its_contract_size_a_point() {
         // Dollars a whole point, from each exchange's contract unit. Corn, wheat, soybeans and
         // soybean oil are quoted in cents: 5,000 bushels and 60,000 pounds of a cent.
@@ -934,6 +1024,8 @@ mod tests {
             rejection_reason: None,
             created_at: 0,
             updated_at: 0,
+            take_profit: None,
+            stop_loss: None,
         };
         assert_eq!(order.remaining_quantity(), 6.0);
     }

@@ -167,7 +167,10 @@ impl Binance {
         if candles.len() > requested {
             candles.drain(..candles.len() - requested);
         }
-        Ok(plan.shape(candles, requested, max))
+        // The window is a span of time, not a count: Binance has no candles for the hours a
+        // market was halted, so a short answer is no sign the market began inside the window, and
+        // a bucket that opened before `first` is a fragment either way.
+        Ok(plan.shape_since(candles, requested, first, max))
     }
 }
 
@@ -326,6 +329,34 @@ mod tests {
         assert_eq!(candles.len(), 1_500);
         assert_eq!(candles[0].open_time, first);
         assert_eq!(candles[1_499].open_time, end - MINUTE);
+    }
+
+    #[test]
+    fn a_halt_inside_a_window_does_not_pass_its_first_bucket_off_as_whole() {
+        let rig = Rig::new();
+        let end = NOON + MINUTE;
+        // Three 2m candles are four one-minute ones and one more: the window opens at 11:53,
+        // inside the 11:52 bucket. Binance has nothing for the halt from 11:54 to 11:58.
+        let first = end - 8 * MINUTE;
+        let rows = |from: i64, count: usize| {
+            let page = minute_rows(from, count);
+            page[1..page.len() - 1].to_owned()
+        };
+        rig.http.on(
+            &format!("startTime={first}&"),
+            &format!("[{},{}]", rows(first, 1), rows(NOON - 2 * MINUTE, 3)),
+        );
+        let candles = venue(&rig)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("BTCUSDT"),
+                Timeframe::parse("2m").unwrap(),
+                0,
+                end,
+                3,
+            ))
+            .expect("candles");
+        let opens: Vec<i64> = candles.iter().map(|candle| candle.open_time).collect();
+        assert_eq!(opens, [NOON - 2 * MINUTE, NOON]);
     }
 
     #[test]

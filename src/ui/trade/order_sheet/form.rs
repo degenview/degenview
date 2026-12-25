@@ -176,11 +176,11 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
     let most = if spends {
         None
     } else {
-        let at = if state.draft.uses_limit_price() {
-            parse_decimal(&state.draft.price_text).ok().flatten()
-        } else {
-            None
-        };
+        // A stop order is held to its funds at its stop, as a limit is at its limit.
+        let at = state
+            .draft
+            .fill_price_text()
+            .and_then(|text| parse_decimal(text).ok().flatten());
         backend.max_size(market, side, at).map(|most| {
             format!(
                 "≈ {} {}",
@@ -367,11 +367,10 @@ fn presets(ui: &mut egui::Ui, state: &mut SheetState, context: &FormContext) {
         }
         return;
     }
-    let price = if state.draft.uses_limit_price() {
-        parse_decimal(&state.draft.price_text).ok().flatten()
-    } else {
-        None
-    };
+    let price = state
+        .draft
+        .fill_price_text()
+        .and_then(|text| parse_decimal(text).ok().flatten());
     match backend.max_size(market, side, price) {
         Some(most) => {
             let size = floor_to_increment(most * fraction, rules.size_increment);

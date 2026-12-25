@@ -1,0 +1,282 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 7,
+    "text": {
+      "en": "Paper trading: the take profit and stop loss of a limit or stop order are placed when the order fills, also when it waits for its price first.",
+      "de": "Papierhandel: Take-Profit und Stop-Loss einer Limit- oder Stop-Order werden gesetzt, wenn die Order ausgeführt wird, auch wenn sie zuerst auf ihren Preis wartet.",
+      "es": "Trading simulado: el take profit y el stop loss de una orden límite o stop se colocan cuando la orden se ejecuta, también cuando primero espera su precio.",
+      "hi": "पेपर ट्रेडिंग: लिमिट या स्टॉप ऑर्डर का टेक प्रॉफ़िट और स्टॉप लॉस ऑर्डर भरने पर लगता है, तब भी जब ऑर्डर पहले अपनी कीमत का इंतज़ार करता है।",
+      "pl": "Handel symulowany: take profit i stop loss zlecenia z limitem lub stop są ustawiane, gdy zlecenie zostanie zrealizowane, także gdy najpierw czeka na swoją cenę.",
+      "ru": "Бумажная торговля: тейк-профит и стоп-лосс лимитного или стоп-ордера выставляются при его исполнении, в том числе когда ордер сначала ждёт своей цены.",
+      "zh-Hant": "模擬交易：限價單或停損單的停利與停損會在委託成交時掛出，即使委託先等待其價格也一樣。",
+      "zh": "模拟交易：限价单或止损单的止盈和止损会在订单成交时挂出，即使订单先等待其价格也一样。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 8,
+    "text": {
+      "en": "A Pine script created while Pine Studio is open, for example by an AI assistant, keeps its identity, so charts and assistants using it still find it.",
+      "de": "Ein Pine-Skript, das bei geöffnetem Pine Studio erstellt wird, etwa von einem KI-Assistenten, behält seine Identität, sodass Charts und Assistenten, die es verwenden, es weiterhin finden.",
+      "es": "Un script de Pine creado con Pine Studio abierto, por ejemplo por un asistente de IA, conserva su identidad, así que los gráficos y asistentes que lo usan lo siguen encontrando.",
+      "hi": "Pine Studio खुला रहते हुए बनाई गई Pine स्क्रिप्ट, जैसे किसी AI असिस्टेंट द्वारा, अपनी पहचान बनाए रखती है, इसलिए उसे इस्तेमाल करने वाले चार्ट और असिस्टेंट उसे ढूँढ पाते हैं।",
+      "pl": "Skrypt Pine utworzony przy otwartym Pine Studio, na przykład przez asystenta AI, zachowuje swoją tożsamość, więc wykresy i asystenci, którzy go używają, nadal go znajdują.",
+      "ru": "Pine-скрипт, созданный при открытом Pine Studio, например ИИ-ассистентом, сохраняет свою идентичность, поэтому графики и ассистенты, которые его используют, по-прежнему его находят.",
+      "zh-Hant": "在 Pine Studio 開啟時建立的 Pine 腳本（例如由 AI 助理建立）會保留其身分，使用它的圖表與助理仍能找到它。",
+      "zh": "在 Pine Studio 打开时创建的 Pine 脚本（例如由 AI 助手创建）会保留其身份，使用它的图表和助手仍能找到它。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Paper trading: a day order expires when its market's trading day ends instead of staying open until it fills.",
+      "de": "Papierhandel: Eine Tagesorder verfällt, wenn der Handelstag ihres Markts endet, statt offen zu bleiben, bis sie ausgeführt wird.",
+      "es": "Trading simulado: una orden del día vence cuando termina la jornada de su mercado en lugar de seguir abierta hasta ejecutarse.",
+      "hi": "पेपर ट्रेडिंग: दिन का ऑर्डर अपने बाज़ार का ट्रेडिंग दिन ख़त्म होने पर समाप्त हो जाता है, भरने तक खुला नहीं रहता।",
+      "pl": "Handel symulowany: zlecenie ważne na dzień wygasa, gdy kończy się dzień handlowy jego rynku, zamiast czekać otwarte aż do realizacji.",
+      "ru": "Бумажная торговля: дневной ордер истекает, когда заканчивается торговый день его рынка, а не остаётся открытым до исполнения.",
+      "zh-Hant": "模擬交易：當日委託會在其市場的交易日結束時到期，而不再一直掛著直到成交。",
+      "zh": "模拟交易：当日订单会在其市场的交易日结束时过期，而不再一直挂着直到成交。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Paper trading: closing a position in parts, for example by several stop losses, leaves no tiny position that cannot be closed.",
+      "de": "Papierhandel: Wird eine Position in Teilen geschlossen, etwa durch mehrere Stop-Losses, bleibt keine winzige Position zurück, die sich nicht schließen lässt.",
+      "es": "Trading simulado: cerrar una posición por partes, por ejemplo con varios stop loss, ya no deja una posición diminuta que no se puede cerrar.",
+      "hi": "पेपर ट्रेडिंग: पोज़िशन को हिस्सों में बंद करने पर, जैसे कई स्टॉप लॉस से, अब कोई छोटी-सी पोज़िशन नहीं बचती जिसे बंद न किया जा सके।",
+      "pl": "Handel symulowany: zamykanie pozycji w częściach, na przykład kilkoma stop lossami, nie zostawia małej pozycji, której nie da się zamknąć.",
+      "ru": "Бумажная торговля: закрытие позиции частями, например несколькими стоп-лоссами, больше не оставляет крошечную позицию, которую нельзя закрыть.",
+      "zh-Hant": "模擬交易：分批平倉（例如由多個停損）不再留下無法平倉的極小部位。",
+      "zh": "模拟交易：分批平仓（例如由多个止损）不再留下无法平仓的极小仓位。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 6,
+    "text": {
+      "en": "A strategy's maximum drawdown and run-up are now measured as on TradingView: from the realized equity to the lowest and highest prices reached inside bars, not from bar closes.",
+      "de": "Maximaler Drawdown und Run-up einer Strategie werden jetzt wie bei TradingView gemessen: vom realisierten Kapital bis zu den tiefsten und höchsten Kursen innerhalb der Kerzen, nicht an den Schlusskursen.",
+      "es": "La reducción máxima y el avance máximo de una estrategia se miden ahora como en TradingView: desde el capital realizado hasta los precios más bajos y más altos dentro de las barras, no desde los cierres.",
+      "hi": "स्ट्रैटेजी का अधिकतम ड्रॉडाउन और रन-अप अब TradingView की तरह मापा जाता है: बार क्लोज़ से नहीं, बल्कि वास्तविक इक्विटी से बार के भीतर पहुँची सबसे निचली और ऊँची कीमतों तक।",
+      "pl": "Maksymalne obsunięcie i wzrost strategii są teraz mierzone jak w TradingView: od zrealizowanego kapitału do najniższych i najwyższych cen osiągniętych w świecach, a nie po zamknięciach.",
+      "ru": "Максимальная просадка и рост стратегии теперь измеряются как в TradingView: от реализованного капитала до самых низких и высоких цен внутри баров, а не по закрытиям.",
+      "zh-Hant": "策略的最大回撤與最大回升現在與 TradingView 的計算方式相同：從已實現權益到 K 線內觸及的最低與最高價，而不是依收盤價。",
+      "zh": "策略的最大回撤和最大回升现在与 TradingView 的计算方式相同：从已实现权益到 K 线内触及的最低和最高价，而不是按收盘价。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "A strategy's net profit, open profit and each open trade's profit now count commissions as on TradingView, and the report's net profit percentage counts closed trades only.",
+      "de": "Nettogewinn, offener Gewinn und der Gewinn jedes offenen Trades einer Strategie rechnen Gebühren jetzt wie bei TradingView ein, und der prozentuale Nettogewinn im Bericht zählt nur geschlossene Trades.",
+      "es": "El beneficio neto, el beneficio abierto y el de cada operación abierta de una estrategia cuentan ahora las comisiones como en TradingView, y el porcentaje de beneficio neto del informe solo cuenta operaciones cerradas.",
+      "hi": "स्ट्रैटेजी का शुद्ध लाभ, खुला लाभ और हर खुले ट्रेड का लाभ अब TradingView की तरह कमीशन गिनता है, और रिपोर्ट का शुद्ध लाभ प्रतिशत केवल बंद ट्रेड गिनता है।",
+      "pl": "Zysk netto, otwarty zysk i zysk każdej otwartej transakcji strategii liczą teraz prowizje jak w TradingView, a procent zysku netto w raporcie uwzględnia tylko zamknięte transakcje.",
+      "ru": "Чистая прибыль, открытая прибыль и прибыль каждой открытой сделки стратегии теперь учитывают комиссии как в TradingView, а процент чистой прибыли в отчёте считает только закрытые сделки.",
+      "zh-Hant": "策略的淨利、未平倉損益及每筆未平倉交易的損益現在與 TradingView 一樣計入手續費，報告中的淨利百分比只計入已平倉交易。",
+      "zh": "策略的净利润、未平仓盈亏及每笔未平仓交易的盈亏现在与 TradingView 一样计入手续费，报告中的净利润百分比只计入已平仓交易。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Binance charts no longer show a partial candle as a whole one after a trading halt.",
+      "de": "Binance-Charts zeigen nach einer Handelspause keine unvollständige Kerze mehr als vollständige an.",
+      "es": "Los gráficos de Binance ya no muestran una vela parcial como completa tras una pausa de negociación.",
+      "hi": "Binance चार्ट ट्रेडिंग रुकने के बाद अधूरी कैंडल को अब पूरी कैंडल की तरह नहीं दिखाते।",
+      "pl": "Wykresy Binance nie pokazują już niepełnej świecy jako pełnej po wstrzymaniu handlu.",
+      "ru": "Графики Binance больше не показывают неполную свечу как целую после остановки торгов.",
+      "zh-Hant": "Binance 圖表在暫停交易後不再把不完整的 K 線顯示為完整的。",
+      "zh": "Binance 图表在暂停交易后不再把不完整的 K 线显示为完整的。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 7,
+    "text": {
+      "en": "Paper trading: a number typed with a comma, such as 1,5, is read as a decimal in every field of the order ticket, instead of 1,500 being taken for fifteen hundred.",
+      "de": "Papierhandel: Eine mit Komma eingegebene Zahl wie 1,5 wird in jedem Feld des Orderformulars als Dezimalzahl gelesen, statt 1,500 als tausendfünfhundert.",
+      "es": "Trading simulado: un número escrito con coma, como 1,5, se lee como decimal en todos los campos del ticket, en lugar de tomar 1,500 por mil quinientos.",
+      "hi": "पेपर ट्रेडिंग: अल्पविराम से लिखी संख्या, जैसे 1,5, अब ऑर्डर टिकट के हर फ़ील्ड में दशमलव पढ़ी जाती है, 1,500 को पंद्रह सौ नहीं माना जाता।",
+      "pl": "Handel symulowany: liczba wpisana z przecinkiem, np. 1,5, jest w każdym polu zlecenia czytana jako ułamek dziesiętny, a 1,500 nie jest brane za tysiąc pięćset.",
+      "ru": "Бумажная торговля: число с запятой, например 1,5, теперь читается как десятичное во всех полях тикета, а 1,500 не принимается за полторы тысячи.",
+      "zh-Hant": "模擬交易：以逗號輸入的數字（如 1,5）在委託單的每個欄位都會當作小數讀取，不再把 1,500 當成一千五百。",
+      "zh": "模拟交易：用逗号输入的数字（如 1,5）在订单的每个字段都按小数读取，不再把 1,500 当成一千五百。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Paper trading: the order size buttons and the maximum size count the commission and leave a position being closed free, so the largest order shown is one the account accepts.",
+      "de": "Papierhandel: Die Größenknöpfe und die Maximalgröße zählen die Gebühr mit und rechnen das Schließen einer Position nicht an, sodass die größte angezeigte Order angenommen wird.",
+      "es": "Trading simulado: los botones de tamaño y el tamaño máximo cuentan la comisión y no cobran por cerrar una posición, así que la orden más grande mostrada es una que la cuenta acepta.",
+      "hi": "पेपर ट्रेडिंग: ऑर्डर साइज़ बटन और अधिकतम साइज़ अब कमीशन गिनते हैं और पोज़िशन बंद करने को मुफ़्त मानते हैं, इसलिए दिखाया गया सबसे बड़ा ऑर्डर खाता स्वीकार करता है।",
+      "pl": "Handel symulowany: przyciski wielkości i wielkość maksymalna uwzględniają prowizję i nie liczą zamykania pozycji, więc największe pokazane zlecenie zostanie przyjęte.",
+      "ru": "Бумажная торговля: кнопки размера и максимальный размер учитывают комиссию и не требуют средств на закрытие позиции, поэтому показанный максимум счёт действительно примет.",
+      "zh-Hant": "模擬交易：委託數量按鈕與最大數量會計入手續費，平倉部分不佔資金，因此顯示的最大委託帳戶一定接受。",
+      "zh": "模拟交易：订单数量按钮和最大数量会计入手续费，平仓部分不占资金，因此显示的最大订单账户一定接受。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Paper trading: slippage no longer fills a limit order at a worse price than its limit.",
+      "de": "Papierhandel: Slippage führt eine Limit-Order nicht mehr zu einem schlechteren Preis als ihrem Limit aus.",
+      "es": "Trading simulado: el deslizamiento ya no ejecuta una orden límite a un precio peor que su límite.",
+      "hi": "पेपर ट्रेडिंग: स्लिपेज अब लिमिट ऑर्डर को उसकी लिमिट से ख़राब कीमत पर नहीं भरता।",
+      "pl": "Handel symulowany: poślizg nie realizuje już zlecenia z limitem po cenie gorszej niż limit.",
+      "ru": "Бумажная торговля: проскальзывание больше не исполняет лимитный ордер хуже его цены.",
+      "zh-Hant": "模擬交易：滑價不再讓限價單以比限價更差的價格成交。",
+      "zh": "模拟交易：滑点不再让限价单以比限价更差的价格成交。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Paper trading: a take profit or stop loss can no longer be changed to a size larger than the position it closes.",
+      "de": "Papierhandel: Take-Profit oder Stop-Loss lassen sich nicht mehr auf eine größere Menge ändern als die Position, die sie schließen.",
+      "es": "Trading simulado: un take profit o stop loss ya no puede cambiarse a un tamaño mayor que la posición que cierra.",
+      "hi": "पेपर ट्रेडिंग: टेक प्रॉफ़िट या स्टॉप लॉस को अब उस पोज़िशन से बड़े साइज़ में नहीं बदला जा सकता जिसे वह बंद करता है।",
+      "pl": "Handel symulowany: take profit ani stop loss nie da się już zmienić na wielkość większą niż zamykana pozycja.",
+      "ru": "Бумажная торговля: тейк-профит или стоп-лосс больше нельзя увеличить сверх позиции, которую он закрывает.",
+      "zh-Hant": "模擬交易：停利或停損不能再改成大於其平倉部位的數量。",
+      "zh": "模拟交易：止盈或止损不能再改成大于其平仓仓位的数量。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "When an AI assistant places a paper order, the approval now shows its take profit, its stop loss and whether it expires at the end of the day.",
+      "de": "Wenn ein KI-Assistent eine Papier-Order platziert, zeigt die Bestätigung jetzt Take-Profit, Stop-Loss und ob sie am Tagesende abläuft.",
+      "es": "Cuando un asistente de IA coloca una orden simulada, la aprobación ahora muestra su take profit, su stop loss y si vence al final del día.",
+      "hi": "जब कोई AI असिस्टेंट पेपर ऑर्डर लगाता है, तो मंज़ूरी में अब उसका टेक प्रॉफ़िट, स्टॉप लॉस और दिन के अंत में समाप्त होना दिखता है।",
+      "pl": "Gdy asystent AI składa zlecenie symulowane, prośba o zgodę pokazuje teraz take profit, stop loss i czy zlecenie wygasa z końcem dnia.",
+      "ru": "Когда ИИ-ассистент выставляет бумажный ордер, запрос подтверждения теперь показывает тейк-профит, стоп-лосс и то, что ордер истекает в конце дня.",
+      "zh-Hant": "AI 助理下模擬委託單時，確認畫面現在會顯示停利、停損，以及是否在當日結束時到期。",
+      "zh": "AI 助手下模拟订单时，确认界面现在会显示止盈、止损，以及是否在当日结束时到期。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 6,
+    "text": {
+      "en": "iCloud Sync: an item deleted while the sync database was busy is still deleted on your other Macs.",
+      "de": "iCloud-Synchronisierung: Ein Objekt, das gelöscht wurde, während die Sync-Datenbank beschäftigt war, wird trotzdem auf Ihren anderen Macs gelöscht.",
+      "es": "Sincronización con iCloud: un elemento eliminado mientras la base de sincronización estaba ocupada se elimina igualmente en tus otros Mac.",
+      "hi": "iCloud सिंक: सिंक डेटाबेस व्यस्त होने के दौरान हटाया गया आइटम आपके दूसरे Mac पर भी हटता है।",
+      "pl": "Synchronizacja iCloud: element usunięty, gdy baza synchronizacji była zajęta, i tak zostanie usunięty na innych Macach.",
+      "ru": "Синхронизация iCloud: объект, удалённый, пока база синхронизации была занята, всё равно удаляется на других ваших Mac.",
+      "zh-Hant": "iCloud 同步：在同步資料庫忙碌時刪除的項目，仍會在你的其他 Mac 上刪除。",
+      "zh": "iCloud 同步：在同步数据库忙碌时删除的项目，仍会在你的其他 Mac 上删除。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Price alerts that fired while DegenView was in the background are no longer undone when its window comes back.",
+      "de": "Preisalarme, die ausgelöst wurden, während DegenView im Hintergrund lief, werden nicht mehr rückgängig gemacht, wenn das Fenster zurückkommt.",
+      "es": "Las alertas de precio que se dispararon con DegenView en segundo plano ya no se deshacen al volver su ventana.",
+      "hi": "DegenView के बैकग्राउंड में रहते जो प्राइस अलर्ट ट्रिगर हुए, वे विंडो वापस आने पर अब रद्द नहीं होते।",
+      "pl": "Alerty cenowe, które zadziałały, gdy DegenView działał w tle, nie są już cofane po powrocie okna.",
+      "ru": "Ценовые алерты, сработавшие, пока DegenView был в фоне, больше не откатываются, когда окно возвращается.",
+      "zh-Hant": "DegenView 在背景時觸發的價格警示，在視窗回來後不再被復原。",
+      "zh": "DegenView 在后台时触发的价格提醒，在窗口回来后不再被撤销。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Pine's ta.vwap restarts at the start of a currency pair's, a future's or a foreign market's trading day, as on TradingView, instead of at UTC midnight.",
+      "de": "Pines ta.vwap beginnt wie bei TradingView zu Beginn des Handelstags eines Währungspaars, Futures oder ausländischen Markts neu, statt um Mitternacht UTC.",
+      "es": "ta.vwap de Pine se reinicia al comienzo del día de negociación de un par de divisas, un futuro o un mercado extranjero, como en TradingView, en lugar de a medianoche UTC.",
+      "hi": "Pine का ta.vwap अब TradingView की तरह करेंसी पेयर, फ़्यूचर या विदेशी बाज़ार के ट्रेडिंग दिन की शुरुआत पर फिर शुरू होता है, UTC आधी रात पर नहीं।",
+      "pl": "ta.vwap w Pine zaczyna się od nowa na początku dnia handlowego pary walutowej, kontraktu terminowego lub rynku zagranicznego, jak w TradingView, a nie o północy UTC.",
+      "ru": "ta.vwap в Pine начинается заново с началом торгового дня валютной пары, фьючерса или зарубежного рынка, как в TradingView, а не в полночь UTC.",
+      "zh-Hant": "Pine 的 ta.vwap 現在於貨幣對、期貨或外國市場的交易日開始時重新計算，與 TradingView 相同，而不是在 UTC 午夜。",
+      "zh": "Pine 的 ta.vwap 现在在货币对、期货或外国市场的交易日开始时重新计算，与 TradingView 相同，而不是在 UTC 午夜。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 6,
+    "text": {
+      "en": "Portfolio history: purchases made in another currency than the portfolio's are converted at that day's rate, so its contributions and profit are no longer mixed across currencies.",
+      "de": "Portfolioverlauf: Käufe in einer anderen Währung als der des Portfolios werden zum Kurs des Tages umgerechnet, sodass Einlagen und Gewinn nicht mehr Währungen vermischen.",
+      "es": "Historial de la cartera: las compras en otra moneda distinta a la de la cartera se convierten al tipo de ese día, así que sus aportes y beneficios ya no mezclan monedas.",
+      "hi": "पोर्टफ़ोलियो इतिहास: पोर्टफ़ोलियो से अलग मुद्रा में की गई ख़रीद उस दिन की दर से बदली जाती है, इसलिए योगदान और लाभ अब मुद्राओं को नहीं मिलाते।",
+      "pl": "Historia portfela: zakupy w innej walucie niż waluta portfela są przeliczane po kursie z tego dnia, więc wpłaty i zysk nie mieszają już walut.",
+      "ru": "История портфеля: покупки в валюте, отличной от валюты портфеля, пересчитываются по курсу того дня, и взносы и прибыль больше не смешивают валюты.",
+      "zh-Hant": "投資組合歷史：以非投資組合貨幣進行的買入會按當日匯率換算，投入資金與損益不再混用不同貨幣。",
+      "zh": "投资组合历史：以非投资组合货币进行的买入会按当日汇率换算，投入资金与盈亏不再混用不同货币。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 6,
+    "text": {
+      "en": "Portfolio: amounts in another currency are converted at the rate of their own day, no longer at a rate up to a week old.",
+      "de": "Portfolio: Beträge in einer anderen Währung werden zum Kurs ihres eigenen Tages umgerechnet, nicht mehr zu einem bis zu einer Woche alten Kurs.",
+      "es": "Cartera: los importes en otra moneda se convierten al tipo de su propio día, ya no a uno de hasta una semana de antigüedad.",
+      "hi": "पोर्टफ़ोलियो: दूसरी मुद्रा की राशियाँ अब उनके अपने दिन की दर से बदली जाती हैं, एक हफ़्ते तक पुरानी दर से नहीं।",
+      "pl": "Portfel: kwoty w innej walucie są przeliczane po kursie z ich własnego dnia, a nie po kursie sprzed nawet tygodnia.",
+      "ru": "Портфель: суммы в другой валюте пересчитываются по курсу их собственного дня, а не по курсу недельной давности.",
+      "zh-Hant": "投資組合：其他貨幣的金額會按當日匯率換算，不再使用最多一週前的匯率。",
+      "zh": "投资组合：其他货币的金额会按当日汇率换算，不再使用最多一周前的汇率。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Portfolio: a purchase entered by its total keeps that cost, also for tokens bought by the billion that cost less than a hundred-millionth each.",
+      "de": "Portfolio: Ein über den Gesamtbetrag erfasster Kauf behält diese Kosten, auch bei Token, die milliardenweise gekauft werden und weniger als ein Hundertmillionstel kosten.",
+      "es": "Cartera: una compra introducida por su total conserva ese coste, también con tokens comprados por miles de millones que cuestan menos de una cienmillonésima cada uno.",
+      "hi": "पोर्टफ़ोलियो: कुल राशि से दर्ज की गई ख़रीद अब वही लागत रखती है, अरबों में ख़रीदे गए उन टोकन के लिए भी जिनकी क़ीमत दस करोड़वें हिस्से से कम है।",
+      "pl": "Portfel: zakup wpisany przez sumę zachowuje ten koszt, także dla tokenów kupionych w miliardach, kosztujących mniej niż jedną stumilionową.",
+      "ru": "Портфель: покупка, введённая через общую сумму, сохраняет эту стоимость, даже для токенов, купленных миллиардами по цене меньше стомиллионной.",
+      "zh-Hant": "投資組合：以總額輸入的買入會保留該成本，即使是以數十億計買入、單價低於一億分之一的代幣。",
+      "zh": "投资组合：以总额输入的买入会保留该成本，即使是以数十亿计买入、单价低于一亿分之一的代币。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Portfolio history no longer counts a holding with no price on a day as a loss of its whole cost.",
+      "de": "Der Portfolioverlauf zählt eine Position ohne Preis an einem Tag nicht mehr als Verlust ihrer gesamten Kosten.",
+      "es": "El historial de la cartera ya no cuenta una posición sin precio en un día como pérdida de todo su coste.",
+      "hi": "पोर्टफ़ोलियो इतिहास अब किसी दिन बिना कीमत वाली होल्डिंग को उसकी पूरी लागत का नुकसान नहीं गिनता।",
+      "pl": "Historia portfela nie liczy już pozycji bez ceny w danym dniu jako straty całego jej kosztu.",
+      "ru": "История портфеля больше не считает позицию без цены в какой-то день убытком на всю её стоимость.",
+      "zh-Hant": "投資組合歷史不再把某日沒有價格的持倉算成全部成本的虧損。",
+      "zh": "投资组合历史不再把某日没有价格的持仓算成全部成本的亏损。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Custom data: candles stamped with their close land in the right bar when the session ends early (a stock's last half hour, a future's break), and fractional Unix times are no longer a millisecond early.",
+      "de": "Eigene Daten: Kerzen mit Schlusszeit landen in der richtigen Kerze, wenn die Sitzung früher endet (die letzte halbe Stunde einer Aktie, die Pause eines Futures), und Unix-Zeiten mit Bruchteil sind keine Millisekunde mehr zu früh.",
+      "es": "Datos propios: las velas marcadas con su cierre caen en la barra correcta cuando la sesión termina antes (la última media hora de una acción, la pausa de un futuro), y los tiempos Unix con fracción ya no llegan un milisegundo antes.",
+      "hi": "कस्टम डेटा: क्लोज़ समय वाली कैंडल अब सही बार में आती हैं जब सत्र जल्दी ख़त्म होता है (स्टॉक का आख़िरी आधा घंटा, फ़्यूचर का ब्रेक), और भिन्न वाले Unix समय अब एक मिलीसेकंड पहले नहीं आते।",
+      "pl": "Własne dane: świece oznaczone czasem zamknięcia trafiają do właściwej świecy, gdy sesja kończy się wcześniej (ostatnie pół godziny akcji, przerwa kontraktu), a ułamkowe czasy Unix nie są już o milisekundę za wcześnie.",
+      "ru": "Свои данные: свечи с временем закрытия попадают в правильный бар, когда сессия заканчивается раньше (последние полчаса акции, перерыв фьючерса), а дробное время Unix больше не сдвигается на миллисекунду раньше.",
+      "zh-Hant": "自訂資料：以收盤時間標記的 K 線在交易時段提早結束時（股票最後半小時、期貨休市）會落在正確的 K 線，帶小數的 Unix 時間也不再早一毫秒。",
+      "zh": "自定义数据：以收盘时间标记的 K 线在交易时段提前结束时（股票最后半小时、期货休市）会落在正确的 K 线，带小数的 Unix 时间也不再早一毫秒。"
+    }
+  }
+]

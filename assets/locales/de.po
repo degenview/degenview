@@ -11573,6 +11573,10 @@ msgid "PAPER order canceled"
 msgstr "PAPER-Order storniert"
 
 #: src/model/paper/note.rs
+msgid "PAPER day order expired"
+msgstr "PAPER-Tagesorder abgelaufen"
+
+#: src/model/paper/note.rs
 msgid "PAPER order modified"
 msgstr "PAPER-Order geändert"
 
@@ -21466,6 +21470,22 @@ msgstr "{side} {quantity} {market} im Konto „{account}“: {changes}"
 #: src/host/mcp/confirmation.rs
 msgid "{side} {quantity} {market} {kind} on “{account}”"
 msgstr "{side} {quantity} {market} {kind} im Konto „{account}“"
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; take profit {take_profit}, stop loss {stop_loss}"
+msgstr "{order}; Take-Profit {take_profit}, Stop-Loss {stop_loss}"
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; take profit {price}"
+msgstr "{order}; Take-Profit {price}"
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; stop loss {price}"
+msgstr "{order}; Stop-Loss {price}"
+
+#: src/host/mcp/confirmation.rs
+msgid "Simulated money. Expires when the trading day ends."
+msgstr "Simuliertes Geld. Läuft am Ende des Handelstags ab."
 
 #: src/model/paper/note.rs
 msgid "{side} {quantity} {symbol} {kind} order submitted"

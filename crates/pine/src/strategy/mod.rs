@@ -170,9 +170,11 @@ pub struct Trade {
     pub max_drawdown: f64,
 }
 
-/// The extremes of the equity curve, kept as its points arrive: the largest fall from a peak and the
-/// largest rise from a trough, each in currency and as a percentage of the peak (or trough) it is
-/// measured from. The curve starts at the initial capital.
+/// The largest fall from a peak and the largest rise from a trough, each in currency and as a
+/// percentage, kept as the equity's points arrive. Both start at the initial capital.
+///
+/// It is fed two ways: [`Self::include`] takes the points of one curve (what the risk rules are
+/// held to), [`Self::include_marked`] TradingView's drawdown and run-up.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EquityExtremes {
     peak: f64,
@@ -181,6 +183,13 @@ pub struct EquityExtremes {
     pub max_drawdown_percent: f64,
     pub max_runup: f64,
     pub max_runup_percent: f64,
+}
+
+impl Default for EquityExtremes {
+    /// A curve that has not started: nothing drawn down or run up.
+    fn default() -> Self {
+        Self::starting_at(0.0)
+    }
 }
 
 impl EquityExtremes {
@@ -198,6 +207,25 @@ impl EquityExtremes {
     /// The highest equity so far (at least the initial capital).
     pub fn peak(&self) -> f64 {
         self.peak
+    }
+
+    /// TradingView's figures, measured live: the peak and the trough are the highest and lowest
+    /// *realized* equity (initial capital and net profit), never a profit still open, and the fall
+    /// and rise from them reach every price the market got to with trades open. The run-up
+    /// percentage is of the equity it rose to, the drawdown's of the peak it fell from.
+    pub fn include_marked(&mut self, realized: f64, equity: f64) {
+        self.peak = self.peak.max(realized);
+        self.trough = self.trough.min(realized);
+        let drawdown = self.peak - equity;
+        let runup = equity - self.trough;
+        self.max_drawdown = self.max_drawdown.max(drawdown);
+        self.max_runup = self.max_runup.max(runup);
+        if self.peak > 0.0 {
+            self.max_drawdown_percent = self.max_drawdown_percent.max(drawdown / self.peak * 100.0);
+        }
+        if equity > 0.0 {
+            self.max_runup_percent = self.max_runup_percent.max(runup / equity * 100.0);
+        }
     }
 
     /// Takes the next point of the curve into account.
@@ -227,6 +255,8 @@ pub struct StrategyReport {
     pub equity: Vec<f64>,
     /// Unrealized P&L of the open position at the last bar, net of entry commissions.
     pub open_profit: f64,
+    /// TradingView's drawdown and run-up (see [`EquityExtremes::include_marked`]).
+    pub intrabar: EquityExtremes,
     /// The chart the strategy ran on. On a price-based chart its orders filled at that chart's
     /// constructed prices, which are not prices anyone traded at.
     pub chart: degenview_bars::ChartKind,
@@ -289,6 +319,17 @@ impl StrategyReport {
             .unwrap_or(self.settings.initial_capital)
     }
 
+    /// The closed trades' net profit as a fraction of the initial capital: TradingView's net
+    /// profit percentage, which leaves the open position out as its net profit does.
+    pub fn net_profit_fraction(&self) -> f64 {
+        if self.settings.initial_capital > 0.0 {
+            self.net_profit() / self.settings.initial_capital
+        } else {
+            0.0
+        }
+    }
+
+    /// The change of the equity, open position included, as a fraction of the initial capital.
     pub fn return_fraction(&self) -> f64 {
         if self.settings.initial_capital > 0.0 {
             (self.final_equity() - self.settings.initial_capital) / self.settings.initial_capital
@@ -297,17 +338,11 @@ impl StrategyReport {
         }
     }
 
-    /// Largest peak-to-trough fall of the equity curve, in currency and as a fraction of the peak.
+    /// TradingView's maximum drawdown, in currency and as a fraction of the peak it fell from.
     pub fn max_drawdown(&self) -> (f64, f64) {
-        let mut peak = self.settings.initial_capital;
-        let mut worst = (0.0, 0.0);
-        for &value in &self.equity {
-            peak = peak.max(value);
-            let drop = peak - value;
-            if drop > worst.0 {
-                worst = (drop, if peak > 0.0 { drop / peak } else { 0.0 });
-            }
-        }
-        worst
+        (
+            self.intrabar.max_drawdown,
+            self.intrabar.max_drawdown_percent / 100.0,
+        )
     }
 }

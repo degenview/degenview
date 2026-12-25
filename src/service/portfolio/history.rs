@@ -17,7 +17,7 @@ use crate::model::portfolio::{
 use crate::service::keychain::key_standing;
 use crate::service::notify::Notify;
 use crate::service::portfolio::daily::{Daily, daily_candles};
-use crate::service::portfolio::quotes::PortfolioFxRates;
+use crate::service::portfolio::quotes::{PortfolioFxRates, transactions_in};
 use degenview_market_core::Kline;
 use degenview_market_core::lock::lock;
 use degenview_market_core::{DataSource, Timeframe};
@@ -229,6 +229,24 @@ fn rebuild(
     if holdings(transactions, &own_ids, None, &HashMap::new(), 0).is_err() {
         return nothing;
     }
+    // The candles are valued in the portfolio's currency, so the cost and the contributions they
+    // are set against are too: a transaction priced in another currency at its own day's rate,
+    // as the live valuation counts it. Without that rate no day can be valued: its assets are
+    // unpriced for a reason that may pass, rather than euros added to dollars.
+    let converted = transactions_in(transactions, base, fx).ok();
+    let unconvertible: BTreeSet<String> = if converted.is_some() {
+        BTreeSet::new()
+    } else {
+        transactions
+            .iter()
+            .filter(|tx| {
+                (tx.price.is_some() && tx.price_currency != base)
+                    || (tx.fee != 0.0 && tx.fee_currency != base)
+            })
+            .map(|tx| tx.asset.key.clone())
+            .collect()
+    };
+    let transactions = converted.as_deref().unwrap_or(transactions);
     let Ok(held_at_start) = holdings(transactions, &own_ids, Some(from), &HashMap::new(), 0) else {
         return nothing;
     };
@@ -299,6 +317,9 @@ fn rebuild(
         }
         bars.insert(asset.key.clone(), daily.bars);
     }
+    for key in &unconvertible {
+        gaps.entry(key.clone()).or_insert(HistoryGap::Unreachable);
+    }
     let priced: BTreeSet<String> = bars.keys().cloned().collect();
     let waiting_for_keys = assets
         .iter()
@@ -310,17 +331,18 @@ fn rebuild(
         .collect();
     // Nothing of what the stretch holds could be priced: the stored points stay, and the gaps are
     // all there is to say. With nothing held in it, the value really is zero.
-    let snapshots = (assets.is_empty() || !bars.is_empty()).then(|| {
-        build_snapshots(
-            portfolio_id,
-            transactions,
-            &assets,
-            &bars,
-            from,
-            now_ms,
-            zone,
-        )
-    });
+    let snapshots =
+        ((assets.is_empty() || !bars.is_empty()) && unconvertible.is_empty()).then(|| {
+            build_snapshots(
+                portfolio_id,
+                transactions,
+                &assets,
+                &bars,
+                from,
+                now_ms,
+                zone,
+            )
+        });
     HistoryResult {
         portfolio_id,
         history: Some(RebuiltHistory {
@@ -830,6 +852,45 @@ mod tests {
         // look-back) rather than inventing a price.
         assert!((at(6).value - 90.0).abs() < 1e-9);
         assert!(at(6).is_complete);
+    }
+
+    #[test]
+    fn a_purchase_in_another_currency_is_counted_in_the_portfolios() {
+        let btc = asset("btc", PortfolioCurrency::Usd);
+        // Bought for 100 dollars, 90 euros that day, and worth 90 euros since.
+        let result = run(
+            PortfolioCurrency::Eur,
+            &[buy(1, btc, 2 * DAY_MS)],
+            2 * DAY_MS,
+            10 * DAY_MS,
+            &Fx { no_rate_on: None },
+            &|_, _, _| whole(0, 10),
+        );
+        let points = result.history.unwrap().snapshots.unwrap();
+        let held = points.iter().find(|p| p.timestamp == 4 * DAY_MS).unwrap();
+        assert!((held.net_contributions - 90.0).abs() < 1e-9, "{held:?}");
+        assert!(held.unrealized_pnl.abs() < 1e-9, "{held:?}");
+    }
+
+    #[test]
+    fn a_purchase_with_no_rate_for_its_day_leaves_the_history_unvalued() {
+        let btc = asset("btc", PortfolioCurrency::Usd);
+        let result = run(
+            PortfolioCurrency::Eur,
+            &[buy(1, btc, 2 * DAY_MS)],
+            2 * DAY_MS,
+            10 * DAY_MS,
+            &Fx {
+                no_rate_on: Some(2 * DAY_MS),
+            },
+            &|_, _, _| whole(0, 10),
+        );
+        let rebuilt = result.history.unwrap();
+        assert_eq!(rebuilt.snapshots, None);
+        assert_eq!(
+            rebuilt.gaps,
+            BTreeMap::from([("btc".to_owned(), Unreachable)])
+        );
     }
 
     /// No exchange rate for any day.

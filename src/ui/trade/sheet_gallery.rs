@@ -284,6 +284,29 @@ fn a_paper_order_is_typed_checked_and_placed_by_the_button() {
 }
 
 #[test]
+fn the_full_size_of_a_stop_order_is_what_the_funds_buy_at_its_stop() {
+    let _restore = theme::RestoreDefaultTheme;
+    let rig = rig();
+    rig.enable_paper();
+    let venue = Some(TradingVenue::Paper);
+    let mut screen = Screen::new(Vec2::new(340.0, 900.0));
+    let mut state = SheetState::default();
+    state.start(Side::Buy, Some(OrderClass::Stop), None);
+    state.draft.stop_text = "200000".to_owned();
+    state.mark_prefilled_for_test();
+    rig.frames(&mut screen, &mut state, venue, 3);
+    let full = screen
+        .ctx
+        .read_response(egui::Id::unique(("trade-percent", 100_u32)))
+        .expect("the 100% pill was drawn");
+    rig.press(&mut screen, &mut state, venue, full.rect.center());
+    rig.frames(&mut screen, &mut state, venue, 2);
+    // 100,000 of funds at a stop of 200,000 is just under half a coin, fees taken off.
+    let size: f64 = state.draft.size_text.parse().expect("a size was filled in");
+    assert!(size > 0.49 && size <= 0.5, "{size}");
+}
+
+#[test]
 fn an_order_the_account_cannot_afford_cannot_be_sent() {
     let _restore = theme::RestoreDefaultTheme;
     let rig = rig();

@@ -518,6 +518,9 @@ pub struct Broker {
     pub orders: Vec<Order>,
     equity_curve: Log<f64>,
     extremes: super::EquityExtremes,
+    /// What `strategy.max_drawdown` and `max_runup` read, fed wherever the price reaches and
+    /// wherever a fill changes the net profit.
+    marked: super::EquityExtremes,
     last_close: f64,
     /// The close of the bar being run: what an order placed on it is sized and checked against.
     mark: f64,
@@ -550,6 +553,7 @@ impl Broker {
             orders: Vec::new(),
             equity_curve: Log::default(),
             extremes,
+            marked: extremes,
             last_close: 0.0,
             mark: 0.0,
             mintick: 0.0,
@@ -640,9 +644,22 @@ impl Broker {
             .sum()
     }
 
+    /// `strategy.netprofit`: the closed trades' profit, less the commission already paid to open
+    /// the open ones, as TradingView counts it.
+    pub fn net_profit_paid(&self) -> f64 {
+        self.net_profit - self.open_entry_commission()
+    }
+
+    /// `strategy.equity`: the initial capital, the net profit and the (gross) open profit.
     pub fn equity(&self, price: f64) -> f64 {
-        self.settings.initial_capital + self.net_profit + self.open_profit(price)
-            - self.open_entry_commission()
+        self.settings.initial_capital + self.net_profit_paid() + self.open_profit(price)
+    }
+
+    /// Takes the market reaching `price`, with the trades now open, into the drawdown and run-up.
+    fn mark_equity(&mut self, price: f64) {
+        let realized = self.settings.initial_capital + self.net_profit_paid();
+        self.marked
+            .include_marked(realized, realized + self.open_profit(price));
     }
 
     pub fn record_equity(&mut self, close: f64) {
@@ -651,13 +668,14 @@ impl Broker {
         let equity = self.equity(close);
         self.equity_curve.push(equity);
         self.extremes.include(equity);
+        self.mark_equity(close);
     }
 
-    /// The equity curve's extremes up to the bar being run, whose equity at `price` is not recorded
-    /// until the bar ends.
+    /// The drawdown and run-up up to the bar being run, at `price`.
     pub fn equity_extremes(&self, price: f64) -> super::EquityExtremes {
-        let mut extremes = self.extremes;
-        extremes.include(self.equity(price));
+        let realized = self.settings.initial_capital + self.net_profit_paid();
+        let mut extremes = self.marked;
+        extremes.include_marked(realized, realized + self.open_profit(price));
         extremes
     }
 
@@ -668,6 +686,7 @@ impl Broker {
             open_trades: self.open_trades.clone(),
             equity: self.equity_curve.to_vec(),
             open_profit: self.open_profit(self.last_close) - self.open_entry_commission(),
+            intrabar: self.marked,
             chart: degenview_bars::ChartKind::Standard,
         }
     }
@@ -1289,6 +1308,7 @@ impl Broker {
             trade.highest_price = trade.highest_price.max(price);
             trade.lowest_price = trade.lowest_price.min(price);
         }
+        self.mark_equity(price);
     }
 
     /// Fills what `bar` reaches. `time` is the bar's `time`, which a fill on it is dated at.
@@ -1704,6 +1724,12 @@ impl Broker {
         }
     }
 
+    /// What one order closing everything open would charge the `quantity` of it.
+    pub fn closing_commission(&self, quantity: f64, price: f64) -> f64 {
+        let open = self.open_trades.iter().map(|trade| trade.quantity).sum();
+        self.commission(quantity, price, open)
+    }
+
     // MARK: Orders that open
 
     fn execute_entry(
@@ -1845,6 +1871,7 @@ impl Broker {
             entry_price: price,
             entry_commission: self.commission(quantity, price, traded),
         });
+        self.mark_equity(price);
     }
 
     /// When an order of an OCA group fills `filled` contracts at `price`: the group's other pending
@@ -2031,6 +2058,7 @@ impl Broker {
             }
         }
         self.spend(closing, spent);
+        self.mark_equity(price);
         spent > 0.0
     }
 
@@ -2539,6 +2567,17 @@ mod tests {
             .iter()
             .map(|order| (order.kind, order.id.as_str()))
             .collect()
+    }
+
+    #[test]
+    fn the_report_s_drawdown_is_the_one_the_script_reads() {
+        let mut broker = Broker::new(settings());
+        broker.place(order(OrderKind::Entry, "L", true, Some(10.0)));
+        step(&mut broker, bar(100.0, 100.0, 100.0, 100.0), 0);
+        step(&mut broker, bar(100.0, 101.0, 80.0, 99.0), 1);
+        // 200 down at 80 on the way; the close alone shows 10.
+        assert_eq!(broker.report().max_drawdown().0, 200.0);
+        assert_eq!(broker.equity_extremes(99.0).max_drawdown, 200.0);
     }
 
     #[test]

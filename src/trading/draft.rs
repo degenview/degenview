@@ -106,6 +106,18 @@ impl TradeDraft {
         matches!(self.class, OrderClass::Stop | OrderClass::StopLimit)
     }
 
+    /// The text of the price the order fills at, as far as it says: its limit, else its stop.
+    /// None for a market order, which fills at the market.
+    pub fn fill_price_text(&self) -> Option<&str> {
+        if self.uses_limit_price() {
+            Some(&self.price_text)
+        } else if self.uses_stop_price() {
+            Some(&self.stop_text)
+        } else {
+            None
+        }
+    }
+
     /// Puts back what a venue cannot do, so a choice made for one venue never travels to another
     /// that has no such control: an order type it lacks, a time in force it lacks, a flag it lacks.
     pub fn fit_to(&mut self, caps: &TicketCaps) {

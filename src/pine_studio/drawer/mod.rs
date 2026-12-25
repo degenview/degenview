@@ -657,7 +657,7 @@ pub(super) fn report(ui: &mut Ui, visual: Option<&VisualOutput>, coverage: Optio
                 let text = format!(
                     "{}  {}",
                     PineReportFormat::signed_money(net),
-                    PineReportFormat::percent(report.return_fraction(), true)
+                    PineReportFormat::percent(report.net_profit_fraction(), true)
                 );
                 (tint, Some((text, tint)))
             }

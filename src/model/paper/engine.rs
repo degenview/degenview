@@ -215,6 +215,8 @@ impl PaperTradingEngine {
             rejection_reason: None,
             created_at: timestamp,
             updated_at: timestamp,
+            take_profit: request.take_profit,
+            stop_loss: request.stop_loss,
         };
         self.snapshot.orders.push(order.clone());
         self.event(
@@ -235,13 +237,7 @@ impl PaperTradingEngine {
             },
         );
 
-        match self.try_accept(
-            &mut order,
-            &account,
-            timestamp,
-            request.take_profit,
-            request.stop_loss,
-        ) {
+        match self.try_accept(&mut order, &account, timestamp) {
             Ok(()) => Ok(id),
             Err(error) => {
                 order.status = PaperOrderStatus::Rejected;
@@ -266,8 +262,6 @@ impl PaperTradingEngine {
         order: &mut PaperOrder,
         account: &PaperAccount,
         timestamp: i64,
-        take_profit: Option<f64>,
-        stop_loss: Option<f64>,
     ) -> Result<(), PaperTradingError> {
         let (margin, needed) = self.funds_needed(order, account)?;
         let available = self.available_excluding(account.id, order.id);
@@ -287,7 +281,7 @@ impl PaperTradingEngine {
             "PAPER order accepted".to_owned(),
             PaperNote::OrderAccepted,
         );
-        self.evaluate(order.id, Some((take_profit, stop_loss)))
+        self.evaluate(order.id)
     }
 
     pub fn cancel(&mut self, order_id: u64) -> Result<(), PaperTradingError> {
@@ -335,6 +329,14 @@ impl PaperTradingEngine {
         if !order.status.is_working() {
             return Err(PaperTradingError::InvalidTransition);
         }
+        // No quote since its day ended: changed now, it could fill on the last one from before.
+        let now = now_ms();
+        if order.time_in_force == PaperTimeInForce::Day
+            && now >= order.instrument.day_order_end(order.created_at)
+        {
+            self.expire_day_orders(&order.instrument.key, now, &HashSet::new());
+            return Err(PaperTradingError::InvalidTransition);
+        }
         if let Some(quantity) = changes.quantity {
             if quantity < order.filled_quantity || quantity <= 0.0 {
                 return Err(PaperTradingError::InvalidQuantity(
@@ -342,6 +344,20 @@ impl PaperTradingEngine {
                 ));
             }
             validate_step(quantity, order.instrument.quantity_increment, false)?;
+            // A protective order is checked for funds as one that only closes, so it may not be
+            // made larger than the position it closes: the rest would open the other way with no
+            // check at all.
+            if order.role != PaperOrderRole::Entry
+                && order
+                    .instrument
+                    .snap_quantity(quantity - order.filled_quantity)
+                    > self.closable_quantity(&order)
+            {
+                return Err(PaperTradingError::InvalidQuantity(
+                    "A take profit or stop loss cannot be larger than the position it closes."
+                        .to_owned(),
+                ));
+            }
             order.original_quantity = quantity;
         }
         if let Some(price) = changes.limit_price {
@@ -372,7 +388,7 @@ impl PaperTradingEngine {
             "PAPER order modified".to_owned(),
             PaperNote::OrderModified,
         );
-        match self.evaluate(order.id, None) {
+        match self.evaluate(order.id) {
             Err(error @ PaperTradingError::InsufficientFunds { .. }) => {
                 self.reject_working(order.id, &error);
                 Err(error)
@@ -401,6 +417,7 @@ impl PaperTradingEngine {
             return Ok(());
         }
         let key = quote.instrument_key.clone();
+        self.expire_day_orders(&key, quote.timestamp, skip);
         self.snapshot.quotes.insert(key.clone(), quote);
         let ids: Vec<u64> = {
             let mut working: Vec<&PaperOrder> = self
@@ -419,7 +436,7 @@ impl PaperTradingEngine {
         // One order's failure must not leave the rest of the quote's orders unevaluated.
         let mut first_error = None;
         for id in ids {
-            match self.evaluate(id, None) {
+            match self.evaluate(id) {
                 Ok(()) => {}
                 Err(error @ PaperTradingError::InsufficientFunds { .. }) => {
                     // Reserved at a better price than it filled at (a gap through a stop, slippage,
@@ -432,6 +449,53 @@ impl PaperTradingEngine {
             }
         }
         first_error.map_or(Ok(()), Err)
+    }
+
+    /// How much of its position `order` can close: the position's size when the order is on the
+    /// other side of it, else nothing.
+    fn closable_quantity(&self, order: &PaperOrder) -> f64 {
+        let signed = self
+            .snapshot
+            .positions
+            .iter()
+            .find(|position| {
+                position.account_id == order.account_id
+                    && position.instrument.key == order.instrument.key
+            })
+            .map_or(0.0, |position| position.signed_quantity);
+        let reduces = (signed > 0.0 && order.side == PaperOrderSide::Sell)
+            || (signed < 0.0 && order.side == PaperOrderSide::Buy);
+        if reduces { signed.abs() } else { 0.0 }
+    }
+
+    /// Ends the day orders on `key` whose trading day is over at `now`, before the quote that
+    /// comes after it can fill them.
+    fn expire_day_orders(&mut self, key: &str, now: i64, skip: &HashSet<u64>) {
+        let expired: Vec<PaperOrder> = self
+            .snapshot
+            .orders
+            .iter()
+            .filter(|order| {
+                order.instrument.key == key
+                    && order.status.is_working()
+                    && order.time_in_force == PaperTimeInForce::Day
+                    && !skip.contains(&order.account_id)
+                    && now >= order.instrument.day_order_end(order.created_at)
+            })
+            .cloned()
+            .collect();
+        for mut order in expired {
+            order.status = PaperOrderStatus::Expired;
+            order.reserved_margin = 0.0;
+            order.updated_at = now;
+            self.replace(order.clone());
+            self.event(
+                order,
+                PaperOrderEventKind::Expired,
+                "PAPER day order expired".to_owned(),
+                PaperNote::OrderExpired,
+            );
+        }
     }
 
     /// Ends a working order that can no longer be afforded, with an audit row.
@@ -637,11 +701,7 @@ impl PaperTradingEngine {
 
     // MARK: Execution
 
-    fn evaluate(
-        &mut self,
-        order_id: u64,
-        bracket: Option<(Option<f64>, Option<f64>)>,
-    ) -> Result<(), PaperTradingError> {
+    fn evaluate(&mut self, order_id: u64) -> Result<(), PaperTradingError> {
         let Some(mut order) = self
             .snapshot
             .orders
@@ -721,9 +781,22 @@ impl PaperTradingEngine {
                 -1.0
             };
             price += direction * ticks * order.instrument.tick_size;
+            // A limit is never filled worse than its price, whatever the slippage.
+            if let Some(limit) = order.limit_price.filter(|_| {
+                matches!(
+                    order.kind,
+                    PaperOrderType::Limit | PaperOrderType::StopLimit
+                )
+            }) {
+                price = if order.side == PaperOrderSide::Buy {
+                    price.min(limit)
+                } else {
+                    price.max(limit)
+                };
+            }
         }
         let quantity = order.remaining_quantity();
-        self.fill(&mut order, quantity, price, source, bracket)
+        self.fill(&mut order, quantity, price, source)
     }
 
     fn fill(
@@ -732,7 +805,6 @@ impl PaperTradingEngine {
         quantity: f64,
         price: f64,
         source: PaperFillPriceSource,
-        bracket: Option<(Option<f64>, Option<f64>)>,
     ) -> Result<(), PaperTradingError> {
         if quantity <= 0.0 || !order.status.is_working() {
             return Ok(());
@@ -814,9 +886,8 @@ impl PaperTradingEngine {
         if order.status == PaperOrderStatus::Filled {
             let group = order.oco_group_id;
             self.cancel_oco_counterpart(order.id, group);
-            if order.role == PaperOrderRole::Entry
-                && let Some((take_profit, stop_loss)) = bracket
-            {
+            if order.role == PaperOrderRole::Entry {
+                let (take_profit, stop_loss) = (order.take_profit, order.stop_loss);
                 self.create_bracket_children(order, take_profit, stop_loss);
             }
         }
@@ -855,7 +926,7 @@ impl PaperTradingEngine {
             position.average_entry_price = (position.average_entry_price * old_signed.abs()
                 + fill.price * delta.abs())
                 / total;
-            position.signed_quantity += delta;
+            position.signed_quantity = position.instrument.snap_quantity(old_signed + delta);
             position.commissions += fill.commission;
             position.updated_at = fill.timestamp;
             self.snapshot.positions[index] = position;
@@ -903,7 +974,7 @@ impl PaperTradingEngine {
 
         position.realized_gross_pnl += gross;
         position.commissions -= allocated_entry_commission;
-        position.signed_quantity += delta;
+        position.signed_quantity = position.instrument.snap_quantity(old_signed + delta);
         position.updated_at = fill.timestamp;
         if position.signed_quantity == 0.0 {
             self.snapshot.positions.remove(index);
@@ -1005,6 +1076,8 @@ impl PaperTradingEngine {
             rejection_reason: None,
             created_at: now_ms(),
             updated_at: now_ms(),
+            take_profit: None,
+            stop_loss: None,
         };
         self.snapshot.orders.push(child.clone());
         self.event(
@@ -1252,7 +1325,10 @@ impl PaperTradingEngine {
             return Ok((0.0, 0.0));
         }
         let price = self.reference_price(order)?;
-        let increase = (order.remaining_quantity() - self.reducible_quantity(order)).max(0.0);
+        let increase = order
+            .instrument
+            .snap_quantity(order.remaining_quantity() - self.reducible_quantity(order))
+            .max(0.0);
         let margin = increase * price * order.instrument.contract_multiplier
             / Self::leverage(account, &order.instrument);
         if increase == 0.0 {
@@ -1303,7 +1379,10 @@ impl PaperTradingEngine {
             .map_or(0.0, |position| position.signed_quantity);
         let reduces = (signed > 0.0 && order.side == PaperOrderSide::Sell)
             || (signed < 0.0 && order.side == PaperOrderSide::Buy);
-        let increase = (quantity - if reduces { signed.abs() } else { 0.0 }).max(0.0);
+        let increase = order
+            .instrument
+            .snap_quantity(quantity - if reduces { signed.abs() } else { 0.0 })
+            .max(0.0);
         if increase == 0.0 {
             return Ok(());
         }
@@ -1968,6 +2047,211 @@ mod tests {
             })
             .count();
         assert_eq!(canceled, 2, "both exits are audited");
+    }
+
+    #[test]
+    fn a_stop_loss_cannot_be_grown_past_the_position_it_closes() {
+        let (mut engine, account) = engine_with_account();
+        engine.process(quote("Binance:BTCUSDT", 100.0)).unwrap();
+        engine.submit(bracketed_buy(account, 1.0)).unwrap();
+        let stop = working_protection(&engine)
+            .into_iter()
+            .find(|order| order.role == PaperOrderRole::StopLoss)
+            .unwrap()
+            .id;
+        let grow = |quantity| PaperOrderChanges {
+            quantity: Some(quantity),
+            ..PaperOrderChanges::default()
+        };
+        assert!(matches!(
+            engine.modify(stop, grow(10.0)),
+            Err(PaperTradingError::InvalidQuantity(_))
+        ));
+        assert_eq!(find(&engine, stop).original_quantity, 1.0);
+        engine.modify(stop, grow(0.5)).unwrap();
+        assert_eq!(find(&engine, stop).original_quantity, 0.5);
+    }
+
+    #[test]
+    fn slippage_never_fills_a_limit_worse_than_its_price() {
+        let (mut engine, account) = small_engine(
+            100_000.0,
+            PaperAccountSettings {
+                slippage_ticks: 2.0,
+                ..PaperAccountSettings::default()
+            },
+        );
+        engine.process(quote("Binance:BTCUSDT", 110.0)).unwrap();
+        engine
+            .submit(request(account, PaperOrderType::Limit, 1.0))
+            .unwrap();
+        // The ask reaches the limit exactly.
+        engine.process(quote("Binance:BTCUSDT", 99.5)).unwrap();
+        assert_eq!(engine.snapshot().fills[0].price, 100.0);
+    }
+
+    #[test]
+    fn fills_that_add_up_to_nothing_leave_no_position_behind() {
+        let (mut engine, account) = engine_with_account();
+        engine.process(quote("Binance:BTCUSDT", 100.0)).unwrap();
+        engine
+            .submit(request(account, PaperOrderType::Market, 0.3))
+            .unwrap();
+        for _ in 0..3 {
+            engine
+                .submit(PaperOrderRequest {
+                    side: PaperOrderSide::Sell,
+                    ..request(account, PaperOrderType::Market, 0.1)
+                })
+                .unwrap();
+        }
+        // 0.3 - 0.1 - 0.1 - 0.1 is not 0 in binary floating point: the last sell closes, it
+        // does not reverse into a short of 1e-17.
+        assert!(engine.snapshot().positions.is_empty());
+        assert_eq!(engine.snapshot().closed_trades.len(), 3);
+    }
+
+    #[test]
+    fn quantities_added_up_are_held_on_the_markets_size_steps() {
+        let (mut engine, account) = engine_with_account();
+        engine.process(quote("Binance:BTCUSDT", 100.0)).unwrap();
+        for quantity in [0.1, 0.2] {
+            engine
+                .submit(request(account, PaperOrderType::Market, quantity))
+                .unwrap();
+        }
+        // 0.1 + 0.2 is not 0.3 in binary floating point.
+        assert_eq!(engine.snapshot().positions[0].signed_quantity, 0.3);
+    }
+
+    #[test]
+    fn an_order_that_closes_what_is_left_needs_no_funds() {
+        let (mut engine, account) = engine_with_account();
+        engine.process(quote("Binance:BTCUSDT", 100.0)).unwrap();
+        engine
+            .submit(request(account, PaperOrderType::Market, 0.3))
+            .unwrap();
+        let sell = |quantity, price| PaperOrderRequest {
+            side: PaperOrderSide::Sell,
+            limit_price: Some(price),
+            ..request(account, PaperOrderType::Limit, quantity)
+        };
+        engine.submit(sell(0.1, 500.0)).unwrap();
+        // Deep under water, so that any margin at all would be refused.
+        engine.process(quote("Binance:BTCUSDT", 100.0)).unwrap();
+        engine.snapshot.accounts[0].cash_balance = 0.0;
+        // 0.3 - 0.1 is a hair under the 0.2 left to close.
+        let id = engine.submit(sell(0.2, 600.0)).unwrap();
+        assert_eq!(find(&engine, id).reserved_margin, 0.0);
+    }
+
+    #[test]
+    fn stops_that_close_three_entries_leave_the_market_flat() {
+        let (mut engine, account) = engine_with_account();
+        engine.process(quote("Binance:BTCUSDT", 100.0)).unwrap();
+        for _ in 0..3 {
+            engine.submit(bracketed_buy(account, 0.1)).unwrap();
+        }
+        engine.process(quote("Binance:BTCUSDT", 40.0)).unwrap();
+        assert!(engine.snapshot().positions.is_empty());
+        assert!(working_protection(&engine).is_empty());
+    }
+
+    #[test]
+    fn a_day_order_expires_when_its_day_ends_and_never_fills() {
+        let (mut engine, account) = engine_with_account();
+        engine.process(quote("Binance:BTCUSDT", 110.0)).unwrap();
+        let id = engine
+            .submit(PaperOrderRequest {
+                time_in_force: PaperTimeInForce::Day,
+                ..request(account, PaperOrderType::Limit, 1.0)
+            })
+            .unwrap();
+        let created_at = find(&engine, id).created_at;
+        let end = find(&engine, id).instrument.day_order_end(created_at);
+
+        engine
+            .process(PaperQuote {
+                timestamp: end,
+                ..quote("Binance:BTCUSDT", 99.0)
+            })
+            .unwrap();
+        assert_eq!(find(&engine, id).status, PaperOrderStatus::Expired);
+        assert_eq!(find(&engine, id).reserved_margin, 0.0);
+        assert!(engine.snapshot().positions.is_empty());
+        assert!(
+            engine
+                .snapshot()
+                .order_events
+                .iter()
+                .any(|event| event.order_id == id && event.kind == PaperOrderEventKind::Expired)
+        );
+    }
+
+    #[test]
+    fn a_day_order_whose_day_is_over_cannot_be_changed_into_a_fill() {
+        let (mut engine, account) = engine_with_account();
+        engine.process(quote("Binance:BTCUSDT", 110.0)).unwrap();
+        let id = engine
+            .submit(PaperOrderRequest {
+                time_in_force: PaperTimeInForce::Day,
+                ..request(account, PaperOrderType::Limit, 1.0)
+            })
+            .unwrap();
+        // Placed two days ago, and no quote since.
+        engine
+            .snapshot
+            .orders
+            .iter_mut()
+            .find(|order| order.id == id)
+            .unwrap()
+            .created_at -= 2 * 86_400_000;
+        let through_the_market = PaperOrderChanges {
+            limit_price: Some(120.0),
+            ..PaperOrderChanges::default()
+        };
+        assert_eq!(
+            engine.modify(id, through_the_market),
+            Err(PaperTradingError::InvalidTransition)
+        );
+        assert_eq!(find(&engine, id).status, PaperOrderStatus::Expired);
+        assert!(engine.snapshot().positions.is_empty());
+    }
+
+    #[test]
+    fn an_entry_that_waits_for_its_price_arms_its_bracket_when_it_fills() {
+        let (mut engine, account) = engine_with_account();
+        engine.process(quote("Binance:BTCUSDT", 110.0)).unwrap();
+        engine
+            .submit(PaperOrderRequest {
+                take_profit: Some(120.0),
+                stop_loss: Some(90.0),
+                ..request(account, PaperOrderType::Limit, 1.0)
+            })
+            .unwrap();
+        assert!(working_protection(&engine).is_empty());
+
+        engine.process(quote("Binance:BTCUSDT", 99.0)).unwrap();
+        assert_eq!(engine.snapshot().positions[0].signed_quantity, 1.0);
+        let protection: Vec<(PaperOrderRole, Option<f64>, Option<f64>, f64)> =
+            working_protection(&engine)
+                .iter()
+                .map(|order| {
+                    (
+                        order.role,
+                        order.limit_price,
+                        order.stop_price,
+                        order.original_quantity,
+                    )
+                })
+                .collect();
+        assert_eq!(
+            protection,
+            [
+                (PaperOrderRole::TakeProfit, Some(120.0), None, 1.0),
+                (PaperOrderRole::StopLoss, None, Some(90.0), 1.0),
+            ]
+        );
     }
 
     #[test]

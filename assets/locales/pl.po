@@ -13756,6 +13756,10 @@ msgid "PAPER order canceled"
 msgstr "Zlecenie symulowane anulowane"
 
 #: src/model/paper/note.rs
+msgid "PAPER day order expired"
+msgstr "Zlecenie symulowane ważne na dzień wygasło"
+
+#: src/model/paper/note.rs
 msgid ""
 "PAPER order for {symbol} canceled: it is priced in {quote}, which a "
 "{currency} account cannot book"
@@ -25889,6 +25893,22 @@ msgstr "{side} {quantity} {market} na „{account}”: {changes}"
 #: src/host/mcp/confirmation.rs
 msgid "{side} {quantity} {market} {kind} on “{account}”"
 msgstr "{side} {quantity} {market} {kind} na „{account}”"
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; take profit {take_profit}, stop loss {stop_loss}"
+msgstr "{order}; take profit {take_profit}, stop loss {stop_loss}"
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; take profit {price}"
+msgstr "{order}; take profit {price}"
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; stop loss {price}"
+msgstr "{order}; stop loss {price}"
+
+#: src/host/mcp/confirmation.rs
+msgid "Simulated money. Expires when the trading day ends."
+msgstr "Symulowane pieniądze. Wygasa z końcem dnia handlowego."
 
 #: src/model/paper/note.rs
 msgid "{side} {quantity} {symbol} {kind} order submitted"

@@ -17,7 +17,9 @@ use crate::host::alert::AlertHost;
 use crate::host::alert::activity::AlertActivity;
 use crate::host::alert::runtime::{AlertRuntimeRunner, GuiRuntimeDecision};
 
-use crate::model::alert::{AlertCurrency, AlertRuntimeOwner, AlertServiceState, AlertState};
+use crate::model::alert::{
+    AlertCurrency, AlertRuntimeOwner, AlertServiceState, AlertState, AlertTriggerEvent,
+};
 
 use crate::service::alert::background_service::BackgroundAlertService;
 use crate::service::alert::macos_notifications::Notifier;
@@ -29,7 +31,7 @@ use crate::ui::alert::banner::{self, SharedAlertBanner};
 use degenview_market_core::lock::lock;
 use eframe::egui;
 use fx::AlertFxFeed;
-use registration::{AlertRegistration, AlertRuntimeControl};
+use registration::{AlertRegistration, AlertRuntimeControl, RuntimeTurn};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use window::{AlertsWindow, AlertsWindowEnv};
@@ -45,6 +47,9 @@ pub(super) struct AlertCoordinator {
     banner: SharedAlertBanner,
     script_cursor: Option<(i64, i64)>,
     last_script_poll: i64,
+    /// Whether this window ran the alerts on its last turn. Until it does, the agent does, and
+    /// what the agent saved last must be read before this window runs and saves the alerts.
+    runs_alerts: bool,
     /// Keeps the system from napping this app while it has price alerts to judge.
     activity: AlertActivity,
 }
@@ -76,6 +81,7 @@ impl AlertCoordinator {
             banner: SharedAlertBanner::default(),
             script_cursor: None,
             last_script_poll: i64::MIN / 2,
+            runs_alerts: false,
             activity: AlertActivity::default(),
         }
     }
@@ -148,34 +154,7 @@ impl AlertCoordinator {
             .map(|host| host.health().clone())
             .unwrap_or_default();
         let turn = self.registration.decide(&health, now);
-
-        let events = if turn.decision == GuiRuntimeDecision::Foreground && turn.owns_lease {
-            let mut host = lock(&self.host);
-            let runtime_state = if turn.service_state == AlertServiceState::Enabled {
-                AlertServiceState::Disabled
-            } else {
-                turn.service_state
-            };
-            let events = self.runner.tick(
-                &mut host,
-                store,
-                quote_book,
-                quote_coordinator,
-                self.registration.notifier().as_ref(),
-                &SystemSounder,
-                self.fx.rates(),
-                runtime_state,
-                now,
-            );
-            self.activity.sync(host.active_instruments().len());
-            events
-        } else {
-            // The agent judges them, and holds an activity of its own.
-            self.activity.sync(0);
-            self.runner.suspend_quotes(quote_coordinator);
-            let store = lock(store);
-            lock(&self.host).reload_from_store(&store, now)
-        };
+        let events = self.take_turn(turn, store, quote_book, quote_coordinator, now);
         // The login item can have delivered events while the GUI was away. Only recent
         // deliveries get a banner; older unseen events still contribute to the bell.
         if now.saturating_sub(self.last_script_poll) >= 500 {
@@ -210,6 +189,56 @@ impl AlertCoordinator {
             for event in &events {
                 self.banner.show_price(event, host.settings(), now);
             }
+        }
+    }
+
+    /// This frame's part in the alerts, as `turn` gives it: runs them, or takes in what the agent
+    /// did. Returns what fired.
+    fn take_turn(
+        &mut self,
+        turn: RuntimeTurn,
+        store: &SharedStore,
+        quote_book: &WatchlistQuoteBook,
+        quote_coordinator: &WatchlistQuoteCoordinator,
+        now: i64,
+    ) -> Vec<AlertTriggerEvent> {
+        let runs_alerts = turn.decision == GuiRuntimeDecision::Foreground && turn.owns_lease;
+        let taking_over = runs_alerts && !self.runs_alerts;
+        self.runs_alerts = runs_alerts;
+        if runs_alerts {
+            // The agent may have fired an alert, or applied a command, after this window's last
+            // reload: running from that older snapshot would save over it.
+            let mut events = if taking_over {
+                let store = lock(store);
+                lock(&self.host).reload_from_store(&store, now)
+            } else {
+                Vec::new()
+            };
+            let mut host = lock(&self.host);
+            let runtime_state = if turn.service_state == AlertServiceState::Enabled {
+                AlertServiceState::Disabled
+            } else {
+                turn.service_state
+            };
+            events.extend(self.runner.tick(
+                &mut host,
+                store,
+                quote_book,
+                quote_coordinator,
+                self.registration.notifier().as_ref(),
+                &SystemSounder,
+                self.fx.rates(),
+                runtime_state,
+                now,
+            ));
+            self.activity.sync(host.active_instruments().len());
+            events
+        } else {
+            // The agent judges them, and holds an activity of its own.
+            self.activity.sync(0);
+            self.runner.suspend_quotes(quote_coordinator);
+            let store = lock(store);
+            lock(&self.host).reload_from_store(&store, now)
         }
     }
 }
