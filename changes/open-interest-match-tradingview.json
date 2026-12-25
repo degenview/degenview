@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 6,
+    "text": {
+      "en": "Open interest charts follow TradingView more closely: Bybit counts both sides, not half, candles have their wicks, and the forming candle moves live.",
+      "de": "Open-Interest-Charts liegen näher an TradingView: Bybit zählt beide Seiten statt nur die Hälfte, Kerzen haben ihre Dochte und die laufende Kerze bewegt sich live.",
+      "es": "Los gráficos de interés abierto se parecen más a los de TradingView: Bybit cuenta ambos lados en lugar de la mitad, las velas tienen sus mechas y la vela en formación se mueve en vivo.",
+      "hi": "ओपन इंटरेस्ट चार्ट अब TradingView के ज़्यादा करीब हैं: Bybit आधे के बजाय दोनों पक्ष गिनता है, कैंडल में विक दिखती हैं और बन रही कैंडल लाइव चलती है।",
+      "pl": "Wykresy otwartych pozycji są bliższe TradingView: Bybit liczy obie strony zamiast połowy, świece mają knoty, a tworząca się świeca porusza się na żywo.",
+      "ru": "Графики открытого интереса ближе к TradingView: Bybit учитывает обе стороны, а не половину, у свечей есть фитили, а формирующаяся свеча меняется вживую.",
+      "zh-Hant": "未平倉量圖表更貼近 TradingView：Bybit 計算多空雙邊而非一半，K 線有影線，正在形成的 K 線即時跳動。",
+      "zh": "持仓量图表更贴近 TradingView：Bybit 计算多空双边而非一半，K 线有影线，正在形成的 K 线实时跳动。"
+    }
+  }
+]

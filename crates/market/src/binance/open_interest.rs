@@ -10,6 +10,7 @@ use degenview_market_core::{Listing, Timeframe};
 use serde_json::Value;
 
 const URL: &str = "https://fapi.binance.com/futures/data/openInterestHist";
+const CURRENT_URL: &str = "https://fapi.binance.com/fapi/v1/openInterest";
 const PAGE: i64 = 500;
 /// What Binance keeps. A request that starts before it is refused, so none does; the hour is the
 /// margin for a clock that runs behind.
@@ -22,6 +23,19 @@ impl Samples for Binance {
 
     fn cache(&self) -> &SampleCache {
         &self.open_interest
+    }
+
+    fn reading(&self, perpetual: &str) -> Result<Sample, ProviderError> {
+        let pair = encode_component(perpetual.trim_end_matches(".P"));
+        let url = format!("{CURRENT_URL}?symbol={pair}");
+        let request = Request::get(&url)
+            .statuses(MARKET_STATUSES)
+            .paced(Pace::Binance {
+                futures: true,
+                weight: 1,
+            });
+        let body = self.http.fetch(Listing::BINANCE_PERPETUAL, &request)?;
+        parse_reading(&body)
     }
 
     fn samples(
@@ -52,6 +66,19 @@ impl Samples for Binance {
         samples.dedup_by_key(|sample| sample.time_ms);
         Ok(samples)
     }
+}
+
+fn parse_reading(body: &str) -> Result<Sample, ProviderError> {
+    let read = || {
+        let row: Value = serde_json::from_str(body).ok()?;
+        Some(Sample {
+            time_ms: row.get("time")?.as_i64()?,
+            value: row.get("openInterest")?.as_str()?.parse().ok()?,
+        })
+    };
+    read().ok_or_else(|| {
+        ProviderError::malformed(Listing::BINANCE_PERPETUAL, "invalid open interest")
+    })
 }
 
 fn parse(body: &str) -> Result<Vec<Sample>, ProviderError> {

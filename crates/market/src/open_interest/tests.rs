@@ -38,6 +38,12 @@ fn a_candle_opens_and_closes_on_the_samples_at_its_two_ends() {
     );
 }
 
+fn empty_pages(rig: &Rig, pages: usize) {
+    for _ in 0..pages {
+        rig.http.on("period=5m", "[]");
+    }
+}
+
 fn binance_rows(rows: &[(i64, &str)]) -> String {
     let rows: Vec<String> = rows
         .iter()
@@ -51,9 +57,8 @@ fn binance_rows(rows: &[(i64, &str)]) -> String {
 #[test]
 fn binance_candles_come_from_its_open_interest_history() {
     let rig = Rig::new();
-    rig.http.on("period=5m", "[]");
     rig.http.on(
-        "period=15m",
+        "period=5m",
         &binance_rows(&[
             (NOON - HOUR, "100.5"),
             (NOON - 45 * MINUTE, "99"),
@@ -71,7 +76,7 @@ fn binance_candles_come_from_its_open_interest_history() {
         (100.5, 99.0, 101.0)
     );
     let url = &rig.http.sent()[0].url;
-    assert!(url.contains("symbol=BTCUSDT&period=15m&limit=500"), "{url}");
+    assert!(url.contains("symbol=BTCUSDT&period=5m&limit=500"), "{url}");
 }
 
 #[test]
@@ -103,7 +108,7 @@ fn bybit_reads_older_pages_until_the_window_is_covered() {
         .fetch_candles(&CandleRequest::latest(&symbol, Timeframe::MINUTE_5, 250))
         .expect("candles");
     assert_eq!(candles.len(), 250);
-    assert_eq!(candles[0].close, 5.0, "each contract once");
+    assert_eq!(candles[0].close, 10.0, "both sides, as TradingView counts");
     assert!(rig.http.sent()[0].url.contains("intervalTime=5min"));
 }
 
@@ -124,8 +129,8 @@ fn a_watchlist_price_is_the_newest_count_against_a_day_before() {
         (quote.price, quote.previous_day_price),
         (210.0, Some(200.0))
     );
-    // No ticker was asked for: the series is the only market of the round.
-    assert_eq!(rig.http.sent().len(), 1);
+    // No ticker was asked for: the history and the current reading of the one series.
+    assert_eq!(rig.http.sent().len(), 2);
 }
 
 #[test]
@@ -144,20 +149,50 @@ fn a_query_ending_in_oi_finds_the_perpetuals_series() {
 }
 
 #[test]
-fn the_forming_candle_is_read_on_with_the_finest_samples() {
+fn recent_candles_are_made_from_the_finest_samples_and_older_ones_from_coarser() {
     let rig = Rig::new();
     let now = rig.context().clock.now_ms();
-    let open = now - now.rem_euclid(24 * HOUR);
-    rig.http.on("period=4h", &binance_rows(&[(open, "100")]));
+    let today = now - now.rem_euclid(24 * HOUR);
+    let fine_from = today - FINE_MS;
     rig.http
-        .on("period=5m", &binance_rows(&[(open + 5 * MINUTE, "140")]));
+        .on("period=4h", &binance_rows(&[(fine_from - 24 * HOUR, "90")]));
+    rig.http.on(
+        "period=5m",
+        &binance_rows(&[(today, "100"), (today + 5 * MINUTE, "140")]),
+    );
+    // The other pages of the month.
+    empty_pages(&rig, 20);
     let venue = crate::binance::Binance::new(&rig.context());
     let symbol = VenueSymbol::new(DataSource::Binance, "BTCUSDT.P_OI");
     let candles = venue
-        .fetch_candles(&CandleRequest::latest(&symbol, Timeframe::DAY_1, 1))
+        .fetch_candles(&CandleRequest::latest(&symbol, Timeframe::DAY_1, 40))
         .expect("candles");
+    assert_eq!(candles[0].close, 90.0);
     let last = candles.last().expect("today's");
     assert_eq!((last.open, last.high, last.close), (100.0, 140.0, 140.0));
+}
+
+#[test]
+fn the_current_reading_moves_the_forming_candle_and_leaves_its_wick() {
+    let rig = Rig::new();
+    let symbol = VenueSymbol::new(DataSource::Binance, "BTCUSDT.P_OI");
+    let request = CandleRequest::latest(&symbol, Timeframe::MINUTE_5, 1);
+    let history = binance_rows(&[(NOON, "100")]);
+    let reading = |time: i64, value: &str| {
+        format!(r#"{{"openInterest":"{value}","symbol":"BTCUSDT","time":{time}}}"#)
+    };
+    rig.http.on("openInterestHist", &history);
+    rig.http
+        .on("fapi/v1/openInterest", &reading(NOON + MINUTE, "130"));
+    let venue = crate::binance::Binance::new(&rig.context());
+    let at = |venue: &crate::binance::Binance, now: i64| {
+        let candle = candles(venue, now, &request).expect("candles").remove(0);
+        (candle.open, candle.high, candle.close)
+    };
+    assert_eq!(at(&venue, NOON + MINUTE), (100.0, 130.0, 130.0));
+    rig.http
+        .on("fapi/v1/openInterest", &reading(NOON + 2 * MINUTE, "110"));
+    assert_eq!(at(&venue, NOON + 2 * MINUTE), (100.0, 130.0, 110.0));
 }
 
 #[test]
@@ -248,8 +283,7 @@ fn a_candle_keeps_after_a_relaunch_what_was_seen_while_it_formed() {
         "period=5m",
         &binance_rows(&[(NOON - HOUR, "100"), (NOON - 55 * MINUTE, "130")]),
     );
-    rig.http
-        .on("period=15m", &binance_rows(&[(NOON - HOUR, "100")]));
+    empty_pages(&rig, 2);
     let seen = candles(
         &crate::binance::Binance::new(&rig.context()),
         NOON,
@@ -257,10 +291,10 @@ fn a_candle_keeps_after_a_relaunch_what_was_seen_while_it_formed() {
     )
     .expect("candles");
     assert_eq!(seen[0].high, 130.0);
-    // Days later, in a new run, the peak is no longer among what is asked for in finest samples.
-    rig.http.on("period=5m", "[]");
+    // Days later, in a new run, the venue no longer has the peak.
+    empty_pages(&rig, 2);
     rig.http
-        .on("period=15m", &binance_rows(&[(NOON - HOUR, "100")]));
+        .on("period=5m", &binance_rows(&[(NOON - HOUR, "100")]));
     let relaunched = candles(
         &crate::binance::Binance::new(&rig.context()),
         NOON + 2 * 86_400_000,
