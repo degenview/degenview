@@ -1314,6 +1314,15 @@ mod tests {
             assert_eq!(yahoo.schedule(symbol), Some(&schedule::NSE), "{symbol}");
             assert!(!yahoo.has_extended_hours(symbol), "{symbol}");
         }
+        // The hour is Yahoo's own for an Indian index, and made of half hours for a share, whose
+        // own carries no volume at the open.
+        let native_hour = |symbol: &str| {
+            let grid = yahoo.market_grid(symbol);
+            yahoo
+                .own_natives(symbol, grid)
+                .is_some_and(|natives| natives.contains(&Timeframe::HOUR_1))
+        };
+        assert!(native_hour("^NSEI") && !native_hour("RELIANCE.NS"));
         // A Saudi share is a stock in riyals on the Riyadh clock, with no US company data and no
         // pre or post market.
         assert!(yahoo.is_stock("2222.SR") && !yahoo.is_us_stock("2222.SR"));

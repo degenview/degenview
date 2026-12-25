@@ -1038,14 +1038,17 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   `index::STOCK_INDICES` with `IndexHours::Nse`). Rupees, weekdays 09:15 to 15:30 on India's clock
   (`schedule::NSE`, `bucket::KOLKATA_ZONE`, no holidays modeled). Measured 2026-12-25 on
   `RELIANCE.NS` and `^NSEI`: days are stamped at the open, intraday bars run from 09:15
-  (`ZoneRules::intraday_from_ms`), the hour is native (the last one a quarter hour from 15:15), and
+  (`ZoneRules::intraday_from_ms`), the hour is native for the indices alone (a share's own carries
+  no volume in the opening hour, so its hours are folded from half hours and reach 59 days; the last
+  one is a quarter hour from 15:15), and
   every intraday answer ends a session with a flat row at 15:30, the official close, which is left
   out as TradingView leaves it out (`ClosingPrint::LeftOut`; compared 2026-12-25 on `NSE:RELIANCE`
   and `NSE:NIFTY`, whose hourly candles otherwise match Yahoo's). Index
   intraday bars have no volume, and none is drawn for them. Tickers may hold `&` (`M&M.NS`).
   `NSE:RELIANCE` reads as `RELIANCE.NS`, `NSE:NIFTY` and `NSE:BANKNIFTY` as the indices.
   **Not done**: BSE (`.BO`), other Indian indices, TradingView's `_` spellings (`NSE:M_M`), a
-  countdown, rupee portfolios. **Not measured**: Yahoo's delay (the market was shut).
+  countdown, rupee portfolios. Yahoo's daily bars lack the Sunday Diwali session (8 November 2026)
+  that its monthly ones and TradingView hold. **Not measured**: Yahoo's delay (the market was shut).
 - **Saudi Exchange listings** (Yahoo Finance only: `.SR`, shown as `TADAWUL`, a row of `yahoo_listing::LISTINGS`)
   are shares and funds priced in riyals on `Grid::Zoned(&RIYADH_ZONE)`, the Riyadh clock (UTC+3 all
   year, like Vietnam's and Moscow's). Measured 2026-12-15 on `2222.SR` and `1120.SR`: Yahoo says

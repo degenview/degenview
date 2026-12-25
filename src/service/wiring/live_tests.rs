@@ -3317,6 +3317,15 @@ fn live_yahoo_serves_indian_shares_and_indices() {
             }
         }
     }
+    // The opening hour has its volume, which Yahoo's own hourly candle of a share lacks.
+    let hours = fetch_klines(DataSource::Yahoo, "RELIANCE.NS", Timeframe::HOUR_1, 30).expect("1h");
+    assert!(
+        hours
+            .iter()
+            .filter(|bar| local(bar.open_time).rem_euclid(DAY) == 555 * MINUTE)
+            .all(|bar| bar.volume > 0.0),
+        "an opening hour with no volume"
+    );
     let requests = [
         QuoteRequest::plain(DataSource::Yahoo, "M&M.NS"),
         QuoteRequest::plain(DataSource::Yahoo, "^NSEI"),

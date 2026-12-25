@@ -422,8 +422,8 @@ const YAHOO: [Timeframe; 5] = [
 
 /// What Yahoo has of a future on the Globex grid, of a currency pair and of a share on the regular
 /// session: [`YAHOO`]'s and its `1h`, which reaches back about two years where its 30 minute
-/// candles reach 59 days; and of an Indian share or index, whose hours it stamps from the 09:15
-/// open. Yahoo stamps a future's and a pair's hours on the whole hour, which
+/// candles reach 59 days; and of an Indian index, whose hours it stamps from the 09:15 open.
+/// Yahoo stamps a future's and a pair's hours on the whole hour, which
 /// nests in the hours of both grids, and a share's from 09:30, where the session grid cuts them
 /// ([`YAHOO_SESSION_CUT`]). The grains' shut at quarter hours: they stay on [`YAHOO`].
 const YAHOO_HOURLY: [Timeframe; 6] = [
@@ -629,8 +629,11 @@ impl DataSource {
         if self.option(symbol).is_some() {
             return Some(YAHOO_OPTION.as_slice());
         }
-        // Yahoo's hours of an Indian market run from its 09:15 open, as the grid's do.
-        if self.has_session_cut_hours(symbol, grid) || grid == Grid::Zoned(&KOLKATA_ZONE) {
+        // Yahoo's hours of an Indian index run from its 09:15 open, as the grid's do. A share's
+        // there carry no volume in the opening hour (measured 2026-12-25), so they are folded from
+        // half hours, which do.
+        let indian_index = grid == Grid::Zoned(&KOLKATA_ZONE) && self.index(symbol).is_some();
+        if self.has_session_cut_hours(symbol, grid) || indian_index {
             return Some(YAHOO_HOURLY.as_slice());
         }
         self.contract(symbol)
