@@ -265,3 +265,73 @@ fn drawings_of_other_tools_are_still_listed_read_only() {
     );
     assert_eq!(deleted["isError"], json!(false), "{deleted}");
 }
+
+#[test]
+fn a_long_and_a_short_position_are_drawn_listed_and_their_stop_trailed() {
+    let harness = Harness::start(&[("c", "tok", DRAW)]);
+    let url = harness.url();
+    let entry = json!({"time": "2025-10-25T00:00:00Z", "price": 104.0});
+    let target = json!({"time": "2025-11-05T00:00:00Z", "price": 112.0});
+    let added = add(
+        &url,
+        json!([
+            {"tool": "long_position", "a": entry, "b": target, "stop": 100.0,
+             "account": 5000.0, "risk": 20.0, "always_show_stats": true},
+            {"tool": "short_position", "a": entry,
+             "b": {"time": "2025-11-05T00:00:00Z", "price": 96.0}, "stop": 108.0},
+        ]),
+    );
+    assert_eq!(added["isError"], json!(false), "{added}");
+    let drawings = listed(&url);
+    let tools: Vec<_> = drawings.iter().map(|d| d["tool"].clone()).collect();
+    assert_eq!(tools, [json!("long_position"), json!("short_position")]);
+    let long = &drawings[0];
+    assert_eq!(long["anchor_count"], 3);
+    assert_eq!(long["editable"], json!(true));
+    let prices: Vec<_> = long["anchors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["price"].as_f64().unwrap())
+        .collect();
+    assert_eq!(prices, [104.0, 112.0, 100.0]);
+    // The stop sits under the target, at the position's right edge.
+    assert_eq!(long["anchors"][2]["time"], "2025-11-05T00:00:00Z");
+
+    let edit = |extra: Value| {
+        call(
+            &url,
+            "tok",
+            "degenview_update_drawing",
+            with(with(chart(), json!({"drawing_id": "1"})), extra),
+        )
+    };
+    let trailed = edit(json!({"stop": 103.0}));
+    assert_eq!(trailed["isError"], json!(false), "{trailed}");
+    assert_eq!(
+        trailed["structuredContent"]["drawings"][0]["anchors"][2]["price"],
+        103.0
+    );
+    // Past the entry, or on anything but a position, a stop is refused.
+    assert_eq!(
+        error_code(&edit(json!({"stop": 105.0}))),
+        "INVALID_ARGUMENT"
+    );
+    for drawing in [
+        json!({"tool": "long_position", "a": entry, "b": target}),
+        json!({"tool": "long_position", "a": entry, "b": target, "stop": 110.0}),
+        json!({"tool": "short_position", "a": entry, "b": target, "stop": 108.0}),
+        json!({"tool": "trend_line", "a": entry, "b": target, "stop": 100.0}),
+        json!({"tool": "rectangle", "a": entry, "b": target, "account": 1000.0}),
+    ] {
+        assert!(
+            rejected(
+                &url,
+                "degenview_add_drawings",
+                with(chart(), json!({"drawings": [drawing]}))
+            ),
+            "{drawing}"
+        );
+    }
+    assert_eq!(listed(&url).len(), 2);
+}

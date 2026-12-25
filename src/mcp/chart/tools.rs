@@ -6,7 +6,7 @@ use crate::mcp::chart::ChartCommand;
 use crate::mcp::chart::data::{DEFAULT_CANDLES, MAX_CANDLES};
 use crate::mcp::chart::drawings::{
     AnchorArg, DrawingEdit, MAX_DELETES_PER_CALL, MAX_DRAWINGS_PER_CALL, McpDash, NewDrawingArg,
-    StylePatch, TimeArg, parse_drawing_id, parse_time,
+    PositionPatch, StylePatch, TimeArg, parse_drawing_id, parse_time,
 };
 use crate::mcp::tools::{
     Caller, DegenViewMcp, McpIndicator, McpSource, alpaca_configured, failure, invalid,
@@ -122,10 +122,13 @@ pub struct UpdateDrawingParams {
     /// A `drawing_id` from `degenview_list_drawings`.
     #[schemars(length(max = 20))]
     pub drawing_id: String,
-    /// Move the first point (a trend line's start, or one corner of a rectangle).
+    /// Move the first point (a trend line's start, one corner of a rectangle, or a position's
+    /// entry).
     pub a: Option<AnchorArg>,
-    /// Move the second point.
+    /// Move the second point (a position's target; its time is where the position ends).
     pub b: Option<AnchorArg>,
+    /// Positions only: move the stop to this price (it stays under the target's time).
+    pub stop: Option<f64>,
     /// Line colour as `#RRGGBB` or `#RRGGBBAA`.
     #[schemars(length(max = 9))]
     pub color: Option<String>,
@@ -141,6 +144,12 @@ pub struct UpdateDrawingParams {
     /// Rectangles only: the label; an empty string clears it.
     #[schemars(length(max = 500))]
     pub text: Option<String>,
+    /// Positions only: the account the hypothetical trade is sized against.
+    pub account: Option<f64>,
+    /// Positions only: the amount risked at the stop, which sizes the quantity shown.
+    pub risk: Option<f64>,
+    /// Positions only: show the stats while the position is not selected.
+    pub always_show_stats: Option<bool>,
     /// Hide or show the drawing.
     pub hidden: Option<bool>,
 }
@@ -409,7 +418,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_list_drawings",
-        description = "List the drawings on a chart, for the market it shows (each market has its own, so changing the chart's symbol changes them), in stacking order: id, tool (trend_line, rectangle, fib_retracement, brush, …), points as ISO time + price, style, label, whether it is locked, hidden or editable by this server (the tools degenview_add_drawings can draw, when not locked and on the price chart), `pane` (the id of the script whose pane holds it, null on the price chart: its points are then that pane's own values, not prices), and how far it is synced (`sync`: `no_sync`, `layout` = every chart of the market in this layout, `global` = every chart of the market).",
+        description = "List the drawings on a chart, for the market it shows (each market has its own, so changing the chart's symbol changes them), in stacking order: id, tool (trend_line, rectangle, fib_retracement, brush, …), points as ISO time + price (a position's are its entry, target and stop), style, label, whether it is locked, hidden or editable by this server (the tools degenview_add_drawings can draw, when not locked and on the price chart), `pane` (the id of the script whose pane holds it, null on the price chart: its points are then that pane's own values, not prices), and how far it is synced (`sync`: `no_sync`, `layout` = every chart of the market in this layout, `global` = every chart of the market).",
         annotations(
             read_only_hint = true,
             destructive_hint = false,
@@ -445,7 +454,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_add_drawings",
-        description = "Draw on a chart. Tools: trend_line, rectangle, ray, extended_line, arrow and fib_retracement (two points, `a` and `b`); horizontal_line, horizontal_ray, vertical_line, crossline and text (one point, `a`, no `b`; text needs `text`). Each point is a time and a price: copy the time from degenview_get_candles (it snaps to that bar), and give a price or `price_from` (open/high/low/close of the bar at that time, so a line can touch the wicks exactly). A time past the newest bar is allowed, so a line can run into the future; `extend_left` / `extend_right` prolong a trend line or rectangle to the chart edge (the others have their own reach). `fill_color` is for rectangles; `text` labels a rectangle or is the text of a `text` drawing; a style a tool does not have is refused. Other tools (circles, channels, pitchforks, brushes, …) are listed but not drawn. Up to 25 drawings per call, added as one undo step in the app, or none if any is invalid. Drawings are market-anchored: they stay put across timeframes. They are synced as the user's setting for new drawings says (see `sync` in the result), so they may show on other charts of the market. Returns the new ids and the drawings.",
+        description = "Draw on a chart. Tools: trend_line, rectangle, ray, extended_line, arrow and fib_retracement (two points, `a` and `b`); horizontal_line, horizontal_ray, vertical_line, crossline and text (one point, `a`, no `b`; text needs `text`); long_position and short_position (a hypothetical trade, drawn as TradingView's position tool: `a` is the entry and where it starts, `b` the target and where it ends, `stop` the stop price; a long's stop is below the entry and its target above, a short's the other way round; `account` and `risk` size the quantity its stats show, `always_show_stats` shows them unselected; drawing one places no order). Each point is a time and a price: copy the time from degenview_get_candles (it snaps to that bar), and give a price or `price_from` (open/high/low/close of the bar at that time, so a line can touch the wicks exactly). A time past the newest bar is allowed, so a line can run into the future; `extend_left` / `extend_right` prolong a trend line or rectangle to the chart edge (the others have their own reach). `fill_color` is for rectangles; `text` labels a rectangle or is the text of a `text` drawing; a style a tool does not have is refused. Other tools (circles, channels, pitchforks, brushes, …) are listed but not drawn. Up to 25 drawings per call, added as one undo step in the app, or none if any is invalid. Drawings are market-anchored: they stay put across timeframes. They are synced as the user's setting for new drawings says (see `sync` in the result), so they may show on other charts of the market. Returns the new ids and the drawings.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -501,7 +510,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_update_drawing",
-        description = "Change a drawing degenview_add_drawings can draw: move its points (same time/price rules; a one-point drawing has only `a`), restyle it, relabel a rectangle or text, or hide/show it. Only what you give changes. A synced drawing (`sync` is not `no_sync`) changes on every chart that shows it. Locked drawings are refused (CONFLICT): unlock them in DegenView first. The change is one undo step in the app.",
+        description = "Change a drawing degenview_add_drawings can draw: move its points (same time/price rules; a one-point drawing has only `a`; a position's stop moves with `stop`), restyle it, resize a position (`account`, `risk`, `always_show_stats`), relabel a rectangle or text, or hide/show it. Only what you give changes. A synced drawing (`sync` is not `no_sync`) changes on every chart that shows it. Locked drawings are refused (CONFLICT): unlock them in DegenView first. The change is one undo step in the app.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -517,7 +526,7 @@ impl DegenViewMcp {
         let workspace_id = parse_workspace_id(&params.workspace_id)?;
         let chart_id = parse_chart_id(&params.chart_id)?;
         let drawing_id = parse_drawing_id(&params.drawing_id).map_err(|error| failure(&error))?;
-        let patch = StylePatch::check(
+        let mut patch = StylePatch::check(
             params.color.as_deref(),
             params.width,
             params.dash,
@@ -526,6 +535,12 @@ impl DegenViewMcp {
             params.text.as_deref(),
         )
         .map_err(|error| failure(&error))?;
+        patch.position =
+            PositionPatch::check(params.account, params.risk, params.always_show_stats)
+                .map_err(|error| failure(&error))?;
+        if params.stop.is_some_and(|stop| !stop.is_finite()) {
+            return Err(invalid("stop must be a number"));
+        }
         let a = params
             .a
             .as_ref()
@@ -538,7 +553,12 @@ impl DegenViewMcp {
             .map(|point| point.check("b"))
             .transpose()
             .map_err(|error| failure(&error))?;
-        if a.is_none() && b.is_none() && patch.is_empty() && params.hidden.is_none() {
+        if a.is_none()
+            && b.is_none()
+            && params.stop.is_none()
+            && patch.is_empty()
+            && params.hidden.is_none()
+        {
             return Err(invalid("give at least one thing to change"));
         }
         match self
@@ -553,6 +573,7 @@ impl DegenViewMcp {
                         drawing_id,
                         a,
                         b,
+                        stop: params.stop,
                         patch,
                         hidden: params.hidden,
                     }),

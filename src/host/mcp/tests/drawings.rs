@@ -14,6 +14,7 @@ fn line() -> NewDrawing {
             price: PriceSpec::Value(100.0),
         },
         b: None,
+        stop: None,
         patch: StylePatch::default(),
     }
 }

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 3,
+    "text": {
+      "en": "AI assistants connected over MCP, and Doji, can draw and edit Long and Short positions with their entry, target, stop and sizing.",
+      "de": "Über MCP verbundene KI-Assistenten und Doji können Long- und Short-Positionen mit Einstieg, Ziel, Stop und Positionsgröße zeichnen und bearbeiten.",
+      "es": "Los asistentes de IA conectados por MCP, y Doji, pueden dibujar y editar posiciones largas y cortas con su entrada, objetivo, stop y tamaño.",
+      "hi": "MCP से जुड़े AI सहायक और Doji अब एंट्री, टारगेट, स्टॉप और साइज़ के साथ लॉन्ग और शॉर्ट पोज़िशन बना और बदल सकते हैं।",
+      "pl": "Asystenci AI połączeni przez MCP oraz Doji mogą rysować i edytować pozycje długie i krótkie z wejściem, celem, stopem i wielkością.",
+      "ru": "ИИ-ассистенты, подключённые по MCP, и Doji могут рисовать и изменять длинные и короткие позиции с точкой входа, целью, стопом и размером.",
+      "zh": "通过 MCP 连接的 AI 助手以及 Doji 现在可以绘制和编辑多头与空头仓位，包括入场、目标、止损和仓位规模。",
+      "zh-Hant": "透過 MCP 連線的 AI 助理以及 Doji 現在可以繪製和編輯多頭與空頭部位，包括進場、目標、停損和部位規模。"
+    }
+  }
+]
