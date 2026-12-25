@@ -57,6 +57,12 @@ fn venue(rig: &Rig) -> CryptoCap {
     bare_venue(rig)
 }
 
+/// A busy answer to a request for `fragment` and to the second try at it.
+fn busy(rig: &Rig, fragment: &str) {
+    let body = error_body("500", "The system is busy, please try again later!");
+    rig.http.on(fragment, &body).on(fragment, &body);
+}
+
 // ---- what a response says -------------------------------------------------------------------
 
 /// Two readings as the website answers them (2026-11-21), trimmed to the fields that are read.
@@ -172,6 +178,27 @@ fn a_body_that_is_not_the_history_is_malformed() {
         assert!(matches!(error.kind, ErrorKind::Malformed(_)), "{body}");
         assert_eq!(error.venue.source, DataSource::CryptoCap);
     }
+}
+
+#[test]
+fn a_busy_answer_is_asked_again_once_and_a_rate_limit_is_not() {
+    let window = Interval::Hour1.windows(NOW, NOW)[0];
+    let busy = error_body("500", "The system is busy, please try again later!");
+    let good = body_of(&[row(NOW, 1e12)]);
+    let ask = |answers: &[&str]| {
+        let rig = Rig::new();
+        for answer in answers {
+            rig.http.on("global-metrics", answer);
+        }
+        let read = rest::fetch_window(&*rig.http, Interval::Hour1, &window);
+        (read.map(|readings| readings.len()), rig.http.urls().len())
+    };
+    assert_eq!(ask(&[&busy, &good]), (Ok(1), 2));
+    let (twice_busy, asked) = ask(&[&busy, &busy, &good]);
+    assert!(twice_busy.is_err() && asked == 2);
+    let limit = error_body("429", "Too many requests");
+    let (limited, asked) = ask(&[&limit, &good]);
+    assert!(limited.unwrap_err().is_rate_limited() && asked == 1);
 }
 
 // ---- what a request asks ---------------------------------------------------------------------
@@ -680,9 +707,10 @@ fn a_long_span_is_asked_for_in_a_few_windows_never_over_the_cap() {
     let candles = fetch(&rig, "TOTAL", "12h", 500).expect("candles");
     let sent = rig.http.sent();
     // 500 candles of 12 hours are 6,000 hourly readings: three windows, four when the grid cuts
-    // the range across one more; then the newest five minutes.
+    // the range across one more; then the newest five minutes, whose older window the rig does
+    // not answer, so it is asked twice.
     assert!(
-        (4..=MAX_WINDOWS + 1).contains(&sent.len()),
+        (4..=MAX_WINDOWS + 2).contains(&sent.len()),
         "{}",
         sent.len()
     );
@@ -799,7 +827,7 @@ fn the_open_window_is_kept_for_a_minute_and_a_failure_keeps_what_was_read() {
     // request is no reason to fail the chart, and what was kept of it stands.
     rig.clock.advance(Duration::from_secs(120));
     assert_eq!(fetch(&rig, "TOTAL", "1h", 100).unwrap(), first);
-    assert_eq!(rig.http.urls().len(), asked + 1);
+    assert_eq!(rig.http.urls().len(), asked + 2, "and once more");
 }
 
 #[test]
@@ -809,12 +837,9 @@ fn a_failed_request_falls_back_on_what_was_kept_however_old() {
     serve(&rig, Interval::Minutes5, from, NOW);
     let first = fetch(&rig, "TOTAL", "5m", 50).unwrap();
     rig.clock.advance(Duration::from_secs(3_600));
-    rig.http.on(
-        "interval=5m",
-        &error_body("500", "The system is busy, please try again later!"),
-    );
+    busy(&rig, "interval=5m");
     assert_eq!(fetch(&rig, "TOTAL", "5m", 50).unwrap(), first);
-    assert_eq!(rig.http.urls().len(), 2, "it was asked, and failed");
+    assert_eq!(rig.http.urls().len(), 3, "it was asked twice, and failed");
 }
 
 #[test]
@@ -832,10 +857,7 @@ fn a_failed_request_with_nothing_kept_is_the_error() {
 #[test]
 fn a_busy_system_is_the_charts_error() {
     let rig = Rig::new();
-    rig.http.on(
-        "interval=5m",
-        &error_body("500", "The system is busy, please try again later!"),
-    );
+    busy(&rig, "interval=5m");
     let error = fetch(&rig, "TOTAL", "1h", 50).unwrap_err();
     assert_eq!(error.kind, ErrorKind::Transport(http::Error::Status(500)));
 }
@@ -1430,6 +1452,7 @@ fn a_failed_listing_keeps_the_factors_last_measured_and_is_not_asked_again_for_f
     let now = rig.clock.now_ms();
     serve_market(&rig, now - 3 * HOUR_MS, now - 120_000, moving);
     rig.http
+        .fail("cryptocurrency/listing?", http::Error::Status(500))
         .fail("cryptocurrency/listing?", http::Error::Status(500));
     let candles = fetch_bare(&rig, "TOTAL", "5m", 12).expect("the kept factors stand");
     // The history is the share of the instant measured, and the old listing's figure is older than
@@ -1443,7 +1466,10 @@ fn a_failed_listing_keeps_the_factors_last_measured_and_is_not_asked_again_for_f
         0.99 * moving(newest).0
     );
     let asked = listing_urls(&rig).len();
-    assert_eq!(asked, 2, "the first read and the one that failed");
+    assert_eq!(
+        asked, 3,
+        "the first read and the two tries of the one that failed"
+    );
     // A minute later, and a refresh of every chart: the website is left alone.
     rig.clock.advance(Duration::from_secs(60));
     fetch_bare(&rig, "TOTAL", "5m", 12).expect("still the kept factors");
@@ -1499,6 +1525,7 @@ fn with_no_listing_ever_read_a_failed_one_fails_the_chart_and_nothing_is_invente
     let rig = Rig::new();
     serve(&rig, Interval::Minutes5, NOW - 30 * 300_000, NOW);
     rig.http
+        .fail("cryptocurrency/listing?", http::Error::Status(500))
         .fail("cryptocurrency/listing?", http::Error::Status(500));
     let error = fetch_bare(&rig, "TOTAL", "5m", 24).unwrap_err();
     assert_eq!(error.kind, ErrorKind::Transport(http::Error::Status(500)));
@@ -1515,6 +1542,7 @@ fn with_no_listing_ever_read_a_failed_one_fails_the_chart_and_nothing_is_invente
     let rig = Rig::new();
     serve(&rig, Interval::Minutes5, NOW - DAY_MS - 7_200_000, NOW);
     rig.http
+        .fail("cryptocurrency/listing?", http::Error::Status(500))
         .fail("cryptocurrency/listing?", http::Error::Status(500));
     let quoted = bare_venue(&rig).quotes().unwrap().fetch_quotes(
         Market::Spot,
@@ -1860,10 +1888,7 @@ fn tethers_history_is_kept_apart_and_a_failure_of_it_is_the_charts() {
     let rig = Rig::new();
     let from = NOW - 100 * HOUR_MS;
     serve_all(&rig, from, NOW);
-    rig.http.on(
-        "id=825&convertId=2781",
-        &error_body("500", "The system is busy, please try again later!"),
-    );
+    busy(&rig, "id=825&convertId=2781");
     let error = fetch(&rig, "USDT.D", "1h", 100).unwrap_err();
     assert_eq!(error.kind, ErrorKind::Transport(http::Error::Status(500)));
     // The global readings it read are kept for the other indices; nothing of Tether's is.
