@@ -1620,6 +1620,7 @@ impl DrawingLayer {
         if Self::ends_measurement(frame) {
             return;
         }
+        Self::replace_measurement(frame);
         let tool = frame.tool;
         let anchor = Self::anchor_for(tool, press, modifiers, frame, proj);
         self.gesture = Some(Gesture::Draft(Draft {
@@ -1641,6 +1642,18 @@ impl DrawingLayer {
             && frame.drawings.iter().any(Drawing::is_ruler);
         frame.put_down |= ends;
         ends
+    }
+
+    /// One measurement at a time, as on TradingView: with Keep drawing on, the press that starts
+    /// the ruler's next measurement takes the last one off the chart.
+    fn replace_measurement(frame: &mut DrawingFrame) {
+        if frame.tool != Tool::Ruler {
+            return;
+        }
+        let measured = frame.drawings.iter().filter(|drawing| drawing.is_ruler());
+        frame
+            .commands
+            .extend(measured.map(|ruler| DrawingCommand::Remove(ruler.id())));
     }
 
     fn begin_press_in_draft(&mut self) {
@@ -1885,6 +1898,7 @@ impl DrawingLayer {
                 if Self::ends_measurement(frame) {
                     return;
                 }
+                Self::replace_measurement(frame);
                 let anchor = Self::anchor_for(tool, point, modifiers, frame, proj);
                 let draft = Draft {
                     tool,

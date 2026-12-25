@@ -794,10 +794,14 @@ impl ChartWorkspace {
         if drawing_put_down {
             self.put_down_tool();
         }
-        // One measurement at a time: the next press on another chart takes it off.
+        // One measurement at a time: the next press on another chart takes it off. The Ruler's goes
+        // with it while Keep drawing is on; off, it stays until the press that puts the tool down.
         if let Some(pressed) = pressed_chart {
-            for chart in &mut self.charts {
-                if chart.id != pressed {
+            let keep_drawing = self.tools.keeps_drawing();
+            for chart in self.charts.iter_mut().filter(|chart| chart.id != pressed) {
+                if keep_drawing {
+                    chart.drop_rulers();
+                } else {
                     chart.chart.end_measure();
                 }
             }
