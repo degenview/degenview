@@ -1,0 +1,76 @@
+name: Windows signing check
+
+# Run by hand: signs and packages two stub programs with the real certificate, exactly as a release
+# does, and publishes nothing. Run it after changing the secrets, the certificate, ssign or the
+# signing script, so that a tag is not the first test.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Keep in step with release.yml.
+  RUST_TOOLCHAIN: "1.100.0"
+  INNO_SETUP_VERSION: "6.7.1"
+
+jobs:
+  # No secrets here: this compiles third-party code (see release.yml, `ssign`).
+  ssign:
+    name: Build the Windows signer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+
+      - run: ./tools/install-ssign.sh "$RUNNER_TEMP/ssign"
+        shell: bash
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ssign-tool
+          path: ${{ runner.temp }}/ssign/bin/ssign.exe
+          if-no-files-found: error
+
+  sign:
+    name: Sign stub programs
+    needs: ssign
+    runs-on: windows-latest
+    environment: windows-signing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ssign-tool
+          path: ssign-tool
+
+      - name: Install Inno Setup
+        shell: bash
+        run: choco install innosetup --version "$INNO_SETUP_VERSION" -y --no-progress
+
+      # Built here, not copied from System32: Windows would report a system file's catalog
+      # signature instead of ours.
+      - name: Make stub programs
+        shell: bash
+        run: |
+          mkdir -p stub/x64 stub/arm64
+          echo 'fn main() {}' > stub/main.rs
+          rustc stub/main.rs -o stub/x64/degenview.exe
+          cp stub/x64/degenview.exe stub/arm64/degenview.exe
+
+      - name: Sign and package
+        shell: bash
+        env:
+          SSIGN: ssign-tool/ssign.exe
+          CERTUM_EMAIL: ${{ secrets.CERTUM_EMAIL }}
+          CERTUM_OTP: ${{ secrets.CERTUM_OTP }}
+          CERTUM_CERT_SERIAL: ${{ vars.CERTUM_CERT_SERIAL }}
+        run: ./tools/windows-sign.sh v0.0.0-check stub/x64/degenview.exe stub/arm64/degenview.exe

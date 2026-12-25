@@ -119,3 +119,26 @@ jobs:
           if (Test-Path -LiteralPath $key) { throw "the uninstall entry is still there" }
           if (-not (Test-Path (Join-Path $data 'keep.txt'))) { throw "uninstall deleted the user's data" }
           Write-Host "Uninstalled; user data kept"
+
+      # The release signs with Certum's cloud certificate; a throwaway one shows that Inno hands the
+      # installer and the uninstaller to the sign command.
+      - name: The installer and uninstaller get signed
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=DegenView check' `
+            -CertStoreLocation Cert:\CurrentUser\My
+          $signtool = Get-Item "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
+            Sort-Object FullName | Select-Object -Last 1
+          $env:DEGENVIEW_SIGNTOOL = "`$q$($signtool.FullName)`$q sign /fd SHA256 /sha1 $($cert.Thumbprint) `$f"
+          bash ./tools/windows-installer.sh v0.0.0-signed stub/degenview.exe $env:ARCH
+          if ($LASTEXITCODE -ne 0) { throw "the signed installer did not build" }
+
+          $setup = Get-Item "dist\DegenView-v0.0.0-signed-windows-$($env:ARCH)-setup.exe"
+          $dir = Join-Path $env:RUNNER_TEMP 'DegenViewSigned'
+          Start-Process -Wait -FilePath $setup.FullName `
+            -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$dir"
+          foreach ($file in $setup.FullName, "$dir\unins000.exe") {
+            $signer = (Get-AuthenticodeSignature -LiteralPath $file).SignerCertificate
+            if ($signer.Thumbprint -ne $cert.Thumbprint) { throw "not signed: $file" }
+          }
