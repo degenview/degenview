@@ -27,8 +27,8 @@ use degenview_market_core::Kline;
 use degenview_pine::compiler::program::VisualOutput;
 use degenview_pine::outputs::{
     DISPLAY_PANE, FillAnchors, FillGradient, FillOutput, FontFamily, LabelOutput, LabelStyle,
-    LineExtend, LineOutput, MarkerLocation, MarkerOutput, MarkerShape, PlotOutput, PlotStyle, Size,
-    TableOutput, TextAlign, YLocation,
+    LineExtend, LineOutput, MarkerLocation, MarkerOutput, MarkerShape, PlotOutput, PlotStyle,
+    ScreenCorner, ScreenLabelOutput, Size, TableOutput, TextAlign, YLocation,
 };
 use degenview_pine::strategy::StrategyReport;
 use eframe::egui::{
@@ -360,6 +360,7 @@ impl PineLayer<'_> {
         self.draw_markers(painter);
         self.draw_arrows(painter);
         self.draw_labels(painter);
+        self.draw_screen_labels(painter);
     }
 
     /// What of the script's visuals a pointer can take hold of: its plots, lines and marks.
@@ -376,6 +377,7 @@ impl PineLayer<'_> {
         self.draw_markers(&painter);
         self.draw_arrows(&painter);
         self.draw_labels(&painter);
+        self.draw_screen_labels(&painter);
     }
 
     // MARK: Background
@@ -1102,6 +1104,50 @@ impl PineLayer<'_> {
         }
     }
 
+    /// Screen-anchored text labels (`OBJ_LABEL`): pixel distances from a chart plot corner.
+    pub fn draw_screen_labels(&self, painter: &Painter) {
+        for label in &self.pine.screen_labels {
+            if label.text.is_empty() || !is_visible(label.text_color) {
+                continue;
+            }
+            let rect = self.screen_label_rect(painter, label);
+            let font = font_id(label_font_size(label.size), label.font_family);
+            aligned_text_at(
+                painter,
+                &label.text,
+                font,
+                rgba(label.text_color),
+                rect.min,
+                Align2::LEFT_TOP,
+                Align::Min,
+            );
+        }
+    }
+
+    fn screen_label_rect(&self, painter: &Painter, label: &ScreenLabelOutput) -> Rect {
+        let font = font_id(label_font_size(label.size), label.font_family);
+        let measured = measure(painter, &label.text, font);
+        let point = match label.corner {
+            ScreenCorner::LeftUpper => {
+                Pos2::new(self.plot.left() + label.x, self.plot.top() + label.y)
+            }
+            ScreenCorner::LeftLower => {
+                Pos2::new(self.plot.left() + label.x, self.plot.bottom() - label.y)
+            }
+            ScreenCorner::RightLower => {
+                Pos2::new(self.plot.right() - label.x, self.plot.bottom() - label.y)
+            }
+            ScreenCorner::RightUpper => {
+                Pos2::new(self.plot.right() - label.x, self.plot.top() + label.y)
+            }
+        };
+        let origin = Pos2::new(
+            point.x - label.anchor_x * measured.x,
+            point.y - label.anchor_y * measured.y,
+        );
+        Rect::from_min_size(origin, measured)
+    }
+
     /// Where a label sits: its bubble, pointer and glyph, from its anchor and measured text. None
     /// when the bar is not on screen.
     fn label_geometry(
@@ -1385,6 +1431,11 @@ impl PineLayer<'_> {
             .any(|l| l.tooltip.as_deref().is_some_and(|t| !t.is_empty()))
             || self
                 .pine
+                .screen_labels
+                .iter()
+                .any(|l| l.tooltip.as_deref().is_some_and(|t| !t.is_empty()))
+            || self
+                .pine
                 .tables
                 .iter()
                 .any(|t| t.cells.iter().any(|c| c.tooltip.is_some()))
@@ -1422,6 +1473,18 @@ impl PineLayer<'_> {
                 }
             }
             let rect = shown.intersect(self.plot);
+            if rect.is_positive() {
+                targets.push(HoverTarget {
+                    rect,
+                    text: text.to_owned(),
+                });
+            }
+        }
+        for label in &self.pine.screen_labels {
+            let Some(text) = label.tooltip.as_deref().filter(|t| !t.is_empty()) else {
+                continue;
+            };
+            let rect = self.screen_label_rect(painter, label).intersect(self.plot);
             if rect.is_positive() {
                 targets.push(HoverTarget {
                     rect,
@@ -4067,5 +4130,65 @@ mod tests {
             body.max.y < anchor.y - 1.0,
             "the body ends above the pointer: {body:?}"
         );
+    }
+    #[test]
+    fn screen_labels_place_text_in_pixels_from_the_plot_corners() {
+        let mut output = empty();
+        output.screen_labels = vec![
+            ScreenLabelOutput {
+                id: 0,
+                text: "top left".into(),
+                corner: ScreenCorner::LeftUpper,
+                x: 10.0,
+                y: 20.0,
+                anchor_x: 0.0,
+                anchor_y: 0.0,
+                text_color: 0xFFFF_FFFF,
+                size: Size::Normal,
+                font_family: FontFamily::Default,
+                tooltip: Some("tip".into()),
+                force_overlay: true,
+            },
+            ScreenLabelOutput {
+                id: 1,
+                text: "bottom right".into(),
+                corner: ScreenCorner::RightLower,
+                x: 12.0,
+                y: 14.0,
+                anchor_x: 1.0,
+                anchor_y: 1.0,
+                text_color: 0xFFFF_FFFF,
+                size: Size::Normal,
+                font_family: FontFamily::Default,
+                tooltip: None,
+                force_overlay: true,
+            },
+        ];
+        let candles = candles(5);
+        let ctx = egui::Context::default();
+        let mut frame = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let (x, y) = (|i| i as f32 * 20.0 + 10.0, |p| (200.0 - p) as f32);
+            let layer = layer(&output, &candles, &x, &y);
+            let first = layer.screen_label_rect(ui.painter(), &output.screen_labels[0]);
+            let second = layer.screen_label_rect(ui.painter(), &output.screen_labels[1]);
+            assert!((first.min.x - 10.0).abs() < 0.01, "{first:?}");
+            assert!((first.min.y - 20.0).abs() < 0.01, "{first:?}");
+            assert!((second.max.x - 188.0).abs() < 0.01, "{second:?}");
+            assert!((second.max.y - 86.0).abs() < 0.01, "{second:?}");
+            layer.draw_screen_labels(ui.painter());
+        });
+        frame.textures_delta.clear();
+        assert!(!frame.shapes.is_empty(), "screen labels draw text");
+        let targets = {
+            let mut target_count = 0;
+            let mut frame = ctx.run_ui(egui::RawInput::default(), |ui| {
+                let (x, y) = (|i| i as f32 * 20.0 + 10.0, |p| (200.0 - p) as f32);
+                let layer = layer(&output, &candles, &x, &y);
+                target_count = layer.label_targets(ui.painter()).len();
+            });
+            frame.textures_delta.clear();
+            target_count
+        };
+        assert_eq!(targets, 1);
     }
 }

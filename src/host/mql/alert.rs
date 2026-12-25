@@ -6,6 +6,7 @@
 use super::chart::mql_period;
 use super::compile::map_diagnostic;
 use super::inputs::runtime_values;
+use super::timeframes::{OtherTimeframes, engine_bar};
 use crate::model::alert::pine::ScriptFailure;
 use degenview_alert_core::PineAlertSignalKind;
 use degenview_market_core::{Kline, Timeframe};
@@ -42,6 +43,7 @@ struct MqlAlertState {
     last_poll_ms: Option<i64>,
     reset_pending: bool,
     event_id: usize,
+    other_timeframes: OtherTimeframes,
 }
 
 impl MqlAlertState {
@@ -77,6 +79,13 @@ impl MqlAlertState {
             )));
         }
         let lowered = lower(checked.program);
+        let other_timeframes = OtherTimeframes::new(
+            source,
+            |name| library_source(libraries, name),
+            &inputs,
+            &symbol,
+            mql_period(Some(timeframe), None),
+        );
         Ok(Self {
             source: source.to_owned(),
             source_map: parsed.source_map,
@@ -95,6 +104,7 @@ impl MqlAlertState {
             last_poll_ms: None,
             reset_pending: false,
             event_id: 0,
+            other_timeframes,
         })
     }
 
@@ -115,19 +125,7 @@ impl MqlAlertState {
         let Some(last_kline) = bars.last() else {
             return Vec::new();
         };
-        let engine_bars: Vec<Bar> = bars
-            .iter()
-            .map(|bar| Bar {
-                time: bar.open_time / 1000,
-                open: bar.open,
-                high: bar.high,
-                low: bar.low,
-                close: bar.close,
-                tick_volume: bar.volume.max(0.0) as i64,
-                real_volume: 0,
-                spread: 0,
-            })
-            .collect();
+        let engine_bars: Vec<Bar> = bars.iter().map(engine_bar).collect();
         let first_open = engine_bars.first().map(|bar| bar.time);
         let current_ms = as_of_ms.unwrap_or(now_ms);
         let closed = last_kline.close_time <= current_ms;
@@ -150,8 +148,10 @@ impl MqlAlertState {
             || self.reset_pending;
         self.reset_pending = false;
         let suppress = reset;
+        self.other_timeframes.refresh();
         let host = MqlAlertHost {
             bars: engine_bars.clone(),
+            other_bars: self.other_timeframes.bars(),
             symbol: self.symbol.ticker.clone(),
             period: mql_period(Some(self.timeframe), None),
             digits: self
@@ -427,6 +427,7 @@ fn library_source(libraries: &BTreeMap<String, String>, path: &str) -> Option<St
 
 struct MqlAlertHost {
     bars: Vec<Bar>,
+    other_bars: Arc<HashMap<i32, Vec<Bar>>>,
     symbol: String,
     period: i32,
     digits: i32,
@@ -462,10 +463,13 @@ impl Host for MqlAlertHost {
         self.point
     }
     fn bars(&self, symbol: &str, period: i32) -> Option<&[Bar]> {
-        if self.symbol_matches(symbol) && (period == self.period || period == 0) {
+        if !self.symbol_matches(symbol) {
+            return None;
+        }
+        if period == self.period || period == 0 {
             Some(&self.bars)
         } else {
-            None
+            self.other_bars.get(&period).map(Vec::as_slice)
         }
     }
     fn symbol_info_double(&self, symbol: &str, property: i32) -> Option<f64> {
@@ -641,5 +645,65 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
         let events = run.advance(&bars(3, false), 3_000, None, false);
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].message, "included 3");
+    }
+
+    #[test]
+    fn alerts_discover_other_timeframes_and_the_host_serves_them() {
+        let source = r#"
+#property indicator_chart_window
+int h4;
+int OnInit()
+{
+    h4 = iMA(_Symbol, PERIOD_H4, 14, 0, MODE_EMA, PRICE_CLOSE);
+    return h4 == INVALID_HANDLE ? INIT_FAILED : INIT_SUCCEEDED;
+}
+int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
+{
+    return rates_total;
+}
+"#;
+        let symbol = SymbolInfo {
+            ticker: "BTCUSDT".into(),
+            ticker_id: "BINANCE:BTCUSDT".into(),
+            ..SymbolInfo::default()
+        };
+        let state = MqlAlertState::new(
+            source,
+            &BTreeMap::new(),
+            HashMap::new(),
+            symbol.clone(),
+            Timeframe::HOUR_1,
+        )
+        .unwrap();
+        assert_eq!(
+            state.other_timeframes.wanted_timeframes(),
+            &[(16_388, Timeframe::HOUR_4)]
+        );
+        let host = MqlAlertHost {
+            bars: Vec::new(),
+            other_bars: Arc::new(HashMap::from([(
+                16_388,
+                vec![Bar {
+                    time: 1,
+                    open: 1.0,
+                    high: 1.0,
+                    low: 1.0,
+                    close: 1.0,
+                    tick_volume: 0,
+                    real_volume: 0,
+                    spread: 0,
+                }],
+            )])),
+            symbol: "BTCUSDT".into(),
+            period: 16_385,
+            digits: 2,
+            point: 0.01,
+            now_ms: 0,
+            info: symbol,
+            custom_files: Arc::default(),
+        };
+        assert_eq!(host.bars("BTCUSDT", 16_388).map(<[Bar]>::len), Some(1));
+        assert!(host.bars("BTCUSDT", 32769).is_none());
+        assert!(host.bars("AAPL", 16_388).is_none());
     }
 }

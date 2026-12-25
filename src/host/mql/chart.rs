@@ -3,12 +3,12 @@
 //! and mapped into the same neutral `VisualOutput` the chart renderer draws.
 
 use super::inputs;
+use super::timeframes::{MQL_HISTORY_BARS, OtherTimeframes, engine_bar};
 use crate::host::pine::chart::{ChartFrame, InstanceStatus, PineLogs, Series};
 use crate::model::pine::instance::{PineInstance, StoredInput, VisualOrder};
 use crate::model::pine::script::ScriptLanguage;
 use crate::ui::kit::loading::SHOWN_AFTER;
-use degenview_market::error::ProviderError;
-use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
+use degenview_market_core::{Kline, Timeframe};
 use degenview_mql::indicator::{IndicatorMetadata, PlotSpec};
 use degenview_mql::runtime::IndicatorResult;
 use degenview_mql::runtime::{Bar, ChartObject, Host};
@@ -24,7 +24,7 @@ use degenview_pine::outputs::{
     BoxOutput, CandleBar, CandleOutput, DISPLAY_ALL, DISPLAY_DATA_WINDOW, FillAnchors, FillOutput,
     HorizontalLine, LabelOutput, LabelStyle, LineExtend, LineOutput, LineStyle, MarkerKind,
     MarkerLocation, MarkerOutput, MarkerShape, PlotOutput, PlotStyle, PolylineOutput,
-    PolylinePoint, Size, TextAlign, YLocation,
+    PolylinePoint, ScreenCorner, ScreenLabelOutput, Size, TextAlign, YLocation,
 };
 #[cfg(test)]
 use degenview_pine::syntax::token::SourcePosition;
@@ -36,11 +36,7 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
     mpsc::{self, Receiver},
 };
-use std::time::{Duration, Instant};
-
-/// Bars handed to MQL scripts. The chart can warm ten thousand bars, but interpreting long
-/// histories on every live tick is slow; outputs are rebased onto the chart's bars by `BarMap`.
-const MQL_HISTORY_BARS: usize = 1_000;
+use std::time::Instant;
 
 fn same_bars(a: &[Kline], b: &[Kline]) -> bool {
     a.len() == b.len()
@@ -511,222 +507,6 @@ struct WorkerResult {
     placement_known: bool,
 }
 
-/// How long another-timeframe bars are reused before a worker asks the provider again.
-const OTHER_TIMEFRAMES_REFRESH: Duration = Duration::from_secs(30);
-
-/// The chart timeframe for an MQL5 standard timeframe constant name.
-fn timeframe_for_mql_name(name: &str) -> Option<Timeframe> {
-    Some(match name {
-        "PERIOD_M1" => Timeframe::MINUTE_1,
-        "PERIOD_M2" => Timeframe::MINUTE_2,
-        "PERIOD_M3" => Timeframe::MINUTE_3,
-        "PERIOD_M4" => Timeframe::new(4, TimeUnit::Minute).ok()?,
-        "PERIOD_M5" => Timeframe::MINUTE_5,
-        "PERIOD_M6" => Timeframe::new(6, TimeUnit::Minute).ok()?,
-        "PERIOD_M10" => Timeframe::MINUTE_10,
-        "PERIOD_M12" => Timeframe::new(12, TimeUnit::Minute).ok()?,
-        "PERIOD_M15" => Timeframe::MINUTE_15,
-        "PERIOD_M20" => Timeframe::new(20, TimeUnit::Minute).ok()?,
-        "PERIOD_M30" => Timeframe::MINUTE_30,
-        "PERIOD_H1" => Timeframe::HOUR_1,
-        "PERIOD_H2" => Timeframe::HOUR_2,
-        "PERIOD_H3" => Timeframe::HOUR_3,
-        "PERIOD_H4" => Timeframe::HOUR_4,
-        "PERIOD_H6" => Timeframe::HOUR_6,
-        "PERIOD_H8" => Timeframe::HOUR_8,
-        "PERIOD_H12" => Timeframe::HOUR_12,
-        "PERIOD_D1" => Timeframe::DAY_1,
-        "PERIOD_W1" => Timeframe::WEEK_1,
-        "PERIOD_MN1" => Timeframe::MONTH_1,
-        _ => return None,
-    })
-}
-
-/// The chart timeframe for an MQL5 timeframe constant value, or none for an unsupported value.
-fn timeframe_of_mql_period(period: i32) -> Option<Timeframe> {
-    Some(match period {
-        1 => Timeframe::MINUTE_1,
-        2 => Timeframe::MINUTE_2,
-        3 => Timeframe::MINUTE_3,
-        4 => Timeframe::new(4, TimeUnit::Minute).ok()?,
-        5 => Timeframe::MINUTE_5,
-        6 => Timeframe::new(6, TimeUnit::Minute).ok()?,
-        10 => Timeframe::MINUTE_10,
-        12 => Timeframe::new(12, TimeUnit::Minute).ok()?,
-        15 => Timeframe::MINUTE_15,
-        20 => Timeframe::new(20, TimeUnit::Minute).ok()?,
-        30 => Timeframe::MINUTE_30,
-        16385 => Timeframe::HOUR_1,
-        16386 => Timeframe::HOUR_2,
-        16387 => Timeframe::HOUR_3,
-        16388 => Timeframe::HOUR_4,
-        16390 => Timeframe::HOUR_6,
-        16392 => Timeframe::HOUR_8,
-        16396 => Timeframe::HOUR_12,
-        16408 => Timeframe::DAY_1,
-        32769 => Timeframe::WEEK_1,
-        49153 => Timeframe::MONTH_1,
-        _ => return None,
-    })
-}
-
-fn source_of_symbol(info: &SymbolInfo) -> Option<DataSource> {
-    let (ticker_id, _) = crate::model::chart::session_choice::split(&info.ticker_id);
-    let (slug, _) = ticker_id.split_once(':')?;
-    DataSource::from_watchlist_slug(slug)
-}
-
-fn collect_timeframes_from_text(text: &str, out: &mut Vec<i32>) {
-    for token in text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')) {
-        if let Some(timeframe) = timeframe_for_mql_name(token) {
-            out.push(mql_period(Some(timeframe), None));
-        }
-    }
-}
-
-fn collect_timeframes_from_source(
-    text: &str,
-    files: &HashMap<String, String>,
-    out: &mut Vec<i32>,
-    visited: &mut HashSet<String>,
-    depth: usize,
-) {
-    if depth > 16 {
-        return;
-    }
-    collect_timeframes_from_text(text, out);
-    for line in text.lines() {
-        let line = line.trim();
-        let Some(rest) = line.strip_prefix("#include") else {
-            continue;
-        };
-        let rest = rest.trim();
-        let name = if let Some(inner) = rest.strip_prefix('"') {
-            inner.split('"').next()
-        } else if let Some(inner) = rest.strip_prefix('<') {
-            inner.split('>').next()
-        } else {
-            None
-        };
-        let Some(name) = name else {
-            continue;
-        };
-        if !visited.insert(name.to_ascii_lowercase()) {
-            continue;
-        }
-        if let Some(included) = include_file(files, name) {
-            collect_timeframes_from_source(&included, files, out, visited, depth + 1);
-        }
-    }
-}
-
-/// Timeframes another series in the script reads: period constants in the source/includes and
-/// stored input overrides that carry a timeframe constant. The chart's own timeframe is omitted.
-fn requested_timeframes(config: &WorkerConfig) -> Vec<(i32, Timeframe)> {
-    let mut codes = Vec::new();
-    let mut visited = HashSet::new();
-    collect_timeframes_from_source(
-        &config.source,
-        &config.custom_files,
-        &mut codes,
-        &mut visited,
-        0,
-    );
-    for value in config.inputs.values() {
-        if let InputValue::Int(code) = value
-            && timeframe_of_mql_period(*code as i32).is_some()
-        {
-            codes.push(*code as i32);
-        }
-    }
-    codes.sort_unstable();
-    codes.dedup();
-    let current = mql_period(config.timeframe, config.bar_seconds);
-    codes
-        .into_iter()
-        .filter(|code| *code != current)
-        .filter_map(|code| timeframe_of_mql_period(code).map(|timeframe| (code, timeframe)))
-        .collect()
-}
-
-fn engine_bar(bar: &Kline) -> Bar {
-    Bar {
-        time: bar.open_time / 1000,
-        open: bar.open,
-        high: bar.high,
-        low: bar.low,
-        close: bar.close,
-        tick_volume: bar.volume.max(0.0) as i64,
-        real_volume: 0,
-        spread: 0,
-    }
-}
-
-/// Other-timeframe bars fetched for the script's `iMA`/`iRSI`/... calls on the chart's own market.
-struct OtherTimeframes {
-    source: Option<DataSource>,
-    symbol: String,
-    wanted: Vec<(i32, Timeframe)>,
-    bars: Arc<HashMap<i32, Vec<Bar>>>,
-    refreshed_at: Option<Instant>,
-}
-
-impl OtherTimeframes {
-    fn new(config: &WorkerConfig) -> Self {
-        let source = source_of_symbol(&config.symbol);
-        let wanted = if source.is_some() {
-            requested_timeframes(config)
-        } else {
-            Vec::new()
-        };
-        Self {
-            source,
-            symbol: config.symbol.ticker.clone(),
-            wanted,
-            bars: Arc::default(),
-            refreshed_at: None,
-        }
-    }
-
-    fn refresh(&mut self) {
-        if self.source.is_none() || self.wanted.is_empty() {
-            return;
-        }
-        if self
-            .refreshed_at
-            .is_some_and(|at| at.elapsed() < OTHER_TIMEFRAMES_REFRESH)
-        {
-            return;
-        }
-        self.refresh_with(|source, symbol, timeframe, limit| {
-            crate::service::fetch_klines(source, symbol, timeframe, limit)
-        });
-    }
-
-    fn refresh_with(
-        &mut self,
-        mut fetch: impl FnMut(DataSource, &str, Timeframe, u32) -> Result<Vec<Kline>, ProviderError>,
-    ) {
-        let Some(source) = self.source else {
-            return;
-        };
-        let mut map = (*self.bars).clone();
-        let mut fetched_any = false;
-        for &(period, timeframe) in &self.wanted {
-            if let Ok(klines) = fetch(source, &self.symbol, timeframe, MQL_HISTORY_BARS as u32) {
-                let skip = klines.len().saturating_sub(MQL_HISTORY_BARS);
-                let bars = klines[skip..].iter().map(engine_bar).collect();
-                map.insert(period, bars);
-                fetched_any = true;
-            }
-        }
-        if fetched_any || self.refreshed_at.is_none() {
-            self.bars = Arc::new(map);
-        }
-        self.refreshed_at = Some(Instant::now());
-    }
-}
-
 struct WorkerConfig {
     source: String,
     inputs: HashMap<String, InputValue>,
@@ -895,14 +675,16 @@ fn run_one(
             }
             let lowered: LoweredProgram = lower(checked.program);
             let metadata = lowered.indicator.clone();
-            let mut other_timeframes = OtherTimeframes::new(&config);
-            other_timeframes.refresh();
-            let host = MqlHost::new(
-                &config,
-                &request,
-                cancellation,
-                Arc::clone(&other_timeframes.bars),
+            let current_period = mql_period(config.timeframe, config.bar_seconds);
+            let mut other_timeframes = OtherTimeframes::new(
+                &config.source,
+                |name| include_file(&config.custom_files, name),
+                &config.inputs,
+                &config.symbol,
+                current_period,
             );
+            other_timeframes.refresh();
+            let host = MqlHost::new(&config, &request, cancellation, other_timeframes.bars());
             let mut interp = Box::new(Interpreter::new_owned(
                 lowered,
                 Box::new(host),
@@ -965,7 +747,7 @@ fn run_ready(
         &ready.config,
         &request,
         cancellation,
-        Arc::clone(&ready.other_timeframes.bars),
+        ready.other_timeframes.bars(),
     );
     let _ = ready.interp.set_host(Box::new(host));
     let first_open = request.bars.first().map(|bar| bar.open_time);
@@ -1692,6 +1474,35 @@ fn object_point(object: &ChartObject, index: usize) -> Option<(i64, f64)> {
     object.points.get(index).copied()
 }
 
+fn screen_anchor(anchor: Option<i64>, corner: ScreenCorner) -> (f32, f32) {
+    match anchor {
+        Some(0) => (0.0, 0.0),
+        Some(1) => (0.0, 0.5),
+        Some(2) => (0.0, 1.0),
+        Some(3) => (0.5, 1.0),
+        Some(4) => (1.0, 1.0),
+        Some(5) => (1.0, 0.5),
+        Some(6) => (1.0, 0.0),
+        Some(7) => (0.5, 0.0),
+        Some(8) => (0.5, 0.5),
+        _ => match corner {
+            ScreenCorner::LeftUpper => (0.0, 0.0),
+            ScreenCorner::LeftLower => (0.0, 1.0),
+            ScreenCorner::RightLower => (1.0, 1.0),
+            ScreenCorner::RightUpper => (1.0, 0.0),
+        },
+    }
+}
+
+fn screen_font_family(name: &str) -> degenview_pine::outputs::FontFamily {
+    let lower = name.to_ascii_lowercase();
+    if lower.contains("courier") || lower.contains("consolas") || lower.contains("mono") {
+        degenview_pine::outputs::FontFamily::Monospace
+    } else {
+        degenview_pine::outputs::FontFamily::Default
+    }
+}
+
 fn map_chart_objects(objects: &[ChartObject], bars: &[Kline], output: &mut VisualOutput) {
     let min_price = bars.iter().map(|bar| bar.low).fold(f64::INFINITY, f64::min);
     let max_price = bars
@@ -1837,26 +1648,42 @@ fn map_chart_objects(objects: &[ChartObject], bars: &[Kline], output: &mut Visua
                 });
             }
             102 => {
-                // Screen-anchored labels have no bar or price anchor in the neutral Pine output.
-                // Hang them above the newest bar; their pixel Y distance is not a price and must
-                // not stretch the chart's price scale.
-                let x = bars.len().saturating_sub(1) as i64;
-                let id = output.labels.len();
-                output.labels.push(LabelOutput {
+                // MQL screen-anchored labels use pixel distances from a chart corner; keep them
+                // out of price/bar coordinates so they sit in the corner and never stretch the
+                // price scale.
+                let corner = match object.integer_property(1026, 0).unwrap_or(0) {
+                    1 => ScreenCorner::LeftLower,
+                    2 => ScreenCorner::RightLower,
+                    3 => ScreenCorner::RightUpper,
+                    _ => ScreenCorner::LeftUpper,
+                };
+                let (anchor_x, anchor_y) = screen_anchor(object.integer_property(1011, 0), corner);
+                let size = object
+                    .integer_property(1002, 0)
+                    .filter(|value| *value > 0)
+                    .map(|value| Size::Points(u16::try_from(value.clamp(1, 200)).unwrap_or(12)))
+                    .unwrap_or(Size::Normal);
+                let font_family = object
+                    .string_property(1001, 0)
+                    .map(screen_font_family)
+                    .unwrap_or_default();
+                let id = output.screen_labels.len();
+                output.screen_labels.push(ScreenLabelOutput {
                     id,
-                    x,
-                    y: 0.0,
                     text,
-                    color: None,
+                    corner,
+                    x: object.integer_property(1012, 0).unwrap_or(0) as f32,
+                    y: object.integer_property(1013, 0).unwrap_or(0) as f32,
+                    anchor_x,
+                    anchor_y,
                     text_color: color,
-                    style: LabelStyle::LabelCenter,
-                    size: Size::Normal,
-                    font_family: Default::default(),
-                    tooltip: None,
-                    text_align: TextAlign::Left,
-                    yloc: YLocation::AboveBar,
-                    time_anchored: false,
-                    force_overlay: false,
+                    size,
+                    font_family,
+                    tooltip: object
+                        .string_property(206, 0)
+                        .filter(|tip| !tip.is_empty())
+                        .map(str::to_owned),
+                    force_overlay: true,
                 });
             }
             25 | 26 | 31 | 32 | 100 => {
@@ -2651,96 +2478,51 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
 }
 "#;
         let output = output_for_test(SOURCE, &hourly(20));
-        assert_eq!(output.labels.len(), 1);
-        assert_eq!(output.labels[0].text, "Spread: 3 points");
-        assert_eq!(output.labels[0].yloc, YLocation::AboveBar);
-        assert_eq!(output.labels[0].y, 0.0);
-    }
-
-    fn other_timeframe_config() -> WorkerConfig {
-        let files = HashMap::from([(
-            "Deps.mqh".to_owned(),
-            "int h = iMA(_Symbol, PERIOD_H4, 14, 0, MODE_EMA, PRICE_CLOSE);\n".to_owned(),
-        )]);
-        WorkerConfig {
-            source: "#include \"Deps.mqh\"\nint a = iMA(_Symbol, PERIOD_M15, 14, 0, MODE_EMA, PRICE_CLOSE);\nint b = iMA(_Symbol, PERIOD_CURRENT, 14, 0, MODE_EMA, PRICE_CLOSE);\n".to_owned(),
-            inputs: HashMap::from([("TF".to_owned(), InputValue::Int(16_388))]),
-            symbol: SymbolInfo {
-                ticker: "BTCUSDT".into(),
-                ticker_id: "BINANCE:BTCUSDT".into(),
-                ..SymbolInfo::default()
-            },
-            timeframe: Some(Timeframe::HOUR_1),
-            bar_seconds: None,
-            theme: ChartTheme::DARK,
-            custom_sources: Arc::default(),
-            custom_files: Arc::new(files),
-        }
+        assert!(output.labels.is_empty());
+        assert_eq!(output.screen_labels.len(), 1);
+        let label = &output.screen_labels[0];
+        assert_eq!(label.text, "Spread: 3 points");
+        assert_eq!(label.corner, ScreenCorner::LeftUpper);
+        assert_eq!((label.x, label.y), (10.0, 130.0));
+        assert_eq!((label.anchor_x, label.anchor_y), (0.0, 0.0));
+        assert_eq!(label.force_overlay, true);
     }
 
     #[test]
-    fn other_timeframes_are_collected_from_source_includes_and_inputs() {
-        let config = other_timeframe_config();
+    fn screen_labels_map_corner_anchor_font_and_tooltip() {
+        const SOURCE: &str = r#"
+#property indicator_chart_window
+#property indicator_plots 0
+int OnInit()
+{
+    ObjectCreate(0, "Panel", OBJ_LABEL, 0, 0, 0);
+    ObjectSetInteger(0, "Panel", OBJPROP_CORNER, CORNER_RIGHT_LOWER);
+    ObjectSetInteger(0, "Panel", OBJPROP_ANCHOR, ANCHOR_RIGHT_LOWER);
+    ObjectSetInteger(0, "Panel", OBJPROP_XDISTANCE, 12);
+    ObjectSetInteger(0, "Panel", OBJPROP_YDISTANCE, 24);
+    ObjectSetInteger(0, "Panel", OBJPROP_FONTSIZE, 14);
+    ObjectSetString(0, "Panel", OBJPROP_FONT, "Courier New");
+    ObjectSetString(0, "Panel", OBJPROP_TEXT, "Panel");
+    ObjectSetString(0, "Panel", OBJPROP_TOOLTIP, "details");
+    return INIT_SUCCEEDED;
+}
+int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
+{
+    return rates_total;
+}
+"#;
+        let output = output_for_test(SOURCE, &hourly(20));
+        assert_eq!(output.screen_labels.len(), 1);
+        let label = &output.screen_labels[0];
+        assert_eq!(label.corner, ScreenCorner::RightLower);
+        assert_eq!((label.x, label.y), (12.0, 24.0));
+        assert_eq!((label.anchor_x, label.anchor_y), (1.0, 1.0));
+        assert_eq!(label.size, Size::Points(14));
         assert_eq!(
-            requested_timeframes(&config),
-            vec![(15, Timeframe::MINUTE_15), (16_388, Timeframe::HOUR_4)]
+            label.font_family,
+            degenview_pine::outputs::FontFamily::Monospace
         );
-        assert_eq!(source_of_symbol(&config.symbol), Some(DataSource::Binance));
-    }
-
-    #[test]
-    fn other_timeframe_fetch_fills_the_chart_host() {
-        let config = other_timeframe_config();
-        let mut other = OtherTimeframes::new(&config);
-        let mut calls = Vec::new();
-        other.refresh_with(|source, symbol, timeframe, limit| {
-            calls.push((source, symbol.to_owned(), timeframe, limit));
-            Ok(vec![Kline {
-                open_time: 0,
-                close_time: timeframe.nominal_ms() - 1,
-                open: 1.0,
-                high: 1.0,
-                low: 1.0,
-                close: timeframe.nominal_ms() as f64,
-                volume: 1.0,
-            }])
-        });
-        assert_eq!(
-            calls,
-            vec![
-                (
-                    DataSource::Binance,
-                    "BTCUSDT".to_owned(),
-                    Timeframe::MINUTE_15,
-                    1_000
-                ),
-                (
-                    DataSource::Binance,
-                    "BTCUSDT".to_owned(),
-                    Timeframe::HOUR_4,
-                    1_000
-                ),
-            ]
-        );
-        let request = WorkerRequest {
-            generation: 0,
-            bars: Arc::new(hourly(2)),
-            now_ms: 0,
-        };
-        let host = MqlHost::new(
-            &config,
-            &request,
-            &Arc::new(AtomicBool::new(false)),
-            Arc::clone(&other.bars),
-        );
-        assert_eq!(
-            host.bars("BTCUSDT", 15).map(|bars| bars[0].close),
-            Some(Timeframe::MINUTE_15.nominal_ms() as f64)
-        );
-        assert_eq!(host.bars("BTCUSDT", 16_388).map(<[Bar]>::len), Some(1));
-        assert_eq!(host.bars("BTCUSDT", 16_385).map(<[Bar]>::len), Some(2));
-        assert!(host.bars("BTCUSDT", 32_769).is_none());
-        assert!(host.bars("AAPL", 15).is_none());
+        assert_eq!(label.tooltip.as_deref(), Some("details"));
     }
 
     #[test]

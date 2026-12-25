@@ -69,9 +69,12 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
   onto the chart's bars by open time), with host symbol/timeframe properties, and refresh
   incrementally (`prev_calculated`), preserving earlier buffer values; a failed run leaves the
   last valid output visible. Standard `PERIOD_*` timeframes referenced by the script are fetched
-  for the chart's market (cached briefly on the worker) and exposed to `iMA`/`iRSI`/... handles
-  and series functions. Runtime errors and warnings appear in Diagnostics/logs. Chart snapshot
-  exports include MQL5 script outputs (plots, objects, panes), matching the live chart.
+  for the chart's or saved alert's market (cached briefly on the worker) and exposed to
+  `iMA`/`iRSI`/... handles and series functions. Screen-anchored `OBJ_LABEL` objects map to
+  corner-relative pixel labels with `OBJPROP_CORNER`, `OBJPROP_ANCHOR`, `OBJPROP_XDISTANCE`,
+  `OBJPROP_YDISTANCE`, `OBJPROP_FONTSIZE` and `OBJPROP_FONT`. Runtime errors and warnings appear
+  in Diagnostics/logs. Chart snapshot exports include MQL5 script outputs (plots, objects, panes),
+  matching the live chart.
 - Print/Comment/Alert output appears in the chart/Studio Logs pane; MQL diagnostics appear in
   Problems and the Problems chip.
 - MCP tools expose MQL5 scripts through the existing Pine script domain: `language` is returned

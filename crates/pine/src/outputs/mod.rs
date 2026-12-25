@@ -451,6 +451,37 @@ impl LabelOutput {
     }
 }
 
+/// Which chart corner a screen-anchored label measures its pixel distances from.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ScreenCorner {
+    #[default]
+    LeftUpper,
+    LeftLower,
+    RightLower,
+    RightUpper,
+}
+
+/// A text label placed in pixels from a chart plot corner (MQL5 `OBJ_LABEL`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ScreenLabelOutput {
+    pub id: usize,
+    pub text: String,
+    pub corner: ScreenCorner,
+    /// Horizontal pixel distance from the chosen corner.
+    pub x: f32,
+    /// Vertical pixel distance from the chosen corner.
+    pub y: f32,
+    /// Which point of the measured text box the distance lands on: 0 left/top, 1 right/bottom.
+    pub anchor_x: f32,
+    pub anchor_y: f32,
+    pub text_color: u32,
+    pub size: Size,
+    pub font_family: FontFamily,
+    pub tooltip: Option<String>,
+    /// `force_overlay`: draw on the main chart even when the script has its own pane.
+    pub force_overlay: bool,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct BoxOutput {
     pub id: usize,

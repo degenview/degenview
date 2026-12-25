@@ -5,3 +5,4 @@ pub mod alert;
 pub mod chart;
 pub mod compile;
 pub mod inputs;
+pub(super) mod timeframes;

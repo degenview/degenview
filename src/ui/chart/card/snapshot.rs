@@ -214,7 +214,7 @@ impl ChartCard {
     pub fn pine_visual_for_tests(&self, id: u64) -> VisualCounts {
         let output = self.pine.styled_for_tests(id).expect("the script ran");
         VisualCounts {
-            labels: output.labels.len(),
+            labels: output.labels.len() + output.screen_labels.len(),
             lines: output.lines.len(),
             boxes: output.boxes.len(),
             tables: output.tables.len(),
