@@ -144,6 +144,16 @@ impl Grid {
         (day, forex::day_open_ms(day) + after)
     }
 
+    /// The trading day of the forex-day session that holds `t_ms`.
+    pub fn trading_day_of(self, t_ms: i64) -> i64 {
+        self.session_at(t_ms).0
+    }
+
+    /// When the session of the trading day `day` opens.
+    pub fn session_start_ms(self, day: i64) -> i64 {
+        forex::day_open_ms(day) + self.session_open_ms()
+    }
+
     /// On how many days of a week a market on this grid trades.
     pub fn open_days(self) -> i64 {
         match self {

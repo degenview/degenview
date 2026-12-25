@@ -19,6 +19,13 @@ pub(crate) trait KlineEndpoint {
 
     /// Up to `limit` candles of length `base`, oldest first: the newest ones when `before` is
     /// `None`, otherwise those that open before it (exclusive, in milliseconds), however the
+    /// How `timeframe` of `symbol` is made from the base candles. The source's own hours unless
+    /// its markets keep different ones.
+    fn plan(&self, symbol: &VenueSymbol, timeframe: Timeframe) -> Result<FoldPlan, ProviderError> {
+        plan(Self::SOURCE, timeframe)
+            .map_err(|_| ProviderError::unsupported(symbol.listing(), timeframe))
+    }
+
     /// exchange spells its own cursor.
     fn page(
         &self,
@@ -74,7 +81,7 @@ fn latest<E: KlineEndpoint>(
     timeframe: Timeframe,
     limit: usize,
 ) -> Result<Vec<Kline>, ProviderError> {
-    let plan = plan(E::SOURCE, timeframe)?;
+    let plan = endpoint.plan(symbol, timeframe)?;
     let id = symbol.as_str();
     let requested = E::PAGING.requested(plan, limit);
     let windowed = matches!(
@@ -102,7 +109,7 @@ fn range<E: KlineEndpoint>(
     end_ms: i64,
     max: usize,
 ) -> Result<Vec<Kline>, ProviderError> {
-    let plan = plan(E::SOURCE, timeframe)?;
+    let plan = endpoint.plan(symbol, timeframe)?;
     page_back(endpoint, symbol.as_str(), plan, start_ms, end_ms, max)
 }
 

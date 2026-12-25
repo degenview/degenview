@@ -41,12 +41,20 @@ impl SymbolSearch for Ibkr {
             );
             return Ok(Found::ranked(vec![hit], id, Cut::First(WIDE_HITS)));
         }
+        // A future named as one (`ES1!`, `ESZ6`) is no share's ticker.
+        if let Some((product, Some(term))) = self.typed_future(query) {
+            let hits = self.future_hits(product, Some(term))?;
+            let id = hits
+                .first()
+                .map_or(pattern.to_uppercase(), |hit| hit.full_symbol.clone());
+            return Ok(Found::ranked(hits, id, Cut::First(WIDE_HITS)));
+        }
         // The program knows a class share by its space (`BRK B`) and finds nothing for the dot.
         let shares = self
             .gateway
             .search(&wire::ticker(&pattern))
             .map_err(provider_error)?;
-        let hits = shares
+        let mut hits: Vec<SearchResult> = shares
             .iter()
             .filter(|share| is_listed_here(share))
             .map(|share| {
@@ -59,6 +67,13 @@ impl SymbolSearch for Ibkr {
                 .fund(share.fund)
             })
             .collect();
+        // Futures only once the program has answered, as for the rest of this source.
+        match self.matching_futures(query) {
+            Ok(futures) => hits.extend(futures),
+            // A root can be a share's ticker too (`ZM`): the shares still show.
+            Err(error) if hits.is_empty() => return Err(error),
+            Err(_) => {}
+        }
         Ok(Found::ranked(
             hits,
             pattern.to_uppercase(),

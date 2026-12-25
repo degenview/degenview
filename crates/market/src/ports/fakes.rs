@@ -410,6 +410,9 @@ pub struct FakeGateway {
     asked: Mutex<Vec<GatewayAsked>>,
     /// The option contracts listed and their marks; none until given.
     options: Mutex<FakeOptions>,
+    /// The contract months of each futures root; a root not given has none.
+    futures:
+        Mutex<std::collections::HashMap<String, Vec<degenview_market_core::market::cme::Listed>>>,
     /// What the next checks of the connection say; reachable while none is given.
     checks: Mutex<VecDeque<Result<(), gateway::Error>>>,
 }
@@ -454,6 +457,16 @@ impl FakeGateway {
     /// The next request for prices fails with `error`.
     pub fn fail_prices(&self, error: gateway::Error) -> &Self {
         lock(&self.prices).push_back(Err(error));
+        self
+    }
+
+    /// The months of the futures `root` from here on.
+    pub fn list_futures(
+        &self,
+        root: &str,
+        months: Vec<degenview_market_core::market::cme::Listed>,
+    ) -> &Self {
+        lock(&self.futures).insert(root.to_owned(), months);
         self
     }
 
@@ -511,6 +524,13 @@ impl Gateway for FakeGateway {
     fn search(&self, pattern: &str) -> Result<Vec<Share>, gateway::Error> {
         lock(&self.asked).push(GatewayAsked::Search(pattern.to_owned()));
         Self::next(&self.shares)
+    }
+
+    fn futures(
+        &self,
+        root: &str,
+    ) -> Result<Vec<degenview_market_core::market::cme::Listed>, gateway::Error> {
+        Ok(lock(&self.futures).get(root).cloned().unwrap_or_default())
     }
 
     fn prices(&self, tickers: &[&str]) -> Result<Vec<Price>, gateway::Error> {

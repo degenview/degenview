@@ -132,7 +132,7 @@ pub fn body(ui: &mut egui::Ui, state: &mut IbkrState, saved: &Connection) -> Opt
     ui.add(
         egui::Label::new(kit::text(
             tr!(
-                "Charts and prices come from the program's market data: real-time where your Interactive Brokers account has the subscription, delayed otherwise. US shares and funds, regular session. DegenView holds no key or password for Interactive Brokers."
+                "Charts and prices come from the program's market data: real-time where your Interactive Brokers account has the subscription, delayed otherwise. US shares and funds in the regular session, CME Group futures in their whole session. DegenView holds no key or password for Interactive Brokers."
             ),
             kit::size::CALLOUT,
             kit::REGULAR,

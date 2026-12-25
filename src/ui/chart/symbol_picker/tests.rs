@@ -2403,9 +2403,11 @@ fn listed_futures_are_under_futures_and_yahoos_pairs_under_forex() {
         "VN30F1M — VN30 Futures, 1st month",
         "VN30F1M",
     );
+    let es = SearchResult::new(DataSource::Ibkr, "ESZ2026 — E-mini S&P 500", "ESZ2026");
     for (result, own, other) in [
         (&vn30, Scope::Futures, Scope::Forex),
         (&gold, Scope::Futures, Scope::Forex),
+        (&es, Scope::Futures, Scope::Forex),
         (&euro, Scope::Forex, Scope::Futures),
     ] {
         assert!(Scope::All.shows(result));
@@ -2420,12 +2422,12 @@ fn listed_futures_are_under_futures_and_yahoos_pairs_under_forex() {
         assert!(!tab.shows(&stock) && !tab.shows(&index));
     }
     assert!(Scope::Stocks.shows(&stock) && Scope::Indices.shows(&index));
-    // Only Yahoo and Vietcap have futures here: a forex source's markets are never listed there.
+    // Only Yahoo, Vietcap and Interactive Brokers have futures here: a forex source's markets are never listed there.
     let oanda = SearchResult::new(DataSource::Oanda, "XAU_USD", "XAU_USD");
     assert!(!Scope::Futures.shows(&oanda));
     assert_eq!(
         Scope::Futures.venues(),
-        [DataSource::Yahoo, DataSource::Vci]
+        [DataSource::Yahoo, DataSource::Ibkr, DataSource::Vci]
     );
     assert_eq!(search::hit_kind(&vn30), "Futures");
     assert_eq!(search::hit_kind(&gold), "Futures");

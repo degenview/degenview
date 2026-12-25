@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "CME Group futures (CME, CBOT, NYMEX and COMEX) can be charted from Interactive Brokers: the front month or a single contract month, live where your account has the data.",
+      "de": "Futures der CME Group (CME, CBOT, NYMEX und COMEX) lassen sich über Interactive Brokers charten: der Frontmonat oder ein einzelner Kontraktmonat, live, wo Ihr Konto die Daten hat.",
+      "es": "Los futuros de CME Group (CME, CBOT, NYMEX y COMEX) se pueden graficar desde Interactive Brokers: el mes más cercano o un mes de contrato concreto, en directo si tu cuenta tiene los datos.",
+      "hi": "CME Group के फ़्यूचर्स (CME, CBOT, NYMEX और COMEX) अब Interactive Brokers से चार्ट किए जा सकते हैं: निकटतम महीना या कोई एक अनुबंध महीना, और जहाँ आपके खाते में डेटा है वहाँ लाइव।",
+      "pl": "Kontrakty futures CME Group (CME, CBOT, NYMEX i COMEX) można wyświetlać z Interactive Brokers: najbliższy miesiąc lub pojedynczy miesiąc kontraktu, na żywo tam, gdzie Twoje konto ma dane.",
+      "ru": "Фьючерсы CME Group (CME, CBOT, NYMEX и COMEX) можно выводить на график из Interactive Brokers: ближний месяц или отдельный месяц контракта, в реальном времени там, где у вашего счёта есть данные.",
+      "zh": "可以从 Interactive Brokers 查看 CME Group 期货（CME、CBOT、NYMEX 和 COMEX）图表：近月合约或单个合约月份，账户有相应数据时实时更新。",
+      "zh-Hant": "可以從 Interactive Brokers 查看 CME Group 期貨（CME、CBOT、NYMEX 和 COMEX）圖表：近月合約或單一合約月份，帳戶有相應資料時即時更新。"
+    }
+  }
+]

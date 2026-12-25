@@ -2,6 +2,7 @@
 //! gas market, a stock index. No provider has a logo for one, so it is put together from marks:
 //! the flags of a pair's two currencies, a metal's symbol, an index's number beside its country.
 
+use super::cme;
 use super::crypto_cap::Art;
 use super::grammar::biquote::{self, CURRENCIES};
 use crate::DataSource;
@@ -137,6 +138,19 @@ const INDICES: [(&str, &str, &str); 52] = [
 /// The emblem of the market `symbol` names on `source`; `None` for a market that has artwork of
 /// its own (a coin, a share) or none that can be put together (a grain, a bond).
 pub fn of(source: DataSource, symbol: &str) -> Option<Emblem> {
+    if source == DataSource::Ibkr
+        && let Some((product, _)) = cme::parse(symbol)
+    {
+        let front = product.mark?;
+        let back = match front {
+            Mark::Index(_) => Mark::Country("us"),
+            _ => Mark::Currency("USD"),
+        };
+        return Some(Emblem {
+            front,
+            back: Some(back),
+        });
+    }
     // A market cap is a mark; a dominance wears its coin's artwork, which is not put together.
     if let Some(cap) = source.crypto_cap(symbol) {
         return match cap.art {

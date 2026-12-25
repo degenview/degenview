@@ -27112,16 +27112,16 @@ msgid "Leave empty to look on 7496, 7497, 4001 and 4002, the ports the two progr
 msgstr "留空则在 7496、7497、4001 和 4002 上查找，这是两个程序使用的端口。"
 
 #: src/ui/settings/ibkr.rs
-msgid "Charts and prices come from the program's market data: real-time where your Interactive Brokers account has the subscription, delayed otherwise. US shares and funds, regular session. DegenView holds no key or password for Interactive Brokers."
-msgstr "图表和价格来自该程序的行情数据：你的 Interactive Brokers 账户有订阅的显示实时数据，否则为延迟数据。美国股票和基金，常规交易时段。DegenView 不保存 Interactive Brokers 的密钥或密码。"
+msgid "Charts and prices come from the program's market data: real-time where your Interactive Brokers account has the subscription, delayed otherwise. US shares and funds in the regular session, CME Group futures in their whole session. DegenView holds no key or password for Interactive Brokers."
+msgstr "图表和价格来自该程序的市场数据：您的 Interactive Brokers 账户订阅了的部分为实时数据，否则为延迟数据。美股和基金为常规交易时段，CME Group 期货为全部交易时段。DegenView 不保存任何 Interactive Brokers 密钥或密码。"
 
 #: src/ui/settings/ibkr.rs
 msgid "Connected to Trader Workstation or IB Gateway."
 msgstr "已连接到 Trader Workstation 或 IB Gateway。"
 
 #: src/ui/settings/ibkr.rs
-msgid "Chart US shares and funds from Trader Workstation or IB Gateway, with the prices your Interactive Brokers account has."
-msgstr "通过 Trader Workstation 或 IB Gateway 查看美国股票和基金的图表，价格取决于你的 Interactive Brokers 账户。"
+msgid "Chart US shares, funds and CME Group futures from Trader Workstation or IB Gateway, with the prices your Interactive Brokers account has."
+msgstr "从 Trader Workstation 或 IB Gateway 查看美股、基金和 CME Group 期货图表，价格取决于您的 Interactive Brokers 账户。"
 
 #: src/ui/chart/card/error_state.rs
 msgid "{provider} isn't set up"
@@ -27241,8 +27241,8 @@ msgid "Crypto markets"
 msgstr "加密货币市场"
 
 #: src/ui/settings/market_data.rs
-msgid "US shares and funds"
-msgstr "美国股票和基金"
+msgid "US shares, funds and CME futures"
+msgstr "美股、基金和 CME 期货"
 
 #: src/ui/settings/market_data.rs
 msgid "Stocks, forex, metals and coins"

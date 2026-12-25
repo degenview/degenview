@@ -1,6 +1,6 @@
 # Interactive Brokers (Trader Workstation / IB Gateway)
 
-`DataSource::Ibkr` charts and prices **US shares, funds and their options** from the person's own Trader Workstation
+`DataSource::Ibkr` charts and prices **US shares, funds, their options and CME Group futures** from the person's own Trader Workstation
 (TWS) or IB Gateway, through its API socket. The program holds the sign-in to Interactive Brokers, so
 the app keeps **no key, token or password** for it, and it never places an order (market data only;
 live trading is Settings ▸ Brokers). What the person sees is what their market data subscriptions
@@ -12,6 +12,7 @@ allow: real-time where they subscribe, delayed otherwise (the connection asks fo
 | Piece | Where |
 | --- | --- |
 | The source, its natives (1m 5m 15m 30m 1D), grid (`Grid::UsEquities`), grammar (`BRK.B`) | `crates/market-core` (`source.rs`, `natives/mod.rs`, `grammar/ibkr.rs`) |
+| Futures products, ids, roll rule | `crates/market-core/src/market/cme.rs`; venue `crates/market/src/ibkr/futures.rs`; client `service/wiring/gateway/futures.rs` |
 | The port: `Gateway { check, bars, search, prices }` and its typed answers | `crates/market/src/ports/gateway.rs`; `FakeGateway` in `ports::fakes` |
 | The venue: candles (paged by `kline_endpoint`), search, quotes, the program's error codes → `ErrorKind` | `crates/market/src/ibkr/` |
 | The real client (`ibapi`, blocking, no async runtime), connection, pacing, kept bars | `src/service/wiring/gateway/` |
@@ -23,7 +24,8 @@ names `ibapi`.
 ## What it serves
 
 - **Stocks and ETFs on SMART, in USD, regular session only.** No pre or post market (`has_extended_hours`
-  is false), no non-US listings, forex or futures yet. Options are those of US shares and funds (see Options).
+  is false), no non-US listings or forex yet. Options are those of US shares and funds (see Options).
+- **CME Group futures** on CME, CBOT, NYMEX and COMEX, their whole session (see Futures).
 - **Natives** 1m, 5m, 15m, 30m, 1D. Hours, weeks and months fold from half hours and days on the
   session grid. IBKR's own `1 hour`, `1 week` and `1 month` bars are **not** used: how they align with
   `Grid::UsEquities` was not measured.
@@ -53,6 +55,60 @@ to the program that is its local symbol with the root padded to six (`bars::cont
   past that).
 - Contracts carry no delay mark, as shares carry none.
 - A share class (`BRKB` in a contract's root) does not reopen its chain from a chart.
+
+## Futures
+
+36 products (`cme::PRODUCTS`): equity index (ES NQ YM RTY, micros), Treasuries (ZT ZF ZN ZB), metals
+(GC MGC SI SIL HG PL PA), energy (CL MCL BZ NG HO RB), grains (ZC ZW KE ZS ZM ZL) and currencies (6E
+6B 6J 6A 6C). Livestock (other hours), crypto futures (now around the clock) and everything else the
+exchanges list are not. A product is a table row: name, exchange, the program's symbol and
+multiplier, tick, contract size, decimals, grid, month cycle, roll rule and mark.
+
+- **Ids** are TradingView's. `ES1!` is the front month; `ESZ2026` is December 2026 (month codes
+  `FGHJKMNQUVXZ`, four digit year). A search takes `ES`, `/ES`, `ES1!`, `ESZ6`, `ESZ26`, `ESZ2026`
+  and the names (`gold`, `corn`, `treasury`). A root lists the front month and the four coming ones.
+- **Rollover** is decided here, not by the program. Its own continuous contract (`CONTFUT`) serves no
+  page older than the newest and streams no updates, so `ES1!` is cut from dated months, each kept
+  for the days it was in front. **Nothing is adjusted**: a roll shows the gap between the two
+  contracts. The rule per product (`cme::Roll`) is what TradingView's `1!` daily charts did in
+  2025-2026: the next month takes over a fixed number of sessions (NYSE holiday calendar) before
+
+  | Products | Sessions before | Of |
+  | --- | --- | --- |
+  | Equity index | 3 | last trading day |
+  | CL, MCL | 2 | last trading day |
+  | BZ, currencies | 1 | last trading day |
+  | NG | 0 (on the day) | last trading day |
+  | HO, RB | 11 | last trading day |
+  | GC, MGC, SI, SIL, HG, Treasuries | 2 | 1st of the contract month |
+  | PL | 3 | 1st of the contract month |
+  | PA | 0 (first session) | 1st of the contract month |
+  | ZC, ZW, KE | 1 | 1st of the contract month |
+  | ZS, ZM, ZL | 10 | 1st of the contract month |
+
+  Measured on ES, CL, BZ, NG, HO, RB, 6E, GC, SI, PL, PA, ZN, ZC and ZS; the other products take
+  their sibling's rule. ZC was a session off on two of five rolls. Months outside a product's cycle
+  are skipped (GC: G J M Q Z; ZS: F H K N X).
+- **Requests.** A front month asks its older months again on every refresh, and the program refuses
+  repeats, so past futures bars are held for ten minutes. A thin month is asked again until it
+  reaches the day it took over.
+- **History** is paged month by month (`Ibkr::continuous_page`). The program keeps expired futures for
+  two years; two months in a row with no bars end the paging. A monthly-cycle product (CL, NG) on a
+  daily chart is some 24 requests, spaced 450 ms like all history.
+- **Sessions** are `Grid::Globex` (18:00 to 17:00 New York; index, Treasuries, metals, energy,
+  currencies) or `Grid::Grains` (20:00 to 08:45 and 09:30 to 14:20), the trading day named by its
+  close. Exchange holidays are not modelled. Bars are asked with `useRTH=false`, so hourly bars fold
+  from half hours including the night.
+- **Days** are the program's trade bars. IB documents that their close can be the settlement price,
+  published hours after the session (not measured).
+- **Price and size.** Decimals, tick and contract size come from the table. Grains are quoted in US
+  cents, as the program's prices are (`price_magnifier` 100). Treasuries are written to five places.
+  Volume is in contracts.
+- **Countdown** follows the grid's hours. **Delay** is not marked: it depends on the account, as for shares.
+- **Logos** are emblems (index numbers, metal symbols, oil, flags). Grains and Treasuries show letters.
+- Paper trading books them as futures with their contract size. No live order is sent from this source.
+- IB needs a CME, CBOT, NYMEX or COMEX market data subscription for real-time; without it the data is
+  delayed (the connection asks for `DelayedFrozen`).
 
 ## Connection
 
@@ -112,6 +168,13 @@ Volumes are in shares: `ibapi` pins the program's `MARKET_DATA_VOLUMES_IN_SHARES
 220, and the client asks for 213 to 228, so a current program sends shares (lots only on older ones).
 
 ## Not verified against a live program
+
+**Futures were built and tested against the fake only.** Check on the first live run with a CME
+subscription: the contract details of each exchange (symbols, especially `6E`'s `EUR`, `SIL`'s `SI` at
+multiplier 1000, `KE`; `contract_month`, `real_expiration_date`); that history of an expired month
+answers by contract id with `include_expired`; the dates of intraday bars in the evening session; the
+daily close against the settlement; the roll days against TradingView's `ES1!`, `CL1!`, `GC1!` and
+`ZC1!`; `6J` price units.
 
 This was written from `ibapi`'s documented wire facts and its source; no TWS or IB Gateway was
 available when it was built (the fake above stands in for the wire). **Check on first live run:** volume units against TradingView (shares,

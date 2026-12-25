@@ -39,7 +39,7 @@ pub(super) fn expiries(gateway: &TwsGateway, ticker: &str) -> Result<Vec<i64>, E
 }
 
 /// The day of the program's `YYYYMMDD`.
-fn day_of(date: &str) -> Option<i64> {
+pub(super) fn day_of(date: &str) -> Option<i64> {
     let number: i64 = date.parse().ok().filter(|_| date.len() == 8)?;
     Some(days_from_civil(
         number / 10_000,

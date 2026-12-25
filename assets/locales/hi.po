@@ -27441,16 +27441,16 @@ msgid "Leave empty to look on 7496, 7497, 4001 and 4002, the ports the two progr
 msgstr "7496, 7497, 4001 और 4002 पर ढूँढने के लिए खाली छोड़ें, जो दोनों प्रोग्राम के पोर्ट हैं।"
 
 #: src/ui/settings/ibkr.rs
-msgid "Charts and prices come from the program's market data: real-time where your Interactive Brokers account has the subscription, delayed otherwise. US shares and funds, regular session. DegenView holds no key or password for Interactive Brokers."
-msgstr "चार्ट और कीमतें प्रोग्राम के बाज़ार डेटा से आती हैं: जहाँ आपके Interactive Brokers खाते की सदस्यता है वहाँ रीयल-टाइम, वरना विलंबित। अमेरिकी शेयर और फंड, नियमित सत्र। DegenView, Interactive Brokers के लिए कोई कुंजी या पासवर्ड नहीं रखता।"
+msgid "Charts and prices come from the program's market data: real-time where your Interactive Brokers account has the subscription, delayed otherwise. US shares and funds in the regular session, CME Group futures in their whole session. DegenView holds no key or password for Interactive Brokers."
+msgstr "चार्ट और कीमतें प्रोग्राम के मार्केट डेटा से आती हैं: जहाँ आपके Interactive Brokers खाते में सब्सक्रिप्शन है वहाँ रीयल-टाइम, अन्यथा विलंबित। US शेयर और फ़ंड नियमित सत्र में, CME Group फ़्यूचर्स उनके पूरे सत्र में। DegenView Interactive Brokers की कोई कुंजी या पासवर्ड नहीं रखता।"
 
 #: src/ui/settings/ibkr.rs
 msgid "Connected to Trader Workstation or IB Gateway."
 msgstr "Trader Workstation या IB Gateway से जुड़ गया।"
 
 #: src/ui/settings/ibkr.rs
-msgid "Chart US shares and funds from Trader Workstation or IB Gateway, with the prices your Interactive Brokers account has."
-msgstr "Trader Workstation या IB Gateway से अमेरिकी शेयरों और फंड के चार्ट देखें, उन कीमतों के साथ जो आपके Interactive Brokers खाते में हैं।"
+msgid "Chart US shares, funds and CME Group futures from Trader Workstation or IB Gateway, with the prices your Interactive Brokers account has."
+msgstr "Trader Workstation या IB Gateway से US शेयर, फ़ंड और CME Group फ़्यूचर्स चार्ट करें, उन कीमतों के साथ जो आपके Interactive Brokers खाते में हैं।"
 
 #: src/ui/chart/card/error_state.rs
 msgid "{provider} isn't set up"
@@ -27570,8 +27570,8 @@ msgid "Crypto markets"
 msgstr "क्रिप्टो बाज़ार"
 
 #: src/ui/settings/market_data.rs
-msgid "US shares and funds"
-msgstr "अमेरिकी शेयर और फंड"
+msgid "US shares, funds and CME futures"
+msgstr "US शेयर, फ़ंड और CME फ़्यूचर्स"
 
 #: src/ui/settings/market_data.rs
 msgid "Stocks, forex, metals and coins"

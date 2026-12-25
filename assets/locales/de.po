@@ -27405,16 +27405,16 @@ msgid "Leave empty to look on 7496, 7497, 4001 and 4002, the ports the two progr
 msgstr "Leer lassen, um auf 7496, 7497, 4001 und 4002 zu suchen, den Ports der beiden Programme."
 
 #: src/ui/settings/ibkr.rs
-msgid "Charts and prices come from the program's market data: real-time where your Interactive Brokers account has the subscription, delayed otherwise. US shares and funds, regular session. DegenView holds no key or password for Interactive Brokers."
-msgstr "Charts und Kurse stammen aus den Marktdaten des Programms: in Echtzeit, wo Ihr Interactive-Brokers-Konto das Abonnement hat, sonst verzögert. US-Aktien und -Fonds, reguläre Handelszeit. DegenView speichert keinen Schlüssel und kein Passwort für Interactive Brokers."
+msgid "Charts and prices come from the program's market data: real-time where your Interactive Brokers account has the subscription, delayed otherwise. US shares and funds in the regular session, CME Group futures in their whole session. DegenView holds no key or password for Interactive Brokers."
+msgstr "Charts und Kurse stammen aus den Marktdaten des Programms: in Echtzeit, wo Ihr Interactive-Brokers-Konto das Abonnement hat, sonst verzögert. US-Aktien und -Fonds in der regulären Handelszeit, Futures der CME Group in ihrer gesamten Handelszeit. DegenView speichert keinen Schlüssel und kein Passwort für Interactive Brokers."
 
 #: src/ui/settings/ibkr.rs
 msgid "Connected to Trader Workstation or IB Gateway."
 msgstr "Mit Trader Workstation oder IB Gateway verbunden."
 
 #: src/ui/settings/ibkr.rs
-msgid "Chart US shares and funds from Trader Workstation or IB Gateway, with the prices your Interactive Brokers account has."
-msgstr "Charten Sie US-Aktien und -Fonds aus Trader Workstation oder IB Gateway, mit den Kursen, die Ihr Interactive-Brokers-Konto hat."
+msgid "Chart US shares, funds and CME Group futures from Trader Workstation or IB Gateway, with the prices your Interactive Brokers account has."
+msgstr "Charten Sie US-Aktien, -Fonds und Futures der CME Group aus Trader Workstation oder IB Gateway, mit den Kursen, die Ihr Interactive-Brokers-Konto hat."
 
 #: src/ui/chart/card/error_state.rs
 msgid "{provider} isn't set up"
@@ -27534,8 +27534,8 @@ msgid "Crypto markets"
 msgstr "Kryptomärkte"
 
 #: src/ui/settings/market_data.rs
-msgid "US shares and funds"
-msgstr "US-Aktien und -Fonds"
+msgid "US shares, funds and CME futures"
+msgstr "US-Aktien, -Fonds und CME-Futures"
 
 #: src/ui/settings/market_data.rs
 msgid "Stocks, forex, metals and coins"

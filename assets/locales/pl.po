@@ -29921,16 +29921,16 @@ msgid "Leave empty to look on 7496, 7497, 4001 and 4002, the ports the two progr
 msgstr "Zostaw puste, aby szukać na portach 7496, 7497, 4001 i 4002, których używają oba programy."
 
 #: src/ui/settings/ibkr.rs
-msgid "Charts and prices come from the program's market data: real-time where your Interactive Brokers account has the subscription, delayed otherwise. US shares and funds, regular session. DegenView holds no key or password for Interactive Brokers."
-msgstr "Wykresy i ceny pochodzą z danych rynkowych programu: w czasie rzeczywistym tam, gdzie Twoje konto Interactive Brokers ma subskrypcję, w pozostałych przypadkach z opóźnieniem. Akcje i fundusze z USA, sesja regularna. DegenView nie przechowuje żadnego klucza ani hasła do Interactive Brokers."
+msgid "Charts and prices come from the program's market data: real-time where your Interactive Brokers account has the subscription, delayed otherwise. US shares and funds in the regular session, CME Group futures in their whole session. DegenView holds no key or password for Interactive Brokers."
+msgstr "Wykresy i ceny pochodzą z danych rynkowych programu: w czasie rzeczywistym tam, gdzie Twoje konto Interactive Brokers ma subskrypcję, w pozostałych przypadkach z opóźnieniem. Akcje i fundusze z USA w sesji regularnej, kontrakty futures CME Group w całej ich sesji. DegenView nie przechowuje żadnego klucza ani hasła do Interactive Brokers."
 
 #: src/ui/settings/ibkr.rs
 msgid "Connected to Trader Workstation or IB Gateway."
 msgstr "Połączono z Trader Workstation lub IB Gateway."
 
 #: src/ui/settings/ibkr.rs
-msgid "Chart US shares and funds from Trader Workstation or IB Gateway, with the prices your Interactive Brokers account has."
-msgstr "Twórz wykresy akcji i funduszy z USA z Trader Workstation lub IB Gateway, z cenami, które ma Twoje konto Interactive Brokers."
+msgid "Chart US shares, funds and CME Group futures from Trader Workstation or IB Gateway, with the prices your Interactive Brokers account has."
+msgstr "Wyświetlaj wykresy akcji i funduszy z USA oraz kontraktów futures CME Group z Trader Workstation lub IB Gateway, z cenami, które ma Twoje konto Interactive Brokers."
 
 #: src/ui/chart/card/error_state.rs
 msgid "{provider} isn't set up"
@@ -30050,8 +30050,8 @@ msgid "Crypto markets"
 msgstr "Rynki kryptowalut"
 
 #: src/ui/settings/market_data.rs
-msgid "US shares and funds"
-msgstr "Akcje i fundusze z USA"
+msgid "US shares, funds and CME futures"
+msgstr "Akcje i fundusze z USA oraz kontrakty futures CME"
 
 #: src/ui/settings/market_data.rs
 msgid "Stocks, forex, metals and coins"
