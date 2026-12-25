@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 7,
+    "text": {
+      "en": "Indicators and Pine scripts are back on the chart, with their settings, when you return to a market from the Fear & Greed index or another CoinMarketCap gauge.",
+      "de": "Indikatoren und Pine-Skripte sind mitsamt ihren Einstellungen wieder auf dem Chart, wenn du vom Fear-and-Greed-Index oder einer anderen CoinMarketCap-Anzeige zu einem Markt zurückkehrst.",
+      "es": "Los indicadores y los scripts de Pine están de nuevo en el gráfico, con sus ajustes, cuando vuelves a un mercado desde el índice Fear & Greed u otro medidor de CoinMarketCap.",
+      "hi": "फ़ियर एंड ग्रीड इंडेक्स या CoinMarketCap के किसी दूसरे गेज से बाज़ार पर लौटने पर इंडिकेटर और Pine स्क्रिप्ट अपनी सेटिंग के साथ चार्ट पर वापस आ जाते हैं।",
+      "pl": "Wskaźniki i skrypty Pine wracają na wykres razem z ustawieniami, gdy przechodzisz z indeksu Fear & Greed lub innego wskaźnika CoinMarketCap z powrotem do rynku.",
+      "ru": "Индикаторы и скрипты Pine возвращаются на график вместе с настройками, когда вы переходите с индекса страха и жадности или другого показателя CoinMarketCap обратно к рынку.",
+      "zh": "从恐惧与贪婪指数或其他 CoinMarketCap 仪表返回某个市场时，指标和 Pine 脚本会连同设置一起回到图表上。",
+      "zh-Hant": "從恐懼與貪婪指數或其他 CoinMarketCap 儀表返回某個市場時，指標和 Pine 腳本會連同設定一起回到圖表上。"
+    }
+  }
+]

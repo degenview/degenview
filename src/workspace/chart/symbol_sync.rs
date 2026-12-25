@@ -4,7 +4,6 @@
 //! added with. Cards and CoinMarketCap's gauges neither lead nor follow.
 
 use super::{Chart, MarketState};
-use crate::model::IndicatorConfig;
 use crate::workspace::ChartWorkspace;
 use crate::workspace::undo::Snapshot;
 use degenview_market_core::{DataSource, InstrumentId};
@@ -22,16 +21,6 @@ impl Chart {
             && InstrumentId::new(self.source, &self.symbol)
                 .is_same_market(&InstrumentId::new(market.source, &market.symbol))
             && self.pm_series == market.pm_series
-    }
-
-    /// Gives the chart another chart's market, as `replace_market` gives it a picked one: a market
-    /// that takes no indicators leaves it without the ones it had. The caller reloads the candles.
-    fn take_market(&mut self, market: MarketState) {
-        self.swap_market(market);
-        if !self.source.takes_indicators() {
-            self.indicators = IndicatorConfig::default();
-            self.chart.set_pine_instances(Vec::new());
-        }
     }
 }
 
@@ -61,7 +50,7 @@ impl ChartWorkspace {
                 continue;
             }
             before.push((chart.id, Snapshot::market_of(chart)));
-            chart.take_market(market.clone());
+            chart.swap_market(market.clone());
         }
         for (chart_id, _) in &before {
             self.reload_market(*chart_id, ctx);
