@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "The messages over Pine Studio's preview chart can be read in the light theme.",
+      "de": "Die Hinweise über dem Vorschau-Chart von Pine Studio sind im hellen Theme lesbar.",
+      "es": "Los avisos sobre el gráfico de vista previa de Pine Studio se pueden leer con el tema claro.",
+      "hi": "Pine Studio के प्रीव्यू चार्ट पर दिखने वाले संदेश लाइट थीम में पढ़े जा सकते हैं।",
+      "pl": "Komunikaty na wykresie podglądu w Pine Studio są czytelne w jasnym motywie.",
+      "ru": "Сообщения поверх графика предпросмотра в Pine Studio читаются в светлой теме.",
+      "zh": "在浅色主题下，可以看清 Pine Studio 预览图表上的提示信息。",
+      "zh-Hant": "在淺色主題下，可以看清 Pine Studio 預覽圖表上的提示訊息。"
+    }
+  }
+]
