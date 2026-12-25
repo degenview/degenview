@@ -170,6 +170,16 @@ fn run(
         return Ok(new_map(state, Map::default()));
     }
     let member = name.strip_prefix("map.").unwrap_or(name);
+    // On a `na` map TradingView ignores `clear` and `put_all`, either way round, and counts none.
+    let missing = |value: Option<&RuntimeValue>| matches!(value, None | Some(RuntimeValue::Na));
+    match member {
+        "clear" if missing(operands.id) => return Ok(RuntimeValue::Void),
+        "put_all" if missing(operands.id) || missing(operands.third) => {
+            return Ok(RuntimeValue::Void);
+        }
+        "size" if missing(operands.id) => return Ok(RuntimeValue::Int(0)),
+        _ => {}
+    }
     let Some(RuntimeValue::Ref(RefKind::Map, id)) = operands.id else {
         return Err(runtime_error(
             "PINE4026",
@@ -454,10 +464,8 @@ mod tests {
         );
         assert_eq!(ok(&mut state, "map.get", &[a, s("y")]), Int(2));
         assert_eq!(
-            run(&mut state, "map.put_all", &[copy, Na])
-                .unwrap_err()
-                .code,
-            "PINE4026"
+            ok(&mut state, "map.put_all", &[copy, Na]),
+            RuntimeValue::Void
         );
     }
 

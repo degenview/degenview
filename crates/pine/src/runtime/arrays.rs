@@ -191,6 +191,16 @@ impl Table<Array> {
         false
     }
 
+    /// The parent position and size behind a slice whose stored end lies past a parent that has
+    /// shrunk: `array.last` reads there on TradingView, though every other read stops short.
+    pub fn overhang(&self, id: usize) -> Option<(usize, usize)> {
+        let Some(Array::Window(window)) = self.get(&id) else {
+            return None;
+        };
+        let (end, size) = (window.from + window.len, self.size(window.parent));
+        (end > size).then(|| (end - 1, size))
+    }
+
     /// Puts `values` in at `at`. Through a window they go into the array it looks at, and so on
     /// down the chain; each refuses a position it does not reach, the nearest one first, and
     /// nothing is written then.

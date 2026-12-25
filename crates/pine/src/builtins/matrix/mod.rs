@@ -101,6 +101,21 @@ pub const MEMBERS: [&str; 49] = [
 /// The functions that take two matrices (or a matrix and a number or vector) as `id1` and `id2`.
 const BINARY: [&str; 5] = ["sum", "diff", "mult", "kron", "concat"];
 
+/// The writes TradingView ignores on a `na` matrix, where every read stops the script.
+const IGNORED_ON_NA: [&str; 11] = [
+    "set",
+    "add_row",
+    "add_col",
+    "remove_row",
+    "remove_col",
+    "fill",
+    "reverse",
+    "reshape",
+    "sort",
+    "swap_rows",
+    "swap_columns",
+];
+
 /// Whether `name` is a `matrix.*` function this module handles.
 pub fn handles(name: &str) -> bool {
     name.strip_prefix("matrix.")
@@ -275,6 +290,13 @@ pub fn call(
         )
     };
     let binary = BINARY.contains(&member);
+    // On a `na` matrix TradingView ignores a write, and a `concat` of one either way round.
+    let missing = |key: &str| matches!(bound.get(key), None | Some(RuntimeValue::Na));
+    if (IGNORED_ON_NA.contains(&member) && missing("id"))
+        || (member == "concat" && (missing("id1") || missing("id2")))
+    {
+        return Ok(RuntimeValue::Void);
+    }
     let Some(RuntimeValue::Ref(RefKind::Matrix, id)) = bound.get(if binary { "id1" } else { "id" })
     else {
         return Err(not_a_matrix());
