@@ -86,8 +86,8 @@ pub fn apex_offset(shape: MarkerShape, size: Size, slot: f32) -> f32 {
     }
 }
 
-/// The largest a `plotchar` glyph is ever set: at 2x its pixels still fit a 2048 texture.
-const MAX_CHAR_FONT: f32 = 500.0;
+/// The largest a glyph or a label is ever set: at 2x its pixels still fit a 2048 texture.
+const MAX_FONT: f32 = 500.0;
 
 /// A `plotchar` glyph's font size: TradingView's capitals are 0.71 of these. `size.auto` is the
 /// bar spacing.
@@ -99,7 +99,7 @@ pub fn char_font_size(size: Size, slot: f32) -> f32 {
         Size::Huge => 100.0,
         // TradingView sets no ceiling. This one is far past any chart a person reads and
         // short of the size no font texture holds.
-        Size::Auto => slot.round().clamp(1.0, MAX_CHAR_FONT),
+        Size::Auto => slot.round().clamp(1.0, MAX_FONT),
         Size::Normal | Size::Points(_) => 50.0,
     }
 }
@@ -126,18 +126,26 @@ pub fn block_font_size(size: Size) -> f32 {
 /// Point size of label text, measured the same way as [`block_font_size`] with labels holding
 /// `0123` at every size: digits 10, 14, 17 and 26 pixels tall on a 2x screen for tiny to large, and
 /// a bubble 50 pixels high at `size.huge`. Labels are set smaller than the text of a table or a box
-/// of the same name.
-pub fn label_font_size(size: Size) -> f32 {
+/// of the same name. A number is used as it is: on TradingView `size = 30` stands 75 points off its
+/// bar, 2.5 of them as the named sizes do, and its empty bubble is 41 high, 17 at `size.normal`.
+///
+/// `size.auto` is 0.24 of `slot`, the points from one bar to the next: ten letters were 57, 87,
+/// 114, 149 and 201 points wide at 36, 55, 73, 97 and 129 points a bar, beside 78 at `size.normal`.
+/// It moves in half points, so that a zoom does not set the text at a new size on every frame.
+pub fn label_font_size(size: Size, slot: f32) -> f32 {
     match size {
         Size::Tiny => 7.0,
         Size::Small => 9.0,
         Size::Large => 18.0,
         Size::Huge => 24.0,
-        Size::Normal | Size::Auto => 12.0,
-        // TradingView's `size.normal` is 14 points and labels draw it at 12.
-        Size::Points(points) => f32::from(points) * 12.0 / 14.0,
+        Size::Normal => 12.0,
+        Size::Auto => ((0.24 * slot * 2.0).round() / 2.0).clamp(1.0, MAX_FONT),
+        Size::Points(points) => f32::from(points).min(MAX_FONT),
     }
 }
+
+/// Point size of a marker's `text`, whatever the marker's own size: that of a `size.normal` label.
+pub const MARKER_FONT_SIZE: f32 = 12.0;
 
 /// What a label adds around its text, as a multiple of the text's size: both sides together, so a
 /// bubble is 1.55 font sizes wider and 0.9 taller than its text (the bubble is 2.1 font sizes
@@ -175,8 +183,8 @@ pub struct ShapeLabel {
 pub const SHAPE_LABEL_RADIUS: f32 = 1.5;
 
 /// The size of a `plotshape` label shape at `slot` points from bar to bar. Its `size` scales the
-/// bubble and its gap to the bar, never the text, which is drawn at [`label_font_size`]'s normal
-/// whatever the size. All of it follows from one width, measured on TradingView for every size and
+/// bubble and its gap to the bar, never the text, which is drawn at [`MARKER_FONT_SIZE`] whatever
+/// the size. All of it follows from one width, measured on TradingView for every size and
 /// for `size.auto` at 6, 12 and 30 points a bar: without text the bubble is that wide and about
 /// 1.23 times as high, with text it adds that width around it, and the pointer is half of it. The
 /// tip stands 11, 23, 38, 56 and 75 points off the bar.
@@ -213,8 +221,8 @@ pub struct MarkerStand {
     pub text: f32,
 }
 
-/// Measured on TradingView at every `size`, with the text drawn at [`label_font_size`]'s normal
-/// whatever the size. Every shape centres here, where the tip of a label shape would be, except
+/// Measured on TradingView at every `size`, with the text drawn at [`MARKER_FONT_SIZE`] whatever
+/// the size. Every shape centres here, where the tip of a label shape would be, except
 /// that a triangle is then moved by its [`apex_shift`].
 pub fn marker_stand(size: Size, slot: f32) -> MarkerStand {
     let (shape, text) = match size {
@@ -233,13 +241,13 @@ pub fn marker_stand(size: Size, slot: f32) -> MarkerStand {
 }
 
 /// How far from its bar's high or low a `yloc.abovebar` / `yloc.belowbar` label's anchor stands,
-/// for text set at `font` points. Measured on TradingView from `size.small` to `size.huge`: a
-/// bubble's pointer tip is 2.5 font sizes off the bar and a bare text's middle 8/3 of them, so the
-/// text of a `label.style_none` clears a `plotshape` arrow on the same bar. The other styles are
-/// inferred to stand like the one of the two they are drawn like.
+/// for text set at `font` points. Measured on TradingView for every style: a bubble's pointer tip,
+/// and the middle of a bubble or shape without a pointer, is 2.5 font sizes off the bar, and a bare
+/// text's middle 8/3 of them, so the text of a `label.style_none` clears a `plotshape` arrow on the
+/// same bar. `label.style_text_outline` is inferred to stand like the bare text it is drawn like.
 pub fn label_off_bar(style: LabelStyle, font: f32) -> f32 {
     match style {
-        LabelStyle::None | LabelStyle::TextOutline | LabelStyle::LabelCenter => font * 8.0 / 3.0,
+        LabelStyle::None | LabelStyle::TextOutline => font * 8.0 / 3.0,
         _ => font * 2.5,
     }
 }
@@ -302,7 +310,7 @@ impl ScriptRoom {
 
 /// The room kept past what is drawn.
 const ROOM_PAD: f32 = 3.0;
-/// How far apart the lines of a marker's text are, at [`label_font_size`]'s normal.
+/// How far apart the lines of a marker's text are, at [`MARKER_FONT_SIZE`].
 const MARKER_LINE: f32 = 14.5;
 
 /// The marker of one plot that has a bar in view: what its room depends on.
@@ -1754,14 +1762,10 @@ mod tests {
         assert_eq!(block_font_size(Size::Auto), 14.0);
         assert_eq!(block_font_size(Size::Huge), 36.0);
         assert_eq!(block_font_size(Size::Points(14)), 14.0);
-        assert_eq!(label_font_size(Size::Auto), 12.0);
-        assert_eq!(label_font_size(Size::Huge), 24.0);
-        assert_eq!(
-            label_font_size(Size::Points(14)),
-            12.0,
-            "size.normal is 14 points in Pine"
-        );
-        assert_eq!(label_font_size(Size::Points(28)), 24.0);
+        assert_eq!(label_font_size(Size::Huge, 6.0), 24.0);
+        assert_eq!(label_font_size(Size::Points(8), 6.0), 8.0);
+        assert_eq!(label_font_size(Size::Points(30), 6.0), 30.0);
+        assert_eq!(label_font_size(Size::Points(u16::MAX), 6.0), MAX_FONT);
         let ladder = [
             Size::Tiny,
             Size::Small,
@@ -3060,7 +3064,65 @@ mod tests {
         let apex = apex_shift(MarkerShape::TriangleUp, Size::Auto, 332.0);
         assert!((apex - 27.0).abs() <= 0.5, "{apex}");
         // A font is still a texture: a picture of one bar does not ask for one it cannot hold.
-        assert_eq!(char_font_size(Size::Auto, 4_000.0), MAX_CHAR_FONT);
+        assert_eq!(char_font_size(Size::Auto, 4_000.0), MAX_FONT);
+    }
+
+    /// As measured on TradingView: ten letters at `size.auto` beside the same ten at `size.normal`,
+    /// 78 points wide, and how far off its bar an auto `label.style_circle` is centred.
+    #[test]
+    fn an_auto_label_follows_the_bar_spacing() {
+        for (slot, width) in [
+            (36.5, 57.0),
+            (55.5, 87.0),
+            (73.0, 114.0),
+            (97.0, 149.0),
+            (129.0, 201.0),
+        ] {
+            let drawn = 78.0 * label_font_size(Size::Auto, slot) / MARKER_FONT_SIZE;
+            assert!((drawn / width - 1.0).abs() <= 0.03, "{slot}: {drawn}");
+        }
+        for (slot, centre) in [
+            (11.0, 7.0),
+            (13.0, 8.0),
+            (23.0, 14.0),
+            (29.0, 17.0),
+            (35.0, 21.0),
+            (41.0, 25.0),
+            (55.0, 33.5),
+            (73.0, 44.0),
+        ] {
+            let off = label_off_bar(LabelStyle::Circle, label_font_size(Size::Auto, slot));
+            assert!((off - centre).abs() <= 1.0, "{slot}: {off}");
+        }
+        assert_eq!(label_font_size(Size::Auto, 0.5), 1.0);
+        assert_eq!(label_font_size(Size::Auto, 1.0e6), MAX_FONT);
+    }
+
+    /// Off the bar by the same 2.5 font sizes whatever the style, as measured on TradingView; bare
+    /// text stands a little further.
+    #[test]
+    fn every_bubble_stands_as_far_off_its_bar() {
+        for (size, off) in [
+            (Size::Tiny, 17.5),
+            (Size::Small, 24.0),
+            (Size::Normal, 30.5),
+            (Size::Points(8), 20.0),
+            (Size::Points(30), 75.5),
+        ] {
+            let font = label_font_size(size, 6.0);
+            for style in [
+                LabelStyle::LabelCenter,
+                LabelStyle::LabelLeft,
+                LabelStyle::LabelDown,
+                LabelStyle::Square,
+            ] {
+                let stands = label_off_bar(style, font);
+                assert!((stands - off).abs() <= 1.5, "{style:?} {size:?}: {stands}");
+            }
+            assert!(
+                label_off_bar(LabelStyle::None, font) > label_off_bar(LabelStyle::Square, font)
+            );
+        }
     }
 
     /// A pane's scale holds the chart prices its script hangs things off.
@@ -3492,13 +3554,13 @@ mod tests {
             Size::Large,
             Size::Huge,
         ] {
-            let font = label_font_size(size);
+            let font = label_font_size(size, 6.0);
             let height = line(font) + label_padding(font).y;
             assert!((height / font - 2.1).abs() < 1e-4, "{size:?}");
         }
         // A label shape's bubble and pointer in points, and the tip's distance from the bar: the
         // text is always at the normal size, whatever the shape's.
-        let text = line(label_font_size(Size::Normal));
+        let text = line(MARKER_FONT_SIZE);
         for (size, height, gap) in [
             (Size::Tiny, 22.0, 11.0),
             (Size::Small, 31.0, 23.0),
