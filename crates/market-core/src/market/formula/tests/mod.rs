@@ -408,7 +408,10 @@ fn a_providers_hyphenated_symbol_is_one_leg() {
     assert_eq!(legs("YAHOO:BTC-BRL / 2"), ["BTC-BRL"]);
     assert_eq!(legs("YAHOO:BTC-INR / 2"), ["BTC-INR"]);
     assert_eq!(legs("YAHOO:BAJAJ-AUTO.NS / 2"), ["BAJAJ-AUTO.NS"]);
-    assert_eq!(legs("YAHOO:M&M.NS/YAHOO:J&KBANK.NS"), ["M&M.NS", "J&KBANK.NS"]);
+    assert_eq!(
+        legs("YAHOO:M&M.NS/YAHOO:J&KBANK.NS"),
+        ["M&M.NS", "J&KBANK.NS"]
+    );
     assert_eq!(legs("NSE:M&M/NSE:TCS"), ["M&M.NS", "TCS.NS"]);
     assert_eq!(legs("YAHOO:AAPL-MSFT"), ["AAPL", "MSFT"]);
     assert_eq!(legs("YAHOO:AAPL-BTCUSDT"), ["AAPL", "BTCUSDT"]);
