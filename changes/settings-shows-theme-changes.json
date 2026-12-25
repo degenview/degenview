@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 2,
+    "text": {
+      "en": "Settings and the other open windows show a theme that iCloud Sync added, changed or removed at once, not only after you move the mouse over them.",
+      "de": "Die Einstellungen und die anderen offenen Fenster zeigen ein von iCloud Sync hinzugefügtes, geändertes oder entferntes Theme sofort und nicht erst, wenn du die Maus darüber bewegst.",
+      "es": "Los ajustes y las demás ventanas abiertas muestran al instante un tema que iCloud Sync añadió, cambió o quitó, y no solo cuando pasas el ratón por encima.",
+      "hi": "iCloud Sync से जुड़ी, बदली या हटी थीम सेटिंग्स और बाकी खुली विंडो में तुरंत दिखती है, केवल माउस ले जाने पर नहीं।",
+      "pl": "Ustawienia i pozostałe otwarte okna od razu pokazują motyw dodany, zmieniony lub usunięty przez iCloud Sync, a nie dopiero po najechaniu myszą.",
+      "ru": "Настройки и другие открытые окна сразу показывают тему, которую iCloud Sync добавил, изменил или удалил, а не только после наведения мыши.",
+      "zh": "iCloud Sync 添加、更改或移除主题后，设置和其他打开的窗口会立即显示，而不必等到鼠标移到窗口上。",
+      "zh-Hant": "iCloud Sync 新增、變更或移除主題後，設定和其他開啟的視窗會立即顯示，而不必等到滑鼠移到視窗上。"
+    }
+  }
+]
