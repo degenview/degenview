@@ -178,7 +178,7 @@ impl Session {
         };
         let length = second.int_value().unwrap_or(0);
         let key = self.site_key(site, context);
-        let state = self.ta_state(key);
+        let state = self.ta_state(key, name, source.number().is_none(), context);
         Ok(ta::evaluate(name, &source, &second, length, state))
     }
 
@@ -334,7 +334,7 @@ impl Session {
                 length("siglen", signal),
             );
             let key = self.site_key(site, context);
-            let state = self.ta_state(key);
+            let state = self.ta_state(key, name, source.number().is_none(), context);
             return Ok(ta::evaluate_macd(&source, fast, slow, signal, state));
         }
         if matches!(name, "ta.stdev" | "ta.variance") {
@@ -349,7 +349,7 @@ impl Session {
                 .and_then(RuntimeValue::bool)
                 .unwrap_or(true);
             let key = self.site_key(site, context);
-            let state = self.ta_state(key);
+            let state = self.ta_state(key, name, source.number().is_none(), context);
             return Ok(ta::evaluate_dispersion(
                 name, &source, length, biased, state,
             ));
@@ -367,7 +367,7 @@ impl Session {
                 .collect();
             let previous_close = market_values::previous_close(&self.working);
             let key = self.site_key(site, context);
-            let state = self.ta_state(key);
+            let state = self.ta_state(key, name, false, context);
             return Ok(ta::evaluate_price(
                 name,
                 &values,
@@ -379,7 +379,7 @@ impl Session {
         if name == "fixnan" {
             let source = self.arg_value(arguments, 0, Some("source"), context)?;
             let key = self.site_key(site, context);
-            let state = self.ta_state(key);
+            let state = self.ta_state(key, name, source.number().is_none(), context);
             return Ok(ta::evaluate_fixnan(&source, state));
         }
         if name == "ta.tr" {
@@ -410,7 +410,7 @@ impl Session {
         if name == "ta.barssince" {
             let condition = self.arg_value(arguments, 0, Some("condition"), context)?;
             let key = self.site_key(site, context);
-            let state = self.ta_state(key);
+            let state = self.ta_state(key, name, false, context);
             return Ok(ta::evaluate_barssince(&condition, state));
         }
         if name == "ta.vwap" {
@@ -428,7 +428,7 @@ impl Session {
             let multiplier = bound.get("stdev_mult").and_then(RuntimeValue::number);
             let grid = self.request_grid.unwrap_or(self.symbol.grid);
             let key = self.site_key(site, context);
-            let state = self.ta_state(key);
+            let state = self.ta_state(key, name, false, context);
             return Ok(ta::evaluate_vwap(
                 price,
                 &context.bar,
@@ -443,7 +443,7 @@ impl Session {
             let smoothing = self.arg_value(arguments, 1, Some("adxSmoothing"), context)?;
             let previous_close = market_values::previous_close(&self.working);
             let key = self.site_key(site, context);
-            let state = self.ta_state(key);
+            let state = self.ta_state(key, name, false, context);
             return Ok(ta::evaluate_dmi(
                 state,
                 &context.bar,
@@ -455,7 +455,7 @@ impl Session {
         if name == "ta.cum" {
             let source = self.arg_value(arguments, 0, Some("source"), context)?;
             let key = self.site_key(site, context);
-            let state = self.ta_state(key);
+            let state = self.ta_state(key, name, source.number().is_none(), context);
             return Ok(ta::evaluate_cum(&source, state));
         }
         if name == "ta.correlation" {
@@ -463,7 +463,7 @@ impl Session {
             let second = self.arg_value(arguments, 1, Some("source2"), context)?;
             let length = self.arg_value(arguments, 2, Some("length"), context)?;
             let key = self.site_key(site, context);
-            let state = self.ta_state(key);
+            let state = self.ta_state(key, name, false, context);
             return Ok(ta::evaluate_correlation(
                 &first,
                 &second,
@@ -475,7 +475,7 @@ impl Session {
             let length = self.arg_value(arguments, 0, Some("length"), context)?;
             let previous_close = market_values::previous_close(&self.working);
             let key = self.site_key(site, context);
-            let state = self.ta_state(key);
+            let state = self.ta_state(key, name, false, context);
             return Ok(ta::evaluate_atr(
                 state,
                 &context.bar,
@@ -488,7 +488,7 @@ impl Session {
             let length = self.arg_value(arguments, 1, Some("length"), context)?;
             let multiplier = self.arg_value(arguments, 2, Some("mult"), context)?;
             let key = self.site_key(site, context);
-            let state = self.ta_state(key);
+            let state = self.ta_state(key, name, source.number().is_none(), context);
             return Ok(ta::evaluate_bb(
                 &source,
                 length.int_value().unwrap_or(0),
@@ -524,7 +524,7 @@ impl Session {
                 )
             };
             let key = self.site_key(site, context);
-            let state = self.ta_state(key);
+            let state = self.ta_state(key, name, source.number().is_none(), context);
             return Ok(ta::evaluate_pivot(
                 &source,
                 left.int_value().unwrap_or(0),
@@ -542,7 +542,7 @@ impl Session {
                 .unwrap_or(0);
             let offset = bound.get("offset").cloned().unwrap_or(RuntimeValue::Na);
             let key = self.site_key(site, context);
-            let state = self.ta_state(key);
+            let state = self.ta_state(key, name, source.number().is_none(), context);
             return Ok(ta::evaluate(name, &source, &offset, length, state));
         }
         Err(Diagnostic::error(

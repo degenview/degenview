@@ -73,6 +73,53 @@ pub struct State {
     pub periods: Option<Box<Periods>>,
     /// Checkpoints not yet rewound (`runtime::rewind`).
     marks: Vec<Mark>,
+    /// The bar whose evaluation the newest mark can take back, for a call in a loop
+    /// ([`State::begin`]).
+    looped: Option<usize>,
+    /// The bar of the latest evaluation, and whether the running one is a further run of a loop on
+    /// that same bar.
+    ran: Option<usize>,
+    again: bool,
+    /// `ta.linreg` and `ta.rci`: the source, a slot for each chart bar ([`State::ring_window`]).
+    ring: Vec<f64>,
+    /// `ta.linreg`: the length of the call's first evaluation, None once another one came.
+    steady: Option<Option<usize>>,
+    /// The percentiles: their window in the order TradingView keeps it, `NaN` for a missing value.
+    sorted: Vec<f64>,
+    /// `ta.supertrend`: the factor of the call's first evaluation, which is the one it keeps.
+    factor: Option<f64>,
+}
+
+/// What a further run of a loop does to the run before it on the same bar (both measured on
+/// TradingView, `docs/pine-ta-parity.md`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Rerun {
+    /// Takes its place: a bar keeps one entry, the last run's.
+    Replaces,
+    /// Follows it as if it came on a bar of its own.
+    Follows,
+}
+
+/// How the runs of `name` in a loop follow each other, for a run whose source is `missing`.
+fn rerun(name: &str, missing: bool) -> Rerun {
+    match name {
+        // They remember every run.
+        "ta.valuewhen"
+        | "ta.rising"
+        | "ta.falling"
+        | "ta.percentile_nearest_rank"
+        | "ta.percentile_linear_interpolation" => Rerun::Follows,
+        // They hold the last value that exists and replace it themselves (`State::again`).
+        "fixnan" | "ta.median" | "ta.mode" | "ta.range" | "ta.max" | "ta.min" => Rerun::Follows,
+        // A missing value leaves the bar what the run before gave it.
+        "ta.highest" | "ta.lowest" | "ta.highestbars" | "ta.lowestbars" | "ta.wma" | "ta.stoch"
+        | "ta.hma" | "ta.rci" | "ta.pivothigh" | "ta.pivotlow"
+            if missing =>
+        {
+            Rerun::Follows
+        }
+        _ => Rerun::Replaces,
+    }
 }
 
 /// What a checkpoint copies of a `State`: all it does not keep a value per evaluation of.
@@ -84,11 +131,81 @@ struct Mark {
     derived: Vec<extra::Derived>,
     pivot: Option<extra::PivotPeriod>,
     periods: Option<Box<Periods>>,
+    ran: Option<usize>,
+    ring: Vec<f64>,
+    steady: Option<Option<usize>>,
+    sorted: Vec<f64>,
+    factor: Option<f64>,
 }
 
 impl State {
+    /// Told before every evaluation of the call `name`: the series' bar it is on, whether it is in
+    /// a loop, and whether its source is `missing`.
+    ///
+    /// A bar has one entry in the call's history however often a loop makes the call. Each run
+    /// starts from what the bars before left, and the last one is what the bar keeps, so a further
+    /// run takes back the one before it. The functions that differ are in [`rerun`].
+    pub fn begin(&mut self, name: &str, missing: bool, bar: usize, in_loop: bool) {
+        let again = in_loop && self.ran == Some(bar);
+        match rerun(name, missing) {
+            Rerun::Replaces => {
+                if again && self.looped == Some(bar) {
+                    self.looped = None;
+                    // What the call was given stays known.
+                    let (factor, steady) = (self.factor, self.steady);
+                    self.undo();
+                    (self.factor, self.steady) = (factor, steady);
+                } else {
+                    self.settle();
+                }
+                if in_loop {
+                    self.mark();
+                    self.looped = Some(bar);
+                }
+            }
+            // It lands on the bar the run before had.
+            Rerun::Follows if again => self.clock = bar.checked_sub(1),
+            // What the first run of a bar does is taken back with the bar's other runs.
+            Rerun::Follows => {
+                self.settle();
+                if in_loop && rerun(name, false) == Rerun::Replaces {
+                    self.mark();
+                    self.looped = Some(bar);
+                }
+            }
+        }
+        self.bar = bar;
+        self.ran = Some(bar);
+        self.again = again;
+    }
+
+    /// Keeps what the last run in a loop did. The mark it holds is always the newest: whoever marks
+    /// the state or goes back in it settles first.
+    fn settle(&mut self) {
+        if self.looped.take().is_some() {
+            self.forget();
+        }
+    }
+
     /// Marks the state so `rewind` can put it back, copying none of its histories.
     pub fn checkpoint(&mut self) {
+        self.settle();
+        self.mark();
+    }
+
+    /// Keeps what changed since the newest checkpoint and forgets it.
+    pub fn release(&mut self) {
+        self.settle();
+        self.forget();
+    }
+
+    /// Goes back to the newest checkpoint; false when there is none.
+    pub fn rewind(&mut self) -> bool {
+        self.settle();
+        self.undo()
+    }
+
+    fn mark(&mut self) {
         let Self {
             // Told anew before every evaluation.
             bar: _,
@@ -110,6 +227,13 @@ impl State {
             dmi,
             periods,
             marks,
+            looped: _,
+            ran,
+            again: _,
+            ring,
+            steady,
+            sorted,
+            factor,
         } = self;
         for values in [results, inputs, seconds] {
             values.checkpoint();
@@ -129,11 +253,15 @@ impl State {
             derived: derived.clone(),
             pivot: pivot.clone(),
             periods: periods.clone(),
+            ran: *ran,
+            ring: ring.clone(),
+            steady: *steady,
+            sorted: sorted.clone(),
+            factor: *factor,
         });
     }
 
-    /// Keeps what changed since the newest checkpoint and forgets it.
-    pub fn release(&mut self) {
+    fn forget(&mut self) {
         if self.marks.pop().is_none() {
             return;
         }
@@ -150,8 +278,7 @@ impl State {
         }
     }
 
-    /// Goes back to the newest checkpoint; false when there is none.
-    pub fn rewind(&mut self) -> bool {
+    fn undo(&mut self) -> bool {
         let Some(mark) = self.marks.pop() else {
             return false;
         };
@@ -184,11 +311,16 @@ impl State {
         self.derived = mark.derived;
         self.pivot = mark.pivot;
         self.periods = mark.periods;
+        self.ran = mark.ran;
+        self.ring = mark.ring;
+        self.steady = mark.steady;
+        self.sorted = mark.sorted;
+        self.factor = mark.factor;
         true
     }
 
-    /// Where this evaluation comes: the series' bar, or one past the last evaluation when the call
-    /// has already run on it (a loop), so that no two evaluations share a place. Once per
+    /// Where this evaluation comes: the series' bar, or one past the last evaluation when that one
+    /// had the same bar (`bar` left at 0), so that no two evaluations share a place. Once per
     /// evaluation.
     fn advance(&mut self) -> usize {
         let at = self.clock.map_or(self.bar, |last| self.bar.max(last + 1));
@@ -207,6 +339,51 @@ impl State {
             series.push(Sample { at, value });
         }
         series
+    }
+
+    /// [`State::keep_input`] for a function that never sees a missing value: a run without one
+    /// does nothing, and a further run of a loop puts its value in the place of the newest one,
+    /// also when that came on an earlier bar because this bar's runs before had none (TradingView).
+    fn hold_input(&mut self, at: usize) -> &[Sample] {
+        let exists = latest(&self.inputs).is_some();
+        if self.again
+            && exists
+            && let Some(series) = self.present.first_mut()
+        {
+            series.pop();
+        }
+        self.keep_input(at)
+    }
+
+    /// Writes the input just placed at chart bar `at` and returns the last `length` chart bars,
+    /// oldest first, `NaN` where the source was missing. `length` is `at + 1` at most.
+    ///
+    /// TradingView keeps `length + 1` slots and gives each bar the one of its index modulo that. A
+    /// bar without a call leaves its slot as it was: at 0, or at what came `length + 1` bars
+    /// before, or a multiple of it. With `skip_missing` a missing value leaves it so too.
+    fn ring_window(&mut self, at: usize, length: usize, skip_missing: bool) -> Vec<f64> {
+        let slots = length + 1;
+        let newest = self.placed.len() - 1;
+        // The first window takes what the calls before it had: those on the chart's first bars, when
+        // there was no full window yet, and those on its own bars.
+        let (early, own) = if self.ring.len() == slots {
+            (0, newest)
+        } else {
+            self.ring = vec![0.0; slots];
+            let early = self.placed.partition_point(|bar| *bar < length);
+            let own = self.placed.partition_point(|bar| *bar + length <= at);
+            (early, own.max(early))
+        };
+        for index in (0..early).chain(own..=newest) {
+            let value = self.inputs[index].number();
+            if value.is_some() || !skip_missing {
+                self.ring[self.placed[index] % slots] = value.unwrap_or(f64::NAN);
+            }
+        }
+        // Bar `at - length + n` has the slot of the bar `slots` after it.
+        (1..=length)
+            .map(|n| self.ring[(at + 1 + n) % slots])
+            .collect()
     }
 
     /// [`State::keep`] in slot 0 for the value just pushed onto `inputs`.
@@ -268,6 +445,7 @@ pub struct Periods {
 pub struct Supertrend {
     pub upper: f64,
     pub lower: f64,
+    /// 0 before the first call.
     pub line: f64,
 }
 
@@ -345,7 +523,10 @@ pub fn evaluate(
             state.place(at);
             change(state, at, if count > 0 { count } else { 1 })
         }
-        "ta.wma" => optional(wma(state.keep_input(at), at, count)),
+        "ta.wma" => {
+            let average = wma(state.keep_input(at), at, count);
+            optional(source.number().and(average))
+        }
         "ta.rising" | "ta.falling" => {
             let (run, holds) = trend(
                 &state.inputs,
@@ -361,8 +542,8 @@ pub fn evaluate(
             momentum(state, at, count, name == "ta.roc")
         }
         "ta.rsi" => extra::rsi(&mut *state, length),
-        "ta.median" => skipping_statistic(state.keep_input(at), count, median),
-        "ta.range" => skipping_statistic(state.keep_input(at), count, |values| {
+        "ta.median" => skipping_statistic(state.hold_input(at), count, median),
+        "ta.range" => skipping_statistic(state.hold_input(at), count, |values| {
             let high = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
             let low = values.iter().copied().fold(f64::INFINITY, f64::min);
             if values.is_empty() { 0.0 } else { high - low }
@@ -378,14 +559,23 @@ pub fn evaluate(
         }
         "ta.cmo" => cmo(state, at, count),
         "ta.cci" => cci(state, at, count),
-        "ta.hma" => hma(state, at, count),
+        "ta.hma" => match source {
+            source if source.number().is_none() => {
+                state.keep_input(at);
+                RuntimeValue::Na
+            }
+            _ => hma(state, at, count),
+        },
         "ta.highestbars" => extremum_bars(state.keep_input(at), count, at, true),
         "ta.lowestbars" => extremum_bars(state.keep_input(at), count, at, false),
         "ta.percentrank" => percent_rank(state, at, count),
-        "ta.linreg" => linreg(&state.inputs, count, second.int_value().unwrap_or(0)),
+        "ta.linreg" => {
+            state.place(at);
+            linreg(state, at, count, second.int_value().unwrap_or(0))
+        }
         "math.sum" => skipping_statistic(state.keep_input(at), count, |values| values.iter().sum()),
-        "ta.max" => running_extreme(source, state.results.last(), f64::max),
-        "ta.min" => running_extreme(source, state.results.last(), f64::min),
+        "ta.max" => return running_extreme(source, state, f64::max),
+        "ta.min" => return running_extreme(source, state, f64::min),
         "ta.cross" | "ta.crossover" | "ta.crossunder" => {
             let crossed = cross(name, source, second, state.results.last());
             // The next evaluation compares with the last one that had both values; `ta.cross`,
@@ -560,6 +750,10 @@ fn advance_sar(
 /// down and -1 while it is up. A port of the reference code TradingView prints for it, `nz()`
 /// quirks included: the lower band holds 0 and the upper band is `na` until the ATR exists, so the
 /// line is 0 on the first bar, `na` until the bar before the ATR's first, and real from there.
+///
+/// Measured on TradingView for calls made on some bars only and with a changing factor: the
+/// direction is 1 up to chart bar `atrPeriod - 1`, whatever this call's own ATR has, the line
+/// before the first call is 0, and the factor stays the one of the first call.
 fn evaluate_supertrend(
     state: &mut State,
     bar: &Kline,
@@ -567,15 +761,12 @@ fn evaluate_supertrend(
     factor: f64,
     period: f64,
 ) -> RuntimeValue {
-    let atr_was_missing = state
-        .results
-        .last()
-        .and_then(RuntimeValue::number)
-        .is_none();
+    let bar_index = state.bar;
+    let factor = *state.factor.get_or_insert(factor);
     let atr = evaluate_atr(state, bar, previous_close, period.max(1.0) as i64).number();
 
     let (previous_upper, previous_lower, previous_line) =
-        state.supertrend.map_or((0.0, 0.0, f64::NAN), |previous| {
+        state.supertrend.map_or((0.0, 0.0, 0.0), |previous| {
             (nz(previous.upper), nz(previous.lower), previous.line)
         });
     let source = (bar.high + bar.low) / 2.0;
@@ -594,7 +785,7 @@ fn evaluate_supertrend(
         previous_upper
     };
 
-    let direction: i64 = if atr_was_missing {
+    let direction: i64 = if (bar_index as f64) < period.max(1.0) {
         1
     } else if previous_line == previous_upper {
         if bar.close > upper { -1 } else { 1 }
@@ -1074,18 +1265,6 @@ fn value_at(series: &[Sample], at: usize) -> Option<f64> {
     Some(series[index].value)
 }
 
-/// The last `count` inputs as numbers, or None when there are fewer or any is `na`.
-fn last_window(inputs: &[RuntimeValue], count: usize) -> Option<Vec<f64>> {
-    if count == 0 || count > inputs.len() {
-        return None;
-    }
-    let numbers: Vec<f64> = inputs[inputs.len() - count..]
-        .iter()
-        .filter_map(RuntimeValue::number)
-        .collect();
-    (numbers.len() == count).then_some(numbers)
-}
-
 fn latest(inputs: &[RuntimeValue]) -> Option<f64> {
     inputs.last().and_then(RuntimeValue::number)
 }
@@ -1266,8 +1445,24 @@ pub fn evaluate_macd(
 
 /// `ta.linreg(source, length, offset)`: the least-squares line through the last `length` values,
 /// read `offset` bars before the newest (0 is the current bar, a negative offset projects forward).
-fn linreg(inputs: &[RuntimeValue], length: usize, offset: i64) -> RuntimeValue {
-    let Some(window) = last_window(inputs, length) else {
+///
+/// `na` before chart bar `length - 1` and while a bar of the window is missing. On bars without a
+/// call TradingView reads a fixed length and a series one from different places: the first from
+/// [`State::ring_window`], the second from [`State::chart_window`]. A length counts as a series
+/// here from the first time it changes.
+fn linreg(state: &mut State, at: usize, length: usize, offset: i64) -> RuntimeValue {
+    if *state.steady.get_or_insert(Some(length)) != Some(length) {
+        state.steady = Some(None);
+    }
+    if length == 0 || length > at + 1 {
+        return RuntimeValue::Na;
+    }
+    let window = if state.steady == Some(None) {
+        state.chart_window(at, length)
+    } else {
+        Some(state.ring_window(at, length, false))
+    };
+    let Some(window) = window.filter(|window| !window.iter().any(|value| value.is_nan())) else {
         return RuntimeValue::Na;
     };
     let count = length as f64;
@@ -1290,16 +1485,33 @@ fn linreg(inputs: &[RuntimeValue], length: usize, offset: i64) -> RuntimeValue {
 
 /// `ta.max` / `ta.min`: the highest or lowest value the series has had so far; `na` does not
 /// change it.
+///
+/// A further run of a loop goes back to the figure before the newest one, whichever bar that came
+/// on, and a missing value then stays there (TradingView). So `results` holds one figure for each
+/// change, not for each bar.
 fn running_extreme(
     source: &RuntimeValue,
-    prior: Option<&RuntimeValue>,
+    state: &mut State,
     pick: fn(f64, f64) -> f64,
 ) -> RuntimeValue {
-    let previous = prior.and_then(RuntimeValue::number);
-    let Some(value) = source.number() else {
-        return optional(previous);
+    let value = source.number();
+    if !state.again {
+        let Some(value) = value else {
+            return state.results.last().cloned().unwrap_or(RuntimeValue::Na);
+        };
+        let previous = state.results.last().and_then(RuntimeValue::number);
+        let figure = float(previous.map_or(value, |previous| pick(previous, value)));
+        state.results.push(figure.clone());
+        return figure;
+    }
+    let before =
+        (state.results.len().checked_sub(2)).and_then(|index| state.results[index].number());
+    let figure = match (before, value) {
+        (Some(before), Some(value)) => Some(pick(before, value)),
+        (before, value) => before.or(value),
     };
-    float(previous.map_or(value, |previous| pick(previous, value)))
+    state.results.replace_last(optional(figure));
+    optional(figure)
 }
 
 // MARK: Window statistics
@@ -2064,6 +2276,7 @@ mod tests {
             .iter()
             .enumerate()
             .map(|(index, bar)| {
+                state.begin("ta.supertrend", false, index, false);
                 let value = evaluate_price(
                     "ta.supertrend",
                     &[float(3.0), float(5.0)],

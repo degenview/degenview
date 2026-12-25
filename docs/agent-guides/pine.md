@@ -627,7 +627,10 @@ workers that fetch candles.
     and repeated calls, variable timeframes and `""` in requests. R2 uses BINANCE:BTCUSDT 4h,
     2026-11-01–15 (14 daily changes when called globally, 13 with the window as a guard).
     A stock's `""` is unmeasured.
-    Ordinary `ta.*` still pushes history per loop iteration (audit items 20/21).
+- A `ta.*` call a loop makes several times on one bar has one entry for the bar: `ta::State::begin`
+  takes the run before back. `RuntimeContext::loops` tells it that it is in a loop, function calls
+  included. Which functions differ is measured and listed in `rerun` (`builtins/ta/mod.rs`) and in
+  [`ta.*` against TradingView](../pine-ta-parity.md); a new `ta.*` function needs a look at both.
 
 - `session.regular` / `session.extended` are `"regular"` / `"extended"`, as `syminfo.session` is;
   read on TradingView 2026-12-04. On a stock chart (`SymbolInfo::grid`) `syminfo.session` is
@@ -1395,8 +1398,8 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   - Nothing moves out of a loop inside an arm or a `while` condition.
   - **Scope**: the script's own statements and the libraries it imports. A lazy `call[]` written
     directly inside a `request.*` expression is not moved (that expression runs on the requested
-    series, in the request's own state), so it keeps its old reading, `na` on the bars its branch
-    skips; the same expression on the chart is hoisted (`a_lazy_history_directly_inside_a_request_expression_is_not_run_ahead`).
+    series, in the request's own state), so it reads a call made on the branch's bars only, whose
+    history holds its last value on the others; the same expression on the chart is hoisted (`a_lazy_history_directly_inside_a_request_expression_is_not_run_ahead`).
     A variable the request reads is replayed by its slice, hoisted call included.
   - `SYNTHETIC` (`syntax::ast`) starts the name; `Statement::is_synthetic` makes the debugger's
     `hook_before`/`hook_after` skip it and `SourceMap`/`RegionTable` leave it out, so the debugger shows

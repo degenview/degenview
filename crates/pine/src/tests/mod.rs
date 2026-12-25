@@ -32,9 +32,7 @@ mod show_last;
 #[cfg(test)]
 pub(crate) mod stock_session;
 #[cfg(test)]
-pub(crate) mod ta_reference;
-#[cfg(test)]
-mod ta_windows;
+mod ta;
 #[cfg(test)]
 pub(crate) mod tick_rollback;
 #[cfg(test)]

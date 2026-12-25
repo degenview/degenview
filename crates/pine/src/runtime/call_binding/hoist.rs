@@ -3,8 +3,8 @@
 //! `cond ? ta.sma(close, 3)[1] : na` reads the call's value one bar back. On TradingView that is
 //! the value the call has when it runs on every bar (measured for `ta.sma`, `ta.ema`, an offset of
 //! 2 and a user function), although the same call without `[]` keeps its own state and runs only
-//! when its branch does. The interpreter stores an `expr:` history value only on the bars the `[]`
-//! runs, so it read `na` (offset 1) or the call's own previous run (offset 2).
+//! when its branch does. The interpreter works out an `expr:` history value only on the bars the
+//! `[]` runs and holds it on the others, which is what TradingView gives under a plain `if`.
 //!
 //! This pass gives such a call a variable of its own. The call moves, unchanged, into a synthetic
 //! declaration placed before the statement it is in, and the operand reads that variable's history:
@@ -42,8 +42,7 @@
 //!
 //! The scope is the script's own statements and the libraries it imports, in blocks and functions
 //! alike. A call inside a `request.*` expression is not moved: that expression runs on the requested
-//! series, so a lazy `call[]` written there keeps its old reading (`na` on the bars its branch
-//! skips). A call to a library's function is never moved either, since a library's functions are not
+//! series, so a lazy `call[]` written there reads a call made on its branch's bars only. A call to a library's function is never moved either, since a library's functions are not
 //! in the script's resolutions.
 //!
 //! The synthetic declaration starts where the call does, so its offset is unique among

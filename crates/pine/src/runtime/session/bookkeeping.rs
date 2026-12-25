@@ -484,14 +484,14 @@ impl Session {
             .chain(self.working.expression_values.keys().cloned())
             .collect();
         for key in expression_keys {
-            let value = self
-                .working
-                .expression_values
-                .get(&key)
+            let history = histories.entry(key.clone()).or_default();
+            // A bar that does not reach the expression holds its last value (TradingView).
+            let value = (self.working.expression_values.get(&key))
+                .or_else(|| history.last())
                 .cloned()
                 .unwrap_or(RuntimeValue::Na);
             self.reclaim.note(&key, &value);
-            histories.entry(key).or_default().push(value);
+            history.push(value);
         }
         self.working.histories = histories;
         self.working.expression_values.clear();
