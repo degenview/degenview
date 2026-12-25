@@ -468,6 +468,7 @@ impl ChartCard {
         style: &CanvasStyle,
         last_price_tag: Option<TagBand>,
         session: Option<SessionTag>,
+        plot_tags: Vec<(f32, Color32, String)>,
         delayed_tag: Option<TagBand>,
     ) {
         let half = style.tag_half_height();
@@ -498,6 +499,8 @@ impl ChartCard {
         if let Some(session) = &session {
             axis.push((session.y, session.color, session.price.clone()));
         }
+        // Last values of the scripts drawn on this scale, tagged where their lines end.
+        axis.extend(plot_tags);
         for (y, fill, text) in spread(axis, half, plot, last_price_tag) {
             let tag = price_text::axis_tag(
                 axis_painter,

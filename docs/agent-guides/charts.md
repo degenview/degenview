@@ -154,6 +154,9 @@ Read [chart overlays](../chart-overlays.md) first.
 
 ## Types, canvas, and templates
 
+- Indicator values on the axis: `PineLayer::last_plot_points` gives each drawn plot that keeps
+  `display.price_scale` its last visible value. Overlays' tags share `paint_overlay_tags`' spread
+  with the price tags; a pane's are spread on its own axis.
 - The countdown to a bar's close (`model::chart::countdown`) is a function of the clock, resolved by the workspace once a frame (`Chart::bar_countdown`) and pushed into the card (`ChartCard::set_countdown`); the card and the snapshot path never read the clock. It lives on the last-price tag (`draw_last_price`), never as a widget or overlay, and the axis is measured with its widest text whatever it shows ([chart canvas](../chart-canvas.md#countdown-to-bar-close)).
 
 - Never modify canonical candles. `degenview_bars::synthetic` builds price-based types; cached
