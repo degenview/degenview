@@ -873,7 +873,7 @@ pub struct DrawingStyleInfo {
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct DrawingInfo {
     pub drawing_id: String,
-    /// `trend_line`, `rectangle`, `fib_retracement`, `brush`, … (the app's own tool names).
+    /// `trend_line`, `rectangle`, `long_position`, `fib_retracement`, `brush`, … (the app's own tool names).
     pub tool: String,
     /// The first 20 points, in placement order.
     pub anchors: Vec<DrawingAnchorInfo>,

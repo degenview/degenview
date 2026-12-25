@@ -24,7 +24,7 @@ next. Items below are not started unless they say otherwise.
 | 14 | Watchlist sections: add, rename, delete, and put or move markets into them | `watchlists.write` |
 | 15 | Replay: read the workspace's replay and start, step, seek, play, pause, set speed and stop it | `charts.read`, `charts.replay.write` |
 | 16 | Paper trading writes: place (dry run, request id), modify, cancel, close positions; never on an account another Mac runs | `paper.orders.place`, `paper.orders.cancel`, `paper.positions.close` |
-| 17 | More drawing tools: rays, extended lines, arrows, Fibonacci retracement, horizontal / vertical lines, crosslines, text | `drawings.write` |
+| 17 | More drawing tools: rays, extended lines, arrows, Fibonacci retracement, horizontal / vertical lines, crosslines, text, long and short positions | `drawings.write` |
 | 18 | Chart snapshot: a PNG of a chart as the camera draws it, returned as an image | `charts.snapshot.read` |
 | 21 | Crypto Fear & Greed Index (CoinMarketCap): the reading, its classification, the readings a day, a week and a month earlier, and up to 365 days of daily history | `markets.read` |
 | 20 | Approval step: deletes, saving over a script and paper orders wait for the user in the app; `CONFIRMATION_REQUIRED` / `CONFIRMATION_DENIED`, repeat the same call | none (Settings only) |
@@ -117,7 +117,9 @@ Reading candles and drawing are done (phase 7, widened by the drawing-tools PR).
 
 - Created and edited over MCP: trend lines, rectangles, rays, extended lines, arrows, Fibonacci
   retracements, horizontal lines and rays, vertical lines, crosslines and text labels (one point, or
-  two). The rest are listed read-only (`editable: false`) and deletable: the other Fibonacci and Gann
+  two), and long and short positions (entry `a`, target `b`, a `stop` price, sized by `account` and
+  `risk`; lot, leverage, quantity precision, compact stats and the zone colours keep the app's
+  defaults). The rest are listed read-only (`editable: false`) and deletable: the other Fibonacci and Gann
   tools, brushes, circles and the other shapes, channels, regression trend, pitchforks, and the
   note, price note, pin, table, callout, comment, price label, signpost, flag mark, image and post
   tools. Those need an argument shape with three or four anchors and per-tool settings (levels,

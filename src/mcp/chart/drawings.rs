@@ -10,6 +10,7 @@ use crate::mcp::types::parse_color;
 use crate::model::chart::kind::{LineDash, Rgba};
 use crate::model::drawings::MAX_TEXT_CHARS;
 use crate::model::drawings::style::MAX_STROKE_WIDTH;
+use crate::model::forecast::style::MAX_ACCOUNT;
 use degenview_market_core::calendar::parse_timestamp;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -53,10 +54,16 @@ pub enum McpDrawingTool {
     Crossline,
     /// A text label at `a` (give no `b`); needs `text`.
     Text,
+    /// A hypothetical long trade: `a` is the entry (its time the left edge), `b` the target
+    /// (its time the right edge) and `stop` the stop price, below the entry.
+    LongPosition,
+    /// A hypothetical short trade: as a long, with the target below the entry and the stop
+    /// above it.
+    ShortPosition,
 }
 
 impl McpDrawingTool {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 13] = [
         Self::TrendLine,
         Self::Rectangle,
         Self::Ray,
@@ -68,7 +75,28 @@ impl McpDrawingTool {
         Self::VerticalLine,
         Self::Crossline,
         Self::Text,
+        Self::LongPosition,
+        Self::ShortPosition,
     ];
+
+    /// The name a client writes for this tool, as in `"tool": "long_position"`.
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::TrendLine => "trend_line",
+            Self::Rectangle => "rectangle",
+            Self::Ray => "ray",
+            Self::ExtendedLine => "extended_line",
+            Self::Arrow => "arrow",
+            Self::FibRetracement => "fib_retracement",
+            Self::HorizontalLine => "horizontal_line",
+            Self::HorizontalRay => "horizontal_ray",
+            Self::VerticalLine => "vertical_line",
+            Self::Crossline => "crossline",
+            Self::Text => "text",
+            Self::LongPosition => "long_position",
+            Self::ShortPosition => "short_position",
+        }
+    }
 
     /// The app's tool.
     pub fn tool(self) -> crate::model::Tool {
@@ -85,6 +113,8 @@ impl McpDrawingTool {
             Self::VerticalLine => Tool::VerticalLine,
             Self::Crossline => Tool::Crossline,
             Self::Text => Tool::Text,
+            Self::LongPosition => Tool::LongPosition,
+            Self::ShortPosition => Tool::ShortPosition,
         }
     }
 
@@ -95,7 +125,8 @@ impl McpDrawingTool {
             .find(|candidate| candidate.tool() == tool)
     }
 
-    /// How many points place it: one for a level, a marker or a label, two for the rest.
+    /// How many points place it: one for a level, a marker or a label, three for a position
+    /// (entry, target and stop, the stop's time following the target's), two for the rest.
     pub fn points(self) -> usize {
         match self {
             Self::HorizontalLine
@@ -103,8 +134,14 @@ impl McpDrawingTool {
             | Self::VerticalLine
             | Self::Crossline
             | Self::Text => 1,
+            Self::LongPosition | Self::ShortPosition => 3,
             _ => 2,
         }
+    }
+
+    /// Whether it is a Long or Short position, which takes a stop and is sized by an account.
+    pub fn is_position(self) -> bool {
+        matches!(self, Self::LongPosition | Self::ShortPosition)
     }
 
     /// Whether a line width and dash apply: a text label has no line to draw them on.
@@ -140,6 +177,8 @@ impl McpDrawingTool {
             Self::VerticalLine => "vertical lines",
             Self::Crossline => "crosslines",
             Self::Text => "text labels",
+            Self::LongPosition => "long positions",
+            Self::ShortPosition => "short positions",
         }
     }
 
@@ -164,6 +203,12 @@ impl McpDrawingTool {
         {
             return Err(invalid(format!(
                 "extend_left and extend_right do not apply to {}",
+                self.name()
+            )));
+        }
+        if !patch.position.is_empty() && !self.is_position() {
+            return Err(invalid(format!(
+                "account, risk and always_show_stats do not apply to {}",
                 self.name()
             )));
         }
@@ -250,6 +295,46 @@ pub struct StylePatch {
     pub fill_color: Option<Rgba>,
     /// A label; rectangles only. An empty string clears it.
     pub text: Option<String>,
+    /// How a Long or Short position is sized and whether its stats always show.
+    pub position: PositionPatch,
+}
+
+/// A position's sizing and stats, as a client asked for them; `None` leaves that part alone.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct PositionPatch {
+    /// The account the hypothetical trade is sized against.
+    pub account: Option<f64>,
+    /// The amount risked at the stop; the quantity is this over the stop's distance.
+    pub risk: Option<f64>,
+    /// Show the stats while the position is not selected.
+    pub always_stats: Option<bool>,
+}
+
+impl PositionPatch {
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// Checks the sizing: an account and a risk are amounts above zero, up to the app's limit.
+    pub fn check(
+        account: Option<f64>,
+        risk: Option<f64>,
+        always_stats: Option<bool>,
+    ) -> Result<Self, McpError> {
+        let amount = |name: &str, value: Option<f64>| match value {
+            Some(value) if !(value.is_finite() && value > 0.0 && value <= MAX_ACCOUNT) => {
+                Err(invalid(format!(
+                    "{name} must be above zero and at most {MAX_ACCOUNT}, not {value}"
+                )))
+            }
+            value => Ok(value),
+        };
+        Ok(Self {
+            account: amount("account", account)?,
+            risk: amount("risk", risk)?,
+            always_stats,
+        })
+    }
 }
 
 impl StylePatch {
@@ -263,8 +348,10 @@ impl StylePatch {
 pub struct NewDrawing {
     pub tool: McpDrawingTool,
     pub a: AnchorSpec,
-    /// Present exactly for the tools that take two points.
+    /// Present exactly for the tools that take two points or more.
     pub b: Option<AnchorSpec>,
+    /// A position's stop price; present exactly for positions.
+    pub stop: Option<f64>,
     pub patch: StylePatch,
 }
 
@@ -274,6 +361,8 @@ pub struct DrawingEdit {
     pub drawing_id: u64,
     pub a: Option<AnchorSpec>,
     pub b: Option<AnchorSpec>,
+    /// A position's new stop price; its time stays under the target.
+    pub stop: Option<f64>,
     pub patch: StylePatch,
     pub hidden: Option<bool>,
 }
@@ -283,12 +372,17 @@ pub struct DrawingEdit {
 #[serde(deny_unknown_fields)]
 pub struct NewDrawingArg {
     pub tool: McpDrawingTool,
-    /// First point: one end of a trend line, or one corner of a rectangle.
+    /// First point: one end of a trend line, one corner of a rectangle, or a position's entry
+    /// (its time is where the position starts).
     pub a: AnchorArg,
-    /// Second point: the other end, or the opposite corner. Required for two-point tools
-    /// (trend_line, rectangle, ray, extended_line, arrow, fib_retracement), refused for
-    /// one-point tools (horizontal_line, horizontal_ray, vertical_line, crossline, text).
+    /// Second point: the other end, the opposite corner, or a position's target (its time is
+    /// where the position ends). Required for two-point tools (trend_line, rectangle, ray,
+    /// extended_line, arrow, fib_retracement) and positions, refused for one-point tools
+    /// (horizontal_line, horizontal_ray, vertical_line, crossline, text).
     pub b: Option<AnchorArg>,
+    /// Positions only, and required for them: the stop price (below the entry for a long,
+    /// above it for a short). It sits under the target's time.
+    pub stop: Option<f64>,
     /// Line colour as `#RRGGBB` or `#RRGGBBAA`. Default: the app's own for that tool.
     #[schemars(length(max = 9))]
     pub color: Option<String>,
@@ -307,6 +401,15 @@ pub struct NewDrawingArg {
     /// Rectangles: a label inside the box. Text: the label itself (required).
     #[schemars(length(max = 500))]
     pub text: Option<String>,
+    /// Positions only: the account the hypothetical trade is sized against. Default 1000.
+    pub account: Option<f64>,
+    /// Positions only: the amount risked at the stop, in the account's currency; the quantity
+    /// shown is this over the stop's distance (capped by the account). Default: 25 % of the
+    /// account.
+    pub risk: Option<f64>,
+    /// Positions only: show the stats (target, stop, P&L, quantity, reward over risk) while the
+    /// position is not selected. Default false.
+    pub always_show_stats: Option<bool>,
 }
 
 fn invalid(message: impl Into<String>) -> McpError {
@@ -464,13 +567,14 @@ impl StylePatch {
                     rgba
                 }),
             text,
+            position: PositionPatch::default(),
         })
     }
 }
 
 impl NewDrawingArg {
     pub fn check(&self) -> Result<NewDrawing, McpError> {
-        let patch = StylePatch::check(
+        let mut patch = StylePatch::check(
             self.color.as_deref(),
             self.width,
             self.dash,
@@ -478,6 +582,7 @@ impl NewDrawingArg {
             self.fill_color.as_deref(),
             self.text.as_deref(),
         )?;
+        patch.position = PositionPatch::check(self.account, self.risk, self.always_show_stats)?;
         self.tool.check_patch(&patch)?;
         if self.tool == McpDrawingTool::Text
             && patch
@@ -488,24 +593,45 @@ impl NewDrawingArg {
             return Err(invalid("a text drawing needs text"));
         }
         let b = match (self.tool.points(), &self.b) {
-            (2, Some(b)) => Some(b.check("b")?),
-            (2, None) => {
-                return Err(invalid(format!("{:?} needs a second point `b`", self.tool)));
-            }
-            (_, None) => None,
-            (_, Some(_)) => {
+            (1, None) => None,
+            (1, Some(_)) => {
                 return Err(invalid(format!(
-                    "{:?} takes one point: leave `b` out",
-                    self.tool
+                    "{} takes one point: leave `b` out",
+                    self.tool.id()
+                )));
+            }
+            (_, Some(b)) => Some(b.check("b")?),
+            (_, None) => {
+                return Err(invalid(format!(
+                    "{} needs a second point `b`",
+                    self.tool.id()
                 )));
             }
         };
+        let stop = check_stop(self.tool, self.stop)?;
+        if self.tool.is_position() && stop.is_none() {
+            return Err(invalid(format!("{} needs a `stop` price", self.tool.id())));
+        }
         Ok(NewDrawing {
             tool: self.tool,
             a: self.a.check("a")?,
             b,
+            stop,
             patch,
         })
+    }
+}
+
+/// A stop price for `tool`: only a position takes one, and it is a number. Whether it may be zero
+/// or less is the chart's market's to say, once known.
+pub fn check_stop(tool: McpDrawingTool, stop: Option<f64>) -> Result<Option<f64>, McpError> {
+    match stop {
+        Some(_) if !tool.is_position() => Err(invalid(format!(
+            "stop applies to positions only, not {}",
+            tool.name()
+        ))),
+        Some(price) if !price.is_finite() => Err(invalid("stop must be a number")),
+        stop => Ok(stop),
     }
 }
 
@@ -679,11 +805,77 @@ mod tests {
             extend_right: Some(true),
             fill_color: fill.map(str::to_owned),
             text: label.map(str::to_owned),
+            stop: None,
+            account: None,
+            risk: None,
+            always_show_stats: None,
         };
         let line = arg(None, None).check().unwrap();
         assert_eq!(line.patch.extend_right, Some(true));
         assert!(arg(Some("#FFFFFF"), None).check().is_err());
         assert!(arg(None, Some("hi")).check().is_err());
+    }
+
+    #[test]
+    fn every_tool_id_is_the_name_a_client_sends() {
+        for tool in McpDrawingTool::ALL {
+            let parsed: McpDrawingTool = serde_json::from_value(serde_json::json!(tool.id()))
+                .unwrap_or_else(|error| panic!("{}: {error}", tool.id()));
+            assert_eq!(parsed, tool);
+        }
+    }
+
+    #[test]
+    fn a_position_needs_a_target_and_a_stop_and_only_it_takes_sizing() {
+        let arg = |tool, b: bool, stop: Option<f64>, account: Option<f64>| NewDrawingArg {
+            tool,
+            a: anchor(TimeArg::Millis(1_000), Some(105.0), None),
+            b: b.then(|| anchor(TimeArg::Millis(2_000), Some(115.0), None)),
+            color: None,
+            width: None,
+            dash: None,
+            extend_left: None,
+            extend_right: None,
+            fill_color: None,
+            text: None,
+            stop,
+            account,
+            risk: account.map(|_| 25.0),
+            always_show_stats: None,
+        };
+        let long = McpDrawingTool::LongPosition;
+        let checked = arg(long, true, Some(100.0), Some(5_000.0)).check().unwrap();
+        assert_eq!(checked.stop, Some(100.0));
+        assert_eq!(checked.patch.position.account, Some(5_000.0));
+        assert_eq!(checked.patch.position.risk, Some(25.0));
+        for bad in [
+            // No target, or no stop.
+            arg(long, false, Some(100.0), None),
+            arg(long, true, None, None),
+            // A stop that is not a number, or an account of nothing.
+            arg(long, true, Some(f64::NAN), None),
+            arg(long, true, Some(100.0), Some(0.0)),
+            arg(long, true, Some(100.0), Some(MAX_ACCOUNT * 2.0)),
+            // A trend line has no stop and no account.
+            arg(McpDrawingTool::TrendLine, true, Some(100.0), None),
+            arg(McpDrawingTool::TrendLine, true, None, Some(1_000.0)),
+        ] {
+            assert!(
+                matches!(bad.check(), Err(McpError::InvalidArgument(_))),
+                "{bad:?}"
+            );
+        }
+        // A refusal names the tool as the client wrote it.
+        let Err(McpError::InvalidArgument(message)) = arg(long, true, None, None).check() else {
+            panic!("a position with no stop was accepted");
+        };
+        assert!(message.contains("long_position"), "{message}");
+        assert_eq!(long.points(), 3);
+        assert!(McpDrawingTool::ShortPosition.is_position());
+        assert_eq!(
+            McpDrawingTool::of_tool(crate::model::Tool::ShortPosition),
+            Some(McpDrawingTool::ShortPosition)
+        );
     }
 
     #[test]

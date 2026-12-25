@@ -169,10 +169,15 @@ Delete and saved-source writes require their own grants.
   none. Ids come from `next_free_id` (the counter, but never one already stored). A locked drawing
   is never edited or removed, a chart holds at most 500 drawings, and a call carries at most 25
   (add) or 50 (delete). Writable tools are `McpDrawingTool::ALL`: trend line, rectangle, ray, extended
-  line, arrow and Fibonacci retracement (two points) and horizontal line, horizontal ray, vertical line,
-  crossline and text (one point, no `b`). A tool takes only the points and styles it has
+  line, arrow and Fibonacci retracement (two points), horizontal line, horizontal ray, vertical line,
+  crossline and text (one point, no `b`), and long and short positions (three: the entry `a`, the
+  target `b`, whose time is the right edge, and a `stop` price placed under the target's time, as
+  `Geometry::align_followers` keeps it). A tool takes only the points and styles it has
   (`McpDrawingTool::points`/`check_patch`): fill is for rectangles, text for rectangles and labels
-  (a label needs it), extension flags for trend lines and rectangles. Every other tool is listed
+  (a label needs it), extension flags for trend lines and rectangles, `stop`, `account`, `risk` and
+  `always_show_stats` for positions. A position's stop is below a long's entry and its target above
+  (a short the other way round), and its target comes after its entry: the app's handles keep the
+  levels from crossing, so the server refuses what they could not make. Every other tool is listed
   read-only and deletable. The Fibonacci retracement is drawn with the app's default levels.
 - Portfolio tools (`mcp::portfolio`, `mcp::portfolio::tools`) are read-only. Holdings come from
   `model::portfolio::accounting::holdings_and_closed` on the app thread (the app's own weighted-average

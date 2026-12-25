@@ -522,6 +522,7 @@ mod tests {
             tool: McpDrawingTool::TrendLine,
             a: anchor(2, PriceSpec::Field(PriceField::Low)),
             b: Some(anchor(15, PriceSpec::Field(PriceField::High))),
+            stop: None,
             patch: Default::default(),
         };
         line.patch.dash = Some(LineDash::Dotted);
@@ -531,6 +532,7 @@ mod tests {
             tool: McpDrawingTool::Rectangle,
             a: anchor(4, PriceSpec::Value(103.0)),
             b: Some(anchor(9, PriceSpec::Value(108.0))),
+            stop: None,
             patch: Default::default(),
         };
         let planned = crate::mcp::chart::data::plan_add(
