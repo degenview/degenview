@@ -30,6 +30,7 @@ use crate::store::Store;
 use crate::store::editor_theme::Loaded;
 use crate::ui::editor_appearance::{self, Appearance, EditorFont};
 use crate::ui::theme::{self, EditorFontSource};
+use crate::ui::window;
 use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::collections::HashMap;
@@ -217,7 +218,7 @@ impl Inner {
             },
         );
         if let Some(ctx) = &self.ctx {
-            ctx.request_repaint();
+            window::repaint_all(ctx);
         }
     }
 
