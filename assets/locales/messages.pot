@@ -8391,10 +8391,6 @@ msgstr ""
 msgid "European Economic Area (my.okx.com)"
 msgstr ""
 
-#: src/pine_studio/debug/panel/lists.rs
-msgid "Evaluate Pine expressions"
-msgstr ""
-
 #: src/ui/settings/window.rs
 msgid "Evaluate armed alerts and deliver them when their conditions are met."
 msgstr ""
@@ -8883,10 +8879,6 @@ msgstr ""
 
 #: src/ui/portfolio/cmc_import.rs
 msgid "Fetching historical exchange rates…"
-msgstr ""
-
-#: src/pine_studio/profiler/marks.rs
-msgid "Fetching other symbols for request.security(); in no time here"
 msgstr ""
 
 #: src/workspace/drawing/links.rs
@@ -20429,11 +20421,6 @@ msgstr ""
 msgid "Stop the script at a breakpoint to evaluate expressions."
 msgstr ""
 
-#: src/pine_studio/debug/panel/lists.rs
-msgid ""
-"Stop the script, then type one: close[1], bar_index % 5 == 0, myArray.size()."
-msgstr ""
-
 #: src/model/paper/note.rs
 msgid "Stop triggered; PAPER stop-limit activated"
 msgstr ""
@@ -20482,10 +20469,6 @@ msgstr ""
 
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Stops on hit number {n} only."
-msgstr ""
-
-#: src/pine_studio/debug/panel/lists.rs
-msgid "Stops only when this Pine expression is true."
 msgstr ""
 
 #: src/ui/settings/window.rs
@@ -28090,12 +28073,6 @@ msgstr ""
 msgid "{share} ({time} of {total})"
 msgstr ""
 
-#: src/pine_studio/profiler/marks.rs
-msgid ""
-"{share} of the total: setting bars up, committing them, orders, and part of "
-"the profiler's own bookkeeping"
-msgstr ""
-
 #: src/ui/chart/session_stats_view/parts.rs
 msgid "{share}% of days, 95% interval {low}% to {high}%"
 msgstr ""
@@ -29836,21 +29813,6 @@ msgctxt "window button"
 msgid "Minimize"
 msgstr ""
 
-#: src/pine_studio/rail.rs:133
-#: src/pine_studio/workspace.rs:417
-msgid "The profiler is not available for MQL5 scripts."
-msgstr ""
-
-#: src/pine_studio/rail.rs:138
-#: src/pine_studio/workspace.rs:356
-msgid "The debugger is not available for MQL5 scripts."
-msgstr ""
-
-#: src/pine_studio/workspace.rs:359
-#: src/pine_studio/workspace.rs:420
-msgid "MQL5 scripts show their compiler and runtime diagnostics in Problems."
-msgstr ""
-
 #: src/ui/indicator_picker/card.rs:35
 msgid "MQL5 · Your indicator"
 msgstr ""
@@ -29863,4 +29825,24 @@ msgstr ""
 
 #: src/pine_studio/sheets.rs:341
 msgid "MQL5"
+msgstr ""
+
+#: src/pine_studio/profiler/mod.rs
+msgid "The script failed: {message}"
+msgstr ""
+
+#: src/pine_studio/debug/panel/lists.rs
+msgid "Stops only when this expression is true."
+msgstr ""
+
+#: src/pine_studio/debug/panel/lists.rs
+msgid "Evaluate expressions"
+msgstr ""
+
+#: src/pine_studio/profiler/marks.rs
+msgid "{share} of the total: setting bars up, committing them and part of the profiler's own bookkeeping"
+msgstr ""
+
+#: src/pine_studio/profiler/marks.rs
+msgid "Fetching data the script asked for; in no time here"
 msgstr ""

@@ -6370,10 +6370,6 @@ msgstr "Precio de Ethereum"
 msgid "Euro"
 msgstr "Euro"
 
-#: src/pine_studio/debug/panel/lists.rs
-msgid "Evaluate Pine expressions"
-msgstr "Evaluar expresiones de Pine"
-
 #: src/ui/settings/window.rs
 msgid "Evaluate armed alerts and deliver them when their conditions are met."
 msgstr "Evalúa las alertas armadas y las entrega cuando se cumplen sus condiciones."
@@ -6711,10 +6707,6 @@ msgstr "Vista previa obtenida."
 #: src/ui/portfolio/cmc_import.rs
 msgid "Fetching historical exchange rates…"
 msgstr "Obteniendo tipos de cambio históricos…"
-
-#: src/pine_studio/profiler/marks.rs
-msgid "Fetching other symbols for request.security(); in no time here"
-msgstr "Obteniendo otros símbolos para request.security(); aquí no cuenta tiempo"
 
 #: src/workspace/drawing/links.rs
 msgid "Fetching the preview…"
@@ -15548,10 +15540,6 @@ msgstr "Stop alcanzado"
 msgid "Stop the script at a breakpoint to evaluate expressions."
 msgstr "Detén el script en un punto de interrupción para evaluar expresiones."
 
-#: src/pine_studio/debug/panel/lists.rs
-msgid "Stop the script, then type one: close[1], bar_index % 5 == 0, myArray.size()."
-msgstr "Detén el script y escribe una expresión: close[1], bar_index % 5 == 0, myArray.size()."
-
 #: src/model/paper/note.rs
 msgid "Stop triggered; PAPER stop-limit activated"
 msgstr "Stop activado; orden stop-limit simulada activada"
@@ -15599,10 +15587,6 @@ msgstr "Se detiene en cada ocurrencia cuyo número es múltiplo de {n}."
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Stops on hit number {n} only."
 msgstr "Se detiene solo en la ocurrencia número {n}."
-
-#: src/pine_studio/debug/panel/lists.rs
-msgid "Stops only when this Pine expression is true."
-msgstr "Se detiene solo cuando esta expresión de Pine es verdadera."
 
 #: src/ui/settings/window.rs
 msgid "Storage"
@@ -21410,10 +21394,6 @@ msgstr "{share} ({hits} de {days} días) · IC 95% {low} – {high}"
 #: src/pine_studio/profiler/marks.rs
 msgid "{share} ({time} of {total})"
 msgstr "{share} ({time} de {total})"
-
-#: src/pine_studio/profiler/marks.rs
-msgid "{share} of the total: setting bars up, committing them, orders, and part of the profiler's own bookkeeping"
-msgstr "{share} del total: preparar las barras, confirmarlas, las órdenes y parte de la contabilidad propia del perfilador"
 
 #: src/ui/chart/session_stats_view/parts.rs
 msgid "{share}% of days, 95% interval {low}% to {high}%"
@@ -27499,15 +27479,6 @@ msgstr "Enviar las alertas como notificaciones de Windows mientras DegenView est
 msgid "Alerts still fire and are logged here, but Windows will not show them. Turn on notifications for DegenView in Windows Settings."
 msgstr "Las alertas se siguen activando y se registran aquí, pero Windows no las mostrará. Activa las notificaciones de DegenView en la Configuración de Windows."
 
-msgid "The profiler is not available for MQL5 scripts."
-msgstr "El generador de perfiles no está disponible para scripts MQL5."
-
-msgid "The debugger is not available for MQL5 scripts."
-msgstr "El depurador no está disponible para scripts MQL5."
-
-msgid "MQL5 scripts show their compiler and runtime diagnostics in Problems."
-msgstr "Los scripts MQL5 muestran sus diagnósticos del compilador y de ejecución en «Problemas»."
-
 msgid "MQL5 · Your indicator"
 msgstr "MQL5 · Tu indicador"
 
@@ -27516,3 +27487,18 @@ msgstr "Pine"
 
 msgid "MQL5"
 msgstr "MQL5"
+
+msgid "The script failed: {message}"
+msgstr "El script falló: {message}"
+
+msgid "Stops only when this expression is true."
+msgstr "Se detiene solo cuando esta expresión es verdadera."
+
+msgid "Evaluate expressions"
+msgstr "Evaluar expresiones"
+
+msgid "{share} of the total: setting bars up, committing them and part of the profiler's own bookkeeping"
+msgstr "{share} del total: preparar las velas, confirmarlas y parte de la contabilidad del perfilador"
+
+msgid "Fetching data the script asked for; in no time here"
+msgstr "Obteniendo los datos que pidió el script; no cuenta en este tiempo"

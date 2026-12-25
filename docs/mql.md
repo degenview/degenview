@@ -1,7 +1,7 @@
 # MQL5 scripts and indicators
 
 DegenView's clean-room MQL5 engine lives in its own repository and crate, `degenview/mql`, and
-is consumed from crates.io as the pinned dependency `degenview-mql = "=0.1.9"`. The engine is
+is consumed from crates.io as the pinned dependency `degenview-mql = "=0.1.10"`. The engine is
 pure: preprocessing, parsing, type checking, lowering and a bounded interpreter; it never reads
 files, the clock or the network. The app supplies bars, symbols, time handlers, a clock and
 cancellation through the engine's `runtime::Host` trait and receives neutral outputs (indicator
@@ -11,7 +11,7 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
 
 - `degenview/mql` — engine source, design (`docs/design.md`), measured differences
   (`docs/known-differences.md`), oracle probes/fixtures (`oracle/`), corpus (`corpus/`) and tests.
-- `Cargo.toml` — pins `degenview-mql` to the published crates.io version (`0.1.9`); no engine
+- `Cargo.toml` — pins `degenview-mql` to the published crates.io version (`0.1.10`); no engine
   source, tests, oracle fixtures, corpus, conformance data or workflows live in this workspace.
 - `src/model/pine/script.rs` — `ScriptLanguage` (`Pine` default / `Mql5`), stored with each
   `LocalScript` and serialised backward compatibly.
@@ -19,7 +19,8 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
   duplicate/rename, rescan and compile records (`mql-local-1` for MQL5; diagnostics mapped to the
   Studio shape). MQL5 libraries are `.mqh` files; includes resolve them from the script folder.
 - `src/host/mql/` — input-schema adapter, compiler diagnostics adapter, `chart::ChartRuns`
-  (the per-instance background runner and neutral-output/chart-object mapper) and
+  (the per-instance background runner and neutral-output/chart-object mapper), shared
+  `session::MqlHost`/`build_session_host` for frozen debugger and profiler runs, and
   `alert::MqlAlertRun` (independent saved-alert evaluation on a dedicated interpreter thread).
 - `src/ui/alert/pine_editor.rs` — shared script-alert editor for Pine and MQL5 (language-aware
   compile, `Alert()` detection, inputs, frequency and frozen `.mqh` libraries).
@@ -29,8 +30,14 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
   logs in instance order.
 - `src/pine_studio/` — one Studio for both languages: MQL5 compile/open/save, Problems, Inputs
   schema, Logs, editor lexer-based highlighting and token-based completion. New Script offers
-  **Indicator** and **Library** kinds for MQL5 (`.mq5` / `.mqh`). Debugger and profiler are
-  disabled for MQL5 with an explanatory panel.
+  **Indicator** and **Library** kinds for MQL5 (`.mq5` / `.mqh`). The editor's debugger and
+  profiler work for both languages through the Studio's neutral `debug::model` and
+  `profiler::model` (engine sessions are adapted in `debug::engine` and `profiler::engine`):
+  breakpoints/conditions/logpoints/hit rules, stepping, call stack, variables/expansion, watches,
+  console evaluation and runtime-error stops for MQL5, and statement-level profiles for the same
+  preview chart bars. MQL5 has no Pine-style bar context, `Stop at bar` or `Step bar`; those
+  controls are hidden/disabled, and a profile reports the whole `OnCalculate` pass because MQL5
+  processes the series in one call.
 - `src/mcp/pine/` — the existing Pine script tools accept/return `language` (`pine`/`mql5`) and
   route MQL5 scripts through the engine compiler/input schema for list/get/create/update/save/
   compile/inputs/apply/chart-instance tools.
@@ -50,8 +57,8 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
 - Scripts are sandboxed: no files, network, DLL/EX5 imports, resources or blocking UI. MQL5
   Expert Advisors, trading, strategies and MQL4 are refused; MQL5 scripts are indicators or
   `.mqh` include libraries.
-- Debugger and profiler are explicitly unsupported for MQL5 in the first release. Saved MQL5
-  `Alert()` subscriptions run through the same alert subscription worker as Pine alerts, with an
+- Debugger and profiler support MQL5 through the clean-room engine's `debug` and `profile`
+  modules; saved MQL5 `Alert()` subscriptions run through the same alert subscription worker as Pine alerts, with an
   alert snapshot carrying `language: "mql5"`, frozen `.mqh` libraries, inputs and frequency.
 
 ## Supported surface in the app
@@ -83,6 +90,14 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
 - Saved `.mqh` library scripts resolve as `#include` files in Studio/preview compiles, chart runs
   and `iCustom` snapshots (`Host::custom_indicator_file`; `\` and `/` include paths use the file
   name); MQL5 `.mqh` libraries export with the `.mqh` extension.
+- The MQL5 debugger runs `OnInit` and one `OnCalculate` pass on frozen preview bars with the same
+  declared inputs, saved include/custom-indicator sources and multi-timeframe series as the chart
+  host. Breakpoints, logpoints, hit rules, step into/over/out, pause, restart/stop, stack frames,
+  local/global/static/built-in variables, array/struct/object expansion, read-only watches and
+  console evaluation, and runtime-error stops are supported. The profiler measures each
+  `OnCalculate`/`OnInit` statement and user function region with loop/branch metadata, showing the
+  same editor column and Profile tab; stale/failed/cancelled runs and the AI profile tool handle
+  MQL5 drafts too (the AI tool has no saved include files unless supplied).
 - Saved script alerts work for `.mq5` indicators that call `Alert()`. The alert editor compiles
   MQL5 with frozen `.mqh` libraries, offers the `Alert()` signal and frequency, and the shared
   subscription worker runs `OnCalculate` on market bars per market/timeframe/input set (silent
@@ -93,6 +108,10 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
 - MQL5 history-dependent warm-up offsets (including the first `iSAR` bars) and other measured
   differences are listed in `degenview/mql/docs/known-differences.md`. Loading older chart history
   moves the warm-up window earlier and converges those values.
+- MQL5 debugging has no per-bar stop/step-bar control and no bar context strip (an `OnCalculate`
+  pass processes the whole series in one call); use statement breakpoints and conditions on the
+  loop index. Profiler progress is indeterminate while the single MQL5 pass runs. Runtime failures
+  are reported as "The script failed: …" since there is no Pine bar index.
 - `iCustom` runs a snapshot of a saved MQL5 indicator with a matching name from the script
   catalog and resolves its `.mqh` includes from saved libraries. Saved MQL5 alerts are evaluated
   on the alert worker from their frozen source and libraries rather than on the chart.
@@ -111,19 +130,20 @@ buffers, plots, chart objects, diagnostics, print/alert lines).
 ## Verification
 
 - The engine's own repository runs its integration tests, oracle fixtures, corpus and hardening
-  (`degenview/mql`, 115+ tests); this workspace consumes the published `degenview-mql 0.1.9`
+  (`degenview/mql`, 115+ tests); this workspace consumes the published `degenview-mql 0.1.10`
   crate and exercises it through the app's chart/Store/Studio/MCP integration tests. The engine
-  repository release is tagged `v0.1.9` (`v0.1.4` added automatic class objects; `v0.1.5`
+  repository release is tagged `v0.1.10` (`v0.1.4` added automatic class objects; `v0.1.5`
   covered comma expressions, partial `CopyBuffer` writes, current-series handles, `PeriodSeconds`
   and indicator-buffer series persistence; `v0.1.6` parses signed property bounds and levels;
   `v0.1.7` adds the public-indicator sweep fixes; `v0.1.8` adds functional casts, C math
   aliases, multidimensional indexing and chart constants; `v0.1.9` pins the math/cast oracle and
-  reports named MQL7002/3/4/7 sandbox refusals).
-- `cargo test -p degenview --lib` passes the full app library suite (9796 passed, 247 ignored), including
+  reports named MQL7002/3/4/7 sandbox refusals; `v0.1.10` adds the debugger and profiler).
+- `cargo test -p degenview --lib` passes the full app library suite (9811 passed, 247 ignored), including
   `host::mql::chart::tests` (indicator run, mapped plots/objects, input overrides, style overrides,
   a live-tick update keeping history, top-level and `iCustom` `.mqh` includes, and included-file
-  diagnostic locations), MQL5 alert runner/subscription/editor tests (warm-up, includes, inputs,
-  compile failures, live-tick and bar-close frequency), Store `.mq5`/`.mqh`
+  diagnostic locations), MQL5 debugger/profiler Studio tests (gutter breakpoints, stopping and
+  variable/watch inspection, MQL5 profiling and line marks), MQL5 alert runner/subscription/editor
+  tests (warm-up, includes, inputs, compile failures, live-tick and bar-close frequency), Store `.mq5`/`.mqh`
   compile/import/rescan/sync/include tests, Studio MQL5 preview/editor/library tests, MCP
   `language` tests and iCloud script sync tests.
 - `layout_tests` pass for the workspace layout; `cargo clippy` is clean for the root crate and the

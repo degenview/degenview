@@ -63,8 +63,6 @@ pub(super) struct RailState {
     pub(super) profiler: profiler::Status,
     /// The open script, when it is one an alert can watch (not a library).
     pub(super) alert_script: Option<ScriptId>,
-    /// The open script is MQL5: its debugger and profiler are not available.
-    pub(super) mql5: bool,
 }
 
 impl RailState {
@@ -80,7 +78,6 @@ impl RailState {
             assistant_open: prefs.ai_open,
             profiler,
             alert_script,
-            mql5: false,
         }
     }
 }
@@ -96,7 +93,6 @@ impl RailState {
             assistant_open: false,
             profiler: profiler::Status::Off,
             alert_script: None,
-            mql5: false,
         }
     }
 }
@@ -115,16 +111,9 @@ fn items(state: &RailState) -> Vec<RailItem> {
     } else {
         tr!("Show the preview chart")
     });
-    let mut profiler_button =
-        profiler::ui::toolbar_button(&state.profiler, RailAction::ToggleProfiler);
-    let mut debugger_button =
+    let profiler_button = profiler::ui::toolbar_button(&state.profiler, RailAction::ToggleProfiler);
+    let debugger_button =
         debug::panel::panel_button(state.debugger_open, RailAction::ToggleDebugger);
-    if state.mql5 {
-        profiler_button.enabled = false;
-        profiler_button.tip = tr!("The profiler is not available for MQL5 scripts.").to_owned();
-        debugger_button.enabled = false;
-        debugger_button.tip = tr!("The debugger is not available for MQL5 scripts.").to_owned();
-    }
     vec![
         Item::Button(ai::panel::panel_button(
             state.assistant_open,

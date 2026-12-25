@@ -3,13 +3,13 @@
 use eframe::egui::{Color32, Sense, Ui, vec2};
 
 use crate::i18n::tr;
+use crate::pine_studio::debug::DebugCommand;
 use crate::pine_studio::debug::DebugPanel;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::kit::bar;
 use crate::ui::shortcut;
 use crate::ui::theme;
-use degenview_pine::debug::DebugCommand;
 
 /// One transport button. A command that does not apply is drawn faint and still names itself.
 fn button(ui: &mut Ui, icon: Icon, color: Color32, enabled: bool, tooltip: &str) -> bool {
@@ -108,6 +108,9 @@ pub fn transport(ui: &mut Ui, panel: &DebugPanel) -> Vec<DebugCommand> {
         ),
     ];
     for (command, icon, color, tip) in steps {
+        if command == DebugCommand::StepBar && !panel.has_bar_controls() {
+            continue;
+        }
         let enabled = panel.allows(command);
         if button(ui, icon, color, enabled, &tip) {
             commands.push(command);

@@ -668,6 +668,7 @@ fn profile_marks() -> std::sync::Arc<crate::pine_studio::profiler::marks::Profil
         20,
         1_000,
     );
+    let report = crate::pine_studio::profiler::model::from_pine_report(&report);
     std::sync::Arc::new(crate::pine_studio::profiler::marks::ProfileMarks::build(
         &report, PROFILED, 0,
     ))

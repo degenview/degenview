@@ -97,16 +97,13 @@ impl PineStudio {
                 dirty: open.editor.is_dirty(),
             },
             view: ViewState {
-                panels: RailState {
-                    mql5: open.language == crate::model::pine::script::ScriptLanguage::Mql5,
-                    ..RailState::new(
-                        &self.prefs,
-                        profile_status.clone(),
-                        (open.script_type != ScriptType::Library
-                            && open.language == crate::model::pine::script::ScriptLanguage::Pine)
-                            .then(|| open.id.clone()),
-                    )
-                },
+                panels: RailState::new(
+                    &self.prefs,
+                    profile_status.clone(),
+                    (open.script_type != ScriptType::Library
+                        && open.language == crate::model::pine::script::ScriptLanguage::Pine)
+                        .then(|| open.id.clone()),
+                ),
                 drawer_open: self.prefs.drawer_open,
                 drawer_tab: self.prefs.drawer_tab,
             },
@@ -385,25 +382,6 @@ fn editor_and_debug(
         &mut state,
         draw_editor,
         |ui| {
-            if open.borrow().language == crate::model::pine::script::ScriptLanguage::Mql5 {
-                crate::ui::pine::logs_view::centered(ui, |ui| {
-                    ui.label(kit::text(
-                        tr!("The debugger is not available for MQL5 scripts."),
-                        kit::size::HEADLINE,
-                        kit::SEMIBOLD,
-                        theme::text_primary(),
-                    ));
-                    ui.label(kit::text(
-                        tr!(
-                            "MQL5 scripts show their compiler and runtime diagnostics in Problems."
-                        ),
-                        kit::size::BODY,
-                        kit::REGULAR,
-                        theme::text_secondary(),
-                    ));
-                });
-                return;
-            }
             let source = open.borrow().editor.source.clone();
             let mut guard = shared.borrow_mut();
             let (prefs, debug) = &mut *guard;
@@ -494,30 +472,13 @@ fn preview_pane(
                     super::drawer::logs::tab(ui, &preview, guard.1, logs, &input.name, cmds);
                 }
                 DrawerTab::Profile => {
-                    if input.language == crate::model::pine::script::ScriptLanguage::Mql5 {
-                        crate::ui::pine::logs_view::centered(ui, |ui| {
-                            ui.label(kit::text(
-                                tr!("The profiler is not available for MQL5 scripts."),
-                                kit::size::HEADLINE,
-                                kit::SEMIBOLD,
-                                theme::text_primary(),
-                            ));
-                            ui.label(kit::text(
-                                tr!("MQL5 scripts show their compiler and runtime diagnostics in Problems."),
-                                kit::size::BODY,
-                                kit::REGULAR,
-                                theme::text_secondary(),
-                            ));
-                        });
-                    } else {
-                        let view = TabView {
-                            status: &profile.status,
-                            profile: profile.profile,
-                            lines_match: profile.lines_match,
-                        };
-                        for action in ui::tab(ui, &view) {
-                            cmds.borrow_mut().push(Cmd::from(action));
-                        }
+                    let view = TabView {
+                        status: &profile.status,
+                        profile: profile.profile,
+                        lines_match: profile.lines_match,
+                    };
+                    for action in ui::tab(ui, &view) {
+                        cmds.borrow_mut().push(Cmd::from(action));
                     }
                 }
             }

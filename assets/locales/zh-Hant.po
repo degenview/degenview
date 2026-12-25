@@ -7000,10 +7000,6 @@ msgstr "歐元"
 msgid "European Economic Area (my.okx.com)"
 msgstr "歐洲經濟區（my.okx.com）"
 
-#: src/pine_studio/debug/panel/lists.rs
-msgid "Evaluate Pine expressions"
-msgstr "計算 Pine 運算式"
-
 #: src/ui/settings/window.rs
 msgid "Evaluate armed alerts and deliver them when their conditions are met."
 msgstr "評估已啟用的提醒，並在條件符合時傳送。"
@@ -7436,10 +7432,6 @@ msgstr "已取得預覽。"
 #: src/ui/portfolio/cmc_import.rs
 msgid "Fetching historical exchange rates…"
 msgstr "正在取得歷史匯率…"
-
-#: src/pine_studio/profiler/marks.rs
-msgid "Fetching other symbols for request.security(); in no time here"
-msgstr "正在為 request.security() 取得其他標的的資料；不計入此處耗時"
 
 #: src/workspace/drawing/links.rs
 msgid "Fetching the preview…"
@@ -17455,10 +17447,6 @@ msgstr "觸及停損"
 msgid "Stop the script at a breakpoint to evaluate expressions."
 msgstr "先讓腳本停在中斷點，才能計算運算式。"
 
-#: src/pine_studio/debug/panel/lists.rs
-msgid "Stop the script, then type one: close[1], bar_index % 5 == 0, myArray.size()."
-msgstr "先讓腳本停住，再輸入運算式，例如 close[1]、bar_index % 5 == 0、myArray.size()。"
-
 #: src/model/paper/note.rs
 msgid "Stop triggered; PAPER stop-limit activated"
 msgstr "停損已觸發，模擬停損限價單已啟用"
@@ -17506,10 +17494,6 @@ msgstr "命中次數是 {n} 的倍數時停止。"
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Stops on hit number {n} only."
 msgstr "僅在第 {n} 次命中時停止。"
-
-#: src/pine_studio/debug/panel/lists.rs
-msgid "Stops only when this Pine expression is true."
-msgstr "僅當這個 Pine 運算式為真時停止。"
 
 #: src/ui/settings/window.rs
 msgid "Storage"
@@ -23994,10 +23978,6 @@ msgstr "{share}（{days} 天中有 {hits} 天）· 95% 信賴區間 {low} – {h
 msgid "{share} ({time} of {total})"
 msgstr "{share}（{time}，總計 {total}）"
 
-#: src/pine_studio/profiler/marks.rs
-msgid "{share} of the total: setting bars up, committing them, orders, and part of the profiler's own bookkeeping"
-msgstr "佔總計的 {share}：準備 K 線、提交 K 線、處理委託單，以及分析器自身的部分記帳開銷"
-
 #: src/ui/chart/session_stats_view/parts.rs
 msgid "{share}% of days, 95% interval {low}% to {high}%"
 msgstr "佔 {share}% 的日子，95% 區間 {low}% 至 {high}%"
@@ -27435,15 +27415,6 @@ msgstr "DegenView 開啟時，以 Windows 通知傳送提醒。"
 msgid "Alerts still fire and are logged here, but Windows will not show them. Turn on notifications for DegenView in Windows Settings."
 msgstr "提醒仍會觸發並記錄在這裡，但 Windows 不會顯示它們。請在 Windows「設定」中為 DegenView 開啟通知。"
 
-msgid "The profiler is not available for MQL5 scripts."
-msgstr "MQL5 腳本無法使用效能分析器。"
-
-msgid "The debugger is not available for MQL5 scripts."
-msgstr "MQL5 腳本無法使用偵錯工具。"
-
-msgid "MQL5 scripts show their compiler and runtime diagnostics in Problems."
-msgstr "MQL5 腳本在「問題」中顯示編譯器與執行階段診斷。"
-
 msgid "MQL5 · Your indicator"
 msgstr "MQL5 · 你的指標"
 
@@ -27452,3 +27423,18 @@ msgstr "Pine"
 
 msgid "MQL5"
 msgstr "MQL5"
+
+msgid "The script failed: {message}"
+msgstr "指令碼執行失敗：{message}"
+
+msgid "Stops only when this expression is true."
+msgstr "僅在此運算式為真時停止。"
+
+msgid "Evaluate expressions"
+msgstr "評估運算式"
+
+msgid "{share} of the total: setting bars up, committing them and part of the profiler's own bookkeeping"
+msgstr "佔總時間的 {share}：設定柱線、提交柱線以及分析器自身的部分記錄開銷"
+
+msgid "Fetching data the script asked for; in no time here"
+msgstr "正在取得指令碼要求的資料；不計入此處時間"

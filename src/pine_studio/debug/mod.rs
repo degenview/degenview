@@ -7,29 +7,37 @@
 //! through [`DebugPanel::apply`]. Nothing here touches the interpreter: it sends commands to a
 //! [`DebugSession`] and reads the events that come back.
 
+mod engine;
 #[cfg(test)]
 pub(in crate::pine_studio) mod gallery;
 pub(in crate::pine_studio) mod host;
 pub mod marks;
+mod model;
+#[cfg(test)]
+pub(in crate::pine_studio) mod mql_studio_tests;
 pub(in crate::pine_studio) mod panel;
 pub mod state;
 #[cfg(test)]
 pub(in crate::pine_studio) mod studio_tests;
+
+pub use engine::{DebugEvent, ScriptDebugSession};
+pub use model::{
+    BarContext, BreakpointState, BreakpointStatus, DebugCommand, DebugState, FrameInfo, FrameKind,
+    Group, HitRule, LineResolution, Outcome, PAGE_LIMIT, PausedSnapshot, ScriptMap, StopReason,
+    ValueRef, Variable, VariableGroup, WatchRow, Watched, timeframe_label,
+};
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
 use crate::i18n::tr;
+use crate::model::pine::script::ScriptLanguage;
 use crate::store::SharedStore;
 use degenview_market_core::{Kline, Timeframe};
 use degenview_pine::Diagnostic;
 use degenview_pine::compiler::program::{ChartTheme, InputValue, SymbolInfo};
-use degenview_pine::debug::{
-    BarBreak, BarContext, BreakpointState, BreakpointStatus, DebugCommand, DebugConfig, DebugEvent,
-    DebugSession, DebugState, FrameInfo, HitRule, Outcome, PausedSnapshot, SourceMap, StopReason,
-    ValueRef, Variable, VariableGroup, WatchRow, Watched, compile_breakpoints, parse_expression,
-};
+use degenview_pine::debug::BarBreak;
 use degenview_pine::logs::LogHistory;
 
 use marks::{BreakpointMark, DebugMarks, GutterEvent, MarkKind, StopMark};
@@ -49,6 +57,16 @@ pub struct DebugFeed {
     pub timeframe: Option<Timeframe>,
     /// "BTCUSDT · 1D": shown beside the bar context.
     pub label: String,
+    /// The language of the script that will run.
+    pub language: ScriptLanguage,
+}
+
+/// Extra context an MQL5 debugging session needs to resolve includes and saved custom indicators.
+#[derive(Clone, Default)]
+pub struct MqlSessionSetup {
+    pub scripts_dir: Option<std::path::PathBuf>,
+    pub custom_sources: HashMap<String, String>,
+    pub custom_files: HashMap<String, String>,
 }
 
 /// How a session begins.
@@ -277,7 +295,7 @@ pub struct DebugPanel {
     script_id: Option<String>,
     pub state: ScriptDebugState,
     saved: ScriptDebugState,
-    session: Option<DebugSession>,
+    session: Option<ScriptDebugSession>,
     /// The text the session was started from.
     started_from: String,
     pub shown: Option<Shown>,
@@ -288,6 +306,7 @@ pub struct DebugPanel {
     pub log_epoch: u64,
     pub hits: Vec<(u64, u64)>,
     pub label: String,
+    pub language: ScriptLanguage,
     pub bar_break: Option<String>,
     /// The preview chart is waiting for a click on a candle (set by the host each frame).
     pub picking_bar: bool,
@@ -304,7 +323,7 @@ pub struct DebugPanel {
     pending: HashMap<u64, Pending>,
     /// A stop has arrived that the editor has not been told to bring into view.
     reveal_stop: bool,
-    map: Option<Arc<SourceMap>>,
+    map: Option<Arc<ScriptMap>>,
     /// Counts the maps set, so the statuses are recomputed when there is a new one.
     map_serial: u64,
     /// The text the breakpoints' lines are those of.
@@ -372,6 +391,7 @@ impl DebugPanel {
             log_epoch: now_epoch(),
             hits: Vec::new(),
             label: String::new(),
+            language: ScriptLanguage::Pine,
             bar_break: None,
             picking_bar: false,
             bar_times: Vec::new(),
@@ -410,6 +430,11 @@ impl DebugPanel {
         self.notice = None;
         self.console.clear();
         self.bar_break = None;
+    }
+
+    /// Records the open script's language, for expression validation and language capabilities.
+    pub fn set_language(&mut self, language: ScriptLanguage) {
+        self.language = language;
     }
 
     pub fn script_deleted(&mut self, id: &str) {
@@ -451,7 +476,7 @@ impl DebugPanel {
 
     /// Keeps the statement map of the editor's text, which says which lines a breakpoint can stop
     /// at. A text that does not compile has none; the last good one stays until the next does.
-    pub fn set_map(&mut self, map: Option<SourceMap>) {
+    pub fn set_map(&mut self, map: Option<ScriptMap>) {
         if let Some(map) = map {
             self.map = Some(Arc::new(map));
             self.map_serial += 1;
@@ -473,7 +498,7 @@ impl DebugPanel {
         }
     }
 
-    pub fn map(&self) -> Option<&Arc<SourceMap>> {
+    pub fn map(&self) -> Option<&Arc<ScriptMap>> {
         self.map.as_ref()
     }
 
@@ -482,7 +507,7 @@ impl DebugPanel {
         let key = (self.map_serial, self.revision());
         if self.statuses_key != Some(key) {
             self.statuses = match &self.map {
-                Some(map) => compile_breakpoints(&self.state.specs(), map).1,
+                Some(map) => map.compile_breakpoints(&self.state.specs()).1,
                 None => Vec::new(),
             };
             self.statuses_key = Some(key);
@@ -527,7 +552,7 @@ impl DebugPanel {
     pub fn state_of_session(&self) -> DebugState {
         self.session
             .as_ref()
-            .map_or(DebugState::Idle, DebugSession::state)
+            .map_or(DebugState::Idle, ScriptDebugSession::state)
     }
 
     pub fn has_session(&self) -> bool {
@@ -537,18 +562,20 @@ impl DebugPanel {
     /// A handle that outlives the session, to watch its thread end.
     #[cfg(test)]
     pub fn liveness(&self) -> Option<std::sync::Weak<()>> {
-        self.session.as_ref().map(DebugSession::liveness)
+        self.session.as_ref().and_then(ScriptDebugSession::liveness)
     }
 
     pub fn is_paused(&self) -> bool {
-        self.session.as_ref().is_some_and(DebugSession::is_paused)
+        self.session
+            .as_ref()
+            .is_some_and(ScriptDebugSession::is_paused)
     }
 
     #[cfg(test)]
     pub fn paused_on_error(&self) -> bool {
         self.session
             .as_ref()
-            .is_some_and(DebugSession::paused_on_error)
+            .is_some_and(ScriptDebugSession::paused_on_error)
     }
 
     /// The script was edited after the session started: it is still running the old text.
@@ -586,24 +613,98 @@ impl DebugPanel {
         feed: DebugFeed,
         mode: StartMode,
         libraries: Box<dyn degenview_pine::compiler::LibraryResolver + Send>,
+        setup: Option<MqlSessionSetup>,
         wake: Arc<dyn Fn() + Send + Sync>,
     ) {
         self.end_session();
         self.notice = None;
         self.outcome = None;
-        let mut config = DebugConfig::new(source, feed.symbol, feed.bars, feed.now_ms);
-        config.inputs = feed.inputs;
-        config.theme = Some(feed.theme);
-        config.timeframe = feed.timeframe;
-        config.libraries = libraries;
-        config.security_data = Some(Box::new(
-            crate::host::pine::KlineSecurityDataProvider::default(),
-        ));
-        config.breakpoints = self.state.specs();
-        config.watches = self.state.watches.clone();
-        config.stop_on_entry = mode == StartMode::Entry;
-        config.bar_break = self.bar_break.as_deref().and_then(parse_bar_break);
-        match DebugSession::start(config, wake) {
+        let language = feed.language;
+        self.language = language;
+        let started = match language {
+            ScriptLanguage::Pine => {
+                let mut config = degenview_pine::debug::DebugConfig::new(
+                    source,
+                    feed.symbol,
+                    feed.bars,
+                    feed.now_ms,
+                );
+                config.inputs = feed.inputs;
+                config.theme = Some(feed.theme);
+                config.timeframe = feed.timeframe;
+                config.libraries = libraries;
+                config.security_data = Some(Box::new(
+                    crate::host::pine::KlineSecurityDataProvider::default(),
+                ));
+                config.breakpoints = self.state.specs().iter().map(model::pine_spec).collect();
+                config.watches = self.state.watches.clone();
+                config.stop_on_entry = mode == StartMode::Entry;
+                config.bar_break = self.bar_break.as_deref().and_then(parse_bar_break);
+                ScriptDebugSession::start_pine(config, wake)
+            }
+            ScriptLanguage::Mql5 => {
+                let setup = setup.unwrap_or_default();
+                let resolver = |path: &str, _including: &str| -> Option<String> {
+                    let name = path
+                        .rsplit(['/', '\\'])
+                        .next()
+                        .filter(|name| !name.is_empty())?;
+                    setup
+                        .scripts_dir
+                        .as_ref()
+                        .and_then(|dir| std::fs::read_to_string(dir.join(name)).ok())
+                };
+                let options = degenview_mql::ParseOptions {
+                    files: &resolver,
+                    root_name: "indicator.mq5",
+                    ..degenview_mql::ParseOptions::default()
+                };
+                let parsed = degenview_mql::parse(source, &options);
+                let checked = parsed.check();
+                let first_error = parsed
+                    .diagnostics
+                    .iter()
+                    .chain(checked.diagnostics.iter())
+                    .find(|diagnostic| diagnostic.is_error())
+                    .cloned();
+                if let Some(error) = first_error {
+                    let mapped = crate::host::mql::compile::map_diagnostic(
+                        &error,
+                        &parsed.source_map,
+                        source,
+                    );
+                    self.notice = Some(Notice {
+                        text: mapped.message,
+                        error: true,
+                    });
+                    return;
+                }
+                let lowered = degenview_mql::lower(checked.program);
+                let metadata = lowered.indicator.clone();
+                let host = crate::host::mql::build_session_host(
+                    &feed.bars,
+                    source,
+                    &feed.symbol,
+                    feed.timeframe,
+                    feed.now_ms,
+                    &feed.inputs,
+                    setup.custom_sources,
+                    setup.custom_files,
+                );
+                let mut config = degenview_mql::debug::DebugConfig::new(
+                    source,
+                    lowered,
+                    parsed.source_map,
+                    host,
+                );
+                config.inputs = crate::host::mql::debug_inputs(&metadata, &feed.inputs);
+                config.breakpoints = self.state.specs().iter().map(model::mql_spec).collect();
+                config.watches = self.state.watches.clone();
+                config.stop_on_entry = mode == StartMode::Entry;
+                ScriptDebugSession::start_mql(config, feed.now_ms, &feed.bars, wake)
+            }
+        };
+        match started {
             Ok(session) => {
                 self.session = Some(session);
                 self.started_from = source.to_owned();
@@ -614,7 +715,7 @@ impl DebugPanel {
             }
             Err(error) => {
                 self.notice = Some(Notice {
-                    text: error.to_string(),
+                    text: error,
                     error: true,
                 });
             }
@@ -634,7 +735,7 @@ impl DebugPanel {
         let Some(session) = self.session.as_mut() else {
             return false;
         };
-        let accepted = session.command(command).is_ok();
+        let accepted = session.command(command);
         let resuming = matches!(
             command,
             DebugCommand::Continue
@@ -810,8 +911,7 @@ impl DebugPanel {
     /// compiled script has no code there.
     fn allow_line(&mut self, line: usize) -> bool {
         if let Some(map) = &self.map
-            && let degenview_pine::debug::LineResolution::NotExecutable(reason) =
-                map.resolve_line(line)
+            && let LineResolution::NotExecutable(reason) = map.resolve_line(line)
         {
             self.notice = Some(Notice {
                 text: tr!(
@@ -885,18 +985,9 @@ impl DebugPanel {
                 None
             }
             PanelAction::AddWatch(text) => {
-                match parse_expression(&text) {
-                    Ok(_) => {
-                        if self.state.add_watch(&text) {
-                            self.watches_changed();
-                        }
-                    }
-                    Err(_) => {
-                        // A watch that cannot work is still kept, so its reason shows next to it.
-                        if self.state.add_watch(&text) {
-                            self.watches_changed();
-                        }
-                    }
+                // A watch that cannot work is still kept, so its reason shows next to it.
+                if self.state.add_watch(&text) {
+                    self.watches_changed();
                 }
                 None
             }
@@ -1033,9 +1124,7 @@ impl DebugPanel {
         if start == 0 && shown.loaded.contains_key(reference) {
             return;
         }
-        if let Some(token) =
-            session.request_expand(reference.clone(), start, degenview_pine::debug::PAGE_LIMIT)
-        {
+        if let Some(token) = session.request_expand(reference.clone(), start, PAGE_LIMIT) {
             shown.requested.insert(reference.clone());
             self.pending.insert(
                 token,
@@ -1160,6 +1249,52 @@ impl DebugPanel {
             .and_then(|frame| frame.location.map(|location| location.line))
     }
 
+    /// Checks an expression for the current language, as the breakpoint editor does.
+    pub fn parse_expression(&self, text: &str) -> Result<(), String> {
+        match self.language {
+            ScriptLanguage::Pine => degenview_pine::debug::parse_expression(text)
+                .map(|_| ())
+                .map_err(|error| error.message),
+            ScriptLanguage::Mql5 => degenview_mql::debug::parse_expression(text)
+                .map(|_| ())
+                .map_err(|error| error.message),
+        }
+    }
+
+    /// Checks a logpoint message template for the current language.
+    pub fn parse_template(&self, text: &str) -> Result<(), String> {
+        match self.language {
+            ScriptLanguage::Pine => {
+                // Pine templates are compiled by the Pine breakpoint compiler; parse the message
+                // through a probe breakpoint so the same rules apply.
+                let source = "//@version=6\nindicator(\"t\")\nplot(close)\n";
+                let program = degenview_pine::compiler::compile(
+                    source,
+                    degenview_pine::syntax::token::Limits::default(),
+                    &crate::store::scripts::registry::LibraryRegistry,
+                );
+                let map = degenview_pine::debug::SourceMap::build(&program.statements);
+                let spec = degenview_pine::debug::BreakpointSpec {
+                    log_message: Some(text.to_owned()),
+                    ..degenview_pine::debug::BreakpointSpec::line(1, 3)
+                };
+                let (_, statuses) = degenview_pine::debug::compile_breakpoints(&[spec], &map);
+                match statuses.first().map(|status| &status.state) {
+                    Some(degenview_pine::debug::BreakpointState::Invalid(reason)) => {
+                        Err(reason.clone())
+                    }
+                    _ => Ok(()),
+                }
+            }
+            ScriptLanguage::Mql5 => degenview_mql::debug::Template::parse(text).map(|_| ()),
+        }
+    }
+
+    /// Whether the current language has the Pine bar-stop and step-bar controls.
+    pub fn has_bar_controls(&self) -> bool {
+        self.language == ScriptLanguage::Pine
+    }
+
     /// The call stack, innermost first, when stopped.
     pub fn stack(&self) -> &[FrameInfo] {
         self.shown
@@ -1168,7 +1303,9 @@ impl DebugPanel {
     }
 
     pub fn bar(&self) -> Option<&BarContext> {
-        self.shown.as_ref().map(|shown| &shown.snapshot.bar)
+        self.shown
+            .as_ref()
+            .and_then(|shown| shown.snapshot.bar.as_ref())
     }
 
     /// An error that stopped the script.

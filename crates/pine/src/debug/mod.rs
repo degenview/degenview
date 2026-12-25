@@ -40,11 +40,11 @@ pub use commands::DebugCommand;
 #[cfg(test)]
 pub use commands::Resume;
 pub use expression::parse as parse_expression;
-pub use frames::{FrameInfo, FrameKind, timeframe_label};
-pub use inspect::{Group, PAGE_LIMIT, ValueRef, Variable, VariableGroup, Watched};
-pub use runtime::{BarBreak, BarContext, DebugRuntime, StopReason};
+pub use frames::{FrameInfo, FrameKind, Location, timeframe_label};
+pub use inspect::{Group, PAGE_LIMIT, Page, ValueRef, Variable, VariableGroup, Watched};
+pub use runtime::{BarBreak, BarContext, DebugRuntime, Stop, StopReason};
 #[cfg(test)]
-pub use runtime::{DebugControl, DebugOptions, Debugger, Stop, StopView};
+pub use runtime::{DebugControl, DebugOptions, Debugger, StopView};
 pub use session::{DebugConfig, DebugEvent, DebugSession, Outcome, PausedSnapshot, WatchRow};
-pub use source_map::{LineResolution, SourceMap};
+pub use source_map::{DeclarationKind, LineResolution, NotExecutable, SourceMap};
 pub use state::DebugState;

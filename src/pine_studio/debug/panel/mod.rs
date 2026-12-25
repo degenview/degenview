@@ -18,15 +18,15 @@ use eframe::egui::{
 };
 
 use crate::i18n::tr;
+use crate::pine_studio::debug::{
+    BarContext, BreakpointState, DebugCommand, DebugState, Outcome, StopReason, timeframe_label,
+};
 use crate::pine_studio::debug::{DebugPanel, PanelAction, PanelUi, Section};
 use crate::pine_studio::library::prefs::LayoutPrefs;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::kit::split::{self, Axis, DefaultLength, SplitSpec, SplitState};
 use crate::ui::theme;
-use degenview_pine::debug::{
-    BarContext, BreakpointState, DebugCommand, DebugState, Outcome, StopReason,
-};
 
 pub use toolbar::panel_button;
 
@@ -390,7 +390,7 @@ fn bar_strip(ui: &mut Ui, rect: Rect, bar: &BarContext, label: &str, stopped: bo
             row.label(dim(format!(
                 "{} / {}",
                 request.symbol,
-                degenview_pine::debug::timeframe_label(request.interval_seconds)
+                timeframe_label(request.interval_seconds)
             )));
             row.label(dim(tr!("chart bar {bar}", bar = request.chart_bar_index)));
         }
@@ -706,7 +706,9 @@ fn section(ui: &mut Ui, context: &mut Context<'_>, which: Section) {
                 context.state,
                 context.actions,
             );
-            bar_break::show(ui, context);
+            if context.panel.has_bar_controls() {
+                bar_break::show(ui, context);
+            }
         }
         Section::Console => lists::console(ui, panel, context.state, context.actions),
     }

@@ -5,12 +5,10 @@ use eframe::egui::{self, Align, Align2, FontId, Id, Layout, Rect, Sense, Stroke,
 use crate::i18n::{tr, tr_c};
 use crate::pine_studio::debug::state::StoredBreakpoint;
 use crate::pine_studio::debug::{BreakpointEdit, DebugPanel, HitKind, PanelAction, PanelUi};
+use crate::pine_studio::debug::{BreakpointState, FrameKind, HitRule, Variable, WatchRow, Watched};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
-use degenview_pine::debug::{
-    BreakpointState, FrameKind, Template, Variable, WatchRow, Watched, parse_expression,
-};
 
 use super::tree;
 use super::widgets::{ROW, icon_button, mono, pill, placeholder, text_field};
@@ -418,13 +416,12 @@ pub fn breakpoints(
             .as_ref()
             .is_some_and(|editor| editor.id == stored.spec.id)
         {
-            breakpoint_editor(ui, state, actions);
+            breakpoint_editor(ui, panel, state, actions);
         }
     }
 }
 
-fn hits_text(rule: degenview_pine::debug::HitRule) -> Option<String> {
-    use degenview_pine::debug::HitRule;
+fn hits_text(rule: HitRule) -> Option<String> {
     match rule {
         HitRule::Always => None,
         HitRule::Equals(n) => Some(tr!("hit #{n}", n = n)),
@@ -662,7 +659,12 @@ fn breakpoint_row(
         });
 }
 
-fn breakpoint_editor(ui: &mut Ui, state: &mut PanelUi, actions: &mut Vec<PanelAction>) {
+fn breakpoint_editor(
+    ui: &mut Ui,
+    panel: &DebugPanel,
+    state: &mut PanelUi,
+    actions: &mut Vec<PanelAction>,
+) {
     let Some(editor) = state.editor.as_mut() else {
         return;
     };
@@ -677,19 +679,23 @@ fn breakpoint_editor(ui: &mut Ui, state: &mut PanelUi, actions: &mut Vec<PanelAc
 
             // Condition.
             label(ui, tr!("Condition"));
-            hint(ui, tr!("Stops only when this Pine expression is true."));
+            hint(ui, tr!("Stops only when this expression is true."));
             text_field(
                 ui,
                 ui.scope_id().with(("bp-condition", id)),
                 &mut editor.condition,
-                tr!("e.g. bar_index > 100 and close > open"),
+                if panel.has_bar_controls() {
+                    tr!("e.g. bar_index > 100 and close > open")
+                } else {
+                    tr!("Expression")
+                },
                 width,
                 true,
             );
             if !editor.condition.trim().is_empty()
-                && let Err(error) = parse_expression(&editor.condition)
+                && let Err(error) = panel.parse_expression(&editor.condition)
             {
-                problem(ui, &error.message);
+                problem(ui, &error);
             }
 
             // Hit count.
@@ -763,7 +769,7 @@ fn breakpoint_editor(ui: &mut Ui, state: &mut PanelUi, actions: &mut Vec<PanelAc
                     true,
                 );
                 if !editor.message.is_empty()
-                    && let Err(error) = Template::parse(&editor.message)
+                    && let Err(error) = panel.parse_template(&editor.message)
                 {
                     problem(ui, &error);
                 } else if editor.message.is_empty() {
@@ -850,8 +856,8 @@ pub fn console(
     if panel.console.is_empty() {
         placeholder(
             ui,
-            tr!("Evaluate Pine expressions"),
-            tr!("Stop the script, then type one: close[1], bar_index % 5 == 0, myArray.size()."),
+            tr!("Evaluate expressions"),
+            tr!("Stop the script at a breakpoint to evaluate expressions."),
         );
     }
     for line in &panel.console {

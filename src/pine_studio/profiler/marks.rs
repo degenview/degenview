@@ -11,9 +11,9 @@
 
 use std::sync::Arc;
 
+use super::model::{Completeness, Interruption, LineStats, ProfileReport, RegionKind};
 use crate::i18n::{tr, tr_n};
 use degenview_pine::compiler::normalize_source;
-use degenview_pine::profile::{Completeness, Interruption, LineStats, ProfileReport, RegionKind};
 
 /// A line shows a mark only when it took at least this share of the script's time. Below it the
 /// line stays quiet, though hovering it still names what it did.
@@ -399,7 +399,7 @@ fn summary(report: &ProfileReport, text: &str, compile_ns: u64) -> Vec<SummaryRo
         measured,
         tr!("Not in any line"),
         Some(tr!(
-            "{share} of the total: setting bars up, committing them, orders, and part of the profiler's own bookkeeping",
+            "{share} of the total: setting bars up, committing them and part of the profiler's own bookkeeping",
             share = percent(report.share(s.unattributed_ns()))
         )),
         duration(s.unattributed_ns()),
@@ -409,7 +409,7 @@ fn summary(report: &ProfileReport, text: &str, compile_ns: u64) -> Vec<SummaryRo
         rows.push(row(
             measured,
             tr!("Waiting for data"),
-            Some(tr!("Fetching other symbols for request.security(); in no time here").to_owned()),
+            Some(tr!("Fetching data the script asked for; in no time here").to_owned()),
             duration(s.waited_ns),
             None,
         ));
@@ -572,7 +572,7 @@ mod tests {
     const STEP: u64 = 1_000;
 
     fn profiled(body: &str, bars: usize) -> (ProfileReport, ProfileMarks) {
-        let report = report(body, bars, STEP);
+        let report = super::super::model::from_pine_report(&report(body, bars, STEP));
         let source = format!("//@version=6\nindicator(\"T\")\n{body}");
         let marks = ProfileMarks::build(&report, &source, 1_234_000);
         (report, marks)
@@ -754,7 +754,7 @@ mod tests {
 
     #[test]
     fn times_below_the_clocks_resolution_are_flagged_not_averaged() {
-        let report = report("x = close\nplot(x)\n", 10, 1);
+        let report = super::super::model::from_pine_report(&report("x = close\nplot(x)\n", 10, 1));
         let mut s = report.clone();
         s.summary.resolution_ns = 1_000_000;
         let marks = ProfileMarks::build(

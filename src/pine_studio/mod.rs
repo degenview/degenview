@@ -663,11 +663,11 @@ impl PineStudio {
             if open.language != script.language {
                 open.language = script.language;
                 open.editor.set_language(script.language);
-                if script.language == ScriptLanguage::Mql5 {
-                    self.profiler.disable();
-                    self.profiler_now = None;
-                    self.debug.set_map(None);
-                }
+                self.debug.set_language(script.language);
+                self.profiler.disable();
+                self.profiler_now = None;
+                self.debug.set_map(None);
+                self.refresh_debug_map();
             }
         }
     }

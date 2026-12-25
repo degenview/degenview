@@ -45,7 +45,7 @@ pub(crate) enum Cmd {
     /// Something chosen in the Logs tab.
     Logs(crate::ui::pine::logs_view::LogsAction),
     /// A debugger command from the toolbar or the keyboard.
-    Debug(degenview_pine::debug::DebugCommand),
+    Debug(debug::DebugCommand),
     /// Something the debug panel asked for.
     DebugPanel(debug::PanelAction),
     /// A click or menu choice in the editor's breakpoint column.

@@ -124,3 +124,37 @@ pub fn runtime_values(
         })
         .collect()
 }
+
+/// Input values for an MQL debugging or profiling session, in the plain form that can cross a
+/// thread boundary.
+pub fn debug_inputs(
+    metadata: &IndicatorMetadata,
+    values: &std::collections::HashMap<String, InputValue>,
+) -> Vec<(String, degenview_mql::debug::DebugInput)> {
+    metadata
+        .input_definitions
+        .iter()
+        .filter_map(|input| {
+            let value = runtime_value(metadata, values, &input.id)?;
+            let debug = match value {
+                degenview_mql::Value::Bool(value) => degenview_mql::debug::DebugInput::Bool(value),
+                degenview_mql::Value::Int(value) => degenview_mql::debug::DebugInput::Int(value),
+                degenview_mql::Value::Uint(value) => degenview_mql::debug::DebugInput::Uint(value),
+                degenview_mql::Value::Float(value) => {
+                    degenview_mql::debug::DebugInput::Float(value)
+                }
+                degenview_mql::Value::String(value) => {
+                    degenview_mql::debug::DebugInput::String(value)
+                }
+                degenview_mql::Value::Color(value) => {
+                    degenview_mql::debug::DebugInput::Color(value)
+                }
+                degenview_mql::Value::Datetime(value) => {
+                    degenview_mql::debug::DebugInput::Datetime(value)
+                }
+                _ => return None,
+            };
+            Some((input.id.clone(), debug))
+        })
+        .collect()
+}

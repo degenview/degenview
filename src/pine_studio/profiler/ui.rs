@@ -14,6 +14,7 @@ use eframe::egui::{
 };
 
 use super::marks::{HotRow, ProfileMarks, SummaryGroup, SummaryRow, count};
+use super::model::RegionKind;
 use super::{Profile, Status};
 use crate::i18n::{tr, tr_c};
 use crate::pine_studio::drawer::tab_chrome::{
@@ -25,7 +26,6 @@ use crate::ui::kit::bar;
 use crate::ui::pine::logs_view::{centered, intro, step};
 use crate::ui::shortcut;
 use crate::ui::theme;
-use degenview_pine::profile::RegionKind;
 
 const ROW_HEIGHT: f32 = 26.0;
 
@@ -108,6 +108,8 @@ pub fn describe(status: &Status) -> Description {
         } => Description {
             label: if *cancelling {
                 tr!("Cancelling…").to_owned()
+            } else if *total == 0 {
+                tr!("Profiling…").to_owned()
             } else {
                 tr!(
                     "Profiling… {done} of {total} bars",
@@ -340,25 +342,23 @@ fn running(ui: &mut Ui, done: u64, total: u64, actions: &mut Vec<Action>) {
             kit::SEMIBOLD,
             theme::text_primary(),
         ));
-        ui.add_space(8.0);
-        let fraction = if total == 0 {
-            0.0
-        } else {
-            (done as f32 / total as f32).clamp(0.0, 1.0)
-        };
-        let (rect, _) = ui.allocate_exact_size(vec2(180.0, 4.0), Sense::hover());
-        ui.painter().rect_filled(rect, 2.0, theme::profiler_track());
-        ui.painter().rect_filled(
-            Rect::from_min_size(rect.min, vec2(rect.width() * fraction, 4.0)),
-            2.0,
-            kit::ACCENT,
-        );
-        ui.add_space(6.0);
-        ui.label(muted(&tr!(
-            "{done} of {total} bars",
-            done = count(done),
-            total = count(total)
-        )));
+        if total > 0 {
+            ui.add_space(8.0);
+            let fraction = (done as f32 / total as f32).clamp(0.0, 1.0);
+            let (rect, _) = ui.allocate_exact_size(vec2(180.0, 4.0), Sense::hover());
+            ui.painter().rect_filled(rect, 2.0, theme::profiler_track());
+            ui.painter().rect_filled(
+                Rect::from_min_size(rect.min, vec2(rect.width() * fraction, 4.0)),
+                2.0,
+                kit::ACCENT,
+            );
+            ui.add_space(6.0);
+            ui.label(muted(&tr!(
+                "{done} of {total} bars",
+                done = count(done),
+                total = count(total)
+            )));
+        }
         ui.add_space(10.0);
         if kit::push_button(ui, Some(Icon::Xmark), tr!("Cancel"), true).clicked() {
             actions.push(Action::Cancel);

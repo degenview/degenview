@@ -15,12 +15,14 @@ use std::time::{Duration, Instant};
 use super::tools::Outcome;
 use crate::host::pine::KlineSecurityDataProvider;
 use crate::i18n::tr_n;
+use crate::model::pine::script::ScriptLanguage;
 use crate::pine_studio::debug::DebugFeed;
 use crate::pine_studio::profiler::marks::{ProfileMarks, count, duration, percent};
-use crate::store::scripts::registry::LibraryRegistry;
-use degenview_pine::profile::{
-    Completeness, Interruption, ProfileConfig, ProfileOutcome, ProfileReport, ProfileSession,
+use crate::pine_studio::profiler::model::{Completeness, Interruption, ProfileReport};
+use crate::pine_studio::profiler::{
+    ProfileConfig as ScriptProfileConfig, ProfileOutcome, ScriptProfileSession,
 };
+use crate::store::scripts::registry::LibraryRegistry;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 const POLL: Duration = Duration::from_millis(15);
@@ -65,21 +67,63 @@ impl ProfileTool {
         {
             return Outcome::error("A library exports functions; there is nothing to run.");
         }
-        let mut config = ProfileConfig::new(
-            source.to_owned(),
-            feed.symbol.clone(),
-            feed.bars.clone(),
-            feed.now_ms,
-        );
-        config.inputs = feed.inputs.clone();
-        config.visible_range = feed.visible_range;
-        config.theme = Some(feed.theme);
-        config.timeframe = feed.timeframe;
-        config.libraries = Box::new(LibraryRegistry);
-        config.security_data = Some(Box::new(KlineSecurityDataProvider::default()));
-        let mut session = match ProfileSession::start(config, std::sync::Arc::new(|| {})) {
+        let config = match feed.language {
+            ScriptLanguage::Pine => {
+                let mut config = degenview_pine::profile::ProfileConfig::new(
+                    source.to_owned(),
+                    feed.symbol.clone(),
+                    feed.bars.clone(),
+                    feed.now_ms,
+                );
+                config.inputs = feed.inputs.clone();
+                config.visible_range = feed.visible_range;
+                config.theme = Some(feed.theme);
+                config.timeframe = feed.timeframe;
+                config.libraries = Box::new(LibraryRegistry);
+                config.security_data = Some(Box::new(KlineSecurityDataProvider::default()));
+                ScriptProfileConfig::from_pine(config)
+            }
+            ScriptLanguage::Mql5 => {
+                let options = degenview_mql::ParseOptions::default();
+                let parsed = degenview_mql::parse(source, &options);
+                let checked = parsed.check();
+                if let Some(error) = parsed
+                    .diagnostics
+                    .iter()
+                    .chain(checked.diagnostics.iter())
+                    .find(|diagnostic| diagnostic.is_error())
+                {
+                    return Outcome::error(format!(
+                        "The script could not be run: {}",
+                        error.message
+                    ));
+                }
+                let lowered = degenview_mql::lower(checked.program);
+                let metadata = lowered.indicator.clone();
+                let host = crate::host::mql::build_session_host(
+                    &feed.bars,
+                    source,
+                    &feed.symbol,
+                    feed.timeframe,
+                    feed.now_ms,
+                    &feed.inputs,
+                    std::collections::HashMap::new(),
+                    std::collections::HashMap::new(),
+                );
+                let mut config = degenview_mql::profile::ProfileConfig::new(
+                    source.to_owned(),
+                    lowered,
+                    parsed.source_map.clone(),
+                    host,
+                );
+                config.inputs = crate::host::mql::debug_inputs(&metadata, &feed.inputs);
+                config.bar_count = feed.bars.len() as u64;
+                ScriptProfileConfig::from_mql(config, parsed.source_map, source.to_owned())
+            }
+        };
+        let mut session = match ScriptProfileSession::start(config, std::sync::Arc::new(|| {})) {
             Ok(session) => session,
-            Err(error) => return Outcome::error(error.to_string()),
+            Err(error) => return Outcome::error(error),
         };
         let outcome = match wait(&mut session, cancel) {
             Some(outcome) => outcome,
@@ -155,7 +199,7 @@ impl ProfileTool {
 
 /// Polls the session until it ends. A request that is stopped asks the run to stop, and gets what it
 /// measured so far (or `None` if it will not stop).
-fn wait(session: &mut ProfileSession, cancel: &AtomicBool) -> Option<ProfileOutcome> {
+fn wait(session: &mut ScriptProfileSession, cancel: &AtomicBool) -> Option<ProfileOutcome> {
     let started = Instant::now();
     let mut asked = None;
     loop {
@@ -299,6 +343,7 @@ mod tests {
             theme: ChartTheme::DARK,
             timeframe: Some(degenview_market_core::Timeframe::MINUTE_1),
             label: "TEST \u{b7} 1m".to_owned(),
+            language: crate::model::pine::script::ScriptLanguage::Pine,
         }
     }
 

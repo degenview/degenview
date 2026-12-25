@@ -6761,10 +6761,6 @@ msgstr "Цена Ethereum"
 msgid "Euro"
 msgstr "Евро"
 
-#: src/pine_studio/debug/panel/lists.rs
-msgid "Evaluate Pine expressions"
-msgstr "Вычислять выражения Pine"
-
 #: src/ui/settings/window.rs
 msgid "Evaluate armed alerts and deliver them when their conditions are met."
 msgstr ""
@@ -7124,10 +7120,6 @@ msgstr "Превью загружено."
 #: src/ui/portfolio/cmc_import.rs
 msgid "Fetching historical exchange rates…"
 msgstr "Загрузка исторических курсов валют…"
-
-#: src/pine_studio/profiler/marks.rs
-msgid "Fetching other symbols for request.security(); in no time here"
-msgstr "Загрузка других символов для request.security(); сейчас будет готово"
 
 #: src/workspace/drawing/links.rs
 msgid "Fetching the preview…"
@@ -16489,13 +16481,6 @@ msgstr "Стоп достигнут"
 msgid "Stop the script at a breakpoint to evaluate expressions."
 msgstr "Остановите скрипт на точке останова для вычисления выражений."
 
-#: src/pine_studio/debug/panel/lists.rs
-msgid ""
-"Stop the script, then type one: close[1], bar_index % 5 == 0, myArray.size()."
-msgstr ""
-"Остановите скрипт и введите выражение: close[1], bar_index % 5 == 0, myArray."
-"size()."
-
 #: src/model/paper/note.rs
 msgid "Stop triggered; PAPER stop-limit activated"
 msgstr "Стоп сработал; активирован PAPER стоп-лимит"
@@ -16543,10 +16528,6 @@ msgstr "Останавливается при каждом срабатыван�
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Stops on hit number {n} only."
 msgstr "Останавливается только на {n}-м срабатывании."
-
-#: src/pine_studio/debug/panel/lists.rs
-msgid "Stops only when this Pine expression is true."
-msgstr "Останавливается только когда это выражение Pine истинно."
 
 #: src/ui/settings/window.rs
 msgid "Storage"
@@ -22961,14 +22942,6 @@ msgstr "{share} ({hits} из {days} дней) · 95% ДИ {low} – {high}"
 msgid "{share} ({time} of {total})"
 msgstr "{share} ({time} из {total})"
 
-#: src/pine_studio/profiler/marks.rs
-msgid ""
-"{share} of the total: setting bars up, committing them, orders, and part of "
-"the profiler's own bookkeeping"
-msgstr ""
-"{share} от общего времени: подготовка баров, их фиксация, ордера и часть "
-"собственных затрат профайлера"
-
 #: src/ui/chart/session_stats_view/parts.rs
 msgid "{share}% of days, 95% interval {low}% to {high}%"
 msgstr "{share}% дней, 95% интервал от {low}% до {high}%"
@@ -29198,15 +29171,6 @@ msgstr "Отправлять оповещения как уведомления 
 msgid "Alerts still fire and are logged here, but Windows will not show them. Turn on notifications for DegenView in Windows Settings."
 msgstr "Оповещения по-прежнему срабатывают и записываются здесь, но Windows не будет их показывать. Включите уведомления для DegenView в параметрах Windows."
 
-msgid "The profiler is not available for MQL5 scripts."
-msgstr "Профайлер недоступен для скриптов MQL5."
-
-msgid "The debugger is not available for MQL5 scripts."
-msgstr "Отладчик недоступен для скриптов MQL5."
-
-msgid "MQL5 scripts show their compiler and runtime diagnostics in Problems."
-msgstr "Скрипты MQL5 показывают диагностику компилятора и времени выполнения в разделе «Проблемы»."
-
 msgid "MQL5 · Your indicator"
 msgstr "MQL5 · Ваш индикатор"
 
@@ -29215,3 +29179,18 @@ msgstr "Pine"
 
 msgid "MQL5"
 msgstr "MQL5"
+
+msgid "The script failed: {message}"
+msgstr "Скрипт завершился с ошибкой: {message}"
+
+msgid "Stops only when this expression is true."
+msgstr "Останавливается, только если это выражение истинно."
+
+msgid "Evaluate expressions"
+msgstr "Вычисление выражений"
+
+msgid "{share} of the total: setting bars up, committing them and part of the profiler's own bookkeeping"
+msgstr "{share} от общего времени: настройка баров, их фиксация и часть служебных операций профайлера"
+
+msgid "Fetching data the script asked for; in no time here"
+msgstr "Загрузка запрошенных скриптом данных; здесь не учитывается"

@@ -185,6 +185,24 @@ pub fn map_diagnostic(
     }
 }
 
+/// The editor range of an engine source span: exact for the root source, the `#include` line for
+/// a file included by it.
+pub fn map_span(span: degenview_mql::Span, source_map: &SourceMap, source: &str) -> SourceRange {
+    if span == degenview_mql::Span::dummy() {
+        return SourceRange::ZERO;
+    }
+    if span.file == FileId::ROOT {
+        return SourceRange::new(
+            byte_position(source, span.start as usize),
+            byte_position(source, span.end as usize),
+        );
+    }
+    let file_name = source_map.name(span.file);
+    include_line_range(source, file_name).unwrap_or_else(|| {
+        SourceRange::new(SourcePosition::new(1, 1, 0), SourcePosition::new(1, 1, 0))
+    })
+}
+
 fn include_line_range(source: &str, included: &str) -> Option<SourceRange> {
     let target = include_basename(included);
     let mut offset = 0usize;

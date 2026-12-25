@@ -288,6 +288,7 @@ impl PreviewState {
             theme: self.card.script_theme(),
             timeframe: Some(self.timeframe),
             label: format!("{} · {}", self.market.ticker, self.timeframe.label()),
+            language: self.language,
         })
     }
 

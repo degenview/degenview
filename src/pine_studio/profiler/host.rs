@@ -1,6 +1,6 @@
-//! The Pine Studio's side of the profiler: the key a profile has to match, starting a run on the
-//! open script and the preview chart's bars, and routing the toolbar, the drawer and the keyboard
-//! to the [`Profiler`](super::Profiler).
+//! The Studio's side of the profiler: the key a profile has to match, starting a run on the open
+//! script and the preview chart's bars, and routing the toolbar, the drawer and the keyboard to the
+//! [`Profiler`](super::Profiler).
 
 use std::sync::Arc;
 
@@ -9,12 +9,11 @@ use eframe::egui;
 use super::ProfileKey;
 use super::ui::Action;
 use crate::i18n::tr;
-use crate::model::pine::script::{CompileStatus, ScriptType};
+use crate::model::pine::script::{CompileStatus, ScriptLanguage, ScriptType};
 use crate::pine_studio::PineStudio;
 use crate::pine_studio::commands::Cmd;
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::shortcut;
-use degenview_pine::profile::ProfileConfig;
 
 impl From<Action> for Cmd {
     fn from(action: Action) -> Self {
@@ -31,9 +30,6 @@ impl PineStudio {
     /// What a profile of the open script would have to be of to be current, now.
     fn profiler_key(&self) -> Option<ProfileKey> {
         let open = self.open.as_ref()?;
-        if open.language == crate::model::pine::script::ScriptLanguage::Mql5 {
-            return None;
-        }
         let run = self
             .preview
             .run_identity(&open.editor.source, crate::clock::now_ms());
@@ -70,13 +66,6 @@ impl PineStudio {
     }
 
     pub(in crate::pine_studio) fn profiler_toggle(&mut self) {
-        if self
-            .open
-            .as_ref()
-            .is_some_and(|open| open.language == crate::model::pine::script::ScriptLanguage::Mql5)
-        {
-            return;
-        }
         if self.profiler.is_on() {
             self.profiler.disable();
             self.profiler_now = None;
@@ -101,6 +90,7 @@ impl PineStudio {
         let Some(open) = self.open.as_ref() else {
             return;
         };
+        let language = open.language;
         if open.script_type == ScriptType::Library {
             self.profiler.refuse(
                 key,
@@ -129,18 +119,106 @@ impl PineStudio {
             ));
             return;
         };
-        let mut config = ProfileConfig::new(source.clone(), feed.symbol, feed.bars, feed.now_ms);
-        config.inputs = feed.inputs;
-        config.visible_range = feed.visible_range;
-        config.theme = Some(feed.theme);
-        config.timeframe = feed.timeframe;
-        config.libraries = Box::new(LibraryRegistry);
-        config.security_data = Some(Box::new(
-            crate::host::pine::KlineSecurityDataProvider::default(),
-        ));
+        let config = match language {
+            ScriptLanguage::Pine => {
+                let mut config = degenview_pine::profile::ProfileConfig::new(
+                    source.clone(),
+                    feed.symbol,
+                    feed.bars,
+                    feed.now_ms,
+                );
+                config.inputs = feed.inputs;
+                config.visible_range = feed.visible_range;
+                config.theme = Some(feed.theme);
+                config.timeframe = feed.timeframe;
+                config.libraries = Box::new(LibraryRegistry);
+                config.security_data = Some(Box::new(
+                    crate::host::pine::KlineSecurityDataProvider::default(),
+                ));
+                super::ProfileConfig::from_pine(config)
+            }
+            ScriptLanguage::Mql5 => {
+                let setup = self.mql_profile_setup(ctx);
+                let resolver = |path: &str, _including: &str| -> Option<String> {
+                    let name = path
+                        .rsplit(['/', '\\'])
+                        .next()
+                        .filter(|name| !name.is_empty())?;
+                    setup
+                        .scripts_dir
+                        .as_ref()
+                        .and_then(|dir| std::fs::read_to_string(dir.join(name)).ok())
+                };
+                let options = degenview_mql::ParseOptions {
+                    files: &resolver,
+                    root_name: "indicator.mq5",
+                    ..degenview_mql::ParseOptions::default()
+                };
+                let started = std::time::Instant::now();
+                let parsed = degenview_mql::parse(&source, &options);
+                let checked = parsed.check();
+                let first_error = parsed
+                    .diagnostics
+                    .iter()
+                    .chain(checked.diagnostics.iter())
+                    .find(|diagnostic| diagnostic.is_error())
+                    .cloned();
+                let map_for_events = parsed.source_map.clone();
+                if let Some(error) = first_error {
+                    let mapped = crate::host::mql::compile::map_diagnostic(
+                        &error,
+                        &parsed.source_map,
+                        &source,
+                    );
+                    self.profiler.refuse(key, &mapped.message, true);
+                    return;
+                }
+                let lowered = degenview_mql::lower(checked.program);
+                let metadata = lowered.indicator.clone();
+                let compile_ns = started.elapsed().as_nanos() as u64;
+                let host = crate::host::mql::build_session_host(
+                    &feed.bars,
+                    &source,
+                    &feed.symbol,
+                    feed.timeframe,
+                    feed.now_ms,
+                    &feed.inputs,
+                    setup.custom_sources,
+                    setup.custom_files,
+                );
+                let mut config = degenview_mql::profile::ProfileConfig::new(
+                    source.clone(),
+                    lowered,
+                    parsed.source_map,
+                    host,
+                );
+                config.inputs = crate::host::mql::debug_inputs(&metadata, &feed.inputs);
+                config.bar_count = feed.bars.len() as u64;
+                config.compile_ns = compile_ns;
+                super::ProfileConfig::from_mql(config, map_for_events, source.clone())
+            }
+        };
         let ctx = ctx.clone();
         let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || ctx.request_repaint());
         // A refusal to start is kept by the profiler and shown in its place.
-        let _ = self.profiler.begin(key, &source, feed.label, config, wake);
+        let _ = self
+            .profiler
+            .begin(key, &source, feed.label, language, config, wake);
+    }
+
+    fn mql_profile_setup(&self, ctx: &egui::Context) -> crate::pine_studio::debug::MqlSessionSetup {
+        let sources = crate::ui::pine::script_catalog::scripts(ctx)
+            .iter()
+            .map(|script| (script.name.clone(), script.source.clone()))
+            .collect();
+        let files = (*crate::ui::pine::script_catalog::include_files(ctx)).clone();
+        crate::pine_studio::debug::MqlSessionSetup {
+            scripts_dir: self
+                .script_store
+                .as_ref()
+                .map(|store| store.scripts_dir().to_path_buf()),
+            custom_sources: sources,
+            custom_files: files,
+        }
     }
 }

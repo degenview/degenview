@@ -158,12 +158,8 @@ impl PineStudio {
             }
         }
         self.preview.script_changed(&script.id, script.language);
+        self.debug.set_language(script.language);
         self.debug.script_changed(&script.id);
-        if script.language == ScriptLanguage::Mql5 {
-            self.profiler.disable();
-            self.profiler_now = None;
-            self.debug.set_map(None);
-        }
         self.profiler.script_changed();
         self.open = Some(OpenScript {
             id: script.id.clone(),
@@ -249,6 +245,7 @@ impl PineStudio {
             .script_store
             .as_ref()
             .map(|store| store.scripts_dir().to_path_buf());
+        let mut pine_alerts = None;
         if let Some(open) = self.open.as_mut() {
             super::compile_into_language(&mut open.editor, open.language, scripts_dir.as_deref());
             if open.language == ScriptLanguage::Pine {
@@ -257,15 +254,19 @@ impl PineStudio {
                 open.has_alerts = program.is_valid()
                     && !degenview_pine::builtins::alert::call::call_sites(&program.statements)
                         .is_empty();
-                self.debug.set_map(
-                    program
-                        .is_valid()
-                        .then(|| degenview_pine::debug::SourceMap::build(&program.statements)),
-                );
+                pine_alerts = program.is_valid().then(|| {
+                    crate::pine_studio::debug::ScriptMap::pine(
+                        degenview_pine::debug::SourceMap::build(&program.statements),
+                    )
+                });
             } else {
                 open.has_alerts = false;
-                self.debug.set_map(None);
             }
+        }
+        if let Some(map) = pine_alerts {
+            self.debug.set_map(Some(map));
+        } else {
+            self.refresh_debug_map();
         }
     }
 }

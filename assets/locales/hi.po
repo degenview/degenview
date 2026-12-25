@@ -6607,10 +6607,6 @@ msgstr "Ethereum की कीमत"
 msgid "Euro"
 msgstr "यूरो"
 
-#: src/pine_studio/debug/panel/lists.rs
-msgid "Evaluate Pine expressions"
-msgstr "Pine एक्सप्रेशन का मान निकालें"
-
 #: src/ui/settings/window.rs
 msgid "Evaluate armed alerts and deliver them when their conditions are met."
 msgstr "सक्रिय अलर्ट जाँचें और शर्तें पूरी होने पर उन्हें पहुँचाएँ।"
@@ -7002,10 +6998,6 @@ msgstr "प्रीव्यू ले आया गया।"
 #: src/ui/portfolio/cmc_import.rs
 msgid "Fetching historical exchange rates…"
 msgstr "पुरानी विनिमय दरें लाई जा रही हैं…"
-
-#: src/pine_studio/profiler/marks.rs
-msgid "Fetching other symbols for request.security(); in no time here"
-msgstr "request.security() के लिए दूसरे सिंबल लाना; यहाँ के किसी समय में शामिल नहीं"
 
 #: src/workspace/drawing/links.rs
 msgid "Fetching the preview…"
@@ -16799,10 +16791,6 @@ msgstr "स्टॉप हिट"
 msgid "Stop the script at a breakpoint to evaluate expressions."
 msgstr "एक्सप्रेशन का मान निकालने के लिए स्क्रिप्ट को किसी ब्रेकपॉइंट पर रोकें।"
 
-#: src/pine_studio/debug/panel/lists.rs
-msgid "Stop the script, then type one: close[1], bar_index % 5 == 0, myArray.size()."
-msgstr "स्क्रिप्ट रोकें, फिर कोई एक्सप्रेशन लिखें: close[1], bar_index % 5 == 0, myArray.size()।"
-
 #: src/model/paper/note.rs
 msgid "Stop triggered; PAPER stop-limit activated"
 msgstr "स्टॉप ट्रिगर हुआ; पेपर स्टॉप-लिमिट सक्रिय"
@@ -16850,10 +16838,6 @@ msgstr "हर उस हिट पर रुकता है जिसकी �
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Stops on hit number {n} only."
 msgstr "सिर्फ़ हिट संख्या {n} पर रुकता है।"
-
-#: src/pine_studio/debug/panel/lists.rs
-msgid "Stops only when this Pine expression is true."
-msgstr "तभी रुकता है जब यह Pine एक्सप्रेशन true हो।"
 
 #: src/ui/settings/window.rs
 msgid "Storage"
@@ -23208,10 +23192,6 @@ msgstr "{share} ({days} में से {hits} दिन) · 95% CI {low} – {
 msgid "{share} ({time} of {total})"
 msgstr "{share} ({total} में से {time})"
 
-#: src/pine_studio/profiler/marks.rs
-msgid "{share} of the total: setting bars up, committing them, orders, and part of the profiler's own bookkeeping"
-msgstr "कुल का {share}: बार तैयार करना, उन्हें कमिट करना, ऑर्डर, और प्रोफ़ाइलर के अपने हिसाब-किताब का कुछ हिस्सा"
-
 #: src/ui/chart/session_stats_view/parts.rs
 msgid "{share}% of days, 95% interval {low}% to {high}%"
 msgstr "{share}% दिन, 95% अंतराल {low}% से {high}%"
@@ -27597,15 +27577,6 @@ msgstr "DegenView खुला रहने पर अलर्ट को Window
 msgid "Alerts still fire and are logged here, but Windows will not show them. Turn on notifications for DegenView in Windows Settings."
 msgstr "अलर्ट अब भी ट्रिगर होते हैं और यहाँ दर्ज होते हैं, लेकिन Windows उन्हें नहीं दिखाएगा। Windows सेटिंग्स में DegenView के लिए सूचनाएँ चालू करें।"
 
-msgid "The profiler is not available for MQL5 scripts."
-msgstr "MQL5 स्क्रिप्ट के लिए प्रोफ़ाइलर उपलब्ध नहीं है।"
-
-msgid "The debugger is not available for MQL5 scripts."
-msgstr "MQL5 स्क्रिप्ट के लिए डीबगर उपलब्ध नहीं है।"
-
-msgid "MQL5 scripts show their compiler and runtime diagnostics in Problems."
-msgstr "MQL5 स्क्रिप्ट अपने कंपाइलर और रनटाइम निदान Problems में दिखाती हैं।"
-
 msgid "MQL5 · Your indicator"
 msgstr "MQL5 · आपका इंडिकेटर"
 
@@ -27614,3 +27585,18 @@ msgstr "Pine"
 
 msgid "MQL5"
 msgstr "MQL5"
+
+msgid "The script failed: {message}"
+msgstr "स्क्रिप्ट विफल रही: {message}"
+
+msgid "Stops only when this expression is true."
+msgstr "केवल तब रुकता है जब यह व्यंजक सत्य हो।"
+
+msgid "Evaluate expressions"
+msgstr "व्यंजक मानें"
+
+msgid "{share} of the total: setting bars up, committing them and part of the profiler's own bookkeeping"
+msgstr "कुल समय का {share}: बार तैयार करना, उन्हें सहेजना और प्रोफ़ाइलर का कुछ अपना हिसाब-किताब"
+
+msgid "Fetching data the script asked for; in no time here"
+msgstr "स्क्रिप्ट द्वारा मांगा गया डेटा लाया जा रहा है; यहाँ इसका समय शामिल नहीं"

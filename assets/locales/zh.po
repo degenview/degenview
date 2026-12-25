@@ -6336,10 +6336,6 @@ msgstr "以太坊价格"
 msgid "Euro"
 msgstr "欧元"
 
-#: src/pine_studio/debug/panel/lists.rs
-msgid "Evaluate Pine expressions"
-msgstr "计算 Pine 表达式"
-
 #: src/ui/settings/window.rs
 msgid "Evaluate armed alerts and deliver them when their conditions are met."
 msgstr "评估已启用的提醒，并在条件满足时推送。"
@@ -6677,10 +6673,6 @@ msgstr "已获取预览。"
 #: src/ui/portfolio/cmc_import.rs
 msgid "Fetching historical exchange rates…"
 msgstr "正在获取历史汇率…"
-
-#: src/pine_studio/profiler/marks.rs
-msgid "Fetching other symbols for request.security(); in no time here"
-msgstr "正在为 request.security() 获取其他标的的数据；不计入此处耗时"
 
 #: src/workspace/drawing/links.rs
 msgid "Fetching the preview…"
@@ -15497,10 +15489,6 @@ msgstr "触及止损"
 msgid "Stop the script at a breakpoint to evaluate expressions."
 msgstr "先让脚本停在断点处，才能计算表达式。"
 
-#: src/pine_studio/debug/panel/lists.rs
-msgid "Stop the script, then type one: close[1], bar_index % 5 == 0, myArray.size()."
-msgstr "先让脚本停住，再输入表达式，例如 close[1]、bar_index % 5 == 0、myArray.size()。"
-
 #: src/model/paper/note.rs
 msgid "Stop triggered; PAPER stop-limit activated"
 msgstr "止损已触发，模拟止损限价单已激活"
@@ -15548,10 +15536,6 @@ msgstr "命中次数是 {n} 的倍数时停止。"
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Stops on hit number {n} only."
 msgstr "仅在第 {n} 次命中时停止。"
-
-#: src/pine_studio/debug/panel/lists.rs
-msgid "Stops only when this Pine expression is true."
-msgstr "仅当这个 Pine 表达式为真时停止。"
 
 #: src/ui/settings/window.rs
 msgid "Storage"
@@ -21233,10 +21217,6 @@ msgstr "{share}（{days} 天中有 {hits} 天）· 95% 置信区间 {low} – {h
 #: src/pine_studio/profiler/marks.rs
 msgid "{share} ({time} of {total})"
 msgstr "{share}（{time}，总计 {total}）"
-
-#: src/pine_studio/profiler/marks.rs
-msgid "{share} of the total: setting bars up, committing them, orders, and part of the profiler's own bookkeeping"
-msgstr "占总计的 {share}：准备K线、提交K线、处理订单，以及分析器自身的部分记账开销"
 
 #: src/ui/chart/session_stats_view/parts.rs
 msgid "{share}% of days, 95% interval {low}% to {high}%"
@@ -27268,15 +27248,6 @@ msgstr "DegenView 打开时，以 Windows 通知发送提醒。"
 msgid "Alerts still fire and are logged here, but Windows will not show them. Turn on notifications for DegenView in Windows Settings."
 msgstr "提醒仍会触发并记录在这里，但 Windows 不会显示它们。在 Windows“设置”中为 DegenView 打开通知。"
 
-msgid "The profiler is not available for MQL5 scripts."
-msgstr "MQL5 脚本无法使用性能分析器。"
-
-msgid "The debugger is not available for MQL5 scripts."
-msgstr "MQL5 脚本无法使用调试器。"
-
-msgid "MQL5 scripts show their compiler and runtime diagnostics in Problems."
-msgstr "MQL5 脚本在“问题”中显示编译器和运行时诊断。"
-
 msgid "MQL5 · Your indicator"
 msgstr "MQL5 · 你的指标"
 
@@ -27285,3 +27256,18 @@ msgstr "Pine"
 
 msgid "MQL5"
 msgstr "MQL5"
+
+msgid "The script failed: {message}"
+msgstr "脚本运行失败：{message}"
+
+msgid "Stops only when this expression is true."
+msgstr "仅当此表达式为真时停止。"
+
+msgid "Evaluate expressions"
+msgstr "计算表达式"
+
+msgid "{share} of the total: setting bars up, committing them and part of the profiler's own bookkeeping"
+msgstr "占总时间的 {share}：设置柱线、提交柱线以及分析器自身的部分记账开销"
+
+msgid "Fetching data the script asked for; in no time here"
+msgstr "正在获取脚本请求的数据；不计入此处时间"

@@ -394,9 +394,13 @@ PR. Do not fork `chart_render.rs`.
   create/save scripts, inputs, chart instances, styles, logs). Either language-tag the existing
   pine domain commands or add an `mql` domain following `docs/agent-guides/mcp.md`; keep
   app-thread command routing, revision checks, permissions and confirmation rules.
-- **Debugger/profiler.** Explicitly unsupported for MQL in the first release: Studio hides/greys
-  the debugger/profiler for `.mq5` with an explanatory text, Problems + diagnostics only; document
-  in `docs/mql.md` and user docs.
+- **Debugger/profiler.** Implemented for MQL5 (engine 0.1.10): the engine adds `debug` and
+  `profile` modules (source map, breakpoint compile/conditions/logpoints/hit rules, stepping,
+  inspection/expansion/watches/evaluation, runtime-error stops and logs; statement/function/loop/
+  branch region profiling and reports) and the Studio drives both Pine and MQL5 through neutral
+  debug/profiler models. MQL5 hides Pine-specific bar-stop/step-bar controls and bar context; the
+  profiler reports indeterminate progress for the single `OnCalculate` pass. Documented in
+  `docs/mql.md` and the user docs.
 - **UI/text rules.** All new text via `tr!`/`tr_n!`/`tr_c!`, translated in every
   `assets/locales/*.po`, `.pot` updated, pseudo-locale (`DEGENVIEW_LOCALE=en-XA`) screen check, no
   blue, flat style, fitted menus. Never translate MQL source, error text/messages from scripts,
@@ -586,7 +590,8 @@ check` and layout tests pass; `docs/mql.md` and `AGENTS.md` row added (commits `
 editor highlighting/completion from symbol table, Problems, inputs via `pine_studio::inputs`,
 legend rows, plot rendering/draw order, alerts, Print in Logs, settings popover), MCP tools,
 iCloud ScriptSink, pseudo-locale check, docs PR on `degenview/docs` with screenshots, changelog
-fragment, `docs/mql.md` + `AGENTS.md` row, debugger/profiler marked unsupported for MQL. Exit:
+fragment, `docs/mql.md` + `AGENTS.md` row, debugger/profiler support added in engine 0.1.10 and
+Studio neutral debug/profiler integration. Exit:
 an MQL5 indicator runs on a chart in the real app and is visually indistinguishable from MT5's
 drawing in the paired comparison; all above checks pass on scratch HOME; release build GUI test.
 
@@ -674,3 +679,13 @@ never a real broker account, no live trading through scripts.
 - **App churn.** Touching script storage, Studio, sync, alerts and MCP risks regressions; keep
   language changes additive/backward compatible, layout tests updated, Pine tests unchanged, UI
   work behind scratch-HOME picture checks.
+
+**MQL5 debugger and profiler (2026-12-25):** `degenview-mql` 0.1.10 adds `debug` (source map,
+breakpoints/conditions/logpoints/hit rules, stepping, call stack, variables/expansion, read-only
+watches/evaluation, runtime-error stops, logs, emitted debug events) and `profile` (region table,
+recording runtime, reports, sessions) with interpreter hooks designed alongside the interpreter and
+tests covering stepping, conditions, logpoints, errors, pause, expansion, profiles, failures and
+inputs. DegenView pins 0.1.10; the Studio's debugger and profiler panels now run both languages
+through neutral models/session adapters, hide/disable Pine-only bar controls for MQL5, show
+indeterminate MQL5 profile progress, and keep docs, catalogs and changelog translations updated. App
+catalog tests and MQL5 Studio debug/profiler tests cover the integration.
