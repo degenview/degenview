@@ -191,6 +191,8 @@ struct Series {
     data_version: Version,
     /// How often the past had been rewritten in what the candles were read from.
     candles_restated: u64,
+    /// The feed the candles held came from, as for a chart's (`Chart::candles_feed`).
+    candles_feed: Option<&'static str>,
     /// The last answer was that the source lists no such market: it is not streamed.
     unlisted: bool,
     /// The live klines of the bucket forming, when the timeframe is folded from finer ones.
@@ -223,6 +225,7 @@ impl Series {
             last_fetch: None,
             data_version: Version::default(),
             candles_restated: 0,
+            candles_feed: None,
             retry_at: None,
             older: OlderHistory::default(),
             older_inbox: None,
@@ -797,17 +800,28 @@ fn receive_fetch(series: &mut Series, timeframe: Timeframe, now: Instant) -> boo
                 live_open,
                 limit as usize,
             );
-            // An overlay feeds no script, so a source that may rewrite replaces what is held.
+            // An overlay feeds no script, so a source that may rewrite replaces what is held,
+            // as does another feed's answer.
+            let feed = series.instrument.source.chart_feed_label(
+                &series.instrument.symbol,
+                series.timeframe,
+                series.session,
+            );
+            let another_feed = series
+                .candles_feed
+                .replace(feed)
+                .is_some_and(|held| held != feed);
             let refreshed = market::history::refreshed(
                 series.instrument.source,
                 &series.candles,
                 merged,
-                series
-                    .instrument
-                    .source
-                    .restates_history(&series.instrument.symbol),
+                another_feed
+                    || series
+                        .instrument
+                        .source
+                        .restates_history(&series.instrument.symbol),
             );
-            if refreshed.restarted {
+            if refreshed.restarted || another_feed {
                 series.forget_history();
             } else if series.data_version.restated != series.candles_restated {
                 series.older.rewritten();

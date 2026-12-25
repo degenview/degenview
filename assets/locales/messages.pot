@@ -13607,7 +13607,7 @@ msgid "No data available"
 msgstr ""
 
 #: src/service/provider_message.rs
-msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
+msgid "No data is available for {symbol} on Alpaca's {feed} feed."
 msgstr ""
 
 #: src/ui/chart/symbol_picker/results.rs
@@ -15997,6 +15997,10 @@ msgstr ""
 #: src/ui/chart/symbol_picker/mod.rs
 #: src/ui/indicator_picker/sections.rs
 msgid "Popular"
+msgstr ""
+
+#: src/ui/portfolio/asset_picker.rs
+msgid "Popular US stocks and ETFs"
 msgstr ""
 
 #: src/ui/portfolio/asset_picker.rs
@@ -22002,6 +22006,10 @@ msgstr ""
 
 #: src/ui/workspace/layout_prompts.rs
 msgid "The name is also the tab title."
+msgstr ""
+
+#: src/ui/chart/session_menu.rs
+msgid "Intraday bars of this session may be 15 minutes late."
 msgstr ""
 
 #: src/ui/chart/session_menu.rs

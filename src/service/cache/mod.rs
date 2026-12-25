@@ -1,4 +1,4 @@
-//! Candles held in memory by `(source, symbol, session, timeframe)`, in front of the slow providers.
+//! Candles held in memory by `(source, symbol, session, timeframe, feed)`, in front of the slow providers.
 //!
 //! A refresh is not a download: a held series is brought up to date by asking for its last few
 //! candles only (`TAIL_LIMIT`), which turns Coinbase's weekly fold (a dozen paged requests) and
@@ -69,7 +69,10 @@ fn held() -> &'static Mutex<Held> {
 fn key(symbol: &VenueSymbol, timeframe: Timeframe) -> String {
     let source = symbol.source();
     let id = source.id_key(symbol.as_str());
-    format!("{source:?}:{id}:{:?}:{timeframe}", symbol.session())
+    // The feed too: an Alpaca account whose plan changes must not have one feed's end patched
+    // onto another's history.
+    let feed = source.chart_feed_label(symbol.as_str(), timeframe, symbol.session());
+    format!("{source:?}:{id}:{:?}:{timeframe}:{feed}", symbol.session())
 }
 
 /// The newest `limit` candles of `candles`.
@@ -114,8 +117,21 @@ pub fn fetch(
     policy: Policy,
     fetch: impl Fn(u32) -> Result<Vec<Kline>, ProviderError>,
 ) -> Result<Vec<Kline>, ProviderError> {
-    let source = symbol.source();
-    let key = key(symbol, timeframe);
+    let key = || self::key(symbol, timeframe);
+    fetch_keyed(symbol.source(), key, limit, policy, fetch)
+}
+
+/// [`fetch`] with the series' name asked for before and after `fetch`: which feed serves it
+/// (Alpaca's plan) can be found out, or change, while a request is out. What such a request
+/// brought may be either feed's, so it is given to the caller and held under neither.
+fn fetch_keyed(
+    source: degenview_market_core::DataSource,
+    key_now: impl Fn() -> String,
+    limit: u32,
+    policy: Policy,
+    fetch: impl Fn(u32) -> Result<Vec<Kline>, ProviderError>,
+) -> Result<Vec<Kline>, ProviderError> {
+    let key = key_now();
     let flight = {
         let mut held = held()
             .lock()
@@ -153,7 +169,7 @@ pub fn fetch(
         if age < MAX_PATCH_AGE {
             match fetch(TAIL_LIMIT) {
                 Ok(tail) => {
-                    if let Some(merged) = patched(&candles, &tail) {
+                    if let Some(merged) = patched(&candles, &tail).filter(|_| key_now() == key) {
                         return Ok(store(&key, requested, merged, limit));
                     }
                 }
@@ -166,6 +182,9 @@ pub fn fetch(
         }
     }
     let candles = fetch(limit)?;
+    if key_now() != key {
+        return Ok(newest(&candles, limit));
+    }
     Ok(store(&key, limit, candles, limit))
 }
 
@@ -275,6 +294,28 @@ mod tests {
         );
         assert!(patched(&[], &tail).is_none());
         assert!(patched(&held, &[]).is_none());
+    }
+
+    #[test]
+    fn a_series_whose_feed_changes_during_a_request_is_not_held() {
+        let feed = std::cell::Cell::new("iex");
+        let key = || format!("feed-change-test:{}", feed.get());
+        let asked = Mutex::new(Vec::new());
+        let ask = |limit: u32, answers: &'static str| {
+            fetch_keyed(DataSource::Alpaca, key, limit, STALE, |count| {
+                asked.lock().unwrap().push(count);
+                feed.set(answers);
+                Ok(series(0..10))
+            })
+            .unwrap()
+        };
+        // The first request finds the feed out, so the second asks for the whole series again.
+        ask(10, "sip");
+        ask(10, "sip");
+        ask(10, "sip");
+        // The feed changes while the tail is fetched: nothing is patched, all is asked again.
+        ask(10, "iex");
+        assert_eq!(*asked.lock().unwrap(), [10, 10, TAIL_LIMIT, TAIL_LIMIT, 10]);
     }
 
     #[test]

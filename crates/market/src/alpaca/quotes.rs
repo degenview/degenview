@@ -1,6 +1,10 @@
 //! Alpaca's prices for a watchlist. `/v2/stocks/snapshots` answers every symbol asked for in one
 //! request, signed with the user's keys.
 //!
+//! The paid plan's snapshots are the consolidated tape in real time (`feed=sip`): its prices,
+//! volume, closes and extended-hours trades are all in the first answer, and only Blue Ocean's
+//! night is asked beside it. The rest of this is the free plan.
+//!
 //! While the regular session is shut a second round asks the consolidated tape 15 minutes late
 //! (`feed=delayed_sip`, served on every plan) for the pre market, post market or night price and
 //! the official closes it moves from. IEX holds almost no extended-hours trade and its daily close is its own:
@@ -13,7 +17,7 @@
 use super::klines::SIP_DELAY_MS;
 use super::wire::{MARKET_STATUSES, bars_statuses};
 use super::{Alpaca, BARS_URL};
-use crate::error::{ProviderError, Scope};
+use crate::error::{ErrorKind, ProviderError, Scope};
 use crate::ports::http::{Request, Retry};
 use crate::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use crate::venue::ticker::{json, number};
@@ -95,19 +99,44 @@ impl Alpaca {
         let snapshots = |feed: &str| {
             get(
                 format!("{BARS_URL}/snapshots?symbols={symbols}&feed={feed}"),
-                MARKET_STATUSES,
+                if feed == "sip" {
+                    bars_statuses(AlpacaFeed::Sip)
+                } else {
+                    MARKET_STATUSES
+                },
             )
         };
-        let iex = snapshots("iex")?;
-        let mut quotes = parse(&iex, requests)?;
+        let paid = self.plan(&auth).is_paid();
+        let live = if paid {
+            snapshots("sip").inspect_err(|error| {
+                if error.kind == ErrorKind::NotInPlan {
+                    self.forget_plan();
+                }
+            })?
+        } else {
+            snapshots("iex")?
+        };
+        let mut quotes = parse(&live, requests)?;
         let now = self.clock.now_ms();
         if !session::is_trading(now) {
             // IEX's own latest trade, where it was made outside the session, stands in while the
             // tape names none (the quarter of an hour after the close, or a tape that cannot be
             // asked): without it that trade reads as the regular price.
-            let mut extended = parse_extended(&iex, None, requests, now)?;
-            extended.extend(self.extended_quotes(requests, now, || {
-                let tape = snapshots("delayed_sip")?;
+            // A real-time tape stands in for itself, and is read on every round.
+            let (mut extended, hold) = if paid {
+                (HashMap::new(), 0)
+            } else {
+                (
+                    parse_extended(&live, None, requests, now)?,
+                    EXTENDED_HOLD_MS,
+                )
+            };
+            extended.extend(self.extended_quotes(requests, now, hold, || {
+                let tape = if paid {
+                    live.clone()
+                } else {
+                    snapshots("delayed_sip")?
+                };
                 let Some(open) = night_to_ask(&tape, requests, now) else {
                     return Ok((tape, None));
                 };
@@ -154,6 +183,7 @@ impl Alpaca {
         &self,
         requests: &[&QuoteRequest],
         now_ms: i64,
+        hold_ms: i64,
         ask: impl FnOnce() -> Result<(String, Option<String>), ProviderError>,
     ) -> HashMap<String, ExtendedQuote> {
         let mut held = lock(&self.extended);
@@ -162,7 +192,7 @@ impl Alpaca {
         let symbols = || requests.iter().map(|request| request.symbol.as_str());
         let young = symbols().all(|symbol| {
             held.get(symbol)
-                .is_some_and(|held| now_ms - held.asked_ms < EXTENDED_HOLD_MS)
+                .is_some_and(|held| now_ms - held.asked_ms < hold_ms)
         });
         if !young {
             let answer = ask().and_then(|(tape, night)| {
@@ -368,7 +398,8 @@ pub(super) fn close_before(snapshot: &Value, price_ms: i64) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::error::{ErrorKind, Scope};
+    use crate::alpaca::tests::basic;
+    use crate::error::Scope;
     use crate::ports::fakes::{Rig, Sent};
     use crate::ports::http::Error;
     use crate::venue::quotes::Outcome;
@@ -455,7 +486,7 @@ mod tests {
     const SNAPSHOTS: &str = r#"{"AAPL":{"latestTrade":{"p":190.5,"t":"2024-01-15T15:00:00Z"},"dailyBar":{"c":190,"v":1000},"prevDailyBar":{"c":188}}}"#;
 
     fn fetch(rig: &Rig) -> Result<Outcome, ProviderError> {
-        Alpaca::new(&rig.context())
+        basic(rig)
             .fetch_quotes(
                 Market::Spot,
                 &[
@@ -519,6 +550,7 @@ mod tests {
 #[cfg(test)]
 mod extended_tests {
     use super::*;
+    use crate::alpaca::tests::basic;
     use crate::ports::clock::Clock;
     use crate::ports::fakes::Rig;
     use crate::ports::http::Error;
@@ -659,7 +691,7 @@ mod extended_tests {
             r#"{"AAPL":{"latestTrade":{"p":352.57,"t":"2026-11-30T20:59:59Z"}}}"#,
         );
         rig.http.on("feed=delayed_sip", PRE);
-        let outcome = Alpaca::new(&rig.context())
+        let outcome = basic(rig)
             .fetch_quotes(Market::Spot, &aapl())
             .expect("quotes")
             .outcome;
@@ -678,7 +710,7 @@ mod extended_tests {
         for _ in 0..2 {
             rig.http.on("feed=delayed_sip", PRE);
         }
-        let alpaca = Alpaca::new(&rig.context());
+        let alpaca = basic(&rig);
         let round = || {
             let fetched = alpaca.fetch_quotes(Market::Spot, &aapl()).expect("quotes");
             assert!(fetched.outcome.quotes["AAPL"].extended.is_some());
@@ -718,7 +750,7 @@ mod extended_tests {
         }
         // One answer; every later request for the tape fails.
         rig.http.on("feed=delayed_sip", PRE);
-        let alpaca = Alpaca::new(&rig.context());
+        let alpaca = basic(&rig);
         let round = || {
             let fetched = alpaca.fetch_quotes(Market::Spot, &aapl()).expect("quotes");
             rig.clock.advance(std::time::Duration::from_secs(5));
@@ -748,7 +780,7 @@ mod extended_tests {
         for _ in 0..2 {
             rig.http.on("feed=delayed_sip", PRE);
         }
-        let alpaca = Alpaca::new(&rig.context());
+        let alpaca = basic(&rig);
         let tesla = vec![QuoteRequest::plain(DataSource::Alpaca, "TSLA")];
         for _ in 0..3 {
             let first = alpaca.fetch_quotes(Market::Spot, &aapl()).expect("quotes");
@@ -779,7 +811,7 @@ mod extended_tests {
                 Some(error) => rig.http.fail("feed=boats", error),
                 None => rig.http.on("feed=boats", NIGHT),
             };
-            let alpaca = Alpaca::new(&rig.context());
+            let alpaca = basic(&rig);
             let fetched = alpaca.fetch_quotes(Market::Spot, &aapl()).expect("quotes");
             let asked = rig.http.urls();
             assert!(
@@ -811,7 +843,7 @@ mod extended_tests {
             rig.http.on("feed=delayed_sip", TAPE);
         }
         rig.http.on("feed=boats", NIGHT);
-        let alpaca = Alpaca::new(&rig.context());
+        let alpaca = basic(&rig);
         for _ in 0..2 {
             let fetched = alpaca.fetch_quotes(Market::Spot, &aapl()).expect("quotes");
             assert_eq!(
@@ -839,7 +871,7 @@ mod extended_tests {
             rig.http.on("feed=delayed_sip", TAPE);
         }
         rig.http.on("feed=boats", NIGHT);
-        let alpaca = Alpaca::new(&rig.context());
+        let alpaca = basic(&rig);
         for round in 0..2 {
             let fetched = alpaca.fetch_quotes(Market::Spot, &aapl()).expect("quotes");
             let quote = fetched.outcome.quotes["AAPL"].extended;
@@ -867,7 +899,7 @@ mod extended_tests {
             if let Some(tape) = tape {
                 rig.http.on("feed=delayed_sip", tape);
             }
-            let fetched = Alpaca::new(&rig.context())
+            let fetched = basic(&rig)
                 .fetch_quotes(Market::Spot, &aapl())
                 .expect("quotes");
             fetched.outcome.quotes["AAPL"].extended.expect("extended")
@@ -916,7 +948,7 @@ mod extended_tests {
             QuoteRequest::plain(DataSource::Alpaca, "AAPL261218C00200000"),
             QuoteRequest::plain(DataSource::Alpaca, "AAPL"),
         ];
-        let outcome = Alpaca::new(&rig.context())
+        let outcome = basic(&rig)
             .fetch_quotes(Market::Spot, &requests)
             .expect("a round")
             .outcome;

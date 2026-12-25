@@ -1,7 +1,7 @@
-//! Alpaca's stock ticker socket: `wss://stream.data.alpaca.markets/v2/iex`, trades of the IEX
-//! feed, which is the real-time feed on every plan. One connection and one signed subscription;
-//! the free plan carries 30 symbols, so the app subscribes the union of what its readers name (see
-//! [`QuoteStream::named_only`]).
+//! Alpaca's stock ticker socket: trades of the real-time feed of the account's plan,
+//! `wss://stream.data.alpaca.markets/v2/sip` (every US venue) on the paid one and `v2/iex` on the
+//! free one. One connection and one signed subscription; the free plan carries 30 symbols, so the
+//! app subscribes the union of what its readers name (see [`QuoteStream::named_only`]).
 //!
 //! Authentication is a message sent on the open connection, not a header (`Session::subscribe`),
 //! so the same messages go out again after every reconnect. The stock feed is JSON whatever the
@@ -15,13 +15,14 @@ use crate::venue::streams::{
 };
 use crate::venue::ticker::number;
 use degenview_market_core::calendar::parse_iso8601;
+use degenview_market_core::market::feed::{AlpacaFeed, AlpacaPlan};
 use degenview_market_core::market::option;
 use degenview_market_core::market::quote::SourceQuote;
 use degenview_market_core::{DataSource, VenueSymbol};
 use serde_json::{Value, json};
 use std::time::Duration;
 
-const STREAM_URL: &str = "wss://stream.data.alpaca.markets/v2/iex";
+const STREAM_URL: &str = "wss://stream.data.alpaca.markets/v2";
 const STREAM_HOST: &str = "stream.data.alpaca.markets";
 
 /// How long a socket that sends no data is believed before it is reopened. Silence is not a dead
@@ -64,9 +65,14 @@ fn auth_message(auth: Option<&AlpacaAuth>) -> String {
     .to_string()
 }
 
-fn session(products: &[VenueSymbol], auth: Option<&AlpacaAuth>) -> Session {
+fn session(products: &[VenueSymbol], auth: Option<&AlpacaAuth>, plan: AlpacaPlan) -> Session {
+    let feed = if plan.is_paid() {
+        AlpacaFeed::Sip
+    } else {
+        AlpacaFeed::Iex
+    };
     Session {
-        url: STREAM_URL.to_owned(),
+        url: format!("{STREAM_URL}/{}", feed.query()),
         host: STREAM_HOST.to_owned(),
         port: 443,
         subscribe: vec![
@@ -186,15 +192,20 @@ impl QuoteStream for Alpaca {
         // `available` refuses this before the app opens it; the empty auth only keeps the
         // signature total for a caller that ignores it.
         let auth = self.credentials.alpaca();
-        (session(products, auth.as_ref()), parse_ticks)
+        let plan = self.known_plan();
+        (session(products, auth.as_ref(), plan), parse_ticks)
     }
 
     fn available(&self) -> bool {
         self.credentials.alpaca_configured()
     }
 
+    /// A plan found to be another one is a new connection too: it is another address.
     fn login_stamp(&self) -> u64 {
-        self.credentials.alpaca_login_stamp()
+        self.credentials
+            .alpaca_login_stamp()
+            .wrapping_mul(2)
+            .wrapping_add(u64::from(self.known_plan().is_paid()))
     }
 
     fn named_only(&self) -> bool {
@@ -202,7 +213,8 @@ impl QuoteStream for Alpaca {
     }
 
     fn symbol_allowance(&self) -> Option<usize> {
-        Some(SYMBOL_ALLOWANCE)
+        // The paid plan's socket has no limit of symbols.
+        (!self.known_plan().is_paid()).then_some(SYMBOL_ALLOWANCE)
     }
 
     fn refusals(&self) -> Option<RefusalParser> {

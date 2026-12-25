@@ -258,9 +258,10 @@ impl ChartWorkspace {
     }
 
     /// Extends the forming candle of each chart from the trades of its market, where the bar is one
-    /// the venue gives in real time: a stock's IEX bar inside its regular session, never Alpaca's
-    /// days, extended hours or options, whose SIP bars are delayed on a Basic account and stay
-    /// with the poll. A market whose connection broke may have missed trades, so its chart is
+    /// the venue gives in real time. For Alpaca that is, on a Basic account, a stock's IEX bar
+    /// inside its regular session (its days and extended hours are SIP, delayed there, and stay
+    /// with the poll) and, on a paid one, every intraday bar but the 24 hour session's. Never
+    /// options. A market whose connection broke may have missed trades, so its chart is
     /// fetched again before its candles are trusted.
     fn apply_trades(&mut self) {
         let shared = self.shared_timeframe;

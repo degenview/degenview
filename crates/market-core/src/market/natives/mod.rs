@@ -11,6 +11,7 @@ use super::custom;
 use super::grammar::biquote::Class;
 use super::samples;
 use super::source::DataSource;
+use crate::market::feed::AlpacaPlan;
 use crate::market::formula;
 use crate::market::index::IndexHours;
 use crate::market::metatrader;
@@ -859,11 +860,15 @@ impl DataSource {
 
     /// How far behind the clock the candles of `symbol` over `session` may arrive: the market's own
     /// delay, and for Alpaca's hours outside the regular session, which come from SIP and Blue
-    /// Ocean, the quarter hour a Basic account gets them late. The plan is not known here, and
-    /// whatever asks "has this bar closed?" must not call a bar finished before it has arrived.
+    /// Ocean, the quarter hour a Basic account gets them late. A paid plan has SIP in real time;
+    /// Blue Ocean, the 24 hour session's night, counts as late on every plan. Whatever asks "has
+    /// this bar closed?" must not call a bar finished before it has arrived.
     /// Nothing on screen marks it as [`Self::data_delay`] is marked.
     pub fn bars_delay(self, symbol: &str, session: SessionMode) -> Option<Duration> {
-        if self == Self::Alpaca && !session.is_regular() {
+        if self == Self::Alpaca
+            && !session.is_regular()
+            && (!AlpacaPlan::current().is_paid() || session == SessionMode::Hours24)
+        {
             return Some(Duration::from_secs(15 * 60));
         }
         self.data_delay(symbol)

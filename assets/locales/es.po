@@ -10299,8 +10299,8 @@ msgid "No data arrived. The server's last message: {message}"
 msgstr "No llegaron datos. Último mensaje del servidor: {message}"
 
 #: src/service/provider_message.rs
-msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
-msgstr "No hay datos de {symbol} en el feed {feed} gratuito de Alpaca."
+msgid "No data is available for {symbol} on Alpaca's {feed} feed."
+msgstr "No hay datos de {symbol} en el feed {feed} de Alpaca."
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No data series yet"
@@ -12103,6 +12103,10 @@ msgstr "Polilínea"
 #: src/ui/chart/indicator_picker/sections.rs src/ui/chart/symbol_picker/mod.rs
 msgid "Popular"
 msgstr "Populares"
+
+#: src/ui/portfolio/asset_picker.rs
+msgid "Popular US stocks and ETFs"
+msgstr "Acciones y ETF populares de EE. UU."
 
 #: src/ui/portfolio/asset_picker.rs
 msgid "Popular US stocks and ETFs · free IEX feed"
@@ -24495,6 +24499,10 @@ msgstr "Volumen"
 msgctxt "symbol picker tab"
 msgid "Options"
 msgstr "Opciones"
+
+#: src/ui/chart/session_menu.rs
+msgid "Intraday bars of this session may be 15 minutes late."
+msgstr "Las velas intradía de esta sesión pueden llegar con 15 minutos de retraso."
 
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr "La noche procede de Blue Ocean, un mercado nocturno."
