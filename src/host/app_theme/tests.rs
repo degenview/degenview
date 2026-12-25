@@ -1,6 +1,7 @@
 use super::*;
 use crate::model::app_theme::{CustomTheme, SLOTS_KEY};
 use crate::ui::theme::RestoreDefaultTheme;
+use crate::ui::window::testing::TwoWindows;
 
 const NORD: AppThemeRef = AppThemeRef::BuiltIn(AppBuiltIn::Nord);
 
@@ -199,4 +200,16 @@ fn a_placeholder_host_never_undoes_what_is_worn() {
         worn(AppColor::Background),
         built_in(AppBuiltIn::Nord, AppColor::Background)
     );
+}
+
+#[test]
+fn themes_that_changed_outside_a_window_reach_every_open_one() {
+    let _theme = RestoreDefaultTheme;
+    let store = Store::open_in_memory().expect("open");
+    let windows = TwoWindows::open();
+    let host = loaded(&store);
+    host.attach(&windows.ctx);
+    windows.draw();
+    host.reload(&store);
+    assert!(windows.second_was_asked());
 }

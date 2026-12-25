@@ -4,6 +4,7 @@ use crate::service::editor_theme::fonts::FontEntry;
 use crate::service::work_queue::JOB_DEADLINE;
 use crate::ui::editor_appearance::{RestorePublished, current, editor_font, of_built_in};
 use crate::ui::theme::RestoreDefaultTheme;
+use crate::ui::window::testing::TwoWindows;
 
 const KEYWORD: ColorKey = ColorKey::Syntax(SyntaxRole::Keyword);
 
@@ -861,4 +862,16 @@ fn choices_fall_back_to_automatic_for_a_theme_that_is_not_here() {
     let (host, _store) = host();
     host.select(ThemeSelection::Custom(42));
     assert_eq!(host.choices().selected, ThemeSelection::Auto);
+}
+
+#[test]
+fn themes_that_changed_outside_a_window_reach_every_open_one() {
+    let _theme = RestoreDefaultTheme;
+    let _published = RestorePublished;
+    let (host, store) = host();
+    let windows = TwoWindows::open();
+    host.attach(&windows.ctx);
+    windows.draw();
+    host.reload(&store);
+    assert!(windows.second_was_asked());
 }
