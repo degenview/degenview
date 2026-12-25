@@ -273,6 +273,15 @@ impl PineLayer<'_> {
         }
     }
 
+    /// Where [`Self::slot`] reads the `i`th bar in view of a series of `len` bars: a position
+    /// counting those bars and then what is past them.
+    fn position(&self, len: usize, i: usize) -> Option<usize> {
+        match i.checked_sub(self.count()) {
+            None => series_index(len, self.count() + self.tail, i),
+            Some(past) => (self.tail == 0).then_some(len + past),
+        }
+    }
+
     /// [`Self::visible`] for a series that runs on past the last bar with `ahead`.
     fn slot<'s, T>(&self, series: &'s [T], ahead: &'s [T], i: usize) -> Option<&'s T> {
         match i.checked_sub(self.count()) {
@@ -437,6 +446,10 @@ impl PineLayer<'_> {
             let ahead = &output.ahead;
             let point = |i: usize| {
                 self.slot_opt(&output.values, &ahead.values, i)
+                    .filter(|_| {
+                        self.position(output.values.len(), i)
+                            .is_some_and(|at| output.draws(at))
+                    })
                     .map(|value| Pos2::new(self.x_at(i), self.y(value)))
             };
             let color = |i: usize| {
@@ -725,6 +738,10 @@ impl PineLayer<'_> {
             return;
         };
         let ahead = a.ahead.values.len().max(b.ahead.values.len());
+        let shown = |i: usize| {
+            self.position(a.values.len(), i)
+                .is_some_and(|at| fill.draws(at))
+        };
         if fill.fill_gaps {
             // Bridged on the screen, so an edge between two bars is straight whatever the scale.
             let bridged = if ahead == 0 {
@@ -745,13 +762,15 @@ impl PineLayer<'_> {
                 unindexed.bridged(&a.through(ahead), &b.through(ahead), count, tail, &axis)
             };
             let pair = |i: usize| -> Option<(f32, f32, f32)> {
-                let (top, bottom) = bridged.get(i).copied().flatten()?;
+                let (top, bottom) = bridged.get(i).copied().flatten().filter(|_| shown(i))?;
                 Some((self.x_at(i), top as f32, bottom as f32))
             };
             return self.draw_fill_strips(painter, fill, self.slots(ahead), &pair);
         }
         let pair = |i: usize| -> Option<(f32, f32, f32)> {
-            let top = self.slot_opt(&a.values, &a.ahead.values, i)?;
+            let top = self
+                .slot_opt(&a.values, &a.ahead.values, i)
+                .filter(|_| shown(i))?;
             let bottom = self.slot_opt(&b.values, &b.ahead.values, i)?;
             Some((self.x_at(i), self.y(top), self.y(bottom)))
         };
@@ -1914,6 +1933,9 @@ mod tests {
             hist_base: 100.0,
             offset: 0,
             force_overlay: false,
+            editable: true,
+            show_last: None,
+            drawn_from: 0,
         }
     }
 
@@ -2558,6 +2580,7 @@ mod tests {
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
+            editable: true,
         });
         let mut layer = layer(&output, &candles, &x, &y);
         layer.margins = margins;
@@ -2671,6 +2694,7 @@ mod tests {
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
+            editable: true,
         });
         let layer = layer(&output, &candles, &x, &y);
         let ctx = egui::Context::default();
@@ -2781,6 +2805,7 @@ mod tests {
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
+            editable: true,
         });
         let mut layer = layer(&output, &candles, &x, &y);
         layer.in_pane = in_pane;
@@ -2884,6 +2909,7 @@ mod tests {
                 show_last: None,
                 display: DISPLAY_PANE,
                 force_overlay: false,
+                editable: true,
             });
             output.labels.push(LabelOutput {
                 id: 1,
@@ -3052,6 +3078,7 @@ mod tests {
             style: LineStyle::Dashed,
             width: 1,
             display: DISPLAY_PANE,
+            editable: true,
         });
         let layer = layer(&output, &candles, &x, &y);
         let shapes = shapes_of(|painter| layer.draw_horizontal_lines(painter));
@@ -3092,6 +3119,7 @@ mod tests {
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
+            editable: true,
         });
         output.hlines.push(HorizontalLine {
             id: 0,
@@ -3101,6 +3129,7 @@ mod tests {
             style: LineStyle::Dashed,
             width: 1,
             display: DISPLAY_PANE,
+            editable: true,
         });
         output.backgrounds.push(ColorOutput {
             ahead: Default::default(),
@@ -3109,6 +3138,7 @@ mod tests {
             colors: vec![None, Some(0xFF00_0030), None],
             offset: 0,
             show_last: None,
+            editable: true,
         });
         output.bar_colors.push(ColorOutput {
             ahead: Default::default(),
@@ -3117,6 +3147,7 @@ mod tests {
             colors: vec![None, None, Some(0x00FF_00FF)],
             offset: 0,
             show_last: None,
+            editable: true,
         });
         let layer = layer(&output, &candles, &x, &y);
         assert_eq!(
@@ -3186,6 +3217,9 @@ mod tests {
             gradients: Vec::new(),
             fill_gaps: false,
             gap_index: None,
+            editable: true,
+            show_last: None,
+            drawn_from: 0,
         });
         let layer = layer(&output, &candles, &x, &y);
         // Bars 0-1 form a run; bar 2 has no second plot; bar 3 alone is too short to fill.
@@ -3197,6 +3231,48 @@ mod tests {
             0,
             "unknown plot"
         );
+    }
+
+    #[test]
+    fn show_last_leaves_older_bars_of_plots_and_fills_undrawn() {
+        let candles = candles(5);
+        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
+        let mut output = VisualOutput {
+            bar_count: 5,
+            ..empty()
+        };
+        let mut a = plot_output(vec![Some(110.0); 5], PlotStyle::Circles);
+        a.id = 1;
+        a.drawn_from = 3;
+        let mut b = plot_output(vec![Some(100.0); 5], PlotStyle::Circles);
+        b.id = 2;
+        output.plots.extend([a, b]);
+        output.fills.push(FillOutput {
+            id: 0,
+            anchors: FillAnchors::Plots(1, 2),
+            constant: true,
+            colors: vec![Some(0x00FF_0040); 5],
+            title: None,
+            gradients: Vec::new(),
+            fill_gaps: false,
+            gap_index: None,
+            show_last: None,
+            drawn_from: 2,
+            ahead: Default::default(),
+            editable: true,
+        });
+        for fill_gaps in [false, true] {
+            output.fills[0].fill_gaps = fill_gaps;
+            let layer = layer(&output, &candles, &x, &y);
+            // Two circles of the first plot and five of the second.
+            assert_eq!(shapes_drawn(|painter| layer.draw_plots(painter)), 7);
+            let bounds = shapes_of(|painter| layer.draw_fills(painter))
+                .iter()
+                .map(|shape| shape.visual_bounding_rect())
+                .reduce(Rect::union)
+                .expect("filled");
+            assert_eq!((bounds.min.x, bounds.max.x), (x_of(2), x_of(4)));
+        }
     }
 
     #[test]
@@ -3225,6 +3301,9 @@ mod tests {
             gradients: Vec::new(),
             fill_gaps: false,
             gap_index: None,
+            editable: true,
+            show_last: None,
+            drawn_from: 0,
         });
         let span = |output: &VisualOutput| {
             let layer = layer(output, &candles, &x, &y);
@@ -3275,6 +3354,9 @@ mod tests {
             gradients: Vec::new(),
             fill_gaps: true,
             gap_index: None,
+            editable: true,
+            show_last: None,
+            drawn_from: 0,
         });
         let layer = layer(&output, &candles, &x, &y);
         let bounds = shapes_of(|painter| layer.draw_fills(painter))
@@ -3324,6 +3406,9 @@ mod tests {
             gradients: vec![gradient; 5],
             fill_gaps: true,
             gap_index: None,
+            editable: true,
+            show_last: None,
+            drawn_from: 0,
         });
         let span = |output: &VisualOutput| {
             let layer = layer(output, &candles, &x, &y);
@@ -3380,6 +3465,9 @@ mod tests {
             gradients: Vec::new(),
             fill_gaps: true,
             gap_index: None,
+            editable: true,
+            show_last: None,
+            drawn_from: 0,
         });
         let layer = layer(&output, &candles, &x, &y);
         let middle = x_of(2);
@@ -3532,6 +3620,7 @@ mod tests {
                 width: 1,
                 // A hidden level still bounds its band.
                 display: 0,
+                editable: true,
             });
         }
         output.fills.push(FillOutput {
@@ -3544,6 +3633,9 @@ mod tests {
             gradients: Vec::new(),
             fill_gaps: false,
             gap_index: None,
+            editable: true,
+            show_last: None,
+            drawn_from: 0,
         });
         let width = |output: &VisualOutput| {
             let layer = layer(output, &candles, &x, &y);
@@ -3753,6 +3845,7 @@ mod tests {
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
+            editable: true,
         });
         output.strategy = Some(StrategyReport {
             settings: StrategySettings::default(),
@@ -3891,6 +3984,7 @@ mod tests {
                 colors,
                 offset: 0,
                 show_last: None,
+                editable: true,
             });
         }
         let red = rgba(0xFF00_00FF);
@@ -3919,6 +4013,7 @@ mod tests {
             colors: vec![Some(0xFF00_00FF), None, None, None, Some(0x00FF_00FF)],
             offset: 0,
             show_last: None,
+            editable: true,
         });
         // Three bars in view, the two newest off screen to the right: bars 0..3.
         assert_eq!(bar_color_at(&output, 3, 2, 0), Some(rgba(0xFF00_00FF)));

@@ -1675,6 +1675,9 @@ mod tests {
             hist_base: 0.0,
             offset: 0,
             force_overlay: false,
+            editable: true,
+            show_last: None,
+            drawn_from: 0,
         }
     }
 
@@ -2239,6 +2242,7 @@ mod tests {
             style: LineStyle::Dashed,
             width: 1,
             display: DISPLAY_PANE,
+            editable: true,
         });
         let (low, high) = pane_value_range(&output, newest(3), 0.1);
         // The plot's last three values (nan, 20, 15) plus the hline at 30.
@@ -2718,6 +2722,7 @@ mod tests {
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
+            editable: true,
         }
     }
 
@@ -3169,6 +3174,9 @@ mod tests {
             gradients: Vec::new(),
             fill_gaps: false,
             gap_index: None,
+            editable: true,
+            show_last: None,
+            drawn_from: 0,
         });
         let in_gap = scrolled(2, 2);
         assert_eq!(
@@ -3206,6 +3214,7 @@ mod tests {
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
+            editable: true,
         });
         for id in [1, 2] {
             overlay.plots.push(PlotOutput {
@@ -3231,6 +3240,9 @@ mod tests {
             gradients: Vec::new(),
             fill_gaps: false,
             gap_index: None,
+            editable: true,
+            show_last: None,
+            drawn_from: 0,
         });
         assert_eq!(reach(&overlay), [100.0, 200.0, 900.0]);
     }
@@ -3256,6 +3268,7 @@ mod tests {
             show_last: None,
             display,
             force_overlay: false,
+            editable: true,
         };
         let range = |output: &VisualOutput| pane_value_range(output, newest(2), 0.0);
         let mut markers = visual(3);
@@ -3290,6 +3303,9 @@ mod tests {
             gradients: Vec::new(),
             fill_gaps: false,
             gap_index: None,
+            editable: true,
+            show_last: None,
+            drawn_from: 0,
         };
         let mut pane = VisualOutput {
             overlay: false,
@@ -3365,6 +3381,7 @@ mod tests {
             style: LineStyle::Dashed,
             width: 1,
             display: DISPLAY_PANE,
+            editable: true,
         });
         let mut hidden = visual(10);
         hidden.scale_none = true;
@@ -3380,6 +3397,7 @@ mod tests {
             style: LineStyle::Dashed,
             width: 1,
             display: DISPLAY_PANE,
+            editable: true,
         });
         let outputs = [free, hidden];
         let future = script_future_bars(&outputs);

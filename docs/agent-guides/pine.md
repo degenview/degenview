@@ -572,6 +572,17 @@ workers that fetch candles.
   the script ran on, measured on TradingView). `fill()` colours move by
   the smaller of its two plots' offsets; a future `abovebar`/`belowbar` marker hangs off the last
   candle (both measured on TradingView). `plotcandle`/`plotbar` are not shifted.
+- `show_last` on `plot()` and `fill()` hides bars without removing values (`PlotOutput::draws`,
+  `FillOutput::draws`, positions counting `values` and then `ahead`); the renderer, legend and data window ask them. Measured on TradingView:
+  - a plot counts the bars the values were computed on, then `offset` moves them;
+  - a fill counts chart bars and ignores its plots' `show_last` and `offset`, so it can show where
+    neither line does;
+  - the price scale still reaches the hidden values;
+  - only the flat fill between plots has the parameter.
+  `show_last = 0` is a compile error there (`CE10033`) and draws every bar here.
+- `plotshape`, `plotchar`, `plotarrow` and `bgcolor` follow the plot rule: `show_last`, then
+  `offset`. `barcolor` does not: TradingView shifts its colours and shows them on the chart's last
+  `show_last + offset` bars (`ColorOutput::finished_bar_colors`).
 - `plotarrow()` = `ArrowOutput` (per-bar value, both colours; `offset`/`show_last` applied by
   `ArrowOutput::finished` on read). Length `min_height`–`max_height` proportional to value vs the
   series' largest absolute value (inferred); up arrows under the low, down over the high.
