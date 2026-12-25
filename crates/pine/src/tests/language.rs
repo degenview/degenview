@@ -5073,6 +5073,40 @@ fn plotarrow_is_no_longer_reserved_and_its_ignored_arguments_are_warned_about() 
 }
 
 #[test]
+fn an_argument_the_function_does_not_have_is_refused() {
+    for call in [
+        "plot(close, zzz = 1)",
+        "plot(close, transp = 50)",
+        "plotshape(true, transp = 50)",
+        "x = ta.sma(src = close, length = 2)",
+        "a = array.new<float>(1)\narray.push(a, val = 1.0)",
+        "a = array.new<float>(1)\na.push(val = 1.0)",
+    ] {
+        assert_eq!(diagnostic_codes(call), ["PINE3077"], "{call}");
+    }
+    // Every form's names, and a script's own function of a built-in's name.
+    for call in [
+        "l = label.new(x = bar_index, y = close)",
+        "l = label.new(point = chart.point.now(close))",
+        "t = timestamp(dateString = \"2024-01-01\")",
+        "plotshape(true, editable = false)",
+        "plot(x) => x\nv = plot(x = close)",
+    ] {
+        let codes = diagnostic_codes(call);
+        assert!(!codes.contains(&"PINE3077".to_owned()), "{call}: {codes:?}");
+    }
+}
+
+#[test]
+fn plotcandle_and_plotbar_refuse_offset_as_tradingview_does() {
+    for function in ["plotcandle", "plotbar"] {
+        let codes = diagnostic_codes(&format!("{function}(open, high, low, close, offset = 1)"));
+        assert_eq!(codes, ["PINE3077"], "{function}");
+        assert!(diagnostic_codes(&format!("{function}(open, high, low, close)")).is_empty());
+    }
+}
+
+#[test]
 fn the_stepline_diamond_style_is_a_style_of_its_own() {
     let session = run("plot(close, style = plot.style_stepline_diamond)", 3);
     assert_eq!(

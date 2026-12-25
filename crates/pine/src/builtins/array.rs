@@ -70,7 +70,7 @@ impl FromIterator<(&'static str, RuntimeValue)> for Bound {
 
 /// Parameter names per operation, in positional order. Operations not listed take `id`.
 pub fn parameters(name: &str) -> &'static [&'static str] {
-    if name.starts_with("array.new_") {
+    if name == "array.new" || name.starts_with("array.new_") {
         return &["size", "initial_value"];
     }
     match name {
@@ -78,12 +78,12 @@ pub fn parameters(name: &str) -> &'static [&'static str] {
         | "array.lastindexof" => &["id", "value"],
         "array.binary_search"
         | "array.binary_search_leftmost"
-        | "array.binary_search_rightmost" => &["id", "val"],
+        | "array.binary_search_rightmost" => &["id", "val", "sort_field"],
         "array.max" | "array.min" => &["id", "nth"],
         "array.fill" => &["id", "value", "index_from", "index_to"],
         "array.get" | "array.remove" => &["id", "index"],
         "array.set" | "array.insert" => &["id", "index", "value"],
-        "array.sort" | "array.sort_indices" => &["id", "order"],
+        "array.sort" | "array.sort_indices" => &["id", "order", "sort_field"],
         "array.join" => &["id", "separator"],
         "array.concat" => &["id1", "id2"],
         "array.slice" => &["id", "index_from", "index_to"],
@@ -1482,8 +1482,14 @@ mod tests {
 
     #[test]
     fn the_reference_names_bind_binary_search_concat_and_covariance() {
-        assert_eq!(parameters("array.binary_search"), ["id", "val"]);
-        assert_eq!(parameters("array.binary_search_leftmost"), ["id", "val"]);
+        assert_eq!(
+            parameters("array.binary_search"),
+            ["id", "val", "sort_field"]
+        );
+        assert_eq!(
+            parameters("array.binary_search_leftmost"),
+            ["id", "val", "sort_field"]
+        );
         assert_eq!(parameters("array.concat"), ["id1", "id2"]);
         assert_eq!(parameters("array.covariance"), ["id1", "id2", "biased"]);
         let mut f = Fixture::new();
