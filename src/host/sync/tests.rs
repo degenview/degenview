@@ -309,6 +309,29 @@ fn a_covered_window_still_receives_changes_and_reports_them_on_its_first_frame_b
     assert!(tables.contains("watchlist"), "{tables:?}");
 }
 
+/// The worker found the interface idle and is applying a batch when a frame begins. The frame must
+/// not go on to write from memory before it knows what the worker stored.
+#[test]
+fn a_frame_that_begins_while_the_worker_applies_gets_its_report() {
+    let cloud = MockCloud::new();
+    let a = rig(&cloud, "Mac A");
+    let turn = lock(&a.host.applier.idle_turn);
+    let frame = {
+        let host = a.host.clone();
+        std::thread::spawn(move || host.tick())
+    };
+    std::thread::sleep(Duration::from_millis(50));
+    assert!(!frame.is_finished(), "the frame waits for the worker");
+    lock(&a.host.shared).reports.push(ApplyReport {
+        tables: ["watchlist".to_string()].into(),
+        ..ApplyReport::default()
+    });
+    drop(turn);
+    let reports = frame.join().expect("the frame");
+    assert_eq!(reports.len(), 1);
+    assert!(reports[0].tables.contains("watchlist"));
+}
+
 #[test]
 fn turning_sync_off_keeps_local_data_and_stops_the_worker() {
     let cloud = MockCloud::new();

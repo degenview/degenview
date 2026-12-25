@@ -223,6 +223,9 @@ struct Applier {
     shared: Arc<Mutex<Shared>>,
     scripts: Arc<Mutex<Option<ScriptStore>>>,
     repaint: Arc<dyn Fn() + Send + Sync>,
+    /// Held by the worker from the moment it finds the interface idle until its report is in, so a
+    /// frame that begins meanwhile waits for the report instead of writing over what was applied.
+    idle_turn: Arc<Mutex<()>>,
 }
 
 impl Applier {
@@ -383,6 +386,7 @@ impl SyncHost {
                 shared: shared.clone(),
                 scripts: scripts.clone(),
                 repaint: repaint.clone(),
+                idle_turn: Arc::default(),
             },
             store,
             factory,
@@ -503,9 +507,12 @@ impl SyncHost {
     // MARK: App thread
 
     /// Carries out queued actions, applies fetched changes, and refreshes what the interface
-    /// shows. Returns what was applied so the app can reload the stores it holds in memory.
+    /// shows. Returns what was applied so the app can reload the stores it holds in memory, which it
+    /// has to do before it writes any of them.
     pub fn tick(&self) -> Vec<ApplyReport> {
         lock(&self.shared).last_tick = Some(Instant::now());
+        // The worker applies nothing more from here on; what it is applying now is waited for.
+        drop(lock(&self.applier.idle_turn));
         let actions = std::mem::take(&mut lock(&self.shared).actions);
         for action in actions {
             self.run(action);
@@ -1046,6 +1053,7 @@ fn apply_while_ui_is_idle<T: SyncTransport>(
     shared: &Mutex<Shared>,
     applier: &Applier,
 ) {
+    let _turn = lock(&applier.idle_turn);
     let batches: Vec<RemoteBatch> = {
         let mut shared = lock(shared);
         let idle = shared
