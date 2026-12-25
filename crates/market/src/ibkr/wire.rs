@@ -50,7 +50,9 @@ fn refusal(code: i32, message: String) -> ErrorKind {
         ErrorKind::NotInPlan
     } else if code == HISTORICAL_DATA && lower.contains("pacing") {
         ErrorKind::RateLimited
-    } else if code == HISTORICAL_DATA && lower.contains("no data") {
+    } else if code == HISTORICAL_DATA
+        && (lower.contains("no data") || lower.contains("no historical market data"))
+    {
         ErrorKind::NoData
     } else if code == HISTORICAL_DATA && lower.contains("permission") {
         ErrorKind::NotInPlan

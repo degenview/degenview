@@ -21,6 +21,8 @@ const MONTHS_OFFERED: usize = 4;
 /// Months in a row without a bar at which the history has ended: the program keeps expired
 /// futures for two years.
 const EMPTY_MONTHS: usize = 2;
+/// The most requests one month of a front month is read in.
+const MOST_PARTS: usize = 8;
 
 impl Ibkr {
     /// The months of `product` that take a turn in front, oldest first.
@@ -80,7 +82,7 @@ impl Ibkr {
         let mut empty = 0;
         for index in (0..=newest).rev() {
             let segment = segments[index];
-            let from = (segment.first_day != i64::MIN).then(|| start_of(segment.first_day));
+            let from = start_of(segment.first_day);
             let end = start_of(segment.last_day + 1);
             // The month in front today is asked for its newest bars, which stay current.
             let ask_before = match before {
@@ -88,14 +90,42 @@ impl Ibkr {
                 _ => Some(before.map_or(end, |before| before.min(end))),
             };
             let id = product.month_id(segment.listed.month);
-            let mut page = self.bars_of(&id, base, limit - candles.len(), ask_before)?;
-            page.retain(|candle| from.is_none_or(|from| candle.open_time >= from));
+            let mut page = self.month_since(&id, base, limit - candles.len(), ask_before, from)?;
             empty = if page.is_empty() { empty + 1 } else { 0 };
             page.append(&mut candles);
             candles = page;
             if candles.len() >= limit || empty >= EMPTY_MONTHS {
                 break;
             }
+        }
+        Ok(candles)
+    }
+
+    /// Up to `limit` bars of the month `id` before `before` that are not older than `from`. A
+    /// thin market's answer can hold fewer bars than asked and still not reach `from`, so the
+    /// month is asked again from where each answer began: the month before must not follow a hole.
+    fn month_since(
+        &self,
+        id: &str,
+        base: Timeframe,
+        limit: usize,
+        before: Option<i64>,
+        from: i64,
+    ) -> Result<Vec<Kline>, ProviderError> {
+        let mut before = before;
+        let mut candles: Vec<Kline> = Vec::new();
+        for _ in 0..MOST_PARTS {
+            let wanted = limit - candles.len();
+            let mut part = self.bars_of(id, base, wanted, before)?;
+            let oldest = part.first().map(|candle| candle.open_time);
+            let done = part.len() >= wanted || oldest.is_none_or(|oldest| oldest <= from);
+            part.retain(|candle| candle.open_time >= from);
+            part.append(&mut candles);
+            candles = part;
+            if done {
+                break;
+            }
+            before = oldest;
         }
         Ok(candles)
     }
@@ -111,15 +141,16 @@ impl Ibkr {
         before: Option<i64>,
     ) -> Result<Vec<Kline>, ProviderError> {
         let id = product.month_id(month);
-        let mut before = before;
-        if before.is_none() {
-            let listed = self.gateway.futures(product.root).map_err(provider_error)?;
-            let today = self.today(product);
-            before = listed
-                .iter()
-                .find(|listed| listed.month == month && listed.last_trade_day < today)
-                .map(|listed| (listed.last_trade_day + 1) * DAY_MS);
-        }
+        let listed = self.gateway.futures(product.root).map_err(provider_error)?;
+        let today = self.today(product);
+        let expired = listed
+            .iter()
+            .find(|listed| listed.month == month && listed.last_trade_day < today)
+            .map(|listed| (listed.last_trade_day + 1) * DAY_MS);
+        let before = match expired {
+            Some(end) => Some(before.map_or(end, |before| before.min(end))),
+            None => before,
+        };
         self.bars_of(&id, base, limit, before)
     }
 

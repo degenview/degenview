@@ -146,8 +146,36 @@ impl Product {
         next_first.min(listed.last_trade_day) - 1
     }
 
+    /// The first day `listed` is in front: the one after the cycle's month before it left. That
+    /// month's expiry is taken to be as far before this one's as the months are apart.
+    fn first_front_day(&self, listed: Listed) -> i64 {
+        let mut month = listed.month;
+        let mut apart = 0;
+        loop {
+            apart += 1;
+            month = match month.month {
+                1 => Month {
+                    year: month.year - 1,
+                    month: 12,
+                },
+                number => Month {
+                    month: number - 1,
+                    ..month
+                },
+            };
+            if self.cycle.contains(month.code()) {
+                break;
+            }
+        }
+        let before = Listed {
+            month,
+            last_trade_day: listed.last_trade_day - apart * 61 / 2,
+        };
+        self.last_front_day(before) + 1
+    }
+
     /// The months of `listed` that take a turn in front, oldest first, with the days of each.
-    /// The first one's days begin at the start of time.
+    /// The first one's days begin where it took over, not with its listing.
     pub fn segments(&self, listed: &[Listed]) -> Vec<Segment> {
         let mut months: Vec<Listed> = listed
             .iter()
@@ -156,7 +184,9 @@ impl Product {
             .collect();
         months.sort_by_key(|listed| listed.month);
         months.dedup_by_key(|listed| listed.month);
-        let mut first_day = i64::MIN;
+        let mut first_day = months
+            .first()
+            .map_or(i64::MIN, |listed| self.first_front_day(*listed));
         let mut segments = Vec::with_capacity(months.len());
         for listed in months {
             let last_day = self.last_front_day(listed);
@@ -908,6 +938,9 @@ mod tests {
         ];
         let segments = es.segments(&chain);
         assert_eq!(segments[0].listed.month.month, 9);
+        // The oldest listed one is in front from June's roll, not from its listing.
+        let june_roll = days_from_civil(2026, 6, 15);
+        assert!((segments[0].first_day - june_roll).abs() <= 3);
         assert_eq!(segments[0].last_day, days_from_civil(2026, 9, 14));
         assert_eq!(segments[1].first_day, days_from_civil(2026, 9, 15));
         // Juneteenth is no session: March 2026's June contract expired on the 18th.

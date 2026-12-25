@@ -16,11 +16,20 @@ use crate::kline_endpoint::{self, KlineEndpoint};
 use crate::paging::{HistoryStart, Paging};
 use crate::ports::gateway::{Bar, BarsRequest, Stamp};
 use crate::venue::candles::{CandleRequest, CandleSource};
+use degenview_market_core::lock::lock;
 use degenview_market_core::market::cme::{self, Term};
 use degenview_market_core::{DataSource, Kline, Timeframe};
 use std::time::Duration;
 
 const DAY_MS: i64 = 86_400_000;
+/// How long an answer of past bars is believed: a day's close becomes the settlement hours after
+/// the session.
+const HELD_FOR: i64 = 600_000;
+/// The most answers of past futures bars held.
+const HELD_ANSWERS: usize = 64;
+
+/// A request for futures bars before a moment: ticker, bar length, moment and count.
+pub(super) type PastBars = (String, Timeframe, i64, usize);
 
 const PAGING: Paging = Paging {
     // A page of the shortest bars is five sessions: one request, a second or less on this computer.
@@ -61,6 +70,18 @@ impl Ibkr {
         limit: usize,
         before: Option<i64>,
     ) -> Result<Vec<Kline>, ProviderError> {
+        // A front month is cut from months that are over, asked again on every refresh: the
+        // program refuses the same request twice in a short while.
+        let now = self.clock.now_ms();
+        let past = before
+            .filter(|before| cme::parse(ticker).is_some() && *before <= now)
+            .map(|before| (ticker.to_owned(), base, before, limit));
+        if let Some(key) = &past
+            && let Some((asked, held)) = lock(&self.past).get(key)
+            && now - asked < HELD_FOR
+        {
+            return Ok(held.clone());
+        }
         let request = BarsRequest {
             ticker,
             length: base,
@@ -82,6 +103,13 @@ impl Ibkr {
             candles.retain(|candle| candle.open_time < before);
         }
         candles.drain(..candles.len().saturating_sub(limit));
+        if let Some(key) = past.filter(|_| !candles.is_empty()) {
+            let mut held = lock(&self.past);
+            if held.len() >= HELD_ANSWERS {
+                held.clear();
+            }
+            held.insert(key, (now, candles.clone()));
+        }
         Ok(candles)
     }
 }

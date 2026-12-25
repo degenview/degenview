@@ -3,6 +3,7 @@
 
 use super::Ibkr;
 use crate::error::ErrorKind;
+use crate::kline_endpoint::KlineEndpoint;
 use crate::ports::fakes::{GatewayAsked, Rig};
 use crate::ports::gateway::{Bar, Error, OptionMark, Price, Share, Stamp};
 use crate::venue::candles::{CandleRequest, CandleSource};
@@ -588,4 +589,65 @@ fn a_month_typed_with_a_short_year_is_found_without_a_symbol_search() {
     let found = venue(&rig).search_tickers("/ESH7").unwrap();
     assert_eq!(found.hits[0].full_symbol, "ESH2027");
     assert!(rig.gateway.asked().is_empty());
+}
+
+fn bar_requests(rig: &Rig) -> Vec<(String, Option<i64>)> {
+    rig.gateway
+        .asked()
+        .into_iter()
+        .filter_map(|asked| match asked {
+            GatewayAsked::Bars {
+                ticker, before_ms, ..
+            } => Some((ticker, before_ms)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_share_is_still_found_when_the_futures_of_its_ticker_are_not() {
+    let rig = Rig::new();
+    rig.gateway
+        .answer_shares(vec![share("ZM", "ZOOM", "NASDAQ", "USD", false)]);
+    let found = venue(&rig).search_tickers("zm").unwrap();
+    assert_eq!(found.hits[0].full_symbol, "ZM");
+}
+
+#[test]
+fn an_expired_month_is_never_asked_past_its_expiry() {
+    let rig = Rig::new();
+    es_months(&rig);
+    let end = (SEPTEMBER_EXPIRY + 1) * DAY_MS;
+    rig.gateway
+        .answer_bars(day_bars(&[SEPTEMBER_EXPIRY - 1, SEPTEMBER_EXPIRY]));
+    let venue = venue(&rig);
+    venue
+        .page("ESU2026", Timeframe::DAY_1, 2, Some(Rig::NOON))
+        .unwrap();
+    // And a repeat is answered from what is held: the program refuses it.
+    venue
+        .page("ESU2026", Timeframe::DAY_1, 2, Some(Rig::NOON))
+        .unwrap();
+    assert_eq!(bar_requests(&rig), [("ESU2026".to_owned(), Some(end))]);
+}
+
+#[test]
+fn a_thin_month_is_read_back_to_where_it_took_over() {
+    let rig = Rig::new();
+    es_months(&rig);
+    let roll = SEPTEMBER_EXPIRY - 3;
+    // Two answers short of the four asked, the second reaching past the roll.
+    rig.gateway
+        .answer_bars(day_bars(&[roll + 2]))
+        .answer_bars(day_bars(&[roll - 1, roll]));
+    let candles = venue(&rig).page("ES1!", Timeframe::DAY_1, 2, None).unwrap();
+    let days: Vec<i64> = candles.iter().map(|c| c.open_time / DAY_MS).collect();
+    assert_eq!(days, [roll, roll + 2]);
+    assert_eq!(
+        bar_requests(&rig),
+        [
+            ("ESZ2026".to_owned(), None),
+            ("ESZ2026".to_owned(), Some((roll + 2) * DAY_MS)),
+        ]
+    );
 }

@@ -68,7 +68,12 @@ impl SymbolSearch for Ibkr {
             })
             .collect();
         // Futures only once the program has answered, as for the rest of this source.
-        hits.extend(self.matching_futures(query)?);
+        match self.matching_futures(query) {
+            Ok(futures) => hits.extend(futures),
+            // A root can be a share's ticker too (`ZM`): the shares still show.
+            Err(error) if hits.is_empty() => return Err(error),
+            Err(_) => {}
+        }
         Ok(Found::ranked(
             hits,
             pattern.to_uppercase(),

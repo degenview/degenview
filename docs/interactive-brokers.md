@@ -89,6 +89,9 @@ multiplier, tick, contract size, decimals, grid, month cycle, roll rule and mark
   Measured on ES, CL, BZ, NG, HO, RB, 6E, GC, SI, PL, PA, ZN, ZC and ZS; the other products take
   their sibling's rule. ZC was a session off on two of five rolls. Months outside a product's cycle
   are skipped (GC: G J M Q Z; ZS: F H K N X).
+- **Requests.** A front month asks its older months again on every refresh, and the program refuses
+  repeats, so past futures bars are held for ten minutes. A thin month is asked again until it
+  reaches the day it took over.
 - **History** is paged month by month (`Ibkr::continuous_page`). The program keeps expired futures for
   two years; two months in a row with no bars end the paging. A monthly-cycle product (CL, NG) on a
   daily chart is some 24 requests, spaced 450 ms like all history.
@@ -96,8 +99,8 @@ multiplier, tick, contract size, decimals, grid, month cycle, roll rule and mark
   currencies) or `Grid::Grains` (20:00 to 08:45 and 09:30 to 14:20), the trading day named by its
   close. Exchange holidays are not modelled. Bars are asked with `useRTH=false`, so hourly bars fold
   from half hours including the night.
-- **Days** are the program's trade bars; its daily close is the last trade, not the settlement TradingView
-  and the exchange print (not measured).
+- **Days** are the program's trade bars. IB documents that their close can be the settlement price,
+  published hours after the session (not measured).
 - **Price and size.** Decimals, tick and contract size come from the table. Grains are quoted in US
   cents, as the program's prices are (`price_magnifier` 100). Treasuries are written to five places.
   Volume is in contracts.
