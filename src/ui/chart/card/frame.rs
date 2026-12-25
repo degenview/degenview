@@ -786,13 +786,13 @@ impl ChartCard {
         let last_price_tag = self.draw_last_price(
             &main_painter,
             plot,
-            rect,
+            (rect, full_rect),
             scale,
             candles,
             shown_synthetic.and_then(|_| bars.last()),
             data.countdown.filter(|_| style.bar_countdown),
             style,
-            colors,
+            chart_type,
         );
         let session_tag = self.draw_extended_line(&main_painter, plot, scale, data.extended);
         // The band of a late market's price, which its "D" stands beside.

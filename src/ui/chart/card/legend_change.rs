@@ -127,6 +127,17 @@ impl ChartCard {
         }
         .tint(index - start)
         .unwrap_or_else(direction);
+        let style = &layout.style;
+        let behind = style.fill.head();
+        // A script's `barcolor()` is what the script says; the chart's own colours are to be seen.
+        let color = if recolor(index - start).is_some() || bar_colors::is_seen(color, behind) {
+            color
+        } else {
+            let rising = self
+                .bar_colors(data.chart_type)
+                .is_rising(&bars[index], previous);
+            self.readable_bar_color(data.chart_type, rising, behind, style.text_color)
+        };
         BarChange::new(&bars[index], previous, color)
     }
 
@@ -309,8 +320,8 @@ mod tests {
     fn the_change_takes_the_colour_of_the_bars_drawn() {
         let mut harness = Harness::new(ChartCanvas::default());
         harness.card.set_chart_type(ChartType::Columns);
-        harness.card.chart_style_mut().columns.up = Some([4, 5, 6, 255]);
-        harness.card.chart_style_mut().columns.down = Some([4, 5, 6, 255]);
-        assert_eq!(drawn(&mut harness).color, Color32::from_rgb(4, 5, 6));
+        harness.card.chart_style_mut().columns.up = Some([200, 100, 50, 255]);
+        harness.card.chart_style_mut().columns.down = Some([200, 100, 50, 255]);
+        assert_eq!(drawn(&mut harness).color, Color32::from_rgb(200, 100, 50));
     }
 }

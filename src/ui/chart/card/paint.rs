@@ -400,13 +400,13 @@ impl ChartCard {
         &self,
         painter: &egui::Painter,
         plot: Rect,
-        rect: Rect,
+        (rect, backdrop): (Rect, Rect),
         scale: &PriceScale,
         candles: &[Kline],
         constructed_last: Option<&Kline>,
         countdown: Option<Countdown>,
         style: &CanvasStyle,
-        colors: BarColors,
+        chart_type: ChartType,
     ) -> Option<TagBand> {
         // A price-based chart's own last close is not what the market last traded at: it gets its
         // own dashed line and an outlined tag, and the solid tag stays the market's.
@@ -449,7 +449,12 @@ impl ChartCard {
             .len()
             .checked_sub(2)
             .map(|before| candles[before].close);
-        let color = colors.of(last, previous_close);
+        let color = self.readable_bar_color(
+            chart_type,
+            self.bar_colors(chart_type).is_rising(last, previous_close),
+            style.fill.at(y, backdrop),
+            style.text_color,
+        );
         // Dotted, so the line that follows the price reads apart from the grid and the drawings.
         if style.last_price_line {
             canvas::horizontal(

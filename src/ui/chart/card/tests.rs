@@ -619,18 +619,56 @@ fn a_bars_colour_follows_the_reference_the_painted_type_colours_from() {
         volume: 1.0,
     };
     let mut card = ChartCard::default();
-    let colors = |card: &ChartCard| card.bar_colors(ChartType::Candles);
-    let (up, down) = (colors(&card).up, colors(&card).down);
+    let rises = |card: &ChartCard, bar: &Kline, previous: Option<f64>| {
+        card.bar_colors(ChartType::Candles).is_rising(bar, previous)
+    };
     // Closes above its open, below the previous close.
     let (rising_bar, previous) = (bar(95.0, 98.0), Some(100.0));
-    assert_eq!(colors(&card).of(&rising_bar, previous), up);
+    assert!(rises(&card, &rising_bar, previous));
     card.chart_style_mut().candles.color_by_previous_close = true;
-    assert_eq!(colors(&card).of(&rising_bar, previous), down);
-    assert_eq!(
-        colors(&card).of(&rising_bar, None),
-        up,
+    assert!(!rises(&card, &rising_bar, previous));
+    assert!(
+        rises(&card, &rising_bar, None),
         "no previous bar: against its own open"
     );
+}
+
+/// What is drawn in a bar's colour alone: its body, else its border, its wick, the text's colour.
+#[test]
+fn a_bars_colour_drawn_alone_is_one_that_is_seen() {
+    let (white, blue, orange) = (Color32::WHITE, [30, 90, 220, 255], [230, 120, 20, 255]);
+    let shown = |[r, g, b, _]: [u8; 4]| Color32::from_rgb(r, g, b);
+    let mut card = ChartCard::default();
+    let text = Color32::from_gray(40);
+    let color =
+        |card: &ChartCard, chart_type| card.readable_bar_color(chart_type, true, white, text);
+    let up = card.bar_colors(ChartType::Candles).up;
+    assert_eq!(color(&card, ChartType::Candles), up, "the default is seen");
+    let candles = &mut card.chart_style_mut().candles;
+    candles.up_body = Some([255, 255, 255, 255]);
+    assert_eq!(
+        color(&card, ChartType::Candles),
+        text,
+        "an unset border is the body's"
+    );
+    let candles = &mut card.chart_style_mut().candles;
+    candles.up_border = Some(blue);
+    candles.up_wick = Some(orange);
+    assert_eq!(color(&card, ChartType::Candles), shown(blue));
+    card.chart_style_mut().candles.border = false;
+    assert_eq!(color(&card, ChartType::Candles), shown(orange));
+    card.chart_style_mut().candles.wick = false;
+    assert_eq!(color(&card, ChartType::Candles), text);
+
+    // A rising hollow candle keeps its outline with borders switched off.
+    let hollow = &mut card.chart_style_mut().hollow;
+    (hollow.up_body, hollow.up_border) = (Some([255, 255, 255, 255]), Some(blue));
+    hollow.border = false;
+    assert_eq!(color(&card, ChartType::HollowCandles), shown(blue));
+
+    // Nothing the chart has is seen: the app's own text colour for that background.
+    let unseen = card.readable_bar_color(ChartType::Candles, true, white, white);
+    assert_ne!(unseen, white);
 }
 
 /// The x positions along a header's middle where a press lands on a SELL or BUY pill (paper or
