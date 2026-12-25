@@ -120,6 +120,9 @@ impl ChartSyncSettings {
 /// The share of the first slot past the newest bar that holds the closed time before it.
 const SHUT: f64 = 0.01;
 
+/// How many spacings at an end of a line of points say what is usual there.
+const SPACINGS: usize = 32;
+
 /// Slots past the newest bar that are counted bar by bar: more than any chart can show. Further
 /// out, where only a broken time lies, slots last as long as the newest bar.
 const FARTHEST: f64 = 100_000.0;
@@ -173,8 +176,9 @@ const STAMP_TO_DATE_MS: i64 = 7 * 3_600_000;
 /// of its own, past the newest bar and not at it.
 ///
 /// A bar lasts from its open to its close. Providers whose bars are points (a prediction market's
-/// price, a raw pool trade) close the instant they open; such a bar lasts as long as the spacing
-/// to its neighbour, so empty space past either end is not a millisecond per slot.
+/// price, a raw pool trade) close the instant they open; past either end such a line runs on at the
+/// spacing its points there usually have, so that neither a newest point stamped when it was taken
+/// nor a gap beside the oldest stretches the empty space.
 #[derive(Clone, Copy, Debug)]
 pub struct TimeAxis<'a> {
     bars: &'a [Kline],
@@ -188,6 +192,22 @@ pub struct TimeAxis<'a> {
     /// The free slots the chart keeps past the newest bar. Over uneven slots, which bars they
     /// lie on once scrolled back decides where the bars in view end.
     reserved: usize,
+}
+
+/// The median time between neighbours of `points`, which one odd stamp or gap does not move; of an
+/// even number the shorter of the middle two, as a missing point only ever makes one longer. A
+/// millisecond for a lone point. `points` are at most [`SPACINGS`] and one.
+fn usual_spacing(points: &[Kline]) -> i64 {
+    let mut spacings = [0; SPACINGS];
+    let mut count = 0;
+    for (spacing, pair) in spacings.iter_mut().zip(points.windows(2)) {
+        *spacing = pair[1].open_time - pair[0].open_time;
+        count += 1;
+    }
+    let spacings = &mut spacings[..count];
+    spacings.sort_unstable();
+    let middle = count.saturating_sub(1) / 2;
+    spacings.get(middle).map_or(1, |spacing| (*spacing).max(1))
 }
 
 impl<'a> TimeAxis<'a> {
@@ -291,21 +311,22 @@ impl<'a> TimeAxis<'a> {
         }
     }
 
-    /// How long bar `index` lasts, never less than a millisecond: its own open-to-close, or for a
-    /// bar that closes as it opens, the spacing to the next bar's open (the last bar takes the
-    /// spacing before it, a lone bar a millisecond).
+    /// How long a slot past the end at bar `index` (the oldest or the newest) lasts, never less
+    /// than a millisecond: that bar's own open-to-close, or for a bar that closes as it opens, the
+    /// usual spacing of the points at that end.
     fn span(&self, index: usize) -> f64 {
         let bar = &self.bars[index];
         let own = bar.close_time - bar.open_time + 1;
         if own > 1 {
             return own as f64;
         }
-        let spacing = match (self.bars.get(index + 1), index.checked_sub(1)) {
-            (Some(next), _) => next.open_time - bar.open_time,
-            (None, Some(before)) => bar.open_time - self.bars[before].open_time,
-            (None, None) => 1,
+        let reach = SPACINGS + 1;
+        let near = if index == 0 {
+            &self.bars[..self.bars.len().min(reach)]
+        } else {
+            &self.bars[(index + 1).saturating_sub(reach)..=index]
         };
-        spacing.max(1) as f64
+        usual_spacing(near) as f64
     }
 
     /// Where the slot `ahead` places past the newest bar begins, by the series' calendar: the open
