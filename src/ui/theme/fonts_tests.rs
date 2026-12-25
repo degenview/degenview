@@ -25,6 +25,7 @@ const LICENSING: &str = include_str!("../../../docs/licensing.md");
 const BUNDLE_SCRIPT: &str = include_str!("../../../tools/bundle.sh");
 const FLATPAK: &str = include_str!("../../../packaging/flatpak/es.nico.degenview.yml");
 const RELEASE: &str = include_str!("../../../.github/workflows/release.yml");
+const WINDOWS_PACKAGE: &str = include_str!("../../../tools/windows-sign.sh");
 
 fn sha256(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
@@ -199,6 +200,7 @@ fn the_licence_texts_ship_with_every_kind_of_download() {
         ("the macOS bundle script", BUNDLE_SCRIPT),
         ("the Flatpak manifest", FLATPAK),
         ("the release workflow", RELEASE),
+        ("the Windows packaging script", WINDOWS_PACKAGE),
     ] {
         assert!(
             text.contains("OFL-JetBrainsMono.txt"),
@@ -220,11 +222,6 @@ fn the_licence_texts_ship_with_every_kind_of_download() {
     }
     assert!(BUNDLE_SCRIPT.contains("Contents/Resources/Licenses"));
     assert!(FLATPAK.contains("/app/share/licenses/es.nico.degenview"));
-    // Linux and Windows archives both.
-    assert_eq!(RELEASE.matches("OFL-JetBrainsMono.txt").count(), 2);
-    assert_eq!(RELEASE.matches("OFL-Inter.txt").count(), 2);
-    assert_eq!(RELEASE.matches("OFL-NotoSansSC.txt").count(), 2);
-    assert_eq!(RELEASE.matches("OFL-NotoSansDevanagari.txt").count(), 2);
 }
 
 #[test]
