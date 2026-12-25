@@ -20,9 +20,9 @@ use std::collections::HashMap;
 
 use crate::runtime::fast_hash::FastMap;
 use crate::runtime::state::RuntimeState;
+use crate::runtime::types::RuntimeContext;
 use crate::runtime::value::RuntimeValue;
 use crate::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
-use degenview_market_core::Kline;
 
 mod coordinates;
 mod create;
@@ -231,7 +231,7 @@ pub fn call(
     name: &str,
     args: &[Arg],
     state: &mut RuntimeState,
-    bar: &Kline,
+    now: &RuntimeContext,
     limits: &DrawingLimits,
     range: SourceRange,
 ) -> Result<RuntimeValue, Diagnostic> {
@@ -256,7 +256,7 @@ pub fn call(
         | "chart.point.new"
         | "chart.point.from_index"
         | "chart.point.from_time"
-        | "chart.point.now" => chart_point(name, args, state, bar),
+        | "chart.point.now" => chart_point(name, args, state, now),
         _ => mutate_drawing(name, args, state, range),
     }
 }

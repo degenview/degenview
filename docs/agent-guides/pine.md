@@ -29,6 +29,15 @@ workers that fetch candles.
 
 ## Runtime
 
+- A chart instance holds its own copy of a script's source. `ScriptStore::save` notes every save
+  that compiles without errors (`store::scripts::saved`), and the app's tick carries it to the open
+  charts and their undo history (`ChartWorkspace::script_saved`): never write script files around
+  `save`. A script that imports a library runs again when the library catalog changes. Alerts keep
+  their snapshot.
+  - Stored charts (layouts, session) are never rewritten: a chart loaded from one takes the
+    library's newest text that compiles (`saved::current`, `take_library_scripts`), published on
+    every read of the library. So a saved script's source and name are not part of a layout's
+    "(unsaved)" comparison (`ChartStudies`' `PartialEq`).
 - Pine engine stays in the `degenview-pine` crate (`crates/pine/src/`); it and Pine domain types in
   `model/` are pure (no egui types). The app's tests reach its fixtures and test-only accessors through
   the crate's `test-support` feature (`fixtures`, `profile::support`), never by a `cfg(test)` item the app
@@ -557,6 +566,23 @@ workers that fetch candles.
   tooltip on a copy of the canvas response over the target (egui's delay and "only when still"
   apply). Repeated `table.cell` resets it. Unverified vs TradingView: delay, wrap width (320 pt
   here), crosshair hiding.
+- `offset` (`plot`, `plotshape`/`plotchar`, `plotarrow`, `bgcolor`): applied when the output is read.
+  The per-bar series stay one value per bar; what passes the last bar is in `ahead` (at most 500),
+  which only the drawing, the price scale, `future_bars` and `BarMap` read. `show_last` is applied before `offset` (it counts the bars
+  the script ran on, measured on TradingView). `fill()` colours move by
+  the smaller of its two plots' offsets; a future `abovebar`/`belowbar` marker hangs off the last
+  candle (both measured on TradingView). `plotcandle`/`plotbar` are not shifted.
+- `show_last` on `plot()` and `fill()` hides bars without removing values (`PlotOutput::draws`,
+  `FillOutput::draws`, positions counting `values` and then `ahead`); the renderer, legend and data window ask them. Measured on TradingView:
+  - a plot counts the bars the values were computed on, then `offset` moves them;
+  - a fill counts chart bars and ignores its plots' `show_last` and `offset`, so it can show where
+    neither line does;
+  - the price scale still reaches the hidden values;
+  - only the flat fill between plots has the parameter.
+  `show_last = 0` is a compile error there (`CE10033`) and draws every bar here.
+- `plotshape`, `plotchar`, `plotarrow` and `bgcolor` follow the plot rule: `show_last`, then
+  `offset`. `barcolor` does not: TradingView shifts its colours and shows them on the chart's last
+  `show_last + offset` bars (`ColorOutput::finished_bar_colors`).
 - `plotarrow()` = `ArrowOutput` (per-bar value, both colours; `offset`/`show_last` applied by
   `ArrowOutput::finished` on read). Length `min_height`–`max_height` proportional to value vs the
   series' largest absolute value (inferred); up arrows under the low, down over the high.
@@ -637,6 +663,23 @@ workers that fetch candles.
   for alert subscriptions). `timeframe.main_period` uses `Session::chart_bar_seconds`, set by the
   security evaluator while `bar_seconds` is the requested timeframe's. `weekofyear`: Sunday–Saturday,
   week 1 holds January 1 (inferred; reference only says "week number of the year").
+- A stock's day or longer bar (`Grid::is_us_session`) is stamped with its date, and a script reads
+  when it trades: `time` is its first session's open and `time_close` its last session's close, on
+  the chart and in a request (`Session::bar_opens`, `bar_end`, from `Calendar::opens_at` and
+  `closes_at`). The running bar's `time` is `RuntimeContext::time`; every script read takes it from
+  there, never from `Kline::open_time`: `time`, its history, `time()`, the calendar variables and
+  argument-less calls, `chart.point.now`, `{{time}}` and a fill's time (`Broker::process`).
+  `last_bar_time` and `chart.*_visible_bar_time` are the chart's, also inside a request
+  (`Session::chart_opens`). The `Kline` keeps the date, which the chart matches bars by.
+- Another series' stock day, week or month: an intraday chart reads it only once its first session
+  has opened, `calc_bars_count` included (`Session::before_first_session`); a bar of a day or more
+  reads by date. A live tick without `lookahead_on` reads what there is now, so a bar the session
+  opens inside turns to the new day at that moment (BTC 1h and 4h at 14:30 UTC); with it, and on
+  every closed bar, the bar's open decides. A stock's daily bar takes the intrabars from its open to its close, so a crypto
+  series' night is left out. Measured on TradingView 2026-12-24 (`NASDAQ:AAPL`, `NASDAQ:MSFT`,
+  `BINANCE:BTCUSDT`): a half day closes at 13:00, a week opens on Tuesday after a Monday holiday.
+  Not copied: on an **intraday** chart its `time_close("W")` and `("M")` give the next period's
+  open; ours give the last close, as its own do on a 1D chart.
 - The chart's bar length (`timeframe.in_seconds()`, the window of a bar's intrabars) is told, not read off
   the gap between bars: a bucket cut short by midnight (the last of a `59s` day lasts 24 s) or a
   session's first bar after a night would give a length the chart does not have. The hosts pass the
@@ -962,6 +1005,16 @@ slug in `DataSource::watchlist_slug` and scripts have it.
 
 Known gap, unchanged: inside a `request.security` expression `syminfo.*` still describes the chart's
 symbol, not the requested one.
+
+### request.security state
+
+One call site reads many series when `symbol` or `timeframe` varies (a loop, a `series` argument).
+State is kept per `SiteId`: the call site and the series it asked for there (`RequestContext`:
+symbol, timeframe). Never key request state by call site alone. `gaps`, `lookahead` and
+`calc_bars_count` are `simple` on TradingView (CE10123, probed 2026-12-24): a site that changes one
+stops with PINE4046, at run time because the checker's qualifiers are not precise enough to refuse
+it at compile time. The `expression` is not part of the key: TradingView refuses one that depends on
+a loop's variables (CE10052), which this engine does not check yet.
 
 ### request.security slices
 

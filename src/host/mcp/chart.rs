@@ -191,6 +191,7 @@ pub fn source_slug(source: DataSource) -> &'static str {
         DataSource::Bitstamp => "bitstamp",
         DataSource::Bitpanda => "bitpanda",
         DataSource::TwelveData => "twelvedata",
+        DataSource::DxFeed => "dxfeed",
         DataSource::Robinhood => "robinhood",
         DataSource::Hyperliquid => "hyperliquid",
         DataSource::CoinGecko => "coingecko",

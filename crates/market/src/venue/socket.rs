@@ -13,8 +13,20 @@ pub struct Session {
     /// Sent in order, one message each, after every (re)connect; empty for a feed that subscribes
     /// through its URL.
     pub subscribe: Vec<String>,
+    /// Messages held back until the server has said something ([`Gate`]).
+    pub after: Option<Gate>,
     pub max_data_silence: Duration,
     pub keepalive: Keepalive,
+}
+
+/// What a server has to say before the rest is sent, for one that takes nothing until it has
+/// accepted a sign-in (a dxFeed account's).
+#[derive(Clone, Debug)]
+pub struct Gate {
+    /// Text of the message awaited.
+    pub awaits: &'static str,
+    /// Sent once it has come, on every (re)connect.
+    pub then: Vec<String>,
 }
 
 /// One data message of a feed (a heartbeat answer or a close is not one).

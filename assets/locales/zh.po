@@ -7828,8 +7828,8 @@ msgid "Ichimoku Cloud"
 msgstr "一目均衡云"
 
 #: src/model/pine/bundled/mod.rs
-msgid "Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two leading spans shifted forward. Price above the cloud is bullish, below is bearish, inside is indecision. The lagging span is not drawn."
-msgstr "一目均衡表绘制转换线、基准线，以及位于两条前移先行线之间的云带。价格在云上为看涨，在云下为看跌，在云中则表示方向不明。滞后线不绘制。"
+msgid "Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two leading spans shifted forward. Price above the cloud is bullish, below is bearish, inside is indecision. The lagging span is the close, drawn back by the same distance."
+msgstr "一目均衡表绘制转换线、基准线，以及位于两条前移先行线之间的云带。价格在云上为看涨，在云下为看跌，在云中则表示方向不明。滞后线是收盘价，向后移动相同的距离。"
 
 #: src/ui/settings/window.rs
 msgid "If the background item is disabled or unavailable, alerts keep evaluating while DegenView is open."
@@ -13081,8 +13081,8 @@ msgid "Remove from watchlist"
 msgstr "从自选列表移除"
 
 #: src/ui/settings/window.rs
-msgid "Data Sources"
-msgstr "数据源"
+msgid "Custom Sources"
+msgstr "自定义数据源"
 
 #: src/ui/chart/card/header.rs
 msgid "Data is delayed"
@@ -17476,9 +17476,9 @@ msgid "This sends a real order to {name}. Check every line."
 msgstr "这会向 {name} 发送一笔真实订单。逐项核对。"
 
 #: src/model/alert/draft/mod.rs
-msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
+msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Custom Sources."
 msgid_plural ""
-msgstr[0] "此数据序列没有更新计划，因此只有最近 {count} 分钟内的数值才能触发提醒。请在设置 ▸ 数据源中设置“预计新数据间隔”。"
+msgstr[0] "此数据序列没有更新计划，因此只有最近 {count} 分钟内的数值才能触发提醒。请在设置 ▸ 自定义数据源中设置“预计新数据间隔”。"
 
 #: src/pine_studio/ai/mod.rs
 msgid "This server does not accept tools, so Doji answered without them."
@@ -23021,8 +23021,8 @@ msgid "{shares} shares per share"
 msgstr "每股送 {shares} 股"
 
 #: src/ui/fundamentals/message.rs
-msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
-msgstr "请在设置 ▸ SEC EDGAR 中填写邮箱以加载财报和申报文件。"
+msgid "Add your email under Settings ▸ Market Data ▸ SEC EDGAR to load earnings and filings."
+msgstr "请在设置 ▸ 行情数据 ▸ SEC EDGAR 中填写邮箱以加载财报和申报文件。"
 
 #: src/ui/settings/sec_edgar.rs
 msgid "Address saved"
@@ -24222,8 +24222,8 @@ msgstr "搜索美股或 ETF 以查看其期权"
 msgid "Show options"
 msgstr "显示期权"
 
-msgid "Yahoo Finance lists no options on it."
-msgstr "Yahoo Finance 未提供其期权。"
+msgid "{venue} lists no options on it."
+msgstr "{venue} 未提供其期权。"
 
 msgctxt "market kind"
 msgid "Option"
@@ -25800,35 +25800,8 @@ msgstr "API Secret"
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 个字符，来自 Bitvavo 的 API 设置"
 
-msgid "A series called {code} already exists. Remove it first, or use another symbol."
-msgstr "已有名为 {code} 的数据序列。请先将其移除,或改用其他标的。"
-
-msgid "Add dxFeed"
-msgstr "添加 dxFeed"
-
-msgid "Add dxFeed…"
-msgstr "添加 dxFeed…"
-
-msgid "Candle length"
-msgstr "蜡烛周期"
-
-msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
-msgstr "来自 dxFeed 行情数据的蜡烛图。每个标的都会成为形如 {example} 的数据序列,可用于图表、自选列表、脚本和提醒。"
-
-msgid "Candles from dxFeed, the public demo or your own account."
-msgstr "来自 dxFeed 的蜡烛图,可用公开演示或你自己的账户。"
-
-msgid "Days of history"
-msgstr "历史天数"
-
 msgid "From your dxFeed welcome letter."
 msgstr "见 dxFeed 发给你的欢迎信。"
-
-msgid "Hours of the market"
-msgstr "市场时段"
-
-msgid "How far back the first read goes. Empty takes the usual for the length."
-msgstr "首次读取回溯多久。留空则使用该周期的常用值。"
 
 msgid "My account"
 msgstr "我的账户"
@@ -25836,44 +25809,11 @@ msgstr "我的账户"
 msgid "Public demo"
 msgstr "公开演示"
 
-msgid "Separated by commas or spaces, as dxFeed writes them. One it does not know shows nothing."
-msgstr "用逗号或空格分隔,写法与 dxFeed 一致。它不认识的标的不会显示任何内容。"
-
-msgid "Symbols"
-msgstr "标的"
-
-msgid "The public demo has US stocks and ETFs, about 15 minutes late. It needs no account."
-msgstr "公开演示提供美国股票和 ETF,延迟约 15 分钟,无需账户。"
-
 msgid "Token"
 msgstr "令牌"
 
-msgid "Type at least one symbol, such as SPY."
-msgstr "请至少输入一个标的,例如 SPY。"
-
-msgid "Type the days of history as a whole number from 1 to {max}."
-msgstr "请将历史天数输入为 1 到 {max} 之间的整数。"
-
-msgid "Type the token for your dxFeed account."
-msgstr "请输入你的 dxFeed 账户令牌。"
-
-msgid "US stocks"
-msgstr "美国股票"
-
-msgid "Use at most {count} symbols in one source."
-msgstr "一个数据源最多使用 {count} 个标的。"
-
 msgid "WebSocket address"
 msgstr "WebSocket 地址"
-
-msgid "dxFeed"
-msgstr "dxFeed"
-
-msgid "{symbol} and another symbol would be the same series."
-msgstr "{symbol} 与另一个标的会成为同一个数据序列。"
-
-msgid "{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ - only, up to 24 of them."
-msgstr "{symbol} 不能在此用作 dxFeed 标的:只能含字母、数字和 / . : ^ - ,最多 24 个字符。"
 
 #: src/mcp/state.rs
 msgid "Doji"
@@ -27294,3 +27234,142 @@ msgstr "从自选表头导入本地数据文件作为自定义数据源，并将
 #: src/native_bridge.rs
 msgid "Check for Updates…"
 msgstr "检查更新…"
+
+#: src/ui/settings/window.rs
+msgid "Market Data"
+msgstr "行情数据"
+
+#: src/ui/settings/market_data.rs
+msgid "Crypto markets"
+msgstr "加密货币市场"
+
+#: src/ui/settings/market_data.rs
+msgid "US shares and funds"
+msgstr "美国股票和基金"
+
+#: src/ui/settings/market_data.rs
+msgid "Stocks, forex, metals and coins"
+msgstr "股票、外汇、贵金属和加密货币"
+
+#: src/ui/settings/window.rs
+msgid "Connect the services DegenView reads market data and company filings from."
+msgstr "连接 DegenView 用来读取行情数据和公司文件的服务。"
+
+#: src/ui/settings/market_data.rs
+msgid "Recommended"
+msgstr "推荐"
+
+#: src/ui/settings/market_data.rs
+msgctxt "price"
+msgid "Free"
+msgstr "免费"
+
+#: src/ui/settings/market_data.rs
+msgid "Free demo"
+msgstr "免费演示"
+
+msgid "Kept in the system's password storage. Leave empty to keep the saved one."
+msgstr "保存在系统的密码存储中。留空则保留已保存的令牌。"
+
+msgid "Chart markets from dxFeed: its public demo, or the data your own dxFeed account has."
+msgstr "查看 dxFeed 的市场图表：使用其公开演示，或你自己的 dxFeed 账户数据。"
+
+msgid "Enter the whole address, starting with wss://"
+msgstr "请输入以 wss:// 开头的完整地址"
+
+msgid "Lists its markets in the symbol search. DXFEED: before a symbol searches it alone."
+msgstr "在代码搜索中列出其市场。在代码前加 DXFEED: 则只搜索它。"
+
+msgid "On"
+msgstr "开启"
+
+msgid "The public demo has a few US stocks, ETFs and indices, about 15 minutes late. It needs no account."
+msgstr "公开演示提供少量美股、ETF 和指数，约延迟 15 分钟。无需账户。"
+
+msgid "Turn on dxFeed in Settings to use its charts"
+msgstr "请在设置中开启 dxFeed 以使用其图表"
+
+msgid "US stocks, indices, forex and futures"
+msgstr "美股、指数、外汇和期货"
+
+msgid "Use dxFeed"
+msgstr "使用 dxFeed"
+
+msgid "dxFeed could not be reached"
+msgstr "无法连接到 dxFeed"
+
+msgid "dxFeed symbols are written like AAPL, SPX or BTC/USD:CXDXF"
+msgstr "dxFeed 代码的写法如 AAPL、SPX 或 BTC/USD:CXDXF"
+
+msgid "Add your dxFeed address and token in Settings"
+msgstr "请在设置中添加你的 dxFeed 地址和令牌"
+
+msgid "The token could not be saved: {error}"
+msgstr "无法保存令牌：{error}"
+
+msgid "dxFeed refused your token. Check it in Settings"
+msgstr "dxFeed 拒绝了你的令牌。请在设置中检查"
+
+msgid "US stocks and indices"
+msgstr "美股和指数"
+
+msgid "Live quotes and candles, searched with DXFEED: before a symbol"
+msgstr "实时报价和 K 线，在代码前加 DXFEED: 搜索"
+
+msgid "No account needed for the demo, which runs about 15 minutes late"
+msgstr "演示版无需账户，行情延迟约 15 分钟"
+
+msgid "dxFeed's public demo charts a few US stocks, ETFs and indices without an account. With a dxFeed account of your own you get the markets it includes."
+msgstr "dxFeed 的公开演示无需账户即可查看部分美股、ETF 和指数。使用你自己的 dxFeed 账户，可获得账户包含的市场。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Your Bitget account must be a Unified Trading Account. A Classic account can be upgraded on bitget.com."
+msgstr "你的 Bitget 账户必须是统一交易账户（Unified Trading Account）。经典账户可在 bitget.com 上升级。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to bitget.com and open API key management. Create a system-generated API key and choose a passphrase."
+msgstr "登录 bitget.com，打开 API 密钥管理。创建一个系统生成的 API 密钥，并设置一个 Passphrase。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Give the key read-only access to Unified account management and Unified account trade. To place orders from DegenView, make Unified account trade read and write."
+msgstr "为密钥授予“Unified account management”和“Unified account trade”的只读权限。若要从 DegenView 下单，请将“Unified account trade”设为读写。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Do not enable withdrawals or transfers. DegenView never moves funds and does not need them."
+msgstr "不要启用提现或划转。DegenView 从不移动资金，也不需要这些权限。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Bind the key to this computer's public IP address. Bitget then refuses the key from anywhere else."
+msgstr "将密钥绑定到这台电脑的公网 IP 地址。之后 Bitget 会拒绝来自其他地方的该密钥。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key, the secret key (shown once) and your passphrase into the fields below."
+msgstr "将 API 密钥、私密密钥（仅显示一次）和你的 Passphrase 填入下方字段。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Read-only lets DegenView read balances and orders. Read and write trading lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "只读权限让 DegenView 读取余额和订单。读写交易权限让它可以下、改、撤现货订单。永远不需要提现和划转权限。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown on the API key management page of your account"
+msgstr "显示在你账户的 API 密钥管理页面上"
+
+#: src/ui/settings/broker_words.rs
+msgid "The one you chose when creating the key"
+msgstr "创建密钥时你设置的那个"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to bitget.com and switch to demo trading."
+msgstr "登录 bitget.com 并切换到模拟交易。"
+
+#: src/ui/settings/broker_words.rs
+msgid "While in demo trading, open API key management and create a Demo API key with a passphrase. A demo key works only for demo trading; a live key is refused here."
+msgstr "在模拟交易中打开 API 密钥管理，创建带 Passphrase 的模拟 API 密钥。模拟密钥只能用于模拟交易；这里不接受实盘密钥。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Give the key read access to Unified account management, and read and write access to Unified account trade."
+msgstr "为密钥授予“Unified account management”的读取权限，以及“Unified account trade”的读写权限。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Demo keys read and trade the demo account only. No real money is involved."
+msgstr "模拟密钥只读取和交易模拟账户。不涉及真实资金。"

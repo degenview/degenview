@@ -5,7 +5,7 @@ See [iCloud Sync](../icloud-sync.md) and [Tabs and state](tabs-state.md) for fea
 - **SQLite.** All user data through `store::Store` with bundled `rusqlite`. Market data kept for good (a
   rationed provider's downloaded history) is not user data and has a file of its own,
   `candle-archive.sqlite` beside the store (`store::candle_archive`, reached by venues through
-  `degenview_market::ports::archive`); it is neither synced nor cleared with the caches. It is kept across builds, so its layout is stamped in `PRAGMA user_version` and a newer layout is refused untouched. Settings ▸ Tiingo shows its size and deletes its candles (`service::archive::delete_history_in_background`), keeping the record of requests. Document tables hold ordered `id/position/payload` JSON rows; `setting` and `window_group` hold keyed values.
+  `degenview_market::ports::archive`); it is neither synced nor cleared with the caches. It is kept across builds, so its layout is stamped in `PRAGMA user_version` and a newer layout is refused untouched. Settings ▸ Market Data ▸ Tiingo shows its size and deletes Tiingo's candles (`service::archive::delete_history_in_background`), keeping the record of requests. Open interest charts keep their five-minute samples there too. Document tables hold ordered `id/position/payload` JSON rows; `setting` and `window_group` hold keyed values.
 - **The user's own data series.** Their descriptions are documents (`data_series`, `data_source`,
   local only); their observations are bulk data in `custom-data.sqlite`
   (`degenview-data-sqlite`, [custom data](../custom-data.md)), versioned by `user_version`.

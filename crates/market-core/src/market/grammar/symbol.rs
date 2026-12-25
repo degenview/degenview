@@ -122,7 +122,7 @@ mod tests {
                 let symbol = VenueSymbol::new(source, text);
                 // Its shares (any id that is not a pair) follow the New York session, the one
                 // market of a source whose others are cut on the UTC clock.
-                let grid = if source == DataSource::TwelveData {
+                let grid = if matches!(source, DataSource::TwelveData | DataSource::DxFeed) {
                     Grid::UsEquities
                 } else {
                     source.grid()
@@ -144,7 +144,7 @@ mod tests {
                         continue;
                     }
                     // Its share is on the session grid, not the listing's UTC one.
-                    if source == DataSource::TwelveData {
+                    if matches!(source, DataSource::TwelveData | DataSource::DxFeed) {
                         assert!(
                             symbol
                                 .plan(timeframe)

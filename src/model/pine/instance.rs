@@ -3,6 +3,7 @@
 //! `ChartScriptInstance`; the source is stored with the instance (as `PineAlertSubscription` does),
 //! so a restored chart needs no script store to run it.
 
+use crate::model::pine::script::SavedScript;
 use degenview_pine::compiler::program::InputValue;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -138,6 +139,19 @@ impl PineInstance {
             pane: PaneLayout::default(),
             ..self.clone()
         }
+    }
+
+    /// Takes the saved source and name of the script this instance came from, keeping the user's
+    /// inputs, style and layout. Returns whether anything changed; another script's save, never.
+    pub fn take_saved(&mut self, saved: &SavedScript) -> bool {
+        if self.script_id.as_deref() != Some(saved.id.as_str())
+            || (self.source.as_ref() == saved.source && self.name == saved.name)
+        {
+            return false;
+        }
+        self.source = saved.source.as_str().into();
+        self.name.clone_from(&saved.name);
+        true
     }
 
     /// The overrides in the engine's own type.

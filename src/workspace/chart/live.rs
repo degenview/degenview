@@ -119,21 +119,26 @@ impl ChartWorkspace {
     /// the source lists no market for.
     fn wanted_feeds(&self, listing: Listing) -> Vec<(Timeframe, Vec<VenueSymbol>)> {
         let source = listing.source;
-        let charts = self
-            .charts
-            .iter()
-            .filter(|chart| chart.is_market() && chart.source == source && !chart.is_unlisted())
-            .filter_map(|chart| {
-                let instrument = InstrumentId::new(source, chart.symbol.as_str());
-                (instrument.listing() == listing).then(|| {
-                    (
-                        chart.timeframe_in(self.shared_timeframe),
-                        instrument.venue_symbol(),
-                    )
-                })
-            });
+        let charts =
+            self.charts
+                .iter()
+                .filter(|chart| chart.is_market() && chart.source == source && !chart.is_unlisted())
+                .filter_map(|chart| {
+                    let instrument = InstrumentId::new(source, chart.symbol.as_str());
+                    (instrument.listing() == listing && source.streams_symbol(&instrument.symbol))
+                        .then(|| {
+                            (
+                                chart.timeframe_in(self.shared_timeframe),
+                                instrument.venue_symbol(),
+                            )
+                        })
+                });
         let mut wanted: Vec<(Timeframe, Vec<VenueSymbol>)> = Vec::new();
-        for (timeframe, symbol) in charts.chain(self.overlay_hub.streamed(listing)) {
+        let overlays = self
+            .overlay_hub
+            .streamed(listing)
+            .filter(|(_, symbol)| source.streams_symbol(symbol.as_str()));
+        for (timeframe, symbol) in charts.chain(overlays) {
             let Some(base) = listing.plan(timeframe).map(|plan| plan.base()) else {
                 continue;
             };
