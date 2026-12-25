@@ -11,6 +11,7 @@ use crate::host::alert::AlertHost;
 use crate::host::paper::PaperHost;
 use crate::host::portfolio::PortfolioHost;
 use crate::host::portfolio::card::PortfolioCardEnv;
+use crate::host::settings::viewport as settings_viewport;
 use crate::host::settings::{SettingsHost, SettingsHostAction};
 use crate::host::setup::{Outcome, SetupAssistant};
 use crate::host::snapshot::SnapshotHost;
@@ -36,14 +37,9 @@ use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::sync::{Arc, Mutex};
 
-/// The Settings window's viewport (the same id `sync_settings_viewport` opens it under).
 /// The viewport of the assistant's own window.
 pub(super) fn doji_viewport_id() -> egui::ViewportId {
     egui::ViewportId::from_hash_of("degenview-doji")
-}
-
-pub(super) fn settings_viewport_id() -> egui::ViewportId {
-    egui::ViewportId::from_hash_of("degenview-settings")
 }
 
 /// Brings an already-open Settings or Alerts window in front of the tab windows. Asking to open
@@ -516,12 +512,13 @@ impl DegenViewApp {
     }
 
     pub(super) fn sync_settings_viewport(&self, ctx: &egui::Context) {
-        if !self
+        let open = self
             .settings_host
             .lock()
             .map(|host| host.is_open())
-            .unwrap_or(false)
-        {
+            .unwrap_or(false);
+        settings_viewport::set_open(ctx, open);
+        if !open {
             return;
         }
         let host = Arc::clone(&self.settings_host);
@@ -542,13 +539,13 @@ impl DegenViewApp {
                 .with_inner_size(window::WINDOW_SIZE)
                 .with_min_inner_size(window::MIN_SIZE),
         );
-        ctx.show_viewport_deferred(settings_viewport_id(), builder, move |ui, _class| {
+        ctx.show_viewport_deferred(settings_viewport::id(), builder, move |ui, _class| {
             if ui.input(|input| input.viewport().close_requested()) {
                 if let Ok(mut host) = host.lock() {
                     host.set_open(false);
                 }
                 // The viewport id is reused when Settings opens again.
-                updates.close_review_in(settings_viewport_id());
+                updates.close_review_in(settings_viewport::id());
                 return;
             }
             // Read before the store is locked, and told of a switch after it is let go: the
@@ -761,7 +758,7 @@ impl DegenViewApp {
             let was_open = host.is_open();
             open(&mut host);
             if was_open {
-                raise_viewport(ctx, settings_viewport_id());
+                raise_viewport(ctx, settings_viewport::id());
             }
         }
     }

@@ -15,6 +15,7 @@
 //! comes back when it does.
 
 use crate::clock::now_ms;
+use crate::host::settings::viewport;
 use crate::i18n::tr;
 use crate::model::editor_theme::codec;
 use crate::model::editor_theme::{
@@ -217,6 +218,7 @@ impl Inner {
         );
         if let Some(ctx) = &self.ctx {
             ctx.request_repaint();
+            viewport::wake(ctx);
         }
     }
 
@@ -305,7 +307,7 @@ impl Inner {
                     });
                 let _ = reply_to.send((family, result));
                 if let Some(ctx) = ctx {
-                    ctx.request_repaint();
+                    viewport::wake(&ctx);
                 }
             });
         if let Err(error) = spawned {
@@ -707,7 +709,7 @@ impl EditorThemeHost {
     /// The answer is `None` when they cancel; [`Self::import`] takes the text.
     pub fn choose_file(&self) -> FileRead {
         let ctx = self.lock().ctx.clone();
-        work_queue::SNAPSHOTS.start(ctx.as_ref().map(Into::into), || {
+        work_queue::SNAPSHOTS.start(ctx.as_ref().map(viewport::notify), || {
             files::choose_and_read(codec::MAX_FILE_BYTES)
         })
     }
@@ -719,7 +721,7 @@ impl EditorThemeHost {
         let (stem, text) = self.export(source)?;
         let ctx = self.lock().ctx.clone();
         let name = stem.clone();
-        let job = work_queue::SNAPSHOTS.start(ctx.as_ref().map(Into::into), move || {
+        let job = work_queue::SNAPSHOTS.start(ctx.as_ref().map(viewport::notify), move || {
             files::save(&name, files::EDITOR_KIND, &text)
         });
         Ok((stem, job))

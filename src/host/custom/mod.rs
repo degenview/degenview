@@ -4,6 +4,7 @@
 mod detail;
 mod push;
 
+use crate::host::settings::viewport;
 use crate::i18n::{tr, tr_n};
 use crate::model::custom::{Asked, DatabaseForm, Draft, Form, Reuse, Secret, WebForm};
 use crate::service::custom::import::ImportError;
@@ -446,12 +447,12 @@ fn on_thread<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
 ) -> Result<Receiver<T>, String> {
     let (send, receive) = mpsc::channel();
-    let repaint = ctx.clone();
+    let done = viewport::notify(ctx);
     std::thread::Builder::new()
         .name(name.to_owned())
         .spawn(move || {
             let _ = send.send(work());
-            repaint.request_repaint();
+            done.notify();
         })
         .map_err(|error| error.to_string())?;
     Ok(receive)
