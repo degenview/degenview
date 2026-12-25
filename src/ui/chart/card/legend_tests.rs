@@ -312,6 +312,72 @@ fn the_chart_under_the_legend_sees_no_pointer() {
     }
 }
 
+/// Presses at `from`, drags to `to` and lets go there; what the chart reported with the pointer at
+/// `to` and the button still down.
+fn drag(harness: &mut Harness, from: Pos2, to: Pos2) -> ChartPointer {
+    harness.pointer = Some(from);
+    harness.frame();
+    harness.button = Some(true);
+    harness.frame();
+    for step in 1..=6 {
+        harness.pointer = Some(from + (to - from) * (step as f32 / 6.0));
+        harness.frame();
+    }
+    let held = harness.frame().1;
+    harness.button = Some(false);
+    harness.frame();
+    harness.frame();
+    held
+}
+
+#[test]
+fn a_drawing_dragged_over_the_legend_is_finished() {
+    let mut harness = with_ema();
+    let row = at(&mut harness, "EMA");
+    let plot = row + Vec2::new(200.0, 160.0);
+    harness.tool = crate::model::Tool::TrendLine;
+    // Let go on a row.
+    let held = drag(&mut harness, plot, row);
+    assert_eq!(harness.commands.len(), 1, "the line ends on the row");
+    assert!(!held.on_control, "the chart still has the pointer");
+    assert!(held.crosshair(1).is_some());
+
+    // Across a row and out again, which draws another.
+    harness.pointer = Some(plot);
+    harness.frame();
+    harness.button = Some(true);
+    harness.frame();
+    for at in [row, row + Vec2::new(120.0, 90.0)] {
+        harness.pointer = Some(at);
+        harness.frame();
+        harness.frame();
+    }
+    harness.button = Some(false);
+    harness.frame();
+    assert_eq!(harness.commands.len(), 2);
+
+    // Placed by clicks: the second one lands on the row, and the row does not answer it.
+    tap(&mut harness, plot);
+    harness.pointer = Some(row);
+    for _ in 0..3 {
+        assert!(!harness.frame().1.on_control);
+    }
+    harness.tap = true;
+    let clicked = harness.frame().1;
+    assert_eq!(
+        harness.commands.len(),
+        3,
+        "the line ends where it was clicked"
+    );
+    assert!(clicked.overlay_action.is_none());
+    harness.draw();
+
+    // A press on a row is the row's, wherever it is let go.
+    let held = drag(&mut harness, row, plot);
+    assert!(held.on_control);
+    assert_eq!(harness.commands.len(), 3, "nothing is drawn from a row");
+}
+
 #[test]
 fn the_chart_under_the_plot_buttons_sees_no_pointer() {
     let mut harness = with_ema();

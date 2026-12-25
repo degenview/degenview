@@ -361,6 +361,13 @@ struct Lanes {
     /// Deriv's older pages, which may sleep up to a minute on the small allowance for old
     /// history: no chart's newest candles wait behind them.
     deriv_older: WorkQueue,
+    /// The user's MetaTrader terminal answers one question at a time, and a first download keeps
+    /// it for seconds.
+    metatrader: WorkQueue,
+    /// The user's Trader Workstation or IB Gateway keeps one connection and spaces its history
+    /// requests, and a call waits as long as the program takes to answer or to be found: no chart
+    /// of another provider waits behind it.
+    ibkr: WorkQueue,
     /// Alpaca's requests go at once while its budget has room, so as many as the general workers.
     /// The only workers that wait for it: elsewhere its requests are counted and go.
     alpaca: WorkQueue,
@@ -368,6 +375,9 @@ struct Lanes {
     /// holds up no spot chart.
     binance: WorkQueue,
     binance_futures: WorkQueue,
+    /// Twelve Data's: a few credits a minute, so a request waits its turn on the plan's budget
+    /// here and holds no worker anything else needs.
+    twelvedata: WorkQueue,
     /// A formula's candles wait on whatever its markets' venues keep to, so they take none of the
     /// workers above and may wait for a budget.
     formula: WorkQueue,
@@ -388,9 +398,12 @@ impl Lanes {
             crypto_cap: WorkQueue::new(1),
             deriv: WorkQueue::new(1),
             deriv_older: WorkQueue::new(1),
+            metatrader: WorkQueue::set_aside(2),
+            ibkr: WorkQueue::set_aside(2),
             alpaca: WorkQueue::set_aside(4),
             binance: WorkQueue::set_aside(4),
             binance_futures: WorkQueue::set_aside(4),
+            twelvedata: WorkQueue::set_aside(2),
             formula: WorkQueue::set_aside(4),
             paced_formula: WorkQueue::set_aside(2),
         }
@@ -402,6 +415,12 @@ impl Lanes {
         if source == DataSource::Formula {
             return &self.formula;
         }
+        if source == DataSource::MetaTrader {
+            return &self.metatrader;
+        }
+        if source == DataSource::Ibkr {
+            return &self.ibkr;
+        }
         match crate::service::for_source(source).info().pace {
             Some(Pace::CoinGecko) => &self.coingecko,
             Some(Pace::GeckoTerminal) => &self.geckoterminal,
@@ -410,8 +429,11 @@ impl Lanes {
             Some(Pace::CryptoCap) => &self.crypto_cap,
             Some(Pace::Deriv | Pace::DerivHistory) => &self.deriv,
             Some(Pace::Alpaca { .. }) => &self.alpaca,
-            Some(Pace::Binance { futures: true, .. }) => &self.binance_futures,
+            Some(Pace::Binance { futures: true, .. } | Pace::BinanceOpenInterest) => {
+                &self.binance_futures
+            }
             Some(Pace::Binance { .. }) => &self.binance,
+            Some(Pace::TwelveData { .. }) => &self.twelvedata,
             None => &self.general,
         }
     }
@@ -437,8 +459,14 @@ impl Lanes {
 
     /// The workers that suit a search of `source`'s provider: its lane where its host spaces
     /// requests, otherwise the search workers (a search never waits for a budget of candles).
+    /// Twelve Data's first search downloads its lists, seven requests of a budget of a few a
+    /// minute, which only its own lane's workers wait for.
     fn of_search(&self, source: DataSource) -> &WorkQueue {
-        if crate::service::is_paced(source) {
+        if crate::service::is_paced(source)
+            || source == DataSource::TwelveData
+            || source == DataSource::MetaTrader
+            || source == DataSource::Ibkr
+        {
             self.of(source)
         } else {
             &self.searches
@@ -773,8 +801,13 @@ mod tests {
                 DataSource::DexScreener,
                 DataSource::Kraken,
                 DataSource::Tiingo,
+                DataSource::TwelveData,
                 DataSource::CryptoCap,
                 DataSource::Deriv,
+                // The terminal answers one question at a time.
+                DataSource::MetaTrader,
+                // So does the program, and a call waits for it to be started.
+                DataSource::Ibkr,
             ];
             let unlimited = !limited.contains(&source);
             assert_eq!(

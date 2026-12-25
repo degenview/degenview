@@ -58,12 +58,6 @@ use eframe::egui;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-fn open_system_settings(pane: &str) {
-    let _ = std::process::Command::new("/usr/bin/open")
-        .arg(format!("x-apple.systempreferences:{pane}"))
-        .spawn();
-}
-
 #[derive(Clone, Debug, PartialEq)]
 enum AppAction {
     /// An import added Pine scripts to the library.
@@ -93,6 +87,8 @@ enum AppAction {
     OpenTiingoSettings,
     /// Open Settings on the Bitpanda page.
     OpenBitpandaSettings,
+    /// Open Settings on the Twelve Data page.
+    OpenTwelveDataSettings,
     OpenBrokerSettings,
     /// Open Settings on the AI Assistant page.
     OpenAiSettings,
@@ -228,7 +224,14 @@ impl DegenViewApp {
                 .unwrap_or(false),
         );
         crate::service::archive::launch();
+        if let Ok(store) = store.lock() {
+            crate::service::ibkr::load(&store);
+        }
         background::adopt_script_favorites(&store);
+        // Before the tabs are restored: their charts take the scripts as the library has them.
+        if let Some(mut scripts) = crate::store::scripts::ScriptStore::default_location() {
+            let _ = scripts.all_scripts();
+        }
         native_bridge::install(&creation.egui_ctx);
         if crate::ui::window::chrome::rounded_corners()
             && let Some(render_state) = creation.wgpu_render_state.as_ref()
@@ -242,6 +245,13 @@ impl DegenViewApp {
         let quote_coordinator = WatchlistQuoteCoordinator::new(
             quote_book.clone(),
             Arc::new(move || repaint_ctx.request_repaint()),
+        );
+        crate::ui::chart::symbol_picker::install_quotes(
+            &creation.egui_ctx,
+            crate::service::watchlist_quotes::QuoteAccess {
+                book: quote_book.clone(),
+                coordinator: quote_coordinator.clone(),
+            },
         );
         let fx_rates = Arc::new(FxRateService::live(
             crate::service::cache::disk::global().directory(crate::service::cache::disk::Kind::Fx),
@@ -545,6 +555,8 @@ impl eframe::App for DegenViewApp {
             self.tabs.repaint_windows(ctx);
         }
         self.tick_sync(ctx);
+        // After MCP and sync, whose saves it carries in this same frame.
+        self.tick_saved_scripts(ctx);
         self.tick_themes();
         // Drawings shared between charts change from any tab, window or Mac.
         self.tabs

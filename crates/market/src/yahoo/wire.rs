@@ -33,7 +33,7 @@ pub(super) fn is_charted(
 ) -> bool {
     if index::find(symbol).is_some() {
         kind == Some("INDEX") && currency == Some("USD")
-    } else if let Some(contract) = contract::find(symbol) {
+    } else if let Some(contract) = contract::find(DataSource::Yahoo, symbol) {
         contract.is_described_by(kind, currency)
     } else if option::parse(symbol).is_some() {
         kind == Some("OPTION") && currency == Some("USD")
@@ -103,14 +103,18 @@ pub(super) fn path_segment(symbol: &str) -> String {
 /// A price of `symbol` as Yahoo means it. Its numbers are single-precision (`351.114990234375`
 /// for 351.115), so each is rounded to the places the market is quoted in: an index's two
 /// (`7406.41015625` is 7406.41), else four, as no stock is quoted finer than a hundredth of a cent.
-/// A Treasury's is first put on its step ([`Contract::on_step`]), so that its quote, which Yahoo
-/// cuts short, reads as its candles do.
+/// A Treasury's is put on its step ([`Contract::on_step`]) and left there: its quote, which Yahoo
+/// cuts short, then reads as its candles do, and both are prices an order on that step can meet.
+/// Five places would not hold a step of 1/64 or finer.
 ///
 /// [`Contract::on_step`]: degenview_market_core::market::contract::Contract::on_step
 pub(super) fn price(symbol: &str, value: f64) -> f64 {
-    let value = DataSource::Yahoo
+    if let Some(contract) = DataSource::Yahoo
         .contract(symbol)
-        .map_or(value, |contract| contract.on_step(value));
+        .filter(|contract| contract.steps_per_point.is_some())
+    {
+        return contract.on_step(value);
+    }
     let places = DataSource::Yahoo.quoted_decimals(symbol).unwrap_or(4);
     let scale = 10f64.powi(i32::from(places));
     (value * scale).round() / scale
@@ -218,7 +222,25 @@ mod tests {
     fn a_treasurys_quote_and_candle_read_alike() {
         assert_eq!(price("ZN=F", 105.859), price("ZN=F", 105.859_375));
         assert_eq!(price("ZT=F", 101.80078), price("ZT=F", 101.800_781_25));
-        assert_eq!(price("ZN=F", 105.859), 105.85938);
+        assert_eq!(price("ZN=F", 105.859), 105.859_375);
+    }
+
+    /// Orders and alerts are placed on the exchange's step, so a price off it by a rounding would
+    /// pass a level without meeting it.
+    #[test]
+    fn a_treasurys_price_is_exactly_on_its_step() {
+        for contract in &contract::CONTRACTS {
+            let Some(steps) = contract.steps_per_point else {
+                continue;
+            };
+            for step in 0..steps {
+                let traded = 112.0 + f64::from(step) / f64::from(steps);
+                let cut = (traded * 1e3).round() / 1e3;
+                for sent in [traded, cut] {
+                    assert_eq!(price(contract.symbol, sent), traded, "{}", contract.symbol);
+                }
+            }
+        }
     }
 
     #[test]

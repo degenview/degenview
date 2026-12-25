@@ -590,8 +590,9 @@ fn status(result: &SearchResult, quote: Option<&WatchlistQuote>) -> Option<(&'st
             hours,
             MarketHours::ExchangeDays | MarketHours::SaudiDays | MarketHours::ColombianDays
         )
-        // biquote publishes no hours and shuts some of its tokens too: only its quote says.
-        || source == DataSource::Biquote
+        // biquote publishes no hours and shuts some of its tokens too, and neither does a
+        // broker's terminal: only its quote says.
+        || matches!(source, DataSource::Biquote | DataSource::MetaTrader | DataSource::DxFeed)
         // Vietnam's and Russia's exchanges keep hours of their own: the quote says whether they
         // are on.
         || matches!(source, DataSource::Vci | DataSource::Moex)
@@ -609,7 +610,10 @@ fn status(result: &SearchResult, quote: Option<&WatchlistQuote>) -> Option<(&'st
     }
     // Forex, the CFDs on it and the synthetic baskets of currencies rest over the weekend.
     Some(
-        if source.is_forex() || source.is_shutting_synthetic(symbol) {
+        if source.is_forex()
+            || source.is_shutting_synthetic(symbol)
+            || source.is_shutting_twelvedata_market(symbol)
+        {
             (tr!("Open 24/5"), true)
         } else {
             (tr!("Open 24/7"), true)

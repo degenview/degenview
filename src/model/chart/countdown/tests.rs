@@ -313,6 +313,7 @@ fn only_sources_with_utc_candles_count_down() {
             DataSource::Bybit,
             DataSource::Bitget,
             DataSource::KuCoin,
+            DataSource::BingX,
             DataSource::Gate,
             DataSource::Mexc,
             DataSource::Bitvavo,
@@ -322,7 +323,10 @@ fn only_sources_with_utc_candles_count_down() {
             DataSource::Hyperliquid,
             DataSource::DexScreener,
             DataSource::Oanda,
+            DataSource::TwelveData,
+            DataSource::DxFeed,
             DataSource::Biquote,
+            DataSource::MetaTrader,
             DataSource::Deriv,
         ]
     );
@@ -347,6 +351,8 @@ fn biquote_publishes_no_hours_so_it_counts_down_only_while_said_open() {
         !counts(DataSource::Biquote, false),
         "the market may be shut"
     );
+    // dxFeed's indices sit on the UTC clock, so nothing but its quote says they are shut.
+    assert!(!counts(DataSource::DxFeed, false));
     assert!(
         counts(DataSource::Binance, false),
         "a market that never shuts is not asked"

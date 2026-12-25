@@ -345,16 +345,16 @@ impl Session {
             "hlcc4" => Some(RuntimeValue::Float(
                 (bar.high + bar.low + 2.0 * bar.close) / 4.0,
             )),
-            "time" => Some(RuntimeValue::Int(bar.open_time)),
+            "time" => Some(RuntimeValue::Int(context.time)),
             "time_close" => Some(RuntimeValue::Int(self.bar_end(bar))),
             "bar_index" => Some(RuntimeValue::Int(self.working.bar_index)),
             "last_bar_index" => Some(RuntimeValue::Int(self.last_bar_index)),
             "last_bar_time" => self
                 .last_bar_time
-                .map(RuntimeValue::Int)
+                .map(|open| RuntimeValue::Int(self.chart_opens(open)))
                 .or(Some(RuntimeValue::Na)),
             "year" | "month" | "dayofmonth" | "hour" | "minute" | "second" | "dayofweek"
-            | "weekofyear" => Some(crate::time::part(name, bar.open_time, 0)),
+            | "weekofyear" => Some(crate::time::part(name, context.time, 0)),
             _ => {
                 if let Some(value) = builtins::strategy_value(name, &self.working.broker, bar.close)
                 {
@@ -367,9 +367,11 @@ impl Session {
                         bar: &context.bar,
                         symbol: &self.symbol,
                         bar_seconds: self.bar_seconds,
-                        visible_range: self.visible_range,
-                        first_bar_time: self.first_bar_time,
-                        last_bar_time: self.last_bar_time,
+                        visible_range: self
+                            .visible_range
+                            .map(|(left, right)| (self.chart_opens(left), self.chart_opens(right))),
+                        first_bar_time: self.first_bar_time.map(|open| self.chart_opens(open)),
+                        last_bar_time: self.last_bar_time.map(|open| self.chart_opens(open)),
                         theme: self.theme,
                         chart_bar_seconds: self.chart_bar_seconds.unwrap_or(self.bar_seconds),
                         alert_mode: self.alert_mode,
@@ -385,16 +387,18 @@ impl Session {
     fn symbol_value(&self, name: &str) -> Option<RuntimeValue> {
         match name {
             "syminfo.mintick" => Some(RuntimeValue::Float(self.mintick)),
+            "syminfo.mincontract" => Some(
+                self.symbol
+                    .min_contract
+                    .map_or(RuntimeValue::Na, RuntimeValue::Float),
+            ),
             // The currency the results are in: the strategy's own, else the symbol's.
             "strategy.account_currency" => Some(RuntimeValue::String(
                 self.working
                     .broker
                     .settings
-                    .currency
-                    .as_deref()
-                    .map(|code| code.strip_prefix("currency.").unwrap_or(code))
-                    .filter(|code| !code.is_empty() && *code != "NONE")
-                    .map_or_else(|| self.symbol.currency.clone(), str::to_owned),
+                    .account_currency(&self.symbol.currency)
+                    .to_owned(),
             )),
             "syminfo.minmove" | "syminfo.pricescale" => Some(
                 price_scale(self.mintick)
@@ -411,7 +415,7 @@ impl Session {
             "syminfo.tickerid" => Some(RuntimeValue::String(self.symbol.ticker_id.clone())),
             "syminfo.currency" => Some(RuntimeValue::String(self.symbol.currency.clone())),
             "syminfo.root" => Some(RuntimeValue::String(self.symbol.ticker.clone())),
-            "syminfo.pointvalue" => Some(RuntimeValue::Float(1.0)),
+            "syminfo.pointvalue" => Some(RuntimeValue::Float(self.symbol.point_value)),
             "syminfo.type" => Some(RuntimeValue::String(self.symbol.kind.clone())),
             "syminfo.basecurrency" => self
                 .symbol

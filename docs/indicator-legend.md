@@ -51,7 +51,9 @@ TradingView. Rows replaced the header's indicator chips
   logs, Hide/Show, Remove, Object tree, Settings….
 - Rows take the pointer from the plot (no pan, no drawing, the crosshair stays where it was); the
   wheel still zooms. They answer nothing while a point or a bar is being picked, during Select
-  portion, or during a drag begun on the plot.
+  portion, during a drag begun on the plot, or while a drawing or a measurement waits for its next
+  point: that point can be placed on a row. A press belongs to what it was made on until it is let go
+  (`PressClaim`).
 - Rows that do not fit their pane are left out. A pane folded to its title strip keeps one compact
   row, with its values, as TradingView does; so does every other pane while the legend is folded.
 

@@ -14,6 +14,8 @@ use crate::ui::replay::overlay::PickTag;
 use crate::ui::{kit, theme};
 
 pub(super) struct LiveOverlays<'a> {
+    /// A drawing or a measurement is being placed.
+    pub placing: bool,
     pub ui: &'a mut egui::Ui,
     pub response: &'a Response,
     pub card: &'a ChartCard,
@@ -62,7 +64,27 @@ impl Overlays for LiveOverlays<'_> {
             .card
             .pointer_is_held(layout.main_visible, self.replay.selecting);
         let taken = self.replay.selecting || held;
-        if layout.main_visible && !taken && !self.card.picking_point(drawing.tool, taken) {
+        if layout.main_visible
+            && !taken
+            && !self.card.picking_point(drawing.tool, taken)
+            && layer.overlay_pane(drawing).is_none()
+        {
+            layer.overlay(self.ui, projection, drawing);
+        }
+    }
+
+    fn pane_overlay(
+        &mut self,
+        layer: &mut DrawingLayer,
+        projection: &Projection,
+        drawing: &mut DrawingFrame,
+    ) {
+        let held = self.card.pointer_is_held(true, self.replay.selecting);
+        let taken = self.replay.selecting || held;
+        if !taken
+            && !self.card.picking_point(drawing.tool, taken)
+            && layer.overlay_pane(drawing) == projection.pane
+        {
             layer.overlay(self.ui, projection, drawing);
         }
     }
@@ -146,8 +168,10 @@ impl Overlays for LiveOverlays<'_> {
     }
 
     fn legend(&mut self, painter: &egui::Painter, plan: &legend_ui::Plan, look: legend_ui::Look) {
-        // A click that means something else, or a drag begun on the plot, passes the rows by.
+        // A click that means something else, a drag begun on the plot, or a drawing that waits for
+        // its next point passes the rows by.
         let interactive = !self.replay.selecting
+            && !self.placing
             && !self.card.snapshot_select
             && self.card.setup.pick.is_none()
             && !self.response.dragged();
@@ -204,32 +228,50 @@ impl Overlays for LiveOverlays<'_> {
         written: Written,
     ) {
         let (plot, scale) = (layout.plot, &view.scale);
-        let alerts = lines::show(
-            self.ui,
-            plot,
-            scale,
-            &self.card.alert_lines,
-            self.card.price_format(),
-            self.card.alert_market,
-            &self.card.alert_open,
-        );
-        if alerts.menu.is_some() {
-            self.alert_menu = alerts.menu;
+        // While a drawing waits for its next point, the lines and their tags only show: a click
+        // on one is the drawing's, not a cancel or a delete.
+        if self.placing {
+            let painter = self.ui.painter().with_clip_rect(plot);
+            let text = self.ui.visuals().text_color();
+            lines::paint(
+                &painter,
+                plot,
+                scale,
+                &self.card.alert_lines,
+                self.card.price_format(),
+                &self.card.alert_open,
+            );
+            let below = self.card.below_header(plot);
+            let painter = self.ui.painter().with_clip_rect(below);
+            self.card.paper.paint_markers(&painter, below, scale, text);
+            self.card.live.paint_markers(&painter, below, scale, text);
+        } else {
+            let alerts = lines::show(
+                self.ui,
+                plot,
+                scale,
+                &self.card.alert_lines,
+                self.card.price_format(),
+                self.card.alert_market,
+                &self.card.alert_open,
+            );
+            if alerts.menu.is_some() {
+                self.alert_menu = alerts.menu;
+            }
+            self.alert_moves.extend(alerts.moves);
+            self.alert_toggled.extend(alerts.toggled);
+            self.alert_deleted.extend(alerts.deleted);
+            self.paper = self
+                .card
+                .paper
+                .show_markers(self.ui, self.card.below_header(plot), scale);
+            self.live = self
+                .card
+                .live
+                .show_markers(self.ui, self.card.below_header(plot), scale);
         }
-        self.alert_moves.extend(alerts.moves);
-        self.alert_toggled.extend(alerts.toggled);
-        self.alert_deleted.extend(alerts.deleted);
-        self.paper = self
-            .card
-            .paper
-            .show_markers(self.ui, self.card.below_header(plot), scale);
-        self.live = self
-            .card
-            .live
-            .show_markers(self.ui, self.card.below_header(plot), scale);
-        // The foot of the lowest pane, as the DegenView mark's: above the event markers when it
-        // is the price chart's.
-        let foot = layout.foot(events::strip_height(markers));
+        // The foot of the lowest pane, as the DegenView mark's. Event markers never lift it.
+        let foot = layout.foot(0.0);
         // What the frame wrote in the plot's corners: the scripts' tables and the DegenView mark,
         // which the navigation group keeps clear of.
         let taken: Vec<Rect> = written
@@ -271,6 +313,7 @@ impl Overlays for LiveOverlays<'_> {
                 self.ui,
                 self.chart_id,
                 plot,
+                &self.controls,
                 markers,
                 &self.card.known_events(data.symbol, &releases),
                 &release_popover::Known {
@@ -291,6 +334,7 @@ impl Overlays for LiveOverlays<'_> {
             self.card.below_header(plot),
             view,
             overlays,
+            !self.placing,
         );
         self.overlay_action = card.action;
         self.on_overlay_card = card.on_card;

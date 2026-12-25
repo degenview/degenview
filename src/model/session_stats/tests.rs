@@ -543,6 +543,18 @@ fn a_yahoo_future_or_currency_pair_keeps_trading_days_where_its_stocks_keep_the_
         MarketHours::for_market(DataSource::Binance, "GC=F"),
         MarketHours::Continuous
     );
+    // Twelve Data's shares keep the US session, its pairs and coins the UTC days.
+    for (symbol, hours) in [
+        ("AAPL", MarketHours::UsStock),
+        ("EUR/USD", MarketHours::Continuous),
+        ("BTC/USD", MarketHours::Continuous),
+    ] {
+        assert_eq!(
+            MarketHours::for_market(DataSource::TwelveData, symbol),
+            hours,
+            "{symbol}"
+        );
+    }
 }
 
 /// New York is on EST: the trading day opens Sunday 29 November at 22:00 UTC and is Monday's.
@@ -578,6 +590,12 @@ fn alpaca_is_a_us_stock_and_crypto_is_continuous() {
     use degenview_market_core::DataSource;
     assert_eq!(
         MarketHours::for_source(DataSource::Alpaca),
+        MarketHours::UsStock
+    );
+    // A share of Interactive Brokers trades in the same session: the picker says "Open 24/7" of a
+    // market that is `Continuous`.
+    assert_eq!(
+        MarketHours::for_market(DataSource::Ibkr, "BRK.B"),
         MarketHours::UsStock
     );
     assert_eq!(

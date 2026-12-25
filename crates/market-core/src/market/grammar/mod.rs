@@ -22,13 +22,16 @@ mod custom;
 mod dashed;
 mod deriv;
 mod dexscreener;
+pub mod dxfeed;
 mod formula;
 mod gate;
 mod hyperliquid;
+mod ibkr;
 mod joined;
 pub mod kalshi;
 mod kraken;
 mod kucoin;
+mod metatrader;
 mod mexc;
 mod moex;
 mod oanda;
@@ -42,6 +45,7 @@ pub mod symbol;
 #[cfg(test)]
 mod tests;
 mod tiingo;
+pub mod twelvedata;
 pub mod vci;
 mod yahoo;
 
@@ -85,7 +89,7 @@ pub trait SymbolGrammar: Sync {
     }
 
     /// Which of the venue's markets the market named by `id` is, an id as [`Self::id`] writes it:
-    /// the one reading of a market, whatever it was typed as. Binance, Bybit, Bitget and Hyperliquid list perpetuals.
+    /// the one reading of a market, whatever it was typed as. Binance, Bybit, Bitget, BingX and Hyperliquid list perpetuals.
     fn market(&self, _id: &str) -> Market {
         Market::Spot
     }
@@ -156,8 +160,14 @@ pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
     match source {
         DataSource::Alpaca => &alpaca::Grammar,
         DataSource::Biquote => &biquote::Grammar,
-        DataSource::Binance | DataSource::Bybit => &perpetual::Grammar { requoted: true },
-        DataSource::Bitget => &perpetual::Grammar { requoted: false },
+        DataSource::Binance | DataSource::Bybit => &perpetual::Grammar {
+            requoted: true,
+            open_interest: true,
+        },
+        DataSource::Bitget | DataSource::BingX => &perpetual::Grammar {
+            requoted: false,
+            open_interest: false,
+        },
         DataSource::Bitvavo => &bitvavo::Grammar,
         DataSource::Bitstamp => &bitstamp::Grammar,
         DataSource::CoinGecko => &coingecko::Grammar,
@@ -166,15 +176,18 @@ pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
         DataSource::Coinbase => &coinbase::Grammar,
         DataSource::Custom => &custom::Grammar,
         DataSource::Deriv => &deriv::Grammar,
+        DataSource::DxFeed => &dxfeed::Grammar,
         DataSource::DexScreener => &dexscreener::Grammar,
         DataSource::Formula => &formula::Grammar,
         DataSource::Gate => &gate::Grammar,
         DataSource::Hyperliquid => &hyperliquid::Grammar,
+        DataSource::Ibkr => &ibkr::Grammar,
         DataSource::Kalshi => &kalshi::Grammar,
         DataSource::Kraken => &kraken::Grammar,
         DataSource::KuCoin => &kucoin::Grammar,
         DataSource::Bitpanda => &bitpanda::Grammar,
         DataSource::Robinhood => &robinhood::Grammar,
+        DataSource::MetaTrader => &metatrader::Grammar,
         DataSource::Mexc => &mexc::Grammar,
         DataSource::Moex => &moex::Grammar,
         DataSource::Oanda => &oanda::Grammar,
@@ -182,6 +195,7 @@ pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
         DataSource::Okx => &okx::Grammar,
         DataSource::Polymarket => &polymarket::Grammar,
         DataSource::Tiingo => &tiingo::Grammar,
+        DataSource::TwelveData => &twelvedata::Grammar,
         DataSource::Vci => &vci::Grammar,
     }
 }

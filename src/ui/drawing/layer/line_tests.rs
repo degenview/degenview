@@ -38,10 +38,12 @@ pub(super) fn scale(logarithmic: bool) -> PriceScale {
 
 pub(super) fn projection<'a>(data: &'a [Kline], scale: &'a PriceScale) -> Projection<'a> {
     Projection {
+        pane: None,
         plot: PLOT,
         header_bottom: scale.top,
         pixels_per_point: 2.0,
         format: PriceFormat::AUTO,
+        point_value: 1.0,
         scale,
         times: TimeIndex::new(data, None),
         market: data,

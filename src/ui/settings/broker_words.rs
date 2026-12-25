@@ -10,7 +10,7 @@
 use crate::i18n::tr;
 use degenview_brokers::{CredentialField, Descriptor, FieldChoice};
 use degenview_brokers::{
-    alpaca, binance, bitpanda, bitvavo, bybit, coinbase, kraken, okx, robinhood,
+    alpaca, binance, bingx, bitget, bitpanda, bitvavo, bybit, coinbase, kraken, okx, robinhood,
 };
 
 /// How to create a credential, one entry per step.
@@ -40,6 +40,59 @@ pub fn setup_steps(descriptor: &Descriptor) -> Vec<String> {
                 "Under IP access restrictions, restrict the key to this computer's public IP address. Binance then refuses the key anywhere else."
             ),
             tr!("Copy the API key and the secret key (shown once) into the fields below."),
+        ]
+    } else if descriptor.id == bingx::ID {
+        vec![
+            tr!(
+                "Sign in to bingx.com and open the API management page of your account (Account > API management)."
+            ),
+            tr!(
+                "Create a new API key. BingX makes a new key read-only: it can read balances and orders and nothing else."
+            ),
+            tr!(
+                "To place orders from DegenView, also enable spot trading for the key. Leave futures trading off: DegenView trades spot only."
+            ),
+            tr!(
+                "Do not enable withdrawals, universal (account-to-account) transfers or internal transfers. DegenView never moves funds and does not need them."
+            ),
+            tr!(
+                "Restrict the key to this computer's public IP address. BingX then refuses the key from anywhere else."
+            ),
+            tr!("Copy the API key and the secret key (shown once) into the fields below."),
+        ]
+    } else if descriptor.id == bitget::ID {
+        vec![
+            tr!(
+                "Your Bitget account must be a Unified Trading Account. A Classic account can be upgraded on bitget.com."
+            ),
+            tr!(
+                "Sign in to bitget.com and open API key management. Create a system-generated API key and choose a passphrase."
+            ),
+            tr!(
+                "Give the key read-only access to Unified account management and Unified account trade. To place orders from DegenView, make Unified account trade read and write."
+            ),
+            tr!(
+                "Do not enable withdrawals or transfers. DegenView never moves funds and does not need them."
+            ),
+            tr!(
+                "Bind the key to this computer's public IP address. Bitget then refuses the key from anywhere else."
+            ),
+            tr!(
+                "Copy the API key, the secret key (shown once) and your passphrase into the fields below."
+            ),
+        ]
+    } else if descriptor.id == bitget::DEMO_ID {
+        vec![
+            tr!("Sign in to bitget.com and switch to demo trading."),
+            tr!(
+                "While in demo trading, open API key management and create a Demo API key with a passphrase. A demo key works only for demo trading; a live key is refused here."
+            ),
+            tr!(
+                "Give the key read access to Unified account management, and read and write access to Unified account trade."
+            ),
+            tr!(
+                "Copy the API key, the secret key (shown once) and your passphrase into the fields below."
+            ),
         ]
     } else if descriptor.id == bybit::ID {
         vec![
@@ -190,6 +243,16 @@ pub fn permission_note(descriptor: &Descriptor) -> &'static str {
         tr!(
             "Reading lets DegenView read balances and orders. Spot & Margin Trading lets it place and cancel spot orders. Withdrawals and transfers are never needed."
         )
+    } else if descriptor.id == bingx::ID {
+        tr!(
+            "Read-only lets DegenView read balances and orders. Enabling spot trading lets it place and cancel spot orders. Withdrawal and transfer permissions are never needed."
+        )
+    } else if descriptor.id == bitget::ID {
+        tr!(
+            "Read-only lets DegenView read balances and orders. Read and write trading lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
+        )
+    } else if descriptor.id == bitget::DEMO_ID {
+        tr!("Demo keys read and trade the demo account only. No real money is involved.")
     } else if descriptor.id == bybit::ID {
         tr!(
             "Read-Only lets DegenView read balances and orders. Read-Write with Spot Trade lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
@@ -240,6 +303,21 @@ pub fn field_label(descriptor: &Descriptor, field: &CredentialField) -> &'static
         match field.key {
             binance::FIELD_API_KEY => return tr!("API key"),
             binance::FIELD_SECRET_KEY => return tr!("Secret key"),
+            _ => {}
+        }
+    }
+    if descriptor.id == bingx::ID {
+        match field.key {
+            bingx::FIELD_API_KEY => return tr!("API key"),
+            bingx::FIELD_SECRET_KEY => return tr!("Secret key"),
+            _ => {}
+        }
+    }
+    if descriptor.id == bitget::ID || descriptor.id == bitget::DEMO_ID {
+        match field.key {
+            bitget::FIELD_API_KEY => return tr!("API key"),
+            bitget::FIELD_SECRET_KEY => return tr!("Secret key"),
+            bitget::FIELD_PASSPHRASE => return tr!("Passphrase"),
             _ => {}
         }
     }
@@ -304,6 +382,25 @@ pub fn field_hint(descriptor: &Descriptor, field: &CredentialField) -> &'static 
         match field.key {
             binance::FIELD_API_KEY => return tr!("64 letters and digits"),
             binance::FIELD_SECRET_KEY => return tr!("Shown once, when the key is created"),
+            _ => {}
+        }
+    }
+    if descriptor.id == bingx::ID {
+        match field.key {
+            bingx::FIELD_API_KEY => {
+                return tr!("Shown on the API management page of your account");
+            }
+            bingx::FIELD_SECRET_KEY => return tr!("Shown once, when the key is created"),
+            _ => {}
+        }
+    }
+    if descriptor.id == bitget::ID || descriptor.id == bitget::DEMO_ID {
+        match field.key {
+            bitget::FIELD_API_KEY => {
+                return tr!("Shown on the API key management page of your account");
+            }
+            bitget::FIELD_SECRET_KEY => return tr!("Shown once, when the key is created"),
+            bitget::FIELD_PASSPHRASE => return tr!("The one you chose when creating the key"),
             _ => {}
         }
     }
@@ -399,7 +496,7 @@ mod tests {
     use crate::i18n::{Locale, with_locale};
     use degenview_brokers::FieldKind;
 
-    fn known() -> [&'static Descriptor; 11] {
+    fn known() -> [&'static Descriptor; 14] {
         [
             &coinbase::DESCRIPTOR,
             &bitpanda::DESCRIPTOR,
@@ -412,6 +509,9 @@ mod tests {
             &bitvavo::DESCRIPTOR,
             &robinhood::DESCRIPTOR,
             &bybit::DESCRIPTOR,
+            &bingx::DESCRIPTOR,
+            &bitget::DESCRIPTOR,
+            &bitget::DEMO_DESCRIPTOR,
         ]
     }
 

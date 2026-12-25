@@ -1,6 +1,6 @@
 use crate::exchange::Market;
-use crate::market::grammar;
-use crate::{DataSource, Listing, VenueSymbol};
+use crate::market::{custom, grammar};
+use crate::{DataSource, Listing, Timeframe, VenueSymbol};
 use serde::{Deserialize, Serialize};
 
 /// A market on one provider. Equality and identity are source-qualified: a
@@ -62,10 +62,28 @@ impl InstrumentId {
         Listing::new(self.source, self.market())
     }
 
+    /// Whether the market has candles of `timeframe`, as far as is known before asking its venue.
+    pub fn serves(&self, timeframe: Timeframe) -> bool {
+        // Open interest has fewer lengths than its perpetual's candles.
+        if self.source.open_interest_of(&self.symbol).is_some() {
+            return self.venue_symbol().plan(timeframe).is_some();
+        }
+        match self.source {
+            DataSource::Custom => {
+                custom::find(&self.symbol).is_none_or(|market| market.serves(timeframe))
+            }
+            _ => self.listing().serves(timeframe),
+        }
+    }
+
     /// The short name of this market, given `asset`, the name of what it trades: `BTC`, or
     /// `BTC.P` for a perpetual, which is not to be read as the asset's spot market.
     pub fn short_name(&self, asset: &str) -> String {
-        grammar::of(self.source).short_name(asset, self.market())
+        let mut name = grammar::of(self.source).short_name(asset, self.market());
+        if self.source.open_interest_of(&self.symbol).is_some() {
+            name.push_str(grammar::perpetual::OPEN_INTEREST_SUFFIX);
+        }
+        name
     }
 
     /// The market's id: the one spelling the app stores and compares, which a provider's answers

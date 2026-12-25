@@ -40,6 +40,7 @@ impl ChartWorkspace {
             let timeframe = chart.timeframe_in(shared);
             chart.publish_series(timeframe, now);
         }
+        self.publish_chart_prices();
     }
 
     fn update_live_feeds(&mut self, ctx: &egui::Context) {
@@ -118,21 +119,26 @@ impl ChartWorkspace {
     /// the source lists no market for.
     fn wanted_feeds(&self, listing: Listing) -> Vec<(Timeframe, Vec<VenueSymbol>)> {
         let source = listing.source;
-        let charts = self
-            .charts
-            .iter()
-            .filter(|chart| chart.is_market() && chart.source == source && !chart.is_unlisted())
-            .filter_map(|chart| {
-                let instrument = InstrumentId::new(source, chart.symbol.as_str());
-                (instrument.listing() == listing).then(|| {
-                    (
-                        chart.timeframe_in(self.shared_timeframe),
-                        instrument.venue_symbol(),
-                    )
-                })
-            });
+        let charts =
+            self.charts
+                .iter()
+                .filter(|chart| chart.is_market() && chart.source == source && !chart.is_unlisted())
+                .filter_map(|chart| {
+                    let instrument = InstrumentId::new(source, chart.symbol.as_str());
+                    (instrument.listing() == listing && source.streams_symbol(&instrument.symbol))
+                        .then(|| {
+                            (
+                                chart.timeframe_in(self.shared_timeframe),
+                                instrument.venue_symbol(),
+                            )
+                        })
+                });
         let mut wanted: Vec<(Timeframe, Vec<VenueSymbol>)> = Vec::new();
-        for (timeframe, symbol) in charts.chain(self.overlay_hub.streamed(listing)) {
+        let overlays = self
+            .overlay_hub
+            .streamed(listing)
+            .filter(|(_, symbol)| source.streams_symbol(symbol.as_str()));
+        for (timeframe, symbol) in charts.chain(overlays) {
             let Some(base) = listing.plan(timeframe).map(|plan| plan.base()) else {
                 continue;
             };
@@ -363,6 +369,9 @@ mod tests {
                 candles: vec![candle(0, 5.0)],
                 bars: Vec::new(),
                 series: Vec::new(),
+                opening: None,
+                borrowed: false,
+                provided_ms: crate::clock::now_ms(),
             }))
             .expect("send");
         chart.inbox = Some(receiver);
@@ -771,6 +780,9 @@ mod tests {
                 candles: vec![fetched],
                 bars: Vec::new(),
                 series: Vec::new(),
+                opening: None,
+                borrowed: false,
+                provided_ms: crate::clock::now_ms(),
             }))
             .unwrap();
         chart.inbox = Some(receiver);
@@ -834,6 +846,9 @@ mod tests {
                 }],
                 bars,
                 series: Vec::new(),
+                opening: None,
+                borrowed: false,
+                provided_ms: crate::clock::now_ms(),
             }))
             .unwrap();
         chart.inbox = Some(receiver);

@@ -155,6 +155,7 @@ pub enum McpSource {
     Bybit,
     Bitget,
     Kucoin,
+    Bingx,
     Gateio,
     Mexc,
     Bitvavo,
@@ -166,9 +167,15 @@ pub enum McpSource {
     Dexscreener,
     Alpaca,
     Yahoo,
+    /// Shares from the user's Trader Workstation or IB Gateway. Not searched unless named: it
+    /// answers only while that program runs.
+    Ibkr,
     Oanda,
     Tiingo,
+    TwelveData,
+    Dxfeed,
     Biquote,
+    Metatrader,
     Deriv,
     Vci,
     Moex,
@@ -188,6 +195,7 @@ impl McpSource {
             Self::Bybit => DataSource::Bybit,
             Self::Bitget => DataSource::Bitget,
             Self::Kucoin => DataSource::KuCoin,
+            Self::Bingx => DataSource::BingX,
             Self::Gateio => DataSource::Gate,
             Self::Mexc => DataSource::Mexc,
             Self::Bitvavo => DataSource::Bitvavo,
@@ -199,9 +207,13 @@ impl McpSource {
             Self::Dexscreener => DataSource::DexScreener,
             Self::Alpaca => DataSource::Alpaca,
             Self::Yahoo => DataSource::Yahoo,
+            Self::Ibkr => DataSource::Ibkr,
             Self::Oanda => DataSource::Oanda,
             Self::Tiingo => DataSource::Tiingo,
+            Self::TwelveData => DataSource::TwelveData,
+            Self::Dxfeed => DataSource::DxFeed,
             Self::Biquote => DataSource::Biquote,
+            Self::Metatrader => DataSource::MetaTrader,
             Self::Deriv => DataSource::Deriv,
             Self::Vci => DataSource::Vci,
             Self::Moex => DataSource::Moex,
@@ -551,6 +563,13 @@ pub(super) fn unless_abandoned<T: Send + 'static>(
 /// server's thread: the first answer reads the Keychain.
 pub(super) async fn tiingo_configured() -> bool {
     tokio::task::spawn_blocking(crate::service::keychain::api_keys::tiingo_configured)
+        .await
+        .unwrap_or(false)
+}
+
+/// [`api_keys::twelvedata_configured`](crate::service::keychain::api_keys::twelvedata_configured), likewise.
+pub(super) async fn twelvedata_configured() -> bool {
+    tokio::task::spawn_blocking(crate::service::keychain::api_keys::twelvedata_configured)
         .await
         .unwrap_or(false)
 }

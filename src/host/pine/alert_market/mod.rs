@@ -419,7 +419,7 @@ impl Series {
             key.market.source(),
             key.market.as_str(),
             self.snapshot.bars.len(),
-            INITIAL_CANDLES,
+            key.market.source().opening_candles(INITIAL_CANDLES),
         );
         let (sender, answer) = mpsc::channel();
         let guard = Arc::new(());
@@ -482,7 +482,7 @@ impl Series {
                     key.market.source(),
                     key.market.as_str(),
                     fresh.candles.len(),
-                    INITIAL_CANDLES,
+                    key.market.source().opening_candles(INITIAL_CANDLES),
                 );
                 let live_open = self
                     .live
@@ -680,6 +680,13 @@ impl Backend for ServiceBackend {
         symbols: Vec<VenueSymbol>,
         notify: Option<Notify>,
     ) -> Option<LiveFeed> {
+        let symbols: Vec<VenueSymbol> = symbols
+            .into_iter()
+            .filter(|symbol| listing.source.streams_symbol(symbol.as_str()))
+            .collect();
+        if symbols.is_empty() {
+            return None;
+        }
         let stream = service::for_source(listing.source).candle_stream()?;
         LiveFeed::connect(
             stream,

@@ -37,7 +37,12 @@ impl Api {
         now_ms: i64,
         request: &CandleRequest<'_>,
     ) -> Result<Vec<Kline>, ProviderError> {
-        kline_endpoint::candles(&Klines { api: self, login }, now_ms, request)
+        let endpoint = Klines {
+            api: self,
+            login,
+            now_ms,
+        };
+        kline_endpoint::candles(&endpoint, now_ms, request)
     }
 }
 
@@ -57,6 +62,7 @@ fn granularity(bar: Timeframe) -> String {
 pub(super) struct Klines<'a> {
     api: &'a Api,
     login: &'a OandaCredentials,
+    now_ms: i64,
 }
 
 impl KlineEndpoint for Klines<'_> {
@@ -70,8 +76,11 @@ impl KlineEndpoint for Klines<'_> {
         limit: usize,
         before: Option<i64>,
     ) -> Result<Vec<Kline>, ProviderError> {
+        // Oanda refuses an end that is still to come ("Time is in the future"), as a chart's is
+        // while its last bar forms. Its newest candles are all that opened before one.
+        let to = before.filter(|before| *before <= self.now_ms);
         let fetch = |count| {
-            let path = candles_path(id, base, before, count);
+            let path = candles_path(id, base, to, count);
             let body = self.api.send(
                 &api_request(self.login, &path),
                 MARKET_STATUSES,
@@ -298,6 +307,49 @@ mod tests {
             degenview_market_core::calendar::iso8601(end_ms)
         )));
         assert_eq!(rig.credentials.oanda_lookups(), 1);
+    }
+
+    #[test]
+    fn an_end_still_to_come_is_not_sent_since_oanda_refuses_it() {
+        let ask = |end_ms: i64, count: usize| {
+            let rig = Rig::new();
+            rig.credentials.save_oanda(practice_login());
+            rig.http.on("&to=", &minute_candles(end_ms, 4));
+            rig.http
+                .on("/candles?", &minute_candles(Rig::NOON + 60_000, 4));
+            let candles = venue(&rig)
+                .fetch_candles(&CandleRequest::between(
+                    &symbol("EUR_USD"),
+                    Timeframe::MINUTE_1,
+                    0,
+                    end_ms,
+                    count,
+                ))
+                .expect("candles");
+            let opens: Vec<i64> = candles.iter().map(|candle| candle.open_time).collect();
+            (opens, rig.http.urls())
+        };
+        // The chart's last bar is forming: it opened at noon and closes in a minute.
+        let (opens, urls) = ask(Rig::NOON + 60_000, 3);
+        assert_eq!(
+            opens,
+            [Rig::NOON - 120_000, Rig::NOON - 60_000, Rig::NOON],
+            "the forming candle is the last"
+        );
+        assert_eq!(urls.len(), 1);
+        assert!(urls[0].ends_with("&count=4"), "{}", urls[0]);
+
+        // An end that has come is sent.
+        let (opens, urls) = ask(Rig::NOON, 3);
+        assert_eq!(opens.last(), Some(&(Rig::NOON - 60_000)));
+        assert!(
+            urls[0].ends_with(&format!(
+                "&count=4&to={}",
+                degenview_market_core::calendar::iso8601(Rig::NOON)
+            )),
+            "{}",
+            urls[0]
+        );
     }
 
     #[test]

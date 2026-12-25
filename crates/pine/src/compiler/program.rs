@@ -218,6 +218,10 @@ pub struct SymbolInfo {
     pub data_delay_ms: i64,
     /// The smallest step between two prices, where the market says one (`syminfo.mintick`).
     pub min_tick: Option<f64>,
+    /// What one point of the price is worth on one unit, in `currency` (`syminfo.pointvalue`).
+    pub point_value: f64,
+    /// The smallest quantity an order can be for (`syminfo.mincontract`), where it is known.
+    pub min_contract: Option<f64>,
     /// Whether a strategy may simulate orders on it.
     pub simulates_orders: bool,
     /// Whether its values can have been published after the times they describe.
@@ -243,6 +247,8 @@ impl SymbolInfo {
                 .bars_delay(symbol, session)
                 .map_or(0, |delay| delay.as_millis() as i64),
             min_tick: source.min_tick(symbol),
+            point_value: source.point_value(symbol),
+            min_contract: source.min_contract(symbol),
             simulates_orders: source.simulates_orders(symbol),
             point_in_time: source.is_point_in_time(symbol),
             hours_follow_grid: source == degenview_market_core::DataSource::Custom,
@@ -275,6 +281,8 @@ impl Default for SymbolInfo {
             grid: degenview_market_core::market::bucket::Grid::Utc,
             data_delay_ms: 0,
             min_tick: None,
+            point_value: 1.0,
+            min_contract: None,
             simulates_orders: true,
             point_in_time: false,
             hours_follow_grid: false,
@@ -706,6 +714,7 @@ strategy.entry("L", strategy.long)"#;
             CandleOutput, DISPLAY_ALL, FillAnchors, FillOutput, PlotOutput, PlotStyle,
         };
         let plot = |id: usize, force_overlay: bool| PlotOutput {
+            ahead: Default::default(),
             id,
             title: None,
             values: vec![Some(1.0)],
@@ -717,8 +726,12 @@ strategy.entry("L", strategy.long)"#;
             hist_base: 0.0,
             offset: 0,
             force_overlay,
+            editable: true,
+            show_last: None,
+            drawn_from: 0,
         };
         let fill = |id: usize, plot_a: usize, plot_b: usize| FillOutput {
+            ahead: Default::default(),
             id,
             anchors: FillAnchors::Plots(plot_a, plot_b),
             constant: true,
@@ -727,6 +740,9 @@ strategy.entry("L", strategy.long)"#;
             gradients: Vec::new(),
             fill_gaps: false,
             gap_index: None,
+            editable: true,
+            show_last: None,
+            drawn_from: 0,
         };
         let candle = CandleOutput {
             id: 2,

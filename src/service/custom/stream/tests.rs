@@ -3,7 +3,7 @@ use crate::service::custom::{HistoryFailure, Supervisor, library, tests::wait_fo
 use degenview_data::decode::Format;
 use degenview_data::mapping::{Mapping, ValueColumns};
 use degenview_data::rest::{Auth, RestSettings};
-use degenview_data::stream::{Backfill, Heartbeat};
+use degenview_data::stream::{Backfill, Heartbeat, Reply};
 use degenview_data::time::TimeFormat;
 use degenview_data_core::{ConnectionState, DataKind, Range};
 use degenview_market::ports::series::SeriesLibrary;
@@ -17,6 +17,9 @@ struct Script {
     sends: Vec<String>,
     /// Whether the server then hangs up, rather than waiting for the client to.
     closes: bool,
+    /// What it sends once the client has said one thing more, which it has been left a while to say
+    /// too early: a server that wants the client to wait for its word.
+    after: Vec<String>,
 }
 
 struct Server {
@@ -52,8 +55,24 @@ fn serve(scripts: Vec<Script>) -> Server {
                 let said = socket.read().unwrap().into_text().unwrap().to_string();
                 seen.lock().unwrap().push(said);
             }
+            if !script.after.is_empty() {
+                // Nothing may come before the server has spoken.
+                socket
+                    .get_mut()
+                    .set_read_timeout(Some(Duration::from_millis(400)))
+                    .unwrap();
+                assert!(matches!(socket.read(), Err(tungstenite::Error::Io(_))));
+                socket.get_mut().set_read_timeout(None).unwrap();
+            }
             for message in script.sends {
                 socket.send(Message::text(message)).unwrap();
+            }
+            if !script.after.is_empty() {
+                let said = socket.read().unwrap().into_text().unwrap().to_string();
+                seen.lock().unwrap().push(said);
+                for message in script.after {
+                    socket.send(Message::text(message)).unwrap();
+                }
             }
             if script.closes {
                 let _ = socket.close(None);
@@ -79,6 +98,7 @@ fn script(sends: &[&str], closes: bool) -> Script {
         reads: 1,
         sends: sends.iter().map(|&text| text.to_owned()).collect(),
         closes,
+        after: Vec::new(),
     }
 }
 
@@ -313,6 +333,65 @@ fn a_first_look_gives_the_rows_and_says_what_came_when_there_were_none() {
     ));
 }
 
+/// Settings that sign in with `subscribe` and subscribe with `feed` once the server says so.
+fn waits_for_authorized(source: &mut SourceDefinition) {
+    let stream = stream_of(source);
+    stream.then = vec!["feed".to_owned()];
+    stream.after = Some(Reply {
+        pointer: "/state".to_owned(),
+        equals: "AUTHORIZED".to_owned(),
+    });
+}
+
+fn after_authorized(rows: &[&str]) -> Script {
+    Script {
+        after: rows.iter().map(|&row| row.to_owned()).collect(),
+        ..script(&[r#"{"type":"AUTH_STATE","state":"AUTHORIZED"}"#], false)
+    }
+}
+
+#[test]
+fn a_first_look_waits_for_the_reply_before_it_subscribes() {
+    // The test connection a person presses before saving must go through the same sign-in, or a
+    // server that wants the wait never answers it.
+    let rows = [
+        r#"{"p":1,"t":100}"#,
+        r#"{"p":2,"t":200}"#,
+        r#"{"p":3,"t":300}"#,
+    ];
+    let server = serve(vec![after_authorized(&rows)]);
+    let (mut source, _) = source("SOCK_LOOK_WAIT", &server.url);
+    waits_for_authorized(&mut source);
+    let settings = stream_of(&mut source).clone();
+    assert_eq!(
+        sample(&settings, None).unwrap(),
+        b"{\"p\":1,\"t\":100}\n{\"p\":2,\"t\":200}\n{\"p\":3,\"t\":300}\n"
+    );
+    assert_eq!(*server.heard.lock().unwrap(), ["subscribe", "feed"]);
+}
+
+#[test]
+fn a_connection_made_again_waits_for_the_reply_again() {
+    // What was waited for once is not remembered: each connection signs in before it subscribes.
+    let server = serve(vec![
+        Script {
+            closes: true,
+            ..after_authorized(&[r#"{"t":100,"p":1}"#])
+        },
+        after_authorized(&[r#"{"t":200,"p":2}"#]),
+    ]);
+    let (mut source, series) = source("SOCK_WAIT_AGAIN", &server.url);
+    waits_for_authorized(&mut source);
+    let supervisor = Supervisor::default();
+    supervisor.apply(std::slice::from_ref(&source), std::slice::from_ref(&series));
+    wait_for(|| times(&series) == [100_000, 200_000]);
+    assert_eq!(
+        *server.heard.lock().unwrap(),
+        ["subscribe", "feed", "subscribe", "feed"]
+    );
+    supervisor.apply(&[], &[]);
+}
+
 #[test]
 fn a_history_answered_in_parts_is_asked_for_until_it_arrives() {
     let part = |inserted| Imported {
@@ -455,47 +534,6 @@ fn live_dxfeed_demo_cuts_a_silent_client_after_a_minute() {
 }
 
 #[test]
-#[ignore = "needs the network: dxFeed's public demo"]
-fn live_the_dxfeed_preset_fills_a_series_for_every_candle_length() {
-    use crate::model::custom::{DxFeedForm, DxFeedLength};
-    let supervisor = Supervisor::default();
-    let mut all = Vec::new();
-    // One symbol for each length, as the series are named by symbol alone. The demo knows these.
-    for (length, symbol, minutes) in [
-        (DxFeedLength::Minute, "SPY", 1),
-        (DxFeedLength::Minutes5, "AAPL", 5),
-        (DxFeedLength::Minutes15, "MSFT", 15),
-        (DxFeedLength::Hour, "TSLA", 60),
-        (DxFeedLength::Day, "AMZN", 1440),
-    ] {
-        let form = DxFeedForm {
-            symbols: symbol.to_owned(),
-            length,
-            days: "10".to_owned(),
-            ..DxFeedForm::default()
-        };
-        let (source, series) = form
-            .build(&format!("stream-{symbol}"), crate::clock::now_ms())
-            .unwrap();
-        all.push((source, series.into_iter().next().unwrap(), minutes));
-    }
-    let sources: Vec<_> = all.iter().map(|(source, ..)| source.clone()).collect();
-    let series: Vec<_> = all.iter().map(|(_, series, _)| series.clone()).collect();
-    supervisor.apply(&sources, &series);
-    for (_, series, minutes) in &all {
-        wait_for(|| times(series).len() >= 3);
-        let held = times(series);
-        let step = i64::from(*minutes) * 60_000;
-        assert!(
-            held.windows(2).all(|pair| pair[1] - pair[0] >= step),
-            "{} candles are at least {minutes} minutes apart: {held:?}",
-            series.code
-        );
-    }
-    supervisor.apply(&[], &[]);
-}
-
-#[test]
 fn what_a_server_said_before_hanging_up_without_rows_is_why_it_closed() {
     // As a server that takes its sign-in in messages refuses one.
     let refusal = r#"{"type":"ERROR","error":"UNAUTHORIZED","message":"Token is not valid"}"#;
@@ -521,5 +559,26 @@ fn a_server_that_hangs_up_after_rows_is_not_blamed_on_what_it_said_first() {
     wait_for(|| supervisor.standing(&source.id).status.state == ConnectionState::Reconnecting);
     let detail = supervisor.standing(&source.id).status.detail.unwrap();
     assert!(!detail.contains("hello"), "{detail}");
+    supervisor.apply(&[], &[]);
+}
+
+#[test]
+fn what_waits_for_the_servers_reply_is_sent_after_it_and_not_before() {
+    // As a server that takes no subscription before it has accepted the sign-in.
+    let server = serve(vec![Script {
+        after: vec![r#"{"t":100,"p":1}"#.to_owned()],
+        ..script(&[r#"{"type":"AUTH_STATE","state":"AUTHORIZED"}"#], false)
+    }]);
+    let (mut source, series) = source("SOCK_WAIT", &server.url);
+    let stream = stream_of(&mut source);
+    stream.then = vec!["feed".to_owned()];
+    stream.after = Some(Reply {
+        pointer: "/state".to_owned(),
+        equals: "AUTHORIZED".to_owned(),
+    });
+    let supervisor = Supervisor::default();
+    supervisor.apply(std::slice::from_ref(&source), std::slice::from_ref(&series));
+    wait_for(|| times(&series) == [100_000]);
+    assert_eq!(*server.heard.lock().unwrap(), ["subscribe", "feed"]);
     supervisor.apply(&[], &[]);
 }

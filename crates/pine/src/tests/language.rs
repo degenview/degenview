@@ -10,7 +10,7 @@ use crate::runtime::value::RuntimeValue;
 use crate::syntax::token::Limits;
 use degenview_market_core::Kline;
 
-fn bars(count: usize) -> Vec<Kline> {
+pub(crate) fn bars(count: usize) -> Vec<Kline> {
     (0..count)
         .map(|index| {
             let price = 100.0 + index as f64;
@@ -299,17 +299,16 @@ fn strategy_settings_the_broker_ignores_are_warned_about() {
         assert!(program.is_valid(), "{:?}", program.diagnostics);
         program.diagnostics
     };
-    for (arguments, name) in [
-        (", calc_on_order_fills = true", "calc_on_order_fills"),
-        (", close_entries_rule = \"ANY\"", "close_entries_rule"),
-    ] {
-        let found = diagnostics(arguments);
-        assert_eq!(found.len(), 1, "{found:?}");
-        assert_eq!(found[0].code, "PINE7001");
-        assert!(found[0].message.contains(name), "{}", found[0].message);
-    }
+    let found = diagnostics(", calc_on_order_fills = true");
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].code, "PINE7001");
+    assert!(
+        found[0].message.contains("calc_on_order_fills"),
+        "{}",
+        found[0].message
+    );
     // The default, written out, changes nothing and is not warned about.
-    assert!(diagnostics(", calc_on_order_fills = false, close_entries_rule = \"FIFO\"").is_empty());
+    assert!(diagnostics(", calc_on_order_fills = false, close_entries_rule = \"ANY\"").is_empty());
     // Standard-OHLC fills are a documented no-op on a standard chart (docs/chart-types.md), and the
     // report says so on a price-based chart, so the argument stays quiet.
     assert!(diagnostics(", fill_orders_on_standard_ohlc = true").is_empty());
@@ -350,22 +349,17 @@ fn positional_fill_arguments_are_named_by_the_overload_they_belong_to() {
             .collect::<Vec<_>>()
     };
     // The gradient between plots: its fifth and sixth arguments are colours, not `editable` and
-    // `show_last`, and its ninth is `fillgaps`.
+    // `display`, and its ninth is `fillgaps`.
     assert!(
         ignored("fill(a, b, 20.0, 10.0, color.green, color.red, \"g\", display.all, true)")
             .is_empty()
     );
     // The same between hlines.
     assert!(ignored("fill(h1, h2, 20.0, 10.0, color.green, color.red)").is_empty());
-    // A flat fill between plots: `editable` fifth, `show_last` sixth, `fillgaps` seventh.
-    let flat = ignored("fill(a, b, color.red, \"t\", false, 100, true)");
-    assert_eq!(flat.len(), 2, "{flat:?}");
-    assert!(flat[0].contains("`editable`"), "{flat:?}");
-    assert!(flat[1].contains("`show_last`"), "{flat:?}");
-    // Between hlines the sixth is `fillgaps`, which is honoured.
-    let flat = ignored("fill(h1, h2, color.red, \"t\", false, true)");
-    assert_eq!(flat.len(), 1, "{flat:?}");
-    assert!(flat[0].contains("`editable`"), "{flat:?}");
+    // A flat fill between plots: `editable` fifth, `show_last` sixth, `fillgaps` seventh. Between
+    // hlines the sixth is `fillgaps`. All are honoured.
+    assert!(ignored("fill(a, b, color.red, \"t\", false, 100, true)").is_empty());
+    assert!(ignored("fill(h1, h2, color.red, \"t\", false, true)").is_empty());
 }
 
 #[test]
@@ -2204,7 +2198,7 @@ fn reserved_words_stay_usable_where_they_are_not_declared_names() {
 }
 
 #[test]
-fn a_plot_offset_shifts_the_values_and_says_what_it_cannot_do() {
+fn a_plot_offset_shifts_the_values_and_keeps_those_past_the_last_bar() {
     let source =
         "//@version=6\nindicator(\"T\")\nplot(close, offset = 2)\nplot(close, offset = -1)";
     let program = compiler::compile(source, Limits::default(), &NoLibraries);
@@ -2213,11 +2207,7 @@ fn a_plot_offset_shifts_the_values_and_says_what_it_cannot_do() {
         .iter()
         .map(|d| d.message.as_str())
         .collect();
-    assert_eq!(warnings.len(), 2, "{warnings:?}");
-    assert!(
-        warnings[0].contains("only partly supported"),
-        "{warnings:?}"
-    );
+    assert!(warnings.is_empty(), "{warnings:?}");
     let mut session = Session::new(
         program,
         HashMap::new(),
@@ -2232,16 +2222,51 @@ fn a_plot_offset_shifts_the_values_and_says_what_it_cannot_do() {
     };
     let output = result.output;
     // close is 101, 102, 103, 104. Two bars later: the first two bars are empty, the last two hold
-    // 101 and 102 (103 and 104 land past the last bar).
+    // 101 and 102, and 103 and 104 stand past the last bar.
     assert_eq!(
         output.plots[0].values,
         [None, None, Some(101.0), Some(102.0)]
     );
     // One bar earlier: bar 0's value is gone, the rest move left.
+    assert_eq!(output.plots[0].ahead.values, [Some(103.0), Some(104.0)]);
     assert_eq!(
         output.plots[1].values,
         [Some(102.0), Some(103.0), Some(104.0), None]
     );
+    assert!(output.plots[1].ahead.values.is_empty());
+}
+
+#[test]
+fn show_last_counts_the_bars_the_script_ran_on_before_offset_moves_them() {
+    // As on TradingView: the last two bars' colours, wherever `offset` then puts them.
+    let session = run(
+        "bgcolor(color.red, offset = -3, show_last = 2)\n\
+         bgcolor(color.red, offset = 2, show_last = 2)",
+        6,
+    );
+    let shown = |colors: &[Option<u32>]| colors.iter().map(Option::is_some).collect::<Vec<_>>();
+    let backgrounds = session.output().backgrounds;
+    assert_eq!(
+        shown(&backgrounds[0].colors),
+        [false, true, true, false, false, false]
+    );
+    assert_eq!(shown(&backgrounds[1].colors), [false; 6]);
+    assert_eq!(shown(&backgrounds[1].ahead), [true, true]);
+}
+
+#[test]
+fn a_fill_is_coloured_as_far_as_its_shifted_plots_reach() {
+    // The fill's colours move by the smaller of the two offsets, as measured on TradingView.
+    let session = run(
+        "a = plot(close, offset = 3)\n\
+         b = plot(open, offset = 1)\n\
+         fill(a, b, color = bar_index == 3 ? color.red : color.blue)",
+        4,
+    );
+    let fill = &session.output().fills[0];
+    assert_eq!(fill.colors[0], None);
+    assert_eq!(fill.ahead.colors.len(), 1);
+    assert_ne!(fill.ahead.colors[0], fill.colors[3]);
 }
 
 #[test]
@@ -5006,11 +5031,9 @@ fn plotarrow_honours_offset_show_last_and_force_overlay() {
         5,
     );
     let output = session.output();
-    // Bar i's value i+1 is shown on bar i+1, and only the last two bars keep their arrow.
-    assert_eq!(
-        output.arrows[0].values,
-        [None, None, None, Some(3.0), Some(4.0)]
-    );
+    // The last two bars keep their arrow, and each is shown one bar later than it was computed.
+    assert_eq!(output.arrows[0].values, [None, None, None, None, Some(4.0)]);
+    assert_eq!(output.arrows[0].ahead.values, [Some(5.0)]);
     assert!(output.has_forced_overlay());
     let (pane, forced) = output.split_forced_overlay();
     assert_eq!(forced.arrows.len(), 1);
@@ -5045,8 +5068,8 @@ fn plotarrow_is_no_longer_reserved_and_its_ignored_arguments_are_warned_about() 
             .any(|c| c.starts_with("PINE3") || c.starts_with("PINE4"))
     );
     let codes = diagnostic_codes("plotarrow(close, editable = true, format = format.price)");
-    assert_eq!(codes.iter().filter(|c| *c == "PINE7001").count(), 2);
-    assert!(diagnostic_codes("plotarrow(close, offset = 1)").contains(&"PINE7001".to_owned()));
+    assert_eq!(codes.iter().filter(|c| *c == "PINE7001").count(), 1);
+    assert!(diagnostic_codes("plotarrow(close, offset = 1)").is_empty());
 }
 
 #[test]
@@ -5610,22 +5633,6 @@ fn the_account_currency_is_the_strategys_or_the_symbols() {
     );
     assert!(session.evaluate(&bars(2)).is_ok());
     assert_eq!(value(&session, "code"), RuntimeValue::String("EUR".into()));
-}
-
-#[test]
-fn the_margin_liquidation_price_is_na_with_a_warning() {
-    let body = "//@version=6\nstrategy(\"S\")\nprice = strategy.margin_liquidation_price";
-    let codes: Vec<String> = compiler::compile(body, Limits::default(), &NoLibraries)
-        .diagnostics
-        .into_iter()
-        .map(|d| d.code)
-        .collect();
-    assert!(codes.contains(&"PINE7003".to_owned()), "{codes:?}");
-    let session = run_strategy(
-        "price = strategy.margin_liquidation_price",
-        &STRATEGY_PRICES[..2],
-    );
-    assert_eq!(value(&session, "price"), RuntimeValue::Na);
 }
 
 #[test]
@@ -7707,6 +7714,253 @@ fn colors_comments_and_invisible_characters() {
     assert!(hidden.diagnostics[0].message.contains("U+200B"));
 }
 
+/// Two contracts bought at 100 and sold at 120 with 1% commission, then a tenth of the equity
+/// held from 120 to 130, on a market whose point is worth `point_value`.
+fn run_a_future(declaration: &str, point_value: f64, currency: &str) -> Session {
+    let source = format!(
+        "//@version=6\nstrategy(\"F\", initial_capital=1000000, \
+         default_qty_type=strategy.percent_of_equity, default_qty_value=10, \
+         commission_type=strategy.commission.percent, commission_value=1, \
+         margin_long=0{declaration})\n\
+         if bar_index == 0\n    strategy.entry(\"L\", strategy.long, qty=2)\n\
+         if bar_index == 2\n    strategy.close(\"L\")\n\
+         if bar_index == 3\n    strategy.entry(\"P\", strategy.long)\n\
+         point = syminfo.pointvalue\n\
+         profit = strategy.closedtrades.profit(0)\n\
+         profit_pct = strategy.closedtrades.profit_percent(0)\n\
+         commission = strategy.closedtrades.commission(0)\n\
+         runup = strategy.closedtrades.max_runup(0)\n\
+         runup_pct = strategy.closedtrades.max_runup_percent(0)\n\
+         held = strategy.opentrades.size(0)\n\
+         open = strategy.opentrades.profit(0)\n\
+         open_total = strategy.openprofit\n\
+         to_account = strategy.convert_to_account(250.0)\n\
+         to_symbol = strategy.convert_to_symbol(2.5)\n\
+         capital = strategy.opentrades.capital_held\n"
+    );
+    let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let symbol = SymbolInfo {
+        currency: currency.to_owned(),
+        point_value,
+        ..SymbolInfo::default()
+    };
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        symbol,
+        None,
+        None,
+    );
+    let prices = [100.0, 100.0, 110.0, 120.0, 120.0, 130.0];
+    if let Err(error) = session.evaluate(&flat_bars(&prices)) {
+        panic!("{error:?}");
+    }
+    session
+}
+
+fn number(session: &Session, name: &str) -> f64 {
+    match value(session, name) {
+        RuntimeValue::Float(number) => number,
+        other => panic!("{name} is {other:?}"),
+    }
+}
+
+#[test]
+fn a_strategy_counts_money_by_the_point_value() {
+    let session = run_a_future("", 50.0, "USD");
+    let close = |name: &str, expected: f64| {
+        let got = number(&session, name);
+        assert!((got - expected).abs() < 1e-6, "{name}: {got} != {expected}");
+    };
+    close("point", 50.0);
+    // 2 x 20 points x 50, less 1% of 10,000 in and 12,000 out.
+    close("commission", 220.0);
+    close("profit", 1_780.0);
+    close("profit_pct", 17.8);
+    close("runup", 2_000.0);
+    close("runup_pct", 20.0);
+    // A tenth of 1,001,780 at 120 x 50 a contract, with room for the 1% commission.
+    let held = 100_178.0 / 6_060.0;
+    close("held", held);
+    close("open", held * 10.0 * 50.0);
+    close("open_total", held * 10.0 * 50.0);
+    close("capital", held * 6_000.0);
+}
+
+#[test]
+fn a_dollar_strategy_on_a_market_in_cents_counts_dollars() {
+    let cents = run_a_future("", 5_000.0, "USX");
+    assert_eq!(number(&cents, "profit"), 178_000.0);
+    let dollars = run_a_future(", currency=currency.USD", 5_000.0, "USX");
+    assert_eq!(number(&dollars, "profit"), 1_780.0);
+    assert_eq!(number(&dollars, "to_account"), 2.5);
+    assert_eq!(number(&dollars, "to_symbol"), 250.0);
+    assert_eq!(number(&cents, "to_account"), 250.0);
+    // What the script reads of the market is in its cents either way.
+    assert_eq!(number(&dollars, "point"), 5_000.0);
+}
+
+/// Every number a strategy can read, after trading long and short (pyramided, partly closed, one
+/// left open) over `PRICES` times `price_scale`, on a market whose point is worth `point_value`.
+fn everything_a_strategy_reads(
+    declaration: &str,
+    point_value: f64,
+    price_scale: f64,
+) -> Vec<(String, RuntimeValue)> {
+    use crate::strategy::builtins::{CLOSED_TRADE_PROPERTIES, OPEN_TRADE_PROPERTIES};
+    const PRICES: [f64; 16] = [
+        100.0, 100.0, 110.0, 105.0, 120.0, 112.0, 90.0, 95.0, 130.0, 125.0, 100.0, 104.0, 118.0,
+        80.0, 85.0, 99.0,
+    ];
+    let money = [
+        "netprofit",
+        "openprofit",
+        "equity",
+        "grossprofit",
+        "grossloss",
+        "max_drawdown",
+        "max_runup",
+        "position_size",
+        "closedtrades",
+        "opentrades",
+        "wintrades",
+        "losstrades",
+        "eventrades",
+        "max_contracts_held_all",
+        "max_contracts_held_long",
+        "max_contracts_held_short",
+        "avg_trade",
+        "avg_trade_percent",
+        "avg_winning_trade",
+        "avg_winning_trade_percent",
+        "avg_losing_trade",
+        "avg_losing_trade_percent",
+        "netprofit_percent",
+        "grossprofit_percent",
+        "grossloss_percent",
+        "openprofit_percent",
+        "max_drawdown_percent",
+        "max_runup_percent",
+    ];
+    let mut read: Vec<(String, String)> = money
+        .iter()
+        .map(|name| (format!("v_{name}"), format!("strategy.{name}")))
+        .collect();
+    read.push((
+        "v_capital".into(),
+        "strategy.opentrades.capital_held".into(),
+    ));
+    read.push(("v_next".into(), "strategy.default_entry_qty(close)".into()));
+    let text = ["entry_id", "exit_id", "entry_comment", "exit_comment"];
+    for trade in 0..4 {
+        for name in CLOSED_TRADE_PROPERTIES {
+            if !text.contains(&name) {
+                read.push((
+                    format!("c{trade}_{name}"),
+                    format!("strategy.closedtrades.{name}({trade})"),
+                ));
+            }
+        }
+    }
+    for name in OPEN_TRADE_PROPERTIES {
+        if !text.contains(&name) {
+            read.push((
+                format!("o_{name}"),
+                format!("strategy.opentrades.{name}(0)"),
+            ));
+        }
+    }
+    let reads: String = read
+        .iter()
+        .map(|(variable, call)| format!("{variable} = {call}\n"))
+        .collect();
+    let source = format!(
+        "//@version=6\nstrategy(\"E\", initial_capital=1000000, pyramiding=3{declaration})\n\
+         if bar_index == 0 or bar_index == 2\n    strategy.entry(\"L\" + str.tostring(bar_index), strategy.long)\n\
+         if bar_index == 4\n    strategy.close(\"L0\")\n\
+         if bar_index == 6\n    strategy.entry(\"S\", strategy.short)\n    strategy.exit(\"X\", \"S\", stop=close * 1.2, limit=close * 0.5)\n\
+         if bar_index == 10\n    strategy.entry(\"R\", strategy.long)\n\
+         if bar_index == 12\n    strategy.close(\"R\", qty_percent=50)\n\
+         {reads}"
+    );
+    let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let symbol = SymbolInfo {
+        currency: "USD".to_owned(),
+        point_value,
+        ..SymbolInfo::default()
+    };
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        symbol,
+        None,
+        None,
+    );
+    let data: Vec<Kline> = flat_bars(&PRICES)
+        .into_iter()
+        .map(|bar| Kline {
+            open: bar.open * price_scale,
+            high: bar.high * price_scale,
+            low: bar.low * price_scale,
+            close: bar.close * price_scale,
+            ..bar
+        })
+        .collect();
+    if let Err(error) = session.evaluate(&data) {
+        panic!("{error:?}");
+    }
+    read.into_iter()
+        .map(|(variable, _)| {
+            let found = value(&session, &variable);
+            (variable, found)
+        })
+        .collect()
+}
+
+/// A market worth 50 a point is, in money, the market whose prices are 50 times as large: any
+/// figure that leaves the point value out, or counts it twice, comes out different.
+#[test]
+fn every_strategy_figure_counts_the_point_value_once() {
+    for declaration in [
+        ", default_qty_type=strategy.percent_of_equity, default_qty_value=10, \
+         commission_type=strategy.commission.percent, commission_value=0.5",
+        ", default_qty_type=strategy.cash, default_qty_value=50000, \
+         commission_type=strategy.commission.cash_per_contract, commission_value=3",
+        ", default_qty_type=strategy.fixed, default_qty_value=4, \
+         commission_type=strategy.commission.cash_per_order, commission_value=25",
+    ] {
+        let future = everything_a_strategy_reads(declaration, 50.0, 1.0);
+        let expensive = everything_a_strategy_reads(declaration, 1.0, 50.0);
+        let mut compared = 0;
+        for ((name, got), (_, expected)) in future.iter().zip(&expensive) {
+            let (RuntimeValue::Float(got), RuntimeValue::Float(expected)) = (got, expected) else {
+                assert_eq!(got, expected, "{name} {declaration}");
+                continue;
+            };
+            let price = name.ends_with("entry_price") || name.ends_with("exit_price");
+            let expected = if price { expected / 50.0 } else { *expected };
+            assert!(
+                (got - expected).abs() <= 1e-9 * expected.abs().max(1.0),
+                "{name}: {got} != {expected} {declaration}"
+            );
+            compared += 1;
+        }
+        assert!(compared > 60, "only {compared} figures were numbers");
+        assert!(
+            future
+                .iter()
+                .any(|(name, value)| name == "c3_profit" && *value != RuntimeValue::Na),
+            "fewer trades than the script means to make"
+        );
+    }
+}
+
 #[test]
 fn math_random_draws_floats_in_its_range() {
     let body = "a = math.random()\nb = math.random(5, 7)\nc = math.random(min = -2, max = -1, seed = 3)\n\
@@ -7892,4 +8146,41 @@ fn math_random_in_a_request_draws_once_per_requested_candle() {
         drawn(&plot(2), week * 7, expected);
         drawn(&plot(3), week * 7 + 6, expected);
     }
+}
+
+/// Every way of drawing that takes `editable`, with `{e}` where the argument goes.
+const EDITABLE_CALLS: &str = "a = plot(close, \"A\"{e})
+b = plot(open, \"B\"{e})
+h1 = hline(10, \"H1\"{e})
+h2 = hline(20, \"H2\"{e})
+fill(a, b, color.red{e})
+fill(h1, h2, color.red{e})
+fill(a, b, 20.0, 10.0, color.green, color.red{e})
+fill(h1, h2, 20.0, 10.0, color.green, color.red{e})
+plotshape(close > 0, \"S\"{e})
+plotchar(close > 0, \"C\"{e})
+plotarrow(close - open, \"W\"{e})
+plotcandle(open, high, low, close, \"PC\"{e})
+plotbar(open, high, low, close, \"PB\"{e})
+bgcolor(color.red{e})
+barcolor(color.red{e})";
+
+#[test]
+fn editable_false_leaves_every_output_out_of_the_style_settings() {
+    use crate::outputs::style_overrides::style_rows;
+    let rows = |argument: &str| {
+        let body = EDITABLE_CALLS.replace("{e}", argument);
+        assert!(!diagnostic_codes(&body).contains(&"PINE7001".to_owned()));
+        style_rows(&run(&body, 3).output())
+    };
+    assert!(rows("").len() > 10);
+    assert_eq!(rows(", editable = true"), rows(""));
+    let locked = rows(", editable = false");
+    assert!(locked.is_empty(), "{locked:?}");
+    // Written by position, `editable` is `plot()`'s tenth argument.
+    let session = run(
+        "plot(close, \"A\", color.red, 1, plot.style_line, false, 0.0, 0, false, false)",
+        3,
+    );
+    assert!(style_rows(&session.output()).is_empty());
 }
