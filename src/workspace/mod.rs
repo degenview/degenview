@@ -230,6 +230,9 @@ pub struct UnsavedBase {
     /// Each chart's drawings as last saved or opened.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub drawings: Option<BTreeMap<u64, MarketDrawings>>,
+    /// The saved layout's row as the tab last saw it, where that is not the fingerprint above.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stored: Option<LayoutSnapshot>,
 }
 
 impl UnsavedBase {

@@ -16,13 +16,14 @@ mod symbol_sync;
 
 use super::PersistedChart;
 use crate::host::portfolio::card::CardRuntime;
-use crate::model::IndicatorConfig;
 use crate::model::chart::countdown::{Countdown, CountdownInput};
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::overlay::OverlayList;
+use crate::model::pine::instance::PineInstance;
 use crate::model::portfolio::card::PortfolioCard;
 use crate::model::watchlist::WatchlistInstrument;
 use crate::model::watchlist::quote::{Freshness, evaluate_freshness};
+use crate::model::{ChartConfig, ChartStudies, IndicatorConfig};
 use crate::service::metatrader::Opening;
 use crate::service::{self};
 use crate::ui::ReplayGap;
@@ -94,6 +95,8 @@ pub(super) struct Chart {
     pub(super) loading: bool,
     pub(super) error: Option<ProviderError>,
     pub(super) last_fetch: Instant,
+    /// The candles were dropped where there was no context to ask for others with.
+    refetch: bool,
     /// The version of the user's series the last read was of (`service::custom::changes`).
     data_version: crate::service::custom::changes::Version,
     /// The `restated` of the version `candles` were read at.
@@ -249,6 +252,7 @@ impl Chart {
             loading: false,
             error: None,
             last_fetch: Instant::now(),
+            refetch: false,
             data_version: Default::default(),
             candles_restated: 0,
             inbox: None,
@@ -471,6 +475,73 @@ impl Chart {
         self.forget_candles();
     }
 
+    /// A chart for one a stored layout holds and this tab does not, to be completed by
+    /// [`Self::adopt`]. It reads its market on the next frame.
+    pub(super) fn unfetched(config: &ChartConfig) -> Self {
+        Self::blank(config.id, config.symbol.clone(), config.source)
+    }
+
+    /// Takes what a stored layout now says about this chart, `row` being the chart as stored.
+    /// Returns whether its candles are those of another market or other hours.
+    pub(super) fn adopt(&mut self, config: &ChartConfig, row: Option<&PersistedChart>) -> bool {
+        let moved = self.symbol != config.symbol || self.source != config.source;
+        if moved {
+            let from = self.drawing_market();
+            self.symbol = config.symbol.clone();
+            self.source = config.source;
+            self.clear_market_data();
+            self.file_drawings(&from);
+        }
+        if let Some(row) = row
+            && row.symbol == self.symbol
+            && row.source == self.source
+        {
+            self.chart.set_title(row.title.clone());
+            self.image_url = row.image_url.clone();
+            self.pm_series = row.pm_series.clone();
+        }
+        let reads_again = moved || self.session != config.session;
+        self.own_timeframe = config.timeframe;
+        self.scale_mode = config.scale_mode;
+        self.scale_inverted = config.scale_inverted;
+        self.session = config.session;
+        self.card = config.card;
+        self.overlays = config.overlays.clone();
+        self.chart.set_appearance(config.appearance);
+        if let Some(studies) = &config.studies {
+            self.indicators = studies.indicators;
+            let stored = row.map(|row| row.opened_studies().1).unwrap_or_default();
+            // A fingerprint has no pane layouts: take the instance that does, where it is the same.
+            let scripts = studies
+                .scripts
+                .iter()
+                .map(|wanted| {
+                    let one = |i: &PineInstance| {
+                        let scripts = std::slice::from_ref(i);
+                        ChartStudies::new(IndicatorConfig::default(), scripts)
+                    };
+                    self.chart
+                        .pine_instances()
+                        .iter()
+                        .chain(&stored)
+                        .find(|held| one(held) == one(wanted))
+                        .unwrap_or(wanted)
+                        .clone()
+                })
+                .collect();
+            self.chart.set_pine_instances(scripts);
+        }
+        reads_again
+    }
+
+    /// Drops the candles and asks for them again on the next frame.
+    pub(super) fn fetch_again(&mut self) {
+        self.chart.reset_view();
+        self.chart.set_series(Vec::new());
+        self.forget_candles();
+        self.refetch = true;
+    }
+
     /// Everything a session or a layout keeps of the chart, and a copy of it is made from.
     pub(super) fn persisted(&self) -> PersistedChart {
         PersistedChart {
@@ -529,6 +600,7 @@ impl Chart {
     }
 
     pub(super) fn fetch(&mut self, timeframe: Timeframe, ctx: &egui::Context) {
+        self.refetch = false;
         if !self.is_market() {
             return;
         }
@@ -731,7 +803,8 @@ impl Chart {
     pub(super) fn refresh_due(&self) -> bool {
         self.is_market()
             && self.inbox.is_none()
-            && (self.has_news()
+            && (self.refetch
+                || self.has_news()
                 || (self.partial && self.error.is_none())
                 || self.last_fetch.elapsed() >= self.refresh_after(crate::clock::now_ms()))
             && !self

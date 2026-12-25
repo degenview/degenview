@@ -577,7 +577,7 @@ mod tests {
         assert_eq!(of("BINANCE:BTCUSDT/2"), &lanes.formula as *const _);
     }
     use crate::service::notify::counting::counter;
-    use std::sync::atomic::Ordering;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::{Duration, Instant};
 
     fn poll_until<T>(pending: &mut Pending<T>) -> Option<T> {
@@ -589,6 +589,14 @@ mod tests {
         answer
     }
 
+    /// The worker asks for the frame after the answer can already be read, so a test that has the
+    /// answer waits for the repaint.
+    fn wait_for_repaint(repaints: &AtomicUsize) {
+        wait_until("the job asked for no repaint", || {
+            repaints.load(Ordering::SeqCst) >= 1
+        });
+    }
+
     #[test]
     fn a_finished_job_answers_once_and_asks_for_a_repaint() {
         let queue = WorkQueue::new(1);
@@ -598,7 +606,7 @@ mod tests {
         assert!(!pending.is_pending());
         assert_eq!(pending.poll(), None, "the answer is taken once");
         assert_eq!(pending.poll_or(|| 0), None, "an answered job is not lost");
-        assert!(repaints.load(Ordering::SeqCst) >= 1);
+        wait_for_repaint(&repaints);
     }
 
     #[test]
@@ -621,10 +629,7 @@ mod tests {
         assert!(!lost.is_pending());
         assert_eq!(lost.poll_or(|| 9), Some(9), "the loss is answered once");
         assert_eq!(lost.poll_or(|| 9), None);
-        assert!(
-            repaints.load(Ordering::SeqCst) >= 1,
-            "a lost job repaints too"
-        );
+        wait_for_repaint(&repaints);
         // The only worker is still there to run the next job.
         assert_eq!(queue.start(None, || 3).wait(), Some(3));
     }

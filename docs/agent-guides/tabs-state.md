@@ -28,10 +28,15 @@
   stored before indicators and scripts were compared takes them from the layout's row); the open
   layout's stored drawings are then merged in three ways. Never take the stored layout as that
   base: what it gained while the tab was closed would count as deleted here.
-- The same layout can be open in several tabs. A visible tab merges the stored drawings in after
-  any database write (`follow_stored_layout`) and every save merges first
-  (`merge_stored_layout`), so no tab writes over drawings it never saw. New drawings that took the
-  same id are both kept. Charts added or removed are still the last save's.
+- The same layout can be open in several tabs, and iCloud Sync writes it too. A visible tab merges
+  the stored layout in after any database write (`follow_stored_layout`), sync does for every tab,
+  and every save merges first (`merge_stored_layout`), so no tab writes over what it never saw.
+  Charts, their markets, timeframes, settings and indicators merge three ways
+  (`workspace/layout/remote.rs`) against the row as the tab last saw it: a change on one side is
+  kept, the same thing changed on both goes to the tab, and a chart edited here outlives its removal
+  elsewhere. That row is not always the dirty-state fingerprint (a market opened into the last
+  layout), so the session keeps it where they differ (`UnsavedBase::stored`). New drawings and new
+  charts that took the same id are both kept.
 - Shared drawings are not part of a layout's JSON: each is a row every workspace follows
   (`follow_shared_drawings`: each frame, on a market change, and before saving the layout). See
   [Drawing tools](../drawing-tools.md#shared-drawings).
