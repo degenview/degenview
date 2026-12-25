@@ -1049,6 +1049,78 @@ fn drawing_collections_list_what_is_alive() {
     assert_eq!(value(&session, "none"), RuntimeValue::Int(0));
 }
 
+/// TradingView, 2026-12-03: `box.all[1]` holds the boxes there were as the last bar ended.
+#[test]
+fn the_history_of_a_drawing_collection_is_the_list_as_the_bar_left_it() {
+    let session = run(
+        "var box first = box.new(0, 2.0, 1, 1.0)\n\
+         if bar_index == 2\n    box.new(2, 3.0, 3, 2.0)\n\
+         if bar_index == 3\n    box.delete(first)\n\
+         now = box.all.size()\n\
+         prev = box.all[1]\n\
+         before = na(prev) ? -1 : prev.size()\n\
+         two = bar_index > 1 ? array.size(box.all[2]) : -1\n\
+         sizes(int back) => bar_index >= back ? array.size(box.all[back]) : -1\n\
+         three = sizes(3)\n\
+         var int at_start = na\n\
+         if bar_index == 0\n    at_start := na(box.all[1]) ? 1 : 0",
+        4,
+    );
+    // The bars ended with 1, 1, 2 and 1 boxes.
+    for (name, expected) in [
+        ("now", 1),
+        ("before", 2),
+        ("two", 1),
+        ("three", 1),
+        ("at_start", 1),
+    ] {
+        assert_eq!(value(&session, name), RuntimeValue::Int(expected), "{name}");
+    }
+
+    let session = run(
+        "if bar_index == 0\n\
+         \x20   a = line.new(0, 1.0, 1, 2.0)\n\
+         \x20   b = line.new(0, 2.0, 1, 3.0)\n\
+         \x20   linefill.new(a, b)\n\
+         \x20   label.new(0, 1.0, \"a\")\n\
+         \x20   table.new(position.top_right, 1, 1)\n\
+         \x20   polyline.new(array.from(chart.point.from_index(0, 1.0), chart.point.from_index(1, 2.0)))\n\
+         lines = bar_index > 0 ? array.size(line.all[1]) : 0\n\
+         labels = bar_index > 0 ? array.size(label.all[1]) : 0\n\
+         tables = bar_index > 0 ? array.size(table.all[1]) : 0\n\
+         fills = bar_index > 0 ? array.size(linefill.all[1]) : 0\n\
+         polys = bar_index > 0 ? array.size(polyline.all[1]) : 0",
+        2,
+    );
+    for (name, expected) in [
+        ("lines", 2),
+        ("labels", 1),
+        ("tables", 1),
+        ("fills", 1),
+        ("polys", 1),
+    ] {
+        assert_eq!(value(&session, name), RuntimeValue::Int(expected), "{name}");
+    }
+
+    // TradingView, 2026-12-24: `array.clear(line.all[1])` runs and leaves the past list whole.
+    let session = run(
+        "line.new(bar_index, 1.0, bar_index + 1, 2.0)\n\
+         var int direct = na\nvar int kept = na\nvar int later = na\n\
+         if bar_index == 2\n\
+         \x20   array.clear(line.all[1])\n\
+         \x20   direct := array.size(line.all[1])\n\
+         \x20   held = line.all[1]\n\
+         \x20   array.clear(held)\n\
+         \x20   kept := array.size(line.all[1])\n\
+         if bar_index == 3\n\
+         \x20   later := array.size(line.all[2])",
+        4,
+    );
+    for name in ["direct", "kept", "later"] {
+        assert_eq!(value(&session, name), RuntimeValue::Int(2), "{name}");
+    }
+}
+
 #[test]
 fn array_methods_are_called_on_the_drawing_collections() {
     let session = run(

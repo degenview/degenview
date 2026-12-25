@@ -413,7 +413,8 @@ fn history_builtin_names(
     ];
     let mut names: Vec<String> = Vec::new();
     let mut note = |name: &str| {
-        if crate::compiler::symbol_catalog::is_variable(name)
+        if (crate::compiler::symbol_catalog::is_variable(name)
+            || crate::compiler::registry::DRAWING_COLLECTIONS.contains(&name))
             && !ALWAYS_RECORDED.contains(&name)
             && !STRATEGY_SERIES.contains(&name)
             && !shadowed.iter().any(|shadow| shadow == name)

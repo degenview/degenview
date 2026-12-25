@@ -250,6 +250,22 @@ impl Session {
         Some(array::new_array(&mut self.working, items))
     }
 
+    /// The drawing list `name` as it was `back` bars ago; None when `name` is no drawing list or
+    /// has no history that far back. Like `line.all`, every read is a new array, so a write to it
+    /// leaves what that bar ended with.
+    fn past_drawing_list(&mut self, name: &str, back: usize) -> Option<RuntimeValue> {
+        if !registry::DRAWING_COLLECTIONS.contains(&name) {
+            return None;
+        }
+        let history = self.working.histories.get(name)?;
+        let RuntimeValue::Ref(RefKind::Array, id) = history[history.len().checked_sub(back)?]
+        else {
+            return None;
+        };
+        let items = self.working.arrays.items(id)?.to_vec();
+        Some(array::new_array(&mut self.working, items))
+    }
+
     /// `object.field.field`: the parser folds a dotted chain on a plain name into one identifier, so
     /// a chain whose head is a variable is read here, field by field. None when the head is no variable.
     fn field_path(
@@ -545,6 +561,9 @@ impl Session {
             }
         };
         let i = i as usize;
+        if let Some(list) = self.past_drawing_list(&key, i) {
+            return Ok(list);
+        }
         let past = match self.working.histories.get(&key) {
             Some(history) if i <= history.len() => history[history.len() - i].clone(),
             _ => RuntimeValue::Na,
