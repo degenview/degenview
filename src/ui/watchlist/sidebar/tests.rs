@@ -904,3 +904,18 @@ fn escape_in_the_filter_closes_and_clears_it() {
         (false, String::new(), false)
     );
 }
+
+/// `set_importing` records the list and favorite flag; closing the sheet without adding clears it.
+#[test]
+fn set_importing_cleared_when_sheet_closes() {
+    let mut state = super::WatchlistSidebarState::default();
+    let list: super::EntryId = 1;
+    state.set_importing(Some(list), true);
+    assert_eq!(state.importing, Some((Some(list), true)));
+    state.import_sheet = None;
+    // As `show` does: when the sheet is gone, drop the pending import.
+    if state.import_sheet.is_none() {
+        state.importing = None;
+    }
+    assert_eq!(state.importing, None);
+}

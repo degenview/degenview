@@ -1,7 +1,11 @@
 use super::*;
 use crate::model::watchlist::WatchlistEntry;
 use crate::store::Store;
-use degenview_market_core::DataSource;
+use degenview_data::decode::Format;
+use degenview_data::mapping::{Mapping, ValueColumns};
+use degenview_data::source::{Connector, SourceDefinition};
+use degenview_data_core::{DataKind, SymbolCode, SymbolDefinition};
+use degenview_market_core::{DataSource, InstrumentId};
 
 fn item(symbol: &str) -> WatchlistInstrument {
     WatchlistInstrument::from_market(DataSource::Binance, symbol, symbol)
@@ -900,4 +904,81 @@ fn a_preview_names_what_an_edit_takes_away_and_leaves_the_list_alone() {
     assert_eq!(edit.removed, [btc]);
     assert_eq!(edit.headers_deleted.len(), 1);
     assert_eq!(store.lists().iter().find(|l| l.id == id), Some(&list));
+}
+
+/// Importing a local source saves the catalog and activates it so observations are read, and
+/// adding it to Favorites writes through the existing watchlist path.
+#[test]
+fn import_source_saves_catalog_and_optionally_adds_to_favorites() {
+    let shared = SharedStore::new(std::sync::Mutex::new(
+        Store::open_in_memory().expect("store"),
+    ));
+    let mut store = WatchlistStore::new(shared.clone());
+    let favorites = store.favorites();
+
+    let series = [SymbolDefinition::new(
+        SymbolCode::parse("MY_FUND").unwrap(),
+        "My Fund",
+        DataKind::Candles,
+    )];
+    let mut series_for_save = series;
+    series_for_save[0].resolution = Some(degenview_market_core::Timeframe::DAY_1);
+    let source = SourceDefinition {
+        id: "file-1".to_owned(),
+        name: "My Fund".to_owned(),
+        enabled: true,
+        connector: Connector::File {
+            path: "/data/fund.csv".to_owned(),
+            format: Format::Csv {
+                delimiter: ',',
+                header: true,
+            },
+            watch: false,
+        },
+        mapping: Mapping::new(
+            "date",
+            ValueColumns::Ticks {
+                price: "close".to_owned(),
+            },
+        ),
+        aliases: Default::default(),
+    };
+    series_for_save[0].source = source.id.clone();
+
+    // Only import: catalog holds source + series, nothing in Favorites yet.
+    shared
+        .lock()
+        .unwrap()
+        .save_data_catalog(std::slice::from_ref(&source), &series_for_save)
+        .unwrap();
+    assert_eq!(store.data_series(), series_for_save.to_vec());
+    assert_eq!(
+        store
+            .lists()
+            .iter()
+            .find(|l| l.is_favorites)
+            .unwrap()
+            .instruments()
+            .count(),
+        0
+    );
+
+    // Import and add to Favorites: the series' Custom market is added to Favorites.
+    let instrument = InstrumentId::new(DataSource::Custom, series_for_save[0].code.clone());
+    let item = WatchlistInstrument::new(
+        instrument,
+        series_for_save[0].name.clone(),
+        series_for_save[0].code.clone(),
+    );
+    store.add_to_list(favorites, item).unwrap();
+    assert_eq!(
+        store
+            .lists()
+            .iter()
+            .find(|l| l.is_favorites)
+            .unwrap()
+            .instruments()
+            .count(),
+        1
+    );
 }

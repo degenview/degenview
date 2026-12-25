@@ -4,7 +4,7 @@
 mod database;
 mod request;
 
-use super::{Action, State, detail, pinned, pinned_height, words};
+use super::{detail, pinned, pinned_height, words};
 use crate::i18n::{tr, tr_n};
 use crate::model::custom::{Draft, Form, Problem, Reuse, Role, WebForm};
 use crate::ui::icons::Icon;
@@ -37,6 +37,23 @@ pub struct From {
     pub reuse: Reuse,
     /// The source being changed.
     pub editing: Option<SourceDefinition>,
+}
+
+/// What the sheet asks its caller to do: pick a file, read a path, test a request, add a source.
+#[derive(Clone, Debug)]
+pub enum SheetEvent {
+    /// Open the file panel and look at what is chosen.
+    ChooseFile,
+    /// Choose a saved setup to read the next file with.
+    ChooseSetup,
+    /// Look at the file at a typed path.
+    ReadPath(Box<str>),
+    /// Send the request or run the query of the sheet's form once.
+    TestRequest,
+    /// Ask for the SQLite file in the file panel.
+    ChooseDatabase,
+    /// The sheet is finished: add the described source.
+    Add(Box<Draft>),
 }
 
 #[derive(Default)]
@@ -210,13 +227,14 @@ enum Outcome {
     Close,
 }
 
-pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Action>) {
-    let Some(open) = state.sheet.as_mut() else {
-        return;
+pub(crate) fn show(ctx: &egui::Context, sheet: &mut Option<Sheet>) -> Vec<SheetEvent> {
+    let Some(open) = sheet.as_mut() else {
+        return Vec::new();
     };
     let screen = ctx.content_rect().size();
     let width = WIDTH.min(screen.x - 40.0);
     let height = HEIGHT.min(screen.y - 150.0).max(240.0);
+    let mut events = Vec::new();
     let (outcome, escaped) =
         sheet::show_escapable(ctx, Id::unique("data-source-sheet"), width, |ui| {
             ui.add_space(18.0);
@@ -245,9 +263,9 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Act
                     ui.spacing_mut().item_spacing = Vec2::new(8.0, 8.0);
                     match open.step {
                         Step::File => match open.form {
-                            None => file_step(ui, open, actions),
-                            Some(Form::Web(_)) => request::step(ui, open, actions),
-                            Some(Form::Database(_)) => database::step(ui, open, actions),
+                            None => file_step(ui, open, &mut events),
+                            Some(Form::Web(_)) => request::step(ui, open, &mut events),
+                            Some(Form::Database(_)) => database::step(ui, open, &mut events),
                         },
                         Step::Columns => columns_step(ui, open),
                         Step::Series => series_step(ui, open),
@@ -256,11 +274,12 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Act
                 });
             });
             pinned(ui, &wrong);
-            footer(ui, open, actions)
+            footer(ui, open, &mut events)
         });
     if matches!(outcome, Outcome::Close) || escaped {
-        state.sheet = None;
+        *sheet = None;
     }
+    events
 }
 
 fn header(ui: &mut egui::Ui, step: Step, editing: bool, first: &str) {
@@ -293,7 +312,7 @@ fn header(ui: &mut egui::Ui, step: Step, editing: bool, first: &str) {
     });
 }
 
-fn footer(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action>) -> Outcome {
+fn footer(ui: &mut egui::Ui, open: &mut Sheet, events: &mut Vec<SheetEvent>) -> Outcome {
     let mut outcome = Outcome::Stay;
     let step = open.step;
     let ready = open.tested();
@@ -334,7 +353,7 @@ fn footer(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action>) -> Out
                     if kit::sheet_button(ui, label, true, addable).clicked()
                         && let Some(draft) = &open.draft
                     {
-                        actions.push(Action::Add(Box::new(draft.clone())));
+                        events.push(SheetEvent::Add(Box::new(draft.clone())));
                     }
                     if kit::sheet_button(ui, tr!("Back"), false, true).clicked() {
                         next = Some(Step::Columns);
@@ -375,7 +394,7 @@ fn note(ui: &mut egui::Ui, text: &str) {
     );
 }
 
-fn file_step(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action>) {
+fn file_step(ui: &mut egui::Ui, open: &mut Sheet, events: &mut Vec<SheetEvent>) {
     note(
         ui,
         tr!(
@@ -385,13 +404,13 @@ fn file_step(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action>) {
     ui.horizontal(|ui| {
         if kit::push_button(ui, Some(Icon::Folder), tr!("Choose file…"), !open.looking).clicked()
         {
-            actions.push(Action::ChooseFile);
+            events.push(SheetEvent::ChooseFile);
         }
         let editing = open.editing();
         if !editing
             && kit::push_button(ui, None, tr!("Use a saved setup…"), !open.looking).clicked()
         {
-            actions.push(Action::ChooseSetup);
+            events.push(SheetEvent::ChooseSetup);
         }
         if open.looking {
             ui.add(kit::loading::LoadingIndicator::new().size(14.0));
@@ -426,7 +445,7 @@ fn file_step(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action>) {
     .clicked()
         || entered
     {
-        actions.push(Action::ReadPath(open.path.trim().to_owned()));
+        events.push(SheetEvent::ReadPath(Box::from(open.path.trim())));
     }
     ui.add_space(8.0);
     if let Some(problem) = open.problem() {

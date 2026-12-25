@@ -4,7 +4,7 @@
 mod detail;
 mod kinds;
 mod push;
-mod sheet;
+pub(crate) mod sheet;
 pub mod words;
 
 #[cfg(test)]
@@ -12,7 +12,7 @@ mod gallery_tests;
 
 pub use detail::LISTED;
 pub use push::{Preset, PushSheet};
-pub use sheet::{From, Sheet, Step};
+pub use sheet::{From, Sheet, SheetEvent, Step};
 
 use crate::i18n::{tr, tr_n};
 use crate::model::custom::Draft;
@@ -227,7 +227,17 @@ pub fn body(ui: &mut egui::Ui, state: &mut State, input: &Input, actions: &mut V
         status_message(ui, &message.text(), message.is_error);
     }
     confirm(ui.ctx(), state, input, actions);
-    sheet::show(ui.ctx(), state, actions);
+    let sheet_events = sheet::show(ui.ctx(), &mut state.sheet);
+    for event in sheet_events {
+        match event {
+            SheetEvent::ChooseFile => actions.push(Action::ChooseFile),
+            SheetEvent::ChooseSetup => actions.push(Action::ChooseSetup),
+            SheetEvent::ReadPath(path) => actions.push(Action::ReadPath(path.to_string())),
+            SheetEvent::TestRequest => actions.push(Action::TestRequest),
+            SheetEvent::ChooseDatabase => actions.push(Action::ChooseDatabase),
+            SheetEvent::Add(draft) => actions.push(Action::Add(draft)),
+        }
+    }
     push::show(ui.ctx(), state, input, actions);
 }
 
