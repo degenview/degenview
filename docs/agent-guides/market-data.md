@@ -1384,8 +1384,9 @@ TradingView takes readings several times a minute; the venues' histories hold on
 - Candles of the last 29 days are made from the five-minute history, older ones from a coarser
   history fine enough for their length.
 - The forming candle also takes the current reading (`fapi/v1/openInterest`, Bybit's ticker), at
-  most every ten seconds. Readings and five-minute samples are kept in the candle archive
-  (`ports::archive`), so a candle keeps its wicks after a relaunch.
+  most every ten seconds. The five-minute samples are kept in the candle archive
+  (`ports::archive`), and of the readings one row for each five minutes with the range they
+  reached, so a candle keeps its wicks after a relaunch. History pages are read side by side.
 - Five-minute candles of the past have no wicks and cannot: there are only the readings at their two
   ends. TradingView's have them.
 - Bybit's `openInterest` counts both sides, which is what TradingView charts;
