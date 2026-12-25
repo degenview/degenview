@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 1,
+    "text": {
+      "en": "When saved watchlists can't be read, the app no longer says that saving them failed.",
+      "de": "Wenn gespeicherte Watchlists nicht gelesen werden können, meldet die App nicht mehr, dass das Speichern fehlgeschlagen ist.",
+      "es": "Cuando no se pueden leer las listas de seguimiento guardadas, la app ya no indica que no se han podido guardar.",
+      "hi": "जब सहेजी गई वॉचलिस्ट पढ़ी नहीं जा सकतीं, तो ऐप अब यह नहीं कहता कि उन्हें सहेजना विफल रहा।",
+      "pl": "Gdy nie można odczytać zapisanych list obserwowanych, aplikacja nie zgłasza już błędu ich zapisu.",
+      "ru": "Если сохранённые списки наблюдения не удаётся прочитать, приложение больше не сообщает об ошибке сохранения.",
+      "zh": "无法读取已保存的自选列表时，应用不再提示保存失败。",
+      "zh-Hant": "無法讀取已儲存的自選清單時，應用程式不再提示儲存失敗。"
+    }
+  }
+]
