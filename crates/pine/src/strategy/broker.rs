@@ -2365,8 +2365,12 @@ mod tests {
         }
     }
 
+    /// One contract an order, of an account that can afford any order here.
     fn settings() -> StrategySettings {
         StrategySettings {
+            initial_capital: 1_000_000.0,
+            quantity_type: crate::strategy::QuantityType::Fixed,
+            quantity_value: 1.0,
             commission_value: 0.0,
             slippage: 0,
             ..StrategySettings::default()

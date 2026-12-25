@@ -41,12 +41,15 @@ pub struct StrategySettings {
     pub calc_on_every_tick: bool,
 }
 
+/// What TradingView takes for each argument a `//@version=6` declaration leaves out (its v6
+/// reference, `strategy()`), one by one: a `default_qty_value` alone is a percentage. Version 5 had
+/// other defaults, and no script of it runs here.
 impl Default for StrategySettings {
     fn default() -> Self {
         Self {
-            initial_capital: 1_000_000.0,
-            quantity_type: QuantityType::Fixed,
-            quantity_value: 1.0,
+            initial_capital: 100_000.0,
+            quantity_type: QuantityType::PercentOfEquity,
+            quantity_value: 100.0,
             commission_type: CommissionType::Percent,
             commission_value: 0.0,
             slippage: 0,
