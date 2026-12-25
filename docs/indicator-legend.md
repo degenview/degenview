@@ -22,11 +22,16 @@ TradingView. Rows replaced the header's indicator chips
   else the last; no value reads `∅`.
 - Under the pointer the values give way to a bordered pill: eye, gear, `{}`, bin, `…`, 28x22 each.
 - A hidden indicator keeps its pane, a dimmed name and its crossed eye.
-- The toggle under the price chart's rows folds the rows of every pane. Folded it shows how many
-  rows the price chart has, only when more than one; with no price row there is no toggle and nothing
-  stays folded. TradingView also gives another pane a toggle for two or more rows, which this app,
-  one script to a pane, never has. Read from TradingView's `visibleDataSourceCount`,
-  `showCollapserWithOneIndicator` and `onlyOneSourceShown` (2026-12-04).
+- The toggle under the price chart's rows folds the rows of every pane (seen with RSI in a pane,
+  2026-12-20). Folded it shows how many rows the price chart has, only when more than one; with no
+  price row there is no toggle and nothing stays folded. TradingView also gives another pane a
+  toggle for two or more rows, which this app, one script to a pane, never has. Read from
+  TradingView's `visibleDataSourceCount`, `showCollapserWithOneIndicator` and `onlyOneSourceShown`
+  (2026-12-04).
+- **This app differs on purpose:** the toggle folds the price chart's rows only, and every pane
+  keeps its row. TradingView's folded pane is still named by the tags on its scale ("RSI",
+  "RSI-based MA"). This app has no such tags, so its pane would draw plots with nothing to say what
+  they are ([issue 1475](https://github.com/degenview/degenview/issues/1475)).
 
 ## What a row does
 
@@ -49,7 +54,8 @@ TradingView. Rows replaced the header's indicator chips
   portion, during a drag begun on the plot, or while a drawing or a measurement waits for its next
   point: that point can be placed on a row. A press belongs to what it was made on until it is let go
   (`PressClaim`).
-- Rows that do not fit their pane are left out. A folded pane keeps one compact row, with its values, as TradingView does.
+- Rows that do not fit their pane are left out. A pane folded to its title strip keeps one compact
+  row, with its values, as TradingView does; so does every other pane while the legend is folded.
 
 ## Values
 
