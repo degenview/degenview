@@ -555,6 +555,8 @@ impl DegenViewApp {
             // assistant keeps its source in the store.
             let engine = doji.engine();
             if let Ok(mut host) = host.lock() {
+                #[cfg(windows)]
+                host.sync_native_titlebar(ui.ctx());
                 let store = lock(&store);
                 let (notifications, health, alerts) = {
                     let alert = lock(&alert_host);

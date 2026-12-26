@@ -132,6 +132,8 @@ pub struct SettingsHost {
     /// Tests still in flight, by endpoint; each sends its one result when it finishes.
     tests: Vec<(EndpointId, Pending<WebhookDeliveryResult>)>,
     open: bool,
+    #[cfg(windows)]
+    native_titlebar_refresh: u8,
 }
 
 impl SettingsHost {
@@ -171,6 +173,33 @@ impl SettingsHost {
 
     pub fn set_open(&mut self, open: bool) {
         self.open = open;
+        #[cfg(windows)]
+        if !open {
+            self.native_titlebar_refresh = 0;
+        }
+    }
+
+    /// The deferred Settings window may receive its initial native theme before
+    /// Windows activates its title bar. Refresh once after a focused frame.
+    #[cfg(windows)]
+    pub(crate) fn sync_native_titlebar(&mut self, ctx: &egui::Context) {
+        if self.native_titlebar_refresh == 2
+            || !ctx.input(|input| input.viewport().focused == Some(true))
+        {
+            return;
+        }
+        if self.native_titlebar_refresh == 0 {
+            self.native_titlebar_refresh = 1;
+            ctx.request_repaint();
+            return;
+        }
+        self.native_titlebar_refresh = 2;
+        let theme = match ctx.options(|options| options.theme_preference) {
+            egui::ThemePreference::System => egui::SystemTheme::SystemDefault,
+            egui::ThemePreference::Dark => egui::SystemTheme::Dark,
+            egui::ThemePreference::Light => egui::SystemTheme::Light,
+        };
+        ctx.send_viewport_cmd(egui::ViewportCommand::SetTheme(theme));
     }
 
     /// Opens Settings on the About page, where an update check's answer shows (the macOS

@@ -35,7 +35,7 @@ struct Language {
 }
 
 /// Every language, English first. Add a language here, with its catalog (`docs/localization.md`).
-const LANGUAGES: [Language; 9] = [
+const LANGUAGES: [Language; 10] = [
     Language {
         tag: "en",
         native_name: "English",
@@ -93,6 +93,13 @@ const LANGUAGES: [Language; 9] = [
         catalog: Some(include_str!("../../assets/locales/pl.po")),
     },
     Language {
+        tag: "sk",
+        native_name: "Slovenčina",
+        kind: Kind::Natural,
+        capital_nouns: false,
+        catalog: Some(include_str!("../../assets/locales/sk.po")),
+    },
+    Language {
         tag: "en-XA",
         native_name: "Pseudo-locale (en-XA)",
         kind: Kind::Pseudo,
@@ -112,7 +119,7 @@ impl Locale {
     /// and tests, which shows clipped text, fixed widths and text that was never put through
     /// `tr!`. `en-XA` is the standard tag for it.
     #[cfg(test)]
-    pub const PSEUDO: Locale = Locale(8);
+    pub const PSEUDO: Locale = Locale(9);
 
     /// How many languages there are.
     pub(super) const COUNT: usize = LANGUAGES.len();
@@ -353,6 +360,14 @@ mod tests {
             Locale::negotiate(&["en-US", "zh-TW", "zh-CN"], &offered).tag(),
             "en"
         );
+    }
+
+    #[test]
+    fn slovak_answers_the_regional_tag() {
+        let offered: Vec<Locale> = Locale::all().filter(|locale| locale.is_natural()).collect();
+        for requested in ["sk", "sk-SK", "sk_SK"] {
+            assert_eq!(Locale::negotiate(&[requested], &offered).tag(), "sk");
+        }
     }
 
     #[test]
