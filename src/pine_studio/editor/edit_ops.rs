@@ -789,12 +789,46 @@ pub fn backspace(context: &Context) -> Option<Edit> {
 }
 
 /// The call the caret sits inside: its (dotted) name, which argument the caret is in, and that
-/// argument's keyword when it has one (`title = |`).
+/// argument's keyword when it has one (`title = |`). A generic call is named without its type
+/// (`array.new<float>(` is `array.new`).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CallAt {
     pub name: String,
     pub argument: usize,
     pub keyword: Option<String>,
+    /// Every keyword written in the call up to the caret's argument, that one included.
+    pub named: Vec<String>,
+}
+
+/// Where the name before the `(` at `open` ends: before the type list of a generic constructor,
+/// the only calls that have one, so that a comparison (`a > (b)`) is never read as one.
+fn name_end(chars: &[char], open: usize) -> usize {
+    if open == 0 || chars[open - 1] != '>' {
+        return open;
+    }
+    let is_type = |c: &char| c.is_alphanumeric() || "_., []".contains(*c);
+    let mut start = open - 1;
+    while start > 0 && is_type(&chars[start - 1]) {
+        start -= 1;
+    }
+    if start == 0 || chars[start - 1] != '<' {
+        return open;
+    }
+    let head: String = chars[..start - 1].iter().rev().take(10).collect();
+    let head: String = head.chars().rev().collect();
+    let generic = ["array.new", "matrix.new", "map.new"]
+        .iter()
+        .any(|name| head.ends_with(name));
+    if generic { start - 1 } else { open }
+}
+
+/// The `name` of a `name = value` argument.
+fn keyword_of(argument: &[char]) -> Option<String> {
+    let argument: String = argument.iter().collect();
+    let (left, right) = argument.split_once('=')?;
+    let left = left.trim();
+    let valid = !left.is_empty() && left.chars().all(|c| c.is_alphanumeric() || c == '_');
+    (valid && !right.starts_with('=')).then(|| left.to_owned())
 }
 
 pub fn enclosing_call(text: &str, caret: usize) -> Option<CallAt> {
@@ -805,15 +839,17 @@ pub fn enclosing_call(text: &str, caret: usize) -> Option<CallAt> {
         return None;
     }
     let is_name = |c: char| c.is_alphanumeric() || c == '_' || c == '.';
-    let mut start = open;
+    let end = name_end(&context.chars, open);
+    let mut start = end;
     while start > 0 && is_name(context.chars[start - 1]) {
         start -= 1;
     }
-    let name: String = context.chars[start..open].iter().collect();
+    let name: String = context.chars[start..end].iter().collect();
     if name.is_empty() || name.starts_with(|c: char| c.is_ascii_digit()) {
         return None;
     }
     let (mut depth, mut argument, mut segment_start) = (0usize, 0usize, open + 1);
+    let mut named = Vec::new();
     for i in open + 1..caret.min(context.chars.len()) {
         if context.in_text(i) {
             continue;
@@ -822,6 +858,7 @@ pub fn enclosing_call(text: &str, caret: usize) -> Option<CallAt> {
             '(' | '[' => depth += 1,
             ')' | ']' => depth = depth.saturating_sub(1),
             ',' if depth == 0 => {
+                named.extend(keyword_of(&context.chars[segment_start..i]));
                 argument += 1;
                 segment_start = i + 1;
             }
@@ -846,16 +883,13 @@ pub fn enclosing_call(text: &str, caret: usize) -> Option<CallAt> {
         }
         end += 1;
     }
-    let segment: String = context.chars[segment_start..end].iter().collect();
-    let keyword = segment.split_once('=').and_then(|(left, right)| {
-        let left = left.trim();
-        let valid = !left.is_empty() && left.chars().all(|c| c.is_alphanumeric() || c == '_');
-        (valid && !right.starts_with('=')).then(|| left.to_owned())
-    });
+    let keyword = keyword_of(&context.chars[segment_start..end]);
+    named.extend(keyword.clone());
     Some(CallAt {
         name,
         argument,
         keyword,
+        named,
     })
 }
 
@@ -1146,7 +1180,8 @@ mod tests {
             Some(CallAt {
                 name: "plot".into(),
                 argument: 1,
-                keyword: None
+                keyword: None,
+                named: vec![]
             })
         );
         assert_eq!(
@@ -1154,7 +1189,8 @@ mod tests {
             Some(CallAt {
                 name: "ta.sma".into(),
                 argument: 0,
-                keyword: None
+                keyword: None,
+                named: vec![]
             })
         );
         assert_eq!(
@@ -1162,7 +1198,8 @@ mod tests {
             Some(CallAt {
                 name: "plot".into(),
                 argument: 1,
-                keyword: Some("title".into())
+                keyword: Some("title".into()),
+                named: vec!["title".into()]
             })
         );
         // Nested calls and brackets: the commas of inner calls don't count.
@@ -1179,8 +1216,24 @@ mod tests {
             Some(CallAt {
                 name: "plot".into(),
                 argument: 0,
-                keyword: None
+                keyword: None,
+                named: vec![]
             })
+        );
+        // Generic constructors are named without their type; a comparison is not a type.
+        let name = |text: &str| at(text).map(|c| c.name);
+        for text in [
+            "array.new<float>(",
+            "x = map.new<string, float>(",
+            "matrix.new<lib.T>(",
+        ] {
+            assert!(name(text).unwrap().ends_with(".new"), "{text}");
+        }
+        assert_eq!(name("a < b > ("), None);
+        assert_eq!(name("x.new<float>("), None);
+        assert_eq!(
+            at("plot(title = x, color = ").map(|c| c.named),
+            Some(vec!["title".into(), "color".into()])
         );
         assert_eq!(at("x == "), None);
     }

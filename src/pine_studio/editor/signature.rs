@@ -5,7 +5,7 @@
 
 use super::edit_ops::{self, CallAt};
 use super::symbols::{self, Kind, SymbolTable};
-use degenview_pine::compiler::{signatures::signature_of, symbol_catalog};
+use degenview_pine::compiler::{signature_forms, symbol_catalog};
 
 /// What to show: the call, its parameters, and which one the caret is on.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -20,7 +20,8 @@ pub struct Help {
     /// while typing.
     pub returns: String,
     pub active: Option<usize>,
-    /// How many other declarations of this name there are (a function declared for several types).
+    /// How many other declarations of this name there are (a function declared for several types,
+    /// a builtin's other forms).
     pub overloads: usize,
 }
 
@@ -52,15 +53,34 @@ pub fn help_with(source: &str, caret: usize, table: &SymbolTable) -> Option<Help
     if let Some(help) = user_help(&call, caret, table) {
         return Some(help);
     }
-    let (parameters, returns) = signature_of(&call.name)?;
-    let active = active_parameter(&parameters, &call);
+    builtin_help(call)
+}
+
+/// Help for a builtin, in the first of its forms that takes what is typed: every keyword, and the
+/// argument the caret is in.
+fn builtin_help(call: CallAt) -> Option<Help> {
+    let mut forms = signature_forms::forms(&call.name)?;
+    let named = |form: &signature_forms::Form| {
+        call.named
+            .iter()
+            .all(|keyword| form.parameters.contains(keyword))
+    };
+    let reaches =
+        |form: &signature_forms::Form| active_parameter(&form.parameters, &call).is_some();
+    let chosen = forms
+        .iter()
+        .position(|form| named(form) && reaches(form))
+        .or_else(|| forms.iter().position(named))
+        .unwrap_or_default();
+    let overloads = forms.len() - 1;
+    let form = forms.swap_remove(chosen);
     Some(Help {
+        active: active_parameter(&form.parameters, &call),
+        names: form.parameters.clone(),
+        parameters: form.parameters,
+        returns: form.returns.to_owned(),
         name: call.name,
-        names: parameters.clone(),
-        parameters,
-        returns: returns.to_owned(),
-        active,
-        overloads: 0,
+        overloads,
     })
 }
 
@@ -240,6 +260,38 @@ mod tests {
                 .active
         };
         assert_eq!((at_name("d ="), at_name("c =")), (Some(3), Some(2)));
+    }
+
+    #[test]
+    fn an_overloaded_builtin_shows_the_form_that_takes_what_is_typed() {
+        let first = |text: &str| {
+            let found = at_end(text).unwrap();
+            (found.parameters[0].clone(), found.active, found.overloads)
+        };
+        assert_eq!(first("label.new("), ("x".into(), Some(0), 1));
+        assert_eq!(first("label.new(point = "), ("point".into(), Some(0), 1));
+        assert_eq!(
+            first("label.new(point = p, text = "),
+            ("point".into(), Some(1), 1)
+        );
+        assert_eq!(first("timestamp(dateString = ").0, "dateString");
+        assert_eq!(first("timestamp(timezone = ").0, "timezone");
+        // Past the end of the shorter form.
+        assert_eq!(
+            first("log.info(\"{0}\", close, "),
+            ("formatString".into(), Some(1), 1)
+        );
+        assert_eq!(
+            at_end("ta.vwap(hlc3, true, ").unwrap().returns,
+            "[series float, series float, series float]"
+        );
+    }
+
+    #[test]
+    fn a_generic_constructor_has_help() {
+        for text in ["array.new<float>(", "matrix.new<int>(2, "] {
+            assert!(at_end(text).is_some(), "{text}");
+        }
     }
 
     #[test]

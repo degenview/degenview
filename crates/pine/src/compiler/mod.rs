@@ -4,6 +4,7 @@
 
 pub mod program;
 pub mod registry;
+pub mod signature_forms;
 pub mod signatures;
 pub mod symbol_catalog;
 

@@ -724,8 +724,7 @@ mod tests {
     use super::accepted;
 
     /// Each function's parameter lists as TradingView's v6 reference gives them (`a|b` for two
-    /// forms), checked against its compiler, which also takes `indicator(symbol)` and
-    /// `strategy(alert_message)`.
+    /// forms), checked against its compiler. The form signature help shows first is written first.
     const TRADINGVIEW: &str = include_str!("tradingview_parameters.txt");
 
     /// A variadic tail (`…`, `...`, `arg0`) names no parameter of its own.
@@ -746,7 +745,13 @@ mod tests {
             if name.starts_with("tile.") {
                 continue;
             }
-            let theirs = named(forms.split(['|', ',']));
+            let mut theirs = named(forms.split(['|', ',']));
+            // The compiler takes these two; the reference lists neither.
+            match name {
+                "indicator" => theirs.insert("symbol"),
+                "strategy" => theirs.insert("alert_message"),
+                _ => false,
+            };
             let ours = named(accepted(name).unwrap_or_default().into_iter());
             if theirs != ours {
                 let missing: Vec<_> = theirs.difference(&ours).collect();
