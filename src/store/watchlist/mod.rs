@@ -1,6 +1,10 @@
 //! Persistence and mutation for the tab's watchlists. Lists live in the `watchlist`
 //! document table; per-market flags live in `watchlist.flags` and per-list symbol display choices
 //! live in `watchlist.symbolDisplay`.
+//!
+//! What is held in memory is for drawing. A change is made to what the database holds by then, in
+//! the transaction that saves it, so it never takes back what someone else wrote meanwhile: a
+//! second running copy of the app, or iCloud Sync.
 
 use crate::model::watchlist::layout::Flags;
 use crate::model::watchlist::text::ImportReport;
@@ -8,7 +12,7 @@ use crate::model::watchlist::{
     EntryId, MAX_LISTS, Watchlist, WatchlistColumn, WatchlistError, WatchlistFlag,
     WatchlistInstrument, WatchlistSort, WatchlistSymbolDisplay,
 };
-use crate::store::{Document, SharedStore};
+use crate::store::{Document, SharedStore, Store};
 use degenview_market_core::lock::lock;
 use degenview_market_core::{DataSource, InstrumentId};
 use std::collections::HashMap;
@@ -189,6 +193,64 @@ fn respell_flags(flags: Flags) -> (Flags, bool) {
     (respelled, moved)
 }
 
+/// Puts stored lists right where they can be without losing anything the user chose: a second
+/// Favorites list becomes an ordinary one, rows saved when `BTC` and `BTCUSDT` were two markets
+/// are one now (the first stays), and a repeated row id gets a new one. Returns whether anything
+/// changed.
+fn repair(lists: &mut [Watchlist]) -> bool {
+    let mut any = false;
+    let mut seen_favorites = false;
+    for list in lists {
+        if list.is_favorites {
+            if seen_favorites {
+                list.is_favorites = false;
+                any = true;
+            }
+            seen_favorites = true;
+        }
+        any |= list.repair();
+    }
+    any
+}
+
+/// Adds an empty Favorites list where `lists` have none, under `id` when it is free. Returns
+/// whether it did.
+fn ensure_favorites(lists: &mut Vec<Watchlist>, id: Option<EntryId>) -> bool {
+    if lists.iter().any(|list| list.is_favorites) {
+        return false;
+    }
+    let mut favorites = Watchlist::new("Favorites");
+    favorites.is_favorites = true;
+    if let Some(id) = id.filter(|id| lists.iter().all(|list| list.id != *id)) {
+        favorites.id = id;
+    }
+    lists.push(favorites);
+    true
+}
+
+/// The lists the database holds now, with a Favorites list among them, which is `favorites` when the
+/// rows have none, and how each names its symbols. Not repaired: that is for loading alone.
+fn stored(store: &Store, favorites: EntryId) -> rusqlite::Result<(Vec<Watchlist>, SymbolDisplays)> {
+    let mut lists = store.documents_strict::<Watchlist>("watchlist")?;
+    let displays = store
+        .setting_strict::<SymbolDisplays>(SYMBOL_DISPLAY_KEY)?
+        .unwrap_or_default();
+    ensure_favorites(&mut lists, Some(favorites));
+    apply_symbol_displays(&mut lists, &displays);
+    Ok((lists, displays))
+}
+
+/// The one way a list gets in: there is room for it and its name may be a list's.
+fn append(lists: &mut Vec<Watchlist>, mut list: Watchlist) -> Result<EntryId, WatchlistError> {
+    if lists.len() >= MAX_LISTS {
+        return Err(WatchlistError::TooManyLists);
+    }
+    list.name = Watchlist::validated(&list.name)?;
+    let id = list.id;
+    lists.push(list);
+    Ok(id)
+}
+
 impl WatchlistStore {
     pub fn new(store: SharedStore) -> Self {
         let (mut lists, flags, symbol_displays, load_error) = {
@@ -212,12 +274,7 @@ impl WatchlistStore {
         if let Some(error) = &load_error {
             log_load_error(error);
         }
-        let had_favorites = lists.iter().any(|list| list.is_favorites);
-        if !had_favorites {
-            let mut favorites = Watchlist::new("Favorites");
-            favorites.is_favorites = true;
-            lists.push(favorites);
-        }
+        let mut repaired = ensure_favorites(&mut lists, None);
         apply_symbol_displays(&mut lists, &symbol_displays);
         let (flags, flags_respelled) = respell_flags(flags);
         let mut this = Self {
@@ -229,12 +286,12 @@ impl WatchlistStore {
             save_error: None,
         };
         if !this.load_failed {
-            let repaired = this.repair();
-            if !had_favorites || repaired {
-                this.persist();
+            repaired |= repair(&mut this.lists);
+            if repaired {
+                this.save_repairs();
             }
             if flags_respelled {
-                this.persist_flags();
+                this.change_flags(|_| {});
             }
         }
         this
@@ -249,8 +306,7 @@ impl WatchlistStore {
     }
 
     /// Takes the lists and flags from the store again, discarding what is held in memory. Used
-    /// after another process or iCloud Sync wrote them: this store otherwise writes back from its
-    /// own copy and would undo that change on the next edit.
+    /// after iCloud Sync wrote them, so that they are shown; the next edit would take them in too.
     pub fn reload(&mut self) {
         let (loaded, loaded_flags, loaded_displays) = {
             let store = lock(&self.store);
@@ -282,38 +338,13 @@ impl WatchlistStore {
         self.symbol_displays = symbol_displays;
         self.load_failed = false;
         self.save_error = None;
-        let had_favorites = lists.iter().any(|list| list.is_favorites);
-        if !had_favorites {
-            let mut favorites = Watchlist::new("Favorites");
-            favorites.is_favorites = true;
-            lists.push(favorites);
-        }
+        let mut repaired = ensure_favorites(&mut lists, Some(self.favorites()));
+        repaired |= repair(&mut lists);
         apply_symbol_displays(&mut lists, &self.symbol_displays);
         self.lists = lists;
-        let repaired = self.repair();
-        if !had_favorites || repaired {
-            self.persist();
+        if repaired {
+            self.save_repairs();
         }
-    }
-
-    /// Puts stored lists right where they can be without losing anything the user chose: a
-    /// second Favorites list becomes an ordinary one, rows saved when `BTC` and `BTCUSDT`
-    /// were two markets are one now (the first stays), and a repeated row id gets a new one.
-    /// Returns whether anything changed.
-    fn repair(&mut self) -> bool {
-        let mut any = false;
-        let mut seen_favorites = false;
-        for list in &mut self.lists {
-            if list.is_favorites {
-                if seen_favorites {
-                    list.is_favorites = false;
-                    any = true;
-                }
-                seen_favorites = true;
-            }
-            any |= list.repair();
-        }
-        any
     }
 
     pub fn load_failed(&self) -> bool {
@@ -328,74 +359,135 @@ impl WatchlistStore {
         self.save_error = None;
     }
 
-    fn persist(&mut self) -> bool {
+    /// Makes `change` to the lists as the database holds them by then, and saves them with it. The
+    /// copy held here may be older than that (another running copy of the app wrote, or iCloud Sync
+    /// did), and saving it would delete what was added since. The lists read become the ones held.
+    ///
+    /// `change` answers with its result and whether it changed anything: only then is something
+    /// written. One that refuses leaves the lists it was given as they were.
+    fn update<R>(
+        &mut self,
+        change: impl FnOnce(&mut Vec<Watchlist>) -> Result<(R, bool), WatchlistError>,
+    ) -> Result<R, WatchlistError> {
         if self.load_failed {
-            return false;
+            return Err(WatchlistError::PersistenceUnavailable);
         }
-        let store = lock(&self.store);
-        match store.replace_documents("watchlist", &self.lists) {
-            Ok(()) => true,
+        let favorites = self.favorites();
+        let shared = SharedStore::clone(&self.store);
+        let store = lock(&shared);
+        let saved = store.in_transaction(|| {
+            let (mut lists, displays) = stored(&store, favorites)?;
+            let answer = change(&mut lists);
+            if matches!(answer, Ok((_, true))) {
+                store.replace_documents("watchlist", &lists)?;
+            }
+            Ok::<_, rusqlite::Error>((lists, displays, answer))
+        });
+        match saved {
+            Ok((lists, displays, answer)) => {
+                self.hold(lists, displays);
+                answer.map(|(result, _)| result)
+            }
             Err(error) => {
                 self.save_error = Some(format!("Could not save watchlists: {error}"));
-                match store.documents_strict::<Watchlist>("watchlist") {
-                    Ok(mut lists) => {
-                        if !lists.iter().any(|list| list.is_favorites) {
-                            let mut favorites = Watchlist::new("Favorites");
-                            favorites.is_favorites = true;
-                            lists.push(favorites);
-                        }
-                        apply_symbol_displays(&mut lists, &self.symbol_displays);
-                        self.lists = lists;
-                    }
+                match stored(&store, favorites) {
+                    Ok((lists, displays)) => self.hold(lists, displays),
                     Err(error) => {
                         log_load_error(&error);
                         self.load_failed = true;
                     }
                 }
-                false
+                Err(WatchlistError::SaveFailed)
             }
         }
     }
 
-    fn persist_flags(&mut self) {
+    /// Holds what is stored in place of what was held so far. The companies found for their stocks
+    /// ([`Self::resolve_companies`]) are not stored, so they are carried over.
+    fn hold(&mut self, mut lists: Vec<Watchlist>, displays: SymbolDisplays) {
+        let companies: HashMap<String, String> = self
+            .lists
+            .iter()
+            .flat_map(Watchlist::instruments)
+            .filter_map(|item| Some((item.instrument.key(), item.resolved_name.clone()?)))
+            .collect();
+        if !companies.is_empty() {
+            for list in &mut lists {
+                list.resolve_companies(&|instrument| companies.get(&instrument.key()).cloned());
+            }
+        }
+        self.lists = lists;
+        self.symbol_displays = displays;
+    }
+
+    /// Puts the stored lists right and saves them, when loading had to do that to those it read.
+    fn save_repairs(&mut self) {
+        // A failed save is in `save_error`.
+        let _ = self.update(|lists| {
+            repair(lists);
+            Ok(((), true))
+        });
+    }
+
+    /// Makes `change` to the flags as they are stored by then and saves them; see
+    /// [`Self::update`].
+    fn change_flags(&mut self, change: impl FnOnce(&mut Flags)) {
         if self.load_failed {
             return;
         }
         let store = lock(&self.store);
-        if let Err(error) = store.set_setting("watchlist.flags", &self.flags) {
-            self.save_error = Some(format!("Could not save watchlist flags: {error}"));
-            match store.setting_strict::<Flags>("watchlist.flags") {
-                Ok(flags) => self.flags = flags.unwrap_or_default(),
-                Err(error) => {
-                    log_load_error(&error);
-                    self.load_failed = true;
-                }
-            }
-        }
-    }
-
-    fn persist_symbol_displays(&mut self) -> bool {
-        if self.load_failed {
-            return false;
-        }
-        let store = lock(&self.store);
-        match store.set_setting(SYMBOL_DISPLAY_KEY, &self.symbol_displays) {
-            Ok(()) => true,
+        let read = || store.setting_strict::<Flags>("watchlist.flags");
+        let saved = store.in_transaction(|| {
+            let (mut flags, _) = respell_flags(read()?.unwrap_or_default());
+            change(&mut flags);
+            store.set_setting("watchlist.flags", &flags)?;
+            Ok::<_, rusqlite::Error>(flags)
+        });
+        match saved {
+            Ok(flags) => self.flags = flags,
             Err(error) => {
-                self.save_error = Some(format!("Could not save watchlist display: {error}"));
-                match store.setting_strict::<SymbolDisplays>(SYMBOL_DISPLAY_KEY) {
-                    Ok(displays) => {
-                        self.symbol_displays = displays.unwrap_or_default();
-                        apply_symbol_displays(&mut self.lists, &self.symbol_displays);
-                    }
+                self.save_error = Some(format!("Could not save watchlist flags: {error}"));
+                match read() {
+                    Ok(flags) => self.flags = respell_flags(flags.unwrap_or_default()).0,
                     Err(error) => {
                         log_load_error(&error);
                         self.load_failed = true;
                     }
                 }
-                false
             }
         }
+    }
+
+    /// Makes `change` to the symbol displays as they are stored by then and saves them; see
+    /// [`Self::update`]. Returns whether they were saved.
+    fn change_symbol_displays(&mut self, change: impl FnOnce(&mut SymbolDisplays)) -> bool {
+        if self.load_failed {
+            return false;
+        }
+        let store = lock(&self.store);
+        let read = || store.setting_strict::<SymbolDisplays>(SYMBOL_DISPLAY_KEY);
+        let saved = store.in_transaction(|| {
+            let mut displays = read()?.unwrap_or_default();
+            change(&mut displays);
+            store.set_setting(SYMBOL_DISPLAY_KEY, &displays)?;
+            Ok::<_, rusqlite::Error>(displays)
+        });
+        let is_saved = saved.is_ok();
+        let displays = saved.or_else(|error| {
+            self.save_error = Some(format!("Could not save watchlist display: {error}"));
+            read().map(Option::unwrap_or_default)
+        });
+        match displays {
+            Ok(displays) => {
+                self.symbol_displays = displays;
+                apply_symbol_displays(&mut self.lists, &self.symbol_displays);
+            }
+            Err(error) => {
+                log_load_error(&error);
+                self.load_failed = true;
+            }
+        }
+        is_saved
     }
 
     /// The Favorites list id (always present after construction).
@@ -417,28 +509,22 @@ impl WatchlistStore {
         edit: bool,
         change: impl FnOnce(&mut Watchlist) -> Result<(), WatchlistError>,
     ) -> Result<bool, WatchlistError> {
-        if self.load_failed {
-            return Err(WatchlistError::PersistenceUnavailable);
-        }
-        let index = self
-            .lists
-            .iter()
-            .position(|list| list.id == id)
-            .ok_or(WatchlistError::NotFound)?;
-        let mut candidate = self.lists[index].clone();
-        change(&mut candidate)?;
-        if candidate == self.lists[index] {
-            return Ok(false);
-        }
-        if edit {
-            candidate.touch();
-        }
-        self.lists[index] = candidate;
-        if self.persist() {
-            Ok(true)
-        } else {
-            Err(WatchlistError::SaveFailed)
-        }
+        self.update(|lists| {
+            let list = lists
+                .iter_mut()
+                .find(|list| list.id == id)
+                .ok_or(WatchlistError::NotFound)?;
+            let mut candidate = list.clone();
+            change(&mut candidate)?;
+            let changed = candidate != *list;
+            if changed {
+                if edit {
+                    candidate.touch();
+                }
+                *list = candidate;
+            }
+            Ok((changed, changed))
+        })
     }
 
     // MARK: Lists
@@ -460,38 +546,18 @@ impl WatchlistStore {
     /// name no list may have, or that there is no room for, fails alone; a save that fails, fails
     /// all of them.
     pub fn add_lists(&mut self, lists: Vec<Watchlist>) -> Vec<Result<EntryId, WatchlistError>> {
-        let mut answers: Vec<_> = lists.into_iter().map(|list| self.append(list)).collect();
-        if answers.iter().any(Result::is_ok) && !self.persist() {
-            for answer in answers.iter_mut().filter(|answer| answer.is_ok()) {
-                *answer = Err(WatchlistError::SaveFailed);
-            }
-        }
-        answers
+        let count = lists.len();
+        self.update(|stored| {
+            let answers: Vec<_> = lists.into_iter().map(|list| append(stored, list)).collect();
+            let any = answers.iter().any(Result::is_ok);
+            Ok((answers, any))
+        })
+        .unwrap_or_else(|error| vec![Err(error); count])
     }
 
     /// Adds one new list and saves it.
     fn insert(&mut self, list: Watchlist) -> Result<EntryId, WatchlistError> {
-        let id = self.append(list)?;
-        if self.persist() {
-            Ok(id)
-        } else {
-            Err(WatchlistError::SaveFailed)
-        }
-    }
-
-    /// The one way a list gets in: there is room for it and its name may be a list's. Not yet
-    /// saved.
-    fn append(&mut self, mut list: Watchlist) -> Result<EntryId, WatchlistError> {
-        if self.load_failed {
-            return Err(WatchlistError::PersistenceUnavailable);
-        }
-        if self.lists.len() >= MAX_LISTS {
-            return Err(WatchlistError::TooManyLists);
-        }
-        list.name = Watchlist::validated(&list.name)?;
-        let id = list.id;
-        self.lists.push(list);
-        Ok(id)
+        self.update(|lists| Ok((append(lists, list)?, true)))
     }
 
     pub fn rename_list(&mut self, id: EntryId, name: &str) -> Result<bool, WatchlistError> {
@@ -503,43 +569,43 @@ impl WatchlistStore {
     }
 
     pub fn duplicate_list(&mut self, id: EntryId, name: &str) -> Result<EntryId, WatchlistError> {
-        let copy = self
-            .lists
-            .iter()
-            .find(|list| list.id == id)
-            .map(|list| list.duplicated(name))
-            .ok_or(WatchlistError::NotFound)?;
-        let display = copy.display.symbol_display;
-        let new_id = self.insert(copy)?;
+        let (new_id, display) = self.update(|lists| {
+            let copy = lists
+                .iter()
+                .find(|list| list.id == id)
+                .map(|list| list.duplicated(name))
+                .ok_or(WatchlistError::NotFound)?;
+            let display = copy.display.symbol_display;
+            Ok(((append(lists, copy)?, display), true))
+        })?;
         if display != WatchlistSymbolDisplay::default() {
-            self.symbol_displays.insert(new_id.to_string(), display);
-            let _ = self.persist_symbol_displays();
+            self.change_symbol_displays(|displays| {
+                displays.insert(new_id.to_string(), display);
+            });
         }
         Ok(new_id)
     }
 
     /// Deletes a list; Favorites never deletes (`Ok(false)`).
     pub fn delete_list(&mut self, id: EntryId) -> Result<bool, WatchlistError> {
-        if self.load_failed {
-            return Err(WatchlistError::PersistenceUnavailable);
-        }
-        let list = self
-            .lists
-            .iter()
-            .find(|list| list.id == id)
-            .ok_or(WatchlistError::NotFound)?;
-        if list.is_favorites {
-            return Ok(false);
-        }
-        self.lists.retain(|list| list.id != id);
-        if self.persist() {
-            if self.symbol_displays.remove(&id.to_string()).is_some() {
-                let _ = self.persist_symbol_displays();
+        let deleted = self.update(|lists| {
+            let index = lists
+                .iter()
+                .position(|list| list.id == id)
+                .ok_or(WatchlistError::NotFound)?;
+            let deletes = !lists[index].is_favorites;
+            if deletes {
+                lists.remove(index);
             }
-            Ok(true)
-        } else {
-            Err(WatchlistError::SaveFailed)
+            Ok((deletes, deletes))
+        })?;
+        let key = id.to_string();
+        if deleted && self.symbol_displays.contains_key(&key) {
+            self.change_symbol_displays(|displays| {
+                displays.remove(&key);
+            });
         }
+        Ok(deleted)
     }
 
     // MARK: Contents
@@ -703,14 +769,15 @@ impl WatchlistStore {
         if self.lists[index].display.symbol_display == display {
             return Ok(false);
         }
-        self.lists[index].display.symbol_display = display;
-        let key = list.to_string();
-        if display == WatchlistSymbolDisplay::default() {
-            self.symbol_displays.remove(&key);
-        } else {
-            self.symbol_displays.insert(key, display);
-        }
-        if self.persist_symbol_displays() {
+        let saved = self.change_symbol_displays(|displays| {
+            let key = list.to_string();
+            if display == WatchlistSymbolDisplay::default() {
+                displays.remove(&key);
+            } else {
+                displays.insert(key, display);
+            }
+        });
+        if saved {
             Ok(true)
         } else {
             Err(WatchlistError::SaveFailed)
@@ -727,15 +794,12 @@ impl WatchlistStore {
         if self.flags.get(&key) == flag.as_ref() {
             return;
         }
-        match flag {
-            Some(flag) => {
-                self.flags.insert(key, flag);
-            }
-            None => {
-                self.flags.remove(&key);
-            }
-        }
-        self.persist_flags();
+        self.change_flags(|flags| {
+            match flag {
+                Some(flag) => flags.insert(key, flag),
+                None => flags.remove(&key),
+            };
+        });
     }
 
     // MARK: Import / export

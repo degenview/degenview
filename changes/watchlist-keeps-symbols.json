@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 7,
+    "text": {
+      "en": "Symbols added to a watchlist no longer disappear when DegenView is open twice.",
+      "de": "Zu einer Watchlist hinzugefügte Symbole verschwinden nicht mehr, wenn DegenView zweimal geöffnet ist.",
+      "es": "Los símbolos añadidos a una lista de seguimiento ya no desaparecen cuando DegenView está abierto dos veces.",
+      "hi": "DegenView दो बार खुला होने पर वॉचलिस्ट में जोड़े गए सिंबल अब गायब नहीं होते।",
+      "pl": "Symbole dodane do listy obserwowanych nie znikają już, gdy DegenView jest otwarty dwa razy.",
+      "ru": "Символы, добавленные в список наблюдения, больше не пропадают, когда DegenView открыт дважды.",
+      "zh": "同时打开两个 DegenView 时，添加到自选列表的标的不再消失。",
+      "zh-Hant": "同時開啟兩個 DegenView 時，加入自選清單的標的不再消失。"
+    }
+  }
+]

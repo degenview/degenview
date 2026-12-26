@@ -23,6 +23,11 @@ See [iCloud Sync](../icloud-sync.md) and [Tabs and state](tabs-state.md) for fea
   Whatever decides what the write replaces or removes (a strict read, "is it still empty") is read
   inside the closure; before the lock another connection can still change it
   (`store::other_writer` tests this).
+- **A collection held in memory is not what gets saved.** Nothing stops the app from being started
+  twice on Windows or Linux, and iCloud Sync writes on its own, so the rows may be newer than the
+  copy a host draws. `WatchlistStore::update` makes each change to the rows as stored, inside the
+  transaction that saves them, and then holds what it read. Never write a whole collection back
+  from a copy read earlier: that deletes what was added since.
 - **A write can wait on the UI thread.** It waits up to the 5 s busy timeout for another writer's
   lock, and holding the `SharedStore` mutex meanwhile stalls every reader of it. The app's own
   writers hold the lock for milliseconds (measured on a 4 MB store on macOS: every snapshot save
