@@ -21,7 +21,7 @@ use tungstenite::client::IntoClientRequest;
 use tungstenite::http::{HeaderName, HeaderValue};
 use tungstenite::protocol::WebSocketConfig;
 use tungstenite::stream::MaybeTlsStream;
-use tungstenite::{HandshakeError, Message, WebSocket};
+use tungstenite::{Message, WebSocket};
 
 /// The most one message may hold.
 const MAX_MESSAGE_BYTES: usize = 4 << 20;
@@ -71,8 +71,13 @@ fn refused(
     settings: &StreamSettings,
     secret: Option<&str>,
 ) -> ImportError {
-    let tungstenite::Error::Http(response) = error else {
-        return cannot_connect(settings, secret, error.to_string());
+    let response = match error {
+        tungstenite::Error::Http(response) => response,
+        // In its own words, without the "IO error" in front of them.
+        tungstenite::Error::Io(error) => {
+            return cannot_connect(settings, secret, error.to_string());
+        }
+        error => return cannot_connect(settings, secret, error.to_string()),
     };
     ImportError::Rest(match response.status().as_u16() {
         status @ (401 | 403) => RestError::Unauthorized(status),
@@ -114,11 +119,8 @@ fn open(
     let config = WebSocketConfig::default()
         .max_message_size(Some(MAX_MESSAGE_BYTES))
         .max_frame_size(Some(MAX_MESSAGE_BYTES));
-    let (mut socket, _) = tungstenite::client_tls_with_config(request, stream, Some(config), None)
-        .map_err(|error| match error {
-            HandshakeError::Failure(error) => refused(error, settings, secret),
-            HandshakeError::Interrupted(_) => broken("the handshake timed out".to_owned()),
-        })?;
+    let mut socket = ws::handshake(request, stream, Some(config))
+        .map_err(|error| refused(error, settings, secret))?;
     ws::configure(&mut socket).map_err(|error| broken(error.to_string()))?;
     ws::set_read_timeout(&mut socket, POLL).map_err(|error| broken(error.to_string()))?;
     for message in opening {

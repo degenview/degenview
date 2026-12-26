@@ -270,10 +270,10 @@ A SQLite file or a PostgreSQL server, asked with one query of the user's own, ag
   `BEGIN READ ONLY` transaction. Give the app a role that may only read all the same: a read-only
   transaction does not limit what a role may see, or what a server's functions do outside it.
 - **Connection.** Beyond this computer PostgreSQL is encrypted and its certificate checked against
-  the system's roots; there is no "prefer" that falls back to plain. A plain connection is a switch
-  the user turns on. It goes through the app's proxy setting. Not supported: client certificates,
-  channel binding, a server's own certificate authority that the system does not trust, Unix
-  sockets.
+  the system's roots and the bundled public ones ([Network](network-proxy.md)); there is no
+  "prefer" that falls back to plain. A plain connection is a switch the user turns on. It goes
+  through the app's proxy setting. Not supported: client certificates, channel binding, a server's
+  own certificate authority that the system does not trust, Unix sockets.
 - **Password.** Kept with the other data secrets, for one user, host and port. A setup file holds
   neither the user name, the password nor a SQLite file's path.
 - **Tests** against a server run only where `DEGENVIEW_TEST_POSTGRES=host:port/database` and

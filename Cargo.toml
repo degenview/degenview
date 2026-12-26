@@ -205,7 +205,10 @@ degenview-doji.workspace = true
 degenview-fundamentals = { version = "=0.1.2", default-features = false }
 tokio-postgres = { version = "0.7.18", default-features = false }
 futures-util = { version = "0.3.34", default-features = false }
+# What a TLS handshake of the app's own trusts (`service::net::tls`): the system's roots and the
+# bundled ones, the list `ureq` already compiles in.
 rustls-native-certs = "0.8"
+webpki-roots = { version = "1.0.10", default-features = false }
 
 # Secret storage on Linux (docs/flatpak.md): the Secret Service, or the Secret portal in a Flatpak.
 # The syllables a text field measures, cut as epaint cuts them (`ui::kit::TextEdit`).

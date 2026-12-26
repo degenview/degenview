@@ -3,12 +3,12 @@
 //! gives every value as text.
 //!
 //! The one connection a run makes goes through the app's proxy setting. Beyond this computer it is
-//! encrypted and the server's certificate is checked against the system's roots, unless the user
+//! encrypted and the server's certificate is checked against the roots of [`tls`], unless the user
 //! allowed a plain connection.
 
 use super::{RUN_LIMIT, Table};
 use crate::service::custom::import::{Gate, ImportError};
-use crate::service::net::ws;
+use crate::service::net::{tls, ws};
 use degenview_data::database::{self, DatabaseSettings, Engine};
 use futures_util::StreamExt;
 use std::future::Future;
@@ -21,8 +21,8 @@ use tokio::net::TcpStream;
 use tokio_postgres::config::SslMode;
 use tokio_postgres::tls::{ChannelBinding, TlsConnect};
 use tokio_postgres::{Client, Connection, NoTls, SimpleQueryMessage};
+use tokio_rustls::rustls::ClientConfig;
 use tokio_rustls::rustls::pki_types::ServerName;
-use tokio_rustls::rustls::{ClientConfig, RootCertStore, crypto::ring};
 use tokio_rustls::{TlsConnector, client};
 
 pub(super) fn run(
@@ -69,7 +69,7 @@ pub(super) fn run(
                 let name = ServerName::try_from(bare.to_owned())
                     .map_err(|_| ImportError::Network("not a server name".to_owned()))?;
                 let tls = Tls {
-                    config: tls_config()?,
+                    config: tls::client_config(),
                     name,
                 };
                 let (client, connection) = config.connect_raw(socket, tls).await.map_err(said)?;
@@ -168,17 +168,6 @@ fn said(error: tokio_postgres::Error) -> ImportError {
     } else {
         ImportError::Network(text)
     }
-}
-
-fn tls_config() -> Result<Arc<ClientConfig>, ImportError> {
-    let mut roots = RootCertStore::empty();
-    roots.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
-    let config = ClientConfig::builder_with_provider(Arc::new(ring::default_provider()))
-        .with_safe_default_protocol_versions()
-        .map_err(|error| ImportError::Network(error.to_string()))?
-        .with_root_certificates(roots)
-        .with_no_client_auth();
-    Ok(Arc::new(config))
 }
 
 struct Tls {

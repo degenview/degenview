@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "On a new Windows installation, live prices and symbol search no longer fail for some markets, such as Deriv, with a certificate error.",
+      "de": "Auf einem neu installierten Windows schlagen Live-Kurse und die Symbolsuche bei manchen Märkten, etwa Deriv, nicht mehr mit einem Zertifikatsfehler fehl.",
+      "es": "En una instalación nueva de Windows, los precios en vivo y la búsqueda de símbolos ya no fallan en algunos mercados, como Deriv, por un error de certificado.",
+      "hi": "नए इंस्टॉल किए गए Windows पर Deriv जैसे कुछ बाज़ारों के लाइव भाव और सिंबल खोज अब सर्टिफ़िकेट की गड़बड़ी के कारण विफल नहीं होते।",
+      "pl": "W świeżo zainstalowanym systemie Windows ceny na żywo i wyszukiwanie symboli na niektórych rynkach, takich jak Deriv, nie kończą się już błędem certyfikatu.",
+      "ru": "В только что установленной Windows котировки в реальном времени и поиск символов на некоторых рынках, например Deriv, больше не прерываются из-за ошибки сертификата.",
+      "zh": "在新安装的 Windows 上，Deriv 等部分市场的实时价格和标的搜索不再因证书错误而失败。",
+      "zh-Hant": "在新安裝的 Windows 上，Deriv 等部分市場的即時價格和標的搜尋不再因憑證錯誤而失敗。"
+    }
+  }
+]
