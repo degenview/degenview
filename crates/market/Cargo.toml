@@ -11,10 +11,14 @@ publish = false
 # socket, reads a file or draws.
 [dependencies]
 degenview-data-core.workspace = true
+flate2.workspace = true
 degenview-market-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# An exchange's history published as zipped files, and the checksum beside each.
+sha2.workspace = true
 thiserror.workspace = true
+zip.workspace = true
 
 [features]
 # The fake ports and the venues built on them (`ports::fakes`), for the app's own tests. Never

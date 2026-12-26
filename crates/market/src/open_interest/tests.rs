@@ -317,3 +317,173 @@ fn a_candle_keeps_after_a_relaunch_what_was_seen_while_it_formed() {
     .expect("candles");
     assert_eq!(relaunched[0].high, 130.0);
 }
+
+/// A day's file as Binance publishes it: zipped, its rows in no order and some twice.
+fn day_file(date: &str, rows: &[(&str, f64)]) -> (Vec<u8>, Vec<u8>) {
+    use sha2::{Digest, Sha256};
+    use std::io::Write;
+    let mut text = "create_time,symbol,sum_open_interest,sum_open_interest_value,x\n".to_owned();
+    for (clock, value) in rows {
+        text.push_str(&format!("{date} {clock},BTCUSDT,{value}.0000,1,2\n"));
+    }
+    let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    writer
+        .start_file("day.csv", zip::write::SimpleFileOptions::default())
+        .expect("entry");
+    writer.write_all(text.as_bytes()).expect("written");
+    let packed = writer.finish().expect("zipped").into_inner();
+    let digest: String = Sha256::digest(&packed)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let checksum = format!("{digest}  day.zip\n").into_bytes();
+    (packed, checksum)
+}
+
+/// 2026-10-01, long before the thirty days the API keeps at the rig's noon.
+fn old_day() -> i64 {
+    degenview_market_core::calendar::days_from_civil(2026, 10, 1) * 24 * HOUR
+}
+
+fn old_candle(rig: &Rig) -> Vec<Kline> {
+    let symbol = VenueSymbol::new(DataSource::Binance, "BTCUSDT.P_OI");
+    let day = old_day();
+    let request = CandleRequest::between(&symbol, Timeframe::DAY_1, day, day + 24 * HOUR, 10);
+    crate::binance::Binance::new(&rig.context())
+        .fetch_candles(&request)
+        .expect("candles")
+}
+
+#[test]
+fn a_day_older_than_the_api_keeps_is_read_from_its_file_once() {
+    let rig = Rig::new();
+    let (packed, checksum) = day_file(
+        "2026-10-01",
+        &[
+            ("12:00:00", 150.0),
+            ("00:00:00", 100.0),
+            ("06:05:00", 90.0),
+            ("06:10:00", 95.0),
+            ("00:00:00", 100.0),
+            ("23:55:00", 120.0),
+        ],
+    );
+    rig.http.file("BTCUSDT-metrics-2026-10-01.zip", packed);
+    rig.http
+        .file("BTCUSDT-metrics-2026-10-01.zip.CHECKSUM", checksum);
+    let candle = old_candle(&rig).remove(0);
+    assert_eq!(
+        (
+            candle.open_time,
+            candle.open,
+            candle.high,
+            candle.low,
+            candle.close
+        ),
+        (old_day(), 100.0, 150.0, 90.0, 120.0)
+    );
+    let zips = |rig: &Rig| {
+        let name = "2026-10-01.zip";
+        rig.http
+            .urls()
+            .iter()
+            .filter(|url| url.ends_with(name))
+            .count()
+    };
+    assert_eq!(zips(&rig), 1);
+    // A new run draws it from the archive.
+    assert_eq!(old_candle(&rig).remove(0).high, 150.0);
+    assert_eq!(zips(&rig), 1);
+}
+
+#[test]
+fn a_file_that_fails_its_checksum_is_not_drawn_and_is_asked_again() {
+    let rig = Rig::new();
+    let (packed, _) = day_file("2026-10-01", &[("00:00:00", 100.0)]);
+    rig.http.file("BTCUSDT-metrics-2026-10-01.zip", packed);
+    rig.http.file(
+        "BTCUSDT-metrics-2026-10-01.zip.CHECKSUM",
+        b"00  day.zip\n".to_vec(),
+    );
+    let venue = crate::binance::Binance::new(&rig.context());
+    let symbol = VenueSymbol::new(DataSource::Binance, "BTCUSDT.P_OI");
+    let day = old_day();
+    let request = CandleRequest::between(&symbol, Timeframe::DAY_1, day, day + 24 * HOUR, 10);
+    // Nothing to draw: the page failed, and asking again asks the host again.
+    assert!(venue.fetch_candles(&request).is_err());
+    assert!(venue.fetch_candles(&request).is_err());
+    let asked = rig.http.urls();
+    let zips = asked.iter().filter(|url| url.ends_with("2026-10-01.zip"));
+    assert_eq!(zips.count(), 2);
+}
+
+#[test]
+fn opening_a_chart_reads_no_file_and_shows_no_part_of_a_day() {
+    let rig = Rig::new();
+    let now = rig.context().clock.now_ms();
+    let today = now - now.rem_euclid(24 * HOUR);
+    // The API's history starts in the middle of a day, thirty days back.
+    let edge = today - 30 * 24 * HOUR + 13 * HOUR;
+    rig.http.on("period=4h", &binance_rows(&[(edge, "90")]));
+    rig.http.on("period=5m", &binance_rows(&[(today, "100")]));
+    empty_pages(&rig, 20);
+    let venue = crate::binance::Binance::new(&rig.context());
+    let symbol = VenueSymbol::new(DataSource::Binance, "BTCUSDT.P_OI");
+    let candles = venue
+        .fetch_candles(&CandleRequest::latest(&symbol, Timeframe::DAY_1, 500))
+        .expect("candles");
+    assert_eq!(candles[0].open_time, today);
+    assert!(rig.http.urls().iter().all(|url| !url.ends_with(".zip")));
+}
+
+/// A file for each of the `days` from `first`, each with one row of `100 +` its place.
+fn day_files(rig: &Rig, first: i64, days: i64) {
+    for place in 0..days {
+        let day = first / (24 * HOUR) + place;
+        let (year, month, date) = degenview_market_core::calendar::civil_from_days(day);
+        let date = format!("{year:04}-{month:02}-{date:02}");
+        let (packed, checksum) = day_file(&date, &[("00:00:00", 100.0 + place as f64)]);
+        let name = format!("BTCUSDT-metrics-{date}.zip");
+        rig.http.file(&format!("{name}.CHECKSUM"), checksum);
+        rig.http.file(&name, packed);
+    }
+}
+
+#[test]
+fn a_candle_longer_than_the_api_keeps_opens_with_its_first_day() {
+    let rig = Rig::new();
+    let now = rig.context().clock.now_ms();
+    let quarter = Timeframe::parse("3M").expect("length");
+    let opens = degenview_market_core::market::bucket::bucket_start_ms(quarter, now);
+    let kept = now - 30 * 24 * HOUR;
+    assert!(
+        opens < kept - 24 * HOUR,
+        "the quarter is older than the API"
+    );
+    day_files(&rig, opens, (kept - opens) / (24 * HOUR) + 1);
+    rig.http.on("period=4h", &binance_rows(&[]));
+    rig.http.on(
+        "period=5m",
+        &binance_rows(&[(now - now.rem_euclid(24 * HOUR), "500")]),
+    );
+    empty_pages(&rig, 40);
+    let symbol = VenueSymbol::new(DataSource::Binance, "BTCUSDT.P_OI");
+    let candles = crate::binance::Binance::new(&rig.context())
+        .fetch_candles(&CandleRequest::latest(&symbol, quarter, 500))
+        .expect("candles");
+    let candle = candles.last().expect("the quarter");
+    assert_eq!((candle.open_time, candle.open), (opens, 100.0));
+}
+
+#[test]
+fn the_week_a_contract_was_listed_in_is_drawn() {
+    let rig = Rig::new();
+    day_files(&rig, old_day(), 4);
+    let symbol = VenueSymbol::new(DataSource::Binance, "BTCUSDT.P_OI");
+    let week = Timeframe::parse("1W").expect("length");
+    let request = CandleRequest::between(&symbol, week, 0, old_day() + 4 * 24 * HOUR, 10);
+    let candles = crate::binance::Binance::new(&rig.context())
+        .fetch_candles(&request)
+        .expect("candles");
+    assert_eq!(candles.first().expect("the first week").open, 100.0);
+}

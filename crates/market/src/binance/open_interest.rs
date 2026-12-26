@@ -1,6 +1,7 @@
-//! Binance's history of a perpetual's open interest: the last 30 days, 500 samples a request.
+//! Binance's history of a perpetual's open interest: the last 30 days from its API, 500 samples a
+//! request, and what is older from its public files.
 
-use super::{Binance, MARKET_STATUSES};
+use super::{Binance, MARKET_STATUSES, open_interest_files};
 use crate::error::ProviderError;
 use crate::open_interest::{Sample, SampleCache, Samples, paged};
 use crate::ports::archive::CandleArchive;
@@ -36,6 +37,21 @@ impl Samples for Binance {
             });
         let body = self.http.fetch(Listing::BINANCE_PERPETUAL, &request)?;
         parse_reading(&body)
+    }
+
+    fn kept_from(&self, now_ms: i64) -> Option<i64> {
+        Some(now_ms - KEPT_MS)
+    }
+
+    fn older(
+        &self,
+        perpetual: &str,
+        period: Timeframe,
+        from_ms: i64,
+        to_ms: i64,
+    ) -> Result<Vec<Sample>, ProviderError> {
+        let samples = open_interest_files::samples(self, perpetual, (from_ms, to_ms))?;
+        Ok(open_interest_files::thinned(samples, period))
     }
 
     fn samples(
