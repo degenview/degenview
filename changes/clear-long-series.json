@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 5,
+    "text": {
+      "en": "Removing a data source, or clearing its data, no longer freezes the window when it holds a long history.",
+      "de": "Das Entfernen einer Datenquelle oder das Löschen ihrer Daten friert das Fenster nicht mehr ein, wenn sie eine lange Historie enthält.",
+      "es": "Eliminar una fuente de datos, o borrar sus datos, ya no congela la ventana cuando contiene un historial largo.",
+      "hi": "लंबे इतिहास वाले डेटा स्रोत को हटाने या उसका डेटा साफ़ करने पर विंडो अब अटकती नहीं।",
+      "pl": "Usunięcie źródła danych lub wyczyszczenie jego danych nie zawiesza już okna, gdy zawiera ono długą historię.",
+      "ru": "Удаление источника данных или очистка его данных больше не подвешивает окно, если в нём длинная история.",
+      "zh": "移除数据源或清除其数据时，即使其中有很长的历史记录，窗口也不会再卡住。",
+      "zh-Hant": "移除資料來源或清除其資料時，即使其中有很長的歷史記錄，視窗也不會再卡住。"
+    }
+  }
+]

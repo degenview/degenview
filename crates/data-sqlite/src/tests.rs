@@ -245,3 +245,66 @@ fn a_checkpoint_survives_reopening_and_goes_with_the_series() {
     store.clear(&code).unwrap();
     assert_eq!(store.checkpoint(&code).unwrap(), None);
 }
+
+/// How many rows the file holds: of series, observations and changes.
+fn rows(scratch: &Scratch) -> [i64; 3] {
+    let connection = Connection::open(&scratch.0).unwrap();
+    ["series", "observation", "change"].map(|table| {
+        connection
+            .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| {
+                row.get(0)
+            })
+            .unwrap()
+    })
+}
+
+#[test]
+fn a_cleared_series_is_empty_at_once_and_swept_later() {
+    let scratch = Scratch::new();
+    let store = scratch.open();
+    let many: Vec<_> = (0..SWEPT as i64 * 2 + 10).map(|at| tick(at, 1.0)).collect();
+    store.write(&code("GONE"), &many).unwrap();
+    store.write(&code("KEPT"), &many[..3]).unwrap();
+    store.clear(&code("GONE")).unwrap();
+
+    // Nothing has been removed yet, and nobody can tell.
+    assert_eq!(rows(&scratch)[1], many.len() as i64 + 3);
+    let nothing: [Observation; 0] = [];
+    let read = |name| store.read(&code(name), Range::default()).unwrap();
+    assert_eq!(read("GONE"), nothing);
+    assert_eq!(store.coverage(&code("GONE")).unwrap(), None);
+    assert_eq!(store.revision(&code("GONE")).unwrap(), 2);
+
+    // Written again before the sweep, by an app that was started again meanwhile.
+    drop(store);
+    let store = scratch.open();
+    store.write(&code("GONE"), &many[..2]).unwrap();
+    assert_eq!(store.revision(&code("GONE")).unwrap(), 3);
+
+    let mut sweeps = 0;
+    while store.sweep().unwrap() {
+        sweeps += 1;
+    }
+    assert_eq!(sweeps, 3, "a part at a time");
+    let read = |name| store.read(&code(name), Range::default()).unwrap();
+    assert_eq!(read("GONE"), many[..2]);
+    assert_eq!(read("KEPT"), many[..3]);
+    assert_eq!(rows(&scratch), [2, 5, 3]);
+    assert!(!store.sweep().unwrap());
+}
+
+#[test]
+fn a_series_cleared_twice_before_a_sweep_goes_whole() {
+    let scratch = Scratch::new();
+    let store = scratch.open();
+    for _ in 0..2 {
+        store.write(&code("A"), &[tick(1, 1.0)]).unwrap();
+        store.clear(&code("A")).unwrap();
+    }
+    // Nothing is held: there is nothing to clear, and no change to tell of.
+    store.clear(&code("A")).unwrap();
+    assert_eq!(store.revision(&code("A")).unwrap(), 4);
+    while store.sweep().unwrap() {}
+    assert_eq!(rows(&scratch), [1, 0, 1]);
+    assert_eq!(store.revision(&code("A")).unwrap(), 4);
+}

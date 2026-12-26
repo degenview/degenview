@@ -431,7 +431,10 @@ dxFeed is a market source of its own, not a custom one: [dxFeed](dxfeed.md).
 
 Each source shows its state, symbols, file, how much it holds and which days, and rows refused.
 It can be switched off, read now, edited, duplicated, cleared or removed. Removing takes its
-symbols and their data; the file is never touched.
+symbols and their data; the file is never touched. A series is empty at once however much it held:
+its observations are removed from `custom-data.sqlite` in the background, a few thousand at a time,
+and what the app's end interrupts goes on at the next start (`ObservationStore::sweep`,
+`src/service/custom/sweep.rs`).
 
 **Editing** reopens the sheet on the source. Symbol codes stay as they are. When the change alters
 how rows are read (path, format, columns, kind, candle length, availability or fields) the series are

@@ -96,8 +96,16 @@ pub trait ObservationStore: Send + Sync {
         self.delete(code, i64::MIN, before_ms)
     }
 
-    /// Removes everything held of the series, its checkpoint included.
+    /// Removes everything held of the series, its checkpoint included. It takes no longer for a
+    /// long series than for a short one, since a window may be waiting: a store that needs time
+    /// for that leaves the work to [`Self::sweep`].
     fn clear(&self, code: &SymbolCode) -> Result<(), StoreError>;
+
+    /// Does a little of the work that [`Self::clear`] left behind, and says whether to call
+    /// again. Nothing a reader sees depends on it.
+    fn sweep(&self) -> Result<bool, StoreError> {
+        Ok(false)
+    }
 
     /// How far whoever fetches the series has brought it without a gap, in the time observations
     /// describe: where the next fetch starts. Newer observations may be held than this.
