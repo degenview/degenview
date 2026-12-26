@@ -217,9 +217,10 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     symbol is searched on every venue of the tab (a venue picked in the pull-down does not narrow it,
     as the prefix overrides it) and listed under "POLONIEX isn't supported · matches from
     other venues", and with no match the card reads "POLONIEX isn't supported. Searched: Binance,
-    Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, BingX, Gate.io, MEXC, Bitvavo, Bitstamp, Bitpanda, Robinhood, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Interactive Brokers, Vietcap, Moscow Exchange, Tiingo, Oanda, Twelve Data, biquote, and Deriv." A plain miss reads
-    "Nothing matches “zzz”. Searched:
-    …" with the venues asked (the pull-down's one, or the tab's). Return on no result does nothing.
+    Coinbase, OKX, …". A plain miss reads "Nothing matches “zzz”. Searched: …". Both name the
+    venues that answered the search (`Listing::answered`), not one without its key or whose program
+    is not running. Where none answered (`OANDA:zzz` without a key), the card says that the venue
+    could not be searched. Return on no result does nothing.
   - **A builder's dex is not a venue.** Hyperliquid writes the markets of a third party's dex
     `dex:TICKER` (`io:AAPL`, `xyz:SP500`), and which dexes exist is not known to the parser, so for
     an unknown prefix Hyperliquid is asked for the whole text (`Lookup::query_for`). When it lists
