@@ -313,21 +313,21 @@ impl TypeChecker {
                     body,
                     ..
                 } => {
-                    let mut operands = vec![self.infer(from, scope), self.infer(to, scope)];
-                    if let Some(step) = step {
-                        operands.push(self.infer(step, scope));
-                    }
+                    // The counter is what it starts from; the end may be a float beside an int. A step
+                    // may not, on TradingView: here it makes the counter one as the script runs.
+                    let start = self.infer(from, scope).kind();
+                    self.infer(to, scope);
+                    let step = step.as_ref().map(|step| self.infer(step, scope).kind());
+                    let broken = start == Some(ValueType::Int)
+                        && step.is_some_and(|step| step != Some(ValueType::Int));
                     let mut inner = scope.clone();
-                    let all_int = operands.iter().all(|o| o.kind() == Some(ValueType::Int));
-                    let any_float = operands.iter().any(|o| o.kind() == Some(ValueType::Float));
                     inner.insert(
                         variable.clone(),
-                        if all_int {
-                            Inferred::Known(ValueType::Int, Some(Qualifier::Series))
-                        } else if any_float {
-                            Inferred::Known(ValueType::Float, Some(Qualifier::Series))
-                        } else {
-                            Inferred::Unknown
+                        match start {
+                            Some(kind) if is_numeric(kind) && !broken => {
+                                Inferred::Known(kind, Some(Qualifier::Series))
+                            }
+                            _ => Inferred::Unknown,
                         },
                     );
                     self.check_statements(body, &mut inner);
@@ -762,6 +762,21 @@ impl TypeChecker {
             }
             return;
         }
+        if let declared @ (Ty::Array(_) | Ty::Matrix(_)) = self.ty_of(*target) {
+            let given = self.ty_of(value);
+            if declared.accepts(&given).is_none() {
+                self.error(
+                    "PINE3032",
+                    format!(
+                        "Cannot assign {} to {} variable '{name}'.",
+                        given.describe(),
+                        declared.describe()
+                    ),
+                    expression.range(),
+                );
+                return;
+            }
+        }
         let Inferred::Known(kind, _) = *target else {
             return;
         };
@@ -1019,6 +1034,22 @@ impl TypeChecker {
         if op.is_comparison() && (a == Inferred::Na || b == Inferred::Na) {
             return Inferred::Known(ValueType::Bool, Some(Qualifier::Series));
         }
+        if let Some(refused) = self.no_operand(op, a, b) {
+            self.error(
+                "PINE3034",
+                format!(
+                    "Operator '{}' cannot be applied to {}.",
+                    op.symbol(),
+                    refused.describe()
+                ),
+                range,
+            );
+            return if op.is_comparison() {
+                Inferred::Known(ValueType::Bool, Some(Qualifier::Series))
+            } else {
+                Inferred::Unknown
+            };
+        }
         let (Some(x), Some(y)) = (a.kind(), b.kind()) else {
             // A comparison, `and` and `or` give a bool whatever their operands are, also when one
             // is not known yet: it is what makes a last line of one read false, not na, when empty.
@@ -1109,6 +1140,21 @@ impl TypeChecker {
         Inferred::Unknown
     }
 
+    /// The type of `a` or `b` that `op` takes on neither side, whatever the other one is. The name of a
+    /// library's type may be its enum's, which is compared, so only the script's own types count.
+    /// `and` and `or` say themselves what they want.
+    fn no_operand(&self, op: BinaryOperator, a: Inferred, b: Inferred) -> Option<Ty> {
+        if matches!(op, BinaryOperator::And | BinaryOperator::Or) {
+            return None;
+        }
+        let compared = matches!(op, BinaryOperator::Equal | BinaryOperator::NotEqual);
+        [a, b].into_iter().map(|side| self.ty_of(side)).find(|ty| {
+            let foreign =
+                matches!(ty, Ty::Udt(name) if self.imports || !self.udts.contains_key(name));
+            !foreign && (!ty.is_comparable() || (!compared && ty.is_drawing()))
+        })
+    }
+
     // MARK: Calls
 
     fn call(
@@ -1159,6 +1205,7 @@ impl TypeChecker {
         if let Some(object) = name.strip_suffix(".new")
             && self.udts.contains_key(object)
         {
+            self.check_collection_fields(object, arguments, &values);
             let ty = Ty::Udt(object.to_owned());
             return self.inferred_of(&ty, Some(Qualifier::Series));
         }
@@ -1224,6 +1271,20 @@ impl TypeChecker {
         {
             let receiver = self.ty_of(*map);
             self.check_map_write(&receiver, member, written, range);
+        }
+        if let Some(member) = name.strip_prefix("array.")
+            && let Some(array) = builtin_types::given(arguments, &values, "id", 0)
+        {
+            let receiver = self.ty_of(*array);
+            self.check_array_call(&receiver, member, arguments, &values, 1, range);
+        }
+        if name == "str.tostring"
+            && let Some(value) = builtin_types::given(arguments, &values, "value", 0)
+            && let given = self.ty_of(*value)
+            && !is_written_out(&given)
+        {
+            let expected = "an array of numbers, text or bools";
+            self.unusable_argument(name, "value", &given, expected, range);
         }
         self.refine_collection(name, &values, result)
     }
@@ -1460,7 +1521,7 @@ impl TypeChecker {
                 _ => Ty::Any,
             })
         } else if name == "array.from" {
-            values.first().map(|first| self.ty_of(*first))
+            Some(self.element_of(values))
         } else if name == "str.split" {
             Some(Ty::Scalar(ValueType::String))
         } else {
@@ -1472,6 +1533,31 @@ impl TypeChecker {
                 self.inferred_of(&Ty::Array(Box::new(element)), qualifier)
             }
             None => result,
+        }
+    }
+
+    /// The element type of `array.from(…)`: floats once one of the numbers is a float, and not known
+    /// where a number stands beside a value that may be one.
+    fn element_of(&self, values: &[Inferred]) -> Ty {
+        let written: Vec<Ty> = values
+            .iter()
+            .filter(|value| **value != Inferred::Na)
+            .map(|value| self.ty_of(*value))
+            .collect();
+        let float = Ty::Scalar(ValueType::Float);
+        let is_number = |ty: &Ty| float.accepts(ty).is_some();
+        let Some(first) = written.iter().find(|ty| **ty != Ty::Any) else {
+            return Ty::Any;
+        };
+        if !is_number(first) {
+            return first.clone();
+        }
+        if written.contains(&float) {
+            float
+        } else if written.contains(&Ty::Any) {
+            Ty::Any
+        } else {
+            first.clone()
         }
     }
 
@@ -1593,7 +1679,12 @@ impl TypeChecker {
                     && reasons
                         .iter()
                         .all(|(id, _)| self.callables.get(*id).kind == FunctionKind::Method);
-                if only_methods {
+                // A value of the wrong type is refused as TradingView does (measured 2026-12-24).
+                let wrong_types = !reasons.is_empty()
+                    && reasons
+                        .iter()
+                        .all(|(_, reason)| matches!(reason, NoFit::Type { .. }));
+                if only_methods || wrong_types {
                     self.refused(name, &reasons, arguments, false, range);
                 } else {
                     // Not refused, so the run still calls one of them by name.
@@ -1717,6 +1808,17 @@ impl TypeChecker {
                 match self.builtin_method(&receiver_ty, receiver, member, values, site) {
                     Some(result) => {
                         self.check_map_write(&receiver_ty, member, values, range);
+                        // A library may export a method of this name, which then takes the call.
+                        if !self.imports {
+                            self.check_array_call(
+                                &receiver_ty,
+                                member,
+                                arguments,
+                                values,
+                                0,
+                                range,
+                            );
+                        }
                         result
                     }
                     None => {
@@ -1814,6 +1916,97 @@ impl TypeChecker {
                 );
             }
         }
+    }
+
+    /// A value written to an array or looked for in it must be of the type the array holds, and what
+    /// computes with the elements takes no array of others. `shift` is how many arguments stand
+    /// before the ones a method call writes: 1 in `array.push(a, b)`, 0 in `a.push(b)`.
+    fn check_array_call(
+        &mut self,
+        receiver: &Ty,
+        member: &str,
+        arguments: &[Argument],
+        values: &[Inferred],
+        shift: usize,
+        range: SourceRange,
+    ) {
+        let Ty::Array(element) = receiver else {
+            return;
+        };
+        let name = format!("array.{member}");
+        if let Some(taken) = Ty::elements_for(member) {
+            let fits = match &**element {
+                Ty::Any => true,
+                Ty::Scalar(kind) => taken.contains(kind),
+                _ => false,
+            };
+            if !fits {
+                let expected = Ty::Array(Box::new(Ty::Scalar(taken[0]))).describe();
+                self.unusable_argument(&name, "id", receiver, &expected, range);
+            }
+            return;
+        }
+        let (parameter, position, declared) = match member {
+            "push" | "unshift" | "fill" | "includes" | "indexof" | "lastindexof" => {
+                ("value", 0, &**element)
+            }
+            "insert" | "set" => ("value", 1, &**element),
+            "concat" => ("id2", 0, receiver),
+            _ => return,
+        };
+        let Some(value) = builtin_types::given(arguments, values, parameter, position + shift)
+        else {
+            return;
+        };
+        let given = self.ty_of(*value);
+        if declared.accepts(&given).is_none() {
+            self.unusable_argument(&name, parameter, &given, &declared.describe(), range);
+        }
+    }
+
+    /// A field that is a collection takes one of its own type in `T.new(…)`.
+    fn check_collection_fields(
+        &mut self,
+        object: &str,
+        arguments: &[Argument],
+        values: &[Inferred],
+    ) {
+        let fields = self.udts.get(object).cloned().unwrap_or_default();
+        for (position, (field, declared)) in fields.iter().enumerate() {
+            if !matches!(declared, Ty::Array(_) | Ty::Matrix(_) | Ty::Map(..)) {
+                continue;
+            }
+            let Some(value) = builtin_types::given(arguments, values, field, position) else {
+                continue;
+            };
+            let given = self.ty_of(*value);
+            if declared.accepts(&given).is_none() {
+                let range = arguments
+                    .iter()
+                    .find(|argument| argument.name.as_deref() == Some(field))
+                    .or_else(|| arguments.get(position))
+                    .map(|argument| argument.value.range());
+                if let Some(range) = range {
+                    let name = format!("{object}.new");
+                    self.unusable_argument(&name, field, &given, &declared.describe(), range);
+                }
+            }
+        }
+    }
+
+    fn unusable_argument(
+        &mut self,
+        call: &str,
+        argument: &str,
+        given: &Ty,
+        expected: &str,
+        range: SourceRange,
+    ) {
+        let message = format!(
+            "Cannot call \"{call}\" with argument \"{argument}\". An argument of \"{}\" type was used but \"{expected}\" is expected.",
+            given.describe()
+        );
+        self.error("CE10123", message, range);
     }
 
     fn unknown_method(&mut self, member: &str, receiver: &Ty, range: SourceRange) {
@@ -2089,6 +2282,25 @@ fn evaluates_expression(name: &str, position: usize, argument: &Argument) -> boo
         }
 }
 
+/// Whether `str.tostring` writes an array out: one of numbers, text or bools, or of what is not known.
+fn is_written_out(array: &Ty) -> bool {
+    let Ty::Array(element) = array else {
+        return true;
+    };
+    match &**element {
+        Ty::Scalar(kind) => matches!(
+            kind,
+            ValueType::Int
+                | ValueType::Float
+                | ValueType::Time
+                | ValueType::String
+                | ValueType::Bool
+        ),
+        Ty::Udt(_) | Ty::Enum(_) => false,
+        _ => true,
+    }
+}
+
 fn unify(a: Inferred, b: Inferred, test: Option<Qualifier>) -> Inferred {
     match (a, b) {
         (Inferred::Known(x, qx), Inferred::Known(y, qy)) => {
@@ -2290,6 +2502,369 @@ mod tests {
         }
         let reassignment = "map<float, float> m = na\nm := map.new<int, float>()\n";
         assert!(check(reassignment).iter().any(|d| d.code == "PINE3032"));
+    }
+
+    #[test]
+    fn an_array_takes_only_what_it_holds() {
+        let types = "type A\n    int n = 0\ntype B\n    int n = 0\n";
+        for source in [
+            // Each measured on TradingView (2026-12-03, 2026-12-24).
+            "box.all.push(line.new(0, 1.0, 1, 2.0))\n",
+            "table.all.push(1)\n",
+            "box.all.includes(1)\n",
+            "array.push(box.all, 1)\n",
+            "array.push(id = box.all, value = 1)\n",
+            "a = array.new<box>()\na.unshift(1)\n",
+            "a = array.new_line()\na.set(0, \"x\")\n",
+            "a = array.new_line()\na.insert(0, box.all.first())\n",
+            "a = array.new_label()\na.fill(true)\n",
+            "a = array.new_float()\na.push(\"x\")\n",
+            "a = array.new_string()\na.indexof(1)\n",
+            "a = array.new_int()\na.push(1.5)\n",
+            "a = array.new_int()\nx = a.includes(close)\n",
+            "a = array.new_bool()\na.push(1)\n",
+            "a = array.from(1, 2)\na.push(3.5)\n",
+            "box.all.concat(line.all)\n",
+            "a = array.new_int()\na.concat(array.new_float())\n",
+            "a = array.new_string()\na.lastindexof(close)\n",
+            "a = array.new_string()\na.push(array.new_string())\n",
+            &format!("{types}a = array.new<A>()\na.push(B.new())\n"),
+        ] {
+            let found = check(source);
+            assert_eq!(found.len(), 1, "{source}: {found:?}");
+            assert_eq!(found[0].code, "CE10123", "{source}");
+        }
+        for source in [
+            "box.all.push(box.new(0, 1.0, 1, 2.0))\n",
+            "box.all.push(na)\nbox.all.includes(na)\n",
+            "a = array.new_float()\na.push(1)\na.push(close)\na.set(0, bar_index)\na.fill(time)\n",
+            "a = array.from(1, 2.5)\na.push(3.5)\na.includes(close)\n",
+            "a = array.from(na, 1, close)\na.push(3.5)\n",
+            "f(x) => x\na = array.from(1, f(2.5))\na.push(3.5)\n",
+            "a = array.new_int()\na.push(time)\na.push(4 / 2)\na.push(bar_index / 2)\n",
+            "a = array.new_int()\na.push(math.round(close))\n",
+            "a = array.new_float()\na.concat(array.new_int())\n",
+            "a = array.from(nz(bar_index, 1.5))\na.push(2.5)\na := array.new_float()\n",
+            "a = array.from(0, nz(bar_index, 1.5))\na.push(2.5)\n",
+            "enum E\n    x\n    y\na = array.new<E>()\na.push(E.x)\nb = a.includes(E.y)\n",
+            "a = array.new_float()\na.fill(0.0, 1, 2)\na.insert(0, 1.0)\n",
+            "f(x) => x\na = array.new_line()\na.push(f(1))\n",
+            "f(x) =>\n    x.push(1)\nf(array.new_int())\n",
+            &format!("{types}a = array.new<A>()\na.push(A.new())\na.includes(a.first())\n"),
+        ] {
+            assert!(check(source).is_empty(), "{source}: {:?}", check(source));
+        }
+    }
+
+    /// A library may export a method called like the builtin, which this checker cannot see.
+    #[test]
+    fn a_method_of_an_array_is_left_alone_where_a_library_is_imported() {
+        let found = |source: &str| {
+            let mut parser = Parser::new(
+                Lexer::new(source).lex().tokens,
+                crate::Limits::default(),
+                HashSet::new(),
+            );
+            let (statements, _) = parser.parse();
+            TypeChecker::check_program(&statements, true)
+                .diagnostics
+                .len()
+        };
+        assert_eq!(found("a = array.new_bool()\nx = a.join(\",\")\n"), 0);
+        assert_eq!(found("a = array.new_bool()\nx = array.join(a, \",\")\n"), 1);
+    }
+
+    /// Which numbers are whole ones on TradingView (measured 2026-12-24), by what an array of ints
+    /// takes.
+    #[test]
+    fn an_int_array_takes_what_gives_an_int_on_tradingview() {
+        for value in [
+            "ta.median(bar_index, 5)",
+            "ta.range(bar_index, 5)",
+            "ta.mode(bar_index, 5)",
+            "ta.change(bar_index)",
+            "ta.valuewhen(true, bar_index, 0)",
+            "ta.barssince(true)",
+            "ta.highestbars(5)",
+            "ta.lowestbars(5)",
+            "ta.highestbars(bar_index, 5)",
+            "fixnan(bar_index)",
+            "nz(bar_index)",
+            "nz(bar_index, 1)",
+            "math.abs(bar_index)",
+            "math.max(bar_index, 1)",
+            "math.min(bar_index, 1)",
+            "math.floor(close)",
+            "math.ceil(close)",
+            "math.round(close)",
+            "str.length(\"a\")",
+            "str.pos(\"a\", \"b\")",
+            "int(close)",
+            "timestamp(2020, 1, 1)",
+            "time(\"D\")",
+            "time_close(\"D\")",
+            "year(time)",
+            "month(time)",
+            "dayofweek(time)",
+            "hour(time)",
+            "weekofyear(time)",
+            "minute(time)",
+            "second(time)",
+            "dayofmonth(time)",
+            "timeframe.in_seconds(\"D\")",
+            "bar_index / 2",
+            "bar_index % 2",
+            "bar_index * 2",
+            "-bar_index",
+            "bar_index + 1",
+            "5 / 2",
+            "bar_index[1]",
+            "(close > 1 ? bar_index : 1)",
+            "array.size(array.new_int())",
+            "array.sum(array.from(1, 2))",
+            "array.avg(array.from(1, 2))",
+            "array.max(array.from(1, 2))",
+            "array.min(array.from(1, 2))",
+            "array.range(array.from(1, 2))",
+            "array.median(array.from(1, 2))",
+            "array.mode(array.from(1, 2))",
+            "array.stdev(array.from(1, 2))",
+            "array.variance(array.from(1, 2))",
+            "array.get(array.from(1, 2), 0)",
+            "array.first(array.from(1, 2))",
+            "array.last(array.from(1, 2))",
+            "array.pop(array.from(1, 2))",
+            "array.percentrank(array.from(1, 2), 0)",
+            "array.percentile_nearest_rank(array.from(1, 2), 50)",
+            "array.indexof(array.from(1, 2), 1)",
+            "array.binary_search(array.from(1, 2), 1)",
+            "array.from(1, 2).sum()",
+            "array.from(1, 2).range()",
+            "matrix.rows(matrix.new<int>(1, 1, 0))",
+            "matrix.sum(matrix.new<int>(1, 1, 0), 1).get(0, 0)",
+            "matrix.max(matrix.new<int>(1, 1, 0))",
+            "matrix.avg(matrix.new<int>(1, 1, 0))",
+            "matrix.mode(matrix.new<int>(1, 1, 0))",
+            "matrix.trace(matrix.new<int>(1, 1, 0))",
+            "matrix.det(matrix.new<int>(1, 1, 0))",
+            "matrix.rank(matrix.new<int>(1, 1, 0))",
+            "last_bar_index",
+            "time",
+            "timenow",
+            "time_close",
+            "hour",
+            "dayofweek",
+            "year",
+            "timeframe.multiplier",
+            "syminfo.minmove",
+            "syminfo.pricescale",
+            "syminfo.employees",
+            "syminfo.shareholders",
+            "syminfo.shares_outstanding_total",
+            "syminfo.recommendations_buy",
+            "syminfo.expiration_date",
+            "last_bar_time",
+            "chart.left_visible_bar_time",
+            "input.int(1)",
+            "input.time(0)",
+            "line.new(1, 1, 2, 2).get_x1()",
+            "box.new(1, 1, 2, 2).get_left()",
+            "label.new(1, 1).get_x()",
+            "chart.point.now().index",
+            "chart.point.now().time",
+            "request.security(syminfo.tickerid, \"D\", bar_index)",
+        ] {
+            let source = format!("a = array.new_int()\na.push({value})\n");
+            assert!(check(&source).is_empty(), "{value}: {:?}", check(&source));
+        }
+        for value in [
+            "ta.pivotlow(bar_index, 2, 2)",
+            "ta.sma(bar_index, 5)",
+            "ta.stdev(bar_index, 5)",
+            "ta.cum(bar_index)",
+            "nz(close, 1)",
+            "math.round(close, 1)",
+            "math.log(bar_index)",
+            "math.round_to_mintick(bar_index)",
+            "str.tonumber(\"1\")",
+            "float(bar_index)",
+            "bar_index * 1.0",
+            "(close > 1 ? 1 : 2.5)",
+            "color.r(color.red)",
+            "volume",
+            "hl2",
+            "syminfo.mintick",
+            "syminfo.pointvalue",
+            "math.pi",
+        ] {
+            let found = check(&format!("a = array.new_int()\na.push({value})\n"));
+            assert_eq!(found.len(), 1, "{value}: {found:?}");
+        }
+    }
+
+    /// Measured on TradingView (2026-12-24).
+    #[test]
+    fn the_counter_of_a_loop_is_what_it_starts_from() {
+        for (start, end, whole) in [
+            ("0", "close", true),
+            ("0", "2.5", true),
+            ("0", "math.max(close, 1)", true),
+            ("0", "10 by 2", true),
+            // Refused there; its counter is not known here.
+            ("0", "1 by 0.5", true),
+            ("1.5", "4", false),
+        ] {
+            let source = format!("a = array.new_int()\nfor i = {start} to {end}\n    a.push(i)\n");
+            assert_eq!(check(&source).is_empty(), whole, "{start} to {end}");
+        }
+        let call = "n = input.float(10)\nf(int i) => close[i]\nfor i = 0 to n\n    x = f(i)\n";
+        assert!(check(call).is_empty(), "{:?}", check(call));
+    }
+
+    #[test]
+    fn an_array_function_takes_only_the_arrays_it_can_work_with() {
+        for source in [
+            // Each measured on TradingView (2026-12-03, 2026-12-24).
+            "x = box.all.join(\",\")\n",
+            "x = box.all.sum()\n",
+            "box.all.sort()\n",
+            "x = str.tostring(box.all)\n",
+            "enum E\n    x\narray<E> a = array.new<E>()\nb = str.tostring(a)\n",
+            "x = array.avg(line.all)\n",
+            "a = array.new_label()\nx = a.max()\n",
+            "a = array.new_string()\nx = a.sum()\n",
+            "a = array.new_bool()\nx = a.sum()\n",
+            "a = array.new_bool()\nx = a.join(\",\")\n",
+            "a = array.new_color()\na.sort()\n",
+            "a = array.new_int()\nx = a.every()\n",
+            "type T\n    int n\na = array.new<T>()\nx = a.sum()\n",
+            "type T\n    int n\na = array.new<T>()\nx = str.tostring(a)\n",
+            "a = array.new_color()\nx = str.tostring(a)\n",
+        ] {
+            let found = check(source);
+            assert_eq!(found.len(), 1, "{source}: {found:?}");
+            assert_eq!(found[0].code, "CE10123", "{source}");
+        }
+        for source in [
+            "a = array.new_string()\na.sort()\nx = a.join(\",\")\ny = str.tostring(a)\n",
+            "a = array.new_float()\nx = a.sum() + a.max()\ny = str.tostring(a)\n",
+            "a = array.new_string()\nx = a.sort_indices()\n",
+            "a = array.new_bool()\nx = a.every() or a.some()\ny = str.tostring(a)\n",
+            "f(a) => a.sum()\nx = f(array.new_int())\n",
+            "x = box.all.size()\nbox.all.reverse()\ny = box.all.slice(0, 1)\n",
+        ] {
+            assert!(check(source).is_empty(), "{source}: {:?}", check(source));
+        }
+    }
+
+    #[test]
+    fn an_array_of_one_type_is_not_put_where_another_is_declared() {
+        let field = "type T\n    array<line> items\n    float n\n";
+        for (source, code) in [
+            // Each measured on TradingView (2026-12-03, 2026-12-24).
+            ("a = box.all\na := line.all\n".to_owned(), "PINE3032"),
+            (format!("{field}t = T.new(box.all)\n"), "CE10123"),
+            (
+                "a = array.new_int()\na := array.new_float()\n".to_owned(),
+                "PINE3032",
+            ),
+            (
+                "a = matrix.new<int>(1, 1)\na := matrix.new<string>(1, 1)\n".to_owned(),
+                "PINE3032",
+            ),
+            (
+                "a = array.new<box>()\na := array.new<line>()\n".to_owned(),
+                "PINE3032",
+            ),
+            (
+                format!("{field}t = T.new(array.new<box>(), 1.0)\n"),
+                "CE10123",
+            ),
+            (
+                format!("{field}t = T.new(n = 1.0, items = box.all)\n"),
+                "CE10123",
+            ),
+        ] {
+            let found = check(&source);
+            assert_eq!(found.len(), 1, "{source}: {found:?}");
+            assert_eq!(found[0].code, code, "{source}");
+        }
+        for source in [
+            "a = box.all\na := box.all.copy()\na := na\n",
+            "a = array.new_float()\na := array.from(1, 2)\n",
+            "a = array.from(1, 2.5)\na := array.new_float()\n",
+            "a = array.new_float()\na := array.new_int()\n",
+            &format!("{field}t = T.new(line.all)\nu = T.new()\nv = T.new(na, 2)\n"),
+            &format!("{field}t = T.new(n = 1.0)\nf(x) => T.new(x)\nu = f(box.all)\n"),
+        ] {
+            assert!(check(source).is_empty(), "{source}: {:?}", check(source));
+        }
+    }
+
+    #[test]
+    fn a_function_is_not_given_a_value_of_another_type() {
+        let types = "type A\n    int n = 0\ntype B\n    int n = 0\n";
+        // Each measured on TradingView (2026-12-24).
+        for source in [
+            "f(array<line> a) => a.size()\nx = f(box.all)\n",
+            "f(array<float> a, int n = 1) => a.size()\nx = f(box.all, 2)\n",
+            "f(array<int> a) => a.size()\nx = f(array.new<float>())\n",
+            "f(line a) => 1\nx = f(box.new(0, 1.0, 1, 2.0))\n",
+            "f(int a) => a\nx = f(close)\n",
+            "f(float a) => a\nx = f(\"s\")\n",
+            "f(float a) => a\nx = f(true)\n",
+            "f(string a) => a\nx = f(1)\n",
+            "f(color a) => 1\nx = f(1)\n",
+            &format!("{types}f(A a) => a.n\nx = f(1)\n"),
+            &format!("{types}f(A a) => a.n\nx = f(B.new(1))\n"),
+        ] {
+            let found = check(source);
+            assert_eq!(found.len(), 1, "{source}: {found:?}");
+            assert_eq!(found[0].code, "PINE3066", "{source}");
+        }
+        for source in [
+            "f(array<float> a) => a.size()\nx = f(array.new<int>())\n",
+            "f(int a) => a\nx = f(bar_index / 2)\ny = f(time)\n",
+            "f(line a) => 1\nx = f(na)\n",
+            "f(a) => a\nx = f(box.all)\n",
+        ] {
+            assert!(check(source).is_empty(), "{source}: {:?}", check(source));
+        }
+    }
+
+    #[test]
+    fn an_operator_takes_only_the_types_it_does_on_tradingview() {
+        let types = "type T\n    int n\nenum E\n    x\n    y\n";
+        // Each measured on TradingView (2026-12-24).
+        for source in [
+            "b = box.new(0, 1.0, 1, 2.0)\nx = box.all.first() == b\n",
+            "b = box.new(0, 1.0, 1, 2.0)\nx = b != b\n",
+            "t = table.new(position.top_right, 1, 1)\nx = t == t\n",
+            "l = linefill.all\nx = l.first() == l.last()\n",
+            "l = polyline.all\nx = l.first() == l.last()\n",
+            "a = array.new<float>()\nx = a == a\n",
+            "a = matrix.new<float>(1, 1)\nx = a == a\n",
+            "a = map.new<int, int>()\nx = a == a\n",
+            "x = line.new(0, 1.0, 1, 2.0) == box.new(0, 1.0, 1, 2.0)\n",
+            "x = box.all.size() + box.all\n",
+            "f(a) => a\nx = f(1) + box.all\n",
+            "x = line.new(0, 1.0, 1, 2.0) + 1\n",
+            "a = array.new<float>()\nx = a > 1\n",
+            "a = map.new<int, int>()\nx = a * 2\n",
+            &format!("{types}t = T.new(1)\nx = t == t\n"),
+        ] {
+            let found = check(source);
+            assert_eq!(found.len(), 1, "{source}: {found:?}");
+            assert_eq!(found[0].code, "PINE3034", "{source}");
+        }
+        for source in [
+            "l = line.new(0, 1.0, 1, 2.0)\nx = l == l\ny = line.all.first() != l\n",
+            "l = label.new(0, 1.0, \"a\")\nx = l != l\n",
+            &format!("{types}e = E.x\nx = e == E.y\n"),
+            &format!("{types}t = T.new(1)\nx = t.n == 1\n"),
+        ] {
+            assert!(check(source).is_empty(), "{source}: {:?}", check(source));
+        }
     }
 
     #[test]

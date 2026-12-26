@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Pine: putting the wrong kind of value into an array, such as a line into an array of boxes, now shows an error, as on TradingView. Before, the script ran and gave na or 0.",
+      "de": "Pine: Ein falscher Wert in einem Array, etwa eine Linie in einem Array aus Boxen, zeigt jetzt wie auf TradingView einen Fehler. Bisher lief das Skript und lieferte na oder 0.",
+      "es": "Pine: poner en un array un valor de otro tipo, como una línea en un array de cajas, ahora muestra un error, como en TradingView. Antes, el script se ejecutaba y daba na o 0.",
+      "hi": "Pine: ऐरे में गलत प्रकार का मान डालने पर, जैसे बॉक्स के ऐरे में लाइन, अब TradingView की तरह त्रुटि दिखती है। पहले स्क्रिप्ट चलती थी और na या 0 देती थी।",
+      "pl": "Pine: wartość złego typu w tablicy, na przykład linia w tablicy ramek, pokazuje teraz błąd, tak jak w TradingView. Wcześniej skrypt działał i zwracał na lub 0.",
+      "ru": "Pine: значение не того типа в массиве, например линия в массиве прямоугольников, теперь выдаёт ошибку, как на TradingView. Раньше скрипт работал и возвращал na или 0.",
+      "zh": "Pine：把类型不符的值放入数组（例如把线放进方框数组）时，现在会像 TradingView 一样报错。以前脚本会照常运行并给出 na 或 0。",
+      "zh-Hant": "Pine：把類型不符的值放入陣列（例如把線放進方框陣列）時，現在會像 TradingView 一樣報錯。以前腳本會照常執行並給出 na 或 0。"
+    }
+  }
+]
