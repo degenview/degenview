@@ -187,6 +187,15 @@ impl IndicatorPicker {
         }
     }
 
+    /// The favorited entries of `all`, in catalog order (built-ins in stored order, then
+    /// scripts). Read-only: no store write, no modal state change.
+    pub fn favorite_entries<'a>(&self, all: &'a [CatalogEntry]) -> Vec<&'a CatalogEntry> {
+        let lists = self.lists(all);
+        all.iter()
+            .filter(move |entry| lists.favorites.contains(&entry.key))
+            .collect()
+    }
+
     fn toggle_favorite(&mut self, ctx: &egui::Context, entry: &CatalogEntry, host: &mut dyn Host) {
         match &entry.key {
             EntryKey::Script(id) => {

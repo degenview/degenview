@@ -8611,6 +8611,10 @@ msgstr "इंडिकेटर के मान"
 msgid "Indicators"
 msgstr "इंडिकेटर"
 
+#: src/ui/workspace/toolbar.rs
+msgid "Favorite indicators"
+msgstr "पसंदीदा इंडिकेटर"
+
 #: src/pine_studio/library/empty_library.rs
 msgid "Indicators and strategies in Pine Script."
 msgstr "Pine Script में इंडिकेटर और स्ट्रैटेजी।"

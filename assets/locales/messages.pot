@@ -10755,6 +10755,10 @@ msgstr ""
 msgid "Indicators"
 msgstr ""
 
+#: src/ui/workspace/toolbar.rs
+msgid "Favorite indicators"
+msgstr ""
+
 #: src/pine_studio/library/empty_library.rs
 msgid "Indicators and strategies in Pine Script."
 msgstr ""

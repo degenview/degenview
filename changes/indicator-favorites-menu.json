@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "Click the Indicators menu on the chart toolbar to add a favorited indicator in one step.",
+      "de": "Klicken Sie auf das Indicators-Menü in der Symbolleiste, um einen favorisierten Indikator in einem Schritt hinzuzufügen.",
+      "es": "Haz clic en el menú Indicators de la barra de herramientas para añadir un indicador favorito en un paso.",
+      "hi": "चार्ट टूलबार में Indicators मेनू पर क्लिक करके एक चरण में पसंदीदा इंडिकेटर जोड़ें।",
+      "pl": "Kliknij menu Indicators na pasku narzędzi wykresu, aby dodać ulubiony wskaźnik w jednym kroku.",
+      "ru": "Нажмите меню Indicators на панели инструментов графика, чтобы добавить избранный индикатор за один шаг.",
+      "zh": "点击图表工具栏上的 Indicators 菜单，一步添加收藏的指标。",
+      "zh-Hant": "點擊圖表工具欄上的 Indicators 選單，一步新增收藏的指標。"
+    }
+  }
+]

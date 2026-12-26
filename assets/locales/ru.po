@@ -8611,6 +8611,10 @@ msgstr "Индикатор"
 msgid "Indicators"
 msgstr "Индикаторы"
 
+#: src/ui/workspace/toolbar.rs
+msgid "Favorite indicators"
+msgstr "Избранные индикаторы"
+
 #: src/pine_studio/library/empty_library.rs
 msgid "Indicators and strategies in Pine Script."
 msgstr "Индикаторы и стратегии на Pine Script."

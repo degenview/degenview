@@ -8043,6 +8043,10 @@ msgstr "指标"
 msgid "Indicators"
 msgstr "指标"
 
+#: src/ui/workspace/toolbar.rs
+msgid "Favorite indicators"
+msgstr "收藏指标"
+
 #: src/pine_studio/library/empty_library.rs
 msgid "Indicators and strategies in Pine Script."
 msgstr "使用 Pine Script 编写指标和策略。"
