@@ -2889,6 +2889,10 @@ msgstr "CSV separado por {delimiter}"
 msgid "CURRENT"
 msgstr "ACTUAL"
 
+#: src/model/pine/bundled/mod.rs
+msgid "CVD PRO v4 by Slexo"
+msgstr "CVD PRO v4 by Slexo"
+
 #: src/ui/portfolio/tab/mod.rs
 msgid "Cached market value"
 msgstr "Valor de mercado en caché"
@@ -5069,6 +5073,10 @@ msgstr "DEX y agregadores"
 msgid "DRAWINGS"
 msgstr "DIBUJOS"
 
+#: src/model/pine/bundled/mod.rs
+msgid "Daily and weekly volume profiles with point of control and value area."
+msgstr "Perfiles de volumen diarios y semanales con punto de control y área de valor."
+
 #: src/model/drawings/style.rs src/model/market/timeframe/mod.rs
 msgid "Daily candles"
 msgstr "Velas diarias"
@@ -5619,6 +5627,10 @@ msgstr "Distancia"
 #: src/model/pine/bundled/mod.rs
 msgid "Distance of the close below the recent high, 0 to -100."
 msgstr "Distancia del cierre por debajo del máximo reciente, de 0 a -100."
+
+#: src/model/pine/bundled/mod.rs
+msgid "Distributes candle volume across price rows to show daily and weekly profiles, point of control, value area and liquidity levels. Uses chart volume rather than exchange order flow."
+msgstr "Distribuye el volumen de las velas entre niveles de precio para mostrar perfiles diarios y semanales, el punto de control, el área de valor y niveles de liquidez. Utiliza el volumen del gráfico en lugar del flujo de órdenes de la bolsa."
 
 #: src/ui/settings/broker_words.rs
 msgid "Do not tick Transfer. DegenView never moves funds and does not need it."
@@ -6364,6 +6376,14 @@ msgstr "Aquí se listan los errores y avisos, primero los errores."
 #: src/model/editor_theme/roles.rs
 msgid "Escape sequences"
 msgstr "Secuencias de escape"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Estimated cumulative volume delta with confidence weighting and daily reset."
+msgstr "Delta de volumen acumulado estimado con ponderación por confianza y reinicio diario."
+
+#: src/model/pine/bundled/mod.rs
+msgid "Estimates directional volume from candle OHLCV, optionally weights it by candle confidence and resets on the chosen daily boundary. Includes moving averages, confirmed divergences and a dashboard. This is an estimate, not exchange-reported buy and sell volume."
+msgstr "Estima el volumen direccional a partir de los datos OHLCV de las velas, lo pondera opcionalmente según la confianza de cada vela y lo reinicia en el límite diario elegido. Incluye medias móviles, divergencias confirmadas y un panel. Es una estimación, no el volumen de compra y venta comunicado por la bolsa."
 
 #: src/ui/chart/picker_kit/suggestions.rs
 msgid "Ethereum price"
@@ -7852,6 +7872,10 @@ msgstr "Cómo ha rendido tu cartera"
 #: src/ui/kit/color_picker/inline.rs src/ui/kit/color_picker/mod.rs
 msgid "Hue"
 msgstr "Tono"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Hybrid SVP by Slexo"
+msgstr "Hybrid SVP by Slexo"
 
 #: src/ui/chart/object_tree/mod.rs
 msgid "INDICATORS"

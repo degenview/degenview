@@ -62,7 +62,7 @@ macro_rules! indicator {
 }
 
 /// Every bundled indicator: overlays first, then the ones with a pane of their own.
-pub static ALL: [BundledIndicator; 22] = [
+pub static ALL: [BundledIndicator; 24] = [
     indicator!(
         "ichimoku-cloud",
         tr_noop!("Ichimoku Cloud"),
@@ -151,6 +151,20 @@ pub static ALL: [BundledIndicator; 22] = [
         ),
         ["linreg", "regression channel", "least squares"]
     ),
+    BundledIndicator {
+        id: "slexo-hybrid-svp",
+        name: tr_noop!("Hybrid SVP by Slexo"),
+        family: Family::VolumeFlow,
+        summary: tr_noop!("Daily and weekly volume profiles with point of control and value area."),
+        description: tr_noop!(
+            "Distributes candle volume across price rows to show daily and weekly profiles, point of control, value area and liquidity levels. Uses chart volume rather than exchange order flow."
+        ),
+        aliases: &["svp", "session volume profile", "volume profile", "poc"],
+        overlay: true,
+        author: "Slexo",
+        license: "GPL-3.0-only",
+        source: include_str!("slexo-hybrid-svp.pine"),
+    },
     indicator!(
         "macd",
         tr_noop!("MACD"),
@@ -299,6 +313,22 @@ pub static ALL: [BundledIndicator; 22] = [
         ),
         ["ao", "bill williams"]
     ),
+    BundledIndicator {
+        id: "slexo-cvd-pro",
+        name: tr_noop!("CVD PRO v4 by Slexo"),
+        family: Family::VolumeFlow,
+        summary: tr_noop!(
+            "Estimated cumulative volume delta with confidence weighting and daily reset."
+        ),
+        description: tr_noop!(
+            "Estimates directional volume from candle OHLCV, optionally weights it by candle confidence and resets on the chosen daily boundary. Includes moving averages, confirmed divergences and a dashboard. This is an estimate, not exchange-reported buy and sell volume."
+        ),
+        aliases: &["cvd", "cumulative volume delta"],
+        overlay: false,
+        author: "Slexo",
+        license: "GPL-3.0-only",
+        source: include_str!("slexo-cvd-pro.pine"),
+    },
     indicator!(
         "symbol-pane",
         tr_noop!("Symbol in a Pane"),
@@ -324,7 +354,7 @@ mod tests {
     use crate::store::scripts::registry::LibraryRegistry;
     use degenview_market_core::Kline;
     use degenview_pine::compiler;
-    use degenview_pine::compiler::program::SymbolInfo;
+    use degenview_pine::compiler::program::{InputValue, SymbolInfo};
     use degenview_pine::syntax::token::{DiagnosticSeverity, Limits};
     use std::collections::HashSet;
 
@@ -436,8 +466,8 @@ mod tests {
                     diagnostic.message
                 ));
             }
-            let declared_overlay = indicator.source.contains("overlay = true");
-            if declared_overlay != indicator.overlay {
+            // Check the parsed indicator declaration, not text such as force_overlay on drawings.
+            if program.declaration.overlay != indicator.overlay {
                 problems.push(format!(
                     "{}: overlay flag disagrees with the script",
                     indicator.name.msgid()
@@ -529,8 +559,13 @@ mod tests {
                 &symbol(),
                 &std::collections::HashMap::new(),
             );
+            // A profile may draw entirely with drawing objects rather than plot() calls. Count
+            // complete drawings, not allocated handles whose coordinates are still missing.
             let drawn = output.plots.len() + output.markers.len() + output.hlines.len();
-            if drawn == 0 {
+            let has_drawings = output.boxes.iter().any(|boxed| boxed.is_complete())
+                || output.lines.iter().any(|line| line.is_complete())
+                || output.labels.iter().any(|label| label.is_complete());
+            if drawn == 0 && !has_drawings {
                 problems.push(format!("{}: draws nothing", indicator.name.msgid()));
             }
             if let Some(failure) = failure {
@@ -547,8 +582,12 @@ mod tests {
             }
             // A plot that is all gaps would be a blank pane.
             for plot in &output.plots {
+                // This specific EMA is disabled by default; its opt-in behavior is tested below.
+                let optional_slow_ema =
+                    indicator.id == "slexo-cvd-pro" && plot.title.as_deref() == Some("EMA slow");
                 if !plot.values.iter().any(|value| value.is_some())
                     && !indicator.name.msgid().contains("Fractals")
+                    && !optional_slow_ema
                 {
                     problems.push(format!(
                         "{}: plot {:?} has no values",
@@ -559,6 +598,78 @@ mod tests {
             }
         }
         assert!(problems.is_empty(), "{problems:#?}");
+    }
+
+    #[test]
+    fn slexo_cvd_draws_candles_and_enables_its_optional_slow_ema() {
+        let cvd = find("slexo-cvd-pro").expect("the bundled CVD");
+        let series = bars(300);
+        let (output, failure) = crate::host::pine::run_script_checked(
+            cvd.source,
+            &series,
+            &symbol(),
+            &std::collections::HashMap::new(),
+        );
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(output.bar_count, series.len());
+        assert!(!output.overlay);
+        assert!(
+            output
+                .candles
+                .iter()
+                .any(|candles| candles.bars.iter().any(Option::is_some))
+        );
+        assert!(output.tables.iter().any(|table| !table.cells.is_empty()));
+        let slow_ema = |output: &degenview_pine::compiler::program::VisualOutput| {
+            output
+                .plots
+                .iter()
+                .find(|plot| plot.title.as_deref() == Some("EMA slow"))
+                .expect("the optional slow EMA plot")
+                .values
+                .iter()
+                .filter(|value| value.is_some())
+                .count()
+        };
+        assert_eq!(slow_ema(&output), 0, "hidden by default");
+        let inputs =
+            std::collections::HashMap::from([("showEMA200".to_owned(), InputValue::Bool(true))]);
+        let (enabled, failure) =
+            crate::host::pine::run_script_checked(cvd.source, &series, &symbol(), &inputs);
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(enabled.bar_count, series.len());
+        assert!(slow_ema(&enabled) > 0, "draws when enabled");
+    }
+
+    #[test]
+    fn slexo_svp_draws_its_profile_and_levels() {
+        let svp = find("slexo-hybrid-svp").expect("the bundled SVP");
+        let series = bars(300);
+        let (output, failure) = crate::host::pine::run_script_checked(
+            svp.source,
+            &series,
+            &symbol(),
+            &std::collections::HashMap::new(),
+        );
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(output.bar_count, series.len());
+        assert!(output.overlay);
+        assert!(
+            output
+                .boxes
+                .iter()
+                .filter(|boxed| boxed.is_complete())
+                .count()
+                > 1
+        );
+        assert!(
+            output
+                .lines
+                .iter()
+                .filter(|line| line.is_complete())
+                .count()
+                > 1
+        );
     }
 
     /// `fill()` between two plots or two hlines: each call in a bundled script reaches the output.

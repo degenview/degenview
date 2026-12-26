@@ -3460,6 +3460,10 @@ msgstr ""
 msgid "CURRENT"
 msgstr ""
 
+#: src/model/pine/bundled/mod.rs
+msgid "CVD PRO v4 by Slexo"
+msgstr ""
+
 #: src/ui/portfolio/tab/mod.rs
 msgid "Cached market value"
 msgstr ""
@@ -6510,6 +6514,10 @@ msgstr ""
 msgid "DRAWINGS"
 msgstr ""
 
+#: src/model/pine/bundled/mod.rs
+msgid "Daily and weekly volume profiles with point of control and value area."
+msgstr ""
+
 #: src/model/drawings/style.rs
 #: src/model/labels.rs
 msgid "Daily candles"
@@ -7256,6 +7264,13 @@ msgstr ""
 
 #: src/model/pine/bundled/mod.rs
 msgid "Distance of the close below the recent high, 0 to -100."
+msgstr ""
+
+#: src/model/pine/bundled/mod.rs
+msgid ""
+"Distributes candle volume across price rows to show daily and weekly "
+"profiles, point of control, value area and liquidity levels. Uses chart "
+"volume rather than exchange order flow."
 msgstr ""
 
 #: src/ui/chart/card/events.rs
@@ -8374,6 +8389,19 @@ msgstr ""
 
 #: src/model/editor_theme/roles.rs
 msgid "Escape sequences"
+msgstr ""
+
+#: src/model/pine/bundled/mod.rs
+msgid ""
+"Estimated cumulative volume delta with confidence weighting and daily reset."
+msgstr ""
+
+#: src/model/pine/bundled/mod.rs
+msgid ""
+"Estimates directional volume from candle OHLCV, optionally weights it by "
+"candle confidence and resets on the chosen daily boundary. Includes moving "
+"averages, confirmed divergences and a dashboard. This is an estimate, not "
+"exchange-reported buy and sell volume."
 msgstr ""
 
 #: src/ui/chart/picker_kit/suggestions.rs
@@ -10402,6 +10430,10 @@ msgstr ""
 #: src/ui/kit/color_picker/inline.rs
 #: src/ui/kit/color_picker/mod.rs
 msgid "Hue"
+msgstr ""
+
+#: src/model/pine/bundled/mod.rs
+msgid "Hybrid SVP by Slexo"
 msgstr ""
 
 #: src/model/watchlist/text.rs
