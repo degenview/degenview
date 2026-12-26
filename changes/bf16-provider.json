@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "Settings ▸ AI Assistant and Doji can now connect to bf16.ai, with the model list loaded from your API key.",
+      "de": "Einstellungen ▸ KI-Assistent und Doji können jetzt eine Verbindung zu bf16.ai herstellen; die Modellliste wird mit deinem API-Schlüssel geladen.",
+      "es": "Ajustes ▸ Asistente de IA y Doji ahora pueden conectarse a bf16.ai, con la lista de modelos cargada desde tu clave de API.",
+      "hi": "सेटिंग ▸ AI असिस्टेंट और Doji अब bf16.ai से जुड़ सकते हैं, और मॉडल सूची आपकी API कुंजी से लोड होती है।",
+      "pl": "Ustawienia ▸ Asystent AI i Doji mogą teraz łączyć się z bf16.ai, a lista modeli jest ładowana z twojego klucza API.",
+      "ru": "Настройки ▸ AI Ассистент и Doji теперь могут подключаться к bf16.ai, а список моделей загружается по вашему API-ключу.",
+      "zh": "“设置 ▸ AI 助手”和 Doji 现在可以连接到 bf16.ai，并根据你的 API 密钥加载模型列表。",
+      "zh-Hant": "「設定 ▸ AI 助理」和 Doji 現在可以連線到 bf16.ai，並依據你的 API 金鑰載入模型清單。"
+    }
+  }
+]
