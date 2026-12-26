@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Pine strategies: a stop exit and a stop entry the other way reached at the same price now both fill in full, as on TradingView. At an open past several orders, the one with the nearest level fills first.",
+      "de": "Pine-Strategien: Werden ein Stop-Ausstieg und ein entgegengesetzter Stop-Einstieg beim selben Preis erreicht, werden jetzt beide wie in TradingView vollständig ausgeführt. Hat die Eröffnung mehrere Orders übersprungen, wird die mit dem nächstgelegenen Preis zuerst ausgeführt.",
+      "es": "Estrategias de Pine: un stop de salida y un stop de entrada contrario que se alcanzan al mismo precio se ejecutan ahora ambos por completo, como en TradingView. Si la apertura ya ha superado varias órdenes, se ejecuta primero la del nivel más cercano.",
+      "hi": "Pine रणनीतियाँ: एक ही कीमत पर पहुँचे स्टॉप एग्ज़िट और उलटी दिशा की स्टॉप एंट्री अब TradingView की तरह दोनों पूरे भरते हैं। जब ओपन कई ऑर्डर पार कर चुका हो, तो सबसे नज़दीकी स्तर वाला ऑर्डर पहले भरता है।",
+      "pl": "Strategie Pine: wyjście stop i przeciwne wejście stop osiągnięte przy tej samej cenie realizują się teraz oba w całości, tak jak w TradingView. Gdy otwarcie minęło kilka zleceń, najpierw realizuje się to o najbliższym poziomie.",
+      "ru": "Стратегии Pine: стоп-выход и встречный стоп-вход, сработавшие на одной цене, теперь оба исполняются полностью, как в TradingView. Если цена открытия уже прошла несколько ордеров, первым исполняется ордер с ближайшим уровнем.",
+      "zh": "Pine 策略：止损出场与反向止损入场在同一价格触发时，现在会像 TradingView 一样全部成交。开盘价已越过多个订单时，价位最近的订单先成交。",
+      "zh-Hant": "Pine 策略：停損出場與反向停損進場在同一價格觸發時，現在會像 TradingView 一樣全部成交。開盤價已越過多個訂單時，價位最近的訂單先成交。"
+    }
+  }
+]
