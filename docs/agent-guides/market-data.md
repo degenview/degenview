@@ -1383,13 +1383,13 @@ Older Binance history is in its public files (`binance::open_interest_files`:
 `data.binance.vision/data/futures/um/daily/metrics`, a zip and its checksum a day, BTCUSDT from
 September 2020, rows unsorted and some repeated). A file takes some 0.4 s, so:
 
-- Only a page of the past (`Span::Between`) reads them, never a chart's opening, a watchlist or an
-  alert; a page reads at most 128 days it has not read before, and the chart asks again.
+- Only a page of the past (`Span::Between`) reads them, 128 days and from a candle's opening, and
+  the chart asks again. A chart's opening, a watchlist or an alert reads them only where the
+  forming candle is longer than the API keeps (3M, 1Y).
 - A day is read once. Its rows are in the candle archive (`<SYMBOL>_OI#files`), and that it was
   read, with how many rows, in `#days`; a day without a file is remembered once it is too old to
   still be published. Sixteen such days in a row are the start of the contract.
-- A candle the page reaches only part of is left to the next page.
-- A file that cannot be read ends the page before it, so the history has no hole.
+- A file that cannot be read fails the answer, so the history has no hole; days read stay read.
 
 TradingView takes readings several times a minute; the venues' histories hold one every five. So:
 

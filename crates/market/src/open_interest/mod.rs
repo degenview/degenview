@@ -30,6 +30,8 @@ use degenview_market_core::{DataSource, Kline, Timeframe};
 const DAY_MS: i64 = 86_400_000;
 /// How far back candles are made from the finest samples: all but a day of what Binance keeps.
 /// A year of them would be a thousand requests to Bybit, so older candles are read coarser.
+/// How far back one page reads what the venue has forgotten, further where a candle is longer.
+const OLDER_PAGE_MS: i64 = 128 * DAY_MS;
 const FINE_MS: i64 = 29 * DAY_MS;
 
 /// The open interest held at one moment.
@@ -59,8 +61,8 @@ pub(crate) trait Samples {
         None
     }
 
-    /// What is older than that, from wherever else the venue has it: all of `from_ms` to `to_ms`,
-    /// or the newest stretch of it, ascending.
+    /// What is older than that, from wherever else the venue has it: all there is from `from_ms`
+    /// to `to_ms`, ascending.
     fn older(
         &self,
         _perpetual: &str,
@@ -334,14 +336,27 @@ pub(crate) fn candles(
         keep(venue, &series, &fine);
         samples.extend(fine);
     }
-    // Only a page of the past reads it: opening a chart does not wait for it.
+    // What the venue has forgotten is read from where a candle opens, so that none is partial. A
+    // page of the past reads a few months of it; opening a chart only what its forming candle
+    // lacks, where that one is longer than the venue keeps.
     let forgotten = venue
         .kept_from(now_ms)
         .filter(|kept_from| from < *kept_from);
-    if let Some(kept_from) = forgotten
-        && matches!(span, Span::Between { .. })
-    {
-        samples.extend(venue.older(perpetual, period, from, to.min(kept_from - 1))?);
+    let mut older_from = None;
+    if let Some(kept_from) = forgotten {
+        let grid = plan.grid();
+        let older_to = to.min(kept_from - 1);
+        older_from = match span {
+            Span::Between { .. } => {
+                Some(grid.bucket_start_ms(timeframe, from.max(older_to - OLDER_PAGE_MS)))
+            }
+            Span::Latest(_) => {
+                Some(grid.bucket_start_ms(timeframe, to)).filter(|open| *open < kept_from)
+            }
+        };
+        if let Some(older_from) = older_from {
+            samples.extend(venue.older(perpetual, period, older_from, older_to)?);
+        }
     }
     // A venue that answered nothing is not asked what the contract holds now.
     let seen_series = seen_series(&series);
@@ -396,13 +411,20 @@ pub(crate) fn candles(
         candles.drain(..candles.len() - requested);
     }
     let mut shaped = plan.shape(candles, requested, max);
-    // Where what was read starts inside a candle and there is more to read, the candle waits for
-    // the page that has all of it: the next page ends where this one starts.
-    if forgotten.is_some()
-        && let (Some(candle), Some(sample)) = (shaped.first(), samples.first())
-        && sample.time_ms > candle.open_time
-    {
-        shaped.remove(0);
+    match older_from {
+        // Readings kept from earlier runs may reach back further than the page did.
+        Some(page_from) if matches!(span, Span::Between { .. }) => {
+            shaped.retain(|candle| candle.open_time >= page_from);
+        }
+        // Where the venue's own history starts inside a candle, the next page has all of it.
+        None if forgotten.is_some() => {
+            if let (Some(candle), Some(sample)) = (shaped.first(), samples.first())
+                && sample.time_ms > candle.open_time
+            {
+                shaped.remove(0);
+            }
+        }
+        _ => {}
     }
     Ok(shaped)
 }
