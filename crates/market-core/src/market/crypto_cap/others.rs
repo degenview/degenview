@@ -117,18 +117,18 @@ fn shares(readings: &[Reading], caps: &[CoinCap]) -> Vec<(i64, f64)> {
 }
 
 /// The coins other than Bitcoin and Ether that may have been among the ten between `from_ms` and
-/// `to_ms`, by CoinMarketCap's id: those ever among them at a month's end, over the months they
-/// were and one either side.
-pub fn leaders(from_ms: i64, to_ms: i64) -> impl Iterator<Item = u64> {
+/// `to_ms`, by CoinMarketCap's id, each with the part of that span it may have been in: those ever
+/// among them at a month's end, over the months they were and one either side. A coin's history is
+/// asked for over its part only. A coin may be listed more than once.
+pub fn leaders(from_ms: i64, to_ms: i64) -> impl Iterator<Item = (u64, i64, i64)> {
     LEADERS
         .iter()
-        .filter(move |(id, first, last)| {
-            *id != BITCOIN_ID
-                && *id != ETHER_ID
-                && *first - 31 * DAY_MS <= to_ms
-                && last.saturating_add(31 * DAY_MS) >= from_ms
+        .filter(|(id, ..)| *id != BITCOIN_ID && *id != ETHER_ID)
+        .filter_map(move |&(id, first, last)| {
+            let from = (first - 31 * DAY_MS).max(from_ms);
+            let to = last.saturating_add(31 * DAY_MS).min(to_ms);
+            (from <= to).then_some((id, from, to))
         })
-        .map(|(id, ..)| *id)
 }
 
 /// `(id, first month's end, last month's end)` in Unix milliseconds; `i64::MAX` for one still

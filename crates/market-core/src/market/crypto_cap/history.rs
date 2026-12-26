@@ -8,7 +8,8 @@
 //! stay the listing's.
 //!
 //! Measured 2026-12-26: TradingView's monthly closes of `TOTAL`, `BTC.D`, `ETH.D` and `OTHERS.D`
-//! over CoinMarketCap's daily readings at the same midnight. Against its weekly closes, which the
+//! over CoinMarketCap's daily readings at the same midnight, and two weekly closes either side of
+//! the week in July 2017 when TradingView widened its list. Against its weekly closes, which the
 //! table is not made of, `OTHERS.D` is off by 0.5 points on average in 2021 and 0.15 to 0.4 since
 //! (4.2 and 0.3 to 3.9 without), `BTC.D` by 0.03 to 0.16. The table is not extended by itself:
 //! months after its last are the line to today's factors.
@@ -134,6 +135,8 @@ pub const TRADINGVIEW: &[Month] = &[
     month(17287, 0.7116, 1.4201, 0.4608, 0.0000), // 2017-05
     month(17318, 0.6376, 1.5781, 0.7313, 0.0000), // 2017-06
     month(17348, 0.5661, 1.7395, 0.6706, 0.0000), // 2017-07
+    month(17357, 0.5961, 1.6660, 0.7096, 0.0000), // 2017-07
+    month(17364, 0.8621, 1.1429, 1.1600, 0.7678), // 2017-07
     month(17379, 0.8792, 1.1372, 1.1544, 0.7152), // 2017-08
     month(17410, 0.8815, 1.1422, 1.1481, 0.8507), // 2017-09
     month(17440, 0.8977, 1.1097, 1.1139, 0.8730), // 2017-10

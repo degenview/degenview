@@ -287,8 +287,10 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
     Ether is part of (`ETH.D`, `TOTAL3`, `OTHERS`, `OTHERS.D`) read Ether's own daily caps there
     (`with_ether`). It states `btcDominance` 0 on five days of 2019 and 2020: such a reading is left out
     (`windows::readings`). `ETH.D`, `OTHERS` and `OTHERS.D` are charted from July 2017, where
-    TradingView's `ETH.D` begins and before which its `TOTAL` barely counts Ether. A factor read between
-    two months never makes the shares more than the whole (`Reading::counted`).
+    TradingView's `ETH.D` begins and before which its `TOTAL` barely counts Ether. Two weekly points
+    sit either side of the week of July 2017 when TradingView widened its list. A factor read between
+    two months never makes the shares more than the whole, and Bitcoin and Ether never take all of the
+    altcoins (`Reading::counted`, `ALTS_KEPT`).
 - **What a candle is made of: one rule** (`crypto_cap/plan.rs`). Every candle, open or closed, is built
   from the finest readings that cover it, and never from two spacings. A spacing makes candles of a
   length only if the longest of them (a month is 31 days, a quarter 92, a year 366) **fits in one
@@ -337,10 +339,11 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   Tether's is, and its **share** of the market at each point is held until the next
   (`crypto_cap::with_others`), so a market that moves between points does not move `OTHERS` by the
   others' size. The newest figure is the listing's own. A long daily range comes thinned to a point
-  every two days. The history's drift from TradingView (below) lands on the remainder whole: 0.3 to
-  1 point high in 2025 and early 2026, under 0.1 at the newest figure. A dozen coins are asked about, so a
-  first picture takes half a minute or so; they are kept, and their open window is asked again every
-  half hour. Regenerate `LEADERS` from `listings/historical` (month ends, top 11 without wrapped
+  every two days. Each coin is asked for
+  over the months it may have been among the ten only (`leaders`). Cold, one request a second: half a
+  minute for a daily chart, over two minutes for a weekly or monthly one (137 s, 2026-12-26; about six
+  minutes when every coin was asked over the whole chart). They are kept, and their open window is
+  asked again every half hour. Regenerate `LEADERS` from `listings/historical` (month ends, top 11 without wrapped
   tokens) when a new coin has been among the ten at a month's end; the listing's ten are read
   whatever the table says.
 - **Candles** are folded from the readings with `samples::fold_samples` (CoinGecko's fold: a sample on a

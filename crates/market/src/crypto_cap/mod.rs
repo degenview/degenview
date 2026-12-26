@@ -60,7 +60,7 @@ use degenview_market_core::market::samples;
 use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
 use interval::{HISTORY_START_MS, Interval};
 use plan::Span;
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 pub struct CryptoCap {
@@ -225,22 +225,32 @@ impl CryptoCap {
             Needs::Nothing => Ok(readings),
             Needs::Tether => {
                 let grid = plan::region_start(Interval::Hour1, now_ms);
-                let (hourly, daily) = self.coin_history(TETHER_ID, grid, from_ms, now_ms)?;
+                let (hourly, daily) =
+                    self.coin_history(TETHER_ID, grid, (from_ms, now_ms), now_ms)?;
                 Ok(with_tether(&readings, &hourly, &daily))
             }
             Needs::Leaders => {
-                let ids: BTreeSet<u64> = leaders(from_ms, now_ms)
-                    .chain(composition.leader_ids)
-                    .filter(|id| ![0, BITCOIN_ID, ETHER_ID].contains(id))
-                    .collect();
+                // Each coin over the span it may have been among them; one in the listing's ten
+                // that the list does not have up to now, over as much of the chart as reaches now.
+                let mut spans: BTreeMap<u64, (i64, i64)> = BTreeMap::new();
+                for (id, from, to) in leaders(from_ms, now_ms) {
+                    let span = spans.entry(id).or_insert((from, to));
+                    *span = (span.0.min(from), span.1.max(to));
+                }
+                for id in composition.leader_ids {
+                    if ![0, BITCOIN_ID, ETHER_ID].contains(&id) {
+                        let span = spans.entry(id).or_insert((from_ms, now_ms));
+                        span.1 = now_ms;
+                    }
+                }
                 // A dozen coins and more are asked about, a second apart: one window of hourly
                 // points each, the one now filling.
                 let window = Interval::Hour1.window_ms();
                 let grid = now_ms.div_euclid(window) * window;
-                let coins = ids
+                let coins = spans
                     .into_iter()
-                    .map(|id| {
-                        let (hourly, mut caps) = self.coin_history(id, grid, from_ms, now_ms)?;
+                    .map(|(id, (from, to))| {
+                        let (hourly, mut caps) = self.coin_history(id, grid, (from, to), now_ms)?;
                         // One series: the daily points up to where the hourly ones begin.
                         if let Some(first) = hourly.first() {
                             caps.retain(|cap| cap.time_ms < first.time_ms);
@@ -278,14 +288,14 @@ impl CryptoCap {
         Ok(with_ether(&readings, &caps))
     }
 
-    /// The hourly and daily caps of one coin behind a chart from `from_ms`. Hourly points are
-    /// read from `grid_ms` on, or from just before the chart begins; daily ones only when the
-    /// chart begins before the hourly ones do.
+    /// The hourly and daily caps of one coin behind a chart, over `span` of it. Hourly points are
+    /// read from `grid_ms` on, or from just before the span begins, and only when it reaches
+    /// there; daily ones only when it begins before the hourly ones do.
     fn coin_history(
         &self,
         id: u64,
         grid_ms: i64,
-        from_ms: i64,
+        (from_ms, to_ms): (i64, i64),
         now_ms: i64,
     ) -> Result<(Vec<CoinCap>, Vec<CoinCap>), ProviderError> {
         let read = |interval: Interval, from: i64, to: i64| {
@@ -299,12 +309,16 @@ impl CryptoCap {
             )
         };
         let hourly_from = grid_ms.max(from_ms - Interval::Hour1.spacing_ms());
-        let hourly = read(Interval::Hour1, hourly_from, now_ms)?;
+        let hourly = if to_ms >= hourly_from {
+            read(Interval::Hour1, hourly_from, to_ms)?
+        } else {
+            Vec::new()
+        };
         let daily = if from_ms - Interval::Hour1.spacing_ms() < hourly_from {
             read(
                 Interval::Day1,
                 from_ms - Interval::Day1.spacing_ms(),
-                hourly_from,
+                hourly_from.min(to_ms),
             )?
         } else {
             Vec::new()

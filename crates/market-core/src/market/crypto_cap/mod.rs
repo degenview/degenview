@@ -31,6 +31,10 @@ pub const PERCENT_DECIMALS: u8 = 2;
 /// 2017-07-01, where TradingView's `ETH.D` begins: what is split by Ether is not charted before.
 const DETAILED_SINCE_MS: i64 = 1_498_867_200_000;
 
+/// The least share of the feed's altcoins that `TOTAL` counts, as a part of them: a tenth or two
+/// in 2014, nearly all today. Also the least Ether leaves of what is beside Bitcoin.
+const ALTS_KEPT: f64 = 0.1;
+
 /// What an index is measured in.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Unit {
@@ -312,11 +316,14 @@ impl Reading {
     pub fn counted(&self, factors: &Factors, history: &[Month]) -> Self {
         let scale = history::scale_at(history, self.time_ms, factors);
         let total_cap = self.total_cap * scale.total;
-        let btc_dominance = (self.btc_dominance * scale.bitcoin).min(100.0);
+        // Scaled up, Bitcoin never takes the whole of what the feed has beside it: a factor held
+        // or read between two months would leave `TOTAL3` at zero in 2013 and 2014.
+        let most = 100.0 - (100.0 - self.btc_dominance) * ALTS_KEPT;
+        let btc_dominance = (self.btc_dominance * scale.bitcoin).min(most);
         // Parts of one whole: a factor read between two months may not make them more than it.
-        let eth_dominance =
-            (self.eth_dominance * scale.ether).min((100.0 - btc_dominance).max(0.0));
-        let rest = (100.0 - btc_dominance - eth_dominance).max(0.0);
+        let beside = (100.0 - btc_dominance).max(0.0);
+        let eth_dominance = (self.eth_dominance * scale.ether).min(beside * (1.0 - ALTS_KEPT));
+        let rest = beside - eth_dominance;
         Self {
             total_cap,
             altcoin_cap: total_cap * (1.0 - btc_dominance / 100.0),
@@ -700,8 +707,8 @@ mod tests {
             },
             &[],
         );
-        assert_eq!(counted.eth_dominance, 10.0);
-        assert_eq!(counted.leaders_share, Some(0.0));
+        assert!((counted.eth_dominance - 9.0).abs() < 1e-9);
+        assert!((counted.leaders_share.unwrap() - 1.0).abs() < 1e-9);
         let readings = [reading(DETAILED_SINCE_MS - 1), reading(DETAILED_SINCE_MS)];
         let count = |symbol| find(symbol).unwrap().samples(&readings).len();
         for symbol in ["ETH.D", "OTHERS", "OTHERS.D"] {
@@ -714,7 +721,8 @@ mod tests {
             bitcoin: 1.2,
             ether: 1.0,
         };
-        assert_eq!(reading(1).counted(&all, &[]).altcoin_cap, 0.0);
+        // Bitcoin scaled past the whole still leaves a tenth of the feed's altcoins.
+        assert!((reading(1).counted(&all, &[]).btc_dominance - 99.0).abs() < 1e-9);
     }
 
     #[test]
