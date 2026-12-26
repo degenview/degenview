@@ -88,6 +88,9 @@ pub struct Checked {
     /// The same for `request.security` calls, by call-site number: what one gives before its
     /// expression has a value.
     pub request_blanks: HashMap<usize, Blank>,
+    /// The type of each top-level variable the script declares, by variable name. `request_rules`
+    /// uses it to refuse a user-defined type (`Ty::Udt`) carried into a `request.*()` expression.
+    pub variable_tys: HashMap<String, Ty>,
 }
 
 type Scope = HashMap<String, Inferred>;
@@ -131,6 +134,9 @@ pub struct TypeChecker {
     gives: Blank,
     /// The parameters without a type of the function being checked.
     untyped_parameters: HashSet<String>,
+    /// The types of the top-level variables the script declares, by name, collected during
+    /// `check_statements` and moved into `Checked::variable_tys`.
+    global_variable_tys: HashMap<String, Ty>,
     /// The names of the parameters of the function being checked, in order.
     parameter_names: Vec<String>,
     /// For a call site, the positional arguments that are bools, by position.
@@ -203,6 +209,7 @@ impl TypeChecker {
             returns_blank: vec![Blank::Na; callables_len],
             gives: Blank::Na,
             untyped_parameters: HashSet::new(),
+            global_variable_tys: HashMap::new(),
             parameter_names: Vec::new(),
             bool_arguments: HashMap::new(),
             last: Inferred::Unknown,
@@ -234,6 +241,7 @@ impl TypeChecker {
             fill_forms: checker.fill_forms,
             blanks: checker.blanks,
             request_blanks: checker.request_blanks,
+            variable_tys: checker.global_variable_tys,
         }
     }
 
@@ -273,6 +281,8 @@ impl TypeChecker {
                 } => {
                     self.declare(name, *annotation, type_ref.as_ref(), value, scope);
                     let declared = scope.get(name).copied().unwrap_or(Inferred::Unknown);
+                    self.global_variable_tys
+                        .insert(name.clone(), self.ty_of(declared));
                     self.last = declared;
                     gives = self.last_line(declared, Some(name), false);
                 }
@@ -1175,12 +1185,14 @@ impl TypeChecker {
                 },
             );
         }
-        if name == "request.security"
-            && let Some((_, (argument, value))) = arguments
-                .iter()
-                .zip(&values)
-                .enumerate()
-                .find(|(position, (argument, _))| evaluates_expression(name, *position, argument))
+        if matches!(
+            name,
+            "request.security" | "request.security_lower_tf" | "request.seed"
+        ) && let Some((_, (argument, value))) = arguments
+            .iter()
+            .zip(&values)
+            .enumerate()
+            .find(|(position, (argument, _))| evaluates_expression(name, *position, argument))
         {
             let blank = self.value_blank(&argument.value, *value);
             if blank != Blank::Na {
@@ -1188,6 +1200,18 @@ impl TypeChecker {
             }
             if blank == Blank::False {
                 return Inferred::Known(ValueType::Bool, Some(Qualifier::Series));
+            }
+            // A request's expression must not receive a user-defined type (Ty::Udt): the expression
+            // runs on another series and cannot reach the chart's object instances. Enums are not
+            // user types for this rule: they are scalars and cross the boundary as values.
+            if matches!(self.ty_of(*value), Ty::Udt(_)) {
+                self.diagnostics.push(Diagnostic::error(
+                    "PINE4012",
+                    DiagnosticCategory::Semantic,
+                    "request.security expression cannot receive a user-defined type; pass built-in \
+                     scalars only and assemble the object on the chart side.",
+                    range,
+                ));
             }
         }
         if name == "alert" || name == "alertcondition" {
@@ -2082,11 +2106,13 @@ fn callee(expression: &Expression) -> &str {
 /// Whether `argument` of a call to `name` is the expression `request.security` evaluates on the
 /// other market, which may be a tuple.
 fn evaluates_expression(name: &str, position: usize, argument: &Argument) -> bool {
-    matches!(name, "request.security" | "request.security_lower_tf")
-        && match argument.name.as_deref() {
-            Some(label) => label == "expression",
-            None => position == 2,
-        }
+    matches!(
+        name,
+        "request.security" | "request.security_lower_tf" | "request.seed"
+    ) && match argument.name.as_deref() {
+        Some(label) => label == "expression",
+        None => position == 2,
+    }
 }
 
 fn unify(a: Inferred, b: Inferred, test: Option<Qualifier>) -> Inferred {

@@ -48,6 +48,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use crate::check::types::Ty;
 use crate::compiler::{is_builtin_namespace, registry, symbol_catalog};
 use crate::runtime::security_slice::{
     COLLECTION_NAMESPACES, MUTATING_METHODS, collection_argument, request_expression,
@@ -70,6 +71,7 @@ pub fn validate(
     statements: &[Statement],
     resolutions: &HashMap<usize, usize>,
     builtin_methods: &HashMap<usize, String>,
+    variable_tys: &HashMap<String, Ty>,
 ) -> Vec<Diagnostic> {
     let mut expressions = Vec::new();
     traversal::for_each_call_with_args(statements, &mut |name, arguments, _| {
@@ -79,18 +81,52 @@ pub fn validate(
             expressions.push(expression);
         }
     });
-    // Nothing can carry what the script never names, which is every indicator.
-    if expressions.is_empty() || !names_the_strategy(statements) {
+    if expressions.is_empty() {
+        return Vec::new();
+    }
+    // Nothing to refuse unless the script names a user type or the strategy's state.
+    let has_udt = variable_tys.values().any(|ty| matches!(ty, Ty::Udt(_)));
+    if !has_udt && !names_the_strategy(statements) {
         return Vec::new();
     }
     let script = Script::new(statements, resolutions, builtin_methods);
-    let mut carried = Carried::new(&script);
+    let mut carried = Carried::new(&script, variable_tys);
     carried.settle(&script, Pass::Declarations);
     carried.settle(&script, Pass::Arguments);
     expressions
         .into_iter()
         .filter_map(|expression| {
-            let source = carried.by(&script, expression)?;
+            let Some(source) = carried.by(&script, expression) else {
+                // A user-defined type passed directly as the expression, or carried through a
+                // call argument: `request.security(..., t)` or `f(t) => request.security(..., u)`.
+                // The expression runs on another series and cannot reach the chart's object
+                // instances. Enums are not user types here.
+                if let Some(_udt_name) = direct_udt_variable(&script, expression, variable_tys)
+                    .or_else(|| udt_in_call_argument(&script, expression, variable_tys))
+                {
+                    return Some(Diagnostic::error(
+                        "PINE4012",
+                        DiagnosticCategory::Semantic,
+                        "request.security expression cannot receive a user-defined type; pass built-in \
+                         scalars only and assemble the object on the chart side.",
+                        expression.range(),
+                    ));
+                }
+                return None;
+            };
+            if variable_tys
+                .get(&source)
+                .is_some_and(|ty| matches!(ty, Ty::Udt(_)))
+            {
+                return Some(Diagnostic::error(
+                    "PINE4012",
+                    DiagnosticCategory::Semantic,
+                    "request.security expression cannot receive a user-defined type; pass built-in \
+                     scalars only and assemble the object on the chart side.",
+                    expression.range(),
+                ));
+            }
+            // Strategy state carried into the request expression: TradingView refuses it.
             Some(Diagnostic::error(
                 "PINE3074",
                 DiagnosticCategory::Semantic,
@@ -102,6 +138,49 @@ pub fn validate(
             ))
         })
         .collect()
+}
+
+/// Whether `expression` is directly a user-defined type variable: `t` where `t: T`. Enums are not
+/// user types here. Only a bare identifier qualifies: `array.sum(holder.items)` reads `holder.items`
+/// through `array.sum`, so `holder` is not "directly" the request's expression.
+fn direct_udt_variable<'a>(
+    script: &Script<'a>,
+    expression: &Expression,
+    variable_tys: &HashMap<String, Ty>,
+) -> Option<String> {
+    let Expression::Identifier(name, _) = expression else {
+        return None;
+    };
+    // A dotted name like `holder.items` is a field access, not a direct UDT variable.
+    if name.contains('.') {
+        return None;
+    }
+    let Binding::Global(name) = script.bindings.occurrence(expression)? else {
+        return None;
+    };
+    variable_tys
+        .get(name)
+        .is_some_and(|ty| matches!(ty, Ty::Udt(_)))
+        .then_some(name.to_owned())
+}
+
+/// Whether a call argument is directly a user-defined type variable: `f(t)` where `t: T`.
+fn udt_in_call_argument<'a>(
+    script: &Script<'a>,
+    expression: &Expression,
+    variable_tys: &HashMap<String, Ty>,
+) -> Option<String> {
+    match expression {
+        Expression::Call { arguments, .. } | Expression::MethodCall { arguments, .. } => {
+            for argument in arguments {
+                if let Some(name) = direct_udt_variable(script, &argument.value, variable_tys) {
+                    return Some(name);
+                }
+            }
+            None
+        }
+        _ => None,
+    }
 }
 
 /// The members that give back an element of the collection itself, not a new value.
@@ -596,13 +675,17 @@ enum Pass {
 struct Carried<'a> {
     variables: HashMap<Binding<'a>, String>,
     functions: Vec<Option<String>>,
+    /// The type of each top-level variable the script declares, by name. Used to recognise a
+    /// user-defined type (`Ty::Udt`) instance read into a request expression.
+    variable_tys: &'a HashMap<String, Ty>,
 }
 
 impl<'a> Carried<'a> {
-    fn new(script: &Script<'a>) -> Self {
+    fn new(script: &Script<'a>, variable_tys: &'a HashMap<String, Ty>) -> Self {
         Self {
             variables: HashMap::new(),
             functions: vec![None; script.functions.len()],
+            variable_tys,
         }
     }
 
@@ -652,7 +735,14 @@ impl<'a> Carried<'a> {
                 let given = script
                     .arguments(call.expression, function)
                     .into_iter()
-                    .filter_map(|(position, value)| Some((position, self.by(script, value)?)));
+                    .filter_map(|(position, value)| {
+                        Some((
+                            position,
+                            self.by(script, value).or_else(|| {
+                                direct_udt_variable(script, value, self.variable_tys)
+                            })?,
+                        ))
+                    });
                 found.extend(
                     receiver
                         .map(|source| (0, source))
@@ -1292,6 +1382,77 @@ mod tests {
                 .map(|diagnostic| diagnostic.range.start.offset)
                 .expect("an error");
             assert_eq!(Some(at), source.find(expression), "{expression}");
+        }
+    }
+
+    /// The messages of the `PINE4012` errors of a script that ends in `body`.
+    fn udt_errors(body: &str) -> Vec<String> {
+        let source = format!("//@version=6\nindicator(\"T\")\n{body}\nplot(1)\n");
+        let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+        program
+            .diagnostics
+            .into_iter()
+            .filter(|diagnostic| diagnostic.code == "PINE4012")
+            .map(|diagnostic| diagnostic.message)
+            .collect()
+    }
+
+    fn assert_udt_refused(body: &str) {
+        let found = udt_errors(body);
+        assert!(
+            !found.is_empty(),
+            "{body}: expected PINE4012, got {found:?}"
+        );
+    }
+
+    fn assert_udt_compiles(body: &str) {
+        let found = udt_errors(body);
+        assert!(found.is_empty(), "{body}: {found:?}");
+    }
+
+    /// A user-defined type passed directly as the request's expression is refused.
+    #[test]
+    fn udt_argument_to_request_expression_is_refused() {
+        let udt = "type T\n    float v\nt = T.new(1.0, 2.0)\n";
+        for call in [
+            "request.security(syminfo.tickerid, \"5\", t",
+            "request.security_lower_tf(syminfo.tickerid, \"5\", t",
+            "request.seed(\"seed_crypto_santiment\", \"BTC\", t",
+        ] {
+            assert_udt_refused(&format!("{udt}x = {call})"));
+        }
+    }
+
+    /// A user-defined type carried through a function parameter is refused.
+    #[test]
+    fn udt_carried_through_parameter_is_refused() {
+        let udt = "type T\n    float v\nt = T.new(1.0, 2.0)\nf(u) => request.security(syminfo.tickerid, \"5\", u)\n";
+        assert_udt_refused(&format!("{udt}x = f(t)"));
+    }
+
+    /// An enum is not a user type: it crosses the boundary as a value.
+    #[test]
+    fn enum_argument_to_request_expression_compiles() {
+        let enum_ = "enum E\n    A\n    B\ne = E.A\n";
+        for call in [
+            "request.security(syminfo.tickerid, \"5\", e",
+            "request.security_lower_tf(syminfo.tickerid, \"5\", e",
+            "request.seed(\"seed_crypto_santiment\", \"BTC\", e",
+        ] {
+            assert_udt_compiles(&format!("{enum_}x = {call})"));
+        }
+    }
+
+    /// Scalars and scalar tuples passed to the request expression compile.
+    #[test]
+    fn scalar_argument_to_request_expression_compiles() {
+        for call in [
+            "request.security(syminfo.tickerid, \"5\", close",
+            "request.security(syminfo.tickerid, \"5\", [close, high]",
+            "request.security_lower_tf(syminfo.tickerid, \"5\", close",
+            "request.seed(\"seed_crypto_santiment\", \"BTC\", close",
+        ] {
+            assert_udt_compiles(&format!("x = {call})"));
         }
     }
 }

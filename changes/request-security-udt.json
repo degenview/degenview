@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "request.security expressions can no longer receive a user-defined type; pass built-in scalars only and assemble the object on the chart side.",
+      "de": "request.security-Ausdrücke können keinen benutzerdefinierten Typ mehr empfangen; übergeben Sie nur eingebaute Skalare und bauen Sie das Objekt auf der Chart-Seite zusammen.",
+      "es": "Las expresiones de request.security ya no pueden recibir un tipo definido por el usuario; pasa solo escalares integrados y ensambla el objeto del lado del gráfico.",
+      "hi": "request.security अभिव्यक्तियाँ अब उपयोगकर्ता-परिभाषित प्रकार प्राप्त नहीं कर सकतीं; केवल अंतर्निहित स्केलर पास करें और चार्ट पक्ष पर ऑब्जेक्ट को असेंबल करें।",
+      "pl": "Wyrażenia request.security nie mogą już otrzymywać zdefiniowanego przez użytkownika typu; przekazuj tylko wbudowane skalarne i składaj obiekt po stronie wykresu.",
+      "ru": "Выражения request.security больше не могут получать определяемый пользователем тип; передавайте только встроенные скаляры и собирайте объект на стороне графика.",
+      "zh": "request.security 表达式不再接收用户定义的类型；仅传递内置标量，并在图表侧自行组装对象。",
+      "zh-Hant": "request.security 運算式不再接收使用者定義的類型；僅傳遞內建標量，並在圖表側自行組裝物件。"
+    }
+  }
+]

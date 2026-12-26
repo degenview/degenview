@@ -1,7 +1,6 @@
 //! A value `request.security` returns that is a collection is the chart's own each time: the site
 //! remembers it for the next bar and for a second call in the same bar, and the script changing
 //! what it got (`array.push`) must never show in what it gets next.
-
 use super::lookahead::{hourly, plot_values, session_with};
 use crate::compiler::program::{BarEvent, BarPhase};
 use crate::fixtures::run_script;
@@ -56,12 +55,10 @@ fn a_second_call_in_a_bar_does_not_see_what_the_script_did_to_the_first() {
 }
 
 #[test]
-fn a_tuple_of_arrays_and_an_object_with_an_array_are_copies_too() {
+fn a_tuple_of_arrays_are_copies_too() {
     let chart = hourly(12);
     let tuple = "[a, b] = request.security(syminfo.tickerid, \"240\", [array.from(close), array.from(open)], lookahead = barmerge.lookahead_on)\narray.push(a, 1.0)\narray.push(b, 2.0)\nplot(array.size(a) + array.size(b), \"size\")";
     assert_eq!(sizes(tuple, &chart)[3..], always(4.0, 9)[..]);
-    let object = "type Holder\n    array<float> items\nmake() =>\n    Holder.new(array.from(close))\nb = request.security(syminfo.tickerid, \"240\", make(), lookahead = barmerge.lookahead_on)\narray.push(b.items, 1.0)\nplot(array.size(b.items), \"size\")";
-    assert_eq!(sizes(object, &chart)[3..], always(2.0, 9)[..]);
 }
 
 #[test]

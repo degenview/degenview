@@ -145,6 +145,7 @@ fn compile_internal(
             &statements,
             &checked.resolutions,
             &checked.builtin_methods,
+            &checked.variable_tys,
         ));
         diagnostics.extend(super::check::ignored_features::validate(
             &statements,
