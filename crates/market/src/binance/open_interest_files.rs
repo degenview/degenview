@@ -1,7 +1,8 @@
 //! Open interest older than Binance's API keeps: its public files, one a day for each contract
 //! since it was listed (BTCUSDT's from September 2020), a row every five minutes. A day is read
 //! once: its rows and the fact that it was read stay in the candle archive. A file takes some
-//! 0.4 s to arrive, so they are read only as a chart pages back, a stretch at a time.
+//! 0.4 s to arrive, so they are read only as a chart pages back, or for a candle longer than the
+//! API keeps.
 
 use super::Binance;
 use crate::error::ProviderError;
@@ -24,15 +25,12 @@ const MISSING_IN_A_ROW: usize = 16;
 /// A file that is not there this long after its day will not come.
 const PUBLISHED_WITHIN_MS: i64 = 4 * DAY_MS;
 const PARALLEL: usize = 32;
-/// The most days read from files for one page: a few seconds. A chart that wants more asks again
-/// from where this one starts.
-const MOST_DAYS: usize = 128;
 /// A day's file is some 12 KB packed and 36 KB unpacked.
 const MOST_BYTES: u64 = 1_000_000;
 
 /// The samples of `perpetual` in the files from `from_ms` to `to_ms`, both included, newest days
-/// read first: all of them, or those back to where this page stops. A day that cannot be read
-/// ends the page there, so that it has no hole; an error where that leaves nothing.
+/// read first. A day that cannot be read fails the whole answer, so that no history has a hole;
+/// the days that were read stay read.
 pub(super) fn samples(
     venue: &Binance,
     perpetual: &str,
@@ -62,15 +60,9 @@ pub(super) fn samples(
     let newest_first: Vec<i64> = (0..=(last - first) / DAY_MS)
         .map(|back| last - back * DAY_MS)
         .collect();
-    let (mut oldest, mut missing, mut asked) = (last + DAY_MS, 0, 0);
-    let mut error = None;
+    let mut missing = 0;
     let inherit = &venue.http.inherit();
     'days: for batch in newest_first.chunks(PARALLEL) {
-        let unread = batch.iter().filter(|day| !read.contains_key(day)).count();
-        if asked > 0 && asked + unread > MOST_DAYS {
-            break;
-        }
-        asked += unread;
         let fetched: Vec<_> = std::thread::scope(|scope| {
             let handles: Vec<_> = batch
                 .iter()
@@ -94,13 +86,12 @@ pub(super) fn samples(
                 })
                 .collect()
         });
-        let mut failed = Vec::new();
+        let mut failure = None;
         for (day, outcome) in fetched {
             let samples = match outcome {
                 Ok(samples) => samples,
-                Err(failure) => {
-                    error = Some(failure);
-                    failed.push(day);
+                Err(error) => {
+                    failure = Some(error);
                     continue;
                 }
             };
@@ -113,11 +104,10 @@ pub(super) fn samples(
                 read.insert(day, 0.0);
             }
         }
+        if let Some(failure) = failure {
+            return Err(failure);
+        }
         for &day in batch {
-            if failed.contains(&day) {
-                break 'days;
-            }
-            oldest = day;
             if read.get(&day).is_some_and(|&rows| rows > 0.0) {
                 missing = 0;
             } else if now_ms - day > PUBLISHED_WITHIN_MS {
@@ -128,20 +118,16 @@ pub(super) fn samples(
             }
         }
     }
-    let samples: Vec<Sample> = venue
+    Ok(venue
         .archive
-        .candles(&rows, from_ms.max(oldest), to_ms + 1, usize::MAX)
+        .candles(&rows, from_ms, to_ms + 1, usize::MAX)
         .unwrap_or_default()
         .into_iter()
         .map(|row| Sample {
             time_ms: row.open_time,
             value: row.close,
         })
-        .collect();
-    match error {
-        Some(error) if samples.is_empty() => Err(error),
-        _ => Ok(samples),
-    }
+        .collect())
 }
 
 /// Keeps a day's rows, and then that the day was read.

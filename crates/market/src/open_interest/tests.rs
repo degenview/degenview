@@ -435,3 +435,55 @@ fn opening_a_chart_reads_no_file_and_shows_no_part_of_a_day() {
     assert_eq!(candles[0].open_time, today);
     assert!(rig.http.urls().iter().all(|url| !url.ends_with(".zip")));
 }
+
+/// A file for each of the `days` from `first`, each with one row of `100 +` its place.
+fn day_files(rig: &Rig, first: i64, days: i64) {
+    for place in 0..days {
+        let day = first / (24 * HOUR) + place;
+        let (year, month, date) = degenview_market_core::calendar::civil_from_days(day);
+        let date = format!("{year:04}-{month:02}-{date:02}");
+        let (packed, checksum) = day_file(&date, &[("00:00:00", 100.0 + place as f64)]);
+        let name = format!("BTCUSDT-metrics-{date}.zip");
+        rig.http.file(&format!("{name}.CHECKSUM"), checksum);
+        rig.http.file(&name, packed);
+    }
+}
+
+#[test]
+fn a_candle_longer_than_the_api_keeps_opens_with_its_first_day() {
+    let rig = Rig::new();
+    let now = rig.context().clock.now_ms();
+    let quarter = Timeframe::parse("3M").expect("length");
+    let opens = degenview_market_core::market::bucket::bucket_start_ms(quarter, now);
+    let kept = now - 30 * 24 * HOUR;
+    assert!(
+        opens < kept - 24 * HOUR,
+        "the quarter is older than the API"
+    );
+    day_files(&rig, opens, (kept - opens) / (24 * HOUR) + 1);
+    rig.http.on("period=4h", &binance_rows(&[]));
+    rig.http.on(
+        "period=5m",
+        &binance_rows(&[(now - now.rem_euclid(24 * HOUR), "500")]),
+    );
+    empty_pages(&rig, 40);
+    let symbol = VenueSymbol::new(DataSource::Binance, "BTCUSDT.P_OI");
+    let candles = crate::binance::Binance::new(&rig.context())
+        .fetch_candles(&CandleRequest::latest(&symbol, quarter, 500))
+        .expect("candles");
+    let candle = candles.last().expect("the quarter");
+    assert_eq!((candle.open_time, candle.open), (opens, 100.0));
+}
+
+#[test]
+fn the_week_a_contract_was_listed_in_is_drawn() {
+    let rig = Rig::new();
+    day_files(&rig, old_day(), 4);
+    let symbol = VenueSymbol::new(DataSource::Binance, "BTCUSDT.P_OI");
+    let week = Timeframe::parse("1W").expect("length");
+    let request = CandleRequest::between(&symbol, week, 0, old_day() + 4 * 24 * HOUR, 10);
+    let candles = crate::binance::Binance::new(&rig.context())
+        .fetch_candles(&request)
+        .expect("candles");
+    assert_eq!(candles.first().expect("the first week").open, 100.0);
+}
