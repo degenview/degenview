@@ -511,7 +511,9 @@ installers (Inno signs setup and uninstaller) and checks every signature
 - **Try it** without a release: run the `Windows signing check` workflow.
 - A renewed certificate changes `CERTUM_CERT_SERIAL`.
 - Releases are signed by this pipeline (checked by `verify-authenticode.ps1`).
-- **Not verified**: SmartScreen's reaction.
+- SmartScreen still warns (rc.61 x64 setup, downloaded with Edge, Windows VM): Edge says it "isn't
+  commonly downloaded" (Keep, then Keep anyway), and running it shows "Windows protected your PC".
+  Both name the publisher.
 
 ## iCloud entitlements
 
