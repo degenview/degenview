@@ -14,6 +14,10 @@ use serde::de::DeserializeOwned;
 use std::time::Duration;
 
 /// The readings of every window, oldest first. `fetch` asks the network for one window.
+///
+/// Bitcoin has always had a share: a reading where it is zero is a figure the website did not have
+/// (five days between December 2019 and May 2020), which would read as `OTHERS.D` 76 %. It is
+/// left out here, so from windows already kept as well.
 pub(super) fn readings(
     cache: &dyn CacheStore,
     interval: Interval,
@@ -21,7 +25,7 @@ pub(super) fn readings(
     now_ms: i64,
     fetch: impl Fn(Interval, &Window) -> Result<Vec<Reading>, ProviderError>,
 ) -> Result<Vec<Reading>, ProviderError> {
-    kept(
+    let mut readings = kept(
         cache,
         namespace(interval),
         "",
@@ -29,7 +33,9 @@ pub(super) fn readings(
         windows,
         now_ms,
         fetch,
-    )
+    )?;
+    readings.retain(|reading| reading.btc_dominance > 0.0);
+    Ok(readings)
 }
 
 /// One coin's market caps of every window, oldest first, kept as the readings are, apart from them.

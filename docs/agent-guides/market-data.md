@@ -272,9 +272,23 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
     and is not tried again for five minutes (`attempted`), so a failing listing is not downloaded by every
     refresh. With none ever read the request fails like any other fetch failure; the factors are never
     guessed. The request goes on the same one-a-second lane, unkeyed, `Retry::Never`.
-  - **Before about 2025 the past can differ from TradingView by 1 to 3 %.** TradingView recalculates its
-    past when its list changes; ours is the whole market's history times the factors of today. Against TradingView's
-    weekly closes the last 15 months are within ±0.5 %, 2021 to 2024 1 to 3 % off (accepted 2026-12-08).
+  - **The past is TradingView's month ends** (`crypto_cap/history.rs`, `TRADINGVIEW`; measured
+    2026-12-26). The factors above are for now: the top 125 were 11 % under the whole market in 2016 and
+    1 % under it now, so today's factors put `TOTAL` 1 to 5 % off and `OTHERS.D` up to 6 points high.
+    The table holds, per month end, TradingView's `TOTAL`, `BTC.D`, `ETH.D` and `OTHERS.D` over the
+    global daily reading at the same midnight, as four factors (the last: of the excluded coins' share).
+    Between two months it is the line, after the last it runs into the live factors, so the present stays
+    the listing's and no update is needed; a later table only sharpens the newest months. Against
+    weekly closes (not what it is made of), mean error in points or %: `OTHERS.D` 0.47 in 2021, 0.40 in
+    2022, 0.14 to 0.20 since (worst week 2.1); `BTC.D` 0.03 to 0.14; `ETH.D` under 0.07; `TOTAL` 0.05 to
+    0.4 %. To extend it, read the four symbols' monthly closes off TradingView's chart and set them
+    against the readings of those midnights.
+  - **The global feed's holes.** It states `ethDominance` 0 before about November 2020: the indices
+    Ether is part of (`ETH.D`, `TOTAL3`, `OTHERS`, `OTHERS.D`) read Ether's own daily caps there
+    (`with_ether`). It states `btcDominance` 0 on five days of 2019 and 2020: such a reading is left out
+    (`windows::readings`). `ETH.D`, `OTHERS` and `OTHERS.D` are charted from July 2017, where
+    TradingView's `ETH.D` begins and before which its `TOTAL` barely counts Ether. A factor read between
+    two months never makes the shares more than the whole (`Reading::counted`).
 - **What a candle is made of: one rule** (`crypto_cap/plan.rs`). Every candle, open or closed, is built
   from the finest readings that cover it, and never from two spacings. A spacing makes candles of a
   length only if the longest of them (a month is 31 days, a quarter 92, a year 366) **fits in one
