@@ -9700,6 +9700,9 @@ msgstr "Odwróć skalę"
 msgid "Auto (fits data to screen)"
 msgstr "Auto (dopasuj dane do ekranu)"
 
+msgid "Lock Auto (Y-axis fit)"
+msgstr "Zablokuj automat (dopasowanie do osi Y)"
+
 msgid "Scale price chart only"
 msgstr "Skaluj tylko wykres ceny"
 

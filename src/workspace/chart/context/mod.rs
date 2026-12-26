@@ -417,7 +417,12 @@ impl ChartWorkspace {
             stats_open: self.context.stats_chart == Some(chart.id),
             scale_mode: chart.scale_mode,
             scale_inverted: chart.scale_inverted,
-            scale_auto: chart.chart.prices_fit_screen(),
+            scale_auto: if chart.chart.vertical_lock_auto() {
+                false
+            } else {
+                chart.chart.prices_fit_screen()
+            },
+            scale_lock_auto: chart.chart.vertical_lock_auto(),
             session: chart.chart.session(),
             sessions: chart.sessions_offered(self.shared_timeframe),
             own_sessions: chart.source.sessions(&chart.symbol),
@@ -720,6 +725,9 @@ impl ChartWorkspace {
                 self.settings_chart = Some(chart_id);
             }
             Command::ToggleAutoScale => self.charts[index].chart.toggle_price_autoscale(),
+            Command::ToggleLockAutoScale => {
+                self.charts[index].chart.toggle_lock_auto_scale();
+            }
             Command::ToggleScaleChartOnly => {
                 let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
                 canvas.scale_chart_only = !canvas.scale_chart_only;

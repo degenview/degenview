@@ -24562,6 +24562,9 @@ msgstr "Invertir escala"
 msgid "Auto (fits data to screen)"
 msgstr "Auto (ajustar datos a la pantalla)"
 
+msgid "Lock Auto (Y-axis fit)"
+msgstr "Bloquear Auto (ajuste al eje Y)"
+
 msgid "Scale price chart only"
 msgstr "Escalar solo el gráfico de precios"
 

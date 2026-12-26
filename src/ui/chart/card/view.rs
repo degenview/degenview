@@ -646,10 +646,21 @@ impl ChartCard {
     /// drawn, and a pinned or stretched range turns it back on. Before the first frame there is
     /// no range to pin, so the scale stays automatic.
     pub fn toggle_price_autoscale(&mut self) {
+        // Exit Lock Auto mode first so Auto takes over.
+        if self.viewport.vertical.lock_auto {
+            self.viewport.vertical.lock_auto = false;
+            return;
+        }
         if !self.prices_fit_screen() {
             self.reset_price_scale();
         } else if let Some(shown) = self.drawn.as_ref() {
             self.viewport.vertical.manual = Some(PriceRange::new(shown.minimum, shown.maximum));
         }
+    }
+
+    /// Toggle Lock Auto (Y-axis fit): while on, vertical panning never pins the price range and
+    /// the axis always fits the data to the screen.
+    pub fn toggle_lock_auto_scale(&mut self) {
+        self.viewport.vertical.lock_auto = !self.viewport.vertical.lock_auto;
     }
 }

@@ -431,6 +431,7 @@ fn axes_get_their_own_menus_not_the_background_one() {
         labels(&menu_price),
         [
             "Auto (fits data to screen)",
+            "Lock Auto (Y-axis fit)",
             "Scale price chart only",
             "Invert scale",
             "Regular",

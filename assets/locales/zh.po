@@ -24345,6 +24345,9 @@ msgstr "反转刻度"
 msgid "Auto (fits data to screen)"
 msgstr "自动（数据适应屏幕）"
 
+msgid "Lock Auto (Y-axis fit)"
+msgstr "锁定自动（Y轴适配）"
+
 msgid "Scale price chart only"
 msgstr "仅缩放价格图表"
 

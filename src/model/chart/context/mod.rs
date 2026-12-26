@@ -204,6 +204,8 @@ pub struct Facts {
     pub scale_inverted: bool,
     /// Whether the price axis fits the data to the screen (no pinned or stretched range).
     pub scale_auto: bool,
+    /// Lock Auto (Y-axis fit): vertical panning never pins the price range.
+    pub scale_lock_auto: bool,
     /// The hours the chart shows.
     pub session: SessionMode,
     /// The hours its market offers at its timeframe, empty where there is no choice.
@@ -248,6 +250,7 @@ impl Default for Facts {
             scale_mode: PriceScaleMode::Regular,
             scale_inverted: false,
             scale_auto: true,
+            scale_lock_auto: false,
             session: SessionMode::Regular,
             sessions: &[],
             own_sessions: &[],
@@ -305,6 +308,8 @@ pub enum Command {
     OpenSettings,
     /// Turn the price scale's autoscale off, pinning the range shown, or back on.
     ToggleAutoScale,
+    /// Lock the Y-axis to always fit the data to the screen while panning; overrides autoscale.
+    ToggleLockAutoScale,
     /// Fit the automatic price range to the main series alone, or to every indicator too.
     ToggleScaleChartOnly,
     SetScaleMode(PriceScaleMode),
@@ -1125,6 +1130,8 @@ fn price_axis(facts: &Facts) -> Vec<Entry> {
         vec![
             Item::new(Command::ToggleAutoScale, tr!("Auto (fits data to screen)"))
                 .checked(facts.scale_auto),
+            Item::new(Command::ToggleLockAutoScale, tr!("Lock Auto (Y-axis fit)"))
+                .checked(facts.scale_lock_auto),
             Item::new(Command::ToggleScaleChartOnly, tr!("Scale price chart only"))
                 .checked(facts.canvas.scale_chart_only),
             Item::new(Command::ToggleInvertedScale, tr!("Invert scale"))

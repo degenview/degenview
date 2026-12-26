@@ -478,6 +478,7 @@ fn a_saved_range_a_log_scale_cannot_draw_falls_back_to_autoscale() {
     let vertical = VerticalViewport {
         zoom: 1.0,
         manual: Some(range(-5.0, 10.0)),
+        lock_auto: false,
     };
     let auto = range(1.0, 2.0);
     assert_eq!(vertical.resolve(auto, true), auto);
@@ -509,6 +510,7 @@ fn the_axis_drag_scales_a_manual_range_where_it_stands() {
     let origin = VerticalViewport {
         zoom: 1.0,
         manual: Some(range(100.0, 200.0)),
+        lock_auto: false,
     };
     let mut vertical = origin;
     vertical.stretch(&origin, 2.0, false);
@@ -571,6 +573,7 @@ fn a_corrupt_saved_view_is_not_restored() {
     view.restore(SavedViewport {
         right_offset: f64::NAN,
         price_range: Some(range(5.0, 1.0)),
+        lock_auto: false,
     });
     assert!(view.horizontal.follows_latest() && view.vertical.is_auto());
 }
