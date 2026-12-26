@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Pine: what a function with untyped parameters returns now has the type of the arguments it was called with, as on TradingView. A wrong type is reported when the script is compiled, and a call of a function named like a built-in one goes to the right one even for na.",
+      "de": "Pine: Das Ergebnis einer Funktion mit Parametern ohne Typ hat jetzt wie in TradingView den Typ der übergebenen Argumente. Ein falscher Typ wird beim Kompilieren gemeldet, und der Aufruf einer Funktion mit dem Namen einer eingebauten erreicht auch bei na die richtige.",
+      "es": "Pine: el resultado de una función con parámetros sin tipo tiene ahora el tipo de los argumentos con que se llama, como en TradingView. Un tipo incorrecto se señala al compilar, y la llamada a una función con el nombre de una integrada llega a la correcta también con na.",
+      "hi": "Pine: बिना टाइप वाले पैरामीटर के फ़ंक्शन का परिणाम अब TradingView की तरह दिए गए आर्ग्युमेंट के टाइप का होता है। ग़लत टाइप कंपाइल करते समय ही बताया जाता है, और बिल्ट-इन के नाम वाले फ़ंक्शन की कॉल na पर भी सही फ़ंक्शन तक जाती है।",
+      "pl": "Pine: wynik funkcji z parametrami bez typu ma teraz typ przekazanych argumentów, tak jak w TradingView. Zły typ jest zgłaszany przy kompilacji, a wywołanie funkcji o nazwie funkcji wbudowanej trafia do właściwej także dla na.",
+      "ru": "Pine: результат функции с параметрами без типа теперь имеет тип переданных аргументов, как в TradingView. О неверном типе сообщается при компиляции, а вызов функции с именем встроенной попадает в нужную и для na.",
+      "zh": "Pine：参数未声明类型的函数，其返回值现在与 TradingView 一样采用调用时实参的类型。类型错误会在编译时报告；与内置函数同名的函数在传入 na 时也会调用到正确的那一个。",
+      "zh-Hant": "Pine：參數未宣告類型的函式，其回傳值現在與 TradingView 一樣採用呼叫時引數的類型。類型錯誤會在編譯時回報；與內建函式同名的函式在傳入 na 時也會呼叫到正確的那一個。"
+    }
+  }
+]

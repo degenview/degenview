@@ -454,7 +454,7 @@ pub enum LoopControl {
     Continue,
 }
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum Qualifier {
     Constant,
     Input,
