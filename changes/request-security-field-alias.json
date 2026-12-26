@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Pine scripts: request.security now sees values a script writes into an array, map or matrix kept in an object's field through another name of it.",
+      "de": "Pine-Skripte: request.security berücksichtigt jetzt Werte, die ein Skript über einen anderen Namen in ein Array, eine Map oder eine Matrix im Feld eines Objekts schreibt.",
+      "es": "Scripts de Pine: request.security ve ahora los valores que un script escribe, mediante otro nombre, en un array, un mapa o una matriz guardados en el campo de un objeto.",
+      "hi": "Pine स्क्रिप्ट: request.security अब वे मान भी देखता है जो स्क्रिप्ट किसी ऑब्जेक्ट के फ़ील्ड में रखे array, map या matrix में उसके दूसरे नाम से लिखती है।",
+      "pl": "Skrypty Pine: request.security widzi teraz wartości, które skrypt zapisuje pod inną nazwą w tablicy, mapie lub macierzy przechowywanej w polu obiektu.",
+      "ru": "Скрипты Pine: request.security теперь видит значения, которые скрипт записывает через другое имя в массив, словарь или матрицу из поля объекта.",
+      "zh": "Pine 脚本：当脚本通过另一个名称写入对象字段中的数组、映射或矩阵时，request.security 现在能看到写入的值。",
+      "zh-Hant": "Pine 腳本：當腳本透過另一個名稱寫入物件欄位中的陣列、映射或矩陣時，request.security 現在能看到寫入的值。"
+    }
+  }
+]

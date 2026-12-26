@@ -3426,6 +3426,82 @@ fn a_request_replays_a_write_through_a_named_slice_of_a_field() {
 }
 
 #[test]
+fn a_request_replays_a_write_through_another_name_of_a_field() {
+    let types = "type Point\n    float price\ntype Holder\n    array<float> items\n    \
+                 map<string, float> named\n    matrix<float> grid\n    Point point\n    \
+                 float level\ntype Outer\n    Holder holder\n\
+                 fresh() =>\n    Holder.new(array.new_float(2, 0.0), map.new<string, float>(), \
+                 matrix.new<float>(1, 1, 0.0), Point.new(0.0), 0.0)\n\
+                 fill(array<float> a) =>\n    b = a\n    b.set(0, close)\n\
+                 fill_field(Holder h) =>\n    b = h.items\n    b.set(0, close)\n\
+                 holder = fresh()\nouter = Outer.new(fresh())\nholders = array.from(fresh())\n";
+    for (write, read) in [
+        (
+            "view = holder.items\nview.set(0, close)",
+            "array.sum(holder.items)",
+        ),
+        (
+            "view = holder.items\narray.set(view, 0, close)",
+            "array.sum(holder.items)",
+        ),
+        (
+            "view = holder.items\nagain = view\nagain.set(0, close)",
+            "array.sum(holder.items)",
+        ),
+        (
+            "view = holder.items\nwindow = view.slice(0, 1)\nwindow.set(0, close)",
+            "array.sum(holder.items)",
+        ),
+        ("view = holder.items\nfill(view)", "array.sum(holder.items)"),
+        ("fill_field(holder)", "array.sum(holder.items)"),
+        (
+            "if close > 0\n    view = holder.items\n    view.set(0, close)",
+            "array.sum(holder.items)",
+        ),
+        (
+            "view = array.new_float(1, 0.0)\nview := holder.items\nview.set(0, close)",
+            "array.sum(holder.items)",
+        ),
+        (
+            "view = outer.holder.items\nview.set(0, close)",
+            "array.sum(outer.holder.items)",
+        ),
+        (
+            "inner = outer.holder\ninner.items.set(0, close)",
+            "array.sum(outer.holder.items)",
+        ),
+        (
+            "view = holders.get(0).items\nview.set(0, close)",
+            "array.sum(holders.get(0).items)",
+        ),
+        (
+            "view = holder.named\nview.put(\"a\", close)",
+            "holder.named.get(\"a\")",
+        ),
+        (
+            "view = holder.grid\nview.set(0, 0, close)",
+            "holder.grid.get(0, 0)",
+        ),
+        (
+            "view = holder.point\nview.price := close",
+            "holder.point.price",
+        ),
+    ] {
+        for timeframe in ["timeframe.period", "\"5\""] {
+            let source = format!(
+                "{types}{write}\n\
+                 y = request.security(syminfo.tickerid, {timeframe}, {read})\n\
+                 z = request.security(syminfo.tickerid, {timeframe}, close)\n\
+                 plot(z, \"z\")\nplot(y, \"y\")"
+            );
+            let z = plot_values(&source, 20, "z");
+            assert!(z.iter().flatten().count() > 5, "{write}: {timeframe}");
+            assert_eq!(plot_values(&source, 20, "y"), z, "{write}: {timeframe}");
+        }
+    }
+}
+
+#[test]
 fn a_lazy_history_inside_a_request_expression_still_runs() {
     let source = "y = request.security(syminfo.tickerid, timeframe.period, int(close) % 2 == 1 ? ta.sma(close, 3)[1] : na)\nplot(y, \"y\")";
     assert_eq!(plot_values(source, 12, "y").len(), 12);

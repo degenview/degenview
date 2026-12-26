@@ -179,6 +179,26 @@ fn a_block_reading_its_own_variable_is_not_a_read_of_the_global() {
 }
 
 #[test]
+fn only_a_field_that_is_shared_makes_an_alias_of_the_object() {
+    // `copied` takes the field of one object and then of another, and the first one is changed.
+    let sizes = |field: &str| {
+        slice_sizes(&format!(
+            "//@version=6\nindicator(\"T\")\nenum Side\n    up\n    down\ntype Holder\n    \
+             array<float> items\n    float level\n    Side side\n\
+             var first = Holder.new(array.new_float(), 1.0, Side.up)\n\
+             var second = Holder.new(array.new_float(), 2.0, Side.down)\n\
+             copied = first.{field}\ncopied := second.{field}\nfirst.items.push(close)\n\
+             plot(request.security(syminfo.tickerid, \"D\", array.size(second.items)))"
+        ))
+    };
+    // Which array `copied` holds by then is not told: the change may be one of `second`.
+    assert_eq!(sizes("items"), [3], "`first`, `second` and the push");
+    // A number or a member of an enum is copied by value and ties no two objects together.
+    assert_eq!(sizes("level"), [1], "`second` alone");
+    assert_eq!(sizes("side"), [1]);
+}
+
+#[test]
 fn a_local_alias_of_a_collection_writes_the_collection() {
     let sizes = slice_sizes(
         "//@version=6\nindicator(\"T\")\nvar samples = array.new_float()\nif close > 0\n    alias = samples\n    alias.push(close)\nplot(request.security(syminfo.tickerid, \"D\", array.size(samples)))",
