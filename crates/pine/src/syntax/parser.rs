@@ -36,6 +36,9 @@ pub struct Parser {
     exported_names: HashSet<String>,
     /// Where each statement parsed so far ends, by the offset it starts at.
     statement_ends: Vec<StatementEnd>,
+    /// Whether a variable called `na` is in sight here. Then `na` reads that variable, like any
+    /// other name, and else the builtin, which the tree holds as a literal.
+    na_declared: bool,
 }
 
 impl Parser {
@@ -60,7 +63,15 @@ impl Parser {
             import_aliases,
             exported_names: HashSet::new(),
             statement_ends: Vec::new(),
+            na_declared: false,
         }
+    }
+
+    /// Reads `na` as a variable of the script from the start, for an expression parsed apart from
+    /// the script (the debugger's watches) whose scope has one.
+    pub fn with_na_declared(mut self) -> Self {
+        self.na_declared = true;
+        self
     }
 
     /// Numbers this parser's call sites from `base` instead of 1, so expressions parsed apart from
@@ -164,6 +175,21 @@ impl Parser {
             self.limit_hit = true;
         }
         true
+    }
+
+    // MARK: Scope
+
+    /// Notes the variables declared here: they are in sight to the end of the enclosing `scoped`.
+    fn declare<'n>(&mut self, names: impl IntoIterator<Item = &'n str>) {
+        self.na_declared |= names.into_iter().any(|name| name == "na");
+    }
+
+    /// Runs `read` on a scope of its own: what it declares is out of sight after it.
+    fn scoped<T>(&mut self, read: impl FnOnce(&mut Self) -> T) -> T {
+        let outside = self.na_declared;
+        let out = read(self);
+        self.na_declared = outside;
+        out
     }
 
     // MARK: Blocks
@@ -370,7 +396,7 @@ impl Parser {
     }
 
     fn assignment(&mut self) -> Option<Statement> {
-        let name = self.variable_name(&self.current().kind)?;
+        let name = declared_name(self.current())?;
         let op = assignment_operator_from_token(&self.peek(1)?.kind)?;
         let range = self.current().range;
         self.advance();
@@ -416,14 +442,14 @@ impl Parser {
         if !self.begin_indented_block(owner) {
             return None;
         }
-        Some(self.block(true))
+        Some(self.scoped(|parser| parser.block(true)))
     }
 
     fn block_or_single_statement(&mut self, owner: &str) -> Option<Vec<Statement>> {
         if self.at(TokenKind::Newline) {
             return self.indented_block(owner);
         }
-        let statements = self.statements_on_line();
+        let statements = self.scoped(Self::statements_on_line);
         if statements.is_empty() {
             None
         } else {
@@ -447,7 +473,7 @@ impl Parser {
             } else {
                 self.take(TokenKind::Newline);
                 if self.take_block_indent() {
-                    when_false = self.block(true);
+                    when_false = self.scoped(|parser| parser.block(true));
                 }
             }
         }
@@ -550,7 +576,11 @@ impl Parser {
             return None;
         }
         let collection = self.expression(0)?;
-        let body = self.indented_block("for")?;
+        let body = self.scoped(|parser| {
+            let names = index_name.iter().chain([&value_name]);
+            parser.declare(names.map(String::as_str));
+            parser.indented_block("for")
+        })?;
         Some(Statement::ForIn {
             index: index_name,
             value: value_name,
@@ -599,7 +629,10 @@ impl Parser {
         if self.take_word("by") {
             step = Some(self.expression(0)?);
         }
-        let body = self.indented_block("for")?;
+        let body = self.scoped(|parser| {
+            parser.declare([variable.as_str()]);
+            parser.indented_block("for")
+        })?;
         Some(Statement::ForRange {
             variable,
             from,
@@ -647,6 +680,7 @@ impl Parser {
         self.expect(TokenKind::RightBracket, "Expected ']'.");
         self.expect(TokenKind::Assign, "Expected '='.");
         let value = self.expression(0)?;
+        self.declare(names.iter().map(String::as_str));
         Some(Statement::TupleDeclaration {
             names,
             value,
@@ -655,7 +689,7 @@ impl Parser {
     }
 
     fn is_function_definition(&self) -> bool {
-        if function_name(self.current()).is_none() {
+        if declared_name(self.current()).is_none() {
             return false;
         }
         if self.peek(1).is_none_or(|t| t.kind != TokenKind::LeftParen) {
@@ -682,7 +716,7 @@ impl Parser {
     }
 
     fn function_definition(&mut self, kind: FunctionKind) -> Option<Statement> {
-        let name = function_name(self.current())?;
+        let name = declared_name(self.current())?;
         let range = self.current().range;
         self.advance();
         self.expect(TokenKind::LeftParen, "Expected '('.");
@@ -698,7 +732,10 @@ impl Parser {
         }
         self.expect(TokenKind::RightParen, "Expected ')'.");
         self.expect(TokenKind::Arrow, "Expected '=>'.");
-        let body = self.block_or_single_statement("function declaration")?;
+        let body = self.scoped(|parser| {
+            parser.declare(parameters.iter().map(|parameter| parameter.name.as_str()));
+            parser.block_or_single_statement("function declaration")
+        })?;
         Some(Statement::Function {
             name,
             kind,
@@ -812,13 +849,11 @@ impl Parser {
                 token.range,
             )),
             TokenKind::Bool(value) => Some(Expression::Literal(Literal::Bool(*value), token.range)),
-            TokenKind::Na => {
-                if self.at(TokenKind::LeftParen) {
-                    Some(Expression::Identifier("na".to_owned(), token.range))
-                } else {
-                    Some(Expression::Literal(Literal::Na, token.range))
-                }
+            // A call is the builtin function's or a script function's, whatever a variable is.
+            TokenKind::Na if self.na_declared || self.at(TokenKind::LeftParen) => {
+                Some(Expression::Identifier("na".to_owned(), token.range))
             }
+            TokenKind::Na => Some(Expression::Literal(Literal::Na, token.range)),
             TokenKind::Identifier(name) => Some(Expression::Identifier(name.clone(), token.range)),
             TokenKind::TypeKeyword(kind) => Some(Expression::Identifier(
                 value_type_name(*kind).to_owned(),
@@ -911,7 +946,7 @@ impl Parser {
     }
 
     fn member_access(&mut self, lhs: Expression) -> Extension {
-        let member = match function_name(self.current()) {
+        let member = match declared_name(self.current()) {
             Some(member) => member,
             None => {
                 self.error("PINE2004", "Expected member name.", self.current().range);
@@ -1082,11 +1117,7 @@ impl Parser {
         if self.peek(1).is_none_or(|t| t.kind != TokenKind::Assign) {
             return None;
         }
-        let name = match &self.current().kind {
-            TokenKind::Identifier(name) => name.clone(),
-            TokenKind::TypeKeyword(kind) => value_type_name(*kind).to_owned(),
-            _ => return None,
-        };
+        let name = declared_name(self.current())?;
         self.advance();
         self.advance();
         Some(name)
@@ -1161,14 +1192,6 @@ impl Parser {
 
     // MARK: Declarations
 
-    fn variable_name(&self, kind: &TokenKind) -> Option<String> {
-        match kind {
-            TokenKind::Identifier(name) => Some(name.clone()),
-            TokenKind::TypeKeyword(kind) => Some(value_type_name(*kind).to_owned()),
-            _ => None,
-        }
-    }
-
     fn declaration(&mut self) -> Option<Statement> {
         let start = self.index;
         let mut mode = DeclarationMode::Ordinary;
@@ -1196,6 +1219,7 @@ impl Parser {
             self.advance();
         }
         let value = self.expression(0)?;
+        self.declare([name.as_str()]);
         Some(Statement::Declaration {
             name,
             annotation: TypeAnnotation { kind, qualifier },
@@ -1207,7 +1231,7 @@ impl Parser {
     }
 
     fn declaration_target(&self) -> Option<(String, SourceRange, usize)> {
-        let mut name = self.variable_name(&self.current().kind)?;
+        let mut name = declared_name(self.current())?;
         let mut range = self.current().range;
         let mut count = 1;
         while self.peek(count).is_some_and(|t| t.kind == TokenKind::Dot) {
@@ -1331,7 +1355,7 @@ impl Parser {
                 .is_some_and(|t| matches!(&t.kind, TokenKind::Identifier(_)))
             && self
                 .peek(3)
-                .is_some_and(|t| matches!(&t.kind, TokenKind::Identifier(_)))
+                .is_some_and(|t| t.kind.declared_name().is_some())
     }
 
     fn is_chart_point_annotation(&self) -> bool {
@@ -1341,7 +1365,7 @@ impl Parser {
                 .is_some_and(|t| matches!(&t.kind, TokenKind::Identifier(word) if word == "point"))
             && self
                 .peek(3)
-                .is_some_and(|t| matches!(&t.kind, TokenKind::Identifier(_)))
+                .is_some_and(|t| t.kind.declared_name().is_some())
     }
 
     /// The text of a type used as a generic argument, for `array.new<float>` (`array.new_float`).
@@ -1438,14 +1462,10 @@ impl Parser {
             return None;
         };
         let qualifier = qualifier_from_name(word)?;
-        let next = self.peek(1)?;
-        match &next.kind {
-            TokenKind::TypeKeyword(_) | TokenKind::Identifier(_) => {
-                self.advance();
-                Some(qualifier)
-            }
-            _ => None,
-        }
+        // In front of a type or of the name itself; anywhere else the word is a name.
+        self.peek(1)?.kind.declared_name()?;
+        self.advance();
+        Some(qualifier)
     }
 
     fn skip_import_declaration(&mut self) -> bool {
@@ -1702,7 +1722,7 @@ impl Parser {
             return false;
         };
         matches!(&self.current().kind, TokenKind::Identifier(word) if word == "method")
-            && function_name(name).is_some()
+            && declared_name(name).is_some()
             && self.peek(2).is_some_and(|t| t.kind == TokenKind::LeftParen)
     }
 
@@ -1715,15 +1735,6 @@ impl Parser {
 /// The name `token` declares, see `TokenKind::declared_name`.
 fn declared_name(token: &Token) -> Option<String> {
     token.kind.declared_name().map(str::to_owned)
-}
-
-/// The name `token` gives a function or method, where one is declared or named after a dot: a
-/// declared name, or `na`, which is a builtin function's name too (`na(x) => …`).
-fn function_name(token: &Token) -> Option<String> {
-    match &token.kind {
-        TokenKind::Na => Some("na".to_owned()),
-        _ => declared_name(token),
-    }
 }
 
 /// The dotted name a chain of names and fields spells, `None` where anything else is in it.
@@ -1829,6 +1840,7 @@ fn assignment_operator_from_token(kind: &TokenKind) -> Option<AssignmentOperator
 mod tests {
     use super::*;
     use crate::Lexer;
+    use crate::syntax::traversal;
 
     fn parse(source: &str) -> (Vec<Statement>, Vec<Diagnostic>) {
         let lexer = Lexer::new(source);
@@ -1928,6 +1940,45 @@ mod tests {
         for source in ["for if = 0 to 2\n    x = 1\n", "[1, b] = f()\n"] {
             let (_, diagnostics) = parse(source);
             assert!(!diagnostics.is_empty(), "{source:?}");
+        }
+    }
+
+    #[test]
+    fn na_is_a_name_where_a_variable_of_it_is_in_sight_and_a_literal_elsewhere() {
+        for (source, names, literals) in [
+            ("x = na\n", 0, 1),
+            ("na = 1\nx = na\n", 1, 0),
+            ("na = 1\nna += na\n", 1, 0),
+            ("na = na\n", 0, 1),
+            ("float na = 1\nx = na[1]\n", 1, 0),
+            ("[na, b] = f()\nx = -na\n", 1, 0),
+            // Out of sight after its block, its loop or its function.
+            ("if c\n    na = 1\n    x = na\ny = na\n", 1, 1),
+            ("if c\n    na = 1\nelse\n    x = na\n", 0, 1),
+            ("x = if c\n    na = 1\n    na\nelse\n    na\n", 1, 1),
+            ("switch\n    c => na = 1, x = na\n    => na\n", 1, 1),
+            ("for na = 0 to 2\n    x = na\ny = na\n", 1, 1),
+            ("for int na = 0 to 2\n    x = na\n", 1, 0),
+            ("for [i, na] in a\n    x = na\ny = na\n", 1, 1),
+            ("f(na) => na + 1\ny = na\n", 1, 1),
+            ("f(series float na) =>\n    na + 1\ny = na\n", 1, 1),
+            // A loop's bounds and collection are read before its variable is there.
+            ("for na = na to na\n    x = 1\n", 0, 2),
+            ("for na in f(na)\n    x = 1\n", 0, 1),
+            // A call never reads the variable, and a label is none.
+            ("na = 1\nx = na(close)\n", 0, 0),
+            ("na = 1\nx = f(na = 2)\n", 0, 0),
+        ] {
+            let (statements, diagnostics) = parse(source);
+            assert!(diagnostics.is_empty(), "{source:?}: {diagnostics:?}");
+            let mut found = (0, 0);
+            traversal::for_each_identifier(&statements, &mut |name, _| {
+                found.0 += usize::from(name == "na");
+            });
+            traversal::for_each_literal(&statements, &mut |literal, _| {
+                found.1 += usize::from(*literal == Literal::Na);
+            });
+            assert_eq!(found, (names, literals), "{source:?}");
         }
     }
 

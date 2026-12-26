@@ -899,6 +899,7 @@ workers that fetch candles.
   ignore it.
 - Declaring a builtin variable's name (`open = 1`, local `float hl2 = ...`, loop counter):
   `PINE7006` warning; `CE10190` if the builtin was read above it (`structure_validator::check_name`).
+  `na` is one of them here, see below.
   Only a read that means the builtin counts (`builtin_reads`, over `syntax::scopes`): not one of a
   variable, parameter or loop counter of that name, and a top-level name is the script's only after
   its declaration (a function written above it reads the builtin). A declaration's own value counts
@@ -934,7 +935,7 @@ workers that fetch candles.
   declaration with the builtin's own signature (`method nz(float x)`); DegenView does not.
 - A type's keyword (`int`, `float`, `string`) names a variable, a loop counter or element, a tuple
   element, a function or a method, as on TradingView (compiler, 2026-12-04). One rule says which
-  token can name a declaration, `TokenKind::declared_name` (identifier or type keyword), and the
+  token can name a declaration, `TokenKind::declared_name` (identifier, type keyword or `na`), and the
   parser's loop, tuple and function paths and the editor's symbol table (`Tok::name`) all ask it. A
   keyword in front of another name is still that name's type (`for int i = 0 to 2`,
   `float x = 1`), and a parameter's type keyword is its name only when `,`, `)` or `=` follows it
@@ -943,10 +944,25 @@ workers that fetch candles.
   (`without_type_keywords`): `float x` is no read of a variable called `float`. Measured on
   TradingView 2026-12-06 (compiler, positive and negative controls): all type keywords name
   counters, elements, tuple elements, parameters, locals, `type` fields and `enum` members (a
-  type or enum itself cannot be named so, CE10284/CE10278); `na` does too (`for na = 0 to 2`,
-  `[na, b] = f()`, `na = 1`), which is **not done** here (`na` is a literal in an expression).
+  type or enum itself cannot be named so, CE10284/CE10278).
   TradingView refuses a type before a `for ... in` element or tuple name (`for int i in`,
   `for [int i, x] in`: CE10159, CE10013), where this parser still reads one.
+- `na` names a variable, loop variable, tuple element and parameter too, and is then read like any
+  other name: `na + 1`, `-na`, `na[1]`, `float y = na` (chart, 2026-12-25). `na(x)` stays the
+  builtin's call: with `na = 3`, `na(na)` is false. The parser decides which of the two a read is, as
+  it alone sees the token, and Pine declares a name before using it: where a variable `na` is in sight
+  (`Parser::declare`, `Parser::scoped`) the tree gets an `Identifier`, and everywhere else
+  `Literal::Na`. So whatever reads the tree may trust that a literal is the builtin and an identifier
+  `na` the script's variable, and needs no case of its own. The rules for hiding a builtin variable
+  (`PINE7006`, `CE10190`) hold for it through `symbol_catalog::hides_variable`. A `CE10190` for a read
+  above it, in the same scope or another, is measured (compiler, 2026-12-26); `= na` of a type's field
+  or a function's parameter is such a read. Not done: below a variable `na` TradingView refuses `na`
+  as a default (`f(float x = na)`), here it reads the variable. The debugger parses its expressions apart from the script, so it keeps both readings and
+  picks by the scope it stopped in (`DebugExpression::in_scope`).
+- A variable may be called like a namespace, and a method of the script runs on it (`request = close`,
+  `request.up()`; chart, 2026-12-25). A name is a builtin's call only when the registry has the whole
+  name, never by its prefix alone (`call_binding::is_by_value`, `is_request_call`). `input` is the
+  exception: TradingView refuses `input.order()` on such a variable (`CE10153`).
 - Calls that skip bars (`check/execution_model.rs`, TradingView's texts, measured 2026-11-29). Three
   separate checks, so one call can get two: `CW10002` anywhere in the right operand of `and`/`or`
   (but not in the condition of a ternary written there, nor in a method's or field's receiver);

@@ -688,6 +688,35 @@ fn watches(
 }
 
 #[test]
+fn a_watch_reads_na_as_the_scripts_variable_only_where_one_is_in_scope() {
+    // The closes are 101 to 104.
+    let body = "before = 1\nna = close * 2\nafter = na\nplot(close)\n";
+    let texts = ["na", "na + 1", "na[1]", "na(na)"];
+    assert_eq!(
+        watches(body, 4, 6, 0, &texts),
+        [
+            "na => 208 (float)",
+            "na + 1 => 209 (float)",
+            "na[1] => 206 (float)",
+            "na(na) => false (bool)",
+        ]
+    );
+    // Line 4 declares it, so there it is the builtin still.
+    assert_eq!(
+        watches(body, 4, 4, 0, &["na", "na[1]", "na(na)"]),
+        [
+            "na => na (na)",
+            "na[1] => error: Only a variable can be indexed with [ ] while debugging.",
+            "na(na) => true (bool)",
+        ]
+    );
+    // A block's own one, which shares its name with the global.
+    let body = "na = 1\nif true\n    na = close\n    y = na\nplot(close)\n";
+    assert_eq!(watches(body, 4, 6, 0, &["na"]), ["na => 104 (float)"]);
+    assert_eq!(watches(body, 4, 7, 0, &["na"]), ["na => 1 (int)"]);
+}
+
+#[test]
 fn watch_expressions_see_the_stopped_scripts_names_with_pine_semantics() {
     let body = "var arr = array.new_float(0)
 array.push(arr, close)

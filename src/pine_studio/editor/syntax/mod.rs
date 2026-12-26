@@ -148,10 +148,15 @@ const RESERVED_WORDS: [&str; 6] = ["import", "export", "method", "type", "enum",
 const CONTROL_WORDS: [&str; 3] = ["in", "to", "once"];
 
 fn token_name(token: &Token) -> Option<String> {
+    token.kind.declared_name().map(str::to_owned)
+}
+
+/// The name `token` spells when a declaration of it is told by the tokens around it alone. A type's
+/// keyword is left out: in front of another name it is that name's type.
+fn plain_name(token: &Token) -> Option<&str> {
     match &token.kind {
-        TokenKind::Identifier(name) => Some(name.clone()),
-        TokenKind::TypeKeyword(kind) => Some(format!("{kind:?}").to_lowercase()),
-        _ => None,
+        TokenKind::TypeKeyword(_) => None,
+        kind => kind.declared_name(),
     }
 }
 
@@ -163,7 +168,10 @@ fn declared_names(tokens: &[Token]) -> HashSet<String> {
         match &token.kind {
             TokenKind::LeftParen | TokenKind::LeftBracket => depth += 1,
             TokenKind::RightParen | TokenKind::RightBracket => depth = depth.saturating_sub(1),
-            TokenKind::Identifier(name) => {
+            _ => {
+                let Some(name) = plain_name(token) else {
+                    continue;
+                };
                 let previous = index.checked_sub(1).map(|i| &tokens[i].kind);
                 let next = tokens.get(index + 1).map(|t| &t.kind);
                 if previous == Some(&TokenKind::Dot) {
@@ -176,10 +184,9 @@ fn declared_names(tokens: &[Token]) -> HashSet<String> {
                 let defines =
                     next == Some(&TokenKind::LeftParen) && is_function_definition(tokens, index);
                 if assigned || after_for || defines {
-                    declared.insert(name.clone());
+                    declared.insert(name.to_owned());
                 }
             }
-            _ => {}
         }
     }
     declared
@@ -245,13 +252,13 @@ fn resolved_roles(source: &str, table: &SymbolTable) -> HashMap<usize, SyntaxRol
 fn defined_functions(tokens: &[Token]) -> HashSet<String> {
     let mut functions = HashSet::new();
     for (index, token) in tokens.iter().enumerate() {
-        let TokenKind::Identifier(name) = &token.kind else {
+        let Some(name) = plain_name(token) else {
             continue;
         };
         let after_dot = index > 0 && tokens[index - 1].kind == TokenKind::Dot;
         let call = tokens.get(index + 1).map(|t| &t.kind) == Some(&TokenKind::LeftParen);
         if !after_dot && call && is_function_definition(tokens, index) {
-            functions.insert(name.clone());
+            functions.insert(name.to_owned());
         }
     }
     functions
@@ -283,7 +290,7 @@ pub fn classify(source: &str, table: Option<&SymbolTable>) -> Vec<Span> {
             }
         };
         match &token.kind {
-            TokenKind::Identifier(_) | TokenKind::TypeKeyword(_) => {
+            TokenKind::Identifier(_) | TokenKind::TypeKeyword(_) | TokenKind::Na => {
                 // After a `.` this is a member of a value, not a chain head.
                 if index > 0 && tokens[index - 1].kind == TokenKind::Dot {
                     index += 1;
@@ -337,14 +344,6 @@ pub fn classify(source: &str, table: Option<&SymbolTable>) -> Vec<Span> {
             TokenKind::Number { .. } => push(range, SyntaxRole::Number),
             TokenKind::Color(_) => push(range, SyntaxRole::ColorLiteral),
             TokenKind::Bool(_) => push(range, SyntaxRole::Literal),
-            TokenKind::Na => push(
-                range,
-                if next_kind == Some(&TokenKind::LeftParen) {
-                    SyntaxRole::BuiltinFunction
-                } else {
-                    SyntaxRole::Literal
-                },
-            ),
             TokenKind::String(_) => {
                 strings.push(range.clone());
                 for (part, escape) in string_parts(source, &range) {
@@ -527,15 +526,21 @@ fn roles_of(
         }
         return roles;
     }
+    if *head_kind == TokenKind::Na && !named_argument {
+        // The builtin: its value, or the function where it is called.
+        roles[0] = if is_call && names.len() == 1 {
+            SyntaxRole::BuiltinFunction
+        } else {
+            SyntaxRole::Literal
+        };
+        return roles;
+    }
     if names.len() == 1 {
         // `title = "x"` inside a call is a named argument, whatever the name is.
         if named_argument {
             return roles;
         }
-        let type_start = matches!(
-            next,
-            Some(TokenKind::Identifier(_) | TokenKind::TypeKeyword(_))
-        );
+        let type_start = next.and_then(TokenKind::declared_name).is_some();
         roles[0] = if matches!(head_kind, TokenKind::TypeKeyword(_)) {
             if is_call {
                 SyntaxRole::BuiltinFunction

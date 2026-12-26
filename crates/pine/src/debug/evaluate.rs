@@ -68,8 +68,12 @@ pub(crate) fn evaluate(
         .get(frame)
         .and_then(|f| f.location)
         .map_or(0, |l| l.offset);
-    let resolved = expression.in_scope(map, offset);
-    let outcome = session.eval(&resolved, &mut scratch);
+    let outcome = match expression.in_scope(map, offset) {
+        Ok(resolved) => session
+            .eval(&resolved, &mut scratch)
+            .map_err(|diagnostic| diagnostic.message),
+        Err(error) => Err(error.message),
+    };
 
     session.working.instructions = instructions;
     let allocated = session.working.next_reference != next_reference;
@@ -91,8 +95,7 @@ pub(crate) fn evaluate(
             "The result is a new {} that exists only for this evaluation.",
             format!("{kind:?}").to_lowercase()
         )),
-        Ok(value) => Ok(value),
-        Err(diagnostic) => Err(diagnostic.message),
+        outcome => outcome,
     }
 }
 

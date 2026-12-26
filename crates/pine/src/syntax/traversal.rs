@@ -1,6 +1,6 @@
 //! AST traversal helpers, ported from `PineSyntaxTraversal.swift`.
 
-use super::ast::{Expression, Statement};
+use super::ast::{Expression, Literal, Statement};
 use crate::SourceRange;
 
 /// Direct subexpressions. A `Statement`'s body is statements, reached through `nested_blocks`.
@@ -464,34 +464,43 @@ fn for_each_identifier_in_expression(
     }
 }
 
+/// Visits every literal in `statements`, at any depth.
+pub fn for_each_literal(statements: &[Statement], visit: &mut impl FnMut(&Literal, SourceRange)) {
+    for statement in statements {
+        for expression in expressions(statement) {
+            for_each_literal_in_expression(expression, visit);
+        }
+        for block in nested_blocks(statement) {
+            for_each_literal(block, visit);
+        }
+    }
+}
+
+fn for_each_literal_in_expression(
+    expression: &Expression,
+    visit: &mut impl FnMut(&Literal, SourceRange),
+) {
+    if let Expression::Literal(literal, range) = expression {
+        visit(literal, *range);
+    }
+    if let Expression::Statement(statement, _) = expression {
+        for_each_literal(std::slice::from_ref(statement.as_ref()), visit);
+    }
+    for child in children(expression) {
+        for_each_literal_in_expression(child, visit);
+    }
+}
+
 /// Visits every string literal in `statements`, at any depth.
 pub fn for_each_string_literal(
     statements: &[Statement],
     visit: &mut impl FnMut(&str, SourceRange),
 ) {
-    for statement in statements {
-        for expression in expressions(statement) {
-            for_each_string_literal_in_expression(expression, visit);
+    for_each_literal(statements, &mut |literal, range| {
+        if let Literal::String(text) = literal {
+            visit(text, range);
         }
-        for block in nested_blocks(statement) {
-            for_each_string_literal(block, visit);
-        }
-    }
-}
-
-fn for_each_string_literal_in_expression(
-    expression: &Expression,
-    visit: &mut impl FnMut(&str, SourceRange),
-) {
-    if let Expression::Literal(super::ast::Literal::String(text), range) = expression {
-        visit(text, *range);
-    }
-    if let Expression::Statement(statement, _) = expression {
-        for_each_string_literal(std::slice::from_ref(statement.as_ref()), visit);
-    }
-    for child in children(expression) {
-        for_each_string_literal_in_expression(child, visit);
-    }
+    });
 }
 
 #[cfg(test)]

@@ -15,7 +15,7 @@ use super::source_map::SourceMap;
 use crate::runtime::call_binding::is_builtin_call;
 use crate::syntax::ast::{Argument, Expression, Statement};
 use crate::syntax::{scopes, traversal};
-use crate::{Lexer, Limits, Parser};
+use crate::{Lexer, Limits, Parser, TokenKind};
 
 /// Call sites of debugger expressions are numbered from here, far above any script's.
 const CALL_SITE_BASE: usize = 1 << 40;
@@ -25,7 +25,10 @@ const MAX_LENGTH: usize = 2_000;
 #[derive(Clone, Debug, PartialEq)]
 pub struct DebugExpression {
     source: String,
-    expression: Expression,
+    /// The expression where `na` is the builtin, or why it cannot run there (`na[1]`).
+    expression: Result<Expression, ExpressionError>,
+    /// The expression where the script has a variable called `na`, when the text reads one.
+    with_own_na: Option<Expression>,
     /// What the names it reads start with: all `in_scope` has to look up.
     heads: Vec<String>,
 }
@@ -37,18 +40,31 @@ impl DebugExpression {
 
     #[cfg(test)]
     pub(crate) fn expression(&self) -> &Expression {
-        &self.expression
+        self.expression.as_ref().unwrap()
     }
 
     /// The expression as the interpreter runs it before the statement at `offset`: the names of
     /// variables that share their name with something else are the renamed ones. A condition runs on
-    /// every pass of its line, so one that reads no renamed name is handed back as it is.
-    pub(crate) fn in_scope(&self, map: &SourceMap, offset: usize) -> Cow<'_, Expression> {
+    /// every pass of its line, so one that reads no renamed name is handed back as it is. `na` is
+    /// the script's variable where one is in scope, as the parser reads it in the script.
+    pub(crate) fn in_scope(
+        &self,
+        map: &SourceMap,
+        offset: usize,
+    ) -> Result<Cow<'_, Expression>, ExpressionError> {
+        let own_na = self.with_own_na.as_ref().filter(|_| {
+            let visible = map.visible(offset);
+            visible.iter().any(|entry| entry.display() == "na")
+        });
+        let expression = match own_na {
+            Some(expression) => expression,
+            None => self.expression.as_ref().map_err(Clone::clone)?,
+        };
         if !self.heads.iter().any(|head| map.is_renamed(head)) {
-            return Cow::Borrowed(&self.expression);
+            return Ok(Cow::Borrowed(expression));
         }
         let visible = map.visible(offset);
-        let mut expression = self.expression.clone();
+        let mut expression = expression.clone();
         traversal::walk_expression_mut(&mut expression, &mut |node| {
             let name = match node {
                 Expression::Identifier(name, _) => name,
@@ -65,7 +81,7 @@ impl DebugExpression {
                 *name = format!("{}{}", entry.name, &name[head.len()..]);
             }
         });
-        Cow::Owned(expression)
+        Ok(Cow::Owned(expression))
     }
 }
 
@@ -101,8 +117,37 @@ pub fn parse(text: &str) -> Result<DebugExpression, ExpressionError> {
     if let Some(error) = lexed.diagnostics.first() {
         return Err(ExpressionError::new(error.message.clone()));
     }
-    let mut parser =
-        Parser::new(lexed.tokens, limits, HashSet::new()).with_call_site_base(CALL_SITE_BASE);
+    // Whether the script has a variable called `na` is known only where the expression runs.
+    let names_na = lexed.tokens.iter().any(|token| token.kind == TokenKind::Na);
+    let parser =
+        |tokens| Parser::new(tokens, limits, HashSet::new()).with_call_site_base(CALL_SITE_BASE);
+    let with_own_na = names_na.then(|| read(parser(lexed.tokens.clone()).with_na_declared()));
+    let expression = read(parser(lexed.tokens));
+    // Both readings of a text that only calls `na(…)` are one.
+    let with_own_na = with_own_na
+        .and_then(Result::ok)
+        .filter(|own| expression.as_ref() != Ok(own));
+    let mut heads = Vec::new();
+    // The reading with a variable `na` names all that the other one does.
+    let widest = match &with_own_na {
+        Some(own) => own,
+        None => expression.as_ref().map_err(Clone::clone)?,
+    };
+    traversal::walk_expression_mut(&mut widest.clone(), &mut |node| {
+        if let Expression::Identifier(name, _) | Expression::Call { name, .. } = node {
+            heads.push(scopes::head(name).to_owned());
+        }
+    });
+    Ok(DebugExpression {
+        source: text.to_owned(),
+        expression,
+        with_own_na,
+        heads,
+    })
+}
+
+/// The one expression `parser` holds, when it is safe to run.
+fn read(mut parser: Parser) -> Result<Expression, ExpressionError> {
     let (mut statements, diagnostics) = parser.parse();
     if let Some(error) = diagnostics.first() {
         return Err(ExpressionError::new(error.message.clone()));
@@ -116,17 +161,7 @@ pub fn parse(text: &str) -> Result<DebugExpression, ExpressionError> {
         }
     };
     check(&expression)?;
-    let mut heads = Vec::new();
-    traversal::walk_expression_mut(&mut expression.clone(), &mut |node| {
-        if let Expression::Identifier(name, _) | Expression::Call { name, .. } = node {
-            heads.push(scopes::head(name).to_owned());
-        }
-    });
-    Ok(DebugExpression {
-        source: text.to_owned(),
-        expression,
-        heads,
-    })
+    Ok(expression)
 }
 
 fn check(expression: &Expression) -> Result<(), ExpressionError> {

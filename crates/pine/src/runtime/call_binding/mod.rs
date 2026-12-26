@@ -25,6 +25,7 @@ pub(crate) mod total;
 use std::collections::HashSet;
 
 use crate::compiler::program::CompiledProgram;
+use crate::compiler::registry;
 use crate::syntax::ast::{Expression, Route, Statement};
 
 /// Call-site number to the position of the function or method the type checker resolved it to.
@@ -88,13 +89,19 @@ pub(crate) const INLINE: [&str; 18] = [
 /// `request.*`, `log.*`, `ticker.*`, `str.split`, the footprint accessors and the few
 /// `strategy` converters. Listed once, here; the tests hold every registered function to being
 /// either routed or one of these.
+///
+/// A name that only begins like one of a family (`request.up`) is no builtin: it is a method of the
+/// script's variable called `request`.
 pub fn is_by_value(name: &str) -> bool {
-    name.starts_with("request.")
-        || name.starts_with("log.")
-        || name.starts_with("ticker.")
-        || name.starts_with("footprint.")
-        || name.starts_with("volume_row.")
-        || name.starts_with("chart.point")
+    const FAMILIES: [&str; 6] = [
+        "request.",
+        "log.",
+        "ticker.",
+        "footprint.",
+        "volume_row.",
+        "chart.point",
+    ];
+    (FAMILIES.iter().any(|family| name.starts_with(family)) && registry::is_function(name))
         || matches!(
             name,
             "str.split"
@@ -102,6 +109,11 @@ pub fn is_by_value(name: &str) -> bool {
                 | "strategy.convert_to_account"
                 | "strategy.convert_to_symbol"
         )
+}
+
+/// Whether `name` is a `request.*` function, and not a method of a variable called `request`.
+pub(crate) fn is_request_call(name: &str) -> bool {
+    name.starts_with("request.") && registry::is_function(name)
 }
 
 /// Whether the call written as `name` is a builtin: the chain finds it before it looks for a

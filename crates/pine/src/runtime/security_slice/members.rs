@@ -121,7 +121,7 @@ pub(super) fn is_sliced_request(name: &str) -> bool {
 /// Whether `name` is any `request.*` function. A statement that calls one is never part of a slice:
 /// run inside another request it would nest requests.
 pub(super) fn makes_request(name: &str) -> bool {
-    name.starts_with("request.")
+    crate::runtime::call_binding::is_request_call(name)
 }
 
 /// Whether the callee returns a collection or an object of its own: `array.new_float()`,

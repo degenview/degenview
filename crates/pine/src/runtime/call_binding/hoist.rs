@@ -53,7 +53,7 @@
 use std::collections::{HashMap, HashSet};
 
 use super::total::is_total;
-use super::{Targets, collect_captured, route_for};
+use super::{Targets, collect_captured, is_request_call, route_for};
 use crate::SourceRange;
 use crate::compiler::program::CompiledProgram;
 use crate::compiler::registry;
@@ -495,7 +495,7 @@ impl Hoister<'_, '_> {
             } => {
                 // A request's expression runs on the requested series, where a variable of the
                 // chart's is not the call's.
-                if name.starts_with("request.") {
+                if is_request_call(name) {
                     return;
                 }
                 for argument in arguments {

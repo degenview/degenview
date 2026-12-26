@@ -512,8 +512,8 @@ struct Tok {
 }
 
 impl Tok {
-    /// The name this token spells: an identifier or a type keyword (`int = 1`, `int(x) => …`),
-    /// the parser's rule (`TokenKind::declared_name`).
+    /// The name this token spells: an identifier, a type keyword (`int = 1`, `int(x) => …`) or
+    /// `na`, the parser's rule (`TokenKind::declared_name`). A builtin `na` finds no declaration.
     fn name(&self) -> Option<&str> {
         self.kind.declared_name()
     }
@@ -1390,6 +1390,19 @@ mod tests {
             None,
             "the declaration itself"
         );
+    }
+
+    #[test]
+    fn na_resolves_to_a_declaration_only_where_it_has_one() {
+        let source = script("if close > open\n    na = 1\n    x = na\nfloat y = na\n");
+        assert_eq!(definition(&source, "na", 1), Some(at(&source, "na", 0)));
+        assert_eq!(definition(&source, "na", 2), None);
+        let renamed = renamed(&source, "na", 1, "level").unwrap();
+        assert!(
+            renamed.contains("    level = 1\n    x = level\n"),
+            "{renamed}"
+        );
+        assert!(renamed.ends_with("float y = na\n"), "{renamed}");
     }
 
     #[test]
