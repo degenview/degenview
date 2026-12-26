@@ -4,9 +4,12 @@
 
 - Each tab owns one `ChartWorkspace`, never app-global. The app's `TabState` owns `TabSlot`s holding
   a workspace, portfolio tab, or Pine Studio; window callbacks reach them through `SharedTabs`.
-- Live feeds/refreshes follow the workspace window's visibility/occlusion; hidden tabs suspend,
-  except a tab with an armed script alert, which the app keeps current from its own loop
-  (`ChartWorkspace::update_market_data`). Fetching never belongs in `ui` alone.
+- Live feeds/refreshes follow the workspace window's visibility/occlusion
+  (`ChartWorkspace::update_market_data`); hidden tabs suspend. What a hidden tab did ask for, when
+  it was opened again with the app or since an agent or a linked tab changed its market or timeframe,
+  still arrives: the app's loop takes the answers for every tab (`ChartWorkspace::take_answers`) and
+  asks again after a failure that passes, until the candles are here.
+  The markets compared on its charts wait until it is shown. Fetching never belongs in `ui` alone.
   Stores and portfolio/paper/alert/webhook/Pine hosts are shared `Arc<Mutex>`; presentation state is
   per tab/window. The watchlist sidebar's selected list ID is saved in `PersistedWorkspace` alongside
   visibility and detail-card state. It survives list renames and restarts, including with the sidebar

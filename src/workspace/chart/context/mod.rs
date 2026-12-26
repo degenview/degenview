@@ -63,7 +63,8 @@ pub(in crate::workspace) struct OpenMenu {
 pub(in crate::workspace) struct Notice {
     pub(in crate::workspace) text: String,
     pub(in crate::workspace) error: bool,
-    at: Instant,
+    /// Since when it is on screen: one said to a tab nobody looks at waits for them.
+    seen_at: Option<Instant>,
 }
 
 /// Everything the chart menus keep between frames.
@@ -319,7 +320,7 @@ impl ChartWorkspace {
         self.context.notice = Some(Notice {
             text: text.into(),
             error,
-            at: Instant::now(),
+            seen_at: None,
         });
     }
 
@@ -327,10 +328,10 @@ impl ChartWorkspace {
         if let Some((text, error)) = self.context.templates.take_notice() {
             self.say(text, error);
         }
-        let Some(notice) = &self.context.notice else {
+        let Some(notice) = &mut self.context.notice else {
             return;
         };
-        if notice.at.elapsed() > NOTICE_LIFETIME {
+        if notice.seen_at.get_or_insert_with(Instant::now).elapsed() > NOTICE_LIFETIME {
             self.context.notice = None;
             return;
         }
