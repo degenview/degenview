@@ -25,6 +25,7 @@ pub mod clock;
 pub mod context;
 pub mod credentials;
 pub mod diagnostics;
+pub mod dxlink;
 pub mod gateway;
 pub mod http;
 pub mod ledger;

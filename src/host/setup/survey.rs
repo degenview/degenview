@@ -76,14 +76,18 @@ impl Survey {
             }
         }
 
-        let (contact, sync_enabled, reads_terminal) = {
+        let (contact, sync_enabled, reads_terminal, dxfeed) = {
             let store = lock(store);
             (
                 store.setting::<String>(fundamentals::CONTACT_KEY),
                 store.sync_enabled(),
                 store.metatrader().enabled,
+                store.dxfeed(),
             )
         };
+        if dxfeed.enabled && dxfeed.is_ready() {
+            done.insert(StepKey::DxFeed);
+        }
         if reads_terminal {
             done.insert(StepKey::MetaTrader);
         }
@@ -147,6 +151,9 @@ pub fn done_now(
     }
     if inputs.metatrader.enabled {
         done.insert(StepKey::MetaTrader);
+    }
+    if inputs.dxfeed.enabled && inputs.dxfeed.is_ready() {
+        done.insert(StepKey::DxFeed);
     }
     if !inputs.sec_contact.trim().is_empty() || from_env.contains(&StepKey::SecEdgar) {
         done.insert(StepKey::SecEdgar);
@@ -227,6 +234,19 @@ mod tests {
         );
         let env: StepSet = [StepKey::SecEdgar].into();
         assert!(done_now(&env, &inputs(""), false, &off).contains(&StepKey::SecEdgar));
+    }
+
+    #[test]
+    fn dxfeed_is_set_up_once_it_is_on_with_all_it_needs() {
+        let done = |enabled, account| {
+            let mut inputs = inputs("");
+            inputs.dxfeed.enabled = enabled;
+            inputs.dxfeed.account = account;
+            done_now(&StepSet::new(), &inputs, false, &view(None)).contains(&StepKey::DxFeed)
+        };
+        assert!(!done(false, false));
+        assert!(done(true, false), "the demo needs nothing");
+        assert!(!done(true, true), "an account without address and token");
     }
 
     #[test]

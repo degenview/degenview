@@ -13,6 +13,8 @@ prediction market, a CoinMarketCap index or a view of the user's portfolios. It 
 - Pine Studio's market button and a script alert's market field: **Script** mode
   (`symbol_picker::script`), a pick is the market a script runs on. Both take whatever a chart takes
   a script on (`DataSource::takes_indicators`), formulas included. Neither keeps a list of its own.
+  The highlighted market is priced as on a workspace (`SymbolPicker::highlighted_quote`); having no
+  workspace, these pickers find the feed `install_quotes` left on the egui context.
 
 The workspace side (`src/workspace/chart/symbol_picker.rs`) opens it, keeps the highlighted market
 priced, feeds it the watchlists and portfolios while their tabs show, and applies a pick. The
@@ -149,8 +151,8 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     a check marks a card or index already on the tab (`Env::cards_on_tab`). Without a portfolio the
     cards are not offered and a note says where they come from (`wants_portfolios` feeds the list
     while the tab shows). Nothing here has a price to fetch.
-  - **Options** (`options/`) charts one option contract of a US stock or ETF, from Yahoo Finance or
-    Alpaca. It takes two steps. First the stock: the box searches both sources' shares and funds
+  - **Options** (`options/`) charts one option contract of a US stock or ETF, from Yahoo Finance,
+    Alpaca or Interactive Brokers. It takes two steps. First the stock: the box searches both sources' shares and funds
     (Alpaca's need its keys), the pull-down narrows to one, and the row chosen says who lists the
     chain. Empty, it lists contracts picked lately and the well-known stocks, Yahoo's unless Alpaca
     is chosen. Return or a click on a stock opens its

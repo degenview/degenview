@@ -14,7 +14,7 @@ use super::rewind::Log;
 use super::security_slice;
 use super::session::{SeriesAnswer, Session};
 use super::site_value::SiteValue;
-use super::state::{LoggedBar, RuntimeState, SecuritySite};
+use super::state::{FixedOptions, LoggedBar, RequestContext, RuntimeState, SecuritySite, SiteId};
 use super::support::{ChartSpan, MAX_SERIES_CANDLES, SecurityKey, SeriesDepth};
 use super::types::{BarFlags, RuntimeContext};
 use super::value::{RefKind, RuntimeValue};
@@ -26,7 +26,7 @@ use crate::time;
 use degenview_bars::session_choice;
 use degenview_bars::synthetic::ticker;
 use degenview_market_core::Kline;
-use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::bucket::{Calendar, Grid};
 
 /// How many `request.*` expressions may contain one another.
 const SECURITY_NESTING_LIMIT: usize = 3;
@@ -320,7 +320,7 @@ impl Session {
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
         self.check_nesting("request.security", range)?;
-        let Some(request) = self.security_request(arguments, context, range)? else {
+        let Some(request) = self.security_request(arguments, site, context, range)? else {
             // An invalid symbol/timeframe the script asked to ignore: na, shaped like the expression.
             return Ok(RuntimeValue::Na);
         };
@@ -355,7 +355,7 @@ impl Session {
             None,
             request.interval,
             request.recent_bars,
-            context.flags.is_realtime,
+            &context.flags,
         ) else {
             return Err(Diagnostic::error(
                 "PINE4021",
@@ -444,6 +444,7 @@ impl Session {
                 range,
             ));
         };
+        self.hold_options("request.security_lower_tf", site, &values, context, range)?;
         if let Some(RuntimeValue::String(text)) = values.get("symbol") {
             let foreign = !(text.is_empty() || *text == self.symbol.ticker_id);
             if foreign
@@ -458,6 +459,10 @@ impl Session {
             .and_then(RuntimeValue::text_value)
             .and_then(time::seconds_of_timeframe);
         let recent_bars = calc_bars_count(&values);
+        let symbol = match values.get("symbol") {
+            Some(RuntimeValue::String(text)) if !text.is_empty() => text.clone(),
+            _ => self.symbol.ticker_id.clone(),
+        };
         let usable = seconds.is_some_and(|seconds| seconds <= self.bar_seconds);
         if !usable
             && self.bar_seconds > 0.0
@@ -476,7 +481,7 @@ impl Session {
                 values.get("symbol"),
                 seconds,
                 recent_bars,
-                context.flags.is_realtime,
+                &context.flags,
             )
         {
             let (grid, data_delay_ms) = match values.get("symbol") {
@@ -486,7 +491,7 @@ impl Session {
                 _ => (self.symbol.grid, self.symbol.data_delay_ms),
             };
             let request = SecurityRequest {
-                symbol: String::new(),
+                symbol,
                 interval: seconds,
                 expression,
                 lookahead_on: false,
@@ -511,7 +516,7 @@ impl Session {
         {
             intrabars = Some(self.serve_security(
                 &SecurityRequest {
-                    symbol: String::new(),
+                    symbol,
                     interval: seconds,
                     expression: expression.clone(),
                     lookahead_on: false,
@@ -642,6 +647,7 @@ impl Session {
     fn security_request(
         &mut self,
         arguments: &[Argument],
+        site: usize,
         context: &mut RuntimeContext,
         range: SourceRange,
     ) -> Result<Option<SecurityRequest>, Diagnostic> {
@@ -665,6 +671,7 @@ impl Session {
                 range,
             ));
         };
+        self.hold_options("request.security", site, &values, context, range)?;
         let ignore_symbol = values.get("ignore_invalid_symbol") == Some(&RuntimeValue::Bool(true));
         let symbol_name = match values.get("symbol") {
             Some(RuntimeValue::String(name)) => name.clone(),
@@ -717,7 +724,11 @@ impl Session {
                 interval,
                 depth: SeriesDepth::of(recent_bars),
             };
-            match self.series(key.clone(), context.flags.is_realtime) {
+            match self.series(
+                key.clone(),
+                context.flags.is_realtime,
+                context.flags.is_confirmed,
+            ) {
                 Some(candles) => {
                     asked_end = self.asked_end(&key);
                     Some(candles)
@@ -768,12 +779,23 @@ impl Session {
     /// live bar's intrabars (or another symbol's newest candle) would otherwise stay as they were at
     /// the load, and a new live bar would find none (`realtime`: the request is on a realtime bar).
     /// A refresh the provider fails keeps what the run had.
-    pub(crate) fn series(&mut self, key: SecurityKey, realtime: bool) -> Option<Arc<Vec<Kline>>> {
+    pub(crate) fn series(
+        &mut self,
+        key: SecurityKey,
+        realtime: bool,
+        confirmed: bool,
+    ) -> Option<Arc<Vec<Kline>>> {
+        let forming = realtime && !confirmed;
         let mut previous = None;
+        if let Some(known) = self.security_series.get_mut(&key) {
+            known.read_live |= forming;
+        }
         if let Some(known) = self.security_series.get(&key) {
+            let closing = realtime && confirmed && known.read_live;
             let ask = match &known.candles {
                 Some(candles) => {
                     realtime && known.asked.elapsed() >= self.security_live_refresh
+                        || closing
                         || self.has_outgrown(&key, known, candles)
                 }
                 None => known.asked.elapsed() >= self.security_retry_after,
@@ -821,6 +843,7 @@ impl Session {
                 reaches,
                 failed,
                 asked: std::time::Instant::now(),
+                read_live: forming,
             },
         );
         answer
@@ -1031,7 +1054,7 @@ impl Session {
             depth: SeriesDepth::Chart,
         };
         // The candles before the chart's first bar are history: never refreshed.
-        let Some(candles) = self.series(key, false) else {
+        let Some(candles) = self.series(key, false, true) else {
             return Ok(());
         };
         for candle in candles.iter() {
@@ -1089,17 +1112,82 @@ impl Session {
         site: usize,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        self.through_site(site, context, |session, state, context| {
+        self.through_site(site, request, context, |session, state, context| {
             session.evaluate_security(request, state, context)
         })
     }
 
-    /// Runs `evaluate` on what the call site `site` remembers, taken out of the chart's state
+    /// Refuses a call site whose `simple` arguments change, which TradingView refuses when it
+    /// compiles. A state per value would replay the whole history on every new one.
+    fn hold_options(
+        &mut self,
+        name: &str,
+        site: usize,
+        values: &HashMap<String, RuntimeValue>,
+        context: &RuntimeContext,
+        range: SourceRange,
+    ) -> Result<(), Diagnostic> {
+        let asks = |argument: &str, value: &str| {
+            values.get(argument).and_then(RuntimeValue::text_value) == Some(value)
+        };
+        let passed = FixedOptions {
+            gaps_on: asks("gaps", "barmerge.gaps_on"),
+            lookahead_on: asks("lookahead", "barmerge.lookahead_on"),
+            recent_bars: calc_bars_count(values),
+        };
+        let key = self.site_key(site, context);
+        let first = *self.request_options.entry(key).or_insert(passed);
+        let changed = if first.gaps_on != passed.gaps_on {
+            "gaps"
+        } else if first.lookahead_on != passed.lookahead_on {
+            "lookahead"
+        } else if first.recent_bars != passed.recent_bars {
+            "calc_bars_count"
+        } else {
+            return Ok(());
+        };
+        Err(Diagnostic::error(
+            "PINE4046",
+            DiagnosticCategory::Runtime,
+            format!(
+                "Cannot call \"{name}\" with a \"{changed}\" that changes between calls. A \"simple\" value is expected."
+            ),
+            range,
+        ))
+    }
+
+    /// The state `site` keeps for what `request` asks for.
+    fn site_id(
+        &mut self,
+        site: usize,
+        request: &SecurityRequest,
+        context: &RuntimeContext,
+    ) -> SiteId {
+        let interval = request.interval.to_bits();
+        let known = self
+            .request_contexts
+            .iter()
+            .position(|known| known.interval == interval && known.symbol == request.symbol);
+        let index = known.unwrap_or_else(|| {
+            self.request_contexts.push(RequestContext {
+                symbol: request.symbol.clone(),
+                interval,
+            });
+            self.request_contexts.len() - 1
+        });
+        SiteId {
+            site: self.site_key(site, context),
+            context: index,
+        }
+    }
+
+    /// Runs `evaluate` on what the call site `site` remembers of `request`'s series, taken out of the chart's state
     /// meanwhile and put back however it ends: a rewind keeps only the sites it finds. A second
     /// call on one chart bar gets the first one's answer.
     fn through_site(
         &mut self,
         site: usize,
+        request: &SecurityRequest,
         context: &mut RuntimeContext,
         evaluate: impl FnOnce(
             &mut Self,
@@ -1107,7 +1195,7 @@ impl Session {
             &mut RuntimeContext,
         ) -> Result<RuntimeValue, Diagnostic>,
     ) -> Result<RuntimeValue, Diagnostic> {
-        let key = self.site_key(site, context);
+        let key = self.site_id(site, request, context);
         let mut state = self.working.securities.remove(&key).unwrap_or_default();
         self.request_path.push(key);
         let value = if state.processed_bar == Some(context.bar.open_time) {
@@ -1173,14 +1261,7 @@ impl Session {
         request: &SecurityRequest,
         before: i64,
     ) -> Result<(), Diagnostic> {
-        let start = state.processed_bar.map_or(0, |seen| {
-            self.series_bars
-                .partition_point(|logged| logged.bar.open_time <= seen)
-        });
-        let end = self
-            .series_bars
-            .partition_point(|logged| logged.bar.open_time < before);
-        for index in start..end {
+        for index in self.skipped_bars(state, before) {
             let LoggedBar { bar, seconds } = self.series_bars[index].clone();
             let skipped_after = self.series_bars.len() - 1 - index;
             self.advance_site(
@@ -1194,6 +1275,52 @@ impl Session {
                 },
             )?;
             state.processed_bar = Some(bar.open_time);
+        }
+        Ok(())
+    }
+
+    /// Where in `series_bars` the bars before `before` lie that `state`'s call was not reached on.
+    fn skipped_bars(&self, state: &SecuritySite, before: i64) -> std::ops::Range<usize> {
+        let start = state.processed_bar.map_or(0, |seen| {
+            self.series_bars
+                .partition_point(|logged| logged.bar.open_time <= seen)
+        });
+        let end = self
+            .series_bars
+            .partition_point(|logged| logged.bar.open_time < before);
+        start..end
+    }
+
+    /// The intrabars of the bars the call was not reached on, taken into the site's history as
+    /// `replay_skipped_bars` does for a higher timeframe: TradingView evaluates the expression on
+    /// every one. `counted` is the first candle `calc_bars_count` leaves.
+    fn replay_skipped_intrabars(
+        &mut self,
+        state: &mut SecuritySite,
+        candles: &[Kline],
+        each: &SecurityRequest,
+        counted: usize,
+        before: i64,
+    ) -> Result<(), Diagnostic> {
+        let (interval, grid) = (each.interval, each.grid);
+        let ends = |candle: &Kline| time::bucket::end(grid, candle.open_time, interval);
+        let series_end = self.history_end_for(each.data_delay_ms);
+        for index in self.skipped_bars(state, before) {
+            let LoggedBar { bar, seconds } = self.series_bars[index].clone();
+            let opens = self.bar_opens(bar.open_time);
+            let low = candles.partition_point(|candle| ends(candle) <= opens);
+            let window_end = self.bar_end(&bar);
+            let chart = ChartBar::replayed(self.symbol.grid, &bar, seconds, self.history_end)
+                .reading(candles, interval, grid, series_end);
+            let skipped_after = self.series_bars.len() - 1 - index;
+            for candle in candles
+                .iter()
+                .skip(low.max(counted))
+                .take_while(|candle| ends(candle) <= window_end)
+            {
+                self.replay_globals = Some(self.variables_as_of(skipped_after));
+                self.evaluate_higher_timeframe(state, candle, each, chart, true)?;
+            }
         }
         Ok(())
     }
@@ -1345,7 +1472,7 @@ impl Session {
         site: usize,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        self.through_site(site, context, |session, state, context| {
+        self.through_site(site, request, context, |session, state, context| {
             session.evaluate_foreign(request, candles, state, context)
         })
     }
@@ -1376,30 +1503,45 @@ impl Session {
             .max(first.unwrap_or(0));
         // The candle this bar reads: the one open at its start, or the first the count leaves
         // when that one is older and the counted one opens inside the bar.
-        let open_at_start = last_index(bar.open_time, candles);
+        // A stock's candle is there for the bar from the session's open. A live tick without
+        // `lookahead_on` reads what there is now, so the bar the session opens inside reads the new
+        // candle from that moment (TradingView); every other reading goes by the bar's open.
+        let as_of = if context.flags.is_realtime && !request.lookahead_on {
+            self.now_ms
+                .map_or(bar.open_time, |now| now.min(self.bar_end(&bar)))
+                .max(bar.open_time)
+        } else {
+            bar.open_time
+        };
+        let open_at_start = self.open_at(request, bar.open_time, as_of, candles);
         let held = match first {
             Some(first) => Some(open_at_start.unwrap_or(0).max(first)).filter(|index| {
-                candles
-                    .get(*index)
-                    .is_some_and(|candle| candle.open_time < self.bar_end(&bar))
+                candles.get(*index).is_some_and(|candle| {
+                    candle.open_time < self.bar_end(&bar)
+                        && !self.before_first_session(request, candle, as_of)
+                })
             }),
             None => open_at_start,
         };
         let mut fresh = false;
-        if context.flags.is_confirmed {
-            let chart_close = self.bar_end(&bar);
-            while let Some(candle) = candles.get(done) {
-                if time::bucket::end(request.grid, candle.open_time, request.interval) > chart_close
-                    || request.may_be_half_formed(candle)
-                {
-                    break;
-                }
-                state.last_result =
-                    self.evaluate_higher_timeframe(state, candle, request, chart, true)?;
-                state.completed_through = Some(candle.open_time);
-                done += 1;
-                fresh = true;
+        // A candle that ended before this bar opened is final whether or not the bar is: a site
+        // the call did not reach on the bars since takes it in on a live tick too.
+        let closed_by = if context.flags.is_confirmed {
+            self.bar_end(&bar)
+        } else {
+            bar.open_time
+        };
+        while let Some(candle) = candles.get(done) {
+            if time::bucket::end(request.grid, candle.open_time, request.interval) > closed_by
+                || request.may_be_half_formed(candle)
+            {
+                break;
             }
+            state.last_result =
+                self.evaluate_higher_timeframe(state, candle, request, chart, true)?;
+            state.completed_through = Some(candle.open_time);
+            done += 1;
+            fresh = true;
         }
         let mut result = state.last_result.clone();
         if (request.lookahead_on || context.flags.is_realtime)
@@ -1428,6 +1570,54 @@ impl Session {
         Ok(handed)
     }
 
+    /// The candle of another series that a chart bar opening at `open_time`, read at `as_of`,
+    /// falls in. A stock's
+    /// day, week or month is dated at a midnight (UTC's from one provider, New York's from
+    /// another), which is not when it opens. A chart bar of a day or more reads it by date; an
+    /// intraday one only once its first session has opened (TradingView: on a BTC 1h chart the
+    /// closed 14:00 UTC bar reads the day before).
+    fn open_at(
+        &self,
+        request: &SecurityRequest,
+        open_time: i64,
+        as_of: i64,
+        candles: &[Kline],
+    ) -> Option<usize> {
+        const DAY_MS: i64 = 86_400_000;
+        if Self::session_dated(request).is_none() {
+            return last_index(open_time, candles);
+        }
+        if self.bar_seconds >= 86_400.0 {
+            let end_of_date = open_time - open_time.rem_euclid(DAY_MS) + DAY_MS - 1;
+            return last_index(end_of_date, candles);
+        }
+        let index = last_index(open_time, candles)?;
+        if self.before_first_session(request, &candles[index], as_of) {
+            index.checked_sub(1)
+        } else {
+            Some(index)
+        }
+    }
+
+    /// Whether an intraday chart bar read at `as_of` comes before the first session of a stock's
+    /// day, week or month `candle`, which it therefore cannot read yet.
+    fn before_first_session(&self, request: &SecurityRequest, candle: &Kline, as_of: i64) -> bool {
+        self.bar_seconds < 86_400.0
+            && Self::session_dated(request)
+                .is_some_and(|calendar| calendar.opens_at(candle.open_time) > as_of)
+    }
+
+    /// The calendar of a request for a stock's days, weeks or months, whose candles are dated at a
+    /// midnight rather than stamped when they open.
+    fn session_dated(request: &SecurityRequest) -> Option<Calendar> {
+        time::bucket::timeframe_of(request.interval)
+            .filter(|timeframe| !timeframe.is_intraday() && request.grid.is_us_session())
+            .map(|timeframe| Calendar {
+                grid: request.grid,
+                timeframe,
+            })
+    }
+
     /// The provider's intrabar candles of the chart's own symbol at `seconds` (`realtime`: the
     /// request is on a realtime bar, see [`Session::series`]).
     fn lower_timeframe_candles(
@@ -1435,7 +1625,7 @@ impl Session {
         symbol_value: Option<&RuntimeValue>,
         seconds: f64,
         recent_bars: usize,
-        realtime: bool,
+        flags: &BarFlags,
     ) -> Option<Arc<Vec<Kline>>> {
         let symbol = match symbol_value {
             Some(RuntimeValue::String(text)) if !text.is_empty() => text.clone(),
@@ -1447,7 +1637,7 @@ impl Session {
             depth: SeriesDepth::of(recent_bars),
         };
         // Asked of the provider once per run, not once per chart bar.
-        self.series(key, realtime)
+        self.series(key, flags.is_realtime, flags.is_confirmed)
             .filter(|candles| !candles.is_empty())
     }
 
@@ -1462,7 +1652,7 @@ impl Session {
         site: usize,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        self.through_site(site, context, |session, state, context| {
+        self.through_site(site, request, context, |session, state, context| {
             session.evaluate_intrabars(candles, request, state, context)
         })
     }
@@ -1483,7 +1673,7 @@ impl Session {
         let window_end = self.bar_end(&bar);
         let (interval, grid) = (request.interval, request.grid);
         let ends = |candle: &Kline| time::bucket::end(grid, candle.open_time, interval);
-        let low = candles.partition_point(|candle| ends(candle) <= bar.open_time);
+        let low = candles.partition_point(|candle| ends(candle) <= context.time);
         // Every intrabar is taken in as it comes: the request's own options do not apply to one.
         let each = SecurityRequest {
             symbol: String::new(),
@@ -1503,11 +1693,14 @@ impl Session {
         let counted = (self.security_depth == 0)
             .then(|| self.first_counted(candles, &bar, request.recent_bars))
             .flatten();
+        self.replay_skipped_intrabars(state, candles, &each, counted.unwrap_or(0), bar.open_time)?;
         let mut index = counted.map_or(low, |first| low.max(first));
         while index < candles.len() && ends(&candles[index]) <= window_end {
             // A candle still forming (the live chart bar's newest intrabar) is a tick: it does not
             // move the site's state on and it is not confirmed (TradingView probe S4: `9`, not `43`).
-            let closed = chart.has_closed(&candles[index], interval);
+            // Once the chart bar is confirmed every candle of it is final, the ones that closed
+            // since the history was loaded too.
+            let closed = context.flags.is_confirmed || chart.has_closed(&candles[index], interval);
             let result =
                 self.evaluate_higher_timeframe(state, &candles[index], &each, chart, closed)?;
             results.push(result.hand_out(&mut self.working));
@@ -1684,6 +1877,7 @@ impl Session {
             self.working.bar_index == 0,
         );
         let mut security_context = RuntimeContext::new(candle.clone(), flags);
+        security_context.time = self.bar_opens(candle.open_time);
         let requested = LogRequest {
             symbol: if request.symbol.is_empty() {
                 self.symbol.ticker_id.clone()
@@ -1716,7 +1910,7 @@ impl Session {
         if commit && value.is_ok() {
             // Inside the request's frame: the builtins are read for the requested series' bar.
             let builtins = self.read_history_builtins(&mut security_context);
-            self.commit_histories(candle.clone(), builtins);
+            self.commit_histories(candle.clone(), security_context.time, builtins);
         }
         self.slice_claims.leave_bar(chart_claims);
         if !commit && chart_bar.realtime && value.is_ok() {
@@ -2036,6 +2230,129 @@ mod tests {
             folded.close_time,
             time::calendar::make(2024, 4, 1, 0, 0, 0, 0).unwrap()
         );
+    }
+
+    /// Three symbols of one-minute candles closing at 100.., 200.. and 300..
+    fn three_symbols() -> TestProvider {
+        let mut provider = TestProvider::default();
+        for (symbol, base) in [("A", 100.0), ("B", 200.0), ("C", 300.0)] {
+            for interval in [60.0, 30.0] {
+                provider.candles.insert(
+                    SecurityKey {
+                        symbol: symbol.to_owned(),
+                        interval,
+                        depth: SeriesDepth::Chart,
+                    },
+                    vec![
+                        bar(0, base),
+                        bar(60_000, base + 1.0),
+                        bar(120_000, base + 2.0),
+                    ],
+                );
+            }
+        }
+        provider
+    }
+
+    fn last_values(body: &str) -> Vec<Option<f64>> {
+        let chart = [bar(0, 1.0), bar(60_000, 2.0), bar(120_000, 3.0)];
+        let source = format!("//@version=6\nindicator(\"T\")\n{body}");
+        run(&source, three_symbols(), &chart)
+            .plots
+            .iter()
+            .map(|plot| plot.values.last().copied().flatten())
+            .collect()
+    }
+
+    #[test]
+    fn one_request_in_a_loop_reads_each_symbol() {
+        let values = last_values(
+            "symbols = array.from(\"A\", \"B\", \"C\")\n\
+             out = array.new_float()\n\
+             for symbol in symbols\n    \
+                 array.push(out, request.security(symbol, \"1\", close))\n\
+             plot(array.get(out, 0))\nplot(array.get(out, 1))\nplot(array.get(out, 2))",
+        );
+        assert_eq!(values, [Some(102.0), Some(202.0), Some(302.0)]);
+    }
+
+    #[test]
+    fn one_request_reads_each_timeframe_and_option() {
+        let values = last_values(
+            "one(tf, ahead) => request.security(syminfo.tickerid, tf, bar_index, lookahead = ahead)\n\
+             out = array.new_float()\n\
+             for tf in array.from(\"1\", \"3\")\n    \
+                 array.push(out, one(tf, barmerge.lookahead_on))\n\
+             plot(array.get(out, 0))\nplot(array.get(out, 1))",
+        );
+        assert_eq!(values, [Some(2.0), Some(0.0)]);
+    }
+
+    #[test]
+    fn one_lower_timeframe_request_in_a_loop_reads_each_symbol() {
+        let values = last_values(
+            "out = array.new_float()\n\
+             for symbol in array.from(\"A\", \"B\")\n    \
+                 array.push(out, array.last(request.security_lower_tf(symbol, \"30S\", close)))\n\
+             plot(array.get(out, 0))\nplot(array.get(out, 1))",
+        );
+        assert_eq!(values, [Some(102.0), Some(202.0)]);
+    }
+
+    /// A series the call turns to on a later bar builds its history from the start, and the one it
+    /// left keeps its own.
+    #[test]
+    fn a_request_that_changes_symbol_between_bars_keeps_each_history() {
+        let values = last_values(
+            "plot(request.security(bar_index == 1 ? \"B\" : \"A\", \"1\", ta.cum(close)))",
+        );
+        assert_eq!(values, [Some(303.0)]);
+    }
+
+    #[test]
+    fn a_simple_argument_that_changes_is_refused() {
+        for (name, argument) in [
+            ("security", "calc_bars_count = bar_index + 1"),
+            (
+                "security",
+                "gaps = bar_index == 0 ? barmerge.gaps_on : barmerge.gaps_off",
+            ),
+            (
+                "security",
+                "lookahead = bar_index == 0 ? barmerge.lookahead_on : barmerge.lookahead_off",
+            ),
+            ("security_lower_tf", "calc_bars_count = bar_index + 1"),
+        ] {
+            let program = compiler::compile(
+                &format!(
+                    "//@version=6\nindicator(\"T\")\nx = request.{name}(syminfo.tickerid, \"1\", close, {argument})"
+                ),
+                Limits::default(),
+                &NoLibraries,
+            );
+            let mut session = Session::new(
+                program,
+                HashMap::new(),
+                Limits::default(),
+                None,
+                SymbolInfo::default(),
+                None,
+                None,
+            );
+            let mut run = |minute: i64| {
+                session.execute(
+                    BarEvent {
+                        candle: bar(minute * 60_000, 1.0),
+                        phase: BarPhase::Historical,
+                    },
+                    minute == 1,
+                    None,
+                )
+            };
+            assert!(run(0).is_ok(), "{argument}");
+            let error = format!("{:?}", run(1).expect_err(argument));
+            assert!(error.contains("PINE4046"), "{argument}: {error}");
+        }
     }
 
     #[test]
@@ -3749,7 +4066,36 @@ x = result.price"#;
         live: Option<(Kline, i64)>,
     ) -> Vec<Vec<Option<f64>>> {
         let body = format!("//@version=6\nindicator(\"T\")\n{source}");
-        let program = compiler::compile(&body, Limits::default(), &NoLibraries);
+        loaded_script(symbol, &body, provider, chart, seconds, live)
+    }
+
+    /// The plots of a `strategy()` script over a stock's Range chart.
+    fn strategy_plots(source: &str, chart: &[Kline]) -> Vec<Vec<Option<f64>>> {
+        let stock_range = SymbolInfo {
+            kind: "stock".to_owned(),
+            grid: Grid::UsEquities,
+            chart: degenview_bars::ChartKind::Range,
+            ..SymbolInfo::default()
+        };
+        loaded_script(
+            stock_range,
+            &format!("//@version=6\nstrategy(\"T\")\n{source}"),
+            TestProvider::default(),
+            chart,
+            3_600.0,
+            None,
+        )
+    }
+
+    fn loaded_script(
+        symbol: SymbolInfo,
+        body: &str,
+        provider: impl SecurityDataProvider + 'static,
+        chart: &[Kline],
+        seconds: f64,
+        live: Option<(Kline, i64)>,
+    ) -> Vec<Vec<Option<f64>>> {
+        let program = compiler::compile(body, Limits::default(), &NoLibraries);
         let mut session = Session::new(
             program,
             HashMap::new(),
@@ -3994,6 +4340,330 @@ x = result.price"#;
             None,
         );
         assert_eq!(plots[0].last(), Some(&Some(3.0)));
+    }
+
+    #[test]
+    fn a_stocks_day_and_week_are_timed_at_their_sessions() {
+        // TradingView dates a US stock's daily and weekly bars at the session open, 09:30 New York,
+        // and closes them with their last session; the providers date them at a midnight (#1714).
+        const HOUR: i64 = 3_600_000;
+        const DAY: i64 = 24 * HOUR;
+        let dated = |day: i64| time::calendar::make(2026, 12, day, 0, 0, 0, 0).unwrap();
+        let candle = |day: i64, days: i64| Kline {
+            close_time: dated(day) + days * DAY - 1,
+            ..bar(dated(day), 1.0)
+        };
+        struct Stock(Vec<Kline>, Vec<Kline>);
+        impl SecurityDataProvider for Stock {
+            fn candles(&self, key: &SecurityKey) -> Option<Vec<Kline>> {
+                Some(if key.interval > 86_400.0 {
+                    self.1.clone()
+                } else {
+                    self.0.clone()
+                })
+            }
+            fn grid(&self, _symbol: &str) -> Grid {
+                Grid::UsEquities
+            }
+        }
+        let stock = Stock(
+            vec![candle(22, 1), candle(23, 1), candle(24, 1)],
+            vec![candle(14, 7), candle(21, 7)],
+        );
+        // A crypto chart's hourly bars, asking for a stock: the times are the stock's.
+        let at = |day: i64, hour: i64| dated(day) + hour * HOUR;
+        let chart: Vec<Kline> = [at(23, 20), at(24, 15)]
+            .into_iter()
+            .map(|open| Kline {
+                close_time: open + HOUR - 1,
+                ..bar(open, 1.0)
+            })
+            .collect();
+        let plots = loaded(
+            "[d, dc] = request.security(\"NASDAQ:MSFT\", \"1D\", [time, time_close], lookahead = barmerge.lookahead_on)\n\
+             [w, wc] = request.security(\"NASDAQ:MSFT\", \"1W\", [time, time_close], lookahead = barmerge.lookahead_on)\n\
+             plot(d)\nplot(dc)\nplot(w)\nplot(wc)",
+            stock,
+            &chart,
+            3_600.0,
+            None,
+        );
+        let both = |a: i64, b: i64| vec![Some(a as f64), Some(b as f64)];
+        let open = |day: i64| at(day, 14) + HOUR / 2;
+        assert_eq!(plots[0], both(open(23), open(24)));
+        // Christmas Eve is a half day: 13:00 New York, and it ends the week.
+        assert_eq!(plots[1], both(at(23, 21), at(24, 18)));
+        assert_eq!(plots[2], both(open(21), open(21)));
+        assert_eq!(plots[3], both(at(24, 18), at(24, 18)));
+
+        // The stock's own daily chart reads the same times for its bars, and for a fill on one.
+        let symbol = SymbolInfo {
+            kind: "stock".to_owned(),
+            grid: Grid::UsEquities,
+            ..SymbolInfo::default()
+        };
+        let days = [candle(22, 1), candle(23, 1)];
+        let plots = loaded_as(
+            symbol,
+            "plot(time)\nplot(time_close)\nplot(time(\"D\"))\nplot(time(\"W\"))\nplot(time_close(\"W\"))\n\
+             plot(request.security(syminfo.tickerid, \"D\", time))\n\
+             plot(chart.point.now(close).time)\nplot(hour())\nplot(minute())",
+            TestProvider::default(),
+            &days,
+            86_400.0,
+            None,
+        );
+        assert_eq!(plots[0], both(open(22), open(23)));
+        assert_eq!(plots[1], both(at(22, 21), at(23, 21)));
+        assert_eq!(plots[2], plots[0]);
+        assert_eq!(plots[3], both(open(21), open(21)));
+        assert_eq!(plots[4], both(at(24, 18), at(24, 18)));
+        assert_eq!(plots[5], plots[0]);
+        assert_eq!(plots[6], plots[0]);
+        assert_eq!(plots[7], vec![Some(14.0); 2]);
+        assert_eq!(plots[8], vec![Some(30.0); 2]);
+    }
+
+    /// Hourly crypto candles for any symbol but the stock the chart shows.
+    struct Crypto(Vec<Kline>);
+    impl SecurityDataProvider for Crypto {
+        fn candles(&self, _key: &SecurityKey) -> Option<Vec<Kline>> {
+            Some(self.0.clone())
+        }
+        fn grid(&self, _symbol: &str) -> Grid {
+            Grid::Utc
+        }
+    }
+
+    #[test]
+    fn a_stocks_daily_bar_takes_the_intrabars_of_its_session_only() {
+        // TradingView, `NASDAQ:AAPL` 1D reading `BINANCE:BTCUSDT` 60 (2026-12-24): seven
+        // intrabars, 14:00 to 20:00 UTC, none from before the open.
+        const HOUR: i64 = 3_600_000;
+        let day = time::calendar::make(2026, 12, 22, 0, 0, 0, 0).unwrap();
+        let hours = (0..24)
+            .map(|hour| Kline {
+                close_time: day + (hour + 1) * HOUR - 1,
+                ..bar(day + hour * HOUR, 1.0)
+            })
+            .collect();
+        let symbol = SymbolInfo {
+            kind: "stock".to_owned(),
+            grid: Grid::UsEquities,
+            ..SymbolInfo::default()
+        };
+        let chart = [Kline {
+            close_time: day + 24 * HOUR - 1,
+            ..bar(day, 1.0)
+        }];
+        let plots = loaded_as(
+            symbol,
+            "t = request.security_lower_tf(\"BINANCE:BTCUSDT\", \"60\", time)\n\
+             plot(array.size(t))\nplot(array.first(t))",
+            Crypto(hours),
+            &chart,
+            86_400.0,
+            None,
+        );
+        assert_eq!(plots[0], vec![Some(7.0)]);
+        assert_eq!(plots[1], vec![Some((day + 14 * HOUR) as f64)]);
+    }
+
+    #[test]
+    fn an_intraday_bar_reads_a_stocks_day_once_its_session_has_opened() {
+        // TradingView, `BINANCE:BTCUSDT` reading `NASDAQ:MSFT` with lookahead_on (2026-12-24): on a
+        // 1h chart the 14:00 UTC bar reads the day before and the 15:00 bar the day; a daily bar
+        // reads by date.
+        const HOUR: i64 = 3_600_000;
+        const DAY: i64 = 24 * HOUR;
+        struct Stock(Vec<Kline>);
+        impl SecurityDataProvider for Stock {
+            fn candles(&self, _key: &SecurityKey) -> Option<Vec<Kline>> {
+                Some(self.0.clone())
+            }
+            fn grid(&self, _symbol: &str) -> Grid {
+                Grid::UsEquities
+            }
+        }
+        let dated = |day: i64| time::calendar::make(2026, 12, day, 0, 0, 0, 0).unwrap();
+        let stock = || {
+            Stock(
+                [18, 21]
+                    .map(|day| Kline {
+                        close_time: dated(day) + DAY - 1,
+                        ..bar(dated(day), day as f64)
+                    })
+                    .to_vec(),
+            )
+        };
+        let read = |options: &str, chart: &[i64], seconds: f64| {
+            let chart: Vec<Kline> = chart
+                .iter()
+                .map(|&open| Kline {
+                    close_time: open + (seconds as i64) * 1_000 - 1,
+                    ..bar(open, 1.0)
+                })
+                .collect();
+            loaded(
+                &format!(
+                    "plot(request.security(\"NASDAQ:MSFT\", \"1D\", close, \
+                     lookahead = barmerge.lookahead_on{options}))"
+                ),
+                stock(),
+                &chart,
+                seconds,
+                None,
+            )
+            .remove(0)
+        };
+        let hours = [dated(21), dated(21) + 14 * HOUR, dated(21) + 15 * HOUR];
+        assert_eq!(
+            read("", &hours, 3_600.0),
+            [Some(18.0), Some(18.0), Some(21.0)]
+        );
+        assert_eq!(
+            read("", &[dated(20), dated(21)], 86_400.0),
+            [Some(18.0), Some(21.0)]
+        );
+        // With only the newest candle counted there is nothing to read before its session, and
+        // `gaps_on` gives it on the first bar after the open.
+        for gaps in ["", ", gaps = barmerge.gaps_on"] {
+            let counted = read(&format!(", calc_bars_count = 1{gaps}"), &hours, 3_600.0);
+            assert_eq!(counted, [None, None, Some(21.0)], "{gaps}");
+        }
+    }
+
+    #[test]
+    fn a_live_bar_the_session_opens_inside_reads_the_new_day_without_lookahead() {
+        // TradingView, BTC 1h reading MSFT's day, the 14:00 UTC bar forming at 14:30 (2026-12-24):
+        // without lookahead it turns to the new day, with it the bar keeps the day before.
+        const HOUR: i64 = 3_600_000;
+        const DAY: i64 = 24 * HOUR;
+        struct Stock(Vec<Kline>);
+        impl SecurityDataProvider for Stock {
+            fn candles(&self, _key: &SecurityKey) -> Option<Vec<Kline>> {
+                Some(self.0.clone())
+            }
+            fn grid(&self, _symbol: &str) -> Grid {
+                Grid::UsEquities
+            }
+        }
+        let dated = |day: i64| time::calendar::make(2026, 12, day, 0, 0, 0, 0).unwrap();
+        let read = |options: &str, minute: i64| {
+            let stock = Stock(
+                [23, 24]
+                    .map(|day| Kline {
+                        close_time: dated(day) + DAY - 1,
+                        ..bar(dated(day), day as f64)
+                    })
+                    .to_vec(),
+            );
+            let hour = |hour: i64| Kline {
+                close_time: dated(24) + (hour + 1) * HOUR - 1,
+                ..bar(dated(24) + hour * HOUR, 1.0)
+            };
+            let plots = loaded(
+                &format!("plot(request.security(\"NASDAQ:MSFT\", \"1D\", close{options}))"),
+                stock,
+                &[hour(13)],
+                3_600.0,
+                Some((hour(14), dated(24) + 14 * HOUR + minute * 60_000)),
+            );
+            plots[0].last().copied().flatten()
+        };
+        let ahead = ", lookahead = barmerge.lookahead_on";
+        assert_eq!(read("", 10), Some(23.0));
+        assert_eq!(read("", 40), Some(24.0));
+        // With gaps, the day is not over: nothing yet.
+        assert_eq!(read(", gaps = barmerge.gaps_on", 40), None);
+        assert_eq!(read(", calc_bars_count = 1", 10), None);
+        assert_eq!(read(", calc_bars_count = 1", 40), Some(24.0));
+        assert_eq!(read(ahead, 40), Some(23.0));
+    }
+
+    #[test]
+    fn a_fill_is_dated_at_its_bars_time_whatever_the_candles_length() {
+        // A price-based chart's live bar has no close yet: it is not a day for all that.
+        const HOUR: i64 = 3_600_000;
+        let open = time::calendar::make(2026, 12, 22, 17, 0, 0, 0).unwrap();
+        let chart = [open, open + HOUR].map(|open| Kline {
+            close_time: i64::MAX,
+            ..bar(open, 1.0)
+        });
+        let plots = strategy_plots(
+            "if bar_index == 0\n    strategy.entry(\"L\", strategy.long)\n\
+             plot(strategy.opentrades.entry_time(0))",
+            &chart,
+        );
+        assert_eq!(plots[0][1], Some((open + HOUR) as f64));
+    }
+
+    #[test]
+    fn the_charts_times_inside_a_stocks_request_stay_the_charts() {
+        const HOUR: i64 = 3_600_000;
+        const DAY: i64 = 24 * HOUR;
+        let day = time::calendar::make(2026, 12, 22, 0, 0, 0, 0).unwrap();
+        let chart = [13, 14].map(|hour| Kline {
+            close_time: day + (hour + 1) * HOUR - 1,
+            ..bar(day + hour * HOUR, 1.0)
+        });
+        struct Stock(Kline);
+        impl SecurityDataProvider for Stock {
+            fn candles(&self, _key: &SecurityKey) -> Option<Vec<Kline>> {
+                Some(vec![self.0.clone()])
+            }
+            fn grid(&self, _symbol: &str) -> Grid {
+                Grid::UsEquities
+            }
+        }
+        let daily = Kline {
+            close_time: day - 1,
+            ..bar(day - DAY, 1.0)
+        };
+        let plots = loaded(
+            "[l, f, r] = request.security(\"NASDAQ:MSFT\", \"1D\", [chart.left_visible_bar_time, \
+             last_bar_time, chart.right_visible_bar_time], lookahead = barmerge.lookahead_on)\n\
+             plot(l)\nplot(f)\nplot(r)",
+            Stock(daily),
+            &chart,
+            3_600.0,
+            None,
+        );
+        let last = |plot: &Vec<Option<f64>>| plot[1];
+        assert_eq!(last(&plots[0]), Some((day + 13 * HOUR) as f64));
+        assert_eq!(last(&plots[1]), Some((day + 14 * HOUR) as f64));
+        assert_eq!(last(&plots[2]), Some((day + 14 * HOUR) as f64));
+    }
+
+    #[test]
+    fn a_daily_bar_reads_a_stocks_week_dated_at_new_york_midnight() {
+        // Alpaca dates its candles at New York's midnight, five hours after a UTC day begins.
+        const DAY: i64 = 86_400_000;
+        struct Stock(Vec<Kline>);
+        impl SecurityDataProvider for Stock {
+            fn candles(&self, _key: &SecurityKey) -> Option<Vec<Kline>> {
+                Some(self.0.clone())
+            }
+            fn grid(&self, _symbol: &str) -> Grid {
+                Grid::UsEquities
+            }
+        }
+        let dated = |day: i64| time::calendar::make(2026, 12, day, 0, 0, 0, 0).unwrap();
+        let weeks = [14, 21]
+            .map(|day| bar(dated(day) + 5 * 3_600_000, day as f64))
+            .to_vec();
+        let chart = [20, 21].map(|day| Kline {
+            close_time: dated(day) + DAY - 1,
+            ..bar(dated(day), 1.0)
+        });
+        let plots = loaded(
+            "plot(request.security(\"NASDAQ:MSFT\", \"1W\", close, lookahead = barmerge.lookahead_on))",
+            Stock(weeks),
+            &chart,
+            86_400.0,
+            None,
+        );
+        assert_eq!(plots[0], [Some(14.0), Some(21.0)]);
     }
 
     #[test]

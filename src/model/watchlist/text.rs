@@ -415,6 +415,15 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
             }
             Ok(item(source, &symbol, &symbol, &symbol))
         }
+        DataSource::DxFeed => {
+            let symbol = source.display_symbol(&rest);
+            if symbol.chars().any(|c| c.is_whitespace() || c.is_control()) {
+                return Err(
+                    tr!("dxFeed symbols are written like AAPL, SPX or BTC/USD:CXDXF").to_owned(),
+                );
+            }
+            Ok(item(source, &symbol, &symbol, &symbol))
+        }
         DataSource::Biquote => {
             let symbol = source.display_symbol(&rest);
             if !symbol

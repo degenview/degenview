@@ -1,4 +1,4 @@
-//! Settings ▸ Alpaca, Settings ▸ Oanda and Settings ▸ CoinMarketCap: the API keys that unlock US
+//! The key forms on Settings ▸ Market Data: the API keys that unlock US
 //! stock data, Oanda's forex and CFD markets, and raise the market-index rate limits. Pages over
 //! the shared key stores; saving, removing and the connection tests happen here, since the stores
 //! are process-wide, but every rule (what may be saved, what the status says) is a plain function
@@ -153,10 +153,23 @@ impl<C: CredentialFormCopy> CredentialForm<C> {
     }
 
     fn badge(&self) -> (&'static str, Tone) {
-        if self.is_saved {
+        Self::badge_for(self.is_saved)
+    }
+
+    fn badge_for(saved: bool) -> (&'static str, Tone) {
+        if saved {
             (C::saved_label(), Tone::Good)
         } else {
             (tr!("Not configured"), Tone::Neutral)
+        }
+    }
+
+    /// `badge`, before the form has read the store.
+    fn saved_badge(&self, store: &CredentialsStore<C>) -> (&'static str, Tone) {
+        if self.loaded {
+            self.badge()
+        } else {
+            Self::badge_for(store.is_configured())
         }
     }
 
@@ -252,8 +265,21 @@ impl KeyForm {
         self.test.is_running()
     }
 
+    /// `badge`, before the form has read the store.
+    fn saved_badge(&self, store: &ApiKeyStore) -> (&'static str, Tone) {
+        if self.loaded {
+            self.badge()
+        } else {
+            self.badge_for(store.is_configured())
+        }
+    }
+
     pub fn badge(&self) -> (&'static str, Tone) {
-        match (self.configured, self.owner) {
+        self.badge_for(self.configured)
+    }
+
+    fn badge_for(&self, configured: bool) -> (&'static str, Tone) {
+        match (configured, self.owner) {
             (true, _) => (tr!("API key configured"), Tone::Good),
             (false, KeyOwner::CoinMarketCap) => (tr!("Public API mode"), Tone::Neutral),
             (false, KeyOwner::Tiingo | KeyOwner::Bitpanda | KeyOwner::TwelveData) => {
@@ -357,41 +383,6 @@ pub(in crate::ui) enum KeyPage {
     Tiingo,
     Bitpanda,
     TwelveData,
-}
-
-/// What the page's badge says. It loads the form first, as `credentials` would later in the frame:
-/// the badge is drawn above the card, and would otherwise say "Not configured" for one frame.
-pub(in crate::ui) fn badge(keys: &mut ApiKeysState, page: KeyPage) -> (&'static str, Tone) {
-    match page {
-        KeyPage::Alpaca => {
-            keys.alpaca.load(AlpacaCredentialsStore::shared());
-            keys.alpaca_sign_in.load(AlpacaSignInStore::shared());
-            // A sign-in is what signs Alpaca while it is saved, so it is what the page says.
-            keys.alpaca_sign_in
-                .badge()
-                .unwrap_or_else(|| keys.alpaca.badge())
-        }
-        KeyPage::Oanda => {
-            keys.oanda.load(OandaCredentialsStore::shared());
-            keys.oanda.badge()
-        }
-        KeyPage::CoinMarketCap => {
-            keys.cmc.load(ApiKeyStore::cmc());
-            keys.cmc.badge()
-        }
-        KeyPage::Tiingo => {
-            keys.tiingo.load(ApiKeyStore::tiingo());
-            keys.tiingo.badge()
-        }
-        KeyPage::Bitpanda => {
-            keys.bitpanda.load(ApiKeyStore::bitpanda());
-            keys.bitpanda.badge()
-        }
-        KeyPage::TwelveData => {
-            keys.twelvedata.load(ApiKeyStore::twelvedata());
-            keys.twelvedata.badge()
-        }
-    }
 }
 
 /// The page's fields, Test, Remove and what they said, saved as typed. The form's stores are the
@@ -568,25 +559,31 @@ pub(in crate::ui) fn optional_notice(ui: &mut egui::Ui) {
     );
 }
 
-pub fn alpaca_body(ui: &mut egui::Ui, keys: &mut ApiKeysState) {
-    page_body(ui, keys, KeyPage::Alpaca);
-}
-
-pub fn oanda_body(ui: &mut egui::Ui, keys: &mut ApiKeysState) {
-    page_body(ui, keys, KeyPage::Oanda);
-}
-
-pub fn coinmarketcap_body(ui: &mut egui::Ui, keys: &mut ApiKeysState) {
-    page_body(ui, keys, KeyPage::CoinMarketCap);
-    optional_notice(ui);
-}
-
-fn page_body(ui: &mut egui::Ui, keys: &mut ApiKeysState, page: KeyPage) {
-    let (text, tone) = badge(keys, page);
-    kit::status_badge(ui, text, tone);
-    ui.add_space(18.0);
+/// A service's card on the Market Data page: the credentials, then how to get them.
+pub(in crate::ui) fn page_body(ui: &mut egui::Ui, keys: &mut ApiKeysState, page: KeyPage) {
     credentials(ui, keys, page);
     how_to(ui, page);
+    if page == KeyPage::CoinMarketCap {
+        optional_notice(ui);
+    }
+}
+
+/// What the page's badge says, without reading a saved secret: a folded card on the Market Data
+/// page only asks the store whether there is one.
+pub(in crate::ui) fn saved_badge(keys: &ApiKeysState, page: KeyPage) -> (&'static str, Tone) {
+    match page {
+        KeyPage::Alpaca => keys.alpaca_sign_in.badge().unwrap_or_else(|| {
+            if !keys.alpaca_sign_in.is_loaded() && AlpacaSignInStore::shared().is_configured() {
+                return SignInForm::saved_badge();
+            }
+            keys.alpaca.saved_badge(AlpacaCredentialsStore::shared())
+        }),
+        KeyPage::Oanda => keys.oanda.saved_badge(OandaCredentialsStore::shared()),
+        KeyPage::CoinMarketCap => keys.cmc.saved_badge(ApiKeyStore::cmc()),
+        KeyPage::Tiingo => keys.tiingo.saved_badge(ApiKeyStore::tiingo()),
+        KeyPage::Bitpanda => keys.bitpanda.saved_badge(ApiKeyStore::bitpanda()),
+        KeyPage::TwelveData => keys.twelvedata.saved_badge(ApiKeyStore::twelvedata()),
+    }
 }
 
 /// The credentials card of the Alpaca page. A store of the caller's, so a test can hand it one in
@@ -820,18 +817,6 @@ const CMC_KEY_URL: &str = "https://pro.coinmarketcap.com/signup/";
 const TIINGO_KEY_URL: &str = "https://www.tiingo.com/account/api/token";
 const BITPANDA_KEY_URL: &str = "https://app.bitpanda.com/my-account/apikey?tab=Fusion";
 const TWELVEDATA_KEY_URL: &str = "https://twelvedata.com/account/api-keys";
-
-pub fn twelvedata_body(ui: &mut egui::Ui, keys: &mut ApiKeysState) {
-    page_body(ui, keys, KeyPage::TwelveData);
-}
-
-pub fn bitpanda_body(ui: &mut egui::Ui, keys: &mut ApiKeysState) {
-    page_body(ui, keys, KeyPage::Bitpanda);
-}
-
-pub fn tiingo_body(ui: &mut egui::Ui, keys: &mut ApiKeysState) {
-    page_body(ui, keys, KeyPage::Tiingo);
-}
 
 /// The key field, Test Connection and Remove Key of a provider's one API key, saved as it is typed.
 /// The link to get a key is the button under the steps (`how_to`).
@@ -1145,18 +1130,18 @@ mod tests {
         let _theme = RestoreDefaultTheme;
         for (name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
             for (key, section, page) in [
-                ("alpaca", SettingsSection::Alpaca, KeyPage::Alpaca),
-                ("oanda", SettingsSection::Oanda, KeyPage::Oanda),
-                ("tiingo", SettingsSection::Tiingo, KeyPage::Tiingo),
-                ("bitpanda", SettingsSection::Bitpanda, KeyPage::Bitpanda),
+                ("alpaca", SettingsSection::MarketData, KeyPage::Alpaca),
+                ("oanda", SettingsSection::MarketData, KeyPage::Oanda),
+                ("tiingo", SettingsSection::MarketData, KeyPage::Tiingo),
+                ("bitpanda", SettingsSection::MarketData, KeyPage::Bitpanda),
                 (
                     "twelvedata",
-                    SettingsSection::TwelveData,
+                    SettingsSection::MarketData,
                     KeyPage::TwelveData,
                 ),
                 (
                     "coinmarketcap",
-                    SettingsSection::CoinMarketCap,
+                    SettingsSection::MarketData,
                     KeyPage::CoinMarketCap,
                 ),
             ] {

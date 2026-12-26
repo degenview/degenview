@@ -3555,3 +3555,124 @@ fn a_click_on_the_plus_button_asks_for_its_menu_at_the_crosshairs_price() {
     harness.draw();
     assert!(harness.card.plus_spot().is_none());
 }
+
+/// A frame with the crosshair fed back to the chart, as the workspace does: the plus button
+/// stands on it.
+fn frame_with_crosshair(harness: &mut Harness, at: Pos2) {
+    harness.pointer = Some(at);
+    for _ in 0..2 {
+        let (_, pointer) = harness.frame();
+        harness.crosshair = pointer.crosshair(1);
+    }
+}
+
+#[test]
+fn a_gesture_crossing_the_plus_button_is_not_dropped() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    harness.draw();
+    let plot = harness.card.probe.as_ref().expect("plot").plot;
+    let start = plot.center();
+    let edge = Pos2::new(plot.right() - 6.0, start.y - 40.0);
+
+    // A measurement placed by clicks, its pointer resting on the button.
+    harness.modifiers = egui::Modifiers::SHIFT;
+    frame_with_crosshair(&mut harness, start);
+    harness.tap = true;
+    harness.frame();
+    harness.modifiers = egui::Modifiers::NONE;
+    frame_with_crosshair(&mut harness, edge);
+    frame_with_crosshair(&mut harness, edge);
+    assert!(harness.card.measure_drawing().is_some(), "still there");
+    harness.card.end_measure();
+
+    // A line's end dragged to the price axis, through the button that follows the crosshair.
+    harness.tool = crate::model::Tool::TrendLine;
+    frame_with_crosshair(&mut harness, start);
+    harness.button = Some(true);
+    harness.frame();
+    let end = start + Vec2::new(120.0, -60.0);
+    frame_with_crosshair(&mut harness, end);
+    harness.button = Some(false);
+    harness.frame();
+    crate::model::drawings::apply_commands(&mut harness.drawings, harness.commands.clone());
+    assert_eq!(harness.drawings.len(), 1);
+    let drawn = harness.commands.len();
+    harness.tool = crate::model::Tool::Cursor;
+    frame_with_crosshair(&mut harness, end);
+    harness.button = Some(true);
+    harness.frame();
+    for _ in 0..3 {
+        frame_with_crosshair(&mut harness, edge);
+    }
+    harness.button = Some(false);
+    harness.frame();
+    assert_eq!(harness.commands.len(), drawn + 1, "the drag is stored");
+}
+
+#[test]
+fn a_point_placed_on_a_trade_or_alert_line_is_the_drawings() {
+    use crate::model::Tool;
+    for target in [
+        "position close",
+        "live order cancel",
+        "alert bin",
+        "alert arrow",
+    ] {
+        let mut harness = Harness::new(ChartCanvas::default());
+        super::snapshot_tests::with_account(&mut harness);
+        harness.card.live.show_lines = true;
+        harness.card.live.lines = vec![crate::ui::broker::chart_trading::OrderLine {
+            id: "1".into(),
+            side: degenview_brokers::Side::Buy,
+            tag: "LMT".into(),
+            price: 220.0,
+            price_text: "220".into(),
+            remaining_text: "1 BTC".into(),
+            tint: Color32::from_rgb(1, 2, 3),
+            note: None,
+            can_edit: true,
+            can_cancel: true,
+        }];
+        harness.draw();
+        let plot = harness.card.probe.as_ref().expect("plot").plot;
+        let (shapes, _) = harness.frame();
+        // The words a pill writes inside the plot, which says where its line is.
+        let written = |has: &str| {
+            shapes
+                .iter()
+                .find_map(|clipped| match &clipped.shape {
+                    Shape::Text(text) if text.galley.text().contains(has) => {
+                        let rect = Rect::from_min_size(text.pos, text.galley.size());
+                        plot.contains(rect.center()).then_some(rect)
+                    }
+                    _ => None,
+                })
+                .unwrap_or_else(|| panic!("{target}: no {has:?} in the plot"))
+        };
+        let at = match target {
+            "position close" => Pos2::new(plot.right() - 17.0, written("@ 240").center().y),
+            "live order cancel" => Pos2::new(plot.right() - 17.0, written("@ 220").center().y),
+            "alert bin" => {
+                let price = written("230");
+                Pos2::new(price.right() + 23.0, price.center().y)
+            }
+            _ => Pos2::new(plot.right() - 14.0, written("230").center().y),
+        };
+
+        harness.tool = Tool::TrendLine;
+        for point in [plot.center() - vec2(200.0, 40.0), at] {
+            harness.pointer = Some(point);
+            harness.frame();
+            harness.tap = true;
+            harness.clock += 1.0;
+            harness.frame();
+        }
+        harness.frame();
+        assert!(
+            !harness.card.layer.is_placing(),
+            "{target}: the second point was not the drawing's"
+        );
+        assert_eq!(harness.commands.len(), 1, "{target}");
+        assert!(harness.card.paper.actions.is_empty(), "{target}");
+    }
+}

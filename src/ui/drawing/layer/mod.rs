@@ -947,6 +947,12 @@ impl DrawingLayer {
             || self.cancelled_drag
     }
 
+    /// A drawing or a measurement is being placed: the pointer, its button held or not between
+    /// two clicks, is where its next point goes.
+    pub(in crate::ui) fn is_placing(&self) -> bool {
+        matches!(self.gesture, Some(Gesture::Draft(_))) || self.is_measuring()
+    }
+
     /// The pointer is over a drawing it could pick (last frame's hover).
     pub(in crate::ui) fn is_over_drawing(&self) -> bool {
         self.hover.is_some()

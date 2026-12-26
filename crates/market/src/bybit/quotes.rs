@@ -8,6 +8,7 @@ use crate::error::ProviderError;
 use crate::ports::http::{Request, Retry};
 use crate::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use crate::venue::ticker::{DOLLAR_QUOTES, number};
+use degenview_market_core::DataSource;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::grammar::perpetual::split_market;
 use degenview_market_core::market::quote::{SourceQuote, VolumeKind};
@@ -30,6 +31,15 @@ impl QuoteSource for Bybit {
             complete: true,
             ..Outcome::default()
         };
+        // Open interest is no ticker's: each series is read from its own history.
+        let (series, requests): (Vec<_>, Vec<_>) = requests
+            .iter()
+            .cloned()
+            .partition(|request| !DataSource::Bybit.streams_symbol(request.symbol.as_str()));
+        let open_interest = crate::open_interest::quotes(self, self.clock.now_ms(), &series);
+        outcome.quotes.extend(open_interest.quotes);
+        outcome.rejected.extend(open_interest.rejected);
+        outcome.failed.extend(open_interest.failed);
         for &category in Category::all(market) {
             let asked: Vec<&QuoteRequest> = requests
                 .iter()

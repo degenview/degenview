@@ -352,6 +352,7 @@ impl Chart {
             | DataSource::Oanda
             | DataSource::Tiingo
             | DataSource::TwelveData
+            | DataSource::DxFeed
             | DataSource::Biquote
             | DataSource::MetaTrader
             | DataSource::Deriv

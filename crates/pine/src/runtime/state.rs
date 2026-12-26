@@ -66,7 +66,34 @@ pub struct LoggedBar {
     pub seconds: f64,
 }
 
-/// What one `request.security` call site remembers between chart bars.
+/// Which series of which request a [`SecuritySite`] belongs to: the call site, and what it asked
+/// for there. One call reads many series when its arguments vary, in a loop over symbols or
+/// timeframes above all, and each keeps a state of its own.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct SiteId {
+    /// The call site's key (`Session::site_key`).
+    pub site: usize,
+    /// The index of what was asked for in `Session::request_contexts`.
+    pub context: usize,
+}
+
+/// The series a request asks for, which decides what its state holds.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct RequestContext {
+    pub symbol: String,
+    /// The requested bar length, as `f64::to_bits`.
+    pub interval: u64,
+}
+
+/// The arguments TradingView takes as `simple`: a call site passes the same ones on every bar.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct FixedOptions {
+    pub gaps_on: bool,
+    pub lookahead_on: bool,
+    pub recent_bars: usize,
+}
+
+/// What one series of a `request.security` call site remembers between chart bars.
 #[derive(Clone, Debug)]
 pub struct SecuritySite {
     /// Open of the higher-timeframe bucket the chart bars are currently in; for another symbol's
@@ -166,8 +193,8 @@ pub struct RuntimeState {
     pub matrices: Table<Matrix>,
     /// Instances of script-defined types, by handle.
     pub instances: Table<Object>,
-    /// `request.security` call sites, by call-site key. Each holds a state of its own.
-    pub securities: FastMap<usize, SecuritySite>,
+    /// What every series `request.security` call sites read remembers.
+    pub securities: FastMap<SiteId, SecuritySite>,
     pub lines: FastMap<usize, LineOutput>,
     pub labels: FastMap<usize, LabelOutput>,
     pub boxes: FastMap<usize, BoxOutput>,

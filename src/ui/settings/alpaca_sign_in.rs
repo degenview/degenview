@@ -1,4 +1,4 @@
-//! Settings ▸ Alpaca ▸ Sign in with Alpaca: the way to use Alpaca without pasting an API key id and
+//! Settings ▸ Market Data ▸ Alpaca ▸ Sign in with Alpaca: the way to use Alpaca without pasting an API key id and
 //! secret. It sits above the key fields and works beside them: the keys stay saved while the user
 //! is signed in and sign requests again after Sign Out, so nobody who already uses keys has to
 //! choose, and nobody loses them by trying this. The steps and what is kept are in
@@ -47,13 +47,22 @@ impl SignInForm {
         }
     }
 
+    pub(super) fn is_loaded(&self) -> bool {
+        self.loaded
+    }
+
+    /// The badge of a saved sign-in.
+    pub(super) fn saved_badge() -> (&'static str, Tone) {
+        (tr!("Signed in"), Tone::Good)
+    }
+
     /// What the page's badge says while a sign-in is waiting or saved; none otherwise, and the keys
     /// speak.
     pub(super) fn badge(&self) -> Option<(&'static str, Tone)> {
         if self.attempt.is_some() {
             Some((tr!("Waiting for Alpaca"), Tone::Neutral))
         } else if self.signed_in {
-            Some((tr!("Signed in"), Tone::Good))
+            Some(Self::saved_badge())
         } else {
             None
         }
@@ -460,7 +469,7 @@ mod tests {
                             ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
                         page_shell(
                             &mut shell,
-                            SettingsSection::Alpaca,
+                            SettingsSection::MarketData,
                             "How to get the key.",
                             |ui| {
                                 sign_in_section(ui, &mut form, &tokens, keys_saved);
