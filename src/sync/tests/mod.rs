@@ -7,6 +7,7 @@ mod delete;
 mod fuzz;
 mod identity;
 mod initial;
+mod late_after_delete;
 mod paper;
 mod perf;
 mod portfolio;

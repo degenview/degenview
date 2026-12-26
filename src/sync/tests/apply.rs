@@ -2437,7 +2437,7 @@ fn categories_default_to_on_and_round_trip() {
 
 use crate::sync::transport::{ErrorKind, TransportEvent};
 
-fn names_on(mac: &Mac) -> Vec<String> {
+pub(in crate::sync) fn names_on(mac: &Mac) -> Vec<String> {
     let mut names: Vec<String> = rows(mac, "watchlist")
         .iter()
         .map(|r| r["name"].as_str().unwrap().to_string())
