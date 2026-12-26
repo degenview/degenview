@@ -23,7 +23,10 @@ fn symbol(text: &str) -> VenueSymbol {
 /// The venue of a rig that has asked for nothing, and will ask for the listing of coins when a
 /// request needs it.
 fn bare_venue(rig: &Rig) -> CryptoCap {
-    CryptoCap::new(&rig.context())
+    let mut venue = CryptoCap::new(&rig.context());
+    // A made-up market is scaled by what is measured of it, not by TradingView's months.
+    venue.history = &[];
+    venue
 }
 
 /// A composition that counts the whole market (factors of one) and is older than any reading, so
@@ -61,6 +64,39 @@ fn venue(rig: &Rig) -> CryptoCap {
 fn busy(rig: &Rig, fragment: &str) {
     let body = error_body("500", "The system is busy, please try again later!");
     rig.http.on(fragment, &body).on(fragment, &body);
+}
+
+#[test]
+fn ethers_share_comes_from_its_own_history_where_the_global_one_has_none() {
+    let rig = Rig::new();
+    let from = NOW - 40 * DAY_MS;
+    let marks = (from.div_euclid(DAY_MS)..=NOW.div_euclid(DAY_MS)).map(|day| day * DAY_MS);
+    let rows: Vec<String> = marks
+        .clone()
+        .map(|at| row_of(at, 1e12, 60.0, 0.0))
+        .collect();
+    for interval in Interval::ALL {
+        for window in interval.windows(from, NOW) {
+            let (start, _) = window.query_seconds();
+            let fragment = format!("interval={}&timeStart={start}&", interval.query());
+            rig.http.on(&fragment, &body_of(&rows));
+        }
+    }
+    let points: Vec<String> = marks
+        .map(|at| {
+            format!(
+                r#"{{"quote":{{"marketCap":2e11,"timestamp":"{}"}}}}"#,
+                iso8601(at)
+            )
+        })
+        .collect();
+    let eth = body_of(&points);
+    for _ in 0..4 {
+        rig.http.on("cryptocurrency/historical?id=1027&", &eth);
+    }
+    let close = |index: &str| fetch(&rig, index, "1d", 20).unwrap().last().unwrap().close;
+    assert!((close("ETH.D") - 20.0).abs() < 1e-9);
+    assert!((close("TOTAL3") - 2e11).abs() < 1.0);
 }
 
 // ---- what a response says -------------------------------------------------------------------
@@ -199,6 +235,23 @@ fn a_busy_answer_is_asked_again_once_and_a_rate_limit_is_not() {
     let limit = error_body("429", "Too many requests");
     let (limited, asked) = ask(&[&limit, &good]);
     assert!(limited.unwrap_err().is_rate_limited() && asked == 1);
+}
+
+#[test]
+fn a_reading_with_no_share_for_bitcoin_is_left_out() {
+    let rig = Rig::new();
+    let window = Interval::Hour1.windows(NOW, NOW)[0];
+    let rows = [
+        row_of(NOW - HOUR_MS, 1e12, 0.0, 8.0),
+        row_of(NOW, 1e12, 60.0, 8.0),
+    ];
+    rig.http.on("global-metrics", &body_of(&rows));
+    let readings = windows::readings(&*rig.cache, Interval::Hour1, &[window], NOW, |i, w| {
+        rest::fetch_window(&*rig.http, i, w)
+    })
+    .unwrap();
+    assert_eq!(readings.len(), 1);
+    assert_eq!(readings[0].time_ms, NOW);
 }
 
 // ---- what a request asks ---------------------------------------------------------------------

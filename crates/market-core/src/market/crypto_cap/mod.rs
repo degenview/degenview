@@ -8,9 +8,14 @@
 //! `OTHERS` the caps of the biggest coins it leaves out ([`others`]). Market
 //! caps are in US dollars as the reading has them, dominances are a percent.
 
+mod history;
 mod others;
 
-pub use others::{STETH_SLOT_FROM_MS, excluded_coins, leaders, with_others};
+pub use history::{Month, TRADINGVIEW};
+
+pub use others::{
+    STETH_SLOT_FROM_MS, excluded_coins, lacks_ether, leaders, with_ether, with_others,
+};
 
 use super::search_text::{finds_entry, normalize};
 use serde::{Deserialize, Serialize};
@@ -22,6 +27,9 @@ pub const FINEST_SPACING_MS: i64 = 300_000;
 
 /// The decimal places a percent is quoted in: TradingView writes `58.49`.
 pub const PERCENT_DECIMALS: u8 = 2;
+
+/// 2017-07-01, where TradingView's `ETH.D` begins: what is split by Ether is not charted before.
+const DETAILED_SINCE_MS: i64 = 1_498_867_200_000;
 
 /// What an index is measured in.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -297,19 +305,26 @@ pub struct Factors {
 impl Reading {
     /// This reading of the whole market as TradingView counts it: `TOTAL = global × total`, the
     /// dominances × their factors, `TOTAL2 = TOTAL × (1 − BTC.D)` and `TOTAL3 = TOTAL × (1 − BTC.D
-    /// − ETH.D)`, so that at the instant the factors were measured every index is the listing's
-    /// figure. Tether's cap is its own, so its dominance divides it by the counted total. The one
-    /// place the history becomes TradingView's figures.
-    pub fn counted(&self, factors: &Factors) -> Self {
-        let total_cap = self.total_cap * factors.total;
-        let btc_dominance = self.btc_dominance * factors.bitcoin;
+    /// − ETH.D)`. The factors are those of its own time: `history`'s for the past ([`Month`]),
+    /// `factors` from the instant they were measured on, so that there every index is the
+    /// listing's figure. Tether's cap is its own, so its dominance divides it by the counted total.
+    /// The one place the history becomes TradingView's figures.
+    pub fn counted(&self, factors: &Factors, history: &[Month]) -> Self {
+        let scale = history::scale_at(history, self.time_ms, factors);
+        let total_cap = self.total_cap * scale.total;
+        let btc_dominance = (self.btc_dominance * scale.bitcoin).min(100.0);
+        // Parts of one whole: a factor read between two months may not make them more than it.
+        let eth_dominance =
+            (self.eth_dominance * scale.ether).min((100.0 - btc_dominance).max(0.0));
+        let rest = (100.0 - btc_dominance - eth_dominance).max(0.0);
         Self {
             total_cap,
             altcoin_cap: total_cap * (1.0 - btc_dominance / 100.0),
             btc_dominance,
-            eth_dominance: self.eth_dominance * factors.ether,
-            // The coins' caps are their own: only the whole they are a share of is scaled.
-            leaders_share: self.leaders_share.map(|share| share / factors.total),
+            eth_dominance,
+            leaders_share: self
+                .leaders_share
+                .map(|share| (share * scale.leaders).min(rest)),
             ..*self
         }
     }
@@ -495,6 +510,15 @@ impl CryptoCap {
         }
     }
 
+    /// Whether Ether's share is part of this index, so the history's hole in it has to be filled
+    /// ([`with_ether`]).
+    pub fn needs_ether(&self) -> bool {
+        matches!(
+            self.measure,
+            Measure::EtherShare | Measure::OtherAltcoins | Measure::Others | Measure::OthersShare
+        )
+    }
+
     /// The index at `reading`: dollars, or a percent for a dominance. `None` where the reading
     /// lacks what it is made of (Tether's cap, or a whole market of nothing).
     pub fn value(&self, reading: &Reading) -> Option<f64> {
@@ -516,10 +540,15 @@ impl CryptoCap {
     }
 
     /// The readings as the `(time, value)` samples candles are folded from; a reading that has no
-    /// value is left out.
+    /// value is left out, and so is one before July 2017 of what is split by Ether.
     pub fn samples(&self, readings: &[Reading]) -> Vec<(i64, f64)> {
+        let since = match self.measure {
+            Measure::EtherShare | Measure::Others | Measure::OthersShare => DETAILED_SINCE_MS,
+            _ => i64::MIN,
+        };
         readings
             .iter()
+            .filter(|reading| reading.time_ms >= since)
             .filter_map(|reading| Some((reading.time_ms, self.value(reading)?)))
             .collect()
     }
@@ -652,6 +681,43 @@ mod tests {
     }
 
     #[test]
+    fn what_is_split_by_ether_is_not_charted_before_july_2017_and_no_share_exceeds_the_whole() {
+        let reading = |time_ms: i64| Reading {
+            time_ms,
+            total_cap: 1e11,
+            altcoin_cap: 1e10,
+            btc_dominance: 90.0,
+            eth_dominance: 15.0,
+            tether_cap: None,
+            leaders_share: Some(5.0),
+        };
+        let counted = reading(DETAILED_SINCE_MS).counted(
+            &Factors {
+                time_ms: 0,
+                total: 1.0,
+                bitcoin: 1.0,
+                ether: 1.0,
+            },
+            &[],
+        );
+        assert_eq!(counted.eth_dominance, 10.0);
+        assert_eq!(counted.leaders_share, Some(0.0));
+        let readings = [reading(DETAILED_SINCE_MS - 1), reading(DETAILED_SINCE_MS)];
+        let count = |symbol| find(symbol).unwrap().samples(&readings).len();
+        for symbol in ["ETH.D", "OTHERS", "OTHERS.D"] {
+            assert_eq!(count(symbol), 1, "{symbol}");
+        }
+        assert_eq!(count("TOTAL3"), 2);
+        let all = Factors {
+            time_ms: 0,
+            total: 1.0,
+            bitcoin: 1.2,
+            ether: 1.0,
+        };
+        assert_eq!(reading(1).counted(&all, &[]).altcoin_cap, 0.0);
+    }
+
+    #[test]
     fn the_history_meets_the_snapshot_at_its_own_instant_and_every_index_is_the_snapshots() {
         let readings = history();
         let factors = MOMENT
@@ -671,7 +737,7 @@ mod tests {
             tether_cap: MOMENT.tether_cap,
             leaders_share: Some(MOMENT.leaders_cap.unwrap() / total * 100.0),
         };
-        let counted = history_at.counted(&factors);
+        let counted = history_at.counted(&factors, &[]);
         let newest = MOMENT.reading();
         for symbol in CRYPTO_CAPS.map(|cap| cap.symbol) {
             let cap = find(symbol).unwrap();

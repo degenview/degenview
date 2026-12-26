@@ -23,8 +23,8 @@
 //! dominances are of another basis than a coin's cap over the counted sum (a fifth of a point
 //! on Bitcoin's), so neither is used.
 //!
-//! The history is scaled by the factors last measured, so before about 2025 it can differ from
-//! TradingView (which recalculates its past when its list changes) by 1 to 3 %.
+//! The factors are for now. The past is scaled by TradingView's own month ends (`Month`), which
+//! run into the factors last measured: its list of counted coins was another then.
 //!
 //! The listing is some 290 KB, so it is read at most once in five minutes whatever is charted
 //! and however many charts and timeframes there are, kept like a window of the history: a
@@ -202,7 +202,7 @@ impl CryptoCap {
         }
         let mut counted: Vec<Reading> = readings
             .iter()
-            .map(|reading| reading.counted(&factors))
+            .map(|reading| reading.counted(&factors, self.history))
             .collect();
         // No history is no chart, whatever the listing says.
         if let Some(last) = counted.last()

@@ -25,6 +25,39 @@ const POINT_REACH_MS: i64 = 3 * DAY_MS;
 /// the coarsest, so a longer silence is a coin that stopped being listed.
 const HELD_FOR_MS: i64 = 10 * DAY_MS;
 
+/// When Ether began to trade (2015-08-07). The global history states no dominance of it, only a
+/// zero, before about November 2020.
+const ETHER_SINCE_MS: i64 = 1_438_905_600_000;
+
+/// Whether the history should have Ether's share of `reading` and has none ([`with_ether`]).
+pub fn lacks_ether(reading: &Reading) -> bool {
+    reading.eth_dominance <= 0.0 && reading.time_ms >= ETHER_SINCE_MS
+}
+
+/// `readings` (oldest first) with Ether's share where the global history has none
+/// ([`lacks_ether`]), from the cap history of Ether itself (`caps`, oldest first), taken and held
+/// as a coin's is in [`with_others`]. A reading no point reaches is left as it was.
+pub fn with_ether(readings: &[Reading], caps: &[CoinCap]) -> Vec<Reading> {
+    let points = shares(readings, caps);
+    readings
+        .iter()
+        .map(|reading| {
+            let held = points.partition_point(|point| point.0 <= reading.time_ms);
+            match points[..held].last() {
+                Some(&(time_ms, share))
+                    if lacks_ether(reading) && reading.time_ms - time_ms <= HELD_FOR_MS =>
+                {
+                    Reading {
+                        eth_dominance: share,
+                        ..*reading
+                    }
+                }
+                _ => *reading,
+            }
+        })
+        .collect()
+}
+
 /// How many counted coins `OTHERS` leaves out at `time_ms`.
 pub const fn excluded_coins(time_ms: i64) -> usize {
     if time_ms >= STETH_SLOT_FROM_MS { 9 } else { 10 }
