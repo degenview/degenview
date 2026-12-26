@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Pine: a request.security() call that computes with a loop's variable now shows an error, as on TradingView. Before, every pass of the loop got the first one's value.",
+      "de": "Pine: Ein request.security()-Aufruf, der mit der Variablen einer Schleife rechnet, zeigt jetzt wie auf TradingView einen Fehler. Bisher bekam jeder Durchlauf den Wert des ersten.",
+      "es": "Pine: una llamada a request.security() que calcula con la variable de un bucle ahora muestra un error, como en TradingView. Antes, cada vuelta del bucle recibía el valor de la primera.",
+      "hi": "Pine: लूप के वेरिएबल से गणना करने वाली request.security() कॉल अब TradingView की तरह त्रुटि दिखाती है। पहले लूप के हर चक्कर को पहले चक्कर का मान मिलता था।",
+      "pl": "Pine: wywołanie request.security(), które liczy ze zmienną pętli, pokazuje teraz błąd, tak jak w TradingView. Wcześniej każdy przebieg pętli dostawał wartość z pierwszego.",
+      "ru": "Pine: вызов request.security(), в котором расчёт зависит от переменной цикла, теперь выдаёт ошибку, как на TradingView. Раньше каждый проход цикла получал значение первого.",
+      "zh": "Pine：request.security() 的计算用到循环变量时，现在会像 TradingView 一样报错。以前循环的每一次都会得到第一次的值。",
+      "zh-Hant": "Pine：request.security() 的計算用到迴圈變數時，現在會像 TradingView 一樣報錯。以前迴圈的每一次都會得到第一次的值。"
+    }
+  }
+]

@@ -9,6 +9,7 @@ pub mod execution_model;
 pub mod identifier_rules;
 pub mod ignored_features;
 pub mod name_check;
+pub mod request_loops;
 pub mod request_rules;
 mod series;
 pub mod structure_validator;
