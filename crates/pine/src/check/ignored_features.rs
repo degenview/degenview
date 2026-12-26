@@ -137,7 +137,6 @@ fn plot() -> HashMap<&'static str, &'static str> {
             "precision",
             "The value is formatted by the chart's own rules.",
         ),
-        ("linestyle", "The line is always solid."),
     ])
 }
 

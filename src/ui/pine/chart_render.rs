@@ -480,7 +480,7 @@ impl PineLayer<'_> {
                     painter,
                     &path,
                     Stroke::new(output.line_width as f32, rgba(run_color)),
-                    &[],
+                    dash_pattern(output.line_style.to_line_style()),
                 );
                 if output.style == PlotStyle::SteplineDiamond {
                     let radius = (output.line_width as f32 * 2.0).max(DIAMOND_RADIUS);
@@ -1815,8 +1815,8 @@ mod tests {
     use super::*;
     use degenview_pine::outputs::{
         BoxOutput, ColorOutput, FillOutput, HorizontalLine, LabelOutput, LabelStyle, LineExtend,
-        LineOutput, LineStyle, LinefillOutput, MarkerKind, MarkerOutput, Size, TableCell,
-        TablePosition, TextAlign, YLocation,
+        LineOutput, LineStyle, LinefillOutput, MarkerKind, MarkerOutput, PlotLineStyle, Size,
+        TableCell, TablePosition, TextAlign, YLocation,
     };
 
     fn candles(count: usize) -> Vec<Kline> {
@@ -1841,6 +1841,7 @@ mod tests {
             color: 0xFF00_00FF,
             line_width: 2,
             style,
+            line_style: PlotLineStyle::default(),
             colors: Vec::new(),
             display: DISPLAY_PANE,
             hist_base: 100.0,

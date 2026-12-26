@@ -499,7 +499,9 @@ fn styled(outputs: Vec<ColorOutput>, kind: StyleKind, style: &StyleOverrides) ->
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::outputs::{DISPLAY_ALL, HorizontalLine, LineStyle, PlotOutput, PlotStyle};
+    use crate::outputs::{
+        DISPLAY_ALL, HorizontalLine, LineStyle, PlotLineStyle, PlotOutput, PlotStyle,
+    };
     use std::collections::HashMap;
 
     fn plot(id: usize, color: u32) -> PlotOutput {
@@ -510,6 +512,7 @@ mod tests {
             color,
             line_width: 2,
             style: PlotStyle::Line,
+            line_style: PlotLineStyle::default(),
             colors: vec![Some(color)],
             display: DISPLAY_ALL,
             hist_base: 0.0,

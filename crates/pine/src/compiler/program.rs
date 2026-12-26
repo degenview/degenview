@@ -711,7 +711,8 @@ strategy.entry("L", strategy.long)"#;
     #[test]
     fn forced_overlay_visuals_split_off_a_pane_script() {
         use crate::outputs::{
-            CandleOutput, DISPLAY_ALL, FillAnchors, FillOutput, PlotOutput, PlotStyle,
+            CandleOutput, DISPLAY_ALL, FillAnchors, FillOutput, PlotLineStyle, PlotOutput,
+            PlotStyle,
         };
         let plot = |id: usize, force_overlay: bool| PlotOutput {
             id,
@@ -720,6 +721,7 @@ strategy.entry("L", strategy.long)"#;
             color: 0,
             line_width: 1,
             style: PlotStyle::Line,
+            line_style: PlotLineStyle::default(),
             colors: vec![Some(0)],
             display: DISPLAY_ALL,
             hist_base: 0.0,

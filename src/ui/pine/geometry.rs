@@ -1595,7 +1595,8 @@ mod tests {
     use degenview_pine::outputs::rebase::BarMap;
     use degenview_pine::outputs::{
         BoxOutput, CandleBar, CandleOutput, FillAnchors, FillOutput, HorizontalLine, LabelOutput,
-        MISSING_INDEX, MarkerKind, MarkerOutput, PlotOutput, PolylineOutput, PolylinePoint,
+        MISSING_INDEX, MarkerKind, MarkerOutput, PlotLineStyle, PlotOutput, PolylineOutput,
+        PolylinePoint,
     };
 
     fn plot(values: Vec<Option<f64>>, style: PlotStyle) -> PlotOutput {
@@ -1606,6 +1607,7 @@ mod tests {
             color: 0xFF00_00FF,
             line_width: 1,
             style,
+            line_style: PlotLineStyle::default(),
             colors: Vec::new(),
             display: DISPLAY_PANE,
             hist_base: 0.0,
@@ -1719,6 +1721,24 @@ mod tests {
         assert_eq!(head[1], Pos2::new(6.0, 2.0));
         assert_eq!(head[2], Pos2::new(6.0, -2.0));
         assert_eq!(arrowhead(Pos2::ZERO, Pos2::ZERO, 4.0, 2.0), None);
+    }
+
+    #[test]
+    fn dash_pattern_for_each_line_style() {
+        assert!(dash_pattern(LineStyle::Solid).is_empty());
+        assert_eq!(dash_pattern(LineStyle::Dashed), &[6.0_f32, 4.0_f32]);
+        assert_eq!(dash_pattern(LineStyle::Dotted), &[1.0_f32, 3.0_f32]);
+        assert!(dash_pattern(LineStyle::ArrowLeft).is_empty());
+        assert!(dash_pattern(LineStyle::ArrowRight).is_empty());
+        assert!(dash_pattern(LineStyle::ArrowBoth).is_empty());
+    }
+
+    #[test]
+    fn plot_line_style_defaults_to_solid_and_maps_to_line_style() {
+        assert_eq!(PlotLineStyle::default(), PlotLineStyle::Solid);
+        assert_eq!(PlotLineStyle::Solid.to_line_style(), LineStyle::Solid);
+        assert_eq!(PlotLineStyle::Dashed.to_line_style(), LineStyle::Dashed);
+        assert_eq!(PlotLineStyle::Dotted.to_line_style(), LineStyle::Dotted);
     }
 
     #[test]

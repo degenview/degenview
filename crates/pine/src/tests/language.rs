@@ -5063,6 +5063,47 @@ fn the_stepline_diamond_style_is_a_style_of_its_own() {
 }
 
 #[test]
+fn plot_linestyle_dashed_draws_a_dashed_line() {
+    let session = run("plot(close, linestyle = plot.linestyle_dashed)", 3);
+    assert_eq!(
+        session.output().plots[0].style,
+        crate::outputs::PlotStyle::Line
+    );
+    assert_eq!(
+        session.output().plots[0].line_style,
+        crate::outputs::PlotLineStyle::Dashed
+    );
+    assert!(
+        !diagnostic_codes("plot(close, linestyle = plot.linestyle_dashed)")
+            .iter()
+            .any(|code| code == "PINE7001"),
+        "linestyle is honoured, not warned as ignored"
+    );
+}
+
+#[test]
+fn plot_linestyle_dotted_draws_a_dotted_line() {
+    let session = run("plot(close, linestyle = plot.linestyle_dotted)", 3);
+    assert_eq!(
+        session.output().plots[0].style,
+        crate::outputs::PlotStyle::Line
+    );
+    assert_eq!(
+        session.output().plots[0].line_style,
+        crate::outputs::PlotLineStyle::Dotted
+    );
+}
+
+#[test]
+fn plot_without_linestyle_defaults_to_solid() {
+    let session = run("plot(close)", 3);
+    assert_eq!(
+        session.output().plots[0].line_style,
+        crate::outputs::PlotLineStyle::Solid
+    );
+}
+
+#[test]
 fn pivot_point_levels_come_back_as_an_array_in_the_documented_order() {
     // Bars 0 and 1 are the period (O 100, H 103, L 98, C 102); bar 2 is the anchor.
     let session = run(
