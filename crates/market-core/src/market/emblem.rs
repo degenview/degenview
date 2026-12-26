@@ -76,7 +76,7 @@ const ENERGIES: [&str; 8] = [
 ];
 
 /// The indices the sources quote: the name each gives it, its short text and its country.
-const INDICES: [(&str, &str, &str); 39] = [
+const INDICES: [(&str, &str, &str); 52] = [
     // biquote, and the index CFDs of Oanda and Tiingo.
     ("AU200", "200", "au"),
     ("AUS200", "200", "au"),
@@ -106,6 +106,20 @@ const INDICES: [(&str, &str, &str); 39] = [
     ("USTEC", "100", "us"),
     ("USTEC_X10", "100", "us"),
     ("USTEC_X100", "100", "us"),
+    // dxFeed's, by its ids without the venue.
+    ("DJX", "30", "us"),
+    ("GDAXI", "DAX", "de"),
+    ("HSI", "HSI", "hk"),
+    ("N100", "100", "eu"),
+    ("N225", "225", "jp"),
+    ("OEX", "OEX", "us"),
+    ("PX1", "40", "fr"),
+    ("RUI", "1000", "us"),
+    ("RUT", "2000", "us"),
+    ("SPX", "500", "us"),
+    ("STI", "STI", "sg"),
+    ("UKX", "100", "gb"),
+    ("VIX", "VIX", "us"),
     // Yahoo's.
     ("^DJI", "30", "us"),
     ("^GSPC", "500", "us"),
@@ -245,6 +259,11 @@ mod tests {
         assert_eq!(of(Biquote, "US500"), sp);
         assert_eq!(of(Oanda, "SPX500_USD"), sp);
         assert_eq!(of(Yahoo, "^gspc"), sp);
+        assert_eq!(of(crate::DataSource::DxFeed, "SPX"), sp);
+        assert_eq!(
+            of(crate::DataSource::DxFeed, "N225:JP"),
+            emblem(Index("225"), Some(Country("jp")))
+        );
         assert_eq!(
             of(Tiingo, "jpn225jpy"),
             emblem(Index("225"), Some(Country("jp")))

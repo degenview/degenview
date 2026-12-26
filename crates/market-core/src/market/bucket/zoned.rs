@@ -14,7 +14,8 @@ const DAY_MS: i64 = 86_400_000;
 /// that a [`Grid`](super::Grid) stays a plain value.
 #[derive(Debug, Eq, Hash, PartialEq)]
 pub struct ZoneRules {
-    /// The zone's IANA name, `Europe/Berlin`.
+    /// The zone's IANA name, `Europe/Berlin`, or for a broker's server clock, which the database
+    /// has no zone for, a name of its own (`MetaTrader/eu`).
     pub name: &'static str,
     /// Milliseconds ahead of UTC before the first of `changes`.
     pub first_offset_ms: i64,

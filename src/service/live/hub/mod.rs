@@ -199,6 +199,10 @@ impl Sink {
 
     /// Hands candles to the subscribers that want their markets, waking each once.
     pub(super) fn deliver(&self, updates: Vec<(String, Kline)>) {
+        // A set that was stopped may still be reading: what it says is no longer wanted.
+        if self.wiring.link.is_stopped() {
+            return;
+        }
         let subscribers = lock(&self.wiring.subscribers).clone();
         let mut woken = vec![false; subscribers.len()];
         for (symbol, kline) in updates {
@@ -287,6 +291,22 @@ impl Group {
     }
 }
 
+impl Group {
+    /// Ends the connection set and opens another: what the sockets were opened with has changed.
+    /// Candles may be missing or wrong for every market, so every reader is told of a gap.
+    fn restart(&mut self, source: DataSource) {
+        if let Some(current) = self.current.take() {
+            current.stop();
+        }
+        for subscriber in lock(&self.subscribers).iter() {
+            lock(&subscriber.gaps).extend(subscriber.wanted.iter().cloned());
+            subscriber.notify.notify();
+        }
+        // A venue that can carry nothing now is asked again at the next change.
+        self.reconcile(source);
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Hub {
     groups: Mutex<HashMap<(Listing, Timeframe), Group>>,
@@ -328,6 +348,15 @@ impl Hub {
             groups.remove(&(listing, base));
         }
         None
+    }
+
+    /// Reopens every connection set of `source`, after what it connects with changed.
+    pub(super) fn restart(&self, source: DataSource) {
+        for ((listing, _), group) in lock(&self.groups).iter_mut() {
+            if listing.source == source {
+                group.restart(source);
+            }
+        }
     }
 
     /// The reader is gone: what nobody wants any more is dropped from the sockets.

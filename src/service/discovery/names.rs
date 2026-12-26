@@ -23,7 +23,7 @@ pub fn remember_stock_companies(hits: &[SearchResult]) {
     let mut held = degenview_market_core::lock::lock(&STOCK_COMPANIES);
     for hit in hits
         .iter()
-        .filter(|hit| hit.source.lists_stock(&hit.full_symbol))
+        .filter(|hit| hit.source.is_named_by_listing(&hit.full_symbol))
     {
         if let Some(company) = hit.company() {
             held.insert(hit.ticker().to_uppercase(), company.to_owned());
@@ -171,11 +171,13 @@ impl Directory {
                     .map(str::to_owned),
             },
             // A share is its company; a pair or a coin has the names its list gives each side.
-            DataSource::TwelveData if result.company().is_some() => AssetNames {
-                base: result.company().map(company_name),
-                quote: None,
-            },
-            DataSource::TwelveData => AssetNames {
+            DataSource::TwelveData | DataSource::DxFeed if result.company().is_some() => {
+                AssetNames {
+                    base: result.company().map(company_name),
+                    quote: None,
+                }
+            }
+            DataSource::TwelveData | DataSource::DxFeed => AssetNames {
                 base: own.base.or_else(|| {
                     currency_name(&base)
                         .map(str::to_owned)

@@ -19,6 +19,10 @@ impl Binance {
     /// The hits of both markets ([`search::both_markets`]). `BTC-USDT` and `btc/usdt` find
     /// `BTCUSDT`: Binance writes no separator.
     pub(super) fn search(&self, query: &str) -> Result<Found, ProviderError> {
+        crate::open_interest::search(query, |query| self.search_pairs(query))
+    }
+
+    fn search_pairs(&self, query: &str) -> Result<Found, ProviderError> {
         let needle = normalize(query);
         search::both_markets(query, |market| {
             let endpoints = endpoints(market);

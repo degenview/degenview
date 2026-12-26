@@ -119,6 +119,20 @@ fn continuation(source: DataSource, symbol: &str, rest: &str) -> usize {
     };
     let tail = chars.as_str();
     let length = word_len(tail);
+    // dxFeed's pair, with the venue whose quotes they are: `BTC/USD:CXDXF`.
+    if source == DataSource::DxFeed {
+        let pair = separator == '/'
+            && !symbol.contains('/')
+            && length > 0
+            && is_quote(&tail[..length].to_ascii_uppercase());
+        if !pair {
+            return 0;
+        }
+        let venue = tail[length..]
+            .strip_prefix(':')
+            .map_or(0, |venue| 1 + word_len(venue));
+        return 1 + length + venue;
+    }
     // `-BINANCE:ETHUSDT` is the next operand.
     if length == 0 || tail[length..].starts_with(':') {
         return 0;
@@ -332,12 +346,19 @@ impl<'a> Reader<'a> {
             return Err(FormulaError::NoCandles(source));
         }
         let caret = usize::from(self.rest().starts_with('^'));
+        // dxFeed's futures open with a slash: `/ES:XCME`.
+        let caret = if source == DataSource::DxFeed && self.rest().starts_with('/') {
+            1
+        } else {
+            caret
+        };
         let mut length = caret + word_len(&self.rest()[caret..]);
         if length == caret {
             return Err(self.syntax());
         }
-        // A builder dex's market names its dex: `xyz:SP500`.
-        if source == DataSource::Hyperliquid && self.rest()[length..].starts_with(':') {
+        // A builder dex's market names its dex (`xyz:SP500`), and dxFeed's future its exchange.
+        let names_venue = source == DataSource::Hyperliquid || self.rest().starts_with('/');
+        if names_venue && self.rest()[length..].starts_with(':') {
             length += 1 + word_len(&self.rest()[length + 1..]);
         }
         loop {

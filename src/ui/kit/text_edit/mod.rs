@@ -1,4 +1,5 @@
-//! Every text field of the app: egui's `TextEdit` with one glyph per character in its layout.
+//! Every text field of the app: egui's `TextEdit` with a right-click menu ([`menu`]) and one glyph
+//! per character in its layout.
 //!
 //! egui's cursor code takes a row's glyphs for its characters. egui 0.37's text layout makes more
 //! glyphs than characters for right-to-left text (Arabic, Hebrew) and for vowel signs drawn in two
@@ -9,12 +10,15 @@
 //! Remove this once egui keeps one glyph per character itself (emilk/egui#8576); a test keeps
 //! `egui::TextEdit` from being used anywhere else meanwhile.
 
+pub(crate) mod menu;
+
 use eframe::egui::cache::FramePublisher;
 use eframe::egui::epaint::text::{Glyph, PlacedRow, TextFormat};
 use eframe::egui::text::LayoutJob;
 use eframe::egui::{
     self, Align2, AsIdSalt, Atoms, Color32, Context, FontSelection, Galley, Id, IdSalt, IntoAtoms,
-    Margin, TextBuffer, Ui, Vec2, text_edit::TextEditOutput,
+    Margin, SurrenderFocusOn, TextBuffer, Ui, Vec2,
+    text_edit::{TextEditOutput, TextEditState},
 };
 use std::ops::Range;
 use std::sync::Arc;
@@ -41,6 +45,7 @@ pub struct TextEdit<'t> {
     min_size: Option<Vec2>,
     lock_focus: bool,
     layouter: Option<Layouter<'t>>,
+    own_menu: bool,
 }
 
 impl<'t> TextEdit<'t> {
@@ -71,6 +76,7 @@ impl<'t> TextEdit<'t> {
             min_size: None,
             lock_focus: false,
             layouter: None,
+            own_menu: false,
         }
     }
 
@@ -149,6 +155,12 @@ impl<'t> TextEdit<'t> {
         self
     }
 
+    /// The caller draws the field's right-click menu itself.
+    pub fn own_context_menu(mut self) -> Self {
+        self.own_menu = true;
+        self
+    }
+
     pub fn show(self, ui: &mut Ui) -> TextEditOutput {
         let Self {
             text,
@@ -168,7 +180,9 @@ impl<'t> TextEdit<'t> {
             min_size,
             lock_focus,
             mut layouter,
+            own_menu,
         } = self;
+        let editable = text.is_mutable() && ui.is_enabled();
         let selection = font.clone().unwrap_or_default();
         let mut repaired = |ui: &Ui, buffer: &dyn TextBuffer, wrap_width: f32| {
             let galley = match layouter.as_mut() {
@@ -231,11 +245,42 @@ impl<'t> TextEdit<'t> {
         if let Some(size) = min_size {
             field = field.min_size(size);
         }
-        field
+        // The id egui will give the field, asked for before it is drawn so that the selection a
+        // right press is about to take can be given back.
+        let field_id = id.unwrap_or_else(|| match id_salt {
+            Some(salt) => ui.make_persistent_id(salt),
+            None => ui.next_auto_id(),
+        });
+        let before =
+            TextEditState::load(ui.ctx(), field_id).and_then(|state| state.cursor.char_range());
+        // A click on the field's menu must not take the keyboard from the field: one that commits
+        // when it is left would be gone before the row ran.
+        let surrender_on = (!own_menu && menu::pointer_on_menu(ui.ctx(), field_id)).then(|| {
+            ui.ctx().options_mut(|options| {
+                std::mem::replace(
+                    &mut options.input_options.surrender_focus_on,
+                    SurrenderFocusOn::Never,
+                )
+            })
+        });
+        let output = field
             .lock_focus(lock_focus)
             .password(password)
             .layouter(&mut repaired)
-            .show(ui)
+            .show(ui);
+        if let Some(surrender_on) = surrender_on {
+            ui.ctx()
+                .options_mut(|options| options.input_options.surrender_focus_on = surrender_on);
+        }
+        menu::keep_selection(ui, &output, before);
+        if !own_menu {
+            let field = menu::Field {
+                editable,
+                secret: password,
+            };
+            menu::show(ui, &output, field);
+        }
+        output
     }
 }
 
@@ -522,5 +567,4 @@ fn is_right_to_left(chr: char) -> bool {
 }
 
 #[cfg(test)]
-#[path = "text_edit_tests.rs"]
 mod tests;

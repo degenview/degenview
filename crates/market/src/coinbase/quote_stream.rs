@@ -18,6 +18,7 @@ fn session(products: &[VenueSymbol]) -> Session {
         host: HOST.to_owned(),
         port: 443,
         subscribe: vec![subscription(products)],
+        after: None,
         max_data_silence: Duration::from_secs(15),
         keepalive: Keepalive::Frame,
     }

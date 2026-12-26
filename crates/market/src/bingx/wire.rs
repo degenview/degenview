@@ -134,6 +134,7 @@ pub(crate) fn session(market: Market, topics: &[String]) -> Session {
             .map(|topic| json!({"id": topic, "reqType": "sub", "dataType": topic}).to_string())
             .collect(),
         // A thin market is quiet for minutes: the pings say the socket is alive.
+        after: None,
         max_data_silence: Duration::from_secs(600),
         keepalive: Keepalive::Gzipped {
             ping: "Ping",

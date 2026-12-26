@@ -7,6 +7,7 @@ use super::venues;
 use crate::service::discovery::rank::settle;
 use crate::service::{fetch_candles, fetch_klines};
 use degenview_market::error::{ErrorKind, ProviderError};
+use degenview_market::ports::dxlink::DxLink;
 use degenview_market::venue::candles::{CandleRequest, CandleSource, TAIL_LIMIT};
 use degenview_market::venue::search::{SearchResult, SymbolSearch};
 use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
@@ -3327,4 +3328,203 @@ fn live_twelve_data_serves_a_share_a_pair_and_a_coin() {
     // A name the catalog lists is found, with its company.
     let hits = search(twelvedata, "apple").expect("search");
     assert!(hits.iter().any(|hit| hit.full_symbol == "AAPL"));
+}
+
+/// dxFeed's public demo, turned on for this test: history of every length, search, quotes and the
+/// live socket's first candle.
+#[test]
+#[ignore = "needs the network: dxFeed's public demo"]
+fn live_dxfeed_demo_serves_candles_search_quotes_and_a_live_candle() {
+    use degenview_market::venue::Venue;
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market::venue::streams::CandleStream;
+    use degenview_market_core::exchange::Market;
+
+    crate::service::dxfeed::link().configure(crate::model::dxfeed::Settings {
+        enabled: true,
+        ..Default::default()
+    });
+    let venue = &venues().dxfeed;
+    for timeframe in DataSource::DxFeed.natives() {
+        let market = symbol(DataSource::DxFeed, "AAPL");
+        let rows = fetch_candles(&CandleRequest::latest(&market, *timeframe, 300))
+            .unwrap_or_else(|error| panic!("{timeframe}: {error:?}"));
+        println!(
+            "AAPL {timeframe}: {} bars, {} .. {}",
+            rows.len(),
+            rows[0].open_time,
+            rows[rows.len() - 1].open_time
+        );
+        assert!(
+            rows.windows(2)
+                .all(|pair| pair[0].open_time < pair[1].open_time)
+        );
+    }
+    // An index is asked without a session, which not every one of them has.
+    for name in ["SPX", "VIX"] {
+        let market = symbol(DataSource::DxFeed, name);
+        for timeframe in [Timeframe::MINUTE_5, Timeframe::HOUR_1] {
+            let rows = fetch_candles(&CandleRequest::latest(&market, timeframe, 300))
+                .unwrap_or_else(|error| panic!("{name} {timeframe}: {error:?}"));
+            println!("{name} {timeframe}: {} bars", rows.len());
+        }
+    }
+    for name in ["SPX", "SPY", "BTC/USD:CXDXF"] {
+        let market = symbol(DataSource::DxFeed, name);
+        let rows = fetch_candles(&CandleRequest::latest(&market, Timeframe::DAY_1, 50)).unwrap();
+        println!(
+            "{name}: {} days, close {}",
+            rows.len(),
+            rows[rows.len() - 1].close
+        );
+    }
+    for query in ["apple", "aapl", "spx", "msft", "btc"] {
+        let hits = search(venue, query).unwrap();
+        println!(
+            "{query}: {:?}",
+            hits.iter()
+                .map(|hit| &hit.symbol)
+                .take(5)
+                .collect::<Vec<_>>()
+        );
+    }
+    let requests = ["AAPL", "SPY", "SPX"].map(|s| QuoteRequest::plain(DataSource::DxFeed, s));
+    let quotes = venue
+        .fetch_quotes(Market::Spot, &requests)
+        .unwrap()
+        .outcome
+        .quotes;
+    println!("{quotes:?}");
+    // The watchlist's trade stream: each market's last trade arrives on subscribing.
+    let stream = venue.quote_stream().expect("a ticker socket");
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let products = ["AAPL", "SPY", "SPX"]
+        .map(|name| symbol(DataSource::DxFeed, name))
+        .to_vec();
+    let _socket = crate::service::watchlist_quotes::quote_stream::QuoteSocket::connect(
+        stream, products, sender,
+    );
+    let mut streamed = std::collections::BTreeMap::new();
+    while streamed.len() < 3 {
+        let tick = receiver
+            .recv_timeout(std::time::Duration::from_secs(20))
+            .expect("a trade");
+        streamed.insert(tick.product_id, tick.quote.price);
+    }
+    println!("streamed: {streamed:?}");
+    assert_eq!(quotes.len(), 3);
+    let stream: &dyn CandleStream = venue;
+    let sockets = stream
+        .open(
+            venue.info().id.into(),
+            &[symbol(DataSource::DxFeed, "AAPL")],
+            Timeframe::DAY_1,
+        )
+        .unwrap();
+    let mut updates = Vec::new();
+    let _ = crate::service::dxfeed::link().converse(
+        &sockets.sessions[0],
+        std::time::Duration::from_secs(8),
+        &mut |text| {
+            updates.extend((sockets.parse)(
+                degenview_market::venue::socket::Frame::Text(text),
+            ));
+            !updates.is_empty()
+        },
+    );
+    println!("live: {updates:?}");
+    assert!(!updates.is_empty());
+}
+
+#[test]
+#[ignore = "network"]
+fn live_open_interest_has_candles_a_price_and_a_search_hit() {
+    use degenview_market::venue::candles::CandleRequest;
+    use degenview_market::venue::quotes::QuoteRequest;
+    let now = crate::clock::now_ms();
+    for source in [DataSource::Binance, DataSource::Bybit] {
+        let venue = venues().venue(source);
+        let symbol = VenueSymbol::new(source, "BTCUSDT.P_OI");
+        for length in ["5m", "15m", "1h", "4h", "1D", "1W"] {
+            let timeframe = Timeframe::parse(length).unwrap();
+            let candles = venue
+                .candles()
+                .fetch(&CandleRequest::latest(&symbol, timeframe, 500))
+                .unwrap_or_else(|error| panic!("{source:?} {length}: {error:?}"));
+            let last = candles.last().expect("a candle");
+            println!(
+                "{source:?} {length}: {} candles, last {} o={} h={} l={} c={} ({} s old)",
+                candles.len(),
+                last.open_time,
+                last.open,
+                last.high,
+                last.low,
+                last.close,
+                (now - last.open_time) / 1000
+            );
+            assert!(candles.iter().all(|c| c.low > 0.0 && c.high >= c.low));
+            // The page before the oldest held, as scrolling back asks it.
+            let older = venue
+                .candles()
+                .fetch(&CandleRequest::between(
+                    &symbol,
+                    timeframe,
+                    0,
+                    candles[0].open_time,
+                    500,
+                ))
+                .unwrap_or_else(|error| panic!("{source:?} {length} older: {error:?}"));
+            println!("  older: {}", older.len());
+        }
+        let fetched = venue
+            .quotes()
+            .expect("quotes")
+            .fetch_quotes(
+                degenview_market_core::exchange::Market::Perpetual,
+                &[
+                    QuoteRequest {
+                        symbol: symbol.clone(),
+                        chain: None,
+                    },
+                    QuoteRequest {
+                        symbol: VenueSymbol::new(source, "BTCUSDT.P"),
+                        chain: None,
+                    },
+                ],
+            )
+            .expect("quotes");
+        println!("  quotes: {:?}", fetched.outcome.quotes);
+        assert_eq!(fetched.outcome.quotes.len(), 2);
+        let age = now
+            - fetched.outcome.quotes["BTCUSDT.P_OI"]
+                .timestamp_ms
+                .expect("a time");
+        println!("  open interest is {} s old", age / 1000);
+        assert!(age < 11 * 60_000);
+        let unknown = VenueSymbol::new(source, "NOPENOPEUSDT.P_OI");
+        let refused = venue
+            .quotes()
+            .expect("quotes")
+            .fetch_quotes(
+                degenview_market_core::exchange::Market::Perpetual,
+                &[QuoteRequest {
+                    symbol: unknown,
+                    chain: None,
+                }],
+            )
+            .expect("a round");
+        assert!(
+            refused.outcome.rejected.contains("NOPENOPEUSDT.P_OI"),
+            "{refused:?}"
+        );
+        let found = venue.search().search_tickers("btc_oi").expect("search");
+        let names: Vec<_> = found.hits.iter().map(|hit| hit.symbol.as_str()).collect();
+        println!("  search: {names:?}");
+        assert!(names.contains(&"BTCUSDT.P_OI"));
+        // As the picker ranks them, for each way of typing it.
+        for query in ["btc_oi", "btcusdt.p_oi", "BTCUSDT.P_OI"] {
+            let ranked = search(venue.search(), query).expect(query);
+            assert_eq!(ranked[0].symbol, "BTCUSDT.P_OI", "{source:?} {query}");
+        }
+    }
 }

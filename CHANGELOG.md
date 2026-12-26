@@ -4,6 +4,36 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.60 (2026-12-24)
+
+### New
+
+- Live trading on Bitget spot (experimental): limit and market orders, changes and cancels, with your own Bitget API key. Needs a Unified Trading Account. Bitget Demo lets you try it with simulated money.
+- dxFeed is now a market of its own: turn it on in Settings, under Market Data, and find its symbols in the search, or type DXFEED: before one.
+- Open interest of Binance and Bybit perpetuals can be charted and read by Pine scripts: add _OI to the symbol, as in BINANCE:BTCUSDT.P_OI.
+- Saving a Pine script updates the open charts that use it, keeping their settings.
+- Options of US stocks and ETFs can be charted from Interactive Brokers, from the symbol picker's Options tab.
+- Right-clicking a text field now opens a menu with Cut, Copy, Paste and Select All.
+
+### Fixed
+
+- Pine scripts that call request.security in a loop now get each symbol and timeframe’s own values instead of the first one’s.
+- Pine scripts no longer stop on MetaTrader 5 charts with an incorrect time zone error.
+- Interactive Brokers charts no longer stop updating when your account has no real-time market data.
+- Indicators that shift lines forward with `offset`, such as an Ichimoku cloud, are now drawn past the latest candle.
+- Bitstamp and MEXC charts and scripts no longer sometimes load only part of their history.
+- In Pine scripts, a stock’s daily and weekly bars are now timed at the market’s open and close instead of midnight, as on TradingView. An intraday chart also no longer sees a stock’s new day before the market has opened.
+- The market picker in Pine Studio and in script alerts now shows prices instead of staying on “Loading price…”.
+- Pine scripts that set show_last on a line or a fill now draw only the last bars they ask for, instead of the whole history.
+- Pine scripts that set editable = false on a plot, level, shape, fill or colour now keep it out of the Style settings.
+- Pine markers, arrows, background colours and bar colours that use both offset and show_last now appear on the same bars as on TradingView.
+
+### Fixed in release candidates
+
+- A drawing or a measurement is no longer lost when the pointer crosses or places a point on what lies over the chart: the indicator legend, compared markets, the price axis's plus button, event markers, or alert and order lines.
+- Editing a Pine editor theme no longer deletes a theme that iCloud Sync brought from another Mac at the same moment.
+- Pine: while the chart's last bar is still forming, request.security() reads other OANDA markets instead of giving na, and no longer gets cut-off or empty history from MEXC, BingX perpetuals, Binance or DEX Screener.
+
 ## 0.6.0-rc.59 (2026-12-24)
 
 ### New

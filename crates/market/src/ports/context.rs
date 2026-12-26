@@ -5,6 +5,7 @@ use super::cache::CacheStore;
 use super::clock::Clock;
 use super::credentials::Credentials;
 use super::diagnostics::Diagnostics;
+use super::dxlink::DxLink;
 use super::gateway::Gateway;
 use super::http::Http;
 use super::ledger::RequestLedger;
@@ -39,4 +40,6 @@ pub struct MarketContext {
     pub series: Arc<dyn SeriesLibrary>,
     /// The user's MetaTrader 5 terminal.
     pub terminal: Arc<dyn Terminal>,
+    /// dxFeed, as the user set it up.
+    pub dxlink: Arc<dyn DxLink>,
 }

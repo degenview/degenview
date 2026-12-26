@@ -200,8 +200,8 @@ impl IntervalJump {
             && let Some(position) = position
         {
             if !area.response.rect.contains(position) {
-                // A click anywhere else puts the box away.
-                if pressed {
+                // A click anywhere else puts the box away, but one on the field's own menu.
+                if pressed && !crate::ui::kit::focus::any_menu_open(ctx) {
                     outcome = Some(Outcome::Close);
                 }
             } else if held && !ctx.memory(|memory| memory.has_focus(field_id)) {

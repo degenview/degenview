@@ -1,6 +1,278 @@
 {
   "versions": [
     {
+      "version": "0.6.0-rc.60",
+      "date": "2026-12-24",
+      "changes": [
+        {
+          "kind": "fixed",
+          "rank": 8,
+          "text": {
+            "en": "Pine scripts that call request.security in a loop now get each symbol and timeframe’s own values instead of the first one’s.",
+            "de": "Pine-Skripte, die request.security in einer Schleife aufrufen, erhalten nun für jedes Symbol und jeden Zeitrahmen dessen eigene Werte statt die des ersten.",
+            "es": "Los scripts de Pine que llaman a request.security dentro de un bucle ahora obtienen los valores propios de cada símbolo y temporalidad, en lugar de los del primero.",
+            "hi": "लूप में request.security कॉल करने वाली Pine स्क्रिप्ट को अब पहले वाले के बजाय हर सिंबल और टाइमफ़्रेम के अपने मान मिलते हैं।",
+            "pl": "Skrypty Pine wywołujące request.security w pętli otrzymują teraz własne wartości każdego symbolu i interwału zamiast wartości pierwszego.",
+            "ru": "Скрипты Pine, вызывающие request.security в цикле, теперь получают собственные значения каждого символа и таймфрейма, а не значения первого.",
+            "zh": "在循环中调用 request.security 的 Pine 脚本，现在会得到每个品种和周期各自的值，而不是第一个的值。",
+            "zh-Hant": "在迴圈中呼叫 request.security 的 Pine 腳本，現在會取得每個商品和週期各自的值，而不是第一個的值。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "Live trading on Bitget spot (experimental): limit and market orders, changes and cancels, with your own Bitget API key. Needs a Unified Trading Account. Bitget Demo lets you try it with simulated money.",
+            "de": "Live-Handel auf Bitget Spot (experimentell): Limit- und Market-Orders, Änderungen und Stornierungen mit deinem eigenen Bitget-API-Schlüssel. Erfordert einen Unified Trading Account. Mit Bitget Demo lässt er sich mit Spielgeld ausprobieren.",
+            "es": "Operaciones reales en Bitget spot (experimental): órdenes limitadas y de mercado, cambios y cancelaciones, con tu propia clave de API de Bitget. Requiere una Unified Trading Account. Con Bitget Demo puedes probarlo con dinero simulado.",
+            "hi": "Bitget स्पॉट पर लाइव ट्रेडिंग (प्रायोगिक): आपकी अपनी Bitget API कुंजी से लिमिट और मार्केट ऑर्डर, बदलाव और रद्द करना। Unified Trading Account ज़रूरी है। Bitget Demo से इसे नकली पैसे के साथ आज़माया जा सकता है।",
+            "pl": "Handel na żywo na Bitget spot (eksperymentalnie): zlecenia z limitem i rynkowe, zmiany i anulowanie, z własnym kluczem API Bitget. Wymaga Unified Trading Account. Bitget Demo pozwala wypróbować go na wirtualnych pieniądzach.",
+            "ru": "Реальная торговля на споте Bitget (экспериментально): лимитные и рыночные ордера, изменение и отмена с вашим API-ключом Bitget. Нужен Unified Trading Account. Bitget Demo позволяет опробовать это на виртуальные деньги.",
+            "zh": "支持在 Bitget 现货上实盘交易（实验性）：使用你自己的 Bitget API 密钥下限价单和市价单、改单和撤单。需要统一交易账户。可用 Bitget Demo 以模拟资金试用。",
+            "zh-Hant": "支援在 Bitget 現貨上實盤交易（實驗性）：使用你自己的 Bitget API 金鑰下限價單和市價單、改單和取消訂單。需要統一交易帳戶。可用 Bitget Demo 以模擬資金試用。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "dxFeed is now a market of its own: turn it on in Settings, under Market Data, and find its symbols in the search, or type DXFEED: before one.",
+            "de": "dxFeed ist jetzt ein eigener Markt: in den Einstellungen unter Marktdaten einschalten, dann erscheinen die Symbole in der Suche, auch mit DXFEED: davor.",
+            "es": "dxFeed ya es un mercado propio: actívalo en Ajustes, en Datos de mercado, y encuentra sus símbolos en la búsqueda o escribe DXFEED: delante.",
+            "hi": "dxFeed अब अपना अलग बाज़ार है: सेटिंग्स में मार्केट डेटा के अंतर्गत इसे चालू करें, फिर खोज में इसके प्रतीक पाएँ या पहले DXFEED: लिखें।",
+            "pl": "dxFeed to teraz osobny rynek: włącz go w Ustawieniach w sekcji Dane rynkowe i znajdź jego symbole w wyszukiwarce albo wpisz przed nimi DXFEED:.",
+            "ru": "dxFeed теперь отдельный рынок: включите его в настройках в разделе «Рыночные данные» и находите символы в поиске или пишите перед ними DXFEED:.",
+            "zh": "dxFeed 现在是独立的市场：在设置的“市场数据”中开启后，即可在搜索中找到其代码，也可在代码前输入 DXFEED:。",
+            "zh-Hant": "dxFeed 現在是獨立的市場：在設定的「市場資料」中開啟後，即可在搜尋中找到其代號，也可在代號前輸入 DXFEED:。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 7,
+          "text": {
+            "en": "Pine scripts no longer stop on MetaTrader 5 charts with an incorrect time zone error.",
+            "de": "Pine-Skripte brechen auf MetaTrader-5-Charts nicht mehr mit einem Zeitzonenfehler ab.",
+            "es": "Los scripts Pine ya no se detienen en los gráficos de MetaTrader 5 con un error de zona horaria.",
+            "hi": "MetaTrader 5 चार्ट पर Pine स्क्रिप्ट अब गलत टाइम ज़ोन त्रुटि से नहीं रुकतीं।",
+            "pl": "Skrypty Pine nie zatrzymują się już na wykresach MetaTrader 5 z błędem strefy czasowej.",
+            "ru": "Скрипты Pine больше не останавливаются на графиках MetaTrader 5 с ошибкой часового пояса.",
+            "zh": "Pine 脚本在 MetaTrader 5 图表上不再因时区错误而停止运行。",
+            "zh-Hant": "Pine 腳本在 MetaTrader 5 圖表上不再因時區錯誤而停止執行。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "Open interest of Binance and Bybit perpetuals can be charted and read by Pine scripts: add _OI to the symbol, as in BINANCE:BTCUSDT.P_OI.",
+            "de": "Das Open Interest von Perpetuals auf Binance und Bybit lässt sich im Chart anzeigen und in Pine-Skripten lesen: _OI an das Symbol anhängen, etwa BINANCE:BTCUSDT.P_OI.",
+            "es": "El interés abierto de los perpetuos de Binance y Bybit se puede ver en el gráfico y leer desde scripts Pine: añade _OI al símbolo, como en BINANCE:BTCUSDT.P_OI.",
+            "hi": "Binance और Bybit के परपेचुअल का ओपन इंटरेस्ट अब चार्ट पर दिखाया जा सकता है और Pine स्क्रिप्ट में पढ़ा जा सकता है: सिंबल के अंत में _OI जोड़ें, जैसे BINANCE:BTCUSDT.P_OI.",
+            "pl": "Open interest kontraktów perpetual z Binance i Bybit można wyświetlać na wykresie i odczytywać w skryptach Pine: dodaj _OI do symbolu, np. BINANCE:BTCUSDT.P_OI.",
+            "ru": "Открытый интерес бессрочных контрактов Binance и Bybit можно смотреть на графике и читать в скриптах Pine: добавьте _OI к символу, например BINANCE:BTCUSDT.P_OI.",
+            "zh-Hant": "現在可以在圖表上查看 Binance 和 Bybit 永續合約的未平倉量，並在 Pine 指令碼中讀取：在代碼後加上 _OI，例如 BINANCE:BTCUSDT.P_OI。",
+            "zh": "现在可以在图表上查看 Binance 和 Bybit 永续合约的未平仓量，并在 Pine 脚本中读取：在代码后加上 _OI，例如 BINANCE:BTCUSDT.P_OI。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "Saving a Pine script updates the open charts that use it, keeping their settings.",
+            "de": "Beim Speichern eines Pine-Skripts werden die offenen Charts, die es verwenden, aktualisiert; ihre Einstellungen bleiben erhalten.",
+            "es": "Al guardar un script Pine se actualizan los gráficos abiertos que lo usan, sin perder sus ajustes.",
+            "hi": "Pine स्क्रिप्ट सहेजने पर उसका उपयोग करने वाले खुले चार्ट अपडेट हो जाते हैं और उनकी सेटिंग्स बनी रहती हैं।",
+            "pl": "Zapisanie skryptu Pine aktualizuje otwarte wykresy, które go używają, z zachowaniem ich ustawień.",
+            "ru": "При сохранении скрипта Pine открытые графики, где он используется, обновляются с сохранением их настроек.",
+            "zh": "保存 Pine 脚本后，使用它的已打开图表会随之更新，并保留图表上的设置。",
+            "zh-Hant": "儲存 Pine 指令碼後，使用它的已開啟圖表會隨之更新，並保留圖表上的設定。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Options of US stocks and ETFs can be charted from Interactive Brokers, from the symbol picker's Options tab.",
+            "de": "Optionen auf US-Aktien und ETFs lassen sich mit Interactive Brokers im Chart anzeigen, über den Reiter „Optionen“ der Symbolauswahl.",
+            "es": "Las opciones sobre acciones y ETF de EE. UU. se pueden ver en el gráfico con Interactive Brokers, desde la pestaña Opciones del selector de símbolos.",
+            "hi": "अमेरिकी शेयरों और ETF के ऑप्शन अब Interactive Brokers से चार्ट किए जा सकते हैं, सिंबल चुनने वाली विंडो के ऑप्शन टैब से।",
+            "pl": "Opcje na amerykańskie akcje i fundusze ETF można wyświetlać na wykresie z Interactive Brokers, z karty Opcje w wyborze symboli.",
+            "ru": "Опционы на американские акции и ETF можно открывать на графике из Interactive Brokers на вкладке «Опционы» в выборе инструмента.",
+            "zh": "现在可以通过 Interactive Brokers 查看美股和 ETF 期权的图表，入口在代码选择器的“期权”标签页。",
+            "zh-Hant": "現在可以透過 Interactive Brokers 查看美股與 ETF 選擇權的圖表，入口在代碼選擇器的「選擇權」分頁。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 6,
+          "text": {
+            "en": "Interactive Brokers charts no longer stop updating when your account has no real-time market data.",
+            "de": "Charts von Interactive Brokers bleiben nicht mehr stehen, wenn dein Konto keine Echtzeit-Marktdaten hat.",
+            "es": "Los gráficos de Interactive Brokers ya no dejan de actualizarse cuando tu cuenta no tiene datos de mercado en tiempo real.",
+            "hi": "आपके खाते में रीयल-टाइम मार्केट डेटा न होने पर भी Interactive Brokers के चार्ट अब अपडेट होना बंद नहीं करते।",
+            "pl": "Wykresy Interactive Brokers nie przestają się już aktualizować, gdy konto nie ma danych rynkowych w czasie rzeczywistym.",
+            "ru": "Графики Interactive Brokers больше не перестают обновляться, если у вашего счёта нет рыночных данных в реальном времени.",
+            "zh": "当账户没有实时行情时，Interactive Brokers 的图表不再停止更新。",
+            "zh-Hant": "當帳戶沒有即時行情時，Interactive Brokers 的圖表不再停止更新。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 6,
+          "text": {
+            "en": "Indicators that shift lines forward with `offset`, such as an Ichimoku cloud, are now drawn past the latest candle.",
+            "de": "Indikatoren, die Linien mit `offset` nach vorn verschieben, etwa eine Ichimoku-Wolke, werden jetzt über die letzte Kerze hinaus gezeichnet.",
+            "es": "Los indicadores que desplazan líneas hacia delante con `offset`, como la nube de Ichimoku, ahora se dibujan más allá de la última vela.",
+            "hi": "`offset` से रेखाओं को आगे खिसकाने वाले इंडिकेटर, जैसे इचिमोकू क्लाउड, अब आख़िरी कैंडल के आगे भी बनते हैं।",
+            "pl": "Wskaźniki przesuwające linie do przodu za pomocą `offset`, np. chmura Ichimoku, są teraz rysowane także za ostatnią świecą.",
+            "ru": "Индикаторы, сдвигающие линии вперёд через `offset`, например облако Ишимоку, теперь рисуются и за последней свечой.",
+            "zh": "用 `offset` 将线条向前移动的指标（如一目均衡图云层）现在会绘制到最新 K 线之后。",
+            "zh-Hant": "以 `offset` 將線條向前移動的指標（如一目均衡表雲層）現在會繪製到最新 K 線之後。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "Bitstamp and MEXC charts and scripts no longer sometimes load only part of their history.",
+            "de": "Charts und Skripte von Bitstamp und MEXC laden nicht mehr gelegentlich nur einen Teil ihrer Historie.",
+            "es": "Los gráficos y scripts de Bitstamp y MEXC ya no cargan a veces solo una parte de su historial.",
+            "ru": "Графики и скрипты Bitstamp и MEXC больше не загружают иногда лишь часть своей истории.",
+            "zh": "Bitstamp 和 MEXC 的图表和脚本不再偶尔只加载部分历史数据。",
+            "hi": "Bitstamp और MEXC के चार्ट और स्क्रिप्ट अब कभी-कभी अपने इतिहास का केवल एक हिस्सा लोड नहीं करते।",
+            "pl": "Wykresy i skrypty Bitstamp oraz MEXC nie wczytują już czasami tylko części historii.",
+            "zh-Hant": "Bitstamp 和 MEXC 的圖表與指令稿不再偶爾只載入部分歷史資料。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 5,
+          "text": {
+            "en": "A drawing or a measurement is no longer lost when the pointer crosses or places a point on what lies over the chart: the indicator legend, compared markets, the price axis's plus button, event markers, or alert and order lines.",
+            "de": "Eine Zeichnung oder Messung geht nicht mehr verloren, wenn der Mauszeiger etwas über dem Chart überquert oder darauf einen Punkt setzt: die Indikatorlegende, verglichene Märkte, die Plus-Schaltfläche an der Preisachse, Ereignismarkierungen oder Alarm- und Orderlinien.",
+            "es": "Un dibujo o una medición ya no se pierden cuando el puntero pasa o coloca un punto sobre lo que hay encima del gráfico: la leyenda de indicadores, los mercados comparados, el botón más del eje de precios, los marcadores de eventos o las líneas de alertas y órdenes.",
+            "hi": "चार्ट के ऊपर मौजूद चीज़ों पर से गुज़रने या वहाँ बिंदु रखने पर ड्रॉइंग या माप अब गायब नहीं होते: इंडिकेटर लेजेंड, तुलना किए गए मार्केट, मूल्य अक्ष का प्लस बटन, इवेंट मार्कर या अलर्ट और ऑर्डर रेखाएँ।",
+            "pl": "Rysunek lub pomiar nie znika już, gdy wskaźnik myszy przechodzi nad tym, co leży na wykresie, lub stawia tam punkt: legendą wskaźników, porównywanymi rynkami, przyciskiem plus na osi cen, znacznikami zdarzeń albo liniami alertów i zleceń.",
+            "ru": "Рисунок или измерение больше не пропадают, когда указатель проходит над элементами поверх графика или ставит на них точку: над легендой индикаторов, сравниваемыми рынками, кнопкой «плюс» на шкале цен, метками событий или линиями оповещений и заявок.",
+            "zh": "指针经过图表上层元素或在其上放置点位时，绘图或测量不再丢失：指标图例、对比市场、价格轴上的加号按钮、事件标记以及提醒线和订单线。",
+            "zh-Hant": "指標經過圖表上層元素或在其上放置點位時，繪圖或測量不再遺失：指標圖例、比較市場、價格軸上的加號按鈕、事件標記以及提醒線和訂單線。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 5,
+          "text": {
+            "en": "Editing a Pine editor theme no longer deletes a theme that iCloud Sync brought from another Mac at the same moment.",
+            "de": "Beim Bearbeiten eines Themes des Pine-Editors wird kein Theme mehr gelöscht, das die iCloud-Synchronisation im selben Moment von einem anderen Mac gebracht hat.",
+            "es": "Editar un tema del editor de Pine ya no elimina un tema que la sincronización con iCloud trae de otro Mac en ese mismo momento.",
+            "hi": "Pine एडिटर की थीम बदलने पर अब वह थीम नहीं हटती जिसे iCloud सिंक उसी समय किसी दूसरे Mac से लाया हो।",
+            "pl": "Edycja motywu edytora Pine nie usuwa już motywu, który synchronizacja iCloud w tej samej chwili przeniosła z innego Maca.",
+            "ru": "Изменение темы редактора Pine больше не удаляет тему, которую синхронизация iCloud в тот же момент перенесла с другого Mac.",
+            "zh": "编辑 Pine 编辑器主题时，不再删除 iCloud 同步同时从另一台 Mac 带来的主题。",
+            "zh-Hant": "編輯 Pine 編輯器主題時，不再刪除 iCloud 同步同時從另一台 Mac 帶來的主題。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "In Pine scripts, a stock’s daily and weekly bars are now timed at the market’s open and close instead of midnight, as on TradingView. An intraday chart also no longer sees a stock’s new day before the market has opened.",
+            "de": "In Pine-Skripten tragen Tages- und Wochenkerzen von Aktien jetzt die Zeiten von Börseneröffnung und Börsenschluss statt Mitternacht, wie bei TradingView. Außerdem sieht ein Intraday-Chart den neuen Handelstag einer Aktie nicht mehr vor Börseneröffnung.",
+            "es": "En los scripts de Pine, las velas diarias y semanales de una acción ahora llevan la hora de apertura y cierre del mercado en lugar de la medianoche, como en TradingView. Además, un gráfico intradía ya no ve el nuevo día de una acción antes de que abra el mercado.",
+            "hi": "Pine स्क्रिप्ट में अब किसी स्टॉक की दैनिक और साप्ताहिक बार का समय आधी रात के बजाय बाज़ार के खुलने और बंद होने का होता है, जैसा TradingView पर होता है। साथ ही, इंट्राडे चार्ट अब बाज़ार खुलने से पहले किसी स्टॉक का नया दिन नहीं देखता।",
+            "pl": "W skryptach Pine dzienne i tygodniowe świece akcji mają teraz godziny otwarcia i zamknięcia rynku zamiast północy, tak jak w TradingView. Ponadto wykres śróddzienny nie widzi już nowego dnia akcji przed otwarciem rynku.",
+            "ru": "В скриптах Pine время дневных и недельных баров акций теперь соответствует открытию и закрытию рынка, а не полуночи, как в TradingView. Кроме того, внутридневной график больше не видит новый день акции до открытия рынка.",
+            "zh": "在 Pine 脚本中，股票的日线和周线现在以市场开盘和收盘时间计时，而不是午夜，与 TradingView 一致。此外，日内图表不会再在开盘前看到股票新一天的数据。",
+            "zh-Hant": "在 Pine 腳本中，股票的日線和週線現在以市場開盤和收盤時間計時，而不是午夜，與 TradingView 一致。此外，日內圖表不會再在開盤前看到股票新一天的資料。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 4,
+          "text": {
+            "en": "Pine: while the chart's last bar is still forming, request.security() reads other OANDA markets instead of giving na, and no longer gets cut-off or empty history from MEXC, BingX perpetuals, Binance or DEX Screener.",
+            "de": "Pine: Während sich der letzte Balken des Charts noch bildet, liest request.security() andere OANDA-Märkte, statt na zu liefern, und erhält von MEXC, BingX-Perpetuals, Binance und DEX Screener keine abgeschnittene oder leere Historie mehr.",
+            "es": "Pine: mientras se forma la última barra del gráfico, request.security() lee otros mercados de OANDA en lugar de devolver na, y ya no recibe un historial recortado o vacío de MEXC, los perpetuos de BingX, Binance o DEX Screener.",
+            "hi": "Pine: चार्ट का आखिरी बार बनते समय request.security() अब na देने के बजाय OANDA के दूसरे बाज़ार पढ़ता है, और MEXC, BingX पर्पेचुअल, Binance या DEX Screener से कटा हुआ या खाली इतिहास नहीं पाता।",
+            "pl": "Pine: gdy ostatni słupek wykresu wciąż się tworzy, request.security() odczytuje inne rynki OANDA zamiast zwracać na i nie dostaje już uciętej ani pustej historii z MEXC, kontraktów perpetual BingX, Binance ani DEX Screener.",
+            "ru": "Pine: пока последний бар графика ещё формируется, request.security() читает другие рынки OANDA, а не возвращает na, и больше не получает обрезанную или пустую историю от MEXC, бессрочных контрактов BingX, Binance и DEX Screener.",
+            "zh": "Pine：图表最后一根 K 线尚未收盘时，request.security() 现在能读取其他 OANDA 市场而不再返回 na，并且不会再从 MEXC、BingX 永续合约、Binance 或 DEX Screener 拿到被截断或空白的历史数据。",
+            "zh-Hant": "Pine：圖表最後一根 K 線尚未收盤時，request.security() 現在能讀取其他 OANDA 市場而不再傳回 na，也不會再從 MEXC、BingX 永續合約、Binance 或 DEX Screener 取得被截斷或空白的歷史資料。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "The market picker in Pine Studio and in script alerts now shows prices instead of staying on “Loading price…”.",
+            "de": "Die Marktauswahl in Pine Studio und bei Skript-Alarmen zeigt jetzt Kurse, statt bei „Kurs wird geladen…“ stehen zu bleiben.",
+            "es": "El selector de mercado de Pine Studio y de las alertas de scripts ahora muestra precios en lugar de quedarse en «Cargando precio…».",
+            "hi": "Pine Studio और स्क्रिप्ट अलर्ट का मार्केट पिकर अब “कीमत लोड हो रही है…” पर अटके रहने के बजाय कीमतें दिखाता है।",
+            "pl": "Wybór rynku w Pine Studio i w alertach skryptów pokazuje teraz ceny, zamiast zatrzymywać się na „Ładowanie ceny…”.",
+            "ru": "Выбор рынка в Pine Studio и в оповещениях скриптов теперь показывает цены, а не застревает на «Загрузка цены…».",
+            "zh": "Pine Studio 和脚本提醒中的市场选择器现在会显示价格，不再停留在“正在加载价格…”。",
+            "zh-Hant": "Pine Studio 和腳本提醒中的市場選擇器現在會顯示價格，不再停留在「正在載入價格…」。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 4,
+          "text": {
+            "en": "Right-clicking a text field now opens a menu with Cut, Copy, Paste and Select All.",
+            "de": "Ein Rechtsklick auf ein Textfeld öffnet jetzt ein Menü mit „Ausschneiden“, „Kopieren“, „Einfügen“ und „Alles auswählen“.",
+            "es": "Al hacer clic derecho en un campo de texto ahora se abre un menú con Cortar, Copiar, Pegar y Seleccionar todo.",
+            "hi": "किसी टेक्स्ट फ़ील्ड पर राइट-क्लिक करने से अब कट, कॉपी, पेस्ट और सभी चुनें वाला मेनू खुलता है।",
+            "pl": "Kliknięcie pola tekstowego prawym przyciskiem otwiera teraz menu z pozycjami „Wytnij”, „Kopiuj”, „Wklej” i „Wybierz wszystko”.",
+            "ru": "Щелчок правой кнопкой по текстовому полю теперь открывает меню с пунктами «Вырезать», «Копировать», «Вставить» и «Выбрать всё».",
+            "zh": "右键点击文本框现在会打开包含“剪切”“复制”“粘贴”和“全选”的菜单。",
+            "zh-Hant": "在文字欄位上按右鍵，現在會開啟包含「剪下」「複製」「貼上」和「全選」的選單。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Pine scripts that set show_last on a line or a fill now draw only the last bars they ask for, instead of the whole history.",
+            "de": "Pine-Skripte, die show_last für eine Linie oder eine Füllung setzen, zeichnen jetzt nur noch die verlangten letzten Kerzen statt des gesamten Verlaufs.",
+            "es": "Los scripts de Pine que usan show_last en una línea o un relleno ahora dibujan solo las últimas velas que piden, en lugar de todo el historial.",
+            "hi": "जो Pine स्क्रिप्ट किसी लाइन या फ़िल पर show_last लगाती हैं, वे अब पूरे इतिहास के बजाय सिर्फ़ माँगी गई आख़िरी कैंडल ही बनाती हैं।",
+            "pl": "Skrypty Pine z show_last na linii lub wypełnieniu rysują teraz tylko tyle ostatnich świec, ile żądają, zamiast całej historii.",
+            "ru": "Скрипты Pine с show_last у линии или заливки теперь рисуют только заданное число последних свечей, а не всю историю.",
+            "zh": "在线条或填充上设置了 show_last 的 Pine 脚本现在只绘制指定的最近几根 K 线，而不是全部历史。",
+            "zh-Hant": "在線條或填滿上設定了 show_last 的 Pine 腳本現在只繪製指定的最近幾根 K 線，而不是全部歷史。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "Pine scripts that set editable = false on a plot, level, shape, fill or colour now keep it out of the Style settings.",
+            "de": "Pine-Skripte, die bei Plot, Linie, Symbol, Füllung oder Farbe editable = false setzen, halten diese jetzt aus den Stil-Einstellungen heraus.",
+            "es": "Los scripts de Pine que ponen editable = false en un plot, nivel, forma, relleno o color ahora lo dejan fuera de los ajustes de Estilo.",
+            "hi": "जो Pine स्क्रिप्ट किसी प्लॉट, लेवल, आकार, भराव या रंग पर editable = false लगाती हैं, वे अब उसे स्टाइल सेटिंग्स से बाहर रखती हैं।",
+            "pl": "Skrypty Pine, które ustawiają editable = false dla wykresu, poziomu, kształtu, wypełnienia lub koloru, teraz nie pokazują go w ustawieniach stylu.",
+            "ru": "Скрипты Pine с editable = false у графика, уровня, фигуры, заливки или цвета теперь не показывают их в настройках стиля.",
+            "zh": "Pine 脚本对绘图、水平线、图形、填充或颜色设置 editable = false 时，它们现在不会出现在样式设置中。",
+            "zh-Hant": "Pine 指令碼對繪圖、水平線、圖形、填充或顏色設定 editable = false 時，它們現在不會出現在樣式設定中。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "Pine markers, arrows, background colours and bar colours that use both offset and show_last now appear on the same bars as on TradingView.",
+            "de": "Pine-Markierungen, -Pfeile, -Hintergrundfarben und -Kerzenfarben mit offset und show_last erscheinen jetzt auf denselben Kerzen wie bei TradingView.",
+            "es": "Las marcas, flechas, colores de fondo y colores de velas de Pine que usan offset y show_last ahora aparecen en las mismas velas que en TradingView.",
+            "hi": "offset और show_last दोनों वाले Pine मार्कर, ऐरो, बैकग्राउंड रंग और कैंडल रंग अब उन्हीं कैंडल पर दिखते हैं जिन पर TradingView में दिखते हैं।",
+            "pl": "Znaczniki, strzałki, kolory tła i kolory świec Pine z offset i show_last pojawiają się teraz na tych samych świecach co w TradingView.",
+            "ru": "Метки, стрелки, цвета фона и цвета свечей Pine с offset и show_last теперь отображаются на тех же свечах, что и в TradingView.",
+            "zh": "同时使用 offset 和 show_last 的 Pine 标记、箭头、背景色和 K 线颜色，现在显示在与 TradingView 相同的 K 线上。",
+            "zh-Hant": "同時使用 offset 和 show_last 的 Pine 標記、箭頭、背景色和 K 線顏色，現在顯示在與 TradingView 相同的 K 線上。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0-rc.59",
       "date": "2026-12-24",
       "changes": [

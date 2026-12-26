@@ -1120,7 +1120,8 @@ impl PaperTradingEngine {
         request: &PaperOrderRequest,
         account: &PaperAccount,
     ) -> Result<(), PaperTradingError> {
-        if !request.instrument.source.has_tradable_price() {
+        let instrument = &request.instrument;
+        if !instrument.source.has_tradable_price_of(&instrument.symbol) {
             return Err(PaperTradingError::UnsupportedSymbol);
         }
         account.check_currency(&request.instrument)?;

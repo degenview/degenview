@@ -52,7 +52,7 @@ pub enum DataCommand {
 
 impl Confirm for DataCommand {
     fn gate(&self) -> Gate {
-        // Changes, but seen and undone in Settings ▸ Data Sources.
+        // Changes, but seen and undone in Settings ▸ Custom Sources.
         Gate::AskRemote(match self {
             Self::Register { .. } => tools::REGISTER_DATA_SYMBOL,
             Self::Add { .. } => tools::ADD_DATA_OBSERVATIONS,
@@ -144,7 +144,7 @@ pub fn refusal(error: &ApiError) -> McpError {
         404 => McpError::NotFound(message),
         // The source's own switch, apart from the client's permission.
         403 => McpError::PermissionDenied(format!(
-            "{message} (the user can allow it in Settings > Data Sources)"
+            "{message} (the user can allow it in Settings > Custom Sources)"
         )),
         409 => McpError::Conflict(message),
         503 => McpError::AppUnavailable(message),

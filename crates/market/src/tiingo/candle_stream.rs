@@ -43,6 +43,7 @@ pub(super) fn session(token: &str, symbols: &[VenueSymbol]) -> Session {
         host: "api.tiingo.com".to_owned(),
         port: 443,
         subscribe: vec![wire::subscription(token, &ids)],
+        after: None,
         max_data_silence: MAX_SILENCE,
         keepalive: Keepalive::Frame,
     }

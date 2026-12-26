@@ -1,5 +1,5 @@
 //! The background fill of the candles kept for good (`degenview_market::ports::archive`): while the
-//! app runs and the person has switched it on (Settings ▸ Tiingo, off until then), the history of Tiingo's main pairs is downloaded one window at a time
+//! app runs and the person has switched it on (Settings ▸ Market Data ▸ Tiingo, off until then), the history of Tiingo's main pairs is downloaded one window at a time
 //! (`Tiingo::fill_history`) back to January 2020. The venue keeps the step inside the free plan (it
 //! leaves a share of the hour's requests to what a person opens and stops for the month once the
 //! month's share of the bytes is spent); this thread only paces the steps, at most one every
@@ -10,6 +10,7 @@
 use crate::service::wiring;
 use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market::tiingo::Filled;
+use degenview_market_core::DataSource;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
@@ -54,7 +55,11 @@ pub fn delete_history_in_background(done: impl FnOnce(Result<(), DeleteError>) +
 fn delete_history() -> Result<(), DeleteError> {
     let archive = wiring::archive::shared();
     delete_then_compact(
-        || archive.delete_candles().map_err(|error| error.to_string()),
+        || {
+            archive
+                .delete_candles(DataSource::Tiingo)
+                .map_err(|error| error.to_string())
+        },
         || wiring::venues().tiingo.history_deleted(),
         || archive.compact().map_err(|error| error.to_string()),
     )

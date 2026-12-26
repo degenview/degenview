@@ -1,5 +1,5 @@
 //! Tiingo's forex API: currency pairs, metals and index CFDs, on the free plan (an API token,
-//! Settings ▸ Tiingo). The plan allows 50 requests an hour, 1,000 a day and 1 GB a month, so
+//! Settings ▸ Market Data ▸ Tiingo). The plan allows 50 requests an hour, 1,000 a day and 1 GB a month, so
 //! nothing is drawn straight from a request: every pair's half hours are kept for good in the
 //! archive (`ports::archive`), and charts of any length are folded from there on the forex trading
 //! day (`Grid::Forex`). How the archive is filled and kept current is `history`; the socket's
@@ -70,7 +70,7 @@ impl Tiingo {
         }
     }
 
-    /// Settings ▸ Tiingo ▸ Test Connection: the top of the book of EUR/USD, asked for with the
+    /// Settings ▸ Market Data ▸ Tiingo ▸ Test Connection: the top of the book of EUR/USD, asked for with the
     /// saved token (a key is saved as it is typed), within the plan's budget.
     pub fn test_connection(&self) -> Result<(), ProviderError> {
         self.history.test_connection(&self.token()?)

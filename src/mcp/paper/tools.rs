@@ -202,7 +202,7 @@ fn order_request(
     use OrderTypeArg as T;
     let source = params.source.data_source();
     // A limit order is accepted without a price, and would wait for one that never comes.
-    if !source.has_tradable_price() {
+    if !source.has_tradable_price_of(&params.symbol) {
         return Err(invalid(
             "This market has no tradable price, so paper trading cannot trade it",
         ));
