@@ -6,7 +6,7 @@ use super::{PromptKind, WatchlistAction, WatchlistSidebarInput, WatchlistSidebar
 
 use crate::i18n::{tr, tr_c};
 use crate::model::watchlist::{
-    Watchlist, WatchlistColumn, WatchlistFlag, WatchlistSort, WatchlistSortKey,
+    ListStep, Watchlist, WatchlistColumn, WatchlistFlag, WatchlistSort, WatchlistSortKey,
     WatchlistSymbolDisplay,
 };
 use crate::ui::icons::{self, Icon};
@@ -38,7 +38,7 @@ pub(super) fn header(
         ),
     );
 
-    list_selector(ui, state, input, list, selector_rect);
+    list_selector(ui, state, input, list, actions, selector_rect);
     let enabled = !input.load_failed && list.is_some();
     let add = kit::hover_button(
         ui,
@@ -93,6 +93,7 @@ pub(super) fn list_selector(
     state: &mut WatchlistSidebarState,
     input: &WatchlistSidebarInput,
     list: Option<&Watchlist>,
+    actions: &mut Vec<WatchlistAction>,
     rect: Rect,
 ) {
     const PAD: f32 = 6.0;
@@ -169,6 +170,9 @@ pub(super) fn list_selector(
             tr!("Create New Watchlist…"),
             tr!("Rename Watchlist…"),
             tr!("Make a Copy…"),
+            tr!("Move Up"),
+            tr!("Move Down"),
+            tr!("Sort Watchlists by Name"),
             tr!("Delete Watchlist…"),
         ]
         .map(|label| (label, None)),
@@ -227,6 +231,10 @@ pub(super) fn list_selector(
                 );
                 ui.close();
             }
+            if input.lists.len() > 1 {
+                kit::menu_separator(ui);
+                order_rows(ui, input.lists, list, actions);
+            }
             kit::menu_separator(ui);
             let deletable = !list.is_favorites;
             let delete = kit::menu_row(
@@ -245,6 +253,40 @@ pub(super) fn list_selector(
                 ui.close();
             }
         });
+}
+
+/// The rows that order the lists. Moving leaves the menu open: the lists above show where the list
+/// went, and the next click takes it further.
+fn order_rows(
+    ui: &mut egui::Ui,
+    lists: &[Watchlist],
+    list: &Watchlist,
+    actions: &mut Vec<WatchlistAction>,
+) {
+    let at_top = lists.first().is_some_and(|first| first.id == list.id);
+    let at_bottom = lists.last().is_some_and(|last| last.id == list.id);
+    for (icon, label, step, enabled) in [
+        (Icon::ArrowUp, tr!("Move Up"), ListStep::Up, !at_top),
+        (
+            Icon::ArrowDown,
+            tr!("Move Down"),
+            ListStep::Down,
+            !at_bottom,
+        ),
+    ] {
+        if kit::menu_item(ui, icon, label, enabled, false) {
+            actions.push(WatchlistAction::MoveList { id: list.id, step });
+        }
+    }
+    if kit::menu_item(
+        ui,
+        Icon::ChevronUpDown,
+        tr!("Sort Watchlists by Name"),
+        true,
+        false,
+    ) {
+        actions.push(WatchlistAction::SortLists);
+    }
 }
 
 /// A row for one of the flags, with its swatch in the icon's place; `current` marks the chosen one.

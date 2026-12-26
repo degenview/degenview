@@ -16137,6 +16137,10 @@ msgstr "Произошёл сбой синхронизации"
 msgid "Sort By"
 msgstr "Сортировка"
 
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Sort Watchlists by Name"
+msgstr "Сортировать списки по названию"
+
 #: src/ui/settings/window.rs
 msgid "Sound"
 msgstr "Звуковой сигнал"

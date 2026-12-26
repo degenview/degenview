@@ -17899,6 +17899,10 @@ msgstr "Coś poszło nie tak podczas synchronizacji"
 msgid "Sort By"
 msgstr "Sortuj według"
 
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Sort Watchlists by Name"
+msgstr "Sortuj listy obserwowanych według nazwy"
+
 #: src/ui/settings/window.rs
 msgid "Sound"
 msgstr "Dźwięk"

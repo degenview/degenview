@@ -45,6 +45,13 @@ pub const MAX_NAME_CHARS: usize = 200;
 /// The most lists. Nothing syncs or draws well past this; it stops runaway imports.
 pub const MAX_LISTS: usize = 200;
 
+/// Which way a list moves among the others.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ListStep {
+    Up,
+    Down,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum WatchlistError {
     #[error("\"{0}\" is already in this watchlist")]

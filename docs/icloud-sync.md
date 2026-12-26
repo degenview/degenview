@@ -27,7 +27,7 @@ against SQLite, and every sync problem leaves the app fully usable.
 
 | Syncs | Record | Notes |
 | --- | --- | --- |
-| Watchlists | one per list; Favorites is one shared record | entries merge individually |
+| Watchlists | one per list; Favorites is one shared record | entries merge individually; the order of the lists stays each Mac's own |
 | Watchlist flags | one record, `watchlist.flags` | colour marks per market; follows the Watchlists switch and merges key by key |
 | Saved layouts | one per layout | without drawings, `last_opened`, `autosave` (per Mac) |
 | Drawings | one per drawing, keyed `layout.chart.drawing` | only inside saved layouts, never the tab session |

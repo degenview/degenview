@@ -339,6 +339,7 @@ struct SelectorRig {
     ctx: egui::Context,
     state: WatchlistSidebarState,
     lists: Vec<Watchlist>,
+    actions: Vec<WatchlistAction>,
     time: f64,
 }
 
@@ -350,6 +351,7 @@ impl SelectorRig {
             ctx: egui::Context::default(),
             state: WatchlistSidebarState::default(),
             lists,
+            actions: Vec::new(),
             time: 0.0,
         }
     }
@@ -378,9 +380,10 @@ impl SelectorRig {
             import_report: None,
         };
         let state = &mut self.state;
+        let actions = &mut self.actions;
         let mut output = self.ctx.run_ui(raw, |ui| {
             let list = state.shown_list(input.lists);
-            list_selector(ui, state, &input, list, Self::RECT);
+            list_selector(ui, state, &input, list, actions, Self::RECT);
         });
         output.textures_delta.clear();
     }
@@ -449,6 +452,57 @@ fn the_list_menu_asks_for_a_name_before_creating_a_list() {
     let create = rig.list_row(2) + egui::vec2(0.0, 9.0);
     rig.click(create);
     assert!(matches!(rig.state.prompt, Some(PromptKind::NewList)));
+}
+
+#[test]
+fn the_list_menu_moves_the_shown_list_and_stays_open_for_the_next_step() {
+    let mut rig = SelectorRig::new(lists());
+    let [first, second] = [rig.lists[0].id, rig.lists[1].id];
+    rig.state.select_list(first);
+    rig.open_menu();
+    // Under the two lists and a separator: create, rename, copy, a separator, then the order.
+    let [up, down, sort] = [3, 4, 5].map(|row| rig.list_row(2 + row) + egui::vec2(0.0, 18.0));
+    rig.click(up);
+    assert!(
+        rig.actions.is_empty(),
+        "the first list has no place above it"
+    );
+    rig.click(down);
+    assert!(matches!(
+        rig.actions[..],
+        [WatchlistAction::MoveList { id, step: ListStep::Down }] if id == first
+    ));
+    assert!(rig.open(), "the next click moves it further");
+
+    // The host has moved it: now it is the one below that is out of reach.
+    rig.actions.clear();
+    rig.lists.swap(0, 1);
+    rig.click(down);
+    assert!(rig.actions.is_empty());
+    rig.click(up);
+    assert!(matches!(
+        rig.actions[..],
+        [WatchlistAction::MoveList { id, step: ListStep::Up }] if id == first
+    ));
+    rig.actions.clear();
+    rig.click(sort);
+    assert!(matches!(rig.actions[..], [WatchlistAction::SortLists]));
+    assert_eq!(rig.lists[0].id, second);
+}
+
+#[test]
+fn a_single_list_has_no_rows_to_order_it() {
+    let mut rig = SelectorRig::new(lists().split_off(1));
+    rig.open_menu();
+    // Where the first of them would be with one list is the delete row, and nothing moves.
+    for row in 0..12 {
+        rig.click(rig.list_row(1) + egui::vec2(0.0, 18.0 + 24.0 * row as f32));
+        rig.state.prompt = None;
+        if !rig.open() {
+            rig.open_menu();
+        }
+    }
+    assert!(rig.actions.is_empty());
 }
 
 /// The whole sidebar for one frame, with `events`; returns what it asked for.

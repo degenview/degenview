@@ -901,3 +901,67 @@ fn a_preview_names_what_an_edit_takes_away_and_leaves_the_list_alone() {
     assert_eq!(edit.headers_deleted.len(), 1);
     assert_eq!(store.lists().iter().find(|l| l.id == id), Some(&list));
 }
+
+#[test]
+fn lists_move_one_place_at_a_time_and_keep_their_order_after_a_restart() {
+    let shared = SharedStore::new(std::sync::Mutex::new(
+        Store::open_in_memory().expect("store"),
+    ));
+    let mut store = WatchlistStore::new(shared.clone());
+    let names = |store: &WatchlistStore| -> Vec<String> {
+        store.lists().iter().map(|list| list.name.clone()).collect()
+    };
+    let layer = store.create_list("Layer 1", None).unwrap();
+    let memes = store.create_list("Memes", None).unwrap();
+    assert_eq!(names(&store), ["Favorites", "Layer 1", "Memes"]);
+
+    let edited = store.lists()[2].updated_at_ms;
+    assert_eq!(store.move_list(memes, ListStep::Up), Ok(true));
+    assert_eq!(names(&store), ["Favorites", "Memes", "Layer 1"]);
+    assert_eq!(store.lists()[1].updated_at_ms, edited, "a move is no edit");
+    // Favorites is a list like the others here, and an end is an end.
+    assert_eq!(store.move_list(memes, ListStep::Up), Ok(true));
+    assert_eq!(store.move_list(memes, ListStep::Up), Ok(false));
+    assert_eq!(store.move_list(layer, ListStep::Down), Ok(false));
+    assert_eq!(names(&store), ["Memes", "Favorites", "Layer 1"]);
+    assert_eq!(
+        store.move_list(EntryId::MAX, ListStep::Up),
+        Err(WatchlistError::NotFound)
+    );
+
+    let reopened = WatchlistStore::new(shared.clone());
+    assert_eq!(names(&reopened), ["Memes", "Favorites", "Layer 1"]);
+    store.reload();
+    assert_eq!(names(&store), ["Memes", "Favorites", "Layer 1"]);
+}
+
+#[test]
+fn sorting_the_lists_is_by_name_with_favorites_first() {
+    let shared = SharedStore::new(std::sync::Mutex::new(
+        Store::open_in_memory().expect("store"),
+    ));
+    let mut store = WatchlistStore::new(shared.clone());
+    for name in [
+        "memes 10",
+        "Alts",
+        "Memes 2",
+        "\u{42f}\u{434}\u{440}\u{43e}",
+    ] {
+        store.create_list(name, None).unwrap();
+    }
+    let favorites = store.favorites();
+    store.move_list(favorites, ListStep::Down).unwrap();
+    assert_eq!(store.sort_lists(), Ok(true));
+    let names: Vec<_> = store.lists().iter().map(|list| &*list.name).collect();
+    assert_eq!(
+        names,
+        [
+            "Favorites",
+            "Alts",
+            "Memes 2",
+            "memes 10",
+            "\u{42f}\u{434}\u{440}\u{43e}"
+        ]
+    );
+    assert_eq!(store.sort_lists(), Ok(false), "in order already");
+}

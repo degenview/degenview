@@ -15162,6 +15162,10 @@ msgstr "同步出错"
 msgid "Sort By"
 msgstr "排序方式"
 
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Sort Watchlists by Name"
+msgstr "按名称排序自选列表"
+
 #: src/ui/settings/window.rs
 msgid "Sound"
 msgstr "声音"
