@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 6,
+    "text": {
+      "en": "Yahoo Finance futures and currency pairs: the daily chart keeps the day that just finished after the evening session opens, and the new session gets a candle of its own.",
+      "de": "Yahoo-Finance-Futures und Währungspaare: Der Tages-Chart behält den gerade beendeten Tag, nachdem die Abendsitzung begonnen hat, und die neue Sitzung bekommt eine eigene Kerze.",
+      "es": "Futuros y pares de divisas de Yahoo Finance: el gráfico diario conserva el día que acaba de terminar cuando abre la sesión nocturna, y la nueva sesión tiene su propia vela.",
+      "hi": "Yahoo Finance के फ़्यूचर्स और करेंसी पेयर: शाम का सत्र खुलने के बाद दैनिक चार्ट अभी पूरा हुआ दिन बनाए रखता है, और नए सत्र को अपनी अलग कैंडल मिलती है।",
+      "pl": "Kontrakty terminowe i pary walutowe z Yahoo Finance: wykres dzienny zachowuje właśnie zakończony dzień po otwarciu sesji wieczornej, a nowa sesja dostaje własną świecę.",
+      "ru": "Фьючерсы и валютные пары Yahoo Finance: после открытия вечерней сессии дневной график сохраняет только что закончившийся день, а новая сессия получает свою свечу.",
+      "zh": "Yahoo Finance 的期货和货币对：晚间时段开盘后，日线图会保留刚结束的那一天，新时段则有自己的 K 线。",
+      "zh-Hant": "Yahoo Finance 的期貨和貨幣對：晚間時段開盤後，日線圖會保留剛結束的那一天，新時段則有自己的 K 線。"
+    }
+  }
+]
