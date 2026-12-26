@@ -427,6 +427,8 @@ pub struct PlotOutput {
     /// `plot(offset = n)`: bars the plot is shifted by (positive moves it later). Applied when the
     /// run's output is read; values pushed past the last bar have no bar to sit on.
     pub offset: i64,
+    /// `plot(show_last = n)`: only the last this many bars keep their value and colour.
+    pub show_last: Option<usize>,
     /// `force_overlay`: draw on the main chart even when the script has its own pane.
     pub force_overlay: bool,
 }
@@ -910,10 +912,11 @@ impl PlotOutput {
     /// The plot with `offset` applied: the value of bar `i` shown on bar `i + offset`.
     pub fn shifted(mut self) -> Self {
         let offset = std::mem::take(&mut self.offset);
+        let length = self.values.len() as i64;
         if offset == 0 {
+            self.apply_show_last();
             return self;
         }
-        let length = self.values.len() as i64;
         let place = |index: usize| {
             let target = index as i64 + offset;
             (0..length).contains(&target).then_some(target as usize)
@@ -934,7 +937,20 @@ impl PlotOutput {
         }
         self.values = values;
         self.colors = colors;
+        self.apply_show_last();
         self
+    }
+
+    fn apply_show_last(&mut self) {
+        if let Some(last) = self.show_last.take() {
+            let hidden = self.values.len().saturating_sub(last);
+            for value in &mut self.values[..hidden] {
+                *value = None;
+            }
+            for color in &mut self.colors[..hidden] {
+                *color = None;
+            }
+        }
     }
 }
 

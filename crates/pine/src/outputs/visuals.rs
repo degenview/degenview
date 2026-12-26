@@ -172,6 +172,7 @@ fn plot(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
             "trackprice",
             "histbase",
             "offset",
+            "show_last",
         ],
     );
     let color = color_value(b.get("color"), Some(DEFAULT_COLOR)).unwrap_or(0);
@@ -187,6 +188,7 @@ fn plot(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
         display: DISPLAY_ALL,
         hist_base: 0.0,
         offset: 0,
+        show_last: None,
         force_overlay: false,
     });
     output
@@ -198,6 +200,7 @@ fn plot(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
         .get("offset")
         .and_then(RuntimeValue::int_value)
         .unwrap_or(0);
+    output.show_last = last_bars(b.get("show_last"));
     output.force_overlay = flag(b.get("force_overlay"));
     output.hist_base = b
         .get("histbase")
@@ -1169,6 +1172,26 @@ mod tests {
         );
         let colours = state.bar_colors[&1].clone().finished();
         assert_eq!(colours.colors, vec![None, None, None, Some(0xFF00_00FF)]);
+    }
+
+    #[test]
+    fn plot_show_last_keeps_only_the_newest_bars() {
+        let mut state = RuntimeState::default();
+        for value in [1.0, 2.0, 3.0, 4.0] {
+            run(
+                &mut state,
+                "plot",
+                0,
+                &[arg(Float(value)), named("show_last", RuntimeValue::Int(2))],
+            )
+            .unwrap();
+        }
+        let plot = state.plots[&0].clone().shifted();
+        assert_eq!(plot.values, vec![None, None, Some(3.0), Some(4.0)]);
+        assert_eq!(
+            plot.colors,
+            vec![None, None, Some(DEFAULT_COLOR), Some(DEFAULT_COLOR)]
+        );
     }
 
     #[test]

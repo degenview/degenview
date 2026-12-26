@@ -112,6 +112,7 @@ fn a_scripts_values_follow_the_bar_and_a_hidden_plot_is_left_out() {
         display,
         hist_base: 0.0,
         offset: 0,
+        show_last: None,
         force_overlay: false,
     };
     let output = VisualOutput {

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Pine plot() now honors show_last, drawing only the last bars instead of the whole history.",
+      "de": "Pine plot() berücksichtigt nun show_last und zeichnet nur die letzten Balken statt des gesamten Verlaufs.",
+      "es": "Pine plot() ahora respeta show_last y dibuja solo las últimas barras en lugar de todo el historial.",
+      "hi": "Pine plot() अब show_last का पालन करता है, पूरे इतिहास के बजाय केवल अंतिम बार बनाता है।",
+      "pl": "Pine plot() teraz respektuje show_last, rysując tylko ostatnie belki zamiast całej historii.",
+      "ru": "Pine plot() теперь учитывает show_last, рисуя только последние бары вместо всей истории.",
+      "zh": "Pine plot() 现在遵循 show_last，仅绘制最近的若干根柱，而非整段历史。",
+      "zh-Hant": "Pine plot() 現在遵循 show_last，僅繪製最近的若干根柱，而非整段歷史。"
+    }
+  }
+]

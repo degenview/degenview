@@ -1846,6 +1846,7 @@ mod tests {
             display: DISPLAY_PANE,
             hist_base: 100.0,
             offset: 0,
+            show_last: None,
             force_overlay: false,
         }
     }

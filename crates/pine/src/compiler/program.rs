@@ -726,6 +726,7 @@ strategy.entry("L", strategy.long)"#;
             display: DISPLAY_ALL,
             hist_base: 0.0,
             offset: 0,
+            show_last: None,
             force_overlay,
         };
         let fill = |id: usize, plot_a: usize, plot_b: usize| FillOutput {
