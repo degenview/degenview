@@ -15081,6 +15081,10 @@ msgid "Read lines {start}–{end}"
 msgstr "Odczyt wierszy {start}–{end}"
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Read all"
+msgstr "Czytaj wszystko"
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Read now"
 msgstr "Odczytaj teraz"
 

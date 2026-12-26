@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "Data Sources: add a “Read all” button at the top of the list to read every non-push source at once, and move the “Add a source” button above the first card.",
+      "de": "Datenquellen: Schaltfläche „Alle lesen“ an der Listenoberseite, um alle nicht-push Quellen auf einmal zu lesen; „Quelle hinzufügen“ über die erste Karte verschoben.",
+      "es": "Orígenes de datos: botón „Leer todo” en la parte superior para leer todas las fuentes no push de una vez; „Añadir origen” sobre la primera tarjeta.",
+      "hi": "डेटा स्रोत: सूची के शीर्ष पर “सब पढ़ें” बटन जोड़ें, एक बार में सभी गैर-पुश स्रोत पढ़ें; “स्रोत जोड़ें” बटन पहले कार्ड के ऊपर ले जाएं।",
+      "pl": "Źródła danych: przycisk „Czytaj wszystko” na górze listy, aby przeczytać wszystkie źródła poza push naraz; „Dodaj źródło” nad pierwszą kartą.",
+      "ru": "Источники данных: кнопка „Читать все” в начале списка для чтения всех не-push источников сразу; „Добавить источник” над первой карточкой.",
+      "zh": "数据源：在列表顶部新增“读取所有”按钮，一次性读取所有非推送源；并把“添加数据源”按钮移到第一张卡片上方。",
+      "zh-Hant": "數據源：在列表頂部新增「讀取所有」按鈕，一次性讀取所有非推送源；並把「添加數據源」按鈕移到第一張卡片上方。"
+    }
+  }
+]

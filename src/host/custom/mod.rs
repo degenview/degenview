@@ -248,6 +248,14 @@ impl DataSourcesHost {
                 supervisor().read_now(&id);
                 Ok(())
             }
+            Action::ReadAll => {
+                for source in store.data_sources() {
+                    if !matches!(source.connector, Connector::Push { .. }) {
+                        supervisor().read_now(&source.id);
+                    }
+                }
+                Ok(())
+            }
             Action::ClearData(id) => clear(store, &id),
             Action::Remove(id) => catalog::remove(store, &id)
                 .and_then(catalog::Changed::activate)
