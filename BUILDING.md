@@ -104,8 +104,8 @@ unverified: [docs/flatpak.md](docs/flatpak.md).
 a Snapdragon X laptop, where the x64 build only runs emulated) installs for the current user, with no
 admin rights, into `%LOCALAPPDATA%\Programs\DegenView`. It adds a Start menu entry and an uninstaller,
 and keeps your data when removed. The `.zip` is the portable alternative: unzip it into a folder you
-own. Both update themselves from inside the app. Neither is signed yet, so SmartScreen may ask you to
-approve the first launch.
+own. Both update themselves from inside the app. Release builds are code-signed; SmartScreen may still
+ask you to approve the first launch.
 
 ## Releases
 
