@@ -116,6 +116,11 @@ workers that fetch candles.
   history (the look ahead) gives its draws back, as the candle is committed later. Without a seed (or with `0`) it draws from
   `Session::unseeded`, which `restart_state` seeds again so a replay draws the same values. The
   rules, na seed included, are in `builtins::random`.
+- `plot(linestyle =)`, measured on TradingView 2026-12-26. Takes the three `plot.linestyle_*`
+  constants only (`PINE4047` at run time here, a compile error there). Line, linebr, the step lines and
+  area outlines are dashed; dashed is 5 and 6 line widths, dotted 1 and 3 (`pine::geometry::plot_dashes`;
+  drawings keep `dash_pattern`). One unbroken line keeps one run of dashes across colour changes
+  (`canvas::dashed_from`). Not done: TradingView also refuses a `series` value, we keep the first bar's.
 - `fill(plot1, plot2, ..., fillgaps = true)` draws over a bar where a plot is `na` as TradingView does:
   each plot is bridged on its own, straight between its nearest values, within a run of one fill colour;
   at a run's ends a plot with nothing to bridge to closes on the other one, and the edge of the view
@@ -571,7 +576,12 @@ workers that fetch candles.
   which only the drawing, the price scale, `future_bars` and `BarMap` read. `show_last` is applied before `offset` (it counts the bars
   the script ran on, measured on TradingView). `fill()` colours move by
   the smaller of its two plots' offsets; a future `abovebar`/`belowbar` marker hangs off the last
-  candle (both measured on TradingView). `plotcandle`/`plotbar` are not shifted.
+  candle (both measured on TradingView). `plotcandle`/`plotbar` take no `offset`.
+- A named argument a built-in does not have is a compile error (`PINE3077`), as on TradingView.
+  `signatures::accepted` is what is allowed: `signatures.rs` and the family lists (`ta`, arrays,
+  matrices, maps, drawings), plus `OTHER_FORMS`. `lists_match_tradingview` holds them equal to
+  `compiler/tradingview_parameters.txt`, taken from TradingView's v6 reference; a new built-in needs
+  its line there.
 - `show_last` on `plot()` and `fill()` hides bars without removing values (`PlotOutput::draws`,
   `FillOutput::draws`, positions counting `values` and then `ahead`); the renderer, legend and data window ask them. Measured on TradingView:
   - a plot counts the bars the values were computed on, then `offset` moves them;

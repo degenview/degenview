@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Pine scripts that pass a function an argument it does not have now show a compile error, as on TradingView, instead of silently ignoring it.",
+      "de": "Pine-Skripte, die einer Funktion ein Argument übergeben, das sie nicht hat, zeigen jetzt wie auf TradingView einen Kompilierfehler, statt es stillschweigend zu ignorieren.",
+      "es": "Los scripts de Pine que pasan a una función un argumento que no tiene ahora muestran un error de compilación, como en TradingView, en lugar de ignorarlo sin avisar.",
+      "hi": "किसी फ़ंक्शन को ऐसा आर्ग्युमेंट देने वाली Pine स्क्रिप्ट जो उसमें है ही नहीं, अब उसे चुपचाप अनदेखा करने के बजाय, TradingView की तरह, कंपाइल गड़बड़ी दिखाती हैं।",
+      "pl": "Skrypty Pine przekazujące funkcji argument, którego ona nie ma, pokazują teraz błąd kompilacji, tak jak w TradingView, zamiast po cichu go pomijać.",
+      "ru": "Скрипты Pine, передающие функции аргумент, которого у неё нет, теперь, как и в TradingView, показывают ошибку компиляции, а не молча игнорируют его.",
+      "zh": "向函数传入其并不支持的参数的 Pine 脚本现在会像在 TradingView 上一样显示编译错误，而不是悄悄忽略该参数。",
+      "zh-Hant": "向函式傳入其並不支援的引數的 Pine 腳本現在會像在 TradingView 上一樣顯示編譯錯誤，而不是悄悄忽略該引數。"
+    }
+  }
+]

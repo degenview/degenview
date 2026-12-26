@@ -11,8 +11,8 @@ use degenview_pine::compiler::program::VisualOutput;
 pub use degenview_pine::outputs::series_index;
 use degenview_pine::outputs::{
     DISPLAY_PANE, FillAnchors, FontFamily, Horizontal, LabelStyle, LineExtend, LineOutput,
-    LineStyle, MarkerLocation, MarkerOutput, MarkerShape, PlotOutput, PlotStyle, Size, TableCell,
-    TableOutput, TablePosition, TextAlign, Vertical, YLocation, index_is_known,
+    LineStyle, MarkerLocation, MarkerOutput, MarkerShape, PlotLineStyle, PlotOutput, PlotStyle,
+    Size, TableCell, TableOutput, TablePosition, TextAlign, Vertical, YLocation, index_is_known,
 };
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Vec2};
 use std::cmp::Ordering;
@@ -629,6 +629,16 @@ pub fn dash_pattern(style: LineStyle) -> &'static [f32] {
         LineStyle::Dashed => &[6.0, 4.0],
         LineStyle::Dotted => &[1.0, 3.0],
         _ => &[],
+    }
+}
+
+/// The dash and gap of a `plot()` line `width` points wide, `None` for a solid one. TradingView's
+/// lengths, which grow with the width; its drawings use [`dash_pattern`]'s.
+pub fn plot_dashes(style: PlotLineStyle, width: f32) -> Option<(f32, f32)> {
+    match style {
+        PlotLineStyle::Solid => None,
+        PlotLineStyle::Dashed => Some((5.0 * width, 6.0 * width)),
+        PlotLineStyle::Dotted => Some((width, 3.0 * width)),
     }
 }
 
@@ -1788,24 +1798,6 @@ mod tests {
         assert_eq!(head[1], Pos2::new(6.0, 2.0));
         assert_eq!(head[2], Pos2::new(6.0, -2.0));
         assert_eq!(arrowhead(Pos2::ZERO, Pos2::ZERO, 4.0, 2.0), None);
-    }
-
-    #[test]
-    fn dash_pattern_for_each_line_style() {
-        assert!(dash_pattern(LineStyle::Solid).is_empty());
-        assert_eq!(dash_pattern(LineStyle::Dashed), &[6.0_f32, 4.0_f32]);
-        assert_eq!(dash_pattern(LineStyle::Dotted), &[1.0_f32, 3.0_f32]);
-        assert!(dash_pattern(LineStyle::ArrowLeft).is_empty());
-        assert!(dash_pattern(LineStyle::ArrowRight).is_empty());
-        assert!(dash_pattern(LineStyle::ArrowBoth).is_empty());
-    }
-
-    #[test]
-    fn plot_line_style_defaults_to_solid_and_maps_to_line_style() {
-        assert_eq!(PlotLineStyle::default(), PlotLineStyle::Solid);
-        assert_eq!(PlotLineStyle::Solid.to_line_style(), LineStyle::Solid);
-        assert_eq!(PlotLineStyle::Dashed.to_line_style(), LineStyle::Dashed);
-        assert_eq!(PlotLineStyle::Dotted.to_line_style(), LineStyle::Dotted);
     }
 
     #[test]

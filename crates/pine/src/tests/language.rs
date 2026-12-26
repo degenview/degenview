@@ -5073,6 +5073,40 @@ fn plotarrow_is_no_longer_reserved_and_its_ignored_arguments_are_warned_about() 
 }
 
 #[test]
+fn an_argument_the_function_does_not_have_is_refused() {
+    for call in [
+        "plot(close, zzz = 1)",
+        "plot(close, transp = 50)",
+        "plotshape(true, transp = 50)",
+        "x = ta.sma(src = close, length = 2)",
+        "a = array.new<float>(1)\narray.push(a, val = 1.0)",
+        "a = array.new<float>(1)\na.push(val = 1.0)",
+    ] {
+        assert_eq!(diagnostic_codes(call), ["PINE3077"], "{call}");
+    }
+    // Every form's names, and a script's own function of a built-in's name.
+    for call in [
+        "l = label.new(x = bar_index, y = close)",
+        "l = label.new(point = chart.point.now(close))",
+        "t = timestamp(dateString = \"2024-01-01\")",
+        "plotshape(true, editable = false)",
+        "plot(x) => x\nv = plot(x = close)",
+    ] {
+        let codes = diagnostic_codes(call);
+        assert!(!codes.contains(&"PINE3077".to_owned()), "{call}: {codes:?}");
+    }
+}
+
+#[test]
+fn plotcandle_and_plotbar_refuse_offset_as_tradingview_does() {
+    for function in ["plotcandle", "plotbar"] {
+        let codes = diagnostic_codes(&format!("{function}(open, high, low, close, offset = 1)"));
+        assert_eq!(codes, ["PINE3077"], "{function}");
+        assert!(diagnostic_codes(&format!("{function}(open, high, low, close)")).is_empty());
+    }
+}
+
+#[test]
 fn the_stepline_diamond_style_is_a_style_of_its_own() {
     let session = run("plot(close, style = plot.style_stepline_diamond)", 3);
     assert_eq!(
@@ -5087,44 +5121,58 @@ fn the_stepline_diamond_style_is_a_style_of_its_own() {
 }
 
 #[test]
-fn plot_linestyle_dashed_draws_a_dashed_line() {
-    let session = run("plot(close, linestyle = plot.linestyle_dashed)", 3);
-    assert_eq!(
-        session.output().plots[0].style,
-        crate::outputs::PlotStyle::Line
-    );
-    assert_eq!(
-        session.output().plots[0].line_style,
-        crate::outputs::PlotLineStyle::Dashed
-    );
-    assert!(
-        !diagnostic_codes("plot(close, linestyle = plot.linestyle_dashed)")
-            .iter()
-            .any(|code| code == "PINE7001"),
-        "linestyle is honoured, not warned as ignored"
-    );
+fn plot_linestyle_takes_the_three_constants_and_is_not_warned_as_ignored() {
+    use crate::outputs::PlotLineStyle::{Dashed, Dotted, Solid};
+    for (argument, expected) in [
+        ("", Solid),
+        (", linestyle = plot.linestyle_solid", Solid),
+        (", linestyle = plot.linestyle_dashed", Dashed),
+        (", linestyle = plot.linestyle_dotted", Dotted),
+    ] {
+        let source = format!("plot(close{argument})");
+        let session = run(&source, 3);
+        assert_eq!(session.output().plots[0].line_style, expected, "{source}");
+        assert!(
+            !diagnostic_codes(&source)
+                .iter()
+                .any(|code| code == "PINE7001")
+        );
+    }
 }
 
+/// TradingView refuses these at compile time.
 #[test]
-fn plot_linestyle_dotted_draws_a_dotted_line() {
-    let session = run("plot(close, linestyle = plot.linestyle_dotted)", 3);
-    assert_eq!(
-        session.output().plots[0].style,
-        crate::outputs::PlotStyle::Line
-    );
-    assert_eq!(
-        session.output().plots[0].line_style,
-        crate::outputs::PlotLineStyle::Dotted
-    );
+fn plot_linestyle_refuses_anything_else() {
+    for value in [
+        "line.style_dashed",
+        "hline.style_dashed",
+        "\"dashed\"",
+        "na",
+    ] {
+        let source = format!("plot(close, linestyle = {value})");
+        assert_eq!(runtime_error_code(&source), "PINE4047", "{source}");
+    }
 }
 
+/// `linestyle` is `plot()`'s last parameter: every argument before it keeps its place.
 #[test]
-fn plot_without_linestyle_defaults_to_solid() {
-    let session = run("plot(close)", 3);
-    assert_eq!(
-        session.output().plots[0].line_style,
-        crate::outputs::PlotLineStyle::Solid
+fn plot_takes_every_argument_by_position() {
+    let session = run(
+        "plot(close, \"t\", color.red, 2, plot.style_line, false, 5.0, 2, false, false, 2, \
+         display.pane, format.price, 2, true, plot.linestyle_dotted)",
+        3,
     );
+    let plot = &session.output().plots[0];
+    assert_eq!((plot.line_width, plot.hist_base), (2, 5.0));
+    assert_eq!(
+        plot.ahead.values.len(),
+        2,
+        "offset = 2 reaches past the last bar"
+    );
+    assert_eq!((plot.editable, plot.show_last), (false, Some(2)));
+    assert_eq!(plot.display, crate::outputs::DISPLAY_PANE);
+    assert!(plot.force_overlay);
+    assert_eq!(plot.line_style, crate::outputs::PlotLineStyle::Dotted);
 }
 
 #[test]

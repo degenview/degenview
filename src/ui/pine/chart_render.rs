@@ -20,8 +20,8 @@ use crate::ui::chart::series::{
 use crate::ui::pine::geometry::{
     self as geometry, LabelGlyph, LabelShape, arrowhead, arrowheads, band_triangles,
     block_font_size, box_text_placement, candle_index_for_bar, dash_pattern, extended_box,
-    extended_line, faded, is_visible, label_font_size, label_layout, polyline_points, rgba,
-    series_index,
+    extended_line, faded, is_visible, label_font_size, label_layout, plot_dashes, polyline_points,
+    rgba, series_index,
 };
 use degenview_market_core::Kline;
 use degenview_pine::compiler::program::VisualOutput;
@@ -475,9 +475,14 @@ impl PineLayer<'_> {
         color: &dyn Fn(usize) -> u32,
     ) {
         let count = self.slots(output.ahead.values.len());
+        let width = output.line_width as f32;
+        let dashes = plot_dashes(output.line_style, width);
+        // How long the unbroken line is so far: its dashes run on over a change of colour.
+        let mut travelled = 0.0;
         let mut i = 0;
         while i < count {
             let Some(start) = point(i) else {
+                travelled = 0.0;
                 i += 1;
                 continue;
             };
@@ -515,12 +520,18 @@ impl PineLayer<'_> {
                 j += 1;
             }
             if is_visible(run_color) {
-                stroke_path(
-                    painter,
-                    &path,
-                    Stroke::new(output.line_width as f32, rgba(run_color)),
-                    dash_pattern(output.line_style.to_line_style()),
-                );
+                let stroke = Stroke::new(width, rgba(run_color));
+                match dashes {
+                    Some((dash, gap)) if path.len() > 1 => painter.extend(canvas::dashed_from(
+                        &path,
+                        painter.clip_rect(),
+                        stroke,
+                        dash,
+                        gap,
+                        travelled,
+                    )),
+                    _ => stroke_path(painter, &path, stroke, &[]),
+                }
                 if output.style == PlotStyle::SteplineDiamond {
                     let radius = (output.line_width as f32 * 2.0).max(DIAMOND_RADIUS);
                     for centre in changes {
@@ -528,6 +539,10 @@ impl PineLayer<'_> {
                     }
                 }
             }
+            travelled += path
+                .windows(2)
+                .map(|pair| pair[0].distance(pair[1]))
+                .sum::<f32>();
             i = if j == i { i + 1 } else { j };
         }
     }
@@ -543,6 +558,8 @@ impl PineLayer<'_> {
         let base = self.y(output.hist_base);
         if output.style == PlotStyle::Area {
             self.draw_area(painter, output, point, color, base);
+            // TradingView outlines an area with a line, in the plot's `linestyle`.
+            self.draw_line_plot(painter, output, point, color);
             return;
         }
         let ppp = painter.ctx().pixels_per_point();
@@ -2068,6 +2085,47 @@ mod tests {
             0,
             "display.none is not drawn"
         );
+    }
+
+    #[test]
+    fn dashes_run_on_over_a_change_of_colour() {
+        let candles = candles(40);
+        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
+        let dashes = |colors: Vec<Option<u32>>| {
+            let mut output = empty();
+            let mut plot = plot_output(vec![Some(110.0); 40], PlotStyle::Line);
+            plot.line_style = PlotLineStyle::Dashed;
+            plot.colors = colors;
+            output.plots.push(plot);
+            let layer = layer(&output, &candles, &x, &y);
+            // What is inked, as distances along the level line, with touching pieces joined: a
+            // dash that changes colour is two shapes.
+            let mut spans: Vec<(f32, f32)> = Vec::new();
+            for shape in shapes_of(|painter| layer.draw_plots(painter)) {
+                let Shape::Path(path) = shape else { continue };
+                let (from, to) = (path.points[0].x, path.points[path.points.len() - 1].x);
+                match spans.last_mut() {
+                    Some(last) if from <= last.1 + 0.01 => last.1 = last.1.max(to),
+                    _ => spans.push((from, to)),
+                }
+            }
+            spans
+                .iter()
+                .map(|(from, to)| (from.round(), to.round()))
+                .collect::<Vec<_>>()
+        };
+        let one = dashes(vec![Some(0xFF00_00FF); 40]);
+        let alternating = (0..40)
+            .map(|bar| {
+                Some(if bar % 2 == 0 {
+                    0xFF00_00FF
+                } else {
+                    0x00FF_00FF
+                })
+            })
+            .collect();
+        assert!(one.len() > 5, "{one:?}");
+        assert_eq!(dashes(alternating), one);
     }
 
     #[test]
