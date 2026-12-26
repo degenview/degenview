@@ -775,11 +775,12 @@ enum Btn {
     Delete,
     Lock,
     Show,
+    Settings,
 }
 
 /// A row's buttons, in slot order: everything but the symbol can be deleted, only drawings and
 /// their groups lock, and whatever can be hidden has an eye. A locked drawing keeps its (greyed) delete so locking
-/// moves nothing.
+/// moves nothing. Settings is last so it never shifts the Delete / Lock / Show slots.
 fn row_buttons(row: &Row) -> Vec<Btn> {
     let mut buttons = Vec::new();
     if matches!(row.key, Key::Heading(_)) {
@@ -794,13 +795,25 @@ fn row_buttons(row: &Row) -> Vec<Btn> {
     if row.shown.is_some() {
         buttons.push(Btn::Show);
     }
+    // Only objects that carry their own settings panel get a Settings button: indicators, compared
+    // markets and drawings. Groups and the symbol have none, and a drawing from a newer version
+    // (no tool) can only be deleted, not configured.
+    if matches!(
+        row.key,
+        Key::Indicator(_) | Key::Overlay(_) | Key::Drawing(_)
+    ) && readable(row)
+    {
+        buttons.push(Btn::Settings);
+    }
     buttons
 }
 
 /// Whether a button shows without the pointer on the row: a lock that is on, an object hidden.
+/// Settings has no on/off state, so it only appears while the row is hovered, like Delete.
 fn shows_at_rest(row: &Row, button: Btn) -> bool {
     match button {
         Btn::Delete => false,
+        Btn::Settings => false,
         Btn::Lock => row.locked == Some(true),
         Btn::Show => row.shown == Some(false),
     }
@@ -981,6 +994,12 @@ fn row_ui(
                 (Icon::EyeSlash, tr!("Show"), theme::text_secondary(), true)
             }
             Btn::Show => (Icon::Eye, tr!("Hide"), theme::text_secondary(), true),
+            Btn::Settings => (
+                Icon::Sliders,
+                tr!("Settings"),
+                theme::text_secondary(),
+                readable(row) && row.locked != Some(true),
+            ),
         };
         let sense = if enabled {
             Sense::click()
@@ -1010,6 +1029,7 @@ fn row_ui(
                     TreeAction::SetShown(row.members.clone(), row.shown == Some(false))
                 }
                 (Btn::Show, key) => TreeAction::ToggleShown(key),
+                (Btn::Settings, key) => TreeAction::Settings(key),
             });
         }
     }

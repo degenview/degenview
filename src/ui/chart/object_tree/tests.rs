@@ -208,6 +208,101 @@ fn a_locked_drawing_cannot_be_deleted_from_the_tree() {
 }
 
 #[test]
+fn an_indicator_row_offers_settings_on_hover() {
+    let mut rig = Rig::new();
+    let key = Key::Indicator(IndicatorKey::Script(3));
+    let row = rig.row(key);
+    rig.move_to(row.center());
+    // Slots: 0 Delete, 1 Show, 2 Settings (last, leftmost).
+    rig.click(button_slot(row, 2).center());
+    assert_eq!(rig.actions, [TreeAction::Settings(key)]);
+}
+
+#[test]
+fn a_drawing_row_offers_settings_after_the_state_buttons() {
+    let mut rig = Rig::new();
+    let key = Key::Drawing(7);
+    let row = rig.row(key);
+    rig.move_to(row.center());
+    // Slots: 0 Delete, 1 Lock, 2 Show, 3 Settings.
+    rig.click(button_slot(row, 3).center());
+    assert_eq!(rig.actions, [TreeAction::Settings(key)]);
+}
+
+#[test]
+fn settings_only_appears_on_hover_not_at_rest() {
+    let drawing = row(Key::Drawing(7), "Line", Some(true), Some(false));
+    assert!(!shows_at_rest(&drawing, Btn::Settings));
+    assert!(!shows_at_rest(&drawing, Btn::Lock));
+    assert!(!shows_at_rest(&drawing, Btn::Delete));
+    let hidden = row(Key::Drawing(7), "Line", Some(false), None);
+    assert!(shows_at_rest(&hidden, Btn::Show));
+    assert!(!shows_at_rest(&hidden, Btn::Settings));
+}
+
+#[test]
+fn a_locked_drawing_shows_settings_but_disabled() {
+    let mut rig = Rig::new();
+    let key = Key::Drawing(8);
+    let row = rig.row(key);
+    rig.move_to(row.center());
+    // Settings sits at slot 3 and is greyed: clicking it does nothing.
+    rig.click(button_slot(row, 3).center());
+    assert!(
+        rig.actions
+            .iter()
+            .all(|action| !matches!(action, TreeAction::Settings(_))),
+        "{:?}",
+        rig.actions
+    );
+}
+
+#[test]
+fn an_unreadable_drawing_has_no_settings_button() {
+    let rows = vec![Row {
+        tool: None,
+        ..row(Key::Drawing(9), "Newer drawing", Some(true), None)
+    }];
+    let mut rig = Rig::with(rows);
+    let row = rig.row(Key::Drawing(9));
+    rig.move_to(row.center());
+    // Only delete and show: no settings slot at all.
+    rig.click(button_slot(row, 0).center());
+    assert!(
+        rig.actions
+            .iter()
+            .all(|action| !matches!(action, TreeAction::Settings(_))),
+        "{:?}",
+        rig.actions
+    );
+}
+
+#[test]
+fn symbol_and_group_rows_have_no_settings_button() {
+    let rows = vec![
+        row(Key::Symbol, "BTCUSDT", None, None),
+        Row {
+            key: Key::Group(10),
+            ..row(Key::Group(10), "Group", None, None)
+        },
+    ];
+    let mut rig = Rig::with(rows);
+    for key in [Key::Symbol, Key::Group(10)] {
+        let row = rig.row(key);
+        rig.move_to(row.center());
+        rig.click(button_slot(row, 0).center());
+        assert!(
+            rig.actions
+                .iter()
+                .all(|action| !matches!(action, TreeAction::Settings(_))),
+            "{key:?}: {:?}",
+            rig.actions
+        );
+        rig.actions.clear();
+    }
+}
+
+#[test]
 fn clicking_the_row_selects_it_and_a_button_does_not() {
     let mut rig = Rig::new();
     let row = rig.row(Key::Drawing(7));
@@ -253,8 +348,14 @@ fn a_hidden_script_shows_its_eye_next_to_the_edge_without_hover() {
 #[test]
 fn a_row_without_a_lock_has_no_gap_where_the_lock_would_be() {
     let rows = rows();
-    assert_eq!(row_buttons(&rows[3]), [Btn::Delete, Btn::Lock, Btn::Show]);
-    assert_eq!(row_buttons(&rows[1]), [Btn::Delete, Btn::Show]);
+    assert_eq!(
+        row_buttons(&rows[3]),
+        [Btn::Delete, Btn::Lock, Btn::Show, Btn::Settings]
+    );
+    assert_eq!(
+        row_buttons(&rows[1]),
+        [Btn::Delete, Btn::Show, Btn::Settings]
+    );
     // The two slots a script uses are neighbours.
     let row = Rect::from_min_size(pos2(0.0, 0.0), vec2(300.0, ROW_HEIGHT));
     let gap = button_slot(row, 0).left() - button_slot(row, 1).right();
@@ -353,7 +454,10 @@ fn a_compared_market_row_can_be_hidden_and_removed_but_not_locked() {
         heading_row(Section::Overlays, 1),
         row(key, "ETHUSDT", Some(true), None),
     ];
-    assert_eq!(row_buttons(&rows[1]), [Btn::Delete, Btn::Show]);
+    assert_eq!(
+        row_buttons(&rows[1]),
+        [Btn::Delete, Btn::Show, Btn::Settings]
+    );
     assert_eq!(row_icon(&rows[1]), Icon::Compare);
     let mut rig = Rig::with(rows);
     let drawn = rig.row(key);
