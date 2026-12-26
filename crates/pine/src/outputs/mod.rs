@@ -211,34 +211,14 @@ pub enum MarkerKind {
     Character,
 }
 
-/// `plot.linestyle_*`: the dash style a `plot()` line is drawn with. Only `plot()` line styles
-/// (Line, Stepline, SteplineDiamond) honour it; discrete styles do not. Solid is the default.
+/// `plot.linestyle_*`: the dash style of a `plot()` line. The line, step line and area styles
+/// honour it; histogram, columns, circles and cross have no line.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum PlotLineStyle {
     #[default]
     Solid,
     Dashed,
     Dotted,
-}
-
-impl PlotLineStyle {
-    pub fn pine_name(self) -> &'static str {
-        match self {
-            Self::Solid => "line.style_solid",
-            Self::Dotted => "line.style_dotted",
-            Self::Dashed => "line.style_dashed",
-        }
-    }
-
-    /// The line style this maps to for rendering; the dash pattern comes from
-    /// [`crate::ui::pine::geometry::dash_pattern`] at paint time and is not stored here.
-    pub fn to_line_style(self) -> LineStyle {
-        match self {
-            Self::Solid => LineStyle::Solid,
-            Self::Dashed => LineStyle::Dashed,
-            Self::Dotted => LineStyle::Dotted,
-        }
-    }
 }
 
 /// `shape.*`: the marker glyph.
@@ -476,8 +456,7 @@ pub struct PlotOutput {
     pub color: u32,
     pub line_width: usize,
     pub style: PlotStyle,
-    /// `plot.linestyle_*`: dash style of the line. Rendering applies [`dash_pattern`] at paint
-    /// time; the model only stores the enum, never a `Stroke` or dash slice.
+    /// `plot.linestyle_*`.
     pub line_style: PlotLineStyle,
     pub colors: Vec<Option<u32>>,
     pub display: u32,

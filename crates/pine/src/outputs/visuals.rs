@@ -81,7 +81,7 @@ pub fn call(
     range: SourceRange,
 ) -> Result<RuntimeValue, Diagnostic> {
     match name {
-        "plot" => plot(args, site, state),
+        "plot" => plot(args, site, state, range),
         "hline" => hline(args, site, state),
         "plotshape" | "plotchar" => plot_marker(name, args, site, state),
         "plotarrow" => plot_arrow(args, site, state),
@@ -154,35 +154,35 @@ fn plot_style(name: Option<&str>) -> PlotStyle {
     }
 }
 
-/// `plot.linestyle_*`: dash style of the plot line. The constant folds to its own name
-/// (`plot.linestyle_dashed` → `"plot.linestyle_dashed"`), so this matches those names; anything
-/// else, or nothing, falls back to solid. Only the standard line styles honour it.
-fn plot_line_style(name: Option<&str>) -> PlotLineStyle {
-    match name {
-        Some("plot.linestyle_dashed") => PlotLineStyle::Dashed,
-        Some("plot.linestyle_dotted") => PlotLineStyle::Dotted,
-        _ => PlotLineStyle::Solid,
+/// `plot(linestyle =)`: solid when left out. TradingView takes the three `plot.linestyle_*`
+/// constants and nothing else, `line.style_*`, `hline.style_*` and `na` included; here the script
+/// stops on the first bar. A constant folds to its own name.
+fn plot_line_style(
+    value: Option<&RuntimeValue>,
+    range: SourceRange,
+) -> Result<PlotLineStyle, Diagnostic> {
+    match value.map(RuntimeValue::text_value) {
+        None | Some(Some("plot.linestyle_solid")) => Ok(PlotLineStyle::Solid),
+        Some(Some("plot.linestyle_dashed")) => Ok(PlotLineStyle::Dashed),
+        Some(Some("plot.linestyle_dotted")) => Ok(PlotLineStyle::Dotted),
+        Some(_) => Err(Diagnostic::error(
+            "PINE4047",
+            DiagnosticCategory::Runtime,
+            "Invalid argument 'linestyle' in 'plot' call. Possible values: \
+             plot.linestyle_solid, plot.linestyle_dashed, plot.linestyle_dotted.",
+            range,
+        )),
     }
 }
 
-fn plot(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeValue, Diagnostic> {
-    let b = bind(
-        args,
-        &[
-            "series",
-            "title",
-            "color",
-            "linewidth",
-            "style",
-            "linestyle",
-            "trackprice",
-            "histbase",
-            "offset",
-            "join",
-            "editable",
-            "show_last",
-        ],
-    );
+fn plot(
+    args: &[Arg],
+    site: usize,
+    state: &mut RuntimeState,
+    range: SourceRange,
+) -> Result<RuntimeValue, Diagnostic> {
+    let b = bind(args, &signatures::parameters("plot").unwrap_or_default());
+    let line_style = plot_line_style(b.get("linestyle"), range)?;
     let color = color_value(b.get("color"), Some(DEFAULT_COLOR)).unwrap_or(0);
     let output = state.plots.entry(site).or_insert_with(|| PlotOutput {
         ahead: Default::default(),
@@ -192,7 +192,7 @@ fn plot(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
         color,
         line_width: width(b.get("linewidth"), 1),
         style: plot_style(b.get("style").and_then(RuntimeValue::text_value)),
-        line_style: plot_line_style(b.get("linestyle").and_then(RuntimeValue::text_value)),
+        line_style,
         colors: Vec::new(),
         display: DISPLAY_ALL,
         hist_base: 0.0,
