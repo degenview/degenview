@@ -324,14 +324,20 @@ impl DrawingProperties {
                         color: Color32::from_black_alpha(130),
                     }),
             );
-        window.show(ctx, |ui| {
+        let shown = window.show(ctx, |ui| {
             self.width = self.sheet_width(ui);
             ui.set_width(self.width);
             ui.spacing_mut().item_spacing.y = 0.0;
             outcome = kit::sheet::per_window(ui, |ui| self.body(ui, templates));
         });
         if matches!(outcome, Outcome::Open) && !calendar_open {
-            if ctx.input(|input| input.key_pressed(Key::Escape)) {
+            let input = ctx.input(|i| i.clone());
+            let pressed = input.pointer.any_pressed();
+            let press_pos = pressed.then(|| input.pointer.interact_pos()).flatten();
+            // Clicking outside the window dismisses it, so the user never needs Cancel first.
+            let clicked_outside = pressed
+                && press_pos.is_some_and(|p| shown.is_some_and(|s| !s.response.rect.contains(p)));
+            if clicked_outside || ctx.input(|input| input.key_pressed(Key::Escape)) {
                 outcome = Outcome::Cancel;
             } else if !typing && ctx.input(|input| input.key_pressed(Key::Enter)) {
                 outcome = Outcome::Apply(Box::new(self.draft.clone()));
