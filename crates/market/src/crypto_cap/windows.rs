@@ -1,4 +1,4 @@
-//! The readings of each window (and Tether's caps, for its dominance), kept on disk through the
+//! The readings of each window (and single coins' caps, for the indices made of them), kept on disk through the
 //! `CacheStore` port (so Settings ▸ Storage clears them).
 //!
 //! A window that is over is kept for good; the one still filling is asked again after a while; and
@@ -8,12 +8,16 @@
 use super::interval::{Interval, Window};
 use crate::error::ProviderError;
 use crate::ports::cache::CacheStore;
-use degenview_market_core::market::crypto_cap::{Reading, TetherCap};
+use degenview_market_core::market::crypto_cap::{CoinCap, Reading, TETHER_ID};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::time::Duration;
 
 /// The readings of every window, oldest first. `fetch` asks the network for one window.
+///
+/// Bitcoin has always had a share: a reading where it is zero is a figure the website did not have
+/// (five days between December 2019 and May 2020), which would read as `OTHERS.D` 76 %. It is
+/// left out here, so from windows already kept as well.
 pub(super) fn readings(
     cache: &dyn CacheStore,
     interval: Interval,
@@ -21,20 +25,38 @@ pub(super) fn readings(
     now_ms: i64,
     fetch: impl Fn(Interval, &Window) -> Result<Vec<Reading>, ProviderError>,
 ) -> Result<Vec<Reading>, ProviderError> {
-    kept(cache, namespace(interval), interval, windows, now_ms, fetch)
+    let mut readings = kept(
+        cache,
+        namespace(interval),
+        "",
+        interval,
+        windows,
+        now_ms,
+        fetch,
+    )?;
+    readings.retain(|reading| reading.btc_dominance > 0.0);
+    Ok(readings)
 }
 
-/// Tether's market caps of every window, oldest first, kept as the readings are, apart from them.
-pub(super) fn tether_caps(
+/// One coin's market caps of every window, oldest first, kept as the readings are, apart from them.
+pub(super) fn coin_caps(
     cache: &dyn CacheStore,
+    id: u64,
     interval: Interval,
     windows: &[Window],
     now_ms: i64,
-    fetch: impl Fn(Interval, &Window) -> Result<Vec<TetherCap>, ProviderError>,
-) -> Result<Vec<TetherCap>, ProviderError> {
+    fetch: impl Fn(Interval, &Window) -> Result<Vec<CoinCap>, ProviderError>,
+) -> Result<Vec<CoinCap>, ProviderError> {
+    // Tether's were kept before any other coin's and keep their place.
+    let coin = if id == TETHER_ID {
+        String::new()
+    } else {
+        format!("{id}:")
+    };
     kept(
         cache,
-        tether_namespace(interval),
+        coin_namespace(id, interval),
+        &coin,
         interval,
         windows,
         now_ms,
@@ -46,6 +68,7 @@ pub(super) fn tether_caps(
 fn kept<T: Serialize + DeserializeOwned + Clone>(
     cache: &dyn CacheStore,
     namespace: &'static str,
+    prefix: &str,
     interval: Interval,
     windows: &[Window],
     now_ms: i64,
@@ -54,7 +77,7 @@ fn kept<T: Serialize + DeserializeOwned + Clone>(
     let mut points = Vec::new();
     for window in windows {
         points.extend(window_points(
-            cache, namespace, interval, window, now_ms, &fetch,
+            cache, namespace, prefix, interval, window, now_ms, &fetch,
         )?);
     }
     Ok(points)
@@ -63,15 +86,22 @@ fn kept<T: Serialize + DeserializeOwned + Clone>(
 fn window_points<T: Serialize + DeserializeOwned + Clone>(
     cache: &dyn CacheStore,
     namespace: &'static str,
+    prefix: &str,
     interval: Interval,
     window: &Window,
     now_ms: i64,
     fetch: &impl Fn(Interval, &Window) -> Result<Vec<T>, ProviderError>,
 ) -> Result<Vec<T>, ProviderError> {
-    let key = window.index.to_string();
+    let key = format!("{prefix}{}", window.index);
     let kept = cache.get::<Vec<T>>(namespace, &key, Duration::ZERO);
+    // The many coins `OTHERS` leaves out move slowly against the market: asked half as often.
+    let ttl = if prefix.is_empty() {
+        open_window_ttl(interval)
+    } else {
+        open_window_ttl(Interval::Day1)
+    };
     if let Some(hit) = &kept
-        && is_current(window, interval, hit.age, now_ms)
+        && is_current(window, ttl, hit.age, now_ms)
     {
         return Ok(hit.value.clone());
     }
@@ -86,9 +116,9 @@ fn window_points<T: Serialize + DeserializeOwned + Clone>(
 
 /// Whether readings fetched `age` ago still stand: they were fetched once the window had settled,
 /// or (for the window still filling) not long ago.
-fn is_current(window: &Window, interval: Interval, age: Duration, now_ms: i64) -> bool {
+fn is_current(window: &Window, ttl: Duration, age: Duration, now_ms: i64) -> bool {
     let fetched_at = now_ms.saturating_sub(i64::try_from(age.as_millis()).unwrap_or(i64::MAX));
-    window.is_settled(fetched_at) || age < open_window_ttl(interval)
+    window.is_settled(fetched_at) || age < ttl
 }
 
 /// How long the readings of the window still filling are used: a fraction of the spacing, so a
@@ -111,10 +141,12 @@ fn namespace(interval: Interval) -> &'static str {
     }
 }
 
-/// The same for Tether's history, which has no five-minute points. Never renamed either.
-fn tether_namespace(interval: Interval) -> &'static str {
-    match interval {
-        Interval::Minutes5 | Interval::Hour1 => "crypto_cap_tether_1h",
-        Interval::Day1 => "crypto_cap_tether_1d",
+/// The same for a coin's history, which has no five-minute points. Never renamed either.
+fn coin_namespace(id: u64, interval: Interval) -> &'static str {
+    match (id == TETHER_ID, interval) {
+        (true, Interval::Day1) => "crypto_cap_tether_1d",
+        (true, _) => "crypto_cap_tether_1h",
+        (false, Interval::Day1) => "crypto_cap_coin_1d",
+        (false, _) => "crypto_cap_coin_1h",
     }
 }

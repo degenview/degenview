@@ -4,7 +4,7 @@ use crate::error::ProviderError;
 use crate::ports::http;
 use degenview_market_core::DataSource;
 use degenview_market_core::calendar::parse_iso8601;
-use degenview_market_core::market::crypto_cap::{BITCOIN_ID, Reading, TetherCap};
+use degenview_market_core::market::crypto_cap::{BITCOIN_ID, CoinCap, Reading};
 use serde_json::Value;
 
 /// The readings of a response, oldest first. A reading without a time or the figures an index is
@@ -35,13 +35,14 @@ fn reading(row: &Value) -> Option<Reading> {
         // Ether did not exist when the history starts.
         eth_dominance: row.get("ethDominance").and_then(finite).unwrap_or(0.0),
         tether_cap: None,
+        leaders_share: None,
     })
 }
 
-/// Tether's own history as the same website answers it: one point per hour or day, whose cap is
+/// One coin's own history as the same website answers it: one point per hour or day, whose cap is
 /// the one at the point's `timestamp` (the end of its hour or day). Oldest first; a point without
 /// a time or a cap is left out.
-pub(super) fn tether_caps(body: &str) -> Result<Vec<TetherCap>, ProviderError> {
+pub(super) fn coin_caps(body: &str) -> Result<Vec<CoinCap>, ProviderError> {
     let value: Value = serde_json::from_str(body)
         .map_err(|error| ProviderError::malformed(DataSource::CryptoCap, error))?;
     check_status(&value)?;
@@ -51,19 +52,19 @@ pub(super) fn tether_caps(body: &str) -> Result<Vec<TetherCap>, ProviderError> {
         .ok_or_else(|| {
             ProviderError::malformed(DataSource::CryptoCap, "expected a quotes array")
         })?;
-    let mut caps: Vec<TetherCap> = rows.iter().filter_map(tether_cap).collect();
+    let mut caps: Vec<CoinCap> = rows.iter().filter_map(coin_cap).collect();
     caps.sort_by_key(|cap| cap.time_ms);
     caps.dedup_by_key(|cap| cap.time_ms);
     Ok(caps)
 }
 
-fn tether_cap(row: &Value) -> Option<TetherCap> {
+fn coin_cap(row: &Value) -> Option<CoinCap> {
     let quote = row.get("quote")?;
     let time = quote
         .get("timestamp")
         .or_else(|| row.get("timeClose"))?
         .as_str()?;
-    Some(TetherCap {
+    Some(CoinCap {
         time_ms: parse_iso8601(time)?,
         market_cap: finite(quote.get("marketCap")?).filter(|cap| *cap > 0.0)?,
     })
