@@ -85,6 +85,8 @@ pub struct Checked {
     pub constant_fills: HashSet<usize>,
     /// The form of each `fill()` call site, which says what its positional arguments are.
     pub fill_forms: HashMap<usize, FillForm>,
+    /// The `nz(x)` call sites whose `x` is an int: what they give for `na` is one too.
+    pub int_nz: HashSet<usize>,
     /// The structures and functions that give something other than `na` where their last line
     /// gives nothing, by the source offset they start at (see [`Blank`]).
     pub blanks: HashMap<usize, Blank>,
@@ -127,6 +129,7 @@ pub struct TypeChecker {
     user_type_histories: HashSet<usize>,
     constant_fills: HashSet<usize>,
     fill_forms: HashMap<usize, FillForm>,
+    int_nz: HashSet<usize>,
     blanks: HashMap<usize, Blank>,
     request_blanks: HashMap<usize, Blank>,
     /// What each callable gives where its body's last line gives nothing, like `returns`.
@@ -203,6 +206,7 @@ impl TypeChecker {
             user_type_histories: HashSet::new(),
             constant_fills: HashSet::new(),
             fill_forms: HashMap::new(),
+            int_nz: HashSet::new(),
             blanks: HashMap::new(),
             request_blanks: HashMap::new(),
             returns_blank: vec![Blank::Na; callables_len],
@@ -238,6 +242,7 @@ impl TypeChecker {
             user_type_histories: checker.user_type_histories,
             constant_fills: checker.constant_fills,
             fill_forms: checker.fill_forms,
+            int_nz: checker.int_nz,
             blanks: checker.blanks,
             request_blanks: checker.request_blanks,
         }
@@ -254,6 +259,7 @@ impl TypeChecker {
         self.either.clear();
         self.by_place.clear();
         self.user_type_histories.clear();
+        self.int_nz.clear();
         self.blanks.clear();
         self.request_blanks.clear();
         self.bool_arguments.clear();
@@ -1229,6 +1235,9 @@ impl TypeChecker {
             _ => {}
         }
         let result = builtin_types::call(name, arguments, &values, qualifier);
+        if name == "nz" && arguments.len() == 1 && result.kind() == Some(ValueType::Int) {
+            self.int_nz.insert(site);
+        }
         if let Some(member) = name.strip_prefix("map.")
             && let Some((map, written)) = values.split_first()
         {
@@ -1515,12 +1524,7 @@ impl TypeChecker {
             {
                 receiver.clone()
             }
-            // A bool map gives bools back.
-            ("map", Ty::Map(_, element), "get" | "put" | "remove")
-                if **element == Ty::Scalar(ValueType::Bool) =>
-            {
-                (**element).clone()
-            }
+            ("map", Ty::Map(_, element), "get" | "put" | "remove") => (**element).clone(),
             (
                 "array",
                 Ty::Array(element),

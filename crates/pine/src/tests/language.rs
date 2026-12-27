@@ -4063,6 +4063,36 @@ fn a_typed_map_refuses_what_the_checker_could_not_see_it_was_given() {
     assert_eq!(runtime_error_code(&body), "PINE4040");
 }
 
+/// TradingView, 27 December 2026 (`mq.put("k", nz(mq.get("k")) + 1)` on a `map<string, int>`).
+#[test]
+fn nz_of_an_int_that_is_na_is_an_int() {
+    let session = run(
+        "var m = map.new<string, int>()\n\
+         m.put(\"k\", nz(m.get(\"k\")) + 1)\n\
+         count = m.get(\"k\")\n\
+         bump(map<string, int> of, string key) => of.put(key, nz(of.get(key)) + 1)\n\
+         bump(m, \"f\")\n\
+         inside = m.get(\"f\")\n\
+         int none = na\n\
+         zero = nz(none)\n\
+         given = nz(none, 7)\n\
+         held = nz(bar_index)\n\
+         float gap = na\n\
+         real = nz(gap)",
+        3,
+    );
+    for (name, expected) in [
+        ("count", RuntimeValue::Int(3)),
+        ("inside", RuntimeValue::Int(3)),
+        ("zero", RuntimeValue::Int(0)),
+        ("given", RuntimeValue::Int(7)),
+        ("held", RuntimeValue::Int(2)),
+        ("real", RuntimeValue::Float(0.0)),
+    ] {
+        assert_eq!(value(&session, name), expected, "{name}");
+    }
+}
+
 #[test]
 fn put_all_copies_every_pair_of_another_map() {
     let session = run(

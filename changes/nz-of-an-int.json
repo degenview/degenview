@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Pine: counting in a map of whole numbers, such as m.put(key, nz(m.get(key)) + 1), no longer stops the script. nz() of a missing whole number now gives a whole number.",
+      "de": "Pine: Das Zählen in einer Map mit ganzen Zahlen, etwa m.put(key, nz(m.get(key)) + 1), stoppt das Skript nicht mehr. nz() einer fehlenden ganzen Zahl ergibt jetzt eine ganze Zahl.",
+      "es": "Pine: contar en un mapa de números enteros, como m.put(key, nz(m.get(key)) + 1), ya no detiene el script. nz() de un entero ausente da ahora un entero.",
+      "hi": "Pine: पूर्णांकों वाले मैप में गिनती, जैसे m.put(key, nz(m.get(key)) + 1), अब स्क्रिप्ट को नहीं रोकती। अनुपस्थित पूर्णांक का nz() अब पूर्णांक देता है।",
+      "pl": "Pine: zliczanie w mapie liczb całkowitych, np. m.put(key, nz(m.get(key)) + 1), nie zatrzymuje już skryptu. nz() brakującej liczby całkowitej daje teraz liczbę całkowitą.",
+      "ru": "Pine: подсчёт в словаре целых чисел, например m.put(key, nz(m.get(key)) + 1), больше не останавливает скрипт. nz() от пропущенного целого теперь даёт целое число.",
+      "zh": "Pine：在整数映射中计数（例如 m.put(key, nz(m.get(key)) + 1)）不再使脚本停止。对缺失的整数使用 nz() 现在返回整数。",
+      "zh-Hant": "Pine：在整數映射中計數（例如 m.put(key, nz(m.get(key)) + 1)）不再使腳本停止。對缺少的整數使用 nz() 現在傳回整數。"
+    }
+  }
+]

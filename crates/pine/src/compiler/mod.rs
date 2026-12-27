@@ -20,7 +20,7 @@ use super::runtime::operators;
 use super::runtime::session::Session;
 use super::runtime::value::RuntimeValue;
 use super::strategy::StrategySettings;
-use super::syntax::ast::{Argument, BinaryOperator, EnumMember, Expression, Statement};
+use super::syntax::ast::{Argument, BinaryOperator, EnumMember, Expression, Literal, Statement};
 use program::{
     CompiledProgram, DeclarationMetadata, Import, InputDefinition, InputSchema, InputValue,
     ScriptType,
@@ -136,6 +136,7 @@ fn compile_internal(
     let mut constant_fills = HashSet::new();
     let mut blanks = HashMap::new();
     let mut request_blanks = HashMap::new();
+    let mut int_nz = HashSet::new();
     if !has_early_error {
         let mut checked = super::check::type_checker::TypeChecker::check_program(
             &statements,
@@ -165,6 +166,7 @@ fn compile_internal(
         constant_fills = checked.constant_fills;
         blanks = checked.blanks;
         request_blanks = checked.request_blanks;
+        int_nz = checked.int_nz;
         diagnostics.extend(super::check::constant_division::validate(&statements));
         diagnostics.extend(super::check::name_check::validate(
             &statements,
@@ -182,6 +184,26 @@ fn compile_internal(
             *blank = *known;
         }
     });
+    // An `na` has no type at run time, so what the checker knows of it is written out:
+    // `nz(count)` of an int gives the int 0, as `nz(count, 0)` does, not the float.
+    if !int_nz.is_empty() {
+        super::syntax::traversal::for_each_expression_mut(&mut statements, &mut |expression| {
+            if let Expression::Call {
+                arguments,
+                site,
+                range,
+                ..
+            } = expression
+                && int_nz.contains(site)
+            {
+                arguments.push(Argument {
+                    name: Some("replacement".to_owned()),
+                    value: Expression::Literal(Literal::Int(0), *range),
+                    name_range: None,
+                });
+            }
+        });
+    }
 
     CompiledProgram {
         source: normalized,
