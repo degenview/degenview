@@ -690,6 +690,8 @@ pub struct PaneSpec {
     /// The height the user dragged the pane to, as a fraction of the chart's height. `None` is the
     /// default: [`PANE_SHARE`] of the chart split equally between the expanded panes.
     pub share: Option<f32>,
+    /// How far the pane's value scale is stretched; `1.0` is none.
+    pub zoom: f64,
 }
 
 impl PaneSpec {
@@ -699,6 +701,7 @@ impl PaneSpec {
             id,
             collapsed: layout.collapsed,
             share: layout.share,
+            zoom: layout.zoom.unwrap_or(1.0),
         }
     }
 }

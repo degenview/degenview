@@ -3069,6 +3069,66 @@ mod right_click {
         }
     }
 
+    fn pane_zoom(rig: &Rig) -> f64 {
+        rig.card.pine_instances()[0].pane.zoom.unwrap_or(1.0)
+    }
+
+    #[test]
+    fn dragging_a_pane_axis_stretches_that_pane_alone() {
+        let (mut rig, pane) = with_pane();
+        let axis = Pos2::new(rig.rect.right() - 20.0, pane.y);
+        let (price, offset) = (rig.card.viewport.vertical, rig.offset());
+
+        rig.frame(vec![egui::Event::PointerMoved(axis)]);
+        rig.frame(Vec::new());
+        assert_eq!(rig.cursor, egui::CursorIcon::ResizeVertical);
+        rig.drag(axis, Vec2::new(30.0, -60.0));
+        let taller = pane_zoom(&rig);
+        assert!(taller > 1.0, "up makes the values taller: {taller}");
+        assert_eq!(rig.card.viewport.vertical, price, "the price scale stays");
+        assert_eq!(rig.offset(), offset, "no sideways pan");
+
+        rig.drag(axis, Vec2::new(0.0, 60.0));
+        assert!((pane_zoom(&rig) - 1.0).abs() < 1e-6, "and back down");
+
+        rig.press(axis);
+        rig.drag_to(axis, axis - Vec2::new(0.0, 40.0));
+        rig.frame(vec![egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }]);
+        rig.release(axis - Vec2::new(0.0, 40.0));
+        assert!((pane_zoom(&rig) - 1.0).abs() < 1e-6, "Escape puts it back");
+    }
+
+    #[test]
+    fn a_pane_axis_takes_the_wheel_and_double_click_and_reset_put_it_back() {
+        let (mut rig, pane) = with_pane();
+        let axis = Pos2::new(rig.rect.right() - 20.0, pane.y);
+        let visible = rig.card.viewport.horizontal.visible;
+
+        rig.frame(vec![egui::Event::PointerMoved(axis)]);
+        rig.wheel(Vec2::new(0.0, 100.0), Modifiers::NONE);
+        assert!(pane_zoom(&rig) > 1.0);
+        assert_eq!(rig.card.viewport.horizontal.visible, visible);
+        assert!(rig.card.viewport.vertical.is_default());
+
+        // Past the time of one double click, so the next two are a pair of their own.
+        rig.time += 1.0;
+        for _ in 0..2 {
+            rig.frame(vec![rig.button(axis, true)]);
+            rig.frame(vec![rig.button(axis, false)]);
+        }
+        assert_eq!(rig.card.pine_instances()[0].pane.zoom, None);
+
+        rig.drag(axis, Vec2::new(0.0, -60.0));
+        rig.card.reset_view();
+        assert_eq!(rig.card.pine_instances()[0].pane.zoom, None);
+    }
+
     #[test]
     fn a_pane_right_click_abandons_a_half_placed_drawing_as_the_plot_does() {
         let (mut rig, pane) = with_pane();

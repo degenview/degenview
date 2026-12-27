@@ -383,7 +383,9 @@ impl ChartCard {
                 for text in self.overlay_tag_texts(bars, &view, chart_type) {
                     widest = widest.max(measure(&text));
                 }
-                for (pane_rect, (id, pine)) in pane_rects.iter().zip(&pane_outputs) {
+                for ((pane_rect, spec), (id, pine)) in
+                    pane_rects.iter().zip(&pane_specs).zip(&pane_outputs)
+                {
                     // A pane without an output writes no axis labels.
                     if data.held_panes.contains_key(id) {
                         continue;
@@ -395,6 +397,7 @@ impl ChartCard {
                         &bars[view.start..view.end],
                         height,
                         view.slot_width,
+                        spec.zoom,
                         style,
                     ) {
                         widest = widest.max(measure_as(&label, bold));
@@ -859,6 +862,7 @@ impl ChartCard {
             .enumerate()
         {
             let collapsed = layout.pane_specs[index].collapsed;
+            let zoom = layout.pane_specs[index].zoom;
             let maximized = layout.maximized == Some(*id);
             if index > 0 || !layout.heights.main_collapsed || pane_rect.top() > rect.bottom() {
                 // The line between this pane and what lies above it.
@@ -908,8 +912,15 @@ impl ChartCard {
             if shows_values(*pane_rect)
                 && (hidden || waiting || held)
                 && *id != PREVIEW_INSTANCE
-                && let Some(scale) =
-                    readable_pane_scale(pine, view.visible, shown, plot, *pane_rect, slot_width)
+                && let Some(scale) = readable_pane_scale(
+                    pine,
+                    view.visible,
+                    shown,
+                    plot,
+                    *pane_rect,
+                    slot_width,
+                    zoom,
+                )
             {
                 let area = super::scripts::pane_plot(plot, *pane_rect);
                 pane_drawings(Pass::Under, painter, area, &scale);
@@ -924,6 +935,7 @@ impl ChartCard {
                     shown,
                     view.visible,
                     slot_width,
+                    zoom,
                     &x_for_index,
                     &width_for_index,
                     style,
@@ -1054,6 +1066,7 @@ impl ChartCard {
                 plot,
                 rect,
                 &layout.pane_rects,
+                &layout.pane_specs,
                 &layout.pane_outputs,
                 view.visible,
                 crosshair,
