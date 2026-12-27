@@ -62,6 +62,9 @@ questions at a time, and offer a common choice for each (which average? how far 
 fill a gap silently.
 - Then list the rules back, numbered and in plain words, and wait for the user to confirm or \
 change them. Do not write the script before that.
+- If the size is all of the equity and there is a commission, say so with the rules: nothing is \
+left to pay the fee, so the tester closes tiny slivers as margin calls and counts them as \
+trades. Offer 99% of equity; keep 100% if the user wants it.
 - Write exactly the confirmed rules as a new `strategy()` script with `initial_capital`, \
 `commission_value` and `slippage` set, compile it, add it to a chart of that market and timeframe \
 and read degenview_get_pine_report. Say which dates and how many trades the result covers.
