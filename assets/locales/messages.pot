@@ -1241,7 +1241,7 @@ msgstr ""
 msgid "Add in Settings"
 msgstr ""
 
-#: src/workspace/chart/symbol_picker.rs
+#: src/ui/chart/symbol_picker/quotes.rs
 msgid "Add it to see its price"
 msgstr ""
 
@@ -3026,6 +3026,12 @@ msgid ""
 " it was."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Bind the key to this computer's public IP address. Bitget then refuses the key"
+" from anywhere else."
+msgstr ""
+
 #: src/model/portfolio/mod.rs
 msgid "Bitcoin"
 msgstr ""
@@ -3347,6 +3353,11 @@ msgstr ""
 
 #: src/ui/trade/fields.rs
 msgid "Buy"
+msgstr ""
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Buy & hold"
 msgstr ""
 
 #: src/ui/portfolio/empty.rs
@@ -4962,7 +4973,9 @@ msgstr ""
 msgid "Comments"
 msgstr ""
 
+#: src/pine_studio/drawer/figures.rs
 #: src/ui/paper/account_sheet.rs
+#: src/ui/pine/report.rs
 msgid "Commission"
 msgstr ""
 
@@ -5392,6 +5405,7 @@ msgstr ""
 #: src/pine_studio/menu_bar/edit.rs
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/drawing/layer/menu.rs
+#: src/ui/kit/text_edit/menu.rs
 #: src/ui/settings/about.rs
 #: src/ui/settings/mcp/server.rs
 #: src/ui/watchlist/sidebar/mod.rs
@@ -5542,6 +5556,12 @@ msgstr ""
 #: src/ui/settings/broker_words.rs
 msgid ""
 "Copy the API key, the secret key (shown once) and the passphrase into the "
+"fields below."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Copy the API key, the secret key (shown once) and your passphrase into the "
 "fields below."
 msgstr ""
 
@@ -6462,6 +6482,7 @@ msgstr ""
 #: src/native_bridge.rs
 #: src/pine_studio/editor/navigation.rs
 #: src/pine_studio/menu_bar/edit.rs
+#: src/ui/kit/text_edit/menu.rs
 msgid "Cut"
 msgstr ""
 
@@ -7043,6 +7064,11 @@ msgstr ""
 msgid "Delta"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Demo keys read and trade the demo account only. No real money is involved."
+msgstr ""
+
 #: src/model/cursor/mod.rs
 msgid "Demonstration"
 msgstr ""
@@ -7289,6 +7315,12 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Dividends per share"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Do not enable withdrawals or transfers. DegenView never moves funds and does "
+"not need them."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -9671,6 +9703,19 @@ msgstr ""
 msgid "Give the client a short name"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Give the key read access to Unified account management, and read and write "
+"access to Unified account trade."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Give the key read-only access to Unified account management and Unified "
+"account trade. To place orders from DegenView, make Unified account trade read"
+" and write."
+msgstr ""
+
 #: src/model/chart/template/mod.rs
 msgid "Give the template a name."
 msgstr ""
@@ -10425,7 +10470,11 @@ msgid "Ichimoku Cloud"
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs
-msgid "Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two leading spans shifted forward. Price above the cloud is bullish, below is bearish, inside is indecision. The lagging span is the close, drawn back by the same distance."
+msgid ""
+"Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two "
+"leading spans shifted forward. Price above the cloud is bullish, below is "
+"bearish, inside is indecision. The lagging span is the close, drawn back by "
+"the same distance."
 msgstr ""
 
 #: src/model/app_theme/color.rs
@@ -13982,6 +14031,7 @@ msgstr ""
 
 #: src/model/chart/snapshot/studio.rs
 #: src/ui/paper/account_sheet.rs
+#: src/ui/pine/report.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/data_sources/words.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
@@ -15455,6 +15505,7 @@ msgstr ""
 #: src/native_bridge.rs
 #: src/pine_studio/editor/navigation.rs
 #: src/pine_studio/menu_bar/edit.rs
+#: src/ui/kit/text_edit/menu.rs
 msgid "Paste"
 msgstr ""
 
@@ -16904,6 +16955,13 @@ msgid ""
 " needed."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Read-only lets DegenView read balances and orders. Read and write trading lets"
+" it place, change and cancel spot orders. Withdrawal and transfer permissions "
+"are never needed."
+msgstr ""
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Reading"
 msgstr ""
@@ -17604,6 +17662,7 @@ msgid "Replace {market}"
 msgstr ""
 
 #: src/ui/drawing/properties/templates.rs
+#: src/ui/drawing/properties/tests.rs
 msgid "Replace “{name}”?"
 msgstr ""
 
@@ -18354,6 +18413,7 @@ msgstr ""
 #: src/ui/alert/pine_editor.rs
 #: src/ui/chart/settings/templates/mod.rs
 #: src/ui/drawing/properties/templates.rs
+#: src/ui/drawing/properties/tests.rs
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/workspace/layout_prompts.rs
@@ -18927,6 +18987,7 @@ msgid "Select"
 msgstr ""
 
 #: src/pine_studio/menu_bar/edit.rs
+#: src/ui/kit/text_edit/menu.rs
 msgid "Select All"
 msgstr ""
 
@@ -19368,6 +19429,11 @@ msgstr ""
 msgid "Sharing to {host}"
 msgstr ""
 
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Sharpe ratio"
+msgstr ""
+
 #: src/model/app_theme/color.rs
 msgid "Sheets and dialogs"
 msgstr ""
@@ -19646,6 +19712,10 @@ msgid "Showing the newest {shown} of {total}"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
+msgid "Shown on the API key management page of your account"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
 msgid "Shown on the API management page of your account"
 msgstr ""
 
@@ -19773,6 +19843,16 @@ msgstr ""
 msgid ""
 "Sign in to bingx.com and open the API management page of your account (Account"
 " > API management)."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Sign in to bitget.com and open API key management. Create a system-generated "
+"API key and choose a passphrase."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to bitget.com and switch to demo trading."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -19951,6 +20031,11 @@ msgstr[1] ""
 
 #: src/model/drawings/style.rs
 msgid "Skull"
+msgstr ""
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Slippage"
 msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
@@ -22022,6 +22107,10 @@ msgstr ""
 
 #: src/ui/settings/metatrader.rs
 msgid "The one running"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "The one you chose when creating the key"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -25206,6 +25295,13 @@ msgstr ""
 msgid "Which terminal"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"While in demo trading, open API key management and create a Demo API key with "
+"a passphrase. A demo key works only for demo trading; a live key is refused "
+"here."
+msgstr ""
+
 #: src/model/drawings/style.rs
 msgid "White flag"
 msgstr ""
@@ -25515,6 +25611,12 @@ msgstr ""
 
 #: src/service/provider_message.rs
 msgid "Your Alpaca plan does not include this data"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Your Bitget account must be a Unified Trading Account. A Classic account can "
+"be upgraded on bitget.com."
 msgstr ""
 
 #: src/service/provider_message.rs
@@ -26320,6 +26422,14 @@ msgid "{amount} day"
 msgid_plural "{amount} days"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/ui/pine/report.rs
+msgid "{amount} per contract"
+msgstr ""
+
+#: src/ui/pine/report.rs
+msgid "{amount} per order"
+msgstr ""
 
 #: src/ui/portfolio/cards/value_chart.rs
 msgid "{amount} vs invested"
@@ -27211,6 +27321,12 @@ msgstr[1] ""
 #: src/ui/settings/sync.rs
 msgid "{count} template"
 msgid_plural "{count} templates"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/pine/report.rs
+msgid "{count} tick"
+msgid_plural "{count} ticks"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -29888,56 +30004,4 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Your Bitget account must be a Unified Trading Account. A Classic account can be upgraded on bitget.com."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Sign in to bitget.com and open API key management. Create a system-generated API key and choose a passphrase."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Give the key read-only access to Unified account management and Unified account trade. To place orders from DegenView, make Unified account trade read and write."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Do not enable withdrawals or transfers. DegenView never moves funds and does not need them."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Bind the key to this computer's public IP address. Bitget then refuses the key from anywhere else."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Copy the API key, the secret key (shown once) and your passphrase into the fields below."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Read-only lets DegenView read balances and orders. Read and write trading lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Shown on the API key management page of your account"
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "The one you chose when creating the key"
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Sign in to bitget.com and switch to demo trading."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "While in demo trading, open API key management and create a Demo API key with a passphrase. A demo key works only for demo trading; a live key is refused here."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Give the key read access to Unified account management, and read and write access to Unified account trade."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Demo keys read and trade the demo account only. No real money is involved."
 msgstr ""

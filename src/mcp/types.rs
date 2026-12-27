@@ -544,6 +544,10 @@ pub struct PineReportMetrics {
     pub max_drawdown_fraction: Option<f64>,
     pub open_profit: Option<f64>,
     pub open_trades: usize,
+    /// Monthly returns above the script's risk-free rate over their deviation, not annualised.
+    pub sharpe_ratio: Option<f64>,
+    /// What holding the market from the first trade's entry would have returned (0.1 = 10%).
+    pub buy_and_hold_return: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]

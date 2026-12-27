@@ -4,6 +4,7 @@
 pub mod broker;
 pub mod builtins;
 pub mod monte_carlo;
+mod performance;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum QuantityType {
@@ -39,6 +40,8 @@ pub struct StrategySettings {
     pub currency: Option<String>,
     pub process_orders_on_close: bool,
     pub calc_on_every_tick: bool,
+    /// The yearly risk-free rate the Sharpe ratio is measured against, in percent.
+    pub risk_free_rate: f64,
 }
 
 impl Default for StrategySettings {
@@ -57,6 +60,7 @@ impl Default for StrategySettings {
             currency: None,
             process_orders_on_close: false,
             calc_on_every_tick: false,
+            risk_free_rate: 2.0,
         }
     }
 }
@@ -227,6 +231,12 @@ pub struct StrategyReport {
     pub equity: Vec<f64>,
     /// Unrealized P&L of the open position at the last bar, net of entry commissions.
     pub open_profit: f64,
+    /// The monthly Sharpe ratio, as TradingView measures it (see `performance`); `None` for a run
+    /// too short to say.
+    pub sharpe_ratio: Option<f64>,
+    /// What holding the market would have returned on the initial capital (0.1 = 10%), bought at
+    /// the first trade's entry price and held to the last bar, with no costs. `None` without a trade.
+    pub buy_and_hold_return: Option<f64>,
     /// The chart the strategy ran on. On a price-based chart its orders filled at that chart's
     /// constructed prices, which are not prices anyone traded at.
     pub chart: degenview_bars::ChartKind,

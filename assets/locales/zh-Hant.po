@@ -27537,3 +27537,31 @@ msgstr "授予金鑰「Unified account management」的讀取權限，以及「U
 #: src/ui/settings/broker_words.rs
 msgid "Demo keys read and trade the demo account only. No real money is involved."
 msgstr "模擬金鑰只讀取和交易模擬帳戶。不涉及真實資金。"
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Buy & hold"
+msgstr "買入並持有"
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Sharpe ratio"
+msgstr "夏普比率"
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Slippage"
+msgstr "滑價"
+
+#: src/ui/pine/report.rs
+msgid "{amount} per order"
+msgstr "每筆訂單 {amount}"
+
+#: src/ui/pine/report.rs
+msgid "{amount} per contract"
+msgstr "每口合約 {amount}"
+
+#: src/ui/pine/report.rs
+msgid "{count} tick"
+msgid_plural "{count} ticks"
+msgstr[0] "{count} 個最小跳動點"
