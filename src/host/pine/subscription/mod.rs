@@ -163,7 +163,8 @@ struct Running {
     controller: Result<ExecutionController, ScriptFailure>,
     /// Holds requested series across a replay and detects corrections to those series.
     series: SeriesHold,
-    restated: Option<u64>,
+    /// The restatement and feed revision of the bars last run.
+    restated: Option<(u64, u64)>,
 }
 
 impl Running {
@@ -270,8 +271,9 @@ impl Running {
         let Ok(controller) = &mut self.controller else {
             return (data, Vec::new());
         };
-        let replay = self.restated != Some(market.restated) || self.series.restated();
-        self.restated = Some(market.restated);
+        let read = Some((market.restated, market.feed));
+        let replay = self.restated != read || self.series.restated();
+        self.restated = read;
         let constructed;
         let bars = if let Some(construction) = self.key.construction {
             constructed = synthetic::build_with(
@@ -505,6 +507,7 @@ impl PineSubscriptionHost {
         let snapshot = MarketSnapshot {
             bars: std::sync::Arc::new(bars.to_vec()),
             restated: 0,
+            feed: 0,
             error: None,
             freshness: Default::default(),
         };

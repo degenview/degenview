@@ -775,8 +775,15 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   market data plan, so the venue asks for one SIP snapshot: Basic refuses it (403), Algo Trader Plus
   answers. It asks before the first candles, quotes or chain of a login, keeps the answer an hour (a
   minute when the request told nothing, keeping what was known), and drops it when a paid plan's SIP
-  request is refused. The answer is published as `AlpacaPlan::current()`, which feeds, chart labels,
-  `bars_are_real_time`, `bars_delay` and the candle cache key read. There is no setting.
+  request is refused. An answer is held and published only while the login it was asked with is
+  still the one in use (`Alpaca::signed_in` notes the credentials' stamp). The answer is published as
+  `AlpacaPlan::current()`, which feeds, chart labels, `bars_are_real_time` and `bars_delay` read.
+  There is no setting.
+- **Feed revision** (`DataSource::feed_revision`). It moves whenever the published plan changes,
+  for Alpaca's shares and formulas with such a leg. Whatever holds candles and extends them (the
+  series cache, charts, compared markets, Pine alert datasets, `request.security`, Script Preview)
+  notes it *before* asking, and never joins candles of two revisions, newer or older. A new holder
+  does the same.
 - **Alpaca feeds** (`degenview_market_core::market::feed`). On Algo Trader Plus every bar, quote and
   trade comes from SIP (consolidated, real time): the socket is `v2/sip`, without a symbol limit, and
   one `snapshots?feed=sip` round holds the extended-hours price too. On Basic, bars of a day and
@@ -788,8 +795,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   entitlement, and a caller's range is trimmed by the provider. A SIP `start` inside the delay is
   refused on Basic too (403, with or without `end`, measured on `1Day`), so `bars_window` makes no
   request. Charts name their feed (`DataSource::chart_feed_label`); `display_name()` stays
-  `Alpaca (IEX)` because portfolio and paper keys are built from it. A chart whose feed changes
-  (`Chart::candles_feed`) drops the older candles it held. Beside its bars, the shared trade socket
+  `Alpaca (IEX)` because portfolio and paper keys are built from it. Beside its bars, the shared trade socket
   (below) extends a real-time intraday chart's forming candle.
 - **Pre market, post market and overnight price** (as TradingView shows it beside a stock's own; observed on
   `NASDAQ:AAPL`, 2026-12-01 05:30 New York). While the regular session is shut

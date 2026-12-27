@@ -85,6 +85,8 @@ struct Held {
     unsettled_from: Option<i64>,
     /// The version of the user's series it was fetched from; None for a provider's.
     version: Option<Version>,
+    /// The feed revision noted before it was fetched ([`DataSource::feed_revision`]).
+    feed: u64,
 }
 
 /// The version now of the series `key` reads, if it is one of the user's own.
@@ -95,6 +97,12 @@ fn version_of(key: &SecurityKey) -> Option<Version> {
         .source()
         .restates_history(market.as_str())
         .then(|| changes::version_of(market.source(), market.as_str()))
+}
+
+/// The feed revision now of the series `key` reads.
+fn feed_of(key: &SecurityKey) -> u64 {
+    let (plain, _) = ticker::split(&key.symbol);
+    super::resolve_symbol(plain).map_or(0, |market| market.source().feed_revision(market.as_str()))
 }
 
 /// How many of `candles` open before the chart's end. A chart that ends earlier than the last one
@@ -222,14 +230,18 @@ impl SeriesHold {
         }
     }
 
-    /// Whether a series the run has read was rewritten since: what it computed from the earlier
-    /// bars no longer holds.
+    /// Whether a series the run has read was rewritten since, or is served by another feed: what
+    /// it computed from the earlier bars no longer holds.
     pub fn restated(&self) -> bool {
         lock(&self.0).asked.iter().any(|(key, entry)| {
-            let held = lock(entry).version;
-            held.is_some_and(|held| {
-                version_of(key).is_some_and(|now| now.restated != held.restated)
-            })
+            let (version, feed) = {
+                let held = lock(entry);
+                (held.version, held.feed)
+            };
+            feed != feed_of(key)
+                || version.is_some_and(|held| {
+                    version_of(key).is_some_and(|now| now.restated != held.restated)
+                })
         })
     }
 
@@ -304,10 +316,11 @@ impl SeriesCache {
             .filter_map(|(_, entry)| entry.upgrade())
             .collect();
         let now = version_of(&slot.key);
+        let feed = feed_of(&slot.key);
         relatives
             .iter()
             .map(|entry| lock(entry).clone())
-            .filter(|held| !held.candles.is_empty() && held.version == now)
+            .filter(|held| !held.candles.is_empty() && held.version == now && held.feed == feed)
             .max_by_key(|held| {
                 let first = held.candles.first().map(|candle| candle.open_time);
                 (held.fetched_at, std::cmp::Reverse(first))
@@ -385,6 +398,10 @@ impl<'a> Reader<'a> {
             .get(slot)
             .and_then(Weak::upgrade)?;
         let mut held = lock(&entry).clone();
+        // Another feed's series is as good as not held.
+        if held.feed != feed_of(&slot.key) {
+            return None;
+        }
         if let (Some(then), Some(now)) = (held.version, version_of(&slot.key)) {
             // A series rewritten since is as good as not held.
             if then.restated != now.restated {
@@ -466,8 +483,10 @@ impl<'a> Reader<'a> {
     ) -> Option<Vec<Kline>> {
         // Noted before the source is read, so that what arrives meanwhile is read again.
         let version = version_of(&slot.key);
+        let feed = feed_of(&slot.key);
         let fetched = |candles: Vec<Kline>| Held {
             version,
+            feed,
             unsettled_from: settle_ms
                 .and_then(|settle| first_unsettled(&candles, settle, now_ms, end_ms)),
             candles,
@@ -505,6 +524,11 @@ impl<'a> Reader<'a> {
             Some(current) => current,
             None => fetched(all()?),
         };
+        // A change of feed while the source was asked may have put two feeds' candles together:
+        // the next ask reads the series anew.
+        if feed != feed_of(&slot.key) {
+            return None;
+        }
         let answer = current.candles[..before_end(&current.candles, end_ms)].to_vec();
         self.keep(slot.clone(), current);
         Some(answer)
@@ -586,6 +610,21 @@ mod tests {
             .held_by(&hold)
             .candles(&key(), chart(180), SETTLE, SEEDED, all, no_tail);
         (cache, hold)
+    }
+
+    #[test]
+    fn a_series_of_another_feed_is_fetched_whole_and_replays_its_run() {
+        let (cache, hold) = seeded();
+        assert!(!hold.restated());
+        for entry in lock(&hold.0).asked.values() {
+            lock(entry).feed = u64::MAX;
+        }
+        assert!(hold.restated());
+        let all = || Some(candles(&[120], 2.0));
+        let answer = cache
+            .held_by(&hold)
+            .candles(&key(), chart(180), SETTLE, LATER, all, no_tail);
+        assert_eq!(closes(&answer.expect("candles")), [(120, 2.0)]);
     }
 
     #[test]

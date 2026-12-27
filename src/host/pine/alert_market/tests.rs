@@ -161,6 +161,7 @@ fn an_open_chart_owns_the_fetch_and_the_last_chart_snapshot_survives_closing() {
         now,
         &[candle(0, 3.0), candle(3_600_000, 4.0)],
         0,
+        0,
         None,
         Default::default(),
         true,
@@ -176,6 +177,36 @@ fn an_open_chart_owns_the_fetch_and_the_last_chart_snapshot_survives_closing() {
     assert!(Arc::ptr_eq(&before.bars, &while_loading.bars));
     assert_eq!(lock(&backend.jobs).len(), 1);
     assert_eq!(lock(&backend.subscriptions).len(), 1);
+}
+
+#[test]
+fn a_chart_that_changes_feed_starts_the_alerts_history_over() {
+    let key = MarketKey::new("BINANCE:FEEDCHARTUSDT", Timeframe::HOUR_1).unwrap();
+    let mut market = AlertMarket::with_backend(Arc::new(Fake::default()));
+    let now = Instant::now();
+    let chart = ChartPublisher::new(key.market.clone(), key.timeframe, now);
+    let bars = [candle(0, 3.0), candle(3_600_000, 4.0)];
+    market.sync([key.clone()], now, None);
+    chart.publish(now, &bars, 0, 1, None, Default::default(), true);
+    market.sync([key.clone()], now, None);
+    assert_eq!(market.snapshot(&key).unwrap().bars.len(), 2);
+
+    // The same feed's newest bar alone keeps the older one; another feed's does not.
+    chart.publish(now, &bars[1..], 0, 1, None, Default::default(), true);
+    market.sync([key.clone()], now, None);
+    assert_eq!(market.snapshot(&key).unwrap().bars.len(), 2);
+    chart.publish(
+        now,
+        &[candle(3_600_000, 5.0)],
+        0,
+        2,
+        None,
+        Default::default(),
+        true,
+    );
+    market.sync([key.clone()], now, None);
+    let held = market.snapshot(&key).unwrap();
+    assert_eq!((held.bars.len(), held.feed), (1, 2));
 }
 
 #[test]

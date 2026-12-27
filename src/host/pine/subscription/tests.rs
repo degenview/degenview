@@ -73,6 +73,7 @@ fn setup(rows: &[PineAlertSubscription]) -> (Store, PineSubscriptionHost) {
 
 fn market() -> MarketSnapshot {
     MarketSnapshot {
+        feed: 0,
         bars: Arc::new(
             (0..5)
                 .map(|index| Kline {

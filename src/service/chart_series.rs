@@ -39,6 +39,8 @@ pub(crate) struct ChartSnapshot {
 pub(crate) struct Snapshot {
     pub bars: Arc<Vec<Kline>>,
     pub restated: u64,
+    /// The [`feed revision`](degenview_market_core::DataSource::feed_revision) of `bars`.
+    pub feed: u64,
     pub error: Option<ProviderError>,
     pub freshness: Freshness,
 }
@@ -58,6 +60,7 @@ pub(crate) struct Freshness {
 
 struct Fetched {
     limit: u32,
+    feed: u64,
     version: changes::Version,
     at: Instant,
     result: FetchResult,
@@ -74,6 +77,7 @@ struct Shared {
 
 struct FetchedPage {
     end: i64,
+    feed: u64,
     version: changes::Version,
     at: Instant,
     result: Result<Vec<Kline>, ProviderError>,
@@ -127,11 +131,13 @@ impl ChartPublisher {
         self.shared.readers.load(Ordering::Acquire) > 0
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn publish(
         &self,
         now: Instant,
         bars: &[Kline],
         restated: u64,
+        feed: u64,
         error: Option<&ProviderError>,
         freshness: Freshness,
         warmed: bool,
@@ -146,6 +152,7 @@ impl ChartPublisher {
             snapshot.bars = Arc::new(bars.to_vec());
         }
         snapshot.restated = restated;
+        snapshot.feed = feed;
         snapshot.error = error.cloned();
         snapshot.freshness = freshness;
     }
@@ -162,7 +169,8 @@ impl Reader {
         Self { shared }
     }
 
-    /// Among charts of the same dataset, prefer an available answer, then the longest history.
+    /// Among charts of the same dataset, prefer an available answer, the newest feed, then the
+    /// longest history.
     pub(crate) fn chart(&mut self, now: Instant) -> Option<ChartSnapshot> {
         lock(&self.shared.charts)
             .iter()
@@ -176,6 +184,7 @@ impl Reader {
                 let snapshot = &chart.snapshot;
                 (
                     !snapshot.bars.is_empty(),
+                    snapshot.feed,
                     snapshot.error.is_none(),
                     snapshot.bars.last().map(|bar| bar.open_time),
                     snapshot.bars.len(),
@@ -201,8 +210,10 @@ pub(super) fn fetch(
     let shared = find(market, timeframe);
     let mut fetched = lock(&shared.fetch);
     let version = changes::version_of(market.source(), market.as_str());
+    let feed = market.source().feed_revision(market.as_str());
     if let Some(answer) = &*fetched
         && answer.limit == limit
+        && answer.feed == feed
         && answer.version == version
         && answer.at.elapsed() < SHARED_FETCH
     {
@@ -211,6 +222,7 @@ pub(super) fn fetch(
     let result = make();
     *fetched = Some(Fetched {
         limit,
+        feed,
         version,
         at: Instant::now(),
         result: result.clone(),
@@ -227,8 +239,10 @@ pub(crate) fn page(
     let shared = find(market, timeframe);
     let mut fetched = lock(&shared.page);
     let version = changes::version_of(market.source(), market.as_str());
+    let feed = market.source().feed_revision(market.as_str());
     if let Some(answer) = &*fetched
         && answer.end == end
+        && answer.feed == feed
         && answer.version == version
         && answer.at.elapsed() < SHARED_FETCH
     {
@@ -243,6 +257,7 @@ pub(crate) fn page(
     ));
     *fetched = Some(FetchedPage {
         end,
+        feed,
         version,
         at: Instant::now(),
         result: result.clone(),

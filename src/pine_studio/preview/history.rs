@@ -31,6 +31,8 @@ pub(super) struct Backfill {
     older: Vec<Kline>,
     wanted: usize,
     pages: usize,
+    /// The feed revision of the candles the stretch goes in front of.
+    feed: u64,
     /// The page on its way.
     inbox: Option<Pending<Result<Vec<Kline>, ProviderError>>>,
 }
@@ -131,6 +133,10 @@ impl PreviewState {
         if !self.range.keeps_history() {
             return None;
         }
+        let feed = self.market.source.feed_revision(&self.market.ticker);
+        if self.candles_feed.is_some_and(|held| held != feed) {
+            return None;
+        }
         if self.backfill.is_none() {
             let held = self.candles.len();
             let missing = self.range.bars().saturating_sub(held);
@@ -141,6 +147,7 @@ impl PreviewState {
             self.older.started();
             self.backfill = Some(Backfill {
                 wanted: missing.min(CHUNK),
+                feed,
                 ..Backfill::default()
             });
         }
@@ -200,6 +207,12 @@ impl PreviewState {
         let Some(stretch) = &mut self.backfill else {
             return;
         };
+        // A page of another feed than the candles it was to go in front of is dropped, with
+        // what was collected.
+        if stretch.feed != self.market.source.feed_revision(&self.market.ticker) {
+            self.forget_older();
+            return;
+        }
         stretch.inbox = None;
         stretch.pages += 1;
         let failed = result.is_err();

@@ -80,7 +80,7 @@ impl Alpaca {
         &self,
         requests: &[&QuoteRequest],
     ) -> Result<HashMap<String, SourceQuote>, ProviderError> {
-        let auth = self.auth()?;
+        let (auth, stamp) = self.signed_in()?;
         let symbols = requests
             .iter()
             .map(|request| request.symbol.as_str())
@@ -106,7 +106,7 @@ impl Alpaca {
                 },
             )
         };
-        let paid = self.plan(&auth).is_paid();
+        let paid = self.plan(&auth, stamp).is_paid();
         let live = if paid {
             snapshots("sip").inspect_err(|error| {
                 if error.kind == ErrorKind::NotInPlan {

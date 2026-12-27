@@ -174,8 +174,8 @@ impl CandleSource for Alpaca {
         } = *request;
         let plan = market_plan(symbol, timeframe)?;
         let requested = plan.base_count(span.count()).min(MAX_BARS);
-        let auth = self.auth()?;
-        let tier = self.plan(&auth);
+        let (auth, stamp) = self.signed_in()?;
+        let tier = self.plan(&auth, stamp);
         match span {
             Span::Latest(_) => {
                 let series = Series::of(symbol.as_str(), plan.base(), symbol.session(), tier);

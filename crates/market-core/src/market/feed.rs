@@ -14,7 +14,7 @@
 use super::contract::ContractKind;
 use crate::market::session::SessionMode;
 use crate::{DataSource, Timeframe};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 /// How long after the regular close a stock's bars may still change: a Basic account gets the
@@ -49,6 +49,9 @@ pub enum AlpacaPlan {
 
 /// Whether the account in use was last found to have the paid plan.
 static PAID_PLAN: AtomicBool = AtomicBool::new(false);
+/// How often the published plan has changed, and with it which feeds Alpaca's bars come from
+/// ([`DataSource::feed_revision`]).
+static FEED_REVISION: AtomicU64 = AtomicU64::new(0);
 
 impl AlpacaPlan {
     /// The plan last published; Basic until one is.
@@ -62,7 +65,10 @@ impl AlpacaPlan {
 
     /// Makes this the plan charts, labels and paper trading go by.
     pub fn publish(self) {
-        PAID_PLAN.store(self == Self::AlgoTraderPlus, Ordering::Relaxed);
+        let paid = self == Self::AlgoTraderPlus;
+        if PAID_PLAN.swap(paid, Ordering::SeqCst) != paid {
+            FEED_REVISION.fetch_add(1, Ordering::SeqCst);
+        }
     }
 
     pub const fn is_paid(self) -> bool {
@@ -118,6 +124,25 @@ fn alpaca_bars_late(timeframe: Timeframe, session: SessionMode, plan: AlpacaPlan
 }
 
 impl DataSource {
+    /// Which feeds the candles of `symbol` come from, as a number that moves when they change (an
+    /// Alpaca account's plan; 0 for a market with one feed). Candles of two revisions are two
+    /// series and are never joined. Note it before asking for candles, so that an answer a change
+    /// overtook is not taken for one of the new feed.
+    pub fn feed_revision(self, symbol: &str) -> u64 {
+        let alpaca =
+            |source: Self, symbol: &str| source == Self::Alpaca && source.option(symbol).is_none();
+        let follows_the_plan = alpaca(self, symbol)
+            || self
+                .legs(symbol)
+                .iter()
+                .any(|leg| alpaca(leg.source, &leg.symbol));
+        if follows_the_plan {
+            FEED_REVISION.load(Ordering::SeqCst)
+        } else {
+            0
+        }
+    }
+
     /// How a chart of `symbol` at `timeframe` names where its bars come from: the exchange, and
     /// for Alpaca the feed that carries them. [`DataSource::display_name`] stays the venue's
     /// stable name; portfolio and paper keys are built from it. What a person reads is written in

@@ -30,6 +30,9 @@ pub(super) struct Held {
 }
 
 struct Asked {
+    /// The credentials' login stamp when asked: a login replaced since makes the answer old, the
+    /// same one saved again included.
+    stamp: u64,
     /// The login that was asked about; `None` stands for any, in a test.
     login: Option<AlpacaAuth>,
     until_ms: i64,
@@ -39,13 +42,17 @@ struct Asked {
 impl Alpaca {
     /// The plan of the account `auth` signs in to, asking Alpaca when it is not known. A request
     /// that tells nothing keeps what was known of this login, else Basic.
-    pub(super) fn plan(&self, auth: &AlpacaAuth) -> AlpacaPlan {
+    pub(super) fn plan(&self, auth: &AlpacaAuth, stamp: u64) -> AlpacaPlan {
         let mut asked = lock(&self.plan.asked);
         let now = self.clock.now_ms();
-        let known = asked
-            .as_ref()
-            .filter(|asked| asked.login.as_ref().is_none_or(|login| login == auth));
+        let in_use = || self.credentials.alpaca_login_stamp() == stamp;
+        let known = asked.as_ref().filter(|asked| {
+            asked.stamp == stamp && asked.login.as_ref().is_none_or(|login| login == auth)
+        });
         if let Some(known) = known.filter(|known| now < known.until_ms) {
+            if in_use() {
+                self.publish_plan(known.plan, stamp);
+            }
             return known.plan;
         }
         let before = known.map(|known| known.plan);
@@ -62,12 +69,17 @@ impl Alpaca {
             Err(error) if error.kind == ErrorKind::NotInPlan => (AlpacaPlan::Basic, HOLD_MS),
             Err(_) => (before.unwrap_or_default(), RETRY_MS),
         };
-        *asked = Some(Asked {
-            login: Some(auth.clone()),
-            until_ms: now + hold,
-            plan,
-        });
-        self.publish_plan(plan);
+        // A login replaced while Alpaca was asked: the answer is good for this request, which
+        // the old login signs, and says nothing of the account now in use.
+        if in_use() {
+            *asked = Some(Asked {
+                stamp,
+                login: Some(auth.clone()),
+                until_ms: now + hold,
+                plan,
+            });
+            self.publish_plan(plan, stamp);
+        }
         plan
     }
 
@@ -78,7 +90,7 @@ impl Alpaca {
             return AlpacaPlan::Basic;
         }
         if self.plan.paid_stamp.load(Ordering::Relaxed) != self.credentials.alpaca_login_stamp() {
-            self.publish_plan(AlpacaPlan::Basic);
+            self.publish_plan(AlpacaPlan::Basic, self.credentials.alpaca_login_stamp());
             return AlpacaPlan::Basic;
         }
         AlpacaPlan::AlgoTraderPlus
@@ -90,10 +102,8 @@ impl Alpaca {
         *lock(&self.plan.asked) = None;
     }
 
-    fn publish_plan(&self, plan: AlpacaPlan) {
-        self.plan
-            .paid_stamp
-            .store(self.credentials.alpaca_login_stamp(), Ordering::Relaxed);
+    fn publish_plan(&self, plan: AlpacaPlan, stamp: u64) {
+        self.plan.paid_stamp.store(stamp, Ordering::Relaxed);
         self.plan.paid.store(plan.is_paid(), Ordering::Relaxed);
         plan.publish();
     }
@@ -107,6 +117,7 @@ impl Alpaca {
             .store(self.credentials.alpaca_login_stamp(), Ordering::Relaxed);
         self.plan.paid.store(plan.is_paid(), Ordering::Relaxed);
         *lock(&self.plan.asked) = Some(Asked {
+            stamp: self.credentials.alpaca_login_stamp(),
             login: None,
             until_ms: i64::MAX,
             plan,
@@ -137,6 +148,11 @@ mod tests {
 
     fn auth() -> AlpacaAuth {
         AlpacaAuth::keys("key-id", "secret")
+    }
+
+    /// The plan asked for the login as it is now.
+    fn ask(alpaca: &Alpaca, auth: &AlpacaAuth) -> AlpacaPlan {
+        alpaca.plan(auth, alpaca.credentials.alpaca_login_stamp())
     }
 
     fn bars(alpaca: &Alpaca, timeframe: Timeframe) {
@@ -184,6 +200,29 @@ mod tests {
     }
 
     #[test]
+    fn an_answer_belongs_to_the_login_in_use_when_it_was_asked() {
+        let rig = Rig::new();
+        rig.http.on(PROBE, "{}").on(PROBE, "{}").on(PROBE, "{}");
+        let alpaca = unasked(&rig);
+        // A request signed with a login since replaced: good for that request alone.
+        let (old, stamp) = alpaca.signed_in().expect("keys");
+        rig.credentials.save_alpaca("other", "secret");
+        assert_eq!(alpaca.plan(&old, stamp), AlpacaPlan::AlgoTraderPlus);
+        assert_eq!(alpaca.symbol_allowance(), Some(30), "not the new account's");
+        assert!(lock(&alpaca.plan.asked).is_none());
+
+        // The first login saved again within the hour is asked about again, so that the
+        // socket goes by the same plan as the requests.
+        rig.credentials.save_alpaca("key-id", "secret");
+        ask(&alpaca, &auth());
+        rig.credentials.save_alpaca("key-id", "secret");
+        assert_eq!(alpaca.symbol_allowance(), Some(30));
+        ask(&alpaca, &auth());
+        assert_eq!(alpaca.symbol_allowance(), None);
+        assert_eq!(rig.http.urls().len(), 3);
+    }
+
+    #[test]
     fn a_free_account_keeps_iex_and_its_symbol_limit() {
         let rig = Rig::new();
         rig.http.fail(PROBE, Error::Status(403));
@@ -203,26 +242,26 @@ mod tests {
         let rig = Rig::new();
         rig.http.fail(PROBE, Error::Status(429));
         let alpaca = unasked(&rig);
-        assert_eq!(alpaca.plan(&auth()), AlpacaPlan::Basic);
-        assert_eq!(alpaca.plan(&auth()), AlpacaPlan::Basic);
+        assert_eq!(ask(&alpaca, &auth()), AlpacaPlan::Basic);
+        assert_eq!(ask(&alpaca, &auth()), AlpacaPlan::Basic);
         assert_eq!(rig.http.urls().len(), 1);
         rig.clock.advance(Duration::from_millis(RETRY_MS as u64));
-        alpaca.plan(&auth());
+        ask(&alpaca, &auth());
         assert_eq!(rig.http.urls().len(), 2);
 
         // Another login is another account.
-        alpaca.plan(&AlpacaAuth::keys("other", "secret"));
+        ask(&alpaca, &AlpacaAuth::keys("other", "secret"));
         assert_eq!(rig.http.urls().len(), 3);
 
         let rig = Rig::new();
         rig.http.fail(PROBE, Error::Status(403));
         let alpaca = unasked(&rig);
-        alpaca.plan(&auth());
+        ask(&alpaca, &auth());
         rig.clock.advance(Duration::from_millis(HOLD_MS as u64 - 1));
-        alpaca.plan(&auth());
+        ask(&alpaca, &auth());
         assert_eq!(rig.http.urls().len(), 1);
         rig.clock.advance(Duration::from_millis(1));
-        alpaca.plan(&auth());
+        ask(&alpaca, &auth());
         assert_eq!(rig.http.urls().len(), 2);
     }
 

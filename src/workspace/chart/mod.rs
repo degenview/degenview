@@ -98,9 +98,10 @@ pub(super) struct Chart {
     data_version: crate::service::custom::changes::Version,
     /// The `restated` of the version `candles` were read at.
     candles_restated: u64,
-    /// The feed the candles held came from. Another one (an Alpaca account's plan changed) is
-    /// another series, which the older candles are no part of.
-    candles_feed: Option<&'static str>,
+    /// The [`feed revision`](DataSource::feed_revision) of the candles held, and the one noted
+    /// when the latest fetch was asked. Candles of another are no part of these.
+    candles_feed: Option<u64>,
+    fetch_feed: u64,
     pub(super) inbox: Option<Receiver<Result<Fetched, ProviderError>>>,
     /// What is known of the history behind the oldest candle, and the request for it, if any.
     pub(super) older: OlderHistory,
@@ -255,6 +256,7 @@ impl Chart {
             data_version: Default::default(),
             candles_restated: 0,
             candles_feed: None,
+            fetch_feed: 0,
             inbox: None,
             older: OlderHistory::default(),
             older_inbox: None,
@@ -445,6 +447,7 @@ impl Chart {
     /// caller fetches.
     pub(super) fn forget_candles(&mut self) {
         self.candles.clear();
+        self.candles_feed = None;
         self.series_publisher = None;
         self.series_gap_since_ms = None;
         self.data_as_of_ms = None;
@@ -548,6 +551,7 @@ impl Chart {
             self.candles.len(),
             source.opening_candles(CANDLE_LIMIT),
         );
+        self.fetch_feed = source.feed_revision(&symbol);
         // Noted before the read, so that what arrives during it is read again.
         self.data_version = crate::service::custom::changes::version_of(source, &symbol);
         self.chart.set_market(source, &symbol, timeframe);
@@ -633,6 +637,7 @@ impl Chart {
                 now,
                 &bars[start..],
                 self.candles_restated,
+                self.candles_feed.unwrap_or_default(),
                 self.error.as_ref().or(stream_gap.as_ref()),
                 service::chart_series::Freshness {
                     as_of_ms: self.data_as_of_ms,
@@ -830,6 +835,12 @@ impl Chart {
         let Some(end) = market::history::page_end(&self.candles) else {
             return;
         };
+        // Candles of a feed that is no longer the one served wait for the refresh that replaces
+        // them.
+        let feed = self.source.feed_revision(&self.symbol);
+        if self.candles_feed.is_some_and(|held| held != feed) {
+            return;
+        }
         // Near the oldest candle, ahead of the user once, while the scripts on the chart have
         // fewer candles than they are meant to run over, or for a replay that starts further back.
         let short_for_replay = self.replay_wants_older(timeframe, replay_cut);
@@ -869,6 +880,7 @@ impl Chart {
             symbol,
             session,
             timeframe,
+            feed,
         });
     }
 
@@ -886,7 +898,8 @@ impl Chart {
         let current = request.source == self.source
             && request.symbol == self.symbol
             && request.session == self.shown_session
-            && request.timeframe == timeframe;
+            && request.timeframe == timeframe
+            && request.feed == self.source.feed_revision(&self.symbol);
         self.older_inbox = None;
         if !current {
             self.older.abandoned();
@@ -919,14 +932,24 @@ impl Chart {
         match result {
             Ok(fetched) => {
                 let fetched_len = fetched.candles.len();
-                let live_open = self.live.and_then(|mark| mark.guard_for(self.last_fetch));
+                // Candles of another feed, or of a fetch a change of feed overtook, take nothing
+                // from what is held.
+                let feed = self.fetch_feed;
+                let another_feed = self.candles_feed.replace(feed).is_some_and(|held| {
+                    held != feed || feed != self.source.feed_revision(&self.symbol)
+                });
+                let held: &[Kline] = if another_feed { &[] } else { &self.candles };
+                let live_open = self
+                    .live
+                    .and_then(|mark| mark.guard_for(self.last_fetch))
+                    .filter(|_| !another_feed);
                 let grid = self.grid();
                 let fresh = self.live_fold.merge_fetched(
                     grid,
                     timeframe,
                     fetched.candles,
                     fetched.bars,
-                    &self.candles,
+                    held,
                     live_open,
                     market::history::refresh_count(
                         self.source,
@@ -935,19 +958,14 @@ impl Chart {
                         self.source.opening_candles(CANDLE_LIMIT),
                     ) as usize,
                 );
-                let feed = self.source.chart_feed_label(
-                    self.symbol.as_str(),
-                    timeframe,
-                    self.shown_session,
+                let rewritten = self.data_version.restated != self.candles_restated;
+                let refreshed = market::history::refreshed(
+                    self.source,
+                    &self.candles,
+                    fresh,
+                    rewritten || another_feed,
                 );
-                let rewritten = self.data_version.restated != self.candles_restated
-                    || self
-                        .candles_feed
-                        .replace(feed)
-                        .is_some_and(|held| held != feed);
-                let refreshed =
-                    market::history::refreshed(self.source, &self.candles, fresh, rewritten);
-                if refreshed.restarted || rewritten {
+                if refreshed.restarted || another_feed {
                     self.reset_history();
                 } else if rewritten {
                     self.older.rewritten();
@@ -1000,6 +1018,7 @@ pub(super) struct OlderRequest {
     symbol: String,
     session: SessionMode,
     timeframe: Timeframe,
+    feed: u64,
 }
 
 pub(super) fn displayed_candles(candles: &[Kline], replay_ms: Option<i64>) -> &[Kline] {
@@ -1030,6 +1049,7 @@ mod tests {
             source: DataSource::Binance,
             symbol: "BTCUSDT".into(),
             timeframe: Timeframe::HOUR_1,
+            feed: 0,
         });
         chart
     }
@@ -1289,8 +1309,16 @@ mod tests {
         refresh(&mut chart, vec![candle(10, 1.0), candle(20, 2.0)]);
         refresh(&mut chart, vec![candle(20, 2.0)]);
         assert_eq!(chart.candles.len(), 2, "one feed's refresh keeps the older");
-        chart.candles_feed = Some("another feed");
+        chart.candles_feed = Some(u64::MAX);
         refresh(&mut chart, vec![candle(20, 2.0)]);
+        assert_eq!(chart.candles.len(), 1);
+    }
+
+    #[test]
+    fn an_older_page_asked_on_another_feed_is_dropped() {
+        let mut chart = chart_awaiting_older(&[20], Ok(vec![candle(10, 1.0)]));
+        chart.older_inbox.as_mut().expect("asked").feed = u64::MAX;
+        chart.receive_older(Timeframe::HOUR_1);
         assert_eq!(chart.candles.len(), 1);
     }
 

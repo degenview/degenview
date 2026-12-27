@@ -206,7 +206,9 @@ impl Alpaca {
 
     /// The last price of the share the contracts are on.
     fn share_price(&self, ticker: &str) -> Option<f64> {
-        let paid = self.auth().is_ok_and(|auth| self.plan(&auth).is_paid());
+        let paid = self
+            .signed_in()
+            .is_ok_and(|(auth, stamp)| self.plan(&auth, stamp).is_paid());
         let feed = if paid { "sip" } else { "iex" };
         let url = format!("{}/snapshots?symbols={ticker}&feed={feed}", super::BARS_URL);
         let value = self

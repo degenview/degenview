@@ -263,6 +263,8 @@ struct Pending {
     _guard: Arc<()>,
     answer: Receiver<Result<LiveCandles, ProviderError>>,
     request: Request,
+    /// The feed revision noted when it was asked.
+    feed: u64,
 }
 
 #[derive(Clone, Copy)]
@@ -317,7 +319,8 @@ impl Series {
         self.gap_since_ms = None;
         self.from_chart = Some(snapshot.bars.clone());
         if changed && !snapshot.bars.is_empty() {
-            let restated = self.snapshot.restated != snapshot.restated;
+            let restated =
+                self.snapshot.restated != snapshot.restated || self.snapshot.feed != snapshot.feed;
             let start = if restated || !self.warmed || self.snapshot.bars.is_empty() {
                 snapshot.bars.len().saturating_sub(history::SCRIPT_DEPTH)
             } else {
@@ -327,6 +330,7 @@ impl Series {
             if start < snapshot.bars.len() {
                 self.replace(key, snapshot.bars[start..].to_vec(), restated);
                 self.snapshot.restated = snapshot.restated;
+                self.snapshot.feed = snapshot.feed;
             }
         } else if key.market.source().restates_history(key.market.as_str())
             && snapshot
@@ -421,6 +425,7 @@ impl Series {
             self.snapshot.bars.len(),
             key.market.source().opening_candles(INITIAL_CANDLES),
         );
+        let feed = feed_of(key);
         let (sender, answer) = mpsc::channel();
         let guard = Arc::new(());
         let current = Arc::downgrade(&guard);
@@ -458,6 +463,7 @@ impl Series {
             _guard: guard,
             answer,
             request,
+            feed,
         });
     }
 
@@ -470,9 +476,14 @@ impl Series {
             Err(TryRecvError::Empty) => return,
             Err(TryRecvError::Disconnected) => Err(ProviderError::interrupted(key.market.source())),
         };
-        let request = pending.request;
+        let (request, feed) = (pending.request, pending.feed);
         self.pending = None;
         if matches!(request, Request::Before(_)) {
+            // Older candles of another feed than the ones held are no part of them.
+            if feed != self.snapshot.feed || feed != feed_of(key) {
+                self.older.abandoned();
+                return;
+            }
             self.receive_page(result, now);
             return;
         }
@@ -484,6 +495,18 @@ impl Series {
                     fresh.candles.len(),
                     key.market.source().opening_candles(INITIAL_CANDLES),
                 );
+                // Candles of another feed, or of a fetch a change of feed overtook, take nothing
+                // from what is held, and the history starts over.
+                let another_feed = !self.snapshot.bars.is_empty()
+                    && (feed != self.snapshot.feed || feed != feed_of(key));
+                if another_feed {
+                    self.snapshot.bars = Arc::default();
+                    self.live = None;
+                    self.fold.reset();
+                    self.older = history::OlderHistory::default();
+                    self.warmed = false;
+                }
+                self.snapshot.feed = feed;
                 let live_open = self
                     .live
                     .zip(self.last_fetch)
@@ -617,6 +640,10 @@ impl Series {
             }
         }
     }
+}
+
+fn feed_of(key: &MarketKey) -> u64 {
+    key.market.source().feed_revision(key.market.as_str())
 }
 
 fn rationed_poll(key: &MarketKey, since_push: Option<Duration>) -> Option<Duration> {
