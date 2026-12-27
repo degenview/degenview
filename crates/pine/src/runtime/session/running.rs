@@ -500,6 +500,7 @@ impl Session {
             lines: sorted_by_id(&w.lines),
             labels: sorted_by_id(&w.labels),
             screen_labels: Vec::new(),
+            vertical_lines: Vec::new(),
             boxes: sorted_by_id(&w.boxes),
             linefills: {
                 let mut v: Vec<_> = linefills.into_iter().collect();

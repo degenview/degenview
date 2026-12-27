@@ -8,8 +8,7 @@ use degenview_market_core::{Kline, Timeframe};
 use degenview_mql::runtime::{Bar, Host};
 use degenview_pine::compiler::program::{InputValue, SymbolInfo};
 
-use super::chart::mql_period;
-use super::timeframes::{OtherTimeframes, engine_bar};
+use super::timeframes::{OtherTimeframes, engine_bar, mql_period};
 
 /// A frozen host for an MQL run, chart worker, debugger or profiler.
 pub(super) struct MqlHost {

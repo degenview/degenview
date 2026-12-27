@@ -13,14 +13,48 @@ use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
 use degenview_mql::runtime::Bar;
 use degenview_pine::compiler::program::{InputValue, SymbolInfo};
 
-use super::chart::mql_period;
-
 /// Bars handed to MQL scripts. The chart can warm ten thousand bars, but interpreting long
 /// histories on every live tick is slow; outputs are rebased onto the chart's bars by `BarMap`.
 pub(super) const MQL_HISTORY_BARS: usize = 1_000;
 
 /// How long another-timeframe bars are reused before a worker asks the provider again.
 const OTHER_TIMEFRAMES_REFRESH: Duration = Duration::from_secs(30);
+
+/// `_Period` for a chart's interval, in MQL5's encoding: minutes as their number, and hours, weeks
+/// and months flagged in the high bits. An interval MT5 does not have (45 minutes, a year) gets
+/// its own code in the same scheme, never a standard one, so `PERIOD_H1` still means one hour.
+/// Seconds use a flag MT5 leaves free; a chart with no interval of time (ticks, ranges) is 0.
+pub(super) fn mql_period(timeframe: Option<Timeframe>, bar_seconds: Option<f64>) -> i32 {
+    const SECONDS: i32 = 0x2000;
+    const HOURS: i32 = 0x4000;
+    const WEEKS: i32 = 0x8000;
+    const MONTHS: i32 = 0xC000;
+    let of_minutes = |minutes: i32| {
+        if minutes % 60 == 0 {
+            HOURS | (minutes / 60)
+        } else {
+            minutes
+        }
+    };
+    if let Some(timeframe) = timeframe {
+        let count = i32::from(timeframe.count());
+        return match timeframe.unit() {
+            TimeUnit::Second => SECONDS | count,
+            TimeUnit::Minute => of_minutes(count),
+            TimeUnit::Hour => HOURS | count,
+            TimeUnit::Day => HOURS | (count * 24),
+            TimeUnit::Week => WEEKS | count,
+            TimeUnit::Month => MONTHS | count,
+        };
+    }
+    match bar_seconds.map_or(0, |seconds| seconds.round() as i64) {
+        seconds @ 1..60 => SECONDS | seconds as i32,
+        604_800 => WEEKS | 1,
+        2_592_000 => MONTHS | 1,
+        seconds if seconds >= 60 => of_minutes((seconds / 60) as i32),
+        _ => 0,
+    }
+}
 
 /// The chart timeframe for an MQL5 standard timeframe constant name.
 pub(super) fn timeframe_for_mql_name(name: &str) -> Option<Timeframe> {
@@ -255,7 +289,8 @@ mod tests {
     use degenview_market_core::{DataSource, Kline, Timeframe};
     use degenview_pine::compiler::program::{InputValue, SymbolInfo};
 
-    use super::{OtherTimeframes, requested_timeframes};
+    use super::{OtherTimeframes, mql_period, requested_timeframes, timeframe_of_mql_period};
+    use degenview_market_core::TimeUnit;
 
     fn config_parts() -> (
         String,
@@ -276,6 +311,31 @@ mod tests {
             ..SymbolInfo::default()
         };
         (source, files, inputs, symbol, 16_385)
+    }
+
+    #[test]
+    fn a_chart_interval_never_reports_another_intervals_period() {
+        let period = |count, unit| mql_period(Timeframe::new(count, unit).ok(), None);
+        for (count, unit) in [
+            (45, TimeUnit::Minute),
+            (45, TimeUnit::Second),
+            (2, TimeUnit::Day),
+            (3, TimeUnit::Month),
+        ] {
+            assert_eq!(
+                timeframe_of_mql_period(period(count, unit)),
+                None,
+                "{count}"
+            );
+        }
+        assert_eq!(period(60, TimeUnit::Minute), 16_385);
+        assert_eq!(period(1, TimeUnit::Day), 16_408);
+        assert_eq!(period(1, TimeUnit::Month), 49_153);
+        assert_eq!(
+            mql_period(None, Some(2_700.0)),
+            period(45, TimeUnit::Minute)
+        );
+        assert_eq!(mql_period(None, None), 0);
     }
 
     #[test]

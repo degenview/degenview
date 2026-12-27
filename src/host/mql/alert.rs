@@ -3,10 +3,9 @@
 //! The alert worker supplies bars and receives `RuntimeOutput::Alert` lines as alert events;
 //! history warm-up and replays are silent, and runtime errors stop the run with a named failure.
 
-use super::chart::mql_period;
 use super::compile::map_diagnostic;
 use super::inputs::runtime_values;
-use super::timeframes::{OtherTimeframes, engine_bar};
+use super::timeframes::{OtherTimeframes, engine_bar, mql_period};
 use crate::model::alert::pine::ScriptFailure;
 use degenview_alert_core::PineAlertSignalKind;
 use degenview_market_core::{Kline, Timeframe};

@@ -1011,6 +1011,18 @@ impl PineLayer<'_> {
     }
 
     pub fn draw_lines(&self, painter: &Painter) {
+        for line in &self.pine.vertical_lines {
+            let x = self.x_bar(line.x);
+            stroke_path(
+                painter,
+                &[
+                    Pos2::new(x, self.plot.top()),
+                    Pos2::new(x, self.plot.bottom()),
+                ],
+                Stroke::new(line.width.max(1) as f32, rgba(line.color)),
+                dash_pattern(line.style),
+            );
+        }
         for line in self.pine.lines.iter().filter(|l| l.is_complete()) {
             let (start, end) = self.line_ends(line, LineExtend::None, self.plot);
             let width = line.width.max(1) as f32;
