@@ -1,6 +1,7 @@
 //! Backtest broker for `strategy()` scripts, ported from `PineBrokerEmulator*.swift`. A plain
 //! value type the runtime keeps inside its per-bar state.
 
+use super::entry_ids::EntryIds;
 use super::{OpenTrade, StrategyReport, StrategySettings, Trade, total};
 use crate::runtime::rewind::Log;
 use degenview_market_core::Kline;
@@ -403,6 +404,9 @@ pub struct Order {
     pub overridden: Vec<String>,
     /// A close with `immediately`: it fills at the close of the bar it was placed on.
     pub immediately: bool,
+    /// An exit's: the entries it covered at the call `called` stands for, by number, in the order
+    /// it fills on them. [`Broker::place`] sets it.
+    pub legs: Vec<usize>,
 }
 
 impl Order {
@@ -462,6 +466,23 @@ impl Order {
         self.protects(&lot.entry_id) && self.covered_side.is_none_or(|long| long == lot.is_long)
     }
 
+    /// Where this exit order stands among what fills at one price: when the call was made that it
+    /// counts from, and the entries it covered then.
+    fn placing(&self) -> (usize, Vec<usize>) {
+        (self.called, self.legs.clone())
+    }
+
+    /// Where its fill on `lot` stands: the turn it counts from, and its place among the fills of
+    /// the same call. On an entry that opened after the call it counts from that opening, as if it
+    /// were placed then: after the stops called in between, and with several such exits in the
+    /// order they are listed in.
+    fn place_on(&self, lot: &Lot) -> (usize, usize) {
+        match self.legs.iter().position(|number| *number == lot.number) {
+            Some(place) => (self.called, place),
+            None => (self.called.max(lot.opened), 0),
+        }
+    }
+
     /// Whether the position `lot` is part of still holds something this exit order was for. One
     /// for every entry outlives the entries taken from it.
     fn lives_on(&self, lot: &Lot) -> bool {
@@ -497,19 +518,28 @@ pub struct Trigger {
     pub gap: f64,
     pub buys: bool,
     pub sequence: usize,
+    /// An exit's: its place among the entries it fills on ([`Order::place_on`]).
+    pub leg: usize,
 }
 
 impl Trigger {
     /// What fills first, lowest first: what the price reaches first. Of those at one price, stops go
     /// before limits, then buys before sells, then the level the price is least far past, then the
     /// order called earlier. One called again counts from there if the call changed it
-    /// ([`Order::same_terms`]).
-    fn rank(&self) -> (f64, bool, bool, f64, usize) {
+    /// ([`Order::same_terms`]). Last comes the order in which one exit fills on its entries.
+    fn rank(&self) -> (f64, bool, bool, f64, usize, usize) {
         let stop = match self.action {
             TriggerAction::FillEntry(_, stop) | TriggerAction::Exit(_, _, stop) => stop,
             TriggerAction::Activate(_) => true,
         };
-        (self.distance, !stop, !self.buys, self.gap, self.sequence)
+        (
+            self.distance,
+            !stop,
+            !self.buys,
+            self.gap,
+            self.sequence,
+            self.leg,
+        )
     }
 
     /// Whether it fills an order at its stop.
@@ -532,6 +562,8 @@ impl Trigger {
 struct Lot {
     /// The order that opened it.
     number: usize,
+    /// When it opened, counted with the `sequence` of the orders.
+    opened: usize,
     entry_id: String,
     is_long: bool,
     /// What `profit` and `loss` ticks are counted from.
@@ -566,6 +598,8 @@ pub struct Broker {
     pub open_trades: Vec<OpenTrade>,
     /// One per open entry, oldest first.
     lots: Vec<Lot>,
+    /// Every id that has opened a trade, for the order in which an exit fills on its entries.
+    entry_ids: EntryIds,
     pub closed_trades: Log<Trade>,
     /// The profit of the closed trades.
     realized: f64,
@@ -601,6 +635,7 @@ impl Broker {
             quantity_step: None,
             open_trades: Vec::new(),
             lots: Vec::new(),
+            entry_ids: EntryIds::default(),
             closed_trades: Log::default(),
             realized: 0.0,
             orders: Vec::new(),
@@ -1301,7 +1336,7 @@ impl Broker {
         // call for every entry takes them all back. It inherits the earliest turn it takes over.
         // Taken over as it was, it also keeps its place among what fills at one price.
         let mintick = self.mintick;
-        let mut unchanged: Option<usize> = None;
+        let mut unchanged: Option<(usize, Vec<usize>)> = None;
         let mut turn: Option<usize> = None;
         let mut take_turn = |sequence: usize| {
             turn = Some(turn.map_or(sequence, |turn| turn.min(sequence)));
@@ -1314,7 +1349,7 @@ impl Broker {
                 if taken_back {
                     take_turn(other.sequence);
                     if order.same_terms(other, mintick) {
-                        unchanged = Some(other.called);
+                        unchanged = Some(other.placing());
                     }
                 }
                 !taken_back
@@ -1329,7 +1364,7 @@ impl Broker {
                         other.overridden.push(entry.clone());
                         take_turn(other.sequence);
                         if order.same_terms(other, mintick) {
-                            unchanged = Some(other.called);
+                            unchanged = Some(other.placing());
                         }
                     }
                 }
@@ -1340,14 +1375,26 @@ impl Broker {
         if let Some(index) = existing {
             let waiting = &self.orders[index];
             take_turn(waiting.sequence);
-            unchanged = order.same_terms(waiting, mintick).then_some(waiting.called);
+            unchanged = order
+                .same_terms(waiting, mintick)
+                .then(|| waiting.placing());
         }
-        order.called = unchanged.unwrap_or(order.called);
+        (order.called, order.legs) = unchanged.unwrap_or_else(|| (order.called, self.legs(&order)));
         order.sequence = turn.unwrap_or(order.sequence);
         match existing {
             Some(index) => self.orders[index] = order,
             None => self.orders.push(order),
         }
+    }
+
+    /// The entries open now that `exit` covers, by number, in the order it fills on them: that of
+    /// their ids in [`EntryIds`], and the oldest first of those with one id.
+    fn legs(&self, exit: &Order) -> Vec<usize> {
+        let mut lots: Vec<&Lot> = self.lots.iter().filter(|lot| exit.covers(lot)).collect();
+        if lots.len() > 1 {
+            lots.sort_by_cached_key(|lot| self.entry_ids.place(&lot.entry_id));
+        }
+        lots.iter().map(|lot| lot.number).collect()
     }
 
     /// Fixes an entry's quantity as it is placed: what the script asked for, else the default at
@@ -2009,8 +2056,12 @@ impl Broker {
         price: f64,
         context: &BarContext,
     ) {
+        self.entry_ids.add(&order.id);
+        let opened = self.next_sequence;
+        self.next_sequence += 1;
         self.lots.push(Lot {
             number: order.sequence,
+            opened,
             entry_id: order.id.clone(),
             is_long: order.is_long,
             entry_price: price,
@@ -2275,26 +2326,30 @@ impl Broker {
                             && !(buy_stops_only && lot.is_long)
                             && let Some(hit) = reach(stop, !lot.is_long, from, to)
                         {
+                            let (sequence, leg) = order.place_on(lot);
                             found(Trigger {
                                 action: TriggerAction::Exit(order.clone(), lot.number, true),
                                 price: hit.0,
                                 distance: hit.1,
                                 gap: hit.2,
                                 buys: !lot.is_long,
-                                sequence: order.called,
+                                sequence,
+                                leg,
                             });
                         }
                         if !buy_stops_only
                             && let Some(limit) = limit
                             && let Some(hit) = reach(limit, lot.is_long, from, to)
                         {
+                            let (sequence, leg) = order.place_on(lot);
                             found(Trigger {
                                 action: TriggerAction::Exit(order.clone(), lot.number, false),
                                 price: hit.0,
                                 distance: hit.1,
                                 gap: hit.2,
                                 buys: !lot.is_long,
-                                sequence: order.called,
+                                sequence,
+                                leg,
                             });
                         }
                     }
@@ -2521,6 +2576,7 @@ fn entry_trigger(order: &Order, from: f64, to: f64) -> Option<Trigger> {
             gap: hit.2,
             buys: order.is_long,
             sequence: order.sequence,
+            leg: 0,
         });
     }
     if order.stop.is_none()
@@ -2534,6 +2590,7 @@ fn entry_trigger(order: &Order, from: f64, to: f64) -> Option<Trigger> {
             gap: hit.2,
             buys: order.is_long,
             sequence: order.sequence,
+            leg: 0,
         });
     }
     None
@@ -2608,6 +2665,7 @@ mod tests {
             covered_side: None,
             overridden: Vec::new(),
             immediately: false,
+            legs: Vec::new(),
         }
     }
 

@@ -14,7 +14,7 @@ fn run(declaration: &str, body: &str, bars: &[[f64; 4]]) -> Session {
 }
 
 /// [`run`] with `pyramiding` left to the declaration.
-fn run_with(declaration: &str, body: &str, bars: &[[f64; 4]]) -> Session {
+pub(super) fn run_with(declaration: &str, body: &str, bars: &[[f64; 4]]) -> Session {
     run_on(60_000, 1.0, declaration, body, bars)
 }
 

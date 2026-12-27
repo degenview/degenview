@@ -13,6 +13,7 @@ pub(crate) mod configured_timeframe;
 #[cfg(feature = "corpus")]
 pub(crate) mod corpus;
 #[cfg(test)]
+mod exit_legs;
 mod exits;
 #[cfg(test)]
 mod fills;

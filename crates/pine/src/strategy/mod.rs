@@ -3,6 +3,7 @@
 
 pub mod broker;
 pub mod builtins;
+mod entry_ids;
 pub mod monte_carlo;
 mod performance;
 pub mod risk;
