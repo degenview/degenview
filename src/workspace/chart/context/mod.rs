@@ -17,8 +17,8 @@ use crate::model::chart;
 use crate::model::chart::clipboard::{DrawingClip, Origin};
 use crate::model::chart::context::IndicatorFacts;
 use crate::model::chart::context::{
-    ChartContext, Command, Entry, Facts, Hint, Live, OrderFacts, PaneFacts, PaperAccess,
-    TemplateRow,
+    ChartContext, Command, Entry, Facts, Hint, Live, ManualTransactionRequest, OrderFacts,
+    PaneFacts, PaperAccess, TemplateRow,
 };
 use crate::model::chart::object_tree::Key as TreeKey;
 use crate::model::chart::price_scale::{PriceScaleMode, ScalePick};
@@ -93,6 +93,9 @@ pub(in crate::workspace) struct ContextState {
     stats: StatsViewState,
     /// A plus button shortcut waiting for the frame's paper account.
     plus_key: Option<(u64, PlusSpot, Hint)>,
+    /// A chart click asked to record a manual transaction: prefilled from the click, the editor
+    /// opens on the next frame and the user reviews before anything is saved.
+    pub(in crate::workspace) manual_transaction_request: Option<ManualTransactionRequest>,
 }
 
 impl ContextState {
@@ -104,6 +107,7 @@ impl ContextState {
         self.templates_chart = None;
         self.hover = None;
         self.plus_key = None;
+        self.manual_transaction_request = None;
         self.tree.forget_chart();
     }
 }
@@ -849,6 +853,26 @@ impl ChartWorkspace {
                 }
             }
             Command::ShowPaperPanel => self.trade.open_panel(),
+            Command::RecordManualTransaction(request) => {
+                if self.replay.is_active() {
+                    self.say(
+                        tr!("Manual transactions are not available during replay."),
+                        true,
+                    );
+                    return Vec::new();
+                }
+                let Some(price) = context.price() else {
+                    self.say(tr!("There is no price at that point."), true);
+                    return Vec::new();
+                };
+                if !price.is_finite() {
+                    self.say(tr!("There is no price at that point."), true);
+                    return Vec::new();
+                }
+                // The editor opens on the next frame; the user reviews and saves, nothing is
+                // committed here.
+                self.context.manual_transaction_request = Some(request);
+            }
         }
         actions
     }

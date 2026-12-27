@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::host::paper::PaperHost;
+use crate::host::portfolio::PortfolioHost;
 use crate::model::IndicatorKey;
 use crate::model::pine::command::NewScript;
 use crate::store::{SharedStore, Store};
@@ -51,6 +52,7 @@ struct Window {
     screen: Screen,
     workspace: ChartWorkspace,
     paper: Arc<Mutex<PaperHost>>,
+    portfolio: Arc<Mutex<PortfolioHost>>,
     chart: u64,
     pointer: Pos2,
     last: FullOutput,
@@ -68,10 +70,13 @@ impl Window {
         workspace.charts[0].candles = candles();
         workspace.charts[0].loading = false;
         let store: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().expect("store")));
+        let paper = Arc::new(Mutex::new(PaperHost::load(store.clone())));
+        let portfolio = Arc::new(Mutex::new(PortfolioHost::load(store)));
         let mut window = Self {
             screen,
             workspace,
-            paper: Arc::new(Mutex::new(PaperHost::load(store))),
+            paper,
+            portfolio,
             chart,
             pointer: PLOT,
             last: FullOutput::default(),
@@ -81,9 +86,9 @@ impl Window {
     }
 
     fn frame(&mut self, events: Vec<Event>) {
-        let (workspace, paper) = (&mut self.workspace, &self.paper);
+        let (workspace, paper, portfolio) = (&mut self.workspace, &self.paper, &self.portfolio);
         self.last = self.screen.run(events, |ui| {
-            workspace.ui(ui, paper);
+            workspace.ui(ui, paper, portfolio);
         });
     }
 

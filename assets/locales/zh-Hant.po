@@ -27537,3 +27537,27 @@ msgstr "授予金鑰「Unified account management」的讀取權限，以及「U
 #: src/ui/settings/broker_words.rs
 msgid "Demo keys read and trade the demo account only. No real money is involved."
 msgstr "模擬金鑰只讀取和交易模擬帳戶。不涉及真實資金。"
+
+#: src/model/chart/context/mod.rs
+msgid "Record manual transaction at {price}"
+msgstr "Record manual transaction at {price}"
+
+#: src/workspace/mod.rs
+msgid "Portfolio is not available."
+msgstr "Portfolio is not available."
+
+#: src/workspace/mod.rs
+msgid "No portfolio selected to record the transaction into."
+msgstr "No portfolio selected to record the transaction into."
+
+#: src/workspace/mod.rs
+msgid "Manual transactions are not available during replay."
+msgstr "Manual transactions are not available during replay."
+
+#: src/model/portfolio/mod.rs
+msgid "Transaction id is missing."
+msgstr "Transaction id is missing."
+
+#: src/model/portfolio/mod.rs
+msgid "Transaction id {id} already exists."
+msgstr "Transaction id {id} already exists."

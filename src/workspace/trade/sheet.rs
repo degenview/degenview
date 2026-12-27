@@ -222,6 +222,7 @@ mod tests {
 
     use crate::host::broker::{BrokerHost, store_journal, test_support};
     use crate::host::paper::PaperHost;
+    use crate::host::portfolio::PortfolioHost;
     use crate::host::trading::TradingHub;
     use crate::model::broker::venue::TradingVenue;
     use crate::store::{SharedStore, Store};
@@ -242,6 +243,7 @@ mod tests {
             test_support::runtime,
         );
         let paper = Arc::new(Mutex::new(PaperHost::load(store.clone())));
+        let portfolio = Arc::new(Mutex::new(PortfolioHost::load(store.clone())));
         let hub = TradingHub::new(brokers, paper.clone(), Some(store.clone()));
         paper
             .lock()
@@ -260,7 +262,7 @@ mod tests {
             let ctx = egui::Context::default();
             for _ in 0..3 {
                 let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                    workspace.ui(ui, &paper);
+                    workspace.ui(ui, &paper, &portfolio);
                 });
                 output.textures_delta.clear();
             }

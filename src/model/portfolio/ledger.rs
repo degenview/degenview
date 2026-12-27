@@ -331,7 +331,13 @@ impl PortfolioLedger {
                 .cmp(&b.timestamp)
                 .then(a.created_at.cmp(&b.created_at))
         });
-        for value in &chronological {
+        for value in &mut chronological {
+            if value.id == 0 {
+                return Err(PortfolioError::TransactionIdZero);
+            }
+            if candidate.iter().any(|tx| tx.id == value.id) {
+                return Err(PortfolioError::DuplicateTransactionId { id: value.id });
+            }
             self.require_portfolio(value.portfolio_id)?;
             validate(value, None, &candidate)?;
             candidate.push(value.clone());
@@ -341,6 +347,23 @@ impl PortfolioLedger {
             self.touch(value.portfolio_id);
             self.invalidate(value.portfolio_id, value.timestamp);
         }
+        Ok(())
+    }
+
+    /// Record one manual transaction: the ledger mints the id internally; the caller supplies
+    /// `created_at` / `updated_at` and they are preserved (not re-stamped).
+    pub fn record_manual_transaction(
+        &mut self,
+        mut transaction: PortfolioTransaction,
+    ) -> Result<(), PortfolioError> {
+        transaction.id = self.mint();
+        self.require_portfolio(transaction.portfolio_id)?;
+        validate(&transaction, None, &self.snapshot.transactions)?;
+        let portfolio_id = transaction.portfolio_id;
+        let timestamp = transaction.timestamp;
+        self.snapshot.transactions.push(transaction);
+        self.touch(portfolio_id);
+        self.invalidate(portfolio_id, timestamp);
         Ok(())
     }
 
@@ -688,6 +711,259 @@ mod tests {
             Err(PortfolioError::PortfolioNotFound)
         ));
         assert_eq!(ledger.snapshot().transactions.len(), 1);
+    }
+
+    #[test]
+    fn non_custom_still_refuses_unholdable() {
+        // Non-Custom entries remain subject to holdable(); only Custom series are exempted.
+        let (mut ledger, a, _) = ledger_with_two_portfolios();
+        let tx = PortfolioTransaction {
+            id: 1,
+            portfolio_id: a,
+            asset: PortfolioAsset {
+                key: "Binance:BTCUSDT.P".into(),
+                symbol: "BTCUSDT.P".into(),
+                name: "BTCUSDT Perpetual".into(),
+                source: DataSource::Binance,
+                quote_currency: PortfolioCurrency::Usd,
+                metadata: Default::default(),
+            },
+            kind: PortfolioTransactionType::Buy,
+            quantity: 1.5,
+            price: Some(10.0),
+            price_currency: PortfolioCurrency::Usd,
+            fee: 0.0,
+            fee_currency: PortfolioCurrency::Usd,
+            timestamp: 1_000,
+            notes: String::new(),
+            source: PortfolioSource::Manual,
+            external_transaction_id: None,
+            created_at: 1_000,
+            updated_at: 1_000,
+        };
+        assert_eq!(
+            ledger.import_transactions(vec![tx]),
+            Err(PortfolioError::NotHoldable)
+        );
+        assert_eq!(ledger.snapshot().transactions.len(), 0);
+    }
+
+    #[test]
+    fn record_manual_transaction_mints_id_and_preserves_timestamps() {
+        let (mut ledger, a, _) = ledger_with_two_portfolios();
+        let tx = PortfolioTransaction {
+            id: 0,
+            portfolio_id: a,
+            asset: PortfolioAsset {
+                key: "custom:MYCOIN".into(),
+                symbol: "MYCOIN".into(),
+                name: "My Coin".into(),
+                source: DataSource::Custom,
+                quote_currency: PortfolioCurrency::Usd,
+                metadata: Default::default(),
+            },
+            kind: PortfolioTransactionType::Buy,
+            quantity: 1.5,
+            price: Some(10.0),
+            price_currency: PortfolioCurrency::Usd,
+            fee: 0.0,
+            fee_currency: PortfolioCurrency::Usd,
+            timestamp: 1_000,
+            notes: String::new(),
+            source: PortfolioSource::Manual,
+            external_transaction_id: None,
+            created_at: 5_000,
+            updated_at: 5_000,
+        };
+        ledger.record_manual_transaction(tx.clone()).unwrap();
+        let stored = &ledger.snapshot().transactions[0];
+        assert_ne!(stored.id, 0, "id must be minted by the ledger");
+        assert_eq!(stored.created_at, 5_000, "caller's created_at preserved");
+        assert_eq!(stored.updated_at, 5_000, "caller's updated_at preserved");
+        assert_eq!(stored.source, PortfolioSource::Manual);
+        assert_eq!(stored.timestamp, 1_000);
+        assert_eq!(stored.price, Some(10.0));
+    }
+
+    #[test]
+    fn record_manual_transaction_invalidates_after_and_drops_later_snapshots() {
+        let (mut ledger, a, _) = ledger_with_two_portfolios();
+        ledger
+            .snapshot
+            .historical_snapshots
+            .push(PortfolioSnapshot {
+                portfolio_id: a,
+                timestamp: 2_000,
+                value: 0.0,
+                net_contributions: 0.0,
+                realized_pnl: 0.0,
+                unrealized_pnl: 0.0,
+                is_complete: false,
+            });
+        let tx = PortfolioTransaction {
+            id: 0,
+            portfolio_id: a,
+            asset: PortfolioAsset {
+                key: "custom:MYCOIN".into(),
+                symbol: "MYCOIN".into(),
+                name: "My Coin".into(),
+                source: DataSource::Custom,
+                quote_currency: PortfolioCurrency::Usd,
+                metadata: Default::default(),
+            },
+            kind: PortfolioTransactionType::Buy,
+            quantity: 1.5,
+            price: Some(10.0),
+            price_currency: PortfolioCurrency::Usd,
+            fee: 0.0,
+            fee_currency: PortfolioCurrency::Usd,
+            timestamp: 1_000,
+            notes: String::new(),
+            source: PortfolioSource::Manual,
+            external_transaction_id: None,
+            created_at: 5_000,
+            updated_at: 5_000,
+        };
+        ledger.record_manual_transaction(tx).unwrap();
+        assert_eq!(
+            ledger.snapshot().invalidated_after.get(&a),
+            Some(&1_000),
+            "invalidated_after updated to transaction timestamp"
+        );
+        assert!(
+            !ledger
+                .snapshot()
+                .historical_snapshots
+                .iter()
+                .any(|s| s.portfolio_id == a && s.timestamp >= 1_000),
+            "snapshots at or after the transaction timestamp are dropped"
+        );
+    }
+
+    #[test]
+    fn custom_series_enters_ledger_regardless_of_portfolio_source() {
+        // Custom series bypass holdable() even when recorded via Csv/Exchange etc.
+        let (mut ledger, a, _) = ledger_with_two_portfolios();
+        let tx = PortfolioTransaction {
+            id: 1,
+            portfolio_id: a,
+            asset: PortfolioAsset {
+                key: "custom:MYCOIN".into(),
+                symbol: "MYCOIN".into(),
+                name: "My Coin".into(),
+                source: DataSource::Custom,
+                quote_currency: PortfolioCurrency::Usd,
+                metadata: Default::default(),
+            },
+            kind: PortfolioTransactionType::Buy,
+            quantity: 1.5,
+            price: Some(10.0),
+            price_currency: PortfolioCurrency::Usd,
+            fee: 0.0,
+            fee_currency: PortfolioCurrency::Usd,
+            timestamp: 1_000,
+            notes: String::new(),
+            source: PortfolioSource::Csv,
+            external_transaction_id: None,
+            created_at: 1_000,
+            updated_at: 1_000,
+        };
+        ledger.import_transactions(vec![tx]).unwrap();
+        assert_eq!(ledger.snapshot().transactions.len(), 1);
+    }
+
+    #[test]
+    fn import_transactions_refuses_id_zero() {
+        // The import path's contract is "caller brings complete records"; id == 0 is rejected.
+        let (mut ledger, a, _) = ledger_with_two_portfolios();
+        let tx = PortfolioTransaction {
+            id: 0,
+            portfolio_id: a,
+            asset: PortfolioAsset {
+                key: "custom:MYCOIN".into(),
+                symbol: "MYCOIN".into(),
+                name: "My Coin".into(),
+                source: DataSource::Custom,
+                quote_currency: PortfolioCurrency::Usd,
+                metadata: Default::default(),
+            },
+            kind: PortfolioTransactionType::Buy,
+            quantity: 1.5,
+            price: Some(10.0),
+            price_currency: PortfolioCurrency::Usd,
+            fee: 0.0,
+            fee_currency: PortfolioCurrency::Usd,
+            timestamp: 1_000,
+            notes: String::new(),
+            source: PortfolioSource::Manual,
+            external_transaction_id: None,
+            created_at: 1_000,
+            updated_at: 1_000,
+        };
+        assert_eq!(
+            ledger.import_transactions(vec![tx]),
+            Err(PortfolioError::TransactionIdZero)
+        );
+        assert_eq!(ledger.snapshot().transactions.len(), 0);
+    }
+
+    #[test]
+    fn import_transactions_refuses_duplicate_id() {
+        // Duplicate ids within the candidate ledger are rejected, not silently deduplicated.
+        let (mut ledger, a, _) = ledger_with_two_portfolios();
+        let first = PortfolioTransaction {
+            id: 7,
+            portfolio_id: a,
+            asset: PortfolioAsset {
+                key: "custom:MYCOIN".into(),
+                symbol: "MYCOIN".into(),
+                name: "My Coin".into(),
+                source: DataSource::Custom,
+                quote_currency: PortfolioCurrency::Usd,
+                metadata: Default::default(),
+            },
+            kind: PortfolioTransactionType::Buy,
+            quantity: 1.0,
+            price: Some(10.0),
+            price_currency: PortfolioCurrency::Usd,
+            fee: 0.0,
+            fee_currency: PortfolioCurrency::Usd,
+            timestamp: 1_000,
+            notes: String::new(),
+            source: PortfolioSource::Manual,
+            external_transaction_id: None,
+            created_at: 1_000,
+            updated_at: 1_000,
+        };
+        let second = PortfolioTransaction {
+            id: 7,
+            portfolio_id: a,
+            asset: PortfolioAsset {
+                key: "custom:MYCOIN".into(),
+                symbol: "MYCOIN".into(),
+                name: "My Coin".into(),
+                source: DataSource::Custom,
+                quote_currency: PortfolioCurrency::Usd,
+                metadata: Default::default(),
+            },
+            kind: PortfolioTransactionType::Sell,
+            quantity: 1.0,
+            price: Some(11.0),
+            price_currency: PortfolioCurrency::Usd,
+            fee: 0.0,
+            fee_currency: PortfolioCurrency::Usd,
+            timestamp: 2_000,
+            notes: String::new(),
+            source: PortfolioSource::Manual,
+            external_transaction_id: None,
+            created_at: 2_000,
+            updated_at: 2_000,
+        };
+        assert_eq!(
+            ledger.import_transactions(vec![first, second]),
+            Err(PortfolioError::DuplicateTransactionId { id: 7 })
+        );
+        assert_eq!(ledger.snapshot().transactions.len(), 0);
     }
 
     #[test]

@@ -200,6 +200,7 @@ fn a_reset_goes_ahead_of_a_script_waiting_on_another_chart() {
 #[test]
 fn escape_during_a_divider_drag_keeps_the_waiting_script() {
     use crate::host::paper::PaperHost;
+    use crate::host::portfolio::PortfolioHost;
     use crate::ui::render_tests::Screen;
     use eframe::egui::{CursorIcon, Event, Key, Modifiers, PointerButton, Pos2, vec2};
     use std::sync::{Arc, Mutex};
@@ -209,7 +210,8 @@ fn escape_during_a_divider_drag_keeps_the_waiting_script() {
     let store: crate::store::SharedStore = Arc::new(Mutex::new(
         crate::store::Store::open_in_memory().expect("store"),
     ));
-    let paper = Arc::new(Mutex::new(PaperHost::load(store)));
+    let paper = Arc::new(Mutex::new(PaperHost::load(store.clone())));
+    let portfolio = Arc::new(Mutex::new(PortfolioHost::load(store)));
     workspace.charts[0].inbox = None;
     workspace.charts[0].candles = (0..100)
         .map(|index| degenview_market_core::Kline {
@@ -227,7 +229,7 @@ fn escape_during_a_divider_drag_keeps_the_waiting_script() {
     let mut frame = |workspace: &mut ChartWorkspace, events: Vec<Event>| {
         screen
             .run(events, |ui| {
-                workspace.ui(ui, &paper);
+                workspace.ui(ui, &paper, &portfolio);
             })
             .platform_output
             .cursor_icon

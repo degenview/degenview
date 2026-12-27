@@ -2,7 +2,9 @@ use crate::clock::now_ms;
 use crate::host::calendar::CalendarHost;
 use crate::host::fundamentals::FundamentalsHost;
 use crate::host::paper::PaperHost;
+use crate::host::portfolio::PortfolioHost;
 use crate::host::portfolio::card::PortfolioCardEnv;
+use crate::i18n::tr;
 use crate::model::IndicatorKey;
 use crate::model::alert::PriceAlert;
 use crate::model::chart::sync::SyncHub;
@@ -26,6 +28,8 @@ use crate::ui::chart::symbol_picker::SymbolPicker;
 use crate::ui::indicator_picker::IndicatorPicker;
 use crate::ui::paper::chart_trading::PaperOverlayAction;
 use crate::ui::pine::settings_popover::PineSettingsPopover;
+use crate::ui::portfolio::transaction_editor;
+use crate::ui::portfolio::transaction_editor::TransactionEditorState;
 use crate::ui::watchlist::sidebar::WatchlistSidebarState;
 use crate::ui::workspace::interval_jump::IntervalJump;
 use crate::ui::{self, CrosshairInfo, replay::bar, workspace::tool_sidebar};
@@ -316,6 +320,11 @@ pub struct ChartWorkspace {
     calendar_panel: Option<crate::ui::calendar::panel::PanelState>,
     /// The order sheet and the orders panel, and the venue they trade on.
     trade: TradeSide,
+    /// The portfolio ledger host, used to commit manual transactions recorded from a chart click.
+    portfolio_host: Option<Arc<Mutex<PortfolioHost>>>,
+    /// The transaction editor opened from a chart click, kept across frames while the user
+    /// reviews; `None` until a chart click asks for one.
+    manual_transaction_editor: Option<TransactionEditorState>,
     /// The chart menu's state: the open menu, its messages, and the panels it toggles.
     context: ContextState,
     /// The snapshot being made, and what it waits for.
@@ -461,6 +470,10 @@ impl ChartWorkspace {
             calendar: None,
             calendar_panel: None,
             trade: TradeSide::default(),
+            portfolio_host: None,
+            // The transaction editor opened from a chart click, kept across frames while the user
+            // reviews; None until a chart click asks for one.
+            manual_transaction_editor: Option::<TransactionEditorState>::None,
             context: ContextState::default(),
             snapshot: SnapshotState::default(),
             snapshots: None,
@@ -688,12 +701,14 @@ impl ChartWorkspace {
         &mut self,
         ui: &mut egui::Ui,
         paper: &std::sync::Arc<std::sync::Mutex<PaperHost>>,
+        portfolio: &std::sync::Arc<std::sync::Mutex<PortfolioHost>>,
     ) -> Vec<WorkspaceAction> {
         let ctx = ui.ctx().clone();
         // Everything below the tab strip: the favorites bar may be moved over all of it.
         let window = ui.max_rect();
         self.note_press(&ctx);
         self.update_market_data(&ctx);
+        self.portfolio_host = Some(Arc::clone(portfolio));
         {
             let mut host = lock(paper);
             self.sync_paper_quotes(&mut host);
@@ -845,6 +860,7 @@ impl ChartWorkspace {
         }
         self.show_setup_dialog(&ctx);
         actions.extend(self.show_alert_editor(&ctx));
+        actions.extend(self.show_manual_transaction_editor(&ctx));
         actions.extend(self.show_pine_alert_editor(&ctx));
         // Before the notices (in the context UI), so a result is drawn over the window.
         self.show_studio(&ctx);
@@ -860,6 +876,110 @@ impl ChartWorkspace {
         self.show_replay_date_sheet(&ctx);
         ui::kit::focus::note_typing(&ctx, self.typing_id());
         self.note_over_charts(&ctx);
+        actions
+    }
+
+    /// Opens the portfolio transaction editor on a chart-click request, prefilled from the click.
+    /// Nothing is committed until the user reviews and saves; the save goes through
+    /// `PortfolioHost::record_manual_transaction`, so validation, replay and cache invalidation all run.
+    fn show_manual_transaction_editor(&mut self, ctx: &egui::Context) -> Vec<WorkspaceAction> {
+        use crate::model::portfolio::PortfolioSource;
+        use crate::ui::portfolio::transaction_editor::{
+            EditorMode, TransactionEditorOutcome, TransactionEditorState,
+        };
+
+        // First frame: the chart click asked for one; build the editor from the request.
+        if self.manual_transaction_editor.is_none() {
+            let Some(request) = self.context.manual_transaction_request.take() else {
+                return Vec::new();
+            };
+            // Borrow portfolio_host in a scoped block so the MutexGuard drops before we touch self again.
+            let portfolio_id = {
+                let portfolio_arc = self.portfolio_host.as_ref().cloned();
+                let Some(portfolio_arc) = portfolio_arc else {
+                    self.say(tr!("Portfolio is not available."), true);
+                    return Vec::new();
+                };
+                let portfolio_host = portfolio_arc.lock().expect("portfolio lock poisoned");
+                match portfolio_host.snapshot().selected_portfolio_id {
+                    Some(id) => id,
+                    None => {
+                        self.say(
+                            tr!("No portfolio selected to record the transaction into."),
+                            true,
+                        );
+                        return Vec::new();
+                    }
+                }
+            };
+            let asset = crate::model::portfolio::PortfolioAsset {
+                key: format!("{}:{}", request.source.display_name(), request.symbol),
+                symbol: request.symbol.clone(),
+                name: String::new(),
+                source: request.source,
+                quote_currency: Default::default(),
+                metadata: Default::default(),
+            };
+            let transaction = crate::model::portfolio::PortfolioTransaction {
+                id: 0,
+                portfolio_id,
+                asset,
+                kind: request.side,
+                quantity: request.quantity,
+                price: Some(request.price),
+                price_currency: Default::default(),
+                fee: request.fee,
+                fee_currency: Default::default(),
+                timestamp: request.timestamp,
+                notes: String::new(),
+                source: PortfolioSource::Manual,
+                external_transaction_id: None,
+                created_at: now_ms(),
+                updated_at: now_ms(),
+            };
+            self.manual_transaction_editor = Some(TransactionEditorState::new(
+                EditorMode::New,
+                transaction,
+                crate::host::portfolio::local_offset(),
+            ));
+        }
+
+        // Subsequent frames: draw the editor and commit on save.
+        let Some(mut state) = self.manual_transaction_editor.take() else {
+            return Vec::new();
+        };
+        let actions = Vec::new();
+        match transaction_editor::show(ctx, &mut state) {
+            Some(TransactionEditorOutcome::Save { transaction, .. }) => {
+                let mut transaction = *transaction;
+                transaction.source = PortfolioSource::Manual;
+                let result = {
+                    let portfolio_arc = self.portfolio_host.as_ref().cloned();
+                    let Some(portfolio_arc) = portfolio_arc else {
+                        self.say(tr!("Portfolio is not available."), true);
+                        self.manual_transaction_editor = Some(state);
+                        return actions;
+                    };
+                    let mut portfolio_host = portfolio_arc.lock().expect("portfolio lock poisoned");
+                    portfolio_host.record_manual_transaction(transaction)
+                };
+                match result {
+                    Ok(()) => {}
+                    Err(error) => {
+                        self.say(error.to_string(), true);
+                        // Put the editor back so the user can fix and resubmit.
+                        self.manual_transaction_editor = Some(state);
+                        return actions;
+                    }
+                }
+            }
+            Some(TransactionEditorOutcome::Cancel) => {}
+            None => {
+                // Editor still open: keep it for the next frame.
+                self.manual_transaction_editor = Some(state);
+                return actions;
+            }
+        }
         actions
     }
 }
@@ -928,7 +1048,10 @@ mod tests {
             ..Default::default()
         };
         let mut output = ctx.run_ui(raw, |ui| {
-            workspace.ui(ui, paper);
+            let portfolio = Arc::new(Mutex::new(crate::host::portfolio::PortfolioHost::load(
+                workspace.store.clone(),
+            )));
+            workspace.ui(ui, paper, &portfolio);
         });
         output.textures_delta.clear();
         let mut labels = std::collections::HashMap::new();

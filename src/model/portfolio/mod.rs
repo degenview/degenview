@@ -389,6 +389,12 @@ pub enum PortfolioError {
     InvalidAsset,
     /// A market that is no asset (see [`holdable`]).
     NotHoldable,
+    /// The caller supplied an id of 0; ids are minted by the ledger.
+    TransactionIdZero,
+    /// The supplied id collides with one already in the candidate or the stored ledger.
+    DuplicateTransactionId {
+        id: u64,
+    },
 }
 
 impl PortfolioError {
@@ -412,6 +418,10 @@ impl PortfolioError {
             Self::InvalidPrice => "The price cannot be negative.".to_owned(),
             Self::InvalidAsset => "The transaction has no asset.".to_owned(),
             Self::NotHoldable => tr!("This market can't be held in a portfolio.").to_owned(),
+            Self::TransactionIdZero => tr!("Transaction id is missing.").to_owned(),
+            Self::DuplicateTransactionId { id } => {
+                tr!("Transaction id {id} already exists.", id = id).to_owned()
+            }
         }
     }
 }

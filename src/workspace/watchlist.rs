@@ -540,7 +540,10 @@ mod tests {
             ..Default::default()
         };
         let mut output = ctx.run_ui(input, |ui| {
-            workspace.ui(ui, paper);
+            let portfolio = Arc::new(Mutex::new(crate::host::portfolio::PortfolioHost::load(
+                workspace.store.clone(),
+            )));
+            workspace.ui(ui, paper, &portfolio);
         });
         output.textures_delta.clear();
     }

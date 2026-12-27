@@ -5,6 +5,7 @@
 use super::ChartWorkspace;
 use super::test_support::{candle, chart_with_drawings, empty_workspace};
 use crate::host::paper::PaperHost;
+use crate::host::portfolio::PortfolioHost;
 use crate::model::Drawing;
 use crate::model::drawings::groups;
 use eframe::egui::{self, Event, Key, Modifiers, PointerButton, Pos2, pos2};
@@ -25,6 +26,7 @@ struct App {
     ctx: egui::Context,
     workspace: ChartWorkspace,
     paper: Arc<Mutex<PaperHost>>,
+    portfolio: Arc<Mutex<PortfolioHost>>,
     chart: u64,
     time: f64,
     /// Every labelled widget of the last frame: what it says, and its middle.
@@ -52,11 +54,13 @@ impl App {
         let store = Arc::new(Mutex::new(
             crate::store::Store::open_in_memory().expect("in-memory store"),
         ));
-        let paper = Arc::new(Mutex::new(PaperHost::load(store)));
+        let paper = Arc::new(Mutex::new(PaperHost::load(store.clone())));
+        let portfolio = Arc::new(Mutex::new(PortfolioHost::load(store)));
         let mut app = Self {
             ctx,
             workspace,
             paper,
+            portfolio,
             chart,
             time: 0.0,
             labels: Vec::new(),
@@ -80,9 +84,9 @@ impl App {
             focused: true,
             ..Default::default()
         };
-        let (workspace, paper) = (&mut self.workspace, &self.paper);
+        let (workspace, paper, portfolio) = (&mut self.workspace, &self.paper, &self.portfolio);
         let mut output = self.ctx.run_ui(raw, |ui| {
-            workspace.ui(ui, paper);
+            workspace.ui(ui, paper, portfolio);
         });
         output.textures_delta.clear();
         if let Some(update) = &output.platform_output.accesskit_update {
