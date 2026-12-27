@@ -68,6 +68,12 @@ impl CryptoCap {
     /// every refresh of every chart). With none ever kept the failure is the request's.
     pub(super) fn composition(&self) -> Result<Composition, ProviderError> {
         let kept = self.cache.get::<Composition>(NAMESPACE, KEY, TTL);
+        if self.offline {
+            // Not an attempt: the next round asks the website.
+            return kept
+                .map(|hit| hit.value)
+                .ok_or_else(|| ProviderError::new(DataSource::CryptoCap, ErrorKind::NoData));
+        }
         if let Some(hit) = &kept {
             let tried_lately = self.cache.get::<i64>(NAMESPACE, ATTEMPT_KEY, TTL);
             if hit.fresh || tried_lately.is_some_and(|attempt| attempt.fresh) {

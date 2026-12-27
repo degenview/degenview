@@ -63,6 +63,7 @@ use interval::{HISTORY_START_MS, Interval};
 use plan::Span;
 use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 pub struct CryptoCap {
     http: Arc<dyn Http>,
@@ -72,6 +73,10 @@ pub struct CryptoCap {
     history: &'static [Month],
     /// The excluded coins' share of the days that need no request ([`PAST_SHARES`]).
     past: PastShares,
+    /// Whether a round of prices has been asked for since the start.
+    priced: AtomicBool,
+    /// Nothing is asked of the website: what is kept answers ([`Self::kept_only`]).
+    offline: bool,
 }
 
 impl CryptoCap {
@@ -82,6 +87,23 @@ impl CryptoCap {
             cache: context.cache.clone(),
             history: TRADINGVIEW,
             past: PAST_SHARES,
+            priced: AtomicBool::new(false),
+            offline: false,
+        }
+    }
+}
+
+impl CryptoCap {
+    /// This venue with no way to the website, so that every answer comes from what is kept.
+    fn kept_only(&self) -> Self {
+        Self {
+            http: Arc::new(rest::Unasked),
+            clock: self.clock.clone(),
+            cache: self.cache.clone(),
+            history: self.history,
+            past: self.past,
+            priced: AtomicBool::new(true),
+            offline: true,
         }
     }
 }

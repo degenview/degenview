@@ -245,6 +245,35 @@ fn a_site_that_stops_answering_is_not_asked_for_every_window() {
     assert_eq!(rig.http.urls().len() - before, 6, "{:?}", rig.http.urls());
 }
 
+#[test]
+fn the_first_round_after_a_start_is_priced_from_what_is_kept_without_asking() {
+    let rig = Rig::new();
+    let from = NOW - 2 * DAY_MS;
+    serve(&rig, Interval::Minutes5, from, NOW);
+    serve_coins(&rig, 10e9);
+    let requests = ["TOTAL", "OTHERS.D"].map(|id| QuoteRequest::plain(DataSource::CryptoCap, id));
+    let round = |venue: &CryptoCap| {
+        venue
+            .fetch_quotes(Market::Spot, &requests)
+            .expect("quotes")
+            .outcome
+    };
+    // Nothing kept: the first round asks.
+    let first = round(&venue(&rig));
+    assert_eq!((first.quotes.len(), first.provisional), (2, false));
+    // A start much later.
+    rig.clock.advance(Duration::from_secs(2_000));
+    let restarted = venue(&rig);
+    let asked = rig.http.urls().len();
+    let kept = round(&restarted);
+    assert_eq!((kept.quotes.len(), kept.provisional), (2, true));
+    assert_eq!(rig.http.urls().len(), asked, "{:?}", rig.http.urls());
+    // The round after it asks.
+    let next = round(&restarted);
+    assert!(!next.provisional);
+    assert!(rig.http.urls().len() > asked);
+}
+
 // ---- what a response says -------------------------------------------------------------------
 
 /// Two readings as the website answers them (2026-11-21), trimmed to the fields that are read.

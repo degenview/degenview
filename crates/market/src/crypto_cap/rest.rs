@@ -110,6 +110,30 @@ impl Http for Gate {
     }
 }
 
+/// A way to the website that is never taken: what is asked through it is answered from what is
+/// kept, as when the website fails.
+pub(super) struct Unasked;
+
+impl Unasked {
+    fn refuse<T>() -> Result<T, Error> {
+        Err(Error::Network("not asked".to_owned()))
+    }
+}
+
+impl Http for Unasked {
+    fn get(&self, _: &Request<'_>) -> Result<String, Error> {
+        Self::refuse()
+    }
+
+    fn get_raw(&self, _: &Request<'_>) -> Result<Answer, Error> {
+        Self::refuse()
+    }
+
+    fn post_json(&self, _: &Request<'_>, _: &str) -> Result<Answer, Error> {
+        Self::refuse()
+    }
+}
+
 /// One request, `parse`d. No key is sent or needed. It answers 403 to a request with no
 /// `User-Agent` at all and any other value is accepted, so the transport's own is enough.
 ///

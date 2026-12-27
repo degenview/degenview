@@ -8,6 +8,7 @@ use crate::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::crypto_cap::{CryptoCap as Index, Needs, Reading};
 use degenview_market_core::market::quote::SourceQuote;
+use std::sync::atomic::Ordering;
 
 const DAY_MS: i64 = 86_400_000;
 
@@ -22,6 +23,22 @@ impl QuoteSource for CryptoCap {
     }
 
     fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Fetched, ProviderError> {
+        // The first round after a start shows what is kept at once, where that prices every
+        // market: asking again for a window of every coin takes several seconds.
+        if !self.priced.swap(true, Ordering::Relaxed)
+            && let Ok(mut outcome) = self.kept_only().prices(requests)
+            && outcome.quotes.len() == requests.len()
+        {
+            outcome.provisional = true;
+            return Ok(outcome.into());
+        }
+        Ok(self.prices(requests)?.into())
+    }
+}
+
+impl CryptoCap {
+    /// One round: the prices of `requests`, asking the website for what is not current.
+    fn prices(&self, requests: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
         let now = self.clock.now_ms();
         let from = now - LOOKBACK_MS;
         let readings = windows::readings(
@@ -61,7 +78,7 @@ impl QuoteSource for CryptoCap {
                 Err(error) => outcome.failed.push((vec![id], error.clone())),
             }
         }
-        Ok(outcome.into())
+        Ok(outcome)
     }
 }
 
