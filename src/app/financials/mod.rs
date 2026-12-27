@@ -1,5 +1,6 @@
 //! The Financials window: one, for whichever stock was last asked about.
 
+use crate::app::window::keep_live;
 use crate::clock::now_ms;
 use crate::host::fundamentals::FundamentalsHost;
 use crate::i18n::tr;
@@ -11,16 +12,12 @@ use degenview_market_core::InstrumentId;
 use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 /// The quote-demand owner of this window, clear of the tabs', sidebars' and alerts'.
 const QUOTE_OWNER: u64 = 1 << 59;
 
-/// How often the open window draws, as a workspace does. Nothing else wakes it for a quote (the
-/// coordinator asks the root window), and its quote lease lapses unless it keeps drawing.
-const FRAME_EVERY: Duration = Duration::from_millis(250);
-
-/// Asks for `instrument`'s quote while the window draws, and for its next frame.
+/// Asks for `instrument`'s quote while the window draws, and for its next frame: the quote's lease
+/// lapses unless the window keeps drawing.
 fn follow_quote(
     ctx: &egui::Context,
     coordinator: &WatchlistQuoteCoordinator,
@@ -28,7 +25,7 @@ fn follow_quote(
 ) {
     // Leased: the demand lapses by itself once the window stops drawing.
     coordinator.set_sidebar_demand(QUOTE_OWNER, vec![instrument.clone()], true);
-    ctx.request_repaint_after(FRAME_EVERY);
+    keep_live(ctx);
 }
 
 /// Where the window gets what it shows.
