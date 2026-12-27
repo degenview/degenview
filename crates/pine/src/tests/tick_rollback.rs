@@ -260,3 +260,35 @@ if volume == 333
     run(&mut session, &with_volume(222.0), close);
     assert_eq!(held(&session), ["TopRight mover"]);
 }
+
+/// Who held an object first (`runtime::session::first_holders`) does not depend on how many
+/// executions a bar had: here a live bar of its close alone puts a `var`'s object in a `varip`
+/// array.
+#[test]
+fn a_var_object_given_to_varip_on_a_bar_without_ticks_rolls_back_on_the_next() {
+    let source = "//@version=6
+indicator(\"Holders\")
+type H
+    int n = 0
+var a = H.new()
+varip r = array.new<H>()
+if barstate.isrealtime
+    if r.size() == 0
+        r.push(a)
+    held = r.get(0)
+    held.n += 1
+plot(a.n)
+";
+    let all = bars(22, MINUTE_MS);
+    let mut session = live(source, &all[..20], &all[20..21], 0);
+    let read = |session: &Session| session.output().plots[0].values.last().copied().flatten();
+    assert_eq!(read(&session), Some(1.0));
+    for phase in [
+        BarPhase::RealtimeTick { is_new: true },
+        BarPhase::RealtimeTick { is_new: false },
+        BarPhase::RealtimeClose { is_new: false },
+    ] {
+        run(&mut session, &all[21], phase);
+        assert_eq!(read(&session), Some(2.0));
+    }
+}

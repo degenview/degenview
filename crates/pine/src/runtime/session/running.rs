@@ -289,6 +289,7 @@ impl Session {
         if is_new {
             self.intrabar.clear();
             self.intrabar_objects.clear();
+            self.first_holders.enter_bar();
             self.once_per_bar_ledger.clear();
         }
         self.emitted_alerts.clear();
@@ -338,10 +339,10 @@ impl Session {
         }
         // The last handle of the confirmed bars: what is numbered after it, this bar made.
         self.slice_claims.enter_bar(self.working.next_reference);
+        if is_new && realtime {
+            self.settle_first_holders();
+        }
         if !is_new {
-            for (key, value) in self.intrabar.clone() {
-                self.working.variables.insert(key, value);
-            }
             self.restore_intrabar_objects();
             self.slice_claims.resumed(self.working.next_reference);
         }

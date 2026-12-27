@@ -13,6 +13,7 @@ use crate::runtime::fast_hash::FastMap;
 use crate::runtime::types::RuntimeContext;
 use crate::runtime::value::{RefKind, RuntimeValue};
 use crate::strategy::builtins;
+use crate::syntax::ast::DeclarationMode;
 use crate::{Diagnostic, DiagnosticCategory, SourceRange};
 use degenview_market_core::Kline;
 
@@ -25,8 +26,8 @@ impl Session {
     /// `varip` keeps which object a variable or field names, not that object's own fields
     /// (TradingView, #967): see `is_left_to_rollback`. A collection keeps its elements whole.
     pub(super) fn capture_intrabar_objects(&mut self) {
-        self.intrabar_objects.clear();
-        // The references still to follow; `seen` keeps a cycle from being followed twice.
+        let mut captured = std::mem::take(&mut self.intrabar_objects);
+        captured.clear();
         let mut pending: Vec<(RefKind, usize)> = Vec::new();
         for value in self.intrabar.values() {
             if let RuntimeValue::Ref(kind, id) = value {
@@ -51,13 +52,28 @@ impl Session {
                         pending.push((*kind, *target));
                     }
                 }
-                self.intrabar_objects.push(IntrabarObject::Fields {
+                captured.push(IntrabarObject::Fields {
                     id: *id,
                     type_name: object.type_name.clone(),
                     fields,
                 });
             }
         }
+        let seen = self.follow_varip(pending, |kind, id, held| {
+            captured.extend(self.capture(kind, id, held));
+        });
+        captured.extend(self.detached_copies_written(&seen));
+        self.intrabar_objects = captured;
+    }
+
+    /// Goes through what `varip` keeps, from `pending`, what its variables and fields name: calls
+    /// `keep` with each, which adds the references it holds to those still to follow. Returns what
+    /// it came by, the slices whose end is not kept among it.
+    pub(super) fn follow_varip(
+        &self,
+        mut pending: Vec<(RefKind, usize)>,
+        mut keep: impl FnMut(RefKind, usize, &mut Vec<(RefKind, usize)>),
+    ) -> HashSet<(RefKind, usize)> {
         // What a `varip` variable or field names itself: of the slices, only these keep their end.
         let named: HashSet<(RefKind, usize)> = pending.iter().copied().collect();
         // The objects among them that are not walked into: the rollback takes their fields.
@@ -70,6 +86,7 @@ impl Session {
             !leave
         });
         pending.extend(self.sliced_under(&left));
+        // Keeps a cycle from being followed twice.
         let mut seen: HashSet<(RefKind, usize)> = HashSet::new();
         // Worked out for the first slice met, which most scripts never are.
         let mut ordinary: Option<HashSet<usize>> = None;
@@ -96,12 +113,9 @@ impl Session {
                     continue;
                 }
             }
-            if let Some(captured) = self.capture(kind, id, &mut pending) {
-                self.intrabar_objects.push(captured);
-            }
+            keep(kind, id, &mut pending);
         }
-        let copies = self.detached_copies_written(&seen);
-        self.intrabar_objects.extend(copies);
+        seen
     }
 
     /// What `kind` and `id` name, as it is now, with the references it holds added to `held`. What
@@ -135,9 +149,10 @@ impl Session {
         }
     }
 
-    /// What a slice came apart onto is never rolled back, whichever names the slice. An object the
-    /// tick made and put there stays, blank: its fields read `na`, all but the `varip` ones, and
-    /// what those hold that the tick made stays as well. `kept` (what `varip` keeps) is left out.
+    /// What only slices look at (`RuntimeState::detached_copies`) is never rolled back, whichever
+    /// names the slice. An object the tick made and put there stays, blank: its fields read `na`,
+    /// all but the `varip` ones, and what those hold that the tick made stays as well. `kept` (what
+    /// `varip` keeps) is left out.
     pub(crate) fn detached_copies_written(
         &self,
         kept: &HashSet<(RefKind, usize)>,
@@ -156,6 +171,11 @@ impl Session {
             let Some(array) = self.working.arrays.get(&id) else {
                 continue;
             };
+            // A window there is in any case still to keep: `varip` keeps the elements it looks at,
+            // not its end.
+            if matches!(array, Array::Own(_)) && kept.contains(&(RefKind::Array, id)) {
+                continue;
+            }
             for item in array.own() {
                 if let &RuntimeValue::Ref(RefKind::Object, target) = item
                     && target > committed
@@ -201,7 +221,7 @@ impl Session {
     /// Whether the object `id`, named by a `varip` variable or field, keeps its own fields no
     /// longer than any other: not one this bar made, which has nothing to go back to, and not a
     /// `chart.point`, whose fields `varip` keeps as if each were declared `varip`.
-    fn is_left_to_rollback(&self, id: usize) -> bool {
+    pub(super) fn is_left_to_rollback(&self, id: usize) -> bool {
         id <= self.working.committed_reference()
             && self
                 .working
@@ -300,51 +320,80 @@ impl Session {
             .working
             .variables
             .iter()
-            .filter(|(name, _)| !self.intrabar.contains_key(name.as_str()))
+            .filter(|(name, _)| self.slice_claims.mode_of(name) != Some(DeclarationMode::Intrabar))
             .map(|(_, value)| value);
         push_references(ordinary, &mut pending);
         self.reachable(pending)
     }
 
+    /// What the `var` names hold, and what the `varip` ones do.
+    pub(super) fn lasting_references(&self) -> [Vec<(RefKind, usize)>; 2] {
+        let [mut by_var, mut by_varip] = [Vec::new(), Vec::new()];
+        for (name, value) in &self.working.variables {
+            // Most variables hold a number: asked first, as it takes no lookup.
+            let Some((kind, id)) = held_reference(value) else {
+                continue;
+            };
+            match self.slice_claims.mode_of(name) {
+                Some(DeclarationMode::Intrabar) => by_varip.push((kind, id)),
+                Some(_) => by_var.push((kind, id)),
+                None => {}
+            }
+        }
+        [by_var, by_varip]
+    }
+
     /// The handles `pending` leads to, its own included. A slice does not lead to its array.
-    fn reachable(&self, mut pending: Vec<(RefKind, usize)>) -> HashSet<usize> {
+    pub(super) fn reachable(&self, mut pending: Vec<(RefKind, usize)>) -> HashSet<usize> {
         let mut held = HashSet::new();
         while let Some((kind, id)) = pending.pop() {
             if !held.insert(id) {
                 continue;
             }
-            match kind {
-                RefKind::Array => {
-                    if let Some(array) = self.working.arrays.get(&id) {
-                        push_references(array.own().iter(), &mut pending);
-                    }
-                }
-                RefKind::Map => {
-                    if let Some(map) = self.working.maps.get(&id) {
-                        push_references(map.values().iter(), &mut pending);
-                    }
-                }
-                RefKind::Matrix => {
-                    if let Some(matrix) = self.working.matrices.get(&id) {
-                        push_references(matrix.all_elements().iter(), &mut pending);
-                    }
-                }
-                RefKind::Object => {
-                    if let Some(object) = self.working.instances.get(&id) {
-                        push_references(object.fields.values(), &mut pending);
-                    }
-                }
-                _ => {}
-            }
+            self.push_held(kind, id, &mut pending);
         }
         held
     }
 
-    /// Puts back what `capture_intrabar_objects` kept. The fields of an object only go back into an
-    /// object the committed state has: one made on the tick that was rolled back is gone, as it is
-    /// in TradingView, and its handle may by now belong to another object.
+    /// Adds the references that `kind` and `id` hold to `out`. A slice holds none.
+    pub(super) fn push_held(&self, kind: RefKind, id: usize, out: &mut Vec<(RefKind, usize)>) {
+        match kind {
+            RefKind::Array => {
+                if let Some(array) = self.working.arrays.get(&id) {
+                    push_references(array.own().iter(), out);
+                }
+            }
+            RefKind::Map => {
+                if let Some(map) = self.working.maps.get(&id) {
+                    push_references(map.values().iter(), out);
+                }
+            }
+            RefKind::Matrix => {
+                if let Some(matrix) = self.working.matrices.get(&id) {
+                    push_references(matrix.all_elements().iter(), out);
+                }
+            }
+            RefKind::Object => {
+                if let Some(object) = self.working.instances.get(&id) {
+                    push_references(object.fields.values(), out);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Gives this execution what the one before it on the same bar left: the values of the `varip`
+    /// variables, and what `capture_intrabar_objects` kept, but for what belongs to a name that
+    /// rolls back (`first_holders`). The fields of an object only go back into an object the
+    /// committed state has: one made on the tick that was rolled back is gone, as it is in
+    /// TradingView, and its handle may by now belong to another object.
     pub(super) fn restore_intrabar_objects(&mut self) {
         let captured = std::mem::take(&mut self.intrabar_objects);
+        // While the state is still the committed one.
+        let captured = self.without_what_names_own(captured);
+        for (key, value) in &self.intrabar {
+            self.working.variables.insert(key.clone(), value.clone());
+        }
         self.put_back(captured);
     }
 
@@ -427,6 +476,7 @@ impl Session {
     ) {
         self.mark_parted_slices();
         array::detach_slices(&mut self.working, self.slice_claims.bar().since);
+        self.leave_nameless_arrays();
         let mut series: FastMap<String, RuntimeValue> = FastMap::default();
         series.insert("open".to_owned(), RuntimeValue::Float(bar.open));
         series.insert("high".to_owned(), RuntimeValue::Float(bar.high));
@@ -554,13 +604,21 @@ impl Session {
 }
 
 /// Adds the references among `values` to `out`.
-fn push_references<'a>(
+pub(super) fn push_references<'a>(
     values: impl Iterator<Item = &'a RuntimeValue>,
     out: &mut Vec<(RefKind, usize)>,
 ) {
-    for value in values {
-        if let RuntimeValue::Ref(kind, id) = value {
-            out.push((*kind, *id));
-        }
+    out.extend(values.filter_map(held_reference));
+}
+
+/// The collection or object `value` names. No other kind is followed: they hold neither, and a
+/// footprint's handle is a bar's index, which may equal the number of an object.
+fn held_reference(value: &RuntimeValue) -> Option<(RefKind, usize)> {
+    match *value {
+        RuntimeValue::Ref(
+            kind @ (RefKind::Array | RefKind::Map | RefKind::Matrix | RefKind::Object),
+            id,
+        ) => Some((kind, id)),
+        _ => None,
     }
 }

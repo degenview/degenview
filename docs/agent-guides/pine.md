@@ -267,6 +267,13 @@ workers that fetch candles.
       (TradingView, 2026-12-04, also for a `var` slice): under a slice of a slice the copied
       window keeps its end, under a second slice of an array the copy keeps its elements. The
       slice itself still rolls back or not by how it is held (`RuntimeState::detached_copies`).
+      The same goes for an array that only a `var` slice looks at (`array.new_int(1, 0).slice(0, 1)`,
+      or an ordinary variable's array; TradingView, 2026-12-03, #982). Which those are is read off
+      the source (`runtime::nameless_arrays`), so that a request, which runs only the lines it
+      needs, agrees with the chart: an ordinary variable counts only while the script does nothing
+      with it but use its array. One that came through a function or an `if`, or that a `for … in`
+      walks, rolls back. An array in an object's field rolls back there only on some ticks, here
+      always.
       An object the tick made and put into a copy is still there afterwards, blank: not `na`, its
       fields `na` (a `bool` `false`), its `varip` fields kept, with what those hold. A `request.*` series does
       the same between the live ticks of one of its candles, whichever chart bar reads it, also
@@ -336,21 +343,34 @@ workers that fetch candles.
     variable or `varip` field, and what hangs under them, roll back
     (`is_left_to_rollback`). An array under them that a slice from an earlier bar looks at is kept
     (`sliced_under`): TradingView keeps what is written through a `var` or `varip` slice. An object
-    a `varip` array, map or matrix holds keeps everything. A
-    `chart.point` named by `varip` keeps its fields. An object made on a tick keeps them until a
-    bar confirms it.
+    a `varip` array, map or matrix holds keeps everything. A `chart.point` that `varip` held first
+    and names keeps its fields. An object made on a tick keeps them until a bar confirms it.
   - Not matched: for an object in a `varip` collection TradingView goes by the path the script
     uses. Written through the collection or a plain name it stays kept, as here. Read or written
     through a `var` or `varip` name it rolls back there and is kept here; so does one such a name
     held first, or a `var` slice looks at. It also restores lazily: an array in a plain field
     rolls back only on executions that read it through its object (`get`, not `size`), a lasting
     slice or not. We roll it back always without a slice, and never with one.
-  - Not matched: TradingView goes by where an object was first stored. One from a `var` variable,
-    field or collection that a holder made on a tick also reaches (`W.new(x)`, `array.from(x)`,
-    `copy`) rolls back there and is kept here; a `var` array held that way is also cut loose from
-    the holder. One first stored in a `varip` array stays kept both there and here through copies
-    and moves, so "do not follow into older objects" would break `varip r = ...; r := r.copy()`.
-    Matching needs the origin tracked (measured 2026-12-03).
+  - **Who held it first decides** (TradingView, measured 2026-12-03 and 2026-12-27, #1027;
+    `runtime::session::first_holders`). An object of a `var` variable, collection or slice, or one a
+    `varip` variable names, rolls back also where something `varip` keeps holds it (`W.new(x)`,
+    `array.from(x)`, `v.copy()` on a tick), on that bar and the ones after, with the array in its
+    field. So does a `var`'s `chart.point` that `varip` names too. One first in a `varip` array stays
+    kept through the copies and moves of a tick, but once a bar begins with only a `var` holding it,
+    it is the `var`'s, also when the array gets it back.
+    - It is read off the live bars as they begin (`settle_first_holders`): an object that was there a
+      bar before while `varip` did not keep it is a name's from then on. What is under it goes with
+      it. What the names lead to is walked at most once a bar, and only where `varip` leads to
+      something that may be theirs, or a type has `varip` fields.
+    - An array, map or matrix of a `var` (or of its object's field) that a tick gives to a `varip`
+      name, a `varip` field or an object `varip` keeps comes apart: the `var`'s rolls back, the other
+      goes on with a copy of its own. Where the bar's last execution gives it, the two go on sharing
+      it, as below.
+    - What a `var` and a `varip` collection both held when the script first ran live is kept while
+      nothing uses the `var` (measured). Used through the `var` it rolls back on TradingView and is
+      kept here (#984). What one bar makes and gives to both counts as kept too, not measured.
+    - Not matched: an object first in a `var` object's plain field rolls back on TradingView only on
+      ticks that read it through that field; here always.
   - Not matched (open): TradingView gives every `var` and object field its own copy of an array,
     map or matrix once a bar confirms, with no `varip` involved; we keep sharing one.
 - Builtin variables read with `[]` (`hlcc4[1]`, `ta.tr[1]`, `box.all[1]`) are recorded by `read_history_builtins`

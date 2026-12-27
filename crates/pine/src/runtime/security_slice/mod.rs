@@ -79,7 +79,8 @@ use self::effects::{
 };
 use self::locate::locate;
 pub(crate) use self::members::{
-    COLLECTION_NAMESPACES, MUTATING_METHODS, collection_argument, request_expression,
+    COLLECTION_NAMESPACES, MUTATING_METHODS, READ_ONLY_MEMBERS, collection_argument,
+    request_expression,
 };
 use self::members::{expression_argument, is_sliced_request, makes_request};
 use self::reads::Reads;
