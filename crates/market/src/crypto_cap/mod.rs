@@ -53,8 +53,9 @@ use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use crate::error::{ErrorKind, ProviderError};
 use degenview_market_core::market::crypto_cap::{
-    self, BITCOIN_ID, CoinCap, Composition, CryptoCap as Index, ETHER_ID, Month, Needs, Reading,
-    TETHER_ID, TRADINGVIEW, lacks_ether, leaders, with_ether, with_others, with_tether,
+    self, BITCOIN_ID, CoinCap, Composition, CryptoCap as Index, ETHER_ID, HELD_FOR_MS, Month,
+    Needs, PAST_SHARES, PastShares, Reading, TETHER_ID, TRADINGVIEW, lacks_ether, leaders,
+    with_ether, with_others, with_tether,
 };
 use degenview_market_core::market::samples;
 use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
@@ -69,6 +70,8 @@ pub struct CryptoCap {
     cache: Arc<dyn CacheStore>,
     /// What the past is scaled by ([`TRADINGVIEW`]).
     history: &'static [Month],
+    /// The excluded coins' share of the days that need no request ([`PAST_SHARES`]).
+    past: PastShares,
 }
 
 impl CryptoCap {
@@ -78,6 +81,7 @@ impl CryptoCap {
             clock: context.clock.clone(),
             cache: context.cache.clone(),
             history: TRADINGVIEW,
+            past: PAST_SHARES,
         }
     }
 }
@@ -230,6 +234,16 @@ impl CryptoCap {
                 Ok(with_tether(&readings, &hourly, &daily))
             }
             Needs::Leaders => {
+                // The days held need no coin. After them the coins are read, from a little
+                // before so their shares are held into the first reading.
+                let end = self.past.end_ms();
+                let held = readings.partition_point(|reading| reading.time_ms < end);
+                let (past, recent) = readings.split_at(held);
+                let mut filled = self.past.filled(past);
+                if recent.is_empty() {
+                    return Ok(filled);
+                }
+                let from_ms = from_ms.max(end - HELD_FOR_MS);
                 // Each coin over the span it may have been among them; one in the listing's ten
                 // that the list does not have up to now, over as much of the chart as reaches now.
                 let mut spans: BTreeMap<u64, (i64, i64)> = BTreeMap::new();
@@ -259,7 +273,8 @@ impl CryptoCap {
                         Ok(caps)
                     })
                     .collect::<Result<Vec<_>, ProviderError>>()?;
-                Ok(with_others(&readings, &coins))
+                filled.extend(with_others(recent, &coins));
+                Ok(filled)
             }
         }
     }

@@ -339,11 +339,13 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   Tether's is, and its **share** of the market at each point is held until the next
   (`crypto_cap::with_others`), so a market that moves between points does not move `OTHERS` by the
   others' size. The newest figure is the listing's own. A long daily range comes thinned to a point
-  every two days. Each coin is asked for
-  over the months it may have been among the ten only (`leaders`). Cold, one request a second: half a
-  minute for a daily chart, over two minutes for a weekly or monthly one (137 s, 2026-12-26; about six
-  minutes when every coin was asked over the whole chart). They are kept, and their open window is
-  asked again every half hour. Regenerate `LEADERS` from `listings/historical` (month ends, top 11 without wrapped
+  every two days. The share of those coins from July 2017 to
+  September 2026 is bundled, one figure a day (`crypto_cap::past`, `PAST_SHARES`, about 7 KB in the
+  app), so only the days after it read the coins, each over the months it may have been among the
+  ten only (`leaders`). Cold, a weekly `OTHERS.D` chart takes about half a minute at one request a
+  second (27 s, 2026-12-27; 137 s without the bundled days). The file need not be kept current: a
+  coin's later days cost the same however long ago the bundled ones end, up to 2,000 days. The coins
+  are kept, and their open window is asked again every half hour. Regenerate `LEADERS` from `listings/historical` (month ends, top 11 without wrapped
   tokens) when a new coin has been among the ten at a month's end; the listing's ten are read
   whatever the table says.
 - **Candles** are folded from the readings with `samples::fold_samples` (CoinGecko's fold: a sample on a

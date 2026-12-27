@@ -9,6 +9,7 @@ use crate::venue::search::{Cut, NAME_SEPARATOR, Order};
 use degenview_market_core::calendar::iso8601;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::bucket::bucket_start_ms;
+use degenview_market_core::market::crypto_cap::PastShares;
 use degenview_market_core::market::crypto_cap::{CRYPTO_CAPS, CoinCap, Composition, Factors, Unit};
 use std::time::Duration;
 
@@ -26,6 +27,7 @@ fn bare_venue(rig: &Rig) -> CryptoCap {
     let mut venue = CryptoCap::new(&rig.context());
     // A made-up market is scaled by what is measured of it, not by TradingView's months.
     venue.history = &[];
+    venue.past = PastShares::NONE;
     venue
 }
 
@@ -97,6 +99,27 @@ fn ethers_share_comes_from_its_own_history_where_the_global_one_has_none() {
     let close = |index: &str| fetch(&rig, index, "1d", 20).unwrap().last().unwrap().close;
     assert!((close("ETH.D") - 20.0).abs() < 1e-9);
     assert!((close("TOTAL3") - 2e11).abs() < 1.0);
+}
+
+#[test]
+fn a_chart_of_days_whose_share_is_held_asks_about_no_coin() {
+    let rig = Rig::new();
+    let from = NOW - 20 * 300_000;
+    serve(&rig, Interval::Minutes5, from, NOW);
+    let mut venue = venue(&rig);
+    static SHARES: [u16; 4] = [10_000; 4];
+    venue.past = PastShares::new(NOW / 86_400_000 - 2, &SHARES);
+    let candles = venue
+        .fetch_newest(&symbol("OTHERS.D"), Timeframe::MINUTE_5, 3)
+        .expect("candles");
+    assert!(candles.iter().all(|candle| candle.close > 0.0));
+    let asked = rig.http.urls();
+    assert!(
+        !asked
+            .iter()
+            .any(|url| url.contains("cryptocurrency/historical")),
+        "{asked:?}"
+    );
 }
 
 // ---- what a response says -------------------------------------------------------------------

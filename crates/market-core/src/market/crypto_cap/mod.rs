@@ -10,11 +10,13 @@
 
 mod history;
 mod others;
+mod past;
 
 pub use history::{Month, TRADINGVIEW};
+pub use past::{PAST_SHARES, PastShares};
 
 pub use others::{
-    STETH_SLOT_FROM_MS, excluded_coins, lacks_ether, leaders, with_ether, with_others,
+    HELD_FOR_MS, STETH_SLOT_FROM_MS, excluded_coins, lacks_ether, leaders, with_ether, with_others,
 };
 
 use super::search_text::{finds_entry, normalize};

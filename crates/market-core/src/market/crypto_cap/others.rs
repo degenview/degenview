@@ -23,7 +23,7 @@ const POINT_REACH_MS: i64 = 3 * DAY_MS;
 
 /// How long a coin's share is held after its last point: its history has a point every two days at
 /// the coarsest, so a longer silence is a coin that stopped being listed.
-const HELD_FOR_MS: i64 = 10 * DAY_MS;
+pub const HELD_FOR_MS: i64 = 10 * DAY_MS;
 
 /// When Ether began to trade (2015-08-07). The global history states no dominance of it, only a
 /// zero, before about November 2020.
