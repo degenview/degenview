@@ -61,22 +61,19 @@ fn pointer_busy(input: &egui::InputState) -> bool {
 
 /// The step between two prices of this market: the one known of it (`DataSource::price_step`),
 /// else the one its candles are written in, which scripts read as `syminfo.mintick`.
-fn tick(known: Option<f64>, proj: &Projection) -> f64 {
-    known
-        .filter(|tick| tick.is_finite() && *tick > 0.0)
-        .unwrap_or_else(|| Session::inferred_mintick(proj.market))
+fn step(known: Option<PriceStep>, proj: &Projection) -> PriceStep {
+    known.unwrap_or_else(|| PriceStep::Even(Session::inferred_mintick(proj.market)))
 }
 
-/// Raises `drawing` by `ticks`, counted at its first point. Every point rises by the same price,
-/// or on a logarithmic scale by the same ratio, so the drawing keeps its shape on screen.
-fn raise(drawing: &mut Drawing, ticks: f32, known: Option<f64>, proj: &Projection) {
+/// Raises `drawing` by the price `by`, counted at its first point. Every point rises by the same
+/// price, or on a logarithmic scale by the same ratio, so the drawing keeps its shape on screen.
+fn raise(drawing: &mut Drawing, by: f64, proj: &Projection) {
     let Some(first) = drawing.anchors().first().map(|anchor| anchor.price) else {
         return;
     };
-    if ticks == 0.0 {
+    if by == 0.0 {
         return;
     }
-    let by = f64::from(ticks) * tick(known, proj);
     let ratio =
         (proj.scale.logarithmic && first > 0.0 && first + by > 0.0).then(|| (first + by) / first);
     for anchor in drawing.anchors_mut() {
@@ -88,6 +85,18 @@ fn raise(drawing: &mut Drawing, ticks: f32, known: Option<f64>, proj: &Projectio
 }
 
 impl Nudge {
+    /// The price the presses so far raise the selection by: the steps at its first drawing, for
+    /// all of it, so that drawings on two sides of a band's edge stay as far apart.
+    fn rise(&self, known: Option<PriceStep>, proj: &Projection) -> f64 {
+        self.originals
+            .iter()
+            .filter(|drawing| !edit::pinned(drawing))
+            .find_map(|drawing| drawing.anchors().first().map(|anchor| anchor.price))
+            .map_or(0.0, |first| {
+                step(known, proj).distance(first, f64::from(self.ups))
+            })
+    }
+
     pub(super) fn into_moved(self) -> Vec<(Drawing, Drawing)> {
         moved(self.originals, self.currents)
     }
@@ -199,13 +208,14 @@ impl DrawingLayer {
             nudge.ups += ups;
             nudge.currents.clone_from(&nudge.originals);
             let across = nudge.bars * proj.slot_width;
+            let rise = nudge.rise(frame.price_step, proj);
             for drawing in &mut nudge.currents {
                 if edit::pinned(drawing) {
                     let delta = egui::vec2(across, -nudge.ups * PINNED_STEP);
                     edit::translate(drawing, delta, proj);
                 } else {
                     edit::translate(drawing, egui::vec2(across, 0.0), proj);
-                    raise(drawing, nudge.ups, frame.price_step, proj);
+                    raise(drawing, rise, proj);
                 }
             }
         }

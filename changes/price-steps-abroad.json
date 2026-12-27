@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 2,
+    "text": {
+      "en": "Up and Down now move a drawing by the exchange's own price step on shares and ETFs of Toronto, Saudi Arabia and Taiwan, for example by 0.05 on a Saudi share at 60.",
+      "de": "Die Pfeiltasten nach oben und unten verschieben eine Zeichnung bei Aktien und ETFs aus Toronto, Saudi-Arabien und Taiwan jetzt um den Preisschritt der Börse, zum Beispiel um 0,05 bei einer saudischen Aktie zu 60.",
+      "es": "Las flechas arriba y abajo ahora mueven un dibujo según el paso de precio de la propia bolsa en acciones y ETF de Toronto, Arabia Saudí y Taiwán, por ejemplo 0,05 en una acción saudí a 60.",
+      "hi": "टोरंटो, सऊदी अरब और ताइवान के शेयरों और ETF पर ऊपर और नीचे वाली तीर कुंजियाँ अब ड्रॉइंग को उसी एक्सचेंज के मूल्य-चरण से खिसकाती हैं, जैसे 60 के सऊदी शेयर पर 0.05 से।",
+      "pl": "Strzałki w górę i w dół przesuwają teraz rysunek o krok ceny danej giełdy na akcjach i ETF-ach z Toronto, Arabii Saudyjskiej i Tajwanu, na przykład o 0,05 na saudyjskiej akcji po 60.",
+      "ru": "Стрелки вверх и вниз теперь сдвигают рисунок на шаг цены самой биржи на акциях и ETF Торонто, Саудовской Аравии и Тайваня, например на 0,05 на саудовской акции по 60.",
+      "zh": "在多伦多、沙特和台湾的股票和 ETF 上，上下方向键现在按交易所自己的最小价格变动移动绘图，例如价格为 60 的沙特股票每次移动 0.05。",
+      "zh-Hant": "在多倫多、沙烏地和台灣的股票和 ETF 上，上下方向鍵現在按交易所自己的最小價格變動移動繪圖，例如價格為 60 的沙烏地股票每次移動 0.05。"
+    }
+  }
+]

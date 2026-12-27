@@ -112,7 +112,9 @@ alert steps and drawing nudges count in. A venue keeps it on each market of its 
 candles are asked for, so a chart, script or alert has it. Without one (an unlisted market, no list,
 a source that publishes none) the old guesses stand: the places of the candles for scripts, 1e-8 for
 orders. Hyperliquid publishes a rule that depends on the price (5 significant figures), not a step,
-and is left to the guesses. Unit tests publish nothing from the network.
+and is left to the guesses. Unit tests publish nothing from the network. The rules of stock
+exchanges whose step grows with the price are **Price steps abroad**, below, which the arrow keys
+alone read.
 
 ## Names and search
 
@@ -1187,7 +1189,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   - **Intraday volume is not the day's**, mostly a fifth to three quarters of it: Yahoo leaves out the
     first candle's at 1 and 5 minutes and, but for Brussels, the closing auction. The longer lengths
     are the sum of the 5 minute ones.
-  - Prices come to four places at most; the exchanges' price steps are not known here (#1525).
+  - Prices come to four places at most. The exchanges' price steps are not known here (**Price
+    steps abroad**, below).
   - `XETR:SAP`, `MIL:ENI`, `BME:SAN`, `VIE:VOE` and `SIX:NESN` read as Yahoo's tickers. TradingView's
     indices under those names (`XETR:DAX`, `SIX:SMI`) are no listings and are skipped
     (`yahoo_listing::INDEX_TICKERS`, read by `venue::source_for_ticker`). One charted here is read
@@ -1268,6 +1271,38 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   `exchangeDataDelayedBy` was not read. Live checks:
   `live_yahoo_serves_taiwanese_shares_and_asian_indices` and, in Asian hours,
   `live_yahoo_asian_quotes_are_no_later_than_declared`.
+- **Price steps abroad** (`market::price_rules`): the smallest step between two order prices grows
+  with the price on many exchanges. `Listing::price_rules` names a listing's rule, `Bands` hold it,
+  and `DataSource::price_step` answers with a `PriceStep`, whose `distance` is how far a number
+  of steps leads from any price, over the edges of bands. All sources read 2026-12-27; every last
+  price TradingView gave for these exchanges that day was on the step, but for 70 half steps in
+  Toronto, which look like trades at the middle of bid and ask.
+
+  | Listings | Step from each price | Source |
+  | --- | --- | --- |
+  | `.TO`, `.V` | 0.005, from 0.50 0.01 | [UMIR 6.1](https://www.ciro.ca/rules-and-enforcement/universal-market-integrity-rules/61-entry-orders-marketplace) |
+  | `.SR` | 0.01, from 25 0.02, 50 0.05, 100 0.10, 250 0.20, 500 0.50 (all but debt, since 2025-06-29) | [Saudi Exchange](https://www.saudiexchange.sa/wps/portal/saudiexchange/rules-guidance/capital-market-overview?locale=en) |
+  | `.TW`, `.TWO` shares | 0.01, from 10 0.05, 50 0.10, 100 0.50, 500 1, 1000 5; no last band from 2027-07-05 | [TWSE Article 62](https://twse-regulation.twse.com.tw/TW/law/DAT0201.aspx?FLCODE=FL007304), [TPEX Article 55](https://www.selaw.com.tw/Chinese/LawDetail/LawArticleReference?lawDataid=13022101) as of January 2021, its change [in the press](https://www.chinatimes.com/realtimenews/20261124001124-260410) |
+  | `.TW`, `.TWO` ETFs, ETNs, real estate trusts | 0.01, from 50 0.05 | [TWSE](https://www.twse.com.tw/en/products/system/trading.html) |
+
+  - A Taiwanese code says what it is. By the
+    [code rules](https://www.twse.com.tw/staticFiles/announcement/announcement/1090007509-2.pdf)
+    four digits are a share, a letter from A to W after them a preferred one, and `T` ends a real
+    estate trust. By the exchanges' [list of securities](https://isin.twse.com.tw/isin/C_public.jsp?strMode=2)
+    of 2026-12-27 every ETF begins with `00` and every ETN with `02`, six digits from `91` are
+    depositary receipts alone, and `Z` with a digit is a preferred share (`2887Z1`). Any other code
+    has no rule here.
+  - The arrow keys move a selection by one distance, the steps at its first drawing.
+  - From 2027-11-01 some Toronto shares also listed in the US may have half cents at any price, by a
+    list CIRO publishes twice a year. A cent stays a valid price for them.
+  - **Not known, so a share's cent as before**: Europe (RTS 11 goes by how often a share trades, and
+    for ETFs only sets a lowest step), Vietnam (HOSE has bands, HNX and UPCOM 100 dong, and Vietcap's
+    list names no exchange), India (not looked into), Colombia (no official table was found, and shares and ETFs differ on
+    TradingView), Moscow (a step per security: `MINSTEP` of the board's `securities` table, which
+    is not read).
+  - **Only the arrow keys read it.** `syminfo.mintick` stays the one the candles are written in: it
+    rounds a backtest's fills. TradingView's is the step at the last price (5 for `TWSE:2330` at
+    2120). Paper orders keep `PaperInstrument::tick_size`.
 - **Toronto listings** (Yahoo Finance only: `.TO` the TSX, `.V` TSX Venture, `yahoo_listing`) are
   shares and ETFs on `Grid::Toronto`: New York's hours, which are Toronto's, on the Toronto
   calendar (`session::Exchanges::Toronto`: its own holidays, and a half day on 24 December only).

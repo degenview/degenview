@@ -22,6 +22,7 @@ use crate::market::bucket::{
     BOGOTA_ZONE, Grid, HONG_KONG_ZONE, KOLKATA_ZONE, RIYADH_ZONE, TAIPEI_ZONE, TOKYO_ZONE,
 };
 use crate::market::euronext;
+use crate::market::price_rules::{Bands, PriceRules};
 use crate::market::schedule::{self, Clock, Schedule};
 use std::time::Duration;
 
@@ -82,6 +83,8 @@ pub struct Listing {
     pub delay: Option<Duration>,
     /// What a day of it is in session statistics.
     pub days: SessionDays,
+    /// The steps between the prices of an order.
+    pub price_rules: PriceRules,
 }
 
 const fn minutes(count: u64) -> Option<Duration> {
@@ -103,6 +106,8 @@ const EURONEXT: Listing = Listing {
     natives: None,
     delay: minutes(15),
     days: SessionDays::CentralEurope,
+    // By how often a share trades (RTS 11), which its symbol does not say.
+    price_rules: PriceRules::Unknown,
 };
 
 const XETRA: Listing = Listing {
@@ -149,6 +154,7 @@ const TSX: Listing = Listing {
     natives: None,
     delay: None,
     days: SessionDays::Toronto,
+    price_rules: PriceRules::Toronto,
 };
 
 const TSX_VENTURE: Listing = Listing {
@@ -166,6 +172,7 @@ const TADAWUL: Listing = Listing {
     natives: None,
     delay: None,
     days: SessionDays::Riyadh,
+    price_rules: PriceRules::Saudi,
 };
 
 const BVC: Listing = Listing {
@@ -178,6 +185,8 @@ const BVC: Listing = Listing {
     natives: None,
     delay: None,
     days: SessionDays::Bogota,
+    // No official table was found.
+    price_rules: PriceRules::Unknown,
 };
 
 /// The National Stock Exchange of India, and the exchange of `^NSEI` and `^NSEBANK`.
@@ -191,6 +200,8 @@ pub(crate) const NSE: Listing = Listing {
     natives: None,
     delay: None,
     days: SessionDays::Kolkata,
+    // Not looked into.
+    price_rules: PriceRules::Unknown,
 };
 
 /// The Taiwan Stock Exchange, and the exchange of `^TWII`. The delay is the 20 minutes of Yahoo's
@@ -205,6 +216,7 @@ pub(crate) const TWSE: Listing = Listing {
     natives: None,
     delay: minutes(20),
     days: SessionDays::EastAsia,
+    price_rules: PriceRules::Taiwan,
 };
 
 const TPEX: Listing = Listing {
@@ -221,6 +233,7 @@ pub(crate) const TOKYO: Listing = Listing {
     grid: Grid::Zoned(&TOKYO_ZONE),
     schedule: Some(&schedule::TOKYO),
     delay: minutes(30),
+    price_rules: PriceRules::Unknown,
     ..TWSE
 };
 
@@ -233,6 +246,7 @@ pub(crate) const HONG_KONG: Listing = Listing {
     grid: Grid::Zoned(&HONG_KONG_ZONE),
     schedule: Some(&schedule::HONG_KONG),
     delay: minutes(15),
+    price_rules: PriceRules::Unknown,
     ..TWSE
 };
 
@@ -343,6 +357,12 @@ pub fn find(symbol: &str) -> Option<Listing> {
         listing.currency = "USD";
     }
     Some(listing)
+}
+
+/// The price bands of the listing `symbol` names at `at_ms`, where its exchange's rule is known.
+pub fn price_bands(symbol: &str, at_ms: i64) -> Option<Bands> {
+    let (ticker, _) = symbol.rsplit_once('.')?;
+    find(symbol)?.price_rules.bands(ticker, at_ms)
 }
 
 /// Whether `text` is shaped like a ticker of these exchanges: letters and digits (`3USL`), with a

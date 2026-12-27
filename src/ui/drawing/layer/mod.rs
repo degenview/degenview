@@ -62,6 +62,7 @@ use crate::ui::chart::{price_text, time_tag};
 use crate::ui::kit::click;
 use crate::ui::theme;
 use degenview_market_core::market::bucket::{Calendar, Grid};
+use degenview_market_core::market::price_rules::PriceStep;
 use degenview_market_core::{Kline, Timeframe};
 use edit::{BoxHandle, Part};
 use eframe::egui::{self, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
@@ -125,7 +126,7 @@ pub struct DrawingFrame<'a> {
     pub long_press_values: bool,
     /// The step between two prices where it is known of the market; else the arrow keys work it
     /// out from the chart.
-    pub price_step: Option<f64>,
+    pub price_step: Option<PriceStep>,
     /// The chart's grid when its bars are days or longer: what is copied off them keeps their
     /// trading dates.
     pub daily: Option<Grid>,
@@ -369,7 +370,7 @@ impl<'a> DrawingFrame<'a> {
         drawings
     }
 
-    pub fn with_price_step(mut self, price_step: Option<f64>) -> Self {
+    pub fn with_price_step(mut self, price_step: Option<PriceStep>) -> Self {
         self.price_step = price_step;
         self
     }

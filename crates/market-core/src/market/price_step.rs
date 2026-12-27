@@ -24,6 +24,7 @@ pub fn find(source: DataSource, symbol: &str) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::market::price_rules::PriceStep;
 
     #[test]
     fn a_published_step_is_the_markets_min_tick_and_no_other_markets() {
@@ -31,7 +32,10 @@ mod tests {
         assert_eq!(source.min_tick("STEPTESTUSD.P"), None);
         publish(source, "STEPTESTUSD.P", 0.5);
         assert_eq!(source.min_tick("STEPTESTUSD.P"), Some(0.5));
-        assert_eq!(source.price_step("STEPTESTUSD.P", 100.0), Some(0.5));
+        assert_eq!(
+            source.price_step("STEPTESTUSD.P", 0),
+            Some(PriceStep::Even(0.5))
+        );
         assert_eq!(source.min_tick("STEPTESTUSD"), None);
         assert_eq!(DataSource::Binance.min_tick("STEPTESTUSD.P"), None);
     }

@@ -12,6 +12,7 @@ use crate::market::grammar::twelvedata;
 use crate::market::index::{self, StockIndex};
 use crate::market::metatrader;
 use crate::market::option::{self, OptionContract};
+use crate::market::price_rules::{self, PriceStep};
 use crate::market::price_step;
 use crate::market::timeframe::Timeframe;
 use crate::market::yahoo_listing::{self, Listing};
@@ -828,19 +829,28 @@ impl DataSource {
         }
     }
 
-    /// The step between two prices of `symbol` around `price`, where it is known without
-    /// reading the chart: its tick ([`Self::min_tick`]), else the places it is quoted in, else a
-    /// share's cent (a hundredth of one below 1).
-    pub fn price_step(self, symbol: &str, price: f64) -> Option<f64> {
+    /// The step between two prices of `symbol` at `at_ms`, where it is known without reading the
+    /// chart: its tick ([`Self::min_tick`]), else the places it is quoted in, else its exchange's
+    /// rule ([`price_rules::PriceRules`]), else a share's cent (a hundredth of one below 1).
+    ///
+    /// For the arrow keys. A script's `syminfo.mintick`, which rounds the fills of a backtest, and
+    /// paper orders do not read it.
+    pub fn price_step(self, symbol: &str, at_ms: i64) -> Option<PriceStep> {
         self.min_tick(symbol)
             .or_else(|| {
                 self.quoted_decimals(symbol)
                     .map(|places| 1.0 / 10f64.powi(i32::from(places)))
             })
+            .and_then(PriceStep::even)
             .or_else(|| {
-                let share = if price < 1.0 { 0.0001 } else { 0.01 };
-                (self.contract_kind(symbol).is_none() && self.trades_whole_units(symbol))
-                    .then_some(share)
+                (self == Self::Yahoo)
+                    .then(|| yahoo_listing::price_bands(symbol, at_ms))
+                    .flatten()
+                    .or_else(|| {
+                        (self.contract_kind(symbol).is_none() && self.trades_whole_units(symbol))
+                            .then_some(price_rules::SHARES)
+                    })
+                    .map(PriceStep::Banded)
             })
     }
 
@@ -1820,8 +1830,8 @@ mod tests {
     fn a_future_has_its_exchanges_tick_not_the_last_place_it_is_quoted_in() {
         for (symbol, tick) in [("ES=F", 0.25), ("GC=F", 0.1), ("ZN=F", 1.0 / 64.0)] {
             assert_eq!(
-                DataSource::Yahoo.price_step(symbol, 100.0),
-                Some(tick),
+                DataSource::Yahoo.price_step(symbol, 0),
+                Some(PriceStep::Even(tick)),
                 "{symbol}"
             );
             assert_eq!(DataSource::Yahoo.min_tick(symbol), Some(tick), "{symbol}");
@@ -1835,7 +1845,10 @@ mod tests {
         let feed = DataSource::DxFeed;
         assert_eq!(feed.min_tick("/MNQH27:XCME"), Some(0.25));
         assert_eq!(feed.quoted_decimals("/MNQH27:XCME"), Some(2));
-        assert_eq!(feed.price_step("/MGCG27:XCEC", 3_651.9), Some(0.1));
+        assert_eq!(
+            feed.price_step("/MGCG27:XCEC", 0),
+            Some(PriceStep::Even(0.1))
+        );
         assert_eq!(feed.quoted_decimals("SPX"), Some(2));
         assert_eq!(feed.quoted_decimals("$TICK"), None);
         assert_eq!(feed.quoted_decimals("AAPL"), None);
@@ -1851,15 +1864,17 @@ mod tests {
         // A product not listed is still a future: whole contracts, no share's cent.
         assert_eq!(feed.min_contract("/ABCH27:XCME"), Some(1.0));
         assert!(feed.trades_whole_units("/ABCH27:XCME"));
-        assert_eq!(feed.price_step("/ABCH27:XCME", 100.0), None);
+        assert_eq!(feed.price_step("/ABCH27:XCME", 0), None);
     }
 
     #[test]
-    fn the_price_step_of_a_share_does_not_depend_on_its_candles() {
-        let step = DataSource::price_step;
-        assert_eq!(step(DataSource::Yahoo, "AAPL", 337.76), Some(0.01));
-        assert_eq!(step(DataSource::Yahoo, "AAPL", 0.42), Some(0.0001));
-        assert_eq!(step(DataSource::Oanda, "EUR_USD", 1.1), Some(0.00001));
-        assert_eq!(step(DataSource::Binance, "BTCUSDT", 46_000.0), None);
+    fn a_step_is_the_places_of_a_quote_where_no_tick_is_known() {
+        let step = |source: DataSource, symbol| source.price_step(symbol, 0);
+        let even = |step| Some(PriceStep::Even(step));
+        assert_eq!(step(DataSource::Oanda, "EUR_USD"), even(0.00001));
+        for index in ["^GSPC", "^TWII", "^N225"] {
+            assert_eq!(step(DataSource::Yahoo, index), even(0.01), "{index}");
+        }
+        assert_eq!(step(DataSource::Binance, "BTCUSDT"), None);
     }
 }
