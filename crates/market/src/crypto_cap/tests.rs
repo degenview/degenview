@@ -220,6 +220,31 @@ fn a_new_hourly_window_keeps_the_hours_of_the_one_before() {
     assert!(!candles.is_empty());
 }
 
+#[test]
+fn a_site_that_stops_answering_is_not_asked_for_every_window() {
+    let rig = Rig::new();
+    let from = NOW - 2 * DAY_MS;
+    serve(&rig, Interval::Minutes5, from, NOW);
+    serve_coins(&rig, 10e9);
+    let venue = venue(&rig);
+    let requests = ["TOTAL", "OTHERS.D"].map(|id| QuoteRequest::plain(DataSource::CryptoCap, id));
+    let quotes = venue.quotes().unwrap();
+    let price = || {
+        let fetched = quotes
+            .fetch_quotes(Market::Spot, &requests)
+            .expect("quotes");
+        fetched.outcome.quotes.len()
+    };
+    assert_eq!(price(), 2);
+    // Every kept window is old enough to be asked for again, and nothing answers.
+    rig.clock.advance(Duration::from_secs(2_000));
+    let before = rig.http.urls().len();
+    // Any reply left over would answer for the site.
+    rig.http.forget();
+    assert_eq!(price(), 2, "priced from what is kept");
+    assert_eq!(rig.http.urls().len() - before, 6, "{:?}", rig.http.urls());
+}
+
 // ---- what a response says -------------------------------------------------------------------
 
 /// Two readings as the website answers them (2026-11-21), trimmed to the fields that are read.

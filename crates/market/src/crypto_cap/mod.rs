@@ -77,7 +77,7 @@ pub struct CryptoCap {
 impl CryptoCap {
     pub fn new(context: &MarketContext) -> Self {
         Self {
-            http: context.http.clone(),
+            http: Arc::new(rest::Gate::new(context.http.clone(), context.clock.clone())),
             clock: context.clock.clone(),
             cache: context.cache.clone(),
             history: TRADINGVIEW,

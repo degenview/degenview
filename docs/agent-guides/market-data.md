@@ -370,6 +370,10 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   hour at days): about one request a refresh, and the listing once in five minutes for all charts
   together. The five-minute window the measuring reads is the one the open candles read anyway. A chart's windows are kept per window, so a second
   chart of another index or length shares most of them.
+- **A site out of reach is not asked for every window** (`rest::Gate`): after three requests in a
+  row go unanswered, each tried twice, none is made for ten seconds and what is kept serves. An
+  `OTHERS` round is up to a hundred windows; offline, trying each in turn left a watchlist blank for
+  three minutes (2026-12-28).
 - **A kept reading is as old as its own time.** Offline, or refused, the venue answers every round from
   what it kept (windows, composition), so a round never fails and arrival says nothing of the price's age.
   A quote's age is therefore **the price's own time** (`SourceQuote::timestamp_ms`: the newest reading's),
