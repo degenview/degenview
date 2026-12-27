@@ -547,10 +547,18 @@ mod tests {
         assert!(!fires_on("RY.TO", 15 * 60));
     }
 
-    /// Taiwan's prices are twenty minutes old when they arrive, the Nikkei's half an hour.
+    /// Taiwan's prices are twenty minutes old when they arrive, as Bogota's are, the Nikkei's half
+    /// an hour and Riyadh's a quarter.
     #[test]
-    fn an_alert_on_an_asian_market_judges_its_late_price() {
-        for (symbol, minutes) in [("2330.TW", 20), ("^TWII", 20), ("^N225", 30), ("^HSI", 15)] {
+    fn an_alert_on_an_asian_or_colombian_market_judges_its_late_price() {
+        for (symbol, minutes) in [
+            ("2330.TW", 20),
+            ("^TWII", 20),
+            ("^N225", 30),
+            ("^HSI", 15),
+            ("2222.SR", 15),
+            ("ECOPETROL.CL", 20),
+        ] {
             assert!(fires_on(symbol, minutes * 60), "{symbol}");
             assert!(!fires_on(symbol, minutes * 60 + 61), "{symbol}");
         }

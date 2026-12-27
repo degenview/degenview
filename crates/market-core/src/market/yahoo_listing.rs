@@ -164,7 +164,7 @@ const TADAWUL: Listing = Listing {
     shares: true,
     closing_print: ClosingPrint::Closes,
     natives: None,
-    delay: None,
+    delay: minutes(15),
     days: SessionDays::Riyadh,
 };
 
@@ -176,7 +176,7 @@ const BVC: Listing = Listing {
     shares: true,
     closing_print: ClosingPrint::Absent,
     natives: None,
-    delay: None,
+    delay: minutes(20),
     days: SessionDays::Bogota,
 };
 

@@ -1571,6 +1571,8 @@ mod tests {
             (["VOE.VI", "EBS.VI"], 15),
             (["ENI.MI", "SWDA.MI"], 20),
             (["NESN.SW", "CHDVD.SW"], 30),
+            (["2222.SR", "1120.SR"], 15),
+            (["ECOPETROL.CL", "ISA.CL"], 20),
         ] {
             for symbol in symbols {
                 let delay = DataSource::Yahoo.data_delay(symbol);
@@ -1602,8 +1604,8 @@ mod tests {
                 "{symbol}"
             );
         }
-        // The other listings abroad declare none, and the suffix says nothing to another provider.
-        for symbol in ["RY.TO", "DEF.V", "2222.SR", "ECOPETROL.CL"] {
+        // Toronto's are current, and the suffix says nothing to another provider.
+        for symbol in ["RY.TO", "DEF.V"] {
             assert_eq!(DataSource::Yahoo.data_delay(symbol), None, "{symbol}");
         }
         assert_eq!(DataSource::Alpaca.data_delay("SAP.DE"), None);

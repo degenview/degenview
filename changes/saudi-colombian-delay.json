@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 4,
+    "text": {
+      "en": "Saudi and Colombian shares from Yahoo Finance are now marked as delayed by 15 and 20 minutes, so price alerts on them can fire: before, late prices were taken as too old.",
+      "de": "Saudische und kolumbianische Aktien von Yahoo Finance sind jetzt als um 15 bzw. 20 Minuten verzögert gekennzeichnet, sodass Preisalarme darauf auslösen können: Bisher galten verspätete Kurse als zu alt.",
+      "es": "Las acciones saudíes y colombianas de Yahoo Finance ahora se marcan con un retraso de 15 y 20 minutos, así que sus alertas de precio pueden activarse: antes los precios retrasados se consideraban demasiado antiguos.",
+      "hi": "Yahoo Finance के सऊदी और कोलंबियाई शेयरों पर अब 15 और 20 मिनट की देरी दिखाई जाती है, इसलिए उन पर लगे कीमत अलर्ट बज सकते हैं: पहले देर से आने वाले भाव बहुत पुराने मान लिए जाते थे।",
+      "pl": "Saudyjskie i kolumbijskie akcje z Yahoo Finance są teraz oznaczone jako opóźnione o 15 i 20 minut, więc alerty cenowe na nich mogą zadziałać: wcześniej opóźnione ceny uznawano za zbyt stare.",
+      "ru": "Саудовские и колумбийские акции из Yahoo Finance теперь отмечены как поступающие с задержкой 15 и 20 минут, поэтому ценовые оповещения по ним могут срабатывать: раньше запоздавшие цены считались слишком старыми.",
+      "zh": "来自 Yahoo Finance 的沙特和哥伦比亚股票现在会标明延迟 15 分钟和 20 分钟，因此其价格提醒可以触发：此前延迟到达的价格被视为过旧。",
+      "zh-Hant": "來自 Yahoo Finance 的沙烏地阿拉伯和哥倫比亞股票現在會標明延遲 15 分鐘和 20 分鐘，因此其價格提醒可以觸發：先前延遲到達的價格被視為過舊。"
+    }
+  }
+]
