@@ -29941,3 +29941,59 @@ msgstr ""
 #: src/ui/settings/broker_words.rs
 msgid "Demo keys read and trade the demo account only. No real money is involved."
 msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Create an OAuth application with the read scope at tastytrade (Manage ▸ My Profile ▸ API), then a grant for it. DegenView fetches the daily quote token itself."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Open tastytrade"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Client secret"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Refresh token"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Both are kept in the system's password storage. Leave empty to keep the saved ones."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signing in…"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signed in to tastytrade."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Remove credentials"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not accept the client secret or refresh token."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade could not be reached. It will be tried again."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not give a quote token."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "The saved credentials could not be read. Enter them again."
+msgstr ""
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be removed: {error}"
+msgstr ""
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be saved: {error}"
+msgstr ""

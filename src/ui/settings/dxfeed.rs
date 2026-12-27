@@ -1,15 +1,29 @@
-//! Settings ▸ Market Data ▸ dxFeed: whether the market is on, and whether it reads the public demo
-//! or the user's own account. Everything saves as it is entered.
+//! Settings ▸ Market Data ▸ dxFeed: whether the market is on, and whether it reads the public demo,
+//! the user's own account or their tastytrade account. Everything saves as it is entered.
 
 use crate::i18n::tr;
 use crate::model::custom::Secret;
-use crate::model::dxfeed::Settings;
+use crate::model::dxfeed::{Access, Credentials, Settings, SignIn, SignInFailure};
 use crate::ui::icons::Icon;
 use crate::ui::kit::{Autosave, field};
 use crate::ui::settings::card;
 use crate::ui::settings::window::status_message;
 use crate::ui::{kit, theme};
 use eframe::egui::{self, Id};
+use std::time::Duration;
+
+const TASTYTRADE_PAGE: &str = "https://my.tastytrade.com";
+
+/// What the form asks to be saved.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Save {
+    pub settings: Settings,
+    /// An account's new token; empty leaves the saved one.
+    pub token: Secret,
+    /// New tastytrade credentials; incomplete leaves the saved ones.
+    pub credentials: Credentials,
+    pub remove_credentials: bool,
+}
 
 #[derive(Default)]
 pub struct DxFeedState {
@@ -19,6 +33,8 @@ pub struct DxFeedState {
     address: String,
     /// What is typed; empty leaves the saved token as it is.
     token: Secret,
+    /// What is typed; saved once both are.
+    credentials: Credentials,
     autosave: Autosave,
     /// Why the last token could not be kept.
     error: Option<String>,
@@ -39,10 +55,16 @@ impl DxFeedState {
         self.error = Some(why);
     }
 
+    /// The credentials could not be kept or removed: what was typed stays, and the card says why.
+    pub fn credentials_not_saved(&mut self, credentials: Credentials, why: String) {
+        self.credentials = credentials;
+        self.error = Some(why);
+    }
+
     /// The settings and token to save for `wanted`. A token waits for an address it belongs to.
-    fn save(&mut self, mut wanted: Settings) -> (Settings, Secret) {
+    fn save(&mut self, mut wanted: Settings) -> Save {
         wanted.address = self.address.trim().to_owned();
-        let token = if wanted.account && wanted.endpoint().is_ok() {
+        let token = if wanted.access == Access::Account && wanted.endpoint().is_ok() {
             if !self.token.0.is_empty() {
                 self.error = None;
             }
@@ -51,7 +73,20 @@ impl DxFeedState {
             Secret::default()
         };
         self.seen = wanted.clone();
-        (wanted, token)
+        let typed = wanted.access == Access::Tastytrade && self.credentials.is_complete();
+        if typed {
+            self.error = None;
+        }
+        Save {
+            settings: wanted,
+            token,
+            credentials: if typed {
+                std::mem::take(&mut self.credentials)
+            } else {
+                Credentials::default()
+            },
+            remove_credentials: false,
+        }
     }
 
     /// Why the account's address cannot be used, once something is typed.
@@ -60,8 +95,10 @@ impl DxFeedState {
             address: self.address.clone(),
             ..saved.clone()
         };
-        (typed.account && !typed.address.trim().is_empty() && typed.endpoint().is_err())
-            .then(|| tr!("Enter the whole address, starting with wss://"))
+        (typed.access == Access::Account
+            && !typed.address.trim().is_empty()
+            && typed.endpoint().is_err())
+        .then(|| tr!("Enter the whole address, starting with wss://"))
     }
 }
 
@@ -70,7 +107,8 @@ pub fn body(
     ui: &mut egui::Ui,
     state: &mut DxFeedState,
     saved: &Settings,
-) -> Option<(Settings, Secret)> {
+    sign_in: SignIn,
+) -> Option<Save> {
     state.load(saved);
     let mut wanted = saved.clone();
     card::card(
@@ -88,11 +126,16 @@ pub fn body(
     kit::segmented(
         ui,
         Id::unique("dxfeed-account"),
-        &[(false, tr!("Public demo")), (true, tr!("My account"))],
-        &mut wanted.account,
+        &[
+            (Access::Demo, tr!("Public demo")),
+            (Access::Account, tr!("My account")),
+            (Access::Tastytrade, "tastytrade"),
+        ],
+        &mut wanted.access,
     );
     ui.add_space(12.0);
-    if wanted.account {
+    let mut remove = false;
+    if wanted.access == Access::Account {
         let address = field(
             ui,
             "dxfeed-address",
@@ -125,6 +168,8 @@ pub fn body(
             ui.add_space(8.0);
             status_message(ui, error, true);
         }
+    } else if wanted.access == Access::Tastytrade {
+        remove = tastytrade(ui, state, saved, sign_in);
     } else {
         ui.add(
             egui::Label::new(kit::text(
@@ -139,7 +184,101 @@ pub fn body(
         );
     }
     let due = state.autosave.due(ui.ctx());
-    (due || wanted != *saved).then(|| state.save(wanted))
+    (due || remove || wanted != *saved).then(|| {
+        let mut save = state.save(wanted);
+        save.remove_credentials = remove;
+        save
+    })
+}
+
+/// A wrapped line of explanation.
+fn note(ui: &mut egui::Ui, text: &str) {
+    ui.add(
+        egui::Label::new(kit::text(
+            text,
+            kit::size::SUBHEADLINE,
+            kit::REGULAR,
+            theme::text_secondary(),
+        ))
+        .wrap(),
+    );
+}
+
+/// The tastytrade sign-in; whether removing the saved credentials was asked.
+fn tastytrade(
+    ui: &mut egui::Ui,
+    state: &mut DxFeedState,
+    saved: &Settings,
+    sign_in: SignIn,
+) -> bool {
+    note(
+        ui,
+        tr!(
+            "Create an OAuth application with the read scope at tastytrade (Manage ▸ My Profile ▸ API), then a grant for it. DegenView fetches the daily quote token itself."
+        ),
+    );
+    ui.add_space(8.0);
+    kit::open_button(ui, tr!("Open tastytrade"), TASTYTRADE_PAGE);
+    ui.add_space(12.0);
+    let secret = field(
+        ui,
+        "dxfeed-tastytrade-secret",
+        tr!("Client secret"),
+        None,
+        "",
+        &mut state.credentials.client_secret.0,
+        true,
+    );
+    state.autosave.watch(&secret, true);
+    ui.add_space(12.0);
+    let refresh = field(
+        ui,
+        "dxfeed-tastytrade-refresh",
+        tr!("Refresh token"),
+        Some(tr!(
+            "Both are kept in the system's password storage. Leave empty to keep the saved ones."
+        )),
+        "",
+        &mut state.credentials.refresh_token.0,
+        true,
+    );
+    state.autosave.watch(&refresh, true);
+    if let Some(error) = &state.error {
+        ui.add_space(8.0);
+        status_message(ui, error, true);
+    }
+    if !saved.tastytrade_saved {
+        return false;
+    }
+    let status = match sign_in {
+        SignIn::Idle => None,
+        SignIn::SigningIn => Some((tr!("Signing in…"), false)),
+        SignIn::SignedIn => Some((tr!("Signed in to tastytrade."), false)),
+        SignIn::Failed(why) => Some((failure(why), true)),
+    };
+    if let Some((text, is_error)) = status {
+        ui.add_space(8.0);
+        status_message(ui, text, is_error);
+    }
+    // The sign-in ends on a worker: look again soon.
+    ui.ctx().request_repaint_after(Duration::from_millis(500));
+    ui.add_space(10.0);
+    kit::destructive_button(ui, tr!("Remove credentials")).clicked()
+}
+
+fn failure(why: SignInFailure) -> &'static str {
+    match why {
+        SignInFailure::Rejected => {
+            tr!("tastytrade did not accept the client secret or refresh token.")
+        }
+        SignInFailure::Unreachable => {
+            tr!("tastytrade could not be reached. It will be tried again.")
+        }
+        SignInFailure::Answered(_) => tr!("tastytrade did not give a quote token."),
+        SignInFailure::Unreadable => {
+            tr!("The saved credentials could not be read. Enter them again.")
+        }
+    }
 }
 
 #[cfg(test)]
@@ -150,16 +289,36 @@ mod tests {
     fn a_token_is_saved_only_for_an_address_it_can_belong_to() {
         let mut state = DxFeedState::default();
         let account = Settings {
-            account: true,
+            access: Access::Account,
             ..Settings::default()
         };
         state.load(&account);
         state.token = Secret("secret".to_owned());
-        assert_eq!(state.save(account.clone()).1, Secret::default());
+        assert_eq!(state.save(account.clone()).token, Secret::default());
         state.address = "wss://feed.example.com/dxlink-ws".to_owned();
-        let (saved, token) = state.save(account);
+        let save = state.save(account);
+        let (saved, token) = (save.settings, save.token);
         assert_eq!(saved.address, "wss://feed.example.com/dxlink-ws");
         assert_eq!(token, Secret("secret".to_owned()));
         assert_eq!(state.token, Secret::default());
+    }
+
+    #[test]
+    fn tastytrade_credentials_are_saved_once_both_are_typed() {
+        let mut state = DxFeedState::default();
+        let tastytrade = Settings {
+            access: Access::Tastytrade,
+            ..Settings::default()
+        };
+        state.load(&tastytrade);
+        state.credentials.client_secret = Secret("secret".to_owned());
+        assert!(!state.save(tastytrade.clone()).credentials.is_complete());
+        assert_eq!(
+            state.credentials.client_secret.0, "secret",
+            "it stays typed"
+        );
+        state.credentials.refresh_token = Secret("refresh".to_owned());
+        assert!(state.save(tastytrade).credentials.is_complete());
+        assert_eq!(state.credentials, Credentials::default());
     }
 }

@@ -14,6 +14,7 @@ use crate::store::Store;
 use crate::store::frame_cache::ChangeCached;
 use crate::ui::settings::ai::AiAction;
 use crate::ui::settings::card::StatusMessage;
+use crate::ui::settings::dxfeed::Save;
 use crate::ui::settings::forms::{FormAction, FormInputs, KeyForms};
 use degenview_market_core::lock::lock;
 use std::sync::{Arc, Mutex};
@@ -65,6 +66,7 @@ impl SharedForms {
             ibkr: (*ibkr).clone(),
             metatrader: crate::service::metatrader::bridge().settings(),
             dxfeed: crate::service::dxfeed::link().settings(),
+            dxfeed_sign_in: crate::service::dxfeed::link().sign_in(),
         }
     }
 
@@ -113,9 +115,14 @@ impl SharedForms {
                 let _ = store.set_metatrader(&settings);
                 bridge.configure(settings);
             }
-            FormAction::SetDxFeed(settings, token) => {
+            FormAction::SetDxFeed(save) => {
                 let link = crate::service::dxfeed::link();
-                let mut settings = settings;
+                let Save {
+                    mut settings,
+                    token,
+                    credentials,
+                    remove_credentials,
+                } = save;
                 if !token.0.is_empty() {
                     match link.save_token(&settings, &token.0) {
                         Ok(host) => settings.token_host = host,
@@ -125,9 +132,33 @@ impl SharedForms {
                         ),
                     }
                 }
-                // Applied even when the save fails, like the time zone.
+                if remove_credentials {
+                    match link.forget_tastytrade() {
+                        Ok(()) => settings.tastytrade_saved = false,
+                        Err(error) => inner.forms.dxfeed.credentials_not_saved(
+                            Default::default(),
+                            tr!(
+                                "The credentials could not be removed: {error}",
+                                error = error
+                            ),
+                        ),
+                    }
+                }
+                let link_had_them = settings.tastytrade_saved;
+                settings.tastytrade_saved |= credentials.is_complete();
+                // Applied even when a save fails, like the time zone.
+                link.configure(settings.clone());
+                if credentials.is_complete()
+                    && let Err(error) = link.save_tastytrade(&credentials)
+                {
+                    settings.tastytrade_saved = link_had_them;
+                    link.configure(settings.clone());
+                    inner.forms.dxfeed.credentials_not_saved(
+                        credentials,
+                        tr!("The credentials could not be saved: {error}", error = error),
+                    );
+                }
                 let _ = store.set_dxfeed(&settings);
-                link.configure(settings);
             }
             FormAction::Ai(AiAction::SavePrefs(prefs)) => {
                 if let Err(error) = prefs.save(store) {

@@ -27663,3 +27663,59 @@ msgstr "Gib dem Schlüssel Lesezugriff auf „Unified account management“ und 
 #: src/ui/settings/broker_words.rs
 msgid "Demo keys read and trade the demo account only. No real money is involved."
 msgstr "Demo-Schlüssel lesen und handeln nur das Demokonto. Es ist kein echtes Geld im Spiel."
+
+#: src/ui/settings/dxfeed.rs
+msgid "Create an OAuth application with the read scope at tastytrade (Manage ▸ My Profile ▸ API), then a grant for it. DegenView fetches the daily quote token itself."
+msgstr "Lege bei tastytrade eine OAuth-Anwendung mit dem Scope „read“ an (Manage ▸ My Profile ▸ API) und dafür einen Grant. DegenView holt das tägliche Quote-Token selbst."
+
+#: src/ui/settings/dxfeed.rs
+msgid "Open tastytrade"
+msgstr "tastytrade öffnen"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Client secret"
+msgstr "Client-Secret"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Refresh token"
+msgstr "Refresh-Token"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Both are kept in the system's password storage. Leave empty to keep the saved ones."
+msgstr "Beide liegen im Passwortspeicher des Systems. Leer lassen, um die gespeicherten zu behalten."
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signing in…"
+msgstr "Anmeldung läuft …"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signed in to tastytrade."
+msgstr "Bei tastytrade angemeldet."
+
+#: src/ui/settings/dxfeed.rs
+msgid "Remove credentials"
+msgstr "Zugangsdaten entfernen"
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not accept the client secret or refresh token."
+msgstr "tastytrade hat das Client-Secret oder das Refresh-Token nicht akzeptiert."
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade could not be reached. It will be tried again."
+msgstr "tastytrade war nicht erreichbar. Es wird erneut versucht."
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not give a quote token."
+msgstr "tastytrade hat kein Quote-Token ausgegeben."
+
+#: src/ui/settings/dxfeed.rs
+msgid "The saved credentials could not be read. Enter them again."
+msgstr "Die gespeicherten Zugangsdaten konnten nicht gelesen werden. Gib sie erneut ein."
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be removed: {error}"
+msgstr "Die Zugangsdaten konnten nicht entfernt werden: {error}"
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be saved: {error}"
+msgstr "Die Zugangsdaten konnten nicht gespeichert werden: {error}"

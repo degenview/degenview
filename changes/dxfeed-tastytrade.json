@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "dxFeed can sign in with a tastytrade account: enter its OAuth client secret and refresh token once, and DegenView renews the daily quote token itself.",
+      "de": "dxFeed kann sich mit einem tastytrade-Konto anmelden: OAuth-Client-Secret und Refresh-Token einmal eingeben, das tägliche Quote-Token erneuert DegenView selbst.",
+      "es": "dxFeed puede iniciar sesión con una cuenta de tastytrade: introduce una vez el secreto del cliente OAuth y el token de actualización, y DegenView renueva solo el token diario de cotizaciones.",
+      "hi": "dxFeed अब tastytrade खाते से साइन इन कर सकता है: OAuth client secret और refresh token एक बार डालें, रोज़ का quote token DegenView खुद नया करता है।",
+      "pl": "dxFeed może zalogować się kontem tastytrade: podaj raz sekret klienta OAuth i token odświeżania, a DegenView sam odnawia codzienny token notowań.",
+      "ru": "dxFeed может входить через счёт tastytrade: один раз введите секрет OAuth-клиента и токен обновления, а ежедневный токен котировок DegenView обновит сам.",
+      "zh": "dxFeed 可以使用 tastytrade 账户登录：只需输入一次 OAuth 客户端密钥和刷新令牌，DegenView 会自动续期每日行情令牌。",
+      "zh-Hant": "dxFeed 可以使用 tastytrade 帳戶登入：只需輸入一次 OAuth 用戶端密鑰和更新權杖，DegenView 會自動續期每日行情權杖。"
+    }
+  }
+]

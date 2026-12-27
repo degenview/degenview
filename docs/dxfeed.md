@@ -1,8 +1,8 @@
 # dxFeed
 
 A market source (`DataSource::DxFeed`, `DXFEED:`) read over dxLink, dxFeed's JSON protocol on a
-WebSocket: the public demo (`wss://demo.dxfeed.com/market-data/dxlink-ws`) or the user's own
-account. Off until turned on in Settings ▸ Market Data ▸ dxFeed; `DXFEED:` in the picker asks even
+WebSocket: the public demo (`wss://demo.dxfeed.com/market-data/dxlink-ws`), the user's own
+account, or their tastytrade account. Off until turned on in Settings ▸ Market Data ▸ dxFeed; `DXFEED:` in the picker asks even
 then, so that the answer says it is off.
 
 ## Shape
@@ -13,6 +13,7 @@ then, so that the answer says it is off.
 | Venue: candles, live candles, quotes, live quotes, search | `crates/market/src/dxfeed/` |
 | Ids, what kind of market one is | `degenview_market_core::market::grammar::dxfeed` |
 | Settings (`setting` table), token (password storage, kept for the host it was typed for), socket | `src/model/dxfeed.rs`, `src/store/dxfeed.rs`, `src/service/dxfeed.rs` |
+| tastytrade's OAuth and quote token | `src/service/tastytrade.rs` |
 
 ## Protocol
 
@@ -43,7 +44,25 @@ the demo takes all at once. A KEEPALIVE goes every 20 s (the server closes a sil
   anything else the connection serves. An account's own instrument list is not read. The same list
   names chart headers and watchlist rows (`stock_listing`); it gives no exchange.
 - **Not set up**: an account without its address or a token saved for that address's host
-  (`Settings::token_host`) is `MissingKey`, not "off".
+  (`Settings::token_host`), or tastytrade without credentials, is `MissingKey`, not "off".
+
+## tastytrade
+
+The user creates their own OAuth application and grant at tastytrade (scope `read`) and types the
+client secret and refresh token; both stay in password storage, kept for `api.tastyworks.com`. The
+refresh token does not expire.
+
+- `POST /oauth/token` gives an access token (15 minutes, not kept), `GET /api-quote-tokens` the quote
+  token (24 hours) and dxLink address, which has to be `wss`. tastytrade turns away a request without
+  a `product/version` `User-Agent`.
+- The quote token is kept in memory and renewed after 20 hours by the wall clock (a sleeping computer
+  too); open streams are then reopened with the new one.
+- Sign-in blocks only workers (`DxLink::connection`). Streams, which may open on the UI thread, take
+  `connection_at_hand`: with no token yet, the keeper thread fetches one and reopens them.
+- One sign-in at a time. After a refusal none for 15 minutes (tastytrade blocks an address after
+  too many failed ones), after an unreachable server 30 seconds.
+- Sandbox accounts are not supported. Not verified against a real tastytrade account: built from
+  developer.tastytrade.com and tested with a fake.
 
 ## Ids
 
