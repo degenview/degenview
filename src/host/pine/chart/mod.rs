@@ -147,6 +147,18 @@ pub struct PineLogs<'a> {
     pub history: &'a LogHistory,
 }
 
+/// Whether a clean output may stay on the chart after a run that ended with `error`. A provider that
+/// did not answer is no fault of the script (TradingView, which has its own data, has no such
+/// case): what the same script drew stays. Else nothing does but, `where_written`, what the
+/// script's earlier text drew.
+fn outlives(error: &Diagnostic, is_same_source: bool, where_written: bool) -> bool {
+    if is_same_source {
+        error.is_no_answer()
+    } else {
+        where_written
+    }
+}
+
 /// How one instance's run went: what it computed and whether it failed.
 pub struct InstanceStatus<'a> {
     pub output: &'a VisualOutput,
@@ -159,6 +171,8 @@ pub struct InstanceStatus<'a> {
 struct Computed {
     output: Arc<VisualOutput>,
     bars: Arc<Vec<Kline>>,
+    /// The script that computed it.
+    source: Arc<str>,
 }
 
 /// How an output was last made ready to draw: the style choices, and where the run's bars lie
@@ -217,12 +231,15 @@ struct Run {
     declared: Option<Declared>,
     /// What was computed over `series`: this run's latest result, or until it has one what the run
     /// it replaced last drew cleanly over the same series. `None` while there is neither, and the
-    /// run is still to be answered.
+    /// run is still to be answered. With no clean run to fall back on it is what a stopped script
+    /// got through, which is for whoever asks how the run went, never for the chart.
     output: Option<Computed>,
     /// The runtime failure that stopped this run early.
     error: Option<Diagnostic>,
-    /// The last run that finished without a runtime failure: what stays on screen while a newer
-    /// source fails to run.
+    /// The last result without a runtime failure, this run's or, until it has one, that of the run
+    /// it replaced: all the chart draws. A failure takes it away, as on TradingView (but see
+    /// [`outlives`]): the script would stand still from there on, and its levels would read as the
+    /// market's of now.
     last_valid: Option<Computed>,
     /// What the chart draws: [`Self::drawing`] as last made, and what for (`None` until the first
     /// styling and after a new result).
@@ -246,20 +263,20 @@ impl Run {
         })
     }
 
-    /// Where the output's bars lie among `bars`; `None` while there is no output, or none that
-    /// is of these bars.
+    /// Where the bars of `last_valid` lie among `bars`; `None` while there is no such run, or
+    /// none that is of these bars.
     fn bar_map(&self, bars: &[Kline]) -> Option<BarMap> {
-        BarMap::new(&self.output.as_ref()?.bars, bars)
+        BarMap::new(&self.last_valid.as_ref()?.bars, bars)
     }
 
-    /// `output` with the style choices applied and laid on the chart's bars as `map` says, or
+    /// `last_valid` with the style choices applied and laid on the chart's bars as `map` says, or
     /// only where the script draws without one.
     fn drawing(
         &self,
         overrides: &HashMap<String, String>,
         map: Option<&BarMap>,
     ) -> Arc<VisualOutput> {
-        match (&self.output, map) {
+        match (&self.last_valid, map) {
             (Some(computed), Some(map)) => Arc::new(
                 StyleOverrides::new(overrides.clone())
                     .apply(&computed.output)
@@ -345,6 +362,8 @@ pub struct ChartRuns {
     /// By instance id and whether the chart was replaying.
     cleared: HashMap<(u64, bool), Cleared>,
     handed: Option<HandedBars>,
+    /// See [`Self::keep_output_of_earlier_source`].
+    keeps_earlier_source: bool,
 }
 
 impl ChartRuns {
@@ -353,6 +372,13 @@ impl ChartRuns {
         self.runs
             .values()
             .any(|run| run.held_series.read_own_data())
+    }
+
+    /// Keeps the last good output of a script's earlier text up while its newer text fails to run,
+    /// for a chart a script is being written on (Pine Studio's preview, which says so in its
+    /// status). A script that fails on the text that drew the output takes it down here too.
+    pub fn keep_output_of_earlier_source(&mut self) {
+        self.keeps_earlier_source = true;
     }
 
     /// Stops every run; the next frame starts the visible instances afresh. Logging choices stay.
@@ -457,8 +483,7 @@ impl ChartRuns {
         self.runs.get(&id)?.error.as_ref()
     }
 
-    /// Whether a run of the instance has finished cleanly, so a later failure leaves real output
-    /// up.
+    /// Whether the chart has a clean run's output of the instance to draw.
     pub fn has_valid_output(&self, id: u64) -> bool {
         self.runs
             .get(&id)
@@ -466,17 +491,17 @@ impl ChartRuns {
     }
 
     /// The instance's output as the script made it (strategy report, alerts), on the run's own bar
-    /// numbers, once a script that compiled has computed one.
+    /// numbers, once a run has finished: what a script that stopped got through is no result.
     pub fn output(&self, id: u64) -> Option<&VisualOutput> {
         self.computed(id).map(|(output, _)| output)
     }
 
     /// [`Self::output`] with the bars it was computed over, which the chart's may have moved on
-    /// from. A script that stopped got through only the first of them.
+    /// from.
     pub fn computed(&self, id: u64) -> Option<(&VisualOutput, &[Kline])> {
         let run = self.runs.get(&id)?;
         run.declared.as_ref()?;
-        let computed = run.output.as_ref()?;
+        let computed = run.last_valid.as_ref()?;
         Some((&computed.output, &computed.bars))
     }
 
@@ -581,15 +606,15 @@ impl ChartRuns {
                 let computed = Computed {
                     output: Arc::new(result.output),
                     bars: Arc::clone(&run.requested_bars),
+                    source: Arc::clone(&run.source),
                 };
-                let shown = match (&result.error, run.last_valid.clone()) {
-                    (None, _) => {
-                        run.last_valid = Some(computed.clone());
-                        computed
-                    }
-                    (Some(_), Some(valid)) => valid,
-                    (Some(_), None) => computed,
+                run.last_valid = match &result.error {
+                    None => Some(computed.clone()),
+                    Some(error) => run.last_valid.take().filter(|valid| {
+                        outlives(error, valid.source == run.source, self.keeps_earlier_source)
+                    }),
                 };
+                let shown = run.last_valid.clone().unwrap_or(computed);
                 let compiled = result.placement_known || run.last_valid.is_some();
                 run.declared = compiled.then(|| Declared(Arc::clone(&shown.output)));
                 run.output = Some(shown);

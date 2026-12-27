@@ -236,11 +236,12 @@ impl ChartCard {
     }
 
     // The single-script preview (Pine Studio): one instance, id 0, that keeps its last good
-    // output while a newer source fails to run.
+    // output while a newer source fails to run (`ChartRuns::keep_output_of_earlier_source`).
 
     /// Makes this card Pine Studio's preview chart (see the `preview` field).
     pub fn set_preview(&mut self) {
         self.preview = true;
+        self.pine.keep_output_of_earlier_source();
     }
 
     /// Where the last frame's status line and legend ended: what is laid over the chart stands
@@ -284,12 +285,13 @@ impl ChartCard {
         self.pine.error(PREVIEW_INSTANCE)
     }
 
-    /// Whether a preview run has finished cleanly, so a later failure leaves real output up.
+    /// Whether the preview has a clean run's output up, which may be of an earlier text.
     pub fn has_valid_pine_output(&self) -> bool {
         self.pine.has_valid_output(PREVIEW_INSTANCE)
     }
 
-    /// The preview run's output (strategy report, alerts), for the Report tab.
+    /// The output (strategy report, alerts) of the preview's last clean run, for the Report tab:
+    /// none of a script that stopped.
     pub fn pine_visual(&self) -> Option<&VisualOutput> {
         self.pine.output(PREVIEW_INSTANCE)
     }

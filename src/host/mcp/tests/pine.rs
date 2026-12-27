@@ -356,9 +356,14 @@ fn no_report_is_a_typed_unavailable_result_never_a_stale_one() {
         "boom",
         SourceRange::ZERO,
     );
-    let broken = report_of(1, &view(Some(run(None, Some(failed)))), 0, 50, false);
-    assert!(!broken.available);
-    assert!(broken.reason.as_deref().unwrap().contains("failed"));
+    // Nor what a strategy traded before it stopped.
+    let partial = report(vec![trade(0, 5.0)], vec![1.0]);
+    for strategy in [None, Some(partial)] {
+        let stopped = run(strategy, Some(failed.clone()));
+        let broken = report_of(1, &view(Some(stopped)), 0, 50, false);
+        assert!(!broken.available && broken.metrics.is_none() && broken.trades.is_empty());
+        assert!(broken.reason.as_deref().unwrap().contains("failed"));
+    }
 }
 
 #[test]

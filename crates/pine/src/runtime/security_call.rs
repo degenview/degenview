@@ -381,12 +381,15 @@ impl Session {
             request.recent_bars,
             &context.flags,
         ) else {
-            return Err(Diagnostic::error(
-                "PINE4021",
-                DiagnosticCategory::Runtime,
-                "request.security to a finer timeframe needs that timeframe's candles for this symbol, and none are available.",
-                range,
-            ));
+            let key = self.series_key(None, request.interval, request.recent_bars);
+            return Err(self.no_answer(&key, range).unwrap_or_else(|| {
+                Diagnostic::error(
+                    "PINE4021",
+                    DiagnosticCategory::Runtime,
+                    "request.security to a finer timeframe needs that timeframe's candles for this symbol, and none are available.",
+                    range,
+                )
+            }));
         };
         self.serve_finer_series(request, &candles, site, context)
     }
@@ -758,7 +761,9 @@ impl Session {
                     Some(candles)
                 }
                 None if straddles => {
-                    return Err(self.unfoldable_timeframe(interval, range));
+                    return Err(self
+                        .no_answer(&key, range)
+                        .unwrap_or_else(|| self.unfoldable_timeframe(interval, range)));
                 }
                 None => {
                     if ignore_symbol {
@@ -993,19 +998,20 @@ impl Session {
     /// The error of a series its provider gave nothing for: why, where the provider says, else
     /// that the symbol has no data.
     fn unserved_series(&self, key: &SecurityKey, range: SourceRange) -> Diagnostic {
-        let reason = self
-            .security_data
-            .as_ref()
-            .and_then(|data| data.unserved_reason(key));
-        match reason {
-            Some(why) => Diagnostic::error(
-                "PINE4022",
-                DiagnosticCategory::Runtime,
-                format!("No data was loaded for symbol '{}': {why}", key.symbol),
-                range,
-            ),
-            None => self.unserved_symbol(&key.symbol, range),
-        }
+        self.no_answer(key, range)
+            .unwrap_or_else(|| self.unserved_symbol(&key.symbol, range))
+    }
+
+    /// The error of a series whose provider did not answer for now; `None` where it did, or where
+    /// it says nothing of the sort.
+    fn no_answer(&self, key: &SecurityKey, range: SourceRange) -> Option<Diagnostic> {
+        let why = self.security_data.as_ref()?.unserved_reason(key)?;
+        Some(Diagnostic::error(
+            Diagnostic::NO_ANSWER,
+            DiagnosticCategory::Runtime,
+            format!("No data was loaded for symbol '{}': {why}", key.symbol),
+            range,
+        ))
     }
 
     fn security_interval(
@@ -1651,18 +1657,27 @@ impl Session {
         recent_bars: usize,
         flags: &BarFlags,
     ) -> Option<Arc<Vec<Kline>>> {
-        let symbol = match symbol_value {
-            Some(RuntimeValue::String(text)) if !text.is_empty() => text.clone(),
-            _ => self.symbol.ticker_id.clone(),
-        };
-        let key = SecurityKey {
-            symbol,
-            interval: seconds,
-            depth: SeriesDepth::of(recent_bars),
-        };
+        let key = self.series_key(symbol_value, seconds, recent_bars);
         // Asked of the provider once per run, not once per chart bar.
         self.series(key, flags.is_realtime, flags.is_confirmed)
             .filter(|candles| !candles.is_empty())
+    }
+
+    /// The series of `seconds` candles of the symbol a request names, or of the chart's own.
+    fn series_key(
+        &self,
+        symbol_value: Option<&RuntimeValue>,
+        seconds: f64,
+        recent_bars: usize,
+    ) -> SecurityKey {
+        SecurityKey {
+            symbol: match symbol_value {
+                Some(RuntimeValue::String(text)) if !text.is_empty() => text.clone(),
+                _ => self.symbol.ticker_id.clone(),
+            },
+            interval: seconds,
+            depth: SeriesDepth::of(recent_bars),
+        }
     }
 
     /// The expression on every intrabar that opens inside the chart bar. `calc_bars_count`
@@ -2467,11 +2482,13 @@ mod tests {
             "{refused}"
         );
         assert!(!refused.contains("give the full pair"), "{refused}");
+        assert!(refused.contains(Diagnostic::NO_ANSWER), "{refused}");
         let unknown = unserved_error(TestProvider::default());
         assert!(
             unknown.contains("No data is available for symbol 'ETHUSDT'"),
             "{unknown}"
         );
+        assert!(!unknown.contains(Diagnostic::NO_ANSWER), "{unknown}");
     }
 
     fn run(

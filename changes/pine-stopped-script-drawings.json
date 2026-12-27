@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "A Pine script that stops with an error or runs out of time no longer leaves its drawings on the chart, where they could be far from the current price. As on TradingView, only a warning at its name remains.",
+      "de": "Ein Pine-Skript, das mit einem Fehler abbricht oder dessen Zeit abläuft, lässt seine Zeichnungen nicht mehr im Chart stehen, wo sie weit vom aktuellen Kurs entfernt sein konnten. Wie auf TradingView bleibt nur eine Warnung an seinem Namen.",
+      "es": "Un script de Pine que se detiene por un error o se queda sin tiempo ya no deja sus dibujos en el gráfico, donde podían quedar lejos del precio actual. Como en TradingView, solo queda una advertencia junto a su nombre.",
+      "hi": "जो Pine स्क्रिप्ट किसी गड़बड़ी से रुक जाती है या जिसका समय खत्म हो जाता है, वह अब अपनी ड्रॉइंग चार्ट पर नहीं छोड़ती, जहाँ वे मौजूदा कीमत से दूर हो सकती थीं। TradingView की तरह, केवल उसके नाम के पास चेतावनी रहती है।",
+      "pl": "Skrypt Pine, który zatrzyma się z błędem lub przekroczy limit czasu, nie zostawia już swoich rysunków na wykresie, gdzie mogły być daleko od bieżącej ceny. Tak jak w TradingView, zostaje tylko ostrzeżenie przy jego nazwie.",
+      "ru": "Скрипт Pine, который остановился с ошибкой или не уложился в отведённое время, больше не оставляет свои рисунки на графике, где они могли быть далеко от текущей цены. Как и в TradingView, остаётся только предупреждение у его имени.",
+      "zh": "因错误而停止或运行超时的 Pine 脚本，不再把绘图留在图表上，以前这些绘图可能远离当前价格。与 TradingView 一样，只在其名称旁保留警告。",
+      "zh-Hant": "因錯誤而停止或執行逾時的 Pine 腳本，不再把繪圖留在圖表上，以前這些繪圖可能遠離目前價格。與 TradingView 一樣，只在其名稱旁保留警告。"
+    }
+  }
+]

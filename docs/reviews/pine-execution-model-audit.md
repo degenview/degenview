@@ -81,7 +81,7 @@ Severity: **bug** = the engine computes something TradingView does not and a scr
 | 27 | gap | strategy | `strategy.exit` trailing arguments raise `PINE9005` | audit | — (`trail_offset` alone is meaningless in TradingView too) |
 | 28 | gap | type check | A history offset's type is not checked at compile time | audit | — (needs the corpus, see PR 4 note) |
 | 29 | gap | strategy | No margin model; `max_*_count` not capped at TradingView's limits | audit | — |
-| 30 | diff | controller | Stale `last_valid` output shows after a failed or new run | audit | — (deliberate, see PR 6 note) |
+| 30 | diff | controller | Stale `last_valid` output shows after a failed or new run | audit | Fixed for a failed run; a new one keeps it until it answers (see PR 6 note) |
 | 31 | gap | perf | Every tick deep-clones `RuntimeState`; every variable's history is pushed every bar | audit | — (see PR 4 note) |
 
 ### Strategy
@@ -193,7 +193,8 @@ plot(close)
 Only on the incremental path (`next[len-2] == old_last`).
 
 **30. Stale output** (`chart_card.rs:1216-1222`): `last_valid` is kept across restarts, so the old source's
-output stays on screen while a new run is pending and stays if the new run fails.
+output stays on screen while a new run is pending and stays if the new run fails. Since fixed: a
+failure takes it down.
 
 ### Time series and scopes
 
@@ -436,9 +437,11 @@ change except on the workload the PR targets, and PRs touching state or rollback
    and nothing on the way to success. Behaviour change worth knowing: a run that
    failed on a transient condition (for example `request.security` to a finer timeframe before its candles
    have loaded, `PINE4021`) used to be retried by the next appended bar; it now stays stopped until the chart
-   rebuilds, as in TradingView. Not changed: `ChartCard` still shows the last valid output of the same chart
-   while a failed run is current (`chart_card.rs`, finding 30): it is what keeps a chart from blanking while
-   a script is being edited, and it cannot be checked without the app.
+   rebuilds, as in TradingView. Left as it was then, and changed since (finding 30): `ChartCard` showed the
+   last valid output of the same chart while a failed run was current. TradingView shows nothing of a script
+   that stopped, also when its history ran cleanly before (measured 27 December 2026), so the chart now does
+   the same (`host::pine::chart`). Only Pine Studio's preview keeps the output of the earlier text while the
+   text being written fails.
 
 ## Not verified
 

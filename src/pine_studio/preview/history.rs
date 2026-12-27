@@ -127,8 +127,7 @@ impl PreviewState {
     /// not always over the candles now held.
     pub(in crate::pine_studio) fn coverage(&self) -> Option<Coverage> {
         let (output, bars) = self.card.pine_computed()?;
-        let ran = output.strategy.as_ref()?.equity.len();
-        let bars = &bars[..ran.min(bars.len())];
+        output.strategy.as_ref()?;
         Some(Coverage {
             bars: bars.len(),
             from_ms: bars.first()?.open_time,

@@ -226,7 +226,7 @@ pub(super) fn scripts_page(
         .filter(|i| {
             c.card
                 .pine_status(i.id)
-                .is_some_and(|s| s.output.strategy.is_some())
+                .is_some_and(|s| s.error.is_none() && s.output.strategy.is_some())
         })
         .collect();
     if !strategies.is_empty() {

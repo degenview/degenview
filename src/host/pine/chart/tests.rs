@@ -2,6 +2,7 @@ use super::*;
 use crate::host::pine::security_cache::SeriesCache;
 use crate::model::pine::script::{LocalScript, ScriptType};
 use crate::service::work_queue::wait_until;
+use degenview_pine::syntax::token::DiagnosticCategory;
 use std::time::Duration;
 
 fn candle(open: f64, close: f64) -> Kline {
@@ -539,7 +540,7 @@ fn plotted(output: &VisualOutput) -> Vec<usize> {
 }
 
 #[test]
-fn what_a_stopped_run_drew_stays_on_the_bars_it_ran_over() {
+fn a_run_that_stopped_draws_nothing_of_the_bars_it_got_through() {
     let symbol = symbol();
     let mut runs = ChartRuns::default();
     let instances = vec![PineInstance::new(1, None, "Halts", HALTS)];
@@ -547,15 +548,150 @@ fn what_a_stopped_run_drew_stays_on_the_bars_it_ran_over() {
     let chart = frame_in(&bars, &symbol, Timeframe::HOUR_1);
     let drawn = drawn_after_run(&mut runs, &chart, &instances);
 
-    assert_eq!(runs.status(1).unwrap().output.bar_count, 5, "five bars ran");
-    assert_eq!(drawn.bar_count, 30, "laid on all the chart's bars");
-    assert_eq!(plotted(&drawn), [0, 1, 2, 3, 4]);
-    assert_eq!(drawn.labels[0].x, 2);
+    let status = runs.status(1).unwrap();
+    assert!(status.error.is_some(), "the legend marks it");
+    assert_eq!(status.output.bar_count, 5, "five bars ran");
+    assert_eq!(status.output.labels.len(), 1);
+    assert!(drawn.plots.is_empty() && drawn.labels.is_empty());
+    assert!(drawn.overlay, "the script keeps its place");
     assert_eq!(
         runs.last_outputs(&instances, &chart.series, &bars)[0].0,
         drawn,
         "and so in a snapshot"
     );
+}
+
+/// What the chart draws of the instance in the frame its run is found to have failed.
+fn drawn_after_failure(
+    runs: &mut ChartRuns,
+    chart: &ChartFrame<'_>,
+    instances: &[PineInstance],
+) -> Arc<VisualOutput> {
+    let ctx = egui::Context::default();
+    let mut drawn = None;
+    wait_until("the script never stopped", || {
+        drawn = runs.update(&ctx, chart, instances).pop();
+        runs.error(1).is_some()
+    });
+    drawn.expect("the script keeps its place on the chart").0
+}
+
+#[test]
+fn a_provider_that_does_not_answer_takes_nothing_down() {
+    let error = |code: &str| {
+        Diagnostic::error(
+            code,
+            DiagnosticCategory::Runtime,
+            "stopped",
+            Default::default(),
+        )
+    };
+    let (no_answer, own) = (error(Diagnostic::NO_ANSWER), error("PINE4030"));
+    assert!(outlives(&no_answer, true, false));
+    assert!(!outlives(&own, true, false) && !outlives(&own, true, true));
+    // Of another text, only where a script is written.
+    assert!(!outlives(&no_answer, false, false) && outlives(&own, false, true));
+}
+
+/// Draws on every bar and stops on the first one that closes above 1,000.
+const STOPS_ABOVE: &str = "//@version=6\nindicator(\"Stops\", overlay = true)\n\
+    if close > 1000\n    runtime.error(\"stop\")\n\
+    plot(close)\n";
+
+/// Stops on the 36th bar of its history.
+const STOPS_LATE: &str = "//@version=6\nindicator(\"Late\", overlay = true)\n\
+    if bar_index == 35\n    runtime.error(\"stop\")\n\
+    plot(close)\n";
+
+#[test]
+fn a_changed_script_that_stops_takes_the_old_ones_output_down() {
+    let symbol = symbol();
+    let mut runs = ChartRuns::default();
+    let bars = hourly(30);
+    let chart = frame_in(&bars, &symbol, Timeframe::HOUR_1);
+    let mut instances = vec![PineInstance::new(1, None, "Plain", PLAIN)];
+    wait_for_plots(&mut runs, &chart, &instances);
+
+    instances[0].source = HALTS.into();
+    let shown = runs.update(&egui::Context::default(), &chart, &instances);
+    assert_eq!(
+        plotted(&shown[0].0).len(),
+        30,
+        "it stays while the new run computes"
+    );
+    let drawn = drawn_after_failure(&mut runs, &chart, &instances);
+    assert!(drawn.plots.is_empty() && drawn.labels.is_empty());
+    assert!(!runs.has_valid_output(1) && runs.output(1).is_none());
+}
+
+#[test]
+fn where_a_script_is_written_its_earlier_text_stays_up_while_the_new_one_stops() {
+    let symbol = symbol();
+    let mut runs = ChartRuns::default();
+    runs.keep_output_of_earlier_source();
+    let bars = hourly(40);
+    let chart = frame_in(&bars[..30], &symbol, Timeframe::HOUR_1);
+    let mut instances = vec![PineInstance::new(1, None, "Plain", PLAIN)];
+    wait_for_plots(&mut runs, &chart, &instances);
+    instances[0].source = HALTS.into();
+    let drawn = drawn_after_failure(&mut runs, &chart, &instances);
+    assert_eq!(plotted(&drawn), (0..30).collect::<Vec<_>>());
+    assert!(drawn.labels.is_empty(), "nothing of the stopped one");
+    assert!(runs.has_valid_output(1));
+
+    // The text that drew the output fails itself: nothing is left to keep.
+    let mut runs = ChartRuns::default();
+    runs.keep_output_of_earlier_source();
+    let instances = vec![PineInstance::new(1, None, "Late", STOPS_LATE)];
+    wait_for_plots(&mut runs, &chart, &instances);
+    let longer = frame_in(&bars, &symbol, Timeframe::HOUR_1);
+    let drawn = drawn_after_failure(&mut runs, &longer, &instances);
+    assert!(drawn.plots.is_empty() && !runs.has_valid_output(1));
+}
+
+#[test]
+fn a_script_that_stops_on_a_live_tick_draws_nothing_of_its_clean_history() {
+    let symbol = symbol();
+    let mut runs = ChartRuns::default();
+    let instances = vec![PineInstance::new(1, None, "Stops", STOPS_ABOVE)];
+    let now = crate::clock::now_ms();
+    let mut bars = hourly(30);
+    let forming = bars.last_mut().expect("a bar");
+    (forming.open_time, forming.close_time) = (now - 60_000, now + 3_540_000);
+    let chart = frame_in(&bars, &symbol, Timeframe::HOUR_1);
+    let drawn = wait_for_plots(&mut runs, &chart, &instances);
+    assert_eq!(plotted(&drawn).len(), 30);
+
+    let mut ticked = bars.clone();
+    ticked[29].close = 2_000.0;
+    ticked[29].high = 2_000.0;
+    let chart = frame_in(&ticked, &symbol, Timeframe::HOUR_1);
+    let drawn = drawn_after_failure(&mut runs, &chart, &instances);
+    assert!(drawn.plots.is_empty() && drawn.overlay);
+    assert!(!runs.has_valid_output(1));
+    assert!(
+        runs.last_outputs(&instances, &chart.series, &ticked)[0]
+            .0
+            .plots
+            .is_empty(),
+        "nor in a snapshot"
+    );
+}
+
+#[test]
+fn a_script_that_stops_over_a_longer_history_draws_nothing_of_the_shorter_one() {
+    let symbol = symbol();
+    let mut runs = ChartRuns::default();
+    let instances = vec![PineInstance::new(1, None, "Late", STOPS_LATE)];
+    let bars = hourly(40);
+    let recent = frame_in(&bars[10..], &symbol, Timeframe::HOUR_1);
+    wait_for_plots(&mut runs, &recent, &instances);
+
+    // Ten older bars are paged in.
+    let chart = frame_in(&bars, &symbol, Timeframe::HOUR_1);
+    let drawn = drawn_after_failure(&mut runs, &chart, &instances);
+    assert!(drawn.plots.is_empty());
+    assert!(!runs.has_valid_output(1));
 }
 
 #[test]

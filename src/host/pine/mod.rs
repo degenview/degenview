@@ -47,21 +47,20 @@ use std::time::Duration;
 pub struct KlineSecurityDataProvider {
     hold: SeriesHold,
     backs_off: bool,
-    /// The series whose last ask got nothing because their provider refused for asking too often,
-    /// each with the refusal.
+    /// The series whose last ask got nothing for a reason that may pass (their provider refused
+    /// for asking too often, or could not be reached), each with that failure.
     unserved: Mutex<HashMap<SecurityKey, ProviderError>>,
 }
 
 thread_local! {
-    /// The refusal for asking too often that left the series being served on this thread without
-    /// candles.
+    /// The failure that may pass that left the series being served on this thread without candles.
     static REFUSED: RefCell<Option<ProviderError>> = const { RefCell::new(None) };
 }
 
-/// `answer`, a refusal for asking too often in it kept for the script's error.
+/// `answer`, a failure that may pass in it kept for the script's error.
 fn noting_refusal(answer: Result<Vec<Kline>, ProviderError>) -> Result<Vec<Kline>, ProviderError> {
     if let Err(error) = &answer
-        && error.is_rate_limited()
+        && error.is_transient()
     {
         REFUSED.set(Some(error.clone()));
     }
@@ -97,8 +96,7 @@ impl KlineSecurityDataProvider {
         }
     }
 
-    /// [`Self::fetched`], noting why `key` got nothing when its provider refused for asking too
-    /// often.
+    /// [`Self::fetched`], noting why `key` got nothing when that may pass.
     fn serve(&self, key: &SecurityKey, chart: Option<ChartSpan>) -> Option<Vec<Kline>> {
         REFUSED.set(None);
         let served = self.fetched(key, chart);
@@ -699,15 +697,18 @@ mod tests {
     use degenview_market_core::DataSource;
 
     #[test]
-    fn a_refusal_for_asking_too_often_is_kept_for_the_scripts_error_and_nothing_else_is() {
+    fn a_failure_that_may_pass_is_kept_for_the_scripts_error_and_nothing_else_is() {
         use degenview_market::error::{ErrorKind, ProviderError};
-        let limited = ProviderError::new(DataSource::Bybit, ErrorKind::RateLimited);
         super::REFUSED.set(None);
-        assert_eq!(
-            super::noting_refusal(Err(limited.clone())),
-            Err(limited.clone())
-        );
-        assert_eq!(super::REFUSED.take(), Some(limited));
+        // Asked too often, and not reached.
+        for kind in [ErrorKind::RateLimited, ErrorKind::NotListening] {
+            let passing = ProviderError::new(DataSource::Bybit, kind);
+            assert_eq!(
+                super::noting_refusal(Err(passing.clone())),
+                Err(passing.clone())
+            );
+            assert_eq!(super::REFUSED.take(), Some(passing));
+        }
         let unknown = ProviderError::new(DataSource::Bybit, ErrorKind::UnknownSymbol);
         assert_eq!(super::noting_refusal(Err(unknown.clone())), Err(unknown));
         assert_eq!(super::REFUSED.take(), None);

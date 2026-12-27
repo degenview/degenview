@@ -256,10 +256,41 @@ fn the_report_figures_are_named_for_a_screen_reader() {
             time: Some(f64::from(frame) * 0.1),
             ..Default::default()
         };
-        nodes.absorb(ctx.run_ui(raw, |ui| drawer::report(ui, Some(&visual), None, None)));
+        nodes.absorb(ctx.run_ui(raw, |ui| {
+            drawer::report(ui, Some(&visual), None, None, None)
+        }));
     }
     for label in &wanted {
         assert!(nodes.find(label).is_some(), "no node named {label:?}");
+    }
+}
+
+#[test]
+fn the_report_of_a_script_that_stopped_says_so_and_why() {
+    use crate::ui::accessibility::AccessNodes;
+    use eframe::egui::{Context, Pos2, RawInput, Rect};
+    let stopped = diagnostic("PINE4030", DiagnosticSeverity::Error, 3, "no luck");
+    let introduction = "Apply a strategy to the preview chart.";
+    for (failure, said) in [
+        (
+            Some(&stopped),
+            &["Script stopped with an error", "no luck"][..],
+        ),
+        (None, &[introduction][..]),
+    ] {
+        let ctx = Context::default();
+        let mut nodes = AccessNodes::start(&ctx);
+        for _ in 0..3 {
+            let raw = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(400.0, 600.0))),
+                ..Default::default()
+            };
+            nodes.absorb(ctx.run_ui(raw, |ui| drawer::report(ui, None, None, None, failure)));
+        }
+        for text in said {
+            assert!(nodes.find(text).is_some(), "{text:?} is not said");
+        }
+        assert_eq!(nodes.find(introduction).is_some(), failure.is_none());
     }
 }
 
@@ -379,7 +410,7 @@ fn report_fits_the_drawer() {
     for (state, visual) in &cases {
         for size in SIZES {
             fits("report", state, size, |ui| {
-                drawer::report(ui, visual.as_ref(), None, None);
+                drawer::report(ui, visual.as_ref(), None, None, None);
             });
         }
     }
@@ -468,7 +499,7 @@ fn gallery_of_the_report() {
                         last = Some(screen.run(events, |ui| {
                             ui.painter()
                                 .rect_filled(ui.max_rect(), 0.0, theme::background());
-                            drawer::report(ui, Some(&visual), None, None);
+                            drawer::report(ui, Some(&visual), None, None, None);
                         }));
                     }
                     screen.save(
@@ -495,7 +526,7 @@ fn a_figures_icon_opens_what_it_means() {
     let mut body = |ui: &mut Ui| {
         ui.painter()
             .rect_filled(ui.max_rect(), 0.0, theme::background());
-        drawer::report(ui, Some(&visual), None, None);
+        drawer::report(ui, Some(&visual), None, None, None);
     };
     for (tag, name, means) in [
         ("en", "Sortino", "only returns below the risk-free rate"),

@@ -118,6 +118,14 @@ pub struct Diagnostic {
 }
 
 impl Diagnostic {
+    /// The code of a run that ended because a provider did not answer for a series the script asks
+    /// for: a failure of the provider's that may pass, not of the script.
+    pub const NO_ANSWER: &str = "PINE4047";
+
+    pub fn is_no_answer(&self) -> bool {
+        self.code == Self::NO_ANSWER
+    }
+
     pub fn error(
         code: impl Into<String>,
         category: DiagnosticCategory,

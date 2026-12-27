@@ -635,12 +635,14 @@ fn coverage_text(coverage: Coverage, dates: BarDates) -> String {
 
 /// The Report tab: a toolbar with what the script reported, and under it the strategy's figures,
 /// equity curve, simulation and trades, and the alerts the script raised, as cards. Where the width
-/// allows, the trades stand beside the figures.
+/// allows, the trades stand beside the figures. A script that stopped (`failure`) has no report: the
+/// tab says that it stopped, and why.
 pub(super) fn report(
     ui: &mut Ui,
     visual: Option<&VisualOutput>,
     coverage: Option<Coverage>,
     daily: Option<Grid>,
+    failure: Option<&Diagnostic>,
 ) {
     let strategy = visual.and_then(|v| v.strategy.as_ref());
     let alerts: &[AlertEvent] = visual.map_or(&[], |v| v.alerts.as_slice());
@@ -673,7 +675,10 @@ pub(super) fn report(
         );
     });
     if strategy.is_none() && alerts.is_empty() {
-        intro::report(ui);
+        match failure {
+            Some(failure) => intro::stopped(ui, &failure.message),
+            None => intro::report(ui),
+        }
         return;
     }
     chrome::scroll(ui, "script-report-scroll", |ui| {
