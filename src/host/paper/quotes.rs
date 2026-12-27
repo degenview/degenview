@@ -1,5 +1,5 @@
 //! Paper prices from the app's quote feed: for the orders and positions no chart on screen prices
-//! (theirs is on a hidden tab, or not open at all).
+//! (theirs is on a hidden tab, or not open at all), and for an order placed over MCP.
 //!
 //! The app owns the feed's demand and runs [`PaperQuotes::tick`] on its own loop, so a working
 //! order is watched whichever tab is in front. Only markets this Mac holds something on are asked
@@ -12,6 +12,7 @@
 //! is older than the order it would fill, or too old to fill anything.
 
 use super::PaperHost;
+use crate::model::paper::engine::QUOTE_MAX_AGE_MS;
 use crate::model::paper::{PaperInstrument, PaperQuote};
 use crate::model::watchlist::quote::{
     Freshness, WatchlistQuote, confirmed_ms, evaluate_freshness, is_shut,
@@ -22,6 +23,9 @@ use std::collections::BTreeMap;
 
 /// The least time between two prices of one instrument: a busy feed moves many times a second.
 const FLUSH_MS: i64 = 500;
+
+/// How old the feed's price may be for a new order to be judged on it without asking for the next.
+const NEW_MS: i64 = 5_000;
 
 /// How long after a market shuts its price may still change: the closing auction's comes some
 /// minutes after the last trade.
@@ -142,6 +146,48 @@ impl PaperQuotes {
 }
 
 impl PaperHost {
+    /// Takes the price `instrument` has now, for an order about to be placed: that of a chart on
+    /// screen, else the feed's. Nothing may have been held on it until now, so the host may have
+    /// none or an old one.
+    pub fn price_now(
+        &mut self,
+        instrument: &PaperInstrument,
+        book: &WatchlistQuoteBook,
+        now_ms: i64,
+    ) {
+        let quote = match self.charted_quote(&instrument.key, now_ms) {
+            Some(charted) => Some(charted.clone()),
+            None => {
+                let market = InstrumentId::new(instrument.source, instrument.symbol.as_str());
+                book_quote(instrument.key.clone(), &market, book, now_ms)
+            }
+        };
+        if let Some(quote) = quote {
+            self.take_standing(quote);
+        }
+    }
+
+    /// Whether there is no price of the instrument an order may be judged on as it is placed: none
+    /// of a chart on screen, and none the feed gave a moment ago.
+    pub fn lacks_new_price(&self, instrument_key: &str, now_ms: i64) -> bool {
+        self.charted_quote(instrument_key, now_ms).is_none()
+            && self
+                .snapshot()
+                .quotes
+                .get(instrument_key)
+                .is_none_or(|quote| now_ms - quote.timestamp > NEW_MS)
+    }
+
+    /// How old the price an order over MCP is judged on may be: a chart on screen has it, or the
+    /// feed gave it a moment ago.
+    pub fn judged_within(&self, instrument_key: &str, now_ms: i64) -> i64 {
+        if self.lacks_new_price(instrument_key, now_ms) {
+            NEW_MS
+        } else {
+            QUOTE_MAX_AGE_MS
+        }
+    }
+
     /// Takes a price that came some time ago, if it says anything new: not the one the host holds,
     /// nor one older than that. Whether it was taken.
     fn take_standing(&mut self, quote: PaperQuote) -> bool {
@@ -533,6 +579,24 @@ mod tests {
         rig.quoted(49.0, rig.now_ms + 1);
         rig.tick(FLUSH_MS);
         assert_eq!(rig.last_status(), PaperOrderStatus::Filled);
+    }
+
+    #[test]
+    fn an_order_is_priced_as_it_is_placed_and_a_price_is_new_for_a_moment() {
+        let mut rig = Rig::new();
+        let key = instrument().key;
+        let now = rig.now_ms;
+        assert!(rig.host.lacks_new_price(&key, now));
+        let placed = rig.order(PaperOrderType::Market, None);
+        assert_eq!(placed, PaperOrderStatus::Rejected);
+
+        rig.quoted(100.0, now);
+        rig.host.price_now(&instrument(), &rig.book, now);
+        assert!(!rig.host.lacks_new_price(&key, now + NEW_MS));
+        assert!(rig.host.lacks_new_price(&key, now + NEW_MS + 1));
+        let placed = rig.order(PaperOrderType::Market, None);
+        assert_eq!(placed, PaperOrderStatus::Filled);
+        assert_eq!(rig.host.snapshot().fills[0].price, 100.0);
     }
 
     #[test]

@@ -7,7 +7,6 @@ use crate::mcp::alert::AlertCommand;
 use crate::mcp::bridge::{self, McpCommand, McpError, McpReply};
 use crate::mcp::chart::ChartCommand;
 use crate::mcp::market::WatchlistCommand;
-use crate::mcp::paper::PaperCommand;
 use crate::mcp::pine::PineCommand;
 use crate::mcp::portfolio::PortfolioCommand;
 use crate::mcp::replay::ReplayRequest;
@@ -261,6 +260,7 @@ impl Harness {
                         let client_id = request.client_id.clone();
                         let name = shared.client_name(&client_id);
                         let data = shared.data();
+                        let quotes = shared.quotes().map(|access| access.book);
                         request.run(&shared, move |command, origin| {
                             // The same gate the app runs, with a stand-in description.
                             crate::host::mcp::confirmation::gate_command(
@@ -284,6 +284,15 @@ impl Harness {
                             )?;
                             if let McpCommand::Data(command) = command {
                                 return data_app(command, data);
+                            }
+                            if let McpCommand::Paper(command) = command {
+                                return mcp::paper::run(
+                                    command,
+                                    &stub.paper.0,
+                                    &stub.paper.1,
+                                    &quotes.unwrap_or_default(),
+                                    &eframe::egui::Context::default(),
+                                );
                             }
                             stub_app(command, &added, &indicators, &stub, &root)
                         });
@@ -430,6 +439,7 @@ fn stub_app(
 ) -> Result<McpReply, McpError> {
     match command {
         McpCommand::Data(_) => unreachable!("run by `data_app`"),
+        McpCommand::Paper(_) => unreachable!("run by the paper host"),
         McpCommand::Chart(ChartCommand::ListWorkspaces) => {
             Ok(McpReply::Workspaces(vec![WorkspaceInfo {
                 workspace_id: "1".into(),
@@ -565,67 +575,6 @@ fn stub_app(
                 limit,
             )
             .map(|result| McpReply::PortfolioTransactions(Box::new(result)))
-        }
-        McpCommand::Paper(PaperCommand::PlaceOrder {
-            request,
-            dry_run,
-            request_id,
-        }) => {
-            let mut host = stub.paper.0.lock().unwrap();
-            let mut memory = stub.paper.1.lock().unwrap();
-            mcp::paper::place_paper_order(
-                &mut host,
-                &mut memory,
-                *request,
-                dry_run,
-                request_id.as_deref(),
-            )
-            .map(|result| McpReply::PaperOrder(Box::new(result)))
-        }
-        McpCommand::Paper(PaperCommand::ModifyOrder { order_id, changes }) => {
-            let mut host = stub.paper.0.lock().unwrap();
-            mcp::paper::modify_paper_order(&mut host, order_id, changes)
-                .map(|result| McpReply::PaperChange(Box::new(result)))
-        }
-        McpCommand::Paper(PaperCommand::CancelOrders {
-            account_id,
-            order_ids,
-        }) => {
-            let mut host = stub.paper.0.lock().unwrap();
-            mcp::paper::cancel_paper_orders(&mut host, account_id, order_ids.as_deref())
-                .map(|result| McpReply::PaperChange(Box::new(result)))
-        }
-        McpCommand::Paper(PaperCommand::ClosePositions {
-            account_id,
-            instrument_key,
-        }) => {
-            let mut host = stub.paper.0.lock().unwrap();
-            mcp::paper::close_paper_positions(&mut host, account_id, instrument_key.as_deref())
-                .map(|result| McpReply::PaperChange(Box::new(result)))
-        }
-        McpCommand::Paper(PaperCommand::ListAccounts) => {
-            let host = stub.paper.0.lock().unwrap();
-            mcp::paper::list_paper_accounts(&host).map(McpReply::PaperAccounts)
-        }
-        McpCommand::Paper(PaperCommand::GetAccount { account_id }) => {
-            let host = stub.paper.0.lock().unwrap();
-            mcp::paper::get_paper_account(&host, account_id)
-                .map(|detail| McpReply::PaperAccount(Box::new(detail)))
-        }
-        McpCommand::Paper(PaperCommand::ListHistory {
-            account_id,
-            closed_trades,
-            offset,
-            limit,
-        }) => {
-            let host = stub.paper.0.lock().unwrap();
-            if closed_trades {
-                mcp::paper::paper_trades(&host, account_id, offset, limit)
-                    .map(|result| McpReply::PaperTrades(Box::new(result)))
-            } else {
-                mcp::paper::paper_fills(&host, account_id, offset, limit)
-                    .map(|result| McpReply::PaperFills(Box::new(result)))
-            }
         }
         McpCommand::Watchlist(WatchlistCommand::List) => {
             let store = stub.watchlists.0.lock().unwrap();

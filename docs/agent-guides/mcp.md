@@ -209,6 +209,8 @@ bridge round trip.
   `PaperHost::{submit,modify,cancel,close_position}`, `tradable_account` checked first (another
   Mac's account is never changed over MCP), each new write behind its own off-by-default permission.
   A paper `request_id` is bound to its order (another order under it: `CONFLICT`).
+  A new order's market is priced from the quote feed when no chart on screen prices it: see
+  [Paper-trading quotes](market-data.md#paper-trading-quotes).
 - The user's own data (`CUSTOM:`) needs `data_sources.read` from **every** tool that would show
   its values, whatever else the client may do: [Custom data](../custom-data.md#mcp). A tool that
   reaches values by another route than `source`, a chart or a watchlist quote adds its own check.

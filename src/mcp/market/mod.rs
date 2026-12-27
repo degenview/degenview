@@ -407,6 +407,14 @@ fn status(freshness: Freshness) -> &'static str {
     }
 }
 
+/// How many minutes behind the market the provider publishes a market's price; `None` for one
+/// published as it trades.
+pub fn delay_minutes(source: DataSource, symbol: &str) -> Option<u64> {
+    source
+        .data_delay(symbol)
+        .map(|delay| delay.as_secs().div_ceil(60))
+}
+
 /// A quote for `instrument`; with no quote yet, a row that says so rather than an invented zero.
 pub fn quote_info(instrument: &InstrumentId, quote: Option<&WatchlistQuote>) -> QuoteInfo {
     let finite = |value: Option<f64>| value.filter(|value| value.is_finite());
@@ -450,10 +458,7 @@ pub fn quote_info(instrument: &InstrumentId, quote: Option<&WatchlistQuote>) -> 
         volume_unit: quote.volume_kind.map(|kind| volume_unit(kind).to_owned()),
         as_of: last_ms.map(iso),
         status: status(quote.freshness).to_owned(),
-        delay_minutes: instrument
-            .source
-            .data_delay(&instrument.symbol)
-            .map(|delay| delay.as_secs().div_ceil(60)),
+        delay_minutes: delay_minutes(instrument.source, &instrument.symbol),
         extended_hours: extended.as_ref().map(extended_hours),
         note: quote.note.clone(),
     }

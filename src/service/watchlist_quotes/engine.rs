@@ -112,6 +112,8 @@ struct Consumer {
     leased: bool,
     /// When the consumer last asked.
     seen_ms: i64,
+    /// It waits for a price newer than that ([`Engine::press`]).
+    presses: bool,
     /// The market it has selected, by instrument key: the only one of a source whose socket
     /// (`QuoteStream::named_only`) streams for the watchlist.
     focus: Option<String>,
@@ -322,10 +324,31 @@ impl Engine {
                 active,
                 leased,
                 seen_ms: now,
+                presses: false,
                 focus,
             },
         );
         self.reconcile(now);
+    }
+
+    /// Like `update`, for a consumer that waits for a new price of each market: the next round
+    /// asks for those without an answer or a tick since now.
+    pub fn press(&mut self, consumer: u64, instruments: Vec<InstrumentId>, now: i64) {
+        self.update(consumer, instruments, true, now);
+        if let Some(held) = self.consumers.get_mut(&consumer) {
+            held.presses = true;
+        }
+    }
+
+    /// Whether a consumer still waits for a new price of `instrument`.
+    fn is_pressed(&self, key: &str, instrument: &InstrumentId) -> bool {
+        let received = self.book.received_ms(instrument);
+        let answered = received.max(self.book.unanswered_ms(instrument));
+        self.consumers.values().any(|consumer| {
+            consumer.presses
+                && consumer.instruments.contains_key(key)
+                && answered.is_none_or(|answered_ms| answered_ms < consumer.seen_ms)
+        })
     }
 
     /// The market `consumer`'s sidebar has selected, by instrument key. A source whose socket
@@ -765,6 +788,7 @@ impl Engine {
             // Ticks don't stand in for these sources' quotes
             // ([`DataSource::polls_beside_its_stream`]).
             Supply::Streamed if instrument.source.polls_beside_its_stream() => true,
+            Supply::Streamed if self.is_pressed(key, instrument) => true,
             Supply::Streamed => {
                 // The socket supplies prices; REST fills a product it has not answered, and
                 // refreshes one it has gone quiet on, so a thin market's price never ages.
@@ -839,9 +863,13 @@ impl Engine {
         self.age_quotes(now);
         self.turn_days(now);
         let mut by_listing: BTreeMap<(u8, bool), Planned> = BTreeMap::new();
+        let mut pressed: HashSet<&str> = HashSet::new();
         for (key, instrument) in &wanted {
             if instrument.source == DataSource::Formula || !self.is_polled(key, instrument, now) {
                 continue;
+            }
+            if self.is_pressed(key, instrument) {
+                pressed.insert(key);
             }
             let listing = instrument.listing();
             let request = QuoteRequest {
@@ -867,12 +895,12 @@ impl Engine {
                 plan.push(planned);
                 continue;
             }
-            // A market nobody has asked about yet is asked at once, alone, rather than after
-            // its source's interval (a minute for the crypto market caps); the source's own
-            // rounds keep their time.
+            // A market nobody has asked about yet, or one a consumer waits for, is asked at once,
+            // alone, rather than after its source's interval (a minute for the crypto market
+            // caps); the source's own rounds keep their time.
             planned
                 .requests
-                .retain(|(key, _)| !self.known.contains_key(key));
+                .retain(|(key, _)| !self.known.contains_key(key) || pressed.contains(key.as_str()));
             if !planned.requests.is_empty() && self.is_allowed(planned.listing, now) {
                 plan.push(planned);
             }
@@ -924,7 +952,7 @@ impl Engine {
             .cloned()
             .unwrap_or_default();
         let mut updates: HashMap<String, WatchlistQuote> = HashMap::new();
-        let mut priced = Vec::new();
+        let (mut priced, mut unanswered) = (Vec::new(), Vec::new());
 
         // Why each failed symbol failed; the first reason wins.
         let mut failed: HashMap<&str, &ProviderError> = HashMap::new();
@@ -974,6 +1002,9 @@ impl Engine {
         }
 
         for (key, request) in &planned.requests {
+            if !outcome.quotes.contains_key(request.symbol.as_str()) {
+                unanswered.push((key.clone(), asked_ms));
+            }
             // A tick may only take the state this round answers.
             self.polled_states.remove(key);
             if let Some(quote) = outcome.quotes.get(request.symbol.as_str()) {
@@ -1028,6 +1059,7 @@ impl Engine {
         }
         self.book.apply(self.measured(updates, now));
         self.book.note_received(priced);
+        self.book.note_unanswered(unanswered);
     }
 
     /// A time by which `polled`'s price had traded, for an answer that does not give one: that of
@@ -2180,6 +2212,43 @@ mod tests {
         let calls = provider.calls();
         assert_eq!(calls.len(), 3);
         assert_eq!(calls[2].1.len(), 2);
+    }
+
+    #[test]
+    fn markets_whose_new_price_is_waited_for_are_asked_once_and_together() {
+        let (engine, book, provider) = setup();
+        let ids = ["bitcoin", "ethereum", "solana"].map(|name| id(DataSource::CoinGecko, name));
+        provider.price("bitcoin", 1.0);
+        provider.price("ethereum", 2.0);
+        lock(&engine).update(1, ids.to_vec(), true, T0);
+        round(&engine, &provider, T0);
+
+        // The source is not due for 30 seconds. One of the two has no price.
+        lock(&engine).press(2, ids[1..].to_vec(), T0 + 6_000);
+        round(&engine, &provider, T0 + 10_000);
+        round(&engine, &provider, T0 + 15_000);
+        let calls = provider.calls();
+        assert_eq!(calls.len(), 2, "{calls:?}");
+        assert_eq!(calls[1].1, ["ethereum", "solana"]);
+        assert_eq!(book.received_ms(&ids[1]), Some(T0 + 10_000));
+        assert_eq!(book.unanswered_ms(&ids[2]), Some(T0 + 10_000));
+        assert_eq!(book.received_ms(&ids[2]), None);
+    }
+
+    #[test]
+    fn a_quiet_streamed_market_is_asked_for_when_its_new_price_is_waited_for() {
+        let (engine, book, provider) = setup();
+        provider.price("BTC-USD", 100.0);
+        let market = id(DataSource::Coinbase, "BTC-USD");
+        lock(&engine).update(1, vec![market.clone()], true, T0);
+        lock(&engine).receive_ticks(vec![tick("BTC-USD", 99.0, None)], T0 + 1_000);
+        round(&engine, &provider, T0 + 10_000);
+        assert!(provider.calls().is_empty(), "its socket has it");
+
+        lock(&engine).press(2, vec![market.clone()], T0 + 12_000);
+        round(&engine, &provider, T0 + 15_000);
+        assert_eq!(provider.calls().len(), 1);
+        assert_eq!(book.received_ms(&market), Some(T0 + 15_000));
     }
 
     #[test]

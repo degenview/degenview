@@ -124,6 +124,12 @@ impl WatchlistQuoteCoordinator {
         lock(&self.inner.engine).update(owner, instruments, visible, now_ms());
     }
 
+    /// Like `set_demand`, for a new price of each: the next round asks for them once, in its
+    /// source's batch, whatever its source's interval and however current their price.
+    pub fn press(&self, owner: u64, instruments: Vec<InstrumentId>) {
+        lock(&self.inner.engine).press(owner, instruments, now_ms());
+    }
+
     /// Like `set_demand`, for a workspace's sidebar. The demand also lapses when the
     /// sidebar stops asking for `SIDEBAR_LEASE_MS`: it asks on every frame it draws, so
     /// a background tab or a hidden or covered window stops costing requests by itself.

@@ -432,10 +432,21 @@ impl PaperHost {
         }
     }
 
-    pub fn submit(&mut self, mut request: PaperOrderRequest) -> Result<u64, PaperHostError> {
+    pub fn submit(&mut self, request: PaperOrderRequest) -> Result<u64, PaperHostError> {
+        self.submit_within(QUOTE_MAX_AGE_MS, request)
+    }
+
+    /// [`Self::submit`], the order judged only on a price at most `max_age_ms` old.
+    pub fn submit_within(
+        &mut self,
+        max_age_ms: i64,
+        mut request: PaperOrderRequest,
+    ) -> Result<u64, PaperHostError> {
         self.give_name(&mut request.instrument);
         let account = request.account_id;
-        self.apply_for(Some(account), move |engine| engine.submit(request))
+        self.apply_for(Some(account), move |engine| {
+            engine.judging_within(max_age_ms, |engine| engine.submit(request))
+        })
     }
 
     fn account_of_order(&self, order_id: u64) -> Option<u64> {
@@ -449,14 +460,26 @@ impl PaperHost {
     /// Whether `request` would be accepted right now, decided on a throwaway copy: nothing is
     /// saved, no order is recorded (not even a refused one) and no account changes hands.
     pub fn check_order(&self, request: PaperOrderRequest) -> Result<(), PaperHostError> {
+        self.tried(QUOTE_MAX_AGE_MS, request).map(|_| ())
+    }
+
+    /// [`Self::check_order`] as [`Self::submit_within`] would place it, and whether that would fill
+    /// or trigger it at once.
+    pub fn tried(
+        &self,
+        max_age_ms: i64,
+        request: PaperOrderRequest,
+    ) -> Result<bool, PaperHostError> {
         if let Some(error) = &self.load_error {
             return Err(error.clone());
         }
         let mut candidate = PaperTradingEngine::new(self.engine.snapshot().clone());
-        candidate
-            .submit(request)
-            .map(|_| ())
-            .map_err(PaperHostError::Engine)
+        let id = candidate
+            .judging_within(max_age_ms, |engine| engine.submit(request))
+            .map_err(PaperHostError::Engine)?;
+        let orders = &candidate.snapshot().orders;
+        let order = orders.iter().find(|order| order.id == id);
+        Ok(order.is_some_and(|order| order.stop_triggered || !order.status.is_working()))
     }
 
     pub fn cancel(&mut self, order_id: u64) -> Result<(), PaperHostError> {
@@ -469,8 +492,20 @@ impl PaperHost {
         order_id: u64,
         changes: PaperOrderChanges,
     ) -> Result<(), PaperHostError> {
+        self.modify_within(QUOTE_MAX_AGE_MS, order_id, changes)
+    }
+
+    /// [`Self::modify`], the order judged only on a price at most `max_age_ms` old.
+    pub fn modify_within(
+        &mut self,
+        max_age_ms: i64,
+        order_id: u64,
+        changes: PaperOrderChanges,
+    ) -> Result<(), PaperHostError> {
         let account = self.account_of_order(order_id);
-        self.apply_for(account, move |engine| engine.modify(order_id, changes))
+        self.apply_for(account, move |engine| {
+            engine.judging_within(max_age_ms, |engine| engine.modify(order_id, changes))
+        })
     }
 
     pub fn move_order(&mut self, order_id: u64, price: f64) -> Result<(), PaperHostError> {

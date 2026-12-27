@@ -16,7 +16,8 @@ const PAPER_QUOTE_FLUSH_INTERVAL: Duration = Duration::from_millis(500);
 impl ChartWorkspace {
     /// Hands the latest price of each market chart on screen to the paper host, whether or not the
     /// Paper Trading panel is open. With the panel closed only instruments the host holds an order
-    /// or a position on are sent. What no chart on screen prices, the app's quote feed does
+    /// or a position on are sent; of the others it notes the price, for an order that may come from
+    /// elsewhere (MCP). What no chart on screen prices, the app's quote feed does
     /// ([`crate::host::paper::quotes`]).
     pub(in crate::workspace) fn sync_paper_quotes(&mut self, host: &mut PaperHost) {
         let now = Instant::now();
@@ -31,9 +32,7 @@ impl ChartWorkspace {
             let instrument = Self::paper_instrument(chart);
             // The order sheet sends a market by its id alone.
             host.name_instrument(&instrument);
-            if !self.trade.panel_visible && !host.tracks(&instrument.key) {
-                continue;
-            }
+            let is_followed = self.trade.panel_visible || host.tracks(&instrument.key);
             // Bars that may be minutes old cannot price an order, and nor can a price made outside
             // the regular session, which orders are not filled in: those charts are priced from
             // the market's real-time snapshot instead.
@@ -54,6 +53,9 @@ impl ChartWorkspace {
                         wall_clock,
                     )
                 })
+            } else if !is_followed {
+                // Nothing asks the feed for it here: an order asks when it comes.
+                continue;
             } else {
                 let market = InstrumentId::new(chart.source, chart.symbol.as_str());
                 let quote = book_quote(instrument.key, &market, &self.quote_book, wall_clock);
@@ -64,6 +66,9 @@ impl ChartWorkspace {
                 continue;
             };
             host.note_charted(&quote, wall_clock);
+            if !is_followed {
+                continue;
+            }
             let Some(last) = quote.last else {
                 continue;
             };
@@ -397,6 +402,29 @@ mod tests {
         book_quote(&workspace, snapshot(Some(151.5), Freshness::Live));
         // Weekends and nights read as closed but current: the close still prices the order.
         assert_eq!(synced_last(&mut workspace, "AAPL"), Some(150.0));
+    }
+
+    #[test]
+    fn a_chart_on_screen_prices_an_order_from_elsewhere_with_the_panel_closed() {
+        let mut workspace = workspace_with_alpaca_chart(Timeframe::HOUR_1, 150.0);
+        let mut host = PaperHost::load(workspace.store.clone());
+        assert!(!workspace.trade.panel_visible);
+        workspace.sync_paper_quotes(&mut host);
+        assert!(host.snapshot().quotes.is_empty(), "nothing is held on it");
+
+        // The feed's price is of a round before the chart's.
+        let market = InstrumentId::new(DataSource::Alpaca, "AAPL");
+        let quote = snapshot(Some(140.0), Freshness::Live);
+        workspace
+            .quote_book
+            .apply(HashMap::from([(market.key(), quote)]));
+        workspace
+            .quote_book
+            .note_received([(market.key(), crate::clock::now_ms() - 4_000)]);
+        let instrument = PaperInstrument::chart("AAPL", "AAPL", DataSource::Alpaca);
+        host.price_now(&instrument, &workspace.quote_book, crate::clock::now_ms());
+        let priced = &host.snapshot().quotes[&instrument.key];
+        assert_eq!(priced.last, Some(150.0));
     }
 
     #[test]

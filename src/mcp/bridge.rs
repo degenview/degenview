@@ -35,7 +35,7 @@ const QUEUE_CAPACITY: usize = 32;
 /// How long the app thread may take to start a request before it is given up on.
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 /// Extra patience for a request the app already started: it has run, so its outcome is real.
-const STARTED_GRACE: Duration = Duration::from_secs(5);
+pub(in crate::mcp) const STARTED_GRACE: Duration = Duration::from_secs(5);
 
 /// What a tool asks the app thread to do, by domain. Each domain's commands, and what each says
 /// about the confirmation step ([`Confirm`]), live with that domain's tools in `mcp::<domain>`;
@@ -161,6 +161,8 @@ pub enum McpReply {
     PaperTrades(Box<crate::mcp::paper::PaperTradesResult>),
     PaperOrder(Box<crate::mcp::paper::PaperOrderResult>),
     PaperChange(Box<crate::mcp::paper::PaperChangeResult>),
+    /// The order or close waits for a price (`DegenViewMcp::call_priced`).
+    PaperHeld(crate::mcp::paper::PaperHeld),
     Portfolios(crate::mcp::portfolio::PortfoliosResult),
     PortfolioHoldings(Box<crate::mcp::portfolio::HoldingsBase>),
     PortfolioTransactions(Box<crate::mcp::portfolio::TransactionsResult>),

@@ -30,6 +30,8 @@ struct Inner {
     /// The time each price is known to be no older than, by instrument key. Apart from the quotes,
     /// so that the same price given again is no change.
     received: RwLock<HashMap<String, i64>>,
+    /// When each market was last asked for without getting a price, by instrument key.
+    unanswered: RwLock<HashMap<String, i64>>,
     /// What each workspace's charts hold, by workspace: a row reads it from whichever window it
     /// is drawn in.
     charted: RwLock<HashMap<u64, Published>>,
@@ -59,6 +61,18 @@ impl WatchlistQuoteBook {
     pub fn note_received(&self, prices: impl IntoIterator<Item = (String, i64)>) {
         if let Ok(mut received) = self.inner.received.write() {
             received.extend(prices);
+        }
+    }
+
+    /// When `instrument` was last asked for without getting a price, whatever the reason.
+    pub fn unanswered_ms(&self, instrument: &InstrumentId) -> Option<i64> {
+        let unanswered = self.inner.unanswered.read().ok()?;
+        unanswered.get(&instrument.key()).copied()
+    }
+
+    pub fn note_unanswered(&self, asked: impl IntoIterator<Item = (String, i64)>) {
+        if let Ok(mut unanswered) = self.inner.unanswered.write() {
+            unanswered.extend(asked);
         }
     }
 
@@ -137,9 +151,11 @@ impl WatchlistQuoteBook {
         for key in keys {
             quotes.remove(key);
         }
-        if let Ok(mut received) = self.inner.received.write() {
-            for key in keys {
-                received.remove(key);
+        for times in [&self.inner.received, &self.inner.unanswered] {
+            if let Ok(mut times) = times.write() {
+                for key in keys {
+                    times.remove(key);
+                }
             }
         }
         let changed = quotes.len() != before;

@@ -189,6 +189,19 @@ impl PaperTradingEngine {
 
     // MARK: Orders
 
+    /// Runs `operation` with orders judged only on a price at most `max_age_ms` old: a resting one
+    /// is left at rest by an older price, a market order refused.
+    pub fn judging_within<T>(
+        &mut self,
+        max_age_ms: i64,
+        operation: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        let before = std::mem::replace(&mut self.quote_max_age_ms, max_age_ms);
+        let result = operation(self);
+        self.quote_max_age_ms = before;
+        result
+    }
+
     pub fn submit(&mut self, request: PaperOrderRequest) -> Result<u64, PaperTradingError> {
         let request = with_typed_prices(request);
         let account = self.account(request.account_id)?;
@@ -393,7 +406,7 @@ impl PaperTradingEngine {
     /// Feed a live quote. Only quotes that could have moved an order are persisted. The orders of
     /// the accounts in `skip` are never filled: an account that another Mac runs is only shown
     /// here, so a working order is not filled twice. Nor is an order at a price from before it was
-    /// placed, which may reach us after it: it was judged on the price of then as it was submitted.
+    /// placed or changed, which may reach us after it: it was judged on the price of then.
     pub fn process_except(
         &mut self,
         quote: PaperQuote,
@@ -414,7 +427,7 @@ impl PaperTradingEngine {
                 .filter(|order| {
                     order.instrument.key == key
                         && order.status.is_working()
-                        && order.created_at <= timestamp
+                        && order.updated_at <= timestamp
                         && !skip.contains(&order.account_id)
                 })
                 .collect();
@@ -1577,7 +1590,7 @@ mod tests {
                 .unwrap();
         }
         // The first was placed ten seconds before the second.
-        engine.snapshot.orders[0].created_at -= 10_000;
+        engine.snapshot.orders[0].updated_at -= 10_000;
         let late = PaperQuote {
             timestamp: now_ms() - 5_000,
             ..quote("Binance:BTCUSDT", 90.0)
@@ -1594,6 +1607,30 @@ mod tests {
         );
         engine.process(quote("Binance:BTCUSDT", 90.0)).unwrap();
         assert_eq!(status(&engine, 1), PaperOrderStatus::Filled);
+    }
+
+    #[test]
+    fn a_changed_order_is_not_filled_at_an_old_price_nor_one_from_before_the_change() {
+        let (mut engine, account) = engine_with_account();
+        let at = |last: f64, age_ms: i64| PaperQuote {
+            timestamp: now_ms() - age_ms,
+            ..quote("Binance:BTCUSDT", last)
+        };
+        engine.process(at(110.0, 10_000)).unwrap();
+        let order = engine
+            .submit(request(account, PaperOrderType::Limit, 1.0))
+            .unwrap();
+        let changes = PaperOrderChanges {
+            limit_price: Some(120.0),
+            ..PaperOrderChanges::default()
+        };
+        engine
+            .judging_within(5_000, |engine| engine.modify(order, changes))
+            .unwrap();
+        engine.process(at(111.0, 1_000)).unwrap();
+        assert!(engine.snapshot().orders[0].status.is_working());
+        engine.process(at(112.0, 0)).unwrap();
+        assert_eq!(engine.snapshot().fills[0].price, 112.5);
     }
 
     fn engine_with_account() -> (PaperTradingEngine, u64) {
