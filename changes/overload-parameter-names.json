@@ -12,5 +12,19 @@
       "zh": "Pine：当脚本自定义了与内置函数同名的函数（如 nz）时，使用内置函数参数名的调用现在会运行脚本的函数，与 TradingView 一致。",
       "zh-Hant": "Pine：當腳本自訂了與內建函式同名的函式（如 nz）時，使用內建函式參數名稱的呼叫現在會執行腳本的函式，與 TradingView 一致。"
     }
+  },
+  {
+    "kind": "fixed",
+    "rank": 1,
+    "text": {
+      "en": "Pine: nz() now gives a float when either of its two values is a float, as on TradingView. Putting such a result in an int variable is an error.",
+      "de": "Pine: nz() liefert jetzt einen float, wenn einer der beiden Werte ein float ist, wie in TradingView. Ein solches Ergebnis in eine int-Variable zu schreiben ist ein Fehler.",
+      "es": "Pine: nz() ahora devuelve un float cuando alguno de sus dos valores es float, como en TradingView. Guardar ese resultado en una variable int es un error.",
+      "hi": "Pine: nz() के दोनों में से कोई भी मान float होने पर अब TradingView की तरह float मिलता है। ऐसा नतीजा int वेरिएबल में रखना त्रुटि है।",
+      "pl": "Pine: nz() zwraca teraz float, gdy któraś z dwóch wartości jest typu float, jak w TradingView. Zapisanie takiego wyniku w zmiennej int jest błędem.",
+      "ru": "Pine: nz() теперь возвращает float, если любое из двух значений имеет тип float, как в TradingView. Присвоить такой результат переменной int нельзя.",
+      "zh": "Pine：nz() 的两个值中任一为 float 时，现在返回 float，与 TradingView 一致。将该结果赋给 int 变量会报错。",
+      "zh-Hant": "Pine：nz() 的兩個值中任一為 float 時，現在回傳 float，與 TradingView 一致。將該結果指定給 int 變數會報錯。"
+    }
   }
 ]

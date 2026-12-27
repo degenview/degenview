@@ -703,6 +703,53 @@ fn a_builtins_parameter_names_reach_a_function_of_its_name_by_their_place() {
     }
 }
 
+/// A call that names the parameters of a builtin that draws, alerts or makes an input is that
+/// builtin's (TradingView, measured 2026-12-27), though the script declares the name.
+#[test]
+fn a_drawing_or_input_builtin_keeps_a_call_with_its_parameter_names() {
+    let session = run(
+        "plot(q) => -1\n\
+         hline(q) => -1\n\
+         input(q) => -1\n\
+         alert(q) => -1\n\
+         fill(a, b) => -1\n\
+         p = plot(series = close)\n\
+         h = hline(price = 3)\n\
+         i = input(defval = 3)\n\
+         alert(message = \"x\")\n\
+         fill(plot1 = p, plot2 = plot(series = open))\n\
+         own = input(3)",
+        3,
+    );
+    assert_eq!(value(&session, "i").number(), Some(3.0));
+    assert_eq!(value(&session, "own").number(), Some(-1.0));
+    assert!(matches!(value(&session, "p"), RuntimeValue::Ref(..)));
+    assert!(matches!(value(&session, "h"), RuntimeValue::Ref(..)));
+}
+
+#[test]
+fn nz_is_a_float_when_either_argument_is() {
+    for call in [
+        "nz(replacement = 0, source = 7.5)",
+        "nz(replacement = 0.5, source = 3)",
+        "nz(3, 0.5)",
+        "nz(source = 3, replacement = 0.5)",
+    ] {
+        let source = format!("//@version=6\nindicator(\"T\")\nint v = {call}");
+        let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+        assert!(!program.is_valid(), "{call}");
+    }
+    let session = run(
+        "f(int a) => 1\n\
+         f(float a) => 2\n\
+         a = f(nz(replacement = 0, source = 7.5))\n\
+         int b = nz(replacement = 0, source = 3)",
+        3,
+    );
+    assert_eq!(value(&session, "a").number(), Some(2.0));
+    assert_eq!(value(&session, "b").number(), Some(3.0));
+}
+
 /// Where only the value tells whose the call is, both of them get the arguments by place.
 #[test]
 fn a_builtins_parameter_names_work_where_the_run_chooses() {

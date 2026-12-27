@@ -26,6 +26,29 @@ use crate::syntax::traversal;
 
 const OWN: &str = "#own";
 
+/// The builtins that draw, alert, declare the script or make an input: a call that names their
+/// parameters stays theirs, whatever the script declares under their name, where `nz` or `year`
+/// hand it over (TradingView, measured 2026-12-27; `plotbar` and the declarations are taken with
+/// their families).
+const KEEP_NAMED_CALLS: [&str; 16] = [
+    "alert",
+    "alertcondition",
+    "barcolor",
+    "bgcolor",
+    "fill",
+    "hline",
+    "indicator",
+    "input",
+    "library",
+    "plot",
+    "plotarrow",
+    "plotbar",
+    "plotcandle",
+    "plotchar",
+    "plotshape",
+    "strategy",
+];
+
 /// The name a call was written with, and whether [`mark`] marked it as the script's.
 pub fn split(name: &str) -> (&str, bool) {
     match name.strip_suffix(OWN) {
@@ -48,10 +71,12 @@ fn declared_builtins(statements: &[Statement]) -> HashSet<&str> {
 }
 
 /// The order `arguments` have as the parameters of the builtin `name`, for a call that names some of
-/// them. None for one that names none, that names a parameter the builtin lacks, or that leaves one
-/// out before another it gives.
+/// them and may go to the script's function by those places. None for one that names none, that
+/// names a parameter the builtin lacks, that leaves one out before another it gives, or of a builtin
+/// that keeps such calls.
 pub(super) fn places(name: &str, arguments: &[Argument]) -> Option<Vec<usize>> {
-    if arguments.iter().all(|argument| argument.name.is_none()) {
+    if KEEP_NAMED_CALLS.contains(&name) || arguments.iter().all(|argument| argument.name.is_none())
+    {
         return None;
     }
     let parameters = signatures::parameters(name)?;

@@ -1734,6 +1734,10 @@ mod tests {
             renamed(&source, "nz", 0, "custom"),
             Err(RenameError::Conflict)
         ));
+        // `plot` keeps a call with its own parameter names, so nothing there is the script's.
+        let builtins = script("plot(q) => q\na = plot(1)\nplot(series = close)\n");
+        let builtins = renamed(&builtins, "plot", 0, "custom").unwrap();
+        assert!(builtins.contains("plot(series = close)"), "{builtins}");
         let own = script("nz(x) => x * 10\na = nz(x = 3)\n");
         let own = renamed(&own, "nz", 0, "custom").unwrap();
         assert!(own.contains("a = custom(x = 3)"), "{own}");
