@@ -249,10 +249,13 @@ fn a_reading_seen_while_a_candle_formed_stays_in_it() {
 #[test]
 fn a_contract_bybit_does_not_list_is_that_rows_refusal_alone() {
     let rig = Rig::new();
-    rig.http.on(
-        "open-interest",
-        r#"{"retCode":10001,"retMsg":"params error: Symbol Is Invalid","result":{}}"#,
-    );
+    // Both pages of the day's history, asked side by side, are refused alike.
+    for _ in 0..2 {
+        rig.http.on(
+            "open-interest",
+            r#"{"retCode":10001,"retMsg":"params error: Symbol Is Invalid","result":{}}"#,
+        );
+    }
     let venue = crate::bybit::Bybit::new(&rig.context());
     let requests = [QuoteRequest::plain(DataSource::Bybit, "NOPEUSDT.P_OI")];
     let outcome = quotes(&venue, NOON, &requests);
