@@ -578,3 +578,66 @@ fn an_hour_closes_on_its_last_reading_beside_readings_kept_from_an_earlier_run()
     let candle = venue.fetch_candles(&request).expect("candles").remove(0);
     assert_eq!(candle.close, 200.0);
 }
+
+#[test]
+fn hours_kept_from_files_draw_what_their_five_minute_rows_would() {
+    let rig = Rig::new();
+    // Ten weeks of uneven readings, with single rows, parts of hours and whole hours missing.
+    let mut state = 7_u64;
+    let mut random = move |below: u64| {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1);
+        (state >> 33) % below
+    };
+    let first = old_day() - 60 * 24 * HOUR;
+    let mut samples = Vec::new();
+    let mut time = first;
+    while time < old_day() + 10 * 24 * HOUR {
+        match random(200) {
+            0 => time += (1 + random(30) as i64) * HOUR,
+            1..10 => time += (1 + random(11) as i64) * 5 * MINUTE,
+            _ => {}
+        }
+        samples.push(sample(time, 100.0 + random(1_000) as f64));
+        time += 5 * MINUTE;
+    }
+    files_of(&rig, &samples);
+    let end = time - time % (24 * HOUR);
+    let symbol = VenueSymbol::new(DataSource::Binance, "BTCUSDT.P_OI");
+    for length in [
+        "1h", "2h", "3h", "4h", "6h", "8h", "12h", "1D", "2D", "3D", "1W", "1M",
+    ] {
+        let length = Timeframe::parse(length).expect("length");
+        let plan = crate::candles::market_plan(&symbol, length).expect("plan");
+        let drawn = plan.shape(candles_of(&samples, plan.base()), 100_000, 100_000);
+        // Page back as a chart does, a few candles at a time.
+        let mut paged: Vec<Kline> = Vec::new();
+        let mut before = end;
+        loop {
+            let request = CandleRequest::between(&symbol, length, 0, before, 37);
+            let mut page = crate::binance::Binance::new(&rig.context())
+                .fetch_candles(&request)
+                .expect("page");
+            let Some(oldest) = page.first().map(|candle| candle.open_time) else {
+                break;
+            };
+            assert!(oldest < before, "{length:?} pages back");
+            before = oldest;
+            page.append(&mut paged);
+            paged = page;
+        }
+        let ends = |candles: &[Kline]| -> Vec<_> {
+            candles
+                .iter()
+                // A candle still running at `end` has not closed.
+                .filter(|c| c.close_time < end)
+                .map(|c| (c.open_time, c.open, c.high, c.low, c.close))
+                .collect()
+        };
+        let (got, want) = (ends(&paged), ends(&drawn));
+        let differs = got.iter().zip(&want).find(|(a, b)| a != b);
+        assert_eq!(differs, None, "{length:?}");
+        assert_eq!(got.len(), want.len(), "{length:?}");
+    }
+}
