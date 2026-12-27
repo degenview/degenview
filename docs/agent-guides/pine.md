@@ -889,8 +889,9 @@ workers that fetch candles.
   The builtin's parameter names count for the script's function by their place in the builtin
   (`nz(source = 3)` runs a user `nz(x)` with 3; measured 2026-12-25), and `mark` writes such a call
   without them, in the builtin's order. The builtins that draw, alert, declare the script or make
-  an input keep such a call (`plot`, `fill`, `alert`, `input` and the rest of `KEEP_NAMED_CALLS`;
-  measured 2026-12-27). A call that skips a parameter stays the builtin's (unmeasured).
+  an input keep such a call, as does `timestamp` (`plot`, `fill`, `alert`, `input` and the rest of
+  `KEEP_NAMED_CALLS`; measured 2026-12-27). TradingView does give a two-parameter user `alert`
+  `alert(message = "x", freq = …)`; here the builtin has it. A call that skips a parameter stays the builtin's (unmeasured).
   Known gaps: a `na` of a type the checker cannot tell goes to the script's function (#1092).
   `time`, `time_close` and `max_bars_back` are not in the list, so a script's function of one
   takes every call of it,

@@ -26,11 +26,10 @@ use crate::syntax::traversal;
 
 const OWN: &str = "#own";
 
-/// The builtins that draw, alert, declare the script or make an input: a call that names their
-/// parameters stays theirs, whatever the script declares under their name, where `nz` or `year`
-/// hand it over (TradingView, measured 2026-12-27; `plotbar` and the declarations are taken with
-/// their families).
-const KEEP_NAMED_CALLS: [&str; 16] = [
+/// The builtins that draw, alert, declare the script or make an input, and `timestamp`: a call
+/// that names their parameters stays theirs, whatever the script declares under their name, where
+/// `nz` or `year` hand it over (TradingView, measured 2026-12-27).
+const KEEP_NAMED_CALLS: [&str; 17] = [
     "alert",
     "alertcondition",
     "barcolor",
@@ -47,6 +46,7 @@ const KEEP_NAMED_CALLS: [&str; 16] = [
     "plotchar",
     "plotshape",
     "strategy",
+    "timestamp",
 ];
 
 /// The name a call was written with, and whether [`mark`] marked it as the script's.
@@ -177,9 +177,18 @@ pub enum Callee {
     Either,
 }
 
-/// For the editor: where `source` calls such a name, by the UTF-16 offset of the name. Empty for a
-/// script with no function of a builtin's name, or one that does not parse yet.
-pub fn calls(source: &str) -> HashMap<usize, Callee> {
+/// For the editor: what `source` calls under such a name, each call by the UTF-16 offset of its
+/// name.
+#[derive(Debug, Default)]
+pub struct Calls {
+    pub callees: HashMap<usize, Callee>,
+    /// The script's calls taken by the builtin's parameter names: their labels are the builtin's,
+    /// even where one is spelled like a parameter of the script's function.
+    pub by_place: HashSet<usize>,
+}
+
+/// Empty for a script with no function of a builtin's name, or one that does not parse yet.
+pub fn calls(source: &str) -> Calls {
     let lexed = Lexer::new(source).lex();
     let mut parser = Parser::new(lexed.tokens, Limits::default(), HashSet::new());
     let (mut statements, diagnostics) = parser.parse();
@@ -190,20 +199,34 @@ pub fn calls(source: &str) -> HashMap<usize, Callee> {
         )
     });
     if broken {
-        return HashMap::new();
+        return Calls::default();
     }
     let declared: HashSet<String> = declared_builtins(&statements)
         .into_iter()
         .map(str::to_owned)
         .collect();
     if declared.is_empty() {
-        return HashMap::new();
+        return Calls::default();
     }
-    let overloads = mark(&mut statements, false);
-    let mut found = HashMap::new();
+    let mut named = HashSet::new();
     traversal::for_each_expression_mut(&mut statements, &mut |expression| {
         if let Expression::Call {
-            name, range, site, ..
+            site, arguments, ..
+        } = expression
+            && arguments.iter().any(|argument| argument.name.is_some())
+        {
+            named.insert(*site);
+        }
+    });
+    let overloads = mark(&mut statements, false);
+    let mut found = Calls::default();
+    traversal::for_each_expression_mut(&mut statements, &mut |expression| {
+        if let Expression::Call {
+            name,
+            range,
+            site,
+            arguments,
+            ..
         } = expression
             && declared.contains(split(name).0)
         {
@@ -212,7 +235,14 @@ pub fn calls(source: &str) -> HashMap<usize, Callee> {
                 Some(overload) if overload.or_builtin => Callee::Either,
                 Some(_) => Callee::Own,
             };
-            found.insert(range.start.offset, callee);
+            found.callees.insert(range.start.offset, callee);
+            // `mark` takes the names off a call it reads by place, and off no other.
+            if callee != Callee::Builtin
+                && named.contains(site)
+                && arguments.iter().all(|argument| argument.name.is_none())
+            {
+                found.by_place.insert(range.start.offset);
+            }
         }
     });
     found

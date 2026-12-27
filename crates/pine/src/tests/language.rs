@@ -713,16 +713,19 @@ fn a_drawing_or_input_builtin_keeps_a_call_with_its_parameter_names() {
          input(q) => -1\n\
          alert(q) => -1\n\
          fill(a, b) => -1\n\
+         timestamp(a, b, c) => -1\n\
          p = plot(series = close)\n\
          h = hline(price = 3)\n\
          i = input(defval = 3)\n\
          alert(message = \"x\")\n\
          fill(plot1 = p, plot2 = plot(series = open))\n\
-         own = input(3)",
+         own = input(3)\n\
+         t = timestamp(year = 2020, month = 1, day = 2)",
         3,
     );
     assert_eq!(value(&session, "i").number(), Some(3.0));
     assert_eq!(value(&session, "own").number(), Some(-1.0));
+    assert_eq!(value(&session, "t").number(), Some(1_577_923_200_000.0));
     assert!(matches!(value(&session, "p"), RuntimeValue::Ref(..)));
     assert!(matches!(value(&session, "h"), RuntimeValue::Ref(..)));
 }

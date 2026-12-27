@@ -25,12 +25,11 @@
 //!   completion, and a name it cannot type is left untyped, never guessed.
 
 use crate::i18n::tr;
-use degenview_pine::check::builtin_overloads::{self, Callee};
+use degenview_pine::check::builtin_overloads::{self, Callee, Calls};
 use degenview_pine::check::identifier_rules;
 use degenview_pine::compiler::symbol_catalog;
 use degenview_pine::syntax::lexer::Lexer;
 use degenview_pine::syntax::token::{Token, TokenKind};
-use std::collections::HashMap;
 use std::ops::Range;
 
 pub type SymbolId = usize;
@@ -589,16 +588,19 @@ pub fn analyze(source: &str) -> SymbolTable {
 }
 
 /// [`builtin_overloads::calls`] with the editor's character offsets.
-fn builtin_calls(source: &str) -> HashMap<usize, Callee> {
+fn builtin_calls(source: &str) -> Calls {
     let by_unit = builtin_overloads::calls(source);
-    if by_unit.is_empty() {
+    if by_unit.callees.is_empty() {
         return by_unit;
     }
     let mut unit = 0;
-    let mut by_character = HashMap::new();
+    let mut by_character = Calls::default();
     for (index, character) in source.chars().enumerate() {
-        if let Some(choice) = by_unit.get(&unit) {
-            by_character.insert(index, *choice);
+        if let Some(choice) = by_unit.callees.get(&unit) {
+            by_character.callees.insert(index, *choice);
+        }
+        if by_unit.by_place.contains(&unit) {
+            by_character.by_place.insert(index);
         }
         unit += character.len_utf16();
     }
@@ -676,7 +678,7 @@ struct Builder<'a> {
     /// The `type` whose field lines are being read.
     current_type: Option<usize>,
     /// `builtin_overloads::calls`, by character.
-    builtin_calls: HashMap<usize, Callee>,
+    builtin_calls: Calls,
 }
 
 impl Builder<'_> {
@@ -780,7 +782,8 @@ impl Builder<'_> {
     /// Resolves every name in `tokens` as a use, in `scope`.
     fn uses(&mut self, tokens: &[Tok], scope: ScopeId) {
         // For each open bracket: the user function a call to it names, if any.
-        let mut calls: Vec<Option<SymbolId>> = Vec::new();
+        // With it, whether that call's labels are the builtin's.
+        let mut calls: Vec<(Option<SymbolId>, bool)> = Vec::new();
         for (index, token) in tokens.iter().enumerate() {
             match token.kind {
                 TokenKind::LeftParen => {
@@ -790,14 +793,19 @@ impl Builder<'_> {
                         .and_then(|before| {
                             let name = tokens[before].name()?;
                             let at = tokens[before].range.start;
-                            if self.builtin_calls.get(&at) == Some(&Callee::Builtin) {
+                            if self.builtin_calls.callees.get(&at) == Some(&Callee::Builtin) {
                                 return None;
                             }
                             self.lookup(scope, name, true, at, false)
                         });
-                    calls.push(callee);
+                    let by_place = index.checked_sub(1).is_some_and(|before| {
+                        self.builtin_calls
+                            .by_place
+                            .contains(&tokens[before].range.start)
+                    });
+                    calls.push((callee, by_place));
                 }
-                TokenKind::LeftBracket => calls.push(None),
+                TokenKind::LeftBracket => calls.push((None, false)),
                 TokenKind::RightParen | TokenKind::RightBracket => {
                     calls.pop();
                 }
@@ -818,10 +826,15 @@ impl Builder<'_> {
             let after_open = matches!(previous, Some(TokenKind::LeftParen | TokenKind::Comma));
             if after_open
                 && next == Some(&TokenKind::Assign)
-                && let Some(Some(function)) = calls.last()
+                && let Some(&(Some(function), by_place)) = calls.last()
             {
+                if by_place {
+                    // Under another name the call would lose the builtin's parameter names.
+                    self.table.undecided.push(function);
+                    continue;
+                }
                 // `f(name = value)`: the label names one of `f`'s parameters.
-                let parameter = self.table.symbols[*function].body.and_then(|body| {
+                let parameter = self.table.symbols[function].body.and_then(|body| {
                     self.table.scopes[body].symbols.iter().copied().find(|id| {
                         let symbol = &self.table.symbols[*id];
                         symbol.kind == Kind::Parameter && symbol.name == name
@@ -829,12 +842,6 @@ impl Builder<'_> {
                 });
                 if let Some(parameter) = parameter {
                     self.reference(token.range.clone(), parameter);
-                } else if self.table.symbols[*function].kind.callable()
-                    && symbol_catalog::is_function(&self.table.symbols[*function].name)
-                {
-                    // One of the builtin's own names, which the function has only while it shares
-                    // the builtin's: under another name the call would lose the argument.
-                    self.table.undecided.push(*function);
                 }
                 continue;
             }
@@ -846,6 +853,7 @@ impl Builder<'_> {
             // A call that shares a builtin's name may be the builtin's, which is not ours.
             let choice = self
                 .builtin_calls
+                .callees
                 .get(&token.range.start)
                 .copied()
                 .filter(|_| callable);
@@ -1738,6 +1746,17 @@ mod tests {
         let builtins = script("plot(q) => q\na = plot(1)\nplot(series = close)\n");
         let builtins = renamed(&builtins, "plot", 0, "custom").unwrap();
         assert!(builtins.contains("plot(series = close)"), "{builtins}");
+        // A label taken by place is the builtin's, though a parameter is spelled the same.
+        let swapped =
+            script("nz(a, replacement) => a + replacement\nx = nz(source = 1, replacement = 2)\n");
+        let swapped = renamed(&swapped, "replacement", 0, "r").unwrap();
+        assert!(
+            swapped.contains("nz(source = 1, replacement = 2)"),
+            "{swapped}"
+        );
+        // Every label of an overload's call is the script's own.
+        let overloads = script("nz(a, b) => a + b\nnz(a) => a\nx = nz(a = 1, b = 2)\n");
+        assert!(renamed(&overloads, "nz", 0, "custom").is_ok());
         let own = script("nz(x) => x * 10\na = nz(x = 3)\n");
         let own = renamed(&own, "nz", 0, "custom").unwrap();
         assert!(own.contains("a = custom(x = 3)"), "{own}");
