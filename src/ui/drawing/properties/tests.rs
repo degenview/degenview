@@ -192,6 +192,40 @@ fn escape_cancels_and_return_applies_the_working_copy() {
 }
 
 #[test]
+fn a_press_outside_the_dialog_applies_and_one_in_its_popup_does_not() {
+    use crate::ui::render_tests::Clicker;
+    let mut store = templates();
+    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
+    dialog.draft.set_text("edited");
+    let mut screen = Clicker::new(eframe::egui::vec2(1200.0, 900.0));
+    let mut outcomes = Vec::new();
+    let mut body = |ui: &mut eframe::egui::Ui| match dialog.show(ui.ctx(), &mut store) {
+        Outcome::Open => {}
+        ended => outcomes.push(ended),
+    };
+    screen.frame(Vec::new(), &mut body);
+    screen.frame(Vec::new(), &mut body);
+    let outside = |pressed| egui::Event::PointerButton {
+        pos: egui::pos2(20.0, 20.0),
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let moved = egui::Event::PointerMoved(egui::pos2(20.0, 20.0));
+    screen.click(tr!("Fill color"), &mut body);
+    assert!(screen.popup_open());
+    screen.frame(vec![moved.clone(), outside(true)], &mut body);
+    screen.frame(vec![outside(false)], &mut body);
+    screen.frame(Vec::new(), &mut body);
+    assert!(!screen.popup_open(), "the press closes the picker");
+    screen.frame(vec![moved, outside(true)], &mut body);
+    let [Outcome::Apply(applied)] = outcomes.as_slice() else {
+        panic!("only the second press applies: {outcomes:?}");
+    };
+    assert_eq!(applied.text(), "edited");
+}
+
+#[test]
 fn the_pitchfork_style_switches_the_construction_and_keeps_the_pivots_and_the_look() {
     let mut dialog = DrawingProperties::new(1, &drawing(Tool::Pitchfork)).expect("dialog");
     let pivots = dialog.draft().anchors();

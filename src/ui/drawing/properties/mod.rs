@@ -1,7 +1,7 @@
 //! The properties dialog of a drawing: Style, Text, Coordinates and Visibility, each offering
 //! only what the drawing's tool supports (`Tool::caps`). It edits a working copy that the chart
-//! shows live; OK commits it as one change and Cancel (or Escape) throws it away, so a dialog
-//! session is at most one undo step and a cancelled one is none.
+//! shows live; OK (or a press outside the dialog) commits it as one change and Cancel (or Escape)
+//! throws it away, so a dialog session is at most one undo step and a cancelled one is none.
 
 use crate::format;
 use crate::i18n::tr;
@@ -294,6 +294,8 @@ impl DrawingProperties {
         let mut outcome = Outcome::Open;
         let content = ctx.content_rect();
         let typing = ctx.egui_wants_keyboard_input();
+        // The press that asked for the dialog is not one outside it.
+        let opening = self.fresh;
         if self.fresh {
             self.close_calendars(ctx);
             self.fresh = false;
@@ -301,6 +303,11 @@ impl DrawingProperties {
         // Escape and Return belong to an open calendar before they reach the dialog.
         // So do they to the question whether to replace a template.
         let calendar_open = self.calendar_open(ctx) || self.asking_to_replace();
+        // A press belongs to whatever lies over the dialog, its own menus and pickers among
+        // them. Read before drawing, which closes what the press was outside of.
+        let covered = kit::focus::any_menu_open(ctx)
+            || kit::popover::is_open(ctx)
+            || ctx.memory(|memory| memory.top_modal_layer().is_some());
         let window = egui::Window::new(tr!("Drawing properties"))
             .id(Id::unique(("drawing-properties", self.draft.id())))
             .title_bar(false)
@@ -324,16 +331,29 @@ impl DrawingProperties {
                         color: Color32::from_black_alpha(130),
                     }),
             );
-        window.show(ctx, |ui| {
+        let shown = window.show(ctx, |ui| {
             self.width = self.sheet_width(ui);
             ui.set_width(self.width);
             ui.spacing_mut().item_spacing.y = 0.0;
             outcome = kit::sheet::per_window(ui, |ui| self.body(ui, templates));
         });
+        let pressed_outside = !opening
+            && !covered
+            && shown.is_some_and(|shown| {
+                ctx.input(|input| {
+                    input.pointer.any_pressed()
+                        && input
+                            .pointer
+                            .interact_pos()
+                            .is_some_and(|pos| !shown.response.rect.contains(pos))
+                })
+            });
         if matches!(outcome, Outcome::Open) && !calendar_open {
             if ctx.input(|input| input.key_pressed(Key::Escape)) {
                 outcome = Outcome::Cancel;
-            } else if !typing && ctx.input(|input| input.key_pressed(Key::Enter)) {
+            } else if pressed_outside
+                || (!typing && ctx.input(|input| input.key_pressed(Key::Enter)))
+            {
                 outcome = Outcome::Apply(Box::new(self.draft.clone()));
             }
         }

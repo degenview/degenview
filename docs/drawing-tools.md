@@ -570,6 +570,10 @@ a 130 px outer width. A heading restores the card spacing it tightens for its su
 (`Page::section`), a card without a hint is not given an empty one (`toggle_row`), and the page
 keeps the height of the tallest tab seen so switching tabs does not resize the dialog.
 
+A press outside the dialog closes it and keeps the edits, as OK does; Cancel and Escape discard
+them. A press is not outside while a menu, picker, calendar or modal dialog of its own is up: it
+belongs to that.
+
 ## Arrow statistics
 
 Price range, percent change, bars, time and distance reuse the ruler's formatting
