@@ -5,6 +5,7 @@ use super::{PAIRS_URL, Robinhood, STATUSES};
 use crate::catalog::search::{self, ListedMarket};
 use crate::error::ProviderError;
 use crate::ports::http::{Request, Retry};
+use crate::venue::price_steps::PriceSteps;
 use crate::venue::search::{Found, NamedAssets, SymbolSearch};
 use crate::venue::ticker::json;
 use degenview_market_core::DataSource;
@@ -34,6 +35,9 @@ pub(super) struct Pair {
     quote: String,
     #[serde(default)]
     base_name: Option<String>,
+    /// The smallest step its price moves in, as written.
+    #[serde(default)]
+    tick: Option<String>,
 }
 
 impl ListedMarket for Pair {
@@ -41,6 +45,10 @@ impl ListedMarket for Pair {
 
     fn id(&self) -> &str {
         &self.id
+    }
+
+    fn price_step(&self) -> Option<&str> {
+        self.tick.as_deref()
     }
 
     fn sides(&self) -> Option<(&str, &str)> {
@@ -102,7 +110,14 @@ fn pair(row: &Value) -> Option<Pair> {
                 .and_then(|asset| asset.get("name")),
         ),
         id,
+        tick: search::step_field(row, "min_order_price_increment"),
     })
+}
+
+impl PriceSteps for Robinhood {
+    fn price_step(&self, symbol: &str) -> Result<Option<f64>, ProviderError> {
+        search::price_step(&self.catalog, symbol, || self.download_pairs())
+    }
 }
 
 #[cfg(test)]

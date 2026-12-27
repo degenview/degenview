@@ -395,3 +395,204 @@ fn binance_serves_a_book_for_spot_and_for_its_perpetual() {
         perpetual.sessions("BTCUSDT").book.url
     );
 }
+
+#[test]
+fn the_exchanges_publish_their_price_steps() {
+    assert_eq!(
+        having(|venue| venue.price_steps().is_some()),
+        [
+            Binance, Coinbase, Okx, Kraken, Bybit, Bitget, KuCoin, BingX, Gate, Mexc, Bitvavo,
+            Bitstamp, Bitpanda, Robinhood
+        ]
+    );
+}
+
+/// A source, its market, the answers to its list requests and the step they give.
+type Case = (
+    DataSource,
+    &'static str,
+    &'static [(&'static str, &'static str)],
+    f64,
+);
+
+#[test]
+fn a_price_step_is_read_from_each_exchanges_own_list() {
+    let cases: [Case; 17] = [
+        (
+            Binance,
+            "BTCUSDT",
+            &[(
+                "exchangeInfo",
+                r#"{"symbols":[{"symbol":"BTCUSDT","status":"TRADING","baseAsset":"BTC","quoteAsset":"USDT","filters":[{"filterType":"PRICE_FILTER","tickSize":"0.01000000"}]}]}"#,
+            )],
+            0.01,
+        ),
+        (
+            Binance,
+            "BTCUSDT.P",
+            &[(
+                "exchangeInfo",
+                r#"{"symbols":[{"symbol":"BTCUSDT","status":"TRADING","contractType":"PERPETUAL","baseAsset":"BTC","quoteAsset":"USDT","filters":[{"filterType":"PRICE_FILTER","tickSize":"0.10"}]}]}"#,
+            )],
+            0.1,
+        ),
+        (
+            Coinbase,
+            "PEPE-USD",
+            &[(
+                "/products",
+                r#"[{"id":"PEPE-USD","base_currency":"PEPE","quote_currency":"USD","status":"online","quote_increment":"0.0000000001"}]"#,
+            )],
+            1e-10,
+        ),
+        (
+            Okx,
+            "PEPE-USDT",
+            &[(
+                "instType=SPOT",
+                r#"{"code":"0","data":[{"instId":"PEPE-USDT","baseCcy":"PEPE","quoteCcy":"USDT","state":"live","tickSz":"0.000000001"}]}"#,
+            )],
+            1e-9,
+        ),
+        (
+            Kraken,
+            "BTC/USD",
+            &[(
+                "AssetPairs",
+                r#"{"error":[],"result":{"XXBTZUSD":{"wsname":"XBT/USD","status":"online","tick_size":"0.1"}}}"#,
+            )],
+            0.1,
+        ),
+        (
+            Bybit,
+            "BTCUSDT",
+            &[(
+                "category=spot",
+                r#"{"retCode":0,"result":{"list":[{"symbol":"BTCUSDT","status":"Trading","baseCoin":"BTC","quoteCoin":"USDT","priceFilter":{"tickSize":"0.5"}}]}}"#,
+            )],
+            0.5,
+        ),
+        (
+            Bitget,
+            "BTCUSDT",
+            &[(
+                "public/symbols",
+                r#"{"code":"00000","data":[{"symbol":"BTCUSDT","status":"online","baseCoin":"BTC","quoteCoin":"USDT","pricePrecision":"2"}]}"#,
+            )],
+            0.01,
+        ),
+        (
+            Bitget,
+            "BTCUSDT.P",
+            &[(
+                "contracts",
+                r#"{"code":"00000","data":[{"symbol":"BTCUSDT","symbolType":"perpetual","symbolStatus":"normal","baseCoin":"BTC","quoteCoin":"USDT","pricePlace":"1","priceEndStep":"5"}]}"#,
+            )],
+            0.5,
+        ),
+        (
+            KuCoin,
+            "BTC-USDT",
+            &[
+                (
+                    "v2/symbols",
+                    r#"{"code":"200000","data":[{"symbol":"BTC-USDT","baseCurrency":"BTC","quoteCurrency":"USDT","enableTrading":true,"priceIncrement":"0.1"}]}"#,
+                ),
+                ("v3/currencies", r#"{"code":"200000","data":[]}"#),
+            ],
+            0.1,
+        ),
+        (
+            BingX,
+            "BTCUSDT",
+            &[(
+                "common/symbols",
+                r#"{"code":0,"data":{"symbols":[{"symbol":"BTC-USDT","status":1,"tickSize":1e-06}]}}"#,
+            )],
+            1e-6,
+        ),
+        (
+            BingX,
+            "BTCUSDT.P",
+            &[(
+                "quote/contracts",
+                r#"{"code":0,"data":[{"symbol":"BTC-USDT","status":1,"pricePrecision":1}]}"#,
+            )],
+            0.1,
+        ),
+        (
+            Gate,
+            "BTC_USDT",
+            &[(
+                "currency_pairs",
+                r#"[{"id":"BTC_USDT","base":"BTC","quote":"USDT","trade_status":"tradable","precision":12}]"#,
+            )],
+            1e-12,
+        ),
+        (
+            Mexc,
+            "BTCUSDT",
+            &[(
+                "exchangeInfo",
+                r#"{"symbols":[{"symbol":"BTCUSDT","status":"1","isSpotTradingAllowed":true,"baseAsset":"BTC","quoteAsset":"USDT","quotePrecision":2}]}"#,
+            )],
+            0.01,
+        ),
+        (
+            Bitvavo,
+            "BTC-EUR",
+            &[
+                (
+                    "/markets",
+                    r#"[{"market":"BTC-EUR","status":"trading","base":"BTC","quote":"EUR","tickSize":"1.00"}]"#,
+                ),
+                ("/assets", "[]"),
+            ],
+            1.0,
+        ),
+        (
+            Bitstamp,
+            "BTCEUR",
+            &[(
+                "/markets/",
+                r#"[{"market_symbol":"btceur","base_currency":"BTC","counter_currency":"EUR","market_type":"SPOT","trading":"Enabled","counter_decimals":0}]"#,
+            )],
+            1.0,
+        ),
+        (
+            Bitpanda,
+            "BTC-EUR",
+            &[
+                (
+                    "/pairs",
+                    r#"[{"pair":"BTC-EUR","baseAsset":"BTC","quoteAsset":"EUR","tickSize":"0.01"}]"#,
+                ),
+                ("/assets", "[]"),
+            ],
+            0.01,
+        ),
+        (
+            Robinhood,
+            "BTC-USD",
+            &[(
+                "currency_pairs",
+                r#"{"next":null,"results":[{"symbol":"BTC-USD","tradability":"tradable","min_order_price_increment":"0.010000000000000000"}]}"#,
+            )],
+            0.01,
+        ),
+    ];
+    for (source, symbol, answers, step) in cases {
+        let rig = Rig::new();
+        rig.credentials.save_bitpanda("key");
+        for (fragment, body) in answers {
+            rig.http.on(fragment, body);
+        }
+        let venues = Venues::new(&rig.context());
+        let steps = venues.venue(source).price_steps().unwrap();
+        assert_eq!(
+            steps.price_step(symbol),
+            Ok(Some(step)),
+            "{source:?} {symbol}"
+        );
+    }
+}
