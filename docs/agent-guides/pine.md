@@ -783,8 +783,9 @@ workers that fetch candles.
 - At one price, market orders fill before price orders, every buy before any sell, each group in
   call order (`Broker::market_orders`; a close buys when it closes a short). Price orders reached at
   one price, exits included, fill stops before limits, then buys before sells, then the level an
-  open is least far past, then in call order (`Trigger::rank`); an entry or exit called again counts from that call. A stop reached is a market
-  order: an exit's stop reached together with an entry's sells all it was to close even if the entry
+  open is least far past, then in call order (`Trigger::rank`); an entry or exit called again
+  counts from that call if it changed the level or the quantity (`Order::same_terms`). A stop
+  reached is a market order: an exit's stop reached together with an entry's sells all it was to close even if the entry
   has closed the position (under `ANY` its own entry's trades first, then the others'), and opens the
   rest the other way under its own id (`Broker::stops_beside`). A limit gets only what is left. One
   exception, at an open only and not at a `process_orders_on_close` close: a buy stop the open has

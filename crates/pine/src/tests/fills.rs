@@ -360,7 +360,7 @@ fn stops_reached_at_one_price_are_not_made_smaller_by_one_another() {
     for (open, earlier, calls, expected) in [
         ("", "", "S; e(stop=9)", "A3>S | S1 e3"),
         ("", "", "e(stop=9); S", "A3>e | S4"),
-        // The latest call counts, not when the order was first placed.
+        // A call with another level counts, not when the order was first placed.
         ("", "e(stop=1)", "S; e(stop=9)", "A3>S | S1 e3"),
         ("", "Low", "e(stop=9); S", "A3>e | S4"),
         // At an open past both, the level nearer to it goes first.
@@ -420,6 +420,71 @@ fn stops_reached_at_one_price_are_not_made_smaller_by_one_another() {
         let session = run("", &body, &[[5.0; 4]; 6]);
         assert_eq!(trades(&session), expected, "{earlier} then {calls:?}");
     }
+}
+
+#[test]
+fn an_order_called_again_keeps_its_place_unless_the_call_changes_it() {
+    // `A` 3 is open and both stops are reached at once, five bars after the first of them was
+    // placed. TradingView, `BINANCE:BTCUSDT` 1m, 27 December 2026.
+    let sell = "strategy.entry('S', strategy.short, qty=1, stop=9)";
+    let sell_two = "strategy.entry('S', strategy.short, qty=2, stop=9)";
+    let sell_near = "strategy.entry('S', strategy.short, qty=1, stop=9.001 + bar_index * 0.001)";
+    let sell_noted =
+        "strategy.entry('S', strategy.short, qty=1, stop=9, comment=str.tostring(close))";
+    let exit = "strategy.exit('e', stop=9)";
+    let exit_near = "strategy.exit('e', stop=9.001 + bar_index * 0.001)";
+    let exit_noted = "strategy.exit('e', stop=9, comment=str.tostring(bar_index))";
+    let both = "strategy.exit('e', stop=9)\n    strategy.exit('e', 'A', stop=9)";
+    let exit_three = "strategy.exit('e', qty=3, stop=9)";
+    let exit_two = "strategy.exit('e', qty=2, stop=9)";
+    for (first, second, again, expected) in [
+        // The later call of the two on each bar would be the other way round.
+        (exit, sell, [sell, exit], "A3>e | S4"),
+        (sell, exit, [exit, sell], "A3>S | S1 e3"),
+        // Another quantity makes it a new order.
+        (exit_three, sell, [exit_two, exit_two], "A3>S | S1 e2"),
+        (sell_two, exit, [sell, sell], "A3>e | S4"),
+        // Another level on the same tick does not, nor another comment.
+        (exit_near, sell_near, [exit_near, exit_near], "A3>e | S4"),
+        (sell_near, exit_near, [sell_near, sell_near], "A3>S | S1 e3"),
+        (exit_noted, sell, [exit_noted, exit_noted], "A3>e | S4"),
+        (sell_noted, exit, [sell_noted, sell_noted], "A3>S | S1 e3"),
+        // Two exits with one id that take the entry from each other.
+        (both, sell, [both, both], "A3>e | S4"),
+    ] {
+        let body = format!(
+            "if bar_index == 0\n    strategy.entry('A', strategy.long, qty=3)\n\
+             if bar_index == 2\n    {first}\n\
+             if bar_index == 3\n    {second}\n\
+             if bar_index >= 4 and bar_index <= 6\n    {}\n    {}",
+            again[0], again[1]
+        );
+        let mut bars = [[15.0; 4]; 9];
+        bars[7] = [15.0, 15.0, 5.0, 5.0];
+        bars[8] = [5.0; 4];
+        let session = run("", &body, &bars);
+        assert_eq!(trades(&session), expected, "{first}, {second}, {again:?}");
+    }
+}
+
+#[test]
+fn an_entry_whose_default_size_moves_with_the_equity_is_a_new_order_each_time() {
+    // The same day. `S` is called first and on every bar, the exit once: the exit fills first, as
+    // the profit of `A` has changed the size of `S` since.
+    let body = "if bar_index == 0\n    strategy.entry('A', strategy.long, qty=300)\n\
+                if bar_index >= 2 and bar_index <= 6\n    \
+                strategy.entry('S', strategy.short, stop=9)\n\
+                if bar_index == 3\n    strategy.exit('e', stop=9)";
+    let mut bars: Vec<[f64; 4]> = (0..9).map(|bar| [15.0 + f64::from(bar); 4]).collect();
+    bars[7] = [22.0, 22.0, 5.0, 5.0];
+    bars[8] = [5.0; 4];
+    let session = run(
+        ", default_qty_type=strategy.percent_of_equity, default_qty_value=50",
+        body,
+        &bars,
+    );
+    let first = &session.working.broker.closed_trades[0];
+    assert_eq!((first.exit_id.as_str(), first.quantity), ("e", 300.0));
 }
 
 #[test]

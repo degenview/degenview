@@ -381,7 +381,8 @@ pub struct Order {
     pub sequence: usize,
     /// The `sequence` it counts as called at: of the first of the pending entries or orders it
     /// replaced, or of the latest `close_all` call made while it waits. Else its own, which for an
-    /// exit is that of its latest call, where `sequence` is its turn (see `place_exit`).
+    /// exit is that of the latest call that changed it, where `sequence` is its turn (see
+    /// `place_exit`).
     pub called: usize,
     /// `comment`: shown with the order's trade; an exit's `comment_profit` and `comment_loss` take
     /// its place when the profit or the loss level fills it.
@@ -436,6 +437,26 @@ impl Order {
         self.id == other.id && self.from_entry == other.from_entry
     }
 
+    /// Whether `other`, placed with the same id, asks for the same at the same ticks. Such a call
+    /// changes nothing on TradingView: the order keeps its place among those that fill at one
+    /// price. One that asks for something else takes the place of a new order.
+    fn same_terms(&self, other: &Order, mintick: f64) -> bool {
+        // An entry's levels are on ticks already, an exit's where they are used.
+        let levels = |order: &Order| match self.covered_side {
+            Some(is_long) if self.kind == OrderKind::Exit => {
+                exit_ticks(is_long, order.stop, order.limit, mintick)
+            }
+            _ => (order.stop, order.limit),
+        };
+        self.kind == other.kind
+            && self.is_long == other.is_long
+            && self.quantity == other.quantity
+            && self.quantity_percent == other.quantity_percent
+            && levels(self) == levels(other)
+            && self.profit_ticks == other.profit_ticks
+            && self.loss_ticks == other.loss_ticks
+    }
+
     /// Whether this exit order can close the open entry `lot`.
     fn covers(&self, lot: &Lot) -> bool {
         self.protects(&lot.entry_id) && self.covered_side.is_none_or(|long| long == lot.is_long)
@@ -481,8 +502,8 @@ pub struct Trigger {
 impl Trigger {
     /// What fills first, lowest first: what the price reaches first. Of those at one price, stops go
     /// before limits, then buys before sells, then the level the price is least far past, then the
-    /// order called earlier. An exit called again counts from that call, as an entry placed again
-    /// does.
+    /// order called earlier. One called again counts from there if the call changed it
+    /// ([`Order::same_terms`]).
     fn rank(&self) -> (f64, bool, bool, f64, usize) {
         let stop = match self.action {
             TriggerAction::FillEntry(_, stop) | TriggerAction::Exit(_, _, stop) => stop,
@@ -881,6 +902,13 @@ impl Broker {
             OrderKind::CloseAll => return self.place_close_all(order),
             OrderKind::Entry | OrderKind::Order => {}
         }
+        let replaced = |other: &&Order| other.kind.is_entry_like() && other.id == order.id;
+        if !order.is_market()
+            && let Some(replaced) = self.orders.iter().find(replaced)
+            && order.same_terms(replaced, self.mintick)
+        {
+            order.sequence = replaced.sequence;
+        }
         // `retain` keeps what is true: drop the pending entry or order this one replaces, and
         // nothing else.
         self.orders
@@ -1271,6 +1299,9 @@ impl Broker {
             });
         // With the same id, a call for one entry takes it from the one for every entry, and a
         // call for every entry takes them all back. It inherits the earliest turn it takes over.
+        // Taken over as it was, it also keeps its place among what fills at one price.
+        let mintick = self.mintick;
+        let mut unchanged: Option<usize> = None;
         let mut turn: Option<usize> = None;
         let mut take_turn = |sequence: usize| {
             turn = Some(turn.map_or(sequence, |turn| turn.min(sequence)));
@@ -1282,6 +1313,9 @@ impl Broker {
                     && other.from_entry.is_some();
                 if taken_back {
                     take_turn(other.sequence);
+                    if order.same_terms(other, mintick) {
+                        unchanged = Some(other.called);
+                    }
                 }
                 !taken_back
             }),
@@ -1294,6 +1328,9 @@ impl Broker {
                     {
                         other.overridden.push(entry.clone());
                         take_turn(other.sequence);
+                        if order.same_terms(other, mintick) {
+                            unchanged = Some(other.called);
+                        }
                     }
                 }
             }
@@ -1301,8 +1338,11 @@ impl Broker {
         let existing = self.orders.iter().position(|other| pending(other, &order));
         // A changed exit keeps its turn at the quantity it reserves (see `exit_quantity`).
         if let Some(index) = existing {
-            take_turn(self.orders[index].sequence);
+            let waiting = &self.orders[index];
+            take_turn(waiting.sequence);
+            unchanged = order.same_terms(waiting, mintick).then_some(waiting.called);
         }
+        order.called = unchanged.unwrap_or(order.called);
         order.sequence = turn.unwrap_or(order.sequence);
         match existing {
             Some(index) => self.orders[index] = order,
@@ -2511,10 +2551,20 @@ fn exit_levels(order: &Order, lot: &Lot, mintick: f64) -> (Option<f64>, Option<f
             .loss_ticks
             .map(|ticks| lot.entry_price - direction * ticks * mintick)
     });
-    // Where the exit sells, the limit is a level to rise to and the stop one to fall to.
+    exit_ticks(lot.is_long, stop, limit, mintick)
+}
+
+/// The stop and the limit of an exit from the `is_long` side, on ticks. Where the exit sells, the
+/// limit is a level to rise to and the stop one to fall to.
+fn exit_ticks(
+    is_long: bool,
+    stop: Option<f64>,
+    limit: Option<f64>,
+    mintick: f64,
+) -> (Option<f64>, Option<f64>) {
     (
-        stop.map(|price| on_tick(price, mintick, Tick::reached_from(!lot.is_long))),
-        limit.map(|price| on_tick(price, mintick, Tick::reached_from(lot.is_long))),
+        stop.map(|price| on_tick(price, mintick, Tick::reached_from(!is_long))),
+        limit.map(|price| on_tick(price, mintick, Tick::reached_from(is_long))),
     )
 }
 
