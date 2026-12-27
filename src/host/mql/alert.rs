@@ -447,7 +447,7 @@ impl Host for MqlAlertHost {
         self.now_ms
     }
     fn tick_ms(&self) -> i64 {
-        self.now_ms
+        super::session::monotonic_ms()
     }
     fn symbol(&self) -> &str {
         &self.symbol
