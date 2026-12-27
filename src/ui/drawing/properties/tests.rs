@@ -192,44 +192,9 @@ fn escape_cancels_and_return_applies_the_working_copy() {
 }
 
 #[test]
-fn a_press_outside_the_dialog_applies_and_one_in_its_popup_does_not() {
+fn a_press_outside_the_dialog_applies_whatever_is_open_and_one_in_it_does_not() {
     use crate::ui::render_tests::Clicker;
-    let mut store = templates();
-    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
-    dialog.draft.set_text("edited");
-    let mut screen = Clicker::new(eframe::egui::vec2(1200.0, 900.0));
-    let mut outcomes = Vec::new();
-    let mut body = |ui: &mut eframe::egui::Ui| match dialog.show(ui.ctx(), &mut store) {
-        Outcome::Open => {}
-        ended => outcomes.push(ended),
-    };
-    screen.frame(Vec::new(), &mut body);
-    screen.frame(Vec::new(), &mut body);
-    let outside = |pressed| egui::Event::PointerButton {
-        pos: egui::pos2(20.0, 20.0),
-        button: egui::PointerButton::Primary,
-        pressed,
-        modifiers: egui::Modifiers::NONE,
-    };
-    let moved = egui::Event::PointerMoved(egui::pos2(20.0, 20.0));
-    screen.click(tr!("Fill color"), &mut body);
-    assert!(screen.popup_open());
-    screen.frame(vec![moved.clone(), outside(true)], &mut body);
-    screen.frame(vec![outside(false)], &mut body);
-    screen.frame(Vec::new(), &mut body);
-    assert!(!screen.popup_open(), "the press closes the picker");
-    screen.frame(vec![moved, outside(true)], &mut body);
-    let [Outcome::Apply(applied)] = outcomes.as_slice() else {
-        panic!("only the second press applies: {outcomes:?}");
-    };
-    assert_eq!(applied.text(), "edited");
-}
-
-#[test]
-fn a_press_outside_an_open_calendar_menu_or_question_leaves_the_dialog_up() {
-    use crate::ui::render_tests::Clicker;
-    /// Opens something over the dialog with `open`, presses outside twice: the first press
-    /// is for what is open, the second for the dialog.
+    /// Opens something with `open`, then presses outside once.
     fn check(
         what: &str,
         mut dialog: DrawingProperties,
@@ -238,24 +203,47 @@ fn a_press_outside_an_open_calendar_menu_or_question_leaves_the_dialog_up() {
     ) {
         let mut screen = Clicker::new(eframe::egui::vec2(1200.0, 900.0));
         let outcomes = std::cell::RefCell::new(Vec::new());
-        let mut body = |ui: &mut eframe::egui::Ui| match dialog.show(ui.ctx(), &mut store) {
-            Outcome::Open => {}
-            ended => outcomes.borrow_mut().push(ended),
+        let mut body = |ui: &mut eframe::egui::Ui| {
+            // As the workspace does, the dialog is gone once it ends.
+            if outcomes.borrow().is_empty() {
+                match dialog.show(ui.ctx(), &mut store) {
+                    Outcome::Open => {}
+                    ended => outcomes.borrow_mut().push(ended),
+                }
+            }
         };
         screen.frame(Vec::new(), &mut body);
         screen.frame(Vec::new(), &mut body);
         open(&mut screen, &mut body);
-        let outside = egui::pos2(20.0, 20.0);
-        screen.click_at(outside, &mut body);
-        assert!(outcomes.borrow().is_empty(), "{what}: the first press");
-        screen.click_at(outside, &mut body);
+        assert!(
+            outcomes.borrow().is_empty(),
+            "{what}: pressed in the dialog"
+        );
+        screen.click_at(egui::pos2(20.0, 20.0), &mut body);
         assert!(
             matches!(outcomes.borrow().first(), Some(Outcome::Apply(_))),
-            "{what}: the second press"
+            "{what}: one press outside"
         );
+        assert!(!screen.popup_open(), "{what}: nothing is left open");
     }
+    let rectangle = || DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
 
-    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
+    check("nothing open", rectangle(), templates(), |_, _| {});
+
+    check(
+        "colour picker",
+        rectangle(),
+        templates(),
+        |screen, mut body| {
+            screen.click(tr!("Fill color"), &mut body);
+            assert!(screen.popup_open());
+            // On the picker itself, where it reaches past the dialog or not.
+            screen.click(tr!("Fill color"), &mut body);
+            screen.click(tr!("Fill color"), &mut body);
+        },
+    );
+
+    let mut dialog = rectangle();
     dialog.tab = Tab::Coordinates;
     check("calendar", dialog, templates(), |screen, mut body| {
         let date = screen
@@ -264,24 +252,24 @@ fn a_press_outside_an_open_calendar_menu_or_question_leaves_the_dialog_up() {
             .find(|word| word.contains("2023"))
             .expect("a date field");
         screen.click_text(&date, &mut body);
-        assert!(
-            screen
-                .words()
-                .iter()
-                .any(|word| word.starts_with("November"))
-        );
+        screen.click_text("15", &mut body);
     });
 
-    let dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
-    check("template menu", dialog, templates(), |screen, mut body| {
-        screen.click(tr!("Template"), &mut body);
-        assert!(screen.popup_open());
-    });
+    check(
+        "template menu",
+        rectangle(),
+        templates(),
+        |screen, mut body| {
+            screen.click(tr!("Template"), &mut body);
+            assert!(screen.popup_open());
+        },
+    );
 
     let (dialog, store, _) = prompting("Zone");
     check("replace question", dialog, store, |screen, mut body| {
         screen.click(tr!("Save"), &mut body);
-        assert!(screen.words().iter().any(|word| word.contains("Zone")));
+        let title = tr!("Replace “{name}”?", name = "Zone");
+        screen.click_text(&title, &mut body);
     });
 }
 

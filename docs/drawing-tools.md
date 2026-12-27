@@ -571,8 +571,10 @@ a 130 px outer width. A heading restores the card spacing it tightens for its su
 keeps the height of the tallest tab seen so switching tabs does not resize the dialog.
 
 A press outside the dialog closes it and keeps the edits, as OK does; Cancel and Escape discard
-them. A press is not outside while a menu, picker, calendar or modal dialog of its own is up: it
-belongs to that.
+them. As on TradingView (measured 2026-12-27, signed in, on Trendline: plain, Extend and Template
+menus, colour picker, template name prompt), one press outside closes an open menu, picker,
+calendar or template question together with the dialog. A press on one of those is a press on the
+dialog. The calendar and the replace question were not measured there; they follow the same rule.
 
 ## Arrow statistics
 

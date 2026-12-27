@@ -303,11 +303,11 @@ impl DrawingProperties {
         // Escape and Return belong to an open calendar before they reach the dialog.
         // So do they to the question whether to replace a template.
         let calendar_open = self.calendar_open(ctx) || self.asking_to_replace();
-        // A press belongs to whatever lies over the dialog, its own menus and pickers among
-        // them. Read before drawing, which closes what the press was outside of.
-        let covered = kit::focus::any_menu_open(ctx)
-            || kit::popover::is_open(ctx)
-            || ctx.memory(|memory| memory.top_modal_layer().is_some());
+        // Read before drawing, which closes what a press was outside of.
+        let own_popup =
+            kit::focus::any_menu_open(ctx) || kit::popover::is_open(ctx) || self.calendar_open(ctx);
+        let other_modal =
+            !self.asking_to_replace() && ctx.memory(|memory| memory.top_modal_layer().is_some());
         let window = egui::Window::new(tr!("Drawing properties"))
             .id(Id::unique(("drawing-properties", self.draft.id())))
             .title_bar(false)
@@ -338,22 +338,15 @@ impl DrawingProperties {
             outcome = kit::sheet::per_window(ui, |ui| self.body(ui, templates));
         });
         let pressed_outside = !opening
-            && !covered
-            && shown.is_some_and(|shown| {
-                ctx.input(|input| {
-                    input.pointer.any_pressed()
-                        && input
-                            .pointer
-                            .interact_pos()
-                            .is_some_and(|pos| !shown.response.rect.contains(pos))
-                })
-            });
+            && !other_modal
+            && shown.is_some_and(|shown| self.press_outside(ctx, shown.response.rect, own_popup));
+        if matches!(outcome, Outcome::Open) && pressed_outside {
+            outcome = Outcome::Apply(Box::new(self.draft.clone()));
+        }
         if matches!(outcome, Outcome::Open) && !calendar_open {
             if ctx.input(|input| input.key_pressed(Key::Escape)) {
                 outcome = Outcome::Cancel;
-            } else if pressed_outside
-                || (!typing && ctx.input(|input| input.key_pressed(Key::Enter)))
-            {
+            } else if !typing && ctx.input(|input| input.key_pressed(Key::Enter)) {
                 outcome = Outcome::Apply(Box::new(self.draft.clone()));
             }
         }
@@ -361,6 +354,32 @@ impl DrawingProperties {
             self.close_calendars(ctx);
         }
         outcome
+    }
+
+    /// Whether the pointer was pressed outside the dialog at `rect`. As on TradingView, an open
+    /// menu, picker, calendar or template question does not take such a press for itself: it
+    /// goes with the dialog. A press on one of them is a press on the dialog.
+    fn press_outside(&self, ctx: &Context, rect: egui::Rect, own_popup: bool) -> bool {
+        let pressed = ctx.input(|input| {
+            input
+                .pointer
+                .any_pressed()
+                .then(|| input.pointer.interact_pos())
+                .flatten()
+        });
+        let Some(pos) = pressed.filter(|pos| !rect.contains(*pos)) else {
+            return false;
+        };
+        if self.asking_to_replace() {
+            // The question's backdrop shares its layer, so only its own rect tells them apart.
+            return ctx
+                .memory(|memory| memory.area_rect(templates::replace_question_id()))
+                .is_some_and(|question| !question.contains(pos));
+        }
+        let above = ctx
+            .layer_id_at(pos)
+            .is_some_and(|layer| layer.order >= egui::Order::Foreground);
+        !(own_popup && above)
     }
 
     /// The sheet is `WIDTH` wide, or wider when its tab bar (five tabs for most new tools) would
