@@ -406,12 +406,18 @@ mod tests {
     #[test]
     fn asking_whether_a_popover_is_up_survives_repaint_requests_from_other_threads() {
         use std::sync::atomic::{AtomicBool, Ordering};
+        // egui keeps the cause of each request until the next frame, and here none is drawn: without
+        // an end to them a fast worker filled more than 20 GB while the loop below ran.
+        const MOST_REQUESTS: usize = 1_000_000;
         let ctx = Context::default();
         let stop = std::sync::Arc::new(AtomicBool::new(false));
         let worker = std::thread::spawn({
             let (ctx, stop) = (ctx.clone(), stop.clone());
             move || {
-                while !stop.load(Ordering::Relaxed) {
+                for _ in 0..MOST_REQUESTS {
+                    if stop.load(Ordering::Relaxed) {
+                        break;
+                    }
                     ctx.request_repaint();
                 }
             }
