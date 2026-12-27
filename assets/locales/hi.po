@@ -26431,6 +26431,10 @@ msgstr "उत्तर किससे"
 msgid "Draw the trades from my CSV file on this chart"
 msgstr "मेरी CSV फ़ाइल के ट्रेड इस चार्ट पर बनाओ"
 
+#: src/ui/doji/transcript.rs
+msgid "Turn my trading strategy into a backtest"
+msgstr "मेरी ट्रेडिंग रणनीति का बैकटेस्ट बनाएँ"
+
 #: src/ui/settings/window.rs
 msgid "Choose the AI behind Doji, with your Claude subscription or your own key, and what it may do on its own."
 msgstr "Doji के पीछे की AI चुनें, अपनी Claude सदस्यता या अपनी कुंजी के साथ, और यह कि वह अपने आप क्या कर सकता है।"

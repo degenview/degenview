@@ -83,6 +83,10 @@ fn examples(mode: Mode) -> Vec<Example> {
                 tr!("Write a Pine indicator that marks RSI divergences and add it to this chart"),
             ),
             ask(
+                Icon::ChartUptrend,
+                tr!("Turn my trading strategy into a backtest"),
+            ),
+            ask(
                 Icon::Bell,
                 tr!("Alert me when this market closes above its 50-bar average"),
             ),
