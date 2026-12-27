@@ -368,7 +368,7 @@ impl Writer {
                 format!("{from} → {to}")
             }
         });
-        let time = crate::format::timestamp(first.time_ms);
+        let time = crate::model::timezone::chart_timestamp(first.time_ms);
         match (own, price) {
             (Some(own), price) => (own, price.unwrap_or(time)),
             (None, Some(price)) => (price, date_of(first.time_ms)),
@@ -379,7 +379,7 @@ impl Writer {
 
 /// `YYYY-MM-DD` in UTC, as the drawings' own time tags are.
 fn date_of(time_ms: i64) -> String {
-    let mut text = crate::format::timestamp(time_ms);
+    let mut text = crate::model::timezone::chart_timestamp(time_ms);
     text.truncate("YYYY-MM-DD".len());
     text
 }

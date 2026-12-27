@@ -274,8 +274,8 @@ impl DrawingProperties {
             &tr_n!(edited.bars.len(), "{count} bar", "{count} bars"),
             Some(&tr!(
                 "{from} to {to}",
-                from = crate::format::timestamp(edited.from_ms),
-                to = crate::format::timestamp(edited.to_ms)
+                from = crate::model::timezone::chart_timestamp(edited.from_ms),
+                to = crate::model::timezone::chart_timestamp(edited.to_ms)
             )),
             |_| {},
         );

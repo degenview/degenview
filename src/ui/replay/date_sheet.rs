@@ -6,7 +6,7 @@ use crate::i18n::{datetime, tr};
 use eframe::egui::{self, Color32, RichText, Sense, Stroke, Vec2};
 
 use crate::clock::now_ms;
-use crate::service::system::timezone::local_utc_offset_secs;
+use crate::model::timezone::effective_offset_secs;
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, time_text::date_text};
 use crate::ui::kit::{sheet, time_text::time_text};
@@ -305,7 +305,7 @@ fn snap_preview(ui: &mut egui::Ui, draft_ms: i64, timeline: &[i64]) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
         scope_icon(ui);
-        let local_bar = bar + local_utc_offset_secs(bar) * 1_000;
+        let local_bar = bar + effective_offset_secs(bar) * 1_000;
         ui.label(
             RichText::new(tr!(
                 "Snaps to the bar at {date} {time}",
@@ -370,13 +370,13 @@ fn split_utc(epoch_ms: i64) -> (i64, i64, i64, i64, i64, i64) {
 }
 
 fn local_fields(epoch_ms: i64) -> (i64, i64, i64, i64, i64, i64) {
-    split_utc(epoch_ms + local_utc_offset_secs(epoch_ms) * 1_000)
+    split_utc(epoch_ms + effective_offset_secs(epoch_ms) * 1_000)
 }
 
 fn from_local(year: i64, month: i64, day: i64, hour: i64, minute: i64) -> i64 {
     let local_ms = from_utc(year, month, day, hour, minute);
-    let first = local_ms - local_utc_offset_secs(local_ms) * 1_000;
-    local_ms - local_utc_offset_secs(first) * 1_000
+    let first = local_ms - effective_offset_secs(local_ms) * 1_000;
+    local_ms - effective_offset_secs(first) * 1_000
 }
 
 /// Build a UTC epoch-millisecond instant from calendar fields (seconds forced to zero).
@@ -415,6 +415,17 @@ fn random_unit() -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_sheet_reads_and_writes_the_charts_zone() {
+        use crate::model::timezone::{ChartTimezone, with_timezone};
+        with_timezone(ChartTimezone::Frankfurt, || {
+            // 2023-11-14 22:13 UTC is 23:13 in Berlin in winter.
+            let ms = 1_700_000_000_000 - 20_000;
+            assert_eq!(local_fields(ms), (2023, 11, 14, 23, 13, 0));
+            assert_eq!(from_local(2023, 11, 14, 23, 13), ms);
+        });
+    }
 
     #[test]
     fn escape_out_of_a_number_is_not_the_sheets_too() {

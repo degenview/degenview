@@ -5,6 +5,7 @@
 
 use crate::i18n::datetime;
 use crate::i18n::{tr, tr_n};
+use crate::model::timezone::effective_offset_secs;
 use crate::service::system::timezone::local_utc_offset_secs;
 use degenview_market_core::calendar::civil_from_days;
 
@@ -27,9 +28,9 @@ pub fn time_text(epoch_ms: i64) -> String {
     format!("{hour:02}:{minute:02}:{second:02}")
 }
 
-/// "Oct 9, 14:03"
+/// "Oct 9, 14:03" in the chart's time zone.
 pub fn compact_text(epoch_ms: i64) -> String {
-    let local_ms = epoch_ms + local_utc_offset_secs(epoch_ms) * 1_000;
+    let local_ms = epoch_ms + effective_offset_secs(epoch_ms) * 1_000;
     let (year, month, day, hour, minute, _) = split_utc(local_ms);
     datetime::month_day_time((year, month, day), (hour, minute, 0), false)
 }
@@ -97,6 +98,14 @@ mod tests {
         assert_eq!(time_text(ms), "22:13:20");
         assert_eq!(compact_text(ms), "Nov 14, 22:13");
         assert_eq!(date_text(0), "Jan 1, 1970");
+    }
+
+    #[test]
+    fn compact_times_follow_the_charts_zone() {
+        use crate::model::timezone::{ChartTimezone, with_timezone};
+        with_timezone(ChartTimezone::Tokyo, || {
+            assert_eq!(compact_text(1_700_000_000_000), "Nov 15, 07:13");
+        });
     }
 
     #[test]

@@ -237,6 +237,11 @@ pub fn effective_offset_secs(epoch_ms: i64) -> i64 {
     })
 }
 
+/// `YYYY-MM-DD HH:MM` in the chart's time zone.
+pub fn chart_timestamp(epoch_ms: i64) -> String {
+    crate::format::timestamp_with_offset(epoch_ms, effective_offset_secs(epoch_ms))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
