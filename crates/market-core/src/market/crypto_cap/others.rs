@@ -63,37 +63,60 @@ pub const fn excluded_coins(time_ms: i64) -> usize {
     if time_ms >= STETH_SLOT_FROM_MS { 9 } else { 10 }
 }
 
+/// One coin's cap history, oldest first.
+pub struct Coin {
+    pub id: u64,
+    pub caps: Vec<CoinCap>,
+}
+
+/// The coins other than Bitcoin and Ether that were among the ten at `time_ms` as far as the
+/// month ends tell: at the one before it and the one after it.
+fn members(time_ms: i64) -> impl Iterator<Item = u64> {
+    LEADERS
+        .iter()
+        .filter(move |(id, first, last)| {
+            *id != BITCOIN_ID && *id != ETHER_ID && *first <= time_ms && time_ms <= *last
+        })
+        .map(|(id, ..)| *id)
+}
+
 /// `readings` (oldest first) with the share the biggest coins other than Bitcoin and Ether hold of
-/// each, from the cap history of every candidate (`coins`, each oldest first).
+/// each, from the cap history of every candidate (`coins`).
 ///
 /// A coin's share is taken at its own points, of the whole market as the reading nearest to the
 /// point has it, and then held: a cap held instead would leave every move of the market
 /// between two points to `OTHERS`, a tenth of the size of what it would be taken from. A reading
-/// for which no coin has a share is left out.
-pub fn with_others(readings: &[Reading], coins: &[Vec<CoinCap>]) -> Vec<Reading> {
-    let shares: Vec<Vec<(i64, f64)>> = coins.iter().map(|caps| shares(readings, caps)).collect();
+/// is left out when a coin known to be among the ten then ([`members`]) has no share, or fewer
+/// coins have one than are left out: what is missing would otherwise count as `OTHERS`.
+pub fn with_others(readings: &[Reading], coins: &[Coin]) -> Vec<Reading> {
+    let shares: Vec<Vec<(i64, f64)>> = coins
+        .iter()
+        .map(|coin| shares(readings, &coin.caps))
+        .collect();
     let mut next = vec![0; shares.len()];
     let mut held = Vec::with_capacity(shares.len());
     readings
         .iter()
         .filter_map(|reading| {
             held.clear();
-            for (points, next) in shares.iter().zip(&mut next) {
+            for ((points, next), coin) in shares.iter().zip(&mut next).zip(coins) {
                 while points.get(*next).is_some_and(|p| p.0 <= reading.time_ms) {
                     *next += 1;
                 }
                 if let Some(&(time_ms, share)) = points.get(next.wrapping_sub(1))
                     && reading.time_ms - time_ms <= HELD_FOR_MS
                 {
-                    held.push(share);
+                    held.push((coin.id, share));
                 }
             }
-            held.sort_by(|a, b| b.total_cmp(a));
             // Bitcoin is one of them, and Ether once it exists.
             let named = 1 + usize::from(reading.eth_dominance > 0.0);
             let rest = excluded_coins(reading.time_ms) - named;
-            (!held.is_empty()).then(|| Reading {
-                leaders_share: Some(held.iter().take(rest).sum()),
+            let covered = held.len() >= rest
+                && members(reading.time_ms).all(|id| held.iter().any(|(had, _)| *had == id));
+            held.sort_by(|a, b| b.1.total_cmp(&a.1));
+            covered.then(|| Reading {
+                leaders_share: Some(held.iter().take(rest).map(|(_, share)| share).sum()),
                 ..*reading
             })
         })
@@ -239,11 +262,29 @@ mod tests {
         }
     }
 
+    /// Coins worth `values`, each with one point at `time_ms`: the first are those among the ten
+    /// then, the rest made up.
+    fn coins(time_ms: i64, values: impl IntoIterator<Item = u32>) -> Vec<Coin> {
+        let mut ids: Vec<u64> = members(time_ms).collect();
+        ids.dedup();
+        ids.extend(100_000..100_064);
+        values
+            .into_iter()
+            .zip(ids)
+            .map(|(value, id)| Coin {
+                id,
+                caps: vec![cap(time_ms, f64::from(value))],
+            })
+            .collect()
+    }
+
     #[test]
     fn the_biggest_of_the_day_are_left_out_and_their_share_is_held_as_the_market_moves() {
         // Twelve coins of 1 to 12 % of the market: the eight biggest besides Bitcoin and Ether.
-        let coins: Vec<Vec<CoinCap>> = (1..=12).map(|n| vec![cap(0, f64::from(n))]).collect();
-        let held = with_others(&[reading(0, 100.0), reading(300_000, 200.0)], &coins);
+        let held = with_others(
+            &[reading(0, 100.0), reading(300_000, 200.0)],
+            &coins(0, 1..=12),
+        );
         let expected: f64 = (5..=12).map(f64::from).sum();
         assert_eq!(held[0].leaders_share, Some(expected));
         assert_eq!(held[1].leaders_share, Some(expected));
@@ -251,34 +292,40 @@ mod tests {
 
     #[test]
     fn staked_ether_takes_a_place_from_may_2026() {
-        let coins: Vec<Vec<CoinCap>> = (1..=12)
-            .map(|n| vec![cap(STETH_SLOT_FROM_MS - 1, f64::from(n))])
-            .collect();
+        let before = STETH_SLOT_FROM_MS - 1;
         let held = with_others(
-            &[
-                reading(STETH_SLOT_FROM_MS - 1, 100.0),
-                reading(STETH_SLOT_FROM_MS, 100.0),
-            ],
-            &coins,
+            &[reading(before, 100.0), reading(STETH_SLOT_FROM_MS, 100.0)],
+            &coins(before, (1..=12).rev()),
         );
         assert_eq!(held[0].leaders_share, Some((5..=12).map(f64::from).sum()));
         assert_eq!(held[1].leaders_share, Some((6..=12).map(f64::from).sum()));
     }
 
     #[test]
-    fn a_days_last_millisecond_is_set_against_the_midnight_after_it() {
-        let held = with_others(
-            &[reading(0, 100.0), reading(DAY_MS, 200.0)],
-            &[vec![cap(DAY_MS - 1, 10.0)]],
-        );
-        assert_eq!(held.last().unwrap().leaders_share, Some(5.0));
+    fn a_reading_short_of_the_coins_of_the_day_is_left_out() {
+        let at = STETH_SLOT_FROM_MS;
+        let readings = [reading(at, 100.0)];
+        // Too few histories to make up the number.
+        assert!(with_others(&readings, &coins(at, 1..=3)).is_empty());
+        // Enough of them, but not one that is known to have been among the ten.
+        let mut all = coins(at, (1..=20).rev());
+        assert_eq!(with_others(&readings, &all).len(), 1);
+        all.remove(0);
+        assert!(with_others(&readings, &all).is_empty());
     }
 
     #[test]
-    fn a_coin_no_longer_listed_is_not_held_and_a_reading_with_none_is_left_out() {
-        let coins = vec![vec![cap(0, 5.0)]];
+    fn a_days_last_millisecond_is_set_against_the_midnight_after_it() {
+        let mut all = coins(DAY_MS - 1, [10; 9]);
+        all.truncate(9);
+        let held = with_others(&[reading(0, 100.0), reading(DAY_MS, 200.0)], &all);
+        assert_eq!(held.last().unwrap().leaders_share, Some(8.0 * 5.0));
+    }
+
+    #[test]
+    fn a_coin_no_longer_listed_is_not_held_and_a_reading_short_of_coins_is_left_out() {
         let readings = [reading(0, 100.0), reading(HELD_FOR_MS + 1, 100.0)];
-        let held = with_others(&readings, &coins);
+        let held = with_others(&readings, &coins(0, [5; 9]));
         assert_eq!(held.len(), 1);
         assert_eq!(held[0].time_ms, 0);
     }

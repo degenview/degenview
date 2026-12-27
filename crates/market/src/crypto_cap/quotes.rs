@@ -48,7 +48,7 @@ impl QuoteSource for CryptoCap {
             let held = if let Some((_, held)) = completed.iter().find(|(had, _)| *had == needs) {
                 held
             } else {
-                let held = self.completed(index, &composition, from, now, readings.clone());
+                let held = self.completed(needs, &composition, from, now, readings.clone());
                 completed.push((needs, held));
                 &completed[completed.len() - 1].1
             };
@@ -65,17 +65,19 @@ impl QuoteSource for CryptoCap {
     }
 }
 
-/// The newest reading's figure, with the one a day before it as the reference.
+/// The figure of the newest reading that has one for `index`, with the one a day before it as the
+/// reference. A kept listing may lack what an index is made of while the history has it.
 fn quote(readings: &[Reading], index: &Index) -> Option<SourceQuote> {
-    let newest = readings.last()?;
-    let reference = readings
+    let mut priced = readings
         .iter()
         .rev()
-        .find(|reading| reading.time_ms <= newest.time_ms - DAY_MS);
+        .filter_map(|reading| Some((reading.time_ms, index.value(reading)?)));
+    let (time_ms, price) = priced.next()?;
+    let reference = priced.find(|(at, _)| *at <= time_ms - DAY_MS);
     Some(SourceQuote {
-        price: index.value(newest)?,
-        previous_day_price: reference.and_then(|reading| index.value(reading)),
-        timestamp_ms: Some(newest.time_ms),
+        price,
+        previous_day_price: reference.map(|(_, value)| value),
+        timestamp_ms: Some(time_ms),
         ..SourceQuote::default()
     })
 }

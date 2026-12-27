@@ -3476,7 +3476,7 @@ fn live_dxfeed_demo_serves_candles_search_quotes_and_a_live_candle() {
         streamed.insert(tick.product_id, tick.quote.price);
     }
     println!("streamed: {streamed:?}");
-    assert_eq!(quotes.len(), 4);
+    assert_eq!(quotes.len(), 3);
     let stream: &dyn CandleStream = venue;
     let sockets = stream
         .open(

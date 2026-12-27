@@ -16,7 +16,8 @@ pub use history::{Month, TRADINGVIEW};
 pub use past::{PAST_SHARES, PastShares};
 
 pub use others::{
-    HELD_FOR_MS, STETH_SLOT_FROM_MS, excluded_coins, lacks_ether, leaders, with_ether, with_others,
+    Coin, HELD_FOR_MS, STETH_SLOT_FROM_MS, excluded_coins, lacks_ether, leaders, with_ether,
+    with_others,
 };
 
 use super::search_text::{finds_entry, normalize};
@@ -75,10 +76,19 @@ enum Measure {
     OthersShare,
 }
 
-/// What a reading needs besides the global history before an index can be read out of it.
+/// What a reading needs besides the global history before an index can be read out of it. It is
+/// all the filling of readings depends on, so two indices that need the same share the readings.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Needs {
-    Nothing,
+pub struct Needs {
+    /// Ether's share, so the history's hole in it has to be filled ([`with_ether`]).
+    pub ether: bool,
+    /// Coins whose caps have to be read.
+    pub coins: Option<Coins>,
+}
+
+/// Coins read besides the global history.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Coins {
     /// Tether's own market cap ([`with_tether`]).
     Tether,
     /// The caps of the coins `OTHERS` leaves out ([`with_others`]).
@@ -510,22 +520,22 @@ impl CryptoCap {
         )
     }
 
-    /// What has to be added to the readings before this index can be read out of them.
+    /// What has to be read besides the global history for this index.
     pub fn needs(&self) -> Needs {
-        match self.measure {
-            Measure::TetherShare => Needs::Tether,
-            Measure::Others | Measure::OthersShare => Needs::Leaders,
-            _ => Needs::Nothing,
+        Needs {
+            ether: matches!(
+                self.measure,
+                Measure::EtherShare
+                    | Measure::OtherAltcoins
+                    | Measure::Others
+                    | Measure::OthersShare
+            ),
+            coins: match self.measure {
+                Measure::TetherShare => Some(Coins::Tether),
+                Measure::Others | Measure::OthersShare => Some(Coins::Leaders),
+                _ => None,
+            },
         }
-    }
-
-    /// Whether Ether's share is part of this index, so the history's hole in it has to be filled
-    /// ([`with_ether`]).
-    pub fn needs_ether(&self) -> bool {
-        matches!(
-            self.measure,
-            Measure::EtherShare | Measure::OtherAltcoins | Measure::Others | Measure::OthersShare
-        )
     }
 
     /// The index at `reading`: dollars, or a percent for a dominance. `None` where the reading
@@ -881,7 +891,7 @@ mod tests {
     #[test]
     fn tethers_dominance_is_its_cap_over_the_whole_markets() {
         let usdt = find("USDT.D").unwrap();
-        assert_eq!(usdt.needs(), Needs::Tether);
+        assert_eq!(usdt.needs().coins, Some(Coins::Tether));
         // A reading with no cap of Tether's has no dominance of it.
         assert_eq!(usdt.value(&READING), None);
         let held = Reading {

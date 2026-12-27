@@ -53,8 +53,8 @@ use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use crate::error::{ErrorKind, ProviderError};
 use degenview_market_core::market::crypto_cap::{
-    self, BITCOIN_ID, CoinCap, Composition, CryptoCap as Index, ETHER_ID, HELD_FOR_MS, Month,
-    Needs, PAST_SHARES, PastShares, Reading, TETHER_ID, TRADINGVIEW, lacks_ether, leaders,
+    self, BITCOIN_ID, Coin, CoinCap, Coins, Composition, CryptoCap as Index, ETHER_ID, HELD_FOR_MS,
+    Month, Needs, PAST_SHARES, PastShares, Reading, TETHER_ID, TRADINGVIEW, lacks_ether, leaders,
     with_ether, with_others, with_tether,
 };
 use degenview_market_core::market::samples;
@@ -135,7 +135,7 @@ impl NewestCandles for CryptoCap {
             self.push_newest(&mut readings, now);
         }
         let composition = self.composition()?;
-        let readings = self.completed(index, &composition, from, now, readings)?;
+        let readings = self.completed(index.needs(), &composition, from, now, readings)?;
         let readings = self.counted(&composition, &readings)?;
         candles(index, timeframe, count, first_window, &readings)
     }
@@ -216,24 +216,24 @@ impl CryptoCap {
     /// `OTHERS` leaves out (those of the past and those of `composition`).
     fn completed(
         &self,
-        index: &Index,
+        needs: Needs,
         composition: &Composition,
         from_ms: i64,
         now_ms: i64,
         mut readings: Vec<Reading>,
     ) -> Result<Vec<Reading>, ProviderError> {
-        if index.needs_ether() {
+        if needs.ether {
             readings = self.filled_ether(readings, now_ms)?;
         }
-        match index.needs() {
-            Needs::Nothing => Ok(readings),
-            Needs::Tether => {
+        match needs.coins {
+            None => Ok(readings),
+            Some(Coins::Tether) => {
                 let grid = plan::region_start(Interval::Hour1, now_ms);
                 let (hourly, daily) =
                     self.coin_history(TETHER_ID, grid, (from_ms, now_ms), now_ms)?;
                 Ok(with_tether(&readings, &hourly, &daily))
             }
-            Needs::Leaders => {
+            Some(Coins::Leaders) => {
                 // The days held need no coin. After them the coins are read, from a little
                 // before so their shares are held into the first reading.
                 let end = self.past.end_ms();
@@ -257,10 +257,9 @@ impl CryptoCap {
                         span.1 = now_ms;
                     }
                 }
-                // A dozen coins and more are asked about, a second apart: one window of hourly
-                // points each, the one now filling.
-                let window = Interval::Hour1.window_ms();
-                let grid = now_ms.div_euclid(window) * window;
+                // The hourly points of the stretch the chart draws in hours: two windows of
+                // them, so none goes missing as a new one begins.
+                let grid = plan::region_start(Interval::Hour1, now_ms);
                 let coins = spans
                     .into_iter()
                     .map(|(id, (from, to))| {
@@ -270,7 +269,7 @@ impl CryptoCap {
                             caps.retain(|cap| cap.time_ms < first.time_ms);
                         }
                         caps.extend(hourly);
-                        Ok(caps)
+                        Ok(Coin { id, caps })
                     })
                     .collect::<Result<Vec<_>, ProviderError>>()?;
                 filled.extend(with_others(recent, &coins));

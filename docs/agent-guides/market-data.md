@@ -338,7 +338,10 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   ever among the ten at a month's end (`crypto_cap::others`, `LEADERS`) has its cap history read as
   Tether's is, and its **share** of the market at each point is held until the next
   (`crypto_cap::with_others`), so a market that moves between points does not move `OTHERS` by the
-  others' size. The newest figure is the listing's own. A long daily range comes thinned to a point
+  others' size. A reading is priced only when every coin in the ten at the month ends around it has a
+  share, and no fewer coins than are left out: a missing one would count as `OTHERS`. Coins are read
+  in hours over the two hourly windows the chart draws in hours, as Tether is. The newest figure is
+  the listing's own. A long daily range comes thinned to a point
   every two days. The share of those coins from July 2017 to
   September 2026 is bundled, one figure a day (`crypto_cap::past`, `PAST_SHARES`, about 7 KB in the
   app), so only the days after it read the coins, each over the months it may have been among the

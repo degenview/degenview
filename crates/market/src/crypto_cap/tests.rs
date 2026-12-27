@@ -122,6 +122,104 @@ fn a_chart_of_days_whose_share_is_held_asks_about_no_coin() {
     );
 }
 
+#[test]
+fn ethers_previous_day_is_the_same_whatever_is_priced_before_it() {
+    let rig = Rig::new();
+    let from = NOW - 2 * DAY_MS;
+    let marks = (0..=(NOW - from) / 300_000).map(|step| from + step * 300_000);
+    let rows: Vec<String> = marks.map(|at| row_of(at, 1e12, 60.0, 0.0)).collect();
+    for window in Interval::Minutes5.windows(from, NOW) {
+        let (start, _) = window.query_seconds();
+        rig.http
+            .on(&format!("interval=5m&timeStart={start}&"), &body_of(&rows));
+    }
+    let points: Vec<String> = (from.div_euclid(DAY_MS) - 1..=NOW.div_euclid(DAY_MS))
+        .map(|day| {
+            format!(
+                r#"{{"quote":{{"marketCap":2e11,"timestamp":"{}"}}}}"#,
+                iso8601(day * DAY_MS)
+            )
+        })
+        .collect();
+    for _ in 0..4 {
+        rig.http
+            .on("cryptocurrency/historical?id=1027&", &body_of(&points));
+    }
+    let requests = ["TOTAL", "ETH.D"].map(|id| QuoteRequest::plain(DataSource::CryptoCap, id));
+    let quotes = venue(&rig)
+        .quotes()
+        .unwrap()
+        .fetch_quotes(Market::Spot, &requests)
+        .expect("quotes")
+        .outcome
+        .quotes;
+    assert_eq!(quotes["ETH.D"].previous_day_price, Some(20.0));
+}
+
+#[test]
+fn a_kept_listing_with_no_leaders_does_not_hide_the_historys_figure() {
+    let rig = Rig::new();
+    let from = NOW - 2 * DAY_MS;
+    serve(&rig, Interval::Minutes5, from, NOW);
+    serve_coins(&rig, 10e9);
+    let venue = venue(&rig);
+    // Kept by a build from before OTHERS, and newer than every reading of the history.
+    let cache: &dyn CacheStore = &*rig.cache;
+    cache.put(
+        composition::NAMESPACE,
+        composition::KEY,
+        &Composition {
+            time_ms: NOW + 1,
+            counted_cap: 1e12,
+            bitcoin_cap: 6e11,
+            ether_cap: 1e11,
+            tether_cap: None,
+            leader_ids: [0; 10],
+            leaders_cap: None,
+        },
+    );
+    let quotes = venue
+        .quotes()
+        .unwrap()
+        .fetch_quotes(
+            Market::Spot,
+            &[QuoteRequest::plain(DataSource::CryptoCap, "OTHERS.D")],
+        )
+        .expect("quotes")
+        .outcome
+        .quotes;
+    assert!(quotes.contains_key("OTHERS.D"), "{quotes:?}");
+}
+
+#[test]
+fn a_new_hourly_window_keeps_the_hours_of_the_one_before() {
+    let rig = Rig::new();
+    let window = Interval::Hour1.window_ms();
+    let now = (NOW / window + 1) * window + 600_000;
+    rig.clock.advance(Duration::from_millis((now - NOW) as u64));
+    let from = now - 20 * 300_000;
+    serve(&rig, Interval::Minutes5, from, now);
+    // The new window has no point yet; the one before it has one from just before it ended.
+    let [before, new] = Interval::Hour1.windows(now - window, now)[..] else {
+        panic!("two windows");
+    };
+    let point = format!(
+        r#"{{"quote":{{"marketCap":1e10,"timestamp":"{}"}}}}"#,
+        iso8601(new.start_ms - HOUR_MS)
+    );
+    let (hours, empty) = (body_of(&[point]), body_of(&[]));
+    for _ in 0..40 {
+        rig.http
+            .on(&format!("timeStart={}&", before.query_seconds().0), &hours);
+    }
+    for _ in 0..40 {
+        rig.http
+            .on(&format!("timeStart={}&", new.query_seconds().0), &empty);
+    }
+    let candles = fetch(&rig, "OTHERS.D", "5m", 3).expect("candles");
+    assert!(!candles.is_empty());
+}
+
 // ---- what a response says -------------------------------------------------------------------
 
 /// Two readings as the website answers them (2026-11-21), trimmed to the fields that are read.
