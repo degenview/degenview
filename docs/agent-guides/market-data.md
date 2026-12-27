@@ -1383,11 +1383,15 @@ Older Binance history is in its public files (`binance::open_interest_files`:
 `data.binance.vision/data/futures/um/daily/metrics`, a zip and its checksum a day, BTCUSDT from
 September 2020, rows unsorted and some repeated). A file takes some 0.4 s, so:
 
+- Only candles of an hour or longer use them: a day is kept as one row per hour (the range of its
+  readings), about 4 MB for all of BTCUSDT instead of 60 MB. Charts under an hour, and lengths
+  made from such candles (45m, 90m), end where the API does.
+
 - Only a page of the past (`Span::Between`) reads them, 128 days and from a candle's opening, and
   the chart asks again. A chart's opening, a watchlist or an alert reads them only where the
   forming candle is longer than the API keeps (3M, 1Y).
-- A day is read once. Its rows are in the candle archive (`<SYMBOL>_OI#files`), and that it was
-  read, with how many rows, in `#days`; a day without a file is remembered once it is too old to
+- A day is read once. Its hours are in the candle archive (`<SYMBOL>_OI#files`), and that it was
+  read, with how many rows the file had, in `#days`; a day without a file is remembered once it is too old to
   still be published. Sixteen such days in a row are the start of the contract.
 - A file that cannot be read fails the answer, so the history has no hole; days read stay read.
 
