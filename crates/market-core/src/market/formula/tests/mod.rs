@@ -1,5 +1,7 @@
 use super::*;
 use crate::market::bucket::Grid;
+use crate::market::metatrader::{Kind, TerminalMarket, publish_markets};
+use crate::market::venue;
 use crate::{DataSource, Kline, Timeframe};
 
 const US: DataSource = DataSource::Alpaca;
@@ -10,6 +12,39 @@ fn formula(text: &str) -> Formula {
 
 fn canonical(text: &str) -> String {
     formula(text).canonical()
+}
+
+/// Publishes the symbols of a terminal. A list replaces the one before and is the process's, so
+/// every test here publishes this one.
+pub(super) fn publish_terminal() {
+    let market = |kind, base: &str| TerminalMarket {
+        kind,
+        base: base.to_owned(),
+        currency: "USD".to_owned(),
+        ..TerminalMarket::default()
+    };
+    publish_markets(
+        [
+            ("EURUSD.hours", Kind::Forex, "EUR"),
+            ("GBPUSD.hours", Kind::Forex, "GBP"),
+            ("XAUUSD.hours", Kind::Commodity, "XAU"),
+            // Some brokers file their metals with the currencies.
+            ("XAGUSD.hours", Kind::Forex, "XAG"),
+            ("US500.hours", Kind::Index, ""),
+            ("AAPL.hours", Kind::Stock, ""),
+            ("BTCUSD.hours", Kind::Crypto, "BTC"),
+            ("BRENT", Kind::Commodity, ""),
+            ("BRENT-FEB27", Kind::Future, ""),
+            ("BRENT-MAR27", Kind::Future, ""),
+            ("BRENT-27", Kind::Future, ""),
+            ("WTI-27-FEB.r", Kind::Future, ""),
+            ("BTC/USD", Kind::Crypto, "BTC"),
+            // Told apart by case alone.
+            ("WTI-MAR27", Kind::Future, ""),
+            ("wti-mar27", Kind::Future, ""),
+        ]
+        .map(|(name, kind, base)| (name.to_owned(), market(kind, base))),
+    );
 }
 
 /// The candles of `formula` from those of its legs.
@@ -427,11 +462,127 @@ fn a_providers_hyphenated_symbol_is_one_leg() {
     assert_eq!(legs("YAHOO:AAPL - MSFT"), ["AAPL", "MSFT"]);
 }
 
+/// A broker's own names hold hyphens and slashes, and the terminal's list tells them.
+#[test]
+fn a_brokers_symbols_with_operators_in_them_are_legs() {
+    publish_terminal();
+    let spread = "'MT5:BRENT-FEB27'-'MT5:BRENT-MAR27'";
+    for text in [
+        "MT5:BRENT-FEB27 - MT5:BRENT-MAR27",
+        "(MT5:BRENT-FEB27) - (MT5:BRENT-MAR27)",
+        "MT5:BRENT-FEB27-MT5:BRENT-MAR27",
+        "mt5: BRENT-FEB27 -MT5:BRENT-MAR27",
+        // In the broker's spelling, whatever case it is typed in.
+        "mt5:brent-feb27 - mt5:Brent-Mar27",
+        spread,
+    ] {
+        assert_eq!(legs_of(text), ["BRENT-FEB27", "BRENT-MAR27"], "{text}");
+        assert_eq!(
+            venue::resolve(text, US),
+            Some((DataSource::Formula, spread.to_owned())),
+            "{text}"
+        );
+    }
+    assert_eq!(formula(spread).value(&[71.5, 70.0]), 1.5);
+    assert_eq!(formula(spread).title(), "'BRENT-FEB27'-'BRENT-MAR27'");
+    for (text, legs) in [
+        (
+            "MT5:BRENT-FEB27 / MT5:BRENT-MAR27",
+            &["BRENT-FEB27", "BRENT-MAR27"][..],
+        ),
+        ("MT5:BRENT-FEB27-1", &["BRENT-FEB27"]),
+        ("2*(MT5:BRENT-FEB27-MT5:BRENT)", &["BRENT-FEB27", "BRENT"]),
+        ("MT5:BTC/USD/BTCUSDT", &["BTC/USD", "BTCUSDT"]),
+        ("MT5:WTI-27-FEB.r*2", &["WTI-27-FEB.r"]),
+        ("MT5:wti-mar27*2", &["wti-mar27"]),
+        // Two names it may be: neither is guessed.
+        ("MT5:Wti-Mar27*2", &["Wti", "MAR27USDT"]),
+    ] {
+        assert_eq!(legs_of(text), legs, "{text}");
+    }
+    for name in ["MT5:BRENT-FEB27", "MT5:WTI-27-FEB.r", "MT5:BTC/USD"] {
+        assert_eq!(detect(name, US), None, "{name}");
+    }
+}
+
+/// What a terminal lists changes neither text already filed nor arithmetic on its symbols.
+#[test]
+fn a_terminals_list_changes_no_formula_that_reads_without_it() {
+    publish_terminal();
+    for filed in [
+        // `BRENT-27` is listed too, and only quotes name it.
+        "MT5:BRENT-27",
+        "MT5:BRENT-27/BINANCE:BTCUSDT",
+        "MT5:BRENT-BINANCE:FEB27USDT",
+        "MT5:BRENT-(MT5:BRENT+1)",
+        "MT5:EURUSD.hours-MT5:GBPUSD.hours",
+        // Gone from the list since it was filed.
+        "'MT5:BRENT-FEB26'-'MT5:BRENT-MAR26'",
+    ] {
+        assert_eq!(canonical(filed), filed);
+    }
+    assert_eq!(legs_of("MT5:BRENT-27"), ["BRENT"]);
+    assert_eq!(legs_of("MT5:BRENT-BTCUSDT"), ["BRENT", "BTCUSDT"]);
+    assert_eq!(legs_of("MT5:BRENT -FEB27*2"), ["BRENT", "FEB27USDT"]);
+}
+
+/// As on TradingView, quotes make a symbol of whatever stands between them.
+#[test]
+fn a_quoted_symbol_is_one_leg_whatever_it_holds() {
+    for (text, filed) in [
+        (
+            "'MT5:BRENT-27' - 'MT5:BRENT-28'",
+            "'MT5:BRENT-27'-'MT5:BRENT-28'",
+        ),
+        ("'MT5:EURUSD+'+1", "'MT5:EURUSD+'+1"),
+        (
+            "2*' mt5: Volatility 75 Index '",
+            "2*'MT5:Volatility 75 Index'",
+        ),
+        // Dropped where the venue's naming reads the symbol whole.
+        (
+            "'COINBASE:BTC-USD'-'KRAKEN:BTC/USD'",
+            "COINBASE:BTC-USD-KRAKEN:BTC/USD",
+        ),
+        ("'BTCUSDT'/'NASDAQ:AAPL'", "BINANCE:BTCUSDT/ALPACA:AAPL"),
+        // A hyphen before a word that is no market is no part of a name here.
+        ("'MT5:EURUSD+' - BTC", "'MT5:EURUSD+'-BINANCE:BTCUSDT"),
+        ("'COINGECKO:a+b'-100", "'COINGECKO:a+b'-100"),
+    ] {
+        assert_eq!(canonical(text), filed, "{text}");
+        assert_eq!(canonical(filed), filed, "{text}");
+        assert!(matches!(detect(text, US), Some(Ok(_))), "{text}");
+    }
+    // Why it cannot be read is said, not searched for.
+    for (text, error) in [
+        ("2*'MT5:BRENT-27", FormulaError::Syntax { at: 15 }),
+        ("'MT5:BRENT-27' - 'MT5:BR", FormulaError::Syntax { at: 24 }),
+        ("'MT5:'*2", FormulaError::Syntax { at: 0 }),
+        ("2*'TIINGO:+'", FormulaError::Syntax { at: 2 }),
+        // Either would cut the line of a watchlist written as text.
+        ("'MT5:A|B'*2", FormulaError::Syntax { at: 0 }),
+        ("'MT5:A,B'*2", FormulaError::Syntax { at: 0 }),
+        ("'FORMULA:BTC'*2", FormulaError::Nested),
+        (
+            "'HKEX:7-0'*2",
+            FormulaError::UnknownVenue("HKEX".to_owned()),
+        ),
+    ] {
+        assert_eq!(detect(text, US), Some(Err(error)), "{text}");
+    }
+    for empty in ["''*2", "' '*2"] {
+        assert!(parse(empty, US).is_err(), "{empty}");
+    }
+    for name in ["'MT5:BRENT-27'", "'MT5:BRENT-27", "rock 'n' roll-x"] {
+        assert_eq!(detect(name, US), None, "{name}");
+    }
+}
+
 /// Any formula reads back from the text it is filed under, whatever the shapes of its symbols
 /// and the order of its arithmetic; and no text panics the reader.
 #[test]
 fn random_formulas_read_back_and_random_text_never_panics() {
-    const LEGS: [&str; 24] = [
+    const LEGS: [&str; 28] = [
         "BINANCE:BTCUSDT",
         "BINANCE:ETHUSDT.P",
         "COINBASE:BTC-USD",
@@ -456,6 +607,10 @@ fn random_formulas_read_back_and_random_text_never_panics() {
         "CRYPTOCAP:TOTAL2",
         "BIQUOTE:EURUSD",
         "BITSTAMP:BTCUSD",
+        "MT5:EURUSD.r",
+        "'MT5:BRENT-27'",
+        "'MT5:EURUSD+'",
+        "'MT5:Volatility 75 Index'",
     ];
     let mut seed = 0x2545_f491_4f6c_dd1d_u64;
     let mut next = move |below: usize| {
@@ -500,9 +655,9 @@ fn random_formulas_read_back_and_random_text_never_panics() {
         assert!(!formula.title().is_empty());
     }
     assert!(read > 2_000, "{read}");
-    const PIECES: [&str; 20] = [
+    const PIECES: [&str; 21] = [
         "(", ")", "+", "-", "*", "/", "^", ":", " ", ".", "BTC", "USDT", "BINANCE", "FORMULA:",
-        "1", "=", "é", "漢", "_", "!",
+        "1", "=", "é", "漢", "_", "!", "'",
     ];
     for _ in 0..20_000 {
         let text: String = (0..next(24)).map(|_| PIECES[next(PIECES.len())]).collect();

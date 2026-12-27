@@ -44,6 +44,17 @@ alerts, Pine and the MCP tools take it with no case of their own.
   venues; only KuCoin's `A-BTC` is not read). Where a venue lists both, the pair wins:
   `COINBASE:SUSD` is Sonic in dollars. The watchlist importer and the MCP market arguments still
   ask for the venue's own spelling.
+- A symbol in single quotes, venue included, is taken whole, as on TradingView:
+  `'MT5:EURUSD+'*2`, `'MT5:BRENT-27'-'MT5:BRENT-28'`. Canonical text and title quote a leg only
+  where the venue's naming would not read it whole (`parse::reads_whole`). A name with a `'`, `|` or
+  `,` in it cannot be written. One quoted symbol alone is that market (`venue::parse`).
+- A MetaTrader broker's names follow no rule. Written without quotes, a `-` or `/` belongs to one
+  only where the terminal's list, read once and then kept, has the longer name
+  (`MT5:BRENT-FEB27 - MT5:BRENT-MAR27`), in any case if only one name fits. A name never ends at a
+  number after an operator: `MT5:BRENT-27` subtracts 27 even where `BRENT-27` is listed. A name
+  found in the list is filed in quotes and in the broker's spelling, so a saved formula does not
+  depend on it.
+  In quotes, and for a name without an operator, the case is the broker's.
 - `detect` tells a formula from a name: `BTC/USDT`, its perpetual `BTC/USDT.P`, `BRK/B`, `coca-cola` and two assets' names
   (`SOL/BNB`, `OANDA:XAU/XAG`) stay what they were. Every place that reads symbols as text goes through it before the `PREFIX:` split:
   `venue::resolve` (Pine's `request.security`, script alerts), the watchlist import and the picker.
