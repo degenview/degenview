@@ -3,14 +3,14 @@
     "kind": "fixed",
     "rank": 6,
     "text": {
-      "en": "dxFeed futures use their contract size: paper trading and Pine strategies count profit per point correctly (2 dollars for MNQ, 10 for MGC) and trade whole contracts.",
-      "de": "dxFeed-Futures nutzen ihre Kontraktgröße: Paper-Trading und Pine-Strategien berechnen den Gewinn je Punkt richtig (2 Dollar bei MNQ, 10 bei MGC) und handeln ganze Kontrakte.",
-      "es": "Los futuros de dxFeed usan el tamaño de su contrato: el trading simulado y las estrategias Pine calculan bien el beneficio por punto (2 dólares en MNQ, 10 en MGC) y operan contratos enteros.",
-      "hi": "dxFeed फ्यूचर्स अब अपना कॉन्ट्रैक्ट साइज़ इस्तेमाल करते हैं: पेपर ट्रेडिंग और Pine स्ट्रैटेजी प्रति पॉइंट मुनाफ़ा सही गिनती हैं (MNQ पर 2 डॉलर, MGC पर 10) और पूरे कॉन्ट्रैक्ट में ट्रेड करती हैं।",
-      "pl": "Kontrakty futures z dxFeed używają swojej wielkości kontraktu: handel na papierze i strategie Pine poprawnie liczą zysk za punkt (2 dolary dla MNQ, 10 dla MGC) i handlują całymi kontraktami.",
-      "ru": "Фьючерсы dxFeed используют размер контракта: бумажная торговля и стратегии Pine верно считают прибыль за пункт (2 доллара для MNQ, 10 для MGC) и торгуют целыми контрактами.",
-      "zh": "dxFeed 期货使用正确的合约规模：模拟交易和 Pine 策略正确计算每点盈亏（MNQ 为 2 美元，MGC 为 10 美元），并按整数合约交易。",
-      "zh-Hant": "dxFeed 期貨使用正確的合約規模：模擬交易和 Pine 策略正確計算每點盈虧（MNQ 為 2 美元，MGC 為 10 美元），並按整數合約交易。"
+      "en": "dxFeed futures use their contract size: paper trading and Pine strategies count profit per point correctly (2 dollars for MNQ, 10 for MGC) and trade whole contracts. An open paper position or order on a dxFeed future from before is removed, with no profit or loss booked.",
+      "de": "dxFeed-Futures nutzen ihre Kontraktgröße: Paper-Trading und Pine-Strategien berechnen den Gewinn je Punkt richtig (2 Dollar bei MNQ, 10 bei MGC) und handeln ganze Kontrakte. Eine zuvor offene Paper-Position oder Order auf einen dxFeed-Future wird entfernt, ohne Gewinn oder Verlust zu buchen.",
+      "es": "Los futuros de dxFeed usan el tamaño de su contrato: el trading simulado y las estrategias Pine calculan bien el beneficio por punto (2 dólares en MNQ, 10 en MGC) y operan contratos enteros. Una posición u orden simulada abierta antes sobre un futuro de dxFeed se elimina, sin registrar ganancias ni pérdidas.",
+      "hi": "dxFeed फ्यूचर्स अब अपना कॉन्ट्रैक्ट साइज़ इस्तेमाल करते हैं: पेपर ट्रेडिंग और Pine स्ट्रैटेजी प्रति पॉइंट मुनाफ़ा सही गिनती हैं (MNQ पर 2 डॉलर, MGC पर 10) और पूरे कॉन्ट्रैक्ट में ट्रेड करती हैं। पहले से खुली किसी dxFeed फ्यूचर की पेपर पोज़िशन या ऑर्डर हटा दिया जाता है, और कोई मुनाफ़ा या घाटा दर्ज नहीं होता।",
+      "pl": "Kontrakty futures z dxFeed używają swojej wielkości kontraktu: handel na papierze i strategie Pine poprawnie liczą zysk za punkt (2 dolary dla MNQ, 10 dla MGC) i handlują całymi kontraktami. Otwarta wcześniej pozycja lub zlecenie na papierze na kontrakcie futures z dxFeed zostaje usunięte, bez księgowania zysku ani straty.",
+      "ru": "Фьючерсы dxFeed используют размер контракта: бумажная торговля и стратегии Pine верно считают прибыль за пункт (2 доллара для MNQ, 10 для MGC) и торгуют целыми контрактами. Ранее открытая бумажная позиция или заявка по фьючерсу dxFeed удаляется без учёта прибыли или убытка.",
+      "zh": "dxFeed 期货使用正确的合约规模：模拟交易和 Pine 策略正确计算每点盈亏（MNQ 为 2 美元，MGC 为 10 美元），并按整数合约交易。更新前在 dxFeed 期货上未平仓的模拟持仓或订单会被移除，不记盈亏。",
+      "zh-Hant": "dxFeed 期貨使用正確的合約規模：模擬交易和 Pine 策略正確計算每點盈虧（MNQ 為 2 美元，MGC 為 10 美元），並按整數合約交易。更新前在 dxFeed 期貨上未平倉的模擬部位或委託單會被移除，不記盈虧。"
     }
   }
 ]
