@@ -45,6 +45,17 @@ the demo takes all at once. A KEEPALIVE goes every 20 s (the server closes a sil
 - **Not set up**: an account without its address or a token saved for that address's host
   (`Settings::token_host`) is `MissingKey`, not "off".
 
+## Price steps
+
+dxLink states no tick: `Profile` has no field for it, and only the demo's instrument list is read,
+which holds `/ES` alone of the futures. The ticks of the usual CME, CBOT, COMEX, NYMEX and CFE
+products are written in `degenview_market_core::market::dxfeed_futures`, matched by product and
+exchange, so every expiry has its own (`DataSource::min_tick`, `quoted_decimals`, Pine's
+`syminfo.mintick`, paper orders). An index is written to two places. A product not listed there
+reads as before: decimals by the price's size, the tick inferred from the bars. Add it to the table.
+
+Not done: a future's point value is 1 (`DataSource::point_value`), as before.
+
 ## Ids
 
 As dxFeed writes them: `AAPL`, `SPX`, `BTC/USD:CXDXF`, `/ES:XCME` (a leading slash is a future).

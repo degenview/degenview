@@ -295,8 +295,7 @@ impl PaperInstrument {
             DataSource::Polymarket => 0.001,
             DataSource::Kalshi => 0.01,
             _ => source
-                .contract(&symbol)
-                .map(|contract| contract.tick)
+                .min_tick(&symbol)
                 .or_else(|| {
                     source
                         .quoted_decimals(&symbol)

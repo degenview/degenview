@@ -3,6 +3,7 @@ use crate::market::contract::{self, Contract, ContractKind};
 use crate::market::crypto_cap::{self, CryptoCap, Unit};
 use crate::market::custom;
 use crate::market::deriv::{self, SyntheticIndex};
+use crate::market::dxfeed_futures;
 use crate::market::grammar;
 use crate::market::grammar::biquote;
 use crate::market::grammar::dxfeed;
@@ -372,6 +373,15 @@ impl DataSource {
         }
         if let Some(contract) = self.contract(symbol) {
             return Some(contract.decimals);
+        }
+        if self == Self::DxFeed {
+            if let Some(future) = dxfeed_futures::find(symbol) {
+                return Some(future.decimals);
+            }
+            // An index's level, as every source's: its statistics (`$TICK`) are counts.
+            if dxfeed::class(symbol) == dxfeed::Class::Index && !symbol.starts_with('$') {
+                return Some(index::DECIMALS);
+            }
         }
         if self.option(symbol).is_some() {
             return Some(option::DECIMALS);
@@ -773,6 +783,7 @@ impl DataSource {
         match self {
             Self::Custom => custom::find(symbol).and_then(|market| market.min_tick),
             Self::MetaTrader => metatrader::find(symbol).and_then(|market| market.tick_size),
+            Self::DxFeed => dxfeed_futures::find(symbol).map(|future| future.tick),
             _ => self.contract(symbol).map(|contract| contract.tick),
         }
     }
@@ -1638,6 +1649,17 @@ mod tests {
         }
         assert_eq!(DataSource::Yahoo.min_tick("USDJPY=X"), Some(0.001));
         assert_eq!(DataSource::Yahoo.min_tick("AAPL"), None);
+    }
+
+    #[test]
+    fn a_dxfeed_future_says_its_tick_and_an_index_its_places() {
+        let feed = DataSource::DxFeed;
+        assert_eq!(feed.min_tick("/MNQH27:XCME"), Some(0.25));
+        assert_eq!(feed.quoted_decimals("/MNQH27:XCME"), Some(2));
+        assert_eq!(feed.price_step("/MGCG27:XCEC", 3_651.9), Some(0.1));
+        assert_eq!(feed.quoted_decimals("SPX"), Some(2));
+        assert_eq!(feed.quoted_decimals("$TICK"), None);
+        assert_eq!(feed.quoted_decimals("AAPL"), None);
     }
 
     #[test]
