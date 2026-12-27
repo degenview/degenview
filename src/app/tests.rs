@@ -1,6 +1,7 @@
 use super::session::PersistedSession;
-use super::window::set_window_title;
+use super::window::{focused_viewports, set_window_title, settings_viewport_id};
 use super::*;
+use crate::host::tab::window::{CloseTarget, TabWindowHost};
 use crate::workspace::PersistedChart;
 use crate::workspace::PersistedWorkspace;
 use degenview_chart_core::grid::{self, ChartColumn};
@@ -32,6 +33,33 @@ fn a_window_is_titled_only_when_its_title_changes() {
     assert_eq!(title_commands(&ctx, "BTCUSDT"), 0);
     assert_eq!(title_commands(&ctx, "ETHUSDT"), 1);
     assert_eq!(title_commands(&ctx, "ETHUSDT"), 0);
+}
+
+#[test]
+fn close_tab_reaches_settings_while_settings_has_the_keyboard() {
+    let tabs = TabWindowHost::restore([1], Placement::default());
+    let window = TabWindowHost::viewport_id(tabs.focused_window().unwrap());
+    let target_with = |focused: egui::ViewportId| {
+        let mut input = egui::RawInput::default();
+        for viewport in [window, settings_viewport_id()] {
+            let info = egui::ViewportInfo {
+                focused: Some(viewport == focused),
+                ..Default::default()
+            };
+            input.viewports.insert(viewport, info);
+        }
+        let mut target = None;
+        let mut output = egui::Context::default().run_ui(input, |ui| {
+            target = tabs.close_target(focused_viewports(ui.ctx()));
+        });
+        output.textures_delta.clear();
+        target
+    };
+    assert_eq!(
+        target_with(settings_viewport_id()),
+        Some(CloseTarget::Window(settings_viewport_id()))
+    );
+    assert_eq!(target_with(window), Some(CloseTarget::Tab(1)));
 }
 
 #[test]

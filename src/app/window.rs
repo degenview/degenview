@@ -63,6 +63,20 @@ pub(super) fn keep_live(ctx: &egui::Context) {
     ctx.request_repaint_after(LIVE_FRAME_EVERY);
 }
 
+/// The windows that have the keyboard: one, or none while another program has it. Each window's
+/// answer is as of its own last frame, and a window that gains or loses the focus draws one.
+pub(super) fn focused_viewports(ctx: &egui::Context) -> Vec<egui::ViewportId> {
+    ctx.input(|input| {
+        input
+            .raw
+            .viewports
+            .iter()
+            .filter(|(_, info)| info.focused == Some(true))
+            .map(|(id, _)| *id)
+            .collect()
+    })
+}
+
 /// Titles the window, but only when the title changed. Every viewport command asks egui for
 /// another frame, so sending the same title each frame kept the app repainting at the display's
 /// rate for as long as a window was open.

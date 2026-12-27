@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "On macOS, ⌘W in Settings, Alerts and the other windows without tabs now closes that window instead of the chart tab behind it.",
+      "de": "Unter macOS schließt ⌘W in den Einstellungen, den Alarmen und den anderen Fenstern ohne Tabs jetzt dieses Fenster statt des Chart-Tabs dahinter.",
+      "es": "En macOS, ⌘W en Ajustes, Alertas y las demás ventanas sin pestañas ahora cierra esa ventana en lugar de la pestaña del gráfico que hay detrás.",
+      "hi": "macOS पर सेटिंग, अलर्ट और बिना टैब वाली दूसरी विंडो में ⌘W अब पीछे वाले चार्ट टैब के बजाय उसी विंडो को बंद करता है।",
+      "pl": "W systemie macOS skrót ⌘W w Ustawieniach, Alarmach i innych oknach bez kart zamyka teraz to okno, a nie kartę wykresu za nim.",
+      "ru": "В macOS сочетание ⌘W в «Настройках», «Оповещениях» и других окнах без вкладок теперь закрывает само это окно, а не вкладку графика за ним.",
+      "zh": "在 macOS 上，在“设置”“提醒”等没有标签页的窗口中按 ⌘W，现在会关闭该窗口，而不是其后面的图表标签页。",
+      "zh-Hant": "在 macOS 上，於「設定」「提醒」等沒有分頁的視窗中按 ⌘W，現在會關閉該視窗，而不是其後方的圖表分頁。"
+    }
+  }
+]
