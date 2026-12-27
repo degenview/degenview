@@ -13,6 +13,7 @@ mod engine;
 #[cfg(test)]
 mod live_tests;
 mod login;
+mod owner;
 pub(in crate::service) mod provider;
 pub(in crate::service) mod quote_stream;
 
@@ -21,6 +22,7 @@ use degenview_market_core::lock::lock;
 pub use engine::Config;
 #[cfg(test)]
 pub use engine::SIDEBAR_LEASE_MS;
+pub use owner::QuoteOwner;
 pub use provider::QuoteProvider;
 #[cfg(test)]
 pub use provider::Supply;
@@ -105,8 +107,8 @@ impl WatchlistQuoteCoordinator {
         }
     }
 
-    /// What `owner` (a window's sidebar) needs now. A hidden sidebar keeps its place
-    /// but asks for nothing until it is visible again.
+    /// What `owner` (a window's sidebar; see [`QuoteOwner`]) needs now. A hidden sidebar keeps its
+    /// place but asks for nothing until it is visible again.
     pub fn set_demand(&self, owner: u64, instruments: Vec<InstrumentId>, visible: bool) {
         lock(&self.inner.engine).update(owner, instruments, visible, now_ms());
     }
