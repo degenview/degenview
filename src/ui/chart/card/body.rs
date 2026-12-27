@@ -274,8 +274,8 @@ impl ChartCard {
         // A press on a marked script's point is taken before anything else on the plot.
         if let Some(view) = &view {
             let format = self.price_format();
-            let calendar = self.bar_calendar(data.chart_type, (data.symbol, data.source));
-            let projection = view.projection(plot, bars, data.candles, format, calendar, ui.ctx());
+            let clocks = self.clocks(data.chart_type, (data.symbol, data.source));
+            let projection = view.projection(plot, bars, data.candles, format, clocks, ui.ctx());
             let allowed = !picking
                 && !replay.selecting
                 && !held
@@ -327,7 +327,7 @@ impl ChartCard {
                     bars,
                     data.candles,
                     self.price_format(),
-                    self.bar_calendar(data.chart_type, (data.symbol, data.source)),
+                    self.clocks(data.chart_type, (data.symbol, data.source)),
                     ui.ctx(),
                 ),
                 plot,
@@ -570,7 +570,7 @@ impl ChartCard {
                 .map(|pane| pane.id)
         });
         let target = self.layer.engaged_pane().unwrap_or(under);
-        let calendar = self.bar_calendar(data.chart_type, (data.symbol, data.source));
+        let clocks = self.clocks(data.chart_type, (data.symbol, data.source));
         match target {
             None if layout.main_visible => {
                 let projection = view.projection(
@@ -578,7 +578,7 @@ impl ChartCard {
                     data.bars,
                     data.candles,
                     self.price_format(),
-                    calendar,
+                    clocks,
                     ui.ctx(),
                 );
                 self.layer.update(ui, response, &projection, drawing);
@@ -596,7 +596,7 @@ impl ChartCard {
                     pane.format,
                     data.bars,
                     data.candles,
-                    calendar,
+                    clocks,
                     ui.ctx(),
                 );
                 let step = drawing.price_step.replace(pane.step());
@@ -810,8 +810,8 @@ impl ChartCard {
             });
         }
         let format = self.price_format();
-        let calendar = self.bar_calendar(chart_type, (symbol, source));
-        let projection = view.projection(plot, bars, candles, format, calendar, ui.ctx());
+        let clocks = self.clocks(chart_type, (symbol, source));
+        let projection = view.projection(plot, bars, candles, format, clocks, ui.ctx());
         // Putting a half-placed shape down is done on the plot it was begun on.
         let panes = scripts::pane_inputs(
             pane_rects,
@@ -834,7 +834,7 @@ impl ChartCard {
                     pane.format,
                     bars,
                     candles,
-                    calendar,
+                    clocks,
                     ui.ctx(),
                 )
             });

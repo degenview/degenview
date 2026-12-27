@@ -47,6 +47,7 @@ pub(super) fn projection<'a>(data: &'a [Kline], scale: &'a PriceScale) -> Projec
         scale,
         times: TimeIndex::new(data, None),
         market: data,
+        market_clock: None,
         start: 0,
         slot_width: 100.0,
         widths: None,
@@ -179,6 +180,21 @@ fn a_vertical_line_spans_the_plot_at_its_time() {
         [Tag::Time { x, time_ms, .. }] if x == 250.0 && time_ms == 120_000
     ));
     assert!(matches!(screen.text, Some(TextPlace::Column { x, .. }) if x == 250.0));
+}
+
+#[test]
+fn a_time_tag_names_the_bar_its_line_stands_on() {
+    // Set on a shorter timeframe, 40 seconds into the bar.
+    let mut inside = at(2, 100.0);
+    inside.time_ms += 40_000;
+    for tool in [Tool::VerticalLine, Tool::Crossline] {
+        let screen = built(tool, &[inside]);
+        let tag = screen.tags.iter().find_map(|tag| match tag {
+            Tag::Time { x, time_ms, .. } => Some((*x, *time_ms)),
+            Tag::Price { .. } => None,
+        });
+        assert_eq!(tag, Some((250.0, 120_000)));
+    }
 }
 
 #[test]
@@ -800,6 +816,46 @@ fn dragging_a_channel_end_keeps_the_price_distance_between_its_edges() {
         &proj,
     );
     assert!((channel_width(&whole, &proj) - width).abs() < 0.1);
+}
+
+/// A channel set on a shorter timeframe with both ends inside one bar here, where its first edge is
+/// drawn upright: the distance between the edges is kept all the same.
+#[test]
+fn a_channel_inside_one_bar_keeps_its_width_too() {
+    let data = bars(&[100.0; 10]);
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    let inside = |time_ms: i64, price: f64| Anchor { time_ms, price };
+    let channel = Drawing::build(
+        Tool::ParallelChannel,
+        1,
+        &[
+            inside(125_000, 100.0),
+            inside(170_000, 110.0),
+            inside(140_000, 95.0),
+        ],
+        Tool::ParallelChannel.default_style(),
+    )
+    .unwrap();
+    let width = |channel: &Drawing| {
+        let points: Vec<Pos2> = channel
+            .anchors()
+            .iter()
+            .map(|anchor| proj.exact_point(*anchor))
+            .collect();
+        crate::ui::drawing::geometry::line::channel_offset(points[0], points[1], points[2]).y
+    };
+    let press = pos2(250.0, 100.0);
+    // An end dragged up on its bar, then to another bar.
+    for now in [pos2(250.0, 60.0), pos2(550.0, 60.0)] {
+        let moved = edit_with(&channel, edit::Part::Anchor(1), press, now, &proj);
+        assert!((width(&moved) - width(&channel)).abs() < 0.1, "{now:?}");
+    }
+    // The width's handle, 30 px up.
+    let press = pos2(250.0, 250.0);
+    let now = pos2(250.0, 220.0);
+    let moved = edit_with(&channel, edit::Part::Anchor(2), press, now, &proj);
+    assert!((width(&channel) - width(&moved) - 30.0).abs() < 0.1);
 }
 
 #[test]

@@ -59,7 +59,7 @@ use crate::ui::chart::card::PriceScale;
 use crate::ui::chart::{price_text, time_tag};
 use crate::ui::kit::click;
 use crate::ui::theme;
-use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::bucket::{Calendar, Grid};
 use degenview_market_core::{Kline, Timeframe};
 use edit::{BoxHandle, Part};
 use eframe::egui::{self, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
@@ -450,6 +450,8 @@ pub(in crate::ui) struct Projection<'a> {
     /// chart type, whose bars may never have traded. What says whether the price reached a level
     /// (a position, a forecast) reads these.
     pub market: &'a [Kline],
+    /// The clock `market` follows, which the bars of a price-based chart do not.
+    pub market_clock: Option<Calendar>,
     /// Global index of the first shown candle.
     pub start: usize,
     pub slot_width: f32,
@@ -509,6 +511,13 @@ impl SeriesKey {
 }
 
 impl Projection<'_> {
+    /// The open of the market's candle that holds `time_ms`: on a price-based chart the bars drawn
+    /// are others, and one of them may have opened days before.
+    fn market_open(&self, time_ms: i64) -> i64 {
+        TimeIndex::new(self.market, self.market_clock).open_of(time_ms)
+    }
+
+    /// The middle of the bar that holds `time_ms`.
     pub(in crate::ui) fn x(&self, time_ms: i64) -> f32 {
         self.x_at_index(self.times.index_of(time_ms))
     }
@@ -539,6 +548,15 @@ impl Projection<'_> {
 
     pub(in crate::ui) fn point(&self, anchor: Anchor) -> Pos2 {
         Pos2::new(self.x(anchor.time_ms), self.scale.y(anchor.price))
+    }
+
+    /// The inverse of [`Self::anchor`]: where an anchor that belongs to no bar is
+    /// (`Geometry::stands_on_bars`), between two bars too.
+    pub(in crate::ui) fn exact_point(&self, anchor: Anchor) -> Pos2 {
+        Pos2::new(
+            self.x_at_index(self.times.place_of(anchor.time_ms)),
+            self.scale.y(anchor.price),
+        )
     }
 
     pub(in crate::ui) fn anchor(&self, point: Pos2) -> Anchor {
@@ -2044,7 +2062,8 @@ impl DrawingLayer {
             let Some(content) = frame.pending_content.clone() else {
                 return;
             };
-            let Some(first) = anchors.first().map(|anchor| proj.point(*anchor)) else {
+            // A dropped or pasted one is put in the plot's middle, not on a bar.
+            let Some(first) = anchors.first().map(|anchor| proj.exact_point(*anchor)) else {
                 return;
             };
             // Where its top-left corner goes, and (for a picture) the size the plot allows it.

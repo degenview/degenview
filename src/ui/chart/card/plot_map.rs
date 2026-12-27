@@ -18,10 +18,15 @@ pub struct PlotMap {
 
 impl PlotMap {
     /// Where `anchor` lies, as fractions of the plot's width and height. Outside 0 to 1 when it
-    /// is off the plot.
-    pub fn fraction(&self, anchor: Anchor) -> [f32; 2] {
+    /// is off the plot. `on_bar` says whether it is a point on a bar.
+    pub fn fraction(&self, anchor: Anchor, on_bar: bool) -> [f32; 2] {
         let plot = self.view.plot;
-        let index = TimeIndex::new(&self.bars, self.calendar).index_of(anchor.time_ms);
+        let times = TimeIndex::new(&self.bars, self.calendar);
+        let index = if on_bar {
+            times.index_of(anchor.time_ms)
+        } else {
+            times.place_of(anchor.time_ms)
+        };
         let slots = (index - self.view.start as f64) as f32 + 0.5 + self.view.lead;
         let y = self.view.scale().y(anchor.price);
         [
@@ -30,11 +35,17 @@ impl PlotMap {
         ]
     }
 
-    /// The time at `x`, a fraction of the plot's width.
-    pub fn time_at(&self, x: f32) -> i64 {
+    /// `time_ms` carried to `x`, a fraction of the plot's width: a point on a bar goes to the bar
+    /// there, and keeps its time if that is its own.
+    pub fn time_at(&self, x: f32, time_ms: i64, on_bar: bool) -> i64 {
         let slots = x * self.view.plot.width() / self.view.slot_width - 0.5 - self.view.lead;
         let index = f64::from(slots) + self.view.start as f64;
-        TimeIndex::new(&self.bars, self.calendar).time_at(index)
+        let times = TimeIndex::new(&self.bars, self.calendar);
+        if on_bar {
+            times.kept(time_ms, times.time_at(index.round()))
+        } else {
+            times.time_at(index)
+        }
     }
 
     /// The price `lift` points above `y`, a fraction of the plot's height.

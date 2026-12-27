@@ -15,7 +15,10 @@ fn picture_of(rig: &Rig) -> ImageData {
 /// The picture's rectangle on screen.
 fn rect_of(rig: &Rig) -> Rect {
     let image = picture_of(rig);
-    Rect::from_min_size(rig.px(image.at), vec2(image.size[0], image.size[1]))
+    Rect::from_min_size(
+        rig.proj().exact_point(image.at),
+        vec2(image.size[0], image.size[1]),
+    )
 }
 
 /// An image placed by a click, then left selected with the crosshair armed.

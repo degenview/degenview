@@ -8,6 +8,21 @@ use crate::model::chart::viewport::{BarWidths, HorizontalViewport, VerticalViewp
 use crate::ui::pine::geometry::{label_room, marker_room};
 use degenview_market_core::market::bucket::Calendar;
 
+/// What the two series of a projection count their bars on ([`ChartCard::clocks`]). They differ on
+/// a price-based chart: its bars follow no clock, the market's candles do.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Clocks {
+    bars: Option<Calendar>,
+    market: Option<Calendar>,
+}
+
+impl Clocks {
+    /// That of the bars drawn.
+    pub(super) fn bars(self) -> Option<Calendar> {
+        self.bars
+    }
+}
+
 /// The geometry of the last frame, as a test needs it to aim a pointer.
 #[cfg(test)]
 #[derive(Clone, Copy)]
@@ -226,10 +241,10 @@ impl View {
         bars: &'a [Kline],
         market: &'a [Kline],
         format: PriceFormat,
-        calendar: Option<Calendar>,
+        clocks: Clocks,
         ctx: &egui::Context,
     ) -> Projection<'a> {
-        self.projection_on(None, plot, &self.scale, format, bars, market, calendar, ctx)
+        self.projection_on(None, plot, &self.scale, format, bars, market, clocks, ctx)
     }
 
     /// Where this view lies on one plot: the price plot (`pane` is `None`, `scale` the view's own)
@@ -243,7 +258,7 @@ impl View {
         format: PriceFormat,
         bars: &'a [Kline],
         market: &'a [Kline],
-        calendar: Option<Calendar>,
+        clocks: Clocks,
         ctx: &egui::Context,
     ) -> Projection<'a> {
         Projection {
@@ -260,8 +275,9 @@ impl View {
                 1.0
             },
             scale,
-            times: TimeIndex::new(bars, calendar),
+            times: TimeIndex::new(bars, clocks.bars),
             market,
+            market_clock: clocks.market,
             start: self.start,
             slot_width: self.slot_width,
             lead: self.lead,
@@ -306,6 +322,14 @@ impl ChartCard {
     /// The calendar the bars this card draws of `market` follow, if one does.
     pub fn calendar(&self, market: (&str, DataSource)) -> Option<Calendar> {
         self.bar_calendar(self.plotted_type(market.1), market)
+    }
+
+    /// The clocks of the bars a frame draws as `chart_type` and of the market's own candles.
+    pub(super) fn clocks(&self, chart_type: ChartType, market: (&str, DataSource)) -> Clocks {
+        Clocks {
+            bars: self.bar_calendar(chart_type, market),
+            market: self.bar_calendar(ChartType::Candles, market),
+        }
     }
 
     /// Whether the header has a cross that asks to remove the chart.

@@ -984,7 +984,10 @@ impl ChartWorkspace {
             chart: chart_id,
         };
         let screen = self.plot_map(chart).map_or_else(Vec::new, |map| {
-            clip.anchors().map(|anchor| map.fraction(anchor)).collect()
+            clip.anchors()
+                .zip(clip.on_bars())
+                .map(|(anchor, on_bar)| map.fraction(anchor, on_bar))
+                .collect()
         });
         let clip = clip.taken_from(from, screen);
         let count = clip.count();
@@ -1075,12 +1078,13 @@ impl ChartWorkspace {
         let map = (!same_market || same_chart)
             .then(|| self.plot_map(chart))
             .flatten();
+        let on_bars = clip.on_bars();
         let position = |index: usize, anchor: Anchor| {
             let Some((map, [x, y])) = map.as_ref().zip(clip.screen(index)) else {
                 return anchor;
             };
             Anchor {
-                time_ms: map.time_at(x),
+                time_ms: map.time_at(x, anchor.time_ms, on_bars[index]),
                 price: if same_market {
                     map.lifted(anchor.price, PASTE_LIFT)
                 } else {
