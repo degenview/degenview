@@ -152,17 +152,18 @@ fn hours(samples: &[Sample]) -> Vec<Kline> {
         .collect()
 }
 
-/// The readings a kept hour stands for: its open at the time of the first, and right after it the
-/// rest of its range, so that they stay in order.
+/// The readings a kept hour stands for, each at a time that keeps them in order among those read
+/// elsewhere: its open and close where they were taken, its range right after the open.
 fn readings(hour: &Kline) -> impl Iterator<Item = Sample> + use<> {
-    let time_ms = hour.open_time;
-    [hour.open, hour.low, hour.high, hour.close]
-        .into_iter()
-        .zip(0..)
-        .map(move |(value, after)| Sample {
-            time_ms: time_ms + after,
-            value,
-        })
+    let at = |time_ms, value| Sample { time_ms, value };
+    let opened = hour.open_time;
+    [
+        at(opened, hour.open),
+        at(opened + 1, hour.low),
+        at(opened + 2, hour.high),
+        at(hour.close_time.max(opened + 3), hour.close),
+    ]
+    .into_iter()
 }
 
 /// Keeps a day's hours, and then that the day was read, with how many rows it had.

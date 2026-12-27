@@ -535,3 +535,46 @@ fn the_week_a_contract_was_listed_in_is_drawn() {
         .expect("candles");
     assert_eq!(candles.first().expect("the first week").open, 100.0);
 }
+
+/// Serves `samples` (ascending) as the daily files that hold them.
+fn files_of(rig: &Rig, samples: &[Sample]) {
+    for day in samples.chunk_by(|a, b| a.time_ms / (24 * HOUR) == b.time_ms / (24 * HOUR)) {
+        let (year, month, date) =
+            degenview_market_core::calendar::civil_from_days(day[0].time_ms / (24 * HOUR));
+        let date = format!("{year:04}-{month:02}-{date:02}");
+        let rows: Vec<(String, f64)> = day
+            .iter()
+            .map(|row| {
+                let minutes = row.time_ms % (24 * HOUR) / MINUTE;
+                let clock = format!("{:02}:{:02}:00", minutes / 60, minutes % 60);
+                (clock, row.value)
+            })
+            .collect();
+        let rows: Vec<(&str, f64)> = rows.iter().map(|(c, v)| (c.as_str(), *v)).collect();
+        let (packed, checksum) = day_file(&date, &rows);
+        let name = format!("BTCUSDT-metrics-{date}.zip");
+        rig.http.file(&format!("{name}.CHECKSUM"), checksum);
+        rig.http.file(&name, packed);
+    }
+}
+
+#[test]
+fn an_hour_closes_on_its_last_reading_beside_readings_kept_from_an_earlier_run() {
+    let rig = Rig::new();
+    let six = old_day() + 6 * HOUR;
+    files_of(
+        &rig,
+        &[sample(six, 100.0), sample(six + 55 * MINUTE, 200.0)],
+    );
+    // A run that was closed early in the hour kept its first readings.
+    let symbol = VenueSymbol::new(DataSource::Binance, "BTCUSDT.P_OI");
+    let venue = crate::binance::Binance::new(&rig.context());
+    keep(
+        &venue,
+        &kept_series(DataSource::Binance, symbol.as_str()),
+        &[sample(six, 100.0), sample(six + 5 * MINUTE, 101.0)],
+    );
+    let request = CandleRequest::between(&symbol, Timeframe::HOUR_1, six, six + HOUR, 10);
+    let candle = venue.fetch_candles(&request).expect("candles").remove(0);
+    assert_eq!(candle.close, 200.0);
+}
