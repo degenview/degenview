@@ -16,6 +16,7 @@ use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::labels;
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::pine::instance::VisualOrder;
+use crate::model::portfolio::PortfolioTransactionType;
 use crate::model::{BuiltIn, EMA_PERIODS, IndicatorKey};
 use degenview_brokers::model::ticket::TicketKind;
 use degenview_market_core::DataSource;
@@ -126,6 +127,24 @@ pub struct LiveOrderRequest {
 pub struct QuickOrder {
     pub side: PaperOrderSide,
     pub kind: PaperOrderType,
+}
+
+/// A manual transaction the user asks to record from a chart click: the clicked time and price
+/// prefill the editor, but nothing is saved until the user reviews and submits it. The asset is
+/// resolved in the workspace from the chart's source and symbol.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ManualTransactionRequest {
+    /// The market the chart shows, as its provider spells it.
+    pub symbol: String,
+    /// The chart's data source.
+    pub source: DataSource,
+    /// Epoch milliseconds under the click.
+    pub timestamp: i64,
+    /// The price under the click, already stepped to the series' min_tick.
+    pub price: f64,
+    pub side: PortfolioTransactionType,
+    pub quantity: f64,
+    pub fee: f64,
 }
 
 /// A saved or built-in appearance template, as the submenu lists it.
@@ -342,6 +361,9 @@ pub enum Command {
     DeleteAlert(AlertId),
     CancelOrder(u64),
     ClosePosition(String),
+    /// Open the portfolio transaction editor at the clicked time and price; the user reviews and
+    /// saves, nothing is committed here.
+    RecordManualTransaction(ManualTransactionRequest),
     ShowPaperPanel,
 }
 
@@ -878,6 +900,9 @@ fn background(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
 
     let mut trading: Vec<Item> = alert_item(context, facts).into_iter().collect();
     trading.extend(order_items(context, facts));
+    if let Some(item) = manual_transaction_item(context, facts) {
+        trading.push(item);
+    }
 
     let cursor = vec![
         Item::new(
@@ -990,6 +1015,30 @@ fn alert_item(context: &ChartContext, facts: &Facts) -> Option<Item> {
                 labels::alert_level_above_zero(),
             )
             .disabled_unless(!facts.replay, in_replay()),
+    )
+}
+
+/// Record a manual transaction at the clicked time and price: opens the portfolio editor, the
+/// user reviews and saves, nothing is committed here. Greyed during replay or with no click point.
+fn manual_transaction_item(context: &ChartContext, facts: &Facts) -> Option<Item> {
+    let price = context.price()?;
+    let time = context.time_ms?;
+    let shown = |price: f64| facts.price_format.format(price);
+    let label = tr!("Record manual transaction at {price}", price = shown(price));
+    Some(
+        Item::new(
+            Command::RecordManualTransaction(ManualTransactionRequest {
+                symbol: context.symbol.clone(),
+                source: context.source,
+                timestamp: time,
+                price,
+                side: PortfolioTransactionType::Buy,
+                quantity: 0.0,
+                fee: 0.0,
+            }),
+            label,
+        )
+        .disabled_unless(!facts.replay, in_replay()),
     )
 }
 

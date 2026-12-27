@@ -104,7 +104,7 @@ pub(super) fn show_tab(
             workspace.set_fundamentals(env.fundamentals.as_ref());
             workspace.set_calendar(&env.calendar);
             workspace.set_link_host(env.tabs.links());
-            let actions = workspace.ui(ui, &env.paper_host);
+            let actions = workspace.ui(ui, &env.paper_host, &env.portfolio_host);
             if workspace.has_link_signals() {
                 // The root window collects them; it only draws when asked.
                 ui.ctx().request_repaint_of(egui::ViewportId::ROOT);

@@ -3,6 +3,7 @@
 //! separately so quote ticks never replay transactions.
 
 use crate::model::portfolio::holdable;
+use degenview_market_core::DataSource;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
@@ -148,7 +149,11 @@ pub fn validate(
     if transaction.asset.key.trim().is_empty() {
         return Err(PortfolioError::InvalidAsset);
     }
-    if !holdable(transaction.asset.source, transaction.asset.market_symbol()) {
+    // A Custom (user-defined) series has no market price and no holding concept:
+    // holdable() would reject it, but Manual entries of local series must still book.
+    if transaction.asset.source != DataSource::Custom
+        && !holdable(transaction.asset.source, transaction.asset.market_symbol())
+    {
         return Err(PortfolioError::NotHoldable);
     }
     if !transaction.quantity.is_finite() || transaction.quantity <= 0.0 {

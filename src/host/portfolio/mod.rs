@@ -447,6 +447,15 @@ impl PortfolioHost {
         self.mutate(move |ledger| ledger.import_transactions(transactions))
     }
 
+    /// Record one manual transaction: the ledger mints the id internally; the caller supplies
+    /// `created_at` / `updated_at` and they are preserved (not re-stamped).
+    pub fn record_manual_transaction(
+        &mut self,
+        transaction: PortfolioTransaction,
+    ) -> Result<(), PortfolioHostError> {
+        self.mutate(move |ledger| ledger.record_manual_transaction(transaction))
+    }
+
     /// Stores a finished rebuild, if the portfolio still has the transactions it was computed
     /// from. The result is for those: if the portfolio has changed since, it is dropped and the
     /// next frame starts a fresh rebuild.

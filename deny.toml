@@ -32,6 +32,12 @@ ignore = [
     # Through rmcp and schemars (the MCP server's protocol and schema crates), never a direct
     # dependency. Reported unmaintained on 2026-11-17; follows the rmcp release that moves off it.
     { id = "RUSTSEC-2026-0543", reason = "chrono: unmaintained, transitive through rmcp and schemars; follows rmcp" },
+    # zbus 5.19.0 (RUSTSEC-2026-0724) is pulled in only via accesskit_unix -> accesskit_winit ->
+    # egui-winit(accesskit) -> degenview-eframe(accesskit) on Linux. accesskit_unix 0.24.x is the
+    # latest upstream and still pins zbus 5.x; the main zbus 6.x path was already upgraded to 6.9.0.
+    # Way out: follow accesskit_unix upstream migrating to zbus 6, or upgrade degenview-eframe to an
+    # egui-winit generation that no longer depends on accesskit_unix/zbus 5.x.
+    { id = "RUSTSEC-2026-0724", reason = "zbus 5.x via accesskit_unix (Linux AT-SPI); upstream accesskit_unix 0.24.x still pins zbus 5.x; main zbus 6 path upgraded to 6.9.0" },
 ]
 
 [sources]

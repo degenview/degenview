@@ -801,6 +801,7 @@ mod tests {
         ctx: egui::Context,
         workspace: ChartWorkspace,
         paper: std::sync::Arc<std::sync::Mutex<crate::host::paper::PaperHost>>,
+        portfolio: std::sync::Arc<std::sync::Mutex<crate::host::portfolio::PortfolioHost>>,
         time: f64,
     }
 
@@ -818,12 +819,16 @@ mod tests {
                 crate::store::Store::open_in_memory().expect("in-memory store"),
             ));
             let paper = std::sync::Arc::new(std::sync::Mutex::new(
-                crate::host::paper::PaperHost::load(store),
+                crate::host::paper::PaperHost::load(store.clone()),
+            ));
+            let portfolio = std::sync::Arc::new(std::sync::Mutex::new(
+                crate::host::portfolio::PortfolioHost::load(store),
             ));
             let mut grid = Self {
                 ctx: egui::Context::default(),
                 workspace,
                 paper,
+                portfolio,
                 time: 0.0,
             };
             grid.rest();
@@ -842,9 +847,9 @@ mod tests {
                 focused: true,
                 ..Default::default()
             };
-            let (workspace, paper) = (&mut self.workspace, &self.paper);
+            let (workspace, paper, portfolio) = (&mut self.workspace, &self.paper, &self.portfolio);
             let mut output = self.ctx.run_ui(input, |ui| {
-                workspace.ui(ui, paper);
+                workspace.ui(ui, paper, portfolio);
             });
             output.textures_delta.clear();
         }

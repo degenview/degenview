@@ -132,7 +132,8 @@ fn the_background_menu_carries_the_clicked_price_and_symbol() {
     assert_eq!(labels[4], "Sell 0.5 BTCUSD @ 118,151 limit");
     assert_eq!(labels[5], "Buy 0.5 BTCUSD @ 118,151 stop");
     assert_eq!(labels[6], "Add order on BTCUSD at 118,151…");
-    assert_eq!(labels[7], "Lock vertical cursor line by time");
+    assert_eq!(labels[7], "Record manual transaction at 118,151");
+    assert_eq!(labels[8], "Lock vertical cursor line by time");
     assert!(labels.contains(&"Remove 17 drawings".to_owned()));
     assert!(labels.contains(&"Remove 5 indicators".to_owned()));
     assert_eq!(labels.last().unwrap(), "Settings…");

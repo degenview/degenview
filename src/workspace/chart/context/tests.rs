@@ -258,6 +258,93 @@ fn add_alert_prefills_the_editor_and_creates_nothing() {
 }
 
 #[test]
+fn manual_transaction_prefills_from_click_and_saves_nothing() {
+    use crate::model::portfolio::PortfolioTransactionType;
+    let mut rig = Rig::new();
+    let chart = rig.chart("BTCUSDT", 100.0);
+    let context = rig.open(chart, 118_150.99);
+    let request = crate::model::chart::context::ManualTransactionRequest {
+        symbol: context.symbol.clone(),
+        source: context.source,
+        timestamp: context.time_ms.expect("time"),
+        price: context.price.expect("price"),
+        side: PortfolioTransactionType::Buy,
+        quantity: 0.0,
+        fee: 0.0,
+    };
+    let actions = rig.run(context, Command::RecordManualTransaction(request));
+    assert!(actions.is_empty(), "opening the editor saves nothing");
+    let stored = rig
+        .workspace
+        .context
+        .manual_transaction_request
+        .as_ref()
+        .expect("request stored");
+    assert_eq!(stored.symbol, "BTCUSDT");
+    assert_eq!(stored.price, 118_150.99);
+    assert_eq!(stored.timestamp, 5 * 86_400_000);
+    assert_eq!(stored.side, PortfolioTransactionType::Buy);
+    assert_eq!(stored.quantity, 0.0);
+    assert_eq!(stored.fee, 0.0);
+}
+
+#[test]
+fn manual_transaction_is_refused_during_replay() {
+    use crate::model::portfolio::PortfolioTransactionType;
+    let mut rig = Rig::new();
+    let chart = rig.chart("BTCUSDT", 100.0);
+    let context = rig.open(chart, 118_150.99);
+    rig.workspace
+        .replay_command(crate::model::ReplayCommand::Start {
+            chart_id: Some(chart),
+            at: crate::model::ReplayStart::At(crate::clock::now_ms()),
+        })
+        .expect("replay starts");
+    let request = crate::model::chart::context::ManualTransactionRequest {
+        symbol: context.symbol.clone(),
+        source: context.source,
+        timestamp: context.time_ms.expect("time"),
+        price: context.price.expect("price"),
+        side: PortfolioTransactionType::Buy,
+        quantity: 0.0,
+        fee: 0.0,
+    };
+    let actions = rig.run(context, Command::RecordManualTransaction(request));
+    assert!(actions.is_empty());
+    assert!(rig.workspace.context.manual_transaction_request.is_none());
+    assert!(rig.message().is_some_and(|(_, error)| error));
+}
+
+#[test]
+fn manual_transaction_is_refused_without_price() {
+    use crate::model::portfolio::PortfolioTransactionType;
+    let mut rig = Rig::new();
+    let chart = rig.chart("BTCUSDT", 100.0);
+    let context = rig.open(chart, 118_150.99);
+    let symbol = context.symbol.clone();
+    let source = context.source;
+    let time_ms = context.time_ms.expect("time");
+    let price_less = ChartContext {
+        price: None,
+        time_ms: Some(time_ms),
+        ..context
+    };
+    let request = crate::model::chart::context::ManualTransactionRequest {
+        symbol,
+        source,
+        timestamp: time_ms,
+        price: 0.0,
+        side: PortfolioTransactionType::Buy,
+        quantity: 0.0,
+        fee: 0.0,
+    };
+    let actions = rig.run(price_less, Command::RecordManualTransaction(request));
+    assert!(actions.is_empty());
+    assert!(rig.workspace.context.manual_transaction_request.is_none());
+    assert!(rig.message().is_some_and(|(_, error)| error));
+}
+
+#[test]
 fn an_alert_below_the_market_crosses_downward() {
     let mut rig = Rig::new();
     let chart = rig.chart("BTCUSDT", 100.0);
