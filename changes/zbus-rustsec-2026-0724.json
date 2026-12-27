@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 9,
+    "text": {
+      "en": "Fixed a D-Bus disconnect vulnerability (RUSTSEC-2026-0724) in the zbus dependency used by Linux secret storage (Secret Service / Flatpak portal).",
+      "de": "Behobene D-Bus-Trennlücke (RUSTSEC-2026-0724) in der zbus-Abhängigkeit, die der Linux-Geheimspeicher (Secret-Service / Flatpak-Portal) verwendet.",
+      "es": "Se corrigió una vulnerabilidad de desconexión D-Bus (RUSTSEC-2026-0724) en la dependencia zbus usada por el almacenamiento secreto de Linux (Secret Service / portal Flatpak).",
+      "hi": "लिनक्स गुप्त भंडारण (Secret Service / Flatpak पोर्टल) द्वारा उपयोग की जाने वाली zbus निर्भरता में एक D-Bus डिस्कनेक्ट भेद्यता (RUSTSEC-2026-0724) को ठीक किया गया।",
+      "pl": "Naprawiono lukę rozłączenia D-Bus (RUSTSEC-2026-0724) w zależności zbus używanej przez przechowywanie sekretów w Linuxie (Secret Service / portal Flatpak).",
+      "ru": "Исправлена уязвимость отключения D-Bus (RUSTSEC-2026-0724) в зависимости zbus, используемой хранилищем секретов Linux (Secret Service / портал Flatpak).",
+      "zh-Hant": "修復 Linux 密碼存儲（Secret Service / Flatpak 入口）所用 zbus 依賴中的 D-Bus 斷線漏洞（RUSTSEC-2026-0724）。",
+      "zh": "修复 Linux 密钥存储（Secret Service / Flatpak 门户）所用 zbus 依赖中的 D-Bus 断连漏洞（RUSTSEC-2026-0724）。"
+    }
+  }
+]
