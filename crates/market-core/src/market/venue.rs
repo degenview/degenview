@@ -76,6 +76,28 @@ fn suffixed_ticker(suffix: &str, ticker: &str) -> String {
     format!("{}.{suffix}", bare.replace('.', "-"))
 }
 
+/// The National Stock Exchange's tickers with a hyphen.
+const NSE_HYPHENATED: [&str; 7] = [
+    "BAJAJ-AUTO",
+    "BOSCH-HCIL",
+    "CAMLIN-RE1",
+    "HCL-INSYS",
+    "KLBRENG-B",
+    "MCCHRLS-B",
+    "NAM-INDIA",
+];
+
+/// An NSE ticker as the exchange writes it. TradingView puts `_` for both a hyphen
+/// (`BAJAJ_AUTO`) and an ampersand (`M_M`): the hyphenated ones are few and listed, every other
+/// `_` stands for `&`.
+fn nse_ticker(ticker: &str) -> String {
+    let name = ticker.split('.').next().unwrap_or(ticker);
+    let hyphenated = NSE_HYPHENATED
+        .iter()
+        .any(|listed| listed.replace('-', "_").eq_ignore_ascii_case(name));
+    ticker.replace('_', if hyphenated { "-" } else { "&" })
+}
+
 /// A ticker written after `prefix`, as the provider that prefix names lists it: a stock
 /// exchange's tickers are spelled for the source, any other venue's are kept as written.
 pub fn listed_ticker(prefix: &str, source: DataSource, ticker: &str) -> String {
@@ -84,6 +106,7 @@ pub fn listed_ticker(prefix: &str, source: DataSource, ticker: &str) -> String {
     } else if let Some(suffix) = yahoo_listing::suffix_of(prefix) {
         match index::nse_index(ticker).filter(|_| suffix == "NS") {
             Some(index) => index.symbol.to_owned(),
+            None if suffix == "NS" => suffixed_ticker(suffix, &nse_ticker(ticker)),
             None => suffixed_ticker(suffix, ticker),
         }
     } else {
@@ -189,6 +212,10 @@ mod tests {
             ("NSE:M&M", "M&M.NS"),
             ("NSE:NIFTY", "^NSEI"),
             ("nse:banknifty", "^NSEBANK"),
+            ("NSE:M_M", "M&M.NS"),
+            ("NSE:J_KBANK", "J&KBANK.NS"),
+            ("NSE:BAJAJ_AUTO", "BAJAJ-AUTO.NS"),
+            ("nse:nam_india.ns", "nam-india.NS"),
             ("tadawul: 1120.SR", "1120.SR"),
             ("BVC:ECOPETROL", "ECOPETROL.CL"),
             (" bvc : ECOPETROL.CL ", "ECOPETROL.CL"),
