@@ -47,12 +47,40 @@ pub enum Unit {
     Percent,
 }
 
+/// The part of the market an icon lights: the same wheel for every index, cut into Bitcoin,
+/// Ether, the rest of the ten biggest and all the others.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Wheel {
+    /// Every slice.
+    Total,
+    /// All but Bitcoin's.
+    Altcoins,
+    /// All but Bitcoin's and Ether's.
+    OtherAltcoins,
+    /// The others' alone.
+    Others,
+    /// The others' alone, as a share: with a percent sign.
+    OthersShare,
+}
+
+impl Wheel {
+    /// Which of the four slices are lit: Bitcoin, Ether, the rest of the ten, the others.
+    pub const fn lit(self) -> [bool; 4] {
+        match self {
+            Self::Total => [true; 4],
+            Self::Altcoins => [false, true, true, true],
+            Self::OtherAltcoins => [false, false, true, true],
+            Self::Others | Self::OthersShare => [false, false, false, true],
+        }
+    }
+}
+
 /// What stands for an index where a logo goes. No company or coin stands behind a market cap; a
 /// dominance is a share of one coin.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Art {
-    /// A few letters on a disc ([`emblem`](super::emblem)).
-    Mark(&'static str),
+    /// The market as a wheel ([`emblem`](super::emblem)).
+    Mark(Wheel),
     /// The artwork of this coin, by its ticker.
     Coin(&'static str),
 }
@@ -427,7 +455,7 @@ pub const CRYPTO_CAPS: [CryptoCap; 8] = [
         "Crypto Total Market Cap",
         &["TOTALCAP"],
         Unit::Dollars,
-        Art::Mark("T"),
+        Art::Mark(Wheel::Total),
         Measure::Total,
     ),
     cap(
@@ -435,7 +463,7 @@ pub const CRYPTO_CAPS: [CryptoCap; 8] = [
         "Crypto Total Market Cap Excluding BTC",
         &[],
         Unit::Dollars,
-        Art::Mark("T2"),
+        Art::Mark(Wheel::Altcoins),
         Measure::Altcoins,
     ),
     cap(
@@ -443,7 +471,7 @@ pub const CRYPTO_CAPS: [CryptoCap; 8] = [
         "Crypto Total Market Cap Excluding BTC and ETH",
         &[],
         Unit::Dollars,
-        Art::Mark("T3"),
+        Art::Mark(Wheel::OtherAltcoins),
         Measure::OtherAltcoins,
     ),
     cap(
@@ -475,7 +503,7 @@ pub const CRYPTO_CAPS: [CryptoCap; 8] = [
         "Crypto Total Market Cap Excluding Top 10",
         &[],
         Unit::Dollars,
-        Art::Mark("O"),
+        Art::Mark(Wheel::Others),
         Measure::Others,
     ),
     cap(
@@ -483,7 +511,7 @@ pub const CRYPTO_CAPS: [CryptoCap; 8] = [
         "Others Dominance",
         &["OTHERSD"],
         Unit::Percent,
-        Art::Mark("O%"),
+        Art::Mark(Wheel::OthersShare),
         Measure::OthersShare,
     ),
 ];
@@ -999,8 +1027,14 @@ mod tests {
                     assert_eq!(cap.unit, Unit::Percent, "{}", cap.symbol);
                     assert_eq!(cap.symbol, format!("{coin}.D"));
                 }
-                Art::Mark(text) => {
-                    assert!(text.chars().count() <= 2, "{text}");
+                Art::Mark(wheel) => {
+                    // A share has the percent sign, a cap none.
+                    assert_eq!(
+                        wheel == Wheel::OthersShare,
+                        cap.unit == Unit::Percent,
+                        "{}",
+                        cap.symbol
+                    );
                 }
             }
         }
