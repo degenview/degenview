@@ -62,7 +62,8 @@ pub(crate) trait Samples {
     }
 
     /// What is older than that, from wherever else the venue has it: all there is from `from_ms`
-    /// to `to_ms`, ascending.
+    /// to `to_ms`, ascending, fine enough for candles made from samples `period` apart. None
+    /// where the venue has nothing that fine.
     fn older(
         &self,
         _perpetual: &str,
@@ -354,8 +355,13 @@ pub(crate) fn candles(
                 Some(grid.bucket_start_ms(timeframe, to)).filter(|open| *open < kept_from)
             }
         };
-        if let Some(older_from) = older_from {
-            samples.extend(venue.older(perpetual, period, older_from, older_to)?);
+        if let Some(page_from) = older_from {
+            let older = venue.older(perpetual, period, page_from, older_to)?;
+            // Without any, the candles are those of the venue's own history and no page was read.
+            if older.is_empty() {
+                older_from = None;
+            }
+            samples.extend(older);
         }
     }
     // A venue that answered nothing is not asked what the contract holds now.

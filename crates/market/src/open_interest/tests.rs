@@ -400,6 +400,51 @@ fn a_day_older_than_the_api_keeps_is_read_from_its_file_once() {
 }
 
 #[test]
+fn a_file_is_kept_by_the_hour_which_is_too_coarse_for_shorter_candles() {
+    let rig = Rig::new();
+    let (packed, checksum) = day_file(
+        "2026-10-01",
+        &[
+            ("06:00:00", 100.0),
+            ("06:05:00", 90.0),
+            ("06:10:00", 130.0),
+            ("06:15:00", 110.0),
+            ("07:00:00", 120.0),
+        ],
+    );
+    rig.http.file("BTCUSDT-metrics-2026-10-01.zip", packed);
+    rig.http
+        .file("BTCUSDT-metrics-2026-10-01.zip.CHECKSUM", checksum);
+    let symbol = VenueSymbol::new(DataSource::Binance, "BTCUSDT.P_OI");
+    let day = old_day();
+    let page = |length| {
+        let request = CandleRequest::between(&symbol, length, day, day + 24 * HOUR, 500);
+        crate::binance::Binance::new(&rig.context())
+            .fetch_candles(&request)
+            .expect("candles")
+    };
+    assert!(page(Timeframe::MINUTE_5).is_empty());
+    assert!(rig.http.urls().iter().all(|url| !url.ends_with(".zip")));
+    let candle = page(Timeframe::HOUR_1).remove(0);
+    // It closes on the reading that opens the next hour.
+    assert_eq!(
+        (candle.open, candle.high, candle.low, candle.close),
+        (100.0, 130.0, 90.0, 120.0)
+    );
+    let hours = rig.context().archive.candles(
+        &crate::ports::archive::Series {
+            source: DataSource::Binance,
+            symbol: "BTCUSDT.P_OI#files".to_owned(),
+            length: Timeframe::HOUR_1,
+        },
+        day,
+        day + 24 * HOUR,
+        usize::MAX,
+    );
+    assert_eq!(hours.expect("kept").len(), 2);
+}
+
+#[test]
 fn a_file_that_fails_its_checksum_is_not_drawn_and_is_asked_again() {
     let rig = Rig::new();
     let (packed, _) = day_file("2026-10-01", &[("00:00:00", 100.0)]);

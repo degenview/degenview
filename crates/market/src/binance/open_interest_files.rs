@@ -1,8 +1,9 @@
 //! Open interest older than Binance's API keeps: its public files, one a day for each contract
 //! since it was listed (BTCUSDT's from September 2020), a row every five minutes. A day is read
-//! once: its rows and the fact that it was read stay in the candle archive. A file takes some
-//! 0.4 s to arrive, so they are read only as a chart pages back, or for a candle longer than the
-//! API keeps.
+//! once: the range of each of its hours and the fact that it was read stay in the candle archive,
+//! a twelfth of the rows, which is all that a candle of an hour or longer is made of. A file takes
+//! some 0.4 s to arrive, so they are read only as a chart pages back, or for a candle longer than
+//! the API keeps.
 
 use super::Binance;
 use crate::error::ProviderError;
@@ -36,12 +37,15 @@ pub(super) fn samples(
     perpetual: &str,
     (from_ms, to_ms): (i64, i64),
 ) -> Result<Vec<Sample>, ProviderError> {
-    let series = |name: &str| Series {
+    let series = |name: &str, length| Series {
         source: DataSource::Binance,
         symbol: format!("{perpetual}_OI#{name}"),
-        length: Timeframe::MINUTE_5,
+        length,
     };
-    let (rows, days) = (series("files"), series("days"));
+    let (rows, days) = (
+        series("files", Timeframe::HOUR_1),
+        series("days", Timeframe::DAY_1),
+    );
     let day_of = |ms: i64| ms - ms.rem_euclid(DAY_MS);
     let now_ms = venue.clock.now_ms();
     let first = day_of(from_ms.max(FIRST_DAY_MS));
@@ -122,15 +126,46 @@ pub(super) fn samples(
         .archive
         .candles(&rows, from_ms, to_ms + 1, usize::MAX)
         .unwrap_or_default()
-        .into_iter()
-        .map(|row| Sample {
-            time_ms: row.open_time,
-            value: row.close,
-        })
+        .iter()
+        .flat_map(readings)
         .collect())
 }
 
-/// Keeps a day's rows, and then that the day was read.
+/// Each hour of `samples` (ascending) as a candle that opens at its first reading.
+fn hours(samples: &[Sample]) -> Vec<Kline> {
+    let step = Timeframe::HOUR_1.nominal_ms();
+    samples
+        .chunk_by(|a, b| a.time_ms.div_euclid(step) == b.time_ms.div_euclid(step))
+        .filter_map(|hour| {
+            let (first, last) = (hour.first()?, hour.last()?);
+            let values = || hour.iter().map(|sample| sample.value);
+            Some(Kline {
+                open_time: first.time_ms,
+                close_time: last.time_ms,
+                open: first.value,
+                high: values().fold(first.value, f64::max),
+                low: values().fold(first.value, f64::min),
+                close: last.value,
+                volume: 0.0,
+            })
+        })
+        .collect()
+}
+
+/// The readings a kept hour stands for: its open at the time of the first, and right after it the
+/// rest of its range, so that they stay in order.
+fn readings(hour: &Kline) -> impl Iterator<Item = Sample> + use<> {
+    let time_ms = hour.open_time;
+    [hour.open, hour.low, hour.high, hour.close]
+        .into_iter()
+        .zip(0..)
+        .map(move |(value, after)| Sample {
+            time_ms: time_ms + after,
+            value,
+        })
+}
+
+/// Keeps a day's hours, and then that the day was read, with how many rows it had.
 fn store(
     venue: &Binance,
     rows: &Series,
@@ -138,23 +173,18 @@ fn store(
     day: i64,
     samples: &[Sample],
 ) -> Result<(), crate::ports::archive::Error> {
-    let candle = |time: i64, value: f64| Kline {
-        open_time: time,
-        close_time: time + Timeframe::MINUTE_5.nominal_ms() - 1,
-        open: value,
-        high: value,
-        low: value,
-        close: value,
+    venue.archive.store(rows, &hours(samples), None)?;
+    let count = samples.len() as f64;
+    let read = Kline {
+        open_time: day,
+        close_time: day + DAY_MS - 1,
+        open: count,
+        high: count,
+        low: count,
+        close: count,
         volume: 0.0,
     };
-    let kept: Vec<Kline> = samples
-        .iter()
-        .map(|sample| candle(sample.time_ms, sample.value))
-        .collect();
-    venue.archive.store(rows, &kept, None)?;
-    venue
-        .archive
-        .store(days, &[candle(day, samples.len() as f64)], None)
+    venue.archive.store(days, &[read], None)
 }
 
 /// The rows of `day`'s file, checked against the checksum beside it; none where there is no file.
@@ -237,9 +267,6 @@ fn time_of(written: &str) -> Option<i64> {
 /// that a candle of that length or longer is made of.
 pub(super) fn thinned(samples: Vec<Sample>, period: Timeframe) -> Vec<Sample> {
     let step = period.nominal_ms();
-    if step <= Timeframe::MINUTE_5.nominal_ms() {
-        return samples;
-    }
     let bucket = |sample: &Sample| sample.time_ms.div_euclid(step);
     let mut kept = Vec::new();
     for group in samples.chunk_by(|a, b| bucket(a) == bucket(b)) {

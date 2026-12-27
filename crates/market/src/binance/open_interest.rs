@@ -1,5 +1,6 @@
 //! Binance's history of a perpetual's open interest: the last 30 days from its API, 500 samples a
-//! request, and what is older from its public files.
+//! request, and what is older from its public files, for
+//! candles of an hour or longer.
 
 use super::{Binance, MARKET_STATUSES, open_interest_files};
 use crate::error::ProviderError;
@@ -50,6 +51,11 @@ impl Samples for Binance {
         from_ms: i64,
         to_ms: i64,
     ) -> Result<Vec<Sample>, ProviderError> {
+        // What the files are kept as is too coarse for candles under an hour, the ones made from
+        // five-minute samples.
+        if period == Timeframe::MINUTE_5 {
+            return Ok(Vec::new());
+        }
         let samples = open_interest_files::samples(self, perpetual, (from_ms, to_ms))?;
         Ok(open_interest_files::thinned(samples, period))
     }
