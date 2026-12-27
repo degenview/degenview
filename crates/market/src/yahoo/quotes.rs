@@ -223,6 +223,27 @@ mod tests {
         assert_eq!(quotes["DCAM.PA"].extended, None);
     }
 
+    /// As Yahoo answered on 2026-12-27; a London share is priced in pence, which nothing here
+    /// counts in, and stays refused.
+    #[test]
+    fn european_shares_are_priced_and_a_london_one_is_not() {
+        let body = r#"{"quoteResponse":{"result":[
+        {"symbol":"ASML.AS","exchange":"AMS","quoteType":"EQUITY","currency":"EUR",
+        "regularMarketPrice":1271.8,"regularMarketPreviousClose":1262.2,
+        "regularMarketTime":1798117207},
+        {"symbol":"NESN.SW","exchange":"EBS","quoteType":"EQUITY","currency":"CHF",
+        "regularMarketPrice":86.81,"regularMarketPreviousClose":85.91,
+        "regularMarketTime":1798043504},
+        {"symbol":"VOD.L","exchange":"LSE","quoteType":"EQUITY","currency":"GBp",
+        "regularMarketPrice":100.5,"regularMarketTime":1798118204}]}}"#;
+        let (quotes, rejected) = parse(body, SHUT).expect("quotes");
+        assert_eq!(rejected, HashSet::from(["VOD.L".to_owned()]));
+        assert_eq!(quotes.len(), 2);
+        assert_eq!(quotes["ASML.AS"].price, 1271.8);
+        assert_eq!(quotes["NESN.SW"].previous_day_price, Some(85.91));
+        assert_eq!(quotes["NESN.SW"].timestamp_ms, Some(1_798_043_504_000));
+    }
+
     #[test]
     fn a_foreign_etfs_post_market_fields_are_not_read_on_the_us_clock() {
         // 1794603600 is 16:00 New York on 2026-11-13; 1794607200 an hour later, a US post market.

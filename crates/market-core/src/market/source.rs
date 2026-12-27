@@ -647,7 +647,7 @@ impl DataSource {
     }
 
     /// Whether this source serves US stock listings (Alpaca and Yahoo). A provider may also serve
-    /// markets with another schedule, such as Yahoo's European ETF listings.
+    /// markets with another schedule, such as Yahoo's European listings.
     pub fn trades_us_session(self) -> bool {
         matches!(self, Self::Alpaca | Self::Yahoo | Self::Ibkr)
     }
@@ -696,8 +696,8 @@ impl DataSource {
     }
 
     /// Whether `symbol` is a share or fund listed in the US, on the New York session: what US
-    /// company data (fundamentals, corporate events, options) exists for. A Toronto listing or a
-    /// European ETF Yahoo charts is a [`Self::is_stock`] and none of these.
+    /// company data (fundamentals, corporate events, options) exists for. A Toronto or
+    /// European listing Yahoo charts is a [`Self::is_stock`] and none of these.
     pub fn is_us_stock(self, symbol: &str) -> bool {
         self.is_stock(symbol) && self.market_grid(symbol) == Grid::UsEquities
     }
@@ -1290,8 +1290,14 @@ mod tests {
         // Stocks keep theirs, and the list is Yahoo's.
         assert_eq!(yahoo.market_grid("AAPL"), Grid::UsEquities);
         assert_eq!(yahoo.market_grid("DCAM.PA"), Grid::WeekdayUtc);
-        // A fund on a European exchange is a stock, but not a US one: no fundamentals or options.
-        assert!(yahoo.is_stock("DCAM.PA") && !yahoo.is_us_stock("DCAM.PA"));
+        // A share or fund on a European exchange is a stock, but not a US one: no fundamentals or
+        // options.
+        for symbol in ["DCAM.PA", "ASML.AS", "NESN.SW"] {
+            assert!(
+                yahoo.is_stock(symbol) && !yahoo.is_us_stock(symbol),
+                "{symbol}"
+            );
+        }
         assert!(yahoo.is_us_stock("AAPL") && DataSource::Alpaca.is_us_stock("AAPL"));
         assert!(!yahoo.is_us_stock("^GSPC"));
         // A Toronto share is a stock in Canadian dollars on its own session, with no US company
@@ -1410,13 +1416,43 @@ mod tests {
         }
         // The list is Yahoo's: another source's market of that name is not late.
         assert_eq!(DataSource::Binance.data_delay("^VIX"), None);
-        // Settled bars must still be asked for until the late ones have arrived.
-        for source in DataSource::ALL {
-            for symbol in ["^VIX", "^RUT", "AAPL", "GC=F", "ZC=F"] {
-                let delay = source.data_delay(symbol).unwrap_or_default();
-                assert!(delay.as_secs() < 20 * 60, "{source:?} {symbol}");
+    }
+
+    /// The longer of what Yahoo's quotes and its list of exchanges state, for a share and an ETF
+    /// (Vienna's two are shares).
+    #[test]
+    fn a_european_listing_is_as_late_as_yahoo_says_its_exchange_is() {
+        const MINUTE: i64 = 60_000;
+        for (symbols, minutes) in [
+            (["ASML.AS", "IWDA.AS"], 15),
+            (["MC.PA", "WLD.PA"], 15),
+            (["ABI.BR", "BEL.BR"], 15),
+            (["SAP.DE", "SXR8.DE"], 15),
+            (["SAN.MC", "LYXIB.MC"], 15),
+            (["VOE.VI", "EBS.VI"], 15),
+            (["ENI.MI", "SWDA.MI"], 20),
+            (["NESN.SW", "CHDVD.SW"], 30),
+        ] {
+            for symbol in symbols {
+                let delay = DataSource::Yahoo.data_delay(symbol);
+                assert_eq!(
+                    delay.map(|delay| delay.as_secs()),
+                    Some(minutes as u64 * 60),
+                    "{symbol}"
+                );
+                // A bar has not closed before what traded in it has arrived.
+                let closes = 100 * MINUTE;
+                let reached =
+                    |now| DataSource::Yahoo.market_time_ms(symbol, SessionMode::Regular, now);
+                assert!(reached(closes + minutes * MINUTE - 1) < closes, "{symbol}");
+                assert_eq!(reached(closes + minutes * MINUTE), closes, "{symbol}");
             }
         }
+        // The other listings abroad declare none, and the suffix says nothing to another provider.
+        for symbol in ["RY.TO", "DEF.V", "2222.SR", "ECOPETROL.CL"] {
+            assert_eq!(DataSource::Yahoo.data_delay(symbol), None, "{symbol}");
+        }
+        assert_eq!(DataSource::Alpaca.data_delay("SAP.DE"), None);
     }
 
     #[test]

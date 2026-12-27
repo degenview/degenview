@@ -245,8 +245,12 @@ those it limits to other intervals than the chart's.
 
 ## Not built
 
-- Shares and ETFs on non-US exchanges other than Toronto's are not matched by this importer to
-  Yahoo's suffixed tickers (`SAP.DE`, `VOD.L`; `TSX:RY`, `TSXV:`, `TADAWUL:2222` and `BVC:ECOPETROL` tickers are): the importer does not resolve those exchange prefixes to Yahoo ticker suffixes, so such a ticker would never be listed.
+- Of the shares and ETFs outside the US, the importer matches those whose exchange names one of
+  Yahoo's supported suffixes (`yahoo_listing::suffix_of`: `TSX:RY`, `TSXV:`, `TADAWUL:2222`,
+  `BVC:ECOPETROL`, `XETR:SAP`, `MIL:ENI`, `BME:SAN`, `VIE:VOE`, `SIX:NESN`). `EURONEXT:ASML` is not
+  matched: Paris, Amsterdam and Brussels share that name, and it does not say which. Nor are the
+  indices listed under those exchanges (`XETR:DAX`, `SIX:SMI`). Exchanges the
+  app does not chart (London) are not either.
 
 ## Layering
 

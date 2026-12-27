@@ -58,7 +58,7 @@ pub(super) fn is_us_stock(
 }
 
 /// A listing outside the US is accepted only when its Yahoo suffix is supported ([`yahoo_listing`]:
-/// shares and ETFs in Toronto, in Saudi Arabia and in Colombia, ETFs in Europe) and any reported
+/// shares and ETFs in Europe, in Toronto, in Saudi Arabia and in Colombia) and any reported
 /// currency agrees with it.
 pub(super) fn is_listed_abroad(symbol: &str, kind: Option<&str>, currency: Option<&str>) -> bool {
     yahoo_listing::find(symbol).is_some_and(|listing| {
@@ -173,14 +173,35 @@ mod tests {
     }
 
     #[test]
-    fn only_a_supported_foreign_etf_with_its_suffix_currency_is_charted() {
+    fn only_a_supported_foreign_share_or_etf_with_its_suffix_currency_is_charted() {
         assert!(is_charted("DCAM.PA", Some("PAR"), Some("ETF"), Some("EUR")));
-        assert!(!is_charted(
-            "DCAM.PA",
-            Some("PAR"),
-            Some("EQUITY"),
-            Some("EUR")
-        ));
+        // What Yahoo calls each exchange, 2026-12-27.
+        for (symbol, exchange, currency) in [
+            ("ASML.AS", "AMS", "EUR"),
+            ("MC.PA", "PAR", "EUR"),
+            ("ABI.BR", "BRU", "EUR"),
+            ("SAP.DE", "GER", "EUR"),
+            ("ENI.MI", "MIL", "EUR"),
+            ("SAN.MC", "MCE", "EUR"),
+            ("VOE.VI", "VIE", "EUR"),
+            ("NESN.SW", "EBS", "CHF"),
+        ] {
+            let charted = |kind, currency| is_charted(symbol, Some(exchange), Some(kind), currency);
+            assert!(charted("EQUITY", Some(currency)), "{symbol}");
+            assert!(!charted("EQUITY", Some("USD")), "{symbol}");
+            assert!(!charted("MUTUALFUND", Some(currency)), "{symbol}");
+        }
+        for (symbol, exchange, currency) in [
+            ("VOD.L", "LSE", "GBp"),
+            ("MOH.F", "FRA", "EUR"),
+            ("MOH.MU", "MUN", "EUR"),
+            ("NESR.DU", "DUS", "EUR"),
+        ] {
+            assert!(
+                !is_charted(symbol, Some(exchange), Some("EQUITY"), Some(currency)),
+                "{symbol}"
+            );
+        }
         assert!(!is_charted(
             "DCAM.PA",
             Some("PAR"),
