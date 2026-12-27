@@ -697,6 +697,15 @@ workers that fetch candles.
   argument-less calls, `chart.point.now`, `{{time}}` and a fill's time (`Broker::process`).
   `last_bar_time` and `chart.*_visible_bar_time` are the chart's, also inside a request
   (`Session::chart_opens`). The `Kline` keeps the date, which the chart matches bars by.
+- What is shown of a bar's time goes through `ui::pine::bar_time`, never through the stamp or a
+  plain format: a US or Canadian stock's day, week or month (`Grid::is_us_session`) is its trading
+  date (`Calendar::trading_date`), whatever the viewer's zone, and any other bar, also of a stock of
+  another country, the moment it opens. The engine hands the calendar
+  over with the times (`VisualOutput::calendar`, `LogEvent::calendar`, `BarContext::calendar`).
+  Trade hover, the report's alerts and dates, the logs' bar range and the debugger take it from
+  there. A log message on such a bar is written on the exchange's clock (`09:30 -05:00`), any other
+  in UTC. The MCP report gives the script's `time` as a UTC instant. What finds a bar
+  (`LogEvent::bar_time_ms`, `AlertEvent::time`, the debugger's stop) stays the stamp.
 - Another series' stock day, week or month: an intraday chart reads it only once its first session
   has opened, `calc_bars_count` included (`Session::before_first_session`); a bar of a day or more
   reads by date. A live tick without `lookahead_on` reads what there is now, so a bar the session
