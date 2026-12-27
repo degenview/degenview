@@ -44,7 +44,7 @@ pub(super) fn spot(at: Pos2, regions: &Regions, panes: &[Rect]) -> Option<Spot> 
         Region::Plot => Some(Spot::Plot),
         Region::PriceAxis => Some(Spot::PriceAxis),
         Region::TimeAxis => Some(Spot::TimeAxis),
-        Region::Pane => panes
+        Region::Pane | Region::PaneAxis => panes
             .iter()
             .position(|pane| pane.contains(at))
             .map(Spot::Pane),
