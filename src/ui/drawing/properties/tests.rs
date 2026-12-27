@@ -226,6 +226,66 @@ fn a_press_outside_the_dialog_applies_and_one_in_its_popup_does_not() {
 }
 
 #[test]
+fn a_press_outside_an_open_calendar_menu_or_question_leaves_the_dialog_up() {
+    use crate::ui::render_tests::Clicker;
+    /// Opens something over the dialog with `open`, presses outside twice: the first press
+    /// is for what is open, the second for the dialog.
+    fn check(
+        what: &str,
+        mut dialog: DrawingProperties,
+        mut store: DrawingTemplateStore,
+        open: impl FnOnce(&mut Clicker, &mut dyn FnMut(&mut egui::Ui)),
+    ) {
+        let mut screen = Clicker::new(eframe::egui::vec2(1200.0, 900.0));
+        let outcomes = std::cell::RefCell::new(Vec::new());
+        let mut body = |ui: &mut eframe::egui::Ui| match dialog.show(ui.ctx(), &mut store) {
+            Outcome::Open => {}
+            ended => outcomes.borrow_mut().push(ended),
+        };
+        screen.frame(Vec::new(), &mut body);
+        screen.frame(Vec::new(), &mut body);
+        open(&mut screen, &mut body);
+        let outside = egui::pos2(20.0, 20.0);
+        screen.click_at(outside, &mut body);
+        assert!(outcomes.borrow().is_empty(), "{what}: the first press");
+        screen.click_at(outside, &mut body);
+        assert!(
+            matches!(outcomes.borrow().first(), Some(Outcome::Apply(_))),
+            "{what}: the second press"
+        );
+    }
+
+    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
+    dialog.tab = Tab::Coordinates;
+    check("calendar", dialog, templates(), |screen, mut body| {
+        let date = screen
+            .words()
+            .into_iter()
+            .find(|word| word.contains("2023"))
+            .expect("a date field");
+        screen.click_text(&date, &mut body);
+        assert!(
+            screen
+                .words()
+                .iter()
+                .any(|word| word.starts_with("November"))
+        );
+    });
+
+    let dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
+    check("template menu", dialog, templates(), |screen, mut body| {
+        screen.click(tr!("Template"), &mut body);
+        assert!(screen.popup_open());
+    });
+
+    let (dialog, store, _) = prompting("Zone");
+    check("replace question", dialog, store, |screen, mut body| {
+        screen.click(tr!("Save"), &mut body);
+        assert!(screen.words().iter().any(|word| word.contains("Zone")));
+    });
+}
+
+#[test]
 fn the_pitchfork_style_switches_the_construction_and_keeps_the_pivots_and_the_look() {
     let mut dialog = DrawingProperties::new(1, &drawing(Tool::Pitchfork)).expect("dialog");
     let pivots = dialog.draft().anchors();
