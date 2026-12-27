@@ -75,8 +75,10 @@ pub enum ReplayBarAction {
     StepBack,
     StepForward,
     TogglePlayback,
-    /// Timeline fraction, 0…=1.
+    /// Timeline fraction, 0…=1; one for each frame of a drag.
     Seek(f64),
+    /// The timeline was let go: the cursor stays where the last [`Self::Seek`] put it.
+    SeekDone,
     SetSpeed(ReplaySpeed),
     SetInterval(ReplayInterval),
     DismissNotice,
@@ -978,6 +980,9 @@ fn scrubber(
         let target = ((position.x - span.left()) / span.width()).clamp(0.0, 1.0);
         actions.push(ReplayBarAction::Seek(f64::from(target)));
     }
+    if response.clicked() || response.drag_stopped() {
+        actions.push(ReplayBarAction::SeekDone);
+    }
     let response = response.on_hover_cursor(if enabled {
         egui::CursorIcon::PointingHand
     } else {
@@ -1490,6 +1495,55 @@ mod tests {
         engine.seek(1.0);
         assert_eq!(progress(&engine), 1.0);
         assert_eq!(start_fraction(&engine), 0.25);
+    }
+
+    #[test]
+    fn a_drag_over_the_timeline_seeks_each_frame_and_is_done_once() {
+        use crate::ui::render_tests::Screen;
+        let engine = engine();
+        let mut screen = Screen::new(Vec2::new(400.0, 60.0));
+        let mut origin = Pos2::ZERO;
+        let mut frame = |events| {
+            let mut actions = Vec::new();
+            screen.run(events, |ui| {
+                actions.clear();
+                origin = ui.cursor().min;
+                let input = ReplayBarInput {
+                    engine: &engine,
+                    is_preparing: false,
+                    notice: None,
+                    daily: None,
+                    resolved_interval: None,
+                    available_intervals: &[],
+                };
+                scrubber(ui, &input, 300.0, &mut actions);
+            });
+            let done = |action: &&ReplayBarAction| matches!(action, ReplayBarAction::SeekDone);
+            let sought = |action: &&ReplayBarAction| matches!(action, ReplayBarAction::Seek(_));
+            let counts = (
+                actions.iter().filter(sought).count(),
+                actions.iter().filter(done).count(),
+            );
+            (counts, origin)
+        };
+        let (_, origin) = frame(Vec::new());
+        let at = |x: f32| origin + Vec2::new(x, CONTROL / 2.0);
+        let press = |x: f32, pressed| egui::Event::PointerButton {
+            pos: at(x),
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        frame(vec![egui::Event::PointerMoved(at(60.0))]);
+        frame(vec![press(60.0, true)]);
+        for x in [120.0, 180.0] {
+            let (counts, _) = frame(vec![egui::Event::PointerMoved(at(x))]);
+            assert_eq!(counts, (1, 0), "still held at {x}");
+        }
+        let (counts, _) = frame(vec![press(180.0, false)]);
+        assert_eq!(counts.1, 1, "let go");
+        let (counts, _) = frame(Vec::new());
+        assert_eq!(counts, (0, 0));
     }
 
     #[test]

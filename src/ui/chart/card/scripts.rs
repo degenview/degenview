@@ -226,7 +226,7 @@ impl ChartCard {
         candles: &[Kline],
     ) -> Option<InstanceStatus<'_>> {
         let series = self.pine_series(symbol, source, Some(timeframe), candles);
-        self.pine.status_of(instance, &series)
+        self.pine.status_of(instance, &series, self.replay_pass)
     }
 
     /// Whether the instance's latest run has been going on long enough to show a busy state. A
@@ -336,6 +336,7 @@ impl ChartCard {
         let chart = ChartFrame {
             bars,
             series,
+            replay_pass: self.replay_pass,
             theme: self.script_theme(),
             visible_range: self.visible_open_range(bars),
             replaying: self.replay_end.is_some(),

@@ -132,6 +132,9 @@ pub struct ChartFrame<'a> {
     pub bars: &'a [Kline],
     /// What those bars are.
     pub series: Series,
+    /// The pass of the replay that shows them (`ReplayEngine::pass`), `None` on the live market.
+    /// Bars that come within one follow those a run saw; another is another history.
+    pub replay_pass: Option<u64>,
     /// The colours the chart is drawn on: what `chart.bg_color` and `chart.fg_color` read.
     pub theme: ChartTheme,
     /// The open times of the first and last bar on screen, for a script that reads them.
@@ -159,6 +162,8 @@ pub struct InstanceStatus<'a> {
 struct Computed {
     output: Arc<VisualOutput>,
     bars: Arc<Vec<Kline>>,
+    /// The replay pass the run was in.
+    replay_pass: Option<u64>,
 }
 
 /// How an output was last made ready to draw: the style choices, and where the run's bars lie
@@ -192,6 +197,9 @@ struct Run {
     inputs: HashMap<String, StoredInput>,
     /// The series the run was started for: its output is of these bars.
     series: Series,
+    /// The replay pass it runs in. A script runs afresh as a replay starts, jumps or ends, as on
+    /// TradingView: what it kept from the bars it saw as the newest is not of the next history.
+    replay_pass: Option<u64>,
     /// The chart colours the script ran against; a script that reads them runs again when they
     /// change.
     theme: ChartTheme,
@@ -219,6 +227,9 @@ struct Run {
     /// it replaced last drew cleanly over the same series. `None` while there is neither, and the
     /// run is still to be answered.
     output: Option<Computed>,
+    /// This run's own latest result, never one it stands in for: what may be said of the script as
+    /// it is applied now.
+    answer: Option<Arc<VisualOutput>>,
     /// The runtime failure that stopped this run early.
     error: Option<Diagnostic>,
     /// The last run that finished without a runtime failure: what stays on screen while a newer
@@ -233,10 +244,13 @@ struct Run {
 }
 
 impl Run {
-    /// Whether this run is of `instance` as it is applied now, over the bars of `series`: what it
-    /// computed describes them.
-    fn is_of(&self, instance: &PineInstance, series: &Series) -> bool {
-        self.source == instance.source && self.inputs == instance.inputs && self.series == *series
+    /// Whether this run is of `instance` as it is applied now, over the bars of `series` as
+    /// `replay_pass` shows them: what it computed describes them.
+    fn is_of(&self, instance: &PineInstance, series: &Series, replay_pass: Option<u64>) -> bool {
+        self.source == instance.source
+            && self.inputs == instance.inputs
+            && self.series == *series
+            && self.replay_pass == replay_pass
     }
 
     fn status(&self) -> Option<InstanceStatus<'_>> {
@@ -431,17 +445,23 @@ impl ChartRuns {
         self.runs.get(&id)?.status()
     }
 
-    /// [`Self::status`] of `instance` as it is applied now over `series`, `None` where the run is
-    /// of something else: what to answer when no frame may have brought the runs up to date.
+    /// How the run of `instance` as it is applied now over `series` in `replay_pass` went, `None`
+    /// where the run is of something else or has no result of its own yet: what to answer when no
+    /// frame may have brought the runs up to date.
     pub fn status_of(
         &self,
         instance: &PineInstance,
         series: &Series,
+        replay_pass: Option<u64>,
     ) -> Option<InstanceStatus<'_>> {
-        self.runs
+        let run = self
+            .runs
             .get(&instance.id)
-            .filter(|run| run.is_of(instance, series))?
-            .status()
+            .filter(|run| run.is_of(instance, series, replay_pass))?;
+        Some(InstanceStatus {
+            output: run.answer.as_ref()?,
+            error: run.error.as_ref(),
+        })
     }
 
     /// Whether the instance's latest run has been going on long enough to show a busy state. A
@@ -480,13 +500,15 @@ impl ChartRuns {
         Some((&computed.output, &computed.bars))
     }
 
-    /// The visible instances' last styled outputs for a chart of `bars` of `series`, in order and
-    /// laid on those bars: of a run over another series, only where its script draws. Unlike
-    /// [`Self::update`] it starts and requests nothing.
+    /// The visible instances' last styled outputs for a chart of `bars` of `series` in
+    /// `replay_pass`, in order and laid on those bars: of what was drawn over another series or in
+    /// another pass, only where its script draws. Unlike [`Self::update`] it starts and requests
+    /// nothing.
     pub fn last_outputs(
         &self,
         instances: &[PineInstance],
         series: &Series,
+        replay_pass: Option<u64>,
         bars: &[Kline],
     ) -> Vec<(Arc<VisualOutput>, VisualOrder, u64)> {
         instances
@@ -495,7 +517,11 @@ impl ChartRuns {
             .filter_map(|instance| {
                 let run = self.runs.get(&instance.id)?;
                 let declared = run.declared.as_ref()?;
-                let output = if run.series != *series {
+                let of_another_pass = run
+                    .output
+                    .as_ref()
+                    .is_some_and(|computed| computed.replay_pass != replay_pass);
+                let output = if run.series != *series || of_another_pass {
                     declared.placement()
                 } else {
                     let overrides = &instance.style_overrides;
@@ -545,7 +571,7 @@ impl ChartRuns {
         let mut outputs = Vec::new();
         for instance in instances.iter().filter(|i| i.visible) {
             let configured = self.runs.get(&instance.id).is_some_and(|run| {
-                run.is_of(instance, &chart.series)
+                run.is_of(instance, &chart.series, chart.replay_pass)
                     // Another background is a reason to run again only for a script that reads it.
                     && (run.theme == chart.theme || !reads_chart_colors(&instance.source))
                     // A series it requested was rewritten: its earlier bars are computed again.
@@ -581,15 +607,18 @@ impl ChartRuns {
                 let computed = Computed {
                     output: Arc::new(result.output),
                     bars: Arc::clone(&run.requested_bars),
+                    replay_pass: run.replay_pass,
                 };
-                let shown = match (&result.error, run.last_valid.clone()) {
-                    (None, _) => {
-                        run.last_valid = Some(computed.clone());
-                        computed
-                    }
-                    (Some(_), Some(valid)) => valid,
-                    (Some(_), None) => computed,
+                run.answer = Some(Arc::clone(&computed.output));
+                // What another pass drew stood in only until this run had a result.
+                run.last_valid = match &result.error {
+                    None => Some(computed.clone()),
+                    Some(_) => run
+                        .last_valid
+                        .take()
+                        .filter(|valid| valid.replay_pass == run.replay_pass),
                 };
+                let shown = run.last_valid.clone().unwrap_or(computed);
                 let compiled = result.placement_known || run.last_valid.is_some();
                 run.declared = compiled.then(|| Declared(Arc::clone(&shown.output)));
                 run.output = Some(shown);
@@ -676,6 +705,7 @@ impl ChartRuns {
                 source: instance.source.clone(),
                 inputs: instance.inputs.clone(),
                 series: chart.series.clone(),
+                replay_pass: chart.replay_pass,
                 theme: chart.theme,
                 libraries: imported_libraries(&instance.source),
                 worker,
@@ -690,6 +720,7 @@ impl ChartRuns {
                 styled: Arc::default(),
                 styled_with: None,
                 output: last_valid.clone(),
+                answer: None,
                 error: None,
                 last_valid,
                 busy_since: None,

@@ -39,8 +39,8 @@ impl ChartWorkspace {
         if rebasing {
             self.settle_replay();
             // A snapshot of the tab reads what its cards were told.
-            for index in 0..self.charts.len() {
-                self.apply_replay_cut(index);
+            for chart in &mut self.charts {
+                self.replay.apply_to(chart, shared);
             }
         }
     }
