@@ -345,7 +345,8 @@ installs the ARM64 installer over it (same `AppId`) or unzips the ARM64 zip. Ass
 
 ### Linux
 
-Hand-installed tarball (README: `~/.local/bin/degenview`). Trust as Windows; binaries unsigned.
+Hand-installed tarball (README: `~/.local/bin/degenview`). Trust as Windows; binaries have no code
+signature.
 
 - **Unpack**: `extract_tar_gz_binary` (`tar` crate, no default features, over `flate2`). Decompressed
   stream capped at `MAX_UNPACKED_BYTES`, at most `MAX_ENTRIES`; any unsafe name (absolute, `..`,
@@ -509,7 +510,10 @@ installers (Inno signs setup and uninstaller) and checks every signature
 - **Separate jobs** so the seed never shares a runner with build scripts or proc-macros.
 - **Try it** without a release: run the `Windows signing check` workflow.
 - A renewed certificate changes `CERTUM_CERT_SERIAL`.
-- **Not verified**: a real signature from this pipeline, SmartScreen's reaction.
+- Releases are signed by this pipeline (checked by `verify-authenticode.ps1`).
+- SmartScreen still warns (rc.61 x64 setup, downloaded with Edge, Windows VM): Edge says it "isn't
+  commonly downloaded" (Keep, then Keep anyway), and running it shows "Windows protected your PC".
+  Both name the publisher.
 
 ## iCloud entitlements
 
