@@ -3116,6 +3116,11 @@ mod right_click {
         assert_eq!(rig.card.viewport.horizontal.visible, visible);
         assert!(rig.card.viewport.vertical.is_default());
 
+        let wheeled = pane_zoom(&rig);
+        rig.frame(vec![egui::Event::Zoom(1.25)]);
+        assert!(pane_zoom(&rig) > wheeled, "spreading the fingers too");
+        assert_eq!(rig.card.viewport.horizontal.visible, visible);
+
         // Past the time of one double click, so the next two are a pair of their own.
         rig.time += 1.0;
         for _ in 0..2 {

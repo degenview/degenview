@@ -287,11 +287,13 @@ impl ChartCard {
         } else {
             data.outputs.iter().map(|(output, _, _)| output).collect()
         };
+        // Asked of the frame's own scripts: a picture's are frozen, and lay their panes out as
+        // they did then.
+        let scripts = data.scripts.unwrap_or(&self.instances);
         let pane_specs: Vec<PaneSpec> = pane_outputs
             .iter()
             .map(|(id, _)| {
-                let pane = self
-                    .instances
+                let pane = scripts
                     .iter()
                     .find(|instance| instance.id == *id)
                     .map(|instance| instance.pane);
