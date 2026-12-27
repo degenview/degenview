@@ -1,13 +1,13 @@
-//! The US and Indian stock market indices Yahoo charts. A fixed list, so that every answer about one (its
+//! The stock market indices Yahoo charts. A fixed list, so that every answer about one (its
 //! name, whether it has volume, that it is no share) comes from the symbol alone, with no request.
 //!
 //! The US ones but `^VIX` are calculated over the regular US stock session (09:30 to 16:00 New
-//! York) and share a stock's time grid; `^VIX` has its own, and the Indian ones keep the National
-//! Stock Exchange's ([`IndexHours`]). Yahoo lists many more under a
-//! `^`, among them ones with other hours (`^TNX`, `^VXN`): those need hours of their own and are
-//! not here.
+//! York) and share a stock's time grid; `^VIX` has its own, and one abroad has its exchange's
+//! ([`IndexHours`]). Yahoo lists many more under a `^`, among them ones with other hours (`^TNX`,
+//! `^VXN`): those need hours of their own and are not here.
 
 use super::search_text::{finds_entry, normalize};
+use super::yahoo_listing::{self, Listing};
 use std::time::Duration;
 
 /// The decimal places an index level is published in.
@@ -26,7 +26,7 @@ pub enum IndexVolume {
     Never,
 }
 
-/// When an index is calculated, which decides its time grid.
+/// When an index is calculated, which decides its time grid, and in what currency.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum IndexHours {
     /// The regular stock session.
@@ -34,8 +34,8 @@ pub enum IndexHours {
     /// Cboe's full day for `^VIX`: 03:15 to 16:15 New York, cut again at 09:30
     /// ([`Grid::CboeFull`](crate::market::bucket::Grid::CboeFull)).
     CboeFull,
-    /// The National Stock Exchange of India's session, 09:15 to 15:30 on India's clock.
-    Nse,
+    /// While this exchange outside the US trades, in its currency.
+    Abroad(&'static Listing),
 }
 
 /// One index, as Yahoo names it.
@@ -51,7 +51,7 @@ pub struct StockIndex {
     /// How late Yahoo publishes it; `None` where it is current. Measured 2026-12-04 in the
     /// session: quotes and candles of the delayed ones were 901 to 912 seconds old, the others'
     /// 1 to 6. Yahoo's own `exchangeDataDelayedBy` says 15 for AAPL, which arrives in 2 seconds,
-    /// so it is not read.
+    /// so it is not read. An index abroad has the delay of its exchange ([`Listing::delay`]).
     pub delay: Option<Duration>,
 }
 
@@ -87,22 +87,25 @@ const fn late(
     }
 }
 
-/// An index of the National Stock Exchange of India. Its intraday bars carry no volume, and its
-/// daily figure is not taken for one.
-const fn indian(
+/// [`index`] of an exchange outside the US. Yahoo's intraday bars of these carry no volume, and
+/// their daily figure is not taken for one: in Asia's east it is the exchange's, in a unit of its
+/// own (measured 2026-12-27).
+const fn abroad(
     symbol: &'static str,
     name: &'static str,
     aliases: &'static [&'static str],
+    exchange: &'static Listing,
 ) -> StockIndex {
     StockIndex {
-        hours: IndexHours::Nse,
+        hours: IndexHours::Abroad(exchange),
+        delay: exchange.delay,
         ..index(symbol, name, aliases, Never)
     }
 }
 
 use IndexVolume::{Always, Intraday, Never};
 
-pub const STOCK_INDICES: [StockIndex; 13] = [
+pub const STOCK_INDICES: [StockIndex; 16] = [
     index("^GSPC", "S&P 500", &["SPX", "US500"], Always),
     index("^NDX", "Nasdaq 100", &["NDX", "NAS100", "US100"], Intraday),
     index("^IXIC", "Nasdaq Composite", &["IXIC"], Always),
@@ -122,8 +125,36 @@ pub const STOCK_INDICES: [StockIndex; 13] = [
         hours: IndexHours::CboeFull,
         ..late("^VIX", "Cboe Volatility Index", &["VIX"], Never)
     },
-    indian("^NSEI", "Nifty 50", &["NIFTY", "NIFTY50"]),
-    indian("^NSEBANK", "Nifty Bank", &["BANKNIFTY", "NIFTYBANK"]),
+    abroad(
+        "^NSEI",
+        "Nifty 50",
+        &["NIFTY", "NIFTY50"],
+        &yahoo_listing::NSE,
+    ),
+    abroad(
+        "^NSEBANK",
+        "Nifty Bank",
+        &["BANKNIFTY", "NIFTYBANK"],
+        &yahoo_listing::NSE,
+    ),
+    abroad(
+        "^N225",
+        "Nikkei 225",
+        &["N225", "NI225", "JP225"],
+        &yahoo_listing::TOKYO,
+    ),
+    abroad(
+        "^HSI",
+        "Hang Seng Index",
+        &["HSI", "HK50"],
+        &yahoo_listing::HONG_KONG,
+    ),
+    abroad(
+        "^TWII",
+        "Taiwan Weighted Index",
+        &["TWII", "TAIEX", "IX0001"],
+        &yahoo_listing::TWSE,
+    ),
 ];
 
 /// The index Yahoo calls `symbol`, in any case.
@@ -134,21 +165,25 @@ pub fn find(symbol: &str) -> Option<&'static StockIndex> {
         .find(|index| index.symbol.eq_ignore_ascii_case(symbol))
 }
 
-/// The index the National Stock Exchange's `ticker` names (`NIFTY`), as TradingView writes it
-/// after `NSE:`.
-pub fn nse_index(ticker: &str) -> Option<&'static StockIndex> {
+/// The index `ticker` names on `exchange`, an exchange abroad, both as TradingView writes them:
+/// `NIFTY` on `NSE`, `TAIEX` on `TWSE`.
+pub fn listed_on(exchange: &str, ticker: &str) -> Option<&'static StockIndex> {
     let needle = normalize(ticker);
-    STOCK_INDICES
-        .iter()
-        .find(|index| index.hours == IndexHours::Nse && index.is_ticker(&needle))
+    STOCK_INDICES.iter().find(|index| {
+        index
+            .exchange_abroad()
+            .and_then(|listing| listing.exchange)
+            .is_some_and(|name| name.eq_ignore_ascii_case(exchange.trim()))
+            && index.is_ticker(&needle)
+    })
 }
 
 impl StockIndex {
-    /// The currency its level is in.
-    pub fn currency(&self) -> &'static str {
+    /// The exchange outside the US it is calculated on, if it is.
+    pub fn exchange_abroad(&self) -> Option<&'static Listing> {
         match self.hours {
-            IndexHours::Stocks | IndexHours::CboeFull => "USD",
-            IndexHours::Nse => "INR",
+            IndexHours::Abroad(exchange) => Some(exchange),
+            IndexHours::Stocks | IndexHours::CboeFull => None,
         }
     }
 
@@ -209,20 +244,29 @@ mod tests {
         assert_eq!(found("vix"), ["^VIX"]);
         assert_eq!(found("banknifty"), ["^NSEBANK"]);
         assert_eq!(found("nifty"), ["^NSEI", "^NSEBANK"]);
+        assert_eq!(found("nikkei"), ["^N225"]);
+        assert_eq!(found("hang seng"), ["^HSI"]);
+        assert_eq!(found("taiex"), ["^TWII"]);
     }
 
     #[test]
-    fn five_indices_are_published_a_quarter_hour_late() {
+    fn an_index_published_late_says_by_how_much() {
         let late: Vec<_> = STOCK_INDICES
             .iter()
-            .filter(|index| index.delay.is_some())
-            .map(|index| index.symbol)
+            .filter_map(|index| Some((index.symbol, index.delay?.as_secs() / 60)))
             .collect();
-        assert_eq!(late, ["^RUT", "^NYA", "^OEX", "^MID", "^VIX"]);
-        assert!(
-            STOCK_INDICES
-                .iter()
-                .all(|index| index.delay.is_none_or(|delay| delay.as_secs() == 900))
+        assert_eq!(
+            late,
+            [
+                ("^RUT", 15),
+                ("^NYA", 15),
+                ("^OEX", 15),
+                ("^MID", 15),
+                ("^VIX", 15),
+                ("^N225", 30),
+                ("^HSI", 15),
+                ("^TWII", 20)
+            ]
         );
     }
 
@@ -230,6 +274,8 @@ mod tests {
     fn only_a_listed_symbol_is_an_index() {
         assert_eq!(find(" ^gspc ").map(|index| index.name), Some("S&P 500"));
         assert_eq!(find("^TNX"), None);
+        // Yahoo's rows of it end half an hour before Seoul's close.
+        assert_eq!(find("^KS11"), None);
         assert_eq!(
             find("^vix").map(|index| index.hours),
             Some(IndexHours::CboeFull)

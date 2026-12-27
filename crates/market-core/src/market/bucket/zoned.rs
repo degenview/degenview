@@ -145,6 +145,33 @@ pub static KOLKATA_ZONE: ZoneRules = ZoneRules {
     intraday_from_ms: 33_300_000,
 };
 
+/// Taipei: UTC+8 all year. Its last summer time was in 1979, before any candle served here.
+pub static TAIPEI_ZONE: ZoneRules = ZoneRules {
+    name: "Asia/Taipei",
+    first_offset_ms: 8 * 3_600_000,
+    changes: &[],
+    week_starts_sunday: false,
+    intraday_from_ms: 0,
+};
+
+/// Hong Kong: UTC+8 all year. Its last summer time was in 1979; `^HSI`'s days begin in 1986.
+pub static HONG_KONG_ZONE: ZoneRules = ZoneRules {
+    name: "Asia/Hong_Kong",
+    first_offset_ms: 8 * 3_600_000,
+    changes: &[],
+    week_starts_sunday: false,
+    intraday_from_ms: 0,
+};
+
+/// Tokyo: UTC+9 all year. Its last summer time was in 1951; `^N225`'s days begin in 1965.
+pub static TOKYO_ZONE: ZoneRules = ZoneRules {
+    name: "Asia/Tokyo",
+    first_offset_ms: 9 * 3_600_000,
+    changes: &[],
+    week_starts_sunday: false,
+    intraday_from_ms: 0,
+};
+
 /// Moscow: UTC+3 since 26 October 2014. From 27 March 2011 to then it kept UTC+4 all year, and the
 /// years before it (back to 2007, where the Moscow Exchange's candles begin) changed clocks on the
 /// last Sundays of March and October, as Europe's do now.

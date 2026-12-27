@@ -92,10 +92,11 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     "ETF". With the box empty the tab lists the recent funds, else the well-known ones
     (`well_known::STOCKS` marked `etf` and `ETFS`).
   - **Indices** lists stock market indices (`DataSource::is_index`): Yahoo's (`^GSPC`, found as
-    `SPX` too; see [Market data](agent-guides/market-data.md)) and Oanda's and Tiingo's CFDs on
+    `SPX` too, and `^N225`, `^HSI` and `^TWII`; see [Market data](agent-guides/market-data.md)) and Oanda's and Tiingo's CFDs on
     them. They say "Index" and are in All too; Yahoo's are not under Stocks, and the CFDs stay
-    under Forex. With the box empty the tab lists all of Yahoo's, not the recent picks, and under a
-    second heading "Crypto market cap" the eight of `CRYPTOCAP` (below), then Vietcap's headline
+    under Forex. With the box empty the tab lists all of Yahoo's, not the recent picks, under "US
+    indices", "Indian indices" and "East Asian indices" (`search::yahoo_indices`), then under
+    "Crypto market cap" the eight of `CRYPTOCAP` (below), then Vietcap's headline
     indices and, under "Synthetic indices", all of Deriv's (`search::synthetic_indices`). The **Crypto** tab lists them when
     something typed finds them, but its empty box stays on recents or popular markets: it has no
     headed list of its own.
@@ -205,8 +206,9 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     contract symbol (`AAPL261218C00200000`) typed on All also finds it.
 - **Typed `VENUE:SYMBOL`** (`lookup.rs`, in every mode): `BINANCE:BTCUSDT`, `nasdaq: aapl`. The prefix
   is read by `degenview_market_core::market::venue`, the same parser the watchlist import uses (a provider's
-  watchlist slug, `TSX`, `TSXV`, `TADAWUL`, `BVC`, `NSE`, `XETR`, `MIL`, `BME`, `VIE`, `SIX` or `EURONEXT` (Yahoo
-  Finance's `.TO`, `.V`, `.SR`, `.CL`, `.NS`, `.DE`, `.MI`, `.MC`, `.VI` and `.SW`), or a US exchange, which is
+  watchlist slug, `TSX`, `TSXV`, `TADAWUL`, `BVC`, `NSE`, `XETR`, `MIL`, `BME`, `VIE`, `SIX`, `TWSE`, `TPEX` or
+  `EURONEXT` (Yahoo Finance's `.TO`, `.V`, `.SR`, `.CL`, `.NS`, `.DE`, `.MI`, `.MC`, `.VI`, `.SW`, `.TW`, `.TWO`
+  and `.PA`, `.AS` or `.BR`), or a US exchange, which is
   Alpaca's with keys saved and else Yahoo Finance's,
   `api_keys::stock_source`), in any case and with spaces. The symbol is the
   query and the prefix's provider the venue filter, over whatever the pull-down says (the pull-down

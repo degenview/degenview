@@ -264,6 +264,29 @@ mod tests {
         assert_eq!(quotes["NESN.SW"].timestamp_ms, Some(1_798_043_504_000));
     }
 
+    /// Prices and times of the chart answers of 2026-12-27, in the shape of a quote.
+    #[test]
+    fn asian_markets_are_priced_in_their_own_currency_and_an_index_has_no_volume() {
+        let body = r#"{"quoteResponse":{"result":[
+        {"symbol":"2330.TW","exchange":"TAI","quoteType":"EQUITY","currency":"TWD",
+        "regularMarketPrice":2120.0,"regularMarketPreviousClose":2065.0,
+        "regularMarketVolume":14491244,"regularMarketTime":1798090206},
+        {"symbol":"^N225","exchange":"OSA","quoteType":"INDEX","currency":"JPY",
+        "regularMarketPrice":60245.04,"regularMarketPreviousClose":60615.39,
+        "regularMarketVolume":66700000,"regularMarketTime":1798181103},
+        {"symbol":"6488.TWO","exchange":"TWO","quoteType":"EQUITY","currency":"USD",
+        "regularMarketPrice":524.0,"regularMarketTime":1798090205},
+        {"symbol":"7203.T","exchange":"JPX","quoteType":"EQUITY","currency":"JPY",
+        "regularMarketPrice":3540.0,"regularMarketTime":1798180200}]}}"#;
+        let (quotes, rejected) = parse(body, SHUT).expect("quotes");
+        let refused = ["6488.TWO", "7203.T"].map(str::to_owned);
+        assert_eq!(rejected, HashSet::from(refused));
+        assert_eq!(quotes["2330.TW"].price, 2120.0);
+        assert_eq!(quotes["2330.TW"].volume_24h, Some(14_491_244.0));
+        assert_eq!(quotes["^N225"].previous_day_price, Some(60_615.39));
+        assert_eq!(quotes["^N225"].volume_24h, None);
+    }
+
     #[test]
     fn a_foreign_etfs_post_market_fields_are_not_read_on_the_us_clock() {
         // 1794603600 is 16:00 New York on 2026-11-13; 1794607200 an hour later, a US post market.

@@ -839,10 +839,12 @@ mod tests {
     fn a_yahoo_listing_abroad_imports_and_exports_as_yahoo_writes_it() {
         let text = "YAHOO:ry.to\nYAHOO:asml.as\nXETR:SAP\n\
                     YAHOO:DCAM.PA\nYAHOO:AP-UN.TO\nYAHOO:3USL.MI\n\
-                    TSX:ENB\ntsx:bbd.b\nTSXV:DEF\nYAHOO:ECOPETROL.CL\nBVC:ECOPETROL";
+                    TSX:ENB\ntsx:bbd.b\nTSXV:DEF\nYAHOO:ECOPETROL.CL\nBVC:ECOPETROL\n\
+                    TWSE:2330\nYAHOO:6488.two\nYAHOO:^n225";
         let expected = "YAHOO:RY.TO\nYAHOO:ASML.AS\nYAHOO:SAP.DE\n\
                         YAHOO:DCAM.PA\nYAHOO:AP-UN.TO\nYAHOO:3USL.MI\n\
-                        YAHOO:ENB.TO\nYAHOO:BBD-B.TO\nYAHOO:DEF.V\nYAHOO:ECOPETROL.CL";
+                        YAHOO:ENB.TO\nYAHOO:BBD-B.TO\nYAHOO:DEF.V\nYAHOO:ECOPETROL.CL\n\
+                        YAHOO:2330.TW\nYAHOO:6488.TWO\nYAHOO:^N225";
         let mut list = Watchlist::new("L");
         let report = import_into(&mut list, &parse(text)).unwrap();
         assert!(report.skipped.is_empty(), "{:?}", report.skipped);
@@ -860,10 +862,11 @@ mod tests {
             Ok("ECOPETROL.CL".to_owned())
         );
         // A title after the ticker leaves the ticker its suffix, and an exchange's index is skipped.
-        let titled = parse("XETR:SAP|SAP SE\nXETR:DAX\nSIX:SMI|Swiss");
+        let titled = parse("XETR:SAP|SAP SE\nXETR:DAX\nSIX:SMI|Swiss\nTWSE:TAIEX|Taiwan");
         assert_eq!(
             instruments(&titled),
-            [("YAHOO".to_owned(), "SAP.DE".to_owned())]
+            [("YAHOO", "SAP.DE"), ("YAHOO", "^TWII")]
+                .map(|(source, symbol)| (source.to_owned(), symbol.to_owned()))
         );
         assert_eq!(titled.skipped.len(), 2, "{:?}", titled.skipped);
         // TradingView's one name for Paris, Amsterdam and Brussels: the ticker says which, and one
@@ -880,6 +883,8 @@ mod tests {
         // Alpaca lists none of them, and an exchange Yahoo has no support for here is refused.
         assert!(validate_market(DataSource::Alpaca, "RY.TO").is_err());
         assert!(validate_market(DataSource::Yahoo, "SAP.ST").is_err());
+        assert!(validate_market(DataSource::Yahoo, "7203.T").is_err());
+        assert!(validate_market(DataSource::Yahoo, "^KS11").is_err());
         assert!(validate_market(DataSource::Yahoo, ".TO").is_err());
     }
 

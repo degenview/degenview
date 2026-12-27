@@ -126,6 +126,14 @@ fn sums_and_differences_carry_no_float_noise() {
     assert_eq!(spread.value(&[0.000_000_03, 0.000_000_01]), 0.000_000_02);
 }
 
+/// TradingView's name of an index beside an exchange's shares is Yahoo's index.
+#[test]
+fn a_leg_can_be_the_index_of_an_exchange_abroad() {
+    let ratio = formula("TWSE:2330/TWSE:TAIEX");
+    let legs: Vec<&str> = ratio.legs().iter().map(|leg| leg.symbol.as_str()).collect();
+    assert_eq!(legs, ["2330.TW", "^TWII"]);
+}
+
 #[test]
 fn what_is_refused() {
     use FormulaError::*;

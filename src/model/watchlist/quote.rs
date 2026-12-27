@@ -1442,6 +1442,40 @@ mod tests {
         }
     }
 
+    /// Tokyo's and Hong Kong's indices read shut over lunch, Taiwan's market has none; each is as
+    /// late as it says.
+    #[test]
+    fn an_asian_market_reads_shut_over_its_lunch_and_after_its_close() {
+        use degenview_market_core::calendar::parse_iso8601;
+        // Wednesday 2 December 2026.
+        for (symbol, time, freshness) in [
+            // 09:00 to 11:30 and 12:30 to 15:30 at UTC+9, half an hour late.
+            ("^N225", "00:29", Freshness::MarketClosed),
+            ("^N225", "00:30", Freshness::Live),
+            ("^N225", "02:59", Freshness::Live),
+            ("^N225", "03:00", Freshness::MarketClosed),
+            ("^N225", "04:00", Freshness::Live),
+            ("^N225", "07:00", Freshness::MarketClosed),
+            // 09:30 to 12:00 and 13:00 to 16:10 at UTC+8, a quarter hour late.
+            ("^HSI", "04:15", Freshness::MarketClosed),
+            ("^HSI", "05:15", Freshness::Live),
+            ("^HSI", "08:24", Freshness::Live),
+            ("^HSI", "08:25", Freshness::MarketClosed),
+            // 09:00 to 13:30 at UTC+8, twenty minutes late.
+            ("2330.TW", "01:19", Freshness::MarketClosed),
+            ("2330.TW", "04:20", Freshness::Live),
+            ("^TWII", "05:49", Freshness::Live),
+            ("6488.TWO", "05:50", Freshness::MarketClosed),
+        ] {
+            let at = parse_iso8601(&format!("2026-12-02T{time}:00Z")).unwrap();
+            assert_eq!(
+                evaluate_freshness((symbol, DataSource::Yahoo), at, at),
+                freshness,
+                "{symbol} {time}"
+            );
+        }
+    }
+
     /// A future is shut in the hours its exchange keeps between sessions, a currency pair is not,
     /// and the grains keep long ones.
     #[test]

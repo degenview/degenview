@@ -75,10 +75,16 @@ condition about the gap or the previous day leaves out a day that has no previou
 - **A Saudi share** (Yahoo Finance, `MarketHours::SaudiDays`): the UTC date, which holds the
   exchange's whole session (10:00–15:00 in Riyadh, 07:00–12:00 UTC). Its week is Sunday to Thursday,
   so the weekday toggles of a Friday or Saturday never match a day.
+- **A Taiwanese share or ETF, `^N225`, `^HSI` and `^TWII`** (Yahoo Finance,
+  `MarketHours::EastAsianDays`): the UTC date, which holds the exchange's whole session (between 00:00
+  and 08:10 UTC).
 - **A European share or ETF** (Yahoo Finance, `MarketHours::ExchangeDays`): the UTC date, which holds its
   exchange's whole session (09:00–17:30 Central European time). Its hourly bars are cut on UTC, not
   on the session, so a day's first bar can hold only the open.
 - **Everything else**: the UTC date.
+- An intraday bar cut on a time zone's clock (`Grid::Zoned`) is dated on that clock too, as a daily
+  one: it can open the evening before in UTC (Tokyo's 4h at 23:00, Vietnam's 6h at 23:00, Moscow's
+  8h at 21:00). A MetaTrader terminal's bars are so dated on its server's clock.
 - A previous day more than five calendar days earlier is a hole in the data, so nothing is compared
   with it.
 - Bars are the market's own candles up to the replay position, never a constructed chart type's

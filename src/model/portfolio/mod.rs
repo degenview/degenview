@@ -511,6 +511,14 @@ mod tests {
         assert!(!holdable(DataSource::Yahoo, "ECOPETROL.CL"));
     }
 
+    /// Nor are Taiwan dollars, and an index is a number.
+    #[test]
+    fn a_taiwanese_share_or_an_index_abroad_is_not_an_asset_a_portfolio_holds() {
+        for symbol in ["2330.TW", "6488.TWO", "^N225", "^HSI"] {
+            assert!(!holdable(DataSource::Yahoo, symbol), "{symbol}");
+        }
+    }
+
     #[test]
     fn an_option_is_not_an_asset_a_portfolio_holds() {
         assert!(holdable(DataSource::Yahoo, "AAPL"));

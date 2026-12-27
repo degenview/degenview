@@ -185,7 +185,7 @@ and is left to the guesses. Unit tests publish nothing from the network.
   still answers and lists the funds as shares until the next search finds them. Biquote's shares carry no
   flag, so it has no ETFs. A recent pick keeps the flag (`RecentMarket::etf`).
 - `VENUE:SYMBOL` text (`BINANCE:BTCUSDT`, `NASDAQ:AAPL`) is read only by `degenview_market_core::market::venue`
-  (watchlist slugs plus `US_EXCHANGES`, and `TSX`/`TSXV`/`TADAWUL`/`BVC`/`NSE`/`XETR`/`MIL`/`BME`/`VIE`/`SIX`/`EURONEXT`, which are Yahoo's `.TO`/`.V`/`.SR`/`.CL`/`.NS`/`.DE`/`.MI`/`.MC`/`.VI`/`.SW`); the watchlist import, the picker and Pine scripts all use
+  (watchlist slugs plus `US_EXCHANGES`, and `TSX`/`TSXV`/`TADAWUL`/`BVC`/`NSE`/`XETR`/`MIL`/`BME`/`VIE`/`SIX`/`TWSE`/`TPEX`/`EURONEXT`, which are Yahoo's `.TO`/`.V`/`.SR`/`.CL`/`.NS`/`.DE`/`.MI`/`.MC`/`.VI`/`.SW`/`.TW`/`.TWO` and, by the ticker, `.PA`/`.AS`/`.BR`); the watchlist import, the picker and Pine scripts all use
   it. An exchange names a listing, not a provider: each caller passes who serves US stocks
   (`api_keys::stock_source`, or `stock_source_looked_up` where it may wait: Alpaca with keys saved,
   else Yahoo Finance, whose share classes take a hyphen, `venue::us_ticker`). The TradingView import
@@ -468,8 +468,8 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
 ## Prices carry the market's currency
 
 Never write `$` in front of a market's price or turnover. Ask `DataSource::price_currency(symbol)`
-(the pair's `quote_asset`, else the listing's own for a European, a Toronto, a Saudi or a Colombian listing on Yahoo
-(`yahoo_listing::currency`: euros, Swiss francs, Canadian dollars, riyals, Colombian pesos), else US dollars: stocks, CoinGecko coins, DEX pools
+(the pair's `quote_asset`, else the exchange's own for a listing or an index abroad on Yahoo
+(`DataSource::abroad`: euros, Swiss francs, Canadian dollars, riyals, Colombian pesos, rupees, Taiwan dollars, yen, Hong Kong dollars), else US dollars: stocks, CoinGecko coins, DEX pools
 and prediction markets; a portfolio asset takes it too, `asset_from_search_result`) and write the sum with `crate::format::headline` or `in_currency`: `$` for a dollar or a
 coin pegged to one (`market::currency::is_dollar_quote`), `€`, `£`, otherwise the code after the
 number (`152.345 JPY`). A DEX search hit's own quote (`WETH`) names the pool, not what its prices
@@ -620,8 +620,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   09:26) and of the day's last bar (16:15, TradingView 16:16). Session statistics take the bars
   that reach into 09:30 to 16:00, so an hourly or longer last bar runs on to 16:15.
 - **Yahoo's indices are a fixed list** (`degenview_market_core::market::index`, ids as Yahoo
-  writes them: `^GSPC`, `^NDX`, `^IXIC`, `^DJI`, `^RUT`, `^VIX` and a few more). All but `^VIX`
-  are calculated over the regular stock session (probed 2026-12-04), so they sit on
+  writes them: `^GSPC`, `^NDX`, `^IXIC`, `^DJI`, `^RUT`, `^VIX` and a few more, and those of
+  exchanges abroad below: `^N225`, `^HSI`, `^TWII`, `^NSEI` and `^NSEBANK`). All the US ones but `^VIX` are calculated over the regular stock session (probed 2026-12-04), so they sit on
   `Grid::UsEquities`. Others Yahoo lists have other hours (`^VIX9D` to 16:15, `^VXN` daily only,
   `^TNX` 08:20-15:00, `DX-Y.NYB` nearly round the clock) and need hours of their own; a `^` symbol
   outside the list is unknown. **Days reach back before 1970** (`^GSPC` from 1927-12-30): an older page is
@@ -638,7 +638,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   which decides Volume Bars and Volume Candles. An index is no stock
   (`DataSource::is_stock(symbol)`): no logo, company events, extended hours or portfolio holding,
   prices written without a currency sign (`written_currency`; `price_currency` stays USD for
-  Pine), alerts only in points (MCP says `currency: "points"`), refused by the portfolio ledger as
+  Pine, or the currency of an index abroad), alerts only in points (MCP says `currency: "points"`), refused by the portfolio ledger as
   perpetuals are (`model::portfolio::holdable`, the picker's and the CSV import's rule too),
   `syminfo.type` `index`. `trades_us_session()` is what stocks and
   indices share. Not done: TradingView's names (`SP:SPX`) are not read as these by the watchlist
@@ -650,7 +650,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   `^OEX`, `^MID` and `^VIX` are 15 minutes late (measured 2026-12-04, quotes 901 to 907 s old; the
   others 1 to 3 s), and every Yahoo future 10 minutes (measured 2026-12-07, quotes and candles
   602 s old at the least; the currency pairs 1 s). The European listings are 15 minutes late, Milan's
-  20 and Zurich's 30, as Yahoo states (below), not measured. A late market's hours and bar countdown are read
+  20 and Zurich's 30, Taiwan's 20, `^TWII` 20, `^HSI` 15 and `^N225` 30, as Yahoo states (below), not
+  measured. A late market's hours and bar countdown are read
   at `market_time_ms`, so it reads open, and counts down, for as long after the close. Yahoo's `exchangeDataDelayedBy` is not read by
   the app: it says 15 for `AAPL`, which arrives in 2 s. `live_yahoo_quotes_are_as_late_as_declared` (ignored) shows a change. The delay
   widens a price alert's allowed age (`maximum_price_age_secs`), the script alert's settle delay
@@ -1158,7 +1159,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   the stablecoin at ~$1. Unreadable tokens: base, unremembered.
 - **Exchange hours are data** (`market::schedule`): a `Schedule` is a clock and a week of sessions,
   and `DataSource::schedule` says which market keeps one (a Yahoo listing's row in
-  `yahoo_listing::LISTINGS`, Vietcap, Moscow). A quote's Live or Market closed and
+  `yahoo_listing::LISTINGS`, the exchange of an index abroad, Vietcap, Moscow). A quote's Live or Market closed and
   `bars_are_settled` ask that one, so a new exchange is a `Schedule` and no new branch. A quote asks
   at the market's time (`market_time_ms`), which for a late market is behind the clock. Markets on a
   US or Toronto session grid keep the grid's hours, which know holidays and half days; a `Schedule`
@@ -1181,7 +1182,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
     auction's price, which no older day has. It is left out: a candle that took it would change its
     close a day later. So the last intraday candle closes at the last trade before the auction and
     the day at the auction's price. Brussels alone sends the auction itself, with its volume, and it
-    is a candle there. The rule is one for Europe and India (`ClosingPrint::LeftOut`): a row with
+    is a candle there. The rule is one for Europe, India and Asia's east (`ClosingPrint::LeftOut`): a row with
     **no volume**, stamped **after the day's close** (`Schedule::is_after_close`), is no candle.
   - **Intraday volume is not the day's**, mostly a fifth to three quarters of it: Yahoo leaves out the
     first candle's at 1 and 5 minutes and, but for Brussels, the closing auction. The longer lengths
@@ -1189,7 +1190,9 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   - Prices come to four places at most; the exchanges' price steps are not known here (#1525).
   - `XETR:SAP`, `MIL:ENI`, `BME:SAN`, `VIE:VOE` and `SIX:NESN` read as Yahoo's tickers. TradingView's
     indices under those names (`XETR:DAX`, `SIX:SMI`) are no listings and are skipped
-    (`yahoo_listing::INDEX_TICKERS`, read by `venue::source_for_ticker`).
+    (`yahoo_listing::INDEX_TICKERS`, read by `venue::source_for_ticker`). One charted here is read
+    under its exchange's name by any of its tickers (`index::listed_on`): `NSE:NIFTY` is `^NSEI`,
+    `TWSE:TAIEX` and `TWSE:IX0001` are `^TWII`.
   - **`EURONEXT:` stands for three suffixes, so the ticker says which** (`EURONEXT:ASML` is
     `ASML.AS`, `EURONEXT:MC` `MC.PA`): `market::euronext` reads `euronext.txt`, a ticker and a
     suffix per line from Euronext's own lists of shares and funds, the city checked against Yahoo
@@ -1212,6 +1215,59 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   - Live checks: `live_yahoo_serves_european_shares` and, in European hours,
     `live_yahoo_european_quotes_are_no_later_than_declared`
     (`cargo test -p degenview --lib service::wiring::live_tests::live_yahoo_ -- --ignored --nocapture`).
+- **Taiwanese listings** (Yahoo Finance only) are shares and ETFs of the Taiwan Stock Exchange `.TW`
+  (`TWSE`) and the Taipei Exchange `.TWO` (`TPEX`), in Taiwan dollars on
+  `Grid::Zoned(&TAIPEI_ZONE)`. Measured 2026-12-27, the market shut, on `2330.TW`, `0050.TW` and
+  `6488.TWO`:
+  - The session is 09:00 to 13:30 with no break (`schedule::TAIWAN`). At every length the intraday
+    rows are cut on the clock, and their open, high and low are the day's: over 39 days of half
+    hours of `2330.TW` the open was the day's on each, the high on 37 and the low on 37.
+  - The closing auction (13:25 to 13:30) is no row, so the last candle closes at the last trade
+    before it and the day at the auction's price, up to 0.9 % apart. The newest day alone ends with
+    a flat row with no volume at 13:30, which is left out (`ClosingPrint::LeftOut`).
+  - The first candle of a day has no volume at 1 and 5 minutes. Volume adds up to six to ten tenths
+    of the day's.
+  - A day with no trade at all (23 October 2026) is a flat row with no volume in Yahoo's days, and
+    stays one here. Holidays read as weekdays.
+  - A window is sized by the exchange's hours (`gap_factor`): 22.5 hours of a week, where six times
+    the bars asked for would come short.
+- **East Asian indices**: `^N225` (`TSE`'s clock and yen), `^HSI` (Hong Kong's) and `^TWII`
+  (Taipei's) are, like India's below, entries of `market::index` whose `IndexHours::Abroad` names
+  their exchange, a `Listing`; everything that asks for a listing's hours, currency or closing row
+  asks `DataSource::abroad`, which answers for both. Measured 2026-12-27:
+  - Open, high and low of the half hours are the day's on 110 of the three's 116 days. `^HSI`'s last
+    candle closes at the day's close too, as its rows run through the closing auction, to 16:08
+    (`schedule::HONG_KONG` ends at 16:10); the others' at the last value before theirs.
+  - They have no volume in intraday rows, so **a row in the lunch break or after the close is no
+    candle** (`Schedule::is_after_close`). Yahoo stamps
+    rows into the lunch break, a value of the session's last seconds and then the same again
+    (`^N225` at 11:30, where it still moves, and at 11:35; `^HSI` from 12:00 to 12:05), and one at
+    the close of the newest day. On Hong Kong's half days (24 and 31 December, the eve of the Lunar
+    New Year) the auction after 12:00 is left out with them: the last candle of 2026-12-24 closes at
+    22675.45, the day at 22697.41.
+  - The daily rows carry a figure for volume, which is the exchange's, not the index's: none is
+    drawn.
+  - Yahoo's days are right on the half days as well.
+  - A script's `session.*` run round the clock on these and on Taiwan's shares, in the exchange's
+    time zone (#1789).
+  - Tokyo's close moved from 15:00 to 15:30 on 5 November 2024, further back than Yahoo's intraday
+    rows are asked for (59 days), so only today's hours are kept.
+- **Asian markets left out**, all measured 2026-12-27:
+  - **Tokyo's shares** (`.T`): the intraday rows lack the first minutes of most days at every
+    length. The 1 and 5 minute rows mostly begin at 09:05 (`7203.T`, `6758.T`, `1306.T`), and of 38
+    days of `7203.T`'s half hours the first open was not the day's on 28 (up to 2.6 % off), the high
+    on 12, the low on 6.
+  - **Hong Kong's shares** (`.HK`): intraday rows are whole but for the opening auction (and the
+    closing one's volume on 12 of 39 days), but the daily row of most half days is one price with no
+    volume (`0700.HK` 2026-12-24: 358.8 four times, where it traded from 355.8 to
+    361.6 and closed at 359), and stays so: `0005.HK` has eleven since 2020. Half hours and hours do
+    not reach back to repair them.
+  - **Korea** (`.KS`, `.KQ`, `^KS11`): the intraday rows stop at 15:00, the exchange at 15:30.
+- **Delay in Asia**: Yahoo's list of exchanges (<https://help.yahoo.com/kb/SLN2310.html>) says 20
+  minutes for Taiwan's two, 30 for the Nikkei indices and 15 for the Hang Seng ones. The quotes'
+  `exchangeDataDelayedBy` was not read. Live checks:
+  `live_yahoo_serves_taiwanese_shares_and_asian_indices` and, in Asian hours,
+  `live_yahoo_asian_quotes_are_no_later_than_declared`.
 - **Toronto listings** (Yahoo Finance only: `.TO` the TSX, `.V` TSX Venture, `yahoo_listing`) are
   shares and ETFs on `Grid::Toronto`: New York's hours, which are Toronto's, on the Toronto
   calendar (`session::Exchanges::Toronto`: its own holidays, and a half day on 24 December only).
@@ -1222,7 +1278,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   ([Currencies](../portfolio-page.md#currencies)). Cboe Canada (`.NE`) is not offered.
 - **National Stock Exchange of India** (Yahoo Finance only: `.NS` shares and ETFs, shown as `NSE`, a
   row of `yahoo_listing::LISTINGS`; the indices `^NSEI` and `^NSEBANK`, rows of
-  `index::STOCK_INDICES` with `IndexHours::Nse`). Rupees, weekdays 09:15 to 15:30 on India's clock
+  `index::STOCK_INDICES` with `IndexHours::Abroad`). Rupees, weekdays 09:15 to 15:30 on India's clock
   (`schedule::NSE`, `bucket::KOLKATA_ZONE`, no holidays modeled). Measured 2026-12-25 on
   `RELIANCE.NS` and `^NSEI`: days are stamped at the open, intraday bars run from 09:15
   (`ZoneRules::intraday_from_ms`), the hour is native for the indices alone (a share's own carries

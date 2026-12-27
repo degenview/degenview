@@ -3,9 +3,10 @@
 //! its market when typed and a script can ask for it.
 //!
 //! A prefix is a provider's watchlist slug ([`DataSource::watchlist_slug`]), a US stock exchange
-//! or one of the exchanges outside the US that Yahoo Finance charts by suffix (`yahoo_listing`). A US exchange names a
-//! listing, not a provider: the caller says who the user's US stocks come from (`us_stocks`:
-//! Alpaca once its keys are saved, else Yahoo Finance, which needs none).
+//! or one abroad that Yahoo Finance charts by suffix (`TSX`, `XETR`, `NSE`, `TWSE`:
+//! `yahoo_listing`). A US exchange names a listing, not a provider: the caller says who the
+//! user's US stocks come from (`us_stocks`: Alpaca once its keys are saved, else Yahoo Finance,
+//! which needs none).
 //! Anything else (POLONIEX, BITFINEX, HKEX) names a venue no provider
 //! here lists; the parse keeps the prefix so callers can say so.
 
@@ -106,15 +107,16 @@ fn nse_ticker(ticker: &str) -> String {
 }
 
 /// A ticker written after `prefix`, as the provider that prefix names lists it: a stock
-/// exchange's tickers are spelled for the source, any other venue's and a ticker the exchange
-/// does not list ([`source_for_ticker`]) are kept as written.
+/// exchange's tickers are spelled for the source and its index named as the source names it, any
+/// other venue's and a ticker the exchange does not list ([`source_for_ticker`]) are kept as
+/// written.
 pub fn listed_ticker(prefix: &str, source: DataSource, ticker: &str) -> String {
     if is_us_exchange(prefix) {
         us_ticker(source, ticker)
     } else if yahoo_listing::is_index_ticker(prefix, ticker) {
         ticker.to_owned()
     } else if let Some(suffix) = yahoo_listing::suffix_for(prefix, ticker) {
-        match index::nse_index(ticker).filter(|_| suffix == "NS") {
+        match index::listed_on(prefix, ticker) {
             Some(index) => index.symbol.to_owned(),
             None if suffix == "NS" => suffixed_ticker(suffix, &nse_ticker(ticker)),
             None => suffixed_ticker(suffix, ticker),
@@ -235,6 +237,11 @@ mod tests {
             ("BME:SAN", "SAN.MC"),
             ("VIE:VOE", "VOE.VI"),
             ("six: nesn", "nesn.SW"),
+            ("TWSE:2330", "2330.TW"),
+            ("TPEX:6488", "6488.TWO"),
+            ("tpex:6488.two", "6488.TWO"),
+            ("TWSE:TAIEX", "^TWII"),
+            ("twse: ix0001", "^TWII"),
         ] {
             let query = parse(text).expect(text);
             assert_eq!(query.source, Some(DataSource::Yahoo), "{text}");
@@ -251,6 +258,8 @@ mod tests {
             resolve("SIX:DAX"),
             Some((DataSource::Yahoo, "DAX.SW".to_owned()))
         );
+        // Tokyo's shares are not charted.
+        assert_eq!(parse("TSE:7203").and_then(|query| query.source), None);
     }
 
     #[test]

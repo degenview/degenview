@@ -4180,6 +4180,18 @@ msgstr "Дни индийской биржи"
 msgid "Indian indices"
 msgstr "Индексы Индии"
 
+#: src/model/session_stats/mod.rs
+msgid "East Asian exchange days"
+msgstr "Биржевые дни Восточной Азии"
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid "A day is a UTC date: this exchange opens and closes within one."
+msgstr "День — это дата UTC: эта биржа открывается и закрывается в пределах одной даты."
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "East Asian indices"
+msgstr "Индексы Восточной Азии"
+
 #: src/ui/drawing/properties/style.rs
 msgid "Color"
 msgstr "Цвет"

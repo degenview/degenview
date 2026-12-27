@@ -47,7 +47,6 @@ use crate::error::{ErrorKind, ProviderError};
 use crate::venue::candles::{CandleRequest, CandleSource, Span};
 use degenview_market_core::market::bucket::{FoldPlan, Grid};
 use degenview_market_core::market::contract::ContractKind;
-use degenview_market_core::market::index::{self, IndexHours};
 use degenview_market_core::market::schedule::Schedule;
 use degenview_market_core::market::session;
 use degenview_market_core::market::yahoo_listing::{self, ClosingPrint};
@@ -120,16 +119,18 @@ fn long_lead_ms(timeframe: Timeframe) -> i64 {
     }
 }
 
-/// How much wall-clock time a bar's worth of data spans on average: a stock's session is 6.5 of 24
-/// hours, and a future or currency pair trades the share of the week its grid says, which a window
-/// is sized by (with a margin for holidays: a pair's comes to 1.5).
-fn gap_factor(timeframe: Timeframe, grid: Grid) -> f64 {
+/// How much wall-clock time a bar's worth of data spans on average: a market trades
+/// `open_week_ms` of a week, which a window is sized by (with a margin for holidays: a pair's comes
+/// to 1.5). A stock's 6.5 of 24 hours come to 6 at the least, and an exchange that trades less than
+/// New York needs more: Taiwan's 4.5 hours come to 8.
+fn gap_factor(timeframe: Timeframe, grid: Grid, open_week_ms: i64) -> f64 {
     const WEEK_MS: f64 = 7.0 * DAY_MS as f64;
     const HOLIDAY_MARGIN: f64 = 1.07;
+    let traded = WEEK_MS / open_week_ms as f64 * HOLIDAY_MARGIN;
     match (timeframe.is_intraday(), grid.is_forex_day()) {
         (false, _) => 2.0,
-        (true, true) => WEEK_MS / grid.open_week_ms() as f64 * HOLIDAY_MARGIN,
-        (true, false) => 6.0,
+        (true, true) => traded,
+        (true, false) => traded.max(6.0),
     }
 }
 
@@ -143,10 +144,16 @@ fn min_lookback_ms(_: Timeframe) -> i64 {
 /// earlier `period1` costs it nothing. A `period1` before 1970 is negative seconds, which it takes.
 const EARLIEST_MS: i64 = -2_208_988_800_000;
 
-fn lookback_start_ms(timeframe: Timeframe, grid: Grid, requested: i64, now_ms: i64) -> i64 {
+fn lookback_start_ms(
+    timeframe: Timeframe,
+    grid: Grid,
+    open_week_ms: i64,
+    requested: i64,
+    now_ms: i64,
+) -> i64 {
     let span = (timeframe.nominal_ms() as f64
         * requested.max(1) as f64
-        * gap_factor(timeframe, grid)) as i64;
+        * gap_factor(timeframe, grid, open_week_ms)) as i64;
     (now_ms - span.max(min_lookback_ms(timeframe))).max(EARLIEST_MS)
 }
 
@@ -189,8 +196,10 @@ impl CandleSource for Yahoo {
         let earliest = earliest_start_ms(base, now);
         match span {
             Span::Latest(_) => {
+                let grid = plan.grid();
+                let week = DataSource::Yahoo.open_week(symbol.as_str(), grid).ms;
                 let since =
-                    lookback_start_ms(base, plan.grid(), requested as i64, now).max(earliest);
+                    lookback_start_ms(base, grid, week, requested as i64, now).max(earliest);
                 let fetched =
                     self.fetch_bars(symbol.as_str(), plan, since..now, i64::MAX, requested, now)?;
                 // A market with no bar in the newest window has nothing to chart.
@@ -630,7 +639,7 @@ pub(super) fn close_ms(timeframe: Timeframe, grid: Grid, open_ms: i64) -> i64 {
 /// Where Yahoo's bar stamped `stamp_ms` opens here: an intraday bar where it is stamped, a day's at
 /// the UTC midnight of its trading date. Yahoo stamps a US stock's day at the session's open, 09:30
 /// New York; a Saudi share's at its open, 10:00 in Riyadh, which is its zone's day; a European
-/// listing's at its exchange's open, 09:00 there; a future's at midnight New York of the
+/// or an Asian listing's or index's at its exchange's open; a future's at midnight New York of the
 /// date, 09:30 on a short day; and a currency pair's at midnight UTC, which is its trading date.
 ///
 /// While a session trades, Yahoo ends an intraday answer with the price now, stamped at the moment
@@ -655,7 +664,8 @@ fn open_ms(timeframe: Timeframe, grid: Grid, symbol: &str, stamp_ms: i64) -> i64
     } else if grid == Grid::WeekdayUtc {
         yahoo_listing::day_open_ms(symbol, stamp_ms).unwrap_or(stamp_ms)
     } else if matches!(grid, Grid::Zoned(_)) {
-        // Stamped at the session's open (10:00 in Riyadh); the bucket is the zone's own day.
+        // Stamped at the session's open (10:00 in Riyadh, 09:00 in Taipei and Tokyo); the bucket is
+        // the zone's own day.
         grid.bucket_start_ms(timeframe, stamp_ms)
     } else if grid.is_forex_day() {
         grid.dated_ms(stamp_ms)
@@ -692,20 +702,19 @@ fn take_closing_print(bars: &mut Vec<Kline>, length: Timeframe, grid: Grid) {
 }
 
 /// What becomes of the price Yahoo stamps where a session of `symbol` shuts: its listing's rule,
-/// and an Indian index's is its shares'.
+/// and an index abroad's is its exchange's.
 ///
 /// A [`ClosingPrint::LeftOut`] one is a flat row with no volume after the close, on the newest day
-/// alone (measured on the European exchanges 2026-12-27 and, with India's, 2026-12-28: at 17:30,
-/// Vienna's at 17:35, India's at 15:30). What trades after the close has volume and stays:
-/// Brussels' closing auction, a last trade in Vienna.
+/// alone (measured on the European exchanges, Taiwan's and Tokyo 2026-12-27 and, with India's,
+/// 2026-12-28: at 17:30, Vienna's at 17:35, Taipei's at 13:30, Tokyo's and India's at 15:30). An
+/// index is stamped on into the lunch break as well: a value of the session's last seconds
+/// (`^N225` still moves in its 11:30 row), then the same again, until 11:35 for `^N225` and 12:05
+/// for `^HSI`. What trades after the close has volume and stays: Brussels' closing auction, a last
+/// trade in Vienna.
 fn closing_print(symbol: &str) -> ClosingPrint {
-    if let Some(listing) = yahoo_listing::find(symbol) {
-        return listing.closing_print;
-    }
-    match index::find(symbol).map(|index| index.hours) {
-        Some(IndexHours::Nse) => ClosingPrint::LeftOut,
-        _ => ClosingPrint::Absent,
-    }
+    DataSource::Yahoo
+        .abroad(symbol)
+        .map_or(ClosingPrint::Absent, |listing| listing.closing_print)
 }
 
 /// Yahoo stamps one more price at the moment a session of `schedule` shuts
@@ -976,15 +985,26 @@ mod tests {
         assert_eq!(bars[0].open_time, 1_767_571_200_000);
     }
 
-    /// A European share's row as Yahoo answers it: stamp, open, high, low and close, volume.
-    type EuropeanRow = (i64, [f64; 4], u32);
+    /// A row as Yahoo answers it: stamp, open, high, low and close, volume.
+    type AnsweredRow = (i64, [f64; 4], u32);
 
     /// An answer about `symbol`, a share on the exchange Yahoo calls `exchange`.
-    fn european(symbol: &str, exchange: &str, currency: &str, rows: &[EuropeanRow]) -> String {
+    fn european(symbol: &str, exchange: &str, currency: &str, rows: &[AnsweredRow]) -> String {
+        answered_as(symbol, exchange, "EQUITY", currency, rows)
+    }
+
+    /// An answer about `symbol`, a market of `kind` on the exchange Yahoo calls `exchange`.
+    fn answered_as(
+        symbol: &str,
+        exchange: &str,
+        kind: &str,
+        currency: &str,
+        rows: &[AnsweredRow],
+    ) -> String {
         let prices = |at: usize| rows.iter().map(|row| row.1[at]).collect::<Vec<_>>();
         serde_json::json!({"chart": {"result": [{
             "meta": {"symbol": symbol, "currency": currency, "exchangeName": exchange,
-                "instrumentType": "EQUITY"},
+                "instrumentType": kind},
             "timestamp": rows.iter().map(|row| row.0).collect::<Vec<_>>(),
             "indicators": {"quote": [{"open": prices(0), "high": prices(1), "low": prices(2),
                 "close": prices(3), "volume": rows.iter().map(|row| row.2).collect::<Vec<_>>()}]}
@@ -1069,7 +1089,7 @@ mod tests {
         ] {
             let day = -86_400;
             let step = if asked.contains("30m") { 1_800 } else { 300 };
-            let rows: Vec<EuropeanRow> = (0..3_600 / step)
+            let rows: Vec<AnsweredRow> = (0..3_600 / step)
                 .map(|at| (dec_23(9, 0) + day + at * step, [10.0, 12.0, 9.0, 11.0], 100))
                 .collect();
             let rig = Rig::new();
@@ -1095,6 +1115,140 @@ mod tests {
             assert_eq!(bars.len(), 1, "{text}");
             assert_eq!(bars[0].open_time, (dec_23(9, 0) + day) * 1000, "{text}");
             assert_eq!(bars[0].volume, 100.0 * rows.len() as f64, "{text}");
+        }
+    }
+
+    /// `date` December 2026 at `hour:minute` on a clock `offset` hours ahead of UTC, in seconds.
+    fn december(offset: i64, date: i64, hour: i64, minute: i64) -> i64 {
+        let day = degenview_market_core::calendar::days_from_civil(2026, 12, date);
+        day * 86_400 + (hour - offset) * 3_600 + minute * 60
+    }
+
+    /// When the candles of an answer open, in seconds.
+    fn opens(bars: &[Kline]) -> Vec<i64> {
+        bars.iter().map(|bar| bar.open_time / 1000).collect()
+    }
+
+    /// Rows of `2330.TW` and `6488.TWO` of 2026-12-24 and -22, read on 2026-12-27.
+    #[test]
+    fn a_taiwanese_day_ends_with_its_last_trade_and_not_with_yahoos_closing_price() {
+        let at = |hour, minute| december(8, 24, hour, minute);
+        let tsmc = [
+            // The first five minutes of a day come with no volume, and are a candle.
+            (at(9, 0), [2100.0, 2110.0, 2095.0, 2105.0], 0),
+            (at(13, 15), [2120.0, 2120.0, 2115.0, 2115.0], 74_120),
+            (at(13, 20), [2120.0, 2125.0, 2115.0, 2125.0], 460_419),
+            (at(13, 30), [2120.0; 4], 0),
+        ];
+        let body = answered_as("2330.TW", "TAI", "EQUITY", "TWD", &tsmc);
+        let bars = parse_bars(&body, Timeframe::MINUTE_5, i64::MAX).expect("bars");
+        assert_eq!(opens(&bars), [at(9, 0), at(13, 15), at(13, 20)]);
+        assert_eq!((bars[2].close, bars[2].volume), (2125.0, 460_419.0));
+        let wafers = [
+            (at(12, 30), [527.0, 528.0, 523.0, 523.0], 129_773),
+            (at(13, 0), [524.0, 528.0, 522.0, 527.0], 342_758),
+            (at(13, 30), [524.0; 4], 0),
+        ];
+        let body = answered_as("6488.TWO", "TWO", "EQUITY", "TWD", &wafers);
+        let bars = parse_bars(&body, Timeframe::MINUTE_30, i64::MAX).expect("bars");
+        assert_eq!(opens(&bars), [at(12, 30), at(13, 0)]);
+        // A trade while the closing auction is gathered, two days earlier.
+        let auction = [(december(8, 22, 13, 25), [552.0; 4], 7_012)];
+        let body = answered_as("6488.TWO", "TWO", "EQUITY", "TWD", &auction);
+        let bars = parse_bars(&body, Timeframe::MINUTE_5, i64::MAX).expect("bars");
+        assert_eq!(bars.len(), 1);
+    }
+
+    /// Half hours of the three indices, read on 2026-12-27. None has a volume, so their hours tell
+    /// which rows are candles: not the value stamped on into the lunch break or at the close.
+    #[test]
+    fn an_index_abroad_has_no_candle_over_lunch_nor_after_its_close() {
+        let half_hours = |symbol: &str, exchange: &str, currency: &str, rows: &[AnsweredRow]| {
+            let body = answered_as(symbol, exchange, "INDEX", currency, rows);
+            parse_bars(&body, Timeframe::MINUTE_30, i64::MAX).expect("bars")
+        };
+        let at = |hour, minute| december(9, 25, hour, minute);
+        let nikkei = [
+            (at(11, 0), [60460.14, 60475.0, 60313.6, 60315.22], 0),
+            (at(11, 30), [60306.24, 60316.32, 60306.24, 60316.32], 0),
+            (at(12, 30), [60243.78, 60292.74, 60188.5, 60253.41], 0),
+            (at(15, 0), [60271.12, 60303.92, 60248.6, 60280.1], 0),
+            (at(15, 30), [60245.04; 4], 0),
+        ];
+        let bars = half_hours("^N225", "OSA", "JPY", &nikkei);
+        assert_eq!(opens(&bars), [at(11, 0), at(12, 30), at(15, 0)]);
+        assert_eq!(bars[2].close, 60280.1);
+
+        // Hong Kong's closing auction is a part of its day, on every day of the answer.
+        let at = |hour, minute| december(8, 23, hour, minute);
+        let hang_seng = [
+            (at(11, 30), [22725.91, 22728.8, 22685.79, 22708.02], 0),
+            (at(12, 0), [22707.79; 4], 0),
+            (at(13, 0), [22698.48, 22703.74, 22642.62, 22656.47], 0),
+            (at(15, 30), [22656.85, 22657.78, 22609.8, 22612.7], 0),
+            (at(16, 0), [22613.31, 22613.31, 22593.49, 22593.49], 0),
+        ];
+        let bars = half_hours("^HSI", "HKG", "HKD", &hang_seng);
+        assert_eq!(opens(&bars), [at(11, 30), at(13, 0), at(15, 30), at(16, 0)]);
+        assert_eq!(bars[3].close, 22593.49);
+
+        let at = |hour, minute| december(8, 24, hour, minute);
+        let taiex = [
+            (at(12, 30), [38059.26, 38095.2, 37990.22, 38015.3], 0),
+            (at(13, 0), [38014.02, 38084.73, 37932.88, 38078.38], 0),
+            (at(13, 30), [38040.02; 4], 0),
+        ];
+        let bars = half_hours("^TWII", "TAI", "TWD", &taiex);
+        assert_eq!(opens(&bars), [at(12, 30), at(13, 0)]);
+    }
+
+    /// Days of `2330.TW` and `^N225` as Yahoo answered on 2026-12-27, stamped at 09:00 there: each
+    /// is its zone's own day. The index's figure of the day is not drawn as its volume.
+    #[test]
+    fn an_asian_days_bar_opens_at_midnight_there() {
+        let rows = [
+            (
+                december(8, 23, 9, 0),
+                [2125.0, 2135.0, 2060.0, 2065.0],
+                24_032_203,
+            ),
+            (
+                december(8, 24, 9, 0),
+                [2100.0, 2140.0, 2095.0, 2120.0],
+                13_556_200,
+            ),
+        ];
+        let body = answered_as("2330.TW", "TAI", "EQUITY", "TWD", &rows);
+        let bars = parse_bars(&body, Timeframe::DAY_1, i64::MAX).expect("bars");
+        assert_eq!(opens(&bars), [december(8, 23, 0, 0), december(8, 24, 0, 0)]);
+        assert_eq!(bars[1].close_time, december(8, 25, 0, 0) * 1000 - 1);
+        assert_eq!((bars[1].close, bars[1].volume), (2120.0, 13_556_200.0));
+        let day = [(
+            december(9, 25, 9, 0),
+            [60493.359375, 60722.8515625, 60153.62109375, 60245.0390625],
+            66_700_000,
+        )];
+        let body = answered_as("^N225", "OSA", "INDEX", "JPY", &day);
+        let bars = parse_bars(&body, Timeframe::DAY_1, i64::MAX).expect("bars");
+        assert_eq!(opens(&bars), [december(9, 25, 0, 0)]);
+        assert_eq!((bars[0].close, bars[0].volume), (60245.04, 0.0));
+    }
+
+    /// The same answers in a wrong currency, and Tokyo's and Hong Kong's shares in their own.
+    #[test]
+    fn an_asian_market_the_app_does_not_know_is_refused() {
+        for (symbol, exchange, kind, currency) in [
+            ("2330.TW", "TAI", "EQUITY", "USD"),
+            ("^N225", "OSA", "INDEX", "USD"),
+            ("^KS11", "KSC", "INDEX", "KRW"),
+            ("7203.T", "JPX", "EQUITY", "JPY"),
+            ("0700.HK", "HKG", "EQUITY", "HKD"),
+            ("005930.KS", "KSC", "EQUITY", "KRW"),
+        ] {
+            let row = [(december(9, 24, 10, 0), [100.0; 4], 1)];
+            let body = answered_as(symbol, exchange, kind, currency, &row);
+            let refused = parse_bars(&body, Timeframe::DAY_1, i64::MAX).unwrap_err();
+            assert_eq!(refused.kind, ErrorKind::UnknownSymbol, "{symbol}");
         }
     }
 
@@ -1904,22 +2058,32 @@ mod tests {
     }
 
     /// A window that asks for 300 bars reaches back over at least 300 of the hours the market
-    /// trades, whatever its hours (the grains trade 88 hours of a week, a pair 120).
+    /// trades, whatever its hours (Taiwan trades 22.5 hours of a week, the grains 88, a pair 120).
     #[test]
     fn a_window_reaches_back_over_as_many_hours_as_the_market_trades() {
         use degenview_market_core::market::contract::CONTRACTS;
         let now = 1_797_000_000_000;
         for contract in &CONTRACTS {
             for timeframe in [Timeframe::HOUR_1, Timeframe::MINUTE_30] {
-                let since = lookback_start_ms(timeframe, contract.grid, 300, now);
-                let trading = (now - since) as f64 * contract.grid.open_week_ms() as f64
-                    / (7 * DAY_MS) as f64;
+                let week = contract.grid.open_week_ms();
+                let since = lookback_start_ms(timeframe, contract.grid, week, 300, now);
+                let trading = (now - since) as f64 * week as f64 / (7 * DAY_MS) as f64;
                 assert!(
                     trading >= (300 * timeframe.nominal_ms()) as f64,
                     "{} {timeframe:?}: {trading}",
                     contract.symbol
                 );
             }
+        }
+        for symbol in ["AAPL", "SAP.DE", "2222.SR", "2330.TW", "^N225", "^HSI"] {
+            let grid = DataSource::Yahoo.market_grid(symbol);
+            let week = DataSource::Yahoo.open_week(symbol, grid).ms;
+            let since = lookback_start_ms(Timeframe::MINUTE_30, grid, week, 300, now);
+            let trading = (now - since) as f64 * week as f64 / (7 * DAY_MS) as f64;
+            assert!(
+                trading >= (300 * Timeframe::MINUTE_30.nominal_ms()) as f64,
+                "{symbol}: {trading}"
+            );
         }
     }
 

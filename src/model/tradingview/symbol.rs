@@ -213,6 +213,10 @@ mod tests {
             ("XETR:SAP", DataSource::Yahoo, "SAP.DE"),
             ("EURONEXT:ASML", DataSource::Yahoo, "ASML.AS"),
             ("SIX:NESN", DataSource::Yahoo, "NESN.SW"),
+            ("TWSE:2330", DataSource::Yahoo, "2330.TW"),
+            ("TPEX:6488", DataSource::Yahoo, "6488.TWO"),
+            ("TWSE:TAIEX", DataSource::Yahoo, "^TWII"),
+            ("TWSE:IX0001", DataSource::Yahoo, "^TWII"),
         ] {
             assert_eq!(
                 native_name(&symbol(tv)),

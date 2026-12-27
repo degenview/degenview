@@ -261,11 +261,12 @@ those it limits to other intervals than the chart's.
 
 - Of the shares and ETFs outside the US, the importer matches those whose exchange names one of
   Yahoo's supported suffixes (`yahoo_listing::suffix_for`: `TSX:RY`, `TSXV:`, `TADAWUL:2222`,
-  `BVC:ECOPETROL`, `XETR:SAP`, `MIL:ENI`, `BME:SAN`, `VIE:VOE`, `SIX:NESN`, `EURONEXT:ASML`). Paris,
+  `BVC:ECOPETROL`, `XETR:SAP`, `MIL:ENI`, `BME:SAN`, `VIE:VOE`, `SIX:NESN`, `TWSE:2330`,
+  `TPEX:6488`, `EURONEXT:ASML`). Paris,
   Amsterdam and Brussels share that last name, so `market::euronext`'s list says which, and a ticker
   it lacks is not matched. Nor are the indices listed under those exchanges (`XETR:DAX`,
-  `SIX:SMI`). Exchanges the
-  app does not chart (London) are not either.
+  `SIX:SMI`), but for those charted here (`index::listed_on`: `TWSE:TAIEX` is `^TWII`). Exchanges the
+  app does not chart (London, Tokyo) are not either.
 
 ## Layering
 

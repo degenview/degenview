@@ -338,6 +338,29 @@ mod tests {
         }
     }
 
+    /// As Yahoo answered `6488.TWO`, `nikkei` and `hang seng` on 2026-12-27, and what the chart
+    /// answer of `2330.TW` calls it.
+    #[test]
+    fn taiwanese_shares_are_hits_and_the_other_asian_ones_are_not() {
+        let body = r#"{"quotes":[
+            {"symbol":"2330.TW","longname":"Taiwan Semiconductor Manufacturing Company Limited","quoteType":"EQUITY","exchange":"TAI"},
+            {"symbol":"6488.TWO","shortname":"GLOBALWAFERS CO LTD","longname":"GlobalWafers Co., Ltd.","quoteType":"EQUITY","exchange":"TWO"},
+            {"symbol":"UTSD.SI","longname":"Taiwan Semiconductor Manufacturing Company Limited","quoteType":"EQUITY","exchange":"SES"},
+            {"symbol":"1321.T","longname":"NEXT FUNDS Nikkei 225 Exchange Traded Fund","quoteType":"ETF","exchange":"JPX"},
+            {"symbol":"HSTECH.HK","shortname":"Hang Seng TECH Index","quoteType":"INDEX","exchange":"HKG"},
+            {"symbol":"3033.HK","shortname":"CSOP HS TECH","quoteType":"ETF","exchange":"HKG"},
+            {"symbol":"513180.SS","shortname":"CHINA ASSET MANAGEMENT CO HUAXI","quoteType":"EQUITY","exchange":"SHH"}]}"#;
+        let hits = parse_hits(body).expect("hits");
+        let symbols: Vec<_> = hits.iter().map(|hit| hit.full_symbol.as_str()).collect();
+        assert_eq!(symbols, ["2330.TW", "6488.TWO"]);
+        for (ticker, exchange) in [("2330.TW", "TWSE"), ("6488.TWO", "TPEX")] {
+            let listing = parse_listing(body, ticker)
+                .expect("answer")
+                .expect("listed");
+            assert_eq!(listing.exchange.as_deref(), Some(exchange), "{ticker}");
+        }
+    }
+
     /// As Yahoo answered `RY.TO`, `VDY` and `RY` on 2026-12-10: search names no currency, and the
     /// listings on exchanges the app does not know are left out.
     #[test]

@@ -634,9 +634,7 @@ impl DataSource {
         if self.option(symbol).is_some() {
             return Some(YAHOO_OPTION.as_slice());
         }
-        if let Some(natives) =
-            crate::market::yahoo_listing::find(symbol).and_then(|listing| listing.natives)
-        {
+        if let Some(natives) = self.abroad(symbol).and_then(|listing| listing.natives) {
             return Some(natives);
         }
         // Yahoo's hours of an Indian index run from its 09:15 open, as the grid's do. A share's
@@ -790,7 +788,7 @@ impl DataSource {
         }
         match self.index(symbol).map(|index| index.hours) {
             Some(IndexHours::CboeFull) => Grid::CboeFull,
-            Some(IndexHours::Nse) => Grid::Zoned(&KOLKATA_ZONE),
+            Some(IndexHours::Abroad(exchange)) => exchange.grid,
             Some(IndexHours::Stocks) | None => self.grid(),
         }
     }
@@ -802,12 +800,7 @@ impl DataSource {
             return held.schedule(&name);
         }
         match self {
-            Self::Yahoo => match self.index(symbol).map(|index| index.hours) {
-                Some(IndexHours::Nse) => Some(&schedule::NSE),
-                _ => {
-                    crate::market::yahoo_listing::find(symbol).and_then(|listing| listing.schedule)
-                }
-            },
+            Self::Yahoo => self.abroad(symbol).and_then(|listing| listing.schedule),
             Self::Vci => Some(&schedule::VIETNAM),
             Self::Moex => Some(&schedule::MOEX),
             _ => None,
@@ -1083,8 +1076,8 @@ impl DataSource {
     /// source's ([`Self::counts_down_bars`]), a Yahoo future or currency pair, whose day is the
     /// forex trading day and whose hours are known ([`Self::trades_at`]), or a share, ETF or index
     /// on a US or Toronto session, whose hours and days off are known too. Not an option, which
-    /// trades on past the close for some, nor a European or Saudi listing, a Vietnamese or Russian
-    /// share, whose exchanges' hours are not kept here.
+    /// trades on past the close for some, nor a European, Saudi or Taiwanese listing, an index
+    /// abroad, a Vietnamese or Russian share, whose exchanges' days off are not known here.
     pub fn counts_down_bars_of(self, symbol: &str) -> bool {
         let legs = self.legs(symbol);
         // A formula counts down where every leg's bars close on the UTC clock, and no leg needs

@@ -547,6 +547,15 @@ mod tests {
         assert!(!fires_on("RY.TO", 15 * 60));
     }
 
+    /// Taiwan's prices are twenty minutes old when they arrive, the Nikkei's half an hour.
+    #[test]
+    fn an_alert_on_an_asian_market_judges_its_late_price() {
+        for (symbol, minutes) in [("2330.TW", 20), ("^TWII", 20), ("^N225", 30), ("^HSI", 15)] {
+            assert!(fires_on(symbol, minutes * 60), "{symbol}");
+            assert!(!fires_on(symbol, minutes * 60 + 61), "{symbol}");
+        }
+    }
+
     /// A formula's quote says nothing of when it traded: it is current when it arrives, so an
     /// alert judges it.
     #[test]
