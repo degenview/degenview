@@ -58,6 +58,13 @@ impl DegenViewApp {
         }
     }
 
+    /// Prices the paper orders and positions of markets no chart on screen shows, so one placed
+    /// from a tab that is hidden now, or over MCP, is watched all the same.
+    pub(super) fn tick_paper_quotes(&mut self) {
+        let mut paper = degenview_market_core::lock::lock(&self.paper);
+        self.paper_quotes.tick(&mut paper, crate::clock::now_ms());
+    }
+
     /// Plays the fill sound for paper orders this Mac filled since the last frame. A burst of fills
     /// is one sound, and one the user muted is none.
     pub(super) fn tick_paper_sound(&self) {

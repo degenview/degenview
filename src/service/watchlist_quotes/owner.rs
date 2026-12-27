@@ -32,6 +32,8 @@ pub enum QuoteOwner {
     Alerts,
     /// The price alert sheet in the Alerts window.
     AlertsWindow,
+    /// The paper orders and positions no chart on screen prices.
+    PaperFeed,
 }
 
 impl QuoteOwner {
@@ -50,6 +52,7 @@ impl QuoteOwner {
             Self::Financials => (10, 0),
             Self::Alerts => (11, 0),
             Self::AlertsWindow => (12, 0),
+            Self::PaperFeed => (13, 0),
         };
         (kind << NUMBER_BITS) | number
     }
@@ -67,6 +70,7 @@ mod tests {
             QuoteOwner::Financials.id(),
             QuoteOwner::Alerts.id(),
             QuoteOwner::AlertsWindow.id(),
+            QuoteOwner::PaperFeed.id(),
         ];
         for number in [0, 1, 7, (1 << NUMBER_BITS) - 1] {
             ids.extend([

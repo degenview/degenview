@@ -146,6 +146,12 @@ pub struct Planned {
     pub requests: Vec<(String, QuoteRequest)>,
 }
 
+/// A socket's tick, and when it arrived.
+pub struct Arrived {
+    pub tick: StreamTick,
+    pub at_ms: i64,
+}
+
 pub struct Engine {
     book: WatchlistQuoteBook,
     config: Config,
@@ -907,7 +913,10 @@ impl Engine {
         }
     }
 
-    pub fn apply(&mut self, planned: &Planned, outcome: &Outcome, now: i64) {
+    /// Takes in the answer to what was `planned`, asked at `asked_ms`. A price in it is known to be
+    /// no older than that: the provider may have read it at once and then kept it back, or been slow
+    /// to send it.
+    pub fn apply(&mut self, planned: &Planned, outcome: &Outcome, asked_ms: i64, now: i64) {
         let source = planned.listing.source;
         let mut state = self
             .sources
@@ -915,6 +924,7 @@ impl Engine {
             .cloned()
             .unwrap_or_default();
         let mut updates: HashMap<String, WatchlistQuote> = HashMap::new();
+        let mut priced = Vec::new();
 
         // Why each failed symbol failed; the first reason wins.
         let mut failed: HashMap<&str, &ProviderError> = HashMap::new();
@@ -978,6 +988,7 @@ impl Engine {
                     self.polls.insert(key.clone(), (quote.clone(), now));
                 }
                 self.received.insert(key.clone(), now);
+                priced.push((key.clone(), asked_ms));
                 self.rejected.remove(key);
                 if source.ticks_lack_market_state() {
                     self.polled_states
@@ -1016,6 +1027,7 @@ impl Engine {
             self.known.insert(key.clone(), quote.clone());
         }
         self.book.apply(self.measured(updates, now));
+        self.book.note_received(priced);
     }
 
     /// A time by which `polled`'s price had traded, for an answer that does not give one: that of
@@ -1144,10 +1156,11 @@ impl Engine {
 
     /// Publishes the latest tick of each product; the coordinator drains its channel on a
     /// short interval, so a busy feed becomes a few updates a second.
-    pub fn receive_ticks(&mut self, ticks: Vec<StreamTick>, now: i64) {
+    pub fn receive(&mut self, ticks: Vec<Arrived>, now: i64) {
         let mut latest: HashMap<String, WatchlistQuote> = HashMap::new();
+        let mut arrived: HashMap<String, i64> = HashMap::new();
         let mut heard: HashSet<DataSource> = HashSet::new();
-        for tick in ticks {
+        for Arrived { tick, at_ms } in ticks {
             let Some(key) = self.stream_products.get(&tick.source).and_then(|products| {
                 products.get(&VenueSymbol::new(tick.source, &tick.product_id))
             }) else {
@@ -1171,6 +1184,7 @@ impl Engine {
             if let Some(reference) = quote.previous_day_price {
                 self.stream_references.insert(key.clone(), (reference, now));
             }
+            arrived.insert(key.clone(), at_ms);
             latest.insert(
                 key.clone(),
                 WatchlistQuote::from_source((&tick.product_id, tick.source), &quote, now),
@@ -1196,6 +1210,7 @@ impl Engine {
             state.next_allowed_ms = i64::MIN;
         }
         self.book.apply(self.measured(latest, now));
+        self.book.note_received(arrived);
     }
 }
 
@@ -1339,13 +1354,14 @@ pub fn fetch_claimed(
         .iter()
         .map(|(_, request)| request.clone())
         .collect();
+    let asked_ms = now();
     let outcome = fetch(provider, planned.listing, &requests);
-    lock(engine).apply(planned, &outcome, now());
+    lock(engine).apply(planned, &outcome, asked_ms, now());
 }
 
 /// One full round against a shared engine: look up missing DEX networks, plan, fetch every
 /// due source in parallel, apply. The engine lock is never held across network calls.
-pub fn poll(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn Fn() -> i64) {
+pub fn poll(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &(dyn Fn() -> i64 + Sync)) {
     let missing = lock(engine).missing_chains();
     for instrument in missing {
         let chain = provider.resolve_chain(instrument.source, &instrument.symbol);
@@ -1356,12 +1372,16 @@ pub fn poll(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn Fn()
 }
 
 /// The prices of every source that is due, fetched in parallel and applied.
-fn fetch_round(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn Fn() -> i64) {
+fn fetch_round(
+    engine: &Mutex<Engine>,
+    provider: &dyn QuoteProvider,
+    now: &(dyn Fn() -> i64 + Sync),
+) {
     let plan = lock(engine).plan(now());
     if plan.is_empty() {
         return;
     }
-    let outcomes: Vec<Outcome> = std::thread::scope(|scope| {
+    let outcomes: Vec<(Outcome, i64)> = std::thread::scope(|scope| {
         let handles: Vec<_> = plan
             .iter()
             .map(|planned| {
@@ -1370,7 +1390,11 @@ fn fetch_round(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn F
                     .iter()
                     .map(|(_, request)| request.clone())
                     .collect();
-                scope.spawn(move || fetch(provider, planned.listing, &requests))
+                // Each source's own time: the round takes as long as its slowest.
+                scope.spawn(move || {
+                    let asked_ms = now();
+                    (fetch(provider, planned.listing, &requests), asked_ms)
+                })
             })
             .collect();
         handles
@@ -1378,14 +1402,15 @@ fn fetch_round(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn F
             .zip(&plan)
             .map(|(handle, planned)| {
                 handle.join().unwrap_or_else(|_| {
-                    Outcome::failing(
+                    let failed = Outcome::failing(
                         planned
                             .requests
                             .iter()
                             .map(|(_, request)| request.symbol.as_str().to_owned())
                             .collect(),
                         ProviderError::interrupted(planned.listing),
-                    )
+                    );
+                    (failed, now())
                 })
             })
             .collect()
@@ -1393,8 +1418,8 @@ fn fetch_round(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn F
 
     let received_at = now();
     let mut guard = lock(engine);
-    for (planned, outcome) in plan.iter().zip(&outcomes) {
-        guard.apply(planned, outcome, received_at);
+    for (planned, (outcome, asked_ms)) in plan.iter().zip(&outcomes) {
+        guard.apply(planned, outcome, *asked_ms, received_at);
     }
 }
 
@@ -1662,6 +1687,14 @@ mod tests {
             provider.as_ref(),
         )));
         (engine, book, provider)
+    }
+
+    impl Engine {
+        /// Ticks taken in as they arrived.
+        fn receive_ticks(&mut self, ticks: Vec<StreamTick>, now: i64) {
+            let arrived = |tick| Arrived { tick, at_ms: now };
+            self.receive(ticks.into_iter().map(arrived).collect(), now);
+        }
     }
 
     fn round(engine: &Mutex<Engine>, provider: &FakeProvider, now: i64) {
@@ -2049,6 +2082,77 @@ mod tests {
                 .count(),
             2
         );
+    }
+
+    /// Two sources of one round: the answer of one comes at once, the other's ten seconds later,
+    /// by a clock the slow one moves.
+    #[test]
+    fn a_price_is_as_old_as_its_own_request_whatever_the_round_waits_for() {
+        use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+        struct Uneven<'a> {
+            prices: &'a FakeProvider,
+            clock: &'a AtomicI64,
+            fast_asked: AtomicBool,
+        }
+        impl QuoteProvider for Uneven<'_> {
+            fn supply(&self, _: Listing) -> Supply {
+                Supply::Polled
+            }
+            fn quotes(
+                &self,
+                listing: Listing,
+                requests: &[QuoteRequest],
+            ) -> Result<Outcome, ProviderError> {
+                if listing.source == DataSource::CoinGecko {
+                    crate::service::work_queue::wait_until("the fast one was not asked", || {
+                        self.fast_asked.load(Ordering::Acquire)
+                    });
+                    self.clock.fetch_add(10_000, Ordering::AcqRel);
+                } else {
+                    self.fast_asked.store(true, Ordering::Release);
+                }
+                self.prices.quotes(listing, requests)
+            }
+            fn batch_size(&self, _: Listing) -> usize {
+                usize::MAX
+            }
+            fn resolve_chain(&self, _: DataSource, _: &str) -> Option<String> {
+                None
+            }
+        }
+        let (engine, book, prices) = setup();
+        prices.price("bitcoin", 1.0);
+        prices.price("AAPL", 2.0);
+        let clock = AtomicI64::new(T0);
+        let provider = Uneven {
+            prices: &prices,
+            clock: &clock,
+            fast_asked: AtomicBool::new(false),
+        };
+        let slow = id(DataSource::CoinGecko, "bitcoin");
+        let fast = id(DataSource::Yahoo, "AAPL");
+        lock(&engine).refresh_supplies(&provider, T0);
+        lock(&engine).update(1, vec![slow.clone(), fast.clone()], true, T0);
+        poll(&engine, &provider, &|| clock.load(Ordering::Acquire));
+        assert_eq!(last(&book, &fast), Some(2.0));
+        assert_eq!(clock.load(Ordering::Acquire), T0 + 10_000);
+        for market in [&slow, &fast] {
+            assert_eq!(book.received_ms(market), Some(T0), "{market:?}");
+        }
+    }
+
+    #[test]
+    fn a_tick_is_as_old_as_its_arrival_whenever_it_is_taken_in() {
+        let (engine, book, _provider) = setup();
+        let market = id(DataSource::Coinbase, "BTC-USD");
+        lock(&engine).update(1, vec![market.clone()], true, T0);
+        let arrived = Arrived {
+            tick: tick("BTC-USD", 120.0, None),
+            at_ms: T0 + 1_000,
+        };
+        lock(&engine).receive(vec![arrived], T0 + 12_000);
+        assert_eq!(last(&book, &market), Some(120.0));
+        assert_eq!(book.received_ms(&market), Some(T0 + 1_000));
     }
 
     #[test]
@@ -2682,7 +2786,7 @@ mod tests {
         let mut planned = lock(&engine).plan(T0);
         let refused = ProviderError::new(DataSource::Biquote, ErrorKind::RateLimited);
         let outcome = Outcome::failing(vec!["EURUSD".to_owned()], refused);
-        lock(&engine).apply(&planned.remove(0), &outcome, T0);
+        lock(&engine).apply(&planned.remove(0), &outcome, T0, T0);
 
         let mut ticked = tick("EURUSD", 1.1, None);
         ticked.source = DataSource::Biquote;
@@ -2719,8 +2823,8 @@ mod tests {
                 ..SourceQuote::default()
             };
             let open = Outcome::from_quotes([("EURUSD".to_owned(), quote)].into());
-            lock(&engine).apply(&planned, &open, T0);
-            lock(&engine).apply(&planned, &silent, T0 + 5_000);
+            lock(&engine).apply(&planned, &open, T0, T0);
+            lock(&engine).apply(&planned, &silent, T0 + 5_000, T0 + 5_000);
 
             let before = book.get(&eurusd);
             let mut ticked = tick("EURUSD", 1.3, None);
@@ -2752,7 +2856,7 @@ mod tests {
                 ..SourceQuote::default()
             };
             let outcome = Outcome::from_quotes([("EURUSD".to_owned(), quote)].into());
-            lock(&engine).apply(&planned, &outcome, at);
+            lock(&engine).apply(&planned, &outcome, at, at);
         };
         poll(true, T0 + 5_000);
         assert_eq!(
@@ -2793,7 +2897,7 @@ mod tests {
             ..SourceQuote::default()
         };
         let outcome = Outcome::from_quotes([("BTCUSD".to_owned(), quote)].into());
-        lock(engine).apply(&planned, &outcome, at);
+        lock(engine).apply(&planned, &outcome, at, at);
     }
 
     fn bitstamp_trade(engine: &Mutex<Engine>, price: f64, traded: i64, now: i64) {

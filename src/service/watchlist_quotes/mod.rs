@@ -34,13 +34,13 @@ use crate::service::notify::Notify;
 use crate::service::venues;
 use degenview_market::venue::streams::{QuoteStream, StreamTick};
 use degenview_market_core::{DataSource, InstrumentId};
-use engine::Engine;
+use engine::{Arrived, Engine};
 use login::LoginWatch;
 use provider::LiveProvider;
-use quote_stream::QuoteSocket;
+use quote_stream::{Listener, QuoteSocket};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver};
+use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -57,6 +57,17 @@ const FOCUSED_TICK: Duration = Duration::from_millis(50);
 #[derive(Clone)]
 pub struct WatchlistQuoteCoordinator {
     inner: Arc<CoordinatorInner>,
+}
+
+/// Hands the loop a socket's ticks with the time each arrived: the loop may be held up by a slow
+/// provider when they do.
+struct Arrivals(Sender<Arrived>);
+
+impl Listener for Arrivals {
+    fn tick(&self, tick: StreamTick) -> bool {
+        let at_ms = now_ms();
+        self.0.send(Arrived { tick, at_ms }).is_ok()
+    }
 }
 
 struct CoordinatorInner {
@@ -155,7 +166,7 @@ fn run(
     repaint: &Arc<dyn Fn() + Send + Sync>,
     shutdown: &AtomicBool,
 ) {
-    let (sender, receiver): (_, Receiver<StreamTick>) = mpsc::channel();
+    let (sender, receiver): (_, Receiver<Arrived>) = mpsc::channel();
     let mut sockets: HashMap<DataSource, QuoteSocket> = HashMap::new();
     // The rows on the shared trade sockets (`QuoteStream::named_only`): the one connection of such a
     // source belongs to the trade hub, which also carries the open charts' markets.
@@ -225,15 +236,23 @@ fn run(
             if !products.is_empty() {
                 sockets.insert(
                     source,
-                    QuoteSocket::connect(stream, products, sender.clone()),
+                    QuoteSocket::listened(stream, products, Arc::new(Arrivals(sender.clone()))),
                 );
             }
         }
 
-        let mut ticks: Vec<StreamTick> = receiver.try_iter().collect();
-        ticks.extend(rows.values().flat_map(TradeFeed::drain));
+        let mut ticks: Vec<Arrived> = receiver.try_iter().collect();
+        // The hub keeps trades without the time they came: one is no older than its own time.
+        ticks.extend(
+            rows.values()
+                .flat_map(TradeFeed::drain)
+                .map(|tick| Arrived {
+                    at_ms: tick.quote.timestamp_ms.map_or(now, |at| at.min(now)),
+                    tick,
+                }),
+        );
         if !ticks.is_empty() {
-            lock(engine).receive_ticks(ticks, now);
+            lock(engine).receive(ticks, now);
         }
 
         if active && now - last_round >= interval {

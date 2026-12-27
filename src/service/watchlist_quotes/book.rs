@@ -27,6 +27,9 @@ struct Published {
 #[derive(Default)]
 struct Inner {
     quotes: RwLock<HashMap<String, WatchlistQuote>>,
+    /// The time each price is known to be no older than, by instrument key. Apart from the quotes,
+    /// so that the same price given again is no change.
+    received: RwLock<HashMap<String, i64>>,
     /// What each workspace's charts hold, by workspace: a row reads it from whichever window it
     /// is drawn in.
     charted: RwLock<HashMap<u64, Published>>,
@@ -40,6 +43,23 @@ impl WatchlistQuoteBook {
 
     pub fn get_by_key(&self, key: &str) -> Option<WatchlistQuote> {
         self.inner.quotes.read().ok()?.get(key).cloned()
+    }
+
+    /// The time the price of `instrument` is known to be no older than: when its provider was asked
+    /// for it, or when its socket's tick arrived. A quote's label is of when it was last judged:
+    /// whoever acts on a price judges it again by this, as nothing judges one while the feed is held
+    /// up or the computer sleeps.
+    pub fn received_ms(&self, instrument: &InstrumentId) -> Option<i64> {
+        let received = self.inner.received.read().ok()?;
+        received.get(&instrument.key()).copied()
+    }
+
+    /// Notes how old prices may be ([`Self::received_ms`]). Called after [`Self::apply`], so a price
+    /// is never taken for newer than it is.
+    pub fn note_received(&self, prices: impl IntoIterator<Item = (String, i64)>) {
+        if let Ok(mut received) = self.inner.received.write() {
+            received.extend(prices);
+        }
     }
 
     /// The quote a watchlist row shows: the book's, at the price a chart of the market shows
@@ -116,6 +136,11 @@ impl WatchlistQuoteBook {
         let before = quotes.len();
         for key in keys {
             quotes.remove(key);
+        }
+        if let Ok(mut received) = self.inner.received.write() {
+            for key in keys {
+                received.remove(key);
+            }
         }
         let changed = quotes.len() != before;
         if changed {
@@ -206,6 +231,21 @@ mod tests {
         assert_eq!(book.revision(), revision + 2);
         book.observe_charts(1, HashMap::new(), 0);
         assert_eq!(book.revision(), revision + 2);
+    }
+
+    #[test]
+    fn a_price_given_again_is_newer_without_being_a_change() {
+        let book = WatchlistQuoteBook::default();
+        let id = InstrumentId::new(DataSource::Binance, "BTCUSDT");
+        assert_eq!(book.received_ms(&id), None);
+        for at_ms in [1_000, 6_000] {
+            book.apply(HashMap::from([(id.key(), quote(1.0))]));
+            book.note_received([(id.key(), at_ms)]);
+            assert_eq!(book.received_ms(&id), Some(at_ms));
+        }
+        assert_eq!(book.revision(), 1);
+        book.remove(&[id.key()]);
+        assert_eq!(book.received_ms(&id), None);
     }
 
     #[test]

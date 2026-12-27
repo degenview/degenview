@@ -76,12 +76,12 @@ fn a_tick_that_fills_nothing_changes_no_list_and_saves_nothing() {
     request.limit_price = Some(50.0);
     host.submit(request).unwrap();
     let after_submit = host.revision();
-    host.process_quote(tick(102.0, now + 2)).unwrap();
+    host.process_quote(tick(102.0, now + 1_000)).unwrap();
     assert_eq!(host.revision(), after_submit);
     assert_eq!(host.snapshot().quotes[key].last, Some(102.0));
 
     // A tick that fills it is saved and counted.
-    host.process_quote(tick(40.0, now + 3)).unwrap();
+    host.process_quote(tick(40.0, now + 60_000)).unwrap();
     assert!(host.revision() > after_submit);
     assert_eq!(host.snapshot().positions.len(), 1);
     assert_eq!(

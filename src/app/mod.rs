@@ -26,6 +26,7 @@ use crate::host::alert::AlertHost;
 use crate::host::app_theme::AppThemeHost;
 use crate::host::editor_theme::EditorThemeHost;
 use crate::host::paper::PaperHost;
+use crate::host::paper::quotes::PaperQuotes;
 use crate::host::pine::subscription::PineSubscriptionHost;
 use crate::host::portfolio::PortfolioHost;
 use crate::host::portfolio::card::PortfolioCardEnv;
@@ -148,6 +149,8 @@ pub struct DegenViewApp {
     card_env: PortfolioCardEnv,
     portfolio: Arc<Mutex<PortfolioHost>>,
     paper: Arc<Mutex<PaperHost>>,
+    /// Prices the paper orders and positions no chart on screen prices.
+    paper_quotes: PaperQuotes,
     /// Live broker connections, shared by every window (never reachable from MCP or scripts).
     broker_host: Arc<crate::host::broker::BrokerHost>,
     /// The venues the user trades on (paper and each connected broker), shared by every window and
@@ -473,6 +476,7 @@ impl DegenViewApp {
             tabs,
             store,
             watchlist,
+            paper_quotes: PaperQuotes::new(quote_book.clone(), quote_coordinator.clone()),
             quote_book,
             quote_coordinator,
             card_env: PortfolioCardEnv::new(Arc::clone(&portfolio), portfolio_quotes.clone()),
@@ -566,6 +570,7 @@ impl eframe::App for DegenViewApp {
             self.broker_host.revision(),
         );
         self.tick_broker_notices();
+        self.tick_paper_quotes();
         self.tick_paper_sound();
         self.broker_host.tick_quotes();
         self.tabs.tick_links(ctx);

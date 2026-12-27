@@ -392,7 +392,8 @@ impl PaperTradingEngine {
 
     /// Feed a live quote. Only quotes that could have moved an order are persisted. The orders of
     /// the accounts in `skip` are never filled: an account that another Mac runs is only shown
-    /// here, so a working order is not filled twice.
+    /// here, so a working order is not filled twice. Nor is an order at a price from before it was
+    /// placed, which may reach us after it: it was judged on the price of then as it was submitted.
     pub fn process_except(
         &mut self,
         quote: PaperQuote,
@@ -403,7 +404,7 @@ impl PaperTradingEngine {
         {
             return Ok(());
         }
-        let key = quote.instrument_key.clone();
+        let (key, timestamp) = (quote.instrument_key.clone(), quote.timestamp);
         self.snapshot.quotes.insert(key.clone(), quote);
         let ids: Vec<u64> = {
             let mut working: Vec<&PaperOrder> = self
@@ -413,6 +414,7 @@ impl PaperTradingEngine {
                 .filter(|order| {
                     order.instrument.key == key
                         && order.status.is_working()
+                        && order.created_at <= timestamp
                         && !skip.contains(&order.account_id)
                 })
                 .collect();
@@ -1564,6 +1566,34 @@ mod tests {
             take_profit: None,
             stop_loss: None,
         }
+    }
+
+    #[test]
+    fn a_price_from_before_an_order_was_placed_fills_only_the_older_ones() {
+        let (mut engine, account) = engine_with_account();
+        for _ in 0..2 {
+            engine
+                .submit(request(account, PaperOrderType::Limit, 1.0))
+                .unwrap();
+        }
+        // The first was placed ten seconds before the second.
+        engine.snapshot.orders[0].created_at -= 10_000;
+        let late = PaperQuote {
+            timestamp: now_ms() - 5_000,
+            ..quote("Binance:BTCUSDT", 90.0)
+        };
+        engine.process(late).unwrap();
+        let status =
+            |engine: &PaperTradingEngine, index: usize| engine.snapshot().orders[index].status;
+        assert_eq!(status(&engine, 0), PaperOrderStatus::Filled);
+        assert_eq!(status(&engine, 1), PaperOrderStatus::Working);
+        assert_eq!(
+            engine.snapshot().quotes["Binance:BTCUSDT"].last,
+            Some(90.0),
+            "it is the market's price all the same"
+        );
+        engine.process(quote("Binance:BTCUSDT", 90.0)).unwrap();
+        assert_eq!(status(&engine, 1), PaperOrderStatus::Filled);
     }
 
     fn engine_with_account() -> (PaperTradingEngine, u64) {

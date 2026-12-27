@@ -230,6 +230,13 @@ impl DataSource {
         })
     }
 
+    /// Whether every request is a credit out of a small allowance for the day (Twelve Data: 800 on
+    /// its free plan, and a market's quote is one a minute): nothing the user does not look at is
+    /// asked for again and again.
+    pub fn spends_credits(self) -> bool {
+        self == Self::TwelveData
+    }
+
     /// Whether this source answers from what is kept on this computer (Tiingo's archive), and is
     /// a currency market, whose week and whose quiet pairs the rules of a kept price follow
     /// (`KEPT_PRICE_AGE_SECS`, the weekend). See [`Self::answers_with_kept_readings`] for the
