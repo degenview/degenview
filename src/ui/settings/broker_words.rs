@@ -60,6 +60,38 @@ pub fn setup_steps(descriptor: &Descriptor) -> Vec<String> {
             ),
             tr!("Copy the API key and the secret key (shown once) into the fields below."),
         ]
+    } else if descriptor.id == bingx::perp::ID {
+        vec![
+            tr!(
+                "Sign in to bingx.com and open the API management page of your account (Account > API management)."
+            ),
+            tr!(
+                "Create a new API key. BingX makes a new key read-only, and that is what DegenView needs: it only reads your futures account."
+            ),
+            tr!(
+                "Leave trading, withdrawals and every transfer permission off. If BingX refuses to show futures positions to a read-only key, its error says so."
+            ),
+            tr!(
+                "Restrict the key to this computer's public IP address. BingX then refuses the key from anywhere else."
+            ),
+            tr!("Copy the API key and the secret key (shown once) into the fields below."),
+        ]
+    } else if descriptor.id == bingx::perp::DEMO_ID {
+        vec![
+            tr!(
+                "Sign in to bingx.com and open the API management page of your account (Account > API management)."
+            ),
+            tr!(
+                "Create a new API key, preferably on a sub-account: BingX uses the same key for its demo and for real trading."
+            ),
+            tr!(
+                "Leave trading, withdrawals and every transfer permission off. DegenView only reads your demo account."
+            ),
+            tr!(
+                "Restrict the key to this computer's public IP address. BingX then refuses the key from anywhere else."
+            ),
+            tr!("Copy the API key and the secret key (shown once) into the fields below."),
+        ]
     } else if descriptor.id == bitget::ID {
         vec![
             tr!(
@@ -247,6 +279,14 @@ pub fn permission_note(descriptor: &Descriptor) -> &'static str {
         tr!(
             "Read-only lets DegenView read balances and orders. Enabling spot trading lets it place and cancel spot orders. Withdrawal and transfer permissions are never needed."
         )
+    } else if descriptor.id == bingx::perp::ID {
+        tr!(
+            "DegenView only reads this account. Trading, withdrawal and transfer permissions are not needed."
+        )
+    } else if descriptor.id == bingx::perp::DEMO_ID {
+        tr!(
+            "DegenView only reads the demo account. The same key would also reach your real account, so give it no more than it needs."
+        )
     } else if descriptor.id == bitget::ID {
         tr!(
             "Read-only lets DegenView read balances and orders. Read and write trading lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
@@ -306,7 +346,10 @@ pub fn field_label(descriptor: &Descriptor, field: &CredentialField) -> &'static
             _ => {}
         }
     }
-    if descriptor.id == bingx::ID {
+    if descriptor.id == bingx::ID
+        || descriptor.id == bingx::perp::ID
+        || descriptor.id == bingx::perp::DEMO_ID
+    {
         match field.key {
             bingx::FIELD_API_KEY => return tr!("API key"),
             bingx::FIELD_SECRET_KEY => return tr!("Secret key"),
@@ -385,7 +428,10 @@ pub fn field_hint(descriptor: &Descriptor, field: &CredentialField) -> &'static 
             _ => {}
         }
     }
-    if descriptor.id == bingx::ID {
+    if descriptor.id == bingx::ID
+        || descriptor.id == bingx::perp::ID
+        || descriptor.id == bingx::perp::DEMO_ID
+    {
         match field.key {
             bingx::FIELD_API_KEY => {
                 return tr!("Shown on the API management page of your account");
@@ -496,7 +542,7 @@ mod tests {
     use crate::i18n::{Locale, with_locale};
     use degenview_brokers::FieldKind;
 
-    fn known() -> [&'static Descriptor; 14] {
+    fn known() -> [&'static Descriptor; 16] {
         [
             &coinbase::DESCRIPTOR,
             &bitpanda::DESCRIPTOR,
@@ -510,6 +556,8 @@ mod tests {
             &robinhood::DESCRIPTOR,
             &bybit::DESCRIPTOR,
             &bingx::DESCRIPTOR,
+            &bingx::perp::DESCRIPTOR,
+            &bingx::perp::DEMO_DESCRIPTOR,
             &bitget::DESCRIPTOR,
             &bitget::DEMO_DESCRIPTOR,
         ]

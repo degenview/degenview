@@ -178,6 +178,9 @@ pub fn card_summary(descriptor: &Descriptor, connection: &Connection) -> String 
         Connection::NotConfigured if !descriptor.real_money => {
             tr!("Test environment, no real money").to_owned()
         }
+        Connection::NotConfigured if descriptor.read_only => {
+            tr!("Add an API key to view your account").to_owned()
+        }
         Connection::NotConfigured => tr!("Add an API key to trade").to_owned(),
         Connection::Saved => tr!("Connecting with the saved key…").to_owned(),
         Connection::Running(snapshot) => match &snapshot.status {
@@ -1077,6 +1080,8 @@ mod tests {
             real_money: true,
             experimental: false,
             us_only: false,
+            positions: false,
+            read_only: false,
             min_request_gap_ms: 100,
         }
     }

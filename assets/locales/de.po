@@ -27663,3 +27663,138 @@ msgstr "Gib dem Schlüssel Lesezugriff auf „Unified account management“ und 
 #: src/ui/settings/broker_words.rs
 msgid "Demo keys read and trade the demo account only. No real money is involved."
 msgstr "Demo-Schlüssel lesen und handeln nur das Demokonto. Es ist kein echtes Geld im Spiel."
+
+#: src/trading/broker/backend.rs
+msgid "Available margin"
+msgstr "Verfügbare Margin"
+
+#: src/ui/settings/broker_words.rs
+msgid "Create a new API key, preferably on a sub-account: BingX uses the same key for its demo and for real trading."
+msgstr "Erstelle einen neuen API-Schlüssel, am besten auf einem Unterkonto: BingX verwendet denselben Schlüssel für die Demo und den echten Handel."
+
+#: src/ui/settings/broker_words.rs
+msgid "Create a new API key. BingX makes a new key read-only, and that is what DegenView needs: it only reads your futures account."
+msgstr "Erstelle einen neuen API-Schlüssel. BingX legt neue Schlüssel nur mit Lesezugriff an, und mehr braucht DegenView nicht: Es liest nur dein Futures-Konto."
+
+#: src/ui/settings/broker_words.rs
+msgid "DegenView only reads the demo account. The same key would also reach your real account, so give it no more than it needs."
+msgstr "DegenView liest nur das Demokonto. Derselbe Schlüssel käme auch an dein echtes Konto, gib ihm also nicht mehr Rechte als nötig."
+
+#: src/ui/settings/broker_words.rs
+msgid "DegenView only reads this account. Trading, withdrawal and transfer permissions are not needed."
+msgstr "DegenView liest dieses Konto nur. Rechte zum Handeln, Auszahlen und Überweisen werden nicht gebraucht."
+
+#: src/trading/broker/backend.rs
+msgid "Experimental: reads your {broker} account. Orders are not placed from here."
+msgstr "Experimentell: liest dein {broker}-Konto. Von hier werden keine Orders aufgegeben."
+
+#: src/trading/broker/backend.rs
+msgid "Free to open new positions"
+msgstr "Frei für neue Positionen"
+
+#: src/trading/broker/backend.rs
+msgid "Held by open positions and orders"
+msgstr "Durch offene Positionen und Orders gebunden"
+
+#: src/workspace/trade/broker.rs
+msgid "LIQUIDATION"
+msgstr "LIQUIDATION"
+
+#: src/workspace/trade/broker.rs
+msgid "LIVE LONG"
+msgstr "LIVE LONG"
+
+#: src/workspace/trade/broker.rs
+msgid "LIVE SHORT"
+msgstr "LIVE SHORT"
+
+#: src/ui/settings/broker_words.rs
+msgid "Leave trading, withdrawals and every transfer permission off. DegenView only reads your demo account."
+msgstr "Lass Handel, Auszahlungen und alle Überweisungsrechte deaktiviert. DegenView liest nur dein Demokonto."
+
+#: src/ui/settings/broker_words.rs
+msgid "Leave trading, withdrawals and every transfer permission off. If BingX refuses to show futures positions to a read-only key, its error says so."
+msgstr "Lass Handel, Auszahlungen und alle Überweisungsrechte deaktiviert. Falls BingX einem Schlüssel mit reinem Lesezugriff keine Futures-Positionen zeigt, sagt das die Fehlermeldung."
+
+#: src/ui/broker/positions.rs
+msgid "Liquidation"
+msgstr "Liquidation"
+
+#: src/trading/broker/backend.rs
+msgid "Maker / taker"
+msgstr "Maker / Taker"
+
+#: src/trading/broker/backend.rs
+msgid "Open positions"
+msgstr "Offene Positionen"
+
+#: src/ui/broker/positions.rs
+msgid "Positions not read yet"
+msgstr "Positionen noch nicht gelesen"
+
+#: src/ui/broker/positions.rs
+msgid "Positions opened at the broker show up here."
+msgstr "Beim Broker eröffnete Positionen erscheinen hier."
+
+#: src/trading/broker/backend.rs
+msgid "Positions were last read {count} second ago."
+msgid_plural "Positions were last read {count} seconds ago."
+msgstr[0] "Positionen zuletzt vor {count} Sekunde gelesen."
+msgstr[1] "Positionen zuletzt vor {count} Sekunden gelesen."
+
+#: src/trading/broker/backend.rs
+msgid "Profit or loss of the open positions at the mark price"
+msgstr "Gewinn oder Verlust der offenen Positionen zum Mark-Preis"
+
+#: src/model/broker/ticket.rs
+msgid "Stop-market"
+msgstr "Stop-Market"
+
+#: src/model/broker/ticket.rs
+msgid "Take-profit"
+msgstr "Take-Profit"
+
+#: src/model/broker/ticket.rs
+msgid "Take-profit market"
+msgstr "Take-Profit-Market"
+
+#: src/ui/broker/positions.rs
+msgid "They show up once the broker answers."
+msgstr "Sie erscheinen, sobald der Broker antwortet."
+
+#: src/model/broker/chart.rs
+#: src/trading/broker/backend.rs
+msgid "This connection only reads. Orders are not placed from here."
+msgstr "Diese Verbindung liest nur. Von hier werden keine Orders aufgegeben."
+
+#: src/trading/broker/backend.rs
+msgid "Used margin"
+msgstr "Genutzte Margin"
+
+#: src/workspace/trade/broker.rs
+msgid "{size} @ {price}"
+msgstr "{size} @ {price}"
+
+#: src/ui/broker/positions.rs
+msgctxt "margin mode"
+msgid "Cross"
+msgstr "Cross"
+
+#: src/ui/broker/positions.rs
+msgctxt "margin mode"
+msgid "Isolated"
+msgstr "Isoliert"
+
+#: src/ui/broker/positions.rs
+msgctxt "position side"
+msgid "LONG"
+msgstr "LONG"
+
+#: src/ui/broker/positions.rs
+msgctxt "position side"
+msgid "SHORT"
+msgstr "SHORT"
+
+#: src/ui/settings/brokers.rs
+msgid "Add an API key to view your account"
+msgstr "API-Schlüssel hinzufügen, um dein Konto zu sehen"

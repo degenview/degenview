@@ -19,9 +19,11 @@ use eframe::egui::{self, Color32, FontId, Pos2, Rect, Sense, Vec2};
 use crate::i18n::tr;
 use crate::model::broker::chart::Unavailable;
 use crate::model::broker::ticket::display;
+use crate::trading::model::{ChartPosition, StatTone};
 use crate::ui::accessibility;
 use crate::ui::broker::badge::LIVE;
 use crate::ui::chart::card::PriceScale;
+use crate::ui::kit;
 use crate::ui::paper::chart_trading::{Drag, Pill, marker, paint_resting_marker};
 use crate::ui::theme;
 
@@ -43,6 +45,61 @@ pub struct OrderLine {
     pub note: Option<&'static str>,
     pub can_edit: bool,
     pub can_cancel: bool,
+}
+
+/// One line of an open position: its entry or its liquidation price. Nothing on it can be dragged
+/// or closed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PositionLine {
+    pub price: f64,
+    pub tag: String,
+    pub text: String,
+    pub pnl: Option<(String, Color32)>,
+    pub tint: Color32,
+}
+
+/// The lines of one open position: where it was entered, and where it would be liquidated when the
+/// venue says. A price that is not a number is left out.
+pub(crate) fn position_lines(position: ChartPosition) -> impl Iterator<Item = PositionLine> {
+    let (tag, tint) = if position.long {
+        (tr!("LIVE LONG"), theme::up())
+    } else {
+        (tr!("LIVE SHORT"), theme::down())
+    };
+    let pnl = position.pnl.map(|(text, tone)| {
+        let color = match tone {
+            StatTone::Profit => theme::up(),
+            StatTone::Loss => theme::down(),
+            _ => theme::text_secondary(),
+        };
+        (text, color)
+    });
+    let entry = position
+        .entry
+        .to_string()
+        .parse()
+        .ok()
+        .map(|price| PositionLine {
+            price,
+            tag: tag.to_owned(),
+            text: tr!(
+                "{size} @ {price}",
+                size = position.size_text,
+                price = position.entry_text
+            ),
+            pnl,
+            tint,
+        });
+    let liquidation = position.liquidation.and_then(|(price, text)| {
+        Some(PositionLine {
+            price: price.to_string().parse().ok()?,
+            tag: tr!("LIQUIDATION").to_owned(),
+            text,
+            pnl: None,
+            tint: kit::ORANGE,
+        })
+    });
+    entry.into_iter().chain(liquidation)
 }
 
 /// What the user did to the lines this frame.
@@ -68,6 +125,8 @@ pub struct BrokerCardState {
     pub bid: Option<String>,
     pub ask: Option<String>,
     pub lines: Vec<OrderLine>,
+    /// In: the open positions' prices, drawn with the order lines.
+    pub positions: Vec<PositionLine>,
     /// In: the market's price step, to put a dropped line on it.
     pub price_increment: Option<Decimal>,
     /// Out: what the user did to the lines.
@@ -86,9 +145,16 @@ impl BrokerCardState {
         plot: Rect,
         scale: &PriceScale,
     ) -> Vec<BrokerOverlayAction> {
-        if !self.show_lines || self.lines.is_empty() {
+        if !self.show_lines {
             return Vec::new();
         }
+        // Positions lie under the order lines, so an order at the same price can still be reached.
+        self.paint_positions(
+            &ui.painter().with_clip_rect(plot),
+            plot,
+            scale,
+            ui.visuals().text_color(),
+        );
         let mut actions = Vec::new();
         let esc = ui.input(|input| input.key_pressed(egui::Key::Escape));
         for line in &self.lines {
@@ -162,8 +228,28 @@ impl BrokerCardState {
         if !self.show_lines {
             return;
         }
+        self.paint_positions(painter, plot, scale, text_color);
         for line in &self.lines {
             let pill = line_pill(line, &line.price_text);
+            paint_resting_marker(painter, plot, scale.y(line.price), &pill, text_color);
+        }
+    }
+
+    fn paint_positions(
+        &self,
+        painter: &egui::Painter,
+        plot: Rect,
+        scale: &PriceScale,
+        text_color: Color32,
+    ) {
+        for line in &self.positions {
+            let pill = Pill {
+                tag: line.tag.clone(),
+                tint: line.tint,
+                text: line.text.clone(),
+                pnl: line.pnl.clone(),
+                close_label: String::new(),
+            };
             paint_resting_marker(painter, plot, scale.y(line.price), &pill, text_color);
         }
     }

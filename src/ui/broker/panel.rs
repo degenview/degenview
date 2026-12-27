@@ -31,13 +31,15 @@ use crate::ui::trade::panel_header::{self, Chip, Header, HeaderEvent, PanelEvent
 use crate::ui::trade::tables::{self, OrderAction, badge_tone};
 use crate::ui::trade::{notice, stats_strip};
 use crate::ui::{
-    broker::badge,
+    broker::{badge, positions},
     kit::{self, dialog, sheet, time_text::clock_time_seconds},
     theme,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum BrokerTab {
+    /// Only at a venue that holds positions.
+    Positions,
     Orders,
     History,
     Fills,
@@ -47,6 +49,7 @@ pub enum BrokerTab {
 impl BrokerTab {
     fn title(self) -> &'static str {
         match self {
+            Self::Positions => tr!("Positions"),
             Self::Orders => tr!("Orders"),
             Self::History => tr!("History"),
             Self::Fills => tr!("Fills"),
@@ -57,6 +60,7 @@ impl BrokerTab {
     fn icon(self) -> crate::ui::icons::Icon {
         use crate::ui::icons::Icon;
         match self {
+            Self::Positions => Icon::ChartUptrend,
             Self::Orders => Icon::List,
             Self::History => Icon::Clock,
             Self::Fills => Icon::Exchange,
@@ -178,6 +182,8 @@ pub struct BrokerPanelState {
     /// Whether the History tab was drawn last frame, so opening it reads it again.
     history_shown: bool,
     fills_more: Paged<FillRow>,
+    /// The kind of venue `tab` was chosen at: another kind opens on its own first tab.
+    tab_venue_holds_positions: bool,
     edit: Option<OpenEdit>,
     cancel_ask: Option<CancelAsk>,
     flights: Vec<Flight>,
@@ -191,6 +197,7 @@ impl Default for BrokerPanelState {
     fn default() -> Self {
         Self {
             tab: BrokerTab::Orders,
+            tab_venue_holds_positions: false,
             selected: BTreeSet::new(),
             history: Paged::default(),
             history_choice: HistoryChoice::All,
@@ -239,6 +246,26 @@ pub fn dialogs_only(
     }
     poll_flights(state);
     dialogs(ctx, state, backend);
+}
+
+/// The tabs of a venue, in order; the first is where its panel opens.
+fn tabs_of(holds_positions: bool) -> &'static [BrokerTab] {
+    if holds_positions {
+        // A futures account holds margin, not assets: there are no balances to list.
+        &[
+            BrokerTab::Positions,
+            BrokerTab::Orders,
+            BrokerTab::History,
+            BrokerTab::Fills,
+        ]
+    } else {
+        &[
+            BrokerTab::Orders,
+            BrokerTab::History,
+            BrokerTab::Fills,
+            BrokerTab::Balances,
+        ]
+    }
 }
 
 impl BrokerPanelState {
@@ -383,6 +410,11 @@ pub fn ui(
     ui.spacing_mut().item_spacing = egui::vec2(0.0, 0.0);
     badge::rule(ui);
     let rows = backend.orders();
+    let holds_positions = backend.holds_positions();
+    if state.tab_venue_holds_positions != holds_positions {
+        state.tab_venue_holds_positions = holds_positions;
+        state.tab = tabs_of(holds_positions)[0];
+    }
 
     header(ui, state, bar, backend, &rows, &mut actions);
     kit::panel_divider(ui);
@@ -419,7 +451,8 @@ pub fn ui(
     watch_history(state, &rows);
     let commands = backend.broker_commands();
     match state.tab {
-        BrokerTab::Orders => orders_tab(ui, state, commands, &rows, context),
+        BrokerTab::Positions => positions::table(ui, backend.positions().as_deref()),
+        BrokerTab::Orders => orders_tab(ui, state, commands, &rows, context, !backend.read_only()),
         BrokerTab::History => history_tab(ui, state, commands),
         BrokerTab::Fills => fills_tab(ui, state, commands, backend.recent_fills()),
         BrokerTab::Balances => balances_tab(ui, backend),
@@ -462,20 +495,16 @@ fn header(
     actions: &mut Vec<PanelEvent>,
 ) {
     let working = rows.iter().filter(|row| row.working).count();
-    let tabs: Vec<kit::TabItem<BrokerTab>> = [
-        BrokerTab::Orders,
-        BrokerTab::History,
-        BrokerTab::Fills,
-        BrokerTab::Balances,
-    ]
-    .into_iter()
-    .map(|tab| kit::TabItem {
-        value: tab,
-        title: tab.title(),
-        icon: tab.icon(),
-        count: if tab == BrokerTab::Orders { working } else { 0 },
-    })
-    .collect();
+    let tabs: Vec<kit::TabItem<BrokerTab>> = tabs_of(backend.holds_positions())
+        .iter()
+        .copied()
+        .map(|tab| kit::TabItem {
+            value: tab,
+            title: tab.title(),
+            icon: tab.icon(),
+            count: if tab == BrokerTab::Orders { working } else { 0 },
+        })
+        .collect();
     let chip = Chip {
         label: backend
             .account()
@@ -493,7 +522,7 @@ fn header(
             chip: &chip,
             tabs: &tabs,
             overlay: None,
-            can_order: backend.can_order(),
+            new_order: (!backend.read_only()).then(|| backend.can_order()),
             more: &[],
             settings_tip: tr!("Brokers settings"),
         },
@@ -541,9 +570,10 @@ fn orders_tab(
     commands: Option<&dyn BrokerCommands>,
     rows: &[OrderRow],
     context: PanelContext,
+    acts: bool,
 ) {
     let mut selected = state.selected.clone();
-    let actions = tables::orders(ui, "broker-orders", rows, &mut selected, true);
+    let actions = tables::orders(ui, "broker-orders", rows, &mut selected, acts);
     state.selected = selected;
 
     for action in actions {
@@ -571,6 +601,9 @@ fn orders_tab(
         .collect();
     state.selected.retain(|id| working_ids.contains(id));
 
+    if !acts {
+        return;
+    }
     let bar = tables::orders_bar(ui, working_ids.len(), state.selected.len());
     if bar.cancel_selected {
         let ids: Vec<String> = state.selected.iter().cloned().collect();

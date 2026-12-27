@@ -19,7 +19,7 @@ use crate::model::chart::context::{LiveFacts, LiveOrderRequest};
 use crate::model::chart::kind::ChartType;
 use crate::trading::backend::TradingBackend;
 use crate::trading::model::{MarketAccess, OrderClass};
-use crate::ui::broker::chart_trading::{BrokerOverlayAction, OrderLine};
+use crate::ui::broker::chart_trading::{BrokerOverlayAction, OrderLine, position_lines};
 use crate::ui::broker::panel::{self, PanelContext};
 use crate::ui::theme;
 use crate::workspace::ChartWorkspace;
@@ -71,6 +71,7 @@ impl ChartWorkspace {
                     live.show_lines = false;
                     live.order_entry = None;
                     live.lines.clear();
+                    live.positions.clear();
                     live.bid = None;
                     live.ask = None;
                 }
@@ -100,13 +101,17 @@ impl ChartWorkspace {
             live.order_entry = match reason {
                 None => Some(Ok(())),
                 Some(
-                    Unavailable::NotAMarket | Unavailable::OtherSource | Unavailable::UnknownMarket,
+                    Unavailable::NotAMarket
+                    | Unavailable::OtherSource
+                    | Unavailable::UnknownMarket
+                    | Unavailable::ReadOnly,
                 ) => None,
                 Some(reason) => Some(Err(reason)),
             };
             let (Some(market), Some(lines)) = (market.as_ref(), lines) else {
                 live.show_lines = false;
                 live.lines.clear();
+                live.positions.clear();
                 live.bid = None;
                 live.ask = None;
                 continue;
@@ -127,6 +132,11 @@ impl ChartWorkspace {
                 live.ask = None;
             }
             live.show_lines = show_lines;
+            live.positions = lines
+                .positions
+                .into_iter()
+                .flat_map(position_lines)
+                .collect();
             live.lines = lines
                 .orders
                 .into_iter()
@@ -154,6 +164,10 @@ impl ChartWorkspace {
     /// What the context menu needs to offer live orders on this chart, when a broker is active.
     pub(in crate::workspace) fn live_facts(&self, chart: &Chart) -> Option<LiveFacts> {
         let (backend, _) = self.active_broker()?;
+        // Nothing is ordered through a venue that is only read, so the menu offers nothing.
+        if backend.read_only() {
+            return None;
+        }
         let market = Self::broker_market(chart);
         let unavailable = backend.chart_unavailable(market.as_ref(), self.replay_blocks_trading());
         let rules = market

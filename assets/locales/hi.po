@@ -27699,3 +27699,138 @@ msgstr "कुंजी को Unified account management की पढ़ने
 #: src/ui/settings/broker_words.rs
 msgid "Demo keys read and trade the demo account only. No real money is involved."
 msgstr "डेमो कुंजियाँ सिर्फ़ डेमो खाते को पढ़ती और उसमें ट्रेड करती हैं। असली पैसा शामिल नहीं है।"
+
+#: src/trading/broker/backend.rs
+msgid "Available margin"
+msgstr "उपलब्ध मार्जिन"
+
+#: src/ui/settings/broker_words.rs
+msgid "Create a new API key, preferably on a sub-account: BingX uses the same key for its demo and for real trading."
+msgstr "नई API कुंजी बनाएँ, बेहतर हो किसी उप-खाते पर: BingX डेमो और असली ट्रेडिंग के लिए एक ही कुंजी इस्तेमाल करता है।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Create a new API key. BingX makes a new key read-only, and that is what DegenView needs: it only reads your futures account."
+msgstr "नई API कुंजी बनाएँ। BingX नई कुंजी को केवल पढ़ने के लिए बनाता है, और DegenView को यही चाहिए: वह सिर्फ़ आपका फ़्यूचर्स खाता पढ़ता है।"
+
+#: src/ui/settings/broker_words.rs
+msgid "DegenView only reads the demo account. The same key would also reach your real account, so give it no more than it needs."
+msgstr "DegenView केवल डेमो खाता पढ़ता है। यही कुंजी आपके असली खाते तक भी पहुँच सकती है, इसलिए इसे ज़रूरत से ज़्यादा अनुमति न दें।"
+
+#: src/ui/settings/broker_words.rs
+msgid "DegenView only reads this account. Trading, withdrawal and transfer permissions are not needed."
+msgstr "DegenView इस खाते को केवल पढ़ता है। ट्रेडिंग, निकासी और ट्रांसफ़र की अनुमति की ज़रूरत नहीं है।"
+
+#: src/trading/broker/backend.rs
+msgid "Experimental: reads your {broker} account. Orders are not placed from here."
+msgstr "प्रायोगिक: आपका {broker} खाता पढ़ता है। यहाँ से ऑर्डर नहीं भेजे जाते।"
+
+#: src/trading/broker/backend.rs
+msgid "Free to open new positions"
+msgstr "नई पोज़िशन खोलने के लिए खाली"
+
+#: src/trading/broker/backend.rs
+msgid "Held by open positions and orders"
+msgstr "खुली पोज़िशन और ऑर्डर में फँसा"
+
+#: src/workspace/trade/broker.rs
+msgid "LIQUIDATION"
+msgstr "लिक्विडेशन"
+
+#: src/workspace/trade/broker.rs
+msgid "LIVE LONG"
+msgstr "लाइव लॉन्ग"
+
+#: src/workspace/trade/broker.rs
+msgid "LIVE SHORT"
+msgstr "लाइव शॉर्ट"
+
+#: src/ui/settings/broker_words.rs
+msgid "Leave trading, withdrawals and every transfer permission off. DegenView only reads your demo account."
+msgstr "ट्रेडिंग, निकासी और हर ट्रांसफ़र अनुमति बंद रखें। DegenView केवल आपका डेमो खाता पढ़ता है।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Leave trading, withdrawals and every transfer permission off. If BingX refuses to show futures positions to a read-only key, its error says so."
+msgstr "ट्रेडिंग, निकासी और हर ट्रांसफ़र अनुमति बंद रखें। अगर BingX केवल-पढ़ने वाली कुंजी को फ़्यूचर्स पोज़िशन दिखाने से मना करे, तो उसकी त्रुटि में यह लिखा होगा।"
+
+#: src/ui/broker/positions.rs
+msgid "Liquidation"
+msgstr "लिक्विडेशन"
+
+#: src/trading/broker/backend.rs
+msgid "Maker / taker"
+msgstr "मेकर / टेकर"
+
+#: src/trading/broker/backend.rs
+msgid "Open positions"
+msgstr "खुली पोज़िशन"
+
+#: src/ui/broker/positions.rs
+msgid "Positions not read yet"
+msgstr "पोज़िशन अभी पढ़ी नहीं गईं"
+
+#: src/ui/broker/positions.rs
+msgid "Positions opened at the broker show up here."
+msgstr "ब्रोकर पर खोली गई पोज़िशन यहाँ दिखती हैं।"
+
+#: src/trading/broker/backend.rs
+msgid "Positions were last read {count} second ago."
+msgid_plural "Positions were last read {count} seconds ago."
+msgstr[0] "पोज़िशन आख़िरी बार {count} सेकंड पहले पढ़ी गईं।"
+msgstr[1] "पोज़िशन आख़िरी बार {count} सेकंड पहले पढ़ी गईं।"
+
+#: src/trading/broker/backend.rs
+msgid "Profit or loss of the open positions at the mark price"
+msgstr "मार्क प्राइस पर खुली पोज़िशन का लाभ या हानि"
+
+#: src/model/broker/ticket.rs
+msgid "Stop-market"
+msgstr "स्टॉप-मार्केट"
+
+#: src/model/broker/ticket.rs
+msgid "Take-profit"
+msgstr "टेक-प्रॉफ़िट"
+
+#: src/model/broker/ticket.rs
+msgid "Take-profit market"
+msgstr "टेक-प्रॉफ़िट मार्केट"
+
+#: src/ui/broker/positions.rs
+msgid "They show up once the broker answers."
+msgstr "ब्रोकर का जवाब आते ही ये दिखेंगी।"
+
+#: src/model/broker/chart.rs
+#: src/trading/broker/backend.rs
+msgid "This connection only reads. Orders are not placed from here."
+msgstr "यह कनेक्शन केवल पढ़ता है। यहाँ से ऑर्डर नहीं भेजे जाते।"
+
+#: src/trading/broker/backend.rs
+msgid "Used margin"
+msgstr "इस्तेमाल हुआ मार्जिन"
+
+#: src/workspace/trade/broker.rs
+msgid "{size} @ {price}"
+msgstr "{size} @ {price}"
+
+#: src/ui/broker/positions.rs
+msgctxt "margin mode"
+msgid "Cross"
+msgstr "क्रॉस"
+
+#: src/ui/broker/positions.rs
+msgctxt "margin mode"
+msgid "Isolated"
+msgstr "आइसोलेटेड"
+
+#: src/ui/broker/positions.rs
+msgctxt "position side"
+msgid "LONG"
+msgstr "लॉन्ग"
+
+#: src/ui/broker/positions.rs
+msgctxt "position side"
+msgid "SHORT"
+msgstr "शॉर्ट"
+
+#: src/ui/settings/brokers.rs
+msgid "Add an API key to view your account"
+msgstr "अपना खाता देखने के लिए API कुंजी जोड़ें"

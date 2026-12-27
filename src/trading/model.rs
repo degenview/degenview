@@ -412,6 +412,43 @@ pub struct Note {
     pub error: bool,
 }
 
+/// One open position of a venue that reports them, in the venue's own figures. What it did not say
+/// is `None`, and shown as a dash: nothing here is worked out.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PositionRow {
+    pub market: String,
+    /// The market's data source, for its logo; none when the venue does not say.
+    pub source: Option<degenview_market_core::DataSource>,
+    pub long: bool,
+    /// In the base asset, above zero.
+    pub size: Decimal,
+    /// In the market's price step, as are `mark` and `liquidation`.
+    pub entry: String,
+    pub mark: Option<String>,
+    pub liquidation: Option<String>,
+    pub leverage: Option<Decimal>,
+    /// Whether the margin is this position's own (`Some(true)`) or shared by the account.
+    pub isolated: Option<bool>,
+    /// The margin held, already written with its currency.
+    pub margin: Option<String>,
+    /// Profit or loss at the mark price, already written with its currency, and its sign.
+    pub pnl: Option<(String, StatTone)>,
+}
+
+/// An open position as a chart draws it: its entry and, where the venue gives one, its liquidation
+/// price. Neither can be dragged or closed.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ChartPosition {
+    /// Unique among the market's positions.
+    pub id: String,
+    pub long: bool,
+    pub size_text: String,
+    pub entry: Decimal,
+    pub entry_text: String,
+    pub liquidation: Option<(Decimal, String)>,
+    pub pnl: Option<(String, StatTone)>,
+}
+
 /// A working order as a chart's line shows it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ChartOrder {
@@ -429,11 +466,13 @@ pub struct ChartOrder {
     pub can_cancel: bool,
 }
 
-/// What a chart draws for one market of a venue: the price step and the working orders.
+/// What a chart draws for one market of a venue: the price step, the working orders and the open
+/// positions.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ChartLines {
     pub price_increment: Option<Decimal>,
     pub orders: Vec<ChartOrder>,
+    pub positions: Vec<ChartPosition>,
 }
 
 #[cfg(test)]
