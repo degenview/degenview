@@ -9107,10 +9107,6 @@ msgstr "正在加载“{name}”…"
 msgid "Loading…"
 msgstr "正在加载…"
 
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
-msgstr "本地时间"
-
 #: src/ui/settings/storage.rs
 msgid "Location"
 msgstr "位置"
@@ -17595,8 +17591,8 @@ msgid "Time levels"
 msgstr "时间级别"
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
-msgstr "回放光标所在时间（你的时区）"
+msgid "Time of the replay cursor"
+msgstr "回放光标所在时间"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Time range"
@@ -22792,8 +22788,8 @@ msgstr "图表时区"
 msgid "Time zone of the data"
 msgstr "数据的时区"
 
-msgid "Time zone shown on chart scales and tooltips."
-msgstr "图表刻度和提示信息中显示的时区。"
+msgid "Time zone for charts, replay, order history and alerts."
+msgstr "图表、回放、订单历史和提醒使用的时区。"
 
 msgid "Same as system"
 msgstr "与系统相同"

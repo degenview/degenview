@@ -4076,6 +4076,7 @@ msgstr ""
 msgid "Chart template"
 msgstr ""
 
+#: src/ui/replay/date_sheet.rs
 #: src/ui/settings/appearance.rs
 msgid "Chart time zone"
 msgstr ""
@@ -12258,10 +12259,6 @@ msgstr ""
 #: src/ui/fundamentals/labels.rs
 #: src/ui/fundamentals/summary/mod.rs
 msgid "Loading…"
-msgstr ""
-
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
 msgstr ""
 
 #: src/ui/settings/storage.rs
@@ -23530,7 +23527,7 @@ msgid "Time not linked: {charts}. Price-based chart types have no shared time."
 msgstr ""
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
+msgid "Time of the replay cursor"
 msgstr ""
 
 #: src/ui/drawing/properties/style.rs
@@ -23549,12 +23546,12 @@ msgstr ""
 msgid "Time zone"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet/mod.rs
-msgid "Time zone of the data"
+#: src/ui/settings/appearance.rs
+msgid "Time zone for charts, replay, order history and alerts."
 msgstr ""
 
-#: src/ui/settings/appearance.rs
-msgid "Time zone shown on chart scales and tooltips."
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Time zone of the data"
 msgstr ""
 
 #: src/ui/chart/table_view.rs

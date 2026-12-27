@@ -9143,10 +9143,6 @@ msgstr "„{name}“ wird geladen …"
 msgid "Loading…"
 msgstr "Wird geladen …"
 
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
-msgstr "Ortszeit"
-
 #: src/ui/settings/storage.rs
 msgid "Location"
 msgstr "Speicherort"
@@ -17648,8 +17644,8 @@ msgid "Time levels"
 msgstr "Zeitlevels"
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
-msgstr "Zeit des Replay-Cursors in deiner Zeitzone"
+msgid "Time of the replay cursor"
+msgstr "Zeit des Replay-Cursors"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Time range"
@@ -23066,8 +23062,8 @@ msgstr "Chart-Zeitzone"
 msgid "Time zone of the data"
 msgstr "Zeitzone der Daten"
 
-msgid "Time zone shown on chart scales and tooltips."
-msgstr "Zeitzone, die auf Chart-Skalen und Tooltips angezeigt wird."
+msgid "Time zone for charts, replay, order history and alerts."
+msgstr "Zeitzone für Charts, Replay, Orderverlauf und Alarme."
 
 msgid "Same as system"
 msgstr "Wie im System"

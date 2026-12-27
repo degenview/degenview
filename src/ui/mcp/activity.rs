@@ -12,6 +12,7 @@ use crate::model::mcp::activity::{
 };
 use crate::model::mcp::{McpAction, McpAuditEntry, McpAuditKind};
 use crate::model::portfolio::editor::{date_text, parse_date_text};
+use crate::model::timezone::utc_from_local_ms;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::time_text;
 use crate::ui::kit::{Tone, time_text::relative_time};
@@ -52,7 +53,7 @@ pub struct ActivityInput<'a> {
     /// Rows in the log this version cannot read, and so cannot show.
     pub unreadable: usize,
     pub now_ms: i64,
-    pub utc_offset_secs: i64,
+    pub utc_offset: fn(i64) -> i64,
 }
 
 /// The sheet's open flag and everything the user has set in it. It lasts as long as the sheet
@@ -98,7 +99,10 @@ impl ActivityState {
     }
 
     /// What the controls ask for right now.
-    fn filter(&self, utc_offset_secs: i64) -> McpActivityFilter {
+    fn filter(&self, utc_offset: fn(i64) -> i64) -> McpActivityFilter {
+        // The text is a wall clock: each end takes the offset in force then.
+        let instant =
+            |text: &str| parse_date_text(text, 0).map(|local| utc_from_local_ms(local, utc_offset));
         McpActivityFilter {
             client_id: self.client_id.clone(),
             status: self.status,
@@ -107,8 +111,8 @@ impl ActivityState {
                 RangeChoice::Any => McpActivityRange::Any,
                 RangeChoice::Preset(range) => range,
                 RangeChoice::Custom => McpActivityRange::Custom {
-                    from_ms: parse_date_text(&self.from_text, utc_offset_secs),
-                    to_ms: parse_date_text(&self.to_text, utc_offset_secs),
+                    from_ms: instant(&self.from_text),
+                    to_ms: instant(&self.to_text),
                 },
             },
         }
@@ -144,8 +148,8 @@ struct View<'a> {
 
 impl<'a> View<'a> {
     fn of(state: &mut ActivityState, input: &ActivityInput<'a>) -> Self {
-        let filter = state.filter(input.utc_offset_secs);
-        let matching = filter.select(input.entries, input.now_ms, input.utc_offset_secs);
+        let filter = state.filter(input.utc_offset);
+        let matching = filter.select(input.entries, input.now_ms, input.utc_offset);
         let paging = Paging::new(matching.len(), state.page, ACTIVITY_PAGE_SIZE);
         state.page = paging.page;
         Self {
@@ -294,7 +298,8 @@ fn row_detail(entry: &McpAuditEntry) -> String {
 }
 
 /// "Nov 7, 2026 11:01:19" in the viewer's time zone.
-fn stamp(ms: i64, utc_offset_secs: i64) -> String {
+fn stamp(ms: i64, utc_offset: fn(i64) -> i64) -> String {
+    let utc_offset_secs = utc_offset(ms);
     let seconds = (ms.div_euclid(1_000) + utc_offset_secs).rem_euclid(86_400);
     format!(
         "{} {:02}:{:02}:{:02}",
@@ -306,8 +311,8 @@ fn stamp(ms: i64, utc_offset_secs: i64) -> String {
 }
 
 /// Everything a row holds, for its tooltip.
-fn row_tooltip(entry: &McpAuditEntry, utc_offset_secs: i64) -> String {
-    let mut lines = vec![stamp(entry.at_ms, utc_offset_secs)];
+fn row_tooltip(entry: &McpAuditEntry, utc_offset: fn(i64) -> i64) -> String {
+    let mut lines = vec![stamp(entry.at_ms, utc_offset)];
     if !entry.client_name.is_empty() || !entry.client_id.is_empty() {
         lines.push(tr!(
             "Client: {name} ({id})",
@@ -400,7 +405,7 @@ fn row(ui: &mut Ui, entry: &McpAuditEntry, input: &ActivityInput, full_stamp: bo
             time_column(ui, entry, input, time_width, full_stamp);
         })
         .response;
-    response.on_hover_text(row_tooltip(entry, input.utc_offset_secs));
+    response.on_hover_text(row_tooltip(entry, input.utc_offset));
 }
 
 /// When the row happened: the full stamp (when there is room) over how long ago, right-aligned in
@@ -427,7 +432,7 @@ fn time_column(
         lines.push((
             line(
                 ui,
-                stamp(entry.at_ms, input.utc_offset_secs),
+                stamp(entry.at_ms, input.utc_offset),
                 theme::text_secondary(),
             ),
             theme::text_secondary(),
@@ -582,9 +587,9 @@ pub fn sheet(
             {
                 state.client_id = None;
             }
-            let before = state.filter(input.utc_offset_secs);
+            let before = state.filter(input.utc_offset);
             controls(ui, state, input, &clients);
-            if state.filter(input.utc_offset_secs) != before {
+            if state.filter(input.utc_offset) != before {
                 // A different question has a different number of pages.
                 state.page = 0;
             }
@@ -783,7 +788,8 @@ fn range_picker(ui: &mut Ui, state: &mut ActivityState, input: &ActivityInput) {
     if choice == custom_index {
         if state.range != RangeChoice::Custom {
             state.range = RangeChoice::Custom;
-            state.from_text = date_text(input.now_ms - DEFAULT_FROM_AGO_MS, input.utc_offset_secs);
+            let from = input.now_ms - DEFAULT_FROM_AGO_MS;
+            state.from_text = date_text(from, (input.utc_offset)(from));
             state.to_text.clear();
         }
     } else {
@@ -797,7 +803,7 @@ fn range_picker(ui: &mut Ui, state: &mut ActivityState, input: &ActivityInput) {
 }
 
 fn custom_range(ui: &mut Ui, state: &mut ActivityState, input: &ActivityInput) {
-    let inverted = state.filter(input.utc_offset_secs).range.is_inverted();
+    let inverted = state.filter(input.utc_offset).range.is_inverted();
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
         let default_to = input.now_ms;
@@ -807,7 +813,7 @@ fn custom_range(ui: &mut Ui, state: &mut ActivityState, input: &ActivityInput) {
             from_id(),
             &mut state.from_text,
             input.now_ms - DEFAULT_FROM_AGO_MS,
-            input.utc_offset_secs,
+            input.utc_offset,
             inverted,
         );
         bound(
@@ -816,7 +822,7 @@ fn custom_range(ui: &mut Ui, state: &mut ActivityState, input: &ActivityInput) {
             to_id(),
             &mut state.to_text,
             default_to,
-            input.utc_offset_secs,
+            input.utc_offset,
             inverted,
         );
     });
@@ -837,7 +843,7 @@ fn bound(
     id: Id,
     text: &mut String,
     default_ms: i64,
-    utc_offset_secs: i64,
+    utc_offset: fn(i64) -> i64,
     error: bool,
 ) {
     ui.label(kit::text(
@@ -875,14 +881,14 @@ fn bound(
             Color32::PLACEHOLDER,
         );
         if response.clicked() {
-            *text = date_text(default_ms, utc_offset_secs);
+            *text = date_text(default_ms, utc_offset(default_ms));
         }
     } else {
         date_picker::show(
             ui,
             id,
             text,
-            utc_offset_secs,
+            utc_offset(default_ms),
             DATE_FIELD_WIDTH,
             date_picker::Look::Compact,
             error,
@@ -1100,7 +1106,7 @@ mod tests {
             entries,
             unreadable: 0,
             now_ms: NOW,
-            utc_offset_secs: 0,
+            utc_offset: |_| 0,
         }
     }
 
@@ -1165,7 +1171,7 @@ mod tests {
     fn a_rows_tooltip_holds_everything_the_row_does() {
         let mut entry = call(7, "abc", McpAuditOutcome::Failed);
         entry.request_id = "req-9".into();
-        let tip = row_tooltip(&entry, 0);
+        let tip = row_tooltip(&entry, |_| 0);
         for part in [
             "Client: Client abc (abc)",
             "Tool: degenview_get_pine_report",
@@ -1178,8 +1184,8 @@ mod tests {
             assert!(tip.contains(part), "{part} missing from {tip}");
         }
         // The time is in the viewer's zone, to the second.
-        assert_eq!(stamp(0, 0), "Jan 1, 1970 00:00:00");
-        assert_eq!(stamp(1_000, 2 * 3_600), "Jan 1, 1970 02:00:01");
+        assert_eq!(stamp(0, |_| 0), "Jan 1, 1970 00:00:00");
+        assert_eq!(stamp(1_000, |_| 2 * 3_600), "Jan 1, 1970 02:00:01");
     }
 
     // MARK: The view
@@ -1220,7 +1226,7 @@ mod tests {
             ..ActivityState::default()
         };
         let mut east = input(&entries);
-        east.utc_offset_secs = 2 * 3_600;
+        east.utc_offset = |_| 2 * 3_600;
         let view = View::of(&mut state, &east);
         assert_eq!(view.matching.len(), 5);
         let utc = input(&entries);
@@ -1617,7 +1623,7 @@ mod tests {
         assert!(session.actions.is_empty());
         // Opening it again starts from every row.
         session.state.open();
-        assert!(!session.state.filter(0).is_active());
+        assert!(!session.state.filter(|_| 0).is_active());
     }
 
     #[test]

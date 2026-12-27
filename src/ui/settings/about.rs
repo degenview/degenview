@@ -51,9 +51,9 @@ fn pick_build_time(modified: Option<i64>, compiled: Option<i64>) -> Option<i64> 
     }
 }
 
-/// "Oct 11, 2026" in the viewer's time zone.
+/// "Oct 11, 2026" in the app's time zone.
 pub fn date_label(ms: i64) -> String {
-    let local = ms + crate::service::system::timezone::local_utc_offset_secs(ms) * 1_000;
+    let local = ms + crate::model::timezone::effective_offset_secs(ms) * 1_000;
     let (year, month, day) = civil_from_days(local.div_euclid(86_400_000));
     crate::i18n::datetime::date(year, month, day)
 }
@@ -74,7 +74,7 @@ pub fn header_subtitle(build_ms: Option<i64>) -> String {
 pub fn clipboard_summary(build_ms: Option<i64>) -> String {
     match build_ms {
         Some(ms) => {
-            let local = ms + crate::service::system::timezone::local_utc_offset_secs(ms) * 1_000;
+            let local = ms + crate::model::timezone::effective_offset_secs(ms) * 1_000;
             let seconds = local.div_euclid(1_000).rem_euclid(86_400);
             format!(
                 "{NAME} {VERSION} ({BUILD_ID}) · built {} at {:02}:{:02}",

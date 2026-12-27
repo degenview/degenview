@@ -394,6 +394,13 @@ impl ChartWorkspace {
         }
     }
 
+    /// The focused chart's grid when its bars are days or longer.
+    fn replay_daily(&self) -> Option<Grid> {
+        let id = self.resolved_focused_id()?;
+        let chart = self.charts.iter().find(|chart| chart.id == id)?;
+        (!chart.timeframe_in(self.shared_timeframe).is_intraday()).then(|| chart.grid())
+    }
+
     pub(super) fn focused_chart_data(&self) -> (String, Vec<i64>) {
         self.resolved_focused_id()
             .and_then(|id| self.charts.iter().find(|chart| chart.id == id))
@@ -446,6 +453,7 @@ impl ChartWorkspace {
     pub(super) fn show_replay_bar(&mut self, ui: &mut egui::Ui) {
         let available = [ReplayInterval::Automatic, ReplayInterval::ChartBar];
         let input = ReplayBarInput {
+            daily: self.replay_daily(),
             engine: &self.replay.engine,
             is_preparing: self.replay.rebase,
             notice: None,
@@ -484,7 +492,8 @@ impl ChartWorkspace {
                 ReplayBarAction::RandomBar => self.start_replay_random(),
                 ReplayBarAction::ChooseDate => {
                     let timeline = self.replay_timeline();
-                    self.replay.date_sheet.open(&timeline);
+                    let daily = self.replay_daily();
+                    self.replay.date_sheet.open(&timeline, daily);
                 }
                 ReplayBarAction::DismissNotice => {}
             }

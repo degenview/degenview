@@ -4,6 +4,7 @@
 use crate::i18n::datetime::weekday_month_day;
 use crate::i18n::tr;
 use crate::model::alert::AlertDomainEvent;
+use crate::model::timezone::utc_from_local_ms;
 use degenview_market_core::calendar::civil_from_days;
 use std::collections::HashSet;
 
@@ -98,15 +99,18 @@ const DAY_MS: i64 = 86_400_000;
 
 /// Buckets time-stamped items under "Today", "Yesterday" and dated headings, newest day
 /// first. Items inside a day keep the newest-first order of the whole list; an empty input
-/// gives no sections. `utc_offset_secs` is the viewer's offset from UTC.
+/// gives no sections. `utc_offset` is the viewer's offset from UTC at an instant.
 pub fn day_sections<T>(
     items: Vec<T>,
     date_ms: impl Fn(&T) -> i64,
     now_ms: i64,
-    utc_offset_secs: i64,
+    utc_offset: fn(i64) -> i64,
 ) -> Vec<DaySection<T>> {
-    let offset_ms = utc_offset_secs * 1_000;
-    let day_start = |ms: i64| (ms + offset_ms).div_euclid(DAY_MS) * DAY_MS - offset_ms;
+    let offset_ms = |ms: i64| utc_offset(ms) * 1_000;
+    let day_start = |ms: i64| {
+        let local = (ms + offset_ms(ms)).div_euclid(DAY_MS) * DAY_MS;
+        utc_from_local_ms(local, utc_offset)
+    };
     let today = day_start(now_ms);
 
     let mut ordered = items;
@@ -119,7 +123,7 @@ pub fn day_sections<T>(
             Some(section) if section.day_start_ms == day => section.items.push(item),
             _ => sections.push(DaySection {
                 day_start_ms: day,
-                title: day_title(day, today, offset_ms),
+                title: day_title(day, today, offset_ms(day)),
                 items: vec![item],
             }),
         }
@@ -218,7 +222,7 @@ mod tests {
             ("today-late", NOW - 1_000),
             ("last-year", NOW - 400 * DAY_MS),
         ];
-        let sections = day_sections(items, |item| item.1, NOW, 0);
+        let sections = day_sections(items, |item| item.1, NOW, |_| 0);
         let titles: Vec<&str> = sections.iter().map(|s| s.title.as_str()).collect();
         assert_eq!(
             titles,
@@ -242,23 +246,23 @@ mod tests {
         // 23:30 UTC on Jan 16 is already Jan 17 in UTC+2.
         let late = NOW - 12 * 3_600_000 - 1_800_000;
         assert_eq!(
-            day_sections(vec![late], |ms| *ms, NOW, 0)[0].title,
+            day_sections(vec![late], |ms| *ms, NOW, |_| 0)[0].title,
             "Yesterday"
         );
         assert_eq!(
-            day_sections(vec![late], |ms| *ms, NOW, 2 * 3_600)[0].title,
+            day_sections(vec![late], |ms| *ms, NOW, |_| 2 * 3_600)[0].title,
             "Today"
         );
         assert_eq!(
-            day_sections(vec![late], |ms| *ms, NOW, -5 * 3_600)[0].title,
+            day_sections(vec![late], |ms| *ms, NOW, |_| -5 * 3_600)[0].title,
             "Yesterday"
         );
     }
 
     #[test]
     fn empty_input_has_no_sections_and_days_before_the_epoch_work() {
-        assert!(day_sections(Vec::<i64>::new(), |ms| *ms, NOW, 0).is_empty());
-        let sections = day_sections(vec![-1_000_i64], |ms| *ms, 0, 0);
+        assert!(day_sections(Vec::<i64>::new(), |ms| *ms, NOW, |_| 0).is_empty());
+        let sections = day_sections(vec![-1_000_i64], |ms| *ms, 0, |_| 0);
         assert_eq!(sections[0].title, "Yesterday");
         assert_eq!(sections[0].day_start_ms, -DAY_MS);
     }

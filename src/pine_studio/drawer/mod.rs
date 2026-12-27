@@ -18,11 +18,13 @@ use super::library::prefs::DrawerTab;
 use super::preview::Coverage;
 use crate::i18n::{tr, tr_n};
 use crate::model::alert::pine::frequency_name;
+use crate::model::timezone::{bar_local_ms, span_is_daily};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::kit::time_text::date_text;
 use crate::ui::pine::report::{self, PineReportFormat};
 use crate::ui::{kit, theme};
+use degenview_market_core::market::bucket::Grid;
 use degenview_pine::compiler::program::VisualOutput;
 use degenview_pine::runtime::state::AlertEvent;
 use degenview_pine::strategy::StrategyReport;
@@ -582,9 +584,9 @@ mod tests {
 
 const ALERT_LIMIT: usize = 100;
 
-/// "Jan 5, 3:07 PM" in the system time zone, on the language's own clock.
+/// "Jan 5, 3:07 PM" in the app's time zone, on the language's own clock.
 pub fn alert_time(ms: i64) -> String {
-    let local = ms + crate::service::system::timezone::local_utc_offset_secs(ms) * 1000;
+    let local = ms + crate::model::timezone::effective_offset_secs(ms) * 1000;
     let secs = local.div_euclid(1000);
     let (year, month, day) =
         degenview_market_core::calendar::civil_from_days(secs.div_euclid(86_400));
@@ -628,11 +630,13 @@ pub fn report_summary(strategy: Option<&StrategyReport>, alerts: usize) -> Strin
 
 /// "Jan 3, 2024 – Dec 8, 2026 · 5000 bars", the bars a strategy's figures are of.
 fn coverage_text(coverage: Coverage) -> String {
+    let daily = span_is_daily(coverage.from_ms, coverage.to_ms, coverage.bars);
+    let date_ms = |ms| bar_local_ms(ms, daily.then_some(Grid::Utc));
     let mut parts = vec![
         tr!(
             "{from} – {to}",
-            from = date_text(coverage.from_ms),
-            to = date_text(coverage.to_ms)
+            from = date_text(date_ms(coverage.from_ms)),
+            to = date_text(date_ms(coverage.to_ms))
         ),
         tr_n!(coverage.bars, "{count} bar", "{count} bars"),
     ];

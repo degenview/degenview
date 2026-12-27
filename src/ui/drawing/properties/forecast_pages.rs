@@ -14,7 +14,9 @@ use crate::model::forecast::style::{
 };
 use crate::model::forecast::volume_profile::MAX_ROWS;
 use crate::model::pattern::bars::BarsMode;
+use crate::model::timezone::{bar_timestamp, span_is_daily};
 use crate::model::{Caps, Geometry};
+use degenview_market_core::market::bucket::Grid;
 
 /// A card with a number in it. `Some` is the new value when it was edited.
 #[allow(clippy::too_many_arguments)]
@@ -267,6 +269,9 @@ impl DrawingProperties {
             tr!("Run the pattern backwards in time."),
             &mut edited.flipped,
         );
+        // The pattern keeps no timeframe, so its own spacing says whether its bars are dates.
+        let daily =
+            span_is_daily(edited.from_ms, edited.to_ms, edited.bars.len()).then_some(Grid::Utc);
         page.section(ui, tr!("Copied from"), None);
         card::card(
             ui,
@@ -274,8 +279,8 @@ impl DrawingProperties {
             &tr_n!(edited.bars.len(), "{count} bar", "{count} bars"),
             Some(&tr!(
                 "{from} to {to}",
-                from = crate::model::timezone::chart_timestamp(edited.from_ms),
-                to = crate::model::timezone::chart_timestamp(edited.to_ms)
+                from = bar_timestamp(edited.from_ms, daily),
+                to = bar_timestamp(edited.to_ms, daily)
             )),
             |_| {},
         );

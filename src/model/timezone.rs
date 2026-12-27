@@ -1,14 +1,16 @@
-//! The time zone used on chart time axes, crosshair tags, bar markers, and bar tables.
+//! The app's time zone: chart axes, tags and tables, replay, order history and alerts. The
+//! Portfolio page keeps the system zone, whose midnights its stored days are cut at.
 //!
 //! Kept in `model` so every layer (`model`, `ui`, `host`, `app`) can read the active choice
 //! without importing `service`. The system offset provider is registered once at startup from
 //! `lib.rs`, matching the pattern used by `model::pine::bundled`.
 
+use degenview_market_core::market::bucket::Grid;
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// Time zone shown on chart scales, tooltips, and bar tables.
+/// The time zone dates and times are shown in.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChartTimezone {
@@ -242,6 +244,45 @@ pub fn chart_timestamp(epoch_ms: i64) -> String {
     crate::format::timestamp_with_offset(epoch_ms, effective_offset_secs(epoch_ms))
 }
 
+const DAY_MS: i64 = 86_400_000;
+
+/// A bar's open as the wall clock it is read by. `daily` is the grid of a chart of days or longer,
+/// whose bars are trading dates that no time zone moves; `None` is a shorter bar.
+pub fn bar_local_ms(epoch_ms: i64, daily: Option<Grid>) -> i64 {
+    daily.map_or_else(
+        || epoch_ms.saturating_add(effective_offset_secs(epoch_ms).saturating_mul(1_000)),
+        |grid| grid.dated_ms(epoch_ms),
+    )
+}
+
+/// A bar's open as a list writes it: the date alone for a day and longer.
+pub fn bar_timestamp(epoch_ms: i64, daily: Option<Grid>) -> String {
+    let mut text = crate::format::timestamp(bar_local_ms(epoch_ms, daily));
+    if daily.is_some() {
+        text.truncate("YYYY-MM-DD".len());
+    }
+    text
+}
+
+/// Whether `bars` bars from `from_ms` to `to_ms` are a day or longer each, for data that kept no
+/// timeframe. Nights and weekends only widen the average, never past a day for intraday bars.
+pub fn span_is_daily(from_ms: i64, to_ms: i64, bars: usize) -> bool {
+    bars > 1 && to_ms - from_ms >= (bars as i64 - 1) * DAY_MS
+}
+
+/// The instant a wall clock (`local_ms`, read as if UTC) names in the zone `offset` (seconds east
+/// of an instant). A time a clock change repeats is the first of the two; one it skips moves on.
+pub fn utc_from_local_ms(local_ms: i64, offset: impl Fn(i64) -> i64) -> i64 {
+    let before = offset(local_ms - DAY_MS);
+    let after = offset(local_ms + DAY_MS);
+    let early = local_ms - before * 1_000;
+    if offset(early) == before {
+        return early;
+    }
+    let late = local_ms - after * 1_000;
+    if offset(late) == after { late } else { early }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -375,5 +416,37 @@ mod tests {
             ChartTimezone::SaoPaulo.offset_at(jan_10_2026_14_00_utc_ms),
             Some(-3 * 3_600)
         );
+    }
+
+    #[test]
+    fn a_wall_clock_names_one_instant_across_clock_changes() {
+        let berlin = |ms| ChartTimezone::Frankfurt.offset_at(ms).unwrap();
+        // 2023-10-29 02:30 happens twice in Berlin: the first is 00:30 UTC.
+        assert_eq!(
+            utc_from_local_ms(1_698_546_600_000, berlin),
+            1_698_539_400_000
+        );
+        // 2024-03-31 02:30 does not happen: it moves on to 03:30, 01:30 UTC.
+        assert_eq!(
+            utc_from_local_ms(1_711_852_200_000, berlin),
+            1_711_848_600_000
+        );
+        // 2023-11-14 23:13 is plain winter time.
+        assert_eq!(
+            utc_from_local_ms(1_700_003_580_000, berlin),
+            1_699_999_980_000
+        );
+    }
+
+    #[test]
+    fn a_daily_bar_keeps_its_date_and_an_intraday_bar_moves() {
+        // 2024-03-05 00:00 UTC.
+        let open = 1_709_596_800_000;
+        with_timezone(ChartTimezone::NewYork, || {
+            assert_eq!(bar_timestamp(open, Some(Grid::Utc)), "2024-03-05");
+            assert_eq!(bar_timestamp(open, None), "2024-03-04 19:00");
+        });
+        assert!(span_is_daily(0, 2 * DAY_MS, 3));
+        assert!(!span_is_daily(0, DAY_MS, 7));
     }
 }
