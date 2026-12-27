@@ -494,6 +494,39 @@ pub(super) fn pane_format(pine: &VisualOutput) -> ValueFormat {
     ValueFormat::declared(pine.format.as_deref(), pine.precision, PriceFormat::AUTO)
 }
 
+/// Where a script pane has labels: `gap` points apart, as on the price axis. A pane is short, so where
+/// that leaves fewer than two they may stand closer, down to half of it, which is a line of their
+/// text: any closer and they would run into one another. A pane too short for two keeps one.
+pub(super) fn pane_marks(
+    (low, high): (f64, f64),
+    height: f32,
+    gap: f32,
+) -> Vec<degenview_chart_core::axis::price::PriceMark> {
+    let y = |value: f64| (f64::from(height) * (high - value) / (high - low)) as f32;
+    let at_least = |min_gap: f32| {
+        degenview_chart_core::axis::price::marks(&degenview_chart_core::axis::price::PriceAxis {
+            top: high,
+            bottom: low,
+            height,
+            min_gap,
+            decimals: None,
+            logarithmic: false,
+            y: &y,
+        })
+    };
+    let marks = at_least(gap);
+    if marks.len() >= 2 {
+        return marks;
+    }
+    let closer = at_least(gap / 2.0);
+    if !closer.is_empty() {
+        return closer;
+    }
+    // No round value stands in it at that distance: the middle one of the next finer.
+    let finer = at_least(gap / 4.0);
+    finer.get(finer.len() / 2).copied().into_iter().collect()
+}
+
 /// The value labels a script pane writes on its axis, with the value each stands at and whether it
 /// is bold. The painter and the axis width both read this, so the axis is as wide as the labels it
 /// draws.
@@ -507,27 +540,7 @@ pub(super) fn pane_labels(
     style: &CanvasStyle,
 ) -> Vec<(f64, String, bool)> {
     let (low, high) = pane_range(pine, visible, shown, plot_height, slot, zoom);
-    let y = |value: f64| (f64::from(plot_height) * (high - value) / (high - low)) as f32;
-    // A pane is short: it keeps at least two labels, closer together if it must.
-    let mut gap = style.price_label_gap();
-    let mut marks = Vec::new();
-    for _ in 0..4 {
-        marks = degenview_chart_core::axis::price::marks(
-            &degenview_chart_core::axis::price::PriceAxis {
-                top: high,
-                bottom: low,
-                height: plot_height,
-                min_gap: gap,
-                decimals: None,
-                logarithmic: false,
-                y: &y,
-            },
-        );
-        if marks.len() >= 2 {
-            break;
-        }
-        gap /= 2.0;
-    }
+    let marks = pane_marks((low, high), plot_height, style.price_label_gap());
     let ticks: Vec<f64> = marks.iter().map(|mark| mark.value).collect();
     let step = tick_step(&ticks);
     let format = pane_format(pine);

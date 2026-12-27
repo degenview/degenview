@@ -663,6 +663,37 @@ fn an_axis_through_zero_or_below_it_has_distinct_labels() {
 }
 
 #[test]
+fn a_short_panes_labels_never_run_into_one_another() {
+    use crate::model::chart::canvas::MIN_PANE_HEIGHT;
+    use crate::ui::chart::card::scripts::pane_marks;
+    let [mut one, mut closer, mut usual] = [0, 0, 0];
+    for size in [10.0_f32, 12.0, 16.0] {
+        let gap = degenview_chart_core::axis::price::min_gap(size);
+        for height in [MIN_PANE_HEIGHT, 60.0, 75.0, 90.0, 300.0] {
+            for tenth in 0..400 {
+                let low = -7.3 + f64::from(tenth) * 0.13;
+                let high = low + 1.0 + f64::from(tenth) * 0.37;
+                let marks = pane_marks((low, high), height, gap);
+                assert!(!marks.is_empty(), "{size} {height} {low}..{high}");
+                let point = (high - low) / f64::from(height);
+                let nearest = marks
+                    .windows(2)
+                    .map(|pair| ((pair[1].value - pair[0].value).abs() / point) as f32)
+                    .fold(f32::INFINITY, f32::min);
+                assert!(nearest >= size, "{size} {height} {low}..{high}: {nearest}");
+                match marks.len() {
+                    1 => one += 1,
+                    _ if nearest < gap => closer += 1,
+                    _ => usual += 1,
+                }
+            }
+        }
+    }
+    // Each of the three was met: one label, two closer than usual, and the axis' own distance.
+    assert!(one > 0 && closer > 0 && usual > 0, "{one} {closer} {usual}");
+}
+
+#[test]
 fn every_price_scale_mode_labels_an_axis_across_decade_boundaries_and_zero() {
     for mode in PriceScaleMode::ALL {
         // Prices from a decade above to below zero: the sample market, scaled then shifted.
