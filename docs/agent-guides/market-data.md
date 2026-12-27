@@ -780,7 +780,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   `AlpacaPlan::current()`, which feeds, chart labels, `bars_are_real_time` and `bars_delay` read.
   There is no setting.
 - **Feed revision** (`DataSource::feed_revision`). It moves whenever the published plan changes,
-  for Alpaca's shares and formulas with such a leg. Whatever holds candles and extends them (the
+  for Alpaca's shares and formulas with such a leg; the first plan found moves nothing, as every
+  request for bars finds the plan before it asks. Whatever holds candles and extends them (the
   series cache, charts, compared markets, Pine alert datasets, `request.security`, Script Preview)
   notes it *before* asking, and never joins candles of two revisions, newer or older. A new holder
   does the same.

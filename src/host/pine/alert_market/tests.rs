@@ -414,3 +414,24 @@ fn a_failed_refresh_keeps_the_bars_and_their_age() {
     assert_eq!(after.freshness, before.freshness);
     assert!(!after.freshness.gap);
 }
+
+#[test]
+fn a_page_of_another_feed_is_not_put_before_the_alerts_candles() {
+    let key = bitcoin();
+    let backend = Arc::new(Fake {
+        can_page: true,
+        ..Default::default()
+    });
+    let mut market = AlertMarket::with_backend(backend.clone());
+    let now = Instant::now();
+    market.sync([key.clone()], now, None);
+    backend.complete();
+    market.sync([key.clone()], now, None);
+    let series = market.series.get_mut(&key).unwrap();
+    series.pending.as_mut().expect("a page is out").feed = u64::MAX;
+    backend.complete();
+    market.sync([key.clone()], now, None);
+    let series = &market.series[&key];
+    assert_eq!(series.snapshot.bars.len(), 1, "the page is dropped");
+    assert!(series.pending.is_some(), "and asked for again");
+}

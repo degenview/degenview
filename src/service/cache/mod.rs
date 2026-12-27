@@ -193,9 +193,11 @@ fn fetch_on_feed(
 
 /// How long ago the provider answered the series held: what a request served from it is as old as.
 pub fn age(symbol: &VenueSymbol, timeframe: Timeframe) -> Option<Duration> {
+    let feed = symbol.source().feed_revision(symbol.as_str());
     let held = held().lock().ok()?;
     let entry = held.entries.get(&key(symbol, timeframe))?;
-    Some(entry.fetched.elapsed())
+    // An answer the feed moved under was not held: what is held is not its age.
+    (entry.feed == feed).then(|| entry.fetched.elapsed())
 }
 
 /// Keeps `candles` and returns the newest `limit` of them.

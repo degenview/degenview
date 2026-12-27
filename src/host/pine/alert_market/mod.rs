@@ -208,7 +208,7 @@ impl AlertMarket {
                 let request = if series.due(key, version, now, now_ms, active) {
                     Request::Latest
                 } else {
-                    Request::Before(series.page_due(now)?)
+                    Request::Before(series.page_due(key, now)?)
                 };
                 Some((key, series, version, request))
             })
@@ -312,10 +312,12 @@ impl Series {
             self.live = None;
             self.fold.reset();
         }
-        let changed = self
-            .from_chart
-            .as_ref()
-            .is_none_or(|old| !Arc::ptr_eq(old, &snapshot.bars));
+        // Bars of another feed are new ones, though they read the same.
+        let changed = self.snapshot.feed != snapshot.feed
+            || self
+                .from_chart
+                .as_ref()
+                .is_none_or(|old| !Arc::ptr_eq(old, &snapshot.bars));
         self.gap_since_ms = None;
         self.from_chart = Some(snapshot.bars.clone());
         if changed && !snapshot.bars.is_empty() {
@@ -394,10 +396,12 @@ impl Series {
             .is_none_or(|last| now.saturating_duration_since(last) >= cadence)
     }
 
-    fn page_due(&self, now: Instant) -> Option<i64> {
+    fn page_due(&self, key: &MarketKey, now: Instant) -> Option<i64> {
         if self.from_chart.is_some()
             || self.pending.is_some()
             || self.snapshot.error.is_some()
+            // Candles of a feed no longer served wait for the answer that replaces them.
+            || self.snapshot.feed != feed_of(key)
             || !self.older.should_request(
                 self.can_page,
                 history::short_for_scripts(true, self.snapshot.bars.len()),

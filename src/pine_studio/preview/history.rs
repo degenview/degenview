@@ -32,7 +32,7 @@ pub(super) struct Backfill {
     wanted: usize,
     pages: usize,
     /// The feed revision of the candles the stretch goes in front of.
-    feed: u64,
+    pub(super) feed: u64,
     /// The page on its way.
     inbox: Option<Pending<Result<Vec<Kline>, ProviderError>>>,
 }

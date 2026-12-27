@@ -14,7 +14,7 @@
 use super::contract::ContractKind;
 use crate::market::session::SessionMode;
 use crate::{DataSource, Timeframe};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 use std::time::Duration;
 
 /// How long after the regular close a stock's bars may still change: a Basic account gets the
@@ -47,8 +47,9 @@ pub enum AlpacaPlan {
     AlgoTraderPlus,
 }
 
-/// Whether the account in use was last found to have the paid plan.
-static PAID_PLAN: AtomicBool = AtomicBool::new(false);
+/// The plan last published ([`published`]); [`UNPUBLISHED`] until one is.
+static PLAN: AtomicU8 = AtomicU8::new(UNPUBLISHED);
+const UNPUBLISHED: u8 = 0;
 /// How often the published plan has changed, and with it which feeds Alpaca's bars come from
 /// ([`DataSource::feed_revision`]).
 static FEED_REVISION: AtomicU64 = AtomicU64::new(0);
@@ -56,7 +57,7 @@ static FEED_REVISION: AtomicU64 = AtomicU64::new(0);
 impl AlpacaPlan {
     /// The plan last published; Basic until one is.
     pub fn current() -> Self {
-        if PAID_PLAN.load(Ordering::Relaxed) {
+        if PLAN.load(Ordering::Relaxed) == Self::AlgoTraderPlus.published() {
             Self::AlgoTraderPlus
         } else {
             Self::Basic
@@ -65,10 +66,23 @@ impl AlpacaPlan {
 
     /// Makes this the plan charts, labels and paper trading go by.
     pub fn publish(self) {
-        let paid = self == Self::AlgoTraderPlus;
-        if PAID_PLAN.swap(paid, Ordering::SeqCst) != paid {
+        let before = PLAN.swap(self.published(), Ordering::SeqCst);
+        if self.changes_feeds(before) {
             FEED_REVISION.fetch_add(1, Ordering::SeqCst);
         }
+    }
+
+    const fn published(self) -> u8 {
+        match self {
+            Self::Basic => 1,
+            Self::AlgoTraderPlus => 2,
+        }
+    }
+
+    /// Whether publishing this plan after `before` moves bars to other feeds. The first plan
+    /// found does not: every request for bars finds the plan first, so none came from another.
+    const fn changes_feeds(self, before: u8) -> bool {
+        before != UNPUBLISHED && before != self.published()
     }
 
     pub const fn is_paid(self) -> bool {
@@ -328,6 +342,16 @@ impl DataSource {
 mod tests {
     use super::*;
     use crate::calendar::parse_iso8601;
+
+    #[test]
+    fn only_a_plan_that_replaces_another_moves_the_feeds() {
+        let (basic, paid) = (AlpacaPlan::Basic, AlpacaPlan::AlgoTraderPlus);
+        assert!(!paid.changes_feeds(UNPUBLISHED));
+        assert!(!basic.changes_feeds(UNPUBLISHED));
+        assert!(!paid.changes_feeds(paid.published()));
+        assert!(paid.changes_feeds(basic.published()));
+        assert!(basic.changes_feeds(paid.published()));
+    }
 
     #[test]
     fn a_vietnamese_shares_bars_settle_after_its_own_close_not_new_yorks() {
