@@ -27271,8 +27271,8 @@ msgstr "免费演示"
 msgid "Kept in the system's password storage. Leave empty to keep the saved one."
 msgstr "保存在系统的密码存储中。留空则保留已保存的令牌。"
 
-msgid "Chart markets from dxFeed: its public demo, or the data your own dxFeed account has."
-msgstr "查看 dxFeed 的市场图表：使用其公开演示，或你自己的 dxFeed 账户数据。"
+msgid "Chart markets from dxFeed: its public demo, or the data your dxFeed or tastytrade account has."
+msgstr "查看 dxFeed 的市场图表：使用其公开演示，或你的 dxFeed 或 tastytrade 账户数据。"
 
 msgid "Enter the whole address, starting with wss://"
 msgstr "请输入以 wss:// 开头的完整地址"
