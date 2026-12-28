@@ -360,6 +360,12 @@ mod tests {
             // Daily (calendar bar): preserves session date (July 1), formatted as UTC.
             feed.timeframe = Some(Timeframe::DAY_1);
             assert_eq!(feed.cell(0, Column::Time, price), "2026-07-01 00:00");
+
+            // A stock's week stamped on Labor Day, Monday 7 September, starts on Tuesday.
+            feed.bars[0].open_time = 1_788_753_600_000;
+            feed.timeframe = Some(Timeframe::WEEK_1);
+            feed.grid = Grid::UsEquities;
+            assert_eq!(feed.cell(0, Column::Time, price), "2026-09-08 00:00");
         });
     }
 

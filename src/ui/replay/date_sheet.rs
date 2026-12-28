@@ -511,6 +511,25 @@ mod tests {
             );
             assert_eq!(choice, (bar, true), "March {date}");
         }
+        // A stock's week that starts on Labor Day, stamped Monday 7 September 2026, is picked
+        // from Tuesday on; the Monday still belongs to the week before.
+        let week = 7 * 86_400_000;
+        let labor_day = 1_788_753_600_000;
+        let weeks = [labor_day - week, labor_day, labor_day + week];
+        let weekly = Some(Calendar {
+            grid: Grid::UsEquities,
+            timeframe: Timeframe::WEEK_1,
+        });
+        for (date, bar) in [(7, weeks[0]), (8, weeks[1])] {
+            let choice = day_choice(
+                (2026, 9, date),
+                (0, 0),
+                &weeks,
+                (weeks[0], weeks[2]),
+                weekly,
+            );
+            assert_eq!(choice, (bar, true), "September {date}");
+        }
     }
 
     #[test]
