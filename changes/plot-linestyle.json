@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "Pine script lines can now be drawn dashed or dotted instead of only solid.",
+      "de": "Pine-Skript-Linien können nun gestrichelt oder gepunktet statt nur durchgehend gezeichnet werden.",
+      "es": "Las líneas de scripts de Pine ahora pueden dibujarse discontinuas o punteadas, y no solo continuas.",
+      "hi": "Pine स्क्रिप्ट लाइनें अब केवल ठोस के बजाय डैश या डॉटेड बनाई जा सकती हैं।",
+      "pl": "Linie skryptów Pine można teraz rysować kreskowaną lub kropkowaną zamiast tylko ciągłą.",
+      "ru": "Линии скриптов Pine теперь можно рисовать пунктиром или точками, а не только сплошными.",
+      "zh": "Pine 脚本线条现在可以绘制为虚线或点线，而不只是实线。",
+      "zh-Hant": "Pine 腳本線條現在可以繪製為虛線或點線，而不只是實線。"
+    }
+  }
+]

@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use super::builtin_overloads;
 use super::builtin_types::{self, value_type_name};
 use super::callables::{Callables, Given, NoFit, Resolution};
-use super::types::{Ty, TyId, Types};
+use super::types::{Ty, TyId, Types, qualifier_fits};
 use crate::compiler::{registry, symbol_catalog};
 use crate::outputs::visuals::FillForm;
 use crate::syntax::ast::{
@@ -1220,7 +1220,10 @@ impl TypeChecker {
             return self.inferred_of(&ty, Some(Qualifier::Series));
         }
         match name {
-            "plot" => return self.inferred_of(&Ty::Plot, Some(Qualifier::Series)),
+            "plot" => {
+                self.check_plot_linestyle(arguments, &values);
+                return self.inferred_of(&Ty::Plot, Some(Qualifier::Series));
+            }
             "hline" => return self.inferred_of(&Ty::Hline, Some(Qualifier::Series)),
             "fill" => self.check_fill(arguments, &values, site),
             _ => {}
@@ -2037,6 +2040,38 @@ impl TypeChecker {
                     value_type_name(kind)
                 ),
                 range,
+            );
+        }
+    }
+
+    /// `plot(linestyle =)` is fixed for the whole run: TradingView refuses one that is `simple` or
+    /// `series`, as a choice between the constants on a bar's prices is.
+    fn check_plot_linestyle(
+        &mut self,
+        arguments: &[crate::syntax::ast::Argument],
+        values: &[Inferred],
+    ) {
+        /// `linestyle` is the last of `plot()`'s parameters.
+        const POSITION: usize = 15;
+        let Some(index) = arguments
+            .iter()
+            .position(|argument| argument.name.as_deref() == Some("linestyle"))
+            .or_else(|| {
+                arguments
+                    .get(POSITION)
+                    .filter(|argument| argument.name.is_none())
+                    .map(|_| POSITION)
+            })
+        else {
+            return;
+        };
+        if !qualifier_fits(Some(Qualifier::Input), values[index].qualifier()) {
+            self.error(
+                "PINE3067",
+                "Argument 'linestyle' of 'plot' must be input or lower, but it changes from \
+                 bar to bar or with the symbol."
+                    .to_owned(),
+                arguments[index].value.range(),
             );
         }
     }

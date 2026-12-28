@@ -114,6 +114,9 @@ const STRING_CONSTANTS: &[&str] = &[
     "alert.freq_all",
     "alert.freq_once_per_bar",
     "alert.freq_once_per_bar_close",
+    "plot.linestyle_solid",
+    "plot.linestyle_dashed",
+    "plot.linestyle_dotted",
 ];
 
 const COLOR_CONSTANTS: &[&str] = &[

@@ -350,6 +350,19 @@ pub fn dashed(
     dash: f32,
     gap: f32,
 ) -> impl Iterator<Item = Shape> {
+    dashed_from(path, clip, stroke, dash, gap, 0.0)
+}
+
+/// [`dashed`] for a path that carries on a line `phase` points long already, so one line drawn as
+/// several paths (a colour each) keeps one run of dashes.
+pub fn dashed_from(
+    path: &[Pos2],
+    clip: Rect,
+    stroke: Stroke,
+    dash: f32,
+    gap: f32,
+    phase: f32,
+) -> impl Iterator<Item = Shape> {
     let period = dash + gap;
     let region = clip.expand(stroke.width + period);
     let mut shapes = Vec::new();
@@ -359,21 +372,25 @@ pub fn dashed(
         && region.is_finite()
     {
         let mut along = Vec::with_capacity(path.len());
-        along.push(0.0_f32);
+        // Distances along the whole line, of which this path starts within the first period.
+        let start = phase.rem_euclid(period);
+        along.push(start);
         for pair in path.windows(2) {
             along.push(along[along.len() - 1] + (pair[1] - pair[0]).length());
         }
         for (from, to) in shown_runs(path, &along, region) {
             // From the start of the pattern period the run begins in, so its dashes are the line's.
-            let from = (from / period).floor() * period;
-            let piece = path_between(path, &along, from, to);
-            shapes.extend(Shape::dashed_line(&piece, stroke, dash, gap));
+            let mut at = (from / period).floor() * period;
+            while at < to {
+                let (on, off) = (at.max(start), (at + dash).min(to));
+                if off > on {
+                    shapes.push(Shape::line(path_between(path, &along, on, off), stroke));
+                }
+                at += period;
+            }
         }
     }
-    shapes.into_iter().map(|piece| match piece {
-        Shape::LineSegment { points, stroke } => Shape::line(points.to_vec(), stroke),
-        other => other,
-    })
+    shapes.into_iter()
 }
 
 /// The stretches of `path`, as distances along it, that lie within `region`. `along` holds the

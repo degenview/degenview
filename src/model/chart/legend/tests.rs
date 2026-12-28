@@ -97,7 +97,9 @@ fn a_hidden_built_in_keeps_its_row_without_values() {
 
 #[test]
 fn a_scripts_values_follow_the_bar_and_a_hidden_plot_is_left_out() {
-    use degenview_pine::outputs::{DISPLAY_ALL, DISPLAY_PANE, PlotOutput, PlotStyle};
+    use degenview_pine::outputs::{
+        DISPLAY_ALL, DISPLAY_PANE, PlotLineStyle, PlotOutput, PlotStyle,
+    };
     let plot = |id, values: Vec<Option<f64>>, display| PlotOutput {
         ahead: Default::default(),
         id,
@@ -106,13 +108,14 @@ fn a_scripts_values_follow_the_bar_and_a_hidden_plot_is_left_out() {
         color: 0xff00_00ff,
         line_width: 1,
         style: PlotStyle::Line,
+        line_style: PlotLineStyle::default(),
         colors: Vec::new(),
         display,
         hist_base: 0.0,
         offset: 0,
+        show_last: None,
         force_overlay: false,
         editable: true,
-        show_last: None,
         drawn_from: 0,
     };
     let output = VisualOutput {

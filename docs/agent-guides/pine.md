@@ -120,6 +120,14 @@ workers that fetch candles.
   history (the look ahead) gives its draws back, as the candle is committed later. Without a seed (or with `0`) it draws from
   `Session::unseeded`, which `restart_state` seeds again so a replay draws the same values. The
   rules, na seed included, are in `builtins::random`.
+- `plot(linestyle =)`, measured on TradingView 2026-12-26. Takes the three `plot.linestyle_*`
+  constants only (`PINE4047` at run time here, a compile error there). Line, linebr, the step lines and
+  area outlines are dashed; dashed is 5 and 6 line widths, dotted 1 and 3 (`pine::geometry::plot_dashes`;
+  drawings keep `dash_pattern`). One unbroken line keeps one run of dashes across colour changes
+  (`canvas::dashed_from`), counted back from
+  its newest drawn point, which closes a whole dash (TradingView sets `lineDashOffset` so). A `simple` or `series` value is a compile error (`PINE3067`, measured 2026-12-28).
+  The checker calls every reassigned variable `series`, so one reassigned without a condition is
+  refused here where TradingView takes it.
 - `fill(plot1, plot2, ..., fillgaps = true)` draws over a bar where a plot is `na` as TradingView does:
   each plot is bridged on its own, straight between its nearest values, within a run of one fill colour;
   at a run's ends a plot with nothing to bridge to closes on the other one, and the edge of the view

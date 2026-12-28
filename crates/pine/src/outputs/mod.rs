@@ -211,6 +211,16 @@ pub enum MarkerKind {
     Character,
 }
 
+/// `plot.linestyle_*`: the dash style of a `plot()` line. The line, step line and area styles
+/// honour it; histogram, columns, circles and cross have no line.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum PlotLineStyle {
+    #[default]
+    Solid,
+    Dashed,
+    Dotted,
+}
+
 /// `shape.*`: the marker glyph.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MarkerShape {
@@ -446,6 +456,8 @@ pub struct PlotOutput {
     pub color: u32,
     pub line_width: usize,
     pub style: PlotStyle,
+    /// `plot.linestyle_*`.
+    pub line_style: PlotLineStyle,
     pub colors: Vec<Option<u32>>,
     pub display: u32,
     pub hist_base: f64,
