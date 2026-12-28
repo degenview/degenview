@@ -215,8 +215,16 @@ struct Step<'a> {
     source: usize,
     index: usize,
     node: &'a Expression,
-    /// The function the node calls.
-    callee: Option<FunctionId>,
+    /// The function the node calls, along this chain.
+    callee: Option<Callee>,
+}
+
+/// A function a call may run.
+#[derive(Clone, Copy)]
+struct Callee {
+    function: FunctionId,
+    /// Whether the head of the call's dotted name is its first argument (`zone.grow()`).
+    method: bool,
 }
 
 /// The walk over every chain of calls that reaches a request.
@@ -233,53 +241,79 @@ struct Search<'s, 'a> {
 }
 
 impl<'a> Search<'_, 'a> {
-    /// The function `node`, written in `source`, calls. A library's calls are not resolved by the
-    /// type checker: they are the one function of that name, its own or an import's.
-    fn callee(&self, source: usize, node: &Expression) -> Option<FunctionId> {
-        if let Some(function) = target(node) {
-            return Some((source, function));
-        }
-        let Expression::Call { name, .. } = node else {
-            return None;
+    /// The functions `node`, written in `source`, may run. Where the type checker settled on one,
+    /// that one. Otherwise (a library's calls, an overload chosen by a value's type, a method on a
+    /// value it does not know) every definition that could be it: each gets the slices of its own
+    /// requests, and only the one that runs looks its up.
+    fn callees(&self, source: usize, node: &Expression) -> Vec<Callee> {
+        let (name, method_call) = match node {
+            Expression::Call { name, .. } => (name, false),
+            Expression::MethodCall { name, .. } => (name, true),
+            _ => return Vec::new(),
         };
-        let only =
-            |source: usize, name: &str| match self.scripts[source].functions.by_name.get(name) {
-                Some(found) if found.len() == 1 => Some((source, found[0])),
-                _ => None,
-            };
-        if let Some((alias, member)) = name.split_once('.')
-            && let Some(library) = self.sources[source].aliases.get(alias)
-        {
-            return only(*library, member);
+        if let Some(function) = target(node) {
+            return vec![Callee {
+                function: (source, function),
+                method: method_call || name.contains('.'),
+            }];
         }
-        only(source, name).filter(|_| source != 0)
+        let named = |source: usize, name: &str, method: bool| {
+            let functions = &self.scripts[source].functions;
+            functions
+                .by_name
+                .get(name)
+                .into_iter()
+                .flatten()
+                .filter(|function| !method || functions.methods.contains(function))
+                .map(move |function| Callee {
+                    function: (source, *function),
+                    method,
+                })
+                .collect::<Vec<_>>()
+        };
+        let member = match name.rsplit_once('.') {
+            _ if method_call => name,
+            Some((head, member)) => match self.sources[source].aliases.get(head) {
+                Some(library) => return named(*library, member, false),
+                None => member,
+            },
+            None => return named(source, name, false),
+        };
+        // A method of any program the value may come from; a library sees none of the script's.
+        (usize::from(source != 0)..self.sources.len())
+            .flat_map(|source| named(source, member, true))
+            .collect()
     }
 
     fn visit(&mut self, source: usize, index: usize, statement: &'a Statement) {
         let mut nodes = Vec::new();
         for_each_node(statement, &mut |node| nodes.push(node));
         for node in nodes {
-            let callee = self.callee(source, node);
-            self.chain.push(Step {
+            let mut step = Step {
                 source,
                 index,
                 node,
-                callee,
-            });
+                callee: None,
+            };
             if let Some(expression) = request_of(node) {
+                self.chain.push(step);
                 self.add(expression);
+                self.chain.pop();
             }
-            if let Some((library, function)) = callee
-                && self.reaches[library][function]
-                && self.paths < MAX_PATHS
-            {
+            for callee in self.callees(source, node) {
+                let (library, function) = callee.function;
+                if !self.reaches[library][function] || self.paths >= MAX_PATHS {
+                    continue;
+                }
                 self.paths += 1;
+                step.callee = Some(callee);
+                self.chain.push(step);
                 let (_, body) = self.scripts[library].functions.bodies[function];
                 for (index, statement) in body.iter().enumerate() {
                     self.visit(library, index, statement);
                 }
+                self.chain.pop();
             }
-            self.chain.pop();
         }
     }
 
@@ -301,9 +335,10 @@ impl<'a> Search<'_, 'a> {
                     for statement in *body {
                         for_each_node(statement, &mut |node| {
                             found |= request_of(node).is_some()
-                                || self
-                                    .callee(source, node)
-                                    .is_some_and(|(library, callee)| reaches[library][callee]);
+                                || self.callees(source, node).iter().any(|callee| {
+                                    let (library, function) = callee.function;
+                                    reaches[library][function]
+                                });
                         });
                     }
                     if found {
@@ -343,7 +378,10 @@ impl<'a> Search<'_, 'a> {
             .checked_sub(1)
             .and_then(|outer| self.chain[outer].callee)
         {
-            Some((source, function)) => self.scripts[source].functions.bodies[function].0,
+            Some(Callee {
+                function: (source, function),
+                ..
+            }) => self.scripts[source].functions.bodies[function].0,
             None => &[],
         }
     }
@@ -374,7 +412,7 @@ impl<'a> Search<'_, 'a> {
             };
             let block = match depth.checked_sub(1) {
                 Some(outer) => {
-                    let (source, function) = self.chain[outer].callee?;
+                    let (source, function) = self.chain[outer].callee?.function;
                     scripts[source].functions.bodies[function].1
                 }
                 None => self.sources[0].statements,
@@ -414,8 +452,13 @@ impl<'a> Search<'_, 'a> {
             let mut bound = Vec::new();
             for (position, parameter) in handed {
                 // An argument that cannot be computed again keeps the chart's value.
-                let Some((value, reads)) = argument(script, call.node, position, parameter, caller)
-                else {
+                let Some((value, reads)) = argument(
+                    script,
+                    (call.node, call.callee?.method),
+                    position,
+                    parameter,
+                    caller,
+                ) else {
                     continue;
                 };
                 needed.add(script, script.functions.expanded(reads), caller);
@@ -472,7 +515,7 @@ fn names_of<'a>(
 /// the caller, whose parameters are `caller`. None when it cannot be computed again: a request.
 fn argument<'a>(
     script: &Script<'a>,
-    call: &'a Expression,
+    (call, method): (&'a Expression, bool),
     position: usize,
     parameter: &'a Parameter,
     caller: &'a [Parameter],
@@ -481,10 +524,8 @@ fn argument<'a>(
         Expression::Call {
             name, arguments, ..
         } => {
-            // `zone.grow(2)` is a method on `zone`; in `lib.grow(zone)` the head is an import's
-            // alias, a call the type checker does not resolve.
-            let method = name.rsplit_once('.').filter(|_| target(call).is_some());
-            (arguments, method.map(|(receiver, _)| receiver))
+            let receiver = name.rsplit_once('.').filter(|_| method);
+            (arguments, receiver.map(|(receiver, _)| receiver))
         }
         Expression::MethodCall {
             receiver,
@@ -613,28 +654,39 @@ fn for_each_node<'a>(statement: &'a Statement, visit: &mut impl FnMut(&'a Expres
 }
 
 /// The `request.security` / `request.security_lower_tf` expressions that change a collection or
-/// object, anywhere in the script. TradingView evaluates such an expression on the chart too, at
-/// the call, so the change shows on the chart's own values; the requested series' run changes its
-/// own copies (`Session::run_on_chart`).
-pub(crate) fn changing_requests(statements: &[Statement]) -> HashSet<ExpressionKey> {
-    let bindings = scopes::resolve(statements);
-    let references = reference_names(statements);
-    let functions = Functions::new(&bindings, statements);
-    let mut changing = HashSet::new();
-    traversal::for_each_call_with_args(statements, &mut |name, arguments, _| {
-        if let Some(expression) = expression_argument(name, arguments) {
-            let mut walker = Walker::new(&bindings, &references, &functions);
-            walker.expression(expression);
-            if walker
-                .effects
-                .iter()
-                .any(|effect| matches!(effect, Effect::Mutated(..)))
-            {
-                changing.insert(key(expression));
+/// object, anywhere in the script or a library, by the program's path (none for the script).
+/// TradingView evaluates such an expression on the chart too, at the call, so the change shows on
+/// the chart's own values; the requested series' run changes its own copies
+/// (`Session::run_on_chart`).
+pub(crate) fn changing_requests(
+    statements: &[Statement],
+    imports: &[Import],
+) -> HashMap<Option<String>, HashSet<ExpressionKey>> {
+    let mut programs = HashMap::new();
+    for source in sources(statements, imports) {
+        let statements = source.statements;
+        let bindings = scopes::resolve(statements);
+        let references = reference_names(statements);
+        let functions = Functions::new(&bindings, statements);
+        let mut changing = HashSet::new();
+        traversal::for_each_call_with_args(statements, &mut |name, arguments, _| {
+            if let Some(expression) = expression_argument(name, arguments) {
+                let mut walker = Walker::new(&bindings, &references, &functions);
+                walker.expression(expression);
+                if walker
+                    .effects
+                    .iter()
+                    .any(|effect| matches!(effect, Effect::Mutated(..)))
+                {
+                    changing.insert(key(expression));
+                }
             }
+        });
+        if !changing.is_empty() {
+            programs.insert(source.scope.as_deref().map(str::to_owned), changing);
         }
-    });
-    changing
+    }
+    programs
 }
 
 /// Whether the script calls a request that gets a slice.
@@ -853,7 +905,9 @@ impl<'a> FactsCache<'a> {
         let mut included = vec![false; end];
         loop {
             let mut changed = false;
-            for (position, unit) in units.iter().enumerate() {
+            // Backwards: what a statement reads is mostly written above it, so one pass settles a
+            // chain of any length.
+            for (position, unit) in units.iter().enumerate().rev() {
                 let facts = &self.facts[unit.facts];
                 if included[position] || facts.requests || !facts.writes_needed(position, &limits) {
                     continue;

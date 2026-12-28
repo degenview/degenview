@@ -350,13 +350,11 @@ impl Session {
         arguments: &[Argument],
         context: &mut RuntimeContext,
     ) -> Result<(), Diagnostic> {
-        // The keys are the script's own source positions; a library's would collide with them.
-        if context.scope.is_some() {
-            return Ok(());
-        }
+        // Keys are source positions, so each program has its own.
         let Some(expression) = security_slice::request_expression(arguments).filter(|expression| {
             self.changing_requests
-                .contains(&security_slice::key(expression))
+                .get(&context.scope)
+                .is_some_and(|changing| changing.contains(&security_slice::key(expression)))
         }) else {
             return Ok(());
         };

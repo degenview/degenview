@@ -95,6 +95,19 @@ fn an_object_handed_down_is_the_requested_series_own() {
     );
 }
 
+/// Where the type checker settles on no one definition, each that may run has its slice.
+#[test]
+fn a_call_settled_only_when_it_runs_has_its_slice() {
+    check(
+        "h(int x) => W( x + 1)\nh(float x) => W( x + 2)\no(x) => h(x)\nplot(o(bar_index))",
+        &[3.0],
+    );
+    check(
+        "method get(T this) => W( this.v)\nvar o = T.new()\no.v := bar_index\nw(x) => x.get()\nplot(w(o))",
+        &[2.0],
+    );
+}
+
 #[test]
 fn a_local_of_the_block_around_a_call_is_computed_too() {
     check(
@@ -104,6 +117,17 @@ fn a_local_of_the_block_around_a_call_is_computed_too() {
     check(
         "h(x) => W( x)\nfloat p = 0\nif close > 0\n    w = bar_index\n    p := h(w)\nplot(p)",
         &[2.0],
+    );
+}
+
+#[test]
+fn a_long_chain_of_variables_is_computed_in_order() {
+    let chain: String = (1..300)
+        .map(|n| format!("v{n} = v{} + 1\n", n - 1))
+        .collect();
+    check(
+        &format!("v0 = bar_index\n{chain}h(x) => W( x + v299)\nplot(h(0))"),
+        &[301.0],
     );
 }
 
@@ -185,6 +209,17 @@ export read(T o) =>
 export build() =>
     o = T.new(bar_index)
     read(o)
+export method get(T this) =>
+    request.security(syminfo.tickerid, \"240\", this.v)
+export method plus(T this, float x) =>
+    y = this.v + x
+    request.security(syminfo.tickerid, \"240\", y)
+export over(int x) =>
+    request.security(syminfo.tickerid, \"240\", x + 1)
+export over(float x) =>
+    request.security(syminfo.tickerid, \"240\", x + 2)
+export fill(array<float> a) =>
+    request.security(syminfo.tickerid, \"240\", array.push(a, close))
 ";
 
 struct Library;
@@ -209,6 +244,14 @@ plot(h())
 plot(lib.build())
 var o = lib.T.new(bar_index)
 plot(lib.read(o))
+var p = lib.T.new(0)
+p.v := bar_index
+plot(p.get())
+plot(p.plus(bar_index))
+plot(lib.over(bar_index))
+var a = array.new_float()
+x = lib.fill(a)
+plot(a.size())
 ";
     let program = compiler::compile(source, limits(), &Library);
     assert!(program.is_valid(), "{:?}", program.diagnostics);
@@ -231,7 +274,10 @@ plot(lib.read(o))
         .map(|plot| plot.values.last().copied().flatten())
         .collect();
     // The requested series' last bar number is 2.
-    assert_eq!(last, [2.0, 120.0, 10.0, 120.0, 2.0, 0.0].map(Some));
+    assert_eq!(
+        last,
+        [2.0, 120.0, 10.0, 120.0, 2.0, 0.0, 2.0, 4.0, 3.0, 12.0].map(Some)
+    );
 }
 
 /// The chart's bars folded to four hours.

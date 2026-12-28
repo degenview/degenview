@@ -15,7 +15,9 @@ use super::members::{
 use super::reads::Reads;
 use crate::check::builtin_overloads;
 use crate::compiler::{is_builtin_namespace, symbol_catalog};
-use crate::syntax::ast::{Argument, DeclarationMode, Expression, Parameter, Statement};
+use crate::syntax::ast::{
+    Argument, DeclarationMode, Expression, FunctionKind, Parameter, Statement,
+};
 use crate::syntax::scopes::{Binding, Bindings, LocalId, head};
 use crate::syntax::traversal;
 
@@ -48,6 +50,8 @@ pub(super) struct Functions<'a> {
     /// body declares before it reads it, is the function's own.
     reads: Vec<Reads<'a>>,
     pub by_name: HashMap<&'a str, Vec<usize>>,
+    /// The ones declared with `method`.
+    pub methods: HashSet<usize>,
     /// For each function, the positions of the parameters it may change.
     pub mutated: Vec<HashSet<usize>>,
     /// For each function, the globals it may change: a collection or object of the script's it
@@ -59,14 +63,19 @@ impl<'a> Functions<'a> {
     pub fn new(bindings: &Bindings<'a>, statements: &'a [Statement]) -> Self {
         let mut bodies = Vec::new();
         let mut by_name: HashMap<&str, Vec<usize>> = HashMap::new();
+        let mut methods = HashSet::new();
         for statement in statements {
             if let Statement::Function {
                 name,
+                kind,
                 parameters,
                 body,
                 ..
             } = statement
             {
+                if *kind == FunctionKind::Method {
+                    methods.insert(bodies.len());
+                }
                 by_name.entry(name).or_default().push(bodies.len());
                 bodies.push((parameters.as_slice(), body.as_slice()));
             }
@@ -81,6 +90,7 @@ impl<'a> Functions<'a> {
             global_writes: vec![HashSet::new(); bodies.len()],
             bodies,
             by_name,
+            methods,
         };
         functions.find_effects(bindings);
         functions

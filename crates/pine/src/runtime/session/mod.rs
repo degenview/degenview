@@ -137,7 +137,8 @@ pub struct Session {
     pub(crate) request_scope: Option<String>,
     /// The request expressions that also run on the chart
     /// (`security_slice::changing_requests`). Empty for most scripts.
-    pub(crate) changing_requests: HashSet<super::security_slice::ExpressionKey>,
+    pub(crate) changing_requests:
+        std::collections::HashMap<Option<String>, HashSet<super::security_slice::ExpressionKey>>,
     /// The chart's foreground and background (`chart.fg_color`, `chart.bg_color`).
     pub theme: crate::compiler::program::ChartTheme,
     /// Builtin variables the program reads a history of (`hlcc4[1]`, `ta.tr[1]`,
