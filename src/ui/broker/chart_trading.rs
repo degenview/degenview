@@ -291,7 +291,9 @@ pub fn line_pill(line: &OrderLine, price_text: &str) -> Pill {
             price = price_text
         ),
     };
+    // No label is no ✕: an order that cannot be cancelled from here offers none.
     let close_label = match line.side {
+        _ if !line.can_cancel => String::new(),
         Side::Buy => tr!("Cancel live buy order at {price}", price = price_text),
         Side::Sell => tr!("Cancel live sell order at {price}", price = price_text),
     };
@@ -450,6 +452,11 @@ mod tests {
         assert_eq!(pill.tag, "LIVE LMT");
         assert_eq!(pill.text, "BUY 0.5 @ 100.00");
         assert!(pill.close_label.contains("live buy order"));
+        let fixed = OrderLine {
+            can_cancel: false,
+            ..line()
+        };
+        assert_eq!(line_pill(&fixed, "150.00").close_label, "");
         let mut asked = line();
         asked.note = Some(tr!("cancel requested"));
         assert!(

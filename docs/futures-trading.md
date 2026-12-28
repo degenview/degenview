@@ -189,13 +189,19 @@ should be before the model is published.
 ## Sources and confidence
 
 BingX endpoints and fields come from BingX's
-[`api-ai-skills`](https://github.com/BingX-API/api-ai-skills) repository, read on 2026-12-27, the
-same source the spot adapter used. Nothing was called, with or without a key.
+[`api-ai-skills`](https://github.com/BingX-API/api-ai-skills) repository (2026-12-27), compared with
+ccxt and BingX.Net and with the public and unsigned answers of the live and demo hosts (2026-12-28).
+Where they differed, the live answer won: the book ticker writes `bid_price` and `ask_price`, not the
+documented camel case. Nothing was called with a key, so private answers are unconfirmed.
+
+The fake follows these, including what they say about fills: at most a week back, oldest first, one
+settlement currency per request (USDT and USDC live, VST demo), `startTs` exclusive. Order and fill
+lists stop at 1000 rows, so the adapter halves the time window while an answer comes back full.
 
 ## Open questions
 
-1. Can a key with only **Read** read futures positions, or does it need the futures permission? If it
-   needs it, "read-only" rests on our code alone, and the setup steps must say so.
-2. How far back do fills go?
+1. Can a key with only **Read** read futures positions, or does it need the futures permission?
+   BingX's reference suggests it may. The setup steps say to enable it only if BingX refuses, and
+   then "read-only" rests on our code alone.
+2. Fills older than a week are not read. Does BingX offer them some other way?
 3. Is `liquidationPrice` `0` or absent when a cross position has none?
-4. Should USDC perpetuals wait for a later stage?
