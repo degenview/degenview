@@ -88,6 +88,25 @@ impl Schedule {
             .is_some_and(|open| self.clock.local_ms(now_ms) < date * DAY_MS + open)
     }
 
+    /// The last session close after `from_ms` and no later than a session of a date before
+    /// `to_ms`: where the trading of a bar that runs from one to the other ends. `None` where no
+    /// session of those dates closes after `from_ms`.
+    pub fn last_close_ms(&self, from_ms: i64, to_ms: i64) -> Option<i64> {
+        let from = self.clock.local_ms(from_ms);
+        let last = self.clock.local_ms(to_ms - 1);
+        let close = (from.div_euclid(DAY_MS)..=last.div_euclid(DAY_MS))
+            .flat_map(|date| {
+                let day = 1 << (date + 3).rem_euclid(7);
+                self.windows
+                    .iter()
+                    .filter(move |window| window.days & day != 0)
+                    .map(move |window| date * DAY_MS + window.close)
+            })
+            .filter(|close| *close > from)
+            .max()?;
+        Some(from_ms + (close - from))
+    }
+
     /// How much of its week the exchange trades.
     pub fn open_week(&self) -> OpenWeek {
         OpenWeek {

@@ -1079,6 +1079,21 @@ impl DataSource {
             && !self.is_twelvedata_share(symbol))
             || self.trading_day_contract(symbol).is_some()
             || self.keeps_session(symbol)
+            || self.counted_schedule(symbol).is_some()
+    }
+
+    /// The hours a countdown follows on an exchange of its own clock: India's National Stock
+    /// Exchange. Its holidays are not kept, so such a market also waits for a candle of the day
+    /// ([`Self::counts_down_from_todays_candle`]).
+    fn counted_schedule(self, symbol: &str) -> Option<&'static Schedule> {
+        self.schedule(symbol)
+            .filter(|hours| **hours == schedule::NSE)
+    }
+
+    /// Whether a countdown to a bar of a day or shorter needs a candle of the current trading
+    /// day: the provider sends none on a holiday, which nothing else here tells.
+    pub fn counts_down_from_todays_candle(self, symbol: &str) -> bool {
+        self.counted_schedule(symbol).is_some()
     }
 
     /// Whether `symbol` is a share or fund of Twelve Data, whose other markets are cut on the UTC
@@ -1103,6 +1118,9 @@ impl DataSource {
         if let Some(contract) = self.trading_day_contract(symbol) {
             return contract.trades_at(t_ms);
         }
+        if let Some(hours) = self.counted_schedule(symbol) {
+            return hours.is_open(t_ms);
+        }
         let grid = self.session_grid(symbol, session);
         !grid.is_us_session() || grid.is_trading(t_ms)
     }
@@ -1122,6 +1140,11 @@ impl DataSource {
     ) -> i64 {
         if let Some(contract) = self.trading_day_contract(symbol) {
             return contract.bar_end_ms(opened_ms, next_ms);
+        }
+        if let Some(hours) = self.counted_schedule(symbol) {
+            return hours
+                .last_close_ms(opened_ms, next_ms)
+                .map_or(next_ms, |close| close.min(next_ms));
         }
         let grid = self.session_grid(symbol, session);
         if grid.is_us_session() {

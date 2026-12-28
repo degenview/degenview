@@ -1046,11 +1046,14 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   and `NSE:NIFTY`, whose hourly candles otherwise match Yahoo's). Index
   intraday bars have no volume, and none is drawn for them. Tickers may hold `&` (`M&M.NS`).
   `NSE:RELIANCE` reads as `RELIANCE.NS`, `NSE:NIFTY` and `NSE:BANKNIFTY` as the indices.
-  **Not done**: BSE (`.BO`), other Indian indices, TradingView's `_` spellings (`NSE:M_M`), a
-  countdown, rupee portfolios. Yahoo's daily bars lack the Sunday Diwali session (8 November 2026)
+  TradingView's `_` for `&` or `-` reads too (`NSE:M_M`, `NSE:BAJAJ_AUTO`). A day's candle waits
+  for its session to open (Yahoo sends one from the pre-open auction on), and the chart counts down
+  to the bar's close within 09:15 to 15:30 ([chart canvas](../chart-canvas.md#countdown-to-bar-close)).
+  **Not done**: BSE (`.BO`), other Indian indices, rupee portfolios. Yahoo's daily bars lack the Sunday Diwali session (8 November 2026)
   that its monthly ones and TradingView hold. Every intraday
   length also omits the first five minutes' volume, opening auction included (2m keeps some of it);
-  daily volume has it. **Not measured**: Yahoo's delay (the market was shut).
+  daily volume has it. No delay seen at the open of 28 December
+  2026.
 - **Saudi Exchange listings** (Yahoo Finance only: `.SR`, shown as `TADAWUL`, a row of `yahoo_listing::LISTINGS`)
   are shares and funds priced in riyals on `Grid::Zoned(&RIYADH_ZONE)`, the Riyadh clock (UTC+3 all
   year, like Vietnam's and Moscow's). Measured 2026-12-15 on `2222.SR` and `1120.SR`: Yahoo says
