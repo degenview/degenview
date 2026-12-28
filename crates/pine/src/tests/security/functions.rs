@@ -518,3 +518,43 @@ fn a_name_a_request_reassigns_reads_the_charts_value() {
         &[4.0],
     );
 }
+
+/// A statement that changes something on the way, or builds a collection or object around a
+/// request's result, is run again as written.
+#[test]
+fn a_change_made_with_a_requested_value_is_not_lost() {
+    const R: &str = "r() => W( 100)\n";
+    for (body, expected) in [
+        (
+            "var arr = array.new_float(1, 0.0)\narr.set(0, r())\nh() => W( arr.get(0) + bar_index)\nplot(h())",
+            102.0,
+        ),
+        (
+            "h() =>\n    s = T.new()\n    s.v := r()\n    W( s.v + bar_index)\nplot(h())",
+            102.0,
+        ),
+        (
+            "h() =>\n    a = array.new_float()\n    a.push(bar_index)\n    a.push(r())\n    W( a.get(1) + bar_index)\nplot(h())",
+            102.0,
+        ),
+        (
+            "h() =>\n    a = array.from(r(), 2)\n    W( a.sum() + bar_index)\nplot(h())",
+            104.0,
+        ),
+        ("g(T t) => W( t.v + bar_index)\nplot(g(T.new(r())))", 102.0),
+        (
+            "h() =>\n    y = 0\n    y := r()\n    W( y + bar_index)\nplot(h())",
+            102.0,
+        ),
+        (
+            "g(x) =>\n    n = r()\n    x\nh() =>\n    v = g(bar_index)\n    W( v)\nplot(h())",
+            2.0,
+        ),
+        (
+            "k = W( 1)\nh() =>\n    y = bar_index + k\n    W( y[1])\nplot(h())",
+            2.0,
+        ),
+    ] {
+        check(&format!("{R}{body}"), &[expected]);
+    }
+}
