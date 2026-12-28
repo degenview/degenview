@@ -769,7 +769,7 @@ impl Chart {
     }
 
     /// The candles held are of a feed no longer served: only a refresh may touch them.
-    fn of_another_feed(&self) -> bool {
+    pub(in crate::workspace) fn of_another_feed(&self) -> bool {
         self.candles_feed
             .is_some_and(|held| held != self.source.feed_revision(&self.symbol))
     }

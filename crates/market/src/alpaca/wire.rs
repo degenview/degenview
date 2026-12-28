@@ -12,6 +12,8 @@ impl Alpaca {
     /// [`Self::auth`] with the login stamp it was read under, taken first: one replaced while
     /// reading leaves the stamp behind, and what is learnt with it is not held.
     pub(super) fn signed_in(&self) -> Result<(AlpacaAuth, u64), ProviderError> {
+        // The first read of a saved login is what finds it, which moves the stamp.
+        self.auth()?;
         let stamp = self.credentials.alpaca_login_stamp();
         Ok((self.auth()?, stamp))
     }

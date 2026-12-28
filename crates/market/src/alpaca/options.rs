@@ -7,7 +7,7 @@
 //!
 //! Figures come from the `indicative` feed, which every account has: its trades are 15 minutes
 //! late and its quotes are derived, not OPRA's own. Real-time OPRA needs a paid plan and a signed
-//! agreement, and the app does not know the account's plan.
+//! agreement, which the share plan the app looks up says nothing of.
 
 use super::Alpaca;
 use super::wire::{MARKET_STATUSES, bars_statuses};

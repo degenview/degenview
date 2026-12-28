@@ -122,9 +122,11 @@ impl Alpaca {
             // IEX's own latest trade, where it was made outside the session, stands in while the
             // tape names none (the quarter of an hour after the close, or a tape that cannot be
             // asked): without it that trade reads as the regular price.
-            // A real-time tape stands in for itself, and is read on every round.
+            // A real-time tape stands in for itself, and is read on every round, except at night
+            // where Blue Ocean is asked beside it, no more often than the delayed tape is.
             let (mut extended, hold) = if paid {
-                (HashMap::new(), 0)
+                let night = night_to_ask(&live, requests, now).is_some();
+                (HashMap::new(), if night { EXTENDED_HOLD_MS } else { 0 })
             } else {
                 (
                     parse_extended(&live, None, requests, now)?,
@@ -913,6 +915,27 @@ mod extended_tests {
         }
         let quote = priced(Some(AHEAD));
         assert_eq!((quote.price, quote.regular_close), (351.0, 354.1));
+    }
+
+    #[test]
+    fn a_paid_account_asks_blue_ocean_no_more_often_than_a_free_one() {
+        const TAPE: &str = r#"{"AAPL":{"latestTrade":{"p":354,"t":"2026-11-16T20:59:30Z"},
+            "dailyBar":{"c":354,"t":"2026-11-16T05:00:00Z"}}}"#;
+        let rig = Rig::new();
+        rig.clock
+            .advance(std::time::Duration::from_secs(13 * 3_600 + 1_800));
+        rig.credentials.save_alpaca("key-id", "secret");
+        rig.http.on("feed=sip", TAPE).on("feed=sip", TAPE);
+        rig.http.fail("feed=boats", Error::Status(403));
+        let alpaca = Alpaca::new(&rig.context());
+        alpaca.assume_plan(AlpacaPlan::AlgoTraderPlus);
+        for _ in 0..2 {
+            alpaca.fetch_quotes(Market::Spot, &aapl()).expect("quotes");
+            rig.clock.advance(std::time::Duration::from_secs(5));
+        }
+        let asked = rig.http.urls();
+        let boats = asked.iter().filter(|url| url.contains("feed=boats"));
+        assert_eq!(boats.count(), 1, "{asked:?}");
     }
 
     #[test]

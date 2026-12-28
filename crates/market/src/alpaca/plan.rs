@@ -223,6 +223,16 @@ mod tests {
     }
 
     #[test]
+    fn the_first_request_of_a_login_holds_the_plan_it_found() {
+        let rig = Rig::new();
+        rig.http.on(PROBE, "{}").on("/AAPL/bars?", DAYS);
+        let alpaca = unasked(&rig);
+        rig.credentials.find_alpaca_by_reading();
+        bars(&alpaca, Timeframe::MINUTE_1);
+        assert_eq!(alpaca.symbol_allowance(), None);
+    }
+
+    #[test]
     fn a_free_account_keeps_iex_and_its_symbol_limit() {
         let rig = Rig::new();
         rig.http.fail(PROBE, Error::Status(403));
