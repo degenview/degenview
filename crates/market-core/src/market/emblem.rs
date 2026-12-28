@@ -2,7 +2,7 @@
 //! gas market, a stock index. No provider has a logo for one, so it is put together from marks:
 //! the flags of a pair's two currencies, a metal's symbol, an index's number beside its country.
 
-use super::crypto_cap::Art;
+use super::crypto_cap::{Art, Wheel};
 use super::grammar::biquote::{self, CURRENCIES};
 use crate::DataSource;
 use crate::market::metatrader::Kind;
@@ -20,6 +20,8 @@ pub enum Mark {
     Energy,
     /// A stock index by the short text it goes by.
     Index(&'static str),
+    /// A crypto market cap: the market as a wheel, with what it counts lit.
+    Market(Wheel),
 }
 
 impl Mark {
@@ -31,7 +33,7 @@ impl Mark {
             Self::Currency("XOF") => return None,
             Self::Currency(code) => code.get(..2)?.to_ascii_lowercase(),
             Self::Country(code) => code.to_owned(),
-            Self::Metal(_) | Self::Energy | Self::Index(_) => return None,
+            Self::Metal(_) | Self::Energy | Self::Index(_) | Self::Market(_) => return None,
         };
         Some(country_flag(&country))
     }
@@ -140,8 +142,8 @@ pub fn of(source: DataSource, symbol: &str) -> Option<Emblem> {
     // A market cap is a mark; a dominance wears its coin's artwork, which is not put together.
     if let Some(cap) = source.crypto_cap(symbol) {
         return match cap.art {
-            Art::Mark(text) => Some(Emblem {
-                front: Mark::Index(text),
+            Art::Mark(wheel) => Some(Emblem {
+                front: Mark::Market(wheel),
                 back: None,
             }),
             Art::Coin(_) => None,
@@ -273,8 +275,14 @@ mod tests {
     #[test]
     fn the_market_caps_are_marks_and_the_dominances_wear_their_coins() {
         use crate::DataSource::CryptoCap;
-        assert_eq!(of(CryptoCap, "TOTAL3"), emblem(Index("T3"), None));
-        assert_eq!(of(CryptoCap, "total"), emblem(Index("T"), None));
+        assert_eq!(
+            of(CryptoCap, "TOTAL3"),
+            emblem(Mark::Market(Wheel::OtherAltcoins), None)
+        );
+        assert_eq!(
+            of(CryptoCap, "total"),
+            emblem(Mark::Market(Wheel::Total), None)
+        );
         assert_eq!(of(CryptoCap, "BTC.D"), None);
         assert_eq!(of(CryptoCap, "ETH.D"), None);
     }
