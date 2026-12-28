@@ -768,14 +768,14 @@ impl Chart {
                 != self.data_version.any
     }
 
-    /// Forgets what was learnt of the history behind the candles: they are another market's or
-    /// timeframe's now.
     /// The candles held are of a feed no longer served: only a refresh may touch them.
     fn of_another_feed(&self) -> bool {
         self.candles_feed
             .is_some_and(|held| held != self.source.feed_revision(&self.symbol))
     }
 
+    /// Forgets what was learnt of the history behind the candles: they are another market's or
+    /// timeframe's now.
     pub(super) fn reset_history(&mut self) {
         self.older = OlderHistory::default();
         self.older_inbox = None;
@@ -973,8 +973,6 @@ impl Chart {
                 );
                 if refreshed.restarted || rewritten || another_feed {
                     self.reset_history();
-                } else if rewritten {
-                    self.older.rewritten();
                 }
                 self.candles = refreshed.candles;
                 self.borrowed_candles = fetched.borrowed;
