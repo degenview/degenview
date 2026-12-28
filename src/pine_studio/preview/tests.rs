@@ -501,6 +501,24 @@ fn the_report_covers_the_bars_of_the_run_it_shows() {
 }
 
 #[test]
+fn an_indicator_has_no_coverage_and_its_bars_are_still_days() {
+    let mut preview = state();
+    let mut screen = Screen::new(egui::vec2(800.0, 600.0));
+    preview.script_changed("s1");
+    preview.take_newest(days(10_000, 300));
+    let indicator = input("//@version=6\nindicator(\"i\")\nplot(close)\n", false);
+    let cmds = RefCell::new(Vec::new());
+    crate::service::work_queue::wait_until("the indicator did not run", || {
+        screen.run(Vec::new(), |ui| {
+            chart::chart(ui, &mut preview, &indicator, &cmds)
+        });
+        preview.visual().is_some()
+    });
+    assert!(preview.coverage().is_none());
+    assert!(preview.daily_grid().is_some());
+}
+
+#[test]
 fn a_script_that_stopped_covers_only_the_bars_it_got_through() {
     let mut preview = state();
     let mut screen = Screen::new(egui::vec2(800.0, 600.0));

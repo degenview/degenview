@@ -634,8 +634,8 @@ pub fn report_summary(strategy: Option<&StrategyReport>, alerts: usize) -> Strin
 }
 
 /// "Jan 3, 2024 – Dec 8, 2026 · 5000 bars", the bars a strategy's figures are of.
-fn coverage_text(coverage: Coverage) -> String {
-    let date_ms = |ms| bar_local_ms(ms, coverage.daily);
+fn coverage_text(coverage: Coverage, daily: Option<Grid>) -> String {
+    let date_ms = |ms| bar_local_ms(ms, daily);
     let mut parts = vec![
         tr!(
             "{from} – {to}",
@@ -653,10 +653,14 @@ fn coverage_text(coverage: Coverage) -> String {
 /// The Report tab: a toolbar with what the script reported, and under it the strategy's figures,
 /// equity curve, simulation and trades, and the alerts the script raised, as cards. Where the width
 /// allows, the trades stand beside the figures.
-pub(super) fn report(ui: &mut Ui, visual: Option<&VisualOutput>, coverage: Option<Coverage>) {
+pub(super) fn report(
+    ui: &mut Ui,
+    visual: Option<&VisualOutput>,
+    coverage: Option<Coverage>,
+    daily: Option<Grid>,
+) {
     let strategy = visual.and_then(|v| v.strategy.as_ref());
     let alerts: &[AlertEvent] = visual.map_or(&[], |v| v.alerts.as_slice());
-    let daily = coverage.and_then(|coverage| coverage.daily);
     chrome::toolbar(ui, |ui, width| {
         let neutral = theme::text_secondary();
         let (dot, trailing) = match strategy {
@@ -697,7 +701,7 @@ pub(super) fn report(ui: &mut Ui, visual: Option<&VisualOutput>, coverage: Optio
                 alerts_card(ui, alerts, daily);
             }
         };
-        let covered = coverage.map(coverage_text);
+        let covered = coverage.map(|coverage| coverage_text(coverage, daily));
         if !report.trades.is_empty() && chrome::wide(ui) {
             chrome::columns(
                 ui,

@@ -81,8 +81,6 @@ pub(in crate::pine_studio) struct Coverage {
     /// When the first and the last bar opened.
     pub from_ms: i64,
     pub to_ms: i64,
-    /// The market's grid when the bars are days or longer: they are read as trading dates.
-    pub daily: Option<Grid>,
     /// Older bars are on their way.
     pub loading: bool,
 }
@@ -113,6 +111,16 @@ impl PreviewState {
         }
     }
 
+    /// The market's grid where the preview's bars are days or longer: they are named by their
+    /// trading date, whatever the script does.
+    pub(in crate::pine_studio) fn daily_grid(&self) -> Option<Grid> {
+        (!self.timeframe.is_intraday()).then(|| {
+            self.market
+                .source
+                .session_grid(&self.market.ticker, self.card.session())
+        })
+    }
+
     /// The bars behind the strategy figures on screen: those of the run that made them, which is
     /// not always over the candles now held.
     pub(in crate::pine_studio) fn coverage(&self) -> Option<Coverage> {
@@ -123,11 +131,6 @@ impl PreviewState {
             bars: bars.len(),
             from_ms: bars.first()?.open_time,
             to_ms: bars.last()?.open_time,
-            daily: (!self.timeframe.is_intraday()).then(|| {
-                self.market
-                    .source
-                    .session_grid(&self.market.ticker, self.card.session())
-            }),
             loading: self.backfill.is_some(),
         })
     }

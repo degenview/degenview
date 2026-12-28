@@ -394,8 +394,19 @@ impl ChartWorkspace {
         }
     }
 
-    /// The focused chart's grid when its bars are days or longer.
+    /// The grid of the bars the replay bar names, when they are days or longer: those the replay
+    /// steps through, whichever chart has the focus.
     fn replay_daily(&self) -> Option<Grid> {
+        match self.replay.source {
+            Some(source) if self.replay.engine.session.is_some() => {
+                (!source.timeframe.is_intraday()).then_some(source.grid)
+            }
+            _ => self.focused_daily(),
+        }
+    }
+
+    /// The focused chart's grid when its bars are days or longer, for a replay started on it.
+    fn focused_daily(&self) -> Option<Grid> {
         let id = self.resolved_focused_id()?;
         let chart = self.charts.iter().find(|chart| chart.id == id)?;
         (!chart.timeframe_in(self.shared_timeframe).is_intraday()).then(|| chart.grid())
@@ -492,7 +503,7 @@ impl ChartWorkspace {
                 ReplayBarAction::RandomBar => self.start_replay_random(),
                 ReplayBarAction::ChooseDate => {
                     let timeline = self.replay_timeline();
-                    let daily = self.replay_daily();
+                    let daily = self.focused_daily();
                     self.replay.date_sheet.open(&timeline, daily);
                 }
                 ReplayBarAction::DismissNotice => {}
@@ -523,6 +534,30 @@ mod tests {
             .map(|n| candle(1_000 + n * 100, 100.0 + n as f64))
             .collect();
         (workspace, chart_id)
+    }
+
+    #[test]
+    fn the_replay_bar_names_the_bars_replayed_whichever_chart_has_the_focus() {
+        let (mut workspace, source) = rig();
+        let ctx = egui::Context::default();
+        let other = workspace
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "ETHUSDT"), &ctx)
+            .chart_id;
+        for chart in &mut workspace.charts {
+            chart.own_timeframe = Some(if chart.id == source {
+                Timeframe::DAY_1
+            } else {
+                Timeframe::HOUR_1
+            });
+        }
+        workspace
+            .replay_command(ReplayCommand::Start {
+                chart_id: Some(source),
+                at: ReplayStart::First,
+            })
+            .unwrap();
+        workspace.focus_chart(other);
+        assert!(workspace.replay_daily().is_some());
     }
 
     #[test]

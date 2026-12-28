@@ -274,9 +274,15 @@ impl DrawingProperties {
                 let date = |day: i64| bar_timestamp(day * 86_400_000, Some(Grid::Utc));
                 (date(from), date(to))
             }
-            None => (
+            None if edited.intraday => (
                 chart_timestamp(edited.from_ms),
                 chart_timestamp(edited.to_ms),
+            ),
+            // An older pattern does not say what it was copied from. UTC names the date of most
+            // daily bars, so it keeps reading that way.
+            None => (
+                crate::format::timestamp(edited.from_ms),
+                crate::format::timestamp(edited.to_ms),
             ),
         };
         page.section(ui, tr!("Copied from"), None);

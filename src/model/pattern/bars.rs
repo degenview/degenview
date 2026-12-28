@@ -83,6 +83,10 @@ pub struct BarsPattern {
     /// days or longer. A day can open the evening before its date, so `from_ms` cannot tell.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub days: Option<[i64; 2]>,
+    /// The copied bars were shorter than a day. A pattern that says neither this nor `days` was
+    /// saved before either was noted.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub intraday: bool,
     /// Each bar as `[open, high, low, close]` relative to the first bar's close.
     pub bars: Vec<[f64; 4]>,
     #[serde(default)]
@@ -123,6 +127,7 @@ impl BarsPattern {
             from_ms: kept[0].open_time,
             to_ms: kept[kept.len() - 1].open_time,
             days: None,
+            intraday: false,
             bars,
             mode: BarsMode::default(),
             mirrored: false,
@@ -131,10 +136,12 @@ impl BarsPattern {
         pattern.is_valid().then_some(pattern)
     }
 
-    /// Notes the trading days of bars that are days or longer, `daily` their chart's grid.
+    /// Notes what was copied: the trading days of bars that are days or longer, `daily` their
+    /// chart's grid, or that the bars are shorter.
     pub fn dated(mut self, daily: Option<Grid>) -> Self {
         self.days =
             daily.map(|grid| [grid.trading_day(self.from_ms), grid.trading_day(self.to_ms)]);
+        self.intraday = daily.is_none();
         self
     }
 
@@ -237,7 +244,8 @@ mod tests {
             bar(1.5, 2.0, 1.0, 1.8, monday + 86_400_000),
         ];
         let pattern = BarsPattern::capture(&bars, 0, 1, at()).unwrap();
-        assert_eq!(pattern.clone().dated(None).days, None);
+        let shorter = pattern.clone().dated(None);
+        assert_eq!((shorter.days, shorter.intraday), (None, true));
         // 2024-03-04 is day 19786.
         assert_eq!(
             pattern.dated(Some(Grid::Forex)).days,
