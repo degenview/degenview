@@ -2729,7 +2729,7 @@ fn an_infinite_series_reaches_no_output_as_a_non_finite_number() {
          huge = math.pow(10.0, 400.0)\n\
          plot(x, \"x\")\n\
          plot(huge, \"huge\")\n\
-         plot(close, \"base\", histbase = x)\n\
+         plot(close, \"base\", histbase = huge)\n\
          hline(huge)\n\
          plotshape(x)\n\
          plotarrow(huge)\n\
@@ -5312,6 +5312,98 @@ fn plot_linestyle_refuses_anything_else() {
     ] {
         let source = format!("plot(close, linestyle = {value})");
         assert_eq!(runtime_error_code(&source), "PINE4047", "{source}");
+    }
+}
+
+// TradingView's compiler on every parameter of the output functions, measured 2026-12-28.
+#[test]
+fn output_arguments_refuse_what_changes_too_often() {
+    let series = "close > open";
+    let number = "bar_index % 2 + 1";
+    let text = "close > open ? \"a\" : \"b\"";
+    let simple = "syminfo.mintick > 0";
+    let choice = |a: &str, b: &str| format!("{series} ? {a} : {b}");
+    let plots = "p = plot(1)\nq = plot(2)\n";
+    let refused = [
+        format!(
+            "plot(close, style = {})",
+            choice("plot.style_line", "plot.style_area")
+        ),
+        format!("plot(close, linewidth = {number})"),
+        format!("plot(close, \"a\", color.red, {number})"),
+        format!("plot(close, title = {text})"),
+        format!("plot(close, trackprice = {series})"),
+        "plot(close, histbase = close)".to_owned(),
+        format!("plot(close, offset = {number})"),
+        format!(
+            "plot(close, display = {})",
+            choice("display.all", "display.none")
+        ),
+        format!("plot(close, force_overlay = {simple})"),
+        "hline(close)".to_owned(),
+        "hline(syminfo.mintick)".to_owned(),
+        format!("hline(1, color = {})", choice("color.red", "color.blue")),
+        format!(
+            "hline(1, linestyle = {})",
+            choice("hline.style_solid", "hline.style_dashed")
+        ),
+        format!(
+            "plotshape({series}, style = {})",
+            choice("shape.cross", "shape.circle")
+        ),
+        format!(
+            "plotshape({series}, location = {})",
+            choice("location.top", "location.bottom")
+        ),
+        format!(
+            "plotshape({series}, size = {})",
+            choice("size.tiny", "size.small")
+        ),
+        format!("plotshape({series}, text = {text})"),
+        format!("plotchar({series}, char = {text})"),
+        format!("plotarrow(close - open, minheight = {number})"),
+        format!("plotcandle(open, high, low, close, show_last = {number})"),
+        format!("plotbar(open, high, low, close, editable = {series})"),
+        format!("bgcolor(color.red, offset = {number})"),
+        format!("barcolor(color.red, title = {text})"),
+        format!("{plots}fill(p, q, color.red, {text})"),
+        format!("{plots}fill(p, q, fillgaps = {simple})"),
+        format!("{plots}fill(p, q, 1.0, 0.0, color.red, color.blue, {text})"),
+        format!("alertcondition({series}, message = {text})\nplot(close)"),
+        "s = input.string(\"a\")\nplot(close, title = s)".to_owned(),
+    ];
+    for source in refused {
+        let codes = diagnostic_codes(&source);
+        assert!(
+            codes.contains(&"PINE3067".to_owned()),
+            "{source}: {codes:?}"
+        );
+    }
+    let accepted = [
+        "plot(close, color = close > open ? color.red : color.blue)".to_owned(),
+        "w = input.int(2)\nplot(close, linewidth = w, editable = w > 1)".to_owned(),
+        "b = input.bool(true)\nplot(close, style = b ? plot.style_line : plot.style_area)"
+            .to_owned(),
+        "plot(close, offset = syminfo.mintick > 0 ? 1 : 2)".to_owned(),
+        "hline(1, color = chart.fg_color)".to_owned(),
+        "hline(1, color = color.new(chart.bg_color, 50))".to_owned(),
+        "enum M\n    a\n    b\nm = input.enum(M.a)\nplot(close, linewidth = m == M.a ? 2 : 1)"
+            .to_owned(),
+        "enum M\n    a\n    b\nM m = input.enum(M.a)\nplot(close, linewidth = m == M.a ? 2 : 1)"
+            .to_owned(),
+        format!(
+            "plotshape({series}, color = {})",
+            choice("color.red", "color.blue")
+        ),
+        format!("{plots}fill(p, q, close, open, color.red, color.blue)"),
+        // A gradient whose top value's type is not known is still one.
+        format!(
+            "{plots}f(x) => x\nfill(p, q, f(close), open, color.new(close > open ? color.red : color.blue, 50), color.red)"
+        ),
+    ];
+    for source in accepted {
+        let codes = diagnostic_codes(&source);
+        assert!(codes.is_empty(), "{source}: {codes:?}");
     }
 }
 

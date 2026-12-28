@@ -69,7 +69,8 @@ const SIMPLE_FLOATS: &[&str] = &[
     "syminfo.pointvalue",
     "syminfo.mincontract",
 ];
-const SIMPLE_COLORS: &[&str] = &["chart.fg_color", "chart.bg_color"];
+// TradingView takes these where nothing above `input` goes (`hline(color =)`).
+const INPUT_COLORS: &[&str] = &["chart.fg_color", "chart.bg_color"];
 
 const INT_CONSTANTS: &[&str] = &[
     "display.none",
@@ -119,6 +120,15 @@ const STRING_CONSTANTS: &[&str] = &[
     "plot.linestyle_dotted",
 ];
 
+/// The namespaces of the named choices an output is drawn with, each a constant.
+const CHOICE_PREFIXES: &[&str] = &[
+    "plot.style_",
+    "hline.style_",
+    "shape.",
+    "location.",
+    "size.",
+];
+
 const COLOR_CONSTANTS: &[&str] = &[
     "color.aqua",
     "color.black",
@@ -146,7 +156,11 @@ pub fn identifier(name: &str) -> Inferred {
     if FLOAT_CONSTANTS.contains(&name) {
         return Inferred::Known(ValueType::Float, Some(Qualifier::Constant));
     }
-    if STRING_CONSTANTS.contains(&name) {
+    if STRING_CONSTANTS.contains(&name)
+        || CHOICE_PREFIXES
+            .iter()
+            .any(|prefix| name.starts_with(prefix))
+    {
         return Inferred::Known(ValueType::String, Some(Qualifier::Constant));
     }
     if COLOR_CONSTANTS.contains(&name) {
@@ -164,8 +178,8 @@ pub fn identifier(name: &str) -> Inferred {
     if SIMPLE_FLOATS.contains(&name) {
         return Inferred::Known(ValueType::Float, Some(Qualifier::Simple));
     }
-    if SIMPLE_COLORS.contains(&name) {
-        return Inferred::Known(ValueType::Color, Some(Qualifier::Simple));
+    if INPUT_COLORS.contains(&name) {
+        return Inferred::Known(ValueType::Color, Some(Qualifier::Input));
     }
     // The flags. A chart's own timeframe and style are fixed for a run; bars and sessions are not.
     let flag = name

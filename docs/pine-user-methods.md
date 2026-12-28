@@ -61,7 +61,7 @@ handling in `type_checker.rs`, `user_methods.rs`, or `Session::invoke_with`.
 | `PINE3064` | `x.name(…)` where `x`'s type is known, the script declares no method of that name that takes it, and the type has no builtin method of that name (skipped when the script imports a library) |
 | `PINE3065` | every method of that name refuses the receiver's type |
 | `PINE3066` | wrong argument count, a name no parameter has, or an argument of the wrong type. Only for methods |
-| `PINE3067` | an argument that changes bar to bar for a `simple` or `const` parameter |
+| `PINE3067` | an argument that changes bar to bar for a `simple` or `const` parameter, or one above the qualifier an output function takes (`check::output_qualifiers`) |
 | `PINE3068` | two overloads fit equally well and every argument's type is known |
 
 A user method wins over a builtin of the same name only when it takes the call as written
