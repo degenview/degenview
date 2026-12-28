@@ -27374,6 +27374,34 @@ msgstr "为密钥授予“Unified account management”的读取权限，以及�
 msgid "Demo keys read and trade the demo account only. No real money is involved."
 msgstr "模拟密钥只读取和交易模拟账户。不涉及真实资金。"
 
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Buy & hold"
+msgstr "买入并持有"
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Sharpe ratio"
+msgstr "夏普比率"
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Slippage"
+msgstr "滑点"
+
+#: src/ui/pine/report.rs
+msgid "{amount} per order"
+msgstr "每笔订单 {amount}"
+
+#: src/ui/pine/report.rs
+msgid "{amount} per contract"
+msgstr "每份合约 {amount}"
+
+#: src/ui/pine/report.rs
+msgid "{count} tick"
+msgid_plural "{count} ticks"
+msgstr[0] "{count} 个最小变动价位"
+
 #: src/trading/broker/backend.rs
 msgid "Available margin"
 msgstr "可用保证金"

@@ -30183,6 +30183,36 @@ msgstr "Daj kluczowi dostęp do odczytu „Unified account management” oraz do
 msgid "Demo keys read and trade the demo account only. No real money is involved."
 msgstr "Klucze demo czytają i handlują tylko na koncie demo. Nie ma w tym prawdziwych pieniędzy."
 
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Buy & hold"
+msgstr "Kup i trzymaj"
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Sharpe ratio"
+msgstr "Wskaźnik Sharpe’a"
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Slippage"
+msgstr "Poślizg"
+
+#: src/ui/pine/report.rs
+msgid "{amount} per order"
+msgstr "{amount} za zlecenie"
+
+#: src/ui/pine/report.rs
+msgid "{amount} per contract"
+msgstr "{amount} za kontrakt"
+
+#: src/ui/pine/report.rs
+msgid "{count} tick"
+msgid_plural "{count} ticks"
+msgstr[0] "{count} tick"
+msgstr[1] "{count} ticki"
+msgstr[2] "{count} ticków"
+
 #: src/trading/broker/backend.rs
 msgid "Available margin"
 msgstr "Dostępny depozyt"

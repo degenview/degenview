@@ -496,6 +496,11 @@ fn apply_strategy_setting(name: &str, value: RuntimeValue, metadata: &mut Declar
                 settings.commission_value = n;
             }
         }
+        ("risk_free_rate", _) => {
+            if let Some(n) = value.number().filter(|n| n.is_finite()) {
+                settings.risk_free_rate = n;
+            }
+        }
         ("slippage", _) => {
             if let Some(n) = value.number().filter(|n| *n >= 0.0 && *n < 1e6) {
                 settings.slippage = n as usize;

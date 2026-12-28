@@ -29297,6 +29297,36 @@ msgstr "Дайте ключу доступ на чтение к «Unified accoun
 msgid "Demo keys read and trade the demo account only. No real money is involved."
 msgstr "Демо-ключи читают и торгуют только на демо-счёте. Реальные деньги не участвуют."
 
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Buy & hold"
+msgstr "Купить и держать"
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Sharpe ratio"
+msgstr "Коэффициент Шарпа"
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Slippage"
+msgstr "Проскальзывание"
+
+#: src/ui/pine/report.rs
+msgid "{amount} per order"
+msgstr "{amount} за ордер"
+
+#: src/ui/pine/report.rs
+msgid "{amount} per contract"
+msgstr "{amount} за контракт"
+
+#: src/ui/pine/report.rs
+msgid "{count} tick"
+msgid_plural "{count} ticks"
+msgstr[0] "{count} тик"
+msgstr[1] "{count} тика"
+msgstr[2] "{count} тиков"
+
 #: src/trading/broker/backend.rs
 msgid "Available margin"
 msgstr "Доступная маржа"

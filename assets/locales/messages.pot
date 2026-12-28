@@ -3367,6 +3367,11 @@ msgstr ""
 msgid "Buy"
 msgstr ""
 
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Buy & hold"
+msgstr ""
+
 #: src/ui/portfolio/empty.rs
 msgid "Buy BTC"
 msgstr ""
@@ -4980,7 +4985,9 @@ msgstr ""
 msgid "Comments"
 msgstr ""
 
+#: src/pine_studio/drawer/figures.rs
 #: src/ui/paper/account_sheet.rs
+#: src/ui/pine/report.rs
 msgid "Commission"
 msgstr ""
 
@@ -14118,6 +14125,7 @@ msgstr ""
 
 #: src/model/chart/snapshot/studio.rs
 #: src/ui/paper/account_sheet.rs
+#: src/ui/pine/report.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/data_sources/words.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
@@ -19542,6 +19550,11 @@ msgstr ""
 msgid "Sharing to {host}"
 msgstr ""
 
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Sharpe ratio"
+msgstr ""
+
 #: src/model/app_theme/color.rs
 msgid "Sheets and dialogs"
 msgstr ""
@@ -20145,6 +20158,11 @@ msgstr[1] ""
 
 #: src/model/drawings/style.rs
 msgid "Skull"
+msgstr ""
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Slippage"
 msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
@@ -26563,6 +26581,14 @@ msgid_plural "{amount} days"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/pine/report.rs
+msgid "{amount} per contract"
+msgstr ""
+
+#: src/ui/pine/report.rs
+msgid "{amount} per order"
+msgstr ""
+
 #: src/ui/portfolio/cards/value_chart.rs
 msgid "{amount} vs invested"
 msgstr ""
@@ -27457,6 +27483,12 @@ msgstr[1] ""
 #: src/ui/settings/sync.rs
 msgid "{count} template"
 msgid_plural "{count} templates"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/pine/report.rs
+msgid "{count} tick"
+msgid_plural "{count} ticks"
 msgstr[0] ""
 msgstr[1] ""
 

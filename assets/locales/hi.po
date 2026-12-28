@@ -27703,6 +27703,35 @@ msgstr "कुंजी को Unified account management की पढ़ने
 msgid "Demo keys read and trade the demo account only. No real money is involved."
 msgstr "डेमो कुंजियाँ सिर्फ़ डेमो खाते को पढ़ती और उसमें ट्रेड करती हैं। असली पैसा शामिल नहीं है।"
 
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Buy & hold"
+msgstr "खरीदें और रखें"
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Sharpe ratio"
+msgstr "शार्प अनुपात"
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Slippage"
+msgstr "स्लिपेज"
+
+#: src/ui/pine/report.rs
+msgid "{amount} per order"
+msgstr "{amount} प्रति ऑर्डर"
+
+#: src/ui/pine/report.rs
+msgid "{amount} per contract"
+msgstr "{amount} प्रति कॉन्ट्रैक्ट"
+
+#: src/ui/pine/report.rs
+msgid "{count} tick"
+msgid_plural "{count} ticks"
+msgstr[0] "{count} टिक"
+msgstr[1] "{count} टिक"
+
 #: src/trading/broker/backend.rs
 msgid "Available margin"
 msgstr "उपलब्ध मार्जिन"

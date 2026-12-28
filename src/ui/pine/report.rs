@@ -3,9 +3,9 @@
 //! touches the store. A port of `PineStrategyReportView` / `PineEquityCurveView` /
 //! `PineReportFormat`.
 
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_n};
 use crate::ui::theme;
-use degenview_pine::strategy::StrategyReport;
+use degenview_pine::strategy::{CommissionType, StrategyReport, StrategySettings};
 use eframe::egui::{self, Align2, Color32, FontId, RichText, Stroke};
 
 /// Number formatting for the strategy report, ported from the Swift `PineReportFormat`.
@@ -106,6 +106,28 @@ impl PineReportFormat {
     }
 }
 
+/// What each order was charged, as the script declared it.
+pub fn commission_text(settings: &StrategySettings) -> String {
+    let value = settings.commission_value;
+    if value == 0.0 {
+        return tr!("None").to_owned();
+    }
+    let amount = PineReportFormat::price(value);
+    match settings.commission_type {
+        CommissionType::Percent => format!("{amount}%"),
+        CommissionType::CashPerOrder => tr!("{amount} per order", amount = amount),
+        CommissionType::CashPerContract => tr!("{amount} per contract", amount = amount),
+    }
+}
+
+/// The slippage market and stop orders filled with, as the script declared it.
+pub fn slippage_text(settings: &StrategySettings) -> String {
+    match settings.slippage {
+        0 => tr!("None").to_owned(),
+        ticks => tr_n!(ticks, "{count} tick", "{count} ticks"),
+    }
+}
+
 /// Green above zero, red below, neutral at zero.
 pub(crate) fn tint(value: f64, neutral: Color32) -> Color32 {
     if value > 0.0 {
@@ -193,7 +215,7 @@ fn metric_grid(ui: &mut egui::Ui, report: &StrategyReport, neutral: Color32) {
         .average_trade()
         .map_or_else(|| "—".to_owned(), PineReportFormat::signed_money);
 
-    let metrics: [(&str, String, f64); 8] = [
+    let metrics: [(&str, String, f64); 12] = [
         (
             tr!("Net profit"),
             format!(
@@ -226,6 +248,22 @@ fn metric_grid(ui: &mut egui::Ui, report: &StrategyReport, neutral: Color32) {
             PineReportFormat::money(report.final_equity()),
             0.0,
         ),
+        (
+            tr!("Buy & hold"),
+            report
+                .buy_and_hold_return
+                .map_or_else(|| "—".to_owned(), |r| PineReportFormat::percent(r, true)),
+            report.buy_and_hold_return.unwrap_or(0.0),
+        ),
+        (
+            tr!("Sharpe ratio"),
+            report
+                .sharpe_ratio
+                .map_or_else(|| "—".to_owned(), PineReportFormat::ratio),
+            0.0,
+        ),
+        (tr!("Commission"), commission_text(&report.settings), 0.0),
+        (tr!("Slippage"), slippage_text(&report.settings), 0.0),
     ];
 
     // `LazyVGrid(.adaptive(minimum: 130), spacing: 8)`: as many columns as fit.
@@ -501,6 +539,8 @@ mod tests {
             open_trades: Vec::new(),
             equity: vec![1_000_000.0, 1_020_000.0, 1_010_000.0, 1_050_000.0],
             open_profit: 0.0,
+            sharpe_ratio: None,
+            buy_and_hold_return: None,
             chart: crate::model::ChartKind::Renko,
         };
         egui::__run_test_ui(|ui| {
