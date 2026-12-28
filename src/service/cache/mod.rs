@@ -52,6 +52,8 @@ struct Entry {
     whole: SystemTime,
     /// The `limit` the series was fetched for: a request for more cannot be answered from it.
     requested: u32,
+    /// The [`feed revision`](degenview_market_core::DataSource::feed_revision) it was fetched at.
+    feed: u64,
     candles: Vec<Kline>,
 }
 
@@ -128,7 +130,32 @@ fn fetch_at(
     fetch: impl Fn(u32) -> Result<Vec<Kline>, ProviderError>,
 ) -> Result<Vec<Kline>, ProviderError> {
     let source = symbol.source();
-    let key = key(symbol, timeframe);
+    let feed = || source.feed_revision(symbol.as_str());
+    fetch_on_feed(
+        clock,
+        source,
+        key(symbol, timeframe),
+        feed,
+        limit,
+        policy,
+        fetch,
+    )
+}
+
+/// [`fetch`] with the series' feed revision asked for before and after `fetch`: which feed serves
+/// it can be found out, or change, while a request is out. What such a request brought may be
+/// either feed's, so it is given to the caller and not held; and a series of another revision
+/// than the present one is neither served nor patched.
+fn fetch_on_feed(
+    clock: impl Fn() -> SystemTime,
+    source: degenview_market_core::DataSource,
+    key: String,
+    feed: impl Fn() -> u64,
+    limit: u32,
+    policy: Policy,
+    fetch: impl Fn(u32) -> Result<Vec<Kline>, ProviderError>,
+) -> Result<Vec<Kline>, ProviderError> {
+    let asked_on = feed();
     let flight = {
         let mut held = held()
             .lock()
@@ -150,7 +177,7 @@ fn fetch_at(
             .map_err(|_| ProviderError::interrupted(source))?;
         held.entries
             .get(&key)
-            .filter(|entry| entry.requested >= limit)
+            .filter(|entry| entry.requested >= limit && entry.feed == asked_on)
             .map(|entry| {
                 (
                     since_at(entry.asked, clock()),
@@ -168,8 +195,11 @@ fn fetch_at(
             let asked = clock();
             match fetch(TAIL_LIMIT) {
                 Ok(tail) => {
-                    if let Some(merged) = patched(&candles, &tail) {
-                        return Ok(store(&key, asked, whole, requested, merged, limit));
+                    let merged = patched(&candles, &tail).filter(|_| feed() == asked_on);
+                    if let Some(merged) = merged {
+                        return Ok(store(
+                            &key, asked, whole, requested, asked_on, merged, limit,
+                        ));
                     }
                 }
                 // Asking again whole would only spend the limit that was just refused.
@@ -182,14 +212,19 @@ fn fetch_at(
     }
     let asked = clock();
     let candles = fetch(limit)?;
-    Ok(store(&key, asked, asked, limit, candles, limit))
+    if feed() != asked_on {
+        return Ok(newest(&candles, limit));
+    }
+    Ok(store(&key, asked, asked, limit, asked_on, candles, limit))
 }
 
 /// How long ago the provider was asked for the series held: what a request served from it is as old as.
 pub fn age(symbol: &VenueSymbol, timeframe: Timeframe) -> Option<Duration> {
+    let feed = symbol.source().feed_revision(symbol.as_str());
     let held = held().lock().ok()?;
     let entry = held.entries.get(&key(symbol, timeframe))?;
-    Some(since(entry.asked))
+    // An answer the feed moved under was not held: what is held is not its age.
+    (entry.feed == feed).then(|| since(entry.asked))
 }
 
 /// The time since `asked`; a clock set back since then leaves nothing to trust.
@@ -208,6 +243,7 @@ fn store(
     asked: SystemTime,
     whole: SystemTime,
     requested: u32,
+    feed: u64,
     mut candles: Vec<Kline>,
     limit: u32,
 ) -> Vec<Kline> {
@@ -233,6 +269,7 @@ fn store(
                 asked,
                 whole,
                 requested,
+                feed,
                 candles,
             },
         );
@@ -309,6 +346,43 @@ mod tests {
         );
         assert!(patched(&[], &tail).is_none());
         assert!(patched(&held, &[]).is_none());
+    }
+
+    #[test]
+    fn candles_of_another_feed_are_neither_patched_nor_held() {
+        let feed = std::cell::Cell::new(1);
+        let asked = Mutex::new(Vec::new());
+        // `during`: the feed revision the request ends on.
+        let ask = |during: u64| {
+            let key = "feed-change-test".to_owned();
+            fetch_on_feed(
+                SystemTime::now,
+                DataSource::Alpaca,
+                key,
+                || feed.get(),
+                10,
+                STALE,
+                |count| {
+                    asked.lock().unwrap().push(count);
+                    feed.set(during);
+                    Ok(series(0..10))
+                },
+            )
+            .unwrap()
+        };
+        ask(1);
+        ask(1);
+        // The feed changes between requests: the whole series is asked for again.
+        feed.set(2);
+        ask(2);
+        // It changes while the tail is fetched: nothing is patched, and nothing is held of what
+        // that round brought.
+        ask(3);
+        ask(3);
+        assert_eq!(
+            *asked.lock().unwrap(),
+            [10, TAIL_LIMIT, 10, TAIL_LIMIT, 10, 10]
+        );
     }
 
     #[test]

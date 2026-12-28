@@ -40,7 +40,7 @@ impl ChartWorkspace {
             {
                 let close = chart
                     .market_close()
-                    .filter(|_| !chart.candles_aged_out(wall_clock));
+                    .filter(|_| !chart.candles_aged_out(wall_clock) && !chart.of_another_feed());
                 close.and_then(|close| {
                     paper_quote(
                         instrument.key,
