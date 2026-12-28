@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "On weekly and monthly charts of a US or Canadian stock, a bar that starts on a holiday or weekend now shows its first trading day, on the chart as in Pine scripts. The week of Labor Day reads Tuesday, not Monday.",
+      "de": "Auf Wochen- und Monatscharts einer US-amerikanischen oder kanadischen Aktie zeigt eine Kerze, die an einem Feiertag oder Wochenende beginnt, jetzt ihren ersten Handelstag, im Chart wie in Pine-Skripten. Die Woche des Labor Day ist mit Dienstag datiert, nicht mit Montag.",
+      "es": "En los gráficos semanales y mensuales de una acción estadounidense o canadiense, una vela que empieza en festivo o fin de semana muestra ahora su primer día de negociación, tanto en el gráfico como en los scripts de Pine. La semana del Labor Day aparece como martes, no como lunes.",
+      "hi": "किसी अमेरिकी या कनाडाई स्टॉक के साप्ताहिक और मासिक चार्ट पर, छुट्टी या सप्ताहांत से शुरू होने वाली कैंडल अब अपना पहला कारोबारी दिन दिखाती है, चार्ट पर भी वैसे ही जैसे Pine स्क्रिप्ट में। Labor Day वाले सप्ताह पर सोमवार नहीं, मंगलवार लिखा होता है।",
+      "pl": "Na wykresach tygodniowych i miesięcznych akcji amerykańskiej lub kanadyjskiej świeca zaczynająca się w święto lub weekend pokazuje teraz swój pierwszy dzień sesji, na wykresie tak samo jak w skryptach Pine. Tydzień z Labor Day jest opisany wtorkiem, nie poniedziałkiem.",
+      "ru": "На недельных и месячных графиках американской или канадской акции свеча, начинающаяся в праздник или выходной, теперь показывает свой первый торговый день — на графике так же, как в скриптах Pine. Неделя с Labor Day подписана вторником, а не понедельником.",
+      "zh": "在美国或加拿大股票的周线和月线图上，从节假日或周末开始的 K 线现在显示它的第一个交易日，图表上与 Pine 脚本中一致。劳动节所在的一周标为星期二，而不是星期一。",
+      "zh-Hant": "在美國或加拿大股票的週線和月線圖上，從假日或週末開始的 K 線現在顯示它的第一個交易日，圖表上與 Pine 腳本中一致。勞動節所在的那一週標為星期二，而不是星期一。"
+    }
+  }
+]
