@@ -262,6 +262,7 @@ impl Yahoo {
         // Before the cut, which may take the day a copy was made of.
         if bar == Timeframe::DAY_1 {
             self.replace_copied_volume(symbol, &mut bars, now);
+            drop_unopened_days(symbol, &mut bars, now);
         }
         let excess = bars.len().saturating_sub(limit);
         bars.drain(..excess);
@@ -564,6 +565,21 @@ impl Yahoo {
     }
 }
 
+/// Drops the days at the end whose session has not opened. Yahoo sends a day from the pre-open
+/// auction on, with the volume of the day before (seen 2026-12-28 on `RELIANCE.NS`, from 09:10
+/// for a 09:15 open).
+fn drop_unopened_days(symbol: &str, days: &mut Vec<Kline>, now: i64) {
+    let Some(schedule) = DataSource::Yahoo.schedule(symbol) else {
+        return;
+    };
+    while days
+        .last()
+        .is_some_and(|day| schedule.is_before_open(day.open_time, now))
+    {
+        days.pop();
+    }
+}
+
 /// Whether `symbol` is a share or ETF shown on its regular session, whose hours are Yahoo's own
 /// (`DataSource::own_natives`).
 fn is_session_share(symbol: &str, grid: Grid) -> bool {
@@ -850,6 +866,37 @@ mod tests {
         ] {
             let bars = parse_bars(body, length, i64::MAX).expect("bars");
             assert_eq!(bars[1].open_time, forming, "{length}");
+        }
+    }
+
+    #[test]
+    fn a_day_is_no_candle_before_its_session_opens() {
+        // Monday's and Tuesday's rows of an Indian share, each stamped at 09:15 in Mumbai. Yahoo
+        // sends Tuesday's from 09:00 on, with Monday's volume.
+        let monday = Rig::NOON - 12 * 3_600_000 + 225 * 60_000;
+        let tuesday = monday + DAY_MS;
+        let rows = [(monday, 1.0, 500), (tuesday, 1.0, 500)];
+        let body = answered("RELIANCE.NS", "NSI", "EQUITY", &rows).replace("USD", "INR");
+        for (before_open_min, days) in [(5, 1), (0, 2)] {
+            let rig = Rig::new();
+            let now = tuesday - before_open_min * 60_000;
+            rig.clock
+                .advance(std::time::Duration::from_millis((now - Rig::NOON) as u64));
+            rig.http.on("/v8/finance/chart/RELIANCE.NS?", &body);
+            let bars = venue(&rig).fetch_candles(&CandleRequest::between(
+                &symbol("RELIANCE.NS"),
+                Timeframe::DAY_1,
+                monday - DAY_MS,
+                tuesday + DAY_MS,
+                10,
+            ));
+            eprintln!("{:?}", rig.http.urls());
+            let bars = bars.expect("bars");
+            assert_eq!(
+                bars.len(),
+                days,
+                "{before_open_min} minutes before the open"
+            );
         }
     }
 

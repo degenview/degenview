@@ -75,6 +75,19 @@ impl Schedule {
             .any(|(window, into_day)| (window.open..window.close).contains(&into_day))
     }
 
+    /// Whether the date that holds `t_ms` has a session and, at `now_ms`, none of it has opened
+    /// yet. A date the week does not name (a special weekend session) is never one.
+    pub fn is_before_open(&self, t_ms: i64, now_ms: i64) -> bool {
+        let date = self.clock.local_ms(t_ms).div_euclid(DAY_MS);
+        let day = 1 << (date + 3).rem_euclid(7);
+        self.windows
+            .iter()
+            .filter(|window| window.days & day != 0)
+            .map(|window| window.open)
+            .min()
+            .is_some_and(|open| self.clock.local_ms(now_ms) < date * DAY_MS + open)
+    }
+
     /// How much of its week the exchange trades.
     pub fn open_week(&self) -> OpenWeek {
         OpenWeek {
