@@ -393,8 +393,7 @@ pub fn call(
             (Some(ValueType::Int), _) => Some(ValueType::Int),
             _ => None,
         },
-        "ta.change" | "ta.valuewhen" | "ta.mode" | "fixnan" | "math.abs" | "math.sign"
-        | "math.sum" => source
+        "ta.change" | "ta.valuewhen" | "ta.mode" | "fixnan" | "math.abs" | "math.sum" => source
             .or_else(|| values.first().and_then(|value| value.kind()))
             .filter(is_numeric),
         "math.round" if arguments.len() > 1 => Some(ValueType::Float),
@@ -511,6 +510,7 @@ fn fixed_result(name: &str) -> Option<ValueType> {
         | "str.tonumber"
         | "math.sqrt"
         | "math.pow"
+        | "math.sign"
         | "math.log"
         | "math.log10"
         | "math.exp"

@@ -1197,6 +1197,14 @@ impl TypeChecker {
             if blank == Blank::False {
                 return Inferred::Known(ValueType::Bool, Some(Qualifier::Series));
             }
+            // It gives what the expression is on the other market: `series`, but for a constant.
+            if let Inferred::Known(kind, qualifier) = *value {
+                let qualifier = qualifier.map(|qualifier| match qualifier {
+                    Qualifier::Constant => qualifier,
+                    _ => Qualifier::Series,
+                });
+                return Inferred::Known(kind, qualifier);
+            }
         }
         if name == "alert" || name == "alertcondition" {
             self.check_alert_message(name, arguments, &values, range);

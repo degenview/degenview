@@ -5438,6 +5438,8 @@ fn builtin_values_have_the_qualifier_tradingview_gives_them() {
         // `const` only while everything given is.
         "s = input.string(\"a\")\nplot(close, linewidth = str.length(s))".to_owned(),
         "s = syminfo.mintick > 0\nfill(plot(1), plot(2), fillgaps = bool(s))".to_owned(),
+        // The other market's value changes from bar to bar, unless it is a constant.
+        linewidth("request.security(syminfo.tickerid, \"D\", 2 * input(1))"),
     ];
     for source in refused {
         let codes = diagnostic_codes(&source);
@@ -5454,11 +5456,14 @@ fn builtin_values_have_the_qualifier_tradingview_gives_them() {
         title("str.lower(\"A\")"),
         title("str.repeat(\"a\", 2)"),
         "s = syminfo.mintick > 0 ? 1 : 2\nfill(plot(1), plot(2), fillgaps = bool(s))".to_owned(),
+        linewidth("request.security(syminfo.tickerid, \"D\", 2)"),
     ];
     for source in accepted {
         let codes = diagnostic_codes(&source);
         assert!(codes.is_empty(), "{source}: {codes:?}");
     }
+    let codes = diagnostic_codes("int x = math.sign(-2)\nplot(x)");
+    assert!(!codes.is_empty(), "math.sign gives a float");
 }
 
 /// `linestyle` is `plot()`'s last parameter: every argument before it keeps its place.
