@@ -30324,3 +30324,6 @@ msgstr "Aktywa w {asset}"
 
 msgid "Available {available}, used {used}"
 msgstr "Dostępne {available}, wykorzystane {used}"
+
+msgid "Reconnecting ({reason}). What is shown may be out of date."
+msgstr "Ponowne łączenie ({reason}). Wyświetlane dane mogą być nieaktualne."

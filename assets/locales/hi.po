@@ -27843,3 +27843,6 @@ msgstr "{asset} इक्विटी"
 
 msgid "Available {available}, used {used}"
 msgstr "उपलब्ध {available}, इस्तेमाल {used}"
+
+msgid "Reconnecting ({reason}). What is shown may be out of date."
+msgstr "फिर से जुड़ रहा है ({reason})। दिख रही जानकारी पुरानी हो सकती है।"

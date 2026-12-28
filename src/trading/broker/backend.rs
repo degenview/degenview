@@ -314,6 +314,13 @@ fn tone(tone: StatusTone) -> Tone {
     }
 }
 
+fn reading_again(reason: &str) -> String {
+    tr!(
+        "Reconnecting ({reason}). What is shown may be out of date.",
+        reason = reason
+    )
+}
+
 fn state_of(snapshot: &BrokerSnapshot) -> BackendState {
     match &snapshot.status {
         Status::Connecting | Status::Syncing => BackendState::Connecting,
@@ -323,6 +330,10 @@ fn state_of(snapshot: &BrokerSnapshot) -> BackendState {
                 .to_owned(),
         ),
         Status::Live => BackendState::Ready,
+        // A venue that is only read has no orders to pause.
+        Status::Reconnecting { reason, .. } if is_read_only(snapshot.broker) => {
+            BackendState::Paused(reading_again(reason))
+        }
         Status::Reconnecting { reason, .. } => BackendState::Paused(tr!(
             "Reconnecting ({reason}). New orders are paused.",
             reason = reason
@@ -1186,6 +1197,9 @@ impl TradingBackend for BrokerBackend {
                     format!("{error} Open Settings to enter a new key."),
                     true,
                 )]
+            }
+            Status::Reconnecting { reason, .. } if is_read_only(snapshot.broker) => {
+                vec![note(reading_again(reason), false)]
             }
             Status::Reconnecting { reason, .. } => vec![note(
                 format!(

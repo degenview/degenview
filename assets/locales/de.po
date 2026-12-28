@@ -27807,3 +27807,6 @@ msgstr "Eigenkapital in {asset}"
 
 msgid "Available {available}, used {used}"
 msgstr "Verfügbar {available}, genutzt {used}"
+
+msgid "Reconnecting ({reason}). What is shown may be out of date."
+msgstr "Verbindung wird wiederhergestellt ({reason}). Die Anzeige ist möglicherweise veraltet."

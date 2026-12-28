@@ -29438,3 +29438,6 @@ msgstr "Средства в {asset}"
 
 msgid "Available {available}, used {used}"
 msgstr "Доступно {available}, использовано {used}"
+
+msgid "Reconnecting ({reason}). What is shown may be out of date."
+msgstr "Переподключение ({reason}). Показанные данные могли устареть."

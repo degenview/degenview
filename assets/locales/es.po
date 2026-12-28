@@ -27745,3 +27745,6 @@ msgstr "Patrimonio en {asset}"
 
 msgid "Available {available}, used {used}"
 msgstr "Disponible {available}, usado {used}"
+
+msgid "Reconnecting ({reason}). What is shown may be out of date."
+msgstr "Reconectando ({reason}). Lo que se muestra puede estar desactualizado."
