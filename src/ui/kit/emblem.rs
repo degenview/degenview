@@ -4,11 +4,24 @@
 
 use super::{BOLD, galley_on, window};
 use crate::service::image::icon;
+use degenview_market_core::market::crypto_cap::Wheel;
 use degenview_market_core::market::emblem::{Emblem, Mark};
 use eframe::egui::{
     self, Color32, CornerRadius, Painter, Pos2, Rect, Shape, Stroke, TextureId, Ui, Vec2, epaint,
     load::TexturePoll, pos2, vec2,
 };
+
+/// The disc behind a market wheel, and a slice it does not count.
+const HUB: Color32 = Color32::from_rgb(0x1F, 0x21, 0x27);
+const UNLIT: Color32 = Color32::from_rgb(0x45, 0x48, 0x51);
+/// The slices of a market wheel, clockwise from the top: the share of the turn each takes and its
+/// colour. Bitcoin, Ether, the rest of the ten biggest, all the others.
+const SLICES: [(f32, Color32); 4] = [
+    (0.40, Color32::from_rgb(0xF7, 0x93, 0x1A)),
+    (0.20, Color32::from_rgb(0x9B, 0x7B, 0xEA)),
+    (0.15, Color32::from_rgb(0x2E, 0xB8, 0xA6)),
+    (0.25, Color32::from_rgb(0xF2, 0xC9, 0x4C)),
+];
 
 /// A disc's width as a share of the emblem's, where there are two.
 const PAIRED: f32 = 0.7;
@@ -117,10 +130,45 @@ fn disc(
                 Stroke::NONE,
             ));
         }
+        Mark::Market(market) => {
+            fill(HUB);
+            wheel(painter, rect, market, alpha);
+        }
         Mark::Index(text) => {
             fill(PLAIN);
             letters(painter, rect, text, alpha);
         }
+    }
+}
+
+/// The market as a ring of slices, those `market` counts in their colour.
+fn wheel(painter: &Painter, disc: Rect, market: Wheel, alpha: f32) {
+    let size = disc.width();
+    let width = size * 0.19;
+    let radius = size * 0.32;
+    // Half the space between two slices, as an angle.
+    let gap = (size * 0.035).max(0.75) / radius / 2.0;
+    let mut start = -std::f32::consts::FRAC_PI_2;
+    for ((share, color), lit) in SLICES.into_iter().zip(market.lit()) {
+        let sweep = share * std::f32::consts::TAU;
+        let (from, to) = (start + gap, start + sweep - gap);
+        let points = (0..=20)
+            .map(|step| {
+                let angle = from + (to - from) * step as f32 / 20.0;
+                disc.center() + radius * vec2(angle.cos(), angle.sin())
+            })
+            .collect();
+        let color = if lit { color } else { UNLIT };
+        painter.add(Shape::line(
+            points,
+            Stroke::new(width, color.gamma_multiply(alpha)),
+        ));
+        start += sweep;
+    }
+    if market == Wheel::OthersShare {
+        let color = Color32::WHITE.gamma_multiply(alpha);
+        let label = galley_on(painter, "%", size * 0.34, BOLD, color, f32::INFINITY);
+        painter.galley(disc.center() - label.size() / 2.0, label, color);
     }
 }
 

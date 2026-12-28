@@ -287,11 +287,13 @@ impl ChartCard {
         } else {
             data.outputs.iter().map(|(output, _, _)| output).collect()
         };
+        // Asked of the frame's own scripts: a picture's are frozen, and lay their panes out as
+        // they did then.
+        let scripts = data.scripts.unwrap_or(&self.instances);
         let pane_specs: Vec<PaneSpec> = pane_outputs
             .iter()
             .map(|(id, _)| {
-                let pane = self
-                    .instances
+                let pane = scripts
                     .iter()
                     .find(|instance| instance.id == *id)
                     .map(|instance| instance.pane);
@@ -383,7 +385,9 @@ impl ChartCard {
                 for text in self.overlay_tag_texts(bars, &view, chart_type) {
                     widest = widest.max(measure(&text));
                 }
-                for (pane_rect, (id, pine)) in pane_rects.iter().zip(&pane_outputs) {
+                for ((pane_rect, spec), (id, pine)) in
+                    pane_rects.iter().zip(&pane_specs).zip(&pane_outputs)
+                {
                     // A pane without an output writes no axis labels.
                     if data.held_panes.contains_key(id) {
                         continue;
@@ -395,6 +399,7 @@ impl ChartCard {
                         &bars[view.start..view.end],
                         height,
                         view.slot_width,
+                        spec.zoom,
                         style,
                     ) {
                         widest = widest.max(measure_as(&label, bold));
@@ -752,6 +757,8 @@ impl ChartCard {
         // A plot with no room can be inside out, which the drawings' geometry is not made for.
         if main_visible {
             layer.paint_pane(&clipped, &projection, drawing, Pass::All);
+            // Before the last price's and the lines' tags, which stand on it.
+            layer.paint_axis_bands(&main_painter, rect, plot, &projection, style);
             self.paint_event_markers(&clipped, &event_markers, style.fill.foot());
         }
         // The mark and the navigation group float over everything else on the plot's foot: the
@@ -859,6 +866,7 @@ impl ChartCard {
             .enumerate()
         {
             let collapsed = layout.pane_specs[index].collapsed;
+            let zoom = layout.pane_specs[index].zoom;
             let maximized = layout.maximized == Some(*id);
             if index > 0 || !layout.heights.main_collapsed || pane_rect.top() > rect.bottom() {
                 // The line between this pane and what lies above it.
@@ -901,6 +909,7 @@ impl ChartCard {
                     drawing.pane = Some(*id);
                     layer.paint_pane(painter, &projection, drawing, pass);
                     if pass == Pass::Over {
+                        layer.paint_axis_bands(painter, rect, plot, &projection, style);
                         layer.paint_tags(painter, rect, plot, &projection, style, &time_text);
                         overlays.pane_overlay(layer, &projection, drawing);
                     }
@@ -908,8 +917,15 @@ impl ChartCard {
             if shows_values(*pane_rect)
                 && (hidden || waiting || held)
                 && *id != PREVIEW_INSTANCE
-                && let Some(scale) =
-                    readable_pane_scale(pine, view.visible, shown, plot, *pane_rect, slot_width)
+                && let Some(scale) = readable_pane_scale(
+                    pine,
+                    view.visible,
+                    shown,
+                    plot,
+                    *pane_rect,
+                    slot_width,
+                    zoom,
+                )
             {
                 let area = super::scripts::pane_plot(plot, *pane_rect);
                 pane_drawings(Pass::Under, painter, area, &scale);
@@ -924,6 +940,7 @@ impl ChartCard {
                     shown,
                     view.visible,
                     slot_width,
+                    zoom,
                     &x_for_index,
                     &width_for_index,
                     style,
@@ -1054,6 +1071,7 @@ impl ChartCard {
                 plot,
                 rect,
                 &layout.pane_rects,
+                &layout.pane_specs,
                 &layout.pane_outputs,
                 view.visible,
                 crosshair,

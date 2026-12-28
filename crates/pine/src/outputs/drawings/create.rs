@@ -410,10 +410,10 @@ pub(super) fn copy_chart_point(
     let Some(RuntimeValue::Ref(RefKind::Object, id)) = target.as_ref() else {
         return Ok(RuntimeValue::Na);
     };
-    if !state
+    if state
         .instances
         .get(id)
-        .is_some_and(|object| object.type_name == CHART_POINT_TYPE)
+        .is_none_or(|object| object.type_name != CHART_POINT_TYPE)
     {
         return Ok(RuntimeValue::Na);
     }

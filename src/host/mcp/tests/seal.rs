@@ -513,6 +513,7 @@ fn confirmation_summaries_name_the_alert_the_chart_the_drawings_and_the_script()
         script_id: "s1".into(),
         name: "My script".into(),
         source: SOURCE.into(),
+        language: crate::model::pine::script::ScriptLanguage::Pine,
         inputs: Default::default(),
         unconfirmed: Vec::new(),
     };

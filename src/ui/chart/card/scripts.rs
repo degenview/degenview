@@ -7,6 +7,7 @@ use crate::model::SmallPrices;
 use crate::model::chart::price_format::MAX_DECIMALS;
 use crate::model::chart::value_format::ValueFormat;
 use crate::model::pine::command::ScriptCommand;
+use crate::model::pine::script::ScriptLanguage;
 use degenview_pine::outputs::{MarkerLocation, YLocation};
 
 impl ChartCard {
@@ -44,12 +45,13 @@ impl ChartCard {
     /// outputs and its logs: only those that go, or come back with another source, start over.
     pub fn set_pine_instances(&mut self, instances: Vec<PineInstance>) {
         let stays = |old: &PineInstance| {
-            instances
-                .iter()
-                .any(|new| new.id == old.id && new.source == old.source)
+            instances.iter().any(|new| {
+                new.id == old.id && new.source == old.source && new.language == old.language
+            })
         };
         for old in self.instances.iter().filter(|old| !stays(old)) {
             self.pine.remove(old.id);
+            self.mql.remove(old.id);
         }
         self.instances = instances;
         self.forget_absent_declarations();
@@ -82,14 +84,27 @@ impl ChartCard {
         name: &str,
         source: &str,
     ) -> u64 {
+        self.add_pine_instance_in(script_id, name, source, ScriptLanguage::Pine)
+    }
+
+    pub fn add_pine_instance_in(
+        &mut self,
+        script_id: Option<String>,
+        name: &str,
+        source: &str,
+        language: ScriptLanguage,
+    ) -> u64 {
         let id = self.reserve_instance_id();
-        self.insert_pine_instance(PineInstance::new(id, script_id, name, source));
+        self.insert_pine_instance(PineInstance::new_with_language(
+            id, script_id, name, source, language,
+        ));
         id
     }
 
     pub fn remove_pine_instance(&mut self, id: u64) {
         self.instances.retain(|instance| instance.id != id);
         self.pine.remove(id);
+        self.mql.remove(id);
         self.forget_absent_declarations();
     }
 
@@ -168,13 +183,24 @@ impl ChartCard {
 
     /// Whether a script on this card reads the user's own data.
     pub fn pine_reads_own_data(&self) -> bool {
-        self.pine.read_own_data()
+        self.pine.read_own_data() || self.mql.read_own_data()
     }
 
     /// What the user can restyle in an instance's output, as the script itself draws it. `None`
     /// until the script has run.
     pub fn pine_style_rows(&self, id: u64) -> Option<Vec<StyleRow>> {
-        self.pine.style_rows(id)
+        if self.is_mql(id) {
+            self.mql.style_rows(id)
+        } else {
+            self.pine.style_rows(id)
+        }
+    }
+
+    fn is_mql(&self, id: u64) -> bool {
+        self.instances
+            .iter()
+            .find(|instance| instance.id == id)
+            .is_some_and(|instance| instance.language == ScriptLanguage::Mql5)
     }
 
     /// Sets an instance's input overrides; its next run uses them.
@@ -186,22 +212,38 @@ impl ChartCard {
 
     /// The messages an instance's script wrote with `log.*()` in its current run.
     pub fn pine_logs(&self, id: u64) -> Option<PineLogs<'_>> {
-        self.pine.logs(id)
+        if self.is_mql(id) {
+            self.mql.logs(id)
+        } else {
+            self.pine.logs(id)
+        }
     }
 
     /// Forgets the messages kept for an instance's run. The run goes on and writes more.
     pub fn clear_pine_logs(&mut self, id: u64) {
-        self.pine.clear_logs(id);
+        if self.is_mql(id) {
+            self.mql.clear_logs(id);
+        } else {
+            self.pine.clear_logs(id);
+        }
     }
 
     /// Whether an instance keeps the messages it writes in realtime.
     pub fn pine_logging(&self, id: u64) -> bool {
-        self.pine.logging(id)
+        if self.is_mql(id) {
+            self.mql.logging(id)
+        } else {
+            self.pine.logging(id)
+        }
     }
 
     /// Turns the keeping of an instance's realtime messages on or off. Messages already kept stay.
     pub fn set_pine_logging(&mut self, id: u64, enabled: bool) {
-        self.pine.set_logging(id, enabled);
+        if self.is_mql(id) {
+            self.mql.set_logging(id, enabled);
+        } else {
+            self.pine.set_logging(id, enabled);
+        }
     }
 
     /// Whether a script on this chart is visible, so it runs: the chart is asked for the history
@@ -211,7 +253,11 @@ impl ChartCard {
     }
 
     pub fn pine_status(&self, id: u64) -> Option<InstanceStatus<'_>> {
-        self.pine.status(id)
+        if self.is_mql(id) {
+            self.mql.status(id)
+        } else {
+            self.pine.status(id)
+        }
     }
 
     /// [`Self::pine_status`] of `instance` as it is applied now, on the chart of `symbol` from
@@ -226,13 +272,21 @@ impl ChartCard {
         candles: &[Kline],
     ) -> Option<InstanceStatus<'_>> {
         let series = self.pine_series(symbol, source, Some(timeframe), candles);
-        self.pine.status_of(instance, &series)
+        if instance.language == ScriptLanguage::Mql5 {
+            self.mql.status_of(instance, &series)
+        } else {
+            self.pine.status_of(instance, &series)
+        }
     }
 
     /// Whether the instance's latest run has been going on long enough to show a busy state. A
     /// hidden instance has no run, so it is never busy.
     pub fn pine_busy(&self, id: u64, now: Instant) -> bool {
-        self.pine.busy(id, now)
+        if self.is_mql(id) {
+            self.mql.busy(id, now)
+        } else {
+            self.pine.busy(id, now)
+        }
     }
 
     // The single-script preview (Pine Studio): one instance, id 0, that keeps its last good
@@ -251,24 +305,41 @@ impl ChartCard {
 
     /// Sets (or clears) the one script the preview chart runs.
     pub fn set_pine_source(&mut self, source: Option<String>) {
+        self.set_pine_source_with_language(source, ScriptLanguage::Pine);
+    }
+
+    pub fn set_pine_source_with_language(
+        &mut self,
+        source: Option<String>,
+        language: ScriptLanguage,
+    ) {
         match source {
             Some(source) => match self.instances.first_mut() {
-                Some(instance) if instance.id == PREVIEW_INSTANCE => {
+                Some(instance)
+                    if instance.id == PREVIEW_INSTANCE && instance.language == language =>
+                {
                     instance.source = source.into()
                 }
                 _ => {
-                    let mut instance =
-                        PineInstance::new(PREVIEW_INSTANCE, None, "Preview", &source);
+                    let mut instance = PineInstance::new_with_language(
+                        PREVIEW_INSTANCE,
+                        None,
+                        "Preview",
+                        &source,
+                        language,
+                    );
                     instance.set_input_values(&self.preview_inputs);
                     self.instances = vec![instance];
                     self.forget_absent_declarations();
                     self.pine.stop_all();
+                    self.mql.stop_all();
                 }
             },
             None => {
                 self.instances.clear();
                 self.forget_absent_declarations();
                 self.pine.stop_all();
+                self.mql.stop_all();
             }
         }
     }
@@ -281,22 +352,38 @@ impl ChartCard {
 
     /// The preview run's runtime failure, if it stopped early.
     pub fn pine_error(&self) -> Option<&Diagnostic> {
-        self.pine.error(PREVIEW_INSTANCE)
+        if self.is_mql(PREVIEW_INSTANCE) {
+            self.mql.error(PREVIEW_INSTANCE)
+        } else {
+            self.pine.error(PREVIEW_INSTANCE)
+        }
     }
 
     /// Whether a preview run has finished cleanly, so a later failure leaves real output up.
     pub fn has_valid_pine_output(&self) -> bool {
-        self.pine.has_valid_output(PREVIEW_INSTANCE)
+        if self.is_mql(PREVIEW_INSTANCE) {
+            self.mql.has_valid_output(PREVIEW_INSTANCE)
+        } else {
+            self.pine.has_valid_output(PREVIEW_INSTANCE)
+        }
     }
 
     /// The preview run's output (strategy report, alerts), for the Report tab.
     pub fn pine_visual(&self) -> Option<&VisualOutput> {
-        self.pine.output(PREVIEW_INSTANCE)
+        if self.is_mql(PREVIEW_INSTANCE) {
+            self.mql.output(PREVIEW_INSTANCE)
+        } else {
+            self.pine.output(PREVIEW_INSTANCE)
+        }
     }
 
     /// [`Self::pine_visual`] with the bars it was computed over.
     pub fn pine_computed(&self) -> Option<(&VisualOutput, &[Kline])> {
-        self.pine.computed(PREVIEW_INSTANCE)
+        if self.is_mql(PREVIEW_INSTANCE) {
+            self.mql.computed(PREVIEW_INSTANCE)
+        } else {
+            self.pine.computed(PREVIEW_INSTANCE)
+        }
     }
 
     /// What the scripts run over when the chart draws `symbol` from `candles` on `timeframe`.
@@ -339,7 +426,42 @@ impl ChartCard {
             theme: self.script_theme(),
             visible_range: self.visible_open_range(bars),
         };
-        let outputs = self.pine.update(ctx, &chart, &self.instances);
+        let mut outputs = self.pine.update(ctx, &chart, &self.instances);
+        let mql_visible = self
+            .instances
+            .iter()
+            .any(|instance| instance.visible && instance.language == ScriptLanguage::Mql5);
+        let custom_sources = if mql_visible
+            && self.instances.iter().any(|instance| {
+                instance.visible
+                    && instance.language == ScriptLanguage::Mql5
+                    && instance.source.contains("iCustom")
+            }) {
+            crate::ui::pine::script_catalog::scripts(ctx)
+                .iter()
+                .map(|script| (script.name.clone(), script.source.clone()))
+                .collect::<HashMap<_, _>>()
+        } else {
+            HashMap::new()
+        };
+        let custom_files = if mql_visible {
+            crate::ui::pine::script_catalog::include_files(ctx)
+        } else {
+            Default::default()
+        };
+        outputs.extend(self.mql.update_with_sources(
+            ctx,
+            &chart,
+            &self.instances,
+            &custom_sources,
+            &custom_files,
+        ));
+        outputs.sort_by_key(|(_, _, id)| {
+            self.instances
+                .iter()
+                .position(|instance| instance.id == *id)
+                .unwrap_or(usize::MAX)
+        });
         self.remember_pane_scales(&outputs);
         let mut outputs = self.with_empty_panes(outputs);
         // A script waiting for its inputs that draws under the chart has its pane already, empty.
@@ -401,7 +523,9 @@ impl ChartCard {
             if placed.len() > before || instance.id == PREVIEW_INSTANCE {
                 continue;
             }
-            let declared = self.declarations.of_instance(instance.id, &instance.source);
+            let declared =
+                self.declarations
+                    .of_instance(instance.id, &instance.source, instance.language);
             if declared.valid && !declared.overlay {
                 placed.push((Arc::default(), VisualOrder::Script, instance.id));
             }
@@ -502,9 +626,10 @@ pub(super) fn pane_labels(
     shown: &[Kline],
     plot_height: f32,
     slot: f32,
+    zoom: f64,
     style: &CanvasStyle,
 ) -> Vec<(f64, String, bool)> {
-    let (low, high) = pane_range(pine, visible, shown, plot_height, slot);
+    let (low, high) = pane_range(pine, visible, shown, plot_height, slot, zoom);
     let y = |value: f64| (f64::from(plot_height) * (high - value) / (high - low)) as f32;
     // A pane is short: it keeps at least two labels, closer together if it must.
     let mut gap = style.price_label_gap();
@@ -568,14 +693,18 @@ fn room_shares(room: crate::ui::pine::geometry::ScriptRoom, height: f32) -> (f64
 
 /// The values at the bottom and top of a script pane `height` points high with `slot` points
 /// from bar to bar: what the script draws and the chart prices it hangs things off, padded, with
-/// room past them for its markers and labels.
+/// room past them for its markers and labels; then stretched by `zoom`, the pane's axis drag.
 fn pane_range(
     pine: &VisualOutput,
     visible: VisibleBars,
     shown: &[Kline],
     height: f32,
     slot: f32,
+    zoom: f64,
 ) -> (f64, f64) {
+    if let Some((low, high)) = pine.declared_bounds {
+        return (low, high);
+    }
     use crate::ui::pine::geometry::{
         label_room, marker_room, pane_domain, shown_labels, shown_markers,
     };
@@ -589,7 +718,9 @@ fn pane_range(
     let fit = (spare / (above + below)).min(1.0);
     let (above, below) = (above * fit, below * fit);
     let total = (high - low) / (1.0 - above - below);
-    (low - total * below, high + total * above)
+    let fitted = PriceRange::new(low - total * below, high + total * above);
+    let shown = VerticalViewport { zoom, manual: None }.resolve(fitted, false);
+    (shown.minimum, shown.maximum)
 }
 
 /// The value scale of a script pane, fitted to what the script draws over the `visible` bars.
@@ -599,8 +730,9 @@ pub(super) fn pane_scale(
     shown: &[Kline],
     plot: Rect,
     slot: f32,
+    zoom: f64,
 ) -> PriceScale {
-    let (low, high) = pane_range(pine, visible, shown, plot.height(), slot);
+    let (low, high) = pane_range(pine, visible, shown, plot.height(), slot, zoom);
     PriceScale::linear(low, high, plot.top(), plot.height())
 }
 
@@ -613,9 +745,14 @@ pub(super) fn readable_pane_scale(
     price_plot: Rect,
     pane: Rect,
     slot: f32,
+    zoom: f64,
 ) -> Option<PriceScale> {
-    (shows_values(pane) && crate::ui::pine::geometry::pane_has_scale(pine, visible, shown))
-        .then(|| pane_scale(pine, visible, shown, pane_plot(price_plot, pane), slot))
+    (shows_values(pane) && crate::ui::pine::geometry::pane_has_scale(pine, visible, shown)).then(
+        || {
+            let plot = pane_plot(price_plot, pane);
+            pane_scale(pine, visible, shown, plot, slot, zoom)
+        },
+    )
 }
 
 /// A script pane a drawing can be made on or picked in: where its values are drawn and the scale
@@ -643,6 +780,7 @@ impl PaneInput {
 /// yet, or the preview of a script being written.
 pub(super) fn pane_inputs(
     pane_rects: &[Rect],
+    specs: &[PaneSpec],
     outputs: &[(u64, &Arc<VisualOutput>)],
     bars: &[Kline],
     view: &super::view::View,
@@ -651,9 +789,10 @@ pub(super) fn pane_inputs(
     let shown = &bars[view.start..view.end];
     pane_rects
         .iter()
+        .zip(specs)
         .zip(outputs)
         .filter(|(_, (id, _))| *id != PREVIEW_INSTANCE)
-        .filter_map(|(rect, (id, pine))| {
+        .filter_map(|((rect, spec), (id, pine))| {
             let scale = readable_pane_scale(
                 pine,
                 view.visible,
@@ -661,6 +800,7 @@ pub(super) fn pane_inputs(
                 price_plot,
                 *rect,
                 view.slot_width,
+                spec.zoom,
             )?;
             Some(PaneInput {
                 id: *id,
@@ -710,6 +850,34 @@ pub(super) fn pane_price_format(pine: &VisualOutput, scale: &PriceScale) -> Pric
     }
 }
 
+/// A script pane whose value axis can be stretched.
+pub(super) struct PaneAxis {
+    /// The script's instance id.
+    pub id: u64,
+    /// The pane, with its axis.
+    pub rect: Rect,
+    /// The part of it the values are drawn in.
+    pub area: Rect,
+}
+
+/// The panes whose axis answers a drag: those that show values and write them, so not a folded
+/// one, one standing on a remembered scale, or the preview of a script being written.
+pub(super) fn pane_axes(layout: &frame::FrameLayout) -> Vec<PaneAxis> {
+    layout
+        .pane_rects
+        .iter()
+        .zip(&layout.pane_outputs)
+        .filter(|(rect, (id, pine))| {
+            *id != PREVIEW_INSTANCE && pine.bar_count > 0 && shows_values(**rect)
+        })
+        .map(|(rect, (id, _))| PaneAxis {
+            id: *id,
+            rect: *rect,
+            area: pane_plot(layout.plot, *rect),
+        })
+        .collect()
+}
+
 /// The own pane under the candles for `overlay=false` scripts, ported from `PineScriptPaneView`:
 /// a value axis fitted to the script's outputs, sharing the price chart's horizontal layout so
 /// bar slots line up with the candles above (the time axis stays up there). The pane takes the
@@ -723,6 +891,7 @@ pub(super) fn draw_script_pane(
     shown: &[Kline],
     visible: VisibleBars,
     slot_width: f32,
+    zoom: f64,
     x_for_index: &dyn Fn(i64) -> f32,
     width_for: &dyn Fn(i64) -> f32,
     style: &CanvasStyle,
@@ -735,9 +904,9 @@ pub(super) fn draw_script_pane(
     if plot.height() <= 1.0 {
         return DrawnPane::default();
     }
-    let scale = pane_scale(pine, visible, shown, plot, slot_width);
+    let scale = pane_scale(pine, visible, shown, plot, slot_width, zoom);
     let y_for = |value: f64| scale.y(value);
-    let labels = pane_labels(pine, visible, shown, plot.height(), slot_width, style);
+    let labels = pane_labels(pine, visible, shown, plot.height(), slot_width, zoom, style);
     if let Some(grid) = style.vertical_grid {
         for x in tick_xs {
             if *x >= plot.left() && *x <= plot.right() {

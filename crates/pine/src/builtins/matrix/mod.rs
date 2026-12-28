@@ -39,7 +39,7 @@ pub fn parameters(name: &str) -> &'static [&'static str] {
         ],
         "sum" | "diff" | "mult" | "kron" | "concat" => &["id1", "id2"],
         "pow" => &["id", "power"],
-        "sort" => &["id", "column", "order"],
+        "sort" => &["id", "column", "order", "sort_field"],
         "reshape" => &["id", "rows", "columns"],
         "submatrix" => &["id", "from_row", "to_row", "from_column", "to_column"],
         "swap_rows" => &["id", "row1", "row2"],

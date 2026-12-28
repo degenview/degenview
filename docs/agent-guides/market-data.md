@@ -13,6 +13,7 @@
    `depth`, `liquidations`, `taker_flow` and `wire` for shared response shapes.
    - Implement candles (`CandleSource` or `NewestCandles`) and `SymbolSearch`. Implement optional
      `QuoteSource`, `PoolChains`, `CandleStream`, `QuoteStream`, `Trending`, `NamedAssets`,
+     `PriceSteps` (every exchange that publishes a step: [Price steps](#price-steps)),
      `CoinDirectory` (CoinGecko rank and artwork), and `ExchangeVenue` (depth, liquidations and
      taker flow) where supported. Unsupported accessors return `None`. Capability types live in
      `degenview_market::venue`.
@@ -98,6 +99,17 @@ Search groups `SearchResult::event` choices as a tree. Choices selected from one
 them by position with end labels. Persisted in `PersistedChart::pm_series`/`title`; not yet in
 watchlists.
 
+## Price steps
+
+An exchange's published tick is `DataSource::min_tick`: what `syminfo.mintick`, order price checks,
+alert steps and drawing nudges count in. A venue keeps it on each market of its catalog
+(`ListedMarket::price_step`, Binance on its own `Pair`) and answers `venue::price_steps::PriceSteps`.
+`service::fetch_candles` publishes it into `degenview_market_core::market::price_step` before the
+candles are asked for, so a chart, script or alert has it. Without one (an unlisted market, no list,
+a source that publishes none) the old guesses stand: the places of the candles for scripts, 1e-8 for
+orders. Hyperliquid publishes a rule that depends on the price (5 significant figures), not a step,
+and is left to the guesses. Unit tests publish nothing from the network.
+
 ## Names and search
 
 - How a venue names its markets is one file in `degenview_market_core::market::grammar` (`binance.rs`, `kraken.rs`,
@@ -169,7 +181,7 @@ watchlists.
   still answers and lists the funds as shares until the next search finds them. Biquote's shares carry no
   flag, so it has no ETFs. A recent pick keeps the flag (`RecentMarket::etf`).
 - `VENUE:SYMBOL` text (`BINANCE:BTCUSDT`, `NASDAQ:AAPL`) is read only by `degenview_market_core::market::venue`
-  (watchlist slugs plus `US_EXCHANGES`, and `TSX`/`TSXV`/`TADAWUL`/`BVC`, which are Yahoo's `.TO`/`.V`/`.SR`/`.CL`); the watchlist import, the picker and Pine scripts all use
+  (watchlist slugs plus `US_EXCHANGES`, and `TSX`/`TSXV`/`TADAWUL`/`BVC`/`NSE`, which are Yahoo's `.TO`/`.V`/`.SR`/`.CL`/`.NS`); the watchlist import, the picker and Pine scripts all use
   it. An exchange names a listing, not a provider: each caller passes who serves US stocks
   (`api_keys::stock_source`, or `stock_source_looked_up` where it may wait: Alpaca with keys saved,
   else Yahoo Finance, whose share classes take a hyphen, `venue::us_ticker`). The TradingView import
@@ -186,8 +198,8 @@ watchlists.
 ## Crypto market caps
 
 `DataSource::CryptoCap` (slug `CRYPTOCAP`, TradingView's exchange name, which is also its display name: a name, not words;
-the picker's heading for its six is `tr!("Crypto market cap")`)
-lists `TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D`, `ETH.D` and `USDT.D`, a fixed table in
+the picker's heading for its eight is `tr!("Crypto market cap")`)
+lists `TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D`, `ETH.D`, `USDT.D`, `OTHERS` and `OTHERS.D`, a fixed table in
 `market-core`'s `market::crypto_cap` like Yahoo's stock indices (`CRYPTO_CAPS`: symbol, name, other
 tickers, `Unit`, artwork). Their `syminfo.type` is `index`, `DataSource::is_index` is true, they take
 indicators and alerts, and paper trading refuses them (`DataSource::has_tradable_price`). A cap is raw
@@ -272,9 +284,25 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
     and is not tried again for five minutes (`attempted`), so a failing listing is not downloaded by every
     refresh. With none ever read the request fails like any other fetch failure; the factors are never
     guessed. The request goes on the same one-a-second lane, unkeyed, `Retry::Never`.
-  - **Before about 2025 the past can differ from TradingView by 1 to 3 %.** TradingView recalculates its
-    past when its list changes; ours is the whole market's history times the factors of today. Against TradingView's
-    weekly closes the last 15 months are within ±0.5 %, 2021 to 2024 1 to 3 % off (accepted 2026-12-08).
+  - **The past is TradingView's month ends** (`crypto_cap/history.rs`, `TRADINGVIEW`; measured
+    2026-12-26). The factors above are for now: the top 125 were 11 % under the whole market in 2016 and
+    1 % under it now, so today's factors put `TOTAL` 1 to 5 % off and `OTHERS.D` up to 6 points high.
+    The table holds, per month end, TradingView's `TOTAL`, `BTC.D`, `ETH.D` and `OTHERS.D` over the
+    global daily reading at the same midnight, as four factors (the last: of the excluded coins' share).
+    Between two months it is the line, after the last it runs into the live factors, so the present stays
+    the listing's and no update is needed; a later table only sharpens the newest months. Against
+    weekly closes (not what it is made of), mean error in points or %: `OTHERS.D` 0.47 in 2021, 0.40 in
+    2022, 0.14 to 0.20 since (worst week 2.1); `BTC.D` 0.03 to 0.14; `ETH.D` under 0.07; `TOTAL` 0.05 to
+    0.4 %. To extend it, read the four symbols' monthly closes off TradingView's chart and set them
+    against the readings of those midnights.
+  - **The global feed's holes.** It states `ethDominance` 0 before about November 2020: the indices
+    Ether is part of (`ETH.D`, `TOTAL3`, `OTHERS`, `OTHERS.D`) read Ether's own daily caps there
+    (`with_ether`). It states `btcDominance` 0 on five days of 2019 and 2020: such a reading is left out
+    (`windows::readings`). `ETH.D`, `OTHERS` and `OTHERS.D` are charted from July 2017, where
+    TradingView's `ETH.D` begins and before which its `TOTAL` barely counts Ether. Two weekly points
+    sit either side of the week of July 2017 when TradingView widened its list. A factor read between
+    two months never makes the shares more than the whole, and Bitcoin and Ether never take all of the
+    altcoins (`Reading::counted`, `ALTS_KEPT`).
 - **What a candle is made of: one rule** (`crypto_cap/plan.rs`). Every candle, open or closed, is built
   from the finest readings that cover it, and never from two spacings. A spacing makes candles of a
   length only if the longest of them (a month is 31 days, a quarter 92, a year 366) **fits in one
@@ -314,6 +342,40 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   before the first point of both is left out. A chart's forming candle and a watchlist quote therefore
   say the same of one global reading. That history is asked for only when `USDT.D` is, kept in its own
   namespaces and on the same lane.
+- **`OTHERS` and `OTHERS.D`** are `TOTAL` without the ten biggest coins **of each day** (TradingView's
+  history follows the ten of the day, not today's names). From 2026-05-18 one of the ten is Lido
+  Staked ETH, which `TOTAL` does not count, so nine counted coins are left out
+  (`crypto_cap::excluded_coins`; measured 2026-12-25: 8.93 % at TradingView, 8.85 % computed with
+  nine, 8.09 % with ten). Bitcoin and Ether come from the global reading; every other coin that was
+  ever among the ten at a month's end (`crypto_cap::others`, `LEADERS`) has its cap history read as
+  Tether's is, and its **share of the altcoins** (the market without Bitcoin and Ether) at each point
+  is held until the next (`crypto_cap::with_others`), so neither a market that moves between points
+  nor Bitcoin moving against the rest moves `OTHERS` by the others' size. Held as a share of the
+  whole market, a Bitcoin spike drew a false wick: 2026-08-21, `OTHERS.D` low 5.3 where TradingView
+  has 7.2. A share is taken against the global history **at the spacing of the coin's points**
+  (hourly points against hourly readings, daily against daily), whatever is charted
+  (`crypto_cap::altcoin_shares`), so every timeframe leaves the same share out. A reading is priced only when every coin in the ten at the month ends around it has a
+  share, and no fewer coins than are left out: a missing one would count as `OTHERS`. Coins are read
+  in hours over the two hourly windows the chart draws in hours, as Tether is. The newest figure is
+  the listing's own. A long daily range comes thinned to a point
+  every two days. The share of those coins from July 2017 to
+  September 2026 is bundled, one figure a day (`crypto_cap::past`, `PAST_SHARES`, about 14 KB in the
+  app), so only the days after it read the coins, each over the months it may have been among the
+  ten only (`leaders`). Cold, a weekly `OTHERS.D` chart takes about half a minute at one request a
+  second (27 s, 2026-12-27; 137 s without the bundled days). The file need not be kept current: a
+  coin's later days cost the same however long ago the bundled ones end, up to 2,000 days. The coins
+  are kept, and their open window is asked again every half hour. Regenerate `LEADERS` from `listings/historical` (month ends, top 11 without wrapped
+  tokens) when a new coin has been among the ten at a month's end; the listing's ten are read
+  whatever the table says.
+- **Answers with holes.** The website has answered a request for 2,000 readings with hundreds
+  missing all through it (2026-12-28: 1,244 of 2,000 days, 1,328 of 2,000 hours), only in the
+  compressed answer its CDN held for some minutes for the windows' exact dates. Such an answer
+  (`Interval::holed`) is asked again uncompressed (`rest.rs`), its points are added to those
+  already kept, and the copy is marked doubtful: asked again every half hour, never final
+  (`windows.rs`). Which of two answers is fuller
+  is not told by counting points. A coin's history is thinned, so
+  there a step of more than 8 spacings is the hole (`Interval::coin_holed`; whole answers step 6
+  at most).
 - **Candles** are folded from the readings with `samples::fold_samples` (CoinGecko's fold: a sample on a
   boundary closes the candle that ends there; a candle opens at the previous close; no volume). A
   length is served when it is a whole number of five minutes (`DataSource::serves`), from the coarsest of
@@ -321,7 +383,7 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   request. Requests are windows of 2,000 readings on a grid fixed from the epoch (`interval.rs`), at
   most the newest four per chart, so a window that is over is the same request for ever: kept per window
   through the `CacheStore` port (namespaces `crypto_cap_5m`, `crypto_cap_1h`, `crypto_cap_1d`,
-  `crypto_cap_tether_1h`, `crypto_cap_tether_1d`; never renamed), the open window for 60 s,
+  `crypto_cap_tether_1h`, `crypto_cap_tether_1d`, `crypto_cap_coin_1h`, `crypto_cap_coin_1d`; never renamed), the open window for 60 s,
   5 and 30 minutes, a failed request served from what was kept however old. The first candle of a
   series whose first window does not reach the start of the history (2013-04-29) is left out: the
   window cut it. No older-history paging (`Candles::Newest`).
@@ -333,6 +395,23 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   hour at days): about one request a refresh, and the listing once in five minutes for all charts
   together. The five-minute window the measuring reads is the one the open candles read anyway. A chart's windows are kept per window, so a second
   chart of another index or length shares most of them.
+- **A site out of reach is not asked for every window** (`rest::Site`): after three requests in a
+  row get no answer, a 403 or a server's error, each tried twice, none is made for ten seconds, and
+  after a single rate limit none for a minute; what is kept serves. It judges the parsed answer, so
+  a 429 in the body of an HTTP 200 counts. An `OTHERS` round is up to a hundred windows; offline,
+  trying each in turn left a watchlist blank for three minutes (2026-12-28).
+- **A quote's price is the listing's** (`crypto_cap/quotes.rs`). For an index made of coins
+  (`USDT.D`, `OTHERS`, `OTHERS.D`) the round reads only what is kept of their histories, for the
+  reference a day back, and returns a `Background` job that renews them; a coin that cannot be read
+  costs the change, never the price. Only where the listing cannot price the index does the round
+  wait for the histories.
+- **A price is as old as its oldest input.** `completed` also says up to when every coin it read
+  has been heard from; a quote drops the readings more than a point's spacing (an hour) past that,
+  since they hold older figures. So a failed refresh shows up as an old time, which the watchlist
+  marks stale and alerts do not judge: no flag is needed beside it.
+- **The first round after a start shows what is kept** (`CryptoCap::kept_only`): no request, where
+  that prices every market asked for. It is marked `Outcome::provisional`, so the watchlist asks
+  again at its next round, not after the venue's 60 s.
 - **A kept reading is as old as its own time.** Offline, or refused, the venue answers every round from
   what it kept (windows, composition), so a round never fails and arrival says nothing of the price's age.
   A quote's age is therefore **the price's own time** (`SourceQuote::timestamp_ms`: the newest reading's),
@@ -344,13 +423,17 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   few minutes late and a snapshot of the listing is up to two and a half minutes old): after it the row
   reads Stale, the tab title dims, and a price alert does not judge the price
   (`maximum_price_age_secs`, against `source_timestamp_ms`). A cold profile offline is an error as before.
+- **A passing failure is asked again once** (`crypto_cap/rest.rs`, `ask`), a pace later: "the system
+  is busy" comes in the body of an HTTP 200, and one failed request out of the dozens `OTHERS` makes
+  would fail its chart. A rate limit is not asked again.
 - **One request a second** (`Pace::CryptoCap`, `rate_limit::crypto_cap`) on a lane of its own
   (`work_queue`), so charts of these markets refresh slowly like CoinGecko's. Prices for a watchlist
   come from the same kept readings (`QuoteSource`: the newest reading and the one a day before it,
   `ChangeBasis::Rolling24h`), one round pricing every index.
 - **Close to TradingView's, not the same.** Ours count TradingView's 125 coins (above), from
-  CoinMarketCap's unofficial data: the newest figures agree within about a tenth of a percent, the past
-  before 2025 within a few percent. A TradingView import therefore matches them as a substitute, not
+  CoinMarketCap's unofficial data: the newest figures agree within about a tenth of a percent, month ends of the
+  past are TradingView's own and between them the figures are within fractions of a point (errors
+  in `crypto_cap/history.rs`). A TradingView import therefore matches them as a substitute, not
   exactly ([TradingView import](../tradingview-import.md)).
 - **Not fixed:** inside `request.security`, `syminfo.*` still describes the chart's symbol, as for every
   market ([Pine](pine.md#symbols-a-script-names)).
@@ -1049,6 +1132,27 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   `-U` units (`DLR-U.TO`). No pre or post market, no fundamentals, events or options
   (`DataSource::is_us_stock`). A portfolio holds them in Canadian dollars
   ([Currencies](../portfolio-page.md#currencies)). Cboe Canada (`.NE`) is not offered.
+- **National Stock Exchange of India** (Yahoo Finance only: `.NS` shares and ETFs, shown as `NSE`, a
+  row of `yahoo_listing::LISTINGS`; the indices `^NSEI` and `^NSEBANK`, rows of
+  `index::STOCK_INDICES` with `IndexHours::Nse`). Rupees, weekdays 09:15 to 15:30 on India's clock
+  (`schedule::NSE`, `bucket::KOLKATA_ZONE`, no holidays modeled). Measured 2026-12-25 on
+  `RELIANCE.NS` and `^NSEI`: days are stamped at the open, intraday bars run from 09:15
+  (`ZoneRules::intraday_from_ms`), the hour is native for the indices alone (a share's own carries
+  no volume in the opening hour, so its hours are folded from half hours and reach 59 days; the last
+  one is a quarter hour from 15:15), and
+  every intraday answer ends a session with a flat row at 15:30, the official close, which is left
+  out as TradingView leaves it out (`ClosingPrint::LeftOut`; compared 2026-12-25 on `NSE:RELIANCE`
+  and `NSE:NIFTY`, whose hourly candles otherwise match Yahoo's). Index
+  intraday bars have no volume, and none is drawn for them. Tickers may hold `&` (`M&M.NS`).
+  `NSE:RELIANCE` reads as `RELIANCE.NS`, `NSE:NIFTY` and `NSE:BANKNIFTY` as the indices.
+  TradingView's `_` for `&` or `-` reads too (`NSE:M_M`, `NSE:BAJAJ_AUTO`). A day's candle waits
+  for its session to open (Yahoo sends one from the pre-open auction on), and the chart counts down
+  to the bar's close within 09:15 to 15:30 ([chart canvas](../chart-canvas.md#countdown-to-bar-close)).
+  **Not done**: BSE (`.BO`), other Indian indices, rupee portfolios. Yahoo's daily bars lack the Sunday Diwali session (8 November 2026)
+  that its monthly ones and TradingView hold. Every intraday
+  length also omits the first five minutes' volume, opening auction included (2m keeps some of it);
+  daily volume has it. No delay seen at the open of 28 December
+  2026.
 - **Saudi Exchange listings** (Yahoo Finance only: `.SR`, shown as `TADAWUL`, a row of `yahoo_listing::LISTINGS`)
   are shares and funds priced in riyals on `Grid::Zoned(&RIYADH_ZONE)`, the Riyadh clock (UTC+3 all
   year, like Vietnam's and Moscow's). Measured 2026-12-15 on `2222.SR` and `1120.SR`: Yahoo says
@@ -1392,8 +1496,37 @@ TradingView writes it. The suffix is read by `grammar::perpetual` (`split_open_i
 orders, no socket (`DataSource::streams_symbol`), prices counted in the asset.
 
 `crates/market/src/open_interest/` makes candles from samples of the open interest (a venue only
-implements `Samples`), and answers the watchlist price and the `_OI` search. Candles start at five
-minutes. Binance keeps 30 days; Bybit everything. The forming candle of a longer length and the one
-before it are made from the five-minute samples, which are kept in the candle archive (`ports::archive`), so
-a candle has the same high and low after a relaunch. Adding a venue: implement `Samples`, list it in
-`open_interest_of` and in its grammar, give it its lengths in `natives`.
+implements `Samples`: its history and its current reading), and answers the watchlist price and the
+`_OI` search. Candles start at five minutes. Bybit's API has everything; Binance's keeps 30 days.
+
+Older Binance history is in its public files (`binance::open_interest_files`:
+`data.binance.vision/data/futures/um/daily/metrics`, a zip and its checksum a day, BTCUSDT from
+September 2020, rows unsorted and some repeated). A file takes some 0.4 s, so:
+
+- Only candles of an hour or longer use them: a day is kept as one row per hour (the range of its
+  readings), about 4 MB for all of BTCUSDT instead of 60 MB. Charts under an hour, and lengths
+  made from such candles (45m, 90m), end where the API does.
+
+- Only a page of the past (`Span::Between`) reads them, 128 days and from a candle's opening, and
+  the chart asks again. A chart's opening, a watchlist or an alert reads them only where the
+  forming candle is longer than the API keeps (3M, 1Y).
+- A day is read once. Its hours are in the candle archive (`<SYMBOL>_OI#files`), and that it was
+  read, with how many rows the file had, in `#days`; a day without a file is remembered once it is too old to
+  still be published. Sixteen such days in a row are the start of the contract.
+- A file that cannot be read fails the answer, so the history has no hole; days read stay read.
+
+TradingView takes readings several times a minute; the venues' histories hold one every five. So:
+
+- Candles of the last 29 days are made from the five-minute history, older ones from a coarser
+  history fine enough for their length.
+- The forming candle also takes the current reading (`fapi/v1/openInterest`, Bybit's ticker), at
+  most every ten seconds. The five-minute samples are kept in the candle archive
+  (`ports::archive`), and of the readings one row for each five minutes with the range they
+  reached, so a candle keeps its wicks after a relaunch. History pages are read side by side.
+- Five-minute candles of the past have no wicks and cannot: there are only the readings at their two
+  ends. TradingView's have them.
+- Bybit's `openInterest` counts both sides, which is what TradingView charts;
+  `singleOpenInterest` is half of it.
+
+Adding a venue: implement `Samples`, list it in `open_interest_of` and in its grammar, give it its
+lengths in `natives`.

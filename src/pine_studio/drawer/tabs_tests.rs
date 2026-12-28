@@ -176,6 +176,8 @@ fn strategy_of(profits: impl Iterator<Item = f64>) -> StrategyReport {
         open_trades: Vec::new(),
         equity,
         open_profit: 0.0,
+        sharpe_ratio: None,
+        buy_and_hold_return: None,
         chart: crate::model::ChartKind::Standard,
     }
 }
@@ -431,7 +433,7 @@ fn finished_profile() -> crate::pine_studio::profiler::Profile {
     Profile::new(
         ProfileKey::new("demo", &source, RunIdentity::for_test()),
         "BTCUSDT \u{b7} 1H".to_owned(),
-        report,
+        crate::pine_studio::profiler::model::from_pine_report(&report),
         source.into(),
         1_234_000,
     )

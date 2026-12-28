@@ -57,6 +57,8 @@ pub struct FakeHttp {
     sent: Mutex<Vec<Sent>>,
     /// How many threads ran what [`Http::inherit`] gave them.
     inherited: Arc<AtomicUsize>,
+    /// The files [`Http::get_bytes`] finds, by a fragment of their address.
+    files: Mutex<Vec<(String, Vec<u8>)>>,
 }
 
 impl FakeHttp {
@@ -82,6 +84,11 @@ impl FakeHttp {
         )
     }
 
+    /// Drops every reply still recorded, so that each later request goes unanswered.
+    pub fn forget(&self) {
+        lock(&self.routes).clear();
+    }
+
     /// The next request whose address contains `fragment` fails with `error`.
     pub fn fail(&self, fragment: &str, error: Error) -> &Self {
         self.reply(fragment, Err(error))
@@ -96,6 +103,12 @@ impl FakeHttp {
                 replies: VecDeque::from([reply]),
             }),
         }
+        self
+    }
+
+    /// Every file whose address ends in `name` is `bytes`; any other is not there.
+    pub fn file(&self, name: &str, bytes: Vec<u8>) -> &Self {
+        lock(&self.files).push((name.to_owned(), bytes));
         self
     }
 
@@ -146,6 +159,22 @@ impl Http for FakeHttp {
             400.. => Err(Error::Status(answer.status)),
             _ => Ok(answer.body),
         }
+    }
+
+    fn get_bytes(&self, request: &Request<'_>) -> Result<Vec<u8>, Error> {
+        lock(&self.sent).push(Sent {
+            url: request.url.to_owned(),
+            headers: Vec::new(),
+            retry: request.retry,
+            max_body_bytes: request.max_body_bytes,
+            pace: request.pace,
+            body: None,
+        });
+        lock(&self.files)
+            .iter()
+            .find(|(name, _)| request.url.ends_with(name))
+            .map(|(_, bytes)| bytes.clone())
+            .ok_or(Error::Status(404))
     }
 
     fn get_raw(&self, request: &Request<'_>) -> Result<Answer, Error> {

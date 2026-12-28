@@ -111,19 +111,16 @@ fn items(state: &RailState) -> Vec<RailItem> {
     } else {
         tr!("Show the preview chart")
     });
+    let profiler_button = profiler::ui::toolbar_button(&state.profiler, RailAction::ToggleProfiler);
+    let debugger_button =
+        debug::panel::panel_button(state.debugger_open, RailAction::ToggleDebugger);
     vec![
         Item::Button(ai::panel::panel_button(
             state.assistant_open,
             RailAction::ToggleAssistant,
         )),
-        Item::Button(profiler::ui::toolbar_button(
-            &state.profiler,
-            RailAction::ToggleProfiler,
-        )),
-        Item::Button(debug::panel::panel_button(
-            state.debugger_open,
-            RailAction::ToggleDebugger,
-        )),
+        Item::Button(profiler_button),
+        Item::Button(debugger_button),
         Item::Separator,
         Item::Button(
             RailButton::new(

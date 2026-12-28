@@ -1039,6 +1039,10 @@ const MARKET_CRATE_DEPENDENCIES: &[(&str, &[&str])] = &[
             "serde",
             "serde_json",
             "thiserror",
+            // Unpacks and checks the history files an exchange publishes; pure data.
+            "flate2",
+            "sha2",
+            "zip",
         ],
     ),
     ("market-core", &["serde", "serde_json", "thiserror"]),

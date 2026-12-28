@@ -380,6 +380,10 @@ msgid ""
 msgstr "एक दिन एक UTC तारीख है: कोलंबियाई एक्सचेंज न्यूयॉर्क के समय में 09:30 से 16:00 तक कारोबार करता है।"
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid "A day is a UTC date: India's National Stock Exchange trades from 09:15 to 15:30 in Mumbai."
+msgstr "एक दिन एक UTC तारीख है: भारत का नेशनल स्टॉक एक्सचेंज मुंबई में 09:15 से 15:30 तक कारोबार करता है।"
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid ""
 "A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
 "Riyadh."
@@ -3902,6 +3906,14 @@ msgstr "सेक्शन समेटें"
 msgid "Colombian exchange days"
 msgstr "कोलंबियाई एक्सचेंज के दिन"
 
+#: src/model/session_stats/mod.rs
+msgid "Indian exchange days"
+msgstr "भारतीय एक्सचेंज के दिन"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Indian indices"
+msgstr "भारतीय इंडेक्स"
+
 #: src/ui/drawing/properties/style.rs
 msgid "Color"
 msgstr "रंग"
@@ -6611,10 +6623,6 @@ msgstr "Ethereum की कीमत"
 msgid "Euro"
 msgstr "यूरो"
 
-#: src/pine_studio/debug/panel/lists.rs
-msgid "Evaluate Pine expressions"
-msgstr "Pine एक्सप्रेशन का मान निकालें"
-
 #: src/ui/settings/window.rs
 msgid "Evaluate armed alerts and deliver them when their conditions are met."
 msgstr "सक्रिय अलर्ट जाँचें और शर्तें पूरी होने पर उन्हें पहुँचाएँ।"
@@ -7006,10 +7014,6 @@ msgstr "प्रीव्यू ले आया गया।"
 #: src/ui/portfolio/cmc_import.rs
 msgid "Fetching historical exchange rates…"
 msgstr "पुरानी विनिमय दरें लाई जा रही हैं…"
-
-#: src/pine_studio/profiler/marks.rs
-msgid "Fetching other symbols for request.security(); in no time here"
-msgstr "request.security() के लिए दूसरे सिंबल लाना; यहाँ के किसी समय में शामिल नहीं"
 
 #: src/workspace/drawing/links.rs
 msgid "Fetching the preview…"
@@ -7923,12 +7927,8 @@ msgid "Hide Others"
 msgstr "अन्य छिपाएँ"
 
 #: src/ui/workspace/tool_sidebar.rs
-msgid "Hide Paper Trading"
-msgstr "पेपर ट्रेडिंग छिपाएँ"
-
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Hide Paper Trading panel"
-msgstr "पेपर ट्रेडिंग पैनल छिपाएँ"
+msgid "Hide trading panel"
+msgstr "ट्रेडिंग पैनल छिपाएँ"
 
 #: src/pine_studio/menu_bar/view.rs
 msgid "Hide Preview Chart"
@@ -12425,7 +12425,6 @@ msgstr "पेन विभाजक"
 msgid "Panning one chart moves the others to the same point in time."
 msgstr "एक चार्ट को खिसकाने पर बाकी भी समय के उसी बिंदु पर चले जाते हैं।"
 
-#: src/ui/workspace/tool_sidebar.rs
 msgid "Paper Trading"
 msgstr "पेपर ट्रेडिंग"
 
@@ -12792,10 +12791,6 @@ msgstr "Pine लॉग"
 #: src/ui/tradingview/preview/mod.rs
 msgid "Pine scripts"
 msgstr "Pine स्क्रिप्ट"
-
-#: src/ui/chart/settings/scripts/mod.rs
-msgid "Pine scripts running on this chart."
-msgstr "इस चार्ट पर चल रही Pine स्क्रिप्ट।"
 
 #: src/model/tab/link/mod.rs
 msgid "Pink"
@@ -15874,8 +15869,12 @@ msgid "Show Next Tab"
 msgstr "अगला टैब दिखाएँ"
 
 #: src/ui/workspace/tool_sidebar.rs
-msgid "Show Paper Trading panel"
-msgstr "पेपर ट्रेडिंग पैनल दिखाएँ"
+msgid "Show trading panel"
+msgstr "ट्रेडिंग पैनल दिखाएँ"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Trading panel"
+msgstr "ट्रेडिंग पैनल"
 
 #: src/pine_studio/menu_bar/view.rs
 msgid "Show Preview Chart"
@@ -16815,10 +16814,6 @@ msgstr "स्टॉप हिट"
 msgid "Stop the script at a breakpoint to evaluate expressions."
 msgstr "एक्सप्रेशन का मान निकालने के लिए स्क्रिप्ट को किसी ब्रेकपॉइंट पर रोकें।"
 
-#: src/pine_studio/debug/panel/lists.rs
-msgid "Stop the script, then type one: close[1], bar_index % 5 == 0, myArray.size()."
-msgstr "स्क्रिप्ट रोकें, फिर कोई एक्सप्रेशन लिखें: close[1], bar_index % 5 == 0, myArray.size()।"
-
 #: src/model/paper/note.rs
 msgid "Stop triggered; PAPER stop-limit activated"
 msgstr "स्टॉप ट्रिगर हुआ; पेपर स्टॉप-लिमिट सक्रिय"
@@ -16866,10 +16861,6 @@ msgstr "हर उस हिट पर रुकता है जिसकी �
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Stops on hit number {n} only."
 msgstr "सिर्फ़ हिट संख्या {n} पर रुकता है।"
-
-#: src/pine_studio/debug/panel/lists.rs
-msgid "Stops only when this Pine expression is true."
-msgstr "तभी रुकता है जब यह Pine एक्सप्रेशन true हो।"
 
 #: src/ui/settings/window.rs
 msgid "Storage"
@@ -23232,10 +23223,6 @@ msgstr "{share} ({days} में से {hits} दिन) · 95% CI {low} – {
 msgid "{share} ({time} of {total})"
 msgstr "{share} ({total} में से {time})"
 
-#: src/pine_studio/profiler/marks.rs
-msgid "{share} of the total: setting bars up, committing them, orders, and part of the profiler's own bookkeeping"
-msgstr "कुल का {share}: बार तैयार करना, उन्हें कमिट करना, ऑर्डर, और प्रोफ़ाइलर के अपने हिसाब-किताब का कुछ हिस्सा"
-
 #: src/ui/chart/session_stats_view/parts.rs
 msgid "{share}% of days, 95% interval {low}% to {high}%"
 msgstr "{share}% दिन, 95% अंतराल {low}% से {high}%"
@@ -25078,7 +25065,7 @@ msgstr "स्टॉक डेटा, लाभांश और स्प्ल�
 
 #: src/service/provider_message.rs
 msgid "Alpaca refused your login. Check it in Settings"
-msgstr "Alpaca ने आपका लॉगिन अस्वीकार कर दिया। इसे सेटिंग्स में जाँचें"
+msgstr "Alpaca ने आपका लॉगिन अस्वीकार कर दिया। इसे सेटिंग में जाँचें"
 
 #: src/service/provider_message.rs
 msgid "Connect Alpaca in Settings to see stock quotes"
@@ -26439,6 +26426,10 @@ msgstr "उत्तर किससे"
 msgid "Draw the trades from my CSV file on this chart"
 msgstr "मेरी CSV फ़ाइल के ट्रेड इस चार्ट पर बनाओ"
 
+#: src/ui/doji/transcript.rs
+msgid "Turn my trading strategy into a backtest"
+msgstr "मेरी ट्रेडिंग रणनीति का बैकटेस्ट बनाएँ"
+
 #: src/ui/settings/window.rs
 msgid "Choose the AI behind Doji, with your Claude subscription or your own key, and what it may do on its own."
 msgstr "Doji के पीछे की AI चुनें, अपनी Claude सदस्यता या अपनी कुंजी के साथ, और यह कि वह अपने आप क्या कर सकता है।"
@@ -27565,6 +27556,80 @@ msgstr "DegenView खुला रहने पर अलर्ट को Window
 msgid "Alerts still fire and are logged here, but Windows will not show them. Turn on notifications for DegenView in Windows Settings."
 msgstr "अलर्ट अब भी ट्रिगर होते हैं और यहाँ दर्ज होते हैं, लेकिन Windows उन्हें नहीं दिखाएगा। Windows सेटिंग्स में DegenView के लिए सूचनाएँ चालू करें।"
 
+msgid "MQL5 · Your indicator"
+msgstr "MQL5 · आपका इंडिकेटर"
+
+msgid "Pine"
+msgstr "Pine"
+
+msgid "MQL5"
+msgstr "MQL5"
+
+msgid "The script failed: {message}"
+msgstr "स्क्रिप्ट विफल रही: {message}"
+
+msgid "Stops only when this expression is true."
+msgstr "केवल तब रुकता है जब यह व्यंजक सत्य हो।"
+
+msgid "Evaluate expressions"
+msgstr "व्यंजक मानें"
+
+msgid "{share} of the total: setting bars up, committing them and part of the profiler's own bookkeeping"
+msgstr "कुल समय का {share}: बार तैयार करना, उन्हें सहेजना और प्रोफ़ाइलर का कुछ अपना हिसाब-किताब"
+
+msgid "Fetching data the script asked for; in no time here"
+msgstr "स्क्रिप्ट द्वारा मांगा गया डेटा लाया जा रहा है; यहाँ इसका समय शामिल नहीं"
+
+
+#: src/model/indicators/catalog.rs
+msgid "Your saved MQL5 indicator."
+msgstr "आपका सहेजा हुआ MQL5 इंडिकेटर।"
+
+#: src/model/indicators/catalog.rs
+msgid "An MQL5 indicator from your Scripts folder."
+msgstr "आपके Scripts फ़ोल्डर का एक MQL5 इंडिकेटर।"
+
+#: src/model/indicators/catalog.rs
+msgid "Your saved MQL5 library."
+msgstr "आपकी सहेजी हुई MQL5 लाइब्रेरी।"
+
+#: src/model/indicators/catalog.rs
+msgid "An MQL5 library from your Scripts folder."
+msgstr "आपके Scripts फ़ोल्डर की एक MQL5 लाइब्रेरी।"
+
+#: src/ui/indicator_picker/card.rs
+msgid "MQL5 · Your library"
+msgstr "MQL5 · आपकी लाइब्रेरी"
+
+#: src/ui/chart/settings/scripts/mod.rs
+msgid "Scripts running on this chart."
+msgstr "इस चार्ट पर चल रही स्क्रिप्ट।"
+
+#: src/pine_studio/profiler/marks.rs
+msgid "Partial: cancelled before the script finished."
+msgstr "आंशिक: स्क्रिप्ट पूरी होने से पहले रद्द किया गया।"
+
+#: src/pine_studio/profiler/marks.rs
+msgid "Partial: the script ran out of time before it finished."
+msgstr "आंशिक: स्क्रिप्ट पूरी होने से पहले समय खत्म हो गया।"
+
+
+#: src/pine_studio/debug/panel/lists.rs
+msgid "Hits are the times the condition held, counted across the run."
+msgstr "जितनी बार शर्त पूरी हुई, उतने हिट; इन्हें पूरे रन में मिलाकर गिना जाता है।"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Close logs"
+msgstr "लॉग बंद करें"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "See what your script prints."
+msgstr "देखें कि आपकी स्क्रिप्ट क्या प्रिंट करती है।"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Use Print, Comment or Alert in the script."
+msgstr "स्क्रिप्ट में Print, Comment या Alert इस्तेमाल करें।"
+
 #: src/native_bridge.rs
 msgid "Check for Updates…"
 msgstr "अपडेट जाँचें…"
@@ -27605,8 +27670,8 @@ msgstr "मुफ़्त डेमो"
 msgid "Kept in the system's password storage. Leave empty to keep the saved one."
 msgstr "सिस्टम के पासवर्ड भंडार में रखा जाता है। सहेजा हुआ रखने के लिए खाली छोड़ें।"
 
-msgid "Chart markets from dxFeed: its public demo, or the data your own dxFeed account has."
-msgstr "dxFeed के बाज़ारों के चार्ट: उसका सार्वजनिक डेमो, या आपके अपने dxFeed खाते का डेटा।"
+msgid "Chart markets from dxFeed: its public demo, or the data your dxFeed or tastytrade account has."
+msgstr "dxFeed के बाज़ारों के चार्ट: उसका सार्वजनिक डेमो, या आपके dxFeed या tastytrade खाते का डेटा।"
 
 msgid "Enter the whole address, starting with wss://"
 msgstr "पूरा पता दर्ज करें, wss:// से शुरू करके"
@@ -27642,7 +27707,7 @@ msgid "The token could not be saved: {error}"
 msgstr "टोकन सेव नहीं हो सका: {error}"
 
 msgid "dxFeed refused your token. Check it in Settings"
-msgstr "dxFeed ने आपका टोकन अस्वीकार कर दिया। इसे सेटिंग्स में जाँचें"
+msgstr "dxFeed ने आपका टोकन अस्वीकार कर दिया। इसे सेटिंग में जाँचें"
 
 msgid "US stocks and indices"
 msgstr "अमेरिकी शेयर और इंडेक्स"
@@ -27707,3 +27772,243 @@ msgstr "कुंजी को Unified account management की पढ़ने
 #: src/ui/settings/broker_words.rs
 msgid "Demo keys read and trade the demo account only. No real money is involved."
 msgstr "डेमो कुंजियाँ सिर्फ़ डेमो खाते को पढ़ती और उसमें ट्रेड करती हैं। असली पैसा शामिल नहीं है।"
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Buy & hold"
+msgstr "खरीदें और रखें"
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Sharpe ratio"
+msgstr "शार्प अनुपात"
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Slippage"
+msgstr "स्लिपेज"
+
+#: src/ui/pine/report.rs
+msgid "{amount} per order"
+msgstr "{amount} प्रति ऑर्डर"
+
+#: src/ui/pine/report.rs
+msgid "{amount} per contract"
+msgstr "{amount} प्रति कॉन्ट्रैक्ट"
+
+#: src/ui/pine/report.rs
+msgid "{count} tick"
+msgid_plural "{count} ticks"
+msgstr[0] "{count} टिक"
+msgstr[1] "{count} टिक"
+
+#: src/trading/broker/backend.rs
+msgid "Available margin"
+msgstr "उपलब्ध मार्जिन"
+
+#: src/ui/settings/broker_words.rs
+msgid "Create a new API key, preferably on a sub-account: BingX uses the same key for its demo and for real trading."
+msgstr "नई API कुंजी बनाएँ, बेहतर हो किसी उप-खाते पर: BingX डेमो और असली ट्रेडिंग के लिए एक ही कुंजी इस्तेमाल करता है।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Create a new API key. BingX makes a new key read-only, and that is what DegenView needs: it only reads your futures account."
+msgstr "नई API कुंजी बनाएँ। BingX नई कुंजी को केवल पढ़ने के लिए बनाता है, और DegenView को यही चाहिए: वह सिर्फ़ आपका फ़्यूचर्स खाता पढ़ता है।"
+
+#: src/ui/settings/broker_words.rs
+msgid "DegenView only reads the demo account. The same key also reaches your real account and may trade there, so restrict it to your IP address and keep it private."
+msgstr "DegenView डेमो खाते को केवल पढ़ता है। वही कुंजी आपके असली खाते तक भी पहुँचती है और वहाँ ट्रेड कर सकती है, इसलिए उसे अपने IP पते तक सीमित रखें और निजी रखें।"
+
+#: src/ui/settings/broker_words.rs
+msgid "DegenView only reads this account. Withdrawal and transfer permissions are never needed."
+msgstr "DegenView इस खाते को केवल पढ़ता है। निकासी और ट्रांसफ़र अनुमतियों की कभी ज़रूरत नहीं होती।"
+
+#: src/trading/broker/backend.rs
+msgid "Experimental: reads your {broker} account. Orders are not placed from here."
+msgstr "प्रायोगिक: आपका {broker} खाता पढ़ता है। यहाँ से ऑर्डर नहीं भेजे जाते।"
+
+#: src/trading/broker/backend.rs
+msgid "Free to open new positions"
+msgstr "नई पोज़िशन खोलने के लिए खाली"
+
+#: src/trading/broker/backend.rs
+msgid "Held by open positions and orders"
+msgstr "खुली पोज़िशन और ऑर्डर में फँसा"
+
+#: src/workspace/trade/broker.rs
+msgid "LIQUIDATION"
+msgstr "लिक्विडेशन"
+
+#: src/workspace/trade/broker.rs
+msgid "LIVE LONG"
+msgstr "लाइव लॉन्ग"
+
+#: src/workspace/trade/broker.rs
+msgid "LIVE SHORT"
+msgstr "लाइव शॉर्ट"
+
+#: src/ui/settings/broker_words.rs
+msgid "Enable reading and perpetual futures trading, which BingX asks for on its demo. Leave withdrawals and every transfer permission off. DegenView only reads your demo account."
+msgstr "रीडिंग और परपेचुअल फ़्यूचर्स ट्रेडिंग चालू करें, जो BingX अपने डेमो के लिए माँगता है। निकासी और हर ट्रांसफ़र अनुमति बंद रखें। DegenView आपका डेमो खाता केवल पढ़ता है।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Leave trading, withdrawals and every transfer permission off. If BingX then refuses to show your futures account, enable perpetual futures trading for the key: BingX may require it even to read. DegenView still sends no order."
+msgstr "ट्रेडिंग, निकासी और हर ट्रांसफ़र अनुमति बंद रखें। अगर तब BingX आपका फ़्यूचर्स खाता न दिखाए, तो कुंजी के लिए परपेचुअल फ़्यूचर्स ट्रेडिंग चालू करें: पढ़ने के लिए भी BingX इसे माँग सकता है। DegenView फिर भी कोई ऑर्डर नहीं भेजता।"
+
+#: src/ui/broker/positions.rs
+msgid "Liquidation"
+msgstr "लिक्विडेशन"
+
+#: src/trading/broker/backend.rs
+msgid "Maker / taker"
+msgstr "मेकर / टेकर"
+
+#: src/trading/broker/backend.rs
+msgid "Open positions"
+msgstr "खुली पोज़िशन"
+
+#: src/ui/broker/positions.rs
+msgid "Positions not read yet"
+msgstr "पोज़िशन अभी पढ़ी नहीं गईं"
+
+#: src/ui/broker/positions.rs
+msgid "Positions opened at the broker show up here."
+msgstr "ब्रोकर पर खोली गई पोज़िशन यहाँ दिखती हैं।"
+
+#: src/trading/broker/backend.rs
+msgid "Positions were last read {count} second ago."
+msgid_plural "Positions were last read {count} seconds ago."
+msgstr[0] "पोज़िशन आख़िरी बार {count} सेकंड पहले पढ़ी गईं।"
+msgstr[1] "पोज़िशन आख़िरी बार {count} सेकंड पहले पढ़ी गईं।"
+
+#: src/trading/broker/backend.rs
+msgid "Profit or loss of the open positions at the mark price"
+msgstr "मार्क प्राइस पर खुली पोज़िशन का लाभ या हानि"
+
+#: src/model/broker/ticket.rs
+msgid "Stop-market"
+msgstr "स्टॉप-मार्केट"
+
+#: src/model/broker/ticket.rs
+msgid "Take-profit"
+msgstr "टेक-प्रॉफ़िट"
+
+#: src/model/broker/ticket.rs
+msgid "Take-profit market"
+msgstr "टेक-प्रॉफ़िट मार्केट"
+
+#: src/ui/broker/positions.rs
+msgid "They show up once the broker answers."
+msgstr "ब्रोकर का जवाब आते ही ये दिखेंगी।"
+
+#: src/model/broker/chart.rs
+#: src/trading/broker/backend.rs
+msgid "This connection only reads. Orders are not placed from here."
+msgstr "यह कनेक्शन केवल पढ़ता है। यहाँ से ऑर्डर नहीं भेजे जाते।"
+
+#: src/trading/broker/backend.rs
+msgid "Used margin"
+msgstr "इस्तेमाल हुआ मार्जिन"
+
+#: src/workspace/trade/broker.rs
+msgid "{size} @ {price}"
+msgstr "{size} @ {price}"
+
+#: src/ui/broker/positions.rs
+msgctxt "margin mode"
+msgid "Cross"
+msgstr "क्रॉस"
+
+#: src/ui/broker/positions.rs
+msgctxt "margin mode"
+msgid "Isolated"
+msgstr "आइसोलेटेड"
+
+#: src/ui/broker/positions.rs
+msgctxt "position side"
+msgid "LONG"
+msgstr "लॉन्ग"
+
+#: src/ui/broker/positions.rs
+msgctxt "position side"
+msgid "SHORT"
+msgstr "शॉर्ट"
+
+#: src/ui/settings/brokers.rs
+msgid "Add an API key to view your account"
+msgstr "अपना खाता देखने के लिए API कुंजी जोड़ें"
+
+msgid "{size} @ {price} · out of date"
+msgstr "{size} @ {price} · पुराना"
+
+msgid "{asset} equity"
+msgstr "{asset} इक्विटी"
+
+msgid "Available {available}, used {used}"
+msgstr "उपलब्ध {available}, इस्तेमाल {used}"
+
+msgid "Reconnecting ({reason}). What is shown may be out of date."
+msgstr "फिर से जुड़ रहा है ({reason})। दिख रही जानकारी पुरानी हो सकती है।"
+
+#: src/ui/broker/panel.rs
+msgid "Connect this broker in Settings ▸ Brokers to see your account here."
+msgstr "अपना खाता यहाँ देखने के लिए सेटिंग ▸ ब्रोकर में इस ब्रोकर को कनेक्ट करें।"
+
+#: src/ui/trade/order_sheet/mod.rs
+msgid "Connect it in Settings to see your account here."
+msgstr "अपना खाता यहाँ देखने के लिए इसे सेटिंग में कनेक्ट करें।"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Create an OAuth application with the read scope at tastytrade (Manage ▸ My Profile ▸ API), then a grant for it. DegenView fetches the daily quote token itself."
+msgstr "tastytrade पर read scope वाला OAuth ऐप्लिकेशन बनाएँ (Manage ▸ My Profile ▸ API), फिर उसके लिए एक grant बनाएँ। DegenView रोज़ का quote token खुद ले आता है।"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Open tastytrade"
+msgstr "tastytrade खोलें"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Client secret"
+msgstr "Client secret"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Refresh token"
+msgstr "Refresh token"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Both are kept in the system's password storage. Leave empty to keep the saved ones."
+msgstr "दोनों सिस्टम के पासवर्ड स्टोरेज में रखे जाते हैं। सहेजे हुए रखने के लिए खाली छोड़ें।"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signing in…"
+msgstr "साइन इन हो रहा है…"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signed in to tastytrade."
+msgstr "tastytrade में साइन इन है।"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Remove credentials"
+msgstr "क्रेडेंशियल हटाएँ"
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not accept the client secret or refresh token."
+msgstr "tastytrade ने client secret या refresh token स्वीकार नहीं किया।"
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade could not be reached. It will be tried again."
+msgstr "tastytrade से संपर्क नहीं हो सका। फिर कोशिश की जाएगी।"
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not give a quote token."
+msgstr "tastytrade ने quote token नहीं दिया।"
+
+#: src/ui/settings/dxfeed.rs
+msgid "The saved credentials could not be read. Enter them again."
+msgstr "सहेजे गए क्रेडेंशियल पढ़े नहीं जा सके। उन्हें फिर से डालें।"
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be removed: {error}"
+msgstr "क्रेडेंशियल हटाए नहीं जा सके: {error}"
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be saved: {error}"
+msgstr "क्रेडेंशियल सहेजे नहीं जा सके: {error}"

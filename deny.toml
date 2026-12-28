@@ -19,8 +19,9 @@ targets = [
 # Known vulnerabilities and unmaintained or yanked crates (RustSec) fail the check.
 version = 2
 yanked = "deny"
-# Each ignore needs a reason and a way out. These are "unmaintained" notices (nothing exploitable is
-# reported); revisit them when the owner of the dependency moves.
+# Each ignore needs a reason and a way out. Apart from the zbus vulnerability at the end, these are
+# "unmaintained" notices (nothing exploitable is reported); revisit them when the owner of the
+# dependency moves.
 ignore = [
     # Direct dependency (font family list in Settings). Last release still works; look for a
     # replacement (read-only name/post tables) before it stops parsing new fonts.
@@ -32,6 +33,13 @@ ignore = [
     # Through rmcp and schemars (the MCP server's protocol and schema crates), never a direct
     # dependency. Reported unmaintained on 2026-11-17; follows the rmcp release that moves off it.
     { id = "RUSTSEC-2026-0543", reason = "chrono: unmaintained, transitive through rmcp and schemars; follows rmcp" },
+    # A real vulnerability, Linux only: a D-Bus message with an unknown header field stops zbus
+    # reading, so the app loses the bus until restarted. zbus 6 (oo7, Secret Service) is patched:
+    # Cargo.lock holds 6.9.0. zbus 5 (accessibility) has no patched release and comes through
+    # accesskit_unix (egui). This ignore also hides the advisory for zbus 6, so keep that at 6.9.0 or
+    # later. Remove once zbus 5 is gone:
+    # https://github.com/degenview/degenview/issues/1835
+    { id = "RUSTSEC-2026-0724", reason = "zbus: local D-Bus denial of service, Linux only; no patched zbus 5 yet" },
 ]
 
 [sources]

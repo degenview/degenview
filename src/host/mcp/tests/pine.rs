@@ -66,6 +66,8 @@ fn report(trades: Vec<Trade>, equity: Vec<f64>) -> StrategyReport {
         }],
         equity,
         open_profit: 3.5,
+        sharpe_ratio: None,
+        buy_and_hold_return: None,
         chart: crate::model::ChartKind::Standard,
     }
 }
@@ -123,6 +125,7 @@ fn applying_changing_and_removing_a_script_report_what_happened() {
         script_id: "s1".into(),
         name: "I".into(),
         source: SOURCE.into(),
+        language: crate::model::pine::script::ScriptLanguage::Pine,
         inputs: Default::default(),
         unconfirmed: Vec::new(),
     };
@@ -438,6 +441,7 @@ fn legacy_alerts_guard_chart_edits_but_independent_snapshots_allow_them() {
         script_id: "s1".into(),
         name: "I".into(),
         source: SOURCE.into(),
+        language: crate::model::pine::script::ScriptLanguage::Pine,
         inputs: Default::default(),
         unconfirmed: Vec::new(),
     };

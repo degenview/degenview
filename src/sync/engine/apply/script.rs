@@ -5,13 +5,23 @@ use super::{
     ConflictRecord, EntityKind, EntityLink, InboxRecord, OutboxOp, Outcome, RecordName,
     RemoteRecord, Side, Stamp, Work, canonical_json, conflict_copy_name, merge, sha256_hex,
 };
+use crate::model::pine::script::{ScriptLanguage, ScriptType};
 use crate::model::pine::script_name;
 use crate::sync::engine::SyncError;
 use crate::sync::record::project::{ScriptSnapshot, project_script};
 use serde_json::Value;
 
 impl Work<'_> {
-    fn script_fields(value: &Value) -> Option<(String, String, bool)> {
+    fn script_fields(value: &Value) -> Option<(String, String, bool, ScriptLanguage, ScriptType)> {
+        let language = match value.get("language").and_then(Value::as_str) {
+            Some("mql5") => ScriptLanguage::Mql5,
+            _ => ScriptLanguage::Pine,
+        };
+        let script_type = match value.get("type").and_then(Value::as_str) {
+            Some("library") => ScriptType::Library,
+            Some("strategy") => ScriptType::Strategy,
+            _ => ScriptType::Indicator,
+        };
         Some((
             value.get("name")?.as_str()?.to_string(),
             value.get("source")?.as_str()?.to_string(),
@@ -19,12 +29,16 @@ impl Work<'_> {
                 .get("is_favorite")
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
+            language,
+            script_type,
         ))
     }
 
     pub(super) fn apply_script(&mut self, record: &RemoteRecord) -> Result<(), SyncError> {
         let id = record.record.name.id.clone();
-        let Some((name, source, favorite)) = Self::script_fields(&record.value) else {
+        let Some((name, source, favorite, language, script_type)) =
+            Self::script_fields(&record.value)
+        else {
             return self.keep(record, "invalid");
         };
         let remote_hash = sha256_hex(&canonical_json(&record.value));
@@ -36,8 +50,13 @@ impl Work<'_> {
 
         // What this Mac's script should become, and whether anything must be written at all.
         let mut intended = record.value.clone();
-        let mut write: Option<(String, String, bool)> =
-            Some((name.clone(), source.clone(), favorite));
+        let mut write: Option<(String, String, bool, ScriptLanguage, ScriptType)> = Some((
+            name.clone(),
+            source.clone(),
+            favorite,
+            language,
+            script_type,
+        ));
         let mut copy: Option<(ScriptSnapshot, bool)> = None;
 
         match (&local, &local_projected) {
@@ -105,6 +124,8 @@ impl Work<'_> {
                                     name: lose.0,
                                     source: lose.1,
                                     is_favorite: lose.2,
+                                    language: lose.3,
+                                    script_type: lose.4,
                                 },
                                 local_wins,
                             ));
@@ -139,11 +160,13 @@ impl Work<'_> {
         if let Some((loser, from_local)) = copy {
             conflict = Some(self.make_script_copy(record, &id, loser, from_local)?);
         }
-        if let Some((name, source, favorite)) = write {
+        if let Some((name, source, favorite, language, script_type)) = write {
             let result = if local.is_some() {
-                self.scripts.update(&id, &name, &source, favorite)
+                self.scripts
+                    .update(&id, &name, &source, favorite, language, script_type)
             } else {
-                self.scripts.adopt(&id, &name, &source, favorite)
+                self.scripts
+                    .adopt(&id, &name, &source, favorite, language, script_type)
             };
             if result.is_err() {
                 return self.keep(record, "busy");
@@ -206,9 +229,15 @@ impl Work<'_> {
             loser.name.trim(),
             &conflict_copy_name("", &device, &self.ctx.date),
         );
+        let type_tag =
+            if loser.language == ScriptLanguage::Mql5 && loser.script_type == ScriptType::Library {
+                "\0library"
+            } else {
+                ""
+            };
         let copy_id = sha256_hex(
             format!(
-                "{original}\0{copy_name}\0{}\0{}",
+                "{original}\0{copy_name}\0{}\0{}{type_tag}",
                 loser.source, loser.is_favorite
             )
             .as_bytes(),
@@ -216,9 +245,14 @@ impl Work<'_> {
             .to_string();
         let exists = matches!(self.scripts.get(&copy_id), Ok(Some(_)));
         if !exists
-            && let Err(message) =
-                self.scripts
-                    .adopt(&copy_id, &copy_name, &loser.source, loser.is_favorite)
+            && let Err(message) = self.scripts.adopt(
+                &copy_id,
+                &copy_name,
+                &loser.source,
+                loser.is_favorite,
+                loser.language,
+                loser.script_type,
+            )
         {
             return Err(SyncError::ConflictCopy(message.to_string()));
         }

@@ -211,6 +211,16 @@ pub enum MarkerKind {
     Character,
 }
 
+/// `plot.linestyle_*`: the dash style of a `plot()` line. The line, step line and area styles
+/// honour it; histogram, columns, circles and cross have no line.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum PlotLineStyle {
+    #[default]
+    Solid,
+    Dashed,
+    Dotted,
+}
+
 /// `shape.*`: the marker glyph.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MarkerShape {
@@ -446,6 +456,8 @@ pub struct PlotOutput {
     pub color: u32,
     pub line_width: usize,
     pub style: PlotStyle,
+    /// `plot.linestyle_*`.
+    pub line_style: PlotLineStyle,
     pub colors: Vec<Option<u32>>,
     pub display: u32,
     pub hist_base: f64,
@@ -516,6 +528,49 @@ impl LabelOutput {
     pub fn is_complete(&self) -> bool {
         index_is_known(self.x) && (self.yloc != YLocation::Price || price_is_known(self.y))
     }
+}
+
+/// Which chart corner a screen-anchored label measures its pixel distances from.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ScreenCorner {
+    #[default]
+    LeftUpper,
+    LeftLower,
+    RightLower,
+    RightUpper,
+}
+
+/// A text label placed in pixels from a chart plot corner (MQL5 `OBJ_LABEL`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ScreenLabelOutput {
+    pub id: usize,
+    pub text: String,
+    pub corner: ScreenCorner,
+    /// Horizontal pixel distance from the chosen corner.
+    pub x: f32,
+    /// Vertical pixel distance from the chosen corner.
+    pub y: f32,
+    /// Which point of the measured text box the distance lands on: 0 left/top, 1 right/bottom.
+    pub anchor_x: f32,
+    pub anchor_y: f32,
+    pub text_color: u32,
+    pub size: Size,
+    pub font_family: FontFamily,
+    pub tooltip: Option<String>,
+    /// `force_overlay`: draw on the main chart even when the script has its own pane.
+    pub force_overlay: bool,
+}
+
+/// An upright line across the whole height of its plot (MQL5 `OBJ_VLINE`). It has no price, so
+/// no scale is fitted to it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VerticalLineOutput {
+    pub id: usize,
+    /// The bar it stands on.
+    pub x: i64,
+    pub color: u32,
+    pub width: usize,
+    pub style: LineStyle,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -828,6 +883,8 @@ pub struct MarkerOutput {
     pub offset: i64,
     /// The markers `offset` pushed past the last bar.
     pub ahead: MarkerAhead,
+    /// Vertical screen-pixel shift (positive moves down): MQL5 `PLOT_ARROW_SHIFT`.
+    pub offset_px: f32,
     /// `show_last`: only the last this many bars the script ran on keep their marker.
     pub show_last: Option<usize>,
     pub display: u32,
@@ -1131,6 +1188,7 @@ mod tests {
                 .to_vec(),
             text_colors: vec![Some(20), Some(21), Some(22), Some(23)],
             offset: 1,
+            offset_px: 0.0,
             show_last: None,
             display: 0,
             force_overlay: false,

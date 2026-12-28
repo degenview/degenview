@@ -4,6 +4,7 @@
 use super::KlineSecurityDataProvider;
 use super::alert_market::{AlertMarket, MarketKey, MarketSnapshot};
 use super::security_cache::SeriesHold;
+use crate::host::mql::alert::MqlAlertRun;
 use crate::model::alert::pine::{
     ChartKey, PineAlertFrequency, PineAlertSelector, PineAlertSnapshot, PineAlertSubscription,
     ScriptFailure,
@@ -100,6 +101,7 @@ struct Status {
 struct RunKey {
     market: MarketKey,
     source: String,
+    language: crate::model::pine::script::ScriptLanguage,
     inputs: HashMap<String, StoredInput>,
     construction: Option<synthetic::Construction>,
     libraries: BTreeMap<String, String>,
@@ -115,6 +117,7 @@ impl RunKey {
             market,
             delay,
             source: row.source.clone(),
+            language: snapshot.language,
             inputs: row.inputs.clone(),
             construction: snapshot.construction,
             libraries: snapshot.libraries.clone(),
@@ -129,6 +132,7 @@ impl RunKey {
     ) -> bool {
         self.market == *market
             && self.source == row.source
+            && self.language == snapshot.language
             && self.inputs == row.inputs
             && self.construction == snapshot.construction
             && self.libraries == snapshot.libraries
@@ -160,7 +164,9 @@ struct Running {
     /// A compile error, or the runtime error of a run that panicked. A failed run stays failed,
     /// and emits nothing, until a different execution configuration, a pause or a hand-off
     /// replaces it: a run that panicked is not retried on every pass.
-    controller: Result<ExecutionController, ScriptFailure>,
+    controller: Option<Result<ExecutionController, ScriptFailure>>,
+    /// MQL5 alert runs keep their interpreter and indicators state here instead.
+    mql: Option<Result<MqlAlertRun, ScriptFailure>>,
     /// Holds requested series across a replay and detects corrections to those series.
     series: SeriesHold,
     /// The restatement and feed revision of the bars last run.
@@ -171,43 +177,68 @@ impl Running {
     fn new(key: RunKey, row: &PineAlertSubscription, snapshot: &PineAlertSnapshot) -> Self {
         let series = SeriesHold::default();
         let timeframe = key.market.timeframe;
-        let compiled = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            ExecutionController::new(
-                &key.source,
-                row.input_values(),
-                key.symbol(),
-                None,
-                Limits::default(),
-                snapshot,
-                Some(Box::new(KlineSecurityDataProvider::for_alert(
-                    series.clone(),
-                ))),
-                None,
-            )
-        }));
-        let controller = match compiled {
-            Ok(Ok(controller)) => {
-                let controller = controller.with_alert_mode().with_timeframe(timeframe);
-                Ok(if key.construction.is_some() {
-                    controller.with_bar_seconds(seconds_of(timeframe))
-                } else {
-                    controller.with_settle_delay(key.market.market.source().settle_delay_ms())
-                })
-            }
-            Ok(Err(error)) => Err(ScriptFailure::Compile(error)),
-            Err(_) => Err(crashed(row)),
-        };
+        let mut controller = None;
+        let mut mql = None;
+        if snapshot.language == crate::model::pine::script::ScriptLanguage::Mql5 {
+            let compiled = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                MqlAlertRun::new(
+                    &key.source,
+                    &key.libraries,
+                    row.input_values(),
+                    key.symbol(),
+                    timeframe,
+                )
+            }));
+            mql = Some(match compiled {
+                Ok(result) => result,
+                Err(_) => Err(crashed(row)),
+            });
+        } else {
+            let compiled = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                ExecutionController::new(
+                    &key.source,
+                    row.input_values(),
+                    key.symbol(),
+                    None,
+                    Limits::default(),
+                    snapshot,
+                    Some(Box::new(KlineSecurityDataProvider::for_alert(
+                        series.clone(),
+                    ))),
+                    None,
+                )
+            }));
+            controller = Some(match compiled {
+                Ok(Ok(controller)) => {
+                    let controller = controller.with_alert_mode().with_timeframe(timeframe);
+                    Ok(if key.construction.is_some() {
+                        controller.with_bar_seconds(seconds_of(timeframe))
+                    } else {
+                        controller.with_settle_delay(key.market.market.source().settle_delay_ms())
+                    })
+                }
+                Ok(Err(error)) => Err(ScriptFailure::Compile(error)),
+                Err(_) => Err(crashed(row)),
+            });
+        }
         Self {
             key,
             members: Vec::new(),
             controller,
+            mql,
             series,
             restated: None,
         }
     }
 
     fn failure(&self) -> Option<ScriptFailure> {
-        match &self.controller {
+        if let Some(mql) = &self.mql {
+            return match mql {
+                Err(failure) => Some(failure.clone()),
+                Ok(run) => run.failure(),
+            };
+        }
+        match self.controller.as_ref()? {
             Err(failure) => Some(failure.clone()),
             Ok(controller) => controller.error().cloned().map(ScriptFailure::Runtime),
         }
@@ -226,7 +257,11 @@ impl Running {
         })) {
             Ok(outcome) => outcome,
             Err(_) => {
-                self.controller = Err(crashed(row));
+                if self.mql.is_some() {
+                    self.mql = Some(Err(crashed(row)));
+                } else {
+                    self.controller = Some(Err(crashed(row)));
+                }
                 let data = market.map_or(PineAlertDataStatus::Loading, |market| {
                     market
                         .error
@@ -268,11 +303,8 @@ impl Running {
         if market.freshness.gap {
             return (data, Vec::new());
         }
-        let Ok(controller) = &mut self.controller else {
-            return (data, Vec::new());
-        };
         let read = Some((market.restated, market.feed));
-        let replay = self.restated != read || self.series.restated();
+        let replay = self.restated != read || (self.mql.is_none() && self.series.restated());
         self.restated = read;
         let constructed;
         let bars = if let Some(construction) = self.key.construction {
@@ -286,7 +318,17 @@ impl Running {
         } else {
             &market.bars
         };
-        let alerts = controller.update_alerts(bars, now_ms, market.freshness.as_of_ms, replay);
+        let alerts = if let Some(mql) = &mut self.mql {
+            match mql {
+                Ok(run) => run.advance(bars, now_ms, market.freshness.as_of_ms, replay),
+                Err(_) => Vec::new(),
+            }
+        } else {
+            let Some(Ok(controller)) = self.controller.as_mut() else {
+                return (data, Vec::new());
+            };
+            controller.update_alerts(bars, now_ms, market.freshness.as_of_ms, replay)
+        };
         (data, alerts)
     }
 }
@@ -336,7 +378,8 @@ impl PineSubscriptionHost {
                         .as_ref()
                         .zip(after.snapshot.as_ref())
                         .is_some_and(|(before, after)| {
-                            before.construction == after.construction
+                            before.language == after.language
+                                && before.construction == after.construction
                                 && before.libraries == after.libraries
                         })
             })
@@ -551,6 +594,8 @@ fn route(
     fired: &mut Vec<(PineAlertSubscription, AlertEvent)>,
 ) {
     let condition = matches!(snapshot.selector, PineAlertSelector::Condition(_));
+    let user_frequency =
+        condition || snapshot.language == crate::model::pine::script::ScriptLanguage::Mql5;
     let mut matched = false;
     let mut bar = None;
     for event in events
@@ -558,7 +603,7 @@ fn route(
         .filter(|event| snapshot.selector.matches(event.kind, event.signal_site))
         .filter(|event| !event.is_confirmed || event.close_time >= since)
     {
-        if condition
+        if user_frequency
             && !snapshot
                 .frequency
                 .accepts(event.is_confirmed, matched, bar == Some(event.time))
@@ -568,7 +613,7 @@ fn route(
         matched = true;
         bar = Some(event.time);
         let mut event = event.clone();
-        if condition {
+        if user_frequency {
             event.frequency = match snapshot.frequency {
                 PineAlertFrequency::All => AlertFrequency::All,
                 PineAlertFrequency::OnlyOnce | PineAlertFrequency::OncePerBar => {
@@ -576,13 +621,15 @@ fn route(
                 }
                 PineAlertFrequency::OncePerBarClose => AlertFrequency::OncePerBarClose,
             };
-            if let Some((template, context)) = snapshot.message.as_ref().zip(event.context.as_ref())
+            if condition
+                && let Some((template, context)) =
+                    snapshot.message.as_ref().zip(event.context.as_ref())
             {
                 event.message = crate::model::alert::message::render(template, context);
             }
         }
         fired.push((row.clone(), event));
-        if condition && snapshot.frequency == PineAlertFrequency::OnlyOnce {
+        if user_frequency && snapshot.frequency == PineAlertFrequency::OnlyOnce {
             break;
         }
     }

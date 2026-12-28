@@ -3,7 +3,7 @@
 //! `ChartScriptInstance`; the source is stored with the instance (as `PineAlertSubscription` does),
 //! so a restored chart needs no script store to run it.
 
-use crate::model::pine::script::SavedScript;
+use crate::model::pine::script::{SavedScript, ScriptLanguage};
 use degenview_pine::compiler::program::InputValue;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -84,6 +84,9 @@ pub struct PineInstance {
     pub script_id: Option<String>,
     /// The script's name at the time it was added.
     pub name: String,
+    /// The language the source is written in. Older saved charts and instances default to Pine.
+    #[serde(default)]
+    pub language: ScriptLanguage,
     /// Shared by every copy of the instance: undo steps and saved states must not each hold their
     /// own, however much their settings differ.
     pub source: Arc<str>,
@@ -104,7 +107,8 @@ pub struct PineInstance {
     pub pane: PaneLayout,
 }
 
-/// How a script's pane sits on its chart: folded or not, and how high. This is layout, not what is
+/// How a script's pane sits on its chart: folded or not, how high, and how far its scale is
+/// stretched. This is layout, not what is
 /// on the chart: the script runs either way, and undo of a script change leaves it as it is.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
 pub struct PaneLayout {
@@ -115,14 +119,29 @@ pub struct PaneLayout {
     /// pane has its part of the default split.
     #[serde(default, rename = "pane_share")]
     pub share: Option<f32>,
+    /// The pane's axis drag's stretch of the range its script fits, about its centre; with none
+    /// the pane has that range.
+    #[serde(default, rename = "pane_zoom", skip_serializing_if = "Option::is_none")]
+    pub zoom: Option<f64>,
 }
 
 impl PineInstance {
     pub fn new(id: u64, script_id: Option<String>, name: &str, source: &str) -> Self {
+        Self::new_with_language(id, script_id, name, source, ScriptLanguage::Pine)
+    }
+
+    pub fn new_with_language(
+        id: u64,
+        script_id: Option<String>,
+        name: &str,
+        source: &str,
+        language: ScriptLanguage,
+    ) -> Self {
         Self {
             id,
             script_id,
             name: name.to_owned(),
+            language,
             source: source.into(),
             inputs: HashMap::new(),
             visible: true,
@@ -200,6 +219,7 @@ mod tests {
             serde_json::from_str(r#"{"id":1,"name":"x","source":"plot(close)"}"#).unwrap();
         assert!(minimal.visible && minimal.inputs.is_empty() && minimal.script_id.is_none());
         assert!(minimal.style_overrides.is_empty());
+        assert_eq!(minimal.language, ScriptLanguage::Pine);
 
         instance
             .style_overrides
@@ -237,7 +257,8 @@ mod tests {
             stored.pane,
             PaneLayout {
                 collapsed: true,
-                share: None
+                share: None,
+                zoom: None,
             }
         );
         let minimal: PineInstance =

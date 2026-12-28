@@ -1689,6 +1689,32 @@ impl Drawing {
         }
     }
 
+    /// The times and prices its points name, which a selected drawing marks on the axes. A
+    /// coordinate its shape does not use is left out, and so is a freehand stroke, which has
+    /// no points anyone placed.
+    pub fn axis_values(&self) -> (Vec<i64>, Vec<f64>) {
+        let anchors = self.anchors();
+        let times = || anchors.iter().map(|anchor| anchor.time_ms);
+        let prices = || anchors.iter().map(|anchor| anchor.price);
+        match self.geometry() {
+            _ if matches!(self, Self::Brush { .. }) => (Vec::new(), Vec::new()),
+            Some(Geometry::Highlighter { .. }) => (Vec::new(), Vec::new()),
+            Some(Geometry::HorizontalLine { .. }) => (Vec::new(), prices().collect()),
+            Some(Geometry::VerticalLine { .. }) => (times().collect(), Vec::new()),
+            // The level edge's handle stands mid-way along the sloped one.
+            Some(Geometry::FlatChannel { .. }) => (times().take(2).collect(), prices().collect()),
+            // The third point only says how wide the box is, and no corner stands on it.
+            Some(Geometry::RotatedRectangle { .. }) => {
+                (times().take(2).collect(), prices().take(2).collect())
+            }
+            // The plate's height is where it was put to be read.
+            Some(Geometry::Signpost { .. }) => {
+                (times().take(1).collect(), prices().take(1).collect())
+            }
+            _ => (times().collect(), prices().collect()),
+        }
+    }
+
     /// Mutable access to every anchor in placement order, to move or edit them.
     pub fn anchors_mut(&mut self) -> Vec<&mut Anchor> {
         match self {

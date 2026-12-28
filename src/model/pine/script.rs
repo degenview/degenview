@@ -11,6 +11,34 @@ use serde::{Deserialize, Serialize};
 /// attribute (and `index.json`), so it survives renames and moves.
 pub type ScriptId = String;
 
+/// The language a script is written in. Current scripts default to Pine for backward-compatible
+/// metadata and sync records.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ScriptLanguage {
+    #[default]
+    Pine,
+    #[serde(rename = "mql5")]
+    Mql5,
+}
+
+impl ScriptLanguage {
+    pub fn extension(self) -> &'static str {
+        match self {
+            Self::Pine => "pine",
+            Self::Mql5 => "mq5",
+        }
+    }
+
+    /// The file extension for a script of `script_type`: MQL5 libraries are `.mqh` includes.
+    pub fn extension_for(self, script_type: ScriptType) -> &'static str {
+        match (self, script_type) {
+            (Self::Mql5, ScriptType::Library) => "mqh",
+            _ => self.extension(),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ScriptType {
@@ -81,6 +109,7 @@ pub struct LocalScript {
     pub id: ScriptId,
     pub name: String,
     pub script_type: ScriptType,
+    pub language: ScriptLanguage,
     pub source: String,
     pub latest_revision_id: Option<String>,
     pub created_at_ms: i64,

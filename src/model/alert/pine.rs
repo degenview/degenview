@@ -6,6 +6,7 @@
 use crate::i18n::tr;
 use crate::model::chart::synthetic::Construction;
 use crate::model::pine::instance::StoredInput;
+use crate::model::pine::script::ScriptLanguage;
 pub use degenview_alert_core::{PineAlertFrequency, PineAlertSelector};
 use degenview_market_core::InstrumentId;
 use degenview_pine::Diagnostic;
@@ -71,6 +72,8 @@ fn symbol_key_now<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct PineAlertSnapshot {
+    #[serde(default)]
+    pub language: ScriptLanguage,
     pub selector: PineAlertSelector,
     /// The condition's title as declared in the frozen script, for display.
     pub condition_title: Option<String>,
@@ -92,6 +95,7 @@ pub struct PineAlertSnapshot {
 impl Default for PineAlertSnapshot {
     fn default() -> Self {
         Self {
+            language: ScriptLanguage::Pine,
             selector: PineAlertSelector::default(),
             condition_title: None,
             frequency: PineAlertFrequency::default(),
@@ -182,18 +186,35 @@ impl PineAlertSubscription {
     pub fn execution_identity(&self) -> Option<String> {
         let snapshot = self.snapshot.as_ref()?;
         let inputs = self.inputs.iter().collect::<BTreeMap<_, _>>();
+        if snapshot.language == ScriptLanguage::Pine {
+            // Keep existing Pine execution hashes stable so durable bar claims survive upgrades.
+            return Some(
+                serde_json::to_string(&(
+                    &self.source_hash,
+                    &self.symbol_key,
+                    &self.timeframe,
+                    inputs,
+                    snapshot.selector,
+                    snapshot.frequency,
+                    snapshot.construction,
+                    &snapshot.libraries,
+                ))
+                .expect("serializable Pine configuration"),
+            );
+        }
         Some(
             serde_json::to_string(&(
                 &self.source_hash,
                 &self.symbol_key,
                 &self.timeframe,
                 inputs,
+                snapshot.language,
                 snapshot.selector,
                 snapshot.frequency,
                 snapshot.construction,
                 &snapshot.libraries,
             ))
-            .expect("serializable Pine configuration"),
+            .expect("serializable MQL5 configuration"),
         )
     }
 
@@ -269,6 +290,7 @@ mod tests {
         let mut alert = subscription();
         let chart = alert.chart().unwrap();
         alert.snapshot = Some(PineAlertSnapshot {
+            language: ScriptLanguage::Pine,
             selector: PineAlertSelector::Condition(42),
             condition_title: Some("Signal name".into()),
             frequency: PineAlertFrequency::OnlyOnce,
@@ -285,6 +307,35 @@ mod tests {
         let restored: PineAlertSubscription = serde_json::from_str(&saved).unwrap();
         assert_eq!(restored, alert);
         assert_eq!(restored.chart(), Some(chart));
+    }
+
+    #[test]
+    fn pine_execution_identity_keeps_its_pre_language_shape() {
+        let mut alert = subscription();
+        let snapshot = PineAlertSnapshot {
+            selector: PineAlertSelector::Condition(42),
+            frequency: PineAlertFrequency::OnlyOnce,
+            construction: Some(Construction::HeikinAshi),
+            libraries: BTreeMap::from([("test/Mine".into(), "library".into())]),
+            ..PineAlertSnapshot::default()
+        };
+        alert.snapshot = Some(snapshot.clone());
+        let inputs = alert.inputs.iter().collect::<BTreeMap<_, _>>();
+        let expected = serde_json::to_string(&(
+            &alert.source_hash,
+            &alert.symbol_key,
+            &alert.timeframe,
+            inputs,
+            snapshot.selector,
+            snapshot.frequency,
+            snapshot.construction,
+            &snapshot.libraries,
+        ))
+        .unwrap();
+        assert_eq!(alert.execution_identity(), Some(expected));
+        let mut mql = alert.clone();
+        mql.snapshot.as_mut().unwrap().language = ScriptLanguage::Mql5;
+        assert_ne!(mql.execution_identity(), alert.execution_identity());
     }
 
     #[test]

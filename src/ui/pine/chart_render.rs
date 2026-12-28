@@ -20,15 +20,15 @@ use crate::ui::chart::series::{
 use crate::ui::pine::geometry::{
     self as geometry, LabelGlyph, LabelShape, arrowhead, arrowheads, band_triangles,
     block_font_size, box_text_placement, candle_index_for_bar, dash_pattern, extended_box,
-    extended_line, faded, is_visible, label_font_size, label_layout, polyline_points, rgba,
-    series_index,
+    extended_line, faded, is_visible, label_font_size, label_layout, plot_dashes, polyline_points,
+    rgba, series_index,
 };
 use degenview_market_core::Kline;
 use degenview_pine::compiler::program::VisualOutput;
 use degenview_pine::outputs::{
     DISPLAY_PANE, FillAnchors, FillGradient, FillOutput, FontFamily, LabelOutput, LabelStyle,
-    LineExtend, LineOutput, MarkerLocation, MarkerOutput, MarkerShape, PlotOutput, PlotStyle, Size,
-    TableOutput, TextAlign, YLocation,
+    LineExtend, LineOutput, MarkerLocation, MarkerOutput, MarkerShape, PlotOutput, PlotStyle,
+    ScreenCorner, ScreenLabelOutput, Size, TableOutput, TextAlign, YLocation,
 };
 use degenview_pine::strategy::StrategyReport;
 use eframe::egui::{
@@ -44,6 +44,8 @@ pub const LOSS_COLOR: u32 = 0xef53_50ff;
 const AREA_OPACITY: f32 = 0.3;
 /// The corner radius of a `label.new` bubble.
 const LABEL_RADIUS: f32 = 3.0;
+/// Top space kept clear of the chart header and script legend for MQL screen-anchored labels.
+const SCREEN_LABEL_HEADER: f32 = 44.0;
 const CROSS_HALF_SIZE: f32 = 3.0;
 /// How far from its bar a `plotarrow()` tip stands.
 const MARKER_OFFSET: f32 = 8.0;
@@ -248,6 +250,14 @@ fn measure(painter: &Painter, text: &str, font: FontId) -> Vec2 {
         .size()
 }
 
+/// MQL5 font sizes are pixels here; named Pine sizes keep their own scale.
+fn screen_label_font(label: &ScreenLabelOutput) -> f32 {
+    match label.size {
+        Size::Points(points) => f32::from(points),
+        other => label_font_size(other),
+    }
+}
+
 impl PineLayer<'_> {
     // MARK: Coordinates
 
@@ -391,6 +401,7 @@ impl PineLayer<'_> {
         self.draw_markers(painter);
         self.draw_arrows(painter);
         self.draw_labels(painter);
+        self.draw_screen_labels(painter);
     }
 
     /// What of the script's visuals a pointer can take hold of: its plots, lines and marks.
@@ -407,6 +418,7 @@ impl PineLayer<'_> {
         self.draw_markers(&painter);
         self.draw_arrows(&painter);
         self.draw_labels(&painter);
+        self.draw_screen_labels(&painter);
     }
 
     // MARK: Background
@@ -475,6 +487,28 @@ impl PineLayer<'_> {
         color: &dyn Fn(usize) -> u32,
     ) {
         let count = self.slots(output.ahead.values.len());
+        let width = output.line_width as f32;
+        let dashes = plot_dashes(output.line_style, width);
+        let stepped = matches!(
+            output.style,
+            PlotStyle::Stepline | PlotStyle::SteplineDiamond
+        );
+        // Where along its dashes the next path starts: they run on over a change of colour, and
+        // TradingView counts them back from the line's end, which closes a whole dash. So they stay
+        // on the bars while the chart is panned.
+        let mut travelled = dashes.map_or(0.0, |(dash, _)| {
+            let length: f32 = (1..count)
+                .filter_map(|i| Some((point(i - 1)?, point(i)?)))
+                .map(|(from, to)| {
+                    if stepped {
+                        (to.x - from.x).abs() + (to.y - from.y).abs()
+                    } else {
+                        from.distance(to)
+                    }
+                })
+                .sum();
+            dash - length
+        });
         let mut i = 0;
         while i < count {
             let Some(start) = point(i) else {
@@ -496,10 +530,6 @@ impl PineLayer<'_> {
             };
             let mut j = i;
             let mut previous = start;
-            let stepped = matches!(
-                output.style,
-                PlotStyle::Stepline | PlotStyle::SteplineDiamond
-            );
             while j + 1 < count
                 && let Some(next) = point(j + 1)
                 && color(j + 1) == run_color
@@ -515,12 +545,18 @@ impl PineLayer<'_> {
                 j += 1;
             }
             if is_visible(run_color) {
-                stroke_path(
-                    painter,
-                    &path,
-                    Stroke::new(output.line_width as f32, rgba(run_color)),
-                    &[],
-                );
+                let stroke = Stroke::new(width, rgba(run_color));
+                match dashes {
+                    Some((dash, gap)) if path.len() > 1 => painter.extend(canvas::dashed_from(
+                        &path,
+                        painter.clip_rect(),
+                        stroke,
+                        dash,
+                        gap,
+                        travelled,
+                    )),
+                    _ => stroke_path(painter, &path, stroke, &[]),
+                }
                 if output.style == PlotStyle::SteplineDiamond {
                     let radius = (output.line_width as f32 * 2.0).max(DIAMOND_RADIUS);
                     for centre in changes {
@@ -528,6 +564,10 @@ impl PineLayer<'_> {
                     }
                 }
             }
+            travelled += path
+                .windows(2)
+                .map(|pair| pair[0].distance(pair[1]))
+                .sum::<f32>();
             i = if j == i { i + 1 } else { j };
         }
     }
@@ -543,6 +583,8 @@ impl PineLayer<'_> {
         let base = self.y(output.hist_base);
         if output.style == PlotStyle::Area {
             self.draw_area(painter, output, point, color, base);
+            // TradingView outlines an area with a line, in the plot's `linestyle`.
+            self.draw_line_plot(painter, output, point, color);
             return;
         }
         let ppp = painter.ctx().pixels_per_point();
@@ -1063,6 +1105,18 @@ impl PineLayer<'_> {
     }
 
     pub fn draw_lines(&self, painter: &Painter) {
+        for line in &self.pine.vertical_lines {
+            let x = self.x_bar(line.x);
+            stroke_path(
+                painter,
+                &[
+                    Pos2::new(x, self.plot.top()),
+                    Pos2::new(x, self.plot.bottom()),
+                ],
+                Stroke::new(line.width.max(1) as f32, rgba(line.color)),
+                dash_pattern(line.style),
+            );
+        }
         for line in self.pine.lines.iter().filter(|l| l.is_complete()) {
             let (start, end) = self.line_ends(line, LineExtend::None, self.plot);
             let width = line.width.max(1) as f32;
@@ -1170,6 +1224,84 @@ impl PineLayer<'_> {
         }
     }
 
+    /// Screen-anchored text labels (`OBJ_LABEL`): pixel distances from a chart plot corner.
+    pub fn draw_screen_labels(&self, painter: &Painter) {
+        for label in &self.pine.screen_labels {
+            if label.text.is_empty() || !is_visible(label.text_color) {
+                continue;
+            }
+            let rect = self.screen_label_rect(painter, label);
+            let font = font_id(screen_label_font(label), label.font_family);
+            aligned_text_at(
+                painter,
+                &label.text,
+                font,
+                rgba(label.text_color),
+                rect.min,
+                Align2::LEFT_TOP,
+                Align::Min,
+            );
+        }
+    }
+
+    /// Top-anchored labels that would sit under the chart header are moved down as a group so
+    /// their rows keep their spacing and the script legend stays readable.
+    fn screen_label_shift(&self, painter: &Painter) -> f32 {
+        let top = self
+            .pine
+            .screen_labels
+            .iter()
+            .filter(|label| {
+                matches!(
+                    label.corner,
+                    ScreenCorner::LeftUpper | ScreenCorner::RightUpper
+                )
+            })
+            .map(|label| self.screen_label_rect_raw(painter, label).min.y)
+            .fold(f32::INFINITY, f32::min);
+        if top.is_finite() && top < SCREEN_LABEL_HEADER {
+            SCREEN_LABEL_HEADER - top
+        } else {
+            0.0
+        }
+    }
+
+    fn screen_label_rect(&self, painter: &Painter, label: &ScreenLabelOutput) -> Rect {
+        let rect = self.screen_label_rect_raw(painter, label);
+        if matches!(
+            label.corner,
+            ScreenCorner::LeftUpper | ScreenCorner::RightUpper
+        ) {
+            rect.translate(Vec2::new(0.0, self.screen_label_shift(painter)))
+        } else {
+            rect
+        }
+    }
+
+    fn screen_label_rect_raw(&self, painter: &Painter, label: &ScreenLabelOutput) -> Rect {
+        let font = font_id(screen_label_font(label), label.font_family);
+        let measured = measure(painter, &label.text, font);
+        let point = match label.corner {
+            ScreenCorner::LeftUpper => {
+                Pos2::new(self.plot.left() + label.x, self.plot.top() + label.y)
+            }
+            ScreenCorner::LeftLower => {
+                Pos2::new(self.plot.left() + label.x, self.plot.bottom() - label.y)
+            }
+            ScreenCorner::RightLower => {
+                Pos2::new(self.plot.right() - label.x, self.plot.bottom() - label.y)
+            }
+            ScreenCorner::RightUpper => {
+                Pos2::new(self.plot.right() - label.x, self.plot.top() + label.y)
+            }
+        };
+        let origin = Pos2::new(
+            point.x - label.anchor_x * measured.x,
+            point.y - label.anchor_y * measured.y,
+        );
+        Rect::from_min_size(origin, measured)
+    }
+
     /// Where a label sits: its bubble, pointer and glyph, from its anchor and measured text. None
     /// when the bar is not on screen.
     fn label_geometry(
@@ -1246,7 +1378,7 @@ impl PineLayer<'_> {
                 // From the marker's point to the centre of the text's first line.
                 let past = stand.text - stand.shape;
                 let price = self.slot_opt(&marker.prices, &ahead.prices, i);
-                let y = self.marker_y(marker.location, price, i, stand.shape);
+                let y = self.marker_y(marker.location, price, i, stand.shape) + marker.offset_px;
                 let color = rgba(
                     self.slot_opt(&marker.colors, &ahead.colors, i)
                         .unwrap_or(marker.color),
@@ -1470,6 +1602,11 @@ impl PineLayer<'_> {
             .any(|l| l.tooltip.as_deref().is_some_and(|t| !t.is_empty()))
             || self
                 .pine
+                .screen_labels
+                .iter()
+                .any(|l| l.tooltip.as_deref().is_some_and(|t| !t.is_empty()))
+            || self
+                .pine
                 .tables
                 .iter()
                 .any(|t| t.cells.iter().any(|c| c.tooltip.is_some()))
@@ -1507,6 +1644,18 @@ impl PineLayer<'_> {
                 }
             }
             let rect = shown.intersect(self.plot);
+            if rect.is_positive() {
+                targets.push(HoverTarget {
+                    rect,
+                    text: text.to_owned(),
+                });
+            }
+        }
+        for label in &self.pine.screen_labels {
+            let Some(text) = label.tooltip.as_deref().filter(|t| !t.is_empty()) else {
+                continue;
+            };
+            let rect = self.screen_label_rect(painter, label).intersect(self.plot);
             if rect.is_positive() {
                 targets.push(HoverTarget {
                     rect,
@@ -1901,8 +2050,8 @@ mod tests {
     use super::*;
     use degenview_pine::outputs::{
         BoxOutput, ColorOutput, FillOutput, HorizontalLine, LabelOutput, LabelStyle, LineExtend,
-        LineOutput, LineStyle, LinefillOutput, MarkerKind, MarkerOutput, Size, TableCell,
-        TablePosition, TextAlign, YLocation,
+        LineOutput, LineStyle, LinefillOutput, MarkerKind, MarkerOutput, PlotLineStyle, Size,
+        TableCell, TablePosition, TextAlign, YLocation,
     };
 
     fn candles(count: usize) -> Vec<Kline> {
@@ -1928,13 +2077,14 @@ mod tests {
             color: 0xFF00_00FF,
             line_width: 2,
             style,
+            line_style: PlotLineStyle::default(),
             colors: Vec::new(),
             display: DISPLAY_PANE,
             hist_base: 100.0,
             offset: 0,
+            show_last: None,
             force_overlay: false,
             editable: true,
-            show_last: None,
             drawn_from: 0,
         }
     }
@@ -2067,6 +2217,76 @@ mod tests {
             0,
             "display.none is not drawn"
         );
+    }
+
+    #[test]
+    fn dashes_run_on_over_a_change_of_colour() {
+        let candles = candles(40);
+        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
+        let dashes = |colors: Vec<Option<u32>>| {
+            let mut output = empty();
+            let mut plot = plot_output(vec![Some(110.0); 40], PlotStyle::Line);
+            plot.line_style = PlotLineStyle::Dashed;
+            plot.colors = colors;
+            output.plots.push(plot);
+            let layer = layer(&output, &candles, &x, &y);
+            // What is inked, as distances along the level line, with touching pieces joined: a
+            // dash that changes colour is two shapes.
+            let mut spans: Vec<(f32, f32)> = Vec::new();
+            for shape in shapes_of(|painter| layer.draw_plots(painter)) {
+                let Shape::Path(path) = shape else { continue };
+                let (from, to) = (path.points[0].x, path.points[path.points.len() - 1].x);
+                match spans.last_mut() {
+                    Some(last) if from <= last.1 + 0.01 => last.1 = last.1.max(to),
+                    _ => spans.push((from, to)),
+                }
+            }
+            spans
+                .iter()
+                .map(|(from, to)| (from.round(), to.round()))
+                .collect::<Vec<_>>()
+        };
+        let one = dashes(vec![Some(0xFF00_00FF); 40]);
+        let alternating = (0..40)
+            .map(|bar| {
+                Some(if bar % 2 == 0 {
+                    0xFF00_00FF
+                } else {
+                    0x00FF_00FF
+                })
+            })
+            .collect();
+        assert!(one.len() > 5, "{one:?}");
+        assert_eq!(dashes(alternating), one);
+    }
+
+    #[test]
+    fn dashes_end_whole_at_the_newest_bar() {
+        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
+        for (bars, style) in [
+            (37, PlotStyle::Line),
+            (40, PlotStyle::Line),
+            (41, PlotStyle::Stepline),
+        ] {
+            let candles = candles(bars);
+            let mut output = empty();
+            let mut plot = plot_output(vec![Some(110.0); bars], style);
+            plot.line_style = PlotLineStyle::Dashed;
+            plot.line_width = 2;
+            output.plots.push(plot);
+            let layer = layer(&output, &candles, &x, &y);
+            let last = shapes_of(|painter| layer.draw_plots(painter))
+                .into_iter()
+                .filter_map(|shape| match shape {
+                    Shape::Path(path) => Some(path.points),
+                    _ => None,
+                })
+                .next_back()
+                .expect("a dash");
+            let (from, to) = (last[0].x, last[last.len() - 1].x);
+            assert!((to - x_of(bars as i64 - 1)).abs() < 0.01, "{bars}: {to}");
+            assert!((to - from - 10.0).abs() < 0.01, "{bars}: {from}..{to}");
+        }
     }
 
     #[test]
@@ -2577,6 +2797,7 @@ mod tests {
             texts: Vec::new(),
             text_colors: Vec::new(),
             offset: 0,
+            offset_px: 0.0,
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
@@ -2691,6 +2912,7 @@ mod tests {
             texts: Vec::new(),
             text_colors: Vec::new(),
             offset: 0,
+            offset_px: 0.0,
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
@@ -2802,6 +3024,7 @@ mod tests {
             texts: vec![Some(word.to_owned()), None, None],
             text_colors: vec![Some(0x00FF_00FF); 3],
             offset: 0,
+            offset_px: 0.0,
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
@@ -2906,6 +3129,7 @@ mod tests {
                 texts: Vec::new(),
                 text_colors: Vec::new(),
                 offset: 0,
+                offset_px: 0.0,
                 show_last: None,
                 display: DISPLAY_PANE,
                 force_overlay: false,
@@ -3116,6 +3340,7 @@ mod tests {
             texts: Vec::new(),
             text_colors: Vec::new(),
             offset: 0,
+            offset_px: 0.0,
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
@@ -3777,6 +4002,8 @@ mod tests {
             }],
             equity: Vec::new(),
             open_profit: 0.0,
+            sharpe_ratio: None,
+            buy_and_hold_return: None,
             chart: crate::model::ChartKind::Standard,
         });
         let layer = layer(&output, &candles, &x, &y);
@@ -3842,6 +4069,7 @@ mod tests {
             texts: Vec::new(),
             text_colors: Vec::new(),
             offset: 0,
+            offset_px: 0.0,
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
@@ -3863,6 +4091,8 @@ mod tests {
             open_trades: Vec::new(),
             equity: Vec::new(),
             open_profit: 0.0,
+            sharpe_ratio: None,
+            buy_and_hold_return: None,
             chart: crate::model::ChartKind::Standard,
         });
         let mut layer = layer(&output, &candles, &x, &own);
@@ -4239,6 +4469,69 @@ mod tests {
             body.max.y < anchor.y - 1.0,
             "the body ends above the pointer: {body:?}"
         );
+    }
+    #[test]
+    fn screen_labels_place_text_in_pixels_from_the_plot_corners() {
+        let mut output = empty();
+        output.screen_labels = vec![
+            ScreenLabelOutput {
+                id: 0,
+                text: "top left".into(),
+                corner: ScreenCorner::LeftUpper,
+                x: 10.0,
+                y: 20.0,
+                anchor_x: 0.0,
+                anchor_y: 0.0,
+                text_color: 0xFFFF_FFFF,
+                size: Size::Normal,
+                font_family: FontFamily::Default,
+                tooltip: Some("tip".into()),
+                force_overlay: true,
+            },
+            ScreenLabelOutput {
+                id: 1,
+                text: "bottom right".into(),
+                corner: ScreenCorner::RightLower,
+                x: 12.0,
+                y: 14.0,
+                anchor_x: 1.0,
+                anchor_y: 1.0,
+                text_color: 0xFFFF_FFFF,
+                size: Size::Normal,
+                font_family: FontFamily::Default,
+                tooltip: None,
+                force_overlay: true,
+            },
+        ];
+        let candles = candles(5);
+        let ctx = egui::Context::default();
+        let mut frame = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let (x, y) = (|i| i as f32 * 20.0 + 10.0, |p| (200.0 - p) as f32);
+            let layer = layer(&output, &candles, &x, &y);
+            let first = layer.screen_label_rect(ui.painter(), &output.screen_labels[0]);
+            let second = layer.screen_label_rect(ui.painter(), &output.screen_labels[1]);
+            assert!((first.min.x - 10.0).abs() < 0.01, "{first:?}");
+            assert!(
+                (first.min.y - SCREEN_LABEL_HEADER).abs() < 0.01,
+                "{first:?}"
+            );
+            assert!((second.max.x - 188.0).abs() < 0.01, "{second:?}");
+            assert!((second.max.y - 86.0).abs() < 0.01, "{second:?}");
+            layer.draw_screen_labels(ui.painter());
+        });
+        frame.textures_delta.clear();
+        assert!(!frame.shapes.is_empty(), "screen labels draw text");
+        let targets = {
+            let mut target_count = 0;
+            let mut frame = ctx.run_ui(egui::RawInput::default(), |ui| {
+                let (x, y) = (|i| i as f32 * 20.0 + 10.0, |p| (200.0 - p) as f32);
+                let layer = layer(&output, &candles, &x, &y);
+                target_count = layer.label_targets(ui.painter()).len();
+            });
+            frame.textures_delta.clear();
+            target_count
+        };
+        assert_eq!(targets, 1);
     }
 
     #[test]

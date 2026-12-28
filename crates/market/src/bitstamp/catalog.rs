@@ -4,6 +4,7 @@ use super::wire::LIST_STATUSES;
 use super::{BASE_URL, Bitstamp};
 use crate::catalog::search::{self, ListedMarket};
 use crate::error::ProviderError;
+use crate::venue::price_steps::PriceSteps;
 use crate::venue::search::{Found, SymbolSearch};
 use degenview_market_core::DataSource;
 use serde::{Deserialize, Serialize};
@@ -11,10 +12,13 @@ use serde_json::Value;
 
 impl SymbolSearch for Bitstamp {
     fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
-        search::find(query, || {
-            self.catalog
-                .get(|| parse_pairs(&self.get(&format!("{BASE_URL}/markets/"), LIST_STATUSES)?))
-        })
+        search::find(query, || self.catalog.get(|| self.download_pairs()))
+    }
+}
+
+impl Bitstamp {
+    fn download_pairs(&self) -> Result<Vec<Pair>, ProviderError> {
+        parse_pairs(&self.get(&format!("{BASE_URL}/markets/"), LIST_STATUSES)?)
     }
 }
 
@@ -28,6 +32,9 @@ pub(super) struct Pair {
     base_name: Option<String>,
     #[serde(default)]
     quote_name: Option<String>,
+    /// The smallest step its price moves in, as written.
+    #[serde(default)]
+    tick: Option<String>,
 }
 
 impl ListedMarket for Pair {
@@ -35,6 +42,10 @@ impl ListedMarket for Pair {
 
     fn id(&self) -> &str {
         &self.id
+    }
+
+    fn price_step(&self) -> Option<&str> {
+        self.tick.as_deref()
     }
 
     fn sides(&self) -> Option<(&str, &str)> {
@@ -67,9 +78,16 @@ fn parse_pairs(body: &str) -> Result<Vec<Pair>, ProviderError> {
                 quote: field("counter_currency")?.to_owned(),
                 base_name: names.map(|(base, _)| base.to_owned()),
                 quote_name: names.map(|(_, quote)| quote.to_owned()),
+                tick: search::step_of_places(row, "counter_decimals"),
             })
         })
         .collect())
+}
+
+impl PriceSteps for Bitstamp {
+    fn price_step(&self, symbol: &str) -> Result<Option<f64>, ProviderError> {
+        search::price_step(&self.catalog, symbol, || self.download_pairs())
+    }
 }
 
 #[cfg(test)]

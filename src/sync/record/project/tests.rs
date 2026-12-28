@@ -228,6 +228,8 @@ fn a_script_projects_with_a_content_hash() {
         name: "My Strategy".into(),
         source: "//@version=6\n".into(),
         is_favorite: false,
+        language: crate::model::pine::script::ScriptLanguage::Pine,
+        script_type: crate::model::pine::script::ScriptType::Indicator,
     };
     let a = project_script(&script);
     assert_eq!(a.kind, EntityKind::Script);
@@ -366,4 +368,37 @@ fn snapshot_prefs_carry_the_studios_look_like_the_scale_and_never_before_one_was
         serde_json::from_slice(&project_setting("snapshot.prefs", &legacy).unwrap().payload)
             .unwrap();
     assert!(body.get("studio").is_none());
+}
+
+#[test]
+fn an_mql5_script_projects_its_language_without_changing_pine_hashes() {
+    let pine = ScriptSnapshot {
+        id: "0123456789abcdef0123456789abcdef".into(),
+        name: "P".into(),
+        source: "// MQL\n".into(),
+        is_favorite: false,
+        language: crate::model::pine::script::ScriptLanguage::Pine,
+        script_type: crate::model::pine::script::ScriptType::Indicator,
+    };
+    let mut mql = pine.clone();
+    mql.language = crate::model::pine::script::ScriptLanguage::Mql5;
+    let pine_body: Value = serde_json::from_slice(&project_script(&pine).payload).unwrap();
+    assert!(pine_body.get("language").is_none());
+    let mql_body: Value = serde_json::from_slice(&project_script(&mql).payload).unwrap();
+    assert_eq!(mql_body["language"], "mql5");
+    assert!(mql_body.get("type").is_none());
+    assert_ne!(project_script(&pine).hash, project_script(&mql).hash);
+    mql.script_type = crate::model::pine::script::ScriptType::Library;
+    let library_body: Value = serde_json::from_slice(&project_script(&mql).payload).unwrap();
+    assert_eq!(library_body["type"], "library");
+    // Pine libraries keep their old shape so existing hashes stay unchanged.
+    let mut pine_library = pine.clone();
+    pine_library.script_type = crate::model::pine::script::ScriptType::Library;
+    let pine_library_body: Value =
+        serde_json::from_slice(&project_script(&pine_library).payload).unwrap();
+    assert!(pine_library_body.get("type").is_none());
+    assert_eq!(
+        project_script(&pine_library).hash,
+        project_script(&pine).hash
+    );
 }

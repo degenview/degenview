@@ -66,9 +66,12 @@ condition about the gap or the previous day leaves out a day that has no previou
 - **A US stock** (source Alpaca): the regular session in New York. An hourly bar belongs to a day
   when it overlaps 09:30–16:00 (13:00 on a half day) on a weekday
   (`pine::time::trading_session::MarketSessions`, with `pine::time::timezone` for daylight saving).
-  A daily bar is its UTC date, which is the date of its 04:00/05:00 UTC stamp.
+  A daily bar is dated on its market's clock (`Grid::trading_day`), for every market: the UTC date of its 04:00/05:00 UTC stamp here.
 - **A Toronto listing** (Yahoo Finance, `MarketHours::TorontoStock`): the regular session as for a
   US stock, on Toronto's half days.
+- **An Indian share or index** (Yahoo Finance, `MarketHours::IndianDays`): the UTC date, which holds
+  the whole 09:15 to 15:30 Mumbai session. A daily bar opens at Mumbai's midnight, 18:30 UTC the day
+  before, and is dated on India's clock.
 - **A Saudi share** (Yahoo Finance, `MarketHours::SaudiDays`): the UTC date, which holds the
   exchange's whole session (10:00–15:00 in Riyadh, 07:00–12:00 UTC). Its week is Sunday to Thursday,
   so the weekday toggles of a Friday or Saturday never match a day.

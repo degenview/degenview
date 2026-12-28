@@ -5,7 +5,7 @@
 use crate::mcp::chart::drawings::McpDash;
 use crate::model::chart::kind::Rgba;
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// A colour argument: `#RRGGBB` (opaque) or `#RRGGBBAA`, the `#` optional. Returns the RGBA bytes
 /// and whether an alpha was given (a drawing's fill without one gets the app's default).
@@ -312,12 +312,40 @@ pub struct PineCompileSummary {
     pub compiled_at: String,
 }
 
+/// The language a script is written in, as MCP tools name it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ScriptLanguageKind {
+    Pine,
+    Mql5,
+}
+
+impl From<crate::model::pine::script::ScriptLanguage> for ScriptLanguageKind {
+    fn from(language: crate::model::pine::script::ScriptLanguage) -> Self {
+        match language {
+            crate::model::pine::script::ScriptLanguage::Pine => Self::Pine,
+            crate::model::pine::script::ScriptLanguage::Mql5 => Self::Mql5,
+        }
+    }
+}
+
+impl ScriptLanguageKind {
+    pub fn model(self) -> crate::model::pine::script::ScriptLanguage {
+        match self {
+            Self::Pine => crate::model::pine::script::ScriptLanguage::Pine,
+            Self::Mql5 => crate::model::pine::script::ScriptLanguage::Mql5,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct PineScriptInfo {
     pub script_id: String,
     pub name: String,
     /// `indicator`, `strategy` or `library`.
     pub script_type: ScriptKind,
+    /// `pine` or `mql5`.
+    pub language: ScriptLanguageKind,
     /// Whether unsaved text differing from the saved source is kept for it.
     pub has_draft: bool,
     pub is_favorite: bool,
@@ -338,6 +366,7 @@ pub struct PineScriptSource {
     pub script_id: String,
     pub name: String,
     pub script_type: ScriptKind,
+    pub language: ScriptLanguageKind,
     /// Which text this is: `saved` or `draft`. Never one standing in for the other.
     pub version: SourceVersion,
     pub source: String,
@@ -374,6 +403,7 @@ pub struct PineCompileResult {
     /// `saved`, `draft`, or `inline` for source passed in directly.
     pub version: SourceVersion,
     pub source_hash: String,
+    pub language: ScriptLanguageKind,
     /// What the script declares itself to be: `indicator`, `strategy` or `library`.
     pub script_type: Option<ScriptKind>,
     pub pine_version: Option<i64>,
@@ -425,6 +455,7 @@ pub struct AppliedPineInfo {
     /// The Pine Studio script it was applied from, when it came from one.
     pub script_id: Option<String>,
     pub script_name: String,
+    pub language: ScriptLanguageKind,
     pub visible: bool,
     /// SHA-256 of the source this instance runs (its own copy, taken when it was applied).
     pub source_hash: String,
@@ -544,6 +575,11 @@ pub struct PineReportMetrics {
     pub max_drawdown_fraction: Option<f64>,
     pub open_profit: Option<f64>,
     pub open_trades: usize,
+    /// Returns above the script's risk-free rate over their deviation, not annualised: monthly,
+    /// or daily for a run under three months.
+    pub sharpe_ratio: Option<f64>,
+    /// What holding the market from the first trade's entry would have returned (0.1 = 10%).
+    pub buy_and_hold_return: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]

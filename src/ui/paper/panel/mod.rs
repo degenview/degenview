@@ -210,7 +210,7 @@ impl PaperPanel {
                 chip: &parts.chip,
                 tabs: &parts.tabs,
                 overlay: Some(self.show_trading_on_charts),
-                can_order: account.is_some(),
+                new_order: Some(account.is_some()),
                 more: &parts.more,
                 settings_tip: tr!("Paper trading settings"),
             },
