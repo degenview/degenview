@@ -67,7 +67,7 @@ pub(super) fn scripts_page(
         card::section_title(
             ui,
             tr!("Scripts"),
-            Some(tr!("Pine scripts running on this chart.")),
+            Some(tr!("Scripts running on this chart.")),
         );
         empty_state(ui, &mut action);
         return action;
@@ -268,10 +268,11 @@ pub(super) fn action_for(
             ChartSettingsAction::Script(ScriptCommand::order(id, order))
         }
         RowEvent::Configure(id, anchor) => ChartSettingsAction::ConfigureScript(id, anchor),
-        RowEvent::Enable(script) => ChartSettingsAction::AddScript(NewScript::new(
+        RowEvent::Enable(script) => ChartSettingsAction::AddScript(NewScript::new_in(
             Some(script.id.clone()),
             &script.name,
             &script.source,
+            script.language,
         )),
         RowEvent::Duplicate(id) => ChartSettingsAction::AddScript(NewScript::another(applied(id)?)),
     })

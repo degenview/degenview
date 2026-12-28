@@ -7,7 +7,7 @@ use crate::builtins::alert::call::{AlertCapabilities, call_sites};
 use crate::outputs::{
     ArrowOutput, BoxOutput, CandleOutput, ColorOutput, DISPLAY_PANE, FillAnchors, FillOutput,
     HorizontalLine, LabelOutput, LineOutput, LinefillOutput, MarkerOutput, PlotOutput,
-    PolylineOutput, TableOutput,
+    PolylineOutput, ScreenLabelOutput, TableOutput, VerticalLineOutput,
 };
 use crate::runtime::state::AlertEvent;
 use crate::strategy::{StrategyReport, StrategySettings};
@@ -328,7 +328,9 @@ pub struct VisualOutput {
     pub bar_colors: Vec<ColorOutput>,
     pub fills: Vec<FillOutput>,
     pub lines: Vec<LineOutput>,
+    pub vertical_lines: Vec<VerticalLineOutput>,
     pub labels: Vec<LabelOutput>,
+    pub screen_labels: Vec<ScreenLabelOutput>,
     pub boxes: Vec<BoxOutput>,
     pub linefills: Vec<LinefillOutput>,
     pub polylines: Vec<PolylineOutput>,
@@ -345,6 +347,8 @@ pub struct VisualOutput {
     /// numbers.
     pub format: Option<String>,
     pub precision: Option<i64>,
+    /// Declared pane vertical bounds (MQL5 `indicator_minimum`/`indicator_maximum`).
+    pub declared_bounds: Option<(f64, f64)>,
 }
 
 impl VisualOutput {
@@ -375,6 +379,7 @@ impl VisualOutput {
             scale_none: self.scale_none,
             format: self.format.clone(),
             precision: self.precision,
+            declared_bounds: self.declared_bounds,
             ..Self::default()
         }
     }
@@ -395,6 +400,7 @@ impl VisualOutput {
             || self.candles.iter().any(|candle| candle.force_overlay)
             || self.lines.iter().any(|line| line.force_overlay)
             || self.labels.iter().any(|label| label.force_overlay)
+            || self.screen_labels.iter().any(|label| label.force_overlay)
             || self.boxes.iter().any(|boxed| boxed.force_overlay)
             || self.tables.iter().any(|table| table.force_overlay)
             || self.polylines.iter().any(|polyline| polyline.force_overlay)
@@ -453,6 +459,10 @@ impl VisualOutput {
         (forced.lines, pane.lines) = pane.lines.into_iter().partition(|line| line.force_overlay);
         (forced.labels, pane.labels) = pane
             .labels
+            .into_iter()
+            .partition(|label| label.force_overlay);
+        (forced.screen_labels, pane.screen_labels) = pane
+            .screen_labels
             .into_iter()
             .partition(|label| label.force_overlay);
         (forced.boxes, pane.boxes) = pane

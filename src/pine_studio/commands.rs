@@ -45,7 +45,7 @@ pub(crate) enum Cmd {
     /// Something chosen in the Logs tab.
     Logs(crate::ui::pine::logs_view::LogsAction),
     /// A debugger command from the toolbar or the keyboard.
-    Debug(degenview_pine::debug::DebugCommand),
+    Debug(debug::DebugCommand),
     /// Something the debug panel asked for.
     DebugPanel(debug::PanelAction),
     /// A click or menu choice in the editor's breakpoint column.
@@ -133,6 +133,8 @@ impl PineStudio {
             Cmd::NewScript => {
                 self.sheet = Some(Sheet::New {
                     name: String::new(),
+                    language: crate::model::pine::script::ScriptLanguage::Pine,
+                    script_type: ScriptType::Indicator,
                     error: None,
                     needs_focus: true,
                 });
@@ -147,6 +149,7 @@ impl PineStudio {
                         script_id: script.id.clone(),
                         name: script.name.clone(),
                         source: script.source.clone(),
+                        language: script.language,
                     });
                 }
             }
@@ -257,6 +260,7 @@ impl PineStudio {
             self.shared.clone(),
             Some(script.id.clone()),
             script.name.clone(),
+            script.language,
             source,
             inputs,
             Some(market),
@@ -325,11 +329,30 @@ impl PineStudio {
         self.refresh();
     }
 
-    pub(crate) fn create_script(&mut self, name: &str) -> Result<(), String> {
+    #[cfg(test)]
+    pub(crate) fn create_script(
+        &mut self,
+        name: &str,
+        language: crate::model::pine::script::ScriptLanguage,
+    ) -> Result<(), String> {
+        self.create_script_with_type(name, language, ScriptType::Indicator)
+    }
+
+    pub(crate) fn create_script_with_type(
+        &mut self,
+        name: &str,
+        language: crate::model::pine::script::ScriptLanguage,
+        script_type: ScriptType,
+    ) -> Result<(), String> {
         let Some(store) = self.script_store.as_mut() else {
             return Err(tr!("The scripts folder isn't available.").to_owned());
         };
-        match store.create(name, ScriptType::Indicator, None, false) {
+        let script_type = if language == crate::model::pine::script::ScriptLanguage::Pine {
+            ScriptType::Indicator
+        } else {
+            script_type
+        };
+        match store.create_with_language(name, script_type, language, None, false) {
             Ok(script) => {
                 self.refresh();
                 self.cmds.push(Cmd::Select(script.id));
@@ -345,7 +368,11 @@ impl PineStudio {
         let Some(script) = self.script_named(id) else {
             return;
         };
-        let default = format!("{}.pine", script.name);
+        let default = format!(
+            "{}.{}",
+            script.name,
+            script.language.extension_for(script.script_type)
+        );
         let id = id.to_owned();
         let prompt = tr!("Export Script");
         self.export = Some(work_queue::SNAPSHOTS.start(Some(ctx.into()), move || {

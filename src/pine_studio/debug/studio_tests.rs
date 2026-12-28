@@ -11,11 +11,11 @@ use eframe::egui;
 
 use super::marks::{GutterEvent, MarkKind};
 use super::{PanelAction, StartMode};
+use crate::pine_studio::debug::{DebugCommand, DebugState, Outcome};
 use crate::pine_studio::library::prefs;
 use crate::pine_studio::*;
 use crate::store::Store;
 use degenview_market_core::Kline;
-use degenview_pine::debug::{DebugCommand, DebugState, Outcome};
 
 /// Line 3 is `calculate`; the body is lines 4-6, `value = …` is 9, `plot` is 11.
 const SOURCE: &str = "//@version=6
@@ -407,10 +407,14 @@ fn watches_follow_the_stops_and_are_saved() {
     rig.paused();
     let rows = rig.manager.debug.shown.as_ref().unwrap().watches.clone();
     assert_eq!(rows.len(), 3);
-    assert!(matches!(&rows[0].result, degenview_pine::debug::Watched::Value(v) if v.value == "1"));
-    assert!(matches!(&rows[1].result, degenview_pine::debug::Watched::Value(v) if v.value == "0"));
     assert!(
-        matches!(&rows[2].result, degenview_pine::debug::Watched::Error(m) if m.contains("keeps state"))
+        matches!(&rows[0].result, crate::pine_studio::debug::Watched::Value(v) if v.value == "1")
+    );
+    assert!(
+        matches!(&rows[1].result, crate::pine_studio::debug::Watched::Value(v) if v.value == "0")
+    );
+    assert!(
+        matches!(&rows[2].result, crate::pine_studio::debug::Watched::Error(m) if m.contains("keeps state"))
     );
     // Removing one while stopped refreshes the rows.
     rig.manager
@@ -550,6 +554,11 @@ fn switching_scripts_ends_the_session_and_deleting_one_forgets_its_state() {
     rig.paused();
     let alive = rig.manager.debug.state_of_session();
     assert_eq!(alive, DebugState::Paused);
+    let stored = rig.manager.debug.state.breakpoints[0].clone();
+    rig.manager.debug.ui.open_editor(&stored, false);
+    rig.manager.debug.ui.filter = "old".to_owned();
+    rig.manager.debug.ui.watch_input = "old".to_owned();
+    rig.manager.debug.ui.console_input = "old".to_owned();
     let first = rig.manager.open.as_ref().unwrap().id.clone();
     let other = rig.manager.scripts[1].id.clone();
     rig.manager.open_script(&other);
@@ -558,6 +567,13 @@ fn switching_scripts_ends_the_session_and_deleting_one_forgets_its_state() {
     assert!(
         rig.manager.debug.state.breakpoints.is_empty(),
         "each script has its own"
+    );
+    assert_eq!(rig.manager.debug.ui.filter, "");
+    assert_eq!(rig.manager.debug.ui.watch_input, "");
+    assert_eq!(rig.manager.debug.ui.console_input, "");
+    assert!(
+        rig.manager.debug.ui.editor.is_none(),
+        "an editor for the old script's breakpoint does not stay open"
     );
     rig.manager.open_script(&first);
     rig.frame();
@@ -709,7 +725,7 @@ fn select_bar_waits_for_a_candle_and_arms_the_stop_at_it() {
     rig.paused();
     let stop = &rig.manager.debug.shown.as_ref().unwrap().snapshot.stop;
     assert_eq!(stop.bar_index, 5);
-    assert_eq!(stop.reason, degenview_pine::debug::StopReason::Bar);
+    assert_eq!(stop.reason, crate::pine_studio::debug::StopReason::Bar);
 }
 
 #[test]

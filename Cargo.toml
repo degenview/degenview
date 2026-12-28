@@ -39,6 +39,8 @@ degenview-alert-core = { path = "crates/alert-core", version = "0.0.0" }
 degenview-bars = { path = "crates/bars", version = "0.0.0" }
 # The Pine engine (docs/architecture/pine.md).
 degenview-pine = { path = "crates/pine", version = "0.0.0" }
+# Clean-room MQL5 engine (docs/mql.md, degenview/mql). Pinned exactly as published.
+degenview-mql = "=0.1.11"
 # The assistant Doji: conversation, tool loop and the Claude Code stream (docs/doji.md).
 degenview-doji = { path = "crates/doji", version = "0.0.0" }
 # Custom data sources: what a user's own series is and how it is read (docs/custom-data.md).
@@ -202,6 +204,7 @@ degenview-calendar.workspace = true
 degenview-alert-core.workspace = true
 degenview-bars.workspace = true
 degenview-pine.workspace = true
+degenview-mql.workspace = true
 degenview-doji.workspace = true
 # Dividends, splits and company filings, in their own repository (degenview/fundamentals) and
 # published to crates.io. Its own HTTP client is off: requests go through `service::net`, which

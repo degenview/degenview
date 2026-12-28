@@ -1,6 +1,6 @@
 use super::*;
 use crate::host::pine::security_cache::SeriesCache;
-use crate::model::pine::script::{LocalScript, ScriptType};
+use crate::model::pine::script::{LocalScript, ScriptLanguage, ScriptType};
 use crate::service::work_queue::wait_until;
 use std::time::Duration;
 
@@ -597,6 +597,7 @@ fn a_saved_library_runs_its_importers_again() {
             id: "chart-run-lib".into(),
             name: "ChartRunLib".into(),
             script_type: ScriptType::Library,
+            language: ScriptLanguage::Pine,
             source: format!(
                 "//@version=6\nlibrary(\"ChartRunLib\")\nexport value() =>\n    {value}\n"
             ),

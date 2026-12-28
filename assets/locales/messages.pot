@@ -2002,6 +2002,14 @@ msgstr ""
 msgid "An HTTP proxy that allows CONNECT, as most do."
 msgstr ""
 
+#: src/model/indicators/catalog.rs
+msgid "An MQL5 indicator from your Scripts folder."
+msgstr ""
+
+#: src/model/indicators/catalog.rs
+msgid "An MQL5 library from your Scripts folder."
+msgstr ""
+
 #: src/ui/chart/settings/events.rs
 msgid "An S on each day the shares first trade split."
 msgstr ""
@@ -4768,6 +4776,10 @@ msgstr ""
 
 #: src/ui/chart/settings/style.rs
 msgid "Close line"
+msgstr ""
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Close logs"
 msgstr ""
 
 #: src/ui/market_flow/mod.rs
@@ -8487,12 +8499,12 @@ msgstr ""
 msgid "European Economic Area (my.okx.com)"
 msgstr ""
 
-#: src/pine_studio/debug/panel/lists.rs
-msgid "Evaluate Pine expressions"
-msgstr ""
-
 #: src/ui/settings/window.rs
 msgid "Evaluate armed alerts and deliver them when their conditions are met."
+msgstr ""
+
+#: src/pine_studio/debug/panel/lists.rs
+msgid "Evaluate expressions"
 msgstr ""
 
 #: src/pine_studio/debug/panel/lists.rs
@@ -8982,12 +8994,12 @@ msgstr ""
 msgid "Fetched the preview."
 msgstr ""
 
-#: src/ui/portfolio/cmc_import.rs
-msgid "Fetching historical exchange rates…"
+#: src/pine_studio/profiler/marks.rs
+msgid "Fetching data the script asked for; in no time here"
 msgstr ""
 
-#: src/pine_studio/profiler/marks.rs
-msgid "Fetching other symbols for request.security(); in no time here"
+#: src/ui/portfolio/cmc_import.rs
+msgid "Fetching historical exchange rates…"
 msgstr ""
 
 #: src/workspace/drawing/links.rs
@@ -10296,6 +10308,10 @@ msgstr ""
 msgid "Hits are the times the condition held, counted across bars."
 msgstr ""
 
+#: src/pine_studio/debug/panel/lists.rs
+msgid "Hits are the times the condition held, counted across the run."
+msgstr ""
+
 #: src/trading/broker/backend.rs
 #: src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/tab/mod.rs
@@ -10848,6 +10864,7 @@ msgstr ""
 
 #: src/model/pine/script.rs
 #: src/pine_studio/drawer/mod.rs
+#: src/pine_studio/sheets.rs
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/chart/settings/scripts/rows.rs
 msgid "Indicator"
@@ -11393,6 +11410,7 @@ msgid "Landscape"
 msgstr ""
 
 #: src/model/editor_theme/roles.rs
+#: src/pine_studio/sheets.rs
 #: src/ui/settings/appearance.rs
 msgid "Language"
 msgstr ""
@@ -11729,6 +11747,7 @@ msgstr ""
 
 #: src/model/pine/script.rs
 #: src/pine_studio/library/picker.rs
+#: src/pine_studio/sheets.rs
 #: src/ui/chart/indicator_host.rs
 msgid "Library"
 msgstr ""
@@ -12315,6 +12334,7 @@ msgstr ""
 
 #: src/pine_studio/drawer/mod.rs
 #: src/ui/chart/card/logs_range.rs
+#: src/ui/pine/logs_view/mod.rs
 #: src/ui/replay/overlay.rs
 msgid "Logs"
 msgstr ""
@@ -12464,6 +12484,18 @@ msgstr ""
 
 #: src/model/watchlist/text.rs
 msgid "MOEX markets are written like SBER or GAZP"
+msgstr ""
+
+#: src/pine_studio/sheets.rs
+msgid "MQL5"
+msgstr ""
+
+#: src/ui/indicator_picker/card.rs
+msgid "MQL5 · Your indicator"
+msgstr ""
+
+#: src/ui/indicator_picker/card.rs
+msgid "MQL5 · Your library"
 msgstr ""
 
 #: src/ui/settings/mcp/security.rs
@@ -15581,6 +15613,10 @@ msgid "Partial: cancelled after {bars} bars."
 msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
+msgid "Partial: cancelled before the script finished."
+msgstr ""
+
+#: src/pine_studio/profiler/marks.rs
 msgid "Partial: cancelled during bar {bars}."
 msgstr ""
 
@@ -15590,6 +15626,10 @@ msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
 msgid "Partial: the script ran out of time after {bars} bars."
+msgstr ""
+
+#: src/pine_studio/profiler/marks.rs
+msgid "Partial: the script ran out of time before it finished."
 msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
@@ -15947,6 +15987,10 @@ msgstr ""
 msgid "Pin to screen"
 msgstr ""
 
+#: src/pine_studio/sheets.rs
+msgid "Pine"
+msgstr ""
+
 #: src/pine_studio/library/empty_library.rs
 msgid "Pine Script documentation"
 msgstr ""
@@ -15969,10 +16013,6 @@ msgstr ""
 #: src/ui/tradingview/done.rs
 #: src/ui/tradingview/preview/mod.rs
 msgid "Pine scripts"
-msgstr ""
-
-#: src/ui/chart/settings/scripts/mod.rs
-msgid "Pine scripts running on this chart."
 msgstr ""
 
 #: src/model/tab/link/mod.rs
@@ -18847,6 +18887,10 @@ msgstr ""
 msgid "Scripts"
 msgstr ""
 
+#: src/ui/chart/settings/scripts/mod.rs
+msgid "Scripts running on this chart."
+msgstr ""
+
 #: src/ui/pine/logs_view/mod.rs
 msgid "Scroll to bar"
 msgstr ""
@@ -19099,6 +19143,10 @@ msgstr ""
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "See what your script does, bar by bar."
+msgstr ""
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "See what your script prints."
 msgstr ""
 
 #: src/pine_studio/profiler/ui.rs
@@ -20686,12 +20734,8 @@ msgid "Stop reached"
 msgstr ""
 
 #: src/pine_studio/debug/mod.rs
-msgid "Stop the script at a breakpoint to evaluate expressions."
-msgstr ""
-
 #: src/pine_studio/debug/panel/lists.rs
-msgid ""
-"Stop the script, then type one: close[1], bar_index % 5 == 0, myArray.size()."
+msgid "Stop the script at a breakpoint to evaluate expressions."
 msgstr ""
 
 #: src/model/paper/note.rs
@@ -20749,7 +20793,7 @@ msgid "Stops on hit number {n} only."
 msgstr ""
 
 #: src/pine_studio/debug/panel/lists.rs
-msgid "Stops only when this Pine expression is true."
+msgid "Stops only when this expression is true."
 msgstr ""
 
 #: src/ui/settings/window.rs
@@ -22572,6 +22616,11 @@ msgstr ""
 msgid "The script failed when it ran: {message}"
 msgstr ""
 
+#: src/pine_studio/profiler/marks.rs
+#: src/pine_studio/profiler/mod.rs
+msgid "The script failed: {message}"
+msgstr ""
+
 #: src/pine_studio/sheets.rs
 msgid "The script file will be moved to the Trash."
 msgstr ""
@@ -24093,6 +24142,7 @@ msgstr ""
 msgid "Two columns are named {name}. Give one another name with AS."
 msgstr ""
 
+#: src/pine_studio/sheets.rs
 #: src/trading/confirm.rs
 #: src/ui/broker/panel.rs
 #: src/ui/fundamentals/event_popover.rs
@@ -24530,6 +24580,10 @@ msgstr ""
 
 #: src/host/tradingview/mod.rs
 msgid "Use Market"
+msgstr ""
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Use Print, Comment or Alert in the script."
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -25888,6 +25942,14 @@ msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Your saved API keys stay, and are used again if you sign out."
+msgstr ""
+
+#: src/model/indicators/catalog.rs
+msgid "Your saved MQL5 indicator."
+msgstr ""
+
+#: src/model/indicators/catalog.rs
+msgid "Your saved MQL5 library."
 msgstr ""
 
 #: src/model/indicators/catalog.rs
@@ -28437,8 +28499,8 @@ msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
 msgid ""
-"{share} of the total: setting bars up, committing them, orders, and part of "
-"the profiler's own bookkeeping"
+"{share} of the total: setting bars up, committing them and part of the "
+"profiler's own bookkeeping"
 msgstr ""
 
 #: src/ui/chart/session_stats_view/parts.rs

@@ -69,6 +69,7 @@ pub(in crate::pine_studio) fn tab(
             epoch: debug.log_epoch,
             history: &debug.logs,
             logging: true,
+            language: debug.language,
         }
     } else {
         match preview.logs() {
@@ -76,11 +77,13 @@ pub(in crate::pine_studio) fn tab(
                 epoch: logs.epoch,
                 history: logs.history,
                 logging: preview.logging(),
+                language: debug.language,
             },
             None => Feed {
                 epoch: 0,
                 history: &nothing,
                 logging: preview.logging(),
+                language: debug.language,
             },
         }
     };
