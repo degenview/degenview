@@ -408,8 +408,9 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   come from the same kept readings (`QuoteSource`: the newest reading and the one a day before it,
   `ChangeBasis::Rolling24h`), one round pricing every index.
 - **Close to TradingView's, not the same.** Ours count TradingView's 125 coins (above), from
-  CoinMarketCap's unofficial data: the newest figures agree within about a tenth of a percent, the past
-  before 2025 within a few percent. A TradingView import therefore matches them as a substitute, not
+  CoinMarketCap's unofficial data: the newest figures agree within about a tenth of a percent, month ends of the
+  past are TradingView's own and between them the figures are within fractions of a point (errors
+  in `crypto_cap/history.rs`). A TradingView import therefore matches them as a substitute, not
   exactly ([TradingView import](../tradingview-import.md)).
 - **Not fixed:** inside `request.security`, `syminfo.*` still describes the chart's symbol, as for every
   market ([Pine](pine.md#symbols-a-script-names)).

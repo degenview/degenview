@@ -8,15 +8,16 @@
 //! stay the listing's.
 //!
 //! Measured 2026-12-26: TradingView's monthly closes of `TOTAL`, `BTC.D`, `ETH.D` and `OTHERS.D`
-//! over CoinMarketCap's daily readings at the same midnight, and two weekly closes either side of
-//! the week in July 2017 when TradingView widened its list. Against its weekly closes, which the
+//! over CoinMarketCap's daily readings at the same midnight, and every daily close of July 2017, on
+//! the 14th of which TradingView widened its list at once (measured 2026-12-28: the line between
+//! two weekly closes put `OTHERS.D` at a third of its figure on the 12th). Against its weekly closes, which the
 //! table is not made of, `OTHERS.D` is off by 0.5 points on average in 2021 and 0.15 to 0.4 since
 //! (4.2 and 0.3 to 3.9 without), `BTC.D` by 0.03 to 0.16. The table is not extended by itself:
 //! months after its last are the line to today's factors.
 //!
 //! Before July 2017 TradingView has no `ETH.D` and its `TOTAL` barely counts Ether: there Ether's
-//! factor only leaves room for what its `BTC.D` and `OTHERS.D` take, and the indices made of Ether
-//! or of the coins beside it are not charted ([`super::CryptoCap::value`]).
+//! factor only leaves room for what its `BTC.D` and `OTHERS.D` take, and `ETH.D`, `OTHERS` and
+//! `OTHERS.D` are not charted ([`super::CryptoCap::value`]).
 
 use super::Factors;
 
@@ -46,7 +47,9 @@ pub(super) struct Scale {
 }
 
 /// The factors for `time_ms`: those of `history` (oldest first) for the past, running into
-/// `live`, which holds from its own instant on. An empty history is `live` throughout.
+/// `live`, which holds from its own instant on. An empty history is `live` throughout. `live`
+/// measured before the history's last month end says less than that month does: the month's
+/// factors hold from it on until a newer measurement.
 pub(super) fn scale_at(history: &[Month], time_ms: i64, live: &Factors) -> Scale {
     // The coins' own caps are a share of the whole that is counted, and no more.
     let now = Scale {
@@ -61,16 +64,21 @@ pub(super) fn scale_at(history: &[Month], time_ms: i64, live: &Factors) -> Scale
         ether: month.ether,
         leaders: month.leaders,
     };
-    if time_ms >= live.time_ms {
+    let newer = history
+        .last()
+        .is_none_or(|month| live.time_ms > month.day * DAY_MS);
+    if newer && time_ms >= live.time_ms {
         return now;
     }
     let after = history.partition_point(|month| month.day * DAY_MS <= time_ms);
     let Some(before) = after.checked_sub(1).map(|at| &history[at]) else {
         return history.first().map_or(now, of);
     };
-    let (next_ms, next) = history
-        .get(after)
-        .map_or((live.time_ms, now), |month| (month.day * DAY_MS, of(month)));
+    let (next_ms, next) = match history.get(after) {
+        Some(month) => (month.day * DAY_MS, of(month)),
+        None if newer => (live.time_ms, now),
+        None => return of(before),
+    };
     let start_ms = before.day * DAY_MS;
     let along = (time_ms - start_ms) as f64 / (next_ms - start_ms) as f64;
     let blend = |a: f64, b: f64| a + (b - a) * along;
@@ -135,8 +143,36 @@ pub const TRADINGVIEW: &[Month] = &[
     month(17287, 0.7116, 1.4201, 0.4608, 0.0000), // 2017-05
     month(17318, 0.6376, 1.5781, 0.7313, 0.0000), // 2017-06
     month(17348, 0.5661, 1.7395, 0.6706, 0.0000), // 2017-07
-    month(17357, 0.5961, 1.6660, 0.7096, 0.0000), // 2017-07
-    month(17364, 0.8621, 1.1429, 1.1600, 0.7678), // 2017-07
+    month(17349, 0.5759, 1.7206, 0.6825, 0.0000), // 2017-07-01
+    month(17350, 0.5796, 1.7316, 0.6909, 0.0000), // 2017-07-02
+    month(17351, 0.5759, 1.7225, 0.6975, 0.0000), // 2017-07-03
+    month(17352, 0.5825, 1.7185, 0.6753, 0.0000), // 2017-07-04
+    month(17353, 0.5906, 1.7035, 0.7119, 0.0000), // 2017-07-05
+    month(17354, 0.5884, 1.6966, 0.7212, 0.0000), // 2017-07-06
+    month(17355, 0.5941, 1.6644, 0.7109, 0.0000), // 2017-07-07
+    month(17356, 0.5911, 1.6740, 0.6990, 0.0000), // 2017-07-08
+    month(17357, 0.5960, 1.6661, 0.7094, 0.0000), // 2017-07-09
+    month(17358, 0.5993, 1.6288, 0.6538, 0.0000), // 2017-07-10
+    month(17359, 0.6144, 1.6077, 0.6376, 0.0000), // 2017-07-11
+    month(17360, 0.5889, 1.6840, 0.6561, 0.0000), // 2017-07-12
+    month(17361, 0.6034, 1.6444, 0.6584, 0.0000), // 2017-07-13
+    month(17362, 0.8702, 1.1395, 1.1574, 0.7713), // 2017-07-14
+    month(17363, 0.8745, 1.1285, 1.1207, 0.8001), // 2017-07-15
+    month(17364, 0.8620, 1.1428, 1.1624, 0.7652), // 2017-07-16
+    month(17365, 0.8658, 1.1525, 1.2112, 0.7358), // 2017-07-17
+    month(17366, 0.8786, 1.1287, 1.2044, 0.7412), // 2017-07-18
+    month(17367, 0.8567, 1.1638, 1.0460, 0.7490), // 2017-07-19
+    month(17368, 0.8929, 1.1396, 1.1392, 0.7054), // 2017-07-20
+    month(17369, 0.8719, 1.1433, 1.1427, 0.7515), // 2017-07-21
+    month(17370, 0.8786, 1.1494, 1.1427, 0.7418), // 2017-07-22
+    month(17371, 0.8789, 1.1497, 1.1562, 0.7534), // 2017-07-23
+    month(17372, 0.8721, 1.1468, 1.1584, 0.7496), // 2017-07-24
+    month(17373, 0.8634, 1.1491, 1.1439, 0.7530), // 2017-07-25
+    month(17374, 0.8615, 1.1538, 1.1424, 0.7463), // 2017-07-26
+    month(17375, 0.8679, 1.1443, 1.1631, 0.7228), // 2017-07-27
+    month(17376, 0.8655, 1.1453, 1.0796, 0.6887), // 2017-07-28
+    month(17377, 0.8633, 1.1496, 1.1412, 0.7315), // 2017-07-29
+    month(17378, 0.8672, 1.1475, 1.0920, 0.7191), // 2017-07-30
     month(17379, 0.8792, 1.1372, 1.1544, 0.7152), // 2017-08
     month(17410, 0.8815, 1.1422, 1.1481, 0.8507), // 2017-09
     month(17440, 0.8977, 1.1097, 1.1139, 0.8730), // 2017-10
@@ -279,6 +315,18 @@ mod tests {
         assert_eq!(total(500), 0.99);
         assert_eq!(scale_at(&history, 500 * DAY_MS, &LIVE).leaders, 1.0 / 0.99);
         assert_eq!(scale_at(&[], 0, &LIVE).bitcoin, 1.01);
+    }
+
+    #[test]
+    fn factors_measured_before_the_last_month_do_not_override_it() {
+        let history = [
+            month(100, 0.5, 2.0, 2.0, 3.0),
+            month(140, 0.7, 1.4, 1.4, 2.0),
+        ];
+        let total = |day: i64| scale_at(&history, day * DAY_MS, &LIVE).total;
+        // No step at the live factors' instant: the months hold.
+        assert!((total(130) - 0.65).abs() < 1e-12);
+        assert_eq!(total(150), 0.7);
     }
 
     #[test]

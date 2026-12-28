@@ -1,6 +1,6 @@
 [
   {
-    "kind": "fixed",
+    "kind": "fixed-rc",
     "rank": 5,
     "text": {
       "en": "The history of the crypto market-cap charts (TOTAL, BTC.D, ETH.D and the rest) now stays close to TradingView's, and Ethereum's share before late 2020 is no longer zero.",

@@ -9,8 +9,8 @@ use crate::venue::search::{Cut, NAME_SEPARATOR, Order};
 use degenview_market_core::calendar::iso8601;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::bucket::bucket_start_ms;
-use degenview_market_core::market::crypto_cap::PastShares;
 use degenview_market_core::market::crypto_cap::{CRYPTO_CAPS, CoinCap, Composition, Factors, Unit};
+use degenview_market_core::market::crypto_cap::{Month, PastShares};
 use std::time::Duration;
 
 const NOW: i64 = Rig::NOON;
@@ -423,6 +423,29 @@ fn a_coins_share_is_the_same_on_every_timeframe() {
     };
     // Both end on the newest reading, and leave out the same shares of it.
     assert_eq!(close("5m"), close("1D"));
+}
+
+/// A month end ten days before [`NOW`] at which the history counted half of the global feed.
+const HALVED: &[Month] = &[Month {
+    day: NOW / DAY_MS - 10,
+    total: 0.5,
+    bitcoin: 1.0,
+    ether: 1.0,
+    leaders: 1.0,
+}];
+
+#[test]
+fn a_chart_of_the_past_is_scaled_by_the_table_of_month_ends() {
+    let rig = Rig::new();
+    let from = NOW - 30 * DAY_MS;
+    serve_all(&rig, from, NOW);
+    let mut venue = venue(&rig);
+    venue.history = HALVED;
+    let candles = venue
+        .fetch_newest(&symbol("TOTAL"), Timeframe::parse("1h").unwrap(), 20)
+        .expect("candles");
+    // The factors measured live are older than the month, which holds.
+    assert_eq!(candles.last().unwrap().close, total_at(NOW) / 2.0);
 }
 
 // ---- what a response says -------------------------------------------------------------------
