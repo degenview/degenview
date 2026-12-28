@@ -7,15 +7,17 @@ use std::sync::Arc;
 use eframe::egui;
 
 use super::marks::GutterEvent;
-use super::{Notice, PanelAction, StartMode};
+use super::model::{DebugCommand, ScriptMap};
+use super::{MqlSessionSetup, Notice, PanelAction, StartMode};
 use crate::i18n::tr;
 use crate::model::pine::script::{CompileStatus, ScriptType};
 use crate::pine_studio::PineStudio;
 use crate::pine_studio::commands::Cmd;
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::shortcut;
+use degenview_mql::debug::SourceMap as MqlDebugMap;
 use degenview_pine::compiler;
-use degenview_pine::debug::{DebugCommand, SourceMap};
+use degenview_pine::debug::SourceMap as PineSourceMap;
 use degenview_pine::syntax::token::Limits;
 
 impl PineStudio {
@@ -23,6 +25,7 @@ impl PineStudio {
     /// events are read.
     pub(in crate::pine_studio) fn debug_frame(&mut self, ctx: &egui::Context) {
         if let Some(open) = self.open.as_ref() {
+            self.debug.set_language(open.language);
             self.debug.observe_text(&open.editor.source);
         }
         if self.debug.poll() {
@@ -52,12 +55,51 @@ impl PineStudio {
         let Some(open) = self.open.as_ref() else {
             return;
         };
-        let program = compiler::compile(&open.editor.source, Limits::default(), &LibraryRegistry);
-        self.debug.set_map(
-            program
-                .is_valid()
-                .then(|| SourceMap::build(&program.statements)),
-        );
+        match open.language {
+            crate::model::pine::script::ScriptLanguage::Pine => {
+                let program =
+                    compiler::compile(&open.editor.source, Limits::default(), &LibraryRegistry);
+                self.debug.set_map(
+                    program
+                        .is_valid()
+                        .then(|| ScriptMap::pine(PineSourceMap::build(&program.statements))),
+                );
+            }
+            crate::model::pine::script::ScriptLanguage::Mql5 => {
+                let dir = self
+                    .script_store
+                    .as_ref()
+                    .map(|store| store.scripts_dir().to_path_buf());
+                let source = open.editor.source.clone();
+                let resolver = |path: &str, _including: &str| -> Option<String> {
+                    let name = path
+                        .rsplit(['/', '\\'])
+                        .next()
+                        .filter(|name| !name.is_empty())?;
+                    dir.as_ref()
+                        .and_then(|dir| std::fs::read_to_string(dir.join(name)).ok())
+                };
+                let options = degenview_mql::ParseOptions {
+                    files: &resolver,
+                    root_name: "indicator.mq5",
+                    ..degenview_mql::ParseOptions::default()
+                };
+                let parsed = degenview_mql::parse(&source, &options);
+                let checked = parsed.check();
+                let ok = !parsed
+                    .diagnostics
+                    .iter()
+                    .chain(checked.diagnostics.iter())
+                    .any(|diagnostic| diagnostic.is_error());
+                if ok {
+                    let lowered = degenview_mql::lower(checked.program);
+                    let map = MqlDebugMap::build(&lowered, &parsed.source_map);
+                    self.debug.set_map(Some(ScriptMap::mql(map)));
+                } else {
+                    self.debug.set_map(None);
+                }
+            }
+        }
     }
 
     /// The debugger's shortcuts. Nothing here is typed text, so they work with the editor focused.
@@ -142,10 +184,27 @@ impl PineStudio {
             return;
         };
         self.refresh_debug_map();
+        let setup = if feed.language == crate::model::pine::script::ScriptLanguage::Mql5 {
+            let sources = crate::ui::pine::script_catalog::scripts(ctx)
+                .iter()
+                .map(|script| (script.name.clone(), script.source.clone()))
+                .collect();
+            let files = (*crate::ui::pine::script_catalog::include_files(ctx)).clone();
+            Some(MqlSessionSetup {
+                scripts_dir: self
+                    .script_store
+                    .as_ref()
+                    .map(|store| store.scripts_dir().to_path_buf()),
+                custom_sources: sources,
+                custom_files: files,
+            })
+        } else {
+            None
+        };
         let ctx = ctx.clone();
         let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || ctx.request_repaint());
         self.debug
-            .start(&source, feed, mode, Box::new(LibraryRegistry), wake);
+            .start(&source, feed, mode, Box::new(LibraryRegistry), setup, wake);
         self.prefs.debug_open = true;
     }
 

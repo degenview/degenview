@@ -53,6 +53,7 @@ struct Rig {
     history: LogHistory,
     logging: bool,
     scripts: Vec<ScriptEntry>,
+    language: ScriptLanguage,
     actions: Vec<LogsAction>,
     shapes: Vec<egui::epaint::ClippedShape>,
 }
@@ -67,6 +68,7 @@ impl Rig {
             history,
             logging: true,
             scripts: scripts(),
+            language: ScriptLanguage::Pine,
             actions: Vec::new(),
             shapes: Vec::new(),
         };
@@ -89,6 +91,7 @@ impl Rig {
                 epoch: 1,
                 history: &self.history,
                 logging: self.logging,
+                language: self.language,
             };
             let actions = egui::CentralPanel::default()
                 .frame(egui::Frame::NONE)
@@ -167,6 +170,24 @@ fn an_empty_history_shows_how_to_work_with_logs() {
     assert!(text.contains("Add the indicator to the chart."), "{text}");
     assert!(text.contains("log functions"), "{text}");
     assert!(text.contains("Enable logging."), "{text}");
+}
+
+#[test]
+fn an_mql5_empty_history_names_print_and_alert() {
+    let mut rig = Rig::new(history(Vec::new()));
+    rig.language = ScriptLanguage::Mql5;
+    rig.settle();
+    let text = rig.text();
+    assert!(text.contains("Logs"), "{text}");
+    assert!(!text.contains("Pine logs"), "{text}");
+    assert!(text.contains("See what your script prints."), "{text}");
+    assert!(
+        text.contains("Use Print, Comment or Alert in the script."),
+        "{text}"
+    );
+    assert!(text.contains("Print"), "{text}");
+    assert!(!text.contains("log.info"), "{text}");
+    assert!(!text.contains("log functions"), "{text}");
 }
 
 #[test]
@@ -632,6 +653,7 @@ fn gallery_of_the_pane() {
                         epoch: 1,
                         history: &history,
                         logging,
+                        language: ScriptLanguage::Pine,
                     };
                     egui::CentralPanel::default()
                         .frame(egui::Frame::new().fill(theme::chrome()))
@@ -661,6 +683,7 @@ fn gallery_of_the_pane() {
                     epoch: 1,
                     history: &history,
                     logging: true,
+                    language: ScriptLanguage::Pine,
                 };
                 egui::CentralPanel::default()
                     .frame(egui::Frame::new().fill(theme::chrome()))
@@ -714,6 +737,7 @@ fn gallery_of_the_pane() {
                     epoch: 1,
                     history: &history,
                     logging: true,
+                    language: ScriptLanguage::Pine,
                 };
                 egui::CentralPanel::default()
                     .frame(egui::Frame::new().fill(theme::chrome()))

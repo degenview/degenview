@@ -87,7 +87,8 @@ impl ChartCard {
 
     /// What an applied script declares.
     pub fn declaration(&self, instance: &PineInstance) -> Arc<ScriptDeclaration> {
-        self.declarations.of_instance(instance.id, &instance.source)
+        self.declarations
+            .of_instance(instance.id, &instance.source, instance.language)
     }
 
     /// Whether an applied script has points "Reset points" can ask for again.

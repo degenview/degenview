@@ -9,7 +9,7 @@ use crate::model::alert::pine::{
 };
 use crate::model::chart::{session_choice, synthetic::Construction};
 use crate::model::pine::instance::PineInstance;
-use crate::model::pine::script::{LocalScript, ScriptType};
+use crate::model::pine::script::{LocalScript, ScriptLanguage, ScriptType};
 use crate::model::watchlist::new_id;
 use crate::model::webhook::WebhookEndpoint;
 use crate::service::work_queue::{self, Pending};
@@ -74,6 +74,7 @@ pub struct PineAlertEditorState {
     message: Option<String>,
     expires_in_days: Option<u16>,
     compile: Option<Pending<Result<ScriptDescription, String>>>,
+    language: ScriptLanguage,
     needs_compile: bool,
     update_requested: bool,
     updating: bool,
@@ -101,6 +102,7 @@ pub enum PineAlertEditorOutcome {
 struct ScriptDescription {
     source: String,
     name: String,
+    language: ScriptLanguage,
     libraries: std::collections::BTreeMap<String, String>,
     schema: InputSchema,
     capabilities: AlertCapabilities,
@@ -117,6 +119,7 @@ impl PineAlertEditorState {
             store,
             instance.script_id.clone(),
             instance.name.clone(),
+            instance.language,
             instance.source.to_string(),
             instance.inputs.clone(),
             Some(market),
@@ -131,6 +134,7 @@ impl PineAlertEditorState {
         store: SharedStore,
         script_id: Option<String>,
         script_name: String,
+        language: ScriptLanguage,
         source: String,
         inputs: std::collections::HashMap<String, crate::model::pine::instance::StoredInput>,
         market: Option<PineAlertMarket>,
@@ -153,6 +157,7 @@ impl PineAlertEditorState {
             created_at_ms: now_ms(),
             webhook_endpoint_ids: Vec::new(),
             snapshot: Some(PineAlertSnapshot {
+                language,
                 construction: market.construction,
                 ..PineAlertSnapshot::default()
             }),
@@ -165,6 +170,7 @@ impl PineAlertEditorState {
             store,
             None,
             String::new(),
+            ScriptLanguage::Pine,
             String::new(),
             Default::default(),
             market,
@@ -207,8 +213,13 @@ impl PineAlertEditorState {
         let values = draft.input_values();
         let sends_to_webhooks = !draft.webhook_endpoint_ids.is_empty();
         let needs_compile = !draft.source.is_empty();
+        let language = draft
+            .snapshot
+            .as_ref()
+            .map_or(ScriptLanguage::Pine, |snapshot| snapshot.language);
         Self {
             custom_timeframe: None,
+            language,
             market_picker: SymbolPicker::new(store.clone()),
             store,
             draft,
@@ -276,9 +287,10 @@ impl PineAlertEditorState {
         if std::mem::take(&mut self.needs_compile) {
             let source = self.draft.source.clone();
             let name = self.draft.script_name.clone();
+            let language = self.language;
             let frozen = self.frozen_dependencies.then(|| self.snapshot.clone());
             self.compile = Some(work_queue::SCRIPTS.start(Some(ctx.into()), move || {
-                describe(source, name, frozen.as_ref())
+                describe(source, name, language, frozen.as_ref())
             }));
         }
         if let Some(result) = self.compile.as_mut().and_then(|pending| {
@@ -320,7 +332,7 @@ impl PineAlertEditorState {
                 let script = ScriptStore::default_location()
                     .and_then(|mut store| store.script(&script_id).ok().flatten())
                     .ok_or_else(|| tr!("The saved script is unavailable.").to_owned())?;
-                describe(script.source, script.name, None)
+                describe(script.source, script.name, script.language, None)
             }));
         }
     }
@@ -336,6 +348,8 @@ impl PineAlertEditorState {
         self.draft.source_hash = hash_source(&description.source);
         self.draft.source = description.source;
         self.draft.script_name = description.name;
+        self.language = description.language;
+        self.snapshot.language = description.language;
         self.snapshot.libraries = description.libraries;
         self.schema = description.schema;
         self.capabilities = description.capabilities;
@@ -361,6 +375,7 @@ impl PineAlertEditorState {
         };
         self.draft.script_id = Some(script.id.clone());
         self.draft.script_name = script.name.clone();
+        self.language = script.language;
         self.draft.source.clone_from(&script.source);
         self.selected = None;
         self.capabilities = AlertCapabilities::default();
@@ -404,7 +419,9 @@ impl PineAlertEditorState {
     }
 
     fn frequency(&self) -> PineAlertFrequency {
-        if matches!(self.selected, Some(PineAlertSelector::Condition(_))) {
+        if matches!(self.selected, Some(PineAlertSelector::Condition(_)))
+            || self.language == ScriptLanguage::Mql5
+        {
             self.frequency
         } else {
             PineAlertFrequency::All
@@ -436,9 +453,11 @@ impl PineAlertEditorState {
                 && alert.source_hash == self.draft.source_hash
                 && alert.snapshot.as_ref().is_some_and(|snapshot| {
                     Some(snapshot.selector) == self.selected
+                        && snapshot.language == self.language
                         && snapshot.construction == self.snapshot.construction
                         && snapshot.libraries == self.snapshot.libraries
-                        && (!matches!(self.selected, Some(PineAlertSelector::Condition(_)))
+                        && (!(matches!(self.selected, Some(PineAlertSelector::Condition(_)))
+                            || self.language == ScriptLanguage::Mql5)
                             || snapshot.frequency == self.frequency())
                 })
                 && alert.input_values() == self.values
@@ -470,6 +489,7 @@ impl PineAlertEditorState {
             alert.webhook_endpoint_ids.clear();
         }
         alert.snapshot = Some(PineAlertSnapshot {
+            language: self.language,
             selector,
             condition_title: self
                 .capabilities
@@ -499,27 +519,78 @@ impl PineAlertEditorState {
 fn describe(
     source: String,
     name: String,
+    language: ScriptLanguage,
     frozen: Option<&PineAlertSnapshot>,
 ) -> Result<ScriptDescription, String> {
-    let program = match frozen {
-        Some(snapshot) => compiler::compile(&source, Limits::default(), snapshot),
-        None => compiler::compile(&source, Limits::default(), &LibraryRegistry),
-    };
-    if let Some(error) = program
-        .diagnostics
-        .iter()
-        .find(|notice| notice.severity == DiagnosticSeverity::Error)
-    {
-        return Err(error.to_string());
+    match language {
+        ScriptLanguage::Pine => {
+            let program = match frozen {
+                Some(snapshot) => compiler::compile(&source, Limits::default(), snapshot),
+                None => compiler::compile(&source, Limits::default(), &LibraryRegistry),
+            };
+            if let Some(error) = program
+                .diagnostics
+                .iter()
+                .find(|notice| notice.severity == DiagnosticSeverity::Error)
+            {
+                return Err(error.to_string());
+            }
+            let capabilities = program.alert_capabilities();
+            Ok(ScriptDescription {
+                source,
+                name,
+                language,
+                libraries: program.alert_libraries(),
+                schema: program.input_schema,
+                capabilities,
+            })
+        }
+        ScriptLanguage::Mql5 => {
+            let libraries = match frozen {
+                Some(snapshot) => snapshot.libraries.clone(),
+                None => saved_mql_libraries(),
+            };
+            let (diagnostics, metadata) =
+                crate::host::mql::compile::compile_with_files(&source, &libraries);
+            if let Some(error) = diagnostics
+                .iter()
+                .find(|notice| notice.severity == DiagnosticSeverity::Error)
+            {
+                return Err(error.to_string());
+            }
+            let mut capabilities = AlertCapabilities::default();
+            capabilities.has_alert_calls = crate::host::mql::compile::has_alert_call(&source);
+            Ok(ScriptDescription {
+                source,
+                name,
+                language,
+                libraries,
+                schema: crate::host::mql::inputs::schema(&metadata),
+                capabilities,
+            })
+        }
     }
-    let capabilities = program.alert_capabilities();
-    Ok(ScriptDescription {
-        source,
-        name,
-        libraries: program.alert_libraries(),
-        schema: program.input_schema,
-        capabilities,
-    })
+}
+
+fn saved_mql_libraries() -> std::collections::BTreeMap<String, String> {
+    let mut libraries = std::collections::BTreeMap::new();
+    let Some(mut store) = ScriptStore::default_location() else {
+        return libraries;
+    };
+    let Ok(scripts) = store.all_scripts() else {
+        return libraries;
+    };
+    for script in scripts {
+        if script.language == ScriptLanguage::Mql5 && script.script_type == ScriptType::Library {
+            let file = format!(
+                "{}.{}",
+                script.name,
+                script.language.extension_for(script.script_type)
+            );
+            libraries.insert(file, script.source);
+        }
+    }
+    libraries
 }
 
 fn condition_title(site: &AlertCallSite) -> Option<&str> {
@@ -1269,6 +1340,7 @@ fn trigger_picker(ui: &mut Ui, state: &mut PineAlertEditorState) {
                 .unwrap_or_default();
             condition_message(ui, state, site, default);
         }
+        Some(PineAlertSelector::AnyAlertCall) if state.language == ScriptLanguage::Mql5 => {}
         Some(PineAlertSelector::AnyAlertCall | PineAlertSelector::LegacyAll) => {
             ui.add_space(8.0);
             label(ui, tr!("The script sets the message and frequency."));
@@ -1348,7 +1420,9 @@ fn frequency_row(ui: &mut Ui, state: &mut PineAlertEditorState) {
 }
 
 fn details(ui: &mut Ui, state: &mut PineAlertEditorState) {
-    if matches!(state.selected, Some(PineAlertSelector::Condition(_))) {
+    let user_frequency = matches!(state.selected, Some(PineAlertSelector::Condition(_)))
+        || (state.language == ScriptLanguage::Mql5 && state.capabilities.has_alert_calls);
+    if user_frequency {
         ui.columns(2, |columns| {
             frequency_row(&mut columns[0], state);
             expiration(
@@ -1862,7 +1936,13 @@ mod tests {
     }
 
     fn describe_body(body: &str) -> ScriptDescription {
-        describe(source(body), "Signals".to_owned(), None).unwrap()
+        describe(
+            source(body),
+            "Signals".to_owned(),
+            ScriptLanguage::Pine,
+            None,
+        )
+        .unwrap()
     }
 
     fn editor(body: &str) -> PineAlertEditorState {
@@ -1871,6 +1951,7 @@ mod tests {
             store(),
             None,
             description.name.clone(),
+            description.language,
             description.source.clone(),
             Default::default(),
             Some(PineAlertMarket {
@@ -2083,6 +2164,43 @@ alertcondition(close > open, "Rise", "Price moved up")"#;
             );
         }
         assert!(MIN_WINDOW[0] >= picker[0] && MIN_WINDOW[1] >= picker[1]);
+    }
+
+    #[test]
+    fn mql_alert_compiles_and_saves_its_language() {
+        let source = r#"#property indicator_chart_window
+int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
+{
+    Alert("signal");
+    return rates_total;
+}
+"#;
+        let description =
+            describe(source.into(), "Signals".into(), ScriptLanguage::Mql5, None).unwrap();
+        assert!(description.capabilities.has_alert_calls);
+        assert!(description.capabilities.conditions.is_empty());
+        let mut state = PineAlertEditorState::from_script(
+            store(),
+            Some("mql-script".into()),
+            "Signals".into(),
+            ScriptLanguage::Mql5,
+            source.into(),
+            Default::default(),
+            Some(PineAlertMarket {
+                symbol_key: "BINANCE:BTCUSDT".to_owned(),
+                timeframe: "60m".to_owned(),
+                construction: Some(Construction::HeikinAshi),
+            }),
+        );
+        state.needs_compile = false;
+        state.accept(description, false);
+        assert_eq!(state.selected, Some(PineAlertSelector::AnyAlertCall));
+        assert!(state.can_save());
+        let alert = save(&state);
+        let snapshot = alert.snapshot.as_ref().unwrap();
+        assert_eq!(snapshot.language, ScriptLanguage::Mql5);
+        assert_eq!(snapshot.selector, PineAlertSelector::AnyAlertCall);
+        assert_eq!(snapshot.frequency, PineAlertFrequency::OncePerBarClose);
     }
 
     #[test]

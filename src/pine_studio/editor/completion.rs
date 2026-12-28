@@ -393,6 +393,104 @@ fn member_items(table: &SymbolTable, caret: usize, prefix: &str) -> Option<Vec<I
     Some(items)
 }
 
+/// MQL5 suggestions from the engine's keyword/builtin tables plus names the source declares, by
+/// token scan. No parser or checker runs on the keystroke path.
+pub fn complete_mql(source: &str, caret: usize, explicit: bool) -> Option<Completion> {
+    let chars: Vec<char> = source.chars().collect();
+    let caret = caret.min(chars.len());
+    let mut start = caret;
+    while start > 0 && is_word(chars[start - 1]) {
+        start -= 1;
+    }
+    let prefix: String = chars[start..caret].iter().collect();
+    if prefix.chars().next().is_some_and(|c| c.is_ascii_digit())
+        || edit_ops::in_text(source, caret)
+        || source[..source
+            .char_indices()
+            .nth(caret)
+            .map_or(source.len(), |(b, _)| b)]
+            .lines()
+            .next_back()
+            .is_some_and(|line| line.trim_start().starts_with("//"))
+    {
+        return None;
+    }
+    let letters = prefix.chars().filter(|c| is_word(*c)).count();
+    if !(explicit || letters >= 2) {
+        return None;
+    }
+    let needle = prefix.to_lowercase();
+    let mut items: Vec<Item> = Vec::new();
+    let mut add = |label: &str, kind: Kind, callable: bool| {
+        if !label.to_lowercase().starts_with(&needle)
+            || items.iter().any(|existing| existing.label == label)
+        {
+            return;
+        }
+        items.push(Item {
+            label: label.to_owned(),
+            kind,
+            callable,
+        });
+    };
+    for name in super::syntax::declared_symbols_mql(source) {
+        add(&name, Kind::User, false);
+    }
+    for name in degenview_mql::symbols::KEYWORDS {
+        let kind = if matches!(
+            *name,
+            "int"
+                | "uint"
+                | "long"
+                | "ulong"
+                | "short"
+                | "ushort"
+                | "char"
+                | "uchar"
+                | "float"
+                | "double"
+                | "bool"
+                | "string"
+                | "datetime"
+                | "color"
+                | "void"
+                | "struct"
+                | "class"
+                | "enum"
+                | "typename"
+        ) {
+            Kind::Type
+        } else {
+            Kind::Keyword
+        };
+        add(name, kind, false);
+    }
+    for name in degenview_mql::symbols::BUILTIN_FUNCTIONS {
+        add(name, Kind::Function, true);
+    }
+    for name in degenview_mql::symbols::BUILTIN_CONSTANTS {
+        add(name, Kind::Constant, false);
+    }
+    if items.is_empty() {
+        return None;
+    }
+    let rank = |item: &Item| match item.kind {
+        Kind::User => 0,
+        Kind::Variable => 1,
+        Kind::Function => 2,
+        Kind::Constant => 3,
+        Kind::Type => 4,
+        Kind::Keyword => 5,
+        _ => 6,
+    };
+    items.sort_by(|a, b| rank(a).cmp(&rank(b)).then_with(|| a.label.cmp(&b.label)));
+    items.truncate(MAX_SUGGESTIONS);
+    Some(Completion {
+        replace: start..caret,
+        items,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

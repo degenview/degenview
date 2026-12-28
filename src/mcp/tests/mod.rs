@@ -760,6 +760,7 @@ fn stub_app(
                 instance_id: "1".into(),
                 script_id: None,
                 script_name: "Strat".into(),
+                language: crate::mcp::types::ScriptLanguageKind::Pine,
                 visible: true,
                 source_hash: "h".repeat(64),
                 run_status: RunStatus::Ok,
@@ -846,11 +847,21 @@ fn stub_app(
             }?;
             Ok(McpReply::PineEdit(Box::new(result)))
         }
-        McpCommand::Pine(PineCommand::CreateScript { name, kind, source }) => {
+        McpCommand::Pine(PineCommand::CreateScript {
+            name,
+            kind,
+            language,
+            source,
+        }) => {
             stub.pine_calls.lock().unwrap().push("create".into());
             let mut store = script_store_at(scripts_root);
-            let result =
-                crate::mcp::pine::create_script(&mut store, &name, kind, source.as_deref())?;
+            let result = crate::mcp::pine::create_script(
+                &mut store,
+                &name,
+                kind,
+                language,
+                source.as_deref(),
+            )?;
             Ok(McpReply::PineEdit(Box::new(result)))
         }
         McpCommand::Pine(PineCommand::AddInstance { script, .. }) => {
