@@ -455,18 +455,21 @@ fn the_metatrader_sheet_says_what_to_do_and_what_has_arrived() {
     };
     let waiting = words("metatrader-waiting");
     assert!(waiting.contains("Connect MetaTrader 5"), "{waiting}");
-    assert!(waiting.contains("Download the bridge"), "{waiting}");
+    assert!(waiting.contains("Download the Expert Advisor"), "{waiting}");
     assert!(
-        waiting.contains("Waiting for the bridge to connect"),
+        waiting.contains("Waiting for the Expert Advisor to connect"),
         "{waiting}"
     );
-    // The bridge sends to port 8766 unless told: only another port is worth a line.
-    assert!(!waiting.contains("127.0.0.1"), "{waiting}");
+    // It sends to port 8766 unless told: only another port needs InpUrl set.
+    assert!(!waiting.contains("InpUrl"), "{waiting}");
 
     let receiving = words("metatrader-receiving");
     assert!(receiving.contains("Receiving"), "{receiving}");
-    assert!(!receiving.contains("Waiting for the bridge"), "{receiving}");
-    assert!(receiving.contains("http://127.0.0.1:9000"), "{receiving}");
+    assert!(!receiving.contains("Waiting for the Expert"), "{receiving}");
+    assert!(
+        receiving.contains("InpUrl to http://127.0.0.1:9000"),
+        "{receiving}"
+    );
 }
 
 #[test]

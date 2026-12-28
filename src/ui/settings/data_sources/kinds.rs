@@ -83,7 +83,7 @@ impl Kind {
             Kind::Database => tr!("A SQLite file or a PostgreSQL server, read with a query."),
             Kind::Push => tr!("Data your own programs send to DegenView."),
             Kind::MetaTrader => {
-                tr!("Live prices from your MetaTrader 5 account, through a small bridge app.")
+                tr!("Live prices from your MetaTrader 5 account, through an Expert Advisor.")
             }
         }
     }
