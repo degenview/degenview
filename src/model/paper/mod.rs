@@ -271,9 +271,8 @@ impl PaperInstrument {
         source: DataSource,
     ) -> Self {
         let symbol = symbol.into();
-        let contract = source.contract(&symbol);
         // Shares and contracts are whole; a currency pair is traded in any amount.
-        let kind = contract.map(|contract| contract.kind);
+        let kind = source.contract_kind(&symbol);
         let whole_units = kind.map_or(source.trades_whole_units(&symbol), |kind| {
             kind == ContractKind::Future
         });
@@ -860,6 +859,20 @@ mod tests {
         }
         let corn = PaperInstrument::chart("ZC=F", "Corn", DataSource::Yahoo);
         assert_eq!(corn.price_unit(), "USX");
+    }
+
+    #[test]
+    fn a_dxfeed_future_is_whole_contracts_of_its_size() {
+        let chart = |symbol| PaperInstrument::chart(symbol, symbol, DataSource::DxFeed);
+        let micro = chart("/MNQH27:XCME");
+        assert_eq!(micro.asset_class, PaperAssetClass::Futures);
+        assert_eq!((micro.tick_size, micro.minimum_quantity), (0.25, 1.0));
+        assert_eq!((micro.contract_multiplier, micro.point_value), (2.0, 2.0));
+        let corn = chart("/ZCH27:XCBT");
+        assert_eq!(
+            (corn.point_value, corn.money_currency().as_str()),
+            (50.0, "USD")
+        );
     }
 
     #[test]
