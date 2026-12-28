@@ -30,6 +30,7 @@ pub mod sound;
 pub mod stream;
 pub mod system;
 pub mod taker_flow;
+pub mod tastytrade;
 pub mod tradingview;
 pub mod update;
 pub mod watchlist_quotes;

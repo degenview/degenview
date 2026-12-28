@@ -30338,3 +30338,59 @@ msgstr "Podłącz tego brokera w Ustawienia ▸ Brokerzy, aby widzieć tu swoje 
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Connect it in Settings to see your account here."
 msgstr "Podłącz go w Ustawieniach, aby widzieć tu swoje konto."
+
+#: src/ui/settings/dxfeed.rs
+msgid "Create an OAuth application with the read scope at tastytrade (Manage ▸ My Profile ▸ API), then a grant for it. DegenView fetches the daily quote token itself."
+msgstr "Utwórz w tastytrade aplikację OAuth z zakresem read (Manage ▸ My Profile ▸ API), a potem grant dla niej. DegenView sam pobiera codzienny token notowań."
+
+#: src/ui/settings/dxfeed.rs
+msgid "Open tastytrade"
+msgstr "Otwórz tastytrade"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Client secret"
+msgstr "Sekret klienta"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Refresh token"
+msgstr "Token odświeżania"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Both are kept in the system's password storage. Leave empty to keep the saved ones."
+msgstr "Oba są przechowywane w systemowym magazynie haseł. Zostaw puste, aby zachować zapisane."
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signing in…"
+msgstr "Logowanie…"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signed in to tastytrade."
+msgstr "Zalogowano do tastytrade."
+
+#: src/ui/settings/dxfeed.rs
+msgid "Remove credentials"
+msgstr "Usuń dane logowania"
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not accept the client secret or refresh token."
+msgstr "tastytrade nie przyjął sekretu klienta lub tokenu odświeżania."
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade could not be reached. It will be tried again."
+msgstr "Nie udało się połączyć z tastytrade. Nastąpi ponowna próba."
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not give a quote token."
+msgstr "tastytrade nie wydał tokenu notowań."
+
+#: src/ui/settings/dxfeed.rs
+msgid "The saved credentials could not be read. Enter them again."
+msgstr "Nie udało się odczytać zapisanych danych logowania. Wpisz je ponownie."
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be removed: {error}"
+msgstr "Nie udało się usunąć danych logowania: {error}"
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be saved: {error}"
+msgstr "Nie udało się zapisać danych logowania: {error}"

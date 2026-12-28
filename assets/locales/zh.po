@@ -27527,3 +27527,59 @@ msgstr "在“设置 ▸ 券商”中连接此券商，即可在此查看账户�
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Connect it in Settings to see your account here."
 msgstr "在设置中连接后，即可在此查看账户。"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Create an OAuth application with the read scope at tastytrade (Manage ▸ My Profile ▸ API), then a grant for it. DegenView fetches the daily quote token itself."
+msgstr "在 tastytrade 创建一个 read 权限的 OAuth 应用（Manage ▸ My Profile ▸ API），再为它创建一个 grant。DegenView 会自行获取每日行情令牌。"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Open tastytrade"
+msgstr "打开 tastytrade"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Client secret"
+msgstr "客户端密钥"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Refresh token"
+msgstr "刷新令牌"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Both are kept in the system's password storage. Leave empty to keep the saved ones."
+msgstr "两者都保存在系统的密码存储中。留空则保留已保存的内容。"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signing in…"
+msgstr "正在登录…"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signed in to tastytrade."
+msgstr "已登录 tastytrade。"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Remove credentials"
+msgstr "移除凭据"
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not accept the client secret or refresh token."
+msgstr "tastytrade 未接受客户端密钥或刷新令牌。"
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade could not be reached. It will be tried again."
+msgstr "无法连接 tastytrade，将会重试。"
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not give a quote token."
+msgstr "tastytrade 未提供行情令牌。"
+
+#: src/ui/settings/dxfeed.rs
+msgid "The saved credentials could not be read. Enter them again."
+msgstr "无法读取已保存的凭据，请重新输入。"
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be removed: {error}"
+msgstr "无法移除凭据：{error}"
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be saved: {error}"
+msgstr "无法保存凭据：{error}"

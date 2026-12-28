@@ -4,7 +4,6 @@
 //! half-typed in one is then still there in the other. The host that owns the instance, and acts on
 //! what the forms ask for, is `host::settings::forms::SharedForms`.
 
-use crate::model::custom::Secret;
 use crate::service::llm::prefs::AiPrefs;
 use crate::ui::settings::ai::{AiAction, AiSettingsState};
 use crate::ui::settings::api_keys::ApiKeysState;
@@ -34,7 +33,7 @@ pub enum FormAction {
     /// MetaTrader was turned on or off.
     SetMetaTrader(bool),
     /// Settings ▸ Market Data ▸ dxFeed, and a token typed there (empty: none).
-    SetDxFeed(crate::model::dxfeed::Settings, Secret),
+    SetDxFeed(crate::ui::settings::dxfeed::Save),
 }
 
 /// What the forms show that they do not keep themselves: the saved values. Read once per frame by
@@ -48,4 +47,5 @@ pub struct FormInputs {
     pub ibkr: crate::service::ibkr::Connection,
     pub metatrader: crate::model::metatrader::Settings,
     pub dxfeed: crate::model::dxfeed::Settings,
+    pub dxfeed_sign_in: crate::model::dxfeed::SignIn,
 }
