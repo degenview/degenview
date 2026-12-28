@@ -1,5 +1,5 @@
 //! Bitpanda Fusion, Bitpanda's trading venue: crypto against euros and other quotes. Every
-//! endpoint needs a Fusion API key (Settings ▸ Bitpanda), sent as `x-api-key`; a key for the
+//! endpoint needs a Fusion API key (Settings ▸ Market Data ▸ Bitpanda), sent as `x-api-key`; a key for the
 //! Bitpanda Public API is refused. There is no socket, so charts and watchlists poll.
 //!
 //! Built from the published specification (`docs.fusion.bitpanda.com`, read 2026-12-20) and
@@ -27,6 +27,7 @@ use super::venue::info::{Caching, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::{NamedAssets, SymbolSearch};
 use crate::error::ProviderError;
+use crate::venue::price_steps::PriceSteps;
 use degenview_market_core::{DataSource, Listing};
 use std::sync::Arc;
 use std::time::Duration;
@@ -56,7 +57,7 @@ impl Bitpanda {
         }
     }
 
-    /// Settings ▸ Bitpanda ▸ Test Connection: one market of the list, asked for with the saved key.
+    /// Settings ▸ Market Data ▸ Bitpanda ▸ Test Connection: one market of the list, asked for with the saved key.
     pub fn test_connection(&self) -> Result<(), ProviderError> {
         self.api
             .get(
@@ -80,6 +81,10 @@ static INFO: VenueInfo = VenueInfo {
 impl Venue for Bitpanda {
     fn info(&self) -> &'static VenueInfo {
         &INFO
+    }
+
+    fn price_steps(&self) -> Option<&dyn PriceSteps> {
+        Some(self)
     }
 
     fn candles(&self) -> Candles<'_> {

@@ -78,7 +78,7 @@ impl Api {
         parse_prices(id, &self.get(token, &url)?)
     }
 
-    /// The top of the book of one pair: what Settings ▸ Tiingo ▸ Test Connection asks.
+    /// The top of the book of one pair: what Settings ▸ Market Data ▸ Tiingo ▸ Test Connection asks.
     pub(super) fn top(&self, token: &str, id: &str) -> Result<(), ProviderError> {
         self.get(token, &format!("{API}/top?tickers={id}"))
             .map(|_| ())

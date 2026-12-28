@@ -70,6 +70,16 @@ impl Calendar {
         self.grid.day_open_ms(day)
     }
 
+    /// When trading in the bar stamped `open` stops, for a stock's day, week or month: the close of
+    /// its last session, hours before the next bar's stamp. `None` for any other bar, which ends
+    /// where its own times say.
+    pub fn closes_at(self, open: i64) -> Option<i64> {
+        (self.stock() && !self.timeframe.is_intraday()).then(|| {
+            let start = self.grid.bucket_start_ms(self.timeframe, open);
+            self.grid.session_end_ms(self.timeframe, start)
+        })
+    }
+
     /// Bars from the one that opens at `from` to the first that starts to trade at or after `to`
     /// (negative before `from`): the bar TradingView puts a time on.
     pub fn bars_to_reach(self, from: i64, to: i64) -> i64 {

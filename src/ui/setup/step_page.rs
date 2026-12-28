@@ -165,6 +165,16 @@ fn form(
         return;
     }
     match step {
+        StepKey::DxFeed => {
+            if let Some(save) = crate::ui::settings::dxfeed::body(
+                ui,
+                &mut forms.dxfeed,
+                &view.inputs.dxfeed,
+                view.inputs.dxfeed_sign_in,
+            ) {
+                actions.push(SetupAction::Form(FormAction::SetDxFeed(save)));
+            }
+        }
         StepKey::MetaTrader => {
             if let Some(enabled) =
                 crate::ui::settings::metatrader::enable(ui, view.inputs.metatrader.enabled)

@@ -398,7 +398,7 @@ impl CoinMarketCap {
         Ok(points)
     }
 
-    /// Settings ▸ CoinMarketCap ▸ Test Connection: one cheap authenticated-if-configured request.
+    /// Settings ▸ Market Data ▸ CoinMarketCap ▸ Test Connection: one cheap authenticated-if-configured request.
     pub fn test_connection(&self) -> Result<(), ProviderError> {
         self.fetch("/v3/fear-and-greed/latest", self.api_key().as_deref())
             .map(|_| ())

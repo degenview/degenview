@@ -1,4 +1,4 @@
-//! `TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D`, `ETH.D` and `USDT.D`: TradingView's `CRYPTOCAP` indices, read from
+//! `TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D`, `ETH.D`, `USDT.D`, `OTHERS` and `OTHERS.D`: TradingView's `CRYPTOCAP` indices, read from
 //! the global-metrics history behind CoinMarketCap's website (`api.coinmarketcap.com/data-api`) and
 //! made TradingView's: it counts the top 125 coins, not the whole market (`composition`).
 //!
@@ -21,7 +21,8 @@
 //! whole. Tether's dominance also reads Tether's own cap from the same website, one pairing rule
 //! for every reading (`with_tether`: the newest hourly point at or before it, else the daily one),
 //! so a chart and a watchlist price say the same of one reading; its history is asked for only
-//! when that index is.
+//! when that index is. `OTHERS` and `OTHERS.D` read the history of every coin that was among the
+//! ten biggest on the chart's days the same way (`with_others`).
 //!
 //! Its concerns are beside this file: `composition` (what TradingView counts: the listing of coins,
 //! the share they are of the whole market, the newest figures), `interval` (the spacings and the
@@ -44,32 +45,61 @@ mod windows;
 use super::ports::cache::CacheStore;
 use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
-use super::ports::http::{Http, Pace};
+use super::ports::http::Pace;
 use super::venue::Venue;
 use super::venue::candles::{Candles, NewestCandles};
 use super::venue::info::{Caching, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use crate::error::{ErrorKind, ProviderError};
-use degenview_market_core::market::crypto_cap::{self, CryptoCap as Index, Reading, with_tether};
+use degenview_market_core::market::crypto_cap::{
+    self, BITCOIN_ID, Coin, CoinCap, Coins, Composition, CryptoCap as Index, ETHER_ID, HELD_FOR_MS,
+    Month, Needs, PAST_SHARES, PastShares, Reading, TETHER_ID, TRADINGVIEW, altcoin_shares,
+    lacks_ether, leaders, with_ether, with_others, with_tether,
+};
 use degenview_market_core::market::samples;
 use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
 use interval::{HISTORY_START_MS, Interval};
 use plan::Span;
+use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
+#[derive(Clone)]
 pub struct CryptoCap {
-    http: Arc<dyn Http>,
+    site: rest::Site,
     clock: Arc<dyn Clock>,
     cache: Arc<dyn CacheStore>,
+    /// What the past is scaled by ([`TRADINGVIEW`]).
+    history: &'static [Month],
+    /// The excluded coins' share of the days that need no request ([`PAST_SHARES`]).
+    past: PastShares,
+    /// Whether a round of prices has been asked for since the start.
+    priced: Arc<AtomicBool>,
+    /// Whether coin histories are being read behind a round of prices.
+    refreshing: Arc<AtomicBool>,
 }
 
 impl CryptoCap {
     pub fn new(context: &MarketContext) -> Self {
         Self {
-            http: context.http.clone(),
+            site: rest::Site::new(context.http.clone(), context.clock.clone()),
             clock: context.clock.clone(),
             cache: context.cache.clone(),
+            history: TRADINGVIEW,
+            past: PAST_SHARES,
+            priced: Arc::default(),
+            refreshing: Arc::default(),
+        }
+    }
+}
+
+impl CryptoCap {
+    /// This venue asking the website nothing, so that every answer comes from what is kept.
+    fn kept_only(&self) -> Self {
+        Self {
+            site: self.site.closed(),
+            ..self.clone()
         }
     }
 }
@@ -122,8 +152,9 @@ impl NewestCandles for CryptoCap {
         if finest != Some(Interval::Minutes5) {
             self.push_newest(&mut readings, now);
         }
-        let readings = self.with_tether_of(index, from, now, readings)?;
-        let readings = self.counted(&self.composition()?, &readings)?;
+        let composition = self.composition()?;
+        let (readings, _) = self.completed(index.needs(), &composition, from, now, readings)?;
+        let readings = self.counted(&composition, &readings)?;
         candles(index, timeframe, count, first_window, &readings)
     }
 }
@@ -149,7 +180,7 @@ impl CryptoCap {
                 span.interval,
                 &span.windows,
                 now_ms,
-                |interval, window| rest::fetch_window(&*self.http, interval, window),
+                |interval, window| rest::fetch_window(&self.site, interval, window),
             );
             match read {
                 Ok(readings) if index == 0 || !readings.is_empty() => {
@@ -186,7 +217,7 @@ impl CryptoCap {
             Interval::Minutes5,
             &Interval::Minutes5.windows(now_ms - 2 * spacing, now_ms),
             now_ms,
-            |interval, window| rest::fetch_window(&*self.http, interval, window),
+            |interval, window| rest::fetch_window(&self.site, interval, window),
         );
         if let Ok(fine) = newest
             && let Some(newest) = fine.last()
@@ -198,43 +229,170 @@ impl CryptoCap {
         }
     }
 
-    /// `readings`, with the cap of Tether each is made at when `index` is Tether's dominance, which
-    /// the global history has no figure of: its own history is asked for then, and for no other
-    /// index. A reading is paired by one rule wherever it is read (`with_tether`): the newest hourly
-    /// point at or before it where hourly points were read, else the newest daily one. Hourly points
-    /// are read from the newest two windows of their grid, or from just before the chart begins;
-    /// daily ones only when the chart begins before the hourly ones do.
-    fn with_tether_of(
+    /// `readings` with what `index` is made of and the global history has no figure of, asked
+    /// for then and for no other index: Tether's cap for its dominance, the caps of the coins
+    /// `OTHERS` leaves out (those of the past and those of `composition`). With them the instant
+    /// up to which every coin read for the newest of them has been heard from: a later reading
+    /// holds an older figure of one.
+    fn completed(
         &self,
-        index: &Index,
+        needs: Needs,
+        composition: &Composition,
         from_ms: i64,
         now_ms: i64,
-        readings: Vec<Reading>,
-    ) -> Result<Vec<Reading>, ProviderError> {
-        if !index.needs_tether() {
-            return Ok(readings);
+        mut readings: Vec<Reading>,
+    ) -> Result<(Vec<Reading>, i64), ProviderError> {
+        if needs.ether {
+            readings = self.filled_ether(readings, now_ms)?;
         }
-        let hourly_from =
-            plan::region_start(Interval::Hour1, now_ms).max(from_ms - Interval::Hour1.spacing_ms());
-        let hourly = windows::tether_caps(
+        let grid = plan::region_start(Interval::Hour1, now_ms);
+        match needs.coins {
+            None => Ok((readings, i64::MAX)),
+            Some(Coins::Tether) => {
+                let (hourly, daily) =
+                    self.coin_history(TETHER_ID, grid, (from_ms, now_ms), now_ms)?;
+                let heard = hourly.last().or(daily.last()).map(|cap| cap.time_ms);
+                Ok((
+                    with_tether(&readings, &hourly, &daily),
+                    heard.unwrap_or(i64::MAX),
+                ))
+            }
+            Some(Coins::Leaders) => {
+                // The days held need no coin. After them the coins are read, from a little
+                // before so their shares are held into the first reading.
+                let end = self.past.end_ms();
+                let held = readings.partition_point(|reading| reading.time_ms < end);
+                let (past, recent) = readings.split_at(held);
+                let mut filled = self.past.filled(past);
+                if recent.is_empty() {
+                    return Ok((filled, i64::MAX));
+                }
+                let from_ms = from_ms.max(end - HELD_FOR_MS);
+                // Each coin over the span it may have been among them; one in the listing's ten
+                // that the list does not have up to now, over as much of the chart as reaches now.
+                let mut spans: BTreeMap<u64, (i64, i64)> = BTreeMap::new();
+                for (id, from, to) in leaders(from_ms, now_ms) {
+                    let span = spans.entry(id).or_insert((from, to));
+                    *span = (span.0.min(from), span.1.max(to));
+                }
+                for id in composition.leader_ids {
+                    if ![0, BITCOIN_ID, ETHER_ID].contains(&id) {
+                        let span = spans.entry(id).or_insert((from_ms, now_ms));
+                        span.1 = now_ms;
+                    }
+                }
+                // The whole market the shares are of, at the spacing of the coins' points and
+                // not of the chart.
+                let hourly_from = grid.max(from_ms - Interval::Hour1.spacing_ms());
+                let hourly_market = self.market(Interval::Hour1, (hourly_from, now_ms), now_ms)?;
+                let daily_market = if from_ms - Interval::Hour1.spacing_ms() < hourly_from {
+                    let from = from_ms - Interval::Day1.spacing_ms();
+                    self.market(Interval::Day1, (from, hourly_from), now_ms)?
+                } else {
+                    Vec::new()
+                };
+                let mut heard = i64::MAX;
+                let coins = spans
+                    .into_iter()
+                    .map(|(id, (from, to))| {
+                        let (hourly, mut daily) =
+                            self.coin_history(id, grid, (from, to), now_ms)?;
+                        // One series: the daily points up to where the hourly ones begin.
+                        if let Some(first) = hourly.first() {
+                            daily.retain(|cap| cap.time_ms < first.time_ms);
+                        }
+                        let mut points = altcoin_shares(&daily_market, &daily);
+                        points.extend(altcoin_shares(&hourly_market, &hourly));
+                        if to >= now_ms
+                            && let Some(last) = points.last()
+                        {
+                            heard = heard.min(last.0);
+                        }
+                        Ok(Coin { id, shares: points })
+                    })
+                    .collect::<Result<Vec<_>, ProviderError>>()?;
+                filled.extend(with_others(recent, &coins));
+                Ok((filled, heard))
+            }
+        }
+    }
+
+    /// The global history at `interval` over `span`, as the charts keep it.
+    fn market(
+        &self,
+        interval: Interval,
+        (from_ms, to_ms): (i64, i64),
+        now_ms: i64,
+    ) -> Result<Vec<Reading>, ProviderError> {
+        windows::readings(
             &*self.cache,
-            Interval::Hour1,
-            &Interval::Hour1.windows(hourly_from, now_ms),
+            interval,
+            &interval.windows(from_ms, to_ms),
             now_ms,
-            |interval, window| rest::fetch_tether_window(&*self.http, interval, window),
+            |interval, window| rest::fetch_window(&self.site, interval, window),
+        )
+    }
+
+    /// `readings` with Ether's share where the global history has none, from the daily history of
+    /// Ether itself, which only a chart reaching that far back asks for.
+    fn filled_ether(
+        &self,
+        readings: Vec<Reading>,
+        now_ms: i64,
+    ) -> Result<Vec<Reading>, ProviderError> {
+        let mut lacking = readings.iter().filter(|reading| lacks_ether(reading));
+        let Some(first) = lacking.next() else {
+            return Ok(readings);
+        };
+        let last = lacking.next_back().unwrap_or(first);
+        let interval = Interval::Day1;
+        let caps = windows::coin_caps(
+            &*self.cache,
+            ETHER_ID,
+            interval,
+            &interval.windows(first.time_ms - interval.spacing_ms(), last.time_ms),
+            now_ms,
+            |interval, window| rest::fetch_coin_window(&self.site, ETHER_ID, interval, window),
         )?;
-        let daily = if from_ms - Interval::Hour1.spacing_ms() < hourly_from {
-            windows::tether_caps(
+        Ok(with_ether(&readings, &caps))
+    }
+
+    /// The hourly and daily caps of one coin behind a chart, over `span` of it. Hourly points are
+    /// read from `grid_ms` on, or from just before the span begins, and only when it reaches
+    /// there; daily ones only when it begins before the hourly ones do.
+    fn coin_history(
+        &self,
+        id: u64,
+        grid_ms: i64,
+        (from_ms, to_ms): (i64, i64),
+        now_ms: i64,
+    ) -> Result<(Vec<CoinCap>, Vec<CoinCap>), ProviderError> {
+        let read = |interval: Interval, from: i64, to: i64| {
+            windows::coin_caps(
                 &*self.cache,
-                Interval::Day1,
-                &Interval::Day1.windows(from_ms - Interval::Day1.spacing_ms(), hourly_from),
+                id,
+                interval,
+                &interval.windows(from, to),
                 now_ms,
-                |interval, window| rest::fetch_tether_window(&*self.http, interval, window),
+                |interval, window| rest::fetch_coin_window(&self.site, id, interval, window),
+            )
+        };
+        let hourly_from = grid_ms.max(from_ms - Interval::Hour1.spacing_ms());
+        let hourly = if to_ms >= hourly_from {
+            read(Interval::Hour1, hourly_from, to_ms)?
+        } else {
+            Vec::new()
+        };
+        let daily = if from_ms - Interval::Hour1.spacing_ms() < hourly_from {
+            read(
+                Interval::Day1,
+                from_ms - Interval::Day1.spacing_ms(),
+                hourly_from.min(to_ms),
             )?
         } else {
             Vec::new()
         };
-        Ok(with_tether(&readings, &hourly, &daily))
+        Ok((hourly, daily))
     }
 }
 

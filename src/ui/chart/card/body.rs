@@ -193,15 +193,10 @@ impl ChartCard {
         if line {
             return OverlayExtent::default();
         }
-        let overlays = || {
-            outputs
-                .iter()
-                .filter(|(output, _, _)| output.overlay)
-                .map(|(output, _, _)| &**output)
-        };
+        let scripts = || outputs.iter().map(|(output, _, _)| &**output);
         let horizontal = &viewport.horizontal;
         let margin = usize::from(self.appearance.canvas.margins.sanitized().right);
-        let future_bars = overlay_future_bars(overlays());
+        let future_bars = script_future_bars(scripts());
         let window = chart::canvas::visible_window_of(
             bars.len(),
             horizontal.visible,
@@ -210,7 +205,7 @@ impl ChartCard {
             self.weigh(bars, chart_type).as_deref(),
         );
         overlay_extent(
-            overlays(),
+            scripts(),
             VisibleBars::from_window(window, bars.len()),
             future_bars,
         )
@@ -268,8 +263,10 @@ impl ChartCard {
         // under it. An armed tool comes first, as it does over everything else on the plot.
         let on_marker = self.marker_has_pointer(ui.ctx())
             && self.markers_take_pointer(drawing.tool, layout.main_visible, replay.selecting);
+        let on_plus = self.plus_has_pointer(ui.ctx());
         let held = on_marker
-            || self.legend_has_pointer(ui.ctx())
+            || on_plus
+            || self.legend_takes_pointer(ui.ctx())
             || self.pointer_is_held(layout.main_visible, replay.selecting);
         let zooming = self.zoom_is_live(layout.main_visible, replay.selecting);
         // A script's point being picked takes the clicks: nothing is drawn or selected.
@@ -353,6 +350,7 @@ impl ChartCard {
         // view over from a zoom in motion before anything reads its geometry.
         let drawing_claims = moving
             || on_marker
+            || on_plus
             || self.layer.claims_drag()
             || self.demonstration_claims_drag()
             || self.values_hold_claims_drag()
@@ -368,6 +366,7 @@ impl ChartCard {
         }
         let navigation = navigation::Navigation {
             regions,
+            panes: scripts::pane_axes(layout),
             shown: view
                 .as_ref()
                 .map(|view| PriceRange::new(view.scale.minimum, view.scale.maximum)),
@@ -389,7 +388,7 @@ impl ChartCard {
         };
         drawing.escape_consumed |= self.handle_input(ui, &navigation);
         self.set_marker_cursor(ui.ctx());
-        self.handle_axis_double_click(response, &regions);
+        self.handle_axis_double_click(response, &navigation);
         let view = if self.viewport == before {
             view
         } else {
@@ -506,8 +505,9 @@ pub(super) fn report_hover(
     let on_pane = layout
         .pane_rects
         .iter()
+        .zip(&layout.pane_specs)
         .zip(&layout.pane_outputs)
-        .find(|(pane, _)| plot.x_range().contains(position.x) && pane.contains(position));
+        .find(|((pane, _), _)| plot.x_range().contains(position.x) && pane.contains(position));
     if !on_plot && on_pane.is_none() {
         return;
     }
@@ -525,15 +525,21 @@ pub(super) fn report_hover(
         };
         pointer.hover_level = Some(HoverLevel::Price(price));
         pointer.hover_anchor = Some(anchor);
-    } else if let Some((pane, (id, pine))) = on_pane {
+    } else if let Some(((pane, spec), (id, pine))) = on_pane {
         let shown = &layout.bars[view.start..view.end];
-        pointer.hover_level =
-            readable_pane_scale(pine, view.visible, shown, plot, *pane, view.slot_width).map(
-                |scale| HoverLevel::Pane {
-                    id: *id,
-                    value: scale.price(position.y),
-                },
-            );
+        pointer.hover_level = readable_pane_scale(
+            pine,
+            view.visible,
+            shown,
+            plot,
+            *pane,
+            view.slot_width,
+            spec.zoom,
+        )
+        .map(|scale| HoverLevel::Pane {
+            id: *id,
+            value: scale.price(position.y),
+        });
     }
 }
 
@@ -551,6 +557,7 @@ impl ChartCard {
     ) {
         let panes = scripts::pane_inputs(
             &layout.pane_rects,
+            &layout.pane_specs,
             &layout.pane_outputs,
             layout.bars,
             view,
@@ -703,6 +710,8 @@ impl ChartCard {
         canvas::paint_background(&painter, rect, style.fill);
 
         if self.paint_placeholder(ui, &response, &painter, args, &mut pointer) {
+            // Nothing is plotted, so no level is left for a click or a key to act at.
+            self.plus = None;
             return pointer;
         }
 
@@ -783,6 +792,7 @@ impl ChartCard {
             ui.ctx().request_repaint();
         }
         let Some(view) = view else {
+            self.plus = None;
             return pointer;
         };
         self.near_oldest = view.start <= self.viewport.horizontal.visible * NEAR_OLDEST_SCREENS;
@@ -803,7 +813,14 @@ impl ChartCard {
         let calendar = self.bar_calendar(chart_type, (symbol, source));
         let projection = view.projection(plot, bars, candles, format, calendar, ui.ctx());
         // Putting a half-placed shape down is done on the plot it was begun on.
-        let panes = scripts::pane_inputs(pane_rects, &layout.pane_outputs, bars, &view, plot);
+        let panes = scripts::pane_inputs(
+            pane_rects,
+            &layout.pane_specs,
+            &layout.pane_outputs,
+            bars,
+            &view,
+            plot,
+        );
         let engaged = self
             .layer
             .engaged_pane()
@@ -829,10 +846,12 @@ impl ChartCard {
             &view.scale,
             drawing,
         );
-        let mut layer = std::mem::take(&mut self.layer);
         let markers_enabled =
             self.markers_take_pointer(drawing.tool, layout.main_visible, replay.selecting);
+        let mut layer = std::mem::take(&mut self.layer);
+        let placing = layer.is_placing();
         let mut overlays = LiveOverlays {
+            placing,
             ui,
             response: &response,
             card: self,
@@ -895,6 +914,17 @@ impl ChartCard {
             ..
         } = overlays;
         self.raised = raised;
+        let offered = !self.preview
+            && self.cursor.caps().axis_tags
+            && drawing.tool == crate::model::Tool::Cursor
+            && !self.is_zoom_armed()
+            && !self.snapshot_select
+            && !replay.selecting
+            && !placing
+            && self.setup.pick.is_none();
+        self.paint_plus_button(
+            ui, &painter, &data, &layout, &view, crosshair, chart_id, offered, &style,
+        );
         pointer.overlay_action = overlay_action.or(indicator_clicked);
         self.plot_controls = controls;
         pointer.on_control = on_overlay_card || self.control_has_pointer(ui.ctx());

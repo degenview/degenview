@@ -43,6 +43,10 @@
   moment the notification centre is quiet). A new alert setting goes into `PriceAlert::duplicate`
   and `same_definition`, and a synced one into `sync::record::project::ALERT_DEFINITION_FIELDS`,
   the only list (apply reads it too).
+- A click on a notification shows the app. macOS: the delegate runs `open -b`. Windows: a toast
+  launches the `degenview-notification:` protocol, registered at each start, so it also works after
+  the sender quit; the new process raises the running window and leaves
+  (`service::system::window_activation`), or starts the app.
 - Unseen count comes from `alerts.lastSeenAt`, never an event flag (snapshot replacement rewrites
   events). `ui::alert::banner` shows over every workspace: the state is one shared `SharedAlertBanner` and each tab window paints it (an egui area stays in the viewport that drew it, and the root viewport is hidden, so painting from `update` shows nothing).
 - Pine snapshots are local. Only the worker holding the Pine lease evaluates them. Use

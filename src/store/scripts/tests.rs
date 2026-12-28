@@ -622,3 +622,43 @@ fn mql_libraries_are_mqh_files_and_resolve_in_includes() {
     assert!(updated_path.extension().is_some_and(|ext| ext == "mq5"));
     let _ = fs::remove_dir_all(root);
 }
+
+#[test]
+fn only_a_save_that_can_run_is_noted_for_the_charts() {
+    let (mut store, root) = temp_store("saved");
+    let script = store
+        .create("Noted", ScriptType::Indicator, None, true)
+        .unwrap();
+    let good = "//@version=6\nindicator(\"Noted\")\nplot(open)\n";
+    store.save(&script.id, good).unwrap();
+    store
+        .save(&script.id, "//@version=6\nindicator(\"Noted\")\nplot(\n")
+        .unwrap();
+    // Other tests save too: only this script's note counts.
+    let noted: Vec<_> = saved::take()
+        .into_iter()
+        .filter(|saved| saved.id == script.id)
+        .collect();
+    assert_eq!(noted.len(), 1);
+    assert_eq!(noted[0].source, good);
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_loaded_chart_is_offered_the_newest_text_that_compiles() {
+    let (mut store, root) = temp_store("current");
+    let script = store
+        .create("Current", ScriptType::Indicator, None, true)
+        .unwrap();
+    assert_eq!(saved::current(&script.id).unwrap().source, script.source);
+    let good = "//@version=6\nindicator(\"Current\")\nplot(open)\n";
+    store.save(&script.id, good).unwrap();
+    store
+        .save(&script.id, "//@version=6\nindicator(\"Current\")\nplot(\n")
+        .unwrap();
+    assert_eq!(saved::current(&script.id).unwrap().source, good);
+
+    store.delete(&script.id).unwrap();
+    assert_eq!(saved::current(&script.id), None);
+    let _ = fs::remove_dir_all(root);
+}

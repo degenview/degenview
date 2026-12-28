@@ -19,7 +19,9 @@ use crate::model::chart::moment_format;
 use crate::model::chart::price_scale::{PriceScaleMode, ScalePick};
 use crate::model::chart::sync::BarPeriod;
 use crate::model::chart::synthetic::{BarShape, Construction, SyntheticBar, SyntheticSeries};
-use crate::model::chart::viewport::{BarAxis, BarWidths, ChartViewport, PriceRange, SavedViewport};
+use crate::model::chart::viewport::{
+    BarAxis, BarWidths, ChartViewport, PriceRange, SavedViewport, VerticalViewport,
+};
 use crate::model::paper::PaperOrderSide;
 use crate::model::pine::instance::{PineInstance, VisualOrder};
 use crate::model::{
@@ -39,7 +41,7 @@ use crate::ui::drawing::layer::{DrawingFrame, DrawingLayer, Pass, Projection, Te
 use crate::ui::drawing::render::TimeIndex;
 use crate::ui::paper::chart_trading::{self, PaperCardState};
 use crate::ui::pine::chart_render::{self, HoverTarget, PineLayer};
-use crate::ui::pine::geometry::{OverlayExtent, VisibleBars, overlay_extent, overlay_future_bars};
+use crate::ui::pine::geometry::{OverlayExtent, VisibleBars, overlay_extent, script_future_bars};
 use crate::ui::replay::overlay::{self, ReplayChartFrame};
 use crate::ui::theme;
 use degenview_market::error::ProviderError;
@@ -170,7 +172,9 @@ use live_overlays::LiveOverlays;
 use overlays::TagBand;
 use paint::VolumeBars;
 pub use plot_map::PlotMap;
+pub use plus_button::{PlusButton, PlusSpot};
 pub use points::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
+use press_claim::PressClaim;
 use price_scale::tick_step;
 pub(in crate::ui) use price_scale::{AxisTicks, PriceScale};
 use scripts::{
@@ -391,6 +395,11 @@ pub struct ChartCard {
     header_controls: std::cell::RefCell<Vec<Rect>>,
     /// Where the navigation and pane buttons stand on the plot this frame.
     plot_controls: Vec<Rect>,
+    /// The plus button on the crosshair's level, as last painted.
+    plus: Option<PlusButton>,
+    /// The level of the plus button whose menu is up.
+    plus_held: Option<PlusSpot>,
+    plus_press: PressClaim,
     /// A human-readable title shown instead of an opaque provider id.
     title: Option<String>,
     /// The choices of a multi-choice prediction market; empty for every other chart.
@@ -420,8 +429,7 @@ pub struct ChartCard {
     /// Where the event markers were at the last frame: a press there is a marker's, not the
     /// chart's.
     event_hits: Vec<Rect>,
-    /// Whether the press being held was made on an event marker.
-    marker_press: Option<bool>,
+    marker_press: PressClaim,
     /// What an event popover's button asked the Financials window for, until the workspace takes
     /// it.
     financials_requested: Option<crate::ui::fundamentals::financials::Place>,
@@ -567,6 +575,7 @@ pub struct ChartCard {
     /// indicator menu it asked for, and the script whose settings are up.
     legend_collapsed: bool,
     legend_covered: Vec<Rect>,
+    legend_press: PressClaim,
     #[cfg(test)]
     legend_toggle: Option<Rect>,
     /// The menu a row asked for: an indicator's, or the status line's.
@@ -629,6 +638,9 @@ impl Default for ChartCard {
             header_wraps: Default::default(),
             header_controls: Default::default(),
             plot_controls: Vec::new(),
+            plus: None,
+            plus_held: None,
+            plus_press: PressClaim::default(),
             title: None,
             series: Vec::new(),
             series_cutoff: None,
@@ -643,7 +655,7 @@ impl Default for ChartCard {
             events_settings_requested: false,
             calendar_requested: None,
             event_hits: Vec::new(),
-            marker_press: None,
+            marker_press: PressClaim::default(),
             financials_requested: None,
             overlay: overlays::OverlayState::default(),
             viewport: ChartViewport::default(),
@@ -708,6 +720,7 @@ impl Default for ChartCard {
             declarations: Declarations::default(),
             legend_collapsed: false,
             legend_covered: Vec::new(),
+            legend_press: PressClaim::default(),
             #[cfg(test)]
             legend_toggle: None,
             indicator_menu: None,
@@ -858,7 +871,7 @@ impl ChartCard {
     /// market's own symbol.
     fn header_name(&self, symbol: &str, source: DataSource) -> String {
         match (&self.title, &self.listing) {
-            (None, Some(listing)) if source.lists_stock(symbol) => listing.company.clone(),
+            (None, Some(listing)) if source.is_named_by_listing(symbol) => listing.company.clone(),
             _ => self.display_title(symbol, source),
         }
     }
@@ -1253,7 +1266,9 @@ mod overlays;
 mod paint;
 mod pane_divider;
 mod plot_map;
+mod plus_button;
 mod points;
+mod press_claim;
 mod price_scale;
 mod scripts;
 mod session_shade;

@@ -105,10 +105,10 @@ fn reason_of(error: &Error) -> UnavailableReason {
 fn advice(reason: UnavailableReason) -> &'static str {
     match reason {
         UnavailableReason::AlpacaKeysMissing => {
-            "Connect Alpaca in DegenView Settings > Alpaca (a sign-in, or API keys)."
+            "Connect Alpaca in DegenView Settings > Market Data > Alpaca (a sign-in, or API keys)."
         }
         UnavailableReason::SecContactMissing => {
-            "Save an email address under DegenView Settings > SEC EDGAR: the SEC requires one."
+            "Save an email address under DegenView Settings > Market Data > SEC EDGAR: the SEC requires one."
         }
         UnavailableReason::NoSecCompany => {
             "The SEC lists no company for this ticker (a fund share class, or a foreign or delisted security)."

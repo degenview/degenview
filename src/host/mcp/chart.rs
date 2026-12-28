@@ -191,6 +191,7 @@ pub fn source_slug(source: DataSource) -> &'static str {
         DataSource::Bitstamp => "bitstamp",
         DataSource::Bitpanda => "bitpanda",
         DataSource::TwelveData => "twelvedata",
+        DataSource::DxFeed => "dxfeed",
         DataSource::Robinhood => "robinhood",
         DataSource::Hyperliquid => "hyperliquid",
         DataSource::CoinGecko => "coingecko",
@@ -602,6 +603,7 @@ pub fn session_statistics(
             data.instrument.source,
             &data.instrument.symbol,
         ),
+        grid: data.instrument.source.market_grid(&data.instrument.symbol),
     };
     crate::mcp::session_stats::session_stats(&meta, data.candles, query)
 }

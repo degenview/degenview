@@ -563,6 +563,7 @@ impl ChartWorkspace {
         {
             workspace.focused = workspace.charts.first().map(|chart| chart.id);
         }
+        workspace.take_library_scripts();
         workspace.restore_baseline(unsaved);
         workspace.shared = drawing::shared::SharedDrawings::with_unsaved(shared);
         workspace.follow_shared_drawings();
@@ -1154,6 +1155,7 @@ mod tests {
                 time_ms: None,
                 price: None,
                 target: crate::model::chart::context::Target::Background,
+                button: None,
             },
         );
         workspace_frame(
@@ -1282,6 +1284,42 @@ mod tests {
         assert!(workspace.tools.properties_open(), "the dialog stays");
         assert_eq!(workspace.tools.active_tool(), crate::model::Tool::TrendLine);
         assert_eq!(workspace.tools.selection().cloned(), selected);
+    }
+
+    #[test]
+    fn a_press_on_the_chart_closes_drawing_properties() {
+        use egui::{Event, Modifiers, PointerButton};
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut workspace = empty_workspace(1);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let store: SharedStore = Arc::new(Mutex::new(
+            crate::store::Store::open_in_memory().expect("in-memory store"),
+        ));
+        let paper = Arc::new(Mutex::new(PaperHost::load(store)));
+        let chart = workspace.charts[0].id;
+        let drawing = crate::workspace::test_support::rectangle(7, 0);
+        workspace.apply_drawing_commands(chart, vec![crate::model::DrawingCommand::Add(drawing)]);
+        workspace.select_drawings(chart, vec![7]);
+        workspace.open_drawing_properties(chart, 7);
+        let mut time = 0.0;
+        for _ in 0..4 {
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        }
+        let pos = egui::pos2(120.0, 300.0);
+        for pressed in [true, false] {
+            let events = vec![
+                Event::PointerMoved(pos),
+                Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                },
+            ];
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, events);
+        }
+        assert!(!workspace.tools.properties_open());
     }
 
     #[test]
@@ -1694,6 +1732,53 @@ mod tests {
         );
         assert_eq!(deleted.layout.active_view_name(), None);
         assert_eq!(restore(None).layout.active_view_id(), None);
+    }
+
+    #[test]
+    fn a_stored_chart_opens_on_the_script_as_saved_since_and_is_no_edit() {
+        use crate::model::pine::script::ScriptType;
+        let ctx = egui::Context::default();
+        let root = std::env::temp_dir().join(format!("degenview-reopen-{}", std::process::id()));
+        let mut scripts = crate::store::scripts::ScriptStore::new(
+            root.join("Scripts"),
+            root.join("ScriptMetadata"),
+        );
+        let script = scripts
+            .create("Reopened", ScriptType::Indicator, None, true)
+            .expect("script");
+        let mut workspace = empty_workspace(19);
+        workspace.add_chart_with_symbol("BTCUSDT", DataSource::Binance, &ctx);
+        workspace.charts[0].chart.add_pine_instance(
+            Some(script.id.clone()),
+            "Reopened",
+            &script.source,
+        );
+        assert!(workspace.save_named("Nico".to_owned(), None));
+        let layout = workspace.layout.active_view_id().expect("saved");
+        let session = workspace.persisted();
+
+        let newer = "//@version=6\nindicator(\"Reopened\")\nplot(open)\n";
+        scripts.save(&script.id, newer).expect("save");
+        let source = |workspace: &ChartWorkspace| {
+            workspace.charts[0].chart.pine_instances()[0].source.clone()
+        };
+
+        let restored = ChartWorkspace::restored(
+            session,
+            workspace.watchlist.clone(),
+            workspace.quote_book.clone(),
+            workspace.quote_coordinator.clone(),
+            workspace.store.clone(),
+            &ctx,
+        );
+        assert_eq!(&*source(&restored), newer);
+        assert_eq!(restored.layout.active_view_id(), Some(layout));
+        assert!(!restored.is_dirty());
+
+        workspace.request_open_saved_view(layout, &ctx);
+        assert_eq!(&*source(&workspace), newer);
+        assert!(!workspace.is_dirty());
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]

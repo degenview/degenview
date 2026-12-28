@@ -3,11 +3,16 @@ use crate::model::portfolio::card::CardKind;
 use crate::model::watchlist::quote::Freshness;
 use crate::service::discovery::coin_index::CoinIndex;
 use crate::service::discovery::names::Listed;
+use crate::service::watchlist_quotes::{
+    Config, QuoteAccess, QuoteProvider, Supply, WatchlistQuoteBook, WatchlistQuoteCoordinator,
+};
 use crate::ui::render_tests::{Screen, gallery_dir};
 use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market::ports::http;
 use degenview_market::venue::options::{OptionChain, OptionQuote};
+use degenview_market::venue::quotes::{Outcome, QuoteRequest};
 use degenview_market::venue::search::EventInfo;
+use degenview_market_core::Listing;
 use degenview_market_core::calendar::civil_from_days;
 use degenview_market_core::market::option;
 use degenview_market_core::{Kline, Timeframe};
@@ -865,7 +870,7 @@ fn the_source_chosen_for_a_stock_lists_its_chain() {
     rig.picker.set_scope(Scope::Options);
     assert_eq!(
         rig.picker.scope.venues(),
-        [DataSource::Alpaca, DataSource::Yahoo]
+        [DataSource::Alpaca, DataSource::Yahoo, DataSource::Ibkr]
     );
     // Before anything is typed the stocks are the keyless source's, unless another is chosen.
     rig.settle();
@@ -1561,20 +1566,22 @@ fn the_empty_indices_tab_lists_every_index_that_is_known_under_its_own_caption()
         rig.heads(),
         [
             "US indices",
+            "Indian indices",
             "Crypto market cap",
             "Vietnam indices",
             "Synthetic indices"
         ]
     );
     let names = rig.names();
-    assert_eq!(names.len(), 11 + 6 + 6 + 52, "{names:?}");
-    assert_eq!(names[11], "TOTAL — Crypto Total Market Cap");
+    assert_eq!(names.len(), 11 + 2 + 8 + 6 + 52, "{names:?}");
+    assert_eq!(names[11], "^NSEI — Nifty 50");
+    assert_eq!(names[13], "TOTAL — Crypto Total Market Cap");
     assert!(names.contains(&"BTC.D — Bitcoin Dominance".to_owned()));
     assert!(names.contains(&"VNINDEX — VN-Index".to_owned()));
     // The caps are one provider's: narrowed to it, they stand alone under their own caption.
     rig.picker.set_venue(Some(DataSource::CryptoCap));
     assert_eq!(rig.heads(), ["Crypto market cap"]);
-    assert_eq!(rig.names().len(), 6);
+    assert_eq!(rig.names().len(), 8);
     // Vietcap's boards stand alone the same way, narrowed to it.
     rig.picker.set_venue(Some(DataSource::Vci));
     assert_eq!(rig.heads(), ["Vietnam indices"]);
@@ -1588,7 +1595,7 @@ fn the_empty_indices_tab_lists_every_index_that_is_known_under_its_own_caption()
     rig.picker.set_scope(Scope::Stocks);
     rig.settle();
     assert!(!rig.names().iter().any(|name| name.starts_with("TOTAL")));
-    // Its box is empty to popular markets (or recent picks), not to a headed list of the six.
+    // Its box is empty to popular markets (or recent picks), not to a headed list of the eight.
     rig.picker.set_scope(Scope::Crypto);
     rig.settle();
     assert_eq!(rig.heads(), ["Popular"]);
@@ -2576,4 +2583,53 @@ fn a_picker_opened_from_a_sheet_lies_over_it_though_the_layer_is_older() {
         kit::sheet::window_id(ctx, egui::Id::unique("symbol_picker")),
     );
     assert_eq!(ctx.layer_id_at(centre), Some(picker));
+}
+
+/// Pine Studio and a script alert have no workspace to price the highlighted market for them.
+#[test]
+fn a_scripts_picker_asks_for_the_price_of_the_highlighted_market() {
+    let book = WatchlistQuoteBook::default();
+    let coordinator = WatchlistQuoteCoordinator::with_provider(
+        book.clone(),
+        Arc::new(|| {}),
+        Arc::new(NoPrices),
+        Config::default(),
+    );
+    let mut rig = Rig::new(800.0, "btc");
+    rig.picker.open_for_script("BTCUSDT", None);
+    rig.settle();
+    install_quotes(
+        &rig.screen.ctx,
+        QuoteAccess {
+            book,
+            coordinator: coordinator.clone(),
+        },
+    );
+
+    let picker = &mut rig.picker;
+    rig.screen.run(Vec::new(), |ui| {
+        picker.show_for_script(ui.ctx());
+    });
+
+    assert!(coordinator.has_subscriptions());
+}
+
+struct NoPrices;
+
+impl QuoteProvider for NoPrices {
+    fn supply(&self, _: Listing) -> Supply {
+        Supply::None
+    }
+
+    fn quotes(&self, _: Listing, _: &[QuoteRequest]) -> Result<Outcome, ProviderError> {
+        Ok(Outcome::default())
+    }
+
+    fn batch_size(&self, _: Listing) -> usize {
+        1
+    }
+
+    fn resolve_chain(&self, _: DataSource, _: &str) -> Option<String> {
+        None
+    }
 }

@@ -646,6 +646,7 @@ impl ChartWorkspace {
         self.layout.start_blank = false;
         self.drop_unsaved_shared();
         self.follow_shared_drawings();
+        self.take_library_scripts();
     }
 
     /// Rebuilds the workspace from a saved layout; the one place a layout is applied.

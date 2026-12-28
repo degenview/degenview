@@ -22,6 +22,7 @@ use super::venue::info::{Caching, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use super::venue::streams::{CandleStream, QuoteStream};
+use crate::venue::price_steps::PriceSteps;
 use degenview_market_core::{DataSource, Listing};
 use std::sync::Arc;
 use std::time::Duration;
@@ -54,6 +55,10 @@ static INFO: VenueInfo = VenueInfo {
 impl Venue for Okx {
     fn info(&self) -> &'static VenueInfo {
         &INFO
+    }
+
+    fn price_steps(&self) -> Option<&dyn PriceSteps> {
+        Some(self)
     }
 
     fn candles(&self) -> Candles<'_> {

@@ -37,6 +37,7 @@ fn source(source: DataSource) -> ImageSource<'static> {
         DataSource::TwelveData => {
             egui::include_image!("../../../assets/source_logos/twelvedata.svg")
         }
+        DataSource::DxFeed => egui::include_image!("../../../assets/source_logos/dxfeed.svg"),
         DataSource::Biquote => egui::include_image!("../../../assets/source_logos/biquote.svg"),
         DataSource::MetaTrader => {
             egui::include_image!("../../../assets/source_logos/metatrader.svg")
@@ -162,12 +163,15 @@ mod tests {
             DataSource::DexScreener,
             DataSource::Alpaca,
             DataSource::Yahoo,
+            DataSource::Ibkr,
             DataSource::Oanda,
             DataSource::Polymarket,
             DataSource::Kalshi,
             DataSource::CoinMarketCap,
+            DataSource::TwelveData,
+            DataSource::DxFeed,
         ];
-        let mut screen = Screen::new(vec2(800.0, 280.0));
+        let mut screen = Screen::new(vec2(944.0, 280.0));
         egui_extras::install_image_loaders(&screen.ctx);
         let mut last = None;
         for _ in 0..4 {

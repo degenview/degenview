@@ -146,6 +146,7 @@ impl ChartWorkspace {
 
         let mut drawing_commands: Vec<(u64, Vec<DrawingCommand>)> = Vec::new();
         let mut drawing_select: Option<(u64, Vec<u64>)> = None;
+        let plus_held = self.open_plus_level();
         let mut drawing_put_down = false;
         let mut pressed_chart: Option<u64> = None;
         let picture_work = self.content.work_snapshot(self.focused);
@@ -449,6 +450,12 @@ impl ChartWorkspace {
                                     .map(|(_, draft)| draft),
                             );
                         chart.chart.set_zoom_armed(zoom_armed);
+                        chart.chart.set_plus_held(
+                            plus_held
+                                .clone()
+                                .filter(|(chart, _)| *chart == chart_id)
+                                .map(|(_, spot)| spot),
+                        );
                         let cursor = if asking_chart == Some(chart_id) {
                             CursorMode::Cross
                         } else {
@@ -860,7 +867,9 @@ impl ChartWorkspace {
 
     /// Whether a menu or popover is up, which the next press outside it only shuts.
     fn menu_over_charts(&self, ctx: &egui::Context) -> bool {
-        egui::Popup::is_any_open(ctx) || ui::kit::popover::is_open(ctx) || self.context_menu_open()
+        ui::kit::focus::any_menu_open(ctx)
+            || ui::kit::popover::is_open(ctx)
+            || self.context_menu_open()
     }
 
     /// Whether something lies over the charts that a plain key press is for, Esc or typing: any

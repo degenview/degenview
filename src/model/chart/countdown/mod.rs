@@ -34,7 +34,7 @@ const CLOSE_TOLERANCE_MS: i64 = SECOND_MS;
 /// (Renko, Kagi, Line Break, Point & Figure, Range) closes a bar when the price has moved, which
 /// no countdown can promise. Heikin Ashi has one bar per source candle and counts down with it.
 /// A source whose candles are not cut on a clock known here (the UTC day, the forex day, the hours
-/// of a future or of a US or Toronto stock), or are not real-time bars, has no countdown either
+/// of a future, of a US or Toronto stock or of an Indian share), or are not real-time bars, has no countdown either
 /// (see [`DataSource::counts_down_bars_of`]). A source that publishes no hours counts down only
 /// while it answers that the market is trading ([`DataSource::counts_down_only_while_said_open`]).
 pub fn eligible(chart_type: ChartType, source: DataSource, symbol: &str) -> bool {
@@ -99,6 +99,12 @@ impl Countdown {
         }
         let grid = input.source.session_grid(input.symbol, input.session);
         let newest = input.newest?;
+        if input.timeframe.nominal_ms() <= DAY_MS
+            && input.source.counts_down_from_todays_candle(input.symbol)
+            && grid.trading_day(newest.open_time) != grid.trading_day(market_ms)
+        {
+            return None;
+        }
         // A clock set back makes the last answer look as if it came from the future: as far from
         // now as it is out, it is not to be trusted either way.
         if input.data_age_ms?.abs() > input.refresh_ms * STALE_AFTER_REFRESHES {

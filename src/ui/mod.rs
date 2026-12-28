@@ -33,7 +33,6 @@ pub mod workspace;
 pub use alert::lines::AlertMove;
 #[cfg(test)]
 pub use chart::card::ChartPointer;
-pub use chart::card::ContextRequest;
 #[cfg(test)]
 pub use chart::card::HoverLevel;
 pub use chart::card::PREVIEW_INSTANCE;
@@ -47,6 +46,7 @@ pub use chart::card::{
     ChartCard, ChartCardAction, CrosshairInfo, ErrorAction, ReplayGap, Scrolled, SeriesLine,
     WatchlistMembership,
 };
+pub use chart::card::{ContextRequest, PlusButton, PlusSpot};
 pub use chart::card::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
 pub use chart::card::{SnapshotError, SnapshotFrame};
 pub use chart::card::{ViewMove, ViewStep};

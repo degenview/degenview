@@ -98,3 +98,30 @@ fn a_record_that_is_not_a_theme_is_kept_not_applied() {
         "{kept:?}"
     );
 }
+
+#[test]
+fn an_unsaved_delete_keeps_a_theme_the_other_mac_changed() {
+    let _theme = RestoreDefaultTheme;
+    let (_cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    let on_a = host(&a);
+    let nord = AppThemeRef::BuiltIn(AppBuiltIn::Nord);
+    let id = on_a.create("Night", nord).unwrap();
+    on_a.flush(&a.store.lock().unwrap());
+    settle(&mut a, &mut b);
+
+    let on_b = host(&b);
+    on_b.delete(id).unwrap();
+    on_a.rename(id, "Kept").unwrap();
+    on_a.flush(&a.store.lock().unwrap());
+    settle(&mut a, &mut b);
+    on_b.flush(&b.store.lock().unwrap());
+    settle(&mut a, &mut b);
+
+    for mac in [&a, &b] {
+        let themes = mac.store.lock().unwrap().load_app_themes();
+        let names: Vec<_> = themes.book.saved().iter().map(|t| &t.name).collect();
+        assert_eq!(names, ["Kept"]);
+    }
+}

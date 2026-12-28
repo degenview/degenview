@@ -5,6 +5,7 @@ use super::endpoints::{Endpoints, endpoints};
 use crate::catalog::search;
 use crate::error::ProviderError;
 use crate::ports::http::Request;
+use crate::venue::price_steps::PriceSteps;
 use crate::venue::search::{Found, SearchResult, TraditionalListings};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::grammar::perpetual::{join_market, split_market};
@@ -19,6 +20,10 @@ impl Binance {
     /// The hits of both markets ([`search::both_markets`]). `BTC-USDT` and `btc/usdt` find
     /// `BTCUSDT`: Binance writes no separator.
     pub(super) fn search(&self, query: &str) -> Result<Found, ProviderError> {
+        crate::open_interest::search(query, |query| self.search_pairs(query))
+    }
+
+    fn search_pairs(&self, query: &str) -> Result<Found, ProviderError> {
         let needle = normalize(query);
         search::both_markets(query, |market| {
             let endpoints = endpoints(market);
@@ -60,6 +65,15 @@ impl Binance {
                 .paced(super::pace(endpoints.listing, weight)),
         )?;
         parse_pairs(endpoints.listing, &body, endpoints.lists)
+    }
+}
+
+impl PriceSteps for Binance {
+    fn price_step(&self, symbol: &str) -> Result<Option<f64>, ProviderError> {
+        let (pair, market) = split_market(symbol);
+        Ok(self
+            .tick_size(market, pair)?
+            .and_then(|tick| search::parse_step(&tick)))
     }
 }
 

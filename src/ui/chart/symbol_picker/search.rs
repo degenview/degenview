@@ -28,6 +28,7 @@ use degenview_market_core::market::currency::is_dollar_quote;
 use degenview_market_core::market::deriv;
 use degenview_market_core::market::grammar;
 use degenview_market_core::market::grammar::biquote::Class;
+use degenview_market_core::market::grammar::dxfeed;
 use degenview_market_core::market::index;
 use degenview_market_core::market::metatrader::Kind;
 use degenview_market_core::market::well_known;
@@ -43,7 +44,7 @@ const RELATED_LIMIT: usize = 6;
 
 /// The markets the picker lists, in the order the providers are asked (and so the order exchanges
 /// that list the same market appear in).
-pub const PROVIDERS: [DataSource; 29] = [
+pub const PROVIDERS: [DataSource; 30] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -76,6 +77,8 @@ pub const PROVIDERS: [DataSource; 29] = [
     DataSource::Oanda,
     // One key for the US markets, pairs and coins, which only exists once it is saved.
     DataSource::TwelveData,
+    // The public demo or the person's own account, listed while turned on.
+    DataSource::DxFeed,
     // Indicative prices from third parties: listed after the venues markets trade on.
     DataSource::Biquote,
     // Indices Deriv generates itself, a market nowhere else.
@@ -85,9 +88,14 @@ pub const PROVIDERS: [DataSource; 29] = [
 ];
 
 /// Whether the picker asks `source` on this computer: every provider, but a MetaTrader 5 terminal
-/// only while it is turned on. Naming it (`MT5:`) still asks, so that the answer can say so.
+/// and dxFeed only while turned on. Naming one (`MT5:`, `DXFEED:`) still asks, so that the answer
+/// can say so.
 fn offered(source: DataSource) -> bool {
-    source != DataSource::MetaTrader || crate::service::metatrader::bridge().settings().enabled
+    match source {
+        DataSource::MetaTrader => crate::service::metatrader::bridge().settings().enabled,
+        DataSource::DxFeed => crate::service::dxfeed::link().settings().enabled,
+        _ => true,
+    }
 }
 
 /// The prediction markets the Predictions tab asks, in the order their answers are listed.
@@ -167,8 +175,8 @@ impl Scope {
                 Self::Etfs | Self::Futures | Self::Options | Self::Predictions | Self::Dashboards
             );
         }
-        // A terminal lists every kind of market too.
-        if source == DataSource::MetaTrader {
+        // A terminal lists every kind of market too, and so does dxFeed.
+        if matches!(source, DataSource::MetaTrader | DataSource::DxFeed) {
             return !matches!(self, Self::Options | Self::Predictions | Self::Dashboards);
         }
         // Twelve Data lists shares and funds, pairs and coins: everything but indices, futures and
@@ -214,6 +222,9 @@ impl Scope {
     /// are listed under Indices, its futures under Futures and its currency pairs under Forex, none
     /// among its stocks, and a forex source's currency pairs are no index.
     pub fn shows(self, result: &SearchResult) -> bool {
+        if is_dxfeed_future(result) {
+            return matches!(self, Self::All | Self::Watchlists | Self::Futures);
+        }
         if let Some(class) = result.source.market_class(&result.full_symbol) {
             return match self {
                 Self::All | Self::Watchlists => true,
@@ -322,10 +333,21 @@ impl Scope {
     }
 }
 
-/// Every index Yahoo charts here: what the Indices tab lists before anything is typed.
+/// The US indices Yahoo charts here: what the Indices tab lists first before anything is typed.
 pub fn us_indices() -> Vec<SearchResult> {
+    yahoo_indices("USD")
+}
+
+/// The Indian indices Yahoo charts here: what the Indices tab lists after the US ones.
+pub fn indian_indices() -> Vec<SearchResult> {
+    yahoo_indices("INR")
+}
+
+/// Yahoo's listed indices whose level is in `currency`.
+fn yahoo_indices(currency: &str) -> Vec<SearchResult> {
     index::STOCK_INDICES
         .iter()
+        .filter(|index| index.currency() == currency)
         .map(|index| {
             SearchResult::new(
                 DataSource::Yahoo,
@@ -336,7 +358,7 @@ pub fn us_indices() -> Vec<SearchResult> {
         .collect()
 }
 
-/// Every crypto market cap and dominance: what the Indices tab lists after the US indices before
+/// Every crypto market cap and dominance: what the Indices tab lists after Yahoo's indices before
 /// anything is typed.
 pub fn crypto_caps() -> Vec<SearchResult> {
     crypto_cap::CRYPTO_CAPS
@@ -430,7 +452,8 @@ pub fn market_kind(source: DataSource) -> &'static str {
         | DataSource::Yahoo
         | DataSource::Ibkr
         | DataSource::Vci
-        | DataSource::Moex => {
+        | DataSource::Moex
+        | DataSource::DxFeed => {
             tr!("Stock")
         }
         DataSource::Oanda | DataSource::Tiingo | DataSource::Biquote => tr!("Forex"),
@@ -447,6 +470,11 @@ pub fn market_kind(source: DataSource) -> &'static str {
 /// Whether a hit is a stock market index, listed beside its source's other markets.
 fn is_index(result: &SearchResult) -> bool {
     result.source.is_index(&result.full_symbol)
+}
+
+/// Whether a hit is one of dxFeed's futures, which its ids say with a leading slash.
+fn is_dxfeed_future(result: &SearchResult) -> bool {
+    result.source == DataSource::DxFeed && dxfeed::is_future(&result.full_symbol)
 }
 
 /// Whether `result` is a future (or a currency pair) of the fixed list.
@@ -477,6 +505,7 @@ pub fn hit_kind(result: &SearchResult) -> &'static str {
         Market::Perpetual => tr!("Perpetual"),
         Market::Spot if is_index(result) => tr!("Index"),
         Market::Spot if result.etf => tr!("ETF"),
+        Market::Spot if is_dxfeed_future(result) => tr!("Futures"),
         Market::Spot => contract_kind(result).unwrap_or_else(|| {
             if let Some(kind) = result.source.terminal_kind(&result.full_symbol) {
                 return terminal_hit_kind(kind);
@@ -534,6 +563,7 @@ pub fn venue_group(source: DataSource) -> &'static str {
         | DataSource::Oanda
         | DataSource::Tiingo
         | DataSource::TwelveData
+        | DataSource::DxFeed
         | DataSource::Biquote
         | DataSource::MetaTrader => {
             tr!("Stocks & forex")
@@ -585,7 +615,7 @@ pub fn trading_kind(result: &SearchResult) -> &'static str {
         | DataSource::Moex => {
             tr!("Stock")
         }
-        DataSource::Biquote | DataSource::TwelveData
+        DataSource::Biquote | DataSource::TwelveData | DataSource::DxFeed
             if result.source.market_class(&result.full_symbol) == Some(Class::Stock) =>
         {
             tr!("Stock")
@@ -1042,7 +1072,9 @@ mod tests {
         // The Forex tab keeps the CFDs it always listed.
         assert!(Scope::Forex.shows(&cfd) && Scope::Forex.shows(&pair));
         assert_eq!(us_indices().len(), 11);
-        assert!(us_indices().iter().all(|hit| Scope::Indices.shows(hit)));
+        assert_eq!(indian_indices().len(), 2);
+        let mut listed = us_indices().into_iter().chain(indian_indices());
+        assert!(listed.all(|hit| Scope::Indices.shows(&hit)));
         let synthetic = synthetic_indices();
         assert_eq!(synthetic.len(), 52);
         assert!(synthetic.iter().all(|hit| Scope::Indices.shows(hit)));
@@ -1141,9 +1173,9 @@ mod tests {
                 DataSource::Deriv,
             ]
         );
-        // A terminal that is not turned on is offered nowhere.
-        assert_eq!(Scope::All.venues().len(), PROVIDERS.len() - 1);
-        assert_eq!(Scope::Watchlists.venues().len(), PROVIDERS.len() - 1);
+        // A terminal and dxFeed are offered nowhere while they are not turned on.
+        assert_eq!(Scope::All.venues().len(), PROVIDERS.len() - 2);
+        assert_eq!(Scope::Watchlists.venues().len(), PROVIDERS.len() - 2);
         assert_eq!(Scope::Predictions.venues(), PREDICTION_PROVIDERS);
     }
 

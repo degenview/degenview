@@ -1,6 +1,6 @@
 # Interactive Brokers (Trader Workstation / IB Gateway)
 
-`DataSource::Ibkr` charts and prices **US shares and funds** from the person's own Trader Workstation
+`DataSource::Ibkr` charts and prices **US shares, funds and their options** from the person's own Trader Workstation
 (TWS) or IB Gateway, through its API socket. The program holds the sign-in to Interactive Brokers, so
 the app keeps **no key, token or password** for it, and it never places an order (market data only;
 live trading is Settings ▸ Brokers). What the person sees is what their market data subscriptions
@@ -15,7 +15,7 @@ allow: real-time where they subscribe, delayed otherwise (the connection asks fo
 | The port: `Gateway { check, bars, search, prices }` and its typed answers | `crates/market/src/ports/gateway.rs`; `FakeGateway` in `ports::fakes` |
 | The venue: candles (paged by `kline_endpoint`), search, quotes, the program's error codes → `ErrorKind` | `crates/market/src/ibkr/` |
 | The real client (`ibapi`, blocking, no async runtime), connection, pacing, kept bars | `src/service/wiring/gateway/` |
-| The one setting, `ibkr.connection` (host, port; this computer only) | `service::ibkr`, Settings ▸ Interactive Brokers (`ui::settings::ibkr`) |
+| The one setting, `ibkr.connection` (host, port; this computer only) | `service::ibkr`, Settings ▸ Market Data ▸ Interactive Brokers (`ui::settings::ibkr`) |
 
 The market crate has no network: a venue test gives it a `FakeGateway`. Only `service::wiring::gateway`
 names `ibapi`.
@@ -23,7 +23,7 @@ names `ibapi`.
 ## What it serves
 
 - **Stocks and ETFs on SMART, in USD, regular session only.** No pre or post market (`has_extended_hours`
-  is false), no non-US listings, forex, futures or options yet.
+  is false), no non-US listings, forex or futures yet. Options are those of US shares and funds (see Options).
 - **Natives** 1m, 5m, 15m, 30m, 1D. Hours, weeks and months fold from half hours and days on the
   session grid. IBKR's own `1 hour`, `1 week` and `1 month` bars are **not** used: how they align with
   `Grid::UsEquities` was not measured.
@@ -37,6 +37,23 @@ names `ibapi`.
 - **Prices.** One short market data stream per share (not a snapshot: snapshots can be charged), the
   last trade and the previous close, read for up to 3 s. The watchlist asks every 15 s.
 
+## Options
+
+Contracts are named by their OCC symbol, as for Yahoo Finance and Alpaca (`DataSource::lists_options`);
+to the program that is its local symbol with the root padded to six (`bars::contract`).
+
+- **Chain** (`crates/market/src/ibkr/options.rs`): dates from the program's option parameters
+  (standard multiplier 100 only), one date's contracts from `contract_details` (adjusted roots such as
+  `AAPL1` are left out). Only the 40 contracts nearest the share's price are marked (bid, ask, last,
+  volume, open interest), one short stream each, as the program limits streams; the others list
+  their strike alone. No implied volatility is read: the app solves it from bid and ask.
+- **Bars.** The program has no end-of-day bars for options, so a contract's natives are 1m to 30m
+  and its days fold from half hours. History is asked three times further back than a share's, as a
+  thin contract has bars missing. A request is never longer than 365 days (the program wants years
+  past that).
+- Contracts carry no delay mark, as shares carry none.
+- A share class (`BRKB` in a contract's root) does not reopen its chain from a chart.
+
 ## Connection
 
 - With no port saved the app tries `127.0.0.1` on **7496** (TWS live), **7497** (TWS paper),
@@ -44,9 +61,9 @@ names `ibapi`.
   only address tried. The connection is direct (no proxy), as it is a program on the same computer.
 - Client ids 4300 to 4309, the first the program does not refuse as in use.
 - A failed connection is believed for 4 s, so a picker search without TWS running does not retry at
-  every key press. Nothing reaches the person unless they asked for Interactive Brokers (the failure
-  of a source with no Settings notice is not shown by the picker); a chart says
-  `ErrorKind::NotListening` ("Start Trader Workstation…") or `SignedOut`.
+  every key press. Nothing reaches the person unless they asked for Interactive Brokers: the picker
+  reports `NotListening` and `SignedOut` only for a search naming it (`notice::empty_list_failure`);
+  a chart says `ErrorKind::NotListening` ("Start Trader Workstation…") or `SignedOut`.
 - `ibapi` reconnects a lost connection by itself (twenty attempts, up to 30 s apart) and a request made
   meanwhile waits for that. The gateway therefore drops a connection that is not up
   (`Client::is_connected`) and connects afresh, which answers "not running" at once or finds the
@@ -65,6 +82,9 @@ names `ibapi`.
   (`bars::Live`): the first ask sends it and waits for the bars; later asks (the chart refreshes every
   5 s) are served from what it streamed since. At most 6 are kept, each dropped after 150 s unasked;
   asking for more bars than it holds replaces it.
+- TWS updates a kept request every 5 s while its market trades. Without real-time permission it
+  sends the first bars and then nothing, with no error, so a request that has been silent for 60 s
+  while the market is open is replaced (`bars::Patience`).
 - Older pages are one request each, `ending` where the chart's oldest bar begins.
 - Duration is asked as whole days with two to spare for holidays (`bars::duration`); the venue keeps
   the newest `count`.

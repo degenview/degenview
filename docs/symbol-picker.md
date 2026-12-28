@@ -13,6 +13,8 @@ prediction market, a CoinMarketCap index or a view of the user's portfolios. It 
 - Pine Studio's market button and a script alert's market field: **Script** mode
   (`symbol_picker::script`), a pick is the market a script runs on. Both take whatever a chart takes
   a script on (`DataSource::takes_indicators`), formulas included. Neither keeps a list of its own.
+  The highlighted market is priced as on a workspace (`SymbolPicker::highlighted_quote`); having no
+  workspace, these pickers find the feed `install_quotes` left on the egui context.
 
 The workspace side (`src/workspace/chart/symbol_picker.rs`) opens it, keeps the highlighted market
 priced, feeds it the watchlists and portfolios while their tabs show, and applies a pick. The
@@ -84,12 +86,12 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     `SPX` too; see [Market data](agent-guides/market-data.md)) and Oanda's and Tiingo's CFDs on
     them. They say "Index" and are in All too; Yahoo's are not under Stocks, and the CFDs stay
     under Forex. With the box empty the tab lists all of Yahoo's, not the recent picks, and under a
-    second heading "Crypto market cap" the six of `CRYPTOCAP` (below), then Vietcap's headline
+    second heading "Crypto market cap" the eight of `CRYPTOCAP` (below), then Vietcap's headline
     indices and, under "Synthetic indices", all of Deriv's (`search::synthetic_indices`). The **Crypto** tab lists them when
     something typed finds them, but its empty box stays on recents or popular markets: it has no
     headed list of its own.
   - **Crypto market caps** (`DataSource::CryptoCap`, `TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D`, `ETH.D`,
-    `USDT.D`; see [Market data](agent-guides/market-data.md#crypto-market-caps)) are a venue of the
+    `USDT.D`, `OTHERS`, `OTHERS.D`; see [Market data](agent-guides/market-data.md#crypto-market-caps)) are a venue of the
     picker, found in All, Crypto and Indices (`Scope::includes`; not Stocks or Forex) and listed in the venue
     pull-down, as `CRYPTOCAP`, under "DEX & aggregators". Its venue answers from the fixed table
     (`market::crypto_cap::matching`: the start of a ticker or of the name, or from three letters the start of
@@ -149,8 +151,8 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     a check marks a card or index already on the tab (`Env::cards_on_tab`). Without a portfolio the
     cards are not offered and a note says where they come from (`wants_portfolios` feeds the list
     while the tab shows). Nothing here has a price to fetch.
-  - **Options** (`options/`) charts one option contract of a US stock or ETF, from Yahoo Finance or
-    Alpaca. It takes two steps. First the stock: the box searches both sources' shares and funds
+  - **Options** (`options/`) charts one option contract of a US stock or ETF, from Yahoo Finance,
+    Alpaca or Interactive Brokers. It takes two steps. First the stock: the box searches both sources' shares and funds
     (Alpaca's need its keys), the pull-down narrows to one, and the row chosen says who lists the
     chain. Empty, it lists contracts picked lately and the well-known stocks, Yahoo's unless Alpaca
     is chosen. Return or a click on a stock opens its
@@ -194,7 +196,7 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     contract symbol (`AAPL261218C00200000`) typed on All also finds it.
 - **Typed `VENUE:SYMBOL`** (`lookup.rs`, in every mode): `BINANCE:BTCUSDT`, `nasdaq: aapl`. The prefix
   is read by `degenview_market_core::market::venue`, the same parser the watchlist import uses (a provider's
-  watchlist slug, `TSX`, `TSXV`, `TADAWUL` or `BVC` (Yahoo Finance's `.TO`, `.V`, `.SR` and `.CL`), or a US exchange, which is
+  watchlist slug, `TSX`, `TSXV`, `TADAWUL`, `BVC` or `NSE` (Yahoo Finance's `.TO`, `.V`, `.SR`, `.CL` and `.NS`), or a US exchange, which is
   Alpaca's with keys saved and else Yahoo Finance's,
   `api_keys::stock_source`), in any case and with spaces. The symbol is the
   query and the prefix's provider the venue filter, over whatever the pull-down says (the pull-down

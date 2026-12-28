@@ -350,7 +350,7 @@ pub fn show(ctx: &egui::Context, state: &mut WebhookEditorState) -> Option<Webho
         });
     });
     // A menu that is open takes Return and Escape for itself.
-    if !egui::Popup::is_any_open(ctx) {
+    if !crate::ui::kit::focus::any_menu_open(ctx) {
         if ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
             outcome = Some(WebhookEditorOutcome::Cancel);
         } else if outcome.is_none() && ctx.input(|input| input.key_pressed(egui::Key::Enter)) {

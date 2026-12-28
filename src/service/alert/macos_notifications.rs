@@ -80,6 +80,29 @@ fn toast_tag(identifier: &str) -> String {
         .collect()
 }
 
+/// The URL protocol a click on a toast opens. Windows starts the registered program with
+/// [`FROM_NOTIFICATION`], which works after the program that showed the toast has quit.
+#[cfg(any(windows, test))]
+const TOAST_PROTOCOL: &str = "degenview-notification";
+
+/// The argument of a start that a clicked notification asked for.
+#[cfg(windows)]
+pub const FROM_NOTIFICATION: &str = "--from-notification";
+
+/// The toast, its two lines empty: [`platform`] fills them with text nodes, so a title or message
+/// needs no escaping. `sound` off is for a trigger that plays its own: no system chime.
+#[cfg(any(windows, test))]
+fn toast_xml(sound: bool) -> String {
+    let audio = if sound {
+        ""
+    } else {
+        r#"<audio silent="true"/>"#
+    };
+    format!(
+        r#"<toast activationType="protocol" launch="{TOAST_PROTOCOL}:"><visual><binding template="ToastGeneric"><text/><text/></binding></visual>{audio}</toast>"#
+    )
+}
+
 /// What one line of a toast may hold, cut to `limit` characters. Windows refuses the whole toast
 /// for a control character or for more than about 12 KB of XML, and shows only a few lines anyway.
 #[cfg(any(windows, test))]
@@ -303,10 +326,6 @@ mod platform {
     };
     use windows::core::HSTRING;
 
-    /// [`toast`] fills the two lines with text nodes, so a title or message needs no escaping.
-    const TOAST: &str = r#"<toast><visual><binding template="ToastGeneric"><text/><text/></binding></visual></toast>"#;
-    /// For a trigger that plays its own sound (or with sound off): no system chime.
-    const SILENT_TOAST: &str = r#"<toast><visual><binding template="ToastGeneric"><text/><text/></binding></visual><audio silent="true"/></toast>"#;
     const GROUP: &str = "degenview-alerts";
     const TITLE_CHARS: usize = 200;
     const BODY_CHARS: usize = 1_000;
@@ -321,6 +340,7 @@ mod platform {
     impl NativeNotifier {
         pub fn new() -> Self {
             register_app_id();
+            register_protocol();
             Self
         }
     }
@@ -334,6 +354,22 @@ mod platform {
         if let Some(icon) = icon_path() {
             set_value(&key, "IconUri", &icon.to_string_lossy());
         }
+    }
+
+    /// Makes [`TOAST_PROTOCOL`] start this program. Written at each start, so it follows the
+    /// program to wherever an update or a move put it.
+    fn register_protocol() {
+        let Ok(program) = std::env::current_exe() else {
+            return;
+        };
+        let key = format!(r"Software\Classes\{TOAST_PROTOCOL}");
+        set_value(&key, "", "URL:DegenView");
+        set_value(&key, "URL Protocol", "");
+        set_value(
+            &format!(r"{key}\shell\open\command"),
+            "",
+            &format!(r#""{}" {FROM_NOTIFICATION}"#, program.display()),
+        );
     }
 
     /// The registry takes an icon by file path, so the embedded icon is written to the data folder.
@@ -374,11 +410,7 @@ mod platform {
 
     fn toast(value: &NotificationContent) -> windows::core::Result<()> {
         let xml = XmlDocument::new()?;
-        xml.LoadXml(&HSTRING::from(if value.sound {
-            TOAST
-        } else {
-            SILENT_TOAST
-        }))?;
+        xml.LoadXml(&HSTRING::from(toast_xml(value.sound)))?;
         let lines = xml.GetElementsByTagName(&HSTRING::from("text"))?;
         let texts = [
             toast_line(&value.title, TITLE_CHARS),
@@ -453,6 +485,15 @@ mod tests {
             identifier: "42".into(),
             sound,
             user_info: vec![("alertID".into(), "7".into())],
+        }
+    }
+
+    #[test]
+    fn a_clicked_toast_starts_the_app_and_only_a_quiet_one_is_silent() {
+        for sound in [true, false] {
+            let xml = toast_xml(sound);
+            assert!(xml.contains(r#"activationType="protocol" launch="degenview-notification:""#));
+            assert_eq!(xml.contains("silent"), !sound);
         }
     }
 

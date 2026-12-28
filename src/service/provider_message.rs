@@ -54,6 +54,9 @@ fn worded(error: &ProviderError, pause_left: impl Fn(Listing) -> Option<Duration
             DataSource::Oanda => {
                 tr!("Oanda refused your access token. Check it in Settings").to_owned()
             }
+            DataSource::DxFeed => {
+                tr!("dxFeed refused your token. Check it in Settings").to_owned()
+            }
             _ => tr!(
                 "{provider} refused your API key. Check it in Settings",
                 provider = provider
@@ -72,6 +75,9 @@ fn worded(error: &ProviderError, pause_left: impl Fn(Listing) -> Option<Duration
         },
         ErrorKind::MissingKey => match error.venue.source {
             DataSource::Alpaca => tr!("Connect Alpaca in Settings to use stock charts.").to_owned(),
+            DataSource::DxFeed => {
+                tr!("Add your dxFeed address and token in Settings").to_owned()
+            }
             DataSource::Oanda => {
                 tr!("Set up your Oanda account in Settings before using Oanda charts.").to_owned()
             }
@@ -143,6 +149,12 @@ fn worded(error: &ProviderError, pause_left: impl Fn(Listing) -> Option<Duration
             "Trader Workstation or IB Gateway is not connected to Interactive Brokers: sign in there"
         )
         .to_owned(),
+        ErrorKind::TerminalOff if error.venue.source == DataSource::DxFeed => {
+            tr!("Turn on dxFeed in Settings to use its charts").to_owned()
+        }
+        ErrorKind::TerminalClosed if error.venue.source == DataSource::DxFeed => {
+            tr!("dxFeed could not be reached").to_owned()
+        }
         ErrorKind::TerminalOff => {
             tr!("Turn on MetaTrader 5 in Settings to chart its symbols").to_owned()
         }
@@ -175,6 +187,7 @@ pub fn quote_message(error: &ProviderError) -> String {
         (ErrorKind::MissingKey, DataSource::TwelveData) => {
             tr!("Add your Twelve Data API key in Settings to see Twelve Data quotes").to_owned()
         }
+        (ErrorKind::MissingKey, DataSource::DxFeed) => message(error),
         (ErrorKind::MissingKey, _) => {
             tr!("Add this provider's API key in Settings to see its quotes").to_owned()
         }

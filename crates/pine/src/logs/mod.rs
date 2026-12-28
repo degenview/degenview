@@ -165,8 +165,8 @@ pub struct LogSink {
     clock_ms: i64,
     bar: Option<BarFrame>,
     realtime_this_execution: usize,
-    /// Positive while a request's expression runs where its repeated evaluations would write the
-    /// same message again.
+    /// Positive while a request's expression runs where its messages are not kept: a repeated
+    /// developing evaluation, or the chart's own run of it (`mute`).
     muted: usize,
     /// The requests whose expressions are running, innermost last.
     requests: Vec<ActiveRequest>,
@@ -247,6 +247,15 @@ impl LogSink {
             bar_time_ms,
             muted,
         });
+    }
+
+    /// Writes nothing until `unmute`, for an evaluation whose messages TradingView does not show.
+    pub fn mute(&mut self) {
+        self.muted += 1;
+    }
+
+    pub fn unmute(&mut self) {
+        self.muted -= 1;
     }
 
     pub fn leave_request(&mut self) {

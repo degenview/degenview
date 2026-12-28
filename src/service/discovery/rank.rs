@@ -204,6 +204,7 @@ fn is_home_quote(source: DataSource, quote: &str) -> bool {
         DataSource::Bitstamp => "USD",
         DataSource::Bitpanda => "EUR",
         DataSource::TwelveData => "USD",
+        DataSource::DxFeed => "USD",
         DataSource::Robinhood => "USD",
         DataSource::Hyperliquid => "USDC",
         _ => return false,
@@ -459,13 +460,13 @@ mod tests {
             (
                 "dominance",
                 vec![pool("DOMINANCE", "USDC"), pool("DOMINANCE", "WETH")],
-                3,
+                4,
             ),
-            ("dominance", vec![gecko("DOMINANCE", "dominance-coin")], 3),
+            ("dominance", vec![gecko("DOMINANCE", "dominance-coin")], 4),
             (
                 "market cap",
                 vec![pool("MARKETCAP", "USDC"), gecko("MARKETCAP", "market-cap")],
-                3,
+                4,
             ),
             (
                 "tether",

@@ -4,6 +4,7 @@ use super::wire::result_of;
 use super::{BASE_URL, Kraken};
 use crate::catalog::search::{self, ListedMarket};
 use crate::error::{Asked, ProviderError};
+use crate::venue::price_steps::PriceSteps;
 use crate::venue::search::{Found, SymbolSearch};
 use degenview_market_core::{DataSource, VenueSymbol};
 use serde::{Deserialize, Serialize};
@@ -22,6 +23,9 @@ pub(super) struct Pair {
     id: String,
     base: String,
     quote: String,
+    /// The smallest step its price moves in, as written.
+    #[serde(default)]
+    tick: Option<String>,
 }
 
 impl ListedMarket for Pair {
@@ -29,6 +33,10 @@ impl ListedMarket for Pair {
 
     fn id(&self) -> &str {
         &self.id
+    }
+
+    fn price_step(&self) -> Option<&str> {
+        self.tick.as_deref()
     }
 
     fn sides(&self) -> Option<(&str, &str)> {
@@ -61,9 +69,17 @@ fn parse_pairs(body: &str) -> Result<Vec<Pair>, ProviderError> {
                 id,
                 base,
                 quote,
+                // Not `tick_size`: on a handful of markets it is ten times what they trade in.
+                tick: search::step_of_places(pair, "pair_decimals"),
             })
         })
         .collect())
+}
+
+impl PriceSteps for Kraken {
+    fn price_step(&self, symbol: &str) -> Result<Option<f64>, ProviderError> {
+        search::price_step(&self.catalog, symbol, || self.download_pairs())
+    }
 }
 
 #[cfg(test)]
@@ -162,11 +178,13 @@ mod tests {
     fn a_pair_is_found_however_it_is_separated_or_spelled() {
         let pairs = vec![
             Pair {
+                tick: None,
                 id: "BTC/USD".into(),
                 base: "BTC".into(),
                 quote: "USD".into(),
             },
             Pair {
+                tick: None,
                 id: "ETH/BTC".into(),
                 base: "ETH".into(),
                 quote: "BTC".into(),

@@ -694,6 +694,8 @@ pub(super) fn report_of(
             max_drawdown_fraction: finite(drawdown_fraction),
             open_profit: finite(report.open_profit),
             open_trades: report.open_trades.len(),
+            sharpe_ratio: report.sharpe_ratio.and_then(finite),
+            buy_and_hold_return: report.buy_and_hold_return.and_then(finite),
         }),
         settings: Some(PineStrategySettingsInfo {
             initial_capital: settings.initial_capital,

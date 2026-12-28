@@ -3,7 +3,7 @@
 //! `ChartScriptInstance`; the source is stored with the instance (as `PineAlertSubscription` does),
 //! so a restored chart needs no script store to run it.
 
-use crate::model::pine::script::ScriptLanguage;
+use crate::model::pine::script::{SavedScript, ScriptLanguage};
 use degenview_pine::compiler::program::InputValue;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -107,7 +107,8 @@ pub struct PineInstance {
     pub pane: PaneLayout,
 }
 
-/// How a script's pane sits on its chart: folded or not, and how high. This is layout, not what is
+/// How a script's pane sits on its chart: folded or not, how high, and how far its scale is
+/// stretched. This is layout, not what is
 /// on the chart: the script runs either way, and undo of a script change leaves it as it is.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
 pub struct PaneLayout {
@@ -118,6 +119,10 @@ pub struct PaneLayout {
     /// pane has its part of the default split.
     #[serde(default, rename = "pane_share")]
     pub share: Option<f32>,
+    /// The pane's axis drag's stretch of the range its script fits, about its centre; with none
+    /// the pane has that range.
+    #[serde(default, rename = "pane_zoom", skip_serializing_if = "Option::is_none")]
+    pub zoom: Option<f64>,
 }
 
 impl PineInstance {
@@ -153,6 +158,19 @@ impl PineInstance {
             pane: PaneLayout::default(),
             ..self.clone()
         }
+    }
+
+    /// Takes the saved source and name of the script this instance came from, keeping the user's
+    /// inputs, style and layout. Returns whether anything changed; another script's save, never.
+    pub fn take_saved(&mut self, saved: &SavedScript) -> bool {
+        if self.script_id.as_deref() != Some(saved.id.as_str())
+            || (self.source.as_ref() == saved.source && self.name == saved.name)
+        {
+            return false;
+        }
+        self.source = saved.source.as_str().into();
+        self.name.clone_from(&saved.name);
+        true
     }
 
     /// The overrides in the engine's own type.
@@ -239,7 +257,8 @@ mod tests {
             stored.pane,
             PaneLayout {
                 collapsed: true,
-                share: None
+                share: None,
+                zoom: None,
             }
         );
         let minimal: PineInstance =

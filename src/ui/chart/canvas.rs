@@ -106,6 +106,9 @@ pub struct CanvasStyle {
     pub ohlc_readout: bool,
     /// Whether the last price's tag carries the time the forming bar has left.
     pub bar_countdown: bool,
+    /// Whether the last price has its tag on the axis and its line across the plot.
+    pub last_price_label: bool,
+    pub last_price_line: bool,
 }
 
 /// What a picture of the chart changes in its canvas without touching the chart's settings.
@@ -242,6 +245,8 @@ impl CanvasStyle {
             pane_buttons: canvas.buttons.pane,
             ohlc_readout: canvas.ohlc_readout,
             bar_countdown: canvas.bar_countdown,
+            last_price_label: canvas.last_price_label,
+            last_price_line: canvas.last_price_line,
         }
     }
 

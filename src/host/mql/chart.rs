@@ -938,6 +938,7 @@ fn map_output(
             style: LineStyle::Dotted,
             width: 1,
             display: DISPLAY_ALL,
+            editable: true,
         });
     }
     if let Some(max) = metadata.maximum
@@ -951,6 +952,7 @@ fn map_output(
             style: LineStyle::Dotted,
             width: 1,
             display: DISPLAY_ALL,
+            editable: true,
         });
     }
     for level in &metadata.levels {
@@ -963,6 +965,7 @@ fn map_output(
                 style: line_style(level.style),
                 width: usize::try_from(level.width.max(1)).unwrap_or(1),
                 display: DISPLAY_ALL,
+                editable: true,
             });
         }
     }
@@ -1081,6 +1084,8 @@ fn map_output(
                         show_last: None,
                         display: DISPLAY_ALL,
                         force_overlay: false,
+                        ahead: Default::default(),
+                        editable: true,
                     };
                     if marker.colors.len() < bars.len() {
                         marker.colors = vec![None; bars.len()];
@@ -1108,6 +1113,10 @@ fn map_output(
                         hist_base: 0.0,
                         offset: i64::from(plot.shift),
                         force_overlay: false,
+                        show_last: None,
+                        drawn_from: 0,
+                        ahead: Default::default(),
+                        editable: true,
                     });
                 }
             }
@@ -1153,6 +1162,10 @@ fn map_output(
                         hist_base: 0.0,
                         offset: i64::from(plot.shift),
                         force_overlay: false,
+                        show_last: None,
+                        drawn_from: 0,
+                        ahead: Default::default(),
+                        editable: true,
                     });
                 } else {
                     let second_id = 100_000 + plot_index;
@@ -1169,6 +1182,10 @@ fn map_output(
                         hist_base: 0.0,
                         offset: i64::from(plot.shift),
                         force_overlay: false,
+                        show_last: None,
+                        drawn_from: 0,
+                        ahead: Default::default(),
+                        editable: true,
                     });
                     output.plots.push(PlotOutput {
                         id: second_id,
@@ -1182,6 +1199,10 @@ fn map_output(
                         hist_base: 0.0,
                         offset: i64::from(plot.shift),
                         force_overlay: false,
+                        show_last: None,
+                        drawn_from: 0,
+                        ahead: Default::default(),
+                        editable: true,
                     });
                     let fill_color = plot_color(plot);
                     let second_fill_color = plot
@@ -1216,6 +1237,10 @@ fn map_output(
                         gradients: Vec::new(),
                         fill_gaps: false,
                         gap_index: None,
+                        show_last: None,
+                        drawn_from: 0,
+                        editable: true,
+                        ahead: Default::default(),
                     });
                 }
             }
@@ -1364,6 +1389,7 @@ fn map_chart_objects(objects: &[ChartObject], bars: &[Kline], output: &mut Visua
                     style,
                     width,
                     display: DISPLAY_ALL,
+                    editable: true,
                 });
             }
             2 => {
@@ -1533,6 +1559,8 @@ fn map_chart_objects(objects: &[ChartObject], bars: &[Kline], output: &mut Visua
                     show_last: None,
                     display: DISPLAY_ALL,
                     force_overlay: false,
+                    ahead: Default::default(),
+                    editable: true,
                 });
             }
             5 | 12 | 21 | 22 => {

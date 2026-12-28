@@ -676,7 +676,7 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
 
 // MARK: Account and alerts
 
-fn with_account(harness: &mut Harness) {
+pub(super) fn with_account(harness: &mut Harness) {
     harness.card.paper.show_markers = true;
     let instrument =
         crate::model::paper::PaperInstrument::chart("BTCUSDT", "BTC/USDT", DataSource::Binance);

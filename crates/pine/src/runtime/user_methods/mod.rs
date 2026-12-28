@@ -88,10 +88,7 @@ impl Session {
         context: &mut RuntimeContext,
     ) -> Result<Option<RuntimeValue>, Diagnostic> {
         let mut candidates: Vec<RuntimeFunction> = self
-            .methods
-            .get(name)
-            .into_iter()
-            .flatten()
+            .methods_in_sight(name, context)
             .filter(|function| {
                 function
                     .parameters

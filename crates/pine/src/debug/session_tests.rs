@@ -411,6 +411,34 @@ fn watches_are_evaluated_at_every_stop_and_can_change_while_stopped() {
 }
 
 #[test]
+fn the_variables_of_a_stocks_daily_bar_show_the_time_the_script_reads() {
+    // The candle is dated at midnight; the script's `time` is the session's open.
+    let day = crate::time::calendar::make(2026, 12, 22, 0, 0, 0, 0).unwrap();
+    let mut config = config(SCRIPT, 1);
+    config.symbol = SymbolInfo {
+        kind: "stock".to_owned(),
+        grid: degenview_market_core::market::bucket::Grid::UsEquities,
+        ..SymbolInfo::default()
+    };
+    config.bars[0].open_time = day;
+    config.bars[0].close_time = day + 86_400_000 - 1;
+    config.now_ms = day + 2 * 86_400_000;
+    config.bar_seconds = Some(86_400.0);
+    config.breakpoints = vec![BreakpointSpec::line(1, 5)];
+    let mut session = start(config);
+    let stop = paused(&mut session);
+    let opens = (day + 52_200_000).to_string();
+    let time = stop
+        .variables
+        .iter()
+        .flat_map(|group| &group.variables)
+        .find(|variable| variable.name == "time")
+        .expect("time is listed");
+    assert_eq!(time.value, opens);
+    session.command(DebugCommand::Stop).unwrap();
+}
+
+#[test]
 fn logpoints_and_script_logs_reach_the_reader_in_order_without_gaps() {
     let body = "log.info(\"script says {0}\", bar_index)\nvalue = close\nplot(value)\n";
     let mut config = config(body, 4);

@@ -43,6 +43,7 @@ fn context() -> MarketContext {
         legs: Arc::new(legs::AppLegs),
         series: crate::service::custom::library(),
         terminal: crate::service::metatrader::bridge(),
+        dxlink: crate::service::dxfeed::link(),
     }
 }
 

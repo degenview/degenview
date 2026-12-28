@@ -61,10 +61,15 @@ connection does not read the history again. A clock chosen in Settings is left a
 A changed clock makes every bar read on the old one wrong: the source's cached candles are dropped
 and `custom::changes::version_of` moves, so open charts, scripts and alerts read again.
 
+Scripts read the clock too: `syminfo.timezone` is its name (`MetaTrader/eu`), which the Pine
+calendar functions take back (`timezone::resolve`, `metatrader::clock_named`). No zone database has
+it, and a fixed offset would be wrong for half the year.
+
 ## What the terminal does not tell
 
 - **Market hours.** A countdown shows only while the quote says the market trades; a tick older than
-  ten minutes marks it closed.
+  ten minutes marks it closed. A watchlist row takes its chart's price only then too
+  (`Chart::observation`), as for biquote.
 - **Traded volume** for currencies. Volume is tick volume unless the setting is on and the symbol has
   reported traded volume.
 - **Formulas** cannot name a symbol whose name holds an operator (`EURUSD+`).
@@ -80,7 +85,7 @@ bars open Sunday 00:00 server time, monthly bars on the 1st.
 
 The push source for the [mt5-bridge](https://github.com/degenview/mt5-bridge) Expert Advisor
 ([Push API](push-api.md)) is unchanged and existing sources keep working. Where the app reads the
-terminal itself (Windows), Data Sources no longer offers to add one.
+terminal itself (Windows), Custom Sources no longer offers to add one.
 
 ## Opening a chart sooner
 

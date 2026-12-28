@@ -10,7 +10,7 @@ use crate::runtime::value::RuntimeValue;
 use crate::syntax::token::Limits;
 use degenview_market_core::Kline;
 
-fn bars(count: usize) -> Vec<Kline> {
+pub(crate) fn bars(count: usize) -> Vec<Kline> {
     (0..count)
         .map(|index| {
             let price = 100.0 + index as f64;
@@ -349,22 +349,17 @@ fn positional_fill_arguments_are_named_by_the_overload_they_belong_to() {
             .collect::<Vec<_>>()
     };
     // The gradient between plots: its fifth and sixth arguments are colours, not `editable` and
-    // `show_last`, and its ninth is `fillgaps`.
+    // `display`, and its ninth is `fillgaps`.
     assert!(
         ignored("fill(a, b, 20.0, 10.0, color.green, color.red, \"g\", display.all, true)")
             .is_empty()
     );
     // The same between hlines.
     assert!(ignored("fill(h1, h2, 20.0, 10.0, color.green, color.red)").is_empty());
-    // A flat fill between plots: `editable` fifth, `show_last` sixth, `fillgaps` seventh.
-    let flat = ignored("fill(a, b, color.red, \"t\", false, 100, true)");
-    assert_eq!(flat.len(), 2, "{flat:?}");
-    assert!(flat[0].contains("`editable`"), "{flat:?}");
-    assert!(flat[1].contains("`show_last`"), "{flat:?}");
-    // Between hlines the sixth is `fillgaps`, which is honoured.
-    let flat = ignored("fill(h1, h2, color.red, \"t\", false, true)");
-    assert_eq!(flat.len(), 1, "{flat:?}");
-    assert!(flat[0].contains("`editable`"), "{flat:?}");
+    // A flat fill between plots: `editable` fifth, `show_last` sixth, `fillgaps` seventh. Between
+    // hlines the sixth is `fillgaps`. All are honoured.
+    assert!(ignored("fill(a, b, color.red, \"t\", false, 100, true)").is_empty());
+    assert!(ignored("fill(h1, h2, color.red, \"t\", false, true)").is_empty());
 }
 
 #[test]
@@ -667,6 +662,109 @@ fn a_call_inside_a_function_of_its_own_builtin_name_is_the_builtin() {
     assert_eq!(value(&session, "a").number(), Some(1002.0));
     assert_eq!(value(&session, "b").number(), Some(3.0));
     assert_eq!(value(&session, "c").number(), Some(3.0));
+}
+
+#[test]
+fn a_builtins_parameter_names_reach_a_function_of_its_name_by_their_place() {
+    // Every value but the last two is what TradingView showed for the same call (2026-12-25).
+    let one = run(
+        "nz(x) => na(x) ? -1 : x * 10\n\
+         a = nz(source = 3)\n\
+         b = nz(source = 3, replacement = 4)\n\
+         c = nz(x = 3)",
+        3,
+    );
+    let two = run(
+        "nz(a, b) => na(b) ? -a : na(a) ? -b * 100 : a * 10 + b\n\
+         d = nz(source = 1, replacement = 2)\n\
+         e = nz(replacement = 2, source = 1)\n\
+         f = nz(1, replacement = 2)\n\
+         g = nz(b = 2, a = 1)\n\
+         h = nz(source = 1)",
+        3,
+    );
+    // The function takes no number, so the builtin has the call and reads its own names.
+    let other = run(
+        "nz(string s) => 100\nk = nz(replacement = 2, source = 1)",
+        3,
+    );
+    for (session, name, expected) in [
+        (&one, "a", 30.0),
+        (&one, "b", 3.0),
+        (&one, "c", 30.0),
+        (&two, "d", 12.0),
+        (&two, "e", 12.0),
+        (&two, "f", 12.0),
+        (&two, "g", 12.0),
+        (&two, "h", 1.0),
+        (&other, "k", 1.0),
+    ] {
+        assert_eq!(value(session, name).number(), Some(expected), "{name}");
+    }
+}
+
+/// A call that names the parameters of a builtin that draws, alerts or makes an input is that
+/// builtin's (TradingView, measured 2026-12-27), though the script declares the name.
+#[test]
+fn a_drawing_or_input_builtin_keeps_a_call_with_its_parameter_names() {
+    let session = run(
+        "plot(q) => -1\n\
+         hline(q) => -1\n\
+         input(q) => -1\n\
+         alert(q) => -1\n\
+         fill(a, b) => -1\n\
+         timestamp(a, b, c) => -1\n\
+         p = plot(series = close)\n\
+         h = hline(price = 3)\n\
+         i = input(defval = 3)\n\
+         alert(message = \"x\")\n\
+         fill(plot1 = p, plot2 = plot(series = open))\n\
+         own = input(3)\n\
+         t = timestamp(year = 2020, month = 1, day = 2)",
+        3,
+    );
+    assert_eq!(value(&session, "i").number(), Some(3.0));
+    assert_eq!(value(&session, "own").number(), Some(-1.0));
+    assert_eq!(value(&session, "t").number(), Some(1_577_923_200_000.0));
+    assert!(matches!(value(&session, "p"), RuntimeValue::Ref(..)));
+    assert!(matches!(value(&session, "h"), RuntimeValue::Ref(..)));
+}
+
+#[test]
+fn nz_is_a_float_when_either_argument_is() {
+    for call in [
+        "nz(replacement = 0, source = 7.5)",
+        "nz(replacement = 0.5, source = 3)",
+        "nz(3, 0.5)",
+        "nz(source = 3, replacement = 0.5)",
+    ] {
+        let source = format!("//@version=6\nindicator(\"T\")\nint v = {call}");
+        let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+        assert!(!program.is_valid(), "{call}");
+    }
+    let session = run(
+        "f(int a) => 1\n\
+         f(float a) => 2\n\
+         a = f(nz(replacement = 0, source = 7.5))\n\
+         int b = nz(replacement = 0, source = 3)",
+        3,
+    );
+    assert_eq!(value(&session, "a").number(), Some(2.0));
+    assert_eq!(value(&session, "b").number(), Some(3.0));
+}
+
+/// Where only the value tells whose the call is, both of them get the arguments by place.
+#[test]
+fn a_builtins_parameter_names_work_where_the_run_chooses() {
+    let session = run(
+        "nz(string a, float b) => 100\n\
+         pick(v) => nz(replacement = 2.0, source = v)\n\
+         a = pick(\"text\")\n\
+         b = pick(5.0)",
+        3,
+    );
+    assert_eq!(value(&session, "a").number(), Some(100.0));
+    assert_eq!(value(&session, "b").number(), Some(5.0));
 }
 
 #[test]
@@ -2203,7 +2301,7 @@ fn reserved_words_stay_usable_where_they_are_not_declared_names() {
 }
 
 #[test]
-fn a_plot_offset_shifts_the_values_and_says_what_it_cannot_do() {
+fn a_plot_offset_shifts_the_values_and_keeps_those_past_the_last_bar() {
     let source =
         "//@version=6\nindicator(\"T\")\nplot(close, offset = 2)\nplot(close, offset = -1)";
     let program = compiler::compile(source, Limits::default(), &NoLibraries);
@@ -2212,11 +2310,7 @@ fn a_plot_offset_shifts_the_values_and_says_what_it_cannot_do() {
         .iter()
         .map(|d| d.message.as_str())
         .collect();
-    assert_eq!(warnings.len(), 2, "{warnings:?}");
-    assert!(
-        warnings[0].contains("only partly supported"),
-        "{warnings:?}"
-    );
+    assert!(warnings.is_empty(), "{warnings:?}");
     let mut session = Session::new(
         program,
         HashMap::new(),
@@ -2231,16 +2325,51 @@ fn a_plot_offset_shifts_the_values_and_says_what_it_cannot_do() {
     };
     let output = result.output;
     // close is 101, 102, 103, 104. Two bars later: the first two bars are empty, the last two hold
-    // 101 and 102 (103 and 104 land past the last bar).
+    // 101 and 102, and 103 and 104 stand past the last bar.
     assert_eq!(
         output.plots[0].values,
         [None, None, Some(101.0), Some(102.0)]
     );
     // One bar earlier: bar 0's value is gone, the rest move left.
+    assert_eq!(output.plots[0].ahead.values, [Some(103.0), Some(104.0)]);
     assert_eq!(
         output.plots[1].values,
         [Some(102.0), Some(103.0), Some(104.0), None]
     );
+    assert!(output.plots[1].ahead.values.is_empty());
+}
+
+#[test]
+fn show_last_counts_the_bars_the_script_ran_on_before_offset_moves_them() {
+    // As on TradingView: the last two bars' colours, wherever `offset` then puts them.
+    let session = run(
+        "bgcolor(color.red, offset = -3, show_last = 2)\n\
+         bgcolor(color.red, offset = 2, show_last = 2)",
+        6,
+    );
+    let shown = |colors: &[Option<u32>]| colors.iter().map(Option::is_some).collect::<Vec<_>>();
+    let backgrounds = session.output().backgrounds;
+    assert_eq!(
+        shown(&backgrounds[0].colors),
+        [false, true, true, false, false, false]
+    );
+    assert_eq!(shown(&backgrounds[1].colors), [false; 6]);
+    assert_eq!(shown(&backgrounds[1].ahead), [true, true]);
+}
+
+#[test]
+fn a_fill_is_coloured_as_far_as_its_shifted_plots_reach() {
+    // The fill's colours move by the smaller of the two offsets, as measured on TradingView.
+    let session = run(
+        "a = plot(close, offset = 3)\n\
+         b = plot(open, offset = 1)\n\
+         fill(a, b, color = bar_index == 3 ? color.red : color.blue)",
+        4,
+    );
+    let fill = &session.output().fills[0];
+    assert_eq!(fill.colors[0], None);
+    assert_eq!(fill.ahead.colors.len(), 1);
+    assert_ne!(fill.ahead.colors[0], fill.colors[3]);
 }
 
 #[test]
@@ -3033,6 +3162,64 @@ fn a_library_local_is_not_the_scripts_global_of_the_same_name() {
     assert_eq!(value(&session, "r"), RuntimeValue::Float(6.0));
     assert_eq!(value(&session, "x"), RuntimeValue::Float(100.0));
     assert_eq!(value(&session, "y"), RuntimeValue::Float(7.0));
+}
+
+#[test]
+fn a_library_never_reads_the_scripts_declarations() {
+    struct Lib;
+    impl compiler::LibraryResolver for Lib {
+        fn source_for_library(&self, path: &str) -> Option<String> {
+            (path == "u/L/1").then(|| {
+                "//@version=6\nlibrary(\"L\")\n\
+                 OFFSET = 100\n\
+                 add(x) => x + OFFSET\n\
+                 export worked(float x) =>\n    add(x * 10)\n\
+                 export before() =>\n    OFFSET[1]\n\
+                 export weighted_before() =>\n    hlcc4[1]\n\
+                 export defaulted(int x = OFFSET) =>\n    x\n\
+                 size(int x) =>\n    x + 1\n\
+                 export sized() =>\n    size(1)\n\
+                 export held() =>\n    a = array.from(1, 2)\n    a.first()\n"
+                    .to_owned()
+            })
+        }
+    }
+    let source = "//@version=6\nindicator(\"T\")\nimport u/L/1 as lib\n\
+                  OFFSET = 7\n\
+                  hlcc4 = 5.0\n\
+                  method size(int x) => x + 50\n\
+                  method size(float x) => x + 60\n\
+                  method first(array<int> a) => 99\n\
+                  worked = lib.worked(bar_index)\n\
+                  before = lib.before()\n\
+                  weighted_before = lib.weighted_before()\n\
+                  defaulted = lib.defaulted()\n\
+                  sized = lib.sized()\n\
+                  held = lib.held()\n\
+                  own = OFFSET[1] + hlcc4[1]\n";
+    let program = compiler::compile(source, Limits::default(), &Lib);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    let candles = bars(12);
+    session.evaluate(&candles).expect("runs");
+    assert_eq!(value(&session, "worked"), RuntimeValue::Int(210));
+    assert_eq!(value(&session, "before"), RuntimeValue::Int(100));
+    assert_eq!(
+        value(&session, "weighted_before"),
+        RuntimeValue::Float((candles[10].high + candles[10].low + 2.0 * candles[10].close) / 4.0)
+    );
+    assert_eq!(value(&session, "defaulted"), RuntimeValue::Int(100));
+    assert_eq!(value(&session, "sized"), RuntimeValue::Int(2));
+    assert_eq!(value(&session, "held"), RuntimeValue::Int(1));
+    assert_eq!(value(&session, "own"), RuntimeValue::Float(12.0));
 }
 
 /// The message of the error `body` fails with at run time, under `limits`.
@@ -5005,11 +5192,9 @@ fn plotarrow_honours_offset_show_last_and_force_overlay() {
         5,
     );
     let output = session.output();
-    // Bar i's value i+1 is shown on bar i+1, and only the last two bars keep their arrow.
-    assert_eq!(
-        output.arrows[0].values,
-        [None, None, None, Some(3.0), Some(4.0)]
-    );
+    // The last two bars keep their arrow, and each is shown one bar later than it was computed.
+    assert_eq!(output.arrows[0].values, [None, None, None, None, Some(4.0)]);
+    assert_eq!(output.arrows[0].ahead.values, [Some(5.0)]);
     assert!(output.has_forced_overlay());
     let (pane, forced) = output.split_forced_overlay();
     assert_eq!(forced.arrows.len(), 1);
@@ -5044,8 +5229,42 @@ fn plotarrow_is_no_longer_reserved_and_its_ignored_arguments_are_warned_about() 
             .any(|c| c.starts_with("PINE3") || c.starts_with("PINE4"))
     );
     let codes = diagnostic_codes("plotarrow(close, editable = true, format = format.price)");
-    assert_eq!(codes.iter().filter(|c| *c == "PINE7001").count(), 2);
-    assert!(diagnostic_codes("plotarrow(close, offset = 1)").contains(&"PINE7001".to_owned()));
+    assert_eq!(codes.iter().filter(|c| *c == "PINE7001").count(), 1);
+    assert!(diagnostic_codes("plotarrow(close, offset = 1)").is_empty());
+}
+
+#[test]
+fn an_argument_the_function_does_not_have_is_refused() {
+    for call in [
+        "plot(close, zzz = 1)",
+        "plot(close, transp = 50)",
+        "plotshape(true, transp = 50)",
+        "x = ta.sma(src = close, length = 2)",
+        "a = array.new<float>(1)\narray.push(a, val = 1.0)",
+        "a = array.new<float>(1)\na.push(val = 1.0)",
+    ] {
+        assert_eq!(diagnostic_codes(call), ["PINE3077"], "{call}");
+    }
+    // Every form's names, and a script's own function of a built-in's name.
+    for call in [
+        "l = label.new(x = bar_index, y = close)",
+        "l = label.new(point = chart.point.now(close))",
+        "t = timestamp(dateString = \"2024-01-01\")",
+        "plotshape(true, editable = false)",
+        "plot(x) => x\nv = plot(x = close)",
+    ] {
+        let codes = diagnostic_codes(call);
+        assert!(!codes.contains(&"PINE3077".to_owned()), "{call}: {codes:?}");
+    }
+}
+
+#[test]
+fn plotcandle_and_plotbar_refuse_offset_as_tradingview_does() {
+    for function in ["plotcandle", "plotbar"] {
+        let codes = diagnostic_codes(&format!("{function}(open, high, low, close, offset = 1)"));
+        assert_eq!(codes, ["PINE3077"], "{function}");
+        assert!(diagnostic_codes(&format!("{function}(open, high, low, close)")).is_empty());
+    }
 }
 
 #[test]
@@ -8122,4 +8341,41 @@ fn math_random_in_a_request_draws_once_per_requested_candle() {
         drawn(&plot(2), week * 7, expected);
         drawn(&plot(3), week * 7 + 6, expected);
     }
+}
+
+/// Every way of drawing that takes `editable`, with `{e}` where the argument goes.
+const EDITABLE_CALLS: &str = "a = plot(close, \"A\"{e})
+b = plot(open, \"B\"{e})
+h1 = hline(10, \"H1\"{e})
+h2 = hline(20, \"H2\"{e})
+fill(a, b, color.red{e})
+fill(h1, h2, color.red{e})
+fill(a, b, 20.0, 10.0, color.green, color.red{e})
+fill(h1, h2, 20.0, 10.0, color.green, color.red{e})
+plotshape(close > 0, \"S\"{e})
+plotchar(close > 0, \"C\"{e})
+plotarrow(close - open, \"W\"{e})
+plotcandle(open, high, low, close, \"PC\"{e})
+plotbar(open, high, low, close, \"PB\"{e})
+bgcolor(color.red{e})
+barcolor(color.red{e})";
+
+#[test]
+fn editable_false_leaves_every_output_out_of_the_style_settings() {
+    use crate::outputs::style_overrides::style_rows;
+    let rows = |argument: &str| {
+        let body = EDITABLE_CALLS.replace("{e}", argument);
+        assert!(!diagnostic_codes(&body).contains(&"PINE7001".to_owned()));
+        style_rows(&run(&body, 3).output())
+    };
+    assert!(rows("").len() > 10);
+    assert_eq!(rows(", editable = true"), rows(""));
+    let locked = rows(", editable = false");
+    assert!(locked.is_empty(), "{locked:?}");
+    // Written by position, `editable` is `plot()`'s tenth argument.
+    let session = run(
+        "plot(close, \"A\", color.red, 1, plot.style_line, false, 0.0, 0, false, false)",
+        3,
+    );
+    assert!(style_rows(&session.output()).is_empty());
 }

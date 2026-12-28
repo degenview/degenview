@@ -98,6 +98,28 @@ pub fn menu_origin(anchor: Pos2, size: Vec2, bounds: Rect) -> Pos2 {
     )
 }
 
+/// Where the plus button's menu opens: under the button with their right edges level, as on
+/// TradingView, above it where below has no room, and kept inside `bounds`.
+pub fn button_menu_origin(button: Rect, size: Vec2, bounds: Rect) -> Pos2 {
+    let gap = 4.0;
+    let mut y = button.bottom() + gap;
+    if y + size.y > bounds.bottom() - MARGIN {
+        y = button.top() - gap - size.y;
+    }
+    let inside = |at: f32, extent: f32, low: f32, high: f32| {
+        at.clamp(low + MARGIN, (high - MARGIN - extent).max(low + MARGIN))
+    };
+    pos2(
+        inside(
+            button.right() - size.x,
+            size.x,
+            bounds.left(),
+            bounds.right(),
+        ),
+        inside(y, size.y, bounds.top(), bounds.bottom()),
+    )
+}
+
 /// Where a submenu of `size` opens beside its parent `menu`, level with the row `row`: to the
 /// right, or the left when the right has no room, and kept inside `bounds` vertically.
 pub fn submenu_origin(menu: Rect, row: Rect, size: Vec2, bounds: Rect) -> Pos2 {
@@ -160,6 +182,11 @@ fn hint_label(hint: Hint) -> String {
         Hint::Paste => shortcut::PASTE.label(),
         Hint::ResetView => shortcut::RESET_VIEW.label(),
         Hint::InvertScale => shortcut::SCALE_INVERT.label(),
+        Hint::AddAlert => shortcut::ADD_ALERT.label(),
+        Hint::BuyLimit => shortcut::BUY_LIMIT.label(),
+        Hint::SellLimit => shortcut::SELL_LIMIT.label(),
+        Hint::AddOrder => shortcut::ADD_ORDER.label(),
+        Hint::HorizontalLine => shortcut::TOOL_HORIZONTAL_LINE.label(),
     }
 }
 
@@ -183,6 +210,7 @@ fn icon_for(item: &Item) -> Option<Icon> {
             PaperOrderSide::Buy => Icon::ArrowUp,
         },
         Command::AddOrder => Icon::Plus,
+        Command::DrawHorizontalLine => Icon::LineHorizontal,
         Command::ToggleTimeLock => Icon::LockFill,
         Command::ToggleTable => Icon::List,
         Command::ToggleObjectTree => Icon::Layers,
@@ -365,7 +393,8 @@ fn column(
 }
 
 /// Shows the menu for the entries of a click at `anchor` and returns what happened this frame.
-/// `bounds` is the window area the menu may use (the egui content rect).
+/// `bounds` is the window area the menu may use (the egui content rect). `button` is the plus
+/// button the menu hangs from, when it opened it: a press there is the button's to answer.
 pub fn show(
     ctx: &Context,
     id: Id,
@@ -373,6 +402,7 @@ pub fn show(
     entries: &[Entry],
     state: &mut MenuState,
     bounds: Rect,
+    button: Option<Rect>,
 ) -> Outcome {
     if !entries.iter().any(|entry| matches!(entry, Entry::Item(_))) {
         return Outcome::Close;
@@ -450,7 +480,10 @@ pub fn show(
     }
 
     let size = vec2(width + FRAME * 2.0, height_of(entries));
-    let origin = menu_origin(anchor, size, bounds);
+    let origin = match button {
+        Some(button) => button_menu_origin(button, size, bounds),
+        None => menu_origin(anchor, size, bounds),
+    };
     let main_id = id.with("menu");
     let (main_rows, main_rect) = column(ctx, main_id, origin, entries, state.focus, width, bounds);
 
@@ -570,7 +603,9 @@ pub fn show(
         return Outcome::Run(command);
     }
     let outside = pressed.is_some_and(|point| {
-        !main_rect.contains(point) && !sub_area.is_some_and(|rect| rect.contains(point))
+        !main_rect.contains(point)
+            && !sub_area.is_some_and(|rect| rect.contains(point))
+            && !button.is_some_and(|rect| rect.contains(point))
     });
     if outside {
         return Outcome::Close;
