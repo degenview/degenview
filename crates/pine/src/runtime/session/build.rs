@@ -34,7 +34,7 @@ impl Session {
     ) -> Self {
         let mut program = program;
         // First, so every pass after it judges variables, not the names the script wrote.
-        rename_locals(&mut program, rename::Program::Script, &mut 0);
+        rename_locals(&mut program, rename::Program::Script, &mut HashMap::new());
         crate::runtime::call_binding::hoist::lazy_history(&mut program);
         crate::runtime::call_binding::bind(&mut program);
         let supplied_mintick = mintick
@@ -294,8 +294,14 @@ impl Session {
 
 /// Gives the locals and parameters of the program and of each library it imports that share a name
 /// with anything else a name of their own (`syntax::rename`), so the variable table, keyed by name,
-/// never holds two variables of one name at once. `libraries` numbers the libraries depth first.
-fn rename_locals(program: &mut CompiledProgram, kind: rename::Program, libraries: &mut usize) {
+/// never holds two variables of one name at once. `libraries` numbers the libraries by path: one
+/// imported twice is renamed the same both times, so whichever copy runs reads the names the other
+/// declares.
+fn rename_locals(
+    program: &mut CompiledProgram,
+    kind: rename::Program,
+    libraries: &mut HashMap<String, usize>,
+) {
     rename::plan(
         &program.statements,
         &crate::compiler::symbol_catalog::is_variable,
@@ -305,8 +311,9 @@ fn rename_locals(program: &mut CompiledProgram, kind: rename::Program, libraries
     .apply(&mut program.statements);
     for import in &mut program.imports {
         if let Some(library) = &mut import.library {
-            *libraries += 1;
-            rename_locals(library, rename::Program::Library(*libraries), libraries);
+            let next = libraries.len() + 1;
+            let number = *libraries.entry(import.path.clone()).or_insert(next);
+            rename_locals(library, rename::Program::Library(number), libraries);
         }
     }
 }

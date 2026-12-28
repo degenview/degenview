@@ -13,7 +13,11 @@
 //! parameters, declared from the caller's arguments, and the statements of its body before the next
 //! call or the request. So `f(bar_index)` with a request on `x` inside `f` reads the requested
 //! series' `bar_index`, and an object handed down the chain is the requested series' own, as
-//! measured on TradingView. An argument that itself makes a request keeps the chart's value.
+//! measured on TradingView.
+//!
+//! What a function is handed, or computes, from a request keeps the chart's value: an argument or a
+//! local that makes one (itself or through a function it calls), or reads a name that does. Run
+//! again it would nest requests, and the requested series has no history of a request's results.
 //!
 //! A chain may enter an imported library. Its frames run in the library's scope, where calls and
 //! constants are the library's own; the parameters handed across are all it shares with the caller.
@@ -189,6 +193,7 @@ pub(crate) fn build(statements: &[Statement], imports: &[Import]) -> Slices {
         .collect();
     let mut search = Search {
         reaches: Vec::new(),
+        requesting: Vec::new(),
         caches: scripts.iter().map(|_| FactsCache::default()).collect(),
         sources: &sources,
         scripts: &scripts,
@@ -196,7 +201,8 @@ pub(crate) fn build(statements: &[Statement], imports: &[Import]) -> Slices {
         paths: 0,
         slices: Slices::default(),
     };
-    search.reaches = search.reaches_request();
+    search.reaches = search.functions_calling(|node| request_of(node).is_some());
+    search.requesting = search.functions_calling(is_request);
     for (index, statement) in statements.iter().enumerate() {
         if !matches!(statement, Statement::Function { .. }) {
             search.visit(0, index, statement);
@@ -235,6 +241,8 @@ struct Search<'s, 'a> {
     /// For each function of each source, whether its body makes a sliced request, itself or
     /// through a call.
     reaches: Vec<Vec<bool>>,
+    /// The same for any `request.*` call, sliced or not.
+    requesting: Vec<Vec<bool>>,
     chain: Vec<Step<'a>>,
     paths: usize,
     slices: Slices,
@@ -317,8 +325,8 @@ impl<'a> Search<'_, 'a> {
         }
     }
 
-    /// For each function, whether calling it may run a sliced request.
-    fn reaches_request(&self) -> Vec<Vec<bool>> {
+    /// For each function, whether calling it may run a call `wanted` picks.
+    fn functions_calling(&self, wanted: fn(&Expression) -> bool) -> Vec<Vec<bool>> {
         let mut reaches: Vec<Vec<bool>> = self
             .scripts
             .iter()
@@ -334,7 +342,7 @@ impl<'a> Search<'_, 'a> {
                     let mut found = false;
                     for statement in *body {
                         for_each_node(statement, &mut |node| {
-                            found |= request_of(node).is_some()
+                            found |= wanted(node)
                                 || self.callees(source, node).iter().any(|callee| {
                                     let (library, function) = callee.function;
                                     reaches[library][function]
@@ -386,6 +394,97 @@ impl<'a> Search<'_, 'a> {
         }
     }
 
+    /// Whether `statement`, written in `source`, makes a request, itself or through a function.
+    fn makes_requests(&self, source: usize, statement: &Statement) -> bool {
+        let mut found = false;
+        for_each_node(statement, &mut |node| {
+            found |= is_request(node)
+                || self.callees(source, node).iter().any(|callee| {
+                    let (library, function) = callee.function;
+                    self.requesting[library][function]
+                });
+        });
+        found
+    }
+
+    /// The names along the chain whose values come from a request: what the program and each
+    /// function on the way compute from one, and the parameters handed one. Empty for a request
+    /// outside a function, which hands nothing down.
+    fn requested(&mut self, expression: &'a Expression) -> HashSet<&'a str> {
+        let mut requested = HashSet::new();
+        let innermost = self.chain.len() - 1;
+        if innermost == 0 {
+            return requested;
+        }
+        let scripts = self.scripts;
+        for depth in 0..=innermost {
+            let step = self.chain[depth];
+            let script = &scripts[step.source];
+            let own = self.parameters(depth);
+            let block = match depth.checked_sub(1) {
+                Some(outer) => {
+                    let call = self.chain[outer];
+                    let Some(callee) = call.callee else { break };
+                    let caller = self.parameters(outer);
+                    let from = &scripts[call.source];
+                    for (position, parameter) in own.iter().enumerate() {
+                        let Some((value, reads)) = argument(
+                            from,
+                            (call.node, callee.method),
+                            position,
+                            parameter,
+                            caller,
+                        ) else {
+                            continue;
+                        };
+                        let reads = from.functions.expanded(reads);
+                        if self.makes_requests(call.source, &Statement::Expression(value))
+                            || names_of(from, &reads, caller)
+                                .iter()
+                                .any(|name| requested.contains(name))
+                        {
+                            requested.insert(parameter.slot.as_str());
+                        }
+                    }
+                    let (source, function) = callee.function;
+                    scripts[source].functions.bodies[function].1
+                }
+                None => self.sources[0].statements,
+            };
+            let point = if depth == innermost {
+                key(expression)
+            } else {
+                key(step.node)
+            };
+            let units = self.caches[step.source].units(script, (block, own), step.index, point);
+            for unit in &units {
+                if self.caches[step.source].facts[unit.facts]
+                    .requesting
+                    .is_none()
+                {
+                    let requesting = self.makes_requests(step.source, unit.statement);
+                    self.caches[step.source].facts[unit.facts].requesting = Some(requesting);
+                }
+            }
+            let facts = &self.caches[step.source].facts;
+            loop {
+                let mut changed = false;
+                for unit in &units {
+                    let facts = &facts[unit.facts];
+                    if facts.comes_from_request(&requested) {
+                        for name in facts.assigned.iter().chain(&facts.mutated) {
+                            changed |= requested.insert(name);
+                        }
+                    }
+                }
+                if !changed {
+                    break;
+                }
+            }
+        }
+        requested
+    }
+
     /// The statements to run for `expression`, worked out from the request outwards: what each
     /// function on the chain must run for the names needed so far, then what that needs from its
     /// caller. None when one of them cannot be run again.
@@ -402,6 +501,7 @@ impl<'a> Search<'_, 'a> {
             self.parameters(innermost),
         );
 
+        let requested = self.requested(expression);
         let mut segments = Vec::new();
         for depth in (0..=innermost).rev() {
             let step = self.chain[depth];
@@ -423,6 +523,8 @@ impl<'a> Search<'_, 'a> {
                 (block, own),
                 step.index,
                 point,
+                // The program's own statements are chosen as for a request outside a function.
+                (depth > 0).then_some(&requested),
                 &mut needed,
             )?;
             let source = &self.sources[step.source];
@@ -451,7 +553,9 @@ impl<'a> Search<'_, 'a> {
             }
             let mut bound = Vec::new();
             for (position, parameter) in handed {
-                // An argument that cannot be computed again keeps the chart's value.
+                if requested.contains(parameter.slot.as_str()) {
+                    continue;
+                }
                 let Some((value, reads)) = argument(
                     script,
                     (call.node, call.callee?.method),
@@ -512,7 +616,7 @@ fn names_of<'a>(
 }
 
 /// What the call `call` hands to the `position`th parameter of its function, and what that reads in
-/// the caller, whose parameters are `caller`. None when it cannot be computed again: a request.
+/// the caller, whose parameters are `caller`. None when nothing hands it a value.
 fn argument<'a>(
     script: &Script<'a>,
     (call, method): (&'a Expression, bool),
@@ -533,12 +637,11 @@ fn argument<'a>(
             ..
         } => {
             if position == 0 {
-                return computable(script, receiver);
+                return Some(read(script, receiver));
             }
-            return written(arguments, position - 1, parameter).map_or_else(
-                || default_of(script, parameter),
-                |value| computable(script, value),
-            );
+            return written(arguments, position - 1, parameter)
+                .or(parameter.default_value.as_ref())
+                .map(|value| read(script, value));
         }
         _ => return None,
     };
@@ -562,10 +665,9 @@ fn argument<'a>(
         return Some((value, reads));
     }
     let offset = usize::from(receiver.is_some());
-    written(arguments, position - offset, parameter).map_or_else(
-        || default_of(script, parameter),
-        |value| computable(script, value),
-    )
+    written(arguments, position - offset, parameter)
+        .or(parameter.default_value.as_ref())
+        .map(|value| read(script, value))
 }
 
 /// The argument written for `parameter`: by its label, else the `position`th without one.
@@ -586,20 +688,9 @@ fn written<'a>(
         .map(|argument| &argument.value)
 }
 
-fn default_of<'a>(
-    script: &Script<'a>,
-    parameter: &'a Parameter,
-) -> Option<(Expression, Reads<'a>)> {
-    computable(script, parameter.default_value.as_ref()?)
-}
-
-fn computable<'a>(script: &Script<'a>, value: &'a Expression) -> Option<(Expression, Reads<'a>)> {
-    let mut requests = false;
-    let holder = Statement::Expression(value.clone());
-    traversal::for_each_call(std::slice::from_ref(&holder), &mut |name, _| {
-        requests |= makes_request(name);
-    });
-    (!requests).then(|| (value.clone(), Reads::of_expression(&script.bindings, value)))
+/// `value` as written in the caller, and what it reads there.
+fn read<'a>(script: &Script<'a>, value: &'a Expression) -> (Expression, Reads<'a>) {
+    (value.clone(), Reads::of_expression(&script.bindings, value))
 }
 
 /// `slot = value`, which gives a parameter its value in the slice.
@@ -630,6 +721,11 @@ fn request_of(node: &Expression) -> Option<&Expression> {
         } => expression_argument(name, arguments),
         _ => None,
     }
+}
+
+/// Whether `node` calls a `request.*` function.
+fn is_request(node: &Expression) -> bool {
+    matches!(node, Expression::Call { name, .. } if makes_request(name))
 }
 
 /// Every expression in `statement`, its blocks included, outer ones first.
@@ -672,6 +768,8 @@ pub(crate) fn changing_requests(
         traversal::for_each_call_with_args(statements, &mut |name, arguments, _| {
             if let Some(expression) = expression_argument(name, arguments) {
                 let mut walker = Walker::new(&bindings, &references, &functions);
+                // A function's local or parameter is changed on the chart like a global.
+                walker.local_names = Some(&[]);
                 walker.expression(expression);
                 if walker
                     .effects
@@ -772,6 +870,8 @@ struct Facts<'a> {
     /// Whether it calls a `request.*` function. Such a statement is never part of a slice: run
     /// inside another request it would nest requests, so a name it computes keeps the chart's value.
     requests: bool,
+    /// Whether it makes a request, through a function too; worked out when first asked for.
+    requesting: Option<bool>,
 }
 
 impl<'a> Facts<'a> {
@@ -796,7 +896,12 @@ impl<'a> Facts<'a> {
                 Effect::Mutated(Origin::Name(name), at) => {
                     facts.mutated.extend(script.aliases.reaching(name, at));
                 }
-                Effect::Mutated(Origin::Parameter(_), _) => {}
+                // Changed through an alias of the parameter.
+                Effect::Mutated(Origin::Parameter(position), _) => {
+                    facts
+                        .mutated
+                        .extend(parameters.get(position).map(|p| p.slot.as_str()));
+                }
             }
         }
         let mut reads = Reads::of_statements(bindings, std::slice::from_ref(statement));
@@ -814,6 +919,11 @@ impl<'a> Facts<'a> {
             facts.requests |= makes_request(name);
         });
         facts
+    }
+
+    /// Whether what it computes comes from a request: it makes one, or reads one of `requested`.
+    fn comes_from_request(&self, requested: &HashSet<&str>) -> bool {
+        self.requesting == Some(true) || self.reads.iter().any(|name| requested.contains(name))
     }
 
     /// Whether it writes a name the slice needs: it rebinds one that is read after it (`limits` has
@@ -864,22 +974,21 @@ struct Unit<'a> {
 }
 
 impl<'a> FactsCache<'a> {
-    /// The statements of `block` (the program, or a function's body) to run for the names
-    /// `needed`, on the way to the expression at `point` in its `index`th statement, and what
-    /// those read in turn, added to `needed`. None when one that is needed cannot be run.
-    fn select(
+    /// The statements of `block` (the program, or a function's body) that come before the
+    /// expression at `point` in its `index`th statement: the block's earlier ones, then those in
+    /// the blocks around the point.
+    fn units(
         &mut self,
         script: &Script<'a>,
         (block, parameters): (&'a [Statement], &'a [Parameter]),
         index: usize,
         point: ExpressionKey,
-        needed: &mut Needed<'a>,
-    ) -> Option<Vec<Statement>> {
+    ) -> Vec<Unit<'a>> {
         // Only what is written before the request: TradingView computes a variable as it stands
         // where the request is, and the request's own statement would run the request again from
         // inside itself.
         let location = locate(&block[index], point).unwrap_or_default();
-        let units: Vec<Unit> = block[..index]
+        block[..index]
             .iter()
             .filter(|statement| !matches!(statement, Statement::Function { .. }))
             .map(|statement| (statement, true))
@@ -894,7 +1003,22 @@ impl<'a> FactsCache<'a> {
                 facts: self.id(script, statement, parameters),
                 replayable,
             })
-            .collect();
+            .collect()
+    }
+
+    /// The statements of `block` (the program, or a function's body) to run for the names
+    /// `needed`, on the way to the expression at `point` in its `index`th statement, and what
+    /// those read in turn, added to `needed`. None when one that is needed cannot be run.
+    fn select(
+        &mut self,
+        script: &Script<'a>,
+        block: (&'a [Statement], &'a [Parameter]),
+        index: usize,
+        point: ExpressionKey,
+        requested: Option<&HashSet<&str>>,
+        needed: &mut Needed<'a>,
+    ) -> Option<Vec<Statement>> {
+        let units = self.units(script, block, index, point);
 
         // For each name the slice needs, the position its readers are at: only what is rebound
         // before that matters, except where a read also sees a later write (a `var`, or a history
@@ -909,7 +1033,11 @@ impl<'a> FactsCache<'a> {
             // chain of any length.
             for (position, unit) in units.iter().enumerate().rev() {
                 let facts = &self.facts[unit.facts];
-                if included[position] || facts.requests || !facts.writes_needed(position, &limits) {
+                if included[position]
+                    || facts.requests
+                    || requested.is_some_and(|requested| facts.comes_from_request(requested))
+                    || !facts.writes_needed(position, &limits)
+                {
                     continue;
                 }
                 // The slice cannot run it, so it cannot compute what the expression needs: the

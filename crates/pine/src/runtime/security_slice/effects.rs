@@ -382,7 +382,14 @@ impl<'w, 'a> Walker<'w, 'a> {
     /// copied from.
     fn copied_from(&self, value: &'a Expression) -> Vec<Origin<'a>> {
         match shared_with(self.bindings, value) {
-            Some(Binding::Local(id)) => self.sources[id].clone(),
+            Some(Binding::Local(id)) => {
+                let mut origins = self.sources[id].clone();
+                // Where locals are recorded, the copied one is changed with its copy.
+                if self.local_names.is_some() {
+                    origins.push(Origin::Name(self.bindings.local(id).name));
+                }
+                origins
+            }
             Some(Binding::Parameter { position, .. }) => vec![Origin::Parameter(position)],
             Some(Binding::Global(name) | Binding::Free(name)) => vec![Origin::Name(name)],
             None => Vec::new(),

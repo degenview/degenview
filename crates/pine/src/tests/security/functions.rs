@@ -325,3 +325,128 @@ fn the_shapes_a_block_can_take_around_a_request() {
         &[3.0],
     );
 }
+
+/// What a function is handed, or computes, from a request keeps the chart's value: run again it
+/// would nest requests, and the requested series has no history of a request's results.
+#[test]
+fn a_value_that_comes_from_a_request_keeps_the_charts() {
+    const EARLIER: &str =
+        "d = request.security(syminfo.tickerid, \"240\", bar_index)\nprev = d[1]\n";
+    // On the chart's last bar `d` is 2 and `d[1]`, the previous chart bar's, 1.
+    check(
+        &format!(
+            "h(v) => W( v)\n{EARLIER}plot(h(d))\nplot(h(prev))\nplot(h(d[1]))\nplot(h(nz(d[1]) + 1))"
+        ),
+        &[2.0, 1.0, 1.0, 2.0],
+    );
+    check(
+        &format!(
+            "g() =>\n    v = d[1]\n    W( v)\nh(x) =>\n    y = x * 10\n    W( y)\n{EARLIER}plot(g())\nplot(h(prev))"
+        ),
+        &[1.0, 10.0],
+    );
+    check(
+        "h(v) => W( v)\n[a, b] = request.security(syminfo.tickerid, \"240\", [bar_index, 7])\nplot(h(a[1]))",
+        &[1.0],
+    );
+}
+
+/// The same for a request made through a function: replayed inside one, the lower timeframe
+/// would stop the script.
+#[test]
+fn a_value_requested_through_a_function_is_not_requested_again() {
+    let source = "//@version=6
+indicator(\"T\")
+g() => request.security_lower_tf(syminfo.tickerid, \"60\", close)
+h(x) => request.security(syminfo.tickerid, \"30\", x)
+k() =>
+    n = g().size()
+    request.security(syminfo.tickerid, \"30\", n)
+m = g().size()
+plot(h(g().size()))
+plot(h(m))
+plot(k())
+";
+    let session = run_script(source, &hourly(12), true, |_| {});
+    let last: Vec<_> = session
+        .output()
+        .plots
+        .iter()
+        .map(|plot| plot.values.last().copied().flatten())
+        .collect();
+    assert_eq!(last, [1.0, 1.0, 1.0].map(Some));
+}
+
+#[test]
+fn a_collection_held_by_a_local_changes_on_the_chart_too() {
+    check(
+        "f(x) =>\n    a = array.new_float()\n    W( array.push(a, x))\n    a.size()\nplot(f(close))",
+        &[1.0],
+    );
+    check(
+        "g(T o) =>\n    o.v += 1\n    o.v\nf() =>\n    var T o = T.new()\n    W( g(o))\n    o.v\nplot(f())",
+        &[12.0],
+    );
+}
+
+#[test]
+fn a_change_through_an_alias_is_in_the_slice() {
+    // A parameter's alias.
+    check(
+        "f(array<float> a) =>\n    b = a\n    b.push(bar_index)\n    W( a.sum())\nplot(f(array.new_float()))",
+        &[2.0],
+    );
+    // A local's.
+    check(
+        "f() =>\n    l = array.new_float()\n    b = l\n    b.push(bar_index)\n    W( l.sum())\nplot(f())",
+        &[2.0],
+    );
+    check(
+        "f() =>\n    o = T.new(bar_index)\n    p = o\n    p.v := p.v + 1000\n    W( o.v)\nplot(f())",
+        &[1002.0],
+    );
+}
+
+/// A library imported by the script and by another library of it.
+struct Twice;
+
+impl LibraryResolver for Twice {
+    fn source_for_library(&self, path: &str) -> Option<String> {
+        let outer =
+            "//@version=6\nlibrary(\"A\")\nimport u/B/1 as b\nexport via(float x) => b.sec(x)\n";
+        let inner = "//@version=6\nlibrary(\"B\")\nexport sec(float x) =>\n    y = x + 1000\n    request.security(syminfo.tickerid, \"240\", y + 1000)\n";
+        Some(if path.contains("/A/") { outer } else { inner }.to_owned())
+    }
+}
+
+#[test]
+fn a_library_imported_twice_reads_its_own_names_either_way() {
+    for imports in [
+        "import u/A/1 as a\nimport u/B/1 as b",
+        "import u/B/1 as b\nimport u/A/1 as a",
+    ] {
+        let source = format!(
+            "//@version=6\nindicator(\"T\")\n{imports}\nplot(b.sec(bar_index))\nplot(a.via(bar_index))\n"
+        );
+        let program = compiler::compile(&source, limits(), &Twice);
+        assert!(program.is_valid(), "{:?}", program.diagnostics);
+        let chart = hourly(12);
+        let mut session = Session::new(
+            program,
+            Default::default(),
+            limits(),
+            Some(0.01),
+            symbol(),
+            Some(Box::new(FourHourly(chart.clone()))),
+            None,
+        );
+        session.evaluate(&chart).expect("script runs");
+        let last: Vec<_> = session
+            .output()
+            .plots
+            .iter()
+            .map(|plot| plot.values.last().copied().flatten())
+            .collect();
+        assert_eq!(last, [2002.0, 2002.0].map(Some), "{imports}");
+    }
+}
