@@ -220,6 +220,7 @@ impl Session {
             last_open_time: None,
             security_globals: None,
             security_slices,
+            call_path: Vec::new(),
             theme: crate::compiler::program::ChartTheme::DARK,
             security_depth: 0,
             history_builtins,

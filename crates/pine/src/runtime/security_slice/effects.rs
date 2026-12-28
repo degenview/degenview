@@ -31,7 +31,8 @@ pub(super) enum Origin<'a> {
 /// One thing a statement does.
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Effect<'a> {
-    /// A top-level declaration, or a global reassigned (`x := …`).
+    /// A declaration or a reassignment (`x := …`) of a global, or of a local when the walker
+    /// records those (`Walker::local_names`).
     Assigned(&'a str),
     /// Changed through the value: a collection filled, a field assigned, an argument or a global a
     /// function changes. A collection changed through one name is changed for every name that
@@ -191,6 +192,9 @@ pub(super) struct Walker<'w, 'a> {
     lasting: HashSet<&'a str>,
     /// Where in `effects` the effects of each statement of a block are. Kept when asked for.
     pub spans: Option<HashMap<*const Statement, Range<usize>>>,
+    /// Set to record what happens to locals and parameters under their own names as well, which
+    /// `syntax::rename` has made unique: the parameters are those of the function being walked.
+    pub local_names: Option<&'a [Parameter]>,
 }
 
 impl<'w, 'a> Walker<'w, 'a> {
@@ -210,6 +214,7 @@ impl<'w, 'a> Walker<'w, 'a> {
             current: 0,
             lasting: HashSet::new(),
             spans: None,
+            local_names: None,
         }
     }
 
@@ -240,7 +245,7 @@ impl<'w, 'a> Walker<'w, 'a> {
         match statement {
             Statement::Declaration { .. } | Statement::TupleDeclaration { .. } => {
                 for binding in self.bindings.introduced(statement) {
-                    if let Binding::Global(name) = binding {
+                    if let Some(name) = self.written_name(binding) {
                         self.effects.push(Effect::Assigned(name));
                     }
                 }
@@ -254,7 +259,9 @@ impl<'w, 'a> Walker<'w, 'a> {
                 }
             }
             Statement::Assignment { value, .. } => {
-                if let Some(Binding::Global(name)) = self.bindings.target(statement) {
+                if let Some(binding) = self.bindings.target(statement)
+                    && let Some(name) = self.written_name(binding)
+                {
                     self.effects.push(Effect::Assigned(name));
                     if self.lasting.contains(name) {
                         self.claim(value);
@@ -300,6 +307,20 @@ impl<'w, 'a> Walker<'w, 'a> {
                     self.pending.push((local, origin));
                 }
             }
+        }
+    }
+
+    /// The name a write to `binding` is recorded under: a global's, and a local's or a parameter's
+    /// only when `local_names` is set.
+    fn written_name(&self, binding: Binding<'a>) -> Option<&'a str> {
+        match binding {
+            Binding::Global(name) => Some(name),
+            Binding::Local(id) => self.local_names.map(|_| self.bindings.local(id).name),
+            Binding::Parameter { position, .. } => self
+                .local_names
+                .and_then(|parameters| parameters.get(position))
+                .map(|parameter| parameter.slot.as_str()),
+            Binding::Free(_) => None,
         }
     }
 
@@ -361,6 +382,12 @@ impl<'w, 'a> Walker<'w, 'a> {
     /// `root` is changed. A local stands for what it was copied from; any other is a global or a
     /// parameter, whose aliases the caller adds.
     fn mutate(&mut self, root: Binding<'a>) {
+        if matches!(root, Binding::Local(_) | Binding::Parameter { .. })
+            && let Some(name) = self.written_name(root)
+        {
+            let at = self.current;
+            self.effects.push(Effect::Mutated(Origin::Name(name), at));
+        }
         match root {
             Binding::Local(id) => {
                 for index in 0..self.sources[id].len() {

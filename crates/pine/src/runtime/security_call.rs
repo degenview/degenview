@@ -1894,7 +1894,7 @@ impl Session {
         // The script variables the expression reads are computed on this series, not read off the chart.
         let slice = self
             .security_slices
-            .get(&security_slice::key(&request.expression))
+            .get(security_slice::key(&request.expression), &self.call_path)
             .cloned();
         let evaluated = match slice {
             Some(slice) => self.run(&slice, &mut security_context).map(|_| ()),

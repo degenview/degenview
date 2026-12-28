@@ -764,7 +764,9 @@ impl Session {
                 &saved,
             );
         }
+        self.call_path.push((range.start.offset, range.end.offset));
         let result = self.run(&function.body, context);
+        self.call_path.pop();
         if self.hooks.is_some() {
             self.hook_leave_function();
         }
