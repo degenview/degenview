@@ -30327,3 +30327,11 @@ msgstr "Dostępne {available}, wykorzystane {used}"
 
 msgid "Reconnecting ({reason}). What is shown may be out of date."
 msgstr "Ponowne łączenie ({reason}). Wyświetlane dane mogą być nieaktualne."
+
+#: src/ui/broker/panel.rs
+msgid "Connect this broker in Settings ▸ Brokers to see your account here."
+msgstr "Podłącz tego brokera w Ustawienia ▸ Brokerzy, aby widzieć tu swoje konto."
+
+#: src/ui/trade/order_sheet/mod.rs
+msgid "Connect it in Settings to see your account here."
+msgstr "Podłącz go w Ustawieniach, aby widzieć tu swoje konto."

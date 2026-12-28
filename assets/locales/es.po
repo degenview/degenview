@@ -27748,3 +27748,11 @@ msgstr "Disponible {available}, usado {used}"
 
 msgid "Reconnecting ({reason}). What is shown may be out of date."
 msgstr "Reconectando ({reason}). Lo que se muestra puede estar desactualizado."
+
+#: src/ui/broker/panel.rs
+msgid "Connect this broker in Settings ▸ Brokers to see your account here."
+msgstr "Conecta este bróker en Ajustes ▸ Brókers para ver aquí tu cuenta."
+
+#: src/ui/trade/order_sheet/mod.rs
+msgid "Connect it in Settings to see your account here."
+msgstr "Conéctalo en Ajustes para ver aquí tu cuenta."

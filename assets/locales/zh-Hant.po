@@ -27683,3 +27683,11 @@ msgstr "可用 {available}，已用 {used}"
 
 msgid "Reconnecting ({reason}). What is shown may be out of date."
 msgstr "正在重新連線（{reason}）。顯示的內容可能已過時。"
+
+#: src/ui/broker/panel.rs
+msgid "Connect this broker in Settings ▸ Brokers to see your account here."
+msgstr "在「設定 ▸ 券商」中連線此券商，即可在此查看帳戶。"
+
+#: src/ui/trade/order_sheet/mod.rs
+msgid "Connect it in Settings to see your account here."
+msgstr "在設定中連線後，即可在此查看帳戶。"

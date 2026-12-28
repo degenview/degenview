@@ -25070,7 +25070,7 @@ msgstr "स्टॉक डेटा, लाभांश और स्प्ल�
 
 #: src/service/provider_message.rs
 msgid "Alpaca refused your login. Check it in Settings"
-msgstr "Alpaca ने आपका लॉगिन अस्वीकार कर दिया। इसे सेटिंग्स में जाँचें"
+msgstr "Alpaca ने आपका लॉगिन अस्वीकार कर दिया। इसे सेटिंग में जाँचें"
 
 #: src/service/provider_message.rs
 msgid "Connect Alpaca in Settings to see stock quotes"
@@ -27634,7 +27634,7 @@ msgid "The token could not be saved: {error}"
 msgstr "टोकन सेव नहीं हो सका: {error}"
 
 msgid "dxFeed refused your token. Check it in Settings"
-msgstr "dxFeed ने आपका टोकन अस्वीकार कर दिया। इसे सेटिंग्स में जाँचें"
+msgstr "dxFeed ने आपका टोकन अस्वीकार कर दिया। इसे सेटिंग में जाँचें"
 
 msgid "US stocks and indices"
 msgstr "अमेरिकी शेयर और इंडेक्स"
@@ -27846,3 +27846,11 @@ msgstr "उपलब्ध {available}, इस्तेमाल {used}"
 
 msgid "Reconnecting ({reason}). What is shown may be out of date."
 msgstr "फिर से जुड़ रहा है ({reason})। दिख रही जानकारी पुरानी हो सकती है।"
+
+#: src/ui/broker/panel.rs
+msgid "Connect this broker in Settings ▸ Brokers to see your account here."
+msgstr "अपना खाता यहाँ देखने के लिए सेटिंग ▸ ब्रोकर में इस ब्रोकर को कनेक्ट करें।"
+
+#: src/ui/trade/order_sheet/mod.rs
+msgid "Connect it in Settings to see your account here."
+msgstr "अपना खाता यहाँ देखने के लिए इसे सेटिंग में कनेक्ट करें।"

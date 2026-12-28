@@ -448,6 +448,8 @@ pub fn ui(
     {
         let message = if connection == BackendState::Connecting {
             tr!("Connecting…")
+        } else if backend.read_only() {
+            tr!("Connect this broker in Settings ▸ Brokers to see your account here.")
         } else {
             tr!("Connect this broker in Settings ▸ Brokers to trade here.")
         };

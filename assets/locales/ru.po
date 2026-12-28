@@ -29441,3 +29441,11 @@ msgstr "Доступно {available}, использовано {used}"
 
 msgid "Reconnecting ({reason}). What is shown may be out of date."
 msgstr "Переподключение ({reason}). Показанные данные могли устареть."
+
+#: src/ui/broker/panel.rs
+msgid "Connect this broker in Settings ▸ Brokers to see your account here."
+msgstr "Подключите этого брокера в Настройки ▸ Брокеры, чтобы видеть здесь свой счёт."
+
+#: src/ui/trade/order_sheet/mod.rs
+msgid "Connect it in Settings to see your account here."
+msgstr "Подключите его в настройках, чтобы видеть здесь свой счёт."
