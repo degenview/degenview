@@ -122,9 +122,8 @@ struct Bar {
 
 /// Server seconds of a time the terminal writes, which names no zone.
 fn seconds(text: &str) -> Option<i64> {
-    let written: jiff::civil::DateTime = text.parse().ok()?;
-    let at = written.to_zoned(jiff::tz::TimeZone::UTC).ok()?;
-    Some(at.timestamp().as_second())
+    let at: jiff::Timestamp = format!("{text}Z").parse().ok()?;
+    Some(at.as_second())
 }
 
 fn written(seconds: i64) -> String {
