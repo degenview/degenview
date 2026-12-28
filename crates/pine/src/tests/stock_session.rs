@@ -526,7 +526,7 @@ fn trades_and_messages_are_dated_as_the_script_reads_their_bars() {
             Some(date(week_opens[1])),
         ),
         (stock(), Timeframe::MINUTE_30, half_hours, half_hours, None),
-        (crypto, Timeframe::DAY_1, days, days, None),
+        (crypto, Timeframe::DAY_1, days, days, Some(date(days[1]))),
     ];
     let source = "//@version=6\nstrategy(\"T\")\n\
         if bar_index == 0\n    strategy.entry(\"L\", strategy.long)\n\
