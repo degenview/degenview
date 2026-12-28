@@ -33,6 +33,9 @@ pub enum IndexHours {
     /// Cboe's full day for `^VIX`: 03:15 to 16:15 New York, cut again at 09:30
     /// ([`Grid::CboeFull`](crate::market::bucket::Grid::CboeFull)).
     CboeFull,
+    /// The Egyptian Exchange's session on the Cairo clock
+    /// ([`Grid::Zoned`](crate::market::bucket::Grid::Zoned), [`CAIRO_ZONE`](crate::market::bucket::CAIRO_ZONE)).
+    Cairo,
 }
 
 /// One index, as Yahoo names it.
@@ -43,6 +46,8 @@ pub struct StockIndex {
     pub name: &'static str,
     /// Other tickers people type for it (TradingView's `SPX`, a broker's `US500`).
     pub aliases: &'static [&'static str],
+    /// The currency the index's level is published in: dollars, or Egyptian pounds on EGX.
+    pub currency: &'static str,
     pub volume: IndexVolume,
     pub hours: IndexHours,
     /// How late Yahoo publishes it; `None` where it is current. Measured 2026-12-04 in the
@@ -65,6 +70,7 @@ const fn index(
         symbol,
         name,
         aliases,
+        currency: "USD",
         volume,
         hours: IndexHours::Stocks,
         delay: None,
@@ -86,7 +92,20 @@ const fn late(
 
 use IndexVolume::{Always, Intraday, Never};
 
-pub const STOCK_INDICES: [StockIndex; 11] = [
+const fn cairo(
+    symbol: &'static str,
+    name: &'static str,
+    aliases: &'static [&'static str],
+) -> StockIndex {
+    StockIndex {
+        currency: "EGP",
+        hours: IndexHours::Cairo,
+        volume: IndexVolume::Never,
+        ..index(symbol, name, aliases, IndexVolume::Never)
+    }
+}
+
+pub const STOCK_INDICES: [StockIndex; 15] = [
     index("^GSPC", "S&P 500", &["SPX", "US500"], Always),
     index("^NDX", "Nasdaq 100", &["NDX", "NAS100", "US100"], Intraday),
     index("^IXIC", "Nasdaq Composite", &["IXIC"], Always),
@@ -106,6 +125,10 @@ pub const STOCK_INDICES: [StockIndex; 11] = [
         hours: IndexHours::CboeFull,
         ..late("^VIX", "Cboe Volatility Index", &["VIX"], Never)
     },
+    cairo("^CASE30", "EGX 30 Price Return Index", &["EGX30"]),
+    cairo("^EGX30CAPPED.CA", "EGX30 Capped", &["EGX30CAPPED"]),
+    cairo("^EGX70EWI.CA", "EGX70 EWI", &["EGX70"]),
+    cairo("^EGX100EWI.CA", "EGX100 EWI", &["EGX100"]),
 ];
 
 /// The index Yahoo calls `symbol`, in any case.
@@ -117,6 +140,13 @@ pub fn find(symbol: &str) -> Option<&'static StockIndex> {
 }
 
 impl StockIndex {
+    /// Whether an answer Yahoo describes as `currency` is this index's own currency. Cairo's
+    /// indices sometimes arrive with no currency at all; the published ones must agree.
+    pub fn accepts_currency(&self, currency: Option<&str>) -> bool {
+        currency.is_some_and(|reported| reported.eq_ignore_ascii_case(self.currency))
+            || (self.currency != "USD" && currency.is_none())
+    }
+
     /// Whether bars shorter than a day (`intraday`), or of days, carry this index's turnover.
     pub fn has_volume(&self, intraday: bool) -> bool {
         match self.volume {
@@ -172,6 +202,21 @@ mod tests {
         assert!(found("").is_empty());
         assert!(found("AAPL").is_empty());
         assert_eq!(found("vix"), ["^VIX"]);
+        assert_eq!(found("EGX30"), ["^CASE30", "^EGX30CAPPED.CA"]);
+        assert_eq!(found("EGX100"), ["^EGX100EWI.CA"]);
+    }
+
+    #[test]
+    fn egx_indices_are_in_pounds_on_the_cairo_clock() {
+        let index = find("^case30").expect("EGX 30");
+        assert_eq!(index.name, "EGX 30 Price Return Index");
+        assert_eq!(index.currency, "EGP");
+        assert_eq!(index.hours, IndexHours::Cairo);
+        assert!(index.accepts_currency(Some("EGP")));
+        assert!(index.accepts_currency(None));
+        assert!(!index.accepts_currency(Some("USD")));
+        assert!(find("^GSPC").expect("S&P 500").accepts_currency(Some("usd")));
+        assert!(!find("^GSPC").expect("S&P 500").accepts_currency(None));
     }
 
     #[test]

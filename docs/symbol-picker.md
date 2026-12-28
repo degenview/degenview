@@ -73,7 +73,11 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     then the row's name; an event's title for a prediction market).
 - **Tabs** All, Stocks, ETFs, Indices, Crypto, Forex, Futures, Options, Predictions, Dashboards, Watchlists (Tab cycles the tabs of the mode)
   and a filter pull-down at their right: the exchange ("All venues"), the prediction provider, or on
-  Dashboards the portfolio ("All Portfolios"), or in an option chain the expiry date. With venues of several categories the venue list is headed
+  Dashboards the portfolio ("All Portfolios"), or in an option chain the expiry date. The Stocks and
+  ETFs tabs have a second pull-down before it, the country ("All countries"): the countries the app
+  charts stocks in (the United States, Egypt, Canada, Saudi Arabia, Colombia, the European ETF
+  markets, Vietnam and Russia, from `market::country::of`, which reads a Yahoo suffix or a source's
+  own market), and a stock is listed only when its listing's country matches. With venues of several categories the venue list is headed
   "Crypto exchanges", "DEX & aggregators", "Stocks & forex" and "Synthetic indices" (Deriv alone, on All and Indices; `search::venue_group`). All is every
   spot and index market together; prediction markets and CoinMarketCap's gauges never appear in All
   or Watchlists. The few futures of Yahoo and Vietcap have their own tab, and Yahoo's currency pairs are under Forex.

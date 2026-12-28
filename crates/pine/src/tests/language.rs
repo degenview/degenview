@@ -5107,6 +5107,34 @@ fn plotcandle_and_plotbar_refuse_offset_as_tradingview_does() {
 }
 
 #[test]
+fn nz_missing_or_doubled_argument_is_refused() {
+    // TradingView (translate_light, v6): #1828.
+    let errors = |body: &str| -> Vec<String> {
+        let source = format!("//@version=6\nindicator(\"T\")\n{body}");
+        compiler::compile(&source, Limits::default(), &NoLibraries)
+            .diagnostics
+            .into_iter()
+            .filter(|d| d.severity == crate::syntax::token::DiagnosticSeverity::Error)
+            .map(|d| d.message)
+            .collect()
+    };
+    assert_eq!(
+        errors("x = nz()"),
+        ["No value assigned to the \"source\" parameter in nz()."]
+    );
+    assert_eq!(
+        errors("x = nz(replacement = 4)"),
+        ["No value assigned to the \"source\" parameter in nz()."]
+    );
+    assert_eq!(
+        errors("x = nz(3, source = 4)"),
+        ["No value assigned to the \"replacement\" parameter in nz()."]
+    );
+    assert!(diagnostic_codes("x = nz(close)").is_empty());
+    assert!(diagnostic_codes("x = nz(close, 0)").is_empty());
+}
+
+#[test]
 fn the_stepline_diamond_style_is_a_style_of_its_own() {
     let session = run("plot(close, style = plot.style_stepline_diamond)", 3);
     assert_eq!(

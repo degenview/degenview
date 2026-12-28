@@ -8,6 +8,7 @@
 use super::bucket::{FoldPlan, Grid};
 use super::crypto_cap;
 use super::custom;
+use super::egx;
 use super::grammar::biquote::Class;
 use super::samples;
 use super::source::DataSource;
@@ -438,6 +439,17 @@ const YAHOO_HOURLY: [Timeframe; 6] = [
 /// open at 09:30, which is not the clock hour Alpaca's is.
 const YAHOO_SESSION_CUT: [Timeframe; 1] = [hours(1)];
 
+/// Yahoo's EGX listings that it serves only by ISIN (`EGS…CA`): its daily answer holds one bar,
+/// the current session's (measured 2026-12-27 on `EGS490S1C014.CA` and `EGS60121C018.CA`), while
+/// its hourly bars hold about two years. Days, weeks and months therefore fold from the hour.
+const YAHOO_EGX_HOURLY: [Timeframe; 5] = [
+    minutes(1),
+    minutes(5),
+    minutes(15),
+    minutes(30),
+    hours(1),
+];
+
 /// The candle lengths of a perpetual's open interest, made from samples of it: nothing under five
 /// minutes, the finest either venue keeps.
 const BINANCE_OPEN_INTEREST: [Timeframe; 9] = [
@@ -628,6 +640,9 @@ impl DataSource {
         if self.option(symbol).is_some() {
             return Some(YAHOO_OPTION.as_slice());
         }
+        if egx::folds_days_from_hours(symbol) {
+            return Some(YAHOO_EGX_HOURLY.as_slice());
+        }
         if self.has_session_cut_hours(symbol, grid) {
             return Some(YAHOO_HOURLY.as_slice());
         }
@@ -772,6 +787,7 @@ impl DataSource {
         }
         match self.index(symbol).map(|index| index.hours) {
             Some(IndexHours::CboeFull) => Grid::CboeFull,
+            Some(IndexHours::Cairo) => Grid::Zoned(&crate::market::bucket::CAIRO_ZONE),
             Some(IndexHours::Stocks) | None => self.grid(),
         }
     }
@@ -781,6 +797,11 @@ impl DataSource {
         let (held, name) = self.hours_market(symbol);
         if held != self {
             return held.schedule(&name);
+        }
+        if let Some(index) = self.index(symbol)
+            && index.hours == IndexHours::Cairo
+        {
+            return Some(&schedule::EGX);
         }
         match self {
             Self::Yahoo => {

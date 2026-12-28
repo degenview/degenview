@@ -95,6 +95,7 @@ impl AlertFxFeed {
                 AlertCurrency::Gbp,
                 AlertCurrency::Jpy,
                 AlertCurrency::Chf,
+                AlertCurrency::Egp,
             ]
             .into_iter()
             .filter_map(|currency| {
@@ -105,6 +106,7 @@ impl AlertFxFeed {
                         AlertCurrency::Gbp => PortfolioCurrency::Gbp,
                         AlertCurrency::Jpy => PortfolioCurrency::Jpy,
                         AlertCurrency::Chf => PortfolioCurrency::Chf,
+                        AlertCurrency::Egp => PortfolioCurrency::Egp,
                         AlertCurrency::Usd => PortfolioCurrency::Usd,
                     },
                 )

@@ -34,6 +34,7 @@ pub enum PortfolioCurrency {
     Chf,
     Cad,
     Vnd,
+    Egp,
     Btc,
 }
 
@@ -59,6 +60,7 @@ impl PortfolioCurrency {
             "CHF" => Self::Chf,
             "CAD" => Self::Cad,
             "VND" => Self::Vnd,
+            "EGP" => Self::Egp,
             "BTC" => Self::Btc,
             _ => return None,
         })
@@ -74,6 +76,7 @@ impl PortfolioCurrency {
             Self::Chf => "Fr",
             Self::Cad => "C$",
             Self::Vnd => "₫",
+            Self::Egp => "E£",
             Self::Btc => "₿",
         }
     }
@@ -87,6 +90,7 @@ impl PortfolioCurrency {
             Self::Chf => crate::i18n::tr!("Swiss Franc"),
             Self::Cad => crate::i18n::tr!("Canadian Dollar"),
             Self::Vnd => crate::i18n::tr!("Vietnamese Dong"),
+            Self::Egp => crate::i18n::tr!("Egyptian Pound"),
             Self::Btc => crate::i18n::tr!("Bitcoin"),
         }
     }
@@ -557,6 +561,10 @@ mod tests {
         assert_eq!(
             PortfolioCurrency::from_quote_symbol(Some("EUR")),
             PortfolioCurrency::Eur
+        );
+        assert_eq!(
+            PortfolioCurrency::from_quote_symbol(Some("EGP")),
+            PortfolioCurrency::Egp
         );
         assert_eq!(
             PortfolioCurrency::from_quote_symbol(Some("VND")),

@@ -40,6 +40,7 @@ use crate::ui::kit;
 use crate::ui::theme;
 use dashboards::{Tile, TilePick};
 use degenview_market::venue::search::SearchResult;
+use degenview_market_core::market::country;
 use degenview_market_core::market::option::Right;
 use degenview_market_core::{DataSource, InstrumentId};
 use detail::PreviewChart;
@@ -239,6 +240,8 @@ pub struct SymbolPicker {
     query: String,
     scope: Scope,
     venue: Option<DataSource>,
+    /// The country the Stocks and ETFs tabs narrow their stocks to; `None` for every country.
+    country: Option<&'static str>,
     /// The portfolio the Dashboards tab's cards cover; `None` covers them all.
     card_scope: Option<u64>,
     search: SymbolSearch,
@@ -326,6 +329,7 @@ impl SymbolPicker {
             query: String::new(),
             scope: Scope::All,
             venue: None,
+            country: None,
             card_scope: None,
             search: SymbolSearch::new(backend),
             caches,
@@ -651,7 +655,9 @@ impl SymbolPicker {
     fn rows(&self, listing: &Listing) -> Rows {
         let lookup = self.lookup();
         let in_scope = |result: &SearchResult| {
-            self.scope.shows(result) && lookup.venue.is_none_or(|venue| venue == result.source)
+            self.scope.shows(result)
+                && lookup.venue.is_none_or(|venue| venue == result.source)
+                && self.in_country(result)
         };
         match self.scope {
             Scope::Watchlists => {
@@ -716,7 +722,13 @@ impl SymbolPicker {
                     prefix = prefix
                 )
             });
-            return Rows::of(listing.results.clone(), head.as_deref());
+            let results = listing
+                .results
+                .iter()
+                .filter(|result| self.in_country(result))
+                .cloned()
+                .collect();
+            return Rows::of(results, head.as_deref());
         }
         // Narrowed to the user's own series, all of them are listed: they are known here.
         if lookup.venue == Some(DataSource::Custom) {
@@ -927,9 +939,13 @@ impl SymbolPicker {
             self.query.clear();
         }
         self.scope = scope;
-        // A venue of another scope no longer applies, nor do ticks made in another list.
+        // A venue of another scope no longer applies, nor a country the tab has no filter for,
+        // nor do ticks made in another list.
         if self.venue.is_some_and(|venue| !scope.includes(venue)) {
             self.venue = None;
+        }
+        if !scope.filters_country() {
+            self.country = None;
         }
         self.ticked = None;
         self.highlight = 0;
@@ -944,9 +960,23 @@ impl SymbolPicker {
         }
     }
 
+    fn set_country(&mut self, country: Option<&'static str>) {
+        if self.country != country {
+            self.country = country;
+            self.highlight = 0;
+        }
+    }
+
+    /// Whether `result` is listed in the country the pull-down chose (every market when none is).
+    fn in_country(&self, result: &SearchResult) -> bool {
+        self.country
+            .is_none_or(|code| country::of(result.source, &result.full_symbol) == Some(code))
+    }
+
     fn set_filter(&mut self, filter: Filter) {
         match filter {
             Filter::Venue(venue) => self.set_venue(venue),
+            Filter::Country(country) => self.set_country(country),
             Filter::Expiry(expiry) => {
                 self.options.set_expiry(expiry);
                 self.highlight = 0;
@@ -1201,7 +1231,7 @@ impl SymbolPicker {
             tabs,
             Scope::tabs(self.mode),
             self.scope,
-            self.filter_menu(),
+            self.filter_menus(),
         );
         if let Some(scope) = scope {
             self.set_scope(scope);
@@ -1334,6 +1364,20 @@ impl SymbolPicker {
         } else {
             self.scope.placeholder().to_owned()
         }
+    }
+
+    /// Every pull-down at the right of the tabs, left to right: the countries on the stock tabs,
+    /// then [`Self::filter_menu`].
+    fn filter_menus(&self) -> Vec<FilterMenu> {
+        let mut menus = Vec::new();
+        if self.scope.filters_country() {
+            menus.extend(FilterMenu::countries(
+                &country::stock_countries(),
+                self.country,
+            ));
+        }
+        menus.extend(self.filter_menu());
+        menus
     }
 
     /// What the pull-down at the right of the tabs offers in this tab: the exchanges, or on the

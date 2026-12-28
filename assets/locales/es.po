@@ -626,6 +626,12 @@ msgstr "Un día es una fecha UTC: la bolsa colombiana opera de 09:30 a 16:00 en 
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid ""
+"A day is a UTC date: the Egyptian Exchange trades from 10:00 to 14:30 in "
+"Cairo."
+msgstr "Un día es una fecha UTC: la Bolsa Egipcia cotiza de 10:00 a 14:30 en El Cairo."
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid ""
 "A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
 "Riyadh."
 msgstr "Un día es una fecha UTC: la Bolsa Saudí opera de 10:00 a 15:00 en hora de Riad."
@@ -1522,6 +1528,14 @@ msgstr "Todos los marcos temporales"
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "All venues"
 msgstr "Todas las plataformas"
+
+#: src/ui/chart/symbol_picker/tabs.rs
+msgid "All countries"
+msgstr "Todos los países"
+
+#: src/ui/chart/symbol_picker/tabs.rs
+msgid "Filter by country"
+msgstr "Filtrar por país"
 
 #: src/ui/settings/sync.rs
 msgid "All your data stays here. Sync turns off."
@@ -8264,6 +8278,12 @@ msgstr "Se conserva su historial de activaciones."
 #: src/model/alert/mod.rs src/model/portfolio/mod.rs
 msgid "Japanese Yen"
 msgstr "Yen japonés"
+
+msgid "Egyptian Pound"
+msgstr "Libra egipcia"
+
+msgid "Cairo exchange days"
+msgstr "Días de la bolsa de El Cairo"
 
 #: src/ui/paper/tables.rs
 msgid "Journal"
@@ -26659,6 +26679,10 @@ msgstr "Suiza"
 msgctxt "country"
 msgid "China"
 msgstr "China"
+
+msgctxt "country"
+msgid "Colombia"
+msgstr "Colombia"
 
 #: src/ui/calendar/countries.rs
 msgctxt "country"

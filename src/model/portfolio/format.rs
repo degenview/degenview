@@ -9,7 +9,7 @@ use crate::model::portfolio::PortfolioCurrency;
 pub const MASK: &str = "••••••••";
 
 /// Every currency a portfolio can report in.
-pub const PORTFOLIO_CURRENCIES: [PortfolioCurrency; 8] = [
+pub const PORTFOLIO_CURRENCIES: [PortfolioCurrency; 9] = [
     PortfolioCurrency::Usd,
     PortfolioCurrency::Eur,
     PortfolioCurrency::Gbp,
@@ -17,6 +17,7 @@ pub const PORTFOLIO_CURRENCIES: [PortfolioCurrency; 8] = [
     PortfolioCurrency::Chf,
     PortfolioCurrency::Cad,
     PortfolioCurrency::Vnd,
+    PortfolioCurrency::Egp,
     PortfolioCurrency::Btc,
 ];
 
@@ -72,6 +73,7 @@ impl PortfolioCurrency {
             Self::Chf => "CHF",
             Self::Cad => "CAD",
             Self::Vnd => "VND",
+            Self::Egp => "EGP",
             Self::Btc => "BTC",
         }
     }
@@ -85,6 +87,7 @@ impl PortfolioCurrency {
             Self::Chf => "CHF ",
             Self::Cad => "C$",
             Self::Vnd => "₫",
+            Self::Egp => "EGP ",
             Self::Btc => "BTC ",
         }
     }
@@ -246,6 +249,7 @@ mod tests {
         assert_eq!(Eur.format(1_000_000.0), "€1,000,000.00");
         assert_eq!(Gbp.format(0.5), "£0.50");
         assert_eq!(Chf.format(10.0), "CHF 10.00");
+        assert_eq!(Egp.format(12_345.67), "EGP 12,345.67");
         assert_eq!(Jpy.format(10_234.6), "¥10,235");
         assert_eq!(Vnd.format(47_700.0), "₫47,700");
         assert_eq!(Vnd.format(1_000_000_000.0), "₫1,000,000,000");

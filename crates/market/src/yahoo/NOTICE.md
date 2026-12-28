@@ -6,6 +6,16 @@ it needs of the request flow and wire formats of
 chart, search and quote response shapes, the rules that tell a valid crumb from an error page).
 It is rewritten for this crate's ports; no code is linked from the crate.
 
+The EGX listings in `crates/market-core/src/market/egx_listings.rs` are the active companies on
+the Egyptian Exchange as listed on [esthmr.com](https://esthmr.com/en/companies) (ticker, name
+and sector), measured 2026-12-27; the 14 companies that page marks delisted are left out. Their
+ISINs are matched to the TradingView EGX scanner, and each listing's chart symbol is matched to
+Yahoo Finance's Cairo chart metadata (exchange `CAI`, a fund or equity): `TICKER.CA` where
+Yahoo has daily history, else its ISIN symbol `EGS…CA`. 26 active tickers have no Yahoo chart
+yet and keep `TICKER.CA`. Companies renamed or delisted on the exchange since are not listed. It
+is a snapshot (2026-12-27), not an official exchange list or a guarantee that every listing
+remains active.
+
 yfinance-rs is licensed under the MIT License:
 
     MIT License

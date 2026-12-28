@@ -306,6 +306,12 @@ impl Scope {
         tabs[(at + 1) % tabs.len()]
     }
 
+    /// Whether the country pull-down applies to this tab: the stock tabs, whose hits are
+    /// companies listed somewhere.
+    pub fn filters_country(self) -> bool {
+        matches!(self, Self::Stocks | Self::Etfs)
+    }
+
     /// The venues the filter offers inside this scope.
     pub fn venues(self) -> Vec<DataSource> {
         PROVIDERS

@@ -76,7 +76,7 @@ const ENERGIES: [&str; 8] = [
 ];
 
 /// The indices the sources quote: the name each gives it, its short text and its country.
-const INDICES: [(&str, &str, &str); 52] = [
+const INDICES: [(&str, &str, &str); 56] = [
     // biquote, and the index CFDs of Oanda and Tiingo.
     ("AU200", "200", "au"),
     ("AUS200", "200", "au"),
@@ -121,7 +121,11 @@ const INDICES: [(&str, &str, &str); 52] = [
     ("UKX", "100", "gb"),
     ("VIX", "VIX", "us"),
     // Yahoo's.
+    ("^CASE30", "30", "eg"),
     ("^DJI", "30", "us"),
+    ("^EGX100EWI.CA", "100", "eg"),
+    ("^EGX30CAPPED.CA", "30", "eg"),
+    ("^EGX70EWI.CA", "70", "eg"),
     ("^GSPC", "500", "us"),
     ("^IXIC", "COMP", "us"),
     ("^MID", "400", "us"),

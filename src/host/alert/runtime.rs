@@ -331,6 +331,7 @@ fn refresh_rates(fx: &FxRateService) -> HashMap<AlertCurrency, f64> {
         AlertCurrency::Gbp,
         AlertCurrency::Jpy,
         AlertCurrency::Chf,
+        AlertCurrency::Egp,
     ]
     .into_iter()
     .filter_map(|currency| {
@@ -341,6 +342,7 @@ fn refresh_rates(fx: &FxRateService) -> HashMap<AlertCurrency, f64> {
                 AlertCurrency::Gbp => crate::model::portfolio::PortfolioCurrency::Gbp,
                 AlertCurrency::Jpy => crate::model::portfolio::PortfolioCurrency::Jpy,
                 AlertCurrency::Chf => crate::model::portfolio::PortfolioCurrency::Chf,
+                AlertCurrency::Egp => crate::model::portfolio::PortfolioCurrency::Egp,
                 AlertCurrency::Usd => crate::model::portfolio::PortfolioCurrency::Usd,
             },
         )

@@ -82,7 +82,18 @@ pub fn listed_ticker(prefix: &str, source: DataSource, ticker: &str) -> String {
     if is_us_exchange(prefix) {
         us_ticker(source, ticker)
     } else if let Some(suffix) = yahoo_listing::suffix_of(prefix) {
-        suffixed_ticker(suffix, ticker)
+        let written = suffixed_ticker(suffix, ticker);
+        // An EGX ticker Yahoo serves only by ISIN is written as that ISIN, so `EGX:TAQA` charts.
+        if suffix == "CA" {
+            match crate::market::egx::equity_for_listing(DataSource::Yahoo, &written) {
+                Some(equity) if !equity.symbol.eq_ignore_ascii_case(&written) => {
+                    equity.symbol.to_owned()
+                }
+                _ => written,
+            }
+        } else {
+            written
+        }
     } else {
         ticker.to_owned()
     }
@@ -182,6 +193,10 @@ mod tests {
             ("TSXV:DEF", "DEF.V"),
             ("TSX:", ""),
             ("TADAWUL:2222", "2222.SR"),
+            ("EGX:COMI", "COMI.CA"),
+            ("egx: comi.ca", "comi.CA"),
+            ("EGX:TAQA", "EGS490S1C014.CA"),
+            ("egx: taqa", "EGS490S1C014.CA"),
             ("tadawul: 1120.SR", "1120.SR"),
             ("BVC:ECOPETROL", "ECOPETROL.CL"),
             (" bvc : ECOPETROL.CL ", "ECOPETROL.CL"),

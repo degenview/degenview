@@ -15,15 +15,19 @@ use eframe::egui::{self, Id, Rect, Sense, Ui, Vec2, pos2, vec2};
 const CONTROL: f32 = 32.0;
 const TAB_TEXT: f32 = 14.0;
 
-/// The tabs, `selected` raised, and the filter at their right. Returns what was chosen this frame.
+/// The tabs, `selected` raised, and the filters at their right, left to right. Returns what was
+/// chosen this frame.
 pub(super) fn tab_row(
     ui: &mut Ui,
     area: Rect,
     tabs: Vec<Scope>,
     selected: Scope,
-    menu: Option<FilterMenu>,
+    menus: Vec<FilterMenu>,
 ) -> (Option<Scope>, Option<Filter>) {
-    let full_filter = menu.as_ref().map(|menu| filter_width(ui, &menu.label));
+    let full_filters: Vec<f32> = menus
+        .iter()
+        .map(|menu| filter_width(ui, &menu.label))
+        .collect();
     let widths: Vec<f32> = tabs
         .iter()
         .map(|tab| {
@@ -39,14 +43,25 @@ pub(super) fn tab_row(
             .x
         })
         .collect();
-    let fit = fit_tabs(&widths, full_filter, tab_room(area.width()));
+    let fit = fit_tabs(&widths, &full_filters, tab_room(area.width()));
 
-    // A language whose tabs do not fit even in the tightest row is cut where the pull-down
-    // starts, never drawn under it.
-    let tabs_right = full_filter.map_or(area.right(), |full| {
-        let filter = if fit.compact { FILTER_COMPACT } else { full };
-        area.right() - PADDING - filter - FILTER_GAP
-    });
+    // A language whose tabs do not fit even in the tightest row is cut where the filters start,
+    // never drawn under them.
+    let filters_width: f32 = full_filters
+        .iter()
+        .map(|full| {
+            FILTER_GAP + if fit.compact {
+                FILTER_COMPACT
+            } else {
+                *full
+            }
+        })
+        .sum();
+    let tabs_right = if menus.is_empty() {
+        area.right()
+    } else {
+        area.right() - PADDING - filters_width
+    };
     let painter = ui.painter().with_clip_rect(Rect::from_min_max(
         area.min,
         pos2(tabs_right, area.bottom()),
@@ -110,12 +125,30 @@ pub(super) fn tab_row(
         }
         x += width;
     }
-    let filter = menu.and_then(|menu| filter_button(ui, area, &menu, fit.compact));
-    (scope, filter)
+    // The filters sit together at the right edge, in the order given.
+    let mut chosen = None;
+    let mut x = area.right() - PADDING - filters_width;
+    for (menu, full) in menus.iter().zip(&full_filters) {
+        let width = if fit.compact { FILTER_COMPACT } else { *full };
+        let rect = Rect::from_min_size(
+            pos2(x, area.center().y - CONTROL / 2.0),
+            vec2(width, CONTROL),
+        );
+        if let Some(filter) = filter_button(ui, rect, menu, fit.compact) {
+            chosen = Some(filter);
+        }
+        x += width + FILTER_GAP;
+    }
+    (scope, chosen)
 }
 
-/// The pull-down at the right of the tabs; just its icon when the tabs need the room.
-fn filter_button(ui: &mut Ui, area: Rect, menu: &FilterMenu, compact: bool) -> Option<Filter> {
+/// One pull-down at `rect` of the tabs; just its icon when the tabs need the room.
+fn filter_button(
+    ui: &mut Ui,
+    rect: Rect,
+    menu: &FilterMenu,
+    compact: bool,
+) -> Option<Filter> {
     let galley = kit::galley(
         ui,
         &menu.label,
@@ -124,20 +157,8 @@ fn filter_button(ui: &mut Ui, area: Rect, menu: &FilterMenu, compact: bool) -> O
         theme::text_secondary(),
         180.0,
     );
-    let width = if compact {
-        FILTER_COMPACT
-    } else {
-        filter_width_of(galley.size().x)
-    };
-    let rect = Rect::from_min_size(
-        pos2(
-            area.right() - PADDING - width,
-            area.center().y - CONTROL / 2.0,
-        ),
-        vec2(width, CONTROL),
-    );
     let response = ui
-        .interact(rect, Id::unique("symbol_picker_venue"), Sense::click())
+        .interact(rect, Id::unique(menu.id), Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let response = crate::ui::accessibility::label(response, menu.tip);
     let response = if compact {
@@ -234,6 +255,8 @@ fn filter_button(ui: &mut Ui, area: Rect, menu: &FilterMenu, compact: bool) -> O
 pub(super) enum Filter {
     /// The markets of one exchange (`None`: every exchange of the tab).
     Venue(Option<DataSource>),
+    /// The stocks listed in one country, by its two-letter code (`None`: every country).
+    Country(Option<&'static str>),
     /// The cards of one portfolio (`None`: every portfolio).
     Portfolio(Option<u64>),
     /// The contracts that expire on one date, as days since 1970-01-01.
@@ -242,6 +265,8 @@ pub(super) enum Filter {
 
 /// The pull-down's choices and how it reads now.
 pub(super) struct FilterMenu {
+    /// The widget id, apart from any other pull-down beside it.
+    pub(super) id: &'static str,
     pub(super) label: String,
     /// Something narrower than "all" is chosen.
     pub(super) active: bool,
@@ -273,6 +298,7 @@ impl FilterMenu {
                 |(_, name)| name.clone(),
             );
         Some(Self {
+            id: "symbol_picker_portfolio",
             label,
             active: current.is_some(),
             tip: tr!("Filter by portfolio"),
@@ -290,6 +316,7 @@ impl FilterMenu {
         }
         let name = |day: i64| date_text(day * 86_400_000);
         Some(Self {
+            id: "symbol_picker_expiry",
             label: name(current),
             active: false,
             tip: tr!("Expiry date"),
@@ -317,6 +344,7 @@ impl FilterMenu {
                 .map(|venue| (Filter::Venue(Some(*venue)), venue.display_name().to_owned())),
         );
         Some(Self {
+            id: "symbol_picker_venue",
             label: chosen
                 .map_or(tr!("All venues"), |venue| venue.display_name())
                 .to_owned(),
@@ -328,6 +356,48 @@ impl FilterMenu {
         })
     }
 
+    /// The countries stocks are listed in, `codes`, with `current` chosen; `None` without one to
+    /// choose. Named in the app's language and listed by name.
+    pub(super) fn countries(
+        codes: &[&'static str],
+        current: Option<&'static str>,
+    ) -> Option<Self> {
+        if codes.is_empty() {
+            return None;
+        }
+        let mut named: Vec<(&'static str, String)> = codes
+            .iter()
+            .map(|&code| {
+                let name = crate::ui::calendar::countries::name_of(code)
+                    .map_or_else(|| code.to_owned(), str::to_owned);
+                (code, name)
+            })
+            .collect();
+        named.sort_by_cached_key(|(_, name)| crate::ui::calendar::countries::sort_key(name));
+        let mut entries = vec![(Filter::Country(None), tr!("All countries").to_owned())];
+        entries.extend(
+            named
+                .into_iter()
+                .map(|(code, name)| (Filter::Country(Some(code)), name)),
+        );
+        let label = entries
+            .iter()
+            .find(|(filter, _)| *filter == Filter::Country(current))
+            .map_or_else(
+                || tr!("All countries").to_owned(),
+                |(_, name)| name.clone(),
+            );
+        Some(Self {
+            id: "symbol_picker_country",
+            label,
+            active: current.is_some(),
+            tip: tr!("Filter by country"),
+            entries,
+            hints: Vec::new(),
+            current: Filter::Country(current),
+        })
+    }
+
     /// For each entry, the category heading above it: where the venues' category changes, and
     /// only when there is more than one to tell apart.
     pub(super) fn headings(&self) -> Vec<Option<&'static str>> {
@@ -336,7 +406,7 @@ impl FilterMenu {
             .iter()
             .map(|(filter, _)| match filter {
                 Filter::Venue(venue) => venue.map(venue_group),
-                Filter::Portfolio(_) | Filter::Expiry(_) => None,
+                Filter::Country(_) | Filter::Portfolio(_) | Filter::Expiry(_) => None,
             })
             .collect();
         let mut named = groups.iter().flatten();
@@ -394,7 +464,7 @@ pub(super) struct TabFit {
 
 /// Fits tabs with labels `labels` wide and a pull-down `filter` wide (`None`: there is none)
 /// into `room`: first roomy tabs, then tighter tabs, then the pull-down reduced to its icon.
-pub(super) fn fit_tabs(labels: &[f32], filter: Option<f32>, room: f32) -> TabFit {
+pub(super) fn fit_tabs(labels: &[f32], filters: &[f32], room: f32) -> TabFit {
     let attempts = [
         (TAB_PADDINGS[0], false),
         (TAB_PADDINGS[1], false),
@@ -404,9 +474,10 @@ pub(super) fn fit_tabs(labels: &[f32], filter: Option<f32>, room: f32) -> TabFit
     ];
     for (padding, compact) in attempts {
         let tabs: f32 = labels.iter().map(|label| label + padding).sum();
-        let filter = filter.map_or(0.0, |full| {
-            FILTER_GAP + if compact { FILTER_COMPACT } else { full }
-        });
+        let filter: f32 = filters
+            .iter()
+            .map(|full| FILTER_GAP + if compact { FILTER_COMPACT } else { *full })
+            .sum();
         if tabs + filter <= room {
             return TabFit { padding, compact };
         }

@@ -930,6 +930,11 @@ impl DataSource {
             return contract.currency.to_owned();
         }
         if self == Self::Yahoo
+            && let Some(index) = self.index(symbol)
+        {
+            return index.currency.to_owned();
+        }
+        if self == Self::Yahoo
             && let Some(currency) = crate::market::yahoo_listing::currency(symbol)
         {
             return currency.to_owned();
@@ -1317,6 +1322,25 @@ mod tests {
             Grid::Zoned(&crate::market::bucket::BOGOTA_ZONE)
         );
         assert_eq!(yahoo.price_currency("ECOPETROL.CL"), "COP");
+        // An EGX share and an EGX index are Egyptian pound markets on the Cairo clock, with no
+        // US company data and no pre or post market.
+        assert!(yahoo.is_stock("COMI.CA") && !yahoo.is_us_stock("COMI.CA"));
+        assert_eq!(
+            yahoo.market_grid("COMI.CA"),
+            Grid::Zoned(&crate::market::bucket::CAIRO_ZONE)
+        );
+        assert_eq!(yahoo.price_currency("COMI.CA"), "EGP");
+        assert_eq!(yahoo.written_currency("COMI.CA").as_deref(), Some("EGP"));
+        assert_eq!(yahoo.schedule("COMI.CA"), Some(&crate::market::schedule::EGX));
+        assert!(!yahoo.has_extended_hours("COMI.CA") && yahoo.sessions("COMI.CA").is_empty());
+        assert!(yahoo.is_index("^CASE30") && !yahoo.is_stock("^CASE30"));
+        assert_eq!(
+            yahoo.market_grid("^CASE30"),
+            Grid::Zoned(&crate::market::bucket::CAIRO_ZONE)
+        );
+        assert_eq!(yahoo.price_currency("^CASE30"), "EGP");
+        assert_eq!(yahoo.schedule("^CASE30"), Some(&crate::market::schedule::EGX));
+        assert_eq!(yahoo.syminfo_kind("^CASE30"), "index");
         assert_eq!(
             yahoo.written_currency("ECOPETROL.CL").as_deref(),
             Some("COP")

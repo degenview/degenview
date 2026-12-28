@@ -622,6 +622,12 @@ msgstr "一天即一个 UTC 日期：哥伦比亚交易所在纽约时间 09:30 
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid ""
+"A day is a UTC date: the Egyptian Exchange trades from 10:00 to 14:30 in "
+"Cairo."
+msgstr "一天是 UTC 日期：埃及交易所在开罗时间 10:00 至 14:30 交易。"
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid ""
 "A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
 "Riyadh."
 msgstr "一天即一个 UTC 日期：沙特交易所在利雅得时间 10:00 至 15:00 交易。"
@@ -1514,6 +1520,14 @@ msgstr "所有周期"
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "All venues"
 msgstr "全部交易平台"
+
+#: src/ui/chart/symbol_picker/tabs.rs
+msgid "All countries"
+msgstr "所有国家"
+
+#: src/ui/chart/symbol_picker/tabs.rs
+msgid "Filter by country"
+msgstr "按国家筛选"
 
 #: src/ui/settings/sync.rs
 msgid "All your data stays here. Sync turns off."
@@ -8228,6 +8242,12 @@ msgstr "它的触发记录会保留。"
 #: src/model/alert/mod.rs src/model/portfolio/mod.rs
 msgid "Japanese Yen"
 msgstr "日元"
+
+msgid "Egyptian Pound"
+msgstr "埃及镑"
+
+msgid "Cairo exchange days"
+msgstr "开罗交易日"
 
 #: src/ui/paper/tables.rs
 msgid "Journal"
@@ -26430,6 +26450,10 @@ msgstr "瑞士"
 msgctxt "country"
 msgid "China"
 msgstr "中国"
+
+msgctxt "country"
+msgid "Colombia"
+msgstr "哥伦比亚"
 
 #: src/ui/calendar/countries.rs
 msgctxt "country"

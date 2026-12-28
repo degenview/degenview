@@ -871,6 +871,86 @@ mod tests {
         assert_eq!(bars[1].volume, 8_952_668.0);
     }
 
+    #[test]
+    fn an_egx_listing_yahoo_labels_in_dollars_is_still_the_cairo_market() {
+        // EGBE.CA: Yahoo marks this Cairo listing `USD`, but EGX trades in pounds.
+        let body = r#"{"chart":{"result":[{"meta":{"symbol":"EGBE.CA","currency":"USD",
+        "exchangeName":"CAI","instrumentType":"MUTUALFUND","dataGranularity":"1d"},
+        "timestamp":[1796284800],"indicators":{"quote":[{"open":[15.0],"high":[15.4],
+        "low":[14.9],"close":[15.2],"volume":[151098]}]}}],"error":null}}"#;
+        let bars = parse_bars(body, Timeframe::DAY_1, i64::MAX).expect("EGX bars");
+        assert_eq!(bars.len(), 1);
+        assert_eq!(bars[0].close, 15.2);
+        assert_eq!(bars[0].volume, 151_098.0);
+        assert_eq!(bars[0].open_time, 1_796_248_800_000, "Cairo midnight");
+        assert_eq!(
+            DataSource::Yahoo.price_currency("EGBE.CA"),
+            "EGP",
+            "an EGX listing is priced in pounds"
+        );
+    }
+
+    /// Yahoo's EGX ISIN listings have only intraday bars and one current-day daily bar (measured
+    /// 2026-12-27): a request for days asks for hours and folds them to Cairo midnights.
+    #[test]
+    fn an_egx_isin_listings_days_are_asked_for_as_hours_and_folded_to_cairo_days() {
+        let rows = |volumes: &[u32]| -> Vec<(i64, u32)> {
+            [12, 13].iter().flat_map(|day| {
+                [8, 9, 10, 11, 12]
+                    .into_iter()
+                    .zip(volumes.iter().copied())
+                    .map(move |(hour, volume)| {
+                        let secs = if *day == 12 {
+                            1_794_470_400 + hour * 3_600
+                        } else {
+                            1_794_556_800 + hour * 3_600
+                        };
+                        (secs, volume)
+                    })
+            }).collect()
+        };
+        let body = |volumes: &[u32]| {
+            rows_body("EGS490S1C014.CA", &rows(volumes))
+                .replace("\"currency\":\"USD\"", "\"currency\":null")
+                .replace(
+                    "\"exchangeName\":\"CME\",\"instrumentType\":\"FUTURE\"",
+                    "\"exchangeName\":\"CAI\",\"instrumentType\":\"EQUITY\"",
+                )
+        };
+        let rig = Rig::new();
+        rig.http.on("/chart/EGS490S1C014.CA?", &body(&[100, 100, 100, 100, 100, 100, 100, 100, 100, 100]));
+        let days = venue(&rig)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("EGS490S1C014.CA"),
+                Timeframe::DAY_1,
+                2,
+            ))
+            .expect("EGX days");
+        let urls = rig.http.urls();
+        assert!(urls[0].contains("/chart/EGS490S1C014.CA?interval=1h&"), "{urls:?}");
+        assert_eq!(days.len(), 2, "{days:?}");
+        // Cairo midnight: 22:00 UTC the evening before (UTC+2 in November).
+        assert_eq!(days[0].open_time, 1_794_434_400_000);
+        assert_eq!(days[1].open_time, 1_794_520_800_000);
+        assert_eq!((days[0].open, days[0].high, days[0].low, days[0].close), (10.0, 12.0, 9.0, 11.0));
+        assert_eq!(days[0].volume, 500.0);
+        assert_eq!(days[1].volume, 500.0);
+        assert_eq!(days[1].close_time + 1, days[1].open_time + 86_400_000);
+    }
+
+    #[test]
+    fn a_known_egx_index_is_accepted_when_yahoo_omits_its_currency() {
+        let body = r#"{"chart":{"result":[{"meta":{"symbol":"^EGX70EWI.CA",
+        "currency":null,"exchangeName":"CAI","instrumentType":"INDEX",
+        "dataGranularity":"1d"},"timestamp":[1796284800],
+        "indicators":{"quote":[{"open":[100.0],"high":[101.0],"low":[99.0],
+        "close":[100.5],"volume":[12345]}]}}],"error":null}}"#;
+        let bars = parse_bars(body, Timeframe::DAY_1, i64::MAX).expect("EGX index bars");
+        assert_eq!(bars.len(), 1);
+        assert_eq!(bars[0].close, 100.5);
+        assert_eq!(bars[0].volume, 0.0, "an EGX index reports no volume");
+    }
+
     /// `ECOPETROL.CL` as Yahoo answers its days: stamped 09:30 New York (14:30 UTC in December),
     /// the same instant as 09:30 in Bogotá; the day is the Bogotá date's midnight.
     #[test]

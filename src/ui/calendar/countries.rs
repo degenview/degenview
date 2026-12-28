@@ -21,9 +21,10 @@ pub fn sort_key(name: &str) -> String {
         .collect()
 }
 
-/// The name of `country` in the app's language; the provider's for a code not known here.
-pub fn name(country: &Country) -> &str {
-    match country.code.as_str() {
+/// The name of the country with the two-letter `code` in the app's language; `None` for a code
+/// not known here.
+pub fn name_of(code: &str) -> Option<&'static str> {
+    Some(match code {
         "ae" => tr_c!("country", "United Arab Emirates"),
         "at" => tr_c!("country", "Austria"),
         "au" => tr_c!("country", "Australia"),
@@ -33,6 +34,7 @@ pub fn name(country: &Country) -> &str {
         "ca" => tr_c!("country", "Canada"),
         "ch" => tr_c!("country", "Switzerland"),
         "cn" => tr_c!("country", "China"),
+        "co" => tr_c!("country", "Colombia"),
         "cz" => tr_c!("country", "Czech Republic"),
         "de" => tr_c!("country", "Germany"),
         "dk" => tr_c!("country", "Denmark"),
@@ -81,8 +83,13 @@ pub fn name(country: &Country) -> &str {
         "vn" => tr_c!("country", "Vietnam"),
         "ww" => tr_c!("country", "World"),
         "za" => tr_c!("country", "South Africa"),
-        _ => &country.name,
-    }
+        _ => return None,
+    })
+}
+
+/// The name of `country` in the app's language; the provider's for a code not known here.
+pub fn name(country: &Country) -> &str {
+    name_of(&country.code).unwrap_or(&country.name)
 }
 
 #[cfg(test)]

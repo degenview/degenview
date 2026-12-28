@@ -18,6 +18,7 @@ use crate::venue::search::{Cut, Found, NAME_SEPARATOR, SearchResult, StockListin
 use degenview_market_core::DataSource;
 use degenview_market_core::market::asset_name::company_name;
 use degenview_market_core::market::contract::{self, Contract};
+use degenview_market_core::market::egx;
 use degenview_market_core::market::index::{self, StockIndex};
 use degenview_market_core::market::option::{self, OptionContract};
 use degenview_market_core::market::yahoo_listing;
@@ -64,6 +65,18 @@ impl Yahoo {
         let body = self.send(&url, Auth::Crumb, LIST_STATUSES)?;
         let mut hits = parse_hits(&body)?;
         self.keep_confirmed_listings(&mut hits);
+        // The EGX catalog: Yahoo's search knows some Cairo tickers by name and others not at all,
+        // so a ticker or company in the catalog is always a hit.
+        for equity in egx::equities_matching(query) {
+            if hits.iter().any(|hit| {
+                hit.source == DataSource::Yahoo
+                    && hit.full_symbol.eq_ignore_ascii_case(equity.symbol)
+            }) {
+                continue;
+            }
+            let label = format!("{}{NAME_SEPARATOR}{}", equity.symbol, equity.name);
+            hits.push(SearchResult::new(DataSource::Yahoo, label, equity.symbol));
+        }
         Ok(hits)
     }
 
@@ -95,6 +108,13 @@ impl Yahoo {
         let ticker = ticker.trim();
         if !is_symbol(ticker) {
             return Ok(None);
+        }
+        // An EGX listing in the catalog is named without a request, like a known index.
+        if let Some(equity) = egx::equity_for_listing(DataSource::Yahoo, ticker) {
+            return Ok(Some(StockListing {
+                company: equity.name.to_owned(),
+                exchange: Some("EGX".to_owned()),
+            }));
         }
         // An index, a future or a currency pair is named by its list, an option by its symbol,
         // and none of them is listed on an exchange of its own.
@@ -464,6 +484,118 @@ mod tests {
         assert_eq!(listing.company, "S&P 500");
         assert_eq!(listing.exchange, None);
         assert!(rig.http.sent().is_empty());
+    }
+
+    #[test]
+    fn the_seeded_egx_equities_are_searchable_by_yahoo_symbol_and_company_name() {
+        let rig = Rig::new();
+        rig.http.on("/v1/finance/search?", r#"{"quotes":[]}"#);
+        let found = venue(&rig)
+            .search_tickers("SWDY.CA")
+            .expect("seeded ticker");
+        assert_eq!(found.hits.len(), 1);
+        assert_eq!(found.hits[0].full_symbol, "SWDY.CA");
+        assert_eq!(found.hits[0].company(), Some("El Sewedy Electric Company"));
+
+        let rig = Rig::new();
+        rig.http.on("/v1/finance/search?", r#"{"quotes":[]}"#);
+        let yahoo = venue(&rig);
+        let found = yahoo
+            .search_tickers("El Sewedy Electric")
+            .expect("seeded company name");
+        assert_eq!(found.hits.len(), 1);
+        assert_eq!(found.hits[0].full_symbol, "SWDY.CA");
+        let listing = yahoo
+            .stock_listing("SWDY.CA")
+            .expect("seeded listing")
+            .expect("a Cairo listing");
+        assert_eq!(listing.company, "El Sewedy Electric Company");
+        assert_eq!(listing.exchange.as_deref(), Some("EGX"));
+    }
+
+    #[test]
+    fn an_egx_equity_is_searchable_by_its_common_ticker_without_the_market_suffix() {
+        let rig = Rig::new();
+        rig.http.on("/v1/finance/search?", r#"{"quotes":[]}"#);
+        let yahoo = venue(&rig);
+        let found = yahoo.search_tickers("ADIB").expect("ADIB search");
+        assert_eq!(found.hits.len(), 1);
+        assert_eq!(found.hits[0].full_symbol, "ADIB.CA");
+        assert_eq!(
+            found.hits[0].company(),
+            Some("Abu Dhabi Islamic Bank - Egypt - S.A.E")
+        );
+        let listing = yahoo
+            .stock_listing("ADIB.CA")
+            .expect("ADIB listing")
+            .expect("a Cairo listing");
+        assert_eq!(listing.exchange.as_deref(), Some("EGX"));
+    }
+
+    #[test]
+    fn every_active_egx_listing_is_searchable_by_ticker_name_and_isin() {
+        for (query, ticker, symbol, company) in [
+            ("TAQA", "TAQA", "EGS490S1C014.CA", "TAQA Arabia"),
+            ("MNT-Halan", "HALN", "EGS59231C018.CA", "MNT-Halan"),
+            ("Banque du Caire", "BQDC", "EGS600K1C019.CA", "Banque du Caire"),
+            ("EGS490S1C014", "TAQA", "EGS490S1C014.CA", "TAQA Arabia"),
+            (
+                "edita",
+                "EFID",
+                "EGS305I1C011.CA",
+                "Edita Food Industries Company (S.A.E)",
+            ),
+        ] {
+            let rig = Rig::new();
+            rig.http.on("/v1/finance/search?", r#"{"quotes":[]}"#);
+            let yahoo = venue(&rig);
+            let found = yahoo.search_tickers(query).expect("EGX search");
+            assert!(
+                found.hits.iter().any(|hit| {
+                    hit.full_symbol == symbol
+                        && hit.company() == Some(company)
+                        && hit.source == DataSource::Yahoo
+                }),
+                "{query} -> {ticker}: {:?}",
+                found.hits
+            );
+            // The listing is named from the catalog; the chart asks for the ISIN symbol.
+            let listing = yahoo
+                .stock_listing(symbol)
+                .expect("EGX listing")
+                .expect("a Cairo listing");
+            assert_eq!(listing.company, company);
+            assert_eq!(listing.exchange.as_deref(), Some("EGX"));
+            let listed = yahoo
+                .stock_listing(&format!("{ticker}.CA"))
+                .expect("EGX listing by ticker")
+                .expect("a Cairo listing");
+            assert_eq!(listed.company, company);
+        }
+    }
+
+    #[test]
+    fn known_egx_indexes_are_searchable_even_when_remote_search_misses_them() {
+        let rig = Rig::new();
+        rig.http.on("/v1/finance/search?", r#"{"quotes":[]}"#);
+        let found = venue(&rig).search_tickers("EGX100").expect("index search");
+        assert_eq!(found.hits.len(), 1);
+        assert_eq!(found.hits[0].full_symbol, "^EGX100EWI.CA");
+        assert_eq!(found.hits[0].company(), Some("EGX100 EWI"));
+    }
+
+    #[test]
+    fn an_egx_quote_in_any_currency_label_still_lists_a_cairo_equity() {
+        let body = r#"{"quotes":[
+        {"symbol":"COMI.CA","exchange":"CAI","quoteType":"MUTUALFUND",
+        "currency":"USD","longname":"Commercial International Bank Egypt (CIB) S.A.E."}]}"#;
+        let hits = parse_hits(body).expect("EGX hits");
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].full_symbol, "COMI.CA");
+        let listing = parse_listing(body, "COMI.CA")
+            .expect("listing")
+            .expect("CIB listing");
+        assert_eq!(listing.exchange.as_deref(), Some("EGX"));
     }
 
     #[test]

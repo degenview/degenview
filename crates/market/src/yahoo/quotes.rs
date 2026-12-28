@@ -213,6 +213,23 @@ mod tests {
     }
 
     #[test]
+    fn an_egx_quote_is_kept_in_pounds_or_labelled_dollars_without_extended_hours() {
+        let body = r#"{"quoteResponse":{"result":[
+        {"symbol":"COMI.CA","exchange":"CAI","quoteType":"EQUITY","currency":"EGP",
+        "regularMarketPrice":81.2,"regularMarketPreviousClose":80.6,"regularMarketVolume":1000,
+        "regularMarketTime":1794603600},
+        {"symbol":"EGBE.CA","exchange":"CAI","quoteType":"MUTUALFUND","currency":"USD",
+        "regularMarketPrice":15.2,"regularMarketPreviousClose":15.0,
+        "regularMarketTime":1794603600}]}}"#;
+        let (quotes, rejected) = parse(body, SHUT).expect("EGX quotes");
+        assert!(rejected.is_empty());
+        assert_eq!(quotes["COMI.CA"].price, 81.2);
+        assert_eq!(quotes["COMI.CA"].extended, None);
+        assert_eq!(quotes["EGBE.CA"].price, 15.2);
+        assert_eq!(quotes["EGBE.CA"].extended, None);
+    }
+
+    #[test]
     fn a_foreign_etf_quote_is_kept_without_us_extended_hours() {
         let body = r#"{"quoteResponse":{"result":[{"symbol":"DCAM.PA","exchange":"PAR",
         "quoteType":"ETF","currency":"EUR","regularMarketPrice":12.34,

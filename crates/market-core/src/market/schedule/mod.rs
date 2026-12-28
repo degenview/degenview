@@ -9,7 +9,7 @@
 mod tests;
 
 use crate::calendar::{civil_from_days, days_from_civil};
-use crate::market::bucket::{MOSCOW_ZONE, RIYADH_ZONE, VIETNAM_ZONE, ZoneRules, gcd};
+use crate::market::bucket::{CAIRO_ZONE, MOSCOW_ZONE, RIYADH_ZONE, VIETNAM_ZONE, ZoneRules, gcd};
 use crate::market::session::eastern_offset_ms;
 
 const DAY_MS: i64 = 86_400_000;
@@ -145,6 +145,13 @@ pub static CENTRAL_EUROPE: Schedule = Schedule {
 pub static TADAWUL: Schedule = Schedule {
     clock: Clock::Zone(&RIYADH_ZONE),
     windows: &[window(SUNDAY_TO_THURSDAY, at(10, 0), at(15, 0))],
+};
+
+/// The Egyptian Exchange (EGX): continuous trading, Sunday to Thursday, 10:00 to 14:30 on the
+/// Cairo clock (08:00 to 12:30 UTC in winter, an hour earlier in summer).
+pub static EGX: Schedule = Schedule {
+    clock: Clock::Zone(&CAIRO_ZONE),
+    windows: &[window(SUNDAY_TO_THURSDAY, at(10, 0), at(14, 30))],
 };
 
 /// HOSE, HNX and UPCOM: a morning and an afternoon session, the opening and closing auctions

@@ -381,6 +381,12 @@ msgstr "एक दिन एक UTC तारीख है: कोलंबि�
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid ""
+"A day is a UTC date: the Egyptian Exchange trades from 10:00 to 14:30 in "
+"Cairo."
+msgstr "एक दिन एक UTC तारीख है: मिस्री एक्सचेंज काहिरा में 10:00 से 14:30 तक ट्रेड करता है।"
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid ""
 "A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
 "Riyadh."
 msgstr "एक दिन एक UTC तारीख है: सऊदी एक्सचेंज रियाद के समय में 10:00 से 15:00 तक कारोबार करता है।"
@@ -1334,6 +1340,14 @@ msgstr "सभी टाइमफ़्रेम"
 #: src/ui/chart/symbol_picker/tabs.rs
 msgid "All venues"
 msgstr "सभी प्लेटफ़ॉर्म"
+
+#: src/ui/chart/symbol_picker/tabs.rs
+msgid "All countries"
+msgstr "सभी देश"
+
+#: src/ui/chart/symbol_picker/tabs.rs
+msgid "Filter by country"
+msgstr "देश के अनुसार फ़िल्टर करें"
 
 #: src/ui/settings/sync.rs
 msgid "All your data stays here. Sync turns off."
@@ -8808,6 +8822,12 @@ msgstr "इसका ट्रिगर इतिहास बना रहे�
 #: src/model/alert/mod.rs src/model/portfolio/mod.rs
 msgid "Japanese Yen"
 msgstr "जापानी येन"
+
+msgid "Egyptian Pound"
+msgstr "मिस्री पाउंड"
+
+msgid "Cairo exchange days"
+msgstr "काहिरा एक्सचेंज दिन"
 
 #: src/ui/paper/tables.rs
 msgid "Journal"
@@ -26757,6 +26777,10 @@ msgstr "स्विट्ज़रलैंड"
 msgctxt "country"
 msgid "China"
 msgstr "चीन"
+
+msgctxt "country"
+msgid "Colombia"
+msgstr "कोलंबिया"
 
 #: src/ui/calendar/countries.rs
 msgctxt "country"
