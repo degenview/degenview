@@ -16,8 +16,8 @@ pub use history::{Month, TRADINGVIEW};
 pub use past::{PAST_SHARES, PastShares};
 
 pub use others::{
-    Coin, HELD_FOR_MS, STETH_SLOT_FROM_MS, excluded_coins, lacks_ether, leaders, shares,
-    with_ether, with_others,
+    Coin, HELD_FOR_MS, STETH_SLOT_FROM_MS, altcoin_shares, excluded_coins, lacks_ether, leaders,
+    shares, with_ether, with_others,
 };
 
 use super::search_text::{finds_entry, normalize};

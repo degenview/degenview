@@ -107,7 +107,7 @@ fn a_chart_of_days_whose_share_is_held_asks_about_no_coin() {
     let from = NOW - 20 * 300_000;
     serve(&rig, Interval::Minutes5, from, NOW);
     let mut venue = venue(&rig);
-    static SHARES: [u16; 4] = [10_000; 4];
+    static SHARES: [u32; 4] = [10_000; 4];
     venue.past = PastShares::new(NOW / 86_400_000 - 2, &SHARES);
     let candles = venue
         .fetch_newest(&symbol("OTHERS.D"), Timeframe::MINUTE_5, 3)
@@ -461,6 +461,47 @@ const BODY: &str = r#"{"data":{"quotes":[
              "altcoinMarketCap":830781546903.87000000}]}
  ],"totalCryptocurrencies":40244},
  "status":{"timestamp":"2026-11-21T08:07:39.787Z","error_code":"0","error_message":"SUCCESS","elapsed":"14","credit_count":0}}"#;
+
+#[test]
+fn an_answer_with_holes_is_asked_again_and_is_not_kept_for_good() {
+    let rig = Rig::new();
+    let interval = Interval::Day1;
+    // A window long over, so what is kept of it would otherwise stand for ever.
+    let window = interval.windows(NOW - 3_000 * DAY_MS, NOW)[0];
+    let rows = |step: usize| {
+        let days = (0..100).step_by(step);
+        body_of(
+            &days
+                .map(|day| row(window.start_ms + day * DAY_MS, 1e12))
+                .collect::<Vec<_>>(),
+        )
+    };
+    let site = rest::Site::new(rig.http.clone(), rig.clock.clone());
+    let read = || {
+        windows::readings(&*rig.cache, interval, &[window], NOW, |interval, window| {
+            rest::fetch_window(&site, interval, window)
+        })
+        .expect("readings")
+        .len()
+    };
+    let address = "interval=1d";
+    rig.http.on(address, &rows(2)).on(address, &rows(2));
+    assert_eq!(read(), 50);
+    let encodings: Vec<bool> = rig
+        .http
+        .sent()
+        .iter()
+        .map(|sent| sent.headers.iter().any(|(_, value)| value == "identity"))
+        .collect();
+    assert_eq!(encodings, [false, true]);
+
+    rig.clock.advance(Duration::from_secs(31 * 60));
+    rig.http.on(address, &rows(1));
+    assert_eq!(read(), 100);
+    rig.clock.advance(Duration::from_secs(31 * 60));
+    assert_eq!(read(), 100);
+    assert_eq!(rig.http.urls().len(), 3);
+}
 
 fn error_body(code: &str, message: &str) -> String {
     format!(r#"{{"status":{{"error_code":"{code}","error_message":"{message}"}}}}"#)

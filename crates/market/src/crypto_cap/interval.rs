@@ -59,6 +59,23 @@ impl Interval {
         }
     }
 
+    /// Whether readings at `times` (oldest first) lack too many of the steps between the first and
+    /// the last to be the whole answer. The website has answered a request for 2,000 readings
+    /// with hundreds missing all through it (seen 2026-12-28, in the compressed answer its CDN
+    /// held for some minutes), where the history itself lacks two.
+    pub fn holed(self, times: impl IntoIterator<Item = i64>) -> bool {
+        let spacing = self.spacing_ms();
+        let (mut had, mut missing, mut last) = (0_i64, 0_i64, None::<i64>);
+        for time in times {
+            if let Some(last) = last {
+                missing += ((time - last + spacing / 2) / spacing - 1).max(0);
+            }
+            had += 1;
+            last = Some(time);
+        }
+        missing > 5 && missing * 100 > had
+    }
+
     /// How long one window is: the readings of a request, two thousand spacings.
     pub const fn window_ms(self) -> i64 {
         self.spacing_ms() * WINDOW_POINTS

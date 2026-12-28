@@ -3,7 +3,8 @@
 //!
 //! A window that is over is kept for good; the one still filling is asked again after a while; and
 //! when a request fails the kept readings are used however old, so an outage or a "system is busy"
-//! costs a chart nothing it already had.
+//! costs a chart nothing it already had. An answer with holes ([`Interval::holed`]) is never kept
+//! for good: it is asked again, and does not take the place of a fuller one.
 
 use super::interval::{Interval, Window};
 use crate::error::ProviderError;
@@ -64,8 +65,26 @@ pub(super) fn coin_caps(
     )
 }
 
+/// What a window holds, and whether an answer of it lacks steps it should have.
+trait Point: Sized {
+    fn holed(interval: Interval, points: &[Self]) -> bool;
+}
+
+impl Point for Reading {
+    fn holed(interval: Interval, readings: &[Self]) -> bool {
+        interval.holed(readings.iter().map(|reading| reading.time_ms))
+    }
+}
+
+impl Point for CoinCap {
+    /// A coin's history is thinned by the website, so it has no steps to miss.
+    fn holed(_: Interval, _: &[Self]) -> bool {
+        false
+    }
+}
+
 /// The points of every window, each kept under `namespace`.
-fn kept<T: Serialize + DeserializeOwned + Clone>(
+fn kept<T: Point + Serialize + DeserializeOwned + Clone>(
     cache: &dyn CacheStore,
     namespace: &'static str,
     prefix: &str,
@@ -83,7 +102,7 @@ fn kept<T: Serialize + DeserializeOwned + Clone>(
     Ok(points)
 }
 
-fn window_points<T: Serialize + DeserializeOwned + Clone>(
+fn window_points<T: Point + Serialize + DeserializeOwned + Clone>(
     cache: &dyn CacheStore,
     namespace: &'static str,
     prefix: &str,
@@ -102,11 +121,18 @@ fn window_points<T: Serialize + DeserializeOwned + Clone>(
     };
     if let Some(hit) = &kept
         && is_current(window, ttl, hit.age, now_ms)
+        && (hit.age < open_window_ttl(Interval::Day1) || !T::holed(interval, &hit.value))
     {
         return Ok(hit.value.clone());
     }
     match fetch(interval, window) {
-        Ok(readings) => {
+        Ok(mut readings) => {
+            if let Some(hit) = kept
+                && hit.value.len() > readings.len()
+                && T::holed(interval, &readings)
+            {
+                readings = hit.value;
+            }
             cache.put(namespace, &key, &readings);
             Ok(readings)
         }

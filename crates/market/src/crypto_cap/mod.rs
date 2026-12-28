@@ -54,8 +54,8 @@ use super::venue::search::SymbolSearch;
 use crate::error::{ErrorKind, ProviderError};
 use degenview_market_core::market::crypto_cap::{
     self, BITCOIN_ID, Coin, CoinCap, Coins, Composition, CryptoCap as Index, ETHER_ID, HELD_FOR_MS,
-    Month, Needs, PAST_SHARES, PastShares, Reading, TETHER_ID, TRADINGVIEW, lacks_ether, leaders,
-    shares, with_ether, with_others, with_tether,
+    Month, Needs, PAST_SHARES, PastShares, Reading, TETHER_ID, TRADINGVIEW, altcoin_shares,
+    lacks_ether, leaders, with_ether, with_others, with_tether,
 };
 use degenview_market_core::market::samples;
 use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
@@ -301,8 +301,8 @@ impl CryptoCap {
                         if let Some(first) = hourly.first() {
                             daily.retain(|cap| cap.time_ms < first.time_ms);
                         }
-                        let mut points = shares(&daily_market, &daily);
-                        points.extend(shares(&hourly_market, &hourly));
+                        let mut points = altcoin_shares(&daily_market, &daily);
+                        points.extend(altcoin_shares(&hourly_market, &hourly));
                         if to >= now_ms
                             && let Some(last) = points.last()
                         {

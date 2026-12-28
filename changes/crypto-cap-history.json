@@ -12,5 +12,19 @@
       "zh": "加密货币总市值图表（TOTAL、BTC.D、ETH.D 等）的历史现在与 TradingView 接近，2020 年末之前以太坊的占比不再显示为零。",
       "zh-Hant": "加密貨幣總市值圖表（TOTAL、BTC.D、ETH.D 等）的歷史現在與 TradingView 接近，2020 年末之前以太坊的占比不再顯示為零。"
     }
+  },
+  {
+    "kind": "fixed-rc",
+    "rank": 6,
+    "text": {
+      "en": "Crypto market-cap charts no longer miss days or hours, sometimes weeks at a time, when the data source sends an incomplete answer.",
+      "de": "Den Krypto-Marktkapitalisierungs-Charts fehlen keine Tage oder Stunden mehr, teils wochenlang, wenn die Datenquelle unvollständig antwortet.",
+      "es": "Los gráficos de capitalización cripto ya no pierden días u horas, a veces semanas enteras, cuando la fuente de datos envía una respuesta incompleta.",
+      "hi": "डेटा स्रोत अधूरा जवाब भेजे तो क्रिप्टो मार्केट-कैप चार्ट में अब दिन या घंटे, कभी-कभी पूरे हफ़्ते, गायब नहीं होते।",
+      "pl": "Na wykresach kapitalizacji rynku kryptowalut nie brakuje już dni ani godzin, czasem całych tygodni, gdy źródło danych przysyła niepełną odpowiedź.",
+      "ru": "На графиках капитализации крипторынка больше не пропадают дни и часы, иногда целые недели, когда источник данных присылает неполный ответ.",
+      "zh": "当数据源返回不完整的结果时，加密货币总市值图表不再缺失若干天或若干小时（有时长达数周）的数据。",
+      "zh-Hant": "當資料來源傳回不完整的結果時，加密貨幣總市值圖表不再缺少數天或數小時（有時長達數週）的資料。"
+    }
   }
 ]

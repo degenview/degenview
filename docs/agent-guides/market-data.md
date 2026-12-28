@@ -336,16 +336,18 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   (`crypto_cap::excluded_coins`; measured 2026-12-25: 8.93 % at TradingView, 8.85 % computed with
   nine, 8.09 % with ten). Bitcoin and Ether come from the global reading; every other coin that was
   ever among the ten at a month's end (`crypto_cap::others`, `LEADERS`) has its cap history read as
-  Tether's is, and its **share** of the market at each point is held until the next
-  (`crypto_cap::with_others`), so a market that moves between points does not move `OTHERS` by the
-  others' size. A share is taken against the global history **at the spacing of the coin's points**
+  Tether's is, and its **share of the altcoins** (the market without Bitcoin and Ether) at each point
+  is held until the next (`crypto_cap::with_others`), so neither a market that moves between points
+  nor Bitcoin moving against the rest moves `OTHERS` by the others' size. Held as a share of the
+  whole market, a Bitcoin spike drew a false wick: 2026-08-21, `OTHERS.D` low 5.3 where TradingView
+  has 7.2. A share is taken against the global history **at the spacing of the coin's points**
   (hourly points against hourly readings, daily against daily), whatever is charted
-  (`crypto_cap::shares`), so every timeframe leaves the same share out. A reading is priced only when every coin in the ten at the month ends around it has a
+  (`crypto_cap::altcoin_shares`), so every timeframe leaves the same share out. A reading is priced only when every coin in the ten at the month ends around it has a
   share, and no fewer coins than are left out: a missing one would count as `OTHERS`. Coins are read
   in hours over the two hourly windows the chart draws in hours, as Tether is. The newest figure is
   the listing's own. A long daily range comes thinned to a point
   every two days. The share of those coins from July 2017 to
-  September 2026 is bundled, one figure a day (`crypto_cap::past`, `PAST_SHARES`, about 7 KB in the
+  September 2026 is bundled, one figure a day (`crypto_cap::past`, `PAST_SHARES`, about 14 KB in the
   app), so only the days after it read the coins, each over the months it may have been among the
   ten only (`leaders`). Cold, a weekly `OTHERS.D` chart takes about half a minute at one request a
   second (27 s, 2026-12-27; 137 s without the bundled days). The file need not be kept current: a
@@ -353,6 +355,11 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   are kept, and their open window is asked again every half hour. Regenerate `LEADERS` from `listings/historical` (month ends, top 11 without wrapped
   tokens) when a new coin has been among the ten at a month's end; the listing's ten are read
   whatever the table says.
+- **Answers with holes.** The website has answered a request for 2,000 readings with hundreds
+  missing all through it (2026-12-28: 1,244 of 2,000 days, 1,328 of 2,000 hours), only in the
+  compressed answer its CDN held for some minutes for the windows' exact dates. Such an answer
+  (`Interval::holed`) is asked again uncompressed (`rest::fetch_window`), is never kept for good,
+  and does not take the place of a fuller one (`windows.rs`).
 - **Candles** are folded from the readings with `samples::fold_samples` (CoinGecko's fold: a sample on a
   boundary closes the candle that ends there; a candle opens at the previous close; no volume). A
   length is served when it is a whole number of five minutes (`DataSource::serves`), from the coarsest of

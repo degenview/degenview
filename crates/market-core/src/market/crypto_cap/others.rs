@@ -63,7 +63,12 @@ pub const fn excluded_coins(time_ms: i64) -> usize {
     if time_ms >= STETH_SLOT_FROM_MS { 9 } else { 10 }
 }
 
-/// One coin's share of the whole market ([`shares`]), oldest first.
+/// The share, in percent of the whole market, of everything but Bitcoin and Ether.
+pub(super) fn altcoins(reading: &Reading) -> f64 {
+    100.0 - reading.btc_dominance - reading.eth_dominance
+}
+
+/// One coin's share of the altcoins ([`altcoin_shares`]), oldest first.
 pub struct Coin {
     pub id: u64,
     pub shares: Vec<(i64, f64)>,
@@ -83,8 +88,10 @@ fn members(time_ms: i64) -> impl Iterator<Item = u64> {
 /// `readings` (oldest first) with the share the biggest coins other than Bitcoin and Ether hold of
 /// each, from the share history of every candidate (`coins`).
 ///
-/// A coin's share is taken at its own points ([`shares`]) and then held: a cap held instead would leave every move of the market
-/// between two points to `OTHERS`, a tenth of the size of what it would be taken from. A reading
+/// A coin's share of the altcoins is taken at its own points ([`altcoin_shares`]) and then held:
+/// a cap held instead would leave every move of the market between two points to `OTHERS`, and its
+/// share of the whole market every move of Bitcoin against the rest, a tenth of the size of what
+/// either would be taken from. A reading
 /// is left out when a coin known to be among the ten then ([`members`]) has no share, or fewer
 /// coins have one than are left out: what is missing would otherwise count as `OTHERS`.
 pub fn with_others(readings: &[Reading], coins: &[Coin]) -> Vec<Reading> {
@@ -112,11 +119,22 @@ pub fn with_others(readings: &[Reading], coins: &[Coin]) -> Vec<Reading> {
                 && members(reading.time_ms).all(|id| held.iter().any(|(had, _)| *had == id));
             held.sort_by(|a, b| b.1.total_cmp(&a.1));
             covered.then(|| Reading {
-                leaders_share: Some(held.iter().take(rest).map(|(_, share)| share).sum()),
+                leaders_share: Some(
+                    held.iter().take(rest).map(|(_, share)| share).sum::<f64>() * altcoins(reading)
+                        / 100.0,
+                ),
                 ..*reading
             })
         })
         .collect()
+}
+
+/// Each point of `caps` as `(time, percent of the altcoins)`, set against `readings` as
+/// [`shares`] sets them.
+pub fn altcoin_shares(readings: &[Reading], caps: &[CoinCap]) -> Vec<(i64, f64)> {
+    against(readings, caps, |reading| {
+        reading.total_cap * altcoins(reading) / 100.0
+    })
 }
 
 /// Each point of `caps` as `(time, percent of the whole market)`, of the reading of `readings`
@@ -124,6 +142,15 @@ pub fn with_others(readings: &[Reading], coins: &[Coin]) -> Vec<Reading> {
 /// is a day old. `readings` are to be at the spacing of the points, whatever is charted, so that a
 /// share is the same on every timeframe.
 pub fn shares(readings: &[Reading], caps: &[CoinCap]) -> Vec<(i64, f64)> {
+    against(readings, caps, |reading| reading.total_cap)
+}
+
+/// Each point of `caps` as `(time, percent of what `of` makes of the reading nearest to it)`.
+fn against(
+    readings: &[Reading],
+    caps: &[CoinCap],
+    of: impl Fn(&Reading) -> f64,
+) -> Vec<(i64, f64)> {
     caps.iter()
         .filter_map(|cap| {
             let after = readings.partition_point(|r| r.time_ms <= cap.time_ms);
@@ -131,8 +158,8 @@ pub fn shares(readings: &[Reading], caps: &[CoinCap]) -> Vec<(i64, f64)> {
                 .iter()
                 .take(2)
                 .min_by_key(|reading| (reading.time_ms - cap.time_ms).abs())?;
-            ((reading.time_ms - cap.time_ms).abs() <= POINT_REACH_MS && reading.total_cap > 0.0)
-                .then(|| (cap.time_ms, cap.market_cap / reading.total_cap * 100.0))
+            ((reading.time_ms - cap.time_ms).abs() <= POINT_REACH_MS && of(reading) > 0.0)
+                .then(|| (cap.time_ms, cap.market_cap / of(reading) * 100.0))
         })
         .collect()
 }
@@ -283,9 +310,21 @@ mod tests {
             &[reading(0, 100.0), reading(300_000, 200.0)],
             &coins(0, 1..=12),
         );
-        let expected: f64 = (5..=12).map(f64::from).sum();
+        // Of the altcoins, which are 40 % of this market.
+        let expected = (5..=12).map(f64::from).sum::<f64>() * 40.0 / 100.0;
         assert_eq!(held[0].leaders_share, Some(expected));
         assert_eq!(held[1].leaders_share, Some(expected));
+    }
+
+    #[test]
+    fn bitcoin_moving_against_the_rest_leaves_others_its_part_of_the_altcoins() {
+        let jumped = Reading {
+            btc_dominance: 70.0,
+            ..reading(300_000, 100.0)
+        };
+        let held = with_others(&[reading(0, 100.0), jumped], &coins(0, 1..=12));
+        let others = |r: &Reading| altcoins(r) - r.leaders_share.unwrap();
+        assert!((others(&held[0]) / 40.0 - others(&held[1]) / 20.0).abs() < 1e-12);
     }
 
     #[test]
@@ -295,8 +334,9 @@ mod tests {
             &[reading(before, 100.0), reading(STETH_SLOT_FROM_MS, 100.0)],
             &coins(before, (1..=12).rev()),
         );
-        assert_eq!(held[0].leaders_share, Some((5..=12).map(f64::from).sum()));
-        assert_eq!(held[1].leaders_share, Some((6..=12).map(f64::from).sum()));
+        let of_the_market = |from: u32| (from..=12).map(f64::from).sum::<f64>() * 40.0 / 100.0;
+        assert_eq!(held[0].leaders_share, Some(of_the_market(5)));
+        assert_eq!(held[1].leaders_share, Some(of_the_market(6)));
     }
 
     #[test]

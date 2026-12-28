@@ -131,14 +131,19 @@ impl Site {
 fn ask<T>(
     site: &Site,
     url: &str,
+    extra: &[(&str, &str)],
     parse: impl Fn(&str) -> Result<T, ProviderError>,
 ) -> Result<T, ProviderError> {
+    let headers: Vec<(&str, &str)> = [("Accept", "application/json")]
+        .into_iter()
+        .chain(extra.iter().copied())
+        .collect();
     let once = || {
         site.once(|http| {
             let body = http.fetch(
                 DataSource::CryptoCap,
                 &Request::get(url)
-                    .headers(&[("Accept", "application/json")])
+                    .headers(&headers)
                     .retry(Retry::Never)
                     .paced(PACE),
             )?;
@@ -157,7 +162,17 @@ pub(super) fn fetch_window(
     interval: Interval,
     window: &Window,
 ) -> Result<Vec<Reading>, ProviderError> {
-    ask(site, &url(interval, window), parse::readings)
+    let url = url(interval, window);
+    let answer = ask(site, &url, &[], parse::readings)?;
+    if !interval.holed(answer.iter().map(|reading| reading.time_ms)) {
+        return Ok(answer);
+    }
+    // The website's CDN holds the compressed answer and the plain one apart.
+    let plain = [("Accept-Encoding", "identity")];
+    match ask(site, &url, &plain, parse::readings) {
+        Ok(plain) if plain.len() > answer.len() => Ok(plain),
+        _ => Ok(answer),
+    }
 }
 
 /// One coin's market caps in `window`. `interval` is one coins have points at (an hour or a day).
@@ -167,7 +182,7 @@ pub(super) fn fetch_coin_window(
     interval: Interval,
     window: &Window,
 ) -> Result<Vec<CoinCap>, ProviderError> {
-    ask(site, &coin_url(id, interval, window), parse::coin_caps)
+    ask(site, &coin_url(id, interval, window), &[], parse::coin_caps)
 }
 
 /// CoinMarketCap's listing of coins by market cap, which the website's own table is made of:
@@ -177,7 +192,7 @@ const LISTING_URL: &str = "https://api.coinmarketcap.com/data-api/v3/cryptocurre
 
 /// The coins of the listing with their caps.
 pub(super) fn fetch_listing(site: &Site) -> Result<parse::Listing, ProviderError> {
-    ask(site, LISTING_URL, parse::listing)
+    ask(site, LISTING_URL, &[], parse::listing)
 }
 
 #[cfg(test)]
