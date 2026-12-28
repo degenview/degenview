@@ -114,6 +114,9 @@ const STRING_CONSTANTS: &[&str] = &[
     "alert.freq_all",
     "alert.freq_once_per_bar",
     "alert.freq_once_per_bar_close",
+    "plot.linestyle_solid",
+    "plot.linestyle_dashed",
+    "plot.linestyle_dotted",
 ];
 
 const COLOR_CONSTANTS: &[&str] = &[
@@ -345,7 +348,21 @@ pub fn call(
         return Inferred::Known(ValueType::Bool, Some(Qualifier::Series));
     }
     match name {
-        "nz" | "math.abs" => {
+        // Either of `nz`'s two may make it a float, in whichever order they are written
+        // (TradingView, measured 2026-12-27).
+        "nz" => {
+            let kind_of = |parameter, position| {
+                given(arguments, values, parameter, position).and_then(|value| value.kind())
+            };
+            match (kind_of("source", 0), kind_of("replacement", 1)) {
+                (Some(ValueType::Float), _) | (_, Some(ValueType::Float)) => {
+                    Inferred::Known(ValueType::Float, qualifier)
+                }
+                (Some(ValueType::Int), _) => Inferred::Known(ValueType::Int, qualifier),
+                _ => Inferred::Unknown,
+            }
+        }
+        "math.abs" => {
             if let Some(kind) = values.first().and_then(|value| value.kind())
                 && matches!(kind, ValueType::Int | ValueType::Float)
             {

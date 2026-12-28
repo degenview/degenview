@@ -280,6 +280,8 @@ mod tests {
             ("CRYPTOCAP:BTC.D", "BTC.D"),
             ("CRYPTOCAP:ETH.D", "ETH.D"),
             ("CRYPTOCAP:USDT.D", "USDT.D"),
+            ("CRYPTOCAP:OTHERS", "OTHERS"),
+            ("CRYPTOCAP:OTHERS.D", "OTHERS.D"),
         ] {
             let symbol = symbol(tv);
             assert_eq!(symbol.source(), Some(DataSource::CryptoCap), "{tv}");
@@ -291,11 +293,7 @@ mod tests {
             );
         }
         // Dominances of other coins and the indices TradingView has more of are not in the list.
-        for text in [
-            "CRYPTOCAP:USDC.D",
-            "CRYPTOCAP:TOTALDEFI",
-            "CRYPTOCAP:OTHERS",
-        ] {
+        for text in ["CRYPTOCAP:USDC.D", "CRYPTOCAP:TOTALDEFI"] {
             assert_eq!(symbol(text).source(), Some(DataSource::CryptoCap));
             assert_eq!(native_name(&symbol(text)), None, "{text}");
         }

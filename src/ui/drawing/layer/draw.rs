@@ -3,7 +3,7 @@
 //! neutral plates behind labels and the handle faces.
 
 use super::Projection;
-use super::shape::{HandleSpot, LabelLook, LabelPlace, PivotLabel, Screen, Tag, TextPlace};
+use super::shape::{HandleSpot, LabelLook, LabelPlace, PivotLabel, Screen, TextPlace};
 use crate::i18n::tr;
 use crate::model::Drawing;
 use crate::model::chart::kind::LineDash;
@@ -13,7 +13,6 @@ use crate::model::drawings::style::{
 use crate::ui::chart::canvas::CanvasStyle;
 use crate::ui::chart::canvas::{dash_pattern, dashed};
 use crate::ui::chart::price_text;
-use crate::ui::chart::time_tag;
 use crate::ui::drawing::geometry as geo;
 use crate::ui::drawing::geometry::line as lines;
 use crate::ui::drawing::render::{ArrowReadout, HANDLE_RADIUS};
@@ -1325,49 +1324,66 @@ fn draw_angle(
     ))
 }
 
-/// Paints a line's tag on the axis it belongs to: its price on the price axis, its time on the
-/// time axis. `rect` is the chart with its axes, `plot` the part inside them.
-pub(super) fn paint_tag(
+/// Paints a price tag on the price axis, centred on `y`. `rect` is the chart with its axes,
+/// `plot` the part inside them.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn paint_price_tag(
     painter: &Painter,
-    tag: Tag,
+    y: f32,
+    price: f64,
+    fill: Color32,
     rect: Rect,
     plot: Rect,
     proj: &Projection,
     style: &CanvasStyle,
-    time_text: &dyn Fn(i64) -> String,
 ) {
-    match tag {
-        Tag::Price { y, price, color } => {
-            let half = style.tag_half_height();
-            // On the axis it reads as the axis does (a change in Percent), while the line stays
-            // anchored to the real price.
-            let label = proj.scale.tag_label(proj.format, price);
-            let area = price_text::axis_tag(
-                painter,
-                (plot.right(), rect.right()),
-                (y - half, y + half),
-                &[&label],
-                &style.price_font(),
-            );
-            painter.rect_filled(area, 3.0, series::color(color).to_opaque());
-            price_text::paint(
-                painter,
-                area.center(),
-                Align2::CENTER_CENTER,
-                &label,
-                style.price_font(),
-                Color32::WHITE,
-            );
+    let half = style.tag_half_height();
+    // On the axis it reads as the axis does (a change in Percent), while the drawing stays
+    // anchored to the real price.
+    let label = proj.scale.tag_label(proj.format, price);
+    let area = price_text::axis_tag(
+        painter,
+        (plot.right(), rect.right()),
+        (y - half, y + half),
+        &[&label],
+        &style.price_font(),
+    );
+    painter.rect_filled(area, 3.0, fill);
+    price_text::paint(
+        painter,
+        area.center(),
+        Align2::CENTER_CENTER,
+        &label,
+        style.price_font(),
+        price_text::on_color(fill),
+    );
+}
+
+/// Tints the stretches of the axes between a selected drawing's points. `area` is the pane's
+/// plot, whose height the price axis' stretch keeps to.
+pub(super) fn paint_axis_band(
+    painter: &Painter,
+    band: super::shape::AxisBand,
+    rect: Rect,
+    plot: Rect,
+    area: Rect,
+    style: &CanvasStyle,
+) {
+    let fill = theme::with_alpha_byte(series::color(band.color), 48);
+    if let Some((top, bottom)) = band.prices {
+        let stretch = Rect::from_min_max(pos2(plot.right(), top), pos2(rect.right(), bottom));
+        let column = Rect::from_x_y_ranges(plot.right()..=rect.right(), area.y_range());
+        if stretch.intersects(column) {
+            painter.rect_filled(stretch.intersect(column), 0.0, fill);
         }
-        Tag::Time { x, time_ms, color } => time_tag::paint(
-            painter,
-            plot,
-            rect,
-            x,
-            time_text(time_ms),
-            series::color(color).to_opaque(),
-            style,
-        ),
+    }
+    if let Some((left, right)) = band.times {
+        let axis_top = rect.bottom() - style.time_axis_height();
+        let stretch = Rect::from_min_max(pos2(left, axis_top), pos2(right, rect.bottom()));
+        let row = Rect::from_x_y_ranges(plot.x_range(), axis_top..=rect.bottom());
+        if stretch.intersects(row) {
+            painter.rect_filled(stretch.intersect(row), 0.0, fill);
+        }
     }
 }
 

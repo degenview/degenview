@@ -104,7 +104,8 @@ pub struct PineInstance {
     pub pane: PaneLayout,
 }
 
-/// How a script's pane sits on its chart: folded or not, and how high. This is layout, not what is
+/// How a script's pane sits on its chart: folded or not, how high, and how far its scale is
+/// stretched. This is layout, not what is
 /// on the chart: the script runs either way, and undo of a script change leaves it as it is.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
 pub struct PaneLayout {
@@ -115,6 +116,10 @@ pub struct PaneLayout {
     /// pane has its part of the default split.
     #[serde(default, rename = "pane_share")]
     pub share: Option<f32>,
+    /// The pane's axis drag's stretch of the range its script fits, about its centre; with none
+    /// the pane has that range.
+    #[serde(default, rename = "pane_zoom", skip_serializing_if = "Option::is_none")]
+    pub zoom: Option<f64>,
 }
 
 impl PineInstance {
@@ -237,7 +242,8 @@ mod tests {
             stored.pane,
             PaneLayout {
                 collapsed: true,
-                share: None
+                share: None,
+                zoom: None,
             }
         );
         let minimal: PineInstance =

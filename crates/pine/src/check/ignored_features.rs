@@ -51,14 +51,11 @@ fn ignored_arguments() -> HashMap<&'static str, HashMap<&'static str, &'static s
             HashMap::from([("alert_message", "Order fill alerts are not sent.")]),
         );
     }
-    table.insert("plotcandle", plotcandle());
     table.insert("box.new", box_new());
     table.insert("label.new", label_new());
     table.insert("table.cell", table_cell());
     table.insert("request.security", request());
     table.insert("request.security_lower_tf", request());
-    table.insert("plotshape", marker());
-    table.insert("plotchar", marker());
     table
 }
 
@@ -124,7 +121,6 @@ fn plot() -> HashMap<&'static str, &'static str> {
             "precision",
             "The value is formatted by the chart's own rules.",
         ),
-        ("linestyle", "The line is always solid."),
     ])
 }
 
@@ -136,13 +132,6 @@ fn plotarrow() -> HashMap<&'static str, &'static str> {
             "The value is formatted by the chart's own rules.",
         ),
     ])
-}
-
-fn plotcandle() -> HashMap<&'static str, &'static str> {
-    HashMap::from([(
-        "offset",
-        "The candles are not shifted; each is drawn on the bar that produced it.",
-    )])
 }
 
 fn label_new() -> HashMap<&'static str, &'static str> {
@@ -164,13 +153,6 @@ fn box_new() -> HashMap<&'static str, &'static str> {
 
 fn request() -> HashMap<&'static str, &'static str> {
     HashMap::from([("currency", "Prices are not converted to another currency.")])
-}
-
-fn marker() -> HashMap<&'static str, &'static str> {
-    HashMap::from([(
-        "transp",
-        "Transparency is not applied; use `color.new(color, transparency)` instead.",
-    )])
 }
 
 /// Whole functions that do nothing, by name prefix. None today: the risk rules are enforced.

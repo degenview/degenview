@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use super::builtin_overloads;
 use super::builtin_types::{self, value_type_name};
 use super::callables::{Callables, Given, NoFit, Resolution};
-use super::types::{Ty, TyId, Types};
+use super::types::{Ty, TyId, Types, qualifier_fits};
 use crate::compiler::{registry, symbol_catalog};
 use crate::outputs::visuals::FillForm;
 use crate::syntax::ast::{
@@ -75,6 +75,9 @@ pub struct Checked {
     /// The calls of a builtin function's name that only the values can give to the script's own
     /// function or to the builtin (see `builtin_overloads`).
     pub either: HashSet<usize>,
+    /// The calls the script's own function takes only with the builtin's parameter names read as
+    /// places: for each, the arguments in the order of those places.
+    pub by_place: HashMap<usize, Vec<usize>>,
     /// The names (by source offset) whose history is read while they hold a value of a user type,
     /// an object or an enum.
     pub user_type_histories: HashSet<usize>,
@@ -120,6 +123,7 @@ pub struct TypeChecker {
     candidates: HashMap<usize, Vec<usize>>,
     maybe_builtin: HashSet<usize>,
     either: HashSet<usize>,
+    by_place: HashMap<usize, Vec<usize>>,
     user_type_histories: HashSet<usize>,
     constant_fills: HashSet<usize>,
     fill_forms: HashMap<usize, FillForm>,
@@ -195,6 +199,7 @@ impl TypeChecker {
             candidates: HashMap::new(),
             maybe_builtin: HashSet::new(),
             either: HashSet::new(),
+            by_place: HashMap::new(),
             user_type_histories: HashSet::new(),
             constant_fills: HashSet::new(),
             fill_forms: HashMap::new(),
@@ -229,6 +234,7 @@ impl TypeChecker {
             candidates: checker.candidates,
             maybe_builtin: checker.maybe_builtin,
             either: checker.either,
+            by_place: checker.by_place,
             user_type_histories: checker.user_type_histories,
             constant_fills: checker.constant_fills,
             fill_forms: checker.fill_forms,
@@ -246,6 +252,7 @@ impl TypeChecker {
         self.candidates.clear();
         self.maybe_builtin.clear();
         self.either.clear();
+        self.by_place.clear();
         self.user_type_histories.clear();
         self.blanks.clear();
         self.request_blanks.clear();
@@ -1213,7 +1220,10 @@ impl TypeChecker {
             return self.inferred_of(&ty, Some(Qualifier::Series));
         }
         match name {
-            "plot" => return self.inferred_of(&Ty::Plot, Some(Qualifier::Series)),
+            "plot" => {
+                self.check_plot_linestyle(arguments, &values);
+                return self.inferred_of(&Ty::Plot, Some(Qualifier::Series));
+            }
             "hline" => return self.inferred_of(&Ty::Hline, Some(Qualifier::Series)),
             "fill" => self.check_fill(arguments, &values, site),
             _ => {}
@@ -1608,6 +1618,10 @@ impl TypeChecker {
     /// `name(a, b)` where the script declares a function with a builtin function's name: one more
     /// overload of it. The script's runs when it takes the call; None leaves the call to the
     /// builtin. Where that rests on a value of a type nothing here can tell, the run decides.
+    ///
+    /// The builtin's parameter names reach the script's function too, each as the place it has in
+    /// the builtin: `nz(replacement = 2, source = 1)` calls an `nz(a, b)` with 1 and 2 (TradingView,
+    /// measured 2026-12-25).
     fn overload_of_builtin(
         &mut self,
         name: &str,
@@ -1617,8 +1631,25 @@ impl TypeChecker {
         range: SourceRange,
     ) -> Option<Inferred> {
         let ids = self.callables.above(name, range.start.offset, self.current);
-        let given = self.given(None, arguments, values);
-        let candidates = match self.callables.resolve_among(&ids, &given, false) {
+        let mut given = self.given(None, arguments, values);
+        let mut resolution = self.callables.resolve_among(&ids, &given, false);
+        if matches!(resolution, Resolution::NoFit(_))
+            && let Some(order) = builtin_overloads::places(name, arguments)
+        {
+            let mut written: Vec<Option<Given>> = given.into_iter().map(Some).collect();
+            given = (order.iter())
+                .filter_map(|&at| written[at].take())
+                .map(|given| Given {
+                    label: None,
+                    ..given
+                })
+                .collect();
+            resolution = self.callables.resolve_among(&ids, &given, false);
+            if !matches!(resolution, Resolution::NoFit(_)) {
+                self.by_place.insert(site, order);
+            }
+        }
+        let candidates = match resolution {
             Resolution::Selected(id) if self.callables.get(id).proves(&given) => {
                 return Some(self.select(id, site, range));
             }
@@ -2009,6 +2040,38 @@ impl TypeChecker {
                     value_type_name(kind)
                 ),
                 range,
+            );
+        }
+    }
+
+    /// `plot(linestyle =)` is fixed for the whole run: TradingView refuses one that is `simple` or
+    /// `series`, as a choice between the constants on a bar's prices is.
+    fn check_plot_linestyle(
+        &mut self,
+        arguments: &[crate::syntax::ast::Argument],
+        values: &[Inferred],
+    ) {
+        /// `linestyle` is the last of `plot()`'s parameters.
+        const POSITION: usize = 15;
+        let Some(index) = arguments
+            .iter()
+            .position(|argument| argument.name.as_deref() == Some("linestyle"))
+            .or_else(|| {
+                arguments
+                    .get(POSITION)
+                    .filter(|argument| argument.name.is_none())
+                    .map(|_| POSITION)
+            })
+        else {
+            return;
+        };
+        if !qualifier_fits(Some(Qualifier::Input), values[index].qualifier()) {
+            self.error(
+                "PINE3067",
+                "Argument 'linestyle' of 'plot' must be input or lower, but it changes from \
+                 bar to bar or with the symbol."
+                    .to_owned(),
+                arguments[index].value.range(),
             );
         }
     }

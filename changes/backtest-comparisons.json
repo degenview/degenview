@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "A strategy's report compares it with buying and holding, and shows its Sharpe ratio, commission and slippage.",
+      "de": "Der Bericht einer Strategie vergleicht sie mit Kaufen und Halten und zeigt Sharpe-Ratio, Provision und Slippage.",
+      "es": "El informe de una estrategia la compara con comprar y mantener y muestra su ratio de Sharpe, la comisión y el deslizamiento.",
+      "hi": "रणनीति की रिपोर्ट उसकी तुलना खरीदें-और-रखें से करती है और शार्प अनुपात, कमीशन व स्लिपेज दिखाती है।",
+      "pl": "Raport strategii porównuje ją z podejściem „kup i trzymaj” oraz pokazuje wskaźnik Sharpe’a, prowizję i poślizg.",
+      "ru": "Отчёт стратегии сравнивает её с подходом «купить и держать» и показывает коэффициент Шарпа, комиссию и проскальзывание.",
+      "zh": "策略报告会与“买入并持有”进行比较，并显示夏普比率、佣金和滑点。",
+      "zh-Hant": "策略報告會與「買入並持有」比較，並顯示夏普比率、佣金和滑價。"
+    }
+  }
+]

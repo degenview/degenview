@@ -5,6 +5,7 @@ use super::wire::{Category, listing, result_of};
 use super::{BASE_URL, Bybit};
 use crate::catalog::search::{self, ListedMarket};
 use crate::error::ProviderError;
+use crate::venue::price_steps::PriceSteps;
 use crate::venue::search::{Found, SymbolSearch, TraditionalListings};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::grammar::perpetual::{join_market, split_market};
@@ -35,6 +36,9 @@ pub(super) struct Pair {
     /// Set for a perpetual of a stock, fund, commodity or currency, not of a coin.
     #[serde(default)]
     traditional: Option<TraditionalAsset>,
+    /// The smallest step its price moves in, as written.
+    #[serde(default)]
+    tick: Option<String>,
 }
 
 impl ListedMarket for Pair {
@@ -42,6 +46,10 @@ impl ListedMarket for Pair {
 
     fn id(&self) -> &str {
         &self.id
+    }
+
+    fn price_step(&self) -> Option<&str> {
+        self.tick.as_deref()
     }
 
     fn sides(&self) -> Option<(&str, &str)> {
@@ -158,6 +166,9 @@ fn parse_pairs(
                 base: field("baseCoin")?.to_owned(),
                 quote: field("quoteCoin")?.to_owned(),
                 traditional: traditional_asset(&field),
+                tick: row
+                    .get("priceFilter")
+                    .and_then(|filter| search::step_field(filter, "tickSize")),
             })
         })
         .collect();
@@ -167,6 +178,13 @@ fn parse_pairs(
         .filter(|cursor| !cursor.is_empty())
         .map(str::to_owned);
     Ok((pairs, next))
+}
+
+impl PriceSteps for Bybit {
+    fn price_step(&self, symbol: &str) -> Result<Option<f64>, ProviderError> {
+        let market = split_market(symbol).1;
+        search::price_step(self.catalog(market), symbol, || self.download_pairs(market))
+    }
 }
 
 #[cfg(test)]
@@ -211,12 +229,14 @@ mod tests {
     fn a_pair_is_found_however_it_is_separated() {
         let pairs = vec![
             Pair {
+                tick: None,
                 id: "BTCUSDT".into(),
                 base: "BTC".into(),
                 quote: "USDT".into(),
                 traditional: None,
             },
             Pair {
+                tick: None,
                 id: "ETHBTC".into(),
                 base: "ETH".into(),
                 quote: "BTC".into(),

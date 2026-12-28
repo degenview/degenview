@@ -10,9 +10,10 @@ use super::drawings::{Arg, DEFAULT_COLOR, FromName, bind, parse};
 use super::{
     ArrowOutput, CandleBar, CandleOutput, ColorOutput, DISPLAY_ALL, FillAnchors, FillGradient,
     FillOutput, HorizontalLine, LineStyle, MarkerKind, MarkerLocation, MarkerOutput, MarkerShape,
-    PlotOutput, PlotStyle, Size,
+    PlotLineStyle, PlotOutput, PlotStyle, Size,
 };
 use crate::builtins;
+use crate::compiler::signatures;
 use crate::runtime::state::RuntimeState;
 use crate::runtime::value::{RefKind, RuntimeValue, color_value};
 use crate::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
@@ -80,7 +81,7 @@ pub fn call(
     range: SourceRange,
 ) -> Result<RuntimeValue, Diagnostic> {
     match name {
-        "plot" => plot(args, site, state),
+        "plot" => plot(args, site, state, range),
         "hline" => hline(args, site, state),
         "plotshape" | "plotchar" => plot_marker(name, args, site, state),
         "plotarrow" => plot_arrow(args, site, state),
@@ -153,23 +154,35 @@ fn plot_style(name: Option<&str>) -> PlotStyle {
     }
 }
 
-fn plot(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeValue, Diagnostic> {
-    let b = bind(
-        args,
-        &[
-            "series",
-            "title",
-            "color",
-            "linewidth",
-            "style",
-            "trackprice",
-            "histbase",
-            "offset",
-            "join",
-            "editable",
-            "show_last",
-        ],
-    );
+/// `plot(linestyle =)`: solid when left out. TradingView takes the three `plot.linestyle_*`
+/// constants and nothing else, `line.style_*`, `hline.style_*` and `na` included; here the script
+/// stops on the first bar. A constant folds to its own name.
+fn plot_line_style(
+    value: Option<&RuntimeValue>,
+    range: SourceRange,
+) -> Result<PlotLineStyle, Diagnostic> {
+    match value.map(RuntimeValue::text_value) {
+        None | Some(Some("plot.linestyle_solid")) => Ok(PlotLineStyle::Solid),
+        Some(Some("plot.linestyle_dashed")) => Ok(PlotLineStyle::Dashed),
+        Some(Some("plot.linestyle_dotted")) => Ok(PlotLineStyle::Dotted),
+        Some(_) => Err(Diagnostic::error(
+            "PINE4047",
+            DiagnosticCategory::Runtime,
+            "Invalid argument 'linestyle' in 'plot' call. Possible values: \
+             plot.linestyle_solid, plot.linestyle_dashed, plot.linestyle_dotted.",
+            range,
+        )),
+    }
+}
+
+fn plot(
+    args: &[Arg],
+    site: usize,
+    state: &mut RuntimeState,
+    range: SourceRange,
+) -> Result<RuntimeValue, Diagnostic> {
+    let b = bind(args, &signatures::parameters("plot").unwrap_or_default());
+    let line_style = plot_line_style(b.get("linestyle"), range)?;
     let color = color_value(b.get("color"), Some(DEFAULT_COLOR)).unwrap_or(0);
     let output = state.plots.entry(site).or_insert_with(|| PlotOutput {
         ahead: Default::default(),
@@ -179,6 +192,7 @@ fn plot(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
         color,
         line_width: width(b.get("linewidth"), 1),
         style: plot_style(b.get("style").and_then(RuntimeValue::text_value)),
+        line_style,
         colors: Vec::new(),
         display: DISPLAY_ALL,
         hist_base: 0.0,
@@ -556,42 +570,7 @@ fn plot_ohlc(
     state: &mut RuntimeState,
 ) -> Result<RuntimeValue, Diagnostic> {
     let is_bar = name == "plotbar";
-    let b = if is_bar {
-        bind(
-            args,
-            &[
-                "open",
-                "high",
-                "low",
-                "close",
-                "title",
-                "color",
-                "editable",
-                "show_last",
-                "display",
-                "format",
-                "precision",
-                "force_overlay",
-            ],
-        )
-    } else {
-        bind(
-            args,
-            &[
-                "open",
-                "high",
-                "low",
-                "close",
-                "title",
-                "color",
-                "wickcolor",
-                "editable",
-                "show_last",
-                "bordercolor",
-                "display",
-            ],
-        )
-    };
+    let b = bind(args, &signatures::parameters(name).unwrap_or_default());
     let output = state.candles.entry(site).or_insert_with(|| CandleOutput {
         id: site,
         title: text(&b, "title"),
@@ -1183,6 +1162,29 @@ mod tests {
         );
         let colours = state.bar_colors[&1].clone().finished_bar_colors();
         assert_eq!(colours.colors, vec![None, None, None, Some(0xFF00_00FF)]);
+    }
+
+    #[test]
+    fn plot_show_last_keeps_only_the_newest_bars() {
+        let mut state = RuntimeState::default();
+        for value in [1.0, 2.0, 3.0, 4.0] {
+            run(
+                &mut state,
+                "plot",
+                0,
+                &[arg(Float(value)), named("show_last", RuntimeValue::Int(2))],
+            )
+            .unwrap();
+        }
+        let plot = state.plots[&0].clone().shifted();
+        assert!(!plot.draws(0));
+        assert!(!plot.draws(1));
+        assert!(plot.draws(2));
+        assert!(plot.draws(3));
+        assert_eq!(plot.drawn_value(0), None);
+        assert_eq!(plot.drawn_value(1), None);
+        assert_eq!(plot.drawn_value(2), Some(3.0));
+        assert_eq!(plot.drawn_value(3), Some(4.0));
     }
 
     #[test]

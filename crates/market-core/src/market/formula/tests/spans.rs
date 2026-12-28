@@ -418,6 +418,7 @@ fn three_legs_are_read_in_the_same_span() {
         first_offset_ms: 21_208_000,
         changes: &[(-3_155_694_808_000, 5 * HOUR_MS + HOUR_MS / 2)],
         week_starts_sunday: false,
+        intraday_from_ms: 0,
     };
     set(
         "SPANS_INDIA",

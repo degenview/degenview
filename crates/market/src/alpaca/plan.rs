@@ -65,7 +65,9 @@ impl Alpaca {
                 .statuses(bars_statuses(AlpacaFeed::Sip)),
         );
         let (plan, hold) = match answer {
-            Ok(_) => (AlpacaPlan::AlgoTraderPlus, HOLD_MS),
+            // Only Alpaca's own snapshot says so: a proxy's page answers 200 too.
+            Ok(body) if is_snapshot(&body) => (AlpacaPlan::AlgoTraderPlus, HOLD_MS),
+            Ok(_) => (before.unwrap_or_default(), RETRY_MS),
             Err(error) if error.kind == ErrorKind::NotInPlan => (AlpacaPlan::Basic, HOLD_MS),
             Err(_) => (before.unwrap_or_default(), RETRY_MS),
         };
@@ -125,6 +127,10 @@ impl Alpaca {
     }
 }
 
+fn is_snapshot(body: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(body).is_ok_and(|value| value.get("AAPL").is_some())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -142,6 +148,7 @@ mod tests {
         r#"{"bars":[{"t":"2026-11-13T15:00:00Z","o":1,"h":2,"l":1,"c":2,"v":1}]}"#;
 
     const PROBE: &str = "/snapshots?symbols=AAPL&feed=sip";
+    const PAID: &str = r#"{"AAPL":{}}"#;
 
     /// A venue with saved keys that has not found the plan yet.
     fn unasked(rig: &Rig) -> Alpaca {
@@ -168,7 +175,7 @@ mod tests {
     #[test]
     fn a_paid_account_is_found_once_and_takes_intraday_bars_and_trades_from_sip() {
         let rig = Rig::new();
-        rig.http.on(PROBE, "{}").on("/AAPL/bars?", MINUTES);
+        rig.http.on(PROBE, PAID).on("/AAPL/bars?", MINUTES);
         rig.http.on("/AAPL/bars?", MINUTES);
         let alpaca = unasked(&rig);
         let before = alpaca.login_stamp();
@@ -205,7 +212,7 @@ mod tests {
     #[test]
     fn an_answer_belongs_to_the_login_in_use_when_it_was_asked() {
         let rig = Rig::new();
-        rig.http.on(PROBE, "{}").on(PROBE, "{}").on(PROBE, "{}");
+        rig.http.on(PROBE, PAID).on(PROBE, PAID).on(PROBE, PAID);
         let alpaca = unasked(&rig);
         // A request signed with a login since replaced: good for that request alone.
         let (old, stamp) = alpaca.signed_in().expect("keys");
@@ -223,6 +230,37 @@ mod tests {
         ask(&alpaca, &auth());
         assert_eq!(alpaca.symbol_allowance(), None);
         assert_eq!(rig.http.urls().len(), 3);
+    }
+
+    #[test]
+    fn the_first_request_of_a_login_holds_the_plan_it_found() {
+        let rig = Rig::new();
+        rig.http.on(PROBE, PAID).on("/AAPL/bars?", MINUTES);
+        let alpaca = unasked(&rig);
+        rig.credentials.find_alpaca_by_reading();
+        bars(&alpaca, Timeframe::MINUTE_1);
+        assert_eq!(alpaca.symbol_allowance(), None);
+    }
+
+    /// A paid account's SIP holds the pre and post market too, which the regular session leaves
+    /// out: the page has room for them, so that a few wanted bars are still one request.
+    #[test]
+    fn a_few_paid_session_bars_are_looked_for_past_the_hours_outside_it() {
+        let rig = Rig::new();
+        rig.http.on("/AAPL/bars?", MINUTES);
+        let alpaca = unasked(&rig);
+        alpaca.assume_plan(AlpacaPlan::AlgoTraderPlus);
+        bars(&alpaca, Timeframe::MINUTE_1);
+        let urls = rig.http.urls();
+        // The 9 bars asked and the 1260 minutes outside a session.
+        assert!(urls[0].contains("limit=1269"), "{urls:?}");
+    }
+
+    #[test]
+    fn a_page_that_is_no_snapshot_is_not_the_paid_plan() {
+        let rig = Rig::new();
+        rig.http.on(PROBE, "<html>Sign in to the network</html>");
+        assert_eq!(ask(&unasked(&rig), &auth()), AlpacaPlan::Basic);
     }
 
     #[test]

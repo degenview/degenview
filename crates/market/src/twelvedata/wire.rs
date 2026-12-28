@@ -23,6 +23,15 @@ pub(super) const MARKET_STATUSES: Statuses = &[
     (404, ErrorKind::UnknownSymbol),
 ];
 
+/// Candles older than an `end_date`: here a 404 is "Data not found", nothing that old, which is
+/// how Twelve Data says a market's history has ended.
+pub(super) const DATED_STATUSES: Statuses = &[
+    (400, ErrorKind::UnknownSymbol),
+    (401, ErrorKind::Unauthorized),
+    (403, ErrorKind::Unauthorized),
+    (404, ErrorKind::NoData),
+];
+
 /// A request that names none (the lists, the plan).
 pub(super) const LIST_STATUSES: Statuses = &[
     (401, ErrorKind::Unauthorized),

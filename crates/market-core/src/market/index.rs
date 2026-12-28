@@ -1,8 +1,9 @@
-//! The US stock market indices Yahoo charts. A fixed list, so that every answer about one (its
+//! The US and Indian stock market indices Yahoo charts. A fixed list, so that every answer about one (its
 //! name, whether it has volume, that it is no share) comes from the symbol alone, with no request.
 //!
-//! All but `^VIX` are calculated over the regular US stock session (09:30 to 16:00 New York) and
-//! share a stock's time grid; `^VIX` has its own ([`IndexHours`]). Yahoo lists many more under a
+//! The US ones but `^VIX` are calculated over the regular US stock session (09:30 to 16:00 New
+//! York) and share a stock's time grid; `^VIX` has its own, and the Indian ones keep the National
+//! Stock Exchange's ([`IndexHours`]). Yahoo lists many more under a
 //! `^`, among them ones with other hours (`^TNX`, `^VXN`): those need hours of their own and are
 //! not here.
 
@@ -33,6 +34,8 @@ pub enum IndexHours {
     /// Cboe's full day for `^VIX`: 03:15 to 16:15 New York, cut again at 09:30
     /// ([`Grid::CboeFull`](crate::market::bucket::Grid::CboeFull)).
     CboeFull,
+    /// The National Stock Exchange of India's session, 09:15 to 15:30 on India's clock.
+    Nse,
 }
 
 /// One index, as Yahoo names it.
@@ -84,9 +87,22 @@ const fn late(
     }
 }
 
+/// An index of the National Stock Exchange of India. Its intraday bars carry no volume, and its
+/// daily figure is not taken for one.
+const fn indian(
+    symbol: &'static str,
+    name: &'static str,
+    aliases: &'static [&'static str],
+) -> StockIndex {
+    StockIndex {
+        hours: IndexHours::Nse,
+        ..index(symbol, name, aliases, Never)
+    }
+}
+
 use IndexVolume::{Always, Intraday, Never};
 
-pub const STOCK_INDICES: [StockIndex; 11] = [
+pub const STOCK_INDICES: [StockIndex; 13] = [
     index("^GSPC", "S&P 500", &["SPX", "US500"], Always),
     index("^NDX", "Nasdaq 100", &["NDX", "NAS100", "US100"], Intraday),
     index("^IXIC", "Nasdaq Composite", &["IXIC"], Always),
@@ -106,6 +122,8 @@ pub const STOCK_INDICES: [StockIndex; 11] = [
         hours: IndexHours::CboeFull,
         ..late("^VIX", "Cboe Volatility Index", &["VIX"], Never)
     },
+    indian("^NSEI", "Nifty 50", &["NIFTY", "NIFTY50"]),
+    indian("^NSEBANK", "Nifty Bank", &["BANKNIFTY", "NIFTYBANK"]),
 ];
 
 /// The index Yahoo calls `symbol`, in any case.
@@ -116,7 +134,24 @@ pub fn find(symbol: &str) -> Option<&'static StockIndex> {
         .find(|index| index.symbol.eq_ignore_ascii_case(symbol))
 }
 
+/// The index the National Stock Exchange's `ticker` names (`NIFTY`), as TradingView writes it
+/// after `NSE:`.
+pub fn nse_index(ticker: &str) -> Option<&'static StockIndex> {
+    let needle = normalize(ticker);
+    STOCK_INDICES
+        .iter()
+        .find(|index| index.hours == IndexHours::Nse && index.is_ticker(&needle))
+}
+
 impl StockIndex {
+    /// The currency its level is in.
+    pub fn currency(&self) -> &'static str {
+        match self.hours {
+            IndexHours::Stocks | IndexHours::CboeFull => "USD",
+            IndexHours::Nse => "INR",
+        }
+    }
+
     /// Whether bars shorter than a day (`intraday`), or of days, carry this index's turnover.
     pub fn has_volume(&self, intraday: bool) -> bool {
         match self.volume {
@@ -172,6 +207,8 @@ mod tests {
         assert!(found("").is_empty());
         assert!(found("AAPL").is_empty());
         assert_eq!(found("vix"), ["^VIX"]);
+        assert_eq!(found("banknifty"), ["^NSEBANK"]);
+        assert_eq!(found("nifty"), ["^NSEI", "^NSEBANK"]);
     }
 
     #[test]
