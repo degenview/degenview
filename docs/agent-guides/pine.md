@@ -267,10 +267,10 @@ workers that fetch candles.
       `NaN` where TradingView writes nothing.
     - `binary_search_leftmost` gives 0, not -1, below every element; `na` is above all.
     - `join` without a separator joins with nothing.
-  - **A `na` array, matrix or map ignores writes** (TradingView, 2026-12-25): `push`, `set`,
-    `sort`, `concat`, `add_row`, `clear`, `put_all` and the rest do nothing, in either call form,
-    while a read stops the script, as does `for ... in` over one. `map.size` of one is 0, but
-    `p.size()` still stops: a `na` value carries no type to tell a map from an array.
+  - **A `na` array, matrix or map** stops the script on every call, writes included, and so does
+    `for ... in` over one; only `map.size` answers, with 0 (`p.size()` still stops here, #1877).
+    When probing this, use the result: TradingView drops a statement nothing reads, so
+    `a.push(1)` on a `na` array alone seems to pass (measured 2026-12-28).
   - **`array.slice()` is a window onto its array** (TradingView, measured 2026-12-02;
     `runtime::arrays`, expected values in `tests/array_slice.rs`). It is the only function probed
     that shares data: `copy`, `abs`, `sort_indices`, `matrix.row/col/submatrix/copy/transpose/

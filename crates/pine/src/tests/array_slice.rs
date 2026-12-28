@@ -1274,18 +1274,22 @@ fn last_of_a_shrunk_slice_reads_past_the_array() {
     assert!(error.contains("index 3"), "{error}");
 }
 
-/// Writes on a `na` array, matrix or map do nothing; a `for ... in` over one stops the script.
+/// TradingView stops on a write to a `na` collection and on a `for ... in` over one, but counts
+/// none in a `na` map.
 #[test]
-fn writes_on_a_na_collection_are_ignored() {
+fn a_na_collection_takes_no_writes() {
     check([(
-        "writes",
-        "array<int> a = na\nmatrix<int> m = na\nmap<string, int> p = na\na.push(1)\narray.set(a, 0, 1)\narray.concat(a, array.from(1))\nm.set(0, 0, 1)\nmatrix.add_row(m)\np.clear()\nmap.put_all(p, p)\nout = str.tostring(map.size(p))"
-            .to_owned(),
+        "size",
+        "map<string, int> p = na\nout = str.tostring(map.size(p))".to_owned(),
         "0",
     )]);
-    for loop_over in ["array<int> a = na", "matrix<int> a = na"] {
-        let body = format!("{loop_over}\nfor v in a\n    x = 1\nout = \"\"");
-        let error = out(&body).unwrap_err();
-        assert!(error.contains("na collection"), "{error}");
+    for body in [
+        "array<int> a = na\narray.push(a, 1)",
+        "matrix<int> a = na\nmatrix.set(a, 0, 0, 1)",
+        "map<string, int> a = na\nmap.clear(a)",
+        "array<int> a = na\nfor v in a\n    x = 1",
+        "matrix<int> a = na\nfor v in a\n    x = 1",
+    ] {
+        assert!(out(&format!("{body}\nout = \"\"")).is_err(), "{body}");
     }
 }

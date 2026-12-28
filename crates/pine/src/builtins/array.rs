@@ -382,19 +382,6 @@ fn no_element(name: &str, range: SourceRange) -> Diagnostic {
     )
 }
 
-/// The writes TradingView ignores on a `na` array, where every read stops the script.
-const IGNORED_ON_NA: [&str; 9] = [
-    "array.push",
-    "array.unshift",
-    "array.insert",
-    "array.set",
-    "array.clear",
-    "array.reverse",
-    "array.sort",
-    "array.fill",
-    "array.concat",
-];
-
 /// Runs one `array.*` call. `all_arguments` is every evaluated argument in order (for
 /// `array.from`).
 pub fn call(
@@ -405,10 +392,6 @@ pub fn call(
     mintick: f64,
     range: SourceRange,
 ) -> Result<RuntimeValue, Diagnostic> {
-    let id = bound.get("id").or_else(|| bound.get("id1"));
-    if IGNORED_ON_NA.contains(&name) && matches!(id, None | Some(RuntimeValue::Na)) {
-        return Ok(RuntimeValue::Void);
-    }
     if name.starts_with("array.new_") {
         let size = bound
             .get("size")
