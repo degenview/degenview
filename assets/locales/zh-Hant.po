@@ -8374,12 +8374,8 @@ msgid "Hide Others"
 msgstr "隱藏其他"
 
 #: src/ui/workspace/tool_sidebar.rs
-msgid "Hide Paper Trading"
-msgstr "隱藏模擬交易"
-
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Hide Paper Trading panel"
-msgstr "隱藏模擬交易面板"
+msgid "Hide trading panel"
+msgstr "隱藏交易面板"
 
 #: src/pine_studio/menu_bar/view.rs
 msgid "Hide Preview Chart"
@@ -13051,7 +13047,6 @@ msgstr "窗格分隔線"
 msgid "Panning one chart moves the others to the same point in time."
 msgstr "平移一個圖表時，其他圖表會移到同一時間點。"
 
-#: src/ui/workspace/tool_sidebar.rs
 msgid "Paper Trading"
 msgstr "模擬交易"
 
@@ -16561,8 +16556,12 @@ msgid "Show Next Tab"
 msgstr "顯示下一個分頁"
 
 #: src/ui/workspace/tool_sidebar.rs
-msgid "Show Paper Trading panel"
-msgstr "顯示模擬交易面板"
+msgid "Show trading panel"
+msgstr "顯示交易面板"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Trading panel"
+msgstr "交易面板"
 
 #: src/pine_studio/menu_bar/view.rs
 msgid "Show Preview Chart"
