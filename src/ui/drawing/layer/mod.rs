@@ -2072,9 +2072,11 @@ impl DrawingLayer {
             // A bars pattern copies the bars the chart draws between its first two clicks and sets
             // them down at the third.
             forecast_shapes::captured_pattern(&anchors, proj)
-                .map(|pattern| match frame.calendar {
-                    Some(calendar) => Geometry::Bars(pattern.dated(calendar)),
-                    None => Geometry::Bars(pattern),
+                .map(|pattern| {
+                    Geometry::Bars(match frame.calendar {
+                        Some(calendar) => pattern.dated(calendar),
+                        None => pattern,
+                    })
                 })
                 .and_then(|geometry| Drawing::from_geometry(id, geometry, frame.style_for(tool)))
         } else {

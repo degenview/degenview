@@ -62,13 +62,13 @@ pub(in crate::ui) fn span(
 /// that day began.
 fn moment(epoch_ms: i64, timeframe: Option<Timeframe>, grid: Grid) -> (i64, Option<u32>) {
     let bars = timeframe.map(|timeframe| Calendar { grid, timeframe });
-    let calendar = bars.is_some_and(Calendar::is_dated);
+    let dated = bars.is_some_and(Calendar::is_dated);
     let local_ms = bars.map_or_else(
         || moment_local_ms(epoch_ms),
         |bars| bar_local_ms(epoch_ms, bars),
     );
     let seconds = local_ms.div_euclid(1_000);
-    let of_day = (!calendar).then(|| seconds.rem_euclid(86_400) as u32);
+    let of_day = (!dated).then(|| seconds.rem_euclid(86_400) as u32);
     (seconds.div_euclid(86_400), of_day)
 }
 
