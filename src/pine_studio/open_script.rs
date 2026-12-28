@@ -2,12 +2,12 @@
 //! and edits made outside the app (another editor, the MCP server) reaching it.
 
 use super::editor::EditorState;
-use super::{OpenDiskState, OpenScript, PineStudio, editor, library};
+use super::{OpenDiskState, OpenScript, PineStudio, compile_into, editor, library};
 use crate::clock::now_ms;
 use crate::i18n::tr;
-use crate::model::pine::script::{ScriptDraft, ScriptLanguage, ScriptType};
+use crate::model::pine::script::{ScriptDraft, ScriptType};
 use crate::store::scripts::registry::LibraryRegistry;
-use crate::store::scripts::{COMPILER_VERSION, MQL_COMPILER_VERSION, hash_source};
+use crate::store::scripts::{COMPILER_VERSION, hash_source};
 use degenview_pine::compiler;
 use degenview_pine::syntax::token::Limits;
 use eframe::egui;
@@ -134,38 +134,25 @@ impl PineStudio {
             .filter(|d| d.source != script.source)
             .map(|d| d.source)
             .unwrap_or_else(|| script.source.clone());
-        let mut editor = EditorState::new_in(&script.id, &source, &script.source, script.language);
+        let mut editor = EditorState::new(&script.id, &source, &script.source);
         // A cached compile counts only when the compiler hasn't changed and the text matches.
-        let version = match script.language {
-            ScriptLanguage::Pine => COMPILER_VERSION,
-            ScriptLanguage::Mql5 => MQL_COMPILER_VERSION,
-        };
-        let cached = script
-            .compile_record
-            .as_ref()
-            .filter(|r| r.compiler_version == version && r.source_hash == hash_source(&source));
+        let cached = script.compile_record.as_ref().filter(|r| {
+            r.compiler_version == COMPILER_VERSION && r.source_hash == hash_source(&source)
+        });
         match cached {
             Some(record) => {
                 editor.status = record.status;
                 editor.diagnostics = record.diagnostics.clone();
             }
-            None => {
-                let dir = self
-                    .script_store
-                    .as_ref()
-                    .map(|store| store.scripts_dir().to_path_buf());
-                super::compile_into_language(&mut editor, script.language, dir.as_deref())
-            }
+            None => compile_into(&mut editor),
         }
-        self.preview.script_changed(&script.id, script.language);
-        self.debug.set_language(script.language);
+        self.preview.script_changed(&script.id);
         self.debug.script_changed(&script.id);
         self.profiler.script_changed();
         self.open = Some(OpenScript {
             id: script.id.clone(),
             name: script.name.clone(),
             script_type: script.script_type,
-            language: script.language,
             editor,
             has_alerts: false,
             watch: library::external::Watch::default(),
@@ -241,32 +228,18 @@ impl PineStudio {
 
     /// Recompiles the open script after an edit, feeding the diagnostics back to the editor.
     pub(crate) fn editor_changed(&mut self) {
-        let scripts_dir = self
-            .script_store
-            .as_ref()
-            .map(|store| store.scripts_dir().to_path_buf());
-        let mut pine_alerts = None;
         if let Some(open) = self.open.as_mut() {
-            super::compile_into_language(&mut open.editor, open.language, scripts_dir.as_deref());
-            if open.language == ScriptLanguage::Pine {
-                let program =
-                    compiler::compile(&open.editor.source, Limits::default(), &LibraryRegistry);
-                open.has_alerts = program.is_valid()
-                    && !degenview_pine::builtins::alert::call::call_sites(&program.statements)
-                        .is_empty();
-                pine_alerts = program.is_valid().then(|| {
-                    crate::pine_studio::debug::ScriptMap::pine(
-                        degenview_pine::debug::SourceMap::build(&program.statements),
-                    )
-                });
-            } else {
-                open.has_alerts = false;
-            }
-        }
-        if let Some(map) = pine_alerts {
-            self.debug.set_map(Some(map));
-        } else {
-            self.refresh_debug_map();
+            compile_into(&mut open.editor);
+            let program =
+                compiler::compile(&open.editor.source, Limits::default(), &LibraryRegistry);
+            open.has_alerts = program.is_valid()
+                && !degenview_pine::builtins::alert::call::call_sites(&program.statements)
+                    .is_empty();
+            self.debug.set_map(
+                program
+                    .is_valid()
+                    .then(|| degenview_pine::debug::SourceMap::build(&program.statements)),
+            );
         }
     }
 }

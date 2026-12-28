@@ -133,16 +133,11 @@ pub fn run(
             source.as_deref(),
         )
         .map(|result| McpReply::PineEdit(Box::new(result))),
-        P::CreateScript {
-            name,
-            kind,
-            language,
-            source,
-        } => {
+        P::CreateScript { name, kind, source } => {
             let mut library = shared.script_store().ok_or_else(|| {
                 McpError::AppUnavailable("The script library is unavailable".into())
             })?;
-            crate::mcp::pine::create_script(&mut library, &name, kind, language, source.as_deref())
+            crate::mcp::pine::create_script(&mut library, &name, kind, source.as_deref())
                 .map(|result| McpReply::PineEdit(Box::new(result)))
         }
     }
@@ -277,7 +272,6 @@ pub(super) fn applied_info(view: &PineInstanceView) -> AppliedPineInfo {
         instance_id: instance.id.to_string(),
         script_id: instance.script_id.clone(),
         script_name: instance.name.clone(),
-        language: instance.language.into(),
         visible: instance.visible,
         source_hash: crate::store::scripts::hash_source(&instance.source),
         run_status,
@@ -378,7 +372,6 @@ pub fn add_pine_instance(
         script_id: Some(script.script_id.clone()),
         name: script.name.clone(),
         source: script.source.clone(),
-        language: script.language,
         inputs: script.inputs.clone(),
         visible,
     };
@@ -435,8 +428,6 @@ pub fn update_pine_instance(
         .map(|args| {
             crate::mcp::pine::instance_inputs(
                 &view.instance.source,
-                view.instance.language,
-                crate::model::pine::script::ScriptType::Indicator,
                 view.instance.input_values(),
                 args,
             )

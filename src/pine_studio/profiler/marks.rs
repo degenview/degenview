@@ -11,9 +11,9 @@
 
 use std::sync::Arc;
 
-use super::model::{Completeness, Interruption, LineStats, ProfileReport, RegionKind};
 use crate::i18n::{tr, tr_n};
 use degenview_pine::compiler::normalize_source;
+use degenview_pine::profile::{Completeness, Interruption, LineStats, ProfileReport, RegionKind};
 
 /// A line shows a mark only when it took at least this share of the script's time. Below it the
 /// line stays quiet, though hovering it still names what it did.
@@ -399,7 +399,7 @@ fn summary(report: &ProfileReport, text: &str, compile_ns: u64) -> Vec<SummaryRo
         measured,
         tr!("Not in any line"),
         Some(tr!(
-            "{share} of the total: setting bars up, committing them and part of the profiler's own bookkeeping",
+            "{share} of the total: setting bars up, committing them, orders, and part of the profiler's own bookkeeping",
             share = percent(report.share(s.unattributed_ns()))
         )),
         duration(s.unattributed_ns()),
@@ -409,7 +409,7 @@ fn summary(report: &ProfileReport, text: &str, compile_ns: u64) -> Vec<SummaryRo
         rows.push(row(
             measured,
             tr!("Waiting for data"),
-            Some(tr!("Fetching data the script asked for; in no time here").to_owned()),
+            Some(tr!("Fetching other symbols for request.security(); in no time here").to_owned()),
             duration(s.waited_ns),
             None,
         ));
@@ -455,20 +455,6 @@ fn caveat(report: &ProfileReport) -> Option<String> {
     let Completeness::Partial(why) = &report.completeness else {
         return None;
     };
-    if !report.per_bar {
-        // One call over the series: there is no current bar to name.
-        return Some(match why {
-            Interruption::Cancelled => {
-                tr!("Partial: cancelled before the script finished.").to_owned()
-            }
-            Interruption::TimedOut => {
-                tr!("Partial: the script ran out of time before it finished.").to_owned()
-            }
-            Interruption::Failed(error) => {
-                tr!("The script failed: {message}", message = error.message)
-            }
-        });
-    }
     let bars = count(report.summary.bars);
     // The last counted bar may have been stopped part-way: it is in the figures, but not finished.
     let cut = report.summary.cut_bar;
@@ -586,7 +572,7 @@ mod tests {
     const STEP: u64 = 1_000;
 
     fn profiled(body: &str, bars: usize) -> (ProfileReport, ProfileMarks) {
-        let report = super::super::model::from_pine_report(&report(body, bars, STEP));
+        let report = report(body, bars, STEP);
         let source = format!("//@version=6\nindicator(\"T\")\n{body}");
         let marks = ProfileMarks::build(&report, &source, 1_234_000);
         (report, marks)
@@ -768,7 +754,7 @@ mod tests {
 
     #[test]
     fn times_below_the_clocks_resolution_are_flagged_not_averaged() {
-        let report = super::super::model::from_pine_report(&report("x = close\nplot(x)\n", 10, 1));
+        let report = report("x = close\nplot(x)\n", 10, 1);
         let mut s = report.clone();
         s.summary.resolution_ns = 1_000_000;
         let marks = ProfileMarks::build(
@@ -874,23 +860,6 @@ mod tests {
                 .caveat
                 .unwrap()
                 .contains("ran out of time")
-        );
-    }
-
-    #[test]
-    fn a_partial_single_pass_profile_does_not_name_a_bar() {
-        let (mut report, _) = profiled("x = close\nplot(x)\n", 25);
-        report.per_bar = false;
-        report.summary.cut_bar = true;
-        report.completeness = Completeness::Partial(Interruption::Cancelled);
-        assert_eq!(
-            ProfileMarks::build(&report, "", 0).caveat.unwrap(),
-            "Partial: cancelled before the script finished."
-        );
-        report.completeness = Completeness::Partial(Interruption::TimedOut);
-        assert_eq!(
-            ProfileMarks::build(&report, "", 0).caveat.unwrap(),
-            "Partial: the script ran out of time before it finished."
         );
     }
 
