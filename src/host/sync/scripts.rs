@@ -1,7 +1,7 @@
 //! The sync sink over the app's script files: what `sync::record::scripts` asks of the library,
 //! answered from the `ScriptStore`.
 
-use crate::model::pine::script::{LocalScript, ScriptLanguage, ScriptType};
+use crate::model::pine::script::LocalScript;
 use crate::model::pine::script_name;
 use crate::pine_studio::library::demo::BUNDLED;
 use crate::store::scripts::{ScriptStore, with_trailing_newline};
@@ -22,8 +22,6 @@ fn snapshot(script: &LocalScript) -> ScriptSnapshot {
         name: script.name.clone(),
         source: script.source.clone(),
         is_favorite: script.is_favorite,
-        language: script.language,
-        script_type: script.script_type,
     }
 }
 
@@ -73,34 +71,16 @@ impl ScriptSink for StoreScriptSink<'_> {
         self.unsaved.contains(id) || self.store.draft(id).ok().flatten().is_some()
     }
 
-    fn adopt(
-        &mut self,
-        id: &str,
-        name: &str,
-        source: &str,
-        favorite: bool,
-        language: ScriptLanguage,
-        script_type: ScriptType,
-    ) -> Result<(), String> {
-        let _ = language;
+    fn adopt(&mut self, id: &str, name: &str, source: &str, favorite: bool) -> Result<(), String> {
         self.store
-            .adopt_synced(id, name, source, favorite, language, script_type)
+            .adopt(id, name, source, favorite)
             .map(|_| ())
             .map_err(|e| e.to_string())
     }
 
-    fn update(
-        &mut self,
-        id: &str,
-        name: &str,
-        source: &str,
-        favorite: bool,
-        language: ScriptLanguage,
-        script_type: ScriptType,
-    ) -> Result<(), String> {
-        let _ = language;
+    fn update(&mut self, id: &str, name: &str, source: &str, favorite: bool) -> Result<(), String> {
         self.store
-            .update_from_remote_synced(id, name, source, favorite, language, script_type)
+            .update_from_remote(id, name, source, favorite)
             .map_err(|e| e.to_string())
     }
 

@@ -433,7 +433,7 @@ fn finished_profile() -> crate::pine_studio::profiler::Profile {
     Profile::new(
         ProfileKey::new("demo", &source, RunIdentity::for_test()),
         "BTCUSDT \u{b7} 1H".to_owned(),
-        crate::pine_studio::profiler::model::from_pine_report(&report),
+        report,
         source.into(),
         1_234_000,
     )

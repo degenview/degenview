@@ -49,7 +49,6 @@ fn signature(scripts: &[LocalScript]) -> u64 {
             &script.id,
             &script.name,
             script.script_type,
-            script.language,
             script.is_favorite,
             script.modified_at_ms,
         )
