@@ -16,7 +16,7 @@ use super::session::{SeriesAnswer, Session};
 use super::site_value::SiteValue;
 use super::state::{FixedOptions, LoggedBar, RequestContext, RuntimeState, SecuritySite, SiteId};
 use super::support::{ChartSpan, MAX_SERIES_CANDLES, SecurityKey, SeriesDepth};
-use super::types::{BarFlags, RuntimeContext};
+use super::types::{BarFlags, LexicalScope, RuntimeContext};
 use super::value::{RefKind, RuntimeValue};
 use crate::builtins::array;
 use crate::logs::{LogLevel, LogRequest};
@@ -1896,11 +1896,15 @@ impl Session {
             .security_slices
             .get(security_slice::key(&request.expression), &self.call_path)
             .cloned();
+        let requester = self.request_scope.clone();
         let evaluated = match slice {
-            Some(slice) => self.run(&slice, &mut security_context).map(|_| ()),
+            Some(slice) => self.run_slice(&slice, &mut security_context),
             None => Ok(()),
         }
-        .and_then(|()| self.eval(&request.expression, &mut security_context));
+        .and_then(|()| {
+            security_context.enter(requester);
+            self.eval(&request.expression, &mut security_context)
+        });
         self.logs.leave_request();
         if debugging {
             self.debug_leave();
@@ -1942,6 +1946,22 @@ impl Session {
         }
         self.security_depth -= 1;
         value
+    }
+
+    /// Runs a request's slice, each part in the scope it is written in.
+    fn run_slice(
+        &mut self,
+        slice: &security_slice::Slice,
+        context: &mut RuntimeContext,
+    ) -> Result<(), Diagnostic> {
+        for segment in &slice.0 {
+            context.enter(LexicalScope {
+                scope: segment.scope.as_deref().map(str::to_owned),
+                locals: segment.locals.clone(),
+            });
+            self.run(&segment.statements, context)?;
+        }
+        Ok(())
     }
 
     /// Gives the candle opening at `open_time` back what its last live tick left. A candle

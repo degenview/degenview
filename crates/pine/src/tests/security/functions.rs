@@ -3,7 +3,11 @@
 //! `request.security(…, "W", x)` inside gives the weekly `bar_index`).
 
 use super::lookahead::hourly;
-use crate::fixtures::run_script;
+use crate::compiler::program::{BarEvent, BarPhase};
+use crate::compiler::{self, LibraryResolver};
+use crate::fixtures::{MINUTE_MS, bars, limits, run_script, symbol};
+use crate::runtime::session::Session;
+use crate::runtime::support::{SecurityDataProvider, SecurityKey};
 
 const WEEKLY: &str = "request.security(syminfo.tickerid, \"240\",";
 
@@ -60,6 +64,18 @@ fn a_functions_locals_are_computed_on_the_requested_series() {
 }
 
 #[test]
+fn a_local_computed_from_a_parameter_is_computed_there_too() {
+    check(
+        "h(x) =>\n    y = x * 10\n    z = y + x\n    W( z)\nplot(h(bar_index))",
+        &[22.0],
+    );
+    check(
+        "add(a) => a + 1\nh(x) =>\n    y = add(x)\n    W( add(y))\nplot(h(bar_index))",
+        &[4.0],
+    );
+}
+
+#[test]
 fn an_object_handed_down_is_the_requested_series_own() {
     check(
         "f(T o) => read(o)\ng(T o) => W( f(o))\nvar T o = T.new(bar_index)\nplot(g(o))",
@@ -99,4 +115,167 @@ fn the_reported_script_runs() {
     let session = run_script(include_str!("issue_1794.pine"), &chart, true, |_| {});
     let sizes = &session.output().plots[0].values;
     assert_eq!(sizes.last().copied().flatten(), Some(1800.0));
+}
+
+/// Live ticks of a bar leave nothing in the state of a request made inside a function, and the
+/// value matches the one the close alone gives.
+#[test]
+fn ticks_leave_nothing_behind_in_a_functions_request() {
+    let source = "//@version=6
+indicator(\"T\")
+type T
+    float v = 0
+deep(T o, float x) =>
+    var int n = 0
+    n += 1
+    seen = array.from(o.v, x, n)
+    request.security(syminfo.tickerid, \"5\", array.sum(seen) + nz(x[1]) + nz(o.v[1]))
+outer(float a) =>
+    var o = T.new(0)
+    o.v += a
+    deep(o, a * 2)
+plot(outer(close))
+var float kept = na
+if close > 0
+    w = close + 1
+    kept := outer(w)
+plot(kept)
+";
+    let all = bars(90, MINUTE_MS);
+    let (history, later) = all.split_at(60);
+    let live = |ticks: usize| {
+        let mut session = run_script(source, history, true, |_| {});
+        for bar in later {
+            for step in 0..ticks {
+                let mut tick = bar.clone();
+                tick.close = bar.close * (1.0 + step as f64 * 0.01);
+                tick.high = tick.high.max(tick.close);
+                let phase = BarPhase::RealtimeTick { is_new: step == 0 };
+                run(&mut session, tick, phase);
+            }
+            let phase = BarPhase::RealtimeClose { is_new: ticks == 0 };
+            run(&mut session, bar.clone(), phase);
+        }
+        format!("{:?}", session.output().plots)
+    };
+    assert_eq!(live(5), live(0));
+}
+
+fn run(session: &mut Session, candle: degenview_market_core::Kline, phase: BarPhase) {
+    session
+        .execute(BarEvent { candle, phase }, true, None)
+        .expect("the bar runs");
+}
+
+const LIBRARY: &str = "//@version=6
+library(\"L\")
+OFFSET = 100
+add(x) => x + OFFSET
+export direct(float x) =>
+    request.security(syminfo.tickerid, \"240\", x)
+export worked(float x) =>
+    y = x * 10
+    request.security(syminfo.tickerid, \"240\", add(y))
+export nested(float x) =>
+    direct(x + 1)
+export type T
+    float v = 0
+export read(T o) =>
+    request.security(syminfo.tickerid, \"240\", o.v)
+export build() =>
+    o = T.new(bar_index)
+    read(o)
+";
+
+struct Library;
+
+impl LibraryResolver for Library {
+    fn source_for_library(&self, _path: &str) -> Option<String> {
+        Some(LIBRARY.to_owned())
+    }
+}
+
+#[test]
+fn a_request_in_a_library_function_computes_on_the_requested_series() {
+    let source = "//@version=6
+indicator(\"T\")
+import u/L/1 as lib
+SHIFT = 7
+h() => lib.worked(bar_index)
+plot(lib.direct(bar_index))
+plot(lib.worked(bar_index))
+plot(lib.nested(bar_index + SHIFT))
+plot(h())
+plot(lib.build())
+var o = lib.T.new(bar_index)
+plot(lib.read(o))
+";
+    let program = compiler::compile(source, limits(), &Library);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let chart = hourly(12);
+    let provider = FourHourly(chart.clone());
+    let mut session = Session::new(
+        program,
+        Default::default(),
+        limits(),
+        Some(0.01),
+        symbol(),
+        Some(Box::new(provider)),
+        None,
+    );
+    session.evaluate(&chart).expect("script runs");
+    let last: Vec<_> = session
+        .output()
+        .plots
+        .iter()
+        .map(|plot| plot.values.last().copied().flatten())
+        .collect();
+    // The requested series' last bar number is 2.
+    assert_eq!(last, [2.0, 120.0, 10.0, 120.0, 2.0, 0.0].map(Some));
+}
+
+/// The chart's bars folded to four hours.
+struct FourHourly(Vec<degenview_market_core::Kline>);
+
+impl SecurityDataProvider for FourHourly {
+    fn candles(&self, _: &SecurityKey) -> Option<Vec<degenview_market_core::Kline>> {
+        let folded = self.0.chunks(4).map(|members| {
+            let mut candle = members[0].clone();
+            for bar in &members[1..] {
+                candle.absorb(bar);
+            }
+            candle
+        });
+        Some(folded.collect())
+    }
+}
+
+#[test]
+fn the_shapes_a_block_can_take_around_a_request() {
+    // A block nested in another, reading both levels.
+    check(
+        "float p = 0\nif close > 0\n    a = bar_index\n    if close > 1\n        b = a + 1\n        p := W( b)\nplot(p)",
+        &[3.0],
+    );
+    check(
+        "float p = 0\nif close < 0\n    p := 1\nelse\n    w = bar_index\n    p := W( w)\nplot(p)",
+        &[2.0],
+    );
+    // A global the block reassigns before the request.
+    check(
+        "float g = 0\nfloat p = 0\nif close > 0\n    g := bar_index * 3\n    p := W( g)\nplot(p)",
+        &[6.0],
+    );
+    check(
+        "float p = switch\n    close > 0 =>\n        w = bar_index\n        W( w)\n    => 0.0\nplot(p)",
+        &[2.0],
+    );
+    check(
+        "float p = 0\nif close > 0\n    var int n = 0\n    n += 1\n    p := W( n)\nplot(p)",
+        &[3.0],
+    );
+    check(
+        "h(x) =>\n    float r = 0\n    if close > 0\n        y = x + 1\n        r := W( y)\n    r\nplot(h(bar_index))",
+        &[3.0],
+    );
 }

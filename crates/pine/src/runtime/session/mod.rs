@@ -133,6 +133,8 @@ pub struct Session {
     /// The calls of the script's functions now running, outermost first: which slice a request
     /// takes.
     pub(crate) call_path: super::security_slice::CallPath,
+    /// The scope of the code that made the request being served: its expression runs there.
+    pub(crate) request_scope: super::types::LexicalScope,
     /// The chart's foreground and background (`chart.fg_color`, `chart.bg_color`).
     pub theme: crate::compiler::program::ChartTheme,
     /// Builtin variables the program reads a history of (`hlcc4[1]`, `ta.tr[1]`,

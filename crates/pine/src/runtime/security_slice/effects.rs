@@ -47,7 +47,7 @@ pub(super) struct Functions<'a> {
     /// For each function, what its body reads of the script's names: a parameter, or a variable the
     /// body declares before it reads it, is the function's own.
     reads: Vec<Reads<'a>>,
-    by_name: HashMap<&'a str, Vec<usize>>,
+    pub by_name: HashMap<&'a str, Vec<usize>>,
     /// For each function, the positions of the parameters it may change.
     pub mutated: Vec<HashSet<usize>>,
     /// For each function, the globals it may change: a collection or object of the script's it

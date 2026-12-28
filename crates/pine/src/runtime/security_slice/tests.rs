@@ -15,7 +15,7 @@ fn slice_sizes(source: &str) -> Vec<usize> {
         rename::Program::Script,
     )
     .apply(&mut program.statements);
-    let slices = build(&program.statements);
+    let slices = build(&program.statements, &program.imports);
     let mut sizes: Vec<(ExpressionKey, usize)> = slices
         .iter()
         .map(|(key, slice)| (*key, slice.len()))
@@ -495,7 +495,7 @@ fn the_slices_of_a_large_script_build_quickly() {
     let mut slices = Slices::default();
     for _ in 0..runs {
         let started = std::time::Instant::now();
-        slices = build(&program.statements);
+        slices = build(&program.statements, &program.imports);
         let elapsed = started.elapsed();
         fastest = fastest.min(elapsed);
         total += elapsed;

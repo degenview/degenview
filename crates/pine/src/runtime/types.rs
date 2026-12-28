@@ -66,7 +66,28 @@ pub struct RuntimeContext {
     pub history_locals: Option<std::sync::Arc<HashSet<String>>>,
 }
 
+/// Where code is written, for the names it may read: a library's sees only its own.
+#[derive(Clone, Debug, Default)]
+pub struct LexicalScope {
+    /// The library the running code belongs to (`RuntimeContext::scope`).
+    pub scope: Option<String>,
+    /// Its own names (`RuntimeContext::locals`).
+    pub locals: Option<std::sync::Arc<HashSet<String>>>,
+}
+
 impl RuntimeContext {
+    pub fn lexical_scope(&self) -> LexicalScope {
+        LexicalScope {
+            scope: self.scope.clone(),
+            locals: self.locals.clone(),
+        }
+    }
+
+    pub fn enter(&mut self, lexical: LexicalScope) {
+        self.scope = lexical.scope;
+        self.locals = lexical.locals;
+    }
+
     pub fn new(bar: Kline, flags: BarFlags) -> Self {
         Self {
             time: bar.open_time,

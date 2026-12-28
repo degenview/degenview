@@ -125,7 +125,7 @@ impl Session {
             .collect();
         let history_builtins =
             history_builtin_names(&program.statements, &linkage, &declared_builtins);
-        let security_slices = security_slice::build(&program.statements);
+        let security_slices = security_slice::build(&program.statements, &program.imports);
         let reclaim = Reclaimer::new(&program);
         // A call a script skips is replayed from the log (`request.security`), and a stock's periods
         // are named by the first bar the series has in them (`timeframe.change`).
@@ -221,6 +221,7 @@ impl Session {
             security_globals: None,
             security_slices,
             call_path: Vec::new(),
+            request_scope: Default::default(),
             theme: crate::compiler::program::ChartTheme::DARK,
             security_depth: 0,
             history_builtins,
