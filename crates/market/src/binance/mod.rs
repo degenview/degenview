@@ -11,6 +11,7 @@ mod endpoints;
 mod klines;
 mod liquidations;
 mod open_interest;
+mod open_interest_files;
 mod quotes;
 mod taker_flow;
 
@@ -30,6 +31,7 @@ use super::venue::search::{Found, SymbolSearch, TraditionalListings};
 use super::venue::streams::CandleStream;
 use crate::error::{ErrorKind, ProviderError, Statuses};
 use crate::ports::archive::CandleArchive;
+use crate::venue::price_steps::PriceSteps;
 use catalog::Pair;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::{DataSource, Listing};
@@ -144,6 +146,10 @@ impl Venue for Binance {
     }
 
     fn traditional(&self) -> Option<&dyn TraditionalListings> {
+        Some(self)
+    }
+
+    fn price_steps(&self) -> Option<&dyn PriceSteps> {
         Some(self)
     }
 

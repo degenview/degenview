@@ -29,6 +29,8 @@ pub enum Unavailable {
     /// The broker's own words for why this market cannot be traded with this account.
     MarketNotTradable(&'static str),
     InReplay,
+    /// The venue is only read: nothing is ordered through it.
+    ReadOnly,
 }
 
 impl Unavailable {
@@ -59,6 +61,7 @@ impl Unavailable {
             }
             Self::MarketNotTradable(reason) => reason,
             Self::InReplay => tr!("Not available during replay."),
+            Self::ReadOnly => tr!("This connection only reads. Orders are not placed from here."),
         }
     }
 }
@@ -97,6 +100,9 @@ pub fn chart_trading(
             return ChartTrading::Unavailable(Unavailable::UnknownMarket);
         }
     };
+    if broker.descriptor().read_only {
+        return ChartTrading::Unavailable(Unavailable::ReadOnly);
+    }
     let Some(snapshot) = snapshot else {
         return ChartTrading::Unavailable(Unavailable::NotConnected);
     };
@@ -212,12 +218,25 @@ mod tests {
             Unavailable::MarketNotOffered,
             Unavailable::MarketNotTradable(degenview_brokers::runtime::NOT_TRADABLE),
             Unavailable::InReplay,
+            Unavailable::ReadOnly,
         ] {
             assert!(
                 reason.text().ends_with('.') || reason.text().ends_with('…'),
                 "{reason:?}"
             );
         }
+    }
+
+    /// A venue that is only read offers no order entry, connected or not.
+    #[test]
+    fn a_read_only_venue_is_never_tradable() {
+        let broker = registry::by_id(degenview_brokers::bingx::perp::ID)
+            .expect("BingX futures is compiled in");
+        let chart = market(broker.descriptor().market_source, "BTCUSDT.P");
+        assert_eq!(
+            chart_trading(broker, Some(&chart), None, false).reason(),
+            Some(Unavailable::ReadOnly)
+        );
     }
 
     fn snapshot(
@@ -257,6 +276,9 @@ mod tests {
             kind: AccountKind::Spot,
         };
         BrokerSnapshot {
+            positions: Vec::new(),
+            margin: Vec::new(),
+            positions_ms: None,
             revision: 1,
             generation: 1,
             broker: registry::all()[0].descriptor().id,

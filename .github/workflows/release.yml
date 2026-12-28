@@ -675,7 +675,7 @@ jobs:
       # First-party action, used here only to turn the App key into a short-lived token. It runs in
       # this job alone, which holds nothing but that key.
       - id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ vars.FLATPAK_NOTIFY_APP_ID }}
           private-key: ${{ secrets.FLATPAK_NOTIFY_APP_KEY }}
