@@ -16,7 +16,7 @@ Nothing is downloaded up front.
 | `crates/market/src/metatrader/` | The venue: candles, search, quotes |
 | `src/service/metatrader/` | The port's implementation: connection, symbol list, clock |
 | `src/service/metatrader/terminal.rs` | Windows only, the only file that names the `metatrader5` crate |
-| `src/service/metatrader/mcp.rs` | macOS and Linux: the terminal's MCP server |
+| `src/service/metatrader/mcp/` | macOS and Linux: the terminal's MCP server |
 | `src/ui/settings/metatrader.rs` | Settings ▸ MetaTrader 5; its switch is also the Setup Assistant step |
 
 `layout_tests.rs::the_metatrader_terminal_is_only_read` fails if another file names the crate or if
@@ -26,7 +26,7 @@ this one gains a call that trades, signs in or launches.
 
 The terminal (build 6060 and newer) listens on `127.0.0.1:22346`, on by default, and wants the key
 shown in Tools ▸ Options ▸ MCP. The key is kept in secure storage (`DataSecrets`, source
-`metatrader`), given out for that address only, and never synced. `mcp.rs` can name five tools
+`metatrader`), given out for that address only, and never synced. `mcp/mod.rs` can name five tools
 (terminal info, account, symbols, add to Market Watch, chart history); `layout_tests.rs` holds it to
 that, because the same key lets its holder trade and write files. Where `mcp_trade_allowed` is true,
 Settings says how to turn it off (Options ▸ AI Assistant ▸ Trading: Disabled).

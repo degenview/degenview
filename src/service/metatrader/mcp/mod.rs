@@ -56,6 +56,9 @@ pub trait Call: Send {
     fn call(&mut self, tool: &str, arguments: Value) -> Result<String, Fault>;
 }
 
+/// The bars of a range and the oldest time there is history from.
+type Range = (Vec<RawBar>, Option<i64>);
+
 pub struct Mcp {
     wire: Box<dyn Call>,
     named: HashMap<&'static str, String>,
@@ -219,7 +222,7 @@ impl Mcp {
         period: &str,
         from: i64,
         to: i64,
-    ) -> Result<Option<(Vec<RawBar>, Option<i64>)>, Fault> {
+    ) -> Result<Option<Range>, Fault> {
         let text = self.ask(
             Tool::History,
             json!({

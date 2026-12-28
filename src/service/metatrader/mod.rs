@@ -40,6 +40,7 @@ pub enum Fault {
     KeyRefused,
     NotRunning,
     /// Running, but still loading.
+    #[cfg_attr(not(windows), allow(dead_code))]
     NotReady,
     /// Running, but not signed in to its broker or cut off from it: it answers from what it holds,
     /// which does not move.
@@ -47,6 +48,7 @@ pub enum Fault {
     /// No answer in time: it is downloading history, and answers nothing else until it is done.
     Busy,
     /// Several are running and none is chosen: their paths.
+    #[cfg_attr(not(windows), allow(dead_code))]
     Several(Vec<String>),
     /// The pipe broke or the terminal refused, in words of its own.
     Failed(String),

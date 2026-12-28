@@ -1683,7 +1683,7 @@ fn the_metatrader_terminal_is_only_read() {
     const ONLY: &str = "service/metatrader/terminal.rs";
     const NEVER: &[&str] = &["order_send", "order_check", ".login(", "launch("];
     // Its MCP server also trades and writes files: none of those tools is named.
-    const SERVER: &str = "service/metatrader/mcp.rs";
+    const SERVER: &str = "service/metatrader/mcp/mod.rs";
     const NOT_ASKED: &[&str] = &[
         "trade_send",
         "trade_check",
