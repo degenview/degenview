@@ -852,6 +852,25 @@ fn a_page_asked_on_another_feed_is_not_put_before_the_candles() {
     assert_eq!(hours(&hub), [10, 11]);
 }
 
+/// A market that still wants older history is refreshed all the same, not asked for pages that
+/// its feed rules out.
+#[test]
+fn an_overlay_still_paging_is_refreshed_after_the_feed_moved() {
+    let (mut hub, fake, now) = paging_hub();
+    for series in hub.series.values_mut() {
+        series.older_feed = u64::MAX;
+        series.candles_feed = Some(u64::MAX);
+    }
+    fake.run_jobs();
+    hub.poll(&egui::Context::default(), now);
+    let later = now + refresh_after(DataSource::Binance, "ETHUSDT", 1, false, None);
+    fake.answer("ETHUSDT", Ok(vec![candle(11 * HOUR, 3.0)]));
+    hub.poll(&egui::Context::default(), later);
+    fake.run_jobs();
+    hub.poll(&egui::Context::default(), later);
+    assert_eq!(hours(&hub), [11]);
+}
+
 #[test]
 fn an_overlay_of_another_feed_keeps_nothing_of_the_one_held() {
     let (mut hub, fake, now) = paging_hub();

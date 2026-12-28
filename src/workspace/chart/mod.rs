@@ -770,6 +770,12 @@ impl Chart {
 
     /// Forgets what was learnt of the history behind the candles: they are another market's or
     /// timeframe's now.
+    /// The candles held are of a feed no longer served: only a refresh may touch them.
+    fn of_another_feed(&self) -> bool {
+        self.candles_feed
+            .is_some_and(|held| held != self.source.feed_revision(&self.symbol))
+    }
+
     pub(super) fn reset_history(&mut self) {
         self.older = OlderHistory::default();
         self.older_inbox = None;
@@ -837,10 +843,10 @@ impl Chart {
         };
         // Candles of a feed that is no longer the one served wait for the refresh that replaces
         // them.
-        let feed = self.source.feed_revision(&self.symbol);
-        if self.candles_feed.is_some_and(|held| held != feed) {
+        if self.of_another_feed() {
             return;
         }
+        let feed = self.source.feed_revision(&self.symbol);
         // Near the oldest candle, ahead of the user once, while the scripts on the chart have
         // fewer candles than they are meant to run over, or for a replay that starts further back.
         let short_for_replay = self.replay_wants_older(timeframe, replay_cut);
@@ -965,7 +971,7 @@ impl Chart {
                     fresh,
                     rewritten || another_feed,
                 );
-                if refreshed.restarted || another_feed {
+                if refreshed.restarted || rewritten || another_feed {
                     self.reset_history();
                 } else if rewritten {
                     self.older.rewritten();
@@ -1311,6 +1317,15 @@ mod tests {
         assert_eq!(chart.candles.len(), 2, "one feed's refresh keeps the older");
         chart.candles_feed = Some(u64::MAX);
         refresh(&mut chart, vec![candle(20, 2.0)]);
+        assert_eq!(chart.candles.len(), 1);
+    }
+
+    #[test]
+    fn a_page_out_when_the_series_is_rewritten_is_not_put_before_it() {
+        let mut chart = chart_awaiting_older(&[20], Ok(vec![candle(10, 1.0)]));
+        chart.data_version.restated += 1;
+        refresh(&mut chart, vec![candle(20, 2.0)]);
+        chart.receive_older(Timeframe::HOUR_1);
         assert_eq!(chart.candles.len(), 1);
     }
 
