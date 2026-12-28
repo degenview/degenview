@@ -94,7 +94,17 @@ pub fn name(country: &Country) -> &str {
 
 #[cfg(test)]
 mod tests {
-    use super::sort_key;
+    use super::{name_of, sort_key};
+
+    #[test]
+    fn every_stock_market_country_has_a_name() {
+        for code in degenview_market_core::market::country::stock_countries() {
+            assert!(name_of(code).is_some(), "{code}");
+        }
+        assert_eq!(name_of("eg"), Some("Egypt"));
+        assert_eq!(name_of("co"), Some("Colombia"));
+        assert_eq!(name_of("zz"), None);
+    }
 
     #[test]
     fn accented_names_are_listed_with_their_plain_letters() {
