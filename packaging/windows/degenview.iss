@@ -57,6 +57,11 @@ RestartApplications=no
 OutputDir=..\..\dist
 OutputBaseFilename=DegenView-{#Tag}-windows-{#Arch}-setup
 ShowLanguageDialog=auto
+; Set by tools/windows-installer.sh, which names the `sign` tool. The uninstaller is signed too.
+#ifdef Sign
+SignTool=sign
+SignedUninstaller=yes
+#endif
 
 [Languages]
 ; English first: it is the fallback. With ShowLanguageDialog=auto the wizard asks for a language

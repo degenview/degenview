@@ -571,7 +571,12 @@ workers that fetch candles.
   which only the drawing, the price scale, `future_bars` and `BarMap` read. `show_last` is applied before `offset` (it counts the bars
   the script ran on, measured on TradingView). `fill()` colours move by
   the smaller of its two plots' offsets; a future `abovebar`/`belowbar` marker hangs off the last
-  candle (both measured on TradingView). `plotcandle`/`plotbar` are not shifted.
+  candle (both measured on TradingView). `plotcandle`/`plotbar` take no `offset`.
+- A named argument a built-in does not have is a compile error (`PINE3077`), as on TradingView.
+  `signatures::accepted` is what is allowed: `signatures.rs` and the family lists (`ta`, arrays,
+  matrices, maps, drawings), plus `OTHER_FORMS`. `lists_match_tradingview` holds them equal to
+  `compiler/tradingview_parameters.txt`, taken from TradingView's v6 reference; a new built-in needs
+  its line there.
 - `show_last` on `plot()` and `fill()` hides bars without removing values (`PlotOutput::draws`,
   `FillOutput::draws`, positions counting `values` and then `ahead`); the renderer, legend and data window ask them. Measured on TradingView:
   - a plot counts the bars the values were computed on, then `offset` moves them;
@@ -881,10 +886,15 @@ workers that fetch candles.
   fits none. The run chooses among those only (`call_overload`), never again by name. Keep it that
   way: whatever reads a call by spelling may then trust a bare builtin name, and code that looks up
   the script's functions by a call's name goes through `builtin_overloads::split`.
-  Known gaps: which `nz` runs for `nz(source = 3)` beside a user `nz(x)` is unconfirmed, the
-  builtin here (#1091); a `na` of a type the checker cannot tell goes to the script's function
-  (#1092). `time`, `time_close`
-  and `max_bars_back` are not in the list, so a script's function of one takes every call of it,
+  The builtin's parameter names count for the script's function by their place in the builtin
+  (`nz(source = 3)` runs a user `nz(x)` with 3; measured 2026-12-25), and `mark` writes such a call
+  without them, in the builtin's order. The builtins that draw, alert, declare the script or make
+  an input keep such a call, as does `timestamp` (`plot`, `fill`, `alert`, `input` and the rest of
+  `KEEP_NAMED_CALLS`; measured 2026-12-27). TradingView does give a two-parameter user `alert`
+  `alert(message = "x", freq = …)`; here the builtin has it. A call that skips a parameter stays the builtin's (unmeasured).
+  Known gaps: a `na` of a type the checker cannot tell goes to the script's function (#1092).
+  `time`, `time_close` and `max_bars_back` are not in the list, so a script's function of one
+  takes every call of it,
   where TradingView gives the builtin a call that does not fit. TradingView also warns about a
   declaration with the builtin's own signature (`method nz(float x)`); DegenView does not.
 - A type's keyword (`int`, `float`, `string`) names a variable, a loop counter or element, a tuple

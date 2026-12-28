@@ -7468,12 +7468,8 @@ msgid "Hide Others"
 msgstr "Andere ausblenden"
 
 #: src/ui/workspace/tool_sidebar.rs
-msgid "Hide Paper Trading"
-msgstr "Paper-Trading ausblenden"
-
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Hide Paper Trading panel"
-msgstr "Paper-Trading-Panel ausblenden"
+msgid "Hide trading panel"
+msgstr "Trading-Panel ausblenden"
 
 #: src/pine_studio/menu_bar/view.rs
 msgid "Hide Preview Chart"
@@ -11612,7 +11608,6 @@ msgstr "Bereichstrenner"
 msgid "Panning one chart moves the others to the same point in time."
 msgstr "Wird ein Chart verschoben, springen die anderen zum selben Zeitpunkt."
 
-#: src/ui/workspace/tool_sidebar.rs
 msgid "Paper Trading"
 msgstr "Paper-Trading"
 
@@ -14756,8 +14751,12 @@ msgid "Show Next Tab"
 msgstr "Nächsten Tab anzeigen"
 
 #: src/ui/workspace/tool_sidebar.rs
-msgid "Show Paper Trading panel"
-msgstr "Paper-Trading-Panel anzeigen"
+msgid "Show trading panel"
+msgstr "Trading-Panel anzeigen"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Trading panel"
+msgstr "Trading-Panel"
 
 #: src/pine_studio/menu_bar/view.rs
 msgid "Show Preview Chart"
@@ -26394,6 +26393,10 @@ msgstr "Antworten von"
 #: src/ui/doji/transcript.rs
 msgid "Draw the trades from my CSV file on this chart"
 msgstr "Zeichne die Trades aus meiner CSV-Datei in diesen Chart ein"
+
+#: src/ui/doji/transcript.rs
+msgid "Turn my trading strategy into a backtest"
+msgstr "Aus meiner Handelsstrategie einen Backtest machen"
 
 #: src/ui/settings/window.rs
 msgid "Choose the AI behind Doji, with your Claude subscription or your own key, and what it may do on its own."
