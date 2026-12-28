@@ -48,6 +48,21 @@ impl Inferred {
         }
     }
 
+    /// The same value, `series`.
+    fn series(self) -> Self {
+        let series = Some(Qualifier::Series);
+        match self {
+            Self::Known(kind, _) => Self::Known(kind, series),
+            Self::Typed { ty, kind, .. } => Self::Typed {
+                ty,
+                kind,
+                qualifier: series,
+            },
+            Self::Unknown(_) | Self::Na => Self::Unknown(series),
+            Self::Tuple(_) => self,
+        }
+    }
+
     pub fn qualifier(self) -> Option<Qualifier> {
         match self {
             Self::Known(_, qualifier) | Self::Typed { qualifier, .. } => qualifier,
@@ -106,8 +121,8 @@ struct Variable {
     depth: usize,
     /// Declared with `var` or `varip`.
     persistent: bool,
-    /// Declared with a qualifier, which an assignment does not change.
-    qualified: bool,
+    /// The qualifier it was declared with, which nothing assigned to it may pass.
+    declared: Option<Qualifier>,
 }
 
 pub struct TypeChecker {
@@ -153,6 +168,8 @@ pub struct TypeChecker {
     /// The qualifier of what the statement just checked gives as a value, which for an `if`,
     /// `switch` or loop takes in what decides which of its lines runs.
     value_qualifier: Option<Qualifier>,
+    /// Whether that value can only be `na`, which no condition makes more than `const`.
+    value_is_na: bool,
     /// The parameters without a type of the function being checked.
     untyped_parameters: HashSet<String>,
     /// The names of the parameters of the function being checked, in order.
@@ -229,6 +246,7 @@ impl TypeChecker {
             returns_blank: vec![Blank::Na; callables_len],
             gives: Blank::Na,
             value_qualifier: None,
+            value_is_na: false,
             untyped_parameters: HashSet::new(),
             parameter_names: Vec::new(),
             bool_arguments: HashMap::new(),
@@ -292,10 +310,12 @@ impl TypeChecker {
     fn check_statements(&mut self, statements: &[Statement], scope: &mut Scope) {
         self.gives = Blank::Na;
         self.value_qualifier = Some(Qualifier::Constant);
+        self.value_is_na = true;
         for statement in statements {
             self.last = Inferred::Unknown(None);
             let mut gives = Blank::Na;
             let mut qualifier = None;
+            let mut is_na = false;
             match statement {
                 Statement::Declaration {
                     name,
@@ -330,6 +350,10 @@ impl TypeChecker {
                     let value = self.infer_result(expression, scope);
                     self.last = value;
                     qualifier = self.qualifier_of(expression, value);
+                    is_na = match expression {
+                        Expression::Statement(..) => self.value_is_na,
+                        _ => value == Inferred::Na,
+                    };
                     gives = match expression {
                         Expression::Identifier(name, _) => self.last_line(value, Some(name), true),
                         _ => self.value_blank(expression, value),
@@ -348,9 +372,12 @@ impl TypeChecker {
                     self.block(when_true, scope);
                     let taken = std::mem::take(&mut self.gives);
                     let first = self.value_qualifier;
+                    let first_is_na = self.value_is_na;
                     self.block(when_false, scope);
                     self.conditions.pop();
                     qualifier = join_qualifiers(test, join_qualifiers(first, self.value_qualifier));
+                    is_na = first_is_na && self.value_is_na;
+                    qualifier = led_by(test, qualifier);
                     let both = taken.join(std::mem::take(&mut self.gives));
                     gives = self.record_blank(statement, both);
                 }
@@ -387,6 +414,7 @@ impl TypeChecker {
                     self.check_statements(body, &mut inner);
                     self.conditions.pop();
                     let body_gives = std::mem::take(&mut self.gives);
+                    is_na = self.value_is_na;
                     gives = self.record_blank(statement, body_gives);
                 }
                 Statement::ForIn {
@@ -441,6 +469,7 @@ impl TypeChecker {
                     self.check_statements(body, &mut inner);
                     self.conditions.pop();
                     let body_gives = std::mem::take(&mut self.gives);
+                    is_na = self.value_is_na;
                     gives = self.record_blank(statement, body_gives);
                 }
                 Statement::WhileLoop {
@@ -458,6 +487,7 @@ impl TypeChecker {
                         join_qualifiers(test, self.value_qualifier),
                     );
                     let body_gives = std::mem::take(&mut self.gives);
+                    is_na = self.value_is_na;
                     gives = self.record_blank(statement, body_gives);
                 }
                 Statement::Once {
@@ -482,6 +512,9 @@ impl TypeChecker {
                     }
                     let mut taken = Blank::Na;
                     let mut arms_give = Some(Qualifier::Constant);
+                    let mut arms_are_na = true;
+                    // The subject and the first condition.
+                    let mut first = None;
                     for arm in arms {
                         if let Some(condition) = &arm.condition {
                             let value = self.infer(condition, scope);
@@ -490,13 +523,16 @@ impl TypeChecker {
                             }
                             decides = join_qualifiers(decides, self.qualifier_of(condition, value));
                         }
+                        first.get_or_insert(decides);
                         self.conditions.push(decides);
                         self.block(&arm.body, scope);
                         self.conditions.pop();
                         taken = taken.join(std::mem::take(&mut self.gives));
                         arms_give = join_qualifiers(arms_give, self.value_qualifier);
+                        arms_are_na &= self.value_is_na;
                     }
-                    qualifier = join_qualifiers(decides, arms_give);
+                    qualifier = led_by(first.flatten(), join_qualifiers(decides, arms_give));
+                    is_na = arms_are_na;
                     gives = self.record_blank(statement, taken);
                 }
                 Statement::TupleDeclaration {
@@ -605,7 +641,12 @@ impl TypeChecker {
                 self.last = Inferred::Unknown(None);
             }
             self.gives = gives;
-            self.value_qualifier = qualifier;
+            self.value_is_na = is_na;
+            self.value_qualifier = if is_na {
+                Some(Qualifier::Constant)
+            } else {
+                qualifier
+            };
         }
     }
 
@@ -679,7 +720,7 @@ impl TypeChecker {
             value,
             depth: self.conditions.len(),
             persistent: false,
-            qualified: false,
+            declared: None,
         });
     }
 
@@ -707,10 +748,31 @@ impl TypeChecker {
         matches!(
             expression,
             Expression::Call { name, .. }
-                if builtin_call_varies(name) && self.callables.declared(name).is_empty()
+                if name != "request.security"
+                    && builtin_call_varies(name)
+                    && self.callables.declared(name).is_empty()
         ) || children(expression)
             .into_iter()
             .any(|child| self.calls_a_varying_builtin(child))
+    }
+
+    /// Reading history makes a variable itself `series` from there on (TradingView), also a
+    /// `const` or `simple` one, without a complaint: through operators, not through calls.
+    fn raise_read_history(&mut self, read: &Expression, scope: &Scope) {
+        match read {
+            Expression::Identifier(name, _) => {
+                if let Some(&at) = scope.get(name) {
+                    let held = &mut self.variables[at].value;
+                    *held = held.series();
+                }
+            }
+            Expression::Unary { .. } | Expression::Binary { .. } | Expression::Ternary { .. } => {
+                for part in children(read) {
+                    self.raise_read_history(part, scope);
+                }
+            }
+            _ => {}
+        }
     }
 
     fn block(&mut self, statements: &[Statement], scope: &Scope) {
@@ -727,7 +789,27 @@ impl TypeChecker {
         scope: &mut Scope,
     ) {
         let value = self.infer(expression, scope);
-        let given = self.qualifier_of(expression, value);
+        let mut given = self.qualifier_of(expression, value);
+        // A scalar type written over nothing but `na` makes it `simple` (TradingView).
+        let written_na = match expression {
+            Expression::Literal(Literal::Na, _) => true,
+            Expression::Statement(..) => self.value_is_na,
+            _ => false,
+        };
+        if written_na
+            && matches!(
+                annotation.kind,
+                Some(
+                    ValueType::Int
+                        | ValueType::Float
+                        | ValueType::Bool
+                        | ValueType::String
+                        | ValueType::Color
+                )
+            )
+        {
+            given = Some(Qualifier::Simple);
+        }
         if let Some(wanted) = annotation.qualifier {
             self.check_qualifier(name, wanted, given, expression.range());
         }
@@ -785,10 +867,8 @@ impl TypeChecker {
             let qualifier = annotation.qualifier.or(given);
             self.bind(scope, name, Inferred::Unknown(qualifier));
         }
-        if annotation.qualifier.is_some()
-            && let Some(&at) = scope.get(name)
-        {
-            self.variables[at].qualified = true;
+        if let Some(&at) = scope.get(name) {
+            self.variables[at].declared = annotation.qualifier;
         }
     }
 
@@ -898,11 +978,8 @@ impl TypeChecker {
             .iter()
             .copied()
             .fold(value_qualifier, join_qualifiers);
-        if variable.qualified {
-            // It keeps the qualifier it was declared with, which nothing higher may reach.
-            if let Some(wanted) = held {
-                self.check_qualifier(name, wanted, raised, expression.range());
-            }
+        if let Some(wanted) = variable.declared {
+            self.check_qualifier(name, wanted, raised, expression.range());
             return;
         }
         let mut qualifier = join_qualifiers(held, raised);
@@ -1065,10 +1142,11 @@ impl TypeChecker {
                 {
                     self.user_type_histories.insert(name.start.offset);
                 }
+                self.raise_read_history(base, scope);
                 if let Inferred::Known(kind, _) = value {
                     return Inferred::Known(kind, Some(Qualifier::Series));
                 }
-                Inferred::Unknown(None)
+                Inferred::Unknown(Some(Qualifier::Series))
             }
             Expression::Tuple(items, range) => {
                 let values: Vec<Inferred> =
@@ -1338,6 +1416,13 @@ impl TypeChecker {
             }
             if blank == Blank::False {
                 return Inferred::Known(ValueType::Bool, Some(Qualifier::Series));
+            }
+            // A `const` expression comes back `const`, anything else `series` (TradingView).
+            if name == "request.security" && !matches!(value, Inferred::Tuple(_)) {
+                return Inferred::Unknown(value.qualifier().map(|qualifier| match qualifier {
+                    Qualifier::Constant => qualifier,
+                    _ => Qualifier::Series,
+                }));
             }
         }
         if name == "alert" || name == "alertcondition" {
@@ -2281,6 +2366,16 @@ fn join_qualifiers(a: Option<Qualifier>, b: Option<Qualifier>) -> Option<Qualifi
         Some(Qualifier::Series)
     } else {
         max_qualifier(a, b)
+    }
+}
+
+/// The qualifier of an `if` or `switch` used as a value, whose lines and conditions come to `all`.
+/// One that an input leads stays `input` with `simple` lines or later conditions, unlike an
+/// assignment under it (TradingView).
+fn led_by(first: Option<Qualifier>, all: Option<Qualifier>) -> Option<Qualifier> {
+    match all {
+        Some(Qualifier::Simple) if first == Some(Qualifier::Input) => first,
+        _ => all,
     }
 }
 

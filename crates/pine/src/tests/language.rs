@@ -2504,6 +2504,56 @@ fn a_value_of_an_unknown_type_keeps_its_qualifier() {
     }
 }
 
+/// What random scripts turned up (TradingView's compiler, measured 2026-12-28).
+#[test]
+fn history_na_and_inputs_shape_a_qualifier() {
+    let mintick = "int(syminfo.mintick)";
+    for (body, expected) in [
+        // Reading a variable's history makes the variable `series` from there on.
+        ("x = 1\ny = x[1]".to_owned(), "series"),
+        ("x = 1\ny = x[0]".to_owned(), "series"),
+        ("x = 1\nif false\n    y = x[1]".to_owned(), "series"),
+        ("x = 1\n<read>\ny = x[1]".to_owned(), "const"),
+        ("x = 1\ny = (x + 1)[1]".to_owned(), "series"),
+        // Lines that only give `na` bring nothing, whatever decides them.
+        ("x = 1\nx := if close > open\n    na".to_owned(), "const"),
+        (
+            "x = 1\nx := while barstate.islast\n    na".to_owned(),
+            "const",
+        ),
+        // A scalar type over `na` alone is `simple`.
+        ("int x = na".to_owned(), "simple"),
+        ("int x = if true\n    na".to_owned(), "simple"),
+        (
+            "x = request.security(syminfo.tickerid, \"D\", 1)".to_owned(),
+            "const",
+        ),
+        (
+            "x = request.security(syminfo.tickerid, \"D\", input.int(1))".to_owned(),
+            "series",
+        ),
+        // An `if` or `switch` value that an input leads stays `input`.
+        (format!("x = if input.bool(true)\n    {mintick}"), "simple"),
+    ] {
+        // `input` reads as `simple` here: it cannot be written on a declaration.
+        assert_eq!(qualifier_of_x(&body), expected, "{body}");
+    }
+}
+
+#[test]
+fn an_input_led_value_is_taken_where_an_input_is() {
+    let value = "int(syminfo.mintick) > 0 ? plot.linestyle_solid : plot.linestyle_dashed";
+    for (head, refused) in [("input.bool(true)", false), ("syminfo.mintick > 0", true)] {
+        let source = format!("x = if {head}\n    s = {value}\n    s\nplot(close, linestyle = x)");
+        let codes = diagnostic_codes(&source);
+        assert_eq!(
+            codes.contains(&"PINE3067".to_owned()),
+            refused,
+            "{source}: {codes:?}"
+        );
+    }
+}
+
 #[test]
 fn an_assignment_cannot_pass_a_declared_qualifier() {
     for body in [

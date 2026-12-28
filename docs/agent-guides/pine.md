@@ -138,6 +138,11 @@ workers that fetch candles.
   is given (`ta.*`, `time()`, `math.random()`) makes the assigned value `series`. A variable
   declared `const` or `simple` cannot be raised past it (`PINE3031`), and a typed parameter without
   a qualifier is `series`.
+  Reading a variable's history (`x[1]`, also `x[0]`) makes the variable itself `series` from there
+  on. Lines that only give `na` bring no qualifier; a scalar type written over `na` alone is
+  `simple`. An `if` or `switch` value whose first condition is an input stays `input` even with
+  `simple` lines, while an assignment under that condition becomes `simple`.
+  `request.security` of a `const` expression is `const`, else `series`.
   A qualifier the checker does not know (an untyped parameter's, some call results) stays unknown
   unless something `series` joins it, and nothing refuses an unknown one: functions are not checked
   once per call as TradingView does, so `x = a`, `x := 2` passes, and so does a `series` argument.
