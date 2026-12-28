@@ -13,7 +13,7 @@ use crate::ports::http::{Error as HttpError, Request};
 use degenview_market_core::calendar::{civil_from_days, days_from_civil};
 use degenview_market_core::{DataSource, Kline, Listing, Timeframe};
 use sha2::{Digest, Sha256};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io::{Cursor, Read};
 
 const FILES_URL: &str = "https://data.binance.vision/data/futures/um/daily/metrics";
@@ -65,6 +65,8 @@ pub(super) fn samples(
         .map(|back| last - back * DAY_MS)
         .collect();
     let mut missing = 0;
+    // The hours this answer read itself, for an archive that cannot keep them (a full disk).
+    let mut fetched_hours = Vec::new();
     let inherit = &venue.http.inherit();
     'days: for batch in newest_first.chunks(PARALLEL) {
         let fetched: Vec<_> = std::thread::scope(|scope| {
@@ -99,14 +101,12 @@ pub(super) fn samples(
                     continue;
                 }
             };
-            let published = !samples.is_empty();
-            if (published || now_ms - day > PUBLISHED_WITHIN_MS)
-                && store(venue, &rows, &days, day, &samples).is_ok()
-            {
-                read.insert(day, samples.len() as f64);
-            } else if !published {
-                read.insert(day, 0.0);
+            // What cannot be kept is read again the next time.
+            if !samples.is_empty() || now_ms - day > PUBLISHED_WITHIN_MS {
+                let _ = store(venue, &rows, &days, day, &samples);
             }
+            read.insert(day, samples.len() as f64);
+            fetched_hours.extend(hours(&samples));
         }
         if let Some(failure) = failure {
             return Err(failure);
@@ -122,13 +122,19 @@ pub(super) fn samples(
             }
         }
     }
-    Ok(venue
+    let kept = venue
         .archive
         .candles(&rows, from_ms, to_ms + 1, usize::MAX)
-        .unwrap_or_default()
-        .iter()
-        .flat_map(readings)
-        .collect())
+        .unwrap_or_default();
+    let fetched_hours = fetched_hours
+        .into_iter()
+        .filter(|hour| (from_ms..=to_ms).contains(&hour.open_time));
+    let by_time: BTreeMap<i64, Kline> = kept
+        .into_iter()
+        .chain(fetched_hours)
+        .map(|hour| (hour.open_time, hour))
+        .collect();
+    Ok(by_time.values().flat_map(readings).collect())
 }
 
 /// Each hour of `samples` (ascending) as a candle that opens at its first reading.

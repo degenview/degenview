@@ -641,3 +641,60 @@ fn hours_kept_from_files_draw_what_their_five_minute_rows_would() {
         assert_eq!(got.len(), want.len(), "{length:?}");
     }
 }
+
+/// An archive on a full disk: it reads what it has and takes nothing more.
+struct Full(std::sync::Arc<dyn CandleArchive>);
+
+impl CandleArchive for Full {
+    fn candles(
+        &self,
+        series: &Series,
+        start_ms: i64,
+        end_ms: i64,
+        max: usize,
+    ) -> Result<Vec<Kline>, crate::ports::archive::Error> {
+        self.0.candles(series, start_ms, end_ms, max)
+    }
+    fn store(
+        &self,
+        _: &Series,
+        _: &[Kline],
+        _: Option<crate::ports::archive::Coverage>,
+    ) -> Result<(), crate::ports::archive::Error> {
+        Err(crate::ports::archive::Error("disk full".to_owned()))
+    }
+    fn merge(
+        &self,
+        _: &Series,
+        _: i64,
+        _: &mut crate::ports::archive::Merge<'_>,
+    ) -> Result<(), crate::ports::archive::Error> {
+        Err(crate::ports::archive::Error("disk full".to_owned()))
+    }
+    fn coverage(
+        &self,
+        series: &Series,
+    ) -> Result<Option<crate::ports::archive::Coverage>, crate::ports::archive::Error> {
+        self.0.coverage(series)
+    }
+}
+
+#[test]
+fn older_candles_draw_in_full_where_nothing_can_be_kept() {
+    let rig = Rig::new();
+    day_files(&rig, old_day(), 40);
+    let mut context = rig.context();
+    context.archive = std::sync::Arc::new(Full(context.archive.clone()));
+    let symbol = VenueSymbol::new(DataSource::Binance, "BTCUSDT.P_OI");
+    let request = CandleRequest::between(
+        &symbol,
+        Timeframe::DAY_1,
+        0,
+        old_day() + 10 * 24 * HOUR,
+        100,
+    );
+    let candles = crate::binance::Binance::new(&context)
+        .fetch_candles(&request)
+        .expect("candles");
+    assert_eq!(candles.len(), 10);
+}
