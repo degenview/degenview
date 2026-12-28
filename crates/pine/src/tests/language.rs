@@ -2319,6 +2319,188 @@ fn a_reassignment_raises_a_qualifier_only_as_far_as_what_it_brings() {
     }
 }
 
+/// An `if`, `switch` or loop used as a value, the other operators, builtins and functions
+/// (TradingView's compiler, measured 2026-12-28).
+#[test]
+fn an_assigned_value_brings_its_own_qualifier() {
+    for (body, expected) in [
+        ("x = 1\nx := if true\n    2", "const"),
+        ("x = 1\nx := if true\n    2\nelse\n    3", "const"),
+        (
+            "x = 1\nx := if input.bool(true)\n    2\nelse\n    3",
+            "simple",
+        ),
+        (
+            "x = 1\nx := if syminfo.mintick > 0\n    2\nelse\n    3",
+            "simple",
+        ),
+        ("x = 1\nx := if close > open\n    2\nelse\n    3", "series"),
+        ("x = 1\nx := if true\n    bar_index", "series"),
+        ("x = 1\nx := if true\n    input.int(5)", "simple"),
+        ("x = 1\nx := if false\n    bar_index\nelse\n    2", "series"),
+        (
+            "x = 1\nx := if false\n    2\nelse if true\n    3\nelse\n    4",
+            "const",
+        ),
+        (
+            "x = 1\nx := if false\n    2\nelse if close > open\n    3\nelse\n    4",
+            "series",
+        ),
+        ("x = 1\nx := if true\n    z = 2\n    z + 1", "const"),
+        ("x = 1\nx := if true\n    z = 2\n    z := 3\n    z", "const"),
+        ("x = 1\nx := if true\n    if true\n        2", "const"),
+        (
+            "x = 1\nx := if true\n    if close > open\n        2",
+            "series",
+        ),
+        ("int x = if true\n    2", "const"),
+        ("int x = if close > open\n    2", "series"),
+        ("int x = if input.bool(true)\n    2", "simple"),
+        ("int x = if syminfo.mintick > 0\n    2", "simple"),
+        ("int x = switch\n    true => 2\n    => 3", "const"),
+        ("x = 1\nx := switch\n    true => 2\n    => 3", "const"),
+        ("x = 1\nx := switch\n    true => 2", "const"),
+        (
+            "x = 1\nx := switch \"a\"\n    \"a\" => 2\n    => 3",
+            "const",
+        ),
+        (
+            "x = 1\nx := switch input.string(\"a\")\n    \"a\" => 2\n    => 3",
+            "simple",
+        ),
+        (
+            "x = 1\nx := switch syminfo.tickerid\n    \"a\" => 2\n    => 3",
+            "simple",
+        ),
+        (
+            "x = 1\nx := switch\n    true => bar_index\n    => 3",
+            "series",
+        ),
+        (
+            "x = 1\nx := switch\n    true => 2\n    close > open => 3\n    => 4",
+            "series",
+        ),
+        ("x = 1\nx := for i = 0 to 2\n    3", "series"),
+        ("int x = for i = 0 to 2\n    3", "series"),
+        (
+            "x = 1\nn = 0\nx := while n < 3\n    n += 1\n    3",
+            "simple",
+        ),
+        ("n = 0\nint x = while n < 3\n    n += 1\n    3", "simple"),
+        (
+            "n = 0\nint x = while n < bar_index % 3\n    n += 1\n    3",
+            "series",
+        ),
+        ("var int x = if true\n    2", "const"),
+        ("var x = 1\nx := if true\n    2", "simple"),
+        ("x = 1\nx -= 2", "const"),
+        ("x = 1\nx *= 2", "const"),
+        ("x = 1\nx %= 2", "const"),
+        ("x = 1\nx -= bar_index", "series"),
+        ("x = 1\nx *= input.int(2)", "simple"),
+        ("var x = 1\nx *= 2", "simple"),
+        (
+            "x = 1\nfor i = 0 to 1\n    for j = 0 to 1\n        x := 2",
+            "series",
+        ),
+        (
+            "x = 1\nif input.bool(true)\n    if syminfo.mintick > 0\n        x := 2",
+            "simple",
+        ),
+        (
+            "x = 1\nif input.bool(true)\n    while true\n        x := 2\n        break",
+            "simple",
+        ),
+        (
+            "x = 1\nfor i = 0 to 1\n    if true\n        x := 2",
+            "series",
+        ),
+        (
+            "x = 1\nif close > open\n    switch\n        true => x := 2",
+            "series",
+        ),
+        (
+            "x = 1\nif input.bool(true)\n    x := 2\nif true\n    x := 3",
+            "simple",
+        ),
+        ("x = 1\nif true and input.bool(true)\n    x := 2", "simple"),
+        ("x = 1\nif not barstate.islast\n    x := 2", "series"),
+        (
+            "x = 1\na = array.from(1, 2)\nfor [i, v] in a\n    x := 2",
+            "series",
+        ),
+        (
+            "type T\n    int v = 1\nt = T.new()\nx = 1\nx := t.v",
+            "series",
+        ),
+        ("f() => 2\nx = 1\nx := f()", "const"),
+        ("x = 1\nx := math.max(2, 3)", "const"),
+        ("x = 1\nx := input.bool(true) ? 2 : 3", "simple"),
+        ("x = 1\nx := na", "const"),
+        ("x = 1\ny = 2\nx := y[1]", "series"),
+        ("x = 1\nx := int(math.random())", "series"),
+        ("x = 1\nx := time(\"D\")", "series"),
+        ("x = 1\nx := ta.barssince(true)", "series"),
+        ("x = 1\nx := str.length(\"ab\")", "const"),
+        ("x = 1\nx := int(2.5)", "const"),
+        ("x = 1\nx := math.round(2.5)", "const"),
+        (
+            "f(a) =>\n    x = a\n    x := 2\n    <read>\n    x\nplot(f(10))",
+            "const",
+        ),
+        (
+            "f(a) =>\n    x = a\n    x := 2\n    <read>\n    x\nplot(f(bar_index))",
+            "const",
+        ),
+        (
+            "f(a) =>\n    x = 1\n    x := a\n    <read>\n    x\nplot(f(10))",
+            "const",
+        ),
+        (
+            "f(a) =>\n    x = 1\n    if a > 0\n        x := 2\n    <read>\n    x\nplot(f(10))",
+            "const",
+        ),
+        (
+            "g = 1\ng := 2\nf() =>\n    x = g\n    <read>\n    x\nplot(f())",
+            "const",
+        ),
+        (
+            "f(int a) =>\n    x = a\n    x := 2\n    <read>\n    x\nplot(f(10))",
+            "series",
+        ),
+        (
+            "f() =>\n    x = 1\n    if close > open\n        x := 2\n    <read>\n    x\nplot(f())",
+            "series",
+        ),
+        (
+            "f() =>\n    x = 1\n    for i = 0 to 2\n        x += 1\n    <read>\n    x\nplot(f())",
+            "series",
+        ),
+    ] {
+        assert_eq!(qualifier_of_x(body), expected, "{body}");
+    }
+}
+
+#[test]
+fn an_assignment_cannot_pass_a_declared_qualifier() {
+    for body in [
+        "simple int x = 1\nx := bar_index",
+        "simple int x = 1\nif close > open\n    x := 2",
+        "simple int x = if close > open\n    2",
+        "f(int a) =>\n    simple int y = a\n    y\nplot(f(1))",
+    ] {
+        assert_eq!(error_messages(body, "PINE3031").len(), 1, "{body}");
+    }
+    for body in [
+        "simple int x = 1\nx := 2",
+        "simple int x = 1\nif syminfo.mintick > 0\n    x := 2",
+        "series int x = 1\nx := bar_index",
+        "f(simple int a) =>\n    simple int y = a\n    y\nplot(f(1))",
+    ] {
+        assert!(error_messages(body, "PINE3031").is_empty(), "{body}");
+    }
+}
+
 #[test]
 fn plot_linestyle_takes_a_reassigned_variable_that_stays_fixed() {
     let head = "x = plot.linestyle_solid\n";

@@ -132,10 +132,15 @@ workers that fetch candles.
   the variable's own block (`if` and `else if`, a `switch`'s subject and the arms up to this one,
   `while`, `once`; a `for` body counts as `series` whatever its bounds; a `break` does not count).
   So `x = 1`, `x := 2` stays `const`, and a read above the assignment that raises it, in a loop too,
-  keeps the lower one. A `var` or `varip` that is assigned to is at least `simple`. A value whose
-  qualifier the checker does not know (an `if` or `switch` used as a value) counts as `series`, which
-  refuses `x := if true` that TradingView takes. An assignment that raises a variable declared with
-  `const` or `simple` is not reported (TradingView refuses it).
+  keeps the lower one. A `var` or `varip` that is assigned to is at least `simple`.
+  An `if`, `switch` or loop used as a value takes the highest of its branches' last values and what
+  decides them; a `for` is `series`, a `while` at least `simple`. A builtin that changes whatever it
+  is given (`ta.*`, `time()`, `math.random()`) makes the assigned value `series`. A variable
+  declared `const` or `simple` cannot be raised past it (`PINE3031`), and a typed parameter without
+  a qualifier is `series`.
+  A qualifier the checker does not know (an untyped parameter's, some call results) stays unknown
+  unless something `series` joins it, and nothing refuses an unknown one: functions are not checked
+  once per call as TradingView does, so `x = a`, `x := 2` passes, and so does a `series` argument.
 - `fill(plot1, plot2, ..., fillgaps = true)` draws over a bar where a plot is `na` as TradingView does:
   each plot is bridged on its own, straight between its nearest values, within a run of one fill colour;
   at a run's ends a plot with nothing to bridge to closes on the other one, and the edge of the view
