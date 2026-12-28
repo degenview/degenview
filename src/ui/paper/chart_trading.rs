@@ -117,6 +117,7 @@ pub struct Pill {
     pub tint: Color32,
     pub text: String,
     pub pnl: Option<(String, Color32)>,
+    /// What the close mark does; empty for a marker that has none.
     pub close_label: String,
 }
 
@@ -367,8 +368,12 @@ fn layout_pill(
         .as_ref()
         .map(|(text, color)| painter.layout_no_wrap(text.clone(), FontId::monospace(10.5), *color));
     let tag_width = tag.size().x + 12.0;
-    let body_width =
-        text.size().x + pnl.as_ref().map_or(0.0, |pnl| pnl.size().x + 6.0) + 6.0 + 10.0 + 14.0;
+    let closable = !pill.close_label.is_empty();
+    let body_width = text.size().x
+        + pnl.as_ref().map_or(0.0, |pnl| pnl.size().x + 6.0)
+        + 6.0
+        + 10.0
+        + if closable { 14.0 } else { 0.0 };
     let width = tag_width + body_width;
     let rect = Rect::from_min_size(
         Pos2::new(plot.right() - PILL_MARGIN - width, y - PILL_HEIGHT / 2.0),
@@ -444,6 +449,9 @@ fn paint_pill(painter: &egui::Painter, layout: PillLayout, pill: &Pill, hot: boo
             pnl,
             Color32::WHITE,
         );
+    }
+    if pill.close_label.is_empty() {
+        return;
     }
     let alpha = if hot { 1.0 } else { 0.55 };
     painter.text(

@@ -241,7 +241,8 @@ impl TrendLoader {
                     }
                     MarketHours::ExchangeDays
                     | MarketHours::SaudiDays
-                    | MarketHours::ColombianDays => trend::last_utc_day_line(&bars),
+                    | MarketHours::ColombianDays
+                    | MarketHours::IndianDays => trend::last_utc_day_line(&bars),
                     _ => trend::last_day_line(&bars),
                 };
                 Read {

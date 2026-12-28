@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 4,
+    "text": {
+      "en": "Session statistics on daily candles now give each day its own date on the Saudi, Vietnamese and Moscow exchanges, so the weekday filters pick the right days.",
+      "de": "Die Sitzungsstatistik auf Tageskerzen gibt jedem Tag an den Börsen in Saudi-Arabien, Vietnam und Moskau jetzt sein eigenes Datum, sodass die Wochentagsfilter die richtigen Tage wählen.",
+      "es": "Las estadísticas de sesión en velas diarias ahora dan a cada día su propia fecha en las bolsas saudí, vietnamita y de Moscú, por lo que los filtros por día de la semana eligen los días correctos.",
+      "hi": "दैनिक कैंडल पर सेशन आँकड़े अब सऊदी, वियतनाम और मॉस्को एक्सचेंज के हर दिन को उसकी सही तारीख देते हैं, इसलिए सप्ताह के दिन वाले फ़िल्टर सही दिन चुनते हैं।",
+      "pl": "Statystyki sesji na świecach dziennych podają teraz właściwą datę każdego dnia na giełdach saudyjskiej, wietnamskiej i moskiewskiej, więc filtry dni tygodnia wybierają właściwe dni.",
+      "ru": "Статистика сессий по дневным свечам теперь датирует каждый день на биржах Саудовской Аравии, Вьетнама и Москвы правильно, поэтому фильтры по дням недели выбирают нужные дни.",
+      "zh": "日线上的时段统计现在能为沙特、越南和莫斯科交易所的每个交易日标注正确日期，因此星期筛选会选中正确的日子。",
+      "zh-Hant": "日線上的時段統計現在能為沙烏地、越南和莫斯科交易所的每個交易日標示正確日期，因此星期篩選會選到正確的日子。"
+    }
+  }
+]

@@ -15,11 +15,13 @@ pub(super) struct Reads<'a> {
     /// definition of that name may be the one called.
     pub names: HashSet<&'a str>,
     pub targets: HashSet<usize>,
-    /// The names among `names` that are read through the history operator (`level[1]`).
+    /// The globals and locals that are read through the history operator (`level[1]`).
     pub history: HashSet<&'a str>,
     /// The locals it reads, the ones it declares itself included. A function's body is the one
     /// place a local is not a read of anything the slice has.
     pub locals: HashSet<LocalId>,
+    /// The parameters it reads, by position in the function it is written in.
+    pub parameters: HashSet<usize>,
 }
 
 impl<'a> Reads<'a> {
@@ -47,6 +49,7 @@ impl<'a> Reads<'a> {
         self.names.extend(other.names.iter().copied());
         self.targets.extend(other.targets.iter().copied());
         self.history.extend(other.history.iter().copied());
+        // Not `parameters`: another body's positions mean other names.
     }
 }
 
@@ -67,8 +70,8 @@ impl<'a> Collector<'_, 'a> {
         }
     }
 
-    /// A read of the head of a name: a global or builtin is a name the slice may need, a local is
-    /// noted, a parameter is the function's own.
+    /// A read of the head of a name: a global or builtin is a name the slice may need, a local or
+    /// a parameter is noted.
     fn variable(&mut self, binding: Option<Binding<'a>>) {
         match binding {
             Some(Binding::Global(name) | Binding::Free(name)) => {
@@ -77,7 +80,10 @@ impl<'a> Collector<'_, 'a> {
             Some(Binding::Local(id)) => {
                 self.reads.locals.insert(id);
             }
-            Some(Binding::Parameter { .. }) | None => {}
+            Some(Binding::Parameter { position, .. }) => {
+                self.reads.parameters.insert(position);
+            }
+            None => {}
         }
     }
 
@@ -114,9 +120,11 @@ impl<'a> Collector<'_, 'a> {
                 }
             },
             Expression::History { base, .. } => {
-                if let Some(root) = self.bindings.root(base).and_then(Binding::name) {
-                    self.reads.history.insert(root);
-                }
+                let root = match self.bindings.root(base) {
+                    Some(Binding::Local(id)) => Some(self.bindings.local(id).name),
+                    other => other.and_then(Binding::name),
+                };
+                self.reads.history.extend(root);
             }
             Expression::Statement(statement, _) => self.statement(statement),
             _ => {}

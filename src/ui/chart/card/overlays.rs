@@ -26,6 +26,7 @@ use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
 use crate::model::overlay::scale::{Mapping, legend_value, mappings};
 use crate::model::overlay::{ChartOverlay, OverlayId, OverlayList};
 use crate::ui::chart::canvas::CanvasStyle;
+use crate::ui::chart::price_text::{on_color, stack};
 use crate::ui::{
     chart::{price_text, series},
     theme,
@@ -179,18 +180,6 @@ impl OverlayFrame<'_> {
 
 fn color32(color: Rgba) -> Color32 {
     Color32::from_rgba_unmultiplied(color.r, color.g, color.b, color.a)
-}
-
-/// Black or white text, whichever reads on `fill`: dark on the greens and lighter colours white
-/// text washes out on, white on reds and darker fills.
-pub(super) fn on_color(fill: Color32) -> Color32 {
-    let luminance =
-        0.299 * f32::from(fill.r()) + 0.587 * f32::from(fill.g()) + 0.114 * f32::from(fill.b());
-    if luminance > 140.0 {
-        Color32::BLACK
-    } else {
-        Color32::WHITE
-    }
 }
 
 impl ChartCard {
@@ -678,28 +667,4 @@ impl Span {
             Pos2::new(plot.right(), self.bottom.max(self.top)),
         )
     }
-}
-
-/// Spreads tags that sit closer than a tag is tall, top to bottom, inside the plot: pushed down
-/// from the top, then back up from the bottom, so a pile at an edge keeps its spacing instead
-/// of collapsing onto one height.
-fn stack(mut tags: Vec<AxisTag>, half: f32, plot: Rect) -> Vec<AxisTag> {
-    let pitch = 2.0 * half + 1.0;
-    let (lowest, highest) = (plot.top() + half, plot.bottom() - half);
-    tags.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let mut floor = lowest;
-    for tag in &mut tags {
-        tag.0 = tag.0.max(floor);
-        floor = tag.0 + pitch;
-    }
-    let mut ceiling = highest;
-    for tag in tags.iter_mut().rev() {
-        tag.0 = tag.0.min(ceiling);
-        ceiling = tag.0 - pitch;
-    }
-    // More tags than the plot holds: they overlap, but stay in it.
-    for tag in &mut tags {
-        tag.0 = tag.0.clamp(lowest, highest.max(lowest));
-    }
-    tags
 }

@@ -23,10 +23,11 @@ use super::ports::credentials::Credentials;
 use super::ports::http::Retry;
 use super::venue::Venue;
 use super::venue::candles::Candles;
-use super::venue::info::{Caching, VenueInfo};
+use super::venue::info::{Caching, OlderPages, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::{NamedAssets, SymbolSearch};
 use crate::error::ProviderError;
+use crate::venue::price_steps::PriceSteps;
 use degenview_market_core::{DataSource, Listing};
 use std::sync::Arc;
 use std::time::Duration;
@@ -74,12 +75,17 @@ static INFO: VenueInfo = VenueInfo {
     // A refresh asks for the newest rows only: 240 market data requests a minute are shared by
     // everything the account does.
     caching: Caching::Always(Duration::ZERO),
+    older_pages: OlderPages::Reuse,
     pace: None,
 };
 
 impl Venue for Bitpanda {
     fn info(&self) -> &'static VenueInfo {
         &INFO
+    }
+
+    fn price_steps(&self) -> Option<&dyn PriceSteps> {
+        Some(self)
     }
 
     fn candles(&self) -> Candles<'_> {

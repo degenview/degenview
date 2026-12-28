@@ -37,7 +37,7 @@ impl QuoteStream for DxFeed {
         // nothing, which the change of the stamp replaces.
         let connection =
             self.link
-                .connection()
+                .connection_at_hand()
                 .unwrap_or_else(|_| crate::ports::dxlink::Connection {
                     url: String::new(),
                     host: String::new(),

@@ -46,7 +46,7 @@ impl Session {
         let by_name = !self.builtin_named.contains(name);
         // `area(rect)`: a method called as a function runs the overload that fits its first argument.
         if by_name
-            && self.methods.contains_key(name)
+            && self.methods_in_sight(name, context).next().is_some()
             && let Some(first) = arguments.first().filter(|argument| argument.name.is_none())
         {
             let receiver = self.eval(&first.value, context)?;
@@ -66,7 +66,7 @@ impl Session {
         // User function (own, or a library's via an import alias).
         if by_name
             && let Some(function) = self.scoped_function(name, range, context)?
-            && self.methods.get(name).is_none_or(|m| m.len() <= 1)
+            && self.methods_in_sight(name, context).nth(1).is_none()
         {
             return self.invoke(function, name, arguments, site, range, context);
         }
@@ -140,11 +140,20 @@ impl Session {
                     .and_then(|blanks| blanks.get(&site)),
             }
             .copied();
-            let value = self.security_call(arguments, site, range, context)?;
+            let outer = std::mem::replace(&mut self.request_scope, context.scope.clone());
+            let value = self.security_call(arguments, site, range, context);
+            self.request_scope = outer;
+            let value = value?;
+            self.run_on_chart(arguments, context)?;
             return Ok(value.or_blank(blank.unwrap_or_default()));
         }
         if name == "request.security_lower_tf" {
-            return self.security_lower_tf_call(arguments, site, range, context);
+            let outer = std::mem::replace(&mut self.request_scope, context.scope.clone());
+            let value = self.security_lower_tf_call(arguments, site, range, context);
+            self.request_scope = outer;
+            let value = value?;
+            self.run_on_chart(arguments, context)?;
+            return Ok(value);
         }
         if name == "request.footprint" {
             return self.footprint_request(arguments, range, context);
@@ -279,7 +288,7 @@ impl Session {
         // same calls on a missing id do in Pine; a `get_*` gives `na`.
         if value == RuntimeValue::Na
             && (member == "delete" || member.starts_with("set_") || member.starts_with("get_"))
-            && !self.methods.contains_key(member)
+            && self.methods_in_sight(member, context).next().is_none()
         {
             return Ok(Some(if member.starts_with("get_") {
                 RuntimeValue::Na
@@ -287,7 +296,9 @@ impl Session {
                 RuntimeValue::Void
             }));
         }
-        if matches!(value, RuntimeValue::Ref(..)) || self.methods.contains_key(member) {
+        if matches!(value, RuntimeValue::Ref(..))
+            || self.methods_in_sight(member, context).next().is_some()
+        {
             return self
                 .method_call_on_read(value, member, arguments, site, range, context)
                 .map(Some);
@@ -461,7 +472,7 @@ impl Session {
         range: SourceRange,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        if self.methods.contains_key(member)
+        if self.methods_in_sight(member, context).next().is_some()
             && let Some(result) =
                 self.call_user_method(member, value.clone(), arguments, site, range, context)?
         {
@@ -743,18 +754,12 @@ impl Session {
 
         let caller_prefix = context.site_prefix;
         let caller_scope = context.scope.clone();
-        let caller_locals = context.locals.clone();
         let caller_history_locals = context
             .history_locals
             .replace(function.history_locals.clone());
         context.site_prefix = prefix;
         context.depth += 1;
         context.scope = function.scope.clone();
-        context.locals = if function.scope.is_none() {
-            None
-        } else {
-            Some(function.locals.clone())
-        };
         if self.hooks.is_some() {
             self.hook_enter_function(
                 call_name,
@@ -764,14 +769,15 @@ impl Session {
                 &saved,
             );
         }
+        self.call_path.push((range.start.offset, range.end.offset));
         let result = self.run(&function.body, context);
+        self.call_path.pop();
         if self.hooks.is_some() {
             self.hook_leave_function();
         }
         context.site_prefix = caller_prefix;
         context.depth -= 1;
         context.scope = caller_scope;
-        context.locals = caller_locals;
         context.history_locals = caller_history_locals;
 
         // What the call leaves in a local that is read as `local[n]` becomes that call site's next
@@ -867,7 +873,9 @@ impl Session {
                     {
                         bound.insert(parameter.slot.clone(), self.eval(&argument.value, context)?);
                     } else if let Some(fallback) = &parameter.default_value {
-                        bound.insert(parameter.slot.clone(), self.eval(fallback, context)?);
+                        let value =
+                            self.eval_in_library(fallback, function.scope.as_deref(), context)?;
+                        bound.insert(parameter.slot.clone(), value);
                     } else {
                         bound.insert(parameter.slot.clone(), RuntimeValue::Na);
                     }
@@ -893,7 +901,9 @@ impl Session {
                     if let Some(value) = given {
                         bound.insert(parameter.slot.clone(), value);
                     } else if let Some(fallback) = &parameter.default_value {
-                        bound.insert(parameter.slot.clone(), self.eval(fallback, context)?);
+                        let value =
+                            self.eval_in_library(fallback, function.scope.as_deref(), context)?;
+                        bound.insert(parameter.slot.clone(), value);
                     } else {
                         bound.insert(parameter.slot.clone(), RuntimeValue::Na);
                     }

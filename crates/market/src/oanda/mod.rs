@@ -23,7 +23,7 @@ use super::ports::context::MarketContext;
 use super::ports::credentials::Credentials;
 use super::venue::Venue;
 use super::venue::candles::Candles;
-use super::venue::info::{Caching, VenueInfo};
+use super::venue::info::{Caching, OlderPages, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use degenview_market_core::{DataSource, Listing};
@@ -58,6 +58,7 @@ impl Oanda {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Oanda,
     caching: Caching::Never,
+    older_pages: OlderPages::Reuse,
     pace: None,
 };
 

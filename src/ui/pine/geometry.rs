@@ -11,8 +11,8 @@ use degenview_pine::compiler::program::VisualOutput;
 pub use degenview_pine::outputs::series_index;
 use degenview_pine::outputs::{
     DISPLAY_PANE, FillAnchors, FontFamily, Horizontal, LabelStyle, LineExtend, LineOutput,
-    LineStyle, MarkerLocation, MarkerOutput, MarkerShape, PlotOutput, PlotStyle, Size, TableCell,
-    TableOutput, TablePosition, TextAlign, Vertical, YLocation, index_is_known,
+    LineStyle, MarkerLocation, MarkerOutput, MarkerShape, PlotLineStyle, PlotOutput, PlotStyle,
+    Size, TableCell, TableOutput, TablePosition, TextAlign, Vertical, YLocation, index_is_known,
 };
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Vec2};
 use std::cmp::Ordering;
@@ -629,6 +629,16 @@ pub fn dash_pattern(style: LineStyle) -> &'static [f32] {
         LineStyle::Dashed => &[6.0, 4.0],
         LineStyle::Dotted => &[1.0, 3.0],
         _ => &[],
+    }
+}
+
+/// The dash and gap of a `plot()` line `width` points wide, `None` for a solid one. TradingView's
+/// lengths, which grow with the width; its drawings use [`dash_pattern`]'s.
+pub fn plot_dashes(style: PlotLineStyle, width: f32) -> Option<(f32, f32)> {
+    match style {
+        PlotLineStyle::Solid => None,
+        PlotLineStyle::Dashed => Some((5.0 * width, 6.0 * width)),
+        PlotLineStyle::Dotted => Some((width, 3.0 * width)),
     }
 }
 
@@ -1658,7 +1668,8 @@ mod tests {
     use degenview_pine::outputs::rebase::BarMap;
     use degenview_pine::outputs::{
         BoxOutput, CandleBar, CandleOutput, FillAnchors, FillOutput, HorizontalLine, LabelOutput,
-        MISSING_INDEX, MarkerKind, MarkerOutput, PlotOutput, PolylineOutput, PolylinePoint,
+        MISSING_INDEX, MarkerKind, MarkerOutput, PlotLineStyle, PlotOutput, PolylineOutput,
+        PolylinePoint,
     };
 
     fn plot(values: Vec<Option<f64>>, style: PlotStyle) -> PlotOutput {
@@ -1670,12 +1681,14 @@ mod tests {
             color: 0xFF00_00FF,
             line_width: 1,
             style,
+            line_style: PlotLineStyle::default(),
             colors: Vec::new(),
             display: DISPLAY_PANE,
             hist_base: 0.0,
             offset: 0,
-            force_overlay: false,
             show_last: None,
+            force_overlay: false,
+            editable: true,
             drawn_from: 0,
         }
     }
@@ -2241,6 +2254,7 @@ mod tests {
             style: LineStyle::Dashed,
             width: 1,
             display: DISPLAY_PANE,
+            editable: true,
         });
         let (low, high) = pane_value_range(&output, newest(3), 0.1);
         // The plot's last three values (nan, 20, 15) plus the hline at 30.
@@ -2720,6 +2734,7 @@ mod tests {
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
+            editable: true,
         }
     }
 
@@ -3171,6 +3186,7 @@ mod tests {
             gradients: Vec::new(),
             fill_gaps: false,
             gap_index: None,
+            editable: true,
             show_last: None,
             drawn_from: 0,
         });
@@ -3210,6 +3226,7 @@ mod tests {
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
+            editable: true,
         });
         for id in [1, 2] {
             overlay.plots.push(PlotOutput {
@@ -3235,6 +3252,7 @@ mod tests {
             gradients: Vec::new(),
             fill_gaps: false,
             gap_index: None,
+            editable: true,
             show_last: None,
             drawn_from: 0,
         });
@@ -3262,6 +3280,7 @@ mod tests {
             show_last: None,
             display,
             force_overlay: false,
+            editable: true,
         };
         let range = |output: &VisualOutput| pane_value_range(output, newest(2), 0.0);
         let mut markers = visual(3);
@@ -3296,6 +3315,7 @@ mod tests {
             gradients: Vec::new(),
             fill_gaps: false,
             gap_index: None,
+            editable: true,
             show_last: None,
             drawn_from: 0,
         };
@@ -3373,6 +3393,7 @@ mod tests {
             style: LineStyle::Dashed,
             width: 1,
             display: DISPLAY_PANE,
+            editable: true,
         });
         let mut hidden = visual(10);
         hidden.scale_none = true;
@@ -3388,6 +3409,7 @@ mod tests {
             style: LineStyle::Dashed,
             width: 1,
             display: DISPLAY_PANE,
+            editable: true,
         });
         let outputs = [free, hidden];
         let future = script_future_bars(&outputs);

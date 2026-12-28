@@ -736,3 +736,31 @@ fn another_symbol_on_the_charts_timeframe_takes_each_candle_in_once() {
         assert_eq!(previous[bar], expected, "bar {bar}");
     }
 }
+
+/// TradingView, BINANCE:BTCUSDT 1D from 2017-08-17: both read the 111th monthly bar. It takes
+/// requested candles that open on the calendar; months of 30 days give the nested request 113.
+#[test]
+fn a_request_nested_in_a_weekly_one_counts_calendar_months() {
+    const DAY: i64 = 24 * HOUR;
+    let chart: Vec<Kline> = (0..3421)
+        .map(|i| {
+            let mut bar = hourly_bar(i);
+            bar.open_time = 1_502_928_000_000 + i * DAY;
+            bar.close_time = bar.open_time + DAY - 1;
+            bar
+        })
+        .collect();
+    let source = r#"//@version=6
+indicator("nested")
+plot(request.security(syminfo.tickerid, "M", bar_index))
+plot(request.security(syminfo.tickerid, "W", request.security(syminfo.tickerid, "M", bar_index)))
+"#;
+    let session = run_script(source, &chart, true, |_| {});
+    let last: Vec<_> = session
+        .output()
+        .plots
+        .iter()
+        .map(|plot| plot.values.last().copied().flatten())
+        .collect();
+    assert_eq!(last, [Some(111.0), Some(111.0)]);
+}

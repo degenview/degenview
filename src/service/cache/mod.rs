@@ -19,7 +19,7 @@ use degenview_market_core::DataSource;
 use degenview_market_core::{Kline, Listing, Timeframe, VenueSymbol};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{Duration, Instant};
+use std::time::{Duration, SystemTime};
 
 /// Series kept at once; the least recently fetched goes first.
 const MAX_ENTRIES: usize = 256;
@@ -45,10 +45,11 @@ pub fn policy(listing: impl Into<Listing>) -> Option<Policy> {
 }
 
 struct Entry {
-    /// When the series was last brought up to date.
-    fetched: Instant,
+    /// When the request that brought it up to date was sent, on the wall clock: the provider knew
+    /// nothing later, and a monotonic clock stands still while the computer sleeps.
+    asked: SystemTime,
     /// When it was last fetched whole.
-    whole: Instant,
+    whole: SystemTime,
     /// The `limit` the series was fetched for: a request for more cannot be answered from it.
     requested: u32,
     candles: Vec<Kline>,
@@ -114,12 +115,12 @@ pub fn fetch(
     policy: Policy,
     fetch: impl Fn(u32) -> Result<Vec<Kline>, ProviderError>,
 ) -> Result<Vec<Kline>, ProviderError> {
-    fetch_at(Instant::now, symbol, timeframe, limit, policy, fetch)
+    fetch_at(SystemTime::now, symbol, timeframe, limit, policy, fetch)
 }
 
 /// [`fetch`] by the time `clock` tells.
 fn fetch_at(
-    clock: impl Fn() -> Instant,
+    clock: impl Fn() -> SystemTime,
     symbol: &VenueSymbol,
     timeframe: Timeframe,
     limit: u32,
@@ -152,7 +153,7 @@ fn fetch_at(
             .filter(|entry| entry.requested >= limit)
             .map(|entry| {
                 (
-                    clock().saturating_duration_since(entry.fetched),
+                    since_at(entry.asked, clock()),
                     entry.whole,
                     entry.requested,
                     entry.candles.clone(),
@@ -163,11 +164,12 @@ fn fetch_at(
         if age < policy.fresh {
             return Ok(newest(&candles, limit));
         }
-        if clock().saturating_duration_since(whole) < MAX_PATCH_AGE {
+        if since_at(whole, clock()) < MAX_PATCH_AGE {
+            let asked = clock();
             match fetch(TAIL_LIMIT) {
                 Ok(tail) => {
                     if let Some(merged) = patched(&candles, &tail) {
-                        return Ok(store(&key, requested, merged, limit, whole, clock()));
+                        return Ok(store(&key, asked, whole, requested, merged, limit));
                     }
                 }
                 // Asking again whole would only spend the limit that was just refused.
@@ -178,26 +180,36 @@ fn fetch_at(
             }
         }
     }
+    let asked = clock();
     let candles = fetch(limit)?;
-    let now = clock();
-    Ok(store(&key, limit, candles, limit, now, now))
+    Ok(store(&key, asked, asked, limit, candles, limit))
 }
 
-/// How long ago the provider answered the series held: what a request served from it is as old as.
+/// How long ago the provider was asked for the series held: what a request served from it is as old as.
 pub fn age(symbol: &VenueSymbol, timeframe: Timeframe) -> Option<Duration> {
     let held = held().lock().ok()?;
     let entry = held.entries.get(&key(symbol, timeframe))?;
-    Some(entry.fetched.elapsed())
+    Some(since(entry.asked))
+}
+
+/// The time since `asked`; a clock set back since then leaves nothing to trust.
+fn since(asked: SystemTime) -> Duration {
+    since_at(asked, SystemTime::now())
+}
+
+/// The time from `asked` to `now`; a clock set back between them leaves nothing to trust.
+fn since_at(asked: SystemTime, now: SystemTime) -> Duration {
+    now.duration_since(asked).unwrap_or(Duration::MAX)
 }
 
 /// Keeps `candles` and returns the newest `limit` of them.
 fn store(
     key: &str,
+    asked: SystemTime,
+    whole: SystemTime,
     requested: u32,
     mut candles: Vec<Kline>,
     limit: u32,
-    whole: Instant,
-    fetched: Instant,
 ) -> Vec<Kline> {
     // A series stays as long as it was asked for, however many buckets arrived since.
     if candles.len() > requested as usize {
@@ -210,7 +222,7 @@ fn store(
             && let Some(oldest) = held
                 .entries
                 .iter()
-                .min_by_key(|(_, entry)| entry.fetched)
+                .min_by_key(|(_, entry)| entry.asked)
                 .map(|(key, _)| key.clone())
         {
             held.entries.remove(&oldest);
@@ -218,7 +230,7 @@ fn store(
         held.entries.insert(
             key.to_owned(),
             Entry {
-                fetched,
+                asked,
                 whole,
                 requested,
                 candles,
@@ -330,7 +342,7 @@ mod tests {
 
     #[test]
     fn a_series_patched_all_along_is_still_fetched_whole_in_time() {
-        let start = Instant::now();
+        let start = SystemTime::now();
         let minutes = std::cell::Cell::new(0);
         let clock = || start + Duration::from_secs(60 * minutes.get());
         let corrected = std::cell::Cell::new(false);
@@ -357,6 +369,18 @@ mod tests {
         minutes.set(12);
         assert_eq!(refresh()[1].close, 99.0);
         assert_eq!(*asked.lock().unwrap(), [10, TAIL_LIMIT, 10]);
+    }
+
+    #[test]
+    fn a_series_is_as_old_as_the_request_for_it() {
+        const SLOW: Duration = Duration::from_millis(30);
+        let symbol = VenueSymbol::new(DataSource::Coinbase, "slow-test");
+        fetch(&symbol, Timeframe::HOUR_1, 10, LONG, |_| {
+            std::thread::sleep(SLOW);
+            Ok(series(0..10))
+        })
+        .unwrap();
+        assert!(age(&symbol, Timeframe::HOUR_1).unwrap() >= SLOW);
     }
 
     #[test]

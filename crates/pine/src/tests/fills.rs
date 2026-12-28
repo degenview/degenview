@@ -15,6 +15,11 @@ fn run(declaration: &str, body: &str, bars: &[[f64; 4]]) -> Session {
 
 /// [`run`] with `pyramiding` left to the declaration.
 fn run_with(declaration: &str, body: &str, bars: &[[f64; 4]]) -> Session {
+    run_every(60_000, declaration, body, bars)
+}
+
+/// [`run_with`] on bars `step` milliseconds apart.
+fn run_every(step: i64, declaration: &str, body: &str, bars: &[[f64; 4]]) -> Session {
     let source =
         format!("//@version=6\nstrategy(\"S\", initial_capital=1000000, {declaration})\n{body}\n");
     let program = compiler::compile(&source, Limits::default(), &NoLibraries);
@@ -37,8 +42,8 @@ fn run_with(declaration: &str, body: &str, bars: &[[f64; 4]]) -> Session {
         .iter()
         .enumerate()
         .map(|(index, [open, high, low, close])| Kline {
-            open_time: index as i64 * 60_000,
-            close_time: (index as i64 + 1) * 60_000 - 1,
+            open_time: index as i64 * step,
+            close_time: (index as i64 + 1) * step - 1,
             open: *open,
             high: *high,
             low: *low,
@@ -195,6 +200,29 @@ fn one_fee_is_shared_by_all_an_order_trades() {
     assert_eq!(both.len(), 2);
     assert!((both[0] - (25.0 + 25.0 * 4.0 / 9.0)).abs() < 1e-9);
     assert!((both[1] - (25.0 + 25.0 * 5.0 / 9.0)).abs() < 1e-9);
+}
+
+#[test]
+fn the_sharpe_ratio_leaves_out_an_open_trades_entry_commission() {
+    // Daily bars: one round trip loses its two fees, then a trade is left open.
+    let report = run_every(
+        86_400_000,
+        &format!("pyramiding=5{FEE}"),
+        "if bar_index == 0 or bar_index == 2\n    strategy.entry(\"L\", strategy.long, qty=4)\n\
+         if bar_index == 1\n    strategy.close(\"L\")",
+        &FLAT,
+    )
+    .working
+    .broker
+    .report();
+    assert_eq!(report.open_profit, -25.0);
+    // Three days of returns after the first fill's: the loss, then nothing.
+    let returns = [-50.0 / 1_000_000.0, 0.0, 0.0];
+    let mean = returns.iter().sum::<f64>() / 3.0;
+    let deviation = (returns.iter().map(|r| (r - mean) * (r - mean)).sum::<f64>() / 3.0).sqrt();
+    let expected = (mean - 0.02 / 365.0) / deviation;
+    let sharpe = report.sharpe_ratio.expect("two trades over four days");
+    assert!((sharpe - expected).abs() < 1e-9, "{sharpe} {expected}");
 }
 
 /// The position after `body` on flat bars, with one entry allowed on a side.

@@ -1,5 +1,6 @@
 use super::*;
 use crate::compiler::{self, NoLibraries};
+use crate::syntax::rename;
 use crate::syntax::token::Limits;
 
 /// How many statements each request's slice has, in source order of the requests.
@@ -7,7 +8,14 @@ fn slice_sizes(source: &str) -> Vec<usize> {
     let mut program = compiler::compile(source, Limits::default(), &NoLibraries);
     // The session binds calls to their definitions before it builds the slices.
     crate::runtime::call_binding::bind(&mut program);
-    let slices = build(&program.statements);
+    rename::plan(
+        &program.statements,
+        &crate::compiler::symbol_catalog::is_variable,
+        &|name| crate::runtime::call_binding::is_declared_call(&program, name),
+        rename::Program::Script,
+    )
+    .apply(&mut program.statements);
+    let slices = build(&program.statements, &program.imports);
     let mut sizes: Vec<(ExpressionKey, usize)> = slices
         .iter()
         .map(|(key, slice)| (*key, slice.len()))
@@ -81,12 +89,12 @@ fn a_function_that_only_reads_its_argument_is_not_a_write() {
 }
 
 #[test]
-fn a_name_the_requests_blocks_declare_is_not_the_global() {
+fn a_name_the_requests_blocks_declare_is_its_own() {
     let request = "request.security(syminfo.tickerid, \"D\", level)";
     let sizes = slice_sizes(&format!(
         "//@version=6\nindicator(\"T\")\nlevel = 10.0\nvar float x = na\nif close > 0\n    level = 20.0\n    x := {request}\nplot(x)"
     ));
-    assert!(sizes.is_empty(), "{sizes:?}: the block's own `level`");
+    assert_eq!(sizes, [1], "the block's own `level`, not the global");
     // Declared after the request, in the block, it is not visible yet: the global is.
     let sizes = slice_sizes(&format!(
         "//@version=6\nindicator(\"T\")\nlevel = 10.0\nvar float x = na\nif close > 0\n    x := {request}\n    level = 20.0\nplot(x)"
@@ -105,12 +113,13 @@ fn a_name_the_requests_blocks_declare_is_not_the_global() {
 }
 
 #[test]
-fn a_global_that_would_shadow_the_local_cancels_the_slice() {
-    // `other` needs the global `level`, which the expression's own `level` must not see.
+fn a_local_and_the_global_it_hides_are_both_computed() {
+    // `other` needs the global `level`; the expression reads its own.
     let sizes = slice_sizes(
         "//@version=6\nindicator(\"T\")\nlevel = 10.0\nother = level * 2\nvar float x = na\nif close > 0\n    level = 20.0\n    x := request.security(syminfo.tickerid, \"D\", level + other)\nplot(x)",
     );
-    assert!(sizes.is_empty(), "{sizes:?}");
+    // `level`, `other`, the block's `level`.
+    assert_eq!(sizes, [3]);
 }
 
 #[test]
@@ -376,11 +385,11 @@ fn a_write_in_the_block_of_the_request_before_it_is_part_of_the_slice() {
 }
 
 #[test]
-fn a_name_an_expression_statement_declares_is_not_the_global() {
+fn a_name_an_expression_statement_declares_is_its_own() {
     let sizes = slice_sizes(
         "//@version=6\nindicator(\"T\")\nlevel = close\nx = if close > 0\n    level = 20.0\n    request.security(syminfo.tickerid, \"D\", level)\nelse\n    0.0\nplot(x)",
     );
-    assert!(sizes.is_empty(), "{sizes:?}: the branch's own `level`");
+    assert_eq!(sizes, [1], "the branch's own `level`, not the global");
 }
 
 #[test]
@@ -398,11 +407,11 @@ fn a_write_the_slice_cannot_replay_cancels_it() {
         "//@version=6\nindicator(\"T\")\nlevel = 0.0\nvar float x = na\nfor i = 0 to 2\n    {request}\nplot(x)"
     ));
     assert_eq!(sizes, [1]);
-    // A local it reads is not defined there.
+    // A local of the block is computed with what reads it.
     let sizes = slice_sizes(&format!(
         "//@version=6\nindicator(\"T\")\nlevel = 0.0\nvar float x = na\nif close > 0\n    double = close * 2\n    level := double\n    {request}\nplot(x)"
     ));
-    assert!(sizes.is_empty(), "{sizes:?}");
+    assert_eq!(sizes, [3], "`level`, `double`, the assignment");
 }
 
 #[test]
@@ -483,20 +492,20 @@ fn the_slices_of_a_large_script_build_quickly() {
     let runs = 20;
     let mut fastest = std::time::Duration::MAX;
     let mut total = std::time::Duration::ZERO;
-    let mut slices = Slices::new();
+    let mut slices = Slices::default();
     for _ in 0..runs {
         let started = std::time::Instant::now();
-        slices = build(&program.statements);
+        slices = build(&program.statements, &program.imports);
         let elapsed = started.elapsed();
         fastest = fastest.min(elapsed);
         total += elapsed;
     }
-    let sliced: usize = slices.values().map(|slice| slice.len()).sum();
+    let sliced: usize = slices.iter().map(|(_, slice)| slice.len()).sum();
     println!(
         "{} statements, {} requests, {} slices holding {} statements: best {:?}, mean {:?}",
         program.statements.len(),
         source.matches("request.security").count(),
-        slices.len(),
+        slices.iter().count(),
         sliced,
         fastest,
         total / runs

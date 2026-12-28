@@ -20,8 +20,8 @@ use crate::ui::chart::series::{
 use crate::ui::pine::geometry::{
     self as geometry, LabelGlyph, LabelShape, arrowhead, arrowheads, band_triangles,
     block_font_size, box_text_placement, candle_index_for_bar, dash_pattern, extended_box,
-    extended_line, faded, is_visible, label_font_size, label_layout, polyline_points, rgba,
-    series_index,
+    extended_line, faded, is_visible, label_font_size, label_layout, plot_dashes, polyline_points,
+    rgba, series_index,
 };
 use degenview_market_core::Kline;
 use degenview_pine::compiler::program::VisualOutput;
@@ -518,6 +518,28 @@ impl PineLayer<'_> {
         color: &dyn Fn(usize) -> u32,
     ) {
         let count = self.slots(output.ahead.values.len());
+        let width = output.line_width as f32;
+        let dashes = plot_dashes(output.line_style, width);
+        let stepped = matches!(
+            output.style,
+            PlotStyle::Stepline | PlotStyle::SteplineDiamond
+        );
+        // Where along its dashes the next path starts: they run on over a change of colour, and
+        // TradingView counts them back from the line's end, which closes a whole dash. So they stay
+        // on the bars while the chart is panned.
+        let mut travelled = dashes.map_or(0.0, |(dash, _)| {
+            let length: f32 = (1..count)
+                .filter_map(|i| Some((point(i - 1)?, point(i)?)))
+                .map(|(from, to)| {
+                    if stepped {
+                        (to.x - from.x).abs() + (to.y - from.y).abs()
+                    } else {
+                        from.distance(to)
+                    }
+                })
+                .sum();
+            dash - length
+        });
         let mut i = 0;
         while i < count {
             let Some(start) = point(i) else {
@@ -539,10 +561,6 @@ impl PineLayer<'_> {
             };
             let mut j = i;
             let mut previous = start;
-            let stepped = matches!(
-                output.style,
-                PlotStyle::Stepline | PlotStyle::SteplineDiamond
-            );
             while j + 1 < count
                 && let Some(next) = point(j + 1)
                 && color(j + 1) == run_color
@@ -558,12 +576,18 @@ impl PineLayer<'_> {
                 j += 1;
             }
             if is_visible(run_color) {
-                stroke_path(
-                    painter,
-                    &path,
-                    Stroke::new(output.line_width as f32, rgba(run_color)),
-                    &[],
-                );
+                let stroke = Stroke::new(width, rgba(run_color));
+                match dashes {
+                    Some((dash, gap)) if path.len() > 1 => painter.extend(canvas::dashed_from(
+                        &path,
+                        painter.clip_rect(),
+                        stroke,
+                        dash,
+                        gap,
+                        travelled,
+                    )),
+                    _ => stroke_path(painter, &path, stroke, &[]),
+                }
                 if output.style == PlotStyle::SteplineDiamond {
                     let radius = (output.line_width as f32 * 2.0).max(DIAMOND_RADIUS);
                     for centre in changes {
@@ -571,6 +595,10 @@ impl PineLayer<'_> {
                     }
                 }
             }
+            travelled += path
+                .windows(2)
+                .map(|pair| pair[0].distance(pair[1]))
+                .sum::<f32>();
             i = if j == i { i + 1 } else { j };
         }
     }
@@ -586,6 +614,8 @@ impl PineLayer<'_> {
         let base = self.y(output.hist_base);
         if output.style == PlotStyle::Area {
             self.draw_area(painter, output, point, color, base);
+            // TradingView outlines an area with a line, in the plot's `linestyle`.
+            self.draw_line_plot(painter, output, point, color);
             return;
         }
         let ppp = painter.ctx().pixels_per_point();
@@ -1944,8 +1974,8 @@ mod tests {
     use super::*;
     use degenview_pine::outputs::{
         BoxOutput, ColorOutput, FillOutput, HorizontalLine, LabelOutput, LabelStyle, LineExtend,
-        LineOutput, LineStyle, LinefillOutput, MarkerKind, MarkerOutput, Size, TableCell,
-        TablePosition, TextAlign, YLocation,
+        LineOutput, LineStyle, LinefillOutput, MarkerKind, MarkerOutput, PlotLineStyle, Size,
+        TableCell, TablePosition, TextAlign, YLocation,
     };
 
     fn candles(count: usize) -> Vec<Kline> {
@@ -1971,12 +2001,14 @@ mod tests {
             color: 0xFF00_00FF,
             line_width: 2,
             style,
+            line_style: PlotLineStyle::default(),
             colors: Vec::new(),
             display: DISPLAY_PANE,
             hist_base: 100.0,
             offset: 0,
-            force_overlay: false,
             show_last: None,
+            force_overlay: false,
+            editable: true,
             drawn_from: 0,
         }
     }
@@ -2140,6 +2172,76 @@ mod tests {
             0,
             "display.none is not drawn"
         );
+    }
+
+    #[test]
+    fn dashes_run_on_over_a_change_of_colour() {
+        let candles = candles(40);
+        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
+        let dashes = |colors: Vec<Option<u32>>| {
+            let mut output = empty();
+            let mut plot = plot_output(vec![Some(110.0); 40], PlotStyle::Line);
+            plot.line_style = PlotLineStyle::Dashed;
+            plot.colors = colors;
+            output.plots.push(plot);
+            let layer = layer(&output, &candles, &x, &y);
+            // What is inked, as distances along the level line, with touching pieces joined: a
+            // dash that changes colour is two shapes.
+            let mut spans: Vec<(f32, f32)> = Vec::new();
+            for shape in shapes_of(|painter| layer.draw_plots(painter)) {
+                let Shape::Path(path) = shape else { continue };
+                let (from, to) = (path.points[0].x, path.points[path.points.len() - 1].x);
+                match spans.last_mut() {
+                    Some(last) if from <= last.1 + 0.01 => last.1 = last.1.max(to),
+                    _ => spans.push((from, to)),
+                }
+            }
+            spans
+                .iter()
+                .map(|(from, to)| (from.round(), to.round()))
+                .collect::<Vec<_>>()
+        };
+        let one = dashes(vec![Some(0xFF00_00FF); 40]);
+        let alternating = (0..40)
+            .map(|bar| {
+                Some(if bar % 2 == 0 {
+                    0xFF00_00FF
+                } else {
+                    0x00FF_00FF
+                })
+            })
+            .collect();
+        assert!(one.len() > 5, "{one:?}");
+        assert_eq!(dashes(alternating), one);
+    }
+
+    #[test]
+    fn dashes_end_whole_at_the_newest_bar() {
+        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
+        for (bars, style) in [
+            (37, PlotStyle::Line),
+            (40, PlotStyle::Line),
+            (41, PlotStyle::Stepline),
+        ] {
+            let candles = candles(bars);
+            let mut output = empty();
+            let mut plot = plot_output(vec![Some(110.0); bars], style);
+            plot.line_style = PlotLineStyle::Dashed;
+            plot.line_width = 2;
+            output.plots.push(plot);
+            let layer = layer(&output, &candles, &x, &y);
+            let last = shapes_of(|painter| layer.draw_plots(painter))
+                .into_iter()
+                .filter_map(|shape| match shape {
+                    Shape::Path(path) => Some(path.points),
+                    _ => None,
+                })
+                .next_back()
+                .expect("a dash");
+            let (from, to) = (last[0].x, last[last.len() - 1].x);
+            assert!((to - x_of(bars as i64 - 1)).abs() < 0.01, "{bars}: {to}");
+            assert!((to - from - 10.0).abs() < 0.01, "{bars}: {from}..{to}");
+        }
     }
 
     #[test]
@@ -2653,6 +2755,7 @@ mod tests {
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
+            editable: true,
         });
         let mut layer = layer(&output, &candles, &x, &y);
         layer.margins = margins;
@@ -2766,6 +2869,7 @@ mod tests {
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
+            editable: true,
         });
         let layer = layer(&output, &candles, &x, &y);
         let ctx = egui::Context::default();
@@ -2876,6 +2980,7 @@ mod tests {
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
+            editable: true,
         });
         let mut layer = layer(&output, &candles, &x, &y);
         layer.in_pane = in_pane;
@@ -2979,6 +3084,7 @@ mod tests {
                 show_last: None,
                 display: DISPLAY_PANE,
                 force_overlay: false,
+                editable: true,
             });
             output.labels.push(LabelOutput {
                 id: 1,
@@ -3147,6 +3253,7 @@ mod tests {
             style: LineStyle::Dashed,
             width: 1,
             display: DISPLAY_PANE,
+            editable: true,
         });
         let layer = layer(&output, &candles, &x, &y);
         let shapes = shapes_of(|painter| layer.draw_horizontal_lines(painter));
@@ -3187,6 +3294,7 @@ mod tests {
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
+            editable: true,
         });
         output.hlines.push(HorizontalLine {
             id: 0,
@@ -3196,6 +3304,7 @@ mod tests {
             style: LineStyle::Dashed,
             width: 1,
             display: DISPLAY_PANE,
+            editable: true,
         });
         output.backgrounds.push(ColorOutput {
             ahead: Default::default(),
@@ -3204,6 +3313,7 @@ mod tests {
             colors: vec![None, Some(0xFF00_0030), None],
             offset: 0,
             show_last: None,
+            editable: true,
         });
         output.bar_colors.push(ColorOutput {
             ahead: Default::default(),
@@ -3212,6 +3322,7 @@ mod tests {
             colors: vec![None, None, Some(0x00FF_00FF)],
             offset: 0,
             show_last: None,
+            editable: true,
         });
         let layer = layer(&output, &candles, &x, &y);
         assert_eq!(
@@ -3281,6 +3392,7 @@ mod tests {
             gradients: Vec::new(),
             fill_gaps: false,
             gap_index: None,
+            editable: true,
             show_last: None,
             drawn_from: 0,
         });
@@ -3322,6 +3434,7 @@ mod tests {
             show_last: None,
             drawn_from: 2,
             ahead: Default::default(),
+            editable: true,
         });
         for fill_gaps in [false, true] {
             output.fills[0].fill_gaps = fill_gaps;
@@ -3363,6 +3476,7 @@ mod tests {
             gradients: Vec::new(),
             fill_gaps: false,
             gap_index: None,
+            editable: true,
             show_last: None,
             drawn_from: 0,
         });
@@ -3415,6 +3529,7 @@ mod tests {
             gradients: Vec::new(),
             fill_gaps: true,
             gap_index: None,
+            editable: true,
             show_last: None,
             drawn_from: 0,
         });
@@ -3466,6 +3581,7 @@ mod tests {
             gradients: vec![gradient; 5],
             fill_gaps: true,
             gap_index: None,
+            editable: true,
             show_last: None,
             drawn_from: 0,
         });
@@ -3524,6 +3640,7 @@ mod tests {
             gradients: Vec::new(),
             fill_gaps: true,
             gap_index: None,
+            editable: true,
             show_last: None,
             drawn_from: 0,
         });
@@ -3678,6 +3795,7 @@ mod tests {
                 width: 1,
                 // A hidden level still bounds its band.
                 display: 0,
+                editable: true,
             });
         }
         output.fills.push(FillOutput {
@@ -3690,6 +3808,7 @@ mod tests {
             gradients: Vec::new(),
             fill_gaps: false,
             gap_index: None,
+            editable: true,
             show_last: None,
             drawn_from: 0,
         });
@@ -3833,6 +3952,8 @@ mod tests {
             }],
             equity: Vec::new(),
             open_profit: 0.0,
+            sharpe_ratio: None,
+            buy_and_hold_return: None,
             chart: crate::model::ChartKind::Standard,
         });
         let layer = layer(&output, &candles, &x, &y);
@@ -3901,6 +4022,7 @@ mod tests {
             show_last: None,
             display: DISPLAY_PANE,
             force_overlay: false,
+            editable: true,
         });
         output.strategy = Some(StrategyReport {
             settings: StrategySettings::default(),
@@ -3918,6 +4040,8 @@ mod tests {
             open_trades: Vec::new(),
             equity: Vec::new(),
             open_profit: 0.0,
+            sharpe_ratio: None,
+            buy_and_hold_return: None,
             chart: crate::model::ChartKind::Standard,
         });
         let mut layer = layer(&output, &candles, &x, &own);
@@ -4039,6 +4163,7 @@ mod tests {
                 colors,
                 offset: 0,
                 show_last: None,
+                editable: true,
             });
         }
         let red = rgba(0xFF00_00FF);
@@ -4067,6 +4192,7 @@ mod tests {
             colors: vec![Some(0xFF00_00FF), None, None, None, Some(0x00FF_00FF)],
             offset: 0,
             show_last: None,
+            editable: true,
         });
         // Three bars in view, the two newest off screen to the right: bars 0..3.
         assert_eq!(bar_color_at(&output, 3, 2, 0), Some(rgba(0xFF00_00FF)));

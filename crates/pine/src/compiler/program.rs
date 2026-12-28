@@ -711,7 +711,8 @@ strategy.entry("L", strategy.long)"#;
     #[test]
     fn forced_overlay_visuals_split_off_a_pane_script() {
         use crate::outputs::{
-            CandleOutput, DISPLAY_ALL, FillAnchors, FillOutput, PlotOutput, PlotStyle,
+            CandleOutput, DISPLAY_ALL, FillAnchors, FillOutput, PlotLineStyle, PlotOutput,
+            PlotStyle,
         };
         let plot = |id: usize, force_overlay: bool| PlotOutput {
             ahead: Default::default(),
@@ -721,12 +722,14 @@ strategy.entry("L", strategy.long)"#;
             color: 0,
             line_width: 1,
             style: PlotStyle::Line,
+            line_style: PlotLineStyle::default(),
             colors: vec![Some(0)],
             display: DISPLAY_ALL,
             hist_base: 0.0,
             offset: 0,
-            force_overlay,
             show_last: None,
+            force_overlay,
+            editable: true,
             drawn_from: 0,
         };
         let fill = |id: usize, plot_a: usize, plot_b: usize| FillOutput {
@@ -739,6 +742,7 @@ strategy.entry("L", strategy.long)"#;
             gradients: Vec::new(),
             fill_gaps: false,
             gap_index: None,
+            editable: true,
             show_last: None,
             drawn_from: 0,
         };

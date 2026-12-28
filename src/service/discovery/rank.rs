@@ -460,13 +460,13 @@ mod tests {
             (
                 "dominance",
                 vec![pool("DOMINANCE", "USDC"), pool("DOMINANCE", "WETH")],
-                3,
+                4,
             ),
-            ("dominance", vec![gecko("DOMINANCE", "dominance-coin")], 3),
+            ("dominance", vec![gecko("DOMINANCE", "dominance-coin")], 4),
             (
                 "market cap",
                 vec![pool("MARKETCAP", "USDC"), gecko("MARKETCAP", "market-cap")],
-                3,
+                4,
             ),
             (
                 "tether",

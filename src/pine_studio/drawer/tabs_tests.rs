@@ -176,6 +176,8 @@ fn strategy_of(profits: impl Iterator<Item = f64>) -> StrategyReport {
         open_trades: Vec::new(),
         equity,
         open_profit: 0.0,
+        sharpe_ratio: None,
+        buy_and_hold_return: None,
         chart: crate::model::ChartKind::Standard,
     }
 }

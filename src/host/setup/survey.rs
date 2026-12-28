@@ -169,6 +169,7 @@ pub fn done_now(
 mod tests {
     use super::*;
     use crate::host::sync::SyncPrompt;
+    use crate::model::dxfeed::Access;
     use crate::store::Store;
     use std::sync::{Arc, Mutex};
 
@@ -241,7 +242,11 @@ mod tests {
         let done = |enabled, account| {
             let mut inputs = inputs("");
             inputs.dxfeed.enabled = enabled;
-            inputs.dxfeed.account = account;
+            inputs.dxfeed.access = if account {
+                Access::Account
+            } else {
+                Access::Demo
+            };
             done_now(&StepSet::new(), &inputs, false, &view(None)).contains(&StepKey::DxFeed)
         };
         assert!(!done(false, false));

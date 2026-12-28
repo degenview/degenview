@@ -32,6 +32,42 @@ pub fn axis_tag(
     Rect::from_min_max(Pos2::new(left, ends.0), Pos2::new(right, ends.1))
 }
 
+/// Black or white text, whichever reads on `fill`: dark on the greens and lighter colours white
+/// text washes out on, white on reds and darker fills.
+pub fn on_color(fill: Color32) -> Color32 {
+    let luminance =
+        0.299 * f32::from(fill.r()) + 0.587 * f32::from(fill.g()) + 0.114 * f32::from(fill.b());
+    if luminance > 140.0 {
+        Color32::BLACK
+    } else {
+        Color32::WHITE
+    }
+}
+
+/// Spreads tags that sit closer than a tag is tall, top to bottom, inside the plot: pushed down
+/// from the top, then back up from the bottom, so a pile at an edge keeps its spacing instead
+/// of collapsing onto one height.
+pub fn stack<T>(mut tags: Vec<(f32, Color32, T)>, half: f32, plot: Rect) -> Vec<(f32, Color32, T)> {
+    let pitch = 2.0 * half + 1.0;
+    let (lowest, highest) = (plot.top() + half, plot.bottom() - half);
+    tags.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut floor = lowest;
+    for tag in &mut tags {
+        tag.0 = tag.0.max(floor);
+        floor = tag.0 + pitch;
+    }
+    let mut ceiling = highest;
+    for tag in tags.iter_mut().rev() {
+        tag.0 = tag.0.min(ceiling);
+        ceiling = tag.0 - pitch;
+    }
+    // More tags than the plot holds: they overlap, but stay in it.
+    for tag in &mut tags {
+        tag.0 = tag.0.clamp(lowest, highest.max(lowest));
+    }
+    tags
+}
+
 /// The count's digits are this fraction of the label's font size.
 const SUBSCRIPT_SCALE: f32 = 0.8;
 /// How far the count hangs below the line, as a fraction of the font size.
