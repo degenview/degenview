@@ -135,6 +135,9 @@ pub struct Session {
     pub(crate) call_path: super::security_slice::CallPath,
     /// The scope of the code that made the request being served: its expression runs there.
     pub(crate) request_scope: super::types::LexicalScope,
+    /// The request expressions that also run on the chart
+    /// (`security_slice::changing_requests`). Empty for most scripts.
+    pub(crate) changing_requests: HashSet<super::security_slice::ExpressionKey>,
     /// The chart's foreground and background (`chart.fg_color`, `chart.bg_color`).
     pub theme: crate::compiler::program::ChartTheme,
     /// Builtin variables the program reads a history of (`hlcc4[1]`, `ta.tr[1]`,

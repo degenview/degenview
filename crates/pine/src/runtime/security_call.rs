@@ -340,6 +340,32 @@ impl Session {
         self.serve_security(&request, site, context)
     }
 
+    /// The chart's own run of a request's expression that changes a collection or object, after the
+    /// request has its value. TradingView does this at every call that runs, whatever the symbol
+    /// and timeframe (an invalid symbol too): the chart's objects change with the chart's values,
+    /// the result is dropped, `log.*()` writes nothing and `runtime.error()` still stops the
+    /// script. An expression that changes nothing does not run here.
+    pub(crate) fn run_on_chart(
+        &mut self,
+        arguments: &[Argument],
+        context: &mut RuntimeContext,
+    ) -> Result<(), Diagnostic> {
+        // The keys are the script's own source positions; a library's would collide with them.
+        if context.scope.is_some() {
+            return Ok(());
+        }
+        let Some(expression) = security_slice::request_expression(arguments).filter(|expression| {
+            self.changing_requests
+                .contains(&security_slice::key(expression))
+        }) else {
+            return Ok(());
+        };
+        self.logs.mute();
+        let evaluated = self.eval(expression, context);
+        self.logs.unmute();
+        evaluated.map(drop)
+    }
+
     /// `request.security` to a timeframe finer than the chart's: the expression runs on the chart
     /// bar's intrabars and the value of the last one stands for the bar, or of the first with
     /// `lookahead_on`, as in Pine (TradingView probe S1: an AAPL 1D chart reads a `"60"` request's
