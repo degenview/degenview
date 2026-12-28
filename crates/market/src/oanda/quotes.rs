@@ -534,6 +534,9 @@ mod tests {
     #[test]
     fn a_price_a_day_ago_is_fetched_in_the_background_once_and_used_by_the_next_round() {
         let rig = Rig::new();
+        // Tuesday noon: a day ago is Monday, not the closed Sunday.
+        let day = std::time::Duration::from_secs(86_400);
+        rig.clock.advance(day);
         rig.credentials.save_oanda(login());
         rig.http.on("/pricing", PRICING);
         rig.http.on("/pricing", PRICING);
@@ -547,7 +550,7 @@ mod tests {
         let second = fetch(&oanda).expect("priced");
         assert!(second.background.is_none());
 
-        let cutoff = day_ago_hour(Rig::NOON);
+        let cutoff = day_ago_hour(Rig::NOON + day.as_millis() as i64);
         rig.http.on(
             "/instruments/EUR_USD/candles?",
             &format!(
