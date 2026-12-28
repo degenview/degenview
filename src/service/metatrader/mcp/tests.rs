@@ -224,4 +224,13 @@ fn a_history_that_stops_short_is_waited_for_once() {
     let waited = asked.lock().unwrap().len();
     assert_eq!(newest(&mut mcp).len(), 1_000);
     assert_eq!(asked.lock().unwrap().len(), waited + 1);
+
+    // The page before them stops on its own, and neither forgets the other.
+    let oldest = newest(&mut mcp)[0].time;
+    let older = |mcp: &mut Mcp| mcp.up_to("EURUSD", Timeframe::HOUR_1, oldest - 1, 500);
+    assert_eq!(older(&mut mcp), Err(Fault::Busy));
+    let waited = asked.lock().unwrap().len();
+    assert_eq!(newest(&mut mcp).len(), 1_000);
+    assert_eq!(older(&mut mcp), Err(Fault::Busy));
+    assert_eq!(asked.lock().unwrap().len(), waited + 2);
 }

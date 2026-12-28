@@ -8,7 +8,7 @@ use crate::service::net::agent;
 use degenview_market_core::{TimeUnit, Timeframe};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 /// Where the terminal's server listens, as it does unless the user moved it.
@@ -67,8 +67,9 @@ const MOST_STALLS: u32 = 4;
 const MOST_WAITS: u32 = 20;
 
 pub struct Mcp {
-    /// The oldest bar of a history that stopped growing before its first day.
-    settled: HashMap<(String, String), i64>,
+    /// Histories that stopped growing before their first day, by symbol, period and oldest bar:
+    /// the newest bars and each older page stop on their own.
+    settled: HashSet<(String, String, i64)>,
     wire: Box<dyn Call>,
     named: HashMap<&'static str, String>,
     listed: Vec<String>,
@@ -180,7 +181,7 @@ impl Mcp {
             wire,
             named: HashMap::new(),
             listed: Vec::new(),
-            settled: HashMap::new(),
+            settled: HashSet::new(),
         };
         mcp.listed = mcp.wire.names()?;
         Ok(mcp)
@@ -286,7 +287,6 @@ impl Mcp {
         let until = to.min(now);
         // A market may be shut for this long after its history's first day.
         let gap = seconds.saturating_mul(3).max(14 * DAY_S);
-        let series = (name.to_owned(), period.clone());
         let mut span = seconds
             .saturating_mul(i64::try_from(count).unwrap_or(i64::MAX))
             .saturating_mul(2)
@@ -305,7 +305,8 @@ impl Mcp {
             let oldest = bars.first().map_or(until, |bar| bar.time);
             let short =
                 bars.len() < count && first.is_some_and(|first| oldest > first.saturating_add(gap));
-            if short && self.settled.get(&series) != Some(&oldest) {
+            let series = (name.to_owned(), period.clone(), oldest);
+            if short && !self.settled.contains(&series) {
                 stalls = if bars.len() > held { 0 } else { stalls + 1 };
                 held = bars.len();
                 if stalls < MOST_STALLS && waits < MOST_WAITS {
@@ -315,7 +316,7 @@ impl Mcp {
                 }
                 if stalls >= MOST_STALLS {
                     // Nothing more comes: not waited for again.
-                    self.settled.insert(series, oldest);
+                    self.settled.insert(series);
                 }
             }
             // Nothing yet is not the end of the history.
