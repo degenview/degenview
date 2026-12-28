@@ -6,13 +6,15 @@ use crate::i18n::{datetime, tr};
 use eframe::egui::{self, Color32, RichText, Sense, Stroke, Vec2};
 
 use crate::clock::now_ms;
-use crate::model::timezone::{bar_local_ms, effective_offset_secs, utc_from_local_ms};
+use crate::model::timezone::{
+    bar_local_ms, effective_offset_secs, moment_local_ms, utc_from_local_ms,
+};
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, time_text::date_text};
 use crate::ui::kit::{sheet, time_text::time_text};
 use crate::ui::theme;
 use degenview_market_core::calendar::{civil_from_days, days_from_civil};
-use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::bucket::Calendar;
 
 /// Owned by the workspace; `show` mutates it. `open` gates the modal, `draft_ms` is the
 /// UTC instant (epoch milliseconds) the fields currently hold.
@@ -22,8 +24,8 @@ pub struct ReplayDateSheetState {
     draft_ms: i64,
     display_year: i64,
     display_month: i64,
-    /// The chart's grid when its bars are days or longer: they are picked by date alone.
-    daily: Option<Grid>,
+    /// The chart's bars when they are told by a date: they are picked by date alone.
+    dated: Option<Calendar>,
 }
 
 impl ReplayDateSheetState {
@@ -35,14 +37,14 @@ impl ReplayDateSheetState {
 
     /// Open the sheet, seeding the draft to the midpoint of the loaded chart (or now
     /// when the chart has no data yet).
-    pub fn open(&mut self, timeline: &[i64], daily: Option<Grid>) {
-        self.daily = daily;
+    pub fn open(&mut self, timeline: &[i64], calendar: Option<Calendar>) {
+        self.dated = calendar.filter(|calendar| calendar.is_dated());
         self.open = true;
         self.draft_ms = match range_of(timeline) {
             Some((lo, hi)) => lo + (hi - lo) / 2,
             None => now_ms(),
         };
-        (self.display_year, self.display_month, ..) = local_fields(self.draft_ms, daily);
+        (self.display_year, self.display_month, ..) = local_fields(self.draft_ms, self.dated);
     }
 }
 
@@ -76,10 +78,10 @@ pub fn show(
                 presets(ui, &mut state.draft_ms, range);
                 if state.draft_ms != before_preset {
                     (state.display_year, state.display_month, ..) =
-                        local_fields(state.draft_ms, state.daily);
+                        local_fields(state.draft_ms, state.dated);
                 }
                 picker(ui, state, timeline, range);
-                snap_preview(ui, state.draft_ms, timeline, state.daily);
+                snap_preview(ui, state.draft_ms, timeline, state.dated);
                 buttons(ui, &mut result, state.draft_ms, range.is_some());
             });
     });
@@ -155,7 +157,7 @@ fn picker(
             calendar_header(ui, state, lo, hi);
             ui.add_space(7.0);
             calendar_grid(ui, state, timeline, lo, hi);
-            if state.daily.is_none() {
+            if state.dated.is_none() {
                 ui.add_space(10.0);
                 ui.separator();
                 ui.add_space(8.0);
@@ -175,8 +177,8 @@ fn calendar_header(ui: &mut egui::Ui, state: &mut ReplayDateSheetState, lo: i64,
             .size(14.0),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let upper = local_fields(hi, state.daily);
-            let lower = local_fields(lo, state.daily);
+            let upper = local_fields(hi, state.dated);
+            let lower = local_fields(lo, state.dated);
             let current = month_index(state.display_year, state.display_month);
             if ui
                 .add_enabled(
@@ -210,7 +212,7 @@ fn calendar_grid(
     let first_day = days_from_civil(state.display_year, state.display_month, 1);
     let offset = (first_day + 3).rem_euclid(7) as usize; // Monday-first; 1970-01-01 was Thursday.
     let month_days = days_in_month(state.display_year, state.display_month) as usize;
-    let selected = local_fields(state.draft_ms, state.daily);
+    let selected = local_fields(state.draft_ms, state.dated);
     egui::Grid::new("replay-calendar-grid")
         .spacing([4.0, 3.0])
         .show(ui, |ui| {
@@ -234,7 +236,7 @@ fn calendar_grid(
                         (selected.3, selected.4),
                         timeline,
                         (lo, hi),
-                        state.daily,
+                        state.dated,
                     );
                     let active = selected.0 == state.display_year
                         && selected.1 == state.display_month
@@ -276,16 +278,16 @@ fn day_choice(
     (hour, minute): (i64, i64),
     timeline: &[i64],
     (lo, hi): (i64, i64),
-    daily: Option<Grid>,
+    dated: Option<Calendar>,
 ) -> (i64, bool) {
-    if let Some(grid) = daily {
+    if let Some(calendar) = dated {
         // Dates, not instants: a provider may stamp a day at its own midnight, not UTC's.
         let date = days_from_civil(year, month, day);
         let bar = timeline
             .iter()
             .rev()
-            .find(|t| grid.trading_day(**t) <= date);
-        let enabled = (grid.trading_day(lo)..=grid.trading_day(hi)).contains(&date);
+            .find(|t| day_of(calendar, **t) <= date);
+        let enabled = (day_of(calendar, lo)..=day_of(calendar, hi)).contains(&date);
         return (bar.copied().unwrap_or(lo), enabled);
     }
     let enabled =
@@ -340,7 +342,7 @@ fn shift_month(state: &mut ReplayDateSheetState, delta: i64) {
     state.display_month = index.rem_euclid(12) + 1;
 }
 
-fn snap_preview(ui: &mut egui::Ui, draft_ms: i64, timeline: &[i64], daily: Option<Grid>) {
+fn snap_preview(ui: &mut egui::Ui, draft_ms: i64, timeline: &[i64], dated: Option<Calendar>) {
     let Some(bar) = snap_to(timeline, draft_ms) else {
         return;
     };
@@ -348,9 +350,9 @@ fn snap_preview(ui: &mut egui::Ui, draft_ms: i64, timeline: &[i64], daily: Optio
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
         scope_icon(ui);
-        let local_bar = bar_local_ms(bar, daily);
+        let local_bar = local_ms(bar, dated);
         let date = date_text(local_bar);
-        let text = match daily {
+        let text = match dated {
             Some(_) => tr!("Snaps to the bar on {date}", date = date),
             None => tr!(
                 "Snaps to the bar at {date} {time}",
@@ -413,8 +415,20 @@ fn split_utc(epoch_ms: i64) -> (i64, i64, i64, i64, i64, i64) {
     (year, month, day, rest / 3_600, rest % 3_600 / 60, rest % 60)
 }
 
-fn local_fields(epoch_ms: i64, daily: Option<Grid>) -> (i64, i64, i64, i64, i64, i64) {
-    split_utc(bar_local_ms(epoch_ms, daily))
+fn local_ms(epoch_ms: i64, dated: Option<Calendar>) -> i64 {
+    dated.map_or_else(
+        || moment_local_ms(epoch_ms),
+        |calendar| bar_local_ms(epoch_ms, calendar),
+    )
+}
+
+/// The day, counted from 1970, a bar of a dated calendar is picked by.
+fn day_of(calendar: Calendar, epoch_ms: i64) -> i64 {
+    bar_local_ms(epoch_ms, calendar).div_euclid(86_400_000)
+}
+
+fn local_fields(epoch_ms: i64, dated: Option<Calendar>) -> (i64, i64, i64, i64, i64, i64) {
+    split_utc(local_ms(epoch_ms, dated))
 }
 
 fn from_local(year: i64, month: i64, day: i64, hour: i64, minute: i64) -> i64 {
@@ -458,6 +472,15 @@ fn random_unit() -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use degenview_market_core::Timeframe;
+    use degenview_market_core::market::bucket::Grid;
+
+    fn daily(grid: Grid) -> Calendar {
+        Calendar {
+            grid,
+            timeframe: Timeframe::DAY_1,
+        }
+    }
 
     #[test]
     fn a_click_on_a_day_picks_that_days_daily_bar() {
@@ -471,7 +494,7 @@ mod tests {
                     (0, 0),
                     &days,
                     (days[0], days[2]),
-                    Some(Grid::Utc),
+                    Some(daily(Grid::Utc)),
                 );
                 assert_eq!(choice, (days[1], true), "{zone:?}");
             });
@@ -484,7 +507,7 @@ mod tests {
                 (0, 0),
                 &stamped,
                 (stamped[0], stamped[2]),
-                Some(Grid::UsEquities),
+                Some(daily(Grid::UsEquities)),
             );
             assert_eq!(choice, (bar, true), "March {date}");
         }

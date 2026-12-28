@@ -1,5 +1,12 @@
 use super::*;
 use crate::model::Anchor;
+use degenview_market_core::Timeframe;
+use degenview_market_core::market::bucket::Grid;
+
+const HOURLY: Calendar = Calendar {
+    grid: Grid::Utc,
+    timeframe: Timeframe::HOUR_1,
+};
 
 fn line(id: u64) -> Drawing {
     Drawing::build(
@@ -27,7 +34,7 @@ fn inputs<'a>(
 ) -> Inputs<'a> {
     static NO_OVERLAYS: std::sync::OnceLock<OverlayList> = std::sync::OnceLock::new();
     Inputs {
-        daily: None,
+        calendar: HOURLY,
         title: "BTCUSDT",
         source: "Binance",
         indicators: config,
@@ -171,7 +178,7 @@ fn a_row_says_what_is_the_drawing_s_own_and_not_the_tool_it_was_drawn_with() {
     let price = PriceFormat::AUTO;
     let prices = format!("{} → {}", price.format(1.0), price.format(2.0));
     assert_eq!(row(1).label, prices);
-    assert_eq!(row(1).detail, date_of(0, None));
+    assert_eq!(row(1).detail, date_of(0, HOURLY));
     assert_eq!(row(2).label, "My level");
     assert_eq!(
         (row(1).name.as_str(), row(2).name.as_str()),

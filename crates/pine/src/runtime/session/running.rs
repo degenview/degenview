@@ -329,8 +329,9 @@ impl Session {
             self.history_end = self.history_end_for(self.symbol.data_delay_ms);
         }
         self.working.instructions = 0;
+        let times = self.bar_times(open_time);
         self.logs
-            .begin_bar(open_time, self.working.bar_index, realtime, confirmed);
+            .begin_bar(times, self.working.bar_index, realtime, confirmed);
         let chart_bar_index = self.working.bar_index;
         if let Some(Hooks::Debug(debug)) = self.hooks.as_deref_mut() {
             debug.begin_bar(chart_bar_index);
@@ -355,7 +356,7 @@ impl Session {
         };
         let candle = event.candle;
         let mut context = RuntimeContext::new(candle.clone(), flags);
-        context.time = self.bar_opens(candle.open_time);
+        context.time = times.opens_ms;
         if self.is_strategy() {
             self.working.broker.process(
                 candle.clone(),
@@ -471,6 +472,7 @@ impl Session {
         let mut output = VisualOutput {
             overlay: self.program.declaration.overlay,
             bar_count,
+            calendar: self.shown_calendar(),
             plots: sorted_by_id(&w.plots)
                 .into_iter()
                 .map(crate::outputs::PlotOutput::shifted)

@@ -1,5 +1,6 @@
 //! Pine output on charts: rendering, report, style view and the script catalog.
 
+pub mod bar_time;
 pub mod chart_render;
 pub mod geometry;
 pub mod logs_view;

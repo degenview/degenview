@@ -515,7 +515,8 @@ fn an_indicator_has_no_coverage_and_its_bars_are_still_days() {
         preview.visual().is_some()
     });
     assert!(preview.coverage().is_none());
-    assert!(preview.daily_grid().is_some());
+    let calendar = preview.visual().and_then(|visual| visual.calendar);
+    assert!(calendar.is_some_and(|calendar| calendar.is_dated()));
 }
 
 #[test]

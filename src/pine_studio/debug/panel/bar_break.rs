@@ -11,7 +11,9 @@ use crate::i18n::{tr, tr_c};
 use crate::pine_studio::debug::{DebugPanel, PanelAction, parse_bar_break};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
+use crate::ui::pine::bar_time;
 use crate::ui::theme;
+use degenview_market_core::market::bucket::Calendar;
 use degenview_pine::debug::BarBreak;
 
 /// Where the armed stop lands among the chart's bars.
@@ -44,11 +46,19 @@ fn armed(panel: &DebugPanel) -> Option<Armed> {
             } else {
                 Armed::Missing(tr!(
                     "No bar opens at or after {time}",
-                    time = bar_time_text(time)
+                    time = missing_text(panel, time)
                 ))
             }
         }
     })
+}
+
+/// A time no bar reaches, as the list of dates would write it. A date the chart does have (the time
+/// is of a shorter bar, picked before the timeframe changed) is written with its time.
+fn missing_text(panel: &DebugPanel, time_ms: i64) -> String {
+    bar_time::iso_date(panel.bar_calendar, time_ms)
+        .filter(|date| panel.day_labels.last() != Some(date))
+        .unwrap_or_else(|| bar_time_text(time_ms))
 }
 
 pub(super) fn show(ui: &mut Ui, context: &mut Context<'_>) {
@@ -199,6 +209,7 @@ fn pickers(ui: &mut Ui, context: &mut Context<'_>, armed_bar: Option<usize>) {
         days.iter()
             .position(|day| (day.first..day.end).contains(&bar))
     });
+    let dated = panel.bar_calendar.is_some_and(Calendar::is_dated);
     // A chart of daily bars has one a day; the time of day would only ever say 00:00.
     let intraday = days.iter().any(|day| day.end - day.first > 1);
     {
@@ -208,7 +219,11 @@ fn pickers(ui: &mut Ui, context: &mut Context<'_>, armed_bar: Option<usize>) {
             &panel.day_labels,
             day.unwrap_or(usize::MAX),
             !days.is_empty(),
-            tr!("Date (UTC)"),
+            if dated {
+                tr!("Date")
+            } else {
+                tr!("Date (UTC)")
+            },
         );
         if let Some(chosen) = chosen {
             // Keep the time of day when the new date has a bar at it, else take the first.
@@ -248,16 +263,19 @@ fn pickers(ui: &mut Ui, context: &mut Context<'_>, armed_bar: Option<usize>) {
     }
 }
 
+/// When the bar stamped `open_ms` is: its trading date, or the moment it opens.
+fn bar_open_text(calendar: Option<Calendar>, open_ms: i64) -> String {
+    bar_time::iso_date(calendar, open_ms)
+        .unwrap_or_else(|| tr!("{time} UTC", time = bar_time_text(open_ms)))
+}
+
 /// What is armed, in words, and a way to take it back.
 fn status(ui: &mut Ui, context: &mut Context<'_>, armed: &Armed) {
     let (accent, headline, detail) = match armed {
         Armed::Bar(index) => (
             true,
             tr!("Stops at bar {index}", index = index),
-            tr!(
-                "{time} UTC",
-                time = bar_time_text(context.panel.bar_times[*index])
-            ),
+            bar_open_text(context.panel.bar_calendar, context.panel.bar_times[*index]),
         ),
         Armed::Missing(reason) => (false, reason.clone(), String::new()),
     };
@@ -306,4 +324,47 @@ fn status(ui: &mut Ui, context: &mut Context<'_>, armed: &Armed) {
                 });
             });
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::store::{SharedStore, Store};
+    use degenview_market_core::{Timeframe, market::bucket::Grid};
+    use std::sync::{Arc, Mutex};
+
+    const HOUR: i64 = 3_600_000;
+    /// 22 December 2026, 00:00 UTC.
+    const TUESDAY: i64 = 1_797_897_600_000;
+
+    /// What the panel says of a stop at `time_ms` past its only bar, stamped `TUESDAY`.
+    fn missing(grid: Grid, time_ms: i64) -> String {
+        let shared: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
+        let mut panel = DebugPanel::load(&shared);
+        let timeframe = Timeframe::DAY_1;
+        panel.set_bars(vec![TUESDAY], Some(Calendar { grid, timeframe }), None);
+        panel.bar_break = Some(bar_time_text(time_ms));
+        match armed(&panel) {
+            Some(Armed::Missing(reason)) => reason,
+            _ => panic!("the stop lands on a bar"),
+        }
+    }
+
+    #[test]
+    fn a_stop_past_the_last_bar_names_a_day_by_its_date() {
+        // Wednesday's stamp at New York midnight.
+        assert_eq!(
+            missing(Grid::UsEquities, TUESDAY + 29 * HOUR),
+            "No bar opens at or after 2026-12-23"
+        );
+        // Tuesday has a bar: only the time says why the stop misses it.
+        assert_eq!(
+            missing(Grid::UsEquities, TUESDAY + 18 * HOUR),
+            "No bar opens at or after 2026-12-22 18:00"
+        );
+        assert_eq!(
+            missing(Grid::Utc, TUESDAY + 24 * HOUR),
+            "No bar opens at or after 2026-12-23"
+        );
+    }
 }

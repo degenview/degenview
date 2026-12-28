@@ -9,8 +9,9 @@
 use crate::format;
 use crate::i18n::{tr, tr_c};
 use crate::model::PriceFormat;
+use crate::model::timezone::{bar_local_ms, moment_local_ms};
 use crate::model::watchlist::quote::compact_number;
-use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::bucket::{Calendar, Grid};
 use degenview_market_core::{Kline, Timeframe};
 
 /// How a column's numbers read.
@@ -140,10 +141,14 @@ impl TableFeed {
         };
         match column {
             Column::Time => {
-                let is_calendar = self.timeframe.is_some_and(|tf| !tf.is_intraday());
-                let local_ms = crate::model::timezone::bar_local_ms(
-                    kline.open_time,
-                    is_calendar.then_some(self.grid),
+                let calendar = self.timeframe.map(|timeframe| Calendar {
+                    grid: self.grid,
+                    timeframe,
+                });
+                let is_calendar = calendar.is_some_and(Calendar::is_dated);
+                let local_ms = calendar.map_or_else(
+                    || moment_local_ms(kline.open_time),
+                    |calendar| bar_local_ms(kline.open_time, calendar),
                 );
                 if self.seconds && !is_calendar {
                     format::timestamp_seconds(local_ms)

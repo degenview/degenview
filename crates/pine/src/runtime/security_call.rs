@@ -1901,7 +1901,8 @@ impl Session {
             self.working.bar_index == 0,
         );
         let mut security_context = RuntimeContext::new(candle.clone(), flags);
-        security_context.time = self.bar_opens(candle.open_time);
+        let times = self.bar_times(candle.open_time);
+        security_context.time = times.opens_ms;
         let requested = LogRequest {
             symbol: if request.symbol.is_empty() {
                 self.symbol.ticker_id.clone()
@@ -1914,7 +1915,7 @@ impl Session {
         if debugging {
             self.debug_enter_security(&requested.symbol, requested.interval_seconds);
         }
-        self.logs.enter_request(requested, candle.open_time, commit);
+        self.logs.enter_request(requested, times, commit);
         // The script variables the expression reads are computed on this series, not read off the chart.
         let slice = self
             .security_slices

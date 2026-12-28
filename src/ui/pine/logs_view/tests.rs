@@ -13,6 +13,7 @@ fn event(sequence: u64, level: LogLevel, message: &str) -> LogEvent {
         message: message.to_owned(),
         time_ms: 1_700_000_000_000 + sequence as i64 * 60_000,
         bar_time_ms: 0,
+        calendar: None,
         bar_index: Some(sequence as i64),
         realtime: false,
         confirmed: true,
@@ -341,6 +342,40 @@ fn the_range_pill_says_what_it_waits_for_and_what_it_keeps() {
     assert!(one_day.contains(" – "), "{one_day}");
     state.set_range(at, at + 2 * 86_400_000);
     assert_eq!(range_label(&state).matches(", ").count(), 2);
+    // Daily bars of a stock, stamped at UTC midnight, are named by their dates.
+    state.calendar = daily_stock();
+    let day = 1_797_897_600_000;
+    state.set_range(day, day);
+    assert_eq!(range_label(&state), "Bar Dec 22, 2026");
+    state.set_range(day, day + 86_400_000);
+    assert_eq!(range_label(&state), "Dec 22, 2026 – Dec 23, 2026");
+    // The same day a year apart keeps both dates, and one bar told by two stamps is one bar.
+    state.set_range(day - 365 * 86_400_000, day);
+    assert_eq!(range_label(&state), "Dec 22, 2025 – Dec 22, 2026");
+    state.set_range(day, day + 5 * 3_600_000);
+    assert_eq!(range_label(&state), "Bar Dec 22, 2026");
+}
+
+fn daily_stock() -> Option<Calendar> {
+    Some(Calendar {
+        grid: degenview_market_core::market::bucket::Grid::UsEquities,
+        timeframe: degenview_market_core::Timeframe::DAY_1,
+    })
+}
+
+#[test]
+fn a_message_on_a_stocks_day_shows_the_open_of_its_session() {
+    let mut written = event(0, LogLevel::Info, "crossed");
+    written.time_ms = 1_797_949_800_000;
+    written.calendar = daily_stock();
+    let mut rig = Rig::new(history(vec![written.clone()]));
+    rig.settle();
+    let text = rig.text();
+    assert!(text.contains("2026-12-22T09:30:00.000-05:00"), "{text}");
+    // What "Copy with time" puts before the message.
+    assert_eq!(stamp(&written), "2026-12-22T09:30:00.000-05:00");
+    written.calendar = None;
+    assert_eq!(stamp(&written), "2026-12-22T14:30:00.000Z");
 }
 
 /// The pill alone, 26 high at the top left, and what a click at `at` on it asks for.

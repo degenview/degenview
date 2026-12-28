@@ -5,7 +5,7 @@
 //! without importing `service`. The system offset provider is registered once at startup from
 //! `lib.rs`, matching the pattern used by `model::pine::bundled`.
 
-use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::bucket::Calendar;
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -246,19 +246,23 @@ pub fn chart_timestamp(epoch_ms: i64) -> String {
 
 const DAY_MS: i64 = 86_400_000;
 
-/// A bar's open as the wall clock it is read by. `daily` is the grid of a chart of days or longer,
-/// whose bars are trading dates that no time zone moves; `None` is a shorter bar.
-pub fn bar_local_ms(epoch_ms: i64, daily: Option<Grid>) -> i64 {
-    daily.map_or_else(
-        || epoch_ms.saturating_add(effective_offset_secs(epoch_ms).saturating_mul(1_000)),
-        |grid| grid.dated_ms(epoch_ms),
-    )
+/// A moment as the wall clock of the chart's time zone, in epoch milliseconds read as if UTC.
+pub fn moment_local_ms(epoch_ms: i64) -> i64 {
+    epoch_ms.saturating_add(effective_offset_secs(epoch_ms).saturating_mul(1_000))
+}
+
+/// A bar's open as the wall clock it is read by: midnight of its date where the bar is told by one
+/// ([`Calendar::trading_date`]), which no time zone moves, else the chart's time zone.
+pub fn bar_local_ms(epoch_ms: i64, calendar: Calendar) -> i64 {
+    calendar
+        .trading_date(epoch_ms)
+        .map_or_else(|| moment_local_ms(epoch_ms), |day| day * DAY_MS)
 }
 
 /// A bar's open as a list writes it: the date alone for a day and longer.
-pub fn bar_timestamp(epoch_ms: i64, daily: Option<Grid>) -> String {
-    let mut text = crate::format::timestamp(bar_local_ms(epoch_ms, daily));
-    if daily.is_some() {
+pub fn bar_timestamp(epoch_ms: i64, calendar: Calendar) -> String {
+    let mut text = crate::format::timestamp(bar_local_ms(epoch_ms, calendar));
+    if calendar.is_dated() {
         text.truncate("YYYY-MM-DD".len());
     }
     text
@@ -280,6 +284,15 @@ pub fn utc_from_local_ms(local_ms: i64, offset: impl Fn(i64) -> i64) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use degenview_market_core::Timeframe;
+    use degenview_market_core::market::bucket::Grid;
+
+    fn calendar(timeframe: Timeframe) -> Calendar {
+        Calendar {
+            grid: Grid::Utc,
+            timeframe,
+        }
+    }
 
     #[test]
     fn every_city_names_a_zone() {
@@ -437,8 +450,14 @@ mod tests {
         // 2024-03-05 00:00 UTC.
         let open = 1_709_596_800_000;
         with_timezone(ChartTimezone::NewYork, || {
-            assert_eq!(bar_timestamp(open, Some(Grid::Utc)), "2024-03-05");
-            assert_eq!(bar_timestamp(open, None), "2024-03-04 19:00");
+            assert_eq!(
+                bar_timestamp(open, calendar(Timeframe::DAY_1)),
+                "2024-03-05"
+            );
+            assert_eq!(
+                bar_timestamp(open, calendar(Timeframe::HOUR_1)),
+                "2024-03-04 19:00"
+            );
         });
     }
 }

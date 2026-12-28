@@ -642,12 +642,9 @@ fn three_clicks_copy_the_bars_between_the_first_two() {
     let scale = scale(false);
     let proj = projection(&data, &scale);
     // Bars 1 to 4 copied, set down at bar 7: four bars.
-    let geometry =
-        forecast_shapes::captured_pattern(&[at(1, 100.0), at(4, 100.0), at(7, 100.0)], None, &proj)
+    let copy =
+        forecast_shapes::captured_pattern(&[at(1, 100.0), at(4, 100.0), at(7, 100.0)], &proj)
             .unwrap();
-    let Geometry::Bars(copy) = geometry else {
-        panic!("a bars pattern");
-    };
     assert_eq!(copy.bars.len(), 4);
     assert_eq!(copy.at, at(7, 100.0));
     assert_eq!((copy.from_ms, copy.to_ms), (60_000, 4 * 60_000));
@@ -657,9 +654,7 @@ fn three_clicks_copy_the_bars_between_the_first_two() {
         Some(Geometry::Measure { .. })
     ));
     assert!(forecast_shapes::bars_preview(&[at(1, 100.0)], &proj).is_none());
-    assert!(
-        forecast_shapes::captured_pattern(&[at(1, 100.0), at(4, 100.0)], None, &proj).is_none()
-    );
+    assert!(forecast_shapes::captured_pattern(&[at(1, 100.0), at(4, 100.0)], &proj).is_none());
 }
 
 // MARK: Ghost feed

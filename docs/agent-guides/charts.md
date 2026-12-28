@@ -57,6 +57,15 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   clock.
 - `axis_decimals` (0–12) and `axis_small_prices` stay chart-local across template application.
 
+### Dates of bars
+
+`Calendar::trading_date` is the one answer to which date a bar is called by: every day or longer
+bar is told by a date, which no time zone moves, a shorter one by the moment it opens in the
+chart's zone. A screen takes a `Calendar` (`Chart::calendar_in`, `VisualOutput::calendar`), never a
+grid and a timeframe apart, and writes the time with `model::timezone::bar_local_ms` /
+`bar_timestamp`, or `ui::pine::bar_time` for a script's. Take the calendar of the bars the time is
+of, not of whichever chart has the focus.
+
 ## A chart with no candles
 
 `ChartCard::paint_placeholder` draws what stands there instead, in this order: the provider's error,

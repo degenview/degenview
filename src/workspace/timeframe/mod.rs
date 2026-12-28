@@ -9,6 +9,7 @@ use super::chart::Chart;
 use crate::model::ChartSyncSettings;
 use crate::store::timeframe_picker::TimeframeEdit;
 use crate::ui::workspace::interval_jump::{self, IntervalJump};
+use degenview_market_core::market::bucket::Calendar;
 use degenview_market_core::{InstrumentId, Listing, Timeframe};
 use eframe::egui;
 
@@ -16,6 +17,15 @@ impl Chart {
     /// The timeframe this chart is on, in a tab whose shared one is `shared`.
     pub(super) fn timeframe_in(&self, shared: Timeframe) -> Timeframe {
         self.own_timeframe.unwrap_or(shared)
+    }
+
+    /// The bars this chart shows in a tab whose shared timeframe is `shared`: what their times are
+    /// shown by.
+    pub(super) fn calendar_in(&self, shared: Timeframe) -> Calendar {
+        Calendar {
+            grid: self.grid(),
+            timeframe: self.timeframe_in(shared),
+        }
     }
 
     /// Drops the candles of the timeframe the chart was on and asks for `timeframe`'s.

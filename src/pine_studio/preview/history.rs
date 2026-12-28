@@ -7,7 +7,6 @@ use crate::service;
 use crate::service::work_queue::{self, Pending};
 use degenview_market::error::ProviderError;
 use degenview_market::venue::candles::CandleRequest;
-use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::history::{
     self, FULL_CANDLES, OlderHistory, PAGE, SCRIPT_DEPTH,
 };
@@ -111,16 +110,6 @@ impl PreviewState {
             let candles = std::mem::take(&mut self.candles);
             self.set_history(candles);
         }
-    }
-
-    /// The market's grid where the preview's bars are days or longer: they are named by their
-    /// trading date, whatever the script does.
-    pub(in crate::pine_studio) fn daily_grid(&self) -> Option<Grid> {
-        (!self.timeframe.is_intraday()).then(|| {
-            self.market
-                .source
-                .session_grid(&self.market.ticker, self.card.session())
-        })
     }
 
     /// The bars behind the strategy figures on screen: those of the run that made them, which is

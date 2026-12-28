@@ -27,7 +27,6 @@ use crate::model::{Anchor, Geometry, PriceFormat, Tool};
 use crate::ui::chart::series;
 use crate::ui::drawing::geometry as geo;
 use crate::ui::drawing::render::RulerReadout;
-use degenview_market_core::market::bucket::Grid;
 use eframe::egui::{Pos2, Rect, pos2, vec2};
 
 /// How far (px) beyond a shape its labels may reach, for its bounds: a position's stats are wide.
@@ -123,11 +122,7 @@ fn plate(
 /// The bars pattern a person has chosen with three clicks: the bars the chart draws from the bar of
 /// the first to the bar of the second, set down at the third. `None` for fewer than three anchors
 /// or nothing to copy.
-pub(super) fn captured_pattern(
-    anchors: &[Anchor],
-    daily: Option<Grid>,
-    proj: &Projection,
-) -> Option<Geometry> {
+pub(super) fn captured_pattern(anchors: &[Anchor], proj: &Projection) -> Option<BarsPattern> {
     let [from, to, at, ..] = anchors else {
         return None;
     };
@@ -137,7 +132,6 @@ pub(super) fn captured_pattern(
         bar_at(proj, to.time_ms),
         *at,
     )
-    .map(|pattern| Geometry::Bars(pattern.dated(daily)))
 }
 
 /// What a bars pattern shows while it is placed: the range being chosen (a date range) after the
@@ -149,8 +143,8 @@ pub(super) fn bars_preview(anchors: &[Anchor], proj: &Projection) -> Option<Geom
             a: *from,
             b: *to,
         }),
-        // Only a preview, which keeps no dates.
-        [_, _, _, ..] => captured_pattern(anchors, None, proj),
+        // Only a preview, which notes nothing of what it copied.
+        [_, _, _, ..] => captured_pattern(anchors, proj).map(Geometry::Bars),
         _ => None,
     }
 }
