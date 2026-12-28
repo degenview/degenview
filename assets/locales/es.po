@@ -625,6 +625,10 @@ msgid ""
 msgstr "Un día es una fecha UTC: la bolsa colombiana opera de 09:30 a 16:00 en hora de Nueva York."
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid "A day is a UTC date: India's National Stock Exchange trades from 09:15 to 15:30 in Mumbai."
+msgstr "Un día es una fecha UTC: la Bolsa Nacional de la India opera de 09:15 a 15:30 en Bombay."
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid ""
 "A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
 "Riyadh."
@@ -3922,6 +3926,14 @@ msgstr "Contraer sección"
 #: src/model/session_stats/mod.rs
 msgid "Colombian exchange days"
 msgstr "Días de la bolsa colombiana"
+
+#: src/model/session_stats/mod.rs
+msgid "Indian exchange days"
+msgstr "Días de la bolsa india"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Indian indices"
+msgstr "Índices de la India"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Color"
@@ -27502,8 +27514,8 @@ msgstr "Demo gratis"
 msgid "Kept in the system's password storage. Leave empty to keep the saved one."
 msgstr "Se guarda en el almacén de contraseñas del sistema. Déjalo vacío para conservar el guardado."
 
-msgid "Chart markets from dxFeed: its public demo, or the data your own dxFeed account has."
-msgstr "Gráficos de mercados de dxFeed: su demo pública o los datos de tu propia cuenta de dxFeed."
+msgid "Chart markets from dxFeed: its public demo, or the data your dxFeed or tastytrade account has."
+msgstr "Gráficos de mercados de dxFeed: su demo pública o los datos de tu cuenta de dxFeed o de tastytrade."
 
 msgid "Enter the whole address, starting with wss://"
 msgstr "Escribe la dirección completa, empezando por wss://"
@@ -27604,6 +27616,35 @@ msgstr "Da a la clave acceso de lectura a «Unified account management» y acces
 #: src/ui/settings/broker_words.rs
 msgid "Demo keys read and trade the demo account only. No real money is involved."
 msgstr "Las claves demo leen y operan solo la cuenta demo. No interviene dinero real."
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Buy & hold"
+msgstr "Comprar y mantener"
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Sharpe ratio"
+msgstr "Ratio de Sharpe"
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Slippage"
+msgstr "Deslizamiento"
+
+#: src/ui/pine/report.rs
+msgid "{amount} per order"
+msgstr "{amount} por orden"
+
+#: src/ui/pine/report.rs
+msgid "{amount} per contract"
+msgstr "{amount} por contrato"
+
+#: src/ui/pine/report.rs
+msgid "{count} tick"
+msgid_plural "{count} ticks"
+msgstr[0] "{count} tick"
+msgstr[1] "{count} ticks"
 
 #: src/trading/broker/backend.rs
 msgid "Available margin"

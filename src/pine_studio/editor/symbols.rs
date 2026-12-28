@@ -65,6 +65,8 @@ pub struct Symbol {
     body: Option<ScopeId>,
     /// The type as written, or as the initialiser constructs it: `Zone`, `array<float>`, `lib.Zone`.
     pub type_name: Option<String>,
+    /// What a variable is declared with, as written after `=`.
+    pub initialiser: Option<String>,
     /// A method's receiver: the type its first parameter declares.
     pub receiver: Option<String>,
     /// A function's or method's parameters, in order.
@@ -756,6 +758,7 @@ impl Builder<'_> {
             visible_from,
             body: None,
             type_name: None,
+            initialiser: None,
             receiver: None,
             params: Vec::new(),
         });
@@ -1214,16 +1217,23 @@ impl Builder<'_> {
                 .collect()
         };
         let header_end = tokens.last().map_or(0, |t| t.range.end);
+        // A counter starts with what stands between `=` and `to`.
+        let start = (tokens[split].kind == TokenKind::Assign)
+            .then(|| tokens[split + 1..].iter().position(|t| t.is_word("to")))
+            .flatten()
+            .filter(|length| *length > 0)
+            .map(|length| self.text(&tokens[split + 1..split + 1 + length]));
         for name in &names {
             let token = &tokens[*name];
             if let Some(text) = token.name() {
-                self.declare(
+                let id = self.declare(
                     loop_scope,
                     text,
                     Kind::LoopVariable,
                     token.range.clone(),
                     header_end,
                 );
+                self.table.symbols[id].initialiser.clone_from(&start);
             }
         }
         let rest: Vec<Tok> = tokens[split + 1..]
@@ -1301,6 +1311,8 @@ impl Builder<'_> {
                         .or_else(|| self.constructed_type(right));
                     let id = self.declare(scope, name, Kind::Variable, token.range.clone(), end);
                     self.table.symbols[id].type_name = written;
+                    self.table.symbols[id].initialiser =
+                        (!right.is_empty()).then(|| self.text(right));
                 }
             }
             None => self.uses(left, scope),

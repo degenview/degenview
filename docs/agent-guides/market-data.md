@@ -181,7 +181,7 @@ and is left to the guesses. Unit tests publish nothing from the network.
   still answers and lists the funds as shares until the next search finds them. Biquote's shares carry no
   flag, so it has no ETFs. A recent pick keeps the flag (`RecentMarket::etf`).
 - `VENUE:SYMBOL` text (`BINANCE:BTCUSDT`, `NASDAQ:AAPL`) is read only by `degenview_market_core::market::venue`
-  (watchlist slugs plus `US_EXCHANGES`, and `TSX`/`TSXV`/`TADAWUL`/`BVC`, which are Yahoo's `.TO`/`.V`/`.SR`/`.CL`); the watchlist import, the picker and Pine scripts all use
+  (watchlist slugs plus `US_EXCHANGES`, and `TSX`/`TSXV`/`TADAWUL`/`BVC`/`NSE`, which are Yahoo's `.TO`/`.V`/`.SR`/`.CL`/`.NS`); the watchlist import, the picker and Pine scripts all use
   it. An exchange names a listing, not a provider: each caller passes who serves US stocks
   (`api_keys::stock_source`, or `stock_source_looked_up` where it may wait: Alpaca with keys saved,
   else Yahoo Finance, whose share classes take a hyphen, `venue::us_ticker`). The TradingView import
@@ -1116,6 +1116,27 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   `-U` units (`DLR-U.TO`). No pre or post market, no fundamentals, events or options
   (`DataSource::is_us_stock`). A portfolio holds them in Canadian dollars
   ([Currencies](../portfolio-page.md#currencies)). Cboe Canada (`.NE`) is not offered.
+- **National Stock Exchange of India** (Yahoo Finance only: `.NS` shares and ETFs, shown as `NSE`, a
+  row of `yahoo_listing::LISTINGS`; the indices `^NSEI` and `^NSEBANK`, rows of
+  `index::STOCK_INDICES` with `IndexHours::Nse`). Rupees, weekdays 09:15 to 15:30 on India's clock
+  (`schedule::NSE`, `bucket::KOLKATA_ZONE`, no holidays modeled). Measured 2026-12-25 on
+  `RELIANCE.NS` and `^NSEI`: days are stamped at the open, intraday bars run from 09:15
+  (`ZoneRules::intraday_from_ms`), the hour is native for the indices alone (a share's own carries
+  no volume in the opening hour, so its hours are folded from half hours and reach 59 days; the last
+  one is a quarter hour from 15:15), and
+  every intraday answer ends a session with a flat row at 15:30, the official close, which is left
+  out as TradingView leaves it out (`ClosingPrint::LeftOut`; compared 2026-12-25 on `NSE:RELIANCE`
+  and `NSE:NIFTY`, whose hourly candles otherwise match Yahoo's). Index
+  intraday bars have no volume, and none is drawn for them. Tickers may hold `&` (`M&M.NS`).
+  `NSE:RELIANCE` reads as `RELIANCE.NS`, `NSE:NIFTY` and `NSE:BANKNIFTY` as the indices.
+  TradingView's `_` for `&` or `-` reads too (`NSE:M_M`, `NSE:BAJAJ_AUTO`). A day's candle waits
+  for its session to open (Yahoo sends one from the pre-open auction on), and the chart counts down
+  to the bar's close within 09:15 to 15:30 ([chart canvas](../chart-canvas.md#countdown-to-bar-close)).
+  **Not done**: BSE (`.BO`), other Indian indices, rupee portfolios. Yahoo's daily bars lack the Sunday Diwali session (8 November 2026)
+  that its monthly ones and TradingView hold. Every intraday
+  length also omits the first five minutes' volume, opening auction included (2m keeps some of it);
+  daily volume has it. No delay seen at the open of 28 December
+  2026.
 - **Saudi Exchange listings** (Yahoo Finance only: `.SR`, shown as `TADAWUL`, a row of `yahoo_listing::LISTINGS`)
   are shares and funds priced in riyals on `Grid::Zoned(&RIYADH_ZONE)`, the Riyadh clock (UTC+3 all
   year, like Vietnam's and Moscow's). Measured 2026-12-15 on `2222.SR` and `1120.SR`: Yahoo says
@@ -1459,8 +1480,37 @@ TradingView writes it. The suffix is read by `grammar::perpetual` (`split_open_i
 orders, no socket (`DataSource::streams_symbol`), prices counted in the asset.
 
 `crates/market/src/open_interest/` makes candles from samples of the open interest (a venue only
-implements `Samples`), and answers the watchlist price and the `_OI` search. Candles start at five
-minutes. Binance keeps 30 days; Bybit everything. The forming candle of a longer length and the one
-before it are made from the five-minute samples, which are kept in the candle archive (`ports::archive`), so
-a candle has the same high and low after a relaunch. Adding a venue: implement `Samples`, list it in
-`open_interest_of` and in its grammar, give it its lengths in `natives`.
+implements `Samples`: its history and its current reading), and answers the watchlist price and the
+`_OI` search. Candles start at five minutes. Bybit's API has everything; Binance's keeps 30 days.
+
+Older Binance history is in its public files (`binance::open_interest_files`:
+`data.binance.vision/data/futures/um/daily/metrics`, a zip and its checksum a day, BTCUSDT from
+September 2020, rows unsorted and some repeated). A file takes some 0.4 s, so:
+
+- Only candles of an hour or longer use them: a day is kept as one row per hour (the range of its
+  readings), about 4 MB for all of BTCUSDT instead of 60 MB. Charts under an hour, and lengths
+  made from such candles (45m, 90m), end where the API does.
+
+- Only a page of the past (`Span::Between`) reads them, 128 days and from a candle's opening, and
+  the chart asks again. A chart's opening, a watchlist or an alert reads them only where the
+  forming candle is longer than the API keeps (3M, 1Y).
+- A day is read once. Its hours are in the candle archive (`<SYMBOL>_OI#files`), and that it was
+  read, with how many rows the file had, in `#days`; a day without a file is remembered once it is too old to
+  still be published. Sixteen such days in a row are the start of the contract.
+- A file that cannot be read fails the answer, so the history has no hole; days read stay read.
+
+TradingView takes readings several times a minute; the venues' histories hold one every five. So:
+
+- Candles of the last 29 days are made from the five-minute history, older ones from a coarser
+  history fine enough for their length.
+- The forming candle also takes the current reading (`fapi/v1/openInterest`, Bybit's ticker), at
+  most every ten seconds. The five-minute samples are kept in the candle archive
+  (`ports::archive`), and of the readings one row for each five minutes with the range they
+  reached, so a candle keeps its wicks after a relaunch. History pages are read side by side.
+- Five-minute candles of the past have no wicks and cannot: there are only the readings at their two
+  ends. TradingView's have them.
+- Bybit's `openInterest` counts both sides, which is what TradingView charts;
+  `singleOpenInterest` is half of it.
+
+Adding a venue: implement `Samples`, list it in `open_interest_of` and in its grammar, give it its
+lengths in `natives`.

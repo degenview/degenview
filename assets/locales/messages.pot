@@ -452,6 +452,10 @@ msgid ""
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid "A day is a UTC date: India's National Stock Exchange trades from 09:15 to 15:30 in Mumbai."
+msgstr ""
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid ""
 "A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in Riyadh."
 msgstr ""
@@ -3367,6 +3371,11 @@ msgstr ""
 msgid "Buy"
 msgstr ""
 
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Buy & hold"
+msgstr ""
+
 #: src/ui/portfolio/empty.rs
 msgid "Buy BTC"
 msgstr ""
@@ -4046,8 +4055,8 @@ msgstr ""
 
 #: src/ui/settings/market_data.rs
 msgid ""
-"Chart markets from dxFeed: its public demo, or the data your own dxFeed "
-"account has."
+"Chart markets from dxFeed: its public demo, or the data your dxFeed or "
+"tastytrade account has."
 msgstr ""
 
 #: src/model/drawings/tool.rs
@@ -4902,6 +4911,14 @@ msgstr ""
 msgid "Colombian exchange days"
 msgstr ""
 
+#: src/model/session_stats/mod.rs
+msgid "Indian exchange days"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Indian indices"
+msgstr ""
+
 #: src/ui/drawing/properties/style.rs
 msgid "Color"
 msgstr ""
@@ -4980,7 +4997,9 @@ msgstr ""
 msgid "Comments"
 msgstr ""
 
+#: src/pine_studio/drawer/figures.rs
 #: src/ui/paper/account_sheet.rs
+#: src/ui/pine/report.rs
 msgid "Commission"
 msgstr ""
 
@@ -14118,6 +14137,7 @@ msgstr ""
 
 #: src/model/chart/snapshot/studio.rs
 #: src/ui/paper/account_sheet.rs
+#: src/ui/pine/report.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/data_sources/words.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
@@ -19542,6 +19562,11 @@ msgstr ""
 msgid "Sharing to {host}"
 msgstr ""
 
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Sharpe ratio"
+msgstr ""
+
 #: src/model/app_theme/color.rs
 msgid "Sheets and dialogs"
 msgstr ""
@@ -20145,6 +20170,11 @@ msgstr[1] ""
 
 #: src/model/drawings/style.rs
 msgid "Skull"
+msgstr ""
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Slippage"
 msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
@@ -26563,6 +26593,14 @@ msgid_plural "{amount} days"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/pine/report.rs
+msgid "{amount} per contract"
+msgstr ""
+
+#: src/ui/pine/report.rs
+msgid "{amount} per order"
+msgstr ""
+
 #: src/ui/portfolio/cards/value_chart.rs
 msgid "{amount} vs invested"
 msgstr ""
@@ -27457,6 +27495,12 @@ msgstr[1] ""
 #: src/ui/settings/sync.rs
 msgid "{count} template"
 msgid_plural "{count} templates"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/pine/report.rs
+msgid "{count} tick"
+msgid_plural "{count} ticks"
 msgstr[0] ""
 msgstr[1] ""
 

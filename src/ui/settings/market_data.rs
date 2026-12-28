@@ -133,7 +133,7 @@ impl Service {
                 "Connect a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
             ),
             Self::DxFeed => tr!(
-                "Chart markets from dxFeed: its public demo, or the data your own dxFeed account has."
+                "Chart markets from dxFeed: its public demo, or the data your dxFeed or tastytrade account has."
             ),
             Self::Bitpanda => tr!(
                 "Connect a Bitpanda Fusion API key to search and chart the crypto markets Bitpanda trades."

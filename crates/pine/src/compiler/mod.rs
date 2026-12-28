@@ -4,6 +4,7 @@
 
 pub mod program;
 pub mod registry;
+pub mod signature_forms;
 pub mod signatures;
 pub mod symbol_catalog;
 
@@ -493,6 +494,11 @@ fn apply_strategy_setting(name: &str, value: RuntimeValue, metadata: &mut Declar
         ("commission_value", _) => {
             if let Some(n) = value.number().filter(|n| *n >= 0.0) {
                 settings.commission_value = n;
+            }
+        }
+        ("risk_free_rate", _) => {
+            if let Some(n) = value.number().filter(|n| n.is_finite()) {
+                settings.risk_free_rate = n;
             }
         }
         ("slippage", _) => {
