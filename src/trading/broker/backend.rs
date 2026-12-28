@@ -9,13 +9,14 @@ use degenview_brokers::model::orders::{
     CancelOutcome, EditOutcome, EditPreview, EditWorld, FillFilter, HistoryFilter, OrderChange,
     OrderFingerprint,
 };
+use degenview_brokers::model::position::MarginSummary;
 use degenview_brokers::model::reducer::{OrderView, OverlayKind};
 use degenview_brokers::model::valuation;
 use degenview_brokers::{
     AccountId, Broker, BrokerError, BrokerSnapshot, Capabilities, ClientOrderId, Decimal,
-    ErrorKind, LiveFill, LiveOrder, MarketRef, OrderId, OrderKind, OrderSize, OrderStatus,
-    OrderType, Pending, PendingState, PendingView, ProductResolution, ProductSpec, Quote, Side,
-    Status, TifKind,
+    ErrorKind, LiveFill, LiveOrder, MarginMode, MarketRef, OrderId, OrderKind, OrderSize,
+    OrderStatus, OrderType, Pending, PendingState, PendingView, Position, PositionSide,
+    ProductResolution, ProductSpec, Quote, Side, Status, TifKind,
 };
 
 use super::commands::{Answer, BrokerCommands, CancelReport, HistoryChoice, cancel_report};
@@ -33,9 +34,9 @@ use crate::trading::draft::{
 use crate::trading::edit::EditVenue;
 use crate::trading::model::{
     AccountStats, AccountStrip, Amount, BackendState, BalanceRow, Binding, ChartLines, ChartOrder,
-    FillRow, Hero, HeroNote, MarketAccess, MarketRules, Note, OrderClass, OrderRow, Page,
-    QuoteView, RowStatus, StatCell, StatTone, TicketCaps, TimeInForce, Tone, Trend, Unavailable,
-    UnavailableKind, VenueInfo, VenueKind,
+    ChartPosition, FillRow, Hero, HeroNote, MarketAccess, MarketRules, Note, OrderClass, OrderRow,
+    Page, PositionRow, QuoteView, RowStatus, StatCell, StatTone, TicketCaps, TimeInForce, Tone,
+    Trend, Unavailable, UnavailableKind, VenueInfo, VenueKind,
 };
 use crate::trading::money;
 use crate::trading::task::Task;
@@ -313,6 +314,13 @@ fn tone(tone: StatusTone) -> Tone {
     }
 }
 
+fn reading_again(reason: &str) -> String {
+    tr!(
+        "Reconnecting ({reason}). What is shown may be out of date.",
+        reason = reason
+    )
+}
+
 fn state_of(snapshot: &BrokerSnapshot) -> BackendState {
     match &snapshot.status {
         Status::Connecting | Status::Syncing => BackendState::Connecting,
@@ -322,6 +330,10 @@ fn state_of(snapshot: &BrokerSnapshot) -> BackendState {
                 .to_owned(),
         ),
         Status::Live => BackendState::Ready,
+        // A venue that is only read has no orders to pause.
+        Status::Reconnecting { reason, .. } if is_read_only(snapshot.broker) => {
+            BackendState::Paused(reading_again(reason))
+        }
         Status::Reconnecting { reason, .. } => BackendState::Paused(tr!(
             "Reconnecting ({reason}). New orders are paused.",
             reason = reason
@@ -370,7 +382,11 @@ fn caps_of(caps: &Capabilities) -> TicketCaps {
                 OrderType::Market => Some(OrderClass::Market),
                 OrderType::Limit => Some(OrderClass::Limit),
                 OrderType::StopLimit => Some(OrderClass::StopLimit),
-                OrderType::Other => None,
+                // Kinds of orders only listed, never offered in the sheet.
+                OrderType::StopMarket
+                | OrderType::TakeProfit
+                | OrderType::TakeProfitMarket
+                | OrderType::Other => None,
             })
             .collect(),
         time_in_force: times_in_force(&caps.tif),
@@ -424,11 +440,13 @@ fn order_row(view: &OrderView, snapshot: &BrokerSnapshot) -> OrderRow {
         created_ms: order.created_ms,
         working,
         can_cancel: working
+            && !is_read_only(snapshot.broker)
             && view.overlay.is_none()
             && order.status != degenview_brokers::OrderStatus::CancelQueued,
-        can_edit: rules::edit_blocker(order, caps, view.overlay.is_some()).is_none(),
+        can_edit: !is_read_only(snapshot.broker)
+            && rules::edit_blocker(order, caps, view.overlay.is_some()).is_none(),
         note: order.reason.clone(),
-        edit_hint: if working {
+        edit_hint: if working && !is_read_only(snapshot.broker) {
             rules::edit_blocker(order, caps, view.overlay.is_some()).map(str::to_owned)
         } else {
             None
@@ -438,6 +456,171 @@ fn order_row(view: &OrderView, snapshot: &BrokerSnapshot) -> OrderRow {
         unconfirmed: false,
         pending: false,
         fees: order.fees,
+    }
+}
+
+/// Positions read longer ago than this say how old they are.
+const POSITIONS_STALE_MS: i64 = 30_000;
+
+/// Whether the venue is only read.
+fn is_read_only(broker: degenview_brokers::BrokerId) -> bool {
+    degenview_brokers::registry::by_id(broker).is_some_and(|b| b.descriptor().read_only)
+}
+
+fn pnl_figure(pnl: Decimal, asset: &str) -> (String, StatTone) {
+    let tone = match pnl.cmp(&Decimal::ZERO) {
+        std::cmp::Ordering::Greater => StatTone::Profit,
+        std::cmp::Ordering::Less => StatTone::Loss,
+        std::cmp::Ordering::Equal => StatTone::Neutral,
+    };
+    let sign = if pnl > Decimal::ZERO { "+" } else { "" };
+    (format!("{sign}{}", money::money(pnl, asset)), tone)
+}
+
+/// A position's prices in its market's step, or as the venue wrote them when the market's rules are
+/// not read.
+fn position_price(snapshot: &BrokerSnapshot, position: &Position, price: Decimal) -> String {
+    snapshot.product(&position.product).map_or_else(
+        || rules::display(price),
+        |spec| rules::price_display(price, spec),
+    )
+}
+
+pub(crate) fn position_rows(snapshot: &BrokerSnapshot) -> Vec<PositionRow> {
+    snapshot
+        .positions
+        .iter()
+        .map(|position| {
+            let price = |price| position_price(snapshot, position, price);
+            PositionRow {
+                market: position.product.as_str().to_owned(),
+                source: source_of(snapshot.broker),
+                long: position.side == PositionSide::Long,
+                size: position.size,
+                entry: price(position.entry_price),
+                mark: position.mark_price.map(price),
+                liquidation: position.liquidation_price.map(price),
+                leverage: position.leverage,
+                isolated: position
+                    .margin_mode
+                    .map(|mode| mode == MarginMode::Isolated),
+                margin: position
+                    .margin
+                    .map(|margin| money::money(margin, &position.settle_asset)),
+                pnl: position
+                    .unrealized_pnl
+                    .map(|pnl| pnl_figure(pnl, &position.settle_asset)),
+            }
+        })
+        .collect()
+}
+
+/// The account's margin, the asset holding the most first: a venue lists them in no stated order.
+fn margins(snapshot: &BrokerSnapshot) -> Vec<&MarginSummary> {
+    let mut margins: Vec<&MarginSummary> = snapshot.margin.iter().collect();
+    margins.sort_by_key(|margin| std::cmp::Reverse(margin.equity.unwrap_or_default()));
+    margins
+}
+
+/// Whether what was last read about positions can no longer be taken for current.
+fn positions_stale(snapshot: &BrokerSnapshot) -> bool {
+    snapshot.status != Status::Live
+        || positions_age_ms(snapshot).is_some_and(|age| age > POSITIONS_STALE_MS)
+}
+
+fn positions_age_ms(snapshot: &BrokerSnapshot) -> Option<i64> {
+    snapshot
+        .positions_ms
+        .map(|read| degenview_brokers::Clock::now_ms(&degenview_brokers::SystemClock) - read)
+}
+
+/// The strip of a venue with positions: the venue's own margin figures.
+pub(crate) fn margin_stats(snapshot: &BrokerSnapshot) -> AccountStats {
+    let margins = margins(snapshot);
+    let margin = margins.first().copied();
+    let figure = |value: Option<Decimal>| {
+        margin.zip(value).map_or_else(
+            || "—".to_owned(),
+            |(margin, value)| money::money(value, &margin.asset),
+        )
+    };
+    let pnl = margin.and_then(|m| {
+        m.unrealized_pnl
+            .map(|pnl| pnl_figure(pnl, m.asset.as_str()))
+    });
+    let cell = |title: String, value: String, tone, help: String| StatCell {
+        title,
+        value,
+        tone,
+        help,
+    };
+    let mut cells = vec![
+        cell(
+            tr!("Available margin").to_owned(),
+            figure(margin.and_then(|m| m.available_margin)),
+            StatTone::Neutral,
+            tr!("Free to open new positions").to_owned(),
+        ),
+        cell(
+            tr!("Used margin").to_owned(),
+            figure(margin.and_then(|m| m.used_margin)),
+            StatTone::Neutral,
+            tr!("Held by open positions and orders").to_owned(),
+        ),
+        cell(
+            tr!("Unrealized P&L").to_owned(),
+            pnl.as_ref()
+                .map_or_else(|| "—".to_owned(), |(text, _)| text.clone()),
+            pnl.map_or(StatTone::Neutral, |(_, tone)| tone),
+            tr!("Profit or loss of the open positions at the mark price").to_owned(),
+        ),
+        cell(
+            tr!("Positions").to_owned(),
+            if snapshot.positions_ms.is_some() {
+                snapshot.positions.len().to_string()
+            } else {
+                "—".to_owned()
+            },
+            StatTone::Neutral,
+            tr!("Open positions").to_owned(),
+        ),
+    ];
+    // Money of another kind is stated apart: adding the two would invent a rate between them.
+    for other in margins.iter().skip(1) {
+        let stated = |value: Option<Decimal>| {
+            value.map_or_else(|| "—".to_owned(), |v| money::money(v, &other.asset))
+        };
+        if other.equity.is_some_and(|equity| !equity.is_zero()) {
+            cells.push(cell(
+                tr!("{asset} equity", asset = other.asset),
+                stated(other.equity),
+                StatTone::Neutral,
+                tr!(
+                    "Available {available}, used {used}",
+                    available = stated(other.available_margin),
+                    used = stated(other.used_margin)
+                ),
+            ));
+        }
+    }
+    if let Some(fees) = &snapshot.fees
+        && let (Some(maker), Some(taker)) = (fees.maker_rate, fees.taker_rate)
+    {
+        cells.push(cell(
+            tr!("Fees").to_owned(),
+            format!("{} / {}", money::percent(maker), money::percent(taker)),
+            StatTone::Neutral,
+            tr!("Maker / taker").to_owned(),
+        ));
+    }
+    AccountStats {
+        hero: Hero {
+            title: tr!("Equity").to_owned(),
+            value: figure(margin.and_then(|m| m.equity)),
+            help: None,
+            note: None,
+        },
+        cells,
     }
 }
 
@@ -619,7 +802,12 @@ impl TradingBackend for BrokerBackend {
             venue: TradingVenue::Broker(descriptor.id),
             name: descriptor.display_name.to_owned(),
             kind,
-            summary: if descriptor.real_money && descriptor.experimental {
+            summary: if descriptor.read_only {
+                tr!(
+                    "Experimental: reads your {broker} account. Orders are not placed from here.",
+                    broker = descriptor.display_name
+                )
+            } else if descriptor.real_money && descriptor.experimental {
                 tr!(
                     "Experimental: real orders on your {broker} account. Not yet checked with a real key.",
                     broker = descriptor.display_name
@@ -654,13 +842,25 @@ impl TradingBackend for BrokerBackend {
             .as_ref()
             .and_then(|session| session.accounts.first())?;
         Some(AccountStrip {
+            id: account.id.as_str().to_owned(),
             label: account_label(&account.label, account.id.as_str()),
-            equity: None,
+            equity: margins(&snapshot).first().and_then(|margin| {
+                margin
+                    .equity
+                    .map(|equity| Amount::new(equity, margin.asset.clone()))
+            }),
         })
     }
 
     fn stats(&self) -> Option<AccountStats> {
         let snapshot = self.snapshot()?;
+        if self.holds_positions() {
+            // The margin in the strip comes with the positions: both stay fresh while it shows.
+            if let Some(runtime) = self.host.runtime(self.id()) {
+                runtime.want_positions();
+            }
+            return Some(margin_stats(&snapshot));
+        }
         let currency = valuation::valuation_currency(&snapshot.balances);
         // Prices come from the market that pairs the asset with the valuation currency. Asking is
         // cheap and only done while the strip is drawn, and only for assets actually held.
@@ -999,6 +1199,9 @@ impl TradingBackend for BrokerBackend {
                     true,
                 )]
             }
+            Status::Reconnecting { reason, .. } if is_read_only(snapshot.broker) => {
+                vec![note(reading_again(reason), false)]
+            }
             Status::Reconnecting { reason, .. } => vec![note(
                 format!(
                     "Reconnecting ({reason}) What is shown may be out of date, and new orders are paused."
@@ -1007,10 +1210,32 @@ impl TradingBackend for BrokerBackend {
             )],
             _ => {
                 let mut notes = Vec::new();
-                if snapshot
-                    .session
-                    .as_ref()
-                    .is_some_and(|session| !session.permissions.can_trade)
+                let read_only = is_read_only(snapshot.broker);
+                if read_only {
+                    notes.push(note(
+                        tr!("This connection only reads. Orders are not placed from here.")
+                            .to_owned(),
+                        false,
+                    ));
+                }
+                if self.holds_positions()
+                    && let Some(age) =
+                        positions_age_ms(&snapshot).filter(|age| *age > POSITIONS_STALE_MS)
+                {
+                    notes.push(note(
+                        tr_n!(
+                            age / 1000,
+                            "Positions were last read {count} second ago.",
+                            "Positions were last read {count} seconds ago."
+                        ),
+                        true,
+                    ));
+                }
+                if !read_only
+                    && snapshot
+                        .session
+                        .as_ref()
+                        .is_some_and(|session| !session.permissions.can_trade)
                 {
                     notes.push(note(
                         "This key can view but not trade. Create a key with the Trade permission to place orders."
@@ -1034,7 +1259,8 @@ impl TradingBackend for BrokerBackend {
 
     fn can_order(&self) -> bool {
         self.snapshot().is_some_and(|snapshot| {
-            snapshot.can_send_orders()
+            !is_read_only(snapshot.broker)
+                && snapshot.can_send_orders()
                 && snapshot
                     .session
                     .as_ref()
@@ -1068,6 +1294,23 @@ impl TradingBackend for BrokerBackend {
             .collect();
         rows.sort_by(|a, b| a.asset.cmp(&b.asset));
         rows
+    }
+
+    fn holds_positions(&self) -> bool {
+        self.broker.descriptor().positions
+    }
+
+    fn read_only(&self) -> bool {
+        self.broker.descriptor().read_only
+    }
+
+    fn positions(&self) -> Option<Vec<PositionRow>> {
+        if let Some(runtime) = self.host.runtime(self.id()) {
+            runtime.want_positions();
+        }
+        self.snapshot()
+            .filter(|snapshot| snapshot.positions_ms.is_some())
+            .map(|snapshot| position_rows(&snapshot))
     }
 
     fn chart_unavailable(
@@ -1109,6 +1352,9 @@ impl TradingBackend for BrokerBackend {
                     side: order.side,
                     tag: match order.order_type {
                         OrderType::StopLimit => "STP-LMT",
+                        OrderType::StopMarket => "STP",
+                        OrderType::TakeProfit => "TP-LMT",
+                        OrderType::TakeProfitMarket => "TP",
                         OrderType::Market => "MKT",
                         _ => "LMT",
                     },
@@ -1118,12 +1364,41 @@ impl TradingBackend for BrokerBackend {
                         .remaining_base()
                         .map_or_else(|| "—".to_owned(), rules::display),
                     note,
-                    can_edit: rules::edit_blocker(order, caps, view.overlay.is_some()).is_none(),
-                    can_cancel: view.overlay.is_none() && order.status != OrderStatus::CancelQueued,
+                    can_edit: !self.read_only()
+                        && rules::edit_blocker(order, caps, view.overlay.is_some()).is_none(),
+                    can_cancel: !self.read_only()
+                        && view.overlay.is_none()
+                        && order.status != OrderStatus::CancelQueued,
                 })
             })
             .collect();
+        let stale = positions_stale(&snapshot);
+        let positions: Vec<ChartPosition> = snapshot
+            .positions
+            .iter()
+            .filter(|position| position.product == product)
+            .map(|position| ChartPosition {
+                id: format!("{product}:{:?}", position.side),
+                long: position.side == PositionSide::Long,
+                size_text: rules::display(position.size),
+                entry: position.entry_price,
+                entry_text: format(position.entry_price),
+                liquidation: position
+                    .liquidation_price
+                    .map(|price| (price, format(price))),
+                pnl: position
+                    .unrealized_pnl
+                    .map(|pnl| pnl_figure(pnl, &position.settle_asset)),
+                stale,
+            })
+            .collect();
+        if self.holds_positions()
+            && let Some(runtime) = self.host.runtime(self.id())
+        {
+            runtime.want_positions();
+        }
         Some(ChartLines {
+            positions,
             price_increment: spec.map(|spec| spec.price_increment),
             orders,
         })

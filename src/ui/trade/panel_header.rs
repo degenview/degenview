@@ -98,8 +98,9 @@ pub struct Header<'a, T> {
     pub tabs: &'a [kit::TabItem<T>],
     /// `Some(showing)` when the venue draws its orders on the charts and the user may hide them.
     pub overlay: Option<bool>,
-    /// Whether "New order" can be used now.
-    pub can_order: bool,
+    /// Whether "New order" can be used now; `None` at a venue that takes no orders, which has no
+    /// such button.
+    pub new_order: Option<bool>,
     pub more: &'a [MoreItem],
     /// The tooltip of the gear.
     pub settings_tip: &'a str,
@@ -465,7 +466,9 @@ fn buttons<T>(ui: &mut egui::Ui, header: &Header<T>, events: &mut Vec<HeaderEven
         }
     }
     ui.add_space(6.0);
-    if primary_button(ui, tr!("New order"), header.can_order).clicked() {
+    if let Some(enabled) = header.new_order
+        && primary_button(ui, tr!("New order"), enabled).clicked()
+    {
         events.push(HeaderEvent::Panel(PanelEvent::NewOrder));
     }
 }
@@ -552,7 +555,7 @@ mod tests {
                                 chip: &chip,
                                 tabs: &tabs,
                                 overlay: Some(true),
-                                can_order: true,
+                                new_order: Some(true),
                                 more: &more,
                                 settings_tip: "Settings",
                             },
