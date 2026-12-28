@@ -1,0 +1,78 @@
+//@version=6
+// Built-in indicator bundled with DegenView. Original work, GPL-3.0-only.
+// Support and resistance levels from the high, low and close of the previous day, week, month or
+// year. They stay put until the next one starts. A level appears once a whole earlier period is
+// among the loaded bars.
+indicator("Pivot Points Standard", overlay = true)
+
+kind = input.string("Traditional", "Type", options = ["Traditional", "Classic", "Fibonacci", "Camarilla"])
+period = input.string("Auto", "Pivots timeframe", options = ["Auto", "Daily", "Weekly", "Monthly", "Yearly"])
+
+auto = timeframe.isintraday ? (timeframe.multiplier <= 15 ? "D" : "W") : timeframe.isdaily ? "M" : "12M"
+span = period == "Daily" ? "D" : period == "Weekly" ? "W" : period == "Monthly" ? "M" : period == "Yearly" ? "12M" : auto
+started = timeframe.change(span)
+
+var float runningHigh = na
+var float runningLow = na
+var float runningClose = na
+// The first period among the bars may have begun before them, so it gives no levels.
+var int starts = 0
+var float prevHigh = na
+var float prevLow = na
+var float prevClose = na
+
+if started and bar_index > 0
+    if starts > 0
+        prevHigh := runningHigh
+        prevLow := runningLow
+        prevClose := runningClose
+    starts += 1
+    runningHigh := high
+    runningLow := low
+else
+    runningHigh := math.max(nz(runningHigh, high), high)
+    runningLow := math.min(nz(runningLow, low), low)
+runningClose := close
+
+p = (prevHigh + prevLow + prevClose) / 3
+range_ = prevHigh - prevLow
+fib = kind == "Fibonacci"
+cam = kind == "Camarilla"
+
+r1 = fib ? p + 0.382 * range_ : cam ? prevClose + range_ * 1.1 / 12 : 2 * p - prevLow
+s1 = fib ? p - 0.382 * range_ : cam ? prevClose - range_ * 1.1 / 12 : 2 * p - prevHigh
+r2 = fib ? p + 0.618 * range_ : cam ? prevClose + range_ * 1.1 / 6 : p + range_
+s2 = fib ? p - 0.618 * range_ : cam ? prevClose - range_ * 1.1 / 6 : p - range_
+r3 = fib ? p + range_ : cam ? prevClose + range_ * 1.1 / 4 : kind == "Classic" ? p + 2 * range_ : 2 * p + prevHigh - 2 * prevLow
+s3 = fib ? p - range_ : cam ? prevClose - range_ * 1.1 / 4 : kind == "Classic" ? p - 2 * range_ : 2 * p - (2 * prevHigh - prevLow)
+
+// The line is not drawn into the first bar of a period, so one period's level does not join the next.
+shown(color c) => started ? color.new(c, 100) : c
+
+plot(p, "P", color = shown(color.orange))
+plot(r1, "R1", color = shown(color.red))
+plot(s1, "S1", color = shown(color.green))
+plot(r2, "R2", color = shown(color.red))
+plot(s2, "S2", color = shown(color.green))
+plot(r3, "R3", color = shown(color.red))
+plot(s3, "S3", color = shown(color.green))
+
+tag(label old, float level, string name, color c) =>
+    label.delete(old)
+    label.new(bar_index, level, name, style = label.style_label_left, color = color.new(c, 100), textcolor = c, size = size.small)
+
+var label lp = na
+var label lr1 = na
+var label ls1 = na
+var label lr2 = na
+var label ls2 = na
+var label lr3 = na
+var label ls3 = na
+if barstate.islast and not na(p)
+    lp := tag(lp, p, "P", color.orange)
+    lr1 := tag(lr1, r1, "R1", color.red)
+    ls1 := tag(ls1, s1, "S1", color.green)
+    lr2 := tag(lr2, r2, "R2", color.red)
+    ls2 := tag(ls2, s2, "S2", color.green)
+    lr3 := tag(lr3, r3, "R3", color.red)
+    ls3 := tag(ls3, s3, "S3", color.green)

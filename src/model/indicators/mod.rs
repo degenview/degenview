@@ -15,6 +15,12 @@ pub const EMA_DEFAULT_PERIOD: usize = 20;
 pub const EMA_PERIODS: [usize; 5] = [9, 20, 50, 100, 200];
 /// How opaque (out of 255) the volume is where it follows the bars' colours.
 pub const VOLUME_FOLLOW_ALPHA: u8 = 89;
+pub const VOLUME_MA_DEFAULT_PERIOD: usize = 20;
+pub const VOLUME_MA_PERIODS: [usize; 5] = [5, 10, 20, 50, 100];
+
+fn default_volume_ma_period() -> usize {
+    VOLUME_MA_DEFAULT_PERIOD
+}
 
 /// Which built-in indicators a chart draws.
 ///
@@ -53,6 +59,11 @@ pub struct IndicatorConfig {
     /// TradingView's "Color based on previous close", instead of against its own open.
     #[serde(default)]
     pub volume_by_previous_close: bool,
+    /// Whether a simple moving average of the volume is drawn over its bars.
+    #[serde(default)]
+    pub show_volume_ma: bool,
+    #[serde(default = "default_volume_ma_period")]
+    pub volume_ma_period: usize,
 }
 
 impl Default for IndicatorConfig {
@@ -72,6 +83,8 @@ impl Default for IndicatorConfig {
             volume_up: None,
             volume_down: None,
             volume_by_previous_close: false,
+            show_volume_ma: false,
+            volume_ma_period: VOLUME_MA_DEFAULT_PERIOD,
         }
     }
 }
@@ -185,6 +198,7 @@ impl BuiltIn {
     /// What it is computed with, as a legend row writes it after the name.
     pub fn legend_inputs(self, config: &IndicatorConfig) -> String {
         match self {
+            Self::Volume if config.show_volume_ma => config.volume_ma_period.to_string(),
             Self::Volume => String::new(),
             Self::Ema => format!("{} close", config.ema_period),
             Self::Bollinger => format!("{BOLLINGER_PERIOD} {BOLLINGER_MULTIPLIER}"),
@@ -250,6 +264,7 @@ pub struct IndicatorSeries {
     pub bollinger: Option<BollingerSeries>,
     /// `Some(true)` bullish flip, `Some(false)` bearish.
     pub trend_flips: Vec<Option<bool>>,
+    pub volume_ma: Vec<Option<f64>>,
 }
 
 impl IndicatorSeries {
@@ -260,6 +275,7 @@ impl IndicatorSeries {
         };
         Self {
             ema: cut(&self.ema),
+            volume_ma: cut(&self.volume_ma),
             bollinger: self.bollinger.as_ref().map(|bands| BollingerSeries {
                 upper: cut(&bands.upper),
                 middle: cut(&bands.middle),
@@ -280,6 +296,9 @@ impl IndicatorSeries {
         if candles.is_empty() {
             return series;
         }
+        if config.show_volume && config.show_volume_ma {
+            series.volume_ma = volume_sma(candles, config.volume_ma_period);
+        }
         if config.show_ema {
             series.ema = ema(candles, config.ema_period);
         }
@@ -297,6 +316,20 @@ impl IndicatorSeries {
         }
         series
     }
+}
+
+/// Simple moving average of the volume, from the first bar that has `period` bars up to it.
+pub fn volume_sma(candles: &[Kline], period: usize) -> Vec<Option<f64>> {
+    let mut values = vec![None; candles.len()];
+    if period == 0 {
+        return values;
+    }
+    // Summed afresh for each bar: a running total drifts after a spike leaves it.
+    for (index, window) in candles.windows(period).enumerate() {
+        let total: f64 = window.iter().map(|candle| candle.volume).sum();
+        values[index + period - 1] = Some(total / period as f64);
+    }
+    values
 }
 
 /// Exponential moving average of closes, seeded with the simple average of the
@@ -483,7 +516,8 @@ impl IndicatorCache {
     /// indicators and cannot miss a change anywhere in them.
     pub fn series(&mut self, candles: &[Kline], config: &IndicatorConfig) -> Arc<IndicatorSeries> {
         // Nothing to compute, so nothing worth keeping a copy of the bars for.
-        if !(config.show_ema || config.show_bollinger || config.show_trend_flips) {
+        let volume_ma = config.show_volume && config.show_volume_ma;
+        if !(volume_ma || config.show_ema || config.show_bollinger || config.show_trend_flips) {
             *self = Self::default();
             return Arc::default();
         }
@@ -505,13 +539,51 @@ impl IndicatorCache {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn the_volume_average_covers_its_period_and_only_drawn_volume_has_one() {
+        let candles: Vec<Kline> = [10.0, 20.0, 60.0, 40.0]
+            .into_iter()
+            .enumerate()
+            .map(|(index, volume)| Kline {
+                open_time: index as i64,
+                open: 1.0,
+                high: 1.0,
+                low: 1.0,
+                close: 1.0,
+                volume,
+                close_time: index as i64,
+            })
+            .collect();
+        assert_eq!(
+            volume_sma(&candles, 2),
+            [None, Some(15.0), Some(40.0), Some(50.0)]
+        );
+        assert_eq!(volume_sma(&candles, 5), [None; 4]);
+        let mut config = IndicatorConfig {
+            show_volume: true,
+            show_volume_ma: true,
+            volume_ma_period: 2,
+            ..IndicatorConfig::default()
+        };
+        let mut cache = IndicatorCache::default();
+        assert_eq!(cache.series(&candles, &config).volume_ma.len(), 4);
+        config.hide_volume = true;
+        assert!(cache.series(&candles, &config.drawn()).volume_ma.is_empty());
+    }
+
+    #[test]
     fn volume_colours_follow_the_candles_until_set_and_a_saved_config_without_them_opens() {
         let config = IndicatorConfig::default();
         assert_eq!((config.volume_up, config.volume_down), (None, None));
         assert!(!config.volume_by_previous_close);
         let mut row = serde_json::to_value(config).unwrap();
         let object = row.as_object_mut().unwrap();
-        for key in ["volume_up", "volume_down", "volume_by_previous_close"] {
+        for key in [
+            "volume_up",
+            "volume_down",
+            "volume_by_previous_close",
+            "show_volume_ma",
+            "volume_ma_period",
+        ] {
             object.remove(key);
         }
         let restored: IndicatorConfig = serde_json::from_value(row).unwrap();

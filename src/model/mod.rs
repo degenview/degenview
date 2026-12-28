@@ -62,6 +62,6 @@ pub use indicators::VOLUME_FOLLOW_ALPHA;
 pub use indicators::{
     BOLLINGER_MULTIPLIER, BOLLINGER_PERIOD, BollingerSeries, BuiltIn, EMA_DEFAULT_PERIOD,
     EMA_PERIODS, IndicatorCache, IndicatorConfig, IndicatorSeries, RSI_PERIOD,
-    SUPERTREND_MULTIPLIER, SUPERTREND_PERIOD,
+    SUPERTREND_MULTIPLIER, SUPERTREND_PERIOD, VOLUME_MA_PERIODS,
 };
 pub use indicators::{bollinger, ema, rsi, supertrend_flips};

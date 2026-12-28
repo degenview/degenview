@@ -27370,3 +27370,51 @@ msgstr "为密钥授予“Unified account management”的读取权限，以及�
 #: src/ui/settings/broker_words.rs
 msgid "Demo keys read and trade the demo account only. No real money is involved."
 msgstr "模拟密钥只读取和交易模拟账户。不涉及真实资金。"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Moving Average"
+msgstr "移动平均线"
+
+#: src/model/pine/bundled/mod.rs
+msgid "One moving average, with a choice of kind and length."
+msgstr "一条移动平均线，类型和长度可选。"
+
+#: src/model/pine/bundled/mod.rs
+msgid "An SMA, EMA, WMA, HMA, VWMA or RMA over any source, with an optional offset. Add it more than once to compare lengths such as 50 and 200."
+msgstr "基于任意数据源的 SMA、EMA、WMA、HMA、VWMA 或 RMA，可设置偏移。可多次添加，以比较 50 和 200 等不同长度。"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Supertrend"
+msgstr "超级趋势"
+
+#: src/model/pine/bundled/mod.rs
+msgid "An ATR trailing line that changes side with the trend."
+msgstr "基于 ATR 的跟踪线，随趋势切换方向。"
+
+#: src/model/pine/bundled/mod.rs
+msgid "A line a multiple of the Average True Range from the middle of the bar: green under price in an uptrend, red above it in a downtrend. A close across it flips the side. It is often used as a trailing stop."
+msgstr "距 K 线中点若干倍平均真实波幅的线：上升趋势时为价格下方的绿线，下降趋势时为上方的红线。收盘价穿越该线即切换方向。常用作移动止损。"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Pivot Points Standard"
+msgstr "标准枢轴点"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Support and resistance from the previous day, week, month or year."
+msgstr "根据前一日、周、月或年计算的支撑位和阻力位。"
+
+#: src/model/pine/bundled/mod.rs
+msgid "A pivot with three resistance and three support levels, computed from the high, low and close of the previous period: traditional, classic, Fibonacci or Camarilla. Automatic picks the period from the chart timeframe. A level appears once a whole earlier period is loaded."
+msgstr "枢轴点及三个阻力位和三个支撑位，由上一周期的最高价、最低价和收盘价计算：传统、经典、斐波那契或 Camarilla。自动模式按图表周期选择计算周期。加载了一个完整的上一周期后才会显示价位。"
+
+#: src/ui/chart/settings/indicators.rs
+msgid "Volume moving average"
+msgstr "成交量移动平均线"
+
+#: src/ui/chart/settings/indicators.rs
+msgid "A simple moving average of the volume, drawn over the volume bars."
+msgstr "成交量的简单移动平均线，绘制在成交量柱上。"
+
+#: src/ui/chart/card/table.rs
+msgid "Volume MA {period}"
+msgstr "成交量均线 {period}"

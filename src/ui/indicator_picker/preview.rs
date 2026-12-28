@@ -143,6 +143,18 @@ pub fn native(kind: BuiltIn) -> Preview {
     }
 }
 
+/// What a bundled script is run as for its preview. The shared bars are a few days of hours, too
+/// few for the weekly pivots the script would pick for them, so it previews with daily ones.
+fn preview_source(indicator: &bundled::BundledIndicator) -> String {
+    match indicator.id {
+        "pivot-points-standard" => indicator.source.replace(
+            r#""Auto", "Pivots timeframe""#,
+            r#""Daily", "Pivots timeframe""#,
+        ),
+        _ => indicator.source.to_owned(),
+    }
+}
+
 /// The preview of a Pine script's run over the shared bars: its plots, horizontal levels and
 /// markers. `None` when it failed to run.
 fn pine(output: &VisualOutput, failure: Option<&Diagnostic>) -> Option<Preview> {
@@ -209,7 +221,7 @@ impl Previews {
         }
         let scripts = bundled::ALL
             .iter()
-            .map(|indicator| (EntryKey::Bundled(indicator.id), indicator.source.to_owned()))
+            .map(|indicator| (EntryKey::Bundled(indicator.id), preview_source(indicator)))
             .collect();
         self.runs = Some(BatchRun::start(
             scripts,
@@ -434,7 +446,7 @@ mod tests {
     fn every_bundled_script_previews_and_agrees_on_its_pane() {
         for indicator in &bundled::ALL {
             let (output, failure) = crate::host::pine::run_script_checked(
-                indicator.source,
+                &preview_source(indicator),
                 bars(),
                 &symbol(),
                 &HashMap::new(),

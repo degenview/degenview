@@ -632,7 +632,13 @@ impl ChartCard {
                     plot,
                     &x_for,
                     &width_for,
-                    VolumeBars::new(shown, previous_close, colors, &drawn_indicators),
+                    VolumeBars::new(
+                        shown,
+                        previous_close,
+                        colors,
+                        &drawn_indicators,
+                        &series.volume_ma,
+                    ),
                 );
             });
         }

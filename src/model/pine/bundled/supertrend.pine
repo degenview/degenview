@@ -1,0 +1,16 @@
+//@version=6
+// Built-in indicator bundled with DegenView. Original work, GPL-3.0-only.
+// A trailing line a multiple of the ATR from the bar midpoint. It sits under price in an uptrend
+// and over it in a downtrend, and changes side when a close crosses it.
+indicator("Supertrend", overlay = true)
+
+length = input.int(10, "ATR length", minval = 1)
+factor = input.float(3.0, "Multiplier", minval = 0.1, step = 0.1)
+
+[line, direction] = ta.supertrend(factor, length)
+
+up = plot(direction < 0 ? line : na, "Uptrend", color = color.green, linewidth = 2, style = plot.style_linebr)
+down = plot(direction < 0 ? na : line, "Downtrend", color = color.red, linewidth = 2, style = plot.style_linebr)
+middle = plot(hl2, "Midpoint", display = display.none)
+fill(middle, up, color = color.new(color.green, 92), title = "Uptrend fill")
+fill(middle, down, color = color.new(color.red, 92), title = "Downtrend fill")

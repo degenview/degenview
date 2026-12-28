@@ -20,6 +20,7 @@ pub enum Ink {
     /// A script's colour, as its output holds it.
     Plot(u32),
     Ema,
+    VolumeMa,
     Bollinger,
     /// The chart's rising and falling bar colours.
     Up,
@@ -81,12 +82,18 @@ pub fn built_in_row(
     let values = match kind {
         _ if !visible => Vec::new(),
         BuiltIn::Volume => bar
-            .map(|(candle, rose)| Value {
-                text: ValueFormat::Volume.text(Some(candle.volume)),
-                ink: if rose { Ink::Up } else { Ink::Down },
+            .map(|(candle, rose)| {
+                let volume = Value {
+                    text: ValueFormat::Volume.text(Some(candle.volume)),
+                    ink: if rose { Ink::Up } else { Ink::Down },
+                };
+                let average = config.show_volume_ma.then(|| Value {
+                    text: ValueFormat::Volume.text(at(&series.volume_ma)),
+                    ink: Ink::VolumeMa,
+                });
+                std::iter::once(volume).chain(average).collect()
             })
-            .into_iter()
-            .collect(),
+            .unwrap_or_default(),
         BuiltIn::Ema => vec![value(at(&series.ema), Ink::Ema)],
         BuiltIn::Bollinger => series
             .bollinger
