@@ -6,4 +6,5 @@ pub(crate) mod handout;
 pub(crate) mod lookahead;
 pub(crate) mod loops;
 pub(crate) mod rollback;
+pub(crate) mod side_effects;
 pub(crate) mod span;

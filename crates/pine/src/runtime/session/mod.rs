@@ -130,6 +130,9 @@ pub struct Session {
     /// For each `request.security` expression, the statements that compute the script variables it
     /// reads, run on the requested series before it (`security_slice`).
     pub(crate) security_slices: super::security_slice::Slices,
+    /// The request expressions that also run on the chart
+    /// (`security_slice::changing_requests`). Empty for most scripts.
+    pub(crate) changing_requests: HashSet<super::security_slice::ExpressionKey>,
     /// The chart's foreground and background (`chart.fg_color`, `chart.bg_color`).
     pub theme: crate::compiler::program::ChartTheme,
     /// Builtin variables the program reads a history of (`hlcc4[1]`, `ta.tr[1]`,

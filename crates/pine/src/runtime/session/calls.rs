@@ -141,10 +141,13 @@ impl Session {
             }
             .copied();
             let value = self.security_call(arguments, site, range, context)?;
+            self.run_on_chart(arguments, context)?;
             return Ok(value.or_blank(blank.unwrap_or_default()));
         }
         if name == "request.security_lower_tf" {
-            return self.security_lower_tf_call(arguments, site, range, context);
+            let value = self.security_lower_tf_call(arguments, site, range, context)?;
+            self.run_on_chart(arguments, context)?;
+            return Ok(value);
         }
         if name == "request.footprint" {
             return self.footprint_request(arguments, range, context);

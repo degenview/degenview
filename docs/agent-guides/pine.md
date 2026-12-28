@@ -78,6 +78,10 @@ workers that fetch candles.
   - A debugging session frees nothing (`keep_everything`). Garbage made inside one bar (a loop
     allocating a million arrays) lives until the bar ends.
   - Check changes with the differential tests in `reclaim/tests.rs` (`collect_every_time`).
+- A request's expression that changes a collection or object also runs on the chart, at the call,
+  with the chart's values (`security_slice::changing_requests`, `Session::run_on_chart`), as
+  measured on TradingView: the value is dropped, `log.*()` writes nothing, `runtime.error()` still
+  stops the script. An expression that changes nothing runs only on the requested series.
 - `log.*()` goes to `Session.logs`, never `RuntimeState` (rollback would discard it). Opt-in
   (`ExecutionController::with_logs`); readers apply `LogBatch`es in order via `LogHistory`. Limits in
   `pine::logs`; read [Pine Logs](../pine-logs.md) before changing them.

@@ -381,7 +381,7 @@ impl<'w, 'a> Walker<'w, 'a> {
         }
     }
 
-    fn expression(&mut self, expression: &'a Expression) {
+    pub(super) fn expression(&mut self, expression: &'a Expression) {
         match expression {
             Expression::Call {
                 name,

@@ -125,6 +125,31 @@ pub(crate) fn build(statements: &[Statement]) -> Slices {
     slices
 }
 
+/// The `request.security` / `request.security_lower_tf` expressions that change a collection or
+/// object, anywhere in the script. TradingView evaluates such an expression on the chart too, at
+/// the call, so the change shows on the chart's own values; the requested series' run changes its
+/// own copies (`Session::run_on_chart`).
+pub(crate) fn changing_requests(statements: &[Statement]) -> HashSet<ExpressionKey> {
+    let bindings = scopes::resolve(statements);
+    let references = reference_names(statements);
+    let functions = Functions::new(&bindings, statements);
+    let mut changing = HashSet::new();
+    traversal::for_each_call_with_args(statements, &mut |name, arguments, _| {
+        if let Some(expression) = expression_argument(name, arguments) {
+            let mut walker = Walker::new(&bindings, &references, &functions);
+            walker.expression(expression);
+            if walker
+                .effects
+                .iter()
+                .any(|effect| matches!(effect, Effect::Mutated(..)))
+            {
+                changing.insert(key(expression));
+            }
+        }
+    });
+    changing
+}
+
 /// Whether a statement outside the functions calls a request that gets a slice.
 fn has_sliced_request(statements: &[Statement]) -> bool {
     let mut found = false;
