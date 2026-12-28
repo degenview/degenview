@@ -116,13 +116,15 @@ pub(super) fn prices(gateway: &TwsGateway, tickers: &[&str]) -> Result<Vec<Price
             }
         }
         let now_ms = (gateway.patience.now_ms)();
+        // Known already: the contract above came from the same list.
+        let scale = super::futures::scale(gateway, ticker).unwrap_or(1.0);
         // The close the program streams is the one of the session before; with no trade yet it is
         // the only price there is, and then it is no "close before" either.
         if let Some(price) = last.or(close) {
             prices.push(Price {
                 ticker: (*ticker).to_owned(),
-                last: price,
-                previous_close: close.filter(|_| last.is_some()),
+                last: price * scale,
+                previous_close: close.filter(|_| last.is_some()).map(|close| close * scale),
                 at_ms: now_ms,
                 closed: !super::bars::is_open(ticker, now_ms),
             });

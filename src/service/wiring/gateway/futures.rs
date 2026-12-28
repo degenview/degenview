@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 /// The program's error code for a security it has no definition of.
 const NO_SECURITY_DEFINITION: i32 = 200;
+const DAY_MS: i64 = 86_400_000;
 /// How long the months of a product are believed: the exchange lists new ones now and then.
 const KEPT: Duration = Duration::from_secs(6 * 3600);
 
@@ -18,6 +19,8 @@ const KEPT: Duration = Duration::from_secs(6 * 3600);
 pub(super) struct Chain {
     asked: Instant,
     months: Vec<(Listed, i32)>,
+    /// What a price of the program's is multiplied by to be in the product's unit.
+    scale: f64,
 }
 
 fn chain(gateway: &TwsGateway, product: &Product) -> Result<Chain, Error> {
@@ -41,7 +44,7 @@ fn chain(gateway: &TwsGateway, product: &Product) -> Result<Chain, Error> {
     // the product's root. Where the program names none so, the answer is taken whole.
     let own_class = |details: &&ContractDetails| details.contract.trading_class == product.root;
     let classed = found.iter().any(|details| own_class(&details));
-    let months: Vec<(Listed, i32)> = found
+    let own: Vec<&ContractDetails> = found
         .iter()
         .filter(|details| !classed || own_class(details))
         // Two products can share a symbol (`SI` and `SIL`): only this one's size.
@@ -51,14 +54,45 @@ fn chain(gateway: &TwsGateway, product: &Product) -> Result<Chain, Error> {
                 .and_then(|text| text.parse::<f64>().ok())
                 .is_none_or(|size| details.contract.multiplier == Some(size))
         })
+        .collect();
+    let scale = own
+        .first()
+        .map_or(1.0, |details| scale_of(product, details.price_magnifier));
+    let months: Vec<(Listed, i32)> = own
+        .iter()
         .filter_map(|details| Some((listed(details)?, details.contract.contract_id)))
         .collect();
     let chain = Chain {
         asked: Instant::now(),
         months,
+        scale,
     };
     lock(&gateway.futures).insert(product.root, chain.clone());
     Ok(chain)
+}
+
+/// The program says how many of its price units make one of the currency (100 where it quotes
+/// cents, as it does corn); the product says whether the app shows cents. Where it says nothing,
+/// its prices are taken as they come.
+fn scale_of(product: &Product, magnifier: i32) -> f64 {
+    let shown = if product.contract.currency == "USX" {
+        100.0
+    } else {
+        1.0
+    };
+    if magnifier > 0 {
+        shown / f64::from(magnifier)
+    } else {
+        1.0
+    }
+}
+
+/// [`scale_of`] the market `ticker` names: one for a share or an option.
+pub(super) fn scale(gateway: &TwsGateway, ticker: &str) -> Result<f64, Error> {
+    match cme::parse(ticker) {
+        Some((product, _)) => Ok(chain(gateway, product)?.scale),
+        None => Ok(1.0),
+    }
 }
 
 fn listed(details: &ContractDetails) -> Option<Listed> {
@@ -101,17 +135,19 @@ pub(super) fn contract(gateway: &TwsGateway, ticker: &str) -> Result<Contract, E
     let Some((product, Term::Month(month))) = cme::parse(ticker) else {
         return Ok(super::bars::contract(ticker));
     };
-    let contract_id = chain(gateway, product)?
+    let (listed, contract_id) = chain(gateway, product)?
         .months
         .iter()
         .find(|(listed, _)| listed.month == month)
-        .map(|(_, id)| *id)
+        .copied()
         .ok_or_else(|| unknown(ticker))?;
+    let today = (gateway.patience.now_ms)().div_euclid(DAY_MS);
     Ok(Contract {
         contract_id,
         security_type: Some(SecurityType::Future),
         exchange: product.exchange.into(),
-        include_expired: true,
+        // Only for a month that is over: a live one is asked as any contract is.
+        include_expired: listed.last_trade_day <= today,
         ..Contract::default()
     })
 }

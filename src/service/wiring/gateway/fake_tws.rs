@@ -161,6 +161,8 @@ mod wire {
         pub market_rule_ids: Option<String>,
         #[prost(string, optional, tag = "23")]
         pub stock_type: Option<String>,
+        #[prost(int32, optional, tag = "5")]
+        pub price_magnifier: Option<i32>,
     }
     #[derive(Clone, PartialEq, prost::Message)]
     pub struct ContractData {
@@ -715,6 +717,8 @@ const FUTURES: &[Stock] = &[
     ),
     future(500_030, "EUR", "CME", "202703", "20270315", 125_000.0, 1.08),
     future(500_031, "EUR", "CME", "202703", "20270315", 62_500.0, 1.08),
+    // Kept in dollars, which the program does not do for wheat: the units are read, not assumed.
+    future(500_032, "KE", "CBOT", "202703", "20270312", 5_000.0, 5.5),
 ];
 
 fn price_at(base: f64, secs: f64) -> f64 {
@@ -1461,6 +1465,7 @@ fn serve(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<()> {
                                 stock_type: Some(stock.stock_type.to_owned()),
                                 contract_month: month,
                                 real_expiration_date: expiry,
+                                price_magnifier: Some(if stock.symbol == "ZC" { 100 } else { 1 }),
                             }),
                         },
                     )?;

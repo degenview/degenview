@@ -120,10 +120,19 @@ fn key(stamp: Stamp) -> i64 {
 pub(super) fn bars(gateway: &TwsGateway, request: &BarsRequest<'_>) -> Result<Vec<Bar>, Error> {
     let size = bar_size(request.length)?;
     let contract = super::futures::contract(gateway, request.ticker)?;
-    match request.before_ms {
+    let scale = super::futures::scale(gateway, request.ticker)?;
+    let mut bars = match request.before_ms {
         None => newest(gateway, request, size, &contract),
         Some(before_ms) => older(gateway, request, size, &contract, before_ms),
+    }?;
+    if scale != 1.0 {
+        for bar in &mut bars {
+            for price in [&mut bar.open, &mut bar.high, &mut bar.low, &mut bar.close] {
+                *price *= scale;
+            }
+        }
     }
+    Ok(bars)
 }
 
 /// What `ticker` names to the program: an option contract by its OCC symbol, which is the

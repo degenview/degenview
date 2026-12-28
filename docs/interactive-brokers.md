@@ -102,14 +102,17 @@ multiplier, tick, contract size, decimals, grid, month cycle, roll rule and mark
 - **Days** are the program's trade bars. IB documents that their close can be the settlement price,
   published hours after the session (not measured).
 - **Price and size.** Decimals, tick and contract size come from the table. Grains are quoted in US
-  cents, as the program's prices are (`price_magnifier` 100). Treasuries are written to five places.
+  cents. The program says its own unit per contract (`price_magnifier`, 100 for cents) and the
+  gateway converts where it differs from the table's. Treasuries are written to five places.
   Volume is in contracts.
 - **Countdown** follows the grid's hours. **Delay** is not marked: it depends on the account, as for shares.
 - **Logos** are emblems (index numbers, metal symbols, oil, flags). Grains and Treasuries show letters.
 - Paper trading books them as futures with their contract size. No live order is sent from this source.
 - IB needs a CME, CBOT, NYMEX or COMEX market data subscription for real-time. Without it quotes are
-  delayed (the connection asks for `DelayedFrozen`), but IB documents that history needs a live
-  Level 1 subscription, so a chart may be refused (shown as not in the account's plan).
+  delayed (the connection asks for `DelayedFrozen`). IB documents that history needs a live Level 1
+  subscription, so a chart may be refused (shown as not in the account's plan); `ibapi`'s
+  measurements on a paper account without one were served `ES` bars about ten minutes old and no
+  updates, which the kept request's re-ask every minute covers.
 - IB leaves some trades (blocks, combos) out of its volume, so it can be below the exchange's.
 
 ## Connection
@@ -171,10 +174,14 @@ Volumes are in shares: `ibapi` pins the program's `MARKET_DATA_VOLUMES_IN_SHARES
 
 ## Not verified against a live program
 
+`ibapi`'s live measurements (`docs/wire-facts`, paper TWS) confirm for futures: `6E` is asked as
+`EUR`; `CL`'s contract month is the delivery month (the one after its last trade); `ZC`, `ZS`, `ZW`
+and `ZL` prices are in cents and `ZM`'s in dollars.
+
 **Futures were built and tested against the fake only.** Check on the first live run with a CME
 subscription: the contract details of each exchange (symbols, especially `6E`'s `EUR`, `SIL`'s `SI` at
-multiplier 1000, `KE`, the trading classes; `contract_month`, where one forum reports the expiry
-month for NYMEX energy; `real_expiration_date`); whether delayed history is served at all; that history of an expired month
+multiplier 1000, `KE` and `HG` (their price units are not in `ibapi`'s measurements), the trading
+classes; `real_expiration_date`); whether delayed history is served to every account; that history of an expired month
 answers by contract id with `include_expired`; the dates of intraday bars in the evening session; the
 daily close against the settlement; the roll days against TradingView's `ES1!`, `CL1!`, `GC1!` and
 `ZC1!`; `6J` price units.

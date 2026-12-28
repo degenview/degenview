@@ -685,3 +685,27 @@ fn futures_months_are_listed_expired_ones_among_them_and_charted_by_their_contra
     assert_eq!(prices.len(), 1);
     assert!(!prices[0].closed);
 }
+
+/// Grain charts are in cents. The program says which unit its own prices are in.
+#[test]
+fn a_grains_prices_are_in_cents_whichever_unit_the_program_quotes() {
+    let (_fake, mut gateway) = rig();
+    gateway.patience.now_ms = || MIDSESSION * 1000;
+    // Corn as the program quotes it (cents), wheat in dollars.
+    for (ticker, around) in [("ZCH2027", 450.0), ("KEH2027", 550.0)] {
+        let bars = gateway
+            .bars(&newest(ticker, Timeframe::DAY_1, 5))
+            .expect("bars");
+        assert!(
+            (bars[0].close - around).abs() < around * 0.1,
+            "{ticker} {}",
+            bars[0].close
+        );
+        let prices = gateway.prices(&[ticker]).expect("prices");
+        assert!(
+            (prices[0].last - around).abs() < around * 0.1,
+            "{ticker} {}",
+            prices[0].last
+        );
+    }
+}
