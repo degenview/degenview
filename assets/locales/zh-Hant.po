@@ -8386,12 +8386,8 @@ msgid "Hide Others"
 msgstr "隱藏其他"
 
 #: src/ui/workspace/tool_sidebar.rs
-msgid "Hide Paper Trading"
-msgstr "隱藏模擬交易"
-
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Hide Paper Trading panel"
-msgstr "隱藏模擬交易面板"
+msgid "Hide trading panel"
+msgstr "隱藏交易面板"
 
 #: src/pine_studio/menu_bar/view.rs
 msgid "Hide Preview Chart"
@@ -13063,7 +13059,6 @@ msgstr "窗格分隔線"
 msgid "Panning one chart moves the others to the same point in time."
 msgstr "平移一個圖表時，其他圖表會移到同一時間點。"
 
-#: src/ui/workspace/tool_sidebar.rs
 msgid "Paper Trading"
 msgstr "模擬交易"
 
@@ -16573,8 +16568,12 @@ msgid "Show Next Tab"
 msgstr "顯示下一個分頁"
 
 #: src/ui/workspace/tool_sidebar.rs
-msgid "Show Paper Trading panel"
-msgstr "顯示模擬交易面板"
+msgid "Show trading panel"
+msgstr "顯示交易面板"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Trading panel"
+msgstr "交易面板"
 
 #: src/pine_studio/menu_bar/view.rs
 msgid "Show Preview Chart"
@@ -26284,6 +26283,10 @@ msgstr "回答來源"
 msgid "Draw the trades from my CSV file on this chart"
 msgstr "把我的 CSV 檔案裡的交易畫到這個圖表上"
 
+#: src/ui/doji/transcript.rs
+msgid "Turn my trading strategy into a backtest"
+msgstr "把我的交易策略做成回測"
+
 #: src/ui/settings/window.rs
 msgid "Choose the AI behind Doji, with your Claude subscription or your own key, and what it may do on its own."
 msgstr "選擇 Doji 使用的 AI（使用 Claude 訂閱或自己的金鑰），以及它可以自行執行的操作。"
@@ -27447,8 +27450,8 @@ msgstr "免費示範"
 msgid "Kept in the system's password storage. Leave empty to keep the saved one."
 msgstr "儲存在系統的密碼儲存區。留空則保留已儲存的權杖。"
 
-msgid "Chart markets from dxFeed: its public demo, or the data your own dxFeed account has."
-msgstr "檢視 dxFeed 的市場圖表：使用其公開示範，或你自己的 dxFeed 帳戶資料。"
+msgid "Chart markets from dxFeed: its public demo, or the data your dxFeed or tastytrade account has."
+msgstr "檢視 dxFeed 的市場圖表：使用其公開示範，或你的 dxFeed 或 tastytrade 帳戶資料。"
 
 msgid "Enter the whole address, starting with wss://"
 msgstr "請輸入以 wss:// 開頭的完整位址"
@@ -27549,3 +27552,213 @@ msgstr "授予金鑰「Unified account management」的讀取權限，以及「U
 #: src/ui/settings/broker_words.rs
 msgid "Demo keys read and trade the demo account only. No real money is involved."
 msgstr "模擬金鑰只讀取和交易模擬帳戶。不涉及真實資金。"
+
+#: src/trading/broker/backend.rs
+msgid "Available margin"
+msgstr "可用保證金"
+
+#: src/ui/settings/broker_words.rs
+msgid "Create a new API key, preferably on a sub-account: BingX uses the same key for its demo and for real trading."
+msgstr "建立新的 API 金鑰，最好在子帳戶上建立：BingX 的模擬交易和真實交易使用同一把金鑰。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Create a new API key. BingX makes a new key read-only, and that is what DegenView needs: it only reads your futures account."
+msgstr "建立新的 API 金鑰。BingX 新建的金鑰預設為唯讀，而這正是 DegenView 所需要的：它只讀取你的合約帳戶。"
+
+#: src/ui/settings/broker_words.rs
+msgid "DegenView only reads the demo account. The same key also reaches your real account and may trade there, so restrict it to your IP address and keep it private."
+msgstr "DegenView 只讀取模擬帳戶。同一金鑰也能存取你的真實帳戶並可能在那裡交易，因此請將其限制為你的 IP 位址並妥善保密。"
+
+#: src/ui/settings/broker_words.rs
+msgid "DegenView only reads this account. Withdrawal and transfer permissions are never needed."
+msgstr "DegenView 只讀取此帳戶。永遠不需要提領和劃轉權限。"
+
+#: src/trading/broker/backend.rs
+msgid "Experimental: reads your {broker} account. Orders are not placed from here."
+msgstr "實驗性功能：讀取你的 {broker} 帳戶。此處不下單。"
+
+#: src/trading/broker/backend.rs
+msgid "Free to open new positions"
+msgstr "可用於開立新倉位"
+
+#: src/trading/broker/backend.rs
+msgid "Held by open positions and orders"
+msgstr "被持倉和掛單佔用"
+
+#: src/workspace/trade/broker.rs
+msgid "LIQUIDATION"
+msgstr "強平"
+
+#: src/workspace/trade/broker.rs
+msgid "LIVE LONG"
+msgstr "實盤多"
+
+#: src/workspace/trade/broker.rs
+msgid "LIVE SHORT"
+msgstr "實盤空"
+
+#: src/ui/settings/broker_words.rs
+msgid "Enable reading and perpetual futures trading, which BingX asks for on its demo. Leave withdrawals and every transfer permission off. DegenView only reads your demo account."
+msgstr "請開啟讀取和永續合約交易權限，BingX 的模擬帳戶要求此權限。請保持提領和所有劃轉權限關閉。DegenView 只讀取你的模擬帳戶。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Leave trading, withdrawals and every transfer permission off. If BingX then refuses to show your futures account, enable perpetual futures trading for the key: BingX may require it even to read. DegenView still sends no order."
+msgstr "請保持交易、提領和所有劃轉權限關閉。如果 BingX 因此不顯示你的合約帳戶，請為該金鑰開啟永續合約交易權限：BingX 可能連讀取也要求此權限。DegenView 仍然不會下任何訂單。"
+
+#: src/ui/broker/positions.rs
+msgid "Liquidation"
+msgstr "強平價"
+
+#: src/trading/broker/backend.rs
+msgid "Maker / taker"
+msgstr "掛單 / 吃單"
+
+#: src/trading/broker/backend.rs
+msgid "Open positions"
+msgstr "持倉"
+
+#: src/ui/broker/positions.rs
+msgid "Positions not read yet"
+msgstr "尚未讀取倉位"
+
+#: src/ui/broker/positions.rs
+msgid "Positions opened at the broker show up here."
+msgstr "在券商處開立的倉位會顯示在這裡。"
+
+#: src/trading/broker/backend.rs
+msgid "Positions were last read {count} second ago."
+msgid_plural "Positions were last read {count} seconds ago."
+msgstr[0] "倉位上次讀取於 {count} 秒前。"
+
+#: src/trading/broker/backend.rs
+msgid "Profit or loss of the open positions at the mark price"
+msgstr "按標記價格計算的持倉損益"
+
+#: src/model/broker/ticket.rs
+msgid "Stop-market"
+msgstr "停損市價"
+
+#: src/model/broker/ticket.rs
+msgid "Take-profit"
+msgstr "停利"
+
+#: src/model/broker/ticket.rs
+msgid "Take-profit market"
+msgstr "停利市價"
+
+#: src/ui/broker/positions.rs
+msgid "They show up once the broker answers."
+msgstr "券商回應後即會顯示。"
+
+#: src/model/broker/chart.rs
+#: src/trading/broker/backend.rs
+msgid "This connection only reads. Orders are not placed from here."
+msgstr "此連線為唯讀。此處不下單。"
+
+#: src/trading/broker/backend.rs
+msgid "Used margin"
+msgstr "已用保證金"
+
+#: src/workspace/trade/broker.rs
+msgid "{size} @ {price}"
+msgstr "{size} @ {price}"
+
+#: src/ui/broker/positions.rs
+msgctxt "margin mode"
+msgid "Cross"
+msgstr "全倉"
+
+#: src/ui/broker/positions.rs
+msgctxt "margin mode"
+msgid "Isolated"
+msgstr "逐倉"
+
+#: src/ui/broker/positions.rs
+msgctxt "position side"
+msgid "LONG"
+msgstr "多"
+
+#: src/ui/broker/positions.rs
+msgctxt "position side"
+msgid "SHORT"
+msgstr "空"
+
+#: src/ui/settings/brokers.rs
+msgid "Add an API key to view your account"
+msgstr "新增 API 金鑰以查看你的帳戶"
+
+msgid "{size} @ {price} · out of date"
+msgstr "{size} @ {price} · 已過時"
+
+msgid "{asset} equity"
+msgstr "{asset} 權益"
+
+msgid "Available {available}, used {used}"
+msgstr "可用 {available}，已用 {used}"
+
+msgid "Reconnecting ({reason}). What is shown may be out of date."
+msgstr "正在重新連線（{reason}）。顯示的內容可能已過時。"
+
+#: src/ui/broker/panel.rs
+msgid "Connect this broker in Settings ▸ Brokers to see your account here."
+msgstr "在「設定 ▸ 券商」中連線此券商，即可在此查看帳戶。"
+
+#: src/ui/trade/order_sheet/mod.rs
+msgid "Connect it in Settings to see your account here."
+msgstr "在設定中連線後，即可在此查看帳戶。"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Create an OAuth application with the read scope at tastytrade (Manage ▸ My Profile ▸ API), then a grant for it. DegenView fetches the daily quote token itself."
+msgstr "在 tastytrade 建立一個 read 權限的 OAuth 應用程式（Manage ▸ My Profile ▸ API），再為它建立一個 grant。DegenView 會自行取得每日行情權杖。"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Open tastytrade"
+msgstr "開啟 tastytrade"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Client secret"
+msgstr "用戶端密鑰"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Refresh token"
+msgstr "更新權杖"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Both are kept in the system's password storage. Leave empty to keep the saved ones."
+msgstr "兩者都儲存在系統的密碼儲存區。留空則保留已儲存的內容。"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signing in…"
+msgstr "正在登入…"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signed in to tastytrade."
+msgstr "已登入 tastytrade。"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Remove credentials"
+msgstr "移除憑證"
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not accept the client secret or refresh token."
+msgstr "tastytrade 未接受用戶端密鑰或更新權杖。"
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade could not be reached. It will be tried again."
+msgstr "無法連上 tastytrade，將會重試。"
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not give a quote token."
+msgstr "tastytrade 未提供行情權杖。"
+
+#: src/ui/settings/dxfeed.rs
+msgid "The saved credentials could not be read. Enter them again."
+msgstr "無法讀取已儲存的憑證，請重新輸入。"
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be removed: {error}"
+msgstr "無法移除憑證：{error}"
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be saved: {error}"
+msgstr "無法儲存憑證：{error}"

@@ -665,6 +665,109 @@ fn a_call_inside_a_function_of_its_own_builtin_name_is_the_builtin() {
 }
 
 #[test]
+fn a_builtins_parameter_names_reach_a_function_of_its_name_by_their_place() {
+    // Every value but the last two is what TradingView showed for the same call (2026-12-25).
+    let one = run(
+        "nz(x) => na(x) ? -1 : x * 10\n\
+         a = nz(source = 3)\n\
+         b = nz(source = 3, replacement = 4)\n\
+         c = nz(x = 3)",
+        3,
+    );
+    let two = run(
+        "nz(a, b) => na(b) ? -a : na(a) ? -b * 100 : a * 10 + b\n\
+         d = nz(source = 1, replacement = 2)\n\
+         e = nz(replacement = 2, source = 1)\n\
+         f = nz(1, replacement = 2)\n\
+         g = nz(b = 2, a = 1)\n\
+         h = nz(source = 1)",
+        3,
+    );
+    // The function takes no number, so the builtin has the call and reads its own names.
+    let other = run(
+        "nz(string s) => 100\nk = nz(replacement = 2, source = 1)",
+        3,
+    );
+    for (session, name, expected) in [
+        (&one, "a", 30.0),
+        (&one, "b", 3.0),
+        (&one, "c", 30.0),
+        (&two, "d", 12.0),
+        (&two, "e", 12.0),
+        (&two, "f", 12.0),
+        (&two, "g", 12.0),
+        (&two, "h", 1.0),
+        (&other, "k", 1.0),
+    ] {
+        assert_eq!(value(session, name).number(), Some(expected), "{name}");
+    }
+}
+
+/// A call that names the parameters of a builtin that draws, alerts or makes an input is that
+/// builtin's (TradingView, measured 2026-12-27), though the script declares the name.
+#[test]
+fn a_drawing_or_input_builtin_keeps_a_call_with_its_parameter_names() {
+    let session = run(
+        "plot(q) => -1\n\
+         hline(q) => -1\n\
+         input(q) => -1\n\
+         alert(q) => -1\n\
+         fill(a, b) => -1\n\
+         timestamp(a, b, c) => -1\n\
+         p = plot(series = close)\n\
+         h = hline(price = 3)\n\
+         i = input(defval = 3)\n\
+         alert(message = \"x\")\n\
+         fill(plot1 = p, plot2 = plot(series = open))\n\
+         own = input(3)\n\
+         t = timestamp(year = 2020, month = 1, day = 2)",
+        3,
+    );
+    assert_eq!(value(&session, "i").number(), Some(3.0));
+    assert_eq!(value(&session, "own").number(), Some(-1.0));
+    assert_eq!(value(&session, "t").number(), Some(1_577_923_200_000.0));
+    assert!(matches!(value(&session, "p"), RuntimeValue::Ref(..)));
+    assert!(matches!(value(&session, "h"), RuntimeValue::Ref(..)));
+}
+
+#[test]
+fn nz_is_a_float_when_either_argument_is() {
+    for call in [
+        "nz(replacement = 0, source = 7.5)",
+        "nz(replacement = 0.5, source = 3)",
+        "nz(3, 0.5)",
+        "nz(source = 3, replacement = 0.5)",
+    ] {
+        let source = format!("//@version=6\nindicator(\"T\")\nint v = {call}");
+        let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+        assert!(!program.is_valid(), "{call}");
+    }
+    let session = run(
+        "f(int a) => 1\n\
+         f(float a) => 2\n\
+         a = f(nz(replacement = 0, source = 7.5))\n\
+         int b = nz(replacement = 0, source = 3)",
+        3,
+    );
+    assert_eq!(value(&session, "a").number(), Some(2.0));
+    assert_eq!(value(&session, "b").number(), Some(3.0));
+}
+
+/// Where only the value tells whose the call is, both of them get the arguments by place.
+#[test]
+fn a_builtins_parameter_names_work_where_the_run_chooses() {
+    let session = run(
+        "nz(string a, float b) => 100\n\
+         pick(v) => nz(replacement = 2.0, source = v)\n\
+         a = pick(\"text\")\n\
+         b = pick(5.0)",
+        3,
+    );
+    assert_eq!(value(&session, "a").number(), Some(100.0));
+    assert_eq!(value(&session, "b").number(), Some(5.0));
+}
+
+#[test]
 fn a_function_named_like_a_drawing_builtin_leaves_other_calls_to_it() {
     let session = run(
         "fill(x) => x\np1 = plot(high)\np2 = plot(low)\nfill(p1, p2)\ny = 0.0\n\
@@ -5070,6 +5173,40 @@ fn plotarrow_is_no_longer_reserved_and_its_ignored_arguments_are_warned_about() 
     let codes = diagnostic_codes("plotarrow(close, editable = true, format = format.price)");
     assert_eq!(codes.iter().filter(|c| *c == "PINE7001").count(), 1);
     assert!(diagnostic_codes("plotarrow(close, offset = 1)").is_empty());
+}
+
+#[test]
+fn an_argument_the_function_does_not_have_is_refused() {
+    for call in [
+        "plot(close, zzz = 1)",
+        "plot(close, transp = 50)",
+        "plotshape(true, transp = 50)",
+        "x = ta.sma(src = close, length = 2)",
+        "a = array.new<float>(1)\narray.push(a, val = 1.0)",
+        "a = array.new<float>(1)\na.push(val = 1.0)",
+    ] {
+        assert_eq!(diagnostic_codes(call), ["PINE3077"], "{call}");
+    }
+    // Every form's names, and a script's own function of a built-in's name.
+    for call in [
+        "l = label.new(x = bar_index, y = close)",
+        "l = label.new(point = chart.point.now(close))",
+        "t = timestamp(dateString = \"2024-01-01\")",
+        "plotshape(true, editable = false)",
+        "plot(x) => x\nv = plot(x = close)",
+    ] {
+        let codes = diagnostic_codes(call);
+        assert!(!codes.contains(&"PINE3077".to_owned()), "{call}: {codes:?}");
+    }
+}
+
+#[test]
+fn plotcandle_and_plotbar_refuse_offset_as_tradingview_does() {
+    for function in ["plotcandle", "plotbar"] {
+        let codes = diagnostic_codes(&format!("{function}(open, high, low, close, offset = 1)"));
+        assert_eq!(codes, ["PINE3077"], "{function}");
+        assert!(diagnostic_codes(&format!("{function}(open, high, low, close)")).is_empty());
+    }
 }
 
 #[test]

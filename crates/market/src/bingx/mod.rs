@@ -26,6 +26,7 @@ use super::venue::info::{Caching, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::{SymbolSearch, TraditionalListings};
 use super::venue::streams::{CandleStream, QuoteStream};
+use crate::venue::price_steps::PriceSteps;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::{DataSource, Listing};
 use std::sync::Arc;
@@ -80,6 +81,10 @@ impl Venue for BingX {
     }
 
     fn traditional(&self) -> Option<&dyn TraditionalListings> {
+        Some(self)
+    }
+
+    fn price_steps(&self) -> Option<&dyn PriceSteps> {
         Some(self)
     }
 

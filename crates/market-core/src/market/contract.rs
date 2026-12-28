@@ -79,6 +79,16 @@ pub struct Contract {
 /// The delay of the futures.
 const DELAYED: Option<Duration> = Some(Duration::from_secs(10 * 60));
 
+/// The money a future priced in `currency` is counted in: dollars for one in US cents.
+pub(super) fn money_of(currency: &'static str) -> &'static str {
+    if currency == "USX" { "USD" } else { currency }
+}
+
+/// How many units of a future's `currency` make one of [`money_of`] it.
+pub(super) fn units_per_money(currency: &str) -> f64 {
+    if currency == "USX" { 100.0 } else { 1.0 }
+}
+
 const fn future(
     symbol: &'static str,
     name: &'static str,
@@ -457,16 +467,12 @@ impl Contract {
     /// The money a contract's value is counted in: [`Self::currency`], but dollars for a price
     /// written in US cents.
     pub fn money(&self) -> &'static str {
-        if self.currency == "USX" {
-            "USD"
-        } else {
-            self.currency
-        }
+        money_of(self.currency)
     }
 
     /// How many units of [`Self::currency`] make one of [`Self::money`].
     pub fn units_per_money(&self) -> f64 {
-        if self.currency == "USX" { 100.0 } else { 1.0 }
+        units_per_money(self.currency)
     }
 
     /// Whether its day is the forex trading day, so that its grid says when it trades. A

@@ -146,6 +146,11 @@ fn compile_internal(
             &checked.resolutions,
             &checked.builtin_methods,
         ));
+        diagnostics.extend(super::check::argument_rules::validate(
+            &statements,
+            &checked.builtin_methods,
+            &import_aliases,
+        ));
         diagnostics.extend(super::check::ignored_features::validate(
             &statements,
             &checked.builtin_methods,

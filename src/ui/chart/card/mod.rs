@@ -18,7 +18,9 @@ use crate::model::chart::moment_format;
 use crate::model::chart::price_scale::{PriceScaleMode, ScalePick};
 use crate::model::chart::sync::BarPeriod;
 use crate::model::chart::synthetic::{BarShape, Construction, SyntheticBar, SyntheticSeries};
-use crate::model::chart::viewport::{BarAxis, BarWidths, ChartViewport, PriceRange, SavedViewport};
+use crate::model::chart::viewport::{
+    BarAxis, BarWidths, ChartViewport, PriceRange, SavedViewport, VerticalViewport,
+};
 use crate::model::paper::PaperOrderSide;
 use crate::model::pine::instance::{PineInstance, VisualOrder};
 use crate::model::{

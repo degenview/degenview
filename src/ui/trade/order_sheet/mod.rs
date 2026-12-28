@@ -192,7 +192,11 @@ fn body(
                 Icon::ArrowLeftRight,
                 theme::text_secondary(),
                 &tr!("{name} is not connected", name = info.name),
-                Some(tr!("Connect it in Settings to trade here.")),
+                Some(if backend.read_only() {
+                    tr!("Connect it in Settings to see your account here.")
+                } else {
+                    tr!("Connect it in Settings to trade here.")
+                }),
                 Some(tr!("Open Settings")),
             ) {
                 actions.push(SheetAction::OpenSettings);

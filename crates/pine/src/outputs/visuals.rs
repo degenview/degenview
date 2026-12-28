@@ -13,6 +13,7 @@ use super::{
     PlotOutput, PlotStyle, Size,
 };
 use crate::builtins;
+use crate::compiler::signatures;
 use crate::runtime::state::RuntimeState;
 use crate::runtime::value::{RefKind, RuntimeValue, color_value};
 use crate::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
@@ -556,42 +557,7 @@ fn plot_ohlc(
     state: &mut RuntimeState,
 ) -> Result<RuntimeValue, Diagnostic> {
     let is_bar = name == "plotbar";
-    let b = if is_bar {
-        bind(
-            args,
-            &[
-                "open",
-                "high",
-                "low",
-                "close",
-                "title",
-                "color",
-                "editable",
-                "show_last",
-                "display",
-                "format",
-                "precision",
-                "force_overlay",
-            ],
-        )
-    } else {
-        bind(
-            args,
-            &[
-                "open",
-                "high",
-                "low",
-                "close",
-                "title",
-                "color",
-                "wickcolor",
-                "editable",
-                "show_last",
-                "bordercolor",
-                "display",
-            ],
-        )
-    };
+    let b = bind(args, &signatures::parameters(name).unwrap_or_default());
     let output = state.candles.entry(site).or_insert_with(|| CandleOutput {
         id: site,
         title: text(&b, "title"),

@@ -3,6 +3,7 @@
 //! keeps, its id, sides and names) and where its list comes from; the query and the matching are
 //! written once here. Which hits are best is the app's to say (`service::discovery::rank`).
 
+use crate::catalog::Catalog;
 use crate::error::ProviderError;
 use crate::venue::search::{Cut, Found, SearchResult};
 use degenview_market_core::DataSource;
@@ -10,6 +11,9 @@ use degenview_market_core::exchange::Market;
 use degenview_market_core::market::grammar;
 use degenview_market_core::market::grammar::perpetual::split_market;
 use degenview_market_core::market::search_text::normalize;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use serde_json::Value;
 use std::sync::Arc;
 
 /// How many hits one venue keeps once they are ranked, so the dollar markets are never cut off by
@@ -41,10 +45,58 @@ pub(crate) trait ListedMarket {
         text.to_owned()
     }
 
+    /// The smallest step between two of its prices, as the list writes it, when it says.
+    fn price_step(&self) -> Option<&str> {
+        None
+    }
+
     /// What the venue calls the two sides, when it says.
     fn names(&self) -> (Option<&str>, Option<&str>) {
         (None, None)
     }
+}
+
+/// The step of the market `symbol` names in the list `catalog` holds, which `download` brings.
+/// A list without a step for it is looked at anew, as for a market listed since.
+pub(crate) fn price_step<M>(
+    catalog: &Catalog<M>,
+    symbol: &str,
+    download: impl Fn() -> Result<Vec<M>, ProviderError>,
+) -> Result<Option<f64>, ProviderError>
+where
+    M: ListedMarket + Serialize + DeserializeOwned + Send + Sync + 'static,
+{
+    let named = |market: &M| M::SOURCE.same_id(market.id(), symbol);
+    let markets = catalog.get_listing(
+        |market| named(market) && market.price_step().is_some(),
+        download,
+    )?;
+    Ok(markets
+        .iter()
+        .find(|market| named(market))
+        .and_then(|market| parse_step(market.price_step()?)))
+}
+
+/// A written step, where it is one: a number above zero.
+pub(crate) fn parse_step(text: &str) -> Option<f64> {
+    text.parse::<f64>()
+        .ok()
+        .filter(|step| step.is_finite() && *step > 0.0)
+}
+
+/// A list's field holding a step, which venues write as text or as a number.
+pub(crate) fn step_field(row: &Value, key: &str) -> Option<String> {
+    match row.get(key)? {
+        Value::String(text) if !text.is_empty() => Some(text.clone()),
+        Value::Number(number) => Some(number.to_string()),
+        _ => None,
+    }
+}
+
+/// The step of prices a list counts in decimal places: `1e-4` for four.
+pub(crate) fn step_of_places(row: &Value, key: &str) -> Option<String> {
+    let places: u32 = step_field(row, key)?.parse().ok()?;
+    Some(format!("1e-{places}"))
 }
 
 /// The hits for `query`, from the list `list` brings, of which the best `M::HITS` are kept.
