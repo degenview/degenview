@@ -55,6 +55,7 @@ pub fn clear(ctx: &egui::Context) -> ClearOutcome {
 /// Empties every in-memory layer in front of the disk cache.
 fn clear_memory() {
     super::clear();
+    crate::service::chart_series::clear_stored();
     icon::clear_memory();
     lookup::shared().clear_memory();
     wiring::catalogs().clear_memory();

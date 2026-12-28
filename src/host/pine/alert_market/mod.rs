@@ -424,6 +424,11 @@ impl Series {
         let (sender, answer) = mpsc::channel();
         let guard = Arc::new(());
         let current = Arc::downgrade(&guard);
+        // No more than takes the series to its depth, so a long kept run does not push it past
+        // the bound that would cut it into another history.
+        let room = history::SCRIPT_DEPTH
+            .saturating_sub(self.snapshot.bars.len())
+            .max(history::PAGE);
         let fetch_key = key.clone();
         let worker = backend.clone();
         let submit = match request {
@@ -437,7 +442,9 @@ impl Series {
                 if current.strong_count() > 0 {
                     let result = match request {
                         Request::Latest => worker.fetch(&fetch_key, count),
-                        Request::Before(end) => worker.page(&fetch_key, end).map(LiveCandles::from),
+                        Request::Before(end) => {
+                            worker.page(&fetch_key, end, room).map(LiveCandles::from)
+                        }
                     };
                     let _ = sender.send(result);
                     if let Some(notify) = notify {
@@ -639,7 +646,8 @@ trait Backend: Send + Sync + 'static {
         self.submit(key, job);
     }
     fn fetch(&self, key: &MarketKey, count: u32) -> Result<LiveCandles, ProviderError>;
-    fn page(&self, key: &MarketKey, end: i64) -> Result<Vec<Kline>, ProviderError>;
+    /// Candles before `end`, at most `room` where the answer comes from memory.
+    fn page(&self, key: &MarketKey, end: i64, room: usize) -> Result<Vec<Kline>, ProviderError>;
     fn pages_back(&self, key: &MarketKey) -> bool;
     fn connect(
         &self,
@@ -665,8 +673,8 @@ impl Backend for ServiceBackend {
         service::fetch_klines_live(&key.market, key.timeframe, count)
     }
 
-    fn page(&self, key: &MarketKey, end: i64) -> Result<Vec<Kline>, ProviderError> {
-        service::chart_series::page(&key.market, key.timeframe, end)
+    fn page(&self, key: &MarketKey, end: i64, room: usize) -> Result<Vec<Kline>, ProviderError> {
+        service::chart_series::page(&key.market, key.timeframe, end, room)
     }
 
     fn pages_back(&self, key: &MarketKey) -> bool {
