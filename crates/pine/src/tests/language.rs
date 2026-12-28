@@ -8845,3 +8845,99 @@ fn editable_false_leaves_every_output_out_of_the_style_settings() {
     );
     assert!(style_rows(&session.output()).is_empty());
 }
+
+#[test]
+fn a_constant_type_needs_a_value_on_every_path() {
+    let refused = |body: &str| {
+        let source = format!("ib = input.bool(true)\n{body}\n");
+        diagnostic_codes(&source).contains(&"PINE3078".to_owned())
+    };
+    for body in [
+        "x = if ib\n    plot.linestyle_solid",
+        "x = if true\n    plot.style_line",
+        "x = switch\n    ib => barmerge.gaps_on",
+        "s = plot.linestyle_solid\nx = if ib\n    s",
+        "x = if ib\n    ib ? display.all : display.none",
+        "x = if ib\n    hline.style_solid\nelse if ib\n    hline.style_dashed",
+        "x = if ib\n    if ib\n        scale.left\nelse\n    scale.right",
+        "x = if ib\n    order.ascending\nelse\n    na",
+        "x = plot.linestyle_solid\nx := if ib\n    plot.linestyle_dashed",
+        "f() =>\n    if ib\n        strategy.long",
+        "x = ib ? plot.linestyle_solid : na",
+        "x = plot.linestyle_solid\nx := na",
+        "x = if ib\n    plot.linestyle_solid\nelse\n    if ib\n        na",
+        "x = if close > open\n    plot.linestyle_solid\nelse\n    plot.linestyle_dashed",
+        "x = switch bar_index\n    1 => barmerge.gaps_on\n    => barmerge.gaps_off",
+        "x = if ib\n    if close > open\n        display.all\n    else\n        display.none\nelse\n    display.none",
+        "for i = 0 to 1\n    plot.linestyle_solid",
+        "x = for i = 0 to 1\n    if ib\n        plot.linestyle_solid\n    else\n        plot.linestyle_dashed",
+        "x = while ib\n    if ib\n        plot.linestyle_solid",
+        "f() => plot.linestyle_solid\nx = if ib\n    f()",
+    ] {
+        assert!(refused(body), "{body}");
+    }
+    for body in [
+        "x = if ib\n    plot.linestyle_solid\nelse\n    plot.linestyle_dashed",
+        "x = switch\n    ib => plot.linestyle_solid\n    => plot.linestyle_dashed",
+        "if ib\n    plot.linestyle_solid",
+        "for i = 0 to 1\n    if ib\n        plot.linestyle_solid",
+        "[a, b] = if ib\n    [plot.linestyle_solid, 1]",
+        "x = if ib\n    shape.cross",
+        "x = if ib\n    color.red",
+        "x = if ib\n    currency.USD",
+        "x = if syminfo.mintick > 0\n    plot.linestyle_solid\nelse\n    plot.linestyle_dashed",
+        "if close > open\n    x = if ib\n        plot.linestyle_solid\n    else\n        plot.linestyle_dashed",
+        "x = close > open ? plot.linestyle_solid : plot.linestyle_dashed",
+        "for i = 0 to 1\n    if ib\n        plot.linestyle_solid",
+        "while ib\n    plot.linestyle_solid",
+    ] {
+        assert!(!refused(body), "{body}");
+    }
+}
+
+/// An enum's member is `const`, and `:=` leaves an enum variable's qualifier as it was declared.
+#[test]
+fn an_enum_keeps_the_qualifier_of_its_declaration() {
+    let head = "enum E\n    a\n    b\nib = input.bool(true)\n";
+    for (body, qualifier) in [
+        ("x = E.a", "const"),
+        ("x = E.a\nif close > open\n    x := E.b", "const"),
+        ("x = E.a\nx := close > open ? E.a : E.b", "const"),
+        ("x = E.a\nfor i = 0 to 1\n    x := E.b", "const"),
+        ("x = E.a\nx := na", "const"),
+        (
+            "x = if ib\n    E.a\nelse\n    E.b\nif close > open\n    x := E.b",
+            "input",
+        ),
+        (
+            "y = E.a\nx = switch\n    ib => y\n    => E.b\nx := close > open ? E.a : E.b",
+            "input",
+        ),
+        (
+            "x = input.enum(E.a)\nx := close > open ? E.a : E.b",
+            "input",
+        ),
+        ("x = ib ? E.a : E.b", "input"),
+        ("x = close > open ? E.a : E.b\nx := E.a", "series"),
+        ("E x = close > open ? E.a : E.b", "series"),
+        ("E x = na", "simple"),
+        ("x = E.a\ny = x[1]", "series"),
+        ("x = E.a\nif close > open\n    x := x[1]", "series"),
+    ] {
+        let refused = |wanted: &str| {
+            let source = format!("{head}{body}\n{wanted} E y = x\n");
+            diagnostic_codes(&source).contains(&"PINE3031".to_owned())
+        };
+        let found = ["const", "simple"]
+            .into_iter()
+            .find(|wanted| !refused(wanted))
+            .unwrap_or("series");
+        // What a `const` takes a `simple` takes, so `input` shows as `simple` here.
+        let expected = if qualifier == "input" {
+            "simple"
+        } else {
+            qualifier
+        };
+        assert_eq!(found, expected, "{body}");
+    }
+}

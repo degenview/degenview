@@ -5,6 +5,7 @@ pub mod builtin_overloads;
 pub mod builtin_types;
 pub mod callables;
 pub mod constant_division;
+mod constant_types;
 pub mod declaration_rules;
 pub mod execution_model;
 pub mod identifier_rules;

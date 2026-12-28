@@ -146,6 +146,14 @@ workers that fetch candles.
   A qualifier the checker does not know (an untyped parameter's, some call results) stays unknown
   unless something `series` joins it, and nothing refuses an unknown one: functions are not checked
   once per call as TradingView does, so `x = a`, `x := 2` passes, and so does a `series` argument.
+- **An enum** (measured 2026-12-28): a member is `const`, a declaration keeps its value's qualifier
+  (`na` under the enum's name: `simple`), and `:=` never raises it. Reading its history does.
+- **Constant types** (`check::constant_types`, `PINE3078`, measured 2026-12-28): `plot.style_*`,
+  `plot.linestyle_*`, `hline.style_*`, `display.*`, `scale.*`, `barmerge.*` and the other builtin
+  constants that TradingView types as more than a string or number have no empty value. `?:` and
+  `:=` cannot set one against `na`; an `if` or `switch` whose value is used needs a default arm, no
+  `na` arm however deeply nested, and no `series` condition; a `for` cannot end in one unless its
+  last line is a structure and its value is unused. Unused `if`s are not judged.
 - `fill(plot1, plot2, ..., fillgaps = true)` draws over a bar where a plot is `na` as TradingView does:
   each plot is bridged on its own, straight between its nearest values, within a run of one fill colour;
   at a run's ends a plot with nothing to bridge to closes on the other one, and the edge of the view
