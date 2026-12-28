@@ -164,6 +164,10 @@ impl ChartWorkspace {
         let mut drawing_removal = None;
         let mut drawing_share = None;
         let mut drawing_alert: Option<(u64, f64)> = None;
+        let mut drawing_template: Option<(u64, Vec<u64>, crate::model::chart::template::TemplateId)> = None;
+        let mut template_make_default: Option<Tool> = None;
+        let mut template_reset: Option<Tool> = None;
+        let mut template_widget_moved: Option<[f32; 2]> = None;
         self.reconcile_setups();
         self.reconcile_selection();
         // The point prompt floats above whatever it is drawn with: it steps aside for a sheet.
@@ -171,6 +175,8 @@ impl ChartWorkspace {
         // The chart a script's point is being picked on answers with a crosshair.
         let asking_chart = self.script_setups.asking_chart();
         let drawing_defaults = self.drawing_templates().defaults().clone();
+        let drawing_templates = self.drawing_templates().book().clone();
+        let template_widget_pos = self.tools.prefs.template_widget_pos;
         let drawing_preview: Option<(u64, Drawing)> = self.tools.previewed_draft();
         let mut drawing_escape = false;
         // A click on an empty part of a plot lets go of the selected indicator.
@@ -443,6 +449,8 @@ impl ChartWorkspace {
                             }))
                             .with_cursor(cursor)
                             .with_defaults(&drawing_defaults)
+                            .with_templates(&drawing_templates)
+                            .with_template_widget_pos(template_widget_pos)
                             .with_preview(
                                 drawing_preview
                                     .as_ref()
@@ -551,6 +559,18 @@ impl ChartWorkspace {
                         }
                         if let Some(price) = frame.alert_price {
                             drawing_alert = Some((chart_id, price));
+                        }
+                        if let Some((ids, template_id)) = frame.template_applied.take() {
+                            drawing_template = Some((chart_id, ids, template_id));
+                        }
+                        if let Some(tool) = frame.template_make_default.take() {
+                            template_make_default = Some(tool);
+                        }
+                        if let Some(tool) = frame.template_reset.take() {
+                            template_reset = Some(tool);
+                        }
+                        if let Some(pos) = frame.template_widget_moved.take() {
+                            template_widget_moved = Some(pos);
                         }
                         if frame.style_copied.is_some() {
                             drawing_style_copied = frame.style_copied;
@@ -845,6 +865,19 @@ impl ChartWorkspace {
         }
         if let Some((chart_id, price)) = drawing_alert {
             self.start_alert_at(chart_id, Some(price));
+        }
+        if let Some((chart_id, ids, template_id)) = drawing_template {
+            self.apply_drawing_template(chart_id, ids, template_id);
+        }
+        if let Some(tool) = template_make_default {
+            self.make_template_default(tool);
+        }
+        if let Some(tool) = template_reset {
+            self.reset_template_default(tool);
+        }
+        if let Some(pos) = template_widget_moved {
+            self.tools.prefs.template_widget_pos = Some(pos);
+            self.sync_drawing_prefs();
         }
         if let Some((tool, style)) = drawing_style_copied {
             self.tools.copy_style(tool, style);

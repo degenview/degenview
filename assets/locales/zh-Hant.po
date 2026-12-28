@@ -10460,6 +10460,10 @@ msgstr "為 {name} 產生新權杖？"
 msgid "Make this the default {tool}"
 msgstr "將此設為 {tool} 的預設樣式"
 
+#: src/ui/drawing/layer/menu.rs
+msgid "Make this the default"
+msgstr "將此設為預設"
+
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Make your own"
 msgstr "建立你自己的主題"
@@ -17900,6 +17904,10 @@ msgstr "範本名稱"
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Templates"
 msgstr "範本"
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Move"
+msgstr "移動"
 
 #: src/ui/settings/provider_card.rs src/ui/webhook/settings.rs
 msgid "Test"

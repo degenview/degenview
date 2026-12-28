@@ -15,9 +15,9 @@ pub(in crate::workspace) struct DrawingTools {
     /// saved options (`prefs.cursor`) and written back to them when the user picks another.
     pub(super) cursor: CursorMode,
     /// The strip's options: the magnet, keep drawing, and the tool each grouped tile shows.
-    pub(super) prefs: DrawingPrefs,
+    pub(in crate::workspace) prefs: DrawingPrefs,
     /// The strip's options as last saved, to notice a change.
-    pub(super) saved_prefs: DrawingPrefs,
+    pub(in crate::workspace) saved_prefs: DrawingPrefs,
     /// Saved drawing templates, each tool's default style and the strip's remembered options.
     /// Opened on first use (`ChartWorkspace::drawing_templates`).
     pub(super) templates: Option<DrawingTemplateStore>,

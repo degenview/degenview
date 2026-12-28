@@ -102,6 +102,8 @@ pub struct DrawingFrame<'a> {
     pub keep_drawing: bool,
     /// Per-tool styles that replace the built-in defaults.
     pub defaults: Option<&'a HashMap<Tool, DrawingStyle>>,
+    /// The saved drawing templates, for the toolbar's Template menu.
+    pub templates: Option<&'a crate::model::drawings::template::TemplateBook>,
     /// The style the user copied, for the menu's Paste style.
     pub style_clipboard: Option<(Tool, DrawingStyle)>,
     /// A dialog or sheet has the keyboard: Return, Delete and the duplicate shortcut are its.
@@ -170,6 +172,17 @@ pub struct DrawingFrame<'a> {
     /// The user asked for a price alert at this price (a horizontal line's); the workspace opens
     /// the alert editor for them to review.
     pub alert_price: Option<f64>,
+    /// The user picked a saved drawing template for the selected drawings from the toolbar's
+    /// Template menu: the workspace applies its style (and text) to them.
+    pub template_applied: Option<(Vec<u64>, crate::model::chart::template::TemplateId)>,
+    /// The user asked for this tool's saved style to become its default (Template widget).
+    pub template_make_default: Option<Tool>,
+    /// The user asked to go back to the built-in default style for this tool (Template widget).
+    pub template_reset: Option<Tool>,
+    /// Where the template widget was left, read from the saved preferences.
+    pub template_widget_pos: Option<[f32; 2]>,
+    /// The template widget was let go here: the workspace saves it.
+    pub template_widget_moved: Option<[f32; 2]>,
 }
 
 /// What can be asked of a Post card that only the workspace can do.
@@ -214,6 +227,7 @@ impl<'a> DrawingFrame<'a> {
             hide_all: false,
             keep_drawing: true,
             defaults: None,
+            templates: None,
             style_clipboard: None,
             keys_blocked: false,
             price_step: None,
@@ -242,6 +256,11 @@ impl<'a> DrawingFrame<'a> {
             copy_image: None,
             link_request: None,
             alert_price: None,
+            template_applied: None,
+            template_make_default: None,
+            template_reset: None,
+            template_widget_pos: None,
+            template_widget_moved: None,
         }
     }
 
@@ -284,6 +303,16 @@ impl<'a> DrawingFrame<'a> {
 
     pub fn with_defaults(mut self, defaults: &'a HashMap<Tool, DrawingStyle>) -> Self {
         self.defaults = Some(defaults);
+        self
+    }
+
+    pub fn with_templates(mut self, templates: &'a crate::model::drawings::template::TemplateBook) -> Self {
+        self.templates = Some(templates);
+        self
+    }
+
+    pub fn with_template_widget_pos(mut self, pos: Option<[f32; 2]>) -> Self {
+        self.template_widget_pos = pos;
         self
     }
 
@@ -795,6 +824,8 @@ pub(in crate::ui) struct DrawingLayer {
     pending_clone: Option<Vec<u64>>,
     /// The right-click menu, while it is open.
     menu: Option<menu::MenuState>,
+    /// What the last Template menu action did, shown beside the button.
+    template_notice: Option<String>,
     /// The frame the layer last ran on: a gap means the card was not shown, and a gesture
     /// begun before it must not wait for a pointer that is long gone.
     last_frame: u64,

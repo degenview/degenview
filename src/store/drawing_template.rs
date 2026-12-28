@@ -83,6 +83,10 @@ pub struct DrawingPrefs {
     /// unless said otherwise, as in TradingView.
     #[serde(deserialize_with = "sync_or_default")]
     pub sync: Option<Reach>,
+    /// Where the template widget was left, as `[x, y]` in the plot's own coordinates. `None` puts
+    /// it near the top centre, level with the tool group's floating bar.
+    #[serde(deserialize_with = "template_widget_pos_or_default")]
+    pub template_widget_pos: Option<[f32; 2]>,
 }
 
 /// `T` read from whatever the field holds, or `fallback` when this version cannot read it.
@@ -93,6 +97,15 @@ where
 {
     let value = serde_json::Value::deserialize(deserializer)?;
     Ok(serde_json::from_value(value).unwrap_or(fallback))
+}
+
+fn template_widget_pos_or_default<'de, D>(
+    deserializer: D,
+) -> Result<Option<[f32; 2]>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    field_or(deserializer, None)
 }
 
 fn magnet_or_default<'de, D: Deserializer<'de>>(
@@ -162,6 +175,7 @@ impl Default for DrawingPrefs {
             values_tooltip: true,
             remove_locked: None,
             sync: Some(Reach::Layout),
+            template_widget_pos: None,
         }
     }
 }
@@ -709,6 +723,7 @@ mod tests {
             values_tooltip: false,
             remove_locked: None,
             sync: None,
+            template_widget_pos: None,
         };
         assert_eq!(templates.sync_prefs(&templates.prefs(), &chosen), chosen);
         assert_eq!(DrawingTemplateStore::new(store).prefs(), chosen);

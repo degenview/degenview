@@ -11,7 +11,7 @@ use super::ChartWorkspace;
 use crate::i18n::{tr, tr_n};
 use crate::model::drawings::market::MarketDrawings;
 use crate::model::drawings::own;
-use crate::model::{Drawing, DrawingCommand};
+use crate::model::{Drawing, DrawingCommand, Tool};
 use crate::store::drawing_template::{DrawingPrefs, DrawingTemplateStore};
 use crate::ui::drawing::properties::{self, DrawingProperties};
 use crate::workspace::chart::drawing_sets::is_shared;
@@ -186,6 +186,66 @@ impl ChartWorkspace {
             };
             let _ = self.drawing_templates().remember(tool, style);
         }
+    }
+
+    /// Applies a saved drawing template to `ids` on `chart_id`: its style, and its text when it
+    /// holds one and the drawing has a text tool. One undo step per chart, like any other edit.
+    pub(super) fn apply_drawing_template(
+        &mut self,
+        chart_id: u64,
+        ids: Vec<u64>,
+        template_id: crate::model::chart::template::TemplateId,
+    ) {
+        let template = {
+            let templates = self.drawing_templates();
+            templates.book().get(template_id).cloned()
+        };
+        let Some(template) = template else { return };
+        let commands: Vec<DrawingCommand> = self
+            .charts
+            .iter()
+            .find(|chart| chart.id == chart_id)
+            .map(|chart| {
+                chart
+                    .drawings
+                    .iter()
+                    .filter(|drawing| ids.contains(&drawing.id()))
+                    .map(|drawing| {
+                        let mut changed = drawing.clone();
+                        changed.set_style(template.style);
+                        if let Some(text) = &template.text {
+                            changed.set_text(text);
+                        }
+                        DrawingCommand::Replace {
+                            id: drawing.id(),
+                            drawing: changed,
+                        }
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        if !commands.is_empty() {
+            self.apply_drawing_commands(chart_id, commands);
+        }
+    }
+
+    /// Makes the template widget's "Make this the default" ask: the style of the drawing the
+    /// widget was opened over becomes the tool's default, so the next drawing starts from it.
+    pub(super) fn make_template_default(&mut self, tool: Tool) {
+        let style = self
+            .charts
+            .iter()
+            .flat_map(|chart| chart.drawings.iter())
+            .find(|drawing| drawing.tool() == Some(tool))
+            .and_then(|drawing| drawing.style().copied());
+        if let Some(style) = style {
+            let _ = self.drawing_templates().set_default(tool, &style);
+        }
+    }
+
+    /// Forgets the tool's default style: new drawings start from the built-in style again.
+    pub(super) fn reset_template_default(&mut self, tool: Tool) {
+        let _ = self.drawing_templates().reset_default(tool);
     }
 
     /// Saves the strip's options this tab changed and takes up those chosen elsewhere: in

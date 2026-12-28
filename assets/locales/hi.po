@@ -9947,6 +9947,10 @@ msgstr "{name} के लिए नया टोकन बनाएँ?"
 msgid "Make this the default {tool}"
 msgstr "इसे डिफ़ॉल्ट {tool} बनाएँ"
 
+#: src/ui/drawing/layer/menu.rs
+msgid "Make this the default"
+msgstr "इसे डिफ़ॉल्ट बनाएँ"
+
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Make your own"
 msgstr "अपनी थीम बनाएँ"
@@ -17228,6 +17232,10 @@ msgstr "टेम्पलेट का नाम"
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Templates"
 msgstr "टेम्पलेट"
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Move"
+msgstr "स्थानांतरित करें"
 
 #: src/ui/settings/provider_card.rs src/ui/webhook/settings.rs
 msgid "Test"

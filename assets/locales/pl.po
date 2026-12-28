@@ -11073,6 +11073,10 @@ msgstr "Utwórz nowy token dla {name}?"
 msgid "Make this the default {tool}"
 msgstr "Ustaw to jako domyślne dla \"{tool}\""
 
+#: src/ui/drawing/layer/menu.rs
+msgid "Make this the default"
+msgstr "Ustaw to jako domyślne"
+
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Make your own"
 msgstr "Utwórz własne"
@@ -18772,6 +18776,10 @@ msgstr "Nazwa szablonu"
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Templates"
 msgstr "Szablony"
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Move"
+msgstr "Przenieś"
 
 #: src/ui/settings/provider_card.rs src/ui/webhook/settings.rs
 msgid "Test"

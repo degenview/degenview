@@ -6,6 +6,7 @@ use super::edit::{self, Part};
 use super::{DrawingFrame, DrawingLayer, Projection};
 use crate::i18n::{tr, tr_c};
 use crate::model::chart::kind::LineDash;
+use crate::model::chart::template::TemplateId;
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::drawings::synced::Reach;
 use crate::model::{Caps, Drawing, DrawingCommand, Geometry, MagnetMode, Tool};
@@ -178,7 +179,143 @@ impl DrawingLayer {
         self.start_pending_cell(frame, proj);
         self.show_text_editor(ui, proj, frame);
         self.toolbar(ui, proj, frame);
+        self.template_widget(ui, proj, frame);
         self.show_menu(ui, proj, frame);
+    }
+
+    // MARK: Template widget
+
+    /// The floating template widget TradingView shows while a drawing tool is armed or a drawing
+    /// is selected: a grip to move it by, then a Layers button whose menu applies a saved style,
+    /// makes one the tool's default, or resets it. Its place is saved, so it comes back where it
+    /// was left; unmoved, it sits near the top centre, level with the tool group's floating bar.
+    fn template_widget(&mut self, ui: &Ui, proj: &Projection, frame: &mut DrawingFrame) {
+        // Shown while a tool is armed, or while a drawing is selected.
+        let armed = frame.tool != Tool::Cursor;
+        let selected = !frame.selected.is_empty();
+        if (!armed && !selected) || frame.preview.is_some() || self.gesture.is_some() {
+            return;
+        }
+        let Some(book) = frame.templates else { return };
+        let tool = if armed { frame.tool } else { Tool::default() };
+        let saved = book.for_tool(tool);
+        // Stable ids: the widget's area and its grip keep the same id across frames, so a drag
+        // started in one frame is still the same drag in the next.
+        let area_id = Id::unique("drawing-template-widget");
+        let grip_id = area_id.with("grip");
+        let drag_id = area_id.with("drag");
+        // The widget's position: a drag in progress wins, else the saved one, else the default.
+        let default_pos = pos2(proj.plot.center().x, proj.plot.top() + 40.0);
+        let live = template_drag_in_progress(ui.ctx(), drag_id);
+        let mut pos = live.unwrap_or_else(|| {
+            frame
+                .template_widget_pos
+                .map(|at| pos2(at[0], at[1]))
+                .unwrap_or(default_pos)
+        });
+        if live.is_some() {
+            // Follows the pointer in this frame, not the next one.
+            pos = pos + ui.input(|input| input.pointer.delta());
+            keep_template_drag(ui.ctx(), drag_id, pos);
+        }
+        let mut applied: Option<(TemplateId, String)> = None;
+        let mut make_default = false;
+        let mut reset = false;
+        let mut moved: Option<[f32; 2]> = None;
+        let dragging = live.is_some();
+        egui::Area::new(area_id)
+            .order(Order::Foreground)
+            .fixed_pos(pos)
+            .constrain_to(proj.plot.shrink(4.0))
+            .interactable(true)
+            .show(ui.ctx(), |ui| {
+                egui::Frame::new()
+                    .fill(theme::with_alpha(theme::surface(), 0.97))
+                    .stroke(Stroke::new(1.0, theme::border()))
+                    .corner_radius(9.0)
+                    .inner_margin(egui::Margin::symmetric(5, 4))
+                    .shadow(egui::Shadow {
+                        offset: [0, 4],
+                        blur: 14,
+                        spread: 0,
+                        color: Color32::from_black_alpha(70),
+                    })
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing = vec2(3.0, 0.0);
+                        ui.horizontal(|ui| {
+                            // The grip: a press that does not move is a click; a drag moves the
+                            // widget, and the cursor says so (Grab, then Grabbing while held).
+                            // It takes its own room in the row, so the Templates button sits
+                            // beside it and not over it.
+                            let (grip_rect, _) =
+                                ui.allocate_exact_size(vec2(26.0, 26.0), egui::Sense::hover());
+                            let grip = ui
+                                .interact(grip_rect, grip_id, egui::Sense::click_and_drag())
+                                .on_hover_cursor(if dragging {
+                                    egui::CursorIcon::Grabbing
+                                } else {
+                                    egui::CursorIcon::Grab
+                                })
+                                .on_hover_text(tr!("Move"));
+                            if grip.drag_started_by(egui::PointerButton::Primary) {
+                                // The drag starts once the pointer has moved a little: take that
+                                // distance with it.
+                                let (pressed_at, now) = ui.ctx().input(|input| {
+                                    (input.pointer.press_origin(), input.pointer.interact_pos())
+                                });
+                                let travelled = pressed_at
+                                    .zip(now)
+                                    .map_or(vec2(0.0, 0.0), |(from, to)| to - from);
+                                keep_template_drag(ui.ctx(), drag_id, pos + travelled);
+                            }
+                            if grip.drag_stopped_by(egui::PointerButton::Primary) {
+                                ui.ctx().data_mut(|data| data.remove::<TemplateDrag>(drag_id));
+                                moved = Some([pos.x, pos.y]);
+                            }
+                            // The 3x3 dots of the grip, painted over its rect.
+                            let grip_color = if grip.hovered() || dragging {
+                                theme::text_primary()
+                            } else {
+                                theme::text_tertiary()
+                            };
+                            for column in [-2.5, 2.5] {
+                                for line in [-5.0, 0.0, 5.0] {
+                                    ui.painter().circle_filled(
+                                        grip_rect.center() + vec2(column, line),
+                                        1.3,
+                                        grip_color,
+                                    );
+                                }
+                            }
+                            let button = icons::button(
+                                ui,
+                                Icon::Layers,
+                                26.0,
+                                theme::text_primary(),
+                                tr!("Templates"),
+                            );
+                            let popup = egui::Popup::menu(&button)
+                                .frame(kit::menu_frame())
+                                .width(250.0);
+                            kit::show_popup(&button, popup, |ui| {
+                                self.template_menu(ui, &saved, tool, &mut applied, &mut make_default, &mut reset);
+                            });
+                        });
+                    });
+            });
+        if let Some((id, name)) = applied {
+            frame.template_applied = Some((frame.selected.clone(), id));
+            self.template_notice = Some(tr!("Applied “{name}”", name = name));
+        }
+        if make_default {
+            frame.template_make_default = Some(tool);
+        }
+        if reset {
+            frame.template_reset = Some(tool);
+        }
+        if let Some(at) = moved {
+            frame.template_widget_moved = Some(at);
+        }
     }
 
     // MARK: Toolbar
@@ -513,6 +650,41 @@ impl DrawingLayer {
     }
 
     // MARK: Menu
+
+    /// The template widget's menu: the saved styles of `tool`. Picking one asks the workspace
+    /// to apply it to the next drawing; "Make default" and "Reset" act on the tool's default.
+    fn template_menu(
+        &mut self,
+        ui: &mut Ui,
+        saved: &[&crate::model::drawings::template::DrawingTemplate],
+        tool: Tool,
+        applied: &mut Option<(TemplateId, String)>,
+        make_default: &mut bool,
+        reset: &mut bool,
+    ) {
+        ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+        if saved.is_empty() {
+            kit::menu_item(ui, Icon::Layers, tr!("No saved templates yet"), false, false);
+        } else {
+            for template in saved {
+                let label = template.name.clone();
+                if kit::menu_item(ui, Icon::Layers, &label, true, false) {
+                    *applied = Some((template.id, label));
+                    ui.close();
+                }
+            }
+        }
+        kit::menu_separator(ui);
+        if kit::menu_item(ui, Icon::Check, tr!("Make this the default"), true, false) {
+            *make_default = true;
+            ui.close();
+        }
+        if kit::menu_item(ui, Icon::Undo, tr!("Reset to the default style"), true, false) {
+            *reset = true;
+            ui.close();
+        }
+        let _ = tool;
+    }
 
     fn show_menu(&mut self, ui: &Ui, proj: &Projection, frame: &mut DrawingFrame) {
         let Some(state) = self.menu.take() else {
@@ -1464,6 +1636,41 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
         }
         changed
     })
+}
+
+/// The grip being dragged: where the widget is, and the last frame that moved it.
+#[derive(Clone, Copy)]
+struct TemplateDrag {
+    at: Pos2,
+    frame: u64,
+}
+
+fn keep_template_drag(ctx: &egui::Context, id: Id, at: Pos2) {
+    let drag = TemplateDrag {
+        at,
+        frame: ctx.cumulative_frame_nr(),
+    };
+    ctx.data_mut(|data| data.insert_temp(id, drag));
+}
+
+/// Where the widget is in a drag that is still going on. A drag whose end was never seen (the
+/// widget was not drawn when the button was let go) is dropped, or it would follow the pointer
+/// with no button held when it came back: one that missed a frame, or that has no button down
+/// now.
+fn template_drag_in_progress(ctx: &egui::Context, id: Id) -> Option<Pos2> {
+    let drag: TemplateDrag = ctx.data(|data| data.get_temp(id))?;
+    let (down, released) = ctx.input(|input| {
+        (
+            input.pointer.primary_down(),
+            input.pointer.primary_released(),
+        )
+    });
+    let missed_a_frame = ctx.cumulative_frame_nr() > drag.frame + 1;
+    if missed_a_frame || !(down || released) {
+        ctx.data_mut(|data| data.remove::<TemplateDrag>(id));
+        return None;
+    }
+    Some(drag.at)
 }
 
 #[cfg(test)]
