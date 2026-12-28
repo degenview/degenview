@@ -134,7 +134,6 @@ fn is_snapshot(body: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::alpaca::tests::DAYS;
     use crate::ports::fakes::Rig;
     use crate::ports::http::Error;
     use crate::venue::candles::{CandleRequest, CandleSource};
@@ -143,6 +142,10 @@ mod tests {
     use degenview_market_core::exchange::Market;
     use degenview_market_core::{Timeframe, VenueSymbol};
     use std::time::Duration;
+
+    /// One bar of Friday 13 Nov 2026, inside the regular session.
+    const MINUTES: &str =
+        r#"{"bars":[{"t":"2026-11-13T15:00:00Z","o":1,"h":2,"l":1,"c":2,"v":1}]}"#;
 
     const PROBE: &str = "/snapshots?symbols=AAPL&feed=sip";
     const PAID: &str = r#"{"AAPL":{}}"#;
@@ -172,8 +175,8 @@ mod tests {
     #[test]
     fn a_paid_account_is_found_once_and_takes_intraday_bars_and_trades_from_sip() {
         let rig = Rig::new();
-        rig.http.on(PROBE, PAID).on("/AAPL/bars?", DAYS);
-        rig.http.on("/AAPL/bars?", DAYS);
+        rig.http.on(PROBE, PAID).on("/AAPL/bars?", MINUTES);
+        rig.http.on("/AAPL/bars?", MINUTES);
         let alpaca = unasked(&rig);
         let before = alpaca.login_stamp();
         bars(&alpaca, Timeframe::MINUTE_1);
@@ -232,29 +235,28 @@ mod tests {
     #[test]
     fn the_first_request_of_a_login_holds_the_plan_it_found() {
         let rig = Rig::new();
-        rig.http.on(PROBE, PAID).on("/AAPL/bars?", DAYS);
+        rig.http.on(PROBE, PAID).on("/AAPL/bars?", MINUTES);
         let alpaca = unasked(&rig);
         rig.credentials.find_alpaca_by_reading();
         bars(&alpaca, Timeframe::MINUTE_1);
         assert_eq!(alpaca.symbol_allowance(), None);
     }
 
+    /// A paid account's SIP holds the pre and post market too, which the regular session leaves
+    /// out: the page has room for them, so that a few wanted bars are still one request.
     #[test]
     fn a_few_paid_session_bars_are_looked_for_past_the_hours_outside_it() {
         // The rig stands at 07:00 New York on a Monday; four hours on, the session is open.
-        for (plan, hours, limit) in [
-            (AlpacaPlan::Basic, 0, "limit=9"),
-            (AlpacaPlan::AlgoTraderPlus, 0, "limit=1000"),
-            (AlpacaPlan::AlgoTraderPlus, 4, "limit=9"),
-        ] {
+        // Shut, the 9 bars asked take the 1260 minutes outside a session with them.
+        for (hours, limit) in [(0, "limit=1269&"), (4, "limit=9&")] {
             let rig = Rig::new();
             rig.clock.advance(Duration::from_secs(hours * 3_600));
-            rig.http.on("/AAPL/bars?", DAYS);
+            rig.http.on("/AAPL/bars?", MINUTES);
             let alpaca = unasked(&rig);
-            alpaca.assume_plan(plan);
+            alpaca.assume_plan(AlpacaPlan::AlgoTraderPlus);
             bars(&alpaca, Timeframe::MINUTE_1);
             let urls = rig.http.urls();
-            assert!(urls[0].contains(limit), "{plan:?} {urls:?}");
+            assert!(urls[0].contains(limit), "{urls:?}");
         }
     }
 
@@ -269,12 +271,16 @@ mod tests {
     fn a_free_account_keeps_iex_and_its_symbol_limit() {
         let rig = Rig::new();
         rig.http.fail(PROBE, Error::Status(403));
-        rig.http.on("/AAPL/bars?", DAYS);
+        rig.http
+            .on("/AAPL/bars?", MINUTES)
+            .on("/AAPL/bars?", MINUTES);
         let alpaca = unasked(&rig);
         bars(&alpaca, Timeframe::MINUTE_1);
 
         let urls = rig.http.urls();
-        assert!(urls[1].contains("feed=iex"), "{urls:?}");
+        // SIP's history, then IEX's newest bars.
+        assert!(urls[1].contains("feed=sip"), "{urls:?}");
+        assert!(urls[2].contains("feed=iex"), "{urls:?}");
         let (session, _) = alpaca.open(&[]);
         assert_eq!(session.url, "wss://stream.data.alpaca.markets/v2/iex");
         assert_eq!(alpaca.symbol_allowance(), Some(30));

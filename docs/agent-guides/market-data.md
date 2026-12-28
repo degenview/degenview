@@ -871,8 +871,13 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
 - **Alpaca feeds** (`degenview_market_core::market::feed`). On Algo Trader Plus every bar, quote and
   trade comes from SIP (consolidated, real time): the socket is `v2/sip`, without a symbol limit, and
   one `snapshots?feed=sip` round holds the extended-hours price too. On Basic, bars of a day and
-  longer and all hours outside the regular session come from SIP (15 minutes late), regular-session
-  intraday bars from real-time IEX (a single venue: 2-4% of the volume). Blue Ocean (the 24 hour
+  longer and all hours outside the regular session come from SIP (15 minutes late), the regular
+  session's intraday bars from both: SIP for every bar it has whole, real-time IEX (a single venue: 2-4% of the volume) for
+  the newer ones (`joined` in `alpaca/klines.rs`), so their volume is small until a later answer
+  brings SIP's. A request for a few newest candles is widened to `REPLACE_MS` so that it does, a
+  refresh costs two requests, and the chart names the feed `Alpaca (SIP · live IEX)`. A share's
+  regular-session intraday request counts only bars inside the session towards what it asks
+  (SIP holds extended and overnight ones, so the newest few of an evening are all outside it). Blue Ocean (the 24 hour
   session's night) counts as late on every plan, as Alpaca's docs do not say which has it in real
   time; options stay on the indicative feed. A SIP request whose `end` falls inside the delay is
   refused on Basic, so `end` is left out there (`bars_window`): Alpaca then applies the account's
