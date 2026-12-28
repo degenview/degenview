@@ -359,7 +359,8 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   missing all through it (2026-12-28: 1,244 of 2,000 days, 1,328 of 2,000 hours), only in the
   compressed answer its CDN held for some minutes for the windows' exact dates. Such an answer
   (`Interval::holed`) is asked again uncompressed (`rest.rs`), its points are added to those
-  already kept, and it never makes a window final (`windows.rs`). Which of two answers is fuller
+  already kept, and the copy is marked doubtful: asked again every half hour, never final
+  (`windows.rs`). Which of two answers is fuller
   is not told by counting points. A coin's history is thinned, so
   there a step of more than 8 spacings is the hole (`Interval::coin_holed`; whole answers step 6
   at most).

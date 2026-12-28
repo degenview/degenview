@@ -583,13 +583,17 @@ fn a_holed_answer_never_makes_a_window_final_however_little_it_adds() {
     rig.clock.advance(wait(over - filling));
     rig.http.on(address, &rows(100, 2));
     assert_eq!(read(over), 100);
+    // However whole the copy then looks, it is asked again only a while later.
+    let asked = rig.http.urls().len();
+    assert_eq!(read(over), 100);
+    assert_eq!(rig.http.urls().len(), asked);
     rig.clock.advance(wait(DAY_MS));
     rig.http.on(address, &rows(2_000, 1));
     assert_eq!(read(over + DAY_MS), 2_000);
 }
 
 #[test]
-fn a_coins_whole_answer_stands_though_the_holed_one_has_as_many_points() {
+fn a_coins_whole_answer_is_not_dropped_for_a_holed_one_with_as_many_points() {
     let rig = Rig::new();
     let interval = Interval::Day1;
     let window = interval.windows(NOW - 3_000 * DAY_MS, NOW)[0];
@@ -612,8 +616,29 @@ fn a_coins_whole_answer_stands_though_the_holed_one_has_as_many_points() {
     let whole: Vec<i64> = (0..300).step_by(3).collect();
     rig.http.on(address, &body(holed)).on(address, &body(whole));
     let caps = rest::fetch_coin_window(&site, 2, interval, &window).expect("caps");
-    assert_eq!(caps.len(), 100);
-    assert_eq!(caps[99].time_ms, window.start_ms + 297 * DAY_MS);
+    assert!(!interval.coin_holed(caps.iter().map(|cap| cap.time_ms)));
+    assert_eq!(
+        caps.last().map(|cap| cap.time_ms),
+        Some(window.start_ms + 297 * DAY_MS)
+    );
+}
+
+#[test]
+fn an_empty_plain_answer_takes_nothing_from_the_holed_one() {
+    let rig = Rig::new();
+    let interval = Interval::Day1;
+    let window = interval.windows(NOW - 3_000 * DAY_MS, NOW)[0];
+    let rows: Vec<String> = (0..100)
+        .step_by(2)
+        .map(|day| row(window.start_ms + day * DAY_MS, 1e12))
+        .collect();
+    let address = "interval=1d";
+    rig.http
+        .on(address, &body_of(&rows))
+        .on(address, &body_of(&[]));
+    let site = rest::Site::new(rig.http.clone(), rig.clock.clone());
+    let readings = rest::fetch_window(&site, interval, &window).expect("readings");
+    assert_eq!(readings.len(), 50);
 }
 
 fn error_body(code: &str, message: &str) -> String {

@@ -11,8 +11,8 @@ use super::interval::{Interval, Window};
 use crate::error::ProviderError;
 use crate::ports::cache::CacheStore;
 use degenview_market_core::market::crypto_cap::{CoinCap, Reading, TETHER_ID};
-use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::time::Duration;
 
@@ -105,6 +105,24 @@ pub(super) fn merged<T: Point>(older: Vec<T>, newer: Vec<T>) -> Vec<T> {
     points.into_values().collect()
 }
 
+/// The kept copy of one window. A doubtful one holds the points of a holed answer: it is never
+/// final, however whole it looks with what was kept before, and is dated by when it was last asked
+/// for like any other. A whole one is written as the list alone, as copies always were.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+enum Kept<T> {
+    Whole(Vec<T>),
+    Doubtful { doubtful: Vec<T> },
+}
+
+impl<T> Kept<T> {
+    fn into_points(self) -> Vec<T> {
+        match self {
+            Self::Whole(points) | Self::Doubtful { doubtful: points } => points,
+        }
+    }
+}
+
 /// The points of every window, each kept under `namespace`.
 fn kept<T: Point + Serialize + DeserializeOwned + Clone>(
     cache: &dyn CacheStore,
@@ -134,7 +152,7 @@ fn window_points<T: Point + Serialize + DeserializeOwned + Clone>(
     fetch: &impl Fn(Interval, &Window) -> Result<Vec<T>, ProviderError>,
 ) -> Result<Vec<T>, ProviderError> {
     let key = format!("{prefix}{}", window.index);
-    let kept = cache.get::<Vec<T>>(namespace, &key, Duration::ZERO);
+    let kept = cache.get::<Kept<T>>(namespace, &key, Duration::ZERO);
     // The many coins `OTHERS` leaves out move slowly against the market: asked half as often.
     let ttl = if prefix.is_empty() {
         open_window_ttl(interval)
@@ -143,26 +161,30 @@ fn window_points<T: Point + Serialize + DeserializeOwned + Clone>(
     };
     if let Some(hit) = &kept
         && is_current(window, ttl, hit.age, now_ms)
-        && (hit.age < open_window_ttl(Interval::Day1) || !T::holed(interval, &hit.value))
     {
-        return Ok(hit.value.clone());
+        // One not to be taken as final stands only a while, however long the window is over.
+        let sure = match &hit.value {
+            Kept::Whole(points) => !T::holed(interval, points),
+            Kept::Doubtful { .. } => false,
+        };
+        if sure || hit.age < open_window_ttl(Interval::Day1) {
+            return Ok(hit.value.clone().into_points());
+        }
     }
-    let is_first = kept.is_none();
+    let kept = kept.map(|hit| hit.value.into_points());
     match fetch(interval, window) {
         Ok(answer) => {
-            let answer_holed = T::holed(interval, &answer);
-            let points = match kept {
-                Some(hit) if answer_holed => merged(hit.value, answer),
-                _ => answer,
+            let entry = if T::holed(interval, &answer) {
+                Kept::Doubtful {
+                    doubtful: merged(kept.unwrap_or_default(), answer),
+                }
+            } else {
+                Kept::Whole(answer)
             };
-            // Keeping dates the copy now, and one that shows no hole would then stand for good.
-            // After a holed answer only a copy that still shows one, or a first one, is kept.
-            if !answer_holed || T::holed(interval, &points) || is_first {
-                cache.put(namespace, &key, &points);
-            }
-            Ok(points)
+            cache.put(namespace, &key, &entry);
+            Ok(entry.into_points())
         }
-        Err(error) => kept.map(|hit| hit.value).ok_or(error),
+        Err(error) => kept.ok_or(error),
     }
 }
 

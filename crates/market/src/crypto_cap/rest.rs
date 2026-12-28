@@ -167,7 +167,8 @@ pub(super) fn fetch_window(
 }
 
 /// [`ask`], and once more uncompressed where the answer is holed: the website's CDN holds the
-/// compressed answer and the plain one apart. Two holed ones are [`merged`].
+/// compressed answer and the plain one apart. The two are [`merged`], so an empty or short plain one
+/// loses nothing.
 fn whole<T: Point>(
     site: &Site,
     interval: Interval,
@@ -180,7 +181,6 @@ fn whole<T: Point>(
     }
     Ok(
         match ask(site, url, &[("Accept-Encoding", "identity")], &parse) {
-            Ok(plain) if !T::holed(interval, &plain) => plain,
             Ok(plain) => merged(answer, plain),
             Err(_) => answer,
         },
