@@ -42,6 +42,8 @@ pub(crate) struct ChartSnapshot {
 pub(crate) struct Snapshot {
     pub bars: Arc<Vec<Kline>>,
     pub restated: u64,
+    /// The [`feed revision`](degenview_market_core::DataSource::feed_revision) of `bars`.
+    pub feed: u64,
     pub error: Option<ProviderError>,
     pub freshness: Freshness,
 }
@@ -130,11 +132,13 @@ impl ChartPublisher {
         self.shared.readers.load(Ordering::Acquire) > 0
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn publish(
         &self,
         now: Instant,
         bars: &[Kline],
         restated: u64,
+        feed: u64,
         error: Option<&ProviderError>,
         freshness: Freshness,
         warmed: bool,
@@ -149,6 +153,7 @@ impl ChartPublisher {
             snapshot.bars = Arc::new(bars.to_vec());
         }
         snapshot.restated = restated;
+        snapshot.feed = feed;
         snapshot.error = error.cloned();
         snapshot.freshness = freshness;
     }
@@ -165,7 +170,8 @@ impl Reader {
         Self { shared }
     }
 
-    /// Among charts of the same dataset, prefer an available answer, then the longest history.
+    /// Among charts of the same dataset, prefer an available answer, the newest feed, then the
+    /// longest history.
     pub(crate) fn chart(&mut self, now: Instant) -> Option<ChartSnapshot> {
         lock(&self.shared.charts)
             .iter()
@@ -179,6 +185,7 @@ impl Reader {
                 let snapshot = &chart.snapshot;
                 (
                     !snapshot.bars.is_empty(),
+                    snapshot.feed,
                     snapshot.error.is_none(),
                     snapshot.bars.last().map(|bar| bar.open_time),
                     snapshot.bars.len(),
@@ -203,7 +210,7 @@ pub(super) fn fetch(
 ) -> FetchResult {
     let shared = find(market, timeframe);
     let mut fetched = lock(&shared.fetch);
-    let version = changes::version_of(market.source(), market.as_str());
+    let version = data_version(market);
     if let Some(answer) = &*fetched
         && answer.limit == limit
         && answer.version == version
@@ -211,7 +218,7 @@ pub(super) fn fetch(
     {
         return answer.result.clone();
     }
-    let current = || changes::version_of(market.source(), market.as_str());
+    let current = || data_version(market);
     let result = store::fetch_and_keep(
         &STORE,
         store_key(market, timeframe).as_ref(),
@@ -229,6 +236,23 @@ pub(super) fn fetch(
         result: result.clone(),
     });
     result
+}
+
+/// The version of `market`'s data: it moves when what had been read of it no longer belongs to
+/// the series a new answer would, because the data changed or another feed serves it.
+fn data_version(market: &VenueSymbol) -> changes::Version {
+    let (source, symbol) = (market.source(), market.as_str());
+    on_feed(
+        changes::version_of(source, symbol),
+        source.feed_revision(symbol),
+    )
+}
+
+fn on_feed(data: changes::Version, feed: u64) -> changes::Version {
+    changes::Version {
+        any: data.any.wrapping_add(feed),
+        restated: data.restated.wrapping_add(feed),
+    }
 }
 
 /// The time an answer `age` old vouches for: a held or late answer says nothing of what has
@@ -270,7 +294,7 @@ pub(crate) fn page(
     cap: usize,
 ) -> Result<Vec<Kline>, ProviderError> {
     let shared = find(market, timeframe);
-    let version = changes::version_of(market.source(), market.as_str());
+    let version = data_version(market);
     let key = store_key(market, timeframe);
     let mut fetched = lock(&shared.page);
     if let Some(answer) = &*fetched
@@ -280,7 +304,7 @@ pub(crate) fn page(
     {
         return answer.result.clone();
     }
-    let current = || changes::version_of(market.source(), market.as_str());
+    let current = || data_version(market);
     let now_ms = known_as_of_ms(market, Duration::ZERO, crate::clock::now_ms());
     let served = store::serve(&STORE, key.as_ref(), current, end, cap, now_ms, || {
         super::fetch_candles(&CandleRequest::between(

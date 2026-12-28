@@ -4,13 +4,15 @@
 //! Its concerns are beside this file: `klines` (bars, and the SIP delay that decides which
 //! requests are worth making), `catalog` (the asset list and the search over it), `funds` (which
 //! of its assets are ETFs, from the US listing directories), `wire` (the
-//! saved keys and what the statuses of each kind of request mean), `options` (chains), `quotes`
+//! saved keys and what the statuses of each kind of request mean), `plan` (whether the account has
+//! the paid market data plan, which picks the feeds), `options` (chains), `quotes`
 //! (watchlist prices) and `quote_stream` (the trades of the stocks readers name, tick by tick).
 
 mod catalog;
 mod funds;
 mod klines;
 mod options;
+mod plan;
 mod quote_stream;
 mod quotes;
 #[cfg(test)]
@@ -48,6 +50,8 @@ pub struct Alpaca {
     /// What the delayed tape last said of each symbol, so that it is not asked on every quote
     /// round.
     extended: Mutex<HashMap<String, quotes::HeldExtended>>,
+    /// The account's market data plan, as last found out.
+    plan: plan::Held,
     /// The option contracts of the stocks whose chains were opened lately.
     contracts: Mutex<options::HeldContracts>,
 }
@@ -71,6 +75,7 @@ impl Alpaca {
                 context,
             ),
             extended: Mutex::default(),
+            plan: plan::Held::default(),
             contracts: Mutex::default(),
         }
     }

@@ -98,6 +98,8 @@ impl PreviewState {
             last_fetch: None,
             asked_restated: 0,
             candles_restated: 0,
+            asked_feed: 0,
+            candles_feed: None,
             fetched_for: None,
             range,
             older: OlderHistory::default(),

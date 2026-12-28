@@ -258,9 +258,10 @@ impl ChartWorkspace {
     }
 
     /// Extends the forming candle of each chart from the trades of its market, where the bar is one
-    /// the venue gives in real time: a stock's IEX bar inside its regular session, never Alpaca's
-    /// days, extended hours or options, whose SIP bars are delayed on a Basic account and stay
-    /// with the poll. A market whose connection broke may have missed trades, so its chart is
+    /// the venue gives in real time. For Alpaca that is, on a Basic account, a stock's IEX bar
+    /// inside its regular session (its days and extended hours are SIP, delayed there, and stay
+    /// with the poll) and, on a paid one, every intraday bar but the 24 hour session's. Never
+    /// options. A market whose connection broke may have missed trades, so its chart is
     /// fetched again before its candles are trusted.
     fn apply_trades(&mut self) {
         let shared = self.shared_timeframe;
@@ -296,8 +297,10 @@ impl ChartWorkspace {
                     volume: 0.0,
                 };
                 for chart in &mut self.charts {
+                    // A trade of the feed now served does not extend a candle of another.
                     if chart.source != source
                         || !chart.follows_trades(shared)
+                        || chart.of_another_feed()
                         || !source.same_id(
                             &InstrumentId::new(source, chart.symbol.as_str()).canonical_symbol(),
                             &trade.product_id,
@@ -926,6 +929,17 @@ mod tests {
             "the trade moves the range and the close; REST keeps the open and the volume"
         );
         assert!(chart.last_data_ms.is_some_and(|at| at >= now));
+    }
+
+    #[test]
+    fn a_trade_does_not_extend_a_candle_of_another_feed() {
+        let mut workspace = empty_workspace(1);
+        let now = stock_chart(&mut workspace, "TRDF", Timeframe::MINUTE_1);
+        workspace.charts[0].candles_feed = Some(u64::MAX);
+
+        trades_arrive(&mut workspace, trade("TRDF", 105.0, now));
+
+        assert_eq!(workspace.charts[0].candles[0].close, 100.0);
     }
 
     #[test]
