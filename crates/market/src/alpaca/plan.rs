@@ -241,17 +241,20 @@ mod tests {
 
     #[test]
     fn a_few_paid_session_bars_are_looked_for_past_the_hours_outside_it() {
-        for (plan, limit) in [
-            (AlpacaPlan::Basic, "limit=9"),
-            (AlpacaPlan::AlgoTraderPlus, "limit=1000"),
+        // The rig stands at 07:00 New York on a Monday; four hours on, the session is open.
+        for (plan, hours, limit) in [
+            (AlpacaPlan::Basic, 0, "limit=9"),
+            (AlpacaPlan::AlgoTraderPlus, 0, "limit=1000"),
+            (AlpacaPlan::AlgoTraderPlus, 4, "limit=9"),
         ] {
             let rig = Rig::new();
+            rig.clock.advance(Duration::from_secs(hours * 3_600));
             rig.http.on("/AAPL/bars?", DAYS);
             let alpaca = unasked(&rig);
             alpaca.assume_plan(plan);
             bars(&alpaca, Timeframe::MINUTE_1);
             let urls = rig.http.urls();
-            assert!(urls[0].contains(limit), "{urls:?}");
+            assert!(urls[0].contains(limit), "{plan:?} {urls:?}");
         }
     }
 

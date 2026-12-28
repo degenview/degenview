@@ -19,7 +19,7 @@ use degenview_market_core::calendar::parse_iso8601;
 use degenview_market_core::market::bucket;
 use degenview_market_core::market::feed::{AlpacaFeed, AlpacaPlan};
 use degenview_market_core::market::option;
-use degenview_market_core::market::session::SessionMode;
+use degenview_market_core::market::session::{self, SessionMode};
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe, VenueSymbol};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -179,9 +179,12 @@ impl CandleSource for Alpaca {
         match span {
             Span::Latest(_) => {
                 let series = Series::of(symbol.as_str(), plan.base(), symbol.session(), tier);
+                let now = self.clock.now_ms();
                 // A paid account's intraday SIP holds the whole pre and post market, which the
-                // regular session leaves out: a few of the newest bars can all be theirs.
+                // regular session leaves out: while it is shut, a few of the newest bars can
+                // all be theirs.
                 let requested = if tier.is_paid()
+                    && !session::is_trading(now)
                     && plan.base().is_intraday()
                     && symbol.session() == SessionMode::Regular
                     && matches!(series, Series::Share(_))
@@ -190,7 +193,6 @@ impl CandleSource for Alpaca {
                 } else {
                     requested
                 };
-                let now = self.clock.now_ms();
                 let since = lookback_start_ms(series, plan.base(), requested as i64, now);
                 let bars =
                     self.fetch_series(&auth, symbol, tier, plan.base(), since, None, requested)?;
