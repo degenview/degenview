@@ -12,6 +12,7 @@ use crate::market::grammar::twelvedata;
 use crate::market::index::{self, StockIndex};
 use crate::market::metatrader;
 use crate::market::option::{self, OptionContract};
+use crate::market::price_step;
 use crate::market::timeframe::Timeframe;
 use serde::{Deserialize, Serialize};
 
@@ -796,14 +797,18 @@ impl DataSource {
     }
 
     /// The smallest step between two prices of `symbol`, where it is known: a future's or pair's
-    /// tick, or the one a series of the user's own declares. Scripts otherwise work it out from
-    /// the bars.
+    /// tick, the one a series of the user's own declares, or the one an exchange publishes
+    /// ([`price_step`]) once its market has been loaded. Scripts otherwise work it out from the
+    /// bars.
     pub fn min_tick(self, symbol: &str) -> Option<f64> {
         match self {
             Self::Custom => custom::find(symbol).and_then(|market| market.min_tick),
             Self::MetaTrader => metatrader::find(symbol).and_then(|market| market.tick_size),
             Self::DxFeed => dxfeed_futures::find(symbol).map(|future| future.tick),
-            _ => self.contract(symbol).map(|contract| contract.tick),
+            _ => self
+                .contract(symbol)
+                .map(|contract| contract.tick)
+                .or_else(|| price_step::find(self, symbol)),
         }
     }
 

@@ -34,6 +34,7 @@ use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use super::venue::streams::{CandleStream, QuoteStream};
 use crate::ports::archive::CandleArchive;
+use crate::venue::price_steps::PriceSteps;
 use crate::venue::search::TraditionalListings;
 use crate::venue::socket::Keepalive;
 use degenview_market_core::exchange::Market;
@@ -100,6 +101,10 @@ impl Venue for Bybit {
     }
 
     fn traditional(&self) -> Option<&dyn TraditionalListings> {
+        Some(self)
+    }
+
+    fn price_steps(&self) -> Option<&dyn PriceSteps> {
         Some(self)
     }
 

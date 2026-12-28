@@ -23,6 +23,7 @@ pub mod metatrader;
 pub mod net;
 pub mod notify;
 pub mod portfolio;
+mod price_steps;
 pub mod provider_message;
 pub mod rate_wait;
 pub mod snapshot;
@@ -219,6 +220,10 @@ pub fn month_trends() -> &'static discovery::trend::TrendLoader {
 pub fn fetch_candles(request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
     let source = request.symbol.source();
     let venue = for_source(source);
+    // Not in unit tests: they share the published steps, and some ask for real markets' candles.
+    if !cfg!(test) {
+        price_steps::load(venue, request.symbol);
+    }
     // The user's own series are built whole from checked values, and may reach back before 1970,
     // which in a provider's answer is only ever a time left out.
     let fetch = |request: &CandleRequest<'_>| {
