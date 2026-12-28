@@ -4,7 +4,9 @@
 
 `model::chart::viewport::ChartViewport` is the only description of what part of a chart is on screen. It
 lives in `ChartCard::viewport`; every gesture edits it and every painter reads what it resolves to.
-Nothing else keeps an offset, a bar count or a price range, with one exception: a wheel zoom in
+Nothing else keeps an offset, a bar count or a price range, with two exceptions. A script pane's
+stretch (`PaneLayout::zoom`) belongs to the pane and is saved with its script, as the pane's height
+is. A wheel zoom in
 motion (below) keeps the geometry it started from for 180 ms. It is never saved, shared or read by
 anything but the frame's `View`.
 
@@ -52,6 +54,8 @@ measurement](drawing-tools.md) leaves the axes and panes to be dragged.
 | Shift + drag, cursor in hand | On empty plot or an unselected drawing [measures](drawing-tools.md#measuring-with-shift) instead of panning; on a selected drawing [drags it held](drawing-tools.md#shift-on-lines-and-channels). |
 | … vertical part | Once the drag strays 4 pt vertically the price range goes with it and autoscale turns off; the distance already travelled counts, so the chart never lags. A drag that stays horizontal leaves autoscale on. |
 | Drag a script pane | Pans through time only: panes share the time window. |
+| Drag, wheel or pinch on a script pane's value scale | Stretches that pane's values about the centre of the range its script fits, with the price axis' speed and limits. Autoscale stays on. A folded pane and one with no output have no scale to take. Not a step on the undo stack. |
+| Double-click a script pane's value scale | That pane back to the fitted range. The Reset button and ⌥R reset every pane. |
 | Drag the price axis | Stretches the range. Autoscale stays on and `zoom` changes; on a manual range it scales that range about its centre. Never pans sideways. |
 | Drag the time axis | Stretches the bars (`visible`); the newest bar stays put. Dragging right spreads them. |
 | Double-click the price axis | Autoscale at the natural scale. |

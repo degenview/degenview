@@ -383,6 +383,41 @@ fn a_price_tag_on_the_axis_reads_as_the_axis_does_while_the_line_keeps_its_price
 }
 
 #[test]
+fn a_selected_drawing_names_the_points_of_its_shape_on_both_axes() {
+    let mut chart = Chart::new();
+    let shown = [drawing(Tool::Rectangle, 1)];
+    let corners = shown[0].anchors();
+    let prices: Vec<String> = corners
+        .iter()
+        .map(|corner| crate::model::PriceFormat::AUTO.format(corner.price))
+        .collect();
+    let unselected = words(&chart.draw(&shown));
+    chart.selected = vec![1];
+    let selected = words(&chart.draw(&shown));
+    let count = |words: &[String], word: &str| words.iter().filter(|other| *other == word).count();
+    for price in &prices {
+        assert_eq!(
+            count(&selected, price),
+            count(&unselected, price) + 1,
+            "{price} in {selected:?}"
+        );
+    }
+    // The two ends' times, as the time axis' tag writes them.
+    for corner in corners {
+        let time = crate::ui::chart::time_tag::text(
+            corner.time_ms,
+            Some(chart.timeframe),
+            Default::default(),
+            Default::default(),
+        );
+        assert!(
+            selected.contains(&time) && !unselected.contains(&time),
+            "{time} in {selected:?}"
+        );
+    }
+}
+
+#[test]
 fn hide_all_and_a_timeframe_it_is_not_shown_on_paint_nothing() {
     let mut chart = Chart::new();
     let bare = chart.draw(&[]);

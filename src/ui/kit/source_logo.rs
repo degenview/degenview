@@ -168,8 +168,10 @@ mod tests {
             DataSource::Polymarket,
             DataSource::Kalshi,
             DataSource::CoinMarketCap,
+            DataSource::TwelveData,
+            DataSource::DxFeed,
         ];
-        let mut screen = Screen::new(vec2(848.0, 280.0));
+        let mut screen = Screen::new(vec2(944.0, 280.0));
         egui_extras::install_image_loaders(&screen.ctx);
         let mut last = None;
         for _ in 0..4 {

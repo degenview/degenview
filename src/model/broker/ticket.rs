@@ -254,6 +254,9 @@ pub fn type_label(order: &LiveOrder) -> String {
         OrderType::Limit if order.post_only => tr!("Limit, post-only"),
         OrderType::Limit => tr!("Limit"),
         OrderType::StopLimit => tr!("Stop-limit"),
+        OrderType::StopMarket => tr!("Stop-market"),
+        OrderType::TakeProfit => tr!("Take-profit"),
+        OrderType::TakeProfitMarket => tr!("Take-profit market"),
         OrderType::Other => tr!("Other"),
     }
     .to_owned()

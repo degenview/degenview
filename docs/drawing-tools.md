@@ -351,6 +351,22 @@ Each shape has the handles its geometry needs (eight on a rectangle or ellipse, 
 a circle, three on a rotated rectangle with the width handle on the far edge, vertices on paths,
 hollow control points on curves).
 
+## Points on the axes
+
+A selected drawing names its points on both axes, as TradingView's does (measured on its live
+chart, 2026-12-28: rectangle, price range, date range and trend line, only while selected):
+
+- A tag for each price and each time, in the line's colour, and a tint over the stretch between
+  the lowest and highest on each axis (`Drawing::axis_values`, `DrawingLayer::mark_axes`).
+- Every drawing with placed points, in the plot and on a script pane. Freehand strokes have none.
+  A coordinate the shape does not use is left out: a horizontal line has no time, a vertical line
+  no price, a rotated rectangle's width point neither.
+- Price tags close together move apart; time tags overlap.
+- A drawing scrolled out of sight keeps the tags and tint of whatever is still on the axis.
+
+Unlike TradingView, whose tags and tint are its selection blue, ours take the drawing's colour.
+With several drawings selected none is marked, as none shows handles.
+
 ## Favorites
 
 A star at the right end of every row of the six flyouts stars that tool (`Tool::GROUPED`, so a tool
@@ -569,6 +585,12 @@ Details, Statistics; Text, Font, Alignment), and the right-hand inputs share one
 a 130 px outer width. A heading restores the card spacing it tightens for its subtitle
 (`Page::section`), a card without a hint is not given an empty one (`toggle_row`), and the page
 keeps the height of the tallest tab seen so switching tabs does not resize the dialog.
+
+A press outside the dialog closes it and keeps the edits, as OK does; Cancel and Escape discard
+them. As on TradingView (measured 2026-12-27, signed in, on Trendline: plain, Extend and Template
+menus, colour picker, template name prompt), one press outside closes an open menu, picker,
+calendar or template question together with the dialog. A press on one of those is a press on the
+dialog. The calendar and the replace question were not measured there; they follow the same rule.
 
 ## Arrow statistics
 

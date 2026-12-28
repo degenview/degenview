@@ -137,8 +137,10 @@ impl GeckoTerminal {
                 Err(Fetch::Failed(error)) => return Err(error),
             };
         // Filled up to the slot before `end_ms`, so no gap opens between this page and what is
-        // held.
-        let mut candles = shape(raw, &window, reach_ms(self.clock.now_ms()), end_ms - 1);
+        // held, but not past the one forming now: an end still to come has no candles before it
+        // yet.
+        let now = self.clock.now_ms();
+        let mut candles = shape(raw, &window, reach_ms(now), (end_ms - 1).min(now));
         candles.retain(|candle| candle.open_time >= start_ms && candle.open_time < end_ms);
         let skip = candles.len().saturating_sub(max);
         Ok(candles.split_off(skip))
@@ -571,6 +573,25 @@ mod tests {
                 .kind,
             ErrorKind::Transport(crate::ports::http::Error::Status(401))
         );
+    }
+
+    #[test]
+    fn a_range_that_ends_after_now_is_not_filled_with_candles_still_to_come() {
+        let rig = Rig::new();
+        known_pool(&rig);
+        rig.http
+            .on("before_timestamp=", &hour_rows(Rig::NOON - HOUR, 5));
+        let page = venue(&rig)
+            .fetch_candles(&CandleRequest::between(
+                &pool(),
+                Timeframe::HOUR_1,
+                0,
+                Rig::NOON + 12 * HOUR,
+                5,
+            ))
+            .expect("candles");
+        assert_eq!(page.last().map(|candle| candle.open_time), Some(Rig::NOON));
+        assert_eq!(page.len(), 5);
     }
 
     fn window(timeframe: &str, limit: usize) -> Window {

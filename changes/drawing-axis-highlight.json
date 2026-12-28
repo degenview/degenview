@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "Selecting a drawing now shows its exact prices and dates on the price and time axes, with the range between them highlighted.",
+      "de": "Eine ausgewählte Zeichnung zeigt jetzt ihre genauen Preise und Daten auf der Preis- und Zeitachse, der Bereich dazwischen ist hervorgehoben.",
+      "es": "Al seleccionar un dibujo ahora se ven sus precios y fechas exactos en los ejes de precio y tiempo, con el rango entre ellos resaltado.",
+      "hi": "किसी ड्रॉइंग को चुनने पर अब उसके सटीक दाम और तारीखें प्राइस और टाइम एक्सिस पर दिखती हैं, और उनके बीच की रेंज हाइलाइट होती है।",
+      "pl": "Po zaznaczeniu rysunku na osiach ceny i czasu widać teraz jego dokładne ceny i daty, a zakres między nimi jest podświetlony.",
+      "ru": "Выбранный рисунок теперь показывает свои точные цены и даты на осях цены и времени, а диапазон между ними подсвечивается.",
+      "zh-Hant": "選取繪圖後，價格軸和時間軸上現在會顯示它的精確價格與日期，並醒目標示兩者之間的範圍。",
+      "zh": "选中绘图后，价格轴和时间轴上现在会显示它的精确价格和日期，并高亮两者之间的范围。"
+    }
+  }
+]

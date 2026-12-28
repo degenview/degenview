@@ -349,7 +349,10 @@ fn a_theme_deleted_while_it_is_open_closes_the_editor() {
         .host
         .create("Gone", ThemeSource::BuiltIn(BuiltInTheme::Light))
         .unwrap();
-    rig.state.mode = Mode::Editing(Box::new(Editing::new(rig.host.theme(id).unwrap())));
+    rig.state.mode = Mode::Editing(Box::new(Editing::new(
+        rig.host.theme(id).unwrap(),
+        &rig.host.view(),
+    )));
     rig.settle();
     assert!(matches!(rig.state.mode, Mode::Editing(_)));
     rig.host.delete(id).unwrap();
@@ -600,7 +603,10 @@ fn gallery() {
             if shape == "small" {
                 continue;
             }
-            rig.state.mode = Mode::Editing(Box::new(Editing::new(rig.host.theme(id).unwrap())));
+            rig.state.mode = Mode::Editing(Box::new(Editing::new(
+                rig.host.theme(id).unwrap(),
+                &rig.host.view(),
+            )));
             let editing = rig.settle();
             rig.screen
                 .save(&format!("pine-studio-{name}-{shape}-edit-syntax"), editing);

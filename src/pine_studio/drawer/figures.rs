@@ -91,6 +91,14 @@ pub(super) fn strategy(ui: &mut Ui, report: &StrategyReport, covered: Option<&st
             key.len(),
             Emphasis::Quiet,
         );
+        ui.add_space(ROW_GAP);
+        grid(
+            ui,
+            "strategy-compare",
+            &comparison_figures(report),
+            key.len(),
+            Emphasis::Quiet,
+        );
     });
     if let Some(covered) = covered {
         chrome::footnote(ui, covered);
@@ -220,6 +228,44 @@ fn quiet_figures(report: &StrategyReport) -> [Figure; 3] {
         Figure::new(
             tr!("Final equity"),
             PineReportFormat::money(report.final_equity()),
+            neutral,
+        ),
+    ]
+}
+
+/// What to weigh the result against: holding the market, the risk taken for it, and the costs the
+/// orders were charged.
+fn comparison_figures(report: &StrategyReport) -> [Figure; 4] {
+    let neutral = theme::text_secondary();
+    let dash = || "\u{2014}".to_owned();
+    let hold = report.buy_and_hold_return;
+    let held = Figure::new(
+        tr!("Buy & hold"),
+        hold.map_or_else(dash, |r| PineReportFormat::percent(r, true)),
+        report::tint(hold.unwrap_or(0.0), neutral),
+    );
+    [
+        match hold {
+            Some(r) => held.note(PineReportFormat::signed_money(
+                r * report.settings.initial_capital,
+            )),
+            None => held,
+        },
+        Figure::new(
+            tr!("Sharpe ratio"),
+            report
+                .sharpe_ratio
+                .map_or_else(dash, PineReportFormat::ratio),
+            neutral,
+        ),
+        Figure::new(
+            tr!("Commission"),
+            report::commission_text(&report.settings),
+            neutral,
+        ),
+        Figure::new(
+            tr!("Slippage"),
+            report::slippage_text(&report.settings),
             neutral,
         ),
     ]

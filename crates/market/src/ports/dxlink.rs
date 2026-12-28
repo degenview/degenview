@@ -36,6 +36,13 @@ pub trait DxLink: Send + Sync {
     /// What the user set up, or [`Error::Off`] or [`Error::NotSetUp`].
     fn connection(&self) -> Result<Connection, Error>;
 
+    /// [`Self::connection`] without asking anyone over the network, for the streams, which may
+    /// be opened on the UI thread. An error while a sign-in is still on its way; the
+    /// [`Self::stamp`] changes when it lands.
+    fn connection_at_hand(&self) -> Result<Connection, Error> {
+        self.connection()
+    }
+
     /// Whether a connection could be made, told without reading the token: this is asked often.
     fn available(&self) -> bool;
 
