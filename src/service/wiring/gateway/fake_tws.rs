@@ -650,7 +650,7 @@ const fn future(
 
 /// E-mini S&P 500 quarters around the tests' day, silver beside the micro that shares its
 /// symbol, and a monthly (oil), a delivered (gold), a grain (corn) and a small-priced (yen)
-/// product.
+/// product, and the euro beside the mini listed under its symbol.
 const FUTURES: &[Stock] = &[
     future(500_001, "ES", "CME", "202609", "20260918", 50.0, 6_000.0),
     future(500_002, "ES", "CME", "202612", "20261218", 50.0, 6_050.0),
@@ -713,6 +713,8 @@ const FUTURES: &[Stock] = &[
         12_500_000.0,
         0.0064,
     ),
+    future(500_030, "EUR", "CME", "202703", "20270315", 125_000.0, 1.08),
+    future(500_031, "EUR", "CME", "202703", "20270315", 62_500.0, 1.08),
 ];
 
 fn price_at(base: f64, secs: f64) -> f64 {
@@ -1218,6 +1220,17 @@ fn find(contract: &wire::Contract) -> Vec<&'static Stock> {
         .collect()
 }
 
+/// The trading class of a future: the exchange's root, which is not always the program's symbol.
+fn class_of(stock: &Stock) -> &'static str {
+    match (stock.symbol, stock.multiplier as i64) {
+        ("SI", 1_000) => "SIL",
+        ("JPY", _) => "6J",
+        ("EUR", 125_000) => "6E",
+        ("EUR", _) => "E7",
+        (symbol, _) => symbol,
+    }
+}
+
 fn contract_of(stock: &Stock) -> wire::Contract {
     if stock.sec_type == "FUT" {
         return wire::Contract {
@@ -1229,6 +1242,7 @@ fn contract_of(stock: &Stock) -> wire::Contract {
             last_trade_date: Some(stock.expiry.to_owned()),
             multiplier: Some(stock.multiplier),
             local_symbol: Some(stock.symbol.to_owned()),
+            trading_class: Some(class_of(stock).to_owned()),
             ..Default::default()
         };
     }

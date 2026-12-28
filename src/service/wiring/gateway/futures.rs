@@ -37,8 +37,13 @@ fn chain(gateway: &TwsGateway, product: &Product) -> Result<Chain, Error> {
         ..Contract::default()
     };
     let found = gateway.call(|client| client.contract_details(&wanted).fetch())?;
+    // A mini can be listed under the same symbol (`E7` under the euro's): the trading class is
+    // the product's root. Where the program names none so, the answer is taken whole.
+    let own_class = |details: &&ContractDetails| details.contract.trading_class == product.root;
+    let classed = found.iter().any(|details| own_class(&details));
     let months: Vec<(Listed, i32)> = found
         .iter()
+        .filter(|details| !classed || own_class(details))
         // Two products can share a symbol (`SI` and `SIL`): only this one's size.
         .filter(|details| {
             product

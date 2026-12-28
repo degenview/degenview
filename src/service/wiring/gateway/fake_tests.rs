@@ -645,6 +645,8 @@ fn futures_months_are_listed_expired_ones_among_them_and_charted_by_their_contra
     assert_eq!(months, [(2026, 9), (2026, 12), (2027, 3), (2027, 6)]);
     // Silver and its micro share a symbol; only the multiplier tells them apart.
     assert_eq!(gateway.futures("SIL").expect("months").len(), 1);
+    // The euro's mini is listed under its symbol, with a trading class of its own.
+    assert_eq!(gateway.futures("6E").expect("months").len(), 1);
 
     // The month's own session, evening hours among it, not the share session of New York.
     let bars = gateway
