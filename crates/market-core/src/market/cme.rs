@@ -16,7 +16,7 @@ use super::contract::{Contract, ContractKind};
 use super::emblem::Mark;
 use super::session::is_trading_day;
 use crate::DataSource;
-use crate::calendar::days_from_civil;
+use crate::calendar::{civil_from_days, days_from_civil};
 
 /// What the source calls the front month of a product, after its root.
 const CONTINUOUS: &str = "1!";
@@ -225,6 +225,16 @@ pub fn parse(symbol: &str) -> Option<(&'static Product, Term)> {
 
 fn product(root: &str) -> Option<&'static Product> {
     PRODUCTS.iter().find(|product| product.root == root)
+}
+
+/// Whether `symbol` names a contract month that is wholly past at `t_ms`: every product stops
+/// trading a month in or before the month it is named for, so that one is shut for good.
+pub fn month_is_over(symbol: &str, t_ms: i64) -> bool {
+    let Some((_, Term::Month(month))) = parse(symbol) else {
+        return false;
+    };
+    let (year, now, _) = civil_from_days(t_ms.div_euclid(86_400_000));
+    (i64::from(month.year), i64::from(month.month)) < (year.into(), now.into())
 }
 
 /// What a person typed as a future: a root (`ES`, `/ES`), `ES1!`, or a month with a year of one,

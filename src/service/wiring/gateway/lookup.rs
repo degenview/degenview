@@ -53,9 +53,7 @@ fn details(gateway: &TwsGateway, ticker: &str, contract: &Contract) -> Option<De
     if let Some(held) = lock(&gateway.details).get(&key) {
         return Some(held.clone());
     }
-    let found = gateway
-        .call(|client| client.contract_details(contract).fetch())
-        .ok()?;
+    let found = gateway.contract_details(contract).ok()?;
     let first = found.first()?;
     let details = Details {
         name: first.long_name.clone(),

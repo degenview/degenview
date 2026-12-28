@@ -116,6 +116,8 @@ mod wire {
         pub local_symbol: Option<String>,
         #[prost(string, optional, tag = "12")]
         pub trading_class: Option<String>,
+        #[prost(bool, optional, tag = "18")]
+        pub include_expired: Option<bool>,
     }
     #[derive(Clone, PartialEq, prost::Message)]
     pub struct OptionParametersRequest {
@@ -952,6 +954,9 @@ pub struct Options {
     pub held_ids: HashSet<i32>,
     /// The program closes the connection after this many requests.
     pub drop_after: Option<usize>,
+    /// Questions about contracts and history get no answer at all, as when its data service
+    /// stalls.
+    pub silent_answers: bool,
 }
 
 impl Default for Options {
@@ -965,6 +970,7 @@ impl Default for Options {
             update_every: Duration::from_millis(300),
             held_ids: HashSet::new(),
             drop_after: None,
+            silent_answers: false,
         }
     }
 }
@@ -1173,7 +1179,12 @@ enum Sub {
     Ticks { stock: Stock, delayed: bool },
 }
 
-fn find(contract: &wire::Contract) -> Vec<&'static Stock> {
+/// The stocks or futures `contract` names at `now` (Unix seconds): an expired future only for a
+/// request that asks for expired ones, as the program answers.
+fn find(contract: &wire::Contract, now: i64) -> Vec<&'static Stock> {
+    let (year, month, day) = degenview_market_core::calendar::civil_from_days(now / 86_400);
+    let today = format!("{year}{month:02}{day:02}");
+    let expired_too = contract.include_expired.unwrap_or(false);
     let symbol = contract
         .symbol
         .clone()
@@ -1200,6 +1211,7 @@ fn find(contract: &wire::Contract) -> Vec<&'static Stock> {
         let exchange = contract.exchange.clone().unwrap_or_default();
         return FUTURES
             .iter()
+            .filter(|future| expired_too || future.expiry >= today.as_str())
             .filter(|future| {
                 if wanted != 0 {
                     future.con_id == wanted
@@ -1333,6 +1345,11 @@ fn serve(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<()> {
             let _ = stream.shutdown(Shutdown::Both);
             return Ok(());
         }
+        if matches!(id, REQUEST_CONTRACT_DATA | REQUEST_HISTORICAL_DATA)
+            && shared.options.lock().unwrap().silent_answers
+        {
+            continue;
+        }
         match id {
             START_API => {
                 let request = wire::StartApiRequest::decode(payload).unwrap_or_default();
@@ -1404,7 +1421,11 @@ fn serve(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<()> {
             REQUEST_CONTRACT_DATA => {
                 let request = wire::ContractDataRequest::decode(payload).unwrap_or_default();
                 let req_id = request.req_id.unwrap_or(0);
-                let found = request.contract.as_ref().map(find).unwrap_or_default();
+                let found = request
+                    .contract
+                    .as_ref()
+                    .map(|contract| find(contract, shared.now()))
+                    .unwrap_or_default();
                 shared.note(
                     "contract",
                     request
@@ -1550,7 +1571,7 @@ fn serve(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<()> {
                     )?;
                     continue;
                 }
-                let found = find(&contract);
+                let found = find(&contract, shared.now());
                 let (Some(stock), Some(size), Some(window)) = (
                     found.first().copied(),
                     parse_bar_size(&size_text),
@@ -1615,7 +1636,7 @@ fn serve(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<()> {
                 let req_id = request.req_id.unwrap_or(0);
                 let contract = request.contract.clone().unwrap_or_default();
                 shared.note("market-data", contract.symbol.clone().unwrap_or_default());
-                let found = find(&contract);
+                let found = find(&contract, shared.now());
                 let Some(stock) = found.first().copied() else {
                     send_error(
                         &writer,

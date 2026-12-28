@@ -428,6 +428,9 @@ struct FakeOptions {
     only: Option<String>,
 }
 
+/// What a test makes of one request for bars.
+type Serve = Box<dyn Fn(&BarsRequest<'_>) -> Result<Vec<Bar>, gateway::Error> + Send + Sync>;
+
 /// The program on this computer, answering what it was told to in the order it was told, each kind
 /// of question from its own list. A question nothing is left for fails like a program that is
 /// not running.
@@ -442,6 +445,8 @@ pub struct FakeGateway {
     /// The contract months of each futures root; a root not given has none.
     futures:
         Mutex<std::collections::HashMap<String, Vec<degenview_market_core::market::cme::Listed>>>,
+    /// Answers every request for bars in place of the queue.
+    serve: Mutex<Option<Serve>>,
     /// What the next checks of the connection say; reachable while none is given.
     checks: Mutex<VecDeque<Result<(), gateway::Error>>>,
 }
@@ -456,6 +461,15 @@ impl FakeGateway {
     /// The next request for bars is answered `bars`.
     pub fn answer_bars(&self, bars: Vec<Bar>) -> &Self {
         lock(&self.bars).push_back(Ok(bars));
+        self
+    }
+
+    /// Every request for bars from here on is answered by `serve`.
+    pub fn serve_bars(
+        &self,
+        serve: impl Fn(&BarsRequest<'_>) -> Result<Vec<Bar>, gateway::Error> + Send + Sync + 'static,
+    ) -> &Self {
+        *lock(&self.serve) = Some(Box::new(serve));
         self
     }
 
@@ -547,6 +561,9 @@ impl Gateway for FakeGateway {
             before_ms: request.before_ms,
             count: request.count,
         });
+        if let Some(serve) = lock(&self.serve).as_ref() {
+            return serve(request);
+        }
         Self::next(&self.bars)
     }
 

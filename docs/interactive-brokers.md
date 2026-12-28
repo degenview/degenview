@@ -105,7 +105,9 @@ multiplier, tick, contract size, decimals, grid, month cycle, roll rule and mark
   cents. The program says its own unit per contract (`price_magnifier`, 100 for cents) and the
   gateway converts where it differs from the table's. Treasuries are written to five places.
   Volume is in contracts.
-- **Countdown** follows the grid's hours. **Delay** is not marked: it depends on the account, as for shares.
+- **Countdown** follows the grid's hours; a contract month that is past (`cme::month_is_over`) is
+  shut. Its last trade day is not known without the program, so within the expiry month an expired
+  contract still counts. **Delay** is not marked: it depends on the account, as for shares.
 - **Logos** are emblems (index numbers, metal symbols, oil, flags). Grains and Treasuries show letters.
 - Paper trading books them as futures with their contract size. No live order is sent from this source.
 - IB needs a CME, CBOT, NYMEX or COMEX market data subscription for real-time. Without it quotes are
@@ -147,6 +149,11 @@ multiplier, tick, contract size, decimals, grid, month cycle, roll rule and mark
   sends the first bars and then nothing, with no error, so a request that has been silent for 60 s
   while the market is open is replaced (`bars::Patience`).
 - Older pages are one request each, `ending` where the chart's oldest bar begins.
+- No question waits without end: contract details and history give up after 40 s of silence
+  (`TwsGateway::answer`, in 2 s slices that check the link), where the library waits without limit
+  or 30 minutes.
+- A product's months are listed again every six hours. If the program then refuses or says nothing,
+  the list held stands and is asked for again a minute later, so an open chart keeps working.
 - Duration is asked as whole days with two to spare for holidays (`bars::duration`); the venue keeps
   the newest `count`.
 

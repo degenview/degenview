@@ -28,7 +28,9 @@ use degenview_market::ports::gateway::{
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::cme::Listed;
 use ibapi::client::blocking::Client;
+use ibapi::contracts::{Contract, ContractDetails};
 use ibapi::market_data::MarketDataType;
+use ibapi::subscriptions::SubscriptionItem;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -43,6 +45,9 @@ const RETRY_AFTER: Duration = Duration::from_secs(4);
 /// The least time between two history requests: the program allows six an instant for one
 /// contract and sixty in ten minutes for the smallest bars, and the venue pages in bursts.
 const HISTORY_SPACING: Duration = Duration::from_millis(450);
+
+/// How often a wait for an answer looks whether the program is still there.
+const LOOKED_FOR: Duration = Duration::from_secs(2);
 
 /// Makes `connection` the one the gateway reaches the program by. Returns whether it changed.
 pub fn configure(connection: Connection) -> bool {
@@ -173,6 +178,56 @@ impl TwsGateway {
             Some(Link::Up { address, .. }) => address.clone(),
             _ => self.wanted().addresses().join(", "),
         }
+    }
+
+    /// Hands `take` what the program answers to one question, until it says it has what it wants
+    /// or the answer ends. The library's own waits have no bound, or one of half an hour, which
+    /// a chart would spin for: so this gives up on a program that has gone or says nothing.
+    fn answer<T>(
+        &self,
+        next: impl Fn(Duration) -> Option<Result<SubscriptionItem<T>, ibapi::Error>>,
+        ended: impl Fn() -> bool,
+        mut take: impl FnMut(T) -> bool,
+    ) -> Result<(), Error> {
+        let address = self.address();
+        let asked = Instant::now();
+        let within = self.patience.answer;
+        loop {
+            match next(LOOKED_FOR.min(within)) {
+                Some(Ok(SubscriptionItem::Data(item))) => {
+                    if take(item) {
+                        return Ok(());
+                    }
+                }
+                Some(Ok(SubscriptionItem::Notice(notice))) if notice.is_error() => {
+                    return Err(Error::Refused {
+                        code: notice.code,
+                        message: notice.message,
+                    });
+                }
+                Some(Ok(_)) => {}
+                Some(Err(error)) => return Err(wire_error(error, || address.clone())),
+                None if ended() => return Ok(()),
+                None if !self.is_up() => return Err(Error::NotRunning(address)),
+                None if asked.elapsed() >= within => return Err(Error::TimedOut),
+                None => {}
+            }
+        }
+    }
+
+    /// Every contract the program knows that fits `wanted`.
+    fn contract_details(&self, wanted: &Contract) -> Result<Vec<ContractDetails>, Error> {
+        let subscription = self.call(|client| client.contract_details(wanted).subscribe())?;
+        let mut found = Vec::new();
+        self.answer(
+            |wait| subscription.next_timeout(wait),
+            || subscription.is_terminated(),
+            |details| {
+                found.push(details);
+                false
+            },
+        )?;
+        Ok(found)
     }
 
     /// Waits until a history request may be sent.

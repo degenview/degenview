@@ -577,6 +577,7 @@ fn silent_rig(now_ms: fn() -> i64) -> (FakeTws, TwsGateway) {
     gateway.patience = Patience {
         quiet: Duration::from_millis(200),
         now_ms,
+        ..gateway.patience
     };
     (fake, gateway)
 }
@@ -744,4 +745,85 @@ fn a_window_ending_after_now_follows_a_futures_market() {
         assert!(Instant::now() < deadline, "the answer did not move on");
         std::thread::sleep(Duration::from_millis(100));
     }
+}
+
+#[test]
+fn a_program_that_answers_nothing_is_given_up_on() {
+    let (fake, mut gateway) = rig();
+    gateway.patience.answer = Duration::from_millis(400);
+    fake.options().silent_answers = true;
+    for ticker in ["AAPL", "ESH2027"] {
+        let older = BarsRequest {
+            before_ms: Some(MIDSESSION * 1000 - 86_400_000),
+            ..newest(ticker, Timeframe::DAY_1, 5)
+        };
+        assert!(
+            matches!(gateway.bars(&older), Err(Error::TimedOut)),
+            "{ticker}"
+        );
+    }
+    assert!(matches!(gateway.futures("NQ"), Err(Error::TimedOut)));
+}
+
+#[test]
+fn the_months_held_stand_when_a_new_list_does_not_come() {
+    let (fake, mut gateway) = rig();
+    gateway.patience.answer = Duration::from_millis(400);
+    gateway.patience.chain_kept = Duration::ZERO;
+    let held = gateway.futures("ES").expect("months");
+    fake.options().silent_answers = true;
+    assert_eq!(gateway.futures("ES").expect("still"), held);
+}
+
+/// A front month's history is many requests: a connection lost, or history refused, at any one of
+/// them is an error, never a shorter chart that reads as the whole one, and the next ask on the
+/// same gateway is whole again.
+#[test]
+fn a_futures_history_cut_short_at_any_request_is_no_chart_at_all() {
+    let load = |fake: &FakeTws, gateway: TwsGateway| {
+        let ports = fakes::Rig::new();
+        ports.clock.advance(Duration::from_millis(
+            (MIDSESSION * 1000 - fakes::Rig::NOON) as u64,
+        ));
+        let venue = Venues::new(&MarketContext {
+            gateway: Arc::new(gateway),
+            ..ports.context()
+        })
+        .ibkr;
+        let symbol = VenueSymbol::new(DataSource::Ibkr, "ES1!");
+        let end = MIDSESSION * 1000 - 86_400_000;
+        let ask = move || {
+            let window = CandleRequest::between(&symbol, Timeframe::DAY_1, 0, end, 200);
+            venue
+                .fetch_candles(&window)
+                .map(|bars| bars.iter().map(|bar| bar.open_time).collect::<Vec<_>>())
+        };
+        ask
+    };
+    let (fake, gateway) = rig();
+    let whole = load(&fake, gateway)().expect("healthy");
+    let requests = fake.requests().len();
+    assert!(requests > 3, "one month only: {requests}");
+
+    let mut failed = 0;
+    for limit in 1..requests {
+        let (fake, gateway) = rig();
+        fake.options().drop_after = Some(limit);
+        let ask = load(&fake, gateway);
+        match ask() {
+            Ok(bars) => assert_eq!(bars, whole, "dropped after {limit}"),
+            Err(_) => failed += 1,
+        }
+        fake.options().drop_after = None;
+        let deadline = Instant::now() + Duration::from_secs(30);
+        loop {
+            if let Ok(bars) = ask() {
+                assert_eq!(bars, whole, "after the drop at {limit}");
+                break;
+            }
+            assert!(Instant::now() < deadline, "never whole again after {limit}");
+            std::thread::sleep(Duration::from_millis(500));
+        }
+    }
+    assert!(failed > 0);
 }

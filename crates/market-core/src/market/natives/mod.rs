@@ -11,6 +11,7 @@ use super::custom;
 use super::grammar::biquote::Class;
 use super::samples;
 use super::source::DataSource;
+use crate::market::cme;
 use crate::market::formula;
 use crate::market::index::IndexHours;
 use crate::market::metatrader;
@@ -1116,7 +1117,8 @@ impl DataSource {
     /// market is taken to, as a source's candles say.
     pub fn trades_at(self, symbol: &str, session: SessionMode, t_ms: i64) -> bool {
         if let Some(contract) = self.trading_day_contract(symbol) {
-            return contract.trades_at(t_ms);
+            return !(self == DataSource::Ibkr && cme::month_is_over(symbol, t_ms))
+                && contract.trades_at(t_ms);
         }
         if let Some(hours) = self.counted_schedule(symbol) {
             return hours.is_open(t_ms);

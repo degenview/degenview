@@ -12,23 +12,42 @@ use std::time::{Duration, Instant};
 const NO_SECURITY_DEFINITION: i32 = 200;
 const DAY_MS: i64 = 86_400_000;
 /// How long the months of a product are believed: the exchange lists new ones now and then.
-const KEPT: Duration = Duration::from_secs(6 * 3600);
+pub(super) const KEPT: Duration = Duration::from_secs(6 * 3600);
+/// How long the old list stands after the program would not send a new one.
+const ASKED_AGAIN_AFTER: Duration = Duration::from_secs(60);
 
 /// The months of one product as the program listed them, each with the id of its contract.
 #[derive(Clone)]
 pub(super) struct Chain {
-    asked: Instant,
+    until: Instant,
     months: Vec<(Listed, i32)>,
     /// What a price of the program's is multiplied by to be in the product's unit.
     scale: f64,
 }
 
 fn chain(gateway: &TwsGateway, product: &Product) -> Result<Chain, Error> {
-    if let Some(held) = lock(&gateway.futures).get(product.root)
-        && held.asked.elapsed() < KEPT
+    let held = lock(&gateway.futures).get(product.root).cloned();
+    if let Some(held) = &held
+        && Instant::now() < held.until
     {
         return Ok(held.clone());
     }
+    let chain = match (listing(gateway, product), held) {
+        (Ok(chain), _) => chain,
+        // A chart that works keeps working on the months it had.
+        (Err(Error::Refused { .. } | Error::TimedOut), Some(held)) => Chain {
+            until: Instant::now() + ASKED_AGAIN_AFTER,
+            ..held
+        },
+        (Err(error), _) => return Err(error),
+    };
+    if !chain.months.is_empty() {
+        lock(&gateway.futures).insert(product.root, chain.clone());
+    }
+    Ok(chain)
+}
+
+fn listing(gateway: &TwsGateway, product: &Product) -> Result<Chain, Error> {
     let wanted = Contract {
         symbol: product.ib_symbol.into(),
         security_type: Some(SecurityType::Future),
@@ -39,7 +58,7 @@ fn chain(gateway: &TwsGateway, product: &Product) -> Result<Chain, Error> {
         include_expired: true,
         ..Contract::default()
     };
-    let found = gateway.call(|client| client.contract_details(&wanted).fetch())?;
+    let found = gateway.contract_details(&wanted)?;
     // A mini can be listed under the same symbol (`E7` under the euro's): the trading class is
     // the product's root. Where the program names none so, the answer is taken whole.
     let own_class = |details: &&ContractDetails| details.contract.trading_class == product.root;
@@ -62,13 +81,11 @@ fn chain(gateway: &TwsGateway, product: &Product) -> Result<Chain, Error> {
         .iter()
         .filter_map(|details| Some((listed(details)?, details.contract.contract_id)))
         .collect();
-    let chain = Chain {
-        asked: Instant::now(),
+    Ok(Chain {
+        until: Instant::now() + gateway.patience.chain_kept,
         months,
         scale,
-    };
-    lock(&gateway.futures).insert(product.root, chain.clone());
-    Ok(chain)
+    })
 }
 
 /// The program says how many of its price units make one of the currency (100 where it quotes

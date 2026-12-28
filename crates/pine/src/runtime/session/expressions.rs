@@ -3,6 +3,7 @@
 
 use super::{INTERNAL_PREFIX, Session, VARIABLE_NAMESPACES};
 use crate::check::builtin_overloads;
+use crate::compiler::program::SymbolInfo;
 use crate::compiler::registry;
 use crate::runtime::fast_hash::FastMap;
 use crate::runtime::operators;
@@ -416,7 +417,7 @@ impl Session {
             "syminfo.ticker" => Some(RuntimeValue::String(self.symbol.ticker.clone())),
             "syminfo.tickerid" => Some(RuntimeValue::String(self.symbol.ticker_id.clone())),
             "syminfo.currency" => Some(RuntimeValue::String(self.symbol.currency.clone())),
-            "syminfo.root" => Some(RuntimeValue::String(self.symbol.ticker.clone())),
+            "syminfo.root" => Some(RuntimeValue::String(futures_root(&self.symbol))),
             "syminfo.pointvalue" => Some(RuntimeValue::Float(self.symbol.point_value)),
             "syminfo.type" => Some(RuntimeValue::String(self.symbol.kind.clone())),
             "syminfo.basecurrency" => self
@@ -588,5 +589,13 @@ impl Session {
             RuntimeValue::Bool(_) => RuntimeValue::Bool(false),
             _ => RuntimeValue::Na,
         })
+    }
+}
+
+/// `ES` for a CME future's `ES1!` or `ESZ2026`; any other market's ticker as it is.
+fn futures_root(symbol: &SymbolInfo) -> String {
+    match degenview_market_core::market::cme::parse(&symbol.ticker) {
+        Some((product, _)) if symbol.kind == "futures" => product.root.to_owned(),
+        _ => symbol.ticker.clone(),
     }
 }

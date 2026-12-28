@@ -5,7 +5,7 @@
 //! seconds) are answered from what it has streamed since. Older pages are one request each, ending
 //! where the chart's oldest bar begins.
 
-use super::{TwsGateway, wire_error};
+use super::TwsGateway;
 use degenview_market::ports::gateway::{Bar, BarsRequest, Error, Stamp};
 use degenview_market_core::Timeframe;
 use degenview_market_core::lock::lock;
@@ -36,7 +36,7 @@ const OCC_TAIL: usize = 15;
 /// short of its count is taken for the start of the history.
 const OPTION_REACH: usize = 3;
 /// How long the first answer of a request may take.
-const FIRST_ANSWER_WITHIN: Duration = Duration::from_secs(40);
+pub(super) const ANSWER_WITHIN: Duration = Duration::from_secs(40);
 /// How long a kept request stays when no chart asks for it.
 const KEPT_IDLE: Duration = Duration::from_secs(150);
 /// How long a kept request may say nothing while the market is open before it is asked again. The
@@ -51,6 +51,10 @@ const KEPT: usize = 6;
 pub(super) struct Patience {
     pub(super) quiet: Duration,
     pub(super) now_ms: fn() -> i64,
+    /// How long one question may go unanswered.
+    pub(super) answer: Duration,
+    /// How long a product's list of months is believed.
+    pub(super) chain_kept: Duration,
 }
 
 impl Default for Patience {
@@ -58,6 +62,8 @@ impl Default for Patience {
         Self {
             quiet: QUIET,
             now_ms: super::lookup::now_ms,
+            answer: ANSWER_WITHIN,
+            chain_kept: super::futures::KEPT,
         }
     }
 }
@@ -71,7 +77,9 @@ impl Patience {
 /// Whether the market `ticker` names trades at `now_ms`: a future by its exchange's session.
 pub(super) fn is_open(ticker: &str, now_ms: i64) -> bool {
     match cme::parse(ticker) {
-        Some((product, _)) => product.contract.grid.trades_at(now_ms),
+        Some((product, _)) => {
+            !cme::month_is_over(ticker, now_ms) && product.contract.grid.trades_at(now_ms)
+        }
         None => session::is_trading(now_ms),
     }
 }
@@ -271,25 +279,18 @@ fn ask(
             .trading_hours(hours(request.ticker))
             .subscribe_with_updates()
     })?;
-    let address = gateway.address();
-    let asked = Instant::now();
-    let first = loop {
-        // In slices, so that a program that quits meanwhile is noticed.
-        match subscription.next_timeout(Duration::from_secs(2)) {
-            Some(Ok(SubscriptionItem::Data(HistoricalDataFrame::Bars(bars)))) => break bars,
-            Some(Ok(SubscriptionItem::Notice(notice))) if notice.is_error() => {
-                return Err(Error::Refused {
-                    code: notice.code,
-                    message: notice.message,
-                });
+    let mut first = None;
+    gateway.answer(
+        |wait| subscription.next_timeout(wait),
+        || subscription.is_terminated(),
+        |frame| {
+            if let HistoricalDataFrame::Bars(bars) = frame {
+                first = Some(bars);
             }
-            Some(Ok(_)) => {}
-            Some(Err(error)) => return Err(wire_error(error, || address.clone())),
-            None if !gateway.is_up() => return Err(Error::NotRunning(address)),
-            None if asked.elapsed() >= FIRST_ANSWER_WITHIN => return Err(Error::TimedOut),
-            None => {}
-        }
-    };
+            first.is_some()
+        },
+    )?;
+    let first = first.ok_or(Error::TimedOut)?;
     let live = Arc::new(Live {
         bars: std::sync::Mutex::new(BTreeMap::new()),
         held: AtomicUsize::new(wanted),
@@ -366,7 +367,7 @@ fn older(
     let end = OffsetDateTime::from_unix_timestamp_nanos(i128::from(before_ms) * 1_000_000)
         .map_err(|error| Error::Malformed(error.to_string()))?;
     gateway.wait_for_history_turn();
-    let data = gateway.call(|client| {
+    let subscription = gateway.call(|client| {
         client
             .historical_data(contract, size)
             .duration(duration(
@@ -377,9 +378,20 @@ fn older(
             .ending(end)
             .what_to_show(WhatToShow::Trades)
             .trading_hours(hours(request.ticker))
-            .fetch()
+            .subscribe()
     })?;
-    Ok(data.bars.iter().filter_map(bar).collect())
+    let mut bars = None;
+    gateway.answer(
+        |wait| subscription.next_timeout(wait),
+        || subscription.is_terminated(),
+        |frame| {
+            if let HistoricalDataFrame::Bars(sent) = frame {
+                bars = Some(sent);
+            }
+            bars.is_some()
+        },
+    )?;
+    Ok(bars.unwrap_or_default().iter().filter_map(bar).collect())
 }
 
 /// A bar of the program as the port has it.
