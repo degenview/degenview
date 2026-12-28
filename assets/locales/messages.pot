@@ -10052,11 +10052,7 @@ msgid "Hide Others"
 msgstr ""
 
 #: src/ui/workspace/tool_sidebar.rs
-msgid "Hide Paper Trading"
-msgstr ""
-
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Hide Paper Trading panel"
+msgid "Hide trading panel"
 msgstr ""
 
 #: src/pine_studio/menu_bar/view.rs
@@ -15496,7 +15492,6 @@ msgid "Panning one chart moves the others to the same point in time."
 msgstr ""
 
 #: src/model/mcp/mod.rs
-#: src/ui/workspace/tool_sidebar.rs
 msgid "Paper Trading"
 msgstr ""
 
@@ -19622,7 +19617,11 @@ msgid "Show Next Tab"
 msgstr ""
 
 #: src/ui/workspace/tool_sidebar.rs
-msgid "Show Paper Trading panel"
+msgid "Show trading panel"
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Trading panel"
 msgstr ""
 
 #: src/pine_studio/menu_bar/view.rs
@@ -23981,6 +23980,10 @@ msgstr ""
 
 #: src/model/mcp/mod.rs
 msgid "Turn built-in indicators on a chart and set their period."
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Turn my trading strategy into a backtest"
 msgstr ""
 
 #: src/ui/settings/sync.rs

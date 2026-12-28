@@ -7937,12 +7937,8 @@ msgid "Hide Others"
 msgstr "Скрыть остальные"
 
 #: src/ui/workspace/tool_sidebar.rs
-msgid "Hide Paper Trading"
-msgstr "Скрыть демо-торговлю"
-
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Hide Paper Trading panel"
-msgstr "Скрыть панель демо-торговли"
+msgid "Hide trading panel"
+msgstr "Скрыть панель торговли"
 
 #: src/pine_studio/menu_bar/view.rs
 msgid "Hide Preview Chart"
@@ -12377,7 +12373,6 @@ msgstr "Разделители панелей"
 msgid "Panning one chart moves the others to the same point in time."
 msgstr "Перемещение одного графика сдвигает остальные к той же точке времени."
 
-#: src/ui/workspace/tool_sidebar.rs
 msgid "Paper Trading"
 msgstr "Демо-торговля"
 
@@ -15653,8 +15648,12 @@ msgid "Show Next Tab"
 msgstr "Показать следующую вкладку"
 
 #: src/ui/workspace/tool_sidebar.rs
-msgid "Show Paper Trading panel"
-msgstr "Показать панель демо-торговли"
+msgid "Show trading panel"
+msgstr "Показать панель торговли"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Trading panel"
+msgstr "Панель торговли"
 
 #: src/pine_studio/menu_bar/view.rs
 msgid "Show Preview Chart"
@@ -28021,6 +28020,10 @@ msgstr "Ответы от"
 #: src/ui/doji/transcript.rs
 msgid "Draw the trades from my CSV file on this chart"
 msgstr "Нанеси на этот график сделки из моего CSV-файла"
+
+#: src/ui/doji/transcript.rs
+msgid "Turn my trading strategy into a backtest"
+msgstr "Превратить мою торговую стратегию в бэктест"
 
 #: src/ui/settings/window.rs
 msgid "Choose the AI behind Doji, with your Claude subscription or your own key, and what it may do on its own."

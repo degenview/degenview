@@ -323,8 +323,20 @@ fn a_script_panes_scale_makes_room_for_its_markers() {
             markers: vec![marker(MarkerLocation::Absolute), marker(location)],
             ..VisualOutput::default()
         };
-        super::scripts::pane_scale(&pine, visible, &[], plot, 6.0).y(20.0)
+        super::scripts::pane_scale(&pine, visible, &[], plot, 6.0, 1.0).y(20.0)
     };
+    // A stretch of the pane's axis shows half the span about the same middle.
+    let pine = VisualOutput {
+        bar_count: 2,
+        markers: vec![marker(MarkerLocation::Absolute)],
+        ..VisualOutput::default()
+    };
+    let fitted = super::scripts::pane_scale(&pine, visible, &[], plot, 6.0, 1.0);
+    let taller = super::scripts::pane_scale(&pine, visible, &[], plot, 6.0, 2.0);
+    let span = |scale: &PriceScale| scale.maximum - scale.minimum;
+    assert!((span(&taller) - span(&fitted) / 2.0).abs() < 1e-9);
+    let middle = |scale: &PriceScale| (scale.maximum + scale.minimum) / 2.0;
+    assert!((middle(&taller) - middle(&fitted)).abs() < 1e-9);
     // Half of a huge square and 3 points, past the usual padding on each side.
     let roomy = under_top(MarkerLocation::Absolute);
     assert!(roomy > 28.5 + 10.0, "{roomy}");
