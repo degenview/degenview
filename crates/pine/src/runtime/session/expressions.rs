@@ -153,11 +153,13 @@ impl Session {
         range: SourceRange,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        if let Some(value) = self.working.variables.get(name) {
+        let sees = Self::sees(name, context);
+        if sees && let Some(value) = self.working.variables.get(name) {
             return Ok(value.clone());
         }
         // A variable, or a field of one, is found by the name the interpreter holds it under.
-        if name.contains('.')
+        if sees
+            && name.contains('.')
             && let Some(value) = self.field_path(name, range)?
         {
             return Ok(value);
@@ -176,7 +178,7 @@ impl Session {
                 return Ok(value);
             }
         }
-        if let Some(value) = self.security_globals.as_ref().and_then(|g| g.get(name)) {
+        if sees && let Some(value) = self.security_globals.as_ref().and_then(|g| g.get(name)) {
             return Ok(value.clone());
         }
         if let Some(value) = self.market(written, context) {
@@ -521,10 +523,23 @@ impl Session {
         if i == 0 {
             return self.eval(base, context);
         }
-        let key = match base {
+        // The variable whose own series `base` reads. A builtin's is the chart's, whoever reads it,
+        // unless the script declares the name for itself. Anything else, a library's constant
+        // included, keeps a series of the values this call site has seen.
+        let series = match base {
+            Expression::Identifier(name, _)
+                if Self::sees(name, context)
+                    || (crate::compiler::symbol_catalog::is_variable(name)
+                        && !self.working.variables.contains_key(name)) =>
+            {
+                Some(name)
+            }
+            _ => None,
+        };
+        let key = match series {
             // A local of the running function that the body reads a history of keeps one series per
             // call site, because the local itself is gone between calls.
-            Expression::Identifier(name, _)
+            Some(name)
                 if context
                     .history_locals
                     .as_ref()
@@ -532,8 +547,8 @@ impl Session {
             {
                 format!("fn:{}:{name}", context.site_prefix)
             }
-            Expression::Identifier(name, _) => name.clone(),
-            _ => {
+            Some(name) => name.clone(),
+            None => {
                 let key = format!(
                     "{INTERNAL_PREFIX}expr:{}",
                     self.site_key(range.start.offset, context)
@@ -554,15 +569,15 @@ impl Session {
         }
         // Where a bool has no history it reads `false`: v6 has no `na` bool. What it holds now
         // says whether it is one.
-        let now = match base {
+        let now = match series {
             // Looked at, never worked out: a name not declared yet, or a field of an `na`
             // object, would fail where a history does not.
-            Expression::Identifier(name, _) => match self.working.variables.get(name) {
+            Some(name) => match self.working.variables.get(name) {
                 Some(value) => value.clone(),
                 None if registry::is_value(name) => self.eval(base, context)?,
                 None => RuntimeValue::Na,
             },
-            _ => self
+            None => self
                 .working
                 .expression_values
                 .get(&key)

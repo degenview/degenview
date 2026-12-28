@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 6,
+    "text": {
+      "en": "Pine: request.security inside a function now computes its parameters and local variables on the requested symbol and timeframe, as on TradingView. Passing an object in no longer stops the script.",
+      "de": "Pine: request.security innerhalb einer Funktion berechnet Parameter und lokale Variablen jetzt auf dem angefragten Symbol und Zeitrahmen, wie auf TradingView. Ein übergebenes Objekt stoppt das Skript nicht mehr.",
+      "es": "Pine: request.security dentro de una función calcula ahora sus parámetros y variables locales en el símbolo y la temporalidad solicitados, como en TradingView. Pasar un objeto ya no detiene el script.",
+      "hi": "Pine: किसी फ़ंक्शन के अंदर request.security अब अपने पैरामीटर और स्थानीय वेरिएबल माँगे गए सिंबल और टाइमफ़्रेम पर निकालता है, जैसा TradingView पर होता है। ऑब्जेक्ट पास करने पर स्क्रिप्ट अब नहीं रुकती।",
+      "pl": "Pine: request.security wewnątrz funkcji liczy teraz jej parametry i zmienne lokalne na żądanym symbolu i interwale, tak jak w TradingView. Przekazanie obiektu nie zatrzymuje już skryptu.",
+      "ru": "Pine: request.security внутри функции теперь вычисляет её параметры и локальные переменные по запрошенному символу и таймфрейму, как в TradingView. Передача объекта больше не останавливает скрипт.",
+      "zh": "Pine：函数内部的 request.security 现在会在所请求的品种和周期上计算参数和局部变量，与 TradingView 一致。传入对象不再导致脚本停止。",
+      "zh-Hant": "Pine：函式內部的 request.security 現在會在所請求的商品和週期上計算參數和區域變數，與 TradingView 一致。傳入物件不再導致指令碼停止。"
+    }
+  }
+]

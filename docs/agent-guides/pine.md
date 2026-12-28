@@ -78,6 +78,10 @@ workers that fetch candles.
   - A debugging session frees nothing (`keep_everything`). Garbage made inside one bar (a loop
     allocating a million arrays) lives until the bar ends.
   - Check changes with the differential tests in `reclaim/tests.rs` (`collect_every_time`).
+- A request's expression that changes a collection or object also runs on the chart, at the call,
+  with the chart's values (`security_slice::changing_requests`, `Session::run_on_chart`), as
+  measured on TradingView: the value is dropped, `log.*()` writes nothing, `runtime.error()` still
+  stops the script. An expression that changes nothing runs only on the requested series.
 - `log.*()` goes to `Session.logs`, never `RuntimeState` (rollback would discard it). Opt-in
   (`ExecutionController::with_logs`); readers apply `LogBatch`es in order via `LogHistory`. Limits in
   `pine::logs`; read [Pine Logs](../pine-logs.md) before changing them.
@@ -306,6 +310,12 @@ workers that fetch candles.
     so `u` in a block that hides a global `u` is the block's.
   - New code that reads or writes a variable by name does so after the rename; a pass that runs before
     it (the compiler, the type checker) sees the names as written.
+- A library's code never reads the script's names. The variables, their histories and a request's
+  chart values are tables keyed by name, so `Session::sees` lets library code read only what
+  `rename` and the session's passes named (`#`, `SYNTHETIC`, `INTERNAL_PREFIX`). Any other name it
+  writes is a builtin or its own constant or enum (`library_identifier`), and `OFFSET[1]` of a
+  constant keeps a series per call site. `methods_in_sight` hides the script's methods from it, and a
+  parameter's default is evaluated in the declaring scope (`eval_in_library`).
 - `varip` (`Session::intrabar`): globals kept by name, user-function locals by call-site stash key
   (`invoke_with`'s `stash_key`, via `intrabar_key`). After an unconfirmed tick
   `capture_intrabar_objects` keeps what each `varip` variable and `varip` UDT field points at plus

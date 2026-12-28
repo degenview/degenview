@@ -8,14 +8,44 @@
 //! `resolve_identifier` (so `alias.constant` and `alias.Enum.member` resolve). The compiled linkage
 //! (`LibraryLinkage`) is already built by `Session::new`.
 
-use super::session::Session;
+use super::session::{INTERNAL_PREFIX, Session};
 use super::types::{RuntimeContext, RuntimeFunction};
 use super::value::RuntimeValue;
+use crate::syntax::ast::SYNTHETIC;
+use crate::syntax::rename;
 use crate::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
 
 const SEPARATOR: &str = "::";
 
 impl Session {
+    /// Whether the running code reads `name` from the tables keyed by name: the variables, their
+    /// histories and the chart's values of a request. The script's code reads all of them. A
+    /// library's reads only what `syntax::rename` and the session's own passes named, which no
+    /// script can write: any other name it writes is a builtin or one of its own declarations,
+    /// none of which are in the tables, so the script's variable of that name is not it.
+    pub(crate) fn sees(name: &str, context: &RuntimeContext) -> bool {
+        let head = name.split_once('.').map_or(name, |(head, _)| head);
+        context.scope.is_none()
+            || head.contains(rename::MARK)
+            || head.starts_with(INTERNAL_PREFIX)
+            || head.starts_with(SYNTHETIC)
+    }
+
+    /// The methods called `name` the running code may run: a library's code never one of the
+    /// script's.
+    pub(crate) fn methods_in_sight<'a>(
+        &'a self,
+        name: &str,
+        context: &RuntimeContext,
+    ) -> impl Iterator<Item = &'a RuntimeFunction> + use<'a> {
+        let in_library = context.scope.is_some();
+        self.methods
+            .get(name)
+            .into_iter()
+            .flatten()
+            .filter(move |method| !in_library || method.scope.is_some())
+    }
+
     /// The user function `name` names from where the code is running: the running library's own,
     /// the script's own, or `alias.name` of an imported library.
     pub(crate) fn scoped_function(
@@ -96,7 +126,6 @@ impl Session {
         context: &mut RuntimeContext,
     ) -> Result<Option<RuntimeValue>, Diagnostic> {
         if let Some(scope) = context.scope.clone()
-            && self.isolated_from_script(name, context)
             && let Some(value) = self.library_member(name, &scope, range, context)?
         {
             return Ok(Some(value));
@@ -113,18 +142,6 @@ impl Session {
         let root = member.split('.').next().unwrap_or(&member);
         self.require_export(root, &path, name, range)?;
         Ok(Some(value))
-    }
-
-    /// Whether `name` must not read the script's variables: library code only sees its own locals.
-    fn isolated_from_script(&self, name: &str, context: &RuntimeContext) -> bool {
-        if context.scope.is_none() {
-            return false;
-        }
-        let root = name.split('.').next().unwrap_or(name);
-        !context
-            .locals
-            .as_ref()
-            .is_some_and(|locals| locals.contains(root))
     }
 
     /// A library's constant or enum member, by name, within `path`'s scope.
@@ -189,7 +206,6 @@ impl Session {
         }
         let mut inner = context.clone();
         inner.scope = Some(path.to_owned());
-        inner.locals = Some(Default::default());
         let value = self.eval(&expression, &mut inner);
         self.constants_in_progress.remove(&key);
         let value = value?;

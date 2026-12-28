@@ -340,6 +340,30 @@ impl Session {
         self.serve_security(&request, site, context)
     }
 
+    /// The chart's own run of a request's expression that changes a collection or object, after the
+    /// request has its value. TradingView does this at every call that runs, whatever the symbol
+    /// and timeframe (an invalid symbol too): the chart's objects change with the chart's values,
+    /// the result is dropped, `log.*()` writes nothing and `runtime.error()` still stops the
+    /// script. An expression that changes nothing does not run here.
+    pub(crate) fn run_on_chart(
+        &mut self,
+        arguments: &[Argument],
+        context: &mut RuntimeContext,
+    ) -> Result<(), Diagnostic> {
+        // Keys are source positions, so each program has its own.
+        let Some(expression) = security_slice::request_expression(arguments).filter(|expression| {
+            self.changing_requests
+                .get(&context.scope)
+                .is_some_and(|changing| changing.contains(&security_slice::key(expression)))
+        }) else {
+            return Ok(());
+        };
+        self.logs.mute();
+        let evaluated = self.eval(expression, context);
+        self.logs.unmute();
+        evaluated.map(drop)
+    }
+
     /// `request.security` to a timeframe finer than the chart's: the expression runs on the chart
     /// bar's intrabars and the value of the last one stands for the bar, or of the first with
     /// `lookahead_on`, as in Pine (TradingView probe S1: an AAPL 1D chart reads a `"60"` request's
@@ -1894,13 +1918,17 @@ impl Session {
         // The script variables the expression reads are computed on this series, not read off the chart.
         let slice = self
             .security_slices
-            .get(&security_slice::key(&request.expression))
+            .get(security_slice::key(&request.expression), &self.call_path)
             .cloned();
+        let requester = self.request_scope.clone();
         let evaluated = match slice {
-            Some(slice) => self.run(&slice, &mut security_context).map(|_| ()),
+            Some(slice) => self.run_slice(&slice, &mut security_context),
             None => Ok(()),
         }
-        .and_then(|()| self.eval(&request.expression, &mut security_context));
+        .and_then(|()| {
+            security_context.scope = requester;
+            self.eval(&request.expression, &mut security_context)
+        });
         self.logs.leave_request();
         if debugging {
             self.debug_leave();
@@ -1942,6 +1970,19 @@ impl Session {
         }
         self.security_depth -= 1;
         value
+    }
+
+    /// Runs a request's slice, each part in the scope it is written in.
+    fn run_slice(
+        &mut self,
+        slice: &security_slice::Slice,
+        context: &mut RuntimeContext,
+    ) -> Result<(), Diagnostic> {
+        for segment in &slice.0 {
+            context.scope = segment.scope.as_deref().map(str::to_owned);
+            self.run(&segment.statements, context)?;
+        }
+        Ok(())
     }
 
     /// Gives the candle opening at `open_time` back what its last live tick left. A candle
