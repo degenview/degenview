@@ -5,7 +5,10 @@
 
 use super::edit_ops::{self, CallAt};
 use super::symbols::{self, Kind, SymbolTable};
-use degenview_pine::compiler::{signature_forms, symbol_catalog};
+use degenview_pine::check::builtin_types;
+use degenview_pine::compiler::{
+    signature_forms, signature_forms::ValueKind, signatures, symbol_catalog,
+};
 
 /// What to show: the call, its parameters, and which one the caret is on.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -53,27 +56,78 @@ pub fn help_with(source: &str, caret: usize, table: &SymbolTable) -> Option<Help
     if let Some(help) = user_help(&call, caret, table) {
         return Some(help);
     }
-    builtin_help(call)
+    builtin_help(call, caret, table)
+}
+
+/// What `value` plainly is, read at `at`: a literal, a variable by its declared type or what it
+/// starts with, a builtin's variable or result. None for anything else, which fits every form.
+fn kind_of(value: &str, at: usize, table: &SymbolTable) -> Option<ValueKind> {
+    let value = value.trim();
+    let first = value.chars().next()?;
+    if matches!(first, '"' | '\'') {
+        return Some(ValueKind::Text);
+    }
+    if first == '[' {
+        return Some(ValueKind::List);
+    }
+    if first.is_ascii_digit() || "+-.".contains(first) {
+        return value.parse::<f64>().ok().map(|_| ValueKind::Number);
+    }
+    let is_path = |c: char| c.is_alphanumeric() || c == '_' || c == '.';
+    let (path, rest) = value.split_at(value.find(|c| !is_path(c)).unwrap_or(value.len()));
+    let rest = rest.trim_start();
+    if rest.starts_with('(') {
+        // `input()` takes its type from the default it is given.
+        let returns = signatures::returns(path);
+        return builtin_types::input_result(path)
+            .and_then(|kind| of_type(kind.name()))
+            .or_else(|| of_type(returns));
+    }
+    if !rest.is_empty() {
+        return None;
+    }
+    if let Some(symbol) = table.value_at(path, at) {
+        return match &symbol.type_name {
+            Some(written) => of_type(written),
+            // Read where it is declared, where only earlier names are visible.
+            None => kind_of(
+                symbol.initialiser.as_deref()?,
+                symbol.declaration.start,
+                table,
+            ),
+        };
+    }
+    of_type(builtin_types::identifier(path).kind()?.name())
+}
+
+/// The kind of a type as written (`series int`, `string`).
+fn of_type(written: &str) -> Option<ValueKind> {
+    match written.rsplit(' ').next()? {
+        "int" | "float" => Some(ValueKind::Number),
+        "string" => Some(ValueKind::Text),
+        "chart.point" => Some(ValueKind::Point),
+        _ => None,
+    }
 }
 
 /// Whether `form` can be the call as written: it has every keyword, a place for every positional
-/// argument, and none is a literal the parameter there cannot be.
-fn fits(form: &signature_forms::Form, call: &CallAt) -> bool {
+/// argument, and none is of a kind the parameter there cannot be.
+fn fits(form: &signature_forms::Form, call: &CallAt, kinds: &[Option<ValueKind>]) -> bool {
     let parameters = &form.parameters;
     let variadic = parameters.last().is_some_and(|last| last.ends_with('…'));
     call.arguments.iter().enumerate().all(|(index, argument)| {
         match (&argument.keyword, parameters.get(index)) {
             (Some(keyword), _) => parameters.contains(keyword),
-            (None, Some(parameter)) => argument
-                .literal
-                .is_none_or(|literal| signature_forms::takes(parameter, literal)),
+            (None, Some(parameter)) => {
+                kinds[index].is_none_or(|kind| signature_forms::takes(parameter, kind))
+            }
             (None, None) => variadic,
         }
     })
 }
 
 /// Help for a builtin, in the first of its forms that fits what is written.
-fn builtin_help(call: CallAt) -> Option<Help> {
+fn builtin_help(call: CallAt, caret: usize, table: &SymbolTable) -> Option<Help> {
     let mut forms = signature_forms::forms(&call.name)?;
     // A call that fits none is half typed or wrong: its keywords still say which form is meant.
     let named = |form: &signature_forms::Form| {
@@ -82,9 +136,14 @@ fn builtin_help(call: CallAt) -> Option<Help> {
             .filter_map(|a| a.keyword.as_ref())
             .all(|keyword| form.parameters.contains(keyword))
     };
+    let kinds: Vec<_> = call
+        .arguments
+        .iter()
+        .map(|argument| kind_of(&argument.value, caret, table))
+        .collect();
     let chosen = forms
         .iter()
-        .position(|form| fits(form, &call))
+        .position(|form| fits(form, &call, &kinds))
         .or_else(|| forms.iter().position(named))
         .unwrap_or_default();
     let overloads = forms.len() - 1;
@@ -316,6 +375,41 @@ mod tests {
             marked("fill(hline1 = a, hline2 = b, top_value = "),
             "top_value"
         );
+    }
+
+    #[test]
+    fn a_variable_or_builtin_value_rules_forms_out_like_a_literal() {
+        let script = "sess = input.session(\"0930-1600\")\nstring zone = syminfo.timezone\n\
+                      n = 2\nm = n\nfrom = bar_index\np = chart.point.now()\n";
+        let marked = |line: &str| {
+            let text = format!("{script}{line}");
+            let found = help(&text, text.chars().count()).unwrap();
+            found.parameters[found.active.unwrap()].clone()
+        };
+        for offset in [
+            "n",
+            "m",
+            "from",
+            "bar_index",
+            "input.int(1)",
+            "ta.barssince(x)",
+        ] {
+            assert_eq!(
+                marked(&format!("t = time(\"D\", sess, {offset}")),
+                "bars_back",
+                "{offset}"
+            );
+        }
+        for zone in ["zone", "syminfo.timezone", "str.tostring(n)", "unknown"] {
+            assert_eq!(
+                marked(&format!("t = time(\"D\", sess, {zone}")),
+                "timezone",
+                "{zone}"
+            );
+        }
+        for point in ["p", "chart.point.now()", "chart.point.from_index(n, close)"] {
+            assert_eq!(marked(&format!("label.new({point}, ")), "text", "{point}");
+        }
     }
 
     #[test]

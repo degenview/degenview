@@ -66,6 +66,8 @@ pub struct Symbol {
     body: Option<ScopeId>,
     /// The type as written, or as the initialiser constructs it: `Zone`, `array<float>`, `lib.Zone`.
     pub type_name: Option<String>,
+    /// What a variable is declared with, as written after `=`.
+    pub initialiser: Option<String>,
     /// A method's receiver: the type its first parameter declares.
     pub receiver: Option<String>,
     /// A function's or method's parameters, in order.
@@ -753,6 +755,7 @@ impl Builder<'_> {
             visible_from,
             body: None,
             type_name: None,
+            initialiser: None,
             receiver: None,
             params: Vec::new(),
         });
@@ -1286,6 +1289,8 @@ impl Builder<'_> {
                         .or_else(|| self.constructed_type(right));
                     let id = self.declare(scope, name, Kind::Variable, token.range.clone(), end);
                     self.table.symbols[id].type_name = written;
+                    self.table.symbols[id].initialiser =
+                        (!right.is_empty()).then(|| self.text(right));
                 }
             }
             None => self.uses(left, scope),

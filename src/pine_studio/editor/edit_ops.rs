@@ -3,7 +3,6 @@
 //! (in `char` indices, what egui's cursor counts) and returns one contiguous [`Edit`], or `None`
 //! to let the text field handle the input normally.
 
-use degenview_pine::compiler::signature_forms::Literal;
 use degenview_pine::syntax::lexer::{Lexer, once_opens_block};
 use degenview_pine::syntax::token::TokenKind;
 use std::ops::Range;
@@ -813,29 +812,27 @@ pub struct CallAt {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Argument {
     pub keyword: Option<String>,
-    /// Of a positional argument that starts as a literal.
-    pub literal: Option<Literal>,
+    /// What is written for it, without its keyword or comments.
+    pub value: String,
 }
 
 impl Argument {
     /// Reads one argument, comments already taken out.
     fn read(text: &str) -> Self {
         let text = text.trim();
-        let keyword = text.split_once('=').and_then(|(left, right)| {
+        let named = text.split_once('=').and_then(|(left, right)| {
             let left = left.trim();
             let valid = !left.is_empty() && left.chars().all(|c| c.is_alphanumeric() || c == '_');
-            (valid && !right.starts_with('=')).then(|| left.to_owned())
+            (valid && !right.starts_with('=')).then(|| (left.to_owned(), right.trim()))
         });
-        let literal = match text.chars().next() {
-            _ if keyword.is_some() => None,
-            Some('"' | '\'') => Some(Literal::Text),
-            Some('[') => Some(Literal::List),
-            Some(c) if c.is_ascii_digit() || "+-.".contains(c) => {
-                text.parse::<f64>().ok().map(|_| Literal::Number)
-            }
-            _ => None,
+        let (keyword, value) = match named {
+            Some((keyword, value)) => (Some(keyword), value),
+            None => (None, text),
         };
-        Self { keyword, literal }
+        Self {
+            keyword,
+            value: value.to_owned(),
+        }
     }
 }
 
@@ -1251,11 +1248,8 @@ x = 1";
             .map(|a| a.keyword.as_deref())
             .collect();
         assert_eq!(keywords, [Some("text"), Some("point"), None, None]);
-        let literals: Vec<_> = found.arguments.iter().map(|a| a.literal).collect();
-        assert_eq!(
-            literals,
-            [None, None, Some(Literal::Number), Some(Literal::Text)]
-        );
+        let values: Vec<_> = found.arguments.iter().map(|a| a.value.as_str()).collect();
+        assert_eq!(values, ["\"a\"", "p", "2", "'b'"]);
         assert_eq!(at("x == "), None);
     }
 

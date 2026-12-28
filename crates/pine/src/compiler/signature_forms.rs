@@ -6,19 +6,21 @@ use super::signatures;
 
 const LISTS: &str = include_str!("tradingview_parameters.txt");
 
-/// What a written argument plainly is, for telling forms apart while typing.
+/// What an argument plainly is, for telling forms apart while typing.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Literal {
+pub enum ValueKind {
     Number,
     Text,
     List,
+    /// A `chart.point`.
+    Point,
 }
 
-/// Whether `parameter` can be given that literal. Only the parameters at which forms differ are
+/// Whether `parameter` can be given a value of that kind. Only the parameters at which forms differ are
 /// told apart; any other takes everything.
-pub fn takes(parameter: &str, literal: Literal) -> bool {
+pub fn takes(parameter: &str, kind: ValueKind) -> bool {
     match parameter {
-        "color" | "dateString" | "session" | "timezone" => literal != Literal::Number,
+        "color" | "dateString" | "session" | "timezone" => kind != ValueKind::Number,
         "bars_back"
         | "timeframe_bars_back"
         | "minval"
@@ -39,7 +41,10 @@ pub fn takes(parameter: &str, literal: Literal) -> bool {
         | "left"
         | "top"
         | "right"
-        | "bottom" => literal == Literal::Number,
+        | "bottom" => kind == ValueKind::Number,
+        "point" | "first_point" | "second_point" | "top_left" | "bottom_right" => {
+            kind == ValueKind::Point
+        }
         _ => true,
     }
 }
