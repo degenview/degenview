@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 6,
+    "text": {
+      "en": "OANDA candles now start at 17:00 New York, so 4h and daily charts match TradingView.",
+      "de": "OANDA-Kerzen beginnen jetzt um 17:00 Uhr New York, sodass 4h- und Tagescharts mit TradingView übereinstimmen.",
+      "es": "Las velas de OANDA ahora empiezan a las 17:00 de Nueva York, así que los gráficos de 4h y diarios coinciden con TradingView.",
+      "hi": "OANDA की कैंडल अब न्यूयॉर्क के 17:00 बजे से शुरू होती हैं, इसलिए 4h और दैनिक चार्ट TradingView से मेल खाते हैं।",
+      "pl": "Świece OANDA zaczynają się teraz o 17:00 czasu nowojorskiego, więc wykresy 4h i dzienne zgadzają się z TradingView.",
+      "ru": "Свечи OANDA теперь начинаются в 17:00 по Нью-Йорку, поэтому графики 4h и дневные совпадают с TradingView.",
+      "zh": "OANDA 的 K 线现在从纽约时间 17:00 开始，因此 4 小时图和日线图与 TradingView 一致。",
+      "zh-Hant": "OANDA 的 K 線現在從紐約時間 17:00 開始，因此 4 小時圖和日線圖與 TradingView 一致。"
+    }
+  }
+]

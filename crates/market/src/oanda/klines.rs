@@ -1,9 +1,6 @@
-//! Oanda candles. Oanda aligns its hourly, daily and weekly bars to 5pm New York by default,
-//! which puts an H12 bar across two UTC days. Every request here instead asks for UTC alignment
-//! (`alignmentTimezone=UTC&dailyAlignment=0&weeklyAlignment=Monday`), so the seconds, minutes,
-//! hours, days and weeks it returns open exactly on the app's UTC grid. Its monthly candle is
-//! stamped on the last day of the previous month even then, off that grid, so months are folded
-//! from days rather than asked for.
+//! Oanda candles. Every request asks for Oanda's own alignment, 5pm New York
+//! (`alignmentTimezone=America/New_York&dailyAlignment=17`): the forex trading day
+//! (`Grid::Forex`) TradingView cuts these markets on. Weeks and months are folded from days.
 
 use super::Oanda;
 use super::wire::{Api, MARKET_STATUSES, api_request};
@@ -106,11 +103,11 @@ impl CandleSource for Oanda {
     }
 }
 
-/// Mid prices aligned to the UTC grid. An end cursor asks for a count of
+/// Mid prices aligned to 5pm New York. An end cursor asks for a count of
 /// candles leading up to that time, including when the market was closed.
 fn candles_path(instrument: &str, bar: Timeframe, to_ms: Option<i64>, count: usize) -> String {
     let mut path = format!(
-        "/instruments/{instrument}/candles?price=M&granularity={}&alignmentTimezone=UTC&dailyAlignment=0&weeklyAlignment=Monday&count={}",
+        "/instruments/{instrument}/candles?price=M&granularity={}&alignmentTimezone=America%2FNew_York&dailyAlignment=17&count={}",
         granularity(bar),
         count.clamp(1, MAX_PER_REQUEST),
     );
@@ -170,7 +167,7 @@ fn parse_candle(row: &Value, bar: Timeframe) -> Result<Kline, ProviderError> {
     let volume = row.get("volume").and_then(Value::as_f64).unwrap_or(0.0);
     Ok(Kline {
         open_time,
-        // The bars are asked for on the UTC grid, so a candle closes a millisecond before the
+        // The bars are asked for on the forex grid, so a candle closes a millisecond before the
         // next one opens.
         close_time: open_time + bar.nominal_ms() - 1,
         open: price("o")?,
@@ -367,7 +364,7 @@ mod tests {
         assert_eq!(
             rig.http.urls(),
             [
-                "https://api-fxpractice.oanda.com/v3/instruments/EUR_USD/candles?price=M&granularity=M1&alignmentTimezone=UTC&dailyAlignment=0&weeklyAlignment=Monday&count=3"
+                "https://api-fxpractice.oanda.com/v3/instruments/EUR_USD/candles?price=M&granularity=M1&alignmentTimezone=America%2FNew_York&dailyAlignment=17&count=3"
             ]
         );
         assert_eq!(candles.len(), 3);
@@ -397,16 +394,16 @@ mod tests {
     }
 
     #[test]
-    fn a_candles_request_asks_for_mid_prices_of_the_granularity_on_the_utc_grid() {
+    fn a_candles_request_asks_for_mid_prices_of_the_granularity_on_the_new_york_day() {
         let to = degenview_market_core::calendar::days_from_civil(2026, 10, 9) * DAY_MS;
         assert_eq!(
             candles_path("EUR_USD", Timeframe::HOUR_4, None, 500),
-            "/instruments/EUR_USD/candles?price=M&granularity=H4&alignmentTimezone=UTC&dailyAlignment=0&weeklyAlignment=Monday&count=500"
+            "/instruments/EUR_USD/candles?price=M&granularity=H4&alignmentTimezone=America%2FNew_York&dailyAlignment=17&count=500"
         );
         assert_eq!(
             candles_path("XAU_USD", Timeframe::DAY_1, Some(to), 5_000),
             format!(
-                "/instruments/XAU_USD/candles?price=M&granularity=D&alignmentTimezone=UTC&dailyAlignment=0&weeklyAlignment=Monday&count=5000&to={}",
+                "/instruments/XAU_USD/candles?price=M&granularity=D&alignmentTimezone=America%2FNew_York&dailyAlignment=17&count=5000&to={}",
                 degenview_market_core::calendar::iso8601(to)
             )
         );
@@ -448,7 +445,6 @@ mod tests {
             ("4h", "H4"),
             ("12h", "H12"),
             ("1d", "D"),
-            ("1w", "W"),
         ] {
             assert_eq!(base_of(token), (granularity.to_owned(), 500), "{token}");
         }
@@ -462,8 +458,10 @@ mod tests {
         assert_eq!(base_of("3h"), ("H1".to_owned(), 501 * 3));
         assert_eq!(base_of("8h"), ("H8".to_owned(), 500));
         assert_eq!(base_of("2d"), ("D".to_owned(), 501 * 2));
-        assert_eq!(base_of("2w"), ("W".to_owned(), 501 * 2));
-        // Oanda's monthly candle is stamped off the UTC grid, so months fold from days, sized
+        assert_eq!(base_of("2w"), ("D".to_owned(), 501 * 14));
+        // A week starts on Sunday evening, so weeks fold from days.
+        assert_eq!(base_of("1w"), ("D".to_owned(), 501 * 7));
+        // Oanda's monthly candle is stamped off the grid, so months fold from days, sized
         // for the longest month.
         assert_eq!(base_of("1M"), ("D".to_owned(), 501 * 31));
         assert_eq!(base_of("3M"), ("D".to_owned(), 501 * 93));

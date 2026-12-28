@@ -10857,10 +10857,6 @@ msgstr "Ładowanie „{name}”…"
 msgid "Loading…"
 msgstr "Ładowanie…"
 
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
-msgstr "Czas lokalny"
-
 #: src/ui/settings/storage.rs
 msgid "Location"
 msgstr "Lokalizacja"
@@ -17868,6 +17864,10 @@ msgstr "Szybki"
 msgid "Snaps to the bar at {date} {time}"
 msgstr "Dostosowuje się do słupka o dacie {date} {time}"
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "Dostosowuje się do słupka o dacie {date}"
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr "Zrzuty ekranu"
@@ -21136,8 +21136,8 @@ msgstr ""
 "wspólnego czasu."
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
-msgstr "Czas kursora odtwarzania, w Twojej strefie czasowej"
+msgid "Time of the replay cursor"
+msgstr "Czas kursora odtwarzania"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Time range"
@@ -21160,8 +21160,8 @@ msgid "Time zone of the data"
 msgstr "Strefa czasowa danych"
 
 #: src/ui/settings/appearance.rs
-msgid "Time zone shown on chart scales and tooltips."
-msgstr "Strefa czasowa wyświetlana na skalach i podpowiedziach wykresu."
+msgid "Time zone for charts, replay, order history and alerts."
+msgstr "Strefa czasowa wykresów, odtwarzania, historii zleceń i alertów."
 
 #: src/ui/chart/table_view.rs
 msgid "Time, {order}"

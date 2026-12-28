@@ -523,8 +523,8 @@ impl Grid {
 
     /// [`Grid::fold_base`] for a source that cuts some of its `natives` as the session grid does
     /// (`session_cut`: counted from the session's open, the last one cut at the close), as Yahoo
-    /// cuts a share's hours from 09:30. Such a native nests wherever it divides the target, on any
-    /// session grid, whatever the open's offset into the day: its buckets *are* the grid's. Natives
+    /// cuts a share's hours from 09:30, or Oanda's from 17:00 New York on the forex grid. Such a
+    /// native nests wherever it divides the target, on any session grid, whatever the open's offset into the day: its buckets *are* the grid's. Natives
     /// not listed are cut on the clock, and nest only where [`Grid::aligns`] says. A source says so
     /// only for a grid it measured: the claim is that its bars are the grid's own.
     pub fn fold_base_cut(
@@ -534,7 +534,9 @@ impl Grid {
         session_cut: &[Timeframe],
     ) -> Option<Timeframe> {
         let aligned = |native: Timeframe| {
-            self.aligns(native) || (session_cut.contains(&native) && self.anchors(native))
+            self.aligns(native)
+                || (session_cut.contains(&native)
+                    && (self.anchors(native) || (self.is_forex_day() && native.is_intraday())))
         };
         if natives.contains(&target) && aligned(target) {
             return Some(target);

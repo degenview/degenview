@@ -168,7 +168,7 @@ fn gallery_of_the_panel() {
                     theme::sync(ui.ctx());
                     let context = Context {
                         currency: PaperCurrency::Usd,
-                        utc_offset_secs: 0,
+                        utc_offset: |_| 0,
                     };
                     egui::Panel::bottom(egui::Id::unique("gallery-panel"))
                         .exact_size(height)
@@ -398,7 +398,7 @@ fn the_panel_draws_in_the_pseudo_locale() {
                                                 positions: &positions,
                                                 ctx: Context {
                                                     currency: PaperCurrency::Usd,
-                                                    utc_offset_secs: 0,
+                                                    utc_offset: |_| 0,
                                                 },
                                                 mark: &|p| Some(p.average_entry_price * 1.01),
                                                 unrealized_pnl: &|p| {

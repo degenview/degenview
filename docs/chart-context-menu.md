@@ -143,7 +143,7 @@ One row per bar the chart draws, newest first (the time header flips it): Time, 
 Close, Volume where the source has them, then a column per visible built-in indicator and per
 visible script plot. It reads the same bars the painter does, so a price-based chart type shows its
 constructed bars and replay shows only revealed ones, and it writes numbers with the chart's own
-price format, the compact volume, and the chart's UTC times. Only the rows on screen are laid out.
+price format, the compact volume, and the chart's times in its time zone (a day and longer: the trading date). Only the rows on screen are laid out.
 
 ## Object tree
 
@@ -154,8 +154,8 @@ trash; double-click or Settings… opens the Compare page; it has no lock. Every
 the paths the chart's own controls use, so drawing changes are undoable.
 
 A drawing's row is led by its tool's icon and says what is its own, never the tool's name: the name
-given to it, else its words, else its prices (a vertical line its date and time, UTC as on its
-axis tag), with a second quieter value after. The filter still finds a drawing by its tool's name, and a screen reader is told it.
+given to it, else its words, else its prices (a vertical line its date and time, as on its
+axis tag, in the chart's time zone), with a second quieter value after. The filter still finds a drawing by its tool's name, and a screen reader is told it.
 A drawing this version cannot read (from a newer build) is a row too, "From a newer version", with
 only Delete: it is not drawn or selectable, and nothing else changes it.
 
