@@ -681,11 +681,12 @@ pub(super) fn every_page() -> Vec<(String, Plan, StepSet)> {
 }
 
 /// Names that are data or products, which no catalog translates.
-const KNOWN: [&str; 11] = [
+const KNOWN: [&str; 12] = [
     "Alpaca",
     "Oanda",
     "Tiingo",
     "dxFeed",
+    "tastytrade",
     "CoinMarketCap",
     "SEC EDGAR",
     "MetaTrader 5",
