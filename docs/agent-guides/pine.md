@@ -126,8 +126,16 @@ workers that fetch candles.
   drawings keep `dash_pattern`). One unbroken line keeps one run of dashes across colour changes
   (`canvas::dashed_from`), counted back from
   its newest drawn point, which closes a whole dash (TradingView sets `lineDashOffset` so). A `simple` or `series` value is a compile error (`PINE3067`, measured 2026-12-28).
-  The checker calls every reassigned variable `series`, so one reassigned without a condition is
-  refused here where TradingView takes it.
+- **A variable's qualifier** (`check::type_checker`, measured on TradingView 2026-12-28) is that of
+  the script up to where it is read: it starts as its value's and only rises with each `:=` or `+=`,
+  to the highest of what it held, what it is given, and the conditions around the assignment inside
+  the variable's own block (`if` and `else if`, a `switch`'s subject and the arms up to this one,
+  `while`, `once`; a `for` body counts as `series` whatever its bounds; a `break` does not count).
+  So `x = 1`, `x := 2` stays `const`, and a read above the assignment that raises it, in a loop too,
+  keeps the lower one. A `var` or `varip` that is assigned to is at least `simple`. A value whose
+  qualifier the checker does not know (an `if` or `switch` used as a value) counts as `series`, which
+  refuses `x := if true` that TradingView takes. An assignment that raises a variable declared with
+  `const` or `simple` is not reported (TradingView refuses it).
 - `fill(plot1, plot2, ..., fillgaps = true)` draws over a bar where a plot is `na` as TradingView does:
   each plot is bridged on its own, straight between its nearest values, within a run of one fill colour;
   at a run's ends a plot with nothing to bridge to closes on the other one, and the edge of the view

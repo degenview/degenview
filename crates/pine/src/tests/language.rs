@@ -2208,16 +2208,136 @@ fn a_var_keeps_its_values_qualifier() {
         "var int n = 14\nplot(ta.ema(close, n))",
         "varip int n = 14\nplot(ta.ema(close, n))",
         "var int n = 14\nsimple int m = n",
+        "var int n = 14\nn := 15\nsimple int m = n",
     ] {
         assert!(error_messages(body, "PINE3031").is_empty(), "{body}");
     }
     for body in [
         "var int n = bar_index + 1\nsimple int m = n",
-        "var int n = 14\nn := 15\nsimple int m = n",
+        // A `var` that is assigned to is `simple`, no longer `const`.
+        "var int n = 14\nn := 15\nconst int m = n",
         // Reassigned inside a block used as a value.
         "var int n = 14\nx = if close > open\n    n := n + 1\n    n\nsimple int m = n",
     ] {
         assert_eq!(error_messages(body, "PINE3031").len(), 1, "{body}");
+    }
+}
+
+/// The qualifier of `x` where it is read, as TradingView's compiler has it (measured 2026-12-28):
+/// `const` if a `const int` takes it, `simple` if a `simple int` does, else `series`.
+fn qualifier_of_x(body: &str) -> &'static str {
+    let (before, indent) = match body.split_once("<read>") {
+        Some((before, _)) => (before, &before[before.rfind('\n').map_or(0, |at| at + 1)..]),
+        None => (body, ""),
+    };
+    let after = body.split_once("<read>").map_or("", |(_, after)| after);
+    let read = |qualifier: &str| match body.contains("<read>") {
+        true => format!("{before}{qualifier} int y = x{after}"),
+        false => format!("{before}{indent}\n{qualifier} int y = x"),
+    };
+    ["const", "simple"]
+        .into_iter()
+        .find(|qualifier| error_messages(&read(qualifier), "PINE3031").is_empty())
+        .unwrap_or("series")
+}
+
+#[test]
+fn a_reassignment_raises_a_qualifier_only_as_far_as_what_it_brings() {
+    for (body, expected) in [
+        ("x = 1\nx := 2", "const"),
+        ("x = 1\nx += 2", "const"),
+        ("x = 1\nx := x + 1", "const"),
+        ("x = 1\nx := true ? 2 : 3", "const"),
+        ("x = 1\nif true\n    x := 2", "const"),
+        ("x = 1\nswitch\n    true => x := 2\n    => x := 3", "const"),
+        ("x = 1\nwhile true\n    x := 2\n    break", "const"),
+        (
+            "x = 1\nwhile true\n    if close > open\n        break\n    x := 2\n    break",
+            "const",
+        ),
+        ("x = 1\nx := int(syminfo.mintick)", "simple"),
+        ("x = 1\nif syminfo.mintick > 0\n    x := 2", "simple"),
+        (
+            "x = 1\nswitch syminfo.tickerid\n    \"a\" => x := 2\n    => x := 3",
+            "simple",
+        ),
+        ("x = 1\nx := bar_index", "series"),
+        ("x = bar_index\nx := 2", "series"),
+        ("x = 1\nif close > open\n    x := 2", "series"),
+        ("x = 1\nif barstate.islast\n    x := 2", "series"),
+        (
+            "x = 1\nif close > open\n    if true\n        x := 2",
+            "series",
+        ),
+        (
+            "x = 1\nif close > open\n    y = 1\nelse\n    x := 2",
+            "series",
+        ),
+        (
+            "x = 1\nif false\n    y = 1\nelse if close > open\n    y = 2\nelse\n    x := 2",
+            "series",
+        ),
+        (
+            "x = 1\nswitch\n    close > open => 1\n    true => x := 2\n    => 3",
+            "series",
+        ),
+        // A `for` body is `series` whatever its bounds; a `while` body goes by its condition.
+        ("x = 1\nfor i = 0 to 2\n    x := 2", "series"),
+        ("x = 1\nfor v in array.from(1, 2)\n    x := 2", "series"),
+        ("x = 1\nn = 0\nwhile n < 3\n    n += 1\n    x := 2", "const"),
+        (
+            "x = 1\nn = 0\nwhile n < bar_index % 3\n    n += 1\n    x := 2",
+            "series",
+        ),
+        ("x = 1\nonce\n    x := 2", "const"),
+        ("x = 1\nonce close > open\n    x := 2", "series"),
+        // Only the conditions inside the variable's own block count.
+        (
+            "if close > open\n    x = 1\n    if true\n        x := 2\n    <read>",
+            "const",
+        ),
+        ("for i = 0 to 2\n    x = 1\n    x := 2\n    <read>", "const"),
+        ("x = 1\nif close > open\n    x = 5\n    x := 2", "const"),
+        // A read sees the assignments written above it, even in a loop.
+        ("x = 1\n<read>\nx := bar_index", "const"),
+        (
+            "x = 1\nfor i = 0 to 2\n    <read>\n    x := bar_index",
+            "const",
+        ),
+        (
+            "x = 1\nif close > open\n    x := 2\nelse\n    <read>",
+            "series",
+        ),
+        // An assigned `var` is no longer `const`.
+        ("var x = 1", "const"),
+        ("var x = 1\n<read>\nx := 2", "const"),
+        ("var x = 1\nx := 2", "simple"),
+        ("varip x = 1\nx += 2", "simple"),
+        ("var x = 1\nif close > open\n    x := 2", "series"),
+    ] {
+        assert_eq!(qualifier_of_x(body), expected, "{body}");
+    }
+}
+
+#[test]
+fn plot_linestyle_takes_a_reassigned_variable_that_stays_fixed() {
+    let head = "x = plot.linestyle_solid\n";
+    for (body, refused) in [
+        ("x := plot.linestyle_dashed", false),
+        ("if true\n    x := plot.linestyle_dashed", false),
+        ("if input.bool(true)\n    x := plot.linestyle_dashed", false),
+        (
+            "if syminfo.mintick > 0\n    x := plot.linestyle_dashed",
+            true,
+        ),
+    ] {
+        let source = format!("{head}{body}\nplot(close, linestyle = x)");
+        let codes = diagnostic_codes(&source);
+        assert_eq!(
+            codes.contains(&"PINE3067".to_owned()),
+            refused,
+            "{source}: {codes:?}"
+        );
     }
 }
 
