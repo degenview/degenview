@@ -670,3 +670,30 @@ fn the_crosshair_is_held_while_the_pointer_is_on_the_legend() {
     let held = to(&mut preview, icon).expect("held on the header");
     assert!(held.frozen);
 }
+
+#[test]
+fn candles_of_another_feed_start_the_previews_history_over() {
+    let mut preview = long_state();
+    preview.take_newest(days(10_000, 500));
+    load_history(&mut preview, 0, 1_000);
+    assert_eq!(preview.candles.len(), 5_000);
+    preview.candles_feed = Some(u64::MAX);
+    assert_eq!(
+        preview.next_page(Instant::now()),
+        None,
+        "nothing older is asked before the candles are replaced"
+    );
+    preview.take_newest(days(10_000, 500));
+    assert_eq!(preview.candles.len(), 500);
+}
+
+#[test]
+fn a_page_of_another_feed_is_not_put_before_the_previews_candles() {
+    let mut preview = long_state();
+    preview.take_newest(days(10_000, 500));
+    preview.next_page(Instant::now());
+    preview.backfill.as_mut().expect("asked").feed = u64::MAX;
+    preview.take_page(Ok(days(9_500, 5_000)));
+    assert_eq!(preview.candles.len(), 500);
+    assert!(preview.backfill.is_none());
+}

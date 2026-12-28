@@ -27,7 +27,7 @@ use degenview_market_core::market::quote::SourceQuote;
 use degenview_market_core::{DataSource, Kline, Timeframe};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
-use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -223,6 +223,7 @@ pub struct FakeCredentials {
     bitpanda: Mutex<Option<String>>,
     alpaca_lookups: AtomicUsize,
     alpaca_changes: AtomicUsize,
+    alpaca_found_by_reading: AtomicBool,
     oanda_lookups: AtomicUsize,
     cmc_lookups: AtomicUsize,
 }
@@ -231,6 +232,11 @@ impl FakeCredentials {
     pub fn save_alpaca(&self, key_id: &str, secret_key: &str) {
         *lock(&self.alpaca) = Some(AlpacaAuth::keys(key_id, secret_key));
         self.alpaca_changes.fetch_add(1, Ordering::SeqCst);
+    }
+
+    /// The saved login moves the stamp when first read, as the app's does.
+    pub fn find_alpaca_by_reading(&self) {
+        self.alpaca_found_by_reading.store(true, Ordering::SeqCst);
     }
 
     /// The user signed in with Alpaca instead of saving keys.
@@ -290,7 +296,9 @@ impl Credentials for FakeCredentials {
     }
 
     fn alpaca_login_stamp(&self) -> u64 {
-        self.alpaca_changes.load(Ordering::SeqCst) as u64
+        let found = self.alpaca_found_by_reading.load(Ordering::SeqCst)
+            && self.alpaca_lookups.load(Ordering::SeqCst) > 0;
+        self.alpaca_changes.load(Ordering::SeqCst) as u64 + u64::from(found)
     }
 
     fn oanda(&self) -> Option<OandaCredentials> {
