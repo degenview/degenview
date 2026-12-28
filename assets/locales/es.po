@@ -7468,12 +7468,8 @@ msgid "Hide Others"
 msgstr "Ocultar otros"
 
 #: src/ui/workspace/tool_sidebar.rs
-msgid "Hide Paper Trading"
-msgstr "Ocultar trading simulado"
-
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Hide Paper Trading panel"
-msgstr "Ocultar panel de trading simulado"
+msgid "Hide trading panel"
+msgstr "Ocultar el panel de trading"
 
 #: src/pine_studio/menu_bar/view.rs
 msgid "Hide Preview Chart"
@@ -11612,7 +11608,6 @@ msgstr "Separadores de paneles"
 msgid "Panning one chart moves the others to the same point in time."
 msgstr "Al desplazar un gráfico, los demás se mueven al mismo instante."
 
-#: src/ui/workspace/tool_sidebar.rs
 msgid "Paper Trading"
 msgstr "Trading simulado"
 
@@ -14756,8 +14751,12 @@ msgid "Show Next Tab"
 msgstr "Mostrar pestaña siguiente"
 
 #: src/ui/workspace/tool_sidebar.rs
-msgid "Show Paper Trading panel"
-msgstr "Mostrar panel de trading simulado"
+msgid "Show trading panel"
+msgstr "Mostrar el panel de trading"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Trading panel"
+msgstr "Panel de trading"
 
 #: src/pine_studio/menu_bar/view.rs
 msgid "Show Preview Chart"
