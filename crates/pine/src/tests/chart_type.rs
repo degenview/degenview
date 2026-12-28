@@ -150,6 +150,9 @@ fn history_and_indexes_run_over_the_constructed_bars() {
     let on_candles = run(source, &real, ChartKind::Standard, None);
     assert_eq!(last(&on_candles, 1), Some(11.0));
     assert_eq!(last(&on_candles, 2), Some(10.0));
+    // Bricks are stamped with the market's times, which are shown as on any chart.
+    assert!(on_candles.calendar.is_some());
+    assert_eq!(on_renko.calendar, on_candles.calendar);
 }
 
 #[test]
