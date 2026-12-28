@@ -24,8 +24,9 @@ log.error("Bar {0}, volume {1,number,#.##}", bar_index, volume)
 
 ## What a message holds
 
-`pine::logs::LogEvent`: level, text, time, the bar's open time, the chart bar index, whether the
-bar was realtime and confirmed, the library it came from (if any), the call's position in that
+`pine::logs::LogEvent`: level, text, time, the bar's open time in the data (its key: navigation and
+the bar range go by it, it is not shown), the calendar the bar follows, the chart bar index, whether
+the bar was realtime and confirmed, the library it came from (if any), the call's position in that
 source (`SourceRange`, UTF-16 offset as the editor wants it), and the requested symbol and timeframe
 when written inside a request. `sequence` numbers every call of a run, including ones a limit
 dropped.
@@ -36,7 +37,7 @@ The call site is the compiler's range of the call, never a search of the source 
 
 | | Verified against TradingView's docs | Here |
 |---|---|---|
-| Historical bars | one message per executed call, time = bar open time | same |
+| Historical bars | one message per executed call, time = bar open time | same: the `time` the script reads, 09:30 New York for a US or Canadian stock's day, week or month |
 | Realtime | any tick, confirmed or not; time = system time; **not rolled back** | same |
 | Rollback | messages survive, variables roll back | the sink is a `Session` field, not part of `RuntimeState` (like emitted alerts) |
 | Limits | last 10,000 historical messages; realtime appended after | same; display order is historical block then realtime block |
@@ -49,7 +50,7 @@ is exceeded), 1,000 messages per realtime execution, 4,096 characters per messag
 ## Requests (`request.security`)
 
 Inferred, not verified in TradingView. Messages from the requested expression carry the symbol and
-timeframe, the requested bar's open time and no chart bar index. A committed evaluation (each
+timeframe, the requested bar's times and no chart bar index. A committed evaluation (each
 requested bar once) writes. A developing evaluation writes only while the chart bar is realtime;
 on a historical chart bar it is muted, because every chart bar inside one requested bar repeats it.
 
@@ -82,8 +83,10 @@ copies of one script read `Name` and `Name #2`); then one toolbar row: the searc
 bar range on the left, the logging switch and the level filter (a funnel, with a dot while a level
 is hidden) on the right. The search field and the range pill are DegenView's layout, not TradingView's.
 
-- **Rows** list the messages oldest first, newest at the bottom: the time in UTC (ISO 8601 with
-  milliseconds) above the text, which is gray for info, orange for a warning, red for an error.
+- **Rows** list the messages oldest first, newest at the bottom: the time (ISO 8601 with
+  milliseconds) above the text, which is gray for info, orange for a warning, red for an error. The
+  time is in UTC, except for a message on a US or Canadian stock's day, week or month: that is on
+  the exchange's clock, TradingView's default (`2026-12-22T09:30:00.000-05:00`, `ui::pine::bar_time`).
   Text is drawn as plain text; multi-line messages keep their lines and long tokens wrap. A
   right-click opens a narrow menu: Source code, Scroll to bar, Copy message, Copy with time, and
   **Clear logs**, which forgets every message kept for the script (the run goes on and what it
@@ -105,7 +108,7 @@ is hidden) on the right. The search field and the range pill are DegenView's lay
   (the pill reads "Drag on the chart" and is outlined; a second click or Esc cancels): the user drags
   over candles and lets go, and only messages written on those bars are listed. A click on one candle
   keeps that bar alone. The pill then reads "Oct 9, 14:03 – 14:45" (the chart's time zone, the day written once
-  when both ends are on it) with a cross that removes it, and the chart shows a band over the bars with
+  when both ends are on it; a US or Canadian stock's day, week or month is its trading date) with a cross that removes it, and the chart shows a band over the bars with
   a "Logs" tag. The range is on `bar_time_ms`, the open time of the bar the call ran on (a
   `request.*` call carries the requested bar's), both ends included, so a realtime message follows its
   bar, not the wall clock. It replaces a start date typed into a calendar, which filtered on `time_ms`

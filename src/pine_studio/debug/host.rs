@@ -35,8 +35,10 @@ impl PineStudio {
         }
         self.debug.picking_bar = self.preview.is_picking_bar();
         let bars = self.preview.bar_key();
-        if self.debug.bars_key != bars {
-            self.debug.set_bars(self.preview.bar_open_times(), bars);
+        let calendar = Some(self.preview.bar_calendar());
+        if self.debug.bars_key != bars || self.debug.bar_calendar != calendar {
+            self.debug
+                .set_bars(self.preview.bar_open_times(), calendar, bars);
         }
         if let Some(picked) = self.preview.take_picked_bar() {
             self.debug
