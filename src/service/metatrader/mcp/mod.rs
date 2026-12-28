@@ -59,7 +59,16 @@ pub trait Call: Send {
 /// The bars of a range and the oldest time there is history from.
 type Range = (Vec<RawBar>, Option<i64>);
 
+/// How long between two looks at a history that is downloading.
+const DOWNLOAD_PAUSE: Duration = Duration::from_millis(if cfg!(test) { 0 } else { 1_000 });
+/// Looks in a row that brought nothing before the download is taken to be over.
+const MOST_STALLS: u32 = 4;
+/// Looks in all, so a long download answers with what it has.
+const MOST_WAITS: u32 = 20;
+
 pub struct Mcp {
+    /// The oldest bar of a history that stopped growing before its first day.
+    settled: HashMap<(String, String), i64>,
     wire: Box<dyn Call>,
     named: HashMap<&'static str, String>,
     listed: Vec<String>,
@@ -171,6 +180,7 @@ impl Mcp {
             wire,
             named: HashMap::new(),
             listed: Vec::new(),
+            settled: HashMap::new(),
         };
         mcp.listed = mcp.wire.names()?;
         Ok(mcp)
@@ -273,20 +283,47 @@ impl Mcp {
         let (period, seconds) = period(length)?;
         let count = count.min(MOST_BARS);
         let now = crate::clock::now_ms() / 1_000;
+        let until = to.min(now);
+        // A market may be shut for this long after its history's first day.
+        let gap = seconds.saturating_mul(3).max(14 * DAY_S);
+        let series = (name.to_owned(), period.clone());
         let mut span = seconds
             .saturating_mul(i64::try_from(count).unwrap_or(i64::MAX))
             .saturating_mul(2)
             .saturating_add(7 * DAY_S);
+        let (mut held, mut stalls, mut waits) = (0, 0, 0);
         loop {
-            let from = to.min(now).saturating_sub(span).max(0);
+            let from = until.saturating_sub(span).max(0);
             let Some((mut bars, first)) = self.range(name, &period, from, to)? else {
                 return Ok(None);
             };
-            if bars.len() >= count || from <= first.unwrap_or(0) {
-                bars.drain(..bars.len().saturating_sub(count));
-                return Ok(Some(bars));
+            if bars.len() < count && from > first.unwrap_or(0) {
+                span = span.saturating_mul(4);
+                continue;
             }
-            span = span.saturating_mul(4);
+            // While the terminal downloads, it answers the bars it has as if they were all.
+            let oldest = bars.first().map_or(until, |bar| bar.time);
+            let short =
+                bars.len() < count && first.is_some_and(|first| oldest > first.saturating_add(gap));
+            if short && self.settled.get(&series) != Some(&oldest) {
+                stalls = if bars.len() > held { 0 } else { stalls + 1 };
+                held = bars.len();
+                if stalls < MOST_STALLS && waits < MOST_WAITS {
+                    waits += 1;
+                    std::thread::sleep(DOWNLOAD_PAUSE);
+                    continue;
+                }
+                if stalls >= MOST_STALLS {
+                    // Nothing more comes: not waited for again.
+                    self.settled.insert(series, oldest);
+                }
+            }
+            // Nothing yet is not the end of the history.
+            if short && bars.is_empty() {
+                return Ok(None);
+            }
+            bars.drain(..bars.len().saturating_sub(count));
+            return Ok(Some(bars));
         }
     }
 }

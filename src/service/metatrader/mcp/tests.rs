@@ -7,9 +7,15 @@ use std::sync::{Arc, Mutex};
 struct Server {
     listed: Vec<&'static str>,
     first: i64,
+    /// The first day the server names, when it is before the first bar it has.
+    named: i64,
     last: i64,
     /// Ranges are answered as not downloaded yet.
     downloading: bool,
+    /// How many more bars each answer holds than the one before, while downloading quietly: the
+    /// newest come first, under `ok`. Zero answers everything.
+    step: usize,
+    held: usize,
     asked: Arc<Mutex<Vec<(String, Value)>>>,
 }
 
@@ -39,7 +45,12 @@ impl Call for Server {
                         })
                         .collect()
                 };
-                json!({"ok": !self.downloading, "data_available_from": written(self.first),
+                let mut bars = bars;
+                if self.step > 0 {
+                    self.held += self.step;
+                    bars.drain(..bars.len().saturating_sub(self.held));
+                }
+                json!({"ok": !self.downloading, "data_available_from": written(if self.named > 0 { self.named } else { self.first }),
                        "history": bars})
                 .to_string()
             }
@@ -186,4 +197,31 @@ fn a_tool_is_found_by_whichever_name_the_build_gives_it() {
     assert_eq!(mcp.online(), Ok(true));
     assert_eq!(mcp.may_trade(), Ok(true));
     assert!(matches!(mcp.symbols(), Err(Fault::Failed(_))));
+}
+
+#[test]
+fn a_history_that_is_still_growing_is_waited_for() {
+    let mut server = history(3_000);
+    server.step = 100;
+    let asked = server.asked.clone();
+    let bars = mcp(server)
+        .newest("EURUSD", Timeframe::HOUR_1, 500)
+        .unwrap();
+    assert_eq!(bars.len(), 500);
+    assert!(asked.lock().unwrap().len() >= 5);
+}
+
+#[test]
+fn a_history_that_stops_short_is_waited_for_once() {
+    let mut server = history(2_000);
+    // The terminal keeps no more than this, whatever the first day it names.
+    server.first += 1_000 * HOUR;
+    server.named = server.first - 1_000 * HOUR;
+    let asked = server.asked.clone();
+    let mut mcp = mcp(server);
+    let newest = |mcp: &mut Mcp| mcp.newest("EURUSD", Timeframe::HOUR_1, 5_000).unwrap();
+    assert_eq!(newest(&mut mcp).len(), 1_000);
+    let waited = asked.lock().unwrap().len();
+    assert_eq!(newest(&mut mcp).len(), 1_000);
+    assert_eq!(asked.lock().unwrap().len(), waited + 1);
 }

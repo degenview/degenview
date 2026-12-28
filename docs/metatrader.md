@@ -36,6 +36,8 @@ Measured on macOS, build 6410, demo account (2026-12-28):
 - History is asked by time range. A `limit` drops the forming bar, so none is sent, and the range is
   widened until it holds enough bars.
 - At most 100,000 bars an answer, and nothing older than "Max bars in chart" (Options ▸ Charts).
+- A history still downloading answers `ok: true` with its newest bars only, about 250 more every
+  1.6 s. It is asked again while it grows, for 20 s at most.
 - History the terminal has not downloaded answers `ok: false` after about 11 s and fills in over
   later requests.
 - The symbol catalog stops at 4,096; Market Watch is read too. A symbol past the cap shows once the
