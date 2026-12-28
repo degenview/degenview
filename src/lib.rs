@@ -80,6 +80,7 @@ pub fn run_gui_with(
     );
     // Before the first chart loads: whether MetaTrader is read, and its broker's symbols and clock.
     service::metatrader::bridge().configure(degenview_market_core::lock::lock(&store).metatrader());
+    service::dxfeed::link().configure(degenview_market_core::lock::lock(&store).dxfeed());
     // A database copied from another Mac becomes this Mac's own before anything reads its ids.
     host::sync::adopt_this_mac(&store);
     // A finished update leaves the previous app in a hidden folder until the new one has started.

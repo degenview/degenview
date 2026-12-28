@@ -10,17 +10,17 @@ use crate::outputs::drawings;
 const SIGNATURES: &[(&str, &str, &str)] = &[
     (
         "indicator",
-        "title, shorttitle, overlay, format, precision, max_bars_back",
+        "title, shorttitle, overlay, format, precision, scale, max_bars_back, timeframe, timeframe_gaps, explicit_plot_zorder, max_lines_count, max_labels_count, max_boxes_count, calc_bars_count, max_polylines_count, dynamic_requests, behind_chart",
         "",
     ),
     (
         "strategy",
-        "title, shorttitle, overlay, initial_capital, default_qty_type, default_qty_value, commission_type, commission_value, pyramiding",
+        "title, shorttitle, overlay, format, precision, scale, pyramiding, calc_on_order_fills, calc_on_every_tick, max_bars_back, backtest_fill_limits_assumption, default_qty_type, default_qty_value, initial_capital, currency, slippage, commission_type, commission_value, process_orders_on_close, close_entries_rule, margin_long, margin_short, explicit_plot_zorder, max_lines_count, max_labels_count, max_boxes_count, calc_bars_count, risk_free_rate, use_bar_magnifier, fill_orders_on_standard_ohlc, max_polylines_count, dynamic_requests, behind_chart, calc_on_every_history_tick",
         "",
     ),
     (
         "plot",
-        "series, title, color, linewidth, style, trackprice, histbase, offset, join, editable, show_last, display",
+        "series, title, color, linewidth, style, trackprice, histbase, offset, join, editable, show_last, display, format, precision, force_overlay, linestyle",
         "plot",
     ),
     (
@@ -30,12 +30,12 @@ const SIGNATURES: &[(&str, &str, &str)] = &[
     ),
     (
         "plotshape",
-        "series, title, style, location, color, offset, text, textcolor, size, display",
+        "series, title, style, location, color, offset, text, textcolor, editable, size, show_last, display, format, precision, force_overlay",
         "",
     ),
     (
         "plotchar",
-        "series, title, char, location, color, offset, text, textcolor, size, display",
+        "series, title, char, location, color, offset, text, textcolor, editable, size, show_last, display, format, precision, force_overlay",
         "",
     ),
     (
@@ -50,17 +50,17 @@ const SIGNATURES: &[(&str, &str, &str)] = &[
     ),
     (
         "plotcandle",
-        "open, high, low, close, title, color, wickcolor, bordercolor, display",
+        "open, high, low, close, title, color, wickcolor, editable, show_last, bordercolor, display, format, precision, force_overlay",
         "",
     ),
     (
         "plotbar",
-        "open, high, low, close, title, color, editable, show_last, display",
+        "open, high, low, close, title, color, editable, show_last, display, format, precision, force_overlay",
         "",
     ),
     (
         "bgcolor",
-        "color, offset, editable, show_last, title, display",
+        "color, offset, editable, show_last, title, display, force_overlay",
         "",
     ),
     (
@@ -149,8 +149,8 @@ const SIGNATURES: &[(&str, &str, &str)] = &[
     ("ta.wma", "source, length", "series float"),
     ("ta.hma", "source, length", "series float"),
     ("ta.rsi", "source, length", "series float"),
-    ("ta.stdev", "source, length", "series float"),
-    ("ta.variance", "source, length", "series float"),
+    ("ta.stdev", "source, length, biased", "series float"),
+    ("ta.variance", "source, length, biased", "series float"),
     ("ta.median", "source, length", "series float"),
     ("ta.highest", "source, length", "series float"),
     ("ta.lowest", "source, length", "series float"),
@@ -215,8 +215,8 @@ const SIGNATURES: &[(&str, &str, &str)] = &[
     ("str.format_time", "time, format, timezone", "series string"),
     ("str.contains", "source, str", "series bool"),
     ("str.length", "string", "series int"),
-    ("str.upper", "string", "series string"),
-    ("str.lower", "string", "series string"),
+    ("str.upper", "source", "series string"),
+    ("str.lower", "source", "series string"),
     (
         "str.substring",
         "source, begin_pos, end_pos",
@@ -293,25 +293,315 @@ const SIGNATURES: &[(&str, &str, &str)] = &[
     ("timeframe.from_seconds", "seconds", "series string"),
     (
         "request.security",
-        "symbol, timeframe, expression, gaps, lookahead, ignore_invalid_symbol, currency",
+        "symbol, timeframe, expression, gaps, lookahead, ignore_invalid_symbol, currency, calc_bars_count",
         "series",
     ),
     (
         "strategy.entry",
-        "id, direction, qty, limit, stop, oca_name, oca_type, comment, alert_message",
+        "id, direction, qty, limit, stop, oca_name, oca_type, comment, alert_message, disable_alert",
         "",
     ),
     (
         "strategy.close",
-        "id, comment, qty, qty_percent, alert_message, immediately",
+        "id, comment, qty, qty_percent, alert_message, immediately, disable_alert",
         "",
     ),
     (
         "strategy.exit",
-        "id, from_entry, qty, qty_percent, profit, limit, loss, stop, trail_price, trail_points, trail_offset, oca_name, comment, comment_profit, comment_loss, comment_trailing, alert_message, alert_profit, alert_loss, alert_trailing",
+        "id, from_entry, qty, qty_percent, profit, limit, loss, stop, trail_price, trail_points, trail_offset, oca_name, comment, comment_profit, comment_loss, comment_trailing, alert_message, alert_profit, alert_loss, alert_trailing, disable_alert",
         "",
     ),
     ("runtime.error", "message", ""),
+    ("bool", "x", "const bool"),
+    ("dayofmonth", "time, timezone", "series int"),
+    ("dayofweek", "time, timezone", "series int"),
+    ("float", "x", "const float"),
+    ("hour", "time, timezone", "series int"),
+    (
+        "input",
+        "defval, title, tooltip, inline, group, display, active",
+        "input color",
+    ),
+    ("int", "x", "const int"),
+    ("library", "title, overlay, dynamic_requests", ""),
+    ("minute", "time, timezone", "series int"),
+    ("month", "time, timezone", "series int"),
+    ("second", "time, timezone", "series int"),
+    ("string", "x", "const string"),
+    (
+        "timestamp",
+        "year, month, day, hour, minute, second",
+        "const int",
+    ),
+    ("weekofyear", "time, timezone", "series int"),
+    ("year", "time, timezone", "series int"),
+    ("color", "x", "const color"),
+    ("box", "x", "series box"),
+    ("label", "x", "series label"),
+    ("line", "x", "series line"),
+    ("table", "x", "series table"),
+    ("math.acos", "angle", "const float"),
+    ("math.asin", "angle", "const float"),
+    ("math.atan", "angle", "const float"),
+    ("math.cos", "angle", "const float"),
+    ("math.log10", "number", "const float"),
+    ("math.random", "min, max, seed", "series float"),
+    ("math.round_to_mintick", "number", "simple float"),
+    ("math.sign", "number", "const float"),
+    ("math.sin", "angle", "const float"),
+    ("math.tan", "angle", "const float"),
+    ("math.todegrees", "radians", "series float"),
+    ("math.toradians", "degrees", "series float"),
+    (
+        "request.security_lower_tf",
+        "symbol, timeframe, expression, ignore_invalid_symbol, currency, ignore_invalid_timeframe, calc_bars_count",
+        "array<type>",
+    ),
+    ("str.endswith", "source, str", "const bool"),
+    ("str.match", "source, regex", "simple string"),
+    ("str.repeat", "source, repeat, separator", "const string"),
+    ("str.startswith", "source, str", "const bool"),
+    ("str.trim", "source", "const string"),
+    ("strategy.cancel", "id", ""),
+    (
+        "strategy.close_all",
+        "comment, alert_message, immediately, disable_alert",
+        "",
+    ),
+    ("strategy.default_entry_qty", "fill_price", "series float"),
+    (
+        "strategy.order",
+        "id, direction, qty, limit, stop, oca_name, oca_type, comment, alert_message, disable_alert",
+        "",
+    ),
+    ("strategy.risk.allow_entry_in", "value", ""),
+    (
+        "strategy.risk.max_cons_loss_days",
+        "count, alert_message",
+        "",
+    ),
+    (
+        "strategy.risk.max_drawdown",
+        "value, type, alert_message",
+        "",
+    ),
+    (
+        "strategy.risk.max_intraday_filled_orders",
+        "count, alert_message",
+        "",
+    ),
+    (
+        "strategy.risk.max_intraday_loss",
+        "value, type, alert_message",
+        "",
+    ),
+    ("strategy.risk.max_position_size", "contracts", ""),
+    ("syminfo.prefix", "symbol", "simple string"),
+    ("syminfo.ticker", "symbol", "simple string"),
+    ("ta.cmo", "series, length", "series float"),
+    ("ta.dev", "source, length", "series float"),
+    ("ta.highestbars", "source, length", "series int"),
+    ("ta.lowestbars", "source, length", "series int"),
+    ("ta.max", "source", "series float"),
+    ("ta.min", "source", "series float"),
+    ("ta.percentrank", "source, length", "series float"),
+    ("ta.range", "source, length", "series int"),
+    ("ta.swma", "source", "series float"),
+    ("ticker.heikinashi", "symbol", "simple string"),
+    ("ticker.kagi", "symbol, reversal", "simple string"),
+    (
+        "ticker.linebreak",
+        "symbol, number_of_lines",
+        "simple string",
+    ),
+    (
+        "ticker.pointfigure",
+        "symbol, source, style, param, reversal",
+        "simple string",
+    ),
+    (
+        "ticker.renko",
+        "symbol, style, param, request_wicks, source",
+        "simple string",
+    ),
+    (
+        "time",
+        "timeframe, session, bars_back, timeframe_bars_back",
+        "series int",
+    ),
+    (
+        "time_close",
+        "timeframe, session, bars_back, timeframe_bars_back",
+        "series int",
+    ),
+    (
+        "strategy.closedtrades.commission",
+        "trade_num",
+        "series float",
+    ),
+    (
+        "strategy.closedtrades.entry_bar_index",
+        "trade_num",
+        "series int",
+    ),
+    (
+        "strategy.closedtrades.entry_comment",
+        "trade_num",
+        "series string",
+    ),
+    (
+        "strategy.closedtrades.entry_id",
+        "trade_num",
+        "series string",
+    ),
+    (
+        "strategy.closedtrades.entry_price",
+        "trade_num",
+        "series float",
+    ),
+    (
+        "strategy.closedtrades.entry_time",
+        "trade_num",
+        "series int",
+    ),
+    (
+        "strategy.closedtrades.exit_bar_index",
+        "trade_num",
+        "series int",
+    ),
+    (
+        "strategy.closedtrades.exit_comment",
+        "trade_num",
+        "series string",
+    ),
+    (
+        "strategy.closedtrades.exit_id",
+        "trade_num",
+        "series string",
+    ),
+    (
+        "strategy.closedtrades.exit_price",
+        "trade_num",
+        "series float",
+    ),
+    ("strategy.closedtrades.exit_time", "trade_num", "series int"),
+    (
+        "strategy.closedtrades.max_drawdown",
+        "trade_num",
+        "series float",
+    ),
+    (
+        "strategy.closedtrades.max_drawdown_percent",
+        "trade_num",
+        "series float",
+    ),
+    (
+        "strategy.closedtrades.max_runup",
+        "trade_num",
+        "series float",
+    ),
+    (
+        "strategy.closedtrades.max_runup_percent",
+        "trade_num",
+        "series float",
+    ),
+    ("strategy.closedtrades.profit", "trade_num", "series float"),
+    (
+        "strategy.closedtrades.profit_percent",
+        "trade_num",
+        "series float",
+    ),
+    ("strategy.closedtrades.size", "trade_num", "series float"),
+    (
+        "strategy.opentrades.commission",
+        "trade_num",
+        "series float",
+    ),
+    (
+        "strategy.opentrades.entry_bar_index",
+        "trade_num",
+        "series int",
+    ),
+    (
+        "strategy.opentrades.entry_comment",
+        "trade_num",
+        "series string",
+    ),
+    ("strategy.opentrades.entry_id", "trade_num", "series string"),
+    (
+        "strategy.opentrades.entry_price",
+        "trade_num",
+        "series float",
+    ),
+    ("strategy.opentrades.entry_time", "trade_num", "series int"),
+    (
+        "strategy.opentrades.max_drawdown",
+        "trade_num",
+        "series float",
+    ),
+    (
+        "strategy.opentrades.max_drawdown_percent",
+        "trade_num",
+        "series float",
+    ),
+    ("strategy.opentrades.max_runup", "trade_num", "series float"),
+    (
+        "strategy.opentrades.max_runup_percent",
+        "trade_num",
+        "series float",
+    ),
+    ("strategy.opentrades.profit", "trade_num", "series float"),
+    (
+        "strategy.opentrades.profit_percent",
+        "trade_num",
+        "series float",
+    ),
+    ("strategy.opentrades.size", "trade_num", "series float"),
+    ("array.from", "arg0, arg1, …", "array<type>"),
+    ("array.new", "size, initial_value", "array<type>"),
+];
+
+/// Rows like those of [`SIGNATURES`] for functions the editor does not offer: the engine takes the
+/// call but has nothing to answer it with.
+const UNOFFERED: &[(&str, &str, &str)] = &[
+    ("linefill", "x", "series linefill"),
+    (
+        "request.dividends",
+        "ticker, field, gaps, lookahead, ignore_invalid_symbol, currency",
+        "series float",
+    ),
+    (
+        "request.earnings",
+        "ticker, field, gaps, lookahead, ignore_invalid_symbol, currency",
+        "series float",
+    ),
+    (
+        "request.economic",
+        "country_code, field, gaps, ignore_invalid_symbol",
+        "series float",
+    ),
+    (
+        "request.financial",
+        "symbol, financial_id, period, gaps, ignore_invalid_symbol, currency",
+        "series float",
+    ),
+    (
+        "request.quandl",
+        "ticker, gaps, index, ignore_invalid_symbol",
+        "series float",
+    ),
+    (
+        "request.seed",
+        "source, symbol, expression, ignore_invalid_symbol, calc_bars_count",
+        "series <type>",
+    ),
+    (
+        "request.splits",
+        "ticker, field, gaps, lookahead, ignore_invalid_symbol",
+        "series float",
+    ),
+    ("strategy.convert_to_account", "value", "series float"),
+    ("strategy.convert_to_symbol", "value", "series float"),
 ];
 
 /// The names in the table, for the editor's check that each one is offered.
@@ -322,7 +612,11 @@ pub fn tabled_names() -> impl Iterator<Item = &'static str> {
 
 /// The parameter names of `name` in Pine's order, or None for a function without a list.
 pub fn parameters(name: &str) -> Option<Vec<&'static str>> {
-    if let Some((_, parameters, _)) = SIGNATURES.iter().find(|(n, _, _)| *n == name) {
+    if let Some((_, parameters, _)) = SIGNATURES
+        .iter()
+        .chain(UNOFFERED)
+        .find(|(n, _, _)| *n == name)
+    {
         return Some(parameters.split(", ").collect());
     }
     if let Some(parameters) = call::parameters(name) {
@@ -338,6 +632,40 @@ pub fn parameters(name: &str) -> Option<Vec<&'static str>> {
         drawings::parameters(name)
     };
     (!collection.is_empty()).then(|| collection.to_vec())
+}
+
+/// The names a function takes beyond the list above: those of its other forms (`label.new()` also
+/// takes a `chart.point`, `timestamp()` a date string) and those TradingView's compiler accepts
+/// though its reference does not list them.
+const OTHER_FORMS: &[(&str, &str)] = &[
+    ("box.new", "top_left, bottom_right"),
+    (
+        "fill",
+        "hline1, hline2, top_value, bottom_value, top_color, bottom_color",
+    ),
+    ("indicator", "symbol"),
+    ("input.float", "options"),
+    ("input.int", "options"),
+    ("label.new", "point"),
+    ("line.new", "first_point, second_point"),
+    ("log.error", "message"),
+    ("log.info", "message"),
+    ("log.warning", "message"),
+    ("strategy", "alert_message"),
+    ("ticker.kagi", "param, style"),
+    ("time", "timezone"),
+    ("time_close", "timezone"),
+    ("timestamp", "dateString, timezone"),
+];
+
+/// Every name an argument of `name` may be given, over all of its forms, or None for a function
+/// without a list. Held against TradingView's reference by `lists_match_tradingview`.
+pub fn accepted(name: &str) -> Option<Vec<&'static str>> {
+    let mut names = parameters(name)?;
+    if let Some((_, others)) = OTHER_FORMS.iter().find(|(n, _)| *n == name) {
+        names.extend(others.split(", "));
+    }
+    Some(names)
 }
 
 /// What `name` returns, as the editor writes it; empty for a function that returns nothing or has
@@ -387,4 +715,47 @@ pub fn signature_of(name: &str) -> Option<(Vec<String>, &'static str)> {
         parameters.iter().map(|p| (*p).to_owned()).collect(),
         returns(name),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use super::accepted;
+
+    /// Each function's parameter lists as TradingView's v6 reference gives them (`a|b` for two
+    /// forms), checked against its compiler, which also takes `indicator(symbol)` and
+    /// `strategy(alert_message)`.
+    const TRADINGVIEW: &str = include_str!("tradingview_parameters.txt");
+
+    /// A variadic tail (`…`, `...`, `arg0`) names no parameter of its own.
+    fn named<'a>(parameters: impl Iterator<Item = &'a str>) -> BTreeSet<&'a str> {
+        parameters
+            .filter(|p| !p.is_empty() && !matches!(*p, "…" | "...") && !p.starts_with("arg"))
+            .filter(|p| !p.starts_with("number0") && !p.starts_with("number1"))
+            .collect()
+    }
+
+    #[test]
+    fn lists_match_tradingview() {
+        let mut wrong = Vec::new();
+        for line in TRADINGVIEW.lines() {
+            let (name, forms) = line.split_once(':').unwrap();
+            let name = name.split('<').next().unwrap();
+            // Pine Screener only; the engine has none of them.
+            if name.starts_with("tile.") {
+                continue;
+            }
+            let theirs = named(forms.split(['|', ',']));
+            let ours = named(accepted(name).unwrap_or_default().into_iter());
+            if theirs != ours {
+                let missing: Vec<_> = theirs.difference(&ours).collect();
+                let extra: Vec<_> = ours.difference(&theirs).collect();
+                wrong.push(format!(
+                    "{name} missing={missing:?} extra={extra:?} :: {forms}"
+                ));
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
 }

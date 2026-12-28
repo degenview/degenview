@@ -1,8 +1,10 @@
 use super::*;
 use crate::outputs::{FontFamily, LabelStyle, MISSING_INDEX, Size, TablePosition};
 use crate::runtime::containers::Object;
+use crate::runtime::types::RuntimeContext;
 use crate::runtime::value::RefKind;
 use RuntimeValue::{Float, Int, Na, String as Str};
+use degenview_market_core::Kline;
 
 fn bar(open_time: i64, close: f64) -> Kline {
     Kline {
@@ -32,7 +34,7 @@ fn run(state: &mut RuntimeState, name: &str, args: &[Arg]) -> Result<RuntimeValu
         name,
         args,
         state,
-        &bar(0, 0.0),
+        &RuntimeContext::new(bar(0, 0.0), Default::default()),
         &DrawingLimits::default(),
         SourceRange::ZERO,
     )

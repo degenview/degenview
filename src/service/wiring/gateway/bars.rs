@@ -9,7 +9,9 @@ use super::{TwsGateway, wire_error};
 use degenview_market::ports::gateway::{Bar, BarsRequest, Error, Stamp};
 use degenview_market_core::Timeframe;
 use degenview_market_core::lock::lock;
-use ibapi::contracts::Contract;
+use degenview_market_core::market::option;
+use degenview_market_core::market::session;
+use ibapi::contracts::{Contract, SecurityType};
 use ibapi::market_data::TradingHours;
 use ibapi::market_data::historical::{
     BarSize, BarTimestamp, HistoricalDataFrame, ToDuration, WhatToShow,
@@ -23,14 +25,47 @@ use time::OffsetDateTime;
 
 /// Seconds of a regular US session: 09:30 to 16:00.
 const SESSION_SECONDS: u64 = 23_400;
+/// The longest the program lets a request be said in days.
+const MOST_DAYS: u64 = 365;
 /// Days since 1970 of the Julian day number 0 offset.
 const JULIAN_DAY_OF_EPOCH: i64 = 2_440_588;
+/// Everything of an OCC symbol after its root: `261218C00200000`.
+const OCC_TAIL: usize = 15;
+/// How many times further back an option is asked: a thin contract has bars missing, and a page
+/// short of its count is taken for the start of the history.
+const OPTION_REACH: usize = 3;
 /// How long the first answer of a request may take.
 const FIRST_ANSWER_WITHIN: Duration = Duration::from_secs(40);
 /// How long a kept request stays when no chart asks for it.
 const KEPT_IDLE: Duration = Duration::from_secs(150);
+/// How long a kept request may say nothing while the market is open before it is asked again. The
+/// program updates one every five seconds, traded or not; without real-time permission it sends
+/// the first bars and then nothing, not even an error.
+const QUIET: Duration = Duration::from_secs(60);
 /// The most requests kept at once: the program limits what a connection streams.
 const KEPT: usize = 6;
+
+/// When a kept request that says nothing is given up on.
+#[derive(Clone, Copy)]
+pub(super) struct Patience {
+    pub(super) quiet: Duration,
+    pub(super) now_ms: fn() -> i64,
+}
+
+impl Default for Patience {
+    fn default() -> Self {
+        Self {
+            quiet: QUIET,
+            now_ms: super::lookup::now_ms,
+        }
+    }
+}
+
+impl Patience {
+    fn lost(self, heard: Instant) -> bool {
+        heard.elapsed() >= self.quiet && session::is_trading((self.now_ms)())
+    }
+}
 
 pub(super) type LiveKey = (String, Timeframe);
 
@@ -40,6 +75,8 @@ pub(super) struct Live {
     /// How many bars the first answer held at most: a chart asking for more asks again.
     held: AtomicUsize,
     touched: std::sync::Mutex<Instant>,
+    /// When the program last sent a bar.
+    heard: std::sync::Mutex<Instant>,
     stopped: AtomicBool,
 }
 
@@ -60,6 +97,7 @@ impl Live {
 
     fn put(&self, bar: Bar) {
         lock(&self.bars).insert(key(bar.stamp), bar);
+        *lock(&self.heard) = Instant::now();
     }
 }
 
@@ -79,7 +117,19 @@ pub(super) fn bars(gateway: &TwsGateway, request: &BarsRequest<'_>) -> Result<Ve
     }
 }
 
-fn contract(ticker: &str) -> Contract {
+/// What `ticker` names to the program: an option contract by its OCC symbol, which is the
+/// program's local symbol with the root padded to six, else a share.
+pub(super) fn contract(ticker: &str) -> Contract {
+    if option::parse(ticker).is_some() {
+        let (root, tail) = ticker.split_at(ticker.len() - OCC_TAIL);
+        return Contract {
+            security_type: Some(SecurityType::Option),
+            local_symbol: format!("{root:<6}{tail}"),
+            exchange: "SMART".into(),
+            currency: "USD".into(),
+            ..Contract::default()
+        };
+    }
     Contract::stock(ticker)
         .on_exchange("SMART")
         .in_currency("USD")
@@ -119,7 +169,16 @@ fn duration(length: Timeframe, count: usize) -> ibapi::market_data::historical::
     }
     let seconds = count as u64 * (length.nominal_ms() as u64 / 1000);
     let days = seconds.div_ceil(SESSION_SECONDS) + 2;
-    (days as i32).days()
+    (days.min(MOST_DAYS) as i32).days()
+}
+
+/// How many bars' worth of time to ask for, for `count` bars of `ticker`.
+fn reach(ticker: &str, count: usize) -> usize {
+    if option::parse(ticker).is_some() {
+        count.saturating_mul(OPTION_REACH)
+    } else {
+        count
+    }
 }
 
 fn newest(
@@ -129,22 +188,43 @@ fn newest(
     contract: &Contract,
 ) -> Result<Vec<Bar>, Error> {
     let live_key = (request.ticker.to_owned(), request.length);
-    if let Some(live) = lock(&gateway.live).get(&live_key).cloned()
-        && live.usable_for(request.count)
-    {
-        live.touch();
+    let held = lock(&gateway.live)
+        .get(&live_key)
+        .cloned()
+        .filter(|live| live.usable_for(request.count));
+    let Some(live) = held else {
+        return ask(gateway, request, size, contract, live_key);
+    };
+    live.touch();
+    if !gateway.patience.lost(*lock(&live.heard)) {
         return Ok(live.newest(request.count));
     }
-    // A request that cannot serve this ask is replaced; it ends with its thread.
-    if let Some(old) = lock(&gateway.live).remove(&live_key) {
-        old.stopped.store(true, Ordering::Relaxed);
+    match ask(gateway, request, size, contract, live_key) {
+        // A program that will not answer just now leaves the chart the bars it has, and is asked
+        // again after as long a silence.
+        Err(Error::Refused { .. } | Error::TimedOut) => {
+            *lock(&live.heard) = Instant::now();
+            Ok(live.newest(request.count))
+        }
+        answer => answer,
     }
+}
+
+/// Sends a new kept request and answers with its first bars. The request it replaces, if any,
+/// stays until this one has answered.
+fn ask(
+    gateway: &TwsGateway,
+    request: &BarsRequest<'_>,
+    size: BarSize,
+    contract: &Contract,
+    live_key: LiveKey,
+) -> Result<Vec<Bar>, Error> {
     gateway.wait_for_history_turn();
     let wanted = request.count.max(1);
     let subscription = gateway.call(|client| {
         client
             .historical_data(contract, size)
-            .duration(duration(request.length, wanted))
+            .duration(duration(request.length, reach(request.ticker, wanted)))
             .what_to_show(WhatToShow::Trades)
             .trading_hours(TradingHours::Regular)
             .subscribe_with_updates()
@@ -172,6 +252,7 @@ fn newest(
         bars: std::sync::Mutex::new(BTreeMap::new()),
         held: AtomicUsize::new(wanted),
         touched: std::sync::Mutex::new(Instant::now()),
+        heard: std::sync::Mutex::new(Instant::now()),
         stopped: AtomicBool::new(false),
     });
     for bar in first.iter().filter_map(bar) {
@@ -191,6 +272,9 @@ fn keep(
 ) {
     {
         let mut kept = lock(&gateway.live);
+        if let Some(old) = kept.remove(&live_key) {
+            old.stopped.store(true, Ordering::Relaxed);
+        }
         while kept.len() >= KEPT {
             let Some(oldest) = kept
                 .iter()
@@ -243,7 +327,10 @@ fn older(
     let data = gateway.call(|client| {
         client
             .historical_data(contract, size)
-            .duration(duration(request.length, request.count.max(1)))
+            .duration(duration(
+                request.length,
+                reach(request.ticker, request.count.max(1)),
+            ))
             .ending(end)
             .what_to_show(WhatToShow::Trades)
             .trading_hours(TradingHours::Regular)
@@ -268,4 +355,15 @@ fn bar(bar: &ibapi::market_data::historical::Bar) -> Option<Bar> {
         close: bar.close,
         volume: bar.volume,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn minute_bars_are_never_asked_more_than_a_year_of_days() {
+        // A full page of an option's half hours reaches past a year of sessions.
+        assert_eq!(duration(Timeframe::MINUTE_30, 6_000).to_string(), "365 D");
+    }
 }

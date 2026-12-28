@@ -1,5 +1,5 @@
 //! The vertical tool strip down the left edge of a chart window (Swift `ToolSidebar`): the
-//! drawing tools at the top; Paper Trading at the bottom.
+//! drawing tools at the top; the trading panel at the bottom.
 
 use super::cursor_menu::{self, CursorMenuAction};
 use crate::i18n::tr;
@@ -562,7 +562,7 @@ pub fn show(ui: &mut Ui, input: &ToolSidebarInput) -> Vec<ToolSidebarAction> {
         y += BUTTON + SPACING;
     }
 
-    // Paper Trading, at the strip's foot.
+    // The trading panel, at the strip's foot.
     let y = strip.bottom() - 10.0 - BUTTON;
     let paper = Rect::from_min_size(pos2(x, y), Vec2::splat(BUTTON));
     if tile_button(
@@ -571,14 +571,14 @@ pub fn show(ui: &mut Ui, input: &ToolSidebarInput) -> Vec<ToolSidebarAction> {
         &Tile {
             icon: Icon::ArrowLeftRight,
             label: if input.paper_open {
-                tr!("Hide Paper Trading panel")
+                tr!("Hide trading panel")
             } else {
-                tr!("Show Paper Trading panel")
+                tr!("Show trading panel")
             },
             tooltip: if input.paper_open {
-                tr!("Hide Paper Trading")
+                tr!("Hide trading panel")
             } else {
-                tr!("Paper Trading")
+                tr!("Trading panel")
             },
             active: if input.paper_open {
                 Active::Tinted
@@ -1530,7 +1530,7 @@ mod tests {
 
     #[test]
     fn a_menu_of_the_strip_leaves_the_labels_of_tiles_away_from_it() {
-        // The cursor menu hangs from the top; Paper Trading is at the foot of the strip.
+        // The cursor menu hangs from the top; the trading panel is at the foot of the strip.
         let ctx = egui::Context::default();
         let open = |ctx: &egui::Context| {
             if !egui::Popup::is_any_open(ctx) {
@@ -1538,7 +1538,7 @@ mod tests {
             }
         };
         let paper = pos2(WIDTH / 2.0, 900.0 - 10.0 - BUTTON / 2.0);
-        assert!(label_after_resting_on(&ctx, paper, "Paper Trading", open));
+        assert!(label_after_resting_on(&ctx, paper, "Trading panel", open));
         assert!(egui::Popup::is_id_open(
             &ctx,
             tile_id(CURSOR_KEY).with("popup")

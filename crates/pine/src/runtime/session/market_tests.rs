@@ -97,6 +97,45 @@ fn a_futures_smallest_step_is_the_exchanges() {
     }
 }
 
+/// MetaTrader's bars are cut on the broker's server clock, which no zone database names.
+#[test]
+fn a_brokers_clock_is_a_zone_scripts_can_hand_back() {
+    use degenview_market_core::market::bucket::{Grid, ZoneRules};
+    use degenview_market_core::market::metatrader;
+
+    // Two hours ahead of UTC, three from the tenth hour of the bars on.
+    static CLOCK: ZoneRules = ZoneRules {
+        name: "MetaTrader/test",
+        first_offset_ms: 2 * HOUR,
+        changes: &[(10 * HOUR, 3 * HOUR)],
+        week_starts_sunday: true,
+    };
+    metatrader::publish_clock(&CLOCK);
+    let symbol = SymbolInfo {
+        grid: Grid::Zoned(&CLOCK),
+        kind: "forex".to_owned(),
+        ..SymbolInfo::default()
+    };
+    for call in [
+        "str.tonumber(str.format_time(time, \"HH\", syminfo.timezone))",
+        "hour(time, syminfo.timezone)",
+    ] {
+        let script = format!("//@version=6\nindicator(\"I\")\nplot({call})\n");
+        let values = plotted(&script, symbol.clone());
+        assert_eq!(values[0], Some(2.0), "{call}");
+        assert_eq!(values[10], Some(13.0), "{call}");
+    }
+    // A session in that zone: its 13:00 is the bar of 10:00 UTC.
+    let script = "//@version=6\nindicator(\"I\")\n\
+                  plot(na(time(\"60\", \"1300-1400\", syminfo.timezone)) ? 0 : 1)\n";
+    let values = plotted(script, symbol.clone());
+    assert_eq!((values[10], values[11]), (Some(1.0), Some(0.0)));
+    // Read the other way: 14:00 on the broker's clock is 11:00 UTC.
+    let script = "//@version=6\nindicator(\"I\")\n\
+                  plot(timestamp(syminfo.timezone, 1970, 1, 1, 14, 0))\n";
+    assert_eq!(plotted(script, symbol)[0], Some((11 * HOUR) as f64));
+}
+
 #[test]
 fn a_look_ahead_at_figures_published_later_is_ignored_and_said_once() {
     let day = |lookahead: &str| {

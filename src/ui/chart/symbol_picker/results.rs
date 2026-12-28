@@ -275,7 +275,10 @@ impl SymbolPicker {
             Some(Ok(chain)) if chain.expiries.is_empty() => widgets::no_results(
                 ui,
                 &tr!("No options for {symbol}", symbol = underlying),
-                tr!("Yahoo Finance lists no options on it."),
+                &tr!(
+                    "{venue} lists no options on it.",
+                    venue = self.options.source().map_or("", DataSource::display_name)
+                ),
             ),
             Some(Ok(_)) if self.query.trim().is_empty() => widgets::no_results(
                 ui,

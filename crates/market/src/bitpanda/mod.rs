@@ -1,5 +1,5 @@
 //! Bitpanda Fusion, Bitpanda's trading venue: crypto against euros and other quotes. Every
-//! endpoint needs a Fusion API key (Settings ▸ Bitpanda), sent as `x-api-key`; a key for the
+//! endpoint needs a Fusion API key (Settings ▸ Market Data ▸ Bitpanda), sent as `x-api-key`; a key for the
 //! Bitpanda Public API is refused. There is no socket, so charts and watchlists poll.
 //!
 //! Built from the published specification (`docs.fusion.bitpanda.com`, read 2026-12-20) and
@@ -56,7 +56,7 @@ impl Bitpanda {
         }
     }
 
-    /// Settings ▸ Bitpanda ▸ Test Connection: one market of the list, asked for with the saved key.
+    /// Settings ▸ Market Data ▸ Bitpanda ▸ Test Connection: one market of the list, asked for with the saved key.
     pub fn test_connection(&self) -> Result<(), ProviderError> {
         self.api
             .get(

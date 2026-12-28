@@ -268,7 +268,12 @@ without a command, so a cancelled drawing is never an undo entry. A press and re
 pixels of each other makes no shape. Only the primary button draws and pans.
 
 A draft holds the pointer only while a press is held on the plot (`Gesture::holds_press`, which is
-what `claims_drag` asks). Between two clicks the price axis, the time axis and the script panes are
+what `claims_drag` asks). What is drawn over the plot (the indicator legend's rows, the event markers, the
+price axis's plus button) takes the pointer by a press made on it (`PressClaim`), never because a drag
+crosses it, and gives way while a drawing or a measurement waits for its next point; so do the alert
+lines, the paper and live order lines and the card of compared markets, which only paint then. A card
+whose layer is skipped for a frame drops its gesture, so anything new over the plot must follow this.
+Between two clicks the price axis, the time axis and the script panes are
 dragged as ever and the draft stays. A drag begun off the plot is the chart's even when it ends on
 the plot: it places no point. Measured on TradingView (web, signed in, 2026-12-05): with a trend
 line half placed, both axes scale and the line stays half placed. **Different here:** there a drag
@@ -564,6 +569,12 @@ Details, Statistics; Text, Font, Alignment), and the right-hand inputs share one
 a 130 px outer width. A heading restores the card spacing it tightens for its subtitle
 (`Page::section`), a card without a hint is not given an empty one (`toggle_row`), and the page
 keeps the height of the tallest tab seen so switching tabs does not resize the dialog.
+
+A press outside the dialog closes it and keeps the edits, as OK does; Cancel and Escape discard
+them. As on TradingView (measured 2026-12-27, signed in, on Trendline: plain, Extend and Template
+menus, colour picker, template name prompt), one press outside closes an open menu, picker,
+calendar or template question together with the dialog. A press on one of those is a press on the
+dialog. The calendar and the replace question were not measured there; they follow the same rule.
 
 ## Arrow statistics
 

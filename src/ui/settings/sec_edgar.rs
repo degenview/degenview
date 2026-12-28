@@ -1,4 +1,4 @@
-//! Settings ▸ SEC EDGAR: the contact address the SEC requires of automated requests. It is the
+//! Settings ▸ Market Data ▸ SEC EDGAR: the contact address the SEC requires of automated requests. It is the
 //! user's own, saved as typed, and sent to sec.gov only. Without one nothing is asked of the SEC.
 
 use crate::i18n::tr;
@@ -46,14 +46,16 @@ impl SecEdgarState {
     }
 }
 
-pub fn body(ui: &mut egui::Ui, state: &mut SecEdgarState, saved: &str) -> Option<String> {
-    let (text, tone) = if saved.is_empty() {
+/// Whether an address is saved.
+pub fn badge(saved: &str) -> (&'static str, Tone) {
+    if saved.is_empty() {
         (tr!("Not configured"), Tone::Neutral)
     } else {
         (tr!("Address saved"), Tone::Good)
-    };
-    kit::status_badge(ui, text, tone);
-    ui.add_space(18.0);
+    }
+}
+
+pub fn body(ui: &mut egui::Ui, state: &mut SecEdgarState, saved: &str) -> Option<String> {
     let contact = contact_section(ui, state, saved);
     about_line(ui);
     contact
@@ -165,7 +167,7 @@ mod gallery {
                     let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
                     page_shell(
                         &mut page,
-                        SettingsSection::SecEdgar,
+                        SettingsSection::MarketData,
                         "Load earnings dates and company filings from the SEC.",
                         |ui| {
                             assert_eq!(body(ui, &mut state, "name@example.com"), None);

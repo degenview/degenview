@@ -141,7 +141,9 @@ impl StyleOverrides {
             .collect()
     }
 
-    /// `output` with the user's style choices applied. A hidden plot, hline, marker or candle stays
+    /// `output` with the user's style choices applied. An output the script made `editable = false`
+    /// keeps the script's look, whatever was saved while it could still be edited.
+    /// A hidden plot, hline, marker or candle stays
     /// in the output with its pane display cleared, because a `fill()` may still span a hidden plot
     /// or hline; the other kinds are dropped.
     pub fn apply(&self, output: &VisualOutput) -> VisualOutput {
@@ -150,25 +152,23 @@ impl StyleOverrides {
         }
         let mut result = output.clone();
 
-        for plot in &mut result.plots {
+        for plot in result.plots.iter_mut().filter(|plot| plot.editable) {
             if self.is_hidden(StyleKind::Plot, plot.id) {
                 // A plot switched off is gone from the legend too.
                 plot.display &= !(DISPLAY_PANE | DISPLAY_STATUS_LINE);
             }
             if let Some(override_color) = self.color(StyleKind::Plot, plot.id) {
                 plot.color = recolored(plot.color, override_color);
-                plot.colors = plot
-                    .colors
-                    .iter()
-                    .map(|color| recolored_optional(*color, override_color))
-                    .collect();
+                for color in plot.colors.iter_mut().chain(&mut plot.ahead.colors) {
+                    *color = recolored_optional(*color, override_color);
+                }
             }
             if let Some(width) = self.width(StyleKind::Plot, plot.id) {
                 plot.line_width = width;
             }
         }
 
-        for line in &mut result.hlines {
+        for line in result.hlines.iter_mut().filter(|line| line.editable) {
             if self.is_hidden(StyleKind::Hline, line.id) {
                 line.display &= !DISPLAY_PANE;
             }
@@ -179,32 +179,28 @@ impl StyleOverrides {
 
         result
             .fills
-            .retain(|fill| !self.is_hidden(StyleKind::Fill, fill.id));
-        for fill in &mut result.fills {
+            .retain(|fill| !fill.editable || !self.is_hidden(StyleKind::Fill, fill.id));
+        for fill in result.fills.iter_mut().filter(|fill| fill.editable) {
             if let Some(override_color) = self.color(StyleKind::Fill, fill.id) {
-                fill.colors = fill
-                    .colors
-                    .iter()
-                    .map(|color| recolored_optional(*color, override_color))
-                    .collect();
+                for color in fill.colors.iter_mut().chain(&mut fill.ahead.colors) {
+                    *color = recolored_optional(*color, override_color);
+                }
             }
         }
 
-        for marker in &mut result.markers {
+        for marker in result.markers.iter_mut().filter(|marker| marker.editable) {
             if self.is_hidden(StyleKind::Marker, marker.id) {
                 marker.display &= !DISPLAY_PANE;
             }
             if let Some(override_color) = self.color(StyleKind::Marker, marker.id) {
                 marker.color = recolored(marker.color, override_color);
-                marker.colors = marker
-                    .colors
-                    .iter()
-                    .map(|color| recolored_optional(*color, override_color))
-                    .collect();
+                for color in marker.colors.iter_mut().chain(&mut marker.ahead.colors) {
+                    *color = recolored_optional(*color, override_color);
+                }
             }
         }
 
-        for candle in &mut result.candles {
+        for candle in result.candles.iter_mut().filter(|candle| candle.editable) {
             if self.is_hidden(StyleKind::Candle, candle.id) {
                 candle.display &= !(DISPLAY_PANE | DISPLAY_STATUS_LINE);
             }
@@ -261,13 +257,14 @@ impl StyleRow {
 }
 
 /// Every output of `output` a user can style, in the order the script made them. Outputs the script
-/// itself keeps off the pane (`display.none`) are left out.
+/// itself keeps off the pane (`display.none`) or out of the settings (`editable = false`) are left
+/// out.
 pub fn style_rows(output: &VisualOutput) -> Vec<StyleRow> {
     let mut rows = Vec::new();
     let mut counts: HashMap<StyleKind, usize> = HashMap::new();
 
     for plot in &output.plots {
-        if plot.display & DISPLAY_PANE != 0 {
+        if plot.display & DISPLAY_PANE != 0 && plot.editable {
             let width = width_styles(plot.style).then_some(plot.line_width);
             push_row(
                 &mut rows,
@@ -284,7 +281,7 @@ pub fn style_rows(output: &VisualOutput) -> Vec<StyleRow> {
     for line in output
         .hlines
         .iter()
-        .filter(|l| l.display & DISPLAY_PANE != 0)
+        .filter(|l| l.display & DISPLAY_PANE != 0 && l.editable)
     {
         push_row(
             &mut rows,
@@ -297,7 +294,7 @@ pub fn style_rows(output: &VisualOutput) -> Vec<StyleRow> {
             None,
         );
     }
-    for fill in &output.fills {
+    for fill in output.fills.iter().filter(|fill| fill.editable) {
         let color = if fill.gradients.iter().any(Option::is_some) {
             None
         } else {
@@ -315,7 +312,7 @@ pub fn style_rows(output: &VisualOutput) -> Vec<StyleRow> {
         );
     }
     for marker in &output.markers {
-        if marker.display & DISPLAY_PANE != 0 {
+        if marker.display & DISPLAY_PANE != 0 && marker.editable {
             let fallback = if marker.kind == MarkerKind::Shape {
                 "Shape"
             } else {
@@ -387,7 +384,7 @@ pub fn style_rows(output: &VisualOutput) -> Vec<StyleRow> {
             }
         }
     }
-    for background in &output.backgrounds {
+    for background in output.backgrounds.iter().filter(|output| output.editable) {
         push_row(
             &mut rows,
             &mut counts,
@@ -399,7 +396,7 @@ pub fn style_rows(output: &VisualOutput) -> Vec<StyleRow> {
             None,
         );
     }
-    for bar_color in &output.bar_colors {
+    for bar_color in output.bar_colors.iter().filter(|output| output.editable) {
         push_row(
             &mut rows,
             &mut counts,
@@ -482,14 +479,13 @@ fn recolored(color: u32, to: u32) -> u32 {
 fn styled(outputs: Vec<ColorOutput>, kind: StyleKind, style: &StyleOverrides) -> Vec<ColorOutput> {
     outputs
         .into_iter()
-        .filter(|output| !style.is_hidden(kind, output.id))
+        .filter(|output| !output.editable || !style.is_hidden(kind, output.id))
         .map(|mut output| {
-            if let Some(override_color) = style.color(kind, output.id) {
-                output.colors = output
-                    .colors
-                    .iter()
-                    .map(|color| recolored_optional(*color, override_color))
-                    .collect();
+            let picked = style.color(kind, output.id).filter(|_| output.editable);
+            if let Some(override_color) = picked {
+                for color in output.colors.iter_mut().chain(&mut output.ahead) {
+                    *color = recolored_optional(*color, override_color);
+                }
             }
             output
         })
@@ -504,6 +500,7 @@ mod tests {
 
     fn plot(id: usize, color: u32) -> PlotOutput {
         PlotOutput {
+            ahead: Default::default(),
             id,
             title: Some(format!("Plot {id}")),
             values: vec![Some(1.0)],
@@ -515,6 +512,9 @@ mod tests {
             hist_base: 0.0,
             offset: 0,
             force_overlay: false,
+            editable: true,
+            show_last: None,
+            drawn_from: 0,
         }
     }
 
@@ -556,6 +556,7 @@ mod tests {
             style: LineStyle::Dashed,
             width: 1,
             display: DISPLAY_ALL,
+            editable: true,
         });
         let raw = HashMap::from([(
             StyleOverrides::key(StyleKind::Hline, 4, StyleAttribute::Visible),
@@ -675,5 +676,55 @@ mod tests {
         let bar = styled.candles[0].bars[0].as_ref().unwrap();
         assert_eq!(bar.color, Some(0xAABB_CCDD));
         assert_eq!(bar.wick_color, Some(0xAABB_CCDD));
+    }
+
+    #[test]
+    fn a_saved_choice_does_not_reach_an_output_that_is_not_editable() {
+        let mut output = VisualOutput::default();
+        output.plots.push(plot(0, 0xFF0000FF));
+        output.plots[0].editable = false;
+        output.backgrounds.push(ColorOutput {
+            id: 1,
+            title: None,
+            colors: vec![Some(0x00FF00FF)],
+            offset: 0,
+            show_last: None,
+            editable: false,
+            ahead: Default::default(),
+        });
+        output.candles.push(candle_output(false, false));
+        let mut raw = HashMap::new();
+        for (kind, id) in [
+            (StyleKind::Plot, 0),
+            (StyleKind::Bgcolor, 1),
+            (StyleKind::Candle, 3),
+        ] {
+            for (attribute, value) in [
+                (StyleAttribute::Visible, "false"),
+                (StyleAttribute::Color, "0000FFFF"),
+                (StyleAttribute::Width, "6"),
+            ] {
+                raw.insert(StyleOverrides::key(kind, id, attribute), value.to_owned());
+            }
+        }
+        assert_eq!(StyleOverrides::new(raw).apply(&output), output);
+    }
+
+    #[test]
+    fn a_picked_colour_reaches_past_the_last_bar() {
+        let mut moved = plot(0, 0xFF0000FF);
+        moved.offset = 1;
+        let output = VisualOutput {
+            plots: vec![moved.shifted()],
+            ..VisualOutput::default()
+        };
+        let overrides = StyleOverrides::new(HashMap::from([(
+            StyleOverrides::key(StyleKind::Plot, 0, StyleAttribute::Color),
+            "0000FFFF".to_owned(),
+        )]));
+        assert_eq!(
+            overrides.apply(&output).plots[0].ahead.colors,
+            [Some(0x0000FFFF)]
+        );
     }
 }

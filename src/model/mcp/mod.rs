@@ -73,7 +73,7 @@ impl Permission {
         "Watchlists",
         "Paper Trading",
         "Portfolio",
-        "Data Sources",
+        "Custom Sources",
     ];
 
     /// What a heading of [`Permission::GROUPS`] reads as in the language in use. The group itself
@@ -88,7 +88,7 @@ impl Permission {
             "Watchlists" => tr!("Watchlists"),
             "Paper Trading" => tr!("Paper Trading"),
             "Portfolio" => tr!("Portfolio"),
-            "Data Sources" => tr!("Data Sources"),
+            "Custom Sources" => tr!("Custom Sources"),
             other => unreachable!("`{other}` is not one of Permission::GROUPS"),
         }
     }
@@ -490,7 +490,7 @@ impl Permission {
             Self::DataSourcesRead
             | Self::DataSourcesSymbolsWrite
             | Self::DataSourcesIngest
-            | Self::DataSourcesSync => "Data Sources",
+            | Self::DataSourcesSync => "Custom Sources",
         }
     }
 

@@ -239,6 +239,7 @@ fn base_symbol(source: DataSource, symbol: &str) -> String {
         | DataSource::Hyperliquid
         | DataSource::Biquote
         | DataSource::TwelveData
+        | DataSource::DxFeed
         | DataSource::MetaTrader => source.base_asset(symbol).to_lowercase(),
         _ => symbol.to_lowercase(),
     }

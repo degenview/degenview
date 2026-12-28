@@ -33,6 +33,7 @@ fn session_for(symbols: &[String]) -> Session {
             })
             .collect(),
         // A calm hour can pass without one: the pong says the socket is alive.
+        after: None,
         max_data_silence: Duration::from_secs(600),
         keepalive: KEEPALIVE,
     }

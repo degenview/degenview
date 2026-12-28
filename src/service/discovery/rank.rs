@@ -204,6 +204,7 @@ fn is_home_quote(source: DataSource, quote: &str) -> bool {
         DataSource::Bitstamp => "USD",
         DataSource::Bitpanda => "EUR",
         DataSource::TwelveData => "USD",
+        DataSource::DxFeed => "USD",
         DataSource::Robinhood => "USD",
         DataSource::Hyperliquid => "USDC",
         _ => return false,

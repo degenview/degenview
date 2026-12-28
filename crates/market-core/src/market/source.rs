@@ -5,6 +5,8 @@ use crate::market::custom;
 use crate::market::deriv::{self, SyntheticIndex};
 use crate::market::grammar;
 use crate::market::grammar::biquote;
+use crate::market::grammar::dxfeed;
+use crate::market::grammar::perpetual;
 use crate::market::grammar::twelvedata;
 use crate::market::index::{self, StockIndex};
 use crate::market::metatrader;
@@ -54,9 +56,13 @@ pub enum DataSource {
     Ibkr,
     Oanda,
     Tiingo,
-    /// Twelve Data (Settings ▸ Twelve Data): US shares and funds, currency pairs, metals and
+    /// Twelve Data (Settings ▸ Market Data ▸ Twelve Data): US shares and funds, currency pairs, metals and
     /// coins, and listings of other exchanges on a plan that has them, from one key.
     TwelveData,
+    /// dxFeed (Settings ▸ Market Data ▸ dxFeed): the public demo or the user's own account, over
+    /// dxLink ([`crate::market::grammar::dxfeed`]).
+    #[serde(rename = "dxfeed")]
+    DxFeed,
     Biquote,
     /// The user's own MetaTrader 5 terminal ([`crate::market::metatrader`]): its broker's symbols,
     /// by the broker's names.
@@ -107,6 +113,7 @@ impl DataSource {
             Self::Oanda => "Oanda",
             Self::Tiingo => "Tiingo",
             Self::TwelveData => "Twelve Data",
+            Self::DxFeed => "dxFeed",
             Self::Biquote => "biquote",
             Self::MetaTrader => "MetaTrader 5",
             Self::Deriv => "Deriv",
@@ -147,6 +154,7 @@ impl DataSource {
             Self::Oanda => "OANDA",
             Self::Tiingo => "TIINGO",
             Self::TwelveData => "TWELVEDATA",
+            Self::DxFeed => "DXFEED",
             Self::Biquote => "BIQUOTE",
             Self::MetaTrader => "MT5",
             Self::Deriv => "DERIV",
@@ -162,7 +170,7 @@ impl DataSource {
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 34] = [
+    pub const ALL: [DataSource; 35] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
@@ -186,6 +194,7 @@ impl DataSource {
         DataSource::Oanda,
         DataSource::Tiingo,
         DataSource::TwelveData,
+        DataSource::DxFeed,
         DataSource::Biquote,
         DataSource::MetaTrader,
         DataSource::Deriv,
@@ -244,6 +253,7 @@ impl DataSource {
             | Self::Oanda
             | Self::Tiingo
             | Self::TwelveData
+            | Self::DxFeed
             | Self::Biquote
             | Self::MetaTrader
             | Self::Polymarket
@@ -325,8 +335,10 @@ impl DataSource {
     /// `773.0B`) and not in every digit: a crypto market cap counted in dollars, as TradingView
     /// writes it. A dominance is a percent, and no other market is one.
     pub fn quoted_in_units(self, symbol: &str) -> bool {
-        self.crypto_cap(symbol)
-            .is_some_and(|cap| cap.unit == Unit::Dollars)
+        self.open_interest_of(symbol).is_some()
+            || self
+                .crypto_cap(symbol)
+                .is_some_and(|cap| cap.unit == Unit::Dollars)
     }
 
     /// The decimal places the market `symbol` names is quoted in, where this build knows them: an
@@ -443,7 +455,7 @@ impl DataSource {
 
     /// Whether this source lists option chains and charts their contracts.
     pub fn lists_options(self) -> bool {
-        matches!(self, Self::Alpaca | Self::Yahoo)
+        matches!(self, Self::Alpaca | Self::Yahoo | Self::Ibkr)
     }
 
     /// The option contract `symbol` names on this source: `AAPL261218C00200000`.
@@ -468,6 +480,7 @@ impl DataSource {
         match self {
             Self::Biquote => Some(biquote::class(symbol.trim())),
             Self::TwelveData => Some(twelvedata::class(symbol.trim())),
+            Self::DxFeed => Some(dxfeed::class(symbol.trim())),
             _ => None,
         }
     }
@@ -555,6 +568,21 @@ impl DataSource {
                 && !base.ends_with("YB"))
     }
 
+    /// The perpetual whose open interest `symbol` names (`BTCUSDT.P` of `BTCUSDT.P_OI`), where
+    /// this source serves it. Such a series is read like a market's candles, has no volume, and
+    /// takes no orders.
+    pub fn open_interest_of(self, symbol: &str) -> Option<&str> {
+        matches!(self, Self::Binance | Self::Bybit)
+            .then(|| perpetual::split_open_interest(symbol.trim()))
+            .flatten()
+    }
+
+    /// Whether `symbol` has a forming candle or a price a socket can carry. Open interest is
+    /// polled: the sockets carry the perpetual's price under its name.
+    pub fn streams_symbol(self, symbol: &str) -> bool {
+        self.open_interest_of(symbol).is_none()
+    }
+
     /// Whether the volume bars have anything to draw for `symbol` at `timeframe`: its source
     /// reports a volume, and it is not an index with none of its own in bars of that length, nor a
     /// currency pair, nor a grain in bars of days or longer.
@@ -567,6 +595,7 @@ impl DataSource {
                 .any(|leg| leg.source.provides_volume(&leg.symbol, timeframe));
         }
         self.reports_volume()
+            && self.open_interest_of(symbol).is_none()
             // Its currency pairs, metals and coins carry no traded amount.
             && !(self == Self::TwelveData
                 && self.market_class(symbol) != Some(biquote::Class::Stock))
@@ -608,6 +637,7 @@ impl DataSource {
                 | Self::Moex
                 | Self::Oanda
                 | Self::TwelveData
+                | Self::DxFeed
                 | Self::Biquote
                 | Self::MetaTrader
                 | Self::Formula
@@ -629,7 +659,13 @@ impl DataSource {
     pub fn lists_stocks(self) -> bool {
         matches!(
             self,
-            Self::Alpaca | Self::Yahoo | Self::Ibkr | Self::TwelveData | Self::Vci | Self::Moex
+            Self::Alpaca
+                | Self::Yahoo
+                | Self::Ibkr
+                | Self::TwelveData
+                | Self::DxFeed
+                | Self::Vci
+                | Self::Moex
         )
     }
 
@@ -641,6 +677,12 @@ impl DataSource {
             && self
                 .market_class(symbol)
                 .is_none_or(|class| class == biquote::Class::Stock)
+    }
+
+    /// Whether this source's list of instruments is what names `symbol`: a stock's company, and
+    /// dxFeed's indices, which no table of this build names.
+    pub fn is_named_by_listing(self, symbol: &str) -> bool {
+        self.lists_stock(symbol) || (self == Self::DxFeed && self.is_index(symbol))
     }
 
     /// Whether `symbol` is a share or fund listing: what has a company behind it, a logo,
@@ -675,6 +717,9 @@ impl DataSource {
         if self == Self::MetaTrader {
             return metatrader::find(symbol).map_or("cfd", |market| market.kind.syminfo());
         }
+        if self == Self::DxFeed && dxfeed::is_future(symbol) {
+            return "futures";
+        }
         let class = self.market_class(symbol);
         if self.index(symbol).is_some()
             || self == Self::Deriv
@@ -706,9 +751,11 @@ impl DataSource {
     /// Whether a strategy may simulate orders on `symbol`. A user's series of figures that are no
     /// price (a sentiment score, a funding rate) can be read by a script and never traded on.
     pub fn simulates_orders(self, symbol: &str) -> bool {
-        self.own_series(symbol)
-            .iter()
-            .all(|own| custom::find(own).is_some_and(|market| market.simulates_orders))
+        self.open_interest_of(symbol).is_none()
+            && self
+                .own_series(symbol)
+                .iter()
+                .all(|own| custom::find(own).is_some_and(|market| market.simulates_orders))
     }
 
     /// Whether a value of `symbol` can have been published after the time it describes, so reading
@@ -788,6 +835,7 @@ impl DataSource {
             | Self::Oanda
             | Self::Tiingo
             | Self::TwelveData
+            | Self::DxFeed
             | Self::Biquote
             | Self::MetaTrader
             | Self::Deriv
@@ -795,6 +843,12 @@ impl DataSource {
             | Self::Kalshi => true,
             Self::CryptoCap | Self::CoinMarketCap | Self::Formula | Self::Custom => false,
         }
+    }
+
+    /// [`Self::has_tradable_price`] for one market: an open interest series is a count of
+    /// contracts, not a price.
+    pub fn has_tradable_price_of(self, symbol: &str) -> bool {
+        self.has_tradable_price() && self.open_interest_of(symbol).is_none()
     }
 
     /// The market's name as its exchange writes it: `BTCUSDT` on Binance, `BTC-USD` on Coinbase,
@@ -855,6 +909,14 @@ impl DataSource {
     /// What a market's prices are in: the quote its pair spells out, else US dollars, which is
     /// what stocks, aggregators' coins, DEX pools and prediction markets are priced in.
     pub fn price_currency(self, symbol: &str) -> String {
+        // Open interest is counted in the asset (in dollars for Bybit's inverse contracts, which
+        // are each a dollar of it).
+        if self.open_interest_of(symbol).is_some() {
+            return match self.quote_asset(symbol) {
+                Some(quote) if self == Self::Bybit && quote == "USD" => quote,
+                _ => self.base_asset(symbol),
+            };
+        }
         if self == Self::Custom {
             return self.written_currency(symbol).unwrap_or_default();
         }
@@ -1496,6 +1558,8 @@ mod tests {
         ] {
             assert!(ibkr.serves(timeframe), "{timeframe:?}");
         }
+        // Its options are as late as its shares, unlike the other sources'.
+        assert_eq!(ibkr.data_delay("AAPL261218C00200000"), None);
     }
 
     #[test]
@@ -1531,6 +1595,7 @@ mod tests {
                 DataSource::Yahoo,
                 DataSource::Ibkr,
                 DataSource::TwelveData,
+                DataSource::DxFeed,
                 DataSource::Vci,
                 DataSource::Moex
             ]
@@ -1541,7 +1606,7 @@ mod tests {
         assert!(
             stocks
                 .iter()
-                .filter(|source| **source != DataSource::Ibkr)
+                .filter(|source| !matches!(source, DataSource::Ibkr | DataSource::DxFeed))
                 .all(|source| source.has_extended_hours("AAPL"))
         );
         assert!(!DataSource::Ibkr.has_extended_hours("AAPL"));

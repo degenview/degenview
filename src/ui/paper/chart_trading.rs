@@ -523,7 +523,21 @@ pub(in crate::ui) fn marker(
     }
 }
 
-/// Draws the markers as they rest, with nothing to point at: what a snapshot shows.
+/// One marker as it rests, with nothing to point at.
+pub(in crate::ui) fn paint_resting_marker(
+    painter: &egui::Painter,
+    plot: Rect,
+    y: f32,
+    pill: &Pill,
+    text_color: Color32,
+) {
+    let layout = layout_pill(painter, plot, y, pill, text_color);
+    paint_rule(painter, plot, &layout, pill);
+    paint_pill(painter, layout, pill, false);
+}
+
+/// Draws the markers as they rest, with nothing to point at: what a snapshot shows, and the
+/// chart while a drawing is being placed.
 pub(in crate::ui) fn paint_markers(
     painter: &egui::Painter,
     plot: Rect,
@@ -534,18 +548,14 @@ pub(in crate::ui) fn paint_markers(
     for entry in input.positions {
         let pill = position_pill(entry.position, entry.unrealized_pnl, input.currency);
         let y = scale.y(entry.position.average_entry_price);
-        let layout = layout_pill(painter, plot, y, &pill, text_color);
-        paint_rule(painter, plot, &layout, &pill);
-        paint_pill(painter, layout, &pill, false);
+        paint_resting_marker(painter, plot, y, &pill, text_color);
     }
     for order in input.orders {
         let Some(price) = marker_price(order) else {
             continue;
         };
         let pill = order_pill(order, price);
-        let layout = layout_pill(painter, plot, scale.y(price), &pill, text_color);
-        paint_rule(painter, plot, &layout, &pill);
-        paint_pill(painter, layout, &pill, false);
+        paint_resting_marker(painter, plot, scale.y(price), &pill, text_color);
     }
 }
 

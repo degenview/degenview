@@ -866,3 +866,30 @@ fn a_press_on_a_marker_while_a_point_is_asked_picks_the_point() {
     harness.pointer = Some(split - eframe::egui::vec2(0.0, 150.0));
     assert!(!says(&frames(&mut harness, 3), "Forward split"));
 }
+
+#[test]
+fn a_half_placed_measurement_survives_a_marker_under_the_pointer() {
+    let (mut harness, actions) = stock(ChartCanvas::default());
+    harness
+        .card
+        .set_corporate_events(Some(Arc::new(actions)), None);
+    let split = marker_at(&mut harness, "S");
+    harness.modifiers = egui::Modifiers::SHIFT;
+    harness.pointer = Some(split + eframe::egui::vec2(-160.0, -120.0));
+    frames(&mut harness, 2);
+    harness.tap = true;
+    harness.frame();
+    harness.modifiers = egui::Modifiers::NONE;
+    assert!(harness.card.measure_drawing().is_some());
+
+    // Its second point can be set on a marker, which says nothing meanwhile.
+    harness.pointer = Some(split);
+    let pointed = frames(&mut harness, 4);
+    assert!(!says(&pointed, "Forward split"));
+    assert!(harness.card.measure_drawing().is_some(), "still there");
+    press(&mut harness);
+    harness.pointer = Some(split + eframe::egui::vec2(-160.0, -120.0));
+    let away = frames(&mut harness, 8);
+    assert!(harness.card.measure_drawing().is_some(), "it stays");
+    assert!(!says(&away, "Ratio"), "the click pinned nothing");
+}
