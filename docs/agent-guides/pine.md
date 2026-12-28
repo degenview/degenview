@@ -699,8 +699,9 @@ workers that fetch candles.
   (`Session::chart_opens`). The `Kline` keeps the date, which the chart matches bars by.
 - What is shown of a bar's time goes through `ui::pine::bar_time`, never through the stamp or a
   plain format: a US or Canadian stock's day, week or month (`Grid::is_us_session`) is its trading
-  date (`Calendar::trading_date`), whatever the viewer's zone, and any other bar, also of a stock of
-  another country, the moment it opens. The engine hands the calendar
+  date (`Calendar::trading_date`), whatever the viewer's zone. A trade, an alert or a report's range
+  on a day or longer bar of any other market, or of a price-based chart, is that bar's date too
+  (`BarDates::daily`); everything else is the moment the bar opens. The engine hands the calendar
   over with the times (`VisualOutput::calendar`, `LogEvent::calendar`, `BarContext::calendar`).
   Trade hover, the report's alerts and dates, the logs' bar range and the debugger take it from
   there. A log message on such a bar is written on the exchange's clock (`09:30 -05:00`), any other

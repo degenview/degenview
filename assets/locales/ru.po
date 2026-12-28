@@ -9743,10 +9743,6 @@ msgstr "Загрузка «{name}»…"
 msgid "Loading…"
 msgstr "Загрузка…"
 
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
-msgstr "Местное время"
-
 #: src/ui/settings/storage.rs
 msgid "Location"
 msgstr "Расположение"
@@ -16116,6 +16112,10 @@ msgstr "Малая выборка"
 msgid "Snaps to the bar at {date} {time}"
 msgstr "Привязывается к бару {date} {time}"
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "Привязывается к бару {date}"
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr "Снимки"
@@ -18863,8 +18863,8 @@ msgid "Time levels"
 msgstr "Уровни времени"
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
-msgstr "Время курсора реплея в вашем часовом поясе"
+msgid "Time of the replay cursor"
+msgstr "Время курсора реплея"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Time range"
@@ -24684,8 +24684,8 @@ msgstr "Часовой пояс графика"
 msgid "Time zone of the data"
 msgstr "Часовой пояс данных"
 
-msgid "Time zone shown on chart scales and tooltips."
-msgstr "Часовой пояс на шкалах и подсказках графика."
+msgid "Time zone for charts, replay, order history and alerts."
+msgstr "Часовой пояс графиков, реплея, истории ордеров и оповещений."
 
 msgid "Same as system"
 msgstr "Как в системе"

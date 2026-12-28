@@ -4,16 +4,17 @@
 //!
 //! A US or Canadian stock's day, week or month is stamped at a midnight that is not when it
 //! trades, and in another time zone not even its date. It is told by its trading date
-//! ([`Calendar::trading_date`]), whatever the viewer's zone. Any other bar, also of a stock of
-//! another country, is told by the moment it opens. Every function takes the bar's stamp or the
-//! `time` a script reads alike.
+//! ([`Calendar::trading_date`]), whatever the viewer's zone. Where a trade, an alert or a report
+//! names a day or longer bar of any other market, that is its date too ([`BarDates::daily`]); a
+//! shorter bar is the moment it opens, in the app's time zone. Every function takes the bar's
+//! stamp or the `time` a script reads alike.
 
 use crate::i18n::datetime;
 use crate::model::pine::logs_view::{iso_utc, iso_zoned};
-use crate::service::system::timezone::local_utc_offset_secs;
+use crate::model::timezone::bar_local_ms;
 use crate::ui::kit::time_text;
 use degenview_market_core::calendar::civil_from_days;
-use degenview_market_core::market::bucket::Calendar;
+use degenview_market_core::market::bucket::{Calendar, Grid};
 use degenview_market_core::market::session::eastern_offset_ms;
 
 /// The trading date of a bar that is told by one, as year, month and day.
@@ -21,13 +22,24 @@ fn trading_date(calendar: Option<Calendar>, at_ms: i64) -> Option<(i64, i64, i64
     calendar?.trading_date(at_ms).map(civil_from_days)
 }
 
-/// "Dec 22, 2026" for a bar told by its date, else "Dec 22, 3:07 PM" in the system time zone, on
+/// How the bars of a run are dated.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct BarDates {
+    /// The run's calendar: it dates a US or Canadian stock's days, weeks and months by their
+    /// first session.
+    pub calendar: Option<Calendar>,
+    /// The market's grid where the chart's bars are days or longer, whatever the script's own
+    /// calendar says: each is then told by its date.
+    pub daily: Option<Grid>,
+}
+
+/// "Dec 22, 2026" for a bar told by its date, else "Dec 22, 3:07 PM" in the app's time zone, on
 /// the language's own clock.
-pub fn moment_text(calendar: Option<Calendar>, at_ms: i64) -> String {
-    if let Some((year, month, day)) = trading_date(calendar, at_ms) {
-        return datetime::date(year, month, day);
+pub fn moment_text(dates: BarDates, at_ms: i64) -> String {
+    if dates.daily.is_some() || trading_date(dates.calendar, at_ms).is_some() {
+        return date_text(dates, at_ms);
     }
-    let seconds = at_ms.div_euclid(1_000) + local_utc_offset_secs(at_ms);
+    let seconds = bar_local_ms(at_ms, None).div_euclid(1_000);
     let of_day = seconds.rem_euclid(86_400);
     datetime::month_day_clock(
         civil_from_days(seconds.div_euclid(86_400)),
@@ -43,11 +55,11 @@ pub fn compact_text(calendar: Option<Calendar>, at_ms: i64) -> String {
     }
 }
 
-/// "Dec 22, 2026": the date of a bar, in UTC where it is not told by its trading date.
-pub fn date_text(calendar: Option<Calendar>, at_ms: i64) -> String {
-    match trading_date(calendar, at_ms) {
+/// "Dec 22, 2026": the date of a bar, a shorter one's in the app's time zone.
+pub fn date_text(dates: BarDates, at_ms: i64) -> String {
+    match trading_date(dates.calendar, at_ms) {
         Some((year, month, day)) => datetime::date(year, month, day),
-        None => time_text::date_text(at_ms),
+        None => time_text::date_text(bar_local_ms(at_ms, dates.daily)),
     }
 }
 
@@ -72,7 +84,6 @@ mod tests {
     use super::*;
     use degenview_market_core::Timeframe;
     use degenview_market_core::calendar::parse_iso8601;
-    use degenview_market_core::market::bucket::Grid;
 
     fn at(text: &str) -> i64 {
         parse_iso8601(text).unwrap()
@@ -83,6 +94,13 @@ mod tests {
             grid: Grid::UsEquities,
             timeframe,
         })
+    }
+
+    fn run(calendar: Option<Calendar>) -> BarDates {
+        BarDates {
+            calendar,
+            daily: None,
+        }
     }
 
     fn crypto_day() -> Option<Calendar> {
@@ -123,9 +141,9 @@ mod tests {
             ),
         ] {
             let calendar = stock(timeframe);
-            assert_eq!(moment_text(calendar, at(stamp)), date, "{stamp}");
+            assert_eq!(moment_text(run(calendar), at(stamp)), date, "{stamp}");
             assert_eq!(compact_text(calendar, at(stamp)), date, "{stamp}");
-            assert_eq!(date_text(calendar, at(stamp)), date, "{stamp}");
+            assert_eq!(date_text(run(calendar), at(stamp)), date, "{stamp}");
             assert_eq!(
                 iso_date(calendar, at(stamp)).as_deref(),
                 Some(iso),
@@ -159,11 +177,41 @@ mod tests {
                 "Dec 22, 2026",
             ),
         ] {
-            assert_eq!(moment_text(calendar, at(stamp)), moment);
+            assert_eq!(moment_text(run(calendar), at(stamp)), moment);
             assert_eq!(compact_text(calendar, at(stamp)), compact);
-            assert_eq!(date_text(calendar, at(stamp)), date);
+            assert_eq!(date_text(run(calendar), at(stamp)), date);
             assert_eq!(iso_date(calendar, at(stamp)), None);
         }
+    }
+
+    #[test]
+    fn a_daily_bar_of_any_market_is_named_by_its_trading_date() {
+        use crate::model::timezone::{ChartTimezone, with_timezone};
+        let daily = |grid| BarDates {
+            calendar: None,
+            daily: Some(grid),
+        };
+        with_timezone(ChartTimezone::LosAngeles, || {
+            // UTC midnight of March 9, still March 8 in Los Angeles.
+            assert_eq!(
+                moment_text(daily(Grid::Utc), 1_709_942_400_000),
+                "Mar 9, 2024"
+            );
+            // A currency day opens the evening before, here Sunday March 3.
+            assert_eq!(
+                moment_text(daily(Grid::Forex), 1_709_503_200_000),
+                "Mar 4, 2024"
+            );
+            // A shorter bar follows the app's zone.
+            assert_eq!(
+                moment_text(BarDates::default(), 1_709_942_400_000),
+                "Mar 8, 4:00 PM"
+            );
+            assert_eq!(
+                date_text(BarDates::default(), 1_709_942_400_000),
+                "Mar 8, 2024"
+            );
+        });
     }
 
     #[test]

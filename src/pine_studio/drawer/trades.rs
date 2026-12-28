@@ -5,10 +5,9 @@
 use super::tab_chrome::{self as chrome, card, hairline, panel};
 use crate::i18n::{tr, tr_n};
 use crate::ui::icons::{self, Icon};
-use crate::ui::pine::bar_time;
+use crate::ui::pine::bar_time::{self, BarDates};
 use crate::ui::pine::report::{self, PineReportFormat};
 use crate::ui::{kit, theme};
-use degenview_market_core::market::bucket::Calendar;
 use degenview_pine::strategy::{StrategyReport, Trade};
 use eframe::egui::{Color32, Galley, Rect, Sense, Ui, Vec2, pos2, vec2};
 use std::sync::Arc;
@@ -23,9 +22,9 @@ const SIDE_ICON: f32 = 10.0;
 /// The narrowest the prices may get before the held column, then the prices, give way.
 const MIN_PRICES: f32 = 64.0;
 
-/// The trades card, or a word on where trades will show while there are none. `calendar` is that
-/// of the bars the strategy ran over.
-pub(super) fn trades_card(ui: &mut Ui, report: &StrategyReport, calendar: Option<Calendar>) {
+/// The trades card, or a word on where trades will show while there are none. `dates` says how
+/// the bars the strategy ran over are dated.
+pub(super) fn trades_card(ui: &mut Ui, report: &StrategyReport, dates: BarDates) {
     if report.trades.is_empty() {
         chrome::caption(ui, tr!("Trades"));
         panel(ui, |ui| {
@@ -53,7 +52,7 @@ pub(super) fn trades_card(ui: &mut Ui, report: &StrategyReport, calendar: Option
             if index > 0 {
                 hairline(ui);
             }
-            trade_row(ui, trade, &columns, calendar);
+            trade_row(ui, trade, &columns, dates);
         }
     });
     if report.trades.len() > TRADE_LIMIT {
@@ -75,13 +74,13 @@ pub(super) fn held(trade: &Trade) -> String {
 }
 
 /// What hovering a trade says: when it opened and closed, then its orders, size and comments.
-fn hover_text(trade: &Trade, calendar: Option<Calendar>) -> String {
+fn hover_text(trade: &Trade, dates: BarDates) -> String {
     let summary = report::trade_summary(trade);
     if trade.entry_time > 0 && trade.exit_time > 0 {
         format!(
             "{} \u{2192} {}\n{summary}",
-            bar_time::moment_text(calendar, trade.entry_time),
-            bar_time::moment_text(calendar, trade.exit_time)
+            bar_time::moment_text(dates, trade.entry_time),
+            bar_time::moment_text(dates, trade.exit_time)
         )
     } else {
         summary
@@ -143,7 +142,7 @@ fn profit(trade: &Trade) -> String {
 
 /// One trade: its number and side, where it went in and out, how long it was held, and what it
 /// made. In a narrow card the held column, then the prices, give way to the profit.
-fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns, calendar: Option<Calendar>) {
+fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns, dates: BarDates) {
     let (rect, response) =
         ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::hover());
     if response.hovered() {
@@ -231,7 +230,7 @@ fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns, calendar: Option<Cal
             ),
         );
     }
-    response.on_hover_text(hover_text(trade, calendar));
+    response.on_hover_text(hover_text(trade, dates));
 }
 
 #[cfg(test)]
@@ -258,10 +257,13 @@ mod tests {
             quantity: 1.0,
             ..Trade::default()
         };
-        assert_eq!(hover_text(&trade, None), "Long \u{2192} Exit \u{b7} qty 1");
+        assert_eq!(
+            hover_text(&trade, BarDates::default()),
+            "Long \u{2192} Exit \u{b7} qty 1"
+        );
         trade.entry_time = 1_700_000_000_000;
         trade.exit_time = 1_700_003_600_000;
-        let text = hover_text(&trade, None);
+        let text = hover_text(&trade, BarDates::default());
         assert_eq!(
             text.lines().next(),
             Some("Nov 14, 10:13 PM \u{2192} Nov 14, 11:13 PM")
@@ -271,10 +273,13 @@ mod tests {
         // On a stock's daily bars, dated at the open of their sessions, it is their dates.
         trade.entry_time = 1_797_949_800_000;
         trade.exit_time = trade.entry_time + 86_400_000;
-        let daily = Some(Calendar {
-            grid: degenview_market_core::market::bucket::Grid::UsEquities,
-            timeframe: degenview_market_core::Timeframe::DAY_1,
-        });
+        let daily = BarDates {
+            calendar: Some(degenview_market_core::market::bucket::Calendar {
+                grid: degenview_market_core::market::bucket::Grid::UsEquities,
+                timeframe: degenview_market_core::Timeframe::DAY_1,
+            }),
+            daily: None,
+        };
         assert_eq!(
             hover_text(&trade, daily).lines().next(),
             Some("Dec 22, 2026 \u{2192} Dec 23, 2026")

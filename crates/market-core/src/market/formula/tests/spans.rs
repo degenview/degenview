@@ -102,7 +102,7 @@ fn each_leg_is_asked_for_what_its_bars_can_be_made_of() {
         ("OANDA:XAU_USD/OANDA:EUR_USD", "4h", ["4h", "1h"]),
         ("BIQUOTE:XAUUSD/BIQUOTE:XAGUSD", "4h", ["4h", "4h"]),
         ("BIQUOTE:UKOIL/BIQUOTE:USOIL", "4h", ["1h", "1h"]),
-        ("OANDA:EUR_USD/BINANCE:BTCUSDT", "4h", ["1h", "1h"]),
+        ("OANDA:EUR_USD/BINANCE:BTCUSDT", "4h", ["4h", "1h"]),
         ("OANDA:EUR_USD/BINANCE:BTCUSDT", "1h", ["1h", "1h"]),
         // Days and longer are not cut on hours.
         ("YAHOO:AAPL/BINANCE:BTCUSDT", "1D", ["1D", "1D"]),
@@ -141,7 +141,8 @@ fn a_leg_is_asked_for_candles_it_has() {
         ("TIINGO:eurusd/TIINGO:xauusd", "1h", ["1h", "1h"]),
         ("TIINGO:eurusd/OANDA:XAU_USD", "30m", ["30m", "30m"]),
         // Every bar starts at the same moment, so the chart's own length serves.
-        ("CUSTOM:SPANS_FUND/OANDA:EUR_USD", "4h", ["4h", "4h"]),
+        // Oanda's four hours count from 17:00 New York.
+        ("CUSTOM:SPANS_FUND/OANDA:EUR_USD", "4h", ["1h", "4h"]),
         ("CUSTOM:SPANS_FUND/BINANCE:BTCUSDT", "4h", ["4h", "4h"]),
         // A share's do not: nothing the leg has can be put beside them.
         ("CUSTOM:SPANS_FUND/YAHOO:AAPL", "4h", ["30m", "4h"]),
@@ -156,7 +157,7 @@ fn a_leg_is_asked_for_candles_it_has() {
         ("YAHOO:AAPL/BINANCE:BTCUSDT", "12h", ["12h", "30m"]),
         // More than usual, where nothing between them and the bar itself fits.
         ("YAHOO:AAPL/BINANCE:BTCUSDT", "23h", ["23h", "30m"]),
-        ("OANDA:EUR_USD/BINANCE:BTCUSDT", "185m", ["5m", "5m"]),
+        ("OANDA:EUR_USD/BINANCE:BTCUSDT", "185m", ["185m", "5m"]),
     ] {
         let formula = formula(text);
         let plan = Plan::new(&formula, frame(timeframe));
@@ -445,7 +446,7 @@ fn three_legs_are_read_in_the_same_span() {
     // Only the value is cut on its own clock, and nobody else is asked for less because of it.
     assert_eq!(
         asked("BINANCE:BTCUSDT/OANDA:EUR_USD*CUSTOM:SPANS_INDIA", "4h"),
-        frames(&["1h", "1h", "30m"])
+        frames(&["1h", "4h", "30m"])
     );
     assert_eq!(
         asked("BINANCE:BTCUSDT*CUSTOM:SPANS_INDIA", "1h"),
