@@ -3,6 +3,8 @@
 //! macOS and Linux over its MCP server.
 //! Nothing here trades, signs in or starts a program. docs/metatrader.md.
 
+// Windows reads the terminal over its pipe: there only tests use the server's reader.
+#[cfg_attr(windows, allow(dead_code))]
 pub mod mcp;
 mod shelf;
 #[cfg(windows)]
