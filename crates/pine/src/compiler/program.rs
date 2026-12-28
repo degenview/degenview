@@ -7,7 +7,7 @@ use crate::builtins::alert::call::{AlertCapabilities, call_sites};
 use crate::outputs::{
     ArrowOutput, BoxOutput, CandleOutput, ColorOutput, DISPLAY_PANE, FillAnchors, FillOutput,
     HorizontalLine, LabelOutput, LineOutput, LinefillOutput, MarkerOutput, PlotOutput,
-    PolylineOutput, ScreenLabelOutput, TableOutput,
+    PolylineOutput, ScreenLabelOutput, TableOutput, VerticalLineOutput,
 };
 use crate::runtime::state::AlertEvent;
 use crate::strategy::{StrategyReport, StrategySettings};
@@ -328,6 +328,7 @@ pub struct VisualOutput {
     pub bar_colors: Vec<ColorOutput>,
     pub fills: Vec<FillOutput>,
     pub lines: Vec<LineOutput>,
+    pub vertical_lines: Vec<VerticalLineOutput>,
     pub labels: Vec<LabelOutput>,
     pub screen_labels: Vec<ScreenLabelOutput>,
     pub boxes: Vec<BoxOutput>,

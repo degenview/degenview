@@ -8,8 +8,7 @@ use degenview_market_core::{Kline, Timeframe};
 use degenview_mql::runtime::{Bar, Host};
 use degenview_pine::compiler::program::{InputValue, SymbolInfo};
 
-use super::chart::mql_period;
-use super::timeframes::{OtherTimeframes, engine_bar};
+use super::timeframes::{OtherTimeframes, engine_bar, mql_period};
 
 /// A frozen host for an MQL run, chart worker, debugger or profiler.
 pub(super) struct MqlHost {
@@ -63,13 +62,21 @@ impl MqlHost {
     }
 }
 
+/// Milliseconds on a clock that only runs forward, for the engine's per-call deadline. The
+/// script's `now_ms` is the bar data's time and stands still during a call.
+pub(super) fn monotonic_ms() -> i64 {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    let elapsed = START.get_or_init(std::time::Instant::now).elapsed();
+    i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX)
+}
+
 impl Host for MqlHost {
     fn now_ms(&self) -> i64 {
         self.now_ms
     }
 
     fn tick_ms(&self) -> i64 {
-        self.now_ms
+        monotonic_ms()
     }
 
     fn is_stopped(&self) -> bool {
@@ -206,4 +213,26 @@ pub(crate) fn build_session_host(
         Arc::new(custom_files),
     );
     Box::new(host)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_deadline_clock_runs_while_the_bar_time_stands_still() {
+        let host = MqlHost::new(
+            Vec::new(),
+            Arc::default(),
+            SymbolInfo::default(),
+            0,
+            1_000,
+            Arc::default(),
+            Arc::default(),
+            Arc::default(),
+        );
+        let start = host.tick_ms();
+        crate::service::work_queue::wait_until("the clock moves", || host.tick_ms() > start);
+        assert_eq!(host.now_ms(), 1_000);
+    }
 }

@@ -4,7 +4,7 @@
 
 use super::inputs;
 use super::session::MqlHost;
-use super::timeframes::{MQL_HISTORY_BARS, OtherTimeframes, engine_bar};
+use super::timeframes::{MQL_HISTORY_BARS, OtherTimeframes, engine_bar, mql_period};
 use crate::host::pine::chart::{ChartFrame, InstanceStatus, PineLogs, Series};
 use crate::model::pine::instance::{PineInstance, StoredInput, VisualOrder};
 use crate::model::pine::script::ScriptLanguage;
@@ -25,7 +25,7 @@ use degenview_pine::outputs::{
     BoxOutput, CandleBar, CandleOutput, DISPLAY_ALL, DISPLAY_DATA_WINDOW, FillAnchors, FillOutput,
     HorizontalLine, LabelOutput, LabelStyle, LineExtend, LineOutput, LineStyle, MarkerKind,
     MarkerLocation, MarkerOutput, MarkerShape, PlotOutput, PlotStyle, PolylineOutput,
-    PolylinePoint, ScreenCorner, ScreenLabelOutput, Size, TextAlign, YLocation,
+    PolylinePoint, ScreenCorner, ScreenLabelOutput, Size, TextAlign, VerticalLineOutput, YLocation,
 };
 #[cfg(test)]
 use degenview_pine::syntax::token::SourcePosition;
@@ -871,48 +871,6 @@ fn include_file(files: &HashMap<String, String>, path: &str) -> Option<String> {
     })
 }
 
-pub(super) fn mql_period(timeframe: Option<Timeframe>, bar_seconds: Option<f64>) -> i32 {
-    if let Some(timeframe) = timeframe {
-        match timeframe.label().as_str() {
-            "1m" => return 1,
-            "2m" => return 2,
-            "3m" => return 3,
-            "4m" => return 4,
-            "5m" => return 5,
-            "6m" => return 6,
-            "10m" => return 10,
-            "12m" => return 12,
-            "15m" => return 15,
-            "20m" => return 20,
-            "30m" => return 30,
-            "1h" => return 16385,
-            "2h" => return 16386,
-            "3h" => return 16387,
-            "4h" => return 16388,
-            "6h" => return 16390,
-            "8h" => return 16392,
-            "12h" => return 16396,
-            "1D" | "24h" => return 16408,
-            "1W" => return 32769,
-            "1M" | "3M" | "1Y" => return 49153,
-            _ => {}
-        }
-    }
-    let seconds = bar_seconds.unwrap_or(3600.0);
-    match seconds.round() as i64 {
-        60 => 1,
-        300 => 5,
-        900 => 15,
-        1800 => 30,
-        3600 => 16385,
-        14_400 => 16388,
-        86_400 => 16408,
-        604_800 => 32769,
-        2_592_000 => 49153,
-        _ => 16385,
-    }
-}
-
 // MARK: Mapping
 
 fn mql_color(color: u32) -> u32 {
@@ -1374,16 +1332,6 @@ fn screen_font_family(name: &str) -> degenview_pine::outputs::FontFamily {
 }
 
 fn map_chart_objects(objects: &[ChartObject], bars: &[Kline], output: &mut VisualOutput) {
-    let min_price = bars.iter().map(|bar| bar.low).fold(f64::INFINITY, f64::min);
-    let max_price = bars
-        .iter()
-        .map(|bar| bar.high)
-        .fold(f64::NEG_INFINITY, f64::max);
-    let (range_min, range_max) = if min_price.is_finite() && max_price.is_finite() {
-        (min_price, max_price)
-    } else {
-        (0.0, 1.0)
-    };
     for object in objects {
         let color = object_color(object);
         let width = object_width(object);
@@ -1394,21 +1342,13 @@ fn map_chart_objects(objects: &[ChartObject], bars: &[Kline], output: &mut Visua
                 let Some((time, _)) = object_point(object, 0) else {
                     continue;
                 };
-                let x = bar_index_for_time(bars, time);
-                let extent = bars.len() as f64 * 0.02;
-                let id = output.lines.len();
-                output.lines.push(LineOutput {
+                let id = output.vertical_lines.len();
+                output.vertical_lines.push(VerticalLineOutput {
                     id,
-                    x1: x,
-                    y1: range_min - extent,
-                    x2: x,
-                    y2: range_max + extent,
+                    x: bar_index_for_time(bars, time),
                     color,
                     width,
                     style,
-                    extend: LineExtend::None,
-                    time_anchored: false,
-                    force_overlay: false,
                 });
             }
             1 => {
@@ -2326,6 +2266,24 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
         assert_eq!(output.plots[0].values[499], None);
         assert_eq!(output.plots[0].values[500], Some(bars[500].close));
         assert_eq!(output.plots[0].values[1499], Some(bars[1499].close));
+    }
+
+    #[test]
+    fn a_vertical_line_has_no_price_to_stretch_the_axis() {
+        let source = r#"
+#property indicator_chart_window
+int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
+{
+    ObjectCreate(0, "v", OBJ_VLINE, 0, time[rates_total - 2], 0);
+    return rates_total;
+}
+"#;
+        let output = output_for_test(source, &hourly(10));
+        assert!(output.lines.is_empty());
+        let [line] = output.vertical_lines.as_slice() else {
+            panic!("{:?}", output.vertical_lines);
+        };
+        assert_eq!(line.x, 8);
     }
 
     #[test]

@@ -482,6 +482,18 @@ pub struct ScreenLabelOutput {
     pub force_overlay: bool,
 }
 
+/// An upright line across the whole height of its plot (MQL5 `OBJ_VLINE`). It has no price, so
+/// no scale is fitted to it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VerticalLineOutput {
+    pub id: usize,
+    /// The bar it stands on.
+    pub x: i64,
+    pub color: u32,
+    pub width: usize,
+    pub style: LineStyle,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct BoxOutput {
     pub id: usize,
