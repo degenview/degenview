@@ -2532,6 +2532,9 @@ fn history_na_and_inputs_shape_a_qualifier() {
             "x = request.security(syminfo.tickerid, \"D\", input.int(1))".to_owned(),
             "series",
         ),
+        // An integer division keeps its operands' qualifier, though its type is left open.
+        ("x = bar_index / 2".to_owned(), "series"),
+        ("x = 1\nx %= x / 2".to_owned(), "const"),
         // An `if` or `switch` value that an input leads stays `input`.
         (format!("x = if input.bool(true)\n    {mintick}"), "simple"),
     ] {

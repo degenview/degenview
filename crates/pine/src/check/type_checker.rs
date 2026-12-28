@@ -1312,7 +1312,7 @@ impl TypeChecker {
                 if is_numeric(x) && is_numeric(y) {
                     // Two ints may divide to an int in what TradingView accepts.
                     return if x == ValueType::Int && y == ValueType::Int {
-                        Inferred::Unknown(None)
+                        Inferred::Unknown(qualifier)
                     } else {
                         Inferred::Known(ValueType::Float, qualifier)
                     };
