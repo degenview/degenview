@@ -1,8 +1,9 @@
 //! dxFeed's connection, as the market engine's [`DxLink`]: what Settings saved, the account's
 //! token from the password storage, and one WebSocket conversation at a time.
 //!
-//! A tastytrade sign-in's quote token is fetched when first needed and renewed before it runs out,
-//! by the worker that needs it or by the keeper thread; the streams are reopened with the new one.
+//! A tastytrade sign-in's quote token is fetched when first needed and served until tastytrade
+//! says it expires. The keeper thread renews it well before and reopens the streams with the new
+//! one.
 
 use crate::model::custom::Secret;
 use crate::model::dxfeed::{Access, Credentials, Endpoint, Settings, SignIn, SignInFailure};
@@ -27,11 +28,10 @@ const SECRET_ID: &str = "dxfeed";
 /// The name the tastytrade credentials are kept under.
 const TASTYTRADE_ID: &str = "tastytrade";
 
-/// A quote token lasts 24 hours; a new one is fetched well before, and until that works the old
-/// one is used for as long as it lasts. Told by the wall clock, which runs on while the computer
-/// sleeps.
-const RENEW_AFTER: Duration = Duration::from_secs(20 * 60 * 60);
-const USABLE_FOR: Duration = Duration::from_secs(23 * 60 * 60);
+/// How long before a quote token expires a new one is asked for, and how long before it is no
+/// longer handed out. Told by the wall clock, which runs on while the computer sleeps.
+const RENEW_AHEAD: Duration = Duration::from_secs(4 * 60 * 60);
+const EXPIRY_MARGIN: Duration = Duration::from_secs(60);
 /// How long a failed sign-in waits before the next. Long after a refusal: tastytrade blocks an
 /// address after too many failed sign-ins.
 const RETRY_UNREACHED: Duration = Duration::from_secs(30);
@@ -59,11 +59,30 @@ struct State {
 struct Tastytrade {
     /// Counts the changes of the credentials: an answer to older ones is thrown away.
     login: u64,
-    quote: Option<(Connection, SystemTime)>,
+    quote: Option<Held>,
     failed: Option<(SignInFailure, SystemTime)>,
     signing_in: bool,
     /// A stream was opened before there was a token, or one was open with an older one.
     streams_waiting: bool,
+}
+
+/// A quote token in hand.
+struct Held {
+    connection: Connection,
+    renew_at: SystemTime,
+    usable_until: SystemTime,
+}
+
+impl Held {
+    fn new(connection: Connection, now: SystemTime, lifetime: Duration) -> Self {
+        // A short-lived token is renewed half way.
+        let ahead = RENEW_AHEAD.min(lifetime / 2);
+        Self {
+            connection,
+            renew_at: now + (lifetime - ahead),
+            usable_until: now + lifetime.saturating_sub(EXPIRY_MARGIN),
+        }
+    }
 }
 
 /// The sign-in's two sources outside the app, so a test can stand in for them.
@@ -168,10 +187,9 @@ impl Link {
             let mut state = lock(&self.state);
             let changed = state.settings != settings;
             state.settings = settings;
+            // The tastytrade sign-in belongs to the credentials, not to these choices: its token
+            // stays good, and a refused one keeps its wait.
             state.token = None;
-            if changed {
-                state.tastytrade.forget();
-            }
             changed
         };
         if changed {
@@ -239,26 +257,33 @@ impl Link {
         }
     }
 
-    /// The quote token's connection, when one is held that is younger than `limit`.
-    fn held_quote(&self, limit: Duration) -> Option<Connection> {
+    /// The held token's connection, while it lasts, and whether a new one is due.
+    fn held_quote(&self) -> Option<(Connection, bool)> {
         let now = self.broker.now();
         let state = lock(&self.state);
-        let (connection, since) = state.tastytrade.quote.as_ref()?;
-        let age = now.duration_since(*since).unwrap_or(limit);
-        (age < limit).then(|| connection.clone())
+        let held = state.tastytrade.quote.as_ref()?;
+        (now < held.usable_until).then(|| (held.connection.clone(), now >= held.renew_at))
     }
 
-    /// The quote token's connection, signing in for one when none is held or it is due. Blocks.
+    /// The held token's connection; a due one is renewed in the background.
+    fn serve_held(&self) -> Option<Connection> {
+        let (connection, due) = self.held_quote()?;
+        if due {
+            self.sign_in_soon();
+        }
+        Some(connection)
+    }
+
+    /// The quote token's connection, signing in for one when none lasts. Blocks.
     fn quote(&self) -> Result<Connection, Error> {
-        if let Some(connection) = self.held_quote(RENEW_AFTER) {
+        if let Some(connection) = self.serve_held() {
             return Ok(connection);
         }
         let _one_at_a_time = lock(&self.signing_in);
-        if let Some(connection) = self.held_quote(RENEW_AFTER) {
-            return Ok(connection);
+        match self.held_quote() {
+            Some((connection, _)) => Ok(connection),
+            None => self.sign_in_now(),
         }
-        self.sign_in_now()
-            .or_else(|why| self.held_quote(USABLE_FOR).ok_or(why))
     }
 
     /// One sign-in, unless the last one failed too recently. The caller holds `signing_in`.
@@ -291,12 +316,13 @@ impl Link {
             .and_then(|quote| {
                 let endpoint =
                     Endpoint::secure(&quote.url).map_err(|_| SignInFailure::Answered(200))?;
-                Ok(Connection {
+                let connection = Connection {
                     url: endpoint.url,
                     host: endpoint.host,
                     port: endpoint.port,
                     token: Some(quote.token),
-                })
+                };
+                Ok((connection, quote.lifetime))
             });
         let reopen = {
             let mut state = lock(&self.state);
@@ -306,9 +332,10 @@ impl Link {
             }
             tastytrade.signing_in = false;
             match &answer {
-                Ok(connection) => {
+                Ok((connection, lifetime)) => {
                     let older = tastytrade.quote.is_some();
-                    tastytrade.quote = Some((connection.clone(), self.broker.now()));
+                    let held = Held::new(connection.clone(), self.broker.now(), *lifetime);
+                    tastytrade.quote = Some(held);
                     tastytrade.failed = None;
                     std::mem::take(&mut tastytrade.streams_waiting) || older
                 }
@@ -321,7 +348,7 @@ impl Link {
         if reopen {
             self.reopen_streams();
         }
-        answer.map_err(error_of)
+        answer.map(|(connection, _)| connection).map_err(error_of)
     }
 
     /// Has the keeper thread sign in, and keep the token fresh from then on.
@@ -355,8 +382,12 @@ impl Link {
                 && state.settings.is_ready()
                 && (state.tastytrade.streams_waiting || state.tastytrade.quote.is_some())
         };
-        if wanted {
-            let _ = self.quote();
+        if !wanted {
+            return;
+        }
+        let _one_at_a_time = lock(&self.signing_in);
+        if self.held_quote().is_none_or(|(_, due)| due) {
+            let _ = self.sign_in_now();
         }
     }
 
@@ -420,10 +451,7 @@ impl DxLink for Link {
         if settings.access != Access::Tastytrade {
             return self.typed(&settings);
         }
-        if let Some(connection) = self.held_quote(USABLE_FOR) {
-            if self.held_quote(RENEW_AFTER).is_none() {
-                self.sign_in_soon();
-            }
+        if let Some(connection) = self.serve_held() {
             return Ok(connection);
         }
         lock(&self.state).tastytrade.streams_waiting = true;
@@ -524,6 +552,7 @@ mod tests {
                 return Err(SignInFailure::Rejected);
             }
             Ok(QuoteToken {
+                lifetime: Duration::from_secs(24 * 60 * 60),
                 token: format!("token-{nth}"),
                 url: "wss://feed.test/realtime".to_owned(),
             })
@@ -570,11 +599,15 @@ mod tests {
         *lock(&fake.down) = true;
         fake.hours.store(21, Ordering::SeqCst);
         assert_eq!(token(&link).as_deref(), Some("token-1"));
+        // The renewal is the keeper's work.
+        link.keep();
         assert_eq!(link.sign_in(), SignIn::Failed(SignInFailure::Answered(503)));
         fake.hours.store(23, Ordering::SeqCst);
+        assert_eq!(token(&link).as_deref(), Some("token-1"));
+        fake.hours.store(24, Ordering::SeqCst);
         assert_eq!(token(&link), None, "it has run out");
         *lock(&fake.down) = false;
-        fake.hours.store(24, Ordering::SeqCst);
+        fake.hours.store(25, Ordering::SeqCst);
         assert!(token(&link).is_some());
     }
 
@@ -591,6 +624,22 @@ mod tests {
         assert!(got.recv_timeout(Duration::from_millis(50)).is_err());
         drop(first);
         assert!(got.recv_timeout(Duration::from_secs(5)).is_ok());
+    }
+
+    #[test]
+    fn switching_dxfeed_off_and_on_does_not_retry_refused_credentials() {
+        let fake = Arc::new(Fake::default());
+        *lock(&fake.refuse) = true;
+        let link = signed_in(&fake);
+        assert!(link.connection().is_err());
+        let on = link.settings();
+        link.configure(Settings {
+            enabled: false,
+            ..on.clone()
+        });
+        link.configure(on);
+        assert!(matches!(link.connection(), Err(Error::Unauthorized)));
+        assert_eq!(fake.asked.load(Ordering::SeqCst), 1);
     }
 
     #[test]

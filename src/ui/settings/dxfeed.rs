@@ -184,10 +184,13 @@ pub fn body(
         );
     }
     let due = state.autosave.due(ui.ctx());
-    (due || remove || wanted != *saved).then(|| {
-        let mut save = state.save(wanted);
-        save.remove_credentials = remove;
-        save
+    if remove {
+        // Removing wins over what is typed: the two are never asked together.
+        state.credentials = Credentials::default();
+    }
+    (due || remove || wanted != *saved).then(|| Save {
+        remove_credentials: remove,
+        ..state.save(wanted)
     })
 }
 
@@ -302,6 +305,41 @@ mod tests {
         assert_eq!(saved.address, "wss://feed.example.com/dxlink-ws");
         assert_eq!(token, Secret("secret".to_owned()));
         assert_eq!(state.token, Secret::default());
+    }
+
+    #[test]
+    fn removing_the_credentials_saves_none_that_are_typed() {
+        let saved = Settings {
+            enabled: true,
+            access: Access::Tastytrade,
+            tastytrade_saved: true,
+            ..Settings::default()
+        };
+        let mut state = DxFeedState::default();
+        let mut saves = Vec::new();
+        let mut form = |ui: &mut egui::Ui| {
+            saves.extend(body(ui, &mut state, &saved, SignIn::Idle));
+        };
+        let mut screen = Clicker::new(egui::vec2(560.0, 700.0));
+        egui_extras::install_image_loaders(&screen.context());
+        for _ in 0..4 {
+            screen.frame(Vec::new(), &mut form);
+        }
+        for (label, typed) in [("Client secret", "secret"), ("Refresh token", "refresh")] {
+            let title = screen.rects_of(label)[0];
+            screen.click_at(title.left_bottom() + egui::vec2(60.0, 24.0), &mut form);
+            screen.frame(vec![egui::Event::Text(typed.to_owned())], &mut form);
+        }
+        // The refresh token's field still has the focus.
+        screen.click_text("Remove credentials", &mut form);
+        assert!(
+            saves.iter().any(|save| save.remove_credentials),
+            "{saves:?}"
+        );
+        assert!(
+            saves.iter().all(|save| !save.credentials.is_complete()),
+            "{saves:?}"
+        );
     }
 
     #[test]

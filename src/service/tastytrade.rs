@@ -15,11 +15,17 @@ const MAX_ANSWER_BYTES: u64 = 64 * 1024;
 /// tastytrade turns away a request without a `product/version` agent.
 const USER_AGENT: &str = concat!("DegenView/", env!("CARGO_PKG_VERSION"));
 
+/// How long a quote token lasts when tastytrade does not say.
+const USUAL_LIFETIME: Duration = Duration::from_secs(24 * 60 * 60);
+
 /// What the quote streamer takes. Its token is a secret: never logged.
 #[derive(Clone, Eq, PartialEq)]
 pub struct QuoteToken {
     pub token: String,
     pub url: String,
+    /// From when it was issued until it expires, so that this computer's clock being off does not
+    /// matter.
+    pub lifetime: Duration,
 }
 
 /// Signs in and asks for a quote token. Blocks; call it on a worker.
@@ -97,9 +103,19 @@ fn access_token(answer: (u16, String)) -> Result<String, SignInFailure> {
 fn from_quote_answer(answer: (u16, String)) -> Result<QuoteToken, SignInFailure> {
     let answer = accepted(answer)?;
     Ok(QuoteToken {
+        lifetime: lifetime(&answer).unwrap_or(USUAL_LIFETIME),
         token: text(&answer, "/data/token")?.to_owned(),
         url: text(&answer, "/data/dxlink-url")?.to_owned(),
     })
+}
+
+fn lifetime(answer: &Value) -> Option<Duration> {
+    let at = |pointer: &str| text(answer, pointer).ok()?.parse::<jiff::Timestamp>().ok();
+    let seconds = at("/data/expires-at")?.as_second() - at("/data/issued-at")?.as_second();
+    u64::try_from(seconds)
+        .ok()
+        .filter(|seconds| *seconds > 0)
+        .map(Duration::from_secs)
 }
 
 #[cfg(test)]
@@ -132,5 +148,10 @@ mod tests {
             Err(SignInFailure::Answered(429))
         );
         assert_eq!(access_token(ok("{}")), Err(SignInFailure::Answered(200)));
+        let lasting = from_quote_answer(ok(
+            r#"{"data":{"token":"q","dxlink-url":"wss://feed.test","issued-at":"2026-12-28T10:00:00.000+00:00","expires-at":"2026-12-28T16:00:00.000+00:00"}}"#,
+        ))
+        .map(|quote| quote.lifetime);
+        assert_eq!(lasting, Ok(Duration::from_secs(6 * 60 * 60)));
     }
 }

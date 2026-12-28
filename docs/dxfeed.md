@@ -55,9 +55,12 @@ refresh token does not expire.
 - `POST /oauth/token` gives an access token (15 minutes, not kept), `GET /api-quote-tokens` the quote
   token (24 hours) and dxLink address, which has to be `wss`. tastytrade turns away a request without
   a `product/version` `User-Agent`.
-- The quote token is kept in memory and renewed after 20 hours by the wall clock (a sleeping computer
-  too); open streams are then reopened with the new one. While renewal fails, the old token is used
-  until it is 23 hours old.
+- The quote token is kept in memory and served until the expiry tastytrade reports
+  (`expires-at` minus `issued-at`, counted on the wall clock, so through sleep too). Four hours
+  before that the keeper thread renews it and reopens the streams; a failed renewal keeps the old
+  one in use.
+- Changing settings keeps the token and any wait after a refusal; only saving or removing
+  credentials clears them.
 - Sign-in blocks only workers (`DxLink::connection`). Streams, which may open on the UI thread, take
   `connection_at_hand`: with no token yet, the keeper thread fetches one and reopens them.
 - One sign-in at a time. After a refusal none for 15 minutes (tastytrade blocks an address after
