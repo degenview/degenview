@@ -2994,9 +2994,24 @@ fn live_crypto_cap_serves_every_index_at_five_minutes_one_hour_and_one_day() {
             assert_eq!(last.volume, 0.0);
             newest.push(last.close);
         }
-        let [total, total2, total3, bitcoin, ether, tether] = newest[..] else {
-            panic!("six indices");
+        let [
+            total,
+            total2,
+            total3,
+            bitcoin,
+            ether,
+            tether,
+            others,
+            others_share,
+        ] = newest[..]
+        else {
+            panic!("eight indices");
         };
+        assert!(total3 > others && others > 0.0, "{timeframe}: {newest:?}");
+        assert!(
+            (3.0..30.0).contains(&others_share),
+            "OTHERS.D {others_share}"
+        );
         assert!(
             total > total2 && total2 > total3 && total3 > 0.0,
             "{timeframe}: {newest:?}"
@@ -3021,13 +3036,13 @@ fn live_crypto_cap_serves_every_index_at_five_minutes_one_hour_and_one_day() {
     let quotes = crypto_cap
         .fetch_quotes(
             Market::Spot,
-            &["TOTAL", "BTC.D", "USDT.D"].map(|id| QuoteRequest::plain(source, id)),
+            &["TOTAL", "BTC.D", "USDT.D", "OTHERS.D"].map(|id| QuoteRequest::plain(source, id)),
         )
         .expect("quotes")
         .outcome
         .quotes;
     println!("quotes: {quotes:?}");
-    assert_eq!(quotes.len(), 3);
+    assert_eq!(quotes.len(), 4);
     assert!(quotes["TOTAL"].previous_day_price.is_some());
     assert!(quotes["USDT.D"].previous_day_price.is_some());
     // TradingView's definition: TOTAL is the market cap of the top 125 coins of the listing
@@ -3575,5 +3590,34 @@ fn live_open_interest_has_candles_a_price_and_a_search_hit() {
             let ranked = search(venue.search(), query).expect(query);
             assert_eq!(ranked[0].symbol, "BTCUSDT.P_OI", "{source:?} {query}");
         }
+    }
+}
+
+#[test]
+#[ignore = "needs the network"]
+fn live_every_exchange_publishes_the_price_step_of_its_bitcoin() {
+    for (source, text) in [
+        (DataSource::Binance, "BTCUSDT"),
+        (DataSource::Binance, "BTCUSDT.P"),
+        (DataSource::Coinbase, "BTC-USD"),
+        (DataSource::Okx, "BTC-USDT"),
+        (DataSource::Kraken, "BTC/USD"),
+        (DataSource::Bybit, "BTCUSDT"),
+        (DataSource::Bybit, "BTCUSDT.P"),
+        (DataSource::Bitget, "BTCUSDT"),
+        (DataSource::Bitget, "BTCUSDT.P"),
+        (DataSource::KuCoin, "BTC-USDT"),
+        (DataSource::BingX, "BTCUSDT"),
+        (DataSource::BingX, "BTCUSDT.P"),
+        (DataSource::Gate, "BTC_USDT"),
+        (DataSource::Mexc, "BTCUSDT"),
+        (DataSource::Bitvavo, "BTC-EUR"),
+        (DataSource::Bitstamp, "BTCUSD"),
+        (DataSource::Robinhood, "BTC-USD"),
+    ] {
+        let steps = venues().venue(source).price_steps().expect("price steps");
+        let step = steps.price_step(symbol(source, text).as_str());
+        eprintln!("{source:?} {text}: {step:?}");
+        assert!(matches!(step, Ok(Some(_))), "{source:?} {text}: {step:?}");
     }
 }

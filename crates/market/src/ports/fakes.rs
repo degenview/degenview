@@ -82,6 +82,11 @@ impl FakeHttp {
         )
     }
 
+    /// Drops every reply still recorded, so that each later request goes unanswered.
+    pub fn forget(&self) {
+        lock(&self.routes).clear();
+    }
+
     /// The next request whose address contains `fragment` fails with `error`.
     pub fn fail(&self, fragment: &str, error: Error) -> &Self {
         self.reply(fragment, Err(error))

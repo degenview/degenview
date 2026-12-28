@@ -1170,6 +1170,10 @@ msgstr ""
 msgid "Add an API key to trade"
 msgstr ""
 
+#: src/ui/settings/brokers.rs
+msgid "Add an API key to view your account"
+msgstr ""
+
 #: src/model/mcp/operation.rs
 msgid "Add an indicator to a chart"
 msgstr ""
@@ -2659,8 +2663,16 @@ msgstr ""
 msgid "Available funds as a share of equity"
 msgstr ""
 
+#: src/trading/broker/backend.rs
+msgid "Available margin"
+msgstr ""
+
 #: src/ui/alert/pine_editor.rs
 msgid "Available placeholders: {placeholders}"
+msgstr ""
+
+#: src/trading/broker/backend.rs
+msgid "Available {available}, used {used}"
 msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
@@ -5195,12 +5207,20 @@ msgid ""
 msgstr ""
 
 #: src/ui/trade/order_sheet/mod.rs
+msgid "Connect it in Settings to see your account here."
+msgstr ""
+
+#: src/ui/trade/order_sheet/mod.rs
 msgid "Connect it in Settings to trade here."
 msgstr ""
 
 #: src/ui/settings/window.rs
 msgid ""
 "Connect the services DegenView reads market data and company filings from."
+msgstr ""
+
+#: src/ui/broker/panel.rs
+msgid "Connect this broker in Settings ▸ Brokers to see your account here."
 msgstr ""
 
 #: src/ui/broker/panel.rs
@@ -6112,6 +6132,18 @@ msgstr ""
 
 #: src/ui/settings/broker_words.rs
 msgid ""
+"Create a new API key, preferably on a sub-account: BingX uses the same key for"
+" its demo and for real trading."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Create a new API key. BingX makes a new key read-only, and that is what "
+"DegenView needs: it only reads your futures account."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
 "Create a new API key. BingX makes a new key read-only: it can read balances "
 "and orders and nothing else."
 msgstr ""
@@ -6763,6 +6795,19 @@ msgstr ""
 
 #: src/native_bridge.rs
 msgid "DegenView on GitHub"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"DegenView only reads the demo account. The same key also reaches your real "
+"account and may trade there, so restrict it to your IP address and keep it "
+"private."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"DegenView only reads this account. Withdrawal and transfer permissions are "
+"never needed."
 msgstr ""
 
 #: src/ui/setup/words.rs
@@ -8147,6 +8192,13 @@ msgstr ""
 msgid "Enable logging."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Enable reading and perpetual futures trading, which BingX asks for on its "
+"demo. Leave withdrawals and every transfer permission off. DegenView only "
+"reads your demo account."
+msgstr ""
+
 #: src/ui/settings/data_sources/mod.rs
 #: src/ui/webhook/editor.rs
 msgid "Enabled"
@@ -8356,6 +8408,7 @@ msgstr ""
 msgid "Entire layout"
 msgstr ""
 
+#: src/ui/broker/positions.rs
 #: src/ui/drawing/properties/coordinates.rs
 #: src/ui/paper/tables.rs
 msgid "Entry"
@@ -8613,6 +8666,11 @@ msgstr ""
 
 #: src/ui/watchlist/rows.rs
 msgid "Expand section"
+msgstr ""
+
+#: src/trading/broker/backend.rs
+msgid ""
+"Experimental: reads your {broker} account. Orders are not placed from here."
 msgstr ""
 
 #: src/trading/broker/backend.rs
@@ -9485,6 +9543,10 @@ msgstr ""
 msgid "Free practice account"
 msgstr ""
 
+#: src/trading/broker/backend.rs
+msgid "Free to open new positions"
+msgstr ""
+
 #: src/ui/setup/words.rs
 msgid "Free with your Apple Account"
 msgstr ""
@@ -9932,6 +9994,10 @@ msgstr ""
 
 #: src/ui/settings/mcp/permissions_sheet.rs
 msgid "Held back: the maximum does not allow this"
+msgstr ""
+
+#: src/trading/broker/backend.rs
+msgid "Held by open positions and orders"
 msgstr ""
 
 #: src/ui/settings/mcp/permissions_sheet.rs
@@ -11250,8 +11316,20 @@ msgstr ""
 msgid "KuCoin markets are written BASE-QUOTE, like BTC-USDT"
 msgstr ""
 
+#: src/ui/broker/chart_trading.rs
+msgid "LIQUIDATION"
+msgstr ""
+
 #: src/ui/trade/venue_pill.rs
 msgid "LIVE"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "LIVE LONG"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "LIVE SHORT"
 msgstr ""
 
 #: src/ui/broker/chart_trading.rs
@@ -11517,6 +11595,13 @@ msgstr ""
 msgid "Leave the user name and password out of the address."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Leave trading, withdrawals and every transfer permission off. If BingX then "
+"refuses to show your futures account, enable perpetual futures trading for the"
+" key: BingX may require it even to read. DegenView still sends no order."
+msgstr ""
+
 #: src/model/drawings/style.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Left"
@@ -11603,6 +11688,7 @@ msgstr ""
 msgid "Levels based on log scale"
 msgstr ""
 
+#: src/ui/broker/positions.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/drawing/properties/tests.rs
 #: src/ui/paper/account_sheet.rs
@@ -11908,6 +11994,10 @@ msgstr ""
 
 #: src/model/annotation/link_card.rs
 msgid "Links with a user name or port are not supported."
+msgstr ""
+
+#: src/ui/broker/positions.rs
+msgid "Liquidation"
 msgstr ""
 
 #: src/ui/market_flow/mod.rs
@@ -12403,6 +12493,10 @@ msgid "Make your own"
 msgstr ""
 
 #: src/trading/broker/backend.rs
+msgid "Maker / taker"
+msgstr ""
+
+#: src/trading/broker/backend.rs
 msgid "Maker / taker, {tier}"
 msgstr ""
 
@@ -12439,6 +12533,7 @@ msgid ""
 "automatically."
 msgstr ""
 
+#: src/ui/broker/positions.rs
 #: src/ui/trade/order_sheet/form.rs
 msgid "Margin"
 msgstr ""
@@ -12455,6 +12550,7 @@ msgstr ""
 msgid "Margins"
 msgstr ""
 
+#: src/ui/broker/positions.rs
 #: src/ui/paper/tables.rs
 msgid "Mark"
 msgstr ""
@@ -12476,6 +12572,7 @@ msgstr ""
 #: src/trading/edit/mod.rs
 #: src/ui/alert/pine_editor.rs
 #: src/ui/broker/panel.rs
+#: src/ui/broker/positions.rs
 #: src/ui/market_flow/mod.rs
 #: src/ui/trade/tables.rs
 msgid "Market"
@@ -13816,6 +13913,7 @@ msgstr ""
 msgid "No open position — the transactions below net to zero."
 msgstr ""
 
+#: src/ui/broker/positions.rs
 #: src/ui/paper/tables.rs
 msgid "No open positions"
 msgstr ""
@@ -15009,6 +15107,10 @@ msgstr ""
 msgid "Open orders"
 msgstr ""
 
+#: src/trading/broker/backend.rs
+msgid "Open positions"
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid "Open the API Keys section of the dashboard and generate a key."
 msgstr ""
@@ -16133,6 +16235,8 @@ msgstr ""
 msgid "Position on screen"
 msgstr ""
 
+#: src/trading/broker/backend.rs
+#: src/ui/broker/panel.rs
 #: src/ui/paper/tables.rs
 msgid "Positions"
 msgstr ""
@@ -16140,6 +16244,20 @@ msgstr ""
 #: src/ui/portfolio/holdings.rs
 msgid "Positions appear once a transaction leaves you holding an asset."
 msgstr ""
+
+#: src/ui/broker/positions.rs
+msgid "Positions not read yet"
+msgstr ""
+
+#: src/ui/broker/positions.rs
+msgid "Positions opened at the broker show up here."
+msgstr ""
+
+#: src/trading/broker/backend.rs
+msgid "Positions were last read {count} second ago."
+msgid_plural "Positions were last read {count} seconds ago."
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/trading/paper/stats.rs
 msgid "Positions {positions} · Orders {orders}"
@@ -16558,6 +16676,10 @@ msgstr ""
 #: src/pine_studio/drawer/figures.rs
 #: src/ui/pine/report.rs
 msgid "Profit factor"
+msgstr ""
+
+#: src/trading/broker/backend.rs
+msgid "Profit or loss of the open positions at the mark price"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
@@ -17101,6 +17223,10 @@ msgstr ""
 
 #: src/trading/broker/backend.rs
 msgid "Reconnecting ({reason}). New orders are paused."
+msgstr ""
+
+#: src/trading/broker/backend.rs
+msgid "Reconnecting ({reason}). What is shown may be out of date."
 msgstr ""
 
 #: src/ui/market_flow/book/mod.rs
@@ -19760,6 +19886,7 @@ msgstr ""
 
 #: src/trading/confirm.rs
 #: src/ui/broker/panel.rs
+#: src/ui/broker/positions.rs
 #: src/ui/market_flow/book/tape.rs
 #: src/ui/market_flow/mod.rs
 #: src/ui/paper/tables.rs
@@ -19962,6 +20089,7 @@ msgstr ""
 #: src/trading/confirm.rs
 #: src/trading/edit/mod.rs
 #: src/ui/broker/panel.rs
+#: src/ui/broker/positions.rs
 #: src/ui/market_flow/book/tape.rs
 #: src/ui/market_flow/mod.rs
 #: src/ui/paper/tables.rs
@@ -20544,6 +20672,10 @@ msgstr ""
 msgid "Stop-limit"
 msgstr ""
 
+#: src/model/broker/ticket.rs
+msgid "Stop-market"
+msgstr ""
+
 #: src/pine_studio/debug/panel/mod.rs
 msgid "Stopped"
 msgstr ""
@@ -20956,6 +21088,14 @@ msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Take the user and password out of the address and set them below."
+msgstr ""
+
+#: src/model/broker/ticket.rs
+msgid "Take-profit"
+msgstr ""
+
+#: src/model/broker/ticket.rs
+msgid "Take-profit market"
 msgstr ""
 
 #: src/ui/settings/provider_card.rs
@@ -22795,6 +22935,10 @@ msgstr ""
 msgid "They keep their own copies and will offer to upload them again."
 msgstr ""
 
+#: src/ui/broker/positions.rs
+msgid "They show up once the broker answers."
+msgstr ""
+
 #: src/ui/settings/sync.rs
 msgid ""
 "They stay on this Mac. Shortening a very long Pine script or a long trading "
@@ -22939,6 +23083,11 @@ msgstr ""
 
 #: src/ui/settings/graphics.rs
 msgid "This computer"
+msgstr ""
+
+#: src/model/broker/chart.rs
+#: src/trading/broker/backend.rs
+msgid "This connection only reads. Orders are not placed from here."
 msgstr ""
 
 #: src/service/system/entitlements.rs
@@ -24161,11 +24310,13 @@ msgstr ""
 msgid "Unpacking and checking it…"
 msgstr ""
 
+#: src/ui/broker/positions.rs
 #: src/ui/paper/tables.rs
 #: src/ui/portfolio/statistics/hero.rs
 msgid "Unrealized"
 msgstr ""
 
+#: src/trading/broker/backend.rs
 #: src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/overview/summary.rs
 msgid "Unrealized P&L"
@@ -24483,6 +24634,10 @@ msgid "Used in {count} header"
 msgid_plural "Used in {count} headers"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/trading/broker/backend.rs
+msgid "Used margin"
+msgstr ""
 
 #: src/ui/doji/transcript.rs
 msgid "Used {count} tool"
@@ -26436,6 +26591,10 @@ msgstr ""
 msgid "{assets} · {unpriced} unpriced"
 msgstr ""
 
+#: src/trading/broker/backend.rs
+msgid "{asset} equity"
+msgstr ""
+
 #: src/ui/market_flow/flow.rs
 msgid ""
 "{asset}USDT, spot and perpetual, on Binance and Bybit, and {asset}-EUR on "
@@ -28318,6 +28477,14 @@ msgstr ""
 msgid "{signed} from the current price"
 msgstr ""
 
+#: src/ui/broker/chart_trading.rs
+msgid "{size} @ {price}"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "{size} @ {price} · out of date"
+msgstr ""
+
 #: src/ui/doji/transcript.rs
 msgid "{size} KB"
 msgstr ""
@@ -29375,6 +29542,16 @@ msgctxt "logpoint tag"
 msgid "log"
 msgstr ""
 
+#: src/ui/broker/positions.rs
+msgctxt "margin mode"
+msgid "Cross"
+msgstr ""
+
+#: src/ui/broker/positions.rs
+msgctxt "margin mode"
+msgid "Isolated"
+msgstr ""
+
 #: src/ui/chart/symbol_picker/search.rs
 msgctxt "market kind"
 msgid "Option"
@@ -29655,6 +29832,16 @@ msgstr ""
 #: src/model/labels.rs
 msgctxt "overnight price tag"
 msgid "Overnight"
+msgstr ""
+
+#: src/ui/broker/positions.rs
+msgctxt "position side"
+msgid "LONG"
+msgstr ""
+
+#: src/ui/broker/positions.rs
+msgctxt "position side"
+msgid "SHORT"
 msgstr ""
 
 #: src/model/labels.rs
@@ -29975,4 +30162,60 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Create an OAuth application with the read scope at tastytrade (Manage ▸ My Profile ▸ API), then a grant for it. DegenView fetches the daily quote token itself."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Open tastytrade"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Client secret"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Refresh token"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Both are kept in the system's password storage. Leave empty to keep the saved ones."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signing in…"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signed in to tastytrade."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Remove credentials"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not accept the client secret or refresh token."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade could not be reached. It will be tried again."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not give a quote token."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "The saved credentials could not be read. Enter them again."
+msgstr ""
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be removed: {error}"
+msgstr ""
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be saved: {error}"
 msgstr ""

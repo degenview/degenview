@@ -48,6 +48,9 @@ pub struct Outcome {
     /// The refusals are the venue's own word about those symbols (a list of everything it has, or
     /// a symbol asked for by name), so they hold even when no neighbour of them was asked for.
     pub complete: bool,
+    /// The prices are those last kept, answered without asking: the caller asks again at its
+    /// next round instead of after the venue's interval.
+    pub provisional: bool,
 }
 
 /// One request round's answer: what the engine merges, and the work the venue wants run once the
@@ -106,6 +109,7 @@ impl Outcome {
         self.rejected.extend(part.rejected);
         self.failed.extend(part.failed);
         self.complete |= part.complete;
+        self.provisional |= part.provisional;
     }
 
     /// The failure that decides the venue's backoff: a rate limit outranks a plain failure, which
