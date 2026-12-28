@@ -433,6 +433,12 @@ pub fn call(
         }
         // A date written as text is the one `timestamp()` that stays `const`.
         "timestamp" if arguments.len() == 1 => qualifier,
+        // So does the title of a constant enum member; a number, bool or text does not.
+        "str.tostring"
+            if kind_of("value", 0).is_none() && qualifier == Some(Qualifier::Constant) =>
+        {
+            qualifier
+        }
         _ => rule(name).apply(qualifier),
     };
     Inferred::Known(kind, qualifier)
