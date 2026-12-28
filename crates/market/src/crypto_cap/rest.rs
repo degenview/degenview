@@ -1,6 +1,7 @@
 //! The request for one window of the global-metrics history.
 
 use super::interval::{Interval, Window};
+use super::windows::{Point, merged};
 use super::{PACE, parse};
 use crate::error::{ErrorKind, ProviderError};
 use crate::ports::clock::Clock;
@@ -162,27 +163,28 @@ pub(super) fn fetch_window(
     interval: Interval,
     window: &Window,
 ) -> Result<Vec<Reading>, ProviderError> {
-    whole(site, &url(interval, window), parse::readings, |answer| {
-        interval.holed(answer.iter().map(|reading| reading.time_ms))
-    })
+    whole(site, interval, &url(interval, window), parse::readings)
 }
 
-/// [`ask`], and once more uncompressed where the answer is `holed`, keeping the longer of the two:
-/// the website's CDN holds the compressed answer and the plain one apart.
-fn whole<T>(
+/// [`ask`], and once more uncompressed where the answer is holed: the website's CDN holds the
+/// compressed answer and the plain one apart. Two holed ones are [`merged`].
+fn whole<T: Point>(
     site: &Site,
+    interval: Interval,
     url: &str,
     parse: impl Fn(&str) -> Result<Vec<T>, ProviderError>,
-    holed: impl Fn(&[T]) -> bool,
 ) -> Result<Vec<T>, ProviderError> {
     let answer = ask(site, url, &[], &parse)?;
-    if !holed(&answer) {
+    if !T::holed(interval, &answer) {
         return Ok(answer);
     }
-    match ask(site, url, &[("Accept-Encoding", "identity")], &parse) {
-        Ok(plain) if plain.len() > answer.len() => Ok(plain),
-        _ => Ok(answer),
-    }
+    Ok(
+        match ask(site, url, &[("Accept-Encoding", "identity")], &parse) {
+            Ok(plain) if !T::holed(interval, &plain) => plain,
+            Ok(plain) => merged(answer, plain),
+            Err(_) => answer,
+        },
+    )
 }
 
 /// One coin's market caps in `window`. `interval` is one coins have points at (an hour or a day).
@@ -192,10 +194,12 @@ pub(super) fn fetch_coin_window(
     interval: Interval,
     window: &Window,
 ) -> Result<Vec<CoinCap>, ProviderError> {
-    let url = coin_url(id, interval, window);
-    whole(site, &url, parse::coin_caps, |answer| {
-        interval.coin_holed(answer.iter().map(|cap| cap.time_ms))
-    })
+    whole(
+        site,
+        interval,
+        &coin_url(id, interval, window),
+        parse::coin_caps,
+    )
 }
 
 /// CoinMarketCap's listing of coins by market cap, which the website's own table is made of:

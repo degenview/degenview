@@ -548,6 +548,74 @@ fn a_coins_answer_with_a_long_gap_is_asked_again_and_is_not_kept_for_good() {
     assert_eq!(rig.http.urls().len(), 3);
 }
 
+#[test]
+fn a_holed_answer_never_makes_a_window_final_however_little_it_adds() {
+    let rig = Rig::new();
+    let interval = Interval::Day1;
+    let window = interval.windows(NOW - 3_000 * DAY_MS, NOW)[0];
+    let rows = |days: i64, step: usize| {
+        let rows: Vec<String> = (0..days)
+            .step_by(step)
+            .map(|day| row(window.start_ms + day * DAY_MS, 1e12))
+            .collect();
+        body_of(&rows)
+    };
+    let site = rest::Site::new(rig.http.clone(), rig.clock.clone());
+    let read = |now_ms: i64| {
+        windows::readings(
+            &*rig.cache,
+            interval,
+            &[window],
+            now_ms,
+            |interval, window| rest::fetch_window(&site, interval, window),
+        )
+        .expect("readings")
+        .len()
+    };
+    let address = "interval=1d";
+    // Kept while the window was filling.
+    let filling = window.start_ms + 100 * DAY_MS;
+    rig.http.on(address, &rows(100, 1));
+    assert_eq!(read(filling), 100);
+    // Asked again once it is over: a holed answer with nothing the kept copy lacks.
+    let over = window.end_ms + 2 * DAY_MS;
+    let wait = |ms: i64| Duration::from_millis(u64::try_from(ms).expect("later"));
+    rig.clock.advance(wait(over - filling));
+    rig.http.on(address, &rows(100, 2));
+    assert_eq!(read(over), 100);
+    rig.clock.advance(wait(DAY_MS));
+    rig.http.on(address, &rows(2_000, 1));
+    assert_eq!(read(over + DAY_MS), 2_000);
+}
+
+#[test]
+fn a_coins_whole_answer_stands_though_the_holed_one_has_as_many_points() {
+    let rig = Rig::new();
+    let interval = Interval::Day1;
+    let window = interval.windows(NOW - 3_000 * DAY_MS, NOW)[0];
+    let body = |days: Vec<i64>| {
+        let rows: Vec<String> = days
+            .iter()
+            .map(|day| {
+                format!(
+                    r#"{{"quote":{{"timestamp":"{}","marketCap":1e9}}}}"#,
+                    iso8601(window.start_ms + day * DAY_MS)
+                )
+            })
+            .collect();
+        body_of(&rows)
+    };
+    let site = rest::Site::new(rig.http.clone(), rig.clock.clone());
+    let address = "interval=1d";
+    // The compressed answer: 100 points and a month's gap. The plain one: 100 and none.
+    let holed: Vec<i64> = (0..50).chain(80..130).collect();
+    let whole: Vec<i64> = (0..300).step_by(3).collect();
+    rig.http.on(address, &body(holed)).on(address, &body(whole));
+    let caps = rest::fetch_coin_window(&site, 2, interval, &window).expect("caps");
+    assert_eq!(caps.len(), 100);
+    assert_eq!(caps[99].time_ms, window.start_ms + 297 * DAY_MS);
+}
+
 fn error_body(code: &str, message: &str) -> String {
     format!(r#"{{"status":{{"error_code":"{code}","error_message":"{message}"}}}}"#)
 }

@@ -4,7 +4,8 @@
 //! A window that is over is kept for good; the one still filling is asked again after a while; and
 //! when a request fails the kept readings are used however old, so an outage or a "system is busy"
 //! costs a chart nothing it already had. An answer with holes ([`Interval::holed`],
-//! [`Interval::coin_holed`]) is never kept for good: it is asked again, and does not take the place of a fuller one.
+//! [`Interval::coin_holed`]) is never kept for good: it is asked again, and its points are added
+//! to the kept ones ([`merged`]).
 
 use super::interval::{Interval, Window};
 use crate::error::ProviderError;
@@ -12,6 +13,7 @@ use crate::ports::cache::CacheStore;
 use degenview_market_core::market::crypto_cap::{CoinCap, Reading, TETHER_ID};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 /// The readings of every window, oldest first. `fetch` asks the network for one window.
@@ -66,20 +68,41 @@ pub(super) fn coin_caps(
 }
 
 /// What a window holds, and whether an answer of it lacks steps it should have.
-trait Point: Sized {
+pub(super) trait Point: Sized {
+    fn time_ms(&self) -> i64;
     fn holed(interval: Interval, points: &[Self]) -> bool;
 }
 
 impl Point for Reading {
+    fn time_ms(&self) -> i64 {
+        self.time_ms
+    }
+
     fn holed(interval: Interval, readings: &[Self]) -> bool {
         interval.holed(readings.iter().map(|reading| reading.time_ms))
     }
 }
 
 impl Point for CoinCap {
+    fn time_ms(&self) -> i64 {
+        self.time_ms
+    }
+
     fn holed(interval: Interval, caps: &[Self]) -> bool {
         interval.coin_holed(caps.iter().map(|cap| cap.time_ms))
     }
+}
+
+/// The points of both answers of one window, oldest first, `newer`'s where both have a time. Holed
+/// answers lack different steps, and a count does not say which lacks fewer: the website thins a
+/// coin's history, so a whole answer of it can have fewer points than a holed one.
+pub(super) fn merged<T: Point>(older: Vec<T>, newer: Vec<T>) -> Vec<T> {
+    let points: BTreeMap<i64, T> = older
+        .into_iter()
+        .chain(newer)
+        .map(|point| (point.time_ms(), point))
+        .collect();
+    points.into_values().collect()
 }
 
 /// The points of every window, each kept under `namespace`.
@@ -124,16 +147,20 @@ fn window_points<T: Point + Serialize + DeserializeOwned + Clone>(
     {
         return Ok(hit.value.clone());
     }
+    let is_first = kept.is_none();
     match fetch(interval, window) {
-        Ok(mut readings) => {
-            if let Some(hit) = kept
-                && hit.value.len() > readings.len()
-                && T::holed(interval, &readings)
-            {
-                readings = hit.value;
+        Ok(answer) => {
+            let answer_holed = T::holed(interval, &answer);
+            let points = match kept {
+                Some(hit) if answer_holed => merged(hit.value, answer),
+                _ => answer,
+            };
+            // Keeping dates the copy now, and one that shows no hole would then stand for good.
+            // After a holed answer only a copy that still shows one, or a first one, is kept.
+            if !answer_holed || T::holed(interval, &points) || is_first {
+                cache.put(namespace, &key, &points);
             }
-            cache.put(namespace, &key, &readings);
-            Ok(readings)
+            Ok(points)
         }
         Err(error) => kept.map(|hit| hit.value).ok_or(error),
     }
