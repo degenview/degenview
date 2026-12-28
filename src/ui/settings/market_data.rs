@@ -286,10 +286,13 @@ fn unfolded(ui: &mut egui::Ui, page: &mut Page<'_>, service: Service, asked: &mu
     }
     match service {
         Service::DxFeed => {
-            if let Some((settings, token)) =
-                dxfeed::body(ui, &mut page.forms.dxfeed, &page.inputs.dxfeed)
-            {
-                asked.forms.push(FormAction::SetDxFeed(settings, token));
+            if let Some(save) = dxfeed::body(
+                ui,
+                &mut page.forms.dxfeed,
+                &page.inputs.dxfeed,
+                page.inputs.dxfeed_sign_in,
+            ) {
+                asked.forms.push(FormAction::SetDxFeed(save));
             }
         }
         Service::Tiingo => tiingo::history_body(ui, page.tiingo, &mut asked.tiingo),

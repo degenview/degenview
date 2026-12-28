@@ -4,6 +4,7 @@ use super::wire::{LIST_STATUSES, data_of, endpoint, listing};
 use super::{BASE_URL, Bitget};
 use crate::catalog::search::{self, ListedMarket};
 use crate::error::ProviderError;
+use crate::venue::price_steps::PriceSteps;
 use crate::venue::search::{Found, SymbolSearch, TraditionalListings};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::grammar::perpetual::{join_market, split_market};
@@ -32,6 +33,9 @@ pub(super) struct Pair {
     /// Set for a perpetual of a stock, fund, commodity or currency, not of a coin.
     #[serde(default)]
     traditional: Option<TraditionalAsset>,
+    /// The smallest step its price moves in, as written.
+    #[serde(default)]
+    tick: Option<String>,
 }
 
 /// Gold held as a token: flagged a real-world asset (`isRwa`) like a share, but a coin.
@@ -60,6 +64,10 @@ impl ListedMarket for Pair {
 
     fn id(&self) -> &str {
         &self.id
+    }
+
+    fn price_step(&self) -> Option<&str> {
+        self.tick.as_deref()
     }
 
     fn sides(&self) -> Option<(&str, &str)> {
@@ -132,6 +140,18 @@ fn is_nameable(id: &str, quote: &str) -> bool {
             .is_some_and(|read| read.eq_ignore_ascii_case(quote))
 }
 
+/// Spot counts a price in places; a perpetual also says how many of the last place a step is.
+fn price_step_of(market: Market, row: &Value) -> Option<String> {
+    match market {
+        Market::Spot => search::step_of_places(row, "pricePrecision"),
+        Market::Perpetual => {
+            let places: u32 = search::step_field(row, "pricePlace")?.parse().ok()?;
+            let end = search::step_field(row, "priceEndStep")?;
+            Some(format!("{end}e-{places}"))
+        }
+    }
+}
+
 /// The trading markets of `market`'s list.
 fn parse_pairs(market: Market, body: &str) -> Result<Vec<Pair>, ProviderError> {
     Ok(data_of(market, body)?
@@ -154,9 +174,17 @@ fn parse_pairs(market: Market, body: &str) -> Result<Vec<Pair>, ProviderError> {
                 base,
                 quote: quote.to_uppercase(),
                 id,
+                tick: price_step_of(market, row),
             })
         })
         .collect())
+}
+
+impl PriceSteps for Bitget {
+    fn price_step(&self, symbol: &str) -> Result<Option<f64>, ProviderError> {
+        let market = split_market(symbol).1;
+        search::price_step(self.catalog(market), symbol, || self.download_pairs(market))
+    }
 }
 
 #[cfg(test)]

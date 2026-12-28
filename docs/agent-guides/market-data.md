@@ -13,6 +13,7 @@
    `depth`, `liquidations`, `taker_flow` and `wire` for shared response shapes.
    - Implement candles (`CandleSource` or `NewestCandles`) and `SymbolSearch`. Implement optional
      `QuoteSource`, `PoolChains`, `CandleStream`, `QuoteStream`, `Trending`, `NamedAssets`,
+     `PriceSteps` (every exchange that publishes a step: [Price steps](#price-steps)),
      `CoinDirectory` (CoinGecko rank and artwork), and `ExchangeVenue` (depth, liquidations and
      taker flow) where supported. Unsupported accessors return `None`. Capability types live in
      `degenview_market::venue`.
@@ -97,6 +98,17 @@ Search groups `SearchResult::event` choices as a tree. Choices selected from one
 `EventInfo::series` holds them, the first supplies symbol and candles, `ChartCard::set_series` draws
 them by position with end labels. Persisted in `PersistedChart::pm_series`/`title`; not yet in
 watchlists.
+
+## Price steps
+
+An exchange's published tick is `DataSource::min_tick`: what `syminfo.mintick`, order price checks,
+alert steps and drawing nudges count in. A venue keeps it on each market of its catalog
+(`ListedMarket::price_step`, Binance on its own `Pair`) and answers `venue::price_steps::PriceSteps`.
+`service::fetch_candles` publishes it into `degenview_market_core::market::price_step` before the
+candles are asked for, so a chart, script or alert has it. Without one (an unlisted market, no list,
+a source that publishes none) the old guesses stand: the places of the candles for scripts, 1e-8 for
+orders. Hyperliquid publishes a rule that depends on the price (5 significant figures), not a step,
+and is left to the guesses. Unit tests publish nothing from the network.
 
 ## Names and search
 

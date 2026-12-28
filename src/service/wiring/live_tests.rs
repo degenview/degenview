@@ -3577,3 +3577,32 @@ fn live_open_interest_has_candles_a_price_and_a_search_hit() {
         }
     }
 }
+
+#[test]
+#[ignore = "needs the network"]
+fn live_every_exchange_publishes_the_price_step_of_its_bitcoin() {
+    for (source, text) in [
+        (DataSource::Binance, "BTCUSDT"),
+        (DataSource::Binance, "BTCUSDT.P"),
+        (DataSource::Coinbase, "BTC-USD"),
+        (DataSource::Okx, "BTC-USDT"),
+        (DataSource::Kraken, "BTC/USD"),
+        (DataSource::Bybit, "BTCUSDT"),
+        (DataSource::Bybit, "BTCUSDT.P"),
+        (DataSource::Bitget, "BTCUSDT"),
+        (DataSource::Bitget, "BTCUSDT.P"),
+        (DataSource::KuCoin, "BTC-USDT"),
+        (DataSource::BingX, "BTCUSDT"),
+        (DataSource::BingX, "BTCUSDT.P"),
+        (DataSource::Gate, "BTC_USDT"),
+        (DataSource::Mexc, "BTCUSDT"),
+        (DataSource::Bitvavo, "BTC-EUR"),
+        (DataSource::Bitstamp, "BTCUSD"),
+        (DataSource::Robinhood, "BTC-USD"),
+    ] {
+        let steps = venues().venue(source).price_steps().expect("price steps");
+        let step = steps.price_step(symbol(source, text).as_str());
+        eprintln!("{source:?} {text}: {step:?}");
+        assert!(matches!(step, Ok(Some(_))), "{source:?} {text}: {step:?}");
+    }
+}

@@ -10,6 +10,13 @@ script, its own loop and private draft, under the same name, mark and choice of 
 View ▸ Doji there opens and closes its panel (`DojiWindow::toggle`). The sidebar and the window of its
 own are not tied to a tab.
 
+## Teaching Doji a strategy
+
+The empty chat in Act mode offers **Turn my trading strategy into a backtest**. There is no separate
+wizard: the flow is the system prompt (`crates/doji/src/prompt.rs`) over the ordinary tools. Doji asks
+for the missing rules, lists them for the user to confirm, and only then writes a `strategy()` script
+with costs set, adds it to a chart and reports what `degenview_get_pine_report` says.
+
 ## Layers
 
 | Layer | Where | Owns |
