@@ -75,20 +75,22 @@ multiplier, tick, contract size, decimals, grid, month cycle, roll rule and mark
 
   | Products | Sessions before | Of |
   | --- | --- | --- |
-  | Equity index | 3 | last trading day |
-  | CL, MCL | 2 | last trading day |
-  | BZ, currencies | 1 | last trading day |
+  | ES, NQ, YM, MES, MNQ, MYM | 3 | last trading day |
+  | RTY, M2K, CL, BZ | 2 | last trading day |
+  | MCL, currencies | 1 | last trading day |
   | NG | 0 (on the day) | last trading day |
+  | ZC | 10 | last trading day |
   | HO, RB | 11 | last trading day |
+  | ZL | 16 | last trading day |
   | GC, MGC, SI, SIL, HG, Treasuries | 2 | 1st of the contract month |
   | PL | 3 | 1st of the contract month |
   | PA | 0 (first session) | 1st of the contract month |
-  | ZC, ZW, KE | 1 | 1st of the contract month |
-  | ZS, ZM, ZL | 10 | 1st of the contract month |
+  | ZW, KE, ZS, ZM | 10 | 1st of the contract month |
 
-  Measured on ES, CL, BZ, NG, HO, RB, 6E, GC, SI, PL, PA, ZN, ZC and ZS; the other products take
-  their sibling's rule. ZC was a session off on two of five rolls. Months outside a product's cycle
-  are skipped (GC: G J M Q Z; ZS: F H K N X).
+  All 36 were compared with TradingView's `1!` daily bars over 2025 and 2026, matching each day to
+  the contract with the same bar: the front month agrees on every day matched. Months outside a
+  product's cycle are skipped (GC: G J M Q Z; ZS: F H K N X; ZM and ZL: F H K N Z, never August,
+  September or October).
 - **Requests.** A front month asks its older months again on every refresh, and the program refuses
   repeats, so past futures bars are held for ten minutes. A thin month is asked again until it
   reaches the day it took over.
@@ -190,8 +192,8 @@ subscription: the contract details of each exchange (symbols, especially `6E`'s 
 multiplier 1000, `KE` and `HG` (their price units are not in `ibapi`'s measurements), the trading
 classes; `real_expiration_date`); whether delayed history is served to every account; that history of an expired month
 answers by contract id with `include_expired`; the dates of intraday bars in the evening session; the
-daily close against the settlement; the roll days against TradingView's `ES1!`, `CL1!`, `GC1!` and
-`ZC1!`; `6J` price units.
+daily close against the settlement; the last trade days the program reports against TradingView's;
+`6J` price units.
 
 This was written from `ibapi`'s documented wire facts and its source; no TWS or IB Gateway was
 available when it was built (the fake above stands in for the wire). **Check on first live run:** volume units against TradingView (shares,

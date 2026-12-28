@@ -366,7 +366,7 @@ pub static PRODUCTS: [Product; 36] = [
         50.0,
         Globex,
         "HMUZ",
-        BeforeExpiry(3),
+        BeforeExpiry(2),
         Some(Mark::Index("2000"))
     ),
     product!(
@@ -430,7 +430,7 @@ pub static PRODUCTS: [Product; 36] = [
         5.0,
         Globex,
         "HMUZ",
-        BeforeExpiry(3),
+        BeforeExpiry(2),
         Some(Mark::Index("2000"))
     ),
     product!(
@@ -638,7 +638,7 @@ pub static PRODUCTS: [Product; 36] = [
         100.0,
         Globex,
         "FGHJKMNQUVXZ",
-        BeforeExpiry(2),
+        BeforeExpiry(1),
         Some(Mark::Energy)
     ),
     product!(
@@ -654,7 +654,7 @@ pub static PRODUCTS: [Product; 36] = [
         1_000.0,
         Globex,
         "FGHJKMNQUVXZ",
-        BeforeExpiry(1),
+        BeforeExpiry(2),
         Some(Mark::Energy)
     ),
     product!(
@@ -718,7 +718,7 @@ pub static PRODUCTS: [Product; 36] = [
         5_000.0,
         Grains,
         "HKNUZ",
-        BeforeDeliveryMonth(1),
+        BeforeExpiry(10),
         None
     ),
     product!(
@@ -734,7 +734,7 @@ pub static PRODUCTS: [Product; 36] = [
         5_000.0,
         Grains,
         "HKNUZ",
-        BeforeDeliveryMonth(1),
+        BeforeDeliveryMonth(10),
         None
     ),
     product!(
@@ -750,7 +750,7 @@ pub static PRODUCTS: [Product; 36] = [
         5_000.0,
         Grains,
         "HKNUZ",
-        BeforeDeliveryMonth(1),
+        BeforeDeliveryMonth(10),
         None
     ),
     product!(
@@ -781,7 +781,7 @@ pub static PRODUCTS: [Product; 36] = [
         0.1,
         100.0,
         Grains,
-        "FHKNQUVZ",
+        "FHKNZ",
         BeforeDeliveryMonth(10),
         None
     ),
@@ -797,8 +797,8 @@ pub static PRODUCTS: [Product; 36] = [
         0.01,
         60_000.0,
         Grains,
-        "FHKNQUVZ",
-        BeforeDeliveryMonth(10),
+        "FHKNZ",
+        BeforeExpiry(16),
         None
     ),
     product!(
@@ -944,6 +944,29 @@ mod tests {
         // `ZM` alone is Zoom: its logo, its name on alerts.
         for id in ["ZM1!", "ZMZ2026", "ES1!"] {
             assert_eq!(DataSource::Ibkr.base_asset(id), id);
+        }
+    }
+
+    /// The first session TradingView's `1!` chart showed the next month, read on its daily bars.
+    #[test]
+    fn a_month_is_left_on_the_day_tradingview_leaves_it() {
+        for (root, month, expiry, first_day_of_next) in [
+            ("RTY", (2026, 12), (2026, 12, 18), (2026, 12, 16)),
+            ("MCL", (2026, 12), (2026, 11, 19), (2026, 11, 18)),
+            ("BZ", (2027, 1), (2026, 12, 1), (2026, 11, 27)),
+            ("ZC", (2026, 9), (2026, 9, 14), (2026, 8, 28)),
+            ("ZW", (2026, 12), (2026, 12, 14), (2026, 11, 16)),
+            ("KE", (2026, 12), (2026, 12, 14), (2026, 11, 16)),
+            ("ZM", (2026, 7), (2026, 7, 14), (2026, 6, 16)),
+            ("ZL", (2026, 7), (2026, 7, 14), (2026, 6, 18)),
+        ] {
+            let (product, _) = parse(&format!("{root}1!")).expect("a product");
+            let last = product.last_front_day(listed(month.0, month.1, expiry));
+            let next = (last + 1..)
+                .find(|day| is_trading_day(*day))
+                .expect("a session");
+            let (y, m, d) = first_day_of_next;
+            assert_eq!(next, days_from_civil(y, m, d), "{root}");
         }
     }
 
