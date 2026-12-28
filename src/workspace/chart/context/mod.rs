@@ -351,7 +351,7 @@ impl ChartWorkspace {
 
     /// Whether the chart can trade on paper at all. Having no account yet does not count against
     /// it: choosing an order entry creates the default account, as opening the paper panel does.
-    fn paper_access(chart: &Chart) -> PaperAccess {
+    pub(in crate::workspace) fn paper_access(chart: &Chart) -> PaperAccess {
         if !chart.is_market() || !chart.source.has_tradable_price_of(&chart.symbol) {
             PaperAccess::Unsupported
         } else {
@@ -373,12 +373,7 @@ impl ChartWorkspace {
             .map(|candle| candle.close);
         let instrument = Self::paper_instrument(chart);
         let live = self.live_facts(chart);
-        // On a live venue the menu offers live orders, not paper ones.
-        let paper = if live.is_some() {
-            PaperAccess::Unsupported
-        } else {
-            Self::paper_access(chart)
-        };
+        let paper = self.menu_paper_access(chart);
         let quantity = if paper == PaperAccess::Unsupported {
             String::new()
         } else {
