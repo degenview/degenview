@@ -1,11 +1,11 @@
 //! The first step for a web API or a stream: what to ask or listen to, and how to sign in.
 
-use super::{Sheet, advanced_toggle, found, note, pick, text_field};
+use super::{Sheet, SheetEvent, advanced_toggle, found, note, pick, text_field};
 use crate::i18n::tr;
 use crate::model::custom::{AuthKind, Form, PageKind, WebForm};
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, REGULAR, size};
-use crate::ui::settings::data_sources::{Action, words};
+use crate::ui::settings::data_sources::words;
 use crate::ui::settings::window::{card, row, status_message};
 use crate::ui::theme;
 use degenview_data::rest::Method;
@@ -14,7 +14,7 @@ use eframe::egui;
 /// What an address and a body may name, as written there.
 const PLACEHOLDERS: &str = "{since} {since_ms} {since_iso} {until} {page} {offset} {cursor}";
 
-pub(super) fn step(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action>) {
+pub(super) fn step(ui: &mut egui::Ui, open: &mut Sheet, events: &mut Vec<SheetEvent>) {
     let stream = open.form.as_ref().is_some_and(Form::is_stream);
     note(
         ui,
@@ -73,12 +73,12 @@ pub(super) fn step(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action
             tr!("Test request")
         };
         if kit::push_button(ui, None, test, !open.looking && typed).clicked() || entered {
-            actions.push(Action::TestRequest);
+            events.push(SheetEvent::TestRequest);
         }
         if !editing
             && kit::push_button(ui, None, tr!("Use a saved setup…"), !open.looking).clicked()
         {
-            actions.push(Action::ChooseSetup);
+            events.push(SheetEvent::ChooseSetup);
         }
         if open.looking {
             ui.add(kit::loading::LoadingIndicator::new().size(14.0));

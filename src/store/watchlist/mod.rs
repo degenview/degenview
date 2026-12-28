@@ -9,6 +9,7 @@ use crate::model::watchlist::{
     WatchlistInstrument, WatchlistSort, WatchlistSymbolDisplay,
 };
 use crate::store::{Document, SharedStore};
+use degenview_data_core::SymbolDefinition;
 use degenview_market_core::lock::lock;
 use degenview_market_core::{DataSource, InstrumentId};
 use std::collections::HashMap;
@@ -376,6 +377,12 @@ impl WatchlistStore {
                 false
             }
         }
+    }
+
+    /// The custom series persisted on this computer.
+    pub fn data_series(&self) -> Vec<SymbolDefinition> {
+        let store = lock(&self.store);
+        store.data_series()
     }
 
     /// The Favorites list id (always present after construction).

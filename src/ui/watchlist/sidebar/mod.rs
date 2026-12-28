@@ -6,28 +6,34 @@
 //! shows, its filter and its highlighted row live in `WatchlistSidebarState`.
 
 use crate::i18n::tr;
+use crate::model::custom::Draft;
 use crate::model::watchlist;
 use crate::model::watchlist::layout::{Filter, Flags, Row};
 use crate::model::watchlist::quote::WatchlistQuote;
-use crate::model::watchlist::text::ImportReport;
+use crate::model::watchlist::text::{self, ImportReport};
 use crate::model::watchlist::{
     EntryId, Watchlist, WatchlistColumn, WatchlistDisplaySettings, WatchlistError, WatchlistFlag,
     WatchlistInstrument, WatchlistNotice, WatchlistSort, WatchlistSymbolDisplay,
 };
+use crate::service::system::file_dialog;
 use crate::service::work_queue::Pending;
 use crate::ui::fundamentals::financials::Place;
 use crate::ui::fundamentals::summary::SummaryState;
 use crate::ui::icons::{self, Icon};
+use crate::ui::settings::data_sources::sheet::{self, Sheet, SheetEvent};
 use crate::ui::theme;
 use crate::ui::watchlist::style;
 use content::content;
+use degenview_data::detect::detect;
+use degenview_data::source::Connector;
 use degenview_fundamentals::{Day, Snapshot};
 use degenview_market_core::InstrumentId;
 use degenview_market_core::market::trend::{DayVolume, Trend};
 use eframe::egui::{self, Align, Rect, RichText, Sense, Stroke, Vec2};
 use header::{filter_field, header};
 use modals::modals;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
+use std::path::Path;
 
 mod content;
 mod detail;
@@ -153,6 +159,18 @@ pub enum WatchlistAction {
     Export {
         list: EntryId,
     },
+    /// Import a local data source from a file: open the shared import sheet for the current list.
+    ImportLocalSource {
+        list: Option<EntryId>,
+        add_to_favorites: bool,
+    },
+    /// The import sheet finished: add the drafted custom source to the catalog, then optionally to
+    /// Favorites.
+    ImportSource {
+        draft: Box<Draft>,
+        list: Option<EntryId>,
+        add_to_favorites: bool,
+    },
     CopyText(String),
     DismissError,
 }
@@ -248,6 +266,10 @@ pub struct WatchlistSidebarState {
     import_text: Option<String>,
     import_picker: Option<Pending<Result<Option<String>, String>>>,
     import_error: Option<String>,
+    /// A local-data import sheet opened from the header, while it is open.
+    import_sheet: Option<Sheet>,
+    /// The list (and whether to add to Favorites) the open import sheet belongs to.
+    importing: Option<(Option<EntryId>, bool)>,
     shows_detail: bool,
     /// The fundamentals under the detail card.
     summary: SummaryState,
@@ -279,6 +301,8 @@ impl Default for WatchlistSidebarState {
             import_text: None,
             import_picker: None,
             import_error: None,
+            import_sheet: None,
+            importing: None,
             shows_detail: Self::default_shows_detail(),
             summary: SummaryState::default(),
             detail_demand: None,
@@ -302,6 +326,12 @@ impl WatchlistSidebarState {
     /// [`WatchlistAction::ChooseImportFile`]; its text fills the sheet when it arrives.
     pub fn read_import_file(&mut self, job: Pending<Result<Option<String>, String>>) {
         self.import_picker = Some(job);
+    }
+
+    /// The header asked to import a local source: remember the list and whether to add it to
+    /// Favorites, so the import sheet knows what to fill in when it finishes.
+    pub fn set_importing(&mut self, list: Option<EntryId>, add_to_favorites: bool) {
+        self.importing = Some((list, add_to_favorites));
     }
 
     pub fn minimum_width(&self, lists: &[Watchlist]) -> f32 {
@@ -466,6 +496,47 @@ pub fn show(
     let list = state.shown_list(input.lists);
 
     header(ui, state, input, list, &mut actions);
+    if state.importing.is_some() && state.import_sheet.is_none() {
+        state.import_sheet = Some(Sheet::default());
+    }
+    if state.import_sheet.is_some() {
+        for event in sheet::show(ui.ctx(), &mut state.import_sheet) {
+            match event {
+                SheetEvent::ChooseFile => {
+                    if let Ok(Some(path)) = file_dialog::choose_csv(tr!("Choose a data file"))
+                        && let Some((connector, found)) = import_look_at(&path)
+                        && let Some(sheet) = &mut state.import_sheet
+                    {
+                        sheet.draft = Some(Draft::new(connector, found, BTreeSet::new()));
+                    }
+                }
+                SheetEvent::ReadPath(path) => {
+                    if let Some((connector, found)) = import_look_at(Path::new(path.as_ref()))
+                        && let Some(sheet) = &mut state.import_sheet
+                    {
+                        sheet.draft = Some(Draft::new(connector, found, BTreeSet::new()));
+                    }
+                }
+                SheetEvent::Add(draft) => {
+                    let (list, add_to_favorites) = state.importing.take().unwrap_or((None, false));
+                    actions.push(WatchlistAction::ImportSource {
+                        draft,
+                        list,
+                        add_to_favorites,
+                    });
+                    state.import_sheet = None;
+                }
+                SheetEvent::ChooseSetup | SheetEvent::TestRequest | SheetEvent::ChooseDatabase => {
+                    // Entry points not supported from the watchlist header.
+                }
+            }
+        }
+        // The sheet was closed by Cancel/Esc without adding: drop the pending import so it does
+        // not reopen on the next frame.
+        if state.import_sheet.is_none() {
+            state.importing = None;
+        }
+    }
     if state.filter_visible {
         filter_field(ui, state);
     }
@@ -519,6 +590,20 @@ pub fn show(
 
     modals(ui.ctx(), state, input, list, &mut actions);
     actions
+}
+
+/// Read a chosen or typed file and turn it into the connector + detection the shared sheet needs.
+fn import_look_at(
+    path: &std::path::Path,
+) -> Option<(Connector, degenview_data::detect::Detection)> {
+    let text = file_dialog::read_text_up_to(path, text::MAX_IMPORT_BYTES).ok()?;
+    let found = detect(&text.into_bytes(), true).ok()?;
+    let connector = Connector::File {
+        path: path.to_string_lossy().into_owned(),
+        format: found.format.clone(),
+        watch: false,
+    };
+    Some((connector, found))
 }
 
 fn centered_message(ui: &mut egui::Ui, icon: Icon, title: &str, detail: &str) {

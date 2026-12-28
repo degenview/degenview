@@ -1045,6 +1045,10 @@ msgstr ""
 msgid "Add Section…"
 msgstr ""
 
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Add Source & Favorite"
+msgstr ""
+
 #: src/ui/watchlist/sidebar/content.rs
 #: src/ui/watchlist/sidebar/header.rs
 msgid "Add Symbol"
@@ -4282,6 +4286,7 @@ msgid "Choose a condition…"
 msgstr ""
 
 #: src/host/custom/mod.rs
+#: src/ui/watchlist/sidebar/mod.rs
 msgid "Choose a data file"
 msgstr ""
 

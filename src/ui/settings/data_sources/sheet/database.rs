@@ -1,17 +1,16 @@
 //! The first step for a database: where it is and what to ask it.
 
 use super::request::multiline;
-use super::{Sheet, advanced_toggle, found, note, pick, text_field};
+use super::{Sheet, SheetEvent, advanced_toggle, found, note, pick, text_field};
 use crate::i18n::tr;
 use crate::model::custom::{DatabaseForm, EngineKind, Form};
 use crate::ui::icons::Icon;
 use crate::ui::kit;
-use crate::ui::settings::data_sources::Action;
 use crate::ui::settings::window::{card, row, status_message};
 use degenview_data::database::is_local;
 use eframe::egui;
 
-pub(super) fn step(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action>) {
+pub(super) fn step(ui: &mut egui::Ui, open: &mut Sheet, events: &mut Vec<SheetEvent>) {
     note(
         ui,
         tr!("A query of your own, asked again and again. DegenView only ever reads."),
@@ -40,7 +39,7 @@ pub(super) fn step(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action
             }
         });
         match form.engine {
-            EngineKind::Sqlite => file(ui, form, open.looking, actions),
+            EngineKind::Sqlite => file(ui, form, open.looking, events),
             EngineKind::Postgres => server(ui, form, editing),
         }
     });
@@ -61,12 +60,12 @@ pub(super) fn step(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action
     let typed = !form.query.trim().is_empty();
     ui.horizontal(|ui| {
         if kit::push_button(ui, None, tr!("Test query"), !open.looking && typed).clicked() {
-            actions.push(Action::TestRequest);
+            events.push(SheetEvent::TestRequest);
         }
         if !editing
             && kit::push_button(ui, None, tr!("Use a saved setup…"), !open.looking).clicked()
         {
-            actions.push(Action::ChooseSetup);
+            events.push(SheetEvent::ChooseSetup);
         }
         if open.looking {
             ui.add(kit::loading::LoadingIndicator::new().size(14.0));
@@ -87,7 +86,7 @@ pub(super) fn step(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action
     }
 }
 
-fn file(ui: &mut egui::Ui, form: &mut DatabaseForm, looking: bool, actions: &mut Vec<Action>) {
+fn file(ui: &mut egui::Ui, form: &mut DatabaseForm, looking: bool, events: &mut Vec<SheetEvent>) {
     text_field(
         ui,
         "data-source-database-path",
@@ -97,7 +96,7 @@ fn file(ui: &mut egui::Ui, form: &mut DatabaseForm, looking: bool, actions: &mut
         &mut form.path,
     );
     if kit::push_button(ui, Some(Icon::Folder), tr!("Choose file…"), !looking).clicked() {
-        actions.push(Action::ChooseDatabase);
+        events.push(SheetEvent::ChooseDatabase);
     }
 }
 

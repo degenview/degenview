@@ -30,10 +30,11 @@ pub(super) fn header(
     );
     let filter_rect = options_rect.translate(Vec2::new(-32.0, 0.0));
     let add_rect = filter_rect.translate(Vec2::new(-32.0, 0.0));
+    let import_rect = add_rect.translate(Vec2::new(-32.0, 0.0));
     let selector_rect = Rect::from_min_max(
         Pos2::new(rect.left() + LEADING_INSET, rect.center().y - 13.0),
         Pos2::new(
-            (add_rect.left() - 8.0).max(rect.left() + LEADING_INSET + 64.0),
+            (import_rect.left() - 8.0).max(rect.left() + LEADING_INSET + 64.0),
             rect.center().y + 13.0,
         ),
     );
@@ -52,6 +53,23 @@ pub(super) fn header(
     if add.clicked() {
         actions.push(WatchlistAction::AddSymbol {
             list: list.map(|list| list.id),
+        });
+    }
+    let enabled = !input.load_failed && list.is_some();
+    let import = kit::hover_button(
+        ui,
+        import_rect,
+        Id::unique("watchlist-add-source"),
+        Icon::Download,
+        tr!("Add Source & Favorite"),
+        true,
+        enabled,
+    );
+    let import = crate::ui::accessibility::label(import, tr!("Add Source & Favorite"));
+    if import.clicked() {
+        actions.push(WatchlistAction::ImportLocalSource {
+            list: list.map(|list| list.id),
+            add_to_favorites: true,
         });
     }
     let filtering = state.filter_visible || state.filter.is_active();

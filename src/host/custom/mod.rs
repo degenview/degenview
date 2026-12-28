@@ -6,6 +6,7 @@ mod push;
 
 use crate::i18n::{tr, tr_n};
 use crate::model::custom::{Asked, DatabaseForm, Draft, Form, Reuse, Secret, WebForm};
+use crate::model::watchlist::WatchlistError;
 use crate::service::custom::import::ImportError;
 use crate::service::custom::{
     HistoryFailure, Refusal, catalog, database, import, library, stream, supervisor, web,
@@ -77,6 +78,21 @@ impl DataSourcesHost {
         self.input.detail = self.detail.shown(ctx, view, &self.input.rows, now_ms);
         self.input.now_ms = now_ms;
         &self.input
+    }
+
+    /// Persists one custom data source with its series and activates it so the supervisor reads
+    /// observations. The watchlist sidebar imports a local source through this seam.
+    pub fn save_and_activate_catalog(
+        store: &Store,
+        source: SourceDefinition,
+        series: Vec<SymbolDefinition>,
+    ) -> Result<(), WatchlistError> {
+        let changed =
+            catalog::save(store, source, series).map_err(|_error| WatchlistError::SaveFailed)?;
+        changed
+            .activate()
+            .map_err(|_error| WatchlistError::SaveFailed)?;
+        Ok(())
     }
 
     /// Takes in what finished since the last frame.
