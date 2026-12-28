@@ -477,12 +477,29 @@ impl PineLayer<'_> {
         let count = self.slots(output.ahead.values.len());
         let width = output.line_width as f32;
         let dashes = plot_dashes(output.line_style, width);
-        // How long the unbroken line is so far: its dashes run on over a change of colour.
-        let mut travelled = 0.0;
+        let stepped = matches!(
+            output.style,
+            PlotStyle::Stepline | PlotStyle::SteplineDiamond
+        );
+        // Where along its dashes the next path starts: they run on over a change of colour, and
+        // TradingView counts them back from the line's end, which closes a whole dash. So they stay
+        // on the bars while the chart is panned.
+        let mut travelled = dashes.map_or(0.0, |(dash, _)| {
+            let length: f32 = (1..count)
+                .filter_map(|i| Some((point(i - 1)?, point(i)?)))
+                .map(|(from, to)| {
+                    if stepped {
+                        (to.x - from.x).abs() + (to.y - from.y).abs()
+                    } else {
+                        from.distance(to)
+                    }
+                })
+                .sum();
+            dash - length
+        });
         let mut i = 0;
         while i < count {
             let Some(start) = point(i) else {
-                travelled = 0.0;
                 i += 1;
                 continue;
             };
@@ -501,10 +518,6 @@ impl PineLayer<'_> {
             };
             let mut j = i;
             let mut previous = start;
-            let stepped = matches!(
-                output.style,
-                PlotStyle::Stepline | PlotStyle::SteplineDiamond
-            );
             while j + 1 < count
                 && let Some(next) = point(j + 1)
                 && color(j + 1) == run_color
@@ -2126,6 +2139,35 @@ mod tests {
             .collect();
         assert!(one.len() > 5, "{one:?}");
         assert_eq!(dashes(alternating), one);
+    }
+
+    #[test]
+    fn dashes_end_whole_at_the_newest_bar() {
+        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
+        for (bars, style) in [
+            (37, PlotStyle::Line),
+            (40, PlotStyle::Line),
+            (41, PlotStyle::Stepline),
+        ] {
+            let candles = candles(bars);
+            let mut output = empty();
+            let mut plot = plot_output(vec![Some(110.0); bars], style);
+            plot.line_style = PlotLineStyle::Dashed;
+            plot.line_width = 2;
+            output.plots.push(plot);
+            let layer = layer(&output, &candles, &x, &y);
+            let last = shapes_of(|painter| layer.draw_plots(painter))
+                .into_iter()
+                .filter_map(|shape| match shape {
+                    Shape::Path(path) => Some(path.points),
+                    _ => None,
+                })
+                .next_back()
+                .expect("a dash");
+            let (from, to) = (last[0].x, last[last.len() - 1].x);
+            assert!((to - x_of(bars as i64 - 1)).abs() < 0.01, "{bars}: {to}");
+            assert!((to - from - 10.0).abs() < 0.01, "{bars}: {from}..{to}");
+        }
     }
 
     #[test]

@@ -5316,6 +5316,39 @@ fn plot_linestyle_refuses_anything_else() {
 }
 
 /// `linestyle` is `plot()`'s last parameter: every argument before it keeps its place.
+// TradingView's compiler on each of these, measured 2026-12-28.
+#[test]
+fn plot_linestyle_is_fixed_for_the_run() {
+    let dashed = "plot.linestyle_dashed";
+    let solid = "plot.linestyle_solid";
+    for accepted in [
+        format!("b = input.bool(true)\nplot(close, linestyle = b ? {dashed} : {solid})"),
+        format!("x = {dashed}\nplot(close, linestyle = x)"),
+        format!("var x = {dashed}\nplot(close, linestyle = x)"),
+        format!("f() => {dashed}\nplot(close, linestyle = f())"),
+        format!(
+            "x = switch input.int(1)\n    1 => {dashed}\n    => {solid}\nplot(close, linestyle = x)"
+        ),
+    ] {
+        let codes = diagnostic_codes(&accepted);
+        assert!(
+            !codes.contains(&"PINE3067".to_owned()),
+            "{accepted}: {codes:?}"
+        );
+    }
+    for refused in [
+        format!("plot(close, linestyle = close > open ? {dashed} : {solid})"),
+        format!("plot(close, linestyle = syminfo.mintick > 0 ? {dashed} : {solid})"),
+        format!("x = {solid}\nif close > open\n    x := {dashed}\nplot(close, linestyle = x)"),
+    ] {
+        let codes = diagnostic_codes(&refused);
+        assert!(
+            codes.contains(&"PINE3067".to_owned()),
+            "{refused}: {codes:?}"
+        );
+    }
+}
+
 #[test]
 fn plot_takes_every_argument_by_position() {
     let session = run(

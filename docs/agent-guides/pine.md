@@ -124,7 +124,10 @@ workers that fetch candles.
   constants only (`PINE4047` at run time here, a compile error there). Line, linebr, the step lines and
   area outlines are dashed; dashed is 5 and 6 line widths, dotted 1 and 3 (`pine::geometry::plot_dashes`;
   drawings keep `dash_pattern`). One unbroken line keeps one run of dashes across colour changes
-  (`canvas::dashed_from`). Not done: TradingView also refuses a `series` value, we keep the first bar's.
+  (`canvas::dashed_from`), counted back from
+  its newest drawn point, which closes a whole dash (TradingView sets `lineDashOffset` so). A `simple` or `series` value is a compile error (`PINE3067`, measured 2026-12-28).
+  The checker calls every reassigned variable `series`, so one reassigned without a condition is
+  refused here where TradingView takes it.
 - `fill(plot1, plot2, ..., fillgaps = true)` draws over a bar where a plot is `na` as TradingView does:
   each plot is bridged on its own, straight between its nearest values, within a run of one fill colour;
   at a run's ends a plot with nothing to bridge to closes on the other one, and the edge of the view
