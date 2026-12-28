@@ -459,7 +459,7 @@ fn a_price_step_is_read_from_each_exchanges_own_list() {
             "BTC/USD",
             &[(
                 "AssetPairs",
-                r#"{"error":[],"result":{"XXBTZUSD":{"wsname":"XBT/USD","status":"online","tick_size":"0.1"}}}"#,
+                r#"{"error":[],"result":{"XXBTZUSD":{"wsname":"XBT/USD","status":"online","pair_decimals":1,"tick_size":"1.0"}}}"#,
             )],
             0.1,
         ),

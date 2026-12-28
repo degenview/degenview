@@ -69,7 +69,8 @@ fn parse_pairs(body: &str) -> Result<Vec<Pair>, ProviderError> {
                 id,
                 base,
                 quote,
-                tick: search::step_field(pair, "tick_size"),
+                // Not `tick_size`: on a handful of markets it is ten times what they trade in.
+                tick: search::step_of_places(pair, "pair_decimals"),
             })
         })
         .collect())
