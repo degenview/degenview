@@ -621,6 +621,10 @@ msgid ""
 msgstr "一天即一个 UTC 日期：哥伦比亚交易所在纽约时间 09:30 至 16:00 交易。"
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid "A day is a UTC date: India's National Stock Exchange trades from 09:15 to 15:30 in Mumbai."
+msgstr "一天是一个 UTC 日期：印度国家证券交易所在孟买时间 09:15 至 15:30 交易。"
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid ""
 "A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
 "Riyadh."
@@ -3893,6 +3897,14 @@ msgstr "折叠分组"
 #: src/model/session_stats/mod.rs
 msgid "Colombian exchange days"
 msgstr "哥伦比亚交易所交易日"
+
+#: src/model/session_stats/mod.rs
+msgid "Indian exchange days"
+msgstr "印度交易所交易日"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Indian indices"
+msgstr "印度指数"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Color"

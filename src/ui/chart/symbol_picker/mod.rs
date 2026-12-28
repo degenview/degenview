@@ -729,6 +729,15 @@ impl SymbolPicker {
                 search::us_indices().into_iter().filter(in_scope).collect(),
                 Some(tr!("US indices")),
             );
+            let indian: Vec<SearchResult> = search::indian_indices()
+                .into_iter()
+                .filter(in_scope)
+                .collect();
+            if !indian.is_empty() {
+                rows.heads
+                    .push((rows.items.len(), tr!("Indian indices").to_owned()));
+                rows.items.extend(indian.into_iter().map(Item::Market));
+            }
             let caps: Vec<SearchResult> =
                 search::crypto_caps().into_iter().filter(in_scope).collect();
             if !caps.is_empty() {

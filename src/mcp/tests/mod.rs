@@ -1254,6 +1254,7 @@ fn stub_app(
                 bar_ms: 86_400_000,
                 session: degenview_market_core::market::session::SessionMode::Regular,
                 hours: crate::model::session_stats::MarketHours::Continuous,
+                grid: degenview_market_core::market::bucket::Grid::Utc,
             };
             crate::mcp::session_stats::session_stats(&meta, &chart.candles, &query)
                 .map(|result| McpReply::SessionStats(Box::new(result)))

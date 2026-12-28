@@ -653,6 +653,10 @@ msgid ""
 msgstr "День — это дата UTC: Колумбийская биржа торгует с 09:30 до 16:00 по времени Нью-Йорка."
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid "A day is a UTC date: India's National Stock Exchange trades from 09:15 to 15:30 in Mumbai."
+msgstr "День — это дата по UTC: Национальная фондовая биржа Индии торгует с 09:15 до 15:30 по Мумбаи."
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid ""
 "A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
 "Riyadh."
@@ -4183,6 +4187,14 @@ msgstr "Свернуть раздел"
 #: src/model/session_stats/mod.rs
 msgid "Colombian exchange days"
 msgstr "Биржевые дни Колумбии"
+
+#: src/model/session_stats/mod.rs
+msgid "Indian exchange days"
+msgstr "Дни индийской биржи"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Indian indices"
+msgstr "Индексы Индии"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Color"

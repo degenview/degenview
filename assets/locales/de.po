@@ -625,6 +625,10 @@ msgid ""
 msgstr "Ein Tag ist ein UTC-Datum: Die kolumbianische Börse handelt von 09:30 bis 16:00 Uhr New Yorker Zeit."
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid "A day is a UTC date: India's National Stock Exchange trades from 09:15 to 15:30 in Mumbai."
+msgstr "Ein Tag ist ein UTC-Datum: Die indische National Stock Exchange handelt von 09:15 bis 15:30 Uhr in Mumbai."
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid ""
 "A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
 "Riyadh."
@@ -3922,6 +3926,14 @@ msgstr "Abschnitt einklappen"
 #: src/model/session_stats/mod.rs
 msgid "Colombian exchange days"
 msgstr "Kolumbianische Börsentage"
+
+#: src/model/session_stats/mod.rs
+msgid "Indian exchange days"
+msgstr "Indische Börsentage"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Indian indices"
+msgstr "Indische Indizes"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Color"

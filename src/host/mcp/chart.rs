@@ -603,6 +603,7 @@ pub fn session_statistics(
             data.instrument.source,
             &data.instrument.symbol,
         ),
+        grid: data.instrument.source.market_grid(&data.instrument.symbol),
     };
     crate::mcp::session_stats::session_stats(&meta, data.candles, query)
 }
