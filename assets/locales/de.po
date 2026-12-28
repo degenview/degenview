@@ -27235,19 +27235,9 @@ msgstr "MetaTrader 5 hat nicht geantwortet: {error}"
 msgid "MetaTrader 5 is downloading this history. It shows in a moment"
 msgstr "MetaTrader 5 lädt diesen Verlauf herunter. Er erscheint gleich"
 
-#: src/ui/setup/words.rs
-msgid ""
-"MetaTrader 5 is running on this computer. DegenView can chart your broker's "
-"symbols from it. It only reads: it never signs in or places orders."
-msgstr "MetaTrader 5 läuft auf diesem Computer. DegenView kann daraus die Symbole deines Brokers im Chart anzeigen. Es liest nur: Es meldet sich nie an und gibt keine Orders auf."
-
 #: src/ui/settings/metatrader.rs
 msgid "MetaTrader 5 is still starting"
 msgstr "MetaTrader 5 startet noch"
-
-#: src/ui/settings/metatrader.rs
-msgid "MetaTrader 5 runs on Windows only"
-msgstr "MetaTrader 5 läuft nur unter Windows"
 
 #: src/ui/settings/metatrader.rs
 msgid ""
@@ -27918,3 +27908,27 @@ msgstr "Die Zugangsdaten konnten nicht entfernt werden: {error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "Die Zugangsdaten konnten nicht gespeichert werden: {error}"
+
+#: src/ui/settings/metatrader.rs
+msgid "Paste the API key of MetaTrader 5 below"
+msgstr "Füge unten den API-Schlüssel von MetaTrader 5 ein"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 refused the key"
+msgstr "MetaTrader 5 hat den Schlüssel abgelehnt"
+
+#: src/ui/settings/metatrader.rs
+msgid "Saved. Paste a new key to replace it."
+msgstr "Gespeichert. Füge einen neuen Schlüssel ein, um ihn zu ersetzen."
+
+#: src/ui/settings/metatrader.rs
+msgid "In MetaTrader 5, open Tools ▸ Options ▸ MCP and copy the API key. It stays on this computer."
+msgstr "Öffne in MetaTrader 5 Extras ▸ Optionen ▸ MCP und kopiere den API-Schlüssel. Er bleibt auf diesem Computer."
+
+#: src/ui/settings/metatrader.rs
+msgid "This key can also trade. To stop that, open Tools ▸ Options ▸ AI Assistant in MetaTrader 5 and set Trading to Disabled."
+msgstr "Mit diesem Schlüssel kann auch gehandelt werden. Um das zu verhindern, öffne in MetaTrader 5 Extras ▸ Optionen ▸ AI Assistant und stelle Trading auf Disabled."
+
+#: src/ui/setup/words.rs
+msgid "MetaTrader 5 is on this computer. DegenView can chart your broker's symbols from it. It only reads: it never signs in or places orders."
+msgstr "MetaTrader 5 ist auf diesem Computer. DegenView kann daraus die Symbole deines Brokers im Chart anzeigen. Es liest nur: Es meldet sich nie an und gibt keine Orders auf."

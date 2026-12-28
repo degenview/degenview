@@ -1,7 +1,9 @@
-//! The MetaTrader 5 terminal on this computer, which only Windows can read, as the market
-//! engine's [`Terminal`]: its symbol list, its broker's server clock, and its bars moved to UTC.
+//! The MetaTrader 5 terminal on this computer, as the market engine's [`Terminal`]: its symbol
+//! list, its broker's server clock, and its bars moved to UTC. Windows reads it over its pipe,
+//! macOS and Linux over its MCP server.
 //! Nothing here trades, signs in or starts a program. docs/metatrader.md.
 
+pub mod mcp;
 mod shelf;
 #[cfg(windows)]
 mod terminal;
@@ -12,6 +14,8 @@ pub use crate::model::metatrader::Settings;
 
 use crate::service::LiveCandles;
 use crate::service::cache::disk::{self, DiskCache};
+use crate::service::keychain::data_secrets::DataSecrets;
+use crate::service::webhook::delivery::SecretStoreError;
 use degenview_data::metatrader::{ServerClock, detect};
 use degenview_market::error::ProviderError;
 use degenview_market::ports::cache::CacheStore;
@@ -27,12 +31,13 @@ use std::time::{Duration, Instant};
 
 /// Why the terminal is not being read.
 #[derive(Clone, Debug, Eq, PartialEq)]
-// Only Windows reads a terminal; elsewhere only the tests make most of these.
-#[cfg_attr(not(windows), allow(dead_code))]
+// The pipe and the server fail in different ways, so each platform makes only some of these.
+#[cfg_attr(windows, allow(dead_code))]
 pub enum Fault {
-    /// This computer cannot run it.
-    #[cfg_attr(windows, allow(dead_code))]
-    Unsupported,
+    /// No key of the terminal's server has been typed in Settings.
+    NoKey,
+    /// The terminal's server refused the key.
+    KeyRefused,
     NotRunning,
     /// Running, but still loading.
     NotReady,
@@ -50,6 +55,8 @@ pub enum Fault {
 /// How things stand, for Settings.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Status {
+    /// The terminal's server would let the holder of its key trade.
+    pub may_trade: bool,
     /// Why the last attempt to read failed; `None` while it works.
     pub fault: Option<Fault>,
     /// A terminal has answered in this run.
@@ -100,6 +107,10 @@ pub struct RawTick {
 pub trait Raw: Send {
     /// Whether it is signed in and connected to its broker.
     fn online(&mut self) -> Result<bool, Fault>;
+    /// Whether the way it is read would also let the reader trade.
+    fn may_trade(&mut self) -> Result<bool, Fault> {
+        Ok(false)
+    }
     /// The broker's server the account is on: symbol names repeat between brokers, prices do not.
     fn server(&mut self) -> Result<String, Fault>;
     fn symbols(&mut self) -> Result<Vec<RawSymbol>, Fault>;
@@ -129,8 +140,26 @@ pub enum Opening {
     Newest,
 }
 
-/// Connects to the terminal at the path, or to the only one running when it is empty.
-pub type Connect = fn(&str) -> Result<Box<dyn Raw>, Fault>;
+/// Connects to the terminal the settings choose.
+pub type Connect = fn(&Settings) -> Result<Box<dyn Raw>, Fault>;
+
+#[cfg(windows)]
+fn connect(settings: &Settings) -> Result<Box<dyn Raw>, Fault> {
+    terminal::connect(&settings.terminal)
+}
+
+#[cfg(not(windows))]
+fn connect(_: &Settings) -> Result<Box<dyn Raw>, Fault> {
+    let key = DataSecrets::shared()
+        .read(mcp::SECRET, mcp::URL)
+        .ok_or(Fault::NoKey)?;
+    mcp::connect(key)
+}
+
+/// Keeps the key of the terminal's server in the system's secure storage, for that server only.
+pub fn keep_key(key: &str) -> Result<(), SecretStoreError> {
+    DataSecrets::shared().save(mcp::SECRET, mcp::URL, key)
+}
 
 /// How long after a failed connect it is not tried again.
 const RETRY_CONNECT: Duration = Duration::from_secs(3);
@@ -220,13 +249,18 @@ pub struct Bridge {
     disk: &'static DiskCache,
 }
 
-/// Whether a terminal is running on this computer. Looks at the processes only: nothing is
-/// connected to.
+/// Whether MetaTrader 5 is on this computer, to offer setting it up. Looks at processes and
+/// files only: nothing is connected to.
 pub fn found() -> bool {
     #[cfg(windows)]
     return terminal::running();
-    #[cfg(not(windows))]
-    false
+    #[cfg(target_os = "macos")]
+    return std::path::Path::new("/Applications/MetaTrader 5.app").is_dir()
+        || dirs::home_dir()
+            .is_some_and(|home| home.join("Applications/MetaTrader 5.app").is_dir());
+    // Where MetaQuotes' own installer puts it under Wine.
+    #[cfg(not(any(windows, target_os = "macos")))]
+    return dirs::home_dir().is_some_and(|home| home.join(".mt5").is_dir());
 }
 
 /// The app's terminal.
@@ -234,10 +268,6 @@ pub fn bridge() -> Arc<Bridge> {
     static BRIDGE: OnceLock<Arc<Bridge>> = OnceLock::new();
     BRIDGE
         .get_or_init(|| {
-            #[cfg(windows)]
-            let connect: Connect = terminal::connect;
-            #[cfg(not(windows))]
-            let connect: Connect = |_| Err(Fault::Unsupported);
             Arc::new(Bridge::new(
                 connect,
                 Arc::new(crate::service::wiring::SharedLookups),
@@ -268,6 +298,7 @@ impl Bridge {
         let reconnect = {
             let mut state = lock(&self.state);
             let reconnect = state.settings.terminal != settings.terminal
+                || state.settings.key_saves != settings.key_saves
                 || state.settings.enabled != settings.enabled;
             state.settings = settings;
             if let Some(known) = kept
@@ -375,8 +406,12 @@ impl Bridge {
     pub fn check(&self) -> Status {
         // Asked by hand, so a failure just before does not stand.
         lock(&self.state).failed = None;
-        let online = self.ask(|_, raw| raw.online());
+        let online = self.ask(|_, raw| Ok((raw.online()?, raw.may_trade()?)));
         let mut state = lock(&self.state);
+        if let Ok((_, may_trade)) = online {
+            state.status.may_trade = may_trade;
+        }
+        let online = online.map(|(online, _)| online);
         state.status.online = online.unwrap_or(false);
         state.online_at = state.status.online.then(Instant::now);
         state.status.clone()
@@ -449,7 +484,8 @@ impl Bridge {
             state.status.connected = false;
             state.status.fault = Some(fault.clone());
             return Err(match fault {
-                Fault::Unsupported => Error::Off,
+                // Not set up: Settings says what is missing.
+                Fault::NoKey | Fault::KeyRefused => Error::Off,
                 Fault::NotRunning | Fault::NotReady | Fault::Offline | Fault::Several(_) => {
                     Error::Closed
                 }
@@ -461,19 +497,20 @@ impl Bridge {
 
     /// A new connection, with the symbol list and the clock read from it.
     fn open(&self) -> Result<Box<dyn Raw>, Fault> {
-        let path = {
+        let settings = {
             let state = lock(&self.state);
             if let Some((at, fault)) = &state.failed
                 && at.elapsed() < RETRY_CONNECT
             {
                 return Err(fault.clone());
             }
-            state.settings.terminal.clone()
+            state.settings.clone()
         };
-        let mut raw = (self.connect)(&path).inspect_err(|fault| {
+        let mut raw = (self.connect)(&settings).inspect_err(|fault| {
             lock(&self.state).failed = Some((Instant::now(), fault.clone()));
         })?;
         let online = raw.online()?;
+        let may_trade = raw.may_trade()?;
         let server = raw.server()?;
         let symbols = raw.symbols()?;
         {
@@ -485,6 +522,7 @@ impl Bridge {
                 state.traded.clear();
             }
             state.status.online = online;
+            state.status.may_trade = may_trade;
             state.online_at = online.then(Instant::now);
             state.failed = None;
             // A terminal still loading lists nothing: what was known stands.

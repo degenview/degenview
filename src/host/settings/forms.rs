@@ -105,6 +105,9 @@ impl SharedForms {
                         ))),
                     };
             }
+            FormAction::SetMetaTraderKey(key) => {
+                crate::host::settings::keep_metatrader_key(store, &key);
+            }
             FormAction::SetMetaTrader(enabled) => {
                 let bridge = crate::service::metatrader::bridge();
                 let settings = crate::model::metatrader::Settings {

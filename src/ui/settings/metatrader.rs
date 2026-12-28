@@ -1,5 +1,6 @@
-//! Settings ▸ MetaTrader 5 (Windows only): whether the terminal on this computer is read, which
-//! one, the broker's clock and which volume to show. Every control saves as it is changed.
+//! Settings ▸ MetaTrader 5: whether the terminal on this computer is read, which one (Windows) or
+//! with which key (macOS and Linux), the broker's clock and which volume to show. Every control
+//! saves as it is changed.
 
 use crate::i18n::{tr, tr_n};
 use crate::service::metatrader::{Fault, Settings, Status};
@@ -15,6 +16,8 @@ use eframe::egui;
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MetaTraderAction {
     Save(Settings),
+    /// The key of the terminal's server, typed or pasted.
+    SaveKey(String),
 }
 
 pub struct MetaTraderInput {
@@ -62,8 +65,12 @@ fn state_of(settings: &Settings, status: &Status) -> (String, Tone) {
         return (tr!("Off").to_owned(), Tone::Waiting);
     }
     match &status.fault {
-        Some(Fault::Unsupported) => (
-            tr!("MetaTrader 5 runs on Windows only").to_owned(),
+        Some(Fault::NoKey) => (
+            tr!("Paste the API key of MetaTrader 5 below").to_owned(),
+            Tone::Waiting,
+        ),
+        Some(Fault::KeyRefused) => (
+            tr!("MetaTrader 5 refused the key").to_owned(),
             Tone::Problem,
         ),
         Some(Fault::NotRunning) => (
@@ -124,6 +131,33 @@ pub(in crate::ui) fn enable(ui: &mut egui::Ui, enabled: bool) -> Option<bool> {
     (wanted != enabled).then_some(wanted)
 }
 
+/// The key of the terminal's own server, which macOS and Linux read it through, and which the
+/// Setup Assistant draws too. Returns a key once one has been typed and the field left.
+pub(in crate::ui) fn key(ui: &mut egui::Ui, settings: &Settings) -> Option<String> {
+    let id = egui::Id::unique("metatrader-key-draft");
+    let mut draft: String = ui.data(|data| data.get_temp(id)).unwrap_or_default();
+    let prompt = if settings.key_saves > 0 {
+        tr!("Saved. Paste a new key to replace it.")
+    } else {
+        ""
+    };
+    let response = kit::field(
+        ui,
+        "metatrader-key",
+        tr!("API key"),
+        Some(tr!(
+            "In MetaTrader 5, open Tools ▸ Options ▸ MCP and copy the API key. It stays on this computer."
+        )),
+        prompt,
+        &mut draft,
+        true,
+    );
+    let typed = draft.trim().to_owned();
+    let done = response.lost_focus() && !typed.is_empty();
+    ui.data_mut(|data| data.insert_temp(id, if done { String::new() } else { draft }));
+    done.then_some(typed)
+}
+
 /// Draws the page. Emits a save when a control changes.
 pub fn body(ui: &mut egui::Ui, input: &MetaTraderInput, actions: &mut Vec<MetaTraderAction>) {
     let MetaTraderInput { settings, status } = input;
@@ -146,6 +180,23 @@ pub fn body(ui: &mut egui::Ui, input: &MetaTraderInput, actions: &mut Vec<MetaTr
                         theme::text_secondary(),
                     ))
                     .wrap(),
+                );
+            }
+        }
+
+        if settings.enabled && !cfg!(windows) {
+            ui.add_space(12.0);
+            if let Some(typed) = key(ui, settings) {
+                actions.push(MetaTraderAction::SaveKey(typed));
+            }
+            if status.connected && status.may_trade {
+                ui.add_space(8.0);
+                status_message(
+                    ui,
+                    tr!(
+                        "This key can also trade. To stop that, open Tools ▸ Options ▸ AI Assistant in MetaTrader 5 and set Trading to Disabled."
+                    ),
+                    true,
                 );
             }
         }

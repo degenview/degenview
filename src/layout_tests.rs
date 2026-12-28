@@ -1682,9 +1682,30 @@ fn views_start_no_background_work_of_their_own() {
 fn the_metatrader_terminal_is_only_read() {
     const ONLY: &str = "service/metatrader/terminal.rs";
     const NEVER: &[&str] = &["order_send", "order_check", ".login(", "launch("];
+    // Its MCP server also trades and writes files: none of those tools is named.
+    const SERVER: &str = "service/metatrader/mcp.rs";
+    const NOT_ASKED: &[&str] = &[
+        "trade_send",
+        "trade_check",
+        "trade_delete",
+        "trade_close",
+        "trade_modify",
+        "trade_order",
+        "write_",
+        "delete_",
+        "chart_add",
+        "send_web_request",
+        "tester_",
+        "service_start",
+    ];
     for module in EVERY_MODULE {
         for (file, text) in module_sources(module) {
             let code = production_code(&text);
+            if file == SERVER {
+                for tool in NOT_ASKED {
+                    assert!(!code.contains(tool), "{SERVER} must not use `{tool}`");
+                }
+            }
             if file == ONLY {
                 for call in NEVER {
                     assert!(!code.contains(call), "{ONLY} must not use `{call}`");

@@ -28865,19 +28865,9 @@ msgstr "MetaTrader 5 не ответил: {error}"
 msgid "MetaTrader 5 is downloading this history. It shows in a moment"
 msgstr "MetaTrader 5 загружает эту историю. Она появится через мгновение"
 
-#: src/ui/setup/words.rs
-msgid ""
-"MetaTrader 5 is running on this computer. DegenView can chart your broker's "
-"symbols from it. It only reads: it never signs in or places orders."
-msgstr "На этом компьютере запущен MetaTrader 5. DegenView может строить графики инструментов вашего брокера по его данным. Он только читает: не входит в аккаунт и не выставляет заявки."
-
 #: src/ui/settings/metatrader.rs
 msgid "MetaTrader 5 is still starting"
 msgstr "MetaTrader 5 ещё запускается"
-
-#: src/ui/settings/metatrader.rs
-msgid "MetaTrader 5 runs on Windows only"
-msgstr "MetaTrader 5 работает только в Windows"
 
 #: src/ui/settings/metatrader.rs
 msgid ""
@@ -29550,3 +29540,27 @@ msgstr "Не удалось удалить учётные данные: {error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "Не удалось сохранить учётные данные: {error}"
+
+#: src/ui/settings/metatrader.rs
+msgid "Paste the API key of MetaTrader 5 below"
+msgstr "Вставьте ниже ключ API MetaTrader 5"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 refused the key"
+msgstr "MetaTrader 5 отклонил ключ"
+
+#: src/ui/settings/metatrader.rs
+msgid "Saved. Paste a new key to replace it."
+msgstr "Сохранён. Вставьте новый ключ, чтобы заменить его."
+
+#: src/ui/settings/metatrader.rs
+msgid "In MetaTrader 5, open Tools ▸ Options ▸ MCP and copy the API key. It stays on this computer."
+msgstr "В MetaTrader 5 откройте Сервис ▸ Настройки ▸ MCP и скопируйте ключ API. Он остаётся на этом компьютере."
+
+#: src/ui/settings/metatrader.rs
+msgid "This key can also trade. To stop that, open Tools ▸ Options ▸ AI Assistant in MetaTrader 5 and set Trading to Disabled."
+msgstr "Этим ключом можно и торговать. Чтобы запретить это, откройте в MetaTrader 5 Сервис ▸ Настройки ▸ AI Assistant и установите для Trading значение Disabled."
+
+#: src/ui/setup/words.rs
+msgid "MetaTrader 5 is on this computer. DegenView can chart your broker's symbols from it. It only reads: it never signs in or places orders."
+msgstr "MetaTrader 5 есть на этом компьютере. DegenView может строить из него графики инструментов вашего брокера. Он только читает: не входит в счёт и не выставляет ордера."

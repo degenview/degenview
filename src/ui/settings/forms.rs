@@ -32,6 +32,8 @@ pub enum FormAction {
     SetIbkrConnection(crate::service::ibkr::Connection),
     /// MetaTrader was turned on or off.
     SetMetaTrader(bool),
+    /// The key of MetaTrader's server was typed.
+    SetMetaTraderKey(String),
     /// Settings ▸ Market Data ▸ dxFeed, and a token typed there (empty: none).
     SetDxFeed(crate::ui::settings::dxfeed::Save),
 }

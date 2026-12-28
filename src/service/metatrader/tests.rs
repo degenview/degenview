@@ -114,7 +114,7 @@ impl Raw for Wire {
     }
 }
 
-fn connect(_path: &str) -> Result<Box<dyn Raw>, Fault> {
+fn connect(_: &Settings) -> Result<Box<dyn Raw>, Fault> {
     fake(|fake| {
         fake.connects += 1;
         if fake.running {

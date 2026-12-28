@@ -26942,19 +26942,9 @@ msgstr "MetaTrader 5 未响应：{error}"
 msgid "MetaTrader 5 is downloading this history. It shows in a moment"
 msgstr "MetaTrader 5 正在下载这段历史数据，稍后即会显示"
 
-#: src/ui/setup/words.rs
-msgid ""
-"MetaTrader 5 is running on this computer. DegenView can chart your broker's "
-"symbols from it. It only reads: it never signs in or places orders."
-msgstr "本机正在运行 MetaTrader 5。DegenView 可以用它显示券商标的图表。它只读取：绝不登录，也不下单。"
-
 #: src/ui/settings/metatrader.rs
 msgid "MetaTrader 5 is still starting"
 msgstr "MetaTrader 5 仍在启动"
-
-#: src/ui/settings/metatrader.rs
-msgid "MetaTrader 5 runs on Windows only"
-msgstr "MetaTrader 5 仅支持 Windows"
 
 #: src/ui/settings/metatrader.rs
 msgid ""
@@ -27623,3 +27613,27 @@ msgstr "无法移除凭据：{error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "无法保存凭据：{error}"
+
+#: src/ui/settings/metatrader.rs
+msgid "Paste the API key of MetaTrader 5 below"
+msgstr "请在下方粘贴 MetaTrader 5 的 API 密钥"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 refused the key"
+msgstr "MetaTrader 5 拒绝了该密钥"
+
+#: src/ui/settings/metatrader.rs
+msgid "Saved. Paste a new key to replace it."
+msgstr "已保存。粘贴新密钥即可替换。"
+
+#: src/ui/settings/metatrader.rs
+msgid "In MetaTrader 5, open Tools ▸ Options ▸ MCP and copy the API key. It stays on this computer."
+msgstr "在 MetaTrader 5 中打开 工具 ▸ 选项 ▸ MCP 并复制 API 密钥。密钥只保存在本机。"
+
+#: src/ui/settings/metatrader.rs
+msgid "This key can also trade. To stop that, open Tools ▸ Options ▸ AI Assistant in MetaTrader 5 and set Trading to Disabled."
+msgstr "此密钥也可用于交易。如需禁止，请在 MetaTrader 5 中打开 工具 ▸ 选项 ▸ AI Assistant，将 Trading 设为 Disabled。"
+
+#: src/ui/setup/words.rs
+msgid "MetaTrader 5 is on this computer. DegenView can chart your broker's symbols from it. It only reads: it never signs in or places orders."
+msgstr "此电脑上装有 MetaTrader 5。DegenView 可以从中绘制您经纪商品种的图表。它只读取数据：从不登录，也从不下单。"

@@ -181,6 +181,13 @@ fn form(
             {
                 actions.push(SetupAction::Form(FormAction::SetMetaTrader(enabled)));
             }
+            if view.inputs.metatrader.enabled && !cfg!(windows) {
+                ui.add_space(12.0);
+                if let Some(key) = crate::ui::settings::metatrader::key(ui, &view.inputs.metatrader)
+                {
+                    actions.push(SetupAction::Form(FormAction::SetMetaTraderKey(key)));
+                }
+            }
         }
         StepKey::SecEdgar => {
             if let Some(contact) =

@@ -30,12 +30,13 @@ impl Kind {
         Kind::MetaTrader,
     ];
 
-    /// The kinds offered on this computer. Where the app reads MetaTrader 5 itself
-    /// (Settings ▸ MetaTrader 5), the bridge that pushes it is not offered.
+    /// The kinds offered on this computer. On Windows the app reads MetaTrader 5 over its pipe
+    /// (Settings ▸ MetaTrader 5), so the bridge that pushes it is not offered. Elsewhere it is:
+    /// its token cannot trade, as the key of the terminal's own server can.
     pub(super) fn offered() -> Vec<Kind> {
         Kind::ALL
             .into_iter()
-            .filter(|kind| *kind != Kind::MetaTrader || !crate::platform::reads_metatrader())
+            .filter(|kind| *kind != Kind::MetaTrader || !cfg!(windows))
             .collect()
     }
 

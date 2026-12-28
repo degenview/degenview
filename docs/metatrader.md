@@ -1,8 +1,8 @@
 # MetaTrader 5
 
 `DataSource::MetaTrader` (slug `MT5`, MCP `metatrader`): the markets of the user's own broker, read
-from the MetaTrader 5 terminal running on this computer. Windows only, off until turned on in
-Settings ▸ MetaTrader 5. Read only: the app never launches the terminal, signs in, or places orders.
+from the MetaTrader 5 terminal running on this computer: over its pipe on Windows, over its own MCP
+server on macOS and Linux. Off until turned on in Settings ▸ MetaTrader 5. Read only: the app never launches the terminal, signs in, or places orders.
 Nothing is downloaded up front.
 
 ## Parts
@@ -16,10 +16,35 @@ Nothing is downloaded up front.
 | `crates/market/src/metatrader/` | The venue: candles, search, quotes |
 | `src/service/metatrader/` | The port's implementation: connection, symbol list, clock |
 | `src/service/metatrader/terminal.rs` | Windows only, the only file that names the `metatrader5` crate |
+| `src/service/metatrader/mcp.rs` | macOS and Linux: the terminal's MCP server |
 | `src/ui/settings/metatrader.rs` | Settings ▸ MetaTrader 5; its switch is also the Setup Assistant step |
 
 `layout_tests.rs::the_metatrader_terminal_is_only_read` fails if another file names the crate or if
 this one gains a call that trades, signs in or launches.
+
+## macOS and Linux: the MCP server
+
+The terminal (build 6060 and newer) listens on `127.0.0.1:22346`, on by default, and wants the key
+shown in Tools ▸ Options ▸ MCP. The key is kept in secure storage (`DataSecrets`, source
+`metatrader`), given out for that address only, and never synced. `mcp.rs` can name five tools
+(terminal info, account, symbols, add to Market Watch, chart history); `layout_tests.rs` holds it to
+that, because the same key lets its holder trade and write files. Where `mcp_trade_allowed` is true,
+Settings says how to turn it off (Options ▸ AI Assistant ▸ Trading: Disabled).
+
+Measured on macOS, build 6410, demo account (2026-12-28):
+
+- History is asked by time range. A `limit` drops the forming bar, so none is sent, and the range is
+  widened until it holds enough bars.
+- At most 100,000 bars an answer, and nothing older than "Max bars in chart" (Options ▸ Charts).
+- History the terminal has not downloaded answers `ok: false` after about 11 s and fills in over
+  later requests.
+- The symbol catalog stops at 4,096; Market Watch is read too. A symbol past the cap shows once the
+  user adds it there.
+- A hidden symbol has no data until added to Market Watch.
+- Tool names differ between builds (`get_terminal_info`, `terminal_get_info`).
+
+The [mt5-bridge](https://github.com/degenview/mt5-bridge) Expert Advisor stays offered on these
+platforms: its token cannot trade.
 
 ## Loading
 
@@ -84,8 +109,8 @@ bars open Sunday 00:00 server time, monthly bars on the 1st.
 ## The bridge
 
 The push source for the [mt5-bridge](https://github.com/degenview/mt5-bridge) Expert Advisor
-([Push API](push-api.md)) is unchanged and existing sources keep working. Where the app reads the
-terminal itself (Windows), Custom Sources no longer offers to add one.
+([Push API](push-api.md)) is unchanged and existing sources keep working. On Windows, where the app
+reads the terminal over its pipe, Custom Sources no longer offers to add one.
 
 ## Opening a chart sooner
 
