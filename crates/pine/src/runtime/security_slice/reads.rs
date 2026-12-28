@@ -15,7 +15,7 @@ pub(super) struct Reads<'a> {
     /// definition of that name may be the one called.
     pub names: HashSet<&'a str>,
     pub targets: HashSet<usize>,
-    /// The names among `names` that are read through the history operator (`level[1]`).
+    /// The globals and locals that are read through the history operator (`level[1]`).
     pub history: HashSet<&'a str>,
     /// The locals it reads, the ones it declares itself included. A function's body is the one
     /// place a local is not a read of anything the slice has.
@@ -120,9 +120,11 @@ impl<'a> Collector<'_, 'a> {
                 }
             },
             Expression::History { base, .. } => {
-                if let Some(root) = self.bindings.root(base).and_then(Binding::name) {
-                    self.reads.history.insert(root);
-                }
+                let root = match self.bindings.root(base) {
+                    Some(Binding::Local(id)) => Some(self.bindings.local(id).name),
+                    other => other.and_then(Binding::name),
+                };
+                self.reads.history.extend(root);
             }
             Expression::Statement(statement, _) => self.statement(statement),
             _ => {}

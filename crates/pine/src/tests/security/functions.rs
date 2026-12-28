@@ -558,3 +558,13 @@ fn a_change_made_with_a_requested_value_is_not_lost() {
         check(&format!("{R}{body}"), &[expected]);
     }
 }
+
+/// TradingView reads 5 (BTCUSDT 1D requesting "W"): the local's history holds what the request
+/// reassigned it to.
+#[test]
+fn the_history_of_a_local_a_request_reassigns_is_the_charts() {
+    check(
+        "f() =>\n    x = bar_index\n    z = x[1]\n    x := W( 5)\n    W( z)\nplot(f())",
+        &[5.0],
+    );
+}
