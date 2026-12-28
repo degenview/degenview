@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "Pine Studio's parameter hints now show the other ways to call a function, such as label.new() with a chart point, and appear for array.new<float>() and matrix.new<float>().",
+      "de": "Die Parameterhinweise im Pine Studio zeigen jetzt auch die anderen Aufrufformen einer Funktion, etwa label.new() mit einem Chart-Punkt, und erscheinen auch bei array.new<float>() und matrix.new<float>().",
+      "es": "Las sugerencias de parámetros de Pine Studio ahora muestran las otras formas de llamar a una función, como label.new() con un punto del gráfico, y aparecen también en array.new<float>() y matrix.new<float>().",
+      "hi": "Pine Studio के पैरामीटर संकेत अब किसी फ़ंक्शन को कॉल करने के दूसरे तरीके भी दिखाते हैं, जैसे चार्ट पॉइंट के साथ label.new(), और array.new<float>() तथा matrix.new<float>() पर भी दिखते हैं।",
+      "pl": "Podpowiedzi parametrów w Pine Studio pokazują teraz także inne sposoby wywołania funkcji, na przykład label.new() z punktem wykresu, i pojawiają się również przy array.new<float>() i matrix.new<float>().",
+      "ru": "Подсказки параметров в Pine Studio теперь показывают и другие способы вызова функции, например label.new() с точкой графика, а также появляются для array.new<float>() и matrix.new<float>().",
+      "zh": "Pine Studio 的参数提示现在会显示函数的其他调用形式（例如用图表点调用 label.new()），并且 array.new<float>() 和 matrix.new<float>() 也会显示提示。",
+      "zh-Hant": "Pine Studio 的參數提示現在會顯示函式的其他呼叫形式（例如以圖表點呼叫 label.new()），而且 array.new<float>() 和 matrix.new<float>() 也會顯示提示。"
+    }
+  }
+]

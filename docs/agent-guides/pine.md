@@ -576,7 +576,10 @@ workers that fetch candles.
   `signatures::accepted` is what is allowed: `signatures.rs` and the family lists (`ta`, arrays,
   matrices, maps, drawings), plus `OTHER_FORMS`. `lists_match_tradingview` holds them equal to
   `compiler/tradingview_parameters.txt`, taken from TradingView's v6 reference; a new built-in needs
-  its line there.
+  its line there. Signature help shows the forms of those lines (`signature_forms`): the first that
+  has every keyword written and takes every positional argument. An argument's kind is read from its
+  parsed expression, the script's declarations and `builtin_types`; `signature_forms::takes` says
+  which parameters refuse a kind, and an unknown one fits every form.
 - `show_last` on `plot()` and `fill()` hides bars without removing values (`PlotOutput::draws`,
   `FillOutput::draws`, positions counting `values` and then `ahead`); the renderer, legend and data window ask them. Measured on TradingView:
   - a plot counts the bars the values were computed on, then `offset` moves them;
