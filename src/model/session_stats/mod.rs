@@ -37,6 +37,7 @@
 use crate::i18n::tr;
 use degenview_market_core::Kline;
 use degenview_market_core::calendar::days_from_civil;
+use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::index::IndexHours;
 use degenview_market_core::market::session;
 use degenview_market_core::market::session::SessionMode;
@@ -668,7 +669,7 @@ fn usable(bar: &Kline) -> bool {
 }
 
 /// Groups the usable bars into sessions. `bars` is oldest first, as the chart holds it.
-fn sessions(bars: &[Kline], hours: MarketHours, intraday: bool) -> Vec<Day> {
+fn sessions(bars: &[Kline], hours: MarketHours, grid: Grid, intraday: bool) -> Vec<Day> {
     let exchange = if hours == MarketHours::TorontoStock {
         MarketSessions::toronto()
     } else {
@@ -680,8 +681,9 @@ fn sessions(bars: &[Kline], hours: MarketHours, intraday: bool) -> Vec<Day> {
             continue;
         }
         let date = if !intraday {
-            // A daily bar is its UTC date: Alpaca stamps it 04:00 or 05:00 UTC, crypto 00:00.
-            let c = calendar::components(bar.open_time);
+            // A daily bar's date is its market's: a day that opens at Mumbai's or Moscow's
+            // midnight is still the day before in UTC.
+            let c = calendar::components(grid.trading_day(bar.open_time) * DAY_MS);
             (c.year, c.month, c.day)
         } else if hours.is_stock_session() {
             // Its own end, not a length after its open: a bar cut short at 09:30 (`^VIX`'s) holds
@@ -832,6 +834,7 @@ pub fn compute_shown(
     bars: &[Kline],
     bar_ms: i64,
     hours: MarketHours,
+    grid: Grid,
     shown: SessionMode,
     outcome: Outcome,
     filter: &Filter,
@@ -845,15 +848,16 @@ pub fn compute_shown(
     if mixed {
         return Err(Unavailable::ExtendedBars);
     }
-    compute(bars, bar_ms, hours, outcome, filter)
+    compute(bars, bar_ms, hours, grid, outcome, filter)
 }
 
 /// `bar_ms` is the bar length: under a day the bars are grouped into sessions, at a day each bar
-/// is one session, and anything longer is refused.
+/// is one session, and anything longer is refused. `grid` is the market's, which dates a day's bar.
 pub fn compute(
     bars: &[Kline],
     bar_ms: i64,
     hours: MarketHours,
+    grid: Grid,
     outcome: Outcome,
     filter: &Filter,
 ) -> Result<Stats, Unavailable> {
@@ -867,7 +871,7 @@ pub fn compute(
     if outcome.needs_intraday() && !intraday {
         return Err(Unavailable::NeedsIntraday);
     }
-    let days = sessions(bars, hours, intraday);
+    let days = sessions(bars, hours, grid, intraday);
     if days.is_empty() {
         return Err(Unavailable::NoBars);
     }
