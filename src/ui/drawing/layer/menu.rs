@@ -197,7 +197,17 @@ impl DrawingLayer {
             return;
         }
         let Some(book) = frame.templates else { return };
-        let tool = if armed { frame.tool } else { Tool::default() };
+        // The tool whose templates these are: the armed one, or the selected drawing's own.
+        let tool = if armed {
+            frame.tool
+        } else {
+            frame
+                .drawings
+                .iter()
+                .find(|drawing| frame.selected.contains(&drawing.id()))
+                .and_then(|drawing| drawing.tool())
+                .unwrap_or(Tool::default())
+        };
         let saved = book.for_tool(tool);
         // Stable ids: the widget's area and its grip keep the same id across frames, so a drag
         // started in one frame is still the same drag in the next.
@@ -308,7 +318,14 @@ impl DrawingLayer {
             self.template_notice = Some(tr!("Applied “{name}”", name = name));
         }
         if make_default {
-            frame.template_make_default = Some(tool);
+            // The style to save as the default: the selected drawing's, or the tool's default.
+            let style = frame
+                .drawings
+                .iter()
+                .find(|drawing| frame.selected.contains(&drawing.id()))
+                .and_then(|drawing| drawing.style().copied())
+                .unwrap_or_else(|| tool.default_style());
+            frame.template_make_default = Some((tool, style));
         }
         if reset {
             frame.template_reset = Some(tool);

@@ -165,7 +165,7 @@ impl ChartWorkspace {
         let mut drawing_share = None;
         let mut drawing_alert: Option<(u64, f64)> = None;
         let mut drawing_template: Option<(u64, Vec<u64>, crate::model::chart::template::TemplateId)> = None;
-        let mut template_make_default: Option<Tool> = None;
+        let mut template_make_default: Option<(Tool, crate::model::drawings::style::DrawingStyle)> = None;
         let mut template_reset: Option<Tool> = None;
         let mut template_widget_moved: Option<[f32; 2]> = None;
         self.reconcile_setups();
@@ -563,8 +563,8 @@ impl ChartWorkspace {
                         if let Some((ids, template_id)) = frame.template_applied.take() {
                             drawing_template = Some((chart_id, ids, template_id));
                         }
-                        if let Some(tool) = frame.template_make_default.take() {
-                            template_make_default = Some(tool);
+                        if let Some((tool, style)) = frame.template_make_default.take() {
+                            template_make_default = Some((tool, style));
                         }
                         if let Some(tool) = frame.template_reset.take() {
                             template_reset = Some(tool);
@@ -869,8 +869,8 @@ impl ChartWorkspace {
         if let Some((chart_id, ids, template_id)) = drawing_template {
             self.apply_drawing_template(chart_id, ids, template_id);
         }
-        if let Some(tool) = template_make_default {
-            self.make_template_default(tool);
+        if let Some((tool, style)) = template_make_default {
+            self.make_template_default(tool, &style);
         }
         if let Some(tool) = template_reset {
             self.reset_template_default(tool);

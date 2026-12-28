@@ -175,8 +175,9 @@ pub struct DrawingFrame<'a> {
     /// The user picked a saved drawing template for the selected drawings from the toolbar's
     /// Template menu: the workspace applies its style (and text) to them.
     pub template_applied: Option<(Vec<u64>, crate::model::chart::template::TemplateId)>,
-    /// The user asked for this tool's saved style to become its default (Template widget).
-    pub template_make_default: Option<Tool>,
+    /// The user asked for this tool's saved style to become its default (Template widget), with
+    /// the style to save: the selected drawing's, or the armed tool's draft.
+    pub template_make_default: Option<(Tool, crate::model::drawings::style::DrawingStyle)>,
     /// The user asked to go back to the built-in default style for this tool (Template widget).
     pub template_reset: Option<Tool>,
     /// Where the template widget was left, read from the saved preferences.

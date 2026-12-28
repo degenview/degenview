@@ -231,16 +231,15 @@ impl ChartWorkspace {
 
     /// Makes the template widget's "Make this the default" ask: the style of the drawing the
     /// widget was opened over becomes the tool's default, so the next drawing starts from it.
-    pub(super) fn make_template_default(&mut self, tool: Tool) {
-        let style = self
-            .charts
-            .iter()
-            .flat_map(|chart| chart.drawings.iter())
-            .find(|drawing| drawing.tool() == Some(tool))
-            .and_then(|drawing| drawing.style().copied());
-        if let Some(style) = style {
-            let _ = self.drawing_templates().set_default(tool, &style);
-        }
+    /// Makes the template widget's "Make this the default" ask: `style` becomes the tool's
+    /// default, so the next drawing starts from it. The style comes from the selected drawing, or
+    /// the tool's default when none is selected.
+    pub(super) fn make_template_default(
+        &mut self,
+        tool: Tool,
+        style: &crate::model::drawings::style::DrawingStyle,
+    ) {
+        let _ = self.drawing_templates().set_default(tool, style);
     }
 
     /// Forgets the tool's default style: new drawings start from the built-in style again.
