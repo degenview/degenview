@@ -256,11 +256,15 @@ pub fn found() -> bool {
     return terminal::running();
     #[cfg(target_os = "macos")]
     return std::path::Path::new("/Applications/MetaTrader 5.app").is_dir()
-        || dirs::home_dir()
-            .is_some_and(|home| home.join("Applications/MetaTrader 5.app").is_dir());
+        || home().is_some_and(|home| home.join("Applications/MetaTrader 5.app").is_dir());
     // Where MetaQuotes' own installer puts it under Wine.
     #[cfg(not(any(windows, target_os = "macos")))]
-    return dirs::home_dir().is_some_and(|home| home.join(".mt5").is_dir());
+    return home().is_some_and(|home| home.join(".mt5").is_dir());
+}
+
+#[cfg(not(windows))]
+fn home() -> Option<std::path::PathBuf> {
+    std::env::var_os("HOME").map(Into::into)
 }
 
 /// The app's terminal.

@@ -76,7 +76,7 @@ struct TiingoDeletion {
 /// Keeps a typed key of MetaTrader's server and connects with it.
 pub(crate) fn keep_metatrader_key(store: &Store, key: &str) {
     if let Err(error) = crate::service::metatrader::keep_key(key) {
-        tracing::warn!(%error, "could not keep the MetaTrader key");
+        eprintln!("could not keep the MetaTrader key: {error}");
         return;
     }
     let bridge = crate::service::metatrader::bridge();
