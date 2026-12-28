@@ -1104,6 +1104,7 @@ fn map_output(
                         color: plot_color(plot),
                         line_width: usize::try_from(plot.width.max(1)).unwrap_or(1),
                         style,
+                        line_style: Default::default(),
                         colors: color_values.into_iter().take(bars.len()).collect(),
                         display: if plot.show_data {
                             DISPLAY_ALL
@@ -1157,6 +1158,7 @@ fn map_output(
                         color: plot_color(plot),
                         line_width: usize::try_from(plot.width.max(1)).unwrap_or(1),
                         style: PlotStyle::Line,
+                        line_style: Default::default(),
                         colors: Vec::new(),
                         display: DISPLAY_ALL,
                         hist_base: 0.0,
@@ -1177,6 +1179,7 @@ fn map_output(
                         color: plot_color(plot),
                         line_width: usize::try_from(plot.width.max(1)).unwrap_or(1),
                         style: PlotStyle::Line,
+                        line_style: Default::default(),
                         colors: Vec::new(),
                         display,
                         hist_base: 0.0,
@@ -1194,6 +1197,7 @@ fn map_output(
                         color: plot_color(plot),
                         line_width: 1,
                         style: PlotStyle::Line,
+                        line_style: Default::default(),
                         colors: Vec::new(),
                         display,
                         hist_base: 0.0,
