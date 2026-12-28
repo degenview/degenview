@@ -9,9 +9,8 @@ use crate::venue::search::{Cut, NAME_SEPARATOR, Order};
 use degenview_market_core::calendar::iso8601;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::bucket::bucket_start_ms;
-use degenview_market_core::market::crypto_cap::{
-    CRYPTO_CAPS, Composition, Factors, TetherCap, Unit,
-};
+use degenview_market_core::market::crypto_cap::{CRYPTO_CAPS, CoinCap, Composition, Factors, Unit};
+use degenview_market_core::market::crypto_cap::{Month, PastShares};
 use std::time::Duration;
 
 const NOW: i64 = Rig::NOON;
@@ -25,7 +24,11 @@ fn symbol(text: &str) -> VenueSymbol {
 /// The venue of a rig that has asked for nothing, and will ask for the listing of coins when a
 /// request needs it.
 fn bare_venue(rig: &Rig) -> CryptoCap {
-    CryptoCap::new(&rig.context())
+    let mut venue = CryptoCap::new(&rig.context());
+    // A made-up market is scaled by what is measured of it, not by TradingView's months.
+    venue.history = &[];
+    venue.past = PastShares::NONE;
+    venue
 }
 
 /// A composition that counts the whole market (factors of one) and is older than any reading, so
@@ -42,6 +45,8 @@ fn venue(rig: &Rig) -> CryptoCap {
             bitcoin_cap: 6e11,
             ether_cap: 1e11,
             tether_cap: None,
+            leader_ids: [0; 10],
+            leaders_cap: None,
         },
     );
     cache.put(
@@ -57,6 +62,392 @@ fn venue(rig: &Rig) -> CryptoCap {
     bare_venue(rig)
 }
 
+/// A busy answer to a request for `fragment` and to the second try at it.
+fn busy(rig: &Rig, fragment: &str) {
+    let body = error_body("500", "The system is busy, please try again later!");
+    rig.http.on(fragment, &body).on(fragment, &body);
+}
+
+#[test]
+fn ethers_share_comes_from_its_own_history_where_the_global_one_has_none() {
+    let rig = Rig::new();
+    let from = NOW - 40 * DAY_MS;
+    let marks = (from.div_euclid(DAY_MS)..=NOW.div_euclid(DAY_MS)).map(|day| day * DAY_MS);
+    let rows: Vec<String> = marks
+        .clone()
+        .map(|at| row_of(at, 1e12, 60.0, 0.0))
+        .collect();
+    for interval in Interval::ALL {
+        for window in interval.windows(from, NOW) {
+            let (start, _) = window.query_seconds();
+            let fragment = format!("interval={}&timeStart={start}&", interval.query());
+            rig.http.on(&fragment, &body_of(&rows));
+        }
+    }
+    let points: Vec<String> = marks
+        .map(|at| {
+            format!(
+                r#"{{"quote":{{"marketCap":2e11,"timestamp":"{}"}}}}"#,
+                iso8601(at)
+            )
+        })
+        .collect();
+    let eth = body_of(&points);
+    for _ in 0..4 {
+        rig.http.on("cryptocurrency/historical?id=1027&", &eth);
+    }
+    let close = |index: &str| fetch(&rig, index, "1d", 20).unwrap().last().unwrap().close;
+    assert!((close("ETH.D") - 20.0).abs() < 1e-9);
+    assert!((close("TOTAL3") - 2e11).abs() < 1.0);
+}
+
+#[test]
+fn a_chart_of_days_whose_share_is_held_asks_about_no_coin() {
+    let rig = Rig::new();
+    let from = NOW - 20 * 300_000;
+    serve(&rig, Interval::Minutes5, from, NOW);
+    let mut venue = venue(&rig);
+    static SHARES: [u32; 4] = [10_000; 4];
+    venue.past = PastShares::new(NOW / 86_400_000 - 2, &SHARES);
+    let candles = venue
+        .fetch_newest(&symbol("OTHERS.D"), Timeframe::MINUTE_5, 3)
+        .expect("candles");
+    assert!(candles.iter().all(|candle| candle.close > 0.0));
+    let asked = rig.http.urls();
+    assert!(
+        !asked
+            .iter()
+            .any(|url| url.contains("cryptocurrency/historical")),
+        "{asked:?}"
+    );
+}
+
+#[test]
+fn ethers_previous_day_is_the_same_whatever_is_priced_before_it() {
+    let rig = Rig::new();
+    let from = NOW - 2 * DAY_MS;
+    let marks = (0..=(NOW - from) / 300_000).map(|step| from + step * 300_000);
+    let rows: Vec<String> = marks.map(|at| row_of(at, 1e12, 60.0, 0.0)).collect();
+    for window in Interval::Minutes5.windows(from, NOW) {
+        let (start, _) = window.query_seconds();
+        rig.http
+            .on(&format!("interval=5m&timeStart={start}&"), &body_of(&rows));
+    }
+    let points: Vec<String> = (from.div_euclid(DAY_MS) - 1..=NOW.div_euclid(DAY_MS))
+        .map(|day| {
+            format!(
+                r#"{{"quote":{{"marketCap":2e11,"timestamp":"{}"}}}}"#,
+                iso8601(day * DAY_MS)
+            )
+        })
+        .collect();
+    for _ in 0..4 {
+        rig.http
+            .on("cryptocurrency/historical?id=1027&", &body_of(&points));
+    }
+    let requests = ["TOTAL", "ETH.D"].map(|id| QuoteRequest::plain(DataSource::CryptoCap, id));
+    let quotes = venue(&rig)
+        .quotes()
+        .unwrap()
+        .fetch_quotes(Market::Spot, &requests)
+        .expect("quotes")
+        .outcome
+        .quotes;
+    assert_eq!(quotes["ETH.D"].previous_day_price, Some(20.0));
+}
+
+#[test]
+fn a_kept_listing_with_no_leaders_does_not_hide_the_historys_figure() {
+    let rig = Rig::new();
+    let from = NOW - 2 * DAY_MS;
+    serve(&rig, Interval::Minutes5, from, NOW);
+    serve_coins(&rig, 10e9);
+    let venue = venue(&rig);
+    // Kept by a build from before OTHERS, and newer than every reading of the history.
+    let cache: &dyn CacheStore = &*rig.cache;
+    cache.put(
+        composition::NAMESPACE,
+        composition::KEY,
+        &Composition {
+            time_ms: NOW + 1,
+            counted_cap: 1e12,
+            bitcoin_cap: 6e11,
+            ether_cap: 1e11,
+            tether_cap: None,
+            leader_ids: [0; 10],
+            leaders_cap: None,
+        },
+    );
+    let quotes = venue
+        .quotes()
+        .unwrap()
+        .fetch_quotes(
+            Market::Spot,
+            &[QuoteRequest::plain(DataSource::CryptoCap, "OTHERS.D")],
+        )
+        .expect("quotes")
+        .outcome
+        .quotes;
+    assert!(quotes.contains_key("OTHERS.D"), "{quotes:?}");
+}
+
+#[test]
+fn a_new_hourly_window_keeps_the_hours_of_the_one_before() {
+    let rig = Rig::new();
+    let window = Interval::Hour1.window_ms();
+    let now = (NOW / window + 1) * window + 600_000;
+    rig.clock.advance(Duration::from_millis((now - NOW) as u64));
+    let from = now - 20 * 300_000;
+    serve(&rig, Interval::Minutes5, from, now);
+    // The new window has no point yet; the one before it has one from just before it ended.
+    let [before, new] = Interval::Hour1.windows(now - window, now)[..] else {
+        panic!("two windows");
+    };
+    let point = format!(
+        r#"{{"quote":{{"marketCap":1e10,"timestamp":"{}"}}}}"#,
+        iso8601(new.start_ms - HOUR_MS)
+    );
+    let (hours, empty) = (body_of(&[point]), body_of(&[]));
+    // The whole market's own hours, which the shares are of.
+    serve(&rig, Interval::Hour1, now - window, now);
+    for _ in 0..40 {
+        rig.http
+            .on(&format!("timeStart={}&", before.query_seconds().0), &hours);
+    }
+    for _ in 0..40 {
+        rig.http
+            .on(&format!("timeStart={}&", new.query_seconds().0), &empty);
+    }
+    let candles = fetch(&rig, "OTHERS.D", "5m", 3).expect("candles");
+    assert!(!candles.is_empty());
+}
+
+#[test]
+fn a_site_that_stops_answering_is_not_asked_for_every_window() {
+    let rig = Rig::new();
+    let from = NOW - 2 * DAY_MS;
+    serve(&rig, Interval::Minutes5, from, NOW);
+    serve_coins(&rig, 10e9);
+    let venue = venue(&rig);
+    let requests = ["TOTAL", "OTHERS.D"].map(|id| QuoteRequest::plain(DataSource::CryptoCap, id));
+    let quotes = venue.quotes().unwrap();
+    let price = || {
+        let fetched = quotes
+            .fetch_quotes(Market::Spot, &requests)
+            .expect("quotes");
+        fetched.outcome.quotes.len()
+    };
+    assert_eq!(price(), 2);
+    // Every kept window is old enough to be asked for again, and nothing answers.
+    rig.clock.advance(Duration::from_secs(2_000));
+    let before = rig.http.urls().len();
+    // Any reply left over would answer for the site.
+    rig.http.forget();
+    assert_eq!(price(), 2, "priced from what is kept");
+    assert_eq!(rig.http.urls().len() - before, 6, "{:?}", rig.http.urls());
+}
+
+#[test]
+fn the_first_round_after_a_start_is_priced_from_what_is_kept_without_asking() {
+    let rig = Rig::new();
+    let from = NOW - 2 * DAY_MS;
+    serve(&rig, Interval::Minutes5, from, NOW);
+    serve_coins(&rig, 10e9);
+    let requests = ["TOTAL", "OTHERS.D"].map(|id| QuoteRequest::plain(DataSource::CryptoCap, id));
+    let round = |venue: &CryptoCap| {
+        venue
+            .fetch_quotes(Market::Spot, &requests)
+            .expect("quotes")
+            .outcome
+    };
+    // Nothing kept: the first round asks.
+    let first = round(&venue(&rig));
+    assert_eq!((first.quotes.len(), first.provisional), (2, false));
+    // A start much later.
+    rig.clock.advance(Duration::from_secs(2_000));
+    let restarted = venue(&rig);
+    let asked = rig.http.urls().len();
+    let kept = round(&restarted);
+    assert_eq!((kept.quotes.len(), kept.provisional), (2, true));
+    assert_eq!(rig.http.urls().len(), asked, "{:?}", rig.http.urls());
+    // The round after it asks.
+    let next = round(&restarted);
+    assert!(!next.provisional);
+    assert!(rig.http.urls().len() > asked);
+}
+
+#[test]
+fn a_round_that_keeps_only_part_of_what_is_asked_goes_to_the_website() {
+    let rig = Rig::new();
+    let from = NOW - 2 * DAY_MS;
+    serve(&rig, Interval::Minutes5, from, NOW);
+    let round = |ids: &[&str]| {
+        let requests: Vec<_> = ids
+            .iter()
+            .map(|id| QuoteRequest::plain(DataSource::CryptoCap, id))
+            .collect();
+        venue(&rig).fetch_quotes(Market::Spot, &requests)
+    };
+    round(&["TOTAL"]).expect("quotes");
+    rig.clock.advance(Duration::from_secs(2_000));
+    // Nothing of Tether's was ever kept.
+    let asked = rig.http.urls().len();
+    let outcome = round(&["TOTAL", "USDT.D"]).expect("quotes").outcome;
+    assert!(!outcome.provisional);
+    assert!(rig.http.urls().len() > asked);
+}
+
+#[test]
+fn a_round_from_what_is_kept_does_not_put_off_the_next_listing() {
+    let rig = Rig::new();
+    let from = NOW - 2 * DAY_MS;
+    serve(&rig, Interval::Minutes5, from, NOW);
+    serve_listing(&rig, 6e12, 0.5, NOW - 60_000);
+    serve_listing(&rig, 6e12, 0.5, NOW - 60_000);
+    let requests = [QuoteRequest::plain(DataSource::CryptoCap, "TOTAL")];
+    bare_venue(&rig)
+        .fetch_quotes(Market::Spot, &requests)
+        .expect("quotes");
+    rig.clock.advance(Duration::from_secs(2_000));
+    let restarted = bare_venue(&rig);
+    let round = || {
+        restarted
+            .fetch_quotes(Market::Spot, &requests)
+            .expect("quotes")
+    };
+    assert!(round().outcome.provisional);
+    assert_eq!(listing_urls(&rig).len(), 1);
+    round();
+    assert_eq!(listing_urls(&rig).len(), 2);
+}
+
+#[test]
+fn a_coin_history_that_cannot_be_read_does_not_hide_the_listings_price() {
+    let rig = Rig::new();
+    let from = NOW - 2 * DAY_MS;
+    serve(&rig, Interval::Minutes5, from, NOW);
+    serve_listing(&rig, 6e12, 0.5, NOW - 60_000);
+    // No coin and no hourly history answers.
+    let fetched = bare_venue(&rig)
+        .fetch_quotes(
+            Market::Spot,
+            &[QuoteRequest::plain(DataSource::CryptoCap, "OTHERS.D")],
+        )
+        .expect("quotes");
+    let quote = &fetched.outcome.quotes["OTHERS.D"];
+    assert_eq!(quote.timestamp_ms, Some(NOW - 60_000));
+    assert_eq!(quote.previous_day_price, None);
+    assert!(fetched.outcome.failed.is_empty());
+}
+
+#[test]
+fn the_coin_histories_are_read_behind_the_round_for_the_reference() {
+    let rig = Rig::new();
+    let from = NOW - 2 * DAY_MS;
+    serve(&rig, Interval::Minutes5, from, NOW);
+    serve_listing(&rig, 6e12, 0.5, NOW - 60_000);
+    // Every coin's history has a point before the reference and one since.
+    let points = [NOW - 25 * HOUR_MS, NOW - 2 * HOUR_MS].map(|time| {
+        format!(
+            r#"{{"quote":{{"marketCap":1e10,"timestamp":"{}"}}}}"#,
+            iso8601(time)
+        )
+    });
+    for _ in 0..100 {
+        rig.http
+            .on("cryptocurrency/historical?id=", &body_of(&points));
+    }
+    serve(&rig, Interval::Hour1, NOW - 4 * DAY_MS, NOW);
+    serve(&rig, Interval::Day1, NOW - 40 * DAY_MS, NOW);
+    let venue = bare_venue(&rig);
+    let round = || {
+        venue
+            .fetch_quotes(
+                Market::Spot,
+                &[QuoteRequest::plain(DataSource::CryptoCap, "OTHERS.D")],
+            )
+            .expect("quotes")
+    };
+    let first = round();
+    assert!(
+        !rig.http.urls().iter().any(|url| url.contains("?id=")),
+        "the price does not wait for a coin"
+    );
+    first.background.expect("work behind the round").run();
+    assert!(rig.http.urls().iter().any(|url| url.contains("?id=")));
+    let quote = &round().outcome.quotes["OTHERS.D"];
+    assert!(quote.previous_day_price.is_some());
+}
+
+#[test]
+fn a_price_made_with_coin_figures_that_could_not_be_renewed_says_how_old_they_are() {
+    let rig = Rig::new();
+    let from = NOW - 2 * DAY_MS;
+    serve(&rig, Interval::Minutes5, from, NOW);
+    serve_coins(&rig, 10e9);
+    // With no listing to price it, the price is the history's.
+    let venue = venue(&rig);
+    let round = || {
+        venue
+            .fetch_quotes(
+                Market::Spot,
+                &[QuoteRequest::plain(DataSource::CryptoCap, "OTHERS.D")],
+            )
+            .expect("quotes")
+            .outcome
+    };
+    round();
+    // Hours on, the global history goes on and no coin answers.
+    let later = NOW + 5 * HOUR_MS;
+    rig.clock
+        .advance(Duration::from_millis((later - NOW) as u64));
+    rig.http.forget();
+    serve(&rig, Interval::Minutes5, later - 2 * DAY_MS, later);
+    let time = round().quotes["OTHERS.D"].timestamp_ms.expect("a time");
+    // The coins' last points are from two hours before the first round.
+    assert!(time <= NOW - HOUR_MS, "{}", (time - NOW) / HOUR_MS);
+}
+
+#[test]
+fn a_coins_share_is_the_same_on_every_timeframe() {
+    let rig = Rig::new();
+    let from = NOW - 30 * DAY_MS;
+    serve_all(&rig, from, NOW);
+    serve_coins(&rig, 10e9);
+    let close = |timeframe| {
+        fetch(&rig, "OTHERS.D", timeframe, 3)
+            .expect("candles")
+            .last()
+            .unwrap()
+            .close
+    };
+    // Both end on the newest reading, and leave out the same shares of it.
+    assert_eq!(close("5m"), close("1D"));
+}
+
+/// A month end ten days before [`NOW`] at which the history counted half of the global feed.
+const HALVED: &[Month] = &[Month {
+    day: NOW / DAY_MS - 10,
+    total: 0.5,
+    bitcoin: 1.0,
+    ether: 1.0,
+    leaders: 1.0,
+}];
+
+#[test]
+fn a_chart_of_the_past_is_scaled_by_the_table_of_month_ends() {
+    let rig = Rig::new();
+    let from = NOW - 30 * DAY_MS;
+    serve_all(&rig, from, NOW);
+    let mut venue = venue(&rig);
+    venue.history = HALVED;
+    let candles = venue
+        .fetch_newest(&symbol("TOTAL"), Timeframe::parse("1h").unwrap(), 20)
+        .expect("candles");
+    // The factors measured live are older than the month, which holds.
+    assert_eq!(candles.last().unwrap().close, total_at(NOW) / 2.0);
+}
+
 // ---- what a response says -------------------------------------------------------------------
 
 /// Two readings as the website answers them (2026-11-21), trimmed to the fields that are read.
@@ -70,6 +461,185 @@ const BODY: &str = r#"{"data":{"quotes":[
              "altcoinMarketCap":830781546903.87000000}]}
  ],"totalCryptocurrencies":40244},
  "status":{"timestamp":"2026-11-21T08:07:39.787Z","error_code":"0","error_message":"SUCCESS","elapsed":"14","credit_count":0}}"#;
+
+#[test]
+fn an_answer_with_holes_is_asked_again_and_is_not_kept_for_good() {
+    let rig = Rig::new();
+    let interval = Interval::Day1;
+    // A window long over, so what is kept of it would otherwise stand for ever.
+    let window = interval.windows(NOW - 3_000 * DAY_MS, NOW)[0];
+    let rows = |step: usize| {
+        let days = (0..100).step_by(step);
+        body_of(
+            &days
+                .map(|day| row(window.start_ms + day * DAY_MS, 1e12))
+                .collect::<Vec<_>>(),
+        )
+    };
+    let site = rest::Site::new(rig.http.clone(), rig.clock.clone());
+    let read = || {
+        windows::readings(&*rig.cache, interval, &[window], NOW, |interval, window| {
+            rest::fetch_window(&site, interval, window)
+        })
+        .expect("readings")
+        .len()
+    };
+    let address = "interval=1d";
+    rig.http.on(address, &rows(2)).on(address, &rows(2));
+    assert_eq!(read(), 50);
+    let encodings: Vec<bool> = rig
+        .http
+        .sent()
+        .iter()
+        .map(|sent| sent.headers.iter().any(|(_, value)| value == "identity"))
+        .collect();
+    assert_eq!(encodings, [false, true]);
+
+    rig.clock.advance(Duration::from_secs(31 * 60));
+    rig.http.on(address, &rows(1));
+    assert_eq!(read(), 100);
+    rig.clock.advance(Duration::from_secs(31 * 60));
+    assert_eq!(read(), 100);
+    assert_eq!(rig.http.urls().len(), 3);
+}
+
+#[test]
+fn a_coins_answer_with_a_long_gap_is_asked_again_and_is_not_kept_for_good() {
+    let rig = Rig::new();
+    let interval = Interval::Day1;
+    let window = interval.windows(NOW - 3_000 * DAY_MS, NOW)[0];
+    // Thinned as the website thins: a point every third day is whole, a month without one is not.
+    let body = |gap: std::ops::Range<i64>| {
+        let rows: Vec<String> = (0..300)
+            .step_by(3)
+            .filter(|day| !gap.contains(day))
+            .map(|day| {
+                format!(
+                    r#"{{"quote":{{"timestamp":"{}","marketCap":1e9}}}}"#,
+                    iso8601(window.start_ms + day * DAY_MS)
+                )
+            })
+            .collect();
+        body_of(&rows)
+    };
+    let site = rest::Site::new(rig.http.clone(), rig.clock.clone());
+    let read = || {
+        windows::coin_caps(
+            &*rig.cache,
+            2,
+            interval,
+            &[window],
+            NOW,
+            |interval, window| rest::fetch_coin_window(&site, 2, interval, window),
+        )
+        .expect("caps")
+        .len()
+    };
+    let address = "interval=1d";
+    rig.http
+        .on(address, &body(90..120))
+        .on(address, &body(90..120));
+    assert_eq!(read(), 90);
+    rig.clock.advance(Duration::from_secs(31 * 60));
+    rig.http.on(address, &body(0..0));
+    assert_eq!(read(), 100);
+    rig.clock.advance(Duration::from_secs(31 * 60));
+    assert_eq!(read(), 100);
+    assert_eq!(rig.http.urls().len(), 3);
+}
+
+#[test]
+fn a_holed_answer_never_makes_a_window_final_however_little_it_adds() {
+    let rig = Rig::new();
+    let interval = Interval::Day1;
+    let window = interval.windows(NOW - 3_000 * DAY_MS, NOW)[0];
+    let rows = |days: i64, step: usize| {
+        let rows: Vec<String> = (0..days)
+            .step_by(step)
+            .map(|day| row(window.start_ms + day * DAY_MS, 1e12))
+            .collect();
+        body_of(&rows)
+    };
+    let site = rest::Site::new(rig.http.clone(), rig.clock.clone());
+    let read = |now_ms: i64| {
+        windows::readings(
+            &*rig.cache,
+            interval,
+            &[window],
+            now_ms,
+            |interval, window| rest::fetch_window(&site, interval, window),
+        )
+        .expect("readings")
+        .len()
+    };
+    let address = "interval=1d";
+    // Kept while the window was filling.
+    let filling = window.start_ms + 100 * DAY_MS;
+    rig.http.on(address, &rows(100, 1));
+    assert_eq!(read(filling), 100);
+    // Asked again once it is over: a holed answer with nothing the kept copy lacks.
+    let over = window.end_ms + 2 * DAY_MS;
+    let wait = |ms: i64| Duration::from_millis(u64::try_from(ms).expect("later"));
+    rig.clock.advance(wait(over - filling));
+    rig.http.on(address, &rows(100, 2));
+    assert_eq!(read(over), 100);
+    // However whole the copy then looks, it is asked again only a while later.
+    let asked = rig.http.urls().len();
+    assert_eq!(read(over), 100);
+    assert_eq!(rig.http.urls().len(), asked);
+    rig.clock.advance(wait(DAY_MS));
+    rig.http.on(address, &rows(2_000, 1));
+    assert_eq!(read(over + DAY_MS), 2_000);
+}
+
+#[test]
+fn a_coins_whole_answer_is_not_dropped_for_a_holed_one_with_as_many_points() {
+    let rig = Rig::new();
+    let interval = Interval::Day1;
+    let window = interval.windows(NOW - 3_000 * DAY_MS, NOW)[0];
+    let body = |days: Vec<i64>| {
+        let rows: Vec<String> = days
+            .iter()
+            .map(|day| {
+                format!(
+                    r#"{{"quote":{{"timestamp":"{}","marketCap":1e9}}}}"#,
+                    iso8601(window.start_ms + day * DAY_MS)
+                )
+            })
+            .collect();
+        body_of(&rows)
+    };
+    let site = rest::Site::new(rig.http.clone(), rig.clock.clone());
+    let address = "interval=1d";
+    // The compressed answer: 100 points and a month's gap. The plain one: 100 and none.
+    let holed: Vec<i64> = (0..50).chain(80..130).collect();
+    let whole: Vec<i64> = (0..300).step_by(3).collect();
+    rig.http.on(address, &body(holed)).on(address, &body(whole));
+    let caps = rest::fetch_coin_window(&site, 2, interval, &window).expect("caps");
+    assert!(!interval.coin_holed(caps.iter().map(|cap| cap.time_ms)));
+    assert_eq!(
+        caps.last().map(|cap| cap.time_ms),
+        Some(window.start_ms + 297 * DAY_MS)
+    );
+}
+
+#[test]
+fn an_empty_plain_answer_takes_nothing_from_the_holed_one() {
+    let rig = Rig::new();
+    let interval = Interval::Day1;
+    let window = interval.windows(NOW - 3_000 * DAY_MS, NOW)[0];
+    let rows: Vec<String> = (0..100)
+        .step_by(2)
+        .map(|day| row(window.start_ms + day * DAY_MS, 1e12))
+        .collect();
+    let address = "interval=1d";
+    rig.http
+        .on(address, &body_of(&rows))
+        .on(address, &body_of(&[]));
+    let site = rest::Site::new(rig.http.clone(), rig.clock.clone());
+    let readings = rest::fetch_window(&site, interval, &window).expect("readings");
+    assert_eq!(readings.len(), 50);
+}
 
 fn error_body(code: &str, message: &str) -> String {
     format!(r#"{{"status":{{"error_code":"{code}","error_message":"{message}"}}}}"#)
@@ -172,6 +742,46 @@ fn a_body_that_is_not_the_history_is_malformed() {
         assert!(matches!(error.kind, ErrorKind::Malformed(_)), "{body}");
         assert_eq!(error.venue.source, DataSource::CryptoCap);
     }
+}
+
+#[test]
+fn a_busy_answer_is_asked_again_once_and_a_rate_limit_is_not() {
+    let window = Interval::Hour1.windows(NOW, NOW)[0];
+    let busy = error_body("500", "The system is busy, please try again later!");
+    let good = body_of(&[row(NOW, 1e12)]);
+    let ask = |answers: &[&str]| {
+        let rig = Rig::new();
+        for answer in answers {
+            rig.http.on("global-metrics", answer);
+        }
+        let site = rest::Site::new(rig.http.clone(), rig.clock.clone());
+        let read = rest::fetch_window(&site, Interval::Hour1, &window);
+        (read.map(|readings| readings.len()), rig.http.urls().len())
+    };
+    assert_eq!(ask(&[&busy, &good]), (Ok(1), 2));
+    let (twice_busy, asked) = ask(&[&busy, &busy, &good]);
+    assert!(twice_busy.is_err() && asked == 2);
+    let limit = error_body("429", "Too many requests");
+    let (limited, asked) = ask(&[&limit, &good]);
+    assert!(limited.unwrap_err().is_rate_limited() && asked == 1);
+}
+
+#[test]
+fn a_reading_with_no_share_for_bitcoin_is_left_out() {
+    let rig = Rig::new();
+    let window = Interval::Hour1.windows(NOW, NOW)[0];
+    let rows = [
+        row_of(NOW - HOUR_MS, 1e12, 0.0, 8.0),
+        row_of(NOW, 1e12, 60.0, 8.0),
+    ];
+    rig.http.on("global-metrics", &body_of(&rows));
+    let site = rest::Site::new(rig.http.clone(), rig.clock.clone());
+    let readings = windows::readings(&*rig.cache, Interval::Hour1, &[window], NOW, |i, w| {
+        rest::fetch_window(&site, i, w)
+    })
+    .unwrap();
+    assert_eq!(readings.len(), 1);
+    assert_eq!(readings[0].time_ms, NOW);
 }
 
 // ---- what a request asks ---------------------------------------------------------------------
@@ -680,9 +1290,10 @@ fn a_long_span_is_asked_for_in_a_few_windows_never_over_the_cap() {
     let candles = fetch(&rig, "TOTAL", "12h", 500).expect("candles");
     let sent = rig.http.sent();
     // 500 candles of 12 hours are 6,000 hourly readings: three windows, four when the grid cuts
-    // the range across one more; then the newest five minutes.
+    // the range across one more; then the newest five minutes, whose older window the rig does
+    // not answer, so it is asked twice.
     assert!(
-        (4..=MAX_WINDOWS + 1).contains(&sent.len()),
+        (4..=MAX_WINDOWS + 2).contains(&sent.len()),
         "{}",
         sent.len()
     );
@@ -799,7 +1410,7 @@ fn the_open_window_is_kept_for_a_minute_and_a_failure_keeps_what_was_read() {
     // request is no reason to fail the chart, and what was kept of it stands.
     rig.clock.advance(Duration::from_secs(120));
     assert_eq!(fetch(&rig, "TOTAL", "1h", 100).unwrap(), first);
-    assert_eq!(rig.http.urls().len(), asked + 1);
+    assert_eq!(rig.http.urls().len(), asked + 2, "and once more");
 }
 
 #[test]
@@ -809,12 +1420,9 @@ fn a_failed_request_falls_back_on_what_was_kept_however_old() {
     serve(&rig, Interval::Minutes5, from, NOW);
     let first = fetch(&rig, "TOTAL", "5m", 50).unwrap();
     rig.clock.advance(Duration::from_secs(3_600));
-    rig.http.on(
-        "interval=5m",
-        &error_body("500", "The system is busy, please try again later!"),
-    );
+    busy(&rig, "interval=5m");
     assert_eq!(fetch(&rig, "TOTAL", "5m", 50).unwrap(), first);
-    assert_eq!(rig.http.urls().len(), 2, "it was asked, and failed");
+    assert_eq!(rig.http.urls().len(), 3, "it was asked twice, and failed");
 }
 
 #[test]
@@ -832,10 +1440,7 @@ fn a_failed_request_with_nothing_kept_is_the_error() {
 #[test]
 fn a_busy_system_is_the_charts_error() {
     let rig = Rig::new();
-    rig.http.on(
-        "interval=5m",
-        &error_body("500", "The system is busy, please try again later!"),
-    );
+    busy(&rig, "interval=5m");
     let error = fetch(&rig, "TOTAL", "1h", 50).unwrap_err();
     assert_eq!(error.kind, ErrorKind::Transport(http::Error::Status(500)));
 }
@@ -886,6 +1491,7 @@ fn a_search_finds_the_listed_indices_and_asks_nobody() {
             format!("TOTAL{NAME_SEPARATOR}Crypto Total Market Cap"),
             format!("TOTAL2{NAME_SEPARATOR}Crypto Total Market Cap Excluding BTC"),
             format!("TOTAL3{NAME_SEPARATOR}Crypto Total Market Cap Excluding BTC and ETH"),
+            format!("OTHERS{NAME_SEPARATOR}Crypto Total Market Cap Excluding Top 10"),
         ]
     );
     let ids: Vec<_> = found
@@ -893,7 +1499,7 @@ fn a_search_finds_the_listed_indices_and_asks_nobody() {
         .iter()
         .map(|hit| hit.full_symbol.as_str())
         .collect();
-    assert_eq!(ids, ["TOTAL", "TOTAL2", "TOTAL3"]);
+    assert_eq!(ids, ["TOTAL", "TOTAL2", "TOTAL3", "OTHERS"]);
     assert!(
         found
             .hits
@@ -958,7 +1564,9 @@ fn the_units_of_the_list_are_what_the_figures_are() {
             Unit::Dollars,
             Unit::Percent,
             Unit::Percent,
-            Unit::Percent
+            Unit::Percent,
+            Unit::Dollars,
+            Unit::Percent,
         ]
     );
 }
@@ -1427,6 +2035,7 @@ fn a_failed_listing_keeps_the_factors_last_measured_and_is_not_asked_again_for_f
     let now = rig.clock.now_ms();
     serve_market(&rig, now - 3 * HOUR_MS, now - 120_000, moving);
     rig.http
+        .fail("cryptocurrency/listing?", http::Error::Status(500))
         .fail("cryptocurrency/listing?", http::Error::Status(500));
     let candles = fetch_bare(&rig, "TOTAL", "5m", 12).expect("the kept factors stand");
     // The history is the share of the instant measured, and the old listing's figure is older than
@@ -1440,7 +2049,10 @@ fn a_failed_listing_keeps_the_factors_last_measured_and_is_not_asked_again_for_f
         0.99 * moving(newest).0
     );
     let asked = listing_urls(&rig).len();
-    assert_eq!(asked, 2, "the first read and the one that failed");
+    assert_eq!(
+        asked, 3,
+        "the first read and the two tries of the one that failed"
+    );
     // A minute later, and a refresh of every chart: the website is left alone.
     rig.clock.advance(Duration::from_secs(60));
     fetch_bare(&rig, "TOTAL", "5m", 12).expect("still the kept factors");
@@ -1496,6 +2108,7 @@ fn with_no_listing_ever_read_a_failed_one_fails_the_chart_and_nothing_is_invente
     let rig = Rig::new();
     serve(&rig, Interval::Minutes5, NOW - 30 * 300_000, NOW);
     rig.http
+        .fail("cryptocurrency/listing?", http::Error::Status(500))
         .fail("cryptocurrency/listing?", http::Error::Status(500));
     let error = fetch_bare(&rig, "TOTAL", "5m", 24).unwrap_err();
     assert_eq!(error.kind, ErrorKind::Transport(http::Error::Status(500)));
@@ -1512,6 +2125,7 @@ fn with_no_listing_ever_read_a_failed_one_fails_the_chart_and_nothing_is_invente
     let rig = Rig::new();
     serve(&rig, Interval::Minutes5, NOW - DAY_MS - 7_200_000, NOW);
     rig.http
+        .fail("cryptocurrency/listing?", http::Error::Status(500))
         .fail("cryptocurrency/listing?", http::Error::Status(500));
     let quoted = bare_venue(&rig).quotes().unwrap().fetch_quotes(
         Market::Spot,
@@ -1573,7 +2187,7 @@ fn tether_urls(rig: &Rig) -> Vec<String> {
 fn tethers_history_is_read_by_its_coin_hourly_or_daily_and_never_by_five_minutes() {
     for interval in [Interval::Hour1, Interval::Day1] {
         let window = interval.windows(NOW, NOW)[0];
-        let url = rest::tether_url(interval, &window);
+        let url = rest::coin_url(825, interval, &window);
         let (from, to) = window.query_seconds();
         assert_eq!(
             url,
@@ -1596,7 +2210,7 @@ fn tethers_points_are_read_oldest_first_by_the_time_they_were_made() {
       {"timeOpen":"2026-12-06T22:00:00.000Z","timeClose":"2026-12-06T22:59:59.999Z","quote":{"marketCap":0,"timestamp":"2026-12-06T22:59:59.999Z"}},
       {"timeOpen":"2026-12-06T23:00:00.000Z","timeClose":"2026-12-06T23:59:59.999Z","quote":{"marketCap":172e9,"timestamp":"not a time"}}
     ]},"status":{"error_code":"0"}}"#;
-    let caps = parse::tether_caps(body).unwrap();
+    let caps = parse::coin_caps(body).unwrap();
     let times: Vec<i64> = caps.iter().map(|cap| cap.time_ms).collect();
     assert_eq!(
         times,
@@ -1613,24 +2227,24 @@ fn tethers_points_are_read_oldest_first_by_the_time_they_were_made() {
 #[test]
 fn tethers_history_fails_as_the_global_one_does() {
     // Asked for five minutes it answers an error in its body, with no `data` at all.
-    let error = parse::tether_caps(&error_body(
+    let error = parse::coin_caps(&error_body(
         "500",
         "The system is busy, please try again later!",
     ))
     .unwrap_err();
     assert_eq!(error.kind, ErrorKind::Transport(http::Error::Status(500)));
     assert!(
-        parse::tether_caps(&error_body("429", "Too many requests"))
+        parse::coin_caps(&error_body("429", "Too many requests"))
             .unwrap_err()
             .is_rate_limited()
     );
     for body in ["", "<html></html>", r#"{"data":{}}"#] {
-        let error = parse::tether_caps(body).unwrap_err();
+        let error = parse::coin_caps(body).unwrap_err();
         assert!(matches!(error.kind, ErrorKind::Malformed(_)), "{body}");
     }
     assert_eq!(
-        parse::tether_caps(r#"{"data":{"quotes":[]},"status":{"error_code":"0"}}"#),
-        Ok(Vec::<TetherCap>::new())
+        parse::coin_caps(r#"{"data":{"quotes":[]},"status":{"error_code":"0"}}"#),
+        Ok(Vec::<CoinCap>::new())
     );
 }
 
@@ -1687,6 +2301,41 @@ fn a_five_minute_chart_of_it_holds_the_hourly_cap_across_the_readings_of_the_hou
             candle.close
         );
     }
+}
+
+/// Records, for every coin but Tether that could be asked, one window's history of `cap` dollars
+/// at the hour before noon; Tether's is its own ([`serve_tether`]).
+fn serve_coins(rig: &Rig, cap: f64) {
+    let body = format!(
+        r#"{{"data":{{"quotes":[{{"quote":{{"marketCap":{cap},"timestamp":"{}"}}}}]}},"status":{{"error_code":"0"}}}}"#,
+        iso8601(NOW - 2 * HOUR_MS)
+    );
+    // The whole market at the spacing of their points, which their shares are of.
+    serve(rig, Interval::Hour1, NOW - 4 * DAY_MS, NOW);
+    serve(rig, Interval::Day1, NOW - 40 * DAY_MS, NOW);
+    // A reply each for more requests than the coins of a chart make.
+    for _ in 0..100 {
+        rig.http.on("cryptocurrency/historical?id=", &body);
+    }
+}
+
+#[test]
+fn others_is_the_market_without_the_biggest_coins_of_the_day() {
+    let rig = Rig::new();
+    let from = NOW - 20 * 300_000;
+    serve(&rig, Interval::Minutes5, from, NOW);
+    serve_coins(&rig, 10e9);
+    let dominance = fetch(&rig, "OTHERS.D", "5m", 3).expect("candles");
+    let dollars = fetch(&rig, "OTHERS", "5m", 3).expect("candles");
+    // Seven of the coins of the day beside Bitcoin and Ether, each 10 bn of the market as it
+    // stood at their point, are left out with Bitcoin's 60 % and Ether's 10 %.
+    let at_point = total_at(NOW - 2 * HOUR_MS);
+    let percent = 100.0 - 60.0 - 10.0 - 7.0 * 10e9 / at_point * 100.0;
+    let last = dominance.last().unwrap();
+    assert!((last.close - percent).abs() < 0.2, "{}", last.close);
+    let total = total_at(NOW);
+    let expected = total * last.close / 100.0;
+    assert!((dollars.last().unwrap().close / expected - 1.0).abs() < 1e-9);
 }
 
 /// Tether's daily history as the website answers it: one point a day, `cap` dollars, stamped at
@@ -1825,10 +2474,7 @@ fn tethers_history_is_kept_apart_and_a_failure_of_it_is_the_charts() {
     let rig = Rig::new();
     let from = NOW - 100 * HOUR_MS;
     serve_all(&rig, from, NOW);
-    rig.http.on(
-        "id=825&convertId=2781",
-        &error_body("500", "The system is busy, please try again later!"),
-    );
+    busy(&rig, "id=825&convertId=2781");
     let error = fetch(&rig, "USDT.D", "1h", 100).unwrap_err();
     assert_eq!(error.kind, ErrorKind::Transport(http::Error::Status(500)));
     // The global readings it read are kept for the other indices; nothing of Tether's is.
