@@ -27954,3 +27954,24 @@ msgstr "क्रेडेंशियल हटाए नहीं जा स�
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "क्रेडेंशियल सहेजे नहीं जा सके: {error}"
+
+msgid "Visible Range Volume Profile"
+msgstr "विज़िबल रेंज वॉल्यूम प्रोफ़ाइल"
+
+msgid "Session Volume Profile"
+msgstr "सेशन वॉल्यूम प्रोफ़ाइल"
+
+msgid "Value area"
+msgstr "वैल्यू एरिया"
+
+msgid "Volume at each price over the bars in view."
+msgstr "दिख रही बार में हर कीमत पर वॉल्यूम।"
+
+msgid "Volume at each price for every trading day."
+msgstr "हर ट्रेडिंग दिन के लिए हर कीमत पर वॉल्यूम।"
+
+msgid "A histogram of the volume traded at each price over the bars in view, with the point of control and the value area. It follows as you scroll and zoom."
+msgstr "दिख रही बार में हर कीमत पर हुए वॉल्यूम का हिस्टोग्राम, पॉइंट ऑफ़ कंट्रोल और वैल्यू एरिया के साथ। स्क्रॉल और ज़ूम के साथ यह बदलता है।"
+
+msgid "A histogram of the volume traded at each price for each trading day, with its point of control and value area. For charts below one day."
+msgstr "हर ट्रेडिंग दिन के लिए हर कीमत पर हुए वॉल्यूम का हिस्टोग्राम, उसके पॉइंट ऑफ़ कंट्रोल और वैल्यू एरिया के साथ। एक दिन से छोटे चार्ट के लिए।"

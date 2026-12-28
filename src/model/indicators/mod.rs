@@ -1,8 +1,10 @@
 pub mod catalog;
+pub mod profile;
 
 use crate::i18n::{tr, tr_c};
 use crate::model::chart::kind::Rgba;
 use degenview_market_core::Kline;
+use profile::ProfileSettings;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -53,6 +55,20 @@ pub struct IndicatorConfig {
     /// TradingView's "Color based on previous close", instead of against its own open.
     #[serde(default)]
     pub volume_by_previous_close: bool,
+    /// The visible range volume profile.
+    #[serde(default)]
+    pub show_visible_profile: bool,
+    #[serde(default)]
+    pub hide_visible_profile: bool,
+    #[serde(default = "ProfileSettings::visible")]
+    pub visible_profile: ProfileSettings,
+    /// The session volume profile.
+    #[serde(default)]
+    pub show_session_profile: bool,
+    #[serde(default)]
+    pub hide_session_profile: bool,
+    #[serde(default = "ProfileSettings::session")]
+    pub session_profile: ProfileSettings,
 }
 
 impl Default for IndicatorConfig {
@@ -72,6 +88,12 @@ impl Default for IndicatorConfig {
             volume_up: None,
             volume_down: None,
             volume_by_previous_close: false,
+            show_visible_profile: false,
+            hide_visible_profile: false,
+            visible_profile: ProfileSettings::visible(),
+            show_session_profile: false,
+            hide_session_profile: false,
+            session_profile: ProfileSettings::session(),
         }
     }
 }
@@ -93,6 +115,8 @@ impl IndicatorConfig {
             show_ema: self.show_ema && !self.hide_ema,
             show_bollinger: self.show_bollinger && !self.hide_bollinger,
             show_trend_flips: self.show_trend_flips && !self.hide_trend_flips,
+            show_visible_profile: self.show_visible_profile && !self.hide_visible_profile,
+            show_session_profile: self.show_session_profile && !self.hide_session_profile,
             ..self
         }
     }
@@ -113,18 +137,32 @@ pub enum BuiltIn {
     Ema,
     Bollinger,
     TrendFlips,
+    /// Volume by price over the bars in view.
+    VisibleProfile,
+    /// Volume by price over each trading day.
+    SessionProfile,
 }
 
 impl BuiltIn {
-    pub const ALL: [Self; 4] = [Self::Volume, Self::Ema, Self::Bollinger, Self::TrendFlips];
+    pub const ALL: [Self; 6] = [
+        Self::Volume,
+        Self::Ema,
+        Self::Bollinger,
+        Self::TrendFlips,
+        Self::VisibleProfile,
+        Self::SessionProfile,
+    ];
 
-    /// The stable identifier (`volume`, `ema`, `bollinger`, `trend_flips`).
+    /// The stable identifier (`volume`, `ema`, `bollinger`, `trend_flips`, `visible_profile`,
+    /// `session_profile`).
     pub fn id(self) -> &'static str {
         match self {
             Self::Volume => "volume",
             Self::Ema => "ema",
             Self::Bollinger => "bollinger",
             Self::TrendFlips => "trend_flips",
+            Self::VisibleProfile => "visible_profile",
+            Self::SessionProfile => "session_profile",
         }
     }
 
@@ -136,6 +174,8 @@ impl BuiltIn {
             Self::Ema => "EMA",
             Self::Bollinger => "Bollinger Bands",
             Self::TrendFlips => "Trend Flips",
+            Self::VisibleProfile => "Visible Range Volume Profile",
+            Self::SessionProfile => "Session Volume Profile",
         }
     }
 
@@ -146,6 +186,8 @@ impl BuiltIn {
             Self::Ema => "EMA",
             Self::Bollinger => tr!("Bollinger Bands"),
             Self::TrendFlips => tr!("Trend Flips"),
+            Self::VisibleProfile => tr!("Visible Range Volume Profile"),
+            Self::SessionProfile => tr!("Session Volume Profile"),
         }
     }
 
@@ -154,13 +196,21 @@ impl BuiltIn {
     pub fn is_overlay(self) -> bool {
         match self {
             Self::Volume => false,
-            Self::Ema | Self::Bollinger | Self::TrendFlips => true,
+            Self::Ema
+            | Self::Bollinger
+            | Self::TrendFlips
+            | Self::VisibleProfile
+            | Self::SessionProfile => true,
         }
     }
 
-    /// Volume has nothing to draw on a line chart (prediction markets, CoinMarketCap).
+    /// Volume and the volume profiles have nothing to draw on a line chart (prediction markets,
+    /// CoinMarketCap), which carries no volume.
     pub fn supports_line_charts(self) -> bool {
-        self != Self::Volume
+        !matches!(
+            self,
+            Self::Volume | Self::VisibleProfile | Self::SessionProfile
+        )
     }
 
     pub fn chip_title(self, config: &IndicatorConfig) -> String {
@@ -169,6 +219,8 @@ impl BuiltIn {
             Self::Ema => format!("EMA {}", config.ema_period),
             Self::Bollinger => "BB".into(),
             Self::TrendFlips => tr!("Trend Flips").into(),
+            Self::VisibleProfile => "VRVP".into(),
+            Self::SessionProfile => "SVP".into(),
         }
     }
 
@@ -179,6 +231,8 @@ impl BuiltIn {
             Self::Ema => "EMA",
             Self::Bollinger => tr!("Bollinger Bands"),
             Self::TrendFlips => tr!("Trend Flips"),
+            Self::VisibleProfile => "VRVP",
+            Self::SessionProfile => "SVP",
         }
     }
 
@@ -189,6 +243,8 @@ impl BuiltIn {
             Self::Ema => format!("{} close", config.ema_period),
             Self::Bollinger => format!("{BOLLINGER_PERIOD} {BOLLINGER_MULTIPLIER}"),
             Self::TrendFlips => format!("{SUPERTREND_PERIOD} {SUPERTREND_MULTIPLIER}"),
+            Self::VisibleProfile => profile_inputs(config.visible_profile),
+            Self::SessionProfile => profile_inputs(config.session_profile),
         }
     }
 
@@ -198,6 +254,8 @@ impl BuiltIn {
             Self::Ema => config.show_ema,
             Self::Bollinger => config.show_bollinger,
             Self::TrendFlips => config.show_trend_flips,
+            Self::VisibleProfile => config.show_visible_profile,
+            Self::SessionProfile => config.show_session_profile,
         }
     }
 
@@ -207,6 +265,8 @@ impl BuiltIn {
             Self::Ema => config.hide_ema,
             Self::Bollinger => config.hide_bollinger,
             Self::TrendFlips => config.hide_trend_flips,
+            Self::VisibleProfile => config.hide_visible_profile,
+            Self::SessionProfile => config.hide_session_profile,
         }
     }
 
@@ -216,6 +276,8 @@ impl BuiltIn {
             Self::Ema => config.show_ema = applied,
             Self::Bollinger => config.show_bollinger = applied,
             Self::TrendFlips => config.show_trend_flips = applied,
+            Self::VisibleProfile => config.show_visible_profile = applied,
+            Self::SessionProfile => config.show_session_profile = applied,
         }
         if applied {
             self.set_hidden(config, false);
@@ -228,12 +290,19 @@ impl BuiltIn {
             Self::Ema => config.hide_ema = hidden,
             Self::Bollinger => config.hide_bollinger = hidden,
             Self::TrendFlips => config.hide_trend_flips = hidden,
+            Self::VisibleProfile => config.hide_visible_profile = hidden,
+            Self::SessionProfile => config.hide_session_profile = hidden,
         }
     }
 
     pub fn toggle_visible(self, config: &mut IndicatorConfig) {
         self.set_hidden(config, !self.hidden(config));
     }
+}
+
+/// A profile's legend inputs: its rows and value area.
+fn profile_inputs(settings: ProfileSettings) -> String {
+    format!("{} {}", settings.rows, settings.value_area)
 }
 
 #[derive(Clone, Debug, Default)]
@@ -511,7 +580,17 @@ mod tests {
         assert!(!config.volume_by_previous_close);
         let mut row = serde_json::to_value(config).unwrap();
         let object = row.as_object_mut().unwrap();
-        for key in ["volume_up", "volume_down", "volume_by_previous_close"] {
+        for key in [
+            "volume_up",
+            "volume_down",
+            "volume_by_previous_close",
+            "show_visible_profile",
+            "hide_visible_profile",
+            "visible_profile",
+            "show_session_profile",
+            "hide_session_profile",
+            "session_profile",
+        ] {
             object.remove(key);
         }
         let restored: IndicatorConfig = serde_json::from_value(row).unwrap();
@@ -529,7 +608,17 @@ mod tests {
     #[test]
     fn built_in_ids_are_stable_and_describe_placement() {
         let ids: Vec<_> = BuiltIn::ALL.iter().map(|kind| kind.id()).collect();
-        assert_eq!(ids, ["volume", "ema", "bollinger", "trend_flips"]);
+        assert_eq!(
+            ids,
+            [
+                "volume",
+                "ema",
+                "bollinger",
+                "trend_flips",
+                "visible_profile",
+                "session_profile"
+            ]
+        );
         assert!(BuiltIn::Ema.is_overlay() && BuiltIn::Bollinger.is_overlay());
         assert!(!BuiltIn::Volume.is_overlay());
         assert!(!BuiltIn::Volume.supports_line_charts());

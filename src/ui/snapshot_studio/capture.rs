@@ -7,6 +7,7 @@
 //! Height dials and the drag measure from. A portion is a chart captured at the size of the
 //! selection, showing exactly the bars and prices the selection covered.
 
+use crate::model::BuiltIn;
 use crate::model::chart::countdown::Countdown;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::chart::snapshot::framing::Base;
@@ -211,8 +212,7 @@ impl ChartCapture {
     /// toggle for indicators can switch off.
     pub fn has_indicators(&self) -> bool {
         let drawn = self.parts.indicators.drawn();
-        let built_in =
-            drawn.show_volume || drawn.show_ema || drawn.show_bollinger || drawn.show_trend_flips;
+        let built_in = BuiltIn::ALL.iter().any(|kind| kind.applied(&drawn));
         built_in || !self.outputs.is_empty()
     }
 

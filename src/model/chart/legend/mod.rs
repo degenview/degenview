@@ -97,7 +97,7 @@ pub fn built_in_row(
                     .to_vec()
             })
             .unwrap_or_default(),
-        BuiltIn::TrendFlips => Vec::new(),
+        BuiltIn::TrendFlips | BuiltIn::VisibleProfile | BuiltIn::SessionProfile => Vec::new(),
     };
     Row {
         key: IndicatorKey::BuiltIn(kind),
@@ -108,7 +108,10 @@ pub fn built_in_row(
         visible,
         pending: false,
         mark: None,
-        has_settings: kind == BuiltIn::Ema,
+        has_settings: matches!(
+            kind,
+            BuiltIn::Ema | BuiltIn::VisibleProfile | BuiltIn::SessionProfile
+        ),
         has_source: false,
         removable: true,
     }

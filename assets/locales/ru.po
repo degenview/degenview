@@ -29550,3 +29550,24 @@ msgstr "Не удалось удалить учётные данные: {error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "Не удалось сохранить учётные данные: {error}"
+
+msgid "Visible Range Volume Profile"
+msgstr "Профиль объёма видимого диапазона"
+
+msgid "Session Volume Profile"
+msgstr "Профиль объёма по сессиям"
+
+msgid "Value area"
+msgstr "Область стоимости"
+
+msgid "Volume at each price over the bars in view."
+msgstr "Объём по ценам за видимые бары."
+
+msgid "Volume at each price for every trading day."
+msgstr "Объём по ценам за каждый торговый день."
+
+msgid "A histogram of the volume traded at each price over the bars in view, with the point of control and the value area. It follows as you scroll and zoom."
+msgstr "Гистограмма объёма по ценам за видимые бары с точкой контроля (POC) и областью стоимости. Обновляется при прокрутке и масштабировании."
+
+msgid "A histogram of the volume traded at each price for each trading day, with its point of control and value area. For charts below one day."
+msgstr "Гистограмма объёма по ценам за каждый торговый день с точкой контроля (POC) и областью стоимости. Для графиков меньше одного дня."

@@ -817,7 +817,7 @@ fn row_icon(row: &Row) -> Icon {
     match row.key {
         Key::Symbol | Key::Heading(_) => Icon::ChartLine,
         Key::Indicator(IndicatorKey::BuiltIn(indicator)) => match indicator {
-            BuiltIn::Volume => Icon::BarChart,
+            BuiltIn::Volume | BuiltIn::VisibleProfile | BuiltIn::SessionProfile => Icon::BarChart,
             BuiltIn::Ema | BuiltIn::Bollinger | BuiltIn::TrendFlips => Icon::ChartUptrend,
         },
         Key::Indicator(IndicatorKey::Script(_)) => Icon::AngleBrackets,

@@ -43,6 +43,7 @@ impl BuiltIn {
             Self::Ema => Icon::ChartUptrend,
             Self::Bollinger => Icon::Bands,
             Self::TrendFlips => Icon::Cycle,
+            Self::VisibleProfile | Self::SessionProfile => Icon::BarChart,
         }
     }
 }

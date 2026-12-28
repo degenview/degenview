@@ -27856,3 +27856,24 @@ msgstr "No se pudieron eliminar las credenciales: {error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "No se pudieron guardar las credenciales: {error}"
+
+msgid "Visible Range Volume Profile"
+msgstr "Perfil de volumen del rango visible"
+
+msgid "Session Volume Profile"
+msgstr "Perfil de volumen por sesión"
+
+msgid "Value area"
+msgstr "Área de valor"
+
+msgid "Volume at each price over the bars in view."
+msgstr "Volumen en cada precio de las barras visibles."
+
+msgid "Volume at each price for every trading day."
+msgstr "Volumen en cada precio para cada día de negociación."
+
+msgid "A histogram of the volume traded at each price over the bars in view, with the point of control and the value area. It follows as you scroll and zoom."
+msgstr "Un histograma del volumen negociado en cada precio en las barras visibles, con el punto de control y el área de valor. Se actualiza al desplazarte y hacer zoom."
+
+msgid "A histogram of the volume traded at each price for each trading day, with its point of control and value area. For charts below one day."
+msgstr "Un histograma del volumen negociado en cada precio para cada día de negociación, con su punto de control y área de valor. Para gráficos inferiores a un día."

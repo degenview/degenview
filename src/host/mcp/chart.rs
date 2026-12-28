@@ -272,6 +272,8 @@ fn indicators_info(config: IndicatorConfig, bundled_shown: &[&str]) -> Indicator
         ema_period: config.ema_period,
         bollinger: drawn.show_bollinger,
         trend_flips: drawn.show_trend_flips,
+        visible_profile: drawn.show_visible_profile,
+        session_profile: drawn.show_session_profile,
     }
 }
 

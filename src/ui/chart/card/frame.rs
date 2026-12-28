@@ -11,6 +11,7 @@ use super::events::Placed as PlacedEvent;
 use super::indicator_hit::{self, Targets};
 use super::overlays::OverlayFrame;
 use super::scripts::shows_values;
+use super::volume_profile::{Placement, ProfileInput, paint_profile};
 use super::*;
 use crate::i18n::tr;
 use crate::model::BuiltIn;
@@ -635,6 +636,71 @@ impl ChartCard {
                     VolumeBars::new(shown, previous_close, colors, &drawn_indicators),
                 );
             });
+        }
+        // Volume by price stands behind the scripts, the other built-ins and the candles.
+        if !line && self.has_volume(data.source) {
+            let input = ProfileInput {
+                symbol: data.symbol,
+                source: data.source,
+                session: self.session,
+                timeframe: self.timeframe,
+                grid,
+                candles,
+                bars,
+                view: (view.start, view.end),
+            };
+            for (kind, shown, settings) in [
+                (
+                    BuiltIn::VisibleProfile,
+                    drawn_indicators.show_visible_profile,
+                    drawn_indicators.visible_profile,
+                ),
+                (
+                    BuiltIn::SessionProfile,
+                    drawn_indicators.show_session_profile,
+                    drawn_indicators.session_profile,
+                ),
+            ] {
+                if !shown {
+                    continue;
+                }
+                let settings = settings.sanitized();
+                let segments = self
+                    .volume_profiles
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .segments(kind, settings, &input, painter.ctx().into());
+                let slots = view.slots(plot);
+                stack.push(built_in(kind), Targets::LINES, move |painter| {
+                    let share = f32::from(settings.width) / 100.0;
+                    for segment in segments.iter() {
+                        let place = if kind == BuiltIn::VisibleProfile {
+                            Placement {
+                                origin: plot.right(),
+                                direction: -1.0,
+                                length: plot.width() * share,
+                                lines: (plot.left(), plot.right()),
+                            }
+                        } else {
+                            let (first, last) = (segment.first as f64, segment.last as f64);
+                            let left = slots.centre(first) - slots.width_of(first) / 2.0;
+                            let right = slots.centre(last) + slots.width_of(last) / 2.0;
+                            if right < plot.left() || left > plot.right() {
+                                continue;
+                            }
+                            Placement {
+                                origin: left,
+                                direction: 1.0,
+                                length: (right - left) * share,
+                                lines: (left, right),
+                            }
+                        };
+                        paint_profile(painter, &segment.profile, settings, &place, &|price| {
+                            scale.y(price)
+                        });
+                    }
+                });
+            }
         }
         let script = |id| Source::Indicator(IndicatorKey::Script(id));
         for (pine_layer, _, id) in pine_layers.iter().rev().filter(|(_, behind, _)| *behind) {

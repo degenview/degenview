@@ -30436,3 +30436,24 @@ msgstr "Nie udało się usunąć danych logowania: {error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "Nie udało się zapisać danych logowania: {error}"
+
+msgid "Visible Range Volume Profile"
+msgstr "Profil wolumenu widocznego zakresu"
+
+msgid "Session Volume Profile"
+msgstr "Profil wolumenu sesji"
+
+msgid "Value area"
+msgstr "Obszar wartości"
+
+msgid "Volume at each price over the bars in view."
+msgstr "Wolumen przy każdej cenie w widocznych słupkach."
+
+msgid "Volume at each price for every trading day."
+msgstr "Wolumen przy każdej cenie dla każdego dnia handlu."
+
+msgid "A histogram of the volume traded at each price over the bars in view, with the point of control and the value area. It follows as you scroll and zoom."
+msgstr "Histogram wolumenu zrealizowanego przy każdej cenie w widocznych słupkach, z punktem kontrolnym i obszarem wartości. Zmienia się wraz z przewijaniem i powiększaniem."
+
+msgid "A histogram of the volume traded at each price for each trading day, with its point of control and value area. For charts below one day."
+msgstr "Histogram wolumenu zrealizowanego przy każdej cenie dla każdego dnia handlu, z punktem kontrolnym i obszarem wartości. Dla wykresów poniżej jednego dnia."
