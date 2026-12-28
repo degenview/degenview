@@ -3,7 +3,8 @@
 
 use super::{OpenTrade, StrategySettings, Trade};
 use degenview_market_core::calendar::{civil_from_days, days_from_civil};
-use degenview_market_core::market::bucket::Grid;
+
+const DAY_MS: i64 = 86_400_000;
 
 /// `(time, price)` of the first entry the strategy made.
 pub(super) fn first_entry<'a>(
@@ -47,17 +48,17 @@ pub(super) fn sharpe_ratio<'a>(
     open: &[OpenTrade],
     open_profit: f64,
     last_bar: i64,
-    grid: Grid,
 ) -> Option<f64> {
     let closed: Vec<&Trade> = closed.into_iter().collect();
     if closed.len() + open.len() < 2 {
         return None;
     }
     let (first_time, _) = first_entry(closed.iter().copied(), open)?;
-    let first_day = grid.trading_day(first_time);
-    let daily = within_three_months(first_day, grid.trading_day(last_bar));
+    // TradingView counts UTC days, whatever day the market's session belongs to.
+    let utc_day = |time: i64| time.div_euclid(DAY_MS);
+    let daily = within_three_months(utc_day(first_time), utc_day(last_bar));
     let period = |time| {
-        let day = grid.trading_day(time);
+        let day = utc_day(time);
         if daily { day } else { month(day) }
     };
     let first = period(first_time);
@@ -105,7 +106,7 @@ mod tests {
     use super::*;
 
     fn at(year: i64, month: i64, day: i64) -> i64 {
-        days_from_civil(year, month, day) * 86_400_000
+        days_from_civil(year, month, day) * DAY_MS
     }
 
     fn closed(entry: i64, exit: i64, profit: f64) -> Trade {
@@ -146,7 +147,6 @@ mod tests {
             &[open_since(at(2026, 9, 11))],
             -4_025.151_152_8,
             at(2026, 12, 27),
-            Grid::Utc,
         );
         assert!((sharpe.unwrap() + 0.092_600_276).abs() < 1e-6, "{sharpe:?}");
     }
@@ -163,7 +163,7 @@ mod tests {
             risk_free_rate: 0.0,
             ..settings(10_000.0)
         };
-        let sharpe = sharpe_ratio(&settings, &trades, &[], 0.0, at(2026, 12, 27), Grid::Utc);
+        let sharpe = sharpe_ratio(&settings, &trades, &[], 0.0, at(2026, 12, 27));
         assert!((sharpe.unwrap() - 0.119_689_7).abs() < 1e-5, "{sharpe:?}");
     }
 
@@ -175,14 +175,7 @@ mod tests {
             closed(at(2026, 10, 7), at(2026, 10, 20), 40.6),
             closed(at(2026, 11, 4), at(2026, 11, 18), 155.55),
         ];
-        let sharpe = sharpe_ratio(
-            &settings(10_000.0),
-            &trades,
-            &[],
-            0.0,
-            at(2026, 12, 24),
-            Grid::Utc,
-        );
+        let sharpe = sharpe_ratio(&settings(10_000.0), &trades, &[], 0.0, at(2026, 12, 24));
         assert!((sharpe.unwrap() - 0.169_236_727).abs() < 1e-6, "{sharpe:?}");
     }
 
@@ -202,14 +195,7 @@ mod tests {
     #[test]
     fn a_single_trade_has_no_sharpe_ratio() {
         let trades = [closed(at(2025, 1, 10), at(2025, 8, 20), 2_000.0)];
-        let sharpe = sharpe_ratio(
-            &settings(10_000.0),
-            &trades,
-            &[],
-            0.0,
-            at(2026, 12, 27),
-            Grid::Utc,
-        );
+        let sharpe = sharpe_ratio(&settings(10_000.0), &trades, &[], 0.0, at(2026, 12, 27));
         assert_eq!(sharpe, None);
     }
 
@@ -227,5 +213,20 @@ mod tests {
         }];
         assert_eq!(first_entry(&trades, &open), Some((10, 100.0)));
         assert_eq!(first_entry([], &[]), None);
+    }
+
+    /// TradingView on CME_MINI:ESM2025 daily: the first trade is closed by the bar opening at 22:00
+    /// UTC on 30 April, which the futures market calls 1 May. It counts in April.
+    #[test]
+    fn the_sharpe_ratios_months_are_utc_ones() {
+        let trades = [
+            closed(1_742_248_800_000, 1_746_050_400_000, -5_700.0),
+            closed(1_746_482_400_000, 1_747_778_400_000, 14_362.5),
+        ];
+        let sharpe = sharpe_ratio(&settings(1_000_000.0), &trades, &[], 0.0, 1_750_284_000_000);
+        assert!(
+            (sharpe.unwrap() - 0.268_629_754_4).abs() < 1e-9,
+            "{sharpe:?}"
+        );
     }
 }

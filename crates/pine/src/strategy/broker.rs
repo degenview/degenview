@@ -678,7 +678,6 @@ impl Broker {
                 &self.open_trades,
                 gross_open_profit,
                 self.bar_time,
-                self.grid,
             ),
             buy_and_hold_return: first_entry
                 .and_then(|(_, price)| (price > 0.0).then(|| self.last_close / price - 1.0)),
