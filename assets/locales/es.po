@@ -26333,6 +26333,10 @@ msgstr "Respuestas de"
 msgid "Draw the trades from my CSV file on this chart"
 msgstr "Dibuja en este gráfico las operaciones de mi archivo CSV"
 
+#: src/ui/doji/transcript.rs
+msgid "Turn my trading strategy into a backtest"
+msgstr "Convierte mi estrategia de trading en un backtest"
+
 #: src/ui/settings/window.rs
 msgid "Choose the AI behind Doji, with your Claude subscription or your own key, and what it may do on its own."
 msgstr "Elige la IA de Doji, con tu suscripción a Claude o tu propia clave, y qué puede hacer por su cuenta."

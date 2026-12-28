@@ -26105,6 +26105,10 @@ msgstr "回答来源"
 msgid "Draw the trades from my CSV file on this chart"
 msgstr "把我的 CSV 文件里的交易画到这个图表上"
 
+#: src/ui/doji/transcript.rs
+msgid "Turn my trading strategy into a backtest"
+msgstr "把我的交易策略做成回测"
+
 #: src/ui/settings/window.rs
 msgid "Choose the AI behind Doji, with your Claude subscription or your own key, and what it may do on its own."
 msgstr "选择 Doji 使用的 AI（用 Claude 订阅或自己的密钥），以及它可以自行执行的操作。"
