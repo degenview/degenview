@@ -4,7 +4,8 @@
 //! Volume, VWAP and every volume-based script. SIP carries every US venue: real time on the paid
 //! plan (Algo Trader Plus), 15 minutes late on the free one (Basic). A paid account takes every bar
 //! from SIP. On Basic the delay is invisible on a daily bar, so bars of a day and longer come from
-//! SIP and intraday bars stay on IEX. Which plan the account has is found by the Alpaca venue and
+//! SIP. Intraday bars stay live on IEX: [`AlpacaFeed::for_bars`] names the feed of the newest one,
+//! and the venue fills the history behind it from SIP. Which plan the account has is found by the Alpaca venue and
 //! published here ([`AlpacaPlan::publish`]); until then it counts as Basic.
 //!
 //! IEX holds almost nothing outside the regular session, so a chart that shows more of the day
@@ -184,6 +185,8 @@ impl DataSource {
         match (self, AlpacaFeed::for_bars(timeframe, session, plan)) {
             (Self::Alpaca, AlpacaFeed::Sip) if plan.is_paid() => "Alpaca (SIP)",
             (Self::Alpaca, AlpacaFeed::Sip) => "Alpaca (SIP · 15 min delay on Basic)",
+            // SIP's history with IEX's newest bars.
+            (Self::Alpaca, AlpacaFeed::Iex) => "Alpaca (SIP · live IEX)",
             (source, _) => source.display_name(),
         }
     }
@@ -568,7 +571,7 @@ mod tests {
     fn a_chart_names_the_feed_that_carries_its_timeframe() {
         assert_eq!(
             DataSource::Alpaca.chart_feed_label("AAPL", Timeframe::HOUR_1, SessionMode::Regular),
-            "Alpaca (IEX)"
+            "Alpaca (SIP · live IEX)"
         );
         assert_eq!(
             DataSource::Alpaca.chart_feed_label("AAPL", Timeframe::DAY_1, SessionMode::Regular),

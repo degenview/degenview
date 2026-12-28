@@ -128,7 +128,6 @@ impl Alpaca {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::alpaca::tests::DAYS;
     use crate::ports::fakes::Rig;
     use crate::ports::http::Error;
     use crate::venue::candles::{CandleRequest, CandleSource};
@@ -137,6 +136,10 @@ mod tests {
     use degenview_market_core::exchange::Market;
     use degenview_market_core::{Timeframe, VenueSymbol};
     use std::time::Duration;
+
+    /// One bar of Friday 13 Nov 2026, inside the regular session.
+    const MINUTES: &str =
+        r#"{"bars":[{"t":"2026-11-13T15:00:00Z","o":1,"h":2,"l":1,"c":2,"v":1}]}"#;
 
     const PROBE: &str = "/snapshots?symbols=AAPL&feed=sip";
 
@@ -165,8 +168,8 @@ mod tests {
     #[test]
     fn a_paid_account_is_found_once_and_takes_intraday_bars_and_trades_from_sip() {
         let rig = Rig::new();
-        rig.http.on(PROBE, "{}").on("/AAPL/bars?", DAYS);
-        rig.http.on("/AAPL/bars?", DAYS);
+        rig.http.on(PROBE, "{}").on("/AAPL/bars?", MINUTES);
+        rig.http.on("/AAPL/bars?", MINUTES);
         let alpaca = unasked(&rig);
         let before = alpaca.login_stamp();
         bars(&alpaca, Timeframe::MINUTE_1);
@@ -226,12 +229,16 @@ mod tests {
     fn a_free_account_keeps_iex_and_its_symbol_limit() {
         let rig = Rig::new();
         rig.http.fail(PROBE, Error::Status(403));
-        rig.http.on("/AAPL/bars?", DAYS);
+        rig.http
+            .on("/AAPL/bars?", MINUTES)
+            .on("/AAPL/bars?", MINUTES);
         let alpaca = unasked(&rig);
         bars(&alpaca, Timeframe::MINUTE_1);
 
         let urls = rig.http.urls();
-        assert!(urls[1].contains("feed=iex"), "{urls:?}");
+        // SIP's history, then IEX's newest bars.
+        assert!(urls[1].contains("feed=sip"), "{urls:?}");
+        assert!(urls[2].contains("feed=iex"), "{urls:?}");
         let (session, _) = alpaca.open(&[]);
         assert_eq!(session.url, "wss://stream.data.alpaca.markets/v2/iex");
         assert_eq!(alpaca.symbol_allowance(), Some(30));
