@@ -16,6 +16,11 @@ use eframe::egui::{self, Id, Key, Sense, Ui, pos2, vec2};
 /// The least width of the Template menu; a language whose rows are longer widens it.
 const MENU_WIDTH: f32 = 250.0;
 
+/// The question whether to save over a template.
+pub(super) fn replace_question_id() -> Id {
+    Id::unique("drawing-template-replace")
+}
+
 /// The words of the Template menu's fixed rows: they label the rows and size the menu.
 struct MenuText {
     save: &'static str,
@@ -370,9 +375,7 @@ impl DrawingProperties {
             detail,
             tr!("Replace"),
         );
-        let Some(outcome) =
-            dialog::show(ctx, Id::unique("drawing-template-replace"), &spec, |_| {})
-        else {
+        let Some(outcome) = dialog::show(ctx, replace_question_id(), &spec, |_| {}) else {
             return;
         };
         let style = self.style();

@@ -10,6 +10,7 @@
 use crate::service::wiring;
 use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market::tiingo::Filled;
+use degenview_market_core::DataSource;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
@@ -54,7 +55,11 @@ pub fn delete_history_in_background(done: impl FnOnce(Result<(), DeleteError>) +
 fn delete_history() -> Result<(), DeleteError> {
     let archive = wiring::archive::shared();
     delete_then_compact(
-        || archive.delete_candles().map_err(|error| error.to_string()),
+        || {
+            archive
+                .delete_candles(DataSource::Tiingo)
+                .map_err(|error| error.to_string())
+        },
         || wiring::venues().tiingo.history_deleted(),
         || archive.compact().map_err(|error| error.to_string()),
     )

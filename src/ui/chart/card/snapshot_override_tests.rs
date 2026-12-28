@@ -882,6 +882,9 @@ fn without_indicators_an_overlay_script_reserves_no_slots_and_widens_no_scale() 
 #[test]
 fn frozen_outputs_are_drawn_whatever_the_scripts_do_afterwards() {
     let (mut harness, id) = busy_harness();
+    // A stretched pane is frozen as it stood.
+    harness.card.instances[0].pane.zoom = Some(2.0);
+    settled(&mut harness);
     let frozen = harness.card.snapshot_outputs(&input(&harness, false));
     let before = dumped(&painted(&harness, &input(&harness, false)));
     let tall = geometry(&harness, &input(&harness, false));

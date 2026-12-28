@@ -55,7 +55,9 @@ use crate::model::{
     PriceFormat, Tool,
 };
 use crate::ui::chart::card::PriceScale;
+use crate::ui::chart::{price_text, time_tag};
 use crate::ui::kit::click;
+use crate::ui::theme;
 use degenview_market_core::{Kline, Timeframe};
 use edit::{BoxHandle, Part};
 use eframe::egui::{self, Color32, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
@@ -779,6 +781,8 @@ pub(in crate::ui) struct DrawingLayer {
     plates: HashMap<u64, Vec<Rect>>,
     /// The axis tags of the drawings painted this frame, for the frame's label pass.
     tags: Vec<(Option<u64>, shape::Tag)>,
+    /// What the selected drawing covers of the axes, as painted this frame.
+    bands: Vec<shape::AxisBand>,
     /// The text being edited in place.
     text_edit: Option<text_edit::TextEditing>,
     /// The drawings whose note is open (a pin's): view state, never saved or synced.
@@ -2146,20 +2150,62 @@ impl DrawingLayer {
 
     // MARK: Painting
 
-    /// Asks for a tag on an axis. A line across the panes asks for its time once.
+    /// Asks for a tag on an axis. A price on one pane, and a time, are each tagged once.
     fn add_tag(&mut self, pane: Option<u64>, tag: shape::Tag) {
         let known = self.tags.iter().any(|(_, known)| match (known, &tag) {
             (shape::Tag::Time { time_ms: a, .. }, shape::Tag::Time { time_ms: b, .. }) => a == b,
             _ => false,
-        });
+        }) || matches!(tag, shape::Tag::Price { price, .. } if self.tags.iter().any(|(on, known)| {
+            *on == pane && matches!(known, shape::Tag::Price { price: known, .. } if *known == price)
+        }));
         if !known {
             self.tags.push((pane, tag));
         }
     }
 
+    /// Marks the selected drawing's points on the axes: a tag for each price and time, and the
+    /// stretch between them. Taken from the points, so it stays with the drawing scrolled out
+    /// of sight.
+    fn mark_axes(&mut self, proj: &Projection, drawing: &Drawing) {
+        let color = drawing.style().map_or_else(
+            || theme::text_secondary().to_array(),
+            |style| style.stroke.color,
+        );
+        let color = [color[0], color[1], color[2], u8::MAX];
+        let (times, prices) = drawing.axis_values();
+        let span = |values: &[f32]| {
+            let low = values.iter().copied().fold(f32::INFINITY, f32::min);
+            let high = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+            (high > low).then_some((low, high))
+        };
+        let mut xs = Vec::with_capacity(times.len());
+        for time_ms in times {
+            let x = proj.x(time_ms);
+            xs.push(x);
+            if x >= proj.plot.left() && x <= proj.plot.right() {
+                self.add_tag(proj.pane, shape::Tag::Time { x, time_ms, color });
+            }
+        }
+        let mut ys = Vec::with_capacity(prices.len());
+        for price in prices {
+            let y = proj.scale.y(price);
+            ys.push(y);
+            if y >= proj.plot.top() && y <= proj.plot.bottom() {
+                self.add_tag(proj.pane, shape::Tag::Price { y, price, color });
+            }
+        }
+        self.bands.push(shape::AxisBand {
+            pane: proj.pane,
+            times: span(&xs),
+            prices: span(&ys),
+            color,
+        });
+    }
+
     /// Starts a frame's painting: what the passes of every pane add up, until [`Self::end_paint`].
     pub(in crate::ui) fn begin_paint(&mut self) {
         self.tags.clear();
+        self.bands.clear();
         self.textures.begin();
     }
 
@@ -2264,6 +2310,10 @@ impl DrawingLayer {
                 Marks::new(emphasized, selected && single, false),
                 pass,
             );
+            // After the drawing, whose own tag wins at a price both name.
+            if selected && single && pass != Pass::Over && drawing.pane() == proj.pane {
+                self.mark_axes(proj, drawing);
+            }
         }
         // The copies being dragged are not among the drawings until they are let go.
         if let Some(Gesture::Edit(edit)) = &gesture
@@ -2335,6 +2385,21 @@ impl DrawingLayer {
         self.gesture = gesture;
     }
 
+    /// Tints what the selected drawing covers of `proj`'s price axis and of the time axis. Goes
+    /// under the axes' tags.
+    pub(in crate::ui) fn paint_axis_bands(
+        &self,
+        painter: &Painter,
+        rect: Rect,
+        plot: Rect,
+        proj: &Projection,
+        style: &crate::ui::chart::canvas::CanvasStyle,
+    ) {
+        for band in self.bands.iter().filter(|band| band.pane == proj.pane) {
+            draw::paint_axis_band(painter, *band, rect, plot, proj.plot, style);
+        }
+    }
+
     /// Paints the tags the drawings painted this frame asked for on the price and time axes.
     /// `proj` is the pane whose tags these are, written in its own scale; a time tag is painted
     /// by the pane that first painted its line, and once.
@@ -2347,10 +2412,26 @@ impl DrawingLayer {
         style: &crate::ui::chart::canvas::CanvasStyle,
         time_text: &dyn Fn(i64) -> String,
     ) {
-        for (pane, tag) in &self.tags {
-            if *pane == proj.pane {
-                draw::paint_tag(painter, *tag, rect, plot, proj, style, time_text);
+        let mut prices = Vec::new();
+        for (_, tag) in self.tags.iter().filter(|(pane, _)| *pane == proj.pane) {
+            match *tag {
+                shape::Tag::Price { y, price, color } => {
+                    prices.push((y, crate::ui::chart::series::color(color).to_opaque(), price));
+                }
+                shape::Tag::Time { x, time_ms, color } => time_tag::paint(
+                    painter,
+                    plot,
+                    rect,
+                    x,
+                    time_text(time_ms),
+                    crate::ui::chart::series::color(color).to_opaque(),
+                    style,
+                ),
             }
+        }
+        // Prices close together move apart, as the axis' other tags do.
+        for (y, fill, price) in price_text::stack(prices, style.tag_half_height(), proj.plot) {
+            draw::paint_price_tag(painter, y, price, fill, rect, plot, proj, style);
         }
     }
 

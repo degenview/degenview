@@ -78,6 +78,10 @@ workers that fetch candles.
   - A debugging session frees nothing (`keep_everything`). Garbage made inside one bar (a loop
     allocating a million arrays) lives until the bar ends.
   - Check changes with the differential tests in `reclaim/tests.rs` (`collect_every_time`).
+- A request's expression that changes a collection or object also runs on the chart, at the call,
+  with the chart's values (`security_slice::changing_requests`, `Session::run_on_chart`), as
+  measured on TradingView: the value is dropped, `log.*()` writes nothing, `runtime.error()` still
+  stops the script. An expression that changes nothing runs only on the requested series.
 - `log.*()` goes to `Session.logs`, never `RuntimeState` (rollback would discard it). Opt-in
   (`ExecutionController::with_logs`); readers apply `LogBatch`es in order via `LogHistory`. Limits in
   `pine::logs`; read [Pine Logs](../pine-logs.md) before changing them.
@@ -116,6 +120,14 @@ workers that fetch candles.
   history (the look ahead) gives its draws back, as the candle is committed later. Without a seed (or with `0`) it draws from
   `Session::unseeded`, which `restart_state` seeds again so a replay draws the same values. The
   rules, na seed included, are in `builtins::random`.
+- `plot(linestyle =)`, measured on TradingView 2026-12-26. Takes the three `plot.linestyle_*`
+  constants only (`PINE4047` at run time here, a compile error there). Line, linebr, the step lines and
+  area outlines are dashed; dashed is 5 and 6 line widths, dotted 1 and 3 (`pine::geometry::plot_dashes`;
+  drawings keep `dash_pattern`). One unbroken line keeps one run of dashes across colour changes
+  (`canvas::dashed_from`), counted back from
+  its newest drawn point, which closes a whole dash (TradingView sets `lineDashOffset` so). A `simple` or `series` value is a compile error (`PINE3067`, measured 2026-12-28).
+  The checker calls every reassigned variable `series`, so one reassigned without a condition is
+  refused here where TradingView takes it.
 - `fill(plot1, plot2, ..., fillgaps = true)` draws over a bar where a plot is `na` as TradingView does:
   each plot is bridged on its own, straight between its nearest values, within a run of one fill colour;
   at a run's ends a plot with nothing to bridge to closes on the other one, and the edge of the view
@@ -306,6 +318,12 @@ workers that fetch candles.
     so `u` in a block that hides a global `u` is the block's.
   - New code that reads or writes a variable by name does so after the rename; a pass that runs before
     it (the compiler, the type checker) sees the names as written.
+- A library's code never reads the script's names. The variables, their histories and a request's
+  chart values are tables keyed by name, so `Session::sees` lets library code read only what
+  `rename` and the session's passes named (`#`, `SYNTHETIC`, `INTERNAL_PREFIX`). Any other name it
+  writes is a builtin or its own constant or enum (`library_identifier`), and `OFFSET[1]` of a
+  constant keeps a series per call site. `methods_in_sight` hides the script's methods from it, and a
+  parameter's default is evaluated in the declaring scope (`eval_in_library`).
 - `varip` (`Session::intrabar`): globals kept by name, user-function locals by call-site stash key
   (`invoke_with`'s `stash_key`, via `intrabar_key`). After an unconfirmed tick
   `capture_intrabar_objects` keeps what each `varip` variable and `varip` UDT field points at plus
@@ -566,6 +584,31 @@ workers that fetch candles.
   tooltip on a copy of the canvas response over the target (egui's delay and "only when still"
   apply). Repeated `table.cell` resets it. Unverified vs TradingView: delay, wrap width (320 pt
   here), crosshair hiding.
+- `offset` (`plot`, `plotshape`/`plotchar`, `plotarrow`, `bgcolor`): applied when the output is read.
+  The per-bar series stay one value per bar; what passes the last bar is in `ahead` (at most 500),
+  which only the drawing, the price scale, `future_bars` and `BarMap` read. `show_last` is applied before `offset` (it counts the bars
+  the script ran on, measured on TradingView). `fill()` colours move by
+  the smaller of its two plots' offsets; a future `abovebar`/`belowbar` marker hangs off the last
+  candle (both measured on TradingView). `plotcandle`/`plotbar` take no `offset`.
+- A named argument a built-in does not have is a compile error (`PINE3077`), as on TradingView.
+  `signatures::accepted` is what is allowed: `signatures.rs` and the family lists (`ta`, arrays,
+  matrices, maps, drawings), plus `OTHER_FORMS`. `lists_match_tradingview` holds them equal to
+  `compiler/tradingview_parameters.txt`, taken from TradingView's v6 reference; a new built-in needs
+  its line there. Signature help shows the forms of those lines (`signature_forms`): the first that
+  has every keyword written and takes every positional argument. An argument's kind is read from its
+  parsed expression, the script's declarations and `builtin_types`; `signature_forms::takes` says
+  which parameters refuse a kind, and an unknown one fits every form.
+- `show_last` on `plot()` and `fill()` hides bars without removing values (`PlotOutput::draws`,
+  `FillOutput::draws`, positions counting `values` and then `ahead`); the renderer, legend and data window ask them. Measured on TradingView:
+  - a plot counts the bars the values were computed on, then `offset` moves them;
+  - a fill counts chart bars and ignores its plots' `show_last` and `offset`, so it can show where
+    neither line does;
+  - the price scale still reaches the hidden values;
+  - only the flat fill between plots has the parameter.
+  `show_last = 0` is a compile error there (`CE10033`) and draws every bar here.
+- `plotshape`, `plotchar`, `plotarrow` and `bgcolor` follow the plot rule: `show_last`, then
+  `offset`. `barcolor` does not: TradingView shifts its colours and shows them on the chart's last
+  `show_last + offset` bars (`ColorOutput::finished_bar_colors`).
 - `plotarrow()` = `ArrowOutput` (per-bar value, both colours; `offset`/`show_last` applied by
   `ArrowOutput::finished` on read). Length `min_height`–`max_height` proportional to value vs the
   series' largest absolute value (inferred); up arrows under the low, down over the high.
@@ -864,10 +907,15 @@ workers that fetch candles.
   fits none. The run chooses among those only (`call_overload`), never again by name. Keep it that
   way: whatever reads a call by spelling may then trust a bare builtin name, and code that looks up
   the script's functions by a call's name goes through `builtin_overloads::split`.
-  Known gaps: which `nz` runs for `nz(source = 3)` beside a user `nz(x)` is unconfirmed, the
-  builtin here (#1091); a `na` of a type the checker cannot tell goes to the script's function
-  (#1092). `time`, `time_close`
-  and `max_bars_back` are not in the list, so a script's function of one takes every call of it,
+  The builtin's parameter names count for the script's function by their place in the builtin
+  (`nz(source = 3)` runs a user `nz(x)` with 3; measured 2026-12-25), and `mark` writes such a call
+  without them, in the builtin's order. The builtins that draw, alert, declare the script or make
+  an input keep such a call, as does `timestamp` (`plot`, `fill`, `alert`, `input` and the rest of
+  `KEEP_NAMED_CALLS`; measured 2026-12-27). TradingView does give a two-parameter user `alert`
+  `alert(message = "x", freq = …)`; here the builtin has it. A call that skips a parameter stays the builtin's (unmeasured).
+  Known gaps: a `na` of a type the checker cannot tell goes to the script's function (#1092).
+  `time`, `time_close` and `max_bars_back` are not in the list, so a script's function of one
+  takes every call of it,
   where TradingView gives the builtin a call that does not fit. TradingView also warns about a
   declaration with the builtin's own signature (`method nz(float x)`); DegenView does not.
 - A type's keyword (`int`, `float`, `string`) names a variable, a loop counter or element, a tuple

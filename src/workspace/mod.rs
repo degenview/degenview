@@ -1185,6 +1185,42 @@ mod tests {
     }
 
     #[test]
+    fn a_press_on_the_chart_closes_drawing_properties() {
+        use egui::{Event, Modifiers, PointerButton};
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut workspace = empty_workspace(1);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let store: SharedStore = Arc::new(Mutex::new(
+            crate::store::Store::open_in_memory().expect("in-memory store"),
+        ));
+        let paper = Arc::new(Mutex::new(PaperHost::load(store)));
+        let chart = workspace.charts[0].id;
+        let drawing = crate::workspace::test_support::rectangle(7, 0);
+        workspace.apply_drawing_commands(chart, vec![crate::model::DrawingCommand::Add(drawing)]);
+        workspace.select_drawings(chart, vec![7]);
+        workspace.open_drawing_properties(chart, 7);
+        let mut time = 0.0;
+        for _ in 0..4 {
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        }
+        let pos = egui::pos2(120.0, 300.0);
+        for pressed in [true, false] {
+            let events = vec![
+                Event::PointerMoved(pos),
+                Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                },
+            ];
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, events);
+        }
+        assert!(!workspace.tools.properties_open());
+    }
+
+    #[test]
     fn escape_closes_the_question_about_locked_drawings_and_keeps_the_selection() {
         use egui::{Event, Key, Modifiers};
         let ctx = egui::Context::default();

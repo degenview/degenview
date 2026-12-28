@@ -193,15 +193,10 @@ impl ChartCard {
         if line {
             return OverlayExtent::default();
         }
-        let overlays = || {
-            outputs
-                .iter()
-                .filter(|(output, _, _)| output.overlay)
-                .map(|(output, _, _)| &**output)
-        };
+        let scripts = || outputs.iter().map(|(output, _, _)| &**output);
         let horizontal = &viewport.horizontal;
         let margin = usize::from(self.appearance.canvas.margins.sanitized().right);
-        let future_bars = overlay_future_bars(overlays());
+        let future_bars = script_future_bars(scripts());
         let window = chart::canvas::visible_window_of(
             bars.len(),
             horizontal.visible,
@@ -210,7 +205,7 @@ impl ChartCard {
             self.weigh(bars, chart_type).as_deref(),
         );
         overlay_extent(
-            overlays(),
+            scripts(),
             VisibleBars::from_window(window, bars.len()),
             future_bars,
         )
@@ -371,6 +366,7 @@ impl ChartCard {
         }
         let navigation = navigation::Navigation {
             regions,
+            panes: scripts::pane_axes(layout),
             shown: view
                 .as_ref()
                 .map(|view| PriceRange::new(view.scale.minimum, view.scale.maximum)),
@@ -392,7 +388,7 @@ impl ChartCard {
         };
         drawing.escape_consumed |= self.handle_input(ui, &navigation);
         self.set_marker_cursor(ui.ctx());
-        self.handle_axis_double_click(response, &regions);
+        self.handle_axis_double_click(response, &navigation);
         let view = if self.viewport == before {
             view
         } else {
@@ -509,8 +505,9 @@ pub(super) fn report_hover(
     let on_pane = layout
         .pane_rects
         .iter()
+        .zip(&layout.pane_specs)
         .zip(&layout.pane_outputs)
-        .find(|(pane, _)| plot.x_range().contains(position.x) && pane.contains(position));
+        .find(|((pane, _), _)| plot.x_range().contains(position.x) && pane.contains(position));
     if !on_plot && on_pane.is_none() {
         return;
     }
@@ -528,15 +525,21 @@ pub(super) fn report_hover(
         };
         pointer.hover_level = Some(HoverLevel::Price(price));
         pointer.hover_anchor = Some(anchor);
-    } else if let Some((pane, (id, pine))) = on_pane {
+    } else if let Some(((pane, spec), (id, pine))) = on_pane {
         let shown = &layout.bars[view.start..view.end];
-        pointer.hover_level =
-            readable_pane_scale(pine, view.visible, shown, plot, *pane, view.slot_width).map(
-                |scale| HoverLevel::Pane {
-                    id: *id,
-                    value: scale.price(position.y),
-                },
-            );
+        pointer.hover_level = readable_pane_scale(
+            pine,
+            view.visible,
+            shown,
+            plot,
+            *pane,
+            view.slot_width,
+            spec.zoom,
+        )
+        .map(|scale| HoverLevel::Pane {
+            id: *id,
+            value: scale.price(position.y),
+        });
     }
 }
 
@@ -554,6 +557,7 @@ impl ChartCard {
     ) {
         let panes = scripts::pane_inputs(
             &layout.pane_rects,
+            &layout.pane_specs,
             &layout.pane_outputs,
             layout.bars,
             view,
@@ -809,7 +813,14 @@ impl ChartCard {
         let calendar = self.bar_calendar(chart_type, (symbol, source));
         let projection = view.projection(plot, bars, candles, format, calendar, ui.ctx());
         // Putting a half-placed shape down is done on the plot it was begun on.
-        let panes = scripts::pane_inputs(pane_rects, &layout.pane_outputs, bars, &view, plot);
+        let panes = scripts::pane_inputs(
+            pane_rects,
+            &layout.pane_specs,
+            &layout.pane_outputs,
+            bars,
+            &view,
+            plot,
+        );
         let engaged = self
             .layer
             .engaged_pane()
