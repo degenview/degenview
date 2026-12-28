@@ -253,6 +253,8 @@ pub struct Binding {
 /// The account line at the top of the sheet.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AccountStrip {
+    /// Tells one account from another, where two can share a label.
+    pub id: String,
     pub label: String,
     /// Total value including open positions, where the venue knows it.
     pub equity: Option<Amount>,

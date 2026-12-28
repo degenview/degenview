@@ -842,6 +842,7 @@ impl TradingBackend for BrokerBackend {
             .as_ref()
             .and_then(|session| session.accounts.first())?;
         Some(AccountStrip {
+            id: account.id.as_str().to_owned(),
             label: account_label(&account.label, account.id.as_str()),
             equity: margins(&snapshot).first().and_then(|margin| {
                 margin

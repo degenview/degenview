@@ -436,7 +436,7 @@ pub fn ui(
     }
 
     if let Some(account) = backend.account() {
-        state.list_for(backend.info().name, account.label);
+        state.list_for(backend.info().name, account.id);
     }
 
     header(ui, state, bar, backend, &rows, &mut actions);
