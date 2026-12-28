@@ -5,7 +5,6 @@
 
 use super::{Fault, Raw, RawBar, RawSymbol, RawTick};
 use crate::service::net::agent;
-use chrono::{DateTime, NaiveDateTime};
 use degenview_market_core::{TimeUnit, Timeframe};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -121,28 +120,25 @@ struct Bar {
     volume: u64,
 }
 
-/// Server seconds of a time the terminal writes.
+/// Server seconds of a time the terminal writes, which names no zone.
 fn seconds(text: &str) -> Option<i64> {
-    NaiveDateTime::parse_from_str(text, "%Y-%m-%dT%H:%M:%S")
-        .ok()
-        .map(|time| time.and_utc().timestamp())
+    let written: jiff::civil::DateTime = text.parse().ok()?;
+    let at = written.to_zoned(jiff::tz::TimeZone::UTC).ok()?;
+    Some(at.timestamp().as_second())
 }
 
 fn written(seconds: i64) -> String {
-    DateTime::from_timestamp(seconds.clamp(0, FAR_FUTURE_S), 0)
-        .unwrap_or_default()
-        .format("%Y-%m-%dT%H:%M:%S")
-        .to_string()
+    let at = jiff::Timestamp::from_second(seconds.clamp(0, FAR_FUTURE_S)).unwrap_or_default();
+    at.to_string().trim_end_matches('Z').to_owned()
 }
 
 fn period(length: Timeframe) -> Result<(String, i64), Fault> {
     let count = length.count();
-    let known = |counts: &[u32]| counts.contains(&count);
     Ok(match length.unit() {
-        TimeUnit::Minute if known(&[1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30]) => {
+        TimeUnit::Minute if [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30].contains(&count) => {
             (format!("M{count}"), 60 * i64::from(count))
         }
-        TimeUnit::Hour if known(&[1, 2, 3, 4, 6, 8, 12]) => {
+        TimeUnit::Hour if [1, 2, 3, 4, 6, 8, 12].contains(&count) => {
             (format!("H{count}"), 3_600 * i64::from(count))
         }
         TimeUnit::Day if count == 1 => ("D1".to_owned(), DAY_S),
