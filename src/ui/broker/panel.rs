@@ -453,7 +453,13 @@ pub fn ui(
         } else {
             tr!("Connect this broker in Settings ▸ Brokers to trade here.")
         };
-        if empty_with_settings(ui, message) {
+        // "Live trading" would promise what a view-only venue cannot do: it is named instead.
+        let title = if backend.read_only() {
+            backend.info().name.clone()
+        } else {
+            tr!("Live trading").to_owned()
+        };
+        if empty_with_settings(ui, &title, message) {
             actions.push(PanelEvent::OpenSettings);
         }
         return actions;
@@ -495,11 +501,11 @@ pub fn ui(
     actions
 }
 
-fn empty_with_settings(ui: &mut egui::Ui, message: &str) -> bool {
+fn empty_with_settings(ui: &mut egui::Ui, title: &str, message: &str) -> bool {
     crate::ui::paper::tables::empty_with_action(
         ui,
         Icon::ArrowLeftRight,
-        tr!("Live trading"),
+        title,
         message,
         Some(tr!("Open Settings")),
     )
