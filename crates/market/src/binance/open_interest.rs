@@ -2,7 +2,7 @@
 
 use super::{Binance, MARKET_STATUSES};
 use crate::error::ProviderError;
-use crate::open_interest::{Sample, SampleCache, Samples};
+use crate::open_interest::{Sample, SampleCache, Samples, paged};
 use crate::ports::archive::CandleArchive;
 use crate::ports::http::{Pace, Request};
 use crate::url::encode_component;
@@ -10,6 +10,7 @@ use degenview_market_core::{Listing, Timeframe};
 use serde_json::Value;
 
 const URL: &str = "https://fapi.binance.com/futures/data/openInterestHist";
+const CURRENT_URL: &str = "https://fapi.binance.com/fapi/v1/openInterest";
 const PAGE: i64 = 500;
 /// What Binance keeps. A request that starts before it is refused, so none does; the hour is the
 /// margin for a clock that runs behind.
@@ -24,6 +25,19 @@ impl Samples for Binance {
         &self.open_interest
     }
 
+    fn reading(&self, perpetual: &str) -> Result<Sample, ProviderError> {
+        let pair = encode_component(perpetual.trim_end_matches(".P"));
+        let url = format!("{CURRENT_URL}?symbol={pair}");
+        let request = Request::get(&url)
+            .statuses(MARKET_STATUSES)
+            .paced(Pace::Binance {
+                futures: true,
+                weight: 1,
+            });
+        let body = self.http.fetch(Listing::BINANCE_PERPETUAL, &request)?;
+        parse_reading(&body)
+    }
+
     fn samples(
         &self,
         perpetual: &str,
@@ -34,24 +48,37 @@ impl Samples for Binance {
         let listing = Listing::BINANCE_PERPETUAL;
         let pair = encode_component(perpetual.trim_end_matches(".P"));
         let period_name = period.interval();
-        let page_ms = period.nominal_ms() * PAGE;
-        let mut from = from_ms.max(self.clock.now_ms() - KEPT_MS);
-        let mut samples = Vec::new();
-        while from <= to_ms {
-            let to = (from + page_ms - 1).min(to_ms);
-            let url = format!(
-                "{URL}?symbol={pair}&period={period_name}&limit={PAGE}&startTime={from}&endTime={to}"
-            );
-            let request = Request::get(&url)
-                .statuses(MARKET_STATUSES)
-                .paced(Pace::BinanceOpenInterest);
-            samples.extend(parse(&self.http.fetch(listing, &request)?)?);
-            from = to + 1;
-        }
-        samples.sort_by_key(|sample| sample.time_ms);
-        samples.dedup_by_key(|sample| sample.time_ms);
-        Ok(samples)
+        let from = from_ms.max(self.clock.now_ms() - KEPT_MS);
+        let inherit = self.http.inherit();
+        paged(
+            listing,
+            (from, to_ms),
+            period.nominal_ms() * PAGE,
+            inherit,
+            |from, to| {
+                let url = format!(
+                    "{URL}?symbol={pair}&period={period_name}&limit={PAGE}&startTime={from}&endTime={to}"
+                );
+                let request = Request::get(&url)
+                    .statuses(MARKET_STATUSES)
+                    .paced(Pace::BinanceOpenInterest);
+                parse(&self.http.fetch(listing, &request)?)
+            },
+        )
     }
+}
+
+fn parse_reading(body: &str) -> Result<Sample, ProviderError> {
+    let read = || {
+        let row: Value = serde_json::from_str(body).ok()?;
+        Some(Sample {
+            time_ms: row.get("time")?.as_i64()?,
+            value: row.get("openInterest")?.as_str()?.parse().ok()?,
+        })
+    };
+    read().ok_or_else(|| {
+        ProviderError::malformed(Listing::BINANCE_PERPETUAL, "invalid open interest")
+    })
 }
 
 fn parse(body: &str) -> Result<Vec<Sample>, ProviderError> {
