@@ -27217,8 +27217,8 @@ msgid "Traded volume"
 msgstr "Volumen negociado"
 
 #: src/service/provider_message.rs
-msgid "Turn on MetaTrader 5 in Settings to chart its symbols"
-msgstr "Activa MetaTrader 5 en Ajustes para ver sus símbolos en gráficos"
+msgid "Set up MetaTrader 5 in Settings to chart its symbols"
+msgstr "Configura MetaTrader 5 en Ajustes para ver sus símbolos en gráficos"
 
 #: src/ui/settings/metatrader.rs
 msgid ""

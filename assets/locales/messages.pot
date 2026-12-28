@@ -24019,7 +24019,7 @@ msgid "Turn on Indicator titles to show inputs."
 msgstr ""
 
 #: src/service/provider_message.rs
-msgid "Turn on MetaTrader 5 in Settings to chart its symbols"
+msgid "Set up MetaTrader 5 in Settings to chart its symbols"
 msgstr ""
 
 #: src/host/snapshot/mod.rs

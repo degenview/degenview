@@ -156,7 +156,7 @@ fn worded(error: &ProviderError, pause_left: impl Fn(Listing) -> Option<Duration
             tr!("dxFeed could not be reached").to_owned()
         }
         ErrorKind::TerminalOff => {
-            tr!("Turn on MetaTrader 5 in Settings to chart its symbols").to_owned()
+            tr!("Set up MetaTrader 5 in Settings to chart its symbols").to_owned()
         }
         ErrorKind::TerminalClosed => {
             tr!("Open MetaTrader 5 and sign in to see its prices").to_owned()

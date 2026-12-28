@@ -27315,8 +27315,8 @@ msgid "Traded volume"
 msgstr "ट्रेड किया गया वॉल्यूम"
 
 #: src/service/provider_message.rs
-msgid "Turn on MetaTrader 5 in Settings to chart its symbols"
-msgstr "इसके सिंबल के चार्ट देखने के लिए सेटिंग में MetaTrader 5 चालू करें"
+msgid "Set up MetaTrader 5 in Settings to chart its symbols"
+msgstr "इसके सिंबल के चार्ट देखने के लिए सेटिंग में MetaTrader 5 सेट करें"
 
 #: src/ui/settings/metatrader.rs
 msgid ""

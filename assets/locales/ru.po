@@ -28909,8 +28909,8 @@ msgid "Traded volume"
 msgstr "Торговый объём"
 
 #: src/service/provider_message.rs
-msgid "Turn on MetaTrader 5 in Settings to chart its symbols"
-msgstr "Включите MetaTrader 5 в настройках, чтобы строить графики его инструментов"
+msgid "Set up MetaTrader 5 in Settings to chart its symbols"
+msgstr "Настройте MetaTrader 5 в настройках, чтобы строить графики его инструментов"
 
 #: src/ui/settings/metatrader.rs
 msgid ""

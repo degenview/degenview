@@ -29795,8 +29795,8 @@ msgid "Traded volume"
 msgstr "Wolumen obrotu"
 
 #: src/service/provider_message.rs
-msgid "Turn on MetaTrader 5 in Settings to chart its symbols"
-msgstr "Włącz MetaTrader 5 w ustawieniach, aby wyświetlać wykresy jego symboli"
+msgid "Set up MetaTrader 5 in Settings to chart its symbols"
+msgstr "Skonfiguruj MetaTrader 5 w ustawieniach, aby wyświetlać wykresy jego symboli"
 
 #: src/ui/settings/metatrader.rs
 msgid ""

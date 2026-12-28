@@ -26986,8 +26986,8 @@ msgid "Traded volume"
 msgstr "实际成交量"
 
 #: src/service/provider_message.rs
-msgid "Turn on MetaTrader 5 in Settings to chart its symbols"
-msgstr "在设置中开启 MetaTrader 5 即可查看其标的图表"
+msgid "Set up MetaTrader 5 in Settings to chart its symbols"
+msgstr "在设置中配置 MetaTrader 5 即可查看其标的图表"
 
 #: src/ui/settings/metatrader.rs
 msgid ""
