@@ -28,6 +28,33 @@ const FLOAT_SERIES: &[&str] = &[
     "strategy.initial_capital",
     "strategy.grossprofit",
     "strategy.grossloss",
+    "strategy.avg_trade",
+    "strategy.avg_trade_percent",
+    "strategy.avg_winning_trade",
+    "strategy.avg_winning_trade_percent",
+    "strategy.avg_losing_trade",
+    "strategy.avg_losing_trade_percent",
+    "strategy.grossprofit_percent",
+    "strategy.netprofit_percent",
+    "strategy.grossloss_percent",
+    "strategy.openprofit_percent",
+    "strategy.max_drawdown",
+    "strategy.max_drawdown_percent",
+    "strategy.max_runup",
+    "strategy.max_runup_percent",
+    "strategy.max_contracts_held_all",
+    "strategy.max_contracts_held_long",
+    "strategy.max_contracts_held_short",
+    "strategy.margin_liquidation_price",
+    "strategy.opentrades.capital_held",
+    "ta.obv",
+    "ta.accdist",
+    "ta.iii",
+    "ta.nvi",
+    "ta.pvi",
+    "ta.pvt",
+    "ta.wad",
+    "ta.wvad",
 ];
 
 const INT_SERIES: &[&str] = &[
@@ -38,8 +65,6 @@ const INT_SERIES: &[&str] = &[
     "last_bar_time",
     "timenow",
     "time_tradingday",
-    "chart.left_visible_bar_time",
-    "chart.right_visible_bar_time",
     "year",
     "month",
     "dayofmonth",
@@ -51,6 +76,9 @@ const INT_SERIES: &[&str] = &[
     "strategy.opentrades",
     "strategy.wintrades",
     "strategy.losstrades",
+    "weekofyear",
+    "strategy.eventrades",
+    "strategy.closedtrades.first_index",
 ];
 
 const SIMPLE_STRINGS: &[&str] = &[
@@ -62,6 +90,15 @@ const SIMPLE_STRINGS: &[&str] = &[
     "syminfo.prefix",
     "syminfo.timezone",
     "syminfo.basecurrency",
+    "syminfo.session",
+    "syminfo.main_tickerid",
+    "syminfo.current_contract",
+    "syminfo.description",
+    "syminfo.volumetype",
+    "timeframe.period",
+    "timeframe.main_period",
+    "strategy.account_currency",
+    "runtime.calculation.mode",
 ];
 
 const SIMPLE_FLOATS: &[&str] = &[
@@ -69,6 +106,21 @@ const SIMPLE_FLOATS: &[&str] = &[
     "syminfo.pointvalue",
     "syminfo.mincontract",
 ];
+const SERIES_STRINGS: &[&str] = &["strategy.position_entry_name"];
+
+const SIMPLE_INTS: &[&str] = &[
+    "timeframe.multiplier",
+    "syminfo.minmove",
+    "syminfo.pricescale",
+    "syminfo.expiration_date",
+];
+
+// TradingView rates these `input`: the visible range is picked, not read from a bar.
+const INPUT_INTS: &[&str] = &[
+    "chart.left_visible_bar_time",
+    "chart.right_visible_bar_time",
+];
+
 // TradingView takes these where nothing above `input` goes (`hline(color =)`).
 const INPUT_COLORS: &[&str] = &["chart.fg_color", "chart.bg_color"];
 
@@ -172,6 +224,15 @@ pub fn identifier(name: &str) -> Inferred {
     if INT_SERIES.contains(&name) {
         return Inferred::Known(ValueType::Int, Some(Qualifier::Series));
     }
+    if SERIES_STRINGS.contains(&name) {
+        return Inferred::Known(ValueType::String, Some(Qualifier::Series));
+    }
+    if SIMPLE_INTS.contains(&name) {
+        return Inferred::Known(ValueType::Int, Some(Qualifier::Simple));
+    }
+    if INPUT_INTS.contains(&name) {
+        return Inferred::Known(ValueType::Int, Some(Qualifier::Input));
+    }
     if SIMPLE_STRINGS.contains(&name) {
         return Inferred::Known(ValueType::String, Some(Qualifier::Simple));
     }
@@ -227,7 +288,159 @@ pub fn input_result(name: &str) -> Option<ValueType> {
     }
 }
 
-fn series_result(name: &str) -> Option<ValueType> {
+/// How many values a builtin returns when it returns a tuple (`ta.macd` gives three), None for the
+/// rest. The runtime builds each of these as a `RuntimeValue::Tuple` of that length.
+pub fn tuple_arity(name: &str) -> Option<usize> {
+    match name {
+        "ta.supertrend" => Some(2),
+        "ta.macd" | "ta.dmi" | "ta.bb" | "ta.kc" => Some(3),
+        _ => None,
+    }
+}
+
+/// How a builtin's result takes its qualifier from its arguments', measured on TradingView
+/// (2026-12-28) by giving each function `const`, `input`, `simple` and `series` arguments.
+#[derive(Clone, Copy)]
+enum Rule {
+    /// The highest of the arguments'.
+    Passes,
+    /// The same, but at least `simple`.
+    Simple,
+    /// `const` of `const` arguments, else at least `simple`.
+    SimpleUnlessConstant,
+    /// `series` whatever it is given: it reads the bar, or keeps state across bars.
+    Series,
+}
+
+impl Rule {
+    fn apply(self, given: Option<Qualifier>) -> Option<Qualifier> {
+        let at_least_simple = || given.map(|given| given.max(Qualifier::Simple));
+        match self {
+            Self::Passes => given,
+            Self::Simple => at_least_simple(),
+            Self::SimpleUnlessConstant if given == Some(Qualifier::Constant) => given,
+            Self::SimpleUnlessConstant => at_least_simple(),
+            Self::Series => Some(Qualifier::Series),
+        }
+    }
+}
+
+fn rule(name: &str) -> Rule {
+    match name {
+        "math.avg"
+        | "math.round_to_mintick"
+        | "na"
+        | "nz"
+        | "str.format"
+        | "str.tostring"
+        | "str.match"
+        | "str.replace_all"
+        | "syminfo.prefix"
+        | "syminfo.ticker"
+        | "timeframe.in_seconds"
+        | "timestamp" => Rule::Simple,
+        "str.contains" | "str.startswith" | "str.endswith" | "str.length" | "str.pos"
+        | "str.lower" | "str.upper" | "str.replace" | "str.substring" => Rule::SimpleUnlessConstant,
+        "fixnan"
+        | "math.random"
+        | "math.sum"
+        | "math.todegrees"
+        | "math.toradians"
+        | "color.from_gradient"
+        | "str.format_time"
+        | "time"
+        | "time_close"
+        | "year"
+        | "month"
+        | "weekofyear"
+        | "dayofmonth"
+        | "dayofweek"
+        | "hour"
+        | "minute"
+        | "second"
+        | "array.size"
+        | "timeframe.change" => Rule::Series,
+        _ if name.starts_with("ta.") => Rule::Series,
+        _ if name.starts_with("ticker.") => Rule::Simple,
+        _ => Rule::Passes,
+    }
+}
+
+/// Result of calling `name`, given the inferred argument types and their combined qualifier.
+pub fn call(
+    name: &str,
+    arguments: &[Argument],
+    values: &[Inferred],
+    qualifier: Option<Qualifier>,
+) -> Inferred {
+    if let Some(kind) = reference_result(name) {
+        return Inferred::Known(kind, Some(Qualifier::Series));
+    }
+    let kind_of = |parameter, position| {
+        given(arguments, values, parameter, position).and_then(|value| value.kind())
+    };
+    // What `ta.change`, `ta.valuewhen` and the like hand on: a bool source stays a bool.
+    let source = match name {
+        "ta.valuewhen" => kind_of("source", 1),
+        _ => kind_of("source", 0),
+    };
+    let kind = match name {
+        "ta.change" | "ta.valuewhen" if source == Some(ValueType::Bool) => source,
+        // Either of `nz`'s two may make it a float, in whichever order they are written
+        // (TradingView, measured 2026-12-27).
+        "nz" => match (kind_of("source", 0), kind_of("replacement", 1)) {
+            (Some(ValueType::Float), _) | (_, Some(ValueType::Float)) => Some(ValueType::Float),
+            (Some(ValueType::Int), _) => Some(ValueType::Int),
+            _ => None,
+        },
+        "ta.change" | "ta.valuewhen" | "ta.mode" | "fixnan" | "math.abs" | "math.sign"
+        | "math.sum" => source
+            .or_else(|| values.first().and_then(|value| value.kind()))
+            .filter(is_numeric),
+        "math.round" if arguments.len() > 1 => Some(ValueType::Float),
+        "math.round" => Some(ValueType::Int),
+        "math.max" | "math.min" => {
+            let kinds: Vec<ValueType> = values.iter().filter_map(|value| value.kind()).collect();
+            (kinds.len() == values.len() && !kinds.is_empty() && kinds.iter().all(is_numeric)).then(
+                || {
+                    if kinds.iter().all(|kind| *kind == ValueType::Int) {
+                        ValueType::Int
+                    } else {
+                        ValueType::Float
+                    }
+                },
+            )
+        }
+        // `input()` gives what its default is, and reads a series default bar by bar.
+        "input" => {
+            let default = given(arguments, values, "defval", 0).copied();
+            return match default {
+                Some(Inferred::Known(kind, Some(Qualifier::Series))) => {
+                    Inferred::Known(kind, Some(Qualifier::Series))
+                }
+                Some(Inferred::Known(kind, _)) => Inferred::Known(kind, Some(Qualifier::Input)),
+                _ => Inferred::Unknown,
+            };
+        }
+        _ => fixed_result(name),
+    };
+    let Some(kind) = kind else {
+        return Inferred::Unknown;
+    };
+    let qualifier = match name {
+        // TradingView calls `bool()` of a number `const` unless the number is `series`.
+        "bool" if source.filter(is_numeric).is_some() && qualifier != Some(Qualifier::Series) => {
+            Some(Qualifier::Constant)
+        }
+        // A date written as text is the one `timestamp()` that stays `const`.
+        "timestamp" if arguments.len() == 1 => qualifier,
+        _ => rule(name).apply(qualifier),
+    };
+    Inferred::Known(kind, qualifier)
+}
+
+/// What a builtin gives that is a reference: always `series`.
+fn reference_result(name: &str) -> Option<ValueType> {
     match name {
         "line.new" => Some(ValueType::Line),
         "label.new" => Some(ValueType::Label),
@@ -240,77 +453,63 @@ fn series_result(name: &str) -> Option<ValueType> {
         "array.from" | "array.copy" | "array.slice" | "str.split" | "ta.pivot_point_levels" => {
             Some(ValueType::Array)
         }
-        _ if is_ta_float(name) => Some(ValueType::Float),
-        _ if is_ta_bool(name) => Some(ValueType::Bool),
+        _ if name.starts_with("array.new_") => Some(ValueType::Array),
         _ => None,
     }
 }
 
-fn is_ta_float(name: &str) -> bool {
-    matches!(
-        name,
-        "ta.sma"
-            | "ta.ema"
-            | "ta.rma"
-            | "ta.wma"
-            | "ta.rsi"
-            | "ta.atr"
-            | "ta.tr"
-            | "ta.stdev"
-            | "ta.highest"
-            | "ta.lowest"
-            | "ta.mom"
-            | "ta.roc"
-            | "ta.cum"
-            | "ta.pivothigh"
-            | "ta.pivotlow"
-            | "ta.median"
-            | "ta.range"
-            | "ta.variance"
-            | "ta.dev"
-            | "ta.swma"
-            | "ta.cmo"
-            | "ta.cci"
-            | "ta.hma"
-            | "ta.percentrank"
-            | "ta.correlation"
-            | "ta.linreg"
-            | "ta.rci"
-    )
-}
-
-fn is_ta_bool(name: &str) -> bool {
-    matches!(
-        name,
-        "ta.cross"
-            | "ta.crossover"
-            | "ta.crossunder"
-            | "ta.rising"
-            | "ta.falling"
-            | "timeframe.change"
-    )
-}
-
-fn propagating_result(name: &str) -> Option<ValueType> {
+/// The type of a builtin whose result has one whatever it is given.
+fn fixed_result(name: &str) -> Option<ValueType> {
     match name {
-        "int" | "timestamp" => Some(ValueType::Int),
-        "float" => Some(ValueType::Float),
-        "bool" | "na" => Some(ValueType::Bool),
-        "color.new" | "color.rgb" | "color.from_gradient" => Some(ValueType::Color),
-        "color.r" | "color.g" | "color.b" | "color.t" => Some(ValueType::Float),
-        "str.length" => Some(ValueType::Int),
-        "str.tonumber" => Some(ValueType::Float),
-        "math.floor" | "math.ceil" => Some(ValueType::Int),
-        "str.tostring"
-        | "timeframe.from_seconds"
+        "int"
+        | "timestamp"
+        | "math.floor"
+        | "math.ceil"
+        | "str.length"
+        | "str.pos"
+        | "time"
+        | "time_close"
+        | "year"
+        | "month"
+        | "weekofyear"
+        | "dayofmonth"
+        | "dayofweek"
+        | "hour"
+        | "minute"
+        | "second"
+        | "array.size"
+        | "timeframe.in_seconds"
+        | "ta.barssince"
+        | "ta.highestbars"
+        | "ta.lowestbars" => Some(ValueType::Int),
+        "bool" | "na" | "str.contains" | "str.startswith" | "str.endswith" | "ta.cross"
+        | "ta.crossover" | "ta.crossunder" | "ta.rising" | "ta.falling" | "timeframe.change" => {
+            Some(ValueType::Bool)
+        }
+        "color" | "color.new" | "color.rgb" | "color.from_gradient" => Some(ValueType::Color),
+        "string"
+        | "str.tostring"
         | "str.format"
+        | "str.format_time"
         | "str.upper"
         | "str.lower"
         | "str.trim"
+        | "str.match"
+        | "str.repeat"
+        | "str.replace"
         | "str.replace_all"
-        | "str.substring" => Some(ValueType::String),
-        "str.contains" | "str.startswith" | "str.endswith" => Some(ValueType::Bool),
-        "math.sqrt"
+        | "str.substring"
+        | "syminfo.prefix"
+        | "syminfo.ticker"
+        | "timeframe.from_seconds" => Some(ValueType::String),
+        _ if name.starts_with("ticker.") => Some(ValueType::String),
+        "float"
+        | "color.r"
+        | "color.g"
+        | "color.b"
+        | "color.t"
+        | "str.tonumber"
+        | "math.sqrt"
         | "math.pow"
         | "math.log"
         | "math.log10"
@@ -322,93 +521,54 @@ fn propagating_result(name: &str) -> Option<ValueType> {
         | "math.acos"
         | "math.atan"
         | "math.avg"
+        | "math.random"
         | "math.todegrees"
         | "math.toradians"
-        | "math.round_to_mintick" => Some(ValueType::Float),
+        | "math.round_to_mintick"
+        | "ta.sma"
+        | "ta.ema"
+        | "ta.rma"
+        | "ta.wma"
+        | "ta.vwma"
+        | "ta.alma"
+        | "ta.rsi"
+        | "ta.atr"
+        | "ta.tr"
+        | "ta.stdev"
+        | "ta.highest"
+        | "ta.lowest"
+        | "ta.max"
+        | "ta.min"
+        | "ta.mom"
+        | "ta.roc"
+        | "ta.cum"
+        | "ta.pivothigh"
+        | "ta.pivotlow"
+        | "ta.median"
+        | "ta.range"
+        | "ta.variance"
+        | "ta.dev"
+        | "ta.swma"
+        | "ta.cmo"
+        | "ta.cci"
+        | "ta.hma"
+        | "ta.percentrank"
+        | "ta.percentile_linear_interpolation"
+        | "ta.percentile_nearest_rank"
+        | "ta.correlation"
+        | "ta.linreg"
+        | "ta.rci"
+        | "ta.change"
+        | "ta.cog"
+        | "ta.mfi"
+        | "ta.tsi"
+        | "ta.stoch"
+        | "ta.wpr"
+        | "ta.bbw"
+        | "ta.kcw"
+        | "ta.sar"
+        | "ta.vwap" => Some(ValueType::Float),
         _ => None,
-    }
-}
-
-/// How many values a builtin returns when it returns a tuple (`ta.macd` gives three), None for the
-/// rest. The runtime builds each of these as a `RuntimeValue::Tuple` of that length.
-pub fn tuple_arity(name: &str) -> Option<usize> {
-    match name {
-        "ta.supertrend" => Some(2),
-        "ta.macd" | "ta.dmi" | "ta.bb" | "ta.kc" => Some(3),
-        _ => None,
-    }
-}
-
-/// Result of calling `name`, given the inferred argument types and their combined qualifier.
-pub fn call(
-    name: &str,
-    arguments: &[Argument],
-    values: &[Inferred],
-    qualifier: Option<Qualifier>,
-) -> Inferred {
-    if let Some(kind) = series_result(name) {
-        return Inferred::Known(kind, Some(Qualifier::Series));
-    }
-    if let Some(kind) = propagating_result(name) {
-        return Inferred::Known(kind, qualifier);
-    }
-    // These hand a bool source on as a bool.
-    let source = match name {
-        "ta.change" => given(arguments, values, "source", 0),
-        "ta.valuewhen" => given(arguments, values, "source", 1),
-        _ => None,
-    };
-    if source.and_then(|value| value.kind()) == Some(ValueType::Bool) {
-        return Inferred::Known(ValueType::Bool, Some(Qualifier::Series));
-    }
-    match name {
-        // Either of `nz`'s two may make it a float, in whichever order they are written
-        // (TradingView, measured 2026-12-27).
-        "nz" => {
-            let kind_of = |parameter, position| {
-                given(arguments, values, parameter, position).and_then(|value| value.kind())
-            };
-            match (kind_of("source", 0), kind_of("replacement", 1)) {
-                (Some(ValueType::Float), _) | (_, Some(ValueType::Float)) => {
-                    Inferred::Known(ValueType::Float, qualifier)
-                }
-                (Some(ValueType::Int), _) => Inferred::Known(ValueType::Int, qualifier),
-                _ => Inferred::Unknown,
-            }
-        }
-        "math.abs" => {
-            if let Some(kind) = values.first().and_then(|value| value.kind())
-                && matches!(kind, ValueType::Int | ValueType::Float)
-            {
-                return Inferred::Known(kind, qualifier);
-            }
-            Inferred::Unknown
-        }
-        "math.round" => {
-            let kind = if arguments.len() > 1 {
-                ValueType::Float
-            } else {
-                ValueType::Int
-            };
-            Inferred::Known(kind, qualifier)
-        }
-        "math.max" | "math.min" => {
-            let kinds: Vec<ValueType> = values.iter().filter_map(|value| value.kind()).collect();
-            if kinds.len() == values.len() && !kinds.is_empty() && kinds.iter().all(is_numeric) {
-                let kind = if kinds.iter().all(|k| *k == ValueType::Int) {
-                    ValueType::Int
-                } else {
-                    ValueType::Float
-                };
-                Inferred::Known(kind, qualifier)
-            } else {
-                Inferred::Unknown
-            }
-        }
-        _ if name.starts_with("array.new_") => {
-            Inferred::Known(ValueType::Array, Some(Qualifier::Series))
-        }
-        _ => Inferred::Unknown,
     }
 }
 

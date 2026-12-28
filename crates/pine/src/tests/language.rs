@@ -5407,6 +5407,60 @@ fn output_arguments_refuse_what_changes_too_often() {
     }
 }
 
+// What each builtin gives, as TradingView's compiler rates it (measured 2026-12-28).
+#[test]
+fn builtin_values_have_the_qualifier_tradingview_gives_them() {
+    let linewidth = |value: &str| format!("plot(close, linewidth = {value})");
+    let title = |value: &str| format!("plot(close, title = {value})");
+    let refused = [
+        // Read from the bar, or kept across bars, whatever is given.
+        linewidth("strategy.max_contracts_held_all"),
+        linewidth("strategy.eventrades"),
+        linewidth("weekofyear"),
+        linewidth("ta.barssince(true)"),
+        linewidth("ta.highestbars(1.0, 2)"),
+        linewidth("math.round(math.random(1, 2))"),
+        linewidth("math.round(math.sum(1, 2))"),
+        linewidth("math.round(math.todegrees(1))"),
+        linewidth("year(0)"),
+        linewidth("math.round(input(close))"),
+        linewidth("math.round(ta.obv)"),
+        // Never below `simple`.
+        linewidth("timeframe.multiplier"),
+        linewidth("syminfo.pricescale"),
+        linewidth("math.round(math.avg(1, 2))"),
+        linewidth("timeframe.in_seconds(\"D\")"),
+        title("str.tostring(1)"),
+        title("str.format(\"{0}\", 1)"),
+        title("str.replace_all(\"a\", \"a\", \"b\")"),
+        title("syminfo.ticker(\"NASDAQ:AAPL\")"),
+        title("syminfo.description"),
+        // `const` only while everything given is.
+        "s = input.string(\"a\")\nplot(close, linewidth = str.length(s))".to_owned(),
+        "s = syminfo.mintick > 0\nfill(plot(1), plot(2), fillgaps = bool(s))".to_owned(),
+    ];
+    for source in refused {
+        let codes = diagnostic_codes(&source);
+        assert!(
+            codes.contains(&"PINE3067".to_owned()),
+            "{source}: {codes:?}"
+        );
+    }
+    let accepted = [
+        linewidth("chart.left_visible_bar_time"),
+        linewidth("input(2)"),
+        linewidth("math.max(1, 2)"),
+        linewidth("str.length(\"ab\")"),
+        title("str.lower(\"A\")"),
+        title("str.repeat(\"a\", 2)"),
+        "s = syminfo.mintick > 0 ? 1 : 2\nfill(plot(1), plot(2), fillgaps = bool(s))".to_owned(),
+    ];
+    for source in accepted {
+        let codes = diagnostic_codes(&source);
+        assert!(codes.is_empty(), "{source}: {codes:?}");
+    }
+}
+
 /// `linestyle` is `plot()`'s last parameter: every argument before it keeps its place.
 // TradingView's compiler on each of these, measured 2026-12-28.
 #[test]

@@ -129,7 +129,9 @@ workers that fetch candles.
 - The arguments of the output functions (`plot`, `hline`, the `plot*` marks, `fill`, `bgcolor`,
   `barcolor`, `alertcondition`) each take a highest qualifier; above it is a compile error
   (`PINE3067`). The table is `check::output_qualifiers`, measured parameter by parameter on
-  TradingView (2026-12-28): add a parameter there, never as a branch in the checker. The named
+  TradingView (2026-12-28): add a parameter there, never as a branch in the checker. Builtin
+  variables and functions carry TradingView's qualifier (`builtin_types::identifier` and
+  `rule`, measured 2026-12-28): a new builtin needs its row there, or it passes anything. The named
   choices (`plot.style_*`, `shape.*`, `location.*`, `size.*`) are `const` in `builtin_types`, so a
   choice between them on a bar's prices is seen as `series`. A value the checker has no qualifier for
   (a script function's result, an `if` or `switch` used as a value) passes. The checker calls every
