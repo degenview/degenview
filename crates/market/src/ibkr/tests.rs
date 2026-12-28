@@ -672,6 +672,38 @@ fn a_past_answer_of_nothing_is_not_asked_again() {
 }
 
 #[test]
+fn a_window_that_ends_after_now_is_asked_again_as_the_newest() {
+    let rig = Rig::new();
+    es_months(&rig);
+    let venue = venue(&rig);
+    // A script's window ends where its chart's forming bar does.
+    let end = Some(Rig::NOON + 60 * MINUTE);
+    rig.gateway.answer_bars(Vec::new()).answer_bars(Vec::new());
+    for _ in 0..2 {
+        venue.page("ESZ2026", Timeframe::MINUTE_1, 2, end).unwrap();
+    }
+    let asked = ("ESZ2026".to_owned(), None);
+    assert_eq!(bar_requests(&rig), [asked.clone(), asked]);
+}
+
+#[test]
+fn many_past_windows_do_not_push_each_other_out() {
+    let rig = Rig::new();
+    es_months(&rig);
+    let venue = venue(&rig);
+    let ask = |hour: i64| {
+        let end = Some(Rig::NOON - hour * 60 * MINUTE);
+        venue.page("ESZ2026", Timeframe::MINUTE_1, 2, end).unwrap();
+    };
+    for _ in 0..101 {
+        rig.gateway.answer_bars(Vec::new());
+    }
+    (1..=100).for_each(ask);
+    ask(1);
+    assert_eq!(bar_requests(&rig).len(), 100);
+}
+
+#[test]
 fn a_futures_night_is_part_of_its_intraday_chart() {
     let rig = Rig::new();
     es_months(&rig);

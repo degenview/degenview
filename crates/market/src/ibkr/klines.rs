@@ -27,7 +27,8 @@ const DAY_MS: i64 = 86_400_000;
 /// the session.
 const HELD_FOR: i64 = 600_000;
 /// The most answers of past futures bars held.
-const HELD_ANSWERS: usize = 64;
+/// Enough for several charts of a monthly product, each two years of months.
+const HELD_ANSWERS: usize = 256;
 
 /// A request for futures bars before a moment: ticker, bar length and moment.
 pub(super) type PastBars = (String, Timeframe, i64);
@@ -69,28 +70,31 @@ impl KlineEndpoint for Ibkr {
             Some((product, Term::Month(month))) => {
                 self.month_page(product, month, base, limit, before)
             }
-            None => self.bars_of(&wire::ticker(id), base, limit, before),
+            None => self.bars_of(&wire::ticker(id), base, limit, before, false),
         }
     }
 }
 
 impl Ibkr {
     /// Up to `limit` bars of `ticker`, oldest first: those before `before`, or the newest.
+    /// `over` says that nothing before `before` can change any more, however recent it is.
     pub(super) fn bars_of(
         &self,
         ticker: &str,
         base: Timeframe,
         limit: usize,
         before: Option<i64>,
+        over: bool,
     ) -> Result<Vec<Kline>, ProviderError> {
         // A front month is cut from months that are over, asked again on every refresh: the
         // program refuses the same request twice in a short while.
         // A held answer serves a shorter ask too: the program counts its duration in whole days,
-        // so two counts can be one request to it. A month's day bars end at a UTC midnight that
-        // can still be hours ahead when the month after it has begun.
+        // so two counts can be one request to it. Only an answer whose bars have all closed is
+        // held: a script's window can end after now, around a bar that is still forming.
         let now = self.clock.now_ms();
+        let future = cme::parse(ticker).is_some();
         let past = before
-            .filter(|before| cme::parse(ticker).is_some() && *before <= now + DAY_MS)
+            .filter(|before| future && (over || before.saturating_add(base.nominal_ms()) <= now))
             .map(|before| (ticker.to_owned(), base, before));
         if let Some(key) = &past
             && let Some(held) = lock(&self.past).get(key)
@@ -100,10 +104,12 @@ impl Ibkr {
             let skip = held.candles.len().saturating_sub(limit);
             return Ok(held.candles[skip..].to_vec());
         }
+        // A window that ends after now is the newest bars: those the program keeps current.
+        let ends = before.filter(|before| !future || over || *before <= now);
         let request = BarsRequest {
             ticker,
             length: base,
-            before_ms: before,
+            before_ms: ends,
             count: limit,
         };
         let bars = match self.gateway.bars(&request) {
@@ -123,8 +129,14 @@ impl Ibkr {
         candles.drain(..candles.len().saturating_sub(limit));
         if let Some(key) = past {
             let mut held = lock(&self.past);
-            if held.len() >= HELD_ANSWERS {
-                held.clear();
+            if held.len() >= HELD_ANSWERS && !held.contains_key(&key) {
+                let oldest = held
+                    .iter()
+                    .min_by_key(|(_, answer)| answer.asked)
+                    .map(|(key, _)| key.clone());
+                if let Some(oldest) = oldest {
+                    held.remove(&oldest);
+                }
             }
             let answer = Held {
                 asked: now,

@@ -90,8 +90,14 @@ impl Ibkr {
                 _ => Some(before.map_or(end, |before| before.min(end))),
             };
             let id = product.month_id(segment.listed.month);
-            let (mut page, whole) =
-                self.month_since(&id, base, limit - candles.len(), ask_before, from)?;
+            let (mut page, whole) = self.month_since(
+                &id,
+                base,
+                limit - candles.len(),
+                ask_before,
+                from,
+                index < today,
+            )?;
             empty = if page.is_empty() { empty + 1 } else { 0 };
             page.append(&mut candles);
             candles = page;
@@ -113,12 +119,13 @@ impl Ibkr {
         limit: usize,
         before: Option<i64>,
         from: i64,
+        over: bool,
     ) -> Result<(Vec<Kline>, bool), ProviderError> {
         let mut before = before;
         let mut candles: Vec<Kline> = Vec::new();
         for _ in 0..MOST_PARTS {
             let wanted = limit - candles.len();
-            let mut part = self.bars_of(id, base, wanted, before)?;
+            let mut part = self.bars_of(id, base, wanted, before, over)?;
             let oldest = part.first().map(|candle| candle.open_time);
             let done = part.len() >= wanted || oldest.is_none_or(|oldest| oldest <= from);
             part.retain(|candle| candle.open_time >= from);
@@ -149,11 +156,12 @@ impl Ibkr {
             .iter()
             .find(|listed| listed.month == month && listed.last_trade_day < today)
             .map(|listed| (listed.last_trade_day + 1) * DAY_MS);
+        let over = expired.is_some();
         let before = match expired {
             Some(end) => Some(before.map_or(end, |before| before.min(end))),
             None => before,
         };
-        self.bars_of(&id, base, limit, before)
+        self.bars_of(&id, base, limit, before, over)
     }
 
     /// What `query` names as a future, if it does.
