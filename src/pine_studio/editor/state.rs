@@ -8,7 +8,7 @@ use super::{
     COMPILE_DELAY, DRAFT_DELAY, EditorState, Flash, carets, diff, navigation, swatches, syntax,
     text_hash,
 };
-use crate::model::pine::script::{CompileStatus, ScriptLanguage};
+use crate::model::pine::script::CompileStatus;
 use crate::pine_studio::debug::marks::DebugMarks;
 use crate::pine_studio::profiler::marks::ProfileColumn;
 use degenview_pine::syntax::token::Diagnostic;
@@ -21,28 +21,9 @@ use std::sync::Arc;
 use std::time::Instant;
 
 impl EditorState {
-    pub fn set_language(&mut self, language: ScriptLanguage) {
-        if self.language != language {
-            self.language = language;
-            self.highlighted = None;
-            self.completion = None;
-            self.completion_wanted = false;
-        }
-    }
-
     pub fn new(script_id: &str, source: &str, saved_source: &str) -> Self {
-        Self::new_in(script_id, source, saved_source, ScriptLanguage::Pine)
-    }
-
-    pub fn new_in(
-        script_id: &str,
-        source: &str,
-        saved_source: &str,
-        language: ScriptLanguage,
-    ) -> Self {
         Self {
             id: Id::unique(("script-editor", script_id)),
-            language,
             source: source.to_owned(),
             saved_source: saved_source.to_owned(),
             saved_key: diff::text_key(saved_source),
@@ -303,13 +284,8 @@ impl EditorState {
         {
             return Arc::clone(spans);
         }
-        let spans = Arc::new(match self.language {
-            ScriptLanguage::Pine => {
-                let table = self.symbols();
-                syntax::classify(&self.source, Some(&table))
-            }
-            ScriptLanguage::Mql5 => syntax::classify_mql(&self.source),
-        });
+        let table = self.symbols();
+        let spans = Arc::new(syntax::classify(&self.source, Some(&table)));
         self.highlighted = Some((key, Arc::clone(&spans)));
         spans
     }

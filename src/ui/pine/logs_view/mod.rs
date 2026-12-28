@@ -11,7 +11,6 @@ use crate::model::pine::logs_view::{
     BarRange, FilteredLogs, LogFilter, LogsPrefs, MAX_HIGHLIGHTS, RowHeights, estimated_height,
     iso_utc,
 };
-use crate::model::pine::script::ScriptLanguage;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::time_text;
 use crate::ui::{accessibility, kit, theme};
@@ -53,8 +52,6 @@ pub struct Feed<'a> {
     pub history: &'a LogHistory,
     /// Whether the script keeps the messages it writes in realtime.
     pub logging: bool,
-    /// How the script writes messages: Pine log functions or MQL5 Print/Alert.
-    pub language: ScriptLanguage,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -142,10 +139,7 @@ pub fn show(
     let spacing = ui.spacing().item_spacing.y;
     ui.spacing_mut().item_spacing.y = 0.0;
     if !state.embedded {
-        let language = feed
-            .as_ref()
-            .map_or(ScriptLanguage::Pine, |feed| feed.language);
-        title(ui, state, scripts, language, &mut actions);
+        title(ui, state, scripts, &mut actions);
         kit::divider(ui);
     }
     toolbar(ui, state, feed.as_ref(), &mut actions);
@@ -166,7 +160,6 @@ fn title(
     ui: &mut Ui,
     state: &mut LogsState,
     scripts: &[ScriptEntry],
-    language: ScriptLanguage,
     actions: &mut Vec<LogsAction>,
 ) {
     let width = ui.available_width();
@@ -176,11 +169,7 @@ fn title(
         |ui| {
             ui.add_space(16.0);
             ui.label(kit::text(
-                if language == ScriptLanguage::Mql5 {
-                    tr!("Logs")
-                } else {
-                    tr!("Pine logs")
-                },
+                tr!("Pine logs"),
                 kit::size::HEADLINE,
                 kit::SEMIBOLD,
                 theme::text_primary(),
@@ -192,11 +181,7 @@ fn title(
                     Icon::Xmark,
                     BUTTON,
                     theme::text_secondary(),
-                    if language == ScriptLanguage::Mql5 {
-                        tr!("Close logs")
-                    } else {
-                        tr!("Close Pine logs")
-                    },
+                    tr!("Close Pine logs"),
                 );
                 if close.clicked() {
                     actions.push(LogsAction::Close);
@@ -616,7 +601,7 @@ fn body(
     state.filtered.refresh(feed.epoch, buffer, &state.filter);
     if buffer.is_empty() {
         return if feed.logging {
-            onboarding(ui, feed.language)
+            onboarding(ui)
         } else {
             logging_off(ui, script, actions)
         };
@@ -956,26 +941,17 @@ fn logging_off(ui: &mut Ui, script: u64, actions: &mut Vec<LogsAction>) {
     });
 }
 
-fn onboarding(ui: &mut Ui, language: ScriptLanguage) {
-    let mql5 = language == ScriptLanguage::Mql5;
+fn onboarding(ui: &mut Ui) {
     centered(ui, |ui| {
         intro(
             ui,
             tr!("How to work with logs"),
-            if mql5 {
-                tr!("See what your script prints.")
-            } else {
-                tr!("See what your script does, bar by bar.")
-            },
+            tr!("See what your script does, bar by bar."),
             |ui| {
                 step(ui, 1, |ui| {
                     ui.label(muted(tr!("Add the indicator to the chart.")));
                 });
                 step(ui, 2, |ui| {
-                    if mql5 {
-                        ui.label(muted(tr!("Use Print, Comment or Alert in the script.")));
-                        return;
-                    }
                     // The link sits inside the sentence: the words around it come from one
                     // message, the linked ones between angle brackets.
                     let sentence = tr!("Use the <log functions>.");
@@ -1011,7 +987,7 @@ fn onboarding(ui: &mut Ui, language: ScriptLanguage) {
                     ui.label(muted(tr!("Enable logging.")));
                 });
             },
-            |ui, width| example(ui, width, language),
+            example,
             illustration,
             |_| {},
         );
@@ -1087,29 +1063,19 @@ pub(crate) fn intro(
 }
 
 /// A call as a script writes it, in the editor's colours.
-fn example(ui: &mut Ui, width: f32, language: ScriptLanguage) {
+fn example(ui: &mut Ui, width: f32) {
     let mono = |color: Color32| TextFormat {
         font_id: FontId::monospace(11.0),
         color,
         ..Default::default()
     };
     let mut job = LayoutJob::default();
-    if language == ScriptLanguage::Mql5 {
-        job.append("Print", 0.0, mono(theme::syntax::function()));
-        job.append("(", 0.0, mono(theme::text_secondary()));
-        job.append("\"close=\"", 0.0, mono(theme::syntax::string()));
-        job.append(", ", 0.0, mono(theme::text_secondary()));
-        job.append("close", 0.0, mono(theme::syntax::variable()));
-        job.append("[0]", 0.0, mono(theme::text_secondary()));
-        job.append(")", 0.0, mono(theme::text_secondary()));
-    } else {
-        job.append("log.info", 0.0, mono(theme::syntax::function()));
-        job.append("(", 0.0, mono(theme::text_secondary()));
-        job.append("\"close {0}\"", 0.0, mono(theme::syntax::string()));
-        job.append(", ", 0.0, mono(theme::text_secondary()));
-        job.append("close", 0.0, mono(theme::syntax::variable()));
-        job.append(")", 0.0, mono(theme::text_secondary()));
-    }
+    job.append("log.info", 0.0, mono(theme::syntax::function()));
+    job.append("(", 0.0, mono(theme::text_secondary()));
+    job.append("\"close {0}\"", 0.0, mono(theme::syntax::string()));
+    job.append(", ", 0.0, mono(theme::text_secondary()));
+    job.append("close", 0.0, mono(theme::syntax::variable()));
+    job.append(")", 0.0, mono(theme::text_secondary()));
     let galley = ui.painter().layout_job(job);
     let (rect, _) = ui.allocate_exact_size(vec2(width, galley.size().y + 18.0), Sense::hover());
     ui.painter().rect_filled(rect, 8.0, theme::well_fill());

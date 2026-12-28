@@ -7,7 +7,7 @@ use super::{
     RunIdentity, TIMEFRAME_KEY, YZOOM_KEY, inputs_fingerprint, inputs_path,
 };
 use crate::i18n::{tr, tr_n};
-use crate::model::pine::script::{ScriptLanguage, ScriptType};
+use crate::model::pine::script::ScriptType;
 use crate::pine_studio::inputs::InputsStore;
 use crate::store::SharedStore;
 use crate::ui::chart::symbol_picker::SymbolPicker;
@@ -108,12 +108,9 @@ impl PreviewState {
             followed_look: None,
             script_id: None,
             script_type: None,
-            language: ScriptLanguage::Pine,
-            latest_language: None,
             latest_source: None,
             changed_at: None,
             applied_source: None,
-            applied_language: None,
             stale: false,
             compile_failed: false,
             drawn_this_frame: false,
@@ -290,24 +287,18 @@ impl PreviewState {
             theme: self.card.script_theme(),
             timeframe: Some(self.timeframe),
             label: format!("{} · {}", self.market.ticker, self.timeframe.label()),
-            language: self.language,
         })
     }
 
     /// Points the preview at another script; its source arrives through `source_changed`.
-    pub fn script_changed(&mut self, id: &str, language: ScriptLanguage) {
+    pub fn script_changed(&mut self, id: &str) {
         if self.script_id.as_deref() == Some(id) {
-            self.language = language;
             return;
         }
         self.script_id = Some(id.to_owned());
-        self.language = language;
-        self.latest_language = None;
         self.latest_source = None;
-        self.latest_language = None;
         self.changed_at = None;
         self.applied_source = None;
-        self.applied_language = None;
         self.stale = false;
         self.compile_failed = false;
         self.card.set_pine_source(None);

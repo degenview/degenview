@@ -182,12 +182,10 @@ pub(super) fn show_tab(
                         script_id,
                         name,
                         source,
-                        language,
                     } => AppAction::AddPineScript {
                         script_id: Some(script_id),
                         name,
                         source,
-                        language,
                     },
                     PineStudioAction::SavePineAlert(alert) => AppAction::SavePineAlert(alert),
                     PineStudioAction::OpenOandaSettings => AppAction::OpenOandaSettings,

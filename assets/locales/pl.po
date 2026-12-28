@@ -7350,6 +7350,10 @@ msgstr "Cena Ethereum"
 msgid "Euro"
 msgstr "Euro"
 
+#: src/pine_studio/debug/panel/lists.rs
+msgid "Evaluate Pine expressions"
+msgstr "Oceniaj wyrażenia Pine"
+
 #: src/ui/settings/window.rs
 msgid "Evaluate armed alerts and deliver them when their conditions are met."
 msgstr "Oceń uzbrojone alerty i dostarczaj je, gdy ich warunki są spełnione."
@@ -7800,6 +7804,12 @@ msgstr "Pobrano podgląd."
 #: src/ui/portfolio/cmc_import.rs
 msgid "Fetching historical exchange rates…"
 msgstr "Pobieranie historycznych kursów walut..."
+
+#: src/pine_studio/profiler/marks.rs
+msgid "Fetching other symbols for request.security(); in no time here"
+msgstr ""
+"Pobieranie innych symboli dla request.security(); w żadnym razie tutaj nie "
+"liczy się czas."
 
 #: src/workspace/drawing/links.rs
 msgid "Fetching the preview…"
@@ -14185,6 +14195,10 @@ msgstr "Logi Pine"
 msgid "Pine scripts"
 msgstr "Skrypty Pine"
 
+#: src/ui/chart/settings/scripts/mod.rs
+msgid "Pine scripts running on this chart."
+msgstr "Skrypty Pine uruchomione na tym wykresie."
+
 #: src/model/tab/link/mod.rs
 msgid "Pink"
 msgstr "Różowy"
@@ -18328,6 +18342,13 @@ msgstr "Stop osiągnięty"
 msgid "Stop the script at a breakpoint to evaluate expressions."
 msgstr "Zatrzymaj skrypt na punkcie przerwania, aby ocenić wyrażenia."
 
+#: src/pine_studio/debug/panel/lists.rs
+msgid ""
+"Stop the script, then type one: close[1], bar_index % 5 == 0, myArray.size()."
+msgstr ""
+"Zatrzymaj skrypt, a następnie wpisz jedno: close[1], bar_index % 5 == 0, "
+"myArray.size()."
+
 #: src/model/paper/note.rs
 msgid "Stop triggered; PAPER stop-limit activated"
 msgstr "Stop aktywowany; PAPER stop-limit aktywowany"
@@ -18376,6 +18397,10 @@ msgstr ""
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Stops on hit number {n} only."
 msgstr "Zatrzymuje się tylko przy trafieniu numer {n}."
+
+#: src/pine_studio/debug/panel/lists.rs
+msgid "Stops only when this Pine expression is true."
+msgstr "Zatrzymuje się tylko wtedy, gdy ten wyrażenie Pine jest prawdziwe."
 
 #: src/ui/settings/window.rs
 msgid "Storage"
@@ -25836,6 +25861,14 @@ msgstr "{share} ({hits} dni z {days} dni) · 95% CI {low} – {high}"
 msgid "{share} ({time} of {total})"
 msgstr "{share} ({time} z {total})"
 
+#: src/pine_studio/profiler/marks.rs
+msgid ""
+"{share} of the total: setting bars up, committing them, orders, and part of "
+"the profiler's own bookkeeping"
+msgstr ""
+"{share} z całości: przygotowanie świec, ich zatwierdzanie, zlecenia oraz "
+"część własnej księgowości analityka"
+
 #: src/ui/chart/session_stats_view/parts.rs
 msgid "{share}% of days, 95% interval {low}% to {high}%"
 msgstr "{share}% dni, interwał 95% {low}% do {high}%"
@@ -30024,80 +30057,6 @@ msgstr "Wysyłaj alerty jako powiadomienia Windows, gdy DegenView jest otwarty."
 
 msgid "Alerts still fire and are logged here, but Windows will not show them. Turn on notifications for DegenView in Windows Settings."
 msgstr "Alerty nadal się uruchamiają i są tu zapisywane, ale Windows ich nie pokaże. Włącz powiadomienia dla DegenView w Ustawieniach systemu Windows."
-
-msgid "MQL5 · Your indicator"
-msgstr "MQL5 · Twój wskaźnik"
-
-msgid "Pine"
-msgstr "Pine"
-
-msgid "MQL5"
-msgstr "MQL5"
-
-msgid "The script failed: {message}"
-msgstr "Skrypt zakończył się błędem: {message}"
-
-msgid "Stops only when this expression is true."
-msgstr "Zatrzymuje się tylko wtedy, gdy to wyrażenie jest prawdziwe."
-
-msgid "Evaluate expressions"
-msgstr "Oceń wyrażenia"
-
-msgid "{share} of the total: setting bars up, committing them and part of the profiler's own bookkeeping"
-msgstr "{share} całości: przygotowanie słupków, ich zatwierdzanie i część księgowości profilera"
-
-msgid "Fetching data the script asked for; in no time here"
-msgstr "Pobieranie danych żądanych przez skrypt; nie jest tu liczone"
-
-
-#: src/model/indicators/catalog.rs
-msgid "Your saved MQL5 indicator."
-msgstr "Zapisany wskaźnik MQL5."
-
-#: src/model/indicators/catalog.rs
-msgid "An MQL5 indicator from your Scripts folder."
-msgstr "Wskaźnik MQL5 ze skryptów."
-
-#: src/model/indicators/catalog.rs
-msgid "Your saved MQL5 library."
-msgstr "Twoja zapisana biblioteka MQL5."
-
-#: src/model/indicators/catalog.rs
-msgid "An MQL5 library from your Scripts folder."
-msgstr "Biblioteka MQL5 ze skryptów."
-
-#: src/ui/indicator_picker/card.rs
-msgid "MQL5 · Your library"
-msgstr "MQL5 · Twoja biblioteka"
-
-#: src/ui/chart/settings/scripts/mod.rs
-msgid "Scripts running on this chart."
-msgstr "Skrypty uruchomione na tym wykresie."
-
-#: src/pine_studio/profiler/marks.rs
-msgid "Partial: cancelled before the script finished."
-msgstr "Częściowo: anulowane, zanim skrypt się zakończył."
-
-#: src/pine_studio/profiler/marks.rs
-msgid "Partial: the script ran out of time before it finished."
-msgstr "Częściowo: skrypt wyczerpał czas, zanim się zakończył."
-
-
-#: src/pine_studio/debug/panel/lists.rs
-msgid "Hits are the times the condition held, counted across the run."
-msgstr "Liczba trafień to liczba wystąpień, gdy warunek był spełniony, zliczana w całym przebiegu."
-
-#: src/ui/pine/logs_view/mod.rs
-msgid "Close logs"
-msgstr "Zamknij logi"
-
-#: src/ui/pine/logs_view/mod.rs
-msgid "See what your script prints."
-msgstr "Zobacz, co wypisuje twój skrypt."
-
-#: src/ui/pine/logs_view/mod.rs
-msgid "Use Print, Comment or Alert in the script."
-msgstr "Użyj Print, Comment lub Alert w skrypcie."
 
 #: src/native_bridge.rs
 msgid "Check for Updates…"

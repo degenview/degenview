@@ -7,12 +7,10 @@
 //!
 //! The panel holds no egui types. The manager starts runs and asks it what to show.
 
-mod engine;
 #[cfg(test)]
 pub(in crate::pine_studio) mod gallery;
 pub(in crate::pine_studio) mod host;
 pub(in crate::pine_studio) mod marks;
-pub mod model;
 #[cfg(test)]
 pub(in crate::pine_studio) mod studio_tests;
 pub(in crate::pine_studio) mod ui;
@@ -21,11 +19,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use crate::i18n::tr;
-use crate::model::pine::script::ScriptLanguage;
+use degenview_pine::profile::{
+    Completeness, Interruption, ProfileConfig, ProfileOutcome, ProfileReport, ProfileSession,
+};
 use degenview_pine::syntax::token::Diagnostic;
-
-pub use engine::{ProfileConfig, ProfileOutcome, ScriptProfileSession};
-use model::{Completeness, Interruption, ProfileReport};
 
 use super::preview::RunIdentity;
 use marks::{ProfileColumn, ProfileMarks};
@@ -130,11 +127,10 @@ impl Profile {
 }
 
 struct Run {
-    session: ScriptProfileSession,
+    session: ProfileSession,
     key: ProfileKey,
     source: Arc<str>,
     label: String,
-    language: ScriptLanguage,
 }
 
 /// Why the last attempt did not produce a profile.
@@ -268,7 +264,6 @@ impl Profiler {
         key: ProfileKey,
         source: &str,
         label: String,
-        language: ScriptLanguage,
         config: ProfileConfig,
         wake: Arc<dyn Fn() + Send + Sync>,
     ) -> Result<(), String> {
@@ -276,25 +271,25 @@ impl Profiler {
         self.failure = None;
         self.waiting = None;
         self.auto = false;
-        match ScriptProfileSession::start(config, wake) {
+        match ProfileSession::start(config, wake) {
             Ok(session) => {
                 self.run = Some(Run {
                     session,
                     key,
                     source: source.into(),
                     label,
-                    language,
                 });
                 Ok(())
             }
             Err(error) => {
+                let message = error.to_string();
                 self.failure = Some(Failure {
                     key,
-                    message: error.clone(),
+                    message: message.clone(),
                     not_runnable: false,
                     error: None,
                 });
-                Err(error)
+                Err(message)
             }
         }
     }
@@ -334,19 +329,13 @@ impl Profiler {
                     unreachable!("matched above")
                 };
                 self.profile = None;
-                let message = match run.language {
-                    ScriptLanguage::Pine => tr!(
+                self.failure = Some(Failure {
+                    key: run.key,
+                    message: tr!(
                         "The script failed on bar {bar}: {message}",
                         bar = report.summary.bars,
                         message = error.message
                     ),
-                    ScriptLanguage::Mql5 => {
-                        tr!("The script failed: {message}", message = error.message)
-                    }
-                };
-                self.failure = Some(Failure {
-                    key: run.key,
-                    message,
                     not_runnable: false,
                     error: Some(error),
                 });
@@ -401,12 +390,7 @@ impl Profiler {
             return Status::Off;
         }
         if let Some(run) = &self.run {
-            let (done, total) = match run.language {
-                ScriptLanguage::Pine => run.session.progress(),
-                // MQL5 processes the whole series in one OnCalculate call; the run has no per-bar
-                // progress to show.
-                ScriptLanguage::Mql5 => (0, 0),
-            };
+            let (done, total) = run.session.progress();
             return Status::Running {
                 done,
                 total,

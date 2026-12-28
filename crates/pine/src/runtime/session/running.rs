@@ -513,8 +513,6 @@ impl Session {
                 .collect(),
             lines: sorted_by_id(&w.lines),
             labels: sorted_by_id(&w.labels),
-            screen_labels: Vec::new(),
-            vertical_lines: Vec::new(),
             boxes: sorted_by_id(&w.boxes),
             linefills: {
                 let mut v: Vec<_> = linefills.into_iter().collect();
@@ -543,7 +541,6 @@ impl Session {
             scale_none: self.program.declaration.scale_none,
             format: self.program.declaration.format.clone(),
             precision: self.program.declaration.precision,
-            declared_bounds: None,
         };
         // A bar that has not closed is in no history yet.
         let recorded = w.histories.get("time").map_or(0, |times| times.len());

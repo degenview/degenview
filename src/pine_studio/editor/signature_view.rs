@@ -22,9 +22,6 @@ pub(super) fn draw_signature(
     {
         return;
     }
-    if state.language == crate::model::pine::script::ScriptLanguage::Mql5 {
-        return;
-    }
     let Some(caret_rect) = state.caret_rect else {
         return;
     };

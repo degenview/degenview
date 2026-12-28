@@ -305,7 +305,6 @@ fn a_script_panes_scale_makes_room_for_its_markers() {
         texts: Vec::new(),
         text_colors: Vec::new(),
         offset: 0,
-        offset_px: 0.0,
         show_last: None,
         display: DISPLAY_PANE,
         force_overlay: false,
