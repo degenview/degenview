@@ -450,3 +450,71 @@ fn a_library_imported_twice_reads_its_own_names_either_way() {
         assert_eq!(last, [2002.0, 2002.0].map(Some), "{imports}");
     }
 }
+
+/// The rest of a function is still computed on the requested series around a value it takes from a
+/// request: that one is read as the chart has it (here `k` is 1).
+#[test]
+fn what_surrounds_a_requested_value_is_computed_on_the_requested_series() {
+    const K: &str = "k = request.security(syminfo.tickerid, \"240\", 1)\n";
+    for (body, expected) in [
+        (
+            "h() =>\n    var n = 0\n    n += k > 0 ? 1 : 0\n    W( n)\nplot(h())",
+            3.0,
+        ),
+        (
+            "h() =>\n    x = 0\n    if k > 0\n        x := bar_index\n    W( x)\nplot(h())",
+            2.0,
+        ),
+        (
+            "h() =>\n    float s = 0\n    for i = 1 to 3\n        s += bar_index + k\n    W( s)\nplot(h())",
+            9.0,
+        ),
+        ("h() =>\n    y = bar_index + k\n    W( y)\nplot(h())", 3.0),
+        ("h(x) => W( x)\nplot(h(bar_index + k))", 3.0),
+        (
+            "h() =>\n    [a, b] = [bar_index, k]\n    W( a + b)\nplot(h())",
+            3.0,
+        ),
+        (
+            "f(T t) => W( bar_index + t.v)\no = T.new(k + 4)\nplot(f(o))",
+            7.0,
+        ),
+        (
+            "h(array<float> a) => W( a.sum() + bar_index)\nplot(h(array.from(k, 2)))",
+            5.0,
+        ),
+        (
+            "h() =>\n    a = array.new_float()\n    a.push(bar_index)\n    a.push(W( 100))\n    W( a.get(0))\nplot(h())",
+            2.0,
+        ),
+        (
+            "h() =>\n    x = bar_index\n    y = x * 10\n    x := W( 5)\n    W( y)\nplot(h())",
+            20.0,
+        ),
+        // A method of the script's that requests shares its name with the array's.
+        (
+            "method get(T this) => W( this.v)\nh() =>\n    a = array.from(bar_index)\n    x = a.get(0)\n    W( x)\nplot(h())",
+            2.0,
+        ),
+        (
+            "sum = W( 1)\nh() =>\n    a = array.from(bar_index, 1)\n    s = a.sum()\n    W( s)\nplot(h())",
+            3.0,
+        ),
+    ] {
+        check(&format!("{K}{body}"), &[expected]);
+    }
+}
+
+/// A request that reassigns what the slice needs leaves nothing to compute it from: the chart's
+/// values.
+#[test]
+fn a_name_a_request_reassigns_reads_the_charts_value() {
+    check(
+        "r() => W( bar_index)\nh() =>\n    y = 0\n    y := r()\n    W( y)\nplot(h())",
+        &[2.0],
+    );
+    check(
+        "h() =>\n    y = 0\n    y := W( bar_index)\n    W( y + bar_index)\nplot(h())",
+        &[4.0],
+    );
+}
