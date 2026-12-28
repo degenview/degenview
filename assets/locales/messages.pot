@@ -20206,6 +20206,10 @@ msgstr ""
 msgid "Snaps to the bar at {date} {time}"
 msgstr ""
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr ""
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr ""

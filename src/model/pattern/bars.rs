@@ -11,6 +11,7 @@
 use crate::i18n::tr;
 use crate::model::drawings::Anchor;
 use degenview_market_core::Kline;
+use degenview_market_core::market::bucket::Grid;
 use serde::{Deserialize, Serialize};
 
 /// The most bars one pattern keeps: a longer selection keeps its first `MAX_BARS`.
@@ -78,6 +79,10 @@ pub struct BarsPattern {
     /// dialog; nothing is read from them.
     pub from_ms: i64,
     pub to_ms: i64,
+    /// The first and last bar's trading days (days since the epoch), where the copied bars were
+    /// days or longer. A day can open the evening before its date, so `from_ms` cannot tell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub days: Option<[i64; 2]>,
     /// Each bar as `[open, high, low, close]` relative to the first bar's close.
     pub bars: Vec<[f64; 4]>,
     #[serde(default)]
@@ -117,12 +122,20 @@ impl BarsPattern {
             at,
             from_ms: kept[0].open_time,
             to_ms: kept[kept.len() - 1].open_time,
+            days: None,
             bars,
             mode: BarsMode::default(),
             mirrored: false,
             flipped: false,
         };
         pattern.is_valid().then_some(pattern)
+    }
+
+    /// Notes the trading days of bars that are days or longer, `daily` their chart's grid.
+    pub fn dated(mut self, daily: Option<Grid>) -> Self {
+        self.days =
+            daily.map(|grid| [grid.trading_day(self.from_ms), grid.trading_day(self.to_ms)]);
+        self
     }
 
     /// Whether the pattern could have been captured: at least one bar, at most [`MAX_BARS`], every
@@ -213,6 +226,23 @@ mod tests {
         assert_eq!((pattern.from_ms, pattern.to_ms), (0, 120));
         assert_eq!(pattern.at, at());
         assert!(pattern.is_valid());
+    }
+
+    #[test]
+    fn a_daily_copy_keeps_its_trading_days() {
+        // 2024-03-03 22:00 UTC, 17:00 in New York: Monday the 4th's forex day.
+        let monday = 1_709_503_200_000;
+        let bars = vec![
+            bar(1.0, 2.0, 0.5, 1.5, monday),
+            bar(1.5, 2.0, 1.0, 1.8, monday + 86_400_000),
+        ];
+        let pattern = BarsPattern::capture(&bars, 0, 1, at()).unwrap();
+        assert_eq!(pattern.clone().dated(None).days, None);
+        // 2024-03-04 is day 19786.
+        assert_eq!(
+            pattern.dated(Some(Grid::Forex)).days,
+            Some([19_786, 19_787])
+        );
     }
 
     #[test]

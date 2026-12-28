@@ -264,12 +264,6 @@ pub fn bar_timestamp(epoch_ms: i64, daily: Option<Grid>) -> String {
     text
 }
 
-/// Whether `bars` bars from `from_ms` to `to_ms` are a day or longer each, for data that kept no
-/// timeframe. Nights and weekends only widen the average, never past a day for intraday bars.
-pub fn span_is_daily(from_ms: i64, to_ms: i64, bars: usize) -> bool {
-    bars > 1 && to_ms - from_ms >= (bars as i64 - 1) * DAY_MS
-}
-
 /// The instant a wall clock (`local_ms`, read as if UTC) names in the zone `offset` (seconds east
 /// of an instant). A time a clock change repeats is the first of the two; one it skips moves on.
 pub fn utc_from_local_ms(local_ms: i64, offset: impl Fn(i64) -> i64) -> i64 {
@@ -446,7 +440,5 @@ mod tests {
             assert_eq!(bar_timestamp(open, Some(Grid::Utc)), "2024-03-05");
             assert_eq!(bar_timestamp(open, None), "2024-03-04 19:00");
         });
-        assert!(span_is_daily(0, 2 * DAY_MS, 3));
-        assert!(!span_is_daily(0, DAY_MS, 7));
     }
 }

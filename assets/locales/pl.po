@@ -17862,6 +17862,10 @@ msgstr "Szybki"
 msgid "Snaps to the bar at {date} {time}"
 msgstr "Dostosowuje się do słupka o dacie {date} {time}"
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "Dostosowuje się do słupka o dacie {date}"
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr "Zrzuty ekranu"

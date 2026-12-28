@@ -16108,6 +16108,10 @@ msgstr "Малая выборка"
 msgid "Snaps to the bar at {date} {time}"
 msgstr "Привязывается к бару {date} {time}"
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "Привязывается к бару {date}"
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr "Снимки"

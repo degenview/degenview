@@ -1380,6 +1380,7 @@ impl Drawing {
                 at,
                 from_ms: anchors[0].time_ms,
                 to_ms: anchors[0].time_ms + 4 * 60_000,
+                days: None,
                 bars,
                 mode: Default::default(),
                 mirrored: false,

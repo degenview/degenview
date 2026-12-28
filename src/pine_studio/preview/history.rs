@@ -7,6 +7,7 @@ use crate::service;
 use crate::service::work_queue::{self, Pending};
 use degenview_market::error::ProviderError;
 use degenview_market::venue::candles::CandleRequest;
+use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::history::{
     self, FULL_CANDLES, OlderHistory, PAGE, SCRIPT_DEPTH,
 };
@@ -80,6 +81,8 @@ pub(in crate::pine_studio) struct Coverage {
     /// When the first and the last bar opened.
     pub from_ms: i64,
     pub to_ms: i64,
+    /// The market's grid when the bars are days or longer: they are read as trading dates.
+    pub daily: Option<Grid>,
     /// Older bars are on their way.
     pub loading: bool,
 }
@@ -120,6 +123,11 @@ impl PreviewState {
             bars: bars.len(),
             from_ms: bars.first()?.open_time,
             to_ms: bars.last()?.open_time,
+            daily: (!self.timeframe.is_intraday()).then(|| {
+                self.market
+                    .source
+                    .session_grid(&self.market.ticker, self.card.session())
+            }),
             loading: self.backfill.is_some(),
         })
     }

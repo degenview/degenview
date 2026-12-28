@@ -15133,6 +15133,10 @@ msgstr "样本较小"
 msgid "Snaps to the bar at {date} {time}"
 msgstr "对齐到 {date} {time} 的K线"
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "对齐到 {date} 的K线"
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr "快照"

@@ -16991,6 +16991,10 @@ msgstr "靈敏"
 msgid "Snaps to the bar at {date} {time}"
 msgstr "對齊到 {date} {time} 的 K 線"
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "對齊到 {date} 的 K 線"
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr "快照"

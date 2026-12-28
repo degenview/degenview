@@ -15184,6 +15184,10 @@ msgstr "Muestra pequeña"
 msgid "Snaps to the bar at {date} {time}"
 msgstr "Se ajusta a la barra de {date} {time}"
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "Se ajusta a la barra del {date}"
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr "Capturas"

@@ -15184,6 +15184,10 @@ msgstr "Kleine Stichprobe"
 msgid "Snaps to the bar at {date} {time}"
 msgstr "Rastet auf dem Balken vom {date} {time} ein"
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "Rastet auf dem Balken vom {date} ein"
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr "Snapshots"

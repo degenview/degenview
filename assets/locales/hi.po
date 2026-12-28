@@ -16354,6 +16354,10 @@ msgstr "फुर्तीला"
 msgid "Snaps to the bar at {date} {time}"
 msgstr "{date} {time} वाले बार पर सेट होगा"
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "{date} वाले बार पर सेट होगा"
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr "स्नैपशॉट"

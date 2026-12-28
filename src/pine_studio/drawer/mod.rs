@@ -18,13 +18,12 @@ use super::library::prefs::DrawerTab;
 use super::preview::Coverage;
 use crate::i18n::{tr, tr_n};
 use crate::model::alert::pine::frequency_name;
-use crate::model::timezone::{bar_local_ms, span_is_daily};
+use crate::model::timezone::bar_local_ms;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::kit::time_text::date_text;
 use crate::ui::pine::report::{self, PineReportFormat};
 use crate::ui::{kit, theme};
-use degenview_market_core::market::bucket::Grid;
 use degenview_pine::compiler::program::VisualOutput;
 use degenview_pine::runtime::state::AlertEvent;
 use degenview_pine::strategy::StrategyReport;
@@ -630,8 +629,7 @@ pub fn report_summary(strategy: Option<&StrategyReport>, alerts: usize) -> Strin
 
 /// "Jan 3, 2024 – Dec 8, 2026 · 5000 bars", the bars a strategy's figures are of.
 fn coverage_text(coverage: Coverage) -> String {
-    let daily = span_is_daily(coverage.from_ms, coverage.to_ms, coverage.bars);
-    let date_ms = |ms| bar_local_ms(ms, daily.then_some(Grid::Utc));
+    let date_ms = |ms| bar_local_ms(ms, coverage.daily);
     let mut parts = vec![
         tr!(
             "{from} – {to}",

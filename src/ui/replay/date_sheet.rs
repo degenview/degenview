@@ -279,12 +279,13 @@ fn day_choice(
     daily: Option<Grid>,
 ) -> (i64, bool) {
     if let Some(grid) = daily {
-        let midnight = from_utc(year, month, day, 0, 0);
+        // Dates, not instants: a provider may stamp a day at its own midnight, not UTC's.
+        let date = days_from_civil(year, month, day);
         let bar = timeline
             .iter()
             .rev()
-            .find(|t| grid.dated_ms(**t) <= midnight);
-        let enabled = (grid.dated_ms(lo)..=grid.dated_ms(hi)).contains(&midnight);
+            .find(|t| grid.trading_day(**t) <= date);
+        let enabled = (grid.trading_day(lo)..=grid.trading_day(hi)).contains(&date);
         return (bar.copied().unwrap_or(lo), enabled);
     }
     let enabled =
@@ -348,16 +349,16 @@ fn snap_preview(ui: &mut egui::Ui, draft_ms: i64, timeline: &[i64], daily: Optio
         ui.spacing_mut().item_spacing.x = 6.0;
         scope_icon(ui);
         let local_bar = bar_local_ms(bar, daily);
-        let time = daily.map_or_else(|| time_text(local_bar), |_| String::new());
-        ui.label(
-            RichText::new(tr!(
+        let date = date_text(local_bar);
+        let text = match daily {
+            Some(_) => tr!("Snaps to the bar on {date}", date = date),
+            None => tr!(
                 "Snaps to the bar at {date} {time}",
-                date = date_text(local_bar),
-                time = time
-            ))
-            .small()
-            .weak(),
-        );
+                date = date,
+                time = time_text(local_bar)
+            ),
+        };
+        ui.label(RichText::new(text).small().weak());
     });
 }
 
@@ -474,6 +475,18 @@ mod tests {
                 );
                 assert_eq!(choice, (days[1], true), "{zone:?}");
             });
+        }
+        // Alpaca stamps a day at New York midnight, 05:00 UTC here.
+        let stamped = days.map(|day| day + 5 * 3_600_000);
+        for (date, bar) in (4..).zip(stamped) {
+            let choice = day_choice(
+                (2024, 3, date),
+                (0, 0),
+                &stamped,
+                (stamped[0], stamped[2]),
+                Some(Grid::UsEquities),
+            );
+            assert_eq!(choice, (bar, true), "March {date}");
         }
     }
 
