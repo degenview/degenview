@@ -708,7 +708,6 @@ mod tests {
             note: None,
             extended: None,
             own: Vec::new(),
-            kept: false,
         };
         let info = quote_info(&id, Some(&quote));
         assert_eq!(info.status, "market_closed");

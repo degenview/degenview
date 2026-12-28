@@ -121,9 +121,6 @@ pub struct WatchlistQuote {
     pub extended: Option<ExtendedQuote>,
     /// For a formula made with the user's own series: the newest of each it was made from.
     pub own: Vec<OwnReading>,
-    /// Made from what the venue had kept, without asking it: to be shown, not acted on. Parts of
-    /// it may be far older than its time says.
-    pub kept: bool,
 }
 
 /// The price and move a watchlist shows as the market's own: the regular session's while an
@@ -149,7 +146,6 @@ impl Default for WatchlistQuote {
             note: None,
             extended: None,
             own: Vec::new(),
-            kept: false,
         }
     }
 }
@@ -292,7 +288,6 @@ impl WatchlistQuote {
             note: None,
             extended: quote.extended,
             own: quote.own.clone(),
-            kept: false,
         }
     }
 }

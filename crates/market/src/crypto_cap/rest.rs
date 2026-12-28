@@ -2,9 +2,9 @@
 
 use super::interval::{Interval, Window};
 use super::{PACE, parse};
-use crate::error::ProviderError;
+use crate::error::{ErrorKind, ProviderError};
 use crate::ports::clock::Clock;
-use crate::ports::http::{Answer, Error, Http, Request, Retry};
+use crate::ports::http::{Error, Http, Request, Retry};
 use degenview_market_core::DataSource;
 use degenview_market_core::market::crypto_cap::{CoinCap, Reading};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -40,33 +40,57 @@ const FAILURES: u32 = 6;
 const OUT_OF_REACH_MS: i64 = 10_000;
 const RATE_LIMITED_MS: i64 = 60_000;
 
-/// The way to the website, shut for a while once it stops serving: no answer, a refusal or a
-/// server's error several times in a row, or once a rate limit. An index is made of up to a
-/// hundred windows, asked for a second apart, each with what is kept to fall back on: offline,
-/// trying them all one by one kept a watchlist blank for minutes.
-pub(super) struct Gate {
+/// The website, shut for a while once it stops serving: no answer, a refusal or a server's error
+/// several times in a row, or once a rate limit, however it says so (an HTTP status or the status
+/// in the body of an HTTP 200). An index is made of up to a hundred windows, asked for a second
+/// apart, each with what is kept to fall back on: offline, trying them all one by one kept a
+/// watchlist blank for minutes.
+#[derive(Clone)]
+pub(super) struct Site {
     http: Arc<dyn Http>,
     clock: Arc<dyn Clock>,
-    failures: Mutex<Failures>,
+    failures: Arc<Mutex<Failures>>,
+    /// Nothing is asked: what is kept answers, as when the website fails.
+    closed: bool,
 }
 
 #[derive(Default)]
 struct Failures {
     in_a_row: u32,
     /// Until when no request is made, and why.
-    shut: Option<(i64, Error)>,
+    shut: Option<(i64, ProviderError)>,
 }
 
-impl Gate {
+impl Site {
     pub(super) fn new(http: Arc<dyn Http>, clock: Arc<dyn Clock>) -> Self {
         Self {
             http,
             clock,
-            failures: Mutex::default(),
+            failures: Arc::default(),
+            closed: false,
         }
     }
 
-    fn through<T>(&self, ask: impl FnOnce() -> Result<T, Error>) -> Result<T, Error> {
+    /// The same website, never asked.
+    pub(super) fn closed(&self) -> Self {
+        Self {
+            closed: true,
+            ..self.clone()
+        }
+    }
+
+    pub(super) fn is_closed(&self) -> bool {
+        self.closed
+    }
+
+    /// One try, unless the website is shut, counted towards shutting it.
+    fn once<T>(
+        &self,
+        ask: impl FnOnce(&dyn Http) -> Result<T, ProviderError>,
+    ) -> Result<T, ProviderError> {
+        if self.closed {
+            return Err(ProviderError::new(DataSource::CryptoCap, ErrorKind::NoData));
+        }
         let lock = || self.failures.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some((until, error)) = &lock().shut
             && self.clock.now_ms() < *until
@@ -74,11 +98,14 @@ impl Gate {
             return Err(error.clone());
         }
         // Not held while asking: other requests are not to wait for this one.
-        let answer = ask();
+        let answer = ask(&*self.http);
         let mut failures = lock();
         let shut_for = match &answer {
-            Err(Error::Status(429)) => Some(RATE_LIMITED_MS),
-            Err(Error::Network(_) | Error::Status(403 | 500..=599)) => {
+            Err(error) if error.is_rate_limited() => Some(RATE_LIMITED_MS),
+            Err(error)
+                if error.is_transient()
+                    || *error == ProviderError::http(DataSource::CryptoCap, Error::Status(403)) =>
+            {
                 failures.in_a_row += 1;
                 (failures.in_a_row >= FAILURES).then_some(OUT_OF_REACH_MS)
             }
@@ -94,48 +121,6 @@ impl Gate {
     }
 }
 
-impl Http for Gate {
-    fn get(&self, request: &Request<'_>) -> Result<String, Error> {
-        self.through(|| self.http.get(request))
-    }
-
-    fn get_raw(&self, request: &Request<'_>) -> Result<Answer, Error> {
-        self.through(|| self.http.get_raw(request))
-    }
-
-    fn post_json(&self, request: &Request<'_>, body: &str) -> Result<Answer, Error> {
-        self.through(|| self.http.post_json(request, body))
-    }
-
-    fn inherit(&self) -> Box<dyn Fn() + Send + Sync> {
-        self.http.inherit()
-    }
-}
-
-/// A way to the website that is never taken: what is asked through it is answered from what is
-/// kept, as when the website fails.
-pub(super) struct Unasked;
-
-impl Unasked {
-    fn refuse<T>() -> Result<T, Error> {
-        Err(Error::Network("not asked".to_owned()))
-    }
-}
-
-impl Http for Unasked {
-    fn get(&self, _: &Request<'_>) -> Result<String, Error> {
-        Self::refuse()
-    }
-
-    fn get_raw(&self, _: &Request<'_>) -> Result<Answer, Error> {
-        Self::refuse()
-    }
-
-    fn post_json(&self, _: &Request<'_>, _: &str) -> Result<Answer, Error> {
-        Self::refuse()
-    }
-}
-
 /// One request, `parse`d. No key is sent or needed. It answers 403 to a request with no
 /// `User-Agent` at all and any other value is accepted, so the transport's own is enough.
 ///
@@ -144,19 +129,21 @@ impl Http for Unasked {
 /// `OTHERS` makes dozens of requests, any one of which would fail it. A rate limit is not asked
 /// again.
 fn ask<T>(
-    http: &dyn Http,
+    site: &Site,
     url: &str,
     parse: impl Fn(&str) -> Result<T, ProviderError>,
 ) -> Result<T, ProviderError> {
     let once = || {
-        let body = http.fetch(
-            DataSource::CryptoCap,
-            &Request::get(url)
-                .headers(&[("Accept", "application/json")])
-                .retry(Retry::Never)
-                .paced(PACE),
-        )?;
-        parse(&body)
+        site.once(|http| {
+            let body = http.fetch(
+                DataSource::CryptoCap,
+                &Request::get(url)
+                    .headers(&[("Accept", "application/json")])
+                    .retry(Retry::Never)
+                    .paced(PACE),
+            )?;
+            parse(&body)
+        })
     };
     match once() {
         Err(error) if error.is_transient() && !error.is_rate_limited() => once(),
@@ -166,21 +153,21 @@ fn ask<T>(
 
 /// The readings of `window`.
 pub(super) fn fetch_window(
-    http: &dyn Http,
+    site: &Site,
     interval: Interval,
     window: &Window,
 ) -> Result<Vec<Reading>, ProviderError> {
-    ask(http, &url(interval, window), parse::readings)
+    ask(site, &url(interval, window), parse::readings)
 }
 
 /// One coin's market caps in `window`. `interval` is one coins have points at (an hour or a day).
 pub(super) fn fetch_coin_window(
-    http: &dyn Http,
+    site: &Site,
     id: u64,
     interval: Interval,
     window: &Window,
 ) -> Result<Vec<CoinCap>, ProviderError> {
-    ask(http, &coin_url(id, interval, window), parse::coin_caps)
+    ask(site, &coin_url(id, interval, window), parse::coin_caps)
 }
 
 /// CoinMarketCap's listing of coins by market cap, which the website's own table is made of:
@@ -189,8 +176,8 @@ pub(super) fn fetch_coin_window(
 const LISTING_URL: &str = "https://api.coinmarketcap.com/data-api/v3/cryptocurrency/listing?start=1&limit=200&sortBy=market_cap&sortType=desc&convert=USD&cryptoType=all&tagType=all&audited=false";
 
 /// The coins of the listing with their caps.
-pub(super) fn fetch_listing(http: &dyn Http) -> Result<parse::Listing, ProviderError> {
-    ask(http, LISTING_URL, parse::listing)
+pub(super) fn fetch_listing(site: &Site) -> Result<parse::Listing, ProviderError> {
+    ask(site, LISTING_URL, parse::listing)
 }
 
 #[cfg(test)]
@@ -199,45 +186,47 @@ mod tests {
     use crate::ports::fakes::Rig;
     use std::time::Duration;
 
-    fn ask(gate: &Gate) -> Result<String, Error> {
-        gate.get(&Request::get("https://site/a"))
+    fn get(site: &Site) -> Result<String, ProviderError> {
+        site.once(|http| http.fetch(DataSource::CryptoCap, &Request::get("https://site/a")))
     }
 
     #[test]
-    fn a_gate_shuts_after_failures_in_a_row_and_opens_again() {
+    fn a_site_is_shut_after_failures_in_a_row_and_opens_again() {
         let rig = Rig::new();
-        let gate = Gate::new(rig.http.clone(), rig.clock.clone());
+        let site = Site::new(rig.http.clone(), rig.clock.clone());
         // One short of shutting, then an answer: the count starts over.
         for _ in 1..FAILURES {
             rig.http.on_raw("/a", 503, "", &[]);
         }
         rig.http.on("/a", "up");
         for _ in 0..FAILURES {
-            let _ = ask(&gate);
+            let _ = get(&site);
         }
         assert_eq!(rig.http.urls().len(), FAILURES as usize);
         // Unanswered until it shuts: the next is not sent.
         for _ in 0..=FAILURES {
-            assert!(ask(&gate).is_err());
+            assert!(get(&site).is_err());
         }
         assert_eq!(rig.http.urls().len(), 2 * FAILURES as usize);
         // A while later it is asked again, and answers.
         rig.clock
             .advance(Duration::from_millis(OUT_OF_REACH_MS as u64));
         rig.http.on("/a", "back");
-        assert_eq!(ask(&gate).as_deref(), Ok("back"));
+        assert_eq!(get(&site).ok().as_deref(), Some("back"));
     }
 
     #[test]
-    fn a_rate_limit_shuts_the_gate_at_once() {
+    fn a_rate_limit_said_in_a_body_shuts_the_site_at_once() {
         let rig = Rig::new();
-        let gate = Gate::new(rig.http.clone(), rig.clock.clone());
-        rig.http.on_raw("/a", 429, "", &[]).on("/a", "up");
-        assert_eq!(ask(&gate), Err(Error::Status(429)));
-        assert_eq!(ask(&gate), Err(Error::Status(429)));
+        let site = Site::new(rig.http.clone(), rig.clock.clone());
+        rig.http
+            .on("listing?", r#"{"status":{"error_code":"429"}}"#);
+        assert!(fetch_listing(&site).is_err_and(|error| error.is_rate_limited()));
+        assert!(fetch_listing(&site).is_err_and(|error| error.is_rate_limited()));
         assert_eq!(rig.http.urls().len(), 1);
         rig.clock
             .advance(Duration::from_millis(RATE_LIMITED_MS as u64));
-        assert_eq!(ask(&gate).as_deref(), Ok("up"));
+        assert!(fetch_listing(&site).is_err());
+        assert!(rig.http.urls().len() > 1);
     }
 }

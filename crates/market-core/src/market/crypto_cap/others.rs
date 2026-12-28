@@ -63,10 +63,10 @@ pub const fn excluded_coins(time_ms: i64) -> usize {
     if time_ms >= STETH_SLOT_FROM_MS { 9 } else { 10 }
 }
 
-/// One coin's cap history, oldest first.
+/// One coin's share of the whole market ([`shares`]), oldest first.
 pub struct Coin {
     pub id: u64,
-    pub caps: Vec<CoinCap>,
+    pub shares: Vec<(i64, f64)>,
 }
 
 /// The coins other than Bitcoin and Ether that were among the ten at `time_ms` as far as the
@@ -81,25 +81,21 @@ fn members(time_ms: i64) -> impl Iterator<Item = u64> {
 }
 
 /// `readings` (oldest first) with the share the biggest coins other than Bitcoin and Ether hold of
-/// each, from the cap history of every candidate (`coins`).
+/// each, from the share history of every candidate (`coins`).
 ///
-/// A coin's share is taken at its own points, of the whole market as the reading nearest to the
-/// point has it, and then held: a cap held instead would leave every move of the market
+/// A coin's share is taken at its own points ([`shares`]) and then held: a cap held instead would leave every move of the market
 /// between two points to `OTHERS`, a tenth of the size of what it would be taken from. A reading
 /// is left out when a coin known to be among the ten then ([`members`]) has no share, or fewer
 /// coins have one than are left out: what is missing would otherwise count as `OTHERS`.
 pub fn with_others(readings: &[Reading], coins: &[Coin]) -> Vec<Reading> {
-    let shares: Vec<Vec<(i64, f64)>> = coins
-        .iter()
-        .map(|coin| shares(readings, &coin.caps))
-        .collect();
-    let mut next = vec![0; shares.len()];
-    let mut held = Vec::with_capacity(shares.len());
+    let mut next = vec![0; coins.len()];
+    let mut held = Vec::with_capacity(coins.len());
     readings
         .iter()
         .filter_map(|reading| {
             held.clear();
-            for ((points, next), coin) in shares.iter().zip(&mut next).zip(coins) {
+            for (coin, next) in coins.iter().zip(&mut next) {
+                let points = &coin.shares;
                 while points.get(*next).is_some_and(|p| p.0 <= reading.time_ms) {
                     *next += 1;
                 }
@@ -123,9 +119,11 @@ pub fn with_others(readings: &[Reading], coins: &[Coin]) -> Vec<Reading> {
         .collect()
 }
 
-/// Each point of `caps` as `(time, percent of the whole market)`, of the reading nearest to it: a
-/// day's point is stamped at the day's last millisecond, so the reading before it is a day old.
-fn shares(readings: &[Reading], caps: &[CoinCap]) -> Vec<(i64, f64)> {
+/// Each point of `caps` as `(time, percent of the whole market)`, of the reading of `readings`
+/// nearest to it: a day's point is stamped at the day's last millisecond, so the reading before it
+/// is a day old. `readings` are to be at the spacing of the points, whatever is charted, so that a
+/// share is the same on every timeframe.
+pub fn shares(readings: &[Reading], caps: &[CoinCap]) -> Vec<(i64, f64)> {
     caps.iter()
         .filter_map(|cap| {
             let after = readings.partition_point(|r| r.time_ms <= cap.time_ms);
@@ -262,8 +260,8 @@ mod tests {
         }
     }
 
-    /// Coins worth `values`, each with one point at `time_ms`: the first are those among the ten
-    /// then, the rest made up.
+    /// Coins holding `values` percent, each from one point at `time_ms`: the first are those among
+    /// the ten then, the rest made up.
     fn coins(time_ms: i64, values: impl IntoIterator<Item = u32>) -> Vec<Coin> {
         let mut ids: Vec<u64> = members(time_ms).collect();
         ids.dedup();
@@ -273,7 +271,7 @@ mod tests {
             .zip(ids)
             .map(|(value, id)| Coin {
                 id,
-                caps: vec![cap(time_ms, f64::from(value))],
+                shares: vec![(time_ms, f64::from(value))],
             })
             .collect()
     }
@@ -316,10 +314,11 @@ mod tests {
 
     #[test]
     fn a_days_last_millisecond_is_set_against_the_midnight_after_it() {
-        let mut all = coins(DAY_MS - 1, [10; 9]);
-        all.truncate(9);
-        let held = with_others(&[reading(0, 100.0), reading(DAY_MS, 200.0)], &all);
-        assert_eq!(held.last().unwrap().leaders_share, Some(8.0 * 5.0));
+        let readings = [reading(0, 100.0), reading(DAY_MS, 200.0)];
+        assert_eq!(
+            shares(&readings, &[cap(DAY_MS - 1, 10.0)]),
+            [(DAY_MS - 1, 5.0)]
+        );
     }
 
     #[test]

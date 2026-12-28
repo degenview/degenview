@@ -68,7 +68,7 @@ impl CryptoCap {
     /// every refresh of every chart). With none ever kept the failure is the request's.
     pub(super) fn composition(&self) -> Result<Composition, ProviderError> {
         let kept = self.cache.get::<Composition>(NAMESPACE, KEY, TTL);
-        if self.offline {
+        if self.site.is_closed() {
             // Not an attempt: the next round asks the website.
             return kept
                 .map(|hit| hit.value)
@@ -93,7 +93,7 @@ impl CryptoCap {
     }
 
     fn read_composition(&self) -> Result<Composition, ProviderError> {
-        let listing = rest::fetch_listing(&*self.http)?;
+        let listing = rest::fetch_listing(&self.site)?;
         let time_ms = listing.time_ms.unwrap_or_else(|| self.clock.now_ms());
         Composition::from_listing(time_ms, &listing.coins).ok_or_else(|| {
             ProviderError::malformed(
@@ -136,7 +136,7 @@ impl CryptoCap {
             Interval::Minutes5,
             &Interval::Minutes5.windows(now_ms - RECENT_FOR_MS, now_ms),
             now_ms,
-            |interval, window| rest::fetch_window(&*self.http, interval, window),
+            |interval, window| rest::fetch_window(&self.site, interval, window),
         )
         .unwrap_or_default()
     }

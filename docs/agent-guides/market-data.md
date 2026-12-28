@@ -338,7 +338,9 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   ever among the ten at a month's end (`crypto_cap::others`, `LEADERS`) has its cap history read as
   Tether's is, and its **share** of the market at each point is held until the next
   (`crypto_cap::with_others`), so a market that moves between points does not move `OTHERS` by the
-  others' size. A reading is priced only when every coin in the ten at the month ends around it has a
+  others' size. A share is taken against the global history **at the spacing of the coin's points**
+  (hourly points against hourly readings, daily against daily), whatever is charted
+  (`crypto_cap::shares`), so every timeframe leaves the same share out. A reading is priced only when every coin in the ten at the month ends around it has a
   share, and no fewer coins than are left out: a missing one would count as `OTHERS`. Coins are read
   in hours over the two hourly windows the chart draws in hours, as Tether is. The newest figure is
   the listing's own. A long daily range comes thinned to a point
@@ -370,16 +372,23 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   hour at days): about one request a refresh, and the listing once in five minutes for all charts
   together. The five-minute window the measuring reads is the one the open candles read anyway. A chart's windows are kept per window, so a second
   chart of another index or length shares most of them.
-- **A site out of reach is not asked for every window** (`rest::Gate`): after three requests in a
+- **A site out of reach is not asked for every window** (`rest::Site`): after three requests in a
   row get no answer, a 403 or a server's error, each tried twice, none is made for ten seconds, and
-  after a single 429 none for a minute; what is kept serves. An
-  `OTHERS` round is up to a hundred windows; offline, trying each in turn left a watchlist blank for
-  three minutes (2026-12-28).
+  after a single rate limit none for a minute; what is kept serves. It judges the parsed answer, so
+  a 429 in the body of an HTTP 200 counts. An `OTHERS` round is up to a hundred windows; offline,
+  trying each in turn left a watchlist blank for three minutes (2026-12-28).
+- **A quote's price is the listing's** (`crypto_cap/quotes.rs`). For an index made of coins
+  (`USDT.D`, `OTHERS`, `OTHERS.D`) the round reads only what is kept of their histories, for the
+  reference a day back, and returns a `Background` job that renews them; a coin that cannot be read
+  costs the change, never the price. Only where the listing cannot price the index does the round
+  wait for the histories.
+- **A price is as old as its oldest input.** `completed` also says up to when every coin it read
+  has been heard from; a quote drops the readings more than a point's spacing (an hour) past that,
+  since they hold older figures. So a failed refresh shows up as an old time, which the watchlist
+  marks stale and alerts do not judge: no flag is needed beside it.
 - **The first round after a start shows what is kept** (`CryptoCap::kept_only`): no request, where
   that prices every market asked for. It is marked `Outcome::provisional`, so the watchlist asks
-  again at its next round, not after the venue's 60 s. Its rows are `WatchlistQuote::kept`, which
-  price alerts and MCP do not take for current: the coins behind them may be days old. A round that asks takes about 10 s with
-  `OTHERS` in it.
+  again at its next round, not after the venue's 60 s.
 - **A kept reading is as old as its own time.** Offline, or refused, the venue answers every round from
   what it kept (windows, composition), so a round never fails and arrival says nothing of the price's age.
   A quote's age is therefore **the price's own time** (`SourceQuote::timestamp_ms`: the newest reading's),
