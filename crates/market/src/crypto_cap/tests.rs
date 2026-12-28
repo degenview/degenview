@@ -503,6 +503,51 @@ fn an_answer_with_holes_is_asked_again_and_is_not_kept_for_good() {
     assert_eq!(rig.http.urls().len(), 3);
 }
 
+#[test]
+fn a_coins_answer_with_a_long_gap_is_asked_again_and_is_not_kept_for_good() {
+    let rig = Rig::new();
+    let interval = Interval::Day1;
+    let window = interval.windows(NOW - 3_000 * DAY_MS, NOW)[0];
+    // Thinned as the website thins: a point every third day is whole, a month without one is not.
+    let body = |gap: std::ops::Range<i64>| {
+        let rows: Vec<String> = (0..300)
+            .step_by(3)
+            .filter(|day| !gap.contains(day))
+            .map(|day| {
+                format!(
+                    r#"{{"quote":{{"timestamp":"{}","marketCap":1e9}}}}"#,
+                    iso8601(window.start_ms + day * DAY_MS)
+                )
+            })
+            .collect();
+        body_of(&rows)
+    };
+    let site = rest::Site::new(rig.http.clone(), rig.clock.clone());
+    let read = || {
+        windows::coin_caps(
+            &*rig.cache,
+            2,
+            interval,
+            &[window],
+            NOW,
+            |interval, window| rest::fetch_coin_window(&site, 2, interval, window),
+        )
+        .expect("caps")
+        .len()
+    };
+    let address = "interval=1d";
+    rig.http
+        .on(address, &body(90..120))
+        .on(address, &body(90..120));
+    assert_eq!(read(), 90);
+    rig.clock.advance(Duration::from_secs(31 * 60));
+    rig.http.on(address, &body(0..0));
+    assert_eq!(read(), 100);
+    rig.clock.advance(Duration::from_secs(31 * 60));
+    assert_eq!(read(), 100);
+    assert_eq!(rig.http.urls().len(), 3);
+}
+
 fn error_body(code: &str, message: &str) -> String {
     format!(r#"{{"status":{{"error_code":"{code}","error_message":"{message}"}}}}"#)
 }

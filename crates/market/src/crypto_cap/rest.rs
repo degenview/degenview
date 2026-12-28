@@ -162,14 +162,24 @@ pub(super) fn fetch_window(
     interval: Interval,
     window: &Window,
 ) -> Result<Vec<Reading>, ProviderError> {
-    let url = url(interval, window);
-    let answer = ask(site, &url, &[], parse::readings)?;
-    if !interval.holed(answer.iter().map(|reading| reading.time_ms)) {
+    whole(site, &url(interval, window), parse::readings, |answer| {
+        interval.holed(answer.iter().map(|reading| reading.time_ms))
+    })
+}
+
+/// [`ask`], and once more uncompressed where the answer is `holed`, keeping the longer of the two:
+/// the website's CDN holds the compressed answer and the plain one apart.
+fn whole<T>(
+    site: &Site,
+    url: &str,
+    parse: impl Fn(&str) -> Result<Vec<T>, ProviderError>,
+    holed: impl Fn(&[T]) -> bool,
+) -> Result<Vec<T>, ProviderError> {
+    let answer = ask(site, url, &[], &parse)?;
+    if !holed(&answer) {
         return Ok(answer);
     }
-    // The website's CDN holds the compressed answer and the plain one apart.
-    let plain = [("Accept-Encoding", "identity")];
-    match ask(site, &url, &plain, parse::readings) {
+    match ask(site, url, &[("Accept-Encoding", "identity")], &parse) {
         Ok(plain) if plain.len() > answer.len() => Ok(plain),
         _ => Ok(answer),
     }
@@ -182,7 +192,10 @@ pub(super) fn fetch_coin_window(
     interval: Interval,
     window: &Window,
 ) -> Result<Vec<CoinCap>, ProviderError> {
-    ask(site, &coin_url(id, interval, window), &[], parse::coin_caps)
+    let url = coin_url(id, interval, window);
+    whole(site, &url, parse::coin_caps, |answer| {
+        interval.coin_holed(answer.iter().map(|cap| cap.time_ms))
+    })
 }
 
 /// CoinMarketCap's listing of coins by market cap, which the website's own table is made of:

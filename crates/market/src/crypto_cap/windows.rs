@@ -3,8 +3,8 @@
 //!
 //! A window that is over is kept for good; the one still filling is asked again after a while; and
 //! when a request fails the kept readings are used however old, so an outage or a "system is busy"
-//! costs a chart nothing it already had. An answer with holes ([`Interval::holed`]) is never kept
-//! for good: it is asked again, and does not take the place of a fuller one.
+//! costs a chart nothing it already had. An answer with holes ([`Interval::holed`],
+//! [`Interval::coin_holed`]) is never kept for good: it is asked again, and does not take the place of a fuller one.
 
 use super::interval::{Interval, Window};
 use crate::error::ProviderError;
@@ -77,9 +77,8 @@ impl Point for Reading {
 }
 
 impl Point for CoinCap {
-    /// A coin's history is thinned by the website, so it has no steps to miss.
-    fn holed(_: Interval, _: &[Self]) -> bool {
-        false
+    fn holed(interval: Interval, caps: &[Self]) -> bool {
+        interval.coin_holed(caps.iter().map(|cap| cap.time_ms))
     }
 }
 
