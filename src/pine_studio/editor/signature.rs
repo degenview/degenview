@@ -193,10 +193,15 @@ fn builtin_help(call: CallAt, caret: usize, table: &SymbolTable) -> Option<Help>
             .filter_map(|a| a.keyword.as_ref())
             .all(|keyword| form.parameters.contains(keyword))
     };
+    // Typing every argument is only worth it where there is a form to choose.
     let kinds: Vec<_> = call
         .arguments
         .iter()
-        .map(|argument| kind_of(&argument.value, caret, table))
+        .map(|argument| {
+            (forms.len() > 1)
+                .then(|| kind_of(&argument.value, caret, table))
+                .flatten()
+        })
         .collect();
     let chosen = forms
         .iter()
