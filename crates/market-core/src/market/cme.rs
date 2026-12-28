@@ -930,6 +930,14 @@ mod tests {
     }
 
     #[test]
+    fn a_futures_base_is_never_its_roots_share_ticker() {
+        // `ZM` alone is Zoom: its logo, its name on alerts.
+        for id in ["ZM1!", "ZMZ2026", "ES1!"] {
+            assert_eq!(DataSource::Ibkr.base_asset(id), id);
+        }
+    }
+
+    #[test]
     fn an_index_future_rolls_three_sessions_before_it_expires() {
         let (es, _) = parse("ES1!").unwrap();
         let chain = [

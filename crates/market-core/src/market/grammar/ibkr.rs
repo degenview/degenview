@@ -4,7 +4,6 @@
 //! A CME Group future is `ES1!` or `ESZ2026` ([`cme`](crate::market::cme)).
 
 use super::SymbolGrammar;
-use crate::market::cme;
 
 pub struct Grammar;
 
@@ -21,11 +20,9 @@ impl SymbolGrammar for Grammar {
         self.id(symbol)
     }
 
+    /// A future's is its whole id (`ZM1!`), as `ZM=F` is on Yahoo: its root alone is a share's
+    /// ticker, and would take that company's logo and name its alerts.
     fn base_asset(&self, symbol: &str) -> String {
-        // A future's is its root: `ES` of `ES1!` and `ESZ2026`.
-        cme::parse(symbol).map_or_else(
-            || super::stock_ticker_of(symbol),
-            |(product, _)| product.root.to_owned(),
-        )
+        super::stock_ticker_of(symbol)
     }
 }

@@ -1682,14 +1682,21 @@ fn send_ticks(
     delayed: bool,
     now: i64,
 ) -> std::io::Result<()> {
-    let seen = traded_until(now);
+    // A future trades beside and outside the shares' hours, on its own.
+    let future = stock.sec_type == "FUT";
+    let seen = if future { now } else { traded_until(now) };
     let (last, close, size) = if delayed { (68, 75, 71) } else { (4, 9, 5) };
     // The close of the session before the one `seen` is in.
     let mut day = local_days(seen - 1) - 1;
     while !is_session_day(day) {
         day -= 1;
     }
-    let previous = price_at(stock.base, close_of(day) as f64);
+    let close_at = if future {
+        hours_of(stock, day).1
+    } else {
+        close_of(day)
+    };
+    let previous = price_at(stock.base, close_at as f64);
     send(
         writer,
         TICK_PRICE,
