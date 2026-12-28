@@ -9,6 +9,7 @@ use degenview_brokers::model::orders::{
     CancelOutcome, EditOutcome, EditPreview, EditWorld, FillFilter, HistoryFilter, OrderChange,
     OrderFingerprint,
 };
+use degenview_brokers::model::position::MarginSummary;
 use degenview_brokers::model::reducer::{OrderView, OverlayKind};
 use degenview_brokers::model::valuation;
 use degenview_brokers::{
@@ -503,9 +504,29 @@ pub(crate) fn position_rows(snapshot: &BrokerSnapshot) -> Vec<PositionRow> {
         .collect()
 }
 
+/// The account's margin, the asset holding the most first: a venue lists them in no stated order.
+fn margins(snapshot: &BrokerSnapshot) -> Vec<&MarginSummary> {
+    let mut margins: Vec<&MarginSummary> = snapshot.margin.iter().collect();
+    margins.sort_by_key(|margin| std::cmp::Reverse(margin.equity.unwrap_or_default()));
+    margins
+}
+
+/// Whether what was last read about positions can no longer be taken for current.
+fn positions_stale(snapshot: &BrokerSnapshot) -> bool {
+    snapshot.status != Status::Live
+        || positions_age_ms(snapshot).is_some_and(|age| age > POSITIONS_STALE_MS)
+}
+
+fn positions_age_ms(snapshot: &BrokerSnapshot) -> Option<i64> {
+    snapshot
+        .positions_ms
+        .map(|read| degenview_brokers::Clock::now_ms(&degenview_brokers::SystemClock) - read)
+}
+
 /// The strip of a venue with positions: the venue's own margin figures.
-fn margin_stats(snapshot: &BrokerSnapshot) -> AccountStats {
-    let margin = snapshot.margin.first();
+pub(crate) fn margin_stats(snapshot: &BrokerSnapshot) -> AccountStats {
+    let margins = margins(snapshot);
+    let margin = margins.first().copied();
     let figure = |value: Option<Decimal>| {
         margin.zip(value).map_or_else(
             || "—".to_owned(),
@@ -553,6 +574,24 @@ fn margin_stats(snapshot: &BrokerSnapshot) -> AccountStats {
             tr!("Open positions").to_owned(),
         ),
     ];
+    // Money of another kind is stated apart: adding the two would invent a rate between them.
+    for other in margins.iter().skip(1) {
+        let stated = |value: Option<Decimal>| {
+            value.map_or_else(|| "—".to_owned(), |v| money::money(v, &other.asset))
+        };
+        if other.equity.is_some_and(|equity| !equity.is_zero()) {
+            cells.push(cell(
+                tr!("{asset} equity", asset = other.asset),
+                stated(other.equity),
+                StatTone::Neutral,
+                tr!(
+                    "Available {available}, used {used}",
+                    available = stated(other.available_margin),
+                    used = stated(other.used_margin)
+                ),
+            ));
+        }
+    }
     if let Some(fees) = &snapshot.fees
         && let (Some(maker), Some(taker)) = (fees.maker_rate, fees.taker_rate)
     {
@@ -793,7 +832,7 @@ impl TradingBackend for BrokerBackend {
             .and_then(|session| session.accounts.first())?;
         Some(AccountStrip {
             label: account_label(&account.label, account.id.as_str()),
-            equity: snapshot.margin.first().and_then(|margin| {
+            equity: margins(&snapshot).first().and_then(|margin| {
                 margin
                     .equity
                     .map(|equity| Amount::new(equity, margin.asset.clone()))
@@ -804,6 +843,10 @@ impl TradingBackend for BrokerBackend {
     fn stats(&self) -> Option<AccountStats> {
         let snapshot = self.snapshot()?;
         if self.holds_positions() {
+            // The margin in the strip comes with the positions: both stay fresh while it shows.
+            if let Some(runtime) = self.host.runtime(self.id()) {
+                runtime.want_positions();
+            }
             return Some(margin_stats(&snapshot));
         }
         let currency = valuation::valuation_currency(&snapshot.balances);
@@ -1161,12 +1204,8 @@ impl TradingBackend for BrokerBackend {
                     ));
                 }
                 if self.holds_positions()
-                    && let Some(age) = snapshot
-                        .positions_ms
-                        .map(|read| {
-                            degenview_brokers::Clock::now_ms(&degenview_brokers::SystemClock) - read
-                        })
-                        .filter(|age| *age > POSITIONS_STALE_MS)
+                    && let Some(age) =
+                        positions_age_ms(&snapshot).filter(|age| *age > POSITIONS_STALE_MS)
                 {
                     notes.push(note(
                         tr_n!(
@@ -1318,6 +1357,7 @@ impl TradingBackend for BrokerBackend {
                 })
             })
             .collect();
+        let stale = positions_stale(&snapshot);
         let positions: Vec<ChartPosition> = snapshot
             .positions
             .iter()
@@ -1334,6 +1374,7 @@ impl TradingBackend for BrokerBackend {
                 pnl: position
                     .unrealized_pnl
                     .map(|pnl| pnl_figure(pnl, &position.settle_asset)),
+                stale,
             })
             .collect();
         if self.holds_positions()

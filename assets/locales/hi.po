@@ -27834,3 +27834,12 @@ msgstr "शॉर्ट"
 #: src/ui/settings/brokers.rs
 msgid "Add an API key to view your account"
 msgstr "अपना खाता देखने के लिए API कुंजी जोड़ें"
+
+msgid "{size} @ {price} · out of date"
+msgstr "{size} @ {price} · पुराना"
+
+msgid "{asset} equity"
+msgstr "{asset} इक्विटी"
+
+msgid "Available {available}, used {used}"
+msgstr "उपलब्ध {available}, इस्तेमाल {used}"

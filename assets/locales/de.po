@@ -27798,3 +27798,12 @@ msgstr "SHORT"
 #: src/ui/settings/brokers.rs
 msgid "Add an API key to view your account"
 msgstr "API-Schlüssel hinzufügen, um dein Konto zu sehen"
+
+msgid "{size} @ {price} · out of date"
+msgstr "{size} @ {price} · veraltet"
+
+msgid "{asset} equity"
+msgstr "Eigenkapital in {asset}"
+
+msgid "Available {available}, used {used}"
+msgstr "Verfügbar {available}, genutzt {used}"

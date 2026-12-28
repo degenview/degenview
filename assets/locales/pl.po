@@ -30315,3 +30315,12 @@ msgstr "KRÓTKA"
 #: src/ui/settings/brokers.rs
 msgid "Add an API key to view your account"
 msgstr "Dodaj klucz API, aby zobaczyć swoje konto"
+
+msgid "{size} @ {price} · out of date"
+msgstr "{size} @ {price} · nieaktualne"
+
+msgid "{asset} equity"
+msgstr "Aktywa w {asset}"
+
+msgid "Available {available}, used {used}"
+msgstr "Dostępne {available}, wykorzystane {used}"

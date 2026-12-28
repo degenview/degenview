@@ -90,6 +90,16 @@ fn futures_account_gallery() {
         .collect();
     assert_eq!(positions.len(), 2, "the entry and the liquidation price");
 
+    // A second kind of money is stated beside the first, the larger one leading.
+    let mut two = (*host.snapshot(perp::ID).expect("snapshot")).clone();
+    let mut usdc = two.margin[0].clone();
+    usdc.asset = "USDC".to_owned();
+    usdc.equity = Some(degenview_brokers::Decimal::from(5_000));
+    two.margin.push(usdc);
+    let stats = crate::trading::broker::backend::margin_stats(&two);
+    assert!(stats.hero.value.contains("USDC"), "{}", stats.hero.value);
+    assert!(stats.cells.iter().any(|cell| cell.title == "USDT equity"));
+
     for (suffix, preference) in [
         ("dark", egui::ThemePreference::Dark),
         ("light", egui::ThemePreference::Light),

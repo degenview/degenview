@@ -29429,3 +29429,12 @@ msgstr "ШОРТ"
 #: src/ui/settings/brokers.rs
 msgid "Add an API key to view your account"
 msgstr "Добавьте API-ключ, чтобы видеть свой счёт"
+
+msgid "{size} @ {price} · out of date"
+msgstr "{size} @ {price} · устарело"
+
+msgid "{asset} equity"
+msgstr "Средства в {asset}"
+
+msgid "Available {available}, used {used}"
+msgstr "Доступно {available}, использовано {used}"

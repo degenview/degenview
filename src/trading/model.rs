@@ -447,6 +447,8 @@ pub struct ChartPosition {
     pub entry_text: String,
     pub liquidation: Option<(Decimal, String)>,
     pub pnl: Option<(String, StatTone)>,
+    /// The connection is down or the last read is old: the figures may no longer hold.
+    pub stale: bool,
 }
 
 /// A working order as a chart's line shows it.

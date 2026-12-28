@@ -182,6 +182,8 @@ pub struct BrokerPanelState {
     /// Whether the History tab was drawn last frame, so opening it reads it again.
     history_shown: bool,
     fills_more: Paged<FillRow>,
+    /// The venue and account the paged lists were read from.
+    listed_for: Option<(String, String)>,
     /// The kind of venue `tab` was chosen at: another kind opens on its own first tab.
     tab_venue_holds_positions: bool,
     edit: Option<OpenEdit>,
@@ -197,6 +199,7 @@ impl Default for BrokerPanelState {
     fn default() -> Self {
         Self {
             tab: BrokerTab::Orders,
+            listed_for: None,
             tab_venue_holds_positions: false,
             selected: BTreeSet::new(),
             history: Paged::default(),
@@ -269,6 +272,22 @@ fn tabs_of(holds_positions: bool) -> &'static [BrokerTab] {
 }
 
 impl BrokerPanelState {
+    /// Drops what was read from another venue or account: a demo's history is not the real one's.
+    fn list_for(&mut self, venue: String, account: String) {
+        let now = Some((venue, account));
+        if self.listed_for == now {
+            return;
+        }
+        if self.listed_for.is_some() {
+            self.selected.clear();
+            self.history = Paged::default();
+            self.history_mark = None;
+            self.history_shown = false;
+            self.fills_more = Paged::default();
+        }
+        self.listed_for = now;
+    }
+
     /// Whether any question is open (the workspace keeps drawing them while the panel is closed).
     pub fn has_dialog(&self) -> bool {
         self.edit.is_some() || self.cancel_ask.is_some()
@@ -414,6 +433,10 @@ pub fn ui(
     if state.tab_venue_holds_positions != holds_positions {
         state.tab_venue_holds_positions = holds_positions;
         state.tab = tabs_of(holds_positions)[0];
+    }
+
+    if let Some(account) = backend.account() {
+        state.list_for(backend.info().name, account.label);
     }
 
     header(ui, state, bar, backend, &rows, &mut actions);
@@ -1203,6 +1226,19 @@ fn draw_form(ctx: &egui::Context, session: &mut EditSession, form: &EditForm) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lists_read_from_one_venue_are_not_carried_to_another() {
+        let mut state = BrokerPanelState::default();
+        let account = || "Futures account".to_owned();
+        state.list_for("BingX Futures Demo".to_owned(), account());
+        state.history.loaded = true;
+        state.fills_more.loaded = true;
+        state.list_for("BingX Futures Demo".to_owned(), account());
+        assert!(state.history.loaded && state.fills_more.loaded);
+        state.list_for("BingX Futures".to_owned(), account());
+        assert!(!state.history.loaded && !state.fills_more.loaded);
+    }
 
     #[test]
     fn ids_are_short() {

@@ -66,7 +66,10 @@ pub(crate) fn position_lines(position: ChartPosition) -> impl Iterator<Item = Po
     } else {
         (tr!("LIVE SHORT"), theme::down())
     };
-    let pnl = position.pnl.map(|(text, tone)| {
+    // An old position stays where it was, in gray and without a profit that no longer moves.
+    let stale = position.stale;
+    let tint = if stale { theme::text_secondary() } else { tint };
+    let pnl = position.pnl.filter(|_| !stale).map(|(text, tone)| {
         let color = match tone {
             StatTone::Profit => theme::up(),
             StatTone::Loss => theme::down(),
@@ -82,11 +85,19 @@ pub(crate) fn position_lines(position: ChartPosition) -> impl Iterator<Item = Po
         .map(|price| PositionLine {
             price,
             tag: tag.to_owned(),
-            text: tr!(
-                "{size} @ {price}",
-                size = position.size_text,
-                price = position.entry_text
-            ),
+            text: if stale {
+                tr!(
+                    "{size} @ {price} · out of date",
+                    size = position.size_text,
+                    price = position.entry_text
+                )
+            } else {
+                tr!(
+                    "{size} @ {price}",
+                    size = position.size_text,
+                    price = position.entry_text
+                )
+            },
             pnl,
             tint,
         });
@@ -96,7 +107,7 @@ pub(crate) fn position_lines(position: ChartPosition) -> impl Iterator<Item = Po
             tag: tr!("LIQUIDATION").to_owned(),
             text,
             pnl: None,
-            tint: kit::ORANGE,
+            tint: if stale { tint } else { kit::ORANGE },
         })
     });
     entry.into_iter().chain(liquidation)
@@ -444,6 +455,23 @@ mod tests {
             can_edit: true,
             can_cancel: true,
         }
+    }
+
+    #[test]
+    fn an_old_position_says_so_and_shows_no_profit() {
+        let position = ChartPosition {
+            id: "BTC-USDT:Long".to_owned(),
+            long: true,
+            size_text: "0.01".to_owned(),
+            entry: "90000".parse().unwrap(),
+            entry_text: "90,000".to_owned(),
+            liquidation: None,
+            pnl: Some(("+5 USDT".to_owned(), StatTone::Profit)),
+            stale: true,
+        };
+        let line = position_lines(position).next().unwrap();
+        assert_eq!(line.text, "0.01 @ 90,000 · out of date");
+        assert!(line.pnl.is_none());
     }
 
     #[test]

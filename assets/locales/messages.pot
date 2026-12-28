@@ -2671,6 +2671,10 @@ msgstr ""
 msgid "Available placeholders: {placeholders}"
 msgstr ""
 
+#: src/trading/broker/backend.rs
+msgid "Available {available}, used {used}"
+msgstr ""
+
 #: src/pine_studio/profiler/marks.rs
 msgid "Average"
 msgstr ""
@@ -26572,6 +26576,10 @@ msgstr ""
 msgid "{assets} · {unpriced} unpriced"
 msgstr ""
 
+#: src/trading/broker/backend.rs
+msgid "{asset} equity"
+msgstr ""
+
 #: src/ui/market_flow/flow.rs
 msgid ""
 "{asset}USDT, spot and perpetual, on Binance and Bybit, and {asset}-EUR on "
@@ -28456,6 +28464,10 @@ msgstr ""
 
 #: src/ui/broker/chart_trading.rs
 msgid "{size} @ {price}"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "{size} @ {price} · out of date"
 msgstr ""
 
 #: src/ui/doji/transcript.rs

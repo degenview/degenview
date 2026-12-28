@@ -15,7 +15,8 @@ use eframe::egui;
 use crate::model::broker::chart::Unavailable;
 use crate::model::broker::prefs::BrokerPrefs;
 use crate::model::broker::ticket::{self as rules};
-use crate::model::chart::context::{LiveFacts, LiveOrderRequest};
+use crate::model::broker::venue::TradingVenue;
+use crate::model::chart::context::{LiveFacts, LiveOrderRequest, PaperAccess};
 use crate::model::chart::kind::ChartType;
 use crate::trading::backend::TradingBackend;
 use crate::trading::model::{MarketAccess, OrderClass};
@@ -158,6 +159,16 @@ impl ChartWorkspace {
                     })
                 })
                 .collect();
+        }
+    }
+
+    /// Whether the menu offers paper orders on this chart: never on a live venue's tab, which
+    /// includes one that is only read and so offers no live orders either.
+    pub(in crate::workspace) fn menu_paper_access(&self, chart: &Chart) -> PaperAccess {
+        if matches!(self.trade.venue, TradingVenue::Broker(_)) {
+            PaperAccess::Unsupported
+        } else {
+            Self::paper_access(chart)
         }
     }
 
@@ -537,6 +548,18 @@ mod tests {
         assert!(
             !line.can_cancel && !line.can_edit,
             "nothing more can be asked of it"
+        );
+    }
+
+    #[test]
+    fn a_venue_that_only_reads_offers_neither_live_nor_paper_orders_in_the_menu() {
+        let ((_, _, hub), _turn) = shared();
+        let mut workspace = workspace(hub);
+        workspace.trade.venue = TradingVenue::Broker(degenview_brokers::bingx::perp::ID);
+        assert!(workspace.live_facts(&workspace.charts[0]).is_none());
+        assert_eq!(
+            workspace.menu_paper_access(&workspace.charts[0]),
+            PaperAccess::Unsupported
         );
     }
 

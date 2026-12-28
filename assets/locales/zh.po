@@ -27504,3 +27504,12 @@ msgstr "空"
 #: src/ui/settings/brokers.rs
 msgid "Add an API key to view your account"
 msgstr "添加 API 密钥以查看你的账户"
+
+msgid "{size} @ {price} · out of date"
+msgstr "{size} @ {price} · 已过时"
+
+msgid "{asset} equity"
+msgstr "{asset} 权益"
+
+msgid "Available {available}, used {used}"
+msgstr "可用 {available}，已用 {used}"
