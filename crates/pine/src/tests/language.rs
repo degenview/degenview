@@ -5282,6 +5282,94 @@ fn the_stepline_diamond_style_is_a_style_of_its_own() {
 }
 
 #[test]
+fn plot_linestyle_takes_the_three_constants_and_is_not_warned_as_ignored() {
+    use crate::outputs::PlotLineStyle::{Dashed, Dotted, Solid};
+    for (argument, expected) in [
+        ("", Solid),
+        (", linestyle = plot.linestyle_solid", Solid),
+        (", linestyle = plot.linestyle_dashed", Dashed),
+        (", linestyle = plot.linestyle_dotted", Dotted),
+    ] {
+        let source = format!("plot(close{argument})");
+        let session = run(&source, 3);
+        assert_eq!(session.output().plots[0].line_style, expected, "{source}");
+        assert!(
+            !diagnostic_codes(&source)
+                .iter()
+                .any(|code| code == "PINE7001")
+        );
+    }
+}
+
+/// TradingView refuses these at compile time.
+#[test]
+fn plot_linestyle_refuses_anything_else() {
+    for value in [
+        "line.style_dashed",
+        "hline.style_dashed",
+        "\"dashed\"",
+        "na",
+    ] {
+        let source = format!("plot(close, linestyle = {value})");
+        assert_eq!(runtime_error_code(&source), "PINE4047", "{source}");
+    }
+}
+
+/// `linestyle` is `plot()`'s last parameter: every argument before it keeps its place.
+// TradingView's compiler on each of these, measured 2026-12-28.
+#[test]
+fn plot_linestyle_is_fixed_for_the_run() {
+    let dashed = "plot.linestyle_dashed";
+    let solid = "plot.linestyle_solid";
+    for accepted in [
+        format!("b = input.bool(true)\nplot(close, linestyle = b ? {dashed} : {solid})"),
+        format!("x = {dashed}\nplot(close, linestyle = x)"),
+        format!("var x = {dashed}\nplot(close, linestyle = x)"),
+        format!("f() => {dashed}\nplot(close, linestyle = f())"),
+        format!(
+            "x = switch input.int(1)\n    1 => {dashed}\n    => {solid}\nplot(close, linestyle = x)"
+        ),
+    ] {
+        let codes = diagnostic_codes(&accepted);
+        assert!(
+            !codes.contains(&"PINE3067".to_owned()),
+            "{accepted}: {codes:?}"
+        );
+    }
+    for refused in [
+        format!("plot(close, linestyle = close > open ? {dashed} : {solid})"),
+        format!("plot(close, linestyle = syminfo.mintick > 0 ? {dashed} : {solid})"),
+        format!("x = {solid}\nif close > open\n    x := {dashed}\nplot(close, linestyle = x)"),
+    ] {
+        let codes = diagnostic_codes(&refused);
+        assert!(
+            codes.contains(&"PINE3067".to_owned()),
+            "{refused}: {codes:?}"
+        );
+    }
+}
+
+#[test]
+fn plot_takes_every_argument_by_position() {
+    let session = run(
+        "plot(close, \"t\", color.red, 2, plot.style_line, false, 5.0, 2, false, false, 2, \
+         display.pane, format.price, 2, true, plot.linestyle_dotted)",
+        3,
+    );
+    let plot = &session.output().plots[0];
+    assert_eq!((plot.line_width, plot.hist_base), (2, 5.0));
+    assert_eq!(
+        plot.ahead.values.len(),
+        2,
+        "offset = 2 reaches past the last bar"
+    );
+    assert_eq!((plot.editable, plot.show_last), (false, Some(2)));
+    assert_eq!(plot.display, crate::outputs::DISPLAY_PANE);
+    assert!(plot.force_overlay);
+    assert_eq!(plot.line_style, crate::outputs::PlotLineStyle::Dotted);
+}
+
+#[test]
 fn pivot_point_levels_come_back_as_an_array_in_the_documented_order() {
     // Bars 0 and 1 are the period (O 100, H 103, L 98, C 102); bar 2 is the anchor.
     let session = run(
