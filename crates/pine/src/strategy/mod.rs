@@ -231,8 +231,8 @@ pub struct StrategyReport {
     pub equity: Vec<f64>,
     /// Unrealized P&L of the open position at the last bar, net of entry commissions.
     pub open_profit: f64,
-    /// The monthly Sharpe ratio, as TradingView measures it (see `performance`); `None` for a run
-    /// too short to say.
+    /// The Sharpe ratio, as TradingView measures it (see `performance`); `None` for a run too
+    /// short to say.
     pub sharpe_ratio: Option<f64>,
     /// What holding the market would have returned on the initial capital (0.1 = 10%), bought at
     /// the first trade's entry price and held to the last bar, with no costs. `None` without a trade.

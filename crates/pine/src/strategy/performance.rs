@@ -2,7 +2,7 @@
 //! follow TradingView's Strategy Tester, measured on its chart.
 
 use super::{OpenTrade, StrategySettings, Trade};
-use degenview_market_core::calendar::civil_from_days;
+use degenview_market_core::calendar::{civil_from_days, days_from_civil};
 use degenview_market_core::market::bucket::Grid;
 
 /// `(time, price)` of the first entry the strategy made.
@@ -15,49 +15,72 @@ pub(super) fn first_entry<'a>(
     closed.chain(open).min_by_key(|&(time, _)| time)
 }
 
-/// The month `time` trades in, counted so that the next month is one more.
-fn month(grid: Grid, time: i64) -> i64 {
-    let (year, month, _) = civil_from_days(grid.trading_day(time));
+/// The month the day `days` falls in, counted so that the next month is one more.
+fn month(days: i64) -> i64 {
+    let (year, month, _) = civil_from_days(days);
     year * 12 + month
 }
 
-/// The mean monthly return above the risk-free rate over the standard deviation of the monthly
-/// returns (the whole population's), not annualised.
+/// Whether the day `last` is less than three months after the day `first`.
+fn within_three_months(first: i64, last: i64) -> bool {
+    let (year, month, day) = civil_from_days(first);
+    let (year, month) = if month > 9 {
+        (year + 1, month - 9)
+    } else {
+        (year, month + 3)
+    };
+    last < days_from_civil(year, month, day)
+}
+
+/// The mean return above the risk-free rate over the standard deviation of the returns (the whole
+/// population's), not annualised. The returns are monthly, or daily (every calendar day) while the
+/// last bar is less than three months after the first entry.
 ///
-/// A month's equity counts closed trades only; a position still open adds its profit to the last
-/// month. The months run from the first entry's to the last trade's (to the last bar's while a
-/// position is open). The first is the one the others are measured from, unless a trade closed in
-/// it, when its own return counts, from the initial capital.
+/// A period's equity counts closed trades only; a position still open adds its profit, before its
+/// entry commission, to the period of the last bar. The periods run from the first entry's to the
+/// last exit's (to the last bar's while a position is open). The first is the one the others are
+/// measured from, unless a trade closed in it, when its own return counts, from the initial
+/// capital. A strategy with a single trade has no ratio.
 pub(super) fn sharpe_ratio<'a>(
     settings: &StrategySettings,
     closed: impl IntoIterator<Item = &'a Trade>,
-    first_entry: Option<i64>,
-    open: Option<(i64, f64)>,
+    open: &[OpenTrade],
+    open_profit: f64,
+    last_bar: i64,
     grid: Grid,
 ) -> Option<f64> {
-    let first = month(grid, first_entry?);
-    let exits: Vec<(i64, f64)> = closed
-        .into_iter()
-        .map(|trade| (month(grid, trade.exit_time), trade.profit))
-        .collect();
-    let last = match open {
-        Some((time, _)) => month(grid, time),
-        None => exits.iter().map(|&(month, _)| month).max()?,
+    let closed: Vec<&Trade> = closed.into_iter().collect();
+    if closed.len() + open.len() < 2 {
+        return None;
+    }
+    let (first_time, _) = first_entry(closed.iter().copied(), open)?;
+    let first_day = grid.trading_day(first_time);
+    let daily = within_three_months(first_day, grid.trading_day(last_bar));
+    let period = |time| {
+        let day = grid.trading_day(time);
+        if daily { day } else { month(day) }
     };
-    // Trades close in the order of their bars, so one pass over them follows the months.
-    let mut exits_left = exits.iter().peekable();
+    let first = period(first_time);
+    let last = if open.is_empty() {
+        closed.iter().map(|trade| period(trade.exit_time)).max()?
+    } else {
+        period(last_bar)
+    };
+    // Trades close in the order of their bars, so one pass over them follows the periods.
+    let mut exits = closed.iter().peekable();
     let mut equity = settings.initial_capital;
     let mut previous = settings.initial_capital;
     let mut returns = Vec::new();
     for current in first..=last {
         let mut closed_here = false;
-        while let Some(&(_, profit)) = exits_left.next_if(|(month, _)| *month <= current) {
-            equity += profit;
+        while let Some(trade) = exits.next_if(|trade| period(trade.exit_time) <= current) {
+            equity += trade.profit;
             closed_here = true;
         }
-        let marked = match open {
-            Some((_, profit)) if current == last => equity + profit,
-            _ => equity,
+        let marked = if current == last && !open.is_empty() {
+            equity + open_profit
+        } else {
+            equity
         };
         if current > first || closed_here {
             if previous <= 0.0 {
@@ -73,13 +96,13 @@ pub(super) fn sharpe_ratio<'a>(
     let count = returns.len() as f64;
     let mean = returns.iter().sum::<f64>() / count;
     let deviation = (returns.iter().map(|r| (r - mean).powi(2)).sum::<f64>() / count).sqrt();
-    (deviation > 0.0).then(|| (mean - settings.risk_free_rate / 100.0 / 12.0) / deviation)
+    let periods_a_year = if daily { 365.0 } else { 12.0 };
+    (deviation > 0.0).then(|| (mean - settings.risk_free_rate / 100.0 / periods_a_year) / deviation)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use degenview_market_core::calendar::days_from_civil;
 
     fn at(year: i64, month: i64, day: i64) -> i64 {
         days_from_civil(year, month, day) * 86_400_000
@@ -91,6 +114,13 @@ mod tests {
             exit_time: exit,
             profit,
             ..Trade::default()
+        }
+    }
+
+    fn open_since(entry_time: i64) -> OpenTrade {
+        OpenTrade {
+            entry_time,
+            ..OpenTrade::default()
         }
     }
 
@@ -113,8 +143,9 @@ mod tests {
         let sharpe = sharpe_ratio(
             &settings(10_000.0),
             &trades,
-            Some(at(2025, 3, 16)),
-            Some((at(2026, 12, 27), -4_025.151_152_8)),
+            &[open_since(at(2026, 9, 11))],
+            -4_025.151_152_8,
+            at(2026, 12, 27),
             Grid::Utc,
         );
         assert!((sharpe.unwrap() + 0.092_600_276).abs() < 1e-6, "{sharpe:?}");
@@ -132,18 +163,51 @@ mod tests {
             risk_free_rate: 0.0,
             ..settings(10_000.0)
         };
-        let sharpe = sharpe_ratio(&settings, &trades, Some(at(2025, 3, 6)), None, Grid::Utc);
+        let sharpe = sharpe_ratio(&settings, &trades, &[], 0.0, at(2026, 12, 27), Grid::Utc);
         assert!((sharpe.unwrap() - 0.119_689_7).abs() < 1e-5, "{sharpe:?}");
     }
 
+    /// TradingView on AAPL: two trades less than three months back give daily returns, the
+    /// weekends among them.
     #[test]
-    fn a_run_within_one_month_has_no_sharpe_ratio() {
-        let trades = [closed(at(2025, 3, 6), at(2025, 3, 26), 10.0)];
+    fn a_short_run_is_measured_by_the_day() {
+        let trades = [
+            closed(at(2026, 10, 7), at(2026, 10, 20), 40.6),
+            closed(at(2026, 11, 4), at(2026, 11, 18), 155.55),
+        ];
         let sharpe = sharpe_ratio(
             &settings(10_000.0),
             &trades,
-            Some(at(2025, 3, 6)),
-            None,
+            &[],
+            0.0,
+            at(2026, 12, 24),
+            Grid::Utc,
+        );
+        assert!((sharpe.unwrap() - 0.169_236_727).abs() < 1e-6, "{sharpe:?}");
+    }
+
+    /// Both of TradingView's sides of the switch, the same trade a day apart.
+    #[test]
+    fn three_months_back_is_measured_by_the_month() {
+        assert!(!within_three_months(
+            days_from_civil(2026, 9, 28),
+            days_from_civil(2026, 12, 28)
+        ));
+        assert!(within_three_months(
+            days_from_civil(2026, 9, 29),
+            days_from_civil(2026, 12, 28)
+        ));
+    }
+
+    #[test]
+    fn a_single_trade_has_no_sharpe_ratio() {
+        let trades = [closed(at(2025, 1, 10), at(2025, 8, 20), 2_000.0)];
+        let sharpe = sharpe_ratio(
+            &settings(10_000.0),
+            &trades,
+            &[],
+            0.0,
+            at(2026, 12, 27),
             Grid::Utc,
         );
         assert_eq!(sharpe, None);

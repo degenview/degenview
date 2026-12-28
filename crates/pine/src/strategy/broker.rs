@@ -662,7 +662,8 @@ impl Broker {
     }
 
     pub fn report(&self) -> StrategyReport {
-        let open_profit = self.open_profit(self.last_close) - self.open_entry_commission();
+        let gross_open_profit = self.open_profit(self.last_close);
+        let open_profit = gross_open_profit - self.open_entry_commission();
         let first_entry =
             super::performance::first_entry(self.closed_trades.iter(), &self.open_trades);
         StrategyReport {
@@ -674,8 +675,9 @@ impl Broker {
             sharpe_ratio: super::performance::sharpe_ratio(
                 &self.settings,
                 self.closed_trades.iter(),
-                first_entry.map(|(time, _)| time),
-                (!self.open_trades.is_empty()).then_some((self.bar_time, open_profit)),
+                &self.open_trades,
+                gross_open_profit,
+                self.bar_time,
                 self.grid,
             ),
             buy_and_hold_return: first_entry
