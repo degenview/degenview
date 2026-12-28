@@ -9321,6 +9321,10 @@ msgstr "¿Crear un token nuevo para {name}?"
 msgid "Make this the default {tool}"
 msgstr "Establecer como predeterminado para {tool}"
 
+#: src/ui/drawing/layer/menu.rs
+msgid "Make this the default"
+msgstr "Establecer como predeterminado"
+
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Make your own"
 msgstr "Crea el tuyo"
@@ -15968,6 +15972,10 @@ msgstr "Nombre de la plantilla"
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Templates"
 msgstr "Plantillas"
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Move"
+msgstr "Mover"
 
 #: src/ui/settings/provider_card.rs src/ui/webhook/settings.rs
 msgid "Test"

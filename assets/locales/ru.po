@@ -9932,6 +9932,10 @@ msgstr "Создать новый токен для «{name}»?"
 msgid "Make this the default {tool}"
 msgstr "Сделать этим {tool} по умолчанию"
 
+#: src/ui/drawing/layer/menu.rs
+msgid "Make this the default"
+msgstr "Сделать по умолчанию"
+
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Make your own"
 msgstr "Создать свою тему"
@@ -16914,6 +16918,10 @@ msgstr "Название шаблона"
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Templates"
 msgstr "Шаблоны"
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Move"
+msgstr "Переместить"
 
 #: src/ui/settings/provider_card.rs src/ui/webhook/settings.rs
 msgid "Test"

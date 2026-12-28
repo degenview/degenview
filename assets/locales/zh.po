@@ -9285,6 +9285,10 @@ msgstr "为 {name} 生成新令牌？"
 msgid "Make this the default {tool}"
 msgstr "将此设为 {tool} 的默认样式"
 
+#: src/ui/drawing/layer/menu.rs
+msgid "Make this the default"
+msgstr "将此设为默认"
+
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Make your own"
 msgstr "创建你自己的主题"
@@ -15915,6 +15919,10 @@ msgstr "模板名称"
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Templates"
 msgstr "模板"
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Move"
+msgstr "移动"
 
 #: src/ui/settings/provider_card.rs src/ui/webhook/settings.rs
 msgid "Test"

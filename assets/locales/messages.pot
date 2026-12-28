@@ -2217,6 +2217,7 @@ msgid_plural "Applied {title} · {count} bars · live"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/templates.rs
 msgid "Applied “{name}”"
 msgstr ""
@@ -12394,6 +12395,10 @@ msgstr ""
 msgid "Make a new token for {name}?"
 msgstr ""
 
+#: src/ui/drawing/layer/menu.rs
+msgid "Make this the default"
+msgstr ""
+
 #: src/ui/drawing/properties/templates.rs
 msgid "Make this the default {tool}"
 msgstr ""
@@ -12959,6 +12964,10 @@ msgstr ""
 
 #: src/ui/settings/graphics.rs
 msgid "Mouse and display"
+msgstr ""
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Move"
 msgstr ""
 
 #: src/service/update/install/app_bundle.rs
@@ -13917,6 +13926,7 @@ msgstr ""
 msgid "No saved scripts yet. Open Pine Studio to write one."
 msgstr ""
 
+#: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/templates.rs
 msgid "No saved templates yet"
 msgstr ""
@@ -17849,6 +17859,7 @@ msgstr ""
 msgid "Reset to default"
 msgstr ""
 
+#: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/templates.rs
 msgid "Reset to the default style"
 msgstr ""
@@ -21021,6 +21032,7 @@ msgid "Template name"
 msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
+#: src/ui/drawing/layer/menu.rs
 msgid "Templates"
 msgstr ""
 

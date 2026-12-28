@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "A floating Template widget appears while a drawing tool is armed or a drawing is selected: drag it by its grip, apply a saved style to the selection, make one the tool's default, or reset it. Its place is remembered.",
+      "de": "Ein schwebendes Template-Widget erscheint, wenn ein Zeichenwerkzeug aktiviert oder ein Zeichen ausgewählt ist: per Griff verschiebbar, einen gespeicherten Stil auf die Auswahl anwenden, einen als Standard für das Werkzeug festlegen oder zurücksetzen. Der Platz wird gemerkt.",
+      "es": "Aparece un widget flotante de plantillas mientras una herramienta de dibujo está armada o un dibujo seleccionado: arrástralo por su asa, aplica un estilo guardado a la selección, hazlo el predeterminado de la herramienta o restablécelo. Su lugar se recuerda.",
+      "ru": "Плавающий виджет шаблонов появляется, когда инструмент рисования активен или рисунок выбран: перетаскивайте его за ручку, применяйте сохранённый стиль к выделению, делайте шаблон по умолчанию для инструмента или сбрасывайте. Его место запоминается.",
+      "zh": "当绘图工具激活或选中绘图时，会出现浮动的模板小部件：可通过手柄拖动，将保存的样式应用于选区，设为工具的默认样式或重置。其位置会被记住。"
+    }
+  }
+]
