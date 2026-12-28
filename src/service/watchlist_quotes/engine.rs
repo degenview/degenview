@@ -973,6 +973,7 @@ impl Engine {
                 if quote.trade_time_unknown {
                     row.timestamp_ms = self.traded_by(key, &quote);
                 }
+                row.kept = outcome.provisional;
                 updates.insert(key.clone(), row);
                 if source.polls_beside_its_stream() {
                     self.polls.insert(key.clone(), (quote.clone(), now));
@@ -1676,15 +1677,17 @@ mod tests {
 
     #[test]
     fn a_price_the_venue_only_kept_is_asked_for_again_at_the_next_round() {
-        let (engine, _book, provider) = setup();
+        let (engine, book, provider) = setup();
         let total = id(DataSource::CryptoCap, "TOTAL");
         provider.price("TOTAL", 1.68e12);
         *lock(&provider.provisional) = true;
-        lock(&engine).update(1, vec![total], true, T0);
+        lock(&engine).update(1, vec![total.clone()], true, T0);
         round(&engine, &provider, T0);
+        assert!(book.get(&total).unwrap().kept);
         // Seconds later, well inside the venue's interval; then the interval holds again.
         round(&engine, &provider, T0 + 5_000);
         assert_eq!(provider.calls().len(), 2);
+        assert!(!book.get(&total).unwrap().kept);
         round(&engine, &provider, T0 + 10_000);
         assert_eq!(provider.calls().len(), 2);
     }

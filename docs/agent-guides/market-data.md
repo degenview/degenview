@@ -371,12 +371,14 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   together. The five-minute window the measuring reads is the one the open candles read anyway. A chart's windows are kept per window, so a second
   chart of another index or length shares most of them.
 - **A site out of reach is not asked for every window** (`rest::Gate`): after three requests in a
-  row go unanswered, each tried twice, none is made for ten seconds and what is kept serves. An
+  row get no answer, a 403 or a server's error, each tried twice, none is made for ten seconds, and
+  after a single 429 none for a minute; what is kept serves. An
   `OTHERS` round is up to a hundred windows; offline, trying each in turn left a watchlist blank for
   three minutes (2026-12-28).
 - **The first round after a start shows what is kept** (`CryptoCap::kept_only`): no request, where
   that prices every market asked for. It is marked `Outcome::provisional`, so the watchlist asks
-  again at its next round, not after the venue's 60 s. A round that asks takes about 10 s with
+  again at its next round, not after the venue's 60 s. Its rows are `WatchlistQuote::kept`, which
+  price alerts and MCP do not take for current: the coins behind them may be days old. A round that asks takes about 10 s with
   `OTHERS` in it.
 - **A kept reading is as old as its own time.** Offline, or refused, the venue answers every round from
   what it kept (windows, composition), so a round never fails and arrival says nothing of the price's age.

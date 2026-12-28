@@ -32,24 +32,26 @@ pub(super) fn coin_url(id: u64, interval: Interval, window: &Window) -> String {
     )
 }
 
-/// How many tries in a row go unanswered before the site is taken to be out of reach: three
-/// requests, each asked twice. One window that cannot be had does not shut the others.
-const UNANSWERED: u32 = 6;
+/// How many tries in a row fail before the site is taken to be out of reach: three requests,
+/// each asked twice. One window that cannot be had does not shut the others.
+const FAILURES: u32 = 6;
 
-/// How long no request is made to a site out of reach.
+/// How long no request is made to a site out of reach, and to one that said too many.
 const OUT_OF_REACH_MS: i64 = 10_000;
+const RATE_LIMITED_MS: i64 = 60_000;
 
-/// The way to the website, shut for a while once it stops answering. An index is made of up to a
+/// The way to the website, shut for a while once it stops serving: no answer, a refusal or a
+/// server's error several times in a row, or once a rate limit. An index is made of up to a
 /// hundred windows, asked for a second apart, each with what is kept to fall back on: offline,
 /// trying them all one by one kept a watchlist blank for minutes.
 pub(super) struct Gate {
     http: Arc<dyn Http>,
     clock: Arc<dyn Clock>,
-    unanswered: Mutex<Unanswered>,
+    failures: Mutex<Failures>,
 }
 
 #[derive(Default)]
-struct Unanswered {
+struct Failures {
     in_a_row: u32,
     /// Until when no request is made, and why.
     shut: Option<(i64, Error)>,
@@ -60,16 +62,12 @@ impl Gate {
         Self {
             http,
             clock,
-            unanswered: Mutex::default(),
+            failures: Mutex::default(),
         }
     }
 
     fn through<T>(&self, ask: impl FnOnce() -> Result<T, Error>) -> Result<T, Error> {
-        let lock = || {
-            self.unanswered
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-        };
+        let lock = || self.failures.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some((until, error)) = &lock().shut
             && self.clock.now_ms() < *until
         {
@@ -77,16 +75,20 @@ impl Gate {
         }
         // Not held while asking: other requests are not to wait for this one.
         let answer = ask();
-        let mut unanswered = lock();
-        match &answer {
-            Err(error @ Error::Network(_)) => {
-                unanswered.in_a_row += 1;
-                if unanswered.in_a_row >= UNANSWERED {
-                    let until = self.clock.now_ms() + OUT_OF_REACH_MS;
-                    unanswered.shut = Some((until, error.clone()));
-                }
+        let mut failures = lock();
+        let shut_for = match &answer {
+            Err(Error::Status(429)) => Some(RATE_LIMITED_MS),
+            Err(Error::Network(_) | Error::Status(403 | 500..=599)) => {
+                failures.in_a_row += 1;
+                (failures.in_a_row >= FAILURES).then_some(OUT_OF_REACH_MS)
             }
-            _ => *unanswered = Unanswered::default(),
+            _ => {
+                *failures = Failures::default();
+                None
+            }
+        };
+        if let (Some(shut_for), Err(error)) = (shut_for, &answer) {
+            failures.shut = Some((self.clock.now_ms() + shut_for, error.clone()));
         }
         answer
     }
@@ -189,4 +191,53 @@ const LISTING_URL: &str = "https://api.coinmarketcap.com/data-api/v3/cryptocurre
 /// The coins of the listing with their caps.
 pub(super) fn fetch_listing(http: &dyn Http) -> Result<parse::Listing, ProviderError> {
     ask(http, LISTING_URL, parse::listing)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ports::fakes::Rig;
+    use std::time::Duration;
+
+    fn ask(gate: &Gate) -> Result<String, Error> {
+        gate.get(&Request::get("https://site/a"))
+    }
+
+    #[test]
+    fn a_gate_shuts_after_failures_in_a_row_and_opens_again() {
+        let rig = Rig::new();
+        let gate = Gate::new(rig.http.clone(), rig.clock.clone());
+        // One short of shutting, then an answer: the count starts over.
+        for _ in 1..FAILURES {
+            rig.http.on_raw("/a", 503, "", &[]);
+        }
+        rig.http.on("/a", "up");
+        for _ in 0..FAILURES {
+            let _ = ask(&gate);
+        }
+        assert_eq!(rig.http.urls().len(), FAILURES as usize);
+        // Unanswered until it shuts: the next is not sent.
+        for _ in 0..=FAILURES {
+            assert!(ask(&gate).is_err());
+        }
+        assert_eq!(rig.http.urls().len(), 2 * FAILURES as usize);
+        // A while later it is asked again, and answers.
+        rig.clock
+            .advance(Duration::from_millis(OUT_OF_REACH_MS as u64));
+        rig.http.on("/a", "back");
+        assert_eq!(ask(&gate).as_deref(), Ok("back"));
+    }
+
+    #[test]
+    fn a_rate_limit_shuts_the_gate_at_once() {
+        let rig = Rig::new();
+        let gate = Gate::new(rig.http.clone(), rig.clock.clone());
+        rig.http.on_raw("/a", 429, "", &[]).on("/a", "up");
+        assert_eq!(ask(&gate), Err(Error::Status(429)));
+        assert_eq!(ask(&gate), Err(Error::Status(429)));
+        assert_eq!(rig.http.urls().len(), 1);
+        rig.clock
+            .advance(Duration::from_millis(RATE_LIMITED_MS as u64));
+        assert_eq!(ask(&gate).as_deref(), Ok("up"));
+    }
 }

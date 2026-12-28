@@ -274,6 +274,51 @@ fn the_first_round_after_a_start_is_priced_from_what_is_kept_without_asking() {
     assert!(rig.http.urls().len() > asked);
 }
 
+#[test]
+fn a_round_that_keeps_only_part_of_what_is_asked_goes_to_the_website() {
+    let rig = Rig::new();
+    let from = NOW - 2 * DAY_MS;
+    serve(&rig, Interval::Minutes5, from, NOW);
+    let round = |ids: &[&str]| {
+        let requests: Vec<_> = ids
+            .iter()
+            .map(|id| QuoteRequest::plain(DataSource::CryptoCap, id))
+            .collect();
+        venue(&rig).fetch_quotes(Market::Spot, &requests)
+    };
+    round(&["TOTAL"]).expect("quotes");
+    rig.clock.advance(Duration::from_secs(2_000));
+    // Nothing of Tether's was ever kept.
+    let asked = rig.http.urls().len();
+    let outcome = round(&["TOTAL", "USDT.D"]).expect("quotes").outcome;
+    assert!(!outcome.provisional);
+    assert!(rig.http.urls().len() > asked);
+}
+
+#[test]
+fn a_round_from_what_is_kept_does_not_put_off_the_next_listing() {
+    let rig = Rig::new();
+    let from = NOW - 2 * DAY_MS;
+    serve(&rig, Interval::Minutes5, from, NOW);
+    serve_listing(&rig, 6e12, 0.5, NOW - 60_000);
+    serve_listing(&rig, 6e12, 0.5, NOW - 60_000);
+    let requests = [QuoteRequest::plain(DataSource::CryptoCap, "TOTAL")];
+    bare_venue(&rig)
+        .fetch_quotes(Market::Spot, &requests)
+        .expect("quotes");
+    rig.clock.advance(Duration::from_secs(2_000));
+    let restarted = bare_venue(&rig);
+    let round = || {
+        restarted
+            .fetch_quotes(Market::Spot, &requests)
+            .expect("quotes")
+    };
+    assert!(round().outcome.provisional);
+    assert_eq!(listing_urls(&rig).len(), 1);
+    round();
+    assert_eq!(listing_urls(&rig).len(), 2);
+}
+
 // ---- what a response says -------------------------------------------------------------------
 
 /// Two readings as the website answers them (2026-11-21), trimmed to the fields that are read.

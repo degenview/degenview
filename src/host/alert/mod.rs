@@ -297,6 +297,10 @@ impl AlertHost {
             let Some(quote) = book.get_by_key(&key) else {
                 continue;
             };
+            // An alert waits for a price that was asked for.
+            if quote.kept {
+                continue;
+            }
             let (Some(last), Some(source_timestamp_ms)) = (quote.last, quote.timestamp_ms) else {
                 continue;
             };
@@ -573,6 +577,48 @@ mod tests {
         book.apply(std::collections::HashMap::from([(key, quote)]));
         let events = host.evaluate_from_book_with_rates(&book, &Default::default(), now_ms);
         assert_eq!(events.len(), 1);
+    }
+
+    #[test]
+    fn an_alert_does_not_judge_a_price_that_was_only_kept() {
+        use crate::model::alert::{AlertAsset, AlertCondition, PriceAlert};
+        use crate::model::watchlist::quote::WatchlistQuote;
+        use degenview_market_core::{DataSource, InstrumentId};
+
+        let now_ms = 10_000_000;
+        let store = Store::open_in_memory().expect("open");
+        let instrument = InstrumentId::new(DataSource::CryptoCap, "OTHERS.D");
+        let key = instrument.key();
+        let alert = PriceAlert::new(
+            AlertAsset::new(instrument, "OTHERS.D", "OTHERS.D"),
+            AlertCondition::CrossesAbove { target: 9.0 },
+            now_ms,
+        );
+        store
+            .enqueue_alert_command(&AlertRuntimeCommand::new(
+                AlertRuntimeCommandPayload::Save {
+                    alert: Box::new(alert),
+                    baseline: Some(8.0),
+                },
+                now_ms,
+            ))
+            .expect("enqueue");
+        let mut host = AlertHost::load(&store, now_ms);
+        host.drain_commands(&store, now_ms);
+        let book = WatchlistQuoteBook::default();
+        let mut judged = |kept| {
+            let quote = WatchlistQuote {
+                last: Some(10.0),
+                timestamp_ms: Some(now_ms),
+                kept,
+                ..WatchlistQuote::default()
+            };
+            book.apply(std::collections::HashMap::from([(key.clone(), quote)]));
+            host.evaluate_from_book_with_rates(&book, &Default::default(), now_ms)
+                .len()
+        };
+        assert_eq!(judged(true), 0);
+        assert_eq!(judged(false), 1);
     }
 
     /// Yahoo's futures are 10 minutes late, its currency pairs are not.
