@@ -23,7 +23,7 @@ use degenview_market_core::calendar::parse_iso8601;
 use degenview_market_core::market::bucket::{self, Grid};
 use degenview_market_core::market::feed::{AlpacaFeed, AlpacaPlan};
 use degenview_market_core::market::option;
-use degenview_market_core::market::session::SessionMode;
+use degenview_market_core::market::session::{self, SessionMode};
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe, VenueSymbol};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -381,8 +381,22 @@ impl Alpaca {
         else {
             return Ok(Vec::new());
         };
-        // A page holds a night's bars more, so that a few wanted ones are still one request.
-        let outside = shown.map_or(0, |_| (OUTSIDE_SESSION_MS / bar.nominal_ms()) as usize);
+        // While the session is shut a page holds a night's bars more, so that a few wanted ones
+        // are still one request.
+        let outside = shown.map_or(0, |_| {
+            let delay = if series.is_delayed(tier) {
+                SIP_DELAY_MS
+            } else {
+                0
+            };
+            let newest = self.clock.now_ms() - delay;
+            let wanted = bar.nominal_ms().saturating_mul(limit as i64);
+            if end_ms.is_none() && all_in_session(newest, wanted) {
+                0
+            } else {
+                (OUTSIDE_SESSION_MS / bar.nominal_ms()) as usize
+            }
+        });
         let mut url = series.url(symbol, bar, start, limit.saturating_add(outside));
         if let Some(end) = end {
             // Alpaca's `end` includes the bar that opens on it and ours does not. Left in, that
@@ -440,6 +454,12 @@ impl Alpaca {
         bars.sort_by_key(|candle| candle.open_time);
         Ok(bars)
     }
+}
+
+/// Whether the `length` up to `newest` is all of one regular session.
+fn all_in_session(newest: i64, length: i64) -> bool {
+    // A session is 6.5 hours and the next is further off, so both ends trading say it is one.
+    length < 13 * 1_800_000 && session::is_trading(newest) && session::is_trading(newest - length)
 }
 
 /// SIP's `history` and IEX's `recent` bars as one series. SIP's bar stands where it opens before

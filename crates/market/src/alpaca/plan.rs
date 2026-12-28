@@ -246,14 +246,18 @@ mod tests {
     /// out: the page has room for them, so that a few wanted bars are still one request.
     #[test]
     fn a_few_paid_session_bars_are_looked_for_past_the_hours_outside_it() {
-        let rig = Rig::new();
-        rig.http.on("/AAPL/bars?", MINUTES);
-        let alpaca = unasked(&rig);
-        alpaca.assume_plan(AlpacaPlan::AlgoTraderPlus);
-        bars(&alpaca, Timeframe::MINUTE_1);
-        let urls = rig.http.urls();
-        // The 9 bars asked and the 1260 minutes outside a session.
-        assert!(urls[0].contains("limit=1269"), "{urls:?}");
+        // The rig stands at 07:00 New York on a Monday; four hours on, the session is open.
+        // Shut, the 9 bars asked take the 1260 minutes outside a session with them.
+        for (hours, limit) in [(0, "limit=1269&"), (4, "limit=9&")] {
+            let rig = Rig::new();
+            rig.clock.advance(Duration::from_secs(hours * 3_600));
+            rig.http.on("/AAPL/bars?", MINUTES);
+            let alpaca = unasked(&rig);
+            alpaca.assume_plan(AlpacaPlan::AlgoTraderPlus);
+            bars(&alpaca, Timeframe::MINUTE_1);
+            let urls = rig.http.urls();
+            assert!(urls[0].contains(limit), "{urls:?}");
+        }
     }
 
     #[test]
