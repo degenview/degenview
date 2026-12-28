@@ -7,6 +7,7 @@ use crate::i18n::{tr, tr_n};
 use crate::ui::icons::{self, Icon};
 use crate::ui::pine::report::{self, PineReportFormat};
 use crate::ui::{kit, theme};
+use degenview_market_core::market::bucket::Grid;
 use degenview_pine::strategy::{StrategyReport, Trade};
 use eframe::egui::{Color32, Galley, Rect, Sense, Ui, Vec2, pos2, vec2};
 use std::sync::Arc;
@@ -22,7 +23,7 @@ const SIDE_ICON: f32 = 10.0;
 const MIN_PRICES: f32 = 64.0;
 
 /// The trades card, or a word on where trades will show while there are none.
-pub(super) fn trades_card(ui: &mut Ui, report: &StrategyReport) {
+pub(super) fn trades_card(ui: &mut Ui, report: &StrategyReport, daily: Option<Grid>) {
     if report.trades.is_empty() {
         chrome::caption(ui, tr!("Trades"));
         panel(ui, |ui| {
@@ -50,7 +51,7 @@ pub(super) fn trades_card(ui: &mut Ui, report: &StrategyReport) {
             if index > 0 {
                 hairline(ui);
             }
-            trade_row(ui, trade, &columns);
+            trade_row(ui, trade, &columns, daily);
         }
     });
     if report.trades.len() > TRADE_LIMIT {
@@ -72,13 +73,13 @@ pub(super) fn held(trade: &Trade) -> String {
 }
 
 /// What hovering a trade says: when it opened and closed, then its orders, size and comments.
-fn hover_text(trade: &Trade) -> String {
+fn hover_text(trade: &Trade, daily: Option<Grid>) -> String {
     let summary = report::trade_summary(trade);
     if trade.entry_time > 0 && trade.exit_time > 0 {
         format!(
             "{} \u{2192} {}\n{summary}",
-            super::alert_time(trade.entry_time),
-            super::alert_time(trade.exit_time)
+            super::bar_time(trade.entry_time, daily),
+            super::bar_time(trade.exit_time, daily)
         )
     } else {
         summary
@@ -140,7 +141,7 @@ fn profit(trade: &Trade) -> String {
 
 /// One trade: its number and side, where it went in and out, how long it was held, and what it
 /// made. In a narrow card the held column, then the prices, give way to the profit.
-fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns) {
+fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns, daily: Option<Grid>) {
     let (rect, response) =
         ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::hover());
     if response.hovered() {
@@ -228,7 +229,7 @@ fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns) {
             ),
         );
     }
-    response.on_hover_text(hover_text(trade));
+    response.on_hover_text(hover_text(trade, daily));
 }
 
 #[cfg(test)]
@@ -255,10 +256,10 @@ mod tests {
             quantity: 1.0,
             ..Trade::default()
         };
-        assert_eq!(hover_text(&trade), "Long \u{2192} Exit \u{b7} qty 1");
+        assert_eq!(hover_text(&trade, None), "Long \u{2192} Exit \u{b7} qty 1");
         trade.entry_time = 1_700_000_000_000;
         trade.exit_time = 1_700_003_600_000;
-        let text = hover_text(&trade);
+        let text = hover_text(&trade, None);
         assert_eq!(text.lines().count(), 2);
         assert!(text.ends_with("Long \u{2192} Exit \u{b7} qty 1"));
     }
