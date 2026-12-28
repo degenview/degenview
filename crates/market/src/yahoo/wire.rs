@@ -58,7 +58,7 @@ pub(super) fn is_us_stock(
 }
 
 /// A listing outside the US is accepted only when its Yahoo suffix is supported ([`yahoo_listing`]:
-/// shares and ETFs in Toronto, in Saudi Arabia and in Colombia, ETFs in Europe) and any reported
+/// shares and ETFs in Toronto, in Saudi Arabia, in Colombia and in Turkey, ETFs in Europe) and any reported
 /// currency agrees with it.
 pub(super) fn is_listed_abroad(symbol: &str, kind: Option<&str>, currency: Option<&str>) -> bool {
     yahoo_listing::find(symbol).is_some_and(|listing| {
@@ -200,6 +200,18 @@ mod tests {
             Some("COP")
         ));
         assert!(is_charted("BVC.CL", Some("BVC"), Some("ETF"), Some("COP")));
+        assert!(is_charted(
+            "THYAO.IS",
+            Some("IST"),
+            Some("EQUITY"),
+            Some("TRY")
+        ));
+        assert!(!is_charted(
+            "THYAO.IS",
+            Some("IST"),
+            Some("EQUITY"),
+            Some("USD")
+        ));
         assert!(!is_charted(
             "ECOPETROL.CL",
             Some("BVC"),

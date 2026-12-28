@@ -285,6 +285,31 @@ fn a_colombian_share_is_priced_in_pesos_and_one_priced_otherwise_is_refused() {
     assert!(fetched.outcome.rejected.contains("BVC.CL"));
 }
 
+const TURKISH_QUOTES: &str = r#"{"quoteResponse":{"result":[
+{"symbol":"THYAO.IS","exchange":"IST","quoteType":"EQUITY","currency":"TRY","regularMarketPrice":301.5,
+"regularMarketPreviousClose":298.0,"regularMarketVolume":21000000,"regularMarketTime":1797521400},
+{"symbol":"ASELS.IS","exchange":"IST","quoteType":"EQUITY","currency":"USD","regularMarketPrice":15.0}],
+"error":null}}"#;
+
+#[test]
+fn a_turkish_share_is_priced_in_liras_and_one_priced_otherwise_is_refused() {
+    let rig = Rig::new();
+    rig.http.on("/v7/finance/quote?", TURKISH_QUOTES);
+    let fetched = venue(&rig)
+        .fetch_quotes(
+            Market::Spot,
+            &[
+                QuoteRequest::plain(DataSource::Yahoo, "THYAO.IS"),
+                QuoteRequest::plain(DataSource::Yahoo, "ASELS.IS"),
+            ],
+        )
+        .expect("an answer");
+    let quote = &fetched.outcome.quotes["THYAO.IS"];
+    assert_eq!(quote.price, 301.5);
+    assert_eq!(quote.previous_day_price, Some(298.0));
+    assert!(fetched.outcome.rejected.contains("ASELS.IS"));
+}
+
 #[test]
 fn a_saudi_share_is_priced_in_riyals_and_one_priced_otherwise_is_refused() {
     let rig = Rig::new();

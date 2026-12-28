@@ -1,18 +1,19 @@
 //! Yahoo Finance listings outside the US, named by suffix: ETFs on supported central-European
 //! exchanges, shares and ETFs on the Toronto exchanges (`.TO` the TSX, `.V` TSX Venture), shares
 //! and funds on the Saudi Exchange (`.SR`, Tadawul) and shares and funds on the Bolsa de Valores
-//! de Colombia (`.CL`, `BVC`).
+//! de Colombia (`.CL`, `BVC`) and shares and funds on Borsa Istanbul (`.IS`, `BIST`).
 //!
 //! Each is one row of [`LISTINGS`]: what its prices are in, where its candles are cut and when its
 //! exchange trades ([`schedule`]). A new market is a new row.
 //!
 //! The Saudi Exchange cuts its buckets on the Riyadh clock (`Grid::Zoned`), the Colombian one on
-//! Bogotá's, though its hours are New York's ([`schedule::BVC`]). The Toronto exchanges
+//! Bogotá's, though its hours are New York's ([`schedule::BVC`]), and Borsa Istanbul on Istanbul's
+//! ([`schedule::BIST`], UTC+3 all year since 2016). The Toronto exchanges
 //! keep New York's hours on their own calendar (`Grid::Toronto`), which says when they trade. The
 //! European ones do not use the New York session: we normalize Yahoo's local-midnight daily stamps
 //! to UTC dates and use a weekday UTC grid, and their intraday candles are cut on UTC.
 
-use crate::market::bucket::{BOGOTA_ZONE, Grid, RIYADH_ZONE};
+use crate::market::bucket::{BOGOTA_ZONE, Grid, ISTANBUL_ZONE, RIYADH_ZONE};
 use crate::market::schedule::{self, Clock, Schedule};
 
 /// Which days a listing's session statistics count, and so what a screen says of them. Every
@@ -27,6 +28,8 @@ pub enum SessionDays {
     Riyadh,
     /// The Colombian exchange's trading date.
     Bogota,
+    /// Borsa Istanbul's trading date.
+    Istanbul,
 }
 
 /// A supported listing outside the US, read from its symbol.
@@ -98,8 +101,19 @@ const BVC: Listing = Listing {
     days: SessionDays::Bogota,
 };
 
+const BIST: Listing = Listing {
+    currency: "TRY",
+    exchange: Some("BIST"),
+    grid: Grid::Zoned(&ISTANBUL_ZONE),
+    schedule: Some(&schedule::BIST),
+    shares: true,
+    // Measured 2026-12-21, `THYAO.IS` 1m: a flat row with no volume at 18:00, where the session shuts.
+    closing_print: true,
+    days: SessionDays::Istanbul,
+};
+
 /// The supported suffixes and what each says of its market.
-const LISTINGS: [(&str, Listing); 12] = [
+const LISTINGS: [(&str, Listing); 13] = [
     ("PA", EUROPE),
     ("DE", EUROPE),
     ("AS", EUROPE),
@@ -112,6 +126,7 @@ const LISTINGS: [(&str, Listing); 12] = [
     ("V", TSX_VENTURE),
     ("SR", TADAWUL),
     ("CL", BVC),
+    ("IS", BIST),
 ];
 
 /// The suffix Yahoo writes after a ticker of `exchange`, an exchange as TradingView names it.
@@ -169,7 +184,7 @@ const DAY_MS: i64 = 86_400_000;
 
 #[cfg(test)]
 mod tests {
-    use super::{BOGOTA_ZONE, Grid, RIYADH_ZONE, currency, schedule};
+    use super::{BOGOTA_ZONE, Grid, ISTANBUL_ZONE, RIYADH_ZONE, currency, schedule};
 
     const DAY_MS: i64 = 86_400_000;
     const HOUR_MS: i64 = 3_600_000;
@@ -181,6 +196,7 @@ mod tests {
             ("VUSA.AS", "EUR"),
             ("SPY.SW", "CHF"),
             ("ECOPETROL.CL", "COP"),
+            ("THYAO.IS", "TRY"),
         ] {
             assert_eq!(currency(symbol), Some(expected), "{symbol}");
         }
@@ -199,6 +215,20 @@ mod tests {
         assert!(listing.shares);
         assert_eq!(currency("ecopetrol.cl"), Some("COP"));
         assert_eq!(suffix_of("bvc"), Some("CL"));
+    }
+
+    #[test]
+    fn a_turkish_suffix_names_the_exchange_its_clock_and_its_hours() {
+        use super::{find, suffix_of};
+        let listing = find("THYAO.IS").expect("Turkish Airlines");
+        assert_eq!(listing.exchange, Some("BIST"));
+        assert_eq!(listing.currency, "TRY");
+        assert_eq!(listing.grid, Grid::Zoned(&ISTANBUL_ZONE));
+        assert_eq!(listing.schedule, Some(&schedule::BIST));
+        assert!(listing.shares && listing.closing_print);
+        assert_eq!(currency("thyao.is"), Some("TRY"));
+        assert_eq!(suffix_of("bist"), Some("IS"));
+        assert_eq!(find("THYAO"), None);
     }
 
     #[test]

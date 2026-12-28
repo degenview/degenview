@@ -380,6 +380,29 @@ mod tests {
         assert!(confirmed.contains("ECOPETROL.CL") && !confirmed.contains("BVC.CL"));
     }
 
+    /// Shaped like Yahoo's answers for `THYAO.IS` (exchange `IST`, equity, liras); the names and
+    /// codes are from its other listings, not measured for Istanbul.
+    #[test]
+    fn turkish_shares_are_hits_with_their_exchange_when_their_currency_agrees() {
+        let body = r#"{"quotes":[
+            {"symbol":"THYAO.IS","shortname":"TURK HAVA YOLLARI AO","longname":"Turk Hava Yollari A.O.","quoteType":"EQUITY","exchange":"IST"},
+            {"symbol":"ASELS.IS","shortname":"ASELSAN","quoteType":"EQUITY","exchange":"IST"},
+            {"symbol":"THYAO.IS.X","shortname":"Not a listing","quoteType":"EQUITY","exchange":"IST"}]}"#;
+        let hits = parse_hits(body).expect("hits");
+        let symbols: Vec<_> = hits.iter().map(|hit| hit.full_symbol.as_str()).collect();
+        assert_eq!(symbols, ["THYAO.IS", "ASELS.IS"]);
+        let listing = parse_listing(body, "THYAO.IS")
+            .expect("answer")
+            .expect("listed");
+        assert_eq!(listing.exchange.as_deref(), Some("BIST"));
+        assert!(is_foreign_listing("THYAO.IS"));
+        let quotes = r#"{"quoteResponse":{"result":[
+            {"symbol":"THYAO.IS","exchange":"IST","quoteType":"EQUITY","currency":"TRY"},
+            {"symbol":"ASELS.IS","exchange":"IST","quoteType":"EQUITY","currency":"USD"}]}}"#;
+        let confirmed = confirmed_symbols(quotes).expect("quotes");
+        assert!(confirmed.contains("THYAO.IS") && !confirmed.contains("ASELS.IS"));
+    }
+
     #[test]
     fn a_stock_is_a_hit_whichever_code_yahoo_gives_its_exchange() {
         // As some of Yahoo's servers answer: Nasdaq as `NAS`, the NYSE as `NYSE`.

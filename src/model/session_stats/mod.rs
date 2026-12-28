@@ -380,6 +380,9 @@ pub enum MarketHours {
     /// A Colombian listing: the trading date on the Bogotá clock, which for a session from 09:30
     /// to 16:00 New York time (13:30 to 21:00 UTC over the year) is the UTC date.
     ColombianDays,
+    /// A Borsa Istanbul listing: the trading date on the Istanbul clock, which for a session from
+    /// 10:00 to 18:00 (07:00 to 15:00 UTC) is the UTC date.
+    TurkishDays,
 }
 
 impl MarketHours {
@@ -409,6 +412,7 @@ impl MarketHours {
                 SessionDays::Toronto => Self::TorontoStock,
                 SessionDays::Riyadh => Self::SaudiDays,
                 SessionDays::Bogota => Self::ColombianDays,
+                SessionDays::Istanbul => Self::TurkishDays,
             }
         } else if matches!(
             source,
@@ -435,6 +439,7 @@ impl MarketHours {
             Self::ExchangeDays => "exchange days",
             Self::SaudiDays => "Saudi exchange days",
             Self::ColombianDays => "Colombian exchange days",
+            Self::TurkishDays => "Turkish exchange days",
         }
     }
 
@@ -453,6 +458,7 @@ impl MarketHours {
             Self::ExchangeDays => tr!("Exchange days"),
             Self::SaudiDays => tr!("Saudi exchange days"),
             Self::ColombianDays => tr!("Colombian exchange days"),
+            Self::TurkishDays => tr!("Turkish exchange days"),
         }
     }
 }
