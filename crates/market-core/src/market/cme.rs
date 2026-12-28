@@ -234,7 +234,7 @@ pub fn month_is_over(symbol: &str, t_ms: i64) -> bool {
         return false;
     };
     let (year, now, _) = civil_from_days(t_ms.div_euclid(86_400_000));
-    (i64::from(month.year), i64::from(month.month)) < (year.into(), now.into())
+    (i64::from(month.year), i64::from(month.month)) < (year, now)
 }
 
 /// What a person typed as a future: a root (`ES`, `/ES`), `ES1!`, or a month with a year of one,

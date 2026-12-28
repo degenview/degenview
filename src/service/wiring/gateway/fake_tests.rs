@@ -780,7 +780,7 @@ fn the_months_held_stand_when_a_new_list_does_not_come() {
 /// same gateway is whole again.
 #[test]
 fn a_futures_history_cut_short_at_any_request_is_no_chart_at_all() {
-    let load = |fake: &FakeTws, gateway: TwsGateway| {
+    let load = |gateway: TwsGateway| {
         let ports = fakes::Rig::new();
         ports.clock.advance(Duration::from_millis(
             (MIDSESSION * 1000 - fakes::Rig::NOON) as u64,
@@ -792,16 +792,15 @@ fn a_futures_history_cut_short_at_any_request_is_no_chart_at_all() {
         .ibkr;
         let symbol = VenueSymbol::new(DataSource::Ibkr, "ES1!");
         let end = MIDSESSION * 1000 - 86_400_000;
-        let ask = move || {
+        move || {
             let window = CandleRequest::between(&symbol, Timeframe::DAY_1, 0, end, 200);
             venue
                 .fetch_candles(&window)
                 .map(|bars| bars.iter().map(|bar| bar.open_time).collect::<Vec<_>>())
-        };
-        ask
+        }
     };
     let (fake, gateway) = rig();
-    let whole = load(&fake, gateway)().expect("healthy");
+    let whole = load(gateway)().expect("healthy");
     let requests = fake.requests().len();
     assert!(requests > 3, "one month only: {requests}");
 
@@ -809,7 +808,7 @@ fn a_futures_history_cut_short_at_any_request_is_no_chart_at_all() {
     for limit in 1..requests {
         let (fake, gateway) = rig();
         fake.options().drop_after = Some(limit);
-        let ask = load(&fake, gateway);
+        let ask = load(gateway);
         match ask() {
             Ok(bars) => assert_eq!(bars, whole, "dropped after {limit}"),
             Err(_) => failed += 1,
