@@ -453,6 +453,12 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid ""
+"A day is a UTC date: the Egyptian Exchange trades from 10:00 to 14:30 in "
+"Cairo."
+msgstr ""
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid ""
 "A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in Riyadh."
 msgstr ""
 
@@ -1692,6 +1698,14 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/tabs.rs
 msgid "All venues"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/tabs.rs
+msgid "All countries"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/tabs.rs
+msgid "Filter by country"
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -11026,6 +11040,15 @@ msgstr ""
 #: src/model/alert/mod.rs
 #: src/model/portfolio/mod.rs
 msgid "Japanese Yen"
+msgstr ""
+
+#: src/model/alert/mod.rs
+#: src/model/portfolio/mod.rs
+msgid "Egyptian Pound"
+msgstr ""
+
+#: src/model/session_stats/mod.rs
+msgid "Cairo exchange days"
 msgstr ""
 
 #: src/ui/paper/tables.rs
@@ -29013,6 +29036,11 @@ msgstr ""
 #: src/ui/calendar/countries.rs
 msgctxt "country"
 msgid "China"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Colombia"
 msgstr ""
 
 #: src/ui/calendar/countries.rs

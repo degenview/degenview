@@ -668,6 +668,15 @@ pub fn accepted(name: &str) -> Option<Vec<&'static str>> {
     Some(names)
 }
 
+/// Parameter names that must be given a value for `name`, or none when not known.
+/// TV-verified cases only; do not guess.
+pub fn required(name: &str) -> &'static [&'static str] {
+    match name {
+        "nz" => &["source"],
+        _ => &[],
+    }
+}
+
 /// What `name` returns, as the editor writes it; empty for a function that returns nothing or has
 /// no description of its result.
 pub fn returns(name: &str) -> &'static str {

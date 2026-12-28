@@ -31,8 +31,8 @@ pub(super) fn is_charted(
     kind: Option<&str>,
     currency: Option<&str>,
 ) -> bool {
-    if index::find(symbol).is_some() {
-        kind == Some("INDEX") && currency == Some("USD")
+    if let Some(index) = index::find(symbol) {
+        kind == Some("INDEX") && index.accepts_currency(currency)
     } else if let Some(contract) = contract::find(DataSource::Yahoo, symbol) {
         contract.is_described_by(kind, currency)
     } else if option::parse(symbol).is_some() {
@@ -62,8 +62,13 @@ pub(super) fn is_us_stock(
 /// currency agrees with it.
 pub(super) fn is_listed_abroad(symbol: &str, kind: Option<&str>, currency: Option<&str>) -> bool {
     yahoo_listing::find(symbol).is_some_and(|listing| {
-        let charted = kind == Some("ETF") || (listing.shares && kind == Some("EQUITY"));
-        charted && currency.is_none_or(|reported| reported.eq_ignore_ascii_case(listing.currency))
+        let charted = kind == Some("ETF")
+            || (listing.shares && kind == Some("EQUITY"))
+            || (listing.funds && kind == Some("MUTUALFUND"));
+        // An EGX listing is in pounds whatever currency a Cairo answer reports.
+        charted
+            && (listing.accepts_any_currency
+                || currency.is_none_or(|reported| reported.eq_ignore_ascii_case(listing.currency)))
     })
 }
 
@@ -205,6 +210,33 @@ mod tests {
             Some("BVC"),
             Some("EQUITY"),
             Some("USD")
+        ));
+        // EGX shares and funds are charted in pounds even when Yahoo labels one USD or names
+        // no currency, and an Egyptian index may arrive with no currency at all.
+        assert!(is_charted(
+            "COMI.CA",
+            Some("CAI"),
+            Some("EQUITY"),
+            Some("EGP")
+        ));
+        assert!(is_charted(
+            "EGBE.CA",
+            Some("CAI"),
+            Some("MUTUALFUND"),
+            Some("USD")
+        ));
+        assert!(is_charted("ADIB.CA", Some("CAI"), Some("EQUITY"), None));
+        assert!(is_charted(
+            "^EGX70EWI.CA",
+            Some("CAI"),
+            Some("INDEX"),
+            None
+        ));
+        assert!(is_charted(
+            "^CASE30",
+            Some("CAI"),
+            Some("INDEX"),
+            Some("EGP")
         ));
     }
 

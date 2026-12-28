@@ -49,6 +49,7 @@ pub enum McpCurrency {
     Gbp,
     Jpy,
     Chf,
+    Egp,
 }
 
 impl McpCurrency {
@@ -59,6 +60,7 @@ impl McpCurrency {
             Self::Gbp => AlertCurrency::Gbp,
             Self::Jpy => AlertCurrency::Jpy,
             Self::Chf => AlertCurrency::Chf,
+            Self::Egp => AlertCurrency::Egp,
         }
     }
 }

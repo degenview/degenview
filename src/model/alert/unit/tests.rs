@@ -17,8 +17,16 @@ fn coin_dollar_market() -> AlertAsset {
     asset(DataSource::Binance, "BTCUSDT")
 }
 
+fn egyptian_market() -> AlertAsset {
+    asset(DataSource::Yahoo, "COMI.CA")
+}
+
 fn rates() -> FxRates {
-    FxRates::from([(AlertCurrency::Eur, 0.8), (AlertCurrency::Jpy, 150.0)])
+    FxRates::from([
+        (AlertCurrency::Eur, 0.8),
+        (AlertCurrency::Jpy, 150.0),
+        (AlertCurrency::Egp, 40.0),
+    ])
 }
 
 const IN_DOLLARS: PriceUnit = PriceUnit::Converted(AlertCurrency::Usd);
@@ -83,7 +91,7 @@ fn a_quote_without_rates_is_only_watched_as_it_is() {
 
 #[test]
 fn the_menu_offers_the_quote_first_and_never_twice() {
-    use AlertCurrency::{Chf, Gbp, Jpy, Usd};
+    use AlertCurrency::{Chf, Egp, Gbp, Jpy, Usd};
     assert_eq!(
         PriceUnit::choices(&euro_market()),
         [
@@ -92,7 +100,16 @@ fn the_menu_offers_the_quote_first_and_never_twice() {
             PriceUnit::Converted(Gbp),
             PriceUnit::Converted(Jpy),
             PriceUnit::Converted(Chf),
+            PriceUnit::Converted(Egp),
         ]
+    );
+    assert_eq!(
+        PriceUnit::of(AlertCurrency::Egp, &egyptian_market()),
+        Some(PriceUnit::Quote)
+    );
+    assert_eq!(
+        PriceUnit::Converted(AlertCurrency::Egp).rate(&coin_dollar_market(), &rates()),
+        Some(40.0)
     );
     assert_eq!(
         PriceUnit::of(AlertCurrency::Eur, &euro_market()),

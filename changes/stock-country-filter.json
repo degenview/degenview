@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "The Stocks and ETFs tabs of the symbol picker can filter stocks by country, such as the United States or Egypt.",
+      "de": "Die Tabs Aktien und ETFs der Symbolsuche lassen sich nach Land filtern, etwa nach den Vereinigten Staaten oder Ägypten.",
+      "es": "Las pestañas Acciones y ETF del buscador de símbolos permiten filtrar acciones por país, como Estados Unidos o Egipto.",
+      "hi": "सिंबल पिकर के स्टॉक और ETF टैब में स्टॉक को देश के अनुसार फ़िल्टर किया जा सकता है, जैसे संयुक्त राज्य अमेरिका या मिस्र।",
+      "pl": "Karty Akcje i ETF w wyszukiwarce symboli pozwalają filtrować akcje według kraju, na przykład Stanów Zjednoczonych lub Egiptu.",
+      "ru": "Вкладки «Акции» и «ETF» в поиске символов позволяют фильтровать акции по стране, например по США или Египту.",
+      "zh": "符号选择器的股票和 ETF 标签页可以按国家筛选股票，例如美国或埃及。",
+      "zh-Hant": "代碼選擇器的股票與 ETF 分頁可以依國家篩選股票，例如美國或埃及。"
+    }
+  }
+]

@@ -380,6 +380,9 @@ pub enum MarketHours {
     /// A Colombian listing: the trading date on the Bogotá clock, which for a session from 09:30
     /// to 16:00 New York time (13:30 to 21:00 UTC over the year) is the UTC date.
     ColombianDays,
+    /// An Egyptian Exchange listing or index: the trading date on the Cairo clock, which for a
+    /// session from 10:00 to 14:30 local time (07:00 or 08:00 to 11:30 or 12:30 UTC) is the UTC date.
+    CairoDays,
 }
 
 impl MarketHours {
@@ -402,6 +405,12 @@ impl MarketHours {
         if source.trading_day_contract(symbol).is_some() {
             Self::TradingDay
         } else if source == degenview_market_core::DataSource::Yahoo
+            && source
+                .index(symbol)
+                .is_some_and(|index| index.hours == degenview_market_core::market::index::IndexHours::Cairo)
+        {
+            Self::CairoDays
+        } else if source == degenview_market_core::DataSource::Yahoo
             && let Some(listing) = degenview_market_core::market::yahoo_listing::find(symbol)
         {
             match listing.days {
@@ -409,6 +418,7 @@ impl MarketHours {
                 SessionDays::Toronto => Self::TorontoStock,
                 SessionDays::Riyadh => Self::SaudiDays,
                 SessionDays::Bogota => Self::ColombianDays,
+                SessionDays::Cairo => Self::CairoDays,
             }
         } else if matches!(
             source,
@@ -435,6 +445,7 @@ impl MarketHours {
             Self::ExchangeDays => "exchange days",
             Self::SaudiDays => "Saudi exchange days",
             Self::ColombianDays => "Colombian exchange days",
+            Self::CairoDays => "Cairo exchange days",
         }
     }
 
@@ -453,6 +464,7 @@ impl MarketHours {
             Self::ExchangeDays => tr!("Exchange days"),
             Self::SaudiDays => tr!("Saudi exchange days"),
             Self::ColombianDays => tr!("Colombian exchange days"),
+            Self::CairoDays => tr!("Cairo exchange days"),
         }
     }
 }

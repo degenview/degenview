@@ -104,9 +104,29 @@ fn an_exchanges_open_week_counts_every_session_on_each_of_its_days() {
     };
     assert_eq!(CENTRAL_EUROPE.open_week(), week(5 * 510, 5));
     assert_eq!(TADAWUL.open_week(), week(5 * 300, 5));
+    assert_eq!(EGX.open_week(), week(5 * 270, 5));
     assert_eq!(VIETNAM.open_week(), week(5 * 255, 5));
     assert_eq!(BVC.open_week(), week(5 * 390, 5));
     assert_eq!(MOEX.open_week(), week(5 * 1005 + 2 * 550, 7));
+}
+
+#[test]
+fn egx_trades_ten_to_half_past_two_cairo_sunday_to_thursday() {
+    let utc = |date: i64, hour: i64, minute: i64| date * DAY_MS + at(hour, minute);
+    // Sunday 29 November 2026, winter time (UTC+2): 10:00 Cairo is 08:00 UTC.
+    let sunday = days_from_civil(2026, 11, 29);
+    assert!(!EGX.is_open(utc(sunday, 7, 59)));
+    assert!(EGX.is_open(utc(sunday, 8, 0)));
+    assert!(EGX.is_open(utc(sunday, 12, 29)));
+    assert!(!EGX.is_open(utc(sunday, 12, 30)));
+    // Friday is the weekend.
+    assert!(!EGX.is_open(utc(sunday + 5, 9, 0)));
+    // Wednesday 15 July 2026, summer time (UTC+3): 10:00 Cairo is 07:00 UTC.
+    let summer = days_from_civil(2026, 7, 15);
+    assert!(!EGX.is_open(utc(summer, 6, 59)));
+    assert!(EGX.is_open(utc(summer, 7, 0)));
+    assert!(EGX.is_open(utc(summer, 11, 29)));
+    assert!(!EGX.is_open(utc(summer, 11, 30)));
 }
 
 /// Bogotá keeps UTC-5 all year, and its exchange New York's hours.

@@ -331,6 +331,10 @@ fn footer(ui: &mut Ui, stats: &Stats, setting: &Setting) {
             tr!("A day is a UTC date: this exchange trades from 09:00 to 17:30 in Central European time.")
                 .to_owned()
         }
+        MarketHours::CairoDays => {
+            tr!("A day is a UTC date: the Egyptian Exchange trades from 10:00 to 14:30 in Cairo.")
+                .to_owned()
+        }
     });
     if setting.replay {
         lines

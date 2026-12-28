@@ -6,7 +6,7 @@ use super::*;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicI64, Ordering};
 
-use PortfolioCurrency::{Btc, Cad, Eur, Gbp, Usd};
+use PortfolioCurrency::{Btc, Cad, Egp, Eur, Gbp, Usd};
 
 const T0: i64 = 1_709_649_000_000; // 2024-03-05 14:30 UTC
 const DAY: i64 = 1_709_596_800_000; // 2024-03-05 00:00 UTC
@@ -121,7 +121,7 @@ fn fixture(directory: Option<PathBuf>) -> Fixture {
 }
 
 fn current_body() -> String {
-    r#"[{"quote":"EUR","rate":0.5},{"quote":"GBP","rate":0.8},{"quote":"JPY","rate":150},{"quote":"CHF","rate":0.9},{"quote":"CAD","rate":1.25}]"#.to_owned()
+    r#"[{"quote":"EUR","rate":0.5},{"quote":"GBP","rate":0.8},{"quote":"JPY","rate":150},{"quote":"CHF","rate":0.9},{"quote":"CAD","rate":1.25},{"quote":"EGP","rate":40.0}]"#.to_owned()
 }
 
 fn history_body(rows: &[(&str, &str, f64)]) -> String {
@@ -136,10 +136,17 @@ fn history_body(rows: &[(&str, &str, f64)]) -> String {
 
 #[test]
 fn cross_rates_go_through_dollars() {
-    let fiat = HashMap::from([("EUR".to_owned(), 0.5), ("GBP".to_owned(), 0.8)]);
+    let fiat = HashMap::from([
+        ("EUR".to_owned(), 0.5),
+        ("GBP".to_owned(), 0.8),
+        ("EGP".to_owned(), 40.0),
+    ]);
     assert_eq!(cross_rate(Usd, Eur, &fiat, None), Some(0.5));
     assert_eq!(cross_rate(Eur, Usd, &fiat, None), Some(2.0));
     assert_eq!(cross_rate(Eur, Gbp, &fiat, None), Some(1.6));
+    assert_eq!(cross_rate(Usd, Egp, &fiat, None), Some(40.0));
+    assert_eq!(cross_rate(Egp, Usd, &fiat, None), Some(0.025));
+    assert_eq!(cross_rate(Eur, Egp, &fiat, None), Some(80.0));
     assert_eq!(cross_rate(Btc, Usd, &fiat, Some(50_000.0)), Some(50_000.0));
     assert_eq!(
         cross_rate(Usd, Btc, &fiat, Some(50_000.0)),
@@ -534,6 +541,15 @@ fn caches_survive_a_restart() {
     assert!(historical.is_cached);
     assert!(again.transport.calls().is_empty());
     let _ = std::fs::remove_dir_all(&directory);
+}
+
+#[test]
+fn current_rates_include_egyptian_pounds() {
+    let f = fixture(None);
+    f.transport.ok("quotes=EUR", &current_body());
+    let conversion = f.service.conversion(Usd, Egp, None).unwrap();
+    assert_eq!(conversion.rate, 40.0);
+    assert_eq!(f.service.rate(Egp, Usd), Some(0.025));
 }
 
 #[test]

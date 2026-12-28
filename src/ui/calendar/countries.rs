@@ -21,9 +21,10 @@ pub fn sort_key(name: &str) -> String {
         .collect()
 }
 
-/// The name of `country` in the app's language; the provider's for a code not known here.
-pub fn name(country: &Country) -> &str {
-    match country.code.as_str() {
+/// The name of the country with the two-letter `code` in the app's language; `None` for a code
+/// not known here.
+pub fn name_of(code: &str) -> Option<&'static str> {
+    Some(match code {
         "ae" => tr_c!("country", "United Arab Emirates"),
         "at" => tr_c!("country", "Austria"),
         "au" => tr_c!("country", "Australia"),
@@ -33,6 +34,7 @@ pub fn name(country: &Country) -> &str {
         "ca" => tr_c!("country", "Canada"),
         "ch" => tr_c!("country", "Switzerland"),
         "cn" => tr_c!("country", "China"),
+        "co" => tr_c!("country", "Colombia"),
         "cz" => tr_c!("country", "Czech Republic"),
         "de" => tr_c!("country", "Germany"),
         "dk" => tr_c!("country", "Denmark"),
@@ -81,13 +83,28 @@ pub fn name(country: &Country) -> &str {
         "vn" => tr_c!("country", "Vietnam"),
         "ww" => tr_c!("country", "World"),
         "za" => tr_c!("country", "South Africa"),
-        _ => &country.name,
-    }
+        _ => return None,
+    })
+}
+
+/// The name of `country` in the app's language; the provider's for a code not known here.
+pub fn name(country: &Country) -> &str {
+    name_of(&country.code).unwrap_or(&country.name)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::sort_key;
+    use super::{name_of, sort_key};
+
+    #[test]
+    fn every_stock_market_country_has_a_name() {
+        for code in degenview_market_core::market::country::stock_countries() {
+            assert!(name_of(code).is_some(), "{code}");
+        }
+        assert_eq!(name_of("eg"), Some("Egypt"));
+        assert_eq!(name_of("co"), Some("Colombia"));
+        assert_eq!(name_of("zz"), None);
+    }
 
     #[test]
     fn accented_names_are_listed_with_their_plain_letters() {

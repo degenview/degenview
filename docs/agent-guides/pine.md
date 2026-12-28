@@ -577,6 +577,11 @@ workers that fetch candles.
   matrices, maps, drawings), plus `OTHER_FORMS`. `lists_match_tradingview` holds them equal to
   `compiler/tradingview_parameters.txt`, taken from TradingView's v6 reference; a new built-in needs
   its line there.
+- A required parameter left without a value is a compile error (`PINE3077`, "No value assigned to the
+  \"source\" parameter in nz()."), as on TradingView (#1828). `signatures::required` lists the
+  functions whose required parameters are verified on TradingView (today only `nz`'s `source`); a
+  named argument that fills a slot a positional argument already filled leaves the next slot empty
+  and is refused too.
 - `show_last` on `plot()` and `fill()` hides bars without removing values (`PlotOutput::draws`,
   `FillOutput::draws`, positions counting `values` and then `ahead`); the renderer, legend and data window ask them. Measured on TradingView:
   - a plot counts the bars the values were computed on, then `offset` moves them;

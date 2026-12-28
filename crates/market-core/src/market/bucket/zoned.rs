@@ -125,6 +125,54 @@ pub static BOGOTA_ZONE: ZoneRules = ZoneRules {
     week_starts_sunday: false,
 };
 
+/// Cairo: UTC+2, UTC+3 during daylight time. Since 2023 Egypt sets its clocks ahead at 00:00 on
+/// the last Friday of April and back at 24:00 on the last Thursday of October; dates before 2023
+/// use UTC+2, as the old rules are not listed here. Its weeks open on Sunday: the Egyptian
+/// Exchange trades Sunday to Thursday.
+pub static CAIRO_ZONE: ZoneRules = ZoneRules {
+    name: "Africa/Cairo",
+    first_offset_ms: 2 * 3_600_000,
+    changes: &[
+        (1682632800000, 3 * HOUR_MS), // 2023-04-28 00:00 EET -> EEST
+        (1698354000000, 2 * HOUR_MS), // 2023-10-26 24:00 EEST -> EET
+        (1714082400000, 3 * HOUR_MS), // 2024-04-26 00:00 EET -> EEST
+        (1730408400000, 2 * HOUR_MS), // 2024-10-31 24:00 EEST -> EET
+        (1745532000000, 3 * HOUR_MS), // 2025-04-25 00:00 EET -> EEST
+        (1761858000000, 2 * HOUR_MS), // 2025-10-30 24:00 EEST -> EET
+        (1776981600000, 3 * HOUR_MS), // 2026-04-24 00:00 EET -> EEST
+        (1793307600000, 2 * HOUR_MS), // 2026-10-29 24:00 EEST -> EET
+        (1809036000000, 3 * HOUR_MS), // 2027-04-30 00:00 EET -> EEST
+        (1824757200000, 2 * HOUR_MS), // 2027-10-28 24:00 EEST -> EET
+        (1840485600000, 3 * HOUR_MS), // 2028-04-28 00:00 EET -> EEST
+        (1856206800000, 2 * HOUR_MS), // 2028-10-26 24:00 EEST -> EET
+        (1871935200000, 3 * HOUR_MS), // 2029-04-27 00:00 EET -> EEST
+        (1887656400000, 2 * HOUR_MS), // 2029-10-25 24:00 EEST -> EET
+        (1903384800000, 3 * HOUR_MS), // 2030-04-26 00:00 EET -> EEST
+        (1919710800000, 2 * HOUR_MS), // 2030-10-31 24:00 EEST -> EET
+        (1934834400000, 3 * HOUR_MS), // 2031-04-25 00:00 EET -> EEST
+        (1951160400000, 2 * HOUR_MS), // 2031-10-30 24:00 EEST -> EET
+        (1966888800000, 3 * HOUR_MS), // 2032-04-30 00:00 EET -> EEST
+        (1982610000000, 2 * HOUR_MS), // 2032-10-28 24:00 EEST -> EET
+        (1998338400000, 3 * HOUR_MS), // 2033-04-29 00:00 EET -> EEST
+        (2014059600000, 2 * HOUR_MS), // 2033-10-27 24:00 EEST -> EET
+        (2029788000000, 3 * HOUR_MS), // 2034-04-28 00:00 EET -> EEST
+        (2045509200000, 2 * HOUR_MS), // 2034-10-26 24:00 EEST -> EET
+        (2061237600000, 3 * HOUR_MS), // 2035-04-27 00:00 EET -> EEST
+        (2076958800000, 2 * HOUR_MS), // 2035-10-25 24:00 EEST -> EET
+        (2092687200000, 3 * HOUR_MS), // 2036-04-25 00:00 EET -> EEST
+        (2109013200000, 2 * HOUR_MS), // 2036-10-30 24:00 EEST -> EET
+        (2124136800000, 3 * HOUR_MS), // 2037-04-24 00:00 EET -> EEST
+        (2140462800000, 2 * HOUR_MS), // 2037-10-29 24:00 EEST -> EET
+        (2156191200000, 3 * HOUR_MS), // 2038-04-30 00:00 EET -> EEST
+        (2171912400000, 2 * HOUR_MS), // 2038-10-28 24:00 EEST -> EET
+        (2187640800000, 3 * HOUR_MS), // 2039-04-29 00:00 EET -> EEST
+        (2203362000000, 2 * HOUR_MS), // 2039-10-27 24:00 EEST -> EET
+        (2219090400000, 3 * HOUR_MS), // 2040-04-27 00:00 EET -> EEST
+        (2234811600000, 2 * HOUR_MS), // 2040-10-25 24:00 EEST -> EET
+    ],
+    week_starts_sunday: true,
+};
+
 /// Moscow: UTC+3 since 26 October 2014. From 27 March 2011 to then it kept UTC+4 all year, and the
 /// years before it (back to 2007, where the Moscow Exchange's candles begin) changed clocks on the
 /// last Sundays of March and October, as Europe's do now.

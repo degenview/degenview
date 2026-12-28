@@ -169,7 +169,7 @@ watchlists.
   still answers and lists the funds as shares until the next search finds them. Biquote's shares carry no
   flag, so it has no ETFs. A recent pick keeps the flag (`RecentMarket::etf`).
 - `VENUE:SYMBOL` text (`BINANCE:BTCUSDT`, `NASDAQ:AAPL`) is read only by `degenview_market_core::market::venue`
-  (watchlist slugs plus `US_EXCHANGES`, and `TSX`/`TSXV`/`TADAWUL`/`BVC`, which are Yahoo's `.TO`/`.V`/`.SR`/`.CL`); the watchlist import, the picker and Pine scripts all use
+  (watchlist slugs plus `US_EXCHANGES`, and `TSX`/`TSXV`/`TADAWUL`/`BVC`/`EGX`, which are Yahoo's `.TO`/`.V`/`.SR`/`.CL`/`.CA`); the watchlist import, the picker and Pine scripts all use
   it. An exchange names a listing, not a provider: each caller passes who serves US stocks
   (`api_keys::stock_source`, or `stock_source_looked_up` where it may wait: Alpaca with keys saved,
   else Yahoo Finance, whose share classes take a hyphen, `venue::us_ticker`). The TradingView import
@@ -361,8 +361,8 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
 ## Prices carry the market's currency
 
 Never write `$` in front of a market's price or turnover. Ask `DataSource::price_currency(symbol)`
-(the pair's `quote_asset`, else the listing's own for a European ETF, a Toronto, a Saudi or a Colombian listing on Yahoo
-(`yahoo_listing::currency`: euros, Swiss francs, Canadian dollars, riyals, Colombian pesos), else US dollars: stocks, CoinGecko coins, DEX pools
+(the pair's `quote_asset`, else the listing's own for a European ETF, a Toronto, a Saudi, a Colombian or an Egyptian listing on Yahoo
+(`yahoo_listing::currency`: euros, Swiss francs, Canadian dollars, riyals, Colombian pesos, Egyptian pounds), else US dollars: stocks, CoinGecko coins, DEX pools
 and prediction markets; a portfolio asset takes it too, `asset_from_search_result`) and write the sum with `crate::format::headline` or `in_currency`: `$` for a dollar or a
 coin pegged to one (`market::currency::is_dollar_quote`), `€`, `£`, otherwise the code after the
 number (`152.345 JPY`). A DEX search hit's own quote (`WETH`) names the pool, not what its prices
@@ -1069,6 +1069,30 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   30 October, 09:30 on 3 November). Holidays are not modelled; 2h, 3h and 4h candles are cut from Bogotá midnight. **Not done**: a
   portfolio cannot hold them (Colombian pesos are no `PortfolioCurrency`, as for Riyadh and Moscow).
   Live check: `cargo test -p degenview --lib service::wiring::live_tests::live_yahoo_serves_colombian_listings -- --ignored --nocapture`.
+- **Egyptian Exchange listings** (Yahoo Finance only: `.CA`, shown as `EGX`, a row of `yahoo_listing::LISTINGS`)
+  are the 277 active shares and funds from `crates/market-core/src/market/egx.rs`
+  (`egx_listings::EQUITIES`, matched to the exchange's listed companies on 2026-12-27; the 14
+  companies marked delisted are left out), priced in Egyptian pounds on
+  `Grid::Zoned(&CAIRO_ZONE)` (the Cairo clock, UTC+2 with summer time UTC+3 since 2023; the zone
+  carries its transitions to 2040) with week starting Sunday. Each entry carries the exchange
+  ticker (`TAQA`), company name, sector, ISIN and the symbol Yahoo charts (`TAQA.CA` or an
+  ISIN symbol such as `EGS490S1C014.CA`). Yahoo serves 210 older listings with daily history under
+  `TICKER.CA` (SEIGA keeps Yahoo's old `SEIG.CA`), and 41 newer ones (TAQA, HALN, BQDC, UBEE…) only
+  by ISIN `EGS…CA`: their daily chart holds one current-day bar while hourly bars reach 720 days,
+  so days, weeks and months fold from their hours (`natives::YAHOO_EGX_HOURLY`,
+  `egx::folds_days_from_hours`). The other 26 active tickers (EEP, MITR, SPRK…) have no Yahoo chart
+  yet; their catalog symbol is `TICKER.CA` and the chart reports no data. Search adds a catalog match for a ticker (with or without `.CA`),
+  ISIN or company name even when Yahoo's own search misses it, and `stock_listing` falls back to
+  the catalog. Yahoo answers some Cairo listings marked `USD` or with
+  no currency, and its EGX indices with no currency: the listing's exchange decides, not the
+  reported currency (`yahoo_listing::Listing::accepts_any_currency`, `index::StockIndex::accepts_currency`),
+  and `DataSource::price_currency` names `EGP`. `EGX:COMI` reads as `COMI.CA` and `EGX:TAQA` as
+  its ISIN symbol `EGS490S1C014.CA` (`venue::listed_ticker`).
+  Hours (`schedule::EGX`) are 10:00 to 14:30 Cairo time, Sunday to Thursday; holidays are not
+  modelled, and Monday's daily bar is the trading date's Cairo midnight. Indices `^CASE30`,
+  `^EGX30CAPPED.CA`, `^EGX70EWI.CA` and `^EGX100EWI.CA` are rows of `market::index` with
+  `IndexHours::Cairo`. `PortfolioCurrency::Egp` and `AlertCurrency::Egp` let portfolios and converted
+  alerts hold pounds; Frankfurter supplies the rate. Attribution is in `crates/market/src/yahoo/NOTICE.md`.
 - Prediction-market lines: `degenview_market_core::market::line::window(timeframe)` (span and point spacing), read by
   `polymarket::pm_window` and `kalshi::kalshi_window`; the table above has the rules.
 

@@ -447,6 +447,32 @@ fn a_share_on_the_regular_session_folds_its_hours_from_yahoos_hour() {
     }
 }
 
+/// Yahoo's EGX ISIN listings have hourly history and only a current-day daily bar (measured
+/// 2026-12-27): days, weeks and months fold from the hour on Cairo's day grid. An older EGX
+/// ticker keeps Yahoo's daily bars.
+#[test]
+fn an_egx_isin_listing_folds_its_days_from_yahoos_hour() {
+    use crate::VenueSymbol;
+    for text in ["EGS490S1C014.CA", "EGS59231C018.CA", "EGS60171C013-EGP.CA"] {
+        let symbol = VenueSymbol::new(DataSource::Yahoo, text);
+        for length in ["1D", "1W", "1M"] {
+            let plan = symbol.plan(tf(length)).unwrap();
+            assert_eq!(plan.base(), tf("1h"), "{text} {length}");
+            assert_eq!(
+                plan.grid(),
+                Grid::Zoned(&crate::market::bucket::CAIRO_ZONE),
+                "{text} {length}"
+            );
+        }
+        assert_eq!(symbol.plan(tf("2h")).unwrap().base(), tf("1h"), "{text}");
+        assert_eq!(symbol.plan(tf("90m")).unwrap().base(), tf("30m"), "{text}");
+    }
+    for text in ["COMI.CA", "EGSA.CA"] {
+        let symbol = VenueSymbol::new(DataSource::Yahoo, text);
+        assert_eq!(symbol.plan(tf("1D")).unwrap().base(), tf("1D"), "{text}");
+    }
+}
+
 /// Every market whose hours Yahoo cuts otherwise, or was not measured, keeps folding them from
 /// half hours: the extended hours (its hour is the clock's before the open and after the close, and
 /// the 09:30 one between), the grains, an index, a Toronto or European listing and a contract.

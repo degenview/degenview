@@ -36,30 +36,67 @@ pub fn validate(
         {
             return;
         }
-        if call
-            .arguments
-            .iter()
-            .all(|argument| argument.name.is_none())
-        {
-            return;
-        }
+        let has_named = call.arguments.iter().any(|a| a.name.is_some());
         let Some(accepted) = signatures::accepted(name) else {
             return;
         };
-        for argument in call.arguments {
-            let Some(parameter) = argument.name.as_deref() else {
-                continue;
-            };
-            if !accepted.contains(&parameter) {
-                diagnostics.push(Diagnostic::error(
-                    "PINE3077",
-                    DiagnosticCategory::Semantic,
-                    format!(
-                        "The '{name}' function does not have an argument with the name '{parameter}'."
-                    ),
-                    argument.name_range.unwrap_or(argument.value.range()),
-                ));
+        if has_named {
+            for argument in call.arguments {
+                let Some(parameter) = argument.name.as_deref() else {
+                    continue;
+                };
+                if !accepted.contains(&parameter) {
+                    diagnostics.push(Diagnostic::error(
+                        "PINE3077",
+                        DiagnosticCategory::Semantic,
+                        format!(
+                            "The '{name}' function does not have an argument with the name '{parameter}'."
+                        ),
+                        argument.name_range.unwrap_or(argument.value.range()),
+                    ));
+                }
             }
+        }
+        let required = signatures::required(name);
+        if required.is_empty() {
+            return;
+        }
+        let positional = call
+            .arguments
+            .iter()
+            .filter(|a| a.name.is_none())
+            .count();
+        let Some(params) = signatures::parameters(name) else {
+            return;
+        };
+        // A named arg on a slot already filled by position leaves a later slot empty (TV, #1828).
+        let wasted_named = call.arguments.iter().any(|a| {
+            a.name.as_deref().is_some_and(|n| {
+                params
+                    .iter()
+                    .position(|p| *p == n)
+                    .is_some_and(|i| i < positional)
+            })
+        });
+        for (index, param) in params.iter().enumerate() {
+            let assigned = index < positional
+                || call
+                    .arguments
+                    .iter()
+                    .any(|a| a.name.as_deref() == Some(*param));
+            if assigned {
+                continue;
+            }
+            if !required.contains(param) && !wasted_named {
+                continue;
+            }
+            diagnostics.push(Diagnostic::error(
+                "PINE3077",
+                DiagnosticCategory::Semantic,
+                format!("No value assigned to the \"{param}\" parameter in {name}()."),
+                call.range,
+            ));
+            break;
         }
     });
     diagnostics

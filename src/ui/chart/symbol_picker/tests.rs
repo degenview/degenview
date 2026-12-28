@@ -50,6 +50,19 @@ fn stub_search(source: DataSource, query: &str) -> Result<Vec<SearchResult>, Pro
             "AAPL — Apple Inc.",
             "AAPL",
         )]),
+        (DataSource::Yahoo, "bank") => Ok(vec![
+            SearchResult::new(
+                DataSource::Yahoo,
+                "COMI — Commercial International Bank",
+                "COMI.CA",
+            ),
+            SearchResult::new(
+                DataSource::Yahoo,
+                "RY — Royal Bank of Canada",
+                "RY.TO",
+            ),
+            SearchResult::new(DataSource::Yahoo, "AAPL — Apple Inc.", "AAPL"),
+        ]),
         (Alpaca, "btc") => Ok(vec![SearchResult::new(
             Alpaca,
             "BTC — Grayscale Bitcoin Mini Trust",
@@ -1656,6 +1669,72 @@ fn an_index_replaces_the_chart_like_a_market_and_a_view_adds_a_card() {
         panic!("a view adds a card, got {output:?}");
     };
     assert_eq!((card.kind, card.portfolio_id), (CardKind::ValueChart, None));
+}
+
+#[test]
+fn a_country_narrows_the_stock_tabs_and_clears_when_the_tab_has_no_country_filter() {
+    let mut rig = Rig::new(1100.0, "bank");
+    rig.picker.set_scope(Scope::Stocks);
+    rig.settle();
+    assert_eq!(
+        rig.names(),
+        [
+            "COMI — Commercial International Bank",
+            "RY — Royal Bank of Canada",
+            "AAPL — Apple Inc."
+        ]
+    );
+    rig.picker.set_filter(Filter::Country(Some("eg")));
+    rig.settle();
+    assert_eq!(rig.names(), ["COMI — Commercial International Bank"]);
+    rig.picker.set_filter(Filter::Country(Some("ca")));
+    assert_eq!(rig.names(), ["RY — Royal Bank of Canada"]);
+    rig.picker.set_filter(Filter::Country(Some("us")));
+    assert_eq!(rig.names(), ["AAPL — Apple Inc."]);
+    rig.picker.set_filter(Filter::Country(Some("vn")));
+    assert!(rig.names().is_empty(), "no Vietnamese listing here");
+
+    // The country pull-down sits beside the venue pull-down on the stock tabs.
+    rig.picker.set_filter(Filter::Country(None));
+    let menus = rig.picker.filter_menus();
+    let ids: Vec<_> = menus.iter().map(|menu| menu.id).collect();
+    assert_eq!(ids, ["symbol_picker_country", "symbol_picker_venue"]);
+    let country = &menus[0];
+    assert_eq!(country.label, "All countries");
+    let labels: Vec<_> = country
+        .entries
+        .iter()
+        .map(|(_, label)| label.as_str())
+        .collect();
+    assert_eq!(labels[0], "All countries");
+    for name in ["Egypt", "United States", "Canada", "Saudi Arabia", "Colombia"] {
+        assert!(labels.contains(&name), "{name}: {labels:?}");
+    }
+    // Listed by name, after "All countries".
+    let mut sorted = labels[1..].to_vec();
+    sorted.sort_unstable();
+    assert_eq!(&labels[1..], sorted.as_slice());
+    rig.picker.set_filter(Filter::Country(Some("eg")));
+    assert_eq!(rig.picker.filter_menus()[0].label, "Egypt");
+    assert!(rig.picker.filter_menus()[0].active);
+
+    // The ETFs tab has the filter too; a tab without it drops the choice.
+    rig.picker.set_scope(Scope::Etfs);
+    assert!(rig
+        .picker
+        .filter_menus()
+        .iter()
+        .any(|menu| menu.id == "symbol_picker_country"));
+    rig.picker.set_scope(Scope::Crypto);
+    assert!(rig
+        .picker
+        .filter_menus()
+        .iter()
+        .all(|menu| menu.id != "symbol_picker_country"));
+    rig.picker.set_scope(Scope::Stocks);
+    rig.picker.set_filter(Filter::Country(Some("eg")));
+    rig.picker.set_scope(Scope::All);
+    assert_eq!(rig.picker.country, None);
 }
 
 #[test]

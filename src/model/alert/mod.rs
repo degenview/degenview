@@ -323,10 +323,18 @@ pub enum AlertCurrency {
     Gbp,
     Jpy,
     Chf,
+    Egp,
 }
 
 impl AlertCurrency {
-    pub const ALL: [Self; 5] = [Self::Usd, Self::Eur, Self::Gbp, Self::Jpy, Self::Chf];
+    pub const ALL: [Self; 6] = [
+        Self::Usd,
+        Self::Eur,
+        Self::Gbp,
+        Self::Jpy,
+        Self::Chf,
+        Self::Egp,
+    ];
 
     pub fn code(self) -> &'static str {
         match self {
@@ -335,6 +343,7 @@ impl AlertCurrency {
             Self::Gbp => "GBP",
             Self::Jpy => "JPY",
             Self::Chf => "CHF",
+            Self::Egp => "EGP",
         }
     }
 
@@ -350,6 +359,7 @@ impl AlertCurrency {
             Self::Gbp => crate::i18n::tr!("British Pound"),
             Self::Jpy => crate::i18n::tr!("Japanese Yen"),
             Self::Chf => crate::i18n::tr!("Swiss Franc"),
+            Self::Egp => crate::i18n::tr!("Egyptian Pound"),
         }
     }
 
@@ -360,6 +370,7 @@ impl AlertCurrency {
             Self::Gbp => "£",
             Self::Jpy => "¥",
             Self::Chf => "CHF ",
+            Self::Egp => "EGP ",
         }
     }
 
@@ -1177,6 +1188,8 @@ mod tests {
         assert_eq!(AlertCurrency::Eur.format_price(2.0), "€2.00");
         assert_eq!(AlertCurrency::Gbp.format_price(3.14161), "£3.1416");
         assert_eq!(AlertCurrency::Chf.format_price(1_000.0), "CHF 1,000.00");
+        assert_eq!(AlertCurrency::Egp.format_price(1_000.0), "EGP 1,000.00");
+        assert_eq!(AlertCurrency::Egp.code(), "EGP");
         assert_eq!(AlertCurrency::Usd.code(), "USD");
     }
 }
