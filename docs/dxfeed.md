@@ -71,6 +71,17 @@ refresh token does not expire.
 - Sandbox accounts are not supported. Not verified against a real tastytrade account: built from
   developer.tastytrade.com and tested with a fake.
 
+## Futures' terms
+
+dxLink states no tick or contract size: `Profile` has no field for them, and only the demo's
+instrument list is read, which holds `/ES` alone of the futures. The ticks, point values and
+currencies of the usual CME, CBOT, COMEX, NYMEX and CFE
+products are written in `degenview_market_core::market::dxfeed_futures`, matched by product and
+exchange, so every expiry has its own (`DataSource::min_tick`, `quoted_decimals`, Pine's
+`syminfo.mintick` and `pointvalue`, paper orders in whole contracts). An index is written to two places. A product not listed there
+has decimals by the price's size, a tick inferred from the bars and a point value of 1. Add it to
+the table.
+
 ## Ids
 
 As dxFeed writes them: `AAPL`, `SPX`, `BTC/USD:CXDXF`, `/ES:XCME` (a leading slash is a future).
