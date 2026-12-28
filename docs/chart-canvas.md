@@ -438,9 +438,11 @@ at the foot whatever markers stand there, and are painted over them.
   the tag, as TradingView lays them out (measured on its canvas: equal glyph heights, rows 14 CSS px
   apart, left-aligned). The text is black on the greens and light fills and white on the reds and
   dark ones (`on_color`, shared with the other axis tags), since white on the green is hard to read.
-  Comparison-overlay tags keep clear of the whole tag (`TagBand`): the room they have is the plot
-  less the tag, each keeps its side, and one its side has no room for goes to the other, so the
-  plot's edge never pushes a tag back over the countdown. The axis is
+  Every other tag on the price axis (drawings' lines, the extended-hours price, a price-based
+  chart's own close, compared lines) is placed in one pass (`card/axis_tags.rs`), so they stand
+  one under another in price order and keep clear of the whole tag (`TagBand`): a tag above the price
+  line stays above that tag and one below it stays below, and when a side has more tags than room
+  the last price's tag itself moves off its line, as TradingView's does. The axis is
   sized by its prices alone: a countdown longer than they are (`HH:MM:SS`) takes the tag left over
   the plot, with the delay mark and the overlay tags drawn in the plot keeping clear of it, so the
   countdown never changes the axis's width. The tag is measured with each digit written as the
@@ -520,8 +522,8 @@ market, not the look.
 - The watermark has no separate symbol/description/interval toggles or custom text.
 - Only solid/dashed/dotted line styles (TradingView's library has more).
 - Charts are per-chart settings only; there is no document-wide "apply to every window".
-- The crosshair's price pill and a drawing's price tag paint over the last-price tag, countdown
-  row included, as they do over the price alone.
+- The crosshair's price pill paints over the last-price tag, countdown row included, as it does
+  over the price alone.
 - No countdown for the stocks of other exchanges (European, Saudi, Vietnamese, Russian), options,
   formulas of stocks and Oanda's currencies (no weekend known), and none for CoinGecko. A stock's
   count follows the clock its data has reached (`market_time_ms`), so Alpaca's extended, 24 hour

@@ -349,6 +349,32 @@ fn drawings_stay_where_their_prices_are_in_percent_and_indexed() {
 }
 
 #[test]
+fn a_drawings_price_tag_steps_aside_for_the_last_prices() {
+    let mut chart = Chart::new();
+    let last = chart.candles.last().expect("candles").close;
+    let line = [Drawing::sample(
+        Tool::HorizontalLine,
+        1,
+        &[anchor(290, last)],
+        Tool::HorizontalLine.default_style(),
+    )
+    .expect("builds")];
+    let price = crate::model::PriceFormat::AUTO.format(last);
+    let shapes = chart.draw(&line);
+    let heights: Vec<f32> = shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(text) if text.galley.text() == price => Some(text.pos.y),
+            _ => None,
+        })
+        .collect();
+    let [first, second] = heights[..] else {
+        panic!("the last price's tag and the line's: {heights:?}");
+    };
+    assert!((first - second).abs() > 14.0, "apart: {first} and {second}");
+}
+
+#[test]
 fn a_price_tag_on_the_axis_reads_as_the_axis_does_while_the_line_keeps_its_price() {
     let line = [drawing(Tool::HorizontalLine, 1)];
     let tag_price = line[0].anchors()[0].price;
