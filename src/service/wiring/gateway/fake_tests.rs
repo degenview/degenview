@@ -5,9 +5,14 @@
 use super::bars::Patience;
 use super::fake_tws::{CLIENT_ID_IN_USE, FakeTws, NO_SECURITY_DEFINITION, PACING_VIOLATION};
 use super::{Connection, TwsGateway};
+use degenview_market::ports::context::MarketContext;
+use degenview_market::ports::fakes;
 use degenview_market::ports::gateway::{Bar, BarsRequest, Error, Gateway, Stamp};
-use degenview_market_core::Timeframe;
+use degenview_market::venue::candles::{CandleRequest, CandleSource};
+use degenview_market::venues::Venues;
 use degenview_market_core::market::option::{self, Right};
+use degenview_market_core::{DataSource, Timeframe, VenueSymbol};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// Wednesday 2026-12-16 10:31:30 in New York: an hour into a session, no holiday near.
@@ -707,5 +712,36 @@ fn a_grains_prices_are_in_cents_whichever_unit_the_program_quotes() {
             "{ticker} {}",
             prices[0].last
         );
+    }
+}
+
+/// A script's `request.security` asks for a window that ends where its chart's forming bar does,
+/// after now: it has to follow the market, not the first answer.
+#[test]
+fn a_window_ending_after_now_follows_a_futures_market() {
+    let (fake, gateway) = rig();
+    let ports = fakes::Rig::new();
+    ports.clock.advance(Duration::from_millis(
+        (MIDSESSION * 1000 - fakes::Rig::NOON) as u64,
+    ));
+    let venue = Venues::new(&MarketContext {
+        gateway: Arc::new(gateway),
+        ..ports.context()
+    })
+    .ibkr;
+    let symbol = VenueSymbol::new(DataSource::Ibkr, "ES1!");
+    let end = (MIDSESSION + 1800) * 1000;
+    let read = || {
+        let window = CandleRequest::between(&symbol, Timeframe::MINUTE_1, end - 3_600_000, end, 5);
+        venue.fetch_candles(&window).expect("candles")
+    };
+    let first = read().last().expect("a bar").open_time;
+
+    fake.set_now(MIDSESSION + 180);
+    ports.clock.advance(Duration::from_secs(180));
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while read().last().expect("a bar").open_time < first + 180_000 {
+        assert!(Instant::now() < deadline, "the answer did not move on");
+        std::thread::sleep(Duration::from_millis(100));
     }
 }

@@ -672,7 +672,7 @@ fn a_past_answer_of_nothing_is_not_asked_again() {
 }
 
 #[test]
-fn a_window_that_ends_after_now_is_asked_again_as_the_newest() {
+fn a_window_that_ends_after_now_is_asked_again() {
     let rig = Rig::new();
     es_months(&rig);
     let venue = venue(&rig);
@@ -682,7 +682,7 @@ fn a_window_that_ends_after_now_is_asked_again_as_the_newest() {
     for _ in 0..2 {
         venue.page("ESZ2026", Timeframe::MINUTE_1, 2, end).unwrap();
     }
-    let asked = ("ESZ2026".to_owned(), None);
+    let asked = ("ESZ2026".to_owned(), end);
     assert_eq!(bar_requests(&rig), [asked.clone(), asked]);
 }
 

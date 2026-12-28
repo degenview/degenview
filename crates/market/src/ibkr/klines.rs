@@ -104,12 +104,10 @@ impl Ibkr {
             let skip = held.candles.len().saturating_sub(limit);
             return Ok(held.candles[skip..].to_vec());
         }
-        // A window that ends after now is the newest bars: those the program keeps current.
-        let ends = before.filter(|before| !future || over || *before <= now);
         let request = BarsRequest {
             ticker,
             length: base,
-            before_ms: ends,
+            before_ms: before,
             count: limit,
         };
         let bars = match self.gateway.bars(&request) {
