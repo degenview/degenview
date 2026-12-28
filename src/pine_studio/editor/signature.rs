@@ -56,20 +56,35 @@ pub fn help_with(source: &str, caret: usize, table: &SymbolTable) -> Option<Help
     builtin_help(call)
 }
 
-/// Help for a builtin, in the first of its forms that takes what is typed: every keyword, and the
-/// argument the caret is in.
+/// Whether `form` can be the call as written: it has every keyword, a place for every positional
+/// argument, and none is a literal the parameter there cannot be.
+fn fits(form: &signature_forms::Form, call: &CallAt) -> bool {
+    let parameters = &form.parameters;
+    let variadic = parameters.last().is_some_and(|last| last.ends_with('…'));
+    call.arguments.iter().enumerate().all(|(index, argument)| {
+        match (&argument.keyword, parameters.get(index)) {
+            (Some(keyword), _) => parameters.contains(keyword),
+            (None, Some(parameter)) => argument
+                .literal
+                .is_none_or(|literal| signature_forms::takes(parameter, literal)),
+            (None, None) => variadic,
+        }
+    })
+}
+
+/// Help for a builtin, in the first of its forms that fits what is written.
 fn builtin_help(call: CallAt) -> Option<Help> {
     let mut forms = signature_forms::forms(&call.name)?;
+    // A call that fits none is half typed or wrong: its keywords still say which form is meant.
     let named = |form: &signature_forms::Form| {
-        call.named
+        call.arguments
             .iter()
+            .filter_map(|a| a.keyword.as_ref())
             .all(|keyword| form.parameters.contains(keyword))
     };
-    let reaches =
-        |form: &signature_forms::Form| active_parameter(&form.parameters, &call).is_some();
     let chosen = forms
         .iter()
-        .position(|form| named(form) && reaches(form))
+        .position(|form| fits(form, &call))
         .or_else(|| forms.iter().position(named))
         .unwrap_or_default();
     let overloads = forms.len() - 1;
@@ -285,6 +300,29 @@ mod tests {
             at_end("ta.vwap(hlc3, true, ").unwrap().returns,
             "[series float, series float, series float]"
         );
+    }
+
+    #[test]
+    fn a_literal_already_written_rules_forms_out() {
+        let marked = |text: &str| {
+            let found = help(text, text.chars().count()).unwrap();
+            found.parameters[found.active.unwrap()].clone()
+        };
+        assert_eq!(marked("time(\"D\", \"0000-0000\", 2"), "bars_back");
+        assert_eq!(marked("time(\"D\", \"0000-0000\", \"UTC\""), "timezone");
+        assert_eq!(marked("timestamp(\"20 Aug 2024\""), "dateString");
+        assert_eq!(marked("timestamp(\"UTC\", "), "year");
+        assert_eq!(
+            marked("fill(hline1 = a, hline2 = b, top_value = "),
+            "top_value"
+        );
+    }
+
+    #[test]
+    fn a_keyword_after_the_caret_still_picks_the_form() {
+        let text = "label.new(text = \"hello\", point = p)";
+        let found = help(text, "label.new(text = ".len()).unwrap();
+        assert_eq!(found.parameters[0], "point");
     }
 
     #[test]

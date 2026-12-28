@@ -103,7 +103,7 @@ color.rgb:red,green,blue,transp
 color.t:color
 dayofmonth:time,timezone
 dayofweek:time,timezone
-fill:hline1,hline2,color,title,editable,fillgaps,display|plot1,plot2,color,title,editable,show_last,fillgaps,display|plot1,plot2,top_value,bottom_value,top_color,bottom_color,title,display,fillgaps,editable
+fill:hline1,hline2,color,title,editable,fillgaps,display|plot1,plot2,color,title,editable,show_last,fillgaps,display|plot1,plot2,top_value,bottom_value,top_color,bottom_color,title,display,fillgaps,editable|hline1,hline2,top_value,bottom_value,top_color,bottom_color,title,display,fillgaps,editable
 fixnan:source
 float:x
 footprint.buy_volume:id
@@ -473,7 +473,7 @@ time_close:timeframe,session,timezone,bars_back,timeframe_bars_back|timeframe,se
 timeframe.change:timeframe
 timeframe.from_seconds:seconds
 timeframe.in_seconds:timeframe
-timestamp:year,month,day,hour,minute,second|timezone,year,month,day,hour,minute,second|dateString
+timestamp:year,month,day,hour,minute,second|dateString|timezone,year,month,day,hour,minute,second
 volume_row.buy_volume:id
 volume_row.delta:id
 volume_row.down_price:id

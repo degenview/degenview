@@ -331,7 +331,7 @@ const SIGNATURES: &[(&str, &str, &str)] = &[
     (
         "timestamp",
         "year, month, day, hour, minute, second",
-        "const int",
+        "series int",
     ),
     ("weekofyear", "time, timezone", "series int"),
     ("year", "time, timezone", "series int"),

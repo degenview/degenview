@@ -3,6 +3,7 @@
 //! (in `char` indices, what egui's cursor counts) and returns one contiguous [`Edit`], or `None`
 //! to let the text field handle the input normally.
 
+use degenview_pine::compiler::signature_forms::Literal;
 use degenview_pine::syntax::lexer::{Lexer, once_opens_block};
 use degenview_pine::syntax::token::TokenKind;
 use std::ops::Range;
@@ -222,6 +223,14 @@ impl Context {
     /// Whether `at` sits after the `//` of a comment on its line (typing there is plain text).
     fn inside_comment(&self, at: usize) -> bool {
         self.comments.iter().any(|r| r.start < at && at <= r.end)
+    }
+
+    /// The text of `range` without its comments.
+    fn code(&self, range: Range<usize>) -> String {
+        range
+            .filter(|at| !self.comments.iter().any(|r| r.contains(at)))
+            .map(|at| self.chars[at])
+            .collect()
     }
 
     /// Whether the character at `at` sits inside a string literal or a comment.
@@ -796,45 +805,76 @@ pub struct CallAt {
     pub name: String,
     pub argument: usize,
     pub keyword: Option<String>,
-    /// Every keyword written in the call up to the caret's argument, that one included.
-    pub named: Vec<String>,
+    /// Every argument of the call, those after the caret included.
+    pub arguments: Vec<Argument>,
 }
 
-/// Where the name before the `(` at `open` ends: before the type list of a generic constructor,
-/// the only calls that have one, so that a comparison (`a > (b)`) is never read as one.
+/// One argument as far as it tells the forms of a call apart.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Argument {
+    pub keyword: Option<String>,
+    /// Of a positional argument that starts as a literal.
+    pub literal: Option<Literal>,
+}
+
+impl Argument {
+    /// Reads one argument, comments already taken out.
+    fn read(text: &str) -> Self {
+        let text = text.trim();
+        let keyword = text.split_once('=').and_then(|(left, right)| {
+            let left = left.trim();
+            let valid = !left.is_empty() && left.chars().all(|c| c.is_alphanumeric() || c == '_');
+            (valid && !right.starts_with('=')).then(|| left.to_owned())
+        });
+        let literal = match text.chars().next() {
+            _ if keyword.is_some() => None,
+            Some('"' | '\'') => Some(Literal::Text),
+            Some('[') => Some(Literal::List),
+            Some(c) if c.is_ascii_digit() || "+-.".contains(c) => {
+                text.parse::<f64>().ok().map(|_| Literal::Number)
+            }
+            _ => None,
+        };
+        Self { keyword, literal }
+    }
+}
+
+/// Where the name of the call opened at `open` ends: before blanks, and before the type list of a
+/// generic constructor, the only calls that have one, so that a comparison (`a > (b)`) is never
+/// read as one.
 fn name_end(chars: &[char], open: usize) -> usize {
-    if open == 0 || chars[open - 1] != '>' {
-        return open;
+    let before_blanks = |mut at: usize| {
+        while at > 0 && matches!(chars[at - 1], ' ' | '\t') {
+            at -= 1;
+        }
+        at
+    };
+    let end = before_blanks(open);
+    if end == 0 || chars[end - 1] != '>' {
+        return end;
     }
     let is_type = |c: &char| c.is_alphanumeric() || "_., []".contains(*c);
-    let mut start = open - 1;
+    let mut start = end - 1;
     while start > 0 && is_type(&chars[start - 1]) {
         start -= 1;
     }
     if start == 0 || chars[start - 1] != '<' {
-        return open;
+        return end;
     }
-    let head: String = chars[..start - 1].iter().rev().take(10).collect();
-    let head: String = head.chars().rev().collect();
+    let name_end = before_blanks(start - 1);
+    let head: String = chars[name_end.saturating_sub(10)..name_end]
+        .iter()
+        .collect();
     let generic = ["array.new", "matrix.new", "map.new"]
         .iter()
         .any(|name| head.ends_with(name));
-    if generic { start - 1 } else { open }
-}
-
-/// The `name` of a `name = value` argument.
-fn keyword_of(argument: &[char]) -> Option<String> {
-    let argument: String = argument.iter().collect();
-    let (left, right) = argument.split_once('=')?;
-    let left = left.trim();
-    let valid = !left.is_empty() && left.chars().all(|c| c.is_alphanumeric() || c == '_');
-    (valid && !right.starts_with('=')).then(|| left.to_owned())
+    if generic { name_end } else { end }
 }
 
 pub fn enclosing_call(text: &str, caret: usize) -> Option<CallAt> {
     let context = Context::new(text, caret..caret);
     let opener = context.enclosing_opener(caret)?;
-    let (open, kind, _) = context.delimiters[opener];
+    let (open, kind, closer) = context.delimiters[opener];
     if kind != '(' {
         return None;
     }
@@ -848,48 +888,41 @@ pub fn enclosing_call(text: &str, caret: usize) -> Option<CallAt> {
     if name.is_empty() || name.starts_with(|c: char| c.is_ascii_digit()) {
         return None;
     }
+    // The call is read to its closing bracket. One still being typed has none, and the lines below
+    // are not its arguments, so it is read to the end of the caret's line.
+    let length = context.chars.len();
+    let caret = caret.min(length);
+    let limit = match closer {
+        Some(closer) => context.delimiters[closer].0,
+        None => (caret..length)
+            .find(|&i| matches!(context.chars[i], '\n' | '\r') && !context.in_text(i))
+            .unwrap_or(length),
+    };
     let (mut depth, mut argument, mut segment_start) = (0usize, 0usize, open + 1);
-    let mut named = Vec::new();
-    for i in open + 1..caret.min(context.chars.len()) {
+    let mut arguments = Vec::new();
+    for i in open + 1..limit {
         if context.in_text(i) {
             continue;
         }
         match context.chars[i] {
             '(' | '[' => depth += 1,
-            ')' | ']' => depth = depth.saturating_sub(1),
+            ')' | ']' if depth == 0 => break,
+            ')' | ']' => depth -= 1,
             ',' if depth == 0 => {
-                named.extend(keyword_of(&context.chars[segment_start..i]));
-                argument += 1;
+                arguments.push(Argument::read(&context.code(segment_start..i)));
+                argument += usize::from(i < caret);
                 segment_start = i + 1;
             }
             _ => {}
         }
     }
-    // The keyword may be the word the caret is in (`tool|tip = x`), so the argument is read on to
-    // its end: the next comma or closing bracket at its own depth, never past the line (a call
-    // still being typed has no closer, and the lines below are not its arguments).
-    let caret = caret.min(context.chars.len());
-    let mut end = caret;
-    let mut ahead = 0usize;
-    while end < context.chars.len() && !matches!(context.chars[end], '\n' | '\r') {
-        if !context.in_text(end) {
-            match context.chars[end] {
-                '(' | '[' => ahead += 1,
-                ')' | ']' if ahead == 0 => break,
-                ')' | ']' => ahead -= 1,
-                ',' if ahead == 0 => break,
-                _ => {}
-            }
-        }
-        end += 1;
-    }
-    let keyword = keyword_of(&context.chars[segment_start..end]);
-    named.extend(keyword.clone());
+    arguments.push(Argument::read(&context.code(segment_start..limit)));
+    let keyword = arguments.get(argument).and_then(|a| a.keyword.clone());
     Some(CallAt {
         name,
         argument,
         keyword,
-        named,
+        arguments,
     })
 }
 
@@ -1174,66 +1207,54 @@ mod tests {
 
     #[test]
     fn the_enclosing_call_knows_its_name_argument_and_keyword() {
-        let at = |text: &str| enclosing_call(text, text.chars().count());
-        assert_eq!(
-            at("plot(close, "),
-            Some(CallAt {
-                name: "plot".into(),
-                argument: 1,
-                keyword: None,
-                named: vec![]
-            })
-        );
-        assert_eq!(
-            at("x = ta.sma(close"),
-            Some(CallAt {
-                name: "ta.sma".into(),
-                argument: 0,
-                keyword: None,
-                named: vec![]
-            })
-        );
+        let call = |text: &str| enclosing_call(text, text.chars().count());
+        let at = |text: &str| call(text).map(|c| (c.name, c.argument, c.keyword));
+        assert_eq!(at("plot(close, "), Some(("plot".into(), 1, None)));
+        assert_eq!(at("x = ta.sma(close"), Some(("ta.sma".into(), 0, None)));
         assert_eq!(
             at("plot(close, title = "),
-            Some(CallAt {
-                name: "plot".into(),
-                argument: 1,
-                keyword: Some("title".into()),
-                named: vec!["title".into()]
-            })
+            Some(("plot".into(), 1, Some("title".into())))
         );
         // Nested calls and brackets: the commas of inner calls don't count.
-        assert_eq!(at("plot(f(a, b), x[1, 2], ").map(|c| c.argument), Some(2));
+        assert_eq!(call("plot(f(a, b), x[1, 2], ").map(|c| c.argument), Some(2));
         assert_eq!(
-            at("plot(f(a, ").map(|c| (c.name, c.argument)),
+            call("plot(f(a, ").map(|c| (c.name, c.argument)),
             Some(("f".into(), 1))
         );
         // A closed call, a bare group and text are not calls.
         assert_eq!(at("plot(close) "), None);
         assert_eq!(at("(1 + "), None);
-        assert_eq!(
-            at("plot(\"a, b"),
-            Some(CallAt {
-                name: "plot".into(),
-                argument: 0,
-                keyword: None,
-                named: vec![]
-            })
-        );
+        assert_eq!(at("plot(\"a, b"), Some(("plot".into(), 0, None)));
         // Generic constructors are named without their type; a comparison is not a type.
-        let name = |text: &str| at(text).map(|c| c.name);
+        let name = |text: &str| call(text).map(|c| c.name);
         for text in [
             "array.new<float>(",
             "x = map.new<string, float>(",
             "matrix.new<lib.T>(",
+            "array.new<float> (",
+            "matrix.new <int>(",
         ] {
             assert!(name(text).unwrap().ends_with(".new"), "{text}");
         }
         assert_eq!(name("a < b > ("), None);
         assert_eq!(name("x.new<float>("), None);
+        assert_eq!(name("ta.sma (").as_deref(), Some("ta.sma"));
+        // Every argument is read: those after the caret, on further lines and past comments.
+        let text = "label.new(text = \"a\",
+     // note
+     point = p, 2, 'b')
+x = 1";
+        let found = enclosing_call(text, 12).unwrap();
+        let keywords: Vec<_> = found
+            .arguments
+            .iter()
+            .map(|a| a.keyword.as_deref())
+            .collect();
+        assert_eq!(keywords, [Some("text"), Some("point"), None, None]);
+        let literals: Vec<_> = found.arguments.iter().map(|a| a.literal).collect();
         assert_eq!(
-            at("plot(title = x, color = ").map(|c| c.named),
-            Some(vec!["title".into(), "color".into()])
+            literals,
+            [None, None, Some(Literal::Number), Some(Literal::Text)]
         );
         assert_eq!(at("x == "), None);
     }

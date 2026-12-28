@@ -6,6 +6,44 @@ use super::signatures;
 
 const LISTS: &str = include_str!("tradingview_parameters.txt");
 
+/// What a written argument plainly is, for telling forms apart while typing.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Literal {
+    Number,
+    Text,
+    List,
+}
+
+/// Whether `parameter` can be given that literal. Only the parameters at which forms differ are
+/// told apart; any other takes everything.
+pub fn takes(parameter: &str, literal: Literal) -> bool {
+    match parameter {
+        "color" | "dateString" | "session" | "timezone" => literal != Literal::Number,
+        "bars_back"
+        | "timeframe_bars_back"
+        | "minval"
+        | "year"
+        | "month"
+        | "day"
+        | "hour"
+        | "minute"
+        | "second"
+        | "top_value"
+        | "bottom_value"
+        | "x"
+        | "y"
+        | "x1"
+        | "y1"
+        | "x2"
+        | "y2"
+        | "left"
+        | "top"
+        | "right"
+        | "bottom" => literal == Literal::Number,
+        _ => true,
+    }
+}
+
 /// One way to call a built-in.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Form {
@@ -16,7 +54,6 @@ pub struct Form {
 
 /// Every form of `name` worth showing, or None for a function without a list.
 pub fn forms(name: &str) -> Option<Vec<Form>> {
-    let returns = signatures::returns(name);
     let mut forms: Vec<Vec<String>> = Vec::new();
     for form in listed(name) {
         let shorter = |a: &[String], b: &[String]| {
@@ -38,18 +75,21 @@ pub fn forms(name: &str) -> Option<Vec<Form>> {
             returns,
         }]);
     }
-    let form = |parameters: Vec<String>| {
-        let bands = name == "ta.vwap" && parameters.iter().any(|p| p == "stdev_mult");
-        Form {
-            returns: if bands {
-                "[series float, series float, series float]"
-            } else {
-                returns
-            },
-            parameters,
-        }
+    let form = |parameters: Vec<String>| Form {
+        returns: returns_of(name, &parameters),
+        parameters,
     };
     Some(forms.into_iter().map(form).collect())
+}
+
+/// What one form of an overloaded built-in returns, where the forms differ.
+fn returns_of(name: &str, parameters: &[String]) -> &'static str {
+    let has = |wanted: &str| parameters.iter().any(|p| p == wanted);
+    match name {
+        "ta.vwap" if has("stdev_mult") => "[series float, series float, series float]",
+        "timestamp" if has("dateString") => "const int",
+        _ => signatures::returns(name),
+    }
 }
 
 /// The forms as the lists write them, a variadic tail shown as `args…`.
@@ -71,6 +111,7 @@ fn listed(name: &str) -> impl Iterator<Item = Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::forms;
+    use crate::outputs::visuals::FillForm;
 
     fn first_names(name: &str) -> Vec<String> {
         let forms = forms(name).unwrap();
@@ -82,9 +123,29 @@ mod tests {
         assert_eq!(first_names("label.new"), ["x", "point"]);
         assert_eq!(first_names("line.new"), ["x1", "first_point"]);
         assert_eq!(first_names("box.new"), ["left", "top_left"]);
-        assert_eq!(first_names("timestamp"), ["year", "timezone", "dateString"]);
+        assert_eq!(first_names("timestamp"), ["year", "dateString", "timezone"]);
         assert_eq!(first_names("log.info"), ["message", "formatString"]);
-        assert_eq!(forms("fill").unwrap().len(), 3);
+        let returns: Vec<_> = forms("timestamp")
+            .unwrap()
+            .iter()
+            .map(|f| f.returns)
+            .collect();
+        assert_eq!(returns, ["series int", "const int", "series int"]);
+    }
+
+    #[test]
+    fn fill_has_every_form_the_engine_takes() {
+        let listed: Vec<Vec<String>> = forms("fill")
+            .unwrap()
+            .into_iter()
+            .map(|f| f.parameters)
+            .collect();
+        for gradient in [false, true] {
+            for hlines in [false, true] {
+                let form = FillForm::new(gradient, hlines).parameters();
+                assert!(listed.iter().any(|l| *l == form), "{form:?}");
+            }
+        }
     }
 
     #[test]
