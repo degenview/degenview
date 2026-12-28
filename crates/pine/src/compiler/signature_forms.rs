@@ -14,6 +14,10 @@ pub enum ValueKind {
     List,
     /// A `chart.point`.
     Point,
+    /// What `plot()` returns.
+    Plot,
+    /// What `hline()` returns.
+    Hline,
 }
 
 /// Whether `parameter` can be given a value of that kind. Only the parameters at which forms differ are
@@ -45,6 +49,8 @@ pub fn takes(parameter: &str, kind: ValueKind) -> bool {
         "point" | "first_point" | "second_point" | "top_left" | "bottom_right" => {
             kind == ValueKind::Point
         }
+        "plot1" | "plot2" => kind == ValueKind::Plot,
+        "hline1" | "hline2" => kind == ValueKind::Hline,
         _ => true,
     }
 }

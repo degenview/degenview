@@ -1202,16 +1202,23 @@ impl Builder<'_> {
                 .collect()
         };
         let header_end = tokens.last().map_or(0, |t| t.range.end);
+        // A counter starts with what stands between `=` and `to`.
+        let start = (tokens[split].kind == TokenKind::Assign)
+            .then(|| tokens[split + 1..].iter().position(|t| t.is_word("to")))
+            .flatten()
+            .filter(|length| *length > 0)
+            .map(|length| self.text(&tokens[split + 1..split + 1 + length]));
         for name in &names {
             let token = &tokens[*name];
             if let Some(text) = token.name() {
-                self.declare(
+                let id = self.declare(
                     loop_scope,
                     text,
                     Kind::LoopVariable,
                     token.range.clone(),
                     header_end,
                 );
+                self.table.symbols[id].initialiser.clone_from(&start);
             }
         }
         let rest: Vec<Tok> = tokens[split + 1..]

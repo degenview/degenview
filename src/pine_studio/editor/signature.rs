@@ -9,6 +9,10 @@ use degenview_pine::check::builtin_types;
 use degenview_pine::compiler::{
     signature_forms, signature_forms::ValueKind, signatures, symbol_catalog,
 };
+use degenview_pine::syntax::ast::{BinaryOperator, Expression, Literal, Statement, UnaryOperator};
+use degenview_pine::syntax::lexer::Lexer;
+use degenview_pine::syntax::parser::Parser;
+use degenview_pine::syntax::token::Limits;
 
 /// What to show: the call, its parameters, and which one the caret is on.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -59,45 +63,96 @@ pub fn help_with(source: &str, caret: usize, table: &SymbolTable) -> Option<Help
     builtin_help(call, caret, table)
 }
 
-/// What `value` plainly is, read at `at`: a literal, a variable by its declared type or what it
-/// starts with, a builtin's variable or result. None for anything else, which fits every form.
+/// How far a value is followed through the variables it is made of.
+const KIND_DEPTH: u8 = 8;
+
+/// What the argument `value` plainly is, read at `at`. None when that is not known, which fits
+/// every form.
 fn kind_of(value: &str, at: usize, table: &SymbolTable) -> Option<ValueKind> {
-    let value = value.trim();
-    let first = value.chars().next()?;
-    if matches!(first, '"' | '\'') {
+    // A string still being typed does not parse, and is a string all the same.
+    if value.starts_with(['"', '\'']) {
         return Some(ValueKind::Text);
     }
-    if first == '[' {
-        return Some(ValueKind::List);
+    kind_of_text(value, at, table, KIND_DEPTH)
+}
+
+fn kind_of_text(value: &str, at: usize, table: &SymbolTable, depth: u8) -> Option<ValueKind> {
+    let lexed = Lexer::new(value).lex();
+    let mut parser = Parser::new(lexed.tokens, Limits::default(), Default::default());
+    let (statements, errors) = parser.parse();
+    match statements.as_slice() {
+        [Statement::Expression(expression)] if errors.is_empty() => {
+            kind_of_expression(expression, at, table, depth)
+        }
+        _ => None,
     }
-    if first.is_ascii_digit() || "+-.".contains(first) {
-        return value.parse::<f64>().ok().map(|_| ValueKind::Number);
+}
+
+/// The kind of a value by the script's declarations and the engine's builtins.
+fn kind_of_expression(
+    expression: &Expression,
+    at: usize,
+    table: &SymbolTable,
+    depth: u8,
+) -> Option<ValueKind> {
+    let depth = depth.checked_sub(1)?;
+    let of = |inner: &Expression| kind_of_expression(inner, at, table, depth);
+    match expression {
+        Expression::Literal(Literal::Int(_) | Literal::Float(_), _) => Some(ValueKind::Number),
+        Expression::Literal(Literal::String(_), _) => Some(ValueKind::Text),
+        Expression::Tuple(..) => Some(ValueKind::List),
+        Expression::Identifier(name, _) => kind_of_name(name, at, table, depth),
+        Expression::History { base, .. } => of(base),
+        Expression::Unary { op, operand, .. } if *op != UnaryOperator::Not => of(operand),
+        // Both sides of `+` are of one kind; the other arithmetic is between numbers only.
+        Expression::Binary { lhs, op, rhs, .. } => match op {
+            BinaryOperator::Add => of(lhs).or_else(|| of(rhs)),
+            BinaryOperator::Subtract
+            | BinaryOperator::Multiply
+            | BinaryOperator::Divide
+            | BinaryOperator::Modulo
+            | BinaryOperator::Power => Some(ValueKind::Number),
+            _ => None,
+        },
+        Expression::Ternary {
+            when_true,
+            when_false,
+            ..
+        } => of(when_true).or_else(|| of(when_false)),
+        Expression::Call {
+            name, arguments, ..
+        } => {
+            // `input()` takes its type from the default it is given.
+            if name == "input" {
+                return of(&arguments.first()?.value);
+            }
+            builtin_types::input_result(name)
+                .and_then(|kind| of_type(kind.name()))
+                .or_else(|| of_type(signatures::returns(name)))
+        }
+        _ => None,
     }
-    let is_path = |c: char| c.is_alphanumeric() || c == '_' || c == '.';
-    let (path, rest) = value.split_at(value.find(|c| !is_path(c)).unwrap_or(value.len()));
-    let rest = rest.trim_start();
-    if rest.starts_with('(') {
-        // `input()` takes its type from the default it is given.
-        let returns = signatures::returns(path);
-        return builtin_types::input_result(path)
-            .and_then(|kind| of_type(kind.name()))
-            .or_else(|| of_type(returns));
-    }
-    if !rest.is_empty() {
-        return None;
-    }
-    if let Some(symbol) = table.value_at(path, at) {
+}
+
+/// A variable by its declared type or what it starts with, a field of a type the script declares,
+/// or a builtin variable.
+fn kind_of_name(name: &str, at: usize, table: &SymbolTable, depth: u8) -> Option<ValueKind> {
+    if let Some(symbol) = table.value_at(name, at) {
         return match &symbol.type_name {
             Some(written) => of_type(written),
             // Read where it is declared, where only earlier names are visible.
-            None => kind_of(
+            None => kind_of_text(
                 symbol.initialiser.as_deref()?,
                 symbol.declaration.start,
                 table,
+                depth,
             ),
         };
     }
-    of_type(builtin_types::identifier(path).kind()?.name())
+    if let Some(written) = table.type_of_path(name, at) {
+        return of_type(&written?);
+    }
+    of_type(builtin_types::identifier(name).kind()?.name())
 }
 
 /// The kind of a type as written (`series int`, `string`).
@@ -106,6 +161,8 @@ fn of_type(written: &str) -> Option<ValueKind> {
         "int" | "float" => Some(ValueKind::Number),
         "string" => Some(ValueKind::Text),
         "chart.point" => Some(ValueKind::Point),
+        "plot" => Some(ValueKind::Plot),
+        "hline" => Some(ValueKind::Hline),
         _ => None,
     }
 }
@@ -410,6 +467,45 @@ mod tests {
         for point in ["p", "chart.point.now()", "chart.point.from_index(n, close)"] {
             assert_eq!(marked(&format!("label.new({point}, ")), "text", "{point}");
         }
+    }
+
+    #[test]
+    fn an_argument_is_typed_from_everything_it_is_made_of() {
+        let script = "h = hline(1)\np = plot(close)\nk = input(2)\nw = input(\"a\")\n\
+                      type Foo\n    float v\nfoo = Foo.new()\na1 = close + open\n\
+                      a2 = a1 + a1\n";
+        let marked = |line: &str| {
+            let text = format!("{script}{line}");
+            let found = help(&text, text.chars().count()).unwrap();
+            found.parameters[found.active.unwrap()].clone()
+        };
+        for offset in [
+            "k",
+            "k + 1",
+            "-k",
+            "(k)",
+            "k > 0 ? 1 : 2",
+            "close[1]",
+            "foo.v",
+            "a2",
+        ] {
+            let line = format!("time(\"D\", w, {offset}");
+            assert_eq!(marked(&line), "bars_back", "{offset}");
+        }
+        for zone in ["w", "w + \"x\"", "k > 0 ? w : \"UTC\"", "k > 0"] {
+            let line = format!("time(\"D\", w, {zone}");
+            assert_eq!(marked(&line), "timezone", "{zone}");
+        }
+        assert_eq!(marked("for i = 0 to 3\n    time(\"D\", w, i"), "bars_back");
+        // The handles say which fill is meant.
+        let forms = |line: &str| {
+            let text = format!("{script}{line}");
+            help(&text, text.chars().count()).unwrap().parameters[..3].join(" ")
+        };
+        assert_eq!(forms("fill(h, h, "), "hline1 hline2 color");
+        assert_eq!(forms("fill(p, p, "), "plot1 plot2 color");
+        assert_eq!(forms("fill(h, h, 10, "), "hline1 hline2 top_value");
+        assert_eq!(forms("fill(p, p, 10, "), "plot1 plot2 top_value");
     }
 
     #[test]
