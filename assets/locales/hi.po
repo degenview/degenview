@@ -7923,12 +7923,8 @@ msgid "Hide Others"
 msgstr "अन्य छिपाएँ"
 
 #: src/ui/workspace/tool_sidebar.rs
-msgid "Hide Paper Trading"
-msgstr "पेपर ट्रेडिंग छिपाएँ"
-
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Hide Paper Trading panel"
-msgstr "पेपर ट्रेडिंग पैनल छिपाएँ"
+msgid "Hide trading panel"
+msgstr "ट्रेडिंग पैनल छिपाएँ"
 
 #: src/pine_studio/menu_bar/view.rs
 msgid "Hide Preview Chart"
@@ -12425,7 +12421,6 @@ msgstr "पेन विभाजक"
 msgid "Panning one chart moves the others to the same point in time."
 msgstr "एक चार्ट को खिसकाने पर बाकी भी समय के उसी बिंदु पर चले जाते हैं।"
 
-#: src/ui/workspace/tool_sidebar.rs
 msgid "Paper Trading"
 msgstr "पेपर ट्रेडिंग"
 
@@ -15870,8 +15865,12 @@ msgid "Show Next Tab"
 msgstr "अगला टैब दिखाएँ"
 
 #: src/ui/workspace/tool_sidebar.rs
-msgid "Show Paper Trading panel"
-msgstr "पेपर ट्रेडिंग पैनल दिखाएँ"
+msgid "Show trading panel"
+msgstr "ट्रेडिंग पैनल दिखाएँ"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Trading panel"
+msgstr "ट्रेडिंग पैनल"
 
 #: src/pine_studio/menu_bar/view.rs
 msgid "Show Preview Chart"

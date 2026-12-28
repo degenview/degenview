@@ -8795,12 +8795,8 @@ msgid "Hide Others"
 msgstr "Ukryj pozostałe"
 
 #: src/ui/workspace/tool_sidebar.rs
-msgid "Hide Paper Trading"
-msgstr "Ukryj handel symulowany"
-
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Hide Paper Trading panel"
-msgstr "Ukryj panel handlu symulowanego"
+msgid "Hide trading panel"
+msgstr "Ukryj panel handlu"
 
 #: src/pine_studio/menu_bar/view.rs
 msgid "Hide Preview Chart"
@@ -13814,7 +13810,6 @@ msgstr ""
 "Przesunięcie jednego wykresu powoduje przesunięcie pozostałych do tego "
 "samego punktu w czasie."
 
-#: src/ui/workspace/tool_sidebar.rs
 msgid "Paper Trading"
 msgstr "Handel symulowany"
 
@@ -17453,8 +17448,12 @@ msgid "Show Next Tab"
 msgstr "Pokaż następną zakładkę"
 
 #: src/ui/workspace/tool_sidebar.rs
-msgid "Show Paper Trading panel"
-msgstr "Pokaż panel Handel symulowany"
+msgid "Show trading panel"
+msgstr "Pokaż panel handlu"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Trading panel"
+msgstr "Panel handlu"
 
 #: src/pine_studio/menu_bar/view.rs
 msgid "Show Preview Chart"

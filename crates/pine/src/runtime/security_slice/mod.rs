@@ -91,8 +91,6 @@ pub(crate) type CallPath = Vec<ExpressionKey>;
 pub(crate) struct Segment {
     /// The library the statements are written in; none for the script's.
     pub scope: Option<Arc<str>>,
-    /// The names that are the library code's own (`RuntimeContext::locals`).
-    pub locals: Option<Arc<HashSet<String>>>,
     pub statements: Vec<Statement>,
 }
 
@@ -390,14 +388,9 @@ impl<'a> Search<'_, 'a> {
                 &mut needed,
             )?;
             let source = &self.sources[step.source];
-            let locals = source
-                .scope
-                .is_some()
-                .then(|| Arc::new(declared_names(own, block)));
             if !frame.is_empty() {
                 segments.push(Segment {
                     scope: source.scope.clone(),
-                    locals,
                     statements: std::mem::take(&mut frame),
                 });
             }
@@ -429,22 +422,8 @@ impl<'a> Search<'_, 'a> {
                 bound.push(declare(parameter, value));
             }
             if !bound.is_empty() {
-                let source = &self.sources[call.source];
-                let (_, body) = match outer.checked_sub(1) {
-                    Some(above) => {
-                        let (source, function) = self.chain[above].callee?;
-                        scripts[source].functions.bodies[function]
-                    }
-                    None => (caller, self.sources[0].statements),
-                };
-                let locals = source.scope.is_some().then(|| {
-                    let mut names = declared_names(caller, body);
-                    names.extend(own.iter().map(|parameter| parameter.slot.clone()));
-                    Arc::new(names)
-                });
                 segments.push(Segment {
-                    scope: source.scope.clone(),
-                    locals,
+                    scope: self.sources[call.source].scope.clone(),
                     statements: bound,
                 });
             }
@@ -452,18 +431,6 @@ impl<'a> Search<'_, 'a> {
         segments.reverse();
         Some(Slice(segments))
     }
-}
-
-/// The names code with `parameters` and `block` declares, which are its own.
-fn declared_names(parameters: &[Parameter], block: &[Statement]) -> HashSet<String> {
-    let bindings = scopes::resolve(block);
-    let mut names: HashSet<String> = parameters
-        .iter()
-        .map(|parameter| parameter.slot.clone())
-        .collect();
-    names.extend((0..bindings.local_count()).map(|id| bindings.local(id).name.to_owned()));
-    names.extend(bindings.globals().iter().map(|name| (*name).to_owned()));
-    names
 }
 
 /// The names a slice still has to compute.

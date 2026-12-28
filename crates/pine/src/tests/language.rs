@@ -3164,6 +3164,64 @@ fn a_library_local_is_not_the_scripts_global_of_the_same_name() {
     assert_eq!(value(&session, "y"), RuntimeValue::Float(7.0));
 }
 
+#[test]
+fn a_library_never_reads_the_scripts_declarations() {
+    struct Lib;
+    impl compiler::LibraryResolver for Lib {
+        fn source_for_library(&self, path: &str) -> Option<String> {
+            (path == "u/L/1").then(|| {
+                "//@version=6\nlibrary(\"L\")\n\
+                 OFFSET = 100\n\
+                 add(x) => x + OFFSET\n\
+                 export worked(float x) =>\n    add(x * 10)\n\
+                 export before() =>\n    OFFSET[1]\n\
+                 export weighted_before() =>\n    hlcc4[1]\n\
+                 export defaulted(int x = OFFSET) =>\n    x\n\
+                 size(int x) =>\n    x + 1\n\
+                 export sized() =>\n    size(1)\n\
+                 export held() =>\n    a = array.from(1, 2)\n    a.first()\n"
+                    .to_owned()
+            })
+        }
+    }
+    let source = "//@version=6\nindicator(\"T\")\nimport u/L/1 as lib\n\
+                  OFFSET = 7\n\
+                  hlcc4 = 5.0\n\
+                  method size(int x) => x + 50\n\
+                  method size(float x) => x + 60\n\
+                  method first(array<int> a) => 99\n\
+                  worked = lib.worked(bar_index)\n\
+                  before = lib.before()\n\
+                  weighted_before = lib.weighted_before()\n\
+                  defaulted = lib.defaulted()\n\
+                  sized = lib.sized()\n\
+                  held = lib.held()\n\
+                  own = OFFSET[1] + hlcc4[1]\n";
+    let program = compiler::compile(source, Limits::default(), &Lib);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    let candles = bars(12);
+    session.evaluate(&candles).expect("runs");
+    assert_eq!(value(&session, "worked"), RuntimeValue::Int(210));
+    assert_eq!(value(&session, "before"), RuntimeValue::Int(100));
+    assert_eq!(
+        value(&session, "weighted_before"),
+        RuntimeValue::Float((candles[10].high + candles[10].low + 2.0 * candles[10].close) / 4.0)
+    );
+    assert_eq!(value(&session, "defaulted"), RuntimeValue::Int(100));
+    assert_eq!(value(&session, "sized"), RuntimeValue::Int(2));
+    assert_eq!(value(&session, "held"), RuntimeValue::Int(1));
+    assert_eq!(value(&session, "own"), RuntimeValue::Float(12.0));
+}
+
 /// The message of the error `body` fails with at run time, under `limits`.
 fn failure_message(body: &str, limits: Limits) -> String {
     let source = format!("//@version=6\nindicator(\"T\")\n{body}");

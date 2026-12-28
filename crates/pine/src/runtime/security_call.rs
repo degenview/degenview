@@ -16,7 +16,7 @@ use super::session::{SeriesAnswer, Session};
 use super::site_value::SiteValue;
 use super::state::{FixedOptions, LoggedBar, RequestContext, RuntimeState, SecuritySite, SiteId};
 use super::support::{ChartSpan, MAX_SERIES_CANDLES, SecurityKey, SeriesDepth};
-use super::types::{BarFlags, LexicalScope, RuntimeContext};
+use super::types::{BarFlags, RuntimeContext};
 use super::value::{RefKind, RuntimeValue};
 use crate::builtins::array;
 use crate::logs::{LogLevel, LogRequest};
@@ -1928,7 +1928,7 @@ impl Session {
             None => Ok(()),
         }
         .and_then(|()| {
-            security_context.enter(requester);
+            security_context.scope = requester;
             self.eval(&request.expression, &mut security_context)
         });
         self.logs.leave_request();
@@ -1981,10 +1981,7 @@ impl Session {
         context: &mut RuntimeContext,
     ) -> Result<(), Diagnostic> {
         for segment in &slice.0 {
-            context.enter(LexicalScope {
-                scope: segment.scope.as_deref().map(str::to_owned),
-                locals: segment.locals.clone(),
-            });
+            context.scope = segment.scope.as_deref().map(str::to_owned);
             self.run(&segment.statements, context)?;
         }
         Ok(())

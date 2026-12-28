@@ -134,7 +134,7 @@ pub struct Session {
     /// takes.
     pub(crate) call_path: super::security_slice::CallPath,
     /// The scope of the code that made the request being served: its expression runs there.
-    pub(crate) request_scope: super::types::LexicalScope,
+    pub(crate) request_scope: Option<String>,
     /// The request expressions that also run on the chart
     /// (`security_slice::changing_requests`). Empty for most scripts.
     pub(crate) changing_requests: HashSet<super::security_slice::ExpressionKey>,
