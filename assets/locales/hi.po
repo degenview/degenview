@@ -27600,8 +27600,8 @@ msgstr "मुफ़्त डेमो"
 msgid "Kept in the system's password storage. Leave empty to keep the saved one."
 msgstr "सिस्टम के पासवर्ड भंडार में रखा जाता है। सहेजा हुआ रखने के लिए खाली छोड़ें।"
 
-msgid "Chart markets from dxFeed: its public demo, or the data your own dxFeed account has."
-msgstr "dxFeed के बाज़ारों के चार्ट: उसका सार्वजनिक डेमो, या आपके अपने dxFeed खाते का डेटा।"
+msgid "Chart markets from dxFeed: its public demo, or the data your dxFeed or tastytrade account has."
+msgstr "dxFeed के बाज़ारों के चार्ट: उसका सार्वजनिक डेमो, या आपके dxFeed या tastytrade खाते का डेटा।"
 
 msgid "Enter the whole address, starting with wss://"
 msgstr "पूरा पता दर्ज करें, wss:// से शुरू करके"

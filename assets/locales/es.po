@@ -27502,8 +27502,8 @@ msgstr "Demo gratis"
 msgid "Kept in the system's password storage. Leave empty to keep the saved one."
 msgstr "Se guarda en el almacén de contraseñas del sistema. Déjalo vacío para conservar el guardado."
 
-msgid "Chart markets from dxFeed: its public demo, or the data your own dxFeed account has."
-msgstr "Gráficos de mercados de dxFeed: su demo pública o los datos de tu propia cuenta de dxFeed."
+msgid "Chart markets from dxFeed: its public demo, or the data your dxFeed or tastytrade account has."
+msgstr "Gráficos de mercados de dxFeed: su demo pública o los datos de tu cuenta de dxFeed o de tastytrade."
 
 msgid "Enter the whole address, starting with wss://"
 msgstr "Escribe la dirección completa, empezando por wss://"

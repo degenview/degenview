@@ -27438,8 +27438,8 @@ msgstr "免費示範"
 msgid "Kept in the system's password storage. Leave empty to keep the saved one."
 msgstr "儲存在系統的密碼儲存區。留空則保留已儲存的權杖。"
 
-msgid "Chart markets from dxFeed: its public demo, or the data your own dxFeed account has."
-msgstr "檢視 dxFeed 的市場圖表：使用其公開示範，或你自己的 dxFeed 帳戶資料。"
+msgid "Chart markets from dxFeed: its public demo, or the data your dxFeed or tastytrade account has."
+msgstr "檢視 dxFeed 的市場圖表：使用其公開示範，或你的 dxFeed 或 tastytrade 帳戶資料。"
 
 msgid "Enter the whole address, starting with wss://"
 msgstr "請輸入以 wss:// 開頭的完整位址"
