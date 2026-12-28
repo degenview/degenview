@@ -39,6 +39,10 @@ const RETRY_REFUSED: Duration = Duration::from_secs(15 * 60);
 /// How often the keeper looks at the token's age.
 const KEEP: Duration = Duration::from_secs(60);
 
+/// How many one-off conversations run at once on a tastytrade sign-in, which allows five
+/// connections in all: the live streams need the rest.
+const TASTYTRADE_CONVERSATIONS: usize = 2;
+
 /// How often a conversation looks at its deadline while the server is quiet.
 const LOOK: Duration = Duration::from_millis(200);
 
@@ -91,6 +95,34 @@ impl Broker for Live {
     }
 }
 
+/// Lets a limited number run at once; the rest wait for a turn.
+#[derive(Default)]
+struct Turns {
+    taken: Mutex<usize>,
+    freed: Condvar,
+}
+
+impl Turns {
+    fn wait(&self, at_once: usize) -> Turn<'_> {
+        let mut taken = self
+            .freed
+            .wait_while(lock(&self.taken), |taken| *taken >= at_once)
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *taken += 1;
+        Turn(self)
+    }
+}
+
+/// One turn, given back when dropped.
+struct Turn<'a>(&'a Turns);
+
+impl Drop for Turn<'_> {
+    fn drop(&mut self) {
+        *lock(&self.0.taken) -= 1;
+        self.0.freed.notify_one();
+    }
+}
+
 pub struct Link {
     state: Mutex<State>,
     /// Counts the changes of what a connection is made with.
@@ -98,6 +130,7 @@ pub struct Link {
     broker: Box<dyn Broker>,
     /// Held over a sign-in, so that there is one at a time. Never taken by the UI thread.
     signing_in: Mutex<()>,
+    conversations: Turns,
     keeper: Once,
     wake: (Mutex<bool>, Condvar),
     /// For the keeper thread.
@@ -119,6 +152,7 @@ impl Link {
             stamp: AtomicU64::new(0),
             broker,
             signing_in: Mutex::new(()),
+            conversations: Turns::default(),
             keeper: Once::new(),
             wake: Default::default(),
         })
@@ -403,6 +437,9 @@ impl DxLink for Link {
         deadline: Duration,
         hear: &mut dyn FnMut(&str) -> bool,
     ) -> Result<(), Error> {
+        let _turn = (self.settings().access == Access::Tastytrade)
+            .then(|| self.conversations.wait(TASTYTRADE_CONVERSATIONS));
+        // Counted from the turn: waiting for one says nothing about the server.
         let until = Instant::now() + deadline;
         let (mut socket, route) = ws::connect(&session.url, &session.host, session.port)
             .map_err(|_| Error::Unreachable)?;
@@ -539,6 +576,21 @@ mod tests {
         *lock(&fake.down) = false;
         fake.hours.store(24, Ordering::SeqCst);
         assert!(token(&link).is_some());
+    }
+
+    #[test]
+    fn turns_are_waited_for_and_given_back() {
+        let turns = Arc::new(Turns::default());
+        let (first, _second) = (turns.wait(2), turns.wait(2));
+        let (sender, got) = std::sync::mpsc::channel();
+        let waiting = Arc::clone(&turns);
+        std::thread::spawn(move || {
+            let _third = waiting.wait(2);
+            let _ = sender.send(());
+        });
+        assert!(got.recv_timeout(Duration::from_millis(50)).is_err());
+        drop(first);
+        assert!(got.recv_timeout(Duration::from_secs(5)).is_ok());
     }
 
     #[test]

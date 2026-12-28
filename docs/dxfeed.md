@@ -62,6 +62,9 @@ refresh token does not expire.
   `connection_at_hand`: with no token yet, the keeper thread fetches one and reopens them.
 - One sign-in at a time. After a refusal none for 15 minutes (tastytrade blocks an address after
   too many failed ones), after an unreachable server 30 seconds.
+- tastytrade allows five DXLink connections per sign-in, so at most two one-off conversations run
+  at once (`Link::converse`); the rest wait. Live streams are not counted: one for quotes and one
+  per candle length on screen, so charts of many different lengths can still pass five.
 - Sandbox accounts are not supported. Not verified against a real tastytrade account: built from
   developer.tastytrade.com and tested with a fake.
 
