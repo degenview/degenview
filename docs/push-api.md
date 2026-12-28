@@ -114,7 +114,7 @@ source. Version 1 only gains fields, routes and codes.
 
 ## Security
 
-- Loopback only. Requests with an `Origin` header (web pages) or another `Host` are refused.
+- Loopback only. Requests with an `Origin` header (web pages) or another `Host` than `127.0.0.1` or `localhost`, with or without the port, are refused.
 - A token grants its own source only, and removing data needs a permission that is off by default.
 - Wrong tokens are rate limited; a good token is not slowed by them.
 - Keep the token out of source control. Any program that has it can write to that source.

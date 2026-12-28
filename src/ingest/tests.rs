@@ -247,6 +247,11 @@ fn who_may_not_ask_is_told_nothing_else() {
         api.token
     );
     assert_eq!(ask(&rebound), (403, "bad_host".to_owned()));
+    let portless = format!(
+        "GET /v1/health HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {}\r\n",
+        api.token
+    );
+    assert_eq!(ask(&portless), (200, String::new()));
     let health = api.head("GET", "/v1/health", &api.token, "");
     assert_eq!(ask(&health), (200, String::new()));
 }

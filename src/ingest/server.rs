@@ -38,7 +38,7 @@ const FAILED_PER_SEC: f64 = 2.0;
 struct Shared {
     backend: Arc<dyn Backend>,
     journal: Arc<Journal>,
-    hosts: [String; 2],
+    hosts: [String; 4],
     failed: Mutex<TokenBucket>,
     sources: Mutex<HashMap<String, TokenBucket>>,
     /// Held while a series is added, changed or removed, so that two such requests do not each
@@ -74,7 +74,14 @@ impl Server {
         let shared = Arc::new(Shared {
             backend,
             journal,
-            hosts: [format!("127.0.0.1:{port}"), format!("localhost:{port}")],
+            // MetaTrader 5 under Wine leaves the port out of `Host`. A bare loopback name is as
+            // safe: a page rebound to this computer sends its own domain.
+            hosts: [
+                format!("127.0.0.1:{port}"),
+                format!("localhost:{port}"),
+                "127.0.0.1".to_owned(),
+                "localhost".to_owned(),
+            ],
             failed: Mutex::new(TokenBucket::new(FAILED_BURST, FAILED_PER_SEC)),
             sources: Mutex::default(),
             changing: Mutex::default(),
