@@ -9,7 +9,7 @@ use crate::model::{Caps, Geometry, PitchforkVariant, Tool};
 use crate::ui::chart::settings::style::{number_field, picker_row};
 use crate::ui::icons::Icon;
 use crate::ui::settings::card;
-use eframe::egui::{Id, Ui};
+use eframe::egui::{DragValue, Id, Ui};
 
 impl DrawingProperties {
     pub(super) fn style_page(&mut self, ui: &mut Ui) {
@@ -349,6 +349,64 @@ impl DrawingProperties {
             tr!("Always show"),
             tr!("Off shows the statistics only while the arrow is selected."),
             &mut stats.always_show,
+        );
+        // Info-line statistics computed on the price sequence between the two anchors (anchor
+        // prices as endpoints, intermediate K-line closes as the path).
+        toggle_row(
+            ui,
+            Icon::ChartLine,
+            tr!("Annualized"),
+            tr!("Annualised return of the close sequence between the anchors, 365-day basis."),
+            &mut stats.annualized,
+        );
+        toggle_row(
+            ui,
+            Icon::ChartLine,
+            tr!("Max drawdown"),
+            tr!("Largest peak-to-trough decline of the close sequence between the anchors."),
+            &mut stats.max_drawdown,
+        );
+        toggle_row(
+            ui,
+            Icon::Percent,
+            tr!("Calmar ratio"),
+            tr!(
+                "Annualised return divided by max drawdown of the close sequence between the anchors."
+            ),
+            &mut stats.calmar,
+        );
+        toggle_row(
+            ui,
+            Icon::Percent,
+            tr!("Volatility"),
+            tr!("Annualised volatility of the close sequence between the anchors."),
+            &mut stats.volatility,
+        );
+        // Sharpe ratio shares its card with the adjustable risk-free rate.
+        card::card(
+            ui,
+            Icon::Percent,
+            tr!("Sharpe ratio"),
+            Some(tr!(
+                "Risk-adjusted return of the close sequence between the anchors."
+            )),
+            |ui| {
+                let mut on = stats.sharpe;
+                card::switch(ui, &mut on);
+                stats.sharpe = on;
+                ui.add_space(8.0);
+                let mut rf_percent = stats.risk_free_rate * 100.0;
+                ui.add(
+                    DragValue::new(&mut rf_percent)
+                        .speed(0.01)
+                        .range(0.0..=100.0)
+                        .suffix("%")
+                        .max_decimals(2),
+                );
+                if (rf_percent - stats.risk_free_rate * 100.0).abs() > f64::EPSILON {
+                    stats.risk_free_rate = rf_percent / 100.0;
+                }
+            },
         );
     }
 

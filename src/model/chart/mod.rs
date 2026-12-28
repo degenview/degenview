@@ -2,6 +2,7 @@
 
 pub(in crate::model) mod appearance;
 pub mod canvas;
+pub mod chart_stats;
 pub mod clipboard;
 pub mod context;
 pub mod countdown;

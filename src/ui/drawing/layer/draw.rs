@@ -6,6 +6,7 @@ use super::Projection;
 use super::shape::{HandleSpot, LabelLook, LabelPlace, PivotLabel, Screen, Tag, TextPlace};
 use crate::i18n::tr;
 use crate::model::Drawing;
+use crate::model::chart::chart_stats::ChartStats;
 use crate::model::chart::kind::LineDash;
 use crate::model::drawings::style::{
     DrawingStyle, HorizontalAlign, TextOrientation, TextStyle, VerticalAlign,
@@ -434,6 +435,25 @@ fn draw_arrow_extras(
         }
     }
     if style.stats.any() && (selected || style.stats.always_show) {
+        let idx_a = proj.times.index_of(first.time_ms).round() as usize;
+        let idx_b = proj.times.index_of(second.time_ms).round() as usize;
+        let (lo, hi) = (idx_a.min(idx_b), idx_a.max(idx_b));
+        let all_bars = proj.times.bars();
+        // Intermediate closes between the two anchors (exclusive of the anchor points themselves).
+        let intermediate_closes: Vec<f64> = all_bars
+            .get((lo + 1)..hi)
+            .unwrap_or(&[])
+            .iter()
+            .map(|c| c.close)
+            .collect();
+        let chart_stats = ChartStats::compute_between(
+            first.price,
+            second.price,
+            first.time_ms,
+            second.time_ms,
+            &intermediate_closes,
+            style.stats.risk_free_rate,
+        );
         let bars = proj.times.bars_between(first.time_ms, second.time_ms);
         let periods = (proj.times.index_of(second.time_ms).round()
             - proj.times.index_of(first.time_ms).round()) as i64;
@@ -445,6 +465,7 @@ fn draw_arrow_extras(
             (second.time_ms - first.time_ms) / 1000,
             start,
             end,
+            &chart_stats,
         );
         let lines = readout.lines(&style.stats, proj.format);
         let at = match style.stats.position {
