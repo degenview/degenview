@@ -284,6 +284,7 @@ fn failure(why: SignInFailure) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::render_tests::Clicker;
 
     #[test]
     fn a_token_is_saved_only_for_an_address_it_can_belong_to() {
@@ -305,20 +306,40 @@ mod tests {
 
     #[test]
     fn tastytrade_credentials_are_saved_once_both_are_typed() {
-        let mut state = DxFeedState::default();
-        let tastytrade = Settings {
+        let saved = Settings {
+            enabled: true,
             access: Access::Tastytrade,
             ..Settings::default()
         };
-        state.load(&tastytrade);
-        state.credentials.client_secret = Secret("secret".to_owned());
-        assert!(!state.save(tastytrade.clone()).credentials.is_complete());
-        assert_eq!(
-            state.credentials.client_secret.0, "secret",
-            "it stays typed"
-        );
-        state.credentials.refresh_token = Secret("refresh".to_owned());
-        assert!(state.save(tastytrade).credentials.is_complete());
+        let mut state = DxFeedState::default();
+        let mut saves = Vec::new();
+        let mut form = |ui: &mut egui::Ui| {
+            saves.extend(body(ui, &mut state, &saved, SignIn::Idle));
+        };
+        let mut screen = Clicker::new(egui::vec2(560.0, 700.0));
+        egui_extras::install_image_loaders(&screen.context());
+        // The layout settles over the first frames.
+        for _ in 0..4 {
+            screen.frame(Vec::new(), &mut form);
+        }
+        let mut type_under = |screen: &mut Clicker, label: &str, event: egui::Event| {
+            let title = screen.rects_of(label)[0];
+            screen.click_at(title.left_bottom() + egui::vec2(60.0, 24.0), &mut form);
+            screen.frame(vec![event], &mut form);
+            // Leaving the field is what saves.
+            screen.click_at(egui::pos2(540.0, 680.0), &mut form);
+        };
+        let secret = egui::Event::Text(" secret ".to_owned());
+        type_under(&mut screen, "Client secret", secret);
+        let refresh = egui::Event::Paste("refresh".to_owned());
+        type_under(&mut screen, "Refresh token", refresh);
+        let complete: Vec<&Save> = saves
+            .iter()
+            .filter(|save| save.credentials.is_complete())
+            .collect();
+        assert_eq!(complete.len(), 1, "{saves:?}");
+        assert_eq!(complete[0].credentials.client_secret.0, " secret ");
+        assert_eq!(complete[0].credentials.refresh_token.0, "refresh");
         assert_eq!(state.credentials, Credentials::default());
     }
 }

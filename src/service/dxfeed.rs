@@ -27,9 +27,11 @@ const SECRET_ID: &str = "dxfeed";
 /// The name the tastytrade credentials are kept under.
 const TASTYTRADE_ID: &str = "tastytrade";
 
-/// A quote token lasts 24 hours; a new one is fetched well before. Told by the wall clock, which
-/// runs on while the computer sleeps.
+/// A quote token lasts 24 hours; a new one is fetched well before, and until that works the old
+/// one is used for as long as it lasts. Told by the wall clock, which runs on while the computer
+/// sleeps.
 const RENEW_AFTER: Duration = Duration::from_secs(20 * 60 * 60);
+const USABLE_FOR: Duration = Duration::from_secs(23 * 60 * 60);
 /// How long a failed sign-in waits before the next. Long after a refusal: tastytrade blocks an
 /// address after too many failed sign-ins.
 const RETRY_UNREACHED: Duration = Duration::from_secs(30);
@@ -203,24 +205,30 @@ impl Link {
         }
     }
 
-    /// The quote token's connection, when one is held that has not come due for renewal.
-    fn held_quote(&self) -> Option<Connection> {
+    /// The quote token's connection, when one is held that is younger than `limit`.
+    fn held_quote(&self, limit: Duration) -> Option<Connection> {
         let now = self.broker.now();
         let state = lock(&self.state);
         let (connection, since) = state.tastytrade.quote.as_ref()?;
-        let age = now.duration_since(*since).unwrap_or(RENEW_AFTER);
-        (age < RENEW_AFTER).then(|| connection.clone())
+        let age = now.duration_since(*since).unwrap_or(limit);
+        (age < limit).then(|| connection.clone())
     }
 
-    /// The quote token's connection, signing in for it when none is held. Blocks.
+    /// The quote token's connection, signing in for one when none is held or it is due. Blocks.
     fn quote(&self) -> Result<Connection, Error> {
-        if let Some(connection) = self.held_quote() {
+        if let Some(connection) = self.held_quote(RENEW_AFTER) {
             return Ok(connection);
         }
         let _one_at_a_time = lock(&self.signing_in);
-        if let Some(connection) = self.held_quote() {
+        if let Some(connection) = self.held_quote(RENEW_AFTER) {
             return Ok(connection);
         }
+        self.sign_in_now()
+            .or_else(|why| self.held_quote(USABLE_FOR).ok_or(why))
+    }
+
+    /// One sign-in, unless the last one failed too recently. The caller holds `signing_in`.
+    fn sign_in_now(&self) -> Result<Connection, Error> {
         let login = {
             let mut state = lock(&self.state);
             let tastytrade = &mut state.tastytrade;
@@ -378,7 +386,10 @@ impl DxLink for Link {
         if settings.access != Access::Tastytrade {
             return self.typed(&settings);
         }
-        if let Some(connection) = self.held_quote() {
+        if let Some(connection) = self.held_quote(USABLE_FOR) {
+            if self.held_quote(RENEW_AFTER).is_none() {
+                self.sign_in_soon();
+            }
             return Ok(connection);
         }
         lock(&self.state).tastytrade.streams_waiting = true;
@@ -458,6 +469,7 @@ mod tests {
     struct Fake {
         asked: AtomicUsize,
         refuse: Mutex<bool>,
+        down: Mutex<bool>,
         hours: AtomicU64,
     }
 
@@ -468,6 +480,9 @@ mod tests {
 
         fn quote_token(&self, _: &Credentials) -> Result<QuoteToken, SignInFailure> {
             let nth = self.asked.fetch_add(1, Ordering::SeqCst) + 1;
+            if *lock(&self.down) {
+                return Err(SignInFailure::Answered(503));
+            }
             if *lock(&self.refuse) {
                 return Err(SignInFailure::Rejected);
             }
@@ -507,6 +522,23 @@ mod tests {
         link.keep();
         assert_eq!(token(&link).as_deref(), Some("token-2"));
         assert!(link.stamp() > stamp, "open streams move to the new token");
+    }
+
+    #[test]
+    fn a_failed_renewal_keeps_the_token_while_it_lasts() {
+        let fake = Arc::new(Fake::default());
+        let link = signed_in(&fake);
+        let token = |link: &Link| link.connection().ok().and_then(|c| c.token);
+        assert_eq!(token(&link).as_deref(), Some("token-1"));
+        *lock(&fake.down) = true;
+        fake.hours.store(21, Ordering::SeqCst);
+        assert_eq!(token(&link).as_deref(), Some("token-1"));
+        assert_eq!(link.sign_in(), SignIn::Failed(SignInFailure::Answered(503)));
+        fake.hours.store(23, Ordering::SeqCst);
+        assert_eq!(token(&link), None, "it has run out");
+        *lock(&fake.down) = false;
+        fake.hours.store(24, Ordering::SeqCst);
+        assert!(token(&link).is_some());
     }
 
     #[test]

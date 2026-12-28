@@ -56,7 +56,8 @@ refresh token does not expire.
   token (24 hours) and dxLink address, which has to be `wss`. tastytrade turns away a request without
   a `product/version` `User-Agent`.
 - The quote token is kept in memory and renewed after 20 hours by the wall clock (a sleeping computer
-  too); open streams are then reopened with the new one.
+  too); open streams are then reopened with the new one. While renewal fails, the old token is used
+  until it is 23 hours old.
 - Sign-in blocks only workers (`DxLink::connection`). Streams, which may open on the UI thread, take
   `connection_at_hand`: with no token yet, the keeper thread fetches one and reopens them.
 - One sign-in at a time. After a refusal none for 15 minutes (tastytrade blocks an address after
