@@ -179,6 +179,17 @@ impl CandleSource for Alpaca {
         match span {
             Span::Latest(_) => {
                 let series = Series::of(symbol.as_str(), plan.base(), symbol.session(), tier);
+                // A paid account's intraday SIP holds the whole pre and post market, which the
+                // regular session leaves out: a few of the newest bars can all be theirs.
+                let requested = if tier.is_paid()
+                    && plan.base().is_intraday()
+                    && symbol.session() == SessionMode::Regular
+                    && matches!(series, Series::Share(_))
+                {
+                    requested.max(MIN_SESSION_BARS)
+                } else {
+                    requested
+                };
                 let now = self.clock.now_ms();
                 let since = lookback_start_ms(series, plan.base(), requested as i64, now);
                 let bars =
@@ -211,6 +222,9 @@ impl CandleSource for Alpaca {
         }
     }
 }
+
+/// More than the bars of one day outside the regular session, at any length.
+const MIN_SESSION_BARS: usize = 1_000;
 
 /// 2000-01-01.
 const EARLIEST_MS: i64 = 946_684_800_000;

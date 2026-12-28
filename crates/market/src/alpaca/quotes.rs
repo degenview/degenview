@@ -928,7 +928,7 @@ mod extended_tests {
         rig.http.on("feed=sip", TAPE).on("feed=sip", TAPE);
         rig.http.fail("feed=boats", Error::Status(403));
         let alpaca = Alpaca::new(&rig.context());
-        alpaca.assume_plan(AlpacaPlan::AlgoTraderPlus);
+        alpaca.assume_plan(degenview_market_core::market::feed::AlpacaPlan::AlgoTraderPlus);
         for _ in 0..2 {
             alpaca.fetch_quotes(Market::Spot, &aapl()).expect("quotes");
             rig.clock.advance(std::time::Duration::from_secs(5));
