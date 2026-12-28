@@ -192,16 +192,23 @@ BingX endpoints and fields come from BingX's
 [`api-ai-skills`](https://github.com/BingX-API/api-ai-skills) repository (2026-12-27), compared with
 ccxt and BingX.Net and with the public and unsigned answers of the live and demo hosts (2026-12-28).
 Where they differed, the live answer won: the book ticker writes `bid_price` and `ask_price`, not the
-documented camel case. Nothing was called with a key, so private answers are unconfirmed.
+documented camel case. The reference pages themselves
+([`docs-v3`](https://github.com/BingX-API/docs-v3), 2026-12-28) mark every endpoint the adapter reads as
+**API Key Permission: Read**, and their example replies parse as written. Nothing was called with a
+key, so private answers are unconfirmed.
 
 The fake follows these, including what they say about fills: at most a week back, oldest first, one
-settlement currency per request (USDT and USDC live, VST demo), `startTs` exclusive. Order and fill
+settlement currency per request (USDT and USDC live; the demo names none, as the reference lists only
+those two here), `startTs` exclusive. Order and fill
 lists stop at 1000 rows, so the adapter halves the time window while an answer comes back full.
 
 ## Open questions
 
-1. Can a key with only **Read** read futures positions, or does it need the futures permission?
-   BingX's reference suggests it may. The setup steps say to enable it only if BingX refuses, and
-   then "read-only" rests on our code alone.
-2. Fills older than a week are not read. Does BingX offer them some other way?
+All need a real key.
+
+1. Does a key with only **Read** read futures, as the reference says? The setup steps say to enable
+   futures trading only if BingX refuses, and then "read-only" rests on our code alone.
+2. Do live replies match the reference, fills most of all?
 3. Is `liquidationPrice` `0` or absent when a cross position has none?
+
+Not read yet: fills older than a week. `trade/allFillOrders` lists up to 90 days, a week per request.
