@@ -180,9 +180,7 @@ impl VisualOutput {
             mut bar_colors,
             mut fills,
             mut lines,
-            mut vertical_lines,
             mut labels,
-            screen_labels,
             mut boxes,
             linefills,
             mut polylines,
@@ -194,7 +192,6 @@ impl VisualOutput {
             scale_none,
             format,
             precision,
-            declared_bounds,
         } = self;
         for plot in &mut plots {
             map.series_ahead(&mut plot.values, &mut plot.ahead.values, run_bars);
@@ -229,9 +226,6 @@ impl VisualOutput {
         for line in &mut lines {
             map.index(&mut line.x1);
             map.index(&mut line.x2);
-        }
-        for line in &mut vertical_lines {
-            map.index(&mut line.x);
         }
         for label in &mut labels {
             map.index(&mut label.x);
@@ -268,9 +262,7 @@ impl VisualOutput {
             bar_colors,
             fills,
             lines,
-            vertical_lines,
             labels,
-            screen_labels,
             boxes,
             linefills,
             polylines,
@@ -282,7 +274,6 @@ impl VisualOutput {
             scale_none,
             format,
             precision,
-            declared_bounds,
         }
     }
 }

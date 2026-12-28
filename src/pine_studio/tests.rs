@@ -280,8 +280,6 @@ fn new_script_asks_for_a_name_unless_a_sheet_is_already_up() {
     manager.cmds.clear();
     manager.sheet = Some(Sheet::New {
         name: "kept".into(),
-        language: crate::model::pine::script::ScriptLanguage::Mql5,
-        script_type: crate::model::pine::script::ScriptType::Library,
         error: None,
         needs_focus: false,
     });
@@ -431,68 +429,10 @@ fn first_load_seeds_examples_once_and_never_for_existing_libraries() {
 }
 
 #[test]
-fn mql_library_created_from_the_sheet_is_an_mqh_library() {
-    let (mut manager, root) = manager("mql-library");
-    manager.first_load();
-    manager
-        .create_script_with_type(
-            "Helpers",
-            crate::model::pine::script::ScriptLanguage::Mql5,
-            crate::model::pine::script::ScriptType::Library,
-        )
-        .unwrap();
-    let script = manager
-        .scripts
-        .iter()
-        .find(|script| script.name == "Helpers")
-        .expect("created library");
-    assert_eq!(
-        script.language,
-        crate::model::pine::script::ScriptLanguage::Mql5
-    );
-    assert_eq!(
-        script.script_type,
-        crate::model::pine::script::ScriptType::Library
-    );
-    let script_id = script.id.clone();
-    let path = manager
-        .with_store(|store| store.file_path(&script_id))
-        .flatten()
-        .expect("library file");
-    assert_eq!(path.extension().and_then(|ext| ext.to_str()), Some("mqh"));
-
-    manager.sheet = Some(Sheet::New {
-        name: "Helpers 2".into(),
-        language: crate::model::pine::script::ScriptLanguage::Mql5,
-        script_type: crate::model::pine::script::ScriptType::Library,
-        error: None,
-        needs_focus: false,
-    });
-    let chart = manager.chart.clone();
-    let ctx = egui::Context::default();
-    for _ in 0..2 {
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            manager.ui(ui, chart.clone());
-        });
-        output.textures_delta.clear();
-    }
-    assert!(matches!(
-        manager.sheet,
-        Some(Sheet::New {
-            script_type: crate::model::pine::script::ScriptType::Library,
-            ..
-        })
-    ));
-    let _ = std::fs::remove_dir_all(root);
-}
-
-#[test]
 fn create_select_rename_delete_flow() {
     let (mut manager, root) = manager("flow");
     manager.first_load();
-    manager
-        .create_script("Mine", crate::model::pine::script::ScriptLanguage::Pine)
-        .unwrap();
+    manager.create_script("Mine").unwrap();
     let cmds = std::mem::take(&mut manager.cmds);
     assert_eq!(cmds.len(), 1);
     for cmd in cmds {
@@ -512,9 +452,7 @@ fn create_select_rename_delete_flow() {
     assert_eq!(manager.title(), "Mine");
 
     assert!(
-        manager
-            .create_script("mine", crate::model::pine::script::ScriptLanguage::Pine)
-            .is_err(),
+        manager.create_script("mine").is_err(),
         "case-insensitive conflict"
     );
     assert_eq!(
@@ -534,12 +472,8 @@ fn create_select_rename_delete_flow() {
 fn with_two_named(tag: &str) -> (PineStudio, PathBuf, ScriptId) {
     let (mut manager, root) = manager(tag);
     manager.first_load();
-    manager
-        .create_script("Mine", crate::model::pine::script::ScriptLanguage::Pine)
-        .unwrap();
-    manager
-        .create_script("Other", crate::model::pine::script::ScriptLanguage::Pine)
-        .unwrap();
+    manager.create_script("Mine").unwrap();
+    manager.create_script("Other").unwrap();
     manager.refresh();
     let id = manager
         .scripts
@@ -829,89 +763,6 @@ fn gallery_of_the_rail() {
             );
         }
     }
-}
-
-/// With `DEGENVIEW_GALLERY_DIR` set, an MQL5 indicator is written as a picture in the Studio:
-/// highlighted source, its Inputs tab and the preview chart drawing its line.
-#[test]
-#[ignore = "writes images for a person to look at"]
-fn gallery_of_an_mql5_script() {
-    use crate::ui::theme::{self, AppTheme};
-    use debug::studio_tests::Rig;
-    if gallery_dir().is_none() {
-        return;
-    }
-    let _theme = theme::RestoreDefaultTheme;
-    let mut rig = Rig::new("mql5-gallery");
-    let source = r#"#property indicator_chart_window
-#property indicator_buffers 1
-#property indicator_plots 1
-#property indicator_type1 DRAW_LINE
-#property indicator_color1 clrAqua
-#property indicator_width1 2
-input int Period = 14; // Smoothing period
-input color LineColor = clrAqua;
-double Average[];
-int OnInit()
-{
-    SetIndexBuffer(0, Average, INDICATOR_DATA);
-    PlotIndexSetInteger(0, PLOT_LINE_COLOR, LineColor);
-    return INIT_SUCCEEDED;
-}
-int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
-{
-    int start = prev_calculated > 0 ? prev_calculated - 1 : 0;
-    for(int i = start; i < rates_total; i++)
-    {
-        double sum = 0.0;
-        int n = 0;
-        for(int k = 0; k < Period && i - k >= 0; k++)
-        {
-            sum += close[i - k];
-            n++;
-        }
-        Average[i] = n > 0 ? sum / n : 0.0;
-    }
-    return rates_total;
-}
-"#;
-    let created = rig
-        .manager
-        .with_store(|store| {
-            store.create_with_language(
-                "MQL Average",
-                crate::model::pine::script::ScriptType::Indicator,
-                crate::model::pine::script::ScriptLanguage::Mql5,
-                Some(source),
-                false,
-            )
-        })
-        .expect("created");
-    rig.manager.refresh();
-    rig.manager.open_script(&created.id);
-    rig.manager.prefs.drawer_open = true;
-    rig.manager.prefs.drawer_tab = DrawerTab::Inputs;
-    let mut screen = Screen::new(vec2(1360.0, 860.0));
-    theme::apply(&screen.ctx, AppTheme::Dark);
-    let mut last = None;
-    for _ in 0..80 {
-        crate::ui::theme::sync(&screen.ctx);
-        last = Some(screen.run(Vec::new(), |ui| {
-            rig.manager.ui(ui, None);
-        }));
-        if rig.manager.preview.visual().is_some() {
-            // One more frame lets the chart paint the result it received.
-            for _ in 0..2 {
-                crate::ui::theme::sync(&screen.ctx);
-                last = Some(screen.run(Vec::new(), |ui| {
-                    rig.manager.ui(ui, None);
-                }));
-            }
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
-    screen.save("mql5-studio", last.expect("a frame"));
 }
 
 /// Where the menu strip starts in the window: under the bar, at the editor's left edge, which is
@@ -1444,44 +1295,6 @@ fn a_library_call_opens_the_library_by_name() {
 }
 
 #[test]
-fn create_alert_opens_for_an_mql5_script() {
-    let (mut manager, root) = manager("mql-alert");
-    manager.first_load();
-    let source = r#"#property indicator_chart_window
-int OnCalculate(const int rates_total, const int prev_calculated, const datetime &time[], const double &open[], const double &high[], const double &low[], const double &close[], const long &tick_volume[], const long &volume[], const int &spread[])
-{
-    Alert("mql alert");
-    return rates_total;
-}
-"#;
-    let script = manager
-        .with_store(|store| {
-            store.create_with_language(
-                "MQL Alert",
-                ScriptType::Indicator,
-                crate::model::pine::script::ScriptLanguage::Mql5,
-                Some(source),
-                false,
-            )
-        })
-        .expect("mql script");
-    manager.refresh();
-    let ctx = egui::Context::default();
-    manager.run(Cmd::CreateAlert(script.id.clone()), &ctx);
-    assert!(matches!(manager.sheet, Some(Sheet::Alert(_))));
-    assert!(manager.error.is_none());
-    let chart = manager.chart.clone();
-    for _ in 0..2 {
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            manager.ui(ui, chart.clone());
-        });
-        output.textures_delta.clear();
-    }
-    assert!(matches!(manager.sheet, Some(Sheet::Alert(_))));
-    let _ = std::fs::remove_dir_all(root);
-}
-
-#[test]
 fn create_alert_opens_for_a_library_script_without_an_applied_chart() {
     let (mut manager, root) = manager("alert");
     manager.first_load();
@@ -1512,9 +1325,7 @@ fn create_alert_opens_for_a_library_script_without_an_applied_chart() {
 #[test]
 fn an_outside_edit_reaches_the_open_editor_without_losing_or_duplicating_a_draft() {
     let (mut manager, root) = manager("external");
-    manager
-        .create_script("Ext", crate::model::pine::script::ScriptLanguage::Pine)
-        .unwrap();
+    manager.create_script("Ext").unwrap();
     for cmd in std::mem::take(&mut manager.cmds) {
         manager.run(cmd, &egui::Context::default());
     }

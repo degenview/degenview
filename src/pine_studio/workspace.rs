@@ -35,11 +35,8 @@ pub use super::preview::PreviewState;
 pub(crate) struct PreviewInput {
     pub name: String,
     pub script_type: crate::model::pine::script::ScriptType,
-    pub language: crate::model::pine::script::ScriptLanguage,
     pub source: String,
     pub diagnostics: Vec<Diagnostic>,
-    /// The script library folder, where `.mqh` includes are resolved.
-    pub scripts_dir: Option<std::path::PathBuf>,
     /// `diagnostics` and the script's runtime failures: what the Problems tab lists and counts.
     pub problems: Vec<Diagnostic>,
     /// The source changed after `diagnostics` were made; the preview waits for them to catch up.
@@ -100,9 +97,7 @@ impl PineStudio {
                 panels: RailState::new(
                     &self.prefs,
                     profile_status.clone(),
-                    (open.script_type != ScriptType::Library
-                        && open.language == crate::model::pine::script::ScriptLanguage::Pine)
-                        .then(|| open.id.clone()),
+                    (open.script_type != ScriptType::Library).then(|| open.id.clone()),
                 ),
                 drawer_open: self.prefs.drawer_open,
                 drawer_tab: self.prefs.drawer_tab,
@@ -149,13 +144,8 @@ impl PineStudio {
         let input = self.open.as_ref().map(|open| PreviewInput {
             name: open.name.clone(),
             script_type: open.script_type,
-            language: open.language,
             source: open.editor.source.clone(),
             diagnostics: open.editor.diagnostics.clone(),
-            scripts_dir: self
-                .script_store
-                .as_ref()
-                .map(|store| store.scripts_dir().to_path_buf()),
             problems: Vec::new(),
             compile_pending: open.editor.compile_pending(),
         });

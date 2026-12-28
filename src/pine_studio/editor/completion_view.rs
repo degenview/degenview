@@ -150,15 +150,8 @@ pub(super) fn update_completion(
         state.completion = None;
         return false;
     };
-    let fresh = match state.language {
-        crate::model::pine::script::ScriptLanguage::Pine => {
-            let table = state.symbols();
-            completion::complete_with(&state.source, caret, state.completion_explicit, &table)
-        }
-        crate::model::pine::script::ScriptLanguage::Mql5 => {
-            completion::complete_mql(&state.source, caret, state.completion_explicit)
-        }
-    };
+    let table = state.symbols();
+    let fresh = completion::complete_with(&state.source, caret, state.completion_explicit, &table);
     state.completion = match (fresh, state.completion.take()) {
         (Some(next), Some(old)) => {
             let same = old.completion.items == next.items;

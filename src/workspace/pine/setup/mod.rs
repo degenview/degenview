@@ -205,7 +205,7 @@ impl ChartWorkspace {
         else {
             return AddOutcome::Refused;
         };
-        let declaration = Arc::new(ScriptDeclaration::of(&script.source, script.language));
+        let declaration = Arc::new(ScriptDeclaration::of(&script.source));
         let Some(setup) = declaration
             .valid
             .then(|| InputSetup::adding(&declaration.schema))
@@ -217,13 +217,7 @@ impl ChartWorkspace {
             };
         };
         let id = chart.chart.reserve_instance_id();
-        let mut instance = PineInstance::new_with_language(
-            id,
-            script.script_id,
-            &script.name,
-            &script.source,
-            script.language,
-        );
+        let mut instance = PineInstance::new(id, script.script_id, &script.name, &script.source);
         instance.set_input_values(&script.inputs);
         instance.visible = script.visible;
         let market = InstrumentId::new(chart.source, &chart.symbol);
