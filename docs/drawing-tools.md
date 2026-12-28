@@ -351,6 +351,22 @@ Each shape has the handles its geometry needs (eight on a rectangle or ellipse, 
 a circle, three on a rotated rectangle with the width handle on the far edge, vertices on paths,
 hollow control points on curves).
 
+## Points on the axes
+
+A selected drawing names its points on both axes, as TradingView's does (measured on its live
+chart, 2026-12-28: rectangle, price range, date range and trend line, only while selected):
+
+- A tag for each price and each time, in the line's colour, and a tint over the stretch between
+  the lowest and highest on each axis (`Drawing::axis_values`, `DrawingLayer::mark_axes`).
+- Every drawing with placed points, in the plot and on a script pane. Freehand strokes have none.
+  A coordinate the shape does not use is left out: a horizontal line has no time, a vertical line
+  no price, a rotated rectangle's width point neither.
+- Price tags close together move apart; time tags overlap.
+- A drawing scrolled out of sight keeps the tags and tint of whatever is still on the axis.
+
+Unlike TradingView, whose tags and tint are its selection blue, ours take the drawing's colour.
+With several drawings selected none is marked, as none shows handles.
+
 ## Favorites
 
 A star at the right end of every row of the six flyouts stars that tool (`Tool::GROUPED`, so a tool

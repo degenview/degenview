@@ -757,6 +757,8 @@ impl ChartCard {
         // A plot with no room can be inside out, which the drawings' geometry is not made for.
         if main_visible {
             layer.paint_pane(&clipped, &projection, drawing, Pass::All);
+            // Before the last price's and the lines' tags, which stand on it.
+            layer.paint_axis_bands(&main_painter, rect, plot, &projection, style);
             self.paint_event_markers(&clipped, &event_markers, style.fill.foot());
         }
         // The mark and the navigation group float over everything else on the plot's foot: the
@@ -907,6 +909,7 @@ impl ChartCard {
                     drawing.pane = Some(*id);
                     layer.paint_pane(painter, &projection, drawing, pass);
                     if pass == Pass::Over {
+                        layer.paint_axis_bands(painter, rect, plot, &projection, style);
                         layer.paint_tags(painter, rect, plot, &projection, style, &time_text);
                         overlays.pane_overlay(layer, &projection, drawing);
                     }
