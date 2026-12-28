@@ -2481,6 +2481,29 @@ fn an_assigned_value_brings_its_own_qualifier() {
     }
 }
 
+/// A value whose type the checker does not work out still has its qualifier (TradingView refuses
+/// each of these, measured 2026-12-28).
+#[test]
+fn a_value_of_an_unknown_type_keeps_its_qualifier() {
+    let branches = "\n    1\nelse\n    2\n";
+    for (body, expected) in [
+        (
+            format!("b = input.bool(true)\nx = if b{branches}"),
+            "simple",
+        ),
+        (format!("x = if close > open{branches}"), "series"),
+        ("x = for i = 0 to 2\n    i".to_owned(), "series"),
+        (
+            format!("x = if close > open{branches}y = x + 1\nx := y"),
+            "series",
+        ),
+        (format!("x = if true{branches}x := bar_index"), "series"),
+        (format!("x = if true{branches}x := 3"), "const"),
+    ] {
+        assert_eq!(qualifier_of_x(&body), expected, "{body}");
+    }
+}
+
 #[test]
 fn an_assignment_cannot_pass_a_declared_qualifier() {
     for body in [
