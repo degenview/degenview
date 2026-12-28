@@ -249,6 +249,13 @@ impl Series {
                 != self.data_version.any
     }
 
+    /// The candles held are of a feed no longer served: only a refresh may touch them.
+    fn of_another_feed(&self) -> bool {
+        let instrument = &self.instrument;
+        self.candles_feed
+            .is_some_and(|held| held != instrument.source.feed_revision(&instrument.symbol))
+    }
+
     fn shown(&self) -> bool {
         self.holders.values().any(|holder| holder.visible > 0)
     }
@@ -697,7 +704,8 @@ fn wants_older(series: &Series, timeframe: Timeframe, now: Instant) -> bool {
     let (Some(first), Some(wanted)) = (series.candles.first(), series.wanted_from()) else {
         return false;
     };
-    first.open_time > wanted.saturating_add(timeframe.nominal_ms())
+    !series.of_another_feed()
+        && first.open_time > wanted.saturating_add(timeframe.nominal_ms())
         && series.older.should_request(
             crate::service::pages_back(series.instrument.source, timeframe),
             true,
@@ -756,14 +764,10 @@ fn request_older(
     let Some(end) = market::history::page_end(&series.candles) else {
         return;
     };
-    let feed = series
+    series.older_feed = series
         .instrument
         .source
         .feed_revision(&series.instrument.symbol);
-    if series.candles_feed.is_some_and(|held| held != feed) {
-        return;
-    }
-    series.older_feed = feed;
     let (sender, receiver) = mpsc::channel();
     let market = series.venue_symbol();
     let (worker, repaint) = (backend.clone(), ctx.clone());

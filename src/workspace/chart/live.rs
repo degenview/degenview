@@ -297,8 +297,10 @@ impl ChartWorkspace {
                     volume: 0.0,
                 };
                 for chart in &mut self.charts {
+                    // A trade of the feed now served does not extend a candle of another.
                     if chart.source != source
                         || !chart.follows_trades(shared)
+                        || chart.of_another_feed()
                         || !source.same_id(
                             &InstrumentId::new(source, chart.symbol.as_str()).canonical_symbol(),
                             &trade.product_id,
@@ -927,6 +929,17 @@ mod tests {
             "the trade moves the range and the close; REST keeps the open and the volume"
         );
         assert!(chart.last_data_ms.is_some_and(|at| at >= now));
+    }
+
+    #[test]
+    fn a_trade_does_not_extend_a_candle_of_another_feed() {
+        let mut workspace = empty_workspace(1);
+        let now = stock_chart(&mut workspace, "TRDF", Timeframe::MINUTE_1);
+        workspace.charts[0].candles_feed = Some(u64::MAX);
+
+        trades_arrive(&mut workspace, trade("TRDF", 105.0, now));
+
+        assert_eq!(workspace.charts[0].candles[0].close, 100.0);
     }
 
     #[test]
