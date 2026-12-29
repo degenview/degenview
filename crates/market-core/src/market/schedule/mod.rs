@@ -9,7 +9,7 @@
 mod tests;
 
 use crate::calendar::{civil_from_days, days_from_civil};
-use crate::market::bucket::{MOSCOW_ZONE, RIYADH_ZONE, VIETNAM_ZONE, ZoneRules, gcd};
+use crate::market::bucket::{KOLKATA_ZONE, MOSCOW_ZONE, RIYADH_ZONE, VIETNAM_ZONE, ZoneRules, gcd};
 use crate::market::session::eastern_offset_ms;
 
 const DAY_MS: i64 = 86_400_000;
@@ -75,6 +75,38 @@ impl Schedule {
             .any(|(window, into_day)| (window.open..window.close).contains(&into_day))
     }
 
+    /// Whether the date that holds `t_ms` has a session and, at `now_ms`, none of it has opened
+    /// yet. A date the week does not name (a special weekend session) is never one.
+    pub fn is_before_open(&self, t_ms: i64, now_ms: i64) -> bool {
+        let date = self.clock.local_ms(t_ms).div_euclid(DAY_MS);
+        let day = 1 << (date + 3).rem_euclid(7);
+        self.windows
+            .iter()
+            .filter(|window| window.days & day != 0)
+            .map(|window| window.open)
+            .min()
+            .is_some_and(|open| self.clock.local_ms(now_ms) < date * DAY_MS + open)
+    }
+
+    /// The last session close after `from_ms` and no later than a session of a date before
+    /// `to_ms`: where the trading of a bar that runs from one to the other ends. `None` where no
+    /// session of those dates closes after `from_ms`.
+    pub fn last_close_ms(&self, from_ms: i64, to_ms: i64) -> Option<i64> {
+        let from = self.clock.local_ms(from_ms);
+        let last = self.clock.local_ms(to_ms - 1);
+        let close = (from.div_euclid(DAY_MS)..=last.div_euclid(DAY_MS))
+            .flat_map(|date| {
+                let day = 1 << (date + 3).rem_euclid(7);
+                self.windows
+                    .iter()
+                    .filter(move |window| window.days & day != 0)
+                    .map(move |window| date * DAY_MS + window.close)
+            })
+            .filter(|close| *close > from)
+            .max()?;
+        Some(from_ms + (close - from))
+    }
+
     /// How much of its week the exchange trades.
     pub fn open_week(&self) -> OpenWeek {
         OpenWeek {
@@ -104,6 +136,15 @@ impl Schedule {
             .iter()
             .flat_map(|window| [window.open, window.close])
             .fold(clock, gcd)
+    }
+
+    /// Whether the date that holds `t_ms` has had a session shut by then and none trades. A day
+    /// the week does not name (a special weekend session) has none.
+    pub fn is_after_close(&self, t_ms: i64) -> bool {
+        !self.is_open(t_ms)
+            && self
+                .sessions_at(t_ms)
+                .any(|(window, into_day)| into_day >= window.close)
     }
 
     /// Whether a session shuts at the very moment `t_ms`.
@@ -138,6 +179,13 @@ const fn window(days: Days, open: i64, close: i64) -> Window {
 pub static CENTRAL_EUROPE: Schedule = Schedule {
     clock: Clock::CentralEurope,
     windows: &[window(MONDAY_TO_FRIDAY, at(9, 0), at(17, 30))],
+};
+
+/// The National Stock Exchange of India: continuous trading, its pre-open auction not counted.
+/// Yahoo Finance reports this as the regular session (measured 2026-12-25, `RELIANCE.NS`).
+pub static NSE: Schedule = Schedule {
+    clock: Clock::Zone(&KOLKATA_ZONE),
+    windows: &[window(MONDAY_TO_FRIDAY, at(9, 15), at(15, 30))],
 };
 
 /// The Saudi Exchange (Tadawul): continuous trading, Sunday to Thursday. Yahoo Finance reports

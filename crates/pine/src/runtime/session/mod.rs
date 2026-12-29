@@ -16,6 +16,7 @@ use super::types::{Flow, RuntimeFunction};
 use super::value::RuntimeValue;
 use crate::builtins::random::Generator;
 use crate::compiler::program::{CompiledProgram, InputValue, SymbolInfo};
+use crate::logs::BarTimes;
 use crate::outputs::drawings;
 use crate::time::bucket::{seconds_of, timeframe_of};
 use crate::{Diagnostic, Limits};
@@ -130,6 +131,15 @@ pub struct Session {
     /// For each `request.security` expression, the statements that compute the script variables it
     /// reads, run on the requested series before it (`security_slice`).
     pub(crate) security_slices: super::security_slice::Slices,
+    /// The calls of the script's functions now running, outermost first: which slice a request
+    /// takes.
+    pub(crate) call_path: super::security_slice::CallPath,
+    /// The scope of the code that made the request being served: its expression runs there.
+    pub(crate) request_scope: Option<String>,
+    /// The request expressions that also run on the chart
+    /// (`security_slice::changing_requests`). Empty for most scripts.
+    pub(crate) changing_requests:
+        std::collections::HashMap<Option<String>, HashSet<super::security_slice::ExpressionKey>>,
     /// The chart's foreground and background (`chart.fg_color`, `chart.bg_color`).
     pub theme: crate::compiler::program::ChartTheme,
     /// Builtin variables the program reads a history of (`hlcc4[1]`, `ta.tr[1]`,
@@ -318,6 +328,15 @@ impl Session {
     pub(crate) fn bar_opens(&self, open_time: i64) -> i64 {
         self.stock_calendar()
             .map_or(open_time, |calendar| calendar.opens_at(open_time))
+    }
+
+    /// When the running series' bar stamped `open_time` is, for what is written on it.
+    pub(crate) fn bar_times(&self, open_time: i64) -> BarTimes {
+        BarTimes {
+            stamp_ms: open_time,
+            opens_ms: self.bar_opens(open_time),
+            calendar: self.calendar(),
+        }
     }
 
     /// [`Self::bar_opens`] of a bar of the chart, which inside a request is not the running series:

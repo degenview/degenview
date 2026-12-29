@@ -22,7 +22,7 @@ use super::ports::context::MarketContext;
 use super::ports::gateway::Gateway;
 use super::venue::Venue;
 use super::venue::candles::Candles;
-use super::venue::info::{Caching, VenueInfo};
+use super::venue::info::{Caching, OlderPages, VenueInfo};
 use super::venue::options::OptionChains;
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
@@ -54,6 +54,7 @@ static INFO: VenueInfo = VenueInfo {
     // The program answers from this computer, and keeps the newest bars current itself: a held
     // series is refreshed by its last few.
     caching: Caching::Always(Duration::ZERO),
+    older_pages: OlderPages::Reuse,
     // Its request limits are the connection's to keep (`service::wiring::gateway`).
     pace: None,
 };

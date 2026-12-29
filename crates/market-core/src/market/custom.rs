@@ -76,13 +76,13 @@ impl CustomMarket {
 }
 
 /// The least places that write `step` exactly: `0.25` is two, `5` none.
-fn places_of_step(step: f64) -> Option<u8> {
+pub(super) fn places_of_step(step: f64) -> Option<u8> {
     if !step.is_finite() || step <= 0.0 {
         return None;
     }
     (0..=MAX_TICK_PLACES).find(|places| {
         let scaled = step * 10f64.powi(i32::from(*places));
-        (scaled - scaled.round()).abs() < 1e-6 * scaled.max(1.0)
+        (scaled - scaled.round()).abs() < 1e-6 * scaled
     })
 }
 
@@ -163,6 +163,7 @@ mod tests {
         assert_eq!(with(None, Some(0.5)).quoted_decimals(), Some(1));
         assert_eq!(with(None, Some(0.0001)).quoted_decimals(), Some(4));
         assert_eq!(with(None, Some(5.0)).quoted_decimals(), Some(0));
+        assert_eq!(with(None, Some(0.000_000_5)).quoted_decimals(), Some(7));
         // Not a step at all.
         assert_eq!(with(None, Some(0.0)).quoted_decimals(), None);
         assert_eq!(with(None, Some(f64::NAN)).quoted_decimals(), None);

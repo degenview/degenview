@@ -411,7 +411,7 @@ fn watches_are_evaluated_at_every_stop_and_can_change_while_stopped() {
 }
 
 #[test]
-fn the_variables_of_a_stocks_daily_bar_show_the_time_the_script_reads() {
+fn a_stop_on_a_stocks_daily_bar_shows_the_time_the_script_reads() {
     // The candle is dated at midnight; the script's `time` is the session's open.
     let day = crate::time::calendar::make(2026, 12, 22, 0, 0, 0, 0).unwrap();
     let mut config = config(SCRIPT, 1);
@@ -435,6 +435,9 @@ fn the_variables_of_a_stocks_daily_bar_show_the_time_the_script_reads() {
         .find(|variable| variable.name == "time")
         .expect("time is listed");
     assert_eq!(time.value, opens);
+    assert_eq!(stop.bar.time_ms, day + 52_200_000);
+    let calendar = stop.bar.calendar.expect("a stock's days");
+    assert_eq!(calendar.trading_date(day), Some(day / 86_400_000));
     session.command(DebugCommand::Stop).unwrap();
 }
 

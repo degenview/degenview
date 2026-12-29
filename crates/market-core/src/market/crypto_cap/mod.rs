@@ -1,11 +1,24 @@
 //! The crypto market-cap indices TradingView lists under `CRYPTOCAP`: `TOTAL`, `TOTAL2`, `TOTAL3`,
-//! `BTC.D`, `ETH.D` and `USDT.D`. A fixed list, so that every answer about one (its name, its unit,
+//! `BTC.D`, `ETH.D`, `USDT.D`, `OTHERS` and `OTHERS.D`. A fixed list, so that every answer about one (its name, its unit,
 //! whether it is a market at all) comes from the symbol alone, with no request.
 //!
 //! Each is a figure derived from one reading of the whole crypto market, which the venue
 //! (`degenview-market`'s `crypto_cap`) downloads from CoinMarketCap's website data; Tether's
-//! dominance also needs Tether's own market cap, which that data has apart ([`TetherCap`]). Market
+//! dominance also needs Tether's own market cap, which that data has apart ([`CoinCap`]), and
+//! `OTHERS` the caps of the biggest coins it leaves out ([`others`]). Market
 //! caps are in US dollars as the reading has them, dominances are a percent.
+
+mod history;
+mod others;
+mod past;
+
+pub use history::{Month, TRADINGVIEW};
+pub use past::{PAST_SHARES, PastShares};
+
+pub use others::{
+    Coin, HELD_FOR_MS, STETH_SLOT_FROM_MS, altcoin_shares, excluded_coins, lacks_ether, leaders,
+    shares, with_ether, with_others,
+};
 
 use super::search_text::{finds_entry, normalize};
 use serde::{Deserialize, Serialize};
@@ -18,6 +31,13 @@ pub const FINEST_SPACING_MS: i64 = 300_000;
 /// The decimal places a percent is quoted in: TradingView writes `58.49`.
 pub const PERCENT_DECIMALS: u8 = 2;
 
+/// 2017-07-01, where TradingView's `ETH.D` begins: what is split by Ether is not charted before.
+const DETAILED_SINCE_MS: i64 = 1_498_867_200_000;
+
+/// The least share of the feed's altcoins that `TOTAL` counts, as a part of them: a tenth or two
+/// in 2014, nearly all today. Also the least Ether leaves of what is beside Bitcoin.
+const ALTS_KEPT: f64 = 0.1;
+
 /// What an index is measured in.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Unit {
@@ -27,12 +47,40 @@ pub enum Unit {
     Percent,
 }
 
+/// The part of the market an icon lights: the same wheel for every index, cut into Bitcoin,
+/// Ether, the rest of the ten biggest and all the others.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Wheel {
+    /// Every slice.
+    Total,
+    /// All but Bitcoin's.
+    Altcoins,
+    /// All but Bitcoin's and Ether's.
+    OtherAltcoins,
+    /// The others' alone.
+    Others,
+    /// The others' alone, as a share: with a percent sign.
+    OthersShare,
+}
+
+impl Wheel {
+    /// Which of the four slices are lit: Bitcoin, Ether, the rest of the ten, the others.
+    pub const fn lit(self) -> [bool; 4] {
+        match self {
+            Self::Total => [true; 4],
+            Self::Altcoins => [false, true, true, true],
+            Self::OtherAltcoins => [false, false, true, true],
+            Self::Others | Self::OthersShare => [false, false, false, true],
+        }
+    }
+}
+
 /// What stands for an index where a logo goes. No company or coin stands behind a market cap; a
 /// dominance is a share of one coin.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Art {
-    /// A few letters on a disc ([`emblem`](super::emblem)).
-    Mark(&'static str),
+    /// The market as a wheel ([`emblem`](super::emblem)).
+    Mark(Wheel),
     /// The artwork of this coin, by its ticker.
     Coin(&'static str),
 }
@@ -50,6 +98,29 @@ enum Measure {
     EtherShare,
     /// Tether's cap as a share of the whole: the global reading has no figure of it.
     TetherShare,
+    /// Every asset but the biggest ten ([`others`]), in dollars.
+    Others,
+    /// The same as a share of the whole.
+    OthersShare,
+}
+
+/// What a reading needs besides the global history before an index can be read out of it. It is
+/// all the filling of readings depends on, so two indices that need the same share the readings.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Needs {
+    /// Ether's share, so the history's hole in it has to be filled ([`with_ether`]).
+    pub ether: bool,
+    /// Coins whose caps have to be read.
+    pub coins: Option<Coins>,
+}
+
+/// Coins read besides the global history.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Coins {
+    /// Tether's own market cap ([`with_tether`]).
+    Tether,
+    /// The caps of the coins `OTHERS` leaves out ([`with_others`]).
+    Leaders,
 }
 
 /// One reading of the whole crypto market.
@@ -68,6 +139,10 @@ pub struct Reading {
     /// ([`with_tether`]); the global history does not say.
     #[serde(default)]
     pub tether_cap: Option<f64>,
+    /// The share of `total_cap`, in percent, of the coins `OTHERS` leaves out besides Bitcoin and
+    /// Ether, where it was asked for ([`with_others`]).
+    #[serde(default)]
+    pub leaders_share: Option<f64>,
 }
 
 /// How many coins TradingView's `TOTAL` counts: the top 125 of its Crypto Coins Screener (its
@@ -103,6 +178,14 @@ pub struct Composition {
     pub ether_cap: f64,
     /// `None` where the listing has no Tether.
     pub tether_cap: Option<f64>,
+    /// The coins `OTHERS` leaves out at this instant ([`excluded_coins`] of the greatest cap), by
+    /// id; zero where there are fewer than ten.
+    #[serde(default)]
+    pub leader_ids: [u64; 10],
+    /// Their caps together without Bitcoin's and Ether's. `None` in a composition kept by an
+    /// older build.
+    #[serde(default)]
+    pub leaders_cap: Option<f64>,
 }
 
 impl Composition {
@@ -129,12 +212,25 @@ impl Composition {
         let (bitcoin_cap, ether_cap, tether_cap) =
             (cap_of(BITCOIN_ID)?, cap_of(ETHER_ID)?, cap_of(TETHER_ID));
         capped.sort_by(|a, b| b.1.total_cmp(&a.1));
+        let mut leader_ids = [0; 10];
+        let mut leaders_cap = 0.0;
+        for (slot, (id, cap)) in leader_ids
+            .iter_mut()
+            .zip(capped.iter().take(excluded_coins(time_ms)))
+        {
+            *slot = *id;
+            if *id != BITCOIN_ID && *id != ETHER_ID {
+                leaders_cap += cap;
+            }
+        }
         Some(Self {
             time_ms,
             counted_cap: capped[..COUNTED_COINS].iter().map(|(_, cap)| cap).sum(),
             bitcoin_cap,
             ether_cap,
             tether_cap,
+            leader_ids,
+            leaders_cap: Some(leaders_cap),
         })
     }
 
@@ -148,6 +244,7 @@ impl Composition {
             btc_dominance: self.bitcoin_cap / self.counted_cap * 100.0,
             eth_dominance: self.ether_cap / self.counted_cap * 100.0,
             tether_cap: self.tether_cap,
+            leaders_share: self.leaders_cap.map(|cap| cap / self.counted_cap * 100.0),
         }
     }
 
@@ -231,6 +328,7 @@ fn reading_at(readings: &[Reading], time_ms: i64) -> Option<Reading> {
         btc_dominance: blend(previous.btc_dominance, next.btc_dominance),
         eth_dominance: blend(previous.eth_dominance, next.eth_dominance),
         tether_cap: None,
+        leaders_share: None,
     })
 }
 
@@ -251,25 +349,37 @@ pub struct Factors {
 impl Reading {
     /// This reading of the whole market as TradingView counts it: `TOTAL = global × total`, the
     /// dominances × their factors, `TOTAL2 = TOTAL × (1 − BTC.D)` and `TOTAL3 = TOTAL × (1 − BTC.D
-    /// − ETH.D)`, so that at the instant the factors were measured every index is the listing's
-    /// figure. Tether's cap is its own, so its dominance divides it by the counted total. The one
-    /// place the history becomes TradingView's figures.
-    pub fn counted(&self, factors: &Factors) -> Self {
-        let total_cap = self.total_cap * factors.total;
-        let btc_dominance = self.btc_dominance * factors.bitcoin;
+    /// − ETH.D)`. The factors are those of its own time: `history`'s for the past ([`Month`]),
+    /// `factors` from the instant they were measured on, so that there every index is the
+    /// listing's figure. Tether's cap is its own, so its dominance divides it by the counted total.
+    /// The one place the history becomes TradingView's figures.
+    pub fn counted(&self, factors: &Factors, history: &[Month]) -> Self {
+        let scale = history::scale_at(history, self.time_ms, factors);
+        let total_cap = self.total_cap * scale.total;
+        // Scaled up, Bitcoin never takes the whole of what the feed has beside it: a factor held
+        // or read between two months would leave `TOTAL3` at zero in 2013 and 2014.
+        let most = 100.0 - (100.0 - self.btc_dominance) * ALTS_KEPT;
+        let btc_dominance = (self.btc_dominance * scale.bitcoin).min(most);
+        // Parts of one whole: a factor read between two months may not make them more than it.
+        let beside = (100.0 - btc_dominance).max(0.0);
+        let eth_dominance = (self.eth_dominance * scale.ether).min(beside * (1.0 - ALTS_KEPT));
+        let rest = beside - eth_dominance;
         Self {
             total_cap,
             altcoin_cap: total_cap * (1.0 - btc_dominance / 100.0),
             btc_dominance,
-            eth_dominance: self.eth_dominance * factors.ether,
+            eth_dominance,
+            leaders_share: self
+                .leaders_share
+                .map(|share| (share * scale.leaders).min(rest)),
             ..*self
         }
     }
 }
 
-/// Tether's market cap at one instant, from the history of the coin itself.
+/// One coin's market cap at one instant, from the history of the coin itself.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
-pub struct TetherCap {
+pub struct CoinCap {
     pub time_ms: i64,
     /// In dollars.
     pub market_cap: f64,
@@ -280,12 +390,8 @@ pub struct TetherCap {
 /// finest series that covers a reading says its cap and a reading is paired the same way wherever
 /// it is read. Tether's cap moves slowly, so a reading between two points holds the earlier. A
 /// reading before the first point of both has none to hold and is left out.
-pub fn with_tether(
-    readings: &[Reading],
-    hourly: &[TetherCap],
-    daily: &[TetherCap],
-) -> Vec<Reading> {
-    let held_by = |caps: &[TetherCap]| {
+pub fn with_tether(readings: &[Reading], hourly: &[CoinCap], daily: &[CoinCap]) -> Vec<Reading> {
+    let held_by = |caps: &[CoinCap]| {
         let mut held = None;
         let mut next = caps.iter().peekable();
         // The cap at or before each reading, in the readings' own order.
@@ -343,13 +449,13 @@ const fn cap(
     }
 }
 
-pub const CRYPTO_CAPS: [CryptoCap; 6] = [
+pub const CRYPTO_CAPS: [CryptoCap; 8] = [
     cap(
         "TOTAL",
         "Crypto Total Market Cap",
         &["TOTALCAP"],
         Unit::Dollars,
-        Art::Mark("T"),
+        Art::Mark(Wheel::Total),
         Measure::Total,
     ),
     cap(
@@ -357,7 +463,7 @@ pub const CRYPTO_CAPS: [CryptoCap; 6] = [
         "Crypto Total Market Cap Excluding BTC",
         &[],
         Unit::Dollars,
-        Art::Mark("T2"),
+        Art::Mark(Wheel::Altcoins),
         Measure::Altcoins,
     ),
     cap(
@@ -365,7 +471,7 @@ pub const CRYPTO_CAPS: [CryptoCap; 6] = [
         "Crypto Total Market Cap Excluding BTC and ETH",
         &[],
         Unit::Dollars,
-        Art::Mark("T3"),
+        Art::Mark(Wheel::OtherAltcoins),
         Measure::OtherAltcoins,
     ),
     cap(
@@ -391,6 +497,22 @@ pub const CRYPTO_CAPS: [CryptoCap; 6] = [
         Unit::Percent,
         Art::Coin("USDT"),
         Measure::TetherShare,
+    ),
+    cap(
+        "OTHERS",
+        "Crypto Total Market Cap Excluding Top 10",
+        &[],
+        Unit::Dollars,
+        Art::Mark(Wheel::Others),
+        Measure::Others,
+    ),
+    cap(
+        "OTHERS.D",
+        "Others Dominance",
+        &["OTHERSD"],
+        Unit::Percent,
+        Art::Mark(Wheel::OthersShare),
+        Measure::OthersShare,
     ),
 ];
 
@@ -426,10 +548,22 @@ impl CryptoCap {
         )
     }
 
-    /// Whether the readings need Tether's own market cap ([`with_tether`]) before this index can
-    /// be read out of them.
-    pub fn needs_tether(&self) -> bool {
-        self.measure == Measure::TetherShare
+    /// What has to be read besides the global history for this index.
+    pub fn needs(&self) -> Needs {
+        Needs {
+            ether: matches!(
+                self.measure,
+                Measure::EtherShare
+                    | Measure::OtherAltcoins
+                    | Measure::Others
+                    | Measure::OthersShare
+            ),
+            coins: match self.measure {
+                Measure::TetherShare => Some(Coins::Tether),
+                Measure::Others | Measure::OthersShare => Some(Coins::Leaders),
+                _ => None,
+            },
+        }
     }
 
     /// The index at `reading`: dollars, or a percent for a dominance. `None` where the reading
@@ -447,17 +581,29 @@ impl CryptoCap {
                 let tether = reading.tether_cap?;
                 (reading.total_cap > 0.0).then_some(tether / reading.total_cap * 100.0)?
             }
+            Measure::Others => reading.total_cap * others_share(reading)? / 100.0,
+            Measure::OthersShare => others_share(reading)?,
         })
     }
 
     /// The readings as the `(time, value)` samples candles are folded from; a reading that has no
-    /// value is left out.
+    /// value is left out, and so is one before July 2017 of what is split by Ether.
     pub fn samples(&self, readings: &[Reading]) -> Vec<(i64, f64)> {
+        let since = match self.measure {
+            Measure::EtherShare | Measure::Others | Measure::OthersShare => DETAILED_SINCE_MS,
+            _ => i64::MIN,
+        };
         readings
             .iter()
+            .filter(|reading| reading.time_ms >= since)
             .filter_map(|reading| Some((reading.time_ms, self.value(reading)?)))
             .collect()
     }
+}
+
+/// The share of the whole market, in percent, of everything `OTHERS` counts.
+fn others_share(reading: &Reading) -> Option<f64> {
+    Some(100.0 - reading.btc_dominance - reading.eth_dominance - reading.leaders_share?)
 }
 
 /// The indices a search for `query` finds, in the list's order.
@@ -480,6 +626,7 @@ mod tests {
         btc_dominance: 58.4893,
         eth_dominance: 9.9848,
         tether_cap: None,
+        leaders_share: None,
     };
 
     fn value(symbol: &str, reading: &Reading) -> f64 {
@@ -556,6 +703,8 @@ mod tests {
         bitcoin_cap: 927_300_000_000.0,
         ether_cap: 171_700_000_000.0,
         tether_cap: Some(171_800_000_000.0),
+        leader_ids: [1, 1027, 825, 3408, 1839, 52, 5426, 1958, 32196, 0],
+        leaders_cap: Some(236_000_000_000.0),
     };
 
     /// The whole market's history at 16:25 and 16:30 (here 300 s and 600 s), the second a tenth
@@ -569,12 +718,51 @@ mod tests {
             btc_dominance,
             eth_dominance,
             tether_cap: MOMENT.tether_cap,
+            leaders_share: Some(MOMENT.leaders_cap.unwrap() / total_cap * 100.0),
         };
         [
             at(0, 1_695_000_000_000.0, 55.07, 10.12),
             at(300_000, 1_694_630_000_000.0, 55.0777, 10.1),
             at(600_000, 1_692_900_000_000.0, 55.09, 10.09),
         ]
+    }
+
+    #[test]
+    fn what_is_split_by_ether_is_not_charted_before_july_2017_and_no_share_exceeds_the_whole() {
+        let reading = |time_ms: i64| Reading {
+            time_ms,
+            total_cap: 1e11,
+            altcoin_cap: 1e10,
+            btc_dominance: 90.0,
+            eth_dominance: 15.0,
+            tether_cap: None,
+            leaders_share: Some(5.0),
+        };
+        let counted = reading(DETAILED_SINCE_MS).counted(
+            &Factors {
+                time_ms: 0,
+                total: 1.0,
+                bitcoin: 1.0,
+                ether: 1.0,
+            },
+            &[],
+        );
+        assert!((counted.eth_dominance - 9.0).abs() < 1e-9);
+        assert!((counted.leaders_share.unwrap() - 1.0).abs() < 1e-9);
+        let readings = [reading(DETAILED_SINCE_MS - 1), reading(DETAILED_SINCE_MS)];
+        let count = |symbol| find(symbol).unwrap().samples(&readings).len();
+        for symbol in ["ETH.D", "OTHERS", "OTHERS.D"] {
+            assert_eq!(count(symbol), 1, "{symbol}");
+        }
+        assert_eq!(count("TOTAL3"), 2);
+        let all = Factors {
+            time_ms: 0,
+            total: 1.0,
+            bitcoin: 1.2,
+            ether: 1.0,
+        };
+        // Bitcoin scaled past the whole still leaves a tenth of the feed's altcoins.
+        assert!((reading(1).counted(&all, &[]).btc_dominance - 99.0).abs() < 1e-9);
     }
 
     #[test]
@@ -595,10 +783,11 @@ mod tests {
             btc_dominance: btc,
             eth_dominance: 10.1 + (10.09 - 10.1) * along,
             tether_cap: MOMENT.tether_cap,
+            leaders_share: Some(MOMENT.leaders_cap.unwrap() / total * 100.0),
         };
-        let counted = history_at.counted(&factors);
+        let counted = history_at.counted(&factors, &[]);
         let newest = MOMENT.reading();
-        for symbol in ["TOTAL", "TOTAL2", "TOTAL3", "BTC.D", "ETH.D", "USDT.D"] {
+        for symbol in CRYPTO_CAPS.map(|cap| cap.symbol) {
             let cap = find(symbol).unwrap();
             let (a, b) = (cap.value(&counted).unwrap(), cap.value(&newest).unwrap());
             assert!((a - b).abs() <= 1e-9 * b.abs(), "{symbol}: {a} against {b}");
@@ -720,8 +909,8 @@ mod tests {
         assert_eq!(find("USDT.D").unwrap().value(&none.reading()), None);
     }
 
-    fn cap_at(time_ms: i64, market_cap: f64) -> TetherCap {
-        TetherCap {
+    fn cap_at(time_ms: i64, market_cap: f64) -> CoinCap {
+        CoinCap {
             time_ms,
             market_cap,
         }
@@ -730,8 +919,7 @@ mod tests {
     #[test]
     fn tethers_dominance_is_its_cap_over_the_whole_markets() {
         let usdt = find("USDT.D").unwrap();
-        assert!(usdt.needs_tether());
-        assert!(CRYPTO_CAPS.iter().filter(|cap| cap.needs_tether()).count() == 1);
+        assert_eq!(usdt.needs().coins, Some(Coins::Tether));
         // A reading with no cap of Tether's has no dominance of it.
         assert_eq!(usdt.value(&READING), None);
         let held = Reading {
@@ -839,9 +1027,14 @@ mod tests {
                     assert_eq!(cap.unit, Unit::Percent, "{}", cap.symbol);
                     assert_eq!(cap.symbol, format!("{coin}.D"));
                 }
-                Art::Mark(text) => {
-                    assert_eq!(cap.unit, Unit::Dollars, "{}", cap.symbol);
-                    assert!(text.chars().count() <= 2, "{text}");
+                Art::Mark(wheel) => {
+                    // A share has the percent sign, a cap none.
+                    assert_eq!(
+                        wheel == Wheel::OthersShare,
+                        cap.unit == Unit::Percent,
+                        "{}",
+                        cap.symbol
+                    );
                 }
             }
         }
@@ -870,14 +1063,15 @@ mod tests {
 
     #[test]
     fn an_index_is_found_by_its_ticker_and_by_its_name() {
-        assert_eq!(found("total"), ["TOTAL", "TOTAL2", "TOTAL3"]);
+        assert_eq!(found("total"), ["TOTAL", "TOTAL2", "TOTAL3", "OTHERS"]);
         assert_eq!(found("total2"), ["TOTAL2"]);
         assert_eq!(found("btc.d"), ["BTC.D"]);
-        assert_eq!(found("dominance"), ["BTC.D", "ETH.D", "USDT.D"]);
+        assert_eq!(found("dominance"), ["BTC.D", "ETH.D", "USDT.D", "OTHERS.D"]);
+        assert_eq!(found("others"), ["OTHERS", "OTHERS.D"]);
         assert_eq!(found("tether"), ["USDT.D"]);
         assert_eq!(found("excluding btc and eth"), ["TOTAL3"]);
         assert_eq!(found("ethereum dominance"), ["ETH.D"]);
-        assert_eq!(found("market cap").len(), 3);
+        assert_eq!(found("market cap").len(), 4);
         assert!(found("").is_empty());
         assert!(found("AAPL").is_empty());
     }
@@ -890,9 +1084,9 @@ mod tests {
         assert_eq!(found("teth"), ["USDT.D"]);
         assert!(!found("ether").contains(&"USDT.D"));
         // A word of the name, from three letters; the middle of a word is no word.
-        assert_eq!(found("dom"), ["BTC.D", "ETH.D", "USDT.D"]);
+        assert_eq!(found("dom"), ["BTC.D", "ETH.D", "USDT.D", "OTHERS.D"]);
         assert!(found("inance").is_empty() && found("tal").is_empty());
-        assert!(found("cap").len() == 3 && found("xcl").is_empty());
+        assert!(found("cap").len() == 4 && found("xcl").is_empty());
         // Two letters begin a name or a ticker only.
         assert_eq!(found("to"), ["TOTAL", "TOTAL2", "TOTAL3"]);
         assert!(found("mi").is_empty());

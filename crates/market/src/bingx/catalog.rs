@@ -4,6 +4,7 @@ use super::wire::{data_of, id_of, listing};
 use super::{BASE_URL, BingX};
 use crate::catalog::search::{self, ListedMarket};
 use crate::error::ProviderError;
+use crate::venue::price_steps::PriceSteps;
 use crate::venue::search::{Found, SymbolSearch, TraditionalListings};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::grammar::perpetual::split_market;
@@ -32,6 +33,9 @@ pub(super) struct Pair {
     /// Set for a perpetual of a stock, fund, commodity, currency or index, not of a coin.
     #[serde(default)]
     traditional: Option<TraditionalAsset>,
+    /// The smallest step its price moves in, as written.
+    #[serde(default)]
+    tick: Option<String>,
 }
 
 impl ListedMarket for Pair {
@@ -39,6 +43,10 @@ impl ListedMarket for Pair {
 
     fn id(&self) -> &str {
         &self.id
+    }
+
+    fn price_step(&self) -> Option<&str> {
+        self.tick.as_deref()
     }
 
     fn sides(&self) -> Option<(&str, &str)> {
@@ -160,9 +168,20 @@ fn parse_pairs(market: Market, body: &str) -> Result<Vec<Pair>, ProviderError> {
                 base,
                 quote: quote.to_uppercase(),
                 id,
+                tick: match market {
+                    Market::Spot => search::step_field(row, "tickSize"),
+                    Market::Perpetual => search::step_of_places(row, "pricePrecision"),
+                },
             })
         })
         .collect())
+}
+
+impl PriceSteps for BingX {
+    fn price_step(&self, symbol: &str) -> Result<Option<f64>, ProviderError> {
+        let market = split_market(symbol).1;
+        search::price_step(self.catalog(market), symbol, || self.download_pairs(market))
+    }
 }
 
 #[cfg(test)]

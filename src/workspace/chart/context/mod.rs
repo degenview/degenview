@@ -351,7 +351,7 @@ impl ChartWorkspace {
 
     /// Whether the chart can trade on paper at all. Having no account yet does not count against
     /// it: choosing an order entry creates the default account, as opening the paper panel does.
-    fn paper_access(chart: &Chart) -> PaperAccess {
+    pub(in crate::workspace) fn paper_access(chart: &Chart) -> PaperAccess {
         if !chart.is_market() || !chart.source.has_tradable_price_of(&chart.symbol) {
             PaperAccess::Unsupported
         } else {
@@ -373,12 +373,7 @@ impl ChartWorkspace {
             .map(|candle| candle.close);
         let instrument = Self::paper_instrument(chart);
         let live = self.live_facts(chart);
-        // On a live venue the menu offers live orders, not paper ones.
-        let paper = if live.is_some() {
-            PaperAccess::Unsupported
-        } else {
-            Self::paper_access(chart)
-        };
+        let paper = self.menu_paper_access(chart);
         let quantity = if paper == PaperAccess::Unsupported {
             String::new()
         } else {
@@ -1207,11 +1202,7 @@ impl ChartWorkspace {
                 let last = displayed_candles(&chart.candles, cut)
                     .last()
                     .map(|candle| candle.close);
-                // A series of the user's own has the step it says it has.
-                let tick = chart
-                    .source
-                    .min_tick(&chart.symbol)
-                    .unwrap_or_else(|| Self::paper_instrument(chart).tick_size);
+                let tick = Self::paper_instrument(chart).tick_size;
                 chart.chart.set_alert_market(
                     last,
                     tick,
@@ -1362,6 +1353,9 @@ impl ChartWorkspace {
             self.charts[index].source,
             &self.charts[index].symbol,
         );
+        let grid = self.charts[index]
+            .source
+            .market_grid(&self.charts[index].symbol);
         let bar_ms = timeframe.nominal_ms();
         // The chart data borrows the workspace, so the panel's state is lent out for the frame.
         let mut state = std::mem::take(&mut self.context.stats);
@@ -1372,6 +1366,7 @@ impl ChartWorkspace {
                 bars: data.candles,
                 bar_ms,
                 hours,
+                grid,
                 session: data.session,
                 replay: data.replay_ms.is_some(),
             });
@@ -1402,6 +1397,7 @@ impl ChartWorkspace {
             overlays: &chart.overlays,
             drawings: &chart.drawings,
             price: chart.chart.appearance().price_format(),
+            daily: (!chart.timeframe_in(self.shared_timeframe).is_intraday()).then(|| chart.grid()),
         };
         // The menu and the selection speak of every row, those the filter leaves out included.
         let every = chart::object_tree::every(&inputs);

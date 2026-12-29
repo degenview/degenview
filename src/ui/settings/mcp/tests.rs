@@ -145,7 +145,7 @@ fn sample<'a>(
         activity: &[],
         activity_unreadable: 0,
         now_ms: 10_000,
-        utc_offset_secs: 0,
+        utc_offset: |_| 0,
         tls_fingerprint: None,
     }
 }

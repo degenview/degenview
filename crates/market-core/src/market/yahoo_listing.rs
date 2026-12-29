@@ -1,12 +1,13 @@
 //! Yahoo Finance listings outside the US, named by suffix: shares and ETFs on supported
 //! central-European exchanges and on the Toronto ones (`.TO` the TSX, `.V` TSX Venture), shares
-//! and funds on the Saudi Exchange (`.SR`, Tadawul) and shares and funds on the Bolsa de Valores
-//! de Colombia (`.CL`, `BVC`).
+//! and funds on the Saudi Exchange (`.SR`, Tadawul), shares and funds on the Bolsa de Valores
+//! de Colombia (`.CL`, `BVC`) and on the National Stock Exchange of India (`.NS`, `NSE`).
 //!
 //! Each is one row of [`LISTINGS`]: what its prices are in, where its candles are cut and when its
 //! exchange trades ([`schedule`]). A new market is a new row.
 //!
-//! The Saudi Exchange cuts its buckets on the Riyadh clock (`Grid::Zoned`), the Colombian one on
+//! The National Stock Exchange cuts its buckets on India's clock, the intraday ones from its
+//! 09:15 open. The Saudi Exchange cuts its buckets on the Riyadh clock (`Grid::Zoned`), the Colombian one on
 //! Bogotá's, though its hours are New York's ([`schedule::BVC`]). The Toronto exchanges
 //! keep New York's hours on their own calendar (`Grid::Toronto`), which says when they trade. The
 //! European ones do not use the New York session: we normalize Yahoo's daily stamps (the
@@ -14,7 +15,7 @@
 //! UTC.
 
 use crate::Timeframe;
-use crate::market::bucket::{BOGOTA_ZONE, Grid, RIYADH_ZONE};
+use crate::market::bucket::{BOGOTA_ZONE, Grid, KOLKATA_ZONE, RIYADH_ZONE};
 use crate::market::schedule::{self, Clock, Schedule};
 use std::time::Duration;
 
@@ -30,6 +31,8 @@ pub enum SessionDays {
     Riyadh,
     /// The Colombian exchange's trading date.
     Bogota,
+    /// The National Stock Exchange of India's trading date.
+    Kolkata,
 }
 
 /// What becomes of the one more price, with no volume, that Yahoo stamps where a session shuts, in
@@ -40,8 +43,9 @@ pub enum ClosingPrint {
     Absent,
     /// It closes the session's last candle.
     Closes,
-    /// It is in no candle: Yahoo has it for the newest day alone, so a candle that took it would
-    /// change its close a day later.
+    /// It is in no candle: the official closing price, which TradingView's intraday candles do
+    /// not take either, and which Yahoo has for the newest day alone. A row with volume after the
+    /// close is a trade and stays ([`Schedule::is_after_close`]).
     LeftOut,
 }
 
@@ -166,8 +170,20 @@ const BVC: Listing = Listing {
     days: SessionDays::Bogota,
 };
 
+const NSE: Listing = Listing {
+    currency: "INR",
+    exchange: Some("NSE"),
+    grid: Grid::Zoned(&KOLKATA_ZONE),
+    schedule: Some(&schedule::NSE),
+    shares: true,
+    closing_print: ClosingPrint::LeftOut,
+    natives: None,
+    delay: None,
+    days: SessionDays::Kolkata,
+};
+
 /// The supported suffixes and what each says of its market.
-const LISTINGS: [(&str, Listing); 12] = [
+const LISTINGS: [(&str, Listing); 13] = [
     ("PA", EURONEXT),
     ("DE", XETRA),
     ("AS", EURONEXT),
@@ -180,6 +196,7 @@ const LISTINGS: [(&str, Listing); 12] = [
     ("V", TSX_VENTURE),
     ("SR", TADAWUL),
     ("CL", BVC),
+    ("NS", NSE),
 ];
 
 /// Index tickers TradingView lists under the name of an exchange above, beside its shares: the DAX,
@@ -221,7 +238,13 @@ pub fn suffix_of(exchange: &str) -> Option<&'static str> {
 /// ticker before the suffix.
 pub fn find(symbol: &str) -> Option<Listing> {
     let (ticker, suffix) = symbol.rsplit_once('.')?;
-    if !is_ticker(ticker) {
+    // Indian tickers hold an ampersand: `M&M`, `J&KBANK`.
+    let spelled = if suffix.eq_ignore_ascii_case("NS") {
+        ticker.replace('&', "")
+    } else {
+        ticker.to_owned()
+    };
+    if !is_ticker(&spelled) {
         return None;
     }
     let (_, mut listing) = *LISTINGS
@@ -358,6 +381,23 @@ mod tests {
         assert!(listing.shares);
         assert_eq!(currency("ecopetrol.cl"), Some("COP"));
         assert_eq!(suffix_of("bvc"), Some("CL"));
+    }
+
+    #[test]
+    fn an_indian_suffix_names_the_exchange_its_currency_and_hours() {
+        use super::{find, suffix_of};
+        let listing = find("RELIANCE.NS").expect("Reliance");
+        assert_eq!(listing.exchange, Some("NSE"));
+        assert_eq!(listing.currency, "INR");
+        assert_eq!(listing.schedule, Some(&schedule::NSE));
+        assert!(listing.shares);
+        assert_eq!(listing.closing_print, super::ClosingPrint::LeftOut);
+        assert_eq!(suffix_of("nse"), Some("NS"));
+        for symbol in ["M&M.NS", "bajaj-auto.ns", "J&KBANK.NS"] {
+            assert!(find(symbol).is_some(), "{symbol}");
+        }
+        assert_eq!(find("&.NS"), None);
+        assert_eq!(find("M&M.TO"), None);
     }
 
     #[test]

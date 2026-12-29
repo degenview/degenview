@@ -544,6 +544,11 @@ pub struct PineReportMetrics {
     pub max_drawdown_fraction: Option<f64>,
     pub open_profit: Option<f64>,
     pub open_trades: usize,
+    /// Returns above the script's risk-free rate over their deviation, not annualised: monthly,
+    /// or daily for a run under three months.
+    pub sharpe_ratio: Option<f64>,
+    /// What holding the market from the first trade's entry would have returned (0.1 = 10%).
+    pub buy_and_hold_return: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
@@ -569,9 +574,12 @@ pub struct PineTradeInfo {
     pub direction: TradeDirection,
     pub quantity: f64,
     pub entry_bar: usize,
+    /// When the bar opens, as the script's `time` reads it, in UTC. A US or Canadian stock's
+    /// day, week or month opens with its first session, at 09:30 New York.
     pub entry_time: String,
     pub entry_price: f64,
     pub exit_bar: usize,
+    /// As `entry_time`.
     pub exit_time: String,
     pub exit_price: f64,
     pub commission: f64,
@@ -591,6 +599,8 @@ pub struct PineOpenTradeInfo {
     pub direction: TradeDirection,
     pub quantity: f64,
     pub entry_bar: usize,
+    /// When the bar opens, as the script's `time` reads it, in UTC. A US or Canadian stock's
+    /// day, week or month opens with its first session, at 09:30 New York.
     pub entry_time: String,
     pub entry_price: f64,
 }

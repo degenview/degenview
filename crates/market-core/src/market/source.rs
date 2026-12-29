@@ -3,6 +3,7 @@ use crate::market::contract::{self, Contract, ContractKind};
 use crate::market::crypto_cap::{self, CryptoCap, Unit};
 use crate::market::custom;
 use crate::market::deriv::{self, SyntheticIndex};
+use crate::market::dxfeed_futures;
 use crate::market::grammar;
 use crate::market::grammar::biquote;
 use crate::market::grammar::dxfeed;
@@ -11,6 +12,7 @@ use crate::market::grammar::twelvedata;
 use crate::market::index::{self, StockIndex};
 use crate::market::metatrader;
 use crate::market::option::{self, OptionContract};
+use crate::market::price_step;
 use crate::market::timeframe::Timeframe;
 use serde::{Deserialize, Serialize};
 
@@ -373,6 +375,15 @@ impl DataSource {
         if let Some(contract) = self.contract(symbol) {
             return Some(contract.decimals);
         }
+        if self == Self::DxFeed {
+            if let Some(future) = dxfeed_futures::find(symbol) {
+                return Some(future.decimals);
+            }
+            // An index's level, as every source's: its statistics (`$TICK`) are counts.
+            if dxfeed::class(symbol) == dxfeed::Class::Index && !symbol.starts_with('$') {
+                return Some(index::DECIMALS);
+            }
+        }
         if self.option(symbol).is_some() {
             return Some(option::DECIMALS);
         }
@@ -427,6 +438,23 @@ impl DataSource {
     /// Vietcap's `VN30F1M`.
     pub fn contract(self, symbol: &str) -> Option<&'static Contract> {
         contract::find(self, symbol)
+    }
+
+    /// What kind of contract `symbol` is: one of [`Self::contract`]'s, or a dxFeed future,
+    /// which its id says whether or not its terms are known.
+    pub fn contract_kind(self, symbol: &str) -> Option<ContractKind> {
+        if self == Self::DxFeed && dxfeed::is_future(symbol) {
+            return Some(ContractKind::Future);
+        }
+        self.contract(symbol).map(|contract| contract.kind)
+    }
+
+    /// The currency a future or pair whose terms are known is priced in, `USX` for US cents.
+    fn contract_currency(self, symbol: &str) -> Option<&'static str> {
+        match self {
+            Self::DxFeed => dxfeed_futures::find(symbol).map(|future| future.currency),
+            _ => self.contract(symbol).map(|contract| contract.currency),
+        }
     }
 
     /// [`Self::contract`] where the market's day is the forex trading day, whose hours the
@@ -705,8 +733,10 @@ impl DataSource {
     /// Whether an order for `symbol` is of whole units: the markets of a stock source, and the
     /// shares biquote lists among its other markets.
     pub fn trades_whole_units(self, symbol: &str) -> bool {
-        self.market_class(symbol)
-            .map_or(self.lists_stocks(), |class| class == biquote::Class::Stock)
+        self.contract_kind(symbol) == Some(ContractKind::Future)
+            || self
+                .market_class(symbol)
+                .map_or(self.lists_stocks(), |class| class == biquote::Class::Stock)
     }
 
     /// What a script's `syminfo.type` reads for `symbol`.
@@ -767,13 +797,18 @@ impl DataSource {
     }
 
     /// The smallest step between two prices of `symbol`, where it is known: a future's or pair's
-    /// tick, or the one a series of the user's own declares. Scripts otherwise work it out from
-    /// the bars.
+    /// tick, the one a series of the user's own declares, or the one an exchange publishes
+    /// ([`price_step`]) once its market has been loaded. Scripts otherwise work it out from the
+    /// bars.
     pub fn min_tick(self, symbol: &str) -> Option<f64> {
         match self {
             Self::Custom => custom::find(symbol).and_then(|market| market.min_tick),
             Self::MetaTrader => metatrader::find(symbol).and_then(|market| market.tick_size),
-            _ => self.contract(symbol).map(|contract| contract.tick),
+            Self::DxFeed => dxfeed_futures::find(symbol).map(|future| future.tick),
+            _ => self
+                .contract(symbol)
+                .map(|contract| contract.tick)
+                .or_else(|| price_step::find(self, symbol)),
         }
     }
 
@@ -788,7 +823,8 @@ impl DataSource {
             })
             .or_else(|| {
                 let share = if price < 1.0 { 0.0001 } else { 0.01 };
-                self.trades_whole_units(symbol).then_some(share)
+                (self.contract_kind(symbol).is_none() && self.trades_whole_units(symbol))
+                    .then_some(share)
             })
     }
 
@@ -926,8 +962,11 @@ impl DataSource {
         {
             return market.currency.clone();
         }
-        if let Some(contract) = self.contract(symbol) {
-            return contract.currency.to_owned();
+        if let Some(currency) = self.contract_currency(symbol) {
+            return currency.to_owned();
+        }
+        if let Some(index) = self.index(symbol) {
+            return index.currency().to_owned();
         }
         if self == Self::Yahoo
             && let Some(currency) = crate::market::yahoo_listing::currency(symbol)
@@ -950,8 +989,11 @@ impl DataSource {
         if self.option(symbol).is_some() {
             return option::MULTIPLIER;
         }
-        self.contract(symbol)
-            .map_or(1.0, |contract| contract.multiplier)
+        let size = match self {
+            Self::DxFeed => dxfeed_futures::find(symbol).map(|future| future.multiplier),
+            _ => self.contract(symbol).map(|contract| contract.multiplier),
+        };
+        size.unwrap_or(1.0)
     }
 
     /// The smallest quantity of `symbol` an order can be for, as TradingView's
@@ -963,7 +1005,7 @@ impl DataSource {
         if !self.has_tradable_price() {
             return None;
         }
-        if self.option(symbol).is_some() || self.contract(symbol).is_some() {
+        if self.option(symbol).is_some() || self.contract_kind(symbol).is_some() {
             return Some(WHOLE);
         }
         let currency_pair = || {
@@ -1002,16 +1044,16 @@ impl DataSource {
     pub fn money_point_value(self, symbol: &str) -> f64 {
         self.point_value(symbol)
             / self
-                .contract(symbol)
-                .map_or(1.0, |contract| contract.units_per_money())
+                .contract_currency(symbol)
+                .map_or(1.0, contract::units_per_money)
     }
 
     /// The money a position in `symbol` is worth, and so what an account needs to hold it:
     /// [`Self::price_currency`], but dollars for a future quoted in US cents.
     pub fn money_currency(self, symbol: &str) -> String {
-        self.contract(symbol).map_or_else(
+        self.contract_currency(symbol).map_or_else(
             || self.price_currency(symbol),
-            |contract| contract.money().to_owned(),
+            |currency| contract::money_of(currency).to_owned(),
         )
     }
 
@@ -1306,6 +1348,26 @@ mod tests {
         assert_eq!(yahoo.market_grid("RY.TO"), Grid::Toronto);
         assert_eq!(yahoo.price_currency("RY.TO"), "CAD");
         assert!(yahoo.sessions("RY.TO").is_empty());
+        // An Indian share and index are in rupees, cut from the 09:15 open, with the hour native.
+        for symbol in ["RELIANCE.NS", "M&M.NS", "^NSEI", "^NSEBANK"] {
+            assert_eq!(yahoo.price_currency(symbol), "INR", "{symbol}");
+            assert_eq!(
+                yahoo.market_grid(symbol),
+                Grid::Zoned(&crate::market::bucket::KOLKATA_ZONE),
+                "{symbol}"
+            );
+            assert_eq!(yahoo.schedule(symbol), Some(&schedule::NSE), "{symbol}");
+            assert!(!yahoo.has_extended_hours(symbol), "{symbol}");
+        }
+        // The hour is Yahoo's own for an Indian index, and made of half hours for a share, whose
+        // own carries no volume at the open.
+        let native_hour = |symbol: &str| {
+            let grid = yahoo.market_grid(symbol);
+            yahoo
+                .own_natives(symbol, grid)
+                .is_some_and(|natives| natives.contains(&Timeframe::HOUR_1))
+        };
+        assert!(native_hour("^NSEI") && !native_hour("RELIANCE.NS"));
         // A Saudi share is a stock in riyals on the Riyadh clock, with no US company data and no
         // pre or post market.
         assert!(yahoo.is_stock("2222.SR") && !yahoo.is_us_stock("2222.SR"));
@@ -1674,6 +1736,30 @@ mod tests {
         }
         assert_eq!(DataSource::Yahoo.min_tick("USDJPY=X"), Some(0.001));
         assert_eq!(DataSource::Yahoo.min_tick("AAPL"), None);
+    }
+
+    #[test]
+    fn a_dxfeed_future_says_its_tick_and_an_index_its_places() {
+        let feed = DataSource::DxFeed;
+        assert_eq!(feed.min_tick("/MNQH27:XCME"), Some(0.25));
+        assert_eq!(feed.quoted_decimals("/MNQH27:XCME"), Some(2));
+        assert_eq!(feed.price_step("/MGCG27:XCEC", 3_651.9), Some(0.1));
+        assert_eq!(feed.quoted_decimals("SPX"), Some(2));
+        assert_eq!(feed.quoted_decimals("$TICK"), None);
+        assert_eq!(feed.quoted_decimals("AAPL"), None);
+    }
+
+    #[test]
+    fn a_dxfeed_future_is_whole_contracts_of_its_size() {
+        let feed = DataSource::DxFeed;
+        assert_eq!(feed.money_point_value("/MNQH27:XCME"), 2.0);
+        assert_eq!(feed.money_point_value("/ZCH27:XCBT"), 50.0);
+        assert_eq!(feed.price_currency("/ZCH27:XCBT"), "USX");
+        assert_eq!(feed.money_currency("/ZCH27:XCBT"), "USD");
+        // A product not listed is still a future: whole contracts, no share's cent.
+        assert_eq!(feed.min_contract("/ABCH27:XCME"), Some(1.0));
+        assert!(feed.trades_whole_units("/ABCH27:XCME"));
+        assert_eq!(feed.price_step("/ABCH27:XCME", 100.0), None);
     }
 
     #[test]

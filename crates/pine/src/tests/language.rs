@@ -665,6 +665,109 @@ fn a_call_inside_a_function_of_its_own_builtin_name_is_the_builtin() {
 }
 
 #[test]
+fn a_builtins_parameter_names_reach_a_function_of_its_name_by_their_place() {
+    // Every value but the last two is what TradingView showed for the same call (2026-12-25).
+    let one = run(
+        "nz(x) => na(x) ? -1 : x * 10\n\
+         a = nz(source = 3)\n\
+         b = nz(source = 3, replacement = 4)\n\
+         c = nz(x = 3)",
+        3,
+    );
+    let two = run(
+        "nz(a, b) => na(b) ? -a : na(a) ? -b * 100 : a * 10 + b\n\
+         d = nz(source = 1, replacement = 2)\n\
+         e = nz(replacement = 2, source = 1)\n\
+         f = nz(1, replacement = 2)\n\
+         g = nz(b = 2, a = 1)\n\
+         h = nz(source = 1)",
+        3,
+    );
+    // The function takes no number, so the builtin has the call and reads its own names.
+    let other = run(
+        "nz(string s) => 100\nk = nz(replacement = 2, source = 1)",
+        3,
+    );
+    for (session, name, expected) in [
+        (&one, "a", 30.0),
+        (&one, "b", 3.0),
+        (&one, "c", 30.0),
+        (&two, "d", 12.0),
+        (&two, "e", 12.0),
+        (&two, "f", 12.0),
+        (&two, "g", 12.0),
+        (&two, "h", 1.0),
+        (&other, "k", 1.0),
+    ] {
+        assert_eq!(value(session, name).number(), Some(expected), "{name}");
+    }
+}
+
+/// A call that names the parameters of a builtin that draws, alerts or makes an input is that
+/// builtin's (TradingView, measured 2026-12-27), though the script declares the name.
+#[test]
+fn a_drawing_or_input_builtin_keeps_a_call_with_its_parameter_names() {
+    let session = run(
+        "plot(q) => -1\n\
+         hline(q) => -1\n\
+         input(q) => -1\n\
+         alert(q) => -1\n\
+         fill(a, b) => -1\n\
+         timestamp(a, b, c) => -1\n\
+         p = plot(series = close)\n\
+         h = hline(price = 3)\n\
+         i = input(defval = 3)\n\
+         alert(message = \"x\")\n\
+         fill(plot1 = p, plot2 = plot(series = open))\n\
+         own = input(3)\n\
+         t = timestamp(year = 2020, month = 1, day = 2)",
+        3,
+    );
+    assert_eq!(value(&session, "i").number(), Some(3.0));
+    assert_eq!(value(&session, "own").number(), Some(-1.0));
+    assert_eq!(value(&session, "t").number(), Some(1_577_923_200_000.0));
+    assert!(matches!(value(&session, "p"), RuntimeValue::Ref(..)));
+    assert!(matches!(value(&session, "h"), RuntimeValue::Ref(..)));
+}
+
+#[test]
+fn nz_is_a_float_when_either_argument_is() {
+    for call in [
+        "nz(replacement = 0, source = 7.5)",
+        "nz(replacement = 0.5, source = 3)",
+        "nz(3, 0.5)",
+        "nz(source = 3, replacement = 0.5)",
+    ] {
+        let source = format!("//@version=6\nindicator(\"T\")\nint v = {call}");
+        let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+        assert!(!program.is_valid(), "{call}");
+    }
+    let session = run(
+        "f(int a) => 1\n\
+         f(float a) => 2\n\
+         a = f(nz(replacement = 0, source = 7.5))\n\
+         int b = nz(replacement = 0, source = 3)",
+        3,
+    );
+    assert_eq!(value(&session, "a").number(), Some(2.0));
+    assert_eq!(value(&session, "b").number(), Some(3.0));
+}
+
+/// Where only the value tells whose the call is, both of them get the arguments by place.
+#[test]
+fn a_builtins_parameter_names_work_where_the_run_chooses() {
+    let session = run(
+        "nz(string a, float b) => 100\n\
+         pick(v) => nz(replacement = 2.0, source = v)\n\
+         a = pick(\"text\")\n\
+         b = pick(5.0)",
+        3,
+    );
+    assert_eq!(value(&session, "a").number(), Some(100.0));
+    assert_eq!(value(&session, "b").number(), Some(5.0));
+}
+
+#[test]
 fn a_function_named_like_a_drawing_builtin_leaves_other_calls_to_it() {
     let session = run(
         "fill(x) => x\np1 = plot(high)\np2 = plot(low)\nfill(p1, p2)\ny = 0.0\n\
@@ -3061,6 +3164,64 @@ fn a_library_local_is_not_the_scripts_global_of_the_same_name() {
     assert_eq!(value(&session, "y"), RuntimeValue::Float(7.0));
 }
 
+#[test]
+fn a_library_never_reads_the_scripts_declarations() {
+    struct Lib;
+    impl compiler::LibraryResolver for Lib {
+        fn source_for_library(&self, path: &str) -> Option<String> {
+            (path == "u/L/1").then(|| {
+                "//@version=6\nlibrary(\"L\")\n\
+                 OFFSET = 100\n\
+                 add(x) => x + OFFSET\n\
+                 export worked(float x) =>\n    add(x * 10)\n\
+                 export before() =>\n    OFFSET[1]\n\
+                 export weighted_before() =>\n    hlcc4[1]\n\
+                 export defaulted(int x = OFFSET) =>\n    x\n\
+                 size(int x) =>\n    x + 1\n\
+                 export sized() =>\n    size(1)\n\
+                 export held() =>\n    a = array.from(1, 2)\n    a.first()\n"
+                    .to_owned()
+            })
+        }
+    }
+    let source = "//@version=6\nindicator(\"T\")\nimport u/L/1 as lib\n\
+                  OFFSET = 7\n\
+                  hlcc4 = 5.0\n\
+                  method size(int x) => x + 50\n\
+                  method size(float x) => x + 60\n\
+                  method first(array<int> a) => 99\n\
+                  worked = lib.worked(bar_index)\n\
+                  before = lib.before()\n\
+                  weighted_before = lib.weighted_before()\n\
+                  defaulted = lib.defaulted()\n\
+                  sized = lib.sized()\n\
+                  held = lib.held()\n\
+                  own = OFFSET[1] + hlcc4[1]\n";
+    let program = compiler::compile(source, Limits::default(), &Lib);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    let candles = bars(12);
+    session.evaluate(&candles).expect("runs");
+    assert_eq!(value(&session, "worked"), RuntimeValue::Int(210));
+    assert_eq!(value(&session, "before"), RuntimeValue::Int(100));
+    assert_eq!(
+        value(&session, "weighted_before"),
+        RuntimeValue::Float((candles[10].high + candles[10].low + 2.0 * candles[10].close) / 4.0)
+    );
+    assert_eq!(value(&session, "defaulted"), RuntimeValue::Int(100));
+    assert_eq!(value(&session, "sized"), RuntimeValue::Int(2));
+    assert_eq!(value(&session, "held"), RuntimeValue::Int(1));
+    assert_eq!(value(&session, "own"), RuntimeValue::Float(12.0));
+}
+
 /// The message of the error `body` fails with at run time, under `limits`.
 fn failure_message(body: &str, limits: Limits) -> String {
     let source = format!("//@version=6\nindicator(\"T\")\n{body}");
@@ -5118,6 +5279,94 @@ fn the_stepline_diamond_style_is_a_style_of_its_own() {
             .contains(&"PINE7004".to_owned()),
         "it is no longer drawn as something else"
     );
+}
+
+#[test]
+fn plot_linestyle_takes_the_three_constants_and_is_not_warned_as_ignored() {
+    use crate::outputs::PlotLineStyle::{Dashed, Dotted, Solid};
+    for (argument, expected) in [
+        ("", Solid),
+        (", linestyle = plot.linestyle_solid", Solid),
+        (", linestyle = plot.linestyle_dashed", Dashed),
+        (", linestyle = plot.linestyle_dotted", Dotted),
+    ] {
+        let source = format!("plot(close{argument})");
+        let session = run(&source, 3);
+        assert_eq!(session.output().plots[0].line_style, expected, "{source}");
+        assert!(
+            !diagnostic_codes(&source)
+                .iter()
+                .any(|code| code == "PINE7001")
+        );
+    }
+}
+
+/// TradingView refuses these at compile time.
+#[test]
+fn plot_linestyle_refuses_anything_else() {
+    for value in [
+        "line.style_dashed",
+        "hline.style_dashed",
+        "\"dashed\"",
+        "na",
+    ] {
+        let source = format!("plot(close, linestyle = {value})");
+        assert_eq!(runtime_error_code(&source), "PINE4047", "{source}");
+    }
+}
+
+/// `linestyle` is `plot()`'s last parameter: every argument before it keeps its place.
+// TradingView's compiler on each of these, measured 2026-12-28.
+#[test]
+fn plot_linestyle_is_fixed_for_the_run() {
+    let dashed = "plot.linestyle_dashed";
+    let solid = "plot.linestyle_solid";
+    for accepted in [
+        format!("b = input.bool(true)\nplot(close, linestyle = b ? {dashed} : {solid})"),
+        format!("x = {dashed}\nplot(close, linestyle = x)"),
+        format!("var x = {dashed}\nplot(close, linestyle = x)"),
+        format!("f() => {dashed}\nplot(close, linestyle = f())"),
+        format!(
+            "x = switch input.int(1)\n    1 => {dashed}\n    => {solid}\nplot(close, linestyle = x)"
+        ),
+    ] {
+        let codes = diagnostic_codes(&accepted);
+        assert!(
+            !codes.contains(&"PINE3067".to_owned()),
+            "{accepted}: {codes:?}"
+        );
+    }
+    for refused in [
+        format!("plot(close, linestyle = close > open ? {dashed} : {solid})"),
+        format!("plot(close, linestyle = syminfo.mintick > 0 ? {dashed} : {solid})"),
+        format!("x = {solid}\nif close > open\n    x := {dashed}\nplot(close, linestyle = x)"),
+    ] {
+        let codes = diagnostic_codes(&refused);
+        assert!(
+            codes.contains(&"PINE3067".to_owned()),
+            "{refused}: {codes:?}"
+        );
+    }
+}
+
+#[test]
+fn plot_takes_every_argument_by_position() {
+    let session = run(
+        "plot(close, \"t\", color.red, 2, plot.style_line, false, 5.0, 2, false, false, 2, \
+         display.pane, format.price, 2, true, plot.linestyle_dotted)",
+        3,
+    );
+    let plot = &session.output().plots[0];
+    assert_eq!((plot.line_width, plot.hist_base), (2, 5.0));
+    assert_eq!(
+        plot.ahead.values.len(),
+        2,
+        "offset = 2 reaches past the last bar"
+    );
+    assert_eq!((plot.editable, plot.show_last), (false, Some(2)));
+    assert_eq!(plot.display, crate::outputs::DISPLAY_PANE);
+    assert!(plot.force_overlay);
+    assert_eq!(plot.line_style, crate::outputs::PlotLineStyle::Dotted);
 }
 
 #[test]

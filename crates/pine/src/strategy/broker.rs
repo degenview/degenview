@@ -662,12 +662,25 @@ impl Broker {
     }
 
     pub fn report(&self) -> StrategyReport {
+        let gross_open_profit = self.open_profit(self.last_close);
+        let open_profit = gross_open_profit - self.open_entry_commission();
+        let first_entry =
+            super::performance::first_entry(self.closed_trades.iter(), &self.open_trades);
         StrategyReport {
             settings: self.settings.clone(),
             trades: self.closed_trades.to_vec(),
             open_trades: self.open_trades.clone(),
             equity: self.equity_curve.to_vec(),
-            open_profit: self.open_profit(self.last_close) - self.open_entry_commission(),
+            open_profit,
+            sharpe_ratio: super::performance::sharpe_ratio(
+                &self.settings,
+                self.closed_trades.iter(),
+                &self.open_trades,
+                gross_open_profit,
+                self.bar_time,
+            ),
+            buy_and_hold_return: first_entry
+                .and_then(|(_, price)| (price > 0.0).then(|| self.last_close / price - 1.0)),
             chart: degenview_bars::ChartKind::Standard,
         }
     }

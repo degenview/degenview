@@ -109,6 +109,7 @@ fn a_brokers_clock_is_a_zone_scripts_can_hand_back() {
         first_offset_ms: 2 * HOUR,
         changes: &[(10 * HOUR, 3 * HOUR)],
         week_starts_sunday: true,
+        intraday_from_ms: 0,
     };
     metatrader::publish_clock(&CLOCK);
     let symbol = SymbolInfo {

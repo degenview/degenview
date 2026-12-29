@@ -3,7 +3,6 @@
 //! for a preview, what that returned. Nothing else
 //! is ever shown: no avatar, counts or text are made up to fill the card.
 
-use crate::format;
 use crate::i18n::tr;
 use crate::model::annotation::link_card::{LinkCard, SERVICE};
 use crate::ui::icons::{self, Icon};
@@ -47,7 +46,7 @@ impl CardText {
             None => footer.push(tr!("Preview not fetched").to_owned()),
         }
         if let Some(time) = link.time_ms() {
-            footer.push(format::timestamp(time));
+            footer.push(crate::model::timezone::chart_timestamp(time));
         }
         Self {
             service: SERVICE,

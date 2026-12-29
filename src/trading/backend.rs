@@ -13,7 +13,7 @@ use super::broker::commands::BrokerCommands;
 use super::draft::{CancelResult, DraftCheck, PreviewResult, SubmitResult, TradeDraft};
 use super::model::{
     AccountStats, AccountStrip, Amount, BackendState, BalanceRow, Binding, ChartLines, FillRow,
-    MarketAccess, Note, OrderRow, QuoteView, VenueInfo,
+    MarketAccess, Note, OrderRow, PositionRow, QuoteView, VenueInfo,
 };
 use super::task::Task;
 
@@ -92,6 +92,24 @@ pub trait TradingBackend: Send + Sync {
     /// What the account holds, one row per asset it holds any of.
     fn balances(&self) -> Vec<BalanceRow> {
         Vec::new()
+    }
+
+    /// Whether the venue holds positions on margin rather than assets.
+    fn holds_positions(&self) -> bool {
+        false
+    }
+
+    /// Whether the venue is only read: nothing is offered that would change the account.
+    fn read_only(&self) -> bool {
+        false
+    }
+
+    /// The open positions. Calling it says something on screen shows them, so a venue that reads
+    /// them on demand keeps doing so; call it every frame they are drawn.
+    ///
+    /// `None` while they have not been read, which is not the same as there being none.
+    fn positions(&self) -> Option<Vec<PositionRow>> {
+        None
     }
 
     /// Why a chart of `market` offers no order entry here, or `None` when it does. `replay` is

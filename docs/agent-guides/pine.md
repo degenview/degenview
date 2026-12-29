@@ -78,6 +78,10 @@ workers that fetch candles.
   - A debugging session frees nothing (`keep_everything`). Garbage made inside one bar (a loop
     allocating a million arrays) lives until the bar ends.
   - Check changes with the differential tests in `reclaim/tests.rs` (`collect_every_time`).
+- A request's expression that changes a collection or object also runs on the chart, at the call,
+  with the chart's values (`security_slice::changing_requests`, `Session::run_on_chart`), as
+  measured on TradingView: the value is dropped, `log.*()` writes nothing, `runtime.error()` still
+  stops the script. An expression that changes nothing runs only on the requested series.
 - `log.*()` goes to `Session.logs`, never `RuntimeState` (rollback would discard it). Opt-in
   (`ExecutionController::with_logs`); readers apply `LogBatch`es in order via `LogHistory`. Limits in
   `pine::logs`; read [Pine Logs](../pine-logs.md) before changing them.
@@ -116,6 +120,14 @@ workers that fetch candles.
   history (the look ahead) gives its draws back, as the candle is committed later. Without a seed (or with `0`) it draws from
   `Session::unseeded`, which `restart_state` seeds again so a replay draws the same values. The
   rules, na seed included, are in `builtins::random`.
+- `plot(linestyle =)`, measured on TradingView 2026-12-26. Takes the three `plot.linestyle_*`
+  constants only (`PINE4047` at run time here, a compile error there). Line, linebr, the step lines and
+  area outlines are dashed; dashed is 5 and 6 line widths, dotted 1 and 3 (`pine::geometry::plot_dashes`;
+  drawings keep `dash_pattern`). One unbroken line keeps one run of dashes across colour changes
+  (`canvas::dashed_from`), counted back from
+  its newest drawn point, which closes a whole dash (TradingView sets `lineDashOffset` so). A `simple` or `series` value is a compile error (`PINE3067`, measured 2026-12-28).
+  The checker calls every reassigned variable `series`, so one reassigned without a condition is
+  refused here where TradingView takes it.
 - `fill(plot1, plot2, ..., fillgaps = true)` draws over a bar where a plot is `na` as TradingView does:
   each plot is bridged on its own, straight between its nearest values, within a run of one fill colour;
   at a run's ends a plot with nothing to bridge to closes on the other one, and the edge of the view
@@ -306,6 +318,12 @@ workers that fetch candles.
     so `u` in a block that hides a global `u` is the block's.
   - New code that reads or writes a variable by name does so after the rename; a pass that runs before
     it (the compiler, the type checker) sees the names as written.
+- A library's code never reads the script's names. The variables, their histories and a request's
+  chart values are tables keyed by name, so `Session::sees` lets library code read only what
+  `rename` and the session's passes named (`#`, `SYNTHETIC`, `INTERNAL_PREFIX`). Any other name it
+  writes is a builtin or its own constant or enum (`library_identifier`), and `OFFSET[1]` of a
+  constant keeps a series per call site. `methods_in_sight` hides the script's methods from it, and a
+  parameter's default is evaluated in the declaring scope (`eval_in_library`).
 - `varip` (`Session::intrabar`): globals kept by name, user-function locals by call-site stash key
   (`invoke_with`'s `stash_key`, via `intrabar_key`). After an unconfirmed tick
   `capture_intrabar_objects` keeps what each `varip` variable and `varip` UDT field points at plus
@@ -576,7 +594,10 @@ workers that fetch candles.
   `signatures::accepted` is what is allowed: `signatures.rs` and the family lists (`ta`, arrays,
   matrices, maps, drawings), plus `OTHER_FORMS`. `lists_match_tradingview` holds them equal to
   `compiler/tradingview_parameters.txt`, taken from TradingView's v6 reference; a new built-in needs
-  its line there.
+  its line there. Signature help shows the forms of those lines (`signature_forms`): the first that
+  has every keyword written and takes every positional argument. An argument's kind is read from its
+  parsed expression, the script's declarations and `builtin_types`; `signature_forms::takes` says
+  which parameters refuse a kind, and an unknown one fits every form.
 - `show_last` on `plot()` and `fill()` hides bars without removing values (`PlotOutput::draws`,
   `FillOutput::draws`, positions counting `values` and then `ahead`); the renderer, legend and data window ask them. Measured on TradingView:
   - a plot counts the bars the values were computed on, then `offset` moves them;
@@ -676,6 +697,16 @@ workers that fetch candles.
   argument-less calls, `chart.point.now`, `{{time}}` and a fill's time (`Broker::process`).
   `last_bar_time` and `chart.*_visible_bar_time` are the chart's, also inside a request
   (`Session::chart_opens`). The `Kline` keeps the date, which the chart matches bars by.
+- What is shown of a bar's time goes through `ui::pine::bar_time`, never through the stamp or a
+  plain format: a US or Canadian stock's day, week or month (`Grid::is_us_session`) is its trading
+  date (`Calendar::trading_date`), whatever the viewer's zone. A trade, an alert or a report's range
+  on a day or longer bar of any other market, or of a price-based chart, is that bar's date too
+  (`BarDates::daily`); everything else is the moment the bar opens. The engine hands the calendar
+  over with the times (`VisualOutput::calendar`, `LogEvent::calendar`, `BarContext::calendar`).
+  Trade hover, the report's alerts and dates, the logs' bar range and the debugger take it from
+  there. A log message on such a bar is written on the exchange's clock (`09:30 -05:00`), any other
+  in UTC. The MCP report gives the script's `time` as a UTC instant. What finds a bar
+  (`LogEvent::bar_time_ms`, `AlertEvent::time`, the debugger's stop) stays the stamp.
 - Another series' stock day, week or month: an intraday chart reads it only once its first session
   has opened, `calc_bars_count` included (`Session::before_first_session`); a bar of a day or more
   reads by date. A live tick without `lookahead_on` reads what there is now, so a bar the session
@@ -886,10 +917,15 @@ workers that fetch candles.
   fits none. The run chooses among those only (`call_overload`), never again by name. Keep it that
   way: whatever reads a call by spelling may then trust a bare builtin name, and code that looks up
   the script's functions by a call's name goes through `builtin_overloads::split`.
-  Known gaps: which `nz` runs for `nz(source = 3)` beside a user `nz(x)` is unconfirmed, the
-  builtin here (#1091); a `na` of a type the checker cannot tell goes to the script's function
-  (#1092). `time`, `time_close`
-  and `max_bars_back` are not in the list, so a script's function of one takes every call of it,
+  The builtin's parameter names count for the script's function by their place in the builtin
+  (`nz(source = 3)` runs a user `nz(x)` with 3; measured 2026-12-25), and `mark` writes such a call
+  without them, in the builtin's order. The builtins that draw, alert, declare the script or make
+  an input keep such a call, as does `timestamp` (`plot`, `fill`, `alert`, `input` and the rest of
+  `KEEP_NAMED_CALLS`; measured 2026-12-27). TradingView does give a two-parameter user `alert`
+  `alert(message = "x", freq = …)`; here the builtin has it. A call that skips a parameter stays the builtin's (unmeasured).
+  Known gaps: a `na` of a type the checker cannot tell goes to the script's function (#1092).
+  `time`, `time_close` and `max_bars_back` are not in the list, so a script's function of one
+  takes every call of it,
   where TradingView gives the builtin a call that does not fit. TradingView also warns about a
   declaration with the builtin's own signature (`method nz(float x)`); DegenView does not.
 - A type's keyword (`int`, `float`, `string`) names a variable, a loop counter or element, a tuple

@@ -6,6 +6,7 @@ use super::wire::LIST_STATUSES;
 use crate::catalog::search::{self, ListedMarket};
 use crate::error::ProviderError;
 use crate::ports::http::Retry;
+use crate::venue::price_steps::PriceSteps;
 use crate::venue::search::{Found, NamedAssets, SymbolSearch};
 use crate::venue::ticker::json;
 use degenview_market_core::DataSource;
@@ -38,6 +39,9 @@ pub(super) struct Pair {
     quote: String,
     #[serde(default)]
     base_name: Option<String>,
+    /// The smallest step its price moves in, as written.
+    #[serde(default)]
+    tick: Option<String>,
 }
 
 impl ListedMarket for Pair {
@@ -45,6 +49,10 @@ impl ListedMarket for Pair {
 
     fn id(&self) -> &str {
         &self.id
+    }
+
+    fn price_step(&self) -> Option<&str> {
+        self.tick.as_deref()
     }
 
     fn sides(&self) -> Option<(&str, &str)> {
@@ -93,7 +101,15 @@ fn pair(row: &Value, names: &HashMap<String, String>) -> Option<Pair> {
         id,
         base,
         base_name,
+        tick: search::step_field(row, "tickSize"),
     })
+}
+
+impl PriceSteps for Bitpanda {
+    fn price_step(&self, symbol: &str) -> Result<Option<f64>, ProviderError> {
+        let key = self.key()?;
+        search::price_step(&self.catalog, symbol, || self.download_pairs(&key))
+    }
 }
 
 #[cfg(test)]

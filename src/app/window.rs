@@ -612,7 +612,7 @@ impl DegenViewApp {
                     activity_unreadable: mcp.9,
                     tls_fingerprint: mcp.10.as_deref(),
                     now_ms: now,
-                    utc_offset_secs: crate::service::system::timezone::local_utc_offset_secs(now),
+                    utc_offset: crate::model::timezone::effective_offset_secs,
                 };
                 let ctx = ui.ctx().clone();
                 let actions = host.show(

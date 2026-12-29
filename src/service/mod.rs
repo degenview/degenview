@@ -23,6 +23,7 @@ pub mod metatrader;
 pub mod net;
 pub mod notify;
 pub mod portfolio;
+mod price_steps;
 pub mod provider_message;
 pub mod rate_wait;
 pub mod snapshot;
@@ -30,6 +31,7 @@ pub mod sound;
 pub mod stream;
 pub mod system;
 pub mod taker_flow;
+pub mod tastytrade;
 pub mod tradingview;
 pub mod update;
 pub mod watchlist_quotes;
@@ -218,6 +220,10 @@ pub fn month_trends() -> &'static discovery::trend::TrendLoader {
 pub fn fetch_candles(request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
     let source = request.symbol.source();
     let venue = for_source(source);
+    // Not in unit tests: they share the published steps, and some ask for real markets' candles.
+    if !cfg!(test) {
+        price_steps::load(venue, request.symbol);
+    }
     // The user's own series are built whole from checked values, and may reach back before 1970,
     // which in a provider's answer is only ever a time left out.
     let fetch = |request: &CandleRequest<'_>| {
@@ -320,8 +326,10 @@ pub fn fetch_klines_live(
     limit: u32,
 ) -> Result<LiveCandles, ProviderError> {
     chart_series::fetch(symbol, timeframe, limit, || {
+        let asked = std::time::Instant::now();
         let candles = fetch_candles(&CandleRequest::latest(symbol, timeframe, limit as usize))?;
-        let age = cache::age(symbol, timeframe).unwrap_or_default();
+        // A series that is not held was answered by this request.
+        let age = cache::age(symbol, timeframe).unwrap_or_else(|| asked.elapsed());
         let bars = symbol
             .plan(timeframe)
             .filter(|plan| {

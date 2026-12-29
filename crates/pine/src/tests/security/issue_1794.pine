@@ -1,0 +1,42 @@
+//@version=6
+indicator("demo", overlay=true)
+type Bar
+    float h = na
+    float l = na
+    float o = na
+    float c = na
+
+type TFData
+    float h
+    float l
+    float o
+    float c
+
+type MultiTF
+    TFData tf1
+    TFData tf2
+    TFData tf3
+
+f_getData_MTF(Bar bar) =>
+    if high >= bar.h
+        log.info("Yes!")
+    [high, low, open, close]
+
+get_packaged_data(tf_string, barMTF) =>
+    [h, l, o, c] = request.security(syminfo.tickerid, tf_string, f_getData_MTF(barMTF))
+    TFData.new(h, l, o, c)
+
+addIfActive(MultiTF self, string tf_str, barMTF, TFData[] arr) =>
+    if not na(tf_str)
+        TFData data = get_packaged_data(tf_str, barMTF)
+        arr.push(data)
+        data
+
+var Bar barMTF = Bar.new(h = high, l = low, o = open, c = close)
+var MTF = MultiTF.new()
+var TF_Array = array.new<TFData>()
+
+MTF.tf1 := addIfActive(MTF, "M", barMTF, TF_Array)
+MTF.tf2 := addIfActive(MTF, "W", barMTF, TF_Array)
+MTF.tf3 := addIfActive(MTF, "D", barMTF, TF_Array)
+plot(array.size(TF_Array))

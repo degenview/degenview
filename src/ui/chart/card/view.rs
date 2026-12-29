@@ -303,6 +303,11 @@ impl ChartCard {
             .then_some(Calendar { grid, timeframe })
     }
 
+    /// The calendar the bars this card draws of `market` follow, if one does.
+    pub fn calendar(&self, market: (&str, DataSource)) -> Option<Calendar> {
+        self.bar_calendar(self.plotted_type(market.1), market)
+    }
+
     /// Whether the header has a cross that asks to remove the chart.
     pub fn set_closable(&mut self, closable: bool) {
         self.closable = closable;
@@ -576,6 +581,7 @@ impl ChartCard {
     /// Back to the newest bars at the natural scale, autoscale on.
     pub fn reset_view(&mut self) {
         self.viewport.reset();
+        self.reset_pane_scales();
         self.gesture = None;
         self.newest_bar = None;
         self.forget_zoom_history();
