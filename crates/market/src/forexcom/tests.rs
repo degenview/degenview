@@ -85,6 +85,31 @@ fn a_saved_market_is_asked_for_by_the_number_its_name_is_found_under() {
 }
 
 #[test]
+fn the_markets_asked_for_are_those_the_open_account_trades() {
+    let rig = Rig::new();
+    rig.credentials.save_forexcom(login());
+    rig.http
+        .on("/v2/session", r#"{"session":"t1","statusCode":1}"#);
+    // Numbers with a fraction, and a CFD account that has been closed.
+    rig.http.on(
+        "ClientAndTradingAccount",
+        r#"{"clientAccounts":[{"clientAccountId":77.0}],"tradingAccounts":[{"tradingAccountType":"CFD","tradingAccountStatus":"Closed"},{"tradingAccountType":"Spread","tradingAccountStatus":"Open"}]}"#,
+    );
+    rig.http.on(
+        "/market/search",
+        r#"{"Markets":[{"MarketId":401.0,"Name":"EUR/USD"}]}"#,
+    );
+    let found = venue(&rig).search_tickers("eur").expect("hits").hits;
+    assert_eq!(found[0].symbol, "EUR_USD");
+    let asked = rig.http.urls().pop().expect("a search");
+    assert!(
+        asked.contains("cfdProductType=false&spreadProductType=true"),
+        "{asked}"
+    );
+    assert!(asked.ends_with("ClientAccountId=77"), "{asked}");
+}
+
+#[test]
 fn a_session_no_longer_taken_is_replaced_once() {
     let rig = Rig::new();
     rig.credentials.save_forexcom(login());

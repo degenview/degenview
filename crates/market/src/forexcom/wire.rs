@@ -54,6 +54,17 @@ pub(super) fn field<'a>(object: &'a Value, name: &str) -> Option<&'a Value> {
         .filter(|value| !value.is_null())
 }
 
+/// A whole number, also when written with a fraction (`401484347.0`).
+pub(super) fn integer(value: &Value) -> Option<i64> {
+    let number = value.as_number()?;
+    number.as_i64().or_else(|| {
+        number
+            .to_string()
+            .strip_suffix(".0")
+            .and_then(|digits| digits.parse().ok())
+    })
+}
+
 /// A signed-in session of one login.
 #[derive(Clone)]
 pub(super) struct Session {
@@ -160,16 +171,19 @@ impl Api {
             .and_then(Value::as_array)
             .and_then(|accounts| accounts.first())
             .and_then(|account| field(account, "clientAccountId"))
-            .and_then(Value::as_i64)
+            .and_then(integer)
             .ok_or_else(|| malformed("no client account"))?;
         let trades = |kind: &str| {
             field(&value, "tradingAccounts")
                 .and_then(Value::as_array)
                 .is_some_and(|accounts| {
                     accounts.iter().any(|account| {
-                        field(account, "tradingAccountType")
-                            .and_then(Value::as_str)
-                            .is_some_and(|held| held.eq_ignore_ascii_case(kind))
+                        let says = |name: &str, word: &str| {
+                            field(account, name)
+                                .and_then(Value::as_str)
+                                .is_some_and(|held| held.eq_ignore_ascii_case(word))
+                        };
+                        says("tradingAccountType", kind) && !says("tradingAccountStatus", "Closed")
                     })
                 })
         };
@@ -222,7 +236,7 @@ impl Api {
 
 fn error_code(body: &str) -> Option<i64> {
     let value: Value = serde_json::from_str(body).ok()?;
-    field(&value, "errorCode")?.as_i64()
+    integer(field(&value, "errorCode")?)
 }
 
 /// Whether the answer says the session is no longer taken.

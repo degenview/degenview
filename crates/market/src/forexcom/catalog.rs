@@ -1,8 +1,8 @@
-//! FOREX.com lists no markets all at once: it answers a search by the start of a name. A saved
+//! FOREX.com's markets are asked for by the start of a name, a bounded page at a time. A saved
 //! market is filed under its name (`EUR_USD`), so its number is looked up by searching again.
 
 use super::ForexCom;
-use super::wire::{error, field, malformed};
+use super::wire::{error, field, integer, malformed};
 use crate::error::{ErrorKind, ProviderError};
 use crate::url::encode_component;
 use crate::venue::search::{Cut, Found, SearchResult, SymbolSearch};
@@ -51,7 +51,7 @@ impl ForexCom {
             .iter()
             .filter_map(|row| {
                 Some(Listed {
-                    number: field(row, "marketId")?.as_i64()?,
+                    number: integer(field(row, "marketId")?)?,
                     name: field(row, "name")?.as_str()?.to_owned(),
                 })
             })
