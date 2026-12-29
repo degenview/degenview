@@ -4222,7 +4222,7 @@ msgstr "Снимок графика"
 msgid "Chart template"
 msgstr "Шаблон графика"
 
-#: src/ui/settings/appearance.rs
+#: src/ui/replay/date_sheet.rs src/ui/settings/appearance.rs
 msgid "Chart time zone"
 msgstr "Часовой пояс графика"
 
@@ -6827,8 +6827,9 @@ msgstr "Файл базы данных"
 msgid "Database name"
 msgstr "Имя базы данных"
 
-#: src/ui/chart/settings/appearance.rs src/ui/portfolio/asset_detail.rs
-#: src/ui/portfolio/import_preview.rs src/ui/portfolio/transactions.rs
+#: src/pine_studio/debug/panel/bar_break.rs src/ui/chart/settings/appearance.rs
+#: src/ui/portfolio/asset_detail.rs src/ui/portfolio/import_preview.rs
+#: src/ui/portfolio/transactions.rs
 msgid "Date"
 msgstr "Дата"
 
@@ -11808,7 +11809,7 @@ msgstr "Последняя цена"
 
 #: src/ui/chart/settings/canvas.rs
 msgid "Last price color follows price change color by default"
-msgstr "Цвет последней цены по умолчанию следует за изменением цены"
+msgstr "Цвет последней цены по умолчанию повторяет цвет изменения цены"
 
 #: src/model/chart/context/mod.rs
 msgid "Last price label"
@@ -12600,10 +12601,6 @@ msgstr "Загрузка «{name}»…"
 #: src/ui/fundamentals/summary/mod.rs
 msgid "Loading…"
 msgstr "Загрузка…"
-
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
-msgstr "Местное время"
 
 #: src/ui/settings/storage.rs
 msgid "Location"
@@ -20683,6 +20680,10 @@ msgstr "Отзывчиво"
 msgid "Snaps to the bar at {date} {time}"
 msgstr "Привязывается к бару {date} {time}"
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "Привязывается к бару {date}"
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr "Снимки"
@@ -22594,9 +22595,7 @@ msgstr "Максимум и минимум за последние N баров.
 msgid ""
 "The highest price in view: its tag on the price axis and its line across the "
 "chart."
-msgstr ""
-"Максимальная цена в зоне просмотра: её метка на ценовой оси и линия через "
-"область графика."
+msgstr "Самая высокая цена в области видимости: её метка на ценовой шкале и её линия через весь график."
 
 #: src/model/editor_theme/roles.rs
 msgid "The highlighted row of the suggestion list."
@@ -22697,9 +22696,9 @@ msgid "The last price's tag shows the price alone."
 msgstr "Метка последней цены показывает только цену."
 
 #: src/ui/chart/settings/canvas.rs
-msgid "The last price: its tag on the price axis and its line across the chart."
-msgstr ""
-"Последняя цена: её метка на ценовой оси и линия на диаграмме."
+msgid ""
+"The last price: its tag on the price axis and its line across the chart."
+msgstr "Последняя цена: её метка на ценовой шкале и её линия через весь график."
 
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."
@@ -22754,9 +22753,7 @@ msgstr "Самый длинный столбец в процентах от ши
 msgid ""
 "The lowest price in view: its tag on the price axis and its line across the "
 "chart."
-msgstr ""
-"Минимальная цена в зоне просмотра: её метка на ценовой оси и линия через "
-"область графика."
+msgstr "Самая низкая цена в области видимости: её метка на ценовой шкале и её линия через весь график."
 
 #: src/ui/snapshot_studio/window/toolbar.rs
 msgid "The mark belongs to the Styled look"
@@ -24040,18 +24037,9 @@ msgid_plural ""
 "This series has no update schedule, so only a value from the last {count} "
 "minutes can set off an alert. Set “New data expected every” in Settings ▸ "
 "Custom Sources."
-msgstr[0] ""
-"У этого ряда нет расписания обновлений, поэтому оповещение может сработать "
-"только по значению за последнюю {count} минуту. Задайте «Новые данные "
-"ожидаются каждые» в Настройки ▸ Свои источники."
-msgstr[1] ""
-"У этого ряда нет расписания обновлений, поэтому оповещение может сработать "
-"только по значению за последние {count} минуты. Задайте «Новые данные "
-"ожидаются каждые» в Настройки ▸ Свои источники."
-msgstr[2] ""
-"У этого ряда нет расписания обновлений, поэтому оповещение может сработать "
-"только по значению за последние {count} минут. Задайте «Новые данные "
-"ожидаются каждые» в Настройки ▸ Свои источники."
+msgstr[0] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последнюю {count} минуту. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Свои источники."
+msgstr[1] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последние {count} минуты. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Свои источники."
+msgstr[2] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последние {count} минут. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Свои источники."
 
 #: src/ui/settings/network/dns.rs
 msgid "This server answered with HTTP status {status}. Check its URL."
@@ -24257,8 +24245,8 @@ msgstr ""
 "времени."
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
-msgstr "Время курсора реплея в вашем часовом поясе"
+msgid "Time of the replay cursor"
+msgstr "Время курсора реплея"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Time range"
@@ -24276,13 +24264,13 @@ msgstr "Временным окнам нужна дата начала."
 msgid "Time zone"
 msgstr "Часовой пояс"
 
+#: src/ui/settings/appearance.rs
+msgid "Time zone for charts, replay, order history and alerts."
+msgstr "Часовой пояс графиков, реплея, истории ордеров и оповещений."
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Time zone of the data"
 msgstr "Часовой пояс данных"
-
-#: src/ui/settings/appearance.rs
-msgid "Time zone shown on chart scales and tooltips."
-msgstr "Часовой пояс на шкалах и подсказках графика."
 
 #: src/ui/chart/table_view.rs
 msgid "Time, {order}"
@@ -31283,6 +31271,3 @@ msgstr "Свернуть"
 
 #~ msgid "The dotted line across the chart at the last price."
 #~ msgstr "Точечная линия через весь график на уровне последней цены."
-
-#~ msgid "The last price's tag on the price axis."
-#~ msgstr "Метка последней цены на шкале цен."

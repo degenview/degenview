@@ -247,7 +247,7 @@ fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
             muted: &muted,
             sync_enabled,
             now_ms: now_ms(),
-            utc_offset_secs: crate::service::system::timezone::local_utc_offset_secs(now_ms()),
+            utc_offset: crate::model::timezone::effective_offset_secs,
         };
         ui.add_enabled_ui(!editor_open, |ui| {
             center::show(ui, &mut window.center, &input)

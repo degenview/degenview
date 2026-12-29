@@ -15,6 +15,7 @@ use crate::syntax::ast::{Expression, Statement};
 use crate::{Diagnostic, ValueType};
 use degenview_alert_core::PineAlertSignalKind;
 use degenview_market_core::Kline;
+use degenview_market_core::market::bucket::Calendar;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum ScriptType {
@@ -320,6 +321,9 @@ pub struct VisualOutput {
     pub overlay: bool,
     /// Number of bars the script ran over.
     pub bar_count: usize,
+    /// The calendar those bars follow, by which a time in the output is shown; `None` on a
+    /// price-based chart.
+    pub calendar: Option<Calendar>,
     pub plots: Vec<PlotOutput>,
     pub hlines: Vec<HorizontalLine>,
     pub markers: Vec<MarkerOutput>,

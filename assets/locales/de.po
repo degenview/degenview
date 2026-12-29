@@ -4253,7 +4253,7 @@ msgstr "Chart-Snapshot"
 msgid "Chart template"
 msgstr "Chart-Vorlage"
 
-#: src/ui/settings/appearance.rs
+#: src/ui/replay/date_sheet.rs src/ui/settings/appearance.rs
 msgid "Chart time zone"
 msgstr "Chart-Zeitzone"
 
@@ -6889,8 +6889,9 @@ msgstr "Datenbankdatei"
 msgid "Database name"
 msgstr "Name der Datenbank"
 
-#: src/ui/chart/settings/appearance.rs src/ui/portfolio/asset_detail.rs
-#: src/ui/portfolio/import_preview.rs src/ui/portfolio/transactions.rs
+#: src/pine_studio/debug/panel/bar_break.rs src/ui/chart/settings/appearance.rs
+#: src/ui/portfolio/asset_detail.rs src/ui/portfolio/import_preview.rs
+#: src/ui/portfolio/transactions.rs
 msgid "Date"
 msgstr "Datum"
 
@@ -11911,7 +11912,7 @@ msgstr "Letzter Preis"
 
 #: src/ui/chart/settings/canvas.rs
 msgid "Last price color follows price change color by default"
-msgstr "Die Farbe des letzten Preises folgt standardmäßig der Kursveränderung"
+msgstr "Die Farbe des letzten Preises folgt standardmäßig der Farbe der Preisänderung"
 
 #: src/model/chart/context/mod.rs
 msgid "Last price label"
@@ -12705,10 +12706,6 @@ msgstr "„{name}“ wird geladen …"
 msgid "Loading…"
 msgstr "Wird geladen …"
 
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
-msgstr "Ortszeit"
-
 #: src/ui/settings/storage.rs
 msgid "Location"
 msgstr "Speicherort"
@@ -13186,15 +13183,15 @@ msgstr "Maximale Berechtigungen"
 
 #: src/ui/chart/settings/canvas.rs
 msgid "Maximum price"
-msgstr "Höchstpreis"
+msgstr "Maximaler Preis"
 
 #: src/model/chart/context/mod.rs
 msgid "Maximum price label"
-msgstr "Höchstpreis-Label"
+msgstr "Label des maximalen Preises"
 
 #: src/model/chart/context/mod.rs
 msgid "Maximum price line"
-msgstr "Höchstpreislinie"
+msgstr "Linie des maximalen Preises"
 
 #: src/ui/settings/data_sources/push.rs
 msgid "May add and describe symbols"
@@ -13395,15 +13392,15 @@ msgstr "Das Minimum ist {minimum}."
 
 #: src/ui/chart/settings/canvas.rs
 msgid "Minimum price"
-msgstr "Tiefstpreis"
+msgstr "Minimaler Preis"
 
 #: src/model/chart/context/mod.rs
 msgid "Minimum price label"
-msgstr "Tiefstpreis-Label"
+msgstr "Label des minimalen Preises"
 
 #: src/model/chart/context/mod.rs
 msgid "Minimum price line"
-msgstr "Tiefstpreislinie"
+msgstr "Linie des minimalen Preises"
 
 #: src/ui/portfolio/transactions.rs
 msgid "Mining"
@@ -20854,6 +20851,10 @@ msgstr "Direkt"
 msgid "Snaps to the bar at {date} {time}"
 msgstr "Rastet auf dem Balken vom {date} {time} ein"
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "Rastet auf dem Balken vom {date} ein"
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr "Snapshots"
@@ -22803,9 +22804,7 @@ msgstr "Das höchste Hoch und das tiefste Tief der letzten N Balken."
 msgid ""
 "The highest price in view: its tag on the price axis and its line across the "
 "chart."
-msgstr ""
-"Der höchste Preis im Sichtbereich: sein Preis-Label auf der Preisachse und "
-"seine Linie durch das Chartgebiet."
+msgstr "Der höchste Preis im sichtbaren Bereich: seine Markierung auf der Preisachse und seine Linie quer durch das Chart."
 
 #: src/model/editor_theme/roles.rs
 msgid "The highlighted row of the suggestion list."
@@ -22917,10 +22916,9 @@ msgid "The last price's tag shows the price alone."
 msgstr "Das Label des letzten Preises zeigt nur den Preis."
 
 #: src/ui/chart/settings/canvas.rs
-msgid "The last price: its tag on the price axis and its line across the chart."
-msgstr ""
-"Der letzte Preis: sein Preis-Label auf der Preisachse und seine Linie "
-"durch das Chartgebiet."
+msgid ""
+"The last price: its tag on the price axis and its line across the chart."
+msgstr "Der letzte Preis: seine Markierung auf der Preisachse und seine Linie quer durch das Chart."
 
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."
@@ -22976,9 +22974,7 @@ msgstr "Der längste Balken in Prozent der Breite des Bereichs."
 msgid ""
 "The lowest price in view: its tag on the price axis and its line across the "
 "chart."
-msgstr ""
-"Der niedrigste Preis im Sichtbereich: sein Preis-Label auf der Preisachse "
-"und seine Linie durch das Chartgebiet."
+msgstr "Der niedrigste Preis im sichtbaren Bereich: seine Markierung auf der Preisachse und seine Linie quer durch das Chart."
 
 #: src/ui/snapshot_studio/window/toolbar.rs
 msgid "The mark belongs to the Styled look"
@@ -24504,8 +24500,8 @@ msgstr ""
 "gemeinsame Zeit."
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
-msgstr "Zeit des Replay-Cursors in deiner Zeitzone"
+msgid "Time of the replay cursor"
+msgstr "Zeit des Replay-Cursors"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Time range"
@@ -24523,13 +24519,13 @@ msgstr "Zeitfenster brauchen ein Startdatum."
 msgid "Time zone"
 msgstr "Zeitzone"
 
+#: src/ui/settings/appearance.rs
+msgid "Time zone for charts, replay, order history and alerts."
+msgstr "Zeitzone für Charts, Replay, Orderverlauf und Alarme."
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Time zone of the data"
 msgstr "Zeitzone der Daten"
-
-#: src/ui/settings/appearance.rs
-msgid "Time zone shown on chart scales and tooltips."
-msgstr "Zeitzone, die auf Chart-Skalen und Tooltips angezeigt wird."
 
 #: src/ui/chart/table_view.rs
 msgid "Time, {order}"
@@ -31416,6 +31412,3 @@ msgstr "Minimieren"
 #~ msgid "The dotted line across the chart at the last price."
 #~ msgstr ""
 #~ "Die gepunktete Linie quer durch den Chart auf Höhe des letzten Preises."
-
-#~ msgid "The last price's tag on the price axis."
-#~ msgstr "Das Label des letzten Preises an der Preisachse."

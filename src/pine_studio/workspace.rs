@@ -448,7 +448,12 @@ fn preview_pane(
                 }
                 DrawerTab::Report => {
                     let preview = preview.borrow();
-                    drawer::report(ui, preview.visual(), preview.coverage());
+                    drawer::report(
+                        ui,
+                        preview.visual(),
+                        preview.coverage(),
+                        preview.daily_grid(),
+                    );
                 }
                 DrawerTab::Problems => {
                     let mut at = copied.borrow_mut();

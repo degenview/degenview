@@ -22,6 +22,8 @@ use std::time::Duration;
 
 use crate::i18n::tr;
 use crate::store::SharedStore;
+use crate::ui::pine::bar_time;
+use degenview_market_core::market::bucket::Calendar;
 use degenview_market_core::{Kline, Timeframe};
 use degenview_pine::Diagnostic;
 use degenview_pine::compiler::program::{ChartTheme, InputValue, SymbolInfo};
@@ -296,6 +298,8 @@ pub struct DebugPanel {
     /// `bar_times` cut into UTC days, and the days' names, for the date picker.
     pub bar_days: Vec<BarDay>,
     pub day_labels: Vec<String>,
+    /// The calendar those bars follow.
+    pub bar_calendar: Option<Calendar>,
     /// Which bars `bar_times` was made from, so it is made again only when they change.
     pub bars_key: Option<(usize, i64, i64)>,
     pub console: Vec<ConsoleLine>,
@@ -328,8 +332,13 @@ pub struct BarDay {
 }
 
 impl DebugPanel {
-    /// Takes the open times of the bars the preview chart shows.
-    pub fn set_bars(&mut self, times: Vec<i64>, key: Option<(usize, i64, i64)>) {
+    /// Takes the open times of the bars the preview chart shows, and the calendar they follow.
+    pub fn set_bars(
+        &mut self,
+        times: Vec<i64>,
+        calendar: Option<Calendar>,
+        key: Option<(usize, i64, i64)>,
+    ) {
         const DAY_MS: i64 = 86_400_000;
         self.bar_days.clear();
         self.day_labels.clear();
@@ -342,12 +351,15 @@ impl DebugPanel {
                         first: index,
                         end: index + 1,
                     });
-                    self.day_labels
-                        .push(panel::bar_time_text(*time)[..10].to_owned());
+                    self.day_labels.push(
+                        bar_time::iso_date(calendar, *time)
+                            .unwrap_or_else(|| panel::bar_time_text(*time)[..10].to_owned()),
+                    );
                 }
             }
         }
         self.bar_times = times;
+        self.bar_calendar = calendar;
         self.bars_key = key;
     }
 
@@ -377,6 +389,7 @@ impl DebugPanel {
             bar_times: Vec::new(),
             bar_days: Vec::new(),
             day_labels: Vec::new(),
+            bar_calendar: None,
             bars_key: None,
             console: Vec::new(),
             open_rows: HashSet::new(),
@@ -1230,6 +1243,39 @@ pub fn parse_bar_break(text: &str) -> Option<BarBreak> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_list_of_dates_names_a_stocks_bars_by_their_trading_dates() {
+        use crate::store::Store;
+        use degenview_market_core::calendar::parse_iso8601;
+        use degenview_market_core::market::bucket::Grid;
+        use std::sync::Mutex;
+        let shared: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
+        let mut panel = DebugPanel::load(&shared);
+        let mut labels = |grid, timeframe, times: &[&str]| {
+            let times = times
+                .iter()
+                .map(|time| parse_iso8601(time).unwrap())
+                .collect();
+            panel.set_bars(times, Some(Calendar { grid, timeframe }), None);
+            panel.day_labels.clone()
+        };
+        let days = ["2026-12-22T05:00:00Z", "2026-12-23T05:00:00Z"];
+        assert_eq!(
+            labels(Grid::UsEquities, Timeframe::DAY_1, &days),
+            ["2026-12-22", "2026-12-23"]
+        );
+        // The week of Labor Day opens on Tuesday; a crypto week has its Monday.
+        let weeks = ["2026-08-31T04:00:00Z", "2026-09-07T04:00:00Z"];
+        assert_eq!(
+            labels(Grid::UsEquities, Timeframe::WEEK_1, &weeks),
+            ["2026-08-31", "2026-09-08"]
+        );
+        assert_eq!(
+            labels(Grid::Utc, Timeframe::WEEK_1, &weeks),
+            ["2026-08-31", "2026-09-07"]
+        );
+    }
 
     #[test]
     fn a_bar_break_is_an_index_or_a_utc_time() {

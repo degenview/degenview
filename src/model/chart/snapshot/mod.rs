@@ -171,7 +171,7 @@ fn name_part(text: &str, fallback: &str) -> String {
     }
 }
 
-/// `2026-10-19_1642`: the local date and time (`offset_secs` east of UTC) a file name carries.
+/// `2026-10-19_1642`: the date and time (`offset_secs` east of UTC) a file name carries.
 fn stamp(epoch_ms: i64, offset_secs: i64) -> String {
     let local = epoch_ms.div_euclid(1_000) + offset_secs;
     let (year, month, day) =

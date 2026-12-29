@@ -574,9 +574,12 @@ pub struct PineTradeInfo {
     pub direction: TradeDirection,
     pub quantity: f64,
     pub entry_bar: usize,
+    /// When the bar opens, as the script's `time` reads it, in UTC. A US or Canadian stock's
+    /// day, week or month opens with its first session, at 09:30 New York.
     pub entry_time: String,
     pub entry_price: f64,
     pub exit_bar: usize,
+    /// As `entry_time`.
     pub exit_time: String,
     pub exit_price: f64,
     pub commission: f64,
@@ -596,6 +599,8 @@ pub struct PineOpenTradeInfo {
     pub direction: TradeDirection,
     pub quantity: f64,
     pub entry_bar: usize,
+    /// When the bar opens, as the script's `time` reads it, in UTC. A US or Canadian stock's
+    /// day, week or month opens with its first session, at 09:30 New York.
     pub entry_time: String,
     pub entry_price: f64,
 }

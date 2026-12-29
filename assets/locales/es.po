@@ -4217,7 +4217,7 @@ msgstr "Captura del gráfico"
 msgid "Chart template"
 msgstr "Plantilla de gráfico"
 
-#: src/ui/settings/appearance.rs
+#: src/ui/replay/date_sheet.rs src/ui/settings/appearance.rs
 msgid "Chart time zone"
 msgstr "Zona horaria del gráfico"
 
@@ -6834,8 +6834,9 @@ msgstr "Archivo de base de datos"
 msgid "Database name"
 msgstr "Nombre de la base de datos"
 
-#: src/ui/chart/settings/appearance.rs src/ui/portfolio/asset_detail.rs
-#: src/ui/portfolio/import_preview.rs src/ui/portfolio/transactions.rs
+#: src/pine_studio/debug/panel/bar_break.rs src/ui/chart/settings/appearance.rs
+#: src/ui/portfolio/asset_detail.rs src/ui/portfolio/import_preview.rs
+#: src/ui/portfolio/transactions.rs
 msgid "Date"
 msgstr "Fecha"
 
@@ -11824,7 +11825,7 @@ msgstr "Último precio"
 
 #: src/ui/chart/settings/canvas.rs
 msgid "Last price color follows price change color by default"
-msgstr "El color del último precio sigue por defecto el cambio de precio"
+msgstr "El color del último precio sigue por defecto el color de la variación de precio"
 
 #: src/model/chart/context/mod.rs
 msgid "Last price label"
@@ -12618,10 +12619,6 @@ msgstr "Cargando “{name}”…"
 #: src/ui/fundamentals/summary/mod.rs
 msgid "Loading…"
 msgstr "Cargando…"
-
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
-msgstr "Hora local"
 
 #: src/ui/settings/storage.rs
 msgid "Location"
@@ -20741,6 +20738,10 @@ msgstr "Ágil"
 msgid "Snaps to the bar at {date} {time}"
 msgstr "Se ajusta a la barra de {date} {time}"
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "Se ajusta a la barra del {date}"
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr "Capturas"
@@ -22674,9 +22675,7 @@ msgstr "El máximo más alto y el mínimo más bajo de las últimas N barras."
 msgid ""
 "The highest price in view: its tag on the price axis and its line across the "
 "chart."
-msgstr ""
-"El precio más alto en la vista: su etiqueta en el eje de precios y su línea "
-"a través del gráfico."
+msgstr "El precio más alto visible: su etiqueta en el eje de precios y su línea a lo ancho del gráfico."
 
 #: src/model/editor_theme/roles.rs
 msgid "The highlighted row of the suggestion list."
@@ -22783,10 +22782,9 @@ msgid "The last price's tag shows the price alone."
 msgstr "La etiqueta del último precio muestra solo el precio."
 
 #: src/ui/chart/settings/canvas.rs
-msgid "The last price: its tag on the price axis and its line across the chart."
-msgstr ""
-"El último precio: su etiqueta en el eje de precios y su línea a través del "
-"gráfico."
+msgid ""
+"The last price: its tag on the price axis and its line across the chart."
+msgstr "El último precio: su etiqueta en el eje de precios y su línea a lo ancho del gráfico."
 
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."
@@ -22842,9 +22840,7 @@ msgstr "La barra más larga, en porcentaje del ancho del rango."
 msgid ""
 "The lowest price in view: its tag on the price axis and its line across the "
 "chart."
-msgstr ""
-"El precio más bajo en la vista: su etiqueta en el eje de precios y su línea "
-"a través del gráfico."
+msgstr "El precio más bajo visible: su etiqueta en el eje de precios y su línea a lo ancho del gráfico."
 
 #: src/ui/snapshot_studio/window/toolbar.rs
 msgid "The mark belongs to the Styled look"
@@ -24128,14 +24124,8 @@ msgid_plural ""
 "This series has no update schedule, so only a value from the last {count} "
 "minutes can set off an alert. Set “New data expected every” in Settings ▸ "
 "Custom Sources."
-msgstr[0] ""
-"Esta serie no tiene un calendario de actualización, así que solo un valor "
-"del último {count} minuto puede activar una alerta. Define «Se esperan datos "
-"nuevos cada» en Ajustes ▸ Fuentes propias."
-msgstr[1] ""
-"Esta serie no tiene un calendario de actualización, así que solo un valor de "
-"los últimos {count} minutos puede activar una alerta. Define «Se esperan "
-"datos nuevos cada» en Ajustes ▸ Fuentes propias."
+msgstr[0] "Esta serie no tiene un calendario de actualización, así que solo un valor del último {count} minuto puede activar una alerta. Define «Se esperan datos nuevos cada» en Ajustes ▸ Fuentes propias."
+msgstr[1] "Esta serie no tiene un calendario de actualización, así que solo un valor de los últimos {count} minutos puede activar una alerta. Define «Se esperan datos nuevos cada» en Ajustes ▸ Fuentes propias."
 
 #: src/ui/settings/network/dns.rs
 msgid "This server answered with HTTP status {status}. Check its URL."
@@ -24338,8 +24328,8 @@ msgstr ""
 "comparten tiempo."
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
-msgstr "Hora del cursor de repetición, en tu zona horaria"
+msgid "Time of the replay cursor"
+msgstr "Hora del cursor de repetición"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Time range"
@@ -24357,13 +24347,15 @@ msgstr "Las ventanas de tiempo necesitan una fecha de inicio."
 msgid "Time zone"
 msgstr "Zona horaria"
 
+#: src/ui/settings/appearance.rs
+msgid "Time zone for charts, replay, order history and alerts."
+msgstr ""
+"Zona horaria de los gráficos, la repetición, el historial de órdenes y las "
+"alertas."
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Time zone of the data"
 msgstr "Zona horaria de los datos"
-
-#: src/ui/settings/appearance.rs
-msgid "Time zone shown on chart scales and tooltips."
-msgstr "Zona horaria que se muestra en las escalas y leyendas del gráfico."
 
 #: src/ui/chart/table_view.rs
 msgid "Time, {order}"
@@ -31192,6 +31184,3 @@ msgstr "Minimizar"
 
 #~ msgid "The dotted line across the chart at the last price."
 #~ msgstr "La línea punteada que cruza el gráfico en el último precio."
-
-#~ msgid "The last price's tag on the price axis."
-#~ msgstr "La etiqueta del último precio en el eje de precios."

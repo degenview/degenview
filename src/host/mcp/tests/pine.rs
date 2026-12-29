@@ -232,6 +232,56 @@ fn a_report_carries_the_charts_own_numbers_and_the_context_that_made_them() {
 }
 
 #[test]
+fn a_stocks_daily_trades_are_reported_at_the_open_of_their_sessions() {
+    use degenview_market_core::market::bucket::Grid;
+    use degenview_market_core::{Kline, Timeframe};
+    use degenview_pine::compiler::{NoLibraries, program::SymbolInfo};
+    use degenview_pine::runtime::execution::ExecutionController;
+    use degenview_pine::syntax::token::Limits;
+
+    const DAY: i64 = 86_400_000;
+    // Tuesday 22 December 2026, stamped at UTC midnight.
+    const TUESDAY: i64 = 1_797_897_600_000;
+    let bars = [0, 1, 2].map(|day| Kline {
+        open_time: TUESDAY + (day - 1) * DAY,
+        close_time: TUESDAY + day * DAY - 1,
+        open: 100.0,
+        high: 100.0,
+        low: 100.0,
+        close: 100.0,
+        volume: 1.0,
+    });
+    let mut chart = ExecutionController::new(
+        "//@version=6\nstrategy(\"S\")\nif bar_index == 0\n    strategy.entry(\"L\", strategy.long)\n\
+         if bar_index == 1\n    strategy.close(\"L\")",
+        Default::default(),
+        SymbolInfo {
+            kind: "stock".to_owned(),
+            grid: Grid::UsEquities,
+            ..SymbolInfo::default()
+        },
+        None,
+        Limits::default(),
+        &NoLibraries,
+        None,
+        None,
+    )
+    .expect("compiles")
+    .with_timeframe(Timeframe::DAY_1);
+    let update = chart.update(&bars, None, TUESDAY + 3 * DAY);
+    assert!(update.error.is_none(), "{:?}", update.error);
+    let result = report_of(
+        1,
+        &view(Some(run(update.output.strategy, None))),
+        0,
+        50,
+        false,
+    );
+    assert_eq!(result.trades[0].entry_time, "2026-12-22T14:30:00.000Z");
+    assert_eq!(result.trades[0].exit_time, "2026-12-23T14:30:00.000Z");
+}
+
+#[test]
 fn trades_are_paged_and_equity_is_thinned_but_keeps_its_ends() {
     let trades: Vec<Trade> = (0..450).map(|id| trade(id, 1.0)).collect();
     let equity: Vec<f64> = (0..1000).map(f64::from).collect();

@@ -12316,10 +12316,6 @@ msgstr "“{name}” लोड हो रहा है…"
 msgid "Loading…"
 msgstr "लोड हो रहा है…"
 
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
-msgstr "स्थानीय समय"
-
 #: src/ui/settings/storage.rs
 msgid "Location"
 msgstr "स्थान"
@@ -20254,6 +20250,10 @@ msgstr "फुर्तीला"
 msgid "Snaps to the bar at {date} {time}"
 msgstr "{date} {time} वाले बार पर सेट होगा"
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "{date} वाले बार पर सेट होगा"
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr "स्नैपशॉट"
@@ -23688,8 +23688,8 @@ msgid "Time not linked: {charts}. Price-based chart types have no shared time."
 msgstr "समय लिंक नहीं: {charts}। कीमत पर आधारित चार्ट प्रकारों में साझा समय नहीं होता।"
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
-msgstr "रीप्ले कर्सर का समय, आपके समय क्षेत्र में"
+msgid "Time of the replay cursor"
+msgstr "रीप्ले कर्सर का समय"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Time range"
@@ -23712,8 +23712,8 @@ msgid "Time zone of the data"
 msgstr "डेटा का समय क्षेत्र"
 
 #: src/ui/settings/appearance.rs
-msgid "Time zone shown on chart scales and tooltips."
-msgstr "चार्ट के स्केल और टूलटिप पर दिखने वाला समय क्षेत्र।"
+msgid "Time zone for charts, replay, order history and alerts."
+msgstr "चार्ट, रीप्ले, ऑर्डर इतिहास और अलर्ट का समय क्षेत्र।"
 
 #: src/ui/chart/table_view.rs
 msgid "Time, {order}"

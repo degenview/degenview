@@ -122,7 +122,7 @@ pub struct AlertCenterInput<'a> {
     /// iCloud Sync is on, so the per-Mac watch choice is offered.
     pub sync_enabled: bool,
     pub now_ms: i64,
-    pub utc_offset_secs: i64,
+    pub utc_offset: fn(i64) -> i64,
 }
 
 #[derive(Default)]
@@ -1233,7 +1233,7 @@ fn history_view(ui: &mut egui::Ui, state: &mut AlertCenterState, input: &AlertCe
                 Event::Script(event) => event.timestamp_ms,
             },
             input.now_ms,
-            input.utc_offset_secs,
+            input.utc_offset,
         );
         ui.allocate_ui(Vec2::new(ui.available_width(), body_height), |ui| {
             card_scroll(ui, body_height, |ui| {
@@ -1301,7 +1301,7 @@ fn history_row(
         ui,
         right,
         center_y,
-        &clock_time(event.timestamp_ms, input.utc_offset_secs),
+        &clock_time(event.timestamp_ms, (input.utc_offset)(event.timestamp_ms)),
         Some(&relative_time(input.now_ms, event.timestamp_ms)),
         kit::REGULAR,
     );
@@ -1415,7 +1415,7 @@ fn script_history_row(ui: &mut egui::Ui, input: &AlertCenterInput, event: &PineA
         ui,
         right,
         center_y,
-        &clock_time(event.timestamp_ms, input.utc_offset_secs),
+        &clock_time(event.timestamp_ms, (input.utc_offset)(event.timestamp_ms)),
         Some(&relative_time(input.now_ms, event.timestamp_ms)),
         kit::REGULAR,
     );
@@ -1630,7 +1630,7 @@ mod tests {
             muted: &NO_MUTED,
             sync_enabled: false,
             now_ms: 10_000_000,
-            utc_offset_secs: 0,
+            utc_offset: |_| 0,
         }
     }
 
@@ -1859,7 +1859,7 @@ mod tests {
                 muted: &muted,
                 sync_enabled: false,
                 now_ms: 0,
-                utc_offset_secs: 0,
+                utc_offset: |_| 0,
             };
             let mut state = AlertCenterState::default();
             let mut screen = Screen::new(egui::vec2(720.0, 480.0));

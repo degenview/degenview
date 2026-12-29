@@ -20,9 +20,10 @@ use crate::i18n::{tr, tr_n};
 use crate::model::alert::pine::frequency_name;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::loading::LoadingIndicator;
-use crate::ui::kit::time_text::date_text;
+use crate::ui::pine::bar_time::{self, BarDates};
 use crate::ui::pine::report::{self, PineReportFormat};
 use crate::ui::{kit, theme};
+use degenview_market_core::market::bucket::Grid;
 use degenview_pine::compiler::program::VisualOutput;
 use degenview_pine::runtime::state::AlertEvent;
 use degenview_pine::strategy::StrategyReport;
@@ -582,16 +583,6 @@ mod tests {
 
 const ALERT_LIMIT: usize = 100;
 
-/// "Jan 5, 3:07 PM" in the system time zone, on the language's own clock.
-pub fn alert_time(ms: i64) -> String {
-    let local = ms + crate::service::system::timezone::local_utc_offset_secs(ms) * 1000;
-    let secs = local.div_euclid(1000);
-    let (year, month, day) =
-        degenview_market_core::calendar::civil_from_days(secs.div_euclid(86_400));
-    let rem = secs.rem_euclid(86_400);
-    crate::i18n::datetime::month_day_clock((year, month, day), (rem / 3600, rem % 3600 / 60))
-}
-
 /// (live, historical) alert counts.
 pub fn alert_summary(alerts: &[AlertEvent]) -> (usize, usize) {
     let live = alerts.iter().filter(|a| a.is_realtime).count();
@@ -627,12 +618,12 @@ pub fn report_summary(strategy: Option<&StrategyReport>, alerts: usize) -> Strin
 }
 
 /// "Jan 3, 2024 – Dec 8, 2026 · 5000 bars", the bars a strategy's figures are of.
-fn coverage_text(coverage: Coverage) -> String {
+fn coverage_text(coverage: Coverage, dates: BarDates) -> String {
     let mut parts = vec![
         tr!(
             "{from} – {to}",
-            from = date_text(coverage.from_ms),
-            to = date_text(coverage.to_ms)
+            from = bar_time::date_text(dates, coverage.from_ms),
+            to = bar_time::date_text(dates, coverage.to_ms)
         ),
         tr_n!(coverage.bars, "{count} bar", "{count} bars"),
     ];
@@ -645,9 +636,18 @@ fn coverage_text(coverage: Coverage) -> String {
 /// The Report tab: a toolbar with what the script reported, and under it the strategy's figures,
 /// equity curve, simulation and trades, and the alerts the script raised, as cards. Where the width
 /// allows, the trades stand beside the figures.
-pub(super) fn report(ui: &mut Ui, visual: Option<&VisualOutput>, coverage: Option<Coverage>) {
+pub(super) fn report(
+    ui: &mut Ui,
+    visual: Option<&VisualOutput>,
+    coverage: Option<Coverage>,
+    daily: Option<Grid>,
+) {
     let strategy = visual.and_then(|v| v.strategy.as_ref());
     let alerts: &[AlertEvent] = visual.map_or(&[], |v| v.alerts.as_slice());
+    let dates = BarDates {
+        calendar: visual.and_then(|v| v.calendar),
+        daily,
+    };
     chrome::toolbar(ui, |ui, width| {
         let neutral = theme::text_secondary();
         let (dot, trailing) = match strategy {
@@ -679,16 +679,16 @@ pub(super) fn report(ui: &mut Ui, visual: Option<&VisualOutput>, coverage: Optio
     chrome::scroll(ui, "script-report-scroll", |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         let Some(report) = strategy else {
-            alerts_card(ui, alerts);
+            alerts_card(ui, alerts, dates);
             return;
         };
         let alerts_below = |ui: &mut Ui| {
             if !alerts.is_empty() {
                 ui.add_space(chrome::SECTION);
-                alerts_card(ui, alerts);
+                alerts_card(ui, alerts, dates);
             }
         };
-        let covered = coverage.map(coverage_text);
+        let covered = coverage.map(|coverage| coverage_text(coverage, dates));
         if !report.trades.is_empty() && chrome::wide(ui) {
             chrome::columns(
                 ui,
@@ -697,19 +697,19 @@ pub(super) fn report(ui: &mut Ui, visual: Option<&VisualOutput>, coverage: Optio
                     figures::strategy(ui, report, covered.as_deref());
                     alerts_below(ui);
                 },
-                |ui| trades::trades_card(ui, report),
+                |ui| trades::trades_card(ui, report, dates),
             );
         } else {
             figures::strategy(ui, report, covered.as_deref());
             ui.add_space(chrome::SECTION);
-            trades::trades_card(ui, report);
+            trades::trades_card(ui, report, dates);
             alerts_below(ui);
         }
     });
 }
 
 /// The alerts the script raised, newest first, with how many were live.
-fn alerts_card(ui: &mut Ui, alerts: &[AlertEvent]) {
+fn alerts_card(ui: &mut Ui, alerts: &[AlertEvent], dates: BarDates) {
     let (live, historical) = alert_summary(alerts);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 8.0;
@@ -758,7 +758,7 @@ fn alerts_card(ui: &mut Ui, alerts: &[AlertEvent]) {
                     code: None,
                     text,
                     text_color: color,
-                    trail: &alert_time(alert.time),
+                    trail: &bar_time::moment_text(dates, alert.time),
                     clickable: false,
                 },
             )
@@ -778,20 +778,25 @@ fn alerts_card(ui: &mut Ui, alerts: &[AlertEvent]) {
 }
 
 /// The strategy report and the alerts box, without a scroll area of their own (the chart settings
-/// show one per applied strategy inside their own page).
-pub fn report_content(ui: &mut Ui, visual: Option<&VisualOutput>) {
+/// show one per applied strategy inside their own page). `daily` is the market's grid where the
+/// chart's bars are days or longer.
+pub fn report_content(ui: &mut Ui, visual: Option<&VisualOutput>, daily: Option<Grid>) {
     let strategy = visual.and_then(|v| v.strategy.as_ref());
     let alerts: &[AlertEvent] = visual.map_or(&[], |v| v.alerts.as_slice());
+    let dates = BarDates {
+        calendar: visual.and_then(|v| v.calendar),
+        daily,
+    };
     ui.spacing_mut().item_spacing.y = 12.0;
     report::show(ui, strategy);
     if !alerts.is_empty() {
-        alerts_section(ui, alerts);
+        alerts_section(ui, alerts, dates);
     }
 }
 
 /// The alerts box: header with live/historical chips, collapsed by default (a log, not a
 /// problem), newest first when open.
-fn alerts_section(ui: &mut Ui, alerts: &[AlertEvent]) {
+fn alerts_section(ui: &mut Ui, alerts: &[AlertEvent], dates: BarDates) {
     let (live, historical) = alert_summary(alerts);
     report::report_box(ui, |ui| {
         let id = ui.make_persistent_id("pine-alerts-section");
@@ -828,7 +833,7 @@ fn alerts_section(ui: &mut Ui, alerts: &[AlertEvent]) {
                     .show(ui, |ui| {
                         ui.spacing_mut().item_spacing.y = 6.0;
                         for alert in visible_alerts(alerts) {
-                            alert_row(ui, alert);
+                            alert_row(ui, alert, dates);
                         }
                     });
                 if alerts.len() > ALERT_LIMIT {
@@ -859,7 +864,7 @@ fn alert_hover(alert: &AlertEvent) -> String {
     }
 }
 
-fn alert_row(ui: &mut Ui, alert: &AlertEvent) {
+fn alert_row(ui: &mut Ui, alert: &AlertEvent, dates: BarDates) {
     let row = ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 8.0;
         let (icon, tint) = if alert.is_realtime {
@@ -882,7 +887,7 @@ fn alert_row(ui: &mut Ui, alert: &AlertEvent) {
         ui.label(RichText::new(text).size(10.0).color(color));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.label(
-                RichText::new(alert_time(alert.time))
+                RichText::new(bar_time::moment_text(dates, alert.time))
                     .size(9.0)
                     .monospace()
                     .color(theme::text_secondary()),
@@ -930,10 +935,30 @@ mod report_tests {
     }
 
     #[test]
-    fn times_read_like_the_swift_format() {
-        // 2024-03-09 14:30 UTC (tests run in UTC).
-        let ms = crate::pine_studio::inputs::parse_time("2024-03-09 14:30").unwrap();
-        assert_eq!(alert_time(ms), "Mar 9, 2:30 PM");
-        assert_eq!(alert_time(0), "Jan 1, 12:00 AM");
+    fn the_report_of_a_stocks_weeks_covers_their_trading_dates() {
+        use degenview_market_core::{Timeframe, market::bucket::Calendar};
+        let at = |text| degenview_market_core::calendar::parse_iso8601(text).unwrap();
+        // The first week is stamped on Labor Day and opens on Tuesday.
+        let coverage = Coverage {
+            bars: 2,
+            from_ms: at("2026-09-07T04:00:00Z"),
+            to_ms: at("2026-09-14T04:00:00Z"),
+            loading: false,
+        };
+        let weeks = |grid| BarDates {
+            calendar: Some(Calendar {
+                grid,
+                timeframe: Timeframe::WEEK_1,
+            }),
+            daily: None,
+        };
+        assert_eq!(
+            coverage_text(coverage, weeks(Grid::UsEquities)),
+            "Sep 8, 2026 – Sep 14, 2026 \u{b7} 2 bars"
+        );
+        assert_eq!(
+            coverage_text(coverage, weeks(Grid::Utc)),
+            "Sep 7, 2026 – Sep 14, 2026 \u{b7} 2 bars"
+        );
     }
 }

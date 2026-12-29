@@ -505,7 +505,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   stops trading on Friday 17:00 (`session_end_ms`). Only a base that divides the hour folds on it:
   the rollover is 21:00 or 22:00 UTC, so a provider's longer bars (cut on the UTC day) straddle its
   buckets. Bank holidays are not modelled. Live folding (`LiveFold::apply`, `merge_fetched`) takes the
-  source's grid too. Oanda keeps the UTC grid (its requests ask for UTC alignment).
+  source's grid too. Oanda is on this grid as well: its requests ask for its own 5pm New York
+  alignment, so its 2h to 12h bars are native (`session_cut_natives`).
 - Missing interval: fold finer bars with `Grid::fold(candles, timeframe, truncated)` (a plan does,
   `FoldPlan::fold`). Never substitute a nearby interval. `Grid::fold_base(target, natives)` is the
   coarsest native whose buckets nest exactly in the target's (an intraday base must divide the day,
@@ -750,7 +751,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   with the span downloaded of each (`Coverage`): a candle missing inside it is a gap of the market. A
   socket's half hours stand beyond it until a download replaces them. It is market data kept for good,
   not a cache: `cache::control::clear` does not touch it, and it never syncs.
-- **Oanda history** uses UTC-aligned midpoint candles. Range reads feed `to` and `count` into
+- **Oanda history** uses midpoint candles on Oanda's own 5pm New York alignment (`Grid::Forex`). Range reads feed `to` and `count` into
   the shared backward pager so a market closure consumes no page slots. The adapter requests an
   extra row and drops any candle at the exclusive end cursor. A history request is capped at
   40 pages, before folding. The watchlist publishes batched midpoint quotes independently of
@@ -991,8 +992,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   - **Crypto exchanges and `CRYPTOCAP`** (`Grid::Utc`): the previous UTC day's close from the two
     newest daily candles, or the day's own open when none precedes it.
   - **Oanda and Tiingo** (`Grid::Forex`): the close of the 1h candle that ends at the rollover, 17:00
-    New York (`daily_change::close_before_rollover`). Not their daily candles: Oanda's are cut at UTC
-    midnight. Monday, and the weekend, are measured against Friday's last hour and Thursday's. It is
+    New York (`daily_change::close_before_rollover`): one rule for both, from hours, so an archive that
+    is behind shows. Monday, and the weekend, are measured against Friday's last hour and Thursday's. It is
     only taken once the candles reach past the rollover (a candle that opens at or after it): an
     archive an hour behind, or an hour folded from its first half alone, would give 16:00's or
     16:30's price, which would stand for the whole day, so there is no reference yet and the look-up

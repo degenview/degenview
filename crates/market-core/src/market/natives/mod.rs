@@ -484,10 +484,13 @@ const MOEX: [Timeframe; 7] = [
 ];
 
 /// Oanda's granularities: S5, S10, S15, S30, M1, M2, M4, M5, M10, M15, M30, H1, H2, H4, H6, H8,
-/// H12, D and W. Every request asks Oanda for UTC alignment (`alignmentTimezone=UTC`,
-/// `dailyAlignment=0`, `weeklyAlignment=Monday`), so these bars open on the UTC grid like every
-/// bucket here. The monthly candle is left out: even at UTC midnight Oanda stamps it on the
-/// last day of the previous month, off the grid, so months fold from days.
+/// H12, D and W. Every request asks Oanda for its own alignment (5pm New York), the forex trading
+/// day TradingView cuts these markets on, so these bars are [`Grid::Forex`]'s. Its weekly candle
+/// is not one of the grid's and the monthly one is stamped on the month before, so weeks and
+/// months fold from days.
+const OANDA_SESSION_CUT: [Timeframe; 6] =
+    [hours(2), hours(3), hours(4), hours(6), hours(8), hours(12)];
+
 const OANDA: [Timeframe; 19] = [
     seconds(5),
     seconds(10),
@@ -645,7 +648,10 @@ impl DataSource {
     /// The natives of the market `symbol` names on `grid` that the source cuts from the session's
     /// open, as the grid does ([`Grid::fold_base_cut`]).
     pub(crate) fn session_cut_natives(self, symbol: &str, grid: Grid) -> &'static [Timeframe] {
-        if self.has_session_cut_hours(symbol, grid) {
+        if self == Self::Oanda && grid == Grid::Forex {
+            // Counted from 17:00 New York, as the grid's own.
+            &OANDA_SESSION_CUT
+        } else if self.has_session_cut_hours(symbol, grid) {
             &YAHOO_SESSION_CUT
         } else {
             &[]
@@ -943,7 +949,7 @@ impl DataSource {
             Self::Alpaca | Self::Yahoo | Self::Ibkr => Grid::UsEquities,
             Self::Vci => Grid::Zoned(&crate::market::bucket::VIETNAM_ZONE),
             Self::Moex => Grid::Zoned(&crate::market::bucket::MOSCOW_ZONE),
-            Self::Tiingo => Grid::Forex,
+            Self::Oanda | Self::Tiingo => Grid::Forex,
             _ => Grid::Utc,
         }
     }
@@ -1058,7 +1064,7 @@ impl DataSource {
     /// minutes late, the rest draw lines), and not a stock's: its bars follow a session, which
     /// [`Self::counts_down_bars_of`] reads off the market.
     pub fn counts_down_bars(self) -> bool {
-        !self.natives().is_empty() && self.grid() == Grid::Utc
+        !self.natives().is_empty() && (self.grid() == Grid::Utc || self == Self::Oanda)
     }
 
     /// Whether the bars of the market `symbol` names close on a clock a countdown can follow: the
@@ -1169,7 +1175,12 @@ impl DataSource {
     /// How `timeframe` is made from the source's own candles; `None` for a source that has none
     /// or whose candles no fold of reaches it.
     pub fn plan(self, timeframe: Timeframe) -> Option<FoldPlan> {
-        FoldPlan::in_grid(self.grid(), timeframe, self.natives())
+        FoldPlan::in_grid_cut(
+            self.grid(),
+            timeframe,
+            self.natives(),
+            self.session_cut_natives("", self.grid()),
+        )
     }
 
     /// Whether the source can chart `timeframe`: its candles fold to it, CoinGecko's price

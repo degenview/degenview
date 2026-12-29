@@ -4019,7 +4019,7 @@ msgstr "图表快照"
 msgid "Chart template"
 msgstr "图表模板"
 
-#: src/ui/settings/appearance.rs
+#: src/ui/replay/date_sheet.rs src/ui/settings/appearance.rs
 msgid "Chart time zone"
 msgstr "图表时区"
 
@@ -6541,8 +6541,9 @@ msgstr "数据库文件"
 msgid "Database name"
 msgstr "数据库名称"
 
-#: src/ui/chart/settings/appearance.rs src/ui/portfolio/asset_detail.rs
-#: src/ui/portfolio/import_preview.rs src/ui/portfolio/transactions.rs
+#: src/pine_studio/debug/panel/bar_break.rs src/ui/chart/settings/appearance.rs
+#: src/ui/portfolio/asset_detail.rs src/ui/portfolio/import_preview.rs
+#: src/ui/portfolio/transactions.rs
 msgid "Date"
 msgstr "日期"
 
@@ -11352,7 +11353,7 @@ msgstr "最新价"
 
 #: src/ui/chart/settings/canvas.rs
 msgid "Last price color follows price change color by default"
-msgstr "最后价格颜色默认随涨跌变化"
+msgstr "最新价颜色默认随价格涨跌变化"
 
 #: src/model/chart/context/mod.rs
 msgid "Last price label"
@@ -12109,10 +12110,6 @@ msgstr "正在加载“{name}”…"
 #: src/ui/fundamentals/summary/mod.rs
 msgid "Loading…"
 msgstr "正在加载…"
-
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
-msgstr "本地时间"
 
 #: src/ui/settings/storage.rs
 msgid "Location"
@@ -19940,6 +19937,10 @@ msgstr "灵敏"
 msgid "Snaps to the bar at {date} {time}"
 msgstr "对齐到 {date} {time} 的K线"
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "对齐到 {date} 的K线"
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr "快照"
@@ -21770,7 +21771,7 @@ msgstr "最近 N 根K线的最高价和最低价。"
 msgid ""
 "The highest price in view: its tag on the price axis and its line across the "
 "chart."
-msgstr "当前图区内的最高价：在价轴上显示其价标签，并在图区中绘制其水平线。"
+msgstr "视野内的最高价：在价格轴上显示其标签，并在图表中绘制其水平线。"
 
 #: src/model/editor_theme/roles.rs
 msgid "The highlighted row of the suggestion list."
@@ -21867,8 +21868,9 @@ msgid "The last price's tag shows the price alone."
 msgstr "最新价标签仅显示价格。"
 
 #: src/ui/chart/settings/canvas.rs
-msgid "The last price: its tag on the price axis and its line across the chart."
-msgstr "最新价：在价轴上显示其价标签，并在图区中绘制其水平线。"
+msgid ""
+"The last price: its tag on the price axis and its line across the chart."
+msgstr "最新价：在价格轴上显示其标签，并在图表中绘制其水平线。"
 
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."
@@ -21920,7 +21922,7 @@ msgstr "最长的柱，占区间宽度的百分比。"
 msgid ""
 "The lowest price in view: its tag on the price axis and its line across the "
 "chart."
-msgstr "当前图区内的最低价：在价轴上显示其价标签，并在图区中绘制其水平线。"
+msgstr "视野内的最低价：在价格轴上显示其标签，并在图表中绘制其水平线。"
 
 #: src/ui/snapshot_studio/window/toolbar.rs
 msgid "The mark belongs to the Styled look"
@@ -23099,9 +23101,7 @@ msgid_plural ""
 "This series has no update schedule, so only a value from the last {count} "
 "minutes can set off an alert. Set “New data expected every” in Settings ▸ "
 "Custom Sources."
-msgstr[0] ""
-"此数据序列没有更新计划，因此只有最近 {count} 分钟内的数值才能触发提醒。请在设"
-"置 ▸ 自定义数据源中设置“预计新数据间隔”。"
+msgstr[0] "此数据序列没有更新计划，因此只有最近 {count} 分钟内的数值才能触发提醒。请在设置 ▸ 自定义数据源中设置“预计新数据间隔”。"
 
 #: src/ui/settings/network/dns.rs
 msgid "This server answered with HTTP status {status}. Check its URL."
@@ -23289,8 +23289,8 @@ msgid "Time not linked: {charts}. Price-based chart types have no shared time."
 msgstr "时间未链接：{charts}。基于价格的图表类型没有共同的时间轴。"
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
-msgstr "回放光标所在时间（你的时区）"
+msgid "Time of the replay cursor"
+msgstr "回放光标所在时间"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Time range"
@@ -23308,13 +23308,13 @@ msgstr "时间窗口需要起始日期。"
 msgid "Time zone"
 msgstr "时区"
 
+#: src/ui/settings/appearance.rs
+msgid "Time zone for charts, replay, order history and alerts."
+msgstr "图表、回放、订单历史和提醒使用的时区。"
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Time zone of the data"
 msgstr "数据的时区"
-
-#: src/ui/settings/appearance.rs
-msgid "Time zone shown on chart scales and tooltips."
-msgstr "图表刻度和提示信息中显示的时区。"
 
 #: src/ui/chart/table_view.rs
 msgid "Time, {order}"
@@ -29788,6 +29788,3 @@ msgstr "最小化"
 
 #~ msgid "The dotted line across the chart at the last price."
 #~ msgstr "图表上最新价位置的横向点线。"
-
-#~ msgid "The last price's tag on the price axis."
-#~ msgstr "价格轴上的最新价标签。"
