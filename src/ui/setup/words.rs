@@ -13,7 +13,7 @@ use crate::ui::settings::window::SettingsSection;
 pub fn section(step: StepKey) -> Option<SettingsSection> {
     match step {
         StepKey::Sync => Some(SettingsSection::Sync),
-        StepKey::MetaTrader => Some(SettingsSection::MetaTrader),
+        StepKey::MetaTrader | StepKey::MetaTraderTrading => Some(SettingsSection::MetaTrader),
         StepKey::TradingView => None,
         _ => service(step).map(|_| SettingsSection::MarketData),
     }
@@ -28,7 +28,9 @@ pub fn service(step: StepKey) -> Option<Service> {
         StepKey::DxFeed => Some(Service::DxFeed),
         StepKey::CoinMarketCap => Some(Service::CoinMarketCap),
         StepKey::SecEdgar => Some(Service::SecEdgar),
-        StepKey::MetaTrader | StepKey::Sync | StepKey::TradingView => None,
+        StepKey::MetaTrader | StepKey::MetaTraderTrading | StepKey::Sync | StepKey::TradingView => {
+            None
+        }
     }
 }
 
@@ -53,7 +55,9 @@ pub fn mark(step: StepKey) -> Option<Icon> {
         | StepKey::DxFeed
         | StepKey::CoinMarketCap
         | StepKey::SecEdgar => Some(icon(step)),
-        StepKey::MetaTrader | StepKey::Sync | StepKey::TradingView => None,
+        StepKey::MetaTrader | StepKey::MetaTraderTrading | StepKey::Sync | StepKey::TradingView => {
+            None
+        }
     }
 }
 
@@ -67,6 +71,7 @@ pub fn icon(step: StepKey) -> Icon {
 pub fn title(step: StepKey) -> &'static str {
     match step {
         StepKey::TradingView => tr!("Import from TradingView"),
+        StepKey::MetaTraderTrading => tr!("Trade from MetaTrader 5 charts"),
         _ => service(step).map_or_else(
             || section(step).map_or("", SettingsSection::title),
             Service::title,
@@ -83,6 +88,7 @@ pub fn subtitle(step: StepKey) -> &'static str {
         StepKey::DxFeed => tr!("US stocks and indices"),
         StepKey::CoinMarketCap => tr!("Market sentiment charts"),
         StepKey::MetaTrader => tr!("Your broker's markets"),
+        StepKey::MetaTraderTrading => tr!("Live trading"),
         StepKey::SecEdgar => tr!("Earnings dates and filings"),
         StepKey::Sync => tr!("The same setup on every Mac"),
         StepKey::TradingView => tr!("Bring layouts, drawings, watchlists and scripts over"),
@@ -98,6 +104,7 @@ pub fn chips(step: StepKey) -> Vec<&'static str> {
         StepKey::DxFeed => vec![tr!("Free demo"), tr!("Optional")],
         StepKey::CoinMarketCap => vec![tr!("Free Basic plan"), tr!("Optional")],
         StepKey::MetaTrader => vec![tr!("Free, no account"), tr!("Optional")],
+        StepKey::MetaTraderTrading => vec![tr!("Optional")],
         StepKey::SecEdgar => vec![tr!("Free, no account")],
         StepKey::Sync => vec![tr!("Free with your Apple Account")],
         StepKey::TradingView => vec![tr!("Preview first")],
@@ -123,8 +130,9 @@ pub fn why(step: StepKey) -> &'static str {
             "Sentiment charts such as Fear and Greed and Altcoin Season come from CoinMarketCap. They work without a key; a free one raises the request limits."
         ),
         StepKey::MetaTrader => tr!(
-            "MetaTrader 5 is running on this computer. DegenView can chart your broker's symbols from it. It only reads: it never signs in or places orders."
+            "MetaTrader 5 is running on this computer. DegenView can chart your broker's symbols from it."
         ),
+        StepKey::MetaTraderTrading => crate::ui::settings::metatrader::trading_description(),
         StepKey::SecEdgar => tr!(
             "The SEC asks automated requests to say who to write to. It doesn't check the address, so a made-up one such as name@example.com works too."
         ),
@@ -166,6 +174,7 @@ pub fn benefits(step: StepKey) -> Vec<&'static str> {
             tr!("Your broker's prices and history, under its own symbol names"),
             tr!("Candles load as you open and scroll a chart"),
         ],
+        StepKey::MetaTraderTrading => vec![tr!("Market order · MetaTrader 5")],
         StepKey::SecEdgar => vec![
             tr!("Earnings dates for US stocks, marked on the chart"),
             tr!("Company filings in the Financials window"),

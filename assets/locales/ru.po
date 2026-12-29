@@ -28832,13 +28832,6 @@ msgid "Candles load as you open and scroll a chart"
 msgstr "Свечи загружаются, когда вы открываете и прокручиваете график"
 
 #: src/ui/settings/metatrader.rs
-msgid ""
-"Charts and prices of your broker's symbols, from the terminal running on this "
-"computer. DegenView only reads: it never signs in, starts the terminal or "
-"places orders."
-msgstr "Графики и цены инструментов вашего брокера из терминала, запущенного на этом компьютере. DegenView только читает: он не входит в аккаунт, не запускает терминал и не выставляет заявки."
-
-#: src/ui/settings/metatrader.rs
 msgid "Connected, but the terminal is not signed in to its broker"
 msgstr "Подключено, но терминал не вошёл в аккаунт у брокера"
 
@@ -28872,12 +28865,6 @@ msgstr "MetaTrader 5 не ответил: {error}"
 #: src/service/provider_message.rs
 msgid "MetaTrader 5 is downloading this history. It shows in a moment"
 msgstr "MetaTrader 5 загружает эту историю. Она появится через мгновение"
-
-#: src/ui/setup/words.rs
-msgid ""
-"MetaTrader 5 is running on this computer. DegenView can chart your broker's "
-"symbols from it. It only reads: it never signs in or places orders."
-msgstr "На этом компьютере запущен MetaTrader 5. DegenView может строить графики инструментов вашего брокера по его данным. Он только читает: не входит в аккаунт и не выставляет заявки."
 
 #: src/ui/settings/metatrader.rs
 msgid "MetaTrader 5 is still starting"
@@ -29558,3 +29545,83 @@ msgstr "Не удалось удалить учётные данные: {error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "Не удалось сохранить учётные данные: {error}"
+
+#: src/ui/settings/metatrader.rs:117
+msgid "Charts and prices of your broker's symbols, from the terminal running on this computer."
+msgstr "Графики и цены инструментов вашего брокера из терминала на этом компьютере."
+
+#: src/ui/setup/words.rs:70
+msgid "Trade from MetaTrader 5 charts"
+msgstr "Торговля с графиков MetaTrader 5"
+
+#: src/ui/settings/metatrader.rs:142
+msgid "Use your signed-in MetaTrader 5 account to place market orders. The terminal must allow external trading. DegenView charges no fee."
+msgstr "Размещайте рыночные заявки со счёта, открытого в MetaTrader 5. В терминале должна быть разрешена внешняя торговля. DegenView не взимает комиссию."
+
+#: src/ui/setup/words.rs:128
+msgid "MetaTrader 5 is running on this computer. DegenView can chart your broker's symbols from it."
+msgstr "MetaTrader 5 запущен на этом компьютере. DegenView может отображать графики инструментов вашего брокера."
+
+#: src/workspace/trade/metatrader.rs:108
+msgid "Market order · MetaTrader 5"
+msgstr "Рыночная заявка · MetaTrader 5"
+
+#: src/workspace/trade/metatrader.rs:108
+msgid "Review"
+msgstr "Проверить"
+
+#: src/workspace/trade/metatrader.rs:190
+msgid "Volume in lots"
+msgstr "Объём в лотах"
+
+#: src/workspace/trade/metatrader.rs:152
+msgid "Demo"
+msgstr "Демо"
+
+#: src/workspace/trade/metatrader.rs:157
+msgid "Place Order"
+msgstr "Разместить заявку"
+
+#: src/workspace/trade/metatrader.rs:160
+msgid "Reference price"
+msgstr "Справочная цена"
+
+#: src/workspace/trade/metatrader.rs:161
+msgid "A Buy or Sell can reduce or reverse an existing position on a netting account."
+msgstr "Покупка или продажа может уменьшить или развернуть существующую позицию на неттинговом счёте."
+
+#: src/workspace/trade/metatrader.rs:165
+msgid "Sending…"
+msgstr "Отправка…"
+
+#: src/workspace/trade/metatrader.rs:222
+msgid "Order status is unknown. Check MetaTrader 5 before sending again."
+msgstr "Статус заявки неизвестен. Проверьте MetaTrader 5, прежде чем отправлять новую заявку."
+
+#: src/workspace/trade/metatrader.rs:187
+msgid "I checked MetaTrader 5"
+msgstr "Я проверил MetaTrader 5"
+
+#: src/workspace/trade/metatrader.rs:213
+msgid "MetaTrader 5 is busy. Try again."
+msgstr "MetaTrader 5 занят. Повторите попытку."
+
+#: src/workspace/trade/metatrader.rs:215
+msgid "Allow external trading in MetaTrader 5 and sign in with trading permission."
+msgstr "Разрешите внешнюю торговлю в MetaTrader 5 и войдите в счёт с правом торговли."
+
+#: src/workspace/trade/metatrader.rs:218
+msgid "Review expired. Open a new order."
+msgstr "Срок проверки истёк. Откройте новую заявку."
+
+#: src/workspace/trade/metatrader.rs:219
+msgid "Volume must match the symbol’s lot size rules."
+msgstr "Объём должен соответствовать правилам инструмента по размеру лота."
+
+#: src/workspace/trade/metatrader.rs:224
+msgid "Could not update the MetaTrader 5 order record. Check MetaTrader 5 before sending again."
+msgstr "Не удалось обновить запись о заявке. Проверьте MetaTrader 5 перед повторной отправкой."
+
+#: src/workspace/trade/metatrader.rs:237
+msgid "Order partially filled"
+msgstr "Заявка исполнена частично"

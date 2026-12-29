@@ -405,6 +405,8 @@ mod tests {
             // the choices about how to trade there. Another Mac must never act on either.
             "broker.pending",
             "broker.prefs",
+            "metatrader",
+            "metatrader.pending",
             // Which trading venues are switched on here, and the one last used: what is connected
             // on this Mac is not another Mac's business.
             "trading.enabled",

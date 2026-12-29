@@ -2,8 +2,8 @@
 
 `DataSource::MetaTrader` (slug `MT5`, MCP `metatrader`): the markets of the user's own broker, read
 from the MetaTrader 5 terminal running on this computer. Windows only, off until turned on in
-Settings ▸ MetaTrader 5. Read only: the app never launches the terminal, signs in, or places orders.
-Nothing is downloaded up front.
+Settings ▸ MetaTrader 5. Reading prices and trading are separate switches. Sign in and manage the
+terminal in MetaTrader. Nothing is downloaded up front.
 
 ## Parts
 
@@ -16,10 +16,32 @@ Nothing is downloaded up front.
 | `crates/market/src/metatrader/` | The venue: candles, search, quotes |
 | `src/service/metatrader/` | The port's implementation: connection, symbol list, clock |
 | `src/service/metatrader/terminal.rs` | Windows only, the only file that names the `metatrader5` crate |
-| `src/ui/settings/metatrader.rs` | Settings ▸ MetaTrader 5; its switch is also the Setup Assistant step |
+| `src/ui/settings/metatrader.rs` | Settings ▸ MetaTrader 5; the Setup Assistant shares its switches |
 
-`layout_tests.rs::the_metatrader_terminal_is_only_read` fails if another file names the crate or if
-this one gains a call that trades, signs in or launches.
+`layout_tests.rs::metatrader_trades_only_through_reviewed_chart_tickets` keeps the crate and order
+submissions behind the terminal adapter and chart ticket.
+
+## Trade from a chart
+
+1. Open MetaTrader 5 on Windows, sign in to a demo or live account with trading permission, and
+   allow algorithmic trading in **Tools ▸ Options ▸ Expert Advisors**. Clear the option that disables
+   automated trading through the external Python API.
+2. In DegenView, open **Settings ▸ MetaTrader 5**. Enable **Read MetaTrader 5** and
+   **Trade from MetaTrader 5 charts**. Setup Assistant offers the same switches.
+3. Open the broker's symbol from the MetaTrader 5 source. Choose **Buy** or **Sell** in the header.
+   Enter the volume in lots and choose **Review**. Check the account, symbol, side, volume and
+   reference price. Select **Place Order** to submit the market order to MetaTrader.
+
+The terminal checks the order and reports the result. A Buy or Sell may reduce or reverse a position
+on a netting account. Use MetaTrader to manage open positions and stops. Replay and charts with
+synthetic prices cannot send orders. A review expires after 30 seconds, on reconnect, or when the
+selected terminal or trading setting changes. The adapter checks the signed-in account again before
+sending. The reference price comes from the terminal and the execution price can differ.
+
+The app records each send locally before calling the terminal and never retries it automatically.
+If the terminal response is lost, check the account's orders and history in MetaTrader. The next
+ticket shows the unresolved order and asks you to acknowledge that you checked it before placing
+another order. This record stays on this computer across restarts.
 
 ## Loading
 

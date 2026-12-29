@@ -175,11 +175,17 @@ fn form(
                 actions.push(SetupAction::Form(FormAction::SetDxFeed(save)));
             }
         }
-        StepKey::MetaTrader => {
-            if let Some(enabled) =
-                crate::ui::settings::metatrader::enable(ui, view.inputs.metatrader.enabled)
-            {
-                actions.push(SetupAction::Form(FormAction::SetMetaTrader(enabled)));
+        StepKey::MetaTrader | StepKey::MetaTraderTrading => {
+            let current = &view.inputs.metatrader;
+            let action = if step == StepKey::MetaTrader || !current.enabled {
+                crate::ui::settings::metatrader::enable(ui, current.enabled)
+                    .map(FormAction::SetMetaTrader)
+            } else {
+                crate::ui::settings::metatrader::enable_trading(ui, current.trading)
+                    .map(FormAction::SetMetaTraderTrading)
+            };
+            if let Some(action) = action {
+                actions.push(SetupAction::Form(action));
             }
         }
         StepKey::SecEdgar => {

@@ -24,6 +24,7 @@ fn keys_are_stable() {
         "dxfeed",
         "coinmarketcap",
         "metatrader",
+        "metatrader-trading",
         "sec-edgar",
         "icloud-sync",
         "tradingview",
@@ -195,6 +196,8 @@ fn advance_skips_done_steps() {
     assert!(plan.advance(&done));
     assert_eq!(plan.page(), Page::Step(Oanda));
     assert!(plan.advance(&done));
+    assert_eq!(plan.page(), Page::Step(MetaTraderTrading));
+    assert!(plan.advance(&done));
     assert_eq!(plan.page(), Page::Step(SecEdgar));
 }
 
@@ -264,9 +267,9 @@ fn position_counts_steps_only() {
     let mut plan = opened(&all());
     assert_eq!(plan.position(), None);
     plan.show(Tiingo);
-    assert_eq!(plan.position(), Some((3, 9)));
+    assert_eq!(plan.position(), Some((3, StepKey::ORDER.len())));
     assert_eq!(plan.index_of(Tiingo), Some(2));
-    assert_eq!(plan.index_of(Sync), Some(7));
+    assert_eq!(plan.index_of(Sync), Some(8));
     while plan.advance(&StepSet::new()) {}
     assert_eq!(plan.page(), Page::Finish);
     assert_eq!(plan.position(), None);

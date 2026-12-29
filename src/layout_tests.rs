@@ -1676,12 +1676,11 @@ fn views_start_no_background_work_of_their_own() {
     );
 }
 
-/// The `metatrader5` crate can sign in, start the terminal and place orders; the app only reads.
-/// One file names it, so what it may call is checked in one place.
+/// Terminal credentials and lifecycle stay in MetaTrader. Order submission has one reviewed entry.
 #[test]
-fn the_metatrader_terminal_is_only_read() {
+fn metatrader_trades_only_through_reviewed_chart_tickets() {
     const ONLY: &str = "service/metatrader/terminal.rs";
-    const NEVER: &[&str] = &["order_send", "order_check", ".login(", "launch("];
+    const NEVER: &[&str] = &[".login(", "launch("];
     for module in EVERY_MODULE {
         for (file, text) in module_sources(module) {
             let code = production_code(&text);
@@ -1689,11 +1688,20 @@ fn the_metatrader_terminal_is_only_read() {
                 for call in NEVER {
                     assert!(!code.contains(call), "{ONLY} must not use `{call}`");
                 }
+                assert_eq!(code.matches(".order_send(").count(), 1);
             } else {
                 assert!(
                     !code.contains("metatrader5::"),
                     "{file} names the metatrader5 crate; only {ONLY} may"
                 );
+            }
+            if ![
+                "service/metatrader/trading.rs",
+                "workspace/trade/metatrader.rs",
+            ]
+            .contains(&file.as_str())
+            {
+                assert!(!code.contains("submit_reviewed_market_order"), "{file}");
             }
         }
     }

@@ -13,7 +13,7 @@ pub(super) const WINDOW: Vec2 = vec2(1200.0, 800.0);
 /// The smallest window the app opens.
 pub(super) const SMALLEST: Vec2 = vec2(620.0, 420.0);
 /// The steps a Mac with everything on offers.
-pub(super) const ALL: [StepKey; 9] = StepKey::ORDER;
+pub(super) const ALL: [StepKey; StepKey::ORDER.len()] = StepKey::ORDER;
 
 /// What the sheet reads that is not the plan: saved values, a sync host that is not running and what it
 /// would draw.
@@ -530,11 +530,11 @@ fn the_progress_header_lines_up_with_the_body_and_the_footer() {
         let mut scene = scene(Occasion::First, page);
         scene.done = done_steps(&[StepKey::Alpaca, StepKey::Oanda]);
         let caption = if page == Page::Finish {
-            "Summary"
+            "Summary".to_owned()
         } else {
-            "Step 1 of 9"
+            format!("Step 1 of {}", ALL.len())
         };
-        let left = scene.rects(caption);
+        let left = scene.rects(&caption);
         let right = scene.rects("2 set up");
         assert_eq!(left.len(), 1, "{page:?}: {caption}");
         assert_eq!(right.len(), 1, "{page:?}: set up count");

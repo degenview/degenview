@@ -12,6 +12,9 @@ price an order trades at) and [iCloud Sync](icloud-sync.md) (nothing here syncs)
 Venues that hold positions on margin (BingX Futures, read only) are described in
 [Futures trading](futures-trading.md).
 
+The local Windows terminal has its own [MetaTrader 5 chart ticket](metatrader.md#trade-from-a-chart),
+using the account already signed in to the terminal.
+
 ## The rules
 
 * **Real money.** Correctness and secrecy come before convenience. Live trading is visibly

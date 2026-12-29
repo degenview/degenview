@@ -23,6 +23,7 @@ struct Fake {
     clock_reads: usize,
     /// How often the terminal was asked whether it is connected to its broker.
     online_asked: usize,
+    sends: usize,
 }
 
 thread_local! {
@@ -48,6 +49,31 @@ fn fake<T>(with: impl FnOnce(&mut Fake) -> T) -> T {
 struct Wire;
 
 impl Raw for Wire {
+    fn check_trade(
+        &mut self,
+        order: &trading::Order,
+    ) -> Result<trading::Preview, trading::Failure> {
+        Ok(trading::Preview::new(
+            order.clone(),
+            "Demo broker".into(),
+            123,
+            true,
+            1.2,
+            2,
+            0,
+        ))
+    }
+
+    fn send_trade(
+        &mut self,
+        _: &trading::Preview,
+        still_valid: &dyn Fn() -> bool,
+    ) -> Result<trading::Receipt, trading::Failure> {
+        assert!(still_valid());
+        fake(|fake| fake.sends += 1);
+        Err(trading::Failure::Unknown)
+    }
+
     fn server(&mut self) -> Result<String, Fault> {
         asked_with_the_state_free();
         Ok(fake(|fake| fake.server.clone()))
@@ -127,6 +153,54 @@ fn connect(_path: &str) -> Result<Box<dyn Raw>, Fault> {
 
 fn cache() -> Arc<MemoryCache> {
     Arc::new(MemoryCache::new(Arc::new(FixedClock::at(0))))
+}
+
+#[test]
+fn metatrader_never_replays_an_uncertain_send_and_requires_acknowledgment() {
+    use crate::store::{SharedStore, Store};
+    use degenview_brokers::{Decimal, Side};
+    use trading::{Failure, Order};
+
+    fake(|fake| fake.running = true);
+    let bridge = bridge(
+        cache(),
+        Settings {
+            trading: true,
+            ..on()
+        },
+    );
+    let store: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
+    let order = Order {
+        symbol: "EURUSD.a".into(),
+        side: Side::Sell,
+        lots: Decimal::new(1, 2),
+    };
+    assert!(bridge.check().online);
+    let first = bridge.preview_market_order(order.clone(), &store).unwrap();
+    let second = bridge.preview_market_order(order.clone(), &store).unwrap();
+    assert!(matches!(
+        bridge.submit_reviewed_market_order(first, &store),
+        Err(Failure::Unknown)
+    ));
+    assert!(bridge.check().online);
+    assert!(matches!(
+        bridge.submit_reviewed_market_order(second, &store),
+        Err(Failure::Expired)
+    ));
+    let Err(Failure::Pending(pending)) = bridge.preview_market_order(order.clone(), &store) else {
+        panic!("the uncertain send must block a new order");
+    };
+    assert_eq!(pending.symbol, "EURUSD.a");
+    assert!(!pending.buy);
+    assert_eq!(fake(|fake| fake.sends), 1);
+    bridge.acknowledge_market_order(&store, &pending).unwrap();
+    let reviewed = bridge.preview_market_order(order, &store).unwrap();
+    bridge.configure(on());
+    assert!(matches!(
+        bridge.submit_reviewed_market_order(reviewed, &store),
+        Err(Failure::Unavailable)
+    ));
+    assert_eq!(fake(|fake| fake.sends), 1);
 }
 
 fn on() -> Settings {

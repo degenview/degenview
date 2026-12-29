@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 pub struct Settings {
     /// Whether the terminal is read at all.
     pub enabled: bool,
+    /// Whether chart tickets may submit to the terminal's signed-in account.
+    pub trading: bool,
     /// The path of the `terminal64.exe` to read; empty for the only one running.
     pub terminal: String,
     /// The broker's server clock; found from the history when absent.
@@ -25,6 +27,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             enabled: false,
+            trading: false,
             terminal: String::new(),
             clock: None,
             real_volume: false,

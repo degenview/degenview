@@ -105,12 +105,19 @@ impl SharedForms {
                         ))),
                     };
             }
-            FormAction::SetMetaTrader(enabled) => {
+            action @ (FormAction::SetMetaTrader(_) | FormAction::SetMetaTraderTrading(_)) => {
                 let bridge = crate::service::metatrader::bridge();
-                let settings = crate::model::metatrader::Settings {
-                    enabled,
-                    ..bridge.settings()
-                };
+                let mut settings = bridge.settings();
+                match action {
+                    FormAction::SetMetaTrader(enabled) => {
+                        settings.enabled = enabled;
+                        settings.trading &= enabled;
+                    }
+                    FormAction::SetMetaTraderTrading(trading) => {
+                        settings.trading = settings.enabled && trading;
+                    }
+                    _ => unreachable!(),
+                }
                 // Applied even when the save fails, like the time zone.
                 let _ = store.set_metatrader(&settings);
                 bridge.configure(settings);

@@ -26911,13 +26911,6 @@ msgid "Candles load as you open and scroll a chart"
 msgstr "打开和滚动图表时加载 K 线"
 
 #: src/ui/settings/metatrader.rs
-msgid ""
-"Charts and prices of your broker's symbols, from the terminal running on this "
-"computer. DegenView only reads: it never signs in, starts the terminal or "
-"places orders."
-msgstr "来自本机正在运行的终端的券商标的图表和价格。DegenView 只读取：绝不登录、不启动终端，也不下单。"
-
-#: src/ui/settings/metatrader.rs
 msgid "Connected, but the terminal is not signed in to its broker"
 msgstr "已连接，但终端未登录到券商"
 
@@ -26949,12 +26942,6 @@ msgstr "MetaTrader 5 未响应：{error}"
 #: src/service/provider_message.rs
 msgid "MetaTrader 5 is downloading this history. It shows in a moment"
 msgstr "MetaTrader 5 正在下载这段历史数据，稍后即会显示"
-
-#: src/ui/setup/words.rs
-msgid ""
-"MetaTrader 5 is running on this computer. DegenView can chart your broker's "
-"symbols from it. It only reads: it never signs in or places orders."
-msgstr "本机正在运行 MetaTrader 5。DegenView 可以用它显示券商标的图表。它只读取：绝不登录，也不下单。"
 
 #: src/ui/settings/metatrader.rs
 msgid "MetaTrader 5 is still starting"
@@ -27631,3 +27618,83 @@ msgstr "无法移除凭据：{error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "无法保存凭据：{error}"
+
+#: src/ui/settings/metatrader.rs:117
+msgid "Charts and prices of your broker's symbols, from the terminal running on this computer."
+msgstr "从此电脑上运行的终端获取经纪商交易品种的图表和价格。"
+
+#: src/ui/setup/words.rs:70
+msgid "Trade from MetaTrader 5 charts"
+msgstr "在 MetaTrader 5 图表上交易"
+
+#: src/ui/settings/metatrader.rs:142
+msgid "Use your signed-in MetaTrader 5 account to place market orders. The terminal must allow external trading. DegenView charges no fee."
+msgstr "使用已登录的 MetaTrader 5 账户提交市价单。终端必须允许外部交易。DegenView 不收取费用。"
+
+#: src/ui/setup/words.rs:128
+msgid "MetaTrader 5 is running on this computer. DegenView can chart your broker's symbols from it."
+msgstr "MetaTrader 5 正在此电脑上运行。DegenView 可以用它绘制经纪商交易品种的图表。"
+
+#: src/workspace/trade/metatrader.rs:108
+msgid "Market order · MetaTrader 5"
+msgstr "市价单 · MetaTrader 5"
+
+#: src/workspace/trade/metatrader.rs:108
+msgid "Review"
+msgstr "核对"
+
+#: src/workspace/trade/metatrader.rs:190
+msgid "Volume in lots"
+msgstr "手数"
+
+#: src/workspace/trade/metatrader.rs:152
+msgid "Demo"
+msgstr "模拟"
+
+#: src/workspace/trade/metatrader.rs:157
+msgid "Place Order"
+msgstr "提交订单"
+
+#: src/workspace/trade/metatrader.rs:160
+msgid "Reference price"
+msgstr "参考价"
+
+#: src/workspace/trade/metatrader.rs:161
+msgid "A Buy or Sell can reduce or reverse an existing position on a netting account."
+msgstr "在净额结算账户中，买入或卖出可能减少现有持仓或使其反向。"
+
+#: src/workspace/trade/metatrader.rs:165
+msgid "Sending…"
+msgstr "正在发送…"
+
+#: src/workspace/trade/metatrader.rs:222
+msgid "Order status is unknown. Check MetaTrader 5 before sending again."
+msgstr "订单状态未知。再次发送前请在 MetaTrader 5 中查看。"
+
+#: src/workspace/trade/metatrader.rs:187
+msgid "I checked MetaTrader 5"
+msgstr "我已查看 MetaTrader 5"
+
+#: src/workspace/trade/metatrader.rs:213
+msgid "MetaTrader 5 is busy. Try again."
+msgstr "MetaTrader 5 正忙。请重试。"
+
+#: src/workspace/trade/metatrader.rs:215
+msgid "Allow external trading in MetaTrader 5 and sign in with trading permission."
+msgstr "请在 MetaTrader 5 中允许外部交易，并登录有交易权限的账户。"
+
+#: src/workspace/trade/metatrader.rs:218
+msgid "Review expired. Open a new order."
+msgstr "核对已过期。请新建订单。"
+
+#: src/workspace/trade/metatrader.rs:219
+msgid "Volume must match the symbol’s lot size rules."
+msgstr "手数必须符合该交易品种的交易量规则。"
+
+#: src/workspace/trade/metatrader.rs:224
+msgid "Could not update the MetaTrader 5 order record. Check MetaTrader 5 before sending again."
+msgstr "无法更新 MetaTrader 5 订单记录。再次发送前请在 MetaTrader 5 中查看。"
+
+#: src/workspace/trade/metatrader.rs:237
+msgid "Order partially filled"
+msgstr "订单已部分成交"

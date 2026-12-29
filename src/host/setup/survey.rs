@@ -76,20 +76,23 @@ impl Survey {
             }
         }
 
-        let (contact, sync_enabled, reads_terminal, dxfeed) = {
+        let (contact, sync_enabled, mt5, dxfeed) = {
             let store = lock(store);
             (
                 store.setting::<String>(fundamentals::CONTACT_KEY),
                 store.sync_enabled(),
-                store.metatrader().enabled,
+                store.metatrader(),
                 store.dxfeed(),
             )
         };
         if dxfeed.enabled && dxfeed.is_ready() {
             done.insert(StepKey::DxFeed);
         }
-        if reads_terminal {
+        if mt5.enabled {
             done.insert(StepKey::MetaTrader);
+            if mt5.trading {
+                done.insert(StepKey::MetaTraderTrading);
+            }
         }
         let contact_in_environment = fundamentals::contact_in_environment();
         if contact_in_environment {
@@ -123,7 +126,7 @@ fn available(icloud_sync: bool, tradingview_installed: bool, metatrader: bool) -
         .filter(|step| match step {
             StepKey::Sync => icloud_sync,
             StepKey::TradingView => tradingview_installed,
-            StepKey::MetaTrader => metatrader,
+            StepKey::MetaTrader | StepKey::MetaTraderTrading => metatrader,
             _ => true,
         })
         .collect()
@@ -151,6 +154,9 @@ pub fn done_now(
     }
     if inputs.metatrader.enabled {
         done.insert(StepKey::MetaTrader);
+        if inputs.metatrader.trading {
+            done.insert(StepKey::MetaTraderTrading);
+        }
     }
     if inputs.dxfeed.enabled && inputs.dxfeed.is_ready() {
         done.insert(StepKey::DxFeed);
@@ -197,6 +203,7 @@ mod tests {
 
         let no_terminal = available(true, true, false);
         assert!(!no_terminal.contains(&StepKey::MetaTrader));
+        assert!(!no_terminal.contains(&StepKey::MetaTraderTrading));
 
         let no_app = available(true, false, true);
         assert!(!no_app.contains(&StepKey::TradingView));

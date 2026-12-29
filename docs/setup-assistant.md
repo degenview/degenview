@@ -65,7 +65,8 @@ over, which is best done once the rest is ready.
 | Tiingo | `tiingo` | Tiingo | Everywhere | Same, for Tiingo |
 | dxFeed | `dxfeed` | dxFeed | Everywhere | The switch is on, and an account has its address and token |
 | CoinMarketCap | `coinmarketcap` | CoinMarketCap | Everywhere | Same, for CoinMarketCap |
-| MetaTrader 5 | `metatrader` | MetaTrader 5 | Only where a terminal is running (Windows) | The switch is on |
+| MetaTrader 5 | `metatrader` | MetaTrader 5 | Only where a terminal is running (Windows) | Reading is on |
+| Trade from MetaTrader 5 charts | `metatrader-trading` | MetaTrader 5 | Only where a terminal is running (Windows) | Reading and trading are on |
 | SEC EDGAR | `sec-edgar` | SEC EDGAR | Everywhere | A contact address is saved, or the environment gives one |
 | iCloud Sync | `icloud-sync` | iCloud Sync | Only builds with iCloud Sync (`platform::has_icloud_sync`) | The switch is on and no consent prompt waits |
 | TradingView | `tradingview` | none | Only when the TradingView app is on this computer (`tradingview::installed`: its data folder exists; nothing in it is read) | Never (an action) |

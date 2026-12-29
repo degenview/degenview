@@ -15,6 +15,7 @@ use eframe::egui;
 use std::sync::{Arc, Mutex};
 
 pub(in crate::workspace) mod broker;
+mod metatrader;
 pub(in crate::workspace) mod paper;
 pub(in crate::workspace) mod sheet;
 
@@ -31,6 +32,7 @@ pub(in crate::workspace) struct TradeSide {
     /// saved: a tab always starts on paper.
     venue: TradingVenue,
     broker_panel: BrokerPanelState,
+    metatrader: metatrader::Ticket,
     paper_panel: PaperPanel,
 }
 

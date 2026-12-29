@@ -700,6 +700,7 @@ impl ChartWorkspace {
             self.configure_paper_cards(&host);
         }
         self.configure_broker_cards();
+        self.configure_metatrader_cards();
         self.sync_extended_quotes();
         self.sync_market_states();
         self.sync_stock_listings(&ctx);
@@ -751,6 +752,7 @@ impl ChartWorkspace {
         actions.extend(self.show_trade_panels(ui, paper));
 
         self.show_broker_dialogs(&ctx);
+        self.show_metatrader_ticket(&ctx);
         self.sync_context_panels();
         if self.context.tree_chart.is_some() {
             egui::Panel::right(egui::Id::unique(("object_tree", self.id)))

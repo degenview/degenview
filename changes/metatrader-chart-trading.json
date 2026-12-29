@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 8,
+    "text": {
+      "en": "On Windows, place Buy and Sell market orders directly from MetaTrader 5 charts.",
+      "de": "Unter Windows kannst du Kauf- und Verkaufsorders direkt aus MetaTrader-5-Charts zum Marktpreis platzieren.",
+      "es": "En Windows, puedes enviar órdenes de compra y venta a mercado desde los gráficos de MetaTrader 5.",
+      "hi": "Windows पर सीधे MetaTrader 5 चार्ट से खरीद और बिक्री के मार्केट ऑर्डर दें।",
+      "pl": "W systemie Windows możesz składać rynkowe zlecenia kupna i sprzedaży prosto z wykresów MetaTrader 5.",
+      "ru": "В Windows рыночные заявки на покупку и продажу можно размещать прямо с графиков MetaTrader 5.",
+      "zh": "在 Windows 上，可直接从 MetaTrader 5 图表提交买入和卖出市价单。",
+      "zh-Hant": "在 Windows 上，可直接從 MetaTrader 5 圖表送出買入和賣出市價單。"
+    }
+  }
+]

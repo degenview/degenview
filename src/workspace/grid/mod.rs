@@ -18,8 +18,8 @@ use crate::ui::chart::settings::ChartSettingsState;
 use crate::ui::workspace::grid::{card, drop, splitter};
 use crate::ui::{self, ChartCardAction, CrosshairInfo, DrawingFrame, PickKind, ReplayChartFrame};
 use degenview_chart_core::grid;
-use degenview_market_core::InstrumentId;
 use degenview_market_core::lock::lock;
+use degenview_market_core::{DataSource, InstrumentId};
 use eframe::egui;
 use std::collections::{HashMap, HashSet};
 
@@ -769,14 +769,18 @@ impl ChartWorkspace {
         if let Some((chart_id, side)) = live_trade
             && let Some(index) = self.chart_index(chart_id)
         {
-            self.open_live_ticket(
-                index,
-                crate::model::chart::context::LiveOrderRequest {
-                    side,
-                    kind: degenview_brokers::model::ticket::TicketKind::Market,
-                    price: None,
-                },
-            );
+            if self.charts[index].source == DataSource::MetaTrader {
+                self.open_metatrader_ticket(index, side);
+            } else {
+                self.open_live_ticket(
+                    index,
+                    crate::model::chart::context::LiveOrderRequest {
+                        side,
+                        kind: degenview_brokers::model::ticket::TicketKind::Market,
+                        price: None,
+                    },
+                );
+            }
         }
         let paper_failures = Self::apply_paper_overlay_actions(paper_host, paper_actions);
         self.trade.report_paper_messages(&paper_failures);

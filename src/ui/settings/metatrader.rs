@@ -115,13 +115,33 @@ pub(in crate::ui) fn enable(ui: &mut egui::Ui, enabled: bool) -> Option<bool> {
         Icon::BarChart,
         tr!("Read MetaTrader 5"),
         Some(tr!(
-            "Charts and prices of your broker's symbols, from the terminal running on this computer. DegenView only reads: it never signs in, starts the terminal or places orders."
+            "Charts and prices of your broker's symbols, from the terminal running on this computer."
         )),
         |ui| {
             card::switch(ui, &mut wanted);
         },
     );
     (wanted != enabled).then_some(wanted)
+}
+
+pub(in crate::ui) fn enable_trading(ui: &mut egui::Ui, enabled: bool) -> Option<bool> {
+    let mut wanted = enabled;
+    card::card(
+        ui,
+        Icon::BarChart,
+        tr!("Trade from MetaTrader 5 charts"),
+        Some(trading_description()),
+        |ui| {
+            card::switch(ui, &mut wanted);
+        },
+    );
+    (wanted != enabled).then_some(wanted)
+}
+
+pub(in crate::ui) fn trading_description() -> &'static str {
+    tr!(
+        "Use your signed-in MetaTrader 5 account to place market orders. The terminal must allow external trading. DegenView charges no fee."
+    )
 }
 
 /// Draws the page. Emits a save when a control changes.
@@ -131,6 +151,14 @@ pub fn body(ui: &mut egui::Ui, input: &MetaTraderInput, actions: &mut Vec<MetaTr
     section(ui, tr!("Terminal"), None, |ui| {
         if let Some(enabled) = enable(ui, settings.enabled) {
             wanted.enabled = enabled;
+        }
+        if !wanted.enabled {
+            wanted.trading = false;
+        } else if cfg!(windows) {
+            ui.add_space(8.0);
+            if let Some(trading) = enable_trading(ui, settings.trading) {
+                wanted.trading = trading;
+            }
         }
         ui.add_space(12.0);
         match state_of(settings, status) {

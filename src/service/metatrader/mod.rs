@@ -7,6 +7,7 @@ mod shelf;
 mod terminal;
 #[cfg(test)]
 mod tests;
+pub mod trading;
 
 pub use crate::model::metatrader::Settings;
 
@@ -94,10 +95,23 @@ pub struct RawBar {
 pub struct RawTick {
     pub time: i64,
     pub price: f64,
+    pub bid: f64,
+    pub ask: f64,
 }
 
 /// What is read from a terminal. Times are the broker's server seconds.
 pub trait Raw: Send {
+    fn check_trade(&mut self, _: &trading::Order) -> Result<trading::Preview, trading::Failure> {
+        Err(trading::Failure::Unavailable)
+    }
+
+    fn send_trade(
+        &mut self,
+        _: &trading::Preview,
+        _: &dyn Fn() -> bool,
+    ) -> Result<trading::Receipt, trading::Failure> {
+        Err(trading::Failure::Unavailable)
+    }
     /// Whether it is signed in and connected to its broker.
     fn online(&mut self) -> Result<bool, Fault>;
     /// The broker's server the account is on: symbol names repeat between brokers, prices do not.
@@ -172,6 +186,7 @@ struct Known {
 #[derive(Default)]
 struct State {
     settings: Settings,
+    trading_generation: u64,
     list: Arc<Vec<TerminalSymbol>>,
     symbols: Vec<RawSymbol>,
     /// Names in Market Watch.
@@ -192,6 +207,7 @@ struct State {
     written: HashMap<String, Instant>,
     /// Each symbol's last tick time, to tell a ticking market from a shut one.
     ticked: HashMap<String, i64>,
+    trade_quotes: HashMap<String, (Instant, f64, f64)>,
     status: Status,
     /// When the terminal was last found connected to its broker.
     online_at: Option<Instant>,
@@ -269,6 +285,9 @@ impl Bridge {
             let mut state = lock(&self.state);
             let reconnect = state.settings.terminal != settings.terminal
                 || state.settings.enabled != settings.enabled;
+            if reconnect || state.settings.trading != settings.trading {
+                state.trading_generation = state.trading_generation.wrapping_add(1);
+            }
             state.settings = settings;
             if let Some(known) = kept
                 && state.symbols.is_empty()
@@ -279,6 +298,7 @@ impl Bridge {
                 list(&mut state, known.symbols);
             }
             if reconnect {
+                state.trade_quotes.clear();
                 state.redial = true;
                 state.failed = None;
                 state.status.connected = false;
@@ -478,6 +498,8 @@ impl Bridge {
         let symbols = raw.symbols()?;
         {
             let mut state = lock(&self.state);
+            state.trading_generation = state.trading_generation.wrapping_add(1);
+            state.trade_quotes.clear();
             // Another broker: its clock and what it trades are its own.
             if state.server != server {
                 state.server = server;
@@ -634,9 +656,15 @@ impl Bridge {
 
     /// Where no history told the clock: a market whose ticks move on is open, and its newest one
     /// reads the clock's offset.
-    fn confirm_by_tick(&self, name: &str, time: i64) {
+    fn confirm_by_tick(&self, name: &str, tick: RawTick) {
         let changed = {
             let mut state = lock(&self.state);
+            if state.settings.trading {
+                state
+                    .trade_quotes
+                    .insert(name.to_owned(), (Instant::now(), tick.bid, tick.ask));
+            }
+            let time = tick.time;
             let before = state.ticked.insert(name.to_owned(), time);
             if state.found.is_some() || before.is_none_or(|before| time <= before) {
                 return;
@@ -778,7 +806,7 @@ impl Terminal for Bridge {
         let Some(tick) = answered.ok_or(Error::UnknownSymbol)? else {
             return Ok(None);
         };
-        self.confirm_by_tick(symbol, tick.time);
+        self.confirm_by_tick(symbol, tick);
         let clock = lock(&self.state).clock();
         Ok(Some(Tick {
             price: tick.price,

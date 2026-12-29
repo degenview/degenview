@@ -57,7 +57,7 @@ impl ChartWorkspace {
 
     /// Whether a click on this chart's prices would be a market price: not on a chart type whose
     /// bars are constructed.
-    fn prices_are_constructed(chart: &Chart) -> bool {
+    pub(in crate::workspace) fn prices_are_constructed(chart: &Chart) -> bool {
         let chart_type = chart.chart.effective_chart_type(chart.source);
         chart_type.is_synthetic() || chart_type == ChartType::HeikinAshi
     }
