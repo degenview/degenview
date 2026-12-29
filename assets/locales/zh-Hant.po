@@ -27798,3 +27798,55 @@ msgstr "無法移除憑證：{error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "無法儲存憑證：{error}"
+
+#: src/ui/settings/broker_words.rs
+msgid "At my.tastytrade.com open Manage > My Profile > API > OAuth Applications and create a client with the scopes read, trade and openid and any redirect address, such as https://localhost. tastytrade asks for two-factor authentication to be on."
+msgstr "在 my.tastytrade.com 開啟 Manage > My Profile > API > OAuth Applications，建立一個用戶端，權限範圍選 read、trade 和 openid，重新導向網址可任意填寫，例如 https://localhost。tastytrade 要求開啟雙重驗證。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the client secret. tastytrade shows it only once."
+msgstr "複製用戶端密鑰。tastytrade 只顯示一次。"
+
+#: src/ui/settings/broker_words.rs
+msgid "On the application, choose Create Grant and copy the refresh token."
+msgstr "在該應用程式上選擇 Create Grant，並複製更新權杖。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste both into the fields below. With more than one account, also enter the number of the one to trade in."
+msgstr "將兩者貼到下方欄位。如果有多個帳戶，也請填寫要交易的帳戶號碼。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Create a sandbox user and account at developer.tastytrade.com (free; separate from your real login)."
+msgstr "在 developer.tastytrade.com 建立沙盒使用者和帳戶（免費；與真實登入分開）。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Create an OAuth application for the sandbox user, then Create Grant for a refresh token."
+msgstr "為沙盒使用者建立 OAuth 應用程式，再用 Create Grant 產生更新權杖。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste the client secret and the refresh token below. Orders placed here are simulated, and the sandbox resets every day."
+msgstr "將用戶端密鑰和更新權杖貼到下方。此處下的訂單皆為模擬，沙盒每天重設。"
+
+#: src/ui/settings/broker_words.rs
+msgid "The read and trade scopes can read the account and place orders; they cannot move money. To only look, grant read alone. DegenView only places orders you review and confirm. US stocks and ETFs, whole shares."
+msgstr "read 和 trade 權限可以讀取帳戶和下單，但無法轉移資金。若只想查看，僅授予 read。DegenView 只送出經你檢查並確認的訂單。僅限美國股票和 ETF，整股交易。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sandbox sign-ins reach only the simulation. No real money is involved. The sandbox serves no prices, so DegenView shows none from it."
+msgstr "沙盒登入只能存取模擬環境，不涉及真實資金。沙盒不提供價格，因此 DegenView 不顯示來自它的價格。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Account number (optional)"
+msgstr "帳戶號碼（選填）"
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the OAuth app is created"
+msgstr "僅在建立 OAuth 應用程式時顯示一次"
+
+#: src/ui/settings/broker_words.rs
+msgid "Made by Create Grant on the OAuth app"
+msgstr "在 OAuth 應用程式上用 Create Grant 產生"
+
+#: src/ui/settings/broker_words.rs
+msgid "Needed only when your login has more than one account"
+msgstr "僅當你的登入下有多個帳戶時需要"

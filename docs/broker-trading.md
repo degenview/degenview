@@ -237,6 +237,12 @@ request descriptions for the checklist.
   documentation and the recorded traffic of other clients. The crate's `docs/kraken.md` lists what
   is verified and what is inferred. The flag goes in the crate once a read-only key has been run
   through it. Its settings words are translated in `ui/settings/broker_words.rs` like the others.
+* **tastytrade** (US stocks and ETFs, the crate's `tastytrade` feature) is experimental and has never
+  run against tastytrade, live or sandbox; the crate's `docs/tastytrade.md` lists what is inferred. It
+  signs in with the user's own OAuth client secret and refresh token, **separately from** the
+  tastytrade sign-in that feeds dxFeed market data ([dxFeed](dxfeed.md)). Its charts are the dxFeed
+  ones; its card wears the dxFeed mark. Only the price of an order can be changed, so dragging an
+  order line works and size edits are refused.
 * **OKX spot** (the crate's `okx` feature) is experimental like Kraken: same chip, same wording. The
   key has three secrets (API key, secret key and a passphrase the user chose), so its card has three
   fields. Only the global `www.okx.com` works; accounts registered in the US or the EEA live on other

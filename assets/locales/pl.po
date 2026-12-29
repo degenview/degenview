@@ -30442,3 +30442,55 @@ msgstr "Nie udało się usunąć danych logowania: {error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "Nie udało się zapisać danych logowania: {error}"
+
+#: src/ui/settings/broker_words.rs
+msgid "At my.tastytrade.com open Manage > My Profile > API > OAuth Applications and create a client with the scopes read, trade and openid and any redirect address, such as https://localhost. tastytrade asks for two-factor authentication to be on."
+msgstr "Na my.tastytrade.com otwórz Manage > My Profile > API > OAuth Applications i utwórz klienta z zakresami read, trade i openid oraz dowolnym adresem przekierowania, np. https://localhost. tastytrade wymaga włączonego uwierzytelniania dwuskładnikowego."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the client secret. tastytrade shows it only once."
+msgstr "Skopiuj sekret klienta. tastytrade pokazuje go tylko raz."
+
+#: src/ui/settings/broker_words.rs
+msgid "On the application, choose Create Grant and copy the refresh token."
+msgstr "W aplikacji wybierz Create Grant i skopiuj token odświeżania."
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste both into the fields below. With more than one account, also enter the number of the one to trade in."
+msgstr "Wklej oba w pola poniżej. Jeśli masz więcej niż jedno konto, podaj też numer tego, na którym chcesz handlować."
+
+#: src/ui/settings/broker_words.rs
+msgid "Create a sandbox user and account at developer.tastytrade.com (free; separate from your real login)."
+msgstr "Utwórz użytkownika i konto sandbox na developer.tastytrade.com (bezpłatnie; osobno od prawdziwego logowania)."
+
+#: src/ui/settings/broker_words.rs
+msgid "Create an OAuth application for the sandbox user, then Create Grant for a refresh token."
+msgstr "Utwórz aplikację OAuth dla użytkownika sandbox, a potem użyj Create Grant, aby uzyskać token odświeżania."
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste the client secret and the refresh token below. Orders placed here are simulated, and the sandbox resets every day."
+msgstr "Wklej poniżej sekret klienta i token odświeżania. Zlecenia składane tutaj są symulowane, a sandbox jest codziennie zerowany."
+
+#: src/ui/settings/broker_words.rs
+msgid "The read and trade scopes can read the account and place orders; they cannot move money. To only look, grant read alone. DegenView only places orders you review and confirm. US stocks and ETFs, whole shares."
+msgstr "Zakresy read i trade pozwalają czytać konto i składać zlecenia; nie pozwalają przesyłać pieniędzy. Aby tylko przeglądać, przyznaj samo read. DegenView składa tylko zlecenia, które sprawdzisz i potwierdzisz. Akcje i ETF-y z USA, pełne akcje."
+
+#: src/ui/settings/broker_words.rs
+msgid "Sandbox sign-ins reach only the simulation. No real money is involved. The sandbox serves no prices, so DegenView shows none from it."
+msgstr "Logowania sandbox sięgają tylko symulacji. Nie ma w tym prawdziwych pieniędzy. Sandbox nie udostępnia cen, więc DegenView żadnych stamtąd nie pokazuje."
+
+#: src/ui/settings/broker_words.rs
+msgid "Account number (optional)"
+msgstr "Numer konta (opcjonalnie)"
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the OAuth app is created"
+msgstr "Pokazywany raz, przy tworzeniu aplikacji OAuth"
+
+#: src/ui/settings/broker_words.rs
+msgid "Made by Create Grant on the OAuth app"
+msgstr "Tworzony przez Create Grant w aplikacji OAuth"
+
+#: src/ui/settings/broker_words.rs
+msgid "Needed only when your login has more than one account"
+msgstr "Potrzebny tylko, gdy logowanie ma więcej niż jedno konto"

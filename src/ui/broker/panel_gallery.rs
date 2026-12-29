@@ -898,7 +898,9 @@ fn the_sandbox_connects_without_a_key_and_is_listed_beside_coinbase() {
             degenview_brokers::bitget::ID,
             degenview_brokers::bitget::DEMO_ID,
             degenview_brokers::alpaca::ID,
-            degenview_brokers::alpaca::PAPER_ID
+            degenview_brokers::alpaca::PAPER_ID,
+            degenview_brokers::tastytrade::ID,
+            degenview_brokers::tastytrade::SANDBOX_ID
         ]
     );
     let sandbox = degenview_brokers::registry::by_id(SANDBOX_ID).expect("the sandbox");
@@ -1026,6 +1028,8 @@ const PAGE_DATA: &[&str] = &[
     "BingX",
     "Bitget",
     "Bitget Demo",
+    "tastytrade",
+    "tastytrade Sandbox",
     "Default portfolio",
     "Its answers are fixed examples",
     "Use it to try the order ticket",

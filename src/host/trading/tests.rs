@@ -102,7 +102,9 @@ fn a_new_profile_has_no_venue_enabled_and_lists_every_one_to_choose_from() {
             TradingVenue::Broker(degenview_brokers::bitget::ID),
             TradingVenue::Broker(degenview_brokers::bitget::DEMO_ID),
             TradingVenue::Broker(degenview_brokers::alpaca::ID),
-            TradingVenue::Broker(degenview_brokers::alpaca::PAPER_ID)
+            TradingVenue::Broker(degenview_brokers::alpaca::PAPER_ID),
+            TradingVenue::Broker(degenview_brokers::tastytrade::ID),
+            TradingVenue::Broker(degenview_brokers::tastytrade::SANDBOX_ID)
         ]
     );
     let kinds: Vec<VenueKind> = hub.infos().iter().map(|info| info.kind).collect();
@@ -120,6 +122,8 @@ fn a_new_profile_has_no_venue_enabled_and_lists_every_one_to_choose_from() {
             VenueKind::Live,
             VenueKind::Live,
             VenueKind::Live,
+            VenueKind::Live,
+            VenueKind::Test,
             VenueKind::Live,
             VenueKind::Test,
             VenueKind::Live,

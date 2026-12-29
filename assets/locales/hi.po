@@ -27962,3 +27962,55 @@ msgstr "क्रेडेंशियल हटाए नहीं जा स�
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "क्रेडेंशियल सहेजे नहीं जा सके: {error}"
+
+#: src/ui/settings/broker_words.rs
+msgid "At my.tastytrade.com open Manage > My Profile > API > OAuth Applications and create a client with the scopes read, trade and openid and any redirect address, such as https://localhost. tastytrade asks for two-factor authentication to be on."
+msgstr "my.tastytrade.com पर Manage > My Profile > API > OAuth Applications खोलें और read, trade तथा openid scopes और किसी भी redirect पते (जैसे https://localhost) के साथ एक client बनाएँ। tastytrade के लिए two-factor authentication चालू होना ज़रूरी है।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the client secret. tastytrade shows it only once."
+msgstr "client secret कॉपी करें। tastytrade इसे केवल एक बार दिखाता है।"
+
+#: src/ui/settings/broker_words.rs
+msgid "On the application, choose Create Grant and copy the refresh token."
+msgstr "application पर Create Grant चुनें और refresh token कॉपी करें।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste both into the fields below. With more than one account, also enter the number of the one to trade in."
+msgstr "दोनों को नीचे के खानों में पेस्ट करें। एक से अधिक खाते हों तो उस खाते का नंबर भी भरें जिसमें ट्रेड करना है।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Create a sandbox user and account at developer.tastytrade.com (free; separate from your real login)."
+msgstr "developer.tastytrade.com पर sandbox user और खाता बनाएँ (मुफ़्त; आपके असली login से अलग)।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Create an OAuth application for the sandbox user, then Create Grant for a refresh token."
+msgstr "sandbox user के लिए OAuth application बनाएँ, फिर refresh token के लिए Create Grant करें।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste the client secret and the refresh token below. Orders placed here are simulated, and the sandbox resets every day."
+msgstr "client secret और refresh token नीचे पेस्ट करें। यहाँ दिए गए ऑर्डर नकली (simulated) होते हैं, और sandbox हर दिन रीसेट होता है।"
+
+#: src/ui/settings/broker_words.rs
+msgid "The read and trade scopes can read the account and place orders; they cannot move money. To only look, grant read alone. DegenView only places orders you review and confirm. US stocks and ETFs, whole shares."
+msgstr "read और trade scopes खाता पढ़ सकते हैं और ऑर्डर दे सकते हैं; पैसा नहीं भेज सकते। केवल देखने के लिए सिर्फ़ read दें। DegenView वही ऑर्डर देता है जिन्हें आप जाँचकर पुष्टि करते हैं। अमेरिकी शेयर और ETF, पूरे शेयर।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sandbox sign-ins reach only the simulation. No real money is involved. The sandbox serves no prices, so DegenView shows none from it."
+msgstr "sandbox के sign-in केवल simulation तक पहुँचते हैं। असली पैसा शामिल नहीं है। sandbox कोई कीमत नहीं देता, इसलिए DegenView वहाँ से कोई कीमत नहीं दिखाता।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Account number (optional)"
+msgstr "खाता नंबर (वैकल्पिक)"
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the OAuth app is created"
+msgstr "OAuth app बनाते समय एक बार दिखता है"
+
+#: src/ui/settings/broker_words.rs
+msgid "Made by Create Grant on the OAuth app"
+msgstr "OAuth app पर Create Grant से बनता है"
+
+#: src/ui/settings/broker_words.rs
+msgid "Needed only when your login has more than one account"
+msgstr "केवल तब ज़रूरी जब आपके login में एक से अधिक खाते हों"

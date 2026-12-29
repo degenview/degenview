@@ -447,12 +447,14 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid ""
-"A day is a UTC date: the Colombian exchange trades from 09:30 to 16:00 in New "
-"York time."
+"A day is a UTC date: India's National Stock Exchange trades from 09:15 to "
+"15:30 in Mumbai."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
-msgid "A day is a UTC date: India's National Stock Exchange trades from 09:15 to 15:30 in Mumbai."
+msgid ""
+"A day is a UTC date: the Colombian exchange trades from 09:30 to 16:00 in New "
+"York time."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -943,6 +945,10 @@ msgstr ""
 
 #: src/ui/paper/account_sheet.rs
 msgid "Account name"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Account number (optional)"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -2575,6 +2581,14 @@ msgid_plural "At most {count} headers"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"At my.tastytrade.com open Manage > My Profile > API > OAuth Applications and "
+"create a client with the scopes read, trade and openid and any redirect "
+"address, such as https://localhost. tastytrade asks for two-factor "
+"authentication to be on."
+msgstr ""
+
 #: src/pine_studio/editor/gutter/changes.rs
 msgid "At the start: {count} line deleted since last save"
 msgid_plural "At the start: {count} lines deleted since last save"
@@ -3133,6 +3147,12 @@ msgstr ""
 #: src/model/app_theme/color.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Borders"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid ""
+"Both are kept in the system's password storage. Leave empty to keep the saved "
+"ones."
 msgstr ""
 
 #: src/model/drawings/style.rs
@@ -4683,6 +4703,11 @@ msgstr ""
 msgid "Client name, e.g. Claude Desktop"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+#: src/ui/settings/dxfeed.rs
+msgid "Client secret"
+msgstr ""
+
 #: src/ui/mcp/activity.rs
 msgid "Client: {name} ({id})"
 msgstr ""
@@ -4910,14 +4935,6 @@ msgstr ""
 
 #: src/model/session_stats/mod.rs
 msgid "Colombian exchange days"
-msgstr ""
-
-#: src/model/session_stats/mod.rs
-msgid "Indian exchange days"
-msgstr ""
-
-#: src/ui/chart/symbol_picker/mod.rs
-msgid "Indian indices"
 msgstr ""
 
 #: src/ui/drawing/properties/style.rs
@@ -5607,6 +5624,10 @@ msgid "Copy the answer"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
+msgid "Copy the client secret. tastytrade shows it only once."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
 msgid "Copy the key Bitpanda shows you, once, and paste it below."
 msgstr ""
 
@@ -6199,6 +6220,12 @@ msgstr ""
 msgid "Create a price alert"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Create a sandbox user and account at developer.tastytrade.com (free; separate "
+"from your real login)."
+msgstr ""
+
 #: src/model/mcp/operation.rs
 msgid "Create a script"
 msgstr ""
@@ -6235,6 +6262,19 @@ msgstr ""
 msgid ""
 "Create an API key. Tick Query Funds, Query open orders & trades and Query "
 "closed orders & trades: DegenView reads balances, orders and fills with them."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Create an OAuth application for the sandbox user, then Create Grant for a "
+"refresh token."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid ""
+"Create an OAuth application with the read scope at tastytrade (Manage ▸ My "
+"Profile ▸ API), then a grant for it. DegenView fetches the daily quote token"
+" itself."
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -10072,10 +10112,6 @@ msgstr ""
 msgid "Hide Others"
 msgstr ""
 
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Hide trading panel"
-msgstr ""
-
 #: src/pine_studio/menu_bar/view.rs
 msgid "Hide Preview Chart"
 msgstr ""
@@ -10154,6 +10190,10 @@ msgstr ""
 
 #: src/ui/trade/panel_header.rs
 msgid "Hide trading on charts"
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Hide trading panel"
 msgstr ""
 
 #: src/native_bridge.rs
@@ -10848,6 +10888,14 @@ msgstr ""
 msgid "Indexed to 100"
 msgstr ""
 
+#: src/model/session_stats/mod.rs
+msgid "Indian exchange days"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Indian indices"
+msgstr ""
+
 #: src/model/pine/script.rs
 #: src/pine_studio/drawer/mod.rs
 #: src/ui/chart/object_tree/mod.rs
@@ -10973,6 +11021,10 @@ msgstr ""
 
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Interval"
+msgstr ""
+
+#: src/ui/chart/session_menu.rs
+msgid "Intraday bars of this session may be 15 minutes late."
 msgstr ""
 
 #: src/model/watchlist/mod.rs
@@ -12464,6 +12516,10 @@ msgstr ""
 msgid "MOEX markets are written like SBER or GAZP"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "Made by Create Grant on the OAuth app"
+msgstr ""
+
 #: src/ui/settings/mcp/security.rs
 msgid "Made when you apply an address"
 msgstr ""
@@ -13292,6 +13348,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Near"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Needed only when your login has more than one account"
 msgstr ""
 
 #: src/ui/settings/ai.rs
@@ -14789,6 +14849,10 @@ msgid ""
 " does not work."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "On the application, choose Create Grant and copy the refresh token."
+msgstr ""
+
 #: src/pine_studio/debug/mod.rs
 msgid "On the hit number"
 msgstr ""
@@ -15127,6 +15191,10 @@ msgstr ""
 
 #: src/trading/broker/backend.rs
 msgid "Open positions"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Open tastytrade"
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -15630,6 +15698,12 @@ msgid ""
 "nothing real is bought or sold."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Paste both into the fields below. With more than one account, also enter the "
+"number of the one to trade in."
+msgstr ""
+
 #: src/ui/drawing/content/sheet.rs
 msgid "Paste from clipboard"
 msgstr ""
@@ -15654,6 +15728,12 @@ msgstr ""
 msgid ""
 "Paste the API key and your private key into the fields below. The private key "
 "never leaves this computer."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Paste the client secret and the refresh token below. Orders placed here are "
+"simulated, and the sandbox resets every day."
 msgstr ""
 
 #: src/ui/drawing/content/sheet.rs
@@ -17296,6 +17376,11 @@ msgstr ""
 msgid "Refresh"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+#: src/ui/settings/dxfeed.rs
+msgid "Refresh token"
+msgstr ""
+
 #: src/ui/settings/data_sources/detail.rs
 msgid "Refused requests"
 msgstr ""
@@ -17486,6 +17571,10 @@ msgstr ""
 
 #: src/model/mcp/mod.rs
 msgid "Remove charts"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Remove credentials"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -18531,6 +18620,12 @@ msgstr ""
 
 #: src/model/editor_theme/roles.rs
 msgid "Same name"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Sandbox sign-ins reach only the simulation. No real money is involved. The "
+"sandbox serves no prices, so DegenView shows none from it."
 msgstr ""
 
 #: src/ui/kit/color_picker/inline.rs
@@ -19643,14 +19738,6 @@ msgstr ""
 msgid "Show Next Tab"
 msgstr ""
 
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Show trading panel"
-msgstr ""
-
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Trading panel"
-msgstr ""
-
 #: src/pine_studio/menu_bar/view.rs
 msgid "Show Preview Chart"
 msgstr ""
@@ -19825,6 +19912,10 @@ msgstr ""
 msgid "Show trading on charts"
 msgstr ""
 
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Show trading panel"
+msgstr ""
+
 #: src/ui/settings/brokers.rs
 msgid "Show working orders on charts"
 msgstr ""
@@ -19864,6 +19955,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Shown once the bars say whether the price reached the target in time."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the OAuth app is created"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -20057,6 +20152,10 @@ msgstr ""
 msgid "Signed in"
 msgstr ""
 
+#: src/ui/settings/dxfeed.rs
+msgid "Signed in to tastytrade."
+msgstr ""
+
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Signed in with Alpaca."
 msgstr ""
@@ -20067,6 +20166,10 @@ msgstr ""
 
 #: src/service/alpaca_sign_in/loopback.rs
 msgid "Signing in with Alpaca was cancelled. You can close this tab."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signing in…"
 msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
@@ -21874,6 +21977,14 @@ msgstr ""
 msgid "The corner the arc is centred on"
 msgstr ""
 
+#: src/host/settings/forms.rs
+msgid "The credentials could not be removed: {error}"
+msgstr ""
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be saved: {error}"
+msgstr ""
+
 #: src/ui/settings/data_sources/mod.rs
 msgid ""
 "The current token stops working at once. Programs that use it need the new "
@@ -22247,10 +22358,6 @@ msgid "The name is also the tab title."
 msgstr ""
 
 #: src/ui/chart/session_menu.rs
-msgid "Intraday bars of this session may be 15 minutes late."
-msgstr ""
-
-#: src/ui/chart/session_menu.rs
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr ""
 
@@ -22485,6 +22592,13 @@ msgstr ""
 msgid "The query's rows cannot be read as data: {error}"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"The read and trade scopes can read the account and place orders; they cannot "
+"move money. To only look, grant read alone. DegenView only places orders you "
+"review and confirm. US stocks and ETFs, whole shares."
+msgstr ""
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "The release notes could not be loaded."
 msgstr ""
@@ -22538,6 +22652,10 @@ msgstr ""
 msgid ""
 "The saved MCP credentials do not match the seal kept in the Keychain, so they "
 "were changed outside DegenView. The server stays off."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "The saved credentials could not be read. Enter them again."
 msgstr ""
 
 #: src/ui/alert/pine_editor.rs
@@ -23852,6 +23970,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Trading hours"
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Trading panel"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -26462,6 +26584,18 @@ msgstr[1] ""
 
 #: src/model/editor_theme/roles.rs
 msgid "ta.sma, plot, input.int and the other functions Pine provides."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade could not be reached. It will be tried again."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not accept the client secret or refresh token."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not give a quote token."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -30216,60 +30350,4 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Create an OAuth application with the read scope at tastytrade (Manage ▸ My Profile ▸ API), then a grant for it. DegenView fetches the daily quote token itself."
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Open tastytrade"
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Client secret"
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Refresh token"
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Both are kept in the system's password storage. Leave empty to keep the saved ones."
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Signing in…"
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Signed in to tastytrade."
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Remove credentials"
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "tastytrade did not accept the client secret or refresh token."
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "tastytrade could not be reached. It will be tried again."
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "tastytrade did not give a quote token."
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "The saved credentials could not be read. Enter them again."
-msgstr ""
-
-#: src/host/settings/forms.rs
-msgid "The credentials could not be removed: {error}"
-msgstr ""
-
-#: src/host/settings/forms.rs
-msgid "The credentials could not be saved: {error}"
 msgstr ""

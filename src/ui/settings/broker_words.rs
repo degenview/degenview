@@ -11,6 +11,7 @@ use crate::i18n::tr;
 use degenview_brokers::{CredentialField, Descriptor, FieldChoice};
 use degenview_brokers::{
     alpaca, binance, bingx, bitget, bitpanda, bitvavo, bybit, coinbase, kraken, okx, robinhood,
+    tastytrade,
 };
 
 /// How to create a credential, one entry per step.
@@ -249,6 +250,29 @@ pub fn setup_steps(descriptor: &Descriptor) -> Vec<String> {
                 "Paste both into the fields below. Orders placed here use simulated money: nothing real is bought or sold."
             ),
         ]
+    } else if descriptor.id == tastytrade::ID {
+        vec![
+            tr!(
+                "At my.tastytrade.com open Manage > My Profile > API > OAuth Applications and create a client with the scopes read, trade and openid and any redirect address, such as https://localhost. tastytrade asks for two-factor authentication to be on."
+            ),
+            tr!("Copy the client secret. tastytrade shows it only once."),
+            tr!("On the application, choose Create Grant and copy the refresh token."),
+            tr!(
+                "Paste both into the fields below. With more than one account, also enter the number of the one to trade in."
+            ),
+        ]
+    } else if descriptor.id == tastytrade::SANDBOX_ID {
+        vec![
+            tr!(
+                "Create a sandbox user and account at developer.tastytrade.com (free; separate from your real login)."
+            ),
+            tr!(
+                "Create an OAuth application for the sandbox user, then Create Grant for a refresh token."
+            ),
+            tr!(
+                "Paste the client secret and the refresh token below. Orders placed here are simulated, and the sandbox resets every day."
+            ),
+        ]
     } else if descriptor.id == coinbase::SANDBOX_ID {
         vec![
             tr!("There is nothing to create: Coinbase's sandbox needs no API key."),
@@ -323,6 +347,14 @@ pub fn permission_note(descriptor: &Descriptor) -> &'static str {
         )
     } else if descriptor.id == alpaca::PAPER_ID {
         tr!("Paper keys read and trade the paper account only. No real money is involved.")
+    } else if descriptor.id == tastytrade::ID {
+        tr!(
+            "The read and trade scopes can read the account and place orders; they cannot move money. To only look, grant read alone. DegenView only places orders you review and confirm. US stocks and ETFs, whole shares."
+        )
+    } else if descriptor.id == tastytrade::SANDBOX_ID {
+        tr!(
+            "Sandbox sign-ins reach only the simulation. No real money is involved. The sandbox serves no prices, so DegenView shows none from it."
+        )
     } else if descriptor.id == coinbase::SANDBOX_ID {
         tr!("No key is used, so there is nothing to grant. Press Connect.")
     } else {
@@ -409,6 +441,14 @@ pub fn field_label(descriptor: &Descriptor, field: &CredentialField) -> &'static
         match field.key {
             alpaca::FIELD_KEY_ID => return tr!("API key ID"),
             alpaca::FIELD_SECRET_KEY => return tr!("Secret key"),
+            _ => {}
+        }
+    }
+    if descriptor.id == tastytrade::ID || descriptor.id == tastytrade::SANDBOX_ID {
+        match field.key {
+            tastytrade::FIELD_CLIENT_SECRET => return tr!("Client secret"),
+            tastytrade::FIELD_REFRESH_TOKEN => return tr!("Refresh token"),
+            tastytrade::FIELD_ACCOUNT => return tr!("Account number (optional)"),
             _ => {}
         }
     }
@@ -508,6 +548,18 @@ pub fn field_hint(descriptor: &Descriptor, field: &CredentialField) -> &'static 
             _ => {}
         }
     }
+    if descriptor.id == tastytrade::ID || descriptor.id == tastytrade::SANDBOX_ID {
+        match field.key {
+            tastytrade::FIELD_CLIENT_SECRET => {
+                return tr!("Shown once, when the OAuth app is created");
+            }
+            tastytrade::FIELD_REFRESH_TOKEN => return tr!("Made by Create Grant on the OAuth app"),
+            tastytrade::FIELD_ACCOUNT => {
+                return tr!("Needed only when your login has more than one account");
+            }
+            _ => {}
+        }
+    }
     field.hint
 }
 
@@ -542,7 +594,7 @@ mod tests {
     use crate::i18n::{Locale, with_locale};
     use degenview_brokers::FieldKind;
 
-    fn known() -> [&'static Descriptor; 16] {
+    fn known() -> [&'static Descriptor; 18] {
         [
             &coinbase::DESCRIPTOR,
             &bitpanda::DESCRIPTOR,
@@ -560,6 +612,8 @@ mod tests {
             &bingx::perp::DEMO_DESCRIPTOR,
             &bitget::DESCRIPTOR,
             &bitget::DEMO_DESCRIPTOR,
+            &tastytrade::DESCRIPTOR,
+            &tastytrade::SANDBOX_DESCRIPTOR,
         ]
     }
 
