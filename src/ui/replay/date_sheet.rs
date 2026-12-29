@@ -44,7 +44,8 @@ impl ReplayDateSheetState {
             Some((lo, hi)) => lo + (hi - lo) / 2,
             None => now_ms(),
         };
-        (self.display_year, self.display_month, ..) = local_fields(self.draft_ms, self.dated);
+        (self.display_year, self.display_month, ..) =
+            shown_fields(self.draft_ms, timeline, self.dated);
     }
 }
 
@@ -78,7 +79,7 @@ pub fn show(
                 presets(ui, &mut state.draft_ms, range);
                 if state.draft_ms != before_preset {
                     (state.display_year, state.display_month, ..) =
-                        local_fields(state.draft_ms, state.dated);
+                        shown_fields(state.draft_ms, timeline, state.dated);
                 }
                 picker(ui, state, timeline, range);
                 snap_preview(ui, state.draft_ms, timeline, state.dated);
@@ -212,7 +213,7 @@ fn calendar_grid(
     let first_day = days_from_civil(state.display_year, state.display_month, 1);
     let offset = (first_day + 3).rem_euclid(7) as usize; // Monday-first; 1970-01-01 was Thursday.
     let month_days = days_in_month(state.display_year, state.display_month) as usize;
-    let selected = local_fields(state.draft_ms, state.dated);
+    let selected = shown_fields(state.draft_ms, timeline, state.dated);
     egui::Grid::new("replay-calendar-grid")
         .spacing([4.0, 3.0])
         .show(ui, |ui| {
@@ -431,6 +432,18 @@ fn local_fields(epoch_ms: i64, dated: Option<Calendar>) -> (i64, i64, i64, i64, 
     split_utc(local_ms(epoch_ms, dated))
 }
 
+/// What the sheet's calendar shows for `draft_ms`. A dated chart shows the date of the bar a
+/// replay would start on: the draft may be any moment (the middle of the chart, a preset), and
+/// only a bar's stamp has a bar's date.
+fn shown_fields(
+    draft_ms: i64,
+    timeline: &[i64],
+    dated: Option<Calendar>,
+) -> (i64, i64, i64, i64, i64, i64) {
+    let bar = dated.and_then(|_| snap_to(timeline, draft_ms));
+    local_fields(bar.unwrap_or(draft_ms), dated)
+}
+
 fn from_local(year: i64, month: i64, day: i64, hour: i64, minute: i64) -> i64 {
     let local_ms = from_utc(year, month, day, hour, minute);
     utc_from_local_ms(local_ms, effective_offset_secs)
@@ -530,6 +543,20 @@ mod tests {
             );
             assert_eq!(choice, (bar, true), "September {date}");
         }
+    }
+
+    #[test]
+    fn the_sheet_opens_on_the_date_of_the_bar_it_starts_on() {
+        // Friday 30 October and Monday 2 November 2026: the middle of the two is a Saturday,
+        // which a replay starts on the Friday.
+        let friday = 1_793_318_400_000;
+        let days = [friday, friday + 3 * 86_400_000];
+        let stock = Some(daily(Grid::UsEquities));
+        let mut state = ReplayDateSheetState::default();
+        state.open(&days, stock);
+        assert_eq!((state.display_year, state.display_month), (2026, 10));
+        let (year, month, day, ..) = shown_fields(state.draft_ms, &days, stock);
+        assert_eq!((year, month, day), (2026, 10, 30));
     }
 
     #[test]
