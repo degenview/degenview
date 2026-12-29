@@ -1510,8 +1510,11 @@ mod tests {
                 assert_eq!(reached(closes + minutes * MINUTE), closes, "{symbol}");
             }
         }
+        // Bogotá's are late too, as measured, and Alpaca charts none of these.
+        let delay = DataSource::Yahoo.data_delay("ECOPETROL.CL");
+        assert_eq!(delay.map(|delay| delay.as_secs()), Some(15 * 60));
         // The other listings abroad declare none, and the suffix says nothing to another provider.
-        for symbol in ["RY.TO", "DEF.V", "2222.SR", "ECOPETROL.CL"] {
+        for symbol in ["RY.TO", "DEF.V", "2222.SR"] {
             assert_eq!(DataSource::Yahoo.data_delay(symbol), None, "{symbol}");
         }
         assert_eq!(DataSource::Alpaca.data_delay("SAP.DE"), None);

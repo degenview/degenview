@@ -1172,8 +1172,9 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
     `exchangeDataDelayedBy` says 15 minutes for shares and ETFs of every suffix but `.AS`, which says
     0 (each named "Delayed Quote"; no ETF of Vienna's was found); its list of exchanges (<https://help.yahoo.com/kb/SLN2310.html>)
     says 15, Milan 20 and Zurich 30. Not measured: the markets were shut. A delay declared too long
-    only makes bars close and the market open later here; one too short stops price alerts. Toronto,
-    Saudi and Colombian listings declare none; the list says real-time, 15 and 20 minutes.
+    only makes bars close and the market open later here; one too short stops price alerts. Toronto
+    and Saudi listings declare none; the list says real-time and 15 minutes. Colombian ones declare
+    15, as measured 2026-12-29 (quotes 918 s old at the least; the list says 20).
   - **Half days**: on 2026-12-24 Paris, Amsterdam, Brussels and Madrid shut at 14:00, and their answers
     hold the closing auction as a row at 14:00 with its volume, then rows with no price to 17:30. No
     flat row with no volume was there, so none has to be left out before 17:30.

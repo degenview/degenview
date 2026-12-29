@@ -167,7 +167,9 @@ const BVC: Listing = Listing {
     shares: true,
     closing_print: ClosingPrint::Absent,
     natives: None,
-    delay: None,
+    // Yahoo's list says 20 minutes; its quotes arrived 918 s old at the least (`ECOPETROL.CL` and
+    // `GEB.CL`, 2026-12-29).
+    delay: minutes(15),
     days: SessionDays::Bogota,
 };
 

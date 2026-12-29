@@ -782,6 +782,29 @@ fn a_european_share_counts_down_the_bar_its_late_prices_are_filling() {
     assert!(count(Timeframe::HOUR_1, summer, summer).is_some());
 }
 
+/// Bogotá's prices are 15 minutes late, so early in an hour the count is still the last one's.
+#[test]
+fn a_colombian_share_counts_down_on_the_time_its_late_prices_are_from() {
+    let grid = DataSource::Yahoo.market_grid("ECOPETROL.CL");
+    // Tuesday 29 December 2026, 14:05 in Bogotá: the newest price is from 13:50.
+    let now = utc(2026, 12, 29, 19, 5, 0);
+    let open_time = grid.bucket_start_ms(Timeframe::HOUR_1, utc(2026, 12, 29, 18, 50, 0));
+    let newest = Kline {
+        open_time,
+        close_time: grid.next_bucket_start_ms(Timeframe::HOUR_1, open_time) - 1,
+        ..candle(Timeframe::HOUR_1, now)
+    };
+    let count = Countdown::resolve(&CountdownInput {
+        source: DataSource::Yahoo,
+        symbol: "ECOPETROL.CL",
+        ..input(Timeframe::HOUR_1, Some(&newest), now)
+    });
+    assert_eq!(
+        count.map(|count| (count.close_ms, count.remaining_ms)),
+        Some((utc(2026, 12, 29, 19, 0, 0), 10 * 60_000))
+    );
+}
+
 /// An Indian share trades 09:15 to 15:30 in Mumbai (03:45 to 10:00 UTC), and shows no candle on a
 /// holiday: its count ends with the session and waits for a candle of the day.
 #[test]
