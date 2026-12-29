@@ -283,6 +283,53 @@ fn prices_are_the_last_trade_and_the_close_before_it() {
 }
 
 #[test]
+fn option_prices_carry_bid_and_ask_in_a_mixed_round() {
+    let (fake, gateway) = rig();
+    let prices = gateway
+        .prices(&["AAPL", "AAPL261218C00200000"])
+        .expect("prices");
+    assert_eq!(prices.len(), 2);
+    let share = prices.iter().find(|price| price.ticker == "AAPL").unwrap();
+    assert!(share.last > 0.0 && share.previous_close.is_some());
+    let price = prices
+        .iter()
+        .find(|price| price.ticker == "AAPL261218C00200000")
+        .unwrap();
+    assert!(price.last > 0.0 && price.previous_close.is_some());
+    let bid = price.bid.expect("bid");
+    let ask = price.ask.expect("ask");
+    assert!(bid > 0.0 && ask > bid, "{price:?}");
+    assert_eq!(fake.requests_of("market-data").len(), 2);
+    assert_eq!(fake.wait_for("cancel-market-data", 2).len(), 2);
+}
+
+#[test]
+fn delayed_option_prices_carry_bid_and_ask() {
+    let (fake, gateway) = rig();
+    fake.options().delayed_only = true;
+    let prices = gateway
+        .prices(&["AAPL261218C00200000"])
+        .expect("delayed option prices");
+    assert_eq!(prices.len(), 1);
+    let price = &prices[0];
+    assert!(price.last > 0.0 && price.previous_close.is_some());
+    let bid = price.bid.expect("bid");
+    let ask = price.ask.expect("ask");
+    assert!(bid > 0.0 && ask > bid, "{price:?}");
+}
+
+#[test]
+fn an_untraded_option_has_no_price() {
+    let (fake, gateway) = rig();
+    fake.options().untraded_options = true;
+    let prices = gateway
+        .prices(&["AAPL261218C00200000"])
+        .expect("not an error");
+    assert!(prices.is_empty());
+    assert_eq!(fake.wait_for("cancel-market-data", 1).len(), 1);
+}
+
+#[test]
 fn delayed_data_serves_prices_to_an_account_without_a_subscription() {
     let (fake, gateway) = rig();
     fake.options().delayed_only = true;

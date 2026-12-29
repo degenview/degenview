@@ -18,6 +18,8 @@ fn parse_ticks(text: &str) -> Vec<StreamTick> {
             quote: SourceQuote {
                 price: tick.price,
                 previous_day_price: None,
+                bid: None,
+                ask: None,
                 volume_24h: None,
                 volume_kind: None,
                 timestamp_ms: Some(tick.at_ms),

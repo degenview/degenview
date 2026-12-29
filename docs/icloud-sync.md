@@ -262,15 +262,17 @@ writes none, and an older build that re-saves a resized layout makes it even aga
 
 Sync symbol (`sync.symbol`, written only while on) is dropped the same way.
 
-A watchlist's extended hours column and its sort are not entries of `display.columns` or
-`display.sort`, which an older build decodes strictly (it would refuse every list). They are
-`display.shows_extended_hours` and `display.extended_hours_ascending`, written only while in use; an
-older build skips them and turns the column off when it re-saves that list. A new watchlist column or
-sort key has to be stored the same way.
+A watchlist's extended hours, Bid and Ask columns and the extended hours sort are not entries of
+`display.columns` or `display.sort`, which an older build decodes strictly (it would refuse every
+list). They are `display.shows_extended_hours`, `display.shows_bid`, `display.shows_ask` and
+`display.extended_hours_ascending`, written only while in use; an older build skips them and turns
+those columns off when it re-saves that list. A new watchlist column or sort key has to be stored
+the same way.
 
-A watchlist's symbol display choice (company name vs. ticker symbol) lives in its own synced setting
-(`watchlist.symbolDisplay`, under Watchlists with `ThreeWay` merge), not in the `watchlist` table's
-JSON, so an older build that re-saves watchlists on launch never strips it.
+A watchlist's symbol display choice (company name vs. ticker symbol) and whether the user has
+changed its columns live in their own synced settings (`watchlist.symbolDisplay` and
+`watchlist.columnsChosen`, under Watchlists with `ThreeWay` merge), not in the `watchlist` table's
+JSON, so an older build that re-saves watchlists on launch never strips them.
 
 A chart's own timeframe (`timeframe` in a chart row, `sync.timeframe` false) is also dropped by an
 older build. The newer build that wrote it restores it, in what the app reads, from its local

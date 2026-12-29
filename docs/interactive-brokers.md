@@ -35,7 +35,10 @@ names `ibapi`.
   and whether it is an ETF (`stockType`). Only USD listings on US primary exchanges are kept
   (`US_EXCHANGES`); OTC and Pink are not.
 - **Prices.** One short market data stream per share (not a snapshot: snapshots can be charged), the
-  last trade and the previous close, read for up to 3 s. The watchlist asks every 15 s.
+  last trade and the previous close, read for up to 3 s. For an option contract the stream also
+  carries its bid and ask. A watchlist holding option contracts shows Bid and Ask columns beside
+  Last unless its columns were chosen already; both can be toggled under Columns. The watchlist
+  asks every 15 s.
 
 ## Options
 

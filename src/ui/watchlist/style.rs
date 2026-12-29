@@ -38,6 +38,8 @@ pub fn logo_size(display: &WatchlistDisplaySettings) -> f32 {
 pub fn column_width(column: WatchlistColumn) -> f32 {
     match column {
         WatchlistColumn::Last => 76.0,
+        WatchlistColumn::Bid => 62.0,
+        WatchlistColumn::Ask => 62.0,
         WatchlistColumn::Change => 70.0,
         WatchlistColumn::ChangePercent => 74.0,
         WatchlistColumn::Volume => 60.0,

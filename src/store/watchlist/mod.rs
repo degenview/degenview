@@ -1,6 +1,7 @@
 //! Persistence and mutation for the tab's watchlists. Lists live in the `watchlist`
-//! document table; per-market flags live in `watchlist.flags` and per-list symbol display choices
-//! live in `watchlist.symbolDisplay`.
+//! document table; per-market flags live in `watchlist.flags`, per-list symbol display choices
+//! live in `watchlist.symbolDisplay`, and per-list column choices made by hand live in
+//! `watchlist.columnsChosen`.
 
 use crate::model::watchlist::layout::Flags;
 use crate::model::watchlist::text::ImportReport;
@@ -11,10 +12,12 @@ use crate::model::watchlist::{
 use crate::store::{Document, SharedStore};
 use degenview_market_core::lock::lock;
 use degenview_market_core::{DataSource, InstrumentId};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 const SYMBOL_DISPLAY_KEY: &str = "watchlist.symbolDisplay";
 type SymbolDisplays = HashMap<String, WatchlistSymbolDisplay>;
+const COLUMNS_CHOSEN_KEY: &str = "watchlist.columnsChosen";
+type ColumnsChosen = HashSet<String>;
 
 impl Document for Watchlist {
     fn document_id(&self) -> String {
@@ -144,6 +147,7 @@ pub struct WatchlistStore {
     lists: Vec<Watchlist>,
     flags: Flags,
     symbol_displays: SymbolDisplays,
+    columns_chosen: ColumnsChosen,
     load_failed: bool,
     last_error: Option<String>,
 }
@@ -154,6 +158,12 @@ fn apply_symbol_displays(lists: &mut [Watchlist], displays: &SymbolDisplays) {
             .get(&list.id.to_string())
             .copied()
             .unwrap_or_default();
+    }
+}
+
+fn apply_columns_chosen(lists: &mut [Watchlist], chosen: &ColumnsChosen) {
+    for list in lists {
+        list.display.columns_chosen = chosen.contains(&list.id.to_string());
     }
 }
 
@@ -182,21 +192,24 @@ fn respell_flags(flags: Flags) -> (Flags, bool) {
 
 impl WatchlistStore {
     pub fn new(store: SharedStore) -> Self {
-        let (mut lists, flags, symbol_displays, load_failed, last_error) = {
+        let (mut lists, flags, symbol_displays, columns_chosen, load_failed, last_error) = {
             let store = lock(&store);
             let loaded = store.documents_strict::<Watchlist>("watchlist");
             let loaded_flags = store.setting_strict::<Flags>("watchlist.flags");
             let loaded_displays = store.setting_strict::<SymbolDisplays>(SYMBOL_DISPLAY_KEY);
+            let loaded_chosen = store.setting_strict::<ColumnsChosen>(COLUMNS_CHOSEN_KEY);
             let error = loaded
                 .as_ref()
                 .err()
                 .map(ToString::to_string)
                 .or_else(|| loaded_flags.as_ref().err().map(ToString::to_string))
-                .or_else(|| loaded_displays.as_ref().err().map(ToString::to_string));
+                .or_else(|| loaded_displays.as_ref().err().map(ToString::to_string))
+                .or_else(|| loaded_chosen.as_ref().err().map(ToString::to_string));
             (
                 loaded.unwrap_or_default(),
                 loaded_flags.unwrap_or_default().unwrap_or_default(),
                 loaded_displays.unwrap_or_default().unwrap_or_default(),
+                loaded_chosen.unwrap_or_default().unwrap_or_default(),
                 error.is_some(),
                 error,
             )
@@ -208,12 +221,14 @@ impl WatchlistStore {
             lists.push(favorites);
         }
         apply_symbol_displays(&mut lists, &symbol_displays);
+        apply_columns_chosen(&mut lists, &columns_chosen);
         let (flags, flags_respelled) = respell_flags(flags);
         let mut this = Self {
             store,
             lists,
             flags,
             symbol_displays,
+            columns_chosen,
             load_failed,
             last_error,
         };
@@ -241,12 +256,13 @@ impl WatchlistStore {
     /// after another process or iCloud Sync wrote them: this store otherwise writes back from its
     /// own copy and would undo that change on the next edit.
     pub fn reload(&mut self) {
-        let (loaded, loaded_flags, loaded_displays) = {
+        let (loaded, loaded_flags, loaded_displays, loaded_chosen) = {
             let store = lock(&self.store);
             (
                 store.documents_strict::<Watchlist>("watchlist"),
                 store.setting_strict::<Flags>("watchlist.flags"),
                 store.setting_strict::<SymbolDisplays>(SYMBOL_DISPLAY_KEY),
+                store.setting_strict::<ColumnsChosen>(COLUMNS_CHOSEN_KEY),
             )
         };
         let error = loaded
@@ -254,7 +270,8 @@ impl WatchlistStore {
             .err()
             .map(ToString::to_string)
             .or_else(|| loaded_flags.as_ref().err().map(ToString::to_string))
-            .or_else(|| loaded_displays.as_ref().err().map(ToString::to_string));
+            .or_else(|| loaded_displays.as_ref().err().map(ToString::to_string))
+            .or_else(|| loaded_chosen.as_ref().err().map(ToString::to_string));
         if error.is_some() {
             // Keep what is in memory and refuse writes, as at startup.
             self.load_failed = true;
@@ -267,8 +284,10 @@ impl WatchlistStore {
         // long as both run. The next change to a flag, or the next start, saves these.
         let (flags, _) = respell_flags(loaded_flags.unwrap_or_default().unwrap_or_default());
         let symbol_displays = loaded_displays.unwrap_or_default().unwrap_or_default();
+        let columns_chosen = loaded_chosen.unwrap_or_default().unwrap_or_default();
         self.flags = flags;
         self.symbol_displays = symbol_displays;
+        self.columns_chosen = columns_chosen;
         self.load_failed = false;
         self.last_error = None;
         let had_favorites = lists.iter().any(|list| list.is_favorites);
@@ -278,6 +297,7 @@ impl WatchlistStore {
             lists.push(favorites);
         }
         apply_symbol_displays(&mut lists, &self.symbol_displays);
+        apply_columns_chosen(&mut lists, &self.columns_chosen);
         self.lists = lists;
         let repaired = self.repair();
         if !had_favorites || repaired {
@@ -334,6 +354,7 @@ impl WatchlistStore {
                             lists.push(favorites);
                         }
                         apply_symbol_displays(&mut lists, &self.symbol_displays);
+                        apply_columns_chosen(&mut lists, &self.columns_chosen);
                         self.lists = lists;
                     }
                     Err(_) => self.load_failed = true,
@@ -370,6 +391,27 @@ impl WatchlistStore {
                     Ok(displays) => {
                         self.symbol_displays = displays.unwrap_or_default();
                         apply_symbol_displays(&mut self.lists, &self.symbol_displays);
+                    }
+                    Err(_) => self.load_failed = true,
+                }
+                false
+            }
+        }
+    }
+
+    fn persist_columns_chosen(&mut self) -> bool {
+        if self.load_failed {
+            return false;
+        }
+        let store = lock(&self.store);
+        match store.set_setting(COLUMNS_CHOSEN_KEY, &self.columns_chosen) {
+            Ok(()) => true,
+            Err(error) => {
+                self.last_error = Some(format!("Could not save watchlist display: {error}"));
+                match store.setting_strict::<ColumnsChosen>(COLUMNS_CHOSEN_KEY) {
+                    Ok(chosen) => {
+                        self.columns_chosen = chosen.unwrap_or_default();
+                        apply_columns_chosen(&mut self.lists, &self.columns_chosen);
                     }
                     Err(_) => self.load_failed = true,
                 }
@@ -490,10 +532,15 @@ impl WatchlistStore {
             .map(|list| list.duplicated(name))
             .ok_or(WatchlistError::NotFound)?;
         let display = copy.display.symbol_display;
+        let columns_chosen = copy.display.columns_chosen;
         let new_id = self.insert(copy)?;
         if display != WatchlistSymbolDisplay::default() {
             self.symbol_displays.insert(new_id.to_string(), display);
             let _ = self.persist_symbol_displays();
+        }
+        if columns_chosen {
+            self.columns_chosen.insert(new_id.to_string());
+            let _ = self.persist_columns_chosen();
         }
         Ok(new_id)
     }
@@ -515,6 +562,9 @@ impl WatchlistStore {
         if self.persist() {
             if self.symbol_displays.remove(&id.to_string()).is_some() {
                 let _ = self.persist_symbol_displays();
+            }
+            if self.columns_chosen.remove(&id.to_string()) {
+                let _ = self.persist_columns_chosen();
             }
             Ok(true)
         } else {
@@ -643,10 +693,17 @@ impl WatchlistStore {
         column: WatchlistColumn,
         visible: bool,
     ) -> Result<bool, WatchlistError> {
-        self.modify(list, false, |list| {
+        let changed = self.modify(list, false, |list| {
             list.display.set_column(column, visible);
             Ok(())
-        })
+        })?;
+        if changed {
+            self.columns_chosen.insert(list.to_string());
+            if !self.persist_columns_chosen() {
+                return Err(WatchlistError::SaveFailed);
+            }
+        }
+        Ok(changed)
     }
 
     pub fn set_shows_description(

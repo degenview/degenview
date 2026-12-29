@@ -487,6 +487,8 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
                     (price, text_color)
                 }
             }
+            WatchlistColumn::Bid => (watchlist::quote::bid_text(quote, format), text_color),
+            WatchlistColumn::Ask => (watchlist::quote::ask_text(quote, format), text_color),
             WatchlistColumn::Change => (
                 watchlist::quote::change_text(quote, source, format),
                 change_color,

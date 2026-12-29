@@ -101,6 +101,8 @@ pub(super) fn context_quote(context: &Value) -> Option<SourceQuote> {
     Some(SourceQuote {
         price,
         previous_day_price: number(context.get("prevDayPx")).filter(|price| *price > 0.0),
+        bid: None,
+        ask: None,
         volume_24h: volume,
         volume_kind: volume.map(|_| VolumeKind::QuoteCurrency),
         timestamp_ms: None,
