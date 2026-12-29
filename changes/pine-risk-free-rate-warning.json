@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Pine strategies no longer warn that the risk-free rate is ignored when it is used for the Sharpe ratio.",
+      "de": "Pine-Strategien warnen nicht mehr, dass der risikofreie Zinssatz ignoriert wird, wenn er für die Sharpe-Ratio verwendet wird.",
+      "es": "Las estrategias Pine ya no advierten que la tasa libre de riesgo se ignora cuando se usa para el ratio de Sharpe.",
+      "hi": "जब जोखिम-मुक्त दर शार्प अनुपात के लिए उपयोग होती है तो Pine रणनीतियाँ अब यह चेतावनी नहीं देतीं कि उसे नज़रअंदाज़ किया जाता है।",
+      "pl": "Strategie Pine nie ostrzegają już, że stopa wolna od ryzyka jest ignorowana, gdy jest używana do współczynnika Sharpe'a.",
+      "ru": "Стратегии Pine больше не предупреждают, что безрисковая ставка игнорируется, когда она используется для коэффициента Шарпа.",
+      "zh": "当无风险利率用于夏普比率时，Pine 策略不再警告该利率会被忽略。",
+      "zh-Hant": "當無風險利率用於夏普比率時，Pine 策略不再警告該利率會被忽略。"
+    }
+  }
+]

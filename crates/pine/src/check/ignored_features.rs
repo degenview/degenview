@@ -25,10 +25,6 @@ fn ignored_arguments() -> HashMap<&'static str, HashMap<&'static str, &'static s
         "A limit order fills as soon as price reaches it, with no extra ticks required.",
     );
     strategy.insert(
-        "risk_free_rate",
-        "The report's risk-adjusted ratios do not use a risk-free rate.",
-    );
-    strategy.insert(
         "calc_on_order_fills",
         "The script runs once per bar, so an order placed after a fill cannot fill again within that bar.",
     );

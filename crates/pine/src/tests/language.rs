@@ -1506,7 +1506,7 @@ fn ratios_with_nothing_to_divide_are_na_or_what_tradingview_gives() {
 
 #[test]
 fn strategy_settings_the_engine_cannot_honour_are_warnings_not_errors() {
-    let source = "//@version=6\nstrategy(\"S\", overlay = true, use_bar_magnifier = true, fill_orders_on_standard_ohlc = true, backtest_fill_limits_assumption = 2, risk_free_rate = 1.5)\nplot(close)";
+    let source = "//@version=6\nstrategy(\"S\", overlay = true, use_bar_magnifier = true, fill_orders_on_standard_ohlc = true, backtest_fill_limits_assumption = 2)\nplot(close)";
     let program = compiler::compile(source, Limits::default(), &NoLibraries);
     assert!(program.is_valid(), "{:?}", program.diagnostics);
     let mut codes: Vec<&str> = program
@@ -1515,8 +1515,8 @@ fn strategy_settings_the_engine_cannot_honour_are_warnings_not_errors() {
         .map(|d| d.code.as_str())
         .collect();
     codes.sort_unstable();
-    // magnifier, fill limits and risk-free rate are warned about; standard-OHLC fills are a no-op here.
-    assert_eq!(codes, ["PINE7001", "PINE7001", "PINE7001"]);
+    // magnifier and fill limits are warned about; standard-OHLC fills are a no-op here.
+    assert_eq!(codes, ["PINE7001", "PINE7001"]);
     let session = run(
         "amount = strategy.convert_to_account(12.5)\nsame = strategy.convert_to_symbol(3)",
         1,
@@ -7099,6 +7099,23 @@ fn with_scale(declaration: &str) -> (compiler::program::CompiledProgram, Session
     );
     session.evaluate(&bars(5)).expect("the script runs");
     (program, session)
+}
+
+#[test]
+fn risk_free_rate_is_not_reported_as_ignored() {
+    let program = compiler::compile(
+        "//@version=6\nstrategy(\"x\", risk_free_rate = 2)\nplot(close)",
+        Limits::default(),
+        &NoLibraries,
+    );
+    assert!(
+        program
+            .diagnostics
+            .iter()
+            .all(|d| !d.message.contains("risk_free_rate")),
+        "{:?}",
+        program.diagnostics
+    );
 }
 
 #[test]
