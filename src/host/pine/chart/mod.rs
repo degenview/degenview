@@ -151,6 +151,9 @@ pub struct PineLogs<'a> {
 pub struct InstanceStatus<'a> {
     pub output: &'a VisualOutput,
     pub error: Option<&'a Diagnostic>,
+    /// Whether this run has answered yet. Until it has, `output` is what the run it replaced left
+    /// up, so the chart does not go blank: of other inputs or another source.
+    pub answered: bool,
 }
 
 /// An output with the bars it was computed over. Its bar 0 is the first of them, and a script that
@@ -221,6 +224,8 @@ struct Run {
     output: Option<Computed>,
     /// The runtime failure that stopped this run early.
     error: Option<Diagnostic>,
+    /// A result of this run has arrived.
+    answered: bool,
     /// The last run that finished without a runtime failure: what stays on screen while a newer
     /// source fails to run.
     last_valid: Option<Computed>,
@@ -243,6 +248,7 @@ impl Run {
         self.output.as_ref().map(|computed| InstanceStatus {
             output: &computed.output,
             error: self.error.as_ref(),
+            answered: self.answered,
         })
     }
 
@@ -591,6 +597,7 @@ impl ChartRuns {
                     continue;
                 }
                 run.busy_since = None;
+                run.answered = true;
                 let computed = Computed {
                     output: Arc::new(result.output),
                     bars: Arc::clone(&run.requested_bars),
@@ -704,6 +711,7 @@ impl ChartRuns {
                 styled_with: None,
                 output: last_valid.clone(),
                 error: None,
+                answered: false,
                 last_valid,
                 busy_since: None,
             },

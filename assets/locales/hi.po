@@ -28356,3 +28356,6 @@ msgstr "ट्रेड {number} की एंट्री चार्ट प�
 
 msgid "Show exit of trade {number} on chart"
 msgstr "ट्रेड {number} का एग्ज़िट चार्ट पर दिखाएँ"
+
+msgid "There are no candles to run the strategy on."
+msgstr "स्ट्रैटेजी चलाने के लिए कोई कैंडल नहीं है।"

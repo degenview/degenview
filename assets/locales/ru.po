@@ -29943,3 +29943,6 @@ msgstr "Показать вход сделки {number} на графике"
 
 msgid "Show exit of trade {number} on chart"
 msgstr "Показать выход сделки {number} на графике"
+
+msgid "There are no candles to run the strategy on."
+msgstr "Нет свечей, на которых можно запустить стратегию."
