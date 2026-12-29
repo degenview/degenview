@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "FOREX.com can be connected as a broker to see your margin, open positions, orders and trades. DegenView only reads the account and places no orders.",
+      "de": "FOREX.com lässt sich als Broker verbinden, um Margin, offene Positionen, Orders und Trades zu sehen. DegenView liest das Konto nur und gibt keine Orders auf.",
+      "es": "Se puede conectar FOREX.com como bróker para ver tu margen, posiciones abiertas, órdenes y operaciones. DegenView solo lee la cuenta y no envía órdenes.",
+      "hi": "अपना मार्जिन, खुली पोज़िशन, ऑर्डर और ट्रेड देखने के लिए FOREX.com को ब्रोकर के रूप में जोड़ा जा सकता है। DegenView खाता केवल पढ़ता है और कोई ऑर्डर नहीं देता।",
+      "pl": "FOREX.com można podłączyć jako brokera, aby widzieć depozyt zabezpieczający, otwarte pozycje, zlecenia i transakcje. DegenView tylko odczytuje rachunek i nie składa zleceń.",
+      "ru": "FOREX.com можно подключить как брокера, чтобы видеть маржу, открытые позиции, заявки и сделки. DegenView только читает счёт и не выставляет заявок.",
+      "zh": "可以将 FOREX.com 作为经纪商连接，查看保证金、未平仓头寸、订单和成交记录。DegenView 只读取账户，不下任何订单。",
+      "zh-Hant": "可以將 FOREX.com 作為經紀商連接，查看保證金、未平倉部位、訂單和成交紀錄。DegenView 只讀取帳戶，不下任何訂單。"
+    }
+  }
+]

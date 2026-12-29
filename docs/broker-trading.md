@@ -9,7 +9,7 @@ Coinbase: `docs/coinbase.md`; for Binance spot: `docs/binance.md`).
 Read this with [Market data](agent-guides/market-data.md) (the data a chart shows is not the
 price an order trades at) and [iCloud Sync](icloud-sync.md) (nothing here syncs).
 
-Venues that hold positions on margin (BingX Futures, read only) are described in
+Venues that hold positions on margin (BingX Futures and FOREX.com, both read only) are described in
 [Futures trading](futures-trading.md).
 
 ## The rules

@@ -1356,6 +1356,8 @@ impl TradingBackend for BrokerBackend {
                         OrderType::TakeProfit => "TP-LMT",
                         OrderType::TakeProfitMarket => "TP",
                         OrderType::Market => "MKT",
+                        // A venue that does not say what kind a resting order is.
+                        OrderType::Other => "ORD",
                         _ => "LMT",
                     },
                     price,

@@ -10,7 +10,8 @@
 use crate::i18n::tr;
 use degenview_brokers::{CredentialField, Descriptor, FieldChoice};
 use degenview_brokers::{
-    alpaca, binance, bingx, bitget, bitpanda, bitvavo, bybit, coinbase, kraken, okx, robinhood,
+    alpaca, binance, bingx, bitget, bitpanda, bitvavo, bybit, coinbase, forexcom, kraken, okx,
+    robinhood,
 };
 
 /// How to create a credential, one entry per step.
@@ -40,6 +41,16 @@ pub fn setup_steps(descriptor: &Descriptor) -> Vec<String> {
                 "Under IP access restrictions, restrict the key to this computer's public IP address. Binance then refuses the key anywhere else."
             ),
             tr!("Copy the API key and the secret key (shown once) into the fields below."),
+        ]
+    } else if descriptor.id == forexcom::ID {
+        vec![
+            tr!("Open a live account at FOREX.com. API access is not offered without one."),
+            tr!(
+                "Ask FOREX.com customer service for API access and an AppKey (PartnershipServices@cityindex.com handles requests). They may ask you to accept API terms."
+            ),
+            tr!(
+                "Enter your FOREX.com username, password and the AppKey in the fields below. Two-factor sign-in cannot be completed here."
+            ),
         ]
     } else if descriptor.id == bingx::ID {
         vec![
@@ -275,6 +286,10 @@ pub fn permission_note(descriptor: &Descriptor) -> &'static str {
         tr!(
             "Reading lets DegenView read balances and orders. Spot & Margin Trading lets it place and cancel spot orders. Withdrawals and transfers are never needed."
         )
+    } else if descriptor.id == forexcom::ID {
+        tr!(
+            "FOREX.com has no read-only sign-in: this password can also trade. DegenView only reads the account and sends no order."
+        )
     } else if descriptor.id == bingx::ID {
         tr!(
             "Read-only lets DegenView read balances and orders. Enabling spot trading lets it place and cancel spot orders. Withdrawal and transfer permissions are never needed."
@@ -336,6 +351,13 @@ pub fn field_label(descriptor: &Descriptor, field: &CredentialField) -> &'static
         match field.key {
             coinbase::FIELD_NAME => return tr!("API key name"),
             coinbase::FIELD_PRIVATE_KEY => return tr!("Private key"),
+            _ => {}
+        }
+    }
+    if descriptor.id == forexcom::ID {
+        match field.key {
+            forexcom::FIELD_USERNAME => return tr!("Username"),
+            forexcom::FIELD_PASSWORD => return tr!("Password"),
             _ => {}
         }
     }
@@ -420,6 +442,14 @@ pub fn field_label(descriptor: &Descriptor, field: &CredentialField) -> &'static
 pub fn field_hint(descriptor: &Descriptor, field: &CredentialField) -> &'static str {
     if descriptor.id == coinbase::ID && field.key == coinbase::FIELD_PRIVATE_KEY {
         return tr!("-----BEGIN EC PRIVATE KEY----- … (or a base64 Ed25519 key)");
+    }
+    if descriptor.id == forexcom::ID {
+        match field.key {
+            forexcom::FIELD_USERNAME => return tr!("The one you sign in to FOREX.com with"),
+            forexcom::FIELD_PASSWORD => return tr!("Your FOREX.com password"),
+            forexcom::FIELD_APP_KEY => return tr!("Given out by FOREX.com on request"),
+            _ => {}
+        }
     }
     if descriptor.id == binance::ID {
         match field.key {
@@ -542,7 +572,7 @@ mod tests {
     use crate::i18n::{Locale, with_locale};
     use degenview_brokers::FieldKind;
 
-    fn known() -> [&'static Descriptor; 16] {
+    fn known() -> [&'static Descriptor; 17] {
         [
             &coinbase::DESCRIPTOR,
             &bitpanda::DESCRIPTOR,
@@ -560,6 +590,7 @@ mod tests {
             &bingx::perp::DEMO_DESCRIPTOR,
             &bitget::DESCRIPTOR,
             &bitget::DEMO_DESCRIPTOR,
+            &forexcom::DESCRIPTOR,
         ]
     }
 

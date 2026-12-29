@@ -30526,3 +30526,31 @@ msgstr "Podpisujesz warunki API firmy StoneX i otrzymujesz AppKey e-mailem. Moż
 #: src/ui/setup/words.rs
 msgid "Your FOREX.com account's markets"
 msgstr "Rynki Twojego rachunku FOREX.com"
+
+#: src/ui/settings/broker_words.rs
+msgid "Open a live account at FOREX.com. API access is not offered without one."
+msgstr "Otwórz rachunek rzeczywisty w FOREX.com. Bez niego dostęp do API nie jest oferowany."
+
+#: src/ui/settings/broker_words.rs
+msgid "Ask FOREX.com customer service for API access and an AppKey (PartnershipServices@cityindex.com handles requests). They may ask you to accept API terms."
+msgstr "Poproś obsługę klienta FOREX.com o dostęp do API i AppKey (wnioski obsługuje PartnershipServices@cityindex.com). Może być wymagana akceptacja warunków API."
+
+#: src/ui/settings/broker_words.rs
+msgid "Enter your FOREX.com username, password and the AppKey in the fields below. Two-factor sign-in cannot be completed here."
+msgstr "Wpisz w poniższe pola nazwę użytkownika FOREX.com, hasło i AppKey. Logowania dwuskładnikowego nie można tu dokończyć."
+
+#: src/ui/settings/broker_words.rs
+msgid "FOREX.com has no read-only sign-in: this password can also trade. DegenView only reads the account and sends no order."
+msgstr "FOREX.com nie ma logowania tylko do odczytu: tym hasłem można też handlować. DegenView tylko odczytuje rachunek i nie wysyła żadnych zleceń."
+
+#: src/ui/settings/broker_words.rs
+msgid "The one you sign in to FOREX.com with"
+msgstr "Ta, której używasz do logowania w FOREX.com"
+
+#: src/ui/settings/broker_words.rs
+msgid "Your FOREX.com password"
+msgstr "Twoje hasło do FOREX.com"
+
+#: src/ui/settings/broker_words.rs
+msgid "Given out by FOREX.com on request"
+msgstr "Wydawany przez FOREX.com na wniosek"
