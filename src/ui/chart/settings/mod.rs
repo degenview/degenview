@@ -24,7 +24,7 @@ use crate::model::pine::command::{NewScript, ScriptCommand};
 use crate::store::SharedStore;
 use crate::ui::icons::Icon;
 use crate::ui::kit::sheet;
-use crate::ui::kit::{self, TabItem};
+use crate::ui::kit;
 use crate::ui::theme;
 use appearance::appearance_page;
 use degenview_calendar::concern;
@@ -112,7 +112,8 @@ impl Tab {
         }
     }
 
-    fn icon(self) -> Icon {
+    fn icon(self) -> crate::ui::icons::Icon {
+        use crate::ui::icons::Icon;
         match self {
             Self::Indicators => Icon::Waveform,
             Self::Scripts => Icon::AngleBrackets,
@@ -209,60 +210,7 @@ pub fn show(
                 ui.add_space(16.0);
             }
             rule(ui);
-            egui::ScrollArea::vertical()
-                .id_salt(("chart-settings-page", state.tab as u8))
-                .max_height(page_height)
-                .min_scrolled_height(page_height)
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    egui::Frame::new()
-                        .inner_margin(Margin::same(sheet::INSET))
-                        .show(ui, |ui| {
-                            ui.set_width(WIDTH - 2.0 * f32::from(sheet::INSET));
-                            match state.tab {
-                                Tab::Indicators => indicators_page(ui, &mut c),
-                                Tab::Events => events::events_page(ui, &mut c),
-                                Tab::StatusLine => status_line::page(ui, c.card),
-                                Tab::Scripts => {
-                                    if let Some(next) = scripts_page(ui, state, &mut c) {
-                                        action = Some(next);
-                                    }
-                                }
-                                Tab::Appearance => {
-                                    if let Some(next) =
-                                        appearance_page(ui, &mut c, &mut state.templates)
-                                    {
-                                        action = Some(next);
-                                    }
-                                }
-                                Tab::Overlays => {
-                                    let input = CompareInput {
-                                        card: &*c.card,
-                                        chart_name: c.title,
-                                        scale_mode: c.scale_mode,
-                                        price_based: c
-                                            .card
-                                            .effective_chart_type(c.source)
-                                            .is_synthetic(),
-                                    };
-                                    if let Some(next) =
-                                        compare::page(ui, &mut state.compare, &input)
-                                    {
-                                        action = Some(next);
-                                    }
-                                }
-                                Tab::Canvas => {
-                                    let (store, templates) = (c.store, &mut state.templates);
-                                    super::settings::canvas::show(
-                                        ui,
-                                        c.card,
-                                        Id::unique(("chart-canvas", c.symbol)),
-                                        |ui, card| templates::menu(ui, templates, store, card),
-                                    );
-                                }
-                            }
-                        });
-                });
+            page(ui, state, &mut c, &mut action, page_height);
             rule(ui);
             sheet::inset(ui, |ui| {
                 if let Some(next) = footer(ui, state) {
@@ -310,9 +258,9 @@ fn header(ui: &mut Ui, c: &ChartSettingsContext) {
 /// The icon tab bar, centred under the header and shrunk to the sheet's width when its tabs
 /// (seven on a stock chart) would not fit at the regular size.
 fn tab_bar(ui: &mut Ui, state: &mut ChartSettingsState, tabs: &[Tab]) {
-    let items: Vec<TabItem<Tab>> = tabs
+    let items: Vec<kit::TabItem<Tab>> = tabs
         .iter()
-        .map(|&tab| TabItem {
+        .map(|&tab| kit::TabItem {
             value: tab,
             title: tab.title(),
             icon: tab.icon(),
@@ -329,6 +277,66 @@ fn tab_bar(ui: &mut Ui, state: &mut ChartSettingsState, tabs: &[Tab]) {
             );
         });
     });
+}
+
+/// The scrolling page of the selected tab, at the sheet's own width.
+fn page(
+    ui: &mut Ui,
+    state: &mut ChartSettingsState,
+    c: &mut ChartSettingsContext,
+    action: &mut Option<ChartSettingsAction>,
+    page_height: f32,
+) {
+    egui::ScrollArea::vertical()
+        .id_salt(("chart-settings-page", state.tab as u8))
+        .max_height(page_height)
+        .min_scrolled_height(page_height)
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            egui::Frame::new()
+                .inner_margin(Margin::same(sheet::INSET))
+                .show(ui, |ui| {
+                    ui.set_width(WIDTH - 2.0 * f32::from(sheet::INSET));
+                    match state.tab {
+                        Tab::Indicators => indicators_page(ui, c),
+                        Tab::Events => events::events_page(ui, c),
+                        Tab::StatusLine => status_line::page(ui, c.card),
+                        Tab::Scripts => {
+                            if let Some(next) = scripts_page(ui, state, c) {
+                                *action = Some(next);
+                            }
+                        }
+                        Tab::Appearance => {
+                            if let Some(next) = appearance_page(ui, c, &mut state.templates) {
+                                *action = Some(next);
+                            }
+                        }
+                        Tab::Overlays => {
+                            let input = CompareInput {
+                                card: &*c.card,
+                                chart_name: c.title,
+                                scale_mode: c.scale_mode,
+                                price_based: c
+                                    .card
+                                    .effective_chart_type(c.source)
+                                    .is_synthetic(),
+                            };
+                            if let Some(next) = compare::page(ui, &mut state.compare, &input) {
+                                *action = Some(next);
+                            }
+                        }
+                        Tab::Canvas => {
+                            let (store, templates) = (c.store, &mut state.templates);
+                            super::settings::canvas::show(
+                                ui,
+                                c.card,
+                                Id::unique(("chart-canvas", c.symbol)),
+                                |ui, card| templates::menu(ui, templates, store, card),
+                            );
+                        }
+                    }
+                });
+        });
 }
 
 /// The footer row: "Remove Chart" on the left, the last template action's notice, "Done" on the
