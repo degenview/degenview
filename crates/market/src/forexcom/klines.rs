@@ -38,6 +38,7 @@ fn interval(bar: Timeframe) -> (&'static str, u32) {
 struct Klines<'a> {
     venue: &'a ForexCom,
     login: &'a ForexComCredentials,
+    now_ms: i64,
 }
 
 impl KlineEndpoint for Klines<'_> {
@@ -54,6 +55,9 @@ impl KlineEndpoint for Klines<'_> {
         let number = self.venue.market_number(self.login, id)?;
         let (interval, span) = interval(base);
         let query = format!("interval={interval}&span={span}&priceType=MID");
+        // An end still to come asks for the newest bars, as a chart's does while its last bar
+        // forms: only `barhistory` answers that one.
+        let before = before.filter(|before| *before <= self.now_ms);
         let path = match before {
             None => format!(
                 "/market/{number}/barhistory?{query}&PriceBars={}",
@@ -88,11 +92,13 @@ impl CandleSource for ForexCom {
 
     fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         let login = self.login()?;
+        let now_ms = self.clock.now_ms();
         let endpoint = Klines {
             venue: self,
             login: &login,
+            now_ms,
         };
-        kline_endpoint::candles(&endpoint, self.clock.now_ms(), request)
+        kline_endpoint::candles(&endpoint, now_ms, request)
     }
 }
 

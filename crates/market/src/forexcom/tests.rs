@@ -70,8 +70,9 @@ fn a_saved_market_is_asked_for_by_the_number_its_name_is_found_under() {
         .into_iter()
         .find(|sent| sent.url.contains("barhistory"))
         .expect("a history request");
+    // The newest bars, so that the forming one comes with them.
     assert!(
-        history.url.contains("interval=MINUTE&span=1"),
+        history.url.contains("/barhistory?interval=MINUTE&span=1"),
         "{}",
         history.url
     );
@@ -82,6 +83,26 @@ fn a_saved_market_is_asked_for_by_the_number_its_name_is_found_under() {
             ("Session".to_owned(), "t1".to_owned())
         ]
     );
+}
+
+#[test]
+fn bars_before_a_time_gone_by_are_asked_for_up_to_it() {
+    let rig = Rig::new();
+    rig.credentials.save_forexcom(login());
+    signed_in(&rig, "t1");
+    rig.http.on("/market/search", MARKETS);
+    // An empty small page is asked for again at the full size before it ends the history.
+    for _ in 0..2 {
+        rig.http
+            .on("/market/401/barhistorybefore", r#"{"PriceBars":[]}"#);
+    }
+    let symbol = VenueSymbol::new(DataSource::ForexCom, "EUR_USD");
+    let end = 1_700_000_000_000;
+    let request = CandleRequest::between(&symbol, Timeframe::MINUTE_1, 0, end, 10);
+    venue(&rig).fetch_candles(&request).expect("candles");
+    let asked = rig.http.urls().pop().expect("a history request");
+    assert!(asked.contains("barhistorybefore?"), "{asked}");
+    assert!(asked.contains("toTimestampUTC=1700000000&"), "{asked}");
 }
 
 #[test]
