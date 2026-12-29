@@ -1,7 +1,6 @@
 #![allow(clippy::field_reassign_with_default)]
 use super::*;
 use crate::model::ChartAppearance;
-use serde_json::json;
 
 fn close(a: f64, b: f64) -> bool {
     (a - b).abs() <= 1e-9 * a.abs().max(b.abs()).max(1.0)
@@ -109,9 +108,6 @@ fn the_last_price_is_written_only_when_a_part_of_it_is_hidden() {
         let row = serde_json::to_value(canvas).expect("serialize");
         ["last_price_label", "last_price_line"].map(|key| row.get(key).cloned())
     };
-    let off =
-        Some(serde_json::json!({"visible": false, "color": null, "dash": "dotted", "width": 1}));
-    let mut canvas = ChartCanvas::default();
     let off_label = Some(serde_json::Value::Bool(false));
     let off_line =
         Some(serde_json::json!({"visible": false, "color": null, "dash": "dotted", "width": 1}));
