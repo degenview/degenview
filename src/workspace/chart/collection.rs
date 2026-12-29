@@ -643,6 +643,7 @@ fn settings_action(source: DataSource) -> Option<WorkspaceAction> {
     match source {
         DataSource::Alpaca => Some(WorkspaceAction::OpenAlpacaSettings),
         DataSource::Oanda => Some(WorkspaceAction::OpenOandaSettings),
+        DataSource::ForexCom => Some(WorkspaceAction::OpenForexComSettings),
         DataSource::Tiingo => Some(WorkspaceAction::OpenTiingoSettings),
         DataSource::Bitpanda => Some(WorkspaceAction::OpenBitpandaSettings),
         DataSource::TwelveData => Some(WorkspaceAction::OpenTwelveDataSettings),

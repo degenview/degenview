@@ -23,6 +23,7 @@ pub enum Service {
     TwelveData,
     DxFeed,
     Oanda,
+    ForexCom,
     Tiingo,
     Bitpanda,
     CoinMarketCap,
@@ -31,12 +32,13 @@ pub enum Service {
 
 impl Service {
     /// In the order the page lists them.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Alpaca,
         Self::Ibkr,
         Self::TwelveData,
         Self::DxFeed,
         Self::Oanda,
+        Self::ForexCom,
         Self::Tiingo,
         Self::Bitpanda,
         Self::CoinMarketCap,
@@ -47,6 +49,7 @@ impl Service {
         match self {
             Self::Alpaca => "Alpaca",
             Self::Oanda => "Oanda",
+            Self::ForexCom => "FOREX.com",
             Self::Tiingo => "Tiingo",
             Self::TwelveData => "Twelve Data",
             Self::DxFeed => "dxFeed",
@@ -62,6 +65,7 @@ impl Service {
         match self {
             Self::Alpaca => Icon::AlpacaMark,
             Self::Oanda => Icon::OandaMark,
+            Self::ForexCom => Icon::ForexComMark,
             Self::Tiingo => Icon::TiingoMark,
             Self::TwelveData => Icon::TwelveDataMark,
             Self::DxFeed => Icon::DxFeedMark,
@@ -77,6 +81,7 @@ impl Service {
         Some(match self {
             Self::Alpaca => DataSource::Alpaca,
             Self::Oanda => DataSource::Oanda,
+            Self::ForexCom => DataSource::ForexCom,
             Self::Tiingo => DataSource::Tiingo,
             Self::TwelveData => DataSource::TwelveData,
             Self::Bitpanda => DataSource::Bitpanda,
@@ -92,6 +97,7 @@ impl Service {
         match self {
             Self::Alpaca => tr!("US stocks and ETFs"),
             Self::Oanda => tr!("Forex, metals and index CFDs"),
+            Self::ForexCom => tr!("Currency pairs and CFDs of your account"),
             Self::Tiingo => tr!("Forex history kept on this computer"),
             Self::TwelveData => tr!("Stocks, forex, metals and coins"),
             Self::DxFeed => tr!("US stocks, indices, forex and futures"),
@@ -113,7 +119,7 @@ impl Service {
             | Self::CoinMarketCap
             | Self::SecEdgar => Some(tr_c!("price", "Free")),
             Self::DxFeed => Some(tr!("Free demo")),
-            Self::Ibkr | Self::Bitpanda => None,
+            Self::ForexCom | Self::Ibkr | Self::Bitpanda => None,
         };
         let recommended = (self == Self::Alpaca).then(|| tr!("Recommended"));
         recommended.into_iter().chain(free).collect()
@@ -123,6 +129,9 @@ impl Service {
     fn about(self) -> &'static str {
         match self {
             Self::Alpaca => tr!("Connect Alpaca to chart US stocks and ETFs in DegenView."),
+            Self::ForexCom => tr!(
+                "Connect your FOREX.com account to search and chart its currency pairs and CFDs."
+            ),
             Self::Oanda => {
                 tr!("Connect Oanda to chart forex, metals and index CFDs in DegenView.")
             }
@@ -153,6 +162,7 @@ impl Service {
         match self {
             Self::Alpaca => Some(KeyPage::Alpaca),
             Self::Oanda => Some(KeyPage::Oanda),
+            Self::ForexCom => Some(KeyPage::ForexCom),
             Self::Tiingo => Some(KeyPage::Tiingo),
             Self::TwelveData => Some(KeyPage::TwelveData),
             Self::Bitpanda => Some(KeyPage::Bitpanda),

@@ -17,6 +17,7 @@ use super::custom::Custom;
 use super::deriv::Deriv;
 use super::dexscreener::DexScreener;
 use super::dxfeed::DxFeed;
+use super::forexcom::ForexCom;
 use super::formula::Formula;
 use super::gateio::Gate;
 use super::hyperliquid::Hyperliquid;
@@ -71,6 +72,7 @@ pub struct Venues {
     pub metatrader: MetaTrader,
     pub moex: Moex,
     pub oanda: Oanda,
+    pub forexcom: ForexCom,
     pub tiingo: Tiingo,
     pub twelvedata: TwelveData,
     pub vci: Vci,
@@ -113,6 +115,7 @@ impl Venues {
             metatrader: MetaTrader::new(context),
             moex: Moex::new(context),
             oanda: Oanda::new(context),
+            forexcom: ForexCom::new(context),
             tiingo: Tiingo::new(context),
             twelvedata: TwelveData::new(context),
             vci: Vci::new(context),
@@ -168,6 +171,7 @@ impl Venues {
             DataSource::Mexc => &self.mexc,
             DataSource::Moex => &self.moex,
             DataSource::Oanda => &self.oanda,
+            DataSource::ForexCom => &self.forexcom,
             DataSource::Tiingo => &self.tiingo,
             DataSource::TwelveData => &self.twelvedata,
             DataSource::Vci => &self.vci,

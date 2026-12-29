@@ -339,7 +339,8 @@ mod credentials {
     use super::super::credentials::KeychainCredentials;
     use crate::service::keychain::api_keys::{
         AlpacaCredentials, AlpacaCredentialsStore, AlpacaSignIn, AlpacaSignInStore, ApiKeyStore,
-        BITPANDA_KEY, CMC_KEY, MemoryBackend, OandaCredentialsStore, TIINGO_KEY, TWELVEDATA_KEY,
+        BITPANDA_KEY, CMC_KEY, ForexComCredentialsStore, MemoryBackend, OandaCredentialsStore,
+        TIINGO_KEY, TWELVEDATA_KEY,
     };
     use degenview_market::ports::credentials::{AlpacaAuth, Credentials};
     use degenview_market_core::market::oanda::{OandaCredentials, OandaEnvironment};
@@ -348,6 +349,7 @@ mod credentials {
         alpaca: AlpacaCredentialsStore,
         alpaca_sign_in: AlpacaSignInStore,
         oanda: OandaCredentialsStore,
+        forexcom: ForexComCredentialsStore,
         cmc: ApiKeyStore,
         tiingo: ApiKeyStore,
         bitpanda: ApiKeyStore,
@@ -360,6 +362,7 @@ mod credentials {
             alpaca: AlpacaCredentialsStore::with_backend(Box::new(MemoryBackend::default())),
             alpaca_sign_in: AlpacaSignInStore::with_backend(Box::new(MemoryBackend::default())),
             oanda: OandaCredentialsStore::with_backend(Box::new(MemoryBackend::default())),
+            forexcom: ForexComCredentialsStore::with_backend(Box::new(MemoryBackend::default())),
             cmc: ApiKeyStore::with_backend(CMC_KEY, Box::new(MemoryBackend::default())),
             tiingo: ApiKeyStore::with_backend(TIINGO_KEY, Box::new(MemoryBackend::default())),
             bitpanda: ApiKeyStore::with_backend(BITPANDA_KEY, Box::new(MemoryBackend::default())),
@@ -375,6 +378,7 @@ mod credentials {
             &stores.alpaca,
             &stores.alpaca_sign_in,
             &stores.oanda,
+            &stores.forexcom,
             super::super::credentials::KeyStores {
                 cmc: &stores.cmc,
                 tiingo: &stores.tiingo,

@@ -44,7 +44,7 @@ const RELATED_LIMIT: usize = 6;
 
 /// The markets the picker lists, in the order the providers are asked (and so the order exchanges
 /// that list the same market appear in).
-pub const PROVIDERS: [DataSource; 30] = [
+pub const PROVIDERS: [DataSource; 31] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -75,6 +75,7 @@ pub const PROVIDERS: [DataSource; 30] = [
     // Tiingo's free plan serves every country; Oanda only the ones it opens accounts in.
     DataSource::Tiingo,
     DataSource::Oanda,
+    DataSource::ForexCom,
     // One key for the US markets, pairs and coins, which only exists once it is saved.
     DataSource::TwelveData,
     // The public demo or the person's own account, listed while turned on.
@@ -456,7 +457,9 @@ pub fn market_kind(source: DataSource) -> &'static str {
         | DataSource::DxFeed => {
             tr!("Stock")
         }
-        DataSource::Oanda | DataSource::Tiingo | DataSource::Biquote => tr!("Forex"),
+        DataSource::Oanda | DataSource::ForexCom | DataSource::Tiingo | DataSource::Biquote => {
+            tr!("Forex")
+        }
         DataSource::MetaTrader => tr!("Broker"),
         DataSource::Polymarket | DataSource::Kalshi => tr!("Prediction"),
         DataSource::CoinMarketCap | DataSource::CryptoCap => tr!("Index"),
@@ -561,6 +564,7 @@ pub fn venue_group(source: DataSource) -> &'static str {
         | DataSource::Vci
         | DataSource::Moex
         | DataSource::Oanda
+        | DataSource::ForexCom
         | DataSource::Tiingo
         | DataSource::TwelveData
         | DataSource::DxFeed
@@ -1149,6 +1153,7 @@ mod tests {
                 DataSource::Yahoo,
                 DataSource::Tiingo,
                 DataSource::Oanda,
+                DataSource::ForexCom,
                 DataSource::TwelveData,
                 DataSource::Biquote,
             ]
@@ -1169,6 +1174,7 @@ mod tests {
                 DataSource::Vci,
                 DataSource::Tiingo,
                 DataSource::Oanda,
+                DataSource::ForexCom,
                 DataSource::Biquote,
                 DataSource::Deriv,
             ]
@@ -1271,6 +1277,7 @@ mod tests {
             DataSource::Vci,
             DataSource::Moex,
             DataSource::Oanda,
+            DataSource::ForexCom,
             DataSource::Tiingo,
             DataSource::TwelveData,
             DataSource::Biquote,

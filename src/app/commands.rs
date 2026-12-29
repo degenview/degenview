@@ -150,6 +150,9 @@ impl DegenViewApp {
                 AppAction::OpenOandaSettings => {
                     self.open_settings_page(ctx, SettingsHost::open_oanda);
                 }
+                AppAction::OpenForexComSettings => {
+                    self.open_settings_page(ctx, SettingsHost::open_forexcom);
+                }
                 AppAction::OpenBitpandaSettings => {
                     self.open_settings_page(ctx, SettingsHost::open_bitpanda);
                 }

@@ -24,6 +24,7 @@ pub fn service(step: StepKey) -> Option<Service> {
     match step {
         StepKey::Alpaca => Some(Service::Alpaca),
         StepKey::Oanda => Some(Service::Oanda),
+        StepKey::ForexCom => Some(Service::ForexCom),
         StepKey::Tiingo => Some(Service::Tiingo),
         StepKey::DxFeed => Some(Service::DxFeed),
         StepKey::CoinMarketCap => Some(Service::CoinMarketCap),
@@ -37,6 +38,7 @@ pub fn key_page(step: StepKey) -> Option<KeyPage> {
     match step {
         StepKey::Alpaca => Some(KeyPage::Alpaca),
         StepKey::Oanda => Some(KeyPage::Oanda),
+        StepKey::ForexCom => Some(KeyPage::ForexCom),
         StepKey::Tiingo => Some(KeyPage::Tiingo),
         StepKey::CoinMarketCap => Some(KeyPage::CoinMarketCap),
         _ => None,
@@ -49,6 +51,7 @@ pub fn mark(step: StepKey) -> Option<Icon> {
     match step {
         StepKey::Alpaca
         | StepKey::Oanda
+        | StepKey::ForexCom
         | StepKey::Tiingo
         | StepKey::DxFeed
         | StepKey::CoinMarketCap
@@ -79,6 +82,7 @@ pub fn subtitle(step: StepKey) -> &'static str {
     match step {
         StepKey::Alpaca => tr!("US stocks and ETFs"),
         StepKey::Oanda => tr!("Forex, metals and index CFDs"),
+        StepKey::ForexCom => tr!("Your FOREX.com account's markets"),
         StepKey::Tiingo => tr!("Forex history kept on this computer"),
         StepKey::DxFeed => tr!("US stocks and indices"),
         StepKey::CoinMarketCap => tr!("Market sentiment charts"),
@@ -94,6 +98,7 @@ pub fn chips(step: StepKey) -> Vec<&'static str> {
     match step {
         StepKey::Alpaca => vec![tr!("Free account")],
         StepKey::Oanda => vec![tr!("Free practice account")],
+        StepKey::ForexCom => vec![tr!("Needs an account and an AppKey"), tr!("Optional")],
         StepKey::Tiingo => vec![tr!("Free plan")],
         StepKey::DxFeed => vec![tr!("Free demo"), tr!("Optional")],
         StepKey::CoinMarketCap => vec![tr!("Free Basic plan"), tr!("Optional")],
@@ -109,6 +114,9 @@ pub fn why(step: StepKey) -> &'static str {
     match step {
         StepKey::Alpaca => tr!(
             "US stock data comes from Alpaca. A free account is enough: connect it here. Without one, stock charts use Yahoo Finance."
+        ),
+        StepKey::ForexCom => tr!(
+            "Chart currency pairs and CFDs with the prices of your FOREX.com account. It needs your sign-in and an AppKey that FOREX.com issues on request."
         ),
         StepKey::Oanda => {
             tr!("Oanda's markets need an account ID and an access token. A practice account works.")
@@ -145,6 +153,10 @@ pub fn benefits(step: StepKey) -> Vec<&'static str> {
                 "Live quotes and candles for US stocks and ETFs from an official feed, with years of intraday history"
             ),
             tr!("Company search by name, dividends and splits"),
+        ],
+        StepKey::ForexCom => vec![
+            tr!("Currency pairs, metals and index CFDs from your own account"),
+            tr!("Works with demo and live accounts"),
         ],
         StepKey::Oanda => vec![
             tr!("Forex pairs, metals and index CFDs from Oanda"),

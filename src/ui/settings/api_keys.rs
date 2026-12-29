@@ -8,7 +8,7 @@ use crate::i18n::tr;
 use crate::model::labels;
 use crate::service::keychain::api_keys::{
     AlpacaCredentials, AlpacaCredentialsStore, AlpacaSignInStore, ApiKeyStore, CredentialPair,
-    CredentialsStore, OandaCredentialsStore,
+    CredentialsStore, ForexComCredentialsStore, OandaCredentialsStore,
 };
 use crate::service::provider_message;
 use crate::service::work_queue;
@@ -22,12 +22,14 @@ use crate::ui::settings::window::{card, section, status_message};
 use crate::ui::{kit, theme};
 use degenview_market::error::ProviderError;
 use degenview_market_core::DataSource;
+use degenview_market_core::market::forexcom::ForexComCredentials;
 use degenview_market_core::market::oanda::{OandaCredentials, OandaEnvironment};
 use eframe::egui;
 use eframe::egui::collapsing_header::CollapsingState;
 
 pub type AlpacaForm = CredentialForm<AlpacaCredentials>;
 pub type OandaForm = CredentialForm<OandaCredentials>;
+pub type ForexComForm = CredentialForm<ForexComCredentials>;
 
 #[derive(Default)]
 pub struct CredentialForm<C> {
@@ -71,6 +73,7 @@ pub struct ApiKeysState {
     pub alpaca: AlpacaForm,
     pub alpaca_sign_in: SignInForm,
     pub oanda: OandaForm,
+    pub forexcom: ForexComForm,
     pub cmc: KeyForm,
     pub tiingo: KeyForm,
     pub bitpanda: KeyForm,
@@ -83,6 +86,7 @@ impl Default for ApiKeysState {
             alpaca: AlpacaForm::default(),
             alpaca_sign_in: SignInForm::default(),
             oanda: OandaForm::default(),
+            forexcom: ForexComForm::default(),
             cmc: KeyForm::new(KeyOwner::CoinMarketCap),
             tiingo: KeyForm::new(KeyOwner::Tiingo),
             bitpanda: KeyForm::new(KeyOwner::Bitpanda),
@@ -129,6 +133,22 @@ impl CredentialFormCopy for OandaCredentials {
 
     fn removed_message() -> &'static str {
         tr!("Credentials removed. Oanda charts need them to load.")
+    }
+
+    fn remove_error(error: String) -> String {
+        tr!("Could not remove the credentials: {error}", error = error)
+    }
+}
+
+impl CredentialFormCopy for ForexComCredentials {
+    const SOURCE: DataSource = DataSource::ForexCom;
+
+    fn saved_label() -> &'static str {
+        tr!("Credentials saved")
+    }
+
+    fn removed_message() -> &'static str {
+        tr!("Credentials removed. FOREX.com charts need them to load.")
     }
 
     fn remove_error(error: String) -> String {
@@ -379,6 +399,7 @@ fn connection_status(outcome: Option<Result<(), ProviderError>>) -> StatusMessag
 pub(in crate::ui) enum KeyPage {
     Alpaca,
     Oanda,
+    ForexCom,
     CoinMarketCap,
     Tiingo,
     Bitpanda,
@@ -396,6 +417,9 @@ pub(in crate::ui) fn credentials(ui: &mut egui::Ui, keys: &mut ApiKeysState, pag
             AlpacaSignInStore::shared(),
         ),
         KeyPage::Oanda => oanda_credentials(ui, &mut keys.oanda, OandaCredentialsStore::shared()),
+        KeyPage::ForexCom => {
+            forexcom_credentials(ui, &mut keys.forexcom, ForexComCredentialsStore::shared())
+        }
         KeyPage::CoinMarketCap => key_credentials(
             ui,
             &mut keys.cmc,
@@ -475,6 +499,24 @@ fn how_to_steps(ui: &mut egui::Ui, page: KeyPage) {
                 Some(Opens {
                     label: tr!("Open the Oanda API documentation"),
                     url: "https://developer.oanda.com/",
+                }),
+            );
+        }),
+        KeyPage::ForexCom => section(ui, tr!("Getting your credentials"), None, |ui| {
+            kit::steps(
+                ui,
+                &[
+                    Step::new(tr!("Open a FOREX.com account. A demo account needs a live one beside it.")),
+                    Step::new(tr!("Ask FOREX.com customer service for API access.")).detail(tr!(
+                        "You sign StoneX's API terms and get an AppKey by email. It can take a few working days."
+                    )),
+                    Step::new(tr!("Enter your username, password and AppKey here.")).detail(tr!(
+                        "Sign-ins that ask for a second code are not supported."
+                    )),
+                ],
+                Some(Opens {
+                    label: tr!("Open FOREX.com\u{2019}s API page"),
+                    url: FOREXCOM_API_URL,
                 }),
             );
         }),
@@ -579,6 +621,9 @@ pub(in crate::ui) fn saved_badge(keys: &ApiKeysState, page: KeyPage) -> (&'stati
             keys.alpaca.saved_badge(AlpacaCredentialsStore::shared())
         }),
         KeyPage::Oanda => keys.oanda.saved_badge(OandaCredentialsStore::shared()),
+        KeyPage::ForexCom => keys
+            .forexcom
+            .saved_badge(ForexComCredentialsStore::shared()),
         KeyPage::CoinMarketCap => keys.cmc.saved_badge(ApiKeyStore::cmc()),
         KeyPage::Tiingo => keys.tiingo.saved_badge(ApiKeyStore::tiingo()),
         KeyPage::Bitpanda => keys.bitpanda.saved_badge(ApiKeyStore::bitpanda()),
@@ -810,6 +855,82 @@ fn oanda_credentials(ui: &mut egui::Ui, form: &mut OandaForm, store: &OandaCrede
         }
     });
     // Both fields are needed, so nothing is saved until both are there.
+    form.save_if_due(ui.ctx(), store);
+}
+
+const FOREXCOM_API_URL: &str =
+    "https://www.forex.com/en-us/trading-platforms/more-services/api-trading/";
+
+/// The credentials card of the FOREX.com page.
+fn forexcom_credentials(
+    ui: &mut egui::Ui,
+    form: &mut ForexComForm,
+    store: &ForexComCredentialsStore,
+) {
+    form.load(store);
+    form.poll_test();
+    if form.is_testing() {
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(150));
+    }
+    section(ui, tr!("API credentials"), None, |ui| {
+        card(ui, |ui| {
+            ui.vertical(|ui| {
+                let username = field(
+                    ui,
+                    "forexcom-username",
+                    tr!("Username"),
+                    None,
+                    "",
+                    &mut form.credentials.username,
+                    false,
+                );
+                form.autosave.watch(&username, false);
+                ui.add_space(12.0);
+                let password = field(
+                    ui,
+                    "forexcom-password",
+                    tr!("Password"),
+                    Some(crate::platform::credential_stored_hint()),
+                    "",
+                    &mut form.credentials.password,
+                    true,
+                );
+                form.autosave.watch(&password, true);
+                ui.add_space(12.0);
+                let app_key = field(
+                    ui,
+                    "forexcom-app-key",
+                    "AppKey",
+                    None,
+                    "",
+                    &mut form.credentials.app_key,
+                    true,
+                );
+                form.autosave.watch(&app_key, true);
+            });
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 10.0;
+                if form.is_testing() {
+                    ui.add(LoadingIndicator::new().size(14.0));
+                } else if kit::sheet_button(ui, tr!("Test Connection"), false, form.can_save())
+                    .clicked()
+                {
+                    form.start_test(Some(ui.ctx()), |login| {
+                        crate::service::forexcom_test_connection(&login)
+                    });
+                }
+                if form.is_saved && destructive_button(ui, tr!("Remove Credentials")).clicked() {
+                    form.remove(store);
+                }
+            });
+        });
+        for status in form.statuses() {
+            ui.add_space(8.0);
+            status_message(ui, &status.text(), status.is_error);
+        }
+    });
+    // All three fields are needed, so nothing is saved until they are there.
     form.save_if_due(ui.ctx(), store);
 }
 
@@ -1132,6 +1253,7 @@ mod tests {
             for (key, section, page) in [
                 ("alpaca", SettingsSection::MarketData, KeyPage::Alpaca),
                 ("oanda", SettingsSection::MarketData, KeyPage::Oanda),
+                ("forexcom", SettingsSection::MarketData, KeyPage::ForexCom),
                 ("tiingo", SettingsSection::MarketData, KeyPage::Tiingo),
                 ("bitpanda", SettingsSection::MarketData, KeyPage::Bitpanda),
                 (
@@ -1170,6 +1292,13 @@ mod tests {
                                     alpaca_options(ui, &mut keys, &alpaca, &alpaca_sign_in)
                                 }
                                 KeyPage::Oanda => oanda_credentials(ui, &mut keys.oanda, &oanda),
+                                KeyPage::ForexCom => forexcom_credentials(
+                                    ui,
+                                    &mut keys.forexcom,
+                                    &ForexComCredentialsStore::with_backend(Box::new(
+                                        MemoryBackend::default(),
+                                    )),
+                                ),
                                 KeyPage::CoinMarketCap => key_credentials(
                                     ui,
                                     &mut keys.cmc,

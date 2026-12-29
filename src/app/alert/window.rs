@@ -579,6 +579,7 @@ fn open_script_settings(ctx: &egui::Context, env: &AlertsWindowEnv, source: Opti
         None => host.open_webhooks(),
         Some(DataSource::Alpaca) => host.open_alpaca(),
         Some(DataSource::Oanda) => host.open_oanda(),
+        Some(DataSource::ForexCom) => host.open_forexcom(),
         Some(DataSource::Tiingo) => host.open_tiingo(),
         Some(DataSource::Bitpanda) => host.open_bitpanda(),
         Some(DataSource::TwelveData) => host.open_twelvedata(),

@@ -16,8 +16,8 @@ use crate::mcp::market::{
 };
 use crate::mcp::state::ClientIdentity;
 use crate::mcp::tools::{
-    Caller, DegenViewMcp, McpSource, alpaca_configured, failure, invalid, oanda_configured,
-    parse_id, unexpected, unless_abandoned,
+    Caller, DegenViewMcp, McpSource, alpaca_configured, failure, forexcom_configured, invalid,
+    oanda_configured, parse_id, unexpected, unless_abandoned,
 };
 use crate::model::mcp::Permission;
 use crate::model::watchlist::WatchlistInstrument;
@@ -58,7 +58,7 @@ const QUOTE_POLL: Duration = Duration::from_millis(100);
 const DEFAULT_ENTRY_PAGE: usize = 100;
 
 /// Providers searched when the caller names none: every one a market can be charted from.
-const ALL_SOURCES: [McpSource; 27] = [
+const ALL_SOURCES: [McpSource; 28] = [
     McpSource::Binance,
     McpSource::Coinbase,
     McpSource::Okx,
@@ -79,6 +79,7 @@ const ALL_SOURCES: [McpSource; 27] = [
     McpSource::Alpaca,
     McpSource::Yahoo,
     McpSource::Oanda,
+    McpSource::Forexcom,
     McpSource::Tiingo,
     McpSource::TwelveData,
     McpSource::Biquote,
@@ -95,7 +96,7 @@ pub struct MarketRef {
     pub source: McpSource,
     /// The provider's own symbol, as `degenview_search_symbols` returns it: `BTCUSDT` (binance;
     /// `BTCUSDT.P` is its USDⓈ-M perpetual, which has no 1s candles),
-    /// `BTC-USD` (coinbase), `BTC-USDT` (okx), `BTC/USD` (kraken), `BTCUSDT` (bybit; `BTCUSDT.P` is its linear perpetual, `BTCUSD.P` its inverse one), `BTCUSDT` (bitget; `BTCUSDT.P` is its USDT perpetual), `BTCUSDT` (bingx; `BTCUSDT.P` is its USDT perpetual), `BTC_USDT` (gateio), `BTCUSDT` (mexc), `BTC-EUR` (bitvavo), `BTCUSD` (bitstamp), `BTC-USD` (robinhood), `BTC-EUR` (bitpanda), `AAPL`, `EUR/USD` or `BTC/USD` (twelvedata), `bitcoin` (coingecko), `chain/address` (dexscreener), `AAPL`
+    /// `BTC-USD` (coinbase), `BTC-USDT` (okx), `BTC/USD` (kraken), `BTCUSDT` (bybit; `BTCUSDT.P` is its linear perpetual, `BTCUSD.P` its inverse one), `BTCUSDT` (bitget; `BTCUSDT.P` is its USDT perpetual), `BTCUSDT` (bingx; `BTCUSDT.P` is its USDT perpetual), `BTC_USDT` (gateio), `BTCUSDT` (mexc), `BTC-EUR` (bitvavo), `BTCUSD` (bitstamp), `BTC-USD` (robinhood), `BTC-EUR` (bitpanda), `EUR_USD` or `GERMANY_40` (forexcom), `AAPL`, `EUR/USD` or `BTC/USD` (twelvedata), `bitcoin` (coingecko), `chain/address` (dexscreener), `AAPL`
     /// (alpaca), `FPT` or `VNINDEX` (vci), `TOTAL` or `BTC.D` (cryptocap).
     #[schemars(length(min = 1, max = degenview_market_core::market::formula::MAX_BYTES))]
     pub symbol: String,
@@ -473,6 +474,7 @@ fn search_all(
     query: &str,
     alpaca_ready: bool,
     oanda_ready: bool,
+    forexcom_ready: bool,
 ) -> Vec<(
     McpSource,
     Result<Vec<degenview_market::venue::search::SearchResult>, String>,
@@ -495,6 +497,13 @@ fn search_all(
                         return (
                             source,
                             Err("Oanda needs API credentials: add them in DegenView Settings > Market Data > Oanda"
+                                .to_owned()),
+                        );
+                    }
+                    if data == DataSource::ForexCom && !forexcom_ready {
+                        return (
+                            source,
+                            Err("FOREX.com needs a sign-in: add it in DegenView Settings > Market Data > FOREX.com"
                                 .to_owned()),
                         );
                     }
@@ -573,12 +582,20 @@ impl DegenViewMcp {
         };
         let alpaca_ready = !sources.contains(&McpSource::Alpaca) || alpaca_configured().await;
         let oanda_ready = !sources.contains(&McpSource::Oanda) || oanda_configured().await;
+        let forexcom_ready = !sources.contains(&McpSource::Forexcom) || forexcom_configured().await;
         let search = self.shared.market_search();
         let worker = {
             let (query, sources) = (query.clone(), sources.clone());
             tokio::task::spawn_blocking(move || {
                 let _permit = permit;
-                search_all(&search, &sources, &query, alpaca_ready, oanda_ready)
+                search_all(
+                    &search,
+                    &sources,
+                    &query,
+                    alpaca_ready,
+                    oanda_ready,
+                    forexcom_ready,
+                )
             })
         };
         let outcomes = match tokio::time::timeout(SEARCH_DEADLINE, worker).await {

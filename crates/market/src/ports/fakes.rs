@@ -22,6 +22,7 @@ use crate::venue::socket::Session;
 use degenview_data_core::{MemoryStore, ObservationStore, StoreError, SymbolDefinition};
 use degenview_market_core::VenueSymbol;
 use degenview_market_core::lock::lock;
+use degenview_market_core::market::forexcom::ForexComCredentials;
 use degenview_market_core::market::oanda::OandaCredentials;
 use degenview_market_core::market::quote::SourceQuote;
 use degenview_market_core::{DataSource, Kline, Timeframe};
@@ -217,6 +218,7 @@ impl Clock for FixedClock {
 pub struct FakeCredentials {
     alpaca: Mutex<Option<AlpacaAuth>>,
     oanda: Mutex<Option<OandaCredentials>>,
+    forexcom: Mutex<Option<ForexComCredentials>>,
     cmc: Mutex<Option<String>>,
     tiingo: Mutex<Option<String>>,
     twelvedata: Mutex<Option<String>>,
@@ -253,6 +255,10 @@ impl FakeCredentials {
 
     pub fn save_oanda(&self, login: OandaCredentials) {
         *lock(&self.oanda) = Some(login);
+    }
+
+    pub fn save_forexcom(&self, login: ForexComCredentials) {
+        *lock(&self.forexcom) = Some(login);
     }
 
     pub fn save_bitpanda(&self, key: &str) {
@@ -304,6 +310,10 @@ impl Credentials for FakeCredentials {
     fn oanda(&self) -> Option<OandaCredentials> {
         self.oanda_lookups.fetch_add(1, Ordering::SeqCst);
         lock(&self.oanda).clone()
+    }
+
+    fn forexcom(&self) -> Option<ForexComCredentials> {
+        lock(&self.forexcom).clone()
     }
 
     fn cmc(&self) -> Option<String> {

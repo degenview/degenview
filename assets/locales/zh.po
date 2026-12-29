@@ -27631,3 +27631,87 @@ msgstr "无法移除凭据：{error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "无法保存凭据：{error}"
+
+#: src/service/provider_message.rs
+msgid "Add your FOREX.com sign-in in Settings to see FOREX.com quotes"
+msgstr "在设置中添加你的 FOREX.com 登录信息，以查看 FOREX.com 报价"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Add your FOREX.com sign-in to search its currency pairs and CFDs."
+msgstr "添加你的 FOREX.com 登录信息，以搜索其货币对和差价合约。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Ask FOREX.com customer service for API access."
+msgstr "向 FOREX.com 客服申请 API 访问权限。"
+
+#: src/ui/setup/words.rs
+msgid "Chart currency pairs and CFDs with the prices of your FOREX.com account. It needs your sign-in and an AppKey that FOREX.com issues on request."
+msgstr "用你的 FOREX.com 账户价格查看货币对和差价合约图表。需要你的登录信息以及 FOREX.com 按申请发放的 AppKey。"
+
+#: src/ui/settings/market_data.rs
+msgid "Connect your FOREX.com account to search and chart its currency pairs and CFDs."
+msgstr "连接你的 FOREX.com 账户，即可搜索其货币对和差价合约并查看图表。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Credentials removed. FOREX.com charts need them to load."
+msgstr "凭据已删除。FOREX.com 图表需要凭据才能加载。"
+
+#: src/ui/settings/market_data.rs
+msgid "Currency pairs and CFDs of your account"
+msgstr "你账户中的货币对和差价合约"
+
+#: src/ui/setup/words.rs
+msgid "Currency pairs, metals and index CFDs from your own account"
+msgstr "你自己账户中的货币对、贵金属和指数差价合约"
+
+#: src/ui/settings/api_keys.rs
+msgid "Enter your username, password and AppKey here."
+msgstr "在此输入你的用户名、密码和 AppKey。"
+
+#: src/model/watchlist/text.rs
+msgid "FOREX.com markets are written like EUR_USD or GERMANY_40"
+msgstr "FOREX.com 市场的写法如 EUR_USD 或 GERMANY_40"
+
+#: src/service/provider_message.rs
+msgid "FOREX.com refused your sign-in. Check it in Settings"
+msgstr "FOREX.com 拒绝了你的登录。请在设置中检查"
+
+#: src/ui/setup/words.rs
+msgid "Needs an account and an AppKey"
+msgstr "需要账户和 AppKey"
+
+#: src/ui/settings/api_keys.rs
+msgid "Open FOREX.com’s API page"
+msgstr "打开 FOREX.com 的 API 页面"
+
+#: src/ui/settings/api_keys.rs
+msgid "Open a FOREX.com account. A demo account needs a live one beside it."
+msgstr "开立 FOREX.com 账户。模拟账户需要同时拥有真实账户。"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Set up FOREX.com to search its markets"
+msgstr "设置 FOREX.com 以搜索其市场"
+
+#: src/service/provider_message.rs
+msgid "Set up your FOREX.com account in Settings before using FOREX.com charts."
+msgstr "使用 FOREX.com 图表前，请先在设置中配置你的 FOREX.com 账户。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Sign-ins that ask for a second code are not supported."
+msgstr "不支持要求输入二次验证码的登录。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Username"
+msgstr "用户名"
+
+#: src/ui/setup/words.rs
+msgid "Works with demo and live accounts"
+msgstr "支持模拟账户和真实账户"
+
+#: src/ui/settings/api_keys.rs
+msgid "You sign StoneX's API terms and get an AppKey by email. It can take a few working days."
+msgstr "你签署 StoneX 的 API 条款后，会通过电子邮件收到 AppKey。可能需要几个工作日。"
+
+#: src/ui/setup/words.rs
+msgid "Your FOREX.com account's markets"
+msgstr "你的 FOREX.com 账户中的市场"

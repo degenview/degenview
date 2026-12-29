@@ -196,6 +196,7 @@ impl PineStudio {
         let action = match source {
             DataSource::Alpaca => Some(PineStudioAction::OpenAlpacaSettings),
             DataSource::Oanda => Some(PineStudioAction::OpenOandaSettings),
+            DataSource::ForexCom => Some(PineStudioAction::OpenForexComSettings),
             DataSource::Tiingo => Some(PineStudioAction::OpenTiingoSettings),
             DataSource::Bitpanda => Some(PineStudioAction::OpenBitpandaSettings),
             DataSource::TwelveData => Some(PineStudioAction::OpenTwelveDataSettings),

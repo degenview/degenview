@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "Currency pairs and CFDs of your FOREX.com account can be charted. It needs an AppKey that FOREX.com issues on request.",
+      "de": "Währungspaare und CFDs deines FOREX.com-Kontos lassen sich als Chart anzeigen. Dafür ist ein AppKey nötig, den FOREX.com auf Anfrage ausstellt.",
+      "es": "Se pueden graficar los pares de divisas y CFD de tu cuenta de FOREX.com. Necesita una AppKey que FOREX.com emite bajo petición.",
+      "hi": "आपके FOREX.com खाते के मुद्रा जोड़ों और CFD के चार्ट देखे जा सकते हैं। इसके लिए एक AppKey चाहिए, जिसे FOREX.com अनुरोध पर जारी करता है।",
+      "pl": "Można wyświetlać wykresy par walutowych i kontraktów CFD z Twojego rachunku FOREX.com. Wymaga to AppKey, który FOREX.com wydaje na wniosek.",
+      "ru": "Можно строить графики валютных пар и CFD вашего счёта FOREX.com. Нужен AppKey, который FOREX.com выдаёт по запросу.",
+      "zh": "可以查看你的 FOREX.com 账户中货币对和差价合约的图表。需要 FOREX.com 按申请发放的 AppKey。",
+      "zh-Hant": "可以查看你的 FOREX.com 帳戶中貨幣對和差價合約的圖表。需要 FOREX.com 依申請核發的 AppKey。"
+    }
+  }
+]

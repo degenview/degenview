@@ -726,6 +726,21 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   its end (Binance, MEXC, BingX's perpetuals) then answers short or empty, which reads as the start
   of history: clamp the end with `paging::no_later_than_forming`. GeckoTerminal's gap filling stops
   at now for the same reason.
+- **FOREX.com** (`crates/market/src/forexcom`, StoneX's CIAPI) is **built from the published
+  reference and open-source clients and has never run against an account**. A user brings their own
+  AppKey (issued by StoneX on request), username and password; demo and live share one host.
+  - Sign-in is `POST /v2/session`; the token and username go as headers. A refused login is not
+    sent again for ten minutes (`wire::REFUSED_HOLD_MS`), so a mistyped password cannot lock the
+    account by being retried on every refresh. A second factor is not supported.
+  - The search answers by the start of a name, so there is no market list. A market is filed under
+    its name (`EUR_USD`, `GERMANY_40`; `market::forexcom::market_id`) and its number looked up by
+    searching again.
+  - `barhistory` / `barhistorybefore`: mid prices, no volume, at most 4,000 a request.
+  - **To check with a real account:** where daily bars roll over (taken to be 17:00 New York,
+    `Grid::Forex`), how intraday hours are cut, history depth, the casing of answers, and the
+    candles against TradingView's `FOREXCOM:` charts.
+  - **Not built:** the Lightstreamer price stream (`push.cityindex.com`, adapter `STREAMINGALL`);
+    prices are polled. Index CFDs have no known quote currency and are shown in dollars.
 - **Oanda has two environments** (`degenview_market_core::market::oanda::OandaEnvironment`), live
   (`api-fxtrade.oanda.com`) and practice (`api-fxpractice.oanda.com`), and a token works only on its
   own: the other answers 401. The choice is saved with the account id and token (items without it are

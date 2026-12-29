@@ -112,6 +112,7 @@ pub enum Output {
     OpenAlpacaSettings,
     /// Open Settings on the Oanda page; the picker stays open.
     OpenOandaSettings,
+    OpenForexComSettings,
     /// Open Settings on the Tiingo page; the picker stays open.
     OpenTiingoSettings,
     /// Open Settings on the Bitpanda page; the picker stays open.
@@ -553,6 +554,7 @@ impl SymbolPicker {
             output = Some(match page {
                 SettingsPage::Alpaca => Output::OpenAlpacaSettings,
                 SettingsPage::Oanda => Output::OpenOandaSettings,
+                SettingsPage::ForexCom => Output::OpenForexComSettings,
                 SettingsPage::Tiingo => Output::OpenTiingoSettings,
                 SettingsPage::Bitpanda => Output::OpenBitpandaSettings,
                 SettingsPage::TwelveData => Output::OpenTwelveDataSettings,

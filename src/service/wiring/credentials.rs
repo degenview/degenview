@@ -1,7 +1,9 @@
 use crate::service::keychain::api_keys::{
-    self, AlpacaCredentialsStore, AlpacaSignInStore, ApiKeyStore, OandaCredentialsStore,
+    self, AlpacaCredentialsStore, AlpacaSignInStore, ApiKeyStore, ForexComCredentialsStore,
+    OandaCredentialsStore,
 };
 use degenview_market::ports::credentials::{AlpacaAuth, Credentials};
+use degenview_market_core::market::forexcom::ForexComCredentials;
 use degenview_market_core::market::oanda::OandaCredentials;
 
 /// The login saved in Settings (the Keychain, or memory when it is turned off; Alpaca's sign-in
@@ -11,6 +13,7 @@ pub struct KeychainCredentials<'a> {
     alpaca: &'a AlpacaCredentialsStore,
     alpaca_sign_in: &'a AlpacaSignInStore,
     oanda: &'a OandaCredentialsStore,
+    forexcom: &'a ForexComCredentialsStore,
     keys: KeyStores<'a>,
     env: fn(&str) -> Option<String>,
 }
@@ -31,6 +34,7 @@ impl KeychainCredentials<'static> {
             AlpacaCredentialsStore::shared(),
             AlpacaSignInStore::shared(),
             OandaCredentialsStore::shared(),
+            ForexComCredentialsStore::shared(),
             KeyStores {
                 cmc: ApiKeyStore::cmc(),
                 tiingo: ApiKeyStore::tiingo(),
@@ -47,6 +51,7 @@ impl<'a> KeychainCredentials<'a> {
         alpaca: &'a AlpacaCredentialsStore,
         alpaca_sign_in: &'a AlpacaSignInStore,
         oanda: &'a OandaCredentialsStore,
+        forexcom: &'a ForexComCredentialsStore,
         keys: KeyStores<'a>,
         env: fn(&str) -> Option<String>,
     ) -> Self {
@@ -54,6 +59,7 @@ impl<'a> KeychainCredentials<'a> {
             alpaca,
             alpaca_sign_in,
             oanda,
+            forexcom,
             keys,
             env,
         }
@@ -90,6 +96,10 @@ impl Credentials for KeychainCredentials<'_> {
 
     fn oanda(&self) -> Option<OandaCredentials> {
         api_keys::oanda_credentials_with(self.oanda, &self.env)
+    }
+
+    fn forexcom(&self) -> Option<ForexComCredentials> {
+        api_keys::forexcom_credentials_with(self.forexcom)
     }
 
     fn cmc(&self) -> Option<String> {

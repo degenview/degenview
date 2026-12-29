@@ -195,6 +195,11 @@ impl SettingsHost {
         self.open_service(Service::Oanda);
     }
 
+    /// Opens Settings on the FOREX.com card (the symbol picker's "Set up FOREX.com" notice).
+    pub fn open_forexcom(&mut self) {
+        self.open_service(Service::ForexCom);
+    }
+
     /// Opens Settings on the Bitpanda card (the symbol picker's "Set up Bitpanda" notice).
     pub fn open_bitpanda(&mut self) {
         self.open_service(Service::Bitpanda);

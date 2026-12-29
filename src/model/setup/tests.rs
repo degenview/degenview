@@ -20,6 +20,7 @@ fn keys_are_stable() {
     let golden = [
         "alpaca",
         "oanda",
+        "forexcom",
         "tiingo",
         "dxfeed",
         "coinmarketcap",
@@ -191,7 +192,7 @@ fn opened_lists_every_available_step_in_order() {
 #[test]
 fn advance_skips_done_steps() {
     let mut plan = opened(&all());
-    let done = set(&[Alpaca, Tiingo, DxFeed, CoinMarketCap, MetaTrader]);
+    let done = set(&[Alpaca, ForexCom, Tiingo, DxFeed, CoinMarketCap, MetaTrader]);
     assert!(plan.advance(&done));
     assert_eq!(plan.page(), Page::Step(Oanda));
     assert!(plan.advance(&done));
@@ -236,9 +237,11 @@ fn a_step_done_while_walking_is_skipped_later() {
 #[test]
 fn back_never_skips() {
     let mut plan = opened(&all());
-    let done = set(&[Alpaca, Oanda]);
+    let done = set(&[Alpaca, Oanda, ForexCom]);
     plan.advance(&done);
     assert_eq!(plan.page(), Page::Step(Tiingo));
+    assert!(plan.back());
+    assert_eq!(plan.page(), Page::Step(ForexCom));
     assert!(plan.back());
     assert_eq!(plan.page(), Page::Step(Oanda));
     assert!(plan.back());
@@ -264,9 +267,9 @@ fn position_counts_steps_only() {
     let mut plan = opened(&all());
     assert_eq!(plan.position(), None);
     plan.show(Tiingo);
-    assert_eq!(plan.position(), Some((3, 9)));
-    assert_eq!(plan.index_of(Tiingo), Some(2));
-    assert_eq!(plan.index_of(Sync), Some(7));
+    assert_eq!(plan.position(), Some((4, 10)));
+    assert_eq!(plan.index_of(Tiingo), Some(3));
+    assert_eq!(plan.index_of(Sync), Some(8));
     while plan.advance(&StepSet::new()) {}
     assert_eq!(plan.page(), Page::Finish);
     assert_eq!(plan.position(), None);
