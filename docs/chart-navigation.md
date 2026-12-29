@@ -16,6 +16,7 @@ anything but the frame's `View`.
 | `horizontal.right_offset` | Bars scrolled back from the newest, as an `f64`. Negative is empty space past the newest bar. `0` is *follow latest*. |
 | `vertical.zoom` | The price-axis drag's stretch of the *automatic* range about its centre. Saved as `y_zoom`. |
 | `vertical.manual` | A price range the user placed by dragging the chart. While set, autoscale is off. |
+| `vertical.lock_auto` | Lock Auto (Y-axis fit): while set, vertical panning never writes `manual` and the axis keeps fitting the data to the screen. Persisted with the chart; off by default. |
 
 `canvas::visible_window(len, visible, right_offset, reserved)` turns it into the bars to draw. The
 offset is continuous, so the first and last bar may be cut by the plot's edge; `Window::lead` is
@@ -52,7 +53,7 @@ measurement](drawing-tools.md) leaves the axes and panes to be dragged.
 | --- | --- |
 | Drag the plot | Pan. Follows the pointer exactly (`PanGesture`: measured from the press, no rounding, no dead zone, no jump on release). |
 | Shift + drag, cursor in hand | On empty plot or an unselected drawing [measures](drawing-tools.md#measuring-with-shift) instead of panning; on a selected drawing [drags it held](drawing-tools.md#shift-on-lines-and-channels). |
-| … vertical part | Once the drag strays 4 pt vertically the price range goes with it and autoscale turns off; the distance already travelled counts, so the chart never lags. A drag that stays horizontal leaves autoscale on. |
+| … vertical part | Once the drag strays 4 pt vertically the price range goes with it and autoscale turns off; the distance already travelled counts, so the chart never lags. A drag that stays horizontal leaves autoscale on. Under **Lock Auto (Y-axis fit)** (right-click the price axis) vertical dragging never turns autoscale off: the range is always refit to the visible data. |
 | Drag a script pane | Pans through time only: panes share the time window. |
 | Drag, wheel or pinch on a script pane's value scale | Stretches that pane's values about the centre of the range its script fits, with the price axis' speed and limits. Autoscale stays on. A folded pane and one with no output have no scale to take. Not a step on the undo stack. |
 | Double-click a script pane's value scale | That pane back to the fitted range. The Reset button and ⌥R reset every pane. |

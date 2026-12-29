@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "Lock the Y-axis to always fit data to screen while panning, so dragging never breaks autoscale.",
+      "de": "Die Y-Achse beim Schwenken stets an die Daten anpassen, sodass Ziehen die Autoskala niemals unterbricht.",
+      "es": "Bloquear el eje Y para que siempre ajuste los datos a la pantalla al desplazar, así arrastrar nunca rompe el autoscaling.",
+      "ru": "Блокировать ось Y, чтобы данные всегда подгонялись под экран при перемещении; перетаскивание никогда не сбрасывает автоподгонку.",
+      "zh": "平移时锁定 Y 轴始终自适应屏幕，拖拽永远不会破坏自动缩放。",
+      "zh-Hant": "平移時鎖定 Y 軸始終自適應螢幕，拖曳永遠不會破壞自動縮放。",
+      "pl": "Blokuj oś Y, aby zawsze dopasowywać dane do ekranu podczas przesuwania, więc przeciąganie nigdy nie łamie autoskalowania.",
+      "hi": "पैन करते समय Y-अxis को हमेशा स्क्रीन पर डेटा फिट करने के लिए लॉक करें, ताकि खींचना कभी ऑटोस्केल को न तोड़े।"
+    }
+  }
+]

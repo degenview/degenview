@@ -120,6 +120,9 @@ pub struct VerticalViewport {
     /// The range the user placed by dragging the chart. While set, the visible bars no longer
     /// decide the range (autoscale is off) until it is cleared.
     pub manual: Option<PriceRange>,
+    /// Lock Auto (Y-axis fit): while set, vertical panning never pins the price range and the axis
+    /// keeps fitting the data to the screen. Overrides any manual range when resolving.
+    pub lock_auto: bool,
 }
 
 impl Default for VerticalViewport {
@@ -127,6 +130,7 @@ impl Default for VerticalViewport {
         Self {
             zoom: 1.0,
             manual: None,
+            lock_auto: false,
         }
     }
 }
@@ -142,8 +146,15 @@ impl VerticalViewport {
     }
 
     /// The range to draw, given what autoscale would show: the manual range if there is one, else
-    /// the automatic one stretched by `zoom` about its centre.
+    /// the automatic one stretched by `zoom` about its centre. When [`lock_auto`](Self::lock_auto)
+    /// is set, the manual range is ignored and the axis always fits the data.
     pub fn resolve(&self, auto: PriceRange, logarithmic: bool) -> PriceRange {
+        if self.lock_auto {
+            if self.zoom == 1.0 {
+                return auto;
+            }
+            return auto.scaled(1.0 / self.zoom, logarithmic).unwrap_or(auto);
+        }
         if let Some(manual) = self.manual.filter(|range| range.is_valid(logarithmic)) {
             return manual;
         }
@@ -163,6 +174,10 @@ impl VerticalViewport {
     /// always measured from its start and never accumulates. Autoscale goes off.
     pub fn pan(&mut self, origin: PriceRange, dy: f32, height: f32, logarithmic: bool) {
         if height <= 0.0 {
+            return;
+        }
+        // Lock Auto (Y-axis fit): vertical panning never pins the price range.
+        if self.lock_auto {
             return;
         }
         // Screen y grows downward, prices upward: following the pointer down shows higher prices.
@@ -401,6 +416,7 @@ impl ChartViewport {
         SavedViewport {
             right_offset: self.horizontal.right_offset,
             price_range: self.vertical.manual,
+            lock_auto: self.vertical.lock_auto,
         }
     }
 
@@ -412,6 +428,7 @@ impl ChartViewport {
             0.0
         };
         self.vertical.manual = saved.price_range.filter(|range| range.is_valid(false));
+        self.vertical.lock_auto = saved.lock_auto;
     }
 }
 
@@ -424,6 +441,9 @@ pub struct SavedViewport {
     /// A price range the user placed, when autoscale was off.
     #[serde(default)]
     pub price_range: Option<PriceRange>,
+    /// Lock Auto (Y-axis fit) was active when the chart was saved.
+    #[serde(default)]
+    pub lock_auto: bool,
 }
 
 pub mod zoom;

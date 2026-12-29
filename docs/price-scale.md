@@ -134,7 +134,7 @@ there (the same caveat as `scale_mode`).
 ## What the automatic range fits
 
 The price-axis menu opens with TradingView's three rows, in its order (measured on a live chart,
-2026-12-16): **Auto (fits data to screen)**, **Scale price chart only** and **Invert scale**, then the
+2026-12-16): **Auto (fits data to screen)**, **Lock Auto (Y-axis fit)** (mutually exclusive with Auto; Lock keeps the Y-axis auto-fitting while panning), **Scale price chart only** and **Invert scale**, then the
 modes. "Lock price to bar ratio", which sits beside them in TradingView, does not exist here.
 
 **Scale price chart only** is `ChartCanvas::scale_chart_only`. TradingView keeps it as a chart-wide
