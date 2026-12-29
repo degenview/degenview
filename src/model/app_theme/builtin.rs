@@ -85,7 +85,10 @@ const fn dark(key: AppColor) -> Rgba {
     use AppColor as C;
     match key {
         C::Background => Rgba::hex(0x0A0D0F),
-        C::Floating | C::Menu => Rgba::hex(0x0F1316),
+        // Menus and sheets are translucent over the chart, as TradingView's are; without egui's
+        // backdrop blur the chart shows through sharply, but the dimming still reads as glass.
+        C::Floating => Rgba::with_alpha(0x0F1316, 235),
+        C::Menu => Rgba::with_alpha(0x0F1316, 242),
         C::Surface => Rgba::hex(0x141A1C),
         C::SurfaceSelected => Rgba::hex(0x22292C),
         C::TabStrip => Rgba::hex(0x040607),
@@ -128,13 +131,14 @@ const fn light(key: AppColor) -> Rgba {
     use AppColor as C;
     match key {
         C::Background => Rgba::hex(0xF6F6F7),
-        C::Floating => Rgba::hex(0xECECEE),
+        C::Floating => Rgba::with_alpha(0xECECEE, 235),
         C::Surface | C::Field | C::Control | C::SelectedPlate | C::Segment | C::ChartBackground => {
             WHITE
         }
         C::SurfaceSelected => Rgba::hex(0xE2E4E8),
         C::TabStrip => Rgba::hex(0xDBDCE0),
-        C::Menu | C::Popover => Rgba::hex(0xFAFAFB),
+        C::Menu => Rgba::with_alpha(0xFAFAFB, 242),
+        C::Popover => Rgba::hex(0xFAFAFB),
         C::TextPrimary => Rgba::hex(0x1D1D1F),
         C::TextSecondary | C::ChartText => Rgba::hex(0x6E6E73),
         C::TextTertiary => Rgba::hex(0xAAAAAF),
