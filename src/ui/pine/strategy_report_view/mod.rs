@@ -52,6 +52,8 @@ pub enum Shown<'a> {
     /// The strategy is running over what the chart shows now; the last report was of something
     /// else (another market, timeframe or inputs).
     Running,
+    /// The chart has no candles and is not loading any: its market could not be read.
+    NoBars,
     /// The last run stopped with this error.
     Failed(&'a str),
     /// The strategy is on the chart but hidden, so it does not run.
@@ -83,6 +85,7 @@ pub fn show(ui: &mut Ui, header: &Header, shown: Shown) -> Option<ReportAction> 
             let area = ui.available_rect_before_wrap();
             kit::loading::message(ui, area, tr!("Running the strategy…"));
         }
+        Shown::NoBars => note(ui, tr!("There are no candles to run the strategy on.")),
         Shown::Failed(error) => note(
             ui,
             &tr!("The strategy stopped with an error: {error}", error = error),

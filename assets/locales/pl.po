@@ -30835,3 +30835,6 @@ msgstr "Pokaż wejście transakcji {number} na wykresie"
 
 msgid "Show exit of trade {number} on chart"
 msgstr "Pokaż wyjście transakcji {number} na wykresie"
+
+msgid "There are no candles to run the strategy on."
+msgstr "Nie ma świec, na których można uruchomić strategię."

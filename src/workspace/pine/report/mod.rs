@@ -71,17 +71,25 @@ pub(in crate::workspace) fn shown(chart: &Chart, timeframe: Timeframe, id: u64) 
     let Some(status) =
         card.current_pine_status(instance, &chart.symbol, chart.source, timeframe, candles)
     else {
-        return Shown::Running;
+        // A market that failed to load has no run to wait for.
+        return match candles.is_empty() && !chart.loading {
+            true => Shown::NoBars,
+            false => Shown::Running,
+        };
     };
+    if !status.answered {
+        return Shown::Running;
+    }
     match (&status.output.strategy, status.error) {
-        (Some(_), _) => {
+        // A failed run leaves the last good one's figures on the chart; they are not this one's.
+        (_, Some(error)) => Shown::Failed(&error.message),
+        (Some(_), None) => {
             let coverage = card
                 .current_pine_computed(instance, &chart.symbol, chart.source, timeframe, candles)
                 .and_then(|(output, bars)| Coverage::of(output, bars, false));
             let daily = card.daily_grid(&chart.symbol, chart.source);
             Shown::Report(status.output, coverage, daily)
         }
-        (None, Some(error)) => Shown::Failed(&error.message),
         (None, None) => Shown::Running,
     }
 }

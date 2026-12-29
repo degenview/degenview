@@ -161,15 +161,60 @@ fn a_trade_chosen_takes_the_chart_to_its_entry_or_exit() {
 fn a_report_of_a_daily_chart_names_its_trades_by_date() {
     let (mut rig, [first, ..]) = rig();
     rig.workspace.open_strategy_report(rig.chart, first);
-    assert!(matches!(
-        rig.workspace.report_shown(),
-        Some(Shown::Report(_, _, None))
-    ));
-    let ctx = rig.ctx.clone();
-    assert!(rig.workspace.set_timeframe_for_mcp(Timeframe::DAY_1, &ctx));
-    rig.settle_scripts();
+    let chart = &rig.workspace.charts[0];
+    assert!(
+        !chart
+            .timeframe_in(rig.workspace.shared_timeframe)
+            .is_intraday()
+    );
     assert!(matches!(
         rig.workspace.report_shown(),
         Some(Shown::Report(_, _, Some(_)))
     ));
+}
+
+/// Changed inputs wait for their own run, and a run that fails says so: the last good report,
+/// which the chart keeps drawn, is never shown as theirs.
+#[test]
+fn a_changed_input_waits_for_its_run_and_a_failed_one_says_why() {
+    let mut rig = ScriptRig::new();
+    let id = rig.add_script(
+        "Fails",
+        "//@version=6\nstrategy(\"Fails\")\nn = input.int(1, \"n\")\nif barstate.islast and n > 1\n    runtime.error(\"boom\")\n",
+    );
+    rig.workspace.open_strategy_report(rig.chart, id);
+    assert!(shows_report(&rig));
+    let index = rig.workspace.chart_index(rig.chart).expect("the chart");
+    rig.workspace.charts[index]
+        .chart
+        .update_pine_instances(|instance| {
+            let inputs = std::collections::HashMap::from([(
+                "n".to_owned(),
+                degenview_pine::compiler::program::InputValue::Int(2),
+            )]);
+            instance.set_input_values(&inputs);
+            true
+        });
+    rig.frame();
+    assert!(!shows_report(&rig), "the old inputs' figures");
+    rig.settle_scripts();
+    crate::service::work_queue::wait_until("the run never failed", || {
+        rig.frame();
+        matches!(
+            rig.workspace.report_shown(),
+            Some(Shown::Failed(error)) if error.contains("boom")
+        )
+    });
+}
+
+#[test]
+fn a_chart_with_no_candles_to_load_says_so_instead_of_running_for_ever() {
+    let (mut rig, [first, ..]) = rig();
+    rig.workspace.open_strategy_report(rig.chart, first);
+    let ctx = rig.ctx.clone();
+    assert!(rig.workspace.set_timeframe_for_mcp(Timeframe::HOUR_4, &ctx));
+    let index = rig.workspace.chart_index(rig.chart).expect("the chart");
+    rig.workspace.charts[index].candles.clear();
+    rig.workspace.charts[index].loading = false;
+    assert!(matches!(rig.workspace.report_shown(), Some(Shown::NoBars)));
 }

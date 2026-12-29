@@ -264,7 +264,7 @@ fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns, dates: BarDates) -> 
         let shown = pointed || ui.memory(|memory| memory.has_focus(id));
         let target = Rect::from_min_size(pos2(x, mid - TARGET / 2.0), Vec2::splat(TARGET));
         let button = kit::hover_button(ui, target, id, Icon::Target, &tip, shown, true);
-        if button.on_hover_text(tip).clicked() {
+        if button.clicked() {
             chosen = Some(time_ms);
         }
     }
@@ -276,6 +276,7 @@ mod tests {
     use super::*;
     use crate::pine_studio::drawer::fixtures::{strategy_of, trade};
     use crate::ui::render_tests::Clicker;
+    use eframe::egui::Event;
     use std::cell::Cell;
 
     #[test]
@@ -344,6 +345,17 @@ mod tests {
             }
         };
         screen.frame(Vec::new(), &mut body);
+        // Before any click, which hides tooltips: the pointer rests on the exit's target, just
+        // past the prices, and its words are said once.
+        let prices = screen.rects_of("101 \u{2192} 102")[0];
+        let target = pos2(prices.right() + TARGET / 2.0, prices.center().y);
+        screen.frame(vec![Event::PointerMoved(target)], &mut body);
+        for _ in 0..60 {
+            screen.frame(Vec::new(), &mut body);
+        }
+        let shown = screen.rects_of("Show exit of trade #7 on chart");
+        assert_eq!(shown.len(), 1, "{shown:?}");
+
         screen.click_text("Long", &mut body);
         assert_eq!(chosen.take(), None, "a click on the row");
 

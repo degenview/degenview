@@ -28032,3 +28032,6 @@ msgstr "在图表上查看交易 {number} 的开仓"
 
 msgid "Show exit of trade {number} on chart"
 msgstr "在图表上查看交易 {number} 的平仓"
+
+msgid "There are no candles to run the strategy on."
+msgstr "没有可供策略运行的K线。"
