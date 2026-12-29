@@ -100,6 +100,16 @@ impl Resolution {
                 name,
                 role: Role::Own,
             }));
+        // TradingView's own exchanges (TVC, OANDA, FOREXCOM and the rest) are not DegenView's to
+        // search: a market drawn on one is looked for on the user's own MetaTrader 5 terminal,
+        // which lists the broker's symbols under its own names.
+        if tv.source().is_none() && !tv.is_expression() && !tv.ticker().is_empty() {
+            resolution.requests.push_back(Request {
+                source: DataSource::MetaTrader,
+                name: tv.ticker().to_owned(),
+                role: Role::OtherExchange,
+            });
+        }
         resolution.requests.extend(
             symbol::keyless_stock_name(tv).map(|(source, name)| Request {
                 source,
@@ -243,6 +253,29 @@ mod tests {
 
     fn resolve_text(text: &str) -> Match {
         resolve(&TvSymbol::read(text).unwrap(), &catalog)
+    }
+
+    #[test]
+    fn a_tradingview_exchange_market_is_looked_for_on_the_users_metatrader() {
+        let metatrader = |source: DataSource, query: &str| {
+            Ok(match source {
+                DataSource::MetaTrader => vec![hit(source, query)],
+                _ => Vec::new(),
+            })
+        };
+        // TradingView's own exchange (TVC) is not DegenView's to search; the market is looked for
+        // on the user's terminal under its own name.
+        let Match::Substitute(market) = resolve(&TvSymbol::read("TVC:GOLD").unwrap(), &metatrader)
+        else {
+            panic!("not matched on MetaTrader");
+        };
+        assert_eq!(market.source, DataSource::MetaTrader);
+        assert_eq!(market.symbol, "GOLD");
+        // A name on an exchange DegenView serves is not sent to the terminal.
+        assert_eq!(
+            resolve_text("BINANCE:BTCUSDT"),
+            Match::Exact(market_of(&hit(DataSource::Binance, "BTCUSDT")))
+        );
     }
 
     #[test]

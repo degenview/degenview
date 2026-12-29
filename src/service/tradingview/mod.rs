@@ -181,6 +181,11 @@ fn route(url: &str) -> Option<Route> {
             "charts-storage.tradingview.com",
             ["charts-storage", "get", "layout", layout, "sources"],
         ) => id(layout).map(Route::Sources),
+        // The layout's drawings loaded per chart: the same shape under `payload._shared.sources`.
+        (
+            "charts-storage.tradingview.com",
+            ["charts-storage", "get", "layout", layout, "sources", "batch", "symbol"],
+        ) => id(layout).map(Route::Sources),
         ("charts-storage.tradingview.com", ["charts-storage", "get", "user", "sources"]) => {
             Some(Route::GlobalSources)
         }

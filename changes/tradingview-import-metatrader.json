@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 7,
+    "text": {
+      "en": "Importing from TradingView now brings over the drawings of a chart whose symbol is on TradingView's own exchanges (TVC, OANDA and the rest): they are looked for on your MetaTrader 5 terminal under their own names. Drawings loaded per chart are read too, so a layout's drawings come over whole.",
+      "de": "Der Import aus TradingView übernimmt jetzt auch die Zeichnungen eines Charts, dessen Symbol auf TradingViews eigenen Börsen liegt (TVC, OANDA und der Rest): Sie werden auf Ihrem MetaTrader-5-Terminal unter ihren eigenen Namen gesucht. Auch pro Chart geladene Zeichnungen werden gelesen, damit die Zeichnungen eines Layouts vollständig übernommen werden.",
+      "es": "Importar desde TradingView ahora trae también los dibujos de un gráfico cuyo símbolo está en las bolsas propias de TradingView (TVC, OANDA y el resto): se buscan en su terminal MetaTrader 5 con sus propios nombres. Los dibujos cargados por gráfico también se leen, para que los dibujos de un diseño se traigan completos.",
+      "ru": "Импорт из TradingView теперь переносит и чертежи графика, символ которого находится на собственных биржах TradingView (TVC, OANDA и остальные): они ищутся на вашем терминале MetaTrader 5 под своими именами. Также читаются чертежи, загружаемые по графику, поэтому чертежи макета переносятся целиком.",
+      "zh": "从 TradingView 导入现在也会带入符号位于 TradingView 自有交易所（TVC、OANDA 等）的图表绘图：它们会在您的 MetaTrader 5 终端上按自身名称查找。按图表加载的绘图也会被读取，因此布局的绘图会完整带入。",
+      "hi": "TradingView से आयात अब उस चार्ट के चित्र भी लाता है जिसका प्रतीक TradingView के अपने एक्सचेंज (TVC, OANDA और बाकी) पर है: उन्हें आपके MetaTrader 5 टर्मिनल पर उनके अपने नामों से खोजा जाता है। प्रति चार्ट लोड किए गए चित्र भी पढ़े जाते हैं, ताकि किसी लेआउट के चित्र पूरे आएं।",
+      "pl": "Importowanie z TradingView przenosi teraz także rysunki wykresu, którego symbol znajduje się na własnych giełdach TradingView (TVC, OANDA i pozostałe): są szukane na Twoim terminalu MetaTrader 5 pod własnymi nazwami. Rysunki ładowane per wykres są też odczytywane, takže rysunki układu zostają przeniesione w całości.",
+      "zh-Hant": "從 TradingView 匯入現在也會帶入符號位於 TradingView 自有交易所（TVC、OANDA 等）的圖表繪圖：它們會在您的 MetaTrader 5 終端上按自身名稱尋找。按圖表載入的繪圖也會被讀取，因此佈局的繪圖會完整帶入。"
+    }
+  }
+]

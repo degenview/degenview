@@ -437,18 +437,20 @@ fn study_identity(source: &Value) -> Option<(String, String)> {
     Some((id, name))
 }
 
-/// The drawing changes of a sources response.
+/// The drawing changes of a sources response. A layout's drawings arrive whole, under
+/// `payload._shared.sources` (the per-chart batch load), or as a delta under `payload.sources`.
 fn sources(json: &str) -> Vec<(String, Change)> {
     let Ok(body) = serde_json::from_str::<Value>(json) else {
         return Vec::new();
     };
-    let Some(sources) = body
-        .get("payload")
-        .and_then(|payload| payload.get("sources"))
-    else {
+    let Some(payload) = body.get("payload") else {
         return Vec::new();
     };
-    let Some(sources) = sources.as_object() else {
+    let sources = payload
+        .get("sources")
+        .or_else(|| payload.get("_shared").and_then(|shared| shared.get("sources")))
+        .and_then(Value::as_object);
+    let Some(sources) = sources else {
         return Vec::new();
     };
     sources
