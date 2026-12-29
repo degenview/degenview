@@ -55,11 +55,20 @@ pub struct Filing {
     /// [`PineInstance::id`]: crate::model::pine::instance::PineInstance::id
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pane: Option<u64>,
+    /// Whether the drawing goes behind the chart (its candles and everything plotted with them)
+    /// instead of over it. Read it through [`Drawing::is_behind`]: it says nothing on a script
+    /// pane, whose drawings are always under its plots. A build without it shows the drawing in
+    /// front, and one it saves again loses the field (on every Mac, through iCloud): accepted, so
+    /// that the drawing stays visible there, instead of raising the drawing's format.
+    ///
+    /// [`Drawing::is_behind`]: super::Drawing::is_behind
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub behind: bool,
 }
 
 impl Filing {
     pub fn is_empty(&self) -> bool {
-        !self.is_filed() && self.z.is_none() && self.pane.is_none()
+        !self.is_filed() && self.z.is_none() && self.pane.is_none() && !self.behind
     }
 
     /// Whether the user named the drawing or put it in a group.

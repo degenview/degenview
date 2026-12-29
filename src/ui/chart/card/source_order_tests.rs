@@ -256,3 +256,76 @@ fn a_compared_market_under_the_pointer_comes_to_the_front() {
     });
     assert!(lifted);
 }
+
+#[test]
+fn a_drawing_sent_to_the_back_is_painted_under_the_candles_and_can_still_be_picked() {
+    use crate::model::drawings::{Anchor, Drawing, DrawingCommand, apply_commands};
+
+    let mut harness = Harness::new(ChartCanvas::default());
+    harness.indicators.show_ema = true;
+    harness.draw();
+    let count = harness.candles.len();
+    let at = |index: usize| Anchor {
+        time_ms: harness.candles[index].open_time,
+        price: harness.candles[index].close,
+    };
+    let mut style = Tool::TrendLine.default_style();
+    style.stroke.color = [1, 2, 3, 255];
+    let line = Drawing::build(Tool::TrendLine, 7, &[at(count - 40), at(count - 5)], style)
+        .expect("a trend line");
+    harness.drawings = vec![line];
+
+    // The places in the painting order of the drawing, the first candle and the last.
+    let places = |harness: &mut Harness| {
+        let shapes = painted(harness);
+        let (index, points) = shapes
+            .iter()
+            .enumerate()
+            .find_map(|(index, shape)| match shape {
+                Shape::LineSegment { points, stroke } if stroke.color == PLOT => {
+                    Some((index, *points))
+                }
+                Shape::Path(path) if is_plot(shape) => {
+                    Some((index, [path.points[0], *path.points.last()?]))
+                }
+                _ => None,
+            })
+            .expect("the drawing is painted");
+        let bodies = bodies(harness, &shapes);
+        let average = shapes
+            .iter()
+            .position(|shape| {
+                matches!(shape, Shape::LineSegment { stroke, .. } if stroke.color == theme::EMA)
+            })
+            .expect("the average is drawn");
+        let (first, last) = (bodies.first().unwrap().0, bodies.last().unwrap().0);
+        (index, average.min(first), last, points)
+    };
+    let (drawing, _, last, _) = places(&mut harness);
+    assert!(drawing > last);
+
+    let step = |step| vec![DrawingCommand::Reorder { ids: vec![7], step }];
+    assert!(apply_commands(&mut harness.drawings, step(-100)));
+    let (drawing, first, _, points) = places(&mut harness);
+    assert!(drawing < first);
+
+    // Hovered, it stays under them; only its handles come over.
+    hover(&mut harness, points[0].lerp(points[1], 0.5));
+    let (drawing, first, last, _) = places(&mut harness);
+    assert!(drawing < first);
+    let handles: Vec<usize> = painted(&mut harness)
+        .iter()
+        .enumerate()
+        .filter(|(_, shape)| {
+            let ends = |at: Pos2| points.iter().any(|point| point.distance(at) < 1.0);
+            matches!(shape, Shape::Circle(circle) if ends(circle.center))
+        })
+        .map(|(index, _)| index)
+        .collect();
+    assert_eq!(handles.len(), 2, "the pointer finds it");
+    assert!(handles.iter().all(|index| *index > last));
+
+    assert!(apply_commands(&mut harness.drawings, step(100)));
+    let (drawing, _, last, _) = places(&mut harness);
+    assert!(drawing > last);
+}

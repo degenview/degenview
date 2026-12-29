@@ -299,6 +299,15 @@ mod tests {
                 ids: vec![1],
                 step: 2,
             }],
+            // Behind the candles: 1 where it already was in the list, 3 past the others.
+            vec![DrawingCommand::Reorder {
+                ids: vec![1],
+                step: -1,
+            }],
+            vec![DrawingCommand::Reorder {
+                ids: vec![3],
+                step: -9,
+            }],
         ] {
             let start = list(&[1, 2, 3]);
             let mut drawings = start.clone();

@@ -368,6 +368,16 @@ impl DrawingLayer {
                             if icons::button(ui, lock_icon, 26.0, lock_color, lock_tip).clicked() {
                                 action = Some(Action::ToggleLock);
                             }
+                            for (icon, tip, order) in [
+                                (Icon::BringForward, tr!("Bring to front"), Action::ToFront),
+                                (Icon::SendBackward, tr!("Send to back"), Action::ToBack),
+                            ] {
+                                if icons::button(ui, icon, 26.0, theme::text_primary(), tip)
+                                    .clicked()
+                                {
+                                    action = Some(order);
+                                }
+                            }
                             if icons::button(
                                 ui,
                                 Icon::EyeSlash,

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "Drawings can go behind the candles: right-click one and choose Send to back, or use the new buttons on its toolbar. Bring to front puts it over them again.",
+      "de": "Zeichnungen können hinter den Kerzen liegen: per Rechtsklick „In den Hintergrund“ wählen oder die neuen Schaltflächen in ihrer Symbolleiste nutzen. „In den Vordergrund“ legt sie wieder darüber.",
+      "es": "Los dibujos pueden ir detrás de las velas: haz clic derecho en uno y elige Enviar al fondo, o usa los nuevos botones de su barra de herramientas. Traer al frente lo vuelve a poner por encima.",
+      "hi": "ड्रॉइंग अब कैंडल के पीछे रखी जा सकती हैं: ड्रॉइंग पर राइट-क्लिक करके “सबसे पीछे भेजें” चुनें या उसके टूलबार के नए बटन इस्तेमाल करें। “सबसे आगे लाएँ” उसे फिर से ऊपर ले आता है।",
+      "pl": "Rysunki mogą znajdować się za świecami: kliknij rysunek prawym przyciskiem myszy i wybierz „Przesuń na tył” albo użyj nowych przycisków na jego pasku narzędzi. „Przenieś na wierzch” umieszcza go z powrotem nad świecami.",
+      "ru": "Рисунки можно размещать за свечами: нажмите на рисунок правой кнопкой и выберите «На задний план» или используйте новые кнопки на его панели инструментов. «На передний план» возвращает его поверх свечей.",
+      "zh": "绘图可以置于 K线后方：右键点击绘图并选择“置于底层”，或使用其工具栏上的新按钮。“置于顶层”可将其重新放到 K线上方。",
+      "zh-Hant": "繪圖可以置於 K 線後方：在繪圖上按右鍵並選擇「置於底層」，或使用其工具列上的新按鈕。「移至最上層」可將其重新放到 K 線上方。"
+    }
+  }
+]

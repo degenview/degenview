@@ -783,12 +783,26 @@ struct CacheEntry {
 /// What a call to paint a pane's drawings paints.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(in crate::ui) enum Pass {
-    /// Everything: the price plot, whose drawings go over its candles.
+    /// Everything: the price plot, whose drawings go over its candles. Of a drawing sent behind
+    /// them, what goes over: its handles.
     All,
+    /// The shapes of the drawings sent behind the candles, for the price plot to paint them over.
+    Behind,
     /// The shapes alone, for a script pane to paint its plots over.
     Under,
     /// What goes over a script's plots: handles, the draft, the measurement.
     Over,
+}
+
+impl Pass {
+    /// What this pass paints of `drawing`; `None` for nothing.
+    fn of(self, drawing: &Drawing) -> Option<Self> {
+        match self {
+            Self::All if drawing.is_behind() => Some(Self::Over),
+            Self::Behind => drawing.is_behind().then_some(Self::Under),
+            pass => Some(pass),
+        }
+    }
 }
 
 /// How a drawing is painted: lit by hover or selection, with its handles, or as a draft.
@@ -1123,7 +1137,7 @@ impl DrawingLayer {
         handles: bool,
     ) -> Option<Hit> {
         let drawings = &frame.drawings;
-        let order: Vec<&Drawing> = [true, false]
+        let mut order: Vec<&Drawing> = [true, false]
             .into_iter()
             .flat_map(|selected| {
                 drawings.iter().rev().filter(move |drawing| {
@@ -1133,6 +1147,8 @@ impl DrawingLayer {
                 })
             })
             .collect();
+        // One in a group that is in front can itself be behind the candles.
+        order.sort_by_key(|drawing| (!frame.is_selected(drawing.id()), drawing.is_behind()));
         let hit = |drawing: &Drawing, part| Hit {
             id: drawing.id(),
             part,
@@ -2357,13 +2373,15 @@ impl DrawingLayer {
         frame: &DrawingFrame,
     ) {
         self.begin_paint();
+        self.paint_pane(painter, proj, frame, Pass::Behind);
         self.paint_pane(painter, proj, frame, Pass::All);
         self.end_paint(frame);
     }
 
-    /// Paints one pane's drawings. A script pane paints them in two passes, around what the
-    /// script draws: the shapes under it ([`Pass::Under`]), as on TradingView, and over it
-    /// whatever is being worked on ([`Pass::Over`]): handles, a draft, a measurement.
+    /// Paints one pane's drawings, in two passes. On the price plot: those sent behind its candles
+    /// ([`Pass::Behind`]), then the rest ([`Pass::All`]). On a script pane, around what the script
+    /// draws: the shapes under it ([`Pass::Under`]), as on TradingView, and over it whatever is
+    /// being worked on ([`Pass::Over`]): handles, a draft, a measurement.
     pub(in crate::ui) fn paint_pane(
         &mut self,
         painter: &Painter,
@@ -2406,6 +2424,9 @@ impl DrawingLayer {
                 (None, Some(preview)) if preview.id() == stored.id() => preview,
                 _ => stored,
             };
+            let Some(pass) = pass.of(drawing) else {
+                continue;
+            };
             let id = drawing.id();
             let selected = frame.is_selected(id);
             let emphasized = selected || hovered == Some(id);
@@ -2439,13 +2460,15 @@ impl DrawingLayer {
             && edit.currents.iter().all(|copy| copy.pane() == proj.pane)
         {
             for copy in &edit.currents {
-                let marks = Marks::new(true, false, false);
-                self.paint_drawing(&clipped, proj, copy, marks, pass, frame.backdrop);
+                if let Some(pass) = pass.of(copy) {
+                    let marks = Marks::new(true, false, false);
+                    self.paint_drawing(&clipped, proj, copy, marks, pass, frame.backdrop);
+                }
             }
         }
 
-        // What is being made goes over the script's plots, never under them.
-        if pass != Pass::Under {
+        // What is being made goes over the script's plots and the candles, never under them.
+        if !matches!(pass, Pass::Under | Pass::Behind) {
             if let Some(Gesture::Draft(draft)) = &gesture {
                 self.paint_draft(&clipped, proj, frame, draft);
             }

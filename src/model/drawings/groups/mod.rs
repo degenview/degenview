@@ -54,6 +54,45 @@ pub enum Place {
 }
 
 impl Node {
+    /// Whether it goes behind the chart: a drawing sent there, or a group with nothing in front.
+    fn is_behind(&self) -> bool {
+        match self {
+            Self::Drawing(drawing) => drawing.is_behind(),
+            Self::Group(group) => {
+                !group.children.is_empty() && group.children.iter().all(Self::is_behind)
+            }
+        }
+    }
+
+    /// Whether any of it is on the price plot, where the chart is something to go behind.
+    fn is_on_plot(&self) -> bool {
+        match self {
+            Self::Drawing(drawing) => drawing.filing().is_some_and(|filing| filing.pane.is_none()),
+            Self::Group(group) => group.children.iter().any(Self::is_on_plot),
+        }
+    }
+
+    /// Puts all of it that is on the price plot behind the chart or in front. Returns whether
+    /// that changed anything.
+    fn set_behind(&mut self, behind: bool) -> bool {
+        match self {
+            Self::Drawing(drawing) => match drawing.filing_mut() {
+                Some(filing) if filing.pane.is_none() && filing.behind != behind => {
+                    filing.behind = behind;
+                    true
+                }
+                _ => false,
+            },
+            Self::Group(group) => {
+                let mut changed = false;
+                for node in &mut group.children {
+                    changed |= node.set_behind(behind);
+                }
+                changed
+            }
+        }
+    }
+
     pub fn item(&self) -> Item {
         match self {
             Self::Drawing(drawing) => Item::Drawing(drawing.stored_id()),
@@ -219,6 +258,7 @@ pub fn build(drawings: &[Drawing]) -> Vec<Node> {
         children_at(&mut roots, &at).push(Node::Drawing(Box::new(drawing.clone())));
     }
     topmost_first(&mut roots);
+    behind_last(&mut roots);
     roots
 }
 
@@ -230,6 +270,17 @@ fn topmost_first(nodes: &mut [Node]) {
             topmost_first(&mut group.children);
         }
     }
+}
+
+/// Puts what goes behind the chart below what goes in front of it, at every level, so the tree
+/// reads as the chart is painted.
+fn behind_last(nodes: &mut [Node]) {
+    for node in nodes.iter_mut() {
+        if let Node::Group(group) = node {
+            behind_last(&mut group.children);
+        }
+    }
+    nodes.sort_by_key(Node::is_behind);
 }
 
 /// The place of the innermost group of `chain`, making the groups that are not there yet.
@@ -271,7 +322,7 @@ fn children_at<'a>(mut nodes: &'a mut Vec<Node>, at: &[usize]) -> &'a mut Vec<No
 
 /// The list of a tree, bottom first, every drawing saying the groups it is in now. A group with
 /// nothing in it leaves no trace.
-pub fn flatten(nodes: Vec<Node>) -> Vec<Drawing> {
+pub fn flatten(mut nodes: Vec<Node>) -> Vec<Drawing> {
     fn walk(nodes: Vec<Node>, path: &mut Vec<GroupTag>, out: &mut Vec<Drawing>) {
         for node in nodes {
             match node {
@@ -300,6 +351,8 @@ pub fn flatten(nodes: Vec<Node>) -> Vec<Drawing> {
             }
         }
     }
+    // What a change took out of a group can leave all of it behind the chart.
+    behind_last(&mut nodes);
     let mut out = Vec::new();
     walk(nodes, &mut Vec::new(), &mut out);
     out.reverse();
@@ -312,9 +365,10 @@ fn grouped(drawings: &[Drawing]) -> bool {
         .any(|d| d.filing().is_some_and(|filing| !filing.groups.is_empty()))
 }
 
-/// Makes every group one block of the stack, named and placed alike by all its drawings.
+/// Makes every group one block of the stack, named and placed alike by all its drawings, and puts
+/// what goes behind the chart below the rest.
 pub fn normalize(drawings: &mut Vec<Drawing>) {
-    if grouped(drawings) {
+    if grouped(drawings) || drawings.iter().any(Drawing::is_behind) {
         *drawings = flatten(build(drawings));
     }
 }
@@ -547,6 +601,7 @@ pub fn move_to(drawings: &[Drawing], items: &[Item], place: Place) -> Option<Vec
     if taken.is_empty() {
         return None;
     }
+    behind_last(&mut tree);
     let (parent, index) = match place {
         Place::Bottom => (None, tree.len()),
         Place::Into(id) => {
@@ -561,7 +616,27 @@ pub fn move_to(drawings: &[Drawing], items: &[Item], place: Place) -> Option<Vec
     if depth_in(&tree, parent) + height(&taken) > MAX_GROUP_DEPTH {
         return None;
     }
+    // Among what is behind the chart they go behind it too, and in front among the rest. Dropped
+    // where the two meet, each stays on the side it was on.
+    let count = taken.len();
+    let into_behind =
+        parent.is_some_and(|id| find(&tree, Item::Group(id)).is_some_and(Node::is_behind));
     insert(&mut tree, parent, index, taken);
+    if let Some(siblings) = children_of(&mut tree, parent) {
+        let under_behind = index > 0 && siblings[index - 1].is_behind();
+        let over_front = siblings
+            .get(index + count)
+            .is_some_and(|node| !node.is_behind());
+        if into_behind || under_behind || over_front {
+            // A group with drawings on both sides counts as in front: there it stays as it is.
+            let behind = into_behind || under_behind;
+            for node in &mut siblings[index..index + count] {
+                if node.is_behind() != behind {
+                    node.set_behind(behind);
+                }
+            }
+        }
+    }
     Some(flatten(tree))
 }
 
@@ -582,7 +657,8 @@ pub fn rename(drawings: &[Drawing], id: u64, name: &str) -> Vec<Drawing> {
 
 /// Moves the drawings `ids` among their neighbours: positive steps bring them forward. A group
 /// selected whole moves as one block, a group beside them is one step, and nothing leaves the
-/// group it is in. What moves together keeps its order. Returns whether anything moved.
+/// group it is in. The chart is one step too: past it a drawing is behind the candles, or in front
+/// again. What moves together keeps its order. Returns whether anything moved.
 pub fn restack(drawings: &mut Vec<Drawing>, ids: &[u64], step: i32) -> bool {
     let items: HashSet<Item> = match ids {
         // One drawing is itself, even the only one of its group.
@@ -593,30 +669,56 @@ pub fn restack(drawings: &mut Vec<Drawing>, ids: &[u64], step: i32) -> bool {
     if !restack_nodes(&mut tree, &items, step) {
         return false;
     }
-    *drawings = flatten(tree);
+    // A step past those behind the chart is taken back when they are put last again.
+    let next = flatten(tree);
+    if next == *drawings {
+        return false;
+    }
+    *drawings = next;
     true
 }
 
-fn restack_nodes(nodes: &mut [Node], items: &HashSet<Item>, step: i32) -> bool {
+fn restack_nodes(nodes: &mut Vec<Node>, items: &HashSet<Item>, step: i32) -> bool {
+    let picked = |node: &Node| items.contains(&node.item());
+    // The tree runs topmost first: forward is towards index 0. The chart is the `None` among the
+    // siblings; only a drawing on the price plot can pass it.
+    let passes_chart = nodes.iter().any(|node| picked(node) && node.is_on_plot());
+    let chart = nodes.partition_point(|node| !node.is_behind());
+    let mut slots: Vec<Option<Node>> = std::mem::take(nodes).into_iter().map(Some).collect();
+    if passes_chart {
+        slots.insert(chart, None);
+    }
     let mut moved = false;
-    // The tree runs topmost first: forward is towards index 0.
-    for _ in 0..step.unsigned_abs().min(nodes.len() as u32) {
-        let picked = |node: &Node| items.contains(&node.item());
+    let moves = |slot: &Option<Node>| slot.as_ref().is_some_and(picked);
+    for _ in 0..step.unsigned_abs().min(slots.len() as u32) {
         if step > 0 {
-            for index in 1..nodes.len() {
-                if picked(&nodes[index]) && !picked(&nodes[index - 1]) {
-                    nodes.swap(index, index - 1);
+            for index in 1..slots.len() {
+                if moves(&slots[index]) && !moves(&slots[index - 1]) {
+                    slots.swap(index, index - 1);
                     moved = true;
                 }
             }
         } else {
-            for index in (0..nodes.len().saturating_sub(1)).rev() {
-                if picked(&nodes[index]) && !picked(&nodes[index + 1]) {
-                    nodes.swap(index, index + 1);
+            for index in (0..slots.len().saturating_sub(1)).rev() {
+                if moves(&slots[index]) && !moves(&slots[index + 1]) {
+                    slots.swap(index, index + 1);
                     moved = true;
                 }
             }
         }
+    }
+    let mut behind = false;
+    for slot in slots {
+        let Some(mut node) = slot else {
+            behind = true;
+            continue;
+        };
+        // A group with drawings on both sides counts as in front; sending it back a step short
+        // of the chart leaves them where they are.
+        if passes_chart && picked(&node) && (behind || step > 0) {
+            moved |= node.set_behind(behind);
+        }
+        nodes.push(node);
     }
     for node in nodes {
         if let Node::Group(group) = node
