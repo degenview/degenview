@@ -280,6 +280,11 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
         if yahoo_listing::is_index_ticker(&prefix, &rest) {
             return Err(tr!("Not an index DegenView charts").to_owned());
         }
+        if yahoo_listing::is_shared_exchange(&prefix) {
+            return Err(
+                tr!("Not a Paris, Amsterdam or Brussels listing DegenView knows").to_owned(),
+            );
+        }
         return Err(format!("Unsupported exchange {prefix}"));
     };
 
@@ -779,6 +784,17 @@ mod tests {
             [("YAHOO".to_owned(), "SAP.DE".to_owned())]
         );
         assert_eq!(titled.skipped.len(), 2, "{:?}", titled.skipped);
+        // TradingView's one name for Paris, Amsterdam and Brussels: the ticker says which, and one
+        // the app's list lacks is skipped with why.
+        let euronext = parse("EURONEXT:ASML\nEURONEXT:MC\nEURONEXT:NOSUCH");
+        assert_eq!(
+            instruments(&euronext),
+            [
+                ("YAHOO".to_owned(), "ASML.AS".to_owned()),
+                ("YAHOO".to_owned(), "MC.PA".to_owned())
+            ]
+        );
+        assert_eq!(euronext.skipped.len(), 1, "{:?}", euronext.skipped);
         // Alpaca lists none of them, and an exchange Yahoo has no support for here is refused.
         assert!(validate_market(DataSource::Alpaca, "RY.TO").is_err());
         assert!(validate_market(DataSource::Yahoo, "SAP.ST").is_err());

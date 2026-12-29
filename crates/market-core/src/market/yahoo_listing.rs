@@ -16,6 +16,7 @@
 
 use crate::Timeframe;
 use crate::market::bucket::{BOGOTA_ZONE, Grid, KOLKATA_ZONE, RIYADH_ZONE};
+use crate::market::euronext;
 use crate::market::schedule::{self, Clock, Schedule};
 use std::time::Duration;
 
@@ -55,7 +56,7 @@ pub struct Listing {
     /// What its prices are in.
     pub currency: &'static str,
     /// The exchange as TradingView names it, where the app knows it. One name can stand for
-    /// several rows (`EURONEXT`), and then says no suffix ([`suffix_of`]).
+    /// several rows (`EURONEXT`), and then the ticker says which ([`suffix_for`]).
     pub exchange: Option<&'static str>,
     /// Where its days, weeks and intraday buckets are cut.
     pub grid: Grid,
@@ -218,9 +219,40 @@ pub fn is_index_ticker(exchange: &str, ticker: &str) -> bool {
     })
 }
 
-/// The suffix Yahoo writes after a ticker of `exchange`, an exchange as TradingView names it.
-/// `None` where the name does not say which suffix: `EURONEXT` is Paris, Amsterdam and Brussels.
-pub fn suffix_of(exchange: &str) -> Option<&'static str> {
+/// Whether `exchange`, as TradingView names it, is one of the listings here.
+pub fn is_exchange(exchange: &str) -> bool {
+    is_shared_exchange(exchange) || suffix_of(exchange).is_some()
+}
+
+/// Whether the name stands for several suffixes, so that only the ticker says which: `EURONEXT`
+/// is Paris, Amsterdam and Brussels ([`euronext`]).
+pub fn is_shared_exchange(exchange: &str) -> bool {
+    EURONEXT
+        .exchange
+        .is_some_and(|name| name.eq_ignore_ascii_case(exchange.trim()))
+}
+
+/// Whether `ticker` names no listing of `exchange`: an index TradingView puts among its shares, or
+/// a Euronext ticker the app's list does not have, which is not guessed at. A prefix with nothing
+/// after it yet names none either way.
+pub fn names_no_listing(exchange: &str, ticker: &str) -> bool {
+    let unlisted = is_shared_exchange(exchange)
+        && !ticker.trim().is_empty()
+        && euronext::suffix(ticker).is_none();
+    unlisted || is_index_ticker(exchange, ticker)
+}
+
+/// The suffix Yahoo writes after `ticker` on `exchange`, an exchange as TradingView names it.
+pub fn suffix_for(exchange: &str, ticker: &str) -> Option<&'static str> {
+    if is_shared_exchange(exchange) {
+        euronext::suffix(ticker)
+    } else {
+        suffix_of(exchange)
+    }
+}
+
+/// The one suffix of `exchange`; `None` for a name several rows share.
+fn suffix_of(exchange: &str) -> Option<&'static str> {
     let exchange = exchange.trim();
     let mut suffixes = LISTINGS
         .iter()

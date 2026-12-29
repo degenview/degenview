@@ -196,14 +196,16 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     contract symbol (`AAPL261218C00200000`) typed on All also finds it.
 - **Typed `VENUE:SYMBOL`** (`lookup.rs`, in every mode): `BINANCE:BTCUSDT`, `nasdaq: aapl`. The prefix
   is read by `degenview_market_core::market::venue`, the same parser the watchlist import uses (a provider's
-  watchlist slug, `TSX`, `TSXV`, `TADAWUL`, `BVC`, `NSE`, `XETR`, `MIL`, `BME`, `VIE` or `SIX` (Yahoo
+  watchlist slug, `TSX`, `TSXV`, `TADAWUL`, `BVC`, `NSE`, `XETR`, `MIL`, `BME`, `VIE`, `SIX` or `EURONEXT` (Yahoo
   Finance's `.TO`, `.V`, `.SR`, `.CL`, `.NS`, `.DE`, `.MI`, `.MC`, `.VI` and `.SW`), or a US exchange, which is
   Alpaca's with keys saved and else Yahoo Finance's,
   `api_keys::stock_source`), in any case and with spaces. The symbol is the
   query and the prefix's provider the venue filter, over whatever the pull-down says (the pull-down
   then shows that venue). `BINANCE:` alone lists the venue's recent or popular markets. The Watchlists
   and Predictions tabs read only a prefix they know (a prediction title can hold a colon), Dashboards
-  none. A prefix the open tab has no markets of (`BINANCE:` on Stocks) says so.
+  none. A prefix the open tab has no markets of (`BINANCE:` on Stocks) says so. `EURONEXT:` takes its
+  suffix from the ticker (`market::euronext`); what that list lacks (half typed, a company's name) is
+  searched on Yahoo Finance, with no word of an unsupported venue.
   - **Never silent.** A prefix no provider serves (`POLONIEX:BTCUSDT`, BITFINEX, HKEX, SSE, futures venues,
     CoinMarketCap's `CMC`) is a word of 2-12 letters or digits followed by a colon and a symbol: the
     symbol is searched on every venue of the tab (a venue picked in the pull-down does not narrow it,

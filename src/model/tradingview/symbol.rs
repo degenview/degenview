@@ -144,7 +144,9 @@ pub fn native_name(symbol: &TvSymbol) -> Option<(DataSource, String)> {
     match source {
         DataSource::Alpaca => Some((source, symbol.ticker().to_owned())),
         // The ticker of an exchange Yahoo names by suffix is Yahoo's with that suffix after it.
-        DataSource::Yahoo if yahoo_listing::suffix_of(symbol.exchange()).is_some() => {
+        DataSource::Yahoo
+            if yahoo_listing::suffix_for(symbol.exchange(), symbol.ticker()).is_some() =>
+        {
             venue::parse(&symbol.0, source).map(|query| (source, query.symbol))
         }
         // TradingView's own exchange for them: the list is TradingView's tickers, so a name it
@@ -209,6 +211,7 @@ mod tests {
             ("TSX:BBD.B", DataSource::Yahoo, "BBD-B.TO"),
             ("TSXV:DEF", DataSource::Yahoo, "DEF.V"),
             ("XETR:SAP", DataSource::Yahoo, "SAP.DE"),
+            ("EURONEXT:ASML", DataSource::Yahoo, "ASML.AS"),
             ("SIX:NESN", DataSource::Yahoo, "NESN.SW"),
         ] {
             assert_eq!(

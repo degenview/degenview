@@ -181,7 +181,7 @@ and is left to the guesses. Unit tests publish nothing from the network.
   still answers and lists the funds as shares until the next search finds them. Biquote's shares carry no
   flag, so it has no ETFs. A recent pick keeps the flag (`RecentMarket::etf`).
 - `VENUE:SYMBOL` text (`BINANCE:BTCUSDT`, `NASDAQ:AAPL`) is read only by `degenview_market_core::market::venue`
-  (watchlist slugs plus `US_EXCHANGES`, and `TSX`/`TSXV`/`TADAWUL`/`BVC`/`NSE`/`XETR`/`MIL`/`BME`/`VIE`/`SIX`, which are Yahoo's `.TO`/`.V`/`.SR`/`.CL`/`.NS`/`.DE`/`.MI`/`.MC`/`.VI`/`.SW`); the watchlist import, the picker and Pine scripts all use
+  (watchlist slugs plus `US_EXCHANGES`, and `TSX`/`TSXV`/`TADAWUL`/`BVC`/`NSE`/`XETR`/`MIL`/`BME`/`VIE`/`SIX`/`EURONEXT`, which are Yahoo's `.TO`/`.V`/`.SR`/`.CL`/`.NS`/`.DE`/`.MI`/`.MC`/`.VI`/`.SW`); the watchlist import, the picker and Pine scripts all use
   it. An exchange names a listing, not a provider: each caller passes who serves US stocks
   (`api_keys::stock_source`, or `stock_source_looked_up` where it may wait: Alpaca with keys saved,
   else Yahoo Finance, whose share classes take a hyphen, `venue::us_ticker`). The TradingView import
@@ -1155,10 +1155,16 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
     first candle's at 1 and 5 minutes and, but for Brussels, the closing auction. The longer lengths
     are the sum of the 5 minute ones.
   - Prices come to four places at most; the exchanges' price steps are not known here (#1525).
-  - `XETR:SAP`, `MIL:ENI`, `BME:SAN`, `VIE:VOE` and `SIX:NESN` read as Yahoo's tickers;
-    `EURONEXT:ASML` does not, as the name stands for three suffixes (`yahoo_listing::suffix_of`).
-    TradingView's indices under those names (`XETR:DAX`, `SIX:SMI`) are no listings and are skipped
+  - `XETR:SAP`, `MIL:ENI`, `BME:SAN`, `VIE:VOE` and `SIX:NESN` read as Yahoo's tickers. TradingView's
+    indices under those names (`XETR:DAX`, `SIX:SMI`) are no listings and are skipped
     (`yahoo_listing::INDEX_TICKERS`, read by `venue::source_for_ticker`).
+  - **`EURONEXT:` stands for three suffixes, so the ticker says which** (`EURONEXT:ASML` is
+    `ASML.AS`, `EURONEXT:MC` `MC.PA`): `market::euronext` reads `euronext.txt`, a ticker and a
+    suffix per line from Euronext's own lists of shares and funds, the city checked against Yahoo
+    (Euronext lists some funds under a city Yahoo does not have them in, `IU28` under Paris; a
+    ticker Yahoo has in no city is left out). `tools/euronext-tickers.py` rewrites the file; run
+    it when a new listing is missing. A ticker off the list is not guessed: imports, scripts and
+    formulas refuse it, and the picker searches the words on Yahoo Finance.
   - **Not done**: 2h, 3h and 4h candles are cut on UTC and not from the open (#1283), Pine's sessions
     and time zone are New York's (#1789), holidays read as weekdays. London (`.L`, priced in pence) and the
     other European exchanges are refused.

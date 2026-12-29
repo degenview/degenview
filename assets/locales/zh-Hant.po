@@ -11956,6 +11956,10 @@ msgstr "不允許"
 msgid "Not an index DegenView charts"
 msgstr "DegenView 不支援顯示此指數"
 
+#: src/model/watchlist/text.rs
+msgid "Not a Paris, Amsterdam or Brussels listing DegenView knows"
+msgstr "DegenView 不認得這個巴黎、阿姆斯特丹或布魯塞爾的掛牌"
+
 #: src/pine_studio/ai/host.rs
 msgid "Not applied automatically: {reason}"
 msgstr "未自動套用：{reason}"

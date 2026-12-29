@@ -11398,6 +11398,10 @@ msgstr "Запрещено"
 msgid "Not an index DegenView charts"
 msgstr "Этот индекс DegenView не отображает"
 
+#: src/model/watchlist/text.rs
+msgid "Not a Paris, Amsterdam or Brussels listing DegenView knows"
+msgstr "Этого листинга Парижа, Амстердама или Брюсселя DegenView не знает"
+
 #: src/pine_studio/ai/host.rs
 msgid "Not applied automatically: {reason}"
 msgstr "Не применено автоматически: {reason}"
