@@ -401,7 +401,7 @@ fn yahoo_remaining(symbol: &str, timeframe: Timeframe, market_ms: i64) -> Option
 }
 
 #[test]
-fn a_yahoo_future_pair_and_stock_count_down_but_an_option_or_foreign_listing_does_not() {
+fn a_yahoo_future_pair_and_stock_count_down() {
     let candles = ChartType::Candles;
     assert!(eligible(candles, DataSource::Yahoo, "GC=F"));
     assert!(eligible(candles, DataSource::Yahoo, "EURUSD=X"));
@@ -711,14 +711,75 @@ fn only_stocks_on_a_known_session_count_down() {
     // An index and a Toronto share keep a session known here.
     assert!(eligible(candles, DataSource::Yahoo, "^VIX"));
     assert!(eligible(candles, DataSource::Yahoo, "RY.TO"));
-    // An option and a European ETF do not.
+    // So does a listing abroad, on its exchange's own hours.
+    for listing in [
+        "VWCE.DE",
+        "ASML.AS",
+        "NESN.SW",
+        "2222.SR",
+        "ECOPETROL.CL",
+        "TCS.NS",
+    ] {
+        assert!(eligible(candles, DataSource::Yahoo, listing), "{listing}");
+    }
+    // An option does not, nor a Vietnamese or Russian share.
+    assert!(!eligible(candles, DataSource::Vci, "FPT"));
+    assert!(!eligible(candles, DataSource::Moex, "SBER"));
     assert!(!eligible(candles, DataSource::Yahoo, "AAPL261218C00200000"));
     assert!(!eligible(
         candles,
         DataSource::Alpaca,
         "AAPL261218C00200000"
     ));
-    assert!(!eligible(candles, DataSource::Yahoo, "VWCE.DE"));
+}
+
+/// Paris to Zurich trade 09:00 to 17:30 Central European time and publish 15 minutes late or
+/// more, so the count runs that far behind the clock and ends with the session.
+#[test]
+fn a_european_share_counts_down_the_bar_its_late_prices_are_filling() {
+    let delay = DataSource::Yahoo
+        .data_delay("ASML.AS")
+        .expect("published late")
+        .as_millis() as i64;
+    let grid = DataSource::Yahoo.market_grid("ASML.AS");
+    // `market_ms` is the time the newest prices are from.
+    let count = |timeframe: Timeframe, newest_at: i64, market_ms: i64| {
+        let open_time = grid.bucket_start_ms(timeframe, newest_at);
+        let newest = Kline {
+            open_time,
+            close_time: grid.next_bucket_start_ms(timeframe, open_time) - 1,
+            ..candle(timeframe, newest_at)
+        };
+        Countdown::resolve(&CountdownInput {
+            source: DataSource::Yahoo,
+            symbol: "ASML.AS",
+            ..input(timeframe, Some(&newest), market_ms + delay)
+        })
+        .map(|count| (count.close_ms, count.remaining_ms))
+    };
+    // Tuesday 29 December 2026, one hour ahead of UTC.
+    let tuesday = |hour, minute| utc(2026, 12, 29, hour, minute, 0);
+    let now = tuesday(9, 7);
+    assert_eq!(
+        count(Timeframe::HOUR_1, now, now),
+        Some((tuesday(10, 0), tuesday(10, 0) - now))
+    );
+    // The last hour and the day end at 17:30 there, 16:30 UTC.
+    for timeframe in [Timeframe::HOUR_1, Timeframe::DAY_1] {
+        let late = tuesday(16, 10);
+        assert_eq!(
+            count(timeframe, late, late).map(|(close, _)| close),
+            Some(tuesday(16, 30))
+        );
+        assert_eq!(count(timeframe, late, tuesday(16, 30)), None);
+        assert_eq!(count(timeframe, late, tuesday(7, 59)), None);
+        // A holiday: inside the hours, with no candle of the day.
+        let monday = utc(2026, 12, 28, 12, 0, 0);
+        assert_eq!(count(timeframe, monday, tuesday(9, 0)), None);
+    }
+    // In summer the session opens at 07:00 UTC.
+    let summer = utc(2026, 7, 14, 7, 5, 0);
+    assert!(count(Timeframe::HOUR_1, summer, summer).is_some());
 }
 
 /// An Indian share trades 09:15 to 15:30 in Mumbai (03:45 to 10:00 UTC), and shows no candle on a

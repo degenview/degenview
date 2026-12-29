@@ -408,18 +408,20 @@ at the foot whatever markers stand there, and are painted over them.
   `Us24h`, `Us23h`, `Toronto`, `CboeFull`), the last one of a session ends at its close (13:00 on a
   half day, 17:00 in the post market of one), a day ends at the close and a week or month at the close
   of its last trading day (Thursday's in a week with Good Friday: `Grid::session_end_ms`). Not
-  measured against TradingView. An Indian share or index (`schedule::NSE`) counts to the close of its
-  bar or 15:30 in Mumbai, whichever comes first (`Schedule::last_close_ms`), a week or month to the
-  last weekday close in it. Its holidays are not kept, so for a bar of a day or shorter the newest
-  candle must be of the current trading day (`counts_down_from_todays_candle`); Yahoo sends none on a
-  holiday.
+  measured against TradingView. A Yahoo listing or index abroad (`DataSource::schedule`: the
+  European exchanges 09:00 to 17:30 Central European time, India's 15:30 in Mumbai, the Saudi and
+  Colombian ones) counts to the close of its bar or of its session, whichever comes first
+  (`Schedule::last_close_ms`), a week or month to the last close in it. Their holidays are not kept,
+  so for a bar of a day or shorter the newest candle must be of the current trading day
+  (`counts_down_from_todays_candle`); Yahoo sends none on a holiday. Half days are not kept either:
+  an intraday count goes on to the usual close. A late market counts down the bar its newest prices
+  are filling (`DataSource::market_time_ms`), so `DataSource::data_delay` has to be right.
 - **When it is hidden**, rather than mislead: the setting is off; the type is price-based (Renko,
   Kagi, Line Break, Point & Figure, Range: `ChartType::is_time_based`; Heikin Ashi counts down with
   its candle); the market has no clock-cut bars (`DataSource::counts_down_bars_of`: not line charts,
-  CoinGecko, nor a stock whose exchange's hours are not kept (a European or Saudi listing, a
-  Vietnamese or Russian share), an option, nor a formula of stocks; a Yahoo future or currency pair,
-  and a share, ETF or index of the US and Toronto exchanges, are the exceptions, their hours being
-  known, as are India's); the source publishes no hours and its latest quote does not say the
+  CoinGecko, nor a Vietnamese or Russian share, an option, nor a formula of stocks; a Yahoo future
+  or currency pair, a share, ETF or index of the US and Toronto exchanges and a Yahoo listing or
+  index abroad are counted, their hours being known); the source publishes no hours and its latest quote does not say the
   market is trading (`DataSource::counts_down_only_while_said_open`: biquote;
   `workspace::chart::market_state` asks those charts' quotes, and only one that reads `Live`
   counts, so a closed or unanswered market has no countdown, from the poll after it shuts); the

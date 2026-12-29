@@ -126,3 +126,35 @@ fn colombia_trades_new_yorks_hours_winter_and_summer() {
     assert!(BVC.is_open(utc(summer, 19, 59)));
     assert!(!BVC.is_open(utc(summer, 20, 0)));
 }
+
+/// A bar cut on UTC ends on the next date of Central European time, an hour or two before that
+/// date's session.
+#[test]
+fn a_bars_trading_ends_at_the_last_session_it_reaches() {
+    let day = days_from_civil;
+    let utc = |date: i64, hour: i64| date * DAY_MS + at(hour, 0);
+    let close = |date: i64, hours_ahead: i64| utc(date, 17 - hours_ahead) + at(0, 30);
+    let last = |from: i64, to: i64| CENTRAL_EUROPE.last_close_ms(from, to);
+    // Tuesday 1 December 2026: its day, and its week to Friday.
+    let tuesday = day(2026, 12, 1);
+    assert_eq!(
+        last(utc(tuesday, 0), utc(tuesday + 1, 0)),
+        Some(close(tuesday, 1))
+    );
+    assert_eq!(
+        last(utc(tuesday - 1, 0), utc(tuesday + 6, 0)),
+        Some(close(tuesday + 3, 1))
+    );
+    // March 2026 opens in winter time and closes in summer time, October the other way round.
+    assert_eq!(
+        last(utc(day(2026, 3, 1), 0), utc(day(2026, 4, 1), 0)),
+        Some(close(day(2026, 3, 31), 2))
+    );
+    assert_eq!(
+        last(utc(day(2026, 10, 1), 0), utc(day(2026, 11, 1), 0)),
+        Some(close(day(2026, 10, 30), 1))
+    );
+    // A bar that holds no session.
+    let saturday = day(2026, 12, 5);
+    assert_eq!(last(utc(saturday, 0), utc(saturday + 1, 0)), None);
+}
