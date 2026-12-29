@@ -27,14 +27,14 @@ fn folder_of(scratch: &Scratch, documents: Vec<parse::Fetched>) -> PathBuf {
             Document::LayoutPage { html } => {
                 ("https://www.tradingview.com/chart/".to_owned(), html)
             }
-            Document::Sources { layout, json } => (
+            Document::Sources { layout, json, .. } => (
                 format!(
                     "https://charts-storage.tradingview.com/charts-storage/get/layout/{layout}\
                      /sources?n={index}"
                 ),
                 json,
             ),
-            Document::GlobalSources { json } => (
+            Document::GlobalSources { json, .. } => (
                 format!(
                     "https://charts-storage.tradingview.com/charts-storage/get/user/sources\
                      ?n={index}"

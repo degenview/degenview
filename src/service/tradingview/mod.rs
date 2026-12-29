@@ -11,8 +11,11 @@ pub mod matcher;
 
 use crate::i18n::tr;
 use crate::model::tradingview::Library;
-use crate::model::tradingview::parse::{self, Document, Fetched};
+use crate::model::tradingview::parse::{
+    self, Covered, Document, Fetched, GLOBAL_SET, SHARED_SET, Scope,
+};
 use crate::model::tradingview::placement::{Spot, WINDOW};
+use degenview_market::url::decode_component;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, thiserror::Error)]
@@ -177,9 +180,20 @@ fn route(url: &str) -> Option<Route> {
         {
             Some(Route::Watchlists(matches!(rest, ["all"])))
         }
+        // The app asks for drawings one chart at a time, or (since December 2026) for several at
+        // once in a batch.
         (
             "charts-storage.tradingview.com",
-            ["charts-storage", "get", "layout", layout, "sources"],
+            ["charts-storage", "get", "layout", layout, "sources"]
+            | [
+                "charts-storage",
+                "get",
+                "layout",
+                layout,
+                "sources",
+                "batch",
+                "symbol" | "base",
+            ],
         ) => id(layout).map(Route::Sources),
         ("charts-storage.tradingview.com", ["charts-storage", "get", "user", "sources"]) => {
             Some(Route::GlobalSources)
@@ -197,12 +211,64 @@ fn route(url: &str) -> Option<Route> {
     }
 }
 
+/// What a drawings address asked for, so what its answer lists all of; `None` when that is not
+/// known. Nothing else of the query (which holds the access token) is kept.
+fn scope(url: &str) -> Option<Scope> {
+    let (path, query) = url.split_once('?')?;
+    let value = |name: &str| {
+        query
+            .split('&')
+            .filter_map(|pair| pair.split_once('='))
+            .find(|(key, _)| *key == name)
+            .map(|(_, value)| decode_component(value))
+    };
+    if path.ends_with("/batch/base") {
+        // Each chart asked about, with its price series' id.
+        let charts: serde_json::Map<String, serde_json::Value> =
+            serde_json::from_str(&value("ownerSourceCharts")?).ok()?;
+        return Some(Scope {
+            sets: charts.keys().cloned().collect(),
+            of: Covered::Indicators,
+        });
+    }
+    if value("excludeOwnerSource").is_some() {
+        return Some(Scope {
+            sets: vec![value("chart_id")?],
+            of: Covered::Indicators,
+        });
+    }
+    // An empty symbol asks for the drawings that have no market, which are not imported.
+    let market = value("symbol").filter(|symbol| !symbol.is_empty())?;
+    let sets = if path.ends_with("/user/sources") {
+        vec![GLOBAL_SET.to_owned()]
+    } else if path.ends_with("/batch/symbol") {
+        vec![
+            value("chart_id")?,
+            SHARED_SET.to_owned(),
+            GLOBAL_SET.to_owned(),
+        ]
+    } else {
+        vec![value("chart_id")?]
+    };
+    Some(Scope {
+        sets,
+        of: Covered::Market(market),
+    })
+}
+
 fn document(url: &str, body: Vec<u8>) -> Option<Document> {
     let text = String::from_utf8(body).ok()?;
     Some(match route(url)? {
         Route::LayoutPage => Document::LayoutPage { html: text },
-        Route::Sources(layout) => Document::Sources { layout, json: text },
-        Route::GlobalSources => Document::GlobalSources { json: text },
+        Route::Sources(layout) => Document::Sources {
+            layout,
+            scope: scope(url),
+            json: text,
+        },
+        Route::GlobalSources => Document::GlobalSources {
+            scope: scope(url),
+            json: text,
+        },
         Route::Watchlists(complete) => Document::Watchlists {
             json: text,
             complete,

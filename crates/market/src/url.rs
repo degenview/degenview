@@ -15,6 +15,33 @@ pub fn encode_component(text: &str) -> String {
     out
 }
 
+/// One value of a query string as text again: `+` is a space and `%XX` its byte. A `%` that
+/// starts no byte stays as written, and bytes that are not UTF-8 are replaced.
+pub fn decode_component(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        let escaped = (bytes[at] == b'%')
+            .then(|| bytes.get(at + 1..at + 3))
+            .flatten()
+            .filter(|hex| hex.iter().all(u8::is_ascii_hexdigit))
+            .and_then(|hex| std::str::from_utf8(hex).ok())
+            .and_then(|hex| u8::from_str_radix(hex, 16).ok());
+        match escaped {
+            Some(byte) => {
+                out.push(byte);
+                at += 3;
+            }
+            None => {
+                out.push(if bytes[at] == b'+' { b' ' } else { bytes[at] });
+                at += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -23,6 +50,14 @@ mod tests {
     fn unreserved_characters_stay_and_everything_else_is_escaped() {
         assert_eq!(encode_component("btc-usd_1.5~x"), "btc-usd_1.5~x");
         assert_eq!(encode_component("a b&c=d#e%f"), "a%20b%26c%3Dd%23e%25f");
+    }
+
+    #[test]
+    fn a_query_value_reads_back_as_the_text_it_was() {
+        let text = "a b&c=d#e%f 比特币";
+        assert_eq!(decode_component(&encode_component(text)), text);
+        assert_eq!(decode_component("a+b%3a%2B"), "a b:+");
+        assert_eq!(decode_component("50%, %zz, %+f, %4"), "50%, %zz, % f, %4");
     }
 
     #[test]
