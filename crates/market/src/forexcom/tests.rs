@@ -188,3 +188,38 @@ fn a_quote_is_measured_from_the_day_before() {
     assert_eq!((quote.price, quote.previous_day_price), (1.21, Some(1.10)));
     assert!(!quote.market_closed);
 }
+
+#[test]
+fn a_session_the_broker_opened_is_the_charts_too() {
+    let rig = Rig::new();
+    rig.credentials.save_forexcom(login());
+    rig.http.on("ClientAndTradingAccount", ACCOUNTS);
+    rig.http.on("/market/search", MARKETS);
+    let venue = venue(&rig);
+    let opened = venue.shared_session(&login(), None, || Ok::<_, ()>("b1".to_owned()), |_| false);
+    assert_eq!(opened, Ok("b1".to_owned()));
+    venue.search_tickers("e").expect("hits");
+    assert_eq!(posts(&rig), 0);
+    // And the other way about: the broker is handed the one held, and signs in only when
+    // that one is no longer taken.
+    let held = venue.shared_session(&login(), None, || Err("asked"), |_| true);
+    assert_eq!(held, Ok("b1".to_owned()));
+    let renewed = venue.shared_session(
+        &login(),
+        Some("b1"),
+        || Ok::<_, ()>("b2".to_owned()),
+        |_| false,
+    );
+    assert_eq!(renewed, Ok("b2".to_owned()));
+}
+
+#[test]
+fn a_login_the_broker_had_refused_is_not_sent_by_the_chart() {
+    let rig = Rig::new();
+    rig.credentials.save_forexcom(login());
+    let venue = venue(&rig);
+    let refused = venue.shared_session(&login(), None, || Err("bad password"), |_| true);
+    assert_eq!(refused, Err(Some("bad password")));
+    venue.search_tickers("e").expect_err("refused");
+    assert_eq!(posts(&rig), 0);
+}

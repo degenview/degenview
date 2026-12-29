@@ -1,6 +1,7 @@
 //! The signed-in session. A session token is asked for once and reused until the host refuses it;
 //! a login the host refused is not sent again for a while, so that a mistyped password cannot
-//! lock the account by being retried on every refresh.
+//! lock the account by being retried on every refresh. The broker connection shares the token:
+//! a second sign-in may end the first, and the two would put each other out.
 
 use super::ForexCom;
 use crate::error::{ErrorKind, ProviderError};
@@ -75,12 +76,26 @@ pub(super) struct Session {
     pub spread_betting: bool,
 }
 
+/// The token held for one username.
+struct Held {
+    login: ForexComCredentials,
+    token: String,
+    /// The client account and whether it trades spread bets, once read with this token.
+    account: Option<(i64, bool)>,
+}
+
+impl Held {
+    /// Whether this token is `login`'s. The AppKey opens a session and is no part of one.
+    fn serves(&self, login: &ForexComCredentials) -> bool {
+        self.login.username == login.username && self.login.password == login.password
+    }
+}
+
 #[derive(Default)]
 struct State {
-    /// The session of the login it was opened with.
-    open: Option<(ForexComCredentials, Session)>,
-    /// The login the host refused, and when.
-    refused: Option<(ForexComCredentials, i64)>,
+    held: Vec<Held>,
+    /// The logins the host refused, and when.
+    refused: Vec<(ForexComCredentials, i64)>,
 }
 
 /// StoneX's API over the venue's `Http`.
@@ -102,44 +117,113 @@ impl Api {
 
     /// Signs in with `login` whatever is held, for Test Connection.
     pub(super) fn test(&self, login: &ForexComCredentials) -> Result<(), ProviderError> {
-        let mut state = lock(&self.state);
-        state.open = None;
-        state.refused = None;
-        self.open(&mut state, login).map(|_| ())
-    }
-
-    /// The session of `login`, opened if none is held. The lock is held across the sign-in, so
-    /// requests that arrive together send one.
-    pub(super) fn session(&self, login: &ForexComCredentials) -> Result<Session, ProviderError> {
-        let mut state = lock(&self.state);
-        match &state.open {
-            Some((held, session)) if held == login => Ok(session.clone()),
-            _ => self.open(&mut state, login),
+        {
+            let mut state = lock(&self.state);
+            state
+                .held
+                .retain(|held| held.login.username != login.username);
+            state
+                .refused
+                .retain(|(refused, _)| refused.username != login.username);
         }
+        self.session(login, None).map(|_| ())
     }
 
-    fn open(
+    /// The token held for `login`, unless it is `stale`; else the one `open` signs in for, held
+    /// from then on. `None` is a login refused lately, which `open` is not asked about. The
+    /// caller holds the lock across `open`, so requests that arrive together send one sign-in.
+    fn token<E>(
         &self,
         state: &mut State,
         login: &ForexComCredentials,
-    ) -> Result<Session, ProviderError> {
-        let now = self.clock.now_ms();
-        if let Some((refused, at)) = &state.refused
-            && refused == login
-            && now - at < REFUSED_HOLD_MS
+        stale: Option<&str>,
+        open: impl FnOnce() -> Result<String, E>,
+        refused_login: impl FnOnce(&E) -> bool,
+    ) -> Result<String, Option<E>> {
+        if let Some(held) = state.held.iter().find(|held| held.serves(login))
+            && Some(held.token.as_str()) != stale
         {
-            return Err(error(ErrorKind::Unauthorized));
+            return Ok(held.token.clone());
         }
-        let session = self.sign_in(login).inspect_err(|failure| {
-            if failure.kind == ErrorKind::Unauthorized {
-                state.refused = Some((login.clone(), now));
+        let now = self.clock.now_ms();
+        state.refused.retain(|(_, at)| now - at < REFUSED_HOLD_MS);
+        if state.refused.iter().any(|(refused, _)| refused == login) {
+            return Err(None);
+        }
+        match open() {
+            Ok(token) => {
+                // A sign-in may have ended the username's older session.
+                state
+                    .held
+                    .retain(|held| held.login.username != login.username);
+                state.held.push(Held {
+                    login: login.clone(),
+                    token: token.clone(),
+                    account: None,
+                });
+                Ok(token)
             }
-        })?;
-        state.open = Some((login.clone(), session.clone()));
-        Ok(session)
+            Err(failure) => {
+                if refused_login(&failure) {
+                    state.refused.push((login.clone(), now));
+                }
+                Err(Some(failure))
+            }
+        }
     }
 
-    fn sign_in(&self, login: &ForexComCredentials) -> Result<Session, ProviderError> {
+    /// [`Self::token`] for a caller that signs in itself.
+    pub(super) fn shared<E>(
+        &self,
+        login: &ForexComCredentials,
+        stale: Option<&str>,
+        open: impl FnOnce() -> Result<String, E>,
+        refused_login: impl FnOnce(&E) -> bool,
+    ) -> Result<String, Option<E>> {
+        self.token(&mut lock(&self.state), login, stale, open, refused_login)
+    }
+
+    /// The session of `login` other than `stale`, opened if none is held.
+    pub(super) fn session(
+        &self,
+        login: &ForexComCredentials,
+        stale: Option<&str>,
+    ) -> Result<Session, ProviderError> {
+        let mut state = lock(&self.state);
+        let mut stale = stale.map(str::to_owned);
+        // Twice: a shared token may have ended before the accounts were read with it.
+        for _ in 0..2 {
+            let token = self
+                .token(
+                    &mut state,
+                    login,
+                    stale.as_deref(),
+                    || self.sign_in(login),
+                    |failure| failure.kind == ErrorKind::Unauthorized,
+                )
+                .map_err(|failure| failure.unwrap_or_else(|| error(ErrorKind::Unauthorized)))?;
+            let held = state.held.iter_mut().find(|held| held.token == token);
+            let read = match held.as_ref().and_then(|held| held.account) {
+                Some(read) => Some(read),
+                None => self.account(login, &token)?,
+            };
+            let Some((client_account, spread_betting)) = read else {
+                stale = Some(token);
+                continue;
+            };
+            if let Some(held) = held {
+                held.account = read;
+            }
+            return Ok(Session {
+                token,
+                client_account,
+                spread_betting,
+            });
+        }
+        Err(error(ErrorKind::Unauthorized))
+    }
+
+    fn sign_in(&self, login: &ForexComCredentials) -> Result<String, ProviderError> {
         let body = json!({
             "UserName": login.username,
             "Password": login.password,
@@ -153,20 +237,28 @@ impl Api {
             .post_json(&Request::get(&url), &body.to_string())
             .map_err(|failure| ProviderError::http(DataSource::ForexCom, failure))?;
         let value = read(&answer)?;
-        let Some(token) = field(&value, "session")
+        field(&value, "session")
             .and_then(Value::as_str)
             .filter(|token| !token.is_empty())
-        else {
+            .map(str::to_owned)
             // A second factor, or a password that must be changed, leaves no session: neither
             // can be completed here.
-            return Err(error(ErrorKind::Unauthorized));
-        };
-        self.accounts(login, token)
+            .ok_or_else(|| error(ErrorKind::Unauthorized))
     }
 
-    fn accounts(&self, login: &ForexComCredentials, token: &str) -> Result<Session, ProviderError> {
+    /// The client account and whether it trades spread bets; `None` if `token` is no longer
+    /// taken.
+    fn account(
+        &self,
+        login: &ForexComCredentials,
+        token: &str,
+    ) -> Result<Option<(i64, bool)>, ProviderError> {
         let url = format!("{HOST}/v2/UserAccount/ClientAndTradingAccount");
-        let value = read(&self.send(&url, &login.username, token)?)?;
+        let answer = self.send(&url, &login.username, token)?;
+        if expired(&answer) {
+            return Ok(None);
+        }
+        let value = read(&answer)?;
         let client_account = field(&value, "clientAccounts")
             .and_then(Value::as_array)
             .and_then(|accounts| accounts.first())
@@ -187,11 +279,7 @@ impl Api {
                     })
                 })
         };
-        Ok(Session {
-            token: token.to_owned(),
-            client_account,
-            spread_betting: trades("Spread") && !trades("CFD"),
-        })
+        Ok(Some((client_account, trades("Spread") && !trades("CFD"))))
     }
 
     fn send(&self, url: &str, username: &str, token: &str) -> Result<Answer, ProviderError> {
@@ -211,22 +299,13 @@ impl Api {
         login: &ForexComCredentials,
         path: impl Fn(&Session) -> String,
     ) -> Result<Value, ProviderError> {
-        let mut renewed = false;
+        let mut stale: Option<String> = None;
         loop {
-            let session = self.session(login)?;
+            let session = self.session(login, stale.as_deref())?;
             let url = format!("{TRADING_API}{}", path(&session));
             let answer = self.send(&url, &login.username, &session.token)?;
-            if expired(&answer) && !renewed {
-                renewed = true;
-                let mut state = lock(&self.state);
-                // Another request may already have replaced it.
-                if state
-                    .open
-                    .as_ref()
-                    .is_some_and(|(_, held)| held.token == session.token)
-                {
-                    state.open = None;
-                }
+            if expired(&answer) && stale.is_none() {
+                stale = Some(session.token);
                 continue;
             }
             return read(&answer);

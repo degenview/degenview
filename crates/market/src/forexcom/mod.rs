@@ -56,6 +56,22 @@ impl ForexCom {
     ) -> Result<(), crate::error::ProviderError> {
         self.api.test(&login.trimmed())
     }
+
+    /// The session token of `login` for the broker connection, which shares this venue's:
+    /// FOREX.com may end a session when the same login opens another. Answers the token held,
+    /// unless it is `stale`; else `open` signs in and its token is held for both. `None` is a
+    /// login refused lately (`refused_login` says which failures of `open` are that), which
+    /// `open` is not asked about.
+    pub fn shared_session<E>(
+        &self,
+        login: &ForexComCredentials,
+        stale: Option<&str>,
+        open: impl FnOnce() -> Result<String, E>,
+        refused_login: impl FnOnce(&E) -> bool,
+    ) -> Result<String, Option<E>> {
+        self.api
+            .shared(&login.trimmed(), stale, open, refused_login)
+    }
 }
 
 static INFO: VenueInfo = VenueInfo {

@@ -144,6 +144,19 @@ pub fn forexcom_test_connection(login: &ForexComCredentials) -> Result<(), Provi
     wiring::venues().forexcom.test_connection(login)
 }
 
+/// FOREX.com's session for the broker connection, which shares the chart's (see
+/// `ForexCom::shared_session`).
+pub fn forexcom_shared_session<E>(
+    login: &ForexComCredentials,
+    stale: Option<&str>,
+    open: impl FnOnce() -> Result<String, E>,
+    refused_login: impl FnOnce(&E) -> bool,
+) -> Result<String, Option<E>> {
+    wiring::venues()
+        .forexcom
+        .shared_session(login, stale, open, refused_login)
+}
+
 /// Settings ▸ Market Data ▸ CoinMarketCap ▸ Test Connection, with the key saved (or in the environment).
 pub fn cmc_test_connection() -> Result<(), ProviderError> {
     wiring::venues().cmc.test_connection()

@@ -32,8 +32,9 @@ use degenview_brokers::model::pending::{
 };
 use degenview_brokers::model::reducer::Notice;
 use degenview_brokers::{
-    Broker, BrokerError, BrokerId, BrokerRuntime, BrokerSnapshot, Credentials, Env, NoticeSink,
-    ProductId, Quote, RuntimeConfig, SecretStore, Session, Waker,
+    Broker, BrokerError, BrokerId, BrokerRuntime, BrokerSnapshot, Credentials, Env, ErrorKind,
+    NoticeSink, ProductId, Quote, RuntimeConfig, SecretStore, Session, SharedSessions, Waker,
+    forexcom,
 };
 
 use crate::model::broker;
@@ -44,6 +45,7 @@ use crate::service::work_queue::{self, Pending};
 use crate::store::SharedStore;
 use crate::trading::task::Task;
 use degenview_market_core::lock::lock;
+use degenview_market_core::market::forexcom::ForexComCredentials;
 
 /// The setting that holds submissions sent and not yet confirmed.
 pub const PENDING_KEY: &str = "broker.pending";
@@ -603,12 +605,16 @@ fn operation(receiver: Receiver<Result<(), String>>) -> Operation {
 /// anything else, so a stray variable can never send a signed request elsewhere).
 #[cfg(not(feature = "dev-mock-broker"))]
 fn production_env() -> Env {
-    Env::default().with_network(Arc::new(BrokerNetwork))
+    Env::default()
+        .with_network(Arc::new(BrokerNetwork))
+        .with_sessions(Arc::new(HeldSessions))
 }
 
 #[cfg(feature = "dev-mock-broker")]
 fn production_env() -> Env {
-    let mut env = Env::default().with_network(Arc::new(BrokerNetwork));
+    let mut env = Env::default()
+        .with_network(Arc::new(BrokerNetwork))
+        .with_sessions(Arc::new(HeldSessions));
     if let Ok(url) = std::env::var("DEGENVIEW_MOCK_BROKER_URL") {
         env = env.with_loopback_base_url(url);
     }
@@ -616,6 +622,40 @@ fn production_env() -> Env {
         env = env.with_loopback_ws_url(url);
     }
     env
+}
+
+/// The sign-ins the app holds already, for a broker that must not open its own: FOREX.com's
+/// charts and its broker connection use one session, as a second sign-in may end the first.
+struct HeldSessions;
+
+impl SharedSessions for HeldSessions {
+    fn token(
+        &self,
+        broker: BrokerId,
+        credentials: &Credentials,
+        stale: Option<&str>,
+        open: &mut dyn FnMut() -> degenview_brokers::Result<String>,
+    ) -> degenview_brokers::Result<String> {
+        if broker != forexcom::ID {
+            return open();
+        }
+        let field = |key| credentials.get(key).unwrap_or_default().to_owned();
+        let login = ForexComCredentials {
+            username: field(forexcom::FIELD_USERNAME),
+            password: field(forexcom::FIELD_PASSWORD),
+            app_key: field(forexcom::FIELD_APP_KEY),
+        };
+        let refused =
+            |failure: &BrokerError| matches!(failure.kind, ErrorKind::Auth | ErrorKind::Permission);
+        crate::service::forexcom_shared_session(&login, stale, open, refused).map_err(|failure| {
+            failure.unwrap_or_else(|| {
+                BrokerError::new(
+                    ErrorKind::Auth,
+                    "FOREX.com refused the username, password or AppKey.",
+                )
+            })
+        })
+    }
 }
 
 /// The process-wide secret store as a `SecretStore` the host can own.
