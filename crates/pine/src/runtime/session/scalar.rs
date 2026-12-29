@@ -67,6 +67,16 @@ impl Session {
         self.request_grid.unwrap_or(self.symbol.grid)
     }
 
+    /// The length of a `timeframe.*` function's argument. `""` is the running series' own
+    /// timeframe (inside a request, the requested one); `None` until that is known.
+    fn seconds_of_argument(&self, text: &str) -> Option<f64> {
+        if text.is_empty() {
+            Some(self.bar_seconds).filter(|seconds| *seconds > 0.0)
+        } else {
+            crate::time::seconds_of_timeframe(text)
+        }
+    }
+
     /// Names the period of `seconds` that holds the bar opening at `bar`, for comparing periods: the
     /// start of its bucket on a 24/7 market. A market with closing hours has no bar at the start of
     /// a day, week or month, so there it is the first bar the series has in the bucket: a day and
@@ -197,9 +207,9 @@ impl Session {
             "timeframe.in_seconds" => {
                 let timeframe = self.arg_value(arguments, 0, Some("timeframe"), context)?;
                 let seconds = match timeframe {
-                    RuntimeValue::String(text) => crate::time::seconds_of_timeframe(&text),
-                    // No argument: the chart's own bar length.
-                    RuntimeValue::Na if self.bar_seconds > 0.0 => Some(self.bar_seconds),
+                    RuntimeValue::String(text) => self.seconds_of_argument(&text),
+                    // No argument, or `na`, means what `""` does.
+                    RuntimeValue::Na => self.seconds_of_argument(""),
                     _ => None,
                 };
                 Ok(Some(match seconds {
@@ -210,11 +220,7 @@ impl Session {
             "timeframe.change" => {
                 let timeframe = self.arg_value(arguments, 0, Some("timeframe"), context)?;
                 let seconds = match timeframe {
-                    // An empty timeframe is the running series' own.
-                    RuntimeValue::String(text) if text.is_empty() => {
-                        Some(self.bar_seconds).filter(|seconds| *seconds > 0.0)
-                    }
-                    RuntimeValue::String(text) => crate::time::seconds_of_timeframe(&text),
+                    RuntimeValue::String(text) => self.seconds_of_argument(&text),
                     _ => None,
                 };
                 Ok(Some(match seconds {
