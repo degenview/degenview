@@ -45,6 +45,7 @@ pub mod sheet_parts;
 pub mod source_logo;
 pub mod sparkline;
 pub mod split;
+pub mod split_color_well;
 mod star;
 mod steps;
 mod tab_bar;
@@ -96,6 +97,7 @@ pub use pill::{
     tile_chip_text_width, value_chip,
 };
 pub use promise::promises;
+pub use split_color_well::split_color_well;
 pub use star::{paint_star, star_button};
 pub use steps::{Opens, Step, steps, steps_bare};
 pub use tab_bar::{

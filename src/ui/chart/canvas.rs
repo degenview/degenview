@@ -106,9 +106,25 @@ pub struct CanvasStyle {
     pub ohlc_readout: bool,
     /// Whether the last price's tag carries the time the forming bar has left.
     pub bar_countdown: bool,
-    /// Whether the last price has its tag on the axis and its line across the plot.
+    /// Whether the last price has its tag on the axis.
     pub last_price_label: bool,
-    pub last_price_line: bool,
+    /// The last price's line across the plot, resolved against the theme.
+    pub last_price_line: Option<LineStyle>,
+    /// Explicitly picked colour for the last price's line and tag. `None` keeps the change colour,
+    /// so the default look is unchanged; once picked it survives theme switches.
+    pub last_price_line_color_override: Option<Color32>,
+    /// Whether the highest price in view has its tag on the axis and its line across the plot.
+    pub max_price_label: bool,
+    /// The highest price's line across the plot, resolved against the theme.
+    pub max_price_line: Option<LineStyle>,
+    /// Explicitly picked colour for the maximum price's line and tag.
+    pub max_price_line_color_override: Option<Color32>,
+    /// Whether the lowest price in view has its tag on the axis and its line across the plot.
+    pub min_price_label: bool,
+    /// The lowest price's line across the plot, resolved against the theme.
+    pub min_price_line: Option<LineStyle>,
+    /// Explicitly picked colour for the minimum price's line and tag.
+    pub min_price_line_color_override: Option<Color32>,
 }
 
 /// What a picture of the chart changes in its canvas without touching the chart's settings.
@@ -246,7 +262,14 @@ impl CanvasStyle {
             ohlc_readout: canvas.ohlc_readout,
             bar_countdown: canvas.bar_countdown,
             last_price_label: canvas.last_price_label,
-            last_price_line: canvas.last_price_line,
+            last_price_line: line(&canvas.last_price_line, colors.text),
+            last_price_line_color_override: canvas.last_price_line.color.map(rgba),
+            max_price_label: canvas.max_price_label,
+            max_price_line: line(&canvas.max_price_line, colors.text),
+            max_price_line_color_override: canvas.max_price_line.color.map(rgba),
+            min_price_label: canvas.min_price_label,
+            min_price_line: line(&canvas.min_price_line, colors.text),
+            min_price_line_color_override: canvas.min_price_line.color.map(rgba),
         }
     }
 

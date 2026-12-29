@@ -446,7 +446,7 @@ fn the_last_prices_label_and_line_toggle_apart_on_the_clicked_chart_only() {
     let second = rig.chart("ETHUSDT", 50.0);
     let shown = |rig: &mut Rig, id| {
         let canvas = rig.chart_mut(id).chart.appearance().canvas;
-        (canvas.last_price_label, canvas.last_price_line)
+        (canvas.last_price_label, canvas.last_price_line.visible)
     };
     let context = rig.open(first, 100.0);
     rig.run(context.clone(), Command::ToggleLastPriceLabel);

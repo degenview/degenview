@@ -565,6 +565,7 @@ impl ChartCard {
         };
         self.paint_session_shade(painter, &areas, shown, &column);
         self.draw_grid(&main_painter, plot, rect, scale, style, &tick_xs);
+        self.draw_extreme_prices(painter, plot, rect, scale, shown, style);
         canvas::paint_scale_lines(
             painter,
             plot,

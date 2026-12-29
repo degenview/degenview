@@ -19,6 +19,7 @@ use crate::ui::chart::card::ChartCard;
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::settings::card;
+use crate::ui::theme;
 use eframe::egui::{self, Id, Sense, Stroke, StrokeKind, Ui, vec2};
 
 /// The width of a switch: the column rows without one keep free (or put a preview in), so the
@@ -431,6 +432,7 @@ fn scales_rows(ui: &mut Ui, canvas: &mut ChartCanvas, defaults: &CanvasStyle) {
     );
     scale_chart_only_row(ui, &mut canvas.scale_chart_only);
     last_price_rows(ui, canvas);
+    extreme_price_rows(ui, canvas);
     countdown_row(ui, &mut canvas.bar_countdown);
 }
 
@@ -458,26 +460,179 @@ fn scale_chart_only_row(ui: &mut Ui, on: &mut bool) {
     );
 }
 
-/// The last price's tag on the axis and its line across the plot, each with a switch.
+/// The last price: its tag on the axis and its line across the plot, each with its own label
+/// switch, line switch, thickness and colour.
 fn last_price_rows(ui: &mut Ui, canvas: &mut ChartCanvas) {
-    card::card(
+    last_price_row(
         ui,
         Icon::Tag,
-        tr!("Last price label"),
-        Some(tr!("The last price's tag on the price axis.")),
-        |ui| {
-            card::switch(ui, &mut canvas.last_price_label);
-        },
+        tr!("Last price"),
+        tr!("The last price: its tag on the price axis and its line across the chart."),
+        &mut canvas.last_price_label,
+        &mut canvas.last_price_line,
+        ui.make_persistent_id("last_price"),
     );
-    card::card(
+}
+
+fn last_price_row(
+    ui: &mut Ui,
+    icon: Icon,
+    title: &str,
+    hint: &str,
+    label: &mut bool,
+    line: &mut LineAppearance,
+    id: Id,
+) {
+    card::group(ui, false, icon, None, |ui, _room| {
+        ui.set_max_width(ui.available_width());
+        ui.spacing_mut().item_spacing.y = 3.0;
+        ui.label(crate::ui::kit::text(
+            title,
+            12.0,
+            crate::ui::kit::SEMIBOLD,
+            theme::text_primary(),
+        ));
+        ui.add(
+            egui::Label::new(crate::ui::kit::text(
+                hint,
+                10.5,
+                crate::ui::kit::REGULAR,
+                theme::text_secondary(),
+            ))
+            .wrap(),
+        );
+        ui.horizontal(|ui| {
+            ui.label(kit::text(
+                tr!("Label"),
+                11.0,
+                kit::REGULAR,
+                theme::text_secondary(),
+            ));
+            card::switch(ui, label);
+            ui.label(kit::text(
+                tr!("Line"),
+                11.0,
+                kit::REGULAR,
+                theme::text_secondary(),
+            ));
+            card::switch(ui, &mut line.visible);
+            ui.label(kit::text(
+                tr!("Thickness"),
+                11.0,
+                kit::REGULAR,
+                theme::text_secondary(),
+            ));
+            width_stepper(ui, id.with("width"), &mut line.width);
+            if reset_once_set(ui, line.color.is_some()) {
+                line.color = None;
+            }
+            if let Some(picked) = kit::split_color_well(
+                ui,
+                vec2(44.0, 24.0),
+                tr!("Color"),
+                theme::up(),
+                theme::down(),
+                line.color
+                    .map(|[r, g, b, a]| egui::Color32::from_rgba_unmultiplied(r, g, b, a)),
+                egui::color_picker::Alpha::OnlyBlend,
+            ) {
+                line.color = Some(picked.to_srgba_unmultiplied());
+            }
+        });
+        if line.color.is_none() {
+            ui.add(
+                egui::Label::new(crate::ui::kit::text(
+                    tr!("Last price color follows price change color by default"),
+                    10.5,
+                    crate::ui::kit::REGULAR,
+                    theme::text_tertiary(),
+                ))
+                .wrap(),
+            );
+        }
+    });
+}
+
+/// The maximum and the minimum price in view: each has a tag on the axis and a line across the
+/// plot, each with its own label switch, line switch, thickness and colour.
+fn extreme_price_rows(ui: &mut Ui, canvas: &mut ChartCanvas) {
+    extreme_price_row(
         ui,
-        Icon::LineDiagonal,
-        tr!("Last price line"),
-        Some(tr!("The dotted line across the chart at the last price.")),
-        |ui| {
-            card::switch(ui, &mut canvas.last_price_line);
-        },
+        Icon::ArrowUp,
+        tr!("Maximum price"),
+        tr!("The highest price in view: its tag on the price axis and its line across the chart."),
+        &mut canvas.max_price_label,
+        &mut canvas.max_price_line,
+        ui.make_persistent_id("max_price"),
     );
+    extreme_price_row(
+        ui,
+        Icon::ArrowDown,
+        tr!("Minimum price"),
+        tr!("The lowest price in view: its tag on the price axis and its line across the chart."),
+        &mut canvas.min_price_label,
+        &mut canvas.min_price_line,
+        ui.make_persistent_id("min_price"),
+    );
+}
+
+fn extreme_price_row(
+    ui: &mut Ui,
+    icon: Icon,
+    title: &str,
+    hint: &str,
+    label: &mut bool,
+    line: &mut LineAppearance,
+    id: Id,
+) {
+    card::group(ui, false, icon, None, |ui, _room| {
+        ui.set_max_width(ui.available_width());
+        ui.spacing_mut().item_spacing.y = 3.0;
+        ui.label(crate::ui::kit::text(
+            title,
+            12.0,
+            crate::ui::kit::SEMIBOLD,
+            theme::text_primary(),
+        ));
+        ui.add(
+            egui::Label::new(crate::ui::kit::text(
+                hint,
+                10.5,
+                crate::ui::kit::REGULAR,
+                theme::text_secondary(),
+            ))
+            .wrap(),
+        );
+        ui.horizontal(|ui| {
+            ui.label(kit::text(
+                tr!("Label"),
+                11.0,
+                kit::REGULAR,
+                theme::text_secondary(),
+            ));
+            card::switch(ui, label);
+            ui.label(kit::text(
+                tr!("Line"),
+                11.0,
+                kit::REGULAR,
+                theme::text_secondary(),
+            ));
+            card::switch(ui, &mut line.visible);
+            ui.label(kit::text(
+                tr!("Thickness"),
+                11.0,
+                kit::REGULAR,
+                theme::text_secondary(),
+            ));
+            width_stepper(ui, id.with("width"), &mut line.width);
+            color_control(
+                ui,
+                tr!("Color"),
+                &mut line.color,
+                swatch(theme::text_secondary()),
+            );
+        });
+    });
 }
 
 /// The time the forming bar has left, under the last price's tag on the axis. Set per chart, and
@@ -627,7 +782,7 @@ mod tests {
             canvas.ohlc_readout = false;
             canvas.bar_countdown = false;
             canvas.last_price_label = false;
-            canvas.last_price_line = false;
+            canvas.last_price_line.visible = false;
         }
         assert!(draw(&mut card) > 600.0);
         assert!(

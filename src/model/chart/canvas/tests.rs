@@ -1,6 +1,7 @@
 #![allow(clippy::field_reassign_with_default)]
 use super::*;
 use crate::model::ChartAppearance;
+use serde_json::json;
 
 fn close(a: f64, b: f64) -> bool {
     (a - b).abs() <= 1e-9 * a.abs().max(b.abs()).max(1.0)
@@ -22,7 +23,7 @@ fn the_default_canvas_follows_the_theme_everywhere() {
     assert_eq!(canvas.buttons.navigation, ButtonVisibility::OnHover);
     assert!(canvas.ohlc_readout);
     assert!(canvas.bar_countdown);
-    assert!(canvas.last_price_label && canvas.last_price_line);
+    assert!(canvas.last_price_label && canvas.last_price_line.visible);
     assert_eq!(
         canvas.margins,
         ChartMargins {
@@ -49,7 +50,7 @@ fn the_canvas_round_trips_through_json() {
     canvas.ohlc_readout = false;
     canvas.bar_countdown = false;
     canvas.last_price_label = false;
-    canvas.last_price_line = false;
+    canvas.last_price_line.visible = false;
     let encoded = serde_json::to_string(&canvas).expect("serialize");
     let decoded: ChartCanvas = serde_json::from_str(&encoded).expect("deserialize");
     assert_eq!(decoded, canvas);
@@ -108,18 +109,23 @@ fn the_last_price_is_written_only_when_a_part_of_it_is_hidden() {
         let row = serde_json::to_value(canvas).expect("serialize");
         ["last_price_label", "last_price_line"].map(|key| row.get(key).cloned())
     };
-    let off = Some(serde_json::Value::Bool(false));
+    let off =
+        Some(serde_json::json!({"visible": false, "color": null, "dash": "dotted", "width": 1}));
+    let mut canvas = ChartCanvas::default();
+    let off_label = Some(serde_json::Value::Bool(false));
+    let off_line =
+        Some(serde_json::json!({"visible": false, "color": null, "dash": "dotted", "width": 1}));
     let mut canvas = ChartCanvas::default();
     assert_eq!(keys(canvas), [None, None]);
     // A canvas saved before the settings, which has neither key, shows both.
     let row = serde_json::to_value(canvas).expect("serialize");
     let restored: ChartCanvas = serde_json::from_value(row).expect("decode");
-    assert!(restored.last_price_label && restored.last_price_line);
+    assert!(restored.last_price_label && restored.last_price_line.visible);
 
-    canvas.last_price_line = false;
-    assert_eq!(keys(canvas), [None, off.clone()]);
+    canvas.last_price_line.visible = false;
+    assert_eq!(keys(canvas), [None, off_line.clone()]);
     canvas.last_price_label = false;
-    assert_eq!(keys(canvas), [off.clone(), off]);
+    assert_eq!(keys(canvas), [off_label.clone(), off_line]);
     assert!(canvas.bar_countdown, "the countdown is its own switch");
 }
 

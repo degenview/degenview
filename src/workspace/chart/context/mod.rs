@@ -737,7 +737,23 @@ impl ChartWorkspace {
             }
             Command::ToggleLastPriceLine => {
                 let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
-                canvas.last_price_line = !canvas.last_price_line;
+                canvas.last_price_line.visible = !canvas.last_price_line.visible;
+            }
+            Command::ToggleMaxPriceLabel => {
+                let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
+                canvas.max_price_label = !canvas.max_price_label;
+            }
+            Command::ToggleMaxPriceLine => {
+                let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
+                canvas.max_price_line.visible = !canvas.max_price_line.visible;
+            }
+            Command::ToggleMinPriceLabel => {
+                let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
+                canvas.min_price_label = !canvas.min_price_label;
+            }
+            Command::ToggleMinPriceLine => {
+                let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
+                canvas.min_price_line.visible = !canvas.min_price_line.visible;
             }
             Command::OpenFinancials => {
                 let chart = &self.charts[index];

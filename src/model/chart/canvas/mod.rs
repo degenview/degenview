@@ -21,7 +21,9 @@ use crate::model::chart::events::EventMarkers;
 use crate::model::chart::kind::{LineDash, Rgba};
 use crate::model::chart::viewport::BarWidths;
 use crate::model::pine::instance::PaneLayout;
+use serde::de::Visitor;
 use serde::{Deserialize, Serialize};
+use std::fmt;
 
 // MARK: Background
 
@@ -63,7 +65,7 @@ pub struct BackgroundAppearance {
 
 /// One kind of line on the canvas. Each setting exposes only the properties that mean something
 /// for it (a grid line is always one point wide, a crosshair has a width).
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(default)]
 pub struct LineAppearance {
     pub visible: bool,
@@ -72,6 +74,61 @@ pub struct LineAppearance {
     pub dash: LineDash,
     /// In points, [`LINE_WIDTHS`].
     pub width: u8,
+}
+
+impl<'de> Deserialize<'de> for LineAppearance {
+    /// Accepts either a boolean (legacy: `true`/`false` for on/off) or a mapping of fields, so
+    /// saved layouts from before `last_price_line` became a struct still load.
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        struct LineAppearanceVisitor;
+        impl<'de> Visitor<'de> for LineAppearanceVisitor {
+            type Value = LineAppearance;
+            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+                formatter.write_str("a boolean or a line appearance mapping")
+            }
+            fn visit_bool<E>(self, v: bool) -> Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                Ok(LineAppearance {
+                    visible: v,
+                    color: None,
+                    dash: LineDash::Dotted,
+                    width: 1,
+                })
+            }
+            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                let mut visible = None;
+                let mut color = None;
+                let mut dash = None;
+                let mut width = None;
+                while let Some(key) = map.next_key::<String>()? {
+                    match key.as_str() {
+                        "visible" => visible = Some(map.next_value()?),
+                        "color" => color = map.next_value()?,
+                        "dash" => dash = Some(map.next_value()?),
+                        "width" => width = Some(map.next_value()?),
+                        _ => {
+                            map.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(LineAppearance {
+                    visible: visible.unwrap_or(true),
+                    color,
+                    dash: dash.unwrap_or(LineDash::default()),
+                    width: width.unwrap_or(1),
+                })
+            }
+        }
+        deserializer.deserialize_any(LineAppearanceVisitor)
+    }
 }
 
 pub const LINE_WIDTHS: std::ops::RangeInclusive<u8> = 1..=4;
@@ -329,9 +386,23 @@ pub struct ChartCanvas {
     /// only when off, for the same reason.
     #[serde(skip_serializing_if = "is_on")]
     pub last_price_label: bool,
-    /// Whether the last price has its line across the plot. Written only when off, too.
-    #[serde(skip_serializing_if = "is_on")]
-    pub last_price_line: bool,
+    /// Whether the last price has its line across the plot, and its style. Written only when off.
+    #[serde(skip_serializing_if = "is_line_on")]
+    pub last_price_line: LineAppearance,
+    /// Whether the highest price in view is written on the price axis, with its line across the
+    /// plot. Written only when on.
+    #[serde(skip_serializing_if = "is_off")]
+    pub max_price_label: bool,
+    /// The highest price's line across the plot. Written only when on.
+    #[serde(skip_serializing_if = "line_off")]
+    pub max_price_line: LineAppearance,
+    /// Whether the lowest price in view is written on the price axis, with its line across the
+    /// plot. Written only when on.
+    #[serde(skip_serializing_if = "is_off")]
+    pub min_price_label: bool,
+    /// The lowest price's line across the plot. Written only when on.
+    #[serde(skip_serializing_if = "line_off")]
+    pub min_price_line: LineAppearance,
     /// TradingView's "Scale price chart only": the automatic price range fits the main series
     /// (and the markets compared with it) and no indicator or script, which are drawn off the
     /// scale where they fall outside it. Written only when set, so a build that predates it
@@ -441,6 +512,17 @@ fn is_off(on: &bool) -> bool {
     !*on
 }
 
+/// Whether a line appearance is switched off: its `visible` flag is false.
+fn line_off(app: &LineAppearance) -> bool {
+    !app.visible
+}
+
+/// For a line that is on by default: skip serializing while visible (on), so only an explicit
+/// opt-out is written, mirroring the old `last_price_line: bool` behaviour.
+fn is_line_on(app: &LineAppearance) -> bool {
+    app.visible
+}
+
 /// For a switch that is on unless turned off.
 fn is_on(on: &bool) -> bool {
     *on
@@ -462,7 +544,21 @@ impl Default for ChartCanvas {
             ohlc_readout: true,
             bar_countdown: true,
             last_price_label: true,
-            last_price_line: true,
+            last_price_line: LineAppearance::new(LineDash::Dotted),
+            max_price_label: false,
+            max_price_line: LineAppearance {
+                visible: false,
+                color: None,
+                dash: LineDash::Dotted,
+                width: 1,
+            },
+            min_price_label: false,
+            min_price_line: LineAppearance {
+                visible: false,
+                color: None,
+                dash: LineDash::Dotted,
+                width: 1,
+            },
             scale_chart_only: false,
             events: EventMarkers::default(),
             status_line: StatusLine::default(),
@@ -477,6 +573,7 @@ impl ChartCanvas {
         self.horizontal_grid = self.horizontal_grid.sanitized();
         self.pane_separator = self.pane_separator.sanitized();
         self.crosshair = self.crosshair.sanitized();
+        self.last_price_line = self.last_price_line.sanitized();
         self.margins = self.margins.sanitized();
         self
     }

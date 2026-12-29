@@ -450,7 +450,11 @@ fn axes_get_their_own_menus_not_the_background_one() {
         [
             "Last price label",
             "Countdown to bar close",
-            "Last price line"
+            "Maximum price label",
+            "Minimum price label",
+            "Last price line",
+            "Maximum price line",
+            "Minimum price line"
         ]
     );
     // One mode is marked, the active one, and each row sets exactly its own.
@@ -535,7 +539,7 @@ fn the_price_axis_menu_marks_the_parts_of_the_last_price_that_are_shown() {
     assert_eq!(marked(&facts), [true, true], "both by default");
     facts.canvas.last_price_label = false;
     assert_eq!(marked(&facts), [false, true]);
-    facts.canvas.last_price_line = false;
+    facts.canvas.last_price_line.visible = false;
     assert_eq!(marked(&facts), [false, false]);
 }
 

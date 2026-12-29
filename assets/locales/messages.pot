@@ -447,12 +447,14 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid ""
-"A day is a UTC date: the Colombian exchange trades from 09:30 to 16:00 in New "
-"York time."
+"A day is a UTC date: India's National Stock Exchange trades from 09:15 to "
+"15:30 in Mumbai."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
-msgid "A day is a UTC date: India's National Stock Exchange trades from 09:15 to 15:30 in Mumbai."
+msgid ""
+"A day is a UTC date: the Colombian exchange trades from 09:30 to 16:00 in New "
+"York time."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -3135,6 +3137,12 @@ msgstr ""
 msgid "Borders"
 msgstr ""
 
+#: src/ui/settings/dxfeed.rs
+msgid ""
+"Both are kept in the system's password storage. Leave empty to keep the saved "
+"ones."
+msgstr ""
+
 #: src/model/drawings/style.rs
 #: src/ui/chart/settings/canvas.rs
 msgid "Bottom"
@@ -4682,6 +4690,10 @@ msgstr ""
 msgid "Client name, e.g. Claude Desktop"
 msgstr ""
 
+#: src/ui/settings/dxfeed.rs
+msgid "Client secret"
+msgstr ""
+
 #: src/ui/mcp/activity.rs
 msgid "Client: {name} ({id})"
 msgstr ""
@@ -4911,14 +4923,7 @@ msgstr ""
 msgid "Colombian exchange days"
 msgstr ""
 
-#: src/model/session_stats/mod.rs
-msgid "Indian exchange days"
-msgstr ""
-
-#: src/ui/chart/symbol_picker/mod.rs
-msgid "Indian indices"
-msgstr ""
-
+#: src/ui/chart/settings/canvas.rs
 #: src/ui/drawing/properties/style.rs
 msgid "Color"
 msgstr ""
@@ -6234,6 +6239,13 @@ msgstr ""
 msgid ""
 "Create an API key. Tick Query Funds, Query open orders & trades and Query "
 "closed orders & trades: DegenView reads balances, orders and fills with them."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid ""
+"Create an OAuth application with the read scope at tastytrade (Manage ▸ My "
+"Profile ▸ API), then a grant for it. DegenView fetches the daily quote token"
+" itself."
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -10070,10 +10082,6 @@ msgstr ""
 msgid "Hide Others"
 msgstr ""
 
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Hide trading panel"
-msgstr ""
-
 #: src/pine_studio/menu_bar/view.rs
 msgid "Hide Preview Chart"
 msgstr ""
@@ -10152,6 +10160,10 @@ msgstr ""
 
 #: src/ui/trade/panel_header.rs
 msgid "Hide trading on charts"
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Hide trading panel"
 msgstr ""
 
 #: src/native_bridge.rs
@@ -10846,6 +10858,14 @@ msgstr ""
 msgid "Indexed to 100"
 msgstr ""
 
+#: src/model/session_stats/mod.rs
+msgid "Indian exchange days"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Indian indices"
+msgstr ""
+
 #: src/model/pine/script.rs
 #: src/pine_studio/drawer/mod.rs
 #: src/ui/chart/object_tree/mod.rs
@@ -10971,6 +10991,10 @@ msgstr ""
 
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Interval"
+msgstr ""
+
+#: src/ui/chart/session_menu.rs
+msgid "Intraday bars of this session may be 15 minutes late."
 msgstr ""
 
 #: src/model/watchlist/mod.rs
@@ -11359,6 +11383,7 @@ msgstr ""
 msgid "LIVE · {name}"
 msgstr ""
 
+#: src/ui/chart/settings/canvas.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Label"
 msgstr ""
@@ -11476,17 +11501,20 @@ msgid "Last payment date"
 msgstr ""
 
 #: src/model/watchlist/mod.rs
+#: src/ui/chart/settings/canvas.rs
 #: src/ui/fundamentals/financials/overview.rs
 msgid "Last price"
 msgstr ""
 
-#: src/model/chart/context/mod.rs
 #: src/ui/chart/settings/canvas.rs
+msgid "Last price color follows price change color by default"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
 msgid "Last price label"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
-#: src/ui/chart/settings/canvas.rs
 msgid "Last price line"
 msgstr ""
 
@@ -11771,6 +11799,7 @@ msgstr ""
 msgid "Limited"
 msgstr ""
 
+#: src/ui/chart/settings/canvas.rs
 #: src/ui/chart/settings/overlay.rs
 #: src/ui/drawing/properties/style.rs
 msgid "Line"
@@ -12732,6 +12761,18 @@ msgstr ""
 msgid "Maximum permissions"
 msgstr ""
 
+#: src/ui/chart/settings/canvas.rs
+msgid "Maximum price"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "Maximum price label"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "Maximum price line"
+msgstr ""
+
 #: src/ui/settings/data_sources/push.rs
 msgid "May add and describe symbols"
 msgstr ""
@@ -12913,6 +12954,18 @@ msgstr ""
 
 #: src/model/paper/ticket.rs
 msgid "Minimum is {minimum}."
+msgstr ""
+
+#: src/ui/chart/settings/canvas.rs
+msgid "Minimum price"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "Minimum price label"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "Minimum price line"
 msgstr ""
 
 #: src/ui/portfolio/transactions.rs
@@ -15131,6 +15184,10 @@ msgstr ""
 msgid "Open positions"
 msgstr ""
 
+#: src/ui/settings/dxfeed.rs
+msgid "Open tastytrade"
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid "Open the API Keys section of the dashboard and generate a key."
 msgstr ""
@@ -17298,6 +17355,10 @@ msgstr ""
 msgid "Refresh"
 msgstr ""
 
+#: src/ui/settings/dxfeed.rs
+msgid "Refresh token"
+msgstr ""
+
 #: src/ui/settings/data_sources/detail.rs
 msgid "Refused requests"
 msgstr ""
@@ -17488,6 +17549,10 @@ msgstr ""
 
 #: src/model/mcp/mod.rs
 msgid "Remove charts"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Remove credentials"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -19645,14 +19710,6 @@ msgstr ""
 msgid "Show Next Tab"
 msgstr ""
 
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Show trading panel"
-msgstr ""
-
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Trading panel"
-msgstr ""
-
 #: src/pine_studio/menu_bar/view.rs
 msgid "Show Preview Chart"
 msgstr ""
@@ -19825,6 +19882,10 @@ msgstr ""
 
 #: src/ui/trade/panel_header.rs
 msgid "Show trading on charts"
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Show trading panel"
 msgstr ""
 
 #: src/ui/settings/brokers.rs
@@ -20059,6 +20120,10 @@ msgstr ""
 msgid "Signed in"
 msgstr ""
 
+#: src/ui/settings/dxfeed.rs
+msgid "Signed in to tastytrade."
+msgstr ""
+
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Signed in with Alpaca."
 msgstr ""
@@ -20069,6 +20134,10 @@ msgstr ""
 
 #: src/service/alpaca_sign_in/loopback.rs
 msgid "Signing in with Alpaca was cancelled. You can close this tab."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signing in…"
 msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
@@ -21872,6 +21941,14 @@ msgstr ""
 msgid "The corner the arc is centred on"
 msgstr ""
 
+#: src/host/settings/forms.rs
+msgid "The credentials could not be removed: {error}"
+msgstr ""
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be saved: {error}"
+msgstr ""
+
 #: src/ui/settings/data_sources/mod.rs
 msgid ""
 "The current token stops working at once. Programs that use it need the new "
@@ -21923,10 +22000,6 @@ msgid ""
 "The difference between a fast and a slow EMA, a signal line of that "
 "difference, and a histogram of the gap. The histogram is darker while momentum"
 " is growing. A MACD line crossing its signal is the classic trigger."
-msgstr ""
-
-#: src/ui/chart/settings/canvas.rs
-msgid "The dotted line across the chart at the last price."
 msgstr ""
 
 #: src/service/update/archive.rs
@@ -22050,6 +22123,12 @@ msgstr ""
 msgid "The highest high and lowest low of the last N bars."
 msgstr ""
 
+#: src/ui/chart/settings/canvas.rs
+msgid ""
+"The highest price in view: its tag on the price axis and its line across the "
+"chart."
+msgstr ""
+
 #: src/model/editor_theme/roles.rs
 msgid "The highlighted row of the suggestion list."
 msgstr ""
@@ -22135,11 +22214,11 @@ msgid "The last autosave could not be written. Choose Save layout."
 msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
-msgid "The last price's tag on the price axis."
+msgid "The last price's tag shows the price alone."
 msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
-msgid "The last price's tag shows the price alone."
+msgid "The last price: its tag on the price axis and its line across the chart."
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs
@@ -22186,6 +22265,12 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "The longest bar, in percent of the range's width."
+msgstr ""
+
+#: src/ui/chart/settings/canvas.rs
+msgid ""
+"The lowest price in view: its tag on the price axis and its line across the "
+"chart."
 msgstr ""
 
 #: src/ui/snapshot_studio/window/toolbar.rs
@@ -22242,10 +22327,6 @@ msgstr ""
 
 #: src/ui/workspace/layout_prompts.rs
 msgid "The name is also the tab title."
-msgstr ""
-
-#: src/ui/chart/session_menu.rs
-msgid "Intraday bars of this session may be 15 minutes late."
 msgstr ""
 
 #: src/ui/chart/session_menu.rs
@@ -22536,6 +22617,10 @@ msgstr ""
 msgid ""
 "The saved MCP credentials do not match the seal kept in the Keychain, so they "
 "were changed outside DegenView. The server stays off."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "The saved credentials could not be read. Enter them again."
 msgstr ""
 
 #: src/ui/alert/pine_editor.rs
@@ -22987,6 +23072,7 @@ msgstr ""
 msgid "Thick line"
 msgstr ""
 
+#: src/ui/chart/settings/canvas.rs
 #: src/ui/drawing/properties/fib_pages.rs
 #: src/ui/drawing/properties/levels.rs
 #: src/ui/drawing/properties/style.rs
@@ -23850,6 +23936,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Trading hours"
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Trading panel"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -26460,6 +26550,18 @@ msgstr[1] ""
 
 #: src/model/editor_theme/roles.rs
 msgid "ta.sma, plot, input.int and the other functions Pine provides."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade could not be reached. It will be tried again."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not accept the client secret or refresh token."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not give a quote token."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -30214,60 +30316,4 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Create an OAuth application with the read scope at tastytrade (Manage ▸ My Profile ▸ API), then a grant for it. DegenView fetches the daily quote token itself."
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Open tastytrade"
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Client secret"
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Refresh token"
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Both are kept in the system's password storage. Leave empty to keep the saved ones."
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Signing in…"
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Signed in to tastytrade."
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Remove credentials"
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "tastytrade did not accept the client secret or refresh token."
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "tastytrade could not be reached. It will be tried again."
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "tastytrade did not give a quote token."
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "The saved credentials could not be read. Enter them again."
-msgstr ""
-
-#: src/host/settings/forms.rs
-msgid "The credentials could not be removed: {error}"
-msgstr ""
-
-#: src/host/settings/forms.rs
-msgid "The credentials could not be saved: {error}"
 msgstr ""

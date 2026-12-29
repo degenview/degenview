@@ -141,6 +141,14 @@ those colours writes.
   axis's width, and an extended-hours price keeps its own tag and line. Per chart, in the Scales
   section of this page and in the price axis' right-click menu, under *Labels* and *Lines* as in
   TradingView. On by default; written only when off.
+- **Maximum price label / Maximum price line / Minimum price label / Minimum price line.** On/off for
+  the highest and lowest price in view: each has its own tag on the price axis and its dotted line
+  across the plot (`max_price_label`, `max_price_line`, `min_price_label`, `min_price_line`), each
+  with its own label switch, line switch, thickness (1–4 pt) and colour (`None` = the theme's text
+  colour). The label and the line are apart from each other, as the last price's. The line is painted
+  over the grid and under the candles so it never covers the series; the tag stands on the price axis
+  beside the plot. Off by default; written only when on. Per chart, in the Scales section of this page
+  and in the price axis' right-click menu, under *Labels* and *Lines* as in TradingView.
 - **Countdown to bar close.** On/off for the time the forming bar has left, a second row inside the
   main series' last-price tag (the only row where the label is off) on the price axis ([the countdown](#countdown-to-bar-close) below).
   Per chart, in the Scales section of this page and in the price axis' right-click menu. On by
@@ -333,10 +341,11 @@ Not offered: an eyedropper and a numeric RGB/HSB mode.
 
 ## Layering
 
-Back to front: backdrop → grid → watermark → script backgrounds → the price chart's sources →
-strategy trades → drawings → event markers → [DegenView mark, when the price chart is the lowest pane] → replay
-overlay → last-price tag → time axis → script panes ([DegenView mark] in the lowest one) and their
-separators → crosshair → paper-trading markers → navigation buttons.
+Back to front: backdrop → grid → extreme price tags and lines → watermark → script backgrounds →
+the price chart's sources → strategy trades → drawings → event markers → [DegenView mark, when the
+price chart is the lowest pane] → replay overlay → last-price tag → time axis → script panes
+([DegenView mark] in the lowest one) and their separators → crosshair → paper-trading markers →
+navigation buttons.
 
 ### The price chart's sources
 
