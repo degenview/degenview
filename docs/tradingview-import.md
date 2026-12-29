@@ -145,8 +145,10 @@ deleted (TradingView sends no marker for that; a `null` is honoured if there is 
 for is in the address (`service::tradingview` `scope`): a market in one set (`symbol` and
 `chart_id`), in a batch also the layout's shared set and the global one, or the indicator panes of
 some charts (`excludeOwnerSource`, `ownerSourceCharts`). An answer about a market speaks only for
-drawings on the price chart. An address that says neither, a failed answer and another data folder's
-drop nothing. Two accounts in one folder can: one's global drawings on a market are dropped by the
+drawings on the price chart. An address that says neither, a failed answer, one with any part in a
+shape not known here (`parse::is_whole`) and another data folder's drop nothing. A group is the same:
+a whole answer describes every group of what it lists, so one it names and does not describe is no
+group, whatever an older answer said of it. Two accounts in one folder can: one's global drawings on a market are dropped by the
 other's newer answer about it.
 
 A newer `symbols_list/all/` or saved list that no longer names a list or script means it was deleted.

@@ -43,7 +43,9 @@ fn a_drawings_address_says_what_its_answer_lists_all_of() {
     let market = |sets: &[&str]| {
         Some(Scope {
             sets: sets.iter().map(|set| (*set).to_owned()).collect(),
-            of: Covered::Market("BINANCE:BTCUSDT".to_owned()),
+            of: Covered::Market(
+                crate::model::tradingview::TvSymbol::read("BINANCE:BTCUSDT").expect("a symbol"),
+            ),
         })
     };
     let indicators = |sets: &[&str]| {

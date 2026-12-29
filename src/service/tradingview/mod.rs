@@ -10,11 +10,11 @@ pub mod locate;
 pub mod matcher;
 
 use crate::i18n::tr;
-use crate::model::tradingview::Library;
 use crate::model::tradingview::parse::{
     self, Covered, Document, Fetched, GLOBAL_SET, SHARED_SET, Scope,
 };
 use crate::model::tradingview::placement::{Spot, WINDOW};
+use crate::model::tradingview::{Library, TvSymbol};
 use degenview_market::url::decode_component;
 use std::path::{Path, PathBuf};
 
@@ -238,7 +238,7 @@ fn scope(url: &str) -> Option<Scope> {
         });
     }
     // An empty symbol asks for the drawings that have no market, which are not imported.
-    let market = value("symbol").filter(|symbol| !symbol.is_empty())?;
+    let market = TvSymbol::read(&value("symbol")?)?;
     let sets = if path.ends_with("/user/sources") {
         vec![GLOBAL_SET.to_owned()]
     } else if path.ends_with("/batch/symbol") {

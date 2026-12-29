@@ -2,7 +2,7 @@
 //! app's own responses; none is a published format, so every field is optional here and a document
 //! that does not have the expected shape contributes nothing rather than failing the rest.
 
-use super::drawing::RawDrawing;
+use super::drawing::{RawDrawing, named_owner, named_symbol};
 use super::grid::Grid;
 use super::library::{
     GlobalDrawings, Layout, LayoutChart, Library, Script, Study, TvGroup, TvWatchlist, WatchRow,
@@ -47,8 +47,8 @@ pub struct Scope {
 /// Which drawings of a set.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Covered {
-    /// Those on the price chart of this market, named as TradingView writes it.
-    Market(String),
+    /// Those on the price chart of this market.
+    Market(TvSymbol),
     /// Those on indicator panes, whatever the market.
     Indicators,
 }
@@ -87,11 +87,18 @@ enum Change {
 struct Filed {
     change: Change,
     set: String,
-    /// As TradingView writes it.
-    market: Option<String>,
+    market: Option<TvSymbol>,
     /// On the price chart rather than an indicator's pane.
     on_price: Option<bool>,
     folder: usize,
+}
+
+/// What a drawings response says.
+struct Answer {
+    sections: Vec<Section>,
+    /// Every drawing it lists, when it was read whole: only then does leaving one out mean
+    /// anything.
+    listed: Option<BTreeSet<String>>,
 }
 
 /// One set of drawings in a response, and their groups.
@@ -149,18 +156,16 @@ pub fn library(mut documents: Vec<Fetched>) -> Library {
                 scope,
                 json,
             } => {
-                let Ok(body) = serde_json::from_str::<Value>(&json) else {
+                let Some(answer) = answer(&json, scope.as_ref(), folder) else {
                     continue;
                 };
-                // Everything it speaks for is forgotten before any of it is read: a drawing may
-                // have moved from one of its sets to another.
-                if let Some(scope) = scope.as_ref().filter(|_| is_complete(&body)) {
+                if let Some((scope, listed)) = scope.as_ref().zip(answer.listed.as_ref()) {
                     if let Some(build) = layouts.get_mut(&layout) {
-                        forget(&mut build.drawings, scope, folder);
+                        forget(&mut build.drawings, scope, listed, folder);
                     }
-                    forget(&mut global.drawings, scope, folder);
+                    forget(&mut global.drawings, scope, listed, folder);
                 }
-                for section in sections(&body, scope.as_ref(), folder) {
+                for section in answer.sections {
                     if section.set == GLOBAL_SET {
                         global.apply(section, &mut layouts);
                     } else {
@@ -171,13 +176,13 @@ pub fn library(mut documents: Vec<Fetched>) -> Library {
                 }
             }
             Document::GlobalSources { scope, json } => {
-                let Ok(body) = serde_json::from_str::<Value>(&json) else {
+                let Some(answer) = answer(&json, scope.as_ref(), folder) else {
                     continue;
                 };
-                if let Some(scope) = scope.as_ref().filter(|_| is_complete(&body)) {
-                    forget(&mut global.drawings, scope, folder);
+                if let Some((scope, listed)) = scope.as_ref().zip(answer.listed.as_ref()) {
+                    forget(&mut global.drawings, scope, listed, folder);
                 }
-                for section in sections(&body, scope.as_ref(), folder) {
+                for section in answer.sections {
                     global.apply(section, &mut layouts);
                 }
             }
@@ -255,17 +260,22 @@ struct GlobalBuild {
     groups: BTreeMap<String, TvGroup>,
 }
 
-/// Drops the drawings an answer about `scope` has to list again to keep. Another folder may be
+/// Drops the drawings in `scope` that an answer about it does not list. Another folder may be
 /// another account's, so an answer speaks only for its own.
-fn forget(drawings: &mut BTreeMap<String, Filed>, scope: &Scope, folder: usize) {
-    drawings.retain(|_, filed| {
+fn forget(
+    drawings: &mut BTreeMap<String, Filed>,
+    scope: &Scope,
+    listed: &BTreeSet<String>,
+    folder: usize,
+) {
+    drawings.retain(|id, filed| {
         let of = match &scope.of {
             Covered::Market(market) => {
                 filed.on_price == Some(true) && filed.market.as_ref() == Some(market)
             }
             Covered::Indicators => filed.on_price == Some(false),
         };
-        !(of && filed.folder == folder && scope.sets.contains(&filed.set))
+        listed.contains(id) || !(of && filed.folder == folder && scope.sets.contains(&filed.set))
     });
 }
 
@@ -280,7 +290,7 @@ impl LayoutBuild {
                 }
                 change => {
                     // It is synced globally no longer.
-                    if matches!(change, Change::Drawn(_)) {
+                    if !matches!(change, Change::Deleted) {
                         global.drawings.remove(&id);
                     }
                     self.drawings.insert(id, filed);
@@ -296,6 +306,9 @@ impl GlobalBuild {
         for (id, mut filed) in section.changes {
             if let Change::Drawn(drawing) = &mut filed.change {
                 drawing.reach = Some(Reach::Global);
+            }
+            // It is in no one layout any more.
+            if !matches!(filed.change, Change::Deleted) {
                 for build in layouts.values_mut() {
                     build.drawings.remove(&id);
                 }
@@ -533,44 +546,101 @@ fn study_identity(source: &Value) -> Option<(String, String)> {
     Some((id, name))
 }
 
-/// Whether a response is an answer that lists what there is, so that what it leaves out is gone.
-fn is_complete(body: &Value) -> bool {
-    body.get("success").and_then(Value::as_bool) == Some(true)
-        && body.get("payload").is_some_and(|payload| {
-            payload.is_object() && payload.get("sources") != Some(&Value::Null)
+/// Reads a drawings response; `None` when it is not JSON with a payload. One asked for on its
+/// own holds one set (`payload.sources`), the one `scope` names. A symbol batch holds one for
+/// each chart, one the layout shares and the global one; a base batch holds them one level down,
+/// under `mainSeries`, beside the drawings on each chart's indicators under `studies`.
+fn answer(json: &str, scope: Option<&Scope>, folder: usize) -> Option<Answer> {
+    let body: Value = serde_json::from_str(json).ok()?;
+    let payload = body.get("payload")?;
+    let unnamed = scope.and_then(|scope| scope.sets.first());
+    let sets = sets_of(payload, unnamed.map_or("", String::as_str));
+    let whole = scope.is_some_and(|scope| {
+        body.get("success").and_then(Value::as_bool) == Some(true)
+            && is_whole(payload, &sets, scope)
+    });
+    let ids = |key: &str| -> BTreeSet<String> {
+        sets.iter()
+            .filter_map(|(_, set)| set.get(key)?.as_object())
+            .flatten()
+            .filter(|(_, value)| key == "sources" || !value.is_null())
+            .map(|(id, _)| id.clone())
+            .collect()
+    };
+    let mut sections: Vec<Section> = sets
+        .iter()
+        .map(|(set, drawings)| Section {
+            set: (*set).to_owned(),
+            changes: changes(drawings, set, folder),
+            groups: drawing_groups(drawings),
         })
+        .filter(|section| !section.changes.is_empty() || !section.groups.is_empty())
+        .collect();
+    // A whole answer describes every group of what it lists: one it names and does not describe
+    // was deleted, whatever an older answer said of it.
+    if whole {
+        let described = ids("drawing_groups");
+        for section in &mut sections {
+            for (_, filed) in &mut section.changes {
+                if let Change::Drawn(drawing) = &mut filed.change {
+                    drawing.group.take_if(|group| !described.contains(group));
+                }
+            }
+            for group in section
+                .groups
+                .iter_mut()
+                .filter_map(|(_, group)| group.as_mut())
+            {
+                group.parent.take_if(|parent| !described.contains(parent));
+            }
+        }
+    }
+    Some(Answer {
+        listed: whole.then(|| ids("sources")),
+        sections,
+    })
 }
 
-/// The sets of drawings in a response. One asked for on its own holds one
-/// (`payload.sources`), the one `scope` names. A symbol batch holds one for each chart, one the
-/// layout shares and the global one; a base batch holds them one level down, under `mainSeries`,
-/// beside the drawings on each chart's indicators under `studies`.
-fn sections(body: &Value, scope: Option<&Scope>, folder: usize) -> Vec<Section> {
+/// The sets a payload holds, by name; `unnamed` for one asked for on its own.
+fn sets_of<'a>(payload: &'a Value, unnamed: &'a str) -> Vec<(&'a str, &'a Value)> {
     fn keyed(map: &Value) -> impl Iterator<Item = (&str, &Value)> {
         map.as_object()
             .into_iter()
             .flatten()
             .map(|(key, set)| (key.as_str(), set))
     }
-    let Some(payload) = body.get("payload") else {
-        return Vec::new();
-    };
-    let sets: Vec<(&str, &Value)> = match (payload.get("mainSeries"), payload.get("studies")) {
+    match (payload.get("mainSeries"), payload.get("studies")) {
         (Some(main), Some(studies)) => keyed(main).chain(keyed(studies)).collect(),
         _ if payload.get("sources").is_some() || payload.get("drawing_groups").is_some() => {
-            let set = scope.and_then(|scope| scope.sets.first());
-            vec![(set.map_or("", String::as_str), payload)]
+            vec![(unnamed, payload)]
         }
         _ => keyed(payload).collect(),
-    };
-    sets.into_iter()
-        .map(|(set, drawings)| Section {
-            set: set.to_owned(),
-            changes: changes(drawings, set, folder),
-            groups: drawing_groups(drawings),
+    }
+}
+
+/// Whether all of a payload is understood: an answer to `scope` in a shape known here. In any
+/// other, a drawing that seems to be missing may only be somewhere this does not look.
+fn is_whole(payload: &Value, sets: &[(&str, &Value)], scope: &Scope) -> bool {
+    // Nothing but drawings and groups, each by id; a plain value beside them is no listing.
+    let is_set = |set: &Value| {
+        set.as_object().is_some_and(|set| {
+            set.iter().all(|(key, value)| match key.as_str() {
+                "sources" | "drawing_groups" => value.is_object(),
+                _ => !value.is_object() && !value.is_array(),
+            })
         })
-        .filter(|section| !section.changes.is_empty() || !section.groups.is_empty())
-        .collect()
+    };
+    let Some(payload) = payload.as_object() else {
+        return false;
+    };
+    let nested = payload.contains_key("mainSeries") || payload.contains_key("studies");
+    let shaped = !nested || (payload.len() == 2 && payload.values().all(Value::is_object));
+    shaped
+        && sets.iter().all(|(name, set)| {
+            is_set(set)
+                && (scope.sets.iter().any(|asked| asked == name)
+                    || [SHARED_SET, GLOBAL_SET].contains(name))
+        })
 }
 
 /// The drawing changes of one set.
@@ -591,12 +661,11 @@ fn changes(drawings: &Value, set: &str, folder: usize) -> Vec<(String, Filed)> {
                     None => return None,
                 },
             };
-            let text = |name: &str| source.get(name).and_then(Value::as_str);
             let filed = Filed {
                 change,
                 set: set.to_owned(),
-                market: text("symbol").map(str::to_owned),
-                on_price: text("ownerSource").map(|owner| owner == PRICE_SERIES),
+                market: named_symbol(source),
+                on_price: named_owner(source).map(|owner| owner == PRICE_SERIES),
                 folder,
             };
             Some((id.clone(), filed))
@@ -820,7 +889,7 @@ mod tests {
             }
             fetched
         };
-        let market = || Covered::Market(MARKET.to_owned());
+        let market = || Covered::Market(TvSymbol::read(MARKET).expect("a symbol"));
         let listing =
             |drawings: &[serde_json::Value]| serde_json::json!({"sources": by_id(drawings)});
         let mut on_pane = trend_line("on-pane");
@@ -838,7 +907,7 @@ mod tests {
                 answer(
                     2,
                     &["1"],
-                    Covered::Market("BINANCE:ETHUSDT".to_owned()),
+                    Covered::Market(TvSymbol::read("BINANCE:ETHUSDT").expect("a symbol")),
                     listing(&[elsewhere.clone()]),
                 ),
                 answer(
@@ -900,6 +969,35 @@ mod tests {
                 .filter(|id| id != "on-pane")
                 .collect::<Vec<_>>()
         );
+        // A drawing that names its market only in its settings is spoken for like any other.
+        let mut nested = trend_line("nested");
+        nested.as_object_mut().expect("an entry").remove("symbol");
+        let mut documents = before();
+        documents.push(answer(5, &["1"], market(), listing(&[nested])));
+        documents.push(batch(9));
+        let found = library(documents);
+        assert!(found.layouts[0].drawings.iter().all(|d| d.id != "nested"));
+        // One listed in a form that is no drawing is not left out.
+        let odd = serde_json::json!({"1": {"sources": {"deleted": {"state": {}}}}});
+        assert_eq!(
+            after(answer(9, &["1", SHARED_SET, GLOBAL_SET], market(), odd)),
+            ["deleted", "on-pane", "other-market"]
+        );
+        // Nothing is dropped on the word of an answer that is not understood whole.
+        for payload in [
+            serde_json::json!({"1": {"sources": []}}),
+            serde_json::json!({"1": {"sources": null}}),
+            serde_json::json!({"1": []}),
+            serde_json::json!({"1": {"drawings": {}}}),
+            serde_json::json!({"1": {}, "_shared": {"drawing_groups": []}}),
+            serde_json::json!({"elsewhere": {}}),
+            serde_json::json!({"sources": {}, "drawing_groups": []}),
+            serde_json::json!({"mainSeries": {}, "studies": []}),
+        ] {
+            let asked = ["1", SHARED_SET, GLOBAL_SET];
+            let unread = answer(9, &asked, market(), payload.clone());
+            assert_eq!(after(unread), all, "{payload}");
+        }
         // An answer from another folder, which may be another account's, and one that failed.
         let mut other = batch(9);
         other.folder = 1;
@@ -909,6 +1007,47 @@ mod tests {
             *json = r#"{"success":false,"payload":{}}"#.into();
         }
         assert_eq!(after(failed), all);
+    }
+
+    #[test]
+    fn a_newer_answer_takes_away_the_groups_it_no_longer_describes() {
+        use fixtures::{by_id, trend_line};
+        let mut line = trend_line("a");
+        line["groupId"] = "inner".into();
+        let answer = |at_ms, groups: serde_json::Value| {
+            let payload =
+                serde_json::json!({"sources": by_id(&[line.clone()]), "drawing_groups": groups});
+            let mut fetched = fixtures::layout_response("Ab", at_ms, payload);
+            if let Document::Sources { scope, .. } = &mut fetched.document {
+                *scope = Some(Scope {
+                    sets: vec!["1".to_owned()],
+                    of: Covered::Market(TvSymbol::read("BINANCE:BTCUSDT").expect("a symbol")),
+                });
+            }
+            fetched
+        };
+        let both = serde_json::json!({
+            "inner": {"name": "Inner", "parentId": "outer"},
+            "outer": {"name": "Outer"},
+        });
+        let after = |later| {
+            let found = library(vec![answer(1, both.clone()), answer(2, later)]);
+            let layout = &found.layouts[0];
+            let group = layout.drawings[0].group.clone();
+            let parent = group
+                .as_ref()
+                .and_then(|group| layout.groups.get(group)?.parent.clone());
+            (group, parent)
+        };
+        let inner = Some("inner".to_owned());
+        assert_eq!(
+            after(both.clone()),
+            (inner.clone(), Some("outer".to_owned()))
+        );
+        // The group around it was deleted, then the drawing's own.
+        let alone = serde_json::json!({"inner": {"name": "Inner", "parentId": "outer"}});
+        assert_eq!(after(alone), (inner, None));
+        assert_eq!(after(serde_json::json!({})), (None, None));
     }
 
     #[test]
