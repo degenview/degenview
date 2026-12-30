@@ -145,6 +145,8 @@ and writes every accepted link one canonical way. A card keeps the link, its siz
 * **What the card shows without a fetch** is what the link proves: the service, `@handle`, the id and
   the post's time, decoded from the snowflake id (`(id >> 22) + 1288834974657` ms; ids from before
   snowflake ids have none).
+* **Who posted** is named once: the handle a preview returned, else the link's (a `/i/status/` link has
+  none and reads "Post").
 * **Placement**: arming opens a sheet that checks the link as it is typed. A post is anchored where it
   is placed, and can be dragged anywhere. A link pasted on a chart (Cmd+V, no text field focused) places
   a card in the middle of the focused chart.
