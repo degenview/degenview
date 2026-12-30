@@ -402,7 +402,7 @@ impl ChartWorkspace {
         });
         if destination.is_some() {
             // The last result ("Link copied") would sit over the progress notice, at the same place.
-            self.context.notice = None;
+            self.make_way_for_progress();
         }
         self.snapshot.running = Some(Running {
             action,
@@ -430,7 +430,7 @@ impl ChartWorkspace {
             let _ = sender.send(job::retry(retry, &*backend));
             done.notify();
         });
-        self.context.notice = None;
+        self.make_way_for_progress();
         self.snapshot.running = Some(Running {
             action,
             receiver,
@@ -555,7 +555,7 @@ impl ChartWorkspace {
                 ctx,
                 Id::unique(("snapshot-progress", self.id)),
                 &text,
-                self.context.notice.is_some(),
+                self.context.notices.shown().is_some(),
             );
         }
         if let Some(waiting) = &self.snapshot.consent {
@@ -768,8 +768,8 @@ mod tests {
         fn notice(&self) -> Option<(String, bool)> {
             self.workspace
                 .context
-                .notice
-                .as_ref()
+                .notices
+                .shown()
                 .map(|notice| (notice.text.clone(), notice.error))
         }
     }
@@ -826,7 +826,7 @@ mod tests {
             Some("Saved btc.png")
         );
 
-        rig.workspace.context.notice = None;
+        rig.workspace.context.notices = Default::default();
         rig.fake.destination.lock().unwrap().push(Ok(None));
         rig.workspace
             .begin_snapshot(&rig.ctx, rig.chart_id, SnapshotAction::Download);

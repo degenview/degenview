@@ -131,8 +131,8 @@ impl Rig {
     fn message(&self) -> Option<(String, bool)> {
         self.workspace
             .context
-            .notice
-            .as_ref()
+            .notices
+            .shown()
             .map(|notice| (notice.text.clone(), notice.error))
     }
 
