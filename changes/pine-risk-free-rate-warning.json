@@ -1,16 +1,16 @@
 [
   {
-    "kind": "fixed",
-    "rank": 3,
+    "kind": "fixed-rc",
+    "rank": 2,
     "text": {
-      "en": "Pine strategies no longer warn that the risk-free rate is ignored when it is used for the Sharpe ratio.",
-      "de": "Pine-Strategien warnen nicht mehr, dass der risikofreie Zinssatz ignoriert wird, wenn er für die Sharpe-Ratio verwendet wird.",
-      "es": "Las estrategias Pine ya no advierten que la tasa libre de riesgo se ignora cuando se usa para el ratio de Sharpe.",
-      "hi": "जब जोखिम-मुक्त दर शार्प अनुपात के लिए उपयोग होती है तो Pine रणनीतियाँ अब यह चेतावनी नहीं देतीं कि उसे नज़रअंदाज़ किया जाता है।",
-      "pl": "Strategie Pine nie ostrzegają już, że stopa wolna od ryzyka jest ignorowana, gdy jest używana do współczynnika Sharpe'a.",
-      "ru": "Стратегии Pine больше не предупреждают, что безрисковая ставка игнорируется, когда она используется для коэффициента Шарпа.",
-      "zh": "当无风险利率用于夏普比率时，Pine 策略不再警告该利率会被忽略。",
-      "zh-Hant": "當無風險利率用於夏普比率時，Pine 策略不再警告該利率會被忽略。"
+      "en": "A strategy that sets risk_free_rate no longer gets a warning that it is ignored: the Sharpe and Sortino ratios use it.",
+      "de": "Eine Strategie, die risk_free_rate setzt, erhält nicht mehr die Warnung, dass der Wert ignoriert wird: Sharpe- und Sortino-Ratio verwenden ihn.",
+      "es": "Una estrategia que fija risk_free_rate ya no recibe el aviso de que se ignora: los ratios de Sharpe y Sortino lo usan.",
+      "hi": "risk_free_rate सेट करने वाली स्ट्रैटेजी को अब यह चेतावनी नहीं मिलती कि इसे नज़रअंदाज़ किया जाता है: शार्प और सॉर्टिनो अनुपात इसका उपयोग करते हैं।",
+      "pl": "Strategia ustawiająca risk_free_rate nie dostaje już ostrzeżenia, że ta wartość jest ignorowana: używają jej wskaźniki Sharpe'a i Sortino.",
+      "ru": "Стратегия, задающая risk_free_rate, больше не получает предупреждение о том, что это значение игнорируется: его используют коэффициенты Шарпа и Сортино.",
+      "zh": "设置了 risk_free_rate 的策略不再收到该参数被忽略的警告：夏普比率和索提诺比率会使用它。",
+      "zh-Hant": "設定了 risk_free_rate 的策略不再收到該參數被忽略的警告：夏普比率和索提諾比率會使用它。"
     }
   }
 ]
