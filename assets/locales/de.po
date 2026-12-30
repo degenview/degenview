@@ -361,22 +361,6 @@ msgstr "„{key}“ ist keine Farbe in „{section}“, die diese Version kennt.
 msgid "\"{section}\" is not an object, so none of it was read."
 msgstr "„{section}“ ist kein Objekt, daher wurde nichts davon gelesen."
 
-#: src/model/liquidation/mod.rs
-msgid "$100K and up"
-msgstr "Ab $100K"
-
-#: src/model/liquidation/mod.rs
-msgid "$10K and up"
-msgstr "Ab $10K"
-
-#: src/model/liquidation/mod.rs
-msgid "$1K and up"
-msgstr "Ab $1K"
-
-#: src/model/liquidation/mod.rs
-msgid "$1M and up"
-msgstr "Ab $1M"
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "% of account"
 msgstr "% des Kontos"
@@ -16659,14 +16643,6 @@ msgstr "Das letzte Autosave konnte nicht geschrieben werden. Wähle „Layout sp
 msgid "The last price's tag shows the price alone."
 msgstr "Das Label des letzten Preises zeigt nur den Preis."
 
-#: src/ui/chart/settings/canvas.rs
-msgid "The dotted line across the chart at the last price."
-msgstr "Die gepunktete Linie quer durch den Chart auf Höhe des letzten Preises."
-
-#: src/ui/chart/settings/canvas.rs
-msgid "The last price's tag on the price axis."
-msgstr "Das Label des letzten Preises an der Preisachse."
-
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."
 msgstr "Die Kleinste-Quadrate-Gerade der jüngsten Schlusskurse mit Abweichungsbändern."
@@ -17708,8 +17684,12 @@ msgid "To share this chart, DegenView uploads its image to {destination}."
 msgstr "Um diesen Chart zu teilen, lädt DegenView sein Bild zu {destination} hoch."
 
 #: src/ui/drawing/content/sheet.rs
-msgid "To show its text and the author's picture, DegenView sends this post's link to {host}, asks X's embed service for the author's picture and downloads it from X's image server. The few lines and the picture it gets back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
-msgstr "Um den Text und das Bild des Autors anzuzeigen, sendet DegenView den Link dieses Posts an {host}, fragt beim Einbettungsdienst von X nach dem Bild des Autors und lädt es vom Bildserver von X herunter. Die wenigen Zeilen und das Bild, die zurückkommen, werden auf der Karte gespeichert. Sonst wird nichts gesendet: kein Konto, keine Cookies, nichts über deine Charts."
+msgid "To show its text and the author's picture, DegenView sends this post's link to {host} and the author's handle to {avatar_host}, a service not run by X. Both see your IP address. The few lines and the picture they send back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
+msgstr "Um den Text und das Bild des Autors anzuzeigen, sendet DegenView den Link dieses Posts an {host} und den Benutzernamen des Autors an {avatar_host}, einen Dienst, der nicht von X betrieben wird. Beide sehen deine IP-Adresse. Die wenigen Zeilen und das Bild, die zurückkommen, werden auf der Karte gespeichert. Sonst wird nichts gesendet: kein Konto, keine Cookies, nichts über deine Charts."
+
+#: src/ui/drawing/content/sheet.rs
+msgid "Avatars provided by Unavatar"
+msgstr "Profilbilder von Unavatar"
 
 #: src/model/alert/feed.rs src/model/mcp/activity.rs
 msgid "Today"
@@ -20001,6 +19981,10 @@ msgstr "{allowed} von {total}"
 #: src/model/broker/ticket.rs src/ui/broker/panel.rs src/ui/trade/tables.rs
 msgid "{amount} (spend)"
 msgstr "{amount} (Ausgabe)"
+
+#: src/model/liquidation/mod.rs
+msgid "{amount} and up"
+msgstr "Ab {amount}"
 
 #: src/ui/chart/table_view.rs
 msgid "{amount} bar"
@@ -28107,3 +28091,41 @@ msgstr "Als Heatmap anzeigen"
 #: src/ui/watchlist/sidebar/header.rs
 msgid "Show as list"
 msgstr "Als Liste anzeigen"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price labels"
+msgstr "Labels für Hoch und Tief"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price lines"
+msgstr "Linien für Hoch und Tief"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "High and low"
+msgstr "Hoch und Tief"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The newest price: its label on the price axis and its line across the chart. It takes the color of the price change."
+msgstr "Der neueste Kurs: sein Label an der Preisachse und seine Linie quer durch den Chart. Er übernimmt die Farbe der Kursänderung."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The highest and lowest prices in view: their labels on the price axis and their lines across the chart."
+msgstr "Der höchste und der tiefste Kurs im Sichtbereich: ihre Labels an der Preisachse und ihre Linien quer durch den Chart."
+
+#: src/model/labels.rs
+msgctxt "highest price tag"
+msgid "High"
+msgstr "Hoch"
+
+#: src/model/labels.rs
+msgctxt "lowest price tag"
+msgid "Low"
+msgstr "Tief"
+
+#: src/pine_studio/drawer/intro.rs
+msgid "An error stops the script from running."
+msgstr "Ein Fehler verhindert, dass das Skript läuft."
+
+#: src/pine_studio/drawer/intro.rs
+msgid "A warning lets it run."
+msgstr "Mit einer Warnung läuft es trotzdem."

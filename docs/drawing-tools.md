@@ -450,7 +450,8 @@ day's 09:30 bar on an hourly chart, a week that begins on a holiday is the Tuesd
 Sunday evening is Monday's daily bar. Where the loaded history begins within a stock's day, that
 day is the first bar there is, until older bars say otherwise. The hours after a stock's close are on
 its last bar. Without a
-calendar, a time past the data is on the nearest bar counted at the average interval. A date's stamp
+calendar, a time past the data is on the nearest bar counted at the average interval (a line
+chart's points: at their usual spacing at that end, [Linked charts](chart-sync.md)). A date's stamp
 is taken for the bar that opens at it where there can be one: the app writes the day of a Yahoo
 future or pair at 00:00 UTC, hours after it opened, and that is the bar of that hour on an hourly
 chart; so is New York midnight on a stock's 24 hour chart, and 00:00 UTC on one with extended hours.
@@ -509,9 +510,13 @@ It is stored as `keep_tool` in `drawing.prefs`: the `keep_drawing` of older buil
 and was saved with any other option, so it is not read, and everyone started from off once.
 
 The ruler is read after it is placed, so with Keep drawing off it stays armed and on screen until
-the next click or drag, which puts the tool down and takes the measurement with it (`ends_measurement`
-in the layer, `ChartWorkspace::put_down_tool`). On, that click starts another measurement. The report
-asked for this; it was not observed on TradingView.
+the next click or drag on a plot, of its own card or another of the tab, which puts the tool down and
+takes the measurement with it (`ends_measurement` in the layer, told of the other cards by
+`DrawingFrame::ruler_on_tab`; `ChartWorkspace::put_down_tool`). The report asked for this; it was not
+observed on TradingView. On, that click takes the measurement off and starts another
+(`replace_measurement`), so one finished measurement is on screen at a time: seen on TradingView
+(web, 2026-12-22), where the last one goes at the first point of the next. A press anywhere on another
+card of the tab takes it off too, as it does one made with Shift (not checked on TradingView).
 
 The cursor menu on the strip's first tile has an Eraser that removes drawings by clicking or
 sweeping over them; see [Chart cursors](chart-cursors.md).
@@ -715,9 +720,10 @@ Drawings project through the bars the chart draws: the constructed series on Ren
 others, and the replay-truncated candles during replay. A time is on the bar that holds it. Times
 beyond the data count the bars the series can have there (`bucket::Calendar`: a stock's nights and
 weekends and holidays are none, a half day holds fewer; a currency pair's weekend holds none); bars
-that follow no clock the app knows (a price-based chart type, a line chart's points, Oanda's weekend-closed markets:
-`DataSource::bar_clock`) extrapolate at their average interval. So a drawing anchored after the replay cursor
-stays where it is. Changing the chart type, the timeframe or the replay position never rewrites an
+that follow no clock the app knows (a price-based chart type, Oanda's weekend-closed markets:
+`DataSource::bar_clock`) extrapolate at their average interval, and a line chart's points at their
+usual spacing at that end ([Linked charts](chart-sync.md)). So a drawing anchored after the replay
+cursor stays where it is. Changing the chart type, the timeframe or the replay position never rewrites an
 anchor; per-timeframe visibility is only a predicate on what is shown.
 
 Visibility is a `u8` mask with one fixed bit per `VisibilityRow` (Hours 0, Days 1, Weeks 2, Months 3,

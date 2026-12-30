@@ -63,7 +63,7 @@ pub fn problems(ui: &mut Ui) {
                     ui.label(muted(tr!("Click a row to go to its line.")));
                 });
             },
-            problem_example,
+            severity_key,
             problems_picture,
             |_| {},
         );
@@ -220,52 +220,39 @@ fn report_picture(ui: &Ui, rect: Rect) {
     }
 }
 
-/// A row as the tab draws it, on a well.
-fn problem_example(ui: &mut Ui, width: f32) {
-    let painter = ui.painter().clone();
-    let mono = FontId::monospace(10.0);
-    let code = painter.layout_no_wrap("PINE3050".to_owned(), mono.clone(), theme::text_secondary());
-    let place = painter.layout_no_wrap("3:4".to_owned(), mono, theme::text_tertiary());
-    let message = painter.layout_no_wrap(
-        "Undefined variable 'x'.".to_owned(),
-        FontId::proportional(12.0),
-        theme::text_primary(),
-    );
-    let (rect, _) = ui.allocate_exact_size(vec2(width, 34.0), Sense::hover());
-    painter.rect_filled(rect, 8.0, theme::well_fill());
-    let mid = rect.center().y;
-    icons::paint(
-        &painter,
-        Rect::from_center_size(pos2(rect.left() + 18.0, mid), vec2(12.0, 12.0)),
-        Icon::XmarkOctagonFill,
-        theme::syntax::string(),
-    );
-    let capsule = Rect::from_min_size(
-        pos2(rect.left() + 32.0, mid - 8.0),
-        vec2(code.size().x + 10.0, 16.0),
-    );
-    painter.rect_filled(capsule, 5.0, theme::ink(10));
-    painter.galley(
-        pos2(capsule.left() + 5.0, mid - code.size().y / 2.0),
-        code,
-        theme::text_secondary(),
-    );
-    let room = rect.right() - 12.0 - place.size().x - 10.0 - (capsule.right() + 8.0);
-    if room > message.size().x {
-        painter.galley(
-            pos2(capsule.right() + 8.0, mid - message.size().y / 2.0),
-            message,
-            theme::text_primary(),
-        );
-    }
-    painter.galley(
-        pos2(
-            rect.right() - 12.0 - place.size().x,
-            mid - place.size().y / 2.0,
-        ),
-        place,
-        theme::text_tertiary(),
-    );
+/// What the two marks of a row mean. Not a row: one that looks real reads as the script's own error.
+fn severity_key(ui: &mut Ui, width: f32) {
+    egui::Frame::new()
+        .fill(theme::well_fill())
+        .corner_radius(8.0)
+        .inner_margin(egui::Margin::symmetric(12, 9))
+        .show(ui, |ui| {
+            ui.set_width(width - 24.0);
+            ui.spacing_mut().item_spacing = vec2(8.0, 7.0);
+            for (icon, tint, meaning) in [
+                (
+                    Icon::XmarkOctagonFill,
+                    theme::syntax::string(),
+                    tr!("An error stops the script from running."),
+                ),
+                (
+                    Icon::TriangleFill,
+                    theme::YELLOW,
+                    tr!("A warning lets it run."),
+                ),
+            ] {
+                ui.horizontal(|ui| {
+                    let (mark, _) = ui.allocate_exact_size(vec2(12.0, 16.0), Sense::hover());
+                    icons::paint(
+                        ui.painter(),
+                        Rect::from_center_size(mark.center(), vec2(12.0, 12.0)),
+                        icon,
+                        tint,
+                    );
+                    ui.add(egui::Label::new(muted(meaning)).wrap());
+                });
+            }
+        });
 }
 
 /// The call that makes a script report, in the editor's colours.

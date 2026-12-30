@@ -316,6 +316,9 @@ pub enum Command {
     /// Show or hide the last price's tag on the axis, and its line across the plot.
     ToggleLastPriceLabel,
     ToggleLastPriceLine,
+    /// Show or hide the tags of the highest and lowest prices in view, and their lines.
+    ToggleHighLowLabel,
+    ToggleHighLowLine,
     /// Show the stock's financials window.
     OpenFinancials,
     ResetChartView,
@@ -1151,6 +1154,13 @@ fn price_axis(facts: &Facts) -> Vec<Entry> {
                             .checked(facts.canvas.last_price_label),
                     ),
                     Entry::Item(
+                        Item::new(
+                            Command::ToggleHighLowLabel,
+                            tr!("High and low price labels"),
+                        )
+                        .checked(facts.canvas.high_low_label),
+                    ),
+                    Entry::Item(
                         Item::new(Command::ToggleBarCountdown, tr!("Countdown to bar close"))
                             .checked(facts.canvas.bar_countdown)
                             .disabled_unless(facts.bar_countdown_eligible, no_bar_countdown()),
@@ -1159,10 +1169,16 @@ fn price_axis(facts: &Facts) -> Vec<Entry> {
             ),
             Item::submenu(
                 tr!("Lines"),
-                vec![Entry::Item(
-                    Item::new(Command::ToggleLastPriceLine, tr!("Last price line"))
-                        .checked(facts.canvas.last_price_line),
-                )],
+                vec![
+                    Entry::Item(
+                        Item::new(Command::ToggleLastPriceLine, tr!("Last price line"))
+                            .checked(facts.canvas.last_price_line),
+                    ),
+                    Entry::Item(
+                        Item::new(Command::ToggleHighLowLine, tr!("High and low price lines"))
+                            .checked(facts.canvas.high_low_line),
+                    ),
+                ],
             ),
         ],
     ])

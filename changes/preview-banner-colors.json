@@ -1,0 +1,44 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "The messages over Pine Studio's preview chart can be read in the light theme.",
+      "de": "Die Hinweise über dem Vorschau-Chart von Pine Studio sind im hellen Theme lesbar.",
+      "es": "Los avisos sobre el gráfico de vista previa de Pine Studio se pueden leer con el tema claro.",
+      "hi": "Pine Studio के प्रीव्यू चार्ट पर दिखने वाले संदेश लाइट थीम में पढ़े जा सकते हैं।",
+      "pl": "Komunikaty na wykresie podglądu w Pine Studio są czytelne w jasnym motywie.",
+      "ru": "Сообщения поверх графика предпросмотра в Pine Studio читаются в светлой теме.",
+      "zh": "在浅色主题下，可以看清 Pine Studio 预览图表上的提示信息。",
+      "zh-Hant": "在淺色主題下，可以看清 Pine Studio 預覽圖表上的提示訊息。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "The input you are typing is visible in Pine Studio's function hint with a light editor theme.",
+      "de": "Im Funktionshinweis von Pine Studio ist die Eingabe, die du gerade tippst, auch mit hellem Editor-Theme sichtbar.",
+      "es": "En la ayuda de funciones de Pine Studio, el argumento que estás escribiendo se ve con un tema de editor claro.",
+      "hi": "लाइट एडिटर थीम में Pine Studio के फ़ंक्शन हिंट में वह इनपुट दिखता है जिसे आप टाइप कर रहे हैं।",
+      "pl": "W podpowiedzi funkcji w Pine Studio wpisywany argument jest widoczny przy jasnym motywie edytora.",
+      "ru": "В подсказке функции в Pine Studio вводимый аргумент виден при светлой теме редактора.",
+      "zh": "在浅色编辑器主题下，Pine Studio 的函数提示中可以看清正在输入的参数。",
+      "zh-Hant": "在淺色編輯器主題下，Pine Studio 的函式提示中可以看清正在輸入的參數。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "A chart that is loading or could not load can be read, and retried, on a dark chart in a light app and on a light chart in a dark one.",
+      "de": "Ein Chart, der lädt oder nicht geladen werden konnte, ist auf einem dunklen Chart in einer hellen App und auf einem hellen Chart in einer dunklen App lesbar, und „Erneut versuchen“ ist sichtbar.",
+      "es": "Un gráfico que se está cargando o no se pudo cargar se lee, y se puede reintentar, en un gráfico oscuro dentro de la aplicación clara y en uno claro dentro de la oscura.",
+      "hi": "लोड हो रहा या लोड न हो पाया चार्ट, लाइट ऐप में डार्क चार्ट पर और डार्क ऐप में लाइट चार्ट पर पढ़ा जा सकता है और दोबारा आज़माया जा सकता है।",
+      "pl": "Wykres, który się wczytuje lub nie mógł się wczytać, jest czytelny i można ponowić próbę na ciemnym wykresie w jasnej aplikacji i na jasnym w ciemnej.",
+      "ru": "Загружающийся или не загрузившийся график читается, и загрузку можно повторить, на тёмном графике в светлом приложении и на светлом в тёмном.",
+      "zh": "在浅色应用的深色图表上，以及在深色应用的浅色图表上，正在加载或加载失败的图表清晰可读，并可重试。",
+      "zh-Hant": "在淺色應用程式的深色圖表上，以及在深色應用程式的淺色圖表上，正在載入或載入失敗的圖表清晰可讀，並可重試。"
+    }
+  }
+]

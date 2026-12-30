@@ -792,7 +792,7 @@ impl ChartWorkspace {
             egui::Panel::right(egui::Id::unique(("pine_logs", self.id)))
                 .resizable(true)
                 .default_size(320.0)
-                .min_size(240.0)
+                .min_size(260.0)
                 .max_size(640.0)
                 .frame(
                     egui::Frame::new()

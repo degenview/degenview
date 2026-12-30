@@ -739,6 +739,14 @@ impl ChartWorkspace {
                 let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
                 canvas.last_price_line = !canvas.last_price_line;
             }
+            Command::ToggleHighLowLabel => {
+                let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
+                canvas.high_low_label = !canvas.high_low_label;
+            }
+            Command::ToggleHighLowLine => {
+                let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
+                canvas.high_low_line = !canvas.high_low_line;
+            }
             Command::OpenFinancials => {
                 let chart = &self.charts[index];
                 let instrument = InstrumentId::new(chart.source, &chart.symbol);

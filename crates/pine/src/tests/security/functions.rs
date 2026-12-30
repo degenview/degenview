@@ -341,7 +341,7 @@ fn a_value_that_comes_from_a_request_keeps_the_charts() {
     );
     check(
         &format!(
-            "g() =>\n    v = d[1]\n    W( v)\nh(x) =>\n    y = x * 10\n    W( y)\n{EARLIER}plot(g())\nplot(h(prev))"
+            "{EARLIER}g() =>\n    v = d[1]\n    W( v)\nh(x) =>\n    y = x * 10\n    W( y)\nplot(g())\nplot(h(prev))"
         ),
         &[1.0, 10.0],
     );

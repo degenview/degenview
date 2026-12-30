@@ -52,22 +52,6 @@ msgstr "「{key}」不是此版本支援的 {section} 顏色。"
 msgid "\"{section}\" is not an object, so none of it was read."
 msgstr "「{section}」不是物件，因此沒有讀取其中任何內容。"
 
-#: src/model/labels.rs
-msgid "$100K and up"
-msgstr "$100K 及以上"
-
-#: src/model/labels.rs
-msgid "$10K and up"
-msgstr "$10K 及以上"
-
-#: src/model/labels.rs
-msgid "$1K and up"
-msgstr "$1K 及以上"
-
-#: src/model/labels.rs
-msgid "$1M and up"
-msgstr "$1M 及以上"
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "% of account"
 msgstr "佔帳戶 %"
@@ -18660,14 +18644,6 @@ msgstr "上次自動儲存寫入失敗。選擇「儲存版面配置」。"
 msgid "The last price's tag shows the price alone."
 msgstr "最新價標籤僅顯示價格。"
 
-#: src/ui/chart/settings/canvas.rs
-msgid "The dotted line across the chart at the last price."
-msgstr "圖表上最新價位置的橫向點線。"
-
-#: src/ui/chart/settings/canvas.rs
-msgid "The last price's tag on the price axis."
-msgstr "價格軸上的最新價標籤。"
-
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."
 msgstr "近期收盤價的最小平方直線，帶有偏差通道。"
@@ -19957,8 +19933,12 @@ msgid "To share this chart, DegenView uploads its image to {destination}."
 msgstr "要分享此圖表，DegenView 會把它的圖片上傳到 {destination}。"
 
 #: src/ui/drawing/content/sheet.rs
-msgid "To show its text and the author's picture, DegenView sends this post's link to {host}, asks X's embed service for the author's picture and downloads it from X's image server. The few lines and the picture it gets back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
-msgstr "為了顯示貼文文字和作者頭像，DegenView 會把此貼文的連結傳送到 {host}，向 X 的嵌入服務要求作者頭像，並從 X 的圖片伺服器下載。取得的幾行文字和頭像會儲存在卡片上。除此之外不會傳送任何內容：沒有帳號、沒有 Cookie，也不涉及你的圖表。"
+msgid "To show its text and the author's picture, DegenView sends this post's link to {host} and the author's handle to {avatar_host}, a service not run by X. Both see your IP address. The few lines and the picture they send back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
+msgstr "為了顯示貼文文字和作者頭像，DegenView 會把此貼文的連結傳送到 {host}，並把作者的使用者名稱傳送到 {avatar_host}（並非由 X 營運的服務）。兩者都能看到你的 IP 位址。傳回的幾行文字和頭像會保存在卡片上。除此之外不會傳送任何內容：沒有帳戶、沒有 Cookie，也沒有任何與你的圖表有關的資訊。"
+
+#: src/ui/drawing/content/sheet.rs
+msgid "Avatars provided by Unavatar"
+msgstr "頭像由 Unavatar 提供"
 
 #: src/model/alert/feed.rs src/model/mcp/activity.rs
 #: src/ui/chart/symbol_picker/options/rows.rs
@@ -22499,6 +22479,10 @@ msgstr "{allowed} / {total}"
 #: src/model/broker/ticket.rs src/ui/broker/panel.rs src/ui/trade/tables.rs
 msgid "{amount} (spend)"
 msgstr "{amount}（花費）"
+
+#: src/model/labels.rs
+msgid "{amount} and up"
+msgstr "{amount} 及以上"
 
 #: src/ui/chart/table_view.rs
 msgid "{amount} bar"
@@ -27979,3 +27963,41 @@ msgstr "以熱力圖顯示"
 #: src/ui/watchlist/sidebar/header.rs
 msgid "Show as list"
 msgstr "以清單顯示"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price labels"
+msgstr "最高價和最低價標籤"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price lines"
+msgstr "最高價和最低價線"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "High and low"
+msgstr "最高價和最低價"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The newest price: its label on the price axis and its line across the chart. It takes the color of the price change."
+msgstr "最新價：價格軸上的標籤和橫貫圖表的線。顏色隨價格漲跌變化。"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The highest and lowest prices in view: their labels on the price axis and their lines across the chart."
+msgstr "可見範圍內的最高價和最低價：價格軸上的標籤和橫貫圖表的線。"
+
+#: src/model/labels.rs
+msgctxt "highest price tag"
+msgid "High"
+msgstr "高"
+
+#: src/model/labels.rs
+msgctxt "lowest price tag"
+msgid "Low"
+msgstr "低"
+
+#: src/pine_studio/drawer/intro.rs
+msgid "An error stops the script from running."
+msgstr "有錯誤時腳本無法執行。"
+
+#: src/pine_studio/drawer/intro.rs
+msgid "A warning lets it run."
+msgstr "只有警告時腳本仍可執行。"
