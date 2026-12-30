@@ -108,6 +108,16 @@ impl OlderHistory {
         self.retry_at = Some(now + RETRY_AFTER);
     }
 
+    /// The last request failed and the next one is waiting its turn.
+    pub fn has_failed(&self) -> bool {
+        self.retry_at.is_some()
+    }
+
+    /// Someone asked for older history just now: a failure is not waited out for them.
+    pub fn retry_now(&mut self) {
+        self.retry_at = None;
+    }
+
     /// The provider has said it has nothing older.
     pub fn is_exhausted(&self) -> bool {
         self.exhausted

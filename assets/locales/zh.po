@@ -26012,8 +26012,8 @@ msgid "Sign in to Claude Code: run `claude auth login`."
 msgstr "请登录 Claude Code：运行 `claude auth login`。"
 
 #: src/ui/doji/
-msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
-msgstr "你的消息以及 Doji 为回答而读取的内容（价格、绘图、脚本和图表图片）会由这台电脑上的 Claude Code 使用你自己的 Claude 登录发送给 Anthropic，Doji 不会看到也不会保存该登录。订阅可用于什么由 Anthropic 决定：如有疑问，请改用 API 密钥。"
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), go to whoever answers: your AI provider from Settings ▸ AI, or Anthropic through Claude Code under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key."
+msgstr "您的消息，以及 Doji 为回答而读取的内容（价格、绘图、脚本和图表图片），会发给回答方：设置 ▸ AI 中的 AI 提供商，或通过 Claude Code、以您自己的 Claude 登录发给 Anthropic；Doji 从不查看或保存该登录信息。订阅可用于什么由 Anthropic 决定：如有疑问，请使用 API 密钥。"
 
 #: src/ui/doji/transcript.rs
 msgid "Asked"
@@ -27774,6 +27774,36 @@ msgstr "无法移除凭据：{error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "无法保存凭据：{error}"
+
+msgid "Go to date"
+msgstr "跳转到日期"
+
+msgid "Go to date…"
+msgstr "跳转到日期…"
+
+msgid "Go to"
+msgstr "跳转"
+
+msgid "Custom range"
+msgstr "自定义范围"
+
+msgid "Enter the date as YYYY-MM-DD."
+msgstr "请按 YYYY-MM-DD 格式输入日期。"
+
+msgid "Enter the date as YYYY-MM-DD and the time as HH:MM."
+msgstr "请按 YYYY-MM-DD 格式输入日期，按 HH:MM 格式输入时间。"
+
+msgid "The start of the range is after its end."
+msgstr "范围的开始时间晚于结束时间。"
+
+msgid "Loading older history…"
+msgstr "正在加载更早的历史数据…"
+
+msgid "Older history could not be loaded. Try again."
+msgstr "无法加载更早的历史数据。请重试。"
+
+msgid "This chart has no bars that far back, so it went to the oldest one."
+msgstr "此图表没有那么早的 K 线，因此已跳到最早的一根。"
 
 #: src/model/pine/bundled/mod.rs
 msgid "Moving Average"

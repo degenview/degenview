@@ -288,6 +288,7 @@ impl Overlays for LiveOverlays<'_> {
                 &taken,
                 &layout.style,
                 self.chart_hovered,
+                self.card.offers_go_to,
                 &mut self.controls,
             )
         {
@@ -301,6 +302,7 @@ impl Overlays for LiveOverlays<'_> {
                 written.tables,
                 &layout.style,
                 self.card.latest_is_away(),
+                self.card.offers_go_to,
                 &mut self.controls,
             )
         {

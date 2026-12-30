@@ -10,7 +10,9 @@ use crate::model::DrawingStyle;
 use crate::model::chart::kind::{LineDash, Rgba};
 use crate::model::forecast::style::ProfileVolume;
 use crate::model::pattern::bars::{BarsMode, BarsPattern};
-use degenview_market_core::Kline;
+use degenview_market_core::calendar::days_from_civil;
+use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::{Kline, Timeframe};
 use eframe::egui::{Vec2, pos2};
 
 fn built_on(
@@ -150,7 +152,7 @@ fn position_progress_stays_within_the_drawing() {
     let mut data = flat();
     data[4].close = 104.0;
     data[5].close = 106.0;
-    // Edges between bars, as left by a drawing made on a shorter timeframe.
+    // Edges inside bars, as left by a drawing made on a shorter timeframe: they are those bars'.
     let edge = |index: f64, price: f64| Anchor {
         time_ms: (index * 60_000.0) as i64,
         price,
@@ -160,7 +162,7 @@ fn position_progress_stays_within_the_drawing() {
     let screen = built_on(Tool::LongPosition, &anchors, style, &data, false);
     let (zone, progress) = (screen.boxes[0].rect, screen.boxes[2].rect);
     assert!(zone.left() <= progress.left() && progress.right() <= zone.right());
-    assert_eq!((progress.left(), progress.right()), (250.0, 450.0));
+    assert_eq!((progress.left(), progress.right()), (150.0, 450.0));
     assert!(screen.labels[2].text.contains("Open P&L: +40.00"));
 }
 
@@ -210,6 +212,69 @@ fn positions_and_forecasts_are_judged_on_the_market_not_the_constructed_bars() {
     let forecast = [at(1, 100.0), at(2, 106.0)];
     let judged = screen(Tool::PositionForecast, &forecast, market);
     assert!(texts(&judged).contains(&"Failure"));
+}
+
+/// A price-based chart whose one brick opened at bar 0: a trade from bar 4 on is judged from there,
+/// not from the brick it is drawn on.
+#[test]
+fn a_trade_on_a_brick_is_not_judged_from_before_its_entry() {
+    let mut market = flat();
+    // Both the stop and the target were reached before the entry.
+    (market[2].low, market[2].high) = (94.0, 111.0);
+    let drawn = [market[0].clone(), market[8].clone()];
+    let scale = scale(false);
+    let screen = |tool: Tool, anchors: &[Anchor]| {
+        let drawing = Drawing::build(tool, 1, anchors, tool.default_style()).expect("built");
+        let proj = Projection {
+            market: &market,
+            ..projection(&drawn, &scale)
+        };
+        shape::build(&drawing, &proj).expect("projected")
+    };
+    let position = [at(4, 100.0), at(10, 110.0), at(10, 95.0)];
+    let long = screen(Tool::LongPosition, &position);
+    assert!(long.labels[2].text.contains("Open P&L: "));
+    let forecast = screen(Tool::PositionForecast, &position[..2]);
+    assert!(texts(&forecast).contains(&"Failure"));
+}
+
+/// A position set on Thursday's daily bar of a stock, on an hourly price-based chart: the day's
+/// stamp is that day's 09:30 candle of the market, not Wednesday's 15:30.
+#[test]
+fn a_stocks_date_on_a_brick_is_judged_from_that_days_open() {
+    const HOUR: i64 = 3_600_000;
+    let clock = Calendar {
+        grid: Grid::UsEquities,
+        timeframe: Timeframe::HOUR_1,
+    };
+    let thursday = days_from_civil(2026, 9, 3) * 24 * HOUR;
+    // From Wednesday's 15:30 bar in New York on.
+    let first = thursday - 24 * HOUR + 19 * HOUR + HOUR / 2;
+    let mut market = flat();
+    for (index, bar) in market.iter_mut().enumerate() {
+        bar.open_time = clock.after(first, index as f64);
+        bar.close_time = bar.open_time + HOUR - 1;
+    }
+    // Wednesday's last bar traded the entry and the stop.
+    market[0].low = 94.0;
+    let drawn = [market[0].clone(), market[6].clone()];
+    let scale = scale(false);
+    let end = market[8].open_time;
+    let anchors = [(thursday, 100.0), (end, 110.0), (end, 95.0)]
+        .map(|(time_ms, price)| Anchor { time_ms, price });
+    let style = Tool::LongPosition.default_style();
+    let drawing = Drawing::build(Tool::LongPosition, 1, &anchors, style).expect("built");
+    let standing = |market_clock: Option<Calendar>| {
+        let proj = Projection {
+            market: &market,
+            market_clock,
+            ..projection(&drawn, &scale)
+        };
+        let screen = shape::build(&drawing, &proj).expect("projected");
+        screen.labels[2].text.clone()
+    };
+    assert!(standing(Some(clock)).contains("Open P&L: "));
+    assert!(standing(None).contains("Closed P&L: "), "the bar before");
 }
 
 #[test]
@@ -538,6 +603,29 @@ fn a_forecast_is_an_arrow_with_its_source_and_target_and_how_it_turned_out() {
         ["100.00", "+10.00 (+10.00%)\n5 bars · 4m", "Failure"]
     );
     assert_eq!(screen.handles.len(), 2);
+}
+
+/// A target on this Friday, on a weekly chart whose live bar opened on Monday.
+#[test]
+fn a_forecast_is_not_over_while_the_bar_that_holds_its_target_is_live() {
+    let friday = Anchor {
+        time_ms: 5 * 60_000 + 40_000,
+        price: 110.0,
+    };
+    let labels = |bars: usize| {
+        let style = Tool::PositionForecast.default_style();
+        let anchors = [at(2, 100.0), friday];
+        let screen = built_on(
+            Tool::PositionForecast,
+            &anchors,
+            style,
+            &flat()[..bars],
+            false,
+        );
+        screen.labels.last().expect("a label").text.clone()
+    };
+    assert_ne!(labels(6), "Failure");
+    assert_eq!(labels(7), "Failure", "the next week has opened");
 }
 
 #[test]

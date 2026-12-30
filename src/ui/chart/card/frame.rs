@@ -546,7 +546,8 @@ impl ChartCard {
 
         // The time labels, and the vertical grid that stands on them.
         let grid = self.grid(data.symbol, data.source);
-        let calendar = self.bar_calendar(data.chart_type, (data.symbol, data.source));
+        let clocks = self.clocks(data.chart_type, (data.symbol, data.source));
+        let calendar = clocks.bars();
         let time_labels = self.time_labels(painter, style, bars, view, plot, calendar, grid);
         let tick_xs: Vec<f32> = time_labels.iter().map(|label| x_for(label.index)).collect();
         let areas: Vec<Rect> = main_visible
@@ -751,7 +752,7 @@ impl ChartCard {
 
         let format = self.price_format();
         let mut projection =
-            view.projection(plot, bars, data.candles, format, calendar, painter.ctx());
+            view.projection(plot, bars, data.candles, format, clocks, painter.ctx());
         // The header covers the plot's top and the values line stands under it, both painted
         // over the drawings.
         let values_line = style.ohlc_readout && main_visible && !bars.is_empty();
@@ -911,7 +912,7 @@ impl ChartCard {
                         pane_price_format(pine, scale),
                         bars,
                         data.candles,
-                        calendar,
+                        clocks,
                         painter.ctx(),
                     );
                     drawing.pane = Some(*id);
