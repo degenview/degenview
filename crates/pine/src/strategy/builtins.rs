@@ -316,6 +316,8 @@ fn share(value: f64, whole: f64) -> RuntimeValue {
 /// The statistics over the closed trades and the equity curve. `na` where there is nothing to
 /// average. Losses are negative numbers, so the average losing trade is negative while
 /// `strategy.grossloss` is a positive total (inferred; the reference does not give the sign).
+/// Counts and averages are of closed trades; the money totals also carry what the open trades paid
+/// to get in ([`Broker::gross_loss`], [`Broker::net_profit`]).
 fn statistic(name: &str, broker: &Broker, close: f64) -> Option<RuntimeValue> {
     let trades = &broker.closed_trades;
     let wins = || trades.iter().filter(|trade| trade.profit > 0.0);
@@ -340,9 +342,7 @@ fn statistic(name: &str, broker: &Broker, close: f64) -> Option<RuntimeValue> {
         }
         "strategy.grossprofit_percent" => share(wins().map(|trade| trade.profit).sum(), initial),
         "strategy.netprofit_percent" => share(broker.net_profit(), initial),
-        "strategy.grossloss_percent" => {
-            share(-losses().map(|trade| trade.profit).sum::<f64>(), initial)
-        }
+        "strategy.grossloss_percent" => share(broker.gross_loss(), initial),
         // Unrealized profit against the equity it comes on top of.
         "strategy.openprofit_percent" => {
             share(broker.open_profit(close), initial + broker.net_profit())
@@ -445,14 +445,7 @@ pub fn strategy_value(name: &str, broker: &Broker, close: f64) -> Option<Runtime
                 .map(|trade| trade.profit)
                 .sum(),
         )),
-        "strategy.grossloss" => Some(RuntimeValue::Float(
-            -broker
-                .closed_trades
-                .iter()
-                .filter(|trade| trade.profit < 0.0)
-                .map(|trade| trade.profit)
-                .sum::<f64>(),
-        )),
+        "strategy.grossloss" => Some(RuntimeValue::Float(broker.gross_loss())),
         _ => None,
     }
 }

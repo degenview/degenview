@@ -8083,6 +8083,89 @@ fn a_strategy_counts_money_by_the_point_value() {
     close("capital", held * 6_000.0);
 }
 
+/// What an open trade paid to get in is in `strategy.netprofit` and `strategy.grossloss` from the
+/// fill on, and is not counted a second time when the trade closes, whole or in part. Figures are
+/// worked by hand: 2 long at 100 and 3 more at 110; 1 closed at 120; the other 4 reversed into 2
+/// short at 90; those closed at 80.
+#[test]
+fn an_open_trades_commission_is_counted_once_in_net_profit_and_gross_loss() {
+    const PRICES: [f64; 9] = [100.0, 100.0, 110.0, 110.0, 120.0, 120.0, 90.0, 90.0, 80.0];
+    const BODY: &str = "if bar_index == 0\n    strategy.entry(\"A\", strategy.long, qty=2)\n\
+        if bar_index == 1\n    strategy.entry(\"B\", strategy.long, qty=3)\n\
+        if bar_index == 3\n    strategy.close(\"A\", qty=1)\n\
+        if bar_index == 5\n    strategy.entry(\"S\", strategy.short, qty=2)\n\
+        if bar_index == 7\n    strategy.close_all()\n\
+        net = strategy.netprofit\ngross_profit = strategy.grossprofit\n\
+        gross_loss = strategy.grossloss\nopen = strategy.openprofit\nequity = strategy.equity\n\
+        net_pct = strategy.netprofit_percent\nloss_pct = strategy.grossloss_percent\n\
+        open_pct = strategy.openprofit_percent\n";
+    // Net profit, gross profit, gross loss and open profit on bars 2, 4, 6 and 8.
+    let expected: [(&str, [[f64; 4]; 4]); 3] = [
+        (
+            // 1%: 2.00 and 3.30 in; the close of 1 takes 1.00 of A's and pays 1.20.
+            "strategy.commission.percent, commission_value=1",
+            [
+                [-5.3, 0.0, 5.3, 20.0],
+                [13.5, 17.8, 4.3, 50.0],
+                [-61.9, 17.8, 79.7, 0.0],
+                [-43.5, 34.4, 77.9, 0.0],
+            ],
+        ),
+        (
+            "strategy.commission.cash_per_contract, commission_value=0.5",
+            [
+                [-2.5, 0.0, 2.5, 20.0],
+                [17.0, 19.0, 2.0, 50.0],
+                [-56.0, 19.0, 75.0, 0.0],
+                [-37.0, 37.0, 74.0, 0.0],
+            ],
+        ),
+        (
+            // 6 an order: the reversal's one fee is split over the 4 it closes and the 2 it opens.
+            "strategy.commission.cash_per_order, commission_value=6",
+            [
+                [-12.0, 0.0, 12.0, 20.0],
+                [2.0, 11.0, 9.0, 50.0],
+                [-74.0, 11.0, 85.0, 0.0],
+                [-60.0, 23.0, 83.0, 0.0],
+            ],
+        ),
+    ];
+    for (commission, steps) in expected {
+        let declaration = format!(
+            "strategy(\"C\", initial_capital=10000, pyramiding=2, commission_type={commission})"
+        );
+        for (bars, [net, gross_profit, gross_loss, open]) in [3, 5, 7, 9].into_iter().zip(steps) {
+            let session = run_priced_strategy(&declaration, BODY, &PRICES[..bars]);
+            for (name, expected) in [
+                ("net", net),
+                ("gross_profit", gross_profit),
+                ("gross_loss", gross_loss),
+                ("open", open),
+                ("equity", 10_000.0 + net + open),
+                ("net_pct", net / 100.0),
+                ("loss_pct", gross_loss / 100.0),
+                ("open_pct", open / (10_000.0 + net) * 100.0),
+            ] {
+                let got = number(&session, name);
+                assert!(
+                    (got - expected).abs() < 1e-9,
+                    "{commission}, {bars} bars, {name}: {got} != {expected}"
+                );
+            }
+            // The report keeps net profit to the closed trades and counts what the open ones paid
+            // in its open profit: together they make the same equity.
+            let report = session.working.broker.report();
+            let total = report.settings.initial_capital + report.net_profit() + report.open_profit;
+            assert!(
+                (total - report.final_equity()).abs() < 1e-9
+                    && (total - 10_000.0 - net - open).abs() < 1e-9,
+                "{commission}, {bars} bars: {total}"
+            );
+        }
+    }
+}
+
 #[test]
 fn a_dollar_strategy_on_a_market_in_cents_counts_dollars() {
     let cents = run_a_future("", 5_000.0, "USX");

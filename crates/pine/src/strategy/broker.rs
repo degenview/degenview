@@ -647,6 +647,18 @@ impl Broker {
         self.realized - self.open_entry_commission()
     }
 
+    /// `strategy.grossloss`: what the losing trades lost, and what the open ones paid to get in,
+    /// which is where TradingView counts it: net profit stays gross profit less gross loss.
+    pub fn gross_loss(&self) -> f64 {
+        let closed: f64 = self
+            .closed_trades
+            .iter()
+            .filter(|trade| trade.profit < 0.0)
+            .map(|trade| trade.profit)
+            .sum();
+        self.open_entry_commission() - closed
+    }
+
     pub fn equity(&self, price: f64) -> f64 {
         self.settings.initial_capital + self.net_profit() + self.open_profit(price)
     }
