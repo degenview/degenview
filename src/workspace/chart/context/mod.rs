@@ -1202,11 +1202,7 @@ impl ChartWorkspace {
                 let last = displayed_candles(&chart.candles, cut)
                     .last()
                     .map(|candle| candle.close);
-                // A series of the user's own has the step it says it has.
-                let tick = chart
-                    .source
-                    .min_tick(&chart.symbol)
-                    .unwrap_or_else(|| Self::paper_instrument(chart).tick_size);
+                let tick = Self::paper_instrument(chart).tick_size;
                 chart.chart.set_alert_market(
                     last,
                     tick,
@@ -1357,6 +1353,9 @@ impl ChartWorkspace {
             self.charts[index].source,
             &self.charts[index].symbol,
         );
+        let grid = self.charts[index]
+            .source
+            .market_grid(&self.charts[index].symbol);
         let bar_ms = timeframe.nominal_ms();
         // The chart data borrows the workspace, so the panel's state is lent out for the frame.
         let mut state = std::mem::take(&mut self.context.stats);
@@ -1367,6 +1366,7 @@ impl ChartWorkspace {
                 bars: data.candles,
                 bar_ms,
                 hours,
+                grid,
                 session: data.session,
                 replay: data.replay_ms.is_some(),
             });
@@ -1397,6 +1397,7 @@ impl ChartWorkspace {
             overlays: &chart.overlays,
             drawings: &chart.drawings,
             price: chart.chart.appearance().price_format(),
+            daily: (!chart.timeframe_in(self.shared_timeframe).is_intraday()).then(|| chart.grid()),
         };
         // The menu and the selection speak of every row, those the filter leaves out included.
         let every = chart::object_tree::every(&inputs);

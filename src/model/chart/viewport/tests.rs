@@ -577,37 +577,36 @@ fn a_corrupt_saved_view_is_not_restored() {
 
 // MARK: Pan gesture
 
-fn gesture(view: &ChartViewport) -> PanGesture {
-    PanGesture::begin(view, range(100.0, 200.0))
+/// A drag over a chart whose price range the user has placed, so the drag moves it.
+fn placed() -> (ChartViewport, PanGesture) {
+    let mut view = ChartViewport::default();
+    view.vertical.manual = Some(range(100.0, 200.0));
+    let drag = PanGesture::begin(&view, Some(range(100.0, 200.0)));
+    (view, drag)
 }
 
 #[test]
-fn a_horizontal_drag_leaves_autoscale_on_despite_a_shaky_hand() {
+fn a_drag_never_takes_a_fitted_price_scale_off_the_data() {
     let mut view = ChartViewport::default();
-    let mut drag = gesture(&view);
-    drag.update(&mut view, (80.0, 2.5), 10.0, 400.0, 1000, false);
+    let drag = PanGesture::begin(&view, Some(range(100.0, 200.0)));
+    drag.update(&mut view, (80.0, 60.0), 10.0, 400.0, 1000, false);
     assert!(close(view.horizontal.right_offset, 8.0));
-    assert!(view.vertical.is_auto());
+    assert!(view.vertical.is_default());
 }
 
 #[test]
-fn a_vertical_drag_takes_the_price_range_with_the_whole_distance() {
+fn a_drag_of_a_stretched_scale_places_the_range_shown_and_moves_it() {
     let mut view = ChartViewport::default();
-    let mut drag = gesture(&view);
-    drag.update(&mut view, (0.0, 3.0), 10.0, 400.0, 1000, false);
-    assert!(view.vertical.is_auto(), "not yet");
+    view.vertical.zoom = 2.0;
+    let drag = PanGesture::begin(&view, Some(range(100.0, 200.0)));
     drag.update(&mut view, (0.0, 40.0), 10.0, 400.0, 1000, false);
-    let shown = view.vertical.manual.expect("autoscale is off");
-    assert!(
-        close(shown.minimum, 110.0) && close(shown.maximum, 210.0),
-        "the distance before the lock-in counts: {shown:?}"
-    );
+    let shown = view.vertical.manual.expect("the range is placed");
+    assert!(close(shown.minimum, 110.0) && close(shown.maximum, 210.0));
 }
 
 #[test]
 fn a_diagonal_drag_moves_both_ways_at_once() {
-    let mut view = ChartViewport::default();
-    let mut drag = gesture(&view);
+    let (mut view, drag) = placed();
     drag.update(&mut view, (-50.0, -100.0), 10.0, 400.0, 1000, false);
     assert!(close(view.horizontal.right_offset, -5.0));
     let shown = view.vertical.manual.unwrap();
@@ -616,8 +615,7 @@ fn a_diagonal_drag_moves_both_ways_at_once() {
 
 #[test]
 fn dragging_back_to_the_start_returns_the_chart_where_it_was() {
-    let mut view = ChartViewport::default();
-    let mut drag = gesture(&view);
+    let (mut view, drag) = placed();
     drag.update(&mut view, (90.0, 60.0), 10.0, 400.0, 1000, false);
     drag.update(&mut view, (0.0, 0.0), 10.0, 400.0, 1000, false);
     assert!(close(view.horizontal.right_offset, 0.0));
@@ -627,11 +625,9 @@ fn dragging_back_to_the_start_returns_the_chart_where_it_was() {
 
 #[test]
 fn a_new_drag_starts_from_the_manual_range_the_last_one_left() {
-    let mut view = ChartViewport::default();
-    let mut first = gesture(&view);
+    let (mut view, first) = placed();
     first.update(&mut view, (0.0, 40.0), 10.0, 400.0, 1000, false);
-    let shown = view.vertical.manual.unwrap();
-    let mut second = PanGesture::begin(&view, shown);
+    let second = PanGesture::begin(&view, view.vertical.manual);
     second.update(&mut view, (0.0, 40.0), 10.0, 400.0, 1000, false);
     let shown = view.vertical.manual.unwrap();
     assert!(close(shown.minimum, 120.0) && close(shown.maximum, 220.0));

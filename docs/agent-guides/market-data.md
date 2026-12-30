@@ -13,6 +13,7 @@
    `depth`, `liquidations`, `taker_flow` and `wire` for shared response shapes.
    - Implement candles (`CandleSource` or `NewestCandles`) and `SymbolSearch`. Implement optional
      `QuoteSource`, `PoolChains`, `CandleStream`, `QuoteStream`, `Trending`, `NamedAssets`,
+     `PriceSteps` (every exchange that publishes a step: [Price steps](#price-steps)),
      `CoinDirectory` (CoinGecko rank and artwork), and `ExchangeVenue` (depth, liquidations and
      taker flow) where supported. Unsupported accessors return `None`. Capability types live in
      `degenview_market::venue`.
@@ -84,10 +85,14 @@
      `service::wiring::live_tests` with `#[ignore]` and run
      `cargo test -p degenview --lib service::wiring::live_tests -- --ignored`.
      Currency conversion (`service::fx`) is outside the venues and owns its transport and retries.
-5. Route picker predictions through `is_prediction_market()`. Use `SearchResult::named` for
+5. Say what an id of the venue looks like in `model::watchlist::text::instrument_on`, the one
+   check of the MCP tools (charts, candles, quotes, alerts, paper orders, calendar, fundamentals)
+   and of text lists. It takes every id the venue's search lists (add the venue's odd shapes to
+   `LISTED_SHAPES` there) and nothing that would read as more than a name in the venue's address.
+6. Route picker predictions through `is_prediction_market()`. Use `SearchResult::named` for
    search names and `NamedAssets::fetch_asset_names` for names other venues lack. Set the
    fallback in `service::discovery::names::Directory`. See [Asset names](../symbol-picker.md#asset-names).
-6. Add the `SourceLogo` asset in `assets/source_logos/`, its `ui::kit::source_logo::source` arm
+7. Add the `SourceLogo` asset in `assets/source_logos/`, its `ui::kit::source_logo::source` arm
    and attribution in [source logos](../source-logos.md).
 
 Prediction markets: lines under Predictions, REST refresh. Kalshi ids are `"SERIES/MARKET"`; cache
@@ -97,6 +102,17 @@ Search groups `SearchResult::event` choices as a tree. Choices selected from one
 `EventInfo::series` holds them, the first supplies symbol and candles, `ChartCard::set_series` draws
 them by position with end labels. Persisted in `PersistedChart::pm_series`/`title`; not yet in
 watchlists.
+
+## Price steps
+
+An exchange's published tick is `DataSource::min_tick`: what `syminfo.mintick`, order price checks,
+alert steps and drawing nudges count in. A venue keeps it on each market of its catalog
+(`ListedMarket::price_step`, Binance on its own `Pair`) and answers `venue::price_steps::PriceSteps`.
+`service::fetch_candles` publishes it into `degenview_market_core::market::price_step` before the
+candles are asked for, so a chart, script or alert has it. Without one (an unlisted market, no list,
+a source that publishes none) the old guesses stand: the places of the candles for scripts, 1e-8 for
+orders. Hyperliquid publishes a rule that depends on the price (5 significant figures), not a step,
+and is left to the guesses. Unit tests publish nothing from the network.
 
 ## Names and search
 
@@ -169,7 +185,7 @@ watchlists.
   still answers and lists the funds as shares until the next search finds them. Biquote's shares carry no
   flag, so it has no ETFs. A recent pick keeps the flag (`RecentMarket::etf`).
 - `VENUE:SYMBOL` text (`BINANCE:BTCUSDT`, `NASDAQ:AAPL`) is read only by `degenview_market_core::market::venue`
-  (watchlist slugs plus `US_EXCHANGES`, and `TSX`/`TSXV`/`TADAWUL`/`BVC`, which are Yahoo's `.TO`/`.V`/`.SR`/`.CL`); the watchlist import, the picker and Pine scripts all use
+  (watchlist slugs plus `US_EXCHANGES`, and `TSX`/`TSXV`/`TADAWUL`/`BVC`/`NSE`, which are Yahoo's `.TO`/`.V`/`.SR`/`.CL`/`.NS`); the watchlist import, the picker and Pine scripts all use
   it. An exchange names a listing, not a provider: each caller passes who serves US stocks
   (`api_keys::stock_source`, or `stock_source_looked_up` where it may wait: Alpaca with keys saved,
   else Yahoo Finance, whose share classes take a hyphen, `venue::us_ticker`). The TradingView import
@@ -186,8 +202,8 @@ watchlists.
 ## Crypto market caps
 
 `DataSource::CryptoCap` (slug `CRYPTOCAP`, TradingView's exchange name, which is also its display name: a name, not words;
-the picker's heading for its six is `tr!("Crypto market cap")`)
-lists `TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D`, `ETH.D` and `USDT.D`, a fixed table in
+the picker's heading for its eight is `tr!("Crypto market cap")`)
+lists `TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D`, `ETH.D`, `USDT.D`, `OTHERS` and `OTHERS.D`, a fixed table in
 `market-core`'s `market::crypto_cap` like Yahoo's stock indices (`CRYPTO_CAPS`: symbol, name, other
 tickers, `Unit`, artwork). Their `syminfo.type` is `index`, `DataSource::is_index` is true, they take
 indicators and alerts, and paper trading refuses them (`DataSource::has_tradable_price`). A cap is raw
@@ -272,9 +288,25 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
     and is not tried again for five minutes (`attempted`), so a failing listing is not downloaded by every
     refresh. With none ever read the request fails like any other fetch failure; the factors are never
     guessed. The request goes on the same one-a-second lane, unkeyed, `Retry::Never`.
-  - **Before about 2025 the past can differ from TradingView by 1 to 3 %.** TradingView recalculates its
-    past when its list changes; ours is the whole market's history times the factors of today. Against TradingView's
-    weekly closes the last 15 months are within ±0.5 %, 2021 to 2024 1 to 3 % off (accepted 2026-12-08).
+  - **The past is TradingView's month ends** (`crypto_cap/history.rs`, `TRADINGVIEW`; measured
+    2026-12-26). The factors above are for now: the top 125 were 11 % under the whole market in 2016 and
+    1 % under it now, so today's factors put `TOTAL` 1 to 5 % off and `OTHERS.D` up to 6 points high.
+    The table holds, per month end, TradingView's `TOTAL`, `BTC.D`, `ETH.D` and `OTHERS.D` over the
+    global daily reading at the same midnight, as four factors (the last: of the excluded coins' share).
+    Between two months it is the line, after the last it runs into the live factors, so the present stays
+    the listing's and no update is needed; a later table only sharpens the newest months. Against
+    weekly closes (not what it is made of), mean error in points or %: `OTHERS.D` 0.47 in 2021, 0.40 in
+    2022, 0.14 to 0.20 since (worst week 2.1); `BTC.D` 0.03 to 0.14; `ETH.D` under 0.07; `TOTAL` 0.05 to
+    0.4 %. To extend it, read the four symbols' monthly closes off TradingView's chart and set them
+    against the readings of those midnights.
+  - **The global feed's holes.** It states `ethDominance` 0 before about November 2020: the indices
+    Ether is part of (`ETH.D`, `TOTAL3`, `OTHERS`, `OTHERS.D`) read Ether's own daily caps there
+    (`with_ether`). It states `btcDominance` 0 on five days of 2019 and 2020: such a reading is left out
+    (`windows::readings`). `ETH.D`, `OTHERS` and `OTHERS.D` are charted from July 2017, where
+    TradingView's `ETH.D` begins and before which its `TOTAL` barely counts Ether. Two weekly points
+    sit either side of the week of July 2017 when TradingView widened its list. A factor read between
+    two months never makes the shares more than the whole, and Bitcoin and Ether never take all of the
+    altcoins (`Reading::counted`, `ALTS_KEPT`).
 - **What a candle is made of: one rule** (`crypto_cap/plan.rs`). Every candle, open or closed, is built
   from the finest readings that cover it, and never from two spacings. A spacing makes candles of a
   length only if the longest of them (a month is 31 days, a quarter 92, a year 366) **fits in one
@@ -314,6 +346,40 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   before the first point of both is left out. A chart's forming candle and a watchlist quote therefore
   say the same of one global reading. That history is asked for only when `USDT.D` is, kept in its own
   namespaces and on the same lane.
+- **`OTHERS` and `OTHERS.D`** are `TOTAL` without the ten biggest coins **of each day** (TradingView's
+  history follows the ten of the day, not today's names). From 2026-05-18 one of the ten is Lido
+  Staked ETH, which `TOTAL` does not count, so nine counted coins are left out
+  (`crypto_cap::excluded_coins`; measured 2026-12-25: 8.93 % at TradingView, 8.85 % computed with
+  nine, 8.09 % with ten). Bitcoin and Ether come from the global reading; every other coin that was
+  ever among the ten at a month's end (`crypto_cap::others`, `LEADERS`) has its cap history read as
+  Tether's is, and its **share of the altcoins** (the market without Bitcoin and Ether) at each point
+  is held until the next (`crypto_cap::with_others`), so neither a market that moves between points
+  nor Bitcoin moving against the rest moves `OTHERS` by the others' size. Held as a share of the
+  whole market, a Bitcoin spike drew a false wick: 2026-08-21, `OTHERS.D` low 5.3 where TradingView
+  has 7.2. A share is taken against the global history **at the spacing of the coin's points**
+  (hourly points against hourly readings, daily against daily), whatever is charted
+  (`crypto_cap::altcoin_shares`), so every timeframe leaves the same share out. A reading is priced only when every coin in the ten at the month ends around it has a
+  share, and no fewer coins than are left out: a missing one would count as `OTHERS`. Coins are read
+  in hours over the two hourly windows the chart draws in hours, as Tether is. The newest figure is
+  the listing's own. A long daily range comes thinned to a point
+  every two days. The share of those coins from July 2017 to
+  September 2026 is bundled, one figure a day (`crypto_cap::past`, `PAST_SHARES`, about 14 KB in the
+  app), so only the days after it read the coins, each over the months it may have been among the
+  ten only (`leaders`). Cold, a weekly `OTHERS.D` chart takes about half a minute at one request a
+  second (27 s, 2026-12-27; 137 s without the bundled days). The file need not be kept current: a
+  coin's later days cost the same however long ago the bundled ones end, up to 2,000 days. The coins
+  are kept, and their open window is asked again every half hour. Regenerate `LEADERS` from `listings/historical` (month ends, top 11 without wrapped
+  tokens) when a new coin has been among the ten at a month's end; the listing's ten are read
+  whatever the table says.
+- **Answers with holes.** The website has answered a request for 2,000 readings with hundreds
+  missing all through it (2026-12-28: 1,244 of 2,000 days, 1,328 of 2,000 hours), only in the
+  compressed answer its CDN held for some minutes for the windows' exact dates. Such an answer
+  (`Interval::holed`) is asked again uncompressed (`rest.rs`), its points are added to those
+  already kept, and the copy is marked doubtful: asked again every half hour, never final
+  (`windows.rs`). Which of two answers is fuller
+  is not told by counting points. A coin's history is thinned, so
+  there a step of more than 8 spacings is the hole (`Interval::coin_holed`; whole answers step 6
+  at most).
 - **Candles** are folded from the readings with `samples::fold_samples` (CoinGecko's fold: a sample on a
   boundary closes the candle that ends there; a candle opens at the previous close; no volume). A
   length is served when it is a whole number of five minutes (`DataSource::serves`), from the coarsest of
@@ -321,7 +387,7 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   request. Requests are windows of 2,000 readings on a grid fixed from the epoch (`interval.rs`), at
   most the newest four per chart, so a window that is over is the same request for ever: kept per window
   through the `CacheStore` port (namespaces `crypto_cap_5m`, `crypto_cap_1h`, `crypto_cap_1d`,
-  `crypto_cap_tether_1h`, `crypto_cap_tether_1d`; never renamed), the open window for 60 s,
+  `crypto_cap_tether_1h`, `crypto_cap_tether_1d`, `crypto_cap_coin_1h`, `crypto_cap_coin_1d`; never renamed), the open window for 60 s,
   5 and 30 minutes, a failed request served from what was kept however old. The first candle of a
   series whose first window does not reach the start of the history (2013-04-29) is left out: the
   window cut it. No older-history paging (`Candles::Newest`).
@@ -333,6 +399,23 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   hour at days): about one request a refresh, and the listing once in five minutes for all charts
   together. The five-minute window the measuring reads is the one the open candles read anyway. A chart's windows are kept per window, so a second
   chart of another index or length shares most of them.
+- **A site out of reach is not asked for every window** (`rest::Site`): after three requests in a
+  row get no answer, a 403 or a server's error, each tried twice, none is made for ten seconds, and
+  after a single rate limit none for a minute; what is kept serves. It judges the parsed answer, so
+  a 429 in the body of an HTTP 200 counts. An `OTHERS` round is up to a hundred windows; offline,
+  trying each in turn left a watchlist blank for three minutes (2026-12-28).
+- **A quote's price is the listing's** (`crypto_cap/quotes.rs`). For an index made of coins
+  (`USDT.D`, `OTHERS`, `OTHERS.D`) the round reads only what is kept of their histories, for the
+  reference a day back, and returns a `Background` job that renews them; a coin that cannot be read
+  costs the change, never the price. Only where the listing cannot price the index does the round
+  wait for the histories.
+- **A price is as old as its oldest input.** `completed` also says up to when every coin it read
+  has been heard from; a quote drops the readings more than a point's spacing (an hour) past that,
+  since they hold older figures. So a failed refresh shows up as an old time, which the watchlist
+  marks stale and alerts do not judge: no flag is needed beside it.
+- **The first round after a start shows what is kept** (`CryptoCap::kept_only`): no request, where
+  that prices every market asked for. It is marked `Outcome::provisional`, so the watchlist asks
+  again at its next round, not after the venue's 60 s.
 - **A kept reading is as old as its own time.** Offline, or refused, the venue answers every round from
   what it kept (windows, composition), so a round never fails and arrival says nothing of the price's age.
   A quote's age is therefore **the price's own time** (`SourceQuote::timestamp_ms`: the newest reading's),
@@ -344,13 +427,17 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   few minutes late and a snapshot of the listing is up to two and a half minutes old): after it the row
   reads Stale, the tab title dims, and a price alert does not judge the price
   (`maximum_price_age_secs`, against `source_timestamp_ms`). A cold profile offline is an error as before.
+- **A passing failure is asked again once** (`crypto_cap/rest.rs`, `ask`), a pace later: "the system
+  is busy" comes in the body of an HTTP 200, and one failed request out of the dozens `OTHERS` makes
+  would fail its chart. A rate limit is not asked again.
 - **One request a second** (`Pace::CryptoCap`, `rate_limit::crypto_cap`) on a lane of its own
   (`work_queue`), so charts of these markets refresh slowly like CoinGecko's. Prices for a watchlist
   come from the same kept readings (`QuoteSource`: the newest reading and the one a day before it,
   `ChangeBasis::Rolling24h`), one round pricing every index.
 - **Close to TradingView's, not the same.** Ours count TradingView's 125 coins (above), from
-  CoinMarketCap's unofficial data: the newest figures agree within about a tenth of a percent, the past
-  before 2025 within a few percent. A TradingView import therefore matches them as a substitute, not
+  CoinMarketCap's unofficial data: the newest figures agree within about a tenth of a percent, month ends of the
+  past are TradingView's own and between them the figures are within fractions of a point (errors
+  in `crypto_cap/history.rs`). A TradingView import therefore matches them as a substitute, not
   exactly ([TradingView import](../tradingview-import.md)).
 - **Not fixed:** inside `request.security`, `syminfo.*` still describes the chart's symbol, as for every
   market ([Pine](pine.md#symbols-a-script-names)).
@@ -422,7 +509,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   stops trading on Friday 17:00 (`session_end_ms`). Only a base that divides the hour folds on it:
   the rollover is 21:00 or 22:00 UTC, so a provider's longer bars (cut on the UTC day) straddle its
   buckets. Bank holidays are not modelled. Live folding (`LiveFold::apply`, `merge_fetched`) takes the
-  source's grid too. Oanda keeps the UTC grid (its requests ask for UTC alignment).
+  source's grid too. Oanda is on this grid as well: its requests ask for its own 5pm New York
+  alignment, so its 2h to 12h bars are native (`session_cut_natives`).
 - Missing interval: fold finer bars with `Grid::fold(candles, timeframe, truncated)` (a plan does,
   `FoldPlan::fold`). Never substitute a nearby interval. `Grid::fold_base(target, natives)` is the
   coarsest native whose buckets nest exactly in the target's (an intraday base must divide the day,
@@ -667,7 +755,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   with the span downloaded of each (`Coverage`): a candle missing inside it is a gap of the market. A
   socket's half hours stand beyond it until a download replaces them. It is market data kept for good,
   not a cache: `cache::control::clear` does not touch it, and it never syncs.
-- **Oanda history** uses UTC-aligned midpoint candles. Range reads feed `to` and `count` into
+- **Oanda history** uses midpoint candles on Oanda's own 5pm New York alignment (`Grid::Forex`). Range reads feed `to` and `count` into
   the shared backward pager so a market closure consumes no page slots. The adapter requests an
   extra row and drops any candle at the exclusive end cursor. A history request is capped at
   40 pages, before folding. The watchlist publishes batched midpoint quotes independently of
@@ -771,21 +859,42 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
       poll answered in the last 30 s, else the tick is not shown, so paper trading never fills
       on a market nothing has called open.
   - Not used: calendar, news and demo trading.
-- **Alpaca feeds** (`degenview_market_core::market::feed`): bars of a day and longer come from SIP (consolidated
-  volume, 15 minutes late on the Basic plan, which the app cannot tell from a paid one), intraday
-  bars from real-time IEX (a single venue: 2-4% of the volume). A SIP request whose `end` falls inside
-  the delay is refused on Basic, so `end` is left out there (`bars_window`): Alpaca then applies the
-  account's entitlement, and a caller's range is trimmed by the provider. Never cap `end` to the
-  delay, which holds a paid account behind. A SIP `start` inside the delay is refused on Basic too
-  (403, with or without `end`, measured on `1Day`), so `bars_window` makes no request: no bar of a
-  day or longer opens that recently on any plan. Charts name their feed (`DataSource::chart_feed_label`);
-  `display_name()` stays `Alpaca (IEX)` because portfolio and paper keys are built from it. Beside its
-  bars, the shared IEX trade socket (see the stock ticker socket below) extend a regular-session
-  intraday chart's forming candle; a 1D, extended, 24h or 23h chart is SIP and stays polled, as its
-  bars are delayed on Basic.
+- **Alpaca's plan** (`crates/market/src/alpaca/plan.rs`). No Alpaca answer names the account's
+  market data plan, so the venue asks for one SIP snapshot: Basic refuses it (403), Algo Trader Plus
+  answers. It asks before the first candles, quotes or chain of a login, keeps the answer an hour (a
+  minute when the request told nothing, keeping what was known), and drops it when a paid plan's SIP
+  request is refused. An answer is held and published only while the login it was asked with is
+  still the one in use (`Alpaca::signed_in` notes the credentials' stamp). The answer is published as
+  `AlpacaPlan::current()`, which feeds, chart labels, `bars_are_real_time` and `bars_delay` read.
+  There is no setting.
+- **Feed revision** (`DataSource::feed_revision`). It moves whenever the published plan changes,
+  for Alpaca's shares and formulas with such a leg; the first plan found moves nothing, as every
+  request for bars finds the plan before it asks. Whatever holds candles and extends them (the
+  series cache, charts, compared markets, Pine alert datasets, `request.security`, Script Preview)
+  notes it *before* asking, and never joins candles of two revisions, newer or older. A new holder
+  does the same.
+- **Alpaca feeds** (`degenview_market_core::market::feed`). On Algo Trader Plus every bar, quote and
+  trade comes from SIP (consolidated, real time): the socket is `v2/sip`, without a symbol limit, and
+  one `snapshots?feed=sip` round holds the extended-hours price too. On Basic, bars of a day and
+  longer and all hours outside the regular session come from SIP (15 minutes late), the regular
+  session's intraday bars from both: SIP for every bar it has whole, real-time IEX (a single venue: 2-4% of the volume) for
+  the newer ones (`joined` in `alpaca/klines.rs`), so their volume is small until a later answer
+  brings SIP's. A request for a few newest candles is widened to `REPLACE_MS` so that it does, a
+  refresh costs two requests, and the chart names the feed `Alpaca (SIP · live IEX)`. A share's
+  regular-session intraday request counts only bars inside the session towards what it asks
+  (SIP holds extended and overnight ones, so the newest few of an evening are all outside it). Blue Ocean (the 24 hour
+  session's night) counts as late on every plan, as Alpaca's docs do not say which has it in real
+  time; options stay on the indicative feed. A SIP request whose `end` falls inside the delay is
+  refused on Basic, so `end` is left out there (`bars_window`): Alpaca then applies the account's
+  entitlement, and a caller's range is trimmed by the provider. A SIP `start` inside the delay is
+  refused on Basic too (403, with or without `end`, measured on `1Day`), so `bars_window` makes no
+  request. Charts name their feed (`DataSource::chart_feed_label`); `display_name()` stays
+  `Alpaca (IEX)` because portfolio and paper keys are built from it. Beside its bars, the shared trade socket
+  (below) extends a real-time intraday chart's forming candle.
 - **Pre market, post market and overnight price** (as TradingView shows it beside a stock's own; observed on
   `NASDAQ:AAPL`, 2026-12-01 05:30 New York). While the regular session is shut
-  (`session::is_trading` false), the Alpaca quote round also asks `snapshots?feed=delayed_sip`: the
+  (`session::is_trading` false), the Basic plan's Alpaca quote round also asks
+  `snapshots?feed=delayed_sip` (a paid plan's `feed=sip` answer is already the tape): the
   consolidated tape 15 minutes late, served on the Basic plan (`feed=sip` is 403 there; IEX has
   almost no extended trade and its daily close is not the official one). Its latest trade, when
   made outside the regular session of a trade date (`session::extended_session`), becomes
@@ -808,7 +917,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   gives no night price (its post price stays). Answers are held per symbol for 30 s
   (`EXTENDED_HOLD_MS`), so the account's 200 requests a minute are not spent on them and two
   pages of symbols do not ask again for each other. A refused round is not repeated sooner and
-  keeps the prices, up to 5 minutes without an answer (`EXTENDED_KEPT_MS`). `WatchlistQuote::last` stays the latest IEX trade (alerts and paper pricing are
+  keeps the prices, up to 5 minutes without an answer (`EXTENDED_KEPT_MS`). `WatchlistQuote::last` stays the latest trade of the plan's live feed (alerts and paper pricing are
   unchanged); what a watchlist shows is `WatchlistQuote::shown()`, the regular session's close
   and change, with the extended price in the details card, on the row (below), a dot by the name, and on a chart a
   `Pre`/`Post`/`Overnight` price tag and a badge (`ChartWorkspace::sync_extended_quotes`, which asks only
@@ -854,7 +963,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   Outside regular hours the bars are tinted (`ui/chart/card/session_shade.rs`) and there is no
   separate `Pre`/`Post` price tag, the candles being the price.
   - *Alpaca* uses `feed=sip` for every non-regular mode (IEX has almost no trade there), 15 minutes
-    late on Basic. 24 hours takes its night from `feed=boats` (Blue Ocean ATS, 20:00–04:00), which
+    late on Basic and real time on Algo Trader Plus. 24 hours takes its night from `feed=boats` (Blue Ocean ATS, 20:00–04:00), which
     SIP's exchange night (from 21:00, since 2026-12-06) does not hold. Where both have a bar of a
     time, Blue Ocean's stands whole: bars do not say which venue traded first or last, so an open
     and close are never taken across the two, and the exchanges' night volume is not in them. 23
@@ -867,7 +976,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
     of the open or close (an hourly bar from 09:00) they are refused. Paper trading prices a
     non-regular chart from the quote, not the candle. Every "has this bar closed" check
     (`market_time_ms`: MCP candles, script alerts, `request.*`) takes Alpaca's non-regular
-    candles as up to 15 minutes late (`DataSource::bars_delay`). A US or Toronto stock's chart
+    candles, on Basic or in the 24 hour session, as up to 15 minutes late (`DataSource::bars_delay`). A US or Toronto stock's chart
     counts down to its bar's close on the session it shows (`DataSource::counts_down_bars_of`,
     `trades_at`, `bar_end_ms`; [chart canvas](../chart-canvas.md#countdown-to-bar-close)).
   - A day on these grids is the session's, not the UTC date (`Grid::dated_ms`): a 24 hour day
@@ -887,8 +996,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   - **Crypto exchanges and `CRYPTOCAP`** (`Grid::Utc`): the previous UTC day's close from the two
     newest daily candles, or the day's own open when none precedes it.
   - **Oanda and Tiingo** (`Grid::Forex`): the close of the 1h candle that ends at the rollover, 17:00
-    New York (`daily_change::close_before_rollover`). Not their daily candles: Oanda's are cut at UTC
-    midnight. Monday, and the weekend, are measured against Friday's last hour and Thursday's. It is
+    New York (`daily_change::close_before_rollover`): one rule for both, from hours, so an archive that
+    is behind shows. Monday, and the weekend, are measured against Friday's last hour and Thursday's. It is
     only taken once the candles reach past the rollover (a candle that opens at or after it): an
     archive an hour behind, or an hour folded from its first half alone, would give 16:00's or
     16:30's price, which would stand for the whole day, so there is no reference yet and the look-up
@@ -919,7 +1028,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
     Alpaca, UTC midnight from Yahoo); TradingView stamps a stock's `09:30`. Scripts are told when the
     bar trades instead (see [Pine](pine.md), "A stock's day or longer bar"); the chart and every
     other reader keep the date.
-  - *The feed.* Alpaca's intraday bars are IEX (2 to 4% of the consolidated volume), TradingView
+  - *The feed.* Alpaca's intraday bars are IEX on Basic (2 to 4% of the consolidated volume), TradingView
     without an exchange subscription shows Cboe One: candle times and structure agree, prices differ
     by cents and volumes by about 1.5 to 4 times (AAPL and MU 15m, 2026-11-30). Daily bars agree.
 - Alpaca bars are asked for with `adjustment=split`, as TradingView shows a stock by default
@@ -1033,6 +1142,27 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   `-U` units (`DLR-U.TO`). No pre or post market, no fundamentals, events or options
   (`DataSource::is_us_stock`). A portfolio holds them in Canadian dollars
   ([Currencies](../portfolio-page.md#currencies)). Cboe Canada (`.NE`) is not offered.
+- **National Stock Exchange of India** (Yahoo Finance only: `.NS` shares and ETFs, shown as `NSE`, a
+  row of `yahoo_listing::LISTINGS`; the indices `^NSEI` and `^NSEBANK`, rows of
+  `index::STOCK_INDICES` with `IndexHours::Nse`). Rupees, weekdays 09:15 to 15:30 on India's clock
+  (`schedule::NSE`, `bucket::KOLKATA_ZONE`, no holidays modeled). Measured 2026-12-25 on
+  `RELIANCE.NS` and `^NSEI`: days are stamped at the open, intraday bars run from 09:15
+  (`ZoneRules::intraday_from_ms`), the hour is native for the indices alone (a share's own carries
+  no volume in the opening hour, so its hours are folded from half hours and reach 59 days; the last
+  one is a quarter hour from 15:15), and
+  every intraday answer ends a session with a flat row at 15:30, the official close, which is left
+  out as TradingView leaves it out (`ClosingPrint::LeftOut`; compared 2026-12-25 on `NSE:RELIANCE`
+  and `NSE:NIFTY`, whose hourly candles otherwise match Yahoo's). Index
+  intraday bars have no volume, and none is drawn for them. Tickers may hold `&` (`M&M.NS`).
+  `NSE:RELIANCE` reads as `RELIANCE.NS`, `NSE:NIFTY` and `NSE:BANKNIFTY` as the indices.
+  TradingView's `_` for `&` or `-` reads too (`NSE:M_M`, `NSE:BAJAJ_AUTO`). A day's candle waits
+  for its session to open (Yahoo sends one from the pre-open auction on), and the chart counts down
+  to the bar's close within 09:15 to 15:30 ([chart canvas](../chart-canvas.md#countdown-to-bar-close)).
+  **Not done**: BSE (`.BO`), other Indian indices, rupee portfolios. Yahoo's daily bars lack the Sunday Diwali session (8 November 2026)
+  that its monthly ones and TradingView hold. Every intraday
+  length also omits the first five minutes' volume, opening auction included (2m keeps some of it);
+  daily volume has it. No delay seen at the open of 28 December
+  2026.
 - **Saudi Exchange listings** (Yahoo Finance only: `.SR`, shown as `TADAWUL`, a row of `yahoo_listing::LISTINGS`)
   are shares and funds priced in riyals on `Grid::Zoned(&RIYADH_ZONE)`, the Riyadh clock (UTC+3 all
   year, like Vietnam's and Moscow's). Measured 2026-12-15 on `2222.SR` and `1120.SR`: Yahoo says
@@ -1081,6 +1211,20 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   whole fetch is slow; its `fetch_candles` must honour a small `Span::Latest` cheaply. `service::net::rate_limit`
   spaces CoinGecko and GeckoTerminal; `work_queue::submit_for` gives each its own worker; submit chart
   requests through it.
+- `service::chart_series::store` keeps the older pages a chart or an alert paged back through, in memory
+  by `(VenueSymbol, Timeframe)`, so a timeframe switch back (the chart drops its candles on reload)
+  does not download them again. Only `chart_series::page` (reads, merges on a miss, takes the
+  caller's cap) and `chart_series::fetch` (newest windows) feed it; never `service::fetch_candles`,
+  or sparklines and `request.security` would evict useful series. Coverage comes only from answers:
+  a page of the newest `M` candles before `E` is complete over `[first, E)` even when short; only
+  an empty `Ok` page marks the start of history (venues cap short pages, so a short one proves
+  nothing); never infer contiguity from candle spacing. An answer counts as of when the provider
+  gave it (a candle held by `service::cache`, or a delayed market, was forming later than the clock
+  says), and one whose closed opens differ from the held ones (a split) drops the series. Every venue
+  states `VenueInfo::older_pages`: `Refetch` where its past can change (the user's data), a page can
+  disagree with the newest window (Yahoo, `shortcut:` there) or it is already kept on this computer
+  (Tiingo, a MetaTrader terminal that fills as asked); a formula follows its legs. Markets that
+  cannot page back, errors and the forming candle are never kept either.
 - Regenerable slow data persists in the OS cache directory, never the data directory, via
   `service::cache::disk`/`cache::lookup` (TTL, stale-while-revalidate, stale-on-error). Discard corrupt
   files. New caches join `cache::control::clear`; writes use `DiskCache::write(..., generation)` so an
@@ -1187,11 +1331,11 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
 - `service::cache::fetch`: a failed tail refresh falls back to the whole fetch, except a rate limit,
   which is returned.
 - Visible watchlists share one ticker socket per source whose venue has a `QuoteStream` (Coinbase: last
-  trade, 24-hour open, volume, it has no candle channel; OKX: its `tickers` channel on `/ws/v5/public`; Kraken: its v2 `ticker`; Bybit: `tickers.<SYMBOL>`; Bitget: its `ticker` channel, perpetuals included; Gate.io: `spot.tickers`, with the price a day ago taken from its 24h change in percent; Hyperliquid: `activeAssetCtx`, for perpetuals and spot; Alpaca: its IEX trades, see below). Kraken's REST ticker has only the UTC day's open (`o`), which is not a price a day ago, so its REST quote reports no change; the socket's rolling `change` gives it, and the engine keeps that reference (`stream_references`, `Config::stream_reference_ms`, 10 minutes) for a REST refresh of a streamed market whose socket went quiet. A market the socket never answered shows no change. Each venue's `quote_stream.rs` holds its
+  trade, 24-hour open, volume, it has no candle channel; OKX: its `tickers` channel on `/ws/v5/public`; Kraken: its v2 `ticker`; Bybit: `tickers.<SYMBOL>`; Bitget: its `ticker` channel, perpetuals included; Gate.io: `spot.tickers`, with the price a day ago taken from its 24h change in percent; Hyperliquid: `activeAssetCtx`, for perpetuals and spot; Alpaca: its trades, see below). Kraken's REST ticker has only the UTC day's open (`o`), which is not a price a day ago, so its REST quote reports no change; the socket's rolling `change` gives it, and the engine keeps that reference (`stream_references`, `Config::stream_reference_ms`, 10 minutes) for a REST refresh of a streamed market whose socket went quiet. A market the socket never answered shows no change. Each venue's `quote_stream.rs` holds its
   protocol and `watchlist_quotes::quote_stream` the one socket the engine opens on it; the engine keeps per-source products, and REST fills a product the socket has
   not answered. A new socket is a `Session` plus a parser, never another copy of the connect/read/backoff loop.
-- **Alpaca's stock ticker socket** (`crates/market/src/alpaca/quote_stream.rs`, `service::live::trades`): `wss://stream.data.alpaca.markets/v2/iex`, the IEX feed, real time on every plan. The connection authenticates with a JSON message (the saved keys, or the sign-in's access token under the literal `oauth` key) and then subscribes to trades, in that order on every reconnect (`QuoteStream::open`, `auth_message`); messages are JSON arrays of records, one trade each (`t`), and the parser skips the control records, and the trades whose conditions set no price in Alpaca's own bars (`sets_the_price`: odd lots, out-of-sequence, average-price and the like; the table is the market data FAQ's "How are bars aggregated?"). **One connection, owned by the trade hub, not by any reader.** The account has one IEX connection (measured 2026-12-01: a second answers 406 "connection limit exceeded") and the free plan carries 30 symbols, so a chart cannot open a socket of its own and the watchlist engine does not own one either: `service::live::trades::TradeHub` keeps one connection per `QuoteStream::named_only` source for the *union* of what its readers name (`TradeFeed::want`): the rows the sidebars have selected (`Want::Row`; the engine reports them from the loop, `Engine::set_focus` still says which) and every open intraday stock chart's market (`Want::FocusedChart` for a workspace's focused chart, `Want::Chart` for the others; see below). A market several readers want is subscribed once and each reader is handed its trades (an inbox per reader, newest 4,096 kept; `drain`). When the union changes the hub moves the open connection (`Line::retarget` → `QuoteStream::change`: `subscribe` / `unsubscribe` messages in place, no reconnect), and only a venue that cannot change in place, or a changed login, gets a new connection: the old one is told to stop (`Line::begin_close`, never blocking) and kept in the source's `closing` list until it has really ended (`Line::ended`, `QuoteSocket::ended`: the socket's thread is gone), and nothing is dialled while one is in the list, because a connection that is still open makes the new one a 406. The hub checks the list every sync (100 ms), holds no lock while it waits, and gives up on a connection that has not ended after `Policy::closing_cap` (30 s, longer than the 8 s connect timeout), saying so once on stderr. The socket's own thread checks its shutdown flag right after its connect returns (`ws::run_session`), so a connection told to stop during its handshake never signs in. What a connection told to stop still says (a refusal, an acknowledgement, a break) is not heard: every connection the hub dials has an epoch (`Link`), and the hub bumps it when it stops one. The last reader leaving removes its wants; the next sync closes a connection nobody wants (a reader that comes straight back finds it still open). Like the candle hub, it reports a break as a gap *per market*, for the markets the connection really carried: `TradeFeed::take_gaps` names the markets of the reader that the venue had acknowledged, and a chart whose market broke fetches again before it trusts its candles (`series_gap_since_ms`). **Asked for is not carried.** A connection is *up* once it has sent its subscription (`Listener::link`, `ws::run_session`), which is before the venue accepts anything: a refused connection (406) is up for a moment on every retry, and carried nothing. What the connection carries is what Alpaca says it does: after every subscribe and unsubscribe it sends `{"T":"subscription","trades":[…]}`, the complete set, read through `QuoteStream::acknowledgements` and `Listener::acknowledged` into the source's `acked` (set semantics: each message replaces the set; a new connection starts empty). A break names `acked ∩ the reader's markets`, never what the hub asked for, so a persistent 406 makes no gap and an acknowledged connection that is cut does. A venue that says nothing is taken to carry what an up connection was asked for. Dialling reads the saved keys (a possible Keychain lookup), so `want` only records and the hub's own thread (`SYNC_EVERY`, 100 ms) opens, changes and closes: a chart starts streaming within a tenth of a second of its first frame, never on the frame. **The allowance**: the union is cut to `QuoteStream::symbol_allowance` (30 on Alpaca) in the order `Want` (selected rows first, then the focused chart, then the other charts, then the charts of tabs that are not shown), by name within one kind; a tab is shown when its workspace has renewed its wants lately: `ChartWorkspace::ui` is the only caller of `update_trade_feeds`, which calls `TradeFeed::want` every frame it draws (at least four a second), and a reader that has not renewed for `Policy::shown_within` (3 s) ranks its chart wants as `Want::Background` (a workspace in a second window that is drawn keeps renewing, so it counts as shown; a tab brought back is promoted again on its first frame and the next sync, 100 ms; the rows are never demoted). A hidden tab's markets stay subscribed while the plan has room; a market cut off is not streamed and keeps its poll (reported once on stderr, `DegenView: Alpaca (IEX) trade stream: N wanted market(s) are beyond the plan's allowance…`). An option contract is never subscribed (options are another stream). Alpaca's login is required (`QuoteStream::available`, keys or the sign-in): without one the source is polled as before, and signing in, saving, replacing or removing it reopens or closes the one connection without a restart (`QuoteStream::login_stamp`, read by the hub every sync; the quote loop's `LoginWatch` still reads it to refresh the engine's supplies). **A refusal is an event, not silence**: `QuoteStream::refusals` reads the venue's error messages as a typed `StreamRefusal` (`ConnectionLimit` for 406, `SymbolLimit` 405, `Login` 402/404, `NotSubscribed` 409; a 401 "not authenticated" is no refusal: it is the answer to the subscription the socket sends right behind its auth message, so it follows a refused auth (a 406 above all, measured 2026-12-15 in the real app, where it made the refusal flip between "in use elsewhere" and "login not accepted" and say both on every retry)), the hub reports a refusal on stderr when it first arrives or changes (`DegenView: Alpaca (IEX) trade stream: the account's one connection is in use elsewhere; rows and charts keep polling`; not user-facing text, so no `tr!`), keeps the last one until the venue says it carries everything asked for (the acknowledgement covers the union), a new connection is dialled or the login changes, so a retry does not repeat it, and a trade of another symbol does not hide it; it keeps its backoff retry; the rows and charts keep polling. **A subscription the venue does not take is asked for again.** While the connection is up, the markets asked for that the acknowledgement leaves out (Alpaca's 405 on a subscribe leaves the connection open and the symbol out) are subscribed again on the open connection (`Line::resubscribe`, `QuoteSocket::resubscribe`, `Changes::send`: it changes nothing a new connection asks for), per market, first after `Policy::resubscribe_first` (30 s), then twice as long each time up to `resubscribe_cap` (10 min), so a market Alpaca never accepts is not hammered; the pauses are forgotten when the connection goes down or the market is carried. Tests read it through `TradeHub::status`. Another tool of the account holding the connection is the usual cause. A silent socket is not reopened (`MAX_SILENCE` is a day: a shut market sends nothing, and the ping finds a dead connection). While a watchlist row is on the shared socket the quote loop drains its inbox every 50 ms (`FOCUSED_TICK`), else every 250 ms. A trade is the last price and nothing else (`polls_beside_its_stream`, `ticks_are_bare_trades`): the 5 s poll still answers for every visible Alpaca row and fills in the previous close, the volume and the extended-hours price. A trade carries no market state; whether the session is open is the exchange's own hours, as for any stock quote, not something the poll has to say first. Only the engine's selected rows feed the watchlist book: a chart's market that no sidebar has selected is streamed to its chart alone (the tab title and the rows of other lists keep the 5 s poll). Tests never reach the network from a workspace: the app's hub dials a silent connection under `cfg(test)`. `service/live/trades/tests.rs` (`mod fake_alpaca`, about 12 s) also runs the real hub, `QuoteSocket` and ws loop against a fake Alpaca server on 127.0.0.1 that allows one authenticated connection and answers a second with 406: in-place subscribe and unsubscribe, ten login changes with no 406, a cut connection resubscribing and naming its gap, a typed refusal that heals, the last reader closing the connection, the allowance cut, a server that always answers 406 (no gap, then a gap once a carried connection is cut), a server that rejects one symbol with 405 (asked again with growing pauses, a trade of another symbol hides nothing), a handshake seven seconds late during a login change (the replacement is not dialled, and the stopped connection never signs in), and a four-thread churn that never makes a second connection. The hub's own rules (gaps from acknowledgements, the pauses, a connection that ends late or never, the shown-tab rank, a stopped connection's late words) are tested on stand-in lines in the same file.
-- **Stock charts from the trade socket**: a regular-session intraday stock chart extends its newest candle from its market's trades (`ChartWorkspace::update_trade_feeds` says which markets, `apply_trades` applies them, `market::live::extend_live`): the range and close move, REST's open and volume stay. Every trade since the last frame counts, so a high and a low between two frames are not lost, and two trades of one millisecond (IEX stamps are cut to it) both count. The chart reads the shared socket directly: it does not need the watchlist, a selected row or an open sidebar, and nothing goes through `WatchlistQuoteBook`. Only a stock whose bar is real time (`DataSource::bars_are_real_time`; `Chart::follows_trades`): Alpaca's IEX intraday bars inside the regular session, never its 1D, extended, 24h or 23h bars, which are SIP and delayed on Basic and stay on the 5 s poll. An option contract is no stock — its bars count as real time whatever the length, and options are not streamed — and a crypto chart has its own socket or poll. A chart of a source with no shared trade socket (`service::streams_trades`: Yahoo) is untouched, a trade outside the session (`Grid::is_traded`) never extends a candle (the session grid counts the hour after the close into the last bucket of an hour or longer chart, `market::live::extend_live`), and a trade older than the newest one drawn is skipped (`Chart::last_trade_ms`; each trade is handed over once, so an equal stamp is another trade), as is one older than the fetch now out (`Chart::fetch_began_ms`), whose answer already holds it. Several charts of one market are one subscription. When the plan's allowance cuts the union, the focused chart of a shown workspace is kept before its other charts, and those before the charts of a tab that is not shown (`Want::Background`; see the socket bullet).
+- **Alpaca's stock ticker socket** (`crates/market/src/alpaca/quote_stream.rs`, `service::live::trades`): `wss://stream.data.alpaca.markets/v2/sip` on the paid plan and `v2/iex` on Basic, both real time. A plan found to be another changes `login_stamp`, which opens the socket anew. The connection authenticates with a JSON message (the saved keys, or the sign-in's access token under the literal `oauth` key) and then subscribes to trades, in that order on every reconnect (`QuoteStream::open`, `auth_message`); messages are JSON arrays of records, one trade each (`t`), and the parser skips the control records, and the trades whose conditions set no price in Alpaca's own bars (`sets_the_price`: odd lots, out-of-sequence, average-price and the like; the table is the market data FAQ's "How are bars aggregated?"). **One connection, owned by the trade hub, not by any reader.** The account has one IEX connection (measured 2026-12-01: a second answers 406 "connection limit exceeded") and the free plan carries 30 symbols, so a chart cannot open a socket of its own and the watchlist engine does not own one either: `service::live::trades::TradeHub` keeps one connection per `QuoteStream::named_only` source for the *union* of what its readers name (`TradeFeed::want`): the rows the sidebars have selected (`Want::Row`; the engine reports them from the loop, `Engine::set_focus` still says which) and every open intraday stock chart's market (`Want::FocusedChart` for a workspace's focused chart, `Want::Chart` for the others; see below). A market several readers want is subscribed once and each reader is handed its trades (an inbox per reader, newest 4,096 kept; `drain`). When the union changes the hub moves the open connection (`Line::retarget` → `QuoteStream::change`: `subscribe` / `unsubscribe` messages in place, no reconnect), and only a venue that cannot change in place, or a changed login, gets a new connection: the old one is told to stop (`Line::begin_close`, never blocking) and kept in the source's `closing` list until it has really ended (`Line::ended`, `QuoteSocket::ended`: the socket's thread is gone), and nothing is dialled while one is in the list, because a connection that is still open makes the new one a 406. The hub checks the list every sync (100 ms), holds no lock while it waits, and gives up on a connection that has not ended after `Policy::closing_cap` (30 s, longer than the 8 s connect timeout), saying so once on stderr. The socket's own thread checks its shutdown flag right after its connect returns (`ws::run_session`), so a connection told to stop during its handshake never signs in. What a connection told to stop still says (a refusal, an acknowledgement, a break) is not heard: every connection the hub dials has an epoch (`Link`), and the hub bumps it when it stops one. The last reader leaving removes its wants; the next sync closes a connection nobody wants (a reader that comes straight back finds it still open). Like the candle hub, it reports a break as a gap *per market*, for the markets the connection really carried: `TradeFeed::take_gaps` names the markets of the reader that the venue had acknowledged, and a chart whose market broke fetches again before it trusts its candles (`series_gap_since_ms`). **Asked for is not carried.** A connection is *up* once it has sent its subscription (`Listener::link`, `ws::run_session`), which is before the venue accepts anything: a refused connection (406) is up for a moment on every retry, and carried nothing. What the connection carries is what Alpaca says it does: after every subscribe and unsubscribe it sends `{"T":"subscription","trades":[…]}`, the complete set, read through `QuoteStream::acknowledgements` and `Listener::acknowledged` into the source's `acked` (set semantics: each message replaces the set; a new connection starts empty). A break names `acked ∩ the reader's markets`, never what the hub asked for, so a persistent 406 makes no gap and an acknowledged connection that is cut does. A venue that says nothing is taken to carry what an up connection was asked for. Dialling reads the saved keys (a possible Keychain lookup), so `want` only records and the hub's own thread (`SYNC_EVERY`, 100 ms) opens, changes and closes: a chart starts streaming within a tenth of a second of its first frame, never on the frame. **The allowance**: the union is cut to `QuoteStream::symbol_allowance` (30 on Alpaca) in the order `Want` (selected rows first, then the focused chart, then the other charts, then the charts of tabs that are not shown), by name within one kind; a tab is shown when its workspace has renewed its wants lately: `ChartWorkspace::ui` is the only caller of `update_trade_feeds`, which calls `TradeFeed::want` every frame it draws (at least four a second), and a reader that has not renewed for `Policy::shown_within` (3 s) ranks its chart wants as `Want::Background` (a workspace in a second window that is drawn keeps renewing, so it counts as shown; a tab brought back is promoted again on its first frame and the next sync, 100 ms; the rows are never demoted). A hidden tab's markets stay subscribed while the plan has room; a market cut off is not streamed and keeps its poll (reported once on stderr, `DegenView: Alpaca (IEX) trade stream: N wanted market(s) are beyond the plan's allowance…`). An option contract is never subscribed (options are another stream). Alpaca's login is required (`QuoteStream::available`, keys or the sign-in): without one the source is polled as before, and signing in, saving, replacing or removing it reopens or closes the one connection without a restart (`QuoteStream::login_stamp`, read by the hub every sync; the quote loop's `LoginWatch` still reads it to refresh the engine's supplies). **A refusal is an event, not silence**: `QuoteStream::refusals` reads the venue's error messages as a typed `StreamRefusal` (`ConnectionLimit` for 406, `SymbolLimit` 405, `Login` 402/404, `NotSubscribed` 409; a 401 "not authenticated" is no refusal: it is the answer to the subscription the socket sends right behind its auth message, so it follows a refused auth (a 406 above all, measured 2026-12-15 in the real app, where it made the refusal flip between "in use elsewhere" and "login not accepted" and say both on every retry)), the hub reports a refusal on stderr when it first arrives or changes (`DegenView: Alpaca (IEX) trade stream: the account's one connection is in use elsewhere; rows and charts keep polling`; not user-facing text, so no `tr!`), keeps the last one until the venue says it carries everything asked for (the acknowledgement covers the union), a new connection is dialled or the login changes, so a retry does not repeat it, and a trade of another symbol does not hide it; it keeps its backoff retry; the rows and charts keep polling. **A subscription the venue does not take is asked for again.** While the connection is up, the markets asked for that the acknowledgement leaves out (Alpaca's 405 on a subscribe leaves the connection open and the symbol out) are subscribed again on the open connection (`Line::resubscribe`, `QuoteSocket::resubscribe`, `Changes::send`: it changes nothing a new connection asks for), per market, first after `Policy::resubscribe_first` (30 s), then twice as long each time up to `resubscribe_cap` (10 min), so a market Alpaca never accepts is not hammered; the pauses are forgotten when the connection goes down or the market is carried. Tests read it through `TradeHub::status`. Another tool of the account holding the connection is the usual cause. A silent socket is not reopened (`MAX_SILENCE` is a day: a shut market sends nothing, and the ping finds a dead connection). While a watchlist row is on the shared socket the quote loop drains its inbox every 50 ms (`FOCUSED_TICK`), else every 250 ms. A trade is the last price and nothing else (`polls_beside_its_stream`, `ticks_are_bare_trades`): the 5 s poll still answers for every visible Alpaca row and fills in the previous close, the volume and the extended-hours price. A trade carries no market state; whether the session is open is the exchange's own hours, as for any stock quote, not something the poll has to say first. Only the engine's selected rows feed the watchlist book: a chart's market that no sidebar has selected is streamed to its chart alone (the tab title and the rows of other lists keep the 5 s poll). Tests never reach the network from a workspace: the app's hub dials a silent connection under `cfg(test)`. `service/live/trades/tests.rs` (`mod fake_alpaca`, about 12 s) also runs the real hub, `QuoteSocket` and ws loop against a fake Alpaca server on 127.0.0.1 that allows one authenticated connection and answers a second with 406: in-place subscribe and unsubscribe, ten login changes with no 406, a cut connection resubscribing and naming its gap, a typed refusal that heals, the last reader closing the connection, the allowance cut, a server that always answers 406 (no gap, then a gap once a carried connection is cut), a server that rejects one symbol with 405 (asked again with growing pauses, a trade of another symbol hides nothing), a handshake seven seconds late during a login change (the replacement is not dialled, and the stopped connection never signs in), and a four-thread churn that never makes a second connection. The hub's own rules (gaps from acknowledgements, the pauses, a connection that ends late or never, the shown-tab rank, a stopped connection's late words) are tested on stand-in lines in the same file.
+- **Stock charts from the trade socket**: a real-time intraday stock chart extends its newest candle from its market's trades (`ChartWorkspace::update_trade_feeds` says which markets, `apply_trades` applies them, `market::live::extend_live`): the range and close move, REST's open and volume stay. Every trade since the last frame counts, so a high and a low between two frames are not lost, and two trades of one millisecond (IEX stamps are cut to it) both count. The chart reads the shared socket directly: it does not need the watchlist, a selected row or an open sidebar, and nothing goes through `WatchlistQuoteBook`. Only a stock whose bar is real time (`DataSource::bars_are_real_time`; `Chart::follows_trades`): on Basic, Alpaca's IEX intraday bars inside the regular session (its extended and 23h bars are SIP, delayed there, and stay on the 5 s poll); on Algo Trader Plus, every intraday bar but the 24h session's. Never a 1D bar. An option contract is no stock — its bars count as real time whatever the length, and options are not streamed — and a crypto chart has its own socket or poll. A chart of a source with no shared trade socket (`service::streams_trades`: Yahoo) is untouched, a trade outside the session (`Grid::is_traded`) never extends a candle (the session grid counts the hour after the close into the last bucket of an hour or longer chart, `market::live::extend_live`), and a trade older than the newest one drawn is skipped (`Chart::last_trade_ms`; each trade is handed over once, so an equal stamp is another trade), as is one older than the fetch now out (`Chart::fetch_began_ms`), whose answer already holds it. Several charts of one market are one subscription. When the plan's allowance cuts the union, the focused chart of a shown workspace is kept before its other charts, and those before the charts of a tab that is not shown (`Want::Background`; see the socket bullet).
 - **Polling a metered source.** Hyperliquid weighs every request against 1,200 a minute for the
   address: a candle request is 20, and one more for every sixty candles it answers.
   `DataSource::metered_poll` has charts and compared markets ask every 60 s while their socket
@@ -1314,7 +1458,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   chart's last close to `PaperHost`, panel open or not (closed: only instruments with a working order
   or position). Nothing fills while the app is quit/asleep or no chart for the instrument renders.
 - A chart whose bars may be late or another contract's (`DataSource::bars_are_real_time`: Alpaca on
-  SIP and Yahoo futures, 1D and longer) never prices an order with its close. `sync_paper_quotes` takes the real-time IEX snapshot from
+  SIP and Yahoo futures, 1D and longer) never prices an order with its close. `sync_paper_quotes` takes the real-time snapshot from
   the watchlist quote book instead (demand owner `paper_quote_owner`), and withholds the price
   while that snapshot is not current.
 - Quote timestamp = candle arrival (`Chart::last_data_ms`), never read time. Prices older than
@@ -1376,8 +1520,37 @@ TradingView writes it. The suffix is read by `grammar::perpetual` (`split_open_i
 orders, no socket (`DataSource::streams_symbol`), prices counted in the asset.
 
 `crates/market/src/open_interest/` makes candles from samples of the open interest (a venue only
-implements `Samples`), and answers the watchlist price and the `_OI` search. Candles start at five
-minutes. Binance keeps 30 days; Bybit everything. The forming candle of a longer length and the one
-before it are made from the five-minute samples, which are kept in the candle archive (`ports::archive`), so
-a candle has the same high and low after a relaunch. Adding a venue: implement `Samples`, list it in
-`open_interest_of` and in its grammar, give it its lengths in `natives`.
+implements `Samples`: its history and its current reading), and answers the watchlist price and the
+`_OI` search. Candles start at five minutes. Bybit's API has everything; Binance's keeps 30 days.
+
+Older Binance history is in its public files (`binance::open_interest_files`:
+`data.binance.vision/data/futures/um/daily/metrics`, a zip and its checksum a day, BTCUSDT from
+September 2020, rows unsorted and some repeated). A file takes some 0.4 s, so:
+
+- Only candles of an hour or longer use them: a day is kept as one row per hour (the range of its
+  readings), about 4 MB for all of BTCUSDT instead of 60 MB. Charts under an hour, and lengths
+  made from such candles (45m, 90m), end where the API does.
+
+- Only a page of the past (`Span::Between`) reads them, 128 days and from a candle's opening, and
+  the chart asks again. A chart's opening, a watchlist or an alert reads them only where the
+  forming candle is longer than the API keeps (3M, 1Y).
+- A day is read once. Its hours are in the candle archive (`<SYMBOL>_OI#files`), and that it was
+  read, with how many rows the file had, in `#days`; a day without a file is remembered once it is too old to
+  still be published. Sixteen such days in a row are the start of the contract.
+- A file that cannot be read fails the answer, so the history has no hole; days read stay read.
+
+TradingView takes readings several times a minute; the venues' histories hold one every five. So:
+
+- Candles of the last 29 days are made from the five-minute history, older ones from a coarser
+  history fine enough for their length.
+- The forming candle also takes the current reading (`fapi/v1/openInterest`, Bybit's ticker), at
+  most every ten seconds. The five-minute samples are kept in the candle archive
+  (`ports::archive`), and of the readings one row for each five minutes with the range they
+  reached, so a candle keeps its wicks after a relaunch. History pages are read side by side.
+- Five-minute candles of the past have no wicks and cannot: there are only the readings at their two
+  ends. TradingView's have them.
+- Bybit's `openInterest` counts both sides, which is what TradingView charts;
+  `singleOpenInterest` is half of it.
+
+Adding a venue: implement `Samples`, list it in `open_interest_of` and in its grammar, give it its
+lengths in `natives`.

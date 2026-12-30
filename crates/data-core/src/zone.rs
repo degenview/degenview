@@ -56,6 +56,7 @@ fn build(zone: &TimeZone, name: String) -> Result<&'static ZoneRules, ZoneError>
         first_offset_ms,
         changes: Box::leak(changes.into_boxed_slice()),
         week_starts_sunday: false,
+        intraday_from_ms: 0,
     })))
 }
 

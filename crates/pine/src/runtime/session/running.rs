@@ -329,8 +329,9 @@ impl Session {
             self.history_end = self.history_end_for(self.symbol.data_delay_ms);
         }
         self.working.instructions = 0;
+        let times = self.bar_times(open_time);
         self.logs
-            .begin_bar(open_time, self.working.bar_index, realtime, confirmed);
+            .begin_bar(times, self.working.bar_index, realtime, confirmed);
         let chart_bar_index = self.working.bar_index;
         if let Some(Hooks::Debug(debug)) = self.hooks.as_deref_mut() {
             debug.begin_bar(chart_bar_index);
@@ -355,7 +356,7 @@ impl Session {
         };
         let candle = event.candle;
         let mut context = RuntimeContext::new(candle.clone(), flags);
-        context.time = self.bar_opens(candle.open_time);
+        context.time = times.opens_ms;
         if self.is_strategy() {
             self.working.broker.process(
                 candle.clone(),
@@ -430,8 +431,25 @@ impl Session {
         self.program.declaration.script_type == ScriptType::Strategy
     }
 
+    /// When the bar `candle` ends, or how far into it the market has got. A stock's day, week or
+    /// month ends with its last session, wherever its provider stamps it. A constructed bar that is
+    /// not confirmed closes at no set time, so nothing past its open is known.
+    fn reached(&self, candle: &Kline) -> i64 {
+        if candle.close_time >= degenview_bars::synthetic::UNCONFIRMED_CLOSE_TIME {
+            return candle.open_time;
+        }
+        let end = self
+            .stock_calendar()
+            .and_then(|calendar| calendar.closes_at(candle.open_time))
+            .unwrap_or(candle.close_time + 1);
+        self.now_ms.map_or(end, |now| {
+            end.min(self.symbol.market_time_ms(now).max(candle.open_time))
+        })
+    }
+
     fn finish_strategy_bar(&mut self, candle: Kline) {
         let close = candle.close;
+        let until = self.reached(&candle);
         let candle_for_risk = candle.clone();
         let bar_index = self.working.bar_index as usize;
         // Immediate closes go first, also where every market order fills at the close.
@@ -449,7 +467,7 @@ impl Session {
                 .broker
                 .fill_orders_at_close(candle, bar_index, self.mintick);
         }
-        self.working.broker.record_equity(close);
+        self.working.broker.record_equity(close, until);
         self.working
             .broker
             .check_risk(&candle_for_risk, bar_index, self.mintick);
@@ -471,6 +489,7 @@ impl Session {
         let mut output = VisualOutput {
             overlay: self.program.declaration.overlay,
             bar_count,
+            calendar: self.calendar(),
             plots: sorted_by_id(&w.plots)
                 .into_iter()
                 .map(crate::outputs::PlotOutput::shifted)

@@ -1,0 +1,30 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 7,
+    "text": {
+      "en": "Import from TradingView brings drawings over again: it could find none, or miss the newest ones, after a change in how TradingView loads them.",
+      "de": "Der Import aus TradingView übernimmt wieder die Zeichnungen: Nach einer Änderung daran, wie TradingView sie lädt, fand er manchmal keine oder nicht die neuesten.",
+      "es": "La importación desde TradingView vuelve a traer los dibujos: tras un cambio en la forma en que TradingView los carga, podía no encontrar ninguno o faltar los más recientes.",
+      "ru": "Импорт из TradingView снова переносит рисунки: после изменения в том, как TradingView их загружает, он мог не найти ни одного или пропустить самые новые.",
+      "zh": "从 TradingView 导入时可以重新带入绘图：此前在 TradingView 改变加载方式后，可能一个绘图都找不到，或缺少最新的绘图。",
+      "hi": "TradingView से इंपोर्ट फिर से ड्रॉइंग ले आता है: TradingView के उन्हें लोड करने के तरीके में बदलाव के बाद हो सकता था कि एक भी न मिले या सबसे नई छूट जाएँ।",
+      "pl": "Import z TradingView znów przenosi rysunki: po zmianie sposobu, w jaki TradingView je wczytuje, mógł nie znaleźć żadnego lub pominąć najnowsze.",
+      "zh-Hant": "從 TradingView 匯入時可以重新帶入繪圖：在 TradingView 改變載入方式後，可能一個繪圖都找不到，或缺少最新的繪圖。"
+    }
+  },
+  {
+    "kind": "fixed-rc",
+    "rank": 6,
+    "text": {
+      "en": "Import from TradingView no longer brings back drawings you have deleted there.",
+      "de": "Der Import aus TradingView holt keine Zeichnungen mehr zurück, die du dort gelöscht hast.",
+      "es": "La importación desde TradingView ya no recupera dibujos que borraste allí.",
+      "hi": "TradingView से इंपोर्ट अब वे ड्रॉइंग वापस नहीं लाता जिन्हें आपने वहाँ हटा दिया है।",
+      "pl": "Import z TradingView nie przywraca już rysunków, które tam usunięto.",
+      "ru": "Импорт из TradingView больше не возвращает рисунки, которые вы там удалили.",
+      "zh": "从 TradingView 导入时不再带回您已在其中删除的绘图。",
+      "zh-Hant": "從 TradingView 匯入時不再帶回您已在其中刪除的繪圖。"
+    }
+  }
+]

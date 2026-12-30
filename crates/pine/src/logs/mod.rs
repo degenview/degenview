@@ -15,6 +15,7 @@ pub(crate) mod integration_tests;
 use std::collections::VecDeque;
 
 use super::SourceRange;
+use degenview_market_core::market::bucket::Calendar;
 
 /// The most messages of historical bars a script keeps (TradingView's documented limit).
 pub const HISTORICAL_LIMIT: usize = 10_000;
@@ -50,16 +51,30 @@ pub struct LogRequest {
     pub interval_seconds: f64,
 }
 
+/// When the bar a message is written on is.
+#[derive(Clone, Copy, Debug)]
+pub struct BarTimes {
+    /// Its open time in the data, by which it is found again.
+    pub stamp_ms: i64,
+    /// Its `time` as the script reads it: the same, except for a stock's day or longer.
+    pub opens_ms: i64,
+    /// The calendar its series follows, if one does.
+    pub calendar: Option<Calendar>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct LogEvent {
     /// Counts every call of the run, including the ones a limit dropped.
     pub sequence: u64,
     pub level: LogLevel,
     pub message: String,
-    /// The bar's open time for a historical bar, the wall clock for a realtime one (ms).
+    /// The bar's `time` for a historical bar, the wall clock for a realtime one (ms).
     pub time_ms: i64,
-    /// The open time of the bar the call ran on (ms): the requested bar inside a request.
+    /// The open time in the data of the bar the call ran on (ms): the requested bar inside a
+    /// request. It finds the bar and is not shown.
     pub bar_time_ms: i64,
+    /// The calendar that bar's series follows, by which `time_ms` is shown.
+    pub calendar: Option<Calendar>,
     /// The chart bar's index; None inside a request, whose bars are not the chart's.
     pub bar_index: Option<i64>,
     pub realtime: bool,
@@ -165,8 +180,8 @@ pub struct LogSink {
     clock_ms: i64,
     bar: Option<BarFrame>,
     realtime_this_execution: usize,
-    /// Positive while a request's expression runs where its repeated evaluations would write the
-    /// same message again.
+    /// Positive while a request's expression runs where its messages are not kept: a repeated
+    /// developing evaluation, or the chart's own run of it (`mute`).
     muted: usize,
     /// The requests whose expressions are running, innermost last.
     requests: Vec<ActiveRequest>,
@@ -175,13 +190,13 @@ pub struct LogSink {
 #[derive(Clone, Debug)]
 struct ActiveRequest {
     request: LogRequest,
-    bar_time_ms: i64,
+    times: BarTimes,
     muted: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
 struct BarFrame {
-    open_time_ms: i64,
+    times: BarTimes,
     bar_index: i64,
     realtime: bool,
     confirmed: bool,
@@ -215,15 +230,9 @@ impl LogSink {
     }
 
     /// A bar of the chart starts executing.
-    pub fn begin_bar(
-        &mut self,
-        open_time_ms: i64,
-        bar_index: i64,
-        realtime: bool,
-        confirmed: bool,
-    ) {
+    pub fn begin_bar(&mut self, times: BarTimes, bar_index: i64, realtime: bool, confirmed: bool) {
         self.bar = Some(BarFrame {
-            open_time_ms,
+            times,
             bar_index,
             realtime,
             confirmed,
@@ -237,16 +246,25 @@ impl LogSink {
         self.bar.is_some_and(|bar| bar.realtime)
     }
 
-    /// A request's expression is about to run on the bar opened at `bar_time_ms`.
+    /// A request's expression is about to run on the bar at `times`.
     /// `committed` is false for a developing evaluation, which a historical chart bar repeats.
-    pub fn enter_request(&mut self, request: LogRequest, bar_time_ms: i64, committed: bool) {
+    pub fn enter_request(&mut self, request: LogRequest, times: BarTimes, committed: bool) {
         let muted = !committed && !self.chart_bar_is_realtime();
         self.muted += usize::from(muted);
         self.requests.push(ActiveRequest {
             request,
-            bar_time_ms,
+            times,
             muted,
         });
+    }
+
+    /// Writes nothing until `unmute`, for an evaluation whose messages TradingView does not show.
+    pub fn mute(&mut self) {
+        self.muted += 1;
+    }
+
+    pub fn unmute(&mut self) {
+        self.muted -= 1;
     }
 
     pub fn leave_request(&mut self) {
@@ -276,6 +294,7 @@ impl LogSink {
             }
         }
         let active = self.requests.last();
+        let times = active.map_or(bar.times, |active| active.times);
         let event = LogEvent {
             sequence,
             level,
@@ -283,9 +302,10 @@ impl LogSink {
             time_ms: if bar.realtime {
                 self.clock_ms
             } else {
-                active.map_or(bar.open_time_ms, |active| active.bar_time_ms)
+                times.opens_ms
             },
-            bar_time_ms: active.map_or(bar.open_time_ms, |active| active.bar_time_ms),
+            bar_time_ms: times.stamp_ms,
+            calendar: times.calendar,
             bar_index: active.is_none().then_some(bar.bar_index),
             realtime: bar.realtime,
             confirmed: bar.confirmed,
@@ -385,12 +405,22 @@ mod tests {
             message: format!("m{sequence}"),
             time_ms: sequence as i64,
             bar_time_ms: sequence as i64,
+            calendar: None,
             bar_index: Some(sequence as i64),
             realtime,
             confirmed: !realtime,
             library: None,
             range: SourceRange::ZERO,
             request: None,
+        }
+    }
+
+    /// A bar that opens at its stamp.
+    fn at(stamp_ms: i64) -> BarTimes {
+        BarTimes {
+            stamp_ms,
+            opens_ms: stamp_ms,
+            calendar: None,
         }
     }
 
@@ -403,7 +433,7 @@ mod tests {
     #[test]
     fn a_disabled_sink_records_nothing() {
         let mut sink = LogSink::default();
-        sink.begin_bar(0, 0, false, true);
+        sink.begin_bar(at(0), 0, false, true);
         sink.record(LogLevel::Info, "x".into(), None, SourceRange::ZERO);
         assert!(sink.take().events.is_empty());
     }
@@ -446,14 +476,14 @@ mod tests {
     #[test]
     fn a_realtime_execution_may_only_write_so_many() {
         let mut sink = enabled_sink();
-        sink.begin_bar(0, 0, true, false);
+        sink.begin_bar(at(0), 0, true, false);
         for _ in 0..(REALTIME_PER_EXECUTION + 5) {
             sink.record(LogLevel::Info, "x".into(), None, SourceRange::ZERO);
         }
         let batch = sink.take();
         assert_eq!(batch.events.len(), REALTIME_PER_EXECUTION);
         assert_eq!(batch.dropped, 5);
-        sink.begin_bar(60_000, 1, true, false);
+        sink.begin_bar(at(60_000), 1, true, false);
         sink.record(LogLevel::Info, "y".into(), None, SourceRange::ZERO);
         assert_eq!(sink.take().events.len(), 1);
     }
@@ -461,7 +491,7 @@ mod tests {
     #[test]
     fn a_historical_bar_may_write_any_number_up_to_the_buffer() {
         let mut sink = enabled_sink();
-        sink.begin_bar(0, 0, false, true);
+        sink.begin_bar(at(0), 0, false, true);
         for _ in 0..(REALTIME_PER_EXECUTION * 3) {
             sink.record(LogLevel::Info, "x".into(), None, SourceRange::ZERO);
         }
@@ -480,9 +510,9 @@ mod tests {
     fn times_follow_the_bar_for_history_and_the_clock_for_realtime() {
         let mut sink = enabled_sink();
         sink.set_clock(999);
-        sink.begin_bar(1_000, 3, false, true);
+        sink.begin_bar(at(1_000), 3, false, true);
         sink.record(LogLevel::Warning, "h".into(), None, SourceRange::ZERO);
-        sink.begin_bar(2_000, 4, true, false);
+        sink.begin_bar(at(2_000), 4, true, false);
         sink.record(LogLevel::Error, "r".into(), None, SourceRange::ZERO);
         let events = sink.take().events;
         assert_eq!((events[0].time_ms, events[0].bar_time_ms), (1_000, 1_000));
@@ -494,13 +524,13 @@ mod tests {
     #[test]
     fn a_request_labels_its_messages_and_drops_the_chart_bar_index() {
         let mut sink = enabled_sink();
-        sink.begin_bar(1_000, 3, false, true);
+        sink.begin_bar(at(1_000), 3, false, true);
         sink.enter_request(
             LogRequest {
                 symbol: "X".into(),
                 interval_seconds: 3_600.0,
             },
-            500,
+            at(500),
             true,
         );
         sink.record(LogLevel::Info, "q".into(), None, SourceRange::ZERO);
@@ -514,17 +544,17 @@ mod tests {
     #[test]
     fn a_developing_request_evaluation_on_a_historical_bar_is_muted() {
         let mut sink = enabled_sink();
-        sink.begin_bar(1_000, 3, false, true);
+        sink.begin_bar(at(1_000), 3, false, true);
         let request = LogRequest {
             symbol: "X".into(),
             interval_seconds: 60.0,
         };
-        sink.enter_request(request.clone(), 0, false);
+        sink.enter_request(request.clone(), at(0), false);
         sink.record(LogLevel::Info, "again".into(), None, SourceRange::ZERO);
         sink.leave_request();
         assert!(sink.take().events.is_empty());
-        sink.begin_bar(2_000, 4, true, false);
-        sink.enter_request(request, 0, false);
+        sink.begin_bar(at(2_000), 4, true, false);
+        sink.enter_request(request, at(0), false);
         sink.record(LogLevel::Info, "live".into(), None, SourceRange::ZERO);
         sink.leave_request();
         assert_eq!(sink.take().events.len(), 1);
@@ -533,7 +563,7 @@ mod tests {
     #[test]
     fn batches_cover_consecutive_sequence_ranges() {
         let mut sink = enabled_sink();
-        sink.begin_bar(0, 0, false, true);
+        sink.begin_bar(at(0), 0, false, true);
         sink.record(LogLevel::Info, "a".into(), None, SourceRange::ZERO);
         let first = sink.take();
         sink.record(LogLevel::Info, "b".into(), None, SourceRange::ZERO);
@@ -546,7 +576,7 @@ mod tests {
     #[test]
     fn restarting_marks_the_next_batch_a_reset_and_forgets_the_old_messages() {
         let mut sink = enabled_sink();
-        sink.begin_bar(0, 0, false, true);
+        sink.begin_bar(at(0), 0, false, true);
         sink.record(LogLevel::Info, "old".into(), None, SourceRange::ZERO);
         sink.restart();
         let batch = sink.take();
@@ -558,7 +588,7 @@ mod tests {
     fn a_history_applies_batches_in_order_and_resets_on_demand() {
         let mut sink = enabled_sink();
         let mut history = LogHistory::default();
-        sink.begin_bar(0, 0, false, true);
+        sink.begin_bar(at(0), 0, false, true);
         sink.record(LogLevel::Info, "a".into(), None, SourceRange::ZERO);
         history.apply(sink.take());
         sink.record(LogLevel::Info, "b".into(), None, SourceRange::ZERO);
@@ -566,7 +596,7 @@ mod tests {
         assert_eq!(history.len(), 2);
         assert!(!history.gap);
         sink.restart();
-        sink.begin_bar(0, 0, false, true);
+        sink.begin_bar(at(0), 0, false, true);
         sink.record(LogLevel::Info, "c".into(), None, SourceRange::ZERO);
         history.apply(sink.take());
         assert_eq!(history.len(), 1);
@@ -577,7 +607,7 @@ mod tests {
     fn clearing_a_history_forgets_the_messages_but_not_where_the_run_is() {
         let mut sink = enabled_sink();
         let mut history = LogHistory::default();
-        sink.begin_bar(0, 0, false, true);
+        sink.begin_bar(at(0), 0, false, true);
         sink.record(LogLevel::Info, "a".into(), None, SourceRange::ZERO);
         history.apply(sink.take());
         history.clear();
@@ -594,7 +624,7 @@ mod tests {
     fn a_missing_batch_is_detected_and_the_stale_messages_are_not_kept() {
         let mut sink = enabled_sink();
         let mut history = LogHistory::default();
-        sink.begin_bar(0, 0, false, true);
+        sink.begin_bar(at(0), 0, false, true);
         sink.record(LogLevel::Info, "a".into(), None, SourceRange::ZERO);
         history.apply(sink.take());
         sink.record(LogLevel::Info, "lost".into(), None, SourceRange::ZERO);

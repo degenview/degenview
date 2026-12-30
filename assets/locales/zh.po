@@ -621,6 +621,10 @@ msgid ""
 msgstr "一天即一个 UTC 日期：哥伦比亚交易所在纽约时间 09:30 至 16:00 交易。"
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid "A day is a UTC date: India's National Stock Exchange trades from 09:15 to 15:30 in Mumbai."
+msgstr "一天是一个 UTC 日期：印度国家证券交易所在孟买时间 09:15 至 15:30 交易。"
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid ""
 "A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
 "Riyadh."
@@ -3893,6 +3897,14 @@ msgstr "折叠分组"
 #: src/model/session_stats/mod.rs
 msgid "Colombian exchange days"
 msgstr "哥伦比亚交易所交易日"
+
+#: src/model/session_stats/mod.rs
+msgid "Indian exchange days"
+msgstr "印度交易所交易日"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Indian indices"
+msgstr "印度指数"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Color"
@@ -9095,10 +9107,6 @@ msgstr "正在加载“{name}”…"
 msgid "Loading…"
 msgstr "正在加载…"
 
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
-msgstr "本地时间"
-
 #: src/ui/settings/storage.rs
 msgid "Location"
 msgstr "位置"
@@ -10259,8 +10267,8 @@ msgid "No data arrived. The server's last message: {message}"
 msgstr "没有收到数据。服务器的最后一条消息：{message}"
 
 #: src/service/provider_message.rs
-msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
-msgstr "Alpaca 免费的 {feed} 数据源中没有 {symbol} 的数据。"
+msgid "No data is available for {symbol} on Alpaca's {feed} feed."
+msgstr "Alpaca 的 {feed} 数据源中没有 {symbol} 的数据。"
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No data series yet"
@@ -12055,6 +12063,10 @@ msgstr "多段线"
 #: src/ui/chart/indicator_picker/sections.rs src/ui/chart/symbol_picker/mod.rs
 msgid "Popular"
 msgstr "热门"
+
+#: src/ui/portfolio/asset_picker.rs
+msgid "Popular US stocks and ETFs"
+msgstr "热门美股和 ETF"
 
 #: src/ui/portfolio/asset_picker.rs
 msgid "Popular US stocks and ETFs · free IEX feed"
@@ -15125,6 +15137,10 @@ msgstr "样本较小"
 msgid "Snaps to the bar at {date} {time}"
 msgstr "对齐到 {date} {time} 的K线"
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "对齐到 {date} 的K线"
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr "快照"
@@ -17583,8 +17599,8 @@ msgid "Time levels"
 msgstr "时间级别"
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
-msgstr "回放光标所在时间（你的时区）"
+msgid "Time of the replay cursor"
+msgstr "回放光标所在时间"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Time range"
@@ -22780,8 +22796,8 @@ msgstr "图表时区"
 msgid "Time zone of the data"
 msgstr "数据的时区"
 
-msgid "Time zone shown on chart scales and tooltips."
-msgstr "图表刻度和提示信息中显示的时区。"
+msgid "Time zone for charts, replay, order history and alerts."
+msgstr "图表、回放、订单历史和提醒使用的时区。"
 
 msgid "Same as system"
 msgstr "与系统相同"
@@ -24277,6 +24293,10 @@ msgstr "成交量"
 msgctxt "symbol picker tab"
 msgid "Options"
 msgstr "期权"
+
+#: src/ui/chart/session_menu.rs
+msgid "Intraday bars of this session may be 15 minutes late."
+msgstr "本时段的日内 K 线可能延迟 15 分钟。"
 
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr "夜间数据来自夜盘交易场所 Blue Ocean。"
@@ -26954,6 +26974,14 @@ msgstr "MetaTrader 使用券商时间标记 K 线。仅当 K 线显示在错误�
 msgid "Not a MetaTrader 5 symbol like EURUSD"
 msgstr "不是 EURUSD 这样的 MetaTrader 5 标的"
 
+#: src/model/watchlist/text.rs
+msgid "CoinGecko coins are written by their id, like bitcoin or wrapped-bitcoin"
+msgstr "CoinGecko 币种按其 ID 书写，例如 bitcoin 或 wrapped-bitcoin"
+
+#: src/model/watchlist/text.rs
+msgid "DEXScreener markets are written as a pool address, like solana/ADDRESS"
+msgstr "DEXScreener 市场按资金池地址书写，例如 solana/地址"
+
 #: src/service/provider_message.rs
 #: src/ui/settings/metatrader.rs
 msgid "Open MetaTrader 5 and sign in to see its prices"
@@ -27271,8 +27299,8 @@ msgstr "免费演示"
 msgid "Kept in the system's password storage. Leave empty to keep the saved one."
 msgstr "保存在系统的密码存储中。留空则保留已保存的令牌。"
 
-msgid "Chart markets from dxFeed: its public demo, or the data your own dxFeed account has."
-msgstr "查看 dxFeed 的市场图表：使用其公开演示，或你自己的 dxFeed 账户数据。"
+msgid "Chart markets from dxFeed: its public demo, or the data your dxFeed or tastytrade account has."
+msgstr "查看 dxFeed 的市场图表：使用其公开演示，或你的 dxFeed 或 tastytrade 账户数据。"
 
 msgid "Enter the whole address, starting with wss://"
 msgstr "请输入以 wss:// 开头的完整地址"
@@ -27373,6 +27401,169 @@ msgstr "为密钥授予“Unified account management”的读取权限，以及�
 #: src/ui/settings/broker_words.rs
 msgid "Demo keys read and trade the demo account only. No real money is involved."
 msgstr "模拟密钥只读取和交易模拟账户。不涉及真实资金。"
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Buy & hold"
+msgstr "买入并持有"
+
+#: src/ui/pine/metric_help.rs
+msgid "Profit of the closed trades after costs. The percentage also counts open positions."
+msgstr "已平仓交易扣除成本后的利润。百分比还计入未平仓持仓。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Share of the closed trades that made money. How large the wins and losses are matters as much."
+msgstr "已平仓交易中盈利交易的占比。盈利和亏损的大小同样重要。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Total gains divided by total losses. Above 1 the trades made money, below 1 they lost it."
+msgstr "总盈利除以总亏损。大于 1 表示交易赚钱，小于 1 表示亏钱。"
+
+#: src/ui/pine/metric_help.rs
+msgid "The largest fall of the equity from a peak, in percent of that peak and in money. Smaller is better."
+msgstr "权益从峰值的最大跌幅，以该峰值的百分比和金额表示。越小越好。"
+
+#: src/ui/pine/metric_help.rs
+msgid "How many trades were closed. The fewer there are, the less the other figures prove. A partial exit counts as a trade of its own."
+msgstr "已平仓的交易数量。数量越少，其他数据的说服力越弱。部分平仓算作单独一笔交易。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Net profit per closed trade. A small one can vanish with higher costs."
+msgstr "每笔已平仓交易的净利润。数额较小时，成本一高就可能消失。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Gain or loss of the positions still open at the last bar. It is not final until they close."
+msgstr "最后一根K线时仍未平仓的持仓盈亏。平仓之前并非最终结果。"
+
+#: src/ui/pine/metric_help.rs
+msgid "The account at the last bar, open positions included."
+msgstr "最后一根K线时的账户权益，包含未平仓持仓。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Return from buying at the first trade's entry price and holding to the last bar, without costs."
+msgstr "按首笔交易的入场价买入并持有到最后一根K线的收益，不计成本。"
+
+#: src/ui/pine/metric_help.rs
+msgid "What each order is charged, as the script sets it. With none, the result leaves out fees a real account pays."
+msgstr "脚本设定的每笔订单费用。若为无，结果未计入真实账户要支付的费用。"
+
+#: src/ui/pine/metric_help.rs
+msgid "How many ticks worse market and stop orders fill, as the script sets it. With none, the result assumes perfect fills."
+msgstr "脚本设定的市价单和止损单成交价变差的跳数。若为无，结果假设成交价完全理想。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Average monthly return of the trades above the risk-free rate, divided by how much the returns vary. Runs under three months use daily returns. Needs at least two trades. Higher is better."
+msgstr "交易的月均收益率超出无风险利率的部分，除以收益率的波动。运行不足三个月时使用日收益率。至少需要两笔交易。越高越好。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Like the Sharpe ratio, but only returns below the risk-free rate count as risk. Higher is better."
+msgstr "与夏普比率类似，但只有低于无风险利率的收益率才算作风险。越高越好。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Yearly growth divided by the deepest fall from a peak in percent. Above 1 a year's growth exceeds that fall, below 0 the account shrank."
+msgstr "年增长率除以从峰值的最深百分比跌幅。大于 1 表示一年的增长超过该跌幅，小于 0 表示账户缩水。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Returns of the good days added up, divided by those of the bad days, open positions included. Above 1 the good days outweigh the bad. A bar longer than a day counts as one."
+msgstr "盈利日的收益率之和除以亏损日的收益率之和，包含未平仓持仓。大于 1 表示盈利日占优。长于一天的K线按一天计算。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Growth of the account per year, compounded, over all the bars of the run, those before the first trade included."
+msgstr "账户每年的复合增长率，按运行的全部K线计算，包括首笔交易之前的K线。"
+
+#: src/ui/pine/metric_help.rs
+msgid "How much the daily returns vary, scaled to a year, open positions included. Lower means a steadier account. A bar longer than a day gives one return."
+msgstr "日收益率的波动幅度，折算为全年，包含未平仓持仓。越低表示账户越平稳。长于一天的K线产生一个收益率。"
+
+#: src/ui/pine/metric_help.rs
+msgid "What the account made, divided by its largest drawdown in money. Above 1 it made more than that fall, below 0 it lost."
+msgstr "账户的盈利除以其最大回撤金额。大于 1 表示盈利超过该跌幅，小于 0 表示亏损。"
+
+#: src/ui/pine/metric_help.rs
+msgid "The average winning trade divided by the average losing one. Below 1 the strategy has to win more often than it loses."
+msgstr "平均盈利交易除以平均亏损交易。小于 1 时，策略赢的次数必须多于输的次数。"
+
+#: src/ui/pine/metric_help.rs
+msgid "The middle result of the simulation: half the runs ended above it, half below."
+msgstr "模拟的中位结果：一半的模拟高于它，一半低于它。"
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or worse."
+msgstr "约 5% 的模拟以此结果或更差的结果结束。"
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or better."
+msgstr "约 5% 的模拟以此结果或更好的结果结束。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Share of the runs that ended with less than the starting capital. Zero does not rule out a loss in trading."
+msgstr "结束时低于初始资金的模拟占比。为零也不能排除实际交易亏损。"
+
+#: src/ui/pine/metric_help.rs
+msgid "The middle of the runs' largest drawdowns: half of them fell deeper."
+msgstr "各次模拟最大回撤的中位数：一半的模拟跌得更深。"
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs fell deeper than this at some point."
+msgstr "约 5% 的模拟曾跌得比这更深。"
+
+#: src/pine_studio/drawer/figures.rs
+msgid "CAGR and Calmar need a run of 30 days, Omega and annual volatility 30 daily returns."
+msgstr "复合年增长率和卡玛比率需要 30 天的运行，欧米伽比率和年化波动率需要 30 个日收益率。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Annual volatility"
+msgstr "年化波动率"
+
+#: src/ui/pine/metric_help.rs
+msgid "Avg win / avg loss"
+msgstr "平均盈利 / 平均亏损"
+
+#: src/ui/pine/metric_help.rs
+msgid "CAGR"
+msgstr "复合年增长率"
+
+#: src/ui/pine/metric_help.rs
+msgid "Calmar"
+msgstr "卡玛比率"
+
+#: src/ui/pine/metric_help.rs
+msgid "Omega"
+msgstr "欧米伽比率"
+
+#: src/ui/pine/metric_help.rs
+msgid "Recovery factor"
+msgstr "恢复因子"
+
+#: src/pine_studio/drawer/figures.rs
+msgid "Risk and return"
+msgstr "风险与收益"
+
+#: src/ui/pine/metric_help.rs
+msgid "Sharpe"
+msgstr "夏普比率"
+
+#: src/ui/pine/metric_help.rs
+msgid "Sortino"
+msgstr "索提诺比率"
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Slippage"
+msgstr "滑点"
+
+#: src/ui/pine/report.rs
+msgid "{amount} per order"
+msgstr "每笔订单 {amount}"
+
+#: src/ui/pine/report.rs
+msgid "{amount} per contract"
+msgstr "每份合约 {amount}"
+
+#: src/ui/pine/report.rs
+msgid "{count} tick"
+msgid_plural "{count} ticks"
+msgstr[0] "{count} 个最小变动价位"
 
 #: src/trading/broker/backend.rs
 msgid "Available margin"

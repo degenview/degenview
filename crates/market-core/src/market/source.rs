@@ -12,6 +12,7 @@ use crate::market::grammar::twelvedata;
 use crate::market::index::{self, StockIndex};
 use crate::market::metatrader;
 use crate::market::option::{self, OptionContract};
+use crate::market::price_step;
 use crate::market::timeframe::Timeframe;
 use serde::{Deserialize, Serialize};
 
@@ -796,14 +797,18 @@ impl DataSource {
     }
 
     /// The smallest step between two prices of `symbol`, where it is known: a future's or pair's
-    /// tick, or the one a series of the user's own declares. Scripts otherwise work it out from
-    /// the bars.
+    /// tick, the one a series of the user's own declares, or the one an exchange publishes
+    /// ([`price_step`]) once its market has been loaded. Scripts otherwise work it out from the
+    /// bars.
     pub fn min_tick(self, symbol: &str) -> Option<f64> {
         match self {
             Self::Custom => custom::find(symbol).and_then(|market| market.min_tick),
             Self::MetaTrader => metatrader::find(symbol).and_then(|market| market.tick_size),
             Self::DxFeed => dxfeed_futures::find(symbol).map(|future| future.tick),
-            _ => self.contract(symbol).map(|contract| contract.tick),
+            _ => self
+                .contract(symbol)
+                .map(|contract| contract.tick)
+                .or_else(|| price_step::find(self, symbol)),
         }
     }
 
@@ -959,6 +964,9 @@ impl DataSource {
         }
         if let Some(currency) = self.contract_currency(symbol) {
             return currency.to_owned();
+        }
+        if let Some(index) = self.index(symbol) {
+            return index.currency().to_owned();
         }
         if self == Self::Yahoo
             && let Some(currency) = crate::market::yahoo_listing::currency(symbol)
@@ -1334,6 +1342,26 @@ mod tests {
         assert_eq!(yahoo.market_grid("RY.TO"), Grid::Toronto);
         assert_eq!(yahoo.price_currency("RY.TO"), "CAD");
         assert!(yahoo.sessions("RY.TO").is_empty());
+        // An Indian share and index are in rupees, cut from the 09:15 open, with the hour native.
+        for symbol in ["RELIANCE.NS", "M&M.NS", "^NSEI", "^NSEBANK"] {
+            assert_eq!(yahoo.price_currency(symbol), "INR", "{symbol}");
+            assert_eq!(
+                yahoo.market_grid(symbol),
+                Grid::Zoned(&crate::market::bucket::KOLKATA_ZONE),
+                "{symbol}"
+            );
+            assert_eq!(yahoo.schedule(symbol), Some(&schedule::NSE), "{symbol}");
+            assert!(!yahoo.has_extended_hours(symbol), "{symbol}");
+        }
+        // The hour is Yahoo's own for an Indian index, and made of half hours for a share, whose
+        // own carries no volume at the open.
+        let native_hour = |symbol: &str| {
+            let grid = yahoo.market_grid(symbol);
+            yahoo
+                .own_natives(symbol, grid)
+                .is_some_and(|natives| natives.contains(&Timeframe::HOUR_1))
+        };
+        assert!(native_hour("^NSEI") && !native_hour("RELIANCE.NS"));
         // A Saudi share is a stock in riyals on the Riyadh clock, with no US company data and no
         // pre or post market.
         assert!(yahoo.is_stock("2222.SR") && !yahoo.is_us_stock("2222.SR"));

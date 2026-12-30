@@ -6,7 +6,7 @@ use super::ports::context::MarketContext;
 use super::ports::series::SeriesLibrary;
 use super::venue::Venue;
 use super::venue::candles::{CandleRequest, CandleSource, Candles, KeptCandles, Span};
-use super::venue::info::{Caching, VenueInfo};
+use super::venue::info::{Caching, OlderPages, VenueInfo};
 use super::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use super::venue::search::{Cut, Found, NAME_SEPARATOR, SearchResult, SymbolSearch};
 use crate::error::{ErrorKind, ProviderError};
@@ -278,6 +278,8 @@ impl Venue for Custom {
             id: DataSource::Custom,
             // Reading is local, and a cached answer would hide what has just arrived.
             caching: Caching::Never,
+            // The user's data may be rewritten at any time.
+            older_pages: OlderPages::Refetch,
             pace: None,
         };
         &INFO

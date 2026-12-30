@@ -60,21 +60,34 @@ impl Calendar {
     /// month, which is stamped at a midnight, hours before (a weekend or holiday before) the first
     /// session it holds.
     pub fn opens_at(self, open: i64) -> i64 {
-        if !self.stock() || self.timeframe.is_intraday() {
-            return open;
+        self.trading_date(open)
+            .map_or(open, |day| self.grid.day_open_ms(day))
+    }
+
+    /// The date (days since the epoch) of the first session in the bar stamped `open`, for a
+    /// stock's day, week or month: what such a bar is called. `None` for any other bar, which is
+    /// told by the moment it opens. Takes what [`Self::opens_at`] answers too.
+    pub fn trading_date(self, open: i64) -> Option<i64> {
+        if !self.holds_sessions() {
+            return None;
         }
         let mut day = session::bar_day(open);
         while !self.grid.exchanges().is_trading_day(day) {
             day += 1;
         }
-        self.grid.day_open_ms(day)
+        Some(day)
+    }
+
+    /// Whether these are a stock's days, weeks or months, whose stamps are not when they trade.
+    pub fn holds_sessions(self) -> bool {
+        self.stock() && !self.timeframe.is_intraday()
     }
 
     /// When trading in the bar stamped `open` stops, for a stock's day, week or month: the close of
     /// its last session, hours before the next bar's stamp. `None` for any other bar, which ends
     /// where its own times say.
     pub fn closes_at(self, open: i64) -> Option<i64> {
-        (self.stock() && !self.timeframe.is_intraday()).then(|| {
+        self.holds_sessions().then(|| {
             let start = self.grid.bucket_start_ms(self.timeframe, open);
             self.grid.session_end_ms(self.timeframe, start)
         })
@@ -1232,6 +1245,26 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_stocks_day_or_longer_bar_is_called_by_the_date_of_its_first_session() {
+        let day = |month, day| Some(days_from_civil(2026, month, day));
+        let daily = calendar(Grid::UsEquities, Timeframe::DAY_1);
+        // Stamped at UTC midnight and at New York midnight; 09:30 New York is 14:30 UTC.
+        for stamp in [utc(2026, 12, 22, 0, 0), utc(2026, 12, 22, 5, 0)] {
+            assert_eq!(daily.opens_at(stamp), utc(2026, 12, 22, 14, 30));
+            assert_eq!(daily.trading_date(stamp), day(12, 22));
+            assert_eq!(daily.trading_date(daily.opens_at(stamp)), day(12, 22));
+        }
+        // Monday 7 September is Labor Day: the week opens on Tuesday.
+        let weekly = calendar(Grid::UsEquities, Timeframe::WEEK_1);
+        assert_eq!(weekly.trading_date(utc(2026, 9, 7, 4, 0)), day(9, 8));
+        // A shorter bar and another market's day are told by their moment.
+        let hourly = calendar(Grid::UsEquities, Timeframe::HOUR_1);
+        assert_eq!(hourly.trading_date(utc(2026, 12, 22, 14, 30)), None);
+        let crypto = calendar(Grid::Utc, Timeframe::DAY_1);
+        assert_eq!(crypto.trading_date(utc(2026, 12, 22, 0, 0)), None);
     }
 
     /// TradingView, `NASDAQ:AAPL` on 2026-12-03: the bars ahead of the last one, Wednesday

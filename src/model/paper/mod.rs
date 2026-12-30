@@ -283,7 +283,7 @@ impl PaperInstrument {
             None if source.is_prediction_market() => PaperAssetClass::Prediction,
             None => PaperAssetClass::Crypto,
         };
-        // A future or a pair is counted in its tick, and a market whose quoted places are known in
+        // A market whose tick is known is counted in it, one whose quoted places are known in
         // them; any other has no tick of its own here, and is counted finely enough for any price.
         // A premium is quoted for one share of the hundred a contract is on, and the contract ends
         // with the session of its expiry date.
@@ -345,6 +345,16 @@ impl PaperInstrument {
     /// in cents.
     pub fn money_currency(&self) -> String {
         self.source.money_currency(&self.symbol)
+    }
+
+    /// The price a given one means. A step written in fewer places than it has (a Treasury's,
+    /// [`Contract::typed`]) is that step, so a price can be given as the app shows it.
+    ///
+    /// [`Contract::typed`]: degenview_market_core::market::contract::Contract::typed
+    pub fn typed_price(&self, value: f64) -> f64 {
+        self.source
+            .contract(&self.symbol)
+            .map_or(value, |contract| contract.typed(value))
     }
 }
 
@@ -784,9 +794,19 @@ impl PaperTradingError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use degenview_market_core::market::price_step;
 
     fn instrument(source: DataSource) -> PaperInstrument {
         PaperInstrument::chart("BTCUSDT", "Bitcoin", source)
+    }
+
+    #[test]
+    fn a_market_is_counted_in_the_tick_its_exchange_publishes() {
+        let chart =
+            || PaperInstrument::chart("PAPERSTEPUSDT", "PAPERSTEPUSDT", DataSource::Binance);
+        assert_eq!(chart().tick_size, 0.000_000_01);
+        price_step::publish(DataSource::Binance, "PAPERSTEPUSDT", 0.5);
+        assert_eq!(chart().tick_size, 0.5);
     }
 
     #[test]

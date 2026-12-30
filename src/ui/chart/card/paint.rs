@@ -1,10 +1,11 @@
 //! The live chart's layers under the crosshair: the grid, the series, volume, the built-in
 //! indicators, trend-flip markers, the last price and the time axis.
 
-use super::overlays::{SessionTag, on_color};
+use super::overlays::SessionTag;
 use super::*;
 use crate::model::IndicatorConfig;
 use crate::model::VOLUME_FOLLOW_ALPHA;
+use crate::ui::chart::price_text::on_color;
 use crate::ui::chart::series::snap_column;
 use crate::ui::chart::time_tag;
 use degenview_market_core::market::bucket::Grid;

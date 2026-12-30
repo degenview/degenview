@@ -27,8 +27,22 @@ files are misses.
   CoinGecko, DexScreener, Coinbase, OKX (300 candles a request), Alpaca; Binance answers in one request and has a live feed).
   Fresh candles are served as held (CoinGecko 120 s, DexScreener 30 s); older ones are patched by
   fetching the last four candles (`TAIL_LIMIT`) instead of the whole series, and a tail that leaves
-  a gap falls back to a whole fetch. Calls for one series share one request. `cache::control::clear`
-  empties it.
+  a gap falls back to a whole fetch. A series' age counts on the wall clock from when its request
+  was sent, so it grows while the computer sleeps and no candle that closed later counts as known.
+  Calls for one series share one request. `cache::control::clear` empties it.
+- Older candle pages (`service::chart_series::store`) are memory-only too, keyed by market (with
+  session) and timeframe, so a timeframe switch and back, or a replay start years back, does not
+  page the history down again. A series holds sorted candles and the time ranges known complete:
+  a page of the newest candles before `E` is complete from its first candle to `E` (an empty page
+  marks the venue's start; a short one proves nothing), the newest window from its first candle to
+  its last closed one (the forming candle is never kept). Ranges that touch join, so the sliding
+  newest window keeps joining the older pages. `chart_series::page` serves the kept run before `end`
+  (up to the caller's cap, at most 10,000) once it holds a page of it or the venue's start. At most
+  300,000 candles in all (least recently used series go whole); a range is believed 4 hours. Never
+  kept: errors, a market that cannot page back, a venue whose `VenueInfo::older_pages` is `Refetch`
+  (the user's data, Yahoo, Tiingo, MetaTrader) and formulas over one. A change to the user's data,
+  or a closed candle whose open has moved (a split), drops the series.
+  `cache::control::clear_memory` empties it.
 - CoinGecko and GeckoTerminal share per-host rate limiters and each has a one-worker lane in
   `work_queue::submit_for`, so a request waiting for its slot never holds a general worker. Their
   charts refresh every 15 s (45 s after an error) rather than every 5 s. A pool's GeckoTerminal

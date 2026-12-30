@@ -5,7 +5,14 @@
 
 use super::edit_ops::{self, CallAt};
 use super::symbols::{self, Kind, SymbolTable};
-use degenview_pine::compiler::{signatures::signature_of, symbol_catalog};
+use degenview_pine::check::builtin_types;
+use degenview_pine::compiler::{
+    signature_forms, signature_forms::ValueKind, signatures, symbol_catalog,
+};
+use degenview_pine::syntax::ast::{BinaryOperator, Expression, Literal, Statement, UnaryOperator};
+use degenview_pine::syntax::lexer::Lexer;
+use degenview_pine::syntax::parser::Parser;
+use degenview_pine::syntax::token::Limits;
 
 /// What to show: the call, its parameters, and which one the caret is on.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -20,7 +27,8 @@ pub struct Help {
     /// while typing.
     pub returns: String,
     pub active: Option<usize>,
-    /// How many other declarations of this name there are (a function declared for several types).
+    /// How many other declarations of this name there are (a function declared for several types,
+    /// a builtin's other forms).
     pub overloads: usize,
 }
 
@@ -52,15 +60,163 @@ pub fn help_with(source: &str, caret: usize, table: &SymbolTable) -> Option<Help
     if let Some(help) = user_help(&call, caret, table) {
         return Some(help);
     }
-    let (parameters, returns) = signature_of(&call.name)?;
-    let active = active_parameter(&parameters, &call);
+    builtin_help(call, caret, table)
+}
+
+/// How far a value is followed through the variables it is made of.
+const KIND_DEPTH: u8 = 8;
+
+/// What the argument `value` plainly is, read at `at`. None when that is not known, which fits
+/// every form.
+fn kind_of(value: &str, at: usize, table: &SymbolTable) -> Option<ValueKind> {
+    // A string still being typed does not parse, and is a string all the same.
+    if value.starts_with(['"', '\'']) {
+        return Some(ValueKind::Text);
+    }
+    kind_of_text(value, at, table, KIND_DEPTH)
+}
+
+fn kind_of_text(value: &str, at: usize, table: &SymbolTable, depth: u8) -> Option<ValueKind> {
+    let lexed = Lexer::new(value).lex();
+    let mut parser = Parser::new(lexed.tokens, Limits::default(), Default::default());
+    let (statements, errors) = parser.parse();
+    match statements.as_slice() {
+        [Statement::Expression(expression)] if errors.is_empty() => {
+            kind_of_expression(expression, at, table, depth)
+        }
+        _ => None,
+    }
+}
+
+/// The kind of a value by the script's declarations and the engine's builtins.
+fn kind_of_expression(
+    expression: &Expression,
+    at: usize,
+    table: &SymbolTable,
+    depth: u8,
+) -> Option<ValueKind> {
+    let depth = depth.checked_sub(1)?;
+    let of = |inner: &Expression| kind_of_expression(inner, at, table, depth);
+    match expression {
+        Expression::Literal(Literal::Int(_) | Literal::Float(_), _) => Some(ValueKind::Number),
+        Expression::Literal(Literal::String(_), _) => Some(ValueKind::Text),
+        Expression::Tuple(..) => Some(ValueKind::List),
+        Expression::Identifier(name, _) => kind_of_name(name, at, table, depth),
+        Expression::History { base, .. } => of(base),
+        Expression::Unary { op, operand, .. } if *op != UnaryOperator::Not => of(operand),
+        // Both sides of `+` are of one kind; the other arithmetic is between numbers only.
+        Expression::Binary { lhs, op, rhs, .. } => match op {
+            BinaryOperator::Add => of(lhs).or_else(|| of(rhs)),
+            BinaryOperator::Subtract
+            | BinaryOperator::Multiply
+            | BinaryOperator::Divide
+            | BinaryOperator::Modulo
+            | BinaryOperator::Power => Some(ValueKind::Number),
+            _ => None,
+        },
+        Expression::Ternary {
+            when_true,
+            when_false,
+            ..
+        } => of(when_true).or_else(|| of(when_false)),
+        Expression::Call {
+            name, arguments, ..
+        } => {
+            // `input()` takes its type from the default it is given.
+            if name == "input" {
+                return of(&arguments.first()?.value);
+            }
+            builtin_types::input_result(name)
+                .and_then(|kind| of_type(kind.name()))
+                .or_else(|| of_type(signatures::returns(name)))
+        }
+        _ => None,
+    }
+}
+
+/// A variable by its declared type or what it starts with, a field of a type the script declares,
+/// or a builtin variable.
+fn kind_of_name(name: &str, at: usize, table: &SymbolTable, depth: u8) -> Option<ValueKind> {
+    if let Some(symbol) = table.value_at(name, at) {
+        return match &symbol.type_name {
+            Some(written) => of_type(written),
+            // Read where it is declared, where only earlier names are visible.
+            None => kind_of_text(
+                symbol.initialiser.as_deref()?,
+                symbol.declaration.start,
+                table,
+                depth,
+            ),
+        };
+    }
+    if let Some(written) = table.type_of_path(name, at) {
+        return of_type(&written?);
+    }
+    of_type(builtin_types::identifier(name).kind()?.name())
+}
+
+/// The kind of a type as written (`series int`, `string`).
+fn of_type(written: &str) -> Option<ValueKind> {
+    match written.rsplit(' ').next()? {
+        "int" | "float" => Some(ValueKind::Number),
+        "string" => Some(ValueKind::Text),
+        "chart.point" => Some(ValueKind::Point),
+        "plot" => Some(ValueKind::Plot),
+        "hline" => Some(ValueKind::Hline),
+        _ => None,
+    }
+}
+
+/// Whether `form` can be the call as written: it has every keyword, a place for every positional
+/// argument, and none is of a kind the parameter there cannot be.
+fn fits(form: &signature_forms::Form, call: &CallAt, kinds: &[Option<ValueKind>]) -> bool {
+    let parameters = &form.parameters;
+    let variadic = parameters.last().is_some_and(|last| last.ends_with('…'));
+    call.arguments.iter().enumerate().all(|(index, argument)| {
+        match (&argument.keyword, parameters.get(index)) {
+            (Some(keyword), _) => parameters.contains(keyword),
+            (None, Some(parameter)) => {
+                kinds[index].is_none_or(|kind| signature_forms::takes(parameter, kind))
+            }
+            (None, None) => variadic,
+        }
+    })
+}
+
+/// Help for a builtin, in the first of its forms that fits what is written.
+fn builtin_help(call: CallAt, caret: usize, table: &SymbolTable) -> Option<Help> {
+    let mut forms = signature_forms::forms(&call.name)?;
+    // A call that fits none is half typed or wrong: its keywords still say which form is meant.
+    let named = |form: &signature_forms::Form| {
+        call.arguments
+            .iter()
+            .filter_map(|a| a.keyword.as_ref())
+            .all(|keyword| form.parameters.contains(keyword))
+    };
+    // Typing every argument is only worth it where there is a form to choose.
+    let kinds: Vec<_> = call
+        .arguments
+        .iter()
+        .map(|argument| {
+            (forms.len() > 1)
+                .then(|| kind_of(&argument.value, caret, table))
+                .flatten()
+        })
+        .collect();
+    let chosen = forms
+        .iter()
+        .position(|form| fits(form, &call, &kinds))
+        .or_else(|| forms.iter().position(named))
+        .unwrap_or_default();
+    let overloads = forms.len() - 1;
+    let form = forms.swap_remove(chosen);
     Some(Help {
+        active: active_parameter(&form.parameters, &call),
+        names: form.parameters.clone(),
+        parameters: form.parameters,
+        returns: form.returns.to_owned(),
         name: call.name,
-        names: parameters.clone(),
-        parameters,
-        returns: returns.to_owned(),
-        active,
-        overloads: 0,
+        overloads,
     })
 }
 
@@ -240,6 +396,135 @@ mod tests {
                 .active
         };
         assert_eq!((at_name("d ="), at_name("c =")), (Some(3), Some(2)));
+    }
+
+    #[test]
+    fn an_overloaded_builtin_shows_the_form_that_takes_what_is_typed() {
+        let first = |text: &str| {
+            let found = at_end(text).unwrap();
+            (found.parameters[0].clone(), found.active, found.overloads)
+        };
+        assert_eq!(first("label.new("), ("x".into(), Some(0), 1));
+        assert_eq!(first("label.new(point = "), ("point".into(), Some(0), 1));
+        assert_eq!(
+            first("label.new(point = p, text = "),
+            ("point".into(), Some(1), 1)
+        );
+        assert_eq!(first("timestamp(dateString = ").0, "dateString");
+        assert_eq!(first("timestamp(timezone = ").0, "timezone");
+        // Past the end of the shorter form.
+        assert_eq!(
+            first("log.info(\"{0}\", close, "),
+            ("formatString".into(), Some(1), 1)
+        );
+        assert_eq!(
+            at_end("ta.vwap(hlc3, true, ").unwrap().returns,
+            "[series float, series float, series float]"
+        );
+    }
+
+    #[test]
+    fn a_literal_already_written_rules_forms_out() {
+        let marked = |text: &str| {
+            let found = help(text, text.chars().count()).unwrap();
+            found.parameters[found.active.unwrap()].clone()
+        };
+        assert_eq!(marked("time(\"D\", \"0000-0000\", 2"), "bars_back");
+        assert_eq!(marked("time(\"D\", \"0000-0000\", \"UTC\""), "timezone");
+        assert_eq!(marked("timestamp(\"20 Aug 2024\""), "dateString");
+        assert_eq!(marked("timestamp(\"UTC\", "), "year");
+        assert_eq!(
+            marked("fill(hline1 = a, hline2 = b, top_value = "),
+            "top_value"
+        );
+    }
+
+    #[test]
+    fn a_variable_or_builtin_value_rules_forms_out_like_a_literal() {
+        let script = "sess = input.session(\"0930-1600\")\nstring zone = syminfo.timezone\n\
+                      n = 2\nm = n\nfrom = bar_index\np = chart.point.now()\n";
+        let marked = |line: &str| {
+            let text = format!("{script}{line}");
+            let found = help(&text, text.chars().count()).unwrap();
+            found.parameters[found.active.unwrap()].clone()
+        };
+        for offset in [
+            "n",
+            "m",
+            "from",
+            "bar_index",
+            "input.int(1)",
+            "ta.barssince(x)",
+        ] {
+            assert_eq!(
+                marked(&format!("t = time(\"D\", sess, {offset}")),
+                "bars_back",
+                "{offset}"
+            );
+        }
+        for zone in ["zone", "syminfo.timezone", "str.tostring(n)", "unknown"] {
+            assert_eq!(
+                marked(&format!("t = time(\"D\", sess, {zone}")),
+                "timezone",
+                "{zone}"
+            );
+        }
+        for point in ["p", "chart.point.now()", "chart.point.from_index(n, close)"] {
+            assert_eq!(marked(&format!("label.new({point}, ")), "text", "{point}");
+        }
+    }
+
+    #[test]
+    fn an_argument_is_typed_from_everything_it_is_made_of() {
+        let script = "h = hline(1)\np = plot(close)\nk = input(2)\nw = input(\"a\")\n\
+                      type Foo\n    float v\nfoo = Foo.new()\na1 = close + open\n\
+                      a2 = a1 + a1\n";
+        let marked = |line: &str| {
+            let text = format!("{script}{line}");
+            let found = help(&text, text.chars().count()).unwrap();
+            found.parameters[found.active.unwrap()].clone()
+        };
+        for offset in [
+            "k",
+            "k + 1",
+            "-k",
+            "(k)",
+            "k > 0 ? 1 : 2",
+            "close[1]",
+            "foo.v",
+            "a2",
+        ] {
+            let line = format!("time(\"D\", w, {offset}");
+            assert_eq!(marked(&line), "bars_back", "{offset}");
+        }
+        for zone in ["w", "w + \"x\"", "k > 0 ? w : \"UTC\"", "k > 0"] {
+            let line = format!("time(\"D\", w, {zone}");
+            assert_eq!(marked(&line), "timezone", "{zone}");
+        }
+        assert_eq!(marked("for i = 0 to 3\n    time(\"D\", w, i"), "bars_back");
+        // The handles say which fill is meant.
+        let forms = |line: &str| {
+            let text = format!("{script}{line}");
+            help(&text, text.chars().count()).unwrap().parameters[..3].join(" ")
+        };
+        assert_eq!(forms("fill(h, h, "), "hline1 hline2 color");
+        assert_eq!(forms("fill(p, p, "), "plot1 plot2 color");
+        assert_eq!(forms("fill(h, h, 10, "), "hline1 hline2 top_value");
+        assert_eq!(forms("fill(p, p, 10, "), "plot1 plot2 top_value");
+    }
+
+    #[test]
+    fn a_keyword_after_the_caret_still_picks_the_form() {
+        let text = "label.new(text = \"hello\", point = p)";
+        let found = help(text, "label.new(text = ".len()).unwrap();
+        assert_eq!(found.parameters[0], "point");
+    }
+
+    #[test]
+    fn a_generic_constructor_has_help() {
+        for text in ["array.new<float>(", "matrix.new<int>(2, "] {
+            assert!(at_end(text).is_some(), "{text}");
+        }
     }
 
     #[test]
