@@ -416,6 +416,11 @@ at the foot whatever markers stand there, and are painted over them.
   (`counts_down_from_todays_candle`); Yahoo sends none on a holiday. Half days are not kept either:
   an intraday count goes on to the usual close. A late market counts down the bar its newest prices
   are filling (`DataSource::market_time_ms`), so `DataSource::data_delay` has to be right.
+  Gap: a week or month counts to the last weekday in it, and counts on a holiday too. TradingView
+  counted `XETR:SAP`'s week to Wednesday 2026-12-30, the two days after it being holidays.
+  TradingView's day ends, read off its tags on 2026-12-30, are the same for Euronext, Xetra, Milan
+  (17:30) and Tadawul (15:00 Riyadh); Vienna's is 17:35, Madrid's 17:38 and SIX's 17:20, where the
+  app keeps 17:30, the regular session Yahoo reports.
 - **When it is hidden**, rather than mislead: the setting is off; the type is price-based (Renko,
   Kagi, Line Break, Point & Figure, Range: `ChartType::is_time_based`; Heikin Ashi counts down with
   its candle); the market has no clock-cut bars (`DataSource::counts_down_bars_of`: not line charts,
