@@ -27,6 +27,13 @@ fn sizes_are_short_and_keep_their_magnitude() {
     assert_eq!(size_text(46_140_000.0), "46.1M");
     assert_eq!(size_text(6_735_238_000.0), "6.7B");
     assert_eq!(size_text(-3.0), "3.00");
+    assert_eq!(size_text(999_999.0), "1.0M");
+    crate::i18n::with_locale(crate::i18n::Locale::from_tag("zh").unwrap(), || {
+        assert_eq!(size_text(1_234.0), "1234");
+        assert_eq!(size_text(34_600.0), "3.5万");
+        assert_eq!(size_text(46_140_000.0), "4614万");
+        assert_eq!(size_text(893_914_000.0), "8.9亿");
+    });
 }
 
 #[test]
@@ -37,6 +44,13 @@ fn the_big_trade_choices_rise() {
     let labels = |quote| BigTrade::ALL.map(|big| big.label(quote));
     assert_eq!(labels(Some("USDT")), ["≥ $10K", "≥ $100K", "≥ $1M"]);
     assert_eq!(labels(Some("EUR")), ["≥ €10K", "≥ €100K", "≥ €1M"]);
+    crate::i18n::with_locale(crate::i18n::Locale::from_tag("zh").unwrap(), || {
+        let amounts = labels(Some("USDT"));
+        assert!(
+            amounts[0].ends_with("$1万") && amounts[2].ends_with("$100万"),
+            "{amounts:?}"
+        );
+    });
     crate::i18n::with_locale(crate::i18n::Locale::PSEUDO, || {
         assert!(labels(None).iter().all(|label| label.starts_with('[')));
     });

@@ -360,22 +360,6 @@ msgstr "“{key}”不是此版本支持的 {section} 颜色。"
 msgid "\"{section}\" is not an object, so none of it was read."
 msgstr "“{section}”不是对象，因此没有读取其中任何内容。"
 
-#: src/model/liquidation/mod.rs
-msgid "$100K and up"
-msgstr "$100K 及以上"
-
-#: src/model/liquidation/mod.rs
-msgid "$10K and up"
-msgstr "$10K 及以上"
-
-#: src/model/liquidation/mod.rs
-msgid "$1K and up"
-msgstr "$1K 及以上"
-
-#: src/model/liquidation/mod.rs
-msgid "$1M and up"
-msgstr "$1M 及以上"
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "% of account"
 msgstr "占账户 %"
@@ -19940,6 +19924,10 @@ msgstr "{allowed} / {total}"
 #: src/model/broker/ticket.rs src/ui/broker/panel.rs src/ui/trade/tables.rs
 msgid "{amount} (spend)"
 msgstr "{amount}（花费）"
+
+#: src/model/liquidation/mod.rs
+msgid "{amount} and up"
+msgstr "{amount} 及以上"
 
 #: src/ui/chart/table_view.rs
 msgid "{amount} bar"

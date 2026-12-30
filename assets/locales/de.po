@@ -361,22 +361,6 @@ msgstr "„{key}“ ist keine Farbe in „{section}“, die diese Version kennt.
 msgid "\"{section}\" is not an object, so none of it was read."
 msgstr "„{section}“ ist kein Objekt, daher wurde nichts davon gelesen."
 
-#: src/model/liquidation/mod.rs
-msgid "$100K and up"
-msgstr "Ab $100K"
-
-#: src/model/liquidation/mod.rs
-msgid "$10K and up"
-msgstr "Ab $10K"
-
-#: src/model/liquidation/mod.rs
-msgid "$1K and up"
-msgstr "Ab $1K"
-
-#: src/model/liquidation/mod.rs
-msgid "$1M and up"
-msgstr "Ab $1M"
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "% of account"
 msgstr "% des Kontos"
@@ -20001,6 +19985,10 @@ msgstr "{allowed} von {total}"
 #: src/model/broker/ticket.rs src/ui/broker/panel.rs src/ui/trade/tables.rs
 msgid "{amount} (spend)"
 msgstr "{amount} (Ausgabe)"
+
+#: src/model/liquidation/mod.rs
+msgid "{amount} and up"
+msgstr "Ab {amount}"
 
 #: src/ui/chart/table_view.rs
 msgid "{amount} bar"

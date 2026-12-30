@@ -2,6 +2,7 @@
 
 use crate::format::in_currency;
 use crate::i18n::tr;
+use crate::model::watchlist::quote::compact_number;
 use degenview_market_core::depth::{DepthMarket, Price, View};
 
 /// From which size a trade stands out on the tape.
@@ -27,12 +28,8 @@ impl BigTrade {
 
     /// `≥ $10K`, in the currency of the market on show.
     pub fn label(self, quote: Option<&str>) -> String {
-        let amount = match self {
-            Self::TenThousand => "10K",
-            Self::HundredThousand => "100K",
-            Self::Million => "1M",
-        };
-        tr!("≥ {amount}", amount = in_currency(amount, quote))
+        let amount = compact_number(self.threshold());
+        tr!("≥ {amount}", amount = in_currency(&amount, quote))
     }
 }
 

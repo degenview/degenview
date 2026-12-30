@@ -43,22 +43,6 @@ msgstr ""
 msgid "\"{section}\" is not an object, so none of it was read."
 msgstr ""
 
-#: src/model/labels.rs
-msgid "$100K and up"
-msgstr ""
-
-#: src/model/labels.rs
-msgid "$10K and up"
-msgstr ""
-
-#: src/model/labels.rs
-msgid "$1K and up"
-msgstr ""
-
-#: src/model/labels.rs
-msgid "$1M and up"
-msgstr ""
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "% of account"
 msgstr ""
@@ -26876,6 +26860,10 @@ msgstr ""
 
 #: src/model/broker/ticket.rs
 msgid "{amount} (spend)"
+msgstr ""
+
+#: src/model/labels.rs
+msgid "{amount} and up"
 msgstr ""
 
 #: src/ui/chart/table_view.rs

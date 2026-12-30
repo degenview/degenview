@@ -120,8 +120,10 @@ month name in a sentence. The language's own order, names and separators come fr
 
 ### Units of large numbers
 
-Volumes, turnover, market caps and other large figures take their abbreviation units from
-`i18n::number` (`count_unit`, `count_units`, `smallest_count_unit`), never a table of their own.
+Volumes, turnover, market caps and other large figures are written by `i18n::number::abbreviate`,
+never with a table of their own: it picks the unit, takes the caller's decimals and moves a figure
+that rounds up into the next unit (999,999 is `1M`). A message that names an amount takes it as a
+placeholder (`{amount} and up`) filled from the same code, never written into the translation.
 English counts in thousands, `K`, `M`, `B`, `T`; Simplified Chinese in myriads, `万`, `亿`, `万亿`,
 and Traditional `萬`, `億`, `萬億`, as Chinese market apps write them. A Latin unit may stand a space
 apart; a Chinese one sits against the figure (`2268.00万`). Each place keeps its own precision and
@@ -223,8 +225,9 @@ msgstr[1] "{count} alertas"
 Agents: the procedure, the quality bar (context-specific wording, glossary, consistency pass) and the
 verification are in [Translation](agent-guides/translation.md). The steps for the code:
 
-1. Add a row to `LANGUAGES` (`tag`, `native_name`, `Kind::Natural`, and its `include_str!` of the
-   catalog). Plural rules and date patterns come from the catalog's header and CLDR; no code per
+1. Add a row to `LANGUAGES` (`tag`, `native_name`, `Kind::Natural`, `counting`, and its
+   `include_str!` of the catalog). `counting` is how it abbreviates large numbers: Japanese and
+   Korean count in myriads too, and need their own units in `i18n/number.rs`. Plural rules and date patterns come from the catalog's header and CLDR; no code per
    language.
 2. `msginit` or the translation platform makes `assets/locales/<tag>.po` from `messages.pot`. Its
    `Plural-Forms` is the standard GNU one for the language. Translate every message before adding the

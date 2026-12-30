@@ -17,7 +17,7 @@ use super::options::{
 use super::search::{hit_kind, trading_kind};
 use super::{Item, PickKind, predictions};
 use crate::format;
-use crate::i18n::number::count_unit;
+use crate::i18n::number::abbreviate;
 use crate::i18n::{tr, tr_c, tr_n};
 use crate::model::session_stats::MarketHours;
 use crate::model::watchlist::quote::{
@@ -390,12 +390,8 @@ fn stat_rows(stats: &EventStats) -> Vec<(&'static str, String)> {
 /// Whole dollars the short way, in the interface language's units: `$412`, `$12.3K`, `$31.6M`,
 /// `$1.2B` (in Chinese `$3160万`).
 fn compact_money(dollars: u64) -> String {
-    let value = dollars as f64;
-    let Some((divisor, suffix)) = count_unit(value) else {
-        return format!("${dollars}");
-    };
-    let text = format!("{:.1}", value / divisor);
-    format!("${}{suffix}", text.trim_end_matches(".0"))
+    let (figure, unit) = abbreviate(dollars as f64, |divisor, _| usize::from(divisor > 1.0));
+    format!("${}{unit}", figure.trim_end_matches(".0"))
 }
 
 /// A caption at the left and its figure at the right, `width` wide. Returns the height used.

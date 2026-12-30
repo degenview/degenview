@@ -375,22 +375,6 @@ msgstr "«{key}» не является цветом раздела {section} в
 msgid "\"{section}\" is not an object, so none of it was read."
 msgstr "«{section}» не является объектом, поэтому ничего не было прочитано."
 
-#: src/model/liquidation/mod.rs
-msgid "$100K and up"
-msgstr "От $100K"
-
-#: src/model/liquidation/mod.rs
-msgid "$10K and up"
-msgstr "От $10K"
-
-#: src/model/liquidation/mod.rs
-msgid "$1K and up"
-msgstr "От $1K"
-
-#: src/model/liquidation/mod.rs
-msgid "$1M and up"
-msgstr "От $1M"
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "% of account"
 msgstr "% от счёта"
@@ -21345,6 +21329,10 @@ msgstr "{allowed} из {total}"
 #: src/model/broker/ticket.rs src/ui/broker/panel.rs src/ui/trade/tables.rs
 msgid "{amount} (spend)"
 msgstr "{amount} (трата)"
+
+#: src/model/liquidation/mod.rs
+msgid "{amount} and up"
+msgstr "От {amount}"
 
 #: src/ui/chart/table_view.rs
 msgid "{amount} bar"

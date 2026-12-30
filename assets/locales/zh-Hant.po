@@ -52,22 +52,6 @@ msgstr "「{key}」不是此版本支援的 {section} 顏色。"
 msgid "\"{section}\" is not an object, so none of it was read."
 msgstr "「{section}」不是物件，因此沒有讀取其中任何內容。"
 
-#: src/model/labels.rs
-msgid "$100K and up"
-msgstr "$100K 及以上"
-
-#: src/model/labels.rs
-msgid "$10K and up"
-msgstr "$10K 及以上"
-
-#: src/model/labels.rs
-msgid "$1K and up"
-msgstr "$1K 及以上"
-
-#: src/model/labels.rs
-msgid "$1M and up"
-msgstr "$1M 及以上"
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "% of account"
 msgstr "佔帳戶 %"
@@ -22499,6 +22483,10 @@ msgstr "{allowed} / {total}"
 #: src/model/broker/ticket.rs src/ui/broker/panel.rs src/ui/trade/tables.rs
 msgid "{amount} (spend)"
 msgstr "{amount}（花費）"
+
+#: src/model/labels.rs
+msgid "{amount} and up"
+msgstr "{amount} 及以上"
 
 #: src/ui/chart/table_view.rs
 msgid "{amount} bar"

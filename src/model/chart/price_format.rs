@@ -18,7 +18,7 @@
 //! point is a point.
 
 use crate::format::group_thousands;
-use crate::i18n::number::{count_unit, count_units, smallest_count_unit};
+use crate::i18n::number::{abbreviate, count_unit, count_units, smallest_count_unit};
 use crate::i18n::tr;
 use degenview_market_core::DataSource;
 use serde::{Deserialize, Serialize};
@@ -284,31 +284,15 @@ fn unit_places(scaled: f64) -> usize {
 }
 
 /// `magnitude` in the unit it reaches, with four significant digits, or to the places the tick
-/// `step` needs in that unit. A figure that rounds up to the next unit moves to it (`999.96B` is
-/// `1.000T`, never `1000B`).
-fn units_text(mut magnitude: f64, step: Option<f64>) -> String {
-    let units = count_units();
-    let mut index = units
-        .iter()
-        .position(|(divisor, _)| magnitude >= *divisor)
-        .unwrap_or(units.len() - 1);
-    loop {
-        let (divisor, suffix) = units[index];
-        let scaled = magnitude / divisor;
-        let places = step.map_or_else(
+/// `step` needs in that unit: `999.96B` is `1.000T`.
+fn units_text(magnitude: f64, step: Option<f64>) -> String {
+    let (figure, unit) = abbreviate(magnitude, |divisor, scaled| {
+        step.map_or_else(
             || unit_places(scaled),
             |step| places_for_step(step / divisor),
-        );
-        let text = format!("{scaled:.places$}");
-        let rounded = text.parse::<f64>().unwrap_or(scaled);
-        if index > 0 && rounded * divisor >= units[index - 1].0 {
-            // Written as the figure it rounds to: one of the next unit, not 0.99996 of it.
-            magnitude = rounded * divisor;
-            index -= 1;
-            continue;
-        }
-        return format!("{}{suffix}", group_thousands(&text));
-    }
+        )
+    });
+    format!("{}{unit}", group_thousands(&figure))
 }
 
 /// The places automatic precision gives `magnitude`: none from 1,000, two from 1, then enough to
