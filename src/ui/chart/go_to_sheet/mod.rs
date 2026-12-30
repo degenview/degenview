@@ -416,13 +416,21 @@ fn field(
         pos2(rect.left() + 8.0, rect.top()),
         pos2(rect.right() - 24.0, rect.bottom()),
     );
-    ui.scope_builder(
+    // A child of its own: the row's cursor stays at the end of the field, not of the text in it.
+    let mut content = ui.new_child(
         egui::UiBuilder::new()
             .max_rect(inner)
             .layout(egui::Layout::left_to_right(egui::Align::Center)),
-        |ui| kit::plain_field(ui, id, text, hint, size::BODY, REGULAR, inner.width()),
+    );
+    kit::plain_field(
+        &mut content,
+        id,
+        text,
+        hint,
+        size::BODY,
+        REGULAR,
+        inner.width(),
     )
-    .inner
 }
 
 fn footer(ui: &mut Ui, state: &GoToSheet, progress: Progress, go: bool) -> Option<Answer> {
