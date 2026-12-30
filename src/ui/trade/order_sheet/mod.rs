@@ -250,6 +250,7 @@ fn body(
         MarketAccess::Ready(rules) => Some(rules.as_ref()),
         MarketAccess::Unavailable(_) => None,
     };
+    state.market_name = ready_rules.map(|rules| rules.name.clone());
     hero(ui, &market, input.face.as_ref(), ready_rules, backend);
     ui.add_space(14.0);
     let rules = match access {
