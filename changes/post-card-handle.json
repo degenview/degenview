@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 2,
+    "text": {
+      "en": "Post cards: a post pasted as a link without a handle now shows the author's handle instead of just “Post”.",
+      "de": "Post-Karten: Ein Beitrag, der als Link ohne Nutzernamen eingefügt wurde, zeigt jetzt den Nutzernamen des Autors statt nur „Beitrag“.",
+      "es": "Tarjetas de publicación: una publicación pegada como enlace sin nombre de usuario muestra ahora el usuario del autor en lugar de solo «Publicación».",
+      "hi": "पोस्ट कार्ड: बिना हैंडल वाले लिंक से पेस्ट की गई पोस्ट अब केवल “पोस्ट” के बजाय लेखक का हैंडल दिखाती है।",
+      "pl": "Karty postów: post wklejony jako link bez nazwy użytkownika pokazuje teraz nazwę autora zamiast samego słowa „Post”.",
+      "ru": "Карточки постов: пост, вставленный по ссылке без имени пользователя, теперь показывает имя автора, а не просто «Публикация».",
+      "zh": "帖子卡片：以不含用户名的链接粘贴的帖子现在会显示作者的用户名，而不再只显示“帖子”。",
+      "zh-Hant": "貼文卡片：以不含使用者名稱的連結貼上的貼文，現在會顯示作者的使用者名稱，而不再只顯示「貼文」。"
+    }
+  }
+]
