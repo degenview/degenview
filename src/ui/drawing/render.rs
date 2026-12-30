@@ -972,8 +972,19 @@ mod tests {
                 ..bar
             })
             .collect();
-        data[6].close_time += 400;
+        let mut unasked = data.clone();
+        data[6].close_time += 700;
         let index = TimeIndex::new(&data, None);
+        // When the ask was read says nothing about where a time falls.
+        unasked[6].close_time = unasked[6].open_time;
+        for after in [0, 300, 600, 700, 1_600] {
+            let time = data[6].open_time + after;
+            assert_eq!(
+                index.index_of(time),
+                TimeIndex::new(&unasked, None).index_of(time),
+                "{after} ms after the newest point"
+            );
+        }
         assert_eq!(index.time_at(-2.0), -2_000);
         assert_eq!(index.time_at(9.0), 17_700);
         let linked = TimeAxis::new(&data);
