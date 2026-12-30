@@ -53,9 +53,9 @@ impl Rig {
         outcome
     }
 
-    /// Runs a few frames so layout and focus settle.
+    /// Runs a few frames so layout and focus settle and the dialog takes an answer.
     fn settle(&mut self, dialog: &Dialog) {
-        for _ in 0..4 {
+        for _ in 0..7 {
             self.frame(Vec::new(), Some(dialog));
         }
     }
@@ -183,6 +183,147 @@ fn clicking_the_action_accepts_and_a_disabled_action_does_not() {
     assert_eq!(rig.click(at, &disabled), None, "a disabled button is inert");
 }
 
+/// The first click of a double click opened the dialog; the second one lands on a button of it. No
+/// dialog is answered by that, nor by going on clicking, and each is by a click after a pause.
+#[test]
+fn the_click_that_opened_a_dialog_never_answers_it_however_often_it_is_repeated() {
+    let plain = Dialog {
+        leading: Some("Don't Save"),
+        ..spec()
+    };
+    let cautious = Dialog {
+        cautious: true,
+        ..spec()
+    };
+    for (dialog, name, answer) in [
+        (&destructive(), "accept", Outcome::Accepted),
+        (&plain, "accept", Outcome::Accepted),
+        (&plain, "leading", Outcome::Leading),
+        (&cautious, "accept", Outcome::Accepted),
+    ] {
+        let mut rig = Rig::new();
+        rig.settle(dialog);
+        let at = rig.rect(name).center();
+        for _ in 0..3 {
+            rig.frame(Vec::new(), None);
+        }
+        for click in 0..5 {
+            assert_eq!(rig.click(at, dialog), None, "click {click} on {name}");
+        }
+        // A press that began too early does not count when it is let go of later either.
+        let button = |pressed| Event::PointerButton {
+            pos: at,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        rig.frame(vec![button(true)], Some(dialog));
+        for _ in 0..10 {
+            assert_eq!(rig.frame(Vec::new(), Some(dialog)), None);
+        }
+        assert_eq!(rig.frame(vec![button(false)], Some(dialog)), None);
+        rig.settle(dialog);
+        assert_eq!(rig.click(at, dialog), Some(answer), "{name}, deliberately");
+    }
+}
+
+/// The same dialog open in two windows of the app, which count their frames apart: each waits for
+/// itself, and neither keeps the other from being answered.
+#[test]
+fn a_dialog_waits_in_each_window_by_itself() {
+    use egui::ViewportId;
+    let dialog = spec();
+    // Neither is the root window: egui forgets the others when that is drawn without them.
+    let windows = ["first window", "second window"].map(ViewportId::from_hash_of);
+    let ctx = egui::Context::default();
+    let mut time = 0.0;
+    let mut frame = |window: ViewportId, events: Vec<Event>| {
+        time += 0.05;
+        let raw = RawInput {
+            viewport_id: window,
+            viewports: windows
+                .iter()
+                .map(|window| (*window, egui::ViewportInfo::default()))
+                .collect(),
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 700.0))),
+            time: Some(time),
+            events,
+            ..Default::default()
+        };
+        let mut seen = (None, Rect::NOTHING);
+        let mut output = ctx.run_ui(raw, |ui| {
+            seen.0 = show(ui.ctx(), Id::unique(ID), &dialog, |_| {});
+            if let Some(button) = ui.ctx().read_response(Id::unique(ID).with("accept")) {
+                seen.1 = button.rect;
+            }
+        });
+        output.textures_delta.clear();
+        seen
+    };
+    let click = |frame: &mut dyn FnMut(ViewportId, Vec<Event>) -> (Option<Outcome>, Rect),
+                 window: ViewportId,
+                 at: Pos2| {
+        let button = |pressed| Event::PointerButton {
+            pos: at,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        frame(window, vec![Event::PointerMoved(at)]);
+        let pressed = frame(window, vec![button(true)]).0;
+        pressed.or(frame(window, vec![button(false)]).0)
+    };
+    // The first window has had it open for long.
+    for _ in 0..40 {
+        frame(windows[0], Vec::new());
+    }
+    let at = frame(windows[0], Vec::new()).1.center();
+    // It opens in the second: the wait of the first is not its own.
+    frame(windows[1], Vec::new());
+    frame(windows[1], Vec::new());
+    assert_eq!(click(&mut frame, windows[1], at), None, "too soon there");
+    // Both drawn in turn, as the app draws its windows: both can be answered in the end.
+    for _ in 0..20 {
+        for window in windows {
+            assert_eq!(frame(window, Vec::new()).0, None);
+        }
+    }
+    for window in windows {
+        assert_eq!(
+            click(&mut frame, window, at),
+            Some(Outcome::Accepted),
+            "{window:?}"
+        );
+    }
+}
+
+/// Saying no needs no wait.
+#[test]
+fn a_dialog_can_be_dismissed_at_once() {
+    let dialog = destructive();
+    let mut rig = Rig::new();
+    rig.settle(&dialog);
+    let at = rig.rect("dismiss").center();
+    for _ in 0..3 {
+        rig.frame(Vec::new(), None);
+    }
+    assert_eq!(rig.click(at, &dialog), Some(Outcome::Dismissed));
+}
+
+/// Most dialogs open from a button they do not cover: the second click of a double click is outside.
+#[test]
+fn a_click_outside_dismisses_but_not_the_one_that_opened_the_dialog() {
+    let dialog = destructive();
+    let mut rig = Rig::new();
+    let outside = Pos2::new(20.0, 20.0);
+    rig.frame(Vec::new(), Some(&dialog));
+    for _ in 0..3 {
+        assert_eq!(rig.click(outside, &dialog), None);
+    }
+    rig.settle(&dialog);
+    assert_eq!(rig.click(outside, &dialog), Some(Outcome::Dismissed));
+}
+
 #[test]
 fn a_leading_button_is_on_the_left_and_answers_for_itself() {
     let dialog = Dialog {
@@ -252,12 +393,22 @@ fn a_return_that_opens_a_reopened_dialog_does_not_accept_it() {
         modifiers: Modifiers::NONE,
     };
     assert_eq!(rig.frame(vec![press.clone()], Some(&dialog)), None);
-    let mut release = press;
-    if let Event::Key { pressed, .. } = &mut release {
-        *pressed = false;
+    // Held down, it repeats, and still answers nothing.
+    for _ in 0..10 {
+        assert_eq!(rig.frame(vec![press.clone()], Some(&dialog)), None);
     }
+    let Event::Key { key, .. } = press else {
+        unreachable!()
+    };
+    let release = Event::Key {
+        key,
+        physical_key: Some(key),
+        pressed: false,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    };
     assert_eq!(rig.frame(vec![release], Some(&dialog)), None);
-    for _ in 0..3 {
+    for _ in 0..6 {
         assert_eq!(rig.frame(Vec::new(), Some(&dialog)), None);
     }
     assert!(
@@ -286,6 +437,7 @@ fn a_return_held_since_before_the_dialog_does_not_accept_it() {
     }
     // Released and pressed again, it answers.
     assert_eq!(rig.key(Key::Enter, &dialog), None, "still the held press");
+    rig.settle(&dialog);
     assert_eq!(rig.key(Key::Enter, &dialog), Some(Outcome::Accepted));
 }
 
