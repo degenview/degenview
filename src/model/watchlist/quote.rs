@@ -1370,9 +1370,9 @@ mod tests {
             ("MC.PA", "08:15", Freshness::Live),
             ("MC.PA", "16:44", Freshness::Live),
             ("MC.PA", "16:45", Freshness::MarketClosed),
-            ("NESN.SW", "08:29", Freshness::MarketClosed),
-            ("NESN.SW", "16:59", Freshness::Live),
-            ("NESN.SW", "17:00", Freshness::MarketClosed),
+            ("NESN.SW", "08:14", Freshness::MarketClosed),
+            ("NESN.SW", "08:15", Freshness::Live),
+            ("NESN.SW", "16:45", Freshness::MarketClosed),
         ] {
             let at = parse_iso8601(&format!("2026-12-02T{time}:00Z")).unwrap();
             assert_eq!(

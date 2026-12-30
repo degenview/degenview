@@ -459,8 +459,8 @@ mod tests {
     #[test]
     fn a_late_markets_bars_are_not_settled_before_they_have_arrived() {
         for (symbol, moving, settled) in [
-            ("NESN.SW", "2026-11-30T17:04:59Z", "2026-11-30T17:05:00Z"),
-            ("ENI.MI", "2026-11-30T16:54:59Z", "2026-11-30T16:55:00Z"),
+            ("NESN.SW", "2026-11-30T16:49:59Z", "2026-11-30T16:50:00Z"),
+            ("ENI.MI", "2026-11-30T16:49:59Z", "2026-11-30T16:50:00Z"),
         ] {
             let is_settled = |text: &str| {
                 DataSource::Yahoo.bars_are_settled(

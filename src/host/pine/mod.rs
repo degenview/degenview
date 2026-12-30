@@ -786,7 +786,7 @@ mod tests {
             Some(current + 15 * 60_000)
         );
         assert_eq!(settle_ms_of("YAHOO:SAP.DE"), Some(current + 15 * 60_000));
-        assert_eq!(settle_ms_of("YAHOO:NESN.SW"), Some(current + 30 * 60_000));
+        assert_eq!(settle_ms_of("YAHOO:2222.SR"), Some(current + 15 * 60_000));
         assert_eq!(settle_ms_of("YAHOO:RY.TO"), Some(current));
         assert_eq!(settle_ms_of("COINGECKO:bitcoin"), None);
     }

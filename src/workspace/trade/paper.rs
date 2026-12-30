@@ -325,8 +325,8 @@ mod tests {
             ("ASML.AS", "08:14", false),
             ("ASML.AS", "08:15", true),
             ("DCAM.PA", "08:14", false),
-            ("NESN.SW", "08:29", false),
-            ("NESN.SW", "08:30", true),
+            ("NESN.SW", "08:14", false),
+            ("NESN.SW", "08:15", true),
             // Its last trades are still arriving after the 17:30 close.
             ("ASML.AS", "16:44", true),
             ("ASML.AS", "16:45", false),

@@ -537,13 +537,19 @@ mod tests {
     /// A European listing's price is a quarter of an hour old when it arrives, Zurich's half an
     /// hour: share or ETF, its alert judges it then. Toronto's is current.
     #[test]
-    fn an_alert_on_a_european_listing_judges_its_late_price() {
-        for symbol in ["ASML.AS", "SAP.DE", "DCAM.PA"] {
+    fn an_alert_on_a_late_listing_abroad_judges_its_price() {
+        for symbol in [
+            "ASML.AS",
+            "SAP.DE",
+            "DCAM.PA",
+            "ENI.MI",
+            "NESN.SW",
+            "2222.SR",
+            "ECOPETROL.CL",
+        ] {
             assert!(fires_on(symbol, 15 * 60), "{symbol}");
             assert!(!fires_on(symbol, 961), "{symbol}");
         }
-        assert!(fires_on("ENI.MI", 20 * 60));
-        assert!(fires_on("NESN.SW", 30 * 60) && fires_on("CHDVD.SW", 30 * 60));
         assert!(!fires_on("RY.TO", 15 * 60));
     }
 
