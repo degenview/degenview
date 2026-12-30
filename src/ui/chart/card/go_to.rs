@@ -102,12 +102,14 @@ impl ChartCard {
         let last = to.map_or(0, running).max(first);
         let widths = self.bar_widths(bars);
         let axis = self.bar_axis(bars.len(), widths.as_deref());
+        let free = axis.reserved as f64;
         let (from_units, to_units) = (
             axis.units_at(first as f64),
             axis.units_at((last + 1) as f64),
         );
         let horizontal = &mut self.viewport.horizontal;
-        horizontal.set_visible((to_units - from_units).round() as usize, axis);
+        // The plot is the bars shown and the free slots together; the range is to fill both.
+        horizontal.set_visible((to_units - from_units - free).round() as usize, axis);
         let shown = (horizontal.visible + axis.reserved) as f64;
         horizontal.right_offset = axis.offset_at((from_units + to_units) / 2.0 + shown / 2.0);
         horizontal.clamp(axis);
@@ -180,11 +182,7 @@ mod tests {
             card.go_to(target, &bars, Grid::Utc, Timeframe::HOUR_1),
             Scrolled::Done
         );
-        assert_eq!(card.viewport.horizontal.visible, 300);
-        let (left, right) = span(&card, bars.len());
-        let reserved = card.reserved_slots() as f64;
-        assert!((left - 100.0).abs() <= reserved, "{left}..{right}");
-        assert!((right - 400.0).abs() <= reserved, "{left}..{right}");
+        assert_eq!(span(&card, bars.len()), (100.0, 400.0));
     }
 
     #[test]
