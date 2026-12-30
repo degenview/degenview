@@ -46,26 +46,50 @@ pub fn show(ui: &mut egui::Ui, venues: &[VenueInfo]) -> Option<TradingVenue> {
             .inner_margin(egui::Margin::symmetric(14, 12))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
+                let (label, tone) = match info.kind {
+                    VenueKind::Live => (tr!("Real money"), Tone::Warning),
+                    VenueKind::Test => (tr_c!("test environment badge", "Test"), Tone::Neutral),
+                    VenueKind::Simulated => (tr!("Simulated"), Tone::Neutral),
+                };
+                let name = kit::galley(
+                    ui,
+                    &info.name,
+                    kit::size::BODY,
+                    kit::SEMIBOLD,
+                    theme::text_primary(),
+                    f32::INFINITY,
+                );
+                let room =
+                    ui.available_width() - kit::sheet_button_width(ui, tr!("Connect"), false) - 8.0;
+                // A badge that has no room between the name and the button goes under them, and a
+                // name that has none by itself is broken in two.
+                let fits = name.size().x + 8.0 + kit::status_badge_size(ui, label).x <= room;
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 8.0;
-                    ui.label(kit::text(
-                        &info.name,
-                        kit::size::BODY,
-                        kit::SEMIBOLD,
-                        theme::text_primary(),
-                    ));
-                    let (label, tone) = match info.kind {
-                        VenueKind::Live => (tr!("Real money"), Tone::Warning),
-                        VenueKind::Test => (tr_c!("test environment badge", "Test"), Tone::Neutral),
-                        VenueKind::Simulated => (tr!("Simulated"), Tone::Neutral),
-                    };
-                    kit::status_badge(ui, label, tone);
+                    ui.scope(|ui| {
+                        ui.set_max_width(room);
+                        ui.add(
+                            egui::Label::new(kit::text(
+                                &info.name,
+                                kit::size::BODY,
+                                kit::SEMIBOLD,
+                                theme::text_primary(),
+                            ))
+                            .wrap(),
+                        );
+                    });
+                    if fits {
+                        kit::status_badge(ui, label, tone);
+                    }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if kit::sheet_button(ui, tr!("Connect"), false, true).clicked() {
                             chosen = Some(info.venue);
                         }
                     });
                 });
+                if !fits {
+                    kit::status_badge(ui, label, tone);
+                }
                 ui.add_space(4.0);
                 let note_color = if info.kind == VenueKind::Live {
                     LIVE
@@ -85,4 +109,48 @@ pub fn show(ui: &mut egui::Ui, venues: &[VenueInfo]) -> Option<TradingVenue> {
         ui.add_space(8.0);
     }
     chosen
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::i18n::{Locale, with_locale};
+    use crate::ui::render_tests::Clicker;
+
+    /// In the order sheet at its narrowest, in every language: the badge never lies under the button.
+    #[test]
+    fn a_venues_badge_and_its_button_never_overlap() {
+        let venues = [
+            ("Coinbase", VenueKind::Live),
+            ("BingX Futures Demo", VenueKind::Test),
+        ]
+        .map(|(name, kind)| VenueInfo {
+            venue: TradingVenue::Paper,
+            name: name.to_owned(),
+            kind,
+            summary: "Orders.".to_owned(),
+            needs_no_credentials: false,
+        });
+        for locale in Locale::all() {
+            with_locale(locale, || {
+                let mut screen = Clicker::new(egui::vec2(272.0, 400.0));
+                for _ in 0..3 {
+                    screen.frame(Vec::new(), &mut |ui: &mut egui::Ui| {
+                        show(ui, &venues);
+                    });
+                }
+                let buttons = screen.buttons(tr!("Connect"));
+                assert_eq!(buttons.len(), 2);
+                for (text, rect) in screen.texts() {
+                    for (button, _) in &buttons {
+                        assert!(
+                            text == tr!("Connect") || !button.intersects(*rect),
+                            "{}: {text:?} is under the button",
+                            locale.tag()
+                        );
+                    }
+                }
+            });
+        }
+    }
 }
