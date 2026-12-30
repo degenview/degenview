@@ -7,15 +7,15 @@
 //! ([`Calendar::trading_date`]), whatever the viewer's zone. Where a trade, an alert or a report
 //! names a day or longer bar of any other market, that is its date too ([`BarDates::daily`]); a
 //! shorter bar is the moment it opens, in the app's time zone. Every function takes the bar's
-//! stamp or the `time` a script reads alike.
+//! stamp or the `time` a script reads alike, but [`log_text`]: a log message has an instant of its
+//! own, written in full.
 
 use crate::i18n::datetime;
-use crate::model::pine::logs_view::{iso_utc, iso_zoned};
+use crate::model::pine::logs_view::iso_zoned;
 use crate::model::timezone::{bar_local_ms, effective_offset_secs};
 use crate::ui::kit::time_text;
 use degenview_market_core::calendar::civil_from_days;
 use degenview_market_core::market::bucket::{Calendar, Grid};
-use degenview_market_core::market::session::eastern_offset_ms;
 
 /// The trading date of a bar that is told by one, as year, month and day.
 fn trading_date(calendar: Option<Calendar>, at_ms: i64) -> Option<(i64, i64, i64)> {
@@ -68,18 +68,11 @@ pub fn iso_date(calendar: Option<Calendar>, at_ms: i64) -> Option<String> {
     trading_date(calendar, at_ms).map(|(year, month, day)| format!("{year:04}-{month:02}-{day:02}"))
 }
 
-/// The instant `at_ms` of a message written on such a bar, to the millisecond. On a stock's day or
-/// longer it is on the exchange's clock, the default of TradingView's logs, where a day opens at
-/// 09:30; else in the app's time zone (`Z` on UTC).
-pub fn log_text(calendar: Option<Calendar>, at_ms: i64) -> String {
-    if calendar.is_some_and(Calendar::holds_sessions) {
-        iso_zoned(at_ms, eastern_offset_ms(at_ms))
-    } else {
-        match effective_offset_secs(at_ms) {
-            0 => iso_utc(at_ms),
-            offset => iso_zoned(at_ms, offset * 1_000),
-        }
-    }
+/// The instant `at_ms` of a log message, to the millisecond, in the app's time zone with the offset
+/// it has then, as TradingView's logs are. A stock's day or longer is no exception: the message is
+/// stamped with the open of its session, not with a midnight.
+pub fn log_text(at_ms: i64) -> String {
+    iso_zoned(at_ms, effective_offset_secs(at_ms))
 }
 
 #[cfg(test)]
@@ -218,28 +211,32 @@ mod tests {
     }
 
     #[test]
-    fn a_message_on_a_stocks_day_is_on_the_exchanges_clock() {
-        let open = at("2026-12-22T14:30:00Z");
-        assert_eq!(
-            log_text(stock(Timeframe::DAY_1), open),
-            "2026-12-22T09:30:00.000-05:00"
-        );
-        assert_eq!(
-            log_text(stock(Timeframe::WEEK_1), at("2026-09-08T13:30:00Z")),
-            "2026-09-08T09:30:00.000-04:00"
-        );
-        let midnight = at("2026-12-22T00:00:00Z");
+    fn a_log_message_is_written_in_the_apps_time_zone() {
         use crate::model::timezone::{ChartTimezone, with_timezone};
-        assert_eq!(
-            with_timezone(ChartTimezone::Singapore, || log_text(None, midnight)),
-            "2026-12-22T08:00:00.000+08:00"
-        );
-        for (calendar, at_ms, text) in [
-            (stock(Timeframe::HOUR_1), open, "2026-12-22T14:30:00.000Z"),
-            (crypto_day(), midnight, "2026-12-22T00:00:00.000Z"),
-            (None, midnight, "2026-12-22T00:00:00.000Z"),
+        // The open of a stock's day, then an instant on each side of New York's clock change.
+        for (zone, instant, text) in [
+            (
+                ChartTimezone::Utc,
+                "2026-12-22T14:30:00Z",
+                "2026-12-22T14:30:00.000Z",
+            ),
+            (
+                ChartTimezone::Singapore,
+                "2026-12-22T14:30:00Z",
+                "2026-12-22T22:30:00.000+08:00",
+            ),
+            (
+                ChartTimezone::NewYork,
+                "2026-11-01T05:59:00Z",
+                "2026-11-01T01:59:00.000-04:00",
+            ),
+            (
+                ChartTimezone::NewYork,
+                "2026-11-01T06:01:00Z",
+                "2026-11-01T01:01:00.000-05:00",
+            ),
         ] {
-            assert_eq!(log_text(calendar, at_ms), text);
+            assert_eq!(with_timezone(zone, || log_text(at(instant))), text);
         }
     }
 }
