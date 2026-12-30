@@ -466,7 +466,10 @@ fn axes_get_their_own_menus_not_the_background_one() {
 
     let mut time = context(None);
     time.target = Target::TimeAxis;
-    assert_eq!(labels(&super::menu(&time, &facts)), ["Reset chart view"]);
+    assert_eq!(
+        labels(&super::menu(&time, &facts)),
+        ["Reset chart view", "Go to date…"]
+    );
 }
 
 #[test]

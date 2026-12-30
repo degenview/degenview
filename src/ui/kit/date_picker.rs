@@ -21,6 +21,8 @@ use std::sync::Arc;
 
 const CELL: Vec2 = Vec2::new(34.0, 28.0);
 const POPOVER_WIDTH: f32 = 7.0 * CELL.x;
+/// How wide [`month_view`] is.
+pub const MONTH_WIDTH: f32 = POPOVER_WIDTH;
 /// The time row: each stepper's width and the colon's space, where the hour stepper sits when the
 /// words around it leave room, and the least space between a word and a stepper.
 const STEPPER_WIDTH: f32 = 62.0;
@@ -250,13 +252,14 @@ pub fn show_popover(
 }
 
 /// A month's header with its chevrons, the weekday initials and its days, `selected` ones filled.
-/// `shown` is the (year, month) on view, which the chevrons and a pick move; returns the day
-/// clicked.
-fn month_view(
+/// `shown` is the (year, month) on view, which the chevrons and a pick move. A day that is not
+/// `enabled` is dimmed and cannot be picked. Returns the day clicked. [`MONTH_WIDTH`] wide.
+pub fn month_view(
     ui: &mut Ui,
     month_key: Id,
     shown: &mut (i64, i64),
     selected: impl Fn(Day) -> bool,
+    enabled: impl Fn(Day) -> bool,
     today: Day,
 ) -> Option<Day> {
     ui.set_width(POPOVER_WIDTH);
@@ -333,13 +336,19 @@ fn month_view(
                 pos2(row.left() + (index as f32 + 0.5) * CELL.x, row.center().y),
                 vec2(CELL.x - 2.0, CELL.y),
             );
-            let response = ui
-                .interact(
-                    cell,
-                    month_key.with((day.year, day.month, day.day)),
-                    Sense::click(),
-                )
-                .on_hover_cursor(CursorIcon::PointingHand);
+            let pickable = enabled(day);
+            let mut response = ui.interact(
+                cell,
+                month_key.with((day.year, day.month, day.day)),
+                if pickable {
+                    Sense::click()
+                } else {
+                    Sense::hover()
+                },
+            );
+            if pickable {
+                response = response.on_hover_cursor(CursorIcon::PointingHand);
+            }
             let is_selected = selected(day);
             let is_today = day == today;
             let color = if is_selected {
@@ -349,7 +358,7 @@ fn month_view(
             };
             if is_selected {
                 ui.painter().rect_filled(cell, 7.0, color);
-            } else if response.hovered() {
+            } else if pickable && response.hovered() {
                 ui.painter().rect_filled(cell, 7.0, theme::ink(18));
             }
             if is_today && !is_selected {
@@ -362,6 +371,8 @@ fn month_view(
             }
             let text_color = if is_selected {
                 theme::on_selected_plate()
+            } else if !pickable {
+                theme::text_tertiary().gamma_multiply(0.5)
             } else if in_month {
                 theme::text_primary()
             } else {
@@ -427,7 +438,7 @@ pub fn show_week_popover(
             let mut shown = ui
                 .data_mut(|data| data.get_temp::<(i64, i64)>(month_key))
                 .unwrap_or((monday.year, monday.month));
-            picked = month_view(ui, month_key, &mut shown, in_week, today);
+            picked = month_view(ui, month_key, &mut shown, in_week, |_| true, today);
             ui.add_space(8.0);
             if kit::neutral_button(ui, tr!("Today"), false, true, false, POPOVER_WIDTH).clicked() {
                 picked = Some(today);
@@ -451,8 +462,15 @@ fn popover(
     let (selected, hour, minute) = fields(now, utc_offset_secs);
     let (today, ..) = fields(crate::clock::now_ms(), utc_offset_secs);
     let mut year_month = shown;
-    let mut picked = month_view(ui, month_key, &mut year_month, |day| day == selected, today)
-        .map(|day| instant(day, hour, minute, utc_offset_secs));
+    let mut picked = month_view(
+        ui,
+        month_key,
+        &mut year_month,
+        |day| day == selected,
+        |_| true,
+        today,
+    )
+    .map(|day| instant(day, hour, minute, utc_offset_secs));
     let (mut year, mut month) = year_month;
     ui.add_space(8.0);
     let (rule, _) = ui.allocate_exact_size(vec2(POPOVER_WIDTH, 1.0), Sense::hover());

@@ -27864,3 +27864,36 @@ msgstr "No se pudieron eliminar las credenciales: {error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "No se pudieron guardar las credenciales: {error}"
+
+msgid "Go to date"
+msgstr "Ir a la fecha"
+
+msgid "Go to date…"
+msgstr "Ir a la fecha…"
+
+msgid "Go to"
+msgstr "Ir a"
+
+msgid "Custom range"
+msgstr "Intervalo"
+
+msgid "Enter the date as YYYY-MM-DD."
+msgstr "Introduce la fecha como AAAA-MM-DD."
+
+msgid "Enter the date as YYYY-MM-DD and the time as HH:MM."
+msgstr "Introduce la fecha como AAAA-MM-DD y la hora como HH:MM."
+
+msgid "The start of the range is after its end."
+msgstr "El inicio del intervalo es posterior a su final."
+
+msgid "Loading older history…"
+msgstr "Cargando historial anterior…"
+
+msgid "That is further back than this chart can hold on this timeframe. Try a longer one."
+msgstr "Eso queda más atrás de lo que este gráfico puede contener en esta temporalidad. Prueba una mayor."
+
+msgid "Older history could not be loaded. Try again."
+msgstr "No se pudo cargar el historial anterior. Inténtalo de nuevo."
+
+msgid "This chart has no bars that far back, so it went to the oldest one."
+msgstr "Este gráfico no tiene velas tan antiguas, así que ha ido a la más antigua."

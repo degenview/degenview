@@ -181,6 +181,7 @@ fn hint_label(hint: Hint) -> String {
     match hint {
         Hint::Paste => shortcut::PASTE.label(),
         Hint::ResetView => shortcut::RESET_VIEW.label(),
+        Hint::GoTo => shortcut::GO_TO.label(),
         Hint::InvertScale => shortcut::SCALE_INVERT.label(),
         Hint::AddAlert => shortcut::ADD_ALERT.label(),
         Hint::BuyLimit => shortcut::BUY_LIMIT.label(),
@@ -220,6 +221,7 @@ fn icon_for(item: &Item) -> Option<Icon> {
         Command::SaveTemplate => Icon::Plus,
         Command::ManageTemplates => Icon::Sliders,
         Command::ResetTemplate | Command::ResetChartView => Icon::Undo,
+        Command::GoTo => Icon::Calendar,
         Command::RemoveDrawings
         | Command::RemoveIndicators
         | Command::PaneRemove(_)

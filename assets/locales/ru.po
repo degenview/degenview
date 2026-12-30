@@ -29558,3 +29558,36 @@ msgstr "Не удалось удалить учётные данные: {error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "Не удалось сохранить учётные данные: {error}"
+
+msgid "Go to date"
+msgstr "Перейти к дате"
+
+msgid "Go to date…"
+msgstr "Перейти к дате…"
+
+msgid "Go to"
+msgstr "Перейти"
+
+msgid "Custom range"
+msgstr "Свой период"
+
+msgid "Enter the date as YYYY-MM-DD."
+msgstr "Введите дату в формате ГГГГ-ММ-ДД."
+
+msgid "Enter the date as YYYY-MM-DD and the time as HH:MM."
+msgstr "Введите дату в формате ГГГГ-ММ-ДД, а время — ЧЧ:ММ."
+
+msgid "The start of the range is after its end."
+msgstr "Начало периода позже его конца."
+
+msgid "Loading older history…"
+msgstr "Загрузка более ранней истории…"
+
+msgid "That is further back than this chart can hold on this timeframe. Try a longer one."
+msgstr "Это дальше в прошлом, чем вмещает график на этом таймфрейме. Выберите более крупный."
+
+msgid "Older history could not be loaded. Try again."
+msgstr "Не удалось загрузить более раннюю историю. Повторите попытку."
+
+msgid "This chart has no bars that far back, so it went to the oldest one."
+msgstr "У этого графика нет столь ранних свечей, поэтому он перешёл к самой старой."

@@ -1,0 +1,110 @@
+use super::*;
+use crate::model::chart::go_to::Moment;
+use crate::workspace::test_support::{candle, empty_workspace};
+use degenview_market_core::InstrumentId;
+
+const HOUR: i64 = 3_600_000;
+/// 2026-01-01 00:00 UTC.
+const START: i64 = 1_767_225_600_000;
+
+/// A 1h Binance chart holding 500 candles from `START`, with nothing on its way.
+fn rig() -> (ChartWorkspace, u64) {
+    let ctx = egui::Context::default();
+    let mut workspace = empty_workspace(1);
+    let chart_id = workspace
+        .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+        .chart_id;
+    workspace.shared_timeframe = Timeframe::HOUR_1;
+    let chart = &mut workspace.charts[0];
+    chart.inbox = None;
+    chart.loading = false;
+    chart.partial = false;
+    chart.candles = (0..500)
+        .map(|hour| candle(START + hour * HOUR, 100.0))
+        .collect();
+    (workspace, chart_id)
+}
+
+fn date(ms: i64) -> GoTo {
+    GoTo::Date(Moment::At(ms))
+}
+
+#[test]
+fn a_date_the_chart_holds_moves_it_at_once() {
+    let (mut workspace, chart_id) = rig();
+    let ctx = egui::Context::default();
+    workspace.open_go_to(chart_id);
+    workspace.ask_to_go(chart_id, date(START + 100 * HOUR));
+    workspace.advance_go_to(&ctx);
+    assert!(!workspace.go_to.is_open());
+    assert!(workspace.charts[0].chart.scrolled_back() > 300.0);
+}
+
+#[test]
+fn an_older_date_waits_for_the_history_and_then_moves() {
+    let (mut workspace, chart_id) = rig();
+    let ctx = egui::Context::default();
+    workspace.open_go_to(chart_id);
+    workspace.ask_to_go(chart_id, date(START - 100 * HOUR));
+    workspace.advance_go_to(&ctx);
+    assert!(workspace.go_to.pending.is_some(), "not there yet");
+    assert!(workspace.charts[0].seek.is_some(), "history is wanted");
+
+    let older = (1..=200).rev().map(|hour| candle(START - hour * HOUR, 1.0));
+    workspace.charts[0].candles.splice(0..0, older);
+    workspace.advance_go_to(&ctx);
+    assert!(!workspace.go_to.is_open());
+    assert_eq!(workspace.charts[0].seek, None, "no more is loaded for it");
+    assert!(workspace.charts[0].chart.scrolled_back() > 500.0);
+}
+
+#[test]
+fn a_date_further_back_than_a_chart_holds_is_refused_and_nothing_is_loaded() {
+    let (mut workspace, chart_id) = rig();
+    let ctx = egui::Context::default();
+    workspace.open_go_to(chart_id);
+    // Twenty years of hours is more candles than a chart keeps.
+    workspace.ask_to_go(chart_id, date(START - 20 * 365 * 24 * HOUR));
+    workspace.advance_go_to(&ctx);
+    assert!(workspace.go_to.is_open(), "the sheet says why");
+    assert!(workspace.go_to.failed.is_some());
+    assert_eq!(workspace.charts[0].seek, None);
+    assert_eq!(workspace.charts[0].chart.scrolled_back(), 0.0);
+}
+
+#[test]
+fn where_there_is_no_older_history_it_goes_to_the_oldest_bar() {
+    let (mut workspace, chart_id) = rig();
+    let ctx = egui::Context::default();
+    // CoinGecko pages nothing older.
+    workspace.charts[0].source = DataSource::CoinGecko;
+    workspace.open_go_to(chart_id);
+    workspace.ask_to_go(chart_id, date(START - 100 * HOUR));
+    workspace.advance_go_to(&ctx);
+    assert!(!workspace.go_to.is_open());
+    assert!(workspace.charts[0].chart.scrolled_back() > 400.0);
+}
+
+#[test]
+fn a_change_of_timeframe_gives_the_request_up() {
+    let (mut workspace, chart_id) = rig();
+    let ctx = egui::Context::default();
+    workspace.open_go_to(chart_id);
+    workspace.ask_to_go(chart_id, date(START - 100 * HOUR));
+    workspace.shared_timeframe = Timeframe::DAY_1;
+    workspace.advance_go_to(&ctx);
+    assert!(!workspace.go_to.is_open());
+    assert_eq!(workspace.charts[0].seek, None);
+    assert_eq!(workspace.charts[0].chart.scrolled_back(), 0.0);
+}
+
+#[test]
+fn the_charts_button_opens_the_sheet_for_its_chart() {
+    let (mut workspace, chart_id) = rig();
+    workspace.charts[0]
+        .chart
+        .apply_navigation_for_test(crate::ui::chart::buttons::NavAction::GoTo);
+    workspace.take_go_to_requests();
+    assert_eq!(workspace.go_to.open, Some(chart_id));
+    assert!(workspace.sheet_over_charts(), "the sheet has the keyboard");
+}

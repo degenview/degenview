@@ -421,6 +421,10 @@ pub struct ChartCard {
     release_countries: Vec<&'static str>,
     /// A marker's menu asked for the Events page of the settings.
     events_settings_requested: bool,
+    /// Whether this chart has the "Go to" button: the workspace's charts do, a preview does not.
+    offers_go_to: bool,
+    /// The "Go to" button was clicked, until the workspace reads it.
+    go_to_requested: bool,
     /// The day a marker's popover asked to see the calendar at, until the workspace reads it.
     calendar_requested: Option<i64>,
     /// The event marker a click pinned open. View state, not saved.
@@ -651,6 +655,8 @@ impl Default for ChartCard {
             releases: None,
             release_countries: Vec::new(),
             events_settings_requested: false,
+            offers_go_to: false,
+            go_to_requested: false,
             calendar_requested: None,
             event_hits: Vec::new(),
             marker_press: PressClaim::default(),
@@ -1258,6 +1264,7 @@ mod events;
 #[cfg(test)]
 mod events_tests;
 mod frame;
+mod go_to;
 mod header;
 pub(in crate::ui) mod header_buttons;
 mod indicator_hit;

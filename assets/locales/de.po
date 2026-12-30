@@ -27926,3 +27926,36 @@ msgstr "Die Zugangsdaten konnten nicht entfernt werden: {error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "Die Zugangsdaten konnten nicht gespeichert werden: {error}"
+
+msgid "Go to date"
+msgstr "Gehe zu Datum"
+
+msgid "Go to date…"
+msgstr "Gehe zu Datum …"
+
+msgid "Go to"
+msgstr "Gehe zu"
+
+msgid "Custom range"
+msgstr "Zeitraum"
+
+msgid "Enter the date as YYYY-MM-DD."
+msgstr "Gib das Datum als JJJJ-MM-TT ein."
+
+msgid "Enter the date as YYYY-MM-DD and the time as HH:MM."
+msgstr "Gib das Datum als JJJJ-MM-TT und die Uhrzeit als HH:MM ein."
+
+msgid "The start of the range is after its end."
+msgstr "Der Anfang des Zeitraums liegt nach seinem Ende."
+
+msgid "Loading older history…"
+msgstr "Ältere Daten werden geladen …"
+
+msgid "That is further back than this chart can hold on this timeframe. Try a longer one."
+msgstr "Das liegt weiter zurück, als dieser Chart in diesem Zeitintervall fassen kann. Wähle ein längeres."
+
+msgid "Older history could not be loaded. Try again."
+msgstr "Ältere Daten konnten nicht geladen werden. Versuche es erneut."
+
+msgid "This chart has no bars that far back, so it went to the oldest one."
+msgstr "So weit zurück hat dieser Chart keine Kerzen, daher zeigt er die älteste."

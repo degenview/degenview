@@ -63,6 +63,7 @@ measurement](drawing-tools.md) leaves the axes and panes to be dragged.
 | Reset button | Both of the above. |
 | Alt+R (⌥R), the plot or time-axis menu's Reset chart view | The same, on the focused chart (the menu: the clicked one). Linked charts follow all three. A text field keeps the key. |
 | Scroll / zoom buttons | As before; the scroll buttons stop at the newest bar, only a drag goes on into empty space. |
+| Alt+G (⌥G), the navigation group's calendar button, the plot or time-axis menu's Go to date… | [Go to](#go-to) on the focused chart (the button and the menu: the one clicked). |
 | Scroll to the most recent bar button, Alt+Shift+→ (⌥⇧→) | `right_offset = 0` (`HorizontalViewport::follow_latest`): the newest bar goes back to where the right margin puts it, the zoom and the price range stay. The shortcut acts on the focused chart, linked charts follow, a text field keeps the key. See [the button](#scroll-to-the-most-recent-bar-button). |
 | Wheel | Zoom the bars about the right edge, as the time-axis drag and the zoom buttons do (`HorizontalViewport::zoom_at` with the anchor at 1, which is `set_visible`). |
 | Ctrl/⌘ + wheel, trackpad pinch | Zoom the bars about the pointer: the bar under it stays under it (`zoom_at`; `f` is the pointer's fraction of the plot's width, `right_offset += (1 − f)(S − S′)` for `S` slots before and `S′` after, the offset moved before it is clamped). Ctrl/⌘ + wheel steps as the plain wheel does; a pinch is egui's zoom factor (spreading shows fewer bars). A pointer off the plot zooms about the right edge. |
@@ -308,6 +309,31 @@ page was cut by the request, so a bar is never split across two pages.
 | CoinGecko, crypto market caps, prediction markets, CoinMarketCap | No: no time-range fetch is implemented. The chart reaches back to its first load (CoinGecko keeps what later refreshes leave behind; line charts do not). |
 
 There is no loading indicator; the view does not move while a page loads.
+
+## Go to
+
+TradingView's "Go to" sheet (`ui::chart::go_to_sheet`), with its Date and Custom range tabs.
+`workspace::go_to` owns it; `model::chart::go_to` says which bar a moment stands on: the last that
+opened by then, or, on a chart of days or longer, the last whose trading day is not after the date.
+Dates and times are in the chart's time zone; days after today cannot be picked on the calendar.
+
+- **Date** puts that bar in the middle at the zoom already set, with the [bar marker](#scrolling-to-a-bar).
+- **Custom range** fits the bars from one moment to the other across the plot (at least 20 bars:
+  a shorter range is centred).
+- Either fits the price range to the bars again (a manual range is dropped). Linked charts follow,
+  as they do any pan. It is not an undo step.
+
+**Older history** is loaded first (`Chart::seek`, the same pages as [scrolling back](#older-history),
+asked until the moment is held), while the sheet says so and Cancel stops it. Unlike the logs'
+"Scroll to bar", scripts run again over the longer history. A date that a chart cannot hold on its
+timeframe (more than `history::FULL_CANDLES` bars back, judged by the market's open hours) is refused
+and nothing is loaded. Where there is nothing older (the source does not page, or its history
+starts later) the chart goes to its oldest bar and says so.
+
+The button is on the workspace's charts only (`ChartCard::offer_go_to`), not on Pine Studio's preview.
+
+**Not verified against TradingView:** how it picks the bar of a time between two bars (a weekend),
+what its custom range does with a range wider than it can draw, and its default range.
 
 ## Scrolling to a bar
 

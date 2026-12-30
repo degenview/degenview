@@ -18,6 +18,7 @@ use super::PersistedChart;
 use crate::host::portfolio::card::CardRuntime;
 use crate::model::IndicatorConfig;
 use crate::model::chart::countdown::{Countdown, CountdownInput};
+use crate::model::chart::go_to::Moment;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::overlay::OverlayList;
 use crate::model::portfolio::card::PortfolioCard;
@@ -80,6 +81,19 @@ pub(super) fn rationed_poll(
 /// A replay that leaves a chart fewer bars than this has it fetch older ones.
 const REPLAY_CONTEXT: usize = 200;
 
+/// How far a chart is from holding the history a moment needs.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Reach {
+    /// It can move there: it holds the moment, or all the history there is.
+    Ready,
+    /// Older candles are on their way.
+    Waiting,
+    /// More bars lie between than a chart holds.
+    TooFar,
+    /// The provider did not answer.
+    Failed,
+}
+
 /// One chart's runtime state: market data, fetch result, and view.
 pub(super) struct Chart {
     pub(super) id: u64,
@@ -106,6 +120,8 @@ pub(super) struct Chart {
     /// What is known of the history behind the oldest candle, and the request for it, if any.
     pub(super) older: OlderHistory,
     pub(super) older_inbox: Option<OlderRequest>,
+    /// History is wanted back to here, for a "Go to".
+    pub(super) seek: Option<Moment>,
     pub(super) fetch_generation: Arc<AtomicU64>,
     pub(super) chart: ChartCard,
     pub(super) scale_mode: PriceScaleMode,
@@ -259,9 +275,14 @@ impl Chart {
             fetch_feed: 0,
             inbox: None,
             older: OlderHistory::default(),
+            seek: None,
             older_inbox: None,
             fetch_generation: Arc::new(AtomicU64::new(0)),
-            chart: ChartCard::default(),
+            chart: {
+                let mut card = ChartCard::default();
+                card.offer_go_to();
+                card
+            },
             scale_mode: PriceScaleMode::default(),
             scale_inverted: false,
             session: SessionMode::Regular,
@@ -774,11 +795,52 @@ impl Chart {
             .is_some_and(|held| held != self.source.feed_revision(&self.symbol))
     }
 
+    /// Has history loaded back to `moment`, for a "Go to". A request that failed a moment ago is
+    /// asked again at once: someone is waiting.
+    pub(super) fn seek_back_to(&mut self, moment: Moment) {
+        self.older.retry_now();
+        self.seek = Some(moment);
+    }
+
+    /// Whether the history held reaches `moment`, or the chart will not get there.
+    pub(super) fn reach(&self, timeframe: Timeframe, moment: Moment) -> Reach {
+        if self.candles.is_empty() {
+            // A chart whose first candles are on their way; one that failed has nothing to move.
+            return if self.loading {
+                Reach::Waiting
+            } else {
+                Reach::Ready
+            };
+        }
+        // A first look is on its way to being the whole history.
+        if self.partial {
+            return Reach::Waiting;
+        }
+        if moment.bar(&self.candles, self.grid()).is_some()
+            || !self.is_market()
+            || !self.pm_series.is_empty()
+            || !service::pages_back(self.source, timeframe)
+            || self.older.is_exhausted()
+        {
+            // As far back as there is to go.
+            Reach::Ready
+        } else if self.candles.len() >= market::history::FULL_CANDLES
+            || !self.reaches_back_to(timeframe, moment.epoch_ms())
+        {
+            Reach::TooFar
+        } else if self.older.has_failed() {
+            Reach::Failed
+        } else {
+            Reach::Waiting
+        }
+    }
+
     /// Forgets what was learnt of the history behind the candles: they are another market's or
     /// timeframe's now.
     pub(super) fn reset_history(&mut self) {
         self.older = OlderHistory::default();
         self.older_inbox = None;
+        self.seek = None;
     }
 
     /// Whether paging back could give a replay cut at `cut` its bars before the chart is full.
@@ -850,6 +912,9 @@ impl Chart {
         // Near the oldest candle, ahead of the user once, while the scripts on the chart have
         // fewer candles than they are meant to run over, or for a replay that starts further back.
         let short_for_replay = self.replay_wants_older(timeframe, replay_cut);
+        let sought = self
+            .seek
+            .is_some_and(|moment| moment.bar(&self.candles, self.grid()).is_none());
         let wanted = self.older.should_request(
             crate::service::pages_back(self.source, timeframe),
             self.chart.near_oldest_bar()
@@ -862,7 +927,8 @@ impl Chart {
                             .is_some_and(service::chart_series::ChartPublisher::has_readers),
                     self.candles.len(),
                 )
-                || short_for_replay,
+                || short_for_replay
+                || sought,
             self.candles.len(),
             Instant::now(),
         );

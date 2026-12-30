@@ -30273,3 +30273,47 @@ msgstr ""
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr ""
+
+#: src/ui/chart/buttons.rs
+msgid "Go to date"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "Go to date…"
+msgstr ""
+
+#: src/ui/chart/go_to_sheet/mod.rs
+msgid "Go to"
+msgstr ""
+
+#: src/ui/chart/go_to_sheet/mod.rs
+msgid "Custom range"
+msgstr ""
+
+#: src/ui/chart/go_to_sheet/mod.rs
+msgid "Enter the date as YYYY-MM-DD."
+msgstr ""
+
+#: src/ui/chart/go_to_sheet/mod.rs
+msgid "Enter the date as YYYY-MM-DD and the time as HH:MM."
+msgstr ""
+
+#: src/ui/chart/go_to_sheet/mod.rs
+msgid "The start of the range is after its end."
+msgstr ""
+
+#: src/ui/chart/go_to_sheet/mod.rs
+msgid "Loading older history…"
+msgstr ""
+
+#: src/workspace/go_to.rs
+msgid "That is further back than this chart can hold on this timeframe. Try a longer one."
+msgstr ""
+
+#: src/workspace/go_to.rs
+msgid "Older history could not be loaded. Try again."
+msgstr ""
+
+#: src/workspace/go_to.rs
+msgid "This chart has no bars that far back, so it went to the oldest one."
+msgstr ""
