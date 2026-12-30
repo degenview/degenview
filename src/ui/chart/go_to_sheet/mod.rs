@@ -9,6 +9,7 @@ use crate::model::portfolio::editor::{date_text, parse_date_text};
 use crate::model::timezone::{bar_local_ms, effective_offset_secs, utc_from_local_ms};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::date_picker::{self, Day, DayMark};
+use crate::ui::kit::focus;
 use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, outline, sheet, size};
 use crate::ui::theme;
@@ -46,6 +47,16 @@ enum Row {
 struct Fields {
     day: String,
     time: String,
+    /// The instant the text was written from a bar, with that text. A wall-clock time alone
+    /// cannot say which one it is in the hour a clock falls back over.
+    exact: Option<(String, String, i64)>,
+}
+
+/// A bar's open time, as the fields write it and as an instant.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct BarTime {
+    pub local_ms: i64,
+    pub epoch_ms: i64,
 }
 
 impl Fields {
@@ -61,6 +72,7 @@ impl Fields {
             format!("{clock}:{seconds:02}")
         };
         Self {
+            exact: None,
             day: day.to_owned(),
             time: time.map_or(clock, str::to_owned),
         }
@@ -80,10 +92,22 @@ impl Fields {
         if daily {
             return Some(Moment::Day(midnight.div_euclid(DAY_MS)));
         }
+        if let Some((day, time, epoch_ms)) = &self.exact
+            && *day == self.day
+            && *time == self.time
+        {
+            return Some(Moment::At(*epoch_ms));
+        }
         let time = self.time.trim();
         if time.is_empty() || time.contains([' ', 'T']) {
             return None;
         }
+        // `9:30` is as good as `09:30`.
+        let time = if time.find(':') == Some(1) {
+            format!("0{time}")
+        } else {
+            time.to_owned()
+        };
         let local = parse_date_text(&format!("{} {time}", self.day.trim()), 0)?;
         Some(Moment::At(utc_from_local_ms(local, effective_offset_secs)))
     }
@@ -102,6 +126,9 @@ pub struct GoToSheet {
     shown: (i64, i64),
     /// The chart's bars are days or longer: they are picked by date alone.
     daily: bool,
+    /// The newest bar's local time. It may be dated past the wall clock's day: a market's
+    /// trading day starts the evening before.
+    pub latest_ms: Option<i64>,
 }
 
 /// What became of the last thing asked.
@@ -124,17 +151,22 @@ pub enum Answer {
 }
 
 impl GoToSheet {
-    /// Readies the sheet for a chart. The range is what the chart shows, `shown` (the local
-    /// times of its first and last bar); the date is what was typed before, or today.
-    pub fn open(&mut self, daily: bool, shown: Option<(i64, i64)>) {
+    /// Readies the sheet for a chart. The range is what the chart shows, `shown` (its first and
+    /// last bar); the date is what was typed before, or today.
+    pub fn open(&mut self, daily: bool, shown: Option<(BarTime, BarTime)>) {
         self.daily = daily;
-        let now = bar_local_ms(now_ms(), None);
+        let now = self.now_ms();
         if self.date.day.is_empty() {
             self.date = Fields::of(now, Some("00:00"));
         }
         if let Some((first, last)) = shown {
-            self.from = Fields::of(first, None);
-            self.to = Fields::of(last, None);
+            let of = |bar: BarTime| {
+                let fields = Fields::of(bar.local_ms, None);
+                let exact = Some((fields.day.clone(), fields.time.clone(), bar.epoch_ms));
+                Fields { exact, ..fields }
+            };
+            self.from = of(first);
+            self.to = of(last);
         } else if self.from.day.is_empty() {
             self.from = Fields::of(now - DEFAULT_RANGE_DAYS * DAY_MS, Some("00:00"));
             self.to = Fields::of(now, Some("23:59"));
@@ -143,6 +175,17 @@ impl GoToSheet {
             Tab::Date => Row::Date,
             Tab::Range => Row::From,
         });
+    }
+
+    /// Whether the sheet asks for dates alone.
+    pub fn is_daily(&self) -> bool {
+        self.daily
+    }
+
+    /// The wall clock in the chart's zone, or the newest bar where that is dated later.
+    fn now_ms(&self) -> i64 {
+        let now = bar_local_ms(now_ms(), None);
+        self.latest_ms.map_or(now, |latest| latest.max(now))
     }
 
     fn fields(&self, row: Row) -> &Fields {
@@ -172,7 +215,7 @@ impl GoToSheet {
         let local = self
             .fields(self.editing)
             .midnight()
-            .unwrap_or_else(|| bar_local_ms(now_ms(), None));
+            .unwrap_or_else(|| self.now_ms());
         let (day, ..) = date_picker::fields(local, 0);
         self.shown = (day.year, day.month);
     }
@@ -214,7 +257,11 @@ pub fn show(ctx: &egui::Context, state: &mut GoToSheet, progress: Progress) -> O
     let id = Id::unique("go-to");
     let loading = progress == Progress::Loading;
     let width = WIDTH + 2.0 * f32::from(sheet::INSET);
+    // Return with nothing focused. Read before the sheet draws, from what the frame before left:
+    // the press that opened the sheet, or one for a dialog over it, is not the sheet's.
+    let enter = focus::default_enter(ctx, id, !loading);
     let (mut answer, away) = sheet::show_dismissable_from_top(ctx, id, width, TALLEST, |ui| {
+        focus::note_modal(ui, id);
         ui.spacing_mut().item_spacing.y = 0.0;
         ui.add_space(20.0);
         let (mut answer, go) = sheet::inset(ui, |ui| {
@@ -225,8 +272,9 @@ pub fn show(ctx: &egui::Context, state: &mut GoToSheet, progress: Progress) -> O
             status(ui, state, progress);
             (answer, go)
         });
+        focus::note_typing(ui.ctx(), id);
         ui.add_space(10.0);
-        answer = answer.or(footer(ui, state, loading, go));
+        answer = answer.or(footer(ui, state, loading, go || enter));
         answer
     });
     // Esc stops a load first; a click outside puts the sheet away, load and all.
@@ -256,8 +304,8 @@ fn header(ui: &mut Ui) -> Option<Answer> {
     answer
 }
 
-/// The tabs, the fields and the calendar. Returns whether Return or a double-clicked day asked
-/// to go.
+/// The tabs, the fields and the calendar. Returns whether Return in a field or a double-clicked
+/// day asked to go.
 fn body(ui: &mut Ui, id: Id, state: &mut GoToSheet) -> bool {
     let mut tab = state.tab;
     kit::segmented_filling(
@@ -304,7 +352,7 @@ fn body(ui: &mut Ui, id: Id, state: &mut GoToSheet) -> bool {
         Tab::Date => (day_of(Row::Date), day_of(Row::Date)),
         Tab::Range => (day_of(Row::From), day_of(Row::To)),
     };
-    let today = today();
+    let today = date_picker::fields(state.now_ms(), 0).0;
     // The two ends where they make a range worth banding.
     let range = first.zip(last).filter(|(first, last)| first < last);
     let mark = |day| {
@@ -330,16 +378,7 @@ fn body(ui: &mut Ui, id: Id, state: &mut GoToSheet) -> bool {
                     .button_double_clicked(egui::PointerButton::Primary)
             });
     }
-    // Return goes with the dates as they are, no field picked first. A focused button keeps the
-    // key for itself.
-    go |= ui.memory(|memory| memory.focused().is_none())
-        && ui.input(|input| input.key_pressed(egui::Key::Enter));
     go
-}
-
-/// The calendar day it is in the chart's zone.
-fn today() -> Day {
-    date_picker::fields(bar_local_ms(now_ms(), None), 0).0
 }
 
 /// The date and time fields of one moment. Returns whether Return was pressed in one.
@@ -501,7 +540,8 @@ fn footer(ui: &mut Ui, state: &mut GoToSheet, loading: bool, go: bool) -> Option
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
                     .clicked()
                 {
-                    let midnight = date_picker::instant(today(), 0, 0, 0);
+                    let midnight =
+                        date_picker::instant(date_picker::fields(state.now_ms(), 0).0, 0, 0, 0);
                     let row = state.editing;
                     state.fields_mut(row).day = Fields::of(midnight, None).day;
                     state.follow_typed();

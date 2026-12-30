@@ -30307,10 +30307,6 @@ msgid "Loading older history…"
 msgstr ""
 
 #: src/workspace/go_to.rs
-msgid "That is further back than this chart can hold on this timeframe. Try a longer one."
-msgstr ""
-
-#: src/workspace/go_to.rs
 msgid "Older history could not be loaded. Try again."
 msgstr ""
 

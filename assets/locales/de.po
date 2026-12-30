@@ -27951,9 +27951,6 @@ msgstr "Der Anfang des Zeitraums liegt nach seinem Ende."
 msgid "Loading older history…"
 msgstr "Ältere Daten werden geladen …"
 
-msgid "That is further back than this chart can hold on this timeframe. Try a longer one."
-msgstr "Das liegt weiter zurück, als dieser Chart in diesem Zeitintervall fassen kann. Wähle ein längeres."
-
 msgid "Older history could not be loaded. Try again."
 msgstr "Ältere Daten konnten nicht geladen werden. Versuche es erneut."
 

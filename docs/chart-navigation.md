@@ -314,28 +314,36 @@ There is no loading indicator; the view does not move while a page loads.
 
 TradingView's "Go to" sheet (`ui::chart::go_to_sheet`), with its Date and Custom range tabs.
 `workspace::go_to` owns it; dates and times are in the chart's time zone, and days after today cannot
-be picked on the calendar. A click outside the sheet closes it, as Cancel does; Esc stops a load
-first and closes on the next press.
+be picked on the calendar. Today is the newest bar's day where that is dated past the wall clock's.
+The calendar's title leads to lists of months and years. A click outside the sheet closes it, as
+Cancel does; Esc stops a load first and closes on the next press. Return with nothing focused is
+"Go to" (`kit::focus::default_enter`).
 
 `model::chart::go_to` says which candle a moment falls on, as TradingView picks it (measured
 2026-12-30 on 1h and 1D): the one it is inside, or, where the market was shut then (a night, a
 weekend, a holiday), the next one; the newest where none comes after. Both ends of a range follow the
-same rule. A price-based chart goes to its own bar running at that candle. The range fields open on
-the first and last bar on screen. TradingView stops zooming out at a few pixels a bar and then keeps
-the end of a wide range; this chart has no such limit and shows all of it.
+same rule. A price-based chart goes to its own bars of those candles. The range fields open on the
+first and last bar on screen; left as written they carry the bars' instants, so the hour a clock
+falls back over is not read twice.
 
 - **Date** puts that bar in the middle at the zoom already set, with the [bar marker](#scrolling-to-a-bar).
-- **Custom range** fits the bars from one moment to the other across the plot, down to the
-  chart's tightest zoom (20 bars and the right margin): a shorter range is centred.
-- Either puts the price scale back to autoscale (a dragged range or zoom is dropped). Linked charts follow,
-  as they do any pan. It is not an undo step.
+- **Custom range** fits exactly the bars from one moment to the other across the plot, at least two
+  of them, so the zoom may go below the usual 20 bars, down to `MIN_ZOOM`; a view that tight zooms
+  both ways from where it is. A range shorter than the right margin itself leaves the margin out
+  (`ChartViewport::margin_folded`, saved with the chart). It returns once zoomed out far enough
+  (`ChartCard::unfold_margin`), with "Scroll to the latest bar", when a linked chart leads back to
+  the newest bar, and with a view reset.
+  TradingView stops zooming out at a few pixels a bar and then keeps the end of a wide range; this
+  chart has no such limit and shows all of it.
+- Either refits the price scale to the bars shown. A price range the user had placed is placed
+  again on those bars, so "Auto" stays off. Linked charts follow, as they do any pan. It is not an
+  undo step.
 
 **Older history** is loaded first (`Chart::seek`, the same pages as [scrolling back](#older-history),
 asked until the moment is held), while the sheet says so and Cancel stops it. Unlike the logs'
-"Scroll to bar", scripts run again over the longer history. A date that a chart cannot hold on its
-timeframe (more than `history::FULL_CANDLES` bars back, judged by the market's open hours) is refused
-and nothing is loaded. Where there is nothing older (the source does not page, or its history
-starts later) the chart goes to its oldest bar and says so.
+"Scroll to bar", scripts run again over the longer history. Where there is nothing older (the source
+does not page, its history starts later, or the chart holds `history::FULL_CANDLES` bars) the chart
+goes to its oldest bar, in the middle of the plot, and says so.
 
 The button is on the workspace's charts only (`ChartCard::offer_go_to`), not on Pine Studio's preview,
 and only where the plot has room for it beside the other controls (`buttons::navigation_group`).

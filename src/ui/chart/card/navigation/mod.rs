@@ -17,8 +17,7 @@ use std::sync::Arc;
 use super::ChartCard;
 use super::scripts::PaneAxis;
 use crate::model::chart::viewport::{
-    BarAxis, BarWidths, ChartViewport, HorizontalViewport, MIN_VISIBLE, PanGesture, PriceRange,
-    VerticalViewport,
+    BarAxis, BarWidths, ChartViewport, HorizontalViewport, PanGesture, PriceRange, VerticalViewport,
 };
 use crate::ui::chart::buttons::NavAction;
 use degenview_market_core::Kline;
@@ -582,7 +581,7 @@ impl ChartCard {
     fn set_zoom(&mut self, wanted: usize, forced: usize, axis: BarAxis) {
         let visible = self.viewport.horizontal.visible;
         let next = if wanted == visible { forced } else { wanted };
-        self.viewport.horizontal.visible =
-            next.clamp(MIN_VISIBLE, HorizontalViewport::max_visible(axis));
+        let floor = self.viewport.horizontal.floor();
+        self.viewport.horizontal.visible = next.clamp(floor, HorizontalViewport::max_visible(axis));
     }
 }

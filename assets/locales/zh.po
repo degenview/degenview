@@ -27656,9 +27656,6 @@ msgstr "范围的开始时间晚于结束时间。"
 msgid "Loading older history…"
 msgstr "正在加载更早的历史数据…"
 
-msgid "That is further back than this chart can hold on this timeframe. Try a longer one."
-msgstr "该时间早于此图表在当前周期下能容纳的范围。请换用更长的周期。"
-
 msgid "Older history could not be loaded. Try again."
 msgstr "无法加载更早的历史数据。请重试。"
 

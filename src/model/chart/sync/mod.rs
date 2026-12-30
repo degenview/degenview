@@ -30,7 +30,7 @@
 //!
 //! Vertical state is not described by a [`HorizontalChange`], so it cannot be carried over.
 
-use crate::model::chart::viewport::{BarAxis, BarWidths, HorizontalViewport};
+use crate::model::chart::viewport::{BarAxis, BarWidths, HorizontalViewport, MIN_VISIBLE};
 use degenview_market_core::market::bucket::{Calendar, Grid};
 use degenview_market_core::market::session::forex;
 use degenview_market_core::{Kline, Timeframe};
@@ -762,6 +762,15 @@ pub fn follow(
 
     let mut wanted_offset = None;
     let mut reached = true;
+    // A leader fitted to a short range is under the zoom floor, so its followers may be too.
+    let tight = change.zoom.is_some_and(|zoom| zoom.to < MIN_VISIBLE);
+    let show = |next: &mut HorizontalViewport, count: usize| {
+        if tight {
+            next.fit(count, bars);
+        } else {
+            next.set_visible(count, bars);
+        }
+    };
     if zooms && settings.horizontal_position {
         // Both linked: the follower shows the leader's time range, counted in this chart's bars.
         let (Some(edge), Some(right), Some(left)) = (edge, right, axis.x_at(change.range.left))
@@ -778,7 +787,7 @@ pub fn follow(
         let span = bars.units_at(edge) - bars.units_at(left);
         if span > 0.0 {
             let wanted = (span.round() as usize).max(1);
-            next.set_visible(wanted, bars);
+            show(&mut next, wanted);
             // A chart with less history cannot show all of it yet; older bars may still load.
             reached = next.visible >= wanted;
             wanted_offset = Some(axis.offset_showing(right));
@@ -787,7 +796,7 @@ pub fn follow(
         // Only zoom linked: the same factor about the follower's own right edge.
         let wanted = (zoom.start_visible as f64 * zoom.factor).round();
         if wanted.is_finite() && wanted >= 1.0 {
-            next.set_visible(wanted as usize, bars);
+            show(&mut next, wanted as usize);
         }
     }
     if moves && wanted_offset.is_none() {

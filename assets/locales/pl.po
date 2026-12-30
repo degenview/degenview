@@ -30467,9 +30467,6 @@ msgstr "Początek zakresu jest późniejszy niż jego koniec."
 msgid "Loading older history…"
 msgstr "Wczytywanie starszej historii…"
 
-msgid "That is further back than this chart can hold on this timeframe. Try a longer one."
-msgstr "To dalej wstecz, niż ten wykres może pomieścić przy tym interwale. Wybierz dłuższy."
-
 msgid "Older history could not be loaded. Try again."
 msgstr "Nie udało się wczytać starszej historii. Spróbuj ponownie."
 

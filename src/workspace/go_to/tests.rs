@@ -59,17 +59,46 @@ fn an_older_date_waits_for_the_history_and_then_moves() {
 }
 
 #[test]
-fn a_date_further_back_than_a_chart_holds_is_refused_and_nothing_is_loaded() {
+fn a_date_further_back_than_a_chart_holds_loads_to_the_limit_and_goes_to_the_oldest() {
     let (mut workspace, chart_id) = rig();
     let ctx = egui::Context::default();
     workspace.open_go_to(chart_id);
-    // Twenty years of hours is more candles than a chart keeps.
+    // Twenty years of hours is more candles than a chart keeps, though a market that listed
+    // later has far fewer: only loading tells.
     workspace.ask_to_go(chart_id, date(START - 20 * 365 * 24 * HOUR));
     workspace.advance_go_to(&ctx);
-    assert!(workspace.go_to.is_open(), "the sheet says why");
-    assert!(workspace.go_to.failed.is_some());
-    assert_eq!(workspace.charts[0].seek, None);
-    assert_eq!(workspace.charts[0].chart.scrolled_back(), 0.0);
+    assert!(workspace.go_to.pending.is_some(), "history is wanted");
+
+    let full = degenview_market_core::market::history::FULL_CANDLES as i64;
+    let older = (1..=full - 500)
+        .rev()
+        .map(|hour| candle(START - hour * HOUR, 1.0));
+    workspace.charts[0].candles.splice(0..0, older);
+    workspace.advance_go_to(&ctx);
+    assert!(!workspace.go_to.is_open());
+    assert!(workspace.charts[0].chart.scrolled_back() > 500.0);
+}
+
+#[test]
+fn another_layout_puts_the_sheet_away() {
+    let (mut workspace, chart_id) = rig();
+    workspace.open_go_to(chart_id);
+    workspace.ask_to_go(chart_id, date(START - 100 * HOUR));
+    workspace.forget_replaced_charts();
+    assert!(!workspace.go_to.is_open());
+    assert!(workspace.go_to.pending.is_none());
+}
+
+#[test]
+fn a_change_between_daily_and_intraday_readies_the_sheet_again() {
+    let (mut workspace, chart_id) = rig();
+    workspace.shared_timeframe = Timeframe::DAY_1;
+    workspace.open_go_to(chart_id);
+    assert!(workspace.go_to.sheet.is_daily());
+    workspace.shared_timeframe = Timeframe::HOUR_1;
+    let mut screen = crate::ui::render_tests::Screen::new(egui::vec2(520.0, 760.0));
+    screen.run(Vec::new(), |ui| workspace.show_go_to(ui.ctx()));
+    assert!(!workspace.go_to.sheet.is_daily());
 }
 
 #[test]

@@ -1812,6 +1812,7 @@ mod tests {
                 .restore_viewport(crate::model::chart::viewport::SavedViewport {
                     right_offset: 12.0,
                     price_range: None,
+                    margin_folded: false,
                 });
         }
         let before = workspace.persisted().charts;

@@ -27823,9 +27823,6 @@ msgstr "範圍的開始時間晚於結束時間。"
 msgid "Loading older history…"
 msgstr "正在載入更早的歷史資料…"
 
-msgid "That is further back than this chart can hold on this timeframe. Try a longer one."
-msgstr "該時間早於此圖表在目前週期下能容納的範圍。請改用較長的週期。"
-
 msgid "Older history could not be loaded. Try again."
 msgstr "無法載入更早的歷史資料。請再試一次。"
 

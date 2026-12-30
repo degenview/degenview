@@ -88,8 +88,6 @@ pub(super) enum Reach {
     Ready,
     /// Older candles are on their way.
     Waiting,
-    /// More bars lie between than a chart holds.
-    TooFar,
     /// The provider did not answer.
     Failed,
 }
@@ -841,13 +839,10 @@ impl Chart {
             || !self.pm_series.is_empty()
             || !service::pages_back(self.source, timeframe)
             || self.older.is_exhausted()
+            || self.candles.len() >= market::history::FULL_CANDLES
         {
             // As far back as there is to go.
             Reach::Ready
-        } else if self.candles.len() >= market::history::FULL_CANDLES
-            || !self.reaches_back_to(timeframe, moment.epoch_ms())
-        {
-            Reach::TooFar
         } else if self.older.has_failed() {
             Reach::Failed
         } else {

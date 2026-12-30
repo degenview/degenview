@@ -425,6 +425,9 @@ pub struct ChartCard {
     offers_go_to: bool,
     /// The "Go to" button was clicked, until the workspace reads it.
     go_to_requested: bool,
+    /// A jump refitted a price scale the user had placed: the next frame places it again, on
+    /// what it then draws.
+    pin_prices: bool,
     /// The day a marker's popover asked to see the calendar at, until the workspace reads it.
     calendar_requested: Option<i64>,
     /// The event marker a click pinned open. View state, not saved.
@@ -657,6 +660,7 @@ impl Default for ChartCard {
             events_settings_requested: false,
             offers_go_to: false,
             go_to_requested: false,
+            pin_prices: false,
             calendar_requested: None,
             event_hits: Vec::new(),
             marker_press: PressClaim::default(),
@@ -961,7 +965,33 @@ impl ChartCard {
 
     /// [`Self::reserved_slots`] for scripts that reach as far as `extent`.
     fn reserved_slots_with(&self, extent: &OverlayExtent) -> usize {
+        if self.viewport.margin_folded {
+            return 0;
+        }
+        self.margin_slots(extent)
+    }
+
+    /// The free slots of an unfolded view.
+    fn margin_slots(&self, extent: &OverlayExtent) -> usize {
         usize::from(self.appearance.canvas.margins.sanitized().right).max(extent.future_bars)
+    }
+
+    /// Puts a folded right margin back once the view is wide enough to hold it. A view on the
+    /// newest bar stays on it, with the margin beyond; any other keeps the bars it shows. Not in
+    /// the middle of a drag or an eased zoom, which count in the slots they started with.
+    fn unfold_margin(&mut self) {
+        if !self.viewport.margin_folded || self.gesture.is_some() || self.wheel_zoom.is_some() {
+            return;
+        }
+        let margin = self.margin_slots(&self.script_extent);
+        let view = &mut self.viewport.horizontal;
+        if view.visible >= crate::model::chart::viewport::MIN_ZOOM + margin {
+            self.viewport.margin_folded = false;
+            view.visible -= margin;
+            if !view.follows_latest() {
+                view.right_offset += margin as f64;
+            }
+        }
     }
 
     pub fn chart_style_mut(&mut self) -> &mut ChartStyle {
@@ -976,6 +1006,7 @@ impl ChartCard {
         // means nothing on it.
         if before != chart_type && (before.is_synthetic() || chart_type.is_synthetic()) {
             self.viewport.horizontal.right_offset = 0.0;
+            self.viewport.margin_folded = false;
             self.gesture = None;
             self.new_series();
         }
@@ -1173,8 +1204,10 @@ impl ChartCard {
     /// Restores the scroll-zoom candle count. `0` means "keep the default".
     pub fn set_visible_candles(&mut self, count: usize) {
         if count > 0 {
-            self.viewport.horizontal.visible =
-                count.clamp(5, crate::model::chart::viewport::MAX_RESTORED_VISIBLE);
+            self.viewport.horizontal.visible = count.clamp(
+                crate::model::chart::viewport::MIN_ZOOM,
+                crate::model::chart::viewport::MAX_RESTORED_VISIBLE,
+            );
         }
     }
 

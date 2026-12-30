@@ -27987,9 +27987,6 @@ msgstr "रेंज की शुरुआत उसके अंत के ब
 msgid "Loading older history…"
 msgstr "पुराना इतिहास लोड हो रहा है…"
 
-msgid "That is further back than this chart can hold on this timeframe. Try a longer one."
-msgstr "इस टाइमफ़्रेम पर यह चार्ट इतना पुराना डेटा नहीं रख सकता। कोई बड़ा टाइमफ़्रेम आज़माएँ।"
-
 msgid "Older history could not be loaded. Try again."
 msgstr "पुराना इतिहास लोड नहीं हो सका। फिर कोशिश करें।"
 

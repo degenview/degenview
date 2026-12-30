@@ -7,7 +7,7 @@ use crate::i18n::tr;
 use crate::model::chart::go_to::GoTo;
 use crate::model::timezone::bar_local_ms;
 use crate::ui::Scrolled;
-use crate::ui::chart::go_to_sheet::{self, Answer, GoToSheet, Progress};
+use crate::ui::chart::go_to_sheet::{self, Answer, BarTime, GoToSheet, Progress};
 use degenview_market_core::{DataSource, Timeframe};
 use eframe::egui;
 
@@ -39,27 +39,39 @@ impl GoToState {
 impl ChartWorkspace {
     /// Puts the sheet up for `chart_id`.
     pub(super) fn open_go_to(&mut self, chart_id: u64) {
-        let shared = self.shared_timeframe;
         // A portfolio card has no bars to go through.
-        let Some(chart) = self
+        if !self
             .charts
             .iter()
-            .find(|chart| chart.id == chart_id && chart.card.is_none())
-        else {
+            .any(|chart| chart.id == chart_id && chart.card.is_none())
+        {
+            return;
+        }
+        self.focus_chart(chart_id);
+        self.close_go_to();
+        self.ready_go_to(chart_id);
+        self.go_to.open = Some(chart_id);
+    }
+
+    /// Hands the sheet what it asks by on `chart_id` as that chart now is.
+    fn ready_go_to(&mut self, chart_id: u64) {
+        let shared = self.shared_timeframe;
+        let Some(chart) = self.charts.iter().find(|chart| chart.id == chart_id) else {
             return;
         };
         let daily = !chart.timeframe_in(shared).is_intraday();
         let grid = chart.grid();
         let candles = displayed_candles(&chart.candles, self.replay.cut_for(chart, shared));
-        let local = |time| bar_local_ms(time, daily.then_some(grid));
+        let bar = |epoch_ms| BarTime {
+            local_ms: bar_local_ms(epoch_ms, daily.then_some(grid)),
+            epoch_ms,
+        };
         let shown = chart
             .chart
             .shown_span(candles)
-            .map(|(first, last)| (local(first), local(last)));
-        self.focus_chart(chart_id);
-        self.close_go_to();
+            .map(|(first, last)| (bar(first), bar(last)));
+        self.go_to.sheet.latest_ms = candles.last().map(|last| bar(last.open_time).local_ms);
         self.go_to.sheet.open(daily, shown);
-        self.go_to.open = Some(chart_id);
     }
 
     /// The charts whose "Go to" button was clicked.
@@ -74,7 +86,7 @@ impl ChartWorkspace {
         }
     }
 
-    fn close_go_to(&mut self) {
+    pub(super) fn close_go_to(&mut self) {
         self.stop_going();
         self.go_to.open = None;
     }
@@ -94,13 +106,21 @@ impl ChartWorkspace {
         let Some(chart_id) = self.go_to.open else {
             return;
         };
-        if self.chart_index(chart_id).is_none() {
+        let Some(index) = self.chart_index(chart_id) else {
             self.close_go_to();
             return;
-        }
+        };
         self.advance_go_to(ctx);
         if self.go_to.open.is_none() {
             return;
+        }
+        // The interval can change under the sheet: a linked tab, or an MCP client.
+        let daily = !self.charts[index]
+            .timeframe_in(self.shared_timeframe)
+            .is_intraday();
+        if daily != self.go_to.sheet.is_daily() {
+            self.stop_going();
+            self.ready_go_to(chart_id);
         }
         let progress = match (&self.go_to.pending, self.go_to.failed) {
             (Some(_), _) => Progress::Loading,
@@ -155,9 +175,6 @@ impl ChartWorkspace {
         let target = pending.target;
         let failed = match chart.reach(timeframe, target.earliest()) {
             Reach::Waiting => return,
-            Reach::TooFar => tr!(
-                "That is further back than this chart can hold on this timeframe. Try a longer one."
-            ),
             Reach::Failed => tr!("Older history could not be loaded. Try again."),
             Reach::Ready => {
                 let replay_ms = self.replay.cut_for(chart, shared);

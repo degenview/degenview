@@ -27889,9 +27889,6 @@ msgstr "El inicio del intervalo es posterior a su final."
 msgid "Loading older history…"
 msgstr "Cargando historial anterior…"
 
-msgid "That is further back than this chart can hold on this timeframe. Try a longer one."
-msgstr "Eso queda más atrás de lo que este gráfico puede contener en esta temporalidad. Prueba una mayor."
-
 msgid "Older history could not be loaded. Try again."
 msgstr "No se pudo cargar el historial anterior. Inténtalo de nuevo."
 
