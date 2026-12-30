@@ -28036,55 +28036,55 @@ msgstr "顯示新聞"
 msgid "{time} · {publisher}"
 msgstr "{time} · {publisher}"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "No news for the markets of this watchlist."
 msgstr "此自選清單中的市場沒有新聞。"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "No news for this market."
 msgstr "此市場沒有新聞。"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "{symbol} • News"
 msgstr "{symbol} • 新聞"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "News"
 msgstr "新聞"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "Close news"
 msgstr "關閉新聞"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "Providers"
 msgstr "供應商"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "All providers"
 msgstr "所有供應商"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "Loading older stories…"
 msgstr "正在載入較早的新聞…"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "Loading news…"
 msgstr "正在載入新聞…"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "News could not be loaded."
 msgstr "無法載入新聞。"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "No stories yet."
 msgstr "尚無新聞。"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "No stories from the chosen providers."
 msgstr "所選供應商沒有新聞。"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgctxt "news scope"
 msgid "All"
 msgstr "全部"

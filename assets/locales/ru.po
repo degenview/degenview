@@ -29784,55 +29784,55 @@ msgstr "Показать новости"
 msgid "{time} · {publisher}"
 msgstr "{time} · {publisher}"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "No news for the markets of this watchlist."
 msgstr "Нет новостей по рынкам этого списка наблюдения."
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "No news for this market."
 msgstr "Нет новостей по этому рынку."
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "{symbol} • News"
 msgstr "{symbol} • Новости"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "News"
 msgstr "Новости"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "Close news"
 msgstr "Закрыть новости"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "Providers"
 msgstr "Источники"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "All providers"
 msgstr "Все источники"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "Loading older stories…"
 msgstr "Загрузка более ранних новостей…"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "Loading news…"
 msgstr "Загрузка новостей…"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "News could not be loaded."
 msgstr "Не удалось загрузить новости."
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "No stories yet."
 msgstr "Новостей пока нет."
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "No stories from the chosen providers."
 msgstr "Нет новостей от выбранных источников."
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgctxt "news scope"
 msgid "All"
 msgstr "Все"

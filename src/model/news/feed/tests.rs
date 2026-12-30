@@ -27,10 +27,17 @@ fn stories_are_listed_once_newest_first() {
         fuller,
         story("c", NewsFeed::Yahoo, "Older", 500, ""),
     ]);
-    // The fuller copy of one story, listed where it was first seen.
+    // The fuller copy of one story, listed at its first publication.
     assert_eq!(ids(&merged), ["b", "c"]);
-    assert_eq!(merged[0].published_ms, 2_000);
+    assert_eq!(merged[0].published_ms, 1_000);
     assert_eq!(merged[0].tickers, ["AAPL"]);
+    // The same when the fuller copy is the later one.
+    let merged = merge([
+        story("late", NewsFeed::Alpaca, "Apple rises", 2_000, "The story."),
+        story("early", NewsFeed::Yahoo, "Apple rises", 1_000, ""),
+    ]);
+    assert_eq!(ids(&merged), ["late"]);
+    assert_eq!(merged[0].published_ms, 1_000);
 }
 
 #[test]

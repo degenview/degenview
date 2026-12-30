@@ -68,7 +68,8 @@ pub fn mentions(headline: &str, ticker: &str, name: Option<&String>) -> bool {
         })
 }
 
-/// `articles` newest first, each once. A story two feeds carry is kept as the one with more of it.
+/// `articles` newest first, each once. A story two feeds carry is kept as the one with more of it,
+/// listed at the first of their publications.
 pub fn merge(articles: impl IntoIterator<Item = Article>) -> Vec<Article> {
     let mut all: Vec<Article> = articles.into_iter().collect();
     // Fullest first among those of one moment, so the kept copy is the one worth opening.
@@ -96,15 +97,13 @@ pub fn merge(articles: impl IntoIterator<Item = Article>) -> Vec<Article> {
                 if !key.is_empty()
                     && kept[at].published_ms - article.published_ms <= SAME_STORY_MS =>
             {
-                if article.body.len() > kept[at].body.len() {
-                    // Where it was listed stays: the first publication.
-                    let published_ms = article.published_ms;
-                    let tickers = std::mem::take(&mut kept[at].tickers);
-                    kept[at] = article;
-                    kept[at].published_ms = published_ms;
-                    if kept[at].tickers.is_empty() {
-                        kept[at].tickers = tickers;
-                    }
+                let mut other = article;
+                if other.body.len() > kept[at].body.len() {
+                    std::mem::swap(&mut kept[at], &mut other);
+                }
+                kept[at].published_ms = kept[at].published_ms.min(other.published_ms);
+                if kept[at].tickers.is_empty() {
+                    kept[at].tickers = other.tickers;
                 }
             }
             _ => {

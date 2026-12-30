@@ -28162,55 +28162,55 @@ msgstr "Nachrichten einblenden"
 msgid "{time} · {publisher}"
 msgstr "{time} · {publisher}"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "No news for the markets of this watchlist."
 msgstr "Keine Nachrichten zu den Märkten dieser Watchlist."
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "No news for this market."
 msgstr "Keine Nachrichten zu diesem Markt."
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "{symbol} • News"
 msgstr "{symbol} • Nachrichten"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "News"
 msgstr "Nachrichten"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "Close news"
 msgstr "Nachrichten schließen"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "Providers"
 msgstr "Anbieter"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "All providers"
 msgstr "Alle Anbieter"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "Loading older stories…"
 msgstr "Ältere Meldungen werden geladen…"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "Loading news…"
 msgstr "Nachrichten werden geladen…"
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "News could not be loaded."
 msgstr "Nachrichten konnten nicht geladen werden."
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "No stories yet."
 msgstr "Noch keine Meldungen."
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "No stories from the chosen providers."
 msgstr "Keine Meldungen der ausgewählten Anbieter."
 
-#: src/ui/news/panel.rs
+#: src/ui/news/panel/mod.rs
 msgctxt "news scope"
 msgid "All"
 msgstr "Alle"

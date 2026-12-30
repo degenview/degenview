@@ -5,7 +5,7 @@ about its market is new. It follows TradingView's news, measured on its site on 
 
 ## Where it shows
 
-- **Panel** (`workspace/news.rs`, `ui/news/`): the toolbar's News button, docked like the economic
+- **Panel** (`workspace/news/`, `ui/news/`): the toolbar's News button, docked like the economic
   calendar. Whether it is open is saved with the tab and its layouts.
   - Scope: **Symbol** (the focused chart), **Watchlist** (the list the sidebar shows, at most
     `Query::MARKETS` markets) or **All**.
