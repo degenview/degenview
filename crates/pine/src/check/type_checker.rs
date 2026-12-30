@@ -85,7 +85,7 @@ pub struct Checked {
     pub constant_fills: HashSet<usize>,
     /// The form of each `fill()` call site, which says what its positional arguments are.
     pub fill_forms: HashMap<usize, FillForm>,
-    /// The `nz(x)` call sites whose `x` is an int: what they give for `na` is one too.
+    /// The `nz()` call sites that give an int, also where there is nothing to give it from.
     pub int_nz: HashSet<usize>,
     /// The structures and functions that give something other than `na` where their last line
     /// gives nothing, by the source offset they start at (see [`Blank`]).
@@ -1235,7 +1235,7 @@ impl TypeChecker {
             _ => {}
         }
         let result = builtin_types::call(name, arguments, &values, qualifier);
-        if name == "nz" && arguments.len() == 1 && result.kind() == Some(ValueType::Int) {
+        if name == "nz" && result.kind() == Some(ValueType::Int) {
             self.int_nz.insert(site);
         }
         if let Some(member) = name.strip_prefix("map.")
@@ -1510,21 +1510,12 @@ impl TypeChecker {
             ("matrix", Ty::Matrix(_), member) if member.starts_with("is_") => {
                 Ty::Scalar(ValueType::Bool)
             }
-            // A bool matrix gives bools back, singly or as arrays and matrices of them.
-            ("matrix", Ty::Matrix(element), "get") if **element == Ty::Scalar(ValueType::Bool) => {
-                (**element).clone()
-            }
-            ("matrix", Ty::Matrix(element), "row" | "col" | "remove_row" | "remove_col")
-                if **element == Ty::Scalar(ValueType::Bool) =>
-            {
+            // A matrix or map gives what it holds, singly or as arrays and matrices of it.
+            ("matrix", Ty::Matrix(element), "get")
+            | ("map", Ty::Map(_, element), "get" | "put" | "remove") => (**element).clone(),
+            ("matrix", Ty::Matrix(element), "row" | "col" | "remove_row" | "remove_col") => {
                 Ty::Array(element.clone())
             }
-            ("matrix", Ty::Matrix(element), "submatrix" | "transpose")
-                if **element == Ty::Scalar(ValueType::Bool) =>
-            {
-                receiver.clone()
-            }
-            ("map", Ty::Map(_, element), "get" | "put" | "remove") => (**element).clone(),
             (
                 "array",
                 Ty::Array(element),
@@ -1532,7 +1523,7 @@ impl TypeChecker {
             ) => (**element).clone(),
             ("array", Ty::Array(_), "copy" | "slice")
             | ("map", Ty::Map(..), "copy")
-            | ("matrix", Ty::Matrix(_), "copy") => receiver.clone(),
+            | ("matrix", Ty::Matrix(_), "copy" | "submatrix" | "transpose") => receiver.clone(),
             _ => return None,
         };
         Some(self.inferred_of(&ty, Some(Qualifier::Series)))

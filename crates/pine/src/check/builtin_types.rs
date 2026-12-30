@@ -370,6 +370,10 @@ pub fn call(
             }
             Inferred::Unknown
         }
+        // Also an int where the source is one, so that `nz()` of it is.
+        "fixnan" if values.first().and_then(|value| value.kind()) == Some(ValueType::Int) => {
+            Inferred::Known(ValueType::Int, Some(Qualifier::Series))
+        }
         "math.round" => {
             let kind = if arguments.len() > 1 {
                 ValueType::Float

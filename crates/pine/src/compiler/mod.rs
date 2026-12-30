@@ -184,8 +184,9 @@ fn compile_internal(
             *blank = *known;
         }
     });
-    // An `na` has no type at run time, so what the checker knows of it is written out:
-    // `nz(count)` of an int gives the int 0, as `nz(count, 0)` does, not the float.
+    // An `na` has no type at run time, so what the checker knows of it is written out: an int
+    // zero after the arguments of each `nz()` that gives an int. For `nz(count)` that is its
+    // replacement; `nz(count, other)` takes it where `other` is `na` too.
     if !int_nz.is_empty() {
         super::syntax::traversal::for_each_expression_mut(&mut statements, &mut |expression| {
             if let Expression::Call {
@@ -197,7 +198,7 @@ fn compile_internal(
                 && int_nz.contains(site)
             {
                 arguments.push(Argument {
-                    name: Some("replacement".to_owned()),
+                    name: None,
                     value: Expression::Literal(Literal::Int(0), *range),
                     name_range: None,
                 });

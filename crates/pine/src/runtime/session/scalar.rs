@@ -114,10 +114,15 @@ impl Session {
                     return Ok(Some(v));
                 }
                 let replacement = self.arg_value(arguments, 1, Some("replacement"), context)?;
-                Ok(Some(if replacement.is_na() {
+                if !replacement.is_na() {
+                    return Ok(Some(replacement));
+                }
+                // The int zero the compiler wrote after the arguments, where the call gives an int.
+                let zero = self.arg_value(arguments, 2, None, context)?;
+                Ok(Some(if zero.is_na() {
                     RuntimeValue::Float(0.0)
                 } else {
-                    replacement
+                    zero
                 }))
             }
             // `int(x)` truncates toward zero; only `na` and non-finite values have no integer.

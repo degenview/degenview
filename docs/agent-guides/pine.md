@@ -994,6 +994,13 @@ workers that fetch candles.
   `and`, `or` and `not` are bools whatever their operands are, known or not. Known gaps, left at
   `na`: a bool handed through a call chain (`g(f(true))` where `f` returns its parameter), through
   a tuple, by name (`h(x = true)`), or as a default value of the parameter.
+- An `na` has no type at run time either, so `nz()` of a missing int needs the checker too: where
+  it types the call as int (`Checked::int_nz`) the compiler writes an int zero after the arguments,
+  which is the replacement of `nz(x)` and what `nz(x, y)` falls back to when `y` is `na` as well. A
+  float gives the float 0, as does a source the checker cannot type: an untyped parameter, or a
+  builtin it has no type for (`ta.barssince`, `ta.valuewhen`, `ta.change`, the array statistics).
+  TradingView types those as int (`translate_light`, 2026-12-30). `ta.change` must not simply be
+  typed int: `if ta.change(time("D"))` is v5 code, and an int condition is refused here.
 - `var x = for …` (also `while`, `for … in`, `varip`) stops at the first pass that reaches the end of
   its body, which fills the variable for good; until one does, the loop runs again on the next bar
   (`Session::run_loop_initializer`). Any reassignment before that fills it too, `x := na` included. A loop deeper in the initializer (`var x = if …` holding it)

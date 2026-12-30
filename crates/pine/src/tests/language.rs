@@ -4078,7 +4078,17 @@ fn nz_of_an_int_that_is_na_is_an_int() {
          given = nz(none, 7)\n\
          held = nz(bar_index)\n\
          float gap = na\n\
-         real = nz(gap)",
+         real = nz(gap)\n\
+         neither = nz(none, none)\n\
+         nothing = nz(replacement = na, source = none)\n\
+         carried = nz(fixnan(none))\n\
+         whole = nz(gap, na)\n\
+         part = nz(none, 1.5)\n\
+         grid = matrix.new<int>(1, 1)\n\
+         m.put(\"g\", nz(grid.get(0, 0)) + 1)\n\
+         cell = m.get(\"g\")\n\
+         m.put(\"r\", nz(grid.row(0).get(0)) + nz(grid.transpose().get(0, 0)) + 1)\n\
+         row = m.get(\"r\")",
         3,
     );
     for (name, expected) in [
@@ -4088,6 +4098,13 @@ fn nz_of_an_int_that_is_na_is_an_int() {
         ("given", RuntimeValue::Int(7)),
         ("held", RuntimeValue::Int(2)),
         ("real", RuntimeValue::Float(0.0)),
+        ("neither", RuntimeValue::Int(0)),
+        ("nothing", RuntimeValue::Int(0)),
+        ("carried", RuntimeValue::Int(0)),
+        ("whole", RuntimeValue::Float(0.0)),
+        ("part", RuntimeValue::Float(1.5)),
+        ("cell", RuntimeValue::Int(1)),
+        ("row", RuntimeValue::Int(1)),
     ] {
         assert_eq!(value(&session, name), expected, "{name}");
     }
