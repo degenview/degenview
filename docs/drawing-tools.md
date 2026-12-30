@@ -362,7 +362,8 @@ A selected drawing names its points on both axes, as TradingView's does (measure
 chart, 2026-12-28: rectangle, price range, date range and trend line, only while selected):
 
 - A tag for each price and each time, in the line's colour, and a tint over the stretch between
-  the lowest and highest on each axis (`Drawing::axis_values`, `DrawingLayer::mark_axes`).
+  the lowest and highest on each axis (`Drawing::axis_values`, `DrawingLayer::mark_axes`). A time
+  tag names the bar the point is drawn on, so two points on one bar share a tag.
 - Every drawing with placed points, in the plot and on a script pane. Freehand strokes have none.
   A coordinate the shape does not use is left out: a horizontal line has no time, a vertical line
   no price, a rotated rectangle's width point neither.

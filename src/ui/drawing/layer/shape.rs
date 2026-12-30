@@ -689,13 +689,7 @@ fn freehand(
     // The samples of an older stroke stand between bars too.
     let raw: Vec<Pos2> = points
         .iter()
-        .map(|point| {
-            if smooth {
-                proj.point(*point)
-            } else {
-                proj.exact_point(*point)
-            }
-        })
+        .map(|point| proj.place(*point, smooth))
         .collect();
     if !geo::all_finite(&raw) {
         return None;
@@ -744,13 +738,7 @@ fn shape(
     let anchors: Vec<Pos2> = geometry
         .anchors()
         .iter()
-        .map(|anchor| {
-            if on_bars {
-                proj.point(*anchor)
-            } else {
-                proj.exact_point(*anchor)
-            }
-        })
+        .map(|anchor| proj.place(*anchor, on_bars))
         .collect();
     if !geo::all_finite(&anchors) {
         return None;

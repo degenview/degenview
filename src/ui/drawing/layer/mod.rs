@@ -550,6 +550,16 @@ impl Projection<'_> {
         Pos2::new(self.x(anchor.time_ms), self.scale.y(anchor.price))
     }
 
+    /// Where an anchor of a drawing is: on its bar where `on_bars`
+    /// ([`Drawing::stands_on_bars`]), else where it was put.
+    pub(in crate::ui) fn place(&self, anchor: Anchor, on_bars: bool) -> Pos2 {
+        if on_bars {
+            self.point(anchor)
+        } else {
+            self.exact_point(anchor)
+        }
+    }
+
     /// The inverse of [`Self::anchor`]: where an anchor that belongs to no bar is
     /// (`Geometry::stands_on_bars`), between two bars too.
     pub(in crate::ui) fn exact_point(&self, anchor: Anchor) -> Pos2 {
@@ -2210,9 +2220,24 @@ impl DrawingLayer {
             let high = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
             (high > low).then_some((low, high))
         };
+        let on_bars = drawing.stands_on_bars();
         let mut xs = Vec::with_capacity(times.len());
         for time_ms in times {
-            let x = proj.x(time_ms);
+            let x = proj
+                .place(
+                    Anchor {
+                        time_ms,
+                        price: 0.0,
+                    },
+                    on_bars,
+                )
+                .x;
+            // A point on a bar is named after that bar, as a line's own tag is.
+            let time_ms = if on_bars {
+                proj.times.open_of(time_ms)
+            } else {
+                time_ms
+            };
             xs.push(x);
             if x >= proj.plot.left() && x <= proj.plot.right() {
                 self.add_tag(proj.pane, shape::Tag::Time { x, time_ms, color });

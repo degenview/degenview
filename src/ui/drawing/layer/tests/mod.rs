@@ -167,6 +167,43 @@ fn a_point_set_on_a_daily_bar_is_on_the_weekly_bar_that_holds_it() {
 /// Measured on TradingView (27 December 2026): on a weekly chart a point whose bar changes takes
 /// the open of its new bar, and one whose bar stays keeps the day it was set on.
 #[test]
+fn a_selected_drawing_names_its_points_after_the_bars_they_are_drawn_on() {
+    let (data, scale) = (candles(), scale(false));
+    let proj = projection(&data, &scale);
+    let time_tags = |drawing: &Drawing| {
+        let mut layer = DrawingLayer::default();
+        layer.mark_axes(&proj, drawing);
+        layer
+            .tags
+            .iter()
+            .filter_map(|(_, tag)| match tag {
+                super::shape::Tag::Time { x, time_ms, .. } => Some((x.round(), *time_ms)),
+                super::shape::Tag::Price { .. } => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    // Both ends set on a shorter timeframe, inside one bar here.
+    let line = Drawing::build(
+        Tool::TrendLine,
+        1,
+        &[anchor(160_000, 100.0), anchor(170_000, 110.0)],
+        DrawingStyle::trend_line(),
+    )
+    .expect("a line");
+    assert_eq!(time_tags(&line), [(250.0, 120_000)]);
+    // A picture's corner stands on no bar.
+    let picture = Drawing::build_with(
+        Tool::Image,
+        2,
+        &[anchor(170_000, 100.0)],
+        DrawingStyle::default(),
+        &sample_picture(),
+    )
+    .expect("a picture");
+    assert_eq!(time_tags(&picture), [(333.0, 170_000)]);
+}
+
+#[test]
 fn a_point_keeps_its_time_until_its_bar_changes() {
     let data = candles();
     let scale = scale(false);
