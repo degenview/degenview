@@ -450,6 +450,15 @@ pub fn call(
         }
         // A date written as text is the one `timestamp()` that stays `const`.
         "timestamp" if arguments.len() == 1 => qualifier,
+        // `math.round`'s precision raises nothing unless it changes bar to bar.
+        "math.round"
+            if arguments.len() > 1
+                && given(arguments, values, "precision", 1)
+                    .and_then(|value| value.qualifier())
+                    .is_some_and(|precision| precision < Qualifier::Series) =>
+        {
+            given(arguments, values, "number", 0).and_then(|value| value.qualifier())
+        }
         // So does the title of a constant enum member; a number, bool or text does not.
         "str.tostring"
             if kind_of("value", 0).is_none() && qualifier == Some(Qualifier::Constant) =>

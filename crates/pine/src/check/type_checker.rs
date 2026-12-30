@@ -1311,16 +1311,17 @@ impl TypeChecker {
             if blank != Blank::Na {
                 self.request_blanks.insert(site, blank);
             }
-            if blank == Blank::False {
-                return Inferred::Known(ValueType::Bool, Some(Qualifier::Series));
-            }
             // It gives what the expression is on the other market: `series`, but for a constant.
+            let across = |qualifier| match qualifier {
+                Qualifier::Constant => qualifier,
+                _ => Qualifier::Series,
+            };
+            if blank == Blank::False {
+                let qualifier = value.qualifier().map_or(Qualifier::Series, across);
+                return Inferred::Known(ValueType::Bool, Some(qualifier));
+            }
             if let Inferred::Known(kind, qualifier) = *value {
-                let qualifier = qualifier.map(|qualifier| match qualifier {
-                    Qualifier::Constant => qualifier,
-                    _ => Qualifier::Series,
-                });
-                return Inferred::Known(kind, qualifier);
+                return Inferred::Known(kind, qualifier.map(across));
             }
         }
         if name == "alert" || name == "alertcondition" {

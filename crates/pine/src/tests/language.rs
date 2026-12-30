@@ -5834,6 +5834,7 @@ fn builtin_values_have_the_qualifier_tradingview_gives_them() {
         linewidth("math.round(math.todegrees(1))"),
         linewidth("year(0)"),
         linewidth("math.round(input(close))"),
+        linewidth("math.round(1.5, bar_index)"),
         linewidth("math.round(ta.obv)"),
         // Never below `simple`.
         linewidth("timeframe.multiplier"),
@@ -5862,6 +5863,10 @@ fn builtin_values_have_the_qualifier_tradingview_gives_them() {
         linewidth("chart.left_visible_bar_time"),
         linewidth("input(2)"),
         linewidth("math.max(1, 2)"),
+        // A precision that is not `series` raises nothing.
+        linewidth("math.floor(math.round(1.5, timeframe.multiplier))"),
+        // A constant stays one on another market, a bool too.
+        "x = request.security(syminfo.tickerid, \"D\", \"a\" != \"D\")\nplot(close, title = x ? \"a\" : \"b\")".to_owned(),
         linewidth("str.length(\"ab\")"),
         title("str.lower(\"A\")"),
         title("str.repeat(\"a\", 2)"),
