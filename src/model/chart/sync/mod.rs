@@ -186,8 +186,9 @@ pub struct TimeAxis<'a> {
     calendar: Option<Calendar>,
     /// The bars' length, where they are candles of one.
     timeframe: Option<Timeframe>,
-    /// The longest a line's point lasts: the spacing it was asked for.
-    step: Option<i64>,
+    /// The timeframe a line's points were asked for: none lasts longer than it, and a lone one
+    /// as long as it asks of points.
+    every: Option<Timeframe>,
     /// Uneven slots (Volume Candles): how many bars a viewport's slot widths hold.
     widths: Option<&'a BarWidths>,
     /// The free slots the chart keeps past the newest bar. Over uneven slots, which bars they
@@ -228,7 +229,7 @@ impl<'a> TimeAxis<'a> {
             bars,
             calendar: None,
             timeframe: None,
-            step: None,
+            every: None,
             widths: None,
             reserved: 0,
         }
@@ -283,10 +284,7 @@ impl<'a> TimeAxis<'a> {
     /// were taken and not on a boundary, and none lasting longer than that, so a gap in the line
     /// is not read as one long point.
     pub fn of_points(self, every: Option<Timeframe>) -> Self {
-        Self {
-            step: every.map(Timeframe::nominal_ms),
-            ..self
-        }
+        Self { every, ..self }
     }
 
     /// The same scale, with the bars to come counted by the series' calendar.
@@ -314,7 +312,7 @@ impl<'a> TimeAxis<'a> {
                 match self.calendar {
                     // A bar that closes as it opens still lasts one bar of its calendar: the
                     // spacing from the bar before may be a whole weekend.
-                    Some(calendar) if line::is_points(self.bars) => {
+                    Some(calendar) if bar.close_time <= bar.open_time => {
                         calendar.after(bar.open_time, 1.0) as f64
                     }
                     _ => bar.open_time as f64 + self.span(last),
@@ -323,13 +321,29 @@ impl<'a> TimeAxis<'a> {
         }
     }
 
+    /// Whether the bars are a line of points, whose closes are no lengths: a line source says so
+    /// ([`Self::of_points`]), and other series show it ([`line::is_points`]).
+    fn is_line(&self) -> bool {
+        self.every.is_some() || line::is_points(self.bars)
+    }
+
+    /// How long a point of a line that has only one lasts: there is no spacing to read, so as far
+    /// apart as its timeframe asks for them.
+    fn lone_point_ms(&self) -> Option<i64> {
+        let every = self.every.filter(|_| self.bars.len() == 1)?;
+        Some(line::window(every).step_ms)
+    }
+
     /// How long a slot past the end at bar `index` (the oldest or the newest) lasts, never less
     /// than a millisecond: that bar's own open-to-close, or for a line of points (and a lone bar
     /// that closes as it opens), the usual spacing of the points at that end.
     fn span(&self, index: usize) -> f64 {
+        if let Some(step) = self.lone_point_ms() {
+            return step as f64;
+        }
         let bar = &self.bars[index];
         let own = bar.close_time - bar.open_time + 1;
-        if own > 1 && !line::is_points(self.bars) {
+        if own > 1 && !self.is_line() {
             return own as f64;
         }
         usual_spacing(self.bars, index > 0)
@@ -473,13 +487,15 @@ impl<'a> TimeAxis<'a> {
         let length = match self.timeframe {
             Some(timeframe) => timeframe.nominal_ms(),
             // A line's points last as long as they say, or to the next one.
-            None => usize::try_from(slot)
-                .ok()
-                .and_then(|i| self.bars.get(i))
-                .map(|bar| bar.close_time - bar.open_time + 1)
-                .filter(|length| *length > 1 && !line::is_points(self.bars))
-                .unwrap_or_else(|| next.saturating_sub(open))
-                .min(self.step.unwrap_or(i64::MAX)),
+            None => self.lone_point_ms().unwrap_or_else(|| {
+                usize::try_from(slot)
+                    .ok()
+                    .and_then(|i| self.bars.get(i))
+                    .map(|bar| bar.close_time - bar.open_time + 1)
+                    .filter(|length| *length > 1 && !self.is_line())
+                    .unwrap_or_else(|| next.saturating_sub(open))
+                    .min(self.every.map_or(i64::MAX, Timeframe::nominal_ms))
+            }),
         };
         let mut until = open.saturating_add(length.max(1));
         // The calendar's own bar ends where its session does, short of its length if need be.
@@ -545,7 +561,7 @@ impl<'a> TimeAxis<'a> {
         let shared = if shared.dated && !self.dated() {
             let length = match self.timeframe {
                 Some(_) => 1,
-                None => self.step.unwrap_or(1),
+                None => self.every.map_or(1, Timeframe::nominal_ms),
             };
             BarPeriod {
                 from: shared.opens,

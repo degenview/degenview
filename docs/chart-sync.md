@@ -119,15 +119,17 @@ A bar's length is `close_time - open_time + 1`. A line of points (Polymarket, Ka
 CoinMarketCap) closes each as it opens, which would make the empty space past either end run at a
 millisecond per slot: a follower whose data ends before the leader's time would jump to its widest
 margin, and with both switches on the span of a zoom would explode. A prediction line's newest
-point is restamped to close when its ask was read, so whether a series is a line is told by its
-oldest point (`market::line::is_points`), never by the newest. Past either end a line runs on at its
+point is restamped to close when its ask was read, so a series is never told to be a line by its
+newest point: a line source says so to linked charts, and other readers go by the oldest point
+(`market::line::is_points`). Past either end a line runs on at its
 usual spacing there instead (`sync::usual_spacing`): the mean
-of the middle half of up to 32 spacings between its points at that end, for a lone point a
-millisecond. One spacing alone does not tell: the newest point is stamped when it was fetched, and
+of the middle half of up to 32 spacings between its points at that end. A market just opened has one
+point and no spacing: it runs on at the step its timeframe asks of points (`market::line::window`).
+One spacing alone does not tell: the newest point is stamped when it was fetched, and
 the oldest may have a gap beside it. Nor does the timeframe, or the median: a line thinned to 500
 points (Polymarket's 720 hourly ones) alternates one and two steps, and CoinMarketCap ignores the
 timeframe. Drawings past a line's ends use the same rule. Provider-shaped bars are covered by
-tests; nothing was checked against a live prediction-market feed.
+tests, and the rule was checked against live Polymarket and Kalshi series (2026-12-30).
 
 | Position | Zoom | A pan | A zoom |
 | --- | --- | --- | --- |
