@@ -480,6 +480,7 @@ impl Chart {
         self.last_data_ms = None;
         self.data_timeframe = None;
         self.partial = false;
+        self.seek = None;
         self.forget_live();
         self.reset_history();
     }
@@ -799,7 +800,20 @@ impl Chart {
     /// asked again at once: someone is waiting.
     pub(super) fn seek_back_to(&mut self, moment: Moment) {
         self.older.retry_now();
+        if self.first_look_failed() {
+            self.error = None;
+        }
         self.seek = Some(moment);
+    }
+
+    /// Whether the history behind a first look was asked for and did not come. A terminal that
+    /// is still downloading it has not failed.
+    fn first_look_failed(&self) -> bool {
+        self.partial
+            && self
+                .error
+                .as_ref()
+                .is_some_and(|error| error.kind != ErrorKind::Downloading)
     }
 
     /// Whether the history held reaches `moment`, or the chart will not get there.
@@ -814,7 +828,13 @@ impl Chart {
         }
         // A first look is on its way to being the whole history.
         if self.partial {
-            return Reach::Waiting;
+            return if !self.first_look_failed() {
+                Reach::Waiting
+            } else if moment.is_held(&self.candles, self.grid()) {
+                Reach::Ready
+            } else {
+                Reach::Failed
+            };
         }
         if moment.is_held(&self.candles, self.grid())
             || !self.is_market()
@@ -840,7 +860,6 @@ impl Chart {
     pub(super) fn reset_history(&mut self) {
         self.older = OlderHistory::default();
         self.older_inbox = None;
-        self.seek = None;
     }
 
     /// Whether paging back could give a replay cut at `cut` its bars before the chart is full.
@@ -1662,6 +1681,36 @@ mod tests {
         chart.receive_older(Timeframe::HOUR_1);
         chart.reset_history();
         assert!(chart.older.should_request(true, true, 2, Instant::now()));
+    }
+
+    #[test]
+    fn a_history_that_restarts_is_still_wanted_back_to_the_date_asked() {
+        let mut chart = chart_awaiting_older(&[10, 11], Ok(Vec::new()));
+        chart.seek_back_to(Moment::At(0));
+        // A newer page that does not join the candles held replaces them.
+        chart.reset_history();
+        assert_eq!(chart.seek, Some(Moment::At(0)));
+        chart.forget_candles();
+        assert_eq!(chart.seek, None, "another market's candles");
+    }
+
+    #[test]
+    fn a_first_look_whose_history_failed_is_not_waited_for() {
+        let mut chart = chart_awaiting_older(&[10, 11], Ok(Vec::new()));
+        chart.partial = true;
+        let before = Moment::At(0);
+        let reach = |chart: &Chart| chart.reach(Timeframe::HOUR_1, before);
+        assert!(matches!(reach(&chart), Reach::Waiting));
+        chart.error = Some(ProviderError::new(
+            DataSource::MetaTrader,
+            ErrorKind::Downloading,
+        ));
+        assert!(matches!(reach(&chart), Reach::Waiting), "still coming");
+        chart.error = Some(ProviderError::interrupted(DataSource::MetaTrader));
+        assert!(matches!(reach(&chart), Reach::Failed));
+        // Asking again asks the provider again.
+        chart.seek_back_to(before);
+        assert!(matches!(reach(&chart), Reach::Waiting));
     }
 
     #[test]

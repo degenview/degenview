@@ -188,8 +188,31 @@ fn the_range_starts_as_what_the_chart_shows() {
     let day = |text: &str| parse_date_text(text, 0).expect("a date");
     state.open(
         false,
-        Some((day("2024-02-01 09:30"), day("2024-03-05 16:00"))),
+        Some((day("2024-02-01 09:30"), day("2024-03-05 16:00:45"))),
     );
     assert_eq!(state.from, fields("2024-02-01", "09:30"));
-    assert_eq!(state.to, fields("2024-03-05", "16:00"));
+    // A bar of a few seconds is asked for by the second it opened.
+    assert_eq!(state.to, fields("2024-03-05", "16:00:45"));
+}
+
+#[test]
+fn return_goes_without_a_field_being_picked() {
+    let _default = RestoreDefaultTheme;
+    let mut screen = Screen::new(vec2(520.0, 760.0));
+    let mut state = sheet(Tab::Date, false);
+    let target = state.target().expect("today");
+    let enter = egui::Event::Key {
+        key: egui::Key::Enter,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let mut answers = Vec::new();
+    for events in [vec![], vec![], vec![enter]] {
+        screen.run(events, |ui| {
+            answers.extend(show(ui.ctx(), &mut state, Progress::Idle));
+        });
+    }
+    assert_eq!(answers, vec![Answer::Go(target)]);
 }

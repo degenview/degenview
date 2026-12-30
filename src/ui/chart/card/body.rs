@@ -710,8 +710,10 @@ impl ChartCard {
         canvas::paint_background(&painter, rect, style.fill);
 
         if self.paint_placeholder(ui, &response, &painter, args, &mut pointer) {
-            // Nothing is plotted, so no level is left for a click or a key to act at.
+            // Nothing is plotted, so no level is left for a click or a key to act at, and no
+            // bar built from candles that are gone.
             self.plus = None;
+            self.constructed = None;
             return pointer;
         }
 

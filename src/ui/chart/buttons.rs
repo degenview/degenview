@@ -192,9 +192,30 @@ impl PaneState {
 
 /// The least plot that has room for the navigation group: its pill and its inset above and
 /// below, which a script pane's foot has.
-pub fn navigation_fits(plot: Rect, go_to: bool) -> bool {
-    plot.width() >= group_width(NavAction::group(go_to).len()) + 2.0 * INSET
+pub fn navigation_fits(plot: Rect) -> bool {
+    group_fits(plot, NavAction::group(false))
         && plot.height() >= BUTTON + 2.0 * PADDING + 2.0 * INSET
+}
+
+fn group_fits(plot: Rect, group: &[NavAction]) -> bool {
+    plot.width() >= group_width(group.len()) + 2.0 * INSET
+}
+
+/// Whether the scroll-to-latest button has room beside `group`.
+fn latest_fits_beside(plot: Rect, group: &[NavAction]) -> bool {
+    plot.width() >= group_width(group.len()) + LATEST + 3.0 * INSET
+}
+
+/// The buttons of the group on `plot`. "Go to" joins them, where the chart has `go_to`, only on
+/// a plot with room for it that costs no other control its place; the shortcut and the menus
+/// open the dialog on any.
+pub fn navigation_group(plot: Rect, go_to: bool) -> &'static [NavAction] {
+    let plain = NavAction::group(false);
+    let with = NavAction::group(true);
+    let room = go_to
+        && group_fits(plot, with)
+        && (latest_fits_beside(plot, with) || !latest_fits_beside(plot, plain));
+    if room { with } else { plain }
 }
 
 fn group_width(count: usize) -> f32 {
@@ -205,7 +226,7 @@ fn group_width(count: usize) -> f32 {
 /// has them, or at the nearest clear place along it where something (`taken`: a script table, the
 /// DegenView mark) stands there.
 pub fn navigation_rects(plot: Rect, tables: &[Rect], go_to: bool) -> (Rect, Vec<Rect>) {
-    let count = NavAction::group(go_to).len();
+    let count = navigation_group(plot, go_to).len();
     let size = vec2(group_width(count), BUTTON + 2.0 * PADDING);
     let lane = Rect::from_x_y_ranges(
         plot.left() + INSET..=plot.right() - INSET,
@@ -218,8 +239,7 @@ pub fn navigation_rects(plot: Rect, tables: &[Rect], go_to: bool) -> (Rect, Vec<
 
 /// The least plot that has room for the scroll-to-latest button beside the navigation group.
 pub fn latest_fits(plot: Rect, go_to: bool) -> bool {
-    navigation_fits(plot, go_to)
-        && plot.width() >= group_width(NavAction::group(go_to).len()) + LATEST + 3.0 * INSET
+    navigation_fits(plot) && latest_fits_beside(plot, navigation_group(plot, go_to))
 }
 
 /// The scroll-to-latest button's plate, bottom-right of `plot` in the navigation group's row, or
@@ -384,7 +404,7 @@ pub fn navigation(
     go_to: bool,
     covered: &mut Vec<Rect>,
 ) -> Option<NavAction> {
-    if !navigation_fits(plot, go_to) {
+    if !navigation_fits(plot) {
         return None;
     }
     let (pill, rects) = navigation_rects(plot, tables, go_to);
@@ -398,7 +418,7 @@ pub fn navigation(
     paint_group(ui, pill, opacity);
     covered.push(pill);
     let mut clicked = None;
-    for (&action, rect) in NavAction::group(go_to).iter().zip(rects) {
+    for (&action, rect) in navigation_group(plot, go_to).iter().zip(rects) {
         let response = ui
             .interact(rect, id.with(action), Sense::click())
             .on_hover_cursor(CursorIcon::PointingHand)
@@ -524,19 +544,19 @@ mod tests {
 
     #[test]
     fn navigation_is_left_out_of_a_plot_too_small_for_it() {
-        assert!(navigation_fits(plot(), false));
-        assert!(!navigation_fits(
-            Rect::from_min_size(Pos2::ZERO, vec2(100.0, 320.0)),
-            false
-        ));
-        assert!(!navigation_fits(
-            Rect::from_min_size(Pos2::ZERO, vec2(600.0, 40.0)),
-            false
-        ));
-        assert!(!navigation_fits(
-            Rect::from_min_size(Pos2::ZERO, Vec2::ZERO),
-            false
-        ));
+        assert!(navigation_fits(plot()));
+        assert!(!navigation_fits(Rect::from_min_size(
+            Pos2::ZERO,
+            vec2(100.0, 320.0)
+        )));
+        assert!(!navigation_fits(Rect::from_min_size(
+            Pos2::ZERO,
+            vec2(600.0, 40.0)
+        )));
+        assert!(!navigation_fits(Rect::from_min_size(
+            Pos2::ZERO,
+            Vec2::ZERO
+        )));
     }
 
     /// A pane title `width` wide, where a pane sets it.
@@ -857,7 +877,7 @@ mod tests {
                 320.0,
             ),
         );
-        assert!(navigation_fits(narrow, false) && !latest_fits(narrow, false));
+        assert!(navigation_fits(narrow) && !latest_fits(narrow));
     }
 
     #[test]
@@ -922,5 +942,22 @@ mod tests {
         assert!(tooltip.starts_with("Scroll to the most recent bar"));
         assert!(tooltip.contains(&shortcut::SCROLL_TO_LATEST.label()));
         assert_eq!(NavAction::ZoomIn.tooltip(), NavAction::ZoomIn.label());
+    }
+
+    #[test]
+    fn the_go_to_button_takes_no_other_controls_place() {
+        let mut offered = false;
+        for width in 60..600 {
+            let plot = Rect::from_min_size(pos2(0.0, 0.0), vec2(width as f32, 300.0));
+            assert_eq!(
+                latest_fits(plot, true),
+                latest_fits(plot, false),
+                "{width}: the latest button"
+            );
+            let group = navigation_group(plot, true);
+            assert!(group.starts_with(NavAction::group(false)), "{width}");
+            offered |= group.contains(&NavAction::GoTo);
+        }
+        assert!(offered);
     }
 }

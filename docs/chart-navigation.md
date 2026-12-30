@@ -325,9 +325,9 @@ the first and last bar on screen. TradingView stops zooming out at a few pixels 
 the end of a wide range; this chart has no such limit and shows all of it.
 
 - **Date** puts that bar in the middle at the zoom already set, with the [bar marker](#scrolling-to-a-bar).
-- **Custom range** fits the bars from one moment to the other across the plot (at least 20 bars:
-  a shorter range is centred).
-- Either fits the price range to the bars again (a manual range is dropped). Linked charts follow,
+- **Custom range** fits the bars from one moment to the other across the plot, down to the
+  chart's tightest zoom (20 bars and the right margin): a shorter range is centred.
+- Either puts the price scale back to autoscale (a dragged range or zoom is dropped). Linked charts follow,
   as they do any pan. It is not an undo step.
 
 **Older history** is loaded first (`Chart::seek`, the same pages as [scrolling back](#older-history),
@@ -337,7 +337,8 @@ timeframe (more than `history::FULL_CANDLES` bars back, judged by the market's o
 and nothing is loaded. Where there is nothing older (the source does not page, or its history
 starts later) the chart goes to its oldest bar and says so.
 
-The button is on the workspace's charts only (`ChartCard::offer_go_to`), not on Pine Studio's preview.
+The button is on the workspace's charts only (`ChartCard::offer_go_to`), not on Pine Studio's preview,
+and only where the plot has room for it beside the other controls (`buttons::navigation_group`).
 
 ## Scrolling to a bar
 

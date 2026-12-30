@@ -38,12 +38,13 @@ impl ChartCard {
         let bars = constructed
             .as_ref()
             .map_or(candles, |built| built.klines.as_slice());
-        if bars.is_empty() {
+        // Constructed bars come from candles, so without those there is nothing to go to.
+        if bars.is_empty() || candles.is_empty() {
             return Scrolled::NoBars;
         }
         // The frame that draws next measures the move from here, so linked charts follow it.
         self.scroll_from.get_or_insert(self.viewport.horizontal);
-        self.viewport.vertical.manual = None;
+        self.reset_price_scale();
         self.gesture = None;
         match target {
             GoTo::Date(moment) => {
@@ -157,6 +158,7 @@ mod tests {
         let bars = candles(1_000);
         let mut card = ChartCard::default();
         card.place_prices_for_test(1.0, 2.0);
+        card.viewport.vertical.zoom = 3.0;
         let target = GoTo::Date(Moment::At(500 * HOUR + HOUR / 2));
         assert_eq!(
             card.go_to(target, &bars, Grid::Utc, Timeframe::HOUR_1),
@@ -166,7 +168,7 @@ mod tests {
         // The middle of the bars' slots: the free ones at the right edge are beside them.
         let middle = (left + right - card.reserved_slots() as f64) / 2.0;
         assert!((middle - 500.5).abs() <= 1.0, "{left}..{right}");
-        assert!(card.prices_are_autoscaled());
+        assert!(card.prices_fit_screen());
         assert_eq!(card.bar_marker(), Some(500 * HOUR));
     }
 
@@ -277,5 +279,22 @@ mod tests {
         card.go_to(target, &bars, Grid::Utc, Timeframe::HOUR_1);
         assert_eq!(card.shown_span(&bars), Some((100 * HOUR, 399 * HOUR)));
         assert_eq!(card.shown_span(&[]), None);
+    }
+
+    #[test]
+    fn bars_built_from_candles_that_are_gone_are_not_gone_to() {
+        let mut card = ChartCard::default();
+        card.appearance_mut().style.chart_type = ChartType::Renko;
+        card.constructed_series(
+            &candles(1_000),
+            ChartType::Renko,
+            ("BTCUSDT", DataSource::Binance),
+        );
+        // A replay that starts before this chart's first candle leaves it none.
+        let target = GoTo::Date(Moment::At(500 * HOUR));
+        assert_eq!(
+            card.go_to(target, &[], Grid::Utc, Timeframe::HOUR_1),
+            Scrolled::NoBars
+        );
     }
 }

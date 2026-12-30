@@ -53,9 +53,16 @@ impl Fields {
     fn of(local_ms: i64, time: Option<&str>) -> Self {
         let text = date_text(local_ms, 0);
         let (day, clock) = text.split_once(' ').unwrap_or((&text, "00:00"));
+        // A bar shorter than a minute opens between two of them.
+        let seconds = local_ms.div_euclid(1_000).rem_euclid(60);
+        let clock = if seconds == 0 {
+            clock.to_owned()
+        } else {
+            format!("{clock}:{seconds:02}")
+        };
         Self {
             day: day.to_owned(),
-            time: time.unwrap_or(clock).to_owned(),
+            time: time.map_or(clock, str::to_owned),
         }
     }
 
@@ -323,6 +330,10 @@ fn body(ui: &mut Ui, id: Id, state: &mut GoToSheet) -> bool {
                     .button_double_clicked(egui::PointerButton::Primary)
             });
     }
+    // Return goes with the dates as they are, no field picked first. A focused button keeps the
+    // key for itself.
+    go |= ui.memory(|memory| memory.focused().is_none())
+        && ui.input(|input| input.key_pressed(egui::Key::Enter));
     go
 }
 
