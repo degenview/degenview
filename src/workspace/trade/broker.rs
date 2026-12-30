@@ -274,19 +274,29 @@ impl ChartWorkspace {
     }
 
     /// Draws the ticket, the edit sheet and the cancel question when the panel (which normally does)
-    /// is closed, and passes on what it has to say.
+    /// is closed, and passes on what it has to say. The answer to a cancel comes after its question
+    /// is gone, and maybe after the tab went to another venue.
     pub(in crate::workspace) fn show_broker_dialogs(&mut self, ctx: &egui::Context) {
-        let Some((backend, _)) = self.active_broker() else {
+        // An order may still be on its way when the sheet is closed or shows another market.
+        for (text, error) in self.trade.sheet.take_late_answers(ctx) {
+            self.say_of_order(text, error);
+        }
+        panel::poll_flights(ctx, &mut self.trade.broker_panel);
+        if self.trade.panel_visible {
             return;
-        };
-        if !self.trade.panel_visible && self.trade.broker_panel.has_dialog() {
+        }
+        if self.trade.broker_panel.has_dialog()
+            && let Some((backend, _)) = self.active_broker()
+        {
             panel::dialogs_only(ctx, &mut self.trade.broker_panel, &*backend);
         }
-        // The panel shows its own message; with it closed the tab's notice does.
-        if !self.trade.panel_visible
-            && let Some((text, error)) = self.trade.broker_panel.take_notice()
-        {
-            self.say(text, error);
+        // The panel shows its own messages; with it closed the tab's notices do.
+        for told in self.trade.broker_panel.take_notices() {
+            if told.is_interim {
+                self.say(told.text, told.error);
+            } else {
+                self.say_of_order(told.text, told.error);
+            }
         }
     }
 }

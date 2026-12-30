@@ -33,6 +33,9 @@ pub enum HistoryChoice {
 }
 
 pub trait BrokerCommands: EditVenue {
+    /// What the broker is called.
+    fn broker_name(&self) -> String;
+
     /// Looks an unconfirmed order up at the broker (`id` is its row's id), for the account on
     /// screen: a record of another account is not this one's to look up. It is placed if the broker
     /// never saw it.

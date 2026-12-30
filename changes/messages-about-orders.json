@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 5,
+    "text": {
+      "en": "Messages about live orders no longer hide one another, and why an order was refused is shown even if you have already switched to another chart or closed the order sheet.",
+      "de": "Meldungen zu Live-Orders verdecken einander nicht mehr, und warum eine Order abgelehnt wurde, erfährst du auch, wenn du schon zu einem anderen Chart gewechselt oder die Ordermaske geschlossen hast.",
+      "es": "Los mensajes sobre órdenes reales ya no se tapan entre sí, y el motivo por el que se rechazó una orden se muestra aunque ya hayas cambiado a otro gráfico o cerrado el panel de órdenes.",
+      "hi": "लाइव ऑर्डर के संदेश अब एक-दूसरे को नहीं छिपाते, और ऑर्डर अस्वीकार होने की वजह तब भी दिखती है जब आप दूसरे चार्ट पर जा चुके हों या ऑर्डर पैनल बंद कर चुके हों।",
+      "pl": "Komunikaty o zleceniach na żywo nie zasłaniają się już nawzajem, a powód odrzucenia zlecenia widać także wtedy, gdy zdążysz już przejść do innego wykresu lub zamknąć panel zleceń.",
+      "ru": "Сообщения о реальных ордерах больше не закрывают друг друга, а причина отказа показывается, даже если вы уже перешли на другой график или закрыли бланк ордера.",
+      "zh": "实盘订单的消息不再互相遮挡；即使你已切换到其他图表或关闭下单面板，也会显示订单被拒绝的原因。",
+      "zh-Hant": "實盤委託單的訊息不再互相遮擋；即使你已切換到其他圖表或關閉下單面板，也會顯示委託單遭拒絕的原因。"
+    }
+  }
+]

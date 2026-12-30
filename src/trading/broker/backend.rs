@@ -153,6 +153,10 @@ fn not_connected() -> BrokerError {
 }
 
 impl BrokerCommands for BrokerBackend {
+    fn broker_name(&self) -> String {
+        self.info().name
+    }
+
     fn retry(&self, id: &str) -> Answer<()> {
         let account = self
             .snapshot()
