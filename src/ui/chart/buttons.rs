@@ -877,7 +877,7 @@ mod tests {
                 320.0,
             ),
         );
-        assert!(navigation_fits(narrow) && !latest_fits(narrow));
+        assert!(navigation_fits(narrow) && !latest_fits(narrow, false));
     }
 
     #[test]
@@ -948,7 +948,7 @@ mod tests {
     fn the_go_to_button_takes_no_other_controls_place() {
         let mut offered = false;
         for width in 60..600 {
-            let plot = Rect::from_min_size(pos2(0.0, 0.0), vec2(width as f32, 300.0));
+            let plot = Rect::from_min_size(Pos2::ZERO, vec2(width as f32, 300.0));
             assert_eq!(
                 latest_fits(plot, true),
                 latest_fits(plot, false),
