@@ -1317,8 +1317,7 @@ impl TypeChecker {
                 _ => Qualifier::Series,
             };
             if blank == Blank::False {
-                let qualifier = value.qualifier().map_or(Qualifier::Series, across);
-                return Inferred::Known(ValueType::Bool, Some(qualifier));
+                return Inferred::Known(ValueType::Bool, value.qualifier().map(across));
             }
             if let Inferred::Known(kind, qualifier) = *value {
                 return Inferred::Known(kind, qualifier.map(across));

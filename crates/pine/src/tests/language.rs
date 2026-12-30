@@ -5865,6 +5865,8 @@ fn builtin_values_have_the_qualifier_tradingview_gives_them() {
         linewidth("math.max(1, 2)"),
         // A precision that is not `series` raises nothing.
         linewidth("math.floor(math.round(1.5, timeframe.multiplier))"),
+        // Nothing is said of what a function gives, on another market either.
+        "f() => true\nx = request.security(syminfo.tickerid, \"D\", f())\nplot(close, linewidth = x ? 1 : 2)".to_owned(),
         // A constant stays one on another market, a bool too.
         "x = request.security(syminfo.tickerid, \"D\", \"a\" != \"D\")\nplot(close, title = x ? \"a\" : \"b\")".to_owned(),
         linewidth("str.length(\"ab\")"),
