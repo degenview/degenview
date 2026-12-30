@@ -13,6 +13,7 @@ use crate::trading::draft::{CancelResult, SubmitResult, TradeDraft};
 use crate::trading::model::{Binding, OrderClass};
 use crate::trading::preview::PreviewSlot;
 use crate::trading::task::Task;
+use crate::ui::broker::leverage_sheet::LeverageSheet;
 use degenview_brokers::model::preview::PreviewGate;
 
 pub(super) enum Stage {
@@ -42,6 +43,8 @@ pub struct SheetState {
     pub(super) is_form_drawn: bool,
     pub(super) notice: Option<(String, bool, Instant)>,
     pub(super) cancels: Vec<Task<CancelResult>>,
+    /// The change of the market's leverage that is open.
+    pub(super) leverage: Option<LeverageSheet>,
     /// Whether the open-orders list is unfolded; none until the user folds it either way.
     pub(super) orders_open: Option<bool>,
     /// Where the Buy/Sell button was drawn last frame, for the tests that press it.
@@ -66,6 +69,7 @@ impl Default for SheetState {
             is_form_drawn: false,
             notice: None,
             cancels: Vec::new(),
+            leverage: None,
             orders_open: None,
             #[cfg(test)]
             button: None,
@@ -73,6 +77,10 @@ impl Default for SheetState {
             button_enabled: false,
         }
     }
+}
+
+fn out_of_date() -> &'static str {
+    tr!("The check of this order is out of date. Nothing was sent. Check the order again.")
 }
 
 impl SheetState {
@@ -145,6 +153,25 @@ impl SheetState {
         self.stage = Stage::Sending(task);
     }
 
+    /// Asks the venue again what the order would do: something it depends on changed.
+    pub fn recheck(&mut self) {
+        self.preview.retry(Instant::now());
+    }
+
+    /// The order as it is sent: what is typed, with what the venue's check said it would do, and
+    /// `reduce_only` as it was shown. The venue sends it only within that.
+    pub(super) fn approved(&self, reduce_only: bool) -> TradeDraft {
+        TradeDraft {
+            reduce_only: Some(reduce_only),
+            approved: self
+                .preview
+                .result()
+                .map(|preview| preview.approves)
+                .unwrap_or_default(),
+            ..self.draft.clone()
+        }
+    }
+
     /// Whether the button was pressable when it was last drawn.
     #[cfg(test)]
     pub(crate) fn button_enabled_for_test(&self) -> bool {
@@ -202,6 +229,19 @@ impl SheetState {
         }
     }
 
+    /// The form is not drawn for now (the connection dropped, say). What is typed stays; what the
+    /// venue said of it does not, as anything may happen until it is back.
+    pub(super) fn set_aside(&mut self, is_connection_down: bool) {
+        self.preview = PreviewSlot::default();
+        if self.close_review() {
+            self.say(out_of_date(), true);
+        }
+        // What went wrong is still news when the form is back, however long that takes.
+        if is_connection_down && let Some((_, true, at)) = &mut self.notice {
+            *at = Instant::now();
+        }
+    }
+
     /// Points the sheet at `market` on `venue`. Prices typed for another market or venue mean
     /// nothing here, so they are dropped; the same market and venue leave it as it is.
     pub(super) fn follow(&mut self, market: &MarketRef, venue: TradingVenue) {
@@ -214,7 +254,9 @@ impl SheetState {
             self.draft.size_text.clear();
             self.draft.take_profit_text.clear();
             self.draft.stop_loss_text.clear();
+            self.draft.reduce_only = None;
         }
+        self.leverage = None;
         // Before the market changes: it names the order's own.
         self.start_over();
         // It was about an order for the other one.
@@ -237,12 +279,13 @@ impl SheetState {
         let Stage::Confirming(reviewed) = &self.stage else {
             return;
         };
-        let text = if backend.binding() != *reviewed {
+        let now = backend.binding();
+        let text = if !now.is_same_place(reviewed) {
             tr!(
                 "The account changed since you set this order up. Nothing was sent. Check the order again."
             )
-        } else if !gate.allows_review() {
-            tr!("The check of this order is out of date. Nothing was sent. Check the order again.")
+        } else if now != *reviewed || !gate.allows_review() {
+            out_of_date()
         } else {
             return;
         };
@@ -265,9 +308,14 @@ impl SheetState {
                 self.draft.size_text.clear();
                 self.draft.take_profit_text.clear();
                 self.draft.stop_loss_text.clear();
+                self.draft.reduce_only = None;
                 self.say(tr!("Order placed."), false);
             }
-            Err(text) => self.say(text, true),
+            Err(text) => {
+                self.say(text, true);
+                // It may have been refused for something that changed since the check.
+                self.recheck();
+            }
         }
     }
 
@@ -305,6 +353,34 @@ mod tests {
         let mut state = SheetState::default();
         state.follow(&market(symbol), TradingVenue::Paper);
         state
+    }
+
+    /// A message stays for some seconds. One about an order that was not sent, said as the
+    /// connection was lost, must still be there when it is back, a minute later.
+    #[test]
+    fn what_went_wrong_outlasts_an_outage() {
+        let mut state = SheetState {
+            stage: Stage::Confirming(Binding::default()),
+            ..SheetState::default()
+        };
+        state.set_aside(true);
+        assert_eq!(state.notice_text(), Some(out_of_date()));
+        let a_minute = Duration::from_secs(60);
+        let grow_old = |state: &mut SheetState| {
+            let then = Instant::now().checked_sub(a_minute);
+            if let Some((_, _, at)) = &mut state.notice {
+                *at = then.expect("the computer has been on for a minute");
+            }
+        };
+        let age = |state: &SheetState| state.notice.as_ref().expect("still said").2.elapsed();
+        grow_old(&mut state);
+        state.set_aside(true);
+        assert!(age(&state) < a_minute / 2);
+
+        // A market that is not traded here is no outage: the message ends in its time.
+        grow_old(&mut state);
+        state.set_aside(false);
+        assert!(age(&state) >= a_minute);
     }
 
     /// The chart is changed at once after "Place": what came of the order is still told, and by the

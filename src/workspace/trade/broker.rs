@@ -81,6 +81,9 @@ impl ChartWorkspace {
         };
         let show_lines = prefs.show_on_charts;
         let broker_name = backend.info().name;
+        if self.trade.broker_panel.take_leverage_change() {
+            self.trade.sheet.recheck();
+        }
         let replay = self.replay_blocks_trading();
         let review_closed = replay && self.trade.sheet.close_review();
         if (replay && self.trade.broker_panel.close_order_entry()) || review_closed {
@@ -117,11 +120,11 @@ impl ChartWorkspace {
                 live.ask = None;
                 continue;
             };
-            live.price_increment = lines.price_increment;
+            live.price_step = lines.price_step;
             let format = |price: Decimal| {
-                lines.price_increment.map_or_else(
+                lines.price_step.map_or_else(
                     || rules::display(price),
-                    |increment| rules::price_at(price, increment),
+                    |step| rules::price_at(price, step.near()),
                 )
             };
             if live.order_entry.is_some() {
@@ -191,7 +194,7 @@ impl ChartWorkspace {
         Some(LiveFacts {
             broker_name: backend.info().name,
             unavailable,
-            price_increment: rules.as_ref().map(|rules| rules.price_increment),
+            price_step: rules.as_ref().map(|rules| rules.price_step),
             market: allows(OrderClass::Market),
             limit: allows(OrderClass::Limit),
             stop_limit: allows(OrderClass::StopLimit),
@@ -221,6 +224,8 @@ impl ChartWorkspace {
             TicketKind::Market => OrderClass::Market,
             TicketKind::Limit => OrderClass::Limit,
             TicketKind::StopLimit => OrderClass::StopLimit,
+            // Placed on a position, from the panel.
+            TicketKind::Protection(_) => return,
         };
         self.start_order(request.side, Some(class), request.price);
         if request.kind == TicketKind::Market && request.side == Side::Buy {
@@ -375,6 +380,8 @@ mod tests {
                 tif: TimeInForce::GoodTilCancelled,
                 post_only: false,
             },
+            approved: Default::default(),
+            reduce_only: false,
         }
     }
 
@@ -646,7 +653,10 @@ mod tests {
         let facts = workspace.live_facts(&workspace.charts[0]).unwrap();
         assert_eq!(facts.broker_name, "Coinbase");
         assert_eq!(facts.unavailable, None);
-        assert_eq!(facts.price_increment, Some("0.01".parse().unwrap()));
+        assert_eq!(
+            facts.price_step.map(|step| step.near()),
+            Some("0.01".parse().unwrap())
+        );
         let other = workspace.live_facts(&workspace.charts[1]).unwrap();
         assert_eq!(
             other.unavailable,

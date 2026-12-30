@@ -62,6 +62,8 @@ fn draft() -> OrderDraft {
             tif: TimeInForce::GoodTilCancelled,
             post_only: false,
         },
+        approved: Default::default(),
+        reduce_only: false,
     }
 }
 
@@ -362,6 +364,7 @@ fn the_pending_journal_survives_a_restart_and_never_forgets_on_a_bad_record() {
         client_id: ClientOrderId::new("c-1"),
         draft: draft(),
         created_ms: 1_000,
+        expires_ms: None,
     };
     first.record(&entry).unwrap();
     first.record(&entry).unwrap(); // recording twice keeps one
@@ -560,6 +563,7 @@ fn the_applications_broker_layers_name_no_broker() {
         "service/keychain/broker_secrets.rs",
         "trading/backend.rs",
         "trading/broker/backend.rs",
+        "trading/broker/positions.rs",
         "trading/model.rs",
         "trading/paper/backend.rs",
         "ui/settings/brokers.rs",
@@ -567,7 +571,7 @@ fn the_applications_broker_layers_name_no_broker() {
         let text = std::fs::read_to_string(root.join(file))
             .unwrap()
             .to_lowercase();
-        for name in ["coinbase", "binance", "kraken"] {
+        for name in ["coinbase", "binance", "kraken", "bingx", "hyperliquid"] {
             assert!(!text.contains(name), "{file} names {name}");
         }
     }
@@ -740,6 +744,7 @@ fn the_same_client_id_in_two_accounts_is_two_records_in_the_store() {
         client_id: ClientOrderId::new("same"),
         draft: draft(),
         created_ms: 1,
+        expires_ms: None,
     };
     journal.record(&mine).unwrap();
     mine.account = AccountId::new("portfolio-b");
@@ -838,6 +843,7 @@ fn an_unconfirmed_order_of_another_account_is_held_not_shown_or_settled() {
         client_id: ClientOrderId::new("theirs"),
         draft: draft(),
         created_ms: 1_000,
+        expires_ms: None,
     };
     store_journal(store.clone()).record(&theirs).unwrap();
 
@@ -1059,6 +1065,8 @@ mod bybit_outages {
                 tif: TimeInForce::GoodTilCancelled,
                 post_only: false,
             },
+            approved: Default::default(),
+            reduce_only: false,
         }
     }
 

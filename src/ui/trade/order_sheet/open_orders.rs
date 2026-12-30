@@ -153,6 +153,15 @@ pub(super) fn show(
                 });
             });
         });
+        if row.triggers {
+            // What waits for its trigger is not a limit order at that price: it says so.
+            ui.label(kit::text(
+                &row.kind,
+                kit::size::CAPTION + 0.5,
+                kit::REGULAR,
+                theme::text_secondary(),
+            ));
+        }
         ui.add_space(6.0);
     }
     if rows.len() > SHOWN {

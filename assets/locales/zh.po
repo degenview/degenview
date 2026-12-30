@@ -581,6 +581,10 @@ msgid "The order is still being sent."
 msgstr "订单仍在发送中。"
 
 #: src/trading/broker/backend.rs
+msgid "This broker takes no stop loss or take profit here."
+msgstr "该券商在此不接受止损或止盈。"
+
+#: src/trading/broker/backend.rs
 msgid "The order is not confirmed yet. Check it in the orders panel first."
 msgstr "订单尚未确认。请先在订单面板中检查。"
 
@@ -588,6 +592,35 @@ msgstr "订单尚未确认。请先在订单面板中检查。"
 msgctxt "stop loss or take profit"
 msgid "None"
 msgstr "无"
+
+#: src/ui/broker/positions.rs
+msgid "{price}, covers {percent}%"
+msgstr "{price}，覆盖 {percent}%"
+
+#: src/ui/broker/positions.rs
+msgid "Triggers: {prices}."
+msgstr "触发价：{prices}。"
+
+#: src/ui/broker/positions.rs
+msgid "Covers {covered} of {size}. The rest of the position has none."
+msgstr "覆盖 {size} 中的 {covered}。仓位的其余部分没有设置。"
+
+#: src/ui/broker/positions.rs
+msgid "No stop loss waits at the broker for this position."
+msgstr "券商处没有为此仓位等待触发的止损单。"
+
+#: src/ui/broker/positions.rs
+msgid "An order waits at {prices}, but the broker does not say whether it closes this position or opens another. Check it on the broker's own page."
+msgstr "有订单在 {prices} 等待触发，但券商没有说明它会平掉此仓位还是另开仓位。请在券商自己的页面上查看。"
+
+#: src/ui/broker/positions.rs
+msgctxt "stop loss or take profit"
+msgid "Not known"
+msgstr "未知"
+
+#: src/ui/broker/positions.rs
+msgid "No take profit waits at the broker for this position."
+msgstr "券商处没有为此仓位等待触发的止盈单。"
 
 #: src/model/broker/ticket.rs
 msgid "A cancel is in progress for this order."
@@ -27719,6 +27752,10 @@ msgid "SHORT"
 msgstr "空"
 
 #: src/ui/settings/brokers.rs
+msgid "Every order, a change of leverage and Cancel all always ask."
+msgstr "每笔订单、修改杠杆和“全部撤单”始终会询问。"
+
+#: src/ui/settings/brokers.rs
 msgid "Add an API key to view your account"
 msgstr "添加 API 密钥以查看你的账户"
 
@@ -28011,3 +28048,187 @@ msgstr "中重要性公布"
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
 msgstr "以琥珀色标记；重要的以红色标记。"
+
+#: src/model/broker/ticket.rs
+msgid "There is no open position to reduce."
+msgstr "没有可减少的持仓。"
+
+#: src/model/broker/ticket.rs
+msgid "This order is on the position's own side, so it cannot reduce it."
+msgstr "该订单与持仓方向相同，无法减少持仓。"
+
+#: src/model/broker/ticket.rs
+msgid "The position is only {size}. An order that reduces it cannot be larger."
+msgstr "持仓只有 {size}。减仓订单不能更大。"
+
+#: src/model/broker/ticket.rs
+msgid "Position liquidated"
+msgstr "持仓已被强平"
+
+#: src/model/broker/ticket.rs
+msgid "Position reduced by the exchange"
+msgstr "交易所已减少你的持仓"
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The exchange closed it because there was not enough margin."
+msgstr "{what}。因保证金不足，已被交易所平仓。"
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The exchange closed this much of the position against a liquidated account (auto-deleveraging)."
+msgstr "{what}。交易所将仓位的这一部分与被强平账户对冲平仓（自动减仓）。"
+
+#: src/trading/confirm.rs
+msgid "Can only make the position smaller"
+msgstr "只能减少持仓"
+
+#: src/trading/confirm.rs
+msgid "Opens a position"
+msgstr "开仓"
+
+#: src/trading/confirm.rs
+msgid "Adds to the position"
+msgstr "加仓"
+
+#: src/trading/confirm.rs
+msgid "Reduces the position"
+msgstr "减仓"
+
+#: src/trading/confirm.rs
+msgid "Closes the position"
+msgstr "全部平仓"
+
+#: src/trading/confirm.rs
+msgid "Closes the position and opens one the other way"
+msgstr "平仓并反向开仓"
+
+#: src/trading/confirm.rs
+msgid "Position now"
+msgstr "当前持仓"
+
+#: src/trading/confirm.rs
+msgid "This order"
+msgstr "此订单"
+
+#: src/trading/confirm.rs
+msgid "Margin needed"
+msgstr "所需保证金"
+
+#: src/trading/position.rs
+msgid "Close at a limit"
+msgstr "限价平仓"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage in this market is a whole number from 1 to {max}."
+msgstr "该市场的杠杆为 1 到 {max} 的整数。"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage in {market} is now {terms}."
+msgstr "{market} 的杠杆现为 {terms}。"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "The connection changed. Nothing was sent. Open the leverage again."
+msgstr "连接已更改，未发送任何内容。请重新打开杠杆设置。"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage and margin mode"
+msgstr "杠杆与保证金模式"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Reading what is in force…"
+msgstr "正在读取当前设置…"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage not changed"
+msgstr "杠杆未更改"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage not read"
+msgstr "未读取到杠杆"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "This market allows isolated margin only."
+msgstr "该市场仅支持逐仓保证金。"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "This market allows cross margin only."
+msgstr "该市场仅支持全仓保证金。"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "At most {max}×"
+msgstr "最高 {max}×"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Change the leverage?"
+msgstr "更改杠杆？"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "It applies to this market on your account, to an open position at once: its margin and liquidation price change with it. Higher leverage means liquidation closer to the price."
+msgstr "该设置作用于你账户的这个市场，并立即影响已有持仓：其保证金和强平价会随之改变。杠杆越高，强平价离现价越近。"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Change leverage"
+msgstr "更改杠杆"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "In force now"
+msgstr "当前生效"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Afterwards"
+msgstr "更改后"
+
+#: src/ui/broker/position_sheet.rs
+msgid "That position is closed."
+msgstr "该持仓已平仓。"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Protect position"
+msgstr "保护持仓"
+
+#: src/ui/broker/position_sheet.rs
+msgid "{market} {side} {size} {asset} from {entry}"
+msgstr "{market} {side} {size} {asset}，开仓价 {entry}"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Review order"
+msgstr "查看订单"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Mark {price}"
+msgstr "标记价 {price}"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Trigger price"
+msgstr "触发价"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Asking the broker to check this order…"
+msgstr "正在请求券商检查此订单…"
+
+#: src/ui/broker/position_sheet.rs
+msgid "This sends an order to {name}. No real money is used."
+msgstr "这会向 {name} 发送订单，不涉及真实资金。"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Place this protection?"
+msgstr "设置此保护？"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Close this position?"
+msgstr "平掉该持仓？"
+
+#: src/ui/broker/positions.rs
+msgid "Stop loss or take profit"
+msgstr "止损或止盈"
+
+#: src/ui/trade/order_sheet/form.rs
+msgid "What the part of the order that opens a position holds as margin, by the venue's rule. An order that only reduces needs none."
+msgstr "按平台规则，订单中用于开仓的部分所占用的保证金。只减仓的订单不需要保证金。"
+
+#: src/ui/trade/order_sheet/review.rs
+msgid "Place this order?"
+msgstr "提交此订单？"
+
+#: src/ui/trade/order_sheet/form.rs
+msgid "If your position is closed before this order fills, the order opens one the other way. Turn on Reduce only to prevent that."
+msgstr "如果持仓在此订单成交前已平仓，该订单会反向开仓。开启“仅减仓”可避免这种情况。"

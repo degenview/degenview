@@ -712,7 +712,7 @@ fn live_facts() -> LiveFacts {
     LiveFacts {
         broker_name: "Acme".to_owned(),
         unavailable: None,
-        price_increment: Some("0.01".parse().unwrap()),
+        price_step: Some(PriceStep::fixed("0.01".parse().unwrap())),
         market: true,
         limit: true,
         stop_limit: true,

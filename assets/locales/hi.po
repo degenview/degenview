@@ -336,6 +336,10 @@ msgid "The order is still being sent."
 msgstr "ऑर्डर अभी भेजा जा रहा है।"
 
 #: src/trading/broker/backend.rs
+msgid "This broker takes no stop loss or take profit here."
+msgstr "यह ब्रोकर यहाँ स्टॉप लॉस या टेक प्रॉफ़िट नहीं लेता।"
+
+#: src/trading/broker/backend.rs
 msgid "The order is not confirmed yet. Check it in the orders panel first."
 msgstr "ऑर्डर की अभी पुष्टि नहीं हुई है। पहले ऑर्डर पैनल में उसकी जाँच करें।"
 
@@ -343,6 +347,35 @@ msgstr "ऑर्डर की अभी पुष्टि नहीं हु�
 msgctxt "stop loss or take profit"
 msgid "None"
 msgstr "कोई नहीं"
+
+#: src/ui/broker/positions.rs
+msgid "{price}, covers {percent}%"
+msgstr "{price}, {percent}% शामिल"
+
+#: src/ui/broker/positions.rs
+msgid "Triggers: {prices}."
+msgstr "ट्रिगर: {prices}।"
+
+#: src/ui/broker/positions.rs
+msgid "Covers {covered} of {size}. The rest of the position has none."
+msgstr "{size} में से {covered} शामिल है। पोज़ीशन के बाकी हिस्से के लिए कोई नहीं है।"
+
+#: src/ui/broker/positions.rs
+msgid "No stop loss waits at the broker for this position."
+msgstr "इस पोज़ीशन के लिए ब्रोकर के पास कोई स्टॉप लॉस नहीं है।"
+
+#: src/ui/broker/positions.rs
+msgid "An order waits at {prices}, but the broker does not say whether it closes this position or opens another. Check it on the broker's own page."
+msgstr "{prices} पर एक ऑर्डर इंतज़ार में है, लेकिन ब्रोकर नहीं बताता कि वह इस पोज़ीशन को बंद करेगा या दूसरी खोलेगा। इसे ब्रोकर के अपने पेज पर जाँचें।"
+
+#: src/ui/broker/positions.rs
+msgctxt "stop loss or take profit"
+msgid "Not known"
+msgstr "पता नहीं"
+
+#: src/ui/broker/positions.rs
+msgid "No take profit waits at the broker for this position."
+msgstr "इस पोज़ीशन के लिए ब्रोकर के पास कोई टेक प्रॉफ़िट नहीं है।"
 
 #: src/model/broker/ticket.rs
 msgid "A cancel is in progress for this order."
@@ -28050,6 +28083,10 @@ msgid "SHORT"
 msgstr "शॉर्ट"
 
 #: src/ui/settings/brokers.rs
+msgid "Every order, a change of leverage and Cancel all always ask."
+msgstr "हर ऑर्डर, लीवरेज में बदलाव और “सभी रद्द करें” पर हमेशा पूछा जाता है।"
+
+#: src/ui/settings/brokers.rs
 msgid "Add an API key to view your account"
 msgstr "अपना खाता देखने के लिए API कुंजी जोड़ें"
 
@@ -28343,3 +28380,187 @@ msgstr "मध्यम महत्व की घोषणाएँ"
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
 msgstr "एम्बर रंग में दिखती हैं; महत्वपूर्ण वाली लाल में।"
+
+#: src/model/broker/ticket.rs
+msgid "There is no open position to reduce."
+msgstr "घटाने के लिए कोई खुली पोज़िशन नहीं है।"
+
+#: src/model/broker/ticket.rs
+msgid "This order is on the position's own side, so it cannot reduce it."
+msgstr "यह ऑर्डर पोज़िशन की ही दिशा में है, इसलिए उसे घटा नहीं सकता।"
+
+#: src/model/broker/ticket.rs
+msgid "The position is only {size}. An order that reduces it cannot be larger."
+msgstr "पोज़िशन केवल {size} की है। उसे घटाने वाला ऑर्डर इससे बड़ा नहीं हो सकता।"
+
+#: src/model/broker/ticket.rs
+msgid "Position liquidated"
+msgstr "पोज़िशन लिक्विडेट हो गई"
+
+#: src/model/broker/ticket.rs
+msgid "Position reduced by the exchange"
+msgstr "एक्सचेंज ने पोज़िशन घटा दी"
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The exchange closed it because there was not enough margin."
+msgstr "{what}. पर्याप्त मार्जिन न होने के कारण एक्सचेंज ने इसे बंद कर दिया।"
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The exchange closed this much of the position against a liquidated account (auto-deleveraging)."
+msgstr "{what}. एक्सचेंज ने पोज़िशन का इतना हिस्सा एक लिक्विडेट हुए खाते के बदले बंद किया (ऑटो-डीलीवरेजिंग)।"
+
+#: src/trading/confirm.rs
+msgid "Can only make the position smaller"
+msgstr "केवल पोज़िशन घटा सकता है"
+
+#: src/trading/confirm.rs
+msgid "Opens a position"
+msgstr "पोज़िशन खोलता है"
+
+#: src/trading/confirm.rs
+msgid "Adds to the position"
+msgstr "पोज़िशन बढ़ाता है"
+
+#: src/trading/confirm.rs
+msgid "Reduces the position"
+msgstr "पोज़िशन घटाता है"
+
+#: src/trading/confirm.rs
+msgid "Closes the position"
+msgstr "पोज़िशन बंद करता है"
+
+#: src/trading/confirm.rs
+msgid "Closes the position and opens one the other way"
+msgstr "पोज़िशन बंद करके उलटी दिशा में नई खोलता है"
+
+#: src/trading/confirm.rs
+msgid "Position now"
+msgstr "अभी की पोज़िशन"
+
+#: src/trading/confirm.rs
+msgid "This order"
+msgstr "यह ऑर्डर"
+
+#: src/trading/confirm.rs
+msgid "Margin needed"
+msgstr "ज़रूरी मार्जिन"
+
+#: src/trading/position.rs
+msgid "Close at a limit"
+msgstr "लिमिट पर बंद करें"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage in this market is a whole number from 1 to {max}."
+msgstr "इस मार्केट में लीवरेज 1 से {max} तक की पूर्ण संख्या है।"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage in {market} is now {terms}."
+msgstr "{market} में लीवरेज अब {terms} है।"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "The connection changed. Nothing was sent. Open the leverage again."
+msgstr "कनेक्शन बदल गया। कुछ नहीं भेजा गया। लीवरेज फिर से खोलें।"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage and margin mode"
+msgstr "लीवरेज और मार्जिन मोड"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Reading what is in force…"
+msgstr "मौजूदा सेटिंग पढ़ी जा रही है…"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage not changed"
+msgstr "लीवरेज नहीं बदला"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage not read"
+msgstr "लीवरेज पढ़ा नहीं गया"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "This market allows isolated margin only."
+msgstr "इस मार्केट में केवल आइसोलेटेड मार्जिन चलता है।"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "This market allows cross margin only."
+msgstr "इस मार्केट में केवल क्रॉस मार्जिन चलता है।"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "At most {max}×"
+msgstr "अधिकतम {max}×"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Change the leverage?"
+msgstr "लीवरेज बदलें?"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "It applies to this market on your account, to an open position at once: its margin and liquidation price change with it. Higher leverage means liquidation closer to the price."
+msgstr "यह आपके खाते में इस मार्केट पर और खुली पोज़िशन पर तुरंत लागू होता है: उसका मार्जिन और लिक्विडेशन कीमत साथ में बदलते हैं। ज़्यादा लीवरेज का मतलब है कीमत के और पास लिक्विडेशन।"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Change leverage"
+msgstr "लीवरेज बदलें"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "In force now"
+msgstr "अभी लागू"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Afterwards"
+msgstr "बदलाव के बाद"
+
+#: src/ui/broker/position_sheet.rs
+msgid "That position is closed."
+msgstr "वह पोज़िशन बंद हो चुकी है।"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Protect position"
+msgstr "पोज़िशन सुरक्षित करें"
+
+#: src/ui/broker/position_sheet.rs
+msgid "{market} {side} {size} {asset} from {entry}"
+msgstr "{market} {side} {size} {asset}, प्रवेश {entry}"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Review order"
+msgstr "ऑर्डर की समीक्षा करें"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Mark {price}"
+msgstr "मार्क {price}"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Trigger price"
+msgstr "ट्रिगर कीमत"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Asking the broker to check this order…"
+msgstr "ब्रोकर से यह ऑर्डर जाँचने को कहा जा रहा है…"
+
+#: src/ui/broker/position_sheet.rs
+msgid "This sends an order to {name}. No real money is used."
+msgstr "यह {name} को ऑर्डर भेजता है। असली पैसा इस्तेमाल नहीं होता।"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Place this protection?"
+msgstr "यह सुरक्षा लगाएँ?"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Close this position?"
+msgstr "यह पोज़िशन बंद करें?"
+
+#: src/ui/broker/positions.rs
+msgid "Stop loss or take profit"
+msgstr "स्टॉप लॉस या टेक प्रॉफ़िट"
+
+#: src/ui/trade/order_sheet/form.rs
+msgid "What the part of the order that opens a position holds as margin, by the venue's rule. An order that only reduces needs none."
+msgstr "ऑर्डर का जो हिस्सा पोज़िशन खोलता है, वह वेन्यू के नियम से जितना मार्जिन रोकता है। केवल घटाने वाले ऑर्डर को मार्जिन नहीं चाहिए।"
+
+#: src/ui/trade/order_sheet/review.rs
+msgid "Place this order?"
+msgstr "यह ऑर्डर लगाएँ?"
+
+#: src/ui/trade/order_sheet/form.rs
+msgid "If your position is closed before this order fills, the order opens one the other way. Turn on Reduce only to prevent that."
+msgstr "अगर यह ऑर्डर भरने से पहले आपकी पोज़िशन बंद हो गई, तो ऑर्डर उलटी दिशा में नई पोज़िशन खोल देगा। इसे रोकने के लिए रिड्यूस ओनली चालू करें।"

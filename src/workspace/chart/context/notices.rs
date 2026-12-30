@@ -1,6 +1,6 @@
 //! The short messages at the foot of a tab, one at a time: what a command came to, what came of an
 //! order, and the news of live orders. What the user has to read is never replaced by the next one:
-//! it waits, or comes back.
+//! it waits, or comes back. News of a position that the exchange took away comes before everything.
 
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
@@ -31,6 +31,9 @@ enum Kind {
     OrderAnswer,
     /// News of a live order, under its id: a later part of the same news takes its place.
     News(String),
+    /// The same of a position that the exchange took away. It is told however late, and nothing
+    /// covers it.
+    Urgent(String),
 }
 
 pub(in crate::workspace) struct Notice {
@@ -73,9 +76,13 @@ impl Notice {
         let can_be = match self.kind {
             Kind::News(_) => true,
             Kind::Answer => self.on_screen.has_begun(),
-            Kind::OrderAnswer => false,
+            Kind::OrderAnswer | Kind::Urgent(_) => false,
         };
         can_be && now.duration_since(self.born) > STALE_AFTER
+    }
+
+    fn is_urgent(&self) -> bool {
+        matches!(self.kind, Kind::Urgent(_))
     }
 
     /// Whether it is too old by now and was not on the screen meanwhile.
@@ -108,40 +115,44 @@ impl Notices {
     }
 
     /// Shows what a command came to, at once. What it covers and the user has to read is told again
-    /// after it.
+    /// after it. Only urgent news is not covered: the answer follows it.
     pub(super) fn answer(&mut self, text: String, error: bool, now: Instant) {
         let notice = Notice::new(text, error, Kind::Answer, now);
         // Said once more it is still one message.
         let is_another = |other: &Notice| other.kind != Kind::Answer || other.text != notice.text;
-        self.waiting.retain(is_another);
+        self.waiting.retain(|w| w.is_kept() && is_another(w));
         self.shown.take_if(|shown| !is_another(shown));
-        self.show_over(notice);
+        self.end_shown();
+        self.show_after(notice, Notice::is_urgent);
     }
 
     /// Shows what came of an order: at once, or after another order's that is on the screen.
     pub(super) fn order_answer(&mut self, text: String, error: bool, now: Instant) {
         let notice = Notice::new(text, error, Kind::OrderAnswer, now);
         self.end_shown();
-        let is_order_answer = |other: &Notice| other.kind == Kind::OrderAnswer;
-        if self.shown.as_ref().is_some_and(is_order_answer) {
-            let before = self.waiting.iter().take_while(|w| is_order_answer(w));
-            let ahead = before.count();
-            self.waiting.insert(ahead, notice);
-        } else {
-            self.show_over(notice);
-        }
+        self.show_after(notice, |other| {
+            other.is_urgent() || other.kind == Kind::OrderAnswer
+        });
     }
 
     /// Tells news of a live order after what is told now. The same news again, a larger part of it
-    /// say, takes the place of the first.
+    /// say, takes the place of the first. Urgent news is told at once.
     pub(super) fn news(&mut self, text: &NoticeText, now: Instant) {
         let said = format!("{}: {}", text.title, text.body);
-        let notice = Notice::new(said, text.error, Kind::News(text.identifier.clone()), now);
+        let id = text.identifier.clone();
+        let kind = if text.urgent {
+            Kind::Urgent(id)
+        } else {
+            Kind::News(id)
+        };
+        let notice = Notice::new(said, text.error, kind, now);
         self.waiting.retain(|waiting| !waiting.is_stale(now));
         self.end_shown();
         let mut told = self.shown.iter_mut().chain(&mut self.waiting);
         if let Some(earlier) = told.find(|earlier| earlier.kind == notice.kind) {
             *earlier = notice;
+        } else if notice.is_urgent() {
+            self.show_after(notice, Notice::is_urgent);
         } else if self.shown.is_none() && self.waiting.is_empty() {
             self.shown = Some(notice);
         } else {
@@ -180,8 +191,13 @@ impl Notices {
         self.shown.as_ref()
     }
 
-    fn show_over(&mut self, notice: Notice) {
-        if let Some(covered) = self.shown.replace(notice).and_then(Notice::covered) {
+    /// Shows `notice` over what is on the screen, or right after it and those that wait where that
+    /// `comes_first`.
+    fn show_after(&mut self, notice: Notice, comes_first: impl Fn(&Notice) -> bool) {
+        if self.shown.as_ref().is_some_and(&comes_first) {
+            let ahead = self.waiting.iter().take_while(|w| comes_first(w)).count();
+            self.waiting.insert(ahead, notice);
+        } else if let Some(covered) = self.shown.replace(notice).and_then(Notice::covered) {
             self.waiting.push_front(covered);
         }
     }
@@ -224,6 +240,7 @@ mod tests {
                 title: title.to_owned(),
                 body: body.to_owned(),
                 error,
+                urgent: title.starts_with("Position"),
                 identifier: title.to_owned(),
             };
             self.notices.news(&text, self.now);
@@ -366,6 +383,58 @@ mod tests {
             foot.told(),
             ["Order filled: Sell 2", "Order cancelled: Sell 2"]
         );
+    }
+
+    #[test]
+    fn a_position_the_exchange_took_away_comes_first_and_nothing_covers_it() {
+        let mut foot = Foot::new();
+        foot.news("Order cancelled", false);
+        foot.news("Order rejected", true);
+        foot.news("Position liquidated", true);
+        foot.news("Position reduced", true);
+        foot.answer("Copied 90,000", false);
+        foot.answer("The panel's answer", false);
+        foot.order_answer("BTC: Order placed.", false);
+        assert_eq!(
+            foot.told(),
+            [
+                "Position liquidated: Sell 1",
+                "Position reduced: Sell 1",
+                "BTC: Order placed.",
+                "The panel's answer",
+                "Order cancelled: Sell 1",
+                "Order rejected: Sell 1",
+            ]
+        );
+    }
+
+    /// The exchange trades it in two parts, and the second notice tells the whole.
+    #[test]
+    fn a_liquidation_in_two_parts_is_told_once() {
+        for is_seen in [false, true] {
+            let mut foot = Foot::new();
+            foot.part_of_news("Position liquidated", "Sell 0.001 BTC", true);
+            if is_seen {
+                foot.watch(seconds(3.0));
+            }
+            foot.part_of_news("Position liquidated", "Sell 0.002 BTC", true);
+            assert_eq!(foot.told(), ["Position liquidated: Sell 0.002 BTC"]);
+        }
+    }
+
+    /// It came while the tab was not drawn, or was there for a moment only.
+    #[test]
+    fn a_liquidation_that_nobody_saw_is_told_however_late() {
+        for drawn_before in [false, true] {
+            let mut foot = Foot::new();
+            foot.news("Position liquidated", true);
+            foot.news("Order filled", false);
+            if drawn_before {
+                foot.draw();
+            }
+            foot.away(HOURS);
+            assert_eq!(foot.told(), ["Position liquidated: Sell 1"]);
+        }
     }
 
     #[test]

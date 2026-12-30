@@ -9,8 +9,8 @@ Coinbase: `docs/coinbase.md`; for Binance spot: `docs/binance.md`).
 Read this with [Market data](agent-guides/market-data.md) (the data a chart shows is not the
 price an order trades at) and [iCloud Sync](icloud-sync.md) (nothing here syncs).
 
-Venues that hold positions on margin (BingX Futures, read only) are described in
-[Futures trading](futures-trading.md).
+Venues that hold positions on margin (BingX Futures, read only, and Hyperliquid Perps, which takes
+orders) are described in [Futures trading](futures-trading.md).
 
 ## The rules
 
@@ -63,7 +63,8 @@ The Paper Trading panel is the trading panel: when a broker is connected, a "Tra
 (Paper | Coinbase...) appears above it, per tab (the workspace's `TradeSide`, never saved: a tab
 starts on paper). On a live venue the panel is `ui/broker/panel.rs`, with an amber rule and a
 `LIVE · NAME` badge (`ui/broker/badge.rs`; amber is not the buy/sell colour and never blue) that
-paper trading never uses. The paper account is only created while the venue is Paper, and paper
+paper trading never uses. A test venue wears a `TEST · NAME` badge and has no amber rule, and its
+questions are not amber either: that colour is for real money alone. The paper account is only created while the venue is Paper, and paper
 overlays on charts are hidden while it is live.
 
 It draws what the venue last said (`TradingBackend`) and nothing else, so every window shows the same state.
@@ -112,7 +113,8 @@ the dialog was open is dropped too.
 
 Review opens a confirmation with the account, market, side, type, size, price and **the broker's
 estimated total, fee and average price and any note it attached**, taken from the preview of exactly
-this order (not from the best prices the app last saw). A **market order, an edit and Cancel all always ask**; confirming a limit or stop-limit order, or a
+this order (not from the best prices the app last saw). A **market order, an edit and Cancel all always ask**, and on margin **every order and every change of
+leverage does**, whatever the settings say and on a test network too; elsewhere confirming a limit or stop-limit order, or a
 single cancel, is a setting (Settings ▸ Brokers; the defaults ask for orders and do not ask for a
 single cancel) and holds for every cross beside an order: in the panel, in the order sheet and on a chart. The dialog starts with no button focused, so a stray Enter sends nothing. The order
 is then handed to the runtime, which records it in the pending journal before it sends it, sends it
@@ -155,7 +157,8 @@ The foot of a tab shows one message at a time (`workspace/chart/context/notices.
 told in turn, each piece for as long as it takes to read, and a repeat of the same news (its
 `identifier`) takes the place of the first. The answer to a command shows at once; a problem, and
 whatever came of an order, comes back after it. Only time on the screen counts, and news that waited for
-more than a minute is dropped. The panel shows each answer on a line of its own, for four seconds at
+more than a minute is dropped. A position that the exchange took away (`NoticeText::urgent`) comes before
+everything, nothing covers it, and it is told however late. The panel shows each answer on a line of its own, for four seconds at
 least when others follow. An order's answer is told on the tab, with its market, when the sheet has moved
 on to another market or is closed, and a cancel's with its broker when the panel is closed.
 

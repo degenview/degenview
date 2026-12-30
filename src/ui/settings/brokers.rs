@@ -422,8 +422,9 @@ fn connected_body(
     snapshot: &BrokerSnapshot,
     form: &mut BrokerForm,
 ) {
-    let read_only =
-        degenview_brokers::registry::by_id(id).is_some_and(|broker| broker.descriptor().read_only);
+    let descriptor = degenview_brokers::registry::by_id(id).map(|broker| broker.descriptor());
+    let read_only = descriptor.is_some_and(|descriptor| descriptor.read_only);
+    let on_margin = descriptor.is_some_and(|descriptor| descriptor.positions && !read_only);
     let permissions = snapshot
         .session
         .as_ref()
@@ -474,7 +475,7 @@ fn connected_body(
             None,
         );
     }
-    trading_choices(ui, hub, id, read_only);
+    trading_choices(ui, hub, id, read_only, on_margin);
     ui.add_space(2.0);
     ui.horizontal(|ui| {
         ui.set_min_height(28.0);
@@ -495,42 +496,42 @@ fn trading_choices(
     hub: &std::sync::Arc<TradingHub>,
     id: degenview_brokers::BrokerId,
     read_only: bool,
+    on_margin: bool,
 ) {
     let venue = crate::model::broker::venue::TradingVenue::Broker(id);
     let mut prefs = hub.prefs(venue).unwrap_or_default();
     let before = prefs.clone();
     titled_group(ui, tr!("Trading"), |ui| {
-        // The rows about sending and cancelling mean nothing where nothing is sent.
+        // The rows about sending and cancelling mean nothing where nothing is sent. On margin every
+        // order is confirmed and none is sized by what it spends, so there is no choice of either.
         let rows: [(&str, &mut bool, bool); 5] = [
             (
                 tr!("Ask before sending a limit or stop-limit order"),
                 &mut prefs.confirm_resting_orders,
-                true,
+                !read_only && !on_margin,
             ),
             (
                 tr!("Ask before cancelling a single order"),
                 &mut prefs.confirm_single_cancel,
-                true,
+                !read_only,
             ),
             (
                 tr!("Tell me when orders are placed, fill, cancel or are rejected"),
                 &mut prefs.notify,
-                false,
+                true,
             ),
             (
                 tr!("Show working orders on charts"),
                 &mut prefs.show_on_charts,
-                false,
+                true,
             ),
             (
                 tr!("Start a market buy as an amount to spend"),
                 &mut prefs.spend_in_quote_by_default,
-                true,
+                !read_only && !on_margin,
             ),
         ];
-        let shown = rows
-            .into_iter()
-            .filter(|(_, _, sends)| !(read_only && *sends));
+        let shown = rows.into_iter().filter(|(_, _, applies)| *applies);
         for (index, (label, value, _)) in shown.enumerate() {
             if index > 0 {
                 kit::divider(ui);
@@ -541,7 +542,11 @@ fn trading_choices(
     if !read_only {
         muted(
             ui,
-            tr!("Market orders, changing an order and Cancel all always ask."),
+            if on_margin {
+                tr!("Every order, a change of leverage and Cancel all always ask.")
+            } else {
+                tr!("Market orders, changing an order and Cancel all always ask.")
+            },
         );
     }
     if prefs != before {

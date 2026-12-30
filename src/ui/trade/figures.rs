@@ -87,9 +87,8 @@ pub fn fee_percent(fee: Decimal, value: Decimal) -> Option<String> {
     if value <= Decimal::ZERO {
         return None;
     }
-    let mut percent = (fee * Decimal::from(100) / value).round_dp(2);
-    percent.rescale(2);
-    Some(percent.to_string())
+    let percent = (fee * Decimal::from(100) / value).round_dp(3);
+    Some(crate::trading::money::two_places(percent).to_string())
 }
 
 /// What the order comes to: the venue's own total when it has given one, else the value with the
@@ -192,12 +191,16 @@ mod tests {
     }
 
     #[test]
-    fn a_fee_is_a_share_of_the_value_to_two_places() {
+    fn a_fee_is_a_share_of_the_value_to_two_places_or_three() {
         assert_eq!(
             fee_percent(dec("10"), dec("10000")).as_deref(),
             Some("0.10")
         );
         assert_eq!(fee_percent(dec("0.6"), dec("100")).as_deref(), Some("0.60"));
+        assert_eq!(
+            fee_percent(dec("0.0810009"), dec("180.002")).as_deref(),
+            Some("0.045")
+        );
         assert_eq!(fee_percent(dec("1"), dec("0")), None);
     }
 

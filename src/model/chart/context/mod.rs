@@ -11,6 +11,7 @@ use crate::i18n::{tr, tr_n};
 use crate::model::PriceFormat;
 use crate::model::alert::{AlertId, AlertState};
 use crate::model::broker::chart::Unavailable as LiveUnavailable;
+use crate::model::broker::ticket::PriceStep;
 use crate::model::chart::canvas::{ChartCanvas, StatusItem};
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::labels;
@@ -103,7 +104,7 @@ pub struct LiveFacts {
     /// Why orders cannot be placed from this chart now; `None` when they can.
     pub unavailable: Option<LiveUnavailable>,
     /// The market's price step, to put a clicked price on it.
-    pub price_increment: Option<degenview_brokers::Decimal>,
+    pub price_step: Option<PriceStep>,
     pub market: bool,
     pub limit: bool,
     pub stop_limit: bool,
@@ -777,6 +778,8 @@ fn live_label(
 ) -> String {
     use degenview_brokers::Side;
     match (side, kind, price) {
+        // Asked for on a position, in the panel: the menu never offers it.
+        (_, TicketKind::Protection(_), _) => tr!("Stop loss or take profit").to_owned(),
         (Side::Buy, TicketKind::Market, _) => {
             tr!("Live · Buy {symbol} at market…", symbol = symbol)
         }
@@ -822,13 +825,13 @@ fn live_label(
 /// ticket; none places anything. Greyed, with the reason, whenever an order could not be placed
 /// from here.
 fn live_items(context: &ChartContext, facts: &Facts, live: &LiveFacts) -> Vec<Item> {
-    use degenview_brokers::{Side, validate::snap_to_increment};
+    use degenview_brokers::Side;
     let symbol = &context.title;
     let shown = |price: f64| facts.price_format.format(price);
     let clicked = context.price();
     let snapped = clicked
-        .zip(live.price_increment)
-        .and_then(|(price, increment)| snap_to_increment(price, increment));
+        .zip(live.price_step)
+        .and_then(|(price, step)| step.snap(price));
     let mut items = Vec::new();
     for side in [Side::Buy, Side::Sell] {
         for (kind, supported, needs_price) in [

@@ -609,6 +609,10 @@ msgid "The order is still being sent."
 msgstr "Ордер ещё отправляется."
 
 #: src/trading/broker/backend.rs
+msgid "This broker takes no stop loss or take profit here."
+msgstr "Здесь этот брокер не принимает ни стоп-лосс, ни тейк-профит."
+
+#: src/trading/broker/backend.rs
 msgid "The order is not confirmed yet. Check it in the orders panel first."
 msgstr "Ордер ещё не подтверждён. Сначала проверьте его в панели ордеров."
 
@@ -616,6 +620,35 @@ msgstr "Ордер ещё не подтверждён. Сначала прове
 msgctxt "stop loss or take profit"
 msgid "None"
 msgstr "Нет"
+
+#: src/ui/broker/positions.rs
+msgid "{price}, covers {percent}%"
+msgstr "{price}, покрывает {percent}%"
+
+#: src/ui/broker/positions.rs
+msgid "Triggers: {prices}."
+msgstr "Цены срабатывания: {prices}."
+
+#: src/ui/broker/positions.rs
+msgid "Covers {covered} of {size}. The rest of the position has none."
+msgstr "Покрывает {covered} из {size}. Для остальной части позиции его нет."
+
+#: src/ui/broker/positions.rs
+msgid "No stop loss waits at the broker for this position."
+msgstr "У брокера нет ожидающего стоп-лосса для этой позиции."
+
+#: src/ui/broker/positions.rs
+msgid "An order waits at {prices}, but the broker does not say whether it closes this position or opens another. Check it on the broker's own page."
+msgstr "На {prices} ждёт ордер, но брокер не сообщает, закроет он эту позицию или откроет другую. Проверьте это на сайте брокера."
+
+#: src/ui/broker/positions.rs
+msgctxt "stop loss or take profit"
+msgid "Not known"
+msgstr "Неизвестно"
+
+#: src/ui/broker/positions.rs
+msgid "No take profit waits at the broker for this position."
+msgstr "У брокера нет ожидающего тейк-профита для этой позиции."
 
 #: src/model/broker/ticket.rs
 msgid "A cancel is in progress for this order."
@@ -29634,6 +29667,10 @@ msgid "SHORT"
 msgstr "ШОРТ"
 
 #: src/ui/settings/brokers.rs
+msgid "Every order, a change of leverage and Cancel all always ask."
+msgstr "Каждый ордер, изменение плеча и «Отменить все» всегда требуют подтверждения."
+
+#: src/ui/settings/brokers.rs
 msgid "Add an API key to view your account"
 msgstr "Добавьте API-ключ, чтобы видеть свой счёт"
 
@@ -29928,3 +29965,187 @@ msgstr "Публикации средней важности"
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
 msgstr "Отмечаются янтарным цветом, а важные — красным."
+
+#: src/model/broker/ticket.rs
+msgid "There is no open position to reduce."
+msgstr "Нет открытой позиции, которую можно уменьшить."
+
+#: src/model/broker/ticket.rs
+msgid "This order is on the position's own side, so it cannot reduce it."
+msgstr "Этот ордер в ту же сторону, что и позиция, поэтому уменьшить её он не может."
+
+#: src/model/broker/ticket.rs
+msgid "The position is only {size}. An order that reduces it cannot be larger."
+msgstr "Размер позиции всего {size}. Уменьшающий её ордер не может быть больше."
+
+#: src/model/broker/ticket.rs
+msgid "Position liquidated"
+msgstr "Позиция ликвидирована"
+
+#: src/model/broker/ticket.rs
+msgid "Position reduced by the exchange"
+msgstr "Биржа уменьшила позицию"
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The exchange closed it because there was not enough margin."
+msgstr "{what}. Биржа закрыла её, потому что не хватило маржи."
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The exchange closed this much of the position against a liquidated account (auto-deleveraging)."
+msgstr "{what}. Столько от позиции биржа закрыла против ликвидированного счёта (автоделевериджинг)."
+
+#: src/trading/confirm.rs
+msgid "Can only make the position smaller"
+msgstr "Может только уменьшить позицию"
+
+#: src/trading/confirm.rs
+msgid "Opens a position"
+msgstr "Открывает позицию"
+
+#: src/trading/confirm.rs
+msgid "Adds to the position"
+msgstr "Увеличивает позицию"
+
+#: src/trading/confirm.rs
+msgid "Reduces the position"
+msgstr "Уменьшает позицию"
+
+#: src/trading/confirm.rs
+msgid "Closes the position"
+msgstr "Закрывает позицию"
+
+#: src/trading/confirm.rs
+msgid "Closes the position and opens one the other way"
+msgstr "Закрывает позицию и открывает противоположную"
+
+#: src/trading/confirm.rs
+msgid "Position now"
+msgstr "Позиция сейчас"
+
+#: src/trading/confirm.rs
+msgid "This order"
+msgstr "Этот ордер"
+
+#: src/trading/confirm.rs
+msgid "Margin needed"
+msgstr "Нужная маржа"
+
+#: src/trading/position.rs
+msgid "Close at a limit"
+msgstr "Закрыть лимитным"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage in this market is a whole number from 1 to {max}."
+msgstr "Плечо на этом рынке — целое число от 1 до {max}."
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage in {market} is now {terms}."
+msgstr "Плечо на {market} теперь {terms}."
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "The connection changed. Nothing was sent. Open the leverage again."
+msgstr "Подключение изменилось. Ничего не отправлено. Откройте плечо ещё раз."
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage and margin mode"
+msgstr "Плечо и режим маржи"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Reading what is in force…"
+msgstr "Читаем текущие настройки…"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage not changed"
+msgstr "Плечо не изменено"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage not read"
+msgstr "Плечо не прочитано"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "This market allows isolated margin only."
+msgstr "На этом рынке доступна только изолированная маржа."
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "This market allows cross margin only."
+msgstr "На этом рынке доступна только кросс-маржа."
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "At most {max}×"
+msgstr "Не больше {max}×"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Change the leverage?"
+msgstr "Изменить плечо?"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "It applies to this market on your account, to an open position at once: its margin and liquidation price change with it. Higher leverage means liquidation closer to the price."
+msgstr "Действует для этого рынка на вашем счёте и сразу для открытой позиции: вместе с плечом меняются её маржа и цена ликвидации. Чем выше плечо, тем ближе ликвидация к текущей цене."
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Change leverage"
+msgstr "Изменить плечо"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "In force now"
+msgstr "Действует сейчас"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Afterwards"
+msgstr "После изменения"
+
+#: src/ui/broker/position_sheet.rs
+msgid "That position is closed."
+msgstr "Эта позиция закрыта."
+
+#: src/ui/broker/position_sheet.rs
+msgid "Protect position"
+msgstr "Защитить позицию"
+
+#: src/ui/broker/position_sheet.rs
+msgid "{market} {side} {size} {asset} from {entry}"
+msgstr "{market} {side} {size} {asset} от {entry}"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Review order"
+msgstr "Проверить ордер"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Mark {price}"
+msgstr "Метка {price}"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Trigger price"
+msgstr "Цена срабатывания"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Asking the broker to check this order…"
+msgstr "Просим брокера проверить этот ордер…"
+
+#: src/ui/broker/position_sheet.rs
+msgid "This sends an order to {name}. No real money is used."
+msgstr "Ордер будет отправлен в {name}. Реальные деньги не используются."
+
+#: src/ui/broker/position_sheet.rs
+msgid "Place this protection?"
+msgstr "Поставить эту защиту?"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Close this position?"
+msgstr "Закрыть эту позицию?"
+
+#: src/ui/broker/positions.rs
+msgid "Stop loss or take profit"
+msgstr "Стоп-лосс или тейк-профит"
+
+#: src/ui/trade/order_sheet/form.rs
+msgid "What the part of the order that opens a position holds as margin, by the venue's rule. An order that only reduces needs none."
+msgstr "Сколько маржи по правилам площадки удержит та часть ордера, которая открывает позицию. Ордеру, который только уменьшает позицию, маржа не нужна."
+
+#: src/ui/trade/order_sheet/review.rs
+msgid "Place this order?"
+msgstr "Отправить этот ордер?"
+
+#: src/ui/trade/order_sheet/form.rs
+msgid "If your position is closed before this order fills, the order opens one the other way. Turn on Reduce only to prevent that."
+msgstr "Если позиция закроется раньше, чем исполнится этот ордер, он откроет противоположную. Чтобы этого не случилось, включите «Только уменьшение»."

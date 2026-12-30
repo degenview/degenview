@@ -83,7 +83,7 @@ fn check(
     let access = backend.market(&market());
     let rules = access.rules().expect("a market of this venue");
     assert!(rules.caps.allows(OrderClass::Market) && rules.caps.allows(OrderClass::Limit));
-    assert!(rules.price_increment > Decimal::ZERO && rules.size_increment > Decimal::ZERO);
+    assert!(rules.price_step.near() > Decimal::ZERO && rules.size_increment > Decimal::ZERO);
     assert_eq!(rules.base_asset, "BTC");
     assert_eq!(rules.quote_asset, probe.quote);
 

@@ -40,6 +40,7 @@ fn order() -> LiveOrder {
         updated_ms: None,
         reason: None,
         stop_triggered: false,
+        acts_on: Default::default(),
     }
 }
 
@@ -50,6 +51,7 @@ fn spec() -> ProductSpec {
         quote: "USD".to_owned(),
         display_name: "BTC-USD".to_owned(),
         price_increment: d("0.01"),
+        price_figures: None,
         base_increment: d("0.001"),
         quote_increment: d("0.01"),
         base_min: d("0.01"),

@@ -18,6 +18,7 @@ use eframe::egui::{self, Color32, FontId, Pos2, Rect, Sense, Vec2};
 
 use crate::i18n::tr;
 use crate::model::broker::chart::Unavailable;
+use crate::model::broker::ticket::PriceStep;
 use crate::model::broker::ticket::display;
 use crate::trading::model::{ChartPosition, StatTone};
 use crate::ui::accessibility;
@@ -139,7 +140,7 @@ pub struct BrokerCardState {
     /// In: the open positions' prices, drawn with the order lines.
     pub positions: Vec<PositionLine>,
     /// In: the market's price step, to put a dropped line on it.
-    pub price_increment: Option<Decimal>,
+    pub price_step: Option<PriceStep>,
     /// Out: what the user did to the lines.
     pub actions: Vec<BrokerOverlayAction>,
 }
@@ -266,9 +267,9 @@ impl BrokerCardState {
     }
 
     /// Where a dragged line would land: the pointer's price on the chart's scale, on the market's
-    /// increment. `None` without a price step (so nothing is proposed that could not be valid).
+    /// step. `None` without a price step (so nothing is proposed that could not be valid).
     fn landing_price(&self, scale: &PriceScale, y: f32) -> Option<Decimal> {
-        validate::snap_to_increment(scale.price(y), self.price_increment?)
+        self.price_step?.snap(scale.price(y))
     }
 }
 
@@ -497,14 +498,14 @@ mod tests {
     #[test]
     fn a_dropped_line_lands_on_the_markets_price_step_and_never_without_one() {
         let mut state = BrokerCardState {
-            price_increment: Some(d("0.5")),
+            price_step: Some(PriceStep::fixed(d("0.5"))),
             ..BrokerCardState::default()
         };
         let scale = PriceScale::linear(0.0, 200.0, 0.0, 200.0);
         // y = 100 is price 100; y = 99.8 is 100.2, which rounds to the step 100.0.
         assert_eq!(state.landing_price(&scale, 99.8), Some(d("100")));
         assert_eq!(state.landing_price(&scale, 99.0), Some(d("101")));
-        state.price_increment = None;
+        state.price_step = None;
         assert_eq!(
             state.landing_price(&scale, 99.0),
             None,
@@ -572,7 +573,7 @@ mod tests {
         BrokerCardState {
             show_lines: true,
             lines: vec![line()],
-            price_increment: Some(d("0.5")),
+            price_step: Some(PriceStep::fixed(d("0.5"))),
             ..BrokerCardState::default()
         }
     }

@@ -65,7 +65,7 @@ pub fn market_hero(ui: &mut Ui, hero: &Hero) {
     let mut left = rect.left();
     if let Some(source) = hero.source {
         let icon = Rect::from_min_size(pos2(left, rect.center().y - LOGO / 2.0), Vec2::splat(LOGO));
-        kit::chart_icon(ui, icon, hero.symbol, source, false);
+        kit::chart_icon_with_label(ui, icon, hero.symbol, hero.name, source, false);
         left += LOGO + 10.0;
     }
     // The right column first: the symbol gives way to it, not the other way round.

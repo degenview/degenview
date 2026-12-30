@@ -10,7 +10,7 @@ use degenview_brokers::{Decimal, MarketRef, Side};
 
 use crate::host::paper::PaperHost;
 use crate::i18n::{tr, tr_c};
-use crate::model::broker::ticket::display;
+use crate::model::broker::ticket::{PriceStep, display};
 use crate::model::broker::venue::TradingVenue;
 use crate::model::paper::ticket::{TicketDraft as PaperTicket, TicketField};
 use crate::model::paper::{
@@ -110,6 +110,7 @@ pub(crate) fn order_row(order: &PaperOrder) -> OrderRow {
         side: side(order.side),
         kind: kind_label(order.kind).to_owned(),
         market_order: order.kind == PaperOrderType::Market,
+        triggers: matches!(order.kind, PaperOrderType::Stop | PaperOrderType::StopLimit),
         price: order.limit_price.or(order.stop_price).map(dec),
         trigger: order.limit_price.and(order.stop_price).map(dec),
         filled: dec(order.filled_quantity),
@@ -344,7 +345,7 @@ impl TradingBackend for PaperBackend {
             base_asset: crate::model::paper::ticket::base_symbol(&instrument),
             quote_asset: instrument.money_currency(),
             price_unit: instrument.price_unit(),
-            price_increment: dec(instrument.tick_size),
+            price_step: PriceStep::fixed(dec(instrument.tick_size)),
             price_precision: dec(crate::model::paper::format::price_precision(&instrument)),
             size_increment: dec(instrument.quantity_increment),
             min_size: dec(instrument.minimum_quantity),
@@ -360,6 +361,7 @@ impl TradingBackend for PaperBackend {
                 stop_limit_time_in_force: vec![TimeInForce::GoodTilCancelled, TimeInForce::Day],
                 post_only: false,
                 reduce_only: false,
+                margin: false,
                 brackets: true,
                 quote_sized_market: false,
                 shorting: true,
@@ -405,7 +407,7 @@ impl TradingBackend for PaperBackend {
             return DraftCheck {
                 issues: vec![DraftIssue::new(DraftField::Order, no_account())],
                 missing,
-                estimate: Estimate::default(),
+                ..DraftCheck::default()
             };
         };
         let mut issues: Vec<DraftIssue> = ticket
@@ -437,6 +439,7 @@ impl TradingBackend for PaperBackend {
                 fee: ticket.estimated_fee().map(dec),
                 margin: ticket.required_margin().map(dec),
             },
+            ..DraftCheck::default()
         }
     }
 
@@ -464,6 +467,7 @@ impl TradingBackend for PaperBackend {
         Binding {
             account: account.map(|a| a.id.to_string()).unwrap_or_default(),
             generation: 0,
+            connected: 0,
         }
     }
 
@@ -492,6 +496,7 @@ impl TradingBackend for PaperBackend {
                 average_price: ticket.market_price().map(dec),
                 problems: Vec::new(),
                 warnings: Vec::new(),
+                ..PreviewResult::default()
             },
             Err(error) => PreviewResult {
                 accepted: false,

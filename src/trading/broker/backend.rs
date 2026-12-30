@@ -13,10 +13,11 @@ use degenview_brokers::model::position::MarginSummary;
 use degenview_brokers::model::reducer::{OrderView, OverlayKind};
 use degenview_brokers::model::valuation;
 use degenview_brokers::{
-    AccountId, Broker, BrokerError, BrokerSnapshot, Capabilities, ClientOrderId, Decimal,
-    ErrorKind, LiveFill, LiveOrder, LookedUp, MarginMode, MarketRef, OrderId, OrderKind, OrderSize,
-    OrderStatus, OrderType, Pending, PendingState, PendingView, Position, PositionSide,
-    ProductResolution, ProductSpec, Quote, Side, Status, TifKind,
+    AccountId, Approved, Broker, BrokerError, BrokerRuntime, BrokerSnapshot, Capabilities,
+    ClientOrderId, Closes, Decimal, ErrorKind, LiveFill, LiveOrder, LookedUp, MarginMode,
+    MarketRef, OrderDraft, OrderId, OrderKind, OrderSize, OrderStatus, OrderType, Pending,
+    PendingState, PendingView, Position, PositionSide, ProductId, ProductResolution, ProductSpec,
+    Quote, Side, Status, TifKind, TriggerRole,
 };
 
 use super::commands::{Answer, BrokerCommands, CancelReport, HistoryChoice, cancel_report};
@@ -24,7 +25,7 @@ use crate::host::broker::{BrokerHost, Connection};
 use crate::i18n::{tr, tr_c, tr_n};
 use crate::model::broker;
 use crate::model::broker::chart::ChartTrading;
-use crate::model::broker::ticket::{self as rules, StatusTone};
+use crate::model::broker::ticket::{self as rules, PriceStep, StatusTone};
 use crate::model::broker::venue::TradingVenue;
 use crate::trading::backend::TradingBackend;
 use crate::trading::draft::{
@@ -35,10 +36,11 @@ use crate::trading::edit::EditVenue;
 use crate::trading::model::{
     AccountStats, AccountStrip, Amount, BackendState, BalanceRow, Binding, ChartLines, ChartOrder,
     ChartPosition, FillRow, Hero, HeroNote, MarketAccess, MarketRules, Note, OrderClass, OrderRow,
-    Page, PositionRow, QuoteView, RowStatus, StatCell, StatTone, TicketCaps, TimeInForce, Tone,
-    Trend, Unavailable, UnavailableKind, VenueInfo, VenueKind,
+    Page, PositionRow, Protection, QuoteView, RowStatus, StatCell, StatTone, TicketCaps,
+    TimeInForce, Tone, Trend, Unavailable, UnavailableKind, VenueInfo, VenueKind,
 };
 use crate::trading::money;
+use crate::trading::position::PositionVenue;
 use crate::trading::task::Task;
 use degenview_brokers::edit_session::EditSource;
 use degenview_brokers::model::ticket::{
@@ -49,7 +51,7 @@ use degenview_brokers::model::ticket::{
 const PAGE: u32 = 100;
 
 /// A request to the broker's runtime, as a task the screens poll.
-fn answer<T, U>(pending: Pending<T>, map: impl Fn(T) -> U + Send + 'static) -> Answer<U>
+pub(super) fn answer<T, U>(pending: Pending<T>, map: impl Fn(T) -> U + Send + 'static) -> Answer<U>
 where
     T: Send + 'static,
     U: Clone + Send + 'static,
@@ -79,31 +81,42 @@ impl BrokerBackend {
         self.broker.descriptor().id
     }
 
-    fn snapshot(&self) -> Option<Arc<BrokerSnapshot>> {
+    pub(super) fn snapshot(&self) -> Option<Arc<BrokerSnapshot>> {
         self.host.snapshot(self.id())
+    }
+
+    /// The connection, for a question about the venue rather than an order.
+    pub(super) fn runtime(&self) -> Result<Arc<degenview_brokers::BrokerRuntime>, String> {
+        self.host
+            .runtime(self.id())
+            .ok_or_else(|| not_connected_text().to_owned())
     }
 
     /// The connection `binding` names, if it is still the one running. The crate's worker checks
     /// the account again on its own thread: this refuses early and says why.
-    fn runtime_for(
+    pub(super) fn runtime_for(
         &self,
         binding: &Binding,
     ) -> Result<Arc<degenview_brokers::BrokerRuntime>, String> {
-        let Some(runtime) = self.host.runtime(self.id()) else {
-            return Err(not_connected_text().to_owned());
-        };
-        if binding.account.is_empty() || runtime.generation() != binding.generation {
+        let runtime = self.runtime()?;
+        if binding.account.is_empty()
+            || runtime.generation() != binding.generation
+            || runtime.snapshot().connected != binding.connected
+        {
             return Err(tr!("The connection changed since the order was set up. Nothing was sent. Check the order again.").to_owned());
         }
         Ok(runtime)
     }
 
-    fn market_of(&self, market: &MarketRef) -> Option<Market> {
+    pub(super) fn market_of(&self, market: &MarketRef) -> Option<Market> {
+        self.market_for(&self.product(market)?)
+    }
+
+    pub(super) fn market_for(&self, product: &ProductId) -> Option<Market> {
         let snapshot = self.snapshot()?;
-        let product = self.product(market)?;
-        let spec = snapshot.product(&product)?.clone();
-        let caps = snapshot.capabilities_of(&product)?.clone();
-        let quote = self.host.quote(self.id(), &product);
+        let spec = snapshot.product(product)?.clone();
+        let caps = snapshot.capabilities_of(product)?.clone();
+        let quote = self.host.quote(self.id(), product);
         Some(Market {
             snapshot,
             spec,
@@ -112,7 +125,7 @@ impl BrokerBackend {
         })
     }
 
-    fn product(&self, market: &MarketRef) -> Option<degenview_brokers::ProductId> {
+    pub(super) fn product(&self, market: &MarketRef) -> Option<ProductId> {
         match self.broker.resolve_market(market) {
             ProductResolution::Market(product) => Some(product),
             _ => None,
@@ -185,6 +198,7 @@ impl BrokerCommands for BrokerBackend {
             return Task::ready(Err(not_connected_text().to_owned()));
         };
         let source = source_of(self.id());
+        let snapshot = self.snapshot();
         answer(
             runtime.history(
                 HistoryFilter {
@@ -198,7 +212,7 @@ impl BrokerCommands for BrokerBackend {
                 items: page
                     .items
                     .iter()
-                    .map(|order| history_row(order, source))
+                    .map(|order| history_row(order, snapshot.as_deref(), source))
                     .collect(),
                 next: page.next_cursor,
             },
@@ -251,16 +265,24 @@ fn statuses_of(choice: HistoryChoice) -> Vec<OrderStatus> {
 }
 
 /// A finished order as the History tab shows it: its price is what it filled at, if it did.
-fn history_row(order: &LiveOrder, source: Option<degenview_market_core::DataSource>) -> OrderRow {
+fn history_row(
+    order: &LiveOrder,
+    snapshot: Option<&BrokerSnapshot>,
+    source: Option<degenview_market_core::DataSource>,
+) -> OrderRow {
     let (size, spend) = rules::base_and_spend(order.size);
     let (label, status_tone) = rules::status_label(order.status);
     OrderRow {
         id: order.id.as_str().to_owned(),
         market: order.product.as_str().to_owned(),
-        name: order.product.as_str().to_owned(),
+        name: snapshot.map_or_else(
+            || order.product.as_str().to_owned(),
+            |snapshot| name_in(snapshot, &order.product),
+        ),
         side: order.side,
         kind: rules::type_label(order),
         market_order: order.order_type == OrderType::Market,
+        triggers: order.stop_price.is_some() && !order.stop_triggered,
         price: order.average_price.or(order.limit_price),
         trigger: None,
         filled: order.filled_size,
@@ -289,7 +311,10 @@ fn fill_row(fill: &LiveFill, snapshot: Option<&BrokerSnapshot>) -> FillRow {
     FillRow {
         id: fill.id.clone(),
         time_ms: fill.time_ms,
-        market: fill.product.as_str().to_owned(),
+        market: snapshot.map_or_else(
+            || fill.product.as_str().to_owned(),
+            |snapshot| name_in(snapshot, &fill.product),
+        ),
         side: fill.side,
         price: snapshot
             .and_then(|snapshot| snapshot.product(&fill.product))
@@ -389,7 +414,7 @@ fn caps_of(caps: &Capabilities) -> TicketCaps {
                 OrderType::Market => Some(OrderClass::Market),
                 OrderType::Limit => Some(OrderClass::Limit),
                 OrderType::StopLimit => Some(OrderClass::StopLimit),
-                // Kinds of orders only listed, never offered in the sheet.
+                // Kinds of orders only listed, or offered on a position and not in the sheet.
                 OrderType::StopMarket
                 | OrderType::TakeProfit
                 | OrderType::TakeProfitMarket
@@ -399,10 +424,12 @@ fn caps_of(caps: &Capabilities) -> TicketCaps {
         time_in_force: times_in_force(&caps.tif),
         stop_limit_time_in_force: times_in_force(&caps.stop_limit_tif),
         post_only: caps.post_only,
-        reduce_only: false,
+        reduce_only: caps.allows_reduce_only(),
+        margin: caps.margin.is_some(),
         brackets: caps.brackets,
         quote_sized_market: caps.quote_sized_market,
-        shorting: false,
+        // On margin a sell opens a short; nothing has to be held.
+        shorting: caps.margin.is_some(),
         edit_in_place: caps.native_edit || caps.atomic_replace,
     }
 }
@@ -437,10 +464,11 @@ fn order_row(view: &OrderView, snapshot: &BrokerSnapshot) -> OrderRow {
     OrderRow {
         id: order.id.as_str().to_owned(),
         market: order.product.as_str().to_owned(),
-        name: order.product.as_str().to_owned(),
+        name: name_in(snapshot, &order.product),
         side: order.side,
         kind: rules::type_label(order),
         market_order: order.order_type == OrderType::Market,
+        triggers: order.stop_price.is_some() && !order.stop_triggered,
         price: order.limit_price.or(order.stop_price),
         trigger: order.limit_price.and(order.stop_price),
         filled: order.filled_size,
@@ -489,13 +517,41 @@ fn pnl_figure(pnl: Decimal, asset: &str) -> (String, StatTone) {
     (format!("{sign}{}", money::money(pnl, asset)), tone)
 }
 
-/// A position's prices in its market's step, or as the venue wrote them when the market's rules are
-/// not read.
+/// A position's own prices (its average entry, its mark, its liquidation price) with the digits its
+/// market has, or as the venue wrote them when the market's rules are not read.
 fn position_price(snapshot: &BrokerSnapshot, position: &Position, price: Decimal) -> String {
     snapshot.product(&position.product).map_or_else(
         || rules::display(price),
-        |spec| rules::price_display(price, spec),
+        |spec| rules::worked_out_price_display(price, spec),
     )
+}
+
+/// What `order` does for a position it would close, when it waits for a price to do it.
+fn role_of(order: &LiveOrder) -> Option<TriggerRole> {
+    match order.order_type {
+        OrderType::StopMarket | OrderType::StopLimit => Some(TriggerRole::StopLoss),
+        OrderType::TakeProfit | OrderType::TakeProfitMarket => Some(TriggerRole::TakeProfit),
+        _ => None,
+    }
+}
+
+/// The short type on an order's line. A stop is called a stop loss only where the venue says that it
+/// can do nothing but close a position held: in hedge mode one on the same side may open another.
+pub(crate) fn chart_tag(order: &LiveOrder, positions: &[Position]) -> &'static str {
+    let protects = || {
+        let closes = |held| order.closes(held) == Closes::Yes;
+        positions.iter().any(closes)
+    };
+    match order.order_type {
+        OrderType::StopLimit if protects() => "SL-LMT",
+        OrderType::StopLimit => "STP-LMT",
+        OrderType::StopMarket if protects() => "SL",
+        OrderType::StopMarket => "STP",
+        OrderType::TakeProfit => "TP-LMT",
+        OrderType::TakeProfitMarket => "TP",
+        OrderType::Market => "MKT",
+        _ => "LMT",
+    }
 }
 
 pub(crate) fn position_rows(snapshot: &BrokerSnapshot) -> Vec<PositionRow> {
@@ -505,7 +561,8 @@ pub(crate) fn position_rows(snapshot: &BrokerSnapshot) -> Vec<PositionRow> {
         .map(|position| {
             let price = |price| position_price(snapshot, position, price);
             PositionRow {
-                market: position.product.as_str().to_owned(),
+                product: position.product.as_str().to_owned(),
+                market: name_in(snapshot, &position.product),
                 source: source_of(snapshot.broker),
                 long: position.side == PositionSide::Long,
                 size: position.size,
@@ -522,9 +579,87 @@ pub(crate) fn position_rows(snapshot: &BrokerSnapshot) -> Vec<PositionRow> {
                 pnl: position
                     .unrealized_pnl
                     .map(|pnl| pnl_figure(pnl, &position.settle_asset)),
+                stop_loss: protection(snapshot, position, TriggerRole::StopLoss),
+                take_profit: protection(snapshot, position, TriggerRole::TakeProfit),
+                protect_hint: protect_blocker(snapshot, position).map(str::to_owned),
             }
         })
         .collect()
+}
+
+/// Why no stop loss or take profit can be placed on `position`, or `None` when one can.
+fn protect_blocker(snapshot: &BrokerSnapshot, position: &Position) -> Option<&'static str> {
+    match snapshot.capabilities_of(&position.product) {
+        None => Some(not_read_text()),
+        Some(caps) if !caps.order_types.contains(&OrderType::StopMarket) => {
+            Some(tr!("This broker takes no stop loss or take profit here."))
+        }
+        Some(_) => None,
+    }
+}
+
+/// What of `role` waits at the venue for `position`: only orders it lists as open, never one that
+/// was typed or is on its way.
+fn protection(
+    snapshot: &BrokerSnapshot,
+    position: &Position,
+    role: TriggerRole,
+) -> Option<Protection> {
+    // Before the first list of orders nothing is known about them.
+    snapshot.last_sync_ms?;
+    let orders = snapshot.orders.iter().map(|view| &view.order);
+    let spec = snapshot.product(&position.product);
+    Some(protection_by(orders, position, role, spec))
+}
+
+/// The same from the `orders` listed. One that the venue does not say enough of is not counted: it is
+/// told apart, so that the position reads neither as protected nor as if nothing waited.
+fn protection_by<'a>(
+    orders: impl Iterator<Item = &'a LiveOrder>,
+    position: &Position,
+    role: TriggerRole,
+    spec: Option<&ProductSpec>,
+) -> Protection {
+    let (mut waiting, mut unclear) = (Vec::new(), Vec::new());
+    for order in orders {
+        let waits = role_of(order) == Some(role)
+            && order.status == OrderStatus::Open
+            && !order.stop_triggered;
+        // One without a size of its own is for the whole position.
+        let size = order
+            .size
+            .map_or(Some(position.size), |_| order.remaining_base());
+        let (Some(price), Some(size)) = (order.stop_price.filter(|_| waits), size) else {
+            continue;
+        };
+        match order.closes(position) {
+            Closes::Yes => waiting.push((price, size)),
+            Closes::NotKnown => unclear.push((price, size)),
+            Closes::No => {}
+        }
+    }
+    // A long loses as the price falls and gains as it rises, a short the other way round.
+    let falling = (position.side == PositionSide::Long) == (role == TriggerRole::StopLoss);
+    for orders in [&mut waiting, &mut unclear] {
+        orders.sort();
+        if falling {
+            orders.reverse();
+        }
+    }
+    // Prices the user set: as they are, to the last digit.
+    let exactly = |(price, _): &(Decimal, Decimal)| {
+        spec.map_or_else(
+            || rules::display(*price),
+            |spec| rules::price_display(*price, spec),
+        )
+    };
+    let covered: Decimal = waiting.iter().map(|(_, size)| *size).sum();
+    Protection {
+        triggers: waiting.iter().map(exactly).collect(),
+        unclear: unclear.iter().map(exactly).collect(),
+        covered: covered.min(position.size),
+        size: position.size,
+    }
 }
 
 /// The account's margin, the asset holding the most first: a venue lists them in no stated order.
@@ -556,8 +691,21 @@ pub(crate) fn margin_stats(snapshot: &BrokerSnapshot) -> AccountStats {
             |(margin, value)| money::money(value, &margin.asset),
         )
     };
+    // Where the venue states it for each position alone, the total is their sum.
+    let summed = |asset: &str| -> Option<Decimal> {
+        let of_asset = |position: &&Position| position.settle_asset == asset;
+        let positions: Vec<&Position> = snapshot.positions.iter().filter(of_asset).collect();
+        if positions.is_empty() {
+            return None;
+        }
+        positions
+            .into_iter()
+            .map(|position| position.unrealized_pnl)
+            .sum()
+    };
     let pnl = margin.and_then(|m| {
         m.unrealized_pnl
+            .or_else(|| summed(&m.asset))
             .map(|pnl| pnl_figure(pnl, m.asset.as_str()))
     });
     let cell = |title: String, value: String, tone, help: String| StatCell {
@@ -641,7 +789,7 @@ pub(crate) fn order_rows(snapshot: &BrokerSnapshot) -> Vec<OrderRow> {
     let mut rows: Vec<OrderRow> = snapshot
         .pending
         .iter()
-        .map(|pending| pending_row(pending, snapshot.broker))
+        .map(|pending| pending_row(pending, snapshot))
         .collect();
     let mut orders: Vec<OrderRow> = snapshot
         .orders
@@ -653,7 +801,7 @@ pub(crate) fn order_rows(snapshot: &BrokerSnapshot) -> Vec<OrderRow> {
     rows
 }
 
-fn pending_row(pending: &PendingView, broker: degenview_brokers::BrokerId) -> OrderRow {
+fn pending_row(pending: &PendingView, snapshot: &BrokerSnapshot) -> OrderRow {
     let draft = &pending.draft;
     let (kind, price, trigger, size, spend) = match &draft.kind {
         OrderKind::Market {
@@ -689,6 +837,20 @@ fn pending_row(pending: &PendingView, broker: degenview_brokers::BrokerId) -> Or
             Some(*base_size),
             None,
         ),
+        OrderKind::Trigger {
+            base_size,
+            trigger_price,
+            role,
+        } => (
+            match role {
+                TriggerRole::StopLoss => tr!("Stop loss"),
+                TriggerRole::TakeProfit => tr!("Take profit"),
+            },
+            Some(*trigger_price),
+            None,
+            Some(*base_size),
+            None,
+        ),
     };
     let unconfirmed = pending.state == PendingState::Unknown;
     let waits_for = if unconfirmed {
@@ -699,10 +861,14 @@ fn pending_row(pending: &PendingView, broker: degenview_brokers::BrokerId) -> Or
     OrderRow {
         id: pending.client_id.0.clone(),
         market: draft.product.as_str().to_owned(),
-        name: draft.product.as_str().to_owned(),
+        name: name_in(snapshot, &draft.product),
         side: draft.side,
         kind: kind.to_owned(),
         market_order: matches!(draft.kind, OrderKind::Market { .. }),
+        triggers: matches!(
+            draft.kind,
+            OrderKind::StopLimit { .. } | OrderKind::Trigger { .. }
+        ),
         price,
         trigger,
         filled: Decimal::ZERO,
@@ -726,7 +892,7 @@ fn pending_row(pending: &PendingView, broker: degenview_brokers::BrokerId) -> Or
         note: None,
         edit_hint: Some(waits_for.to_owned()),
         cancel_hint: Some(waits_for.to_owned()),
-        source: source_of(broker),
+        source: source_of(snapshot.broker),
         tag: None,
         unconfirmed,
         pending: true,
@@ -735,20 +901,21 @@ fn pending_row(pending: &PendingView, broker: degenview_brokers::BrokerId) -> Or
 }
 
 /// What a draft needs to be read against one market at this broker.
-struct Market {
+pub(super) struct Market {
     snapshot: Arc<BrokerSnapshot>,
-    spec: ProductSpec,
-    caps: Capabilities,
+    pub(super) spec: ProductSpec,
+    pub(super) caps: Capabilities,
     quote: Option<Quote>,
 }
 
 impl Market {
-    fn context(&self) -> TicketContext<'_> {
+    pub(super) fn context(&self) -> TicketContext<'_> {
         TicketContext {
             spec: &self.spec,
             caps: &self.caps,
             quote: self.quote.as_ref(),
             balances: &self.snapshot.balances,
+            positions: &self.snapshot.positions,
             fees: self.snapshot.fees.as_ref(),
             now_ms: crate::clock::now_ms(),
         }
@@ -774,7 +941,103 @@ fn ticket_of(draft: &TradeDraft) -> TicketDraft {
             TimeInForce::GoodTilCancelled => TicketTif::GoodTilCancelled,
         },
         post_only: draft.post_only,
+        reduce_only: draft.reduce_only,
     }
+}
+
+fn name_in(snapshot: &BrokerSnapshot, product: &ProductId) -> String {
+    rules::market_name(product, snapshot.product(product))
+}
+
+pub(super) fn not_read_text() -> &'static str {
+    tr!("The market's rules have not been read yet.")
+}
+
+/// What is wrong with a ticket and what it would come to. A field left empty is not yet a fault;
+/// the ticket reports it as one, so it is dropped.
+pub(super) fn check_ticket(
+    ticket: &TicketDraft,
+    missing: Vec<DraftField>,
+    context: &TicketContext,
+) -> DraftCheck {
+    let issues = ticket
+        .issues(context)
+        .into_iter()
+        .map(|issue| DraftIssue::new(field_of(issue.field), rules::issue_text(&issue)))
+        .filter(|issue| !missing.contains(&issue.field))
+        .collect();
+    let estimate = ticket.estimate(context);
+    let reduce_only = ticket.only_reduces(context);
+    let by_itself = TicketDraft {
+        reduce_only: None,
+        ..ticket.clone()
+    };
+    DraftCheck {
+        reduce_only,
+        may_turn_round: ticket.kind == TicketKind::Limit
+            && ticket.tif == TicketTif::GoodTilCancelled
+            && !reduce_only
+            && by_itself.only_reduces(context),
+        issues,
+        missing,
+        estimate: Estimate {
+            reference: estimate.reference,
+            notional: estimate.notional,
+            fee: estimate.fee,
+            margin: None,
+        },
+    }
+}
+
+fn order_of(ticket: &TicketDraft, market: &Market) -> Result<OrderDraft, String> {
+    ticket.build(&market.context()).map_err(|issues| {
+        issues.first().map_or_else(
+            || "The order is not complete.".to_owned(),
+            rules::issue_text,
+        )
+    })
+}
+
+/// Asks the venue what an order would do.
+pub(super) fn ask_preview(
+    runtime: &BrokerRuntime,
+    ticket: &TicketDraft,
+    market: &Market,
+    binding: &Binding,
+) -> Task<Result<PreviewResult, String>> {
+    let order = match order_of(ticket, market) {
+        Ok(order) => order,
+        Err(text) => return Task::ready(Err(text)),
+    };
+    let pending = runtime.preview(order, AccountId::new(binding.account.as_str()));
+    answer(pending, |preview| PreviewResult {
+        accepted: preview.is_acceptable(),
+        total: preview.order_total,
+        fee: preview.fees,
+        average_price: preview.estimated_average_price,
+        problems: preview.problems.iter().map(|p| p.text.clone()).collect(),
+        approves: preview.approved(),
+        warnings: preview.warnings,
+        position: preview.position,
+    })
+}
+
+/// Sends an order with what the user approved of it, to the connection it was reviewed against.
+pub(super) fn send_order(
+    runtime: &BrokerRuntime,
+    ticket: &TicketDraft,
+    approved: Approved,
+    market: &Market,
+    binding: &Binding,
+) -> Task<SubmitResult> {
+    let order = match order_of(ticket, market) {
+        Ok(order) => OrderDraft { approved, ..order },
+        Err(text) => return Task::ready(Err(text)),
+    };
+    let pending = runtime.submit(order, AccountId::new(binding.account.as_str()));
+    answer(pending, |placed| Submitted {
+        id: placed.order_id.as_str().to_owned(),
+    })
 }
 
 fn field_of(field: TicketField) -> DraftField {
@@ -982,7 +1245,7 @@ impl TradingBackend for BrokerBackend {
     }
 
     fn available(&self, market: &MarketRef, side: Side) -> Option<Amount> {
-        let snapshot = self.snapshot()?;
+        let snapshot = self.snapshot().filter(|_| !self.holds_positions())?;
         let product = self.product(market)?;
         let spec = snapshot.product(&product)?;
         let asset = match side {
@@ -1011,7 +1274,7 @@ impl TradingBackend for BrokerBackend {
                         base_asset: spec.base.clone(),
                         quote_asset: spec.quote.clone(),
                         price_unit: spec.quote.clone(),
-                        price_increment: spec.price_increment,
+                        price_step: PriceStep::of(spec),
                         price_precision: spec.price_increment,
                         size_increment: spec.base_increment,
                         min_size: spec.base_min,
@@ -1049,45 +1312,26 @@ impl TradingBackend for BrokerBackend {
         let missing = draft.missing();
         let Some(found) = self.market_of(market) else {
             return DraftCheck {
-                issues: vec![DraftIssue::new(
-                    DraftField::Order,
-                    tr!("The market's rules have not been read yet."),
-                )],
+                issues: vec![DraftIssue::new(DraftField::Order, not_read_text())],
                 missing,
-                estimate: Estimate::default(),
+                ..DraftCheck::default()
             };
         };
         if draft.class == OrderClass::Stop {
             return DraftCheck {
                 issues: vec![DraftIssue::new(DraftField::Order, no_stop())],
                 missing,
-                estimate: Estimate::default(),
+                ..DraftCheck::default()
             };
         }
-        let ticket = ticket_of(draft);
-        let context = found.context();
-        // A field left empty is not yet a fault; the ticket reports it as one, so it is dropped.
-        let issues = ticket
-            .issues(&context)
-            .into_iter()
-            .map(|issue| DraftIssue::new(field_of(issue.field), rules::issue_text(&issue)))
-            .filter(|issue| !missing.contains(&issue.field))
-            .collect();
-        let estimate = ticket.estimate(&context);
-        DraftCheck {
-            issues,
-            missing,
-            estimate: Estimate {
-                reference: estimate.reference,
-                notional: estimate.notional,
-                fee: estimate.fee,
-                margin: None,
-            },
-        }
+        check_ticket(&ticket_of(draft), missing, &found.context())
     }
 
     fn max_size(&self, market: &MarketRef, side: Side, price: Option<Decimal>) -> Option<Decimal> {
-        let found = self.market_of(market)?;
+        // On margin the size is not bounded by a balance, and the venue's preview says what is.
+        let found = self
+            .market_of(market)
+            .filter(|found| found.caps.margin.is_none())?;
         let available = |asset: &str| -> Decimal {
             found
                 .snapshot
@@ -1121,6 +1365,7 @@ impl TradingBackend for BrokerBackend {
                 snapshot.account.as_ref().map(|account| Binding {
                     account: account.id.as_str().to_owned(),
                     generation: snapshot.generation,
+                    connected: snapshot.connected,
                 })
             })
             .unwrap_or_default()
@@ -1133,39 +1378,13 @@ impl TradingBackend for BrokerBackend {
         binding: &Binding,
     ) -> Task<Result<PreviewResult, String>> {
         let Some(found) = self.market_of(market) else {
-            return Task::ready(Err(
-                tr!("The market's rules have not been read yet.").to_owned()
-            ));
+            return Task::ready(Err(not_read_text().to_owned()));
         };
         let runtime = match self.runtime_for(binding) {
             Ok(runtime) => runtime,
             Err(text) => return Task::ready(Err(text)),
         };
-        let order = match ticket_of(draft).build(&found.context()) {
-            Ok(order) => order,
-            Err(issues) => {
-                let text = issues.first().map_or_else(
-                    || "The order is not complete.".to_owned(),
-                    rules::issue_text,
-                );
-                return Task::ready(Err(text));
-            }
-        };
-        let pending = runtime.preview(order, AccountId::new(binding.account.as_str()));
-        Task::new(move || {
-            pending.poll().map(|answer| {
-                answer
-                    .map(|preview| PreviewResult {
-                        accepted: preview.is_acceptable(),
-                        total: preview.order_total,
-                        fee: preview.fees,
-                        average_price: preview.estimated_average_price,
-                        problems: preview.problems.iter().map(|p| p.text.clone()).collect(),
-                        warnings: preview.warnings.clone(),
-                    })
-                    .map_err(|error| error.to_string())
-            })
-        })
+        ask_preview(&runtime, &ticket_of(draft), &found, binding)
     }
 
     fn submit(
@@ -1175,35 +1394,14 @@ impl TradingBackend for BrokerBackend {
         binding: &Binding,
     ) -> Task<SubmitResult> {
         let Some(found) = self.market_of(market) else {
-            return Task::ready(Err(
-                tr!("The market's rules have not been read yet.").to_owned()
-            ));
+            return Task::ready(Err(not_read_text().to_owned()));
         };
         // The runtime the order was reviewed against, or none: never "whatever is connected now".
         let runtime = match self.runtime_for(binding) {
             Ok(runtime) => runtime,
             Err(text) => return Task::ready(Err(text)),
         };
-        let order = match ticket_of(draft).build(&found.context()) {
-            Ok(order) => order,
-            Err(issues) => {
-                let text = issues.first().map_or_else(
-                    || "The order is not complete.".to_owned(),
-                    rules::issue_text,
-                );
-                return Task::ready(Err(text));
-            }
-        };
-        let pending = runtime.submit(order, AccountId::new(binding.account.as_str()));
-        Task::new(move || {
-            pending.poll().map(|answer| {
-                answer
-                    .map(|placed| Submitted {
-                        id: placed.order_id.as_str().to_owned(),
-                    })
-                    .map_err(|error| error.to_string())
-            })
-        })
+        send_order(&runtime, &ticket_of(draft), draft.approved, &found, binding)
     }
 
     fn notes(&self) -> Vec<Note> {
@@ -1323,6 +1521,10 @@ impl TradingBackend for BrokerBackend {
         self.broker.descriptor().read_only
     }
 
+    fn position_venue(&self) -> Option<&dyn PositionVenue> {
+        (self.holds_positions() && !self.read_only()).then_some(self as &dyn PositionVenue)
+    }
+
     fn positions(&self) -> Option<Vec<PositionRow>> {
         if let Some(runtime) = self.host.runtime(self.id()) {
             runtime.want_positions();
@@ -1369,14 +1571,7 @@ impl TradingBackend for BrokerBackend {
                 Some(ChartOrder {
                     id: order.id.as_str().to_owned(),
                     side: order.side,
-                    tag: match order.order_type {
-                        OrderType::StopLimit => "STP-LMT",
-                        OrderType::StopMarket => "STP",
-                        OrderType::TakeProfit => "TP-LMT",
-                        OrderType::TakeProfitMarket => "TP",
-                        OrderType::Market => "MKT",
-                        _ => "LMT",
-                    },
+                    tag: chart_tag(order, &snapshot.positions),
                     price,
                     price_text: format(price),
                     remaining_text: order
@@ -1401,10 +1596,10 @@ impl TradingBackend for BrokerBackend {
                 long: position.side == PositionSide::Long,
                 size_text: rules::display(position.size),
                 entry: position.entry_price,
-                entry_text: format(position.entry_price),
+                entry_text: position_price(&snapshot, position, position.entry_price),
                 liquidation: position
                     .liquidation_price
-                    .map(|price| (price, format(price))),
+                    .map(|price| (price, position_price(&snapshot, position, price))),
                 pnl: position
                     .unrealized_pnl
                     .map(|pnl| pnl_figure(pnl, &position.settle_asset)),
@@ -1418,7 +1613,7 @@ impl TradingBackend for BrokerBackend {
         }
         Some(ChartLines {
             positions,
-            price_increment: spec.map(|spec| spec.price_increment),
+            price_step: spec.map(PriceStep::of),
             orders,
         })
     }
@@ -1446,26 +1641,117 @@ impl TradingBackend for BrokerBackend {
 
 /// How an account is named: the venue's label, and for an id long enough to be an opaque uuid its
 /// last characters, so two accounts with the same label (two default portfolios) read differently.
+/// A label that ends with them already (a shortened address) says it by itself.
 fn account_label(label: &str, id: &str) -> String {
-    const SHOWN: usize = 6;
-    if id.chars().count() > 12 {
-        let tail: String = id
-            .chars()
-            .rev()
-            .take(SHOWN)
-            .collect::<Vec<_>>()
-            .into_iter()
-            .rev()
-            .collect();
-        format!("{label} · …{tail}")
-    } else {
+    let count = id.chars().count();
+    let last = |shown: usize| -> String { id.chars().skip(count - shown).collect() };
+    if count <= 12 || label.ends_with(&last(4)) {
         label.to_owned()
+    } else {
+        format!("{label} · …{}", last(6))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use degenview_brokers::ActsOn;
+
+    fn d(text: &str) -> Decimal {
+        text.parse().expect("a number")
+    }
+
+    fn long() -> Position {
+        Position {
+            account: AccountId::new("a"),
+            id: None,
+            product: ProductId::new("BTC-USDT"),
+            side: PositionSide::Long,
+            size: d("2"),
+            closable_size: None,
+            entry_price: d("50000"),
+            mark_price: None,
+            liquidation_price: None,
+            leverage: None,
+            margin_mode: None,
+            margin: None,
+            unrealized_pnl: None,
+            realized_pnl: None,
+            settle_asset: "USDT".to_owned(),
+        }
+    }
+
+    /// A stop that waits on the side that closes a long.
+    fn sell_stop(price: &str, acts_on: ActsOn) -> LiveOrder {
+        LiveOrder {
+            id: OrderId::new(price),
+            client_id: None,
+            product: ProductId::new("BTC-USDT"),
+            side: Side::Sell,
+            order_type: OrderType::StopMarket,
+            status: OrderStatus::Open,
+            tif: None,
+            size: Some(OrderSize::Base(d("1"))),
+            limit_price: None,
+            stop_price: Some(d(price)),
+            stop_direction: None,
+            post_only: false,
+            filled_size: Decimal::ZERO,
+            filled_value: Decimal::ZERO,
+            average_price: None,
+            fees: Decimal::ZERO,
+            created_ms: None,
+            updated_ms: None,
+            reason: None,
+            stop_triggered: false,
+            acts_on,
+        }
+    }
+
+    /// In hedge mode a stop to sell may open a short beside the long. It must not read as the long's
+    /// protection, and neither may one of which the venue does not say what it acts on.
+    #[test]
+    fn a_stop_protects_a_position_only_where_the_venue_says_that_it_closes_it() {
+        let its_own = sell_stop("47000", ActsOn::Leg(PositionSide::Long));
+        let only_reduces = sell_stop("46000", ActsOn::Market { reduce_only: true });
+        let of_a_short = sell_stop("48000", ActsOn::Leg(PositionSide::Short));
+        let may_open = sell_stop("48500", ActsOn::Market { reduce_only: false });
+        let not_said = sell_stop("49000", ActsOn::NotStated);
+        let long = long();
+        for (order, tag) in [
+            (&its_own, "SL"),
+            (&only_reduces, "SL"),
+            (&of_a_short, "STP"),
+            (&may_open, "STP"),
+            (&not_said, "STP"),
+        ] {
+            assert_eq!(chart_tag(order, std::slice::from_ref(&long)), tag);
+        }
+
+        let of = |orders: &[&LiveOrder]| {
+            let orders = orders.iter().copied();
+            protection_by(orders, &long, TriggerRole::StopLoss, None)
+        };
+        let all = of(&[&only_reduces, &its_own, &of_a_short, &may_open, &not_said]);
+        assert_eq!(all.triggers, ["47,000", "46,000"]);
+        assert_eq!((all.covered, all.is_partial()), (d("2"), false));
+        assert_eq!(all.unclear, ["49,000"]);
+        let alone = of(&[&not_said]);
+        assert!(alone.is_none() && alone.is_unclear());
+        assert_eq!(alone.covered, Decimal::ZERO);
+        let others = of(&[&of_a_short, &may_open]);
+        assert!(others.is_none() && !others.is_unclear());
+    }
+
+    #[test]
+    fn an_accounts_id_tells_two_of_one_name_apart_and_is_not_said_twice() {
+        let id = "3f0c1b9e-1111-2222-3333-44445555abcd";
+        assert_eq!(account_label("Default", id), "Default · …55abcd");
+        assert_eq!(account_label("Main", "42"), "Main");
+        let address = "0x00000000000000000000000000000000000000aa";
+        let label = "Account 0x0000…00aa";
+        assert_eq!(account_label(label, address), label);
+    }
 
     #[test]
     fn history_filters_ask_for_finished_statuses_only() {

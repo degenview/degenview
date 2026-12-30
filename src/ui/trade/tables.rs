@@ -236,7 +236,7 @@ pub fn orders(
                 if let Some(source) = row.source {
                     let (rect, _) =
                         ui.allocate_exact_size(egui::Vec2::splat(20.0), egui::Sense::hover());
-                    kit::chart_icon(ui, rect, &row.market, source, false);
+                    kit::chart_icon_with_label(ui, rect, &row.market, &row.name, source, false);
                 }
                 ui.add(egui::Label::new(kit::text(&row.name, 12.5, kit::SEMIBOLD, dim)).truncate());
             }
@@ -382,6 +382,7 @@ pub(crate) fn sample_row() -> OrderRow {
         side: Side::Buy,
         kind: "Limit".to_owned(),
         market_order: false,
+        triggers: false,
         price: Some(d("89000.00")),
         trigger: None,
         filled: d("0.0004"),

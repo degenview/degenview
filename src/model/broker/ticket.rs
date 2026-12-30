@@ -5,10 +5,12 @@
 
 use crate::i18n::{tr, tr_c};
 use degenview_brokers::model::edit::{EditBlock, edit_block};
+use degenview_brokers::model::position::ReduceProblem;
 use degenview_brokers::model::reducer::{Notice, NoticeKind, OrderView, OverlayKind};
 use degenview_brokers::model::ticket::{TicketField, TicketIssue, TicketProblem};
 use degenview_brokers::{
-    Capabilities, Decimal, LiveOrder, OrderSize, OrderStatus, OrderType, ProductSpec, Side,
+    Capabilities, Decimal, LiveOrder, OrderSize, OrderStatus, OrderType, PriceFigures, ProductId,
+    ProductSpec, Side, validate::snap_to_increment,
 };
 
 /// What a problem with the typed ticket says, next to the field it concerns.
@@ -28,6 +30,16 @@ pub fn issue_text(issue: &TicketIssue) -> String {
             tr!("There is no current price to compare the stop with yet.").to_owned()
         }
         TicketProblem::Rule(found) => found.to_string(),
+        TicketProblem::Reduce(ReduceProblem::NoPosition) => {
+            tr!("There is no open position to reduce.").to_owned()
+        }
+        TicketProblem::Reduce(ReduceProblem::SameSide) => {
+            tr!("This order is on the position's own side, so it cannot reduce it.").to_owned()
+        }
+        TicketProblem::Reduce(ReduceProblem::TooLarge { open }) => tr!(
+            "The position is only {size}. An order that reduces it cannot be larger.",
+            size = display(*open),
+        ),
         TicketProblem::Funds(short) if short.estimated => tr!(
             "You have {available} {asset} available; this needs about {needed}.",
             available = display(short.available),
@@ -59,9 +71,80 @@ pub fn price_at(value: Decimal, increment: Decimal) -> String {
     group_thousands(&shown.to_string())
 }
 
+/// The step between a market's valid prices, which at some venues depends on the price.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct PriceStep {
+    near: Decimal,
+    figures: Option<PriceFigures>,
+}
+
+impl PriceStep {
+    /// The same step at every price.
+    pub fn fixed(step: Decimal) -> Self {
+        Self {
+            near: step,
+            figures: None,
+        }
+    }
+
+    pub fn of(spec: &ProductSpec) -> Self {
+        Self {
+            near: spec.price_increment,
+            figures: spec.price_figures,
+        }
+    }
+
+    /// The step near the market's own price: how finely its prices are written.
+    pub fn near(self) -> Decimal {
+        self.near
+    }
+
+    /// The step at `price`.
+    pub fn at(self, price: Decimal) -> Decimal {
+        self.figures
+            .map_or(self.near, |figures| figures.step_at(price))
+    }
+
+    /// `price` on the nearest valid one.
+    pub fn nearest(self, price: Decimal) -> Decimal {
+        let step = self.at(price);
+        if step.is_zero() {
+            price
+        } else {
+            (price / step).round() * step
+        }
+    }
+
+    /// A clicked price on the nearest valid one. `None` for a price that is none.
+    pub fn snap(self, price: f64) -> Option<Decimal> {
+        let exact = snap_to_increment(price, Decimal::ZERO)?;
+        snap_to_increment(price, self.at(exact))
+    }
+}
+
 /// [`price_at`] in a market's price step.
 pub fn price_display(value: Decimal, spec: &ProductSpec) -> String {
     price_at(value, spec.price_increment)
+}
+
+/// A price that was worked out, not quoted (an average entry, a liquidation price): it can come with
+/// many more digits than the market's prices have, and is written with as many as they do.
+pub fn worked_out_price_display(value: Decimal, spec: &ProductSpec) -> String {
+    let step = spec.price_increment;
+    let near = if step.is_zero() {
+        value
+    } else {
+        (value / step).round() * step
+    };
+    // One that would read as nothing keeps its digits.
+    price_display(
+        if near.is_zero() {
+            value
+        } else {
+            near.normalize()
+        },
+        spec,
+    )
 }
 
 /// Groups the whole part of a plain decimal in thousands, keeping every digit it carries.
@@ -85,12 +168,26 @@ fn group_thousands(text: &str) -> String {
     }
 }
 
+/// What a venue calls a market. Its id, unless that does not name the asset (a venue that numbers
+/// its markets): then the name its list gives.
+pub fn market_name(product: &ProductId, spec: Option<&ProductSpec>) -> String {
+    let id = product.as_str();
+    match spec {
+        Some(spec) if !id.to_uppercase().contains(&spec.base.to_uppercase()) => {
+            spec.display_name.clone()
+        }
+        _ => id.to_owned(),
+    }
+}
+
 /// What the user is told when something happens to an order.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct NoticeText {
     pub title: String,
     pub body: String,
     pub error: bool,
+    /// The exchange took a position away. Nothing else that is said may hide this.
+    pub urgent: bool,
     /// A stable id, so a repeat replaces rather than stacks.
     pub identifier: String,
 }
@@ -113,8 +210,18 @@ pub fn notice_text(notice: &Notice, broker: &str, spec: Option<&ProductSpec>) ->
         .to_owned(),
         None => String::new(),
     };
-    let market = &order.product;
-    let what = match order.average_price.or(order.limit_price) {
+    let market = market_name(&order.product, spec);
+    // A perpetual is called by its asset: "0.002 BTC", not "0.002 BTC BTC".
+    let size = match size.strip_suffix(&format!(" {market}")) {
+        Some(figure) => figure.to_owned(),
+        None => size,
+    };
+    // An order that waits for its trigger is at no other price.
+    let price = order
+        .average_price
+        .or(order.limit_price)
+        .or(order.stop_price);
+    let what = match price {
         Some(price) => tr!(
             "{side} {size} {market} at {price} on {broker}",
             side = side,
@@ -132,6 +239,13 @@ pub fn notice_text(notice: &Notice, broker: &str, spec: Option<&ProductSpec>) ->
         ),
     }
     .replace("  ", " ");
+    // "Sell" alone would not say that this is the stop loss, or the target.
+    let what = match order.order_type {
+        OrderType::StopMarket | OrderType::TakeProfit | OrderType::TakeProfitMarket => {
+            format!("{}, {what}", type_label(order))
+        }
+        _ => what,
+    };
     let (title, error) = match notice.kind {
         NoticeKind::Accepted => (tr!("Order placed"), false),
         NoticeKind::PartiallyFilled => (tr!("Order partly filled"), false),
@@ -140,6 +254,8 @@ pub fn notice_text(notice: &Notice, broker: &str, spec: Option<&ProductSpec>) ->
         NoticeKind::Rejected => (tr!("Order rejected"), true),
         NoticeKind::Expired => (tr!("Order expired"), false),
         NoticeKind::NotPlaced => (tr!("Order not placed"), true),
+        NoticeKind::Liquidated => (tr!("Position liquidated"), true),
+        NoticeKind::AutoDeleveraged => (tr!("Position reduced by the exchange"), true),
     };
     let body = match (&order.reason, notice.kind) {
         (Some(reason), NoticeKind::Rejected | NoticeKind::Cancelled) => {
@@ -152,6 +268,14 @@ pub fn notice_text(notice: &Notice, broker: &str, spec: Option<&ProductSpec>) ->
                 filled = display(order.filled_size)
             )
         }
+        (_, NoticeKind::Liquidated) => tr!(
+            "{what}. The exchange closed it because there was not enough margin.",
+            what = what
+        ),
+        (_, NoticeKind::AutoDeleveraged) => tr!(
+            "{what}. The exchange closed this much of the position against a liquidated account (auto-deleveraging).",
+            what = what
+        ),
         (_, NoticeKind::NotPlaced) => tr!(
             "{what}. The broker has no record of it, so nothing was placed.",
             what = what
@@ -162,6 +286,10 @@ pub fn notice_text(notice: &Notice, broker: &str, spec: Option<&ProductSpec>) ->
         title: title.to_owned(),
         body,
         error,
+        urgent: matches!(
+            notice.kind,
+            NoticeKind::Liquidated | NoticeKind::AutoDeleveraged
+        ),
         identifier: format!(
             "broker-{}-{:?}-{}",
             order.id,
@@ -283,6 +411,84 @@ pub fn type_label(order: &LiveOrder) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_market_that_is_only_numbered_is_called_by_its_name() {
+        let mut spec = spec();
+        spec.base = "HYPE".to_owned();
+        spec.display_name = "HYPE/USDC".to_owned();
+        let name = |id: &str, spec| market_name(&ProductId::new(id), spec);
+        assert_eq!(name("@107", Some(&spec)), "HYPE/USDC");
+        // An id that names its asset stays what the broker writes.
+        assert_eq!(name("HYPE-USDC", Some(&spec)), "HYPE-USDC");
+        assert_eq!(name("hypeusdt", Some(&spec)), "hypeusdt");
+        assert_eq!(name("@107", None), "@107", "not read yet");
+    }
+
+    #[test]
+    fn a_price_that_was_worked_out_has_the_digits_of_the_market() {
+        let mut spec = spec();
+        spec.price_increment = d("0.1");
+        let shown = |price| worked_out_price_display(d(price), &spec);
+        // As Hyperliquid writes the liquidation price of a position.
+        assert_eq!(shown("24678.0111392405"), "24,678.0");
+        assert_eq!(shown("48698.0"), "48,698.0");
+        assert_eq!(shown("48673.26"), "48,673.3");
+        assert_eq!(shown("0.0123"), "0.0123", "not nothing");
+        // A price somebody set is never rounded.
+        assert_eq!(price_display(d("0.98765"), &spec), "0.98765");
+    }
+
+    #[test]
+    fn a_liquidation_is_told_as_the_exchanges_doing() {
+        let size = Some(OrderSize::Base(d("0.5")));
+        let order = live_order(OrderStatus::Filled, OrderType::Market, size);
+        let text = |kind| {
+            let notice = Notice {
+                kind,
+                order: order.clone(),
+            };
+            notice_text(&notice, "Acme", Some(&spec()))
+        };
+        let liquidated = text(NoticeKind::Liquidated);
+        assert_eq!(liquidated.title, "Position liquidated");
+        assert!(liquidated.error && liquidated.body.contains("not enough margin"));
+        let reduced = text(NoticeKind::AutoDeleveraged);
+        assert_eq!(reduced.title, "Position reduced by the exchange");
+        // It may take a part and leave the rest.
+        assert!(reduced.error && reduced.body.contains("this much of the position"));
+    }
+
+    /// A venue that counts significant digits: the step at a clicked price is that price's, not the
+    /// one near where the market trades now.
+    #[test]
+    fn a_clicked_price_lands_on_the_step_at_that_price() {
+        let mut spec = spec();
+        spec.price_increment = d("0.001");
+        spec.price_figures = Some(PriceFigures {
+            digits: 5,
+            finest: d("0.000001"),
+        });
+        let step = PriceStep::of(&spec);
+        for (clicked, lands) in [
+            (63.61149, "63.611"),
+            (100.1249, "100.12"),
+            (9.123_449, "9.1234"),
+            (9.999_96, "10"),
+            (123_456.7, "123457"),
+        ] {
+            let price = step.snap(clicked).unwrap();
+            assert_eq!(price, d(lands), "{clicked}");
+            assert!((price % spec.price_step_at(price)).is_zero(), "{price}");
+        }
+        assert_eq!(step.near(), d("0.001"));
+        assert_eq!(step.snap(f64::NAN), None);
+        assert_eq!(step.nearest(d("91234.56")), d("91235"));
+        assert_eq!(step.nearest(d("9.123449")), d("9.1234"));
+        let fixed = PriceStep::fixed(d("0.5"));
+        assert_eq!(fixed.snap(100.2), Some(d("100")));
+        assert_eq!(fixed.at(d("7")), d("0.5"));
+    }
     use degenview_brokers::model::validate::{Field, Issue, IssueKind, Shortfall};
     use degenview_brokers::{OrderId, ProductId, Restrictions, Side, TifKind, Tradability};
     use std::str::FromStr;
@@ -300,6 +506,7 @@ mod tests {
             quote: "USD".to_owned(),
             display_name: "BTC-USD".to_owned(),
             price_increment: d("0.01"),
+            price_figures: None,
             base_increment: d("0.00000001"),
             quote_increment: d("0.01"),
             base_min: d("0.00001"),
@@ -395,6 +602,7 @@ mod tests {
             updated_ms: None,
             reason: reason.map(str::to_owned),
             stop_triggered: false,
+            acts_on: Default::default(),
         };
         let spec = spec();
         let text = notice_text(
@@ -456,6 +664,43 @@ mod tests {
     }
 
     #[test]
+    fn a_stop_on_a_perpetual_is_told_as_one_and_names_its_asset_once() {
+        let mut order = live_order(
+            OrderStatus::Open,
+            OrderType::StopMarket,
+            Some(OrderSize::Base(d("0.002"))),
+        );
+        order.product = ProductId::new("BTC");
+        order.side = Side::Sell;
+        order.limit_price = None;
+        order.stop_price = Some(d("85000"));
+        let mut spec = spec();
+        spec.base = "BTC".to_owned();
+        spec.display_name = "BTC".to_owned();
+        let said = |order: &LiveOrder, kind| {
+            let notice = Notice {
+                kind,
+                order: order.clone(),
+            };
+            notice_text(&notice, "Acme", Some(&spec)).body
+        };
+        assert_eq!(
+            said(&order, NoticeKind::Accepted),
+            "Stop-market, Sell 0.002 BTC at 85,000 on Acme"
+        );
+        order.average_price = Some(d("84900"));
+        assert_eq!(
+            said(&order, NoticeKind::Filled),
+            "Stop-market, Sell 0.002 BTC at 84,900 on Acme"
+        );
+        order.order_type = OrderType::Market;
+        assert_eq!(
+            said(&order, NoticeKind::Filled),
+            "Sell 0.002 BTC at 84,900 on Acme"
+        );
+    }
+
+    #[test]
     fn every_status_has_words() {
         for status in [
             OrderStatus::Pending,
@@ -495,6 +740,7 @@ mod tests {
             updated_ms: None,
             reason: None,
             stop_triggered: false,
+            acts_on: Default::default(),
         }
     }
 
@@ -509,6 +755,7 @@ mod tests {
             native_edit,
             atomic_replace: false,
             brackets: false,
+            margin: None,
         }
     }
 

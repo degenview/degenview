@@ -15,6 +15,7 @@ pub mod edit;
 pub mod model;
 pub mod money;
 pub mod paper;
+pub mod position;
 pub mod preview;
 pub mod task;
 

@@ -103,9 +103,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut SheetState, input: &SheetInput) -> Ve
             });
         return actions;
     };
-    if info.kind.is_real_money() {
-        badge::rule(ui);
-    }
+    badge::rule_at(ui, info.kind);
     let bstate = backend.state();
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
@@ -260,7 +258,9 @@ fn body(
     let rules = match access {
         MarketAccess::Ready(rules) => rules,
         MarketAccess::Unavailable(Unavailable { kind, text }) => {
+            state.set_aside(!bstate.is_ready());
             unavailable_card(ui, kind, &text);
+            status::notice(ui, state);
             return;
         }
     };

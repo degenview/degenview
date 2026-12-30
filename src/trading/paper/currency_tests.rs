@@ -61,7 +61,7 @@ fn a_future_is_offered_in_its_exchanges_step_and_written_in_its_own_places() {
         };
         match backend.market(&market) {
             MarketAccess::Ready(rules) => {
-                assert_eq!(rules.price_increment, step.parse().unwrap(), "{symbol}");
+                assert_eq!(rules.price_step.near(), step.parse().unwrap(), "{symbol}");
                 assert_eq!(
                     rules.price_precision,
                     precision.parse().unwrap(),
