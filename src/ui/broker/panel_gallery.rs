@@ -376,6 +376,10 @@ fn an_edit_is_previewed_confirmed_and_sent_as_an_edit_never_a_cancel_and_replace
         })
     };
     assert_eq!(sent(&rig), 0, "nothing is changed before approval");
+    // Open for long enough to be read.
+    for _ in 0..6 {
+        run(vec![], &mut state);
+    }
     for events in [key(egui::Key::Tab), key(egui::Key::Tab)] {
         run(events, &mut state);
     }

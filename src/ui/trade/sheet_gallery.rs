@@ -189,8 +189,10 @@ impl Rig {
         assert!(state.is_reviewing(), "pressing the button opens the review");
     }
 
-    /// Approves the open review by keyboard: Tab to "Back", Tab to "Place order", Enter.
+    /// Approves the open review by keyboard, once it has been open for long enough to be read: Tab to
+    /// "Back", Tab to "Place order", Enter.
     fn approve(&self, screen: &mut Screen, state: &mut SheetState, venue: Option<TradingVenue>) {
+        self.frames(screen, state, venue, 7);
         for events in [
             key(egui::Key::Tab),
             key(egui::Key::Tab),
