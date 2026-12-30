@@ -268,6 +268,9 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
     };
     if waiting {
         ui.ctx().request_repaint_after(Duration::from_millis(100));
+    } else if let Some(wait) = state.preview.asks_again_in(now) {
+        ui.ctx()
+            .request_repaint_after(wait + Duration::from_millis(100));
     }
     let gate = state.preview.gate(now);
     status::line(ui, state, &check, &gate, info, now);
