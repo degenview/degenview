@@ -787,6 +787,10 @@ msgstr ""
 msgid "A volume-weighted RSI, 0 to 100."
 msgstr ""
 
+#: src/pine_studio/drawer/intro.rs
+msgid "A warning lets it run."
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid ""
 "A web address that answers with JSON, JSON Lines or CSV. It is asked again and"
@@ -2045,6 +2049,10 @@ msgstr ""
 
 #: src/ui/alert/center.rs
 msgid "An alert that fires once waits here until you re-enable it."
+msgstr ""
+
+#: src/pine_studio/drawer/intro.rs
+msgid "An error stops the script from running."
 msgstr ""
 
 #: src/trading/broker/backend.rs

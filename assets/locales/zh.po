@@ -27834,3 +27834,11 @@ msgstr "高"
 msgctxt "lowest price tag"
 msgid "Low"
 msgstr "低"
+
+#: src/pine_studio/drawer/intro.rs
+msgid "An error stops the script from running."
+msgstr "有错误时脚本无法运行。"
+
+#: src/pine_studio/drawer/intro.rs
+msgid "A warning lets it run."
+msgstr "只有警告时脚本仍可运行。"

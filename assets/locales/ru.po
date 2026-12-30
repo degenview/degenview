@@ -29761,3 +29761,11 @@ msgstr "Макс"
 msgctxt "lowest price tag"
 msgid "Low"
 msgstr "Мин"
+
+#: src/pine_studio/drawer/intro.rs
+msgid "An error stops the script from running."
+msgstr "Ошибка не даёт скрипту запуститься."
+
+#: src/pine_studio/drawer/intro.rs
+msgid "A warning lets it run."
+msgstr "С предупреждением он запускается."
