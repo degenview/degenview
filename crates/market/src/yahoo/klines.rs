@@ -265,6 +265,8 @@ impl Yahoo {
         if bar == Timeframe::DAY_1 {
             if until >= now {
                 self.part_the_evening_session(symbol, plan.grid(), &mut bars, now);
+                // The day it parts off opens at tomorrow's midnight, maybe past what was asked.
+                bars.retain(|candle| candle.open_time < until);
             }
             self.replace_copied_volume(symbol, &mut bars, now);
             drop_unopened_days(symbol, &mut bars, now);
@@ -355,9 +357,18 @@ impl Yahoo {
         let (Some(done), current) = (made(finished), made(today)) else {
             return;
         };
+        // The day before says whether a future's days and half hours are one contract's. A pair has
+        // no contracts, and its day differs from the half hours' by being London's.
+        let apart = days
+            .iter()
+            .rev()
+            .nth(1)
+            .filter(|_| is_future)
+            .and_then(|row| Some(contracts_apart(row, &made(date_of(row.open_time))?)))
+            .unwrap_or(0.0);
         let Some(held) = days
             .last()
-            .and_then(|row| day_held(row, &done, current.as_ref()))
+            .and_then(|row| day_held(row, &done, current.as_ref(), apart))
         else {
             return;
         };
@@ -687,19 +698,36 @@ enum Held {
     Opened,
 }
 
+/// How far Yahoo's day `row` lies from the same day made of half hours, `made`. Around a roll its
+/// days stay on the expiring contract while its half hours are the next one's, and then both ends
+/// are off the same way: the smaller difference counts, and none where they disagree.
+fn contracts_apart(row: &Kline, made: &Kline) -> f64 {
+    let (high, low) = (row.high - made.high, row.low - made.low);
+    if high * low <= 0.0 {
+        0.0
+    } else if high.abs() < low.abs() {
+        high
+    } else {
+        low
+    }
+}
+
 /// Which day `row` holds, held against the day that finished, `done`, and the one that opened
-/// this evening, `current` (absent before its first half hour); `None` when it cannot be told. It
-/// is the new one's where its high and low are that session's, to within an eighth of the finished
-/// day's range. Else it is the finished day's if it spans at least half that range: around a roll
-/// Yahoo's days are still the expiring contract's and the half hours the next one's, so such a row
-/// agrees with neither.
-fn day_held(row: &Kline, done: &Kline, current: Option<&Kline>) -> Option<Held> {
+/// this evening, `current` (absent before its first half hour); `None` when it cannot be told.
+/// Each is tried as it is and moved by how far `apart` the contracts were the day before, since
+/// Yahoo's days may have rolled since. It is the new day's row where its high and low are that
+/// session's, to within an eighth of the finished day's range. Else it is the finished day's if
+/// its high and low are that day's, or it spans at least half that day's range.
+fn day_held(row: &Kline, done: &Kline, current: Option<&Kline>, apart: f64) -> Option<Held> {
     let range = done.high - done.low;
-    let off = |day: &Kline| (row.high - day.high).abs() + (row.low - day.low).abs();
-    if current.is_some_and(|current| off(current) <= range / 8.0 && off(current) < off(done)) {
+    let off_by =
+        |day: &Kline, by: f64| (row.high - day.high - by).abs() + (row.low - day.low - by).abs();
+    let off = |day: &Kline| off_by(day, 0.0).min(off_by(day, apart));
+    let near = |day: &Kline| off(day) <= range / 8.0;
+    if current.is_some_and(|current| near(current) && off(current) < off(done)) {
         Some(Held::Opened)
     } else {
-        (row.high - row.low >= range / 2.0).then_some(Held::Finished)
+        (near(done) || row.high - row.low >= range / 2.0).then_some(Held::Finished)
     }
 }
 
@@ -1369,13 +1397,6 @@ mod tests {
             let new_day = (thursday, [3641.6, 3644.3, 3635.8, 3641.0], 1_298.0);
             assert_eq!(got, [first, (date(wednesday), settled, 80_442.0), new_day]);
         }
-        // Around a roll Yahoo's days stay on the expiring contract and the half hours are the
-        // next one's: a row that agrees with neither but is a day wide is still Wednesday's.
-        let expiring = settled.map(|price| price - 100.0);
-        let (got, _) = days(now, (wednesday, expiring, 80_442), Some(&all[..]));
-        let new_day = (thursday, [3641.6, 3644.3, 3635.8, 3641.0], 1_298.0);
-        assert_eq!(got, [first, (date(wednesday), expiring, 80_442.0), new_day]);
-
         // The row is already the new session's, but no half hour of it is there to tell by.
         let (got, _) = days(now, (wednesday, new_session, 1_375), Some(&halves[..]));
         assert_eq!(got, [first, (date(wednesday), new_session, 1_375.0)]);
@@ -1396,6 +1417,49 @@ mod tests {
         // The half hours cannot be had: the days are as they came.
         let (got, _) = days(now, (wednesday, new_session, 1_375), None);
         assert_eq!(got, [first, (date(wednesday), new_session, 1_375.0)]);
+    }
+
+    /// Around a roll Yahoo's days are still the expiring contract's and its half hours the next
+    /// one's, here 100 points higher. The day before shows it, so a row is still told apart.
+    #[test]
+    fn around_a_roll_the_evening_row_is_told_apart_by_the_day_before() {
+        let (tuesday, wednesday) = (1_797_915_600, 1_798_002_000);
+        let tuesdays = (tuesday, [3636.0, 3646.0, 3584.0, 3607.0], 9_000);
+        let evening = 1_798_066_800;
+        let halves = [
+            // Tuesday's, then Wednesday's, then the new session.
+            (evening - 100_000, [3736.0, 3746.0, 3684.0, 3707.0], 900),
+            (evening - 40_000, [3716.0, 3742.0, 3682.0, 3741.0], 700),
+            (evening, [3741.0, 3744.0, 3736.0, 3740.0], 10),
+        ];
+        let date = |stamp: i64| stamp / 86_400;
+        let first = (date(tuesday), tuesdays.1, 9_000.0);
+        let thursday = date(wednesday) + 1;
+        let now = evening + 2_400;
+        let days = |row| evening_days(GOLD, now, &[tuesdays, row], Some(&halves[..])).0;
+
+        let opened = [3641.0, 3644.0, 3636.0, 3640.0];
+        let finished = (date(wednesday), halves[1].1, 700.0);
+        assert_eq!(
+            days((wednesday, opened, 10)),
+            [first, finished, (thursday, opened, 10.0)]
+        );
+        // Yahoo's days have rolled since the day before: a row that fits a day as it is needs no
+        // offset.
+        let rolled = halves[2].1;
+        assert_eq!(
+            days((wednesday, rolled, 10)),
+            [first, finished, (thursday, rolled, 10.0)]
+        );
+        let settled = [3616.0, 3642.0, 3582.0, 3618.0];
+        assert_eq!(
+            days((wednesday, settled, 800)),
+            [
+                first,
+                (date(wednesday), settled, 800.0),
+                (thursday, halves[2].1, 10.0)
+            ]
+        );
     }
 
     /// Thanksgiving, 26 November 2026, has no day of a future: Yahoo's row of the 27th holds it.
