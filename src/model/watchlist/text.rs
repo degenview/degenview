@@ -260,9 +260,8 @@ pub fn market_item(source: DataSource, symbol: &str) -> Result<WatchlistInstrume
     if source.is_prediction_market() {
         return Err("Prediction markets need their event details; add them from search".to_owned());
     }
-    // The venue's own shapes come first: a listed name may hold what a formula is written with
-    // (`$TOP10L/Q`). The caller names the venue, so who serves the US exchanges does not enter
-    // into it.
+    // The venue's own shapes come first, then a formula. The caller names the venue, so who
+    // serves the US exchanges does not enter into it.
     instrument_on(source, symbol.to_owned(), None, source).or_else(|reason| {
         let token = format!("{}:{symbol}", source.watchlist_slug());
         match formula::detect(&token, source) {
@@ -442,6 +441,7 @@ fn instrument_on(
             if !symbol
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '.' | '-'))
+                || !symbol.chars().any(|c| c.is_ascii_alphanumeric())
             {
                 return Err(
                     tr!("Twelve Data markets are written like AAPL, EUR/USD or BTC/USD").to_owned(),
@@ -594,6 +594,7 @@ fn formula_item(formula: &Formula) -> WatchlistInstrument {
 fn is_hyperliquid_name(name: &str) -> bool {
     name.len() <= 40
         && !name.ends_with(".P")
+        && name.chars().any(|c| c.is_ascii_alphanumeric())
         && name
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || ":/@-_.".contains(c))
@@ -1331,13 +1332,8 @@ mod tests {
         let text = export(&list);
         let mut copy = Watchlist::new("Copy");
         let report = import_into(&mut copy, &parse(&text)).unwrap();
-        // dxFeed's `$TOP10L/Q` alone is also the formula `$TOP10L` divided by `Q`, which is how
-        // a list's line reads.
         assert!(report.skipped.is_empty(), "{:?}", report.skipped);
-        assert_eq!(
-            export(&copy),
-            text.replace("DXFEED:$TOP10L/Q", "DXFEED:$TOP10L/BINANCE:QUSDT")
-        );
+        assert_eq!(export(&copy), text);
     }
 
     #[test]

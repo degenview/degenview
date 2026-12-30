@@ -122,10 +122,12 @@ fn continuation(source: DataSource, symbol: &str, rest: &str) -> usize {
     let length = word_len(tail);
     // dxFeed's pair, with the venue whose quotes they are: `BTC/USD:CXDXF`.
     if source == DataSource::DxFeed {
+        // And its own statistic of one market's shares: `$TOP10L/Q` is Nasdaq's.
+        let statistic = symbol.starts_with('$') && length == 1 && !tail[length..].starts_with(':');
         let pair = separator == '/'
             && !symbol.contains('/')
             && length > 0
-            && is_quote(&tail[..length].to_ascii_uppercase());
+            && (statistic || is_quote(&tail[..length].to_ascii_uppercase()));
         if !pair {
             return 0;
         }
