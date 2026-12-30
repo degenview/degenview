@@ -4,7 +4,7 @@
 //! return) stay readable, matching the Holdings table.
 
 use crate::model::portfolio::PortfolioCurrency;
-use crate::model::watchlist::quote::compact_number;
+use crate::model::watchlist::quote::compact_tick;
 
 /// What an amount is masked with in privacy mode.
 pub const MASK: &str = "••••••••";
@@ -112,12 +112,12 @@ impl PortfolioCurrency {
     }
 
     /// Short form for chart axes, in the interface language's units: `135.84K`, in Chinese
-    /// `13.58万`. The currency is stated beside the chart.
-    pub fn format_compact(self, value: f64) -> String {
+    /// `13.58万`, with `step` from one label to the next. The currency is stated beside the chart.
+    pub fn format_compact(self, value: f64, step: f64) -> String {
         if self == Self::Btc {
             return self.format(value);
         }
-        compact_number(value)
+        compact_tick(value, step)
     }
 }
 
@@ -268,12 +268,18 @@ mod tests {
 
     #[test]
     fn axis_labels_are_compact() {
-        assert_eq!(Usd.format_compact(135_840.0), "135.84K");
-        assert_eq!(Usd.format_compact(2_500_000.0), "2.5M");
-        assert_eq!(Usd.format_compact(3_000_000_000.0), "3B");
-        assert_eq!(Usd.format_compact(999.0), "999");
-        assert_eq!(Usd.format_compact(-1_500.0), "-1.5K");
-        assert_eq!(Btc.format_compact(1_500.0), "BTC 1,500");
+        assert_eq!(Usd.format_compact(135_840.0, 1_000.0), "135.84K");
+        assert_eq!(Usd.format_compact(2_500_000.0, 1_000.0), "2.5M");
+        assert_eq!(Usd.format_compact(3_000_000_000.0, 1_000.0), "3B");
+        assert_eq!(Usd.format_compact(999.0, 1_000.0), "999");
+        assert_eq!(Usd.format_compact(-1_500.0, 1_000.0), "-1.5K");
+        assert_eq!(Btc.format_compact(1_500.0, 1_000.0), "BTC 1,500");
+        // Ticks closer than two decimals of the unit take more of them.
+        assert_eq!(Usd.format_compact(1_000_005.0, 5.0), "1.000005M");
+        crate::i18n::with_locale(crate::i18n::Locale::from_tag("zh").unwrap(), || {
+            assert_eq!(Usd.format_compact(15_500.0, 25.0), "1.55万");
+            assert_eq!(Usd.format_compact(15_525.0, 25.0), "1.552万");
+        });
     }
 
     #[test]

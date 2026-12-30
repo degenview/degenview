@@ -697,6 +697,20 @@ pub fn compact_number(value: f64) -> String {
     format!("{}{unit}", trimmed(&figure))
 }
 
+/// [`compact_number`] for a label of a scale whose labels stand `step` apart: as many more
+/// decimals as two neighbours need to read differently.
+pub fn compact_tick(value: f64, step: f64) -> String {
+    let (figure, unit) = abbreviate(value, |divisor, _| {
+        let needed = -(step.abs() / divisor).log10();
+        if needed.is_finite() {
+            needed.ceil().clamp(2.0, 8.0) as usize
+        } else {
+            2
+        }
+    });
+    format!("{}{unit}", trimmed(&figure))
+}
+
 /// [`compact_number`] for a column with no room to spare: four significant digits at most, so
 /// 123,456,789 is "123.5M" and 22,681,234 in Chinese "2268万".
 fn column_number(value: f64) -> String {
