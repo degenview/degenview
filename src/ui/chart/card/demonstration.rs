@@ -102,10 +102,13 @@ fn paint_mark(painter: &egui::Painter, proj: &Projection, mark: &Mark, alpha: f3
     let ink = kit::ORANGE.gamma_multiply(alpha);
     match &mark.shape {
         MarkShape::Dot(at) => {
-            painter.circle_filled(proj.point(*at), DOT_RADIUS, ink);
+            painter.circle_filled(proj.exact_point(*at), DOT_RADIUS, ink);
         }
         MarkShape::Stroke(points) => {
-            let screen: Vec<Pos2> = points.iter().map(|point| proj.point(*point)).collect();
+            let screen: Vec<Pos2> = points
+                .iter()
+                .map(|point| proj.exact_point(*point))
+                .collect();
             if let [only] = screen[..] {
                 painter.circle_filled(only, STROKE_WIDTH / 2.0, ink);
                 return;
