@@ -955,12 +955,17 @@ mod tests {
         // without one, which would start another at the next press.
         grid.click(grid.axis(1), egui::Modifiers::NONE);
         assert_eq!(grid.rulers(), [1, 0]);
-        grid.click(grid.plot(0, 0.0), egui::Modifiers::NONE);
-        assert_eq!(grid.rulers(), [0, 0]);
-        assert_eq!(
-            grid.workspace.tools.active_tool(),
-            crate::model::Tool::Cursor
-        );
+        // A press on a plot puts it down, on the other chart as on its own.
+        for index in [0, 1] {
+            grid.workspace.arm_tool(crate::model::Tool::Ruler);
+            grid.rule_on(0);
+            grid.click(grid.plot(index, 0.0), egui::Modifiers::NONE);
+            assert_eq!(grid.rulers(), [0, 0], "pressed on chart {index}");
+            assert_eq!(
+                grid.workspace.tools.active_tool(),
+                crate::model::Tool::Cursor
+            );
+        }
     }
 
     #[test]

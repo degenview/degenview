@@ -104,6 +104,8 @@ pub struct DrawingFrame<'a> {
     pub hide_all: bool,
     /// Stay on the tool after a drawing is committed; off returns to the crosshair.
     pub keep_drawing: bool,
+    /// A chart of the tab holds a Ruler measurement, this one or another.
+    pub ruler_on_tab: bool,
     /// Per-tool styles that replace the built-in defaults.
     pub defaults: Option<&'a HashMap<Tool, DrawingStyle>>,
     /// The style the user copied, for the menu's Paste style.
@@ -222,6 +224,7 @@ impl<'a> DrawingFrame<'a> {
             magnet: MagnetMode::Off,
             hide_all: false,
             keep_drawing: true,
+            ruler_on_tab: false,
             defaults: None,
             style_clipboard: None,
             keys_blocked: false,
@@ -290,6 +293,11 @@ impl<'a> DrawingFrame<'a> {
     pub fn with_behavior(mut self, magnet: MagnetMode, keep_drawing: bool) -> Self {
         self.magnet = magnet;
         self.keep_drawing = keep_drawing;
+        self
+    }
+
+    pub fn with_ruler_on_tab(mut self, ruler_on_tab: bool) -> Self {
+        self.ruler_on_tab = ruler_on_tab;
         self
     }
 
@@ -1566,6 +1574,9 @@ impl DrawingLayer {
         // A drag is never followed by a click: the press ends here.
         let pressed = self.pressed.take();
         let modifiers = pressed.as_ref().map_or(modifiers, |press| press.modifiers);
+        if Self::ends_measurement(frame) {
+            return;
+        }
         if let Some(Gesture::Draft(_)) = &self.gesture {
             // A press while a draft waits for its next anchor: the anchor lands at release.
             self.begin_press_in_draft();
@@ -1634,9 +1645,6 @@ impl DrawingLayer {
             }
             return;
         }
-        if Self::ends_measurement(frame) {
-            return;
-        }
         Self::replace_measurement(frame);
         let tool = frame.tool;
         let anchor = Self::anchor_for(tool, press, modifiers, frame, proj);
@@ -1656,7 +1664,7 @@ impl DrawingLayer {
     fn ends_measurement(frame: &mut DrawingFrame) -> bool {
         let ends = frame.tool == Tool::Ruler
             && !frame.keep_drawing
-            && frame.drawings.iter().any(Drawing::is_ruler);
+            && (frame.ruler_on_tab || frame.drawings.iter().any(Drawing::is_ruler));
         frame.put_down |= ends;
         ends
     }
@@ -1812,6 +1820,9 @@ impl DrawingLayer {
         frame: &mut DrawingFrame,
         proj: &Projection,
     ) {
+        if Self::ends_measurement(frame) {
+            return;
+        }
         // A click while a draft waits for its next anchor.
         if let Some(Gesture::Draft(mut draft)) = self.gesture.take() {
             let tool = draft.tool;
@@ -1912,9 +1923,6 @@ impl DrawingLayer {
                 }
             }
             tool => {
-                if Self::ends_measurement(frame) {
-                    return;
-                }
                 Self::replace_measurement(frame);
                 let anchor = Self::anchor_for(tool, point, modifiers, frame, proj);
                 let draft = Draft {
