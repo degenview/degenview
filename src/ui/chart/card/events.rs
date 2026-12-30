@@ -118,8 +118,11 @@ impl ChartCard {
 
     /// Hands the card the newest story about its market, if a chart marks one. The workspace
     /// sets it each frame.
-    pub fn set_latest_news(&mut self, story: Option<Article>) {
-        self.latest_news = story;
+    pub fn set_latest_news(&mut self, story: Option<&Article>) {
+        // Set each frame: a story is copied only when it is another one.
+        if self.latest_news.as_ref() != story {
+            self.latest_news = story.cloned();
+        }
     }
 
     /// What the news marker asked for, once.

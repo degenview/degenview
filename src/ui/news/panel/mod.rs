@@ -47,6 +47,27 @@ impl PanelState {
         }
     }
 
+    /// Whether to ask for older stories, with `listed` of them loaded and `at_end` saying their
+    /// end is in sight: once for a list of a length, so a page that adds nothing listed ends the
+    /// asking until the end is left and come back to. A page that failed is asked for again.
+    pub(in crate::ui::news) fn wants_older(
+        &mut self,
+        news: &News,
+        listed: usize,
+        at_end: bool,
+    ) -> bool {
+        if !at_end {
+            self.asked_older_at = 0;
+            return false;
+        }
+        let wanted =
+            news.more && !news.loading_more && (listed > self.asked_older_at || news.older_failed);
+        if wanted {
+            self.asked_older_at = listed;
+        }
+        wanted
+    }
+
     /// Notes which of the listed stories came while they were on show.
     fn note_arrivals(&mut self, query: &Query, news: &News, time: f64) {
         if self.newest.as_ref().is_some_and(|(of, _)| of != query) {
@@ -140,15 +161,10 @@ pub fn show(ui: &mut Ui, state: &mut PanelState, input: &Input) -> Option<Action
     } else {
         list(ui, state, &listed, input, time);
     }
-    // The end of the list: the next page is asked for once it is in sight, once for every list
-    // of a length, so a page that adds nothing listed ends the asking.
     // The list notes whether its end came into view.
-    if input.news.more
-        && !input.news.loading_more
-        && listed.len() > state.asked_older_at
-        && ui.ctx().data(|d| d.get_temp::<bool>(end_id(input.tab))) == Some(true)
+    if let Some(at_end) = ui.ctx().data(|d| d.get_temp::<bool>(end_id(input.tab)))
+        && state.wants_older(input.news, listed.len(), at_end)
     {
-        state.asked_older_at = listed.len();
         action = action.or(Some(Action::Older));
     }
     action

@@ -39,8 +39,9 @@ Measured 2026-12-30:
 - Finnhub and Tiingo refused keyless requests; Tiingo's news is a paid add-on. dxLink has no news
   events. Interactive Brokers' news needs a subscription in Trader Workstation. None of them is used.
 
-Only a publisher's own summary is shown (`description`, never `content:encoded`), and every story
-links to its publisher.
+A story shows the text its feed gives and links to its publisher: Alpaca's `content` (else its
+`summary`), and of an RSS item only the publisher's summary (`description`, never
+`content:encoded`).
 
 ## How a list is made
 
@@ -48,12 +49,14 @@ links to its publisher.
    formulas, user series, open interest and line charts have no news.
 2. `host::news::NewsHost`, shared by all windows, asks each feed when its answer is stale and
    somebody looks: Alpaca every 5 minutes (its socket fills the gap while the panel is open), the
-   others every 3, a failure after 1. Requests run on `work_queue::NEWS`.
+   others every 3, a failure after 1, twice as long after each one more in a row (15 minutes at
+   most). Requests run on `work_queue::NEWS`.
 3. `model::news::feed` keeps what is about the query (a publisher's feed names no markets, so a
    coin is found in the headline by ticker or name), lists each story once, and orders them.
 
 ## Limits
 
+- The panel lists live news during a replay; only the chart marker is hidden.
 - No category chips and no "Key facts": no feed used here classifies stories, and Key facts is
   TradingView's own AI summary.
 - No news notifications and no flash or urgency styling.

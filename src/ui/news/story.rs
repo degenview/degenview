@@ -29,6 +29,10 @@ pub(super) fn show(
         return;
     };
     let (previous, next) = neighbours(listed, &article);
+    // Reading on past the oldest story loaded asks for the ones before it.
+    if next.is_none() && state.wants_older(input.news, listed.len(), true) {
+        *action = Some(Action::Older);
+    }
     let mut goto = None;
     let mut back = false;
     toolbar(

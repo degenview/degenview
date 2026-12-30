@@ -30,6 +30,10 @@ const ALPACA_FRESH_MS: i64 = 5 * 60_000;
 const FRESH_MS: i64 = 3 * 60_000;
 /// How soon a feed that failed, or had nobody signed in, is asked again.
 const RETRY_MS: i64 = 60_000;
+/// The longest a feed that keeps failing is left alone.
+const MAX_RETRY_MS: i64 = 15 * 60_000;
+/// The most answers kept; past it those looked at longest ago are forgotten.
+const MOST_ASKS: usize = 200;
 /// The most stories kept of a feed whose older pages nobody has asked for.
 const KEPT: usize = 500;
 /// The most stories kept off the socket.
@@ -53,6 +57,8 @@ pub struct News {
     /// Whether older stories can be had ([`NewsHost::older`]).
     pub more: bool,
     pub loading_more: bool,
+    /// The older page asked for last did not come.
+    pub older_failed: bool,
 }
 
 /// One thing asked of one feed.
@@ -156,6 +162,10 @@ struct Held {
     paged: bool,
     answered: bool,
     failed: bool,
+    /// Failures in a row, of the newest stories and of older pages.
+    failures: u32,
+    older_failures: u32,
+    looked_ms: i64,
     due_ms: i64,
     pending: Option<Pending<Result<Answer, Error>>>,
     older: Option<Pending<Result<Answer, Error>>>,
@@ -240,9 +250,15 @@ impl NewsHost {
             ctx.request_repaint_after(Duration::from_millis(wait.max(0) as u64));
         }
         let articles = merged(&mut state, query, &asks);
+        forget_idle(&mut state);
         let held = |ask: &Ask| state.held.get(ask);
         let alpaca = asks.iter().find(|ask| matches!(ask, Ask::Alpaca(_)));
         let alpaca = alpaca.and_then(held);
+        // A failed older page may be asked for again then; nothing else would draw the window.
+        if let Some(held) = alpaca.filter(|held| held.older_failures > 0 && held.older_due_ms > now)
+        {
+            ctx.request_repaint_after(Duration::from_millis((held.older_due_ms - now) as u64));
+        }
         News {
             loading: asks
                 .iter()
@@ -254,6 +270,7 @@ impl NewsHost {
                     .all(|ask| held(ask).is_some_and(|h| h.answered && h.failed)),
             more: alpaca.is_some_and(|held| held.next.is_some()),
             loading_more: alpaca.is_some_and(|held| held.older.is_some()),
+            older_failed: alpaca.is_some_and(|held| held.older_failures > 0),
             articles,
         }
     }
@@ -282,6 +299,7 @@ impl NewsHost {
     /// Takes what has come for `ask`, asks again when due, and returns how long until it is.
     fn keep_fresh(&self, ctx: &egui::Context, state: &mut State, ask: &Ask, now: i64) -> i64 {
         let held = state.held.entry(ask.clone()).or_default();
+        held.looked_ms = now;
         let lost = || Err(Error("the request was lost".to_owned()));
         if let Some(answer) = held.pending.as_mut().and_then(|p| p.poll_or(lost)) {
             held.pending = None;
@@ -296,6 +314,7 @@ impl NewsHost {
                         _ => FRESH_MS,
                     };
                     held.due_ms = now + fresh;
+                    held.failures = 0;
                     held.add(answer.articles);
                     if !held.paged {
                         held.next = answer.next;
@@ -305,7 +324,8 @@ impl NewsHost {
                 }
                 Err(error) => {
                     eprintln!("DegenView: news: {ask:?}: {error}");
-                    held.due_ms = now + RETRY_MS;
+                    held.due_ms = now + retry_in(held.failures);
+                    held.failures = held.failures.saturating_add(1);
                 }
             }
         }
@@ -315,12 +335,14 @@ impl NewsHost {
             match answer {
                 Ok(answer) => {
                     held.paged = true;
+                    held.older_failures = 0;
                     held.add(answer.articles);
                     held.next = answer.next;
                 }
                 Err(error) => {
                     eprintln!("DegenView: news: an older page of {ask:?}: {error}");
-                    held.older_due_ms = now + RETRY_MS;
+                    held.older_due_ms = now + retry_in(held.older_failures);
+                    held.older_failures = held.older_failures.saturating_add(1);
                 }
             }
         }
@@ -382,6 +404,31 @@ impl NewsHost {
     }
 }
 
+/// How long after a failure a feed is asked again: twice as long after each one more in a row.
+fn retry_in(failures: u32) -> i64 {
+    RETRY_MS
+        .saturating_mul(1 << failures.min(16))
+        .min(MAX_RETRY_MS)
+}
+
+/// Keeps what is held to [`MOST_ASKS`], so a day of changing markets does not only add to it.
+fn forget_idle(state: &mut State) {
+    let over = state.held.len().saturating_sub(MOST_ASKS);
+    if over == 0 {
+        return;
+    }
+    let mut idle: Vec<(i64, Ask)> = state
+        .held
+        .iter()
+        .filter(|(_, held)| held.pending.is_none() && held.older.is_none())
+        .map(|(ask, held)| (held.looked_ms, ask.clone()))
+        .collect();
+    idle.sort_by_key(|(looked, _)| *looked);
+    for (_, ask) in idle.into_iter().take(over) {
+        state.held.remove(&ask);
+    }
+}
+
 /// Takes what the socket has heard.
 fn hear(state: &mut State) {
     let heard = state.inbox.take();
@@ -412,8 +459,11 @@ fn merged(state: &mut State, query: &Query, asks: &[Ask]) -> Arc<Vec<Article>> {
             .filter(|article| feed::is_about(article, query, &state.coins))
             .cloned(),
     ));
+    // The lists of before are made anew when next asked for.
+    let generation = state.generation;
+    state.merged.retain(|_, (made, _)| *made == generation);
     state
         .merged
-        .insert(query.clone(), (state.generation, Arc::clone(&articles)));
+        .insert(query.clone(), (generation, Arc::clone(&articles)));
     articles
 }

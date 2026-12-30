@@ -160,3 +160,25 @@ fn the_market_as_a_whole_is_asked_of_every_feed() {
     assert!(asks.contains(&Ask::Publication(NewsFeed::Decrypt)));
     assert!(asks.iter().any(|ask| matches!(ask, Ask::Yahoo(_))));
 }
+
+#[test]
+fn a_feed_that_keeps_failing_is_asked_ever_more_rarely() {
+    assert_eq!(retry_in(0), RETRY_MS);
+    assert_eq!(retry_in(1), 2 * RETRY_MS);
+    assert_eq!(retry_in(u32::MAX), MAX_RETRY_MS);
+}
+
+#[test]
+fn the_answers_looked_at_longest_ago_are_forgotten_first() {
+    let mut state = State::default();
+    for at in 0..MOST_ASKS + 2 {
+        let held = Held {
+            looked_ms: at as i64,
+            ..Held::default()
+        };
+        state.held.insert(Ask::Alpaca(vec![at.to_string()]), held);
+    }
+    forget_idle(&mut state);
+    assert_eq!(state.held.len(), MOST_ASKS);
+    assert!(state.held.values().all(|held| held.looked_ms >= 2));
+}

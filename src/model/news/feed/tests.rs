@@ -65,6 +65,16 @@ fn a_coin_is_found_by_ticker_as_written_or_name_in_any_case() {
     assert!(!mentions("Suit filed", "SUI", Some(&sui)));
     let two = "Internet Computer".to_owned();
     assert!(mentions("Internet computer upgrade", "ICP", Some(&two)));
+    // A fork's name begins with the coin's, and is another coin.
+    let ether = "Ethereum".to_owned();
+    assert!(!mentions("Ethereum Classic jumps", "ETH", Some(&ether)));
+    assert!(mentions(
+        "Ethereum Classic and Ethereum jump",
+        "ETH",
+        Some(&ether)
+    ));
+    let fork = "Ethereum Classic".to_owned();
+    assert!(mentions("Ethereum Classic jumps", "ETC", Some(&fork)));
 }
 
 #[test]

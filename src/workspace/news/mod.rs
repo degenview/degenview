@@ -37,13 +37,15 @@ pub(super) fn feed_latest(
         .then(|| subject_of(instrument))
         .flatten()
         .and_then(|subject| Query::about([subject]));
-    let story = host.zip(query).and_then(|(host, query)| {
-        let news = host.view(ctx, &query, false);
+    let news = host
+        .zip(query)
+        .map(|(host, query)| host.view(ctx, &query, false));
+    let story = news.as_ref().and_then(|news| {
         let listed = news
             .articles
             .iter()
             .filter(|article| !filters.hidden.contains(&article.publisher));
-        feed::latest(listed, now_ms()).cloned()
+        feed::latest(listed, now_ms())
     });
     card.set_latest_news(story);
 }

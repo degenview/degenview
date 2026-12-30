@@ -11,6 +11,14 @@ use std::collections::{HashMap, HashSet};
 const SAME_STORY_MS: i64 = 24 * 3_600_000;
 /// The age past which a chart marks no news.
 const LATEST_MS: i64 = 24 * 3_600_000;
+/// Coins whose names begin with another coin's: a headline naming one is not about the other.
+const NAMESAKES: [&str; 5] = [
+    "Bitcoin Cash",
+    "Bitcoin Gold",
+    "Bitcoin SV",
+    "Ethereum Classic",
+    "Ethereum Name Service",
+];
 
 /// The names feeds write a coin by, by its ticker.
 pub type CoinNames = HashMap<String, String>;
@@ -43,7 +51,7 @@ fn names_ticker(article: &Article, ticker: &str) -> bool {
 }
 
 /// Whether a headline names a coin: its ticker as written (`LINK`, not `link`) or its name in any
-/// case, as a word of its own.
+/// case, as a word of its own that does not begin another coin's name.
 pub fn mentions(headline: &str, ticker: &str, name: Option<&String>) -> bool {
     let words = |text: &str| -> Vec<String> {
         text.split(|c: char| !c.is_alphanumeric())
@@ -59,12 +67,22 @@ pub fn mentions(headline: &str, ticker: &str, name: Option<&String>) -> bool {
         return false;
     };
     let name = words(name);
-    !name.is_empty()
-        && headline.windows(name.len()).any(|window| {
-            window
+    let begins = |text: &[String], phrase: &[String]| {
+        text.len() >= phrase.len()
+            && text
                 .iter()
-                .zip(&name)
+                .zip(phrase)
                 .all(|(a, b)| a.to_lowercase() == b.to_lowercase())
+    };
+    let namesakes: Vec<Vec<String>> = NAMESAKES
+        .iter()
+        .map(|other| words(other))
+        .filter(|other| other.len() > name.len() && begins(other, &name))
+        .collect();
+    !name.is_empty()
+        && (0..headline.len()).any(|at| {
+            let rest = &headline[at..];
+            begins(rest, &name) && !namesakes.iter().any(|other| begins(rest, other))
         })
 }
 

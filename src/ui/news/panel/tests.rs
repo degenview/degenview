@@ -47,3 +47,18 @@ fn another_list_starts_over() {
     state.note_arrivals(&other, &news(false, &[("z", 99)]), 1.0);
     assert_eq!(state.flash("z", 1.0), None);
 }
+
+#[test]
+fn older_stories_are_asked_for_once_until_the_end_is_come_back_to() {
+    let mut state = PanelState::default();
+    let mut held = news(false, &[("a", 10)]);
+    held.more = true;
+    assert!(state.wants_older(&held, 1, true));
+    // The page added nothing listed.
+    assert!(!state.wants_older(&held, 1, true));
+    assert!(!state.wants_older(&held, 1, false));
+    assert!(state.wants_older(&held, 1, true));
+    // One that failed is asked for again where the end stays in sight.
+    held.older_failed = true;
+    assert!(state.wants_older(&held, 1, true));
+}
