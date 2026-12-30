@@ -204,7 +204,7 @@ pub fn show(ctx: &egui::Context, state: &mut GoToSheet, progress: Progress) -> O
     let id = Id::unique("go-to");
     let loading = progress == Progress::Loading;
     let width = WIDTH + 2.0 * f32::from(sheet::INSET);
-    let (mut answer, escaped) = sheet::show_escapable_from_top(ctx, id, width, TALLEST, |ui| {
+    let (mut answer, away) = sheet::show_dismissable_from_top(ctx, id, width, TALLEST, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         ui.add_space(20.0);
         let (mut answer, go) = sheet::inset(ui, |ui| {
@@ -219,9 +219,11 @@ pub fn show(ctx: &egui::Context, state: &mut GoToSheet, progress: Progress) -> O
         answer = answer.or(footer(ui, state, loading, go));
         answer
     });
-    if answer.is_none() && escaped {
-        answer = Some(if loading { Answer::Stop } else { Answer::Close });
-    }
+    // Esc stops a load first; a click outside puts the sheet away, load and all.
+    answer = answer.or(away.map(|away| match away {
+        sheet::Dismiss::Escape if loading => Answer::Stop,
+        sheet::Dismiss::Escape | sheet::Dismiss::ClickOutside => Answer::Close,
+    }));
     answer
 }
 

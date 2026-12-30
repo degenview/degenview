@@ -139,3 +139,44 @@ fn the_sheet_draws_in_every_state() {
         });
     }
 }
+
+#[test]
+fn a_click_outside_the_sheet_closes_it_and_one_inside_does_not() {
+    let _default = RestoreDefaultTheme;
+    for progress in [Progress::Idle, Progress::Loading] {
+        let mut screen = Screen::new(vec2(520.0, 760.0));
+        let mut state = sheet(Tab::Date, false);
+        let click = |screen: &mut Screen, state: &mut GoToSheet, at: egui::Pos2| {
+            let mut answers = Vec::new();
+            let button = |pressed| egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            for events in [
+                vec![],
+                vec![],
+                vec![egui::Event::PointerMoved(at)],
+                vec![button(true)],
+                vec![button(false)],
+            ] {
+                screen.run(events, |ui| {
+                    answers.extend(show(ui.ctx(), state, progress));
+                });
+            }
+            answers
+        };
+        // The bare middle of the sheet's own margin, then the dimmed corner of the window.
+        assert_eq!(
+            click(&mut screen, &mut state, egui::pos2(100.0, 380.0)),
+            Vec::new(),
+            "{progress:?}: inside"
+        );
+        assert_eq!(
+            click(&mut screen, &mut state, egui::pos2(8.0, 8.0)),
+            vec![Answer::Close],
+            "{progress:?}: outside"
+        );
+    }
+}
