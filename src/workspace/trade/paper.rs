@@ -27,6 +27,8 @@ impl ChartWorkspace {
             }
             let timeframe = chart.timeframe_in(shared_timeframe);
             let instrument = Self::paper_instrument(chart);
+            // The order sheet sends a market by its id alone.
+            host.name_instrument(&instrument);
             if !self.trade.panel_visible && !host.tracks(&instrument.key) {
                 continue;
             }
@@ -133,11 +135,7 @@ impl ChartWorkspace {
     }
 
     pub(in crate::workspace) fn paper_instrument(chart: &Chart) -> PaperInstrument {
-        PaperInstrument::chart(
-            &chart.symbol,
-            chart.source.display_symbol(&chart.symbol),
-            chart.source,
-        )
+        PaperInstrument::chart(&chart.symbol, chart.market_name(), chart.source)
     }
 
     /// Runs what the chart overlay asked for and returns why any of it failed, for the panel to

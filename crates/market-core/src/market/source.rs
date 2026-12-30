@@ -923,6 +923,16 @@ impl DataSource {
         }
     }
 
+    /// What a person is shown for `symbol` where nothing else names the market: the symbol as the
+    /// exchange writes it, or the exchange alone where the id says nothing to a reader.
+    pub fn readable_symbol(self, symbol: &str) -> String {
+        if self.is_opaque(symbol) {
+            self.display_name().to_owned()
+        } else {
+            self.display_symbol(symbol)
+        }
+    }
+
     /// Whether the market's id says nothing to a reader, so its search label is its title.
     pub fn is_opaque(self, symbol: &str) -> bool {
         grammar::of(self).is_opaque(symbol.trim())
@@ -1220,6 +1230,15 @@ mod tests {
         assert_eq!(DataSource::Tiingo.display_symbol(" eurusd "), "EURUSD");
         // A DEX pair address is an id, not a name: it is left alone.
         assert_eq!(DataSource::DexScreener.display_symbol("0xAbC"), "0xAbC");
+        // Where nothing else names the market, an id that says nothing is not shown for one.
+        assert_eq!(
+            DataSource::Polymarket.readable_symbol("5511507842106288"),
+            "Polymarket"
+        );
+        assert_eq!(
+            DataSource::Kalshi.readable_symbol("KXFED/KXFED-26-T3.00"),
+            "KXFED/KXFED-26-T3.00"
+        );
     }
 
     #[test]

@@ -351,6 +351,16 @@ impl Chart {
             .map_or_else(|| self.source.display_symbol(&self.symbol), str::to_owned)
     }
 
+    /// What the chart's market is called beside a figure or an order: its symbol as the venue
+    /// writes it, or the chart's title where the id says nothing.
+    pub(super) fn market_name(&self) -> String {
+        if self.source.is_opaque(&self.symbol) {
+            self.display_title()
+        } else {
+            self.source.display_symbol(&self.symbol)
+        }
+    }
+
     /// What the symbol picker searches for when it opens on this chart: the market's own ticker,
     /// or for a DEX pair (whose id is an address) its base token. Nothing for a market the picker
     /// does not list.

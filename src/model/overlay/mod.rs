@@ -111,7 +111,7 @@ impl ChartOverlay {
         self.title.clone().unwrap_or_else(|| {
             self.instrument
                 .source
-                .display_symbol(&self.instrument.symbol)
+                .readable_symbol(&self.instrument.symbol)
         })
     }
 

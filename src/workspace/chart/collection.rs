@@ -341,6 +341,7 @@ impl ChartWorkspace {
         let instrument = InstrumentId::new(result.source, &result.full_symbol);
         let outcome = self.add_chart_for(&instrument, ctx);
         if result.source.is_opaque(&result.full_symbol)
+            && !result.source.is_prediction_market()
             && let Some(chart) = self
                 .charts
                 .iter_mut()

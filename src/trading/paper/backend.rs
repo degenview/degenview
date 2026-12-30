@@ -106,6 +106,7 @@ pub(crate) fn order_row(order: &PaperOrder) -> OrderRow {
     OrderRow {
         id: order.id.to_string(),
         market: order.instrument.symbol.clone(),
+        name: order.instrument.written(),
         side: side(order.side),
         kind: kind_label(order.kind).to_owned(),
         market_order: order.kind == PaperOrderType::Market,
