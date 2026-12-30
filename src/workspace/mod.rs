@@ -1122,7 +1122,7 @@ mod tests {
     }
 
     #[test]
-    fn escape_on_a_sheet_leaves_the_selected_drawing() {
+    fn escape_on_a_sheet_leaves_the_chart_under_it_alone() {
         let mut floating = Floating::new();
         floating.settle(vec![egui::Event::Paste(
             "https://x.com/degenview/status/1750000000000000000".to_owned(),
@@ -1161,6 +1161,16 @@ mod tests {
 
         floating.escape();
         assert_eq!(floating.workspace.tools.selection(), None);
+
+        // Select portion is a mode of the chart as well.
+        floating.workspace.begin_portion_selection();
+        floating.workspace.removing_chart = Some(chart);
+        floating.settle(Vec::new());
+        floating.escape();
+        assert!(floating.workspace.removing_chart.is_none());
+        assert!(floating.workspace.is_selecting_portion());
+        floating.escape();
+        assert!(!floating.workspace.is_selecting_portion());
     }
 
     #[test]
