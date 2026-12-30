@@ -6,6 +6,7 @@ use super::*;
 use crate::model::watchlist::layout::Flags;
 use crate::model::watchlist::quote::WatchlistQuote;
 use crate::model::watchlist::{EntryId, Watchlist, WatchlistInstrument};
+use crate::service::image::icon;
 use crate::ui::kit;
 use degenview_market_core::market::trend::DayVolume;
 use degenview_market_core::{DataSource, InstrumentId};
@@ -981,6 +982,26 @@ fn the_header_button_swaps_the_rows_for_tiles_that_open_their_market() {
     show_frame(&ctx, &mut state, &lists, Vec::new());
     assert_eq!(state.quote_demand().len(), 2);
     assert!(drawn_at(&ctx, tile(sol)).is_none());
+}
+
+/// A list holds thousands of markets: only the rows on screen look for their logos.
+#[test]
+fn a_market_out_of_sight_asks_for_no_logo() {
+    let mut list = Watchlist::new("Long");
+    for n in 0..200 {
+        list.push_unchecked(item(&format!("SIGHT{n}USDT")));
+    }
+    let lists = vec![list];
+    let ctx = egui::Context::default();
+    crate::ui::theme::install_offscreen(&ctx);
+    let mut state = WatchlistSidebarState::default();
+    state.select_list(lists[0].id);
+    show_frame(&ctx, &mut state, &lists, Vec::new());
+    show_frame(&ctx, &mut state, &lists, Vec::new());
+
+    let asked = |n: usize| icon::was_asked_for(DataSource::Binance, &format!("SIGHT{n}USDT"));
+    assert!(asked(0), "the first market is on screen");
+    assert!(!asked(199), "the last one is far below it");
 }
 
 /// A heading's click asks to fold its section once, over rows and over tiles.

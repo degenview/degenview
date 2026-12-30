@@ -386,6 +386,11 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
         Vec2::new(width, height + below.map_or(0.0, |_| EXTENDED_LINE_HEIGHT)),
         Sense::click_and_drag(),
     );
+    // A list holds thousands of markets: one scrolled out of sight keeps its room and its name,
+    // and lays out no text and asks for no logo.
+    if !ui.is_rect_visible(rect) {
+        return accessibility::label(response, spoken_name(item));
+    }
     // What every row has is laid out as on one without an extended price; the line goes under.
     let body = Rect::from_min_size(rect.min, Vec2::new(width, height));
     let dimmed = quote.is_some_and(|quote| quote.last.is_some() && !quote.freshness.is_current());
