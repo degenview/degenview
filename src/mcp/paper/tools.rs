@@ -97,7 +97,7 @@ pub struct PlaceOrderParams {
     /// The provider's own symbol, as `degenview_search_symbols` returns it. A chart of this
     /// market must be open in DegenView (`degenview_add_chart`): paper orders fill from chart
     /// prices, so without one there is no price and the order is refused.
-    #[schemars(length(min = 1, max = 128))]
+    #[schemars(length(min = 1, max = degenview_market_core::market::formula::MAX_BYTES))]
     pub symbol: String,
     pub side: SideArg,
     pub order_type: OrderTypeArg,
@@ -157,7 +157,7 @@ pub struct ClosePositionsParams {
     pub account_id: String,
     /// The market of the position to close; give with `symbol`.
     pub source: Option<McpSource>,
-    #[schemars(length(min = 1, max = 128))]
+    #[schemars(length(min = 1, max = degenview_market_core::market::formula::MAX_BYTES))]
     pub symbol: Option<String>,
     /// Close every open position of the account. Give this or a market.
     pub all: Option<bool>,

@@ -4,6 +4,48 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.62 (2026-12-28)
+
+### New
+
+- Alpaca accounts on the paid Algo Trader Plus plan now get US stocks from every exchange in real time: charts, watchlists and live prices. DegenView detects the plan by itself.
+- BingX Futures can be connected to view your account: margin, open positions, orders and fills, with entry and liquidation prices on the chart. It only reads; no orders are placed. Experimental.
+- Shares and ETFs of India's National Stock Exchange and the Nifty 50 and Nifty Bank indices can be searched, charted and watched through Yahoo Finance, with no key.
+- Describe a trading strategy to Doji in your own words: it asks what is missing, shows the rules for you to confirm, then writes the script and backtests it.
+- A strategy's report compares it with buying and holding, and shows its Sharpe ratio, commission and slippage.
+- Binance open interest charts of 1 hour and longer no longer stop after 30 days: scroll back to see years of history.
+- dxFeed can sign in with a tastytrade account: enter its OAuth client secret and refresh token once, and DegenView renews the daily quote token itself.
+- Chart OTHERS and OTHERS.D as on TradingView: the crypto market without its ten biggest coins, in dollars and as a share.
+- Drag the price scale of an indicator pane up or down to zoom its values, as on the chart. Double-click it to reset.
+- Selecting a drawing now shows its exact prices and dates on the price and time axes, with the range between them highlighted.
+- Pine script lines can now be drawn dashed or dotted instead of only solid.
+- Switching a chart's timeframe back and forth, for example while replaying an old date, no longer downloads the older history again on most markets: it appears at once for a few hours, as long as the app stays open.
+
+### Fixed
+
+- With a free Alpaca plan, US stock charts of the regular session now show the volume of all exchanges, not of one. The newest 15 minutes show a smaller volume until the full figures arrive.
+- dxFeed futures use their contract size: paper trading and Pine strategies count profit per point correctly (2 dollars for MNQ, 10 for MGC) and trade whole contracts. An open paper position or order on a dxFeed future from before is removed, with no profit or loss booked.
+- dxFeed futures use their real price step: prices such as 28,247.25 keep their decimals, and Pine scripts read the correct tick size.
+- OANDA candles now start at 17:00 New York, so 4h and daily charts match TradingView.
+- Pine: request.security inside a function now computes its parameters and local variables on the requested symbol and timeframe, as on TradingView. Passing an object in no longer stops the script.
+- Replay, drawing times, order history, alerts and other dates now follow the time zone chosen in Settings, not the system's.
+- Crypto exchange markets use the exchange's own price step for scripts, orders and alerts.
+- Pine: a function of an imported library now uses the library's own constants and methods, even when your script has a variable or method with the same name, as on TradingView.
+- Pine: when a request.security expression changes an array or object, the chart's own array or object now changes too, as on TradingView.
+- Pine: when a script has its own function named like a built-in one, such as nz, a call that uses the built-in's parameter names now runs the script's function, as on TradingView.
+- Pine scripts that pass a function an argument it does not have now show a compile error, as on TradingView, instead of silently ignoring it.
+- On the daily, weekly and monthly charts of a US or Canadian stock, the trades and alerts of a Pine script and the debugger now show the trading day, and Pine logs the time the market opened. Before, they showed midnight, in some time zones that of another day.
+- Pine Studio's parameter hints now show the other ways to call a function, such as label.new() with a chart point, and appear for array.new<float>() and matrix.new<float>().
+- Pine: nz() now gives a float when either of its two values is a float, as on TradingView. Putting such a result in an int variable is an error.
+
+### Fixed in release candidates
+
+- Crypto market-cap charts no longer miss days or hours, sometimes weeks at a time, when the data source sends an incomplete answer.
+- Open interest charts follow TradingView more closely: Bybit counts both sides, not half, candles have their wicks, and the forming candle moves live.
+- The history of the crypto market-cap charts (TOTAL, BTC.D, ETH.D and the rest) now stays close to TradingView's, and Ethereum's share before late 2020 is no longer zero.
+- Session statistics on daily candles now give each day its own date on the Saudi, Vietnamese and Moscow exchanges, so the weekday filters pick the right days.
+- Scrolling back to the first candle of a Twelve Data market no longer reports it as an unknown market.
+
 ## 0.6.0-rc.61 (2026-12-25)
 
 ### New

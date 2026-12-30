@@ -569,6 +569,7 @@ fn a_layout_saved_before_the_viewport_decodes_as_the_newest_bars() {
 fn a_corrupt_saved_view_is_not_restored() {
     let mut view = ChartViewport::default();
     view.restore(SavedViewport {
+        margin_folded: false,
         right_offset: f64::NAN,
         price_range: Some(range(5.0, 1.0)),
     });
@@ -577,37 +578,36 @@ fn a_corrupt_saved_view_is_not_restored() {
 
 // MARK: Pan gesture
 
-fn gesture(view: &ChartViewport) -> PanGesture {
-    PanGesture::begin(view, range(100.0, 200.0))
+/// A drag over a chart whose price range the user has placed, so the drag moves it.
+fn placed() -> (ChartViewport, PanGesture) {
+    let mut view = ChartViewport::default();
+    view.vertical.manual = Some(range(100.0, 200.0));
+    let drag = PanGesture::begin(&view, Some(range(100.0, 200.0)));
+    (view, drag)
 }
 
 #[test]
-fn a_horizontal_drag_leaves_autoscale_on_despite_a_shaky_hand() {
+fn a_drag_never_takes_a_fitted_price_scale_off_the_data() {
     let mut view = ChartViewport::default();
-    let mut drag = gesture(&view);
-    drag.update(&mut view, (80.0, 2.5), 10.0, 400.0, 1000, false);
+    let drag = PanGesture::begin(&view, Some(range(100.0, 200.0)));
+    drag.update(&mut view, (80.0, 60.0), 10.0, 400.0, 1000, false);
     assert!(close(view.horizontal.right_offset, 8.0));
-    assert!(view.vertical.is_auto());
+    assert!(view.vertical.is_default());
 }
 
 #[test]
-fn a_vertical_drag_takes_the_price_range_with_the_whole_distance() {
+fn a_drag_of_a_stretched_scale_places_the_range_shown_and_moves_it() {
     let mut view = ChartViewport::default();
-    let mut drag = gesture(&view);
-    drag.update(&mut view, (0.0, 3.0), 10.0, 400.0, 1000, false);
-    assert!(view.vertical.is_auto(), "not yet");
+    view.vertical.zoom = 2.0;
+    let drag = PanGesture::begin(&view, Some(range(100.0, 200.0)));
     drag.update(&mut view, (0.0, 40.0), 10.0, 400.0, 1000, false);
-    let shown = view.vertical.manual.expect("autoscale is off");
-    assert!(
-        close(shown.minimum, 110.0) && close(shown.maximum, 210.0),
-        "the distance before the lock-in counts: {shown:?}"
-    );
+    let shown = view.vertical.manual.expect("the range is placed");
+    assert!(close(shown.minimum, 110.0) && close(shown.maximum, 210.0));
 }
 
 #[test]
 fn a_diagonal_drag_moves_both_ways_at_once() {
-    let mut view = ChartViewport::default();
-    let mut drag = gesture(&view);
+    let (mut view, drag) = placed();
     drag.update(&mut view, (-50.0, -100.0), 10.0, 400.0, 1000, false);
     assert!(close(view.horizontal.right_offset, -5.0));
     let shown = view.vertical.manual.unwrap();
@@ -616,8 +616,7 @@ fn a_diagonal_drag_moves_both_ways_at_once() {
 
 #[test]
 fn dragging_back_to_the_start_returns_the_chart_where_it_was() {
-    let mut view = ChartViewport::default();
-    let mut drag = gesture(&view);
+    let (mut view, drag) = placed();
     drag.update(&mut view, (90.0, 60.0), 10.0, 400.0, 1000, false);
     drag.update(&mut view, (0.0, 0.0), 10.0, 400.0, 1000, false);
     assert!(close(view.horizontal.right_offset, 0.0));
@@ -627,11 +626,9 @@ fn dragging_back_to_the_start_returns_the_chart_where_it_was() {
 
 #[test]
 fn a_new_drag_starts_from_the_manual_range_the_last_one_left() {
-    let mut view = ChartViewport::default();
-    let mut first = gesture(&view);
+    let (mut view, first) = placed();
     first.update(&mut view, (0.0, 40.0), 10.0, 400.0, 1000, false);
-    let shown = view.vertical.manual.unwrap();
-    let mut second = PanGesture::begin(&view, shown);
+    let second = PanGesture::begin(&view, view.vertical.manual);
     second.update(&mut view, (0.0, 40.0), 10.0, 400.0, 1000, false);
     let shown = view.vertical.manual.unwrap();
     assert!(close(shown.minimum, 120.0) && close(shown.maximum, 220.0));
@@ -693,12 +690,12 @@ mod zoom_to_a_rectangle {
         let slots = slots_of(&view, 1000, 10);
         let thin = Selection::between((300.0, 100.0), (300.0 + MIN_SELECTION - 0.5, 300.0), PLOT);
         assert!(!thin.spans_time());
-        assert_eq!(zoom::horizontal(&thin, &slots, 1000, 10), None);
+        assert_eq!(zoom::horizontal(&thin, &slots, 1000, 10, 120), None);
         let flat = Selection::between((300.0, 100.0), (400.0, 100.0 + MIN_SELECTION - 0.5), PLOT);
         assert!(flat.spans_time() && !flat.spans_price());
-        assert!(zoom::horizontal(&flat, &slots, 1000, 10).is_some());
+        assert!(zoom::horizontal(&flat, &slots, 1000, 10, 120).is_some());
         let zero = Selection::between((300.0, 100.0), (300.0, 100.0), PLOT);
-        assert_eq!(zoom::horizontal(&zero, &slots, 1000, 10), None);
+        assert_eq!(zoom::horizontal(&zero, &slots, 1000, 10, 120), None);
     }
 
     #[test]
@@ -711,7 +708,7 @@ mod zoom_to_a_rectangle {
             let total = 1000;
             let slots = slots_of(&view, total, reserved);
             let s = Selection::between((220.0, 60.0), (520.0, 200.0), PLOT);
-            let zoomed = zoom::horizontal(&s, &slots, total, reserved).expect("zooms");
+            let zoomed = zoom::horizontal(&s, &slots, total, reserved, 120).expect("zooms");
             let (first, last) = edges(&zoomed, total, reserved);
             let (want_first, want_last) = (slots.at(s.left), slots.at(s.right));
             assert!(
@@ -734,7 +731,7 @@ mod zoom_to_a_rectangle {
         };
         let slots = slots_of(&view, 1000, 10);
         let s = Selection::between((150.0, 60.0), (400.0, 200.0), PLOT);
-        let zoomed = zoom::horizontal(&s, &slots, 1000, 10).expect("zooms");
+        let zoomed = zoom::horizontal(&s, &slots, 1000, 10, 120).expect("zooms");
         assert!(
             zoomed.right_offset > 500.0,
             "still hundreds of bars back, not at the newest: {}",
@@ -750,7 +747,7 @@ mod zoom_to_a_rectangle {
         let slots = slots_of(&view, total, 0);
         // 20 points wide is under 4 bars of 5 points each.
         let s = Selection::between((300.0, 60.0), (320.0, 200.0), PLOT);
-        let zoomed = zoom::horizontal(&s, &slots, total, 0).expect("zooms");
+        let zoomed = zoom::horizontal(&s, &slots, total, 0, 120).expect("zooms");
         assert_eq!(zoomed.visible, MIN_VISIBLE);
         let (first, last) = edges(&zoomed, total, 0);
         let centre = (slots.at(s.left) + slots.at(s.right)) / 2.0;
@@ -767,7 +764,7 @@ mod zoom_to_a_rectangle {
         let total = 300;
         let slots = slots_of(&view, total, 5);
         let s = Selection::between((500.0, 60.0), (700.0, 200.0), PLOT);
-        let zoomed = zoom::horizontal(&s, &slots, total, 5).expect("zooms");
+        let zoomed = zoom::horizontal(&s, &slots, total, 5, 120).expect("zooms");
         let (low, high) = zoomed.offset_limits(total);
         assert!(zoomed.right_offset >= low && zoomed.right_offset <= high);
         assert!(zoomed.right_offset.is_finite());
@@ -783,15 +780,21 @@ mod zoom_to_a_rectangle {
             left: 100.0,
             width,
         };
-        assert_eq!(zoom::horizontal(&s, &slots(0.0, 0.0), 10, 0), None);
-        assert_eq!(zoom::horizontal(&s, &slots(0.0, f64::NAN), 10, 0), None);
-        assert_eq!(zoom::horizontal(&s, &slots(f64::NAN, 5.0), 10, 0), None);
+        assert_eq!(zoom::horizontal(&s, &slots(0.0, 0.0), 10, 0, 120), None);
         assert_eq!(
-            zoom::horizontal(&s, &slots(0.0, f64::INFINITY), 10, 0),
+            zoom::horizontal(&s, &slots(0.0, f64::NAN), 10, 0, 120),
+            None
+        );
+        assert_eq!(
+            zoom::horizontal(&s, &slots(f64::NAN, 5.0), 10, 0, 120),
+            None
+        );
+        assert_eq!(
+            zoom::horizontal(&s, &slots(0.0, f64::INFINITY), 10, 0, 120),
             None
         );
         // An empty chart still gives a clamped, finite answer or nothing.
-        if let Some(view) = zoom::horizontal(&s, &slots(0.0, 5.0), 0, 0) {
+        if let Some(view) = zoom::horizontal(&s, &slots(0.0, 5.0), 0, 0, 120) {
             assert!(view.right_offset.is_finite());
         }
     }
@@ -805,7 +808,7 @@ mod zoom_to_a_rectangle {
         };
         let slots = slots_of(&view, total, 10);
         let s = Selection::between((200.0, 60.0), (420.0, 200.0), PLOT);
-        let zoomed = zoom::horizontal(&s, &slots, total, 10).expect("zooms");
+        let zoomed = zoom::horizontal(&s, &slots, total, 10, 120).expect("zooms");
         let (first, last) = edges(&zoomed, total, 10);
         assert!((first - slots.at(s.left)).abs() <= 0.5 + 1e-6);
         assert!((last - slots.at(s.right)).abs() <= 0.5 + 1e-6);
@@ -823,7 +826,10 @@ mod zoom_to_a_rectangle {
         let (first, last) = edges(&portion, total, 0);
         let centre = (slots.at(s.left) + slots.at(s.right)) / 2.0;
         assert!(((first + last) / 2.0 - centre).abs() < 1e-6);
-        assert_eq!(zoom::horizontal(&s, &slots, total, 0).unwrap().visible, 20);
+        assert_eq!(
+            zoom::horizontal(&s, &slots, total, 0, 120).unwrap().visible,
+            20
+        );
     }
 
     #[test]
@@ -837,7 +843,7 @@ mod zoom_to_a_rectangle {
             let slots = slots_of(&view, total, reserved);
             let s = Selection::between((220.0, 60.0), (520.0, 200.0), PLOT);
             let portion = zoom::portion(&s, &slots, total).expect("a portion");
-            let zoomed = zoom::horizontal(&s, &slots, total, reserved).expect("zooms");
+            let zoomed = zoom::horizontal(&s, &slots, total, reserved, 120).expect("zooms");
             // The same slots, which the picture counts with none reserved.
             assert_eq!(
                 (portion.visible, edges(&portion, total, 0)),
@@ -1031,4 +1037,19 @@ fn bars_that_arrive_move_both_ends_of_a_transition() {
     let before = ease.at(0.5, axis).1;
     ease.arrived(3.0);
     assert!(close(ease.at(0.5, axis).1, before + 3.0));
+}
+
+#[test]
+fn a_view_fitted_tighter_than_the_floor_zooms_both_ways() {
+    let mut view = HorizontalViewport::default();
+    view.fit(3, 1000);
+    view.set_visible(2, 1000);
+    assert_eq!(view.visible, 2);
+    view.set_visible(10, 1000);
+    view.set_visible(4, 1000);
+    assert_eq!(view.visible, 4);
+    // Back at the usual floor, it is the floor again.
+    view.set_visible(40, 1000);
+    view.set_visible(4, 1000);
+    assert_eq!(view.visible, MIN_VISIBLE);
 }

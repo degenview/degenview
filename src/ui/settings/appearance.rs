@@ -146,7 +146,9 @@ pub fn timezone(ui: &mut egui::Ui, current: ChartTimezone) -> Option<ChartTimezo
             ui,
             Icon::Clock,
             tr!("Chart time zone"),
-            Some(tr!("Time zone shown on chart scales and tooltips.")),
+            Some(tr!(
+                "Time zone for charts, replay, order history and alerts."
+            )),
             TIMEZONE_PICKER_WIDTH,
             |ui| {
                 if let Some(index) =

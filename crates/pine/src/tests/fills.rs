@@ -697,3 +697,32 @@ fn a_close_all_leaves_later_buys_and_is_dropped_when_nothing_is_left() {
         assert_eq!(position(&session), held, "{calls}");
     }
 }
+
+/// Rust's own sum of no floats is `-0.0`, which a report printed as "-0.00".
+#[test]
+fn a_total_of_no_trades_is_zero_and_not_minus_zero() {
+    let falling = [[300.0; 4], [300.0; 4], [200.0; 4], [200.0; 4], [200.0; 4]];
+    let lost = run(
+        "",
+        "if bar_index == 0\n    strategy.entry(\"L\", strategy.long, qty=4)\n\
+         if bar_index == 2\n    strategy.close_all()",
+        &falling,
+    );
+    let broker = &lost.working.broker;
+    let report = broker.report();
+    // One losing trade and nothing open.
+    assert_eq!(
+        report.profit_factor().map(f64::to_bits),
+        Some(0.0_f64.to_bits())
+    );
+    let idle = run("", "", &FLAT).working.broker.report();
+    for total in [
+        report.gross_profit(),
+        broker.position_size(),
+        broker.open_profit(200.0),
+        idle.net_profit(),
+        idle.gross_loss(),
+    ] {
+        assert!(total.is_sign_positive(), "{total}");
+    }
+}

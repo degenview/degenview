@@ -151,6 +151,16 @@ impl WatchlistPane {
         self.sidebar.shows_detail()
     }
 
+    /// Whether the sidebar shows its list as a heatmap.
+    pub(super) fn shows_heatmap(&self) -> bool {
+        self.sidebar.shows_heatmap()
+    }
+
+    /// Sets whether the sidebar shows its list as a heatmap.
+    pub(super) fn set_shows_heatmap(&mut self, shows: bool) {
+        self.sidebar.set_shows_heatmap(shows);
+    }
+
     /// Sets whether the detail card under the watchlist rows is shown.
     pub(super) fn set_shows_detail(&mut self, shows: bool) {
         self.sidebar.set_shows_detail(shows);
@@ -204,7 +214,7 @@ impl ChartWorkspace {
                 .and_then(|id| self.charts.iter().find(|chart| chart.id == id))
                 .map(|chart| InstrumentId::new(chart.source, &chart.symbol));
             let store_notice = store
-                .last_error()
+                .save_error()
                 .map(|message| WatchlistNotice::new(tr!("Couldn\u{2019}t Save"), message));
             let host = self.fundamentals.as_ref();
             let fundamentals = |id: &InstrumentId| {
@@ -436,7 +446,7 @@ impl ChartWorkspace {
                     WatchlistAction::CopyText(text) => ctx.copy_text(text),
                     WatchlistAction::DismissError => {
                         self.watchlist_pane.notice = None;
-                        store.clear_error();
+                        store.clear_save_error();
                     }
                 }
             }

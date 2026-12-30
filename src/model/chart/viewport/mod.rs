@@ -21,6 +21,8 @@ pub use bar_widths::BarWidths;
 pub const DEFAULT_VISIBLE: usize = 120;
 /// The fewest bars the plot may show.
 pub const MIN_VISIBLE: usize = 20;
+/// The least a view fitted to a range shows, as TradingView's does.
+pub const MIN_ZOOM: usize = 2;
 /// The bars that stay on screen when the chart is panned all the way into the empty space past
 /// the newest one, as in TradingView's Lightweight Charts. Far enough to reach whatever a script
 /// or a drawing put ahead within the candles shown.
@@ -160,7 +162,7 @@ impl VerticalViewport {
 
     /// Takes the chart by the body and moves it `dy` points down the plot of `height`: prices and
     /// overlays follow the pointer. `origin` is the range shown when the drag began, so a drag is
-    /// always measured from its start and never accumulates. Autoscale goes off.
+    /// always measured from its start and never accumulates. The range is the user's from then on.
     pub fn pan(&mut self, origin: PriceRange, dy: f32, height: f32, logarithmic: bool) {
         if height <= 0.0 {
             return;
@@ -217,12 +219,28 @@ impl HorizontalViewport {
     pub fn offset_limits<'a>(&self, axis: impl Into<BarAxis<'a>>) -> (f64, f64) {
         let axis = axis.into();
         let oldest = axis
-            .offset_at((MIN_VISIBLE + axis.reserved) as f64)
+            .offset_at((self.floor() + axis.reserved) as f64)
             .max(0.0);
         let first_kept = axis.units_at(axis.total as f64 - MIN_BARS_AHEAD as f64);
         // Never past zero: two bars wider than the plot must not push a chart off its newest.
         let furthest = axis.offset_at(first_kept + self.slots(&axis)).min(0.0);
         (furthest, oldest.max(furthest))
+    }
+
+    /// The least slot widths zooming leaves: [`MIN_VISIBLE`], or [`MIN_ZOOM`] while a range
+    /// fitted the view tighter than that, so that it zooms both ways from where it is.
+    pub fn floor(&self) -> usize {
+        if self.visible < MIN_VISIBLE {
+            MIN_ZOOM
+        } else {
+            MIN_VISIBLE
+        }
+    }
+
+    /// Shows exactly `count` slot widths, down to [`MIN_ZOOM`].
+    pub fn fit<'a>(&mut self, count: usize, axis: impl Into<BarAxis<'a>>) {
+        let axis = axis.into();
+        self.visible = count.clamp(MIN_ZOOM, Self::max_visible(axis));
     }
 
     /// The units across the plot: the bars' share and the free slots.
@@ -291,7 +309,7 @@ impl HorizontalViewport {
 
     pub fn set_visible<'a>(&mut self, count: usize, axis: impl Into<BarAxis<'a>>) {
         let axis = axis.into();
-        self.visible = count.clamp(MIN_VISIBLE, Self::max_visible(axis));
+        self.visible = count.clamp(self.floor(), Self::max_visible(axis));
         self.clamp(axis);
     }
 
@@ -310,7 +328,7 @@ impl HorizontalViewport {
         // The offset moves before it is clamped: `set_visible` clamping the old one first would
         // eat a negative offset (the view in the empty space past the newest bar) on zooming in.
         let offset = self.right_offset;
-        self.visible = count.clamp(MIN_VISIBLE, Self::max_visible(axis));
+        self.visible = count.clamp(self.floor(), Self::max_visible(axis));
         // The right edge moves so that what lies `1 - anchor` from it stays put.
         self.right_offset = axis.moved(offset, (1.0 - anchor) * (before - self.slots(&axis)));
         self.clamp(axis);
@@ -330,29 +348,23 @@ impl HorizontalViewport {
     }
 }
 
-/// How far a drag must stray vertically before it takes the price range with it, so a drag meant
-/// to scroll through time does not switch autoscale off by hand jitter. The distance already
-/// travelled counts once it does: the chart never lags the pointer.
-pub const VERTICAL_ENGAGE: f32 = 4.0;
-
 /// One drag of the chart body, from the press to the release. Everything is measured from where
 /// the drag began, so the chart stays under the pointer and no event is counted twice.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PanGesture {
     offset: f64,
-    shown: PriceRange,
-    vertical: VerticalViewport,
-    engaged: bool,
+    /// The price range the drag carries with it, if it moves prices at all.
+    prices: Option<PriceRange>,
 }
 
 impl PanGesture {
-    /// Starts a drag over `view`, whose price axis shows `shown`.
-    pub fn begin(view: &ChartViewport, shown: PriceRange) -> Self {
+    /// Starts a drag over `view`. `shown` is the range on the price axis under the pointer, or
+    /// `None` for a drag that only scrolls time. As on TradingView, a price scale that fits the
+    /// data to the screen stays that way: only one already stretched or placed moves.
+    pub fn begin(view: &ChartViewport, shown: Option<PriceRange>) -> Self {
         Self {
             offset: view.horizontal.right_offset,
-            shown,
-            vertical: view.vertical,
-            engaged: false,
+            prices: shown.filter(|_| !view.vertical.is_default()),
         }
     }
 
@@ -366,7 +378,7 @@ impl PanGesture {
     /// the plot's current measures, `axis` the bars it shows.
     #[allow(clippy::too_many_arguments)]
     pub fn update<'a>(
-        &mut self,
+        &self,
         view: &mut ChartViewport,
         (dx, dy): (f32, f32),
         slot_width: f32,
@@ -375,10 +387,8 @@ impl PanGesture {
         logarithmic: bool,
     ) {
         view.horizontal.pan(self.offset, dx, slot_width, axis);
-        self.engaged |= dy.abs() >= VERTICAL_ENGAGE;
-        if self.engaged {
-            view.vertical = self.vertical;
-            view.vertical.pan(self.shown, dy, plot_height, logarithmic);
+        if let Some(shown) = self.prices {
+            view.vertical.pan(shown, dy, plot_height, logarithmic);
         }
     }
 }
@@ -388,6 +398,9 @@ impl PanGesture {
 pub struct ChartViewport {
     pub horizontal: HorizontalViewport,
     pub vertical: VerticalViewport,
+    /// The right margin is left out of the plot: a range was fitted that is shorter than the
+    /// margin and the tightest zoom together.
+    pub margin_folded: bool,
 }
 
 impl ChartViewport {
@@ -401,6 +414,7 @@ impl ChartViewport {
         SavedViewport {
             right_offset: self.horizontal.right_offset,
             price_range: self.vertical.manual,
+            margin_folded: self.margin_folded,
         }
     }
 
@@ -412,6 +426,7 @@ impl ChartViewport {
             0.0
         };
         self.vertical.manual = saved.price_range.filter(|range| range.is_valid(false));
+        self.margin_folded = saved.margin_folded;
     }
 }
 
@@ -424,6 +439,9 @@ pub struct SavedViewport {
     /// A price range the user placed, when autoscale was off.
     #[serde(default)]
     pub price_range: Option<PriceRange>,
+    /// The right margin was left out for a range too short to share the plot with it.
+    #[serde(default)]
+    pub margin_folded: bool,
 }
 
 pub mod zoom;

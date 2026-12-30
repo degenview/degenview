@@ -103,8 +103,8 @@ pub use tab_bar::{
     tab_bar_tight,
 };
 pub use text::{
-    BOLD, MEDIUM, REGULAR, SEMIBOLD, centered_paragraph, digits, galley, galley_fitted, galley_on,
-    galley_rows, galley_words, paragraph, size, text,
+    BOLD, MEDIUM, REGULAR, SEMIBOLD, centered_paragraph, digits, galley, galley_centred,
+    galley_fitted, galley_on, galley_rows, galley_words, paragraph, size, text,
 };
 pub use text_edit::TextEdit;
 pub use ticker_icon::{

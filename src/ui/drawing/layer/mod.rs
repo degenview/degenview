@@ -54,13 +54,15 @@ use crate::model::{
     Anchor, Caps, CursorMode, Drawing, DrawingCommand, Geometry, MAX_POINTS, MagnetMode, Placement,
     PriceFormat, Tool,
 };
+use crate::ui::chart::canvas::Backdrop;
 use crate::ui::chart::card::PriceScale;
 use crate::ui::chart::{price_text, time_tag};
 use crate::ui::kit::click;
 use crate::ui::theme;
+use degenview_market_core::market::bucket::{Calendar, Grid};
 use degenview_market_core::{Kline, Timeframe};
 use edit::{BoxHandle, Part};
-use eframe::egui::{self, Color32, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
+use eframe::egui::{self, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
 use shape::Screen;
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
@@ -120,10 +122,15 @@ pub struct DrawingFrame<'a> {
     /// The step between two prices where it is known of the market; else the arrow keys work it
     /// out from the chart.
     pub price_step: Option<f64>,
+    /// The chart's grid when its bars are days or longer: what is copied off them keeps their
+    /// trading dates.
+    pub daily: Option<Grid>,
     /// The script pane the layer is working on for now (its instance id), `None` for the price
     /// plot. The layer sets it before it reads or paints a pane: what a drawing shows, and what
     /// the pointer can reach, is what is on that pane.
     pub pane: Option<u64>,
+    /// What the chart is painted on, which handles and selection marks are read against.
+    pub backdrop: Backdrop,
     // Outputs.
     pub commands: Vec<DrawingCommand>,
     /// `Some(x)` means set the selection to `x` (`Some(vec![])` clears it).
@@ -220,9 +227,11 @@ impl<'a> DrawingFrame<'a> {
             keys_blocked: false,
             price_step: None,
             pane: None,
+            backdrop: Backdrop::flat(theme::chart_surface()),
             preview: None,
             cursor: CursorMode::Cross,
             long_press_values: false,
+            daily: None,
             commands: Vec::new(),
             select: None,
             escape_consumed: false,
@@ -346,6 +355,11 @@ impl<'a> DrawingFrame<'a> {
         self
     }
 
+    pub fn with_daily(mut self, daily: Option<Grid>) -> Self {
+        self.daily = daily;
+        self
+    }
+
     pub fn with_cursor(mut self, cursor: CursorMode) -> Self {
         self.cursor = cursor;
         self
@@ -436,6 +450,8 @@ pub(in crate::ui) struct Projection<'a> {
     /// chart type, whose bars may never have traded. What says whether the price reached a level
     /// (a position, a forecast) reads these.
     pub market: &'a [Kline],
+    /// The clock `market` follows, which the bars of a price-based chart do not.
+    pub market_clock: Option<Calendar>,
     /// Global index of the first shown candle.
     pub start: usize,
     pub slot_width: f32,
@@ -495,6 +511,13 @@ impl SeriesKey {
 }
 
 impl Projection<'_> {
+    /// The open of the market's candle that holds `time_ms`: on a price-based chart the bars drawn
+    /// are others, and one of them may have opened days before.
+    fn market_open(&self, time_ms: i64) -> i64 {
+        TimeIndex::new(self.market, self.market_clock).open_of(time_ms)
+    }
+
+    /// The middle of the bar that holds `time_ms`.
     pub(in crate::ui) fn x(&self, time_ms: i64) -> f32 {
         self.x_at_index(self.times.index_of(time_ms))
     }
@@ -525,6 +548,25 @@ impl Projection<'_> {
 
     pub(in crate::ui) fn point(&self, anchor: Anchor) -> Pos2 {
         Pos2::new(self.x(anchor.time_ms), self.scale.y(anchor.price))
+    }
+
+    /// Where an anchor of a drawing is: on its bar where `on_bars`
+    /// ([`Drawing::stands_on_bars`]), else where it was put.
+    pub(in crate::ui) fn place(&self, anchor: Anchor, on_bars: bool) -> Pos2 {
+        if on_bars {
+            self.point(anchor)
+        } else {
+            self.exact_point(anchor)
+        }
+    }
+
+    /// The inverse of [`Self::anchor`]: where an anchor that belongs to no bar is
+    /// (`Geometry::stands_on_bars`), between two bars too.
+    pub(in crate::ui) fn exact_point(&self, anchor: Anchor) -> Pos2 {
+        Pos2::new(
+            self.x_at_index(self.times.place_of(anchor.time_ms)),
+            self.scale.y(anchor.price),
+        )
     }
 
     pub(in crate::ui) fn anchor(&self, point: Pos2) -> Anchor {
@@ -746,14 +788,13 @@ impl Marks {
     }
 }
 
-/// The colour a drawing's handles are painted in: its line's.
-fn handle_color(drawing: &Drawing) -> Color32 {
-    drawing
-        .style()
-        .map_or(Color32::WHITE, |style| {
-            crate::ui::chart::series::color(style.stroke.color)
-        })
-        .to_opaque()
+/// What a selected or hovered drawing is held by: its handles, or a frame when it is locked.
+fn paint_grips(painter: &Painter, screen: &shape::Screen, locked: bool, backdrop: Backdrop) {
+    if locked {
+        draw::paint_locked_frame(painter, screen.bounds, backdrop);
+    } else {
+        draw::paint_handles(painter, screen, backdrop);
+    }
 }
 
 #[derive(Default)]
@@ -2031,7 +2072,8 @@ impl DrawingLayer {
             let Some(content) = frame.pending_content.clone() else {
                 return;
             };
-            let Some(first) = anchors.first().map(|anchor| proj.point(*anchor)) else {
+            // A dropped or pasted one is put in the plot's middle, not on a bar.
+            let Some(first) = anchors.first().map(|anchor| proj.exact_point(*anchor)) else {
                 return;
             };
             // Where its top-left corner goes, and (for a picture) the size the plot allows it.
@@ -2060,7 +2102,7 @@ impl DrawingLayer {
         } else if tool.caps().has(Caps::BARS) {
             // A bars pattern copies the bars the chart draws between its first two clicks and sets
             // them down at the third.
-            forecast_shapes::captured_pattern(&anchors, proj)
+            forecast_shapes::captured_pattern(&anchors, frame.daily, proj)
                 .and_then(|geometry| Drawing::from_geometry(id, geometry, frame.style_for(tool)))
         } else {
             Drawing::build(tool, id, &anchors, frame.style_for(tool))
@@ -2178,9 +2220,24 @@ impl DrawingLayer {
             let high = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
             (high > low).then_some((low, high))
         };
+        let on_bars = drawing.stands_on_bars();
         let mut xs = Vec::with_capacity(times.len());
         for time_ms in times {
-            let x = proj.x(time_ms);
+            let x = proj
+                .place(
+                    Anchor {
+                        time_ms,
+                        price: 0.0,
+                    },
+                    on_bars,
+                )
+                .x;
+            // A point on a bar is named after that bar, as a line's own tag is.
+            let time_ms = if on_bars {
+                proj.times.open_of(time_ms)
+            } else {
+                time_ms
+            };
             xs.push(x);
             if x >= proj.plot.left() && x <= proj.plot.right() {
                 self.add_tag(proj.pane, shape::Tag::Time { x, time_ms, color });
@@ -2309,6 +2366,7 @@ impl DrawingLayer {
                 drawing,
                 Marks::new(emphasized, selected && single, false),
                 pass,
+                frame.backdrop,
             );
             // After the drawing, whose own tag wins at a price both name.
             if selected && single && pass != Pass::Over && drawing.pane() == proj.pane {
@@ -2321,7 +2379,8 @@ impl DrawingLayer {
             && edit.currents.iter().all(|copy| copy.pane() == proj.pane)
         {
             for copy in &edit.currents {
-                self.paint_drawing(&clipped, proj, copy, Marks::new(true, false, false), pass);
+                let marks = Marks::new(true, false, false);
+                self.paint_drawing(&clipped, proj, copy, marks, pass, frame.backdrop);
             }
         }
 
@@ -2340,6 +2399,7 @@ impl DrawingLayer {
                     &measure,
                     Marks::new(false, false, draft),
                     Pass::All,
+                    frame.backdrop,
                 );
             }
             // The picture waiting to be placed follows the pointer, faint, where a click would put it.
@@ -2378,6 +2438,7 @@ impl DrawingLayer {
                     &preview,
                     Marks::new(true, true, true),
                     Pass::All,
+                    frame.backdrop,
                 );
             }
         }
@@ -2491,6 +2552,7 @@ impl DrawingLayer {
             &preview,
             Marks::new(true, handles, true),
             Pass::All,
+            frame.backdrop,
         );
         // A closable shape shows where a click would close it.
         if matches!(tool.spec().placement, Placement::Open { closable: true })
@@ -2499,7 +2561,8 @@ impl DrawingLayer {
             let first = proj.point(draft.placed[0]);
             let near = proj.point(draft.rubber).distance(first) <= CLOSE_RADIUS;
             if near {
-                painter.circle_stroke(first, CLOSE_RADIUS, egui::Stroke::new(1.5, Color32::WHITE));
+                let ring = egui::Stroke::new(1.5, render::mark_color(frame.backdrop.at(first.y)));
+                painter.circle_stroke(first, CLOSE_RADIUS, ring);
             }
         }
     }
@@ -2511,6 +2574,7 @@ impl DrawingLayer {
         drawing: &Drawing,
         marks: Marks,
         pass: Pass,
+        backdrop: Backdrop,
     ) {
         let Marks {
             emphasized,
@@ -2532,8 +2596,8 @@ impl DrawingLayer {
                     ruler_rect(*a, *b, proj),
                     &readout,
                     proj.format,
-                    emphasized && !draft,
                     draft,
+                    (emphasized && !draft).then_some(backdrop),
                 );
             }
             Drawing::Brush { .. } | Drawing::Shape { .. } => {
@@ -2562,10 +2626,8 @@ impl DrawingLayer {
                 // Over what the script draws: the handles of what is picked or hovered, and
                 // nothing else.
                 if pass == Pass::Over {
-                    if (with_handles || (emphasized && !draft)) && !drawing.locked() {
-                        draw::paint_handles(painter, &screen, handle_color(drawing));
-                    } else if with_handles {
-                        draw::paint_locked_frame(painter, screen.bounds, Color32::WHITE);
+                    if with_handles || (emphasized && !draft) {
+                        paint_grips(painter, &screen, drawing.locked(), backdrop);
                     }
                     return;
                 }
@@ -2591,7 +2653,7 @@ impl DrawingLayer {
                     drawing,
                     proj,
                     draw::Emphasis {
-                        halo: emphasized && !draft,
+                        emphasized: emphasized && !draft,
                         selected: with_handles,
                         text,
                         open: !draft && self.open_notes.contains(&drawing.id()),
@@ -2621,11 +2683,8 @@ impl DrawingLayer {
                 }
                 // Hovered and selected drawings show their handles, over the script's plots on a
                 // pane.
-                if pass == Pass::Under {
-                } else if (with_handles || (emphasized && !draft)) && !drawing.locked() {
-                    draw::paint_handles(painter, &screen, handle_color(drawing));
-                } else if with_handles {
-                    draw::paint_locked_frame(painter, screen.bounds, Color32::WHITE);
+                if pass != Pass::Under && (with_handles || (emphasized && !draft)) {
+                    paint_grips(painter, &screen, drawing.locked(), backdrop);
                 }
             }
             Drawing::Unreadable(_) => {}

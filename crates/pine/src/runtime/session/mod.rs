@@ -16,6 +16,7 @@ use super::types::{Flow, RuntimeFunction};
 use super::value::RuntimeValue;
 use crate::builtins::random::Generator;
 use crate::compiler::program::{CompiledProgram, InputValue, SymbolInfo};
+use crate::logs::BarTimes;
 use crate::outputs::drawings;
 use crate::time::bucket::{seconds_of, timeframe_of};
 use crate::{Diagnostic, Limits};
@@ -327,6 +328,15 @@ impl Session {
     pub(crate) fn bar_opens(&self, open_time: i64) -> i64 {
         self.stock_calendar()
             .map_or(open_time, |calendar| calendar.opens_at(open_time))
+    }
+
+    /// When the running series' bar stamped `open_time` is, for what is written on it.
+    pub(crate) fn bar_times(&self, open_time: i64) -> BarTimes {
+        BarTimes {
+            stamp_ms: open_time,
+            opens_ms: self.bar_opens(open_time),
+            calendar: self.calendar(),
+        }
     }
 
     /// [`Self::bar_opens`] of a bar of the chart, which inside a request is not the running series:

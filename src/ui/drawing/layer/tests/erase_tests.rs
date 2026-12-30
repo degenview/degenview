@@ -291,9 +291,9 @@ fn a_move_and_the_release_in_one_frame_still_erases_what_the_move_crossed() {
 #[test]
 fn a_move_across_the_whole_plot_never_skips_a_thin_line() {
     let mut rig = Rig::new();
-    // A vertical line near the left edge: half a step of the old 64-sample cap from the first
-    // test point of a 996 px move, which is further than the pick tolerance.
-    let anchor = rig.proj().anchor(pos2(9.8, 200.0));
+    // A vertical line at x 150: half a step of the old 64-sample cap from the nearest test points
+    // of a 996 px move, which is further than the pick tolerance.
+    let anchor = anchor(60_000, 100.0);
     let line = Drawing::build(
         Tool::VerticalLine,
         1,

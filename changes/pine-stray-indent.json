@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Pine scripts with indentation TradingView does not accept, such as a line indented where no block begins or a continued line indented by four spaces, are now refused with an error.",
+      "de": "Pine-Skripte mit Einrückungen, die TradingView nicht annimmt, etwa eine eingerückte Zeile, wo kein Block beginnt, oder eine um vier Leerzeichen eingerückte Fortsetzungszeile, werden jetzt mit einem Fehler abgelehnt.",
+      "es": "Los scripts de Pine con un sangrado que TradingView no acepta, como una línea sangrada donde no empieza ningún bloque o una línea de continuación sangrada cuatro espacios, ahora se rechazan con un error.",
+      "hi": "जिन Pine स्क्रिप्ट में ऐसा इंडेंट हो जिसे TradingView स्वीकार नहीं करता, जैसे बिना ब्लॉक वाली जगह पर इंडेंट की गई पंक्ति या चार स्पेस इंडेंट की गई जारी पंक्ति, उन्हें अब त्रुटि के साथ अस्वीकार किया जाता है।",
+      "pl": "Skrypty Pine z wcięciami, których TradingView nie przyjmuje, takimi jak wcięty wiersz tam, gdzie nie zaczyna się blok, lub wiersz kontynuacji wcięty o cztery spacje, są teraz odrzucane z błędem.",
+      "ru": "Скрипты Pine с отступами, которые TradingView не принимает, например строка с отступом там, где не начинается блок, или строка продолжения с отступом в четыре пробела, теперь отклоняются с ошибкой.",
+      "zh": "Pine 脚本中如果使用了 TradingView 不接受的缩进，例如在没有代码块开始处缩进的行，或缩进四个空格的续行，现在会报错。",
+      "zh-Hant": "Pine 指令碼中如果使用了 TradingView 不接受的縮排，例如在沒有程式碼區塊開始處縮排的行，或縮排四個空格的續行，現在會報錯。"
+    }
+  }
+]

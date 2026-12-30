@@ -55,6 +55,7 @@ fn anchor_handle(pos: Pos2) -> HandleSpot {
         part: Part::Anchor(0),
         pos,
         control: false,
+        side: false,
     }
 }
 
@@ -64,6 +65,7 @@ fn label_handle(pos: Pos2) -> HandleSpot {
         part: Part::Label,
         pos,
         control: true,
+        side: false,
     }
 }
 
@@ -73,6 +75,7 @@ fn width_handle(rect: eframe::egui::Rect) -> HandleSpot {
         part: Part::Width,
         pos: rect.right_center(),
         control: true,
+        side: true,
     }
 }
 
@@ -335,6 +338,7 @@ pub(super) fn card(
             part: Part::Box(super::edit::BoxHandle::BottomRight),
             pos: rect.right_bottom(),
             control: false,
+            side: false,
         },
     ];
     screen.finish(6.0)

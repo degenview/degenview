@@ -565,6 +565,15 @@ impl Geometry {
         }
     }
 
+    /// Whether its anchors are points on bars. The corner of a picture or a post's card is wherever
+    /// its size puts it, and strokes from before `smooth` were thinned between bars.
+    pub fn stands_on_bars(&self) -> bool {
+        !matches!(
+            self,
+            Self::Highlighter { smooth: false, .. } | Self::Image(_) | Self::Card { .. }
+        )
+    }
+
     /// Every anchor, in the order they were placed.
     pub fn anchors(&self) -> Vec<Anchor> {
         match self {
@@ -1380,6 +1389,8 @@ impl Drawing {
                 at,
                 from_ms: anchors[0].time_ms,
                 to_ms: anchors[0].time_ms + 4 * 60_000,
+                days: None,
+                intraday: true,
                 bars,
                 mode: Default::default(),
                 mirrored: false,
@@ -1506,6 +1517,14 @@ impl Drawing {
         } = self
         {
             *smooth = true;
+        }
+    }
+
+    /// [`Geometry::stands_on_bars`] for any drawing.
+    pub fn stands_on_bars(&self) -> bool {
+        match self {
+            Self::Brush { smooth, .. } => *smooth,
+            _ => self.geometry().is_none_or(Geometry::stands_on_bars),
         }
     }
 
