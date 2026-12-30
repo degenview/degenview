@@ -19949,8 +19949,12 @@ msgid "To share this chart, DegenView uploads its image to {destination}."
 msgstr "要分享此圖表，DegenView 會把它的圖片上傳到 {destination}。"
 
 #: src/ui/drawing/content/sheet.rs
-msgid "To show its text and the author's picture, DegenView sends this post's link to {host}, asks X's embed service for the author's picture and downloads it from X's image server. The few lines and the picture it gets back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
-msgstr "為了顯示貼文文字和作者頭像，DegenView 會把此貼文的連結傳送到 {host}，向 X 的嵌入服務要求作者頭像，並從 X 的圖片伺服器下載。取得的幾行文字和頭像會儲存在卡片上。除此之外不會傳送任何內容：沒有帳號、沒有 Cookie，也不涉及你的圖表。"
+msgid "To show its text and the author's picture, DegenView sends this post's link to {host} and the author's handle to {avatar_host}, a service not run by X. Both see your IP address. The few lines and the picture they send back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
+msgstr "為了顯示貼文文字和作者頭像，DegenView 會把此貼文的連結傳送到 {host}，並把作者的使用者名稱傳送到 {avatar_host}（並非由 X 營運的服務）。兩者都能看到你的 IP 位址。傳回的幾行文字和頭像會保存在卡片上。除此之外不會傳送任何內容：沒有帳戶、沒有 Cookie，也沒有任何與你的圖表有關的資訊。"
+
+#: src/ui/drawing/content/sheet.rs
+msgid "Avatars provided by Unavatar"
+msgstr "頭像由 Unavatar 提供"
 
 #: src/model/alert/feed.rs src/model/mcp/activity.rs
 #: src/ui/chart/symbol_picker/options/rows.rs

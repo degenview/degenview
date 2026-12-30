@@ -17700,8 +17700,12 @@ msgid "To share this chart, DegenView uploads its image to {destination}."
 msgstr "Um diesen Chart zu teilen, lädt DegenView sein Bild zu {destination} hoch."
 
 #: src/ui/drawing/content/sheet.rs
-msgid "To show its text and the author's picture, DegenView sends this post's link to {host}, asks X's embed service for the author's picture and downloads it from X's image server. The few lines and the picture it gets back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
-msgstr "Um den Text und das Bild des Autors anzuzeigen, sendet DegenView den Link dieses Posts an {host}, fragt beim Einbettungsdienst von X nach dem Bild des Autors und lädt es vom Bildserver von X herunter. Die wenigen Zeilen und das Bild, die zurückkommen, werden auf der Karte gespeichert. Sonst wird nichts gesendet: kein Konto, keine Cookies, nichts über deine Charts."
+msgid "To show its text and the author's picture, DegenView sends this post's link to {host} and the author's handle to {avatar_host}, a service not run by X. Both see your IP address. The few lines and the picture they send back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
+msgstr "Um den Text und das Bild des Autors anzuzeigen, sendet DegenView den Link dieses Posts an {host} und den Benutzernamen des Autors an {avatar_host}, einen Dienst, der nicht von X betrieben wird. Beide sehen deine IP-Adresse. Die wenigen Zeilen und das Bild, die zurückkommen, werden auf der Karte gespeichert. Sonst wird nichts gesendet: kein Konto, keine Cookies, nichts über deine Charts."
+
+#: src/ui/drawing/content/sheet.rs
+msgid "Avatars provided by Unavatar"
+msgstr "Profilbilder von Unavatar"
 
 #: src/model/alert/feed.rs src/model/mcp/activity.rs
 msgid "Today"
