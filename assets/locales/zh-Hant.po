@@ -10997,6 +10997,42 @@ msgstr "指數平滑異同移動平均線，含訊號線和柱狀圖。"
 msgid "Moving Average Ribbon"
 msgstr "均線帶"
 
+#: src/model/pine/bundled/mod.rs
+msgid "Moving Average"
+msgstr "移動平均線"
+
+#: src/model/pine/bundled/mod.rs
+msgid "One moving average, with a choice of kind and length."
+msgstr "一條移動平均線，可選擇類型和長度。"
+
+#: src/model/pine/bundled/mod.rs
+msgid "An SMA, EMA, WMA, HMA, VWMA or RMA over any source, with an optional offset. Add it more than once to compare lengths such as 50 and 200."
+msgstr "以任意資料來源計算的 SMA、EMA、WMA、HMA、VWMA 或 RMA，可設定偏移。可多次新增，以比較 50 和 200 等不同長度。"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Supertrend"
+msgstr "超級趨勢"
+
+#: src/model/pine/bundled/mod.rs
+msgid "An ATR trailing line that changes side with the trend."
+msgstr "基於 ATR 的追蹤線，隨趨勢切換方向。"
+
+#: src/model/pine/bundled/mod.rs
+msgid "A line a multiple of the Average True Range from the middle of the bar: green under price in an uptrend, red above it in a downtrend. A close across it flips the side. It is often used as a trailing stop."
+msgstr "距 K 線中點數倍平均真實波幅的線：上升趨勢時為價格下方的綠線，下降趨勢時為上方的紅線。收盤價穿越該線即切換方向。常用作移動停損。"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Pivot Points Standard"
+msgstr "標準樞軸點"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Support and resistance from the previous day, week, month or year."
+msgstr "依前一日、週、月或年計算的支撐位和壓力位。"
+
+#: src/model/pine/bundled/mod.rs
+msgid "A pivot with three resistance and three support levels, computed from the high, low and close of the previous period: traditional, classic, Fibonacci or Camarilla. Automatic picks the period from the chart timeframe. A level appears once a whole earlier period is loaded."
+msgstr "樞軸點及三個壓力位和三個支撐位，由上一週期的最高價、最低價和收盤價計算：傳統、經典、費波那契或 Camarilla。自動模式依圖表週期選擇計算週期。載入一個完整的上一週期後才會顯示價位。"
+
 #: src/ui/snapshot_studio/window/preview.rs
 msgid "Moving the picture is not available for several charts"
 msgstr "多個圖表時無法移動圖片"
@@ -17656,6 +17692,10 @@ msgstr "超級週期"
 msgid "Supertrend flip"
 msgstr "超級趨勢翻轉"
 
+#: src/ui/chart/card/table.rs
+msgid "Volume MA {period}"
+msgstr "成交量均線 {period}"
+
 #: src/ui/settings/about.rs
 msgid "Support DegenView"
 msgstr "支持 DegenView"
@@ -21124,6 +21164,14 @@ msgstr "成交量與委託流"
 #: src/ui/chart/settings/indicators.rs
 msgid "Volume Bars"
 msgstr "成交量柱"
+
+#: src/ui/chart/settings/indicators.rs
+msgid "Volume moving average"
+msgstr "成交量移動平均線"
+
+#: src/ui/chart/settings/indicators.rs
+msgid "A simple moving average of the volume, drawn over the volume bars."
+msgstr "成交量的簡單移動平均線，繪製在成交量柱上。"
 
 #: src/model/chart/kind.rs
 msgid "Volume Candles"
@@ -27987,51 +28035,3 @@ msgstr "有錯誤時腳本無法執行。"
 #: src/pine_studio/drawer/intro.rs
 msgid "A warning lets it run."
 msgstr "只有警告時腳本仍可執行。"
-
-#: src/model/pine/bundled/mod.rs
-msgid "Moving Average"
-msgstr "移動平均線"
-
-#: src/model/pine/bundled/mod.rs
-msgid "One moving average, with a choice of kind and length."
-msgstr "一條移動平均線，可選擇類型和長度。"
-
-#: src/model/pine/bundled/mod.rs
-msgid "An SMA, EMA, WMA, HMA, VWMA or RMA over any source, with an optional offset. Add it more than once to compare lengths such as 50 and 200."
-msgstr "以任意資料來源計算的 SMA、EMA、WMA、HMA、VWMA 或 RMA，可設定偏移。可多次新增，以比較 50 和 200 等不同長度。"
-
-#: src/model/pine/bundled/mod.rs
-msgid "Supertrend"
-msgstr "超級趨勢"
-
-#: src/model/pine/bundled/mod.rs
-msgid "An ATR trailing line that changes side with the trend."
-msgstr "基於 ATR 的追蹤線，隨趨勢切換方向。"
-
-#: src/model/pine/bundled/mod.rs
-msgid "A line a multiple of the Average True Range from the middle of the bar: green under price in an uptrend, red above it in a downtrend. A close across it flips the side. It is often used as a trailing stop."
-msgstr "距 K 線中點數倍平均真實波幅的線：上升趨勢時為價格下方的綠線，下降趨勢時為上方的紅線。收盤價穿越該線即切換方向。常用作移動停損。"
-
-#: src/model/pine/bundled/mod.rs
-msgid "Pivot Points Standard"
-msgstr "標準樞軸點"
-
-#: src/model/pine/bundled/mod.rs
-msgid "Support and resistance from the previous day, week, month or year."
-msgstr "依前一日、週、月或年計算的支撐位和壓力位。"
-
-#: src/model/pine/bundled/mod.rs
-msgid "A pivot with three resistance and three support levels, computed from the high, low and close of the previous period: traditional, classic, Fibonacci or Camarilla. Automatic picks the period from the chart timeframe. A level appears once a whole earlier period is loaded."
-msgstr "樞軸點及三個壓力位和三個支撐位，由上一週期的最高價、最低價和收盤價計算：傳統、經典、費波那契或 Camarilla。自動模式依圖表週期選擇計算週期。載入一個完整的上一週期後才會顯示價位。"
-
-#: src/ui/chart/settings/indicators.rs
-msgid "Volume moving average"
-msgstr "成交量移動平均線"
-
-#: src/ui/chart/settings/indicators.rs
-msgid "A simple moving average of the volume, drawn over the volume bars."
-msgstr "成交量的簡單移動平均線，繪製在成交量柱上。"
-
-#: src/ui/chart/card/table.rs
-msgid "Volume MA {period}"
-msgstr "成交量均線 {period}"

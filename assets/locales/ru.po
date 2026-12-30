@@ -10457,6 +10457,42 @@ msgstr ""
 msgid "Moving Average Ribbon"
 msgstr "Лента скользящих средних"
 
+#: src/model/pine/bundled/mod.rs
+msgid "Moving Average"
+msgstr "Скользящая средняя"
+
+#: src/model/pine/bundled/mod.rs
+msgid "One moving average, with a choice of kind and length."
+msgstr "Одна скользящая средняя с выбором вида и длины."
+
+#: src/model/pine/bundled/mod.rs
+msgid "An SMA, EMA, WMA, HMA, VWMA or RMA over any source, with an optional offset. Add it more than once to compare lengths such as 50 and 200."
+msgstr "SMA, EMA, WMA, HMA, VWMA или RMA по любому источнику, с необязательным смещением. Добавьте несколько раз, чтобы сравнить длины, например 50 и 200."
+
+#: src/model/pine/bundled/mod.rs
+msgid "Supertrend"
+msgstr "Supertrend"
+
+#: src/model/pine/bundled/mod.rs
+msgid "An ATR trailing line that changes side with the trend."
+msgstr "Следящая линия по ATR, меняющая сторону вместе с трендом."
+
+#: src/model/pine/bundled/mod.rs
+msgid "A line a multiple of the Average True Range from the middle of the bar: green under price in an uptrend, red above it in a downtrend. A close across it flips the side. It is often used as a trailing stop."
+msgstr "Линия на расстоянии, кратном Average True Range, от середины свечи: зелёная под ценой при восходящем тренде и красная над ней при нисходящем. Закрытие по другую сторону меняет положение. Часто используется как скользящий стоп."
+
+#: src/model/pine/bundled/mod.rs
+msgid "Pivot Points Standard"
+msgstr "Стандартные точки пивот"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Support and resistance from the previous day, week, month or year."
+msgstr "Поддержка и сопротивление по предыдущему дню, неделе, месяцу или году."
+
+#: src/model/pine/bundled/mod.rs
+msgid "A pivot with three resistance and three support levels, computed from the high, low and close of the previous period: traditional, classic, Fibonacci or Camarilla. Automatic picks the period from the chart timeframe. A level appears once a whole earlier period is loaded."
+msgstr "Пивот с тремя уровнями сопротивления и тремя поддержки по максимуму, минимуму и закрытию предыдущего периода: традиционный, классический, Фибоначчи или Camarilla. Автоматический режим выбирает период по таймфрейму графика. Уровень появляется, когда загружен целый предыдущий период."
+
 #: src/ui/snapshot_studio/window/preview.rs
 msgid "Moving the picture is not available for several charts"
 msgstr "Перемещение изображения недоступно для нескольких графиков"
@@ -16678,6 +16714,10 @@ msgstr "Суперцикл"
 msgid "Supertrend flip"
 msgstr "Разворот Supertrend"
 
+#: src/ui/chart/card/table.rs
+msgid "Volume MA {period}"
+msgstr "MA объёма {period}"
+
 #: src/ui/settings/about.rs
 msgid "Support DegenView"
 msgstr "Поддержать DegenView"
@@ -20031,6 +20071,14 @@ msgstr "Объём и поток"
 #: src/ui/chart/settings/indicators.rs
 msgid "Volume Bars"
 msgstr "Объёмы (Volume)"
+
+#: src/ui/chart/settings/indicators.rs
+msgid "Volume moving average"
+msgstr "Скользящая средняя объёма"
+
+#: src/ui/chart/settings/indicators.rs
+msgid "A simple moving average of the volume, drawn over the volume bars."
+msgstr "Простая скользящая средняя объёма поверх столбцов объёма."
 
 #: src/model/chart/kind.rs
 msgid "Volume Candles"
@@ -29747,51 +29795,3 @@ msgstr "Ошибка не даёт скрипту запуститься."
 #: src/pine_studio/drawer/intro.rs
 msgid "A warning lets it run."
 msgstr "С предупреждением он запускается."
-
-#: src/model/pine/bundled/mod.rs
-msgid "Moving Average"
-msgstr "Скользящая средняя"
-
-#: src/model/pine/bundled/mod.rs
-msgid "One moving average, with a choice of kind and length."
-msgstr "Одна скользящая средняя с выбором вида и длины."
-
-#: src/model/pine/bundled/mod.rs
-msgid "An SMA, EMA, WMA, HMA, VWMA or RMA over any source, with an optional offset. Add it more than once to compare lengths such as 50 and 200."
-msgstr "SMA, EMA, WMA, HMA, VWMA или RMA по любому источнику, с необязательным смещением. Добавьте несколько раз, чтобы сравнить длины, например 50 и 200."
-
-#: src/model/pine/bundled/mod.rs
-msgid "Supertrend"
-msgstr "Supertrend"
-
-#: src/model/pine/bundled/mod.rs
-msgid "An ATR trailing line that changes side with the trend."
-msgstr "Следящая линия по ATR, меняющая сторону вместе с трендом."
-
-#: src/model/pine/bundled/mod.rs
-msgid "A line a multiple of the Average True Range from the middle of the bar: green under price in an uptrend, red above it in a downtrend. A close across it flips the side. It is often used as a trailing stop."
-msgstr "Линия на расстоянии, кратном Average True Range, от середины свечи: зелёная под ценой при восходящем тренде и красная над ней при нисходящем. Закрытие по другую сторону меняет положение. Часто используется как скользящий стоп."
-
-#: src/model/pine/bundled/mod.rs
-msgid "Pivot Points Standard"
-msgstr "Стандартные точки пивот"
-
-#: src/model/pine/bundled/mod.rs
-msgid "Support and resistance from the previous day, week, month or year."
-msgstr "Поддержка и сопротивление по предыдущему дню, неделе, месяцу или году."
-
-#: src/model/pine/bundled/mod.rs
-msgid "A pivot with three resistance and three support levels, computed from the high, low and close of the previous period: traditional, classic, Fibonacci or Camarilla. Automatic picks the period from the chart timeframe. A level appears once a whole earlier period is loaded."
-msgstr "Пивот с тремя уровнями сопротивления и тремя поддержки по максимуму, минимуму и закрытию предыдущего периода: традиционный, классический, Фибоначчи или Camarilla. Автоматический режим выбирает период по таймфрейму графика. Уровень появляется, когда загружен целый предыдущий период."
-
-#: src/ui/chart/settings/indicators.rs
-msgid "Volume moving average"
-msgstr "Скользящая средняя объёма"
-
-#: src/ui/chart/settings/indicators.rs
-msgid "A simple moving average of the volume, drawn over the volume bars."
-msgstr "Простая скользящая средняя объёма поверх столбцов объёма."
-
-#: src/ui/chart/card/table.rs
-msgid "Volume MA {period}"
-msgstr "MA объёма {period}"

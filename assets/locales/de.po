@@ -9812,6 +9812,42 @@ msgstr "Moving Average Convergence Divergence mit Signallinie und Histogramm."
 msgid "Moving Average Ribbon"
 msgstr "Moving-Average-Ribbon"
 
+#: src/model/pine/bundled/mod.rs
+msgid "Moving Average"
+msgstr "Gleitender Durchschnitt"
+
+#: src/model/pine/bundled/mod.rs
+msgid "One moving average, with a choice of kind and length."
+msgstr "Ein gleitender Durchschnitt mit wählbarer Art und Länge."
+
+#: src/model/pine/bundled/mod.rs
+msgid "An SMA, EMA, WMA, HMA, VWMA or RMA over any source, with an optional offset. Add it more than once to compare lengths such as 50 and 200."
+msgstr "SMA, EMA, WMA, HMA, VWMA oder RMA über eine beliebige Quelle, auf Wunsch versetzt. Füge ihn mehrmals hinzu, um Längen wie 50 und 200 zu vergleichen."
+
+#: src/model/pine/bundled/mod.rs
+msgid "Supertrend"
+msgstr "Supertrend"
+
+#: src/model/pine/bundled/mod.rs
+msgid "An ATR trailing line that changes side with the trend."
+msgstr "Eine ATR-Nachziehlinie, die mit dem Trend die Seite wechselt."
+
+#: src/model/pine/bundled/mod.rs
+msgid "A line a multiple of the Average True Range from the middle of the bar: green under price in an uptrend, red above it in a downtrend. A close across it flips the side. It is often used as a trailing stop."
+msgstr "Eine Linie im Abstand eines Vielfachen der Average True Range von der Kerzenmitte: grün unter dem Kurs im Aufwärtstrend, rot darüber im Abwärtstrend. Ein Schlusskurs jenseits der Linie wechselt die Seite. Sie wird oft als nachgezogener Stop genutzt."
+
+#: src/model/pine/bundled/mod.rs
+msgid "Pivot Points Standard"
+msgstr "Pivot-Punkte Standard"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Support and resistance from the previous day, week, month or year."
+msgstr "Unterstützung und Widerstand aus Vortag, Vorwoche, Vormonat oder Vorjahr."
+
+#: src/model/pine/bundled/mod.rs
+msgid "A pivot with three resistance and three support levels, computed from the high, low and close of the previous period: traditional, classic, Fibonacci or Camarilla. Automatic picks the period from the chart timeframe. A level appears once a whole earlier period is loaded."
+msgstr "Ein Pivot mit drei Widerstands- und drei Unterstützungsmarken aus Hoch, Tief und Schluss der Vorperiode: traditionell, klassisch, Fibonacci oder Camarilla. Automatisch wählt die Periode nach dem Zeitrahmen des Charts. Eine Marke erscheint, sobald eine ganze frühere Periode geladen ist."
+
 #: src/ui/snapshot_studio/window/preview.rs
 msgid "Moving the picture is not available for several charts"
 msgstr "Bei mehreren Charts lässt sich das Bild nicht verschieben"
@@ -15739,6 +15775,10 @@ msgstr "Superzyklus"
 msgid "Supertrend flip"
 msgstr "Supertrend-Wechsel"
 
+#: src/ui/chart/card/table.rs
+msgid "Volume MA {period}"
+msgstr "Volumen-MA {period}"
+
 #: src/ui/settings/about.rs
 msgid "Support DegenView"
 msgstr "DegenView unterstützen"
@@ -18776,6 +18816,14 @@ msgstr "Volumen & Fluss"
 #: src/ui/chart/settings/indicators.rs
 msgid "Volume Bars"
 msgstr "Volumenbalken"
+
+#: src/ui/chart/settings/indicators.rs
+msgid "Volume moving average"
+msgstr "Gleitender Volumendurchschnitt"
+
+#: src/ui/chart/settings/indicators.rs
+msgid "A simple moving average of the volume, drawn over the volume bars."
+msgstr "Ein einfacher gleitender Durchschnitt des Volumens über den Volumenbalken."
 
 #: src/model/chart/kind.rs
 msgid "Volume Candles"
@@ -28115,51 +28163,3 @@ msgstr "Ein Fehler verhindert, dass das Skript läuft."
 #: src/pine_studio/drawer/intro.rs
 msgid "A warning lets it run."
 msgstr "Mit einer Warnung läuft es trotzdem."
-
-#: src/model/pine/bundled/mod.rs
-msgid "Moving Average"
-msgstr "Gleitender Durchschnitt"
-
-#: src/model/pine/bundled/mod.rs
-msgid "One moving average, with a choice of kind and length."
-msgstr "Ein gleitender Durchschnitt mit wählbarer Art und Länge."
-
-#: src/model/pine/bundled/mod.rs
-msgid "An SMA, EMA, WMA, HMA, VWMA or RMA over any source, with an optional offset. Add it more than once to compare lengths such as 50 and 200."
-msgstr "SMA, EMA, WMA, HMA, VWMA oder RMA über eine beliebige Quelle, auf Wunsch versetzt. Füge ihn mehrmals hinzu, um Längen wie 50 und 200 zu vergleichen."
-
-#: src/model/pine/bundled/mod.rs
-msgid "Supertrend"
-msgstr "Supertrend"
-
-#: src/model/pine/bundled/mod.rs
-msgid "An ATR trailing line that changes side with the trend."
-msgstr "Eine ATR-Nachziehlinie, die mit dem Trend die Seite wechselt."
-
-#: src/model/pine/bundled/mod.rs
-msgid "A line a multiple of the Average True Range from the middle of the bar: green under price in an uptrend, red above it in a downtrend. A close across it flips the side. It is often used as a trailing stop."
-msgstr "Eine Linie im Abstand eines Vielfachen der Average True Range von der Kerzenmitte: grün unter dem Kurs im Aufwärtstrend, rot darüber im Abwärtstrend. Ein Schlusskurs jenseits der Linie wechselt die Seite. Sie wird oft als nachgezogener Stop genutzt."
-
-#: src/model/pine/bundled/mod.rs
-msgid "Pivot Points Standard"
-msgstr "Pivot-Punkte Standard"
-
-#: src/model/pine/bundled/mod.rs
-msgid "Support and resistance from the previous day, week, month or year."
-msgstr "Unterstützung und Widerstand aus Vortag, Vorwoche, Vormonat oder Vorjahr."
-
-#: src/model/pine/bundled/mod.rs
-msgid "A pivot with three resistance and three support levels, computed from the high, low and close of the previous period: traditional, classic, Fibonacci or Camarilla. Automatic picks the period from the chart timeframe. A level appears once a whole earlier period is loaded."
-msgstr "Ein Pivot mit drei Widerstands- und drei Unterstützungsmarken aus Hoch, Tief und Schluss der Vorperiode: traditionell, klassisch, Fibonacci oder Camarilla. Automatisch wählt die Periode nach dem Zeitrahmen des Charts. Eine Marke erscheint, sobald eine ganze frühere Periode geladen ist."
-
-#: src/ui/chart/settings/indicators.rs
-msgid "Volume moving average"
-msgstr "Gleitender Volumendurchschnitt"
-
-#: src/ui/chart/settings/indicators.rs
-msgid "A simple moving average of the volume, drawn over the volume bars."
-msgstr "Ein einfacher gleitender Durchschnitt des Volumens über den Volumenbalken."
-
-#: src/ui/chart/card/table.rs
-msgid "Volume MA {period}"
-msgstr "Volumen-MA {period}"

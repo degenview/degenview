@@ -11627,6 +11627,42 @@ msgstr "Średnia ruchoma zbieżności i rozbieżności z sygnałem i histogramem
 msgid "Moving Average Ribbon"
 msgstr "Wstęga średnich ruchomych"
 
+#: src/model/pine/bundled/mod.rs
+msgid "Moving Average"
+msgstr "Średnia ruchoma"
+
+#: src/model/pine/bundled/mod.rs
+msgid "One moving average, with a choice of kind and length."
+msgstr "Jedna średnia ruchoma z wyborem rodzaju i długości."
+
+#: src/model/pine/bundled/mod.rs
+msgid "An SMA, EMA, WMA, HMA, VWMA or RMA over any source, with an optional offset. Add it more than once to compare lengths such as 50 and 200."
+msgstr "SMA, EMA, WMA, HMA, VWMA lub RMA z dowolnego źródła, z opcjonalnym przesunięciem. Dodaj ją kilka razy, aby porównać długości takie jak 50 i 200."
+
+#: src/model/pine/bundled/mod.rs
+msgid "Supertrend"
+msgstr "Supertrend"
+
+#: src/model/pine/bundled/mod.rs
+msgid "An ATR trailing line that changes side with the trend."
+msgstr "Linia krocząca oparta na ATR, która zmienia stronę wraz z trendem."
+
+#: src/model/pine/bundled/mod.rs
+msgid "A line a multiple of the Average True Range from the middle of the bar: green under price in an uptrend, red above it in a downtrend. A close across it flips the side. It is often used as a trailing stop."
+msgstr "Linia oddalona od środka świecy o wielokrotność Average True Range: zielona pod ceną w trendzie wzrostowym, czerwona nad nią w spadkowym. Zamknięcie po drugiej stronie zmienia stronę. Często służy jako kroczący stop."
+
+#: src/model/pine/bundled/mod.rs
+msgid "Pivot Points Standard"
+msgstr "Punkty pivot standardowe"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Support and resistance from the previous day, week, month or year."
+msgstr "Wsparcia i opory z poprzedniego dnia, tygodnia, miesiąca lub roku."
+
+#: src/model/pine/bundled/mod.rs
+msgid "A pivot with three resistance and three support levels, computed from the high, low and close of the previous period: traditional, classic, Fibonacci or Camarilla. Automatic picks the period from the chart timeframe. A level appears once a whole earlier period is loaded."
+msgstr "Pivot z trzema poziomami oporu i trzema wsparcia, liczonymi z maksimum, minimum i zamknięcia poprzedniego okresu: tradycyjny, klasyczny, Fibonacciego lub Camarilla. Tryb automatyczny dobiera okres do interwału wykresu. Poziom pojawia się, gdy wczytany jest cały wcześniejszy okres."
+
 #: src/ui/snapshot_studio/window/preview.rs
 msgid "Moving the picture is not available for several charts"
 msgstr "Przesuwanie obrazu nie jest dostępne dla kilku wykresów"
@@ -18516,6 +18552,10 @@ msgstr "Supercykl"
 msgid "Supertrend flip"
 msgstr "Zmiana trendu Supertrend"
 
+#: src/ui/chart/card/table.rs
+msgid "Volume MA {period}"
+msgstr "MA wolumenu {period}"
+
 #: src/ui/settings/about.rs
 msgid "Support DegenView"
 msgstr "Wspieraj DegenView"
@@ -22375,6 +22415,14 @@ msgstr "Objętość i przepływ"
 #: src/ui/chart/settings/indicators.rs
 msgid "Volume Bars"
 msgstr "Słupki objętości"
+
+#: src/ui/chart/settings/indicators.rs
+msgid "Volume moving average"
+msgstr "Średnia ruchoma wolumenu"
+
+#: src/ui/chart/settings/indicators.rs
+msgid "A simple moving average of the volume, drawn over the volume bars."
+msgstr "Prosta średnia ruchoma wolumenu, rysowana na słupkach wolumenu."
 
 #: src/model/chart/kind.rs
 msgid "Volume Candles"
@@ -30631,51 +30679,3 @@ msgstr "Błąd uniemożliwia uruchomienie skryptu."
 #: src/pine_studio/drawer/intro.rs
 msgid "A warning lets it run."
 msgstr "Ostrzeżenie pozwala go uruchomić."
-
-#: src/model/pine/bundled/mod.rs
-msgid "Moving Average"
-msgstr "Średnia ruchoma"
-
-#: src/model/pine/bundled/mod.rs
-msgid "One moving average, with a choice of kind and length."
-msgstr "Jedna średnia ruchoma z wyborem rodzaju i długości."
-
-#: src/model/pine/bundled/mod.rs
-msgid "An SMA, EMA, WMA, HMA, VWMA or RMA over any source, with an optional offset. Add it more than once to compare lengths such as 50 and 200."
-msgstr "SMA, EMA, WMA, HMA, VWMA lub RMA z dowolnego źródła, z opcjonalnym przesunięciem. Dodaj ją kilka razy, aby porównać długości takie jak 50 i 200."
-
-#: src/model/pine/bundled/mod.rs
-msgid "Supertrend"
-msgstr "Supertrend"
-
-#: src/model/pine/bundled/mod.rs
-msgid "An ATR trailing line that changes side with the trend."
-msgstr "Linia krocząca oparta na ATR, która zmienia stronę wraz z trendem."
-
-#: src/model/pine/bundled/mod.rs
-msgid "A line a multiple of the Average True Range from the middle of the bar: green under price in an uptrend, red above it in a downtrend. A close across it flips the side. It is often used as a trailing stop."
-msgstr "Linia oddalona od środka świecy o wielokrotność Average True Range: zielona pod ceną w trendzie wzrostowym, czerwona nad nią w spadkowym. Zamknięcie po drugiej stronie zmienia stronę. Często służy jako kroczący stop."
-
-#: src/model/pine/bundled/mod.rs
-msgid "Pivot Points Standard"
-msgstr "Punkty pivot standardowe"
-
-#: src/model/pine/bundled/mod.rs
-msgid "Support and resistance from the previous day, week, month or year."
-msgstr "Wsparcia i opory z poprzedniego dnia, tygodnia, miesiąca lub roku."
-
-#: src/model/pine/bundled/mod.rs
-msgid "A pivot with three resistance and three support levels, computed from the high, low and close of the previous period: traditional, classic, Fibonacci or Camarilla. Automatic picks the period from the chart timeframe. A level appears once a whole earlier period is loaded."
-msgstr "Pivot z trzema poziomami oporu i trzema wsparcia, liczonymi z maksimum, minimum i zamknięcia poprzedniego okresu: tradycyjny, klasyczny, Fibonacciego lub Camarilla. Tryb automatyczny dobiera okres do interwału wykresu. Poziom pojawia się, gdy wczytany jest cały wcześniejszy okres."
-
-#: src/ui/chart/settings/indicators.rs
-msgid "Volume moving average"
-msgstr "Średnia ruchoma wolumenu"
-
-#: src/ui/chart/settings/indicators.rs
-msgid "A simple moving average of the volume, drawn over the volume bars."
-msgstr "Prosta średnia ruchoma wolumenu, rysowana na słupkach wolumenu."
-
-#: src/ui/chart/card/table.rs
-msgid "Volume MA {period}"
-msgstr "MA wolumenu {period}"
