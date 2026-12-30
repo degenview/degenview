@@ -765,6 +765,52 @@ mod tests {
         assert!(controller.update(&bars, None, 210_000).rebuilt);
     }
 
+    /// A run's yearly growth is over the time it covers: of a bar still forming, what has passed.
+    #[test]
+    fn a_forming_bar_counts_as_far_as_the_market_has_got() {
+        const DAY: i64 = 86_400_000;
+        let mut controller = controller(
+            "//@version=6\nstrategy(\"T\", initial_capital = 1000, default_qty_type = strategy.fixed, \
+             default_qty_value = 1, calc_on_every_tick = true)\nif bar_index == 0\n    \
+             strategy.entry(\"L\", strategy.long)",
+        );
+        let month = |index: i64, open: f64, close: f64| Kline {
+            open_time: index * 30 * DAY,
+            close_time: (index + 1) * 30 * DAY - 1,
+            open,
+            high: open.max(close),
+            low: open.min(close),
+            close,
+            volume: 1.0,
+        };
+        let mut bars = vec![
+            month(0, 100.0, 100.0),
+            month(1, 100.0, 100.0),
+            month(2, 100.0, 200.0),
+            month(3, 200.0, 300.0),
+        ];
+        // One contract bought at 100 makes 200 on an account of 1000.
+        let mut assert_growth = |bars: &mut [Kline], now: i64, days: f64| {
+            // Something traded, or there is nothing to run.
+            bars[3].volume += 1.0;
+            let update = controller.update(bars, None, now);
+            let risk = update.output.strategy.as_ref().expect("a strategy").risk;
+            let growth = risk.annual_return.expect("over 30 days");
+            assert!(
+                (growth - (1.2_f64.powf(365.0 / days) - 1.0)).abs() < 1e-9,
+                "{growth}"
+            );
+        };
+        assert_growth(&mut bars, 91 * DAY, 91.0);
+        assert_growth(&mut bars, 100 * DAY, 100.0);
+        // A constructed bar closes at no set time.
+        bars[3].close_time = degenview_bars::synthetic::UNCONFIRMED_CLOSE_TIME;
+        assert_growth(&mut bars, 101 * DAY, 90.0);
+        // Closed, it counts whole.
+        bars[3].close_time = 120 * DAY - 1;
+        assert_growth(&mut bars, 121 * DAY, 120.0);
+    }
+
     const AFTER: i64 = 1_000_000_000;
     const FAILS_ON_THE_LAST_BAR: &str = "//@version=6\nindicator(\"T\")\nif barstate.islast\n    runtime.error(\"boom\")\nplot(close)";
 

@@ -518,6 +518,7 @@ pub struct Broker {
     pub orders: Vec<Order>,
     equity_curve: Log<f64>,
     extremes: super::EquityExtremes,
+    daily: super::risk::DailyEquity,
     last_close: f64,
     /// The close of the bar being run: what an order placed on it is sized and checked against.
     mark: f64,
@@ -539,6 +540,7 @@ pub struct Broker {
 impl Broker {
     pub fn new(settings: StrategySettings) -> Self {
         let extremes = super::EquityExtremes::starting_at(settings.initial_capital);
+        let daily = super::risk::DailyEquity::starting_at(settings.initial_capital);
         Self {
             settings,
             point_value: 1.0,
@@ -550,6 +552,7 @@ impl Broker {
             orders: Vec::new(),
             equity_curve: Log::default(),
             extremes,
+            daily,
             last_close: 0.0,
             mark: 0.0,
             mintick: 0.0,
@@ -645,12 +648,14 @@ impl Broker {
             - self.open_entry_commission()
     }
 
-    pub fn record_equity(&mut self, close: f64) {
+    /// Records the equity at the bar's `close`; `until` is when that bar ends, or how far it has got.
+    pub fn record_equity(&mut self, close: f64, until: i64) {
         let close = on_tick(close, self.mintick, Tick::Nearest);
         self.last_close = close;
         let equity = self.equity(close);
         self.equity_curve.push(equity);
         self.extremes.include(equity);
+        self.daily.include(self.bar_time, until, equity);
     }
 
     /// The equity curve's extremes up to the bar being run, whose equity at `price` is not recorded
@@ -666,19 +671,21 @@ impl Broker {
         let open_profit = gross_open_profit - self.open_entry_commission();
         let first_entry =
             super::performance::first_entry(self.closed_trades.iter(), &self.open_trades);
+        let ratios = super::performance::return_ratios(
+            &self.settings,
+            self.closed_trades.iter(),
+            &self.open_trades,
+            gross_open_profit,
+            self.bar_time,
+        );
         StrategyReport {
             settings: self.settings.clone(),
             trades: self.closed_trades.to_vec(),
             open_trades: self.open_trades.clone(),
             equity: self.equity_curve.to_vec(),
             open_profit,
-            sharpe_ratio: super::performance::sharpe_ratio(
-                &self.settings,
-                self.closed_trades.iter(),
-                &self.open_trades,
-                gross_open_profit,
-                self.bar_time,
-            ),
+            sharpe_ratio: ratios.sharpe,
+            risk: self.daily.figures(ratios.sortino),
             buy_and_hold_return: first_entry
                 .and_then(|(_, price)| (price > 0.0).then(|| self.last_close / price - 1.0)),
             chart: degenview_bars::ChartKind::Standard,
@@ -2772,7 +2779,7 @@ mod tests {
     /// One bar the way a strategy run does it: orders fill, the equity is recorded, the rules are checked.
     fn step(broker: &mut Broker, bar: Kline, index: usize) {
         broker.process(bar.clone(), bar.open_time, index, 0.01);
-        broker.record_equity(bar.close);
+        broker.record_equity(bar.close, bar.close_time);
         broker.check_risk(&bar, index, 0.01);
     }
 

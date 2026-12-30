@@ -1319,11 +1319,21 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
 - Problems copy button copies all problems (errors first); right-click a row copies it or just its
   message.
 - `pine_report::show` / `report_content` (chart settings) keep the compact look. The drawer's Report
-  has its own: `drawer/figures.rs` (net profit large, key figures, quieter ones, aligned `grid`),
+  has its own: `drawer/figures.rs` (net profit large, key figures, quieter ones, aligned `grid`; the
+  Risk and return card under them),
   `drawer/plot.rs` (the equity and simulation charts: scale at the right edge with the capital,
   readout under the pointer), `drawer/trades.rs` (aligned columns; bars held gives way first when
   narrow). Pictures in both themes: `cargo test --lib gallery_of_the_report -- --ignored` with
   `DEGENVIEW_GALLERY_DIR`.
+- A report figure is a `ui::pine::metric_help::Metric`: its name and what it means, with the info icon
+  that says it, the same in both layouts. A new figure gets a variant, never a bare label.
+- Two bases, never mixed. The Sharpe and Sortino ratios (`pine::strategy::performance`) are
+  TradingView's: monthly returns of closed trades (daily under three months; an open position counts
+  in the last period only), not annualised. Yearly growth, volatility and Omega
+  (`pine::strategy::risk`) come from the equity after the last bar of every UTC day, open positions
+  included, kept as sums in the broker so a bar costs the same however long the run is. Growth needs a
+  run of 30 days, the other two 30 returns. A bar still forming counts as far as the market has got
+  (`Session::reached`).
 - Report's Simulation card (`drawer/simulation.rs`) shows `pine::strategy::monte_carlo`: closed
   trades redrawn with replacement (fixed seed, so a report always gives the same figures). Drawing
   with replacement is what spreads the final equity (a sum of the drawn profits, so order never

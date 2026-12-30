@@ -431,8 +431,21 @@ impl Session {
         self.program.declaration.script_type == ScriptType::Strategy
     }
 
+    /// When the bar `candle` ends, or how far into it the market has got. A constructed bar that is
+    /// not confirmed closes at no set time, so nothing past its open is known.
+    fn reached(&self, candle: &Kline) -> i64 {
+        if candle.close_time >= degenview_bars::synthetic::UNCONFIRMED_CLOSE_TIME {
+            return candle.open_time;
+        }
+        let end = candle.close_time + 1;
+        self.now_ms.map_or(end, |now| {
+            end.min(self.symbol.market_time_ms(now).max(candle.open_time))
+        })
+    }
+
     fn finish_strategy_bar(&mut self, candle: Kline) {
         let close = candle.close;
+        let until = self.reached(&candle);
         let candle_for_risk = candle.clone();
         let bar_index = self.working.bar_index as usize;
         // Immediate closes go first, also where every market order fills at the close.
@@ -450,7 +463,7 @@ impl Session {
                 .broker
                 .fill_orders_at_close(candle, bar_index, self.mintick);
         }
-        self.working.broker.record_equity(close);
+        self.working.broker.record_equity(close, until);
         self.working
             .broker
             .check_risk(&candle_for_risk, bar_index, self.mintick);
