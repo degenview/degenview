@@ -1332,9 +1332,12 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   in the last period only), not annualised. Yearly growth, volatility and Omega
   (`pine::strategy::risk`) come from the equity after the last bar that ends on each UTC day, open
   positions included (a stock's day or longer ends with its last session, not where it is stamped; an
-  account that ends owing has no yearly growth), kept as sums in the broker so a bar costs the same however long the run is. Growth needs a
-  run of 30 days, the other two 30 returns. A bar still forming counts as far as the market has got
-  (`Session::reached`).
+  account that ends owing has no yearly growth), kept as sums in the broker so a bar costs the same
+  however long the run is. Growth needs a run of 30 days, the other two 30 returns. A bar still
+  forming counts as far as the market has got (`Session::reached`).
+- A figure is never cut: a card's grids take their columns from `figures::card_columns`, none
+  narrower than the card's widest name, value or aside, and an aside (or the headline's return)
+  that does not fit beside its value goes under it.
 - Report's Simulation card (`drawer/simulation.rs`) shows `pine::strategy::monte_carlo`: closed
   trades redrawn with replacement (fixed seed, so a report always gives the same figures). Drawing
   with replacement is what spreads the final equity (a sum of the drawn profits, so order never
