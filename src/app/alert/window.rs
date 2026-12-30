@@ -99,6 +99,7 @@ impl AlertsWindow {
 /// What the Alerts window's callback reads and changes; cloned into it each frame.
 #[derive(Clone)]
 pub(super) struct AlertsWindowEnv {
+    pub(super) backup_frozen: Arc<AtomicBool>,
     pub(super) window: AlertsWindow,
     pub(super) alert_host: Arc<Mutex<AlertHost>>,
     pub(super) registration: AlertRegistration,
@@ -183,6 +184,10 @@ fn show_script_editor_window(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
 /// Only the UI thread takes the window state. Release the store before invoking an editor, which
 /// can read the store while it draws the symbol picker.
 fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
+    if env.backup_frozen.load(Ordering::Acquire) {
+        crate::ui::settings::backup::paused(ui);
+        return;
+    }
     if ui.input(|input| input.viewport().close_requested()) {
         env.window.open.store(false, Ordering::Release);
         if let Ok(store) = env.store.lock()

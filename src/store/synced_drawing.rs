@@ -146,3 +146,9 @@ impl Store {
         Ok(())
     }
 }
+
+impl crate::store::Document for SyncedDrawing {
+    fn document_id(&self) -> String {
+        self.id.to_string()
+    }
+}

@@ -1,53 +1,16 @@
 use super::DegenViewApp;
 use super::tabs::{TabContent, TabState};
-use crate::store::SharedStore;
-use crate::workspace::PersistedWorkspace;
+use crate::store::{
+    SharedStore,
+    backup::{NEXT_TAB, SELECTED_TAB},
+};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub(super) enum PersistedSpecialTabKind {
-    Portfolio,
-    Pine,
-}
-
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
-pub(super) struct PersistedSpecialTab {
-    pub(super) id: u64,
-    pub(super) kind: PersistedSpecialTabKind,
-}
-
-/// Untagged keeps every existing chart-tab row byte-compatible. Special tabs have a required
-/// `kind`, so they cannot be mistaken for the older `PersistedWorkspace` shape.
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
-#[serde(untagged)]
-pub(super) enum PersistedTab {
-    Chart(Box<PersistedWorkspace>),
-    Special(PersistedSpecialTab),
-    /// Last, so a row this version reads never lands here.
-    Unknown(UnknownTab),
-}
-
-/// A row another (newer) DegenView version wrote that this one cannot read. Kept verbatim, so
-/// that version still finds it, instead of failing every save.
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
-pub(super) struct UnknownTab {
-    pub(super) id: u64,
-    #[serde(flatten)]
-    pub(super) rest: serde_json::Map<String, serde_json::Value>,
-}
-
-impl PersistedTab {
-    pub(super) fn id(&self) -> u64 {
-        match self {
-            Self::Chart(workspace) => workspace.id,
-            Self::Special(tab) => tab.id,
-            Self::Unknown(tab) => tab.id,
-        }
-    }
-}
+pub(super) use crate::model::tab::session::{
+    PersistedSpecialTab, PersistedSpecialTabKind, PersistedTab,
+};
 
 /// The id the next new tab gets: above the saved counter and above every kept row, so a new tab
 /// never shares a document id with a row this version cannot read.
@@ -57,16 +20,11 @@ pub(super) fn next_tab_id(saved_next_id: u64, kept: &[PersistedTab]) -> u64 {
         .fold(saved_next_id.max(2), u64::max)
 }
 
-impl crate::store::Document for PersistedTab {
-    fn document_id(&self) -> String {
-        self.id().to_string()
-    }
-}
-
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub(super) struct PersistedSession {
     pub(super) next_id: u64,
     pub(super) tabs: Vec<PersistedTab>,
+    pub(super) selected: Option<u64>,
 }
 
 #[derive(Default)]
@@ -135,7 +93,7 @@ impl SessionState {
 
     /// Writes `session` unless it is the one written last, and remembers why that failed if it
     /// did. A session that could not be read from the tabs is such a failure too.
-    fn save(&mut self, store: &SharedStore, session: Result<PersistedSession, String>) {
+    fn save(&mut self, store: &SharedStore, session: Result<PersistedSession, String>) -> bool {
         let kept = &self.kept;
         let session = session.map(|mut session| {
             session.tabs.extend(kept.iter().cloned());
@@ -150,19 +108,25 @@ impl SessionState {
                 .map_err(|error| error.to_string())
                 .and_then(|store| {
                     store
-                        .replace_documents("tab", &session.tabs)
-                        .map_err(|error| error.to_string())?;
-                    store
-                        .set_setting("session.next_id", &session.next_id)
-                        .map_err(|error| error.to_string())
+                        .in_transaction(|| {
+                            store.replace_documents("tab", &session.tabs)?;
+                            store.set_setting(NEXT_TAB, &session.next_id)?;
+                            match session.selected {
+                                Some(id) => store.set_setting(SELECTED_TAB, &id),
+                                None => store.remove_setting(SELECTED_TAB),
+                            }
+                        })
+                        .map_err(|error: rusqlite::Error| error.to_string())
                 })?;
             Ok(session)
         });
+        let saved = result.is_ok();
         self.error.set(result.as_ref().err().cloned());
         if let Ok(session) = result {
             self.last_saved = Some(session);
         }
         self.last_saved_at = Instant::now();
+        saved
     }
 }
 
@@ -192,13 +156,14 @@ fn persisted_session(tabs: &TabState) -> Result<PersistedSession, String> {
     Ok(PersistedSession {
         next_id: tabs.next_id(),
         tabs: tabs_in_order,
+        selected: tabs.windows().focused_tab(),
     })
 }
 
 impl DegenViewApp {
-    pub(super) fn save_session(&mut self) {
+    pub(super) fn save_session(&mut self) -> bool {
         self.session
-            .save(&self.store, persisted_session(&self.tabs));
+            .save(&self.store, persisted_session(&self.tabs))
     }
 }
 
@@ -279,6 +244,7 @@ mod tests {
         let session = PersistedSession {
             next_id: 6,
             tabs: vec![portfolio(2), portfolio(3)],
+            selected: Some(2),
         };
         state.save(&store, Ok(session.clone()));
         assert_eq!(state.error().visible_message(), None);

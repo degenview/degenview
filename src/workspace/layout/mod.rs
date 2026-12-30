@@ -9,10 +9,11 @@ use super::drawing::merge_remote_markets;
 use super::layout::autosave::AutosaveState;
 use crate::i18n::tr;
 
-use super::{ChartWorkspace, PersistedWorkspace, UnsavedBase};
+use super::{ChartWorkspace, PersistedWorkspace};
 use crate::clock::now_ms;
 use crate::model::drawings::market::MarketDrawings;
 use crate::model::drawings::synced::SyncedDrawing;
+use crate::model::tab::session::UnsavedBase;
 use crate::model::watchlist::{WatchlistInstrument, new_id};
 use crate::model::{ChartConfig, ChartStudies, ChartSyncSettings, LayoutSnapshot, SavedView};
 use crate::ui::workspace::layout_prompts::{

@@ -3,6 +3,7 @@ const WINDOW_FRAME_SETTLE_MS: u64 = 1_000;
 
 mod alert;
 mod background;
+mod backup;
 mod commands;
 mod financials;
 mod mcp;
@@ -140,6 +141,8 @@ enum AppAction {
 pub struct DegenViewApp {
     tabs: TabState,
     store: SharedStore,
+    backup: crate::host::backup::Host,
+    backup_exiting: bool,
     watchlist: Arc<Mutex<WatchlistStore>>,
     quote_book: WatchlistQuoteBook,
     quote_coordinator: WatchlistQuoteCoordinator,
@@ -377,11 +380,14 @@ impl DegenViewApp {
             Some(pine_host.clone()),
         );
 
-        let (saved_tabs, saved_next_id) = {
+        let (saved_tabs, saved_next_id, selected_tab) = {
             let store = lock(&store);
             (
                 store.documents::<PersistedTab>("tab"),
-                store.setting::<u64>("session.next_id").unwrap_or(2),
+                store
+                    .setting::<u64>(crate::store::backup::NEXT_TAB)
+                    .unwrap_or(2),
+                store.setting::<u64>(crate::store::backup::SELECTED_TAB),
             )
         };
 
@@ -464,6 +470,9 @@ impl DegenViewApp {
             })
             .unwrap_or_else(|| Placement::for_work_area(work_area));
         let tabs = TabState::restore(slots, next_id, first_window, tab_title_host, tab_link_host);
+        if let Some(selected) = selected_tab {
+            tabs.windows().select_tab(selected);
+        }
         if let Some(saved) = saved_window {
             tabs.windows().seed_saved(saved);
         }
@@ -478,6 +487,8 @@ impl DegenViewApp {
         Self {
             tabs,
             store,
+            backup: Default::default(),
+            backup_exiting: false,
             watchlist,
             quote_book,
             quote_coordinator,
@@ -529,6 +540,17 @@ impl eframe::App for DegenViewApp {
 
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         crate::ui::theme::sync(ctx);
+        self.tick_backup(ctx);
+        if self.backup.frozen() {
+            if !self.backup_exiting {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                self.sync_viewports(ctx);
+                self.sync_settings_viewport(ctx);
+                self.sync_doji_viewport(ctx);
+                self.sync_alerts_viewport(ctx);
+            }
+            return;
+        }
         self.process_commands(ctx);
         crate::graphics::apply_surface(frame, self.graphics_prefs);
         self.sync_viewports(ctx);
@@ -585,6 +607,9 @@ impl eframe::App for DegenViewApp {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        if self.backup.frozen() {
+            return;
+        }
         self.process_commands(&ctx);
         self.sync_viewports(&ctx);
         self.sync_settings_viewport(&ctx);
@@ -611,6 +636,9 @@ impl eframe::App for DegenViewApp {
     }
 
     fn save(&mut self, _storage: &mut dyn eframe::Storage) {
+        if self.backup.frozen() || self.backup_exiting {
+            return;
+        }
         if let Ok(store) = self.store.lock() {
             self.editor_themes.flush(&store);
             self.app_themes.flush(&store);

@@ -292,6 +292,15 @@ impl AppThemeHost {
         self.lock().flush(store, Instant::now());
     }
 
+    /// [`Self::flush`], saying whether everything reached the store.
+    pub(crate) fn flush_for_backup(&self, store: &Store) -> bool {
+        let mut inner = self.lock();
+        inner.flush(store, Instant::now());
+        inner.book == inner.stored.book
+            && inner.slots == inner.stored.slots
+            && inner.mode == inner.stored.mode
+    }
+
     pub fn view(&self) -> View {
         let inner = self.lock();
         View {

@@ -537,6 +537,13 @@ impl EditorThemeHost {
         self.lock().flush(store, Instant::now());
     }
 
+    /// [`Self::flush`], saying whether everything reached the store.
+    pub(crate) fn flush_for_backup(&self, store: &Store) -> bool {
+        let mut inner = self.lock();
+        inner.flush(store, Instant::now());
+        inner.book == inner.stored.book && inner.prefs == inner.stored.prefs
+    }
+
     pub fn view(&self) -> View {
         let mut inner = self.lock();
         let ready = inner.catalog.is_ready();

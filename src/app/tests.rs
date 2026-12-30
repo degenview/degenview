@@ -37,6 +37,7 @@ fn a_window_is_titled_only_when_its_title_changes() {
 #[test]
 fn persisted_session_round_trips() {
     let session = PersistedSession {
+        selected: None,
         next_id: 3,
         tabs: vec![PersistedTab::Chart(Box::new(PersistedWorkspace {
             id: 2,

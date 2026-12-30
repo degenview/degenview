@@ -112,7 +112,7 @@ impl AssetHost {
             .flatten();
         let image = match found {
             None => AssetImage::Missing,
-            Some(asset) => ingest::verified_bytes(&asset)
+            Some(asset) => crate::model::annotation::asset::verified_bytes(&asset)
                 .and_then(|bytes| ingest::pixels(&bytes))
                 .map_or(AssetImage::Corrupt, |pixels| {
                     AssetImage::Ready(Arc::new(pixels))

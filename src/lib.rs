@@ -49,7 +49,9 @@ pub fn run_gui_with(
     // opens, and do not open it at all if that process never does (two instances on one store).
     service::update::install::wait_for_predecessor()?;
     crash_report::note("opening the database");
+    let directory = paths::data_dir().ok_or("cannot locate the application data directory")?;
     let store = store::open_default()?;
+    store::backup::open_profile(&directory, &degenview_market_core::lock::lock(&store))?;
     crash_report::note("database open");
     // Before the first request: every agent and live feed follows the saved network settings.
     service::net::init(&degenview_market_core::lock::lock(&store));

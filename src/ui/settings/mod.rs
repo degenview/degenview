@@ -7,6 +7,7 @@ pub mod api_keys;
 pub mod app_themes;
 pub(in crate::ui) mod appearance;
 pub mod art;
+pub(crate) mod backup;
 pub mod broker_words;
 pub mod brokers;
 pub mod card;
