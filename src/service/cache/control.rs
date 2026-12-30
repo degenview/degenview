@@ -48,7 +48,6 @@ pub fn clear(ctx: &egui::Context) -> ClearOutcome {
     clear_memory();
     // egui's own copies: decoded textures and the bytes behind them.
     ctx.forget_all_images();
-    ctx.request_repaint();
     outcome
 }
 
