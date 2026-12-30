@@ -2069,6 +2069,31 @@ fn a_fetched_preview_is_written_to_its_card_as_one_undo_step() {
 }
 
 #[test]
+fn a_picture_already_kept_stays_when_a_fetch_has_none() {
+    let mut rig = Rig::new();
+    let chart = rig.chart("BTCUSDT", 100.0);
+    let mut kept = fetched_meta("Developers");
+    kept.avatar = Some("a".repeat(64));
+    let mut drawing = card(Tool::Post, 1, POST_LINK);
+    if let Some(crate::model::Geometry::Card { card, .. }) = drawing.geometry_mut() {
+        card.meta = Some(kept.clone());
+    }
+    *rig.chart_mut(chart).drawings.shown_mut() = vec![drawing];
+    let (sender, receiver) = std::sync::mpsc::channel();
+    rig.workspace.content.links.inbox = Some(receiver);
+    sender
+        .send(crate::workspace::drawing::links::Fetched {
+            chart_id: chart,
+            drawing_id: 1,
+            link: crate::model::annotation::link_card::Link::parse(POST_LINK).unwrap(),
+            result: Ok(fetched_meta("Developers")),
+        })
+        .unwrap();
+    rig.workspace.take_fetched();
+    assert_eq!(card_of(&mut rig, chart, 1).meta, Some(kept));
+}
+
+#[test]
 fn a_preview_for_a_link_the_card_no_longer_has_is_dropped() {
     let mut rig = Rig::new();
     let chart = rig.chart("BTCUSDT", 100.0);

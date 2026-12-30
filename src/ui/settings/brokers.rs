@@ -903,16 +903,15 @@ pub(in crate::ui) fn muted(ui: &mut egui::Ui, text: &str) {
 
 /// A link, always gray and underlined.
 pub(in crate::ui) fn gray_link(ui: &mut egui::Ui, label: &str, url: &str) {
+    gray_link_sized(ui, label, url, kit::size::BODY);
+}
+
+/// [`gray_link`] at the size of the words around it.
+pub(in crate::ui) fn gray_link_sized(ui: &mut egui::Ui, label: &str, url: &str, size: f32) {
     let response = ui
         .add(
             egui::Label::new(
-                kit::text(
-                    label,
-                    kit::size::BODY,
-                    kit::REGULAR,
-                    theme::text_secondary(),
-                )
-                .underline(),
+                kit::text(label, size, kit::REGULAR, theme::text_secondary()).underline(),
             )
             .sense(egui::Sense::click()),
         )
