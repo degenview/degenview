@@ -373,6 +373,7 @@ fn paint_button(ui: &Ui, rect: Rect, icon: Icon, hovered: bool, enabled: bool, o
 /// The navigation group over `plot`, clear of the script `tables` drawn there. `hovered` is
 /// whether the pointer is over the chart. Adds the group's pill to `covered` when it is drawn.
 /// Returns the button clicked this frame.
+#[allow(clippy::too_many_arguments)]
 pub fn navigation(
     ui: &mut Ui,
     id: Id,
@@ -422,6 +423,7 @@ fn latest_wanted(visibility: ButtonVisibility, away: bool, in_corner: bool) -> b
 /// setting decides when it shows (never, always, or on mouse over, which for it means the pointer
 /// is in the corner it stands in), but only while the newest bar is out of view (`away`), as on
 /// TradingView. Returns the action when it is clicked this frame.
+#[allow(clippy::too_many_arguments)]
 pub fn latest(
     ui: &mut Ui,
     id: Id,

@@ -2,7 +2,6 @@
 //! on. Pure: the workspace loads the history it needs and the card moves its viewport.
 
 use degenview_market_core::Kline;
-use degenview_market_core::calendar::days_from_civil;
 use degenview_market_core::market::bucket::Grid;
 
 const DAY_MS: i64 = 86_400_000;
@@ -18,11 +17,6 @@ pub enum Moment {
 }
 
 impl Moment {
-    /// The day of a calendar date.
-    pub fn on(year: i64, month: i64, day: i64) -> Self {
-        Self::Day(days_from_civil(year, month, day))
-    }
-
     /// The bar this moment falls on: the last that opened at or before it. `None` when every
     /// bar is later, which is when older history is wanted.
     pub fn bar(self, candles: &[Kline], grid: Grid) -> Option<usize> {
@@ -66,6 +60,12 @@ impl GoTo {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use degenview_market_core::calendar::days_from_civil;
+
+    /// The day of a calendar date.
+    fn on(year: i64, month: i64, day: i64) -> Moment {
+        Moment::Day(days_from_civil(year, month, day))
+    }
 
     fn bars(opens: &[i64]) -> Vec<Kline> {
         opens
@@ -95,17 +95,11 @@ mod tests {
     #[test]
     fn a_date_takes_the_bar_of_its_trading_day_however_the_provider_stamps_it() {
         // 2024-03-04, 05 and 06, stamped at New York midnight (05:00 UTC).
-        let stamped = [4, 5, 6].map(|day| Moment::on(2024, 3, day).epoch_ms() + 5 * 3_600_000);
+        let stamped = [4, 5, 6].map(|day| on(2024, 3, day).epoch_ms() + 5 * 3_600_000);
         let candles = bars(&stamped);
-        assert_eq!(
-            Moment::on(2024, 3, 5).bar(&candles, Grid::UsEquities),
-            Some(1)
-        );
-        assert_eq!(Moment::on(2024, 3, 3).bar(&candles, Grid::UsEquities), None);
+        assert_eq!(on(2024, 3, 5).bar(&candles, Grid::UsEquities), Some(1));
+        assert_eq!(on(2024, 3, 3).bar(&candles, Grid::UsEquities), None);
         // A weekend or holiday goes to the last day that traded.
-        assert_eq!(
-            Moment::on(2024, 3, 10).bar(&candles, Grid::UsEquities),
-            Some(2)
-        );
+        assert_eq!(on(2024, 3, 10).bar(&candles, Grid::UsEquities), Some(2));
     }
 }

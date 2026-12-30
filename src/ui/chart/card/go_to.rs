@@ -110,10 +110,9 @@ mod tests {
         let target = GoTo::Date(Moment::At(500 * HOUR + HOUR / 2));
         assert_eq!(card.go_to(target, &bars, Grid::Utc), Scrolled::Done);
         let (left, right) = span(&card, bars.len());
-        assert!(
-            ((left + right) / 2.0 - 500.5).abs() <= 1.0,
-            "{left}..{right}"
-        );
+        // The middle of the bars' slots: the free ones at the right edge are beside them.
+        let middle = (left + right - card.reserved_slots() as f64) / 2.0;
+        assert!((middle - 500.5).abs() <= 1.0, "{left}..{right}");
         assert!(card.prices_are_autoscaled());
         assert_eq!(card.bar_marker(), Some(500 * HOUR));
     }

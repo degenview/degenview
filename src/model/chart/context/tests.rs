@@ -126,13 +126,14 @@ fn the_background_menu_carries_the_clicked_price_and_symbol() {
         find(&menu, &Command::ResetChartView).unwrap().hint,
         Some(Hint::ResetView)
     );
-    assert_eq!(labels[1], "Copy price 118,151");
-    assert_eq!(labels[2], "Paste");
-    assert_eq!(labels[3], "Add alert on BTCUSD at 118,151…");
-    assert_eq!(labels[4], "Sell 0.5 BTCUSD @ 118,151 limit");
-    assert_eq!(labels[5], "Buy 0.5 BTCUSD @ 118,151 stop");
-    assert_eq!(labels[6], "Add order on BTCUSD at 118,151…");
-    assert_eq!(labels[7], "Lock vertical cursor line by time");
+    assert_eq!(labels[1], "Go to date…");
+    assert_eq!(labels[2], "Copy price 118,151");
+    assert_eq!(labels[3], "Paste");
+    assert_eq!(labels[4], "Add alert on BTCUSD at 118,151…");
+    assert_eq!(labels[5], "Sell 0.5 BTCUSD @ 118,151 limit");
+    assert_eq!(labels[6], "Buy 0.5 BTCUSD @ 118,151 stop");
+    assert_eq!(labels[7], "Add order on BTCUSD at 118,151…");
+    assert_eq!(labels[8], "Lock vertical cursor line by time");
     assert!(labels.contains(&"Remove 17 drawings".to_owned()));
     assert!(labels.contains(&"Remove 5 indicators".to_owned()));
     assert_eq!(labels.last().unwrap(), "Settings…");
@@ -142,8 +143,8 @@ fn the_background_menu_carries_the_clicked_price_and_symbol() {
 fn below_the_market_the_entries_flip() {
     let menu = menu(&context(Some(117_000.0)), &facts());
     let labels = labels(&menu);
-    assert_eq!(labels[4], "Buy 0.5 BTCUSD @ 117,000 limit");
-    assert_eq!(labels[5], "Sell 0.5 BTCUSD @ 117,000 stop");
+    assert_eq!(labels[5], "Buy 0.5 BTCUSD @ 117,000 limit");
+    assert_eq!(labels[6], "Sell 0.5 BTCUSD @ 117,000 stop");
 }
 
 #[test]
@@ -151,7 +152,7 @@ fn quantity_is_never_invented() {
     let mut facts = facts();
     facts.quantity.clear();
     let menu = menu(&context(Some(118_150.0)), &facts);
-    assert_eq!(labels(&menu)[4], "Sell BTCUSD @ 118,150 limit");
+    assert_eq!(labels(&menu)[5], "Sell BTCUSD @ 118,150 limit");
 }
 
 #[test]
