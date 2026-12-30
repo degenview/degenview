@@ -18,10 +18,10 @@ impl ChartCard {
         std::mem::take(&mut self.go_to_requested)
     }
 
-    /// A click of a navigation button, as the frame's overlays report it.
+    /// A click of the "Go to date" navigation button, as the frame's overlays report it.
     #[cfg(test)]
-    pub fn apply_navigation_for_test(&mut self, action: crate::ui::chart::buttons::NavAction) {
-        self.apply_navigation(action, 0);
+    pub fn press_go_to_for_test(&mut self) {
+        self.apply_navigation(crate::ui::chart::buttons::NavAction::GoTo, 0);
     }
 
     /// Shows what was asked, the price range fitting the bars again. A moment before the oldest

@@ -441,7 +441,11 @@ fn footer(ui: &mut Ui, state: &GoToSheet, progress: Progress, go: bool) -> Optio
     if loading {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
-            ui.add(LoadingIndicator::new(14.0).color(theme::text_secondary()));
+            ui.add(
+                LoadingIndicator::new()
+                    .size(14.0)
+                    .color(theme::text_secondary()),
+            );
             ui.label(kit::text(
                 tr!("Loading older history…"),
                 size::CAPTION,

@@ -18,7 +18,6 @@ fn rig() -> (ChartWorkspace, u64) {
     let chart = &mut workspace.charts[0];
     chart.inbox = None;
     chart.loading = false;
-    chart.partial = false;
     chart.candles = (0..500)
         .map(|hour| candle(START + hour * HOUR, 100.0))
         .collect();
@@ -101,9 +100,7 @@ fn a_change_of_timeframe_gives_the_request_up() {
 #[test]
 fn the_charts_button_opens_the_sheet_for_its_chart() {
     let (mut workspace, chart_id) = rig();
-    workspace.charts[0]
-        .chart
-        .apply_navigation_for_test(crate::ui::chart::buttons::NavAction::GoTo);
+    workspace.charts[0].chart.press_go_to_for_test();
     workspace.take_go_to_requests();
     assert_eq!(workspace.go_to.open, Some(chart_id));
     assert!(workspace.sheet_over_charts(), "the sheet has the keyboard");

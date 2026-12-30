@@ -904,6 +904,7 @@ mod tests {
                     &[],
                     &style,
                     away,
+                    false,
                     &mut Vec::new(),
                 ) {
                     clicked = Some(action);
