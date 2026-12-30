@@ -520,12 +520,12 @@ fn a_drag_has_no_dead_zone_and_no_jump_on_release() {
 }
 
 #[test]
-fn a_vertical_drag_moves_the_prices_and_turns_autoscale_off() {
+fn a_vertical_drag_moves_the_prices_once_auto_is_off() {
     let mut rig = Rig::new();
+    rig.card.toggle_price_autoscale();
     let before = rig.range();
     let from = rig.in_plot();
     rig.drag(from, Vec2::new(0.0, 60.0));
-    assert!(!rig.card.viewport.vertical.is_auto());
     rig.frames(&[]);
     let after = rig.range();
     assert!(after.0 > before.0 && after.1 > before.1);
@@ -543,6 +543,7 @@ fn on_an_inverted_scale_a_drag_still_carries_the_chart_with_the_pointer() {
     let mut rig = Rig::new();
     rig.card.set_scale_inverted(true);
     rig.frames(&[]);
+    rig.card.toggle_price_autoscale();
     let before = rig.range();
     let from = rig.in_plot();
     rig.drag(from, Vec2::new(0.0, 60.0));
@@ -560,23 +561,12 @@ fn on_an_inverted_scale_a_drag_still_carries_the_chart_with_the_pointer() {
 }
 
 #[test]
-fn a_horizontal_drag_leaves_autoscale_on() {
+fn a_drag_of_the_plot_leaves_auto_on_however_far_it_strays_vertically() {
     let mut rig = Rig::new();
     let from = rig.in_plot();
-    rig.press(from);
-    rig.drag_to(from, from + Vec2::new(120.0, 2.0));
-    rig.release(from + Vec2::new(120.0, 2.0));
-    assert!(rig.card.viewport.vertical.is_auto());
+    rig.drag(from, Vec2::new(120.0, 60.0));
     assert!(rig.offset() > 0.0);
-}
-
-#[test]
-fn a_diagonal_drag_moves_both_ways() {
-    let mut rig = Rig::new();
-    let from = rig.in_plot();
-    rig.drag(from, Vec2::new(-60.0, -50.0));
-    assert!(rig.offset() < 0.0);
-    assert!(!rig.card.viewport.vertical.is_auto());
+    assert!(rig.card.prices_fit_screen());
 }
 
 #[test]
