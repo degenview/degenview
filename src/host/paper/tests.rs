@@ -708,26 +708,3 @@ fn a_mirror_is_left_alone_until_it_is_taken_over() {
     assert!(host.snapshot().positions.is_empty());
     assert!(host.owned_elsewhere(id).is_none());
 }
-
-#[test]
-fn an_order_sent_by_id_alone_takes_the_name_the_chart_gave_it() {
-    let mut host = PaperHost::load(store());
-    let account_id = account(&mut host);
-    let token = "55115078421062885512";
-    host.name_instrument(&PaperInstrument::chart(
-        token,
-        "Will it rain?",
-        DataSource::Polymarket,
-    ));
-    let mut request = market_request(account_id);
-    request.instrument = PaperInstrument::chart(token, token, DataSource::Polymarket);
-    // Rests without a price for the market.
-    request.kind = PaperOrderType::Limit;
-    request.limit_price = Some(0.4);
-    assert_eq!(request.instrument.written(), "Polymarket");
-    host.submit(request).expect("submitted");
-    assert_eq!(
-        host.snapshot().orders[0].instrument.written(),
-        "Will it rain?"
-    );
-}

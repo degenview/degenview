@@ -395,6 +395,46 @@ mod tests {
             .and_then(|quote| quote.last)
     }
 
+    #[test]
+    fn a_prediction_market_ordered_from_the_sheet_goes_by_its_question() {
+        use crate::trading::backend::TradingBackend;
+        use crate::trading::draft::TradeDraft;
+        use crate::trading::model::OrderClass;
+        use crate::trading::paper::backend::{PaperBackend, order_row};
+        use degenview_brokers::{MarketRef, Side};
+        use std::sync::{Arc, Mutex};
+        let token = "55115078421062885512";
+        let mut workspace = empty_workspace(7);
+        let ctx = egui::Context::default();
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Polymarket, token), &ctx);
+        let chart = workspace.charts.last_mut().expect("chart");
+        chart.set_prediction("Will it rain?".to_owned(), Vec::new());
+
+        let host = Arc::new(Mutex::new(PaperHost::load(workspace.store.clone())));
+        {
+            let mut host = host.lock().unwrap();
+            host.ensure_default_account().expect("account");
+            workspace.sync_paper_quotes(&mut host);
+        }
+        // The sheet names the market by source and id alone.
+        let backend = PaperBackend::new(Arc::clone(&host));
+        let market = MarketRef {
+            source: "polymarket".to_owned(),
+            symbol: token.to_owned(),
+        };
+        let mut draft = TradeDraft::new(Side::Buy);
+        draft.class = OrderClass::Limit;
+        draft.price_text = "0.4".to_owned();
+        draft.size_text = "10".to_owned();
+        let binding = backend.binding();
+        let _ = backend.submit(&market, &draft, &binding);
+
+        let host = host.lock().unwrap();
+        let order = &host.snapshot().orders[0];
+        assert_eq!(order_row(order).name, "Will it rain?");
+        assert_eq!(order_row(order).market, token);
+    }
+
     fn workspace_with_alpaca_chart(timeframe: Timeframe, close: f64) -> ChartWorkspace {
         let mut workspace = empty_workspace(7);
         workspace.shared_timeframe = timeframe;

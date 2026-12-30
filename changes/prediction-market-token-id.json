@@ -3,14 +3,14 @@
     "kind": "fixed",
     "rank": 3,
     "text": {
-      "en": "Polymarket markets no longer show a long ID number in watchlist tooltips, compare legends and paper trading.",
-      "de": "Polymarket-Märkte zeigen in Watchlist-Tooltips, Vergleichslegenden und im Paper-Trading keine lange ID-Nummer mehr.",
-      "es": "Los mercados de Polymarket ya no muestran un largo número de identificación en las descripciones emergentes de las listas, las leyendas de comparación ni el paper trading.",
-      "hi": "Polymarket के बाज़ार अब वॉचलिस्ट टूलटिप, तुलना लेजेंड और पेपर ट्रेडिंग में लंबी ID संख्या नहीं दिखाते।",
-      "pl": "Rynki Polymarket nie pokazują już długiego numeru identyfikacyjnego w podpowiedziach listy obserwowanych, legendach porównań ani w paper tradingu.",
-      "ru": "Рынки Polymarket больше не показывают длинный номер-идентификатор во всплывающих подсказках списка, легендах сравнения и при бумажной торговле.",
-      "zh": "Polymarket 市场不再在自选列表提示、对比图例和模拟交易中显示冗长的编号。",
-      "zh-Hant": "Polymarket 市場不再於自選清單提示、比較圖例與模擬交易中顯示冗長的編號。"
+      "en": "Polymarket markets no longer show a long ID number in watchlist tooltips and paper trading.",
+      "de": "Polymarket-Märkte zeigen in Watchlist-Tooltips und im Paper-Trading keine lange ID-Nummer mehr.",
+      "es": "Los mercados de Polymarket ya no muestran un largo número de identificación en las descripciones emergentes de las listas ni en el paper trading.",
+      "hi": "Polymarket के बाज़ार अब वॉचलिस्ट टूलटिप और पेपर ट्रेडिंग में लंबी ID संख्या नहीं दिखाते।",
+      "pl": "Rynki Polymarket nie pokazują już długiego numeru identyfikacyjnego w podpowiedziach listy obserwowanych ani w paper tradingu.",
+      "ru": "Рынки Polymarket больше не показывают длинный номер-идентификатор во всплывающих подсказках списка и при бумажной торговле.",
+      "zh": "Polymarket 市场不再在自选列表提示和模拟交易中显示冗长的编号。",
+      "zh-Hant": "Polymarket 市場不再於自選清單提示與模擬交易中顯示冗長的編號。"
     }
   }
 ]
