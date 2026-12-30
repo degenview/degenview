@@ -119,11 +119,13 @@ A bar's length is `close_time - open_time + 1`. Several providers (Polymarket, K
 CoinMarketCap, raw GeckoTerminal trades) close a bar as it opens, which would make the empty space
 past either end run at a millisecond per slot: a follower whose data ends before the leader's time
 would jump to its widest margin, and with both switches on the span of a zoom would explode. Past
-either end such a line runs on at its usual spacing there instead: the median of up to 32 spacings
-between its points at that end (the shorter of the middle two for an even number), for a lone point
-a millisecond. One spacing alone does not tell: the newest point is stamped when it was fetched, and
-the oldest may have a gap beside it. Provider-shaped
-bars are covered by tests; nothing was checked against a live prediction-market feed.
+either end such a line runs on at its usual spacing there instead (`sync::usual_spacing`): the mean
+of the middle half of up to 32 spacings between its points at that end, for a lone point a
+millisecond. One spacing alone does not tell: the newest point is stamped when it was fetched, and
+the oldest may have a gap beside it. Nor does the timeframe, or the median: a line thinned to 500
+points (Polymarket's 720 hourly ones) alternates one and two steps, and CoinMarketCap ignores the
+timeframe. Drawings past a line's ends use the same rule. Provider-shaped bars are covered by
+tests; nothing was checked against a live prediction-market feed.
 
 | Position | Zoom | A pan | A zoom |
 | --- | --- | --- | --- |

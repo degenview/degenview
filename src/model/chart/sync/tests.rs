@@ -1128,6 +1128,27 @@ fn a_line_stamped_after_the_boundary_is_matched_to_its_own_point() {
     assert_eq!(marked(&other, 1.5, &late), 1.0);
 }
 
+/// A 720-point hourly line thinned to 500 has its points one and two hours apart. Empty space
+/// keeps that density and not the shorter step, which the median would pick.
+#[test]
+fn a_thinned_line_runs_on_at_its_density() {
+    let bars: Vec<Kline> = (0..500)
+        .map(|i| {
+            let hour = (f64::from(i) * 719.0 / 499.0).round() as i64;
+            points(date(0) + hour * HOUR, 0, 1).remove(0)
+        })
+        .collect();
+    let axis = TimeAxis::new(&bars);
+    let newest = bars[499].open_time as f64;
+    let ahead = axis.time_at(600.0).expect("time") - newest;
+    let drawn = 100.0 * 719.0 / 499.0 * HOUR as f64;
+    assert!(
+        (ahead / drawn - 1.0).abs() < 0.1,
+        "{} hours for 100 slots",
+        ahead / HOUR as f64
+    );
+}
+
 /// A daily Polymarket line's newest point is stamped when it was fetched, 35 hours after the one
 /// before it. A date weeks ahead is still marked that many days ahead.
 #[test]

@@ -194,20 +194,31 @@ pub struct TimeAxis<'a> {
     reserved: usize,
 }
 
-/// The median time between neighbours of `points`, which one odd stamp or gap does not move; of an
-/// even number the shorter of the middle two, as a missing point only ever makes one longer. A
-/// millisecond for a lone point. `points` are at most [`SPACINGS`] and one.
-fn usual_spacing(points: &[Kline]) -> i64 {
+/// How long a slot lasts past one end of a line of points (the `newest` or the oldest): the mean
+/// of the middle half of the up to [`SPACINGS`] spacings there. One odd stamp or gap is left out
+/// with the outer quarters, and a line thinned to fewer points, whose spacings alternate, keeps
+/// its density, which its median would not. A millisecond for a lone point.
+pub fn usual_spacing(bars: &[Kline], newest: bool) -> f64 {
+    let reach = bars.len().min(SPACINGS + 1);
+    let near = if newest {
+        &bars[bars.len() - reach..]
+    } else {
+        &bars[..reach]
+    };
     let mut spacings = [0; SPACINGS];
     let mut count = 0;
-    for (spacing, pair) in spacings.iter_mut().zip(points.windows(2)) {
+    for (spacing, pair) in spacings.iter_mut().zip(near.windows(2)) {
         *spacing = pair[1].open_time - pair[0].open_time;
         count += 1;
     }
     let spacings = &mut spacings[..count];
     spacings.sort_unstable();
-    let middle = count.saturating_sub(1) / 2;
-    spacings.get(middle).map_or(1, |spacing| (*spacing).max(1))
+    let trim = count.div_ceil(4).min(count.saturating_sub(1) / 2);
+    let middle = &spacings[trim..count - trim];
+    if middle.is_empty() {
+        return 1.0;
+    }
+    (middle.iter().sum::<i64>() as f64 / middle.len() as f64).max(1.0)
 }
 
 impl<'a> TimeAxis<'a> {
@@ -320,13 +331,7 @@ impl<'a> TimeAxis<'a> {
         if own > 1 {
             return own as f64;
         }
-        let reach = SPACINGS + 1;
-        let near = if index == 0 {
-            &self.bars[..self.bars.len().min(reach)]
-        } else {
-            &self.bars[(index + 1).saturating_sub(reach)..=index]
-        };
-        usual_spacing(near) as f64
+        usual_spacing(self.bars, index > 0)
     }
 
     /// Where the slot `ahead` places past the newest bar begins, by the series' calendar: the open

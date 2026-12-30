@@ -3,6 +3,7 @@
 //! anchors through its time/price scales and hands the results to these helpers.
 
 use crate::i18n::{tr, tr_n};
+use crate::model::chart::sync::usual_spacing;
 use crate::model::{Anchor, PriceFormat};
 use crate::ui::chart::canvas::Backdrop;
 use crate::ui::chart::price_text;
@@ -236,10 +237,13 @@ pub fn duration(secs: i64) -> String {
 /// has there (so a stock's future skips its nights, weekends and holidays), so a drawing
 /// anchored in the future or before the first bar still has a position. A series
 /// whose bars follow no clock (a price-based chart) extrapolates at the average
-/// interval.
+/// interval, and a line of points at the usual spacing at that end, as linked charts
+/// count it ([`usual_spacing`]).
 pub struct TimeIndex<'a> {
     candles: &'a [Kline],
-    interval: f64,
+    /// How long a bar lasts before the oldest one and past the newest.
+    before: f64,
+    after: f64,
     calendar: Option<Calendar>,
 }
 
@@ -251,26 +255,34 @@ impl<'a> TimeIndex<'a> {
             }
             _ => 60_000.0,
         };
+        let at = |end: Option<&Kline>, newest| match end {
+            Some(bar) if candles.len() > 1 && bar.close_time <= bar.open_time => {
+                usual_spacing(candles, newest)
+            }
+            _ => interval,
+        };
         Self {
             candles,
-            interval,
+            before: at(candles.first(), false),
+            after: at(candles.last(), true),
             calendar,
         }
     }
 
-    /// Bars from the one opening at `from` to `time_ms`, past either end of the data.
-    fn steps(&self, from: i64, time_ms: i64) -> f64 {
+    /// Bars from the one opening at `from` to `time_ms`, past either end of the data,
+    /// where without a calendar a bar lasts `interval`.
+    fn steps(&self, from: i64, time_ms: i64, interval: f64) -> f64 {
         match self.calendar {
             Some(calendar) => calendar.steps(from, time_ms),
-            None => (time_ms - from) as f64 / self.interval,
+            None => (time_ms - from) as f64 / interval,
         }
     }
 
     /// The inverse of `steps`.
-    fn after(&self, from: i64, steps: f64) -> i64 {
+    fn open_after(&self, from: i64, steps: f64, interval: f64) -> i64 {
         match self.calendar {
             Some(calendar) => calendar.after(from, steps),
-            None => from + (steps * self.interval).round() as i64,
+            None => from + (steps * interval).round() as i64,
         }
     }
 
@@ -298,9 +310,9 @@ impl<'a> TimeIndex<'a> {
             .candles
             .partition_point(|candle| candle.open_time <= time_ms);
         if taken == 0 {
-            self.steps(first.open_time, time_ms)
+            self.steps(first.open_time, time_ms, self.before)
         } else if taken == count {
-            (count - 1) as f64 + self.steps(last.open_time, time_ms)
+            (count - 1) as f64 + self.steps(last.open_time, time_ms, self.after)
         } else {
             let (lower, upper) = (&self.candles[taken - 1], &self.candles[taken]);
             let width = (upper.open_time - lower.open_time).max(1) as f64;
@@ -315,9 +327,9 @@ impl<'a> TimeIndex<'a> {
         };
         let top = (self.candles.len() - 1) as f64;
         if index <= 0.0 {
-            self.after(first.open_time, index)
+            self.open_after(first.open_time, index, self.before)
         } else if index >= top {
-            self.after(last.open_time, index - top)
+            self.open_after(last.open_time, index - top, self.after)
         } else {
             let lower = index.floor() as usize;
             let (a, b) = (&self.candles[lower], &self.candles[lower + 1]);
@@ -492,6 +504,7 @@ pub fn hit_ruler(rect: Rect, pointer: Pos2) -> Option<RulerPart> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::chart::sync::TimeAxis;
 
     #[test]
     fn readout_up_and_down() {
@@ -643,6 +656,25 @@ mod tests {
         assert_eq!(index.index_of(0), -1.0);
         for time in [0, 1_000, 2_250, 4_000, 6_000] {
             assert_eq!(index.time_at(index.index_of(time)), time);
+        }
+    }
+
+    #[test]
+    fn a_line_runs_past_its_ends_as_linked_charts_count_it() {
+        // A gap after the oldest point, and a newest one stamped when it was taken.
+        let data: Vec<Kline> = candles(&[0, 9_000, 10_000, 11_000, 12_000, 13_000, 14_700])
+            .into_iter()
+            .map(|bar| Kline {
+                close_time: bar.open_time,
+                ..bar
+            })
+            .collect();
+        let index = TimeIndex::new(&data, None);
+        assert_eq!(index.time_at(-2.0), -2_000);
+        assert_eq!(index.time_at(9.0), 17_700);
+        let linked = TimeAxis::new(&data);
+        for slot in [-2.0, 9.0] {
+            assert_eq!(Some(index.time_at(slot) as f64), linked.time_at(slot));
         }
     }
 
