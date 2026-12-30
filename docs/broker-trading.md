@@ -109,7 +109,7 @@ Review opens a confirmation with the account, market, side, type, size, price an
 estimated total, fee and average price and any note it attached**, taken from the preview of exactly
 this order (not from the best prices the app last saw). A **market order, an edit and Cancel all always ask**; confirming a limit or stop-limit order, or a
 single cancel, is a setting (Settings ▸ Brokers; the defaults ask for orders and do not ask for a
-single cancel). The dialog starts with no button focused, so a stray Enter sends nothing. The order
+single cancel) and holds for every cross beside an order: in the panel, in the order sheet and on a chart. The dialog starts with no button focused, so a stray Enter sends nothing. The order
 is then handed to the runtime, which records it in the pending journal before it sends it, sends it
 once, and shows it as *Sending* / *Unconfirmed* until the broker lists it. A lost order the broker still does not
 list after two minutes is removed and announced as not placed (`NoticeKind::NotPlaced`), once.

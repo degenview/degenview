@@ -11,8 +11,14 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::trade::tables;
 use crate::ui::{kit, theme};
 
-/// The working orders, compact: the full lists are in the orders panel.
-pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, backend: &dyn TradingBackend) {
+/// The working orders, compact: the full lists are in the orders panel. A cross cancels its order,
+/// or with `confirm_cancel` answers it, to be asked about first.
+pub(super) fn show(
+    ui: &mut egui::Ui,
+    state: &mut SheetState,
+    backend: &dyn TradingBackend,
+    confirm_cancel: bool,
+) -> Option<String> {
     let rows: Vec<OrderRow> = backend
         .orders()
         .into_iter()
@@ -81,7 +87,7 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, backend: &dyn Trad
         theme::text_secondary(),
     );
     if !open {
-        return;
+        return None;
     }
     ui.add_space(6.0);
     if rows.is_empty() {
@@ -91,8 +97,9 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, backend: &dyn Trad
             kit::REGULAR,
             theme::text_tertiary(),
         ));
-        return;
+        return None;
     }
+    let mut asked = None;
     const SHOWN: usize = 6;
     for row in rows.iter().take(SHOWN) {
         ui.horizontal(|ui| {
@@ -123,7 +130,11 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, backend: &dyn Trad
                     )
                     .clicked()
                     {
-                        state.cancels.push(backend.cancel(&row.id));
+                        if confirm_cancel {
+                            asked = Some(row.id.clone());
+                        } else {
+                            state.cancels.push(backend.cancel(&row.id));
+                        }
                     }
                 });
                 kit::status_badge(ui, row.status.label, tone(row.status.tone));
@@ -159,6 +170,7 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, backend: &dyn Trad
             theme::text_tertiary(),
         ));
     }
+    asked
 }
 
 fn tone(tone: crate::trading::model::Tone) -> kit::Tone {
