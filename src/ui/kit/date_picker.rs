@@ -21,8 +21,6 @@ use std::sync::Arc;
 
 const CELL: Vec2 = Vec2::new(34.0, 28.0);
 const POPOVER_WIDTH: f32 = 7.0 * CELL.x;
-/// How wide [`month_view`] is.
-pub const MONTH_WIDTH: f32 = POPOVER_WIDTH;
 /// The time row: each stepper's width and the colon's space, where the hour stepper sits when the
 /// words around it leave room, and the least space between a word and a stepper.
 const STEPPER_WIDTH: f32 = 62.0;
@@ -251,31 +249,45 @@ pub fn show_popover(
     changed
 }
 
-/// A month's header with its chevrons, the weekday initials and its days, `selected` ones filled.
-/// `shown` is the (year, month) on view, which the chevrons and a pick move. A day that is not
-/// `enabled` is dimmed and cannot be picked. Returns the day clicked. [`MONTH_WIDTH`] wide.
+/// How [`month_view`] draws a day.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DayMark {
+    /// Dimmed, and cannot be picked.
+    Off,
+    /// An ordinary day.
+    Open,
+    /// Between the two ends of a range: banded.
+    Within,
+    /// Filled.
+    Selected,
+}
+
+/// A month's header with its chevrons, the weekday initials and its days, each drawn as `mark`
+/// says, `width` wide. `shown` is the (year, month) on view, which the chevrons and a pick move.
+/// Returns the day clicked.
 pub fn month_view(
     ui: &mut Ui,
     month_key: Id,
     shown: &mut (i64, i64),
-    selected: impl Fn(Day) -> bool,
-    enabled: impl Fn(Day) -> bool,
+    width: f32,
+    mark: impl Fn(Day) -> DayMark,
     today: Day,
 ) -> Option<Day> {
-    ui.set_width(POPOVER_WIDTH);
+    ui.set_width(width);
+    let column = width / 7.0;
     ui.spacing_mut().item_spacing = Vec2::ZERO;
     let mut picked = None;
     let (mut year, mut month) = *shown;
 
     // Month header: the name, and chevrons to either side of it.
-    let (header, _) = ui.allocate_exact_size(vec2(POPOVER_WIDTH, 26.0), Sense::hover());
+    let (header, _) = ui.allocate_exact_size(vec2(width, 26.0), Sense::hover());
     let title = kit::galley(
         ui,
         &crate::i18n::datetime::month_year(year, month),
         kit::size::BODY,
         SEMIBOLD,
         theme::text_primary(),
-        POPOVER_WIDTH - 80.0,
+        width - 80.0,
     );
     ui.painter().galley(
         pos2(
@@ -288,7 +300,7 @@ pub fn month_view(
     for (index, delta) in [-1_i64, 1].into_iter().enumerate() {
         let button = Rect::from_center_size(
             pos2(
-                header.right() - 52.0 + index as f32 * 28.0 + 14.0,
+                header.right() - 40.0 + index as f32 * 28.0,
                 header.center().y,
             ),
             Vec2::splat(24.0),
@@ -307,7 +319,7 @@ pub fn month_view(
     ui.add_space(6.0);
 
     // Weekday initials.
-    let (weekdays, _) = ui.allocate_exact_size(vec2(POPOVER_WIDTH, 20.0), Sense::hover());
+    let (weekdays, _) = ui.allocate_exact_size(vec2(width, 20.0), Sense::hover());
     for index in 0..7 {
         let initial = crate::i18n::datetime::weekday_initial(index);
         let galley = kit::galley(
@@ -316,11 +328,11 @@ pub fn month_view(
             kit::size::CAPTION,
             MEDIUM,
             theme::text_tertiary(),
-            CELL.x,
+            column,
         );
         ui.painter().galley(
             pos2(
-                weekdays.left() + (index as f32 + 0.5) * CELL.x - galley.size().x / 2.0,
+                weekdays.left() + (index as f32 + 0.5) * column - galley.size().x / 2.0,
                 weekdays.center().y - galley.size().y / 2.0,
             ),
             galley,
@@ -330,13 +342,19 @@ pub fn month_view(
 
     // The days.
     for week in month_grid(year, month) {
-        let (row, _) = ui.allocate_exact_size(vec2(POPOVER_WIDTH, CELL.y + 2.0), Sense::hover());
+        let (row, _) = ui.allocate_exact_size(vec2(width, CELL.y + 2.0), Sense::hover());
         for (index, (day, in_month)) in week.into_iter().enumerate() {
             let cell = Rect::from_center_size(
-                pos2(row.left() + (index as f32 + 0.5) * CELL.x, row.center().y),
+                pos2(row.left() + (index as f32 + 0.5) * column, row.center().y),
                 vec2(CELL.x - 2.0, CELL.y),
             );
-            let pickable = enabled(day);
+            let mark = mark(day);
+            if mark == DayMark::Within {
+                // The whole column, so that neighbouring days join into one band.
+                let band = Rect::from_center_size(cell.center(), vec2(column, CELL.y));
+                ui.painter().rect_filled(band, 0.0, theme::ink(14));
+            }
+            let pickable = mark != DayMark::Off;
             let mut response = ui.interact(
                 cell,
                 month_key.with((day.year, day.month, day.day)),
@@ -349,15 +367,10 @@ pub fn month_view(
             if pickable {
                 response = response.on_hover_cursor(CursorIcon::PointingHand);
             }
-            let is_selected = selected(day);
+            let is_selected = mark == DayMark::Selected;
             let is_today = day == today;
-            let color = if is_selected {
-                theme::selected_plate()
-            } else {
-                Color32::TRANSPARENT
-            };
             if is_selected {
-                ui.painter().rect_filled(cell, 7.0, color);
+                ui.painter().rect_filled(cell, 7.0, theme::selected_plate());
             } else if pickable && response.hovered() {
                 ui.painter().rect_filled(cell, 7.0, theme::ink(18));
             }
@@ -388,7 +401,7 @@ pub fn month_view(
                     REGULAR
                 },
                 text_color,
-                CELL.x,
+                column,
             );
             ui.painter().galley(
                 cell.center() - galley.size() / 2.0,
@@ -438,7 +451,11 @@ pub fn show_week_popover(
             let mut shown = ui
                 .data_mut(|data| data.get_temp::<(i64, i64)>(month_key))
                 .unwrap_or((monday.year, monday.month));
-            picked = month_view(ui, month_key, &mut shown, in_week, |_| true, today);
+            let mark = |day| match in_week(day) {
+                true => DayMark::Selected,
+                false => DayMark::Open,
+            };
+            picked = month_view(ui, month_key, &mut shown, POPOVER_WIDTH, mark, today);
             ui.add_space(8.0);
             if kit::neutral_button(ui, tr!("Today"), false, true, false, POPOVER_WIDTH).clicked() {
                 picked = Some(today);
@@ -466,8 +483,11 @@ fn popover(
         ui,
         month_key,
         &mut year_month,
-        |day| day == selected,
-        |_| true,
+        POPOVER_WIDTH,
+        |day| match day == selected {
+            true => DayMark::Selected,
+            false => DayMark::Open,
+        },
         today,
     )
     .map(|day| instant(day, hour, minute, utc_offset_secs));

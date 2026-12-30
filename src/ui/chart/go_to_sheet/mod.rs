@@ -8,16 +8,16 @@ use crate::model::chart::go_to::{GoTo, Moment};
 use crate::model::portfolio::editor::{date_text, parse_date_text};
 use crate::model::timezone::{bar_local_ms, effective_offset_secs, utc_from_local_ms};
 use crate::ui::icons::{self, Icon};
-use crate::ui::kit::date_picker::{self, Day, MONTH_WIDTH};
+use crate::ui::kit::date_picker::{self, Day, DayMark};
 use crate::ui::kit::loading::LoadingIndicator;
-use crate::ui::kit::{self, REGULAR, SEMIBOLD, sheet, size};
+use crate::ui::kit::{self, REGULAR, SEMIBOLD, outline, sheet, size};
 use crate::ui::theme;
 use degenview_market_core::calendar::days_from_civil;
 use eframe::egui::{self, Id, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
-const INSET: i8 = 20;
-const FIELD_HEIGHT: f32 = 28.0;
-const TIME_WIDTH: f32 = 84.0;
+/// The column the tabs, the fields, the calendar and the buttons all fill.
+const WIDTH: f32 = 280.0;
+const TIME_WIDTH: f32 = 96.0;
 const FIELD_GAP: f32 = 8.0;
 const DAY_MS: i64 = 86_400_000;
 /// How far back a custom range starts until the user says otherwise.
@@ -201,22 +201,22 @@ impl GoToSheet {
 pub fn show(ctx: &egui::Context, state: &mut GoToSheet, progress: Progress) -> Option<Answer> {
     let id = Id::unique("go-to");
     let loading = progress == Progress::Loading;
-    let (mut answer, escaped) =
-        sheet::show_escapable(ctx, id, MONTH_WIDTH + 2.0 * f32::from(INSET), |ui| {
-            egui::Frame::new()
-                .inner_margin(egui::Margin::same(INSET))
-                .show(ui, |ui| {
-                    ui.set_width(MONTH_WIDTH);
-                    ui.spacing_mut().item_spacing.y = 0.0;
-                    let mut answer = header(ui);
-                    ui.add_space(12.0);
-                    let go = ui.add_enabled_ui(!loading, |ui| body(ui, id, state)).inner;
-                    ui.add_space(14.0);
-                    answer = answer.or(footer(ui, state, progress, go));
-                    answer
-                })
-                .inner
+    let width = WIDTH + 2.0 * f32::from(sheet::INSET);
+    let (mut answer, escaped) = sheet::show_escapable(ctx, id, width, |ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        ui.add_space(20.0);
+        let (mut answer, go) = sheet::inset(ui, |ui| {
+            ui.set_width(WIDTH);
+            let answer = header(ui);
+            ui.add_space(14.0);
+            let go = ui.add_enabled_ui(!loading, |ui| body(ui, id, state)).inner;
+            status(ui, state, progress);
+            (answer, go)
         });
+        ui.add_space(10.0);
+        answer = answer.or(footer(ui, state, loading, go));
+        answer
+    });
     if answer.is_none() && escaped {
         answer = Some(if loading { Answer::Stop } else { Answer::Close });
     }
@@ -251,7 +251,7 @@ fn body(ui: &mut Ui, id: Id, state: &mut GoToSheet) -> bool {
         id.with("tab"),
         &[(Tab::Date, tr!("Date")), (Tab::Range, tr!("Custom range"))],
         &mut tab,
-        MONTH_WIDTH,
+        WIDTH,
     );
     if tab != state.tab {
         state.tab = tab;
@@ -281,21 +281,30 @@ fn body(ui: &mut Ui, id: Id, state: &mut GoToSheet) -> bool {
     }
     ui.add_space(10.0);
 
-    let today = date_picker::fields(bar_local_ms(now_ms(), None), 0).0;
-    let typed = state
-        .fields(state.editing)
-        .midnight()
-        .map(|local| date_picker::fields(local, 0).0);
     let number = |day: Day| days_from_civil(day.year, day.month, day.day);
+    let day_of = |row| {
+        let local = state.fields(row).midnight()?;
+        Some(number(date_picker::fields(local, 0).0))
+    };
+    let (first, last) = match state.tab {
+        Tab::Date => (day_of(Row::Date), day_of(Row::Date)),
+        Tab::Range => (day_of(Row::From), day_of(Row::To)),
+    };
+    let today = today();
+    let mark = |day| {
+        let day = number(day);
+        if Some(day) == first || Some(day) == last {
+            DayMark::Selected
+        } else if day > number(today) {
+            DayMark::Off
+        } else if first.is_some_and(|first| first < day) && last.is_some_and(|last| day < last) {
+            DayMark::Within
+        } else {
+            DayMark::Open
+        }
+    };
     let mut shown = state.shown;
-    let picked = date_picker::month_view(
-        ui,
-        id.with("calendar"),
-        &mut shown,
-        |day| Some(day) == typed,
-        |day| number(day) <= number(today),
-        today,
-    );
+    let picked = date_picker::month_view(ui, id.with("calendar"), &mut shown, WIDTH, mark, today);
     state.shown = shown;
     if let Some(day) = picked {
         state.pick(day);
@@ -306,33 +315,21 @@ fn body(ui: &mut Ui, id: Id, state: &mut GoToSheet) -> bool {
                     .button_double_clicked(egui::PointerButton::Primary)
             });
     }
-    ui.add_space(6.0);
-    ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
-        let link = egui::Label::new(
-            kit::text(tr!("Today"), size::BODY, REGULAR, theme::text_secondary()).underline(),
-        )
-        .sense(Sense::click());
-        if ui
-            .add(link)
-            .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .clicked()
-        {
-            let midnight = date_picker::instant(today, 0, 0, 0);
-            let row = state.editing;
-            state.fields_mut(row).day = Fields::of(midnight, None).day;
-            state.follow_typed();
-        }
-    });
     go
+}
+
+/// The calendar day it is in the chart's zone.
+fn today() -> Day {
+    date_picker::fields(bar_local_ms(now_ms(), None), 0).0
 }
 
 /// The date and time fields of one moment. Returns whether Return was pressed in one.
 fn moment_row(ui: &mut Ui, id: Id, state: &mut GoToSheet, row: Row) -> bool {
     let daily = state.daily;
     let date_width = if daily {
-        MONTH_WIDTH
+        WIDTH
     } else {
-        MONTH_WIDTH - TIME_WIDTH - FIELD_GAP
+        WIDTH - TIME_WIDTH - FIELD_GAP
     };
     // The calendar's target is marked only where there is a choice of them.
     let marked = row != Row::Date && state.editing == row;
@@ -393,7 +390,7 @@ fn field(
     icon: Icon,
     (marked, wrong): (bool, bool),
 ) -> egui::Response {
-    let (rect, _) = ui.allocate_exact_size(vec2(width, FIELD_HEIGHT), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(vec2(width, outline::TALL_HEIGHT), Sense::hover());
     let focused = ui.memory(|memory| memory.has_focus(id));
     let frame = kit::field_frame(false);
     let stroke = if wrong {
@@ -403,9 +400,9 @@ fn field(
     } else {
         Stroke::new(1.0, frame.stroke.color)
     };
-    ui.painter().rect_filled(rect, 6.0, frame.fill);
+    ui.painter().rect_filled(rect, outline::RADIUS, frame.fill);
     ui.painter()
-        .rect_stroke(rect, 6.0, stroke, StrokeKind::Inside);
+        .rect_stroke(rect, outline::RADIUS, stroke, StrokeKind::Inside);
     icons::paint(
         ui.painter(),
         egui::Rect::from_center_size(pos2(rect.right() - 14.0, rect.center().y), vec2(12.0, 12.0)),
@@ -433,20 +430,20 @@ fn field(
     )
 }
 
-fn footer(ui: &mut Ui, state: &GoToSheet, progress: Progress, go: bool) -> Option<Answer> {
-    let target = state.target();
-    let problem = match (progress, target) {
+/// The line under the calendar: why the sheet cannot go, or that it is on its way.
+fn status(ui: &mut Ui, state: &GoToSheet, progress: Progress) {
+    let problem = match (progress, state.target()) {
         (Progress::Loading, _) => None,
         (_, Err(message)) => Some(message),
         (Progress::Failed(asked, message), Ok(target)) if asked == target => Some(message),
         (_, Ok(_)) => None,
     };
     if let Some(message) = problem {
-        ui.add(egui::Label::new(kit::text(message, size::CAPTION, REGULAR, theme::down())).wrap());
         ui.add_space(10.0);
+        ui.add(egui::Label::new(kit::text(message, size::CAPTION, REGULAR, theme::down())).wrap());
     }
-    let loading = progress == Progress::Loading;
-    if loading {
+    if progress == Progress::Loading {
+        ui.add_space(10.0);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
             ui.add(
@@ -461,15 +458,37 @@ fn footer(ui: &mut Ui, state: &GoToSheet, progress: Progress, go: bool) -> Optio
                 theme::text_secondary(),
             ));
         });
-        ui.add_space(10.0);
     }
+}
 
+/// "Today" at the leading edge, the two answers at the trailing one. `go` is that Return or a
+/// double-clicked day asked already.
+fn footer(ui: &mut Ui, state: &mut GoToSheet, loading: bool, go: bool) -> Option<Answer> {
+    let target = state.target();
     let mut answer = None;
-    let width = ui.available_width();
-    // A row of its own height: a bare right-to-left layout takes all the height it is offered.
-    ui.allocate_ui_with_layout(
-        vec2(width, 28.0),
-        egui::Layout::right_to_left(egui::Align::Center),
+    sheet::footer_split(
+        ui,
+        |ui| {
+            // As tall as the buttons, so that the link stands on their line.
+            ui.set_height(28.0);
+            ui.add_enabled_ui(!loading, |ui| {
+                let link = egui::Label::new(
+                    kit::text(tr!("Today"), size::BODY, REGULAR, theme::text_secondary())
+                        .underline(),
+                )
+                .sense(Sense::click());
+                if ui
+                    .add(link)
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .clicked()
+                {
+                    let midnight = date_picker::instant(today(), 0, 0, 0);
+                    let row = state.editing;
+                    state.fields_mut(row).day = Fields::of(midnight, None).day;
+                    state.follow_typed();
+                }
+            });
+        },
         |ui| {
             let ready = target.is_ok() && !loading;
             if (kit::sheet_button(ui, tr!("Go to"), true, ready).clicked() || (go && ready))
