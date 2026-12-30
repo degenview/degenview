@@ -26301,8 +26301,8 @@ msgid "Sign in to Claude Code: run `claude auth login`."
 msgstr "Melde dich bei Claude Code an: führe `claude auth login` aus."
 
 #: src/ui/doji/
-msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
-msgstr "Deine Nachrichten und was Doji zum Antworten liest (Kurse, Zeichnungen, Skripte und Chartbilder) werden vom Claude Code auf diesem Computer mit deiner eigenen Claude-Anmeldung an Anthropic gesendet; Doji sieht oder speichert sie nie. Anthropic bestimmt, wofür ein Abonnement genutzt werden darf: Im Zweifel nimm stattdessen einen API-Schlüssel."
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), go to whoever answers: your AI provider from Settings ▸ AI, or Anthropic through Claude Code under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key."
+msgstr "Deine Nachrichten und was Doji zum Antworten liest (Kurse, Zeichnungen, Skripte und Chartbilder) gehen an den, der antwortet: deinen KI-Anbieter aus Einstellungen ▸ KI oder über Claude Code mit deiner eigenen Claude-Anmeldung, die Doji nie sieht oder speichert, an Anthropic. Anthropic bestimmt, wofür ein Abonnement genutzt werden darf: Im Zweifel nimm einen API-Schlüssel."
 
 #: src/ui/doji/transcript.rs
 msgid "Asked"
