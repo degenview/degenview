@@ -1515,8 +1515,9 @@ fn strategy_settings_the_engine_cannot_honour_are_warnings_not_errors() {
         .map(|d| d.code.as_str())
         .collect();
     codes.sort_unstable();
-    // magnifier, fill limits and risk-free rate are warned about; standard-OHLC fills are a no-op here.
-    assert_eq!(codes, ["PINE7001", "PINE7001", "PINE7001"]);
+    // magnifier and fill limits are warned about; standard-OHLC fills are a no-op here, and the
+    // risk-free rate is used.
+    assert_eq!(codes, ["PINE7001", "PINE7001"]);
     let session = run(
         "amount = strategy.convert_to_account(12.5)\nsame = strategy.convert_to_symbol(3)",
         1,
