@@ -12,7 +12,9 @@ use crate::model::watchlist::{
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
-use crate::ui::watchlist::style::{self as style, LEADING_INSET, TRAILING_INSET};
+use crate::ui::watchlist::style::{
+    self as style, HEADER_BUTTON, HEADER_BUTTON_GAP, LEADING_INSET, MIN_TITLE_WIDTH, TRAILING_INSET,
+};
 use eframe::egui::{self, Color32, Id, Pos2, Rect, Sense, Vec2};
 
 pub(super) fn header(
@@ -25,16 +27,18 @@ pub(super) fn header(
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 44.0), Sense::hover());
     let controls_right = rect.right() - TRAILING_INSET;
     let options_rect = Rect::from_center_size(
-        Pos2::new(controls_right - 12.0, rect.center().y),
-        Vec2::splat(24.0),
+        Pos2::new(controls_right - HEADER_BUTTON / 2.0, rect.center().y),
+        Vec2::splat(HEADER_BUTTON),
     );
-    let filter_rect = options_rect.translate(Vec2::new(-32.0, 0.0));
-    let view_rect = filter_rect.translate(Vec2::new(-32.0, 0.0));
-    let add_rect = view_rect.translate(Vec2::new(-32.0, 0.0));
+    let step = Vec2::new(-(HEADER_BUTTON + HEADER_BUTTON_GAP), 0.0);
+    let filter_rect = options_rect.translate(step);
+    let view_rect = filter_rect.translate(step);
+    let add_rect = view_rect.translate(step);
     let selector_rect = Rect::from_min_max(
         Pos2::new(rect.left() + LEADING_INSET, rect.center().y - 13.0),
         Pos2::new(
-            (add_rect.left() - 8.0).max(rect.left() + LEADING_INSET + 64.0),
+            (add_rect.left() - HEADER_BUTTON_GAP)
+                .max(rect.left() + LEADING_INSET + MIN_TITLE_WIDTH),
             rect.center().y + 13.0,
         ),
     );

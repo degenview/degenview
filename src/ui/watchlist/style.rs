@@ -51,6 +51,14 @@ pub fn column_width(column: WatchlistColumn) -> f32 {
 /// panel needs to keep a name legible.
 pub const MIN_NAME_WIDTH: f32 = 78.0;
 
+/// A button in the panel's header, the space between two, and how many the header has: add,
+/// view, filter and options.
+pub const HEADER_BUTTON: f32 = 24.0;
+pub const HEADER_BUTTON_GAP: f32 = 8.0;
+const HEADER_BUTTONS: f32 = 4.0;
+/// Width of the list's title that stays legible beside those buttons.
+pub const MIN_TITLE_WIDTH: f32 = 64.0;
+
 /// The room the sidebar's scroll bars take: they are always shown.
 pub const SCROLL_BAR: f32 = 12.0;
 const BAR_WIDTH: f32 = 6.0;
@@ -65,8 +73,8 @@ pub fn scroll_bars(ui: &mut Ui) {
     bars.bar_inner_margin = SCROLL_BAR - BAR_WIDTH - BAR_OUTER;
 }
 
-/// The narrowest the panel can be and still show every column, the chart when it is on, and
-/// room for a name.
+/// The narrowest the panel can be and still show every column, the chart when it is on, room
+/// for a name, and the header's title beside its buttons.
 pub fn minimum_panel_width(display: &WatchlistDisplaySettings) -> f32 {
     let values: f32 = display
         .columns
@@ -78,14 +86,19 @@ pub fn minimum_panel_width(display: &WatchlistDisplaySettings) -> f32 {
     } else {
         0.0
     };
-    LEADING_INSET
+    let row = LEADING_INSET
         + logo_size(display)
         + LOGO_GAP
         + MIN_NAME_WIDTH
         + chart
         + values
         + TRAILING_INSET
-        + SCROLL_BAR
+        + SCROLL_BAR;
+    let header = LEADING_INSET
+        + MIN_TITLE_WIDTH
+        + HEADER_BUTTONS * (HEADER_BUTTON_GAP + HEADER_BUTTON)
+        + TRAILING_INSET;
+    row.max(header)
 }
 
 pub fn flag_color(flag: WatchlistFlag) -> Color32 {
