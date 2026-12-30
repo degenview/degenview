@@ -10256,10 +10256,6 @@ msgstr "正在載入「{name}」…"
 msgid "Loading…"
 msgstr "正在載入…"
 
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
-msgstr "當地時間"
-
 #: src/ui/settings/storage.rs
 msgid "Location"
 msgstr "位置"
@@ -11553,8 +11549,8 @@ msgid "No data arrived. The server's last message: {message}"
 msgstr "沒有收到資料。伺服器的最後一則訊息：{message}"
 
 #: src/service/provider_message.rs
-msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
-msgstr "Alpaca 免費的 {feed} 資料來源中沒有 {symbol} 的資料。"
+msgid "No data is available for {symbol} on Alpaca's {feed} feed."
+msgstr "Alpaca 的 {feed} 資料來源中沒有 {symbol} 的資料。"
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No data series yet"
@@ -13609,6 +13605,10 @@ msgstr "多段線"
 #: src/ui/chart/symbol_picker/mod.rs src/ui/indicator_picker/sections.rs
 msgid "Popular"
 msgstr "熱門"
+
+#: src/ui/portfolio/asset_picker.rs
+msgid "Popular US stocks and ETFs"
+msgstr "熱門美股和 ETF"
 
 #: src/ui/portfolio/asset_picker.rs
 msgid "Popular US stocks and ETFs · free IEX feed"
@@ -16995,6 +16995,10 @@ msgstr "靈敏"
 msgid "Snaps to the bar at {date} {time}"
 msgstr "對齊到 {date} {time} 的 K 線"
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "對齊到 {date} 的 K 線"
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr "快照"
@@ -18761,6 +18765,10 @@ msgid "The name is also the tab title."
 msgstr "名稱同時也是分頁標題。"
 
 #: src/ui/chart/session_menu.rs
+msgid "Intraday bars of this session may be 15 minutes late."
+msgstr "本時段的日內 K 線可能延遲 15 分鐘。"
+
+#: src/ui/chart/session_menu.rs
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr "夜間資料來自夜盤交易場所 Blue Ocean。"
 
@@ -19865,8 +19873,8 @@ msgid "Time not linked: {charts}. Price-based chart types have no shared time."
 msgstr "時間未連結：{charts}。以價格為基礎的圖表類型沒有共同的時間軸。"
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
-msgstr "回放游標所在時間（你的時區）"
+msgid "Time of the replay cursor"
+msgstr "回放游標所在時間"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Time range"
@@ -19889,8 +19897,8 @@ msgid "Time zone of the data"
 msgstr "資料的時區"
 
 #: src/ui/settings/appearance.rs
-msgid "Time zone shown on chart scales and tooltips."
-msgstr "圖表刻度和提示中顯示的時區。"
+msgid "Time zone for charts, replay, order history and alerts."
+msgstr "圖表、回放、訂單記錄和提醒使用的時區。"
 
 #: src/ui/chart/table_view.rs
 msgid "Time, {order}"

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "MetaTrader 5 on a Mac can send its candles through the bridge's Expert Advisor: DegenView no longer refuses them.",
+      "de": "MetaTrader 5 auf einem Mac kann seine Kerzen über den Expert Advisor der Bridge senden: DegenView weist sie nicht mehr ab.",
+      "es": "MetaTrader 5 en un Mac ya puede enviar sus velas con el Expert Advisor del puente: DegenView ya no las rechaza.",
+      "ru": "MetaTrader 5 на Mac может передавать свечи через советник моста: DegenView больше их не отклоняет.",
+      "zh": "Mac 上的 MetaTrader 5 现在可以通过桥接程序的 EA 发送 K 线：DegenView 不再拒绝它们。",
+      "hi": "Mac पर MetaTrader 5 अब ब्रिज के Expert Advisor से अपनी कैंडल भेज सकता है: DegenView अब उन्हें अस्वीकार नहीं करता।",
+      "pl": "MetaTrader 5 na Macu może wysyłać świece przez Expert Advisora z mostka: DegenView już ich nie odrzuca.",
+      "zh-Hant": "Mac 上的 MetaTrader 5 現在可以透過橋接程式的 EA 傳送 K 線：DegenView 不再拒絕它們。"
+    }
+  }
+]

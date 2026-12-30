@@ -172,6 +172,7 @@ impl VisualOutput {
         let Self {
             overlay,
             bar_count: _,
+            calendar,
             mut plots,
             hlines,
             mut markers,
@@ -254,6 +255,7 @@ impl VisualOutput {
         Self {
             overlay,
             bar_count: map.bar_count,
+            calendar,
             plots,
             hlines,
             markers,

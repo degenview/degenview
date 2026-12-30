@@ -9143,10 +9143,6 @@ msgstr "„{name}“ wird geladen …"
 msgid "Loading…"
 msgstr "Wird geladen …"
 
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
-msgstr "Ortszeit"
-
 #: src/ui/settings/storage.rs
 msgid "Location"
 msgstr "Speicherort"
@@ -10307,8 +10303,8 @@ msgid "No data arrived. The server's last message: {message}"
 msgstr "Es kamen keine Daten an. Letzte Nachricht des Servers: {message}"
 
 #: src/service/provider_message.rs
-msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
-msgstr "Für {symbol} sind im kostenlosen {feed}-Feed von Alpaca keine Daten verfügbar."
+msgid "No data is available for {symbol} on Alpaca's {feed} feed."
+msgstr "Für {symbol} sind im {feed}-Feed von Alpaca keine Daten verfügbar."
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No data series yet"
@@ -12110,6 +12106,10 @@ msgstr "Polylinie"
 #: src/ui/chart/indicator_picker/sections.rs src/ui/chart/symbol_picker/mod.rs
 msgid "Popular"
 msgstr "Beliebt"
+
+#: src/ui/portfolio/asset_picker.rs
+msgid "Popular US stocks and ETFs"
+msgstr "Beliebte US-Aktien und ETFs"
 
 #: src/ui/portfolio/asset_picker.rs
 msgid "Popular US stocks and ETFs · free IEX feed"
@@ -15188,6 +15188,10 @@ msgstr "Kleine Stichprobe"
 msgid "Snaps to the bar at {date} {time}"
 msgstr "Rastet auf dem Balken vom {date} {time} ein"
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "Rastet auf dem Balken vom {date} ein"
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr "Snapshots"
@@ -17648,8 +17652,8 @@ msgid "Time levels"
 msgstr "Zeitlevels"
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
-msgstr "Zeit des Replay-Cursors in deiner Zeitzone"
+msgid "Time of the replay cursor"
+msgstr "Zeit des Replay-Cursors"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Time range"
@@ -23066,8 +23070,8 @@ msgstr "Chart-Zeitzone"
 msgid "Time zone of the data"
 msgstr "Zeitzone der Daten"
 
-msgid "Time zone shown on chart scales and tooltips."
-msgstr "Zeitzone, die auf Chart-Skalen und Tooltips angezeigt wird."
+msgid "Time zone for charts, replay, order history and alerts."
+msgstr "Zeitzone für Charts, Replay, Orderverlauf und Alarme."
 
 msgid "Same as system"
 msgstr "Wie im System"
@@ -24568,6 +24572,10 @@ msgstr "Volumen"
 msgctxt "symbol picker tab"
 msgid "Options"
 msgstr "Optionen"
+
+#: src/ui/chart/session_menu.rs
+msgid "Intraday bars of this session may be 15 minutes late."
+msgstr "Intraday-Kerzen dieser Sitzung können 15 Minuten verzögert sein."
 
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr "Die Nacht stammt von Blue Ocean, einem Nachthandelsplatz."

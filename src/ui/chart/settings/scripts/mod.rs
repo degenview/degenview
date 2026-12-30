@@ -232,6 +232,7 @@ pub(super) fn scripts_page(
     if !strategies.is_empty() {
         ui.add_space(20.0);
         card::section_title(ui, tr!("Backtest"), None);
+        let daily = c.card.daily_grid(c.symbol, c.source);
         for instance in &strategies {
             if strategies.len() > 1 {
                 ui.label(kit::text(
@@ -242,7 +243,7 @@ pub(super) fn scripts_page(
                 ));
             }
             if let Some(status) = c.card.pine_status(instance.id) {
-                drawer::report_content(ui, Some(status.output));
+                drawer::report_content(ui, Some(status.output), daily);
             }
             ui.add_space(8.0);
         }

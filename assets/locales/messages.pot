@@ -4076,6 +4076,7 @@ msgstr ""
 msgid "Chart template"
 msgstr ""
 
+#: src/ui/replay/date_sheet.rs
 #: src/ui/settings/appearance.rs
 msgid "Chart time zone"
 msgstr ""
@@ -6627,6 +6628,7 @@ msgstr ""
 msgid "Database name"
 msgstr ""
 
+#: src/pine_studio/debug/panel/bar_break.rs
 #: src/ui/chart/settings/appearance.rs
 #: src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/import_preview.rs
@@ -12260,10 +12262,6 @@ msgstr ""
 msgid "Loading…"
 msgstr ""
 
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
-msgstr ""
-
 #: src/ui/settings/storage.rs
 msgid "Location"
 msgstr ""
@@ -13761,7 +13759,7 @@ msgid "No data available"
 msgstr ""
 
 #: src/service/provider_message.rs
-msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
+msgid "No data is available for {symbol} on Alpaca's {feed} feed."
 msgstr ""
 
 #: src/ui/chart/symbol_picker/results.rs
@@ -16157,6 +16155,10 @@ msgstr ""
 #: src/ui/chart/symbol_picker/mod.rs
 #: src/ui/indicator_picker/sections.rs
 msgid "Popular"
+msgstr ""
+
+#: src/ui/portfolio/asset_picker.rs
+msgid "Popular US stocks and ETFs"
 msgstr ""
 
 #: src/ui/portfolio/asset_picker.rs
@@ -20209,6 +20211,10 @@ msgstr ""
 msgid "Snaps to the bar at {date} {time}"
 msgstr ""
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr ""
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr ""
@@ -22241,6 +22247,10 @@ msgid "The name is also the tab title."
 msgstr ""
 
 #: src/ui/chart/session_menu.rs
+msgid "Intraday bars of this session may be 15 minutes late."
+msgstr ""
+
+#: src/ui/chart/session_menu.rs
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr ""
 
@@ -23530,7 +23540,7 @@ msgid "Time not linked: {charts}. Price-based chart types have no shared time."
 msgstr ""
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
+msgid "Time of the replay cursor"
 msgstr ""
 
 #: src/ui/drawing/properties/style.rs
@@ -23549,12 +23559,12 @@ msgstr ""
 msgid "Time zone"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet/mod.rs
-msgid "Time zone of the data"
+#: src/ui/settings/appearance.rs
+msgid "Time zone for charts, replay, order history and alerts."
 msgstr ""
 
-#: src/ui/settings/appearance.rs
-msgid "Time zone shown on chart scales and tooltips."
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Time zone of the data"
 msgstr ""
 
 #: src/ui/chart/table_view.rs

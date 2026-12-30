@@ -10857,10 +10857,6 @@ msgstr "Ładowanie „{name}”…"
 msgid "Loading…"
 msgstr "Ładowanie…"
 
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
-msgstr "Czas lokalny"
-
 #: src/ui/settings/storage.rs
 msgid "Location"
 msgstr "Lokalizacja"
@@ -12191,10 +12187,8 @@ msgid "No data arrived. The server's last message: {message}"
 msgstr "Brak danych. Ostatnia wiadomość serwera: {message}"
 
 #: src/service/provider_message.rs
-msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
-msgstr ""
-"Nie ma dostępnych danych dla {symbol} w bezpłatnym {feed} źródle danych "
-"Alpaca."
+msgid "No data is available for {symbol} on Alpaca's {feed} feed."
+msgstr "Nie ma dostępnych danych dla {symbol} w źródle danych {feed} od Alpaca."
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No data series yet"
@@ -14360,6 +14354,10 @@ msgstr "Linia łamana"
 #: src/ui/chart/symbol_picker/mod.rs src/ui/indicator_picker/sections.rs
 msgid "Popular"
 msgstr "Popularne"
+
+#: src/ui/portfolio/asset_picker.rs
+msgid "Popular US stocks and ETFs"
+msgstr "Popularne amerykańskie akcje i ETF-y"
 
 #: src/ui/portfolio/asset_picker.rs
 msgid "Popular US stocks and ETFs · free IEX feed"
@@ -17866,6 +17864,10 @@ msgstr "Szybki"
 msgid "Snaps to the bar at {date} {time}"
 msgstr "Dostosowuje się do słupka o dacie {date} {time}"
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "Dostosowuje się do słupka o dacie {date}"
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr "Zrzuty ekranu"
@@ -19806,6 +19808,10 @@ msgid "The name is also the tab title."
 msgstr "Nazwa jest również tytułem zakładki."
 
 #: src/ui/chart/session_menu.rs
+msgid "Intraday bars of this session may be 15 minutes late."
+msgstr "Świece śróddzienne tej sesji mogą być opóźnione o 15 minut."
+
+#: src/ui/chart/session_menu.rs
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr "Noc należy do Blue Ocean, jednego miejsca nocnego."
 
@@ -21130,8 +21136,8 @@ msgstr ""
 "wspólnego czasu."
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
-msgstr "Czas kursora odtwarzania, w Twojej strefie czasowej"
+msgid "Time of the replay cursor"
+msgstr "Czas kursora odtwarzania"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Time range"
@@ -21154,8 +21160,8 @@ msgid "Time zone of the data"
 msgstr "Strefa czasowa danych"
 
 #: src/ui/settings/appearance.rs
-msgid "Time zone shown on chart scales and tooltips."
-msgstr "Strefa czasowa wyświetlana na skalach i podpowiedziach wykresu."
+msgid "Time zone for charts, replay, order history and alerts."
+msgstr "Strefa czasowa wykresów, odtwarzania, historii zleceń i alertów."
 
 #: src/ui/chart/table_view.rs
 msgid "Time, {order}"

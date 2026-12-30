@@ -9759,10 +9759,6 @@ msgstr "“{name}” लोड हो रहा है…"
 msgid "Loading…"
 msgstr "लोड हो रहा है…"
 
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
-msgstr "स्थानीय समय"
-
 #: src/ui/settings/storage.rs
 msgid "Location"
 msgstr "स्थान"
@@ -11005,8 +11001,8 @@ msgid "No data arrived. The server's last message: {message}"
 msgstr "कोई डेटा नहीं आया। सर्वर का आखिरी संदेश: {message}"
 
 #: src/service/provider_message.rs
-msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
-msgstr "Alpaca के मुफ़्त {feed} फ़ीड पर {symbol} का कोई डेटा उपलब्ध नहीं है।"
+msgid "No data is available for {symbol} on Alpaca's {feed} feed."
+msgstr "Alpaca के {feed} फ़ीड पर {symbol} का कोई डेटा उपलब्ध नहीं है।"
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No data series yet"
@@ -12963,6 +12959,10 @@ msgstr "पॉलीलाइन"
 #: src/ui/chart/indicator_picker/sections.rs src/ui/chart/symbol_picker/mod.rs
 msgid "Popular"
 msgstr "लोकप्रिय"
+
+#: src/ui/portfolio/asset_picker.rs
+msgid "Popular US stocks and ETFs"
+msgstr "लोकप्रिय US स्टॉक और ETF"
 
 #: src/ui/portfolio/asset_picker.rs
 msgid "Popular US stocks and ETFs · free IEX feed"
@@ -16358,6 +16358,10 @@ msgstr "फुर्तीला"
 msgid "Snaps to the bar at {date} {time}"
 msgstr "{date} {time} वाले बार पर सेट होगा"
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "{date} वाले बार पर सेट होगा"
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr "स्नैपशॉट"
@@ -19067,8 +19071,8 @@ msgid "Time not linked: {charts}. Price-based chart types have no shared time."
 msgstr "समय लिंक नहीं: {charts}। कीमत पर आधारित चार्ट प्रकारों में साझा समय नहीं होता।"
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
-msgstr "रीप्ले कर्सर का समय, आपके समय क्षेत्र में"
+msgid "Time of the replay cursor"
+msgstr "रीप्ले कर्सर का समय"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Time range"
@@ -19091,8 +19095,8 @@ msgid "Time zone of the data"
 msgstr "डेटा का समय क्षेत्र"
 
 #: src/ui/settings/appearance.rs
-msgid "Time zone shown on chart scales and tooltips."
-msgstr "चार्ट के स्केल और टूलटिप पर दिखने वाला समय क्षेत्र।"
+msgid "Time zone for charts, replay, order history and alerts."
+msgstr "चार्ट, रीप्ले, ऑर्डर इतिहास और अलर्ट का समय क्षेत्र।"
 
 #: src/ui/chart/table_view.rs
 msgid "Time, {order}"
@@ -24604,6 +24608,10 @@ msgstr "वॉल्यूम"
 msgctxt "symbol picker tab"
 msgid "Options"
 msgstr "ऑप्शन"
+
+#: src/ui/chart/session_menu.rs
+msgid "Intraday bars of this session may be 15 minutes late."
+msgstr "इस सेशन की इंट्राडे बार 15 मिनट देर से आ सकती हैं।"
 
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr "रात का डेटा Blue Ocean का है, जो रात का एक ट्रेडिंग वेन्यू है।"

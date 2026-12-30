@@ -5,7 +5,7 @@
 
 use crate::i18n::datetime;
 use crate::i18n::{tr, tr_n};
-use crate::service::system::timezone::local_utc_offset_secs;
+use crate::model::timezone::effective_offset_secs;
 use degenview_market_core::calendar::civil_from_days;
 
 fn split_utc(epoch_ms: i64) -> (i64, i64, i64, i64, i64, i64) {
@@ -27,9 +27,9 @@ pub fn time_text(epoch_ms: i64) -> String {
     format!("{hour:02}:{minute:02}:{second:02}")
 }
 
-/// "Oct 9, 14:03"
+/// "Oct 9, 14:03" in the app's time zone.
 pub fn compact_text(epoch_ms: i64) -> String {
-    let local_ms = epoch_ms + local_utc_offset_secs(epoch_ms) * 1_000;
+    let local_ms = epoch_ms + effective_offset_secs(epoch_ms) * 1_000;
     let (year, month, day, hour, minute, _) = split_utc(local_ms);
     datetime::month_day_time((year, month, day), (hour, minute, 0), false)
 }
@@ -52,17 +52,17 @@ pub fn relative_time(now_ms: i64, then_ms: i64) -> String {
     }
 }
 
-/// "14:03" in the viewer's time zone.
+/// "14:03" in the app's time zone.
 pub fn clock_time(ms: i64, utc_offset_secs: i64) -> String {
     let seconds = (ms.div_euclid(1_000) + utc_offset_secs).rem_euclid(86_400);
     format!("{:02}:{:02}", seconds / 3_600, seconds % 3_600 / 60)
 }
 
-/// "14:03:07" in the viewer's time zone, or "—" when there is no time: a table's time cell.
+/// "14:03:07" in the app's time zone, or "—" when there is no time: a table's time cell.
 pub fn clock_time_seconds(ms: Option<i64>) -> String {
     ms.map_or_else(
         || "—".to_owned(),
-        |ms| clock_seconds_at(ms, local_utc_offset_secs(ms)),
+        |ms| clock_seconds_at(ms, effective_offset_secs(ms)),
     )
 }
 
@@ -76,7 +76,7 @@ fn clock_seconds_at(ms: i64, utc_offset_secs: i64) -> String {
     )
 }
 
-/// "Oct 9, 2026 14:03" in the viewer's time zone.
+/// "Oct 9, 2026 14:03" in the app's time zone.
 pub fn date_time_text(ms: i64, utc_offset_secs: i64) -> String {
     format!(
         "{} {}",
@@ -97,6 +97,14 @@ mod tests {
         assert_eq!(time_text(ms), "22:13:20");
         assert_eq!(compact_text(ms), "Nov 14, 22:13");
         assert_eq!(date_text(0), "Jan 1, 1970");
+    }
+
+    #[test]
+    fn compact_times_follow_the_charts_zone() {
+        use crate::model::timezone::{ChartTimezone, with_timezone};
+        with_timezone(ChartTimezone::Tokyo, || {
+            assert_eq!(compact_text(1_700_000_000_000), "Nov 15, 07:13");
+        });
     }
 
     #[test]

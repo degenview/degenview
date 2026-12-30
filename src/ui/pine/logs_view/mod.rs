@@ -9,11 +9,11 @@
 use crate::i18n::tr;
 use crate::model::pine::logs_view::{
     BarRange, FilteredLogs, LogFilter, LogsPrefs, MAX_HIGHLIGHTS, RowHeights, estimated_height,
-    iso_utc,
 };
 use crate::ui::icons::{self, Icon};
-use crate::ui::kit::time_text;
+use crate::ui::pine::bar_time;
 use crate::ui::{accessibility, kit, theme};
+use degenview_market_core::market::bucket::Calendar;
 use degenview_pine::logs::{LogEvent, LogHistory, LogLevel};
 use eframe::egui::{
     self, Align, Color32, FontId, Layout, Rect, Sense, TextFormat, Ui, epaint::text::LayoutJob,
@@ -82,6 +82,8 @@ pub struct LogsState {
     pub filter: LogFilter,
     /// In: the chart is waiting for the drag that marks the bars (the owner says so every frame).
     pub picking: bool,
+    /// In: the calendar the chart's bars follow, by which the bar range is named (the same).
+    pub calendar: Option<Calendar>,
     filtered: FilteredLogs,
     heights: RowHeights,
     /// What the rows were laid out for: the script, its run, the list, and how many rows.
@@ -441,14 +443,15 @@ fn range_label(state: &LogsState) -> String {
     let Some(range) = state.filter.range else {
         return tr!("All bars").to_owned();
     };
-    let from = time_text::compact_text(range.from_ms);
-    if range.from_ms == range.to_ms {
+    let dated = state.calendar.is_some_and(Calendar::holds_sessions);
+    let from = bar_time::compact_text(state.calendar, range.from_ms);
+    let to = bar_time::compact_text(state.calendar, range.to_ms);
+    if range.from_ms == range.to_ms || (dated && from == to) {
         return tr!("Bar {time}", time = from);
     }
-    let to = time_text::compact_text(range.to_ms);
-    // "Oct 9, 14:03 – 14:45" when both ends are on one day.
+    // "Oct 9, 14:03 – 14:45" when both ends are on one day. A date alone has no time to keep.
     match (from.split_once(", "), to.split_once(", ")) {
-        (Some((day, _)), Some((other, time))) if day == other => {
+        (Some((day, _)), Some((other, time))) if !dated && day == other => {
             tr!("{from} – {to}", from = from, to = time)
         }
         _ => tr!("{from} – {to}", from = from, to = to),
@@ -762,8 +765,12 @@ fn level_color(level: LogLevel) -> Color32 {
     }
 }
 
-/// One message as the row draws it: its time in UTC, then the text under it, with the search
-/// matches lit.
+/// When a message was written, as the row draws it and "Copy with time" copies it.
+fn stamp(event: &LogEvent) -> String {
+    bar_time::log_text(event.calendar, event.time_ms)
+}
+
+/// One message as the row draws it: its time, then the text under it, with the search matches lit.
 /// egui keeps the shaped result between frames, so scrolling over the same rows reshapes nothing.
 fn row_galley(ui: &Ui, event: &LogEvent, filtered: &FilteredLogs, width: f32) -> Arc<egui::Galley> {
     let mut job = LayoutJob::default();
@@ -771,7 +778,7 @@ fn row_galley(ui: &Ui, event: &LogEvent, filtered: &FilteredLogs, width: f32) ->
     // A long token with no break in it wraps instead of widening the pane.
     job.wrap.break_anywhere = true;
     job.append(
-        &iso_utc(event.time_ms),
+        &stamp(event),
         0.0,
         TextFormat {
             font_id: FontId::monospace(STAMP_SIZE),
@@ -890,7 +897,7 @@ fn row_menu(ui: &Ui, response: &egui::Response, event: &LogEvent, actions: &mut 
         }
         if kit::menu_item(ui, Icon::CopyDoc, tr!("Copy with time"), true, false) {
             ui.ctx()
-                .copy_text(format!("{} {}", iso_utc(event.time_ms), event.message));
+                .copy_text(format!("{} {}", stamp(event), event.message));
             ui.close();
         }
         kit::menu_separator(ui);

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Selected drawings have light, clear handles that follow the chart's background, without the gray glow around them.",
+      "de": "Ausgewählte Zeichnungen haben helle, klare Griffe, die sich nach dem Chart-Hintergrund richten, ohne den grauen Schein darum.",
+      "es": "Los dibujos seleccionados tienen tiradores ligeros y claros que siguen el fondo del gráfico, sin el halo gris alrededor.",
+      "hi": "चुनी गई ड्रॉइंग के हैंडल अब हल्के और साफ़ हैं, चार्ट की पृष्ठभूमि के अनुसार दिखते हैं, और उनके चारों ओर धूसर आभा नहीं रहती।",
+      "pl": "Zaznaczone rysunki mają lekkie, czytelne uchwyty dopasowane do tła wykresu, bez szarej poświaty wokół.",
+      "ru": "У выделенных рисунков лёгкие и чёткие маркеры в тон фону графика, без серого свечения вокруг.",
+      "zh": "选中的绘图现在使用轻巧清晰的控制点，随图表背景显示，周围不再有灰色光晕。",
+      "zh-Hant": "選取的繪圖現在使用輕巧清晰的控制點，隨圖表背景顯示，周圍不再有灰色光暈。"
+    }
+  }
+]

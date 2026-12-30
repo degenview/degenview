@@ -73,6 +73,7 @@ fn setup(rows: &[PineAlertSubscription]) -> (Store, PineSubscriptionHost) {
 
 fn market() -> MarketSnapshot {
     MarketSnapshot {
+        feed: 0,
         bars: Arc::new(
             (0..5)
                 .map(|index| Kline {
@@ -364,6 +365,16 @@ fn distinct_inputs_markets_or_construction_keep_separate_controllers() {
     let (_, mut host) = setup(&[row(1, source), inputs, symbol, synthetic]);
     assert!(update(&mut host, &market(), NOW).is_empty());
     assert_eq!(host.running.len(), 4);
+}
+
+#[test]
+fn a_run_built_for_another_bar_delay_is_built_again() {
+    let (_, mut host) = setup(&[row(1, "//@version=6\nindicator(\"S\")")]);
+    update(&mut host, &market(), NOW);
+    host.running[0].key.delay = Some(std::time::Duration::from_secs(900));
+    update(&mut host, &market(), NOW);
+    assert_eq!(host.running.len(), 1);
+    assert_eq!(host.running[0].key.delay, None);
 }
 
 #[test]
