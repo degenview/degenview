@@ -186,6 +186,32 @@ mod tests {
         );
     }
 
+    /// Hyperliquid's spot pairs and perpetuals are one source here and two venues: each chart goes
+    /// to its own under the very name it has, and is refused by the other.
+    #[test]
+    fn a_hyperliquid_chart_goes_to_the_venue_of_its_kind() {
+        use degenview_brokers::hyperliquid;
+        let source = degenview_market_core::DataSource::Hyperliquid.watchlist_slug();
+        for (symbol, own, other) in [
+            ("@107", hyperliquid::ID, hyperliquid::PERP_ID),
+            ("PURR/USDC", hyperliquid::ID, hyperliquid::PERP_ID),
+            ("BTC", hyperliquid::PERP_ID, hyperliquid::ID),
+            ("xyz:SP500", hyperliquid::PERP_ID, hyperliquid::ID),
+        ] {
+            let resolve = |id| {
+                registry::by_id(id)
+                    .expect("Hyperliquid is compiled in")
+                    .resolve_market(&market(source, symbol))
+            };
+            assert_eq!(
+                resolve(own),
+                ProductResolution::Market(ProductId::new(symbol)),
+                "{symbol}"
+            );
+            assert_eq!(resolve(other), ProductResolution::Unrecognised, "{symbol}");
+        }
+    }
+
     #[test]
     fn the_reasons_are_checked_in_order_and_each_has_a_sentence() {
         let broker = registry::all()[0];
@@ -267,6 +293,7 @@ mod tests {
                     native_edit: true,
                     atomic_replace: false,
                     brackets: false,
+                    margin: None,
                 },
             );
         }
@@ -281,6 +308,7 @@ mod tests {
             positions_ms: None,
             revision: 1,
             generation: 1,
+            connected: 1,
             broker: registry::all()[0].descriptor().id,
             status,
             session: Some(Session {

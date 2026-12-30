@@ -28283,6 +28283,66 @@ msgstr "Publicaciones de importancia media"
 msgid "Marked in amber; the important ones are red."
 msgstr "Se marcan en ámbar; las importantes, en rojo."
 
+#: src/ui/settings/broker_words.rs
+msgid "Open app.hyperliquid.xyz/API and connect the wallet you trade with."
+msgstr "Abre app.hyperliquid.xyz/API y conecta el monedero con el que operas."
+
+#: src/ui/settings/broker_words.rs
+msgid "Enter a name for a new API wallet, choose Generate, then authorize it and sign the request in your wallet. It stays valid for the time you set, at most 180 days."
+msgstr "Escribe un nombre para un nuevo monedero de API, elige Generate, autorízalo y firma la solicitud en tu monedero. Es válido durante el tiempo que indiques, como máximo 180 días."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API wallet's private key, which is shown once. Make one for DegenView alone. Never enter your own wallet's private key or recovery phrase."
+msgstr "Copia la clave privada del monedero de API, que se muestra una sola vez. Crea uno solo para DegenView. Nunca introduzcas la clave privada ni la frase de recuperación de tu propio monedero."
+
+#: src/ui/settings/broker_words.rs
+msgid "Enter your account's address (the one your wallet shows, not the API wallet's) and the API wallet's private key below."
+msgstr "Introduce abajo la dirección de tu cuenta (la que muestra tu monedero, no la del monedero de API) y la clave privada del monedero de API."
+
+#: src/ui/settings/broker_words.rs
+msgid "Only spot markets are traded, from your spot balance. If your account keeps spot and perpetuals balances apart, move USDC to spot on Hyperliquid first."
+msgstr "Solo se opera en mercados al contado, con tu saldo al contado. Si tu cuenta separa los saldos al contado y de perpetuos, pasa antes USDC a contado en Hyperliquid."
+
+#: src/ui/settings/broker_words.rs
+msgid "Open app.hyperliquid-testnet.xyz/API and connect your wallet. The test network has accounts and API wallets of its own: one of the real network does not work here."
+msgstr "Abre app.hyperliquid-testnet.xyz/API y conecta tu monedero. La red de pruebas tiene sus propias cuentas y monederos de API: uno de la red real no funciona aquí."
+
+#: src/ui/settings/broker_words.rs
+msgid "Enter a name for a new API wallet, choose Generate, then authorize it and sign the request in your wallet."
+msgstr "Escribe un nombre para un nuevo monedero de API, elige Generate, autorízalo y firma la solicitud en tu monedero."
+
+#: src/ui/settings/broker_words.rs
+msgid "Enter your account's address and the API wallet's private key, which is shown once, below."
+msgstr "Introduce abajo la dirección de tu cuenta y la clave privada del monedero de API, que se muestra una sola vez."
+
+#: src/ui/settings/broker_words.rs
+msgid "Orders can be tried from the PURR/USDC chart. The test network numbers its other markets differently, so their charts are not matched."
+msgstr "Puedes probar órdenes desde el gráfico de PURR/USDC. La red de pruebas numera de otra forma sus demás mercados, así que sus gráficos no se asocian."
+
+#: src/ui/settings/broker_words.rs
+msgid "An API wallet can place and cancel orders but cannot withdraw. DegenView refuses your wallet's own key. To take the access back, remove the API wallet on Hyperliquid."
+msgstr "Un monedero de API puede enviar y cancelar órdenes, pero no puede retirar fondos. DegenView rechaza la clave de tu propio monedero. Para quitar el acceso, elimina el monedero de API en Hyperliquid."
+
+#: src/ui/settings/broker_words.rs
+msgid "The test network uses play money. Still, never enter your wallet's own private key."
+msgstr "La red de pruebas usa dinero ficticio. Aun así, nunca introduzcas la clave privada de tu propio monedero."
+
+#: src/ui/settings/broker_words.rs
+msgid "Account address"
+msgstr "Dirección de la cuenta"
+
+#: src/ui/settings/broker_words.rs
+msgid "API wallet private key"
+msgstr "Clave privada del monedero de API"
+
+#: src/ui/settings/broker_words.rs
+msgid "0x…, the address your wallet shows"
+msgstr "0x…, la dirección que muestra tu monedero"
+
+#: src/ui/settings/broker_words.rs
+msgid "0x…, shown once when the API wallet is created"
+msgstr "0x…, se muestra una sola vez al crear el monedero de API"
+
 #: src/model/broker/ticket.rs
 msgid "There is no open position to reduce."
 msgstr "No hay ninguna posición abierta que reducir."
@@ -28454,6 +28514,14 @@ msgstr "¿Cerrar esta posición?"
 #: src/ui/broker/positions.rs
 msgid "Stop loss or take profit"
 msgstr "Stop loss o take profit"
+
+#: src/ui/settings/broker_words.rs
+msgid "Orders go to the test network, whose prices are not the real ones your charts show. Builder-deployed markets are not covered."
+msgstr "Las órdenes van a la red de pruebas, cuyos precios no son los reales que muestran tus gráficos. No se incluyen los mercados desplegados por terceros."
+
+#: src/ui/settings/broker_words.rs
+msgid "Perpetuals are traded with leverage: a position can be liquidated and its margin lost. Check the leverage of a market before your first order there."
+msgstr "Los perpetuos se negocian con apalancamiento: una posición puede liquidarse y perderse su margen. Comprueba el apalancamiento de un mercado antes de tu primera orden en él."
 
 #: src/ui/trade/order_sheet/form.rs
 msgid "What the part of the order that opens a position holds as margin, by the venue's rule. An order that only reduces needs none."

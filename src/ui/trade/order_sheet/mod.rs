@@ -277,6 +277,20 @@ fn body(
     actions.extend(form::show(ui, state, &context).map(SheetAction::AskCancel));
 }
 
+/// What the header calls the market: what its chart does, or what the venue does while the chart has
+/// only a number for it.
+fn name_of<'a>(
+    symbol: &'a str,
+    face: Option<&'a MarketFace>,
+    rules: Option<&'a MarketRules>,
+) -> &'a str {
+    let Some(face) = face else { return symbol };
+    rules
+        .map(|rules| rules.name.as_str())
+        .filter(|_| face.name == symbol && face.source.is_opaque(symbol))
+        .unwrap_or(&face.name)
+}
+
 /// The market in focus: logo, symbol and pair, last price and its move.
 fn hero(
     ui: &mut egui::Ui,
@@ -294,7 +308,7 @@ fn hero(
         ui,
         &Hero {
             symbol: &market.symbol,
-            name: face.map_or(&market.symbol, |face| &face.name),
+            name: name_of(&market.symbol, face, rules),
             source: face.map(|face| face.source),
             subtitle: rules.map(|rules| format!("{} / {}", rules.base_asset, rules.price_unit)),
             price: last.map(|last| figures::price_label(last, precision)),

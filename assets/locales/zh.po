@@ -28049,6 +28049,66 @@ msgstr "中重要性公布"
 msgid "Marked in amber; the important ones are red."
 msgstr "以琥珀色标记；重要的以红色标记。"
 
+#: src/ui/settings/broker_words.rs
+msgid "Open app.hyperliquid.xyz/API and connect the wallet you trade with."
+msgstr "打开 app.hyperliquid.xyz/API，连接你用来交易的钱包。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Enter a name for a new API wallet, choose Generate, then authorize it and sign the request in your wallet. It stays valid for the time you set, at most 180 days."
+msgstr "为新的 API 钱包输入名称，选择 Generate，然后授权并在你的钱包中签署请求。它在你设定的期限内有效，最长 180 天。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API wallet's private key, which is shown once. Make one for DegenView alone. Never enter your own wallet's private key or recovery phrase."
+msgstr "复制 API 钱包的私钥，它只显示一次。请专门为 DegenView 创建一个。切勿输入你自己钱包的私钥或助记词。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Enter your account's address (the one your wallet shows, not the API wallet's) and the API wallet's private key below."
+msgstr "在下方输入你的账户地址（你的钱包显示的地址，而不是 API 钱包的地址）和 API 钱包的私钥。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Only spot markets are traded, from your spot balance. If your account keeps spot and perpetuals balances apart, move USDC to spot on Hyperliquid first."
+msgstr "仅交易现货市场，使用你的现货余额。如果你的账户将现货和永续合约余额分开，请先在 Hyperliquid 上把 USDC 转到现货。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Open app.hyperliquid-testnet.xyz/API and connect your wallet. The test network has accounts and API wallets of its own: one of the real network does not work here."
+msgstr "打开 app.hyperliquid-testnet.xyz/API 并连接你的钱包。测试网有自己的账户和 API 钱包：真实网络的 API 钱包在这里无效。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Enter a name for a new API wallet, choose Generate, then authorize it and sign the request in your wallet."
+msgstr "为新的 API 钱包输入名称，选择 Generate，然后授权并在你的钱包中签署请求。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Enter your account's address and the API wallet's private key, which is shown once, below."
+msgstr "在下方输入你的账户地址和 API 钱包的私钥（只显示一次）。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Orders can be tried from the PURR/USDC chart. The test network numbers its other markets differently, so their charts are not matched."
+msgstr "可以在 PURR/USDC 图表上试用下单。测试网对其他市场的编号不同，因此不会匹配它们的图表。"
+
+#: src/ui/settings/broker_words.rs
+msgid "An API wallet can place and cancel orders but cannot withdraw. DegenView refuses your wallet's own key. To take the access back, remove the API wallet on Hyperliquid."
+msgstr "API 钱包可以下单和撤单，但不能提现。DegenView 会拒绝你自己钱包的密钥。要收回访问权限，请在 Hyperliquid 上移除该 API 钱包。"
+
+#: src/ui/settings/broker_words.rs
+msgid "The test network uses play money. Still, never enter your wallet's own private key."
+msgstr "测试网使用虚拟资金。即便如此，也切勿输入你自己钱包的私钥。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Account address"
+msgstr "账户地址"
+
+#: src/ui/settings/broker_words.rs
+msgid "API wallet private key"
+msgstr "API 钱包私钥"
+
+#: src/ui/settings/broker_words.rs
+msgid "0x…, the address your wallet shows"
+msgstr "0x…，你的钱包显示的地址"
+
+#: src/ui/settings/broker_words.rs
+msgid "0x…, shown once when the API wallet is created"
+msgstr "0x…，创建 API 钱包时只显示一次"
+
 #: src/model/broker/ticket.rs
 msgid "There is no open position to reduce."
 msgstr "没有可减少的持仓。"
@@ -28220,6 +28280,14 @@ msgstr "平掉该持仓？"
 #: src/ui/broker/positions.rs
 msgid "Stop loss or take profit"
 msgstr "止损或止盈"
+
+#: src/ui/settings/broker_words.rs
+msgid "Orders go to the test network, whose prices are not the real ones your charts show. Builder-deployed markets are not covered."
+msgstr "订单会发送到测试网，其价格并非图表上的真实价格。不包括由第三方部署的市场。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Perpetuals are traded with leverage: a position can be liquidated and its margin lost. Check the leverage of a market before your first order there."
+msgstr "永续合约使用杠杆交易：持仓可能被强平并损失保证金。在某个市场首次下单前，请先确认其杠杆。"
 
 #: src/ui/trade/order_sheet/form.rs
 msgid "What the part of the order that opens a position holds as margin, by the venue's rule. An order that only reduces needs none."

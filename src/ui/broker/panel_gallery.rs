@@ -117,6 +117,8 @@ fn limit(side: Side, size: &str, price: &str) -> OrderDraft {
             tif: TimeInForce::GoodTilCancelled,
             post_only: false,
         },
+        approved: Default::default(),
+        reduce_only: false,
     }
 }
 
@@ -901,6 +903,10 @@ fn the_sandbox_connects_without_a_key_and_is_listed_beside_coinbase() {
             degenview_brokers::bingx::perp::DEMO_ID,
             degenview_brokers::bitget::ID,
             degenview_brokers::bitget::DEMO_ID,
+            degenview_brokers::hyperliquid::ID,
+            degenview_brokers::hyperliquid::PERP_ID,
+            degenview_brokers::hyperliquid::PERP_TESTNET_ID,
+            degenview_brokers::hyperliquid::TESTNET_ID,
             degenview_brokers::alpaca::ID,
             degenview_brokers::alpaca::PAPER_ID
         ]
@@ -1030,6 +1036,10 @@ const PAGE_DATA: &[&str] = &[
     "BingX",
     "Bitget",
     "Bitget Demo",
+    "Hyperliquid",
+    "Hyperliquid Perps",
+    "Hyperliquid Perps Testnet",
+    "Hyperliquid Testnet",
     "Default portfolio",
     "Its answers are fixed examples",
     "Use it to try the order ticket",

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 8,
+    "text": {
+      "en": "Trade on Hyperliquid with your wallet's address and an API wallet that cannot withdraw: spot, and perpetuals with leverage, stop loss, take profit and closing all or part of a position. Its test network can be used with play money. Experimental.",
+      "de": "Handle auf Hyperliquid mit der Adresse deiner Wallet und einer API-Wallet, die nichts auszahlen kann: Spot sowie Perpetuals mit Hebel, Stop-Loss, Take-Profit und ganzem oder teilweisem Schließen einer Position. Das Testnetz lässt sich mit Spielgeld nutzen. Experimentell.",
+      "es": "Opera en Hyperliquid con la dirección de tu monedero y un monedero de API que no puede retirar fondos: al contado y perpetuos con apalancamiento, stop loss, take profit y cierre total o parcial de una posición. Su red de pruebas se puede usar con dinero ficticio. Experimental.",
+      "hi": "अपने वॉलेट के पते और ऐसे API वॉलेट से Hyperliquid पर ट्रेड करें जो निकासी नहीं कर सकता: स्पॉट, और लीवरेज, स्टॉप लॉस, टेक प्रॉफ़िट तथा पोज़िशन को पूरा या आंशिक बंद करने के साथ परपेचुअल। इसका टेस्ट नेटवर्क नकली पैसों से इस्तेमाल किया जा सकता है। प्रायोगिक।",
+      "pl": "Handluj na Hyperliquid, podając adres portfela i portfel API, który nie może wypłacać środków: spot oraz kontrakty bezterminowe z dźwignią, stop loss, take profit i zamykaniem całości lub części pozycji. Z sieci testowej można korzystać za wirtualne pieniądze. Funkcja eksperymentalna.",
+      "ru": "Торгуйте на Hyperliquid по адресу кошелька и API-кошельку, который не может выводить средства: спот и бессрочные контракты с плечом, стоп-лоссом, тейк-профитом и закрытием всей позиции или её части. Тестовой сетью можно пользоваться на игровые деньги. Экспериментально.",
+      "zh": "现在可以用你的钱包地址和无法提现的 API 钱包在 Hyperliquid 上交易：现货，以及带杠杆、止损、止盈并可全部或部分平仓的永续合约。其测试网可使用模拟资金。实验性功能。",
+      "zh-Hant": "現在可以用你的錢包位址和無法提領的 API 錢包在 Hyperliquid 上交易：現貨，以及帶槓桿、停損、停利並可全部或部分平倉的永續合約。其測試網可使用模擬資金。實驗性功能。"
+    }
+  }
+]

@@ -179,6 +179,14 @@ msgstr ""
 msgid "0.01 for prices written in cents."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "0x…, shown once when the API wallet is created"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "0x…, the address your wallet shows"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "1  File"
 msgstr ""
@@ -872,6 +880,10 @@ msgstr ""
 msgid "API token or key"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "API wallet private key"
+msgstr ""
+
 #: src/model/pine/bundled/mod.rs
 msgid "ATR"
 msgstr ""
@@ -952,6 +964,10 @@ msgstr ""
 
 #: src/ui/settings/api_keys.rs
 msgid "Account ID"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Account address"
 msgstr ""
 
 #: src/ui/paper/account_sheet.rs
@@ -2009,6 +2025,13 @@ msgstr ""
 
 #: src/service/snapshot/providers/imgbb.rs
 msgid "An API key has no spaces and is at most 128 plain characters."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"An API wallet can place and cancel orders but cannot withdraw. DegenView "
+"refuses your wallet's own key. To take the access back, remove the API wallet "
+"on Hyperliquid."
 msgstr ""
 
 #: src/ui/chart/settings/events.rs
@@ -5713,6 +5736,12 @@ msgid ""
 "fields below."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Copy the API wallet's private key, which is shown once. Make one for DegenView"
+" alone. Never enter your own wallet's private key or recovery phrase."
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid "Copy the account ID and the token here."
 msgstr ""
@@ -8429,6 +8458,19 @@ msgstr ""
 msgid "Enter a limit price."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Enter a name for a new API wallet, choose Generate, then authorize it and sign"
+" the request in your wallet."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Enter a name for a new API wallet, choose Generate, then authorize it and sign"
+" the request in your wallet. It stays valid for the time you set, at most 180 "
+"days."
+msgstr ""
+
 #: src/model/pine/script_name.rs
 msgid "Enter a name for the script."
 msgstr ""
@@ -8548,6 +8590,18 @@ msgstr ""
 
 #: src/ui/settings/ai.rs
 msgid "Enter your API key above to see the models you can use."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Enter your account's address (the one your wallet shows, not the API wallet's)"
+" and the API wallet's private key below."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Enter your account's address and the API wallet's private key, which is shown "
+"once, below."
 msgstr ""
 
 #: src/ui/doji/transcript.rs
@@ -15244,6 +15298,12 @@ msgstr ""
 msgid "Only open orders can be edited."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Only spot markets are traded, from your spot balance. If your account keeps "
+"spot and perpetuals balances apart, move USDC to spot on Hyperliquid first."
+msgstr ""
+
 #: src/ui/portfolio/cmc_import.rs
 msgid ""
 "Only transactions for matched tickers are imported. Skip a ticker to leave all"
@@ -15403,6 +15463,17 @@ msgstr ""
 
 #: src/ui/chart/settings/style.rs
 msgid "Open and close ticks"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Open app.hyperliquid-testnet.xyz/API and connect your wallet. The test network"
+" has accounts and API wallets of its own: one of the real network does not "
+"work here."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Open app.hyperliquid.xyz/API and connect the wallet you trade with."
 msgstr ""
 
 #: src/ui/watchlist/sidebar/menus.rs
@@ -15623,6 +15694,18 @@ msgstr ""
 
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Orders are available as soon as it is connected."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Orders can be tried from the PURR/USDC chart. The test network numbers its "
+"other markets differently, so their charts are not matched."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Orders go to the test network, whose prices are not the real ones your charts "
+"show. Builder-deployed markets are not covered."
 msgstr ""
 
 #: src/trading/broker/backend.rs
@@ -16205,6 +16288,12 @@ msgstr ""
 #: src/ui/chart/symbol_picker/columns.rs
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Perpetual"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Perpetuals are traded with leverage: a position can be liquidated and its "
+"margin lost. Check the leverage of a market before your first order there."
 msgstr ""
 
 #: src/ui/replay/bar.rs
@@ -23287,6 +23376,12 @@ msgstr ""
 
 #: src/ui/drawing/properties/coordinates.rs
 msgid "The table stays here however the chart is scrolled."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"The test network uses play money. Still, never enter your wallet's own private"
+" key."
 msgstr ""
 
 #: src/ui/settings/provider_card.rs

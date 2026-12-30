@@ -334,6 +334,26 @@ request descriptions for the checklist.
   inferred. Its words are translated in `ui/settings/broker_words.rs`. The first run with a real key
   should be read-only. **Bitget Demo** is the same adapter on Bitget's demo trading with a Demo API
   key: `real_money: false`, so it wears the `TEST` pill and is the way to try the adapter.
+* **Hyperliquid** (the crate's `hyperliquid` feature) is a decentralised exchange, so there is no API
+  key: orders are signed with the private key of an **API wallet**, which the user's own wallet
+  approves on Hyperliquid's site and which can trade but not withdraw. The card asks for the account's
+  public address and that key; the wallet's own key is recognised and refused. Four venues, all
+  experimental: **Hyperliquid** trades the spot markets of the `hyperliquid` source (`PURR/USDC`,
+  `@107`); **Hyperliquid Testnet** is the same with play money (`TEST` pill), from the `PURR/USDC`
+  chart only, as the test network numbers its other pairs differently; **Hyperliquid Perps**
+  trades the perpetuals, builder-deployed markets such as `xyz:TSLA` included, with positions, closing,
+  stop loss and take profit, and leverage ([Futures trading](futures-trading.md)); **Hyperliquid Perps
+  Testnet** is the same with play money, for Hyperliquid's own markets only. Limit orders (good
+  til cancelled, immediate or cancel, post only) and market orders sized in the asset; a market
+  order goes out as an immediate limit order at most 5% from the middle of the book, at the price the
+  preview says; that price goes back with the order (`OrderDraft::approved`), so it is sent no worse
+  than what was confirmed, and a book too wide for that refuses it. On spot there are no stop orders, and
+  nowhere a change in place: Hyperliquid's own change is a cancel and a new order that may then be refused. A price has at most five significant digits, so its step depends on the
+  price: `ProductSpec::price_figures` carries the rule, and a click on a chart, a dragged line and the
+  sheet's arrows use the step at the price they are at (`model::broker::ticket::PriceStep`). Both real venues
+  were tried by hand with small amounts, the test network was not; the crate's `docs/hyperliquid.md` lists
+  what was tried, what is verified otherwise and what is inferred. Its words are translated in
+  `ui/settings/broker_words.rs`.
 * **Robinhood** (the crate's `robinhood` feature; US dollar crypto markets such as `BTC-USD`, the
   `robinhood` source's charts) is experimental: same chip, same wording. A key is the API key
   Robinhood shows and the private half of an Ed25519 pair the user generates, plus which order action

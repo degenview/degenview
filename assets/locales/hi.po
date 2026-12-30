@@ -28381,6 +28381,66 @@ msgstr "मध्यम महत्व की घोषणाएँ"
 msgid "Marked in amber; the important ones are red."
 msgstr "एम्बर रंग में दिखती हैं; महत्वपूर्ण वाली लाल में।"
 
+#: src/ui/settings/broker_words.rs
+msgid "Open app.hyperliquid.xyz/API and connect the wallet you trade with."
+msgstr "app.hyperliquid.xyz/API खोलें और वह वॉलेट जोड़ें जिससे आप ट्रेड करते हैं।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Enter a name for a new API wallet, choose Generate, then authorize it and sign the request in your wallet. It stays valid for the time you set, at most 180 days."
+msgstr "नए API वॉलेट का नाम डालें, Generate चुनें, फिर उसे अधिकृत करें और अपने वॉलेट में अनुरोध पर हस्ताक्षर करें। वह आपके तय किए समय तक मान्य रहता है, ज़्यादा से ज़्यादा 180 दिन।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API wallet's private key, which is shown once. Make one for DegenView alone. Never enter your own wallet's private key or recovery phrase."
+msgstr "API वॉलेट की प्राइवेट कुंजी कॉपी करें, जो एक ही बार दिखाई जाती है। केवल DegenView के लिए अलग API वॉलेट बनाएँ। अपने वॉलेट की प्राइवेट कुंजी या रिकवरी फ़्रेज़ कभी न डालें।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Enter your account's address (the one your wallet shows, not the API wallet's) and the API wallet's private key below."
+msgstr "नीचे अपने खाते का पता (जो आपका वॉलेट दिखाता है, API वॉलेट का नहीं) और API वॉलेट की प्राइवेट कुंजी डालें।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Only spot markets are traded, from your spot balance. If your account keeps spot and perpetuals balances apart, move USDC to spot on Hyperliquid first."
+msgstr "ट्रेड केवल स्पॉट बाज़ारों में, आपके स्पॉट बैलेंस से होते हैं। अगर आपके खाते में स्पॉट और परपेचुअल बैलेंस अलग हैं, तो पहले Hyperliquid पर USDC को स्पॉट में ले जाएँ।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Open app.hyperliquid-testnet.xyz/API and connect your wallet. The test network has accounts and API wallets of its own: one of the real network does not work here."
+msgstr "app.hyperliquid-testnet.xyz/API खोलें और अपना वॉलेट जोड़ें। टेस्ट नेटवर्क के अपने खाते और API वॉलेट होते हैं: असली नेटवर्क का API वॉलेट यहाँ काम नहीं करता।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Enter a name for a new API wallet, choose Generate, then authorize it and sign the request in your wallet."
+msgstr "नए API वॉलेट का नाम डालें, Generate चुनें, फिर उसे अधिकृत करें और अपने वॉलेट में अनुरोध पर हस्ताक्षर करें।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Enter your account's address and the API wallet's private key, which is shown once, below."
+msgstr "नीचे अपने खाते का पता और API वॉलेट की प्राइवेट कुंजी डालें, जो एक ही बार दिखाई जाती है।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Orders can be tried from the PURR/USDC chart. The test network numbers its other markets differently, so their charts are not matched."
+msgstr "PURR/USDC चार्ट से ऑर्डर आज़माए जा सकते हैं। टेस्ट नेटवर्क अपने बाकी बाज़ारों को अलग नंबर देता है, इसलिए उनके चार्ट नहीं मिलाए जाते।"
+
+#: src/ui/settings/broker_words.rs
+msgid "An API wallet can place and cancel orders but cannot withdraw. DegenView refuses your wallet's own key. To take the access back, remove the API wallet on Hyperliquid."
+msgstr "API वॉलेट ऑर्डर लगा और रद्द कर सकता है, लेकिन निकासी नहीं कर सकता। DegenView आपके अपने वॉलेट की कुंजी स्वीकार नहीं करता। पहुँच वापस लेने के लिए Hyperliquid पर API वॉलेट हटा दें।"
+
+#: src/ui/settings/broker_words.rs
+msgid "The test network uses play money. Still, never enter your wallet's own private key."
+msgstr "टेस्ट नेटवर्क में नकली पैसा होता है। फिर भी अपने वॉलेट की प्राइवेट कुंजी कभी न डालें।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Account address"
+msgstr "खाते का पता"
+
+#: src/ui/settings/broker_words.rs
+msgid "API wallet private key"
+msgstr "API वॉलेट की प्राइवेट कुंजी"
+
+#: src/ui/settings/broker_words.rs
+msgid "0x…, the address your wallet shows"
+msgstr "0x…, वह पता जो आपका वॉलेट दिखाता है"
+
+#: src/ui/settings/broker_words.rs
+msgid "0x…, shown once when the API wallet is created"
+msgstr "0x…, API वॉलेट बनाते समय एक बार दिखती है"
+
 #: src/model/broker/ticket.rs
 msgid "There is no open position to reduce."
 msgstr "घटाने के लिए कोई खुली पोज़िशन नहीं है।"
@@ -28552,6 +28612,14 @@ msgstr "यह पोज़िशन बंद करें?"
 #: src/ui/broker/positions.rs
 msgid "Stop loss or take profit"
 msgstr "स्टॉप लॉस या टेक प्रॉफ़िट"
+
+#: src/ui/settings/broker_words.rs
+msgid "Orders go to the test network, whose prices are not the real ones your charts show. Builder-deployed markets are not covered."
+msgstr "ऑर्डर टेस्ट नेटवर्क पर जाते हैं, जिसकी कीमतें आपके चार्ट की असली कीमतें नहीं हैं। बिल्डरों के बनाए मार्केट शामिल नहीं हैं।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Perpetuals are traded with leverage: a position can be liquidated and its margin lost. Check the leverage of a market before your first order there."
+msgstr "परपेचुअल लीवरेज के साथ ट्रेड होते हैं: पोज़िशन लिक्विडेट हो सकती है और उसका मार्जिन डूब सकता है। किसी मार्केट में पहले ऑर्डर से पहले उसका लीवरेज जाँचें।"
 
 #: src/ui/trade/order_sheet/form.rs
 msgid "What the part of the order that opens a position holds as margin, by the venue's rule. An order that only reduces needs none."
