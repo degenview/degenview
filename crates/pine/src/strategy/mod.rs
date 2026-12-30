@@ -5,6 +5,7 @@ pub mod broker;
 pub mod builtins;
 pub mod monte_carlo;
 mod performance;
+pub mod risk;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum QuantityType {
@@ -40,7 +41,7 @@ pub struct StrategySettings {
     pub currency: Option<String>,
     pub process_orders_on_close: bool,
     pub calc_on_every_tick: bool,
-    /// The yearly risk-free rate the Sharpe ratio is measured against, in percent.
+    /// The yearly risk-free rate the Sharpe and Sortino ratios are measured against, in percent.
     pub risk_free_rate: f64,
 }
 
@@ -234,6 +235,8 @@ pub struct StrategyReport {
     /// The Sharpe ratio, as TradingView measures it (see `performance`); `None` for a run too
     /// short to say.
     pub sharpe_ratio: Option<f64>,
+    /// The Sortino ratio, and what the equity did from day to day.
+    pub risk: risk::RiskFigures,
     /// What holding the market would have returned on the initial capital (0.1 = 10%), bought at
     /// the first trade's entry price and held to the last bar, with no costs. `None` without a trade.
     pub buy_and_hold_return: Option<f64>,
@@ -284,6 +287,35 @@ impl StrategyReport {
         } else {
             None
         }
+    }
+
+    /// The average winning trade over the average losing one.
+    pub fn payoff_ratio(&self) -> Option<f64> {
+        let losers = self.trades.iter().filter(|t| t.profit < 0.0).count();
+        let winners = self.win_count();
+        (winners > 0 && losers > 0)
+            .then(|| (self.gross_profit() / winners as f64) / (self.gross_loss() / losers as f64))
+    }
+
+    /// What the account made, the open position included, over its largest drawdown in currency.
+    pub fn recovery_factor(&self) -> Option<f64> {
+        let (drawdown, _) = self.max_drawdown();
+        (drawdown > 0.0).then(|| (self.final_equity() - self.settings.initial_capital) / drawdown)
+    }
+
+    /// The yearly growth over the deepest fall from a peak, as a fraction of that peak. Not always
+    /// the fall [`Self::max_drawdown`] finds: early on, a small loss of money can be half the account.
+    pub fn calmar_ratio(&self) -> Option<f64> {
+        let mut peak = self.settings.initial_capital;
+        let drawdown = self.equity.iter().fold(0.0_f64, |deepest, &value| {
+            peak = peak.max(value);
+            deepest.max(if peak > 0.0 {
+                (peak - value) / peak
+            } else {
+                0.0
+            })
+        });
+        (drawdown > 0.0).then_some(self.risk.annual_return? / drawdown)
     }
 
     pub fn average_trade(&self) -> Option<f64> {

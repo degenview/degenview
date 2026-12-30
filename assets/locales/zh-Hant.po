@@ -27574,10 +27574,145 @@ msgstr "模擬金鑰只讀取和交易模擬帳戶。不涉及真實資金。"
 msgid "Buy & hold"
 msgstr "買入並持有"
 
+#: src/ui/pine/metric_help.rs
+msgid "Profit of the closed trades after costs. The percentage also counts open positions."
+msgstr "已平倉交易扣除成本後的獲利。百分比還計入未平倉部位。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Share of the closed trades that made money. How large the wins and losses are matters as much."
+msgstr "已平倉交易中獲利交易的占比。獲利和虧損的大小同樣重要。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Total gains divided by total losses. Above 1 the trades made money, below 1 they lost it."
+msgstr "總獲利除以總虧損。大於 1 表示交易賺錢，小於 1 表示虧錢。"
+
+#: src/ui/pine/metric_help.rs
+msgid "The largest fall of the equity from a peak, in percent of that peak and in money. Smaller is better."
+msgstr "權益從高點的最大跌幅，以該高點的百分比和金額表示。越小越好。"
+
+#: src/ui/pine/metric_help.rs
+msgid "How many trades were closed. The fewer there are, the less the other figures prove. A partial exit counts as a trade of its own."
+msgstr "已平倉的交易數量。數量越少，其他數據的說服力越弱。部分平倉算作單獨一筆交易。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Net profit per closed trade. A small one can vanish with higher costs."
+msgstr "每筆已平倉交易的淨利。數額較小時，成本一高就可能消失。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Gain or loss of the positions still open at the last bar. It is not final until they close."
+msgstr "最後一根 K 線時仍未平倉的部位損益。平倉之前並非最終結果。"
+
+#: src/ui/pine/metric_help.rs
+msgid "The account at the last bar, open positions included."
+msgstr "最後一根 K 線時的帳戶權益，包含未平倉部位。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Return from buying at the first trade's entry price and holding to the last bar, without costs."
+msgstr "以首筆交易的進場價買入並持有到最後一根 K 線的報酬，不計成本。"
+
+#: src/ui/pine/metric_help.rs
+msgid "What each order is charged, as the script sets it. With none, the result leaves out fees a real account pays."
+msgstr "腳本設定的每筆委託費用。若為無，結果未計入真實帳戶要支付的費用。"
+
+#: src/ui/pine/metric_help.rs
+msgid "How many ticks worse market and stop orders fill, as the script sets it. With none, the result assumes perfect fills."
+msgstr "腳本設定的市價單和停損單成交價變差的跳動點數。若為無，結果假設成交價完全理想。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Average monthly return of the trades above the risk-free rate, divided by how much the returns vary. Runs under three months use daily returns. Needs at least two trades. Higher is better."
+msgstr "交易的月均報酬率超出無風險利率的部分，除以報酬率的波動。執行不足三個月時使用日報酬率。至少需要兩筆交易。越高越好。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Like the Sharpe ratio, but only returns below the risk-free rate count as risk. Higher is better."
+msgstr "與夏普比率類似，但只有低於無風險利率的報酬率才算作風險。越高越好。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Yearly growth divided by the deepest fall from a peak in percent. Above 1 a year's growth exceeds that fall, below 0 the account shrank."
+msgstr "年成長率除以從高點的最深百分比跌幅。大於 1 表示一年的成長超過該跌幅，小於 0 表示帳戶縮水。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Returns of the good days added up, divided by those of the bad days, open positions included. Above 1 the good days outweigh the bad. A bar longer than a day counts as one."
+msgstr "獲利日的報酬率總和除以虧損日的報酬率總和，包含未平倉部位。大於 1 表示獲利日占優。長於一天的 K 線按一天計算。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Growth of the account per year, compounded, over all the bars of the run, those before the first trade included."
+msgstr "帳戶每年的複合成長率，以執行的全部 K 線計算，包括首筆交易之前的 K 線。"
+
+#: src/ui/pine/metric_help.rs
+msgid "How much the daily returns vary, scaled to a year, open positions included. Lower means a steadier account. A bar longer than a day gives one return."
+msgstr "日報酬率的波動幅度，折算為全年，包含未平倉部位。越低表示帳戶越平穩。長於一天的 K 線產生一個報酬率。"
+
+#: src/ui/pine/metric_help.rs
+msgid "What the account made, divided by its largest drawdown in money. Above 1 it made more than that fall, below 0 it lost."
+msgstr "帳戶的獲利除以其最大回撤金額。大於 1 表示獲利超過該跌幅，小於 0 表示虧損。"
+
+#: src/ui/pine/metric_help.rs
+msgid "The average winning trade divided by the average losing one. Below 1 the strategy has to win more often than it loses."
+msgstr "平均獲利交易除以平均虧損交易。小於 1 時，策略贏的次數必須多於輸的次數。"
+
+#: src/ui/pine/metric_help.rs
+msgid "The middle result of the simulation: half the runs ended above it, half below."
+msgstr "模擬的中位結果：一半的模擬高於它，一半低於它。"
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or worse."
+msgstr "約 5% 的模擬以此結果或更差的結果結束。"
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or better."
+msgstr "約 5% 的模擬以此結果或更好的結果結束。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Share of the runs that ended with less than the starting capital. Zero does not rule out a loss in trading."
+msgstr "結束時低於初始資金的模擬占比。為零也不能排除實際交易虧損。"
+
+#: src/ui/pine/metric_help.rs
+msgid "The middle of the runs' largest drawdowns: half of them fell deeper."
+msgstr "各次模擬最大回撤的中位數：一半的模擬跌得更深。"
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs fell deeper than this at some point."
+msgstr "約 5% 的模擬曾跌得比這更深。"
+
 #: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
-msgid "Sharpe ratio"
+msgid "CAGR and Calmar need a run of 30 days, Omega and annual volatility 30 daily returns."
+msgstr "年複合成長率和卡瑪比率需要 30 天的執行，歐米伽比率和年化波動率需要 30 個日報酬率。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Annual volatility"
+msgstr "年化波動率"
+
+#: src/ui/pine/metric_help.rs
+msgid "Avg win / avg loss"
+msgstr "平均獲利 / 平均虧損"
+
+#: src/ui/pine/metric_help.rs
+msgid "CAGR"
+msgstr "年複合成長率"
+
+#: src/ui/pine/metric_help.rs
+msgid "Calmar"
+msgstr "卡瑪比率"
+
+#: src/ui/pine/metric_help.rs
+msgid "Omega"
+msgstr "歐米伽比率"
+
+#: src/ui/pine/metric_help.rs
+msgid "Recovery factor"
+msgstr "恢復因子"
+
+#: src/pine_studio/drawer/figures.rs
+msgid "Risk and return"
+msgstr "風險與報酬"
+
+#: src/ui/pine/metric_help.rs
+msgid "Sharpe"
 msgstr "夏普比率"
+
+#: src/ui/pine/metric_help.rs
+msgid "Sortino"
+msgstr "索提諾比率"
 
 #: src/pine_studio/drawer/figures.rs
 #: src/ui/pine/report.rs

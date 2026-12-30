@@ -6,6 +6,7 @@ use super::figures::{BLOCK_GAP, Emphasis, Figure, card_columns, grid};
 use super::plot::{self, Plot};
 use super::tab_chrome::{self as chrome, panel};
 use crate::i18n::{tr, tr_n};
+use crate::ui::pine::metric_help::Metric;
 use crate::ui::pine::report::{self, PineReportFormat};
 use crate::ui::{kit, theme};
 use degenview_pine::strategy::StrategyReport;
@@ -154,11 +155,11 @@ fn key_figures(result: &MonteCarlo) -> [Figure; 4] {
     };
     let figure = |label, (value, color)| Figure::new(label, value, color);
     [
-        figure(tr!("Median result"), ended(result.final_equity.median)),
-        figure(tr!("5th percentile"), ended(result.final_equity.low)),
-        figure(tr!("95th percentile"), ended(result.final_equity.high)),
+        figure(Metric::ResultMedian, ended(result.final_equity.median)),
+        figure(Metric::ResultLow, ended(result.final_equity.low)),
+        figure(Metric::ResultHigh, ended(result.final_equity.high)),
         Figure::new(
-            tr!("Chance of a loss"),
+            Metric::LossChance,
             PineReportFormat::percent(result.loss_probability, false),
             theme::text_primary(),
         ),
@@ -170,12 +171,12 @@ fn quiet_figures(result: &MonteCarlo) -> [Figure; 2] {
     let drawdown = |fraction| PineReportFormat::percent(fraction, false);
     [
         Figure::new(
-            tr!("Median drawdown"),
+            Metric::DrawdownMedian,
             drawdown(result.max_drawdown.median),
             theme::text_secondary(),
         ),
         Figure::new(
-            tr!("Drawdown, worst 5%"),
+            Metric::DrawdownWorst,
             drawdown(result.max_drawdown.high),
             theme::text_secondary(),
         ),
@@ -316,6 +317,7 @@ mod tests {
             open_profit: 0.0,
             sharpe_ratio: None,
             buy_and_hold_return: None,
+            risk: Default::default(),
             chart: crate::model::ChartKind::Standard,
         }
     }
