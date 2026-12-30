@@ -215,6 +215,38 @@ fn unreadable_watchlist_is_reported_and_preserved() {
     assert_eq!(count, 1);
 }
 
+/// A row that turns unreadable while the app runs, as one written by another device would.
+#[test]
+fn a_failed_reload_is_not_a_failed_save_and_keeps_the_lists_in_memory() {
+    let shared = SharedStore::new(std::sync::Mutex::new(
+        Store::open_in_memory().expect("store"),
+    ));
+    let mut watchlists = WatchlistStore::new(shared.clone());
+    let favorites = watchlists.favorites();
+    watchlists
+        .add_to_list(favorites, item("BTCUSDT"))
+        .expect("add");
+    let held = watchlists.lists().to_vec();
+    shared
+        .lock()
+        .unwrap()
+        .connection
+        .execute(
+            r#"INSERT INTO watchlist (id, position, payload) VALUES ('broken', 1, '{"broken":true}')"#,
+            [],
+        )
+        .expect("seed");
+
+    watchlists.reload();
+    assert!(watchlists.load_failed());
+    assert_eq!(watchlists.save_error(), None, "nothing was being saved");
+    assert_eq!(watchlists.lists(), held);
+    assert_eq!(
+        watchlists.add_to_list(favorites, item("ETHUSDT")),
+        Err(WatchlistError::PersistenceUnavailable)
+    );
+}
+
 /// What a build without a venue does after a rollback to it on the same profile: it can read none
 /// of the lists, and must leave every row for the build that wrote them.
 #[test]

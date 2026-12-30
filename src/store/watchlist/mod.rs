@@ -153,7 +153,7 @@ pub struct WatchlistStore {
 
 /// The sidebar explains a failed load in words of its own; the database's are for whoever looks
 /// into it.
-fn log_load_error(error: &str) {
+fn log_load_error(error: &dyn std::fmt::Display) {
     eprintln!("DegenView: could not load the watchlists: {error}");
 }
 
@@ -347,7 +347,10 @@ impl WatchlistStore {
                         apply_symbol_displays(&mut lists, &self.symbol_displays);
                         self.lists = lists;
                     }
-                    Err(_) => self.load_failed = true,
+                    Err(error) => {
+                        log_load_error(&error);
+                        self.load_failed = true;
+                    }
                 }
                 false
             }
@@ -363,7 +366,10 @@ impl WatchlistStore {
             self.save_error = Some(format!("Could not save watchlist flags: {error}"));
             match store.setting_strict::<Flags>("watchlist.flags") {
                 Ok(flags) => self.flags = flags.unwrap_or_default(),
-                Err(_) => self.load_failed = true,
+                Err(error) => {
+                    log_load_error(&error);
+                    self.load_failed = true;
+                }
             }
         }
     }
@@ -382,7 +388,10 @@ impl WatchlistStore {
                         self.symbol_displays = displays.unwrap_or_default();
                         apply_symbol_displays(&mut self.lists, &self.symbol_displays);
                     }
-                    Err(_) => self.load_failed = true,
+                    Err(error) => {
+                        log_load_error(&error);
+                        self.load_failed = true;
+                    }
                 }
                 false
             }
