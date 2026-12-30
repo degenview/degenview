@@ -57,6 +57,10 @@ pub enum DataSource {
     /// (`crates/market/src/ibkr`): US shares and funds on the SMART router, in dollars.
     Ibkr,
     Oanda,
+    /// FOREX.com (Settings ▸ Market Data ▸ FOREX.com): currency pairs and CFDs of the user's own
+    /// account, over StoneX's API ([`crate::market::forexcom`]).
+    #[serde(rename = "forexcom")]
+    ForexCom,
     Tiingo,
     /// Twelve Data (Settings ▸ Market Data ▸ Twelve Data): US shares and funds, currency pairs, metals and
     /// coins, and listings of other exchanges on a plan that has them, from one key.
@@ -113,6 +117,7 @@ impl DataSource {
             Self::Yahoo => "Yahoo Finance",
             Self::Ibkr => "Interactive Brokers",
             Self::Oanda => "Oanda",
+            Self::ForexCom => "FOREX.com",
             Self::Tiingo => "Tiingo",
             Self::TwelveData => "Twelve Data",
             Self::DxFeed => "dxFeed",
@@ -154,6 +159,7 @@ impl DataSource {
             Self::Yahoo => "YAHOO",
             Self::Ibkr => "IBKR",
             Self::Oanda => "OANDA",
+            Self::ForexCom => "FOREXCOM",
             Self::Tiingo => "TIINGO",
             Self::TwelveData => "TWELVEDATA",
             Self::DxFeed => "DXFEED",
@@ -172,7 +178,7 @@ impl DataSource {
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 35] = [
+    pub const ALL: [DataSource; 36] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
@@ -194,6 +200,7 @@ impl DataSource {
         DataSource::Yahoo,
         DataSource::Ibkr,
         DataSource::Oanda,
+        DataSource::ForexCom,
         DataSource::Tiingo,
         DataSource::TwelveData,
         DataSource::DxFeed,
@@ -253,6 +260,7 @@ impl DataSource {
             | Self::Vci
             | Self::Moex
             | Self::Oanda
+            | Self::ForexCom
             | Self::Tiingo
             | Self::TwelveData
             | Self::DxFeed
@@ -330,7 +338,7 @@ impl DataSource {
     /// Whether this source's markets are currency pairs and the metals and index CFDs quoted beside
     /// them, which trade from Sunday evening to Friday evening.
     pub fn is_forex(self) -> bool {
-        matches!(self, Self::Oanda | Self::Tiingo)
+        matches!(self, Self::Oanda | Self::ForexCom | Self::Tiingo)
     }
 
     /// Whether the market `symbol` names is a sum so large it is written in units (`1.74T`,
@@ -664,6 +672,7 @@ impl DataSource {
                 | Self::Vci
                 | Self::Moex
                 | Self::Oanda
+                | Self::ForexCom
                 | Self::TwelveData
                 | Self::DxFeed
                 | Self::Biquote
@@ -869,6 +878,7 @@ impl DataSource {
             | Self::Vci
             | Self::Moex
             | Self::Oanda
+            | Self::ForexCom
             | Self::Tiingo
             | Self::TwelveData
             | Self::DxFeed

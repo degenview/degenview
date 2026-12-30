@@ -30442,3 +30442,87 @@ msgstr "Nie udało się usunąć danych logowania: {error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "Nie udało się zapisać danych logowania: {error}"
+
+#: src/service/provider_message.rs
+msgid "Add your FOREX.com sign-in in Settings to see FOREX.com quotes"
+msgstr "Dodaj w Ustawieniach dane logowania FOREX.com, aby widzieć notowania FOREX.com"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Add your FOREX.com sign-in to search its currency pairs and CFDs."
+msgstr "Dodaj dane logowania FOREX.com, aby wyszukiwać pary walutowe i kontrakty CFD."
+
+#: src/ui/settings/api_keys.rs
+msgid "Ask FOREX.com customer service for API access."
+msgstr "Poproś obsługę klienta FOREX.com o dostęp do API."
+
+#: src/ui/setup/words.rs
+msgid "Chart currency pairs and CFDs with the prices of your FOREX.com account. It needs your sign-in and an AppKey that FOREX.com issues on request."
+msgstr "Wykresy par walutowych i kontraktów CFD z cenami Twojego rachunku FOREX.com. Potrzebne są dane logowania i AppKey, który FOREX.com wydaje na wniosek."
+
+#: src/ui/settings/market_data.rs
+msgid "Connect your FOREX.com account to search and chart its currency pairs and CFDs."
+msgstr "Połącz rachunek FOREX.com, aby wyszukiwać jego pary walutowe i kontrakty CFD oraz oglądać ich wykresy."
+
+#: src/ui/settings/api_keys.rs
+msgid "Credentials removed. FOREX.com charts need them to load."
+msgstr "Dane logowania usunięte. Wykresy FOREX.com potrzebują ich do wczytania."
+
+#: src/ui/settings/market_data.rs
+msgid "Currency pairs and CFDs of your account"
+msgstr "Pary walutowe i kontrakty CFD z Twojego rachunku"
+
+#: src/ui/setup/words.rs
+msgid "Currency pairs, metals and index CFDs from your own account"
+msgstr "Pary walutowe, metale i kontrakty CFD na indeksy z Twojego własnego rachunku"
+
+#: src/ui/settings/api_keys.rs
+msgid "Enter your username, password and AppKey here."
+msgstr "Wpisz tutaj nazwę użytkownika, hasło i AppKey."
+
+#: src/model/watchlist/text.rs
+msgid "FOREX.com markets are written like EUR_USD or GERMANY_40"
+msgstr "Rynki FOREX.com zapisuje się jak EUR_USD lub GERMANY_40"
+
+#: src/service/provider_message.rs
+msgid "FOREX.com refused your sign-in. Check it in Settings"
+msgstr "FOREX.com odrzucił logowanie. Sprawdź je w Ustawieniach"
+
+#: src/ui/setup/words.rs
+msgid "Needs an account and an AppKey"
+msgstr "Wymaga rachunku i AppKey"
+
+#: src/ui/settings/api_keys.rs
+msgid "Open FOREX.com’s API page"
+msgstr "Otwórz stronę API FOREX.com"
+
+#: src/ui/settings/api_keys.rs
+msgid "Open a FOREX.com account. A demo account needs a live one beside it."
+msgstr "Otwórz rachunek FOREX.com. Rachunek demo wymaga też rachunku rzeczywistego."
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Set up FOREX.com to search its markets"
+msgstr "Skonfiguruj FOREX.com, aby przeszukiwać jego rynki"
+
+#: src/service/provider_message.rs
+msgid "Set up your FOREX.com account in Settings before using FOREX.com charts."
+msgstr "Skonfiguruj rachunek FOREX.com w Ustawieniach, zanim użyjesz wykresów FOREX.com."
+
+#: src/ui/settings/api_keys.rs
+msgid "Sign-ins that ask for a second code are not supported."
+msgstr "Logowanie wymagające drugiego kodu nie jest obsługiwane."
+
+#: src/ui/settings/api_keys.rs
+msgid "Username"
+msgstr "Nazwa użytkownika"
+
+#: src/ui/setup/words.rs
+msgid "Works with demo and live accounts"
+msgstr "Działa z rachunkami demo i rzeczywistymi"
+
+#: src/ui/settings/api_keys.rs
+msgid "You sign StoneX's API terms and get an AppKey by email. It can take a few working days."
+msgstr "Podpisujesz warunki API firmy StoneX i otrzymujesz AppKey e-mailem. Może to potrwać kilka dni roboczych."
+
+#: src/ui/setup/words.rs
+msgid "Your FOREX.com account's markets"
+msgstr "Rynki Twojego rachunku FOREX.com"

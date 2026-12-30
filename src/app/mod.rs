@@ -83,6 +83,8 @@ enum AppAction {
     OpenSecSettings,
     /// Open Settings on the Oanda page.
     OpenOandaSettings,
+    /// Open Settings on the FOREX.com page.
+    OpenForexComSettings,
     /// Open Settings on the Tiingo page.
     OpenTiingoSettings,
     /// Open Settings on the Bitpanda page.

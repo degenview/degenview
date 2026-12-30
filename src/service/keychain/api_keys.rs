@@ -13,6 +13,7 @@ use crate::service::webhook::delivery::SecretStoreError;
 use degenview_market::ports::credentials::AlpacaAuth;
 use degenview_market_core::DataSource;
 use degenview_market_core::lock::lock;
+use degenview_market_core::market::forexcom::ForexComCredentials;
 use degenview_market_core::market::oanda::{OandaCredentials, OandaEnvironment};
 use serde::{Deserialize, Serialize};
 use std::sync::{Mutex, OnceLock};
@@ -22,6 +23,8 @@ const ALPACA_ACCOUNT: &str = "credentials-v1";
 const ALPACA_SIGN_IN_ACCOUNT: &str = "sign-in-v1";
 const OANDA_SERVICE: &str = "es.nico.degenview.oanda";
 const OANDA_ACCOUNT: &str = "credentials-v1";
+const FOREXCOM_SERVICE: &str = "es.nico.degenview.forexcom";
+const FOREXCOM_ACCOUNT: &str = "credentials-v1";
 const CMC_SERVICE: &str = "es.nico.degenview.coinmarketcap";
 const TIINGO_SERVICE: &str = "es.nico.degenview.tiingo";
 const BITPANDA_SERVICE: &str = "es.nico.degenview.bitpanda-data";
@@ -306,7 +309,69 @@ impl OandaCredentialsStore {
     }
 }
 
-/// Two fields saved together as one Keychain item.
+// MARK: FOREX.com
+
+/// The FOREX.com item as the Keychain holds it.
+#[derive(Deserialize, Serialize)]
+pub struct ForexComRecord {
+    username: String,
+    password: String,
+    #[serde(rename = "appKey")]
+    app_key: String,
+}
+
+impl CredentialPair for ForexComCredentials {
+    type Record = ForexComRecord;
+
+    fn record(&self) -> ForexComRecord {
+        ForexComRecord {
+            username: self.username.clone(),
+            password: self.password.clone(),
+            app_key: self.app_key.clone(),
+        }
+    }
+
+    fn from_record(record: ForexComRecord) -> Self {
+        Self {
+            username: record.username,
+            password: record.password,
+            app_key: record.app_key,
+        }
+    }
+
+    fn fields(&self) -> (&str, &str) {
+        (&self.username, &self.password)
+    }
+
+    fn trimmed(&self) -> Self {
+        ForexComCredentials::trimmed(self)
+    }
+
+    /// All three, not only the two of [`Self::fields`].
+    fn is_configured(&self) -> bool {
+        self.is_complete()
+    }
+}
+
+const FOREXCOM_SHARED: Scope = Scope {
+    service: FOREXCOM_SERVICE,
+    shared_group: true,
+};
+
+pub type ForexComCredentialsStore = CredentialsStore<ForexComCredentials>;
+
+impl ForexComCredentialsStore {
+    pub fn with_backend(backend: Box<dyn KeyBackend>) -> Self {
+        Self::new(backend, FOREXCOM_SHARED, FOREXCOM_ACCOUNT, None)
+    }
+
+    pub fn shared() -> &'static Self {
+        static STORE: OnceLock<ForexComCredentialsStore> = OnceLock::new();
+        STORE.get_or_init(|| Self::with_backend(default_backend()))
+    }
+}
+
+/// Two or more fields saved together as one Keychain item.
 pub trait CredentialPair: Clone + Default + PartialEq {
     /// The item as stored, JSON in the Keychain: its shape belongs to the keychain, not to the
     /// type the rest of the app holds.
@@ -677,6 +742,7 @@ fn holder(source: DataSource) -> Option<&'static dyn KeyHolder> {
     match source {
         DataSource::Alpaca => Some(&AlpacaLogin),
         DataSource::Oanda => Some(OandaCredentialsStore::shared()),
+        DataSource::ForexCom => Some(ForexComCredentialsStore::shared()),
         DataSource::CoinMarketCap => Some(ApiKeyStore::cmc()),
         DataSource::Tiingo => Some(ApiKeyStore::tiingo()),
         DataSource::Bitpanda => Some(ApiKeyStore::bitpanda()),
@@ -794,6 +860,11 @@ pub fn oanda_configured() -> bool {
     OandaCredentialsStore::shared().is_configured()
 }
 
+/// Like [`oanda_configured`], for FOREX.com.
+pub fn forexcom_configured() -> bool {
+    ForexComCredentialsStore::shared().is_configured()
+}
+
 /// Whether a Tiingo token is saved or in the environment, without reading the saved one.
 pub fn tiingo_configured() -> bool {
     ApiKeyStore::tiingo().is_configured() || from_environment(DataSource::Tiingo)
@@ -835,6 +906,18 @@ pub fn oanda_credentials() -> Option<OandaCredentials> {
     oanda_credentials_with(OandaCredentialsStore::shared(), &|name| {
         std::env::var(name).ok()
     })
+}
+
+/// The FOREX.com login saved in Settings.
+pub fn forexcom_credentials_with(store: &ForexComCredentialsStore) -> Option<ForexComCredentials> {
+    store
+        .is_configured()
+        .then(|| store.credentials())
+        .filter(ForexComCredentials::is_complete)
+}
+
+pub fn forexcom_credentials() -> Option<ForexComCredentials> {
+    forexcom_credentials_with(ForexComCredentialsStore::shared())
 }
 
 /// The CoinMarketCap key to send: the saved one, else the environment.
@@ -1678,6 +1761,7 @@ mod tests {
                 source,
                 DataSource::Alpaca
                     | DataSource::Oanda
+                    | DataSource::ForexCom
                     | DataSource::CoinMarketCap
                     | DataSource::Tiingo
                     | DataSource::Bitpanda

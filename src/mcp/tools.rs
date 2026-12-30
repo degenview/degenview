@@ -171,6 +171,7 @@ pub enum McpSource {
     /// answers only while that program runs.
     Ibkr,
     Oanda,
+    Forexcom,
     Tiingo,
     TwelveData,
     Dxfeed,
@@ -209,6 +210,7 @@ impl McpSource {
             Self::Yahoo => DataSource::Yahoo,
             Self::Ibkr => DataSource::Ibkr,
             Self::Oanda => DataSource::Oanda,
+            Self::Forexcom => DataSource::ForexCom,
             Self::Tiingo => DataSource::Tiingo,
             Self::TwelveData => DataSource::TwelveData,
             Self::Dxfeed => DataSource::DxFeed,
@@ -577,6 +579,13 @@ pub(super) async fn twelvedata_configured() -> bool {
 /// [`api_keys::oanda_configured`](crate::service::keychain::api_keys::oanda_configured), likewise.
 pub(super) async fn oanda_configured() -> bool {
     tokio::task::spawn_blocking(crate::service::keychain::api_keys::oanda_configured)
+        .await
+        .unwrap_or(false)
+}
+
+/// [`api_keys::forexcom_configured`](crate::service::keychain::api_keys::forexcom_configured), likewise.
+pub(super) async fn forexcom_configured() -> bool {
+    tokio::task::spawn_blocking(crate::service::keychain::api_keys::forexcom_configured)
         .await
         .unwrap_or(false)
 }

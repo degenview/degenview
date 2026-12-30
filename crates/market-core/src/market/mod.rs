@@ -12,6 +12,7 @@ pub mod deriv;
 pub mod dxfeed_futures;
 pub mod emblem;
 pub mod feed;
+pub mod forexcom;
 pub mod formula;
 pub mod grammar;
 pub mod history;

@@ -42,6 +42,7 @@ impl ChangeBasis {
             | DataSource::CoinGecko
             | DataSource::DexScreener
             | DataSource::Oanda
+            | DataSource::ForexCom
             | DataSource::MetaTrader
             | DataSource::Tiingo
             | DataSource::Deriv
@@ -340,6 +341,7 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Alpaca
         | DataSource::Yahoo
         | DataSource::Oanda
+        | DataSource::ForexCom
         | DataSource::Tiingo
         | DataSource::Biquote
         | DataSource::MetaTrader
@@ -428,6 +430,7 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Alpaca
         | DataSource::Yahoo
         | DataSource::Oanda
+        | DataSource::ForexCom
         | DataSource::Tiingo
         | DataSource::Biquote
         | DataSource::MetaTrader

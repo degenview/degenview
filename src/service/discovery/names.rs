@@ -161,15 +161,19 @@ impl Directory {
                 quote: None,
             },
             // The forex sources' own names describe the whole instrument ("Germany 30", "Gold").
-            DataSource::Oanda | DataSource::Tiingo | DataSource::Biquote if own.base.is_some() => {
+            DataSource::Oanda | DataSource::ForexCom | DataSource::Tiingo | DataSource::Biquote
+                if own.base.is_some() =>
+            {
                 own
             }
-            DataSource::Oanda | DataSource::Tiingo | DataSource::Biquote => AssetNames {
-                base: currency_name(&base).map(str::to_owned),
-                quote: quote
-                    .and_then(|quote| currency_name(&quote))
-                    .map(str::to_owned),
-            },
+            DataSource::Oanda | DataSource::ForexCom | DataSource::Tiingo | DataSource::Biquote => {
+                AssetNames {
+                    base: currency_name(&base).map(str::to_owned),
+                    quote: quote
+                        .and_then(|quote| currency_name(&quote))
+                        .map(str::to_owned),
+                }
+            }
             // A share is its company; a pair or a coin has the names its list gives each side.
             DataSource::TwelveData | DataSource::DxFeed if result.company().is_some() => {
                 AssetNames {

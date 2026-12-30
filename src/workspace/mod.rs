@@ -115,6 +115,8 @@ pub enum WorkspaceAction {
     OpenAlpacaSettings,
     /// Open Settings on the Oanda page (the symbol picker's "Set up Oanda to search forex" notice).
     OpenOandaSettings,
+    /// Open Settings on the FOREX.com page.
+    OpenForexComSettings,
     /// Open Settings on the Tiingo page (the symbol picker's "Set up Tiingo to search forex" notice).
     OpenTiingoSettings,
     /// Open Settings on the Bitpanda page.

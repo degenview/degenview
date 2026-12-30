@@ -18,6 +18,7 @@ pub type StepSet = BTreeSet<StepKey>;
 pub enum StepKey {
     Alpaca,
     Oanda,
+    ForexCom,
     Tiingo,
     DxFeed,
     CoinMarketCap,
@@ -30,9 +31,10 @@ pub enum StepKey {
 impl StepKey {
     /// Every step, in the order the assistant shows them. TradingView is last: it is not a setting
     /// but an offer to bring a whole account over, which is best done once the rest is ready.
-    pub const ORDER: [Self; 9] = [
+    pub const ORDER: [Self; 10] = [
         Self::Alpaca,
         Self::Oanda,
+        Self::ForexCom,
         Self::Tiingo,
         Self::DxFeed,
         Self::CoinMarketCap,
@@ -47,6 +49,7 @@ impl StepKey {
         match self {
             Self::Alpaca => "alpaca",
             Self::Oanda => "oanda",
+            Self::ForexCom => "forexcom",
             Self::Tiingo => "tiingo",
             Self::DxFeed => "dxfeed",
             Self::CoinMarketCap => "coinmarketcap",

@@ -513,6 +513,25 @@ const OANDA: [Timeframe; 19] = [
     Timeframe::WEEK_1,
 ];
 
+/// FOREX.com's `barhistory` intervals: minutes 1, 2, 3, 5, 10, 15 and 30, hours 1, 2, 4 and 8,
+/// a day and a week. Its daily bar is taken to roll over at 17:00 New York ([`Grid::Forex`]),
+/// which was not checked against an account; a month folds from days.
+const FOREXCOM: [Timeframe; 13] = [
+    minutes(1),
+    minutes(2),
+    minutes(3),
+    minutes(5),
+    minutes(10),
+    minutes(15),
+    minutes(30),
+    hours(1),
+    hours(2),
+    hours(4),
+    hours(8),
+    Timeframe::DAY_1,
+    Timeframe::WEEK_1,
+];
+
 /// Tiingo's forex bars are kept on disk as half hours, the one length every chart of a currency
 /// pair folds from: Tiingo cuts its own hours, days and weeks on the UTC clock, and a pair's 4h,
 /// days, weeks and months are cut on the forex trading day (`Grid::Forex`), which rolls over at
@@ -594,6 +613,7 @@ impl DataSource {
             Self::Vci => &VCI,
             Self::Moex => &MOEX,
             Self::Oanda => &OANDA,
+            Self::ForexCom => &FOREXCOM,
             Self::Tiingo => &TIINGO,
             Self::TwelveData => &TWELVE_DATA,
             Self::DxFeed => &DXFEED,
@@ -922,6 +942,7 @@ impl DataSource {
             | Self::Yahoo
             | Self::Ibkr
             | Self::Oanda
+            | Self::ForexCom
             | Self::Tiingo
             | Self::TwelveData
             | Self::DxFeed
@@ -949,7 +970,7 @@ impl DataSource {
             Self::Alpaca | Self::Yahoo | Self::Ibkr => Grid::UsEquities,
             Self::Vci => Grid::Zoned(&crate::market::bucket::VIETNAM_ZONE),
             Self::Moex => Grid::Zoned(&crate::market::bucket::MOSCOW_ZONE),
-            Self::Oanda | Self::Tiingo => Grid::Forex,
+            Self::Oanda | Self::ForexCom | Self::Tiingo => Grid::Forex,
             _ => Grid::Utc,
         }
     }
@@ -1052,7 +1073,7 @@ impl DataSource {
         if held != self {
             return held.bar_clock(&name);
         }
-        let shuts = self == Self::Oanda
+        let shuts = matches!(self, Self::Oanda | Self::ForexCom)
             || self.is_shutting_biquote_market(symbol)
             || self.is_shutting_twelvedata_market(symbol)
             || self.is_shutting_synthetic(symbol);
@@ -1064,7 +1085,8 @@ impl DataSource {
     /// minutes late, the rest draw lines), and not a stock's: its bars follow a session, which
     /// [`Self::counts_down_bars_of`] reads off the market.
     pub fn counts_down_bars(self) -> bool {
-        !self.natives().is_empty() && (self.grid() == Grid::Utc || self == Self::Oanda)
+        !self.natives().is_empty()
+            && (self.grid() == Grid::Utc || matches!(self, Self::Oanda | Self::ForexCom))
     }
 
     /// Whether the bars of the market `symbol` names close on a clock a countdown can follow: the
@@ -1169,7 +1191,10 @@ impl DataSource {
     /// dxFeed and a broker's terminal publish no hours, and shut markets at times neither the clock nor
     /// their candles tell (a bar's bucket outlasts the shut).
     pub fn counts_down_only_while_said_open(self) -> bool {
-        matches!(self, Self::Biquote | Self::MetaTrader | Self::DxFeed)
+        matches!(
+            self,
+            Self::Biquote | Self::MetaTrader | Self::DxFeed | Self::ForexCom
+        )
     }
 
     /// How `timeframe` is made from the source's own candles; `None` for a source that has none
@@ -1208,6 +1233,7 @@ impl DataSource {
             | Self::Vci
             | Self::Moex
             | Self::Oanda
+            | Self::ForexCom
             | Self::Tiingo
             | Self::TwelveData
             | Self::DxFeed

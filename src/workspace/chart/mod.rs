@@ -356,6 +356,7 @@ impl Chart {
             | DataSource::Yahoo
             | DataSource::Ibkr
             | DataSource::Oanda
+            | DataSource::ForexCom
             | DataSource::Tiingo
             | DataSource::TwelveData
             | DataSource::DxFeed

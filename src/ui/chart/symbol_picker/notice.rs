@@ -130,6 +130,7 @@ const NOTICE_CLOSE_GAP: f32 = 8.0;
 pub(in crate::ui::chart) enum SettingsPage {
     Alpaca,
     Oanda,
+    ForexCom,
     Tiingo,
     Bitpanda,
     TwelveData,
@@ -140,6 +141,7 @@ impl SettingsPage {
         match source {
             DataSource::Alpaca => Some(Self::Alpaca),
             DataSource::Oanda => Some(Self::Oanda),
+            DataSource::ForexCom => Some(Self::ForexCom),
             DataSource::Tiingo => Some(Self::Tiingo),
             DataSource::Bitpanda => Some(Self::Bitpanda),
             DataSource::TwelveData => Some(Self::TwelveData),
@@ -152,6 +154,7 @@ impl SettingsPage {
         match self {
             Self::Alpaca => api_keys::alpaca_credentials().is_some(),
             Self::Oanda => api_keys::oanda_credentials().is_some(),
+            Self::ForexCom => api_keys::forexcom_credentials().is_some(),
             Self::Tiingo => api_keys::tiingo_api_key().is_some(),
             Self::Bitpanda => api_keys::bitpanda_api_key().is_some(),
             Self::TwelveData => api_keys::twelvedata_api_key().is_some(),
@@ -165,7 +168,7 @@ impl SettingsPage {
     pub(super) fn search_failure_title(self) -> Option<&'static str> {
         match self {
             Self::Alpaca => Some(tr!("Stocks could not be searched")),
-            Self::Oanda | Self::Tiingo | Self::Bitpanda | Self::TwelveData => None,
+            Self::Oanda | Self::ForexCom | Self::Tiingo | Self::Bitpanda | Self::TwelveData => None,
         }
     }
 
@@ -180,6 +183,10 @@ impl SettingsPage {
                 tr!(
                     "Stocks already work through Yahoo Finance. A free Alpaca account adds years of intraday history and an official data feed."
                 ),
+            ),
+            Self::ForexCom => (
+                tr!("Set up FOREX.com to search its markets"),
+                tr!("Add your FOREX.com sign-in to search its currency pairs and CFDs."),
             ),
             Self::Oanda => (
                 tr!("Set up Oanda to search forex"),

@@ -188,6 +188,7 @@ pub enum Icon {
     AlpacaMark,
     /// OANDA's mark: a check of three leaning bars.
     OandaMark,
+    ForexComMark,
     /// CoinMarketCap's mark: a ring open at the lower right, and inside it a wave of two peaks
     /// whose last stroke curls up and out to the ring.
     CoinMarketCapMark,
@@ -2575,6 +2576,19 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
         }
         // A short bar and a long one meeting at the foot, and a second stroke of the tick
         // beside it.
+        // A candle beside the two strokes of an exchange: one pair against another.
+        Icon::ForexComMark => {
+            line(&[p(2.6, 5.4), p(9.4, 5.4), p(7.4, 3.2)]);
+            line(&[p(9.4, 10.6), p(2.6, 10.6), p(4.6, 12.8)]);
+            line(&[p(12.8, 2.6), p(12.8, 13.4)]);
+            line(&[
+                p(11.6, 5.6),
+                p(14.0, 5.6),
+                p(14.0, 10.4),
+                p(11.6, 10.4),
+                p(11.6, 5.6),
+            ]);
+        }
         Icon::OandaMark => {
             line(&[p(2.0, 6.4), p(6.2, 13.4), p(10.8, 3.4)]);
             line(&[p(11.8, 8.2), p(14.4, 2.6)]);
@@ -3110,6 +3124,7 @@ mod tests {
             Icon::GraphicsCard,
             Icon::AlpacaMark,
             Icon::OandaMark,
+            Icon::ForexComMark,
             Icon::TiingoMark,
             Icon::BitpandaMark,
             Icon::IbkrMark,

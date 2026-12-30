@@ -447,12 +447,14 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid ""
-"A day is a UTC date: the Colombian exchange trades from 09:30 to 16:00 in New "
-"York time."
+"A day is a UTC date: India's National Stock Exchange trades from 09:15 to "
+"15:30 in Mumbai."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
-msgid "A day is a UTC date: India's National Stock Exchange trades from 09:15 to 15:30 in Mumbai."
+msgid ""
+"A day is a UTC date: the Colombian exchange trades from 09:30 to 16:00 in New "
+"York time."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -1383,6 +1385,14 @@ msgstr ""
 
 #: src/ui/drawing/layer/menu.rs
 msgid "Add vertex here"
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid "Add your FOREX.com sign-in in Settings to see FOREX.com quotes"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Add your FOREX.com sign-in to search its currency pairs and CFDs."
 msgstr ""
 
 #: src/service/snapshot/providers/imgbb.rs
@@ -2445,6 +2455,10 @@ msgstr ""
 msgid "Ask Doji to change this script"
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
+msgid "Ask FOREX.com customer service for API access."
+msgstr ""
+
 #: src/model/mcp/mod.rs
 msgid "Ask a data source to read its file, web address or database again."
 msgstr ""
@@ -3133,6 +3147,12 @@ msgstr ""
 #: src/model/app_theme/color.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Borders"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid ""
+"Both are kept in the system's password storage. Leave empty to keep the saved "
+"ones."
 msgstr ""
 
 #: src/model/drawings/style.rs
@@ -4041,6 +4061,12 @@ msgstr ""
 msgid "Chart basic styles"
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid ""
+"Chart currency pairs and CFDs with the prices of your FOREX.com account. It "
+"needs your sign-in and an AppKey that FOREX.com issues on request."
+msgstr ""
+
 #: src/ui/chart/symbol_picker/predictions/rows.rs
 msgid "Chart every choice together"
 msgstr ""
@@ -4683,6 +4709,10 @@ msgstr ""
 msgid "Client name, e.g. Claude Desktop"
 msgstr ""
 
+#: src/ui/settings/dxfeed.rs
+msgid "Client secret"
+msgstr ""
+
 #: src/ui/mcp/activity.rs
 msgid "Client: {name} ({id})"
 msgstr ""
@@ -4910,14 +4940,6 @@ msgstr ""
 
 #: src/model/session_stats/mod.rs
 msgid "Colombian exchange days"
-msgstr ""
-
-#: src/model/session_stats/mod.rs
-msgid "Indian exchange days"
-msgstr ""
-
-#: src/ui/chart/symbol_picker/mod.rs
-msgid "Indian indices"
 msgstr ""
 
 #: src/ui/drawing/properties/style.rs
@@ -5253,6 +5275,12 @@ msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Connect with Alpaca"
+msgstr ""
+
+#: src/ui/settings/market_data.rs
+msgid ""
+"Connect your FOREX.com account to search and chart its currency pairs and "
+"CFDs."
 msgstr ""
 
 #: src/ui/fundamentals/message.rs
@@ -6237,6 +6265,13 @@ msgid ""
 "closed orders & trades: DegenView reads balances, orders and fills with them."
 msgstr ""
 
+#: src/ui/settings/dxfeed.rs
+msgid ""
+"Create an OAuth application with the read scope at tastytrade (Manage ▸ My "
+"Profile ▸ API), then a grant for it. DegenView fetches the daily quote token"
+" itself."
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid "Create an Oanda account."
 msgstr ""
@@ -6307,6 +6342,10 @@ msgid ""
 "Credentials are stored in your system's secure storage and never leave this "
 "computer. They are not synced, and no script, alert or other program can use "
 "them to trade."
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Credentials removed. FOREX.com charts need them to load."
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -6421,6 +6460,14 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Currency pairs"
+msgstr ""
+
+#: src/ui/settings/market_data.rs
+msgid "Currency pairs and CFDs of your account"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Currency pairs, metals and index CFDs from your own account"
 msgstr ""
 
 #: src/ui/alert/editor.rs
@@ -8415,6 +8462,10 @@ msgstr ""
 msgid "Enter your server's address to start"
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
+msgid "Enter your username, password and AppKey here."
+msgstr ""
+
 #: src/ui/settings/brokers.rs
 msgid "Entered ({count} character). Hidden."
 msgid_plural "Entered ({count} characters). Hidden."
@@ -8855,6 +8906,14 @@ msgstr ""
 
 #: src/ui/chart/cmc_gauge.rs
 msgid "Extreme Greed"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "FOREX.com markets are written like EUR_USD or GERMANY_40"
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid "FOREX.com refused your sign-in. Check it in Settings"
 msgstr ""
 
 #: src/mcp/state.rs
@@ -10072,10 +10131,6 @@ msgstr ""
 msgid "Hide Others"
 msgstr ""
 
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Hide trading panel"
-msgstr ""
-
 #: src/pine_studio/menu_bar/view.rs
 msgid "Hide Preview Chart"
 msgstr ""
@@ -10154,6 +10209,10 @@ msgstr ""
 
 #: src/ui/trade/panel_header.rs
 msgid "Hide trading on charts"
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Hide trading panel"
 msgstr ""
 
 #: src/native_bridge.rs
@@ -10848,6 +10907,14 @@ msgstr ""
 msgid "Indexed to 100"
 msgstr ""
 
+#: src/model/session_stats/mod.rs
+msgid "Indian exchange days"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Indian indices"
+msgstr ""
+
 #: src/model/pine/script.rs
 #: src/pine_studio/drawer/mod.rs
 #: src/ui/chart/object_tree/mod.rs
@@ -10973,6 +11040,10 @@ msgstr ""
 
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Interval"
+msgstr ""
+
+#: src/ui/chart/session_menu.rs
+msgid "Intraday bars of this session may be 15 minutes late."
 msgstr ""
 
 #: src/model/watchlist/mod.rs
@@ -13294,6 +13365,10 @@ msgstr ""
 msgid "Near"
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid "Needs an account and an AppKey"
+msgstr ""
+
 #: src/ui/settings/ai.rs
 msgid "Needs an update"
 msgstr ""
@@ -15018,6 +15093,10 @@ msgstr ""
 msgid "Open Doji"
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
+msgid "Open FOREX.com’s API page"
+msgstr ""
+
 #: src/ui/watchlist/sidebar/modals.rs
 msgid "Open File…"
 msgstr ""
@@ -15077,6 +15156,10 @@ msgstr ""
 msgid "Open Twelve Data’s API keys page"
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
+msgid "Open a FOREX.com account. A demo account needs a live one beside it."
+msgstr ""
+
 #: src/pine_studio/workspace.rs
 msgid "Open a Script"
 msgstr ""
@@ -15127,6 +15210,10 @@ msgstr ""
 
 #: src/trading/broker/backend.rs
 msgid "Open positions"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Open tastytrade"
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -15598,6 +15685,7 @@ msgstr ""
 msgid "Passphrase"
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
 #: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 #: src/ui/settings/network/mod.rs
@@ -17296,6 +17384,10 @@ msgstr ""
 msgid "Refresh"
 msgstr ""
 
+#: src/ui/settings/dxfeed.rs
+msgid "Refresh token"
+msgstr ""
+
 #: src/ui/settings/data_sources/detail.rs
 msgid "Refused requests"
 msgstr ""
@@ -17486,6 +17578,10 @@ msgstr ""
 
 #: src/model/mcp/mod.rs
 msgid "Remove charts"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Remove credentials"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -19452,6 +19548,10 @@ msgid "Set up Bitpanda to search its markets"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/notice.rs
+msgid "Set up FOREX.com to search its markets"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/notice.rs
 msgid "Set up Oanda to search forex"
 msgstr ""
 
@@ -19469,6 +19569,10 @@ msgstr ""
 
 #: src/service/provider_message.rs
 msgid "Set up this provider's API key in Settings first."
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid "Set up your FOREX.com account in Settings before using FOREX.com charts."
 msgstr ""
 
 #: src/service/provider_message.rs
@@ -19643,14 +19747,6 @@ msgstr ""
 msgid "Show Next Tab"
 msgstr ""
 
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Show trading panel"
-msgstr ""
-
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Trading panel"
-msgstr ""
-
 #: src/pine_studio/menu_bar/view.rs
 msgid "Show Preview Chart"
 msgstr ""
@@ -19823,6 +19919,10 @@ msgstr ""
 
 #: src/ui/trade/panel_header.rs
 msgid "Show trading on charts"
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Show trading panel"
 msgstr ""
 
 #: src/ui/settings/brokers.rs
@@ -20052,9 +20152,17 @@ msgstr ""
 msgid "Sign-in refused"
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
+msgid "Sign-ins that ask for a second code are not supported."
+msgstr ""
+
 #: src/ui/settings/ai.rs
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Signed in"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signed in to tastytrade."
 msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
@@ -20067,6 +20175,10 @@ msgstr ""
 
 #: src/service/alpaca_sign_in/loopback.rs
 msgid "Signing in with Alpaca was cancelled. You can close this tab."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signing in…"
 msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
@@ -21874,6 +21986,14 @@ msgstr ""
 msgid "The corner the arc is centred on"
 msgstr ""
 
+#: src/host/settings/forms.rs
+msgid "The credentials could not be removed: {error}"
+msgstr ""
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be saved: {error}"
+msgstr ""
+
 #: src/ui/settings/data_sources/mod.rs
 msgid ""
 "The current token stops working at once. Programs that use it need the new "
@@ -22247,10 +22367,6 @@ msgid "The name is also the tab title."
 msgstr ""
 
 #: src/ui/chart/session_menu.rs
-msgid "Intraday bars of this session may be 15 minutes late."
-msgstr ""
-
-#: src/ui/chart/session_menu.rs
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr ""
 
@@ -22538,6 +22654,10 @@ msgstr ""
 msgid ""
 "The saved MCP credentials do not match the seal kept in the Keychain, so they "
 "were changed outside DegenView. The server stays off."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "The saved credentials could not be read. Enter them again."
 msgstr ""
 
 #: src/ui/alert/pine_editor.rs
@@ -23854,6 +23974,10 @@ msgstr ""
 msgid "Trading hours"
 msgstr ""
 
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Trading panel"
+msgstr ""
+
 #: src/model/chart/context/mod.rs
 msgid "Trading session"
 msgstr ""
@@ -24705,6 +24829,10 @@ msgstr ""
 
 #: src/model/editor_theme/roles.rs
 msgid "User-defined functions"
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Username"
 msgstr ""
 
 #: src/platform.rs
@@ -25605,6 +25733,10 @@ msgid "Working orders rest here until they fill or are cancelled."
 msgstr ""
 
 #: src/ui/setup/words.rs
+msgid "Works with demo and live accounts"
+msgstr ""
+
+#: src/ui/setup/words.rs
 msgid "Works with practice and live accounts"
 msgstr ""
 
@@ -25781,6 +25913,12 @@ msgstr ""
 msgid "You have {installed}."
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
+msgid ""
+"You sign StoneX's API terms and get an AppKey by email. It can take a few "
+"working days."
+msgstr ""
+
 #: src/ui/settings/about.rs
 msgid "You're on the latest version, {version}."
 msgstr ""
@@ -25797,6 +25935,10 @@ msgstr ""
 msgid ""
 "Your Bitget account must be a Unified Trading Account. A Classic account can "
 "be upgraded on bitget.com."
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Your FOREX.com account's markets"
 msgstr ""
 
 #: src/service/provider_message.rs
@@ -26462,6 +26604,18 @@ msgstr[1] ""
 
 #: src/model/editor_theme/roles.rs
 msgid "ta.sma, plot, input.int and the other functions Pine provides."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade could not be reached. It will be tried again."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not accept the client secret or refresh token."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not give a quote token."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -30216,60 +30370,4 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Create an OAuth application with the read scope at tastytrade (Manage ▸ My Profile ▸ API), then a grant for it. DegenView fetches the daily quote token itself."
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Open tastytrade"
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Client secret"
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Refresh token"
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Both are kept in the system's password storage. Leave empty to keep the saved ones."
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Signing in…"
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Signed in to tastytrade."
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Remove credentials"
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "tastytrade did not accept the client secret or refresh token."
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "tastytrade could not be reached. It will be tried again."
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "tastytrade did not give a quote token."
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "The saved credentials could not be read. Enter them again."
-msgstr ""
-
-#: src/host/settings/forms.rs
-msgid "The credentials could not be removed: {error}"
-msgstr ""
-
-#: src/host/settings/forms.rs
-msgid "The credentials could not be saved: {error}"
 msgstr ""

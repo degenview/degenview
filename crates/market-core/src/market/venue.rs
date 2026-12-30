@@ -347,6 +347,7 @@ mod tests {
         resolved("GATEIO:BTCUSDT", DataSource::Gate, "BTC_USDT");
         resolved("BITVAVO:BTCEUR", DataSource::Bitvavo, "BTC-EUR");
         resolved("OANDA:EURUSD", DataSource::Oanda, "EUR_USD");
+        resolved("FOREXCOM:EURUSD", DataSource::ForexCom, "EUR_USD");
         // A stored key is already written apart, and a venue that joins them keeps its own.
         resolved("COINBASE:BTC-USD", DataSource::Coinbase, "BTC-USD");
         resolved("BINANCE:BTCUSDT.P", DataSource::Binance, "BTCUSDT.P");

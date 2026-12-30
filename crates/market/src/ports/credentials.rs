@@ -2,6 +2,7 @@
 //! environment, as `service::keychain::api_keys` decides. A venue asks once per answer and passes
 //! what it was given down, so the pages of one history are all signed by one login.
 
+use degenview_market_core::market::forexcom::ForexComCredentials;
 use degenview_market_core::market::oanda::OandaCredentials;
 
 /// How a request to Alpaca proves whose account it is: the key id and secret the user pasted in
@@ -76,6 +77,9 @@ pub trait Credentials: Send + Sync {
 
     /// Oanda's account, access token and the environment they belong to.
     fn oanda(&self) -> Option<OandaCredentials>;
+
+    /// FOREX.com's username, password and AppKey.
+    fn forexcom(&self) -> Option<ForexComCredentials>;
 
     /// CoinMarketCap's API key. Its public endpoints answer without one, at lower limits.
     fn cmc(&self) -> Option<String>;

@@ -54,6 +54,9 @@ fn worded(error: &ProviderError, pause_left: impl Fn(Listing) -> Option<Duration
             DataSource::Oanda => {
                 tr!("Oanda refused your access token. Check it in Settings").to_owned()
             }
+            DataSource::ForexCom => {
+                tr!("FOREX.com refused your sign-in. Check it in Settings").to_owned()
+            }
             DataSource::DxFeed => {
                 tr!("dxFeed refused your token. Check it in Settings").to_owned()
             }
@@ -81,6 +84,10 @@ fn worded(error: &ProviderError, pause_left: impl Fn(Listing) -> Option<Duration
             DataSource::Oanda => {
                 tr!("Set up your Oanda account in Settings before using Oanda charts.").to_owned()
             }
+            DataSource::ForexCom => tr!(
+                "Set up your FOREX.com account in Settings before using FOREX.com charts."
+            )
+            .to_owned(),
             DataSource::Tiingo => {
                 tr!("Set up your Tiingo API key in Settings before using Tiingo charts.").to_owned()
             }
@@ -180,6 +187,9 @@ pub fn quote_message(error: &ProviderError) -> String {
         }
         (ErrorKind::MissingKey, DataSource::Oanda) => {
             tr!("Add your Oanda credentials in Settings to see Oanda quotes").to_owned()
+        }
+        (ErrorKind::MissingKey, DataSource::ForexCom) => {
+            tr!("Add your FOREX.com sign-in in Settings to see FOREX.com quotes").to_owned()
         }
         (ErrorKind::MissingKey, DataSource::Tiingo) => {
             tr!("Add your Tiingo API key in Settings to see Tiingo quotes").to_owned()

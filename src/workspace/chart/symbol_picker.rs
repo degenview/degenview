@@ -125,6 +125,9 @@ impl ChartWorkspace {
             }
             Some(Output::OpenAlpacaSettings) => actions.push(WorkspaceAction::OpenAlpacaSettings),
             Some(Output::OpenOandaSettings) => actions.push(WorkspaceAction::OpenOandaSettings),
+            Some(Output::OpenForexComSettings) => {
+                actions.push(WorkspaceAction::OpenForexComSettings)
+            }
             Some(Output::OpenTiingoSettings) => actions.push(WorkspaceAction::OpenTiingoSettings),
             Some(Output::OpenBitpandaSettings) => {
                 actions.push(WorkspaceAction::OpenBitpandaSettings)

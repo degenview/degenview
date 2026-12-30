@@ -396,6 +396,15 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
             }
             Ok(item(source, &symbol, &symbol.replace('_', "/"), &symbol))
         }
+        DataSource::ForexCom => {
+            let symbol = source.display_symbol(&rest);
+            if symbol.is_empty() {
+                return Err(
+                    tr!("FOREX.com markets are written like EUR_USD or GERMANY_40").to_owned(),
+                );
+            }
+            Ok(item(source, &symbol, &symbol.replace('_', " "), &symbol))
+        }
         DataSource::Tiingo => {
             let symbol = source.display_symbol(&rest);
             if source.quote_asset(&rest).is_none() {

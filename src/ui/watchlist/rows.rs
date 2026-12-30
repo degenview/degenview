@@ -85,7 +85,8 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
         DataSource::Gate | DataSource::Oanda => {
             symbol.split('_').next().unwrap_or(symbol).to_uppercase()
         }
-        source @ (DataSource::Tiingo
+        source @ (DataSource::ForexCom
+        | DataSource::Tiingo
         | DataSource::TwelveData
         | DataSource::DxFeed
         | DataSource::Biquote

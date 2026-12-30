@@ -63,6 +63,7 @@ pub enum PineStudioAction {
     /// Open the market provider's credential settings.
     OpenAlpacaSettings,
     OpenOandaSettings,
+    OpenForexComSettings,
     OpenTiingoSettings,
     OpenBitpandaSettings,
     OpenTwelveDataSettings,

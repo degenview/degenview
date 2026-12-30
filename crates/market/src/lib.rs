@@ -27,6 +27,7 @@ mod deriv;
 mod dexscreener;
 mod dxfeed;
 pub mod error;
+mod forexcom;
 mod formula;
 mod gateio;
 mod geckoterminal;
