@@ -7,6 +7,7 @@
 
 use crate::i18n::{tr, tr_c};
 use crate::model::mcp::{McpAuditEntry, McpAuditKind, McpAuditOutcome};
+use crate::model::timezone::utc_from_local_ms;
 use std::collections::HashMap;
 use std::ops::Range;
 
@@ -138,17 +139,17 @@ impl McpActivityRange {
     }
 
     /// `(from, to)` in epoch milliseconds, both inclusive, `None` where open. `now_ms` and the
-    /// viewer's offset east of UTC resolve the presets that move with the clock.
-    pub fn bounds(self, now_ms: i64, utc_offset_secs: i64) -> (Option<i64>, Option<i64>) {
+    /// viewer's offset east of UTC at an instant resolve the presets that move with the clock.
+    pub fn bounds(self, now_ms: i64, utc_offset: fn(i64) -> i64) -> (Option<i64>, Option<i64>) {
         match self {
             Self::Any => (None, None),
             Self::LastHour => (Some(now_ms - HOUR_MS), None),
             Self::Last24Hours => (Some(now_ms - DAY_MS), None),
             Self::Last7Days => (Some(now_ms - 7 * DAY_MS), None),
             Self::Today => {
-                let offset_ms = utc_offset_secs * 1_000;
-                let local = now_ms + offset_ms;
-                (Some(local - local.rem_euclid(DAY_MS) - offset_ms), None)
+                let local = now_ms + utc_offset(now_ms) * 1_000;
+                let midnight = local - local.rem_euclid(DAY_MS);
+                (Some(utc_from_local_ms(midnight, utc_offset)), None)
             }
             Self::Custom { from_ms, to_ms } => (from_ms, to_ms.map(|to| to + MINUTE_MS - 1)),
         }
@@ -187,12 +188,12 @@ impl McpActivityFilter {
         &self,
         entries: &'a [McpAuditEntry],
         now_ms: i64,
-        utc_offset_secs: i64,
+        utc_offset: fn(i64) -> i64,
     ) -> Vec<&'a McpAuditEntry> {
         if self.range.is_inverted() {
             return Vec::new();
         }
-        let (from, to) = self.range.bounds(now_ms, utc_offset_secs);
+        let (from, to) = self.range.bounds(now_ms, utc_offset);
         let needle = self.search.trim().to_lowercase();
         entries
             .iter()
@@ -418,7 +419,7 @@ mod tests {
         ];
         let filter = McpActivityFilter::default();
         assert!(!filter.is_active());
-        assert_eq!(ids(&filter.select(&rows, 100, 0)), [3, 2, 1]);
+        assert_eq!(ids(&filter.select(&rows, 100, |_| 0)), [3, 2, 1]);
     }
 
     #[test]
@@ -434,11 +435,11 @@ mod tests {
             ..McpActivityFilter::default()
         };
         assert!(filter.is_active());
-        assert_eq!(ids(&filter.select(&rows, 100, 0)), [4, 2, 1]);
+        assert_eq!(ids(&filter.select(&rows, 100, |_| 0)), [4, 2, 1]);
         filter.status = Some(McpActivityStatus::Failed);
-        assert_eq!(ids(&filter.select(&rows, 100, 0)), [4, 1]);
+        assert_eq!(ids(&filter.select(&rows, 100, |_| 0)), [4, 1]);
         filter.client_id = Some("nobody".into());
-        assert!(filter.select(&rows, 100, 0).is_empty());
+        assert!(filter.select(&rows, 100, |_| 0).is_empty());
     }
 
     #[test]
@@ -450,7 +451,7 @@ mod tests {
             ..McpAuditEntry::default()
         };
         let rows = [cleared, call(1, "a", "A", McpAuditOutcome::Succeeded, 10)];
-        let select = |filter: &McpActivityFilter| ids(&filter.select(&rows, 100, 0));
+        let select = |filter: &McpActivityFilter| ids(&filter.select(&rows, 100, |_| 0));
         assert_eq!(select(&McpActivityFilter::default()), [9, 1]);
         // A date range still applies to them.
         let recent = McpActivityFilter {
@@ -482,37 +483,37 @@ mod tests {
     #[test]
     fn the_ranges_resolve_against_the_clock_and_the_time_zone() {
         let now = 10 * DAY_MS + 15 * HOUR_MS + 30 * MINUTE_MS;
-        assert_eq!(McpActivityRange::Any.bounds(now, 0), (None, None));
+        assert_eq!(McpActivityRange::Any.bounds(now, |_| 0), (None, None));
         assert_eq!(
-            McpActivityRange::LastHour.bounds(now, 0),
+            McpActivityRange::LastHour.bounds(now, |_| 0),
             (Some(now - HOUR_MS), None)
         );
         assert_eq!(
-            McpActivityRange::Last24Hours.bounds(now, 0),
+            McpActivityRange::Last24Hours.bounds(now, |_| 0),
             (Some(now - DAY_MS), None)
         );
         assert_eq!(
-            McpActivityRange::Last7Days.bounds(now, 0),
+            McpActivityRange::Last7Days.bounds(now, |_| 0),
             (Some(now - 7 * DAY_MS), None)
         );
         // Midnight UTC, and midnight two hours east of it (which is 22:00 UTC the day before).
         assert_eq!(
-            McpActivityRange::Today.bounds(now, 0),
+            McpActivityRange::Today.bounds(now, |_| 0),
             (Some(10 * DAY_MS), None)
         );
         assert_eq!(
-            McpActivityRange::Today.bounds(now, 2 * 3_600),
+            McpActivityRange::Today.bounds(now, |_| 2 * 3_600),
             (Some(10 * DAY_MS - 2 * HOUR_MS), None)
         );
         // 22:00 UTC is already tomorrow three hours east: today began at 21:00 UTC.
         let late = 10 * DAY_MS + 22 * HOUR_MS;
         assert_eq!(
-            McpActivityRange::Today.bounds(late, 3 * 3_600),
+            McpActivityRange::Today.bounds(late, |_| 3 * 3_600),
             (Some(10 * DAY_MS + 21 * HOUR_MS), None)
         );
         // West of UTC, before the local midnight, it is still yesterday there.
         assert_eq!(
-            McpActivityRange::Today.bounds(10 * DAY_MS + HOUR_MS, -5 * 3_600),
+            McpActivityRange::Today.bounds(10 * DAY_MS + HOUR_MS, |_| -5 * 3_600),
             (Some(9 * DAY_MS + 5 * HOUR_MS), None)
         );
     }
@@ -523,7 +524,10 @@ mod tests {
             from_ms: Some(1_000),
             to_ms: Some(2 * MINUTE_MS),
         };
-        assert_eq!(range.bounds(0, 0), (Some(1_000), Some(3 * MINUTE_MS - 1)));
+        assert_eq!(
+            range.bounds(0, |_| 0),
+            (Some(1_000), Some(3 * MINUTE_MS - 1))
+        );
         let rows = [
             call(3, "a", "A", McpAuditOutcome::Succeeded, 3 * MINUTE_MS - 1),
             call(2, "a", "A", McpAuditOutcome::Succeeded, 3 * MINUTE_MS),
@@ -533,7 +537,7 @@ mod tests {
             range,
             ..McpActivityFilter::default()
         };
-        assert_eq!(ids(&filter.select(&rows, 0, 0)), [3]);
+        assert_eq!(ids(&filter.select(&rows, 0, |_| 0)), [3]);
         let open_start = McpActivityFilter {
             range: McpActivityRange::Custom {
                 from_ms: None,
@@ -541,7 +545,7 @@ mod tests {
             },
             ..McpActivityFilter::default()
         };
-        assert_eq!(ids(&open_start.select(&rows, 0, 0)), [1]);
+        assert_eq!(ids(&open_start.select(&rows, 0, |_| 0)), [1]);
     }
 
     #[test]
@@ -556,7 +560,7 @@ mod tests {
             range,
             ..McpActivityFilter::default()
         };
-        assert!(filter.select(&rows, 0, 0).is_empty());
+        assert!(filter.select(&rows, 0, |_| 0).is_empty());
         // The same minute is fine: it is one minute long.
         assert!(
             !McpActivityRange::Custom {
@@ -583,7 +587,7 @@ mod tests {
                 search: word.into(),
                 ..McpActivityFilter::default()
             };
-            ids(&filter.select(&rows, 100, 0))
+            ids(&filter.select(&rows, 100, |_| 0))
         };
         assert_eq!(find("CANDLES"), [2]);
         assert_eq!(find("get candles"), [2]);

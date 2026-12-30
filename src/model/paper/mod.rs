@@ -346,6 +346,16 @@ impl PaperInstrument {
     pub fn money_currency(&self) -> String {
         self.source.money_currency(&self.symbol)
     }
+
+    /// The price a given one means. A step written in fewer places than it has (a Treasury's,
+    /// [`Contract::typed`]) is that step, so a price can be given as the app shows it.
+    ///
+    /// [`Contract::typed`]: degenview_market_core::market::contract::Contract::typed
+    pub fn typed_price(&self, value: f64) -> f64 {
+        self.source
+            .contract(&self.symbol)
+            .map_or(value, |contract| contract.typed(value))
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]

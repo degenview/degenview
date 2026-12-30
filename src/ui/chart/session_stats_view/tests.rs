@@ -58,6 +58,7 @@ fn the_answer_is_worked_once_until_something_changes() {
         bars: &data,
         bar_ms: DAY_MS,
         hours: MarketHours::Continuous,
+        grid: degenview_market_core::market::bucket::Grid::Utc,
         session: degenview_market_core::market::session::SessionMode::Regular,
         replay: false,
     };
@@ -108,6 +109,7 @@ fn the_panel_draws_every_question_and_the_states_without_an_answer() {
                 bars: &data,
                 bar_ms: DAY_MS,
                 hours: MarketHours::Continuous,
+                grid: degenview_market_core::market::bucket::Grid::Utc,
                 session: degenview_market_core::market::session::SessionMode::Regular,
                 replay: false,
             };
@@ -121,6 +123,7 @@ fn the_panel_draws_every_question_and_the_states_without_an_answer() {
         bars: &data,
         bar_ms: DAY_MS,
         hours: MarketHours::Continuous,
+        grid: degenview_market_core::market::bucket::Grid::Utc,
         session: degenview_market_core::market::session::SessionMode::Regular,
         replay: false,
     };
@@ -156,6 +159,7 @@ fn typed_gap_limits_become_conditions() {
         bars: &data,
         bar_ms: DAY_MS,
         hours: MarketHours::Continuous,
+        grid: degenview_market_core::market::bucket::Grid::Utc,
         session: degenview_market_core::market::session::SessionMode::Regular,
         replay: false,
     };
@@ -184,6 +188,7 @@ fn the_copied_text_carries_the_sample_the_interval_and_the_reminder() {
         &data,
         DAY_MS,
         MarketHours::Continuous,
+        degenview_market_core::market::bucket::Grid::Utc,
         Outcome::DayUp,
         &Filter::default(),
     )
@@ -205,6 +210,7 @@ fn the_copied_text_carries_the_sample_the_interval_and_the_reminder() {
         &data,
         DAY_MS,
         MarketHours::Continuous,
+        degenview_market_core::market::bucket::Grid::Utc,
         Outcome::GapFill,
         &impossible,
     )
@@ -392,6 +398,7 @@ fn session_stats_gallery() {
                 bars: data,
                 bar_ms,
                 hours,
+                grid: degenview_market_core::market::bucket::Grid::Utc,
                 session: degenview_market_core::market::session::SessionMode::Regular,
                 replay: scene.few,
             };
@@ -455,6 +462,7 @@ fn the_panel_draws_in_the_pseudo_locale() {
                 bars,
                 bar_ms,
                 hours: MarketHours::UsStock,
+                grid: degenview_market_core::market::bucket::Grid::Utc,
                 session: degenview_market_core::market::session::SessionMode::Regular,
                 replay: narrowed,
             };

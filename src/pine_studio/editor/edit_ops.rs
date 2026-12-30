@@ -8,6 +8,8 @@ use degenview_pine::syntax::token::TokenKind;
 use std::ops::Range;
 
 pub const UNIT: &str = "    ";
+/// What a wrapped line adds: not a multiple of four, which would mark a block.
+const WRAP: &str = "  ";
 const WIDTH: usize = 4;
 const MARKER: &str = "//";
 
@@ -183,6 +185,43 @@ impl Context {
             .iter()
             .take_while(|&&c| c == ' ' || c == '\t')
             .count()
+    }
+
+    /// The statement the text before `caret` ends in: where its first line begins, and its
+    /// tokens. It may have begun lines above, as the lexer reads wrapped lines.
+    fn statement_before(&self, caret: usize) -> (usize, Vec<TokenKind>) {
+        let layout = |kind: &TokenKind| {
+            matches!(
+                kind,
+                TokenKind::Newline
+                    | TokenKind::Indent
+                    | TokenKind::OverIndent
+                    | TokenKind::Dedent
+                    | TokenKind::Eof
+            )
+        };
+        let prefix: String = self.chars[..caret].iter().collect();
+        let mut tokens = Lexer::new(&prefix).lex().tokens;
+        while tokens.last().is_some_and(|token| layout(&token.kind)) {
+            tokens.pop();
+        }
+        let start = tokens
+            .iter()
+            .rposition(|token| layout(&token.kind))
+            .map_or(0, |last| last + 1);
+        let line = tokens.get(start).map_or(1, |token| token.range.start.line);
+        let line_start = if line > 1 {
+            self.chars
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| **c == '\n')
+                .nth(line - 2)
+                .map_or(0, |(at, _)| at + 1)
+        } else {
+            0
+        };
+        let kinds = tokens.drain(start..).map(|token| token.kind).collect();
+        (line_start, kinds)
     }
 
     fn leading_ws(&self, line_start: usize) -> String {
@@ -450,7 +489,11 @@ fn kinds_of(line: &str) -> Vec<TokenKind> {
         .filter(|k| {
             !matches!(
                 k,
-                TokenKind::Newline | TokenKind::Indent | TokenKind::Dedent | TokenKind::Eof
+                TokenKind::Newline
+                    | TokenKind::Indent
+                    | TokenKind::OverIndent
+                    | TokenKind::Dedent
+                    | TokenKind::Eof
             )
         })
         .collect()
@@ -583,10 +626,24 @@ pub fn newline(context: &Context) -> Edit {
     let after: String = context.chars[context.sel.end.min(line_end)..line_end]
         .iter()
         .collect();
-    let before_kinds = kinds_of(&before);
     let mut indent = base;
-    if after.trim().is_empty() && (opens_block(&before_kinds) || continues(before_kinds.last())) {
-        indent.push_str(UNIT);
+    if !kinds_of(&before).is_empty() {
+        let (statement_start, statement) = context.statement_before(caret);
+        if continues(statement.last()) {
+            // A line that is wrapped already keeps its indent.
+            let width: usize = indent.chars().map(|c| if c == '\t' { 4 } else { 1 }).sum();
+            if width.is_multiple_of(4) {
+                indent.push_str(WRAP);
+            }
+        } else {
+            // After the last line of a wrapped statement, back to where it began.
+            if statement_start != line_start {
+                indent = context.leading_ws(statement_start);
+            }
+            if after.trim().is_empty() && opens_block(&statement) {
+                indent.push_str(UNIT);
+            }
+        }
     }
     line_break(&indent)
 }
@@ -1072,7 +1129,13 @@ mod tests {
         assert_eq!(at_end("if close > open"), "if close > open\n    ");
         assert_eq!(at_end("f(x) =>"), "f(x) =>\n    ");
         assert_eq!(at_end("y = if a"), "y = if a\n    ");
-        assert_eq!(at_end("a = 1 +"), "a = 1 +\n    ");
+        // A wrapped line is indented by no multiple of four, and the line after the statement
+        // goes back to where it began.
+        assert_eq!(at_end("a = 1 +"), "a = 1 +\n  ");
+        assert_eq!(at_end("    a = 1 +"), "    a = 1 +\n      ");
+        assert_eq!(at_end("a = 1 +\n  b +"), "a = 1 +\n  b +\n  ");
+        assert_eq!(at_end("    a = 1 +\n      2"), "    a = 1 +\n      2\n    ");
+        assert_eq!(at_end("if a and\n  b"), "if a and\n  b\n    ");
         assert_eq!(at_end("for i = 0 to 3"), "for i = 0 to 3\n    ");
         // `once` opens a block, and is also a name a script may have.
         assert_eq!(at_end("once"), "once\n    ");

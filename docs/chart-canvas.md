@@ -408,14 +408,18 @@ at the foot whatever markers stand there, and are painted over them.
   `Us24h`, `Us23h`, `Toronto`, `CboeFull`), the last one of a session ends at its close (13:00 on a
   half day, 17:00 in the post market of one), a day ends at the close and a week or month at the close
   of its last trading day (Thursday's in a week with Good Friday: `Grid::session_end_ms`). Not
-  measured against TradingView.
+  measured against TradingView. An Indian share or index (`schedule::NSE`) counts to the close of its
+  bar or 15:30 in Mumbai, whichever comes first (`Schedule::last_close_ms`), a week or month to the
+  last weekday close in it. Its holidays are not kept, so for a bar of a day or shorter the newest
+  candle must be of the current trading day (`counts_down_from_todays_candle`); Yahoo sends none on a
+  holiday.
 - **When it is hidden**, rather than mislead: the setting is off; the type is price-based (Renko,
   Kagi, Line Break, Point & Figure, Range: `ChartType::is_time_based`; Heikin Ashi counts down with
   its candle); the market has no clock-cut bars (`DataSource::counts_down_bars_of`: not line charts,
   CoinGecko, nor a stock whose exchange's hours are not kept (a European or Saudi listing, a
   Vietnamese or Russian share), an option, nor a formula of stocks; a Yahoo future or currency pair,
   and a share, ETF or index of the US and Toronto exchanges, are the exceptions, their hours being
-  known); the source publishes no hours and its latest quote does not say the
+  known, as are India's); the source publishes no hours and its latest quote does not say the
   market is trading (`DataSource::counts_down_only_while_said_open`: biquote;
   `workspace::chart::market_state` asks those charts' quotes, and only one that reads `Live`
   counts, so a closed or unanswered market has no countdown, from the poll after it shuts); the

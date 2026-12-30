@@ -27,6 +27,8 @@ pub(super) struct HandleSpot {
     pub pos: Pos2,
     /// Drawn as a hollow ring: a control point rather than a vertex.
     pub control: bool,
+    /// On the middle of a side, which it moves alone: drawn as a rounded square.
+    pub side: bool,
 }
 
 /// Where a shape's text sits.
@@ -138,13 +140,22 @@ pub(super) struct Band {
     pub color: Rgba,
 }
 
-/// A tag the chart puts on an axis for a line: the price of a horizontal line, the time of a
-/// vertical one. The drawing painter is clipped to the plot, so these are painted by the frame's
+/// A tag the chart puts on an axis: the price of a horizontal line, the time of a vertical
+/// one, or a point of the selected drawing. The drawing painter is clipped to the plot, so these are painted by the frame's
 /// label pass instead.
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Tag {
     Price { y: f32, price: f64, color: Rgba },
     Time { x: f32, time_ms: i64, color: Rgba },
+}
+
+/// The stretch of each axis between a selected drawing's points, tinted under their tags.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct AxisBand {
+    pub pane: Option<u64>,
+    pub times: Option<(f32, f32)>,
+    pub prices: Option<(f32, f32)>,
+    pub color: Rgba,
 }
 
 /// A price printed beside the end of a line, pushed away from it along `outward`.
@@ -584,6 +595,7 @@ pub(super) fn vertex_handles(points: &[Pos2]) -> Vec<HandleSpot> {
             part: Part::Anchor(index),
             pos: *pos,
             control: false,
+            side: false,
         })
         .collect()
 }
@@ -595,6 +607,10 @@ pub(super) fn box_handles(rect: Rect) -> Vec<HandleSpot> {
             part: Part::Box(*handle),
             pos: handle.position(rect),
             control: false,
+            side: matches!(
+                handle,
+                BoxHandle::Top | BoxHandle::Bottom | BoxHandle::Left | BoxHandle::Right
+            ),
         })
         .collect()
 }
@@ -766,6 +782,7 @@ fn shape(
                 part: Part::Anchor(0),
                 pos: anchors[0],
                 control: false,
+                side: false,
             }];
         }
         Geometry::Rectangle { .. } => {
@@ -822,16 +839,19 @@ fn shape(
                             part: Part::Anchor(0),
                             pos: a,
                             control: false,
+                            side: false,
                         },
                         HandleSpot {
                             part: Part::Anchor(1),
                             pos: b,
                             control: false,
+                            side: false,
                         },
                         HandleSpot {
                             part: Part::Anchor(2),
                             pos: corners[2].lerp(corners[3], 0.5),
                             control: false,
+                            side: true,
                         },
                     ];
                 }
@@ -871,11 +891,13 @@ fn shape(
                     part: Part::Anchor(1),
                     pos: edge,
                     control: false,
+                    side: false,
                 },
                 HandleSpot {
                     part: Part::Body,
                     pos: center,
                     control: true,
+                    side: false,
                 },
             ];
             screen.text = Some(TextPlace::Label(Rect::from_center_size(
@@ -971,6 +993,7 @@ fn curve_handles(anchors: &[Pos2]) -> Vec<HandleSpot> {
             part: Part::Anchor(index),
             pos: *pos,
             control: index >= 2,
+            side: false,
         })
         .collect()
 }

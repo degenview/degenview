@@ -120,6 +120,14 @@ workers that fetch candles.
   history (the look ahead) gives its draws back, as the candle is committed later. Without a seed (or with `0`) it draws from
   `Session::unseeded`, which `restart_state` seeds again so a replay draws the same values. The
   rules, na seed included, are in `builtins::random`.
+- `plot(linestyle =)`, measured on TradingView 2026-12-26. Takes the three `plot.linestyle_*`
+  constants only (`PINE4047` at run time here, a compile error there). Line, linebr, the step lines and
+  area outlines are dashed; dashed is 5 and 6 line widths, dotted 1 and 3 (`pine::geometry::plot_dashes`;
+  drawings keep `dash_pattern`). One unbroken line keeps one run of dashes across colour changes
+  (`canvas::dashed_from`), counted back from
+  its newest drawn point, which closes a whole dash (TradingView sets `lineDashOffset` so). A `simple` or `series` value is a compile error (`PINE3067`, measured 2026-12-28).
+  The checker calls every reassigned variable `series`, so one reassigned without a condition is
+  refused here where TradingView takes it.
 - `fill(plot1, plot2, ..., fillgaps = true)` draws over a bar where a plot is `na` as TradingView does:
   each plot is bridged on its own, straight between its nearest values, within a run of one fill colour;
   at a run's ends a plot with nothing to bridge to closes on the other one, and the edge of the view
@@ -689,6 +697,16 @@ workers that fetch candles.
   argument-less calls, `chart.point.now`, `{{time}}` and a fill's time (`Broker::process`).
   `last_bar_time` and `chart.*_visible_bar_time` are the chart's, also inside a request
   (`Session::chart_opens`). The `Kline` keeps the date, which the chart matches bars by.
+- What is shown of a bar's time goes through `ui::pine::bar_time`, never through the stamp or a
+  plain format: a US or Canadian stock's day, week or month (`Grid::is_us_session`) is its trading
+  date (`Calendar::trading_date`), whatever the viewer's zone. A trade, an alert or a report's range
+  on a day or longer bar of any other market, or of a price-based chart, is that bar's date too
+  (`BarDates::daily`); everything else is the moment the bar opens. The engine hands the calendar
+  over with the times (`VisualOutput::calendar`, `LogEvent::calendar`, `BarContext::calendar`).
+  Trade hover, the report's alerts and dates, the logs' bar range and the debugger take it from
+  there. A log message on such a bar is written on the exchange's clock (`09:30 -05:00`), any other
+  in UTC. The MCP report gives the script's `time` as a UTC instant. What finds a bar
+  (`LogEvent::bar_time_ms`, `AlertEvent::time`, the debugger's stop) stays the stamp.
 - Another series' stock day, week or month: an intraday chart reads it only once its first session
   has opened, `calc_bars_count` included (`Session::before_first_session`); a bar of a day or more
   reads by date. A live tick without `lookahead_on` reads what there is now, so a bar the session
@@ -941,6 +959,15 @@ workers that fetch candles.
   `for` body whose condition variable turns series further down. Not measured: library functions
   (not warned). Tests keep bundled indicators, demos and the committed corpus scripts free of
   diagnostics. Bump `COMPILER_VERSION` when what a compile reports changes.
+- Indentation, as on TradingView (measured 2026-12-30). A block is exactly one level (four spaces
+  or a tab) under the line that opens it (`PINE2019`), and no other line is indented under one that
+  opens none (`PINE2018`). The first line of code may be indented by one to three
+  spaces, which count for nothing, and no further (`PINE1002`). Outside `()` and `[]` a
+  wrapped line takes any indentation but a multiple of four (`PINE1006`; inside them anything
+  goes). The one exception is a line after a comma between statements: at a multiple of four it is
+  a line of its own, otherwise a wrapped one. The lexer marks a too deep indent with `OverIndent`
+  after `Indent`, and the parser words it. The editor's Return indents a wrapped line by two
+  (`edit_ops::newline`).
 - Compile errors TradingView raises that the parser and checker mirror (measured 2026-11-30):
   `CE10025` (`syntax/parser.rs`: a collection inside the type template of `array`, `matrix` or `map`,
   with TradingView's own message per place, and `array[]`/`matrix[]`/`map[]`) and `CE10150`
@@ -976,6 +1003,17 @@ workers that fetch candles.
   `and`, `or` and `not` are bools whatever their operands are, known or not. Known gaps, left at
   `na`: a bool handed through a call chain (`g(f(true))` where `f` returns its parameter), through
   a tuple, by name (`h(x = true)`), or as a default value of the parameter.
+- An `na` has no type at run time either, so `nz()` of a missing int needs the checker: the calls
+  it types as int are listed in `CompiledProgram::int_nz` (a library's under the library, as
+  `request_blanks` are), and those give the int 0. A float gives the float 0, as does a source the
+  checker cannot type (an untyped parameter, a tuple element, `x = if …`, `request.security`).
+  What is int follows TradingView (`translate_light`, 2026-12-30): `ta.barssince`,
+  `ta.highestbars`, `ta.lowestbars` and places in strings and arrays always; `ta.valuewhen`,
+  `ta.change`, `ta.median`, `ta.mode`, `ta.range`, `fixnan` and the array and matrix statistics
+  where the source holds ints, an average too; `ta.highest`, `ta.sma`, `math.sum` and `math.avg`
+  never. A matrix `sum`, `diff`, `mult` or `pow` with a float *scalar* stays an int matrix, with a
+  float matrix or array not. Being int, these are refused as conditions. Many of them still give a
+  float at run time, so an `int` slot of a map takes a whole float (`Map::admit`).
 - `var x = for …` (also `while`, `for … in`, `varip`) stops at the first pass that reaches the end of
   its body, which fills the variable for good; until one does, the loop runs again on the next bar
   (`Session::run_loop_initializer`). Any reassignment before that fills it too, `x := na` included. A loop deeper in the initializer (`var x = if …` holding it)
@@ -1301,11 +1339,25 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
 - Problems copy button copies all problems (errors first); right-click a row copies it or just its
   message.
 - `pine_report::show` / `report_content` (chart settings) keep the compact look. The drawer's Report
-  has its own: `drawer/figures.rs` (net profit large, key figures, quieter ones, aligned `grid`),
+  has its own: `drawer/figures.rs` (net profit large, key figures, quieter ones, aligned `grid`; the
+  Risk and return card under them),
   `drawer/plot.rs` (the equity and simulation charts: scale at the right edge with the capital,
   readout under the pointer), `drawer/trades.rs` (aligned columns; bars held gives way first when
   narrow). Pictures in both themes: `cargo test --lib gallery_of_the_report -- --ignored` with
   `DEGENVIEW_GALLERY_DIR`.
+- A report figure is a `ui::pine::metric_help::Metric`: its name and what it means, with the info icon
+  that says it, the same in both layouts. A new figure gets a variant, never a bare label.
+- Two bases, never mixed. The Sharpe and Sortino ratios (`pine::strategy::performance`) are
+  TradingView's: monthly returns of closed trades (daily under three months; an open position counts
+  in the last period only), not annualised. Yearly growth, volatility and Omega
+  (`pine::strategy::risk`) come from the equity after the last bar that ends on each UTC day, open
+  positions included (a stock's day or longer ends with its last session, not where it is stamped; an
+  account that ends owing has no yearly growth), kept as sums in the broker so a bar costs the same
+  however long the run is. Growth needs a run of 30 days, the other two 30 returns. A bar still
+  forming counts as far as the market has got (`Session::reached`).
+- A figure is never cut: a card's grids take their columns from `figures::card_columns`, none
+  narrower than the card's widest name, value or aside, and an aside (or the headline's return)
+  that does not fit beside its value goes under it.
 - Report's Simulation card (`drawer/simulation.rs`) shows `pine::strategy::monte_carlo`: closed
   trades redrawn with replacement (fixed seed, so a report always gives the same figures). Drawing
   with replacement is what spreads the final equity (a sum of the drawn profits, so order never

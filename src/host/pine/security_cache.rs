@@ -85,6 +85,8 @@ struct Held {
     unsettled_from: Option<i64>,
     /// The version of the user's series it was fetched from; None for a provider's.
     version: Option<Version>,
+    /// The feed revision noted before it was fetched ([`DataSource::feed_revision`]).
+    feed: u64,
 }
 
 /// The version now of the series `key` reads, if it is one of the user's own.
@@ -97,6 +99,12 @@ fn version_of(key: &SecurityKey) -> Option<Version> {
         .then(|| changes::version_of(market.source(), market.as_str()))
 }
 
+/// The feed revision now of the series `key` reads.
+fn feed_of(key: &SecurityKey) -> u64 {
+    let (plain, _) = ticker::split(&key.symbol);
+    super::resolve_symbol(plain).map_or(0, |market| market.source().feed_revision(market.as_str()))
+}
+
 /// How many of `candles` open before the chart's end. A chart that ends earlier than the last one
 /// (bar replay) is not given what came after.
 fn before_end(candles: &[Kline], end_ms: Option<i64>) -> usize {
@@ -104,6 +112,13 @@ fn before_end(candles: &[Kline], end_ms: Option<i64>) -> usize {
 }
 
 impl Held {
+    fn read(&self) -> Read {
+        Read {
+            version: self.version,
+            feed: self.feed,
+        }
+    }
+
     /// The answer for a chart ending at `end_ms` that needs nothing from the source.
     fn answer(
         &self,
@@ -182,6 +197,14 @@ fn first_unsettled(
 /// One series in memory, alive while a [`SeriesHold`] keeps it.
 type Entry = Mutex<Held>;
 
+/// What a run first read a series as: a series another reader has read anew since is, for this
+/// one, still the one it computed from.
+#[derive(Clone, Copy)]
+struct Read {
+    version: Option<Version>,
+    feed: u64,
+}
+
 /// The series one consumer of the cache (a script's run) reads, kept while any clone of the hold
 /// lives. It keeps the latest of each series it asked for: a chart that came to start elsewhere
 /// (older history paged in) lets go of what was fetched for where it started before.
@@ -191,7 +214,7 @@ pub struct SeriesHold(Arc<Mutex<Holding>>);
 #[derive(Clone, Default)]
 struct Holding {
     /// What the replay going on, or the last one, asked for.
-    asked: HashMap<SecurityKey, Arc<Entry>>,
+    asked: HashMap<SecurityKey, (Arc<Entry>, Read)>,
     /// What was read before it, by this run or the one it replaces, until [`SeriesHold::settle`].
     inherited: Vec<Arc<Entry>>,
     /// The run, or one it replaces, asked for a series of the user's own data. It stays set: what
@@ -215,21 +238,21 @@ impl SeriesHold {
         let Holding {
             asked, inherited, ..
         } = &mut *holding;
-        for (_, entry) in asked.drain() {
+        for (_, (entry, _)) in asked.drain() {
             if !inherited.iter().any(|held| Arc::ptr_eq(held, &entry)) {
                 inherited.push(entry);
             }
         }
     }
 
-    /// Whether a series the run has read was rewritten since: what it computed from the earlier
-    /// bars no longer holds.
+    /// Whether a series the run has read was rewritten since, or is served by another feed: what
+    /// it computed from the earlier bars no longer holds.
     pub fn restated(&self) -> bool {
-        lock(&self.0).asked.iter().any(|(key, entry)| {
-            let held = lock(entry).version;
-            held.is_some_and(|held| {
-                version_of(key).is_some_and(|now| now.restated != held.restated)
-            })
+        lock(&self.0).asked.iter().any(|(key, (_, read))| {
+            read.feed != feed_of(key)
+                || read.version.is_some_and(|read| {
+                    version_of(key).is_some_and(|now| now.restated != read.restated)
+                })
         })
     }
 
@@ -248,8 +271,15 @@ impl SeriesHold {
         lock(&self.0).inherited = Vec::new();
     }
 
-    fn keep(&self, key: &SecurityKey, entry: &Arc<Entry>) {
-        lock(&self.0).asked.insert(key.clone(), Arc::clone(entry));
+    /// Keeps `entry`, noting what it was read as unless this replay has read the series before.
+    fn keep(&self, key: &SecurityKey, entry: &Arc<Entry>, read: Read) {
+        let mut holding = lock(&self.0);
+        match holding.asked.get_mut(key) {
+            Some((held, _)) => *held = Arc::clone(entry),
+            None => {
+                holding.asked.insert(key.clone(), (Arc::clone(entry), read));
+            }
+        }
     }
 }
 
@@ -272,6 +302,8 @@ pub(super) struct Reader<'a> {
     reach: Reaching<'a>,
     folded: bool,
     backs_off: bool,
+    /// [`feed_of`], which a test moves.
+    feed: &'a dyn Fn(&SecurityKey) -> u64,
 }
 
 impl SeriesCache {
@@ -284,6 +316,7 @@ impl SeriesCache {
             reach: &|_| Reach::Whole,
             folded: false,
             backs_off: false,
+            feed: &feed_of,
         }
     }
 
@@ -296,7 +329,7 @@ impl SeriesCache {
 
     /// What is held of `slot`'s series for another start or bar length: the one asked last, and of
     /// those the one that reaches furthest back.
-    fn relative(&self, slot: &Slot) -> Option<Held> {
+    fn relative(&self, slot: &Slot, feed: u64) -> Option<Held> {
         let series = slot.series();
         let relatives: Vec<Arc<Entry>> = lock(&self.entries)
             .iter()
@@ -307,7 +340,7 @@ impl SeriesCache {
         relatives
             .iter()
             .map(|entry| lock(entry).clone())
-            .filter(|held| !held.candles.is_empty() && held.version == now)
+            .filter(|held| !held.candles.is_empty() && held.version == now && held.feed == feed)
             .max_by_key(|held| {
                 let first = held.candles.first().map(|candle| candle.open_time);
                 (held.fetched_at, std::cmp::Reverse(first))
@@ -385,6 +418,10 @@ impl<'a> Reader<'a> {
             .get(slot)
             .and_then(Weak::upgrade)?;
         let mut held = lock(&entry).clone();
+        // Another feed's series is as good as not held.
+        if held.feed != (self.feed)(&slot.key) {
+            return None;
+        }
         if let (Some(then), Some(now)) = (held.version, version_of(&slot.key)) {
             // A series rewritten since is as good as not held.
             if then.restated != now.restated {
@@ -396,13 +433,13 @@ impl<'a> Reader<'a> {
             }
         }
         // Before anything is asked of the source: a series it fails to extend is still read.
-        self.hold.keep(&slot.key, &entry);
+        self.hold.keep(&slot.key, &entry, held.read());
         Some(held)
     }
 
     fn keep(&self, slot: Slot, held: Held) {
-        let key = slot.key.clone();
-        self.hold.keep(&key, &self.cache.store(slot, held));
+        let (key, read) = (slot.key.clone(), held.read());
+        self.hold.keep(&key, &self.cache.store(slot, held), read);
     }
 
     /// The candles of `key` that open before the chart's end, oldest first. `all` fetches the whole
@@ -466,8 +503,10 @@ impl<'a> Reader<'a> {
     ) -> Option<Vec<Kline>> {
         // Noted before the source is read, so that what arrives meanwhile is read again.
         let version = version_of(&slot.key);
+        let feed = (self.feed)(&slot.key);
         let fetched = |candles: Vec<Kline>| Held {
             version,
+            feed,
             unsettled_from: settle_ms
                 .and_then(|settle| first_unsettled(&candles, settle, now_ms, end_ms)),
             candles,
@@ -477,7 +516,7 @@ impl<'a> Reader<'a> {
         // This chart's own series, or the one held for another that this one's is made of.
         let (held, relative) = match self.held(slot) {
             Some(own) => (Some(own), false),
-            None => (self.cache.relative(slot), true),
+            None => (self.cache.relative(slot, feed), true),
         };
         let current = match held {
             Some(held) => match held.answer(end_ms, settle_ms, now_ms, self.folded) {
@@ -501,6 +540,10 @@ impl<'a> Reader<'a> {
             },
             current => current,
         };
+        // A change of feed while the source was asked may have joined two feeds' candles: what
+        // was joined is dropped for the series as a whole. A whole answer is given as it came,
+        // and held under the feed noted before it, so that the next ask reads it again.
+        let current = current.filter(|_| feed == (self.feed)(&slot.key));
         let current = match current {
             Some(current) => current,
             None => fetched(all()?),
@@ -586,6 +629,63 @@ mod tests {
             .held_by(&hold)
             .candles(&key(), chart(180), SETTLE, SEEDED, all, no_tail);
         (cache, hold)
+    }
+
+    /// Asks for the seeded series on feed revision `feed`, the source answering `closes` and
+    /// moving to `moves_to` while it does.
+    fn ask_on_feed(
+        cache: &SeriesCache,
+        hold: &SeriesHold,
+        feed: &Cell<u64>,
+        moves_to: u64,
+        close: f64,
+    ) -> Vec<(i64, f64)> {
+        let revision = |_: &SecurityKey| feed.get();
+        let mut reader = cache.held_by(hold);
+        reader.feed = &revision;
+        let answer = |times: &[i64]| {
+            feed.set(moves_to);
+            Some(candles(times, close))
+        };
+        let all = || answer(&[0, 60, 120, 180]);
+        let got = reader.candles(&key(), chart(240), SETTLE, LATER, all, |_| {
+            answer(&[120, 180])
+        });
+        closes(&got.expect("candles"))
+    }
+
+    #[test]
+    fn a_series_is_never_joined_across_feeds() {
+        // Another feed than the one held: the whole series again.
+        let (cache, hold) = seeded();
+        let feed = Cell::new(7);
+        let got = ask_on_feed(&cache, &hold, &feed, 7, 2.0);
+        assert_eq!(got, [(0, 2.0), (60, 2.0), (120, 2.0), (180, 2.0)]);
+        // The feed moves while the newest are asked for: they are not joined to what is held.
+        let (cache, hold) = seeded();
+        let feed = Cell::new(0);
+        let got = ask_on_feed(&cache, &hold, &feed, 7, 2.0);
+        assert_eq!(got, [(0, 2.0), (60, 2.0), (120, 2.0), (180, 2.0)]);
+    }
+
+    #[test]
+    fn an_answer_the_feed_moved_under_is_given_and_asked_again() {
+        let (cache, hold) = (SeriesCache::default(), SeriesHold::default());
+        let feed = Cell::new(0);
+        assert_eq!(ask_on_feed(&cache, &hold, &feed, 7, 1.0).len(), 4);
+        assert_eq!(ask_on_feed(&cache, &hold, &feed, 7, 2.0)[0], (0, 2.0));
+    }
+
+    #[test]
+    fn a_run_replays_though_another_has_read_its_series_anew() {
+        // A series both runs hold, read by one of them on a feed that has since moved.
+        let (cache, first) = (SeriesCache::default(), SeriesHold::default());
+        let feed = Cell::new(7);
+        ask_on_feed(&cache, &first, &feed, 7, 1.0);
+        let second = SeriesHold::default();
+        ask_on_feed(&cache, &second, &Cell::new(0), 0, 2.0);
+        assert!(!second.restated());
+        assert!(first.restated(), "whatever the series is read as now");
     }
 
     #[test]

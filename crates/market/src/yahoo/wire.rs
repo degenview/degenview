@@ -31,8 +31,8 @@ pub(super) fn is_charted(
     kind: Option<&str>,
     currency: Option<&str>,
 ) -> bool {
-    if index::find(symbol).is_some() {
-        kind == Some("INDEX") && currency == Some("USD")
+    if let Some(index) = index::find(symbol) {
+        kind == Some("INDEX") && currency == Some(index.currency())
     } else if let Some(contract) = contract::find(DataSource::Yahoo, symbol) {
         contract.is_described_by(kind, currency)
     } else if option::parse(symbol).is_some() {
@@ -89,9 +89,12 @@ pub(super) fn is_symbol(text: &str) -> bool {
     !text.is_empty()
         && text.len() <= 32
         && text.chars().any(|c| c.is_ascii_alphanumeric())
-        && text
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '=' | '^'))
+        && text.chars().all(|c| {
+            c.is_ascii_alphanumeric()
+                || matches!(c, '.' | '-' | '_' | '=' | '^')
+                // `M&M.NS`; [`path_segment`] and the query encoding keep it from splitting one.
+                || (c == '&' && yahoo_listing::find(text).is_some())
+        })
         && !text.split('/').any(|part| part == "." || part == "..")
 }
 
@@ -210,7 +213,9 @@ mod tests {
 
     #[test]
     fn only_a_ticker_is_a_symbol() {
-        for text in ["AAPL", "BRK-B", "BF.B", "^GSPC", "EURUSD=X", "A_B"] {
+        for text in [
+            "AAPL", "BRK-B", "BF.B", "^GSPC", "EURUSD=X", "A_B", "M&M.NS",
+        ] {
             assert!(is_symbol(text), "{text}");
         }
         for text in ["", "A B", "A/B", "..", "A?x=1", "A&B", "%41", "---"] {

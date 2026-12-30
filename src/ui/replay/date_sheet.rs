@@ -6,12 +6,13 @@ use crate::i18n::{datetime, tr};
 use eframe::egui::{self, Color32, RichText, Sense, Stroke, Vec2};
 
 use crate::clock::now_ms;
-use crate::service::system::timezone::local_utc_offset_secs;
+use crate::model::timezone::{bar_local_ms, effective_offset_secs, utc_from_local_ms};
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, time_text::date_text};
 use crate::ui::kit::{sheet, time_text::time_text};
 use crate::ui::theme;
 use degenview_market_core::calendar::{civil_from_days, days_from_civil};
+use degenview_market_core::market::bucket::Grid;
 
 /// Owned by the workspace; `show` mutates it. `open` gates the modal, `draft_ms` is the
 /// UTC instant (epoch milliseconds) the fields currently hold.
@@ -21,6 +22,8 @@ pub struct ReplayDateSheetState {
     draft_ms: i64,
     display_year: i64,
     display_month: i64,
+    /// The chart's grid when its bars are days or longer: they are picked by date alone.
+    daily: Option<Grid>,
 }
 
 impl ReplayDateSheetState {
@@ -32,13 +35,14 @@ impl ReplayDateSheetState {
 
     /// Open the sheet, seeding the draft to the midpoint of the loaded chart (or now
     /// when the chart has no data yet).
-    pub fn open(&mut self, timeline: &[i64]) {
+    pub fn open(&mut self, timeline: &[i64], daily: Option<Grid>) {
+        self.daily = daily;
         self.open = true;
         self.draft_ms = match range_of(timeline) {
             Some((lo, hi)) => lo + (hi - lo) / 2,
             None => now_ms(),
         };
-        (self.display_year, self.display_month, ..) = local_fields(self.draft_ms);
+        (self.display_year, self.display_month, ..) = local_fields(self.draft_ms, daily);
     }
 }
 
@@ -71,10 +75,11 @@ pub fn show(
                 let before_preset = state.draft_ms;
                 presets(ui, &mut state.draft_ms, range);
                 if state.draft_ms != before_preset {
-                    (state.display_year, state.display_month, ..) = local_fields(state.draft_ms);
+                    (state.display_year, state.display_month, ..) =
+                        local_fields(state.draft_ms, state.daily);
                 }
-                picker(ui, state, range);
-                snap_preview(ui, state.draft_ms, timeline);
+                picker(ui, state, timeline, range);
+                snap_preview(ui, state.draft_ms, timeline, state.daily);
                 buttons(ui, &mut result, state.draft_ms, range.is_some());
             });
     });
@@ -129,7 +134,12 @@ fn presets(ui: &mut egui::Ui, draft_ms: &mut i64, range: Option<(i64, i64)>) {
     });
 }
 
-fn picker(ui: &mut egui::Ui, state: &mut ReplayDateSheetState, range: Option<(i64, i64)>) {
+fn picker(
+    ui: &mut egui::Ui,
+    state: &mut ReplayDateSheetState,
+    timeline: &[i64],
+    range: Option<(i64, i64)>,
+) {
     let Some((lo, hi)) = range else {
         ui.label(RichText::new(tr!("Load a chart with data first.")).weak());
         return;
@@ -144,11 +154,13 @@ fn picker(ui: &mut egui::Ui, state: &mut ReplayDateSheetState, range: Option<(i6
             ui.spacing_mut().item_spacing.y = 6.0;
             calendar_header(ui, state, lo, hi);
             ui.add_space(7.0);
-            calendar_grid(ui, state, lo, hi);
-            ui.add_space(10.0);
-            ui.separator();
-            ui.add_space(8.0);
-            time_picker(ui, state, lo, hi);
+            calendar_grid(ui, state, timeline, lo, hi);
+            if state.daily.is_none() {
+                ui.add_space(10.0);
+                ui.separator();
+                ui.add_space(8.0);
+                time_picker(ui, state, lo, hi);
+            }
         });
 }
 
@@ -163,8 +175,8 @@ fn calendar_header(ui: &mut egui::Ui, state: &mut ReplayDateSheetState, lo: i64,
             .size(14.0),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let upper = local_fields(hi);
-            let lower = local_fields(lo);
+            let upper = local_fields(hi, state.daily);
+            let lower = local_fields(lo, state.daily);
             let current = month_index(state.display_year, state.display_month);
             if ui
                 .add_enabled(
@@ -188,11 +200,17 @@ fn calendar_header(ui: &mut egui::Ui, state: &mut ReplayDateSheetState, lo: i64,
     });
 }
 
-fn calendar_grid(ui: &mut egui::Ui, state: &mut ReplayDateSheetState, lo: i64, hi: i64) {
+fn calendar_grid(
+    ui: &mut egui::Ui,
+    state: &mut ReplayDateSheetState,
+    timeline: &[i64],
+    lo: i64,
+    hi: i64,
+) {
     let first_day = days_from_civil(state.display_year, state.display_month, 1);
     let offset = (first_day + 3).rem_euclid(7) as usize; // Monday-first; 1970-01-01 was Thursday.
     let month_days = days_in_month(state.display_year, state.display_month) as usize;
-    let selected = local_fields(state.draft_ms);
+    let selected = local_fields(state.draft_ms, state.daily);
     egui::Grid::new("replay-calendar-grid")
         .spacing([4.0, 3.0])
         .show(ui, |ui| {
@@ -211,12 +229,13 @@ fn calendar_grid(ui: &mut egui::Ui, state: &mut ReplayDateSheetState, lo: i64, h
             for slot in 0..(offset + month_days).div_ceil(7) * 7 {
                 if slot >= offset && slot - offset < month_days {
                     let day = (slot - offset + 1) as i64;
-                    let (hour, minute) = (selected.3, selected.4);
-                    let candidate =
-                        from_local(state.display_year, state.display_month, day, hour, minute);
-                    let enabled = from_local(state.display_year, state.display_month, day, 23, 59)
-                        >= lo
-                        && from_local(state.display_year, state.display_month, day, 0, 0) <= hi;
+                    let (candidate, enabled) = day_choice(
+                        (state.display_year, state.display_month, day),
+                        (selected.3, selected.4),
+                        timeline,
+                        (lo, hi),
+                        state.daily,
+                    );
                     let active = selected.0 == state.display_year
                         && selected.1 == state.display_month
                         && selected.2 == day;
@@ -250,6 +269,30 @@ fn calendar_grid(ui: &mut egui::Ui, state: &mut ReplayDateSheetState, lo: i64, h
         });
 }
 
+/// The instant a click on a day picks, and whether the chart has that day. `clock` is the hour and
+/// minute kept from the draft, which a daily chart has no use for.
+fn day_choice(
+    (year, month, day): (i64, i64, i64),
+    (hour, minute): (i64, i64),
+    timeline: &[i64],
+    (lo, hi): (i64, i64),
+    daily: Option<Grid>,
+) -> (i64, bool) {
+    if let Some(grid) = daily {
+        // Dates, not instants: a provider may stamp a day at its own midnight, not UTC's.
+        let date = days_from_civil(year, month, day);
+        let bar = timeline
+            .iter()
+            .rev()
+            .find(|t| grid.trading_day(**t) <= date);
+        let enabled = (grid.trading_day(lo)..=grid.trading_day(hi)).contains(&date);
+        return (bar.copied().unwrap_or(lo), enabled);
+    }
+    let enabled =
+        from_local(year, month, day, 23, 59) >= lo && from_local(year, month, day, 0, 0) <= hi;
+    (from_local(year, month, day, hour, minute), enabled)
+}
+
 /// The hour or the minute. Esc out of one being typed leaves the number, not the sheet. Returns
 /// whether it changed.
 fn clock_number(ui: &mut egui::Ui, value: &mut i64, last: i64) -> bool {
@@ -263,7 +306,7 @@ fn clock_number(ui: &mut egui::Ui, value: &mut i64, last: i64) -> bool {
 }
 
 fn time_picker(ui: &mut egui::Ui, state: &mut ReplayDateSheetState, lo: i64, hi: i64) {
-    let (year, month, day, mut hour, mut minute, _) = local_fields(state.draft_ms);
+    let (year, month, day, mut hour, mut minute, _) = local_fields(state.draft_ms, None);
     ui.horizontal(|ui| {
         ui.label(
             RichText::new(tr!("Time"))
@@ -279,7 +322,7 @@ fn time_picker(ui: &mut egui::Ui, state: &mut ReplayDateSheetState, lo: i64, hi:
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.label(
-                RichText::new(tr!("Local time"))
+                RichText::new(tr!("Chart time zone"))
                     .size(11.0)
                     .color(theme::text_tertiary()),
             );
@@ -297,7 +340,7 @@ fn shift_month(state: &mut ReplayDateSheetState, delta: i64) {
     state.display_month = index.rem_euclid(12) + 1;
 }
 
-fn snap_preview(ui: &mut egui::Ui, draft_ms: i64, timeline: &[i64]) {
+fn snap_preview(ui: &mut egui::Ui, draft_ms: i64, timeline: &[i64], daily: Option<Grid>) {
     let Some(bar) = snap_to(timeline, draft_ms) else {
         return;
     };
@@ -305,16 +348,17 @@ fn snap_preview(ui: &mut egui::Ui, draft_ms: i64, timeline: &[i64]) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
         scope_icon(ui);
-        let local_bar = bar + local_utc_offset_secs(bar) * 1_000;
-        ui.label(
-            RichText::new(tr!(
+        let local_bar = bar_local_ms(bar, daily);
+        let date = date_text(local_bar);
+        let text = match daily {
+            Some(_) => tr!("Snaps to the bar on {date}", date = date),
+            None => tr!(
                 "Snaps to the bar at {date} {time}",
-                date = date_text(local_bar),
+                date = date,
                 time = time_text(local_bar)
-            ))
-            .small()
-            .weak(),
-        );
+            ),
+        };
+        ui.label(RichText::new(text).small().weak());
     });
 }
 
@@ -369,14 +413,13 @@ fn split_utc(epoch_ms: i64) -> (i64, i64, i64, i64, i64, i64) {
     (year, month, day, rest / 3_600, rest % 3_600 / 60, rest % 60)
 }
 
-fn local_fields(epoch_ms: i64) -> (i64, i64, i64, i64, i64, i64) {
-    split_utc(epoch_ms + local_utc_offset_secs(epoch_ms) * 1_000)
+fn local_fields(epoch_ms: i64, daily: Option<Grid>) -> (i64, i64, i64, i64, i64, i64) {
+    split_utc(bar_local_ms(epoch_ms, daily))
 }
 
 fn from_local(year: i64, month: i64, day: i64, hour: i64, minute: i64) -> i64 {
     let local_ms = from_utc(year, month, day, hour, minute);
-    let first = local_ms - local_utc_offset_secs(local_ms) * 1_000;
-    local_ms - local_utc_offset_secs(first) * 1_000
+    utc_from_local_ms(local_ms, effective_offset_secs)
 }
 
 /// Build a UTC epoch-millisecond instant from calendar fields (seconds forced to zero).
@@ -417,6 +460,48 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_click_on_a_day_picks_that_days_daily_bar() {
+        use crate::model::timezone::{ChartTimezone, with_timezone};
+        // 2024-03-04, 05 and 06, 00:00 UTC.
+        let days = [1_709_510_400_000, 1_709_596_800_000, 1_709_683_200_000];
+        for zone in [ChartTimezone::NewYork, ChartTimezone::Frankfurt] {
+            with_timezone(zone, || {
+                let choice = day_choice(
+                    (2024, 3, 5),
+                    (0, 0),
+                    &days,
+                    (days[0], days[2]),
+                    Some(Grid::Utc),
+                );
+                assert_eq!(choice, (days[1], true), "{zone:?}");
+            });
+        }
+        // Alpaca stamps a day at New York midnight, 05:00 UTC here.
+        let stamped = days.map(|day| day + 5 * 3_600_000);
+        for (date, bar) in (4..).zip(stamped) {
+            let choice = day_choice(
+                (2024, 3, date),
+                (0, 0),
+                &stamped,
+                (stamped[0], stamped[2]),
+                Some(Grid::UsEquities),
+            );
+            assert_eq!(choice, (bar, true), "March {date}");
+        }
+    }
+
+    #[test]
+    fn the_sheet_reads_and_writes_the_charts_zone() {
+        use crate::model::timezone::{ChartTimezone, with_timezone};
+        with_timezone(ChartTimezone::Frankfurt, || {
+            // 2023-11-14 22:13 UTC is 23:13 in Berlin in winter.
+            let ms = 1_700_000_000_000 - 20_000;
+            assert_eq!(local_fields(ms, None), (2023, 11, 14, 23, 13, 0));
+            assert_eq!(from_local(2023, 11, 14, 23, 13), ms);
+        });
+    }
+
+    #[test]
     fn escape_out_of_a_number_is_not_the_sheets_too() {
         let mut value = 12;
         assert!(!crate::ui::kit::focus::testing::tab_then_escape(|ui| {
@@ -455,7 +540,7 @@ mod tests {
         assert_eq!(range_of(&[3_000, 1_000, 2_000]), Some((1_000, 3_000)));
         let mut state = ReplayDateSheetState::default();
         assert!(!state.is_open());
-        state.open(&[1_000, 2_000, 3_000]);
+        state.open(&[1_000, 2_000, 3_000], None);
         assert!(state.is_open());
         assert_eq!(state.draft_ms, 2_000);
     }
@@ -482,7 +567,7 @@ mod tests {
             .map(|i| 1_700_000_000_000 + i * 3_600_000)
             .collect();
         let mut state = ReplayDateSheetState::default();
-        state.open(&timeline);
+        state.open(&timeline, None);
         let mut screen = Screen::new(Vec2::new(900.0, 1_400.0));
         let mut last = None;
         for _ in 0..3 {
@@ -519,7 +604,7 @@ mod tests {
                 let mut screen = Screen::new(egui::vec2(520.0, 700.0));
                 theme::apply(&screen.ctx, app_theme);
                 let mut state = ReplayDateSheetState::default();
-                state.open(&timeline);
+                state.open(&timeline, None);
                 let mut last = None;
                 for _ in 0..4 {
                     last = Some(screen.run(Vec::new(), |ui| {
@@ -533,7 +618,7 @@ mod tests {
                     tr!("Start of data"),
                     tr!("Random"),
                     tr!("Time"),
-                    tr!("Local time"),
+                    tr!("Chart time zone"),
                     tr!("Cancel"),
                 ] {
                     assert!(word.starts_with('['), "{word} is not in the pseudo-locale");

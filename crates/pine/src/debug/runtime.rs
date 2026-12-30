@@ -17,6 +17,7 @@ use crate::runtime::types::RuntimeContext;
 use crate::runtime::value::RuntimeValue;
 use crate::syntax::ast::Statement;
 use crate::{Diagnostic, DiagnosticCategory, SourceRange};
+use degenview_market_core::market::bucket::Calendar;
 
 use super::breakpoints::{self, BreakpointSpec, CompiledBreakpoint};
 use super::commands::Resume;
@@ -70,7 +71,9 @@ pub trait Debugger: Send {
 #[derive(Clone, Debug, PartialEq)]
 pub struct BarContext {
     pub bar_index: i64,
+    /// The bar's `time` as the script reads it, and the calendar its bars follow.
     pub time_ms: i64,
+    pub calendar: Option<Calendar>,
     pub open: f64,
     pub high: f64,
     pub low: f64,
@@ -196,7 +199,8 @@ impl StopView<'_> {
         BarContext {
             request,
             bar_index: self.session.working.bar_index,
-            time_ms: bar.open_time,
+            time_ms: self.context.time,
+            calendar: self.session.calendar(),
             open: bar.open,
             high: bar.high,
             low: bar.low,

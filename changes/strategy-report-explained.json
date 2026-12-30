@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "The strategy report explains every figure: point at the info icon beside it, or click to keep the explanation open. It also has new figures of risk and return, among them the Sortino, Calmar and Omega ratios, the yearly growth and the recovery factor.",
+      "de": "Der Strategiebericht erklärt jede Kennzahl: Zeige auf das Info-Symbol daneben oder klicke, damit die Erklärung offen bleibt. Neu sind außerdem Kennzahlen zu Risiko und Rendite, darunter Sortino-, Calmar- und Omega-Ratio, jährliches Wachstum und Erholungsfaktor.",
+      "es": "El informe de la estrategia explica cada cifra: apunta al icono de información que tiene al lado o haz clic para dejar abierta la explicación. También incluye nuevas cifras de riesgo y rentabilidad, como los ratios de Sortino, Calmar y Omega, el crecimiento anual y el factor de recuperación.",
+      "hi": "स्ट्रैटेजी रिपोर्ट अब हर आँकड़ा समझाती है: उसके पास के जानकारी आइकन पर पॉइंटर ले जाएँ, या व्याख्या खुली रखने के लिए क्लिक करें। जोखिम और रिटर्न के नए आँकड़े भी हैं, जैसे सॉर्टिनो, कैल्मर और ओमेगा अनुपात, वार्षिक वृद्धि और रिकवरी फ़ैक्टर।",
+      "pl": "Raport strategii objaśnia każdy wskaźnik: wskaż ikonę informacji obok niego albo kliknij, aby objaśnienie pozostało otwarte. Zawiera też nowe wskaźniki ryzyka i zwrotu, między innymi Sortino, Calmara i Omega, roczny wzrost oraz współczynnik odrobienia strat.",
+      "ru": "Отчёт по стратегии объясняет каждый показатель: наведите указатель на значок справки рядом с ним или нажмите, чтобы пояснение осталось открытым. Добавлены и новые показатели риска и доходности, среди них коэффициенты Сортино, Кальмара и Омега, годовой рост и фактор восстановления.",
+      "zh": "策略报告现在会解释每项数据：将指针移到旁边的信息图标上即可查看，点击可让说明保持打开。报告还新增了风险与收益数据，包括索提诺比率、卡玛比率、欧米伽比率、年增长率和恢复因子。",
+      "zh-Hant": "策略報告現在會解釋每項數據：將指標移到旁邊的資訊圖示上即可查看，點擊可讓說明保持開啟。報告還新增了風險與報酬數據，包括索提諾比率、卡瑪比率、歐米伽比率、年成長率和恢復因子。"
+    }
+  }
+]

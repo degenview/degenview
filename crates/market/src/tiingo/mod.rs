@@ -31,7 +31,7 @@ use super::ports::credentials::Credentials;
 use super::ports::http::Pace;
 use super::venue::Venue;
 use super::venue::candles::{Candles, KeptCandles};
-use super::venue::info::{Caching, VenueInfo};
+use super::venue::info::{Caching, OlderPages, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use super::venue::streams::{CandleStream, QuoteStream};
@@ -93,6 +93,8 @@ impl Tiingo {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Tiingo,
     caching: Caching::Always(Duration::from_secs(1)),
+    // Its archive on this computer already holds the past.
+    older_pages: OlderPages::Refetch,
     pace: Some(Pace::Tiingo),
 };
 

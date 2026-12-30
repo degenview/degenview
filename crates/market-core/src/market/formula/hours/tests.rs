@@ -202,7 +202,7 @@ fn a_metal_keeps_the_hours_of_a_globex_future() {
         assert!(hours("OANDA:EUR_USD").spans(gold), "{gold:?}");
         assert!(!gold.spans(hours("OANDA:EUR_USD")), "{gold:?}");
     }
-    assert!(hours("BIQUOTE:XAUUSD").same(hours("OANDA:XAG_USD")));
+    assert!(hours("TIINGO:xauusd").same(hours("OANDA:XAG_USD")));
     assert!(hours("TIINGO:xauusd").cut_like(hours("TIINGO:eurusd")));
     // A dealer of the bazaar shuts for the night.
     for shop in ["BIQUOTE:XAUUSD_HRM", "BIQUOTE:USDTRY_HKN"] {

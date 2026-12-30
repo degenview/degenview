@@ -13,6 +13,7 @@ use crate::store::SharedStore;
 use crate::ui::chart::symbol_picker::SymbolPicker;
 use crate::ui::{ChartCard, PREVIEW_INSTANCE};
 use crate::workspace::StockListings;
+use degenview_market_core::market::bucket::Calendar;
 use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{Kline, Timeframe};
@@ -98,6 +99,8 @@ impl PreviewState {
             last_fetch: None,
             asked_restated: 0,
             candles_restated: 0,
+            asked_feed: 0,
+            candles_feed: None,
             fetched_for: None,
             range,
             older: OlderHistory::default(),
@@ -262,6 +265,18 @@ impl PreviewState {
             visible_range: crate::host::pine::chart::reads_visible_range(source)
                 .then(|| self.card.visible_open_range(&self.candles))
                 .flatten(),
+        }
+    }
+
+    /// The calendar the chart's bars follow.
+    pub fn bar_calendar(&self) -> Calendar {
+        let market = &self.market;
+        let grid = market
+            .source
+            .session_grid(&market.ticker, SessionMode::Regular);
+        Calendar {
+            grid,
+            timeframe: self.timeframe,
         }
     }
 

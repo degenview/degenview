@@ -372,7 +372,7 @@ impl ChartWorkspace {
             }
         };
         let now = now_ms();
-        let offset = timezone::local_utc_offset_secs(now);
+        let offset = crate::model::timezone::effective_offset_secs(now);
         let headline = session.capture.headline();
         let timeframe =
             headline.map_or_else(String::new, |chart| chart.timeframe().label().to_owned());
