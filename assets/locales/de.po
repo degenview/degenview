@@ -25387,6 +25387,54 @@ msgstr "MetaTrader 5 verbinden"
 msgid "Receiving"
 msgstr "Empfängt"
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Add the DegenView Expert Advisor to MetaTrader 5"
+msgstr "Den DegenView Expert Advisor zu MetaTrader 5 hinzufügen"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download DegenViewBridge.mq5. In MetaTrader, choose File ▸ Open Data Folder and put it in MQL5/Experts."
+msgstr "Lade DegenViewBridge.mq5 herunter. Wähle in MetaTrader File ▸ Open Data Folder und lege die Datei in MQL5/Experts ab."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Compile it"
+msgstr "Kompilieren"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Open the file in MetaEditor and press F7."
+msgstr "Öffne die Datei im MetaEditor und drücke F7."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Let MetaTrader reach DegenView"
+msgstr "MetaTrader den Zugriff auf DegenView erlauben"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "In Tools ▸ Options ▸ Expert Advisors, allow WebRequest for http://127.0.0.1:{port}."
+msgstr "Erlaube unter Tools ▸ Options ▸ Expert Advisors WebRequest für http://127.0.0.1:{port}."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Drag DegenViewBridge onto a chart and paste the token into InpToken"
+msgstr "DegenViewBridge auf einen Chart ziehen und das Token bei InpToken einfügen"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Log in first (a demo account works) and leave that chart open."
+msgstr "Melde dich zuerst an (ein Demokonto genügt) und lasse diesen Chart geöffnet."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Set InpUrl to http://127.0.0.1:{port}. Log in first (a demo account works) and leave that chart open."
+msgstr "Setze InpUrl auf http://127.0.0.1:{port}. Melde dich zuerst an (ein Demokonto genügt) und lasse diesen Chart geöffnet."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download the Expert Advisor"
+msgstr "Expert Advisor herunterladen"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "The server clock inputs assume GMT+2, and GMT+3 in US summer. If your broker keeps another clock, set InpStandardHours and InpDaylight."
+msgstr "Die Eingaben zur Serveruhr gehen von GMT+2 aus, im US-Sommer GMT+3. Läuft die Uhr deines Brokers anders, setze InpStandardHours und InpDaylight."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Waiting for the Expert Advisor to connect…"
+msgstr "Warte darauf, dass sich der Expert Advisor verbindet…"
+
 #: src/host/custom/mod.rs
 msgid "MetaTrader 5 is already set up. To connect it again, use More ▸ New token… on its card."
 msgstr "MetaTrader 5 ist schon eingerichtet. Um es erneut zu verbinden, wähle auf seiner Karte Mehr ▸ Neues Token…."

@@ -25423,6 +25423,54 @@ msgstr "MetaTrader 5 कनेक्ट करें"
 msgid "Receiving"
 msgstr "प्राप्त हो रहा है"
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Add the DegenView Expert Advisor to MetaTrader 5"
+msgstr "MetaTrader 5 में DegenView Expert Advisor जोड़ें"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download DegenViewBridge.mq5. In MetaTrader, choose File ▸ Open Data Folder and put it in MQL5/Experts."
+msgstr "DegenViewBridge.mq5 डाउनलोड करें। MetaTrader में File ▸ Open Data Folder चुनें और इसे MQL5/Experts में रखें।"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Compile it"
+msgstr "इसे कंपाइल करें"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Open the file in MetaEditor and press F7."
+msgstr "फ़ाइल को MetaEditor में खोलें और F7 दबाएँ।"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Let MetaTrader reach DegenView"
+msgstr "MetaTrader को DegenView तक पहुँचने दें"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "In Tools ▸ Options ▸ Expert Advisors, allow WebRequest for http://127.0.0.1:{port}."
+msgstr "Tools ▸ Options ▸ Expert Advisors में http://127.0.0.1:{port} के लिए WebRequest की अनुमति दें।"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Drag DegenViewBridge onto a chart and paste the token into InpToken"
+msgstr "DegenViewBridge को किसी चार्ट पर खींचें और टोकन को InpToken में पेस्ट करें"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Log in first (a demo account works) and leave that chart open."
+msgstr "पहले लॉग इन करें (डेमो खाता चलेगा) और वह चार्ट खुला रखें।"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Set InpUrl to http://127.0.0.1:{port}. Log in first (a demo account works) and leave that chart open."
+msgstr "InpUrl को http://127.0.0.1:{port} पर सेट करें। पहले लॉग इन करें (डेमो खाता चलेगा) और वह चार्ट खुला रखें।"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download the Expert Advisor"
+msgstr "Expert Advisor डाउनलोड करें"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "The server clock inputs assume GMT+2, and GMT+3 in US summer. If your broker keeps another clock, set InpStandardHours and InpDaylight."
+msgstr "सर्वर घड़ी के इनपुट GMT+2 मानते हैं, और अमेरिकी गर्मियों में GMT+3। अगर आपके ब्रोकर की घड़ी अलग है, तो InpStandardHours और InpDaylight सेट करें।"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Waiting for the Expert Advisor to connect…"
+msgstr "Expert Advisor के कनेक्ट होने की प्रतीक्षा है…"
+
 #: src/host/custom/mod.rs
 msgid "MetaTrader 5 is already set up. To connect it again, use More ▸ New token… on its card."
 msgstr "MetaTrader 5 पहले से सेट है। इसे फिर से कनेक्ट करने के लिए उसके कार्ड पर और ▸ नया टोकन… चुनें।"
