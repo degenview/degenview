@@ -3,6 +3,7 @@
 use super::{EditorState, signature};
 use crate::i18n::tr_n;
 use crate::model::editor_theme::{SurfaceColor, SyntaxRole};
+use crate::ui::chart::price_text::on_color;
 use crate::ui::editor_appearance::{Appearance, EditorFont};
 use crate::ui::theme;
 use eframe::egui::{self, Color32, Id, Margin, Stroke, Ui, Vec2, text_edit::TextEditState};
@@ -47,7 +48,7 @@ pub(super) fn draw_signature(
             job.append(", ", 0.0, plain(text));
         }
         let mut format = plain(if Some(index) == help.active {
-            theme::on_color(look.surface(SurfaceColor::PopupBackground))
+            on_color(look.surface(SurfaceColor::PopupBackground))
         } else {
             text
         });

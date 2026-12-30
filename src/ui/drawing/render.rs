@@ -5,6 +5,7 @@
 use crate::i18n::{tr, tr_n};
 use crate::model::{Anchor, PriceFormat};
 use crate::ui::chart::canvas::Backdrop;
+use crate::ui::chart::price_text;
 use crate::ui::theme;
 use degenview_market_core::Kline;
 use degenview_market_core::market::bucket::Calendar;
@@ -355,7 +356,7 @@ pub fn resize_ruler(a: Anchor, b: Anchor, corner: RulerCorner, to: Anchor) -> (A
 /// The neutral that marks a drawing on a chart painted `backdrop`: a gray that stands off it,
 /// whatever the drawing's own colour and the app's theme.
 pub(super) fn mark_color(backdrop: Color32) -> Color32 {
-    backdrop.lerp_to_gamma(theme::on_color(backdrop), 0.6)
+    backdrop.lerp_to_gamma(price_text::on_color(backdrop), 0.6)
 }
 
 /// What a grab point looks like.

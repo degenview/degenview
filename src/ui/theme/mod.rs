@@ -247,17 +247,6 @@ pub fn text_on(fill: Color32) -> Color32 {
         Color32::WHITE
     }
 }
-/// Black or white text, whichever reads on `fill`: dark on the greens and lighter colours white
-/// text washes out on, white on reds and darker fills.
-pub fn on_color(fill: Color32) -> Color32 {
-    let luminance =
-        0.299 * f32::from(fill.r()) + 0.587 * f32::from(fill.g()) + 0.114 * f32::from(fill.b());
-    if luminance > 140.0 {
-        Color32::BLACK
-    } else {
-        Color32::WHITE
-    }
-}
 /// [`text_primary`], [`text_secondary`] and [`text_tertiary`] for what is painted straight on
 /// `fill`, a chart's own background: the theme's where its text reads there, else shades of the
 /// ink that does.

@@ -1315,7 +1315,7 @@ pub(super) fn paint_price_tag(
         Align2::CENTER_CENTER,
         &label,
         style.price_font(),
-        theme::on_color(fill),
+        price_text::on_color(fill),
     );
 }
 
