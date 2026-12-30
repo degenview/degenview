@@ -17655,8 +17655,12 @@ msgid "To share this chart, DegenView uploads its image to {destination}."
 msgstr "要分享此图表，DegenView 会把它的图片上传到 {destination}。"
 
 #: src/ui/drawing/content/sheet.rs
-msgid "To show its text and the author's picture, DegenView sends this post's link to {host}, asks X's embed service for the author's picture and downloads it from X's image server. The few lines and the picture it gets back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
-msgstr "为了显示帖子文字和作者头像，DegenView 会把此帖子的链接发送到 {host}，向 X 的嵌入服务请求作者头像，并从 X 的图片服务器下载。获取到的几行文字和头像会保存在卡片上。除此之外不会发送任何内容：没有账户、没有 Cookie，也不涉及你的图表。"
+msgid "To show its text and the author's picture, DegenView sends this post's link to {host} and the author's handle to {avatar_host}, a service not run by X. Both see your IP address. The few lines and the picture they send back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
+msgstr "为了显示帖子文字和作者头像，DegenView 会把此帖子的链接发送到 {host}，并把作者的用户名发送到 {avatar_host}（并非由 X 运营的服务）。两者都能看到你的 IP 地址。返回的几行文字和头像会保存在卡片上。除此之外不会发送任何内容：没有账户、没有 Cookie，也没有任何与你的图表有关的信息。"
+
+#: src/ui/drawing/content/sheet.rs
+msgid "Avatars provided by Unavatar"
+msgstr "头像由 Unavatar 提供"
 
 #: src/model/alert/feed.rs src/model/mcp/activity.rs
 msgid "Today"
