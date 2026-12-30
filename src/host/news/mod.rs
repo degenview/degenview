@@ -133,9 +133,8 @@ fn fetch(feeds: &dyn Feeds, ask: &Ask, page: Option<&str>) -> Result<Answer, Err
         }
         Ask::Yahoo(subject) => {
             let name = match subject {
-                Subject::Coin { ticker } => feeds.coin_name(ticker).map(|name| {
+                Subject::Coin { ticker } => feeds.coin_name(ticker).inspect(|name| {
                     answer.coin = Some((ticker.clone(), name.clone()));
-                    name
                 }),
                 _ => None,
             };
