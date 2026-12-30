@@ -146,6 +146,8 @@ pub struct PaneFacts {
     /// The script names chart points that "Reset points" can ask for again.
     pub has_points: bool,
     pub visible: bool,
+    /// The pane's scale is fitted to the plotted values in view.
+    pub fit_visible: bool,
     pub order: VisualOrder,
 }
 
@@ -328,6 +330,8 @@ pub enum Command {
     /// Ask for every point of a pane's script again.
     PaneResetPoints(u64),
     PaneToggle(u64),
+    /// Fit a pane's scale to the plotted values in view, or back to all it draws.
+    PaneFitVisible(u64),
     PaneRemove(u64),
     PaneOrder(u64, VisualOrder),
     OpenPineStudio,
@@ -1247,6 +1251,11 @@ fn pane(instance: u64, facts: &Facts) -> Vec<Entry> {
                 tr!("Show")
             },
         ),
+        Item::new(
+            Command::PaneFitVisible(instance),
+            tr!("Fit to visible data"),
+        )
+        .checked(pane.fit_visible),
         Item::submenu(
             tr!("Visual order"),
             vec![

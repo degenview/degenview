@@ -2442,6 +2442,26 @@ fn a_chart_scrolled_back_fits_its_axes_to_the_bars_on_screen() {
     );
 }
 
+#[test]
+fn a_pane_fitted_to_the_visible_data_writes_its_axis_for_the_plots_alone() {
+    let source = "//@version=6\nindicator(\"Level\", overlay = false)\nplot(40 + bar_index % 10)\nhline(900)\n";
+    let mut harness = Harness::new(ChartCanvas::default());
+    let id = harness.card.add_pine_instance(None, "Level", source);
+    wait_for_run(&mut harness, id);
+    let highest = |harness: &mut Harness| {
+        let (drawn, _) = harness.draw();
+        axis_values_below(&drawn, SIZE.y * 0.7)
+            .into_iter()
+            .fold(f64::MIN, f64::max)
+    };
+    assert!(highest(&mut harness) > 100.0, "the level is on the scale");
+    harness.card.toggle_pane_fit_visible(id);
+    let fitted = highest(&mut harness);
+    assert!((40.0..=50.0).contains(&fitted), "{fitted}");
+    harness.card.toggle_pane_fit_visible(id);
+    assert!(highest(&mut harness) > 100.0, "and back");
+}
+
 /// Applies the bundled indicator `id` to the harness's chart and draws until its run has arrived.
 pub(super) fn add_bundled(harness: &mut Harness, id: &str) {
     let indicator = crate::model::pine::bundled::find(id).expect("a bundled indicator");

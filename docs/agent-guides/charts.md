@@ -172,8 +172,8 @@ Read [chart overlays](../chart-overlays.md) first.
 - Resolve canvas/theme once per frame with `CanvasStyle::resolve`; painters never read canvas colors
   from `theme::*`. Grid and axis labels share `degenview_chart_core::axis::{price,time}` (via `PriceScale::axis_ticks` and `ChartCard::time_labels`). Price range,
   visible-window, pane-split geometry stay pure in `model/chart/canvas/mod.rs`.
-- Pane order lives in the `PineInstance` list, collapse and dragged height in `PineInstance::pane`
-  (`PaneLayout`); maximize is card view state. Buttons report clicks, `ChartCard` applies them.
+- Pane order lives in the `PineInstance` list, collapse, dragged height, axis stretch and what the
+  scale is fitted to in `PineInstance::pane` (`PaneLayout`); maximize is card view state. Buttons report clicks, `ChartCard` applies them.
 - Templates snapshot `ChartAppearance`. Apply with `ChartCard::apply_template`; plan all
   apply-to-all changes before applying any, so type changes go through `set_chart_type`.
   `ChartTemplateStore` re-reads before writes, refuses to overwrite undecodable rows.

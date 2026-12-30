@@ -437,6 +437,7 @@ impl ChartWorkspace {
                         name: instance.name.clone(),
                         has_points: self.charts[index].chart.has_point_inputs(instance.id),
                         visible: instance.visible,
+                        fit_visible: instance.pane.fit_visible,
                         order: instance.visual_order,
                     });
             }
@@ -760,6 +761,9 @@ impl ChartWorkspace {
                 self.settings_chart = Some(chart_id);
             }
             Command::PaneToggle(instance) => self.toggle_script(chart_id, instance),
+            Command::PaneFitVisible(instance) => {
+                self.charts[index].chart.toggle_pane_fit_visible(instance);
+            }
             Command::PaneResetPoints(instance) => self.reset_points(chart_id, instance),
             Command::PaneRemove(instance) => {
                 self.edit_script(chart_id, &ScriptCommand::Remove(instance));

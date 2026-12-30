@@ -1,4 +1,6 @@
 use super::*;
+use crate::model::chart::canvas::{PaneFit, PaneScaling};
+use degenview_pine::outputs::{HorizontalLine, LineStyle};
 
 #[test]
 fn contained_center_keeps_an_item_inside_the_bounds() {
@@ -323,7 +325,7 @@ fn a_script_panes_scale_makes_room_for_its_markers() {
             markers: vec![marker(MarkerLocation::Absolute), marker(location)],
             ..VisualOutput::default()
         };
-        super::scripts::pane_scale(&pine, visible, &[], plot, 6.0, 1.0).y(20.0)
+        super::scripts::pane_scale(&pine, visible, &[], plot, 6.0, PaneScaling::default()).y(20.0)
     };
     // A stretch of the pane's axis shows half the span about the same middle.
     let pine = VisualOutput {
@@ -331,12 +333,64 @@ fn a_script_panes_scale_makes_room_for_its_markers() {
         markers: vec![marker(MarkerLocation::Absolute)],
         ..VisualOutput::default()
     };
-    let fitted = super::scripts::pane_scale(&pine, visible, &[], plot, 6.0, 1.0);
-    let taller = super::scripts::pane_scale(&pine, visible, &[], plot, 6.0, 2.0);
+    let fitted = super::scripts::pane_scale(&pine, visible, &[], plot, 6.0, PaneScaling::default());
+    let stretched = PaneScaling {
+        zoom: 2.0,
+        ..PaneScaling::default()
+    };
+    let taller = super::scripts::pane_scale(&pine, visible, &[], plot, 6.0, stretched);
     let span = |scale: &PriceScale| scale.maximum - scale.minimum;
     assert!((span(&taller) - span(&fitted) / 2.0).abs() < 1e-9);
     let middle = |scale: &PriceScale| (scale.maximum + scale.minimum) / 2.0;
     assert!((middle(&taller) - middle(&fitted)).abs() < 1e-9);
+    // Fitted to the visible data, a marker at a bar's price is off the scale and asks for no room.
+    let visible_data = PaneScaling {
+        fit: PaneFit::Visible,
+        ..PaneScaling::default()
+    };
+    let mut plotted = marker(MarkerLocation::Absolute);
+    plotted.size = Size::Tiny;
+    let with = |others: Vec<MarkerOutput>| {
+        let pine = VisualOutput {
+            bar_count: 2,
+            markers: std::iter::once(plotted.clone()).chain(others).collect(),
+            ..VisualOutput::default()
+        };
+        span(&super::scripts::pane_scale(
+            &pine,
+            visible,
+            &[],
+            plot,
+            6.0,
+            visible_data,
+        ))
+    };
+    assert_eq!(
+        with(vec![marker(MarkerLocation::AboveBar)]),
+        with(Vec::new())
+    );
+    // With nothing plotted the setting changes nothing.
+    let level = VisualOutput {
+        bar_count: 2,
+        hlines: [30.0, 70.0]
+            .map(|value| HorizontalLine {
+                id: 0,
+                value,
+                color: 0,
+                title: None,
+                style: LineStyle::Dashed,
+                width: 1,
+                display: DISPLAY_PANE,
+                editable: true,
+            })
+            .to_vec(),
+        ..VisualOutput::default()
+    };
+    let levels = |scaling| {
+        let scale = super::scripts::pane_scale(&level, visible, &[], plot, 6.0, scaling);
+        (scale.minimum, scale.maximum)
+    };
+    assert_eq!(levels(visible_data), levels(PaneScaling::default()));
     // Half of a huge square and 3 points, past the usual padding on each side.
     let roomy = under_top(MarkerLocation::Absolute);
     assert!(roomy > 28.5 + 10.0, "{roomy}");

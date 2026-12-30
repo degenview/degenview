@@ -164,6 +164,23 @@ as it was; that Scale price chart only changes the range at once and is saved wi
 compared:** Auto and Scale price chart only under Percent and Indexed (TradingView greys Auto out there;
 here the row stays enabled and a pinned range survives a mode change, as the sections above say).
 
+## Script panes
+
+A script in a pane of its own (RSI, MACD, any `overlay = false` script) has its own scale, which the
+modes above never touch. It is fitted to the bars in view each frame, then stretched by the pane's axis
+drag (`PaneLayout::zoom`). **Fit to visible data** in the pane's right-click menu chooses what the fit
+takes in (`PaneFit`, `ui::pine::geometry::pane_domain`):
+
+| | Takes in | Padding |
+| --- | --- | --- |
+| Off, the default (`PaneFit::Everything`) | Plots, the baseline of histograms, columns and areas, levels (`hline`), drawings, and the bar prices markers hang off | 10% |
+| On (`PaneFit::Visible`) | The plotted values in view alone: plots, `plotcandle` wicks, `location.absolute` markers and fills | 5% |
+
+With it on an RSI that stays between 30 and 50 fills the pane; its 70 level and a histogram's zero line
+may lie outside. With nothing plotted in view it fits everything, so a pane is never without a scale.
+The choice is layout, as the pane's height is: saved with the chart (`pane_fit_visible`, left out while
+off), not an undo step, and it does not mark a saved layout as changed.
+
 ## The corner button
 
 A small button sits where the price axis meets the time axis (`ui::chart::scale_menu`): the cell right of

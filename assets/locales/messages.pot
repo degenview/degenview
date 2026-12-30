@@ -9385,6 +9385,10 @@ msgstr ""
 msgid "First reported as {value}"
 msgstr ""
 
+#: src/model/chart/context/mod.rs
+msgid "Fit to visible data"
+msgstr ""
+
 #: src/model/pine/bundled/mod.rs
 msgid ""
 "Fits a straight line through the last N closes and draws bands a multiple of "

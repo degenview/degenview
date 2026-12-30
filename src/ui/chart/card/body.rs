@@ -540,7 +540,7 @@ pub(super) fn report_hover(
             plot,
             *pane,
             view.slot_width,
-            spec.zoom,
+            spec.scaling,
         )
         .map(|scale| HoverLevel::Pane {
             id: *id,

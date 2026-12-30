@@ -24358,6 +24358,9 @@ msgstr "反转刻度"
 msgid "Auto (fits data to screen)"
 msgstr "自动（数据适应屏幕）"
 
+msgid "Fit to visible data"
+msgstr "适应可见数据"
+
 msgid "Scale price chart only"
 msgstr "仅缩放价格图表"
 

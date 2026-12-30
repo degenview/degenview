@@ -565,6 +565,7 @@ fn a_script_pane_menu_acts_on_its_instance() {
         has_points: false,
         name: "RSI".to_owned(),
         visible: true,
+        fit_visible: true,
         order: VisualOrder::Front,
     });
     let menu = menu(&pane, &facts);
@@ -574,6 +575,9 @@ fn a_script_pane_menu_acts_on_its_instance() {
         "Pine logs"
     );
     assert_eq!(find(&menu, &Command::PaneToggle(4)).unwrap().label, "Hide");
+    let fit = find(&menu, &Command::PaneFitVisible(4)).unwrap();
+    assert_eq!(fit.label, "Fit to visible data");
+    assert!(fit.checked);
     let remove = find(&menu, &Command::PaneRemove(4)).unwrap();
     assert!(remove.destructive);
     let order = items(&menu)

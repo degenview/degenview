@@ -24673,6 +24673,9 @@ msgstr "स्केल उलटें"
 msgid "Auto (fits data to screen)"
 msgstr "ऑटो (डेटा को स्क्रीन में फ़िट करें)"
 
+msgid "Fit to visible data"
+msgstr "दिख रहे डेटा में फ़िट करें"
+
 msgid "Scale price chart only"
 msgstr "केवल कीमत चार्ट को स्केल करें"
 

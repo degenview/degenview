@@ -735,6 +735,35 @@ pub const MIN_PANE_HEIGHT: f32 = 48.0;
 /// The smallest a maximized pane is worth drawing.
 const MIN_MAXIMIZED_HEIGHT: f32 = 60.0;
 
+/// What a script pane's value scale is fitted to.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum PaneFit {
+    /// Everything the pane draws on the bars in view: plots and the baseline of filled ones,
+    /// levels, drawings, and the bar prices its markers hang off.
+    #[default]
+    Everything,
+    /// The plotted values in view alone, so a line that stays between 30 and 50 fills the pane
+    /// whatever levels lie outside. With nothing plotted in view it is [`Self::Everything`].
+    Visible,
+}
+
+/// How a script pane's value scale is made from what the script draws.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PaneScaling {
+    pub fit: PaneFit,
+    /// How far the fitted range is stretched about its centre; `1.0` is none.
+    pub zoom: f64,
+}
+
+impl Default for PaneScaling {
+    fn default() -> Self {
+        Self {
+            fit: PaneFit::default(),
+            zoom: 1.0,
+        }
+    }
+}
+
 /// What the layout needs to know of one script pane.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PaneSpec {
@@ -743,8 +772,7 @@ pub struct PaneSpec {
     /// The height the user dragged the pane to, as a fraction of the chart's height. `None` is the
     /// default: [`PANE_SHARE`] of the chart split equally between the expanded panes.
     pub share: Option<f32>,
-    /// How far the pane's value scale is stretched; `1.0` is none.
-    pub zoom: f64,
+    pub scaling: PaneScaling,
 }
 
 impl PaneSpec {
@@ -754,7 +782,14 @@ impl PaneSpec {
             id,
             collapsed: layout.collapsed,
             share: layout.share,
-            zoom: layout.zoom.unwrap_or(1.0),
+            scaling: PaneScaling {
+                fit: if layout.fit_visible {
+                    PaneFit::Visible
+                } else {
+                    PaneFit::Everything
+                },
+                zoom: layout.zoom.unwrap_or(1.0),
+            },
         }
     }
 }
