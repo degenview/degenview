@@ -1014,6 +1014,30 @@ mod tests {
         assert!(other.drawing_templates().defaults().is_empty());
     }
 
+    /// A template that hides a drawing on some timeframes is the look of the tool's next drawing
+    /// too, not only its style: the next one is shown on the same timeframes.
+    #[test]
+    fn a_restyle_hands_its_timeframes_to_the_next_drawing() {
+        let mut workspace = empty_workspace(13);
+        let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1]);
+        let mut drawing = rectangle(1, 100);
+        let hidden =
+            crate::model::Visibility::ALL.with_row(crate::model::VisibilityRow::Weeks, false);
+        drawing.set_visibility(hidden);
+        workspace.apply_drawing_commands(chart, vec![DrawingCommand::Style { id: 1, drawing }]);
+        assert_eq!(
+            workspace.drawing_templates().default_visibility()[&Tool::Rectangle],
+            hidden
+        );
+        assert!(
+            !workspace
+                .drawing_templates()
+                .default_visibility()
+                .contains_key(&Tool::Ellipse),
+            "another tool keeps its own"
+        );
+    }
+
     // MARK: Zoom steps
 
     /// What the grid does when a card reports a zoom: record the view it left.

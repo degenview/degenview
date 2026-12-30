@@ -14,15 +14,19 @@ use crate::clock::now_ms;
 use crate::model::chart::template::{TemplateError, TemplateId, new_user_id};
 use crate::model::drawings::synced::Reach;
 use crate::model::drawings::template::{DrawingTemplate, TemplateBook, style_for};
-use crate::model::{CursorMode, DrawingStyle, Tool};
+use crate::model::{CursorMode, DrawingStyle, Tool, Visibility};
 use crate::store::{Document, SharedStore, Store};
 use degenview_market_core::lock::lock;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const TABLE: &str = "drawing_template";
 const DEFAULTS_KEY: &str = "drawing.defaults";
+/// The timeframes each tool's next drawing is shown on: the look's other half, kept apart from
+/// `drawing.defaults` so a build from before it was kept still reads that setting whole.
+const VISIBILITY_KEY: &str = "drawing.default_visibility";
 const PREFS_KEY: &str = "drawing.prefs";
 /// How long the defaults read from the store are trusted before another tab's change is looked
 /// for.
@@ -237,7 +241,10 @@ impl Store {
 pub struct DrawingTemplateStore {
     store: SharedStore,
     book: TemplateBook,
+    /// `book`'s templates, shared with the charts' frames so a frame copies nothing.
+    shared_templates: Arc<[DrawingTemplate]>,
     defaults: HashMap<Tool, DrawingStyle>,
+    default_visibility: HashMap<Tool, Visibility>,
     /// Why the saved templates could not be read; nothing is written while it is set.
     load_error: Option<String>,
     /// Why the defaults could not be read; they are not written while it is set.
@@ -250,7 +257,9 @@ impl DrawingTemplateStore {
         let mut this = Self {
             store,
             book: TemplateBook::default(),
+            shared_templates: Arc::from([]),
             defaults: HashMap::new(),
+            default_visibility: HashMap::new(),
             load_error: None,
             defaults_error: None,
             read_at: Instant::now(),
@@ -264,7 +273,7 @@ impl DrawingTemplateStore {
         let store = lock(&shared);
         match store.drawing_templates_strict() {
             Ok(templates) => {
-                self.book = TemplateBook::new(templates);
+                self.set_book(TemplateBook::new(templates));
                 self.load_error = None;
             }
             Err(error) => self.load_error = Some(error.to_string()),
@@ -280,6 +289,10 @@ impl DrawingTemplateStore {
             }
             Err(error) => self.defaults_error = Some(error.to_string()),
         }
+        match store.setting_strict::<HashMap<Tool, Visibility>>(VISIBILITY_KEY) {
+            Ok(visibility) => self.default_visibility = visibility.unwrap_or_default(),
+            Err(error) => self.defaults_error = Some(error.to_string()),
+        }
         self.read_at = Instant::now();
     }
 
@@ -291,6 +304,16 @@ impl DrawingTemplateStore {
         }
     }
 
+    fn set_book(&mut self, book: TemplateBook) {
+        self.shared_templates = book.saved().into();
+        self.book = book;
+    }
+
+    /// The saved templates, for sharing: cloning the handle copies none of them.
+    pub fn templates(&self) -> Arc<[DrawingTemplate]> {
+        Arc::clone(&self.shared_templates)
+    }
+
     pub fn book(&self) -> &TemplateBook {
         &self.book
     }
@@ -298,6 +321,11 @@ impl DrawingTemplateStore {
     /// The user's default styles by tool; a tool without one starts from its built-in look.
     pub fn defaults(&self) -> &HashMap<Tool, DrawingStyle> {
         &self.defaults
+    }
+
+    /// The timeframes a tool's next drawing is shown on; a tool without one shows everywhere.
+    pub fn default_visibility(&self) -> &HashMap<Tool, Visibility> {
+        &self.default_visibility
     }
 
     pub fn load_error(&self) -> Option<&str> {
@@ -331,7 +359,7 @@ impl DrawingTemplateStore {
                 .replace_drawing_templates(book.saved())
                 .map_err(|error| format!("Could not save the template: {error}"))?;
         }
-        self.book = book;
+        self.set_book(book);
         result
     }
 
@@ -341,20 +369,22 @@ impl DrawingTemplateStore {
         tool: Tool,
         style: &DrawingStyle,
         text: Option<String>,
+        visibility: Visibility,
     ) -> Result<TemplateId, String> {
         let style = *style;
-        self.mutate(|book| book.save(new_user_id(), name, tool, style, text, now_ms()))
+        self.mutate(|book| book.save(new_user_id(), name, tool, style, text, visibility, now_ms()))
     }
 
-    /// Saves over the template `id`: it keeps its name and takes `style` and `text`.
+    /// Saves over the template `id`: it keeps its name and takes `style`, `text` and `visibility`.
     pub fn save_over(
         &mut self,
         id: TemplateId,
         style: &DrawingStyle,
         text: Option<String>,
+        visibility: Visibility,
     ) -> Result<(), String> {
         let style = *style;
-        self.mutate(|book| book.save_over(id, style, text, now_ms()))
+        self.mutate(|book| book.save_over(id, style, text, visibility, now_ms()))
     }
 
     pub fn rename(&mut self, id: TemplateId, name: &str) -> Result<(), String> {
@@ -365,35 +395,48 @@ impl DrawingTemplateStore {
         self.mutate(|book| book.delete(id))
     }
 
-    /// Makes `style` the style new drawings of `tool` start with.
-    pub fn set_default(&mut self, tool: Tool, style: &DrawingStyle) -> Result<(), String> {
-        self.write_defaults(|defaults| {
+    /// Makes `style` and `visibility` the look new drawings of `tool` start with.
+    pub fn set_default(
+        &mut self,
+        tool: Tool,
+        style: &DrawingStyle,
+        visibility: Visibility,
+    ) -> Result<(), String> {
+        self.write_defaults(|defaults, shown| {
             defaults.insert(tool, style.sanitized());
+            set_shown(shown, tool, visibility);
         })
     }
 
     /// Makes `style` the look of `tool`'s next drawing, as a restyle does. Whether that differs
     /// is judged against the stored defaults, never this store's copy, which another tab may
     /// have outdated. A look the next drawing would have anyway stores nothing.
-    pub fn remember(&mut self, tool: Tool, style: &DrawingStyle) -> Result<(), String> {
+    pub fn remember(
+        &mut self,
+        tool: Tool,
+        style: &DrawingStyle,
+        visibility: Visibility,
+    ) -> Result<(), String> {
         let style = style.sanitized();
-        self.write_defaults(|defaults| {
+        self.write_defaults(|defaults, shown| {
             if style_for(tool, defaults) != style {
                 defaults.insert(tool, style);
             }
+            set_shown(shown, tool, visibility);
         })
     }
 
     /// Goes back to the built-in look for `tool`.
     pub fn reset_default(&mut self, tool: Tool) -> Result<(), String> {
-        self.write_defaults(|defaults| {
+        self.write_defaults(|defaults, shown| {
             defaults.remove(&tool);
+            shown.remove(&tool);
         })
     }
 
     fn write_defaults(
         &mut self,
-        change: impl FnOnce(&mut HashMap<Tool, DrawingStyle>),
+        change: impl FnOnce(&mut HashMap<Tool, DrawingStyle>, &mut HashMap<Tool, Visibility>),
     ) -> Result<(), String> {
         if let Some(error) = &self.defaults_error {
             return Err(format!(
@@ -408,16 +451,24 @@ impl DrawingTemplateStore {
                 .setting_strict::<HashMap<Tool, DrawingStyle>>(DEFAULTS_KEY)
                 .map_err(DefaultsError::Unreadable)?
                 .unwrap_or_default();
-            let stored = defaults.clone();
-            change(&mut defaults);
+            let mut shown = store
+                .setting_strict::<HashMap<Tool, Visibility>>(VISIBILITY_KEY)
+                .map_err(DefaultsError::Unreadable)?
+                .unwrap_or_default();
+            let (stored, stored_shown) = (defaults.clone(), shown.clone());
+            change(&mut defaults, &mut shown);
             if defaults != stored {
                 store.set_setting(DEFAULTS_KEY, &defaults)?;
             }
-            Ok(defaults)
+            if shown != stored_shown {
+                store.set_setting(VISIBILITY_KEY, &shown)?;
+            }
+            Ok((defaults, shown))
         });
         match written {
-            Ok(defaults) => {
+            Ok((defaults, shown)) => {
                 self.defaults = defaults;
+                self.default_visibility = shown;
                 Ok(())
             }
             Err(DefaultsError::Unreadable(error)) => {
@@ -457,6 +508,15 @@ impl DrawingTemplateStore {
 }
 
 /// Why a change to the default styles was not saved.
+/// Keeps only a visibility that differs from showing everywhere, which a missing entry says.
+fn set_shown(shown: &mut HashMap<Tool, Visibility>, tool: Tool, visibility: Visibility) {
+    if visibility == Visibility::default() {
+        shown.remove(&tool);
+    } else {
+        shown.insert(tool, visibility);
+    }
+}
+
 enum DefaultsError {
     Unreadable(rusqlite::Error),
     Save(rusqlite::Error),
@@ -471,7 +531,7 @@ impl From<rusqlite::Error> for DefaultsError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::MagnetMode;
+    use crate::model::{MagnetMode, VisibilityRow};
     use std::sync::{Arc, Mutex};
 
     fn shared() -> SharedStore {
@@ -493,7 +553,7 @@ mod tests {
         let late = format!("INSERT INTO setting (key, value) VALUES ('{DEFAULTS_KEY}', '7')");
 
         let saved = while_another_writes(&path, &late, || {
-            templates.set_default(Tool::Rectangle, &style(2.0))
+            templates.set_default(Tool::Rectangle, &style(2.0), Visibility::ALL)
         });
 
         assert!(saved.is_err());
@@ -515,9 +575,11 @@ mod tests {
             custom.use_one_color = true;
             custom.text.size = 20.0;
             templates
-                .save("Mine", tool, &custom, None)
+                .save("Mine", tool, &custom, None, Visibility::ALL)
                 .unwrap_or_else(|error| panic!("{tool:?}: {error}"));
-            templates.set_default(tool, &custom).unwrap();
+            templates
+                .set_default(tool, &custom, Visibility::ALL)
+                .unwrap();
         }
         // A new session reads every one back, for the tool it was saved for.
         let mut again = DrawingTemplateStore::new(store);
@@ -541,10 +603,10 @@ mod tests {
         let store = shared();
         let mut templates = DrawingTemplateStore::new(store.clone());
         let id = templates
-            .save("Zone", Tool::Rectangle, &style(5.0), None)
+            .save("Zone", Tool::Rectangle, &style(5.0), None, Visibility::ALL)
             .expect("saved");
         let other = templates
-            .save("Ring", Tool::Ellipse, &style(3.0), None)
+            .save("Ring", Tool::Ellipse, &style(3.0), None, Visibility::ALL)
             .expect("saved");
         templates.rename(other, "Halo").expect("renamed");
 
@@ -562,10 +624,16 @@ mod tests {
         let shared = shared();
         let mut first = DrawingTemplateStore::new(shared.clone());
         let id = first
-            .save("Zone", Tool::Rectangle, &style(2.0), Some("Support".into()))
+            .save(
+                "Zone",
+                Tool::Rectangle,
+                &style(2.0),
+                Some("Support".into()),
+                Visibility::ALL,
+            )
             .unwrap();
         first
-            .save_over(id, &style(7.0), Some("Resistance".into()))
+            .save_over(id, &style(7.0), Some("Resistance".into()), Visibility::ALL)
             .unwrap();
         let second = DrawingTemplateStore::new(shared);
         let template = second.book().get(id).expect("saved");
@@ -577,7 +645,11 @@ mod tests {
             ),
             ("Zone", 7.0, Some("Resistance"))
         );
-        assert!(first.save_over(id + 1, &style(1.0), None).is_err());
+        assert!(
+            first
+                .save_over(id + 1, &style(1.0), None, Visibility::ALL)
+                .is_err()
+        );
     }
 
     #[test]
@@ -586,10 +658,10 @@ mod tests {
         let mut first = DrawingTemplateStore::new(store.clone());
         let mut second = DrawingTemplateStore::new(store.clone());
         first
-            .save("From one", Tool::Arc, &style(1.0), None)
+            .save("From one", Tool::Arc, &style(1.0), None, Visibility::ALL)
             .unwrap();
         second
-            .save("From two", Tool::Arc, &style(2.0), None)
+            .save("From two", Tool::Arc, &style(2.0), None, Visibility::ALL)
             .unwrap();
         let reread = DrawingTemplateStore::new(store);
         let names: Vec<&str> = reread
@@ -601,7 +673,7 @@ mod tests {
         assert_eq!(names, vec!["From one", "From two"]);
         // A clash is reported and changes nothing.
         let error = second
-            .save("from ONE", Tool::Arc, &style(3.0), None)
+            .save("from ONE", Tool::Arc, &style(3.0), None, Visibility::ALL)
             .unwrap_err();
         assert!(error.contains("already exists"), "{error}");
         assert_eq!(second.book().saved().len(), 2);
@@ -622,7 +694,7 @@ mod tests {
         let mut templates = DrawingTemplateStore::new(store.clone());
         assert!(templates.load_error().is_some());
         let error = templates
-            .save("New", Tool::Arc, &style(1.0), None)
+            .save("New", Tool::Arc, &style(1.0), None, Visibility::ALL)
             .unwrap_err();
         assert!(error.contains("could not be read"), "{error}");
         assert!(store.lock().unwrap().drawing_templates_strict().is_err());
@@ -632,11 +704,15 @@ mod tests {
     fn a_remembered_look_is_judged_against_the_store_not_a_stale_copy() {
         let store = shared();
         let mut here = DrawingTemplateStore::new(store.clone());
-        here.set_default(Tool::Rectangle, &style(2.0)).unwrap();
+        here.set_default(Tool::Rectangle, &style(2.0), Visibility::ALL)
+            .unwrap();
         let mut there = DrawingTemplateStore::new(store.clone());
-        there.remember(Tool::Rectangle, &style(4.0)).unwrap();
+        there
+            .remember(Tool::Rectangle, &style(4.0), Visibility::ALL)
+            .unwrap();
         // `here` still holds 2 px, and the user picks 2 px in its tab.
-        here.remember(Tool::Rectangle, &style(2.0)).unwrap();
+        here.remember(Tool::Rectangle, &style(2.0), Visibility::ALL)
+            .unwrap();
         let reread = DrawingTemplateStore::new(store);
         assert_eq!(reread.defaults()[&Tool::Rectangle].stroke.width, 2.0);
     }
@@ -645,7 +721,11 @@ mod tests {
     fn remembering_the_built_in_look_stores_nothing() {
         let mut templates = DrawingTemplateStore::new(shared());
         templates
-            .remember(Tool::Rectangle, &Tool::Rectangle.default_style())
+            .remember(
+                Tool::Rectangle,
+                &Tool::Rectangle.default_style(),
+                Visibility::ALL,
+            )
             .unwrap();
         assert!(templates.defaults().is_empty());
     }
@@ -655,8 +735,12 @@ mod tests {
         let store = shared();
         let mut templates = DrawingTemplateStore::new(store.clone());
         assert!(templates.defaults().is_empty());
-        templates.set_default(Tool::Rectangle, &style(6.0)).unwrap();
-        templates.set_default(Tool::Arc, &style(4.0)).unwrap();
+        templates
+            .set_default(Tool::Rectangle, &style(6.0), Visibility::ALL)
+            .unwrap();
+        templates
+            .set_default(Tool::Arc, &style(4.0), Visibility::ALL)
+            .unwrap();
         templates.reset_default(Tool::Arc).unwrap();
         let restarted = DrawingTemplateStore::new(store);
         assert_eq!(restarted.defaults().len(), 1);
@@ -664,11 +748,43 @@ mod tests {
     }
 
     #[test]
+    fn the_timeframes_of_the_last_look_are_the_next_drawings_and_survive_a_restart() {
+        let store = shared();
+        let mut templates = DrawingTemplateStore::new(store.clone());
+        let hidden = Visibility::ALL.with_row(VisibilityRow::Weeks, false);
+        // The look is the built-in one, yet the timeframes differ: they are kept on their own.
+        templates
+            .remember(Tool::Rectangle, &Tool::Rectangle.default_style(), hidden)
+            .unwrap();
+        assert!(templates.defaults().is_empty());
+        let restarted = DrawingTemplateStore::new(store.clone());
+        assert_eq!(restarted.default_visibility()[&Tool::Rectangle], hidden);
+        assert!(!restarted.default_visibility().contains_key(&Tool::Arc));
+        // Showing everywhere again drops the entry, and Reset forgets them with the style.
+        let mut again = DrawingTemplateStore::new(store.clone());
+        again
+            .remember(Tool::Rectangle, &style(3.0), Visibility::ALL)
+            .unwrap();
+        assert!(again.default_visibility().is_empty());
+        again
+            .remember(Tool::Rectangle, &style(3.0), hidden)
+            .unwrap();
+        again.reset_default(Tool::Rectangle).unwrap();
+        assert!(
+            DrawingTemplateStore::new(store)
+                .default_visibility()
+                .is_empty()
+        );
+    }
+
+    #[test]
     fn a_default_set_in_another_tab_arrives_on_refresh() {
         let store = shared();
         let mut here = DrawingTemplateStore::new(store.clone());
         let mut there = DrawingTemplateStore::new(store);
-        there.set_default(Tool::Circle, &style(8.0)).unwrap();
+        there
+            .set_default(Tool::Circle, &style(8.0), Visibility::ALL)
+            .unwrap();
         assert!(here.defaults().is_empty());
         here.refresh(Instant::now());
         assert!(here.defaults().is_empty(), "too soon to look");
@@ -685,7 +801,11 @@ mod tests {
             .set_setting(DEFAULTS_KEY, &"not a map")
             .unwrap();
         let mut templates = DrawingTemplateStore::new(store.clone());
-        assert!(templates.set_default(Tool::Arc, &style(2.0)).is_err());
+        assert!(
+            templates
+                .set_default(Tool::Arc, &style(2.0), Visibility::ALL)
+                .is_err()
+        );
         let kept: String = store.lock().unwrap().setting(DEFAULTS_KEY).unwrap();
         assert_eq!(kept, "not a map");
     }
