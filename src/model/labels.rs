@@ -3,7 +3,9 @@
 //! as the crate that owns them has no interface language; what a person reads about them is written
 //! here, and every caller asks for it by function.
 
+use crate::format::in_currency;
 use crate::i18n::{tr, tr_c, tr_n};
+use crate::model::watchlist::quote::compact_number;
 use degenview_bars::kind::{
     ChartGroup, ChartType, ConstructionSource, LineDash, PriceSource, SizeMethod, Unsupported,
 };
@@ -140,14 +142,13 @@ pub fn oanda_environment(environment: OandaEnvironment) -> &'static str {
     }
 }
 
-pub fn min_size(size: MinSize) -> &'static str {
-    match size {
-        MinSize::Any => tr!("Any size"),
-        MinSize::Thousand => tr!("$1K and up"),
-        MinSize::TenThousand => tr!("$10K and up"),
-        MinSize::HundredThousand => tr!("$100K and up"),
-        MinSize::Million => tr!("$1M and up"),
+/// A choice of the market flow panel's size filter, its amount written as the figures beside it.
+pub fn min_size(size: MinSize) -> String {
+    if size == MinSize::Any {
+        return tr!("Any size").to_owned();
     }
+    let amount = in_currency(&compact_number(size.notional()), Some("USD"));
+    tr!("{amount} and up", amount = amount)
 }
 
 /// Why no price alert can be set at or under zero, which a spread's chart reaches.

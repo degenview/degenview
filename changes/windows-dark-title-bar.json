@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "On Windows, the title bar of Settings, Alerts and other windows is dark with the dark theme, instead of staying light with white text until the window was next activated.",
+      "de": "Unter Windows ist die Titelleiste von Einstellungen, Alarmen und anderen Fenstern im dunklen Design dunkel, statt hell mit weißer Schrift zu bleiben, bis das Fenster das nächste Mal aktiviert wurde.",
+      "es": "En Windows, la barra de título de Ajustes, Alertas y otras ventanas es oscura con el tema oscuro, en lugar de quedarse clara con texto blanco hasta la siguiente vez que se activaba la ventana.",
+      "hi": "Windows पर डार्क थीम में सेटिंग्स, अलर्ट और अन्य विंडो का टाइटल बार अब गहरा रहता है, बजाय इसके कि विंडो के अगली बार सक्रिय होने तक वह सफ़ेद अक्षरों के साथ हल्का बना रहे।",
+      "pl": "W systemie Windows pasek tytułu Ustawień, Alertów i innych okien jest w ciemnym motywie ciemny, zamiast pozostawać jasny z białym tekstem aż do następnej aktywacji okna.",
+      "ru": "В Windows строка заголовка окон «Настройки», «Оповещения» и других в тёмной теме теперь тёмная, а не остаётся светлой с белым текстом до следующей активации окна.",
+      "zh": "Windows 上使用深色主题时，设置、提醒等窗口的标题栏为深色，不再保持浅色、白底白字直到窗口下次被激活。",
+      "zh-Hant": "Windows 上使用深色主題時，設定、提醒等視窗的標題列為深色，不再保持淺色、白底白字直到視窗下次被啟用。"
+    }
+  }
+]

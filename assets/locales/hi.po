@@ -48,22 +48,6 @@ msgstr "\"{key}\" इस वर्शन में मौजूद कोई {se
 msgid "\"{section}\" is not an object, so none of it was read."
 msgstr "\"{section}\" कोई ऑब्जेक्ट नहीं है, इसलिए इसका कुछ भी नहीं पढ़ा गया।"
 
-#: src/model/labels.rs
-msgid "$100K and up"
-msgstr "$100K और अधिक"
-
-#: src/model/labels.rs
-msgid "$10K and up"
-msgstr "$10K और अधिक"
-
-#: src/model/labels.rs
-msgid "$1K and up"
-msgstr "$1K और अधिक"
-
-#: src/model/labels.rs
-msgid "$1M and up"
-msgstr "$1M और अधिक"
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "% of account"
 msgstr "खाते का %"
@@ -21601,6 +21585,10 @@ msgstr "{total} में से {allowed}"
 #: src/model/broker/ticket.rs src/ui/broker/panel.rs src/ui/trade/tables.rs
 msgid "{amount} (spend)"
 msgstr "{amount} (खर्च)"
+
+#: src/model/labels.rs
+msgid "{amount} and up"
+msgstr "{amount} और अधिक"
 
 #: src/ui/chart/table_view.rs
 msgid "{amount} bar"

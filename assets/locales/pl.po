@@ -60,22 +60,6 @@ msgid "\"{section}\" is not an object, so none of it was read."
 msgstr ""
 "\"{section}\" nie jest obiektem, więc nie odczytano żadnej jego części. "
 
-#: src/model/labels.rs
-msgid "$100K and up"
-msgstr "$100K i więcej"
-
-#: src/model/labels.rs
-msgid "$10K and up"
-msgstr "$10K i więcej"
-
-#: src/model/labels.rs
-msgid "$1K and up"
-msgstr "$1K i więcej"
-
-#: src/model/labels.rs
-msgid "$1M and up"
-msgstr "$1M i więcej"
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "% of account"
 msgstr "% konta"
@@ -23882,6 +23866,10 @@ msgstr "{allowed} z {total}"
 #: src/model/broker/ticket.rs src/ui/broker/panel.rs src/ui/trade/tables.rs
 msgid "{amount} (spend)"
 msgstr "{amount} (do wydania)"
+
+#: src/model/labels.rs
+msgid "{amount} and up"
+msgstr "{amount} i więcej"
 
 #: src/ui/chart/table_view.rs
 msgid "{amount} bar"
