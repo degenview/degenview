@@ -77,6 +77,8 @@ impl ChartCard {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::chart::kind::ChartType;
+    use degenview_market_core::DataSource;
 
     const HOUR: i64 = 3_600_000;
 
@@ -171,5 +173,36 @@ mod tests {
         let mut card = ChartCard::default();
         let target = GoTo::Date(Moment::At(0));
         assert_eq!(card.go_to(target, &[], Grid::Utc), Scrolled::NoBars);
+    }
+
+    #[test]
+    fn a_price_built_chart_goes_to_its_own_bar_of_that_time() {
+        // A rising market, so that Renko builds a brick every few candles.
+        let rising: Vec<Kline> = candles(1_000)
+            .into_iter()
+            .enumerate()
+            .map(|(index, candle)| {
+                let price = 100.0 + index as f64;
+                Kline {
+                    open: price,
+                    high: price + 1.0,
+                    low: price - 1.0,
+                    close: price,
+                    ..candle
+                }
+            })
+            .collect();
+        let mut card = ChartCard::default();
+        card.appearance_mut().style.chart_type = ChartType::Renko;
+        let built = card
+            .constructed_series(&rising, ChartType::Renko, ("BTCUSDT", DataSource::Binance))
+            .expect("Renko builds its own bars");
+        assert_ne!(built.klines.len(), rising.len(), "not the candles");
+        let target = GoTo::Date(Moment::At(500 * HOUR));
+        assert_eq!(card.go_to(target, &rising, Grid::Utc), Scrolled::Done);
+        let index = Moment::At(500 * HOUR)
+            .bar(&built.klines, Grid::Utc)
+            .expect("a brick by then");
+        assert_eq!(card.bar_marker(), Some(built.klines[index].open_time));
     }
 }

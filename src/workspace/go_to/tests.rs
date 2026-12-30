@@ -1,5 +1,6 @@
 use super::*;
 use crate::model::chart::go_to::Moment;
+use crate::model::{ReplayCommand, ReplayStart};
 use crate::workspace::test_support::{candle, empty_workspace};
 use degenview_market_core::InstrumentId;
 
@@ -104,4 +105,63 @@ fn the_charts_button_opens_the_sheet_for_its_chart() {
     workspace.take_go_to_requests();
     assert_eq!(workspace.go_to.open, Some(chart_id));
     assert!(workspace.sheet_over_charts(), "the sheet has the keyboard");
+}
+
+#[test]
+fn stopping_the_wait_leaves_the_chart_and_loads_nothing_more() {
+    let (mut workspace, chart_id) = rig();
+    let ctx = egui::Context::default();
+    workspace.open_go_to(chart_id);
+    workspace.ask_to_go(chart_id, date(START - 100 * HOUR));
+    workspace.advance_go_to(&ctx);
+    workspace.stop_going();
+    assert!(workspace.go_to.is_open(), "the sheet stays");
+    assert_eq!(workspace.charts[0].seek, None);
+
+    // A page already on its way arrives afterwards.
+    let older = (1..=200).rev().map(|hour| candle(START - hour * HOUR, 1.0));
+    workspace.charts[0].candles.splice(0..0, older);
+    workspace.advance_go_to(&ctx);
+    assert_eq!(workspace.charts[0].chart.scrolled_back(), 0.0);
+}
+
+#[test]
+fn a_daily_chart_goes_to_the_day_picked() {
+    let (mut workspace, chart_id) = rig();
+    let ctx = egui::Context::default();
+    workspace.shared_timeframe = Timeframe::DAY_1;
+    workspace.charts[0].candles = (0..500)
+        .map(|day| candle(START + day * 24 * HOUR, 100.0))
+        .collect();
+    workspace.open_go_to(chart_id);
+    workspace.ask_to_go(chart_id, GoTo::Date(Moment::on(2026, 3, 1)));
+    workspace.advance_go_to(&ctx);
+    assert!(!workspace.go_to.is_open());
+    // 1 March is the 60th day of the year.
+    assert_eq!(
+        workspace.charts[0].chart.bar_marker(),
+        Some(START + 59 * 24 * HOUR)
+    );
+}
+
+#[test]
+fn a_replay_goes_to_no_bar_it_has_not_reached() {
+    let (mut workspace, chart_id) = rig();
+    let ctx = egui::Context::default();
+    workspace
+        .replay_command(ReplayCommand::Start {
+            chart_id: Some(chart_id),
+            at: ReplayStart::At(START + 300 * HOUR),
+        })
+        .expect("a replay");
+    for (asked, landed) in [(100, 100), (450, 300)] {
+        workspace.open_go_to(chart_id);
+        workspace.ask_to_go(chart_id, date(START + asked * HOUR));
+        workspace.advance_go_to(&ctx);
+        assert_eq!(
+            workspace.charts[0].chart.bar_marker(),
+            Some(START + landed * HOUR),
+            "asked for bar {asked}"
+        );
+    }
 }
