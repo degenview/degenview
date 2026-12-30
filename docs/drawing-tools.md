@@ -417,10 +417,10 @@ bar over the window: a grip of dots, then one button per favorite.
 - **Escape.** An open menu of the bar takes Escape first (`favorites_bar::close_menu_on_escape`, called first in
   `ChartWorkspace::ui`, before any panel draws): it closes the menu and spends the key, so a draft, the armed tool and the
   selection behind it stay as they were.
-- **Layer.** The bar is a `Middle`-order area: above the charts, below every popup and menu (so a flyout
-  open while its first star makes the bar appear keeps the pointer), the selected drawing's toolbar and the
-  dialogs. Beside another `Middle` window (Drawing properties) the later one drawn is on top until the
-  other is clicked.
+- **Layer.** The bar, the selected drawing's toolbar, the in-place text editor and the script point prompt
+  are `kit::CHART_FLOAT_ORDER` areas: above the charts, below every popup, menu, dialog (Drawing
+  properties among them) and sheet. So a flyout open while its first star makes the bar appear keeps the
+  pointer. Among themselves the latest shown or clicked is on top.
 - **Not done.** No keyboard way to reorder, no per-chart list, no star on the ruler or Zoom In.
 
 ## Points stand on bars

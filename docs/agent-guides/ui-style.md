@@ -35,6 +35,11 @@ Limit restyling to the requested screens.
   are `theme::floating()`, lighter than the surface in dark, so they stand out from the scrim and the
   chart behind them (the same surface would vanish into it). A scroll fade inside one fades to
   `floating()`, not `chrome()`. Menus and popovers (`kit::menu_fill()`) are the same colour in dark; light keeps its near-white.
+- **Floating over a chart is below what is lifted.** A bar or in-place editor that belongs to the chart
+  (drawing toolbar, text editor, point prompt, favorites bar) uses `kit::CHART_FLOAT_ORDER`, never
+  `Order::Foreground`: that is the layer of menus, popovers, dialogs and sheets, where the latest shown
+  wins, so the bar would cover a sheet that was already open. A dialog of your own (`egui::Window`) sets
+  `Order::Foreground`.
 - **The showing tab is part of the bar under it.** The strip is `theme::tab_strip()`, darker than the
   surface in dark and light, the showing tab `theme::chrome()` like the bar below, with curved feet. A
   hairline runs under the strip and round the showing tab, never between it and the bar

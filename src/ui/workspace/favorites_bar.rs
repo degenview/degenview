@@ -17,8 +17,7 @@ use crate::ui::workspace::cursor_menu;
 use crate::ui::workspace::tool_sidebar::tool_icon;
 use crate::ui::{icons, kit, shortcut, theme};
 use eframe::egui::{
-    self, Context, CursorIcon, Id, Order, PointerButton, Pos2, Rect, Sense, Stroke, Vec2, pos2,
-    vec2,
+    self, Context, CursorIcon, Id, PointerButton, Pos2, Rect, Sense, Stroke, Vec2, pos2, vec2,
 };
 
 const BUTTON: f32 = 28.0;
@@ -211,10 +210,10 @@ pub fn show(ctx: &Context, input: &FavoritesBarInput) -> Vec<FavoritesBarAction>
     let position = live.unwrap_or_else(|| resolve(&input.prefs, input.area, input.window, count));
 
     egui::Area::new(input.id)
-        // Above the charts but below every popup, menu, drawing toolbar and dialog, however late
-        // the bar is first drawn (an area made later lands on top of its layer order): a flyout
-        // still open when its first star makes the bar appear must keep the pointer.
-        .order(Order::Middle)
+        // Below every popup, menu and dialog, however late the bar is first drawn (an area made
+        // later lands on top of its layer order): a flyout still open when its first star makes
+        // the bar appear must keep the pointer.
+        .order(kit::CHART_FLOAT_ORDER)
         .fixed_pos(position)
         .interactable(true)
         .show(ctx, |ui| {

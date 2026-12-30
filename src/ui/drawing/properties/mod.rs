@@ -310,6 +310,9 @@ impl DrawingProperties {
             !self.asking_to_replace() && ctx.memory(|memory| memory.top_modal_layer().is_some());
         let window = egui::Window::new(tr!("Drawing properties"))
             .id(Id::unique(("drawing-properties", self.draft.id())))
+            // A dialog: over the chart's floating bars, the toolbar of the drawing it edits
+            // among them.
+            .order(egui::Order::Foreground)
             .title_bar(false)
             .resizable(false)
             .collapsible(false)

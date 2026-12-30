@@ -247,7 +247,7 @@ impl DrawingLayer {
         let mut restyled: Option<Drawing> = None;
 
         egui::Area::new(Id::unique("drawing-toolbar"))
-            .order(Order::Foreground)
+            .order(kit::CHART_FLOAT_ORDER)
             .pivot(pivot)
             .fixed_pos(anchor)
             .constrain_to(proj.plot.shrink(4.0))

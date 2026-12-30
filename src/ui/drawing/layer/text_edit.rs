@@ -22,7 +22,7 @@ use crate::model::annotation::table::MAX_CELL_CHARS;
 use crate::model::drawings::style::{HorizontalAlign, TextStyle};
 use crate::model::{Caps, Drawing, DrawingCommand, Geometry};
 use crate::ui::{chart::series, kit, theme};
-use eframe::egui::{self, Align, Align2, Event, FontId, Id, Key, Margin, Order, Pos2, Stroke, Ui};
+use eframe::egui::{self, Align, Align2, Event, FontId, Id, Key, Margin, Pos2, Stroke, Ui};
 
 /// How close (px) a click must be to the text's box to be on it. Almost none: the text sits a few
 /// pixels from its line, and a click on the line itself is the line's (a double-click there opens
@@ -554,7 +554,7 @@ impl DrawingLayer {
             HorizontalAlign::Right => Align::RIGHT,
         };
         egui::Area::new(Id::unique("drawing-text-editor"))
-            .order(Order::Foreground)
+            .order(kit::CHART_FLOAT_ORDER)
             .pivot(Align2::CENTER_CENTER)
             .fixed_pos(editing.anchor)
             .constrain_to(proj.plot.shrink(4.0))

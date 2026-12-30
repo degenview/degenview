@@ -57,6 +57,12 @@ pub mod timeframe_picker;
 pub mod window_text;
 
 pub use autosave::Autosave;
+/// The layer of what floats over a chart and belongs to it: the drawing toolbar, the in-place text
+/// editor, the point prompt and the favorites bar. It is above the charts and under every menu,
+/// popover, dialog and sheet, which are all `Order::Foreground`. Within one order egui puts the
+/// latest shown area on top, so a bar that shared theirs would cover a sheet it appeared after.
+pub const CHART_FLOAT_ORDER: eframe::egui::Order = eframe::egui::Order::Middle;
+
 pub use button::{
     FooterButton, SHEET_BUTTON_HEIGHT, child_button_id, cta_button, destructive_button,
     destructive_sheet_button, footer_button, hover_button, large_button, large_prominent_button,
