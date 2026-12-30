@@ -2,7 +2,7 @@
 //! (`pine::strategy::monte_carlo`), as a few figures and a fan of the equity paths they make, with
 //! a legend saying what the band and the lines are.
 
-use super::figures::{BLOCK_GAP, Emphasis, Figure, grid};
+use super::figures::{BLOCK_GAP, Emphasis, Figure, card_columns, grid};
 use super::plot::{self, Plot};
 use super::tab_chrome::{self as chrome, panel};
 use crate::i18n::{tr, tr_n};
@@ -86,15 +86,11 @@ pub(super) fn simulation_card(ui: &mut Ui, report: &StrategyReport) {
         ));
         ui.add_space(BLOCK_GAP);
         let key = key_figures(&result);
-        grid(ui, "simulation-key", &key, key.len(), Emphasis::Key);
+        let quiet = quiet_figures(&result);
+        let columns = card_columns(ui, &[(&key, Emphasis::Key), (&quiet, Emphasis::Quiet)]);
+        grid(ui, "simulation-key", &key, columns, Emphasis::Key);
         ui.add_space(BLOCK_GAP);
-        grid(
-            ui,
-            "simulation-quiet",
-            &quiet_figures(&result),
-            key.len(),
-            Emphasis::Quiet,
-        );
+        grid(ui, "simulation-quiet", &quiet, columns, Emphasis::Quiet);
         ui.add_space(BLOCK_GAP);
         chrome::rule(ui);
         ui.add_space(BLOCK_GAP);
