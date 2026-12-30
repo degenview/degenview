@@ -11,7 +11,7 @@ use crate::model::chart::kind::LineDash;
 use crate::model::drawings::style::{
     DrawingStyle, HorizontalAlign, TextOrientation, TextStyle, VerticalAlign,
 };
-use crate::ui::chart::canvas::CanvasStyle;
+use crate::ui::chart::canvas::{Backdrop, CanvasStyle};
 use crate::ui::chart::canvas::{dash_pattern, dashed};
 use crate::ui::chart::price_text;
 use crate::ui::drawing::geometry as geo;
@@ -1373,23 +1373,24 @@ fn paint_stroke_frame(painter: &Painter, bounds: Rect, color: Color32, emphasis:
 }
 
 /// The handles of a selected or hovered drawing, on a chart painted `backdrop`.
-pub(super) fn paint_handles(painter: &Painter, screen: &Screen, backdrop: Color32) {
+pub(super) fn paint_handles(painter: &Painter, screen: &Screen, backdrop: Backdrop) {
     for spot in &screen.handles {
         let glyph = if spot.side {
             HandleGlyph::Side
         } else {
             HandleGlyph::Point
         };
-        render::draw_handle(painter, spot.pos, glyph, spot.control, backdrop);
+        let under = backdrop.at(spot.pos.y);
+        render::draw_handle(painter, spot.pos, glyph, spot.control, under);
     }
 }
 
 /// The frame around a locked drawing that is selected or hovered: it has no handles to show it.
-pub(super) fn paint_locked_frame(painter: &Painter, bounds: Rect, backdrop: Color32) {
+pub(super) fn paint_locked_frame(painter: &Painter, bounds: Rect, backdrop: Backdrop) {
     painter.rect_stroke(
         bounds,
         2.0,
-        Stroke::new(1.0, render::mark_color(backdrop)),
+        Stroke::new(1.0, render::mark_color(backdrop.at(bounds.center().y))),
         StrokeKind::Outside,
     );
 }

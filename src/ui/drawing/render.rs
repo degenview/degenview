@@ -4,6 +4,7 @@
 
 use crate::i18n::{tr, tr_n};
 use crate::model::{Anchor, PriceFormat};
+use crate::ui::chart::canvas::Backdrop;
 use crate::ui::chart::price_text;
 use crate::ui::theme;
 use degenview_market_core::Kline;
@@ -401,8 +402,8 @@ pub fn draw_ruler(
     readout: &RulerReadout,
     format: PriceFormat,
     dashed_draft: bool,
-    // The colour the chart is painted on, while the ruler shows its handles.
-    handles_on: Option<Color32>,
+    // The chart's backdrop, while the ruler shows its handles.
+    handles_on: Option<Backdrop>,
 ) {
     let color = if readout.is_upward() {
         theme::up()
@@ -430,13 +431,8 @@ pub fn draw_ruler(
     }
     if let Some(backdrop) = handles_on {
         for corner in RulerCorner::ALL {
-            draw_handle(
-                &clipped,
-                corner.position(rect),
-                HandleGlyph::Point,
-                false,
-                backdrop,
-            );
+            let at = corner.position(rect);
+            draw_handle(&clipped, at, HandleGlyph::Point, false, backdrop.at(at.y));
         }
     }
 

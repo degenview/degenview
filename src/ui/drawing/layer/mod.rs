@@ -54,6 +54,7 @@ use crate::model::{
     Anchor, Caps, CursorMode, Drawing, DrawingCommand, Geometry, MAX_POINTS, MagnetMode, Placement,
     PriceFormat, Tool,
 };
+use crate::ui::chart::canvas::Backdrop;
 use crate::ui::chart::card::PriceScale;
 use crate::ui::chart::{price_text, time_tag};
 use crate::ui::kit::click;
@@ -61,7 +62,7 @@ use crate::ui::theme;
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::{Kline, Timeframe};
 use edit::{BoxHandle, Part};
-use eframe::egui::{self, Color32, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
+use eframe::egui::{self, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
 use shape::Screen;
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
@@ -128,8 +129,8 @@ pub struct DrawingFrame<'a> {
     /// plot. The layer sets it before it reads or paints a pane: what a drawing shows, and what
     /// the pointer can reach, is what is on that pane.
     pub pane: Option<u64>,
-    /// The colour the chart is painted on, which handles and selection marks are read against.
-    pub backdrop: Color32,
+    /// What the chart is painted on, which handles and selection marks are read against.
+    pub backdrop: Backdrop,
     // Outputs.
     pub commands: Vec<DrawingCommand>,
     /// `Some(x)` means set the selection to `x` (`Some(vec![])` clears it).
@@ -226,7 +227,7 @@ impl<'a> DrawingFrame<'a> {
             keys_blocked: false,
             price_step: None,
             pane: None,
-            backdrop: theme::chart_surface(),
+            backdrop: Backdrop::flat(theme::chart_surface()),
             preview: None,
             cursor: CursorMode::Cross,
             long_press_values: false,
@@ -760,7 +761,7 @@ impl Marks {
 }
 
 /// What a selected or hovered drawing is held by: its handles, or a frame when it is locked.
-fn paint_grips(painter: &Painter, screen: &shape::Screen, locked: bool, backdrop: Color32) {
+fn paint_grips(painter: &Painter, screen: &shape::Screen, locked: bool, backdrop: Backdrop) {
     if locked {
         draw::paint_locked_frame(painter, screen.bounds, backdrop);
     } else {
@@ -2516,7 +2517,7 @@ impl DrawingLayer {
             let first = proj.point(draft.placed[0]);
             let near = proj.point(draft.rubber).distance(first) <= CLOSE_RADIUS;
             if near {
-                let ring = egui::Stroke::new(1.5, render::mark_color(frame.backdrop));
+                let ring = egui::Stroke::new(1.5, render::mark_color(frame.backdrop.at(first.y)));
                 painter.circle_stroke(first, CLOSE_RADIUS, ring);
             }
         }
@@ -2529,7 +2530,7 @@ impl DrawingLayer {
         drawing: &Drawing,
         marks: Marks,
         pass: Pass,
-        backdrop: Color32,
+        backdrop: Backdrop,
     ) {
         let Marks {
             emphasized,
