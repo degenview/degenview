@@ -29,6 +29,7 @@ impl ChartWorkspace {
             timeframe: self.shared_timeframe,
             watchlist_visible: self.watchlist_pane.is_visible(),
             watchlist_shows_detail: self.watchlist_pane.shows_detail(),
+            watchlist_heatmap: self.watchlist_pane.shows_heatmap(),
             watchlist_selected_list: self.watchlist_pane.selected_list_id(),
             charts: self.charts.iter().map(Chart::persisted).collect(),
             columns: self.columns.clone(),
@@ -608,7 +609,7 @@ impl ChartWorkspace {
 
     /// Drops everything that refers to a chart or its drawings by id. A layout's ids start over,
     /// so a selection, a pending question or an open dialog would land on another chart's.
-    fn forget_replaced_charts(&mut self) {
+    pub(super) fn forget_replaced_charts(&mut self) {
         self.tools.forget_charts();
         self.context.forget_charts();
         self.history.clear();
@@ -620,6 +621,7 @@ impl ChartWorkspace {
         self.removing_chart = None;
         self.applying_preset = None;
         self.grid_resize = None;
+        self.close_go_to();
     }
 
     /// Rebuilds the workspace's charts, grid and active-layout identity from `view`, without
@@ -1496,10 +1498,12 @@ mod tests {
             let mut workspace = empty_workspace(42);
             workspace.watchlist_pane.set_visible(true);
             workspace.watchlist_pane.set_shows_detail(shows_detail);
+            workspace.watchlist_pane.set_shows_heatmap(!shows_detail);
 
             let restored = restart(&workspace);
 
             assert_eq!(restored.watchlist_pane.shows_detail(), shows_detail);
+            assert_eq!(restored.watchlist_pane.shows_heatmap(), !shows_detail);
             assert!(restored.watchlist_pane.is_visible());
         }
     }

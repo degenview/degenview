@@ -54,6 +54,7 @@ fn projection<'a>(data: &'a [Kline], scale: &'a PriceScale) -> Projection<'a> {
         scale,
         times: TimeIndex::new(data, None),
         market: data,
+        market_clock: None,
         start: 0,
         slot_width: 100.0,
         widths: None,
@@ -107,7 +108,7 @@ fn anchors_round_trip_through_the_screen() {
         let scale = scale(logarithmic);
         let proj = projection(&data, &scale);
         let a = anchor(150_000, 97.5);
-        let back = proj.anchor(proj.point(a));
+        let back = proj.anchor(proj.exact_point(a));
         assert!((back.time_ms - a.time_ms).abs() <= 1, "{back:?}");
         // Screen coordinates are f32, so the price comes back to pixel precision.
         assert!((back.price - a.price).abs() < 1e-3, "{back:?}");
@@ -126,6 +127,156 @@ fn candle_centres_land_mid_slot_and_a_lead_shifts_right() {
     proj.lead = 0.0;
     proj.start = 3;
     assert_eq!(proj.x(3 * 60_000), 50.0);
+}
+
+/// Issue #1790: an arrow and a line set on the Saturday that made the low of a daily chart, seen
+/// on the weekly one, where they stood between that week's bar and the next.
+#[test]
+fn a_point_set_on_a_daily_bar_is_on_the_weekly_bar_that_holds_it() {
+    const DAY: i64 = 86_400_000;
+    let bars = |days: i64, count: i64| -> Vec<Kline> {
+        candles()
+            .into_iter()
+            .zip(0..count)
+            .map(|(bar, index)| Kline {
+                open_time: index * days * DAY,
+                close_time: (index + 1) * days * DAY - 1,
+                ..bar
+            })
+            .collect()
+    };
+    let (daily, weekly, scale) = (bars(1, 10), bars(7, 4), scale(false));
+    let (low, end) = (anchor(5 * DAY, 90.0), anchor(16 * DAY, 90.0));
+    let style = Tool::TrendLine.default_style();
+    let line = Drawing::build(Tool::TrendLine, 1, &[low, end], style).expect("a line");
+    let drawn = |data: &[Kline]| {
+        let proj = projection(data, &scale);
+        let screen = shape::build(&line, &proj).expect("a shape");
+        let ends: Vec<Pos2> = screen.handles.iter().map(|handle| handle.pos).collect();
+        (proj.point(low), ends)
+    };
+    let (arrow, ends) = drawn(&weekly);
+    assert_eq!(arrow, pos2(50.0, 300.0), "the first week's bar, at its low");
+    assert_eq!(ends, [pos2(50.0, 300.0), pos2(250.0, 300.0)]);
+    // Back on the daily chart, nothing has moved.
+    let (arrow, ends) = drawn(&daily);
+    assert_eq!(arrow, pos2(550.0, 300.0));
+    assert_eq!(ends, [pos2(550.0, 300.0), pos2(1650.0, 300.0)]);
+}
+
+/// Measured on TradingView (27 December 2026): on a weekly chart a point whose bar changes takes
+/// the open of its new bar, and one whose bar stays keeps the day it was set on.
+#[test]
+fn a_selected_drawing_names_its_points_after_the_bars_they_are_drawn_on() {
+    let (data, scale) = (candles(), scale(false));
+    let proj = projection(&data, &scale);
+    let time_tags = |drawing: &Drawing| {
+        let mut layer = DrawingLayer::default();
+        layer.mark_axes(&proj, drawing);
+        layer
+            .tags
+            .iter()
+            .filter_map(|(_, tag)| match tag {
+                super::shape::Tag::Time { x, time_ms, .. } => Some((x.round(), *time_ms)),
+                super::shape::Tag::Price { .. } => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    // Both ends set on a shorter timeframe, inside one bar here.
+    let line = Drawing::build(
+        Tool::TrendLine,
+        1,
+        &[anchor(160_000, 100.0), anchor(170_000, 110.0)],
+        DrawingStyle::trend_line(),
+    )
+    .expect("a line");
+    assert_eq!(time_tags(&line), [(250.0, 120_000)]);
+    // A picture's corner stands on no bar.
+    let picture = Drawing::build_with(
+        Tool::Image,
+        2,
+        &[anchor(170_000, 100.0)],
+        DrawingStyle::default(),
+        &sample_picture(),
+    )
+    .expect("a picture");
+    assert_eq!(time_tags(&picture), [(333.0, 170_000)]);
+}
+
+#[test]
+fn a_point_keeps_its_time_until_its_bar_changes() {
+    let data = candles();
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    // Inside bars 2 and 5.
+    let set = [anchor(140_000, 100.0), anchor(350_000, 110.0)];
+    let build = |tool: Tool| Drawing::build(tool, 1, &set, tool.default_style()).expect("built");
+    let times = |tool: Tool, part: Part, by: egui::Vec2| {
+        let original = build(tool);
+        let press = pos2(550.0, 100.0);
+        let now = press + by;
+        let (target, _) = proj.bar_anchor(now, MagnetMode::Off);
+        let edited = edit::edited(&original, part, press, now, target, &proj, false);
+        let anchors = edited.anchors();
+        (anchors[0].time_ms, anchors[1].time_ms)
+    };
+    let (up, across) = (vec2(10.0, -30.0), vec2(100.0, 0.0));
+    let line = Tool::TrendLine;
+    assert_eq!(times(line, Part::Body, up), (140_000, 350_000));
+    assert_eq!(times(line, Part::Body, across), (180_000, 360_000));
+    assert_eq!(times(line, Part::Anchor(1), up), (140_000, 350_000));
+    assert_eq!(times(line, Part::Anchor(1), across), (140_000, 360_000));
+    let right = Part::Box(edit::BoxHandle::Right);
+    assert_eq!(times(Tool::Rectangle, right, up), (140_000, 350_000));
+    assert_eq!(times(Tool::Rectangle, right, across), (140_000, 360_000));
+}
+
+/// Measured on TradingView (27 December 2026): a brush stroke inside one weekly bar, moved across
+/// on that chart, has the new bar's open for all of its points, on a shorter timeframe too.
+#[test]
+fn a_stroke_inside_one_bar_is_flat_once_it_is_moved_to_another() {
+    let data = candles();
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    let points = [(125_000, 100.0), (140_000, 104.0), (170_000, 98.0)]
+        .map(|(time_ms, price)| anchor(time_ms, price));
+    let mut stroke =
+        Drawing::build(Tool::Brush, 1, &points, Tool::Brush.default_style()).expect("a stroke");
+    stroke.smooth_stroke();
+    edit::translate(&mut stroke, vec2(0.0, 20.0), &proj);
+    let times = |stroke: &Drawing| {
+        stroke
+            .anchors()
+            .iter()
+            .map(|a| a.time_ms)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(times(&stroke), [125_000, 140_000, 170_000], "only lowered");
+    edit::translate(&mut stroke, vec2(100.0, 0.0), &proj);
+    assert_eq!(times(&stroke), [180_000; 3]);
+}
+
+/// A stroke saved before `smooth` was thinned between bars: it keeps its shape. A new one stands
+/// on bars.
+#[test]
+fn only_a_stroke_from_before_the_curve_keeps_its_places_between_bars() {
+    let data = candles();
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    let points = [anchor(90_000, 100.0), anchor(330_000, 100.0)];
+    let mut stroke =
+        Drawing::build(Tool::Brush, 1, &points, Tool::Brush.default_style()).expect("a stroke");
+    let ends = |stroke: &Drawing| {
+        let screen = shape::build(stroke, &proj).expect("a shape");
+        let path = &screen.lines[0];
+        (path[0].x, path[path.len() - 1].x)
+    };
+    assert_eq!(ends(&stroke), (200.0, 600.0));
+    let mut moved = stroke.clone();
+    edit::translate(&mut moved, vec2(100.0, 0.0), &proj);
+    assert_eq!(ends(&moved), (300.0, 700.0));
+    stroke.smooth_stroke();
+    assert_eq!(ends(&stroke).1, 550.0, "on the bar that holds it");
 }
 
 /// A trend line from `a` to `b` in `style`.
@@ -2482,6 +2633,28 @@ fn right_click_opens_a_menu_on_a_drawing_and_reports_the_background_for_the_char
     rig.click(pos2(100.0, 30.0));
     assert!(rig.layer.menu.is_none());
     assert_eq!(rig.undo_steps, 1, "opening and closing menus edits nothing");
+}
+
+#[test]
+fn a_right_click_read_whole_in_one_frame_leaves_its_menu_open() {
+    let mut rig = Rig::new();
+    let id = rig.rect_with(0.0);
+    let at = rig.body(id);
+    rig.move_to(at);
+    let tap = |rig: &Rig, at| {
+        vec![
+            rig.button(at, true, PointerButton::Secondary),
+            rig.button(at, false, PointerButton::Secondary),
+        ]
+    };
+    let events = tap(&rig, at);
+    rig.frame(events);
+    assert!(rig.layer.menu.is_some(), "its own press does not close it");
+    rig.settle();
+    assert!(rig.layer.menu.is_some());
+    // The next press outside still does.
+    rig.click(pos2(100.0, 30.0));
+    assert!(rig.layer.menu.is_none());
 }
 
 #[test]

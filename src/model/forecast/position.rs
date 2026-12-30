@@ -188,9 +188,9 @@ pub struct Evaluation {
     pub outcome: Outcome,
 }
 
-/// Whether the price reached the target or stop after entering within `span`, the times the
-/// drawing covers. A bar belongs to the span when it opened within it, which is where the chart
-/// draws it: times are never rounded to a neighbouring bar. A position starts on the first such
+/// Whether the price reached the target or stop after entering within `span`, from the open of the
+/// bar the entry is on to that of the bar of the right edge. A bar belongs to the span when it
+/// opened within it. A position starts on the first such
 /// bar whose traded range contains the entry; earlier target/stop touches do not belong to it.
 ///
 /// The bars do not say in what order a bar made its high and low, so the cautious reading is

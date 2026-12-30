@@ -151,6 +151,16 @@ impl WatchlistPane {
         self.sidebar.shows_detail()
     }
 
+    /// Whether the sidebar shows its list as a heatmap.
+    pub(super) fn shows_heatmap(&self) -> bool {
+        self.sidebar.shows_heatmap()
+    }
+
+    /// Sets whether the sidebar shows its list as a heatmap.
+    pub(super) fn set_shows_heatmap(&mut self, shows: bool) {
+        self.sidebar.set_shows_heatmap(shows);
+    }
+
     /// Sets whether the detail card under the watchlist rows is shown.
     pub(super) fn set_shows_detail(&mut self, shows: bool) {
         self.sidebar.set_shows_detail(shows);

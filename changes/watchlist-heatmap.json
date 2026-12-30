@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "A watchlist can show as a heatmap: a tile for each market, coloured by how far it moved today.",
+      "de": "Eine Watchlist lässt sich als Heatmap anzeigen: eine Kachel je Markt, gefärbt danach, wie stark er sich heute bewegt hat.",
+      "es": "Una lista de seguimiento se puede ver como mapa de calor: una casilla por mercado, coloreada según cuánto se ha movido hoy.",
+      "hi": "वॉचलिस्ट को हीटमैप के रूप में देखा जा सकता है: हर बाज़ार के लिए एक टाइल, जिसका रंग बताता है कि वह आज कितना चला।",
+      "pl": "Listę obserwowanych można wyświetlić jako mapę ciepła: kafelek dla każdego rynku, pokolorowany według jego dzisiejszego ruchu.",
+      "ru": "Список наблюдения можно показать тепловой картой: плитка на каждый рынок, окрашенная по тому, насколько он изменился за сегодня.",
+      "zh": "自选列表可以显示为热力图：每个市场一个方块，颜色表示其今日涨跌幅度。",
+      "zh-Hant": "自選清單可以顯示為熱力圖：每個市場一個方塊，顏色表示其今日漲跌幅度。"
+    }
+  }
+]

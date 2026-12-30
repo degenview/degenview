@@ -34,6 +34,13 @@ Zoom In armed, Stay in drawing mode on and off, mid-measure): plot puts the tool
 opens the menu; both axes open theirs with the tool still armed. Inferred, not seen: script panes
 (treated as the plot), alert and paper tags (they keep their own menu), polylines.
 
+**A menu's own click never closes it.** A quick click or a trackpad's tap brings the press and the
+release in one frame, so a menu or panel drawn by hand in that frame reads the click that opened it.
+It must not count that press as one outside itself: the drawing menu skips the check in its first
+frame, `kit::popover` asks it only of a panel that was on screen the frame before, and the chart menu
+spends its first frame measuring. egui's own `Popup` (`kit::context_popup`, `fitted_context_menu`)
+already closes only on a press that began while it was open.
+
 ### The plus button
 
 While the pointer is on the price plot or a script pane, a plus button sits on the crosshair's level

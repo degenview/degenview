@@ -185,7 +185,7 @@ fn vertical(style: &DrawingStyle, proj: &Projection, at: Pos2, stored: Anchor) -
         if style.time_label && x >= plot.left() && x <= plot.right() {
             screen.tags.push(Tag::Time {
                 x,
-                time_ms: stored.time_ms,
+                time_ms: proj.times.open_of(stored.time_ms),
                 color: style.stroke.color,
             });
         }
@@ -221,7 +221,7 @@ fn cross(style: &DrawingStyle, proj: &Projection, at: Pos2, stored: Anchor) -> S
     if style.time_label && x >= plot.left() && x <= plot.right() {
         screen.tags.push(Tag::Time {
             x,
-            time_ms: stored.time_ms,
+            time_ms: proj.times.open_of(stored.time_ms),
             color: style.stroke.color,
         });
     }
@@ -431,14 +431,15 @@ fn regression_trend(
     let options = &style.regression;
     let bars = proj.times.bars();
     let mut screen = Screen::empty();
-    let (first, second) = (&stored[0], &stored[1]);
-    let span = drawings::regression::bar_span(bars, first.time_ms, second.time_ms);
+    let (first, second) = (
+        proj.times.open_of(stored[0].time_ms),
+        proj.times.open_of(stored[1].time_ms),
+    );
+    let span = drawings::regression::bar_span(bars, first, second);
     // A logarithmic scale is fitted in logs; a price that cannot be (zero, negative) is fitted
     // as it is, which is the honest answer.
     let fitted = span.and_then(|_| {
-        let fit = |log| {
-            drawings::regression::fit_bars(bars, first.time_ms, second.time_ms, options.source, log)
-        };
+        let fit = |log| drawings::regression::fit_bars(bars, first, second, options.source, log);
         if proj.scale.logarithmic {
             fit(true).or_else(|| fit(false))
         } else {
@@ -518,10 +519,7 @@ fn regression_trend(
             proj.scale.y(fit.value_at(index - lo as f64)),
         )
     };
-    screen.handles = vec![
-        spot(0, handle_at(first.time_ms)),
-        spot(1, handle_at(second.time_ms)),
-    ];
+    screen.handles = vec![spot(0, handle_at(first)), spot(1, handle_at(second))];
     screen
 }
 

@@ -686,7 +686,11 @@ fn freehand(
     style: &DrawingStyle,
     proj: &Projection,
 ) -> Option<Screen> {
-    let raw: Vec<Pos2> = points.iter().map(|point| proj.point(*point)).collect();
+    // The samples of an older stroke stand between bars too.
+    let raw: Vec<Pos2> = points
+        .iter()
+        .map(|point| proj.place(*point, smooth))
+        .collect();
     if !geo::all_finite(&raw) {
         return None;
     }
@@ -730,7 +734,12 @@ fn shape(
     text: &str,
     proj: &Projection,
 ) -> Option<Screen> {
-    let anchors: Vec<Pos2> = geometry.anchors().iter().map(|a| proj.point(*a)).collect();
+    let on_bars = geometry.stands_on_bars();
+    let anchors: Vec<Pos2> = geometry
+        .anchors()
+        .iter()
+        .map(|anchor| proj.place(*anchor, on_bars))
+        .collect();
     if !geo::all_finite(&anchors) {
         return None;
     }

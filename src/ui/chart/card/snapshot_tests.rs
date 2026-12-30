@@ -454,6 +454,7 @@ fn drawings_on_a_hidden_scripts_pane_are_in_the_picture() {
         }
         if earlier {
             input.frame.viewport = Some(ChartViewport {
+                margin_folded: false,
                 horizontal: HorizontalViewport {
                     visible: 40,
                     right_offset: 60.0,
