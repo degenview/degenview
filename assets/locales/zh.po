@@ -27357,6 +27357,10 @@ msgstr "实时报价和 K 线，在代码前加 DXFEED: 搜索"
 msgid "No account needed for the demo, which runs about 15 minutes late"
 msgstr "演示版无需账户，行情延迟约 15 分钟"
 
+#: src/ui/setup/words.rs
+msgid "MetaTrader 5 is on this computer. DegenView can chart your broker's symbols from it. It only reads: it never signs in or places orders."
+msgstr "此电脑上装有 MetaTrader 5。DegenView 可以从中绘制您经纪商品种的图表。它只读取数据：从不登录，也从不下单。"
+
 msgid "dxFeed's public demo charts a few US stocks, ETFs and indices without an account. With a dxFeed account of your own you get the markets it includes."
 msgstr "dxFeed 的公开演示无需账户即可查看部分美股、ETF 和指数。使用你自己的 dxFeed 账户，可获得账户包含的市场。"
 

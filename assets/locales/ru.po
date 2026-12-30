@@ -29280,6 +29280,10 @@ msgstr "Котировки и свечи в реальном времени, п�
 msgid "No account needed for the demo, which runs about 15 minutes late"
 msgstr "Демо не требует аккаунта и отстаёт примерно на 15 минут"
 
+#: src/ui/setup/words.rs
+msgid "MetaTrader 5 is on this computer. DegenView can chart your broker's symbols from it. It only reads: it never signs in or places orders."
+msgstr "MetaTrader 5 есть на этом компьютере. DegenView может строить из него графики инструментов вашего брокера. Он только читает: не входит в счёт и не выставляет ордера."
+
 msgid "dxFeed's public demo charts a few US stocks, ETFs and indices without an account. With a dxFeed account of your own you get the markets it includes."
 msgstr "Открытое демо dxFeed без аккаунта показывает несколько акций, ETF и индексов США. С собственным аккаунтом dxFeed вы получаете входящие в него рынки."
 

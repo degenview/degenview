@@ -27650,6 +27650,10 @@ msgstr "Live-Kurse und Kerzen, mit DXFEED: vor dem Symbol gesucht"
 msgid "No account needed for the demo, which runs about 15 minutes late"
 msgstr "Die Demo braucht kein Konto und läuft etwa 15 Minuten verzögert"
 
+#: src/ui/setup/words.rs
+msgid "MetaTrader 5 is on this computer. DegenView can chart your broker's symbols from it. It only reads: it never signs in or places orders."
+msgstr "MetaTrader 5 ist auf diesem Computer. DegenView kann daraus die Symbole deines Brokers im Chart anzeigen. Es liest nur: Es meldet sich nie an und gibt keine Orders auf."
+
 msgid "dxFeed's public demo charts a few US stocks, ETFs and indices without an account. With a dxFeed account of your own you get the markets it includes."
 msgstr "Die öffentliche Demo von dxFeed zeigt ohne Konto einige US-Aktien, ETFs und Indizes. Mit einem eigenen dxFeed-Konto bekommst du die Märkte, die es enthält."
 

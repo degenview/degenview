@@ -27686,6 +27686,10 @@ msgstr "लाइव भाव और कैंडल, सिंबल से �
 msgid "No account needed for the demo, which runs about 15 minutes late"
 msgstr "डेमो के लिए खाता नहीं चाहिए, यह लगभग 15 मिनट देरी से चलता है"
 
+#: src/ui/setup/words.rs
+msgid "MetaTrader 5 is on this computer. DegenView can chart your broker's symbols from it. It only reads: it never signs in or places orders."
+msgstr "MetaTrader 5 इस कंप्यूटर पर है। DegenView इससे आपके ब्रोकर के सिंबल चार्ट कर सकता है। यह केवल पढ़ता है: कभी साइन इन नहीं करता और ऑर्डर नहीं लगाता।"
+
 msgid "dxFeed's public demo charts a few US stocks, ETFs and indices without an account. With a dxFeed account of your own you get the markets it includes."
 msgstr "dxFeed का सार्वजनिक डेमो बिना खाते के कुछ अमेरिकी शेयर, ETF और इंडेक्स दिखाता है। अपने dxFeed खाते से आपको उसमें शामिल बाज़ार मिलते हैं।"
 
