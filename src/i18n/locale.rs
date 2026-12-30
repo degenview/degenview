@@ -5,6 +5,7 @@
 //! system asks for that the app lacks falls back along CLDR's chain (`es-MX` → `es-419` → `es`,
 //! `zh-Hant-TW` → `zh-Hant`), as `icu_locale` defines it.
 
+use super::number::Counting;
 use icu_locale::LocaleFallbacker;
 use icu_locale::fallback::{LocaleFallbackConfig, LocaleFallbackerBorrowed};
 use icu_locale_core::{LanguageIdentifier, Locale as IcuLocale};
@@ -30,6 +31,8 @@ struct Language {
     kind: Kind,
     /// Whether a noun keeps its capital in the middle of a sentence, as in German.
     capital_nouns: bool,
+    /// The units it abbreviates large numbers in.
+    counting: Counting,
     /// The text of the language's `.po` catalog, compiled in.
     catalog: Option<&'static str>,
 }
@@ -41,6 +44,7 @@ const LANGUAGES: [Language; 9] = [
         native_name: "English",
         kind: Kind::Source,
         capital_nouns: false,
+        counting: Counting::Thousands,
         catalog: None,
     },
     Language {
@@ -48,6 +52,7 @@ const LANGUAGES: [Language; 9] = [
         native_name: "Deutsch",
         kind: Kind::Natural,
         capital_nouns: true,
+        counting: Counting::Thousands,
         catalog: Some(include_str!("../../assets/locales/de.po")),
     },
     Language {
@@ -55,6 +60,7 @@ const LANGUAGES: [Language; 9] = [
         native_name: "Español",
         kind: Kind::Natural,
         capital_nouns: false,
+        counting: Counting::Thousands,
         catalog: Some(include_str!("../../assets/locales/es.po")),
     },
     Language {
@@ -62,6 +68,7 @@ const LANGUAGES: [Language; 9] = [
         native_name: "简体中文",
         kind: Kind::Natural,
         capital_nouns: false,
+        counting: Counting::Myriads,
         catalog: Some(include_str!("../../assets/locales/zh.po")),
     },
     Language {
@@ -69,6 +76,7 @@ const LANGUAGES: [Language; 9] = [
         native_name: "繁體中文",
         kind: Kind::Natural,
         capital_nouns: false,
+        counting: Counting::MyriadsTraditional,
         catalog: Some(include_str!("../../assets/locales/zh-Hant.po")),
     },
     Language {
@@ -76,6 +84,7 @@ const LANGUAGES: [Language; 9] = [
         native_name: "Русский",
         kind: Kind::Natural,
         capital_nouns: false,
+        counting: Counting::Thousands,
         catalog: Some(include_str!("../../assets/locales/ru.po")),
     },
     Language {
@@ -83,6 +92,7 @@ const LANGUAGES: [Language; 9] = [
         native_name: "हिन्दी",
         kind: Kind::Natural,
         capital_nouns: false,
+        counting: Counting::Thousands,
         catalog: Some(include_str!("../../assets/locales/hi.po")),
     },
     Language {
@@ -90,6 +100,7 @@ const LANGUAGES: [Language; 9] = [
         native_name: "Polski",
         kind: Kind::Natural,
         capital_nouns: false,
+        counting: Counting::Thousands,
         catalog: Some(include_str!("../../assets/locales/pl.po")),
     },
     Language {
@@ -97,6 +108,7 @@ const LANGUAGES: [Language; 9] = [
         native_name: "Pseudo-locale (en-XA)",
         kind: Kind::Pseudo,
         capital_nouns: false,
+        counting: Counting::Thousands,
         catalog: None,
     },
 ];
@@ -153,6 +165,11 @@ impl Locale {
     /// The compiled-in catalog text, `None` for the source language and the pseudo-locale.
     pub(super) fn catalog_source(self) -> Option<&'static str> {
         self.row().catalog
+    }
+
+    /// The units this language abbreviates large numbers in.
+    pub(super) fn counting(self) -> Counting {
+        self.row().counting
     }
 
     /// Whether a noun keeps its capital in the middle of a sentence.
