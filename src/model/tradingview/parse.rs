@@ -2,7 +2,7 @@
 //! app's own responses; none is a published format, so every field is optional here and a document
 //! that does not have the expected shape contributes nothing rather than failing the rest.
 
-use super::drawing::RawDrawing;
+use super::drawing::{RawDrawing, named_owner, named_symbol};
 use super::grid::Grid;
 use super::library::{
     GlobalDrawings, Layout, LayoutChart, Library, Script, Study, TvGroup, TvWatchlist, WatchRow,
@@ -18,10 +18,16 @@ pub enum Document {
     /// A chart page: the layout it opened, id and settings, sits in the page's start-up script.
     /// (Its address does not always name the layout.)
     LayoutPage { html: String },
-    /// Drawings of a layout, as a delta: a drawing named with `null` was deleted.
-    Sources { layout: String, json: String },
-    /// Globally synced drawings, as a delta of the same shape.
-    GlobalSources { json: String },
+    /// Drawings asked for by a layout, one set or a batch of them. A batch can hold globally
+    /// synced drawings too.
+    Sources {
+        layout: String,
+        /// What the answer is complete for; `None` when that is not known.
+        scope: Option<Scope>,
+        json: String,
+    },
+    /// Globally synced drawings, in the same shape.
+    GlobalSources { scope: Option<Scope>, json: String },
     /// One watchlist, or several; `complete` when it is every list the account has.
     Watchlists { json: String, complete: bool },
     /// One version of a script of the account's own.
@@ -29,6 +35,30 @@ pub enum Document {
     /// The list of scripts the account has saved.
     SavedScripts { json: String },
 }
+
+/// The drawings an answer lists all of: an earlier one among them that it leaves out was deleted.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Scope {
+    /// Chart ids, [`SHARED_SET`] and [`GLOBAL_SET`].
+    pub sets: Vec<String>,
+    pub of: Covered,
+}
+
+/// Which drawings of a set.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Covered {
+    /// Those on the price chart of this market.
+    Market(TvSymbol),
+    /// Those on indicator panes, whatever the market.
+    Indicators,
+}
+
+/// The set of the drawings a layout's charts share.
+pub const SHARED_SET: &str = "_shared";
+/// The set of the drawings synced to every layout.
+pub const GLOBAL_SET: &str = "UserSync";
+/// The owner of a drawing on the price chart; on an indicator's pane it is the indicator's id.
+const PRICE_SERIES: &str = "_seriesId";
 
 /// A document and when TradingView received it (epoch milliseconds).
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -46,11 +76,36 @@ struct ScriptBuild {
     folder: usize,
 }
 
-/// What a delta says of one drawing.
+/// What an answer says of one drawing.
 enum Change {
     Drawn(Box<RawDrawing>),
     Unreadable,
     Deleted,
+}
+
+/// A drawing as last answered, with what a later answer needs to speak for it.
+struct Filed {
+    change: Change,
+    set: String,
+    market: Option<TvSymbol>,
+    /// On the price chart rather than an indicator's pane.
+    on_price: Option<bool>,
+    folder: usize,
+}
+
+/// What a drawings response says.
+struct Answer {
+    sections: Vec<Section>,
+    /// Every drawing it lists, when it was read whole: only then does leaving one out mean
+    /// anything.
+    listed: Option<BTreeSet<String>>,
+}
+
+/// One set of drawings in a response, and their groups.
+struct Section {
+    set: String,
+    changes: Vec<(String, Filed)>,
+    groups: Vec<(String, Option<TvGroup>)>,
 }
 
 /// A rebuilt layout shows at most this many markets; the rest keep their drawings under a chart.
@@ -60,7 +115,7 @@ const MAX_REBUILT_CHARTS: usize = 4;
 struct LayoutBuild {
     page: Option<Page>,
     /// Drawing id to its newest state.
-    drawings: BTreeMap<String, Change>,
+    drawings: BTreeMap<String, Filed>,
     /// Group id to its newest state.
     groups: BTreeMap<String, TvGroup>,
     seen_at_ms: i64,
@@ -96,46 +151,40 @@ pub fn library(mut documents: Vec<Fetched>) -> Library {
                     build.seen_at_ms = at_ms;
                 }
             }
-            Document::Sources { layout, json } => {
-                let changes = sources(&json);
-                let groups = drawing_groups(&json);
-                if changes.is_empty() && groups.is_empty() {
+            Document::Sources {
+                layout,
+                scope,
+                json,
+            } => {
+                let Some(answer) = answer(&json, scope.as_ref(), folder) else {
                     continue;
+                };
+                if let Some((scope, listed)) = scope.as_ref().zip(answer.listed.as_ref()) {
+                    if let Some(build) = layouts.get_mut(&layout) {
+                        forget(&mut build.drawings, scope, listed, folder);
+                    }
+                    forget(&mut global.drawings, scope, listed, folder);
                 }
-                let build = layouts.entry(layout).or_default();
-                build.seen_at_ms = at_ms;
-                for (id, change) in changes {
-                    match change {
-                        Change::Drawn(drawing) if drawing.reach == Some(Reach::Global) => {
-                            build.drawings.remove(&id);
-                            global.drawings.insert(id, Change::Drawn(drawing));
-                        }
-                        change => {
-                            // It is synced globally no longer.
-                            if matches!(change, Change::Drawn(_)) {
-                                global.drawings.remove(&id);
-                            }
-                            build.drawings.insert(id, change);
-                        }
+                for section in answer.sections {
+                    if section.set == GLOBAL_SET {
+                        global.apply(section, &mut layouts);
+                    } else {
+                        let build = layouts.entry(layout.clone()).or_default();
+                        build.seen_at_ms = at_ms;
+                        build.apply(section, &mut global);
                     }
                 }
-                apply_groups(&mut build.groups, groups);
             }
-            Document::GlobalSources { json } => {
-                for (id, change) in sources(&json) {
-                    let change = match change {
-                        Change::Drawn(mut drawing) => {
-                            drawing.reach = Some(Reach::Global);
-                            for build in layouts.values_mut() {
-                                build.drawings.remove(&id);
-                            }
-                            Change::Drawn(drawing)
-                        }
-                        change => change,
-                    };
-                    global.drawings.insert(id, change);
+            Document::GlobalSources { scope, json } => {
+                let Some(answer) = answer(&json, scope.as_ref(), folder) else {
+                    continue;
+                };
+                if let Some((scope, listed)) = scope.as_ref().zip(answer.listed.as_ref()) {
+                    forget(&mut global.drawings, scope, listed, folder);
                 }
-                apply_groups(&mut global.groups, drawing_groups(&json));
+                for section in answer.sections {
+                    global.apply(section, &mut layouts);
+                }
             }
             Document::Watchlists { json, complete } => {
                 // A list missing from a newer list of all of them was deleted.
@@ -207,8 +256,68 @@ pub fn library(mut documents: Vec<Fetched>) -> Library {
 
 #[derive(Default)]
 struct GlobalBuild {
-    drawings: BTreeMap<String, Change>,
+    drawings: BTreeMap<String, Filed>,
     groups: BTreeMap<String, TvGroup>,
+}
+
+/// Drops the drawings in `scope` that an answer about it does not list. Another folder may be
+/// another account's, so an answer speaks only for its own.
+fn forget(
+    drawings: &mut BTreeMap<String, Filed>,
+    scope: &Scope,
+    listed: &BTreeSet<String>,
+    folder: usize,
+) {
+    drawings.retain(|id, filed| {
+        let of = match &scope.of {
+            Covered::Market(market) => {
+                filed.on_price == Some(true) && filed.market.as_ref() == Some(market)
+            }
+            Covered::Indicators => filed.on_price == Some(false),
+        };
+        listed.contains(id) || !(of && filed.folder == folder && scope.sets.contains(&filed.set))
+    });
+}
+
+impl LayoutBuild {
+    fn apply(&mut self, section: Section, global: &mut GlobalBuild) {
+        for (id, mut filed) in section.changes {
+            match &filed.change {
+                Change::Drawn(drawing) if drawing.reach == Some(Reach::Global) => {
+                    self.drawings.remove(&id);
+                    filed.set = GLOBAL_SET.to_owned();
+                    global.drawings.insert(id, filed);
+                }
+                change => {
+                    // It is synced globally no longer.
+                    if !matches!(change, Change::Deleted) {
+                        global.drawings.remove(&id);
+                    }
+                    self.drawings.insert(id, filed);
+                }
+            }
+        }
+        apply_groups(&mut self.groups, section.groups);
+    }
+}
+
+impl GlobalBuild {
+    fn apply(&mut self, section: Section, layouts: &mut BTreeMap<String, LayoutBuild>) {
+        for (id, mut filed) in section.changes {
+            if let Change::Drawn(drawing) = &mut filed.change {
+                drawing.reach = Some(Reach::Global);
+            }
+            // It is in no one layout any more.
+            if !matches!(filed.change, Change::Deleted) {
+                for build in layouts.values_mut() {
+                    build.drawings.remove(&id);
+                }
+            }
+            filed.set = GLOBAL_SET.to_owned();
+            self.drawings.insert(id, filed);
+        }
+        apply_groups(&mut self.groups, section.groups);
+    }
 }
 
 fn apply_groups(groups: &mut BTreeMap<String, TvGroup>, changes: Vec<(String, Option<TvGroup>)>) {
@@ -221,11 +330,11 @@ fn apply_groups(groups: &mut BTreeMap<String, TvGroup>, changes: Vec<(String, Op
 }
 
 /// The drawings there are, and how many could not be read.
-fn drawn(changes: BTreeMap<String, Change>) -> (Vec<RawDrawing>, usize) {
+fn drawn(filed: BTreeMap<String, Filed>) -> (Vec<RawDrawing>, usize) {
     let mut drawings = Vec::new();
     let mut unreadable = 0;
-    for change in changes.into_values() {
-        match change {
+    for filed in filed.into_values() {
+        match filed.change {
             Change::Drawn(drawing) => drawings.push(*drawing),
             Change::Unreadable => unreadable += 1,
             Change::Deleted => {}
@@ -437,18 +546,106 @@ fn study_identity(source: &Value) -> Option<(String, String)> {
     Some((id, name))
 }
 
-/// The drawing changes of a sources response.
-fn sources(json: &str) -> Vec<(String, Change)> {
-    let Ok(body) = serde_json::from_str::<Value>(json) else {
-        return Vec::new();
+/// Reads a drawings response; `None` when it is not JSON with a payload. One asked for on its
+/// own holds one set (`payload.sources`), the one `scope` names. A symbol batch holds one for
+/// each chart, one the layout shares and the global one; a base batch holds them one level down,
+/// under `mainSeries`, beside the drawings on each chart's indicators under `studies`.
+fn answer(json: &str, scope: Option<&Scope>, folder: usize) -> Option<Answer> {
+    let body: Value = serde_json::from_str(json).ok()?;
+    let payload = body.get("payload")?;
+    let unnamed = scope.and_then(|scope| scope.sets.first());
+    let sets = sets_of(payload, unnamed.map_or("", String::as_str));
+    let whole = scope.is_some_and(|scope| {
+        body.get("success").and_then(Value::as_bool) == Some(true)
+            && is_whole(payload, &sets, scope)
+    });
+    let ids = |key: &str| -> BTreeSet<String> {
+        sets.iter()
+            .filter_map(|(_, set)| set.get(key)?.as_object())
+            .flatten()
+            .filter(|(_, value)| key == "sources" || !value.is_null())
+            .map(|(id, _)| id.clone())
+            .collect()
     };
-    let Some(sources) = body
-        .get("payload")
-        .and_then(|payload| payload.get("sources"))
-    else {
-        return Vec::new();
+    let mut sections: Vec<Section> = sets
+        .iter()
+        .map(|(set, drawings)| Section {
+            set: (*set).to_owned(),
+            changes: changes(drawings, set, folder),
+            groups: drawing_groups(drawings),
+        })
+        .filter(|section| !section.changes.is_empty() || !section.groups.is_empty())
+        .collect();
+    // A whole answer describes every group of what it lists: one it names and does not describe
+    // was deleted, whatever an older answer said of it.
+    if whole {
+        let described = ids("drawing_groups");
+        for section in &mut sections {
+            for (_, filed) in &mut section.changes {
+                if let Change::Drawn(drawing) = &mut filed.change {
+                    drawing.group.take_if(|group| !described.contains(group));
+                }
+            }
+            for group in section
+                .groups
+                .iter_mut()
+                .filter_map(|(_, group)| group.as_mut())
+            {
+                group.parent.take_if(|parent| !described.contains(parent));
+            }
+        }
+    }
+    Some(Answer {
+        listed: whole.then(|| ids("sources")),
+        sections,
+    })
+}
+
+/// The sets a payload holds, by name; `unnamed` for one asked for on its own.
+fn sets_of<'a>(payload: &'a Value, unnamed: &'a str) -> Vec<(&'a str, &'a Value)> {
+    fn keyed(map: &Value) -> impl Iterator<Item = (&str, &Value)> {
+        map.as_object()
+            .into_iter()
+            .flatten()
+            .map(|(key, set)| (key.as_str(), set))
+    }
+    match (payload.get("mainSeries"), payload.get("studies")) {
+        (Some(main), Some(studies)) => keyed(main).chain(keyed(studies)).collect(),
+        _ if payload.get("sources").is_some() || payload.get("drawing_groups").is_some() => {
+            vec![(unnamed, payload)]
+        }
+        _ => keyed(payload).collect(),
+    }
+}
+
+/// Whether all of a payload is understood: an answer to `scope` in a shape known here. In any
+/// other, a drawing that seems to be missing may only be somewhere this does not look.
+fn is_whole(payload: &Value, sets: &[(&str, &Value)], scope: &Scope) -> bool {
+    // Nothing but drawings and groups, each by id; a plain value beside them is no listing.
+    let is_set = |set: &Value| {
+        set.as_object().is_some_and(|set| {
+            set.iter().all(|(key, value)| match key.as_str() {
+                "sources" | "drawing_groups" => value.is_object(),
+                _ => !value.is_object() && !value.is_array(),
+            })
+        })
     };
-    let Some(sources) = sources.as_object() else {
+    let Some(payload) = payload.as_object() else {
+        return false;
+    };
+    let nested = payload.contains_key("mainSeries") || payload.contains_key("studies");
+    let shaped = !nested || (payload.len() == 2 && payload.values().all(Value::is_object));
+    shaped
+        && sets.iter().all(|(name, set)| {
+            is_set(set)
+                && (scope.sets.iter().any(|asked| asked == name)
+                    || [SHARED_SET, GLOBAL_SET].contains(name))
+        })
+}
+
+/// The drawing changes of one set.
+fn changes(drawings: &Value, set: &str, folder: usize) -> Vec<(String, Filed)> {
+    let Some(sources) = drawings.get("sources").and_then(Value::as_object) else {
         return Vec::new();
     };
     sources
@@ -464,21 +661,21 @@ fn sources(json: &str) -> Vec<(String, Change)> {
                     None => return None,
                 },
             };
-            Some((id.clone(), change))
+            let filed = Filed {
+                change,
+                set: set.to_owned(),
+                market: named_symbol(source),
+                on_price: named_owner(source).map(|owner| owner == PRICE_SERIES),
+                folder,
+            };
+            Some((id.clone(), filed))
         })
         .collect()
 }
 
-/// The group changes of a sources response: a group named with `null` was deleted.
-fn drawing_groups(json: &str) -> Vec<(String, Option<TvGroup>)> {
-    let Ok(body) = serde_json::from_str::<Value>(json) else {
-        return Vec::new();
-    };
-    let Some(groups) = body
-        .get("payload")
-        .and_then(|payload| payload.get("drawing_groups"))
-        .and_then(Value::as_object)
-    else {
+/// The group changes of one set: a group named with `null` was deleted.
+fn drawing_groups(drawings: &Value) -> Vec<(String, Option<TvGroup>)> {
+    let Some(groups) = drawings.get("drawing_groups").and_then(Value::as_object) else {
         return Vec::new();
     };
     groups
@@ -651,6 +848,209 @@ mod tests {
     }
 
     #[test]
+    fn a_batch_gives_the_drawings_of_every_set_in_it() {
+        use fixtures::{by_id, sharing, trend_line};
+        let set = |id: &str, mode| serde_json::json!({"sources": by_id(&[sharing(trend_line(id), mode)])});
+        let mut global = set("global", 2);
+        global["drawing_groups"] = serde_json::json!({"g": {"name": "Everywhere"}});
+        let symbol = serde_json::json!({
+            "1": set("own", 0),
+            "_shared": set("shared", 1),
+            "UserSync": global,
+        });
+        let base = serde_json::json!({
+            "mainSeries": {"_shared": set("base", 1)},
+            "studies": {"1": set("on-study", 0)},
+        });
+        let found = library(vec![
+            fixtures::layout_response("Ab", 1, symbol),
+            fixtures::layout_response("Ab", 2, base),
+        ]);
+        let ids = |drawings: &[RawDrawing]| -> Vec<String> {
+            drawings.iter().map(|drawing| drawing.id.clone()).collect()
+        };
+        assert_eq!(
+            ids(&found.layouts[0].drawings),
+            ["base", "on-study", "own", "shared"]
+        );
+        assert_eq!(ids(&found.global.drawings), ["global"]);
+        assert_eq!(found.global.groups["g"].name, "Everywhere");
+    }
+
+    #[test]
+    fn a_newer_answer_drops_what_it_no_longer_lists() {
+        use fixtures::{by_id, sharing, trend_line};
+        const MARKET: &str = "BINANCE:BTCUSDT";
+        let answer = |at_ms, sets: &[&str], of: Covered, payload: serde_json::Value| {
+            let mut fetched = fixtures::layout_response("Ab", at_ms, payload);
+            if let Document::Sources { scope, .. } = &mut fetched.document {
+                let sets = sets.iter().map(|set| (*set).to_owned()).collect();
+                *scope = Some(Scope { sets, of });
+            }
+            fetched
+        };
+        let market = || Covered::Market(TvSymbol::read(MARKET).expect("a symbol"));
+        let listing =
+            |drawings: &[serde_json::Value]| serde_json::json!({"sources": by_id(drawings)});
+        let mut on_pane = trend_line("on-pane");
+        on_pane["ownerSource"] = "abc123".into();
+        let mut elsewhere = trend_line("other-market");
+        elsewhere["symbol"] = "BINANCE:ETHUSDT".into();
+        let before = || {
+            vec![
+                answer(
+                    1,
+                    &["1"],
+                    market(),
+                    listing(&[trend_line("kept"), trend_line("deleted"), on_pane.clone()]),
+                ),
+                answer(
+                    2,
+                    &["1"],
+                    Covered::Market(TvSymbol::read("BINANCE:ETHUSDT").expect("a symbol")),
+                    listing(&[elsewhere.clone()]),
+                ),
+                answer(
+                    3,
+                    &[SHARED_SET],
+                    market(),
+                    listing(&[trend_line("unshared")]),
+                ),
+                answer(
+                    4,
+                    &[GLOBAL_SET],
+                    market(),
+                    listing(&[sharing(trend_line("global"), 2)]),
+                ),
+            ]
+        };
+        let after = |later: Fetched| -> Vec<String> {
+            let mut documents = before();
+            documents.push(later);
+            let found = library(documents);
+            let mut ids: Vec<String> = found
+                .layouts
+                .iter()
+                .flat_map(|layout| &layout.drawings)
+                .chain(&found.global.drawings)
+                .map(|drawing| drawing.id.clone())
+                .collect();
+            ids.sort();
+            ids
+        };
+        let all = [
+            "deleted",
+            "global",
+            "kept",
+            "on-pane",
+            "other-market",
+            "unshared",
+        ];
+        // A batch answers for the chart, the layout's shared set and the global one, and lists
+        // none of the sets that are empty.
+        let batch = |at_ms| {
+            answer(
+                at_ms,
+                &["1", SHARED_SET, GLOBAL_SET],
+                market(),
+                serde_json::json!({"1": listing(&[trend_line("kept")])}),
+            )
+        };
+        assert_eq!(after(batch(9)), ["kept", "on-pane", "other-market"]);
+        assert_eq!(
+            after(answer(
+                9,
+                &["1"],
+                Covered::Indicators,
+                serde_json::json!({})
+            )),
+            all.map(str::to_owned)
+                .into_iter()
+                .filter(|id| id != "on-pane")
+                .collect::<Vec<_>>()
+        );
+        // A drawing that names its market only in its settings is spoken for like any other.
+        let mut nested = trend_line("nested");
+        nested.as_object_mut().expect("an entry").remove("symbol");
+        let mut documents = before();
+        documents.push(answer(5, &["1"], market(), listing(&[nested])));
+        documents.push(batch(9));
+        let found = library(documents);
+        assert!(found.layouts[0].drawings.iter().all(|d| d.id != "nested"));
+        // One listed in a form that is no drawing is not left out.
+        let odd = serde_json::json!({"1": {"sources": {"deleted": {"state": {}}}}});
+        assert_eq!(
+            after(answer(9, &["1", SHARED_SET, GLOBAL_SET], market(), odd)),
+            ["deleted", "on-pane", "other-market"]
+        );
+        // Nothing is dropped on the word of an answer that is not understood whole.
+        for payload in [
+            serde_json::json!({"1": {"sources": []}}),
+            serde_json::json!({"1": {"sources": null}}),
+            serde_json::json!({"1": []}),
+            serde_json::json!({"1": {"drawings": {}}}),
+            serde_json::json!({"1": {}, "_shared": {"drawing_groups": []}}),
+            serde_json::json!({"elsewhere": {}}),
+            serde_json::json!({"sources": {}, "drawing_groups": []}),
+            serde_json::json!({"mainSeries": {}, "studies": []}),
+        ] {
+            let asked = ["1", SHARED_SET, GLOBAL_SET];
+            let unread = answer(9, &asked, market(), payload.clone());
+            assert_eq!(after(unread), all, "{payload}");
+        }
+        // An answer from another folder, which may be another account's, and one that failed.
+        let mut other = batch(9);
+        other.folder = 1;
+        assert_eq!(after(other), all);
+        let mut failed = batch(9);
+        if let Document::Sources { json, .. } = &mut failed.document {
+            *json = r#"{"success":false,"payload":{}}"#.into();
+        }
+        assert_eq!(after(failed), all);
+    }
+
+    #[test]
+    fn a_newer_answer_takes_away_the_groups_it_no_longer_describes() {
+        use fixtures::{by_id, trend_line};
+        let mut line = trend_line("a");
+        line["groupId"] = "inner".into();
+        let answer = |at_ms, groups: serde_json::Value| {
+            let payload =
+                serde_json::json!({"sources": by_id(&[line.clone()]), "drawing_groups": groups});
+            let mut fetched = fixtures::layout_response("Ab", at_ms, payload);
+            if let Document::Sources { scope, .. } = &mut fetched.document {
+                *scope = Some(Scope {
+                    sets: vec!["1".to_owned()],
+                    of: Covered::Market(TvSymbol::read("BINANCE:BTCUSDT").expect("a symbol")),
+                });
+            }
+            fetched
+        };
+        let both = serde_json::json!({
+            "inner": {"name": "Inner", "parentId": "outer"},
+            "outer": {"name": "Outer"},
+        });
+        let after = |later| {
+            let found = library(vec![answer(1, both.clone()), answer(2, later)]);
+            let layout = &found.layouts[0];
+            let group = layout.drawings[0].group.clone();
+            let parent = group
+                .as_ref()
+                .and_then(|group| layout.groups.get(group)?.parent.clone());
+            (group, parent)
+        };
+        let inner = Some("inner".to_owned());
+        assert_eq!(
+            after(both.clone()),
+            (inner.clone(), Some("outer".to_owned()))
+        );
+        // The group around it was deleted, then the drawing's own.
+        let alone = serde_json::json!({"inner": {"name": "Inner", "parentId": "outer"}});
+        assert_eq!(after(alone), (inner, None));
+        assert_eq!(after(serde_json::json!({})), (None, None));
+    }
+
+    #[test]
     fn a_layout_with_only_drawings_is_rebuilt_from_them() {
         let found = library(vec![fixtures::sources(
             "Xy",
@@ -693,6 +1093,7 @@ mod tests {
             }),
             broken(Document::Sources {
                 layout: "a".into(),
+                scope: None,
                 json: "[]".into(),
             }),
             broken(Document::Watchlists {

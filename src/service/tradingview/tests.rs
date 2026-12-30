@@ -10,6 +10,8 @@ fn only_layouts_drawings_watchlists_and_own_scripts_are_read() {
         "https://de.tradingview.com/chart/AbCd1234/?symbol=A",
         "https://charts-storage.tradingview.com/charts-storage/get/layout/AbCd1234/sources?jwt=x",
         "https://charts-storage.tradingview.com/charts-storage/get/user/sources?layout_id=Ab&jwt=x",
+        "https://charts-storage.tradingview.com/charts-storage/get/layout/Ab/sources/batch/symbol?layout_id=Ab",
+        "https://charts-storage.tradingview.com/charts-storage/get/layout/Ab/sources/batch/base?layout_id=Ab",
         "https://www.tradingview.com/api/v1/symbols_list/all/",
         "https://www.tradingview.com/api/v1/symbols_list/custom/42",
         "https://pine-facade.tradingview.com/pine-facade/get/USER%3Babc/2.0",
@@ -27,8 +29,58 @@ fn only_layouts_drawings_watchlists_and_own_scripts_are_read() {
         "https://evil.example/chart/AbCd1234/",
         "https://tradingview.com.evil.example/chart/AbCd1234/",
         "https://charts-storage.tradingview.com/charts-storage/get/user/sizes",
+        "https://charts-storage.tradingview.com/charts-storage/layout/Ab/sizes",
+        "https://charts-storage.tradingview.com/charts-storage/get/layout/Ab/sources/batch/other",
     ] {
         assert_eq!(route(url), None, "{url}");
+    }
+}
+
+#[test]
+fn a_drawings_address_says_what_its_answer_lists_all_of() {
+    let base = "https://charts-storage.tradingview.com/charts-storage/get";
+    let of = |path: &str| scope(&format!("{base}/{path}"));
+    let market = |sets: &[&str]| {
+        Some(Scope {
+            sets: sets.iter().map(|set| (*set).to_owned()).collect(),
+            of: Covered::Market(
+                crate::model::tradingview::TvSymbol::read("BINANCE:BTCUSDT").expect("a symbol"),
+            ),
+        })
+    };
+    let indicators = |sets: &[&str]| {
+        Some(Scope {
+            sets: sets.iter().map(|set| (*set).to_owned()).collect(),
+            of: Covered::Indicators,
+        })
+    };
+    assert_eq!(
+        of("layout/Ab/sources?chart_id=_shared&symbol=BINANCE%3ABTCUSDT&jwt=t"),
+        market(&["_shared"])
+    );
+    assert_eq!(
+        of("layout/Ab/sources/batch/symbol?chart_id=1&symbol=BINANCE%3ABTCUSDT"),
+        market(&["1", "_shared", "UserSync"])
+    );
+    assert_eq!(
+        of("user/sources?symbol=BINANCE%3ABTCUSDT&jwt=t"),
+        market(&["UserSync"])
+    );
+    assert_eq!(
+        of("layout/Ab/sources?chart_id=1&excludeOwnerSource=_seriesId"),
+        indicators(&["1"])
+    );
+    assert_eq!(
+        of("layout/Ab/sources/batch/base?ownerSourceCharts=%7B%221%22%3A%22_seriesId%22%7D"),
+        indicators(&["1"])
+    );
+    for unknown in [
+        "layout/Ab/sources?chart_id=1&symbol=",
+        "layout/Ab/sources?symbol=BINANCE%3ABTCUSDT",
+        "layout/Ab/sources?jwt=t",
+        "layout/Ab/sources/batch/base?layout_id=Ab",
+    ] {
+        assert_eq!(of(unknown), None, "{unknown}");
     }
 }
 
@@ -39,16 +91,30 @@ fn a_chosen_folder_is_scanned_into_a_library() {
     let Document::Sources { json, .. } = sources.document else {
         unreachable!();
     };
+    let batch = fixtures::layout_response(
+        "Ab",
+        2,
+        serde_json::json!({"1": {"sources": fixtures::by_id(&[fixtures::trend_line("b")])}}),
+    );
+    let Document::Sources { json: batch, .. } = batch.document else {
+        unreachable!();
+    };
     testing::simple(
         &temp.path().join("Cache/Cache_Data"),
-        &[Fake::gzipped(
-            "https://charts-storage.tradingview.com/charts-storage/get/layout/Ab/sources?jwt=t",
-            &json,
-        )],
+        &[
+            Fake::gzipped(
+                "https://charts-storage.tradingview.com/charts-storage/get/layout/Ab/sources?jwt=t",
+                &json,
+            ),
+            Fake::gzipped(
+                "https://charts-storage.tradingview.com/charts-storage/get/layout/Ab/sources/batch/symbol?layout_id=Ab",
+                &batch,
+            ),
+        ],
     );
     let scan = scan(Some(temp.path())).unwrap();
     assert_eq!(scan.folder, temp.path());
-    assert_eq!(scan.library.layouts[0].drawings.len(), 1);
+    assert_eq!(scan.library.layouts[0].drawings.len(), 2);
 }
 
 #[test]

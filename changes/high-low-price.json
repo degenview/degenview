@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "A chart can mark the highest and lowest prices in view, with a label on the price axis and a line across the chart: turn them on in the price axis' right-click menu or in the chart's canvas settings.",
+      "de": "Ein Chart kann den höchsten und den tiefsten Kurs im Sichtbereich markieren, mit einem Label an der Preisachse und einer Linie durch den Chart: im Rechtsklickmenü der Preisachse oder in den Canvas-Einstellungen des Charts einschalten.",
+      "es": "Un gráfico puede marcar los precios máximo y mínimo a la vista, con una etiqueta en el eje de precios y una línea a lo ancho del gráfico: actívalos en el menú contextual del eje de precios o en los ajustes del lienzo del gráfico.",
+      "hi": "चार्ट अब दिख रही सबसे ऊँची और सबसे नीची कीमत को कीमत अक्ष पर लेबल और चार्ट के आर-पार लाइन से दिखा सकता है: इन्हें कीमत अक्ष के राइट-क्लिक मेन्यू या चार्ट की कैनवास सेटिंग्स में चालू करें।",
+      "pl": "Wykres może oznaczać najwyższą i najniższą cenę w widoku etykietą na osi cen i linią przez wykres: włącz je w menu kontekstowym osi cen lub w ustawieniach płótna wykresu.",
+      "ru": "График может отмечать самую высокую и самую низкую цену в видимой области меткой на ценовой шкале и линией через график: включите их в контекстном меню шкалы или в настройках холста графика.",
+      "zh": "图表可以标出可见范围内的最高价和最低价：价格轴上的标签和横贯图表的线。在价格轴的右键菜单或图表的画布设置中开启。",
+      "zh-Hant": "圖表可以標出可見範圍內的最高價和最低價：價格軸上的標籤和橫貫圖表的線。在價格軸的右鍵選單或圖表的畫布設定中開啟。"
+    }
+  }
+]

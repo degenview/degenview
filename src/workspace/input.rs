@@ -58,6 +58,13 @@ impl ChartWorkspace {
         {
             chart.chart.scroll_to_latest_for_user();
         }
+        // Alt+G opens "Go to" for the focused chart.
+        if reach
+            && ui.input_mut(|input| shortcut::GO_TO.consume(input))
+            && let Some(chart_id) = self.resolved_focused_id()
+        {
+            self.open_go_to(chart_id);
+        }
         // With the pointer on a chart, the plus button's keys act at the level it stands on.
         if reach {
             self.handle_plus_keys(ui);

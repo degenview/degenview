@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "The toolbar of a selected drawing no longer covers windows that open over the chart, such as the question about fetching post previews.",
+      "de": "Die Leiste einer ausgewählten Zeichnung verdeckt keine Fenster mehr, die sich über dem Chart öffnen, etwa die Frage zum Abrufen von Beitragsvorschauen.",
+      "es": "La barra de un dibujo seleccionado ya no tapa las ventanas que se abren sobre el gráfico, como la pregunta sobre obtener vistas previas de publicaciones.",
+      "hi": "चुनी गई ड्रॉइंग का टूलबार अब चार्ट के ऊपर खुलने वाली विंडो को नहीं ढकता, जैसे पोस्ट प्रीव्यू लाने वाला सवाल।",
+      "pl": "Pasek zaznaczonego rysunku nie zasłania już okien otwieranych nad wykresem, takich jak pytanie o pobieranie podglądów postów.",
+      "ru": "Панель выбранного рисунка больше не перекрывает окна, открывающиеся поверх графика, например вопрос о загрузке превью постов.",
+      "zh": "所选绘图的工具栏不再遮挡在图表上方打开的窗口，例如获取帖子预览的询问。",
+      "zh-Hant": "所選繪圖的工具列不再遮住在圖表上方開啟的視窗，例如擷取貼文預覽的詢問。"
+    }
+  }
+]

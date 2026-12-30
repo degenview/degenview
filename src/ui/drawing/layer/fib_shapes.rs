@@ -478,7 +478,7 @@ fn channel(style: &DrawingStyle, fib: &FibStyle, proj: &Projection, anchors: &[P
 
 // MARK: Time tools
 
-/// The distance in bars from one anchor to another, fractional between bars.
+/// The distance in bars from one anchor to another.
 fn bars_between(proj: &Projection, from: Anchor, to: Anchor) -> f64 {
     proj.times.index_of(to.time_ms) - proj.times.index_of(from.time_ms)
 }

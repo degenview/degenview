@@ -320,9 +320,9 @@ impl UpdateHost {
     fn repaint(&self, ctx: &egui::Context) {
         let viewers: Vec<_> = self.lock().viewers.iter().copied().collect();
         for viewer in viewers {
-            ctx.request_repaint_of(viewer);
+            crate::host::wake(ctx, viewer);
         }
-        ctx.request_repaint();
+        crate::host::wake(ctx, egui::ViewportId::ROOT);
     }
 
     pub fn view(&self) -> UpdateView {

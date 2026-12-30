@@ -5,6 +5,7 @@
 
 use crate::clock::now_ms;
 use crate::host::lease_map::{LeaseMap, Running};
+use crate::host::main_window_notify;
 use crate::host::memo::Memo;
 use crate::service::taker_flow::{EuroRate, TakerFlowFeed, lists_traditional};
 use degenview_market_core::DataSource;
@@ -74,7 +75,13 @@ impl TakerFlowHost {
         let now = now_ms();
         let entry = feeds.entry_for(&asset, now, Flow::default, |flow, lease| {
             let euro = Arc::clone(&self.euro);
-            TakerFlowFeed::start(&asset, Arc::clone(flow), euro, lease.clone(), ctx.into())
+            TakerFlowFeed::start(
+                &asset,
+                Arc::clone(flow),
+                euro,
+                lease.clone(),
+                main_window_notify(ctx),
+            )
         });
         ctx.request_repaint_after(REFRESH);
         Some(snapshot(&entry.record, &mut entry.cache, now))

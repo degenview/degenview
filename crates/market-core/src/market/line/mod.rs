@@ -2,7 +2,7 @@
 //! point is a price, so the timeframe sets how far back the line reaches and how far apart its
 //! points are, for any source that draws one.
 
-use crate::Timeframe;
+use crate::{Kline, Timeframe};
 
 const DAY_MS: i64 = 86_400_000;
 const WEEK_MS: i64 = 7 * DAY_MS;
@@ -43,6 +43,15 @@ pub fn window(timeframe: Timeframe) -> LineWindow {
         .clamp(MIN_SPAN_MS, MAX_SPAN_MS)
         .min(step_ms * MAX_POINTS);
     LineWindow { span_ms, step_ms }
+}
+
+/// Whether `bars` are a line of points (a prediction market's prices, a CoinMarketCap index) and
+/// not candles: a point closes as it opens, so it has no length of its own. The oldest one tells.
+/// The newest point of a prediction line is restamped to close when its ask was read, which dates
+/// the price and is not how long the point lasts.
+pub fn is_points(bars: &[Kline]) -> bool {
+    bars.first()
+        .is_some_and(|bar| bar.close_time <= bar.open_time)
 }
 
 #[cfg(test)]

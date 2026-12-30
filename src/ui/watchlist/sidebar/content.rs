@@ -9,7 +9,7 @@ use crate::ui::kit::focus::keys_reach;
 use crate::i18n::tr;
 use crate::model::watchlist;
 use crate::model::watchlist::layout::Row;
-use crate::model::watchlist::{Watchlist, WatchlistSortKey};
+use crate::model::watchlist::{Watchlist, WatchlistInstrument, WatchlistSection, WatchlistSortKey};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
@@ -25,11 +25,6 @@ pub(super) fn content(
     rows: &[Row],
     actions: &mut Vec<WatchlistAction>,
 ) {
-    if rows.is_empty() {
-        empty_state(ui, state, list, actions);
-        return;
-    }
-
     if let Some(key) = rows::column_header(ui, &list.display) {
         let sort = list.display.sort.after_clicking(key);
         actions.push(WatchlistAction::SetSort {
@@ -60,25 +55,7 @@ pub(super) fn content(
                 let response = match row {
                     Row::Section { section, count } => {
                         let response = rows::section_row(ui, section, *count, index == 0, dragged);
-                        if response.clicked() {
-                            actions.push(WatchlistAction::SetSectionCollapsed {
-                                list: list.id,
-                                section: section.id,
-                                collapsed: !section.is_collapsed,
-                            });
-                        }
-                        let width = submenu_width(ui, &response);
-                        kit::context_popup(&response).width(width).show(|ui| {
-                            section_menu(
-                                ui,
-                                state,
-                                list,
-                                section.id,
-                                &section.title,
-                                section.is_collapsed,
-                                actions,
-                            );
-                        });
+                        section_menus(ui, state, list, section, &response, actions);
                         response
                     }
                     Row::Instrument { item, .. } => {
@@ -94,49 +71,11 @@ pub(super) fn content(
                         };
                         let response = rows::instrument_row(ui, item, &style);
                         symbol_unlit = !selected && !response.hovered();
-                        let more_rect = Rect::from_center_size(
-                            Pos2::new(
-                                response.rect.right() - TRAILING_INSET - 11.0,
-                                // Beside the values, which a row's extended line goes under.
-                                response.rect.top() + rows::row_height(&list.display) / 2.0,
-                            ),
-                            Vec2::splat(22.0),
-                        );
-                        let more = ui.interact(
-                            more_rect,
-                            Id::unique(("watchlist-row-more", item.id)),
-                            Sense::click(),
-                        );
-                        let more = crate::ui::accessibility::label(
-                            more,
-                            tr!("Actions for {name}", name = item.shown_name()),
-                        );
-                        let popup = kit::menu_popup(&more).width(menu_width(ui, &more));
-                        let open = popup.is_open();
-                        if response.hovered() || more.hovered() || open {
-                            // Opaque, so the row's own trailing text does not show through.
-                            ui.painter().rect_filled(more_rect, 6.0, theme::chrome());
-                            if open || more.is_pointer_button_down_on() {
-                                ui.painter().rect_filled(more_rect, 6.0, theme::ink(26));
-                            } else if more.hovered() {
-                                ui.painter().rect_filled(more_rect, 6.0, theme::ink(14));
-                            }
-                            icons::paint(
-                                ui.painter(),
-                                Rect::from_center_size(more_rect.center(), Vec2::splat(13.0)),
-                                Icon::Ellipsis,
-                                theme::text_secondary(),
-                            );
-                        }
-                        if response.clicked() && !more.clicked() {
+                        if more_button(ui, state, input, list, item, &response, actions) {
                             state.select_entry(item.id);
                             actions.push(WatchlistAction::Open(item.clone()));
                         }
-                        popup.show(|ui| instrument_menu(ui, state, input, list, item, actions));
-                        let width = menu_width(ui, &response);
-                        kit::context_popup(&response)
-                            .width(width)
-                            .show(|ui| instrument_menu(ui, state, input, list, item, actions));
+                        instrument_menus(ui, state, input, list, item, &response, actions);
                         response
                     }
                     Row::EmptySection { .. } => rows::empty_section_row(ui),
@@ -240,9 +179,111 @@ pub(super) fn content(
             state.drag = None;
         }
     }
-    // Only a row the person picked and that is drawn can be opened or removed from the keyboard,
-    // and not on the frame the filter box lets go of focus (its Enter confirms the filter, not a
-    // row).
+    row_keys(ui, state, list, rows, actions);
+}
+
+/// A section heading's click, which folds it, and its right-click menu.
+pub(super) fn section_menus(
+    ui: &mut egui::Ui,
+    state: &mut WatchlistSidebarState,
+    list: &Watchlist,
+    section: &WatchlistSection,
+    response: &egui::Response,
+    actions: &mut Vec<WatchlistAction>,
+) {
+    if response.clicked() {
+        actions.push(WatchlistAction::SetSectionCollapsed {
+            list: list.id,
+            section: section.id,
+            collapsed: !section.is_collapsed,
+        });
+    }
+    let width = submenu_width(ui, response);
+    kit::context_popup(response).width(width).show(|ui| {
+        section_menu(
+            ui,
+            state,
+            list,
+            section.id,
+            &section.title,
+            section.is_collapsed,
+            actions,
+        );
+    });
+}
+
+/// The right-click menu of a market's row or tile.
+pub(super) fn instrument_menus(
+    ui: &mut egui::Ui,
+    state: &mut WatchlistSidebarState,
+    input: &WatchlistSidebarInput,
+    list: &Watchlist,
+    item: &WatchlistInstrument,
+    response: &egui::Response,
+    actions: &mut Vec<WatchlistAction>,
+) {
+    let width = menu_width(ui, response);
+    kit::context_popup(response)
+        .width(width)
+        .show(|ui| instrument_menu(ui, state, input, list, item, actions));
+}
+
+/// The "…" over a hovered row's right end. Returns whether the click was the row's own.
+fn more_button(
+    ui: &mut egui::Ui,
+    state: &mut WatchlistSidebarState,
+    input: &WatchlistSidebarInput,
+    list: &Watchlist,
+    item: &WatchlistInstrument,
+    response: &egui::Response,
+    actions: &mut Vec<WatchlistAction>,
+) -> bool {
+    let more_rect = Rect::from_center_size(
+        Pos2::new(
+            response.rect.right() - TRAILING_INSET - 11.0,
+            // Beside the values, which a row's extended line goes under.
+            response.rect.top() + rows::row_height(&list.display) / 2.0,
+        ),
+        Vec2::splat(22.0),
+    );
+    let more = ui.interact(
+        more_rect,
+        Id::unique(("watchlist-row-more", item.id)),
+        Sense::click(),
+    );
+    let more =
+        crate::ui::accessibility::label(more, tr!("Actions for {name}", name = item.shown_name()));
+    let popup = kit::menu_popup(&more).width(menu_width(ui, &more));
+    let open = popup.is_open();
+    if response.hovered() || more.hovered() || open {
+        // Opaque, so the row's own trailing text does not show through.
+        ui.painter().rect_filled(more_rect, 6.0, theme::chrome());
+        if open || more.is_pointer_button_down_on() {
+            ui.painter().rect_filled(more_rect, 6.0, theme::ink(26));
+        } else if more.hovered() {
+            ui.painter().rect_filled(more_rect, 6.0, theme::ink(14));
+        }
+        icons::paint(
+            ui.painter(),
+            Rect::from_center_size(more_rect.center(), Vec2::splat(13.0)),
+            Icon::Ellipsis,
+            theme::text_secondary(),
+        );
+    }
+    popup.show(|ui| instrument_menu(ui, state, input, list, item, actions));
+    response.clicked() && !more.clicked()
+}
+
+/// Enter opens and Delete removes the picked market. Only one the person picked and that is drawn
+/// takes them, and not on the frame the filter box lets go of focus (its Enter confirms the
+/// filter, not a row).
+pub(super) fn row_keys(
+    ui: &egui::Ui,
+    state: &mut WatchlistSidebarState,
+    list: &Watchlist,
+    rows: &[Row],
+    actions: &mut Vec<WatchlistAction>,
+) {
     if keys_reach(ui)
         && state.keys_armed
         && !state.filter_blurred
@@ -294,7 +335,7 @@ fn paint_insertion_line(ui: &egui::Ui, rects: &[Rect], destination: usize) {
     painter.circle_filled(Pos2::new(left, y), 3.0, theme::accent());
 }
 
-fn empty_state(
+pub(super) fn empty_state(
     ui: &mut egui::Ui,
     state: &mut WatchlistSidebarState,
     list: &Watchlist,

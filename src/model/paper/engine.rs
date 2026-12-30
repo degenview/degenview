@@ -190,6 +190,7 @@ impl PaperTradingEngine {
     // MARK: Orders
 
     pub fn submit(&mut self, request: PaperOrderRequest) -> Result<u64, PaperTradingError> {
+        let request = with_typed_prices(request);
         let account = self.account(request.account_id)?;
         self.validate(&request, &account)?;
         let timestamp = now_ms();
@@ -345,10 +346,12 @@ impl PaperTradingEngine {
             order.original_quantity = quantity;
         }
         if let Some(price) = changes.limit_price {
+            let price = order.instrument.typed_price(price);
             validate_price(price, &order.instrument)?;
             order.limit_price = Some(price);
         }
         if let Some(price) = changes.stop_price {
+            let price = order.instrument.typed_price(price);
             validate_price(price, &order.instrument)?;
             order.stop_price = Some(price);
         }
@@ -1412,6 +1415,23 @@ fn side_label(side: PaperOrderSide) -> &'static str {
     }
 }
 
+/// The order with each of its prices read as its market reads a given one
+/// ([`PaperInstrument::typed_price`]).
+fn with_typed_prices(mut request: PaperOrderRequest) -> PaperOrderRequest {
+    for price in [
+        &mut request.limit_price,
+        &mut request.stop_price,
+        &mut request.take_profit,
+        &mut request.stop_loss,
+    ]
+    .into_iter()
+    .flatten()
+    {
+        *price = request.instrument.typed_price(*price);
+    }
+    request
+}
+
 fn validate_price(value: f64, instrument: &PaperInstrument) -> Result<(), PaperTradingError> {
     if value <= 0.0 {
         return Err(PaperTradingError::InvalidPrice(
@@ -1633,6 +1653,67 @@ mod tests {
             )
             .unwrap();
         assert!(local < crate::model::ids::LEGACY_LIMIT, "minted {local}");
+    }
+
+    /// A price given as the app writes it (a client over MCP sends no ticket's) is its step, on a
+    /// new order, its exits and a change to it; any other price off the step is refused.
+    #[test]
+    fn a_treasury_price_given_as_it_is_written_is_its_step() {
+        let mut engine = PaperTradingEngine::new(PaperTradingSnapshot::default());
+        let account = engine
+            .create_account(
+                "Test",
+                PaperCurrency::Usd,
+                1_000_000.0,
+                PaperAccountSettings::default(),
+            )
+            .unwrap();
+        let note = PaperInstrument::chart("ZN=F", "ZN", degenview_market_core::DataSource::Yahoo);
+        engine.process(quote(&note.key, 112.5)).unwrap();
+
+        // Exits, on an entry that fills at once.
+        engine
+            .submit(PaperOrderRequest {
+                instrument: note.clone(),
+                take_profit: Some(113.015_62),
+                stop_loss: Some(111.015_62),
+                ..request(account, PaperOrderType::Market, 1.0)
+            })
+            .unwrap();
+        let exits: Vec<_> = working_protection(&engine)
+            .iter()
+            .filter_map(|o| o.limit_price.or(o.stop_price))
+            .collect();
+        assert_eq!(exits, [113.015_625, 111.015_625]);
+
+        let order = PaperOrderRequest {
+            instrument: note,
+            limit_price: Some(112.015_62),
+            ..request(account, PaperOrderType::Limit, 1.0)
+        };
+        let off = PaperOrderRequest {
+            limit_price: Some(112.0156),
+            ..order.clone()
+        };
+        assert!(matches!(
+            engine.submit(off),
+            Err(PaperTradingError::InvalidPrice(_))
+        ));
+
+        let id = engine.submit(order).unwrap();
+        let limit = |engine: &PaperTradingEngine| {
+            let orders = &engine.snapshot().orders;
+            orders.iter().find(|o| o.id == id).unwrap().limit_price
+        };
+        assert_eq!(limit(&engine), Some(112.015_625));
+
+        let change = |price| PaperOrderChanges {
+            limit_price: Some(price),
+            ..PaperOrderChanges::default()
+        };
+        assert!(engine.modify(id, change(112.0469)).is_err());
+        engine.modify(id, change(112.046_87)).unwrap();
+        assert_eq!(limit(&engine), Some(112.046_875));
     }
 
     #[test]

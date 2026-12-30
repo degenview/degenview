@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Pine: the history of the drawing lists, such as box.all[1] or line.all[1], holds the drawings there were as that bar ended. It was always na.",
+      "de": "Pine: Der Verlauf der Zeichnungslisten, etwa box.all[1] oder line.all[1], enthält die Zeichnungen, die es am Ende jenes Balkens gab. Bisher war er immer na.",
+      "es": "Pine: el historial de las listas de dibujos, como box.all[1] o line.all[1], contiene los dibujos que había al terminar esa barra. Antes siempre era na.",
+      "hi": "Pine: ड्रॉइंग सूचियों का इतिहास, जैसे box.all[1] या line.all[1], उस बार के अंत में मौजूद ड्रॉइंग देता है। पहले यह हमेशा na था।",
+      "pl": "Pine: historia list rysunków, np. box.all[1] lub line.all[1], zawiera rysunki istniejące na koniec danej świecy. Dotąd zawsze była na.",
+      "ru": "Pine: история списков рисунков, например box.all[1] или line.all[1], содержит рисунки, которые были в конце того бара. Раньше там всегда было na.",
+      "zh": "Pine：绘图列表的历史（如 box.all[1] 或 line.all[1]）现在包含该K线结束时存在的绘图。以前始终为 na。",
+      "zh-Hant": "Pine：繪圖清單的歷史（如 box.all[1] 或 line.all[1]）現在包含該K線結束時存在的繪圖。以前始終為 na。"
+    }
+  }
+]

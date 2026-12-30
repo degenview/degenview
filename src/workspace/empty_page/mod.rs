@@ -4,6 +4,7 @@ use super::ChartWorkspace;
 use crate::host::tradingview::Start;
 use crate::model::watchlist::WatchlistInstrument;
 use crate::service::discovery::trend::TrendLoader;
+use crate::service::notify::Notify;
 use crate::ui::chart::picker_kit::recents;
 use crate::ui::workspace::empty_state::{self, EmptyStateAction, EmptyStateState};
 use degenview_market::venue::search::SearchResult;
@@ -127,10 +128,10 @@ impl ChartWorkspace {
             animation_paused,
         };
         let output = empty_state::show(ui, &input, &mut self.empty_page.state);
-        let repaint = ctx.clone();
+        let arrived = Notify::from(&ctx);
         self.empty_page
             .trends
-            .request(&output.wanted, Arc::new(move || repaint.request_repaint()));
+            .request(&output.wanted, Arc::new(move || arrived.notify()));
         for action in output.actions {
             match action {
                 EmptyStateAction::AddChart => self.open_add_picker(),

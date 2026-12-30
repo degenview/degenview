@@ -85,10 +85,14 @@
      `service::wiring::live_tests` with `#[ignore]` and run
      `cargo test -p degenview --lib service::wiring::live_tests -- --ignored`.
      Currency conversion (`service::fx`) is outside the venues and owns its transport and retries.
-5. Route picker predictions through `is_prediction_market()`. Use `SearchResult::named` for
+5. Say what an id of the venue looks like in `model::watchlist::text::instrument_on`, the one
+   check of the MCP tools (charts, candles, quotes, alerts, paper orders, calendar, fundamentals)
+   and of text lists. It takes every id the venue's search lists (add the venue's odd shapes to
+   `LISTED_SHAPES` there) and nothing that would read as more than a name in the venue's address.
+6. Route picker predictions through `is_prediction_market()`. Use `SearchResult::named` for
    search names and `NamedAssets::fetch_asset_names` for names other venues lack. Set the
    fallback in `service::discovery::names::Directory`. See [Asset names](../symbol-picker.md#asset-names).
-6. Add the `SourceLogo` asset in `assets/source_logos/`, its `ui::kit::source_logo::source` arm
+7. Add the `SourceLogo` asset in `assets/source_logos/`, its `ui::kit::source_logo::source` arm
    and attribution in [source logos](../source-logos.md).
 
 Prediction markets: lines under Predictions, REST refresh. Kalshi ids are `"SERIES/MARKET"`; cache
@@ -329,7 +333,8 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   oldest stretch failing is the chart's error.
 - **Written in units.** `TOTAL`, `TOTAL2` and `TOTAL3` are sums of trillions: `DataSource::quoted_in_units`
   is true for the three (and no other market), so charts, watchlists, tab titles, the picker and alerts write
-  `1.74T`, `773.0B` as TradingView does (letters of `format::COUNT_UNITS`, not translated); the dominances are
+  `1.74T`, `773.0B` as TradingView does, and `1.74万亿`, `7,730亿` in Chinese (the units follow the
+  interface language, from `i18n::number`); the dominances are
   percents to two places (`quoted_decimals`). See [charts](charts.md).
 - **`USDT.D`** is Tether's market cap over the whole market's. The global reading has no figure of
   Tether, so its own history is read from the same website, `/data-api/v3/cryptocurrency/historical?id=825&convertId=2781`
@@ -1383,8 +1388,9 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   window does not lapse before the poll that replaces it. An answer of before the open prices
   nothing after it (its newest bar may be the last session's). A prediction line's last point is
   stamped with when its ask was read (`replace_last_price`), so a line whose ask failed ends at its
-  sample and prices nothing. The price's time on the row is the market time the answer reached
-  (`market_time_ms`). A workspace that is dropped withdraws its readings, and one that has not published for
+  sample and prices nothing. That close is no length of a bar: read a series as a line with
+  `market::line::is_points` (its oldest point), never from the newest point's close. The price's
+  time on the row is the market time the answer reached (`market_time_ms`). A workspace that is dropped withdraws its readings, and one that has not published for
   `CHART_SEEN_MS` (a tab that is not on screen stops updating, so its last reading is old however
   fresh its own age reads) is not read: the row's quote is newer. Tabs read the same price
   (`TabBar`, through `get_at_chart`), and a changed reading bumps the book's revision so every

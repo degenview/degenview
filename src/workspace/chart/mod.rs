@@ -18,12 +18,14 @@ use super::PersistedChart;
 use crate::host::portfolio::card::CardRuntime;
 use crate::model::IndicatorConfig;
 use crate::model::chart::countdown::{Countdown, CountdownInput};
+use crate::model::chart::go_to::Moment;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::overlay::OverlayList;
 use crate::model::portfolio::card::PortfolioCard;
 use crate::model::watchlist::WatchlistInstrument;
 use crate::model::watchlist::quote::{Freshness, evaluate_freshness};
 use crate::service::metatrader::Opening;
+use crate::service::notify::Notify;
 use crate::service::{self};
 use crate::ui::ReplayGap;
 use crate::ui::{ChartCard, SeriesLine};
@@ -80,6 +82,17 @@ pub(super) fn rationed_poll(
 /// A replay that leaves a chart fewer bars than this has it fetch older ones.
 const REPLAY_CONTEXT: usize = 200;
 
+/// How far a chart is from holding the history a moment needs.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Reach {
+    /// It can move there: it holds the moment, or all the history there is.
+    Ready,
+    /// Older candles are on their way.
+    Waiting,
+    /// The provider did not answer.
+    Failed,
+}
+
 /// One chart's runtime state: market data, fetch result, and view.
 pub(super) struct Chart {
     pub(super) id: u64,
@@ -106,6 +119,8 @@ pub(super) struct Chart {
     /// What is known of the history behind the oldest candle, and the request for it, if any.
     pub(super) older: OlderHistory,
     pub(super) older_inbox: Option<OlderRequest>,
+    /// History is wanted back to here, for a "Go to".
+    pub(super) seek: Option<Moment>,
     pub(super) fetch_generation: Arc<AtomicU64>,
     pub(super) chart: ChartCard,
     pub(super) scale_mode: PriceScaleMode,
@@ -259,9 +274,14 @@ impl Chart {
             fetch_feed: 0,
             inbox: None,
             older: OlderHistory::default(),
+            seek: None,
             older_inbox: None,
             fetch_generation: Arc::new(AtomicU64::new(0)),
-            chart: ChartCard::default(),
+            chart: {
+                let mut card = ChartCard::default();
+                card.offer_go_to();
+                card
+            },
             scale_mode: PriceScaleMode::default(),
             scale_inverted: false,
             session: SessionMode::Regular,
@@ -459,6 +479,7 @@ impl Chart {
         self.last_data_ms = None;
         self.data_timeframe = None;
         self.partial = false;
+        self.seek = None;
         self.forget_live();
         self.reset_history();
     }
@@ -556,7 +577,7 @@ impl Chart {
         self.data_version = crate::service::custom::changes::version_of(source, &symbol);
         self.chart.set_market(source, &symbol, timeframe);
         let choices = self.pm_series.clone();
-        let repaint = ctx.clone();
+        let repaint = Notify::from(ctx);
         let holds_none = self.candles.is_empty();
 
         let generation = self.fetch_generation.fetch_add(1, Ordering::AcqRel) + 1;
@@ -592,7 +613,7 @@ impl Chart {
                 )
             };
             let _ = sender.send(result);
-            repaint.request_repaint();
+            repaint.notify();
         });
 
         self.inbox = Some(receiver);
@@ -774,6 +795,62 @@ impl Chart {
             .is_some_and(|held| held != self.source.feed_revision(&self.symbol))
     }
 
+    /// Has history loaded back to `moment`, for a "Go to". A request that failed a moment ago is
+    /// asked again at once: someone is waiting.
+    pub(super) fn seek_back_to(&mut self, moment: Moment) {
+        self.older.retry_now();
+        if self.first_look_failed() {
+            self.error = None;
+        }
+        self.seek = Some(moment);
+    }
+
+    /// Whether the history behind a first look was asked for and did not come. A terminal that
+    /// is still downloading it has not failed.
+    fn first_look_failed(&self) -> bool {
+        self.partial
+            && self
+                .error
+                .as_ref()
+                .is_some_and(|error| error.kind != ErrorKind::Downloading)
+    }
+
+    /// Whether the history held reaches `moment`, or the chart will not get there.
+    pub(super) fn reach(&self, timeframe: Timeframe, moment: Moment) -> Reach {
+        if self.candles.is_empty() {
+            // A chart whose first candles are on their way; one that failed has nothing to move.
+            return if self.loading {
+                Reach::Waiting
+            } else {
+                Reach::Ready
+            };
+        }
+        // A first look is on its way to being the whole history.
+        if self.partial {
+            return if !self.first_look_failed() {
+                Reach::Waiting
+            } else if moment.is_held(&self.candles, self.grid()) {
+                Reach::Ready
+            } else {
+                Reach::Failed
+            };
+        }
+        if moment.is_held(&self.candles, self.grid())
+            || !self.is_market()
+            || !self.pm_series.is_empty()
+            || !service::pages_back(self.source, timeframe)
+            || self.older.is_exhausted()
+            || self.candles.len() >= market::history::FULL_CANDLES
+        {
+            // As far back as there is to go.
+            Reach::Ready
+        } else if self.older.has_failed() {
+            Reach::Failed
+        } else {
+            Reach::Waiting
+        }
+    }
+
     /// Forgets what was learnt of the history behind the candles: they are another market's or
     /// timeframe's now.
     pub(super) fn reset_history(&mut self) {
@@ -850,6 +927,9 @@ impl Chart {
         // Near the oldest candle, ahead of the user once, while the scripts on the chart have
         // fewer candles than they are meant to run over, or for a replay that starts further back.
         let short_for_replay = self.replay_wants_older(timeframe, replay_cut);
+        let sought = self
+            .seek
+            .is_some_and(|moment| !moment.is_held(&self.candles, self.grid()));
         let wanted = self.older.should_request(
             crate::service::pages_back(self.source, timeframe),
             self.chart.near_oldest_bar()
@@ -862,7 +942,8 @@ impl Chart {
                             .is_some_and(service::chart_series::ChartPublisher::has_readers),
                     self.candles.len(),
                 )
-                || short_for_replay,
+                || short_for_replay
+                || sought,
             self.candles.len(),
             Instant::now(),
         );
@@ -872,13 +953,13 @@ impl Chart {
         let (sender, receiver) = mpsc::channel();
         let (source, symbol) = (self.source, self.symbol.clone());
         let session = self.shown_session;
-        let repaint = ctx.clone();
+        let repaint = Notify::from(ctx);
         let asked = self.venue_symbol();
         let room = market::history::FULL_CANDLES.saturating_sub(self.candles.len());
         service::work_queue::submit_for_older(source, &self.symbol, move || {
             let page = service::chart_series::page(&asked, timeframe, end, room);
             let _ = sender.send(page);
-            repaint.request_repaint();
+            repaint.notify();
         });
         self.older.started();
         self.older_inbox = Some(OlderRequest {
@@ -1596,6 +1677,36 @@ mod tests {
         chart.receive_older(Timeframe::HOUR_1);
         chart.reset_history();
         assert!(chart.older.should_request(true, true, 2, Instant::now()));
+    }
+
+    #[test]
+    fn a_history_that_restarts_is_still_wanted_back_to_the_date_asked() {
+        let mut chart = chart_awaiting_older(&[10, 11], Ok(Vec::new()));
+        chart.seek_back_to(Moment::At(0));
+        // A newer page that does not join the candles held replaces them.
+        chart.reset_history();
+        assert_eq!(chart.seek, Some(Moment::At(0)));
+        chart.forget_candles();
+        assert_eq!(chart.seek, None, "another market's candles");
+    }
+
+    #[test]
+    fn a_first_look_whose_history_failed_is_not_waited_for() {
+        let mut chart = chart_awaiting_older(&[10, 11], Ok(Vec::new()));
+        chart.partial = true;
+        let before = Moment::At(0);
+        let reach = |chart: &Chart| chart.reach(Timeframe::HOUR_1, before);
+        assert!(matches!(reach(&chart), Reach::Waiting));
+        chart.error = Some(ProviderError::new(
+            DataSource::MetaTrader,
+            ErrorKind::Downloading,
+        ));
+        assert!(matches!(reach(&chart), Reach::Waiting), "still coming");
+        chart.error = Some(ProviderError::interrupted(DataSource::MetaTrader));
+        assert!(matches!(reach(&chart), Reach::Failed));
+        // Asking again asks the provider again.
+        chart.seek_back_to(before);
+        assert!(matches!(reach(&chart), Reach::Waiting));
     }
 
     #[test]

@@ -11,6 +11,7 @@ use crate::service::custom::{
     HistoryFailure, Refusal, catalog, database, import, library, stream, supervisor, web,
 };
 use crate::service::keychain::data_secrets::DataSecrets;
+use crate::service::notify::Notify;
 use crate::service::system::file_dialog;
 use crate::store::Store;
 use crate::ui::settings::card::{StatusMessage, Words};
@@ -446,12 +447,12 @@ fn on_thread<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
 ) -> Result<Receiver<T>, String> {
     let (send, receive) = mpsc::channel();
-    let repaint = ctx.clone();
+    let done = Notify::from(ctx);
     std::thread::Builder::new()
         .name(name.to_owned())
         .spawn(move || {
             let _ = send.send(work());
-            repaint.request_repaint();
+            done.notify();
         })
         .map_err(|error| error.to_string())?;
     Ok(receive)

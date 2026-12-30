@@ -133,6 +133,28 @@ fn a_price_based_charts_candle_length_comes_before_the_timeframe() {
     assert_eq!(plot(&update, 0), vec![3_600.0; 6]);
 }
 
+/// TradingView (NASDAQ:AAPL, probed 2026-12-29): an omitted, `""` and `na` timeframe are all the
+/// running series' own, on every bar; inside a request that is the requested one.
+#[test]
+fn an_omitted_empty_or_na_timeframe_is_the_running_series_own() {
+    let source = "//@version=6\nindicator(\"T\")\n\
+        string unset = na\n\
+        plot(timeframe.in_seconds())\n\
+        plot(timeframe.in_seconds(\"\"))\n\
+        plot(timeframe.in_seconds(unset))\n\
+        plot(timeframe.in_seconds(input.timeframe(\"\")))\n\
+        plot(request.security(syminfo.tickerid, \"1D\", timeframe.in_seconds(\"\")))";
+    let mut chart = controller_for(source).with_timeframe(seconds_59());
+    let update = chart.update(&bars(), None, DAY + 200_000);
+    assert!(update.error.is_none(), "{:?}", update.error);
+    for index in 0..4 {
+        assert_eq!(plot(&update, index), vec![59.0; 6], "plot {index}");
+    }
+    let requested = update.output.plots[4].values.iter().flatten();
+    assert!(requested.clone().count() > 0);
+    assert!(requested.into_iter().all(|seconds| *seconds == 86_400.0));
+}
+
 fn seconds_59() -> degenview_market_core::Timeframe {
     degenview_market_core::Timeframe::new(59, degenview_market_core::TimeUnit::Second)
         .expect("a timeframe")
