@@ -430,7 +430,7 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
         ),
         Item::Button(
             Button::new("pine-studio", "Pine Studio")
-                .icon(Icon::AngleBrackets)
+                .icon(Icon::Braces)
                 .on_click(ToolbarAction::OpenPineStudio),
         ),
         Item::Separator,
