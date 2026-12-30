@@ -9,6 +9,7 @@ use crate::runtime::execution::ExecutionController;
 use crate::runtime::support::{SecurityDataProvider, SecurityKey};
 use crate::syntax::token::Limits;
 use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::session;
 use degenview_market_core::{Kline, Timeframe};
 use std::collections::HashMap;
 
@@ -595,4 +596,48 @@ fn a_message_inside_a_request_is_dated_by_the_requested_day() {
     // The chart's own bars are half hours all the while.
     let chart = update.output.calendar.expect("a stock's half hours");
     assert_eq!(chart.trading_date(open(0)), None);
+}
+
+/// A provider stamps a stock's day at a UTC or a New York midnight; it trades the same hours.
+#[test]
+fn a_stocks_yearly_growth_does_not_depend_on_where_its_day_is_stamped() {
+    let source = "//@version=6\nstrategy(\"s\")\nif bar_index == 0\n    \
+                  strategy.entry(\"L\", strategy.long, qty=1000)\n";
+    let yearly = |stamp: fn(i64) -> i64| {
+        // The weekdays from 16 February 2027 for over five weeks: no holiday, one clock change.
+        let bars: Vec<Kline> = (91..129)
+            .filter(|offset| (offset + 1) % 7 < 5)
+            .zip(0..)
+            .map(|(offset, index)| {
+                let day = TUESDAY / DAY + offset;
+                let price = 100.0 + f64::from(index);
+                Kline {
+                    open: price,
+                    high: price,
+                    low: price,
+                    close: price,
+                    close_time: stamp(day + 1) - 1,
+                    ..candle(stamp(day), DAY)
+                }
+            })
+            .collect();
+        let mut chart = ExecutionController::new(
+            source,
+            HashMap::new(),
+            stock(),
+            None,
+            Limits::default(),
+            &NoLibraries,
+            None,
+            None,
+        )
+        .expect("compiles")
+        .with_bar_seconds(86_400.0);
+        let now = bars.last().expect("bars").close_time + 12 * HOUR;
+        let update = chart.update(&bars, None, now);
+        assert!(update.error.is_none(), "{:?}", update.error);
+        let report = update.output.strategy.expect("a strategy");
+        report.risk.annual_return.expect("over thirty days")
+    };
+    assert_eq!(yearly(|day| day * DAY), yearly(session::midnight_ms));
 }

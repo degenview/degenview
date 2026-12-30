@@ -162,7 +162,7 @@ impl VerticalViewport {
 
     /// Takes the chart by the body and moves it `dy` points down the plot of `height`: prices and
     /// overlays follow the pointer. `origin` is the range shown when the drag began, so a drag is
-    /// always measured from its start and never accumulates. Autoscale goes off.
+    /// always measured from its start and never accumulates. The range is the user's from then on.
     pub fn pan(&mut self, origin: PriceRange, dy: f32, height: f32, logarithmic: bool) {
         if height <= 0.0 {
             return;
@@ -348,29 +348,23 @@ impl HorizontalViewport {
     }
 }
 
-/// How far a drag must stray vertically before it takes the price range with it, so a drag meant
-/// to scroll through time does not switch autoscale off by hand jitter. The distance already
-/// travelled counts once it does: the chart never lags the pointer.
-pub const VERTICAL_ENGAGE: f32 = 4.0;
-
 /// One drag of the chart body, from the press to the release. Everything is measured from where
 /// the drag began, so the chart stays under the pointer and no event is counted twice.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PanGesture {
     offset: f64,
-    shown: PriceRange,
-    vertical: VerticalViewport,
-    engaged: bool,
+    /// The price range the drag carries with it, if it moves prices at all.
+    prices: Option<PriceRange>,
 }
 
 impl PanGesture {
-    /// Starts a drag over `view`, whose price axis shows `shown`.
-    pub fn begin(view: &ChartViewport, shown: PriceRange) -> Self {
+    /// Starts a drag over `view`. `shown` is the range on the price axis under the pointer, or
+    /// `None` for a drag that only scrolls time. As on TradingView, a price scale that fits the
+    /// data to the screen stays that way: only one already stretched or placed moves.
+    pub fn begin(view: &ChartViewport, shown: Option<PriceRange>) -> Self {
         Self {
             offset: view.horizontal.right_offset,
-            shown,
-            vertical: view.vertical,
-            engaged: false,
+            prices: shown.filter(|_| !view.vertical.is_default()),
         }
     }
 
@@ -384,7 +378,7 @@ impl PanGesture {
     /// the plot's current measures, `axis` the bars it shows.
     #[allow(clippy::too_many_arguments)]
     pub fn update<'a>(
-        &mut self,
+        &self,
         view: &mut ChartViewport,
         (dx, dy): (f32, f32),
         slot_width: f32,
@@ -393,10 +387,8 @@ impl PanGesture {
         logarithmic: bool,
     ) {
         view.horizontal.pan(self.offset, dx, slot_width, axis);
-        self.engaged |= dy.abs() >= VERTICAL_ENGAGE;
-        if self.engaged {
-            view.vertical = self.vertical;
-            view.vertical.pan(self.shown, dy, plot_height, logarithmic);
+        if let Some(shown) = self.prices {
+            view.vertical.pan(shown, dy, plot_height, logarithmic);
         }
     }
 }

@@ -272,6 +272,7 @@ fn position(
     ]);
     if let Some(width) = screen.handles.last_mut() {
         width.part = Part::Width;
+        width.side = true;
     }
 
     // The zones, and the three levels across them.

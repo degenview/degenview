@@ -130,11 +130,17 @@ impl Map {
         };
         let key = match key_type {
             ValueType::Float => float_key(key),
+            ValueType::Int => Some(int_from_whole(key.clone()))
+                .filter(|key| slot_takes(key_type, key))
+                .and_then(|key| MapKey::from_value(&key)),
             _ if slot_takes(key_type, key) => MapKey::from_value(key),
             _ => None,
         }
         .ok_or(Rejected::Key(Some(key_type)))?;
         let value = match value {
+            _ if value_type == ValueType::Int => Some(int_from_whole(value))
+                .filter(|value| value.is_na() || slot_takes(value_type, value))
+                .ok_or(Rejected::Value(value_type))?,
             RuntimeValue::Na => value,
             RuntimeValue::Int(n) if value_type == ValueType::Float => RuntimeValue::Float(n as f64),
             value if slot_takes(value_type, &value) => value,
@@ -244,6 +250,18 @@ fn float_key(value: &RuntimeValue) -> Option<MapKey> {
     } else {
         number.to_bits()
     }))
+}
+
+/// The int that a whole float stands for. A builtin that counts bars or places gives a float at run
+/// time where TradingView types an int (`ta.barssince`), so an `int` slot takes it as one, as a read
+/// already finds key `3` by `3.0`. Anything else is handed back.
+fn int_from_whole(value: RuntimeValue) -> RuntimeValue {
+    match value {
+        RuntimeValue::Float(x) if x == x.trunc() && x.abs() < 9_007_199_254_740_992.0 => {
+            RuntimeValue::Int(x as i64)
+        }
+        value => value,
+    }
 }
 
 /// Whether a slot declared as `kind` takes `value`, widening aside.
@@ -560,6 +578,18 @@ mod tests {
         let revision = map.key_revision();
         assert!(map.insert(&text("a"), RuntimeValue::Na).is_err());
         assert_eq!(map.key_revision(), revision);
+        // An int slot takes a whole float, key or value, as the int it is.
+        let mut ints = Map::typed([Int, Int]);
+        ints.insert(&RuntimeValue::Float(3.0), RuntimeValue::Float(4.0))
+            .unwrap();
+        assert_eq!(
+            ints.pairs(),
+            vec![(RuntimeValue::Int(3), RuntimeValue::Int(4))]
+        );
+        assert_eq!(
+            ints.insert(&RuntimeValue::Int(1), RuntimeValue::Float(1.5)),
+            Err(Rejected::Value(Int))
+        );
         // A float map takes an int key as the float it means.
         let mut floats = Map::typed([Float, String]);
         floats.insert(&RuntimeValue::Int(3), text("x")).unwrap();

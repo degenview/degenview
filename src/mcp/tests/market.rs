@@ -1238,3 +1238,155 @@ fn watchlist_quotes_leave_out_formulas_of_own_data_without_permission() {
         entries[1]
     );
 }
+
+/// What search returns is what every tool that names a market takes: open interest, a dxFeed
+/// future, a coin with a Chinese name and a DEX pool, none of which is letters and digits alone.
+#[test]
+fn every_tool_takes_a_market_as_search_returns_it() {
+    let harness = Harness::start(&[("c", "tok", &Permission::ALL)]);
+    harness.shared.attach_quotes(feed());
+    let pool = "0xfd3f72a5285b0fe46be4930bde4fa4746505b7b7783ddfc56fea640efae7a905-\
+                0x5d4b302506645c37ff133b98c4b50a5ae14841659738d6d733d59d0d217a93bf::coin::COIN";
+    let listed = [
+        (DataSource::Binance, "binance", "BTCUSDT.P_OI"),
+        (DataSource::Bybit, "bybit", "BTCUSDT.P_OI"),
+        (DataSource::DxFeed, "dxfeed", "/ESH27:XCME"),
+        (DataSource::Binance, "binance", "币安人生USDT"),
+        (DataSource::Mexc, "mexc", "GOLD(XAUT)USDT"),
+        (DataSource::DexScreener, "dexscreener", pool),
+    ];
+    harness.shared.set_market_search(Arc::new(move |source, _| {
+        Ok(listed
+            .iter()
+            .filter(|(of, ..)| *of == source)
+            .map(|(of, _, symbol)| hit(*of, symbol, symbol))
+            .collect())
+    }));
+    let fetched = Arc::new(std::sync::Mutex::new(Vec::new()));
+    {
+        let fetched = fetched.clone();
+        harness
+            .shared
+            .set_candle_fetch(Arc::new(move |source, symbol, _, _| {
+                fetched.lock().unwrap().push((source, symbol.to_owned()));
+                Ok(vec![bar(0, 100.0)])
+            }));
+    }
+    harness
+        .shared
+        .set_calendar_fetch(Arc::new(|_, _, _, _| Ok(Vec::new())));
+    let url = harness.url();
+    let account = harness
+        .paper()
+        .create_account(
+            "Main",
+            crate::model::paper::PaperCurrency::Usd,
+            100_000.0,
+            crate::model::paper::PaperAccountSettings::default(),
+        )
+        .unwrap()
+        .to_string();
+
+    let search = call(
+        &url,
+        "tok",
+        "degenview_search_symbols",
+        json!({"query": "x", "sources": ["binance", "bybit", "dxfeed", "mexc", "dexscreener"]}),
+    );
+    let results = structured(&search)["results"].as_array().unwrap().clone();
+    assert_eq!(results.len(), listed.len(), "{search}");
+
+    for found in results {
+        let (source, symbol) = (&found["source"], &found["symbol"]);
+        let market = json!({"source": source, "symbol": symbol});
+        let name = found["instrument"].as_str().unwrap();
+        let open_interest = symbol.as_str().unwrap().ends_with("_OI");
+        let ok = |tool: &str, arguments: Value| {
+            let result = call(&url, "tok", tool, arguments);
+            assert_eq!(result["isError"], json!(false), "{tool} {name}: {result}");
+            result["structuredContent"].clone()
+        };
+
+        let candles = ok(
+            "degenview_get_market_candles",
+            json!({"source": source, "symbol": symbol, "timeframe": "1H"}),
+        );
+        assert_eq!(candles["instrument"], name);
+        assert_eq!(
+            fetched
+                .lock()
+                .unwrap()
+                .last()
+                .map(|(_, symbol)| symbol.clone()),
+            symbol.as_str().map(str::to_owned)
+        );
+        ok("degenview_set_symbol", market.clone());
+        assert!(
+            harness
+                .draw_calls()
+                .last()
+                .is_some_and(|call| call.ends_with(name)),
+            "{name}: {:?}",
+            harness.draw_calls()
+        );
+        ok(
+            "degenview_add_chart",
+            json!({"workspace_id": "1", "source": source, "symbol": symbol}),
+        );
+        ok(
+            "degenview_create_price_alert",
+            json!({"source": source, "symbol": symbol, "condition": "crosses_above",
+                   "target_price": "70000"}),
+        );
+        ok(
+            "degenview_get_quotes",
+            json!({"markets": [market.clone()], "wait_seconds": 0}),
+        );
+        ok(
+            "degenview_create_watchlist",
+            json!({"name": name.chars().take(40).collect::<String>(), "markets": [market]}),
+        );
+
+        // The calendar and company data may have nothing for a market, but they read its name.
+        for (tool, arguments) in [
+            (
+                "degenview_get_economic_events",
+                json!({"source": source, "symbol": symbol}),
+            ),
+            (
+                "degenview_get_fundamentals",
+                json!({"source": source, "symbol": symbol}),
+            ),
+        ] {
+            let result = call(&url, "tok", tool, arguments);
+            assert_ne!(
+                result["structuredContent"]["error"], "INVALID_ARGUMENT",
+                "{tool} {name}: {result}"
+            );
+            assert!(
+                !result.to_string().contains("unsupported characters"),
+                "{tool} {name}: {result}"
+            );
+        }
+
+        let order = call(
+            &url,
+            "tok",
+            "degenview_place_paper_order",
+            json!({"account_id": account, "source": source, "symbol": symbol, "side": "buy",
+                   "order_type": "market", "quantity": 1.0, "dry_run": true}),
+        );
+        // A count of open contracts is no price to trade at.
+        assert_eq!(
+            order.to_string().contains("no tradable price"),
+            open_interest,
+            "{name}: {order}"
+        );
+        if !open_interest {
+            assert_ne!(
+                order["structuredContent"]["error"], "INVALID_ARGUMENT",
+                "{name}: {order}"
+            );
+        }
+    }
+}
