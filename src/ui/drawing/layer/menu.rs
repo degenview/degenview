@@ -30,6 +30,9 @@ const WIDTHS: [f32; 9] = [1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 20.0, 40.0];
 /// A right-click on empty chart belongs to the chart's own menu, not this one.
 pub(super) struct MenuState {
     at: Pos2,
+    /// Not shown yet: a press read now is the one that opened it, which a quick click or a
+    /// trackpad's tap brings together with its release.
+    opening: bool,
     target: Target,
 }
 
@@ -118,6 +121,7 @@ impl DrawingLayer {
         }
         self.menu = Some(MenuState {
             at: point,
+            opening: true,
             target: Target {
                 id: hit.id,
                 part: hit.part,
@@ -515,9 +519,10 @@ impl DrawingLayer {
     // MARK: Menu
 
     fn show_menu(&mut self, ui: &Ui, proj: &Projection, frame: &mut DrawingFrame) {
-        let Some(state) = self.menu.take() else {
+        let Some(mut state) = self.menu.take() else {
             return;
         };
+        let opening = std::mem::take(&mut state.opening);
         let ctx = ui.ctx();
         let (escape, pressed) = ctx.input(|input| {
             (
@@ -557,7 +562,7 @@ impl DrawingLayer {
                 });
             });
         ctx.data_mut(|data| data.insert_temp(widest_id, widest));
-        let outside = pressed.is_some_and(|point| !area.response.rect.contains(point));
+        let outside = !opening && pressed.is_some_and(|point| !area.response.rect.contains(point));
         if escape {
             frame.escape_consumed = true;
         }
