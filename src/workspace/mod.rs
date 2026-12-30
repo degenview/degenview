@@ -157,6 +157,9 @@ pub struct PersistedWorkspace {
     /// Tabs saved before this preference was persisted showed the detail card.
     #[serde(default = "WatchlistSidebarState::default_shows_detail")]
     pub watchlist_shows_detail: bool,
+    /// The sidebar shows its list as a heatmap.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub watchlist_heatmap: bool,
     /// The list this tab's sidebar shows. Device-local; missing or deleted lists use Favorites.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub watchlist_selected_list: Option<EntryId>,
@@ -496,6 +499,7 @@ impl ChartWorkspace {
             timeframe,
             watchlist_visible,
             watchlist_shows_detail,
+            watchlist_heatmap,
             watchlist_selected_list,
             charts,
             columns,
@@ -532,6 +536,9 @@ impl ChartWorkspace {
         workspace
             .watchlist_pane
             .set_shows_detail(watchlist_shows_detail);
+        workspace
+            .watchlist_pane
+            .set_shows_heatmap(watchlist_heatmap);
         workspace
             .watchlist_pane
             .restore_selected_list(watchlist_selected_list);
@@ -1433,6 +1440,7 @@ mod tests {
             timeframe: Timeframe::HOUR_1,
             watchlist_visible: false,
             watchlist_shows_detail: false,
+            watchlist_heatmap: false,
             watchlist_selected_list: Some(123),
             charts: vec![
                 PersistedChart {

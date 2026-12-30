@@ -27018,6 +27018,10 @@ msgid "Web API"
 msgstr "Веб-API"
 
 #: src/ui/settings/data_sources/kinds.rs
+msgid "Live prices from your MetaTrader 5 account, through an Expert Advisor."
+msgstr "Котировки в реальном времени с вашего счёта MetaTrader 5 через советника."
+
+#: src/ui/settings/data_sources/kinds.rs
 msgid "Stream"
 msgstr "Поток"
 
@@ -29662,58 +29666,6 @@ msgstr "Не удалось удалить учётные данные: {error}"
 msgid "The credentials could not be saved: {error}"
 msgstr "Не удалось сохранить учётные данные: {error}"
 
-#: src/ui/settings/data_sources/push.rs
-msgid "Add the DegenView Expert Advisor to MetaTrader 5"
-msgstr "Добавьте советника DegenView в MetaTrader 5"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Download DegenViewBridge.mq5. In MetaTrader, choose File ▸ Open Data Folder and put it in MQL5/Experts."
-msgstr "Скачайте DegenViewBridge.mq5. В MetaTrader выберите File ▸ Open Data Folder и положите файл в MQL5/Experts."
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Compile it"
-msgstr "Скомпилируйте его"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Open the file in MetaEditor and press F7."
-msgstr "Откройте файл в MetaEditor и нажмите F7."
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Let MetaTrader reach DegenView"
-msgstr "Разрешите MetaTrader доступ к DegenView"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "In Tools ▸ Options ▸ Expert Advisors, allow WebRequest for http://127.0.0.1:{port}."
-msgstr "В Tools ▸ Options ▸ Expert Advisors разрешите WebRequest для http://127.0.0.1:{port}."
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Drag DegenViewBridge onto a chart and paste the token into InpToken"
-msgstr "Перетащите DegenViewBridge на график и вставьте токен в InpToken"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Log in first (a demo account works) and leave that chart open."
-msgstr "Сначала войдите в счёт (подойдёт демо) и не закрывайте этот график."
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Set InpUrl to http://127.0.0.1:{port}. Log in first (a demo account works) and leave that chart open."
-msgstr "Задайте InpUrl значение http://127.0.0.1:{port}. Сначала войдите в счёт (подойдёт демо) и не закрывайте этот график."
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Download the Expert Advisor"
-msgstr "Скачать советника"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "The server clock inputs assume GMT+2, and GMT+3 in US summer. If your broker keeps another clock, set InpStandardHours and InpDaylight."
-msgstr "Параметры часов сервера рассчитаны на GMT+2, а летом по времени США — GMT+3. Если у вашего брокера другие часы, задайте InpStandardHours и InpDaylight."
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Waiting for the Expert Advisor to connect…"
-msgstr "Ожидание подключения советника…"
-
-#: src/ui/settings/data_sources/kinds.rs
-msgid "Live prices from your MetaTrader 5 account, through an Expert Advisor."
-msgstr "Котировки в реальном времени с вашего счёта MetaTrader 5 через советника."
-
 msgid "Go to date"
 msgstr "Перейти к дате"
 
@@ -29743,3 +29695,11 @@ msgstr "Не удалось загрузить более раннюю исто�
 
 msgid "This chart has no bars that far back, so it went to the oldest one."
 msgstr "У этого графика нет столь ранних свечей, поэтому он перешёл к самой старой."
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "Показать тепловой картой"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "Показать списком"

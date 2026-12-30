@@ -25458,6 +25458,10 @@ msgstr ""
 msgid "Web API"
 msgstr ""
 
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Live prices from your MetaTrader 5 account, through an Expert Advisor."
+msgstr ""
+
 #: src/ui/settings/dxfeed.rs
 msgid "WebSocket address"
 msgstr ""
@@ -26121,6 +26125,54 @@ msgstr ""
 msgid ""
 "Your own programs send data to DegenView while it is open. Only programs on "
 "this computer can reach it, and only with the source's token."
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Add the DegenView Expert Advisor to MetaTrader 5"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download DegenViewBridge.mq5. In MetaTrader, choose File ▸ Open Data Folder and put it in MQL5/Experts."
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Compile it"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Open the file in MetaEditor and press F7."
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Let MetaTrader reach DegenView"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "In Tools ▸ Options ▸ Expert Advisors, allow WebRequest for http://127.0.0.1:{port}."
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Drag DegenViewBridge onto a chart and paste the token into InpToken"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Log in first (a demo account works) and leave that chart open."
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Set InpUrl to http://127.0.0.1:{port}. Log in first (a demo account works) and leave that chart open."
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download the Expert Advisor"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "The server clock inputs assume GMT+2, and GMT+3 in US summer. If your broker keeps another clock, set InpStandardHours and InpDaylight."
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Waiting for the Expert Advisor to connect…"
 msgstr ""
 
 #: src/ui/portfolio/empty.rs
@@ -30462,54 +30514,10 @@ msgctxt "window button"
 msgid "Minimize"
 msgstr ""
 
-#: src/ui/settings/data_sources/push.rs
-msgid "Add the DegenView Expert Advisor to MetaTrader 5"
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
 msgstr ""
 
-#: src/ui/settings/data_sources/push.rs
-msgid "Download DegenViewBridge.mq5. In MetaTrader, choose File ▸ Open Data Folder and put it in MQL5/Experts."
-msgstr ""
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Compile it"
-msgstr ""
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Open the file in MetaEditor and press F7."
-msgstr ""
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Let MetaTrader reach DegenView"
-msgstr ""
-
-#: src/ui/settings/data_sources/push.rs
-msgid "In Tools ▸ Options ▸ Expert Advisors, allow WebRequest for http://127.0.0.1:{port}."
-msgstr ""
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Drag DegenViewBridge onto a chart and paste the token into InpToken"
-msgstr ""
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Log in first (a demo account works) and leave that chart open."
-msgstr ""
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Set InpUrl to http://127.0.0.1:{port}. Log in first (a demo account works) and leave that chart open."
-msgstr ""
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Download the Expert Advisor"
-msgstr ""
-
-#: src/ui/settings/data_sources/push.rs
-msgid "The server clock inputs assume GMT+2, and GMT+3 in US summer. If your broker keeps another clock, set InpStandardHours and InpDaylight."
-msgstr ""
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Waiting for the Expert Advisor to connect…"
-msgstr ""
-
-#: src/ui/settings/data_sources/kinds.rs
-msgid "Live prices from your MetaTrader 5 account, through an Expert Advisor."
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
 msgstr ""

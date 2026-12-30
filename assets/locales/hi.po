@@ -25432,6 +25432,10 @@ msgid "Web API"
 msgstr "वेब API"
 
 #: src/ui/settings/data_sources/kinds.rs
+msgid "Live prices from your MetaTrader 5 account, through an Expert Advisor."
+msgstr "Expert Advisor के ज़रिए आपके MetaTrader 5 खाते की लाइव कीमतें।"
+
+#: src/ui/settings/data_sources/kinds.rs
 msgid "Stream"
 msgstr "स्ट्रीम"
 
@@ -28066,58 +28070,6 @@ msgstr "क्रेडेंशियल हटाए नहीं जा स�
 msgid "The credentials could not be saved: {error}"
 msgstr "क्रेडेंशियल सहेजे नहीं जा सके: {error}"
 
-#: src/ui/settings/data_sources/push.rs
-msgid "Add the DegenView Expert Advisor to MetaTrader 5"
-msgstr "MetaTrader 5 में DegenView Expert Advisor जोड़ें"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Download DegenViewBridge.mq5. In MetaTrader, choose File ▸ Open Data Folder and put it in MQL5/Experts."
-msgstr "DegenViewBridge.mq5 डाउनलोड करें। MetaTrader में File ▸ Open Data Folder चुनें और इसे MQL5/Experts में रखें।"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Compile it"
-msgstr "इसे कंपाइल करें"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Open the file in MetaEditor and press F7."
-msgstr "फ़ाइल को MetaEditor में खोलें और F7 दबाएँ।"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Let MetaTrader reach DegenView"
-msgstr "MetaTrader को DegenView तक पहुँचने दें"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "In Tools ▸ Options ▸ Expert Advisors, allow WebRequest for http://127.0.0.1:{port}."
-msgstr "Tools ▸ Options ▸ Expert Advisors में http://127.0.0.1:{port} के लिए WebRequest की अनुमति दें।"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Drag DegenViewBridge onto a chart and paste the token into InpToken"
-msgstr "DegenViewBridge को किसी चार्ट पर खींचें और टोकन को InpToken में पेस्ट करें"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Log in first (a demo account works) and leave that chart open."
-msgstr "पहले लॉग इन करें (डेमो खाता चलेगा) और वह चार्ट खुला रखें।"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Set InpUrl to http://127.0.0.1:{port}. Log in first (a demo account works) and leave that chart open."
-msgstr "InpUrl को http://127.0.0.1:{port} पर सेट करें। पहले लॉग इन करें (डेमो खाता चलेगा) और वह चार्ट खुला रखें।"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Download the Expert Advisor"
-msgstr "Expert Advisor डाउनलोड करें"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "The server clock inputs assume GMT+2, and GMT+3 in US summer. If your broker keeps another clock, set InpStandardHours and InpDaylight."
-msgstr "सर्वर घड़ी के इनपुट GMT+2 मानते हैं, और अमेरिकी गर्मियों में GMT+3। अगर आपके ब्रोकर की घड़ी अलग है, तो InpStandardHours और InpDaylight सेट करें।"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Waiting for the Expert Advisor to connect…"
-msgstr "Expert Advisor के कनेक्ट होने की प्रतीक्षा है…"
-
-#: src/ui/settings/data_sources/kinds.rs
-msgid "Live prices from your MetaTrader 5 account, through an Expert Advisor."
-msgstr "Expert Advisor के ज़रिए आपके MetaTrader 5 खाते की लाइव कीमतें।"
-
 msgid "Go to date"
 msgstr "तारीख पर जाएँ"
 
@@ -28147,3 +28099,11 @@ msgstr "पुराना इतिहास लोड नहीं हो स�
 
 msgid "This chart has no bars that far back, so it went to the oldest one."
 msgstr "इस चार्ट में इतनी पुरानी कैंडल नहीं हैं, इसलिए यह सबसे पुरानी पर गया।"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "हीटमैप के रूप में दिखाएँ"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "सूची के रूप में दिखाएँ"

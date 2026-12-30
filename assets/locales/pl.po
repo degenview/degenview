@@ -23207,6 +23207,54 @@ msgstr ""
 "Tylko programy na tym komputerze mogą się z nim połączyć, i tylko z tokenem "
 "źródła."
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Add the DegenView Expert Advisor to MetaTrader 5"
+msgstr "Dodaj Expert Advisora DegenView do MetaTrader 5"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download DegenViewBridge.mq5. In MetaTrader, choose File ▸ Open Data Folder and put it in MQL5/Experts."
+msgstr "Pobierz DegenViewBridge.mq5. W MetaTraderze wybierz File ▸ Open Data Folder i umieść plik w MQL5/Experts."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Compile it"
+msgstr "Skompiluj go"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Open the file in MetaEditor and press F7."
+msgstr "Otwórz plik w MetaEditorze i naciśnij F7."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Let MetaTrader reach DegenView"
+msgstr "Pozwól MetaTraderowi łączyć się z DegenView"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "In Tools ▸ Options ▸ Expert Advisors, allow WebRequest for http://127.0.0.1:{port}."
+msgstr "W Tools ▸ Options ▸ Expert Advisors zezwól na WebRequest dla http://127.0.0.1:{port}."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Drag DegenViewBridge onto a chart and paste the token into InpToken"
+msgstr "Przeciągnij DegenViewBridge na wykres i wklej token w polu InpToken"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Log in first (a demo account works) and leave that chart open."
+msgstr "Najpierw się zaloguj (wystarczy konto demo) i zostaw ten wykres otwarty."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Set InpUrl to http://127.0.0.1:{port}. Log in first (a demo account works) and leave that chart open."
+msgstr "Ustaw InpUrl na http://127.0.0.1:{port}. Najpierw się zaloguj (wystarczy konto demo) i zostaw ten wykres otwarty."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download the Expert Advisor"
+msgstr "Pobierz Expert Advisora"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "The server clock inputs assume GMT+2, and GMT+3 in US summer. If your broker keeps another clock, set InpStandardHours and InpDaylight."
+msgstr "Parametry zegara serwera zakładają GMT+2, a podczas amerykańskiego czasu letniego GMT+3. Jeśli zegar Twojego brokera jest inny, ustaw InpStandardHours i InpDaylight."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Waiting for the Expert Advisor to connect…"
+msgstr "Oczekiwanie na połączenie Expert Advisora…"
+
 #: src/ui/portfolio/empty.rs
 msgid "Your portfolio at a glance"
 msgstr "Twój portfel na pierwszy rzut oka"
@@ -27903,6 +27951,10 @@ msgid "Web API"
 msgstr "API web"
 
 #: src/ui/settings/data_sources/kinds.rs
+msgid "Live prices from your MetaTrader 5 account, through an Expert Advisor."
+msgstr "Notowania na żywo z Twojego konta MetaTrader 5 przez Expert Advisora."
+
+#: src/ui/settings/data_sources/kinds.rs
 msgid "Stream"
 msgstr "Strumień"
 
@@ -30546,58 +30598,6 @@ msgstr "Nie udało się usunąć danych logowania: {error}"
 msgid "The credentials could not be saved: {error}"
 msgstr "Nie udało się zapisać danych logowania: {error}"
 
-#: src/ui/settings/data_sources/push.rs
-msgid "Add the DegenView Expert Advisor to MetaTrader 5"
-msgstr "Dodaj Expert Advisora DegenView do MetaTrader 5"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Download DegenViewBridge.mq5. In MetaTrader, choose File ▸ Open Data Folder and put it in MQL5/Experts."
-msgstr "Pobierz DegenViewBridge.mq5. W MetaTraderze wybierz File ▸ Open Data Folder i umieść plik w MQL5/Experts."
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Compile it"
-msgstr "Skompiluj go"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Open the file in MetaEditor and press F7."
-msgstr "Otwórz plik w MetaEditorze i naciśnij F7."
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Let MetaTrader reach DegenView"
-msgstr "Pozwól MetaTraderowi łączyć się z DegenView"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "In Tools ▸ Options ▸ Expert Advisors, allow WebRequest for http://127.0.0.1:{port}."
-msgstr "W Tools ▸ Options ▸ Expert Advisors zezwól na WebRequest dla http://127.0.0.1:{port}."
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Drag DegenViewBridge onto a chart and paste the token into InpToken"
-msgstr "Przeciągnij DegenViewBridge na wykres i wklej token w polu InpToken"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Log in first (a demo account works) and leave that chart open."
-msgstr "Najpierw się zaloguj (wystarczy konto demo) i zostaw ten wykres otwarty."
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Set InpUrl to http://127.0.0.1:{port}. Log in first (a demo account works) and leave that chart open."
-msgstr "Ustaw InpUrl na http://127.0.0.1:{port}. Najpierw się zaloguj (wystarczy konto demo) i zostaw ten wykres otwarty."
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Download the Expert Advisor"
-msgstr "Pobierz Expert Advisora"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "The server clock inputs assume GMT+2, and GMT+3 in US summer. If your broker keeps another clock, set InpStandardHours and InpDaylight."
-msgstr "Parametry zegara serwera zakładają GMT+2, a podczas amerykańskiego czasu letniego GMT+3. Jeśli zegar Twojego brokera jest inny, ustaw InpStandardHours i InpDaylight."
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Waiting for the Expert Advisor to connect…"
-msgstr "Oczekiwanie na połączenie Expert Advisora…"
-
-#: src/ui/settings/data_sources/kinds.rs
-msgid "Live prices from your MetaTrader 5 account, through an Expert Advisor."
-msgstr "Notowania na żywo z Twojego konta MetaTrader 5 przez Expert Advisora."
-
 msgid "Go to date"
 msgstr "Przejdź do daty"
 
@@ -30627,3 +30627,11 @@ msgstr "Nie udało się wczytać starszej historii. Spróbuj ponownie."
 
 msgid "This chart has no bars that far back, so it went to the oldest one."
 msgstr "Ten wykres nie ma tak starych świec, więc przeszedł do najstarszej."
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "Pokaż jako mapę ciepła"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "Pokaż jako listę"
