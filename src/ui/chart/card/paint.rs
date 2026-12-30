@@ -360,6 +360,7 @@ impl ChartCard {
             };
             let x = x_for(index);
             let color = colors.side(bullish);
+            let ink = on_color(color);
             let galley = painter.layout_no_wrap(
                 if bullish {
                     tr!("Bullish")
@@ -368,7 +369,7 @@ impl ChartCard {
                 }
                 .to_owned(),
                 FontId::proportional(TREND_FLIP_LABEL_FONT_SIZE),
-                Color32::WHITE,
+                ink,
             );
             let label_size = galley.size() + TREND_FLIP_LABEL_PAD * 2.0;
             let group_height = TREND_FLIP_MARKER_SIZE + TREND_FLIP_LABEL_GAP + label_size.y;
@@ -405,7 +406,7 @@ impl ChartCard {
 
             let pill = Rect::from_center_size(Pos2::new(label_center_x, label_y), label_size);
             painter.rect_filled(pill, label_size.y / 2.0, color);
-            painter.galley(pill.min + TREND_FLIP_LABEL_PAD, galley, Color32::WHITE);
+            painter.galley(pill.min + TREND_FLIP_LABEL_PAD, galley, ink);
         }
     }
 
@@ -419,12 +420,13 @@ impl ChartCard {
         painter: &egui::Painter,
         plot: Rect,
         rect: Rect,
+        backdrop: canvas::Backdrop,
         scale: &PriceScale,
         candles: &[Kline],
         constructed_last: Option<&Kline>,
         countdown: Option<Countdown>,
         style: &CanvasStyle,
-        colors: BarColors,
+        chart_type: ChartType,
     ) -> Option<TagBand> {
         // A price-based chart's own last close is not what the market last traded at: it gets its
         // own dashed line and an outlined tag, and the solid tag stays the market's.
@@ -467,7 +469,9 @@ impl ChartCard {
             .len()
             .checked_sub(2)
             .map(|before| candles[before].close);
-        let color = colors.of(last, previous_close);
+        let color = self
+            .bar_colors(chart_type, backdrop.at(y), style.text_color)
+            .of(last, previous_close);
         // Dotted, so the line that follows the price reads apart from the grid and the drawings.
         if style.last_price_line {
             canvas::horizontal(

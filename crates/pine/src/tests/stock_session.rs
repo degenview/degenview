@@ -559,15 +559,13 @@ fn trades_and_messages_are_dated_as_the_script_reads_their_bars() {
         let found: Vec<i64> = events.iter().map(|event| event.bar_time_ms).collect();
         assert_eq!(written, times);
         assert_eq!(found, stamps);
-        for calendar in [update.output.calendar, events[1].calendar] {
-            let calendar = calendar.expect("bars of a market");
-            assert_eq!(calendar.trading_date(stamps[1]), second_date);
-        }
+        let calendar = update.output.calendar.expect("bars of a market");
+        assert_eq!(calendar.trading_date(stamps[1]), second_date);
     }
 }
 
 #[test]
-fn a_message_inside_a_request_is_dated_by_the_requested_day() {
+fn a_message_inside_a_request_is_stamped_with_the_requested_days_open() {
     let source = "//@version=6\nindicator(\"T\")\nf() =>\n    log.info(\"day\")\n    close\n\
         plot(request.security(syminfo.tickerid, \"1D\", f()))";
     let bars = sessions(2, 30 * MINUTE);
@@ -588,14 +586,7 @@ fn a_message_inside_a_request_is_dated_by_the_requested_day() {
     assert!(update.error.is_none(), "{:?}", update.error);
     let event = update.logs.events.first().expect("a message");
     assert_eq!(event.time_ms, open(0));
-    let calendar = event.calendar.expect("a stock's days");
-    assert_eq!(
-        calendar.trading_date(event.bar_time_ms),
-        Some(TUESDAY.div_euclid(DAY))
-    );
-    // The chart's own bars are half hours all the while.
-    let chart = update.output.calendar.expect("a stock's half hours");
-    assert_eq!(chart.trading_date(open(0)), None);
+    assert_eq!(event.bar_time_ms.div_euclid(DAY), TUESDAY.div_euclid(DAY));
 }
 
 /// A provider stamps a stock's day at a UTC or a New York midnight; it trades the same hours.

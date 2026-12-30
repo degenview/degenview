@@ -353,7 +353,7 @@ workers that fetch candles.
     Matching needs the origin tracked (measured 2026-12-03).
   - Not matched (open): TradingView gives every `var` and object field its own copy of an array,
     map or matrix once a bar confirms, with no `varip` involved; we keep sharing one.
-- Builtin variables read with `[]` (`hlcc4[1]`, `ta.tr[1]`) are recorded by `read_history_builtins`
+- Builtin variables read with `[]` (`hlcc4[1]`, `ta.tr[1]`, `box.all[1]`) are recorded by `read_history_builtins`
   at each confirmed bar's end; names found once by `history_builtin_names`. Inside
   `request.security` the same call runs in the request's frame, before its candle is committed
   (`evaluate_higher_timeframe`), so `ta.tr[1]` reads the requested series' previous bar.
@@ -368,6 +368,10 @@ workers that fetch candles.
   and `strategy.long`/`strategy.short` are fine. Do not "fix" a quirk without compiling the case on
   TradingView first; a stricter rule breaks working scripts. When probing, compile every case with a
   fresh message timestamp: an earlier rule here was measured from stale ones and was wrong.
+- A drawing list's past (`line.all[1]`) is read like the list itself, a new array each time
+  (`past_drawing_list`): a write to it never reaches the history. TradingView runs
+  `array.clear(line.all[1])` to no effect and stops the same write through a variable
+  (RE10051, measured 2026-12-24); we allow both.
 - Number and list text (`builtins/number_format.rs`, TradingView-measured 2026-12-02). There are two
   formatters and they must not borrow from each other. Both read the pattern syntax of Java's
   `DecimalFormat` (`builtins/decimal_pattern.rs`: grouping, text affixes with `'` quoting, `%`, `E0`
@@ -1416,7 +1420,11 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   every `"ns.member"` literal under `src/pine` in a closed namespace is registered or a known value
   (runtime ⊆ registry).
 - **Closed** namespace (`registry::CLOSED`): unregistered call is `PINE3053` error with "Did you
-  mean". **Value-closed** (`CLOSED_VALUES`): unknown variable read is `PINE3050`. A builtin *function* read without a call (`plot(ta.sma)`, `x = nz`) is `PINE3050` too, in any namespace, open or closed, unless a value has that name (`ta.tr`, `time`): TradingView calls it an undeclared identifier (`name_check::is_function_read`). Add a namespace only
+  mean". **Value-closed** (`CLOSED_VALUES`): unknown variable read is `PINE3050`. A builtin *function* read without a call (`plot(ta.sma)`, `x = nz`) is `PINE3050` too, in any namespace, open or closed, unless a value has that name (`ta.tr`, `time`): TradingView calls it an undeclared identifier (`name_check::is_function_read`). So is the script's own function read without a call, and a call of its own variable (`foo = 1`, `foo(1)`) is `PINE3051`: `name_check::Declared` keeps what each name is declared as. A bare name is callable only as a function, a builtin or a cast (`line(na)`): a namespace (`size`, `order`) or a type is not.
+- **Scope and order** are TradingView's (measured 2026-12-24, `tests/name_rules.rs`): a variable is there from its declaration to the end of its block (`scopes::Bindings::is_in_sight`), a function, method, type or enum only below its declaration (above it, `label.new` or `open` is still the builtin), so `x = nz(x[1])` and a call of a later function are errors.
+- A namespace (`size`, `color`) is no value; only a variable is, also one that names a namespace too (`dayofweek`). A variable wins a same-named type read bare, and `T.new` still constructs.
+- **Values that are no operands** (`type_checker::structured`): objects and collections take no operator and are no condition, an enum only `==`/`!=`. A type's name is a value of its type (`x = T` compiles, `not T` does not), an enum's name is none, and a tuple in brackets is an argument or the end of a block, never an operand.
+- Add a namespace only
   when both guards pass and the Pine corpus is unchanged. `request` stays open (own `PINE9003`);
   `syminfo`, `strategy`, `runtime` stay open for values (Pine adds variables; `syminfo.cftc_code`
   failed the corpus). A false error on a working script is worse than a missed typo.

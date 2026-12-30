@@ -599,23 +599,28 @@ fn a_source_that_cannot_show_a_type_falls_back_to_candles() {
     );
 }
 
+/// The colours of `card` on a black backdrop, where each the test picks is seen.
+fn picked(card: &ChartCard, chart_type: ChartType) -> BarColors {
+    card.bar_colors(chart_type, Color32::BLACK, Color32::WHITE)
+}
+
 #[test]
 fn shared_colours_follow_the_painted_types_colours_or_the_saved_palette() {
     let mut card = ChartCard::default();
-    let saved = card.bar_colors(ChartType::Candles);
+    let saved = picked(&card, ChartType::Candles);
     assert_eq!(saved.up, Color32::from_rgb(8, 153, 129));
-    card.chart_style_mut().kagi.up = Some([10, 20, 30, 255]);
-    assert_eq!(card.bar_colors(ChartType::Candles).up, saved.up);
-    let kagi = card.bar_colors(ChartType::Kagi);
-    assert_eq!(kagi.up, Color32::from_rgb(10, 20, 30));
+    card.chart_style_mut().kagi.up = Some([10, 200, 30, 255]);
+    assert_eq!(picked(&card, ChartType::Candles).up, saved.up);
+    let kagi = picked(&card, ChartType::Kagi);
+    assert_eq!(kagi.up, Color32::from_rgb(10, 200, 30));
     assert_eq!(
         kagi.down, saved.down,
         "an unset side keeps the saved palette"
     );
-    card.appearance_mut().bearish = Some([1, 2, 3]);
+    card.appearance_mut().bearish = Some([200, 2, 3]);
     assert_eq!(
-        card.bar_colors(ChartType::Kagi).down,
-        Color32::from_rgb(1, 2, 3)
+        picked(&card, ChartType::Kagi).down,
+        Color32::from_rgb(200, 2, 3)
     );
 }
 
@@ -631,7 +636,7 @@ fn a_bars_colour_follows_the_reference_the_painted_type_colours_from() {
         volume: 1.0,
     };
     let mut card = ChartCard::default();
-    let colors = |card: &ChartCard| card.bar_colors(ChartType::Candles);
+    let colors = |card: &ChartCard| picked(card, ChartType::Candles);
     let (up, down) = (colors(&card).up, colors(&card).down);
     // Closes above its open, below the previous close.
     let (rising_bar, previous) = (bar(95.0, 98.0), Some(100.0));
@@ -643,6 +648,55 @@ fn a_bars_colour_follows_the_reference_the_painted_type_colours_from() {
         up,
         "no previous bar: against its own open"
     );
+}
+
+/// What is drawn in a bar's colour alone: its body, else its border, its wick, the text's colour.
+#[test]
+fn a_bars_colour_drawn_alone_is_one_that_is_seen() {
+    let (white, blue, orange) = (Color32::WHITE, [30, 90, 220, 255], [230, 120, 20, 255]);
+    let shown = |[r, g, b, _]: [u8; 4]| Color32::from_rgb(r, g, b);
+    let mut card = ChartCard::default();
+    let text = Color32::from_gray(40);
+    let color = |card: &ChartCard, chart_type| card.bar_colors(chart_type, white, text).up;
+    let default = picked(&card, ChartType::Candles).up;
+    assert_eq!(
+        color(&card, ChartType::Candles),
+        default,
+        "the default is seen"
+    );
+    card.chart_style_mut().candles.up_body = Some([255, 255, 255, 255]);
+    assert_eq!(
+        color(&card, ChartType::Candles),
+        text,
+        "an unset border is the body's"
+    );
+    let candles = &mut card.chart_style_mut().candles;
+    candles.up_border = Some(blue);
+    candles.up_wick = Some(orange);
+    assert_eq!(color(&card, ChartType::Candles), shown(blue));
+    card.chart_style_mut().candles.border = false;
+    assert_eq!(color(&card, ChartType::Candles), shown(orange));
+    card.chart_style_mut().candles.wick = false;
+    assert_eq!(color(&card, ChartType::Candles), text);
+
+    // A rising hollow candle keeps its outline with borders switched off.
+    let hollow = &mut card.chart_style_mut().hollow;
+    (hollow.up_body, hollow.up_border) = (Some([255, 255, 255, 255]), Some(blue));
+    hollow.border = false;
+    assert_eq!(color(&card, ChartType::HollowCandles), shown(blue));
+
+    // Every type, its colours left to a palette that is the backdrop's: neither side vanishes,
+    // even where the scale's text would too.
+    let mut card = ChartCard::default();
+    card.appearance_mut().bullish = Some([255, 255, 255]);
+    card.appearance_mut().bearish = Some([255, 255, 255]);
+    for chart_type in ChartType::ALL {
+        for text in [text, white] {
+            let colors = card.bar_colors(chart_type, white, text);
+            assert_ne!(colors.up, white, "{chart_type:?}");
+            assert_ne!(colors.down, white, "{chart_type:?}");
+        }
+    }
 }
 
 /// The x positions along a header's middle where a press lands on a SELL or BUY pill (paper or

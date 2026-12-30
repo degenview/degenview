@@ -196,7 +196,6 @@ fn written_at(range_offset: usize, library: Option<&str>, bar_time_ms: i64) -> L
         message: "m".to_owned(),
         time_ms: 0,
         bar_time_ms,
-        calendar: None,
         bar_index: Some(0),
         realtime: false,
         confirmed: true,
