@@ -39,7 +39,6 @@ pub use chart::card::PREVIEW_INSTANCE;
 pub use chart::card::PlotMap;
 #[cfg(test)]
 pub use chart::card::has_settings_page;
-#[cfg(test)]
 pub(crate) use chart::card::mark_table_cell_selected;
 pub use chart::card::supports_alerts;
 pub use chart::card::{

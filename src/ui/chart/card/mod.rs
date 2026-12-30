@@ -1233,33 +1233,31 @@ pub fn supports_alerts(source: DataSource) -> bool {
     source != DataSource::CoinMarketCap && !source.is_prediction_market()
 }
 
-/// Whether a table's cell was selected on some chart in the last frame, and forgets it: while one
-/// is, the keyboard's Copy, Cut and Paste are the cell's and the workspace leaves them alone.
+/// Where the drawing layer notes that a table's cell is selected. Each window has its own: every
+/// window draws into one context, and one must not read, or forget, another's.
+fn table_cell_flag(ctx: &egui::Context) -> egui::Id {
+    egui::Id::unique(("drawing-table-cell-selected", ctx.viewport_id()))
+}
+
+/// What the drawing layer leaves each frame while a table's cell is selected.
+pub(crate) fn mark_table_cell_selected(ctx: &egui::Context) {
+    let flag = table_cell_flag(ctx);
+    ctx.data_mut(|data| data.insert_temp(flag, true));
+}
+
+/// Whether a table's cell was selected on some chart of this window in the last frame, and forgets
+/// it: while one is, the keyboard's Copy, Cut and Paste are the cell's and the workspace leaves
+/// them alone.
 pub fn take_table_cell_selected(ctx: &egui::Context) -> bool {
-    ctx.data_mut(|data| {
-        data.remove_temp::<bool>(egui::Id::unique(crate::ui::drawing::layer::TABLE_CELL_FLAG))
-            .unwrap_or(false)
-    })
+    let flag = table_cell_flag(ctx);
+    ctx.data_mut(|data| data.remove_temp::<bool>(flag).unwrap_or(false))
 }
 
 /// [`take_table_cell_selected`] without forgetting it, for what must ask before the clipboard does:
 /// a selected cell also takes the characters typed, so nothing else may start on them.
 pub fn table_cell_selected(ctx: &egui::Context) -> bool {
-    ctx.data(|data| {
-        data.get_temp::<bool>(egui::Id::unique(crate::ui::drawing::layer::TABLE_CELL_FLAG))
-            .unwrap_or(false)
-    })
-}
-
-/// What the drawing layer leaves while a table's cell is selected, for the workspace tests.
-#[cfg(test)]
-pub(crate) fn mark_table_cell_selected(ctx: &egui::Context) {
-    ctx.data_mut(|data| {
-        data.insert_temp(
-            egui::Id::unique(crate::ui::drawing::layer::TABLE_CELL_FLAG),
-            true,
-        );
-    });
+    let flag = table_cell_flag(ctx);
+    ctx.data(|data| data.get_temp::<bool>(flag).unwrap_or(false))
 }
 
 impl ChartCard {

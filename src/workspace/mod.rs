@@ -1359,6 +1359,30 @@ mod tests {
     }
 
     #[test]
+    fn a_selected_table_cell_is_its_own_windows() {
+        let ctx = egui::Context::default();
+        let other = egui::ViewportId::from_hash_of("another window");
+        let in_window = |viewport: egui::ViewportId, run: &mut dyn FnMut()| {
+            let raw = egui::RawInput {
+                viewport_id: viewport,
+                viewports: std::iter::once((viewport, Default::default())).collect(),
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(raw, |_| run());
+            output.textures_delta.clear();
+        };
+        in_window(egui::ViewportId::ROOT, &mut || {
+            crate::ui::mark_table_cell_selected(&ctx);
+        });
+        in_window(other, &mut || {
+            assert!(!crate::ui::take_table_cell_selected(&ctx), "not its cell");
+        });
+        in_window(egui::ViewportId::ROOT, &mut || {
+            assert!(crate::ui::table_cell_selected(&ctx), "still selected here");
+        });
+    }
+
+    #[test]
     fn the_interval_box_goes_once_something_else_takes_the_keyboard() {
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(1);
