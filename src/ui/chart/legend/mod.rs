@@ -41,8 +41,6 @@ pub struct Stack {
     /// Where the rows may stand: its top is the first row's, its bottom the last one's limit.
     pub area: Rect,
     pub rows: Vec<Row>,
-    /// A pane squeezed or folded to its title strip: one compact row naming it.
-    pub strip: bool,
 }
 
 /// A chart's legend for one frame.
@@ -145,25 +143,18 @@ fn set(painter: &egui::Painter, row: &Row, room: f32, look: Look) -> Set {
     set
 }
 
-/// Where each row of `stack` stands, in order; rows with no room left are not listed. `toggle`
-/// keeps room under them for the folding toggle.
+/// Where each row of `stack` stands, in order. The price chart's rows with no room left are not
+/// listed, and `toggle` keeps room under them for the folding toggle. A pane's one row is all that
+/// names it, so it always stands, as low as the pane if need be.
 fn places(stack: &Stack, toggle: bool) -> Vec<Rect> {
     let area = stack.area;
-    if stack.strip {
-        return stack
-            .rows
-            .iter()
-            .take(1)
-            .map(|_| {
-                Rect::from_min_size(
-                    pos2(area.left() + LEFT - PAD, area.top()),
-                    vec2(area.width() - LEFT, area.height()),
-                )
-            })
-            .collect();
-    }
-    let reserve = if toggle { TOGGLE.y + 4.0 } else { 0.0 };
-    let fit = ((area.height() - reserve) / ROW_HEIGHT).floor().max(0.0) as usize;
+    let (fit, height) = if stack.pane.is_some() {
+        (1, area.height().min(ROW_HEIGHT))
+    } else {
+        let reserve = if toggle { TOGGLE.y + 4.0 } else { 0.0 };
+        let fit = ((area.height() - reserve) / ROW_HEIGHT).floor().max(0.0);
+        (fit as usize, ROW_HEIGHT)
+    };
     (0..stack.rows.len().min(fit))
         .map(|at| {
             Rect::from_min_size(
@@ -171,7 +162,7 @@ fn places(stack: &Stack, toggle: bool) -> Vec<Rect> {
                     area.left() + LEFT - PAD,
                     area.top() + at as f32 * ROW_HEIGHT,
                 ),
-                vec2((area.width() - LEFT).max(0.0), ROW_HEIGHT),
+                vec2((area.width() - LEFT).max(0.0), height),
             )
         })
         .collect()

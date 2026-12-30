@@ -277,6 +277,22 @@ fn folding_hides_the_price_rows_and_keeps_every_panes_row() {
 }
 
 #[test]
+fn every_pane_writes_its_row_however_low_it_is() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let ids = [0; 4].map(|_| harness.card.add_pine_instance(None, "Saved name", PANE));
+    for id in ids {
+        wait_for_run(&mut harness, id);
+    }
+    // Charts as low as a grid's cells, where the panes are squeezed towards their title strips.
+    for height in 160..=320 {
+        harness.size.y = height as f32;
+        let (drawn, _) = harness.draw();
+        let rows = drawn.texts.iter().filter(|(_, text, _)| text == "Osc");
+        assert_eq!(rows.count(), 4, "on a chart {height} high");
+    }
+}
+
+#[test]
 fn removing_the_last_price_row_takes_the_toggle_away() {
     let mut harness = with_ema();
     let id = harness.card.add_pine_instance(None, "Saved name", PANE);
