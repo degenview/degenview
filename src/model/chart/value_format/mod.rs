@@ -50,7 +50,7 @@ impl ValueFormat {
     pub fn tick(self, value: f64, step: f64) -> String {
         match self {
             Self::Price(format) => format.format_tick(value, step),
-            Self::Volume => compact_tick(value, step),
+            Self::Volume if value.is_finite() => compact_tick(value, step),
             _ => self.text(Some(value)),
         }
     }
