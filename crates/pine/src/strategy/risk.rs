@@ -47,9 +47,9 @@ impl Returns {
     }
 }
 
-/// Follows the equity bar by bar. A day is a UTC one, as in `performance`; its equity is that of
-/// its last bar, and the first is measured from the initial capital. A day without a bar gives no
-/// return, and a bar longer than a day gives one.
+/// Follows the equity bar by bar. A day is a UTC one, as in `performance`; a bar's equity is that of
+/// the day it ends on, the day's that of its last bar, and the first is measured from the initial
+/// capital. A day on which no bar ends gives no return, and a bar longer than a day gives one.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct DailyEquity {
     initial: f64,
@@ -76,10 +76,10 @@ impl DailyEquity {
         }
     }
 
-    /// Takes the equity at the end of the bar of `time`, which ends at `end`. A bar still forming
-    /// ends where the market has got to: the time ahead of it is no part of the run.
+    /// Takes the equity at the end of the bar of `time`, which ends at `end` (exclusive). A bar
+    /// still forming ends where the market has got to: the time ahead of it is no part of the run.
     pub(super) fn include(&mut self, time: i64, end: i64, equity: f64) {
-        let day = time.div_euclid(DAY_MS);
+        let day = (end - 1).max(time).div_euclid(DAY_MS);
         match &mut self.span {
             Some((_, last)) => *last = end,
             None => {
@@ -127,7 +127,8 @@ impl DailyEquity {
         if self.initial <= 0.0 {
             return figures;
         }
-        if covered {
+        // An account that owes has no rate of growth, though a whole power would give one.
+        if covered && self.equity >= 0.0 {
             figures.annual_return = finite((self.equity / self.initial).powf(1.0 / years) - 1.0);
         }
         if counted && returns.mean.is_finite() {
@@ -268,5 +269,39 @@ mod tests {
         *equity.last_mut().unwrap() = -10.0;
         let owing = figures((0..40).map(|day| day * DAY_MS), DAY_MS, &equity);
         assert_eq!(owing.annual_return, None);
+    }
+
+    /// Half a year and one year are whole powers, which make a number of a negative ratio.
+    #[test]
+    fn an_account_that_ends_owing_has_no_yearly_growth() {
+        for (days, last_bar) in [(183, DAY_MS / 2), (365, DAY_MS)] {
+            let mut daily = DailyEquity::starting_at(1_000.0);
+            for day in 0..days {
+                let step = if day == days - 1 { last_bar } else { DAY_MS };
+                let equity = if day == days - 1 { -2_000.0 } else { 1_000.0 };
+                daily.include(day * DAY_MS, day * DAY_MS + step, equity);
+            }
+            assert_eq!(daily.figures(None).annual_return, None, "{days} days");
+        }
+    }
+
+    #[test]
+    fn a_bar_that_runs_over_midnight_counts_for_the_day_it_ends_on() {
+        let days = alternating(40, 0.02, -0.01);
+        let daily = figures((0..40).map(|day| day * DAY_MS), DAY_MS, &days);
+        // A noon bar ends each day where it should; the bar from 23:00 dips before the next one.
+        let mut overnight = DailyEquity::starting_at(1_000.0);
+        for (day, &equity) in (0..).zip(&days) {
+            let noon = day * DAY_MS + DAY_MS / 2;
+            overnight.include(noon, noon + DAY_MS / 6, equity);
+            if day < 39 {
+                let late = (day + 1) * DAY_MS - DAY_MS / 24;
+                overnight.include(late, late + DAY_MS / 6, equity * 0.5);
+            }
+        }
+        close(
+            overnight.figures(None).omega_ratio,
+            daily.omega_ratio.unwrap(),
+        );
     }
 }

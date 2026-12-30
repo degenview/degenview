@@ -431,13 +431,17 @@ impl Session {
         self.program.declaration.script_type == ScriptType::Strategy
     }
 
-    /// When the bar `candle` ends, or how far into it the market has got. A constructed bar that is
+    /// When the bar `candle` ends, or how far into it the market has got. A stock's day, week or
+    /// month ends with its last session, wherever its provider stamps it. A constructed bar that is
     /// not confirmed closes at no set time, so nothing past its open is known.
     fn reached(&self, candle: &Kline) -> i64 {
         if candle.close_time >= degenview_bars::synthetic::UNCONFIRMED_CLOSE_TIME {
             return candle.open_time;
         }
-        let end = candle.close_time + 1;
+        let end = self
+            .stock_calendar()
+            .and_then(|calendar| calendar.closes_at(candle.open_time))
+            .unwrap_or(candle.close_time + 1);
         self.now_ms.map_or(end, |now| {
             end.min(self.symbol.market_time_ms(now).max(candle.open_time))
         })
