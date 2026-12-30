@@ -91,7 +91,6 @@ impl FinancialsWindow {
         );
         let window = self.clone();
         ctx.show_viewport_deferred(viewport_id(), builder, move |ui, _class| {
-            crate::native_bridge::repaint_title_bars();
             window.show(ui, &sources);
         });
     }
