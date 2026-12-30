@@ -316,6 +316,7 @@ TradingView's "Go to" sheet (`ui::chart::go_to_sheet`), with its Date and Custom
 `workspace::go_to` owns it; `model::chart::go_to` says which bar a moment stands on: the last that
 opened by then, or, on a chart of days or longer, the last whose trading day is not after the date.
 Dates and times are in the chart's time zone; days after today cannot be picked on the calendar.
+A click outside the sheet closes it, as Cancel does; Esc stops a load first and closes on the next press.
 
 - **Date** puts that bar in the middle at the zoom already set, with the [bar marker](#scrolling-to-a-bar).
 - **Custom range** fits the bars from one moment to the other across the plot (at least 20 bars:
