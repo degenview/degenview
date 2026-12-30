@@ -7,7 +7,6 @@ use crate::host::tradingview::Start;
 use crate::i18n::tr;
 use crate::model::ChartType;
 use crate::store::timeframe_picker::TimeframeEdit;
-use crate::ui::chart::settings::ChartSettingsState;
 use crate::ui::workspace::grid::menu::{GridMenu, Linking};
 use crate::ui::workspace::layout_prompts::NamePrompt;
 use crate::ui::workspace::toolbar::{self, ToolbarAction};
@@ -238,10 +237,9 @@ impl ChartWorkspace {
         }
     }
 
-    /// Opens the settings sheet of the focused market chart, as the header's title does.
+    /// Opens the settings float window of the focused market chart, as the header's title does.
     pub(super) fn open_focused_chart_settings(&mut self) {
         if let Some(chart_id) = self.focused_market_chart().map(|chart| chart.id) {
-            self.settings_state = ChartSettingsState::default();
             self.settings_chart = Some(chart_id);
         }
     }

@@ -14,7 +14,6 @@ use crate::model::cursor::CursorMode;
 use crate::model::watchlist::WatchlistError;
 use crate::model::{Drawing, DrawingCommand, DrawingStyle, Tool};
 use crate::ui::ViewMove;
-use crate::ui::chart::settings::ChartSettingsState;
 use crate::ui::workspace::grid::{card, drop, splitter};
 use crate::ui::{self, ChartCardAction, CrosshairInfo, DrawingFrame, PickKind, ReplayChartFrame};
 use degenview_chart_core::grid;
@@ -702,7 +701,6 @@ impl ChartWorkspace {
                 ChartCommand::Focus(chart_id) => self.focus_chart(chart_id),
                 ChartCommand::Remove(chart_id) => self.removing_chart = Some(chart_id),
                 ChartCommand::Settings(chart_id) => {
-                    self.settings_state = ChartSettingsState::default();
                     self.settings_chart = Some(chart_id);
                 }
                 ChartCommand::Indicator(chart_id, action) => {

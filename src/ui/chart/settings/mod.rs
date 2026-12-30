@@ -29,17 +29,17 @@ use crate::ui::theme;
 use appearance::appearance_page;
 use degenview_calendar::concern;
 use degenview_market_core::DataSource;
-use eframe::egui::{self, Align, Id, Layout, Margin, Rect, Sense, Ui, Vec2, vec2};
+use eframe::egui::{
+    self, Align, Color32, Id, Layout, Margin, Rect, Sense, Stroke, Ui, Vec2, pos2, vec2,
+};
 use indicators::indicators_page;
 use scripts::scripts_page;
 
-/// Swift's ideal sheet width.
-const WIDTH: f32 = 760.0;
 /// The scrolling page's height in a tall window; enough to show most Appearance and Canvas
-/// sections at once, while still leaving room around the sheet.
+/// sections at once, while still leaving room around the window.
 const MAX_PAGE_HEIGHT: f32 = 650.0;
 const MIN_PAGE_HEIGHT: f32 = 260.0;
-/// What the sheet spends on everything but the page: header, tab bar, two rules and the footer.
+/// What the window spends on everything but the page: header, tab bar, two rules and the footer.
 const CHROME_HEIGHT: f32 = 250.0;
 
 fn page_height(parent_height: f32) -> f32 {
@@ -187,9 +187,10 @@ pub enum ChartSettingsAction {
     AddOverlay,
 }
 
-pub fn show(
+pub fn show_window(
     ctx: &egui::Context,
     state: &mut ChartSettingsState,
+    open: &mut bool,
     mut c: ChartSettingsContext,
 ) -> Option<ChartSettingsAction> {
     let mut action = None;
@@ -199,8 +200,35 @@ pub fn show(
     if !tabs.contains(&state.tab) {
         state.tab = tabs[0];
     }
-    let ((), clicked_outside) =
-        sheet::show_dismissable(ctx, Id::unique("chart-settings"), WIDTH, |ui| {
+
+    let content = ctx.content_rect();
+    let window = egui::Window::new(tr!("Chart settings"))
+        .id(Id::unique("chart-settings"))
+        .open(open)
+        .title_bar(false)
+        .movable(true)
+        .resizable(false)
+        .collapsible(false)
+        .constrain(true)
+        .default_size(vec2(760.0, 700.0))
+        .default_pos(pos2(
+            (content.right() - 760.0 - 28.0).max(content.left() + 8.0),
+            content.top() + 70.0,
+        ))
+        .frame(
+            egui::Frame::new()
+                .fill(theme::floating())
+                .corner_radius(12.0)
+                .stroke(Stroke::new(1.0, theme::ink(22)))
+                .shadow(egui::Shadow {
+                    offset: [0, 12],
+                    blur: 40,
+                    spread: 0,
+                    color: Color32::from_black_alpha(130),
+                }),
+        );
+    let _response = window.show(ctx, |ui| {
+        sheet::per_window(ui, |ui| {
             ui.add_space(24.0);
             sheet::inset(ui, |ui| header(ui, &c));
             ui.add_space(16.0);
@@ -217,49 +245,44 @@ pub fn show(
                 .show(ui, |ui| {
                     egui::Frame::new()
                         .inner_margin(Margin::same(sheet::INSET))
-                        .show(ui, |ui| {
-                            ui.set_width(WIDTH - 2.0 * f32::from(sheet::INSET));
-                            match state.tab {
-                                Tab::Indicators => indicators_page(ui, &mut c),
-                                Tab::Events => events::events_page(ui, &mut c),
-                                Tab::StatusLine => status_line::page(ui, c.card),
-                                Tab::Scripts => {
-                                    if let Some(next) = scripts_page(ui, state, &mut c) {
-                                        action = Some(next);
-                                    }
+                        .show(ui, |ui| match state.tab {
+                            Tab::Indicators => indicators_page(ui, &mut c),
+                            Tab::Events => events::events_page(ui, &mut c),
+                            Tab::StatusLine => status_line::page(ui, c.card),
+                            Tab::Scripts => {
+                                if let Some(next) = scripts_page(ui, state, &mut c) {
+                                    action = Some(next);
                                 }
-                                Tab::Appearance => {
-                                    if let Some(next) =
-                                        appearance_page(ui, &mut c, &mut state.templates)
-                                    {
-                                        action = Some(next);
-                                    }
+                            }
+                            Tab::Appearance => {
+                                if let Some(next) =
+                                    appearance_page(ui, &mut c, &mut state.templates)
+                                {
+                                    action = Some(next);
                                 }
-                                Tab::Overlays => {
-                                    let input = CompareInput {
-                                        card: &*c.card,
-                                        chart_name: c.title,
-                                        scale_mode: c.scale_mode,
-                                        price_based: c
-                                            .card
-                                            .effective_chart_type(c.source)
-                                            .is_synthetic(),
-                                    };
-                                    if let Some(next) =
-                                        compare::page(ui, &mut state.compare, &input)
-                                    {
-                                        action = Some(next);
-                                    }
+                            }
+                            Tab::Overlays => {
+                                let input = CompareInput {
+                                    card: &*c.card,
+                                    chart_name: c.title,
+                                    scale_mode: c.scale_mode,
+                                    price_based: c
+                                        .card
+                                        .effective_chart_type(c.source)
+                                        .is_synthetic(),
+                                };
+                                if let Some(next) = compare::page(ui, &mut state.compare, &input) {
+                                    action = Some(next);
                                 }
-                                Tab::Canvas => {
-                                    let (store, templates) = (c.store, &mut state.templates);
-                                    super::settings::canvas::show(
-                                        ui,
-                                        c.card,
-                                        Id::unique(("chart-canvas", c.symbol)),
-                                        |ui, card| templates::menu(ui, templates, store, card),
-                                    );
-                                }
+                            }
+                            Tab::Canvas => {
+                                let (store, templates) = (c.store, &mut state.templates);
+                                super::settings::canvas::show(
+                                    ui,
+                                    c.card,
+                                    Id::unique(("chart-canvas", c.symbol)),
+                                    |ui, card| templates::menu(ui, templates, store, card),
+                                );
                             }
                         });
                 });
@@ -270,17 +293,24 @@ pub fn show(
                 }
             });
         });
-    // A click on the dimmed area around the sheet puts it away, like Done.
-    if action.is_none() && clicked_outside {
-        action = Some(ChartSettingsAction::Done);
-    }
-    // A template dialog takes Escape first; a second press closes the sheet.
+    });
+    // The × closed the window; egui already flipped `open` to false. The workspace closes it.
+    // A template dialog's Apply To All wins over everything else.
     if let Some(TemplateAction::ApplyToAll(scope)) =
         templates::dialogs(ctx, &mut state.templates, c.store, c.card)
     {
         action = Some(ChartSettingsAction::ApplyToAll(scope));
     }
+    // Escape closes only when nothing else owns the press: an open menu/popover/template dialog,
+    // or a field being typed into. Otherwise a number field's Esc would kill the window.
+    let any_popup = kit::focus::any_menu_open(ctx) || kit::popover::is_open(ctx);
+    let other_modal = ctx.memory(|memory| memory.top_modal_layer().is_some());
+    let typing = kit::focus::was_typing(ctx, Id::unique("chart-settings"));
     if action.is_none()
+        && *open
+        && !any_popup
+        && !other_modal
+        && !typing
         && !state.templates.has_dialog()
         && !was_templating
         && ctx.input(|i| i.key_pressed(egui::Key::Escape))
