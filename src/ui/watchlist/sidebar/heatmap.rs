@@ -312,13 +312,8 @@ fn hover_text(item: &WatchlistInstrument, quote: Option<&WatchlistQuote>) -> Str
     let source = Some(item.instrument.source);
     let format = crate::model::PriceFormat::quoted(item.instrument.source, &item.instrument.symbol);
     let last = quote::last_text(quote, source, format);
-    let change = quote::change_text(quote, source, format);
-    let percent = quote::percent_text(quote, source);
-    if percent == change {
-        format!("{last}  {change}\n{about}")
-    } else {
-        format!("{last}  {change}  {percent}\n{about}")
-    }
+    let moved = quote::move_figures(quote, source, format).join("  ");
+    format!("{last}  {moved}\n{about}")
 }
 
 #[cfg(test)]
