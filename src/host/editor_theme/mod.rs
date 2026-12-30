@@ -24,6 +24,7 @@ use crate::model::editor_theme::{
 };
 use crate::service::editor_theme::files;
 use crate::service::editor_theme::fonts::{FontCatalog, check_outlines, read_font};
+use crate::service::notify::Notify;
 use crate::service::work_queue::{self, Pending};
 use crate::store::Store;
 use crate::store::editor_theme::Loaded;
@@ -291,7 +292,7 @@ impl Inner {
         self.font = FontStatus::Loading(family.clone());
         self.pending = Some(family.clone());
         let reply_to = self.reply_to.clone();
-        let ctx = self.ctx.clone();
+        let read = self.ctx.as_ref().map(Notify::from);
         let spawned = std::thread::Builder::new()
             .name("font-read".into())
             .spawn(move || {
@@ -304,8 +305,8 @@ impl Inner {
                         Arc::new(data)
                     });
                 let _ = reply_to.send((family, result));
-                if let Some(ctx) = ctx {
-                    ctx.request_repaint();
+                if let Some(read) = read {
+                    read.notify();
                 }
             });
         if let Err(error) = spawned {

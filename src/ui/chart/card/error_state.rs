@@ -167,6 +167,12 @@ const BUTTON_HEIGHT: f32 = 24.0;
 const BUTTON_GAP: f32 = 8.0;
 
 impl ChartCard {
+    /// The inks of what stands on the chart's own background in place of candles: it need not be
+    /// as light or as dark as the app.
+    pub(super) fn canvas_inks(&self) -> [Color32; 3] {
+        theme::inks_on(CanvasStyle::resolve(&self.appearance.canvas).fill.head())
+    }
+
     /// Paints the error card in what the header leaves of `area` and returns what a button of it
     /// asked for. `retrying`: a new attempt is on its way.
     pub(super) fn paint_error_state(
@@ -182,20 +188,15 @@ impl ChartCard {
         if width < 60.0 {
             return None;
         }
+        let [strong, soft, faint] = self.canvas_inks();
         let title = centered(
             ui,
             &notice.title,
-            (size::HEADLINE + 1.0, SEMIBOLD, theme::text_primary()),
+            (size::HEADLINE + 1.0, SEMIBOLD, strong),
             width,
             2,
         );
-        let detail = centered(
-            ui,
-            &notice.detail,
-            (size::CALLOUT, REGULAR, theme::text_secondary()),
-            width,
-            4,
-        );
+        let detail = centered(ui, &notice.detail, (size::CALLOUT, REGULAR, soft), width, 4);
         let buttons = Self::error_buttons(ui, notice);
         let buttons_height = if buttons.is_empty() {
             0.0
@@ -213,14 +214,14 @@ impl ChartCard {
                 &painter,
                 Rect::from_center_size(pos2(x, y + ICON / 2.0), Vec2::splat(ICON)),
                 notice.icon,
-                theme::text_tertiary(),
+                faint,
             );
             y += ICON + 12.0;
         }
         // A centred galley is placed by its middle.
-        painter.galley(pos2(x, y), title.clone(), theme::text_primary());
+        painter.galley(pos2(x, y), title.clone(), strong);
         y += title.size().y + 4.0;
-        painter.galley(pos2(x, y), detail.clone(), theme::text_secondary());
+        painter.galley(pos2(x, y), detail.clone(), soft);
         y += detail.size().y + 14.0;
         if buttons.is_empty() {
             return None;
@@ -243,6 +244,7 @@ impl ChartCard {
                             .allocate_exact_size(vec2(*width, BUTTON_HEIGHT), egui::Sense::hover());
                         loading::LoadingIndicator::new()
                             .size(16.0)
+                            .color(soft)
                             .paint_at(ui, Rect::from_center_size(slot.center(), Vec2::splat(16.0)));
                         continue;
                     }
@@ -250,7 +252,7 @@ impl ChartCard {
                         ErrorAction::OpenSettings(_) => Some(Icon::Gear),
                         ErrorAction::Retry => None,
                     };
-                    if kit::push_button(ui, icon, label, true).clicked() {
+                    if kit::push_button_on(ui, icon, label, strong).clicked() {
                         chosen = Some(*action);
                     }
                 }

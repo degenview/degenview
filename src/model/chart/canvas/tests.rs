@@ -817,3 +817,38 @@ fn inputs_are_written_only_with_titles() {
     assert!(!canvas.writes(StatusItem::Inputs));
     assert!(canvas.writes(StatusItem::Values));
 }
+
+#[test]
+fn a_price_marks_style_outlives_its_switches_and_older_builds_still_read_the_switches() {
+    let style = PriceMarkStyle {
+        color: Some([1, 2, 3, 255]),
+        width: 3,
+    };
+    for on in [true, false] {
+        let mut canvas = ChartCanvas::default();
+        (canvas.last_price_label, canvas.last_price_line) = (on, on);
+        (canvas.high_low_label, canvas.high_low_line) = (on, on);
+        canvas.last_price_style = style;
+        canvas.high_low_style = style;
+        let row = serde_json::to_value(canvas).expect("serialize");
+        // A build without the styles reads the switches as booleans, and so must find them so.
+        assert!(
+            row.get("last_price_line")
+                .is_none_or(|line| line.is_boolean())
+        );
+        let restored: ChartCanvas = serde_json::from_value(row).expect("decode");
+        assert_eq!(restored, canvas);
+    }
+    let row = serde_json::to_value(ChartCanvas::default()).expect("serialize");
+    for key in [
+        "last_price_style",
+        "high_low_label",
+        "high_low_line",
+        "high_low_style",
+    ] {
+        assert!(row.get(key).is_none(), "{key} is written at its default");
+    }
+    let wide: ChartCanvas =
+        serde_json::from_str(r#"{"high_low_style":{"width":200}}"#).expect("decode");
+    assert_eq!(wide.sanitized().high_low_style.width, *LINE_WIDTHS.end());
+}

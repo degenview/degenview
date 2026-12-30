@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Drawing: with Keep drawing on, a new Ruler measurement replaces the last one instead of piling up on the chart.",
+      "de": "Zeichnen: Ist „Weiterzeichnen“ an, ersetzt eine neue Messung mit dem Lineal die letzte, statt sich im Chart zu stapeln.",
+      "es": "Dibujo: con «Mantener dibujo» activado, una nueva medición con la regla sustituye a la anterior en lugar de acumularse en el gráfico.",
+      "hi": "ड्रॉइंग: “ड्रॉइंग जारी रखें” चालू होने पर रूलर का नया माप चार्ट पर जमा होने के बजाय पिछले माप की जगह ले लेता है।",
+      "pl": "Rysowanie: przy włączonej opcji „Kontynuuj rysowanie” nowy pomiar linijką zastępuje poprzedni, zamiast gromadzić się na wykresie.",
+      "ru": "Рисование: при включённом «Оставаться в режиме рисования» новое измерение линейкой заменяет прошлое, а не накапливается на графике.",
+      "zh": "绘图：开启“连续绘图”时，标尺的新测量会替换上一次测量，不再堆积在图表上。",
+      "zh-Hant": "繪圖：開啟「連續繪圖」時，尺規的新測量會取代上一次測量，不再堆積在圖表上。"
+    }
+  }
+]

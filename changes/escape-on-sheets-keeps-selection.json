@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "Pressing Escape to close a window over the chart no longer deselects the drawing underneath.",
+      "de": "Wird ein Fenster über dem Chart mit Esc geschlossen, bleibt die Zeichnung darunter ausgewählt.",
+      "es": "Al pulsar Esc para cerrar una ventana sobre el gráfico, el dibujo que queda debajo ya no se deselecciona.",
+      "hi": "चार्ट के ऊपर की विंडो को Esc से बंद करने पर अब नीचे की ड्रॉइंग का चयन नहीं हटता।",
+      "pl": "Zamknięcie klawiszem Esc okna nad wykresem nie odznacza już rysunku pod spodem.",
+      "ru": "Закрытие окна поверх графика клавишей Esc больше не снимает выделение с рисунка под ним.",
+      "zh": "按 Esc 关闭图表上方的窗口时，下面的绘图不再被取消选中。",
+      "zh-Hant": "按 Esc 關閉圖表上方的視窗時，下方的繪圖不再被取消選取。"
+    }
+  }
+]

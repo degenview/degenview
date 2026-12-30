@@ -454,8 +454,18 @@ fn the_last_prices_label_and_line_toggle_apart_on_the_clicked_chart_only() {
     rig.run(context.clone(), Command::ToggleLastPriceLine);
     assert_eq!(shown(&mut rig, first), (false, false));
     assert_eq!(shown(&mut rig, second), (true, true));
-    rig.run(context, Command::ToggleLastPriceLabel);
+    rig.run(context.clone(), Command::ToggleLastPriceLabel);
     assert_eq!(shown(&mut rig, first), (true, false));
+
+    let high_low = |rig: &mut Rig, id| {
+        let canvas = rig.chart_mut(id).chart.appearance().canvas;
+        (canvas.high_low_label, canvas.high_low_line)
+    };
+    rig.run(context.clone(), Command::ToggleHighLowLabel);
+    assert_eq!(high_low(&mut rig, first), (true, false));
+    rig.run(context, Command::ToggleHighLowLine);
+    assert_eq!(high_low(&mut rig, first), (true, true));
+    assert_eq!(high_low(&mut rig, second), (false, false));
 }
 
 #[test]
@@ -1173,7 +1183,7 @@ fn the_menu_built_for_a_snapshot_matches_its_chart() {
         })
         .collect();
     assert_eq!(labels[0], "Reset chart view");
-    assert_eq!(labels[1], "Copy price 120.00");
+    assert_eq!(labels[2], "Copy price 120.00");
     assert!(
         labels
             .iter()
@@ -2066,6 +2076,31 @@ fn a_fetched_preview_is_written_to_its_card_as_one_undo_step() {
     assert!(rig.workspace.content.links.inbox.is_none());
     rig.workspace.undo(&rig.ctx);
     assert_eq!(card_of(&mut rig, chart, 1).meta, None);
+}
+
+#[test]
+fn a_picture_already_kept_stays_when_a_fetch_has_none() {
+    let mut rig = Rig::new();
+    let chart = rig.chart("BTCUSDT", 100.0);
+    let mut kept = fetched_meta("Developers");
+    kept.avatar = Some("a".repeat(64));
+    let mut drawing = card(Tool::Post, 1, POST_LINK);
+    if let Some(crate::model::Geometry::Card { card, .. }) = drawing.geometry_mut() {
+        card.meta = Some(kept.clone());
+    }
+    *rig.chart_mut(chart).drawings.shown_mut() = vec![drawing];
+    let (sender, receiver) = std::sync::mpsc::channel();
+    rig.workspace.content.links.inbox = Some(receiver);
+    sender
+        .send(crate::workspace::drawing::links::Fetched {
+            chart_id: chart,
+            drawing_id: 1,
+            link: crate::model::annotation::link_card::Link::parse(POST_LINK).unwrap(),
+            result: Ok(fetched_meta("Developers")),
+        })
+        .unwrap();
+    rig.workspace.take_fetched();
+    assert_eq!(card_of(&mut rig, chart, 1).meta, Some(kept));
 }
 
 #[test]

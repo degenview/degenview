@@ -335,7 +335,6 @@ impl Session {
         BarTimes {
             stamp_ms: open_time,
             opens_ms: self.bar_opens(open_time),
-            calendar: self.calendar(),
         }
     }
 

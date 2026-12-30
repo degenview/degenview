@@ -361,22 +361,6 @@ msgstr "„{key}“ ist keine Farbe in „{section}“, die diese Version kennt.
 msgid "\"{section}\" is not an object, so none of it was read."
 msgstr "„{section}“ ist kein Objekt, daher wurde nichts davon gelesen."
 
-#: src/model/liquidation/mod.rs
-msgid "$100K and up"
-msgstr "Ab $100K"
-
-#: src/model/liquidation/mod.rs
-msgid "$10K and up"
-msgstr "Ab $10K"
-
-#: src/model/liquidation/mod.rs
-msgid "$1K and up"
-msgstr "Ab $1K"
-
-#: src/model/liquidation/mod.rs
-msgid "$1M and up"
-msgstr "Ab $1M"
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "% of account"
 msgstr "% des Kontos"
@@ -16659,14 +16643,6 @@ msgstr "Das letzte Autosave konnte nicht geschrieben werden. Wähle „Layout sp
 msgid "The last price's tag shows the price alone."
 msgstr "Das Label des letzten Preises zeigt nur den Preis."
 
-#: src/ui/chart/settings/canvas.rs
-msgid "The dotted line across the chart at the last price."
-msgstr "Die gepunktete Linie quer durch den Chart auf Höhe des letzten Preises."
-
-#: src/ui/chart/settings/canvas.rs
-msgid "The last price's tag on the price axis."
-msgstr "Das Label des letzten Preises an der Preisachse."
-
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."
 msgstr "Die Kleinste-Quadrate-Gerade der jüngsten Schlusskurse mit Abweichungsbändern."
@@ -17708,8 +17684,12 @@ msgid "To share this chart, DegenView uploads its image to {destination}."
 msgstr "Um diesen Chart zu teilen, lädt DegenView sein Bild zu {destination} hoch."
 
 #: src/ui/drawing/content/sheet.rs
-msgid "To show its text and the author's picture, DegenView sends this post's link to {host}, asks X's embed service for the author's picture and downloads it from X's image server. The few lines and the picture it gets back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
-msgstr "Um den Text und das Bild des Autors anzuzeigen, sendet DegenView den Link dieses Posts an {host}, fragt beim Einbettungsdienst von X nach dem Bild des Autors und lädt es vom Bildserver von X herunter. Die wenigen Zeilen und das Bild, die zurückkommen, werden auf der Karte gespeichert. Sonst wird nichts gesendet: kein Konto, keine Cookies, nichts über deine Charts."
+msgid "To show its text and the author's picture, DegenView sends this post's link to {host} and the author's handle to {avatar_host}, a service not run by X. Both see your IP address. The few lines and the picture they send back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
+msgstr "Um den Text und das Bild des Autors anzuzeigen, sendet DegenView den Link dieses Posts an {host} und den Benutzernamen des Autors an {avatar_host}, einen Dienst, der nicht von X betrieben wird. Beide sehen deine IP-Adresse. Die wenigen Zeilen und das Bild, die zurückkommen, werden auf der Karte gespeichert. Sonst wird nichts gesendet: kein Konto, keine Cookies, nichts über deine Charts."
+
+#: src/ui/drawing/content/sheet.rs
+msgid "Avatars provided by Unavatar"
+msgstr "Profilbilder von Unavatar"
 
 #: src/model/alert/feed.rs src/model/mcp/activity.rs
 msgid "Today"
@@ -20001,6 +19981,10 @@ msgstr "{allowed} von {total}"
 #: src/model/broker/ticket.rs src/ui/broker/panel.rs src/ui/trade/tables.rs
 msgid "{amount} (spend)"
 msgstr "{amount} (Ausgabe)"
+
+#: src/model/liquidation/mod.rs
+msgid "{amount} and up"
+msgstr "Ab {amount}"
 
 #: src/ui/chart/table_view.rs
 msgid "{amount} bar"
@@ -26301,8 +26285,8 @@ msgid "Sign in to Claude Code: run `claude auth login`."
 msgstr "Melde dich bei Claude Code an: führe `claude auth login` aus."
 
 #: src/ui/doji/
-msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
-msgstr "Deine Nachrichten und was Doji zum Antworten liest (Kurse, Zeichnungen, Skripte und Chartbilder) werden vom Claude Code auf diesem Computer mit deiner eigenen Claude-Anmeldung an Anthropic gesendet; Doji sieht oder speichert sie nie. Anthropic bestimmt, wofür ein Abonnement genutzt werden darf: Im Zweifel nimm stattdessen einen API-Schlüssel."
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), go to whoever answers: your AI provider from Settings ▸ AI, or Anthropic through Claude Code under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key."
+msgstr "Deine Nachrichten und was Doji zum Antworten liest (Kurse, Zeichnungen, Skripte und Chartbilder) gehen an den, der antwortet: deinen KI-Anbieter aus Einstellungen ▸ KI oder über Claude Code mit deiner eigenen Claude-Anmeldung, die Doji nie sieht oder speichert, an Anthropic. Anthropic bestimmt, wofür ein Abonnement genutzt werden darf: Im Zweifel nimm einen API-Schlüssel."
 
 #: src/ui/doji/transcript.rs
 msgid "Asked"
@@ -27267,6 +27251,14 @@ msgstr "MetaTrader versieht seine Kerzen mit der Zeit des Brokers. Ändere dies 
 msgid "Not a MetaTrader 5 symbol like EURUSD"
 msgstr "Kein MetaTrader-5-Symbol wie EURUSD"
 
+#: src/model/watchlist/text.rs
+msgid "CoinGecko coins are written by their id, like bitcoin or wrapped-bitcoin"
+msgstr "CoinGecko-Coins werden mit ihrer ID geschrieben, etwa bitcoin oder wrapped-bitcoin"
+
+#: src/model/watchlist/text.rs
+msgid "DEXScreener markets are written as a pool address, like solana/ADDRESS"
+msgstr "DEXScreener-Märkte werden als Pool-Adresse geschrieben, etwa solana/ADRESSE"
+
 #: src/service/provider_message.rs
 #: src/ui/settings/metatrader.rs
 msgid "Open MetaTrader 5 and sign in to see its prices"
@@ -27692,10 +27684,145 @@ msgstr "Demo-Schlüssel lesen und handeln nur das Demokonto. Es ist kein echtes 
 msgid "Buy & hold"
 msgstr "Kaufen & Halten"
 
+#: src/ui/pine/metric_help.rs
+msgid "Profit of the closed trades after costs. The percentage also counts open positions."
+msgstr "Gewinn der geschlossenen Trades nach Kosten. Der Prozentsatz zählt auch offene Positionen."
+
+#: src/ui/pine/metric_help.rs
+msgid "Share of the closed trades that made money. How large the wins and losses are matters as much."
+msgstr "Anteil der geschlossenen Trades mit Gewinn. Ebenso wichtig ist, wie groß Gewinne und Verluste sind."
+
+#: src/ui/pine/metric_help.rs
+msgid "Total gains divided by total losses. Above 1 the trades made money, below 1 they lost it."
+msgstr "Alle Gewinne geteilt durch alle Verluste. Über 1 haben die Trades Geld verdient, unter 1 verloren."
+
+#: src/ui/pine/metric_help.rs
+msgid "The largest fall of the equity from a peak, in percent of that peak and in money. Smaller is better."
+msgstr "Der größte Rückgang des Eigenkapitals von einem Hoch, in Prozent dieses Hochs und in Geld. Kleiner ist besser."
+
+#: src/ui/pine/metric_help.rs
+msgid "How many trades were closed. The fewer there are, the less the other figures prove. A partial exit counts as a trade of its own."
+msgstr "Wie viele Trades geschlossen wurden. Je weniger es sind, desto weniger belegen die anderen Kennzahlen. Ein Teilausstieg zählt als eigener Trade."
+
+#: src/ui/pine/metric_help.rs
+msgid "Net profit per closed trade. A small one can vanish with higher costs."
+msgstr "Nettogewinn je geschlossenem Trade. Ein kleiner kann bei höheren Kosten verschwinden."
+
+#: src/ui/pine/metric_help.rs
+msgid "Gain or loss of the positions still open at the last bar. It is not final until they close."
+msgstr "Gewinn oder Verlust der Positionen, die beim letzten Balken noch offen sind. Endgültig ist er erst, wenn sie geschlossen sind."
+
+#: src/ui/pine/metric_help.rs
+msgid "The account at the last bar, open positions included."
+msgstr "Das Konto beim letzten Balken, einschließlich offener Positionen."
+
+#: src/ui/pine/metric_help.rs
+msgid "Return from buying at the first trade's entry price and holding to the last bar, without costs."
+msgstr "Rendite, wenn man zum Einstiegspreis des ersten Trades kauft und bis zum letzten Balken hält, ohne Kosten."
+
+#: src/ui/pine/metric_help.rs
+msgid "What each order is charged, as the script sets it. With none, the result leaves out fees a real account pays."
+msgstr "Was jede Order kostet, wie im Skript festgelegt. Ohne Provision fehlen im Ergebnis Gebühren, die ein echtes Konto zahlt."
+
+#: src/ui/pine/metric_help.rs
+msgid "How many ticks worse market and stop orders fill, as the script sets it. With none, the result assumes perfect fills."
+msgstr "Um wie viele Ticks Market- und Stop-Orders schlechter ausgeführt werden, wie im Skript festgelegt. Ohne Slippage gelten alle Ausführungen als perfekt."
+
+#: src/ui/pine/metric_help.rs
+msgid "Average monthly return of the trades above the risk-free rate, divided by how much the returns vary. Runs under three months use daily returns. Needs at least two trades. Higher is better."
+msgstr "Mittlere Monatsrendite der Trades über dem risikofreien Zins, geteilt durch die Schwankung der Renditen. Läufe unter drei Monaten rechnen mit Tagesrenditen. Braucht mindestens zwei Trades. Höher ist besser."
+
+#: src/ui/pine/metric_help.rs
+msgid "Like the Sharpe ratio, but only returns below the risk-free rate count as risk. Higher is better."
+msgstr "Wie die Sharpe-Ratio, doch als Risiko zählen nur Renditen unter dem risikofreien Zins. Höher ist besser."
+
+#: src/ui/pine/metric_help.rs
+msgid "Yearly growth divided by the deepest fall from a peak in percent. Above 1 a year's growth exceeds that fall, below 0 the account shrank."
+msgstr "Jährliches Wachstum geteilt durch den tiefsten prozentualen Rückgang von einem Hoch. Über 1 übertrifft das Wachstum eines Jahres diesen Rückgang, unter 0 ist das Konto geschrumpft."
+
+#: src/ui/pine/metric_help.rs
+msgid "Returns of the good days added up, divided by those of the bad days, open positions included. Above 1 the good days outweigh the bad. A bar longer than a day counts as one."
+msgstr "Summe der Renditen der guten Tage geteilt durch die der schlechten, offene Positionen eingeschlossen. Über 1 überwiegen die guten Tage. Ein Balken, der länger als ein Tag ist, zählt wie einer."
+
+#: src/ui/pine/metric_help.rs
+msgid "Growth of the account per year, compounded, over all the bars of the run, those before the first trade included."
+msgstr "Wachstum des Kontos pro Jahr mit Zinseszins, über alle Balken des Laufs, auch die vor dem ersten Trade."
+
+#: src/ui/pine/metric_help.rs
+msgid "How much the daily returns vary, scaled to a year, open positions included. Lower means a steadier account. A bar longer than a day gives one return."
+msgstr "Wie stark die Tagesrenditen schwanken, auf ein Jahr hochgerechnet, offene Positionen eingeschlossen. Niedriger heißt, das Konto verläuft gleichmäßiger. Ein Balken, der länger als ein Tag ist, ergibt eine Rendite."
+
+#: src/ui/pine/metric_help.rs
+msgid "What the account made, divided by its largest drawdown in money. Above 1 it made more than that fall, below 0 it lost."
+msgstr "Was das Konto verdient hat, geteilt durch seinen größten Drawdown in Geld. Über 1 hat es mehr verdient als dieser Rückgang, unter 0 verloren."
+
+#: src/ui/pine/metric_help.rs
+msgid "The average winning trade divided by the average losing one. Below 1 the strategy has to win more often than it loses."
+msgstr "Der durchschnittliche Gewinntrade geteilt durch den durchschnittlichen Verlusttrade. Unter 1 muss die Strategie öfter gewinnen als verlieren."
+
+#: src/ui/pine/metric_help.rs
+msgid "The middle result of the simulation: half the runs ended above it, half below."
+msgstr "Das mittlere Ergebnis der Simulation: Die Hälfte der Läufe endete darüber, die andere darunter."
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or worse."
+msgstr "Etwa 5 % der Läufe endeten bei diesem Ergebnis oder schlechter."
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or better."
+msgstr "Etwa 5 % der Läufe endeten bei diesem Ergebnis oder besser."
+
+#: src/ui/pine/metric_help.rs
+msgid "Share of the runs that ended with less than the starting capital. Zero does not rule out a loss in trading."
+msgstr "Anteil der Läufe, die mit weniger als dem Startkapital endeten. Null schließt einen Verlust beim Handeln nicht aus."
+
+#: src/ui/pine/metric_help.rs
+msgid "The middle of the runs' largest drawdowns: half of them fell deeper."
+msgstr "Die Mitte der größten Drawdowns aller Läufe: Die Hälfte fiel tiefer."
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs fell deeper than this at some point."
+msgstr "Etwa 5 % der Läufe fielen zwischendurch tiefer."
+
 #: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
-msgid "Sharpe ratio"
-msgstr "Sharpe-Ratio"
+msgid "CAGR and Calmar need a run of 30 days, Omega and annual volatility 30 daily returns."
+msgstr "CAGR und Calmar brauchen einen Lauf von 30 Tagen, Omega und Jahresvolatilität 30 Tagesrenditen."
+
+#: src/ui/pine/metric_help.rs
+msgid "Annual volatility"
+msgstr "Jahresvolatilität"
+
+#: src/ui/pine/metric_help.rs
+msgid "Avg win / avg loss"
+msgstr "Ø Gewinn / Ø Verlust"
+
+#: src/ui/pine/metric_help.rs
+msgid "CAGR"
+msgstr "CAGR"
+
+#: src/ui/pine/metric_help.rs
+msgid "Calmar"
+msgstr "Calmar"
+
+#: src/ui/pine/metric_help.rs
+msgid "Omega"
+msgstr "Omega"
+
+#: src/ui/pine/metric_help.rs
+msgid "Recovery factor"
+msgstr "Erholungsfaktor"
+
+#: src/pine_studio/drawer/figures.rs
+msgid "Risk and return"
+msgstr "Risiko und Rendite"
+
+#: src/ui/pine/metric_help.rs
+msgid "Sharpe"
+msgstr "Sharpe"
+
+#: src/ui/pine/metric_help.rs
+msgid "Sortino"
+msgstr "Sortino"
 
 #: src/pine_studio/drawer/figures.rs
 #: src/ui/pine/report.rs
@@ -27926,3 +28053,79 @@ msgstr "Die Zugangsdaten konnten nicht entfernt werden: {error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "Die Zugangsdaten konnten nicht gespeichert werden: {error}"
+
+msgid "Go to date"
+msgstr "Gehe zu Datum"
+
+msgid "Go to date…"
+msgstr "Gehe zu Datum …"
+
+msgid "Go to"
+msgstr "Gehe zu"
+
+msgid "Custom range"
+msgstr "Zeitraum"
+
+msgid "Enter the date as YYYY-MM-DD."
+msgstr "Gib das Datum als JJJJ-MM-TT ein."
+
+msgid "Enter the date as YYYY-MM-DD and the time as HH:MM."
+msgstr "Gib das Datum als JJJJ-MM-TT und die Uhrzeit als HH:MM ein."
+
+msgid "The start of the range is after its end."
+msgstr "Der Anfang des Zeitraums liegt nach seinem Ende."
+
+msgid "Loading older history…"
+msgstr "Ältere Daten werden geladen …"
+
+msgid "Older history could not be loaded. Try again."
+msgstr "Ältere Daten konnten nicht geladen werden. Versuche es erneut."
+
+msgid "This chart has no bars that far back, so it went to the oldest one."
+msgstr "So weit zurück hat dieser Chart keine Kerzen, daher zeigt er die älteste."
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "Als Heatmap anzeigen"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "Als Liste anzeigen"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price labels"
+msgstr "Labels für Hoch und Tief"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price lines"
+msgstr "Linien für Hoch und Tief"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "High and low"
+msgstr "Hoch und Tief"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The newest price: its label on the price axis and its line across the chart. It takes the color of the price change."
+msgstr "Der neueste Kurs: sein Label an der Preisachse und seine Linie quer durch den Chart. Er übernimmt die Farbe der Kursänderung."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The highest and lowest prices in view: their labels on the price axis and their lines across the chart."
+msgstr "Der höchste und der tiefste Kurs im Sichtbereich: ihre Labels an der Preisachse und ihre Linien quer durch den Chart."
+
+#: src/model/labels.rs
+msgctxt "highest price tag"
+msgid "High"
+msgstr "Hoch"
+
+#: src/model/labels.rs
+msgctxt "lowest price tag"
+msgid "Low"
+msgstr "Tief"
+
+#: src/pine_studio/drawer/intro.rs
+msgid "An error stops the script from running."
+msgstr "Ein Fehler verhindert, dass das Skript läuft."
+
+#: src/pine_studio/drawer/intro.rs
+msgid "A warning lets it run."
+msgstr "Mit einer Warnung läuft es trotzdem."

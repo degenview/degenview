@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Pine Logs write each message's time in the chart's time zone, with its offset from UTC, so it matches the bar on the time axis instead of always being UTC.",
+      "de": "Pine-Logs schreiben die Zeit jeder Meldung in der Zeitzone des Charts samt Abstand zu UTC, sodass sie zur Kerze auf der Zeitachse passt, statt immer UTC zu sein.",
+      "es": "Los registros de Pine muestran la hora de cada mensaje en la zona horaria del gráfico, con su diferencia respecto a UTC, para que coincida con la vela del eje de tiempo en lugar de estar siempre en UTC.",
+      "hi": "Pine लॉग अब हर संदेश का समय चार्ट के टाइम ज़ोन में, UTC से अंतर के साथ लिखते हैं, ताकि वह हमेशा UTC रहने के बजाय टाइम एक्सिस पर उसी बार से मेल खाए।",
+      "pl": "Dzienniki Pine zapisują czas każdej wiadomości w strefie czasowej wykresu wraz z przesunięciem względem UTC, więc zgadza się ze świecą na osi czasu, zamiast zawsze być w UTC.",
+      "ru": "Журналы Pine пишут время каждого сообщения в часовом поясе графика со смещением от UTC, поэтому оно совпадает со свечой на оси времени, а не всегда указано в UTC.",
+      "zh": "Pine 日志按图表时区写每条消息的时间，并带上与 UTC 的时差，与时间轴上的 K 线一致，不再一律是 UTC。",
+      "zh-Hant": "Pine 日誌按圖表時區寫每條訊息的時間，並帶上與 UTC 的時差，與時間軸上的 K 線一致，不再一律是 UTC。"
+    }
+  }
+]

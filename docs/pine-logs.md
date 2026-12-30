@@ -25,10 +25,10 @@ log.error("Bar {0}, volume {1,number,#.##}", bar_index, volume)
 ## What a message holds
 
 `pine::logs::LogEvent`: level, text, time, the bar's open time in the data (its key: navigation and
-the bar range go by it, it is not shown), the calendar the bar follows, the chart bar index, whether
-the bar was realtime and confirmed, the library it came from (if any), the call's position in that
-source (`SourceRange`, UTF-16 offset as the editor wants it), and the requested symbol and timeframe
-when written inside a request. `sequence` numbers every call of a run, including ones a limit
+the bar range go by it, it is not shown), the chart bar index, whether the bar was realtime and
+confirmed, the library it came from (if any), the call's position in that source (`SourceRange`,
+UTF-16 offset as the editor wants it), and the requested symbol and timeframe when written inside a
+request. `sequence` numbers every call of a run, including ones a limit
 dropped.
 
 The call site is the compiler's range of the call, never a search of the source text.
@@ -85,8 +85,11 @@ is hidden) on the right. The search field and the range pill are DegenView's lay
 
 - **Rows** list the messages oldest first, newest at the bottom: the time (ISO 8601 with
   milliseconds) above the text, which is gray for info, orange for a warning, red for an error. The
-  time is in UTC, except for a message on a US or Canadian stock's day, week or month: that is on
-  the exchange's clock, TradingView's default (`2026-12-22T09:30:00.000-05:00`, `ui::pine::bar_time`).
+  time is in the app's time zone (Settings ▸ Appearance ▸ Chart time zone) with the offset it had
+  then, `2026-10-24T20:00:00.000+08:00`, or `Z` on UTC (`ui::pine::bar_time::log_text`), as
+  TradingView's logs use the chart's time zone. A US or Canadian stock's day, week or month is no
+  exception: its message is stamped with the open of its session, so far enough east (Sydney) it
+  reads the next date, while the time axis names the bar by its trading date.
   Text is drawn as plain text; multi-line messages keep their lines and long tokens wrap. A
   right-click opens a narrow menu: Source code, Scroll to bar, Copy message, Copy with time, and
   **Clear logs**, which forgets every message kept for the script (the run goes on and what it

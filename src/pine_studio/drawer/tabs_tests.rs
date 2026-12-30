@@ -12,6 +12,7 @@ use crate::ui::render_tests::{Screen, gallery_dir};
 use degenview_pine::builtins::alert::frequency::AlertFrequency;
 use degenview_pine::compiler::program::VisualOutput;
 use degenview_pine::runtime::state::AlertEvent;
+use degenview_pine::strategy::risk::RiskFigures;
 use degenview_pine::strategy::{StrategyReport, Trade};
 use degenview_pine::syntax::token::{
     Diagnostic, DiagnosticCategory, DiagnosticSeverity, SourcePosition, SourceRange,
@@ -156,6 +157,8 @@ fn strategy_of(profits: impl Iterator<Item = f64>) -> StrategyReport {
         .map(|(index, profit)| trade(index + 1, index % 2 == 1, profit))
         .collect();
     let capital = 10_000.0;
+    // A handful of trades stands for a run of a few days, too short for the yearly figures.
+    let long = trades.len() >= 10;
     let bars = trades.len() * 3 + 6;
     let equity = (0..bars)
         .map(|bar| {
@@ -176,10 +179,36 @@ fn strategy_of(profits: impl Iterator<Item = f64>) -> StrategyReport {
         open_trades: Vec::new(),
         equity,
         open_profit: 0.0,
-        sharpe_ratio: None,
-        buy_and_hold_return: None,
+        sharpe_ratio: long.then_some(0.31),
+        buy_and_hold_return: long.then_some(0.054),
+        risk: RiskFigures {
+            sortino_ratio: long.then_some(0.52),
+            annual_return: long.then_some(0.384),
+            annual_volatility: long.then_some(0.062),
+            omega_ratio: long.then_some(1.74),
+            too_short: !long,
+        },
         chart: crate::model::ChartKind::Standard,
     }
+}
+
+/// A strategy on `capital` whose every figure is as long as it gets: an account that doubled, with
+/// trades, an open position and costs in proportion.
+fn large_strategy(capital: f64) -> StrategyReport {
+    let unit = capital / 100.0;
+    let mut report =
+        strategy_of((1..=24).map(|id| if id % 3 == 0 { -4.0 * unit } else { 9.0 * unit }));
+    report.settings.initial_capital = capital;
+    report.settings.commission_type = degenview_pine::strategy::CommissionType::CashPerContract;
+    report.settings.commission_value = 1_234.5;
+    report.settings.slippage = 250;
+    for equity in &mut report.equity {
+        *equity += capital - 10_000.0;
+    }
+    report.open_profit = -0.5 * capital;
+    report.sharpe_ratio = Some(-12.34);
+    report.buy_and_hold_return = Some(1.029_58);
+    report
 }
 
 /// The painted figures reach the accessibility tree: a screen reader finds each one by name.
@@ -204,6 +233,11 @@ fn the_report_figures_are_named_for_a_screen_reader() {
             report.win_count()
         ),
         "Closed trades: 24".to_owned(),
+        "Sortino: 0.52".to_owned(),
+        "Omega: 1.74".to_owned(),
+        "CAGR: +38.40%".to_owned(),
+        "Annual volatility: 6.20%".to_owned(),
+        "Avg win / avg loss: 1.62".to_owned(),
         format!(
             "Chance of a loss: {}",
             PineReportFormat::percent(simulated.loss_probability, false)
@@ -351,6 +385,46 @@ fn report_fits_the_drawer() {
     }
 }
 
+/// No name, amount or aside of the figures is cut short or left out, whatever the language, the
+/// width of the pane or the size of the account.
+#[test]
+fn the_report_figures_are_shown_in_full_at_every_width() {
+    use crate::i18n::{Locale, with_locale};
+    use crate::ui::pine::report::PineReportFormat;
+    for locale in Locale::all() {
+        with_locale(locale, || {
+            let mut screen = Screen::new(vec2(900.0, 2_000.0));
+            for capital in [1_000_000.0, 250_000_000_000.0] {
+                let report = large_strategy(capital);
+                let hold = PineReportFormat::signed_money(
+                    report.buy_and_hold_return.unwrap_or_default() * capital,
+                );
+                for width in (240..=1_800).step_by(20) {
+                    screen.size.x = width as f32;
+                    let mut last = None;
+                    for _ in 0..3 {
+                        last = Some(screen.run(Vec::new(), |ui| {
+                            drawer::figures::strategy(ui, &report, None);
+                        }));
+                    }
+                    let output = last.expect("a frame");
+                    let cut = Screen::truncated_text(&output);
+                    assert!(
+                        cut.is_empty(),
+                        "{} at {width} with {capital}: cut {cut:?}",
+                        locale.tag()
+                    );
+                    assert!(
+                        Screen::words(&output).contains(&hold),
+                        "{} at {width} with {capital}: no {hold}",
+                        locale.tag()
+                    );
+                }
+            }
+        });
+    }
+}
+
 /// The Report tab in both themes, narrow and wide, with a strategy that wins, one that loses, one
 /// with too few trades to simulate and one with none, and the pointer on a chart.
 #[test]
@@ -403,6 +477,52 @@ fn gallery_of_the_report() {
                     );
                 }
             }
+        }
+    }
+}
+
+/// A figure's info icon opens its explanation, and a second click closes it.
+#[test]
+fn a_figures_icon_opens_what_it_means() {
+    use crate::i18n::{Locale, with_locale};
+    use crate::ui::render_tests::Clicker;
+    use crate::ui::theme::{self, AppTheme, RestoreDefaultTheme};
+    let _restore = RestoreDefaultTheme;
+    let visual = VisualOutput {
+        strategy: Some(strategy(24)),
+        ..Default::default()
+    };
+    let mut body = |ui: &mut Ui| {
+        ui.painter()
+            .rect_filled(ui.max_rect(), 0.0, theme::background());
+        drawer::report(ui, Some(&visual), None);
+    };
+    for (tag, name, means) in [
+        ("en", "Sortino", "only returns below the risk-free rate"),
+        ("ru", "Коэф. Сортино", "только доходности ниже безрисковой"),
+    ] {
+        for (size, theme_name, app_theme) in [
+            (vec2(1_000.0, 900.0), "dark", AppTheme::Dark),
+            (vec2(380.0, 1_000.0), "light", AppTheme::Light),
+        ] {
+            with_locale(Locale::from_tag(tag).unwrap(), || {
+                let mut screen = Clicker::new(size);
+                theme::apply(&screen.context(), app_theme);
+                for _ in 0..4 {
+                    screen.frame(Vec::new(), &mut body);
+                }
+                let explained =
+                    |screen: &Clicker| screen.words().iter().any(|text| text.contains(means));
+                let icon = screen.rects_of(name)[0].right_center() + vec2(9.0, 0.0);
+                assert!(!explained(&screen));
+                screen.click_at(icon, &mut body);
+                assert!(screen.popup_open() && explained(&screen), "{tag}");
+                if gallery_dir().is_some() {
+                    screen.save(&format!("report-help-{tag}-{theme_name}"), &mut body);
+                }
+                screen.click_at(icon, &mut body);
+                assert!(!screen.popup_open(), "{tag}");
+            });
         }
     }
 }

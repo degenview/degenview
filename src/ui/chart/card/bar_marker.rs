@@ -55,9 +55,9 @@ impl ChartCard {
         let index = candles
             .partition_point(|candle| candle.open_time <= time_ms)
             .saturating_sub(1);
-        // The right edge lies half the bars shown (and half a unit), then the free slots, past
-        // the bar's middle.
-        let past = (horizontal.visible as f64 + 1.0) / 2.0 + axis.reserved as f64;
+        // The right edge lies half the plot past the bar's middle. The free slots are part of the
+        // plot: scrolled back, they show bars.
+        let past = (horizontal.visible + axis.reserved) as f64 / 2.0;
         horizontal.right_offset = axis.offset_at(axis.units_at(index as f64 + 0.5) + past);
         horizontal.clamp(axis);
         self.bar_marker = Some((candles[index].open_time, Instant::now()));
@@ -149,8 +149,12 @@ mod tests {
         let outcome = card.scroll_to_time(250 * 3_600_000 + 1_800_000, &bars);
         assert_eq!(outcome, Scrolled::Done);
         let horizontal = card.viewport.horizontal;
-        let centre = (499.0 - horizontal.right_offset) - horizontal.visible as f64 / 2.0;
-        assert!((centre - 250.0).abs() < 1.0, "centred on {centre}");
+        // The middle of the whole plot, the free slots included.
+        let reserved = card.reserved_slots() as f64;
+        let centre = 500.0 + reserved
+            - horizontal.right_offset
+            - (horizontal.visible as f64 + reserved) / 2.0;
+        assert!((centre - 250.5).abs() < 1e-9, "centred on {centre}");
         assert_eq!(card.bar_marker(), Some(250 * 3_600_000));
     }
 
@@ -203,12 +207,8 @@ mod tests {
         let axis = card.bar_axis(500, Some(&widths));
         let left =
             axis.right_edge(horizontal.right_offset) - (horizontal.visible + reserved) as f64;
-        let middle = left + horizontal.visible as f64 / 2.0;
-        // Half a unit past the bar's middle, as over even slots.
-        assert!(
-            (middle - widths.units_at(100.5) - 0.5).abs() < 1e-9,
-            "{middle}"
-        );
+        let middle = left + (horizontal.visible + reserved) as f64 / 2.0;
+        assert!((middle - widths.units_at(100.5)).abs() < 1e-9, "{middle}");
     }
 
     #[test]
@@ -258,8 +258,9 @@ mod tests {
         assert_eq!(card.scroll_to_time(middle, &bars), Scrolled::Done);
         assert_eq!(card.bar_marker(), Some(middle));
         let index = built.klines.partition_point(|bar| bar.open_time <= middle) - 1;
-        let expected =
-            (built.klines.len() - 1 - index) as f64 - card.viewport.horizontal.visible as f64 / 2.0;
+        let plot = (card.viewport.horizontal.visible + card.reserved_slots()) as f64;
+        let right = index as f64 + 0.5 + plot / 2.0;
+        let expected = (built.klines.len() + card.reserved_slots()) as f64 - right;
         let (low, high) = card.viewport.horizontal.offset_limits(built.klines.len());
         assert!((card.viewport.horizontal.right_offset - expected.clamp(low, high)).abs() < 1e-9);
     }

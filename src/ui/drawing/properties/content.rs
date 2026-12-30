@@ -116,6 +116,7 @@ impl DrawingProperties {
         let preview = match &card.meta {
             Some(_) => [
                 words.title.as_str(),
+                words.headline.as_str(),
                 words.excerpt.as_str(),
                 words.footer.as_str(),
             ]

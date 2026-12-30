@@ -13,7 +13,6 @@ fn event(sequence: u64, level: LogLevel, message: &str) -> LogEvent {
         message: message.to_owned(),
         time_ms: 1_700_000_000_000 + sequence as i64 * 60_000,
         bar_time_ms: 0,
-        calendar: None,
         bar_index: Some(sequence as i64),
         realtime: false,
         confirmed: true,
@@ -364,18 +363,36 @@ fn daily_stock() -> Option<Calendar> {
 }
 
 #[test]
-fn a_message_on_a_stocks_day_shows_the_open_of_its_session() {
-    let mut written = event(0, LogLevel::Info, "crossed");
-    written.time_ms = 1_797_949_800_000;
-    written.calendar = daily_stock();
-    let mut rig = Rig::new(history(vec![written.clone()]));
-    rig.settle();
-    let text = rig.text();
-    assert!(text.contains("2026-12-22T09:30:00.000-05:00"), "{text}");
-    // What "Copy with time" puts before the message.
-    assert_eq!(stamp(&written), "2026-12-22T09:30:00.000-05:00");
-    written.calendar = None;
-    assert_eq!(stamp(&written), "2026-12-22T14:30:00.000Z");
+fn each_row_has_the_offset_of_its_own_instant_and_follows_a_change_of_zone() {
+    use crate::model::timezone::{ChartTimezone, with_timezone};
+    // 05:59 and 06:01 UTC on 2026-11-01: New York turns its clocks back between them.
+    let written = [1_793_512_740_000, 1_793_512_860_000].map(|at| {
+        let mut written = event(0, LogLevel::Info, "crossed");
+        written.time_ms = at;
+        written
+    });
+    let mut rig = Rig::new(history(written.to_vec()));
+    for (zone, times) in [
+        (
+            ChartTimezone::NewYork,
+            [
+                "2026-11-01T01:59:00.000-04:00",
+                "2026-11-01T01:01:00.000-05:00",
+            ],
+        ),
+        (
+            ChartTimezone::Utc,
+            ["2026-11-01T05:59:00.000Z", "2026-11-01T06:01:00.000Z"],
+        ),
+    ] {
+        with_timezone(zone, || {
+            rig.settle();
+            let text = rig.text();
+            for time in times {
+                assert!(text.contains(time), "{time}: {text}");
+            }
+        });
+    }
 }
 
 /// The pill alone, 26 high at the top left, and what a click at `at` on it asks for.

@@ -57,7 +57,7 @@ pub struct GetFundamentalsParams {
     pub source: McpSource,
     /// The provider's own symbol, as `degenview_search_symbols` returns it: `AAPL`, `BRK.B`
     /// (alpaca), `BRK-B` (yahoo).
-    #[schemars(length(min = 1, max = 128))]
+    #[schemars(length(min = 1, max = degenview_market_core::market::formula::MAX_BYTES))]
     pub symbol: String,
     /// What to return, each at most once. Default: `overview`.
     #[schemars(length(min = 1, max = 8))]

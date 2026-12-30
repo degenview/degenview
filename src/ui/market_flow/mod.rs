@@ -10,6 +10,7 @@ mod flow;
 mod tests;
 
 use crate::format::in_currency;
+use crate::i18n::number::{abbreviate, smallest_count_unit};
 use crate::i18n::tr;
 use crate::model::labels;
 use crate::ui::icons::{self, Icon};
@@ -96,18 +97,17 @@ pub fn money(value: f64, quote: Option<&str>) -> String {
 
 /// `1.2M`, `340K`, `850`: the size of a sum, without its sign or currency.
 fn compact(value: f64) -> String {
-    let value = value.abs();
-    if value >= 1_000_000_000.0 {
-        format!("{:.2}B", value / 1_000_000_000.0)
-    } else if value >= 1_000_000.0 {
-        format!("{:.2}M", value / 1_000_000.0)
-    } else if value >= 10_000.0 {
-        format!("{:.0}K", value / 1_000.0)
-    } else if value >= 1_000.0 {
-        format!("{:.1}K", value / 1_000.0)
-    } else {
-        format!("{value:.0}")
-    }
+    let smallest = smallest_count_unit();
+    let (figure, unit) = abbreviate(value.abs(), |divisor, scaled| {
+        if divisor == 1.0 {
+            0
+        } else if divisor > smallest {
+            2
+        } else {
+            usize::from(scaled < 10.0)
+        }
+    });
+    format!("{figure}{unit}")
 }
 
 pub fn show(ui: &mut Ui, state: &mut MarketFlowState, body: &Body<'_>) -> Option<Action> {
@@ -333,7 +333,7 @@ fn filter_row(ui: &mut Ui, state: &mut MarketFlowState) {
                 ui.add_space(MARGIN);
                 let labels: Vec<String> = MinSize::ALL
                     .iter()
-                    .map(|size| labels::min_size(*size).to_owned())
+                    .map(|size| labels::min_size(*size))
                     .collect();
                 let selected = MinSize::ALL
                     .iter()

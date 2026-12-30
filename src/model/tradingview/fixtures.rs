@@ -20,6 +20,7 @@ pub fn drawing(id: &str, tool: &str, symbol: &str, props: Value, points: &[(i64,
     json!({
         "id": id,
         "symbol": symbol,
+        "ownerSource": "_seriesId",
         "state": {"type": tool, "id": id, "state": state, "points": points, "zorder": -1000},
     })
 }
@@ -34,36 +35,37 @@ pub fn trend_line(id: &str) -> Value {
     )
 }
 
-/// A sources response that also says what its groups are.
-pub fn grouped_sources(layout: &str, at_ms: i64, drawings: &[Value], groups: Value) -> Fetched {
-    let map: serde_json::Map<String, Value> = drawings
-        .iter()
-        .map(|d| (d["id"].as_str().unwrap_or_default().to_owned(), d.clone()))
-        .collect();
+/// Drawings as a response holds them: by id.
+pub fn by_id(drawings: &[Value]) -> Value {
+    Value::Object(
+        drawings
+            .iter()
+            .map(|d| (d["id"].as_str().unwrap_or_default().to_owned(), d.clone()))
+            .collect(),
+    )
+}
+
+/// A response a layout asked for, with this as its payload.
+pub fn layout_response(layout: &str, at_ms: i64, payload: Value) -> Fetched {
     Fetched {
         at_ms,
         folder: 0,
         document: Document::Sources {
             layout: layout.into(),
-            json: json!({"success": true, "payload": {"sources": map, "drawing_groups": groups}})
-                .to_string(),
+            scope: None,
+            json: json!({"success": true, "payload": payload}).to_string(),
         },
     }
 }
 
+/// A sources response that also says what its groups are.
+pub fn grouped_sources(layout: &str, at_ms: i64, drawings: &[Value], groups: Value) -> Fetched {
+    let payload = json!({"sources": by_id(drawings), "drawing_groups": groups});
+    layout_response(layout, at_ms, payload)
+}
+
 pub fn sources(layout: &str, at_ms: i64, drawings: &[Value]) -> Fetched {
-    let map: serde_json::Map<String, Value> = drawings
-        .iter()
-        .map(|d| (d["id"].as_str().unwrap_or_default().to_owned(), d.clone()))
-        .collect();
-    Fetched {
-        at_ms,
-        folder: 0,
-        document: Document::Sources {
-            layout: layout.into(),
-            json: json!({"success": true, "payload": {"sources": map}}).to_string(),
-        },
-    }
+    layout_response(layout, at_ms, json!({"sources": by_id(drawings)}))
 }
 
 /// `drawing` synced as TradingView's `SharingMode` says: 0 not, 1 in the layout, 2 globally.
@@ -74,15 +76,12 @@ pub fn sharing(mut drawing: Value, mode: u8) -> Value {
 
 /// A response of the globally synced drawings.
 pub fn global_sources(at_ms: i64, drawings: &[Value]) -> Fetched {
-    let map: serde_json::Map<String, Value> = drawings
-        .iter()
-        .map(|d| (d["id"].as_str().unwrap_or_default().to_owned(), d.clone()))
-        .collect();
     Fetched {
         at_ms,
         folder: 0,
         document: Document::GlobalSources {
-            json: json!({"success": true, "payload": {"sources": map}}).to_string(),
+            scope: None,
+            json: json!({"success": true, "payload": {"sources": by_id(drawings)}}).to_string(),
         },
     }
 }

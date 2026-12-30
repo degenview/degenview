@@ -765,11 +765,6 @@ fn level_color(level: LogLevel) -> Color32 {
     }
 }
 
-/// When a message was written, as the row draws it and "Copy with time" copies it.
-fn stamp(event: &LogEvent) -> String {
-    bar_time::log_text(event.calendar, event.time_ms)
-}
-
 /// One message as the row draws it: its time, then the text under it, with the search matches lit.
 /// egui keeps the shaped result between frames, so scrolling over the same rows reshapes nothing.
 fn row_galley(ui: &Ui, event: &LogEvent, filtered: &FilteredLogs, width: f32) -> Arc<egui::Galley> {
@@ -778,7 +773,7 @@ fn row_galley(ui: &Ui, event: &LogEvent, filtered: &FilteredLogs, width: f32) ->
     // A long token with no break in it wraps instead of widening the pane.
     job.wrap.break_anywhere = true;
     job.append(
-        &stamp(event),
+        &bar_time::log_text(event.time_ms),
         0.0,
         TextFormat {
             font_id: FontId::monospace(STAMP_SIZE),
@@ -896,8 +891,8 @@ fn row_menu(ui: &Ui, response: &egui::Response, event: &LogEvent, actions: &mut 
             ui.close();
         }
         if kit::menu_item(ui, Icon::CopyDoc, tr!("Copy with time"), true, false) {
-            ui.ctx()
-                .copy_text(format!("{} {}", stamp(event), event.message));
+            let time = bar_time::log_text(event.time_ms);
+            ui.ctx().copy_text(format!("{time} {}", event.message));
             ui.close();
         }
         kit::menu_separator(ui);
