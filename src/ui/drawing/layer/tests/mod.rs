@@ -5,7 +5,7 @@
 use super::*;
 use crate::model::{CursorMode, DrawingStyle, Visibility, VisibilityRow};
 use degenview_market_core::Kline;
-use eframe::egui::{Event, Key, Modifiers, RawInput, Sense, pos2, vec2};
+use eframe::egui::{Color32, Event, Key, Modifiers, RawInput, Sense, pos2, vec2};
 use menu::Action;
 
 mod card_tests;
@@ -2482,6 +2482,28 @@ fn right_click_opens_a_menu_on_a_drawing_and_reports_the_background_for_the_char
     rig.click(pos2(100.0, 30.0));
     assert!(rig.layer.menu.is_none());
     assert_eq!(rig.undo_steps, 1, "opening and closing menus edits nothing");
+}
+
+#[test]
+fn a_right_click_read_whole_in_one_frame_leaves_its_menu_open() {
+    let mut rig = Rig::new();
+    let id = rig.rect_with(0.0);
+    let at = rig.body(id);
+    rig.move_to(at);
+    let tap = |rig: &Rig, at| {
+        vec![
+            rig.button(at, true, PointerButton::Secondary),
+            rig.button(at, false, PointerButton::Secondary),
+        ]
+    };
+    let events = tap(&rig, at);
+    rig.frame(events);
+    assert!(rig.layer.menu.is_some(), "its own press does not close it");
+    rig.settle();
+    assert!(rig.layer.menu.is_some());
+    // The next press outside still does.
+    rig.click(pos2(100.0, 30.0));
+    assert!(rig.layer.menu.is_none());
 }
 
 #[test]

@@ -15,7 +15,7 @@ anything but the frame's `View`.
 | `horizontal.visible` | Bars across the plot (zoom), 20 to the larger of the bars held and the default 120, so a short series (young pool, coarse timeframe) keeps a deep market's bar width and leaves blank space on the left rather than jumping to fit. Saved as `candle_count`. |
 | `horizontal.right_offset` | Bars scrolled back from the newest, as an `f64`. Negative is empty space past the newest bar. `0` is *follow latest*. |
 | `vertical.zoom` | The price-axis drag's stretch of the *automatic* range about its centre. Saved as `y_zoom`. |
-| `vertical.manual` | A price range the user placed by dragging the chart. While set, autoscale is off. |
+| `vertical.manual` | A price range the user placed: a drag of the plot with autoscale off, Zoom In, or the price menu's Auto. While set, autoscale is off. |
 
 `canvas::visible_window(len, visible, right_offset, reserved)` turns it into the bars to draw. The
 offset is continuous, so the first and last bar may be cut by the plot's edge; `Window::lead` is
@@ -52,7 +52,7 @@ measurement](drawing-tools.md) leaves the axes and panes to be dragged.
 | --- | --- |
 | Drag the plot | Pan. Follows the pointer exactly (`PanGesture`: measured from the press, no rounding, no dead zone, no jump on release). |
 | Shift + drag, cursor in hand | On empty plot or an unselected drawing [measures](drawing-tools.md#measuring-with-shift) instead of panning; on a selected drawing [drags it held](drawing-tools.md#shift-on-lines-and-channels). |
-| … vertical part | Once the drag strays 4 pt vertically the price range goes with it and autoscale turns off; the distance already travelled counts, so the chart never lags. A drag that stays horizontal leaves autoscale on. |
+| … vertical part | Follows the price scale menu's **Auto (fits data to screen)** (`VerticalViewport::is_default`). Checked: the drag scrolls through time only, however far it strays up or down, and the prices stay fitted. Unchecked (a placed or stretched range): the press pins the range shown and the drag moves it both ways. |
 | Drag a script pane | Pans through time only: panes share the time window. |
 | Drag, wheel or pinch on a script pane's value scale | Stretches that pane's values about the centre of the range its script fits, with the price axis' speed and limits. Autoscale stays on. A folded pane and one with no output have no scale to take. Not a step on the undo stack. |
 | Double-click a script pane's value scale | That pane back to the fitted range. The Reset button and ⌥R reset every pane. |
@@ -356,9 +356,14 @@ compared.
 
 **Not verified against TradingView.** TradingView's public docs do not state axis-drag direction,
 double-click behavior, right-side whitespace limits, or when autoscale turns off. These are
-inferred: dragging the body vertically turns autoscale off; dragging the price axis keeps it on
-(the app's existing behavior); the time axis stretches with the newest bar fixed; the 4 pt
-vertical lock-in. Check them against the product before calling any of them final.
+inferred: the time axis stretches with the newest bar fixed. Check it against the product before
+calling it final.
+
+**Observed on tradingview.com** (BTCUSDT 1D, web, 2026-12-30): with Auto checked a diagonal drag of
+the plot leaves it checked and the prices stay fitted; dragging the price axis unchecks it; with it
+unchecked a drag of the plot moves the prices. Here an axis drag stretches the fitted range, which
+the menu also shows as unchecked but which still refits while the time is scrolled or zoomed, until a
+drag of the plot pins it.
 
 ## Not done
 

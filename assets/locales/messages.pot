@@ -298,7 +298,7 @@ msgstr ""
 msgid "56 characters, ending in a letter or digit"
 msgstr ""
 
-#: src/pine_studio/drawer/simulation.rs
+#: src/ui/pine/metric_help.rs
 msgid "5th percentile"
 msgstr ""
 
@@ -326,7 +326,7 @@ msgstr ""
 msgid "95% interval"
 msgstr ""
 
-#: src/pine_studio/drawer/simulation.rs
+#: src/ui/pine/metric_help.rs
 msgid "95th percentile"
 msgstr ""
 
@@ -447,12 +447,14 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid ""
-"A day is a UTC date: the Colombian exchange trades from 09:30 to 16:00 in New "
-"York time."
+"A day is a UTC date: India's National Stock Exchange trades from 09:15 to "
+"15:30 in Mumbai."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
-msgid "A day is a UTC date: India's National Stock Exchange trades from 09:15 to 15:30 in Mumbai."
+msgid ""
+"A day is a UTC date: the Colombian exchange trades from 09:30 to 16:00 in New "
+"York time."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -882,6 +884,18 @@ msgstr ""
 
 #: src/ui/settings/window.rs
 msgid "About"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or better."
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or worse."
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs fell deeper than this at some point."
 msgstr ""
 
 #: src/ui/settings/brokers.rs
@@ -2098,6 +2112,10 @@ msgstr ""
 msgid "Annual report"
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid "Annual volatility"
+msgstr ""
+
 #: src/mcp/transport/tls.rs
 msgid ""
 "Another DegenView has held {path} for {count} second; try again in a moment"
@@ -2695,6 +2713,13 @@ msgstr ""
 msgid "Average high-low"
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid ""
+"Average monthly return of the trades above the risk-free rate, divided by how "
+"much the returns vary. Runs under three months use daily returns. Needs at "
+"least two trades. Higher is better."
+msgstr ""
+
 #: src/ui/chart/settings/style.rs
 msgid "Averaged over the market's bars, as of the newest."
 msgstr ""
@@ -2703,9 +2728,12 @@ msgstr ""
 msgid "Avg Cost"
 msgstr ""
 
-#: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
+#: src/ui/pine/metric_help.rs
 msgid "Avg trade"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid "Avg win / avg loss"
 msgstr ""
 
 #: src/ui/watchlist/sidebar/detail.rs
@@ -3135,6 +3163,12 @@ msgstr ""
 msgid "Borders"
 msgstr ""
 
+#: src/ui/settings/dxfeed.rs
+msgid ""
+"Both are kept in the system's password storage. Leave empty to keep the saved "
+"ones."
+msgstr ""
+
 #: src/model/drawings/style.rs
 #: src/ui/chart/settings/canvas.rs
 msgid "Bottom"
@@ -3371,8 +3405,7 @@ msgstr ""
 msgid "Buy"
 msgstr ""
 
-#: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
+#: src/ui/pine/metric_help.rs
 msgid "Buy & hold"
 msgstr ""
 
@@ -3439,6 +3472,16 @@ msgstr ""
 
 #: src/ui/drawing/properties/coordinates.rs
 msgid "C"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid "CAGR"
+msgstr ""
+
+#: src/pine_studio/drawer/figures.rs
+msgid ""
+"CAGR and Calmar need a run of 30 days, Omega and annual volatility 30 daily "
+"returns."
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs
@@ -3513,6 +3556,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgid "Calls"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid "Calmar"
 msgstr ""
 
 #: src/ui/settings/mcp/clients.rs
@@ -3822,7 +3869,7 @@ msgstr ""
 msgid "Chaikin Money Flow"
 msgstr ""
 
-#: src/pine_studio/drawer/simulation.rs
+#: src/ui/pine/metric_help.rs
 msgid "Chance of a loss"
 msgstr ""
 
@@ -4076,6 +4123,7 @@ msgstr ""
 msgid "Chart template"
 msgstr ""
 
+#: src/ui/replay/date_sheet.rs
 #: src/ui/settings/appearance.rs
 msgid "Chart time zone"
 msgstr ""
@@ -4682,6 +4730,10 @@ msgstr ""
 msgid "Client name, e.g. Claude Desktop"
 msgstr ""
 
+#: src/ui/settings/dxfeed.rs
+msgid "Client secret"
+msgstr ""
+
 #: src/ui/mcp/activity.rs
 msgid "Client: {name} ({id})"
 msgstr ""
@@ -4841,8 +4893,7 @@ msgstr ""
 msgid "Closed P&L: {amount}"
 msgstr ""
 
-#: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
+#: src/ui/pine/metric_help.rs
 msgid "Closed trades"
 msgstr ""
 
@@ -4909,14 +4960,6 @@ msgstr ""
 
 #: src/model/session_stats/mod.rs
 msgid "Colombian exchange days"
-msgstr ""
-
-#: src/model/session_stats/mod.rs
-msgid "Indian exchange days"
-msgstr ""
-
-#: src/ui/chart/symbol_picker/mod.rs
-msgid "Indian indices"
 msgstr ""
 
 #: src/ui/drawing/properties/style.rs
@@ -4997,9 +5040,8 @@ msgstr ""
 msgid "Comments"
 msgstr ""
 
-#: src/pine_studio/drawer/figures.rs
 #: src/ui/paper/account_sheet.rs
-#: src/ui/pine/report.rs
+#: src/ui/pine/metric_help.rs
 msgid "Commission"
 msgstr ""
 
@@ -6236,6 +6278,13 @@ msgid ""
 "closed orders & trades: DegenView reads balances, orders and fills with them."
 msgstr ""
 
+#: src/ui/settings/dxfeed.rs
+msgid ""
+"Create an OAuth application with the read scope at tastytrade (Manage ▸ My "
+"Profile ▸ API), then a grant for it. DegenView fetches the daily quote token"
+" itself."
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid "Create an Oanda account."
 msgstr ""
@@ -6627,6 +6676,7 @@ msgstr ""
 msgid "Database name"
 msgstr ""
 
+#: src/pine_studio/debug/panel/bar_break.rs
 #: src/ui/chart/settings/appearance.rs
 #: src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/import_preview.rs
@@ -7682,7 +7732,7 @@ msgid ""
 "Draw with the tools on the left or add an indicator, and it is listed here."
 msgstr ""
 
-#: src/pine_studio/drawer/simulation.rs
+#: src/ui/pine/metric_help.rs
 msgid "Drawdown, worst 5%"
 msgstr ""
 
@@ -9200,8 +9250,7 @@ msgstr ""
 msgid "Filters"
 msgstr ""
 
-#: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
+#: src/ui/pine/metric_help.rs
 msgid "Final equity"
 msgstr ""
 
@@ -9660,6 +9709,12 @@ msgstr ""
 msgid "GPU"
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid ""
+"Gain or loss of the positions still open at the last bar. It is not final "
+"until they close."
+msgstr ""
+
 #: src/model/drawings/tool.rs
 msgid "Gann"
 msgstr ""
@@ -9915,6 +9970,12 @@ msgstr ""
 msgid "Groups nest up to {number} deep."
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid ""
+"Growth of the account per year, compounded, over all the bars of the run, "
+"those before the first trade included."
+msgstr ""
+
 #: src/ui/fundamentals/financials/dividends.rs
 msgid "Growth, last full year"
 msgstr ""
@@ -10070,10 +10131,6 @@ msgstr ""
 msgid "Hide Others"
 msgstr ""
 
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Hide trading panel"
-msgstr ""
-
 #: src/pine_studio/menu_bar/view.rs
 msgid "Hide Preview Chart"
 msgstr ""
@@ -10152,6 +10209,10 @@ msgstr ""
 
 #: src/ui/trade/panel_header.rs
 msgid "Hide trading on charts"
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Hide trading panel"
 msgstr ""
 
 #: src/native_bridge.rs
@@ -10434,6 +10495,18 @@ msgstr ""
 msgid "How many rows the range is cut into."
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid ""
+"How many ticks worse market and stop orders fill, as the script sets it. With "
+"none, the result assumes perfect fills."
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid ""
+"How many trades were closed. The fewer there are, the less the other figures "
+"prove. A partial exit counts as a trade of its own."
+msgstr ""
+
 #: src/pine_studio/bar.rs
 msgid "How much history the script runs over"
 msgstr ""
@@ -10448,6 +10521,12 @@ msgstr ""
 msgid ""
 "How much of the time axis the image shows. Drag the ruler left to zoom in, "
 "right to zoom out; double-click to reset."
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid ""
+"How much the daily returns vary, scaled to a year, open positions included. "
+"Lower means a steadier account. A bar longer than a day gives one return."
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -10846,6 +10925,14 @@ msgstr ""
 msgid "Indexed to 100"
 msgstr ""
 
+#: src/model/session_stats/mod.rs
+msgid "Indian exchange days"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Indian indices"
+msgstr ""
+
 #: src/model/pine/script.rs
 #: src/pine_studio/drawer/mod.rs
 #: src/ui/chart/object_tree/mod.rs
@@ -10971,6 +11058,10 @@ msgstr ""
 
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Interval"
+msgstr ""
+
+#: src/ui/chart/session_menu.rs
+msgid "Intraday bars of this session may be 15 minutes late."
 msgstr ""
 
 #: src/model/watchlist/mod.rs
@@ -11753,6 +11844,12 @@ msgid ""
 "divergence. It needs volume."
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid ""
+"Like the Sharpe ratio, but only returns below the risk-free rate count as "
+"risk. Higher is better."
+msgstr ""
+
 #: src/model/broker/ticket.rs
 msgid "Limit"
 msgstr ""
@@ -12260,10 +12357,6 @@ msgstr ""
 msgid "Loading…"
 msgstr ""
 
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
-msgstr ""
-
 #: src/ui/settings/storage.rs
 msgid "Location"
 msgstr ""
@@ -12714,8 +12807,7 @@ msgstr ""
 msgid "Max"
 msgstr ""
 
-#: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
+#: src/ui/pine/metric_help.rs
 msgid "Max drawdown"
 msgstr ""
 
@@ -12775,11 +12867,11 @@ msgstr ""
 msgid "Median color"
 msgstr ""
 
-#: src/pine_studio/drawer/simulation.rs
+#: src/ui/pine/metric_help.rs
 msgid "Median drawdown"
 msgstr ""
 
-#: src/pine_studio/drawer/simulation.rs
+#: src/ui/pine/metric_help.rs
 msgid "Median result"
 msgstr ""
 
@@ -13346,9 +13438,12 @@ msgstr ""
 msgid "Net proceeds"
 msgstr ""
 
-#: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
+#: src/ui/pine/metric_help.rs
 msgid "Net profit"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid "Net profit per closed trade. A small one can vanish with higher costs."
 msgstr ""
 
 #: src/pine_studio/drawer/figures.rs
@@ -13751,7 +13846,7 @@ msgid "No data available"
 msgstr ""
 
 #: src/service/provider_message.rs
-msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
+msgid "No data is available for {symbol} on Alpaca's {feed} feed."
 msgstr ""
 
 #: src/ui/chart/symbol_picker/results.rs
@@ -14158,6 +14253,14 @@ msgstr ""
 
 #: src/model/watchlist/text.rs
 msgid "Not a MetaTrader 5 symbol like EURUSD"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "CoinGecko coins are written by their id, like bitcoin or wrapped-bitcoin"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "DEXScreener markets are written as a pool address, like solana/ADDRESS"
 msgstr ""
 
 #: src/model/watchlist/text.rs
@@ -14747,6 +14850,10 @@ msgstr ""
 msgid "Oldest rows come first"
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid "Omega"
+msgstr ""
+
 #: src/ui/settings/market_data.rs
 msgid "On"
 msgstr ""
@@ -15023,8 +15130,7 @@ msgstr ""
 msgid "Open MetaTrader 5 and sign in to see its prices"
 msgstr ""
 
-#: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
+#: src/ui/pine/metric_help.rs
 msgid "Open P&L"
 msgstr ""
 
@@ -15119,6 +15225,10 @@ msgstr ""
 
 #: src/trading/broker/backend.rs
 msgid "Open positions"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Open tastytrade"
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -16150,6 +16260,10 @@ msgid "Popular"
 msgstr ""
 
 #: src/ui/portfolio/asset_picker.rs
+msgid "Popular US stocks and ETFs"
+msgstr ""
+
+#: src/ui/portfolio/asset_picker.rs
 msgid "Popular US stocks and ETFs · free IEX feed"
 msgstr ""
 
@@ -16683,9 +16797,14 @@ msgstr ""
 msgid "Profiling… {done} of {total} bars"
 msgstr ""
 
-#: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
+#: src/ui/pine/metric_help.rs
 msgid "Profit factor"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid ""
+"Profit of the closed trades after costs. The percentage also counts open "
+"positions."
 msgstr ""
 
 #: src/trading/broker/backend.rs
@@ -17255,6 +17374,10 @@ msgstr ""
 msgid "Record date"
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid "Recovery factor"
+msgstr ""
+
 #: src/model/drawings/tool.rs
 msgid "Rectangle"
 msgstr ""
@@ -17282,6 +17405,10 @@ msgstr ""
 
 #: src/ui/settings/ai.rs
 msgid "Refresh"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Refresh token"
 msgstr ""
 
 #: src/ui/settings/data_sources/detail.rs
@@ -17474,6 +17601,10 @@ msgstr ""
 
 #: src/model/mcp/mod.rs
 msgid "Remove charts"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Remove credentials"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -18168,6 +18299,12 @@ msgstr ""
 msgid "Return"
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid ""
+"Return from buying at the first trade's entry price and holding to the last "
+"bar, without costs."
+msgstr ""
+
 #: src/ui/fundamentals/labels.rs
 msgid "Return of capital"
 msgstr ""
@@ -18194,6 +18331,13 @@ msgstr ""
 
 #: src/ui/fundamentals/financials/overview.rs
 msgid "Returns and debt"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid ""
+"Returns of the good days added up, divided by those of the bad days, open "
+"positions included. Above 1 the good days outweigh the bad. A bar longer than "
+"a day counts as one."
 msgstr ""
 
 #: src/ui/portfolio/tab/bar.rs
@@ -18361,6 +18505,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Risk"
+msgstr ""
+
+#: src/pine_studio/drawer/figures.rs
+msgid "Risk and return"
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -19527,6 +19675,18 @@ msgstr ""
 msgid "Share count unknown"
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid ""
+"Share of the closed trades that made money. How large the wins and losses are "
+"matters as much."
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid ""
+"Share of the runs that ended with less than the starting capital. Zero does "
+"not rule out a loss in trading."
+msgstr ""
+
 #: src/ui/fundamentals/labels.rs
 msgid "Share repurchases"
 msgstr ""
@@ -19552,9 +19712,8 @@ msgstr ""
 msgid "Sharing to {host}"
 msgstr ""
 
-#: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
-msgid "Sharpe ratio"
+#: src/ui/pine/metric_help.rs
+msgid "Sharpe"
 msgstr ""
 
 #: src/model/app_theme/color.rs
@@ -19629,14 +19788,6 @@ msgstr ""
 
 #: src/native_bridge.rs
 msgid "Show Next Tab"
-msgstr ""
-
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Show trading panel"
-msgstr ""
-
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Trading panel"
 msgstr ""
 
 #: src/pine_studio/menu_bar/view.rs
@@ -19811,6 +19962,10 @@ msgstr ""
 
 #: src/ui/trade/panel_header.rs
 msgid "Show trading on charts"
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Show trading panel"
 msgstr ""
 
 #: src/ui/settings/brokers.rs
@@ -20045,6 +20200,10 @@ msgstr ""
 msgid "Signed in"
 msgstr ""
 
+#: src/ui/settings/dxfeed.rs
+msgid "Signed in to tastytrade."
+msgstr ""
+
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Signed in with Alpaca."
 msgstr ""
@@ -20055,6 +20214,10 @@ msgstr ""
 
 #: src/service/alpaca_sign_in/loopback.rs
 msgid "Signing in with Alpaca was cancelled. You can close this tab."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signing in…"
 msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
@@ -20162,8 +20325,7 @@ msgstr[1] ""
 msgid "Skull"
 msgstr ""
 
-#: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
+#: src/ui/pine/metric_help.rs
 msgid "Slippage"
 msgstr ""
 
@@ -20197,6 +20359,10 @@ msgstr ""
 
 #: src/ui/replay/date_sheet.rs
 msgid "Snaps to the bar at {date} {time}"
+msgstr ""
+
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
 msgstr ""
 
 #: src/ui/settings/window.rs
@@ -20246,6 +20412,10 @@ msgstr ""
 #: src/ui/watchlist/sidebar/header.rs
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Sort By"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid "Sortino"
 msgstr ""
 
 #: src/ui/alert/editor.rs
@@ -21573,6 +21743,10 @@ msgstr ""
 msgid "The TradingView app’s data wasn’t found on this computer."
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid "The account at the last bar, open positions included."
+msgstr ""
+
 #: src/ui/trade/order_sheet/form.rs
 msgid "The account cannot afford the smallest order here."
 msgstr ""
@@ -21623,6 +21797,12 @@ msgid ""
 "The average price weighted by volume since the start of the day, with bands a "
 "multiple of the volume-weighted standard deviation away. Traders use it as the"
 " fair price of the session. It needs volume."
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid ""
+"The average winning trade divided by the average losing one. Below 1 the "
+"strategy has to win more often than it loses."
 msgstr ""
 
 #: src/ui/chart/settings/appearance.rs
@@ -21856,6 +22036,14 @@ msgstr ""
 
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "The corner the arc is centred on"
+msgstr ""
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be removed: {error}"
+msgstr ""
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be saved: {error}"
 msgstr ""
 
 #: src/ui/settings/data_sources/mod.rs
@@ -22116,6 +22304,12 @@ msgstr ""
 msgid "The key stays in this computer's secure storage."
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid ""
+"The largest fall of the equity from a peak, in percent of that peak and in "
+"money. Smaller is better."
+msgstr ""
+
 #: src/ui/workspace/toolbar.rs
 msgid "The last autosave could not be written. Choose Save layout."
 msgstr ""
@@ -22198,6 +22392,15 @@ msgstr ""
 
 #: src/host/custom/mod.rs
 msgid "The messages hold no rows that can be read: {error}"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid "The middle of the runs' largest drawdowns: half of them fell deeper."
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid ""
+"The middle result of the simulation: half the runs ended above it, half below."
 msgstr ""
 
 #: src/pine_studio/ai/mod.rs
@@ -22518,6 +22721,10 @@ msgstr ""
 msgid ""
 "The saved MCP credentials do not match the seal kept in the Keychain, so they "
 "were changed outside DegenView. The server stays off."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "The saved credentials could not be read. Enter them again."
 msgstr ""
 
 #: src/ui/alert/pine_editor.rs
@@ -23520,7 +23727,7 @@ msgid "Time not linked: {charts}. Price-based chart types have no shared time."
 msgstr ""
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
+msgid "Time of the replay cursor"
 msgstr ""
 
 #: src/ui/drawing/properties/style.rs
@@ -23539,12 +23746,12 @@ msgstr ""
 msgid "Time zone"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet/mod.rs
-msgid "Time zone of the data"
+#: src/ui/settings/appearance.rs
+msgid "Time zone for charts, replay, order history and alerts."
 msgstr ""
 
-#: src/ui/settings/appearance.rs
-msgid "Time zone shown on chart scales and tooltips."
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Time zone of the data"
 msgstr ""
 
 #: src/ui/chart/table_view.rs
@@ -23749,6 +23956,12 @@ msgstr ""
 msgid "Total debt"
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid ""
+"Total gains divided by total losses. Above 1 the trades made money, below 1 "
+"they lost it."
+msgstr ""
+
 #: src/ui/fundamentals/labels.rs
 msgid "Total liabilities"
 msgstr ""
@@ -23832,6 +24045,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Trading hours"
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Trading panel"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -24016,10 +24233,6 @@ msgstr ""
 
 #: src/model/chart/context/mod.rs
 msgid "Turn on Indicator titles to show inputs."
-msgstr ""
-
-#: src/service/provider_message.rs
-msgid "Set up MetaTrader 5 in Settings to chart its symbols"
 msgstr ""
 
 #: src/host/snapshot/mod.rs
@@ -25314,6 +25527,12 @@ msgstr ""
 msgid "What could go wrong with this logic?"
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid ""
+"What each order is charged, as the script sets it. With none, the result "
+"leaves out fees a real account pays."
+msgstr ""
+
 #: src/ui/settings/network/mod.rs
 msgid "What goes through the proxy"
 msgstr ""
@@ -25332,6 +25551,12 @@ msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid "What syncs"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid ""
+"What the account made, divided by its largest drawdown in money. Above 1 it "
+"made more than that fall, below 0 it lost."
 msgstr ""
 
 #: src/ui/trade/order_sheet/form.rs
@@ -25529,8 +25754,7 @@ msgstr ""
 msgid "Win Rate"
 msgstr ""
 
-#: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
+#: src/ui/pine/metric_help.rs
 msgid "Win rate"
 msgstr ""
 
@@ -25698,6 +25922,12 @@ msgstr ""
 #: src/model/drawings/style.rs
 #: src/model/labels.rs
 msgid "Yearly candles"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid ""
+"Yearly growth divided by the deepest fall from a peak in percent. Above 1 a "
+"year's growth exceeds that fall, below 0 the account shrank."
 msgstr ""
 
 #: src/model/tab/link/mod.rs
@@ -26442,6 +26672,18 @@ msgstr[1] ""
 
 #: src/model/editor_theme/roles.rs
 msgid "ta.sma, plot, input.int and the other functions Pine provides."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade could not be reached. It will be tried again."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not accept the client secret or refresh token."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not give a quote token."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -27890,6 +28132,7 @@ msgstr ""
 
 #: src/pine_studio/drawer/figures.rs
 #: src/ui/chart/session_stats_view/parts.rs
+#: src/ui/pine/metric_help.rs
 msgid "{label}: {value}"
 msgstr ""
 
@@ -30198,60 +30441,8 @@ msgctxt "window button"
 msgid "Minimize"
 msgstr ""
 
-#: src/ui/settings/dxfeed.rs
-msgid "Create an OAuth application with the read scope at tastytrade (Manage ▸ My Profile ▸ API), then a grant for it. DegenView fetches the daily quote token itself."
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Open tastytrade"
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Client secret"
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Refresh token"
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Both are kept in the system's password storage. Leave empty to keep the saved ones."
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Signing in…"
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Signed in to tastytrade."
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "Remove credentials"
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "tastytrade did not accept the client secret or refresh token."
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "tastytrade could not be reached. It will be tried again."
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "tastytrade did not give a quote token."
-msgstr ""
-
-#: src/ui/settings/dxfeed.rs
-msgid "The saved credentials could not be read. Enter them again."
-msgstr ""
-
-#: src/host/settings/forms.rs
-msgid "The credentials could not be removed: {error}"
-msgstr ""
-
-#: src/host/settings/forms.rs
-msgid "The credentials could not be saved: {error}"
+#: src/service/provider_message.rs
+msgid "Set up MetaTrader 5 in Settings to chart its symbols"
 msgstr ""
 
 #: src/ui/settings/metatrader.rs

@@ -1397,6 +1397,7 @@ impl ChartWorkspace {
             overlays: &chart.overlays,
             drawings: &chart.drawings,
             price: chart.chart.appearance().price_format(),
+            daily: (!chart.timeframe_in(self.shared_timeframe).is_intraday()).then(|| chart.grid()),
         };
         // The menu and the selection speak of every row, those the filter leaves out included.
         let every = chart::object_tree::every(&inputs);

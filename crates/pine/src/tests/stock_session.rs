@@ -8,8 +8,9 @@ use crate::compiler::program::SymbolInfo;
 use crate::runtime::execution::ExecutionController;
 use crate::runtime::support::{SecurityDataProvider, SecurityKey};
 use crate::syntax::token::Limits;
-use degenview_market_core::Kline;
 use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::session;
+use degenview_market_core::{Kline, Timeframe};
 use std::collections::HashMap;
 
 const MINUTE: i64 = 60_000;
@@ -489,4 +490,154 @@ fn a_time_ahead_of_a_week_that_opened_late_counts_from_the_candle() {
     let update = chart.update(&weeks, None, LABOR_DAY + 7 * DAY);
     assert!(update.error.is_none(), "{:?}", update.error);
     assert_eq!(update.output.labels[0].x, 3);
+}
+
+/// What a run hands to those who show it: its trades and messages are dated at the time the script
+/// reads, a message is still found by the bar's stamp, and the calendar says how to name the bar.
+#[test]
+fn trades_and_messages_are_dated_as_the_script_reads_their_bars() {
+    const NEW_YORK: i64 = 5 * HOUR;
+    // The Labor Day week, stamped Monday 7 Sep in summer time, opens on Tuesday.
+    const AUGUST: i64 = TUESDAY - 78 * DAY;
+    let crypto = SymbolInfo {
+        kind: "crypto".to_owned(),
+        grid: Grid::Utc,
+        ..stock()
+    };
+    let days = [0, 1, 2].map(|day| TUESDAY + day * DAY);
+    let weeks = [0, 7, 14].map(|day| AUGUST + day * DAY + 4 * HOUR);
+    let half_hours = [0, 1, 2].map(|bar| open(0) + bar * 30 * MINUTE);
+    let opens = [open(0), open(1), open(2)];
+    let week_opens = [0, 8, 14].map(|day| AUGUST + day * DAY + 13 * HOUR + 30 * MINUTE);
+    let date = |ms: i64| ms.div_euclid(DAY);
+    let cases = [
+        (stock(), Timeframe::DAY_1, days, opens, Some(date(opens[1]))),
+        (
+            stock(),
+            Timeframe::DAY_1,
+            days.map(|day| day + NEW_YORK),
+            opens,
+            Some(date(opens[1])),
+        ),
+        (
+            stock(),
+            Timeframe::WEEK_1,
+            weeks,
+            week_opens,
+            Some(date(week_opens[1])),
+        ),
+        (stock(), Timeframe::MINUTE_30, half_hours, half_hours, None),
+        (crypto, Timeframe::DAY_1, days, days, None),
+    ];
+    let source = "//@version=6\nstrategy(\"T\")\n\
+        if bar_index == 0\n    strategy.entry(\"L\", strategy.long)\n\
+        if bar_index == 1\n    strategy.close(\"L\")\n\
+        log.info(\"bar\")";
+    for (symbol, timeframe, stamps, times, second_date) in cases {
+        let bars = stamps.map(|stamp| candle(stamp, timeframe.nominal_ms()));
+        let mut chart = ExecutionController::new(
+            source,
+            HashMap::new(),
+            symbol,
+            None,
+            Limits::default(),
+            &NoLibraries,
+            None,
+            None,
+        )
+        .expect("compiles")
+        .with_timeframe(timeframe)
+        .with_logs();
+        let update = chart.update(&bars, None, bars[2].close_time + 12 * HOUR);
+        assert!(update.error.is_none(), "{:?}", update.error);
+
+        let trades = update.output.strategy.expect("a strategy").trades;
+        assert_eq!(trades.len(), 1);
+        assert_eq!([trades[0].entry_time, trades[0].exit_time], times[1..]);
+        let events = &update.logs.events;
+        let written: Vec<i64> = events.iter().map(|event| event.time_ms).collect();
+        let found: Vec<i64> = events.iter().map(|event| event.bar_time_ms).collect();
+        assert_eq!(written, times);
+        assert_eq!(found, stamps);
+        for calendar in [update.output.calendar, events[1].calendar] {
+            let calendar = calendar.expect("bars of a market");
+            assert_eq!(calendar.trading_date(stamps[1]), second_date);
+        }
+    }
+}
+
+#[test]
+fn a_message_inside_a_request_is_dated_by_the_requested_day() {
+    let source = "//@version=6\nindicator(\"T\")\nf() =>\n    log.info(\"day\")\n    close\n\
+        plot(request.security(syminfo.tickerid, \"1D\", f()))";
+    let bars = sessions(2, 30 * MINUTE);
+    let mut chart = ExecutionController::new(
+        source,
+        HashMap::new(),
+        stock(),
+        None,
+        Limits::default(),
+        &NoLibraries,
+        None,
+        None,
+    )
+    .expect("compiles")
+    .with_timeframe(Timeframe::MINUTE_30)
+    .with_logs();
+    let update = chart.update(&bars, None, open(1) + 12 * HOUR);
+    assert!(update.error.is_none(), "{:?}", update.error);
+    let event = update.logs.events.first().expect("a message");
+    assert_eq!(event.time_ms, open(0));
+    let calendar = event.calendar.expect("a stock's days");
+    assert_eq!(
+        calendar.trading_date(event.bar_time_ms),
+        Some(TUESDAY.div_euclid(DAY))
+    );
+    // The chart's own bars are half hours all the while.
+    let chart = update.output.calendar.expect("a stock's half hours");
+    assert_eq!(chart.trading_date(open(0)), None);
+}
+
+/// A provider stamps a stock's day at a UTC or a New York midnight; it trades the same hours.
+#[test]
+fn a_stocks_yearly_growth_does_not_depend_on_where_its_day_is_stamped() {
+    let source = "//@version=6\nstrategy(\"s\")\nif bar_index == 0\n    \
+                  strategy.entry(\"L\", strategy.long, qty=1000)\n";
+    let yearly = |stamp: fn(i64) -> i64| {
+        // The weekdays from 16 February 2027 for over five weeks: no holiday, one clock change.
+        let bars: Vec<Kline> = (91..129)
+            .filter(|offset| (offset + 1) % 7 < 5)
+            .zip(0..)
+            .map(|(offset, index)| {
+                let day = TUESDAY / DAY + offset;
+                let price = 100.0 + f64::from(index);
+                Kline {
+                    open: price,
+                    high: price,
+                    low: price,
+                    close: price,
+                    close_time: stamp(day + 1) - 1,
+                    ..candle(stamp(day), DAY)
+                }
+            })
+            .collect();
+        let mut chart = ExecutionController::new(
+            source,
+            HashMap::new(),
+            stock(),
+            None,
+            Limits::default(),
+            &NoLibraries,
+            None,
+            None,
+        )
+        .expect("compiles")
+        .with_bar_seconds(86_400.0);
+        let now = bars.last().expect("bars").close_time + 12 * HOUR;
+        let update = chart.update(&bars, None, now);
+        assert!(update.error.is_none(), "{:?}", update.error);
+        let report = update.output.strategy.expect("a strategy");
+        report.risk.annual_return.expect("over thirty days")
+    };
+    assert_eq!(yearly(|day| day * DAY), yearly(session::midnight_ms));
 }

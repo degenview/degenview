@@ -204,7 +204,7 @@ impl ChartWorkspace {
                 .and_then(|id| self.charts.iter().find(|chart| chart.id == id))
                 .map(|chart| InstrumentId::new(chart.source, &chart.symbol));
             let store_notice = store
-                .last_error()
+                .save_error()
                 .map(|message| WatchlistNotice::new(tr!("Couldn\u{2019}t Save"), message));
             let host = self.fundamentals.as_ref();
             let fundamentals = |id: &InstrumentId| {
@@ -436,7 +436,7 @@ impl ChartWorkspace {
                     WatchlistAction::CopyText(text) => ctx.copy_text(text),
                     WatchlistAction::DismissError => {
                         self.watchlist_pane.notice = None;
-                        store.clear_error();
+                        store.clear_save_error();
                     }
                 }
             }

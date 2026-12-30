@@ -117,7 +117,7 @@ fn worded(error: &ProviderError, pause_left: impl Fn(Listing) -> Option<Duration
             provider = provider
         ),
         ErrorKind::NotOnFeed { symbol, feed } => tr!(
-            "No data is available for {symbol} on Alpaca's free {feed} feed.",
+            "No data is available for {symbol} on Alpaca's {feed} feed.",
             symbol = symbol,
             feed = feed
         ),
@@ -404,7 +404,7 @@ mod tests {
                     feed: "IEX".into()
                 }
             ),
-            "No data is available for AAPL on Alpaca's free IEX feed."
+            "No data is available for AAPL on Alpaca's IEX feed."
         );
         assert_eq!(
             said(DataSource::Binance, ErrorKind::Interrupted),

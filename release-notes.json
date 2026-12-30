@@ -1,6 +1,446 @@
 {
   "versions": [
     {
+      "version": "0.6.0-rc.62",
+      "date": "2026-12-28",
+      "changes": [
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "Alpaca accounts on the paid Algo Trader Plus plan now get US stocks from every exchange in real time: charts, watchlists and live prices. DegenView detects the plan by itself.",
+            "de": "Alpaca-Konten mit dem kostenpflichtigen Tarif Algo Trader Plus erhalten US-Aktien jetzt in Echtzeit von allen Börsen: in Charts, Watchlists und Live-Kursen. DegenView erkennt den Tarif selbst.",
+            "es": "Las cuentas de Alpaca con el plan de pago Algo Trader Plus reciben ahora las acciones de EE. UU. de todas las bolsas en tiempo real: gráficos, listas de seguimiento y precios en vivo. DegenView detecta el plan por sí mismo.",
+            "hi": "सशुल्क Algo Trader Plus प्लान वाले Alpaca खातों को अब सभी एक्सचेंजों से US स्टॉक रीयल टाइम में मिलते हैं: चार्ट, वॉचलिस्ट और लाइव कीमतें। DegenView प्लान अपने-आप पहचान लेता है।",
+            "pl": "Konta Alpaca z płatnym planem Algo Trader Plus otrzymują teraz amerykańskie akcje ze wszystkich giełd w czasie rzeczywistym: na wykresach, listach obserwowanych i w cenach na żywo. DegenView sam rozpoznaje plan.",
+            "ru": "Счета Alpaca с платным тарифом Algo Trader Plus теперь получают акции США со всех бирж в реальном времени: графики, списки наблюдения и текущие цены. DegenView сам определяет тариф.",
+            "zh": "使用付费 Algo Trader Plus 套餐的 Alpaca 账户现在可实时获取所有交易所的美股数据：图表、自选列表和实时价格。DegenView 会自动识别套餐。",
+            "zh-Hant": "使用付費 Algo Trader Plus 方案的 Alpaca 帳戶現在可即時取得所有交易所的美股資料：圖表、自選清單和即時價格。DegenView 會自動辨識方案。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "BingX Futures can be connected to view your account: margin, open positions, orders and fills, with entry and liquidation prices on the chart. It only reads; no orders are placed. Experimental.",
+            "de": "BingX Futures lässt sich verbinden, um das eigene Konto zu sehen: Margin, offene Positionen, Orders und Ausführungen, mit Einstiegs- und Liquidationspreis im Chart. Es wird nur gelesen; es werden keine Orders aufgegeben. Experimentell.",
+            "es": "BingX Futures se puede conectar para ver tu cuenta: margen, posiciones abiertas, órdenes y ejecuciones, con los precios de entrada y de liquidación en el gráfico. Solo lee; no envía órdenes. Experimental.",
+            "hi": "अपना खाता देखने के लिए BingX Futures जोड़ा जा सकता है: मार्जिन, खुली पोज़िशन, ऑर्डर और फ़िल, चार्ट पर एंट्री और लिक्विडेशन कीमत के साथ। यह केवल पढ़ता है; कोई ऑर्डर नहीं भेजता। प्रायोगिक।",
+            "pl": "Można połączyć BingX Futures, aby oglądać swoje konto: depozyt, otwarte pozycje, zlecenia i transakcje, z cenami wejścia i likwidacji na wykresie. Tylko odczyt; zlecenia nie są składane. Funkcja eksperymentalna.",
+            "ru": "Можно подключить BingX Futures, чтобы видеть свой счёт: маржу, открытые позиции, заявки и сделки, с ценами входа и ликвидации на графике. Только чтение: заявки не выставляются. Экспериментально.",
+            "zh": "现在可以连接 BingX 合约账户进行查看：保证金、持仓、订单和成交，并在图表上显示开仓价和强平价。只读，不下单。实验性功能。",
+            "zh-Hant": "現在可以連接 BingX 合約帳戶進行查看：保證金、持倉、訂單和成交，並在圖表上顯示開倉價和強平價。唯讀，不下單。實驗性功能。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "Shares and ETFs of India's National Stock Exchange and the Nifty 50 and Nifty Bank indices can be searched, charted and watched through Yahoo Finance, with no key.",
+            "de": "Aktien und ETFs der indischen National Stock Exchange sowie die Indizes Nifty 50 und Nifty Bank lassen sich über Yahoo Finance ohne Schlüssel suchen, darstellen und beobachten.",
+            "es": "Las acciones y los ETF de la Bolsa Nacional de la India y los índices Nifty 50 y Nifty Bank se pueden buscar, graficar y seguir mediante Yahoo Finance, sin clave.",
+            "hi": "भारत के नेशनल स्टॉक एक्सचेंज के शेयर और ETF तथा Nifty 50 और Nifty Bank इंडेक्स अब Yahoo Finance से बिना किसी कुंजी के खोजे, चार्ट किए और वॉच किए जा सकते हैं।",
+            "pl": "Akcje i fundusze ETF indyjskiej National Stock Exchange oraz indeksy Nifty 50 i Nifty Bank można wyszukiwać, wyświetlać na wykresach i obserwować przez Yahoo Finance, bez klucza.",
+            "ru": "Акции и ETF Национальной фондовой биржи Индии и индексы Nifty 50 и Nifty Bank можно искать, открывать на графиках и отслеживать через Yahoo Finance без ключа.",
+            "zh": "现在无需密钥即可通过 Yahoo Finance 搜索、查看图表并关注印度国家证券交易所的股票和 ETF，以及 Nifty 50 和 Nifty Bank 指数。",
+            "zh-Hant": "現在無需金鑰即可透過 Yahoo Finance 搜尋、查看圖表並關注印度國家證券交易所的股票和 ETF，以及 Nifty 50 和 Nifty Bank 指數。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 6,
+          "text": {
+            "en": "With a free Alpaca plan, US stock charts of the regular session now show the volume of all exchanges, not of one. The newest 15 minutes show a smaller volume until the full figures arrive.",
+            "de": "Mit dem kostenlosen Alpaca-Tarif zeigen Charts von US-Aktien in der regulären Handelszeit jetzt das Volumen aller Börsen, nicht nur einer. Die neuesten 15 Minuten zeigen ein kleineres Volumen, bis die vollständigen Zahlen eintreffen.",
+            "es": "Con el plan gratuito de Alpaca, los gráficos de acciones de EE. UU. en la sesión regular muestran ahora el volumen de todas las bolsas, no de una sola. Los últimos 15 minutos muestran un volumen menor hasta que llegan las cifras completas.",
+            "hi": "Alpaca के मुफ़्त प्लान पर US स्टॉक के रेगुलर सेशन चार्ट अब सिर्फ़ एक नहीं, सभी एक्सचेंजों का वॉल्यूम दिखाते हैं। पूरे आँकड़े आने तक सबसे नए 15 मिनट में वॉल्यूम कम दिखता है।",
+            "pl": "W darmowym planie Alpaca wykresy amerykańskich akcji w sesji regularnej pokazują teraz wolumen ze wszystkich giełd, a nie z jednej. Najnowsze 15 minut ma mniejszy wolumen, dopóki nie nadejdą pełne dane.",
+            "ru": "На бесплатном тарифе Alpaca графики акций США в основную сессию теперь показывают объём всех бирж, а не одной. За последние 15 минут объём меньше, пока не поступят полные данные.",
+            "zh": "使用 Alpaca 免费套餐时，美股常规交易时段的图表现在显示所有交易所的成交量，而不再只是一家。最新 15 分钟的成交量较小，完整数据到达后会更新。",
+            "zh-Hant": "使用 Alpaca 免費方案時，美股一般交易時段的圖表現在顯示所有交易所的成交量，而不再只有一家。最新 15 分鐘的成交量較小，完整資料到達後會更新。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 6,
+          "text": {
+            "en": "Crypto market-cap charts no longer miss days or hours, sometimes weeks at a time, when the data source sends an incomplete answer.",
+            "de": "Den Krypto-Marktkapitalisierungs-Charts fehlen keine Tage oder Stunden mehr, teils wochenlang, wenn die Datenquelle unvollständig antwortet.",
+            "es": "Los gráficos de capitalización cripto ya no pierden días u horas, a veces semanas enteras, cuando la fuente de datos envía una respuesta incompleta.",
+            "hi": "डेटा स्रोत अधूरा जवाब भेजे तो क्रिप्टो मार्केट-कैप चार्ट में अब दिन या घंटे, कभी-कभी पूरे हफ़्ते, गायब नहीं होते।",
+            "pl": "Na wykresach kapitalizacji rynku kryptowalut nie brakuje już dni ani godzin, czasem całych tygodni, gdy źródło danych przysyła niepełną odpowiedź.",
+            "ru": "На графиках капитализации крипторынка больше не пропадают дни и часы, иногда целые недели, когда источник данных присылает неполный ответ.",
+            "zh": "当数据源返回不完整的结果时，加密货币总市值图表不再缺失若干天或若干小时（有时长达数周）的数据。",
+            "zh-Hant": "當資料來源傳回不完整的結果時，加密貨幣總市值圖表不再缺少數天或數小時（有時長達數週）的資料。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Describe a trading strategy to Doji in your own words: it asks what is missing, shows the rules for you to confirm, then writes the script and backtests it.",
+            "de": "Beschreibe Doji eine Handelsstrategie in eigenen Worten: Doji fragt nach, was fehlt, zeigt die Regeln zur Bestätigung und schreibt dann das Skript samt Backtest.",
+            "es": "Describe a Doji una estrategia de trading con tus palabras: pregunta lo que falta, muestra las reglas para que las confirmes y luego escribe el script y hace el backtest.",
+            "hi": "Doji को अपने शब्दों में ट्रेडिंग रणनीति बताएँ: वह छूटी हुई बातें पूछता है, पुष्टि के लिए नियम दिखाता है, फिर स्क्रिप्ट लिखकर बैकटेस्ट करता है।",
+            "pl": "Opisz Doji strategię własnymi słowami: dopyta o to, czego brakuje, pokaże zasady do zatwierdzenia, a potem napisze skrypt i przetestuje go na danych historycznych.",
+            "ru": "Опишите Doji торговую стратегию своими словами: он спросит, чего не хватает, покажет правила для подтверждения, затем напишет скрипт и проведёт бэктест.",
+            "zh": "用自己的话向 Doji 描述交易策略：它会询问缺少的内容，列出规则供你确认，然后编写脚本并回测。",
+            "zh-Hant": "用自己的話向 Doji 描述交易策略：它會詢問缺少的內容，列出規則供你確認，然後撰寫腳本並回測。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 6,
+          "text": {
+            "en": "dxFeed futures use their contract size: paper trading and Pine strategies count profit per point correctly (2 dollars for MNQ, 10 for MGC) and trade whole contracts. An open paper position or order on a dxFeed future from before is removed, with no profit or loss booked.",
+            "de": "dxFeed-Futures nutzen ihre Kontraktgröße: Paper-Trading und Pine-Strategien berechnen den Gewinn je Punkt richtig (2 Dollar bei MNQ, 10 bei MGC) und handeln ganze Kontrakte. Eine zuvor offene Paper-Position oder Order auf einen dxFeed-Future wird entfernt, ohne Gewinn oder Verlust zu buchen.",
+            "es": "Los futuros de dxFeed usan el tamaño de su contrato: el trading simulado y las estrategias Pine calculan bien el beneficio por punto (2 dólares en MNQ, 10 en MGC) y operan contratos enteros. Una posición u orden simulada abierta antes sobre un futuro de dxFeed se elimina, sin registrar ganancias ni pérdidas.",
+            "hi": "dxFeed फ्यूचर्स अब अपना कॉन्ट्रैक्ट साइज़ इस्तेमाल करते हैं: पेपर ट्रेडिंग और Pine स्ट्रैटेजी प्रति पॉइंट मुनाफ़ा सही गिनती हैं (MNQ पर 2 डॉलर, MGC पर 10) और पूरे कॉन्ट्रैक्ट में ट्रेड करती हैं। पहले से खुली किसी dxFeed फ्यूचर की पेपर पोज़िशन या ऑर्डर हटा दिया जाता है, और कोई मुनाफ़ा या घाटा दर्ज नहीं होता।",
+            "pl": "Kontrakty futures z dxFeed używają swojej wielkości kontraktu: handel na papierze i strategie Pine poprawnie liczą zysk za punkt (2 dolary dla MNQ, 10 dla MGC) i handlują całymi kontraktami. Otwarta wcześniej pozycja lub zlecenie na papierze na kontrakcie futures z dxFeed zostaje usunięte, bez księgowania zysku ani straty.",
+            "ru": "Фьючерсы dxFeed используют размер контракта: бумажная торговля и стратегии Pine верно считают прибыль за пункт (2 доллара для MNQ, 10 для MGC) и торгуют целыми контрактами. Ранее открытая бумажная позиция или заявка по фьючерсу dxFeed удаляется без учёта прибыли или убытка.",
+            "zh": "dxFeed 期货使用正确的合约规模：模拟交易和 Pine 策略正确计算每点盈亏（MNQ 为 2 美元，MGC 为 10 美元），并按整数合约交易。更新前在 dxFeed 期货上未平仓的模拟持仓或订单会被移除，不记盈亏。",
+            "zh-Hant": "dxFeed 期貨使用正確的合約規模：模擬交易和 Pine 策略正確計算每點盈虧（MNQ 為 2 美元，MGC 為 10 美元），並按整數合約交易。更新前在 dxFeed 期貨上未平倉的模擬部位或委託單會被移除，不記盈虧。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 6,
+          "text": {
+            "en": "dxFeed futures use their real price step: prices such as 28,247.25 keep their decimals, and Pine scripts read the correct tick size.",
+            "de": "dxFeed-Futures nutzen ihre echte Preisschrittweite: Preise wie 28.247,25 behalten ihre Nachkommastellen, und Pine-Skripte lesen die richtige Tickgröße.",
+            "es": "Los futuros de dxFeed usan su paso de precio real: precios como 28,247.25 conservan sus decimales y los scripts Pine leen el tamaño de tick correcto.",
+            "ru": "Фьючерсы dxFeed используют настоящий шаг цены: цены вроде 28 247,25 сохраняют дробную часть, а скрипты Pine получают верный размер тика.",
+            "zh": "dxFeed 期货使用真实的最小变动价位：28,247.25 这样的价格保留小数，Pine 脚本读取到正确的最小变动价位。",
+            "hi": "dxFeed फ्यूचर्स अब अपना असली प्राइस स्टेप इस्तेमाल करते हैं: 28,247.25 जैसी कीमतों के दशमलव बने रहते हैं और Pine स्क्रिप्ट सही टिक साइज़ पढ़ती हैं।",
+            "pl": "Kontrakty futures z dxFeed używają prawdziwego kroku ceny: ceny takie jak 28 247,25 zachowują miejsca po przecinku, a skrypty Pine odczytują właściwy rozmiar ticka.",
+            "zh-Hant": "dxFeed 期貨使用真實的最小跳動點：28,247.25 這樣的價格保留小數，Pine 腳本讀取到正確的最小跳動點。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 6,
+          "text": {
+            "en": "OANDA candles now start at 17:00 New York, so 4h and daily charts match TradingView.",
+            "de": "OANDA-Kerzen beginnen jetzt um 17:00 Uhr New York, sodass 4h- und Tagescharts mit TradingView übereinstimmen.",
+            "es": "Las velas de OANDA ahora empiezan a las 17:00 de Nueva York, así que los gráficos de 4h y diarios coinciden con TradingView.",
+            "hi": "OANDA की कैंडल अब न्यूयॉर्क के 17:00 बजे से शुरू होती हैं, इसलिए 4h और दैनिक चार्ट TradingView से मेल खाते हैं।",
+            "pl": "Świece OANDA zaczynają się teraz o 17:00 czasu nowojorskiego, więc wykresy 4h i dzienne zgadzają się z TradingView.",
+            "ru": "Свечи OANDA теперь начинаются в 17:00 по Нью-Йорку, поэтому графики 4h и дневные совпадают с TradingView.",
+            "zh": "OANDA 的 K 线现在从纽约时间 17:00 开始，因此 4 小时图和日线图与 TradingView 一致。",
+            "zh-Hant": "OANDA 的 K 線現在從紐約時間 17:00 開始，因此 4 小時圖和日線圖與 TradingView 一致。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 6,
+          "text": {
+            "en": "Open interest charts follow TradingView more closely: Bybit counts both sides, not half, candles have their wicks, and the forming candle moves live.",
+            "de": "Open-Interest-Charts liegen näher an TradingView: Bybit zählt beide Seiten statt nur die Hälfte, Kerzen haben ihre Dochte und die laufende Kerze bewegt sich live.",
+            "es": "Los gráficos de interés abierto se parecen más a los de TradingView: Bybit cuenta ambos lados en lugar de la mitad, las velas tienen sus mechas y la vela en formación se mueve en vivo.",
+            "hi": "ओपन इंटरेस्ट चार्ट अब TradingView के ज़्यादा करीब हैं: Bybit आधे के बजाय दोनों पक्ष गिनता है, कैंडल में विक दिखती हैं और बन रही कैंडल लाइव चलती है।",
+            "pl": "Wykresy otwartych pozycji są bliższe TradingView: Bybit liczy obie strony zamiast połowy, świece mają knoty, a tworząca się świeca porusza się na żywo.",
+            "ru": "Графики открытого интереса ближе к TradingView: Bybit учитывает обе стороны, а не половину, у свечей есть фитили, а формирующаяся свеча меняется вживую.",
+            "zh-Hant": "未平倉量圖表更貼近 TradingView：Bybit 計算多空雙邊而非一半，K 線有影線，正在形成的 K 線即時跳動。",
+            "zh": "持仓量图表更贴近 TradingView：Bybit 计算多空双边而非一半，K 线有影线，正在形成的 K 线实时跳动。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 6,
+          "text": {
+            "en": "Pine: request.security inside a function now computes its parameters and local variables on the requested symbol and timeframe, as on TradingView. Passing an object in no longer stops the script.",
+            "de": "Pine: request.security innerhalb einer Funktion berechnet Parameter und lokale Variablen jetzt auf dem angefragten Symbol und Zeitrahmen, wie auf TradingView. Ein übergebenes Objekt stoppt das Skript nicht mehr.",
+            "es": "Pine: request.security dentro de una función calcula ahora sus parámetros y variables locales en el símbolo y la temporalidad solicitados, como en TradingView. Pasar un objeto ya no detiene el script.",
+            "hi": "Pine: किसी फ़ंक्शन के अंदर request.security अब अपने पैरामीटर और स्थानीय वेरिएबल माँगे गए सिंबल और टाइमफ़्रेम पर निकालता है, जैसा TradingView पर होता है। ऑब्जेक्ट पास करने पर स्क्रिप्ट अब नहीं रुकती।",
+            "pl": "Pine: request.security wewnątrz funkcji liczy teraz jej parametry i zmienne lokalne na żądanym symbolu i interwale, tak jak w TradingView. Przekazanie obiektu nie zatrzymuje już skryptu.",
+            "ru": "Pine: request.security внутри функции теперь вычисляет её параметры и локальные переменные по запрошенному символу и таймфрейму, как в TradingView. Передача объекта больше не останавливает скрипт.",
+            "zh": "Pine：函数内部的 request.security 现在会在所请求的品种和周期上计算参数和局部变量，与 TradingView 一致。传入对象不再导致脚本停止。",
+            "zh-Hant": "Pine：函式內部的 request.security 現在會在所請求的商品和週期上計算參數和區域變數，與 TradingView 一致。傳入物件不再導致指令碼停止。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "A strategy's report compares it with buying and holding, and shows its Sharpe ratio, commission and slippage.",
+            "de": "Der Bericht einer Strategie vergleicht sie mit Kaufen und Halten und zeigt Sharpe-Ratio, Provision und Slippage.",
+            "es": "El informe de una estrategia la compara con comprar y mantener y muestra su ratio de Sharpe, la comisión y el deslizamiento.",
+            "hi": "रणनीति की रिपोर्ट उसकी तुलना खरीदें-और-रखें से करती है और शार्प अनुपात, कमीशन व स्लिपेज दिखाती है।",
+            "pl": "Raport strategii porównuje ją z podejściem „kup i trzymaj” oraz pokazuje wskaźnik Sharpe’a, prowizję i poślizg.",
+            "ru": "Отчёт стратегии сравнивает её с подходом «купить и держать» и показывает коэффициент Шарпа, комиссию и проскальзывание.",
+            "zh": "策略报告会与“买入并持有”进行比较，并显示夏普比率、佣金和滑点。",
+            "zh-Hant": "策略報告會與「買入並持有」比較，並顯示夏普比率、佣金和滑價。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "Binance open interest charts of 1 hour and longer no longer stop after 30 days: scroll back to see years of history.",
+            "de": "Open-Interest-Charts von Binance ab 1 Stunde enden nicht mehr nach 30 Tagen: Beim Zurückscrollen erscheint die Historie mehrerer Jahre.",
+            "es": "Los gráficos de interés abierto de Binance de 1 hora o más ya no terminan a los 30 días: al desplazarte hacia atrás aparecen años de historial.",
+            "hi": "Binance के 1 घंटे और उससे लंबे ओपन इंटरेस्ट चार्ट अब 30 दिन पर नहीं रुकते: पीछे स्क्रॉल करने पर कई साल का इतिहास दिखता है।",
+            "pl": "Wykresy otwartych pozycji z Binance od 1 godziny wzwyż nie kończą się już po 30 dniach: przewiń wstecz, aby zobaczyć lata historii.",
+            "ru": "Графики открытого интереса Binance от 1 часа и выше больше не обрываются на 30 днях: прокрутите назад и увидите историю за несколько лет.",
+            "zh-Hant": "Binance 1 小時及以上週期的未平倉量圖表不再只有 30 天：往回捲動即可查看數年的歷史。",
+            "zh": "Binance 1 小时及以上周期的持仓量图表不再只有 30 天：向回滚动即可查看数年的历史。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 5,
+          "text": {
+            "en": "The history of the crypto market-cap charts (TOTAL, BTC.D, ETH.D and the rest) now stays close to TradingView's, and Ethereum's share before late 2020 is no longer zero.",
+            "de": "Der Verlauf der Krypto-Marktkapitalisierungs-Charts (TOTAL, BTC.D, ETH.D und die übrigen) liegt jetzt nah an dem von TradingView, und Ethereums Anteil vor Ende 2020 ist nicht mehr null.",
+            "es": "El historial de los gráficos de capitalización cripto (TOTAL, BTC.D, ETH.D y los demás) ahora se mantiene cerca del de TradingView, y la cuota de Ethereum anterior a finales de 2020 ya no es cero.",
+            "hi": "क्रिप्टो मार्केट-कैप चार्ट (TOTAL, BTC.D, ETH.D और बाकी) का पुराना डेटा अब TradingView के करीब रहता है, और 2020 के आखिर से पहले Ethereum की हिस्सेदारी अब शून्य नहीं दिखती।",
+            "pl": "Historia wykresów kapitalizacji rynku kryptowalut (TOTAL, BTC.D, ETH.D i pozostałych) jest teraz bliska tej z TradingView, a udział Ethereum przed końcem 2020 roku nie jest już zerowy.",
+            "ru": "История графиков капитализации крипторынка (TOTAL, BTC.D, ETH.D и остальных) теперь близка к TradingView, а доля Ethereum до конца 2020 года больше не равна нулю.",
+            "zh": "加密货币总市值图表（TOTAL、BTC.D、ETH.D 等）的历史现在与 TradingView 接近，2020 年末之前以太坊的占比不再显示为零。",
+            "zh-Hant": "加密貨幣總市值圖表（TOTAL、BTC.D、ETH.D 等）的歷史現在與 TradingView 接近，2020 年末之前以太坊的占比不再顯示為零。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "dxFeed can sign in with a tastytrade account: enter its OAuth client secret and refresh token once, and DegenView renews the daily quote token itself.",
+            "de": "dxFeed kann sich mit einem tastytrade-Konto anmelden: OAuth-Client-Secret und Refresh-Token einmal eingeben, das tägliche Quote-Token erneuert DegenView selbst.",
+            "es": "dxFeed puede iniciar sesión con una cuenta de tastytrade: introduce una vez el secreto del cliente OAuth y el token de actualización, y DegenView renueva solo el token diario de cotizaciones.",
+            "hi": "dxFeed अब tastytrade खाते से साइन इन कर सकता है: OAuth client secret और refresh token एक बार डालें, रोज़ का quote token DegenView खुद नया करता है।",
+            "pl": "dxFeed może zalogować się kontem tastytrade: podaj raz sekret klienta OAuth i token odświeżania, a DegenView sam odnawia codzienny token notowań.",
+            "ru": "dxFeed может входить через счёт tastytrade: один раз введите секрет OAuth-клиента и токен обновления, а ежедневный токен котировок DegenView обновит сам.",
+            "zh": "dxFeed 可以使用 tastytrade 账户登录：只需输入一次 OAuth 客户端密钥和刷新令牌，DegenView 会自动续期每日行情令牌。",
+            "zh-Hant": "dxFeed 可以使用 tastytrade 帳戶登入：只需輸入一次 OAuth 用戶端密鑰和更新權杖，DegenView 會自動續期每日行情權杖。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "Chart OTHERS and OTHERS.D as on TradingView: the crypto market without its ten biggest coins, in dollars and as a share.",
+            "de": "OTHERS und OTHERS.D wie auf TradingView als Chart: der Kryptomarkt ohne seine zehn größten Coins, in Dollar und als Anteil.",
+            "es": "Grafica OTHERS y OTHERS.D como en TradingView: el mercado cripto sin sus diez monedas más grandes, en dólares y como porcentaje.",
+            "hi": "TradingView जैसे OTHERS और OTHERS.D का चार्ट बनाएँ: क्रिप्टो मार्केट उसके दस सबसे बड़े कॉइन के बिना, डॉलर में और हिस्सेदारी के रूप में।",
+            "pl": "Wykresy OTHERS i OTHERS.D jak na TradingView: rynek kryptowalut bez dziesięciu największych monet, w dolarach i jako udział.",
+            "ru": "Графики OTHERS и OTHERS.D, как на TradingView: крипторынок без десяти крупнейших монет, в долларах и в процентах.",
+            "zh": "像 TradingView 一样绘制 OTHERS 和 OTHERS.D：不含十大币种的加密市场，以美元和占比显示。",
+            "zh-Hant": "像 TradingView 一樣繪製 OTHERS 和 OTHERS.D：不含十大幣種的加密貨幣市場，以美元與市佔比顯示。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "Drag the price scale of an indicator pane up or down to zoom its values, as on the chart. Double-click it to reset.",
+            "de": "Ziehe die Skala eines Indikatorfensters nach oben oder unten, um seine Werte zu zoomen, wie beim Chart. Ein Doppelklick setzt sie zurück.",
+            "es": "Arrastra la escala de un panel de indicador hacia arriba o abajo para ampliar sus valores, como en el gráfico. Haz doble clic para restablecerla.",
+            "hi": "इंडिकेटर पेन के स्केल को ऊपर या नीचे खींचकर उसके मान ज़ूम करें, जैसे चार्ट पर। रीसेट करने के लिए उस पर डबल-क्लिक करें।",
+            "pl": "Przeciągnij skalę panelu wskaźnika w górę lub w dół, aby powiększyć jego wartości, tak jak na wykresie. Kliknij ją dwukrotnie, aby ją przywrócić.",
+            "ru": "Потяните шкалу панели индикатора вверх или вниз, чтобы масштабировать её значения, как на графике. Двойной щелчок сбрасывает масштаб.",
+            "zh": "上下拖动指标窗格的刻度即可缩放其数值，与图表相同。双击刻度可重置。",
+            "zh-Hant": "上下拖曳指標窗格的刻度即可縮放其數值，與圖表相同。按兩下刻度可重設。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "Replay, drawing times, order history, alerts and other dates now follow the time zone chosen in Settings, not the system's.",
+            "de": "Replay, Zeichnungszeiten, Orderverlauf, Alarme und weitere Daten richten sich jetzt nach der in den Einstellungen gewählten Zeitzone, nicht nach der des Systems.",
+            "es": "La reproducción, las horas de los dibujos, el historial de órdenes, las alertas y otras fechas ahora siguen la zona horaria elegida en Ajustes, no la del sistema.",
+            "hi": "रीप्ले, ड्रॉइंग के समय, ऑर्डर इतिहास, अलर्ट और दूसरी तारीख़ें अब सिस्टम के नहीं, बल्कि सेटिंग्स में चुने गए समय क्षेत्र के अनुसार दिखती हैं।",
+            "pl": "Odtwarzanie, godziny rysunków, historia zleceń, alerty i inne daty są teraz zgodne ze strefą czasową wybraną w Ustawieniach, a nie z systemową.",
+            "ru": "Реплей, время рисунков, история ордеров, оповещения и другие даты теперь соответствуют часовому поясу из настроек, а не системному.",
+            "zh": "回放、绘图时间、订单历史、提醒和其他日期现在按“设置”中选择的时区显示，而不是系统时区。",
+            "zh-Hant": "回放、繪圖時間、訂單記錄、提醒和其他日期現在依「設定」中選擇的時區顯示，而不是系統時區。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 4,
+          "text": {
+            "en": "Selecting a drawing now shows its exact prices and dates on the price and time axes, with the range between them highlighted.",
+            "de": "Eine ausgewählte Zeichnung zeigt jetzt ihre genauen Preise und Daten auf der Preis- und Zeitachse, der Bereich dazwischen ist hervorgehoben.",
+            "es": "Al seleccionar un dibujo ahora se ven sus precios y fechas exactos en los ejes de precio y tiempo, con el rango entre ellos resaltado.",
+            "hi": "किसी ड्रॉइंग को चुनने पर अब उसके सटीक दाम और तारीखें प्राइस और टाइम एक्सिस पर दिखती हैं, और उनके बीच की रेंज हाइलाइट होती है।",
+            "pl": "Po zaznaczeniu rysunku na osiach ceny i czasu widać teraz jego dokładne ceny i daty, a zakres między nimi jest podświetlony.",
+            "ru": "Выбранный рисунок теперь показывает свои точные цены и даты на осях цены и времени, а диапазон между ними подсвечивается.",
+            "zh-Hant": "選取繪圖後，價格軸和時間軸上現在會顯示它的精確價格與日期，並醒目標示兩者之間的範圍。",
+            "zh": "选中绘图后，价格轴和时间轴上现在会显示它的精确价格和日期，并高亮两者之间的范围。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Crypto exchange markets use the exchange's own price step for scripts, orders and alerts.",
+            "de": "Märkte von Kryptobörsen verwenden für Skripte, Orders und Alarme die Preisschrittweite der Börse.",
+            "es": "Los mercados de los exchanges de criptomonedas usan el paso de precio del propio exchange en scripts, órdenes y alertas.",
+            "hi": "क्रिप्टो एक्सचेंज के बाज़ार स्क्रिप्ट, ऑर्डर और अलर्ट में एक्सचेंज का अपना मूल्य चरण इस्तेमाल करते हैं।",
+            "pl": "Rynki giełd kryptowalut używają w skryptach, zleceniach i alertach kroku ceny samej giełdy.",
+            "ru": "Рынки криптобирж используют шаг цены самой биржи в скриптах, ордерах и оповещениях.",
+            "zh": "加密货币交易所市场在脚本、订单和提醒中使用交易所自己的价格最小变动单位。",
+            "zh-Hant": "加密貨幣交易所市場在指令碼、委託單和警示中使用交易所自己的最小價格變動單位。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Pine: a function of an imported library now uses the library's own constants and methods, even when your script has a variable or method with the same name, as on TradingView.",
+            "de": "Pine: Eine Funktion einer importierten Bibliothek verwendet jetzt die eigenen Konstanten und Methoden der Bibliothek, auch wenn dein Skript eine gleichnamige Variable oder Methode hat, wie in TradingView.",
+            "es": "Pine: una función de una biblioteca importada usa ahora las constantes y los métodos propios de la biblioteca, aunque tu script tenga una variable o un método con el mismo nombre, como en TradingView.",
+            "hi": "Pine: इम्पोर्ट की गई लाइब्रेरी का फ़ंक्शन अब TradingView की तरह लाइब्रेरी के अपने कॉन्स्टेंट और मेथड इस्तेमाल करता है, भले ही आपकी स्क्रिप्ट में उसी नाम का वेरिएबल या मेथड हो।",
+            "pl": "Pine: funkcja zaimportowanej biblioteki używa teraz stałych i metod samej biblioteki, nawet gdy twój skrypt ma zmienną lub metodę o tej samej nazwie, jak w TradingView.",
+            "ru": "Pine: функция импортированной библиотеки теперь использует константы и методы самой библиотеки, даже если в вашем скрипте есть переменная или метод с тем же именем, как в TradingView.",
+            "zh": "Pine：导入库中的函数现在使用库自身的常量和方法，即使你的脚本有同名的变量或方法，与 TradingView 一致。",
+            "zh-Hant": "Pine：匯入函式庫中的函式現在使用函式庫自己的常數和方法，即使你的腳本有同名的變數或方法，與 TradingView 一致。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 4,
+          "text": {
+            "en": "Pine script lines can now be drawn dashed or dotted instead of only solid.",
+            "de": "Pine-Skript-Linien können nun gestrichelt oder gepunktet statt nur durchgehend gezeichnet werden.",
+            "es": "Las líneas de scripts de Pine ahora pueden dibujarse discontinuas o punteadas, y no solo continuas.",
+            "hi": "Pine स्क्रिप्ट लाइनें अब केवल ठोस के बजाय डैश या डॉटेड बनाई जा सकती हैं।",
+            "pl": "Linie skryptów Pine można teraz rysować kreskowaną lub kropkowaną zamiast tylko ciągłą.",
+            "ru": "Линии скриптов Pine теперь можно рисовать пунктиром или точками, а не только сплошными.",
+            "zh": "Pine 脚本线条现在可以绘制为虚线或点线，而不只是实线。",
+            "zh-Hant": "Pine 腳本線條現在可以繪製為虛線或點線，而不只是實線。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Pine: when a request.security expression changes an array or object, the chart's own array or object now changes too, as on TradingView.",
+            "de": "Pine: Wenn ein request.security-Ausdruck ein Array oder Objekt ändert, ändert sich nun auch das Array oder Objekt des Charts, wie auf TradingView.",
+            "es": "Pine: cuando una expresión de request.security modifica un array o un objeto, ahora también cambia el array u objeto del propio gráfico, como en TradingView.",
+            "hi": "Pine: जब कोई request.security अभिव्यक्ति किसी array या ऑब्जेक्ट को बदलती है, तो अब TradingView की तरह चार्ट का अपना array या ऑब्जेक्ट भी बदलता है।",
+            "pl": "Pine: gdy wyrażenie request.security zmienia tablicę lub obiekt, teraz zmienia się też tablica lub obiekt samego wykresu, tak jak w TradingView.",
+            "ru": "Pine: когда выражение request.security меняет массив или объект, теперь меняется и массив или объект самого графика, как в TradingView.",
+            "zh": "Pine：当 request.security 表达式修改数组或对象时，图表自身的数组或对象现在也会随之改变，与 TradingView 一致。",
+            "zh-Hant": "Pine：當 request.security 運算式修改陣列或物件時，圖表本身的陣列或物件現在也會隨之改變，與 TradingView 一致。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 4,
+          "text": {
+            "en": "Session statistics on daily candles now give each day its own date on the Saudi, Vietnamese and Moscow exchanges, so the weekday filters pick the right days.",
+            "de": "Die Sitzungsstatistik auf Tageskerzen gibt jedem Tag an den Börsen in Saudi-Arabien, Vietnam und Moskau jetzt sein eigenes Datum, sodass die Wochentagsfilter die richtigen Tage wählen.",
+            "es": "Las estadísticas de sesión en velas diarias ahora dan a cada día su propia fecha en las bolsas saudí, vietnamita y de Moscú, por lo que los filtros por día de la semana eligen los días correctos.",
+            "hi": "दैनिक कैंडल पर सेशन आँकड़े अब सऊदी, वियतनाम और मॉस्को एक्सचेंज के हर दिन को उसकी सही तारीख देते हैं, इसलिए सप्ताह के दिन वाले फ़िल्टर सही दिन चुनते हैं।",
+            "pl": "Statystyki sesji na świecach dziennych podają teraz właściwą datę każdego dnia na giełdach saudyjskiej, wietnamskiej i moskiewskiej, więc filtry dni tygodnia wybierają właściwe dni.",
+            "ru": "Статистика сессий по дневным свечам теперь датирует каждый день на биржах Саудовской Аравии, Вьетнама и Москвы правильно, поэтому фильтры по дням недели выбирают нужные дни.",
+            "zh": "日线上的时段统计现在能为沙特、越南和莫斯科交易所的每个交易日标注正确日期，因此星期筛选会选中正确的日子。",
+            "zh-Hant": "日線上的時段統計現在能為沙烏地、越南和莫斯科交易所的每個交易日標示正確日期，因此星期篩選會選到正確的日子。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 3,
+          "text": {
+            "en": "Switching a chart's timeframe back and forth, for example while replaying an old date, no longer downloads the older history again on most markets: it appears at once for a few hours, as long as the app stays open.",
+            "de": "Wer den Zeitrahmen eines Charts hin und her wechselt, zum Beispiel beim Wiedergeben eines älteren Datums, lädt die ältere Historie bei den meisten Märkten nicht mehr erneut herunter: Sie erscheint einige Stunden lang sofort, solange die App geöffnet bleibt.",
+            "es": "Cambiar el marco temporal de un gráfico de ida y vuelta, por ejemplo al reproducir una fecha antigua, ya no vuelve a descargar el historial anterior en la mayoría de los mercados: aparece al instante durante unas horas, mientras la aplicación siga abierta.",
+            "pl": "Przełączanie przedziału czasowego wykresu tam i z powrotem, na przykład podczas odtwarzania starej daty, na większości rynków nie pobiera już ponownie starszej historii: przez kilka godzin pojawia się natychmiast, dopóki aplikacja jest otwarta.",
+            "ru": "Переключение таймфрейма графика туда и обратно, например при воспроизведении старой даты, на большинстве рынков больше не загружает старую историю заново: несколько часов она появляется мгновенно, пока приложение открыто.",
+            "zh": "来回切换图表的时间周期（例如回放某个旧日期时），大多数市场不再重新下载较早的历史数据：只要应用保持打开，几小时内会立即显示。",
+            "zh-Hant": "來回切換圖表的時間週期（例如回放某個舊日期時），大多數市場不再重新下載較早的歷史資料：只要應用程式保持開啟，幾小時內會立即顯示。",
+            "hi": "चार्ट का टाइमफ्रेम आगे-पीछे बदलने पर, जैसे किसी पुरानी तारीख़ को रीप्ले करते समय, ज़्यादातर बाज़ारों में पुराना इतिहास दोबारा डाउनलोड नहीं होता: ऐप खुला रहने पर कुछ घंटों तक वह तुरंत दिख जाता है।"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Pine: when a script has its own function named like a built-in one, such as nz, a call that uses the built-in's parameter names now runs the script's function, as on TradingView.",
+            "de": "Pine: Hat ein Skript eine eigene Funktion mit dem Namen einer eingebauten, etwa nz, ruft ein Aufruf mit den Parameternamen der eingebauten jetzt die Funktion des Skripts auf, wie in TradingView.",
+            "es": "Pine: si un script tiene una función propia con el nombre de una integrada, como nz, una llamada con los nombres de parámetros de la integrada ejecuta ahora la función del script, como en TradingView.",
+            "hi": "Pine: जब स्क्रिप्ट में nz जैसे बिल्ट-इन फ़ंक्शन के नाम का अपना फ़ंक्शन हो, तो बिल्ट-इन के पैरामीटर नामों वाली कॉल अब TradingView की तरह स्क्रिप्ट का फ़ंक्शन चलाती है।",
+            "pl": "Pine: gdy skrypt ma własną funkcję o nazwie funkcji wbudowanej, np. nz, wywołanie z nazwami parametrów tej wbudowanej uruchamia teraz funkcję skryptu, jak w TradingView.",
+            "ru": "Pine: если в скрипте есть своя функция с именем встроенной, например nz, вызов с именами параметров встроенной теперь выполняет функцию скрипта, как в TradingView.",
+            "zh": "Pine：当脚本自定义了与内置函数同名的函数（如 nz）时，使用内置函数参数名的调用现在会运行脚本的函数，与 TradingView 一致。",
+            "zh-Hant": "Pine：當腳本自訂了與內建函式同名的函式（如 nz）時，使用內建函式參數名稱的呼叫現在會執行腳本的函式，與 TradingView 一致。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Pine scripts that pass a function an argument it does not have now show a compile error, as on TradingView, instead of silently ignoring it.",
+            "de": "Pine-Skripte, die einer Funktion ein Argument übergeben, das sie nicht hat, zeigen jetzt wie auf TradingView einen Kompilierfehler, statt es stillschweigend zu ignorieren.",
+            "es": "Los scripts de Pine que pasan a una función un argumento que no tiene ahora muestran un error de compilación, como en TradingView, en lugar de ignorarlo sin avisar.",
+            "hi": "किसी फ़ंक्शन को ऐसा आर्ग्युमेंट देने वाली Pine स्क्रिप्ट जो उसमें है ही नहीं, अब उसे चुपचाप अनदेखा करने के बजाय, TradingView की तरह, कंपाइल गड़बड़ी दिखाती हैं।",
+            "pl": "Skrypty Pine przekazujące funkcji argument, którego ona nie ma, pokazują teraz błąd kompilacji, tak jak w TradingView, zamiast po cichu go pomijać.",
+            "ru": "Скрипты Pine, передающие функции аргумент, которого у неё нет, теперь, как и в TradingView, показывают ошибку компиляции, а не молча игнорируют его.",
+            "zh": "向函数传入其并不支持的参数的 Pine 脚本现在会像在 TradingView 上一样显示编译错误，而不是悄悄忽略该参数。",
+            "zh-Hant": "向函式傳入其並不支援的引數的 Pine 腳本現在會像在 TradingView 上一樣顯示編譯錯誤，而不是悄悄忽略該引數。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "On the daily, weekly and monthly charts of a US or Canadian stock, the trades and alerts of a Pine script and the debugger now show the trading day, and Pine logs the time the market opened. Before, they showed midnight, in some time zones that of another day.",
+            "de": "Auf Tages-, Wochen- und Monatscharts einer US-amerikanischen oder kanadischen Aktie zeigen die Trades und Alarme eines Pine-Skripts und der Debugger jetzt den Handelstag und die Pine-Logs die Zeit der Börseneröffnung. Bisher stand dort Mitternacht, in manchen Zeitzonen die eines anderen Tages.",
+            "es": "En los gráficos diarios, semanales y mensuales de una acción estadounidense o canadiense, las operaciones y alertas de un script de Pine y el depurador ahora muestran el día de negociación, y los registros de Pine la hora de apertura del mercado. Antes mostraban la medianoche, en algunas zonas horarias la de otro día.",
+            "hi": "किसी अमेरिकी या कनाडाई स्टॉक के दैनिक, साप्ताहिक और मासिक चार्ट पर Pine स्क्रिप्ट के ट्रेड और अलर्ट तथा डिबगर अब कारोबार का दिन दिखाते हैं, और Pine लॉग बाज़ार खुलने का समय। पहले वहाँ आधी रात का समय दिखता था, और कुछ समय क्षेत्रों में किसी दूसरे दिन का।",
+            "pl": "Na wykresach dziennych, tygodniowych i miesięcznych akcji amerykańskiej lub kanadyjskiej transakcje i alarmy skryptu Pine oraz debuger pokazują teraz dzień sesji, a logi Pine godzinę otwarcia rynku. Wcześniej była tam północ, a w niektórych strefach czasowych północ innego dnia.",
+            "ru": "На дневных, недельных и месячных графиках американской или канадской акции сделки и оповещения скрипта Pine и отладчик теперь показывают день торгов, а логи Pine — время открытия биржи. Раньше там стояла полночь, а в некоторых часовых поясах — полночь другого дня.",
+            "zh": "在美国或加拿大股票的日线、周线和月线图上，Pine 脚本的交易和提醒以及调试器现在显示交易日，Pine 日志显示开盘时间。此前显示的是午夜，在某些时区甚至是另一天的午夜。",
+            "zh-Hant": "在美國或加拿大股票的日線、週線和月線圖上，Pine 腳本的交易和提醒以及偵錯器現在顯示交易日，Pine 日誌顯示開盤時間。先前顯示的是午夜，在某些時區甚至是另一天的午夜。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 3,
+          "text": {
+            "en": "Scrolling back to the first candle of a Twelve Data market no longer reports it as an unknown market.",
+            "de": "Wer bei einem Markt von Twelve Data bis zur ersten Kerze zurückscrollt, bekommt nicht mehr gemeldet, der Markt sei unbekannt.",
+            "es": "Al retroceder hasta la primera vela de un mercado de Twelve Data, ya no aparece como mercado desconocido.",
+            "pl": "Przewinięcie do pierwszej świecy rynku Twelve Data nie zgłasza już, że rynek jest nieznany.",
+            "ru": "Прокрутка до первой свечи рынка Twelve Data больше не сообщает, что рынок неизвестен.",
+            "zh": "向左滚动到 Twelve Data 市场的第一根 K 线时，不再提示该市场未知。",
+            "zh-Hant": "向左捲動到 Twelve Data 市場的第一根 K 線時，不再提示該市場未知。",
+            "hi": "Twelve Data के किसी मार्केट की पहली कैंडल तक पीछे स्क्रॉल करने पर अब उसे अज्ञात मार्केट नहीं बताया जाता।"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "Pine Studio's parameter hints now show the other ways to call a function, such as label.new() with a chart point, and appear for array.new<float>() and matrix.new<float>().",
+            "de": "Die Parameterhinweise im Pine Studio zeigen jetzt auch die anderen Aufrufformen einer Funktion, etwa label.new() mit einem Chart-Punkt, und erscheinen auch bei array.new<float>() und matrix.new<float>().",
+            "es": "Las sugerencias de parámetros de Pine Studio ahora muestran las otras formas de llamar a una función, como label.new() con un punto del gráfico, y aparecen también en array.new<float>() y matrix.new<float>().",
+            "hi": "Pine Studio के पैरामीटर संकेत अब किसी फ़ंक्शन को कॉल करने के दूसरे तरीके भी दिखाते हैं, जैसे चार्ट पॉइंट के साथ label.new(), और array.new<float>() तथा matrix.new<float>() पर भी दिखते हैं।",
+            "pl": "Podpowiedzi parametrów w Pine Studio pokazują teraz także inne sposoby wywołania funkcji, na przykład label.new() z punktem wykresu, i pojawiają się również przy array.new<float>() i matrix.new<float>().",
+            "ru": "Подсказки параметров в Pine Studio теперь показывают и другие способы вызова функции, например label.new() с точкой графика, а также появляются для array.new<float>() и matrix.new<float>().",
+            "zh": "Pine Studio 的参数提示现在会显示函数的其他调用形式（例如用图表点调用 label.new()），并且 array.new<float>() 和 matrix.new<float>() 也会显示提示。",
+            "zh-Hant": "Pine Studio 的參數提示現在會顯示函式的其他呼叫形式（例如以圖表點呼叫 label.new()），而且 array.new<float>() 和 matrix.new<float>() 也會顯示提示。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 1,
+          "text": {
+            "en": "Pine: nz() now gives a float when either of its two values is a float, as on TradingView. Putting such a result in an int variable is an error.",
+            "de": "Pine: nz() liefert jetzt einen float, wenn einer der beiden Werte ein float ist, wie in TradingView. Ein solches Ergebnis in eine int-Variable zu schreiben ist ein Fehler.",
+            "es": "Pine: nz() ahora devuelve un float cuando alguno de sus dos valores es float, como en TradingView. Guardar ese resultado en una variable int es un error.",
+            "hi": "Pine: nz() के दोनों में से कोई भी मान float होने पर अब TradingView की तरह float मिलता है। ऐसा नतीजा int वेरिएबल में रखना त्रुटि है।",
+            "pl": "Pine: nz() zwraca teraz float, gdy któraś z dwóch wartości jest typu float, jak w TradingView. Zapisanie takiego wyniku w zmiennej int jest błędem.",
+            "ru": "Pine: nz() теперь возвращает float, если любое из двух значений имеет тип float, как в TradingView. Присвоить такой результат переменной int нельзя.",
+            "zh": "Pine：nz() 的两个值中任一为 float 时，现在返回 float，与 TradingView 一致。将该结果赋给 int 变量会报错。",
+            "zh-Hant": "Pine：nz() 的兩個值中任一為 float 時，現在回傳 float，與 TradingView 一致。將該結果指定給 int 變數會報錯。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0-rc.61",
       "date": "2026-12-25",
       "changes": [

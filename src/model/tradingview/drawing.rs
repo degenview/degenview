@@ -76,6 +76,23 @@ impl RawPoint {
     }
 }
 
+/// The market an entry of a sources response names, beside its state or else in its settings.
+pub(super) fn named_symbol(source: &Value) -> Option<TvSymbol> {
+    source
+        .get("symbol")
+        .or_else(|| source.get("state")?.get("state")?.get("symbol"))
+        .and_then(Value::as_str)
+        .and_then(TvSymbol::read)
+}
+
+/// The series or indicator an entry belongs to, beside its state or else in it.
+pub(super) fn named_owner(source: &Value) -> Option<&str> {
+    source
+        .get("ownerSource")
+        .or_else(|| source.get("state")?.get("ownerSource"))
+        .and_then(Value::as_str)
+}
+
 impl RawDrawing {
     /// Reads one entry of a sources response; `None` when it is not a drawing on a market.
     pub fn read(id: &str, source: &Value) -> Option<Self> {
@@ -85,11 +102,7 @@ impl RawDrawing {
             return None;
         }
         let props = state.get("state")?.as_object()?.clone();
-        let symbol = source
-            .get("symbol")
-            .or_else(|| props.get("symbol"))
-            .and_then(Value::as_str)
-            .and_then(TvSymbol::read)?;
+        let symbol = named_symbol(source)?;
         let interval = props
             .get("interval")
             .and_then(Value::as_str)
