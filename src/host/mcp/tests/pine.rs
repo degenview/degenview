@@ -68,6 +68,7 @@ fn report(trades: Vec<Trade>, equity: Vec<f64>) -> StrategyReport {
         open_profit: 3.5,
         sharpe_ratio: None,
         buy_and_hold_return: None,
+        risk: Default::default(),
         chart: crate::model::ChartKind::Standard,
     }
 }
@@ -183,7 +184,15 @@ fn a_report_carries_the_charts_own_numbers_and_the_context_that_made_them() {
         trade(2, 6.0),
         trade(3, -2.0),
     ];
-    let strategy = report(trades, vec![1000.0, 1010.0, 1006.0, 1012.0, 1010.0]);
+    let mut strategy = report(trades, vec![1000.0, 1010.0, 1006.0, 1012.0, 1010.0]);
+    strategy.settings.initial_capital = 1000.0;
+    strategy.risk = degenview_pine::strategy::risk::RiskFigures {
+        sortino_ratio: Some(0.4),
+        annual_return: Some(0.2),
+        annual_volatility: Some(0.3),
+        omega_ratio: Some(1.5),
+        too_short: false,
+    };
     let expected_net = strategy.net_profit();
     let (drawdown, fraction) = strategy.max_drawdown();
     let result = report_of(1, &view(Some(run(Some(strategy), None))), 0, 50, true);
@@ -204,6 +213,18 @@ fn a_report_carries_the_charts_own_numbers_and_the_context_that_made_them() {
     assert_eq!(metrics.max_drawdown, Some(drawdown));
     assert_eq!(metrics.max_drawdown_fraction, Some(fraction));
     assert_eq!((metrics.open_profit, metrics.open_trades), (Some(3.5), 1));
+    assert_eq!(
+        (metrics.sortino_ratio, metrics.omega_ratio),
+        (Some(0.4), Some(1.5))
+    );
+    assert_eq!(
+        (metrics.annualized_return, metrics.annualized_volatility),
+        (Some(0.2), Some(0.3))
+    );
+    assert_eq!(metrics.calmar_ratio, Some(0.2 / fraction));
+    // Ten made, against a drop of four; wins of 8 on average, losses of 3.
+    assert_eq!(metrics.recovery_factor, Some(2.5));
+    assert_eq!(metrics.payoff_ratio, Some(8.0 / 3.0));
 
     let context = result.context.unwrap();
     assert_eq!(context.kind, ReportSource::ChartInstance);
@@ -223,12 +244,59 @@ fn a_report_carries_the_charts_own_numbers_and_the_context_that_made_them() {
         result.equity_curve,
         vec![1000.0, 1010.0, 1006.0, 1012.0, 1010.0]
     );
-    assert_eq!(
-        result.settings.unwrap().initial_capital,
-        StrategySettings::default().initial_capital
-    );
+    assert_eq!(result.settings.unwrap().initial_capital, 1000.0);
     assert_eq!(result.open_trades[0].direction, TradeDirection::Long);
     assert!(result.trades[0].entry_time.ends_with('Z'));
+}
+
+#[test]
+fn a_stocks_daily_trades_are_reported_at_the_open_of_their_sessions() {
+    use degenview_market_core::market::bucket::Grid;
+    use degenview_market_core::{Kline, Timeframe};
+    use degenview_pine::compiler::{NoLibraries, program::SymbolInfo};
+    use degenview_pine::runtime::execution::ExecutionController;
+    use degenview_pine::syntax::token::Limits;
+
+    const DAY: i64 = 86_400_000;
+    // Tuesday 22 December 2026, stamped at UTC midnight.
+    const TUESDAY: i64 = 1_797_897_600_000;
+    let bars = [0, 1, 2].map(|day| Kline {
+        open_time: TUESDAY + (day - 1) * DAY,
+        close_time: TUESDAY + day * DAY - 1,
+        open: 100.0,
+        high: 100.0,
+        low: 100.0,
+        close: 100.0,
+        volume: 1.0,
+    });
+    let mut chart = ExecutionController::new(
+        "//@version=6\nstrategy(\"S\")\nif bar_index == 0\n    strategy.entry(\"L\", strategy.long)\n\
+         if bar_index == 1\n    strategy.close(\"L\")",
+        Default::default(),
+        SymbolInfo {
+            kind: "stock".to_owned(),
+            grid: Grid::UsEquities,
+            ..SymbolInfo::default()
+        },
+        None,
+        Limits::default(),
+        &NoLibraries,
+        None,
+        None,
+    )
+    .expect("compiles")
+    .with_timeframe(Timeframe::DAY_1);
+    let update = chart.update(&bars, None, TUESDAY + 3 * DAY);
+    assert!(update.error.is_none(), "{:?}", update.error);
+    let result = report_of(
+        1,
+        &view(Some(run(update.output.strategy, None))),
+        0,
+        50,
+        false,
+    );
+    assert_eq!(result.trades[0].entry_time, "2026-12-22T14:30:00.000Z");
+    assert_eq!(result.trades[0].exit_time, "2026-12-23T14:30:00.000Z");
 }
 
 #[test]
@@ -304,6 +372,7 @@ fn non_finite_numbers_never_reach_the_json() {
         metrics.profit_factor, None,
         "no losing trade: no finite factor"
     );
+    assert_eq!((metrics.payoff_ratio, metrics.calmar_ratio), (None, None));
     assert!(serde_json::to_string(&metrics).unwrap().contains("null"));
 }
 

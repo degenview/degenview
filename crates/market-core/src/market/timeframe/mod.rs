@@ -301,6 +301,20 @@ impl Timeframe {
         }
     }
 
+    /// The most a candle of this timeframe can span: a month at its longest (31 days, a quarter 92,
+    /// a year 366), and a day or week an hour longer than nominal for a daylight-saving change. It
+    /// bounds when a candle that opened is surely closed.
+    pub const fn longest_ms(self) -> i64 {
+        let count = self.count as i64;
+        match self.unit {
+            TimeUnit::Month if self.count == 3 => 92 * DAY_MS,
+            TimeUnit::Month if self.count == 12 => 366 * DAY_MS,
+            TimeUnit::Month => count * 31 * DAY_MS,
+            TimeUnit::Day | TimeUnit::Week => self.nominal_ms() + HOUR_MS,
+            _ => self.nominal_ms(),
+        }
+    }
+
     /// The name older builds saved a [`Timeframe::LEGACY`] value under.
     fn legacy_name(self) -> Option<&'static str> {
         Some(match self {

@@ -134,6 +134,9 @@ pub struct PreviewState {
     /// candles held were taken.
     asked_restated: u64,
     candles_restated: u64,
+    /// The feed revision noted when the last fetch was asked, and that of the candles held.
+    asked_feed: u64,
+    candles_feed: Option<u64>,
     /// What the candles on screen were fetched for.
     fetched_for: Option<(PreviewMarket, Timeframe)>,
     range: BacktestRange,

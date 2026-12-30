@@ -9143,10 +9143,6 @@ msgstr "Cargando “{name}”…"
 msgid "Loading…"
 msgstr "Cargando…"
 
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
-msgstr "Hora local"
-
 #: src/ui/settings/storage.rs
 msgid "Location"
 msgstr "Ubicación"
@@ -10307,8 +10303,8 @@ msgid "No data arrived. The server's last message: {message}"
 msgstr "No llegaron datos. Último mensaje del servidor: {message}"
 
 #: src/service/provider_message.rs
-msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
-msgstr "No hay datos de {symbol} en el feed {feed} gratuito de Alpaca."
+msgid "No data is available for {symbol} on Alpaca's {feed} feed."
+msgstr "No hay datos de {symbol} en el feed {feed} de Alpaca."
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No data series yet"
@@ -12110,6 +12106,10 @@ msgstr "Polilínea"
 #: src/ui/chart/indicator_picker/sections.rs src/ui/chart/symbol_picker/mod.rs
 msgid "Popular"
 msgstr "Populares"
+
+#: src/ui/portfolio/asset_picker.rs
+msgid "Popular US stocks and ETFs"
+msgstr "Acciones y ETF populares de EE. UU."
 
 #: src/ui/portfolio/asset_picker.rs
 msgid "Popular US stocks and ETFs · free IEX feed"
@@ -15188,6 +15188,10 @@ msgstr "Muestra pequeña"
 msgid "Snaps to the bar at {date} {time}"
 msgstr "Se ajusta a la barra de {date} {time}"
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "Se ajusta a la barra del {date}"
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr "Capturas"
@@ -17648,8 +17652,8 @@ msgid "Time levels"
 msgstr "Niveles de tiempo"
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
-msgstr "Hora del cursor de repetición, en tu zona horaria"
+msgid "Time of the replay cursor"
+msgstr "Hora del cursor de repetición"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Time range"
@@ -23004,8 +23008,8 @@ msgstr "Zona horaria del gráfico"
 msgid "Time zone of the data"
 msgstr "Zona horaria de los datos"
 
-msgid "Time zone shown on chart scales and tooltips."
-msgstr "Zona horaria que se muestra en las escalas y leyendas del gráfico."
+msgid "Time zone for charts, replay, order history and alerts."
+msgstr "Zona horaria de los gráficos, la repetición, el historial de órdenes y las alertas."
 
 msgid "Same as system"
 msgstr "Igual que el sistema"
@@ -24506,6 +24510,10 @@ msgstr "Volumen"
 msgctxt "symbol picker tab"
 msgid "Options"
 msgstr "Opciones"
+
+#: src/ui/chart/session_menu.rs
+msgid "Intraday bars of this session may be 15 minutes late."
+msgstr "Las velas intradía de esta sesión pueden llegar con 15 minutos de retraso."
 
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr "La noche procede de Blue Ocean, un mercado nocturno."
@@ -26231,8 +26239,8 @@ msgid "Sign in to Claude Code: run `claude auth login`."
 msgstr "Inicia sesión en Claude Code: ejecuta `claude auth login`."
 
 #: src/ui/doji/
-msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
-msgstr "Tus mensajes y lo que Doji lee para responderlos (precios, dibujos, scripts e imágenes de gráficos) los envía a Anthropic el Claude Code de este equipo, con tu propia sesión de Claude, que Doji nunca ve ni guarda. Anthropic decide para qué puede usarse una suscripción: si tienes dudas, usa una clave de API."
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), go to whoever answers: your AI provider from Settings ▸ AI, or Anthropic through Claude Code under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key."
+msgstr "Tus mensajes, y lo que Doji lee para responderlos (precios, dibujos, scripts e imágenes de gráficos), van a quien responde: tu proveedor de IA de Ajustes ▸ IA, o Anthropic a través de Claude Code con tu propio inicio de sesión de Claude, que Doji nunca ve ni guarda. Anthropic decide para qué puede usarse una suscripción: en caso de duda, usa una clave de API."
 
 #: src/ui/doji/transcript.rs
 msgid "Asked"
@@ -27197,6 +27205,14 @@ msgstr "MetaTrader fecha sus velas con la hora del bróker. Cámbialo solo si la
 msgid "Not a MetaTrader 5 symbol like EURUSD"
 msgstr "No es un símbolo de MetaTrader 5 como EURUSD"
 
+#: src/model/watchlist/text.rs
+msgid "CoinGecko coins are written by their id, like bitcoin or wrapped-bitcoin"
+msgstr "Las monedas de CoinGecko se escriben con su identificador, como bitcoin o wrapped-bitcoin"
+
+#: src/model/watchlist/text.rs
+msgid "DEXScreener markets are written as a pool address, like solana/ADDRESS"
+msgstr "Los mercados de DEXScreener se escriben como la dirección de un pool, como solana/DIRECCIÓN"
+
 #: src/service/provider_message.rs
 #: src/ui/settings/metatrader.rs
 msgid "Open MetaTrader 5 and sign in to see its prices"
@@ -27771,10 +27787,145 @@ msgstr "Las claves demo leen y operan solo la cuenta demo. No interviene dinero 
 msgid "Buy & hold"
 msgstr "Comprar y mantener"
 
+#: src/ui/pine/metric_help.rs
+msgid "Profit of the closed trades after costs. The percentage also counts open positions."
+msgstr "Beneficio de las operaciones cerradas después de costes. El porcentaje incluye también las posiciones abiertas."
+
+#: src/ui/pine/metric_help.rs
+msgid "Share of the closed trades that made money. How large the wins and losses are matters as much."
+msgstr "Proporción de las operaciones cerradas que ganaron dinero. Importa igual lo grandes que son las ganancias y las pérdidas."
+
+#: src/ui/pine/metric_help.rs
+msgid "Total gains divided by total losses. Above 1 the trades made money, below 1 they lost it."
+msgstr "Ganancias totales divididas entre pérdidas totales. Por encima de 1 las operaciones ganaron dinero, por debajo de 1 lo perdieron."
+
+#: src/ui/pine/metric_help.rs
+msgid "The largest fall of the equity from a peak, in percent of that peak and in money. Smaller is better."
+msgstr "La mayor caída del patrimonio desde un máximo, en porcentaje de ese máximo y en dinero. Cuanto menor, mejor."
+
+#: src/ui/pine/metric_help.rs
+msgid "How many trades were closed. The fewer there are, the less the other figures prove. A partial exit counts as a trade of its own."
+msgstr "Cuántas operaciones se cerraron. Cuantas menos hay, menos demuestran las demás cifras. Una salida parcial cuenta como operación aparte."
+
+#: src/ui/pine/metric_help.rs
+msgid "Net profit per closed trade. A small one can vanish with higher costs."
+msgstr "Beneficio neto por operación cerrada. Si es pequeño, unos costes mayores pueden borrarlo."
+
+#: src/ui/pine/metric_help.rs
+msgid "Gain or loss of the positions still open at the last bar. It is not final until they close."
+msgstr "Ganancia o pérdida de las posiciones que siguen abiertas en la última barra. No es definitiva hasta que se cierran."
+
+#: src/ui/pine/metric_help.rs
+msgid "The account at the last bar, open positions included."
+msgstr "La cuenta en la última barra, con las posiciones abiertas incluidas."
+
+#: src/ui/pine/metric_help.rs
+msgid "Return from buying at the first trade's entry price and holding to the last bar, without costs."
+msgstr "Rentabilidad de comprar al precio de entrada de la primera operación y mantener hasta la última barra, sin costes."
+
+#: src/ui/pine/metric_help.rs
+msgid "What each order is charged, as the script sets it. With none, the result leaves out fees a real account pays."
+msgstr "Lo que se cobra por cada orden, según el script. Si no hay, el resultado omite comisiones que una cuenta real sí paga."
+
+#: src/ui/pine/metric_help.rs
+msgid "How many ticks worse market and stop orders fill, as the script sets it. With none, the result assumes perfect fills."
+msgstr "Cuántos ticks peor se ejecutan las órdenes de mercado y stop, según el script. Si no hay, el resultado supone ejecuciones perfectas."
+
+#: src/ui/pine/metric_help.rs
+msgid "Average monthly return of the trades above the risk-free rate, divided by how much the returns vary. Runs under three months use daily returns. Needs at least two trades. Higher is better."
+msgstr "Rentabilidad mensual media de las operaciones por encima de la tasa libre de riesgo, dividida entre la variación de las rentabilidades. Con menos de tres meses se usan rentabilidades diarias. Requiere al menos dos operaciones. Cuanto más alta, mejor."
+
+#: src/ui/pine/metric_help.rs
+msgid "Like the Sharpe ratio, but only returns below the risk-free rate count as risk. Higher is better."
+msgstr "Como el ratio de Sharpe, pero solo cuentan como riesgo las rentabilidades inferiores a la tasa libre de riesgo. Cuanto más alto, mejor."
+
+#: src/ui/pine/metric_help.rs
+msgid "Yearly growth divided by the deepest fall from a peak in percent. Above 1 a year's growth exceeds that fall, below 0 the account shrank."
+msgstr "Crecimiento anual dividido entre la caída más profunda desde un máximo, en porcentaje. Por encima de 1 el crecimiento de un año supera esa caída, por debajo de 0 la cuenta se redujo."
+
+#: src/ui/pine/metric_help.rs
+msgid "Returns of the good days added up, divided by those of the bad days, open positions included. Above 1 the good days outweigh the bad. A bar longer than a day counts as one."
+msgstr "Suma de las rentabilidades de los días buenos dividida entre la de los malos, con las posiciones abiertas incluidas. Por encima de 1 pesan más los días buenos. Una barra de más de un día cuenta como uno."
+
+#: src/ui/pine/metric_help.rs
+msgid "Growth of the account per year, compounded, over all the bars of the run, those before the first trade included."
+msgstr "Crecimiento de la cuenta por año, compuesto, en todas las barras de la ejecución, también las anteriores a la primera operación."
+
+#: src/ui/pine/metric_help.rs
+msgid "How much the daily returns vary, scaled to a year, open positions included. Lower means a steadier account. A bar longer than a day gives one return."
+msgstr "Cuánto varían las rentabilidades diarias, llevado a un año, con las posiciones abiertas incluidas. Cuanto menor, más estable es la cuenta. Una barra de más de un día da una sola rentabilidad."
+
+#: src/ui/pine/metric_help.rs
+msgid "What the account made, divided by its largest drawdown in money. Above 1 it made more than that fall, below 0 it lost."
+msgstr "Lo que ganó la cuenta dividido entre su mayor drawdown en dinero. Por encima de 1 ganó más que esa caída, por debajo de 0 perdió."
+
+#: src/ui/pine/metric_help.rs
+msgid "The average winning trade divided by the average losing one. Below 1 the strategy has to win more often than it loses."
+msgstr "La operación ganadora media dividida entre la perdedora media. Por debajo de 1 la estrategia tiene que ganar más veces de las que pierde."
+
+#: src/ui/pine/metric_help.rs
+msgid "The middle result of the simulation: half the runs ended above it, half below."
+msgstr "El resultado central de la simulación: la mitad de las ejecuciones acabó por encima y la otra mitad por debajo."
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or worse."
+msgstr "Cerca del 5 % de las ejecuciones acabó con este resultado o uno peor."
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or better."
+msgstr "Cerca del 5 % de las ejecuciones acabó con este resultado o uno mejor."
+
+#: src/ui/pine/metric_help.rs
+msgid "Share of the runs that ended with less than the starting capital. Zero does not rule out a loss in trading."
+msgstr "Proporción de las ejecuciones que acabaron con menos del capital inicial. Un cero no descarta perder al operar."
+
+#: src/ui/pine/metric_help.rs
+msgid "The middle of the runs' largest drawdowns: half of them fell deeper."
+msgstr "El valor central de los mayores drawdowns de las ejecuciones: la mitad cayó más."
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs fell deeper than this at some point."
+msgstr "Cerca del 5 % de las ejecuciones cayó más que esto en algún momento."
+
 #: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
-msgid "Sharpe ratio"
-msgstr "Ratio de Sharpe"
+msgid "CAGR and Calmar need a run of 30 days, Omega and annual volatility 30 daily returns."
+msgstr "CAGR y Calmar necesitan una ejecución de 30 días; Omega y la volatilidad anual, 30 rentabilidades diarias."
+
+#: src/ui/pine/metric_help.rs
+msgid "Annual volatility"
+msgstr "Volatilidad anual"
+
+#: src/ui/pine/metric_help.rs
+msgid "Avg win / avg loss"
+msgstr "Ganancia / pérdida media"
+
+#: src/ui/pine/metric_help.rs
+msgid "CAGR"
+msgstr "CAGR"
+
+#: src/ui/pine/metric_help.rs
+msgid "Calmar"
+msgstr "Calmar"
+
+#: src/ui/pine/metric_help.rs
+msgid "Omega"
+msgstr "Omega"
+
+#: src/ui/pine/metric_help.rs
+msgid "Recovery factor"
+msgstr "Factor de recuperación"
+
+#: src/pine_studio/drawer/figures.rs
+msgid "Risk and return"
+msgstr "Riesgo y rentabilidad"
+
+#: src/ui/pine/metric_help.rs
+msgid "Sharpe"
+msgstr "Sharpe"
+
+#: src/ui/pine/metric_help.rs
+msgid "Sortino"
+msgstr "Sortino"
 
 #: src/pine_studio/drawer/figures.rs
 #: src/ui/pine/report.rs
@@ -28005,3 +28156,41 @@ msgstr "No se pudieron eliminar las credenciales: {error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "No se pudieron guardar las credenciales: {error}"
+
+msgid "Go to date"
+msgstr "Ir a la fecha"
+
+msgid "Go to date…"
+msgstr "Ir a la fecha…"
+
+msgid "Go to"
+msgstr "Ir a"
+
+msgid "Custom range"
+msgstr "Intervalo"
+
+msgid "Enter the date as YYYY-MM-DD."
+msgstr "Introduce la fecha como AAAA-MM-DD."
+
+msgid "Enter the date as YYYY-MM-DD and the time as HH:MM."
+msgstr "Introduce la fecha como AAAA-MM-DD y la hora como HH:MM."
+
+msgid "The start of the range is after its end."
+msgstr "El inicio del intervalo es posterior a su final."
+
+msgid "Loading older history…"
+msgstr "Cargando historial anterior…"
+
+msgid "Older history could not be loaded. Try again."
+msgstr "No se pudo cargar el historial anterior. Inténtalo de nuevo."
+
+msgid "This chart has no bars that far back, so it went to the oldest one."
+msgstr "Este gráfico no tiene velas tan antiguas, así que ha ido a la más antigua."
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "Mostrar como mapa de calor"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "Mostrar como lista"

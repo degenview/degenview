@@ -96,6 +96,7 @@ fn geometry(harness: &Harness, input: &SnapshotInput) -> SnapshotGeometry {
 
 fn showing(horizontal: HorizontalViewport, prices: Option<(f64, f64)>) -> ChartViewport {
     ChartViewport {
+        margin_folded: false,
         horizontal,
         vertical: VerticalViewport {
             manual: prices.map(|(low, high)| PriceRange::new(low, high)),

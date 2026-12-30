@@ -184,6 +184,8 @@ pub enum TokenKind {
     Newline,
     Indent,
     Dedent,
+    /// Follows an `Indent` that is more than one level (four spaces or a tab) deep.
+    OverIndent,
     Eof,
     LeftParen,
     RightParen,

@@ -17,6 +17,9 @@ pub struct PersistedWorkspace {
     /// Tabs saved before this preference was persisted showed the detail card.
     #[serde(default = "default_shows_detail")]
     pub watchlist_shows_detail: bool,
+    /// The sidebar shows its list as a heatmap.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub watchlist_heatmap: bool,
     /// The list this tab's sidebar shows. Device-local; missing or deleted lists use Favorites.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub watchlist_selected_list: Option<EntryId>,

@@ -1,5 +1,6 @@
-//! The report's comparisons: the Sharpe ratio and what buying and holding would have done. Both
-//! follow TradingView's Strategy Tester, measured on its chart.
+//! The report's comparisons: the Sharpe and Sortino ratios and what buying and holding would have
+//! done. They follow TradingView's Strategy Tester, measured on its chart. What is counted from the
+//! equity of every day is in `risk`.
 
 use super::{OpenTrade, StrategySettings, Trade};
 use degenview_market_core::calendar::{civil_from_days, days_from_civil};
@@ -33,23 +34,64 @@ fn within_three_months(first: i64, last: i64) -> bool {
     last < days_from_civil(year, month, day)
 }
 
-/// The mean return above the risk-free rate over the standard deviation of the returns (the whole
-/// population's), not annualised. The returns are monthly, or daily (every calendar day) while the
+/// The mean return above the risk-free rate, over the deviation of the returns.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct ReturnRatios {
+    /// Over their standard deviation, the whole population's.
+    pub sharpe: Option<f64>,
+    /// Over their downside deviation: the root mean square, over all of them, of how far each fell
+    /// short of the risk-free rate.
+    pub sortino: Option<f64>,
+}
+
+/// The Sharpe and Sortino ratios, not annualised. The returns are monthly, or daily (every calendar day) while the
 /// last bar is less than three months after the first entry.
 ///
 /// A period's equity counts closed trades only; a position still open adds its profit, before its
 /// entry commission, to the period of the last bar. The periods run from the first entry's to the
 /// last exit's (to the last bar's while a position is open). The first is the one the others are
 /// measured from, unless a trade closed in it, when its own return counts, from the initial
-/// capital. A strategy with a single trade has no ratio.
-pub(super) fn sharpe_ratio<'a>(
+/// capital. A strategy with a single trade has neither ratio.
+pub(super) fn return_ratios<'a>(
     settings: &StrategySettings,
     closed: impl IntoIterator<Item = &'a Trade>,
     open: &[OpenTrade],
     open_profit: f64,
     last_bar: i64,
-) -> Option<f64> {
+) -> ReturnRatios {
     let closed: Vec<&Trade> = closed.into_iter().collect();
+    let Some((returns, periods_a_year)) =
+        period_returns(settings, &closed, open, open_profit, last_bar)
+    else {
+        return ReturnRatios::default();
+    };
+    let count = returns.len() as f64;
+    let mean = returns.iter().sum::<f64>() / count;
+    let risk_free = settings.risk_free_rate / 100.0 / periods_a_year;
+    let over = |squares: f64| {
+        let deviation = (squares / count).sqrt();
+        (deviation > 0.0).then(|| (mean - risk_free) / deviation)
+    };
+    ReturnRatios {
+        sharpe: over(returns.iter().map(|r| (r - mean).powi(2)).sum()),
+        sortino: over(
+            returns
+                .iter()
+                .map(|r| (r - risk_free).min(0.0).powi(2))
+                .sum(),
+        ),
+    }
+}
+
+/// The returns [`return_ratios`] measures, and how many such periods a year has. `None` for fewer
+/// than two of them.
+fn period_returns(
+    settings: &StrategySettings,
+    closed: &[&Trade],
+    open: &[OpenTrade],
+    open_profit: f64,
+    last_bar: i64,
+) -> Option<(Vec<f64>, f64)> {
     if closed.len() + open.len() < 2 {
         return None;
     }
@@ -91,14 +133,7 @@ pub(super) fn sharpe_ratio<'a>(
         }
         previous = marked;
     }
-    if returns.len() < 2 {
-        return None;
-    }
-    let count = returns.len() as f64;
-    let mean = returns.iter().sum::<f64>() / count;
-    let deviation = (returns.iter().map(|r| (r - mean).powi(2)).sum::<f64>() / count).sqrt();
-    let periods_a_year = if daily { 365.0 } else { 12.0 };
-    (deviation > 0.0).then(|| (mean - settings.risk_free_rate / 100.0 / periods_a_year) / deviation)
+    (returns.len() >= 2).then_some((returns, if daily { 365.0 } else { 12.0 }))
 }
 
 #[cfg(test)]
@@ -129,6 +164,94 @@ mod tests {
         StrategySettings {
             initial_capital,
             ..StrategySettings::default()
+        }
+    }
+
+    fn sharpe_ratio(
+        settings: &StrategySettings,
+        closed: &[Trade],
+        open: &[OpenTrade],
+        open_profit: f64,
+        last_bar: i64,
+    ) -> Option<f64> {
+        return_ratios(settings, closed, open, open_profit, last_bar).sharpe
+    }
+
+    /// TradingView's reports on CAPITALCOM:EURUSD daily with 100 000 of capital, as PyneCore
+    /// published them (`test_171_sharpe_sortino_ratios.py`): the trades, the open profit, the
+    /// risk-free rate, and the Sharpe and Sortino ratios the report gave.
+    #[test]
+    fn the_sortino_ratio_matches_tradingviews() {
+        let first = 1_489_698_000_000;
+        let last_bar = 1_793_307_600_000;
+        type Run<'a> = (&'a [(i64, i64, f64)], &'a [i64], f64, f64);
+        let runs: [(Run, f64, Option<f64>); 4] = [
+            (
+                (
+                    &[
+                        (first, 1_490_821_200_000, -91.5),
+                        (1_497_560_400_000, 1_505_422_800_000, 3_833.5),
+                        (1_518_732_000_000, 1_519_336_800_000, 815.0),
+                    ],
+                    &[],
+                    0.0,
+                    2.0,
+                ),
+                0.197_859_601_755,
+                Some(1.298_467_999_082),
+            ),
+            (
+                (
+                    &[
+                        (first, 1_497_560_400_000, 1_870.0),
+                        (1_503_003_600_000, 1_510_869_600_000, -277.5),
+                        (1_516_312_800_000, 1_526_590_800_000, -2_238.5),
+                    ],
+                    &[],
+                    0.0,
+                    2.0,
+                ),
+                -0.271_031_932_536,
+                Some(-0.317_642_021_773),
+            ),
+            (
+                (
+                    &[(first, 1_497_560_400_000, 1_870.0)],
+                    &[1_768_514_400_000],
+                    2_251.0,
+                    2.0,
+                ),
+                -0.490_259_136_234,
+                Some(-0.794_082_533_941),
+            ),
+            // No month falls short of a rate of zero.
+            (
+                (
+                    &[
+                        (1_488_924_000_000, 1_490_130_000_000, 1_215.5),
+                        (1_492_635_600_000, 1_494_968_400_000, 1_842.0),
+                    ],
+                    &[],
+                    0.0,
+                    0.0,
+                ),
+                1.336_941_206_538,
+                None,
+            ),
+        ];
+        for ((trades, open, open_profit, risk_free_rate), sharpe, sortino) in runs {
+            let trades: Vec<_> = trades.iter().map(|&(a, b, p)| closed(a, b, p)).collect();
+            let open: Vec<_> = open.iter().copied().map(open_since).collect();
+            let settings = StrategySettings {
+                risk_free_rate,
+                ..settings(100_000.0)
+            };
+            let ratios = return_ratios(&settings, &trades, &open, open_profit, last_bar);
+            assert!((ratios.sharpe.unwrap() - sharpe).abs() < 1e-9, "{ratios:?}");
+            assert_eq!(ratios.sortino.is_some(), sortino.is_some(), "{ratios:?}");
+            if let (Some(got), Some(wanted)) = (ratios.sortino, sortino) {
+                assert!((got - wanted).abs() < 1e-9, "{ratios:?}");
+            }
         }
     }
 

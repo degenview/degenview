@@ -42,7 +42,8 @@ impl Chart {
             || self
                 .source
                 .bars_are_real_time(&self.symbol, timeframe, self.shown_session);
-        if !self.is_market() || !current {
+        // Candles of a feed no longer served may be its delayed ones.
+        if !self.is_market() || !current || self.of_another_feed() {
             return None;
         }
         Some(ChartObservation {

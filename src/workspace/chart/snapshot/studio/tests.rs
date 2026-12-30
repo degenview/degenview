@@ -707,7 +707,10 @@ fn an_image_of_the_layout_is_named_for_the_layout() {
     let names = fake.names.lock().unwrap();
     assert!(names[0].starts_with("DegenView_Layout_"), "{names:?}");
     // The same stamp as the helper makes, to the minute.
-    let stamp = layout_file_name(now_ms(), timezone::local_utc_offset_secs(now_ms()));
+    let stamp = layout_file_name(
+        now_ms(),
+        crate::model::timezone::effective_offset_secs(now_ms()),
+    );
     assert_eq!(names[0].len(), stamp.len());
 }
 

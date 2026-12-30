@@ -634,25 +634,18 @@ fn each_claude_state_is_a_problem_to_fix_first() {
 }
 
 #[test]
-fn the_source_and_its_disclosure_are_saved_apart() {
+fn what_is_sent_is_read_once_whoever_answers() {
     let mut c = claude_fixture();
     c.f.host.set_disclosed();
-    assert!(c.f.host.disclosed());
     c.f.host.set_source(Source::ClaudeCode);
     c.f.host.set_claude_model("opus");
-    // What was read about the API key says nothing of Claude Code.
-    assert!(!c.f.host.disclosed());
-    c.f.host.set_disclosed();
+    assert!(c.f.host.disclosed());
     // The source and model are Settings' own, which Pine Studio reads too.
     let chosen = AiPrefs::load(&c.f.store.lock().unwrap());
     assert!(chosen.claude_code);
     assert_eq!(chosen.claude_model, "opus");
-    let saved = c.f.store.lock().unwrap().doji_prefs();
-    assert!(saved.disclosed && saved.claude_disclosed);
-    c.f.host.set_source(Source::Api);
-    assert!(c.f.host.disclosed());
+    assert!(c.f.store.lock().unwrap().doji_prefs().disclosed);
     // The model is passed on to the process.
-    c.f.host.set_source(Source::ClaudeCode);
     c.f.host.send("hello");
     finish(&mut c.f.host);
     assert_eq!(c.seen.lock().unwrap().starts[0].0, "opus");

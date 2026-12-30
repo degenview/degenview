@@ -103,7 +103,8 @@ no sign-in, no TradingView API.
 Consequences, which the sheet says in words:
 
 - Only what the app opened recently on this computer is there. Chromium evicts old entries.
-- A cached response can be older than the server: a drawing deleted since may still be there.
+- A cached response can be older than the server: a drawing deleted since TradingView last loaded
+  its chart is still there.
 - The format is TradingView's own and undocumented. Any update can change it. Parsers treat every
   field as optional, and a document that no longer has the expected shape contributes nothing.
 
@@ -132,10 +133,23 @@ a sandboxed (Flatpak) DegenView gets access: through the portal, and the sheet s
 | Response | Gives |
 | --- | --- |
 | Chart page (`/chart/` or `/chart/<id>/`) | `initData.uid` (layout id: Windows opens `/chart/` with none in the address) and `initData.content`: name, grid, per chart symbol, interval, style, price step, comparisons, indicators |
-| `charts-storage …/layout/<id>/sources` | Drawings (`sources`) and their Object Tree groups (`drawing_groups`), as deltas: `null` deletes. Applied oldest first |
+| `charts-storage …/layout/<id>/sources` | Drawings (`sources`) and their Object Tree groups (`drawing_groups`) of one set. Applied oldest first |
+| `charts-storage …/layout/<id>/sources/batch/symbol` | The same for one market, in several sets: `payload.<set>`, where a set is a chart id, `_shared` (synced in the layout) or `UserSync` (synced globally) |
+| `charts-storage …/layout/<id>/sources/batch/base` | Drawings without a market and on indicators: `payload.mainSeries.<set>` and `payload.studies.<chart id>` |
 | `charts-storage …/get/user/sources` | Globally synced drawings, same shape |
 | `/api/v1/symbols_list/{all,custom,active}` | Watchlists (`###` entries are sections). Colour-flag lists are skipped |
 | `pine-facade/get/USER;…`, `…/list?filter=saved` | Script sources (newest version) and saved names |
+
+A drawings answer lists everything there was of what was asked for, so a drawing it leaves out was
+deleted (TradingView sends no marker for that; a `null` is honoured if there is one). What was asked
+for is in the address (`service::tradingview` `scope`): a market in one set (`symbol` and
+`chart_id`), in a batch also the layout's shared set and the global one, or the indicator panes of
+some charts (`excludeOwnerSource`, `ownerSourceCharts`). An answer about a market speaks only for
+drawings on the price chart. An address that says neither, a failed answer, one with any part in a
+shape not known here (`parse::is_whole`) and another data folder's drop nothing. A group is the same:
+a whole answer describes every group of what it lists, so one it names and does not describe is no
+group, whatever an older answer said of it. Two accounts in one folder can: one's global drawings on a market are dropped by the
+other's newer answer about it.
 
 A newer `symbols_list/all/` or saved list that no longer names a list or script means it was deleted.
 An empty or failed answer says nothing (a signed-out account's), and a listing speaks only for its
@@ -258,6 +272,15 @@ those it limits to other intervals than the chart's.
 Seen on TradingView (December 2026, Basic plan): the three `sharingMode` values, `get/user/sources`
 and its shape, and that switching a drawing to global deletes it from the layout (`null`) and writes
 it to the user's sources. A real import of a globally synced drawing was not made.
+
+The batch addresses replaced most single `sources` requests between December 20 and 23, 2026
+(seen on macOS, app 3.4.1). The web app has them behind a feature flag, so both kinds are read. Symbol
+batches with chart-id and `_shared` sets were seen in a real cache; the `UserSync` set and a base
+batch with drawings in it were not, and their shape is read from the web app's code.
+
+That an answer is the whole list was checked in one real cache (macOS): every drawing in an answer
+about a market was on that market (83 of 83), and of 51 drawings, 24 were left out by a later answer
+and none of those came back.
 
 Verified on real data: macOS (31 of 32 cached drawings; the one left out is an emoji) and Windows 11
 ARM64 with the MSIX app 3.5.1 signed in.

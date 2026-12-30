@@ -9743,10 +9743,6 @@ msgstr "Загрузка «{name}»…"
 msgid "Loading…"
 msgstr "Загрузка…"
 
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
-msgstr "Местное время"
-
 #: src/ui/settings/storage.rs
 msgid "Location"
 msgstr "Расположение"
@@ -10966,8 +10962,8 @@ msgid "No data arrived. The server's last message: {message}"
 msgstr "Данные не пришли. Последнее сообщение сервера: {message}"
 
 #: src/service/provider_message.rs
-msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
-msgstr "Нет данных по {symbol} в бесплатной ленте {feed} от Alpaca."
+msgid "No data is available for {symbol} on Alpaca's {feed} feed."
+msgstr "Нет данных по {symbol} в ленте {feed} от Alpaca."
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No data series yet"
@@ -12880,6 +12876,10 @@ msgstr "Ломаная линия"
 #: src/ui/chart/indicator_picker/sections.rs src/ui/chart/symbol_picker/mod.rs
 msgid "Popular"
 msgstr "Популярные"
+
+#: src/ui/portfolio/asset_picker.rs
+msgid "Popular US stocks and ETFs"
+msgstr "Популярные акции США и ETF"
 
 #: src/ui/portfolio/asset_picker.rs
 msgid "Popular US stocks and ETFs · free IEX feed"
@@ -16112,6 +16112,10 @@ msgstr "Малая выборка"
 msgid "Snaps to the bar at {date} {time}"
 msgstr "Привязывается к бару {date} {time}"
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "Привязывается к бару {date}"
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr "Снимки"
@@ -18859,8 +18863,8 @@ msgid "Time levels"
 msgstr "Уровни времени"
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
-msgstr "Время курсора реплея в вашем часовом поясе"
+msgid "Time of the replay cursor"
+msgstr "Время курсора реплея"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Time range"
@@ -24680,8 +24684,8 @@ msgstr "Часовой пояс графика"
 msgid "Time zone of the data"
 msgstr "Часовой пояс данных"
 
-msgid "Time zone shown on chart scales and tooltips."
-msgstr "Часовой пояс на шкалах и подсказках графика."
+msgid "Time zone for charts, replay, order history and alerts."
+msgstr "Часовой пояс графиков, реплея, истории ордеров и оповещений."
 
 msgid "Same as system"
 msgstr "Как в системе"
@@ -26187,6 +26191,10 @@ msgstr "Объём"
 msgctxt "symbol picker tab"
 msgid "Options"
 msgstr "Опционы"
+
+#: src/ui/chart/session_menu.rs
+msgid "Intraday bars of this session may be 15 minutes late."
+msgstr "Внутридневные свечи этой сессии могут приходить с задержкой 15 минут."
 
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr "Ночь — данные Blue Ocean, одной из ночных площадок."
@@ -27919,8 +27927,8 @@ msgid "Sign in to Claude Code: run `claude auth login`."
 msgstr "Войдите в Claude Code: выполните `claude auth login`."
 
 #: src/ui/doji/
-msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
-msgstr "Ваши сообщения и то, что Doji читает для ответа (цены, рисунки, скрипты и изображения графиков), отправляются в Anthropic программой Claude Code на этом компьютере с вашим собственным входом в Claude, который Doji никогда не видит и не хранит. Anthropic решает, для чего можно использовать подписку: если сомневаетесь, используйте ключ API."
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), go to whoever answers: your AI provider from Settings ▸ AI, or Anthropic through Claude Code under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key."
+msgstr "Ваши сообщения и всё, что Doji читает для ответа (цены, рисунки, скрипты и изображения графиков), получает тот, кто отвечает: ваш провайдер ИИ из Настройки ▸ ИИ или, через Claude Code под вашим собственным входом в Claude, который Doji не видит и не хранит, компания Anthropic. Anthropic решает, для чего можно использовать подписку: если сомневаетесь, используйте ключ API."
 
 #: src/ui/doji/transcript.rs
 msgid "Asked"
@@ -28889,6 +28897,14 @@ msgstr "MetaTrader помечает свечи временем брокера. 
 msgid "Not a MetaTrader 5 symbol like EURUSD"
 msgstr "Это не инструмент MetaTrader 5 вида EURUSD"
 
+#: src/model/watchlist/text.rs
+msgid "CoinGecko coins are written by their id, like bitcoin or wrapped-bitcoin"
+msgstr "Монеты CoinGecko записываются их идентификатором, например bitcoin или wrapped-bitcoin"
+
+#: src/model/watchlist/text.rs
+msgid "DEXScreener markets are written as a pool address, like solana/ADDRESS"
+msgstr "Рынки DEXScreener записываются адресом пула, например solana/АДРЕС"
+
 #: src/service/provider_message.rs
 #: src/ui/settings/metatrader.rs
 msgid "Open MetaTrader 5 and sign in to see its prices"
@@ -29464,10 +29480,145 @@ msgstr "Демо-ключи читают и торгуют только на д�
 msgid "Buy & hold"
 msgstr "Купить и держать"
 
+#: src/ui/pine/metric_help.rs
+msgid "Profit of the closed trades after costs. The percentage also counts open positions."
+msgstr "Прибыль закрытых сделок после издержек. Процент учитывает и открытые позиции."
+
+#: src/ui/pine/metric_help.rs
+msgid "Share of the closed trades that made money. How large the wins and losses are matters as much."
+msgstr "Доля закрытых сделок с прибылью. Не менее важно, насколько велики выигрыши и убытки."
+
+#: src/ui/pine/metric_help.rs
+msgid "Total gains divided by total losses. Above 1 the trades made money, below 1 they lost it."
+msgstr "Сумма прибылей, делённая на сумму убытков. Выше 1 сделки заработали, ниже 1 потеряли."
+
+#: src/ui/pine/metric_help.rs
+msgid "The largest fall of the equity from a peak, in percent of that peak and in money. Smaller is better."
+msgstr "Самое большое падение капитала от пика, в процентах от этого пика и в деньгах. Чем меньше, тем лучше."
+
+#: src/ui/pine/metric_help.rs
+msgid "How many trades were closed. The fewer there are, the less the other figures prove. A partial exit counts as a trade of its own."
+msgstr "Сколько сделок закрыто. Чем их меньше, тем меньше доказывают остальные показатели. Частичный выход считается отдельной сделкой."
+
+#: src/ui/pine/metric_help.rs
+msgid "Net profit per closed trade. A small one can vanish with higher costs."
+msgstr "Чистая прибыль на одну закрытую сделку. Небольшая может исчезнуть при более высоких издержках."
+
+#: src/ui/pine/metric_help.rs
+msgid "Gain or loss of the positions still open at the last bar. It is not final until they close."
+msgstr "Прибыль или убыток позиций, ещё открытых на последнем баре. До их закрытия результат не окончательный."
+
+#: src/ui/pine/metric_help.rs
+msgid "The account at the last bar, open positions included."
+msgstr "Счёт на последнем баре вместе с открытыми позициями."
+
+#: src/ui/pine/metric_help.rs
+msgid "Return from buying at the first trade's entry price and holding to the last bar, without costs."
+msgstr "Доходность, если купить по цене входа первой сделки и держать до последнего бара, без издержек."
+
+#: src/ui/pine/metric_help.rs
+msgid "What each order is charged, as the script sets it. With none, the result leaves out fees a real account pays."
+msgstr "Сколько берётся с каждого ордера, как задано в скрипте. Если комиссии нет, результат не учитывает расходы, которые несёт реальный счёт."
+
+#: src/ui/pine/metric_help.rs
+msgid "How many ticks worse market and stop orders fill, as the script sets it. With none, the result assumes perfect fills."
+msgstr "На сколько тиков хуже исполняются рыночные и стоп-ордера, как задано в скрипте. Если проскальзывания нет, результат предполагает идеальное исполнение."
+
+#: src/ui/pine/metric_help.rs
+msgid "Average monthly return of the trades above the risk-free rate, divided by how much the returns vary. Runs under three months use daily returns. Needs at least two trades. Higher is better."
+msgstr "Средняя месячная доходность сделок сверх безрисковой ставки, делённая на разброс доходностей. Если прогон короче трёх месяцев, берутся дневные доходности. Нужны минимум две сделки. Чем выше, тем лучше."
+
+#: src/ui/pine/metric_help.rs
+msgid "Like the Sharpe ratio, but only returns below the risk-free rate count as risk. Higher is better."
+msgstr "Как коэффициент Шарпа, но риском считаются только доходности ниже безрисковой ставки. Чем выше, тем лучше."
+
+#: src/ui/pine/metric_help.rs
+msgid "Yearly growth divided by the deepest fall from a peak in percent. Above 1 a year's growth exceeds that fall, below 0 the account shrank."
+msgstr "Годовой рост, делённый на самое глубокое падение от пика в процентах. Выше 1 рост за год больше этого падения, ниже 0 счёт уменьшился."
+
+#: src/ui/pine/metric_help.rs
+msgid "Returns of the good days added up, divided by those of the bad days, open positions included. Above 1 the good days outweigh the bad. A bar longer than a day counts as one."
+msgstr "Сумма доходностей хороших дней, делённая на сумму доходностей плохих, с учётом открытых позиций. Выше 1 перевешивают хорошие дни. Бар длиннее дня считается за один день."
+
+#: src/ui/pine/metric_help.rs
+msgid "Growth of the account per year, compounded, over all the bars of the run, those before the first trade included."
+msgstr "Рост счёта за год с учётом сложного процента, по всем барам прогона, включая бары до первой сделки."
+
+#: src/ui/pine/metric_help.rs
+msgid "How much the daily returns vary, scaled to a year, open positions included. Lower means a steadier account. A bar longer than a day gives one return."
+msgstr "Насколько меняются дневные доходности, в пересчёте на год, с учётом открытых позиций. Чем меньше, тем ровнее счёт. Бар длиннее дня даёт одну доходность."
+
+#: src/ui/pine/metric_help.rs
+msgid "What the account made, divided by its largest drawdown in money. Above 1 it made more than that fall, below 0 it lost."
+msgstr "Сколько заработал счёт, делённое на его наибольшую просадку в деньгах. Выше 1 он заработал больше этого падения, ниже 0 потерял."
+
+#: src/ui/pine/metric_help.rs
+msgid "The average winning trade divided by the average losing one. Below 1 the strategy has to win more often than it loses."
+msgstr "Средняя прибыльная сделка, делённая на среднюю убыточную. Ниже 1 стратегии нужно выигрывать чаще, чем проигрывать."
+
+#: src/ui/pine/metric_help.rs
+msgid "The middle result of the simulation: half the runs ended above it, half below."
+msgstr "Середина результатов симуляции: половина прогонов закончилась выше, половина ниже."
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or worse."
+msgstr "Около 5% прогонов закончились таким результатом или хуже."
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or better."
+msgstr "Около 5% прогонов закончились таким результатом или лучше."
+
+#: src/ui/pine/metric_help.rs
+msgid "Share of the runs that ended with less than the starting capital. Zero does not rule out a loss in trading."
+msgstr "Доля прогонов, которые закончились с капиталом ниже начального. Ноль не исключает убытка в торговле."
+
+#: src/ui/pine/metric_help.rs
+msgid "The middle of the runs' largest drawdowns: half of them fell deeper."
+msgstr "Середина наибольших просадок по прогонам: половина падала глубже."
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs fell deeper than this at some point."
+msgstr "Около 5% прогонов в какой-то момент падали глубже."
+
 #: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
-msgid "Sharpe ratio"
-msgstr "Коэффициент Шарпа"
+msgid "CAGR and Calmar need a run of 30 days, Omega and annual volatility 30 daily returns."
+msgstr "Для CAGR и коэффициента Кальмара нужен прогон в 30 дней, для Омеги и волатильности за год — 30 дневных доходностей."
+
+#: src/ui/pine/metric_help.rs
+msgid "Annual volatility"
+msgstr "Волатильность за год"
+
+#: src/ui/pine/metric_help.rs
+msgid "Avg win / avg loss"
+msgstr "Ср. прибыль / ср. убыток"
+
+#: src/ui/pine/metric_help.rs
+msgid "CAGR"
+msgstr "CAGR"
+
+#: src/ui/pine/metric_help.rs
+msgid "Calmar"
+msgstr "Коэф. Кальмара"
+
+#: src/ui/pine/metric_help.rs
+msgid "Omega"
+msgstr "Коэф. Омега"
+
+#: src/ui/pine/metric_help.rs
+msgid "Recovery factor"
+msgstr "Фактор восстановления"
+
+#: src/pine_studio/drawer/figures.rs
+msgid "Risk and return"
+msgstr "Риск и доходность"
+
+#: src/ui/pine/metric_help.rs
+msgid "Sharpe"
+msgstr "Коэф. Шарпа"
+
+#: src/ui/pine/metric_help.rs
+msgid "Sortino"
+msgstr "Коэф. Сортино"
 
 #: src/pine_studio/drawer/figures.rs
 #: src/ui/pine/report.rs
@@ -29700,3 +29851,41 @@ msgstr "Не удалось удалить учётные данные: {error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "Не удалось сохранить учётные данные: {error}"
+
+msgid "Go to date"
+msgstr "Перейти к дате"
+
+msgid "Go to date…"
+msgstr "Перейти к дате…"
+
+msgid "Go to"
+msgstr "Перейти"
+
+msgid "Custom range"
+msgstr "Свой период"
+
+msgid "Enter the date as YYYY-MM-DD."
+msgstr "Введите дату в формате ГГГГ-ММ-ДД."
+
+msgid "Enter the date as YYYY-MM-DD and the time as HH:MM."
+msgstr "Введите дату в формате ГГГГ-ММ-ДД, а время — ЧЧ:ММ."
+
+msgid "The start of the range is after its end."
+msgstr "Начало периода позже его конца."
+
+msgid "Loading older history…"
+msgstr "Загрузка более ранней истории…"
+
+msgid "Older history could not be loaded. Try again."
+msgstr "Не удалось загрузить более раннюю историю. Повторите попытку."
+
+msgid "This chart has no bars that far back, so it went to the oldest one."
+msgstr "У этого графика нет столь ранних свечей, поэтому он перешёл к самой старой."
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "Показать тепловой картой"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "Показать списком"

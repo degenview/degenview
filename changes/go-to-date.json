@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "Go to jumps a chart to any date and time, or fits a date range on screen. Press Alt+G or use the calendar button on the chart.",
+      "de": "„Gehe zu“ springt im Chart zu einem beliebigen Datum mit Uhrzeit oder zeigt einen ganzen Zeitraum an. Alt+G oder die Kalender-Schaltfläche im Chart.",
+      "es": "«Ir a» lleva el gráfico a cualquier fecha y hora, o ajusta un intervalo de fechas en pantalla. Pulsa Alt+G o usa el botón de calendario del gráfico.",
+      "hi": "“यहाँ जाएँ” चार्ट को किसी भी तारीख और समय पर ले जाता है, या तारीखों की एक रेंज स्क्रीन पर दिखाता है। Alt+G दबाएँ या चार्ट का कैलेंडर बटन इस्तेमाल करें।",
+      "pl": "„Przejdź” przenosi wykres do dowolnej daty i godziny albo dopasowuje zakres dat do ekranu. Naciśnij Alt+G lub użyj przycisku kalendarza na wykresie.",
+      "ru": "«Перейти» переносит график к любой дате и времени или показывает выбранный период целиком. Нажмите Alt+G или кнопку с календарём на графике.",
+      "zh": "“跳转”可将图表移到任意日期和时间，或让一段日期范围占满屏幕。按 Alt+G，或使用图表上的日历按钮。",
+      "zh-Hant": "「跳至」可將圖表移到任意日期和時間，或讓一段日期範圍占滿畫面。按 Alt+G，或使用圖表上的日曆按鈕。"
+    }
+  }
+]

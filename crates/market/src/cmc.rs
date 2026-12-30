@@ -4,7 +4,7 @@ use super::ports::credentials::Credentials;
 use super::ports::http::{Http, Request};
 use super::venue::Venue;
 use super::venue::candles::{Candles, NewestCandles};
-use super::venue::info::{Caching, VenueInfo};
+use super::venue::info::{Caching, OlderPages, VenueInfo};
 use super::venue::search::{Found, SymbolSearch};
 use crate::candles::downsample;
 use crate::error::{ErrorKind, ProviderError, Statuses};
@@ -316,6 +316,7 @@ impl SymbolSearch for CoinMarketCap {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::CoinMarketCap,
     caching: Caching::Never,
+    older_pages: OlderPages::Reuse,
     pace: None,
 };
 

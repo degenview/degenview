@@ -509,11 +509,15 @@ fn a_pinned_table_stays_where_it_is_on_the_screen_and_keeps_its_place_through_a_
     let place = table.screen.unwrap();
     let expected = PLOT.min + vec2(place.x * 500.0, place.y * 200.0);
     assert!(origin(&rig, &smaller).distance(expected) < 0.01);
-    // Unpinning leaves it where it stands.
+    // Let loose beside the middle of a bar, it keeps its height and goes to that middle.
+    let grab = rig.body(id);
+    rig.drag(grab, grab + vec2(30.0, 20.0));
+    let moved = origin(&rig, &rig.proj());
+    assert!((moved - corner - vec2(30.0, 20.0)).length() < 1.0);
     run(&mut rig, id, TableOp::TogglePin);
     let table = table_of(&rig);
     assert!(table.screen.is_none());
-    assert!(rig.px(table.at).distance(corner) < 0.5);
+    assert!(rig.px(table.at).distance(pos2(corner.x, moved.y)) < 0.5);
     assert_eq!(rig.last().anchors().len(), 1);
 }
 
