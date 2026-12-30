@@ -973,6 +973,15 @@ fn a_formula_over_a_terminals_history_reads_the_terminal() {
 
 mod spans;
 
+/// Some exchanges number their pools: the number is part of the id, and a space takes it away.
+#[test]
+fn a_numbered_pool_is_one_market() {
+    for text in ["DEXSCREENER:pcs-1", "DEXSCREENER:near/refv1-4512"] {
+        assert_eq!(detect(text, US), None, "{text}");
+    }
+    assert!(detect("DEXSCREENER:pcs - 1", US).is_some());
+}
+
 /// dxFeed writes a pair and a statistic of one market with a slash, a venue after a colon and a
 /// future with a leading slash: none of them is a formula.
 #[test]

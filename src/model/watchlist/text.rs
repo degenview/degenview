@@ -1250,6 +1250,8 @@ mod tests {
                 &[
                     "43554C5400000000000000000000000000000000.rCULtAKrKbQjk1Tpmg5hkw4dpcf9S9KCs_XRP",
                     "refv1-1910:2",
+                    "near/refv1-4512",
+                    "pcs-1",
                     "EQCk6tGPlFoQ_1TgZJjuiulfSJz5aoJgnyy29eLsXtOmeYDw",
                     "0xfd3f72a5285b0fe46be4930bde4fa4746505b7b7783ddfc56fea640efae7a905-\
                      0x5d4b302506645c37ff133b98c4b50a5ae14841659738d6d733d59d0d217a93bf::coin::\
@@ -1341,7 +1343,7 @@ mod tests {
         use DataSource as S;
         for source in DataSource::ALL {
             // What a venue's address is built with, and the text format's own separator.
-            for text in ["A?B=1", "A&B=1", "BTC USDT\n", "..", "a|b", "A%2F..%2Fb"] {
+            for text in ["A?B=1", "A&B=1", "..", "a|b", "A%2F..%2Fb"] {
                 // A MetaTrader name is the terminal's, which takes no address.
                 if source == S::MetaTrader && !text.contains('|') {
                     continue;
@@ -1354,6 +1356,16 @@ mod tests {
                     validate_market(source, text).is_err(),
                     "{source:?} {text:?}"
                 );
+            }
+        }
+        // Some venues drop a typed space or read it as a pair's separator (`BTC USDT` is
+        // biquote's `BTCUSDT`), and none keeps it.
+        for source in DataSource::ALL {
+            let Ok(market) = validate_market(source, "BTC USDT") else {
+                continue;
+            };
+            if source != S::MetaTrader && source != S::DxFeed {
+                assert!(!market.symbol.contains(' '), "{source:?} {}", market.symbol);
             }
         }
         for (source, text) in [

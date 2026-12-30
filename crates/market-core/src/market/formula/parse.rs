@@ -144,8 +144,9 @@ fn continuation(source: DataSource, symbol: &str, rest: &str) -> usize {
     let taken = match source {
         // A coin's id is hyphenated any number of times.
         DataSource::CoinGecko => separator == '-',
-        // A pool may be written `chain/address`.
-        DataSource::DexScreener => separator == '/' && !symbol.contains('/'),
+        // A pool may be written `chain/address`, and some exchanges number theirs: `refv1-4512`.
+        DataSource::DexScreener if separator == '-' => part.bytes().all(|b| b.is_ascii_digit()),
+        DataSource::DexScreener => !symbol.contains('/'),
         // A swap's id says so after the pair: `BTC-USDT-SWAP`.
         DataSource::Okx if separator == '-' && part.eq_ignore_ascii_case("SWAP") => true,
         // A spot pair is `PURR/USDC`; a perpetual is its asset alone.
