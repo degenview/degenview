@@ -198,7 +198,7 @@ mod tests {
             );
             let (left, right) = span(&card, bars.len());
             assert!(
-                ((left + right) / 2.0 - 500.5).abs() <= 1.0,
+                ((left + right) / 2.0 - 500.5).abs() < 1e-9,
                 "{margin}/{zoomed}: {left}..{right}"
             );
         }
