@@ -61,7 +61,7 @@ flate2 = "1"
 
 [package]
 name = "degenview"
-version = "0.6.0-rc.62"
+version = "0.6.0-rc.63"
 edition.workspace = true
 rust-version.workspace = true
 description = "A native macOS market dashboard, rewritten in Rust"
