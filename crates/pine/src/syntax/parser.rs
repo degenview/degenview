@@ -182,6 +182,7 @@ impl Parser {
             }
             // A statement that opens a block has read it, with its indent.
             if self.take(TokenKind::Indent) {
+                self.take(TokenKind::OverIndent);
                 if under_whole_statement {
                     self.error(
                         "PINE2018",
@@ -227,6 +228,11 @@ impl Parser {
         };
         let mut statements = vec![first];
         while self.take(TokenKind::Comma) {
+            // A comma may end a line, with nothing after it.
+            if self.at(TokenKind::Newline) || self.at(TokenKind::Dedent) || self.at(TokenKind::Eof)
+            {
+                break;
+            }
             let Some(next) = self.statement() else {
                 break;
             };
@@ -288,7 +294,11 @@ impl Parser {
             .find(|token| {
                 !matches!(
                     token.kind,
-                    TokenKind::Newline | TokenKind::Indent | TokenKind::Dedent | TokenKind::Eof
+                    TokenKind::Newline
+                        | TokenKind::Indent
+                        | TokenKind::OverIndent
+                        | TokenKind::Dedent
+                        | TokenKind::Eof
                 )
             })
             .map_or(statement.range().end, |token| token.range.end);
@@ -376,13 +386,28 @@ impl Parser {
 
     fn begin_indented_block(&mut self, owner: &str) -> bool {
         self.take(TokenKind::Newline);
-        if !self.take(TokenKind::Indent) {
+        if !self.take_block_indent() {
             self.error(
                 "PINE2002",
                 format!("Expected an indented block after {owner}."),
                 self.current().range,
             );
             return false;
+        }
+        true
+    }
+
+    /// The indent that opens a block, which is one level deep.
+    fn take_block_indent(&mut self) -> bool {
+        if !self.take(TokenKind::Indent) {
+            return false;
+        }
+        if self.take(TokenKind::OverIndent) {
+            self.error(
+                "PINE2019",
+                "A block is indented by exactly four spaces or one tab more than the line that opens it.",
+                self.current().range,
+            );
         }
         true
     }
@@ -421,7 +446,7 @@ impl Parser {
                 }
             } else {
                 self.take(TokenKind::Newline);
-                if self.take(TokenKind::Indent) {
+                if self.take_block_indent() {
                     when_false = self.block(true);
                 }
             }

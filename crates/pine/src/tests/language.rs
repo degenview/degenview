@@ -4304,6 +4304,101 @@ fn a_line_indented_under_a_statement_that_opens_no_block_is_refused() {
     }
 }
 
+/// As TradingView (measured 2026-12-30): outside brackets, a multiple of four marks a block, so a
+/// wrapped line takes any other indentation.
+#[test]
+fn a_wrapped_line_is_not_indented_by_a_multiple_of_four() {
+    for body in [
+        "a = close +\nopen\nplot(a)",
+        "a = close +\n    open\nplot(a)",
+        "a = close +\n\topen\nplot(a)",
+        "a =\n        close\nplot(a)",
+        "a = close > open and\n    volume > 0\nplot(a ? 1 : 0)",
+        "a = close\nif close > open\n    a := close +\n    open\nplot(a)",
+        "x = switch\n    close > open => close +\n    open\n    => 2\nplot(x)",
+    ] {
+        assert_eq!(diagnostic_codes(body), ["PINE1006"], "{body:?}");
+    }
+    for body in [
+        "a = close +\n  open\nplot(a)",
+        "a =\n     close\nplot(a)",
+        "a = close\nif close > open\n    a := close +\n      open\nplot(a)",
+        "a = close +\n\n// note\n    // deeper note\n  open\nplot(a)",
+        "a = math.max(close +\n    open,\nhigh)\nplot(a)",
+        "a = close[\n    1]\nplot(a)",
+        "a = \"one\n    two\"\nplot(str.length(a))",
+    ] {
+        assert!(diagnostic_codes(body).is_empty(), "{body:?}");
+    }
+}
+
+/// A comma separates statements, so it may end a line: the line under it is one of its own where
+/// it is indented as one, and a wrapped one otherwise.
+#[test]
+fn a_line_may_end_in_the_comma_between_statements() {
+    for body in [
+        "a = 1, b = 2,\nc = 3\nplot(a + b + c)",
+        "a = 1,\n  b = 2\nplot(a + b)",
+        "a = 1,\n\n// note\nb = 2\nplot(a + b)",
+        "a = 0\nif close > open\n    b = 1,\n    a := b\nplot(a)",
+        "a = 0\nif close > open\n    a := 1,\nd = 3\nplot(a + d)",
+        "a = close\nplot(a),",
+    ] {
+        assert!(diagnostic_codes(body).is_empty(), "{body:?}");
+    }
+    assert_eq!(diagnostic_codes("a = 1,\n    b = 2\nplot(a)"), ["PINE2018"]);
+    for body in [
+        "m = map.new<string,\nfloat>()\nplot(m.size())",
+        "m = map.new<string,\n    float>()\nplot(m.size())",
+    ] {
+        assert!(!diagnostic_codes(body).is_empty(), "{body:?}");
+    }
+}
+
+/// As TradingView (measured 2026-12-30): a block is exactly one level under the line that opens it,
+/// which also rules out going back to a level that was never opened.
+#[test]
+fn a_block_is_indented_by_exactly_one_level() {
+    for body in [
+        "if close > open\n        a = 1\nplot(1)",
+        "if close > open\n\t\ta = 1\nplot(1)",
+        "if close > open\n        a = 1\n    b = 2\nplot(1)",
+        "if close > open\n    a = 1\nelse\n        a = 2\nplot(1)",
+        "for i = 0 to 2\n        a = i\nplot(1)",
+        "while false\n        a = 1\nplot(1)",
+        "f() =>\n        1\nplot(f())",
+        "x = switch\n        close > open => 1\n        => 2\nplot(x)",
+        "x = switch\n    close > open =>\n            1\n    => 2\nplot(x)",
+        "type T\n        int a\nt = T.new()\nplot(1)",
+        "enum E\n        x\n        y\nplot(E.x == E.y ? 1 : 0)",
+    ] {
+        assert_eq!(diagnostic_codes(body), ["PINE2019"], "{body:?}");
+    }
+    // Under a line that opens no block, how deep does not matter.
+    assert_eq!(
+        diagnostic_codes("a = 1\n        b = 1\nplot(a)"),
+        ["PINE2018"]
+    );
+}
+
+#[test]
+fn the_first_line_of_a_script_is_not_indented() {
+    for source in [
+        "//@version=6\n    indicator(\"T\")\nplot(1)",
+        "//@version=6\n        indicator(\"T\")\nplot(1)",
+        "//@version=6\n\tindicator(\"T\")\n\tplot(1)",
+        "    //@version=6\n    indicator(\"T\")\n    plot(1)",
+    ] {
+        let codes: Vec<String> = compiler::compile(source, Limits::default(), &NoLibraries)
+            .diagnostics
+            .into_iter()
+            .map(|d| d.code)
+            .collect();
+        assert_eq!(codes, ["PINE1002"], "{source:?}");
+    }
+    assert!(diagnostic_codes("    // an indented comment is not a line\nplot(1)").is_empty());
+}
+
 #[test]
 fn linefill_and_polyline_annotations_are_typed_handles() {
     let session = run(

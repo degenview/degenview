@@ -959,6 +959,15 @@ workers that fetch candles.
   `for` body whose condition variable turns series further down. Not measured: library functions
   (not warned). Tests keep bundled indicators, demos and the committed corpus scripts free of
   diagnostics. Bump `COMPILER_VERSION` when what a compile reports changes.
+- Indentation, as on TradingView (measured 2026-12-30). A block is exactly one level (four spaces
+  or a tab) under the line that opens it (`PINE2019`), and no other line is indented under one that
+  opens none (`PINE2018`). The first line is not indented (`PINE1002`). Outside `()` and `[]` a
+  wrapped line takes any indentation but a multiple of four (`PINE1006`; inside them anything
+  goes). The one exception is a line after a comma between statements: at a multiple of four it is
+  a line of its own, otherwise a wrapped one. The lexer marks a too deep indent with `OverIndent`
+  after `Indent`, and the parser words it. The editor's Return indents a wrapped line by two
+  (`edit_ops::newline`). Not measured: a first line indented by one to three spaces, which is
+  refused here.
 - Compile errors TradingView raises that the parser and checker mirror (measured 2026-11-30):
   `CE10025` (`syntax/parser.rs`: a collection inside the type template of `array`, `matrix` or `map`,
   with TradingView's own message per place, and `array[]`/`matrix[]`/`map[]`) and `CE10150`
