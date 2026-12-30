@@ -9,7 +9,7 @@ fn sheet(tab: Tab, daily: bool) -> GoToSheet {
         tab,
         ..Default::default()
     };
-    sheet.open(daily);
+    sheet.open(daily, None);
     sheet
 }
 
@@ -75,7 +75,7 @@ fn a_day_picked_on_the_calendar_is_written_and_a_range_then_asks_for_its_end() {
 fn what_was_typed_is_still_there_at_the_next_opening() {
     let mut state = sheet(Tab::Date, false);
     state.date = fields("2020-03-12", "14:30");
-    state.open(false);
+    state.open(false, None);
     assert_eq!(state.date, fields("2020-03-12", "14:30"));
     assert_eq!(state.shown, (2020, 3));
 }
@@ -179,4 +179,17 @@ fn a_click_outside_the_sheet_closes_it_and_one_inside_does_not() {
             "{progress:?}: outside"
         );
     }
+}
+
+#[test]
+fn the_range_starts_as_what_the_chart_shows() {
+    let mut state = sheet(Tab::Range, false);
+    state.from = fields("2020-03-12", "14:30");
+    let day = |text: &str| parse_date_text(text, 0).expect("a date");
+    state.open(
+        false,
+        Some((day("2024-02-01 09:30"), day("2024-03-05 16:00"))),
+    );
+    assert_eq!(state.from, fields("2024-02-01", "09:30"));
+    assert_eq!(state.to, fields("2024-03-05", "16:00"));
 }

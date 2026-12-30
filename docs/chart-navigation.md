@@ -313,10 +313,16 @@ There is no loading indicator; the view does not move while a page loads.
 ## Go to
 
 TradingView's "Go to" sheet (`ui::chart::go_to_sheet`), with its Date and Custom range tabs.
-`workspace::go_to` owns it; `model::chart::go_to` says which bar a moment stands on: the last that
-opened by then, or, on a chart of days or longer, the last whose trading day is not after the date.
-Dates and times are in the chart's time zone; days after today cannot be picked on the calendar.
-A click outside the sheet closes it, as Cancel does; Esc stops a load first and closes on the next press.
+`workspace::go_to` owns it; dates and times are in the chart's time zone, and days after today cannot
+be picked on the calendar. A click outside the sheet closes it, as Cancel does; Esc stops a load
+first and closes on the next press.
+
+`model::chart::go_to` says which candle a moment falls on, as TradingView picks it (measured
+2026-12-30 on 1h and 1D): the one it is inside, or, where the market was shut then (a night, a
+weekend, a holiday), the next one; the newest where none comes after. Both ends of a range follow the
+same rule. A price-based chart goes to its own bar running at that candle. The range fields open on
+the first and last bar on screen. TradingView stops zooming out at a few pixels a bar and then keeps
+the end of a wide range; this chart has no such limit and shows all of it.
 
 - **Date** puts that bar in the middle at the zoom already set, with the [bar marker](#scrolling-to-a-bar).
 - **Custom range** fits the bars from one moment to the other across the plot (at least 20 bars:
@@ -332,9 +338,6 @@ and nothing is loaded. Where there is nothing older (the source does not page, o
 starts later) the chart goes to its oldest bar and says so.
 
 The button is on the workspace's charts only (`ChartCard::offer_go_to`), not on Pine Studio's preview.
-
-**Not verified against TradingView:** how it picks the bar of a time between two bars (a weekend),
-what its custom range does with a range wider than it can draw, and its default range.
 
 ## Scrolling to a bar
 

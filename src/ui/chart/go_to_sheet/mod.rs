@@ -117,15 +117,18 @@ pub enum Answer {
 }
 
 impl GoToSheet {
-    /// Readies the sheet for a chart: today's date and the month up to it where nothing was
-    /// typed before.
-    pub fn open(&mut self, daily: bool) {
+    /// Readies the sheet for a chart. The range is what the chart shows, `shown` (the local
+    /// times of its first and last bar); the date is what was typed before, or today.
+    pub fn open(&mut self, daily: bool, shown: Option<(i64, i64)>) {
         self.daily = daily;
         let now = bar_local_ms(now_ms(), None);
         if self.date.day.is_empty() {
             self.date = Fields::of(now, Some("00:00"));
         }
-        if self.from.day.is_empty() {
+        if let Some((first, last)) = shown {
+            self.from = Fields::of(first, None);
+            self.to = Fields::of(last, None);
+        } else if self.from.day.is_empty() {
             self.from = Fields::of(now - DEFAULT_RANGE_DAYS * DAY_MS, Some("00:00"));
             self.to = Fields::of(now, Some("23:59"));
         }

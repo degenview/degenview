@@ -1,8 +1,8 @@
 //! Where "Go to" takes a chart: a moment, or the stretch between two, and the bar each stands
 //! on. Pure: the workspace loads the history it needs and the card moves its viewport.
 
-use degenview_market_core::Kline;
 use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::{Kline, Timeframe};
 
 const DAY_MS: i64 = 86_400_000;
 
@@ -25,9 +25,25 @@ impl Moment {
         ))
     }
 
-    /// The bar this moment falls on: the last that opened at or before it. `None` when every
-    /// bar is later, which is when older history is wanted.
-    pub fn bar(self, candles: &[Kline], grid: Grid) -> Option<usize> {
+    /// Whether the history held goes back as far as this moment.
+    pub fn is_held(self, candles: &[Kline], grid: Grid) -> bool {
+        self.last_opened(candles, grid).is_some()
+    }
+
+    /// The candle this moment falls on, picked as TradingView picks it: the one it is inside,
+    /// or, where the market was shut then, the next one. The newest where none comes after, and
+    /// `None` when every candle is later.
+    pub fn bar(self, candles: &[Kline], grid: Grid, timeframe: Timeframe) -> Option<usize> {
+        let index = self.last_opened(candles, grid)?;
+        let end = grid.session_end_ms(timeframe, candles[index].open_time);
+        let over = match self {
+            Self::At(ms) => ms >= end,
+            Self::Day(day) => grid.trading_day(end - 1) < day,
+        };
+        Some((index + usize::from(over)).min(candles.len() - 1))
+    }
+
+    fn last_opened(self, candles: &[Kline], grid: Grid) -> Option<usize> {
         match self {
             Self::At(ms) => candles.partition_point(|candle| candle.open_time <= ms),
             Self::Day(day) => {
@@ -84,30 +100,49 @@ mod tests {
             .collect()
     }
 
-    #[test]
-    fn a_moment_stands_on_the_last_bar_opened_by_then() {
-        let candles = bars(&[1_000, 2_000, 3_000]);
-        assert_eq!(Moment::At(2_500).bar(&candles, Grid::Utc), Some(1));
-        assert_eq!(Moment::At(3_000).bar(&candles, Grid::Utc), Some(2));
-        assert_eq!(Moment::At(9_000).bar(&candles, Grid::Utc), Some(2));
-        assert_eq!(Moment::At(999).bar(&candles, Grid::Utc), None);
-        assert_eq!(Moment::At(1_000).bar(&[], Grid::Utc), None);
+    const HOUR: i64 = 3_600_000;
+
+    /// `hour:minute` UTC on a day of March 2024, New York then five hours behind.
+    fn march(day: i64, hour: i64, minute: i64) -> i64 {
+        Moment::on(2024, 3, day).epoch_ms() + hour * HOUR + minute * 60_000
     }
 
     #[test]
-    fn a_date_takes_the_bar_of_its_trading_day_however_the_provider_stamps_it() {
-        // 2024-03-04, 05 and 06, stamped at New York midnight (05:00 UTC).
-        let stamped = [4, 5, 6].map(|day| Moment::on(2024, 3, day).epoch_ms() + 5 * 3_600_000);
-        let candles = bars(&stamped);
+    fn a_moment_is_on_the_candle_it_is_inside() {
+        let candles = bars(&[HOUR, 2 * HOUR, 3 * HOUR]);
+        let at = |ms| Moment::At(ms).bar(&candles, Grid::Utc, Timeframe::HOUR_1);
+        assert_eq!(at(2 * HOUR), Some(1));
+        assert_eq!(at(3 * HOUR - 1), Some(1));
+        assert_eq!(at(9 * HOUR), Some(2), "past the newest");
+        assert_eq!(at(HOUR - 1), None);
         assert_eq!(
-            Moment::on(2024, 3, 5).bar(&candles, Grid::UsEquities),
-            Some(1)
+            Moment::At(HOUR).bar(&[], Grid::Utc, Timeframe::HOUR_1),
+            None
         );
-        assert_eq!(Moment::on(2024, 3, 3).bar(&candles, Grid::UsEquities), None);
-        // A weekend or holiday goes to the last day that traded.
+    }
+
+    #[test]
+    fn a_time_the_market_was_shut_goes_to_the_next_candle() {
+        // Monday's last hourly candle, cut short by the close at 21:00 UTC, and Tuesday's first.
+        let candles = bars(&[march(4, 20, 30), march(5, 14, 30)]);
+        let at = |ms| Moment::At(ms).bar(&candles, Grid::UsEquities, Timeframe::HOUR_1);
+        assert_eq!(at(march(4, 20, 59)), Some(0));
+        assert_eq!(at(march(4, 21, 10)), Some(1));
+        assert_eq!(at(march(5, 5, 0)), Some(1));
+    }
+
+    #[test]
+    fn a_date_takes_the_candle_of_its_trading_day_however_the_provider_stamps_it() {
+        // Friday 1 March and Monday 4th, stamped at New York midnight.
+        let candles = bars(&[march(1, 5, 0), march(4, 5, 0)]);
+        let on = |day| Moment::on(2024, 3, day).bar(&candles, Grid::UsEquities, Timeframe::DAY_1);
+        assert_eq!(on(1), Some(0));
+        assert_eq!(on(2), Some(1), "a weekend goes on to Monday");
+        assert_eq!(on(4), Some(1));
+        assert_eq!(on(9), Some(1), "past the newest");
         assert_eq!(
-            Moment::on(2024, 3, 10).bar(&candles, Grid::UsEquities),
-            Some(2)
+            Moment::on(2024, 2, 29).bar(&candles, Grid::UsEquities, Timeframe::DAY_1),
+            None
         );
     }
 }

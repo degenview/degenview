@@ -816,7 +816,7 @@ impl Chart {
         if self.partial {
             return Reach::Waiting;
         }
-        if moment.bar(&self.candles, self.grid()).is_some()
+        if moment.is_held(&self.candles, self.grid())
             || !self.is_market()
             || !self.pm_series.is_empty()
             || !service::pages_back(self.source, timeframe)
@@ -914,7 +914,7 @@ impl Chart {
         let short_for_replay = self.replay_wants_older(timeframe, replay_cut);
         let sought = self
             .seek
-            .is_some_and(|moment| moment.bar(&self.candles, self.grid()).is_none());
+            .is_some_and(|moment| !moment.is_held(&self.candles, self.grid()));
         let wanted = self.older.should_request(
             crate::service::pages_back(self.source, timeframe),
             self.chart.near_oldest_bar()

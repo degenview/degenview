@@ -5,6 +5,7 @@ use super::ChartWorkspace;
 use super::chart::{Reach, displayed_candles};
 use crate::i18n::tr;
 use crate::model::chart::go_to::GoTo;
+use crate::model::timezone::bar_local_ms;
 use crate::ui::Scrolled;
 use crate::ui::chart::go_to_sheet::{self, Answer, GoToSheet, Progress};
 use degenview_market_core::{DataSource, Timeframe};
@@ -48,9 +49,16 @@ impl ChartWorkspace {
             return;
         };
         let daily = !chart.timeframe_in(shared).is_intraday();
+        let grid = chart.grid();
+        let candles = displayed_candles(&chart.candles, self.replay.cut_for(chart, shared));
+        let local = |time| bar_local_ms(time, daily.then_some(grid));
+        let shown = chart
+            .chart
+            .shown_span(candles)
+            .map(|(first, last)| (local(first), local(last)));
         self.focus_chart(chart_id);
         self.close_go_to();
-        self.go_to.sheet.open(daily);
+        self.go_to.sheet.open(daily, shown);
         self.go_to.open = Some(chart_id);
     }
 
@@ -155,7 +163,7 @@ impl ChartWorkspace {
                 let replay_ms = self.replay.cut_for(chart, shared);
                 let candles = displayed_candles(&chart.candles, replay_ms);
                 let grid = chart.grid();
-                let moved = chart.chart.go_to(target, candles, grid);
+                let moved = chart.chart.go_to(target, candles, grid, timeframe);
                 self.close_go_to();
                 match moved {
                     Scrolled::Done => {}
