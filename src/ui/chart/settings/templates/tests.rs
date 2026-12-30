@@ -97,29 +97,57 @@ fn saving_a_template_snapshots_the_chart_and_closes_the_dialog() {
 }
 
 #[test]
-fn a_duplicate_or_empty_name_keeps_the_dialog_open_with_the_reason() {
+fn a_preset_s_name_or_an_empty_one_keeps_the_dialog_open() {
     let (store, mut state, mut card) = (shared(), TemplateState::default(), styled_card());
-    open_save(&mut state, "Same");
+    open_save(&mut state, BUILT_INS[0].name);
     run(&mut state, &store, &mut card, Some(egui::Key::Enter));
-    open_save(&mut state, "same");
-    run(&mut state, &store, &mut card, Some(egui::Key::Enter));
-    assert!(state.has_dialog(), "refused, so the user can fix it");
     let Some(Dialog::Save {
         error: Some(error), ..
     }) = &state.dialog
     else {
-        panic!("the reason is shown");
+        panic!("a preset cannot be replaced, so the reason is shown");
     };
     assert!(error.contains("already exists"), "{error}");
-    assert_eq!(
-        ChartTemplateStore::new(store.clone()).book().saved().len(),
-        1
-    );
     // A blank name cannot even be confirmed.
     open_save(&mut state, "   ");
     run(&mut state, &store, &mut card, Some(egui::Key::Enter));
     assert!(state.has_dialog());
-    assert_eq!(ChartTemplateStore::new(store).book().saved().len(), 1);
+    assert!(ChartTemplateStore::new(store).book().saved().is_empty());
+}
+
+#[test]
+fn a_saved_template_s_name_offers_to_replace_it() {
+    let (store, mut state, mut card) = (shared(), TemplateState::default(), styled_card());
+    let id = state
+        .templates(&store)
+        .save("Same", "kept", &card.appearance())
+        .expect("saved");
+    card.appearance_mut().canvas.margins.top = 40;
+    let saved = || {
+        ChartTemplateStore::new(store.clone())
+            .book()
+            .saved()
+            .to_vec()
+    };
+
+    open_save(&mut state, "same");
+    run(&mut state, &store, &mut card, Some(egui::Key::Enter));
+    assert!(matches!(state.dialog, Some(Dialog::Replace { .. })));
+    // Cancel goes back to the name, with nothing changed.
+    run(&mut state, &store, &mut card, Some(egui::Key::Escape));
+    assert!(matches!(&state.dialog, Some(Dialog::Save { name, .. }) if name == "same"));
+    assert_eq!(saved()[0].appearance.canvas.margins.top, 10);
+
+    open_save(&mut state, "same");
+    run(&mut state, &store, &mut card, Some(egui::Key::Enter));
+    run(&mut state, &store, &mut card, Some(egui::Key::Enter));
+    assert!(!state.has_dialog());
+    let after = saved();
+    assert_eq!(after.len(), 1);
+    assert_eq!((after[0].id, after[0].name.as_str()), (id, "Same"));
+    assert_eq!(after[0].appearance, card.appearance());
+    // No description typed: the template keeps its own.
+    assert_eq!(after[0].description.as_deref(), Some("kept"));
 }
 
 #[test]
@@ -158,6 +186,11 @@ fn every_dialog_draws() {
             description: String::new(),
             focus: true,
             error: Some("A template with that name already exists.".into()),
+        },
+        Dialog::Replace {
+            id,
+            name: "kept".into(),
+            description: String::new(),
         },
         Dialog::Manage(Manage::default()),
         Dialog::Manage(Manage {

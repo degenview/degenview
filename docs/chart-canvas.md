@@ -490,6 +490,9 @@ market, not the look.
 - **Menu** (chart settings, beside the Reset button of Appearance and Canvas): Save current settings as template…, the apply scope
   (*Apply appearance and canvas* / *Apply colors and canvas only*), My templates, Presets,
   Manage Templates…, Apply current settings to all charts…, Reset chart appearance to defaults….
+- **Saving under a saved template's name** (ignoring case) asks whether to replace it. Replace keeps
+  its id and name, so new charts that start from it follow, takes the chart's look, and takes the
+  description only if one was typed. A preset's name is refused.
 - **Colors and canvas only** is DegenView's own addition. It keeps the target's chart type and
   what its bars are built from (brick/reversal/range sizes and sources, line count), checked
   against `Construction::of` for every type, so its data does not move.
