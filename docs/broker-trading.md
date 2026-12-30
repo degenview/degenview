@@ -117,7 +117,9 @@ single cancel, is a setting (Settings ▸ Brokers; the defaults ask for orders a
 single cancel) and holds for every cross beside an order: in the panel, in the order sheet and on a chart. The dialog starts with no button focused, so a stray Enter sends nothing. The order
 is then handed to the runtime, which records it in the pending journal before it sends it, sends it
 once, and shows it as *Sending* / *Unconfirmed* until the broker lists it. A lost order the broker still does not
-list after two minutes is removed and announced as not placed (`NoticeKind::NotPlaced`), once.
+list after two minutes is removed and announced as not placed (`NoticeKind::NotPlaced`), once. "Check" on an
+unconfirmed row looks it up now and never sends it: an order that did not arrive was approved for another moment,
+so it is set up again, with a new check and its question.
 
 ## Editing and cancelling
 
@@ -231,7 +233,7 @@ request descriptions for the checklist.
 ## Not done yet / not verified
 
 * **The venue layer is the path for the panel and the chart.** What the screens *ask* a broker goes
-  through `BrokerCommands` (`trading/broker/commands.rs`: retry, cancel, paged history and fills, and
+  through `BrokerCommands` (`trading/broker/commands.rs`: look-up, cancel, paged history and fills, and
   the edit: the crate's `edit_session::EditSession`, worded by `trading/edit/`); what they *read* goes through `TradingBackend`; a test
   fails if `ui/` or `workspace/` name a broker's runtime or the host (Settings ▸ Brokers excepted).
   Still on `BrokerHost`: Settings ▸ Brokers (it manages connections). The user's choices are

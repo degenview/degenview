@@ -278,7 +278,7 @@ pub fn orders(
             9 if row.unconfirmed => {
                 let clicked = kit::push_button(ui, None, tr!("Check"), true)
                     .on_hover_text(tr!(
-                        "Look the order up at the venue; sends it again only if it is not there"
+                        "Look the order up at the venue. It is never sent again from here."
                     ))
                     .clicked();
                 if clicked {

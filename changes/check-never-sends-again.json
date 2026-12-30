@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 7,
+    "text": {
+      "en": "“Check” on an unconfirmed order now only looks the order up. It no longer sends it again when the broker does not know it.",
+      "de": "„Prüfen“ bei einer unbestätigten Order schlägt die Order jetzt nur noch nach. Sie wird nicht mehr erneut gesendet, wenn der Broker sie nicht kennt.",
+      "es": "«Comprobar» en una orden sin confirmar ahora solo consulta la orden. Ya no la vuelve a enviar si el bróker no la conoce.",
+      "hi": "अपुष्ट ऑर्डर पर “जाँचें” अब केवल ऑर्डर का पता लगाता है। ब्रोकर के पास ऑर्डर न होने पर अब इसे दोबारा नहीं भेजा जाता।",
+      "pl": "„Sprawdź” przy niepotwierdzonym zleceniu teraz tylko wyszukuje zlecenie. Nie wysyła go już ponownie, gdy broker go nie zna.",
+      "ru": "«Проверить» у неподтверждённого ордера теперь только ищет ордер у брокера. Если брокер его не знает, ордер больше не отправляется повторно.",
+      "zh": "对未确认的订单点击“检查”，现在只会查询该订单。当券商没有该订单时，不会再重新发送。",
+      "zh-Hant": "對未確認的委託單按「檢查」，現在只會查詢該委託單。當券商沒有該委託單時，不會再重新送出。"
+    }
+  }
+]

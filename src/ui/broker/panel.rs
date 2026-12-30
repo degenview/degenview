@@ -12,13 +12,15 @@
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
-use degenview_brokers::{Decimal, OrderId, Side};
+use degenview_brokers::{Decimal, LookedUp, OrderId, Side};
 use eframe::egui::{self, Color32, Id};
 
 use crate::i18n::{tr, tr_c, tr_n};
 use crate::model::broker::ticket::{self as rules};
 use crate::trading::backend::TradingBackend;
-use crate::trading::broker::commands::{Answer, BrokerCommands, CancelReport, HistoryChoice};
+use crate::trading::broker::commands::{
+    Answer, BrokerCommands, CancelReport, HistoryChoice, look_up_report,
+};
 use crate::trading::edit::{
     EditEvent, EditForm, EditFrame, EditSession, EditVenue, EditView, ReviewLine, Step,
 };
@@ -196,7 +198,7 @@ pub struct Told {
 
 enum Flight {
     Cancel(Answer<CancelReport>),
-    Retry(Answer<()>),
+    LookUp(Answer<LookedUp>),
 }
 
 struct CancelAsk {
@@ -672,11 +674,7 @@ pub fn poll_flights(ctx: &egui::Context, state: &mut BrokerPanelState) {
             Flight::Cancel(task) => task
                 .poll()
                 .map(|answer| answer.clone().map(|report| (report.text, report.error))),
-            Flight::Retry(task) => task.poll().map(|answer| {
-                answer
-                    .clone()
-                    .map(|()| (tr!("The order was found and is placed.").to_owned(), false))
-            }),
+            Flight::LookUp(task) => task.poll().map(|answer| answer.clone().map(look_up_report)),
         };
         let is_done = said.is_some();
         done.extend(said.map(|said| (broker.clone(), said)));
@@ -711,7 +709,7 @@ fn orders_tab(
                 if let Some(commands) = commands {
                     state.set_off(
                         commands.broker_name(),
-                        Flight::Retry(commands.retry(&id)),
+                        Flight::LookUp(commands.look_up(&id)),
                         tr!("Looking the order up at the broker…"),
                     );
                 }

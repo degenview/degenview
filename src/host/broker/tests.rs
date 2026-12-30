@@ -467,6 +467,45 @@ fn the_screens_never_hold_a_brokers_runtime() {
     }
 }
 
+/// Nothing sends an order a second time. One whose answer was lost is looked up
+/// (`BrokerRuntime::look_up`); what never arrived the user sets up anew, with a new check and its
+/// question. The crate's `retry` sends, and margin orders must not go without that question.
+#[test]
+fn the_app_never_asks_a_broker_to_send_an_order_again() {
+    // Whitespace aside, so that a call broken over lines is found too.
+    let sends_again = |text: &str| {
+        let text: String = text.split_whitespace().collect();
+        let calls = [
+            "runtime.retry(",
+            "runtime().retry(",
+            "Runtime::retry",
+            "submit::retry",
+        ];
+        let holds_one = text.contains("BrokerRuntime") || text.contains(".runtime(");
+        calls.iter().any(|call| text.contains(call)) || (holds_one && text.contains(".retry("))
+    };
+    assert!(sends_again(
+        "host\n    .runtime(id)?\n    .retry(client_id)"
+    ));
+    assert!(sends_again("let runtime = x; runtime\n.retry(id)"));
+    assert!(!sends_again(
+        "runtime.look_up(id, account); state.preview.retry(now)"
+    ));
+
+    let mut files = Vec::new();
+    rust_files(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+        &mut files,
+    );
+    assert!(files.len() > 100, "the sources are read");
+    for (name, text) in files {
+        assert!(
+            name.ends_with("host/broker/tests.rs") || !sends_again(&text),
+            "{name} sends an order again: look it up instead"
+        );
+    }
+}
+
 /// Live trading has no path to scripts, alerts, webhooks or MCP: nothing in them may name the
 /// broker crate, its host, the trading hub or what stands on them. A future automated-trading
 /// feature needs its own design and its own permission, not a side door through one of these.

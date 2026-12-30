@@ -6,7 +6,9 @@
 
 use crate::i18n::{tr, tr_n};
 use degenview_brokers::model::orders::{CancelOutcome, CancelResult};
+use degenview_brokers::{LookedUp, OrderStatus};
 
+use crate::model::broker::ticket::status_label;
 use crate::trading::edit::EditVenue;
 use crate::trading::model::{FillRow, OrderRow, Page};
 use crate::trading::task::Task;
@@ -37,9 +39,9 @@ pub trait BrokerCommands: EditVenue {
     fn broker_name(&self) -> String;
 
     /// Looks an unconfirmed order up at the broker (`id` is its row's id), for the account on
-    /// screen: a record of another account is not this one's to look up. It is placed if the broker
-    /// never saw it.
-    fn retry(&self, id: &str) -> Answer<()>;
+    /// screen: a record of another account is not this one's to look up. Nothing is sent, whatever is
+    /// found: an order that never arrived is set up anew, with a new check and its question.
+    fn look_up(&self, id: &str) -> Answer<LookedUp>;
 
     /// Asks the broker to cancel the orders with these ids. An order stays listed until the broker
     /// confirms.
@@ -50,6 +52,36 @@ pub trait BrokerCommands: EditVenue {
 
     /// One page of fills, newest first; `cursor` continues a list.
     fn fills(&self, cursor: Option<String>) -> Answer<Page<FillRow>>;
+}
+
+/// What looking an unconfirmed order up came to, in words, and whether it is a problem.
+pub fn look_up_report(found: LookedUp) -> (String, bool) {
+    match found {
+        LookedUp::Found(status) => (
+            tr!(
+                "The order was found. Its status: {status}.",
+                status = status_label(status).0
+            ),
+            matches!(
+                status,
+                OrderStatus::Failed | OrderStatus::Cancelled | OrderStatus::Expired
+            ),
+        ),
+        LookedUp::NotPlaced => (
+            tr!(
+                "The broker does not have the order and it can no longer arrive: it was not placed. Set it up again if you still want it."
+            )
+            .to_owned(),
+            true,
+        ),
+        LookedUp::NotListedYet => (
+            tr!(
+                "The broker does not list the order yet. It can still arrive, so it stays unconfirmed. Nothing was sent again."
+            )
+            .to_owned(),
+            false,
+        ),
+    }
 }
 
 /// What a set of cancel answers says, and whether it is a problem: a sentence for the requests and
@@ -102,6 +134,20 @@ mod tests {
         CancelResult {
             order_id: OrderId::new("a"),
             outcome,
+        }
+    }
+
+    /// Found is not the same as placed: the order may have filled, or be over.
+    #[test]
+    fn an_order_that_was_found_is_told_with_its_status() {
+        for (status, words, error) in [
+            (OrderStatus::Open, "Open", false),
+            (OrderStatus::Filled, "Filled", false),
+            (OrderStatus::Cancelled, "Cancelled", true),
+            (OrderStatus::Failed, "Rejected", true),
+        ] {
+            let said = format!("The order was found. Its status: {words}.");
+            assert_eq!(look_up_report(LookedUp::Found(status)), (said, error));
         }
     }
 

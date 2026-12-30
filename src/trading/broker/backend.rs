@@ -14,7 +14,7 @@ use degenview_brokers::model::reducer::{OrderView, OverlayKind};
 use degenview_brokers::model::valuation;
 use degenview_brokers::{
     AccountId, Broker, BrokerError, BrokerSnapshot, Capabilities, ClientOrderId, Decimal,
-    ErrorKind, LiveFill, LiveOrder, MarginMode, MarketRef, OrderId, OrderKind, OrderSize,
+    ErrorKind, LiveFill, LiveOrder, LookedUp, MarginMode, MarketRef, OrderId, OrderKind, OrderSize,
     OrderStatus, OrderType, Pending, PendingState, PendingView, Position, PositionSide,
     ProductResolution, ProductSpec, Quote, Side, Status, TifKind,
 };
@@ -157,13 +157,14 @@ impl BrokerCommands for BrokerBackend {
         self.info().name
     }
 
-    fn retry(&self, id: &str) -> Answer<()> {
+    fn look_up(&self, id: &str) -> Answer<LookedUp> {
         let account = self
             .snapshot()
             .and_then(|snapshot| snapshot.account.as_ref().map(|account| account.id.clone()));
         match (self.host.runtime(self.id()), account) {
             (Some(runtime), Some(account)) => {
-                answer(runtime.retry(ClientOrderId(id.to_owned()), account), |_| ())
+                let found = runtime.look_up(ClientOrderId(id.to_owned()), account);
+                answer(found, |found| found)
             }
             _ => Task::ready(Err(not_connected_text().to_owned())),
         }

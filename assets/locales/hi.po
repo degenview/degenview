@@ -339,6 +339,11 @@ msgstr "ऑर्डर अभी भेजा जा रहा है।"
 msgid "The order is not confirmed yet. Check it in the orders panel first."
 msgstr "ऑर्डर की अभी पुष्टि नहीं हुई है। पहले ऑर्डर पैनल में उसकी जाँच करें।"
 
+#: src/ui/broker/positions.rs
+msgctxt "stop loss or take profit"
+msgid "None"
+msgstr "कोई नहीं"
+
 #: src/model/broker/ticket.rs
 msgid "A cancel is in progress for this order."
 msgstr "इस ऑर्डर को रद्द किया जा रहा है।"
@@ -9842,8 +9847,16 @@ msgid "Look for a newer version"
 msgstr "नया वर्शन खोजें"
 
 #: src/ui/trade/tables.rs
-msgid "Look the order up at the venue; sends it again only if it is not there"
-msgstr "प्लेटफ़ॉर्म पर ऑर्डर खोजें; वहाँ न होने पर ही उसे दोबारा भेजा जाता है"
+msgid "Look the order up at the venue. It is never sent again from here."
+msgstr "प्लेटफ़ॉर्म पर ऑर्डर खोजें। यहाँ से उसे कभी दोबारा नहीं भेजा जाता।"
+
+#: src/trading/broker/commands.rs
+msgid "The broker does not have the order and it can no longer arrive: it was not placed. Set it up again if you still want it."
+msgstr "ब्रोकर के पास यह ऑर्डर नहीं है और अब यह पहुँच भी नहीं सकता: यह नहीं लगाया गया। अगर अब भी चाहिए, तो इसे फिर से तैयार करें।"
+
+#: src/trading/broker/commands.rs
+msgid "The broker does not list the order yet. It can still arrive, so it stays unconfirmed. Nothing was sent again."
+msgstr "ब्रोकर अभी यह ऑर्डर नहीं दिखाता। यह अब भी पहुँच सकता है, इसलिए अपुष्ट रहता है। कुछ भी दोबारा नहीं भेजा गया।"
 
 #: src/ui/settings/pine_studio/font_picker/mod.rs
 msgid "Looking for installed fonts…"
@@ -18116,8 +18129,8 @@ msgid "The order is not complete."
 msgstr "ऑर्डर की जानकारी अधूरी है।"
 
 #: src/ui/broker/panel.rs
-msgid "The order was found and is placed."
-msgstr "ऑर्डर मिल गया है और लगा हुआ है।"
+msgid "The order was found. Its status: {status}."
+msgstr "ऑर्डर मिल गया है। इसकी स्थिति: {status}।"
 
 #: src/ui/chart/settings/canvas.rs
 msgid "The page the chart is drawn on. Colors you leave alone follow the app theme."
