@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 5,
+    "text": {
+      "en": "The cross beside an order in the order sheet now asks first when “Ask before cancelling a single order” is on, as the trading panel and the chart do.",
+      "de": "Das Kreuz neben einer Order in der Ordermaske fragt jetzt zuerst nach, wenn „Vor dem Stornieren einer einzelnen Order fragen“ eingeschaltet ist, wie im Trading-Panel und im Chart.",
+      "es": "La cruz junto a una orden en el panel de órdenes ahora pregunta primero si «Preguntar antes de cancelar una orden suelta» está activado, como el panel de trading y el gráfico.",
+      "hi": "ऑर्डर पैनल में ऑर्डर के पास का क्रॉस अब पहले पूछता है, जब “एक ऑर्डर रद्द करने से पहले पूछें” चालू हो, जैसे ट्रेडिंग पैनल और चार्ट में।",
+      "pl": "Krzyżyk obok zlecenia w panelu zleceń pyta teraz najpierw o zgodę, gdy włączono „Zapytaj przed anulowaniem pojedynczego zlecenia”, tak jak panel handlowy i wykres.",
+      "ru": "Крестик рядом с ордером в бланке ордера теперь сначала спрашивает, если включено «Спрашивать перед отменой одного ордера», как это делают панель торговли и график.",
+      "zh": "开启“撤销单个订单前先询问”后，下单面板中订单旁的叉号现在也会先询问，与交易面板和图表一致。",
+      "zh-Hant": "開啟「取消單筆委託單前先詢問」後，下單面板中委託單旁的叉號現在也會先詢問，與交易面板和圖表一致。"
+    }
+  }
+]

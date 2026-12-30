@@ -57,11 +57,13 @@ pub struct SheetInput<'a> {
     pub face: Option<MarketFace>,
     /// The user asked to confirm resting (limit and stop) orders too.
     pub confirm_resting: bool,
+    /// The user asked to be asked before a single order is cancelled.
+    pub confirm_cancel: bool,
     /// A replay is running: no order may be started from its prices.
     pub replay: bool,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SheetAction {
     PickVenue(TradingVenue),
     /// "Add broker…": show the list of venues in Settings.
@@ -70,6 +72,8 @@ pub enum SheetAction {
     Connect(TradingVenue),
     /// A venue needs the user in Settings (a rejected key).
     OpenSettings,
+    /// Ask whether to cancel this order, and cancel it if so.
+    AskCancel(String),
     /// The sheet's ✕.
     Close,
 }
@@ -267,8 +271,9 @@ fn body(
         rules: &rules,
         replay: input.replay,
         confirm_resting: input.confirm_resting,
+        confirm_cancel: input.confirm_cancel,
     };
-    form::show(ui, state, &context);
+    actions.extend(form::show(ui, state, &context).map(SheetAction::AskCancel));
 }
 
 /// The market in focus: logo, symbol and pair, last price and its move.

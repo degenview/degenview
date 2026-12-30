@@ -130,6 +130,7 @@ impl Rig {
                 change: Some((1_350.0, 1.52)),
             }),
             confirm_resting: true,
+            confirm_cancel: false,
             replay: false,
         };
         let mut actions = Vec::new();

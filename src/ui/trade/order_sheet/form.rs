@@ -38,11 +38,18 @@ pub(super) struct FormContext<'a> {
     pub replay: bool,
     /// The user asked to confirm resting (limit and stop) orders too.
     pub confirm_resting: bool,
+    /// The user asked to be asked before a single order is cancelled.
+    pub confirm_cancel: bool,
 }
 
 /// Draws the form for the order in `state`, and moves the sheet on: the venue is asked about the
-/// order, the button sends or opens the review, and answers to sends and cancels are taken.
-pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormContext) {
+/// order, the button sends or opens the review, and answers to sends and cancels are taken. Answers
+/// the order whose cancel the user is to be asked about.
+pub(super) fn show(
+    ui: &mut egui::Ui,
+    state: &mut SheetState,
+    context: &FormContext,
+) -> Option<String> {
     let FormContext {
         info,
         backend,
@@ -51,6 +58,7 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
         rules,
         replay,
         confirm_resting,
+        confirm_cancel,
     } = *context;
     let now = Instant::now();
     state.draft.fit_to(&rules.caps);
@@ -329,7 +337,7 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
     ui.add_space(16.0);
     kit::panel_divider(ui);
     ui.add_space(8.0);
-    open_orders::show(ui, state, backend);
+    open_orders::show(ui, state, backend, confirm_cancel)
 }
 
 /// A number field with the check's complaint about `field` under it.

@@ -298,7 +298,8 @@ mod tests {
 
     use degenview_brokers::coinbase::fake::{CoinbaseExchange, credentials, generate_key_pem};
     use degenview_brokers::{
-        BrokerId, MemorySecretStore, OrderDraft, OrderKind, ProductId, Status, TimeInForce,
+        BrokerId, MemorySecretStore, OrderDraft, OrderKind, OrderStatus, ProductId, Status,
+        TimeInForce,
     };
     use eframe::egui;
 
@@ -307,6 +308,7 @@ mod tests {
     use crate::host::paper::PaperHost;
     use crate::host::trading::TradingHub;
     use crate::model::broker::venue::TradingVenue;
+    use crate::ui::render_tests::Clicker;
     use crate::workspace::test_support::empty_workspace;
     use degenview_market_core::lock::lock;
     use degenview_market_core::{DataSource, InstrumentId};
@@ -549,6 +551,67 @@ mod tests {
             !line.can_cancel && !line.can_edit,
             "nothing more can be asked of it"
         );
+    }
+
+    /// The cross beside an order in the order sheet follows the user's choice, as the panel's and the
+    /// chart's do, and the question stands whether or not the panel is open.
+    #[test]
+    fn the_cross_in_the_order_sheet_asks_when_the_user_wants_to_be_asked() {
+        let ((host, exchange, hub), _turn) = shared();
+        let mut workspace = workspace(hub);
+        workspace.trade.sheet_visible = true;
+        let on_coinbase = workspace.charts[0].id;
+        workspace.focus_chart(on_coinbase);
+        let runtime = host.runtime(ID).unwrap();
+        let placed = runtime
+            .submit(
+                limit(Side::Buy, "81234.00"),
+                crate::host::broker::account_of(&runtime),
+            )
+            .wait()
+            .unwrap();
+        let has_status = |status| {
+            let snapshot = host.snapshot(ID).unwrap();
+            let mut orders = snapshot.orders.iter().map(|view| &view.order);
+            orders.any(|order| order.id == placed.order_id && order.status == status)
+        };
+        wait("the order", || has_status(OrderStatus::Open));
+        let cancels = || {
+            exchange.rest.with_state(|s| {
+                let is_cancel = |r: &&String| r.contains("batch_cancel");
+                s.requests_seen.iter().filter(is_cancel).count()
+            })
+        };
+        let before = cancels();
+        let venue = TradingVenue::Broker(ID);
+        let chosen = hub.prefs(venue).unwrap();
+        let mut screen = Clicker::new(egui::vec2(360.0, 1_600.0));
+        for asks in [true, false] {
+            let mut prefs = chosen.clone();
+            prefs.confirm_single_cancel = asks;
+            hub.set_prefs(venue, prefs);
+            let mut body = |ui: &mut egui::Ui| {
+                workspace.show_trade_sheet(ui);
+            };
+            for _ in 0..3 {
+                screen.frame(Vec::new(), &mut body);
+            }
+            // The newest order comes first.
+            let crosses = screen.buttons("Cancel this order");
+            let cross = crosses.iter().find(|(_, can_be_pressed)| *can_be_pressed);
+            let Some((cross, _)) = cross else {
+                panic!("no cross among {:?}", screen.words());
+            };
+            screen.click_at(cross.center(), &mut body);
+            assert_eq!(workspace.trade.broker_panel.cancel_ask_open(), asks);
+            if asks {
+                assert_eq!(cancels(), before, "nothing is cancelled before the answer");
+                assert!(!workspace.trade.panel_visible);
+                workspace.trade.broker_panel = Default::default();
+            }
+        }
+        wait("the cancel request", || cancels() == before + 1);
+        hub.set_prefs(venue, chosen);
     }
 
     #[test]
