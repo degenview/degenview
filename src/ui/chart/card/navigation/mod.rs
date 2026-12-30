@@ -81,7 +81,7 @@ impl Regions {
 /// What a press that became a drag is doing.
 pub(super) enum Kind {
     /// Dragging the chart; `vertical` is false in a pane, which has no price scale to move.
-    Pan { drag: PanGesture, vertical: bool },
+    Pan { drag: PanGesture },
     /// Dragging the price axis.
     PriceAxis { origin: VerticalViewport },
     /// Dragging the axis of the pane of script `id`.
@@ -398,10 +398,10 @@ impl ChartCard {
             },
             // A folded pane's strip has no scale: it pans, as the rest of a pane does.
             Region::Plot | Region::Pane | Region::PaneAxis => {
-                let shown = nav.shown.unwrap_or_else(|| PriceRange::new(0.0, 1.0));
+                // Only the main plot has prices to move; a pane scrolls through time.
+                let shown = nav.shown.filter(|_| region == Region::Plot);
                 Kind::Pan {
                     drag: PanGesture::begin(&self.viewport, shown),
-                    vertical: region == Region::Plot && nav.shown.is_some(),
                 }
             }
             Region::PriceAxis if nav.shown.is_some() => Kind::PriceAxis {
@@ -431,14 +431,10 @@ impl ChartCard {
                 scale.stretch(&origin, taller, false);
                 self.set_pane_zoom(id, scale.zoom);
             }
-            Kind::Pan { drag, vertical } => {
+            Kind::Pan { drag } => {
                 // Dragged content follows the pointer: on an inverted scale a drag down shows
                 // lower prices, not higher.
-                let dy = match (*vertical, nav.inverted) {
-                    (false, _) => 0.0,
-                    (true, false) => dy,
-                    (true, true) => -dy,
-                };
+                let dy = if nav.inverted { -dy } else { dy };
                 drag.update(
                     &mut self.viewport,
                     (dx, dy),
