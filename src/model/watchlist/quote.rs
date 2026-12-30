@@ -1,7 +1,8 @@
 //! What a watchlist row shows for one market. Transient: never stored with a
 //! watchlist, and a missing value stays `None` so the row shows a dash, not zero.
 
-use crate::format::{COUNT_UNITS, in_currency};
+use crate::format::in_currency;
+use crate::i18n::number::{abbreviate, trimmed};
 use crate::i18n::{tr, tr_c};
 use crate::model::PriceFormat;
 use degenview_market_core::DataSource;
@@ -682,7 +683,7 @@ pub fn volume_text(quote: Option<&WatchlistQuote>, currency: &str) -> String {
     let Some(volume) = quote.volume else {
         return MISSING.to_owned();
     };
-    let text = compact_number(volume);
+    let text = column_number(volume);
     if quote.volume_kind == Some(VolumeKind::QuoteCurrency) {
         in_currency(&text, Some(currency))
     } else {
@@ -692,32 +693,48 @@ pub fn volume_text(quote: Option<&WatchlistQuote>, currency: &str) -> String {
 
 /// 1,234 → "1.23K", 5,600,000 → "5.6M".
 pub fn compact_number(value: f64) -> String {
-    for (divisor, suffix) in COUNT_UNITS {
-        if value.abs() >= divisor {
-            return format!("{}{suffix}", trimmed(value / divisor));
-        }
-    }
-    trimmed(value)
+    let (figure, unit) = abbreviate(value, |_, _| 2);
+    format!("{}{unit}", trimmed(&figure))
 }
 
-/// A count as a detail panel writes it: always two decimals, the unit apart: "22.68 M".
+/// [`compact_number`] for a label of a scale whose labels stand `step` apart: as many more
+/// decimals as two neighbours need to read differently.
+pub fn compact_tick(value: f64, step: f64) -> String {
+    let (figure, unit) = abbreviate(value, |divisor, _| {
+        let needed = -(step.abs() / divisor).log10();
+        if needed.is_finite() {
+            needed.ceil().clamp(2.0, 8.0) as usize
+        } else {
+            2
+        }
+    });
+    format!("{}{unit}", trimmed(&figure))
+}
+
+/// [`compact_number`] for a column with no room to spare: four significant digits at most, so
+/// 123,456,789 is "123.5M" and 22,681,234 in Chinese "2268万".
+fn column_number(value: f64) -> String {
+    let (figure, unit) = abbreviate(value, |divisor, scaled| {
+        if scaled >= 1_000.0 {
+            0
+        } else if scaled >= 100.0 && divisor > 1.0 {
+            1
+        } else {
+            2
+        }
+    });
+    format!("{}{unit}", trimmed(&figure))
+}
+
+/// A count as a detail panel writes it: always two decimals, a Latin unit apart ("22.68 M") and a
+/// Chinese one against the figure ("2268.12万").
 pub fn spaced_number(value: f64) -> String {
-    for (divisor, suffix) in COUNT_UNITS {
-        if value.abs() >= divisor {
-            return format!("{:.2} {suffix}", value / divisor);
-        }
+    let (figure, unit) = abbreviate(value, |_, _| 2);
+    if unit.is_empty() {
+        return trimmed(&figure).to_owned();
     }
-    trimmed(value)
-}
-
-/// At most two decimals, trailing zeros dropped.
-fn trimmed(value: f64) -> String {
-    let text = format!("{value:.2}");
-    if text.contains('.') {
-        text.trim_end_matches('0').trim_end_matches('.').to_owned()
-    } else {
-        text
-    }
+    let gap = if unit.is_ascii() { " " } else { "" };
+    format!("{figure}{gap}{unit}")
 }
 
 #[cfg(test)]
@@ -1280,6 +1297,22 @@ mod tests {
         assert_eq!(spaced_number(22_680_000.0), "22.68 M");
         assert_eq!(spaced_number(250_200_000_000.0), "250.20 B");
         assert_eq!(spaced_number(12.5), "12.5");
+        assert_eq!(compact_number(123_456_789.0), "123.46M");
+        assert_eq!(column_number(123_456_789.0), "123.5M");
+        assert_eq!(compact_number(999_999.0), "1M");
+        assert_eq!(spaced_number(999_999.0), "1.00 M");
+        let zh = crate::i18n::Locale::from_tag("zh").unwrap();
+        crate::i18n::with_locale(zh, || {
+            assert_eq!(compact_number(1_234.0), "1234");
+            assert_eq!(compact_number(5_600_000.0), "560万");
+            assert_eq!(compact_number(-350_000_000.0), "-3.5亿");
+            assert_eq!(compact_number(2_000_000_000_000.0), "2万亿");
+            assert_eq!(spaced_number(22_680_000.0), "2268.00万");
+            assert_eq!(compact_number(22_681_234.0), "2268.12万");
+            assert_eq!(column_number(22_681_234.0), "2268万");
+            assert_eq!(compact_number(99_999_999.0), "1亿");
+            assert_eq!(compact_number(9_999.999), "1万");
+        });
     }
 
     #[test]

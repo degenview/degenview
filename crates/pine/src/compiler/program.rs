@@ -15,6 +15,7 @@ use crate::syntax::ast::{Expression, Statement};
 use crate::{Diagnostic, ValueType};
 use degenview_alert_core::PineAlertSignalKind;
 use degenview_market_core::Kline;
+use degenview_market_core::market::bucket::Calendar;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum ScriptType {
@@ -320,6 +321,9 @@ pub struct VisualOutput {
     pub overlay: bool,
     /// Number of bars the script ran over.
     pub bar_count: usize,
+    /// The calendar those bars follow, by which a time in the output is shown; `None` on a
+    /// price-based chart.
+    pub calendar: Option<Calendar>,
     pub plots: Vec<PlotOutput>,
     pub hlines: Vec<HorizontalLine>,
     pub markers: Vec<MarkerOutput>,
@@ -520,6 +524,9 @@ pub struct CompiledProgram {
     pub overload_calls: HashMap<usize, std::sync::Arc<Overload>>,
     /// The `fill()` call sites whose colours are all `const`.
     pub constant_fills: HashSet<usize>,
+    /// The `nz()` call sites that give an int: an `na` has no type at run time, so what they give
+    /// where there is nothing to give it from is decided here.
+    pub int_nz: HashSet<usize>,
     /// What each `request.security` call of the script gives before its expression has a value, by
     /// call-site number (see [`Blank`](crate::syntax::ast::Blank)).
     pub request_blanks: HashMap<usize, crate::syntax::ast::Blank>,

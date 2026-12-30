@@ -2,7 +2,7 @@
 //! and how their repeats are found.
 //!
 //! **Cycles are measured in bars, not in clock time.** A cycle's period is the distance between
-//! its anchors in the chart's bar index (`TimeIndex::index_of`, fractional between bars), because
+//! its anchors in the chart's bar index (`TimeIndex::index_of`), because
 //! TradingView's three help pages position every cycle anchor by a bar number, and because a
 //! market that closes at weekends has no bars there: a cycle of five bars still lands five bars
 //! on, not five days. The anchors stay times, so the cycle follows a timeframe switch to the same

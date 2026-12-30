@@ -15,7 +15,10 @@ fn card_of(rig: &Rig) -> (Anchor, LinkCard) {
 
 fn rect_of(rig: &Rig) -> Rect {
     let (anchor, card) = card_of(rig);
-    Rect::from_min_size(rig.px(anchor), vec2(card.size[0], card.size[1]))
+    Rect::from_min_size(
+        rig.proj().exact_point(anchor),
+        vec2(card.size[0], card.size[1]),
+    )
 }
 
 /// A post card placed by a click and left selected.

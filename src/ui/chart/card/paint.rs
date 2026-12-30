@@ -1,10 +1,11 @@
 //! The live chart's layers under the crosshair: the grid, the series, volume, the built-in
 //! indicators, trend-flip markers, the last price and the time axis.
 
-use super::overlays::SessionTag;
+use super::overlays::PriceTag;
 use super::*;
 use crate::model::IndicatorConfig;
 use crate::model::VOLUME_FOLLOW_ALPHA;
+use crate::model::chart::canvas::PriceMarkStyle;
 use crate::ui::chart::price_text::on_color;
 use crate::ui::chart::series::snap_column;
 use crate::ui::chart::time_tag;
@@ -343,6 +344,7 @@ impl ChartCard {
             };
             let x = x_for(index);
             let color = colors.side(bullish);
+            let ink = on_color(color);
             let galley = painter.layout_no_wrap(
                 if bullish {
                     tr!("Bullish")
@@ -351,7 +353,7 @@ impl ChartCard {
                 }
                 .to_owned(),
                 FontId::proportional(TREND_FLIP_LABEL_FONT_SIZE),
-                Color32::WHITE,
+                ink,
             );
             let label_size = galley.size() + TREND_FLIP_LABEL_PAD * 2.0;
             let group_height = TREND_FLIP_MARKER_SIZE + TREND_FLIP_LABEL_GAP + label_size.y;
@@ -388,8 +390,41 @@ impl ChartCard {
 
             let pill = Rect::from_center_size(Pos2::new(label_center_x, label_y), label_size);
             painter.rect_filled(pill, label_size.y / 2.0, color);
-            painter.galley(pill.min + TREND_FLIP_LABEL_PAD, galley, Color32::WHITE);
+            painter.galley(pill.min + TREND_FLIP_LABEL_PAD, galley, ink);
         }
+    }
+
+    /// A price-based chart's own last close, which is not what the market last traded at: a
+    /// dashed line, and the outlined tag it wants on the axis, placed with the others
+    /// ([`Self::paint_overlay_tags`]). The solid tag stays the market's.
+    pub(super) fn draw_constructed_last(
+        &self,
+        painter: &egui::Painter,
+        plot: Rect,
+        scale: &PriceScale,
+        bar: &Kline,
+        style: &CanvasStyle,
+    ) -> Option<PriceTag> {
+        let y = scale.y(bar.close);
+        if !plot.y_range().contains(y) {
+            return None;
+        }
+        let color = theme::text_secondary();
+        if style.last_price_line {
+            painter.extend(Shape::dashed_line(
+                &[Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
+                Stroke::new(1.0, color.gamma_multiply(0.7)),
+                3.0,
+                3.0,
+            ));
+        }
+        style.last_price_label.then(|| PriceTag {
+            y,
+            color,
+            price: scale.tag_label(self.price_format(), bar.close),
+            name: None,
+            outlined: true,
+        })
     }
 
     /// The last price: a dotted line across the plot and a tag on the axis, which carries the
@@ -402,45 +437,13 @@ impl ChartCard {
         painter: &egui::Painter,
         plot: Rect,
         rect: Rect,
+        backdrop: canvas::Backdrop,
         scale: &PriceScale,
         candles: &[Kline],
-        constructed_last: Option<&Kline>,
         countdown: Option<Countdown>,
         style: &CanvasStyle,
-        colors: BarColors,
+        chart_type: ChartType,
     ) -> Option<TagBand> {
-        // A price-based chart's own last close is not what the market last traded at: it gets its
-        // own dashed line and an outlined tag, and the solid tag stays the market's.
-        if let Some(bar) = constructed_last {
-            let y = scale.y(bar.close);
-            if plot.y_range().contains(y) {
-                let tint = theme::text_secondary();
-                if style.last_price_line {
-                    painter.extend(Shape::dashed_line(
-                        &[Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
-                        Stroke::new(1.0, tint.gamma_multiply(0.7)),
-                        3.0,
-                        3.0,
-                    ));
-                }
-                if style.last_price_label {
-                    let half = style.tag_half_height();
-                    let tag = Rect::from_min_max(
-                        Pos2::new(plot.right() + 3.0, y - half),
-                        Pos2::new(rect.right() - 3.0, y + half),
-                    );
-                    painter.rect_stroke(tag, 3.0, Stroke::new(1.0, tint), StrokeKind::Inside);
-                    price_text::paint(
-                        painter,
-                        tag.center(),
-                        Align2::CENTER_CENTER,
-                        &scale.tag_label(self.price_format(), bar.close),
-                        style.price_font(),
-                        tint,
-                    );
-                }
-            }
-        }
         let last = candles.last()?;
         let y = scale.y(last.close);
         if !plot.y_range().contains(y) {
@@ -450,23 +453,86 @@ impl ChartCard {
             .len()
             .checked_sub(2)
             .map(|before| candles[before].close);
-        let color = colors.of(last, previous_close);
-        // Dotted, so the line that follows the price reads apart from the grid and the drawings.
+        // A picked colour is the line's and the tag's alike, as on TradingView.
+        let picked = style.last_price_style.color.map(canvas::rgba);
+        let color = picked.unwrap_or_else(|| {
+            self.bar_colors(chart_type, backdrop.at(y), style.text_color)
+                .of(last, previous_close)
+        });
         if style.last_price_line {
-            canvas::horizontal(
-                painter,
-                (plot.left(), plot.right()),
-                y,
-                canvas::LineStyle {
-                    stroke: Stroke::new(1.0, color.gamma_multiply(0.65)),
-                    dash: crate::model::chart::kind::LineDash::Dotted,
-                },
-            );
+            Self::paint_price_line(painter, plot, y, style.last_price_style, color);
         }
         let price = style
             .last_price_label
             .then(|| scale.tag_label(self.price_format(), last.close));
         Self::paint_last_price_tag(painter, plot, rect, y, price, countdown, color, style)
+    }
+
+    /// The line of a price across the plot, in its mark's `color`: dotted, so a line that follows
+    /// a price reads apart from the grid and the drawings. A colour that was not picked is
+    /// softened under the tag's.
+    fn paint_price_line(
+        painter: &egui::Painter,
+        plot: Rect,
+        y: f32,
+        mark: PriceMarkStyle,
+        color: Color32,
+    ) {
+        let color = match mark.color {
+            Some(_) => color,
+            None => color.gamma_multiply(0.65),
+        };
+        canvas::horizontal(
+            painter,
+            (plot.left(), plot.right()),
+            y,
+            canvas::LineStyle {
+                stroke: Stroke::new(f32::from(mark.width), color),
+                dash: crate::model::chart::kind::LineDash::Dotted,
+            },
+        );
+    }
+
+    /// The highest and lowest prices of the bars in view: their lines, and the tags they want on
+    /// the axis, which are placed with the others ([`Self::paint_overlay_tags`]).
+    pub(super) fn draw_high_low(
+        &self,
+        painter: &egui::Painter,
+        plot: Rect,
+        scale: &PriceScale,
+        shown: &[Kline],
+        style: &CanvasStyle,
+    ) -> Vec<PriceTag> {
+        if !(style.high_low_label || style.high_low_line) {
+            return Vec::new();
+        }
+        let color = style
+            .high_low_style
+            .color
+            .map_or_else(theme::text_secondary, canvas::rgba);
+        let Some((low, high)) = self.high_low(shown) else {
+            return Vec::new();
+        };
+        let [high_name, low_name] = crate::model::labels::high_low_tags();
+        [(high, high_name), (low, low_name)]
+            .into_iter()
+            .filter_map(|(price, name)| {
+                let y = scale.y(price);
+                if !plot.y_range().contains(y) {
+                    return None;
+                }
+                if style.high_low_line {
+                    Self::paint_price_line(painter, plot, y, style.high_low_style, color);
+                }
+                style.high_low_label.then(|| PriceTag {
+                    y,
+                    color,
+                    price: scale.tag_label(self.price_format(), price),
+                    name: Some(name),
+                    outlined: false,
+                })
+            })
+            .collect()
     }
 
     /// The solid tag on the axis beside the last price's line at `y`: the `price`, the `countdown`,
@@ -570,7 +636,7 @@ impl ChartCard {
         plot: Rect,
         scale: &PriceScale,
         extended: Option<ExtendedQuote>,
-    ) -> Option<SessionTag> {
+    ) -> Option<PriceTag> {
         let extended = extended?;
         let y = scale.y(extended.price);
         if !plot.y_range().contains(y) {
@@ -586,11 +652,12 @@ impl ChartCard {
                 dash: crate::model::chart::kind::LineDash::Dotted,
             },
         );
-        Some(SessionTag {
+        Some(PriceTag {
             y,
             color,
             price: scale.tag_label(self.price_format(), extended.price),
-            name: crate::model::labels::extended_tag(extended.session),
+            name: Some(crate::model::labels::extended_tag(extended.session)),
+            outlined: false,
         })
     }
 

@@ -341,6 +341,58 @@ fn the_range_pill_says_what_it_waits_for_and_what_it_keeps() {
     assert!(one_day.contains(" – "), "{one_day}");
     state.set_range(at, at + 2 * 86_400_000);
     assert_eq!(range_label(&state).matches(", ").count(), 2);
+    // Daily bars of a stock, stamped at UTC midnight, are named by their dates.
+    state.calendar = daily_stock();
+    let day = 1_797_897_600_000;
+    state.set_range(day, day);
+    assert_eq!(range_label(&state), "Bar Dec 22, 2026");
+    state.set_range(day, day + 86_400_000);
+    assert_eq!(range_label(&state), "Dec 22, 2026 – Dec 23, 2026");
+    // The same day a year apart keeps both dates, and one bar told by two stamps is one bar.
+    state.set_range(day - 365 * 86_400_000, day);
+    assert_eq!(range_label(&state), "Dec 22, 2025 – Dec 22, 2026");
+    state.set_range(day, day + 5 * 3_600_000);
+    assert_eq!(range_label(&state), "Bar Dec 22, 2026");
+}
+
+fn daily_stock() -> Option<Calendar> {
+    Some(Calendar {
+        grid: degenview_market_core::market::bucket::Grid::UsEquities,
+        timeframe: degenview_market_core::Timeframe::DAY_1,
+    })
+}
+
+#[test]
+fn each_row_has_the_offset_of_its_own_instant_and_follows_a_change_of_zone() {
+    use crate::model::timezone::{ChartTimezone, with_timezone};
+    // 05:59 and 06:01 UTC on 2026-11-01: New York turns its clocks back between them.
+    let written = [1_793_512_740_000, 1_793_512_860_000].map(|at| {
+        let mut written = event(0, LogLevel::Info, "crossed");
+        written.time_ms = at;
+        written
+    });
+    let mut rig = Rig::new(history(written.to_vec()));
+    for (zone, times) in [
+        (
+            ChartTimezone::NewYork,
+            [
+                "2026-11-01T01:59:00.000-04:00",
+                "2026-11-01T01:01:00.000-05:00",
+            ],
+        ),
+        (
+            ChartTimezone::Utc,
+            ["2026-11-01T05:59:00.000Z", "2026-11-01T06:01:00.000Z"],
+        ),
+    ] {
+        with_timezone(zone, || {
+            rig.settle();
+            let text = rig.text();
+            for time in times {
+                assert!(text.contains(time), "{time}: {text}");
+            }
+        });
+    }
 }
 
 /// The pill alone, 26 high at the top left, and what a click at `at` on it asks for.

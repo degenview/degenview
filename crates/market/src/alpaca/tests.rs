@@ -5,11 +5,20 @@ use crate::error::ErrorKind;
 use crate::ports::fakes::Rig;
 use crate::venue::candles::{CandleRequest, CandleSource};
 use crate::venue::search::SymbolSearch;
+use degenview_market_core::market::feed::AlpacaPlan;
 use degenview_market_core::{DataSource, Timeframe, VenueSymbol};
 
+/// A venue with saved keys, on the free plan.
 pub(super) fn venue(rig: &Rig) -> Alpaca {
     rig.credentials.save_alpaca("key-id", "secret");
-    Alpaca::new(&rig.context())
+    basic(rig)
+}
+
+/// A venue that takes the free plan as known, so that only what a test is about is sent.
+pub(super) fn basic(rig: &Rig) -> Alpaca {
+    let alpaca = Alpaca::new(&rig.context());
+    alpaca.assume_plan(AlpacaPlan::Basic);
+    alpaca
 }
 
 pub(super) const KEY_HEADERS: [(&str, &str); 2] = [
@@ -58,7 +67,7 @@ fn a_sign_in_signs_bars_and_the_asset_list_with_its_token_and_no_keys() {
         "/v2/assets",
         r#"[{"symbol":"AAPL","name":"Apple Inc. Common Stock","exchange":"NASDAQ","status":"active","tradable":true}]"#,
     );
-    let alpaca = Alpaca::new(&rig.context());
+    let alpaca = basic(&rig);
     alpaca
         .fetch_candles(&CandleRequest::latest(&symbol("AAPL"), Timeframe::DAY_1, 3))
         .expect("bars");

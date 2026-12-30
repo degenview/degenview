@@ -22,6 +22,7 @@ use crate::i18n::tr;
 use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
 use crate::model::overlay::{OverlayId, OverlayList};
 use crate::service::custom::changes::Version;
+use crate::service::notify::Notify;
 use crate::service::provider_message;
 use crate::service::{self, LiveCandles};
 use degenview_market::error::{ErrorKind, ProviderError};
@@ -191,6 +192,11 @@ struct Series {
     data_version: Version,
     /// How often the past had been rewritten in what the candles were read from.
     candles_restated: u64,
+    /// The feed revisions of the candles held, of the latest fetch asked and of the page asked, as
+    /// for a chart's (`Chart::candles_feed`).
+    candles_feed: Option<u64>,
+    fetch_feed: u64,
+    older_feed: u64,
     /// The last answer was that the source lists no such market: it is not streamed.
     unlisted: bool,
     /// The live klines of the bucket forming, when the timeframe is folded from finer ones.
@@ -223,6 +229,9 @@ impl Series {
             last_fetch: None,
             data_version: Version::default(),
             candles_restated: 0,
+            candles_feed: None,
+            fetch_feed: 0,
+            older_feed: 0,
             retry_at: None,
             older: OlderHistory::default(),
             older_inbox: None,
@@ -239,6 +248,13 @@ impl Series {
             && crate::service::custom::changes::version_of(instrument.source, &instrument.symbol)
                 .any
                 != self.data_version.any
+    }
+
+    /// The candles held are of a feed no longer served: only a refresh may touch them.
+    fn of_another_feed(&self) -> bool {
+        let instrument = &self.instrument;
+        self.candles_feed
+            .is_some_and(|held| held != instrument.source.feed_revision(&instrument.symbol))
     }
 
     fn shown(&self) -> bool {
@@ -689,7 +705,8 @@ fn wants_older(series: &Series, timeframe: Timeframe, now: Instant) -> bool {
     let (Some(first), Some(wanted)) = (series.candles.first(), series.wanted_from()) else {
         return false;
     };
-    first.open_time > wanted.saturating_add(timeframe.nominal_ms())
+    !series.of_another_feed()
+        && first.open_time > wanted.saturating_add(timeframe.nominal_ms())
         && series.older.should_request(
             crate::service::pages_back(series.instrument.source, timeframe),
             true,
@@ -714,11 +731,12 @@ fn request_newest(
         series.candles.len(),
         instrument.source.opening_candles(CANDLE_LIMIT),
     );
+    series.fetch_feed = instrument.source.feed_revision(&instrument.symbol);
     series.data_version =
         crate::service::custom::changes::version_of(instrument.source, &instrument.symbol);
     let generation = series.generation.fetch_add(1, Ordering::AcqRel) + 1;
     let current: Weak<AtomicU64> = Arc::downgrade(&series.generation);
-    let (worker, repaint) = (backend.clone(), ctx.clone());
+    let (worker, repaint) = (backend.clone(), Notify::from(ctx));
     backend.submit(
         instrument.source,
         &instrument.symbol,
@@ -731,7 +749,7 @@ fn request_newest(
             }
             let result = worker.klines(&market, timeframe, count);
             let _ = sender.send(result);
-            repaint.request_repaint();
+            repaint.notify();
         }),
     );
     series.inbox = Some(receiver);
@@ -747,16 +765,20 @@ fn request_older(
     let Some(end) = market::history::page_end(&series.candles) else {
         return;
     };
+    series.older_feed = series
+        .instrument
+        .source
+        .feed_revision(&series.instrument.symbol);
     let (sender, receiver) = mpsc::channel();
     let market = series.venue_symbol();
-    let (worker, repaint) = (backend.clone(), ctx.clone());
+    let (worker, repaint) = (backend.clone(), Notify::from(ctx));
     backend.submit_older(
         series.instrument.source,
         &series.instrument.symbol,
         Box::new(move || {
             let page = worker.page(&market, timeframe, end);
             let _ = sender.send(page);
-            repaint.request_repaint();
+            repaint.notify();
         }),
     );
     series.older.started();
@@ -783,31 +805,43 @@ fn receive_fetch(series: &mut Series, timeframe: Timeframe, now: Instant) -> boo
                 fresh.candles.len(),
                 series.instrument.source.opening_candles(CANDLE_LIMIT),
             );
+            let feed = series.fetch_feed;
+            let another_feed = series.candles_feed.replace(feed).is_some_and(|held| {
+                held != feed
+                    || feed
+                        != series
+                            .instrument
+                            .source
+                            .feed_revision(&series.instrument.symbol)
+            });
             let live_open = series
                 .live
                 .zip(series.last_fetch)
-                .and_then(|(mark, begun)| mark.guard_for(begun));
+                .and_then(|(mark, begun)| mark.guard_for(begun))
+                .filter(|_| !another_feed);
             let grid = series.grid();
             let merged = series.live_fold.merge_fetched(
                 grid,
                 timeframe,
                 fresh.candles,
                 fresh.bars,
-                &series.candles,
+                if another_feed { &[] } else { &series.candles },
                 live_open,
                 limit as usize,
             );
-            // An overlay feeds no script, so a source that may rewrite replaces what is held.
+            // An overlay feeds no script, so a source that may rewrite replaces what is held,
+            // as does another feed's answer.
             let refreshed = market::history::refreshed(
                 series.instrument.source,
                 &series.candles,
                 merged,
-                series
-                    .instrument
-                    .source
-                    .restates_history(&series.instrument.symbol),
+                another_feed
+                    || series
+                        .instrument
+                        .source
+                        .restates_history(&series.instrument.symbol),
             );
-            if refreshed.restarted {
+            if refreshed.restarted || another_feed {
                 series.forget_history();
             } else if series.data_version.restated != series.candles_restated {
                 series.older.rewritten();
@@ -856,6 +890,14 @@ fn receive_older(series: &mut Series, now: Instant) -> bool {
         }
     };
     series.older_inbox = None;
+    let feed = series
+        .instrument
+        .source
+        .feed_revision(&series.instrument.symbol);
+    if series.older_feed != feed {
+        series.older.abandoned();
+        return true;
+    }
     match result {
         Ok(page) => {
             let mut candles = (*series.candles).clone();

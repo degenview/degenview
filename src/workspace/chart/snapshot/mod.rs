@@ -11,10 +11,11 @@
 use crate::host::snapshot::{Hosting, SnapshotHost, turn_on_a_host};
 use crate::i18n::tr;
 use crate::model::chart::snapshot::{self, SnapshotAction, SnapshotDimensions, SnapshotRequest};
+use crate::service::notify::Notify;
 use crate::service::snapshot::job::{self, Outcome, Retry, SystemBackend};
 use crate::service::snapshot::providers::Destination;
 use crate::service::snapshot::raster;
-use crate::service::{system::timezone, work_queue};
+use crate::service::work_queue;
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::snapshot_studio::capture::ChartParts;
@@ -363,7 +364,7 @@ impl ChartWorkspace {
             &chart.symbol,
             &timeframe,
             now,
-            timezone::local_utc_offset_secs(now),
+            crate::model::timezone::effective_offset_secs(now),
         );
         self.launch(
             ctx,
@@ -391,13 +392,13 @@ impl ChartWorkspace {
             studio,
         } = launch;
         let (sender, receiver) = mpsc::channel();
-        let (worker_ctx, worker_destination) = (ctx.clone(), destination.clone());
+        let (done, worker_destination) = (Notify::from(ctx), destination.clone());
         let stand_in = self.snapshot.backend.clone();
         work_queue::SNAPSHOTS.submit(move || {
             let backend = stand_in.unwrap_or_else(|| system_backend(worker_destination));
             let outcome = job::run(action, &scene, &name, &*backend);
             let _ = sender.send(outcome);
-            worker_ctx.request_repaint();
+            done.notify();
         });
         if destination.is_some() {
             // The last result ("Link copied") would sit over the progress notice, at the same place.
@@ -417,14 +418,17 @@ impl ChartWorkspace {
     /// Uploads a kept image again.
     fn retry_snapshot(&mut self, ctx: &Context, waiting: AwaitingRetry) {
         let (sender, receiver) = mpsc::channel();
-        let (worker_ctx, destination, retry) =
-            (ctx.clone(), waiting.destination.clone(), waiting.retry);
+        let (done, destination, retry) = (
+            Notify::from(ctx),
+            waiting.destination.clone(),
+            waiting.retry,
+        );
         let action = retry.action;
         let stand_in = self.snapshot.backend.clone();
         work_queue::SNAPSHOTS.submit(move || {
             let backend = stand_in.unwrap_or_else(|| system_backend(Some(destination)));
             let _ = sender.send(job::retry(retry, &*backend));
-            worker_ctx.request_repaint();
+            done.notify();
         });
         self.context.notice = None;
         self.snapshot.running = Some(Running {

@@ -77,7 +77,7 @@ impl PaperTab {
 #[derive(Clone, Copy)]
 pub struct Context {
     pub currency: PaperCurrency,
-    pub utc_offset_secs: i64,
+    pub utc_offset: fn(i64) -> i64,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -523,7 +523,7 @@ pub fn history_table(ui: &mut egui::Ui, events: &[PaperOrderEvent], ctx: Context
             match column {
                 0 => grid::text_cell(
                     ui,
-                    &fmt::timestamp(event.timestamp, ctx.utc_offset_secs),
+                    &fmt::timestamp(event.timestamp, (ctx.utc_offset)(event.timestamp)),
                     theme::text_secondary(),
                 ),
                 1 => symbol_cell(ui, &event.order.instrument),
@@ -645,7 +645,7 @@ pub fn trades_table(ui: &mut egui::Ui, trades: &[PaperClosedTrade], ctx: Context
                 }
                 _ => grid::text_cell(
                     ui,
-                    &fmt::timestamp(trade.exit_timestamp, ctx.utc_offset_secs),
+                    &fmt::timestamp(trade.exit_timestamp, (ctx.utc_offset)(trade.exit_timestamp)),
                     weak,
                 ),
             }
@@ -686,7 +686,7 @@ pub fn journal_table(ui: &mut egui::Ui, entries: &[PaperJournalEntry], ctx: Cont
             if column == 0 {
                 grid::text_cell(
                     ui,
-                    &fmt::timestamp(entry.timestamp, ctx.utc_offset_secs),
+                    &fmt::timestamp(entry.timestamp, (ctx.utc_offset)(entry.timestamp)),
                     theme::text_secondary(),
                 );
             } else {

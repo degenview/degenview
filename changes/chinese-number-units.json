@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 3,
+    "text": {
+      "en": "In Chinese, volumes, market caps and other large figures are abbreviated in 万 and 亿, as Chinese market apps write them, instead of K, M and B.",
+      "de": "Auf Chinesisch werden Volumen, Marktkapitalisierungen und andere große Zahlen wie in chinesischen Markt-Apps mit 万 und 亿 abgekürzt statt mit K, M und B.",
+      "es": "En chino, los volúmenes, las capitalizaciones y otras cifras grandes se abrevian con 万 y 亿, como en las aplicaciones de mercado chinas, en lugar de K, M y B.",
+      "hi": "चीनी भाषा में वॉल्यूम, मार्केट कैप और अन्य बड़ी संख्याएँ अब K, M और B के बजाय 万 और 亿 में संक्षिप्त होती हैं, जैसा चीनी मार्केट ऐप लिखते हैं।",
+      "pl": "Po chińsku wolumeny, kapitalizacje i inne duże liczby są skracane jednostkami 万 i 亿, jak w chińskich aplikacjach rynkowych, zamiast K, M i B.",
+      "ru": "На китайском объёмы, капитализация и другие большие числа сокращаются в 万 и 亿, как в китайских рыночных приложениях, а не в K, M и B.",
+      "zh": "中文界面中，成交量、市值等大额数值改用万、亿缩写，与国内行情软件一致，不再使用 K、M、B。",
+      "zh-Hant": "中文介面中，成交量、市值等大額數值改用萬、億縮寫，與中文行情軟體一致，不再使用 K、M、B。"
+    }
+  }
+]

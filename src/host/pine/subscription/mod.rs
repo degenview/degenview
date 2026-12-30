@@ -21,7 +21,7 @@ use degenview_pine::runtime::state::AlertEvent;
 use degenview_pine::syntax::token::Limits;
 use degenview_pine::time::bucket::seconds_of;
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 #[cfg(test)]
 mod tests;
@@ -103,12 +103,17 @@ struct RunKey {
     inputs: HashMap<String, StoredInput>,
     construction: Option<synthetic::Construction>,
     libraries: BTreeMap<String, String>,
+    /// How late the market's bars arrive. A run fixes it when built, and it can change: an
+    /// Alpaca plan is found out after the app starts.
+    delay: Option<Duration>,
 }
 
 impl RunKey {
     fn new(market: MarketKey, row: &PineAlertSubscription, snapshot: &PineAlertSnapshot) -> Self {
+        let delay = Self::delay_of(&market);
         Self {
             market,
+            delay,
             source: row.source.clone(),
             inputs: row.inputs.clone(),
             construction: snapshot.construction,
@@ -127,6 +132,14 @@ impl RunKey {
             && self.inputs == row.inputs
             && self.construction == snapshot.construction
             && self.libraries == snapshot.libraries
+            && self.delay == Self::delay_of(market)
+    }
+
+    fn delay_of(market: &MarketKey) -> Option<Duration> {
+        let market = &market.market;
+        market
+            .source()
+            .bars_delay(market.as_str(), market.session())
     }
 
     fn symbol(&self) -> SymbolInfo {
@@ -150,7 +163,8 @@ struct Running {
     controller: Result<ExecutionController, ScriptFailure>,
     /// Holds requested series across a replay and detects corrections to those series.
     series: SeriesHold,
-    restated: Option<u64>,
+    /// The restatement and feed revision of the bars last run.
+    restated: Option<(u64, u64)>,
 }
 
 impl Running {
@@ -257,8 +271,9 @@ impl Running {
         let Ok(controller) = &mut self.controller else {
             return (data, Vec::new());
         };
-        let replay = self.restated != Some(market.restated) || self.series.restated();
-        self.restated = Some(market.restated);
+        let read = Some((market.restated, market.feed));
+        let replay = self.restated != read || self.series.restated();
+        self.restated = read;
         let constructed;
         let bars = if let Some(construction) = self.key.construction {
             constructed = synthetic::build_with(
@@ -381,7 +396,11 @@ impl PineSubscriptionHost {
     }
 
     fn prepare(&mut self, now_ms: i64) {
-        if std::mem::take(&mut self.changed) {
+        let late_otherwise = self
+            .running
+            .iter()
+            .any(|run| run.key.delay != RunKey::delay_of(&run.key.market));
+        if std::mem::take(&mut self.changed) || late_otherwise {
             let mut old = std::mem::take(&mut self.running);
             // `reload` already dropped the status of rows whose run changed; the rest keep theirs
             // until their run reports again.
@@ -488,6 +507,7 @@ impl PineSubscriptionHost {
         let snapshot = MarketSnapshot {
             bars: std::sync::Arc::new(bars.to_vec()),
             restated: 0,
+            feed: 0,
             error: None,
             freshness: Default::default(),
         };

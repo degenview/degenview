@@ -45,14 +45,15 @@ impl ChartWorkspace {
         changed
     }
 
-    /// Charts just loaded from a layout or a session run their scripts as the library has them
-    /// now, not as they were when the chart was stored.
+    /// Charts just loaded from a layout or a session run their scripts as the library and the
+    /// app have them now, not as they were when the chart was stored.
     pub(in crate::workspace) fn take_library_scripts(&mut self) {
         self.update_scripts(|instance| {
-            instance
-                .saved_script_id()
-                .and_then(saved::current)
-                .is_some_and(|script| instance.take_saved(&script))
+            instance.take_bundled()
+                || instance
+                    .saved_script_id()
+                    .and_then(saved::current)
+                    .is_some_and(|script| instance.take_saved(&script))
         });
     }
 

@@ -148,6 +148,12 @@ impl ChartWorkspace {
         let mut drawing_select: Option<(u64, Vec<u64>)> = None;
         let plus_held = self.open_plus_level();
         let mut drawing_put_down = false;
+        // The Ruler's measurement is the tab's, not one chart's: with Keep drawing off, the next
+        // press on any plot puts the tool down.
+        let ruler_on_tab = self
+            .charts
+            .iter()
+            .any(|chart| chart.drawings.iter().any(Drawing::is_ruler));
         let mut pressed_chart: Option<u64> = None;
         let picture_work = self.content.work_snapshot(self.focused);
         let mut picture_used = false;
@@ -328,6 +334,7 @@ impl ChartWorkspace {
                         });
                     }
                     let timeframe = chart.timeframe_in(shared_timeframe);
+                    let daily = (!timeframe.is_intraday()).then(|| chart.grid());
                     let replay_ms = self.replay.cut_for(chart, shared_timeframe);
                     chart.chart.set_series_cutoff(replay_ms);
                     chart.chart.set_replay_end(self.replay.end_ms());
@@ -436,11 +443,13 @@ impl ChartWorkspace {
                             .with_selection(selected)
                             .with_view(timeframe, hide_all_drawings)
                             .with_behavior(magnet, keep_drawing)
+                            .with_ruler_on_tab(ruler_on_tab)
                             .with_style_clipboard(style_clipboard)
                             .with_keys_blocked(dialog_open)
                             .with_price_step(chart.candles.last().and_then(|last| {
                                 chart.source.price_step(&chart.symbol, last.close)
                             }))
+                            .with_daily(daily)
                             .with_cursor(cursor)
                             .with_defaults(&drawing_defaults)
                             .with_preview(
@@ -794,10 +803,15 @@ impl ChartWorkspace {
         if drawing_put_down {
             self.put_down_tool();
         }
-        // One measurement at a time: the next press on another chart takes it off.
+        // One measurement at a time: the next press on another chart takes it off. The Ruler's goes
+        // with it while Keep drawing is on; off, it stays until the press that puts the tool down
+        // (`ends_measurement` in the drawing layer).
         if let Some(pressed) = pressed_chart {
-            for chart in &mut self.charts {
-                if chart.id != pressed {
+            let keep_drawing = self.tools.keeps_drawing();
+            for chart in self.charts.iter_mut().filter(|chart| chart.id != pressed) {
+                if keep_drawing {
+                    chart.drop_rulers();
+                } else {
                     chart.chart.end_measure();
                 }
             }
@@ -852,7 +866,7 @@ impl ChartWorkspace {
         if let Some((chart_id, drawing_id)) = drawing_properties_request {
             self.open_drawing_properties(chart_id, drawing_id);
         }
-        let esc_pressed = ui::kit::focus::escape_below_popups(ui.ctx());
+        let esc_pressed = ui::kit::focus::escape_uncovered(ui.ctx());
         if esc_pressed
             && !drawing_escape
             && !self.replay.is_choosing_date()

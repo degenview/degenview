@@ -33,3 +33,16 @@ fn a_candle_forming_when_a_held_answer_was_given_is_not_kept_as_closed() {
     assert!(lock(&STORE).vouches_for(&key, first));
     assert!(!lock(&STORE).vouches_for(&key, first + HOUR));
 }
+
+#[test]
+fn candles_kept_from_another_feed_are_not_served() {
+    let market = VenueSymbol::new(DataSource::Alpaca, "AAPL");
+    let key = (market, Timeframe::HOUR_1);
+    let kept = Mutex::new(store::Store::default());
+    let data = changes::Version::default();
+    lock(&kept).record_page(&key, on_feed(data, 1), HOUR, Vec::new(), 2 * HOUR);
+    // An empty page is the venue's start of history, so it answers for itself until it is dropped.
+    let held = |feed| lock(&kept).held_page(&key, on_feed(data, feed), HOUR, 10, 2 * HOUR);
+    assert!(held(1).is_some());
+    assert!(held(2).is_none());
+}

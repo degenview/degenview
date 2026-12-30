@@ -111,7 +111,12 @@ impl ChartCard {
     fn restore_step(&mut self, step: ViewStep) {
         self.scroll_from.get_or_insert(self.viewport.horizontal);
         let mut view = step.viewport;
-        if !view.horizontal.shows_newest(self.reserved_slots()) {
+        let reserved = if view.margin_folded {
+            0
+        } else {
+            self.margin_slots(&self.script_extent)
+        };
+        if !view.horizontal.shows_newest(reserved) {
             view.horizontal.right_offset += self.arrivals.saturating_sub(step.arrivals) as f64;
         }
         self.viewport = view;
@@ -159,6 +164,7 @@ impl ChartCard {
     /// construction): every stored view of the old ones is stale, here and on the undo stack.
     pub(super) fn new_series(&mut self) {
         self.series_epoch += 1;
+        self.pin_prices = false;
         self.forget_zoom_history();
     }
 
@@ -276,7 +282,8 @@ impl ChartCard {
     /// zooms the time axis only, and so does one whose prices cannot be drawn.
     fn apply_zoom(&mut self, selection: &Selection, view: &View, plot: Rect, total: usize) {
         let geometry = view.geometry(plot, total);
-        let Some(horizontal) = geometry.zoomed_bars(selection) else {
+        let Some(horizontal) = geometry.zoomed_bars(selection, self.viewport.horizontal.visible)
+        else {
             return;
         };
         self.commit_zoom(horizontal, geometry.zoomed_prices(selection));

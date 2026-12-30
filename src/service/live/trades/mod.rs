@@ -839,6 +839,11 @@ impl TradeFeed {
 
 #[cfg(test)]
 impl TradeFeed {
+    /// What a tick does to this reader: wakes whoever reads it.
+    pub(crate) fn wake_for_test(&self) {
+        self.reader.notify.notify();
+    }
+
     /// What a break of the connection carrying `markets` leaves: a gap for them, in this reader.
     pub(crate) fn break_for_test(&self, markets: &[&str]) {
         lock(&self.reader.gaps).extend(markets.iter().map(|market| self.source.id_key(market)));

@@ -1124,6 +1124,33 @@ fn the_scale_reaches_the_wicks_that_are_drawn_when_a_bar_stops_short_of_its_open
 }
 
 #[test]
+fn the_scale_of_a_line_chart_takes_in_the_wicks_that_high_and_low_marks() {
+    let mut card = ChartCard::default();
+    card.set_chart_type(ChartType::Line);
+    let mut candles = series(100);
+    candles[98].high = 10_000.0;
+    let plot = Rect::from_min_size(Pos2::ZERO, vec2(600.0, 400.0));
+    let maximum = |card: &ChartCard| {
+        card.view(
+            card.framing(),
+            &candles,
+            (plot, 0.0),
+            PriceScaleMode::Regular,
+            ChartType::Line,
+        )
+        .expect("a view")
+        .scale
+        .maximum
+    };
+    assert!(maximum(&card) < 10_000.0, "a line follows the closes");
+    for (label, line) in [(true, false), (false, true)] {
+        let canvas = &mut card.appearance_mut().canvas;
+        (canvas.high_low_label, canvas.high_low_line) = (label, line);
+        assert!(maximum(&card) > 10_000.0, "label {label}, line {line}");
+    }
+}
+
+#[test]
 fn the_last_price_follows_the_charts_reference_for_up_and_down() {
     // The last bar closes above its open but below the bar before it.
     let mut candles = series(40);
@@ -1139,7 +1166,9 @@ fn the_last_price_follows_the_charts_reference_for_up_and_down() {
             .chart_style_mut()
             .candles
             .color_by_previous_close = by_previous_close;
-        let colors = harness.card.bar_colors(ChartType::Candles);
+        let colors = harness
+            .card
+            .bar_colors(ChartType::Candles, Color32::BLACK, Color32::WHITE);
         let (up, down) = (colors.up, colors.down);
         let (drawn, _) = harness.draw();
         let tag = |color| {
@@ -1151,6 +1180,91 @@ fn the_last_price_follows_the_charts_reference_for_up_and_down() {
         assert_eq!(tag(up), rising, "by previous close: {by_previous_close}");
         assert_eq!(tag(down), !rising, "by previous close: {by_previous_close}");
     }
+}
+
+/// White candles with a black outline on a white chart, and black ones on a black chart: the last
+/// price's line and tag were drawn in the body's colour.
+#[test]
+fn the_last_price_is_seen_whatever_the_candles_are_filled_with() {
+    let white = [255, 255, 255, 255];
+    let black = [0, 0, 0, 255];
+    let (blue, orange) = ([30, 90, 220, 255], [230, 120, 20, 255]);
+    let opaque = |[r, g, b, _]: [u8; 4]| Color32::from_rgb(r, g, b);
+    for (background, ink) in [(white, black), (black, white)] {
+        for rising in [true, false] {
+            let tag = |change: &dyn Fn(&mut crate::model::chart::kind::CandleSettings)| {
+                let mut canvas = ChartCanvas::default();
+                canvas.background.solid = Some(background);
+                canvas.scales.text_color = Some(ink);
+                let mut harness = Harness::new(canvas);
+                let last = harness.candles.last_mut().expect("a bar");
+                last.close = last.open + if rising { 1.0 } else { -1.0 };
+                let candles = &mut harness.card.chart_style_mut().candles;
+                candles.up_body = Some(background);
+                candles.down_body = Some(background);
+                change(candles);
+                let (drawn, _) = harness.draw();
+                drawn
+                    .rects
+                    .iter()
+                    .filter(|(rect, _)| rect.min.x > SIZE.x - 90.0 && rect.height() < 60.0)
+                    .map(|(_, fill)| *fill)
+                    .collect::<Vec<_>>()
+            };
+            let side = if rising { blue } else { orange };
+            let outlined = tag(&|candles| {
+                candles.up_border = Some(blue);
+                candles.down_border = Some(orange);
+            });
+            assert!(outlined.contains(&opaque(side)), "border: {outlined:?}");
+            assert!(!outlined.contains(&opaque(background)), "{outlined:?}");
+            let wicks = tag(&|candles| {
+                candles.border = false;
+                candles.up_border = Some(ink);
+                candles.down_border = Some(ink);
+                candles.up_wick = Some(blue);
+                candles.down_wick = Some(orange);
+            });
+            assert!(wicks.contains(&opaque(side)), "wick: {wicks:?}");
+            let unseen = tag(&|candles| {
+                candles.up_border = Some(background);
+                candles.down_border = Some(background);
+                candles.up_wick = Some(background);
+                candles.down_wick = Some(background);
+            });
+            assert!(unseen.contains(&opaque(ink)), "text: {unseen:?}");
+            let chosen = tag(&|candles| {
+                candles.up_body = Some(blue);
+                candles.down_body = Some(orange);
+                candles.up_border = Some(ink);
+                candles.down_border = Some(ink);
+            });
+            assert!(chosen.contains(&opaque(side)), "body: {chosen:?}");
+        }
+    }
+}
+
+/// A clear backdrop shows the theme's chart surface, so that is what a bar's colour has to stand
+/// out from.
+#[test]
+fn a_clear_backdrop_is_judged_by_the_surface_under_it() {
+    let [r, g, b, _] = theme::chart_surface().to_array();
+    let surface = [r, g, b, 255];
+    let border = [230, 120, 20, 255];
+    let mut canvas = ChartCanvas::default();
+    canvas.background.solid = Some([255, 255, 255, 0]);
+    let mut harness = Harness::new(canvas);
+    let candles = &mut harness.card.chart_style_mut().candles;
+    (candles.up_body, candles.down_body) = (Some(surface), Some(surface));
+    (candles.up_border, candles.down_border) = (Some(border), Some(border));
+    let (drawn, _) = harness.draw();
+    let [r, g, b, _] = border;
+    assert!(
+        drawn.rects.iter().any(|(rect, fill)| {
+            rect.min.x > SIZE.x - 90.0 && *fill == Color32::from_rgb(r, g, b)
+        }),
+        "the tag takes the border's colour"
+    );
 }
 
 #[test]

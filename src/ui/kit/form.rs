@@ -384,12 +384,41 @@ pub fn color_well(
     color: [u8; 4],
     alpha: egui::color_picker::Alpha,
 ) -> Option<[u8; 4]> {
+    let [r, g, b, a] = color;
+    let shown = Color32::from_rgba_unmultiplied(r, g, b, a);
+    well(ui, size, name, color, alpha, |painter, rect| {
+        crate::ui::kit::color_picker::paint_swatch(painter, rect, shown, 6.0);
+    })
+}
+
+/// A [`color_well`] with no colour of its own yet, which follows the price change: the swatch
+/// shows both of `up_down`, and the picker starts from the rising one.
+pub fn color_well_split(
+    ui: &mut Ui,
+    size: Vec2,
+    name: &str,
+    up_down: [Color32; 2],
+    alpha: egui::color_picker::Alpha,
+) -> Option<[u8; 4]> {
+    let start = up_down[0].to_srgba_unmultiplied();
+    well(ui, size, name, start, alpha, |painter, rect| {
+        crate::ui::kit::color_picker::paint_split_swatch(painter, rect, up_down, 6.0);
+    })
+}
+
+/// The box of a colour well, painted by `swatch`, and its picker starting at `color`.
+fn well(
+    ui: &mut Ui,
+    size: Vec2,
+    name: &str,
+    color: [u8; 4],
+    alpha: egui::color_picker::Alpha,
+    swatch: impl FnOnce(&egui::Painter, Rect),
+) -> Option<[u8; 4]> {
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     let response = crate::ui::accessibility::label(response, name)
         .on_hover_cursor(egui::CursorIcon::PointingHand);
-    let [r, g, b, a] = color;
-    let shown = Color32::from_rgba_unmultiplied(r, g, b, a);
-    crate::ui::kit::color_picker::paint_swatch(ui.painter(), rect, shown, 6.0);
+    swatch(ui.painter(), rect);
     if response.hovered() {
         ui.painter().rect_stroke(
             rect,

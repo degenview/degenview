@@ -8,6 +8,21 @@ use crate::model::chart::viewport::{BarWidths, HorizontalViewport, VerticalViewp
 use crate::ui::pine::geometry::{label_room, marker_room};
 use degenview_market_core::market::bucket::Calendar;
 
+/// What the two series of a projection count their bars on ([`ChartCard::clocks`]). They differ on
+/// a price-based chart: its bars follow no clock, the market's candles do.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Clocks {
+    bars: Option<Calendar>,
+    market: Option<Calendar>,
+}
+
+impl Clocks {
+    /// That of the bars drawn.
+    pub(super) fn bars(self) -> Option<Calendar> {
+        self.bars
+    }
+}
+
 /// The geometry of the last frame, as a test needs it to aim a pointer.
 #[cfg(test)]
 #[derive(Clone, Copy)]
@@ -151,8 +166,12 @@ impl ViewGeometry {
 
     /// The bars across `selection`, kept to a chart's own limits (what Zoom In shows). `None` for
     /// a rectangle too narrow to be a choice.
-    pub(super) fn zoomed_bars(&self, selection: &Selection) -> Option<HorizontalViewport> {
-        zoom::horizontal(selection, &self.slots(), self.total, self.reserved)
+    pub(super) fn zoomed_bars(
+        &self,
+        selection: &Selection,
+        shown: usize,
+    ) -> Option<HorizontalViewport> {
+        zoom::horizontal(selection, &self.slots(), self.total, self.reserved, shown)
     }
 
     /// The view as the Studio reframes it: where it starts, how many slots it spans across the
@@ -181,6 +200,7 @@ impl ViewGeometry {
     pub fn viewport_for(&self, selection: &Selection) -> Option<ChartViewport> {
         let horizontal = zoom::portion(selection, &self.slots(), self.total)?;
         Some(ChartViewport {
+            margin_folded: false,
             horizontal,
             vertical: VerticalViewport {
                 manual: self.zoomed_prices(selection),
@@ -226,10 +246,10 @@ impl View {
         bars: &'a [Kline],
         market: &'a [Kline],
         format: PriceFormat,
-        calendar: Option<Calendar>,
+        clocks: Clocks,
         ctx: &egui::Context,
     ) -> Projection<'a> {
-        self.projection_on(None, plot, &self.scale, format, bars, market, calendar, ctx)
+        self.projection_on(None, plot, &self.scale, format, bars, market, clocks, ctx)
     }
 
     /// Where this view lies on one plot: the price plot (`pane` is `None`, `scale` the view's own)
@@ -243,7 +263,7 @@ impl View {
         format: PriceFormat,
         bars: &'a [Kline],
         market: &'a [Kline],
-        calendar: Option<Calendar>,
+        clocks: Clocks,
         ctx: &egui::Context,
     ) -> Projection<'a> {
         Projection {
@@ -260,8 +280,9 @@ impl View {
                 1.0
             },
             scale,
-            times: TimeIndex::new(bars, calendar),
+            times: TimeIndex::new(bars, clocks.bars),
             market,
+            market_clock: clocks.market,
             start: self.start,
             slot_width: self.slot_width,
             lead: self.lead,
@@ -301,6 +322,19 @@ impl ChartCard {
         chart_type
             .is_time_based()
             .then_some(Calendar { grid, timeframe })
+    }
+
+    /// The calendar the bars this card draws of `market` follow, if one does.
+    pub fn calendar(&self, market: (&str, DataSource)) -> Option<Calendar> {
+        self.bar_calendar(self.plotted_type(market.1), market)
+    }
+
+    /// The clocks of the bars a frame draws as `chart_type` and of the market's own candles.
+    pub(super) fn clocks(&self, chart_type: ChartType, market: (&str, DataSource)) -> Clocks {
+        Clocks {
+            bars: self.bar_calendar(chart_type, market),
+            market: self.bar_calendar(ChartType::Candles, market),
+        }
     }
 
     /// Whether the header has a cross that asks to remove the chart.
@@ -384,6 +418,14 @@ impl ChartCard {
                 low = low.min(candle.low);
                 high = high.max(candle.high);
             }
+        }
+        // The marked high and low stand within the scale, a line chart's wicks included.
+        let canvas = &self.appearance.canvas;
+        if (canvas.high_low_label || canvas.high_low_line)
+            && let Some((bottom, top)) = self.high_low(shown)
+        {
+            low = low.min(bottom);
+            high = high.max(top);
         }
         if end == candles.len()
             && let Some(price) = framing.extended
@@ -567,6 +609,27 @@ impl ChartCard {
         }
     }
 
+    /// The lowest and highest prices that "High and low" marks over the bars `shown`: a market's
+    /// wicks whatever the chart type draws, as on TradingView, and every line's on a chart of
+    /// several choices. `None` when no bar has a price.
+    pub(super) fn high_low(&self, shown: &[Kline]) -> Option<(f64, f64)> {
+        let (from, to) = (shown.first()?.open_time, shown.last()?.open_time);
+        let lines = self
+            .series
+            .iter()
+            .flat_map(|line| self.series_points(line))
+            .filter(|bar| (from..=to).contains(&bar.open_time));
+        let bars: &[Kline] = if self.series.is_empty() { shown } else { &[] };
+        // `min` and `max` pass over a bar with no price.
+        let (low, high) = bars
+            .iter()
+            .chain(lines)
+            .fold((f64::NAN, f64::NAN), |(low, high), bar| {
+                (f64::min(low, bar.low), f64::max(high, bar.high))
+            });
+        (low.is_finite() && high.is_finite()).then_some((low, high))
+    }
+
     /// The width of one ordinary candle slot: the plot shared by the visible candles and the free slots an
     /// overlay script reserves past the last one.
     pub(super) fn slot_width(&self, framing: Framing, plot: Rect) -> f32 {
@@ -594,6 +657,7 @@ impl ChartCard {
     /// "Scroll to the most recent bar" does.
     pub(super) fn scroll_to_latest(&mut self) {
         self.viewport.horizontal.follow_latest();
+        self.viewport.margin_folded = false;
         self.gesture = None;
     }
 

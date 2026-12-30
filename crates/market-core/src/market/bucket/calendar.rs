@@ -19,7 +19,77 @@ pub struct Calendar {
     pub timeframe: Timeframe,
 }
 
+/// What a time taken from any chart of a market is on one of them ([`Calendar::resolve`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Resolved {
+    /// The time to look for among the bars.
+    pub at: i64,
+    /// It says a date, not a moment of trading: where no bar holds it, it is the next bar's.
+    pub is_date: bool,
+}
+
 impl Calendar {
+    /// What `time` is among these bars, whichever chart of the market it was taken from. A bar of
+    /// a day or longer is stamped with its date, hours or days before the first trade it holds
+    /// and, on the forex grid, hours after it. So a date is the first session from it on, and
+    /// among dated bars a moment of trading is the date it counts for.
+    pub fn resolve(self, time: i64) -> Resolved {
+        let time = within_reach(time);
+        let intraday = self.timeframe.is_intraday();
+        if self.stock() {
+            let date = session::bar_day(time);
+            // Extended hours trade through a midnight. There it cannot be told from the bar that
+            // opens at it, and is that bar.
+            let is_date = !self.grid.is_trading(time)
+                && (time == date * DAY_MS || time == session::midnight_ms(date));
+            if intraday && !is_date {
+                return Resolved {
+                    at: self.last_traded(time),
+                    is_date,
+                };
+            }
+            let mut day = if is_date {
+                date
+            } else {
+                // The evening of a 24 hour chart is already the next date's.
+                Grid::Us24h.session_day(time)
+            };
+            while !self.grid.exchanges().is_trading_day(day) {
+                day += 1;
+            }
+            return Resolved {
+                at: self.grid.day_open_ms(day),
+                is_date,
+            };
+        }
+        if self.grid.is_forex_day() {
+            return Resolved {
+                at: if intraday {
+                    time
+                } else {
+                    self.grid.dated_ms(time)
+                },
+                is_date: time.rem_euclid(DAY_MS) == 0,
+            };
+        }
+        let is_date = self.grid.bucket_start_ms(Timeframe::DAY_1, time) == time;
+        let mut at = time;
+        while is_date && !self.grid.is_traded(Timeframe::DAY_1, at) {
+            at += DAY_MS;
+        }
+        Resolved { at, is_date }
+    }
+
+    /// `time` where a stock's session is open, else a moment in the last bar of the session before:
+    /// the hours after a close are no bar of the next day.
+    fn last_traded(self, time: i64) -> i64 {
+        let mut day = self.grid.session_day(time);
+        while !self.grid.exchanges().is_trading_day(day) || self.grid.day_open_ms(day) > time {
+            day -= 1;
+        }
+        time.min(self.grid.day_close_ms(day) - 1_000)
+    }
+
     /// Whether these bars are shorter than a day.
     pub fn is_shorter_than_a_day(self) -> bool {
         self.timeframe.nominal_ms() < DAY_MS
@@ -60,21 +130,34 @@ impl Calendar {
     /// month, which is stamped at a midnight, hours before (a weekend or holiday before) the first
     /// session it holds.
     pub fn opens_at(self, open: i64) -> i64 {
-        if !self.stock() || self.timeframe.is_intraday() {
-            return open;
+        self.trading_date(open)
+            .map_or(open, |day| self.grid.day_open_ms(day))
+    }
+
+    /// The date (days since the epoch) of the first session in the bar stamped `open`, for a
+    /// stock's day, week or month: what such a bar is called. `None` for any other bar, which is
+    /// told by the moment it opens. Takes what [`Self::opens_at`] answers too.
+    pub fn trading_date(self, open: i64) -> Option<i64> {
+        if !self.holds_sessions() {
+            return None;
         }
         let mut day = session::bar_day(open);
         while !self.grid.exchanges().is_trading_day(day) {
             day += 1;
         }
-        self.grid.day_open_ms(day)
+        Some(day)
+    }
+
+    /// Whether these are a stock's days, weeks or months, whose stamps are not when they trade.
+    pub fn holds_sessions(self) -> bool {
+        self.stock() && !self.timeframe.is_intraday()
     }
 
     /// When trading in the bar stamped `open` stops, for a stock's day, week or month: the close of
     /// its last session, hours before the next bar's stamp. `None` for any other bar, which ends
     /// where its own times say.
     pub fn closes_at(self, open: i64) -> Option<i64> {
-        (self.stock() && !self.timeframe.is_intraday()).then(|| {
+        self.holds_sessions().then(|| {
             let start = self.grid.bucket_start_ms(self.timeframe, open);
             self.grid.session_end_ms(self.timeframe, start)
         })
@@ -1234,6 +1317,26 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_stocks_day_or_longer_bar_is_called_by_the_date_of_its_first_session() {
+        let day = |month, day| Some(days_from_civil(2026, month, day));
+        let daily = calendar(Grid::UsEquities, Timeframe::DAY_1);
+        // Stamped at UTC midnight and at New York midnight; 09:30 New York is 14:30 UTC.
+        for stamp in [utc(2026, 12, 22, 0, 0), utc(2026, 12, 22, 5, 0)] {
+            assert_eq!(daily.opens_at(stamp), utc(2026, 12, 22, 14, 30));
+            assert_eq!(daily.trading_date(stamp), day(12, 22));
+            assert_eq!(daily.trading_date(daily.opens_at(stamp)), day(12, 22));
+        }
+        // Monday 7 September is Labor Day: the week opens on Tuesday.
+        let weekly = calendar(Grid::UsEquities, Timeframe::WEEK_1);
+        assert_eq!(weekly.trading_date(utc(2026, 9, 7, 4, 0)), day(9, 8));
+        // A shorter bar and another market's day are told by their moment.
+        let hourly = calendar(Grid::UsEquities, Timeframe::HOUR_1);
+        assert_eq!(hourly.trading_date(utc(2026, 12, 22, 14, 30)), None);
+        let crypto = calendar(Grid::Utc, Timeframe::DAY_1);
+        assert_eq!(crypto.trading_date(utc(2026, 12, 22, 0, 0)), None);
+    }
+
     /// TradingView, `NASDAQ:AAPL` on 2026-12-03: the bars ahead of the last one, Wednesday
     /// 2026-12-02, that a time reaches. Weekends and the holidays of 25 December, 1 January and
     /// 18 January are not bars.
@@ -1353,5 +1456,68 @@ mod tests {
                 assert_eq!(daily.bars_to_reach(friday, monday), 1, "{grid:?}");
             }
         }
+    }
+
+    fn resolved(calendar: Calendar, time: i64) -> (i64, bool) {
+        let Resolved { at, is_date } = calendar.resolve(time);
+        (at, is_date)
+    }
+
+    /// A stock's day is stamped at New York midnight (Alpaca) or UTC midnight (Yahoo): either is
+    /// the date's session, and a date with none is the next session's.
+    #[test]
+    fn a_stocks_date_is_its_first_session() {
+        for timeframe in [Timeframe::HOUR_1, Timeframe::DAY_1, Timeframe::WEEK_1] {
+            let calendar = calendar(Grid::UsEquities, timeframe);
+            for (stamp, session) in [
+                // A Thursday in winter.
+                (utc(2026, 12, 3, 5, 0), utc(2026, 12, 3, 14, 30)),
+                (utc(2026, 12, 3, 0, 0), utc(2026, 12, 3, 14, 30)),
+                // The week of Labor Day, and August, which began on a Saturday.
+                (utc(2026, 9, 7, 4, 0), utc(2026, 9, 8, 13, 30)),
+                (utc(2026, 8, 1, 0, 0), utc(2026, 8, 3, 13, 30)),
+            ] {
+                assert_eq!(resolved(calendar, stamp), (session, true), "{timeframe:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_moment_of_trading_is_itself_among_hours_and_its_date_among_days() {
+        let moment = utc(2026, 12, 3, 16, 45);
+        let hourly = calendar(Grid::UsEquities, Timeframe::HOUR_1);
+        assert_eq!(resolved(hourly, moment), (moment, false));
+        let daily = calendar(Grid::UsEquities, Timeframe::DAY_1);
+        assert_eq!(
+            resolved(daily, moment),
+            (utc(2026, 12, 3, 14, 30), false),
+            "the session of that day"
+        );
+        // 19:30 on Wednesday in New York is Thursday in UTC.
+        let evening = utc(2026, 12, 3, 0, 30);
+        assert_eq!(resolved(daily, evening).0, utc(2026, 12, 2, 14, 30));
+        // From 20:00 on it is the night of a 24 hour chart, which counts for Thursday.
+        let night = utc(2026, 12, 3, 1, 0);
+        assert_eq!(resolved(daily, night).0, utc(2026, 12, 3, 14, 30));
+        // Midnight UTC is 19:00 there, a bar of the extended hours.
+        let extended = calendar(Grid::UsExtended, Timeframe::HOUR_1);
+        let bar = utc(2026, 12, 3, 0, 0);
+        assert_eq!(resolved(extended, bar), (bar, false));
+    }
+
+    #[test]
+    fn a_forex_evening_counts_for_the_next_date_and_a_weekend_date_for_monday() {
+        // Sunday 18:00 New York opens Monday.
+        let sunday = utc(2026, 12, 6, 23, 0);
+        let daily = calendar(Grid::Globex, Timeframe::DAY_1);
+        assert_eq!(resolved(daily, sunday), (utc(2026, 12, 7, 0, 0), false));
+        let hourly = calendar(Grid::Globex, Timeframe::HOUR_1);
+        assert_eq!(resolved(hourly, sunday), (sunday, false));
+        // 1 August 2026 is a Saturday.
+        let weekly = calendar(Grid::WeekdayUtc, Timeframe::WEEK_1);
+        let first = utc(2026, 8, 1, 0, 0);
+        assert_eq!(resolved(weekly, first), (utc(2026, 8, 3, 0, 0), true));
+        let crypto = calendar(Grid::Utc, Timeframe::WEEK_1);
+        assert_eq!(resolved(crypto, first), (first, true));
     }
 }

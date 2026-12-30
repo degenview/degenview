@@ -5,7 +5,7 @@
 use crate::model::watchlist::layout::Flags;
 use crate::model::watchlist::quote::{Freshness, WatchlistQuote};
 use crate::model::watchlist::{
-    Watchlist, WatchlistColumn, WatchlistInstrument, WatchlistSymbolDisplay,
+    Watchlist, WatchlistColumn, WatchlistFlag, WatchlistInstrument, WatchlistSymbolDisplay,
 };
 use crate::ui::render_tests::Screen;
 use crate::ui::theme;
@@ -153,6 +153,7 @@ struct Case {
     extra: f32,
     /// Trends known: false shows every chart still loading.
     loaded: bool,
+    heatmap: bool,
 }
 
 #[test]
@@ -168,6 +169,7 @@ fn gallery_of_the_sidebar() {
             symbol_display: WatchlistSymbolDisplay::CompanyName,
             extra: 0.0,
             loaded: true,
+            heatmap: false,
         },
         Case {
             name: "ticker-only",
@@ -177,6 +179,7 @@ fn gallery_of_the_sidebar() {
             symbol_display: WatchlistSymbolDisplay::Ticker,
             extra: 0.0,
             loaded: true,
+            heatmap: false,
         },
         Case {
             name: "volume-wide",
@@ -186,6 +189,7 @@ fn gallery_of_the_sidebar() {
             symbol_display: WatchlistSymbolDisplay::CompanyName,
             extra: 60.0,
             loaded: true,
+            heatmap: false,
         },
         Case {
             name: "chart-off",
@@ -195,6 +199,7 @@ fn gallery_of_the_sidebar() {
             symbol_display: WatchlistSymbolDisplay::CompanyName,
             extra: 0.0,
             loaded: true,
+            heatmap: false,
         },
         Case {
             name: "compact",
@@ -204,6 +209,7 @@ fn gallery_of_the_sidebar() {
             symbol_display: WatchlistSymbolDisplay::CompanyName,
             extra: 0.0,
             loaded: true,
+            heatmap: false,
         },
         Case {
             name: "loading",
@@ -213,6 +219,17 @@ fn gallery_of_the_sidebar() {
             symbol_display: WatchlistSymbolDisplay::CompanyName,
             extra: 0.0,
             loaded: false,
+            heatmap: false,
+        },
+        Case {
+            name: "heatmap",
+            columns: &DEFAULT_COLUMNS,
+            shows_chart: true,
+            shows_description: true,
+            symbol_display: WatchlistSymbolDisplay::CompanyName,
+            extra: 0.0,
+            loaded: true,
+            heatmap: true,
         },
     ];
 
@@ -231,8 +248,22 @@ fn gallery_of_the_sidebar() {
         list.add(item, None).expect("added");
     }
     let second = list.instruments().nth(1).map(|item| item.id);
+    let section = list.add_section("Waiting", None).expect("section").id;
+    for symbol in ["CL=F", "^GDAXI"] {
+        let item = WatchlistInstrument::from_market(DataSource::Yahoo, symbol, symbol);
+        if symbol == "CL=F" {
+            quotes.insert(item.instrument.key(), quote(71.2, 0.4, 1_000.0));
+        }
+        list.add(item, Some(section)).expect("added");
+    }
     let lookup = |id: &InstrumentId| quotes.get(&id.key()).cloned();
-    let flags = Flags::default();
+    // One flagged market, for the bookmark on a row and on a tile.
+    let third = list.instruments().nth(2).expect("a third").instrument.key();
+    let flags = Flags::from([(third, WatchlistFlag::Yellow)]);
+    let focused = list
+        .instruments()
+        .nth(1)
+        .map(|item| item.instrument.clone());
     let no_trends = HashMap::new();
 
     for case in cases {
@@ -252,6 +283,7 @@ fn gallery_of_the_sidebar() {
             });
             let mut state = WatchlistSidebarState::default();
             state.selected_entry = second;
+            state.set_shows_heatmap(case.heatmap);
             let input = WatchlistSidebarInput {
                 volume: &|_| None,
                 fundamentals: &|_| None,
@@ -260,15 +292,20 @@ fn gallery_of_the_sidebar() {
                 flags: &flags,
                 quote: &lookup,
                 trends: if case.loaded { &trends } else { &no_trends },
-                focused_market: None,
+                focused_market: focused.as_ref(),
                 load_failed: false,
                 error: None,
                 import_report: None,
             };
             let mut last = None;
             // Hover the fifth row, so the pictures show a lit row beside the hairlines.
-            let hover = egui::pos2(width * 0.5, 280.0);
-            for _ in 0..4 {
+            let hover = if case.heatmap {
+                egui::pos2(60.0, 75.0)
+            } else {
+                egui::pos2(width * 0.5, 280.0)
+            };
+            // Enough frames for a tooltip to have come up.
+            for _ in 0..90 {
                 last = Some(screen.run(vec![egui::Event::PointerMoved(hover)], |ui| {
                     theme::sync(ui.ctx());
                     egui::CentralPanel::default()

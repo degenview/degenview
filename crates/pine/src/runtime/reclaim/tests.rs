@@ -177,6 +177,28 @@ fn request_results_and_the_variables_a_request_replays_survive() {
     );
 }
 
+/// `line.all[n]` is the list as a confirmed bar left it: a tick that is rolled back leaves no line
+/// in it, a line deleted since stays in it, and the lists older than the script reads are freed.
+#[test]
+fn a_drawing_list_history_over_live_ticks_is_what_confirmed_bars_left() {
+    let session = same_when_freed_live(
+        "l = line.new(bar_index, close, bar_index + 1, close)\n\
+         line.delete(l[2])\n\
+         prev = line.all[1]\n\
+         plot(na(prev) ? na : line.all[1].size())\n\
+         two = line.all[2]\n\
+         plot(na(two) ? na : two.size())\n\
+         plot(na(prev) ? na : line.get_x1(prev.first()))",
+    );
+    // Every bar ends with two lines; its list holds the older one, deleted on the bar after.
+    let plotted = plots(&session);
+    let last = |plot: usize| plotted[plot].values.last().copied().flatten();
+    assert_eq!(last(0), Some(2.0));
+    assert_eq!(last(1), Some(2.0));
+    assert_eq!(last(2), None);
+    assert!(collections(&session) < 8, "{}", collections(&session));
+}
+
 /// Loads a history and then runs each further bar as a chart receives it: a first tick, a changed
 /// tick and its close. Returns the plots after every execution and the session as it ends.
 fn live_ticks(body: &str, collect: Collect) -> (Vec<Vec<PlotOutput>>, Session) {

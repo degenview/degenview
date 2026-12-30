@@ -36,14 +36,11 @@ use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::sync::{Arc, Mutex};
 
-/// The Settings window's viewport (the same id `sync_settings_viewport` opens it under).
+pub(super) use crate::host::settings::viewport_id as settings_viewport_id;
+
 /// The viewport of the assistant's own window.
 pub(super) fn doji_viewport_id() -> egui::ViewportId {
     egui::ViewportId::from_hash_of("degenview-doji")
-}
-
-pub(super) fn settings_viewport_id() -> egui::ViewportId {
-    egui::ViewportId::from_hash_of("degenview-settings")
 }
 
 /// Brings an already-open Settings or Alerts window in front of the tab windows. Asking to open
@@ -612,7 +609,7 @@ impl DegenViewApp {
                     activity_unreadable: mcp.9,
                     tls_fingerprint: mcp.10.as_deref(),
                     now_ms: now,
-                    utc_offset_secs: crate::service::system::timezone::local_utc_offset_secs(now),
+                    utc_offset: crate::model::timezone::effective_offset_secs,
                 };
                 let ctx = ui.ctx().clone();
                 let actions = host.show(
