@@ -241,10 +241,14 @@ impl<'source> Lexer<'source> {
         let width = Self::indent_width(line, leading);
         // Later lines indented by anything else are wrapped ones and never get here.
         if state.tokens.is_empty() && width > 0 {
+            // TradingView reads less than a level on the first line as no indentation at all.
+            if width < 4 {
+                return;
+            }
             state.diagnostics.push(Diagnostic::error(
                 "PINE1002",
                 DiagnosticCategory::Lexical,
-                "The first line of a script cannot be indented.",
+                "The first line of a script cannot be indented by four spaces or more.",
                 line.range(0, leading),
             ));
         }
@@ -907,7 +911,7 @@ mod tests {
 
     #[test]
     fn reports_an_indented_first_logical_line() {
-        let result = lex("  x = 1");
+        let result = lex("    x = 1");
         assert_eq!(result.diagnostics.len(), 1);
         assert_eq!(result.diagnostics[0].code, "PINE1002");
         assert_eq!(

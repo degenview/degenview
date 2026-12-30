@@ -4382,9 +4382,10 @@ fn a_block_is_indented_by_exactly_one_level() {
 }
 
 #[test]
-fn the_first_line_of_a_script_is_not_indented() {
+fn the_first_line_of_a_script_is_not_indented_by_a_level() {
     for source in [
         "//@version=6\n    indicator(\"T\")\nplot(1)",
+        "//@version=6\n     indicator(\"T\")\nplot(1)",
         "//@version=6\n        indicator(\"T\")\nplot(1)",
         "//@version=6\n\tindicator(\"T\")\n\tplot(1)",
         "    //@version=6\n    indicator(\"T\")\n    plot(1)",
@@ -4395,6 +4396,13 @@ fn the_first_line_of_a_script_is_not_indented() {
             .map(|d| d.code)
             .collect();
         assert_eq!(codes, ["PINE1002"], "{source:?}");
+    }
+    for source in [
+        "//@version=6\n  indicator(\"T\")\nplot(1)",
+        "//@version=6\n   indicator(\"T\")\nif close > open\n    x = 1\nplot(1)",
+        "//@version=6\n  if close > open\n    x = 1\nindicator(\"T\")\nplot(1)",
+    ] {
+        assert!(diagnostic_codes(source).is_empty(), "{source:?}");
     }
     assert!(diagnostic_codes("    // an indented comment is not a line\nplot(1)").is_empty());
 }
