@@ -1124,6 +1124,33 @@ fn the_scale_reaches_the_wicks_that_are_drawn_when_a_bar_stops_short_of_its_open
 }
 
 #[test]
+fn the_scale_of_a_line_chart_takes_in_the_wicks_that_high_and_low_marks() {
+    let mut card = ChartCard::default();
+    card.set_chart_type(ChartType::Line);
+    let mut candles = series(100);
+    candles[98].high = 10_000.0;
+    let plot = Rect::from_min_size(Pos2::ZERO, vec2(600.0, 400.0));
+    let maximum = |card: &ChartCard| {
+        card.view(
+            card.framing(),
+            &candles,
+            (plot, 0.0),
+            PriceScaleMode::Regular,
+            ChartType::Line,
+        )
+        .expect("a view")
+        .scale
+        .maximum
+    };
+    assert!(maximum(&card) < 10_000.0, "a line follows the closes");
+    for (label, line) in [(true, false), (false, true)] {
+        let canvas = &mut card.appearance_mut().canvas;
+        (canvas.high_low_label, canvas.high_low_line) = (label, line);
+        assert!(maximum(&card) > 10_000.0, "label {label}, line {line}");
+    }
+}
+
+#[test]
 fn the_last_price_follows_the_charts_reference_for_up_and_down() {
     // The last bar closes above its open but below the bar before it.
     let mut candles = series(40);

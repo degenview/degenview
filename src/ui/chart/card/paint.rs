@@ -1,7 +1,7 @@
 //! The live chart's layers under the crosshair: the grid, the series, volume, the built-in
 //! indicators, trend-flip markers, the last price and the time axis.
 
-use super::overlays::NamedTag;
+use super::overlays::PriceTag;
 use super::*;
 use crate::model::IndicatorConfig;
 use crate::model::VOLUME_FOLLOW_ALPHA;
@@ -394,6 +394,39 @@ impl ChartCard {
         }
     }
 
+    /// A price-based chart's own last close, which is not what the market last traded at: a
+    /// dashed line, and the outlined tag it wants on the axis, placed with the others
+    /// ([`Self::paint_overlay_tags`]). The solid tag stays the market's.
+    pub(super) fn draw_constructed_last(
+        &self,
+        painter: &egui::Painter,
+        plot: Rect,
+        scale: &PriceScale,
+        bar: &Kline,
+        style: &CanvasStyle,
+    ) -> Option<PriceTag> {
+        let y = scale.y(bar.close);
+        if !plot.y_range().contains(y) {
+            return None;
+        }
+        let color = theme::text_secondary();
+        if style.last_price_line {
+            painter.extend(Shape::dashed_line(
+                &[Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
+                Stroke::new(1.0, color.gamma_multiply(0.7)),
+                3.0,
+                3.0,
+            ));
+        }
+        style.last_price_label.then(|| PriceTag {
+            y,
+            color,
+            price: scale.tag_label(self.price_format(), bar.close),
+            name: None,
+            outlined: true,
+        })
+    }
+
     /// The last price: a dotted line across the plot and a tag on the axis, which carries the
     /// time the forming bar has left on a second row when there is a `countdown`. The canvas can
     /// hide the line and the price, not the countdown with them. Returns where the tag stands, so
@@ -407,43 +440,10 @@ impl ChartCard {
         backdrop: canvas::Backdrop,
         scale: &PriceScale,
         candles: &[Kline],
-        constructed_last: Option<&Kline>,
         countdown: Option<Countdown>,
         style: &CanvasStyle,
         chart_type: ChartType,
     ) -> Option<TagBand> {
-        // A price-based chart's own last close is not what the market last traded at: it gets its
-        // own dashed line and an outlined tag, and the solid tag stays the market's.
-        if let Some(bar) = constructed_last {
-            let y = scale.y(bar.close);
-            if plot.y_range().contains(y) {
-                let tint = theme::text_secondary();
-                if style.last_price_line {
-                    painter.extend(Shape::dashed_line(
-                        &[Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
-                        Stroke::new(1.0, tint.gamma_multiply(0.7)),
-                        3.0,
-                        3.0,
-                    ));
-                }
-                if style.last_price_label {
-                    let half = style.tag_half_height();
-                    let tag = Rect::from_min_max(
-                        Pos2::new(plot.right() + 3.0, y - half),
-                        Pos2::new(rect.right() - 3.0, y + half),
-                    );
-                    painter.rect_stroke(tag, 3.0, Stroke::new(1.0, tint), StrokeKind::Inside);
-                    price_text::paint(
-                        painter,
-                        tag.center(),
-                        Align2::CENTER_CENTER,
-                        &scale.tag_label(self.price_format(), bar.close),
-                        style.price_font(),
-                        tint,
-                    );
-                }
-            }
-        }
         let last = candles.last()?;
         let y = scale.y(last.close);
         if !plot.y_range().contains(y) {
@@ -502,7 +502,7 @@ impl ChartCard {
         scale: &PriceScale,
         shown: &[Kline],
         style: &CanvasStyle,
-    ) -> Vec<NamedTag> {
+    ) -> Vec<PriceTag> {
         if !(style.high_low_label || style.high_low_line) {
             return Vec::new();
         }
@@ -510,25 +510,26 @@ impl ChartCard {
             .high_low_style
             .color
             .map_or_else(theme::text_secondary, canvas::rgba);
-        // `max` and `min` pass over a bar with no price.
-        let high = shown.iter().map(|bar| bar.high).fold(f64::NAN, f64::max);
-        let low = shown.iter().map(|bar| bar.low).fold(f64::NAN, f64::min);
+        let Some((low, high)) = self.high_low(shown) else {
+            return Vec::new();
+        };
         let [high_name, low_name] = crate::model::labels::high_low_tags();
         [(high, high_name), (low, low_name)]
             .into_iter()
             .filter_map(|(price, name)| {
-                let y = price.is_finite().then(|| scale.y(price))?;
+                let y = scale.y(price);
                 if !plot.y_range().contains(y) {
                     return None;
                 }
                 if style.high_low_line {
                     Self::paint_price_line(painter, plot, y, style.high_low_style, color);
                 }
-                style.high_low_label.then(|| NamedTag {
+                style.high_low_label.then(|| PriceTag {
                     y,
                     color,
                     price: scale.tag_label(self.price_format(), price),
-                    name,
+                    name: Some(name),
+                    outlined: false,
                 })
             })
             .collect()
@@ -635,7 +636,7 @@ impl ChartCard {
         plot: Rect,
         scale: &PriceScale,
         extended: Option<ExtendedQuote>,
-    ) -> Option<NamedTag> {
+    ) -> Option<PriceTag> {
         let extended = extended?;
         let y = scale.y(extended.price);
         if !plot.y_range().contains(y) {
@@ -651,11 +652,12 @@ impl ChartCard {
                 dash: crate::model::chart::kind::LineDash::Dotted,
             },
         );
-        Some(NamedTag {
+        Some(PriceTag {
             y,
             color,
             price: scale.tag_label(self.price_format(), extended.price),
-            name: crate::model::labels::extended_tag(extended.session),
+            name: Some(crate::model::labels::extended_tag(extended.session)),
+            outlined: false,
         })
     }
 

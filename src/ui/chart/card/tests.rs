@@ -419,6 +419,16 @@ fn the_price_range_covers_every_line_not_only_the_candles() {
     assert!(with_lines > 0.9 && with_lines > alone);
 }
 
+#[test]
+fn high_and_low_cover_every_line_up_to_the_replay_cutoff() {
+    let mut card = ChartCard::default();
+    let candles = [point(0, 0.5), point(1, 0.9)];
+    card.set_series(two_lines());
+    assert_eq!(card.high_low(&candles), Some((0.1, 0.9)));
+    card.set_series_cutoff(Some(0));
+    assert_eq!(card.high_low(&candles), Some((0.1, 0.5)));
+}
+
 /// The leading choice's name and newest value.
 fn leader(card: &ChartCard) -> Option<(&str, f64)> {
     card.leading_line()

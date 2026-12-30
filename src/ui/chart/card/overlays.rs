@@ -33,7 +33,7 @@ use crate::ui::{
 };
 use degenview_market_core::lock::lock;
 use degenview_market_core::{DataSource, Kline, Timeframe};
-use eframe::egui::{Align2, Color32, Painter, Pos2, Rect, Stroke};
+use eframe::egui::{Align2, Color32, Painter, Pos2, Rect, Stroke, StrokeKind};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -456,13 +456,13 @@ impl ChartCard {
         view: &View,
         style: &CanvasStyle,
         last_price_tag: Option<TagBand>,
-        named: Vec<NamedTag>,
+        price_tags: Vec<PriceTag>,
         delayed_tag: Option<TagBand>,
     ) {
         let half = style.tag_half_height();
         let format = self.appearance.price_format();
         let mode = view.scale.mode;
-        let mut axis: Vec<AxisTag<(String, Option<&'static str>)>> = Vec::new();
+        let mut axis: Vec<AxisTag<(String, Option<&'static str>, bool)>> = Vec::new();
         let mut inside: Vec<(f32, Color32, String)> = Vec::new();
         for line in frame
             .lines
@@ -480,16 +480,32 @@ impl ChartCard {
             }
             let text = line.text(value, mode, format);
             match line.mapping {
-                Mapping::Main { .. } => axis.push((y, line.color(), (text, None))),
+                Mapping::Main { .. } => axis.push((y, line.color(), (text, None, false))),
                 _ => inside.push((y, line.color(), text)),
             }
         }
         axis.extend(
-            named
+            price_tags
                 .into_iter()
-                .map(|tag| (tag.y, tag.color, (tag.price, Some(tag.name)))),
+                .map(|tag| (tag.y, tag.color, (tag.price, tag.name, tag.outlined))),
         );
-        for (y, fill, (text, name)) in spread(axis, half, plot, last_price_tag) {
+        for (y, fill, (text, name, outlined)) in spread(axis, half, plot, last_price_tag) {
+            if outlined {
+                let tag = Rect::from_min_max(
+                    Pos2::new(plot.right() + 3.0, y - half),
+                    Pos2::new(rect.right() - 3.0, y + half),
+                );
+                axis_painter.rect_stroke(tag, 3.0, Stroke::new(1.0, fill), StrokeKind::Inside);
+                price_text::paint(
+                    axis_painter,
+                    tag.center(),
+                    Align2::CENTER_CENTER,
+                    &text,
+                    style.price_font(),
+                    fill,
+                );
+                continue;
+            }
             let tag = price_text::axis_tag(
                 axis_painter,
                 (plot.right(), rect.right()),
@@ -578,13 +594,16 @@ pub(super) struct TagBand {
     pub left: f32,
 }
 
-/// A price tag on the axis and the word that stands beside it: an extended-hours price, or the
-/// highest or lowest price in view.
-pub(super) struct NamedTag {
+/// A price the chart itself tags on the axis besides the last one: an extended-hours price, the
+/// highest or lowest price in view, or a price-based chart's own last close.
+pub(super) struct PriceTag {
     pub y: f32,
     pub color: Color32,
     pub price: String,
-    pub name: &'static str,
+    /// The word that stands beside it.
+    pub name: Option<&'static str>,
+    /// Framed in its colour instead of filled: a price the market did not last trade at.
+    pub outlined: bool,
 }
 
 /// One tag on the axis: where it is centred, what it is filled with, what it says.

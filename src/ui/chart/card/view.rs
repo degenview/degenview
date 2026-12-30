@@ -419,6 +419,14 @@ impl ChartCard {
                 high = high.max(candle.high);
             }
         }
+        // The marked high and low stand within the scale, a line chart's wicks included.
+        let canvas = &self.appearance.canvas;
+        if (canvas.high_low_label || canvas.high_low_line)
+            && let Some((bottom, top)) = self.high_low(shown)
+        {
+            low = low.min(bottom);
+            high = high.max(top);
+        }
         if end == candles.len()
             && let Some(price) = framing.extended
         {
@@ -599,6 +607,27 @@ impl ChartCard {
                     (low.min(drawn.1), high.max(drawn.0))
                 }),
         }
+    }
+
+    /// The lowest and highest prices that "High and low" marks over the bars `shown`: a market's
+    /// wicks whatever the chart type draws, as on TradingView, and every line's on a chart of
+    /// several choices. `None` when no bar has a price.
+    pub(super) fn high_low(&self, shown: &[Kline]) -> Option<(f64, f64)> {
+        let (from, to) = (shown.first()?.open_time, shown.last()?.open_time);
+        let lines = self
+            .series
+            .iter()
+            .flat_map(|line| self.series_points(line))
+            .filter(|bar| (from..=to).contains(&bar.open_time));
+        let bars: &[Kline] = if self.series.is_empty() { shown } else { &[] };
+        // `min` and `max` pass over a bar with no price.
+        let (low, high) = bars
+            .iter()
+            .chain(lines)
+            .fold((f64::NAN, f64::NAN), |(low, high), bar| {
+                (f64::min(low, bar.low), f64::max(high, bar.high))
+            });
+        (low.is_finite() && high.is_finite()).then_some((low, high))
     }
 
     /// The width of one ordinary candle slot: the plot shared by the visible candles and the free slots an

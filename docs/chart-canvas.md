@@ -146,6 +146,9 @@ those colours writes.
   *Low* beside it, and a dotted line across the plot (`high_low_label`, `high_low_line`). The tags
   are placed with the other axis tags, clear of the last price's. In the price axis' right-click
   menu under *Labels* and *Lines*, and in the Scales section of this page. Off by default.
+  They are the bars' wick prices on every chart type, as measured on TradingView's Line chart, and
+  the automatic scale takes them in while either switch is on (`ChartCard::high_low`). A chart of
+  several outcomes marks the highest and lowest across its lines.
 - **Color and thickness of a price mark.** The last price and the high and low each have one colour,
   for line and tag alike as on TradingView, and a line thickness of 1–4 pt (`last_price_style`,
   `high_low_style`). Unpicked, the last price follows the price change (its swatch is split between
