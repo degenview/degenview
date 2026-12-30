@@ -63,6 +63,7 @@ use degenview_market_core::market::bucket::{Calendar, Grid};
 use degenview_market_core::{Kline, Timeframe};
 use edit::{BoxHandle, Part};
 use eframe::egui::{self, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
+pub(in crate::ui) use menu::toolbar_layer;
 use shape::Screen;
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};

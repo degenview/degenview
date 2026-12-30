@@ -209,7 +209,7 @@ pub fn show(ctx: &Context, input: &FavoritesBarInput) -> Vec<FavoritesBarAction>
     }
     let position = live.unwrap_or_else(|| resolve(&input.prefs, input.area, input.window, count));
 
-    egui::Area::new(input.id)
+    let area = egui::Area::new(input.id)
         // Below every popup, menu and dialog, however late the bar is first drawn (an area made
         // later lands on top of its layer order): a flyout still open when its first star makes
         // the bar appear must keep the pointer.
@@ -225,6 +225,12 @@ pub fn show(ctx: &Context, input: &FavoritesBarInput) -> Vec<FavoritesBarAction>
                     bar_body(ui, input, live.is_some(), drag_id, position, &mut actions);
                 });
         });
+    // The selected drawing's toolbar stays on top of the bar, whichever of the two was shown or
+    // pressed last.
+    ctx.set_sublayer(
+        area.response.layer_id,
+        crate::ui::drawing::layer::toolbar_layer(),
+    );
     actions
 }
 

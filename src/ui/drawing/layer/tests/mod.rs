@@ -829,8 +829,6 @@ struct Rig {
     icon: egui::CursorIcon,
     /// A floating panel over the chart, like a tool menu.
     cover: Option<Rect>,
-    /// Whether a sheet is open over the chart.
-    sheet: bool,
     /// The script pane the plot stands for: its values on the scale, `None` for the price plot.
     pane: Option<u64>,
 }
@@ -895,7 +893,6 @@ impl Rig {
             replace: None,
             icon: egui::CursorIcon::Default,
             cover: None,
-            sheet: false,
             pane: None,
         };
         // egui hit-tests against the previous frame's widgets.
@@ -956,12 +953,7 @@ impl Rig {
             self.pane,
         );
         let release = std::mem::take(&mut self.release_next);
-        let sheet = self.sheet;
         let mut output = self.ctx.run_ui(input, |ui| {
-            // Before the card, as the workspace shows its sheets before its charts.
-            if sheet {
-                crate::ui::kit::sheet::show(ui.ctx(), egui::Id::unique("sheet"), 200.0, |_| {});
-            }
             if let Some(cover) = cover {
                 egui::Area::new(egui::Id::unique("cover"))
                     .order(egui::Order::Foreground)
@@ -2723,31 +2715,6 @@ fn the_toolbar_floats_over_a_selection_only_while_nothing_is_in_progress() {
 }
 
 #[test]
-fn a_toolbar_that_appears_after_a_sheet_stays_under_it() {
-    let mut rig = Rig::new();
-    let id = rig.rect_with(0.0);
-    rig.sheet = true;
-    rig.settle();
-    // Selected once the sheet is up: the toolbar is the newest thing on screen.
-    rig.selected = vec![id];
-    rig.settle();
-    let toolbar = rig
-        .ctx
-        .memory(|memory| memory.area_rect(egui::Id::unique("drawing-toolbar")))
-        .expect("a selected drawing has its toolbar");
-    // Delete is its last button.
-    let delete = pos2(toolbar.right() - 19.0, toolbar.center().y);
-    rig.click(delete);
-    assert_eq!(rig.drawings.len(), 1, "the sheet takes the press");
-    rig.sheet = false;
-    rig.settle();
-    rig.selected = vec![id];
-    rig.settle();
-    rig.click(delete);
-    assert!(rig.drawings.is_empty(), "with no sheet it is Delete");
-}
-
-#[test]
 fn a_dialog_that_has_the_keyboard_keeps_return_delete_and_duplicate() {
     let mut rig = Rig::new();
     let id = rig.rect_with(0.0);
@@ -3081,14 +3048,11 @@ fn the_edit_ends_when_the_line_is_deleted_under_it() {
     assert!(!rig.layer.is_editing_text());
 }
 
-/// The selected line with its toolbar and invitation, the same with its text being edited, a
-/// selected pitchfork, and the toolbar under a sheet and under the properties dialog, as pictures. Run by hand with `DEGENVIEW_GALLERY_DIR` set.
+/// The selected line with its toolbar and invitation, the same with its text being edited, and
+/// a selected pitchfork, as pictures. Run by hand with `DEGENVIEW_GALLERY_DIR` set.
 #[test]
 #[ignore = "writes images for a person to look at"]
 fn gallery_of_the_selection_and_the_editor() {
-    use crate::store::drawing_template::DrawingTemplateStore;
-    use crate::ui::drawing::content::sheet::show_consent;
-    use crate::ui::drawing::properties::DrawingProperties;
     use crate::ui::render_tests::{Screen, gallery_dir};
     if gallery_dir().is_none() {
         return;
@@ -3170,46 +3134,6 @@ fn gallery_of_the_selection_and_the_editor() {
         rig.tool = Tool::Cursor;
         rig.selected = vec![rig.last().id()];
         shoot(&mut rig, name, Vec::new());
-    }
-    // What is lifted covers the toolbar, though the toolbar appeared after it.
-    for (name, points) in [
-        ("toolbar-under-sheet", [POINTS[0], POINTS[1]]),
-        (
-            "toolbar-under-properties",
-            [pos2(450.0, 200.0), pos2(650.0, 120.0)],
-        ),
-    ] {
-        let mut rig = Rig::with_tool(Tool::TrendLine);
-        for point in points {
-            rig.click(point);
-        }
-        rig.tool = Tool::Cursor;
-        let id = rig.last().id();
-        let mut dialog = DrawingProperties::new(1, rig.last()).expect("a line has properties");
-        let mut templates = DrawingTemplateStore::new(std::sync::Arc::new(std::sync::Mutex::new(
-            crate::store::Store::open_in_memory().expect("a store"),
-        )));
-        let mut screen = Screen::new(size);
-        let mut last = None;
-        for index in 0..8 {
-            last = Some(screen.run(Vec::new(), |ui| {
-                if name == "toolbar-under-sheet" {
-                    let _ = show_consent(ui.ctx());
-                }
-                let response = ui.allocate_rect(PLOT, Sense::click_and_drag());
-                let proj = projection(&rig.data, &rig.scale);
-                let mut frame = DrawingFrame::new(&rig.drawings, Tool::Cursor, None, 99)
-                    .with_selection(if index < 4 { Vec::new() } else { vec![id] })
-                    .with_view(Timeframe::DAY_1, false);
-                rig.layer.update(ui, &response, &proj, &mut frame);
-                rig.layer.paint(&ui.painter().clone(), &proj, &frame);
-                rig.layer.overlay(ui, &proj, &mut frame);
-                if name == "toolbar-under-properties" {
-                    let _ = dialog.show(ui.ctx(), &mut templates);
-                }
-            }));
-        }
-        screen.save(name, last.expect("a frame"));
     }
 }
 

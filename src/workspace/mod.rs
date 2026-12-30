@@ -960,6 +960,185 @@ mod tests {
         labels
     }
 
+    /// A workspace of one chart with prices, run whole, frame by frame.
+    struct Floating {
+        ctx: egui::Context,
+        workspace: ChartWorkspace,
+        paper: Arc<Mutex<PaperHost>>,
+        chart: u64,
+        time: f64,
+    }
+
+    impl Floating {
+        fn new() -> Self {
+            let ctx = egui::Context::default();
+            ctx.enable_accesskit();
+            let mut workspace = empty_workspace(1);
+            workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+            workspace.charts[0].candles = (0..40)
+                .map(|index| {
+                    crate::workspace::test_support::candle(
+                        index * 86_400_000,
+                        100.0 + (index % 7) as f64,
+                    )
+                })
+                .collect();
+            let store: SharedStore = Arc::new(Mutex::new(
+                crate::store::Store::open_in_memory().expect("in-memory store"),
+            ));
+            let chart = workspace.charts[0].id;
+            let mut floating = Self {
+                ctx,
+                workspace,
+                paper: Arc::new(Mutex::new(PaperHost::load(store))),
+                chart,
+                time: 0.0,
+            };
+            floating.settle(Vec::new());
+            floating
+        }
+
+        /// One frame with `events`, then enough quiet ones for what they opened to settle.
+        /// Returns where each labelled widget then is.
+        fn settle(
+            &mut self,
+            mut events: Vec<egui::Event>,
+        ) -> std::collections::HashMap<String, egui::Pos2> {
+            let mut labels = Default::default();
+            for _ in 0..5 {
+                labels = workspace_frame(
+                    &self.ctx,
+                    &mut self.workspace,
+                    &self.paper,
+                    &mut self.time,
+                    std::mem::take(&mut events),
+                );
+            }
+            labels
+        }
+
+        fn press(&mut self, pos: egui::Pos2) {
+            self.settle(vec![egui::Event::PointerMoved(pos)]);
+            for pressed in [true, false] {
+                self.settle(vec![egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                }]);
+            }
+        }
+
+        fn drawings(&self) -> usize {
+            self.workspace.charts[0].drawings.len()
+        }
+
+        fn select_a_rectangle(&mut self) {
+            let anchor = |day: i64, price| crate::model::Anchor {
+                time_ms: day * 86_400_000,
+                price,
+            };
+            let drawing = crate::model::Drawing::build(
+                crate::model::Tool::Rectangle,
+                7,
+                &[anchor(18, 101.0), anchor(28, 103.0)],
+                crate::model::Tool::Rectangle.default_style(),
+            )
+            .expect("rectangle");
+            self.workspace.apply_drawing_commands(
+                self.chart,
+                vec![crate::model::DrawingCommand::Add(drawing)],
+            );
+            self.workspace.select_drawings(self.chart, vec![7]);
+            self.settle(Vec::new());
+        }
+
+        fn rect(&self, id: egui::Id) -> egui::Rect {
+            self.ctx
+                .memory(|memory| memory.area_rect(id))
+                .expect("it is on screen")
+        }
+
+        /// The toolbar's Delete, its last button.
+        fn delete_button(&self) -> egui::Pos2 {
+            let toolbar = self.rect(egui::Id::unique("drawing-toolbar"));
+            egui::pos2(toolbar.right() - 19.0, toolbar.center().y)
+        }
+
+        /// Stars a tool and puts the favorites bar over `at`; returns the bar's layer id.
+        fn put_favorites_bar_over(&mut self, at: egui::Pos2) -> egui::Id {
+            use crate::model::drawings::favorites::{BarPrefs, Region};
+            self.workspace
+                .toggle_favorite(crate::model::Tool::Brush.into());
+            let size = crate::ui::workspace::favorites_bar::bar_size(1);
+            let window = Region {
+                origin: [0.0, 0.0],
+                size: [1200.0, 800.0],
+            };
+            let prefs = BarPrefs::default().moved_to(
+                [at.x - size.x / 2.0, at.y - size.y / 2.0],
+                window,
+                size.into(),
+            );
+            lock(&self.workspace.store)
+                .set_favorites_bar(prefs)
+                .expect("saved");
+            self.settle(Vec::new());
+            let id = egui::Id::unique(("favorites-bar", self.workspace.id));
+            assert!(self.rect(id).contains(at), "the bar is over the point");
+            id
+        }
+    }
+
+    #[test]
+    fn a_pasted_posts_preview_question_is_above_its_toolbar() {
+        let mut floating = Floating::new();
+        floating.settle(vec![egui::Event::Paste(
+            "https://x.com/degenview/status/1750000000000000000".to_owned(),
+        )]);
+        assert_eq!(floating.drawings(), 1, "the card is placed");
+        assert!(
+            floating.workspace.content.links.consent.is_some(),
+            "and previews are asked about"
+        );
+        let delete = floating.delete_button();
+        floating.press(delete);
+        assert_eq!(floating.drawings(), 1, "the question takes the press");
+        let cancel = floating.settle(Vec::new())[crate::i18n::tr!("Cancel")];
+        floating.press(cancel);
+        assert!(floating.workspace.content.links.consent.is_none());
+        floating.press(delete);
+        assert_eq!(floating.drawings(), 0, "with it answered, that is Delete");
+    }
+
+    #[test]
+    fn the_toolbar_stays_over_a_favorites_bar_that_appears_after_it() {
+        let mut floating = Floating::new();
+        floating.select_a_rectangle();
+        let delete = floating.delete_button();
+        floating.put_favorites_bar_over(delete);
+        floating.press(delete);
+        assert_eq!(floating.drawings(), 0);
+    }
+
+    #[test]
+    fn drawing_properties_is_above_the_favorites_bar() {
+        let mut floating = Floating::new();
+        floating.select_a_rectangle();
+        floating
+            .workspace
+            .open_drawing_properties(floating.chart, 7);
+        floating.settle(Vec::new());
+        let dialog = egui::Id::unique(("drawing-properties", 7_u64));
+        let at = floating.rect(dialog).center();
+        floating.put_favorites_bar_over(at);
+        assert_eq!(
+            floating.ctx.layer_id_at(at).map(|layer| layer.id),
+            Some(dialog),
+            "the pointer is the dialog's"
+        );
+    }
+
     #[test]
     fn escape_shuts_the_interval_box_and_leaves_the_armed_tool_in_hand() {
         use egui::{Event, Key, Modifiers};

@@ -14,7 +14,8 @@ use crate::ui::drawing::sync;
 use crate::ui::icons::{self, Icon};
 use crate::ui::{kit, shortcut, theme};
 use eframe::egui::{
-    self, Align2, Color32, Id, Order, Pos2, Rect, Stroke, Ui, color_picker::Alpha, pos2, vec2,
+    self, Align2, Color32, Id, LayerId, Order, Pos2, Rect, Stroke, Ui, color_picker::Alpha, pos2,
+    vec2,
 };
 
 /// The least width of the right-click menu.
@@ -246,8 +247,8 @@ impl DrawingLayer {
         let mut action: Option<Action> = None;
         let mut restyled: Option<Drawing> = None;
 
-        egui::Area::new(Id::unique("drawing-toolbar"))
-            .order(kit::CHART_FLOAT_ORDER)
+        egui::Area::new(toolbar_layer().id)
+            .order(toolbar_layer().order)
             .pivot(pivot)
             .fixed_pos(anchor)
             .constrain_to(proj.plot.shrink(4.0))
@@ -1136,6 +1137,11 @@ impl DrawingLayer {
 /// Whether the drawing marks one price: a horizontal line or ray, or a crossline. An alert needs
 /// a price that does not change with time, so a sloped line offers none. On a script pane the
 /// line marks a value of the script, not a price.
+/// Where the floating toolbar lies.
+pub(in crate::ui) fn toolbar_layer() -> LayerId {
+    LayerId::new(kit::CHART_FLOAT_ORDER, Id::unique("drawing-toolbar"))
+}
+
 pub(super) fn is_price_line(drawing: &Drawing) -> bool {
     drawing.pane().is_none()
         && matches!(
