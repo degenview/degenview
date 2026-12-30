@@ -5485,6 +5485,7 @@ msgstr ""
 #: src/pine_studio/editor/navigation.rs
 #: src/pine_studio/menu_bar/edit.rs
 #: src/ui/chart/object_tree/mod.rs
+#: src/ui/doji/transcript.rs
 #: src/ui/drawing/layer/menu.rs
 #: src/ui/kit/text_edit/menu.rs
 #: src/ui/settings/about.rs
@@ -19872,6 +19873,14 @@ msgstr ""
 msgid "Show an emoji on the marker at the anchor."
 msgstr ""
 
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr ""
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr ""
+
 #: src/ui/chart/settings/style.rs
 msgid "Show candle bodies."
 msgstr ""
@@ -26130,17 +26139,17 @@ msgstr ""
 #: src/ui/doji/transcript.rs
 msgid ""
 "Your messages, and what Doji reads to answer them (prices, drawings, scripts "
-"and chart pictures), go to whoever answers: your AI provider from Settings ▸ "
-"AI, or Anthropic through Claude Code under your own Claude sign-in, which "
-"Doji never sees or keeps. Anthropic decides what a subscription may be used "
-"for: if in doubt, use an API key."
+"and chart pictures), are sent to the AI provider you chose in Settings ▸ AI."
+" {stored}"
 msgstr ""
 
 #: src/ui/doji/transcript.rs
 msgid ""
 "Your messages, and what Doji reads to answer them (prices, drawings, scripts "
-"and chart pictures), are sent to the AI provider you chose in Settings ▸ AI."
-" {stored}"
+"and chart pictures), go to whoever answers: your AI provider from Settings ▸"
+" AI, or Anthropic through Claude Code under your own Claude sign-in, which "
+"Doji never sees or keeps. Anthropic decides what a subscription may be used "
+"for: if in doubt, use an API key."
 msgstr ""
 
 #: src/ui/settings/ai.rs
@@ -30171,6 +30180,16 @@ msgctxt "order type in a sentence"
 msgid "StopLimit"
 msgstr ""
 
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "shares"
+msgstr ""
+
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "units"
+msgstr ""
+
 #: src/model/labels.rs
 msgctxt "overnight price tag"
 msgid "Overnight"
@@ -30504,12 +30523,4 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
-msgstr ""
-
-#: src/ui/watchlist/sidebar/header.rs
-msgid "Show as heatmap"
-msgstr ""
-
-#: src/ui/watchlist/sidebar/header.rs
-msgid "Show as list"
 msgstr ""

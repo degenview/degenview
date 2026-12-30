@@ -575,6 +575,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   title, and where nothing names the market `DataSource::readable_symbol` gives the venue's name.
   Kalshi tickers (`SERIES/MARKET`) name their market and are written. Copy Symbol, export and
   import carry the id.
+  An order's unit is never the id either (`model::paper::ticket::base_symbol`), and a question for
+  a person takes `ChartSummary::market_name`, not the machine's `display_symbol`.
 
 - **Hours belong to a market, not to its provider.** Ask `DataSource::market_grid(symbol)` where a
   market's buckets are cut, and `VenueSymbol::plan(timeframe)` which candles make a length.

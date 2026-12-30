@@ -399,7 +399,7 @@ mod tests {
     fn a_prediction_market_ordered_from_the_sheet_goes_by_its_question() {
         use crate::trading::backend::TradingBackend;
         use crate::trading::draft::TradeDraft;
-        use crate::trading::model::OrderClass;
+        use crate::trading::model::{MarketAccess, OrderClass};
         use crate::trading::paper::backend::{PaperBackend, order_row};
         use degenview_brokers::{MarketRef, Side};
         use std::sync::{Arc, Mutex};
@@ -429,10 +429,26 @@ mod tests {
         let binding = backend.binding();
         let _ = backend.submit(&market, &draft, &binding);
 
+        // The order sheet's words for the market: its question, and shares of it.
+        let MarketAccess::Ready(rules) = backend.market(&market) else {
+            panic!("a prediction market can be paper traded");
+        };
+        assert_eq!(rules.name, "Will it rain?");
+        assert_eq!(rules.base_asset, "shares");
+
         let host = host.lock().unwrap();
         let order = &host.snapshot().orders[0];
         assert_eq!(order_row(order).name, "Will it rain?");
         assert_eq!(order_row(order).market, token);
+        // And so is the chart in a question an MCP client's change asks.
+        let chart = workspace.charts[0].id;
+        let question = crate::host::mcp::confirmation::remove_chart(&workspace, chart)
+            .expect("a chart to remove");
+        assert!(
+            question.target.starts_with("Will it rain?"),
+            "{}",
+            question.target
+        );
     }
 
     fn workspace_with_alpaca_chart(timeframe: Timeframe, close: f64) -> ChartWorkspace {

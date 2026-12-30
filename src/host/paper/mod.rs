@@ -348,12 +348,17 @@ impl PaperHost {
         }
     }
 
-    pub fn submit(&mut self, mut request: PaperOrderRequest) -> Result<u64, PaperHostError> {
-        if request.instrument.given_name().is_none()
-            && let Some(name) = self.names.get(&request.instrument.key)
+    /// Gives an instrument that goes by its id alone the name a chart gave it.
+    pub fn give_name(&self, instrument: &mut PaperInstrument) {
+        if instrument.given_name().is_none()
+            && let Some(name) = self.names.get(&instrument.key)
         {
-            request.instrument.display_name.clone_from(name);
+            instrument.display_name.clone_from(name);
         }
+    }
+
+    pub fn submit(&mut self, mut request: PaperOrderRequest) -> Result<u64, PaperHostError> {
+        self.give_name(&mut request.instrument);
         let account = request.account_id;
         self.apply_for(Some(account), move |engine| engine.submit(request))
     }

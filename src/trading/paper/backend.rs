@@ -311,7 +311,7 @@ impl TradingBackend for PaperBackend {
     }
 
     fn market(&self, market: &MarketRef) -> MarketAccess {
-        let instrument = match instrument(market) {
+        let mut instrument = match instrument(market) {
             Ok(instrument) => instrument,
             Err(reason) => return MarketAccess::Unavailable(reason),
         };
@@ -323,6 +323,8 @@ impl TradingBackend for PaperBackend {
         }
         let refused = {
             let host = self.host();
+            // The sheet names a market by id alone: a DEX pair's unit is read from its name.
+            host.give_name(&mut instrument);
             let snapshot = host.snapshot();
             snapshot
                 .selected_account_id
