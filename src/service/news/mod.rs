@@ -7,6 +7,7 @@ pub mod stream;
 use crate::service::keychain::api_keys;
 use crate::service::net::http::{self, Retry};
 use degenview_market::alpaca::NewsPage;
+use degenview_market::error::ProviderError;
 use degenview_market_core::market::well_known;
 use degenview_market_core::news::{Article, NewsFeed};
 
@@ -40,7 +41,7 @@ pub fn alpaca(symbols: &[String], page: Option<&str>) -> Result<Option<NewsPage>
         .alpaca
         .news(symbols, page)
         .map(Some)
-        .map_err(|error| Error(error.to_string()))
+        .map_err(failure)
 }
 
 /// What Yahoo's search finds written about `query`.
@@ -48,7 +49,12 @@ pub fn yahoo(query: &str) -> Result<Vec<Article>, Error> {
     crate::service::wiring::venues()
         .yahoo
         .news(query)
-        .map_err(|error| Error(error.to_string()))
+        .map_err(failure)
+}
+
+/// A venue's failure, for the log: it has no words of its own.
+fn failure(error: ProviderError) -> Error {
+    Error(format!("{error:?}"))
 }
 
 /// The stories a publisher's feed holds now.
