@@ -151,6 +151,19 @@ fn a_saved_template_s_name_offers_to_replace_it() {
 }
 
 #[test]
+fn a_template_saved_in_another_window_is_offered_too() {
+    let (store, mut state, mut card) = (shared(), TemplateState::default(), styled_card());
+    // This sheet has read the table, then another window adds to it.
+    state.templates(&store);
+    ChartTemplateStore::new(store.clone())
+        .save("Elsewhere", "", &card.appearance())
+        .expect("saved");
+    open_save(&mut state, "elsewhere");
+    run(&mut state, &store, &mut card, Some(egui::Key::Enter));
+    assert!(matches!(state.dialog, Some(Dialog::Replace { .. })));
+}
+
+#[test]
 fn escape_closes_a_dialog_and_changes_nothing() {
     let (store, mut state, mut card) = (shared(), TemplateState::default(), styled_card());
     let before = card.appearance();

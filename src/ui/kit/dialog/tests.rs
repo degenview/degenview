@@ -251,7 +251,12 @@ fn a_return_that_opens_a_reopened_dialog_does_not_accept_it() {
         repeat: false,
         modifiers: Modifiers::NONE,
     };
-    assert_eq!(rig.frame(vec![press], Some(&dialog)), None);
+    assert_eq!(rig.frame(vec![press.clone()], Some(&dialog)), None);
+    let mut release = press;
+    if let Event::Key { pressed, .. } = &mut release {
+        *pressed = false;
+    }
+    assert_eq!(rig.frame(vec![release], Some(&dialog)), None);
     for _ in 0..3 {
         assert_eq!(rig.frame(Vec::new(), Some(&dialog)), None);
     }
@@ -259,6 +264,28 @@ fn a_return_that_opens_a_reopened_dialog_does_not_accept_it() {
         rig.focused("accept"),
         "the focus lands after the opening frame"
     );
+    assert_eq!(rig.key(Key::Enter, &dialog), Some(Outcome::Accepted));
+}
+
+#[test]
+fn a_return_held_since_before_the_dialog_does_not_accept_it() {
+    let dialog = spec();
+    let mut rig = Rig::new();
+    let press = || Event::Key {
+        key: Key::Enter,
+        physical_key: Some(Key::Enter),
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    };
+    // Down before the dialog is there, as in the field whose Return asks for it; egui marks each
+    // further press of a key still down as a repeat.
+    rig.frame(vec![press()], None);
+    for _ in 0..6 {
+        assert_eq!(rig.frame(vec![press()], Some(&dialog)), None);
+    }
+    // Released and pressed again, it answers.
+    assert_eq!(rig.key(Key::Enter, &dialog), None, "still the held press");
     assert_eq!(rig.key(Key::Enter, &dialog), Some(Outcome::Accepted));
 }
 
