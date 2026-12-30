@@ -80,9 +80,6 @@ const MIN_DRAG: f32 = 4.0;
 const MIN_EXTENT: f32 = 2.0;
 /// A click this near (px) the first vertex of an open shape closes it.
 const CLOSE_RADIUS: f32 = 9.0;
-/// The note left in the context for the workspace: a table's cell is selected on some chart, so
-/// Copy, Cut and Paste are the cell's this frame and not the drawing's.
-pub(in crate::ui) const TABLE_CELL_FLAG: &str = "drawing-table-cell-selected";
 /// The reach (px) of a table's row or column border.
 const DIVIDER_REACH: f32 = 4.0;
 
@@ -1315,8 +1312,7 @@ impl DrawingLayer {
             self.table_cell = None;
         }
         if self.table_cell.is_some() {
-            ui.ctx()
-                .data_mut(|data| data.insert_temp(egui::Id::unique(TABLE_CELL_FLAG), true));
+            crate::ui::mark_table_cell_selected(ui.ctx());
         }
         self.place_waiting_content(frame, proj);
         self.replace_picture(frame);

@@ -197,14 +197,16 @@ impl ChartWorkspace {
     /// The plus button's shortcuts, at the level it stands on under the pointer. Each runs what
     /// the button's own menu offers, so a key does nothing where the row would be greyed out or
     /// missing, and none of them places an order by itself.
-    pub(in crate::workspace) fn handle_plus_keys(&mut self, ui: &egui::Ui) {
+    /// Returns whether it took one.
+    pub(in crate::workspace) fn handle_plus_keys(&mut self, ui: &egui::Ui) -> bool {
         let Some((chart_id, spot)) = self
             .charts
             .iter()
             .find_map(|chart| chart.chart.plus_spot().map(|spot| (chart.id, spot.clone())))
         else {
-            return;
+            return false;
         };
+        let mut taken = false;
         for (hint, shortcut) in [
             (Hint::AddAlert, shortcut::ADD_ALERT),
             (Hint::BuyLimit, shortcut::BUY_LIMIT),
@@ -214,8 +216,10 @@ impl ChartWorkspace {
         ] {
             if ui.input_mut(|input| shortcut.consume(input)) {
                 self.context.plus_key = Some((chart_id, spot.clone(), hint));
+                taken = true;
             }
         }
+        taken
     }
 
     /// Runs the key [`Self::handle_plus_keys`] took, now that the paper account is at hand.

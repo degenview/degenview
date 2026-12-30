@@ -516,6 +516,21 @@ fn the_arrows_move_the_highlight_and_wrap() {
 }
 
 #[test]
+fn a_search_started_by_typing_on_the_chart_goes_on_and_return_replaces() {
+    let mut rig = Rig::new(1100.0, "");
+    rig.picker.open_typed("e");
+    rig.settle();
+    rig.frame(vec![egui::Event::Text("th".to_owned())]);
+    rig.settle();
+    assert_eq!(rig.picker.query(), "eth");
+    let output = rig.frame(vec![press(Key::Enter, Modifiers::NONE)]);
+    let Some(Output::Replace(result)) = output else {
+        panic!("expected a replace, got {output:?}");
+    };
+    assert_eq!(result.symbol, "ETHUSDT");
+}
+
+#[test]
 fn return_replaces_with_the_highlighted_market_and_closes() {
     let mut rig = Rig::new(1100.0, "btc");
     rig.key(Key::ArrowDown, Modifiers::NONE);

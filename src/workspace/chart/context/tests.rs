@@ -2207,6 +2207,60 @@ fn plus_request(price: f64) -> ContextRequest {
 }
 
 #[test]
+fn shift_t_over_a_price_is_the_order_key_not_the_start_of_a_search() {
+    let mut rig = Rig::new();
+    rig.chart("BTCUSDT", 100.0);
+    let mut time = 0.0;
+    let mut frame = |rig: &mut Rig, events: Vec<egui::Event>| {
+        time += 0.016;
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                vec2(1200.0, 800.0),
+            )),
+            time: Some(time),
+            events,
+            focused: true,
+            ..Default::default()
+        };
+        let mut output = rig.ctx.run_ui(raw, |ui| {
+            rig.workspace.handle_keyboard(ui);
+            let mut host = crate::host::paper::PaperHost::load(rig.workspace.store.clone());
+            egui::CentralPanel::default().show(ui, |ui| {
+                rig.workspace.render_grid(ui, &mut host, ui.max_rect());
+            });
+        });
+        output.textures_delta.clear();
+    };
+    frame(&mut rig, Vec::new());
+    let pointer = egui::Event::PointerMoved(pos2(1100.0, 400.0));
+    frame(&mut rig, vec![pointer]);
+    for _ in 0..3 {
+        frame(&mut rig, Vec::new());
+    }
+    assert!(
+        rig.workspace.charts[0].chart.plus_spot().is_some(),
+        "the pointer is on a price"
+    );
+    let t = egui::Event::Key {
+        key: egui::Key::T,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::SHIFT,
+    };
+    frame(
+        &mut rig,
+        vec![
+            egui::Event::ModifiersChanged(egui::Modifiers::SHIFT),
+            t,
+            egui::Event::Text("T".into()),
+        ],
+    );
+    assert!(!rig.workspace.symbol_picker.is_open());
+}
+
+#[test]
 fn a_second_click_on_the_plus_button_shuts_its_menu() {
     let mut rig = Rig::new();
     let chart = rig.chart("BTCUSDT", 100.0);
