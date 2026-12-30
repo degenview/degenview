@@ -15,7 +15,7 @@ use crate::ui::watchlist::style::{self, LEADING_INSET, SCROLL_BAR, TRAILING_INSE
 use degenview_market_core::DataSource;
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2};
 
-const TILE_MIN_WIDTH: f32 = 80.0;
+const TILE_MIN_WIDTH: f32 = 84.0;
 const TILE_HEIGHT: f32 = 48.0;
 const TILE_GAP: f32 = 4.0;
 const TILE_RADIUS: f32 = 6.0;
@@ -167,7 +167,7 @@ fn tile(
         style::paint_flag(&painter, rect.left(), rect.center().y, *flag);
     }
 
-    let room = rect.width() - 16.0;
+    let room = rect.width() - 8.0;
     let name = kit::galley(
         ui,
         &rows::ticker_name(item),

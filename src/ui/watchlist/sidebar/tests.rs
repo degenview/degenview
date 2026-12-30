@@ -958,6 +958,22 @@ fn the_header_button_swaps_the_rows_for_tiles_that_open_their_market() {
     );
     assert_eq!(state.selected_entry, Some(eth));
 
+    // A tile has the row's right-click menu.
+    assert!(!egui::Popup::is_any_open(&ctx));
+    for pressed in [true, false] {
+        let button = egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Secondary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        show_frame(&ctx, &mut state, &lists, vec![button]);
+    }
+    show_frame(&ctx, &mut state, &lists, Vec::new());
+    assert!(egui::Popup::is_any_open(&ctx));
+    show_frame(&ctx, &mut state, &lists, key(egui::Key::Escape));
+    show_frame(&ctx, &mut state, &lists, Vec::new());
+
     // A folded section hides its tiles.
     assert!(drawn_at(&ctx, tile(sol)).is_some());
     lists[0].set_section_collapsed(section, true).unwrap();
