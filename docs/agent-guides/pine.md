@@ -994,6 +994,17 @@ workers that fetch candles.
   `and`, `or` and `not` are bools whatever their operands are, known or not. Known gaps, left at
   `na`: a bool handed through a call chain (`g(f(true))` where `f` returns its parameter), through
   a tuple, by name (`h(x = true)`), or as a default value of the parameter.
+- An `na` has no type at run time either, so `nz()` of a missing int needs the checker: the calls
+  it types as int are listed in `CompiledProgram::int_nz` (a library's under the library, as
+  `request_blanks` are), and those give the int 0. A float gives the float 0, as does a source the
+  checker cannot type (an untyped parameter, a tuple element, `x = if …`, `request.security`).
+  What is int follows TradingView (`translate_light`, 2026-12-30): `ta.barssince`,
+  `ta.highestbars`, `ta.lowestbars` and places in strings and arrays always; `ta.valuewhen`,
+  `ta.change`, `ta.median`, `ta.mode`, `ta.range`, `fixnan` and the array and matrix statistics
+  where the source holds ints, an average too; `ta.highest`, `ta.sma`, `math.sum` and `math.avg`
+  never. A matrix `sum`, `diff`, `mult` or `pow` with a float *scalar* stays an int matrix, with a
+  float matrix or array not. Being int, these are refused as conditions. Many of them still give a
+  float at run time, so an `int` slot of a map takes a whole float (`Map::admit`).
 - `var x = for …` (also `while`, `for … in`, `varip`) stops at the first pass that reaches the end of
   its body, which fills the variable for good; until one does, the loop runs again on the next bar
   (`Session::run_loop_initializer`). Any reassignment before that fills it too, `x := na` included. A loop deeper in the initializer (`var x = if …` holding it)

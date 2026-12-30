@@ -114,11 +114,21 @@ impl Session {
                     return Ok(Some(v));
                 }
                 let replacement = self.arg_value(arguments, 1, Some("replacement"), context)?;
-                Ok(Some(if replacement.is_na() {
-                    RuntimeValue::Float(0.0)
-                } else {
-                    replacement
-                }))
+                if !replacement.is_na() {
+                    return Ok(Some(replacement));
+                }
+                // Sites are numbered per source: a library's are looked up under the library.
+                let int_sites = match &context.scope {
+                    None => Some(&self.program.int_nz),
+                    Some(library) => self.linkage.int_nz.get(library),
+                };
+                Ok(Some(
+                    if int_sites.is_some_and(|sites| sites.contains(&site)) {
+                        RuntimeValue::Int(0)
+                    } else {
+                        RuntimeValue::Float(0.0)
+                    },
+                ))
             }
             // `int(x)` truncates toward zero; only `na` and non-finite values have no integer.
             "int" => Ok(Some(

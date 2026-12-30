@@ -4063,6 +4063,203 @@ fn a_typed_map_refuses_what_the_checker_could_not_see_it_was_given() {
     assert_eq!(runtime_error_code(&body), "PINE4040");
 }
 
+/// TradingView, 27 December 2026 (`mq.put("k", nz(mq.get("k")) + 1)` on a `map<string, int>`).
+#[test]
+fn nz_of_an_int_that_is_na_is_an_int() {
+    let session = run(
+        "var m = map.new<string, int>()\n\
+         m.put(\"k\", nz(m.get(\"k\")) + 1)\n\
+         count = m.get(\"k\")\n\
+         bump(map<string, int> of, string key) => of.put(key, nz(of.get(key)) + 1)\n\
+         bump(m, \"f\")\n\
+         inside = m.get(\"f\")\n\
+         int none = na\n\
+         zero = nz(none)\n\
+         given = nz(none, 7)\n\
+         held = nz(bar_index)\n\
+         float gap = na\n\
+         real = nz(gap)\n\
+         neither = nz(none, none)\n\
+         nothing = nz(replacement = na, source = none)\n\
+         carried = nz(fixnan(none))\n\
+         whole = nz(gap, na)\n\
+         part = nz(none, 1.5)\n\
+         grid = matrix.new<int>(1, 1)\n\
+         m.put(\"g\", nz(grid.get(0, 0)) + 1)\n\
+         cell = m.get(\"g\")\n\
+         m.put(\"r\", nz(grid.row(0).get(0)) + nz(grid.transpose().get(0, 0)) + 1)\n\
+         row = m.get(\"r\")",
+        3,
+    );
+    for (name, expected) in [
+        ("count", RuntimeValue::Int(3)),
+        ("inside", RuntimeValue::Int(3)),
+        ("zero", RuntimeValue::Int(0)),
+        ("given", RuntimeValue::Int(7)),
+        ("held", RuntimeValue::Int(2)),
+        ("real", RuntimeValue::Float(0.0)),
+        ("neither", RuntimeValue::Int(0)),
+        ("nothing", RuntimeValue::Int(0)),
+        ("carried", RuntimeValue::Int(0)),
+        ("whole", RuntimeValue::Float(0.0)),
+        ("part", RuntimeValue::Float(1.5)),
+        ("cell", RuntimeValue::Int(1)),
+        ("row", RuntimeValue::Int(1)),
+    ] {
+        assert_eq!(value(&session, name), expected, "{name}");
+    }
+}
+
+/// TradingView, 30 December 2026 (`translate_light`): what counts bars or places, and what is worked
+/// out from ints, is an int. Each of these is `na`, or has nothing to work from.
+#[test]
+fn nz_of_what_is_worked_out_from_ints_is_an_int() {
+    let calls = [
+        "ta.barssince(close < 0)",
+        "ta.highestbars(30)",
+        "ta.lowestbars(30)",
+        "ta.valuewhen(close < 0, bar_index, 0)",
+        "ta.change(bar_index, 10)",
+        "ta.median(bar_index, 10)",
+        "ta.mode(bar_index, 10)",
+        "ta.range(bar_index, 10)",
+        "str.pos(\"abc\", \"z\")",
+        "array.sum(none)",
+        "none.min()",
+        "none.max()",
+        "none.median()",
+        "none.mode()",
+        "none.range()",
+        "none.avg()",
+        "none.stdev()",
+        "none.variance()",
+        "none.percentile_nearest_rank(50)",
+        "none.percentile_linear_interpolation(50)",
+        "none.percentrank(0)",
+        "none.abs().get(0)",
+        "none.standardize().get(0)",
+        "cell.min()",
+        "cell.max()",
+        "cell.avg()",
+        "cell.median()",
+        "cell.mode()",
+        "cell.trace()",
+        "cell.det()",
+        "cell.sum(cell).get(0, 0)",
+        "cell.diff(1.5).get(0, 0)",
+        "matrix.mult(cell, cell).get(0, 0)",
+        "cell.mult(array.new<int>(1)).get(0)",
+        "cell.pow(2).get(0, 0)",
+    ];
+    let mut body = "none = array.new<int>(1)\ncell = matrix.new<int>(1, 1)\n".to_owned();
+    for (number, call) in calls.iter().enumerate() {
+        body += &format!("v{number} = nz({call})\n");
+    }
+    let session = run(&body, 3);
+    for (number, call) in calls.iter().enumerate() {
+        let got = value(&session, &format!("v{number}"));
+        assert_eq!(got, RuntimeValue::Int(0), "{call}");
+    }
+}
+
+#[test]
+fn nz_of_what_is_worked_out_from_floats_stays_a_float() {
+    let session = run(
+        "gaps = array.new<float>(1)\n\
+         changed = nz(ta.change(close, 10))\n\
+         held = nz(ta.valuewhen(close < 0, close, 0))\n\
+         middle = nz(ta.median(close, 10))\n\
+         total = nz(array.max(gaps))\n\
+         mixed = nz(array.from(1, 2.5, na).get(2))\n\
+         apart = nz(matrix.new<int>(1, 1).diff(matrix.new<float>(1, 1)).get(0, 0))",
+        3,
+    );
+    for name in ["changed", "held", "middle", "total", "mixed", "apart"] {
+        assert_eq!(value(&session, name), RuntimeValue::Float(0.0), "{name}");
+    }
+}
+
+/// These builtins give a float at run time, which the map takes as the whole number it is.
+#[test]
+fn a_typed_map_takes_the_ints_that_builtins_count() {
+    let session = run(
+        "m = map.new<string, int>()\n\
+         m.put(\"since\", ta.barssince(bar_index == 0))\n\
+         m.put(\"change\", ta.change(bar_index))\n\
+         m.put(\"held\", nz(ta.valuewhen(bar_index == 1, bar_index, 0)))\n\
+         since = m.get(\"since\")\n\
+         change = m.get(\"change\")\n\
+         held = m.get(\"held\")",
+        3,
+    );
+    for (name, expected) in [("since", 2), ("change", 1), ("held", 1)] {
+        assert_eq!(value(&session, name), RuntimeValue::Int(expected), "{name}");
+    }
+}
+
+/// TradingView refuses a number where a condition is wanted.
+#[test]
+fn an_int_from_a_builtin_is_no_condition() {
+    for call in [
+        "ta.barssince(close > open)",
+        "ta.change(bar_index)",
+        "ta.valuewhen(close > open, bar_index, 0)",
+        "str.pos(\"a\", \"b\")",
+        "array.from(1, 2).sum()",
+        "matrix.new<int>(1, 1).get(0, 0)",
+    ] {
+        let source = format!("//@version=6\nindicator(\"T\")\nif {call}\n    x = 1\n");
+        let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+        assert!(
+            program.diagnostics.iter().any(|d| d.code == "PINE3033"),
+            "{call}: {:?}",
+            program.diagnostics
+        );
+    }
+}
+
+/// A library numbers its calls apart from the script's, so what is known of one call says nothing of
+/// the other with the same number.
+#[test]
+fn a_library_and_its_script_each_know_their_own_int_calls() {
+    struct Gaps;
+    impl crate::compiler::LibraryResolver for Gaps {
+        fn source_for_library(&self, path: &str) -> Option<String> {
+            (path == "user/Gaps/1").then(|| {
+                "//@version=6\nlibrary(\"Gaps\")\nexport whole() =>\n    int none = na\n    nz(none)\n\
+                 export part() =>\n    float gap = na\n    nz(gap)\n"
+                    .to_owned()
+            })
+        }
+    }
+    for body in [
+        "float gap = na\nown = nz(gap)\nlent = g.whole()",
+        "int none = na\nown = nz(none)\nlent = g.part()",
+    ] {
+        let source = format!("//@version=6\nindicator(\"T\")\nimport user/Gaps/1 as g\n{body}");
+        let program = compiler::compile(&source, Limits::default(), &Gaps);
+        assert!(program.is_valid(), "{:?}", program.diagnostics);
+        let mut session = Session::new(
+            program,
+            HashMap::new(),
+            Limits::default(),
+            None,
+            SymbolInfo::default(),
+            None,
+            None,
+        );
+        session.evaluate(&bars(1)).unwrap();
+        let (float, int) = (RuntimeValue::Float(0.0), RuntimeValue::Int(0));
+        let (own, lent) = if body.starts_with("float") {
+            (float, int)
+        } else {
+            (int, float)
+        };
+        assert_eq!(value(&session, "own"), own, "{body}");
+        assert_eq!(value(&session, "lent"), lent, "{body}");
+    }
+}
+
 #[test]
 fn put_all_copies_every_pair_of_another_map() {
     let session = run(
