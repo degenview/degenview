@@ -1114,6 +1114,8 @@ fn stub_app(
                     ema_period: ema_period.unwrap_or(20),
                     bollinger: false,
                     trend_flips: false,
+                    visible_profile: false,
+                    session_profile: false,
                 },
             }))
         }
@@ -1215,6 +1217,8 @@ fn stub_app(
                     ema_period: 20,
                     bollinger: false,
                     trend_flips: false,
+                    visible_profile: false,
+                    session_profile: false,
                 },
             }))
         }
@@ -2148,7 +2152,18 @@ fn indicator_catalog_is_readable_with_charts_read() {
         .iter()
         .map(|i| i["id"].as_str().unwrap())
         .collect();
-    assert_eq!(ids, ["volume", "rsi", "ema", "bollinger", "trend_flips"]);
+    assert_eq!(
+        ids,
+        [
+            "volume",
+            "rsi",
+            "ema",
+            "bollinger",
+            "trend_flips",
+            "visible_profile",
+            "session_profile"
+        ]
+    );
     let ema = indicators.iter().find(|i| i["id"] == "ema").unwrap();
     assert_eq!(
         ema["parameters"][0]["allowed_values"],

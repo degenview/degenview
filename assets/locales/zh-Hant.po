@@ -27798,3 +27798,24 @@ msgstr "無法移除憑證：{error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "無法儲存憑證：{error}"
+
+msgid "Visible Range Volume Profile"
+msgstr "可見範圍成交量分布"
+
+msgid "Session Volume Profile"
+msgstr "時段成交量分布"
+
+msgid "Value area"
+msgstr "價值區域"
+
+msgid "Volume at each price over the bars in view."
+msgstr "可見K線在每個價位的成交量。"
+
+msgid "Volume at each price for every trading day."
+msgstr "每個交易日在各價位的成交量。"
+
+msgid "A histogram of the volume traded at each price over the bars in view, with the point of control and the value area. It follows as you scroll and zoom."
+msgstr "可見K線在各價位成交量的直方圖，含控制點和價值區域，隨捲動和縮放更新。"
+
+msgid "A histogram of the volume traded at each price for each trading day, with its point of control and value area. For charts below one day."
+msgstr "每個交易日在各價位成交量的直方圖，含控制點和價值區域。適用於一天以下週期的圖表。"

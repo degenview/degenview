@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "Visible Range and Session Volume Profile indicators show how much was traded at each price.",
+      "de": "Neue Indikatoren „Volumenprofil, sichtbarer Bereich“ und „Volumenprofil pro Sitzung“ zeigen, wie viel zu jedem Preis gehandelt wurde.",
+      "es": "Los indicadores Perfil de volumen del rango visible y por sesión muestran cuánto se negoció en cada precio.",
+      "hi": "विज़िबल रेंज और सेशन वॉल्यूम प्रोफ़ाइल इंडिकेटर दिखाते हैं कि हर कीमत पर कितना कारोबार हुआ।",
+      "pl": "Wskaźniki profilu wolumenu widocznego zakresu i sesji pokazują, ile zrealizowano przy każdej cenie.",
+      "ru": "Индикаторы профиля объёма видимого диапазона и по сессиям показывают, сколько проторговано по каждой цене.",
+      "zh": "新增“可见范围”和“时段”成交量分布指标，显示每个价位的成交量。",
+      "zh-Hant": "新增「可見範圍」和「時段」成交量分布指標，顯示每個價位的成交量。"
+    }
+  }
+]

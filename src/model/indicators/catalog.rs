@@ -171,6 +171,27 @@ impl CatalogEntry {
                 ),
                 &["supertrend", "trend flip", "reversal"],
             ),
+            BuiltIn::VisibleProfile => (
+                Family::VolumeFlow,
+                tr!("Volume at each price over the bars in view."),
+                tr!(
+                    "A histogram of the volume traded at each price over the bars in view, with the point of control and the value area. It follows as you scroll and zoom."
+                ),
+                &[
+                    "vrvp",
+                    "vpvr",
+                    "volume profile visible range",
+                    "volume by price",
+                ],
+            ),
+            BuiltIn::SessionProfile => (
+                Family::VolumeFlow,
+                tr!("Volume at each price for every trading day."),
+                tr!(
+                    "A histogram of the volume traded at each price for each trading day, with its point of control and value area. For charts below one day."
+                ),
+                &["svp", "session volume", "volume profile", "volume by price"],
+            ),
         };
         Self {
             key: EntryKey::Native(kind),

@@ -233,6 +233,8 @@ pub enum McpIndicator {
     Ema,
     Bollinger,
     TrendFlips,
+    VisibleProfile,
+    SessionProfile,
 }
 
 /// What an indicator id of the MCP tools names in the app: a built-in drawn by the chart, or an
@@ -269,6 +271,8 @@ impl McpIndicator {
             Self::Ema => IndicatorTarget::BuiltIn(BuiltIn::Ema),
             Self::Bollinger => IndicatorTarget::BuiltIn(BuiltIn::Bollinger),
             Self::TrendFlips => IndicatorTarget::BuiltIn(BuiltIn::TrendFlips),
+            Self::VisibleProfile => IndicatorTarget::BuiltIn(BuiltIn::VisibleProfile),
+            Self::SessionProfile => IndicatorTarget::BuiltIn(BuiltIn::SessionProfile),
         }
     }
 }

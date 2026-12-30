@@ -25,7 +25,7 @@ Always read [Core guidance](docs/agent-guides/core.md), then every guide whose s
 | The Portfolio tab: Overview, Holdings, Transactions, Statistics, their empty states, or portfolio revaluation | [Portfolio page](docs/portfolio-page.md) |
 | Text, note, table, image or post drawings | [Annotation tools](docs/annotation-tools.md) |
 | Chart patterns, Elliott waves or cycle drawings | [Chart patterns, Elliott waves and cycles](docs/pattern-tools.md) |
-| Position, forecast, volume profile, VWAP or measurement drawings | [Forecasting, volume and measurement tools](docs/forecast-tools.md) |
+| Position, forecast, volume profile, VWAP or measurement drawings, or the visible range and session volume profile indicators | [Forecasting, volume and measurement tools](docs/forecast-tools.md) |
 | Fibonacci or Gann drawings, level lists, fans, circles, arcs, spirals or Gann angles | [Fibonacci and Gann tools](docs/fibonacci-gann-tools.md) |
 | Formula symbols (`BTCUSDT/ETHUSDT`, `(BTC/ETH)-TOTAL2`, spreads), `DataSource::Formula`, or reading symbols written as text | [Formula symbols](docs/formula-symbols.md) |
 | Session statistics: gap fills, prior-day breaks, weekday effects, `degenview_get_session_stats` | [Session statistics](docs/session-stats.md) |

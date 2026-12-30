@@ -4,9 +4,12 @@
 //! for a script.
 
 use crate::host::pine::batch::{BatchRun, Finished};
+use crate::model::forecast::volume_profile::Profile;
 use crate::model::indicators::catalog::{CatalogEntry, EntryKey};
+use crate::model::indicators::profile::ProfileSettings;
 use crate::model::pine::bundled;
 use crate::model::{BuiltIn, bollinger, ema, supertrend_flips};
+use crate::ui::chart::card::{Placement, paint_profile};
 use crate::ui::pine::geometry::rgba;
 use crate::ui::theme;
 use degenview_market_core::Kline;
@@ -44,6 +47,18 @@ pub struct Preview {
     pub lines: Vec<Line>,
     pub levels: Vec<f64>,
     pub marks: Vec<Mark>,
+    pub profiles: Vec<Histogram>,
+}
+
+/// A volume histogram over the preview: the bars it covers and where it grows from.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Histogram {
+    pub first: usize,
+    pub last: usize,
+    /// Grows leftwards from its last bar instead of rightwards from its first.
+    pub from_right: bool,
+    pub settings: ProfileSettings,
+    pub rows: Profile,
 }
 
 /// The series every preview is drawn over: a rise, a pull-back and a second leg with wicks and
@@ -131,6 +146,20 @@ pub fn native(kind: BuiltIn) -> Preview {
                 .collect(),
             ..Preview::default()
         },
+        BuiltIn::VisibleProfile => Preview {
+            overlay: true,
+            profiles: histograms(ProfileSettings::visible(), &[(0, BARS - 1)], true),
+            ..Preview::default()
+        },
+        BuiltIn::SessionProfile => Preview {
+            overlay: true,
+            profiles: histograms(
+                ProfileSettings::session(),
+                &[(0, 39), (40, 79), (80, BARS - 1)],
+                false,
+            ),
+            ..Preview::default()
+        },
         BuiltIn::Volume => Preview {
             overlay: false,
             lines: vec![Line {
@@ -141,6 +170,34 @@ pub fn native(kind: BuiltIn) -> Preview {
             ..Preview::default()
         },
     }
+}
+
+/// Profiles of the shared bars over `ranges`, coarser than a chart's so a card can show them.
+fn histograms(
+    settings: ProfileSettings,
+    ranges: &[(usize, usize)],
+    from_right: bool,
+) -> Vec<Histogram> {
+    let settings = ProfileSettings {
+        rows: 16,
+        poc: true,
+        value_area_lines: false,
+        ..settings
+    };
+    ranges
+        .iter()
+        .filter_map(|&(first, last)| {
+            settings
+                .profile(&bars()[first..=last])
+                .map(|rows| Histogram {
+                    first,
+                    last,
+                    from_right,
+                    settings,
+                    rows,
+                })
+        })
+        .collect()
 }
 
 /// The preview of a Pine script's run over the shared bars: its plots, horizontal levels and
@@ -313,6 +370,25 @@ pub fn paint(painter: &Painter, rect: Rect, preview: Option<&Preview>) {
     }
     let Some(preview) = preview else { return };
 
+    for histogram in &preview.profiles {
+        let (left, right) = (
+            x_of(histogram.first) - step / 2.0,
+            x_of(histogram.last) + step / 2.0,
+        );
+        let place = Placement {
+            origin: if histogram.from_right { right } else { left },
+            direction: if histogram.from_right { -1.0 } else { 1.0 },
+            length: (right - left) * f32::from(histogram.settings.width) / 100.0,
+            lines: (left, right),
+        };
+        paint_profile(
+            &painter,
+            &histogram.rows,
+            histogram.settings,
+            &place,
+            &|price| y_of(price),
+        );
+    }
     if overlay {
         draw_lines(&painter, preview, inset, &x_of, &|value| y_of(value), step);
         for mark in &preview.marks {
@@ -422,7 +498,9 @@ mod tests {
         for kind in BuiltIn::ALL {
             let preview = native(kind);
             assert!(
-                !preview.lines.is_empty() || !preview.marks.is_empty(),
+                !preview.lines.is_empty()
+                    || !preview.marks.is_empty()
+                    || !preview.profiles.is_empty(),
                 "{}",
                 kind.menu_title()
             );

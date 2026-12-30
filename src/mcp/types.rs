@@ -141,6 +141,8 @@ pub struct IndicatorsInfo {
     pub ema_period: usize,
     pub bollinger: bool,
     pub trend_flips: bool,
+    pub visible_profile: bool,
+    pub session_profile: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
@@ -712,6 +714,12 @@ pub fn indicator_catalog() -> Vec<IndicatorSpecInfo> {
             title: kind.menu_title().to_owned(),
             description: match kind {
                 BuiltIn::Volume => "Traded volume bars under the price.".to_owned(),
+                BuiltIn::VisibleProfile => {
+                    "Volume profile (volume at each price) of the bars in view.".to_owned()
+                }
+                BuiltIn::SessionProfile => {
+                    "Volume profile of each trading day, on charts below one day.".to_owned()
+                }
                 BuiltIn::Ema => "Exponential moving average of closes.".to_owned(),
                 BuiltIn::Bollinger => format!(
                     "Bollinger Bands: {BOLLINGER_PERIOD}-period average with bands {BOLLINGER_MULTIPLIER} standard deviations out. Fixed settings."
@@ -784,7 +792,18 @@ mod tests {
     fn catalog_lists_exactly_the_built_in_indicators() {
         let catalog = indicator_catalog();
         let ids: Vec<_> = catalog.iter().map(|spec| spec.id.as_str()).collect();
-        assert_eq!(ids, ["volume", "rsi", "ema", "bollinger", "trend_flips"]);
+        assert_eq!(
+            ids,
+            [
+                "volume",
+                "rsi",
+                "ema",
+                "bollinger",
+                "trend_flips",
+                "visible_profile",
+                "session_profile"
+            ]
+        );
 
         let ema = catalog.iter().find(|spec| spec.id == "ema").unwrap();
         assert_eq!(ema.placement, IndicatorPlacement::Overlay);

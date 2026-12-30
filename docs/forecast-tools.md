@@ -225,6 +225,30 @@ Profiles and the VWAP are computed when the shape is built, from the bars the ch
 shape is cached and rebuilt when the bars change. The cache key reads the newest bar's **volume** too: a live bar whose
 volume alone changes used to leave a cached shape stale.
 
+## Volume profile indicators
+
+**Visible Range Volume Profile** and **Session Volume Profile** are native overlays
+(`BuiltIn::VisibleProfile`, `BuiltIn::SessionProfile`), picked from the indicator picker, not drawings.
+They use the same engine and the same value area and point of control rules as the drawn profiles.
+
+- **Visible range**: the bars in view, growing leftward from the plot's right edge; its lines cross
+  the plot.
+- **Session**: one histogram for each trading day (`Grid::trading_day`, so a forex day turns at 17:00
+  New York and a crypto day at midnight UTC) that touches the view, from the session's left edge,
+  with lines across that session. A session cut by the view is profiled whole. Nothing on a chart of
+  one day or longer.
+- **Candles**: unlike the drawings, they read finer candles, TradingView's rule (**doc**): the finest
+  of 1, 5, 15, 30 and 60 minutes that is shorter than the chart's bar and holds fewer than 5,000
+  candles over the range (`model::indicators::profile`). `host::volume_profile` fetches them on the
+  older-candles lane, keeps them per length, and looks for the newest at most every 15 s. A range or
+  session they do not cover (none yet, a venue's history limit, a failed request) reads the chart's
+  own candles.
+- Settings (Chart Settings ▸ Indicators): rows, Up/Down, Total or Delta, value area, width, point of
+  control and value area lines. Colours are the drawn profile's and cannot be changed.
+- **Not done**: developing point of control and value area, custom session windows, rows sized in
+  ticks, colours, value labels, a comparison with TradingView. Exchange pre- and post-market are
+  part of the day the chart shows, not profiles of their own.
+
 ## Settings
 
 The Inputs tab of each tool holds what is specific to it (the account and risk, the result colours, the mode and

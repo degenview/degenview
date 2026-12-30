@@ -494,6 +494,9 @@ pub struct ChartCard {
     /// The built-in indicators of the bars last painted. Behind a lock for painting, which only
     /// reads the card.
     indicator_cache: std::sync::Mutex<IndicatorCache>,
+    /// The volume profile indicators' finer candles and histograms, behind a lock for the same
+    /// reason.
+    volume_profiles: std::sync::Mutex<volume_profile::VolumeProfiles>,
     /// The time the forming bar has left, which the workspace works out each frame from the
     /// chart's data and the clock. The card draws it and never looks at either.
     countdown: Option<Countdown>,
@@ -681,6 +684,7 @@ impl Default for ChartCard {
             time_axis: Default::default(),
             width_cache: Default::default(),
             indicator_cache: Default::default(),
+            volume_profiles: Default::default(),
             countdown: None,
             scale_inverted: false,
             extended: None,
@@ -1286,6 +1290,8 @@ mod sync;
 mod table;
 mod values_line;
 mod values_tooltip;
+mod volume_profile;
+pub(in crate::ui) use volume_profile::{Placement, paint_profile};
 mod view;
 mod width_cache;
 mod zoom_rect;

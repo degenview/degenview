@@ -3,6 +3,8 @@
 use super::ChartSettingsContext;
 use super::style::{color_sub_row, switch_row};
 use crate::i18n::tr;
+use crate::model::forecast::style::ProfileVolume;
+use crate::model::indicators::profile::ProfileSettings;
 use crate::model::{
     BOLLINGER_MULTIPLIER, BOLLINGER_PERIOD, EMA_PERIODS, SUPERTREND_MULTIPLIER, SUPERTREND_PERIOD,
     VOLUME_FOLLOW_ALPHA,
@@ -11,7 +13,7 @@ use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::settings::card;
 use crate::ui::theme;
-use eframe::egui::Ui;
+use eframe::egui::{DragValue, Ui};
 
 pub(super) fn indicators_page(ui: &mut Ui, c: &mut ChartSettingsContext) {
     card::section_title(
@@ -130,4 +132,86 @@ pub(super) fn indicators_page(ui: &mut Ui, c: &mut ChartSettingsContext) {
             card::switch(ui, &mut config.show_trend_flips);
         },
     );
+    if !source.is_line_chart() {
+        profile_card(
+            ui,
+            tr!("Visible Range Volume Profile"),
+            tr!("Volume at each price over the bars in view."),
+            has_volume,
+            &mut config.show_visible_profile,
+            &mut config.visible_profile,
+        );
+        profile_card(
+            ui,
+            tr!("Session Volume Profile"),
+            tr!("Volume at each price for every trading day."),
+            has_volume,
+            &mut config.show_session_profile,
+            &mut config.session_profile,
+        );
+    }
+}
+
+/// One volume profile: its switch and, while it is on, what it is drawn with.
+fn profile_card(
+    ui: &mut Ui,
+    title: &str,
+    hint: &str,
+    has_volume: bool,
+    shown: &mut bool,
+    settings: &mut ProfileSettings,
+) {
+    let mut on = *shown;
+    let options = (has_volume && *shown).then_some(|ui: &mut Ui| {
+        card::sub_row(ui, tr!("Rows"), None, |ui| {
+            ui.add(DragValue::new(&mut settings.rows).range(1..=500));
+        });
+        card::sub_row(ui, tr!("Volume"), None, |ui| {
+            const MODES: [ProfileVolume; 3] = [
+                ProfileVolume::UpDown,
+                ProfileVolume::Total,
+                ProfileVolume::Delta,
+            ];
+            let labels = [tr!("Up/Down"), tr!("Total"), tr!("Delta")].map(str::to_owned);
+            let selected = MODES
+                .iter()
+                .position(|&mode| mode == settings.volume)
+                .unwrap_or(0);
+            if let Some(index) = kit::menu_picker_fitted(ui, 96.0, &labels, selected, true) {
+                settings.volume = MODES[index];
+            }
+        });
+        card::sub_row(ui, tr!("Value area"), None, |ui| {
+            ui.add(
+                DragValue::new(&mut settings.value_area)
+                    .range(0..=100)
+                    .suffix("%"),
+            );
+        });
+        card::sub_row(ui, tr!("Width"), None, |ui| {
+            ui.add(
+                DragValue::new(&mut settings.width)
+                    .range(ProfileSettings::MIN_WIDTH..=ProfileSettings::MAX_WIDTH)
+                    .suffix("%"),
+            );
+        });
+        card::sub_row(ui, tr!("Point of control"), None, |ui| {
+            card::switch(ui, &mut settings.poc);
+        });
+        card::sub_row(ui, tr!("Value area lines"), None, |ui| {
+            card::switch(ui, &mut settings.value_area_lines);
+        });
+    });
+    card::card_below(
+        ui,
+        Icon::BarChart,
+        title,
+        Some(hint),
+        card::CONTROL_RESERVE,
+        |ui| {
+            card::switch_enabled(ui, &mut on, has_volume);
+        },
+        options,
+    );
+    *shown = on;
 }

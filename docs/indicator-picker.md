@@ -115,7 +115,8 @@ measures. Every family must have at least one entry (a test checks it). Natives 
 summary and aliases in `CatalogEntry::native`.
 
 **Placement is a promise.** A native built-in is drawn by the chart inside the price plot (volume as a
-band under the candles, the others over the candles) and never has a pane of its own: anything that
+band under the candles, the [volume profiles](forecast-tools.md#volume-profile-indicators) as histograms
+behind them, the others over the candles) and never has a pane of its own: anything that
 needs a pane and a scale of its own is a bundled Pine indicator. Volume is the one native the
 catalog still lists under "Separate pane", for want of a third placement for a band. RSI was a native one drawn as a band
 of the price plot while the catalog called it "Separate pane"; it is now the bundled `rsi`. The

@@ -27926,3 +27926,24 @@ msgstr "Die Zugangsdaten konnten nicht entfernt werden: {error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "Die Zugangsdaten konnten nicht gespeichert werden: {error}"
+
+msgid "Visible Range Volume Profile"
+msgstr "Volumenprofil, sichtbarer Bereich"
+
+msgid "Session Volume Profile"
+msgstr "Volumenprofil pro Sitzung"
+
+msgid "Value area"
+msgstr "Value Area"
+
+msgid "Volume at each price over the bars in view."
+msgstr "Volumen je Preis über die sichtbaren Balken."
+
+msgid "Volume at each price for every trading day."
+msgstr "Volumen je Preis für jeden Handelstag."
+
+msgid "A histogram of the volume traded at each price over the bars in view, with the point of control and the value area. It follows as you scroll and zoom."
+msgstr "Ein Histogramm des je Preis gehandelten Volumens über die sichtbaren Balken, mit Point of Control und Value Area. Es folgt beim Scrollen und Zoomen."
+
+msgid "A histogram of the volume traded at each price for each trading day, with its point of control and value area. For charts below one day."
+msgstr "Ein Histogramm des je Preis gehandelten Volumens für jeden Handelstag, mit Point of Control und Value Area. Für Charts unter einem Tag."

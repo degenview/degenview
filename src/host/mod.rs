@@ -24,6 +24,7 @@ pub mod taker_flow;
 pub mod trading;
 pub mod tradingview;
 pub mod update;
+pub mod volume_profile;
 
 use crate::service::notify::Notify;
 use eframe::egui;

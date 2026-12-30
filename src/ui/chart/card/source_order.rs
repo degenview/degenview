@@ -1,4 +1,5 @@
 //! What of the price chart is painted over what, as on TradingView. From the bottom: the volume,
+//! the volume profiles,
 //! the scripts behind the chart (one applied later goes further back), the built-in indicators,
 //! the compared markets, the candles, and the scripts in front of them. Whatever is selected, and
 //! over it whatever the pointer rests on, is lifted to the top, the candles too.
