@@ -114,7 +114,7 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
 }
 
 /// The contract an option's row is of.
-fn contract(item: &WatchlistInstrument) -> Option<OptionContract> {
+pub(super) fn contract(item: &WatchlistInstrument) -> Option<OptionContract> {
     item.card
         .is_none()
         .then(|| item.instrument.source.option(&item.instrument.symbol))

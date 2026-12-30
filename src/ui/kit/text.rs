@@ -106,6 +106,33 @@ pub fn galley_rows(
     max_width: f32,
     max_rows: usize,
 ) -> Arc<Galley> {
+    let job = rows_job(value, size, weight, color, max_width, max_rows);
+    ui.painter().layout_job(job)
+}
+
+/// [`galley_rows`] with each line centred on the x the galley is painted at.
+pub fn galley_centred(
+    ui: &Ui,
+    value: &str,
+    size: f32,
+    weight: f32,
+    color: Color32,
+    max_width: f32,
+    max_rows: usize,
+) -> Arc<Galley> {
+    let mut job = rows_job(value, size, weight, color, max_width, max_rows);
+    job.halign = egui::Align::Center;
+    ui.painter().layout_job(job)
+}
+
+fn rows_job(
+    value: &str,
+    size: f32,
+    weight: f32,
+    color: Color32,
+    max_width: f32,
+    max_rows: usize,
+) -> LayoutJob {
     let mut job = LayoutJob::default();
     job.append(
         value,
@@ -120,7 +147,7 @@ pub fn galley_rows(
     job.wrap.max_width = max_width.max(1.0);
     job.wrap.max_rows = max_rows;
     job.wrap.overflow_character = Some('…');
-    ui.painter().layout_job(job)
+    job
 }
 
 /// A price or time. SF's tabular figures are not reachable from egui, and the monospaced face

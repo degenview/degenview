@@ -55,13 +55,6 @@ pub(super) fn content(
                 let response = match row {
                     Row::Section { section, count } => {
                         let response = rows::section_row(ui, section, *count, index == 0, dragged);
-                        if response.clicked() {
-                            actions.push(WatchlistAction::SetSectionCollapsed {
-                                list: list.id,
-                                section: section.id,
-                                collapsed: !section.is_collapsed,
-                            });
-                        }
                         section_menus(ui, state, list, section, &response, actions);
                         response
                     }

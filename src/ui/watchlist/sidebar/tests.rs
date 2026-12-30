@@ -982,3 +982,38 @@ fn the_header_button_swaps_the_rows_for_tiles_that_open_their_market() {
     assert_eq!(state.quote_demand().len(), 2);
     assert!(drawn_at(&ctx, tile(sol)).is_none());
 }
+
+/// A heading's click asks to fold its section once, over rows and over tiles.
+#[test]
+fn a_section_heading_asks_to_fold_once() {
+    for heatmap in [false, true] {
+        let (list, [_, _, sol], section) = sample_list();
+        let lists = vec![list];
+        let ctx = egui::Context::default();
+        crate::ui::theme::install_offscreen(&ctx);
+        let mut state = WatchlistSidebarState::default();
+        state.set_shows_heatmap(heatmap);
+        state.select_list(lists[0].id);
+        show_frame(&ctx, &mut state, &lists, Vec::new());
+        show_frame(&ctx, &mut state, &lists, Vec::new());
+
+        // The heading ends where the section's first market starts.
+        let first = if heatmap {
+            Id::unique(("watchlist-tile", sol))
+        } else {
+            Id::unique(("watchlist-row-more", sol))
+        };
+        let market = drawn_at(&ctx, first).expect("SOL is drawn");
+        let above = if heatmap { 24.0 } else { 23.0 };
+        let heading = market - egui::vec2(0.0, above + 9.0);
+        let actions = click_sidebar(&ctx, &mut state, &lists, heading);
+        assert!(
+            matches!(
+                actions.as_slice(),
+                [WatchlistAction::SetSectionCollapsed { section: asked, collapsed: true, .. }]
+                    if *asked == section
+            ),
+            "heatmap {heatmap}: {actions:?}"
+        );
+    }
+}
