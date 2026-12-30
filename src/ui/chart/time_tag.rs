@@ -5,8 +5,8 @@
 use crate::i18n::tr;
 use crate::model::MomentFormat;
 use crate::ui::chart::canvas::CanvasStyle;
-use crate::ui::chart::price_text::on_color;
 use crate::ui::kit::fit::keep_within;
+use crate::ui::theme::on_color;
 use degenview_market_core::Timeframe;
 use degenview_market_core::calendar::civil_from_days;
 use degenview_market_core::market::bucket::Grid;

@@ -12,5 +12,19 @@
       "zh": "在浅色主题下，可以看清 Pine Studio 预览图表上的提示信息。",
       "zh-Hant": "在淺色主題下，可以看清 Pine Studio 預覽圖表上的提示訊息。"
     }
+  },
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "The input you are typing is visible in Pine Studio's function hint with a light editor theme.",
+      "de": "Im Funktionshinweis von Pine Studio ist die Eingabe, die du gerade tippst, auch mit hellem Editor-Theme sichtbar.",
+      "es": "En la ayuda de funciones de Pine Studio, el argumento que estás escribiendo se ve con un tema de editor claro.",
+      "hi": "लाइट एडिटर थीम में Pine Studio के फ़ंक्शन हिंट में वह इनपुट दिखता है जिसे आप टाइप कर रहे हैं।",
+      "pl": "W podpowiedzi funkcji w Pine Studio wpisywany argument jest widoczny przy jasnym motywie edytora.",
+      "ru": "В подсказке функции в Pine Studio вводимый аргумент виден при светлой теме редактора.",
+      "zh": "在浅色编辑器主题下，Pine Studio 的函数提示中可以看清正在输入的参数。",
+      "zh-Hant": "在淺色編輯器主題下，Pine Studio 的函式提示中可以看清正在輸入的參數。"
+    }
   }
 ]

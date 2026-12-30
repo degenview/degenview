@@ -32,18 +32,6 @@ pub fn axis_tag(
     Rect::from_min_max(Pos2::new(left, ends.0), Pos2::new(right, ends.1))
 }
 
-/// Black or white text, whichever reads on `fill`: dark on the greens and lighter colours white
-/// text washes out on, white on reds and darker fills.
-pub fn on_color(fill: Color32) -> Color32 {
-    let luminance =
-        0.299 * f32::from(fill.r()) + 0.587 * f32::from(fill.g()) + 0.114 * f32::from(fill.b());
-    if luminance > 140.0 {
-        Color32::BLACK
-    } else {
-        Color32::WHITE
-    }
-}
-
 /// Spreads tags that sit closer than a tag is tall, top to bottom, inside the plot: pushed down
 /// from the top, then back up from the bottom, so a pile at an edge keeps its spacing instead
 /// of collapsing onto one height.

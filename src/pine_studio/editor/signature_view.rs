@@ -47,7 +47,7 @@ pub(super) fn draw_signature(
             job.append(", ", 0.0, plain(text));
         }
         let mut format = plain(if Some(index) == help.active {
-            Color32::WHITE
+            theme::on_color(look.surface(SurfaceColor::PopupBackground))
         } else {
             text
         });

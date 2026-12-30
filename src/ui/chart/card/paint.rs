@@ -5,9 +5,9 @@ use super::overlays::SessionTag;
 use super::*;
 use crate::model::IndicatorConfig;
 use crate::model::VOLUME_FOLLOW_ALPHA;
-use crate::ui::chart::price_text::on_color;
 use crate::ui::chart::series::snap_column;
 use crate::ui::chart::time_tag;
+use crate::ui::theme::on_color;
 use degenview_market_core::market::bucket::Grid;
 
 /// The bars whose volume is drawn and the colours it is drawn in.

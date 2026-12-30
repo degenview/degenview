@@ -228,7 +228,7 @@ pub(super) fn message(
     }
 }
 
-pub(super) fn stale_banner(ui: &mut Ui, area: Rect, top: f32) -> Rect {
+fn stale_banner(ui: &mut Ui, area: Rect, top: f32) -> Rect {
     let text = tr!("Fix the errors to update the chart — showing the last working version");
     let font = FontId::proportional(10.0);
     let galley = ui
@@ -259,7 +259,7 @@ pub(super) fn stale_banner(ui: &mut Ui, area: Rect, top: f32) -> Rect {
 }
 
 /// Returns whether Retry was clicked.
-pub(super) fn error_banner(ui: &mut Ui, area: Rect, message: &str) -> bool {
+fn error_banner(ui: &mut Ui, area: Rect, message: &str) -> bool {
     let font = FontId::proportional(9.0);
     let galley =
         ui.painter()

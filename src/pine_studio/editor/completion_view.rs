@@ -228,13 +228,15 @@ pub(super) fn update_completion(
                                 } else if response.hovered() {
                                     ui.painter().rect_filled(rect, 4.0, theme::ink(14));
                                 }
+                                let strong =
+                                    theme::on_color(look.surface(SurfaceColor::PopupSelection));
                                 let ink = if on {
-                                    Color32::WHITE
+                                    strong
                                 } else {
                                     look.role(SyntaxRole::Default)
                                 };
                                 let dim = if on {
-                                    Color32::WHITE.gamma_multiply(0.8)
+                                    strong.gamma_multiply(0.8)
                                 } else {
                                     look.surface(SurfaceColor::LineNumber)
                                 };

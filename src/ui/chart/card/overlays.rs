@@ -26,7 +26,8 @@ use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
 use crate::model::overlay::scale::{Mapping, legend_value, mappings};
 use crate::model::overlay::{ChartOverlay, OverlayId, OverlayList};
 use crate::ui::chart::canvas::CanvasStyle;
-use crate::ui::chart::price_text::{on_color, stack};
+use crate::ui::chart::price_text::stack;
+use crate::ui::theme::on_color;
 use crate::ui::{
     chart::{price_text, series},
     theme,
