@@ -916,7 +916,7 @@ mod tests {
         assert_eq!(result.diagnostics[0].code, "PINE1002");
         assert_eq!(
             result.diagnostics[0].range,
-            SourceLine::new("  x = 1", 1, 0).range(0, 2)
+            SourceLine::new("    x = 1", 1, 0).range(0, 4)
         );
         assert!(
             result
