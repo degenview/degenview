@@ -2551,9 +2551,8 @@ impl DrawingLayer {
                     ruler_rect(*a, *b, proj),
                     &readout,
                     proj.format,
-                    emphasized && !draft,
                     draft,
-                    backdrop,
+                    (emphasized && !draft).then_some(backdrop),
                 );
             }
             Drawing::Brush { .. } | Drawing::Shape { .. } => {

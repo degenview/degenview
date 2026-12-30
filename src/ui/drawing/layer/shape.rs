@@ -993,6 +993,7 @@ fn curve_handles(anchors: &[Pos2]) -> Vec<HandleSpot> {
             part: Part::Anchor(index),
             pos: *pos,
             control: index >= 2,
+            side: false,
         })
         .collect()
 }

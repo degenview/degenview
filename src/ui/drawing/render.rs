@@ -400,9 +400,9 @@ pub fn draw_ruler(
     rect: Rect,
     readout: &RulerReadout,
     format: PriceFormat,
-    emphasized: bool,
     dashed_draft: bool,
-    backdrop: Color32,
+    // The colour the chart is painted on, while the ruler shows its handles.
+    handles_on: Option<Color32>,
 ) {
     let color = if readout.is_upward() {
         theme::up()
@@ -428,7 +428,7 @@ pub fn draw_ruler(
     } else {
         clipped.rect_stroke(rect, 0.0, Stroke::new(1.0, color), StrokeKind::Inside);
     }
-    if emphasized {
+    if let Some(backdrop) = handles_on {
         for corner in RulerCorner::ALL {
             draw_handle(
                 &clipped,
