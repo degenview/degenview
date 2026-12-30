@@ -24,7 +24,7 @@ use degenview_data_core::SeriesRef;
 use degenview_market_core::market::formula::{self, Formula, FormulaError};
 use degenview_market_core::market::grammar::perpetual::split_market;
 use degenview_market_core::market::venue::{self, VenueQuery};
-use degenview_market_core::market::{contract, crypto_cap, deriv, index, yahoo_listing};
+use degenview_market_core::market::{contract, crypto_cap, deriv, index, option, yahoo_listing};
 use degenview_market_core::{DataSource, InstrumentId};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -206,8 +206,12 @@ pub fn parse(text: &str, us_stocks: DataSource) -> Parsed {
     parsed
 }
 
-/// The longest symbol a caller may name; real ones (a DEX address) are well under this.
+/// The longest symbol a caller may name; real ones are well under this, a DEX pool aside.
 const MAX_SYMBOL_LEN: usize = 128;
+/// The longest DEXScreener pool id: a Sui pool is named by both coins' types, some 250 characters.
+const MAX_POOL_LEN: usize = 512;
+/// The longest pair a crypto venue's id joins (BingX's `NCSKAAPL2USDUSDT` is 16 characters).
+const MAX_PAIR_LEN: usize = 40;
 
 /// Checks that `symbol` is shaped like a market on `source` (the import rules) and returns its
 /// normalised identity. The shape is all it can check: whether the market exists is only learned
@@ -236,9 +240,17 @@ pub fn market_item(source: DataSource, symbol: &str) -> Result<WatchlistInstrume
             Err(error) => Err(labels::formula_problem(symbol, &error)),
         };
     }
-    // A colon separates a venue from a symbol, except in a Hyperliquid name (`xyz:SP500`).
-    let colon_is_a_name = source == DataSource::Hyperliquid;
-    if symbol.chars().count() > MAX_SYMBOL_LEN
+    // A colon separates a venue from a symbol, except where the venue's own ids hold one: a
+    // Hyperliquid market (`xyz:SP500`), dxFeed's venue (`/ESH27:XCME`), a DEX pool's coins.
+    let colon_is_a_name = matches!(
+        source,
+        DataSource::Hyperliquid | DataSource::DxFeed | DataSource::DexScreener
+    );
+    let longest = match source {
+        DataSource::DexScreener => MAX_POOL_LEN,
+        _ => MAX_SYMBOL_LEN,
+    };
+    if symbol.chars().count() > longest
         || symbol
             .chars()
             .any(|c| c.is_control() || c == '|' || (c == ':' && !colon_is_a_name))
@@ -248,8 +260,16 @@ pub fn market_item(source: DataSource, symbol: &str) -> Result<WatchlistInstrume
     if source.is_prediction_market() {
         return Err("Prediction markets need their event details; add them from search".to_owned());
     }
-    // The token names its provider, so who serves the US exchanges does not enter into it.
-    instrument_from(&format!("{}:{symbol}", source.watchlist_slug()), source)
+    // The venue's own shapes come first: a listed name may hold what a formula is written with
+    // (`$TOP10L/Q`). The caller names the venue, so who serves the US exchanges does not enter
+    // into it.
+    instrument_on(source, symbol.to_owned(), None, source).or_else(|reason| {
+        let token = format!("{}:{symbol}", source.watchlist_slug());
+        match formula::detect(&token, source) {
+            Some(Ok(formula)) => Ok(formula_item(&formula)),
+            _ => Err(reason),
+        }
+    })
 }
 
 fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstrument, String> {
@@ -284,7 +304,18 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
     let Some(source) = source else {
         return Err(format!("Unsupported exchange {prefix}"));
     };
+    instrument_on(source, rest, title, us_stocks)
+}
 
+/// The row of `rest`, a symbol written as `source` writes it, or why it is not one. It accepts
+/// every shape the venue's search lists, and nothing that would read as more than a name in the
+/// venue's address: most of them put it there as it is.
+fn instrument_on(
+    source: DataSource,
+    rest: String,
+    title: Option<String>,
+    us_stocks: DataSource,
+) -> Result<WatchlistInstrument, String> {
     match source {
         // A broker's name, in its own case: `EURUSD.r`, `#AAPL`, `Volatility 75 Index`.
         DataSource::MetaTrader => {
@@ -316,8 +347,9 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
         }
         DataSource::Binance | DataSource::Bybit | DataSource::Bitget | DataSource::BingX => {
             let symbol = rest.to_uppercase();
-            let pair = split_market(&symbol).0;
-            if !(3..=20).contains(&pair.len()) || !pair.chars().all(is_upper_alphanumeric) {
+            // A perpetual's open interest (`BTCUSDT.P_OI`) is named after the perpetual.
+            let perpetual = source.open_interest_of(&symbol).unwrap_or(&symbol);
+            if !is_pair_name(split_market(perpetual).0, "") {
                 return Err(tr!(
                     "Not a {exchange} symbol like BTCUSDT or BTCUSDT.P (dated futures aren't supported)",
                     exchange = source.display_name()
@@ -328,7 +360,9 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
         }
         DataSource::Mexc | DataSource::Bitstamp => {
             let symbol = rest.to_uppercase();
-            if !(3..=20).contains(&symbol.len()) || !symbol.chars().all(is_upper_alphanumeric) {
+            // MEXC names tokenized assets after what backs them: `GOLD(XAUT)USDT`.
+            let marks = if source == DataSource::Mexc { "()" } else { "" };
+            if !is_pair_name(&symbol, marks) {
                 return Err(tr!(
                     "Not a {exchange} spot symbol (perpetuals and futures aren't supported)",
                     exchange = source.display_name()
@@ -347,7 +381,7 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
             let valid = symbol.split_once('-').is_some_and(|(base, quote)| {
                 [base, quote]
                     .iter()
-                    .all(|part| !part.is_empty() && part.chars().all(is_upper_alphanumeric))
+                    .all(|part| !part.is_empty() && part.chars().all(is_listed_letter))
             });
             if !valid {
                 return Err(match source {
@@ -375,7 +409,7 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
             let valid = symbol.split_once('_').is_some_and(|(base, quote)| {
                 [base, quote]
                     .iter()
-                    .all(|part| !part.is_empty() && part.chars().all(is_upper_alphanumeric))
+                    .all(|part| !part.is_empty() && part.chars().all(is_listed_letter))
             });
             if !valid {
                 return Err("Gate.io markets are written BASE_QUOTE, like BTC_USDT".to_owned());
@@ -387,7 +421,7 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
             let valid = symbol.split_once('_').is_some_and(|(base, quote)| {
                 [base, quote]
                     .iter()
-                    .all(|part| !part.is_empty() && part.chars().all(is_upper_alphanumeric))
+                    .all(|part| !part.is_empty() && part.chars().all(is_listed_letter))
             });
             if !valid {
                 return Err(
@@ -417,7 +451,11 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
         }
         DataSource::DxFeed => {
             let symbol = source.display_symbol(&rest);
-            if symbol.chars().any(|c| c.is_whitespace() || c.is_control()) {
+            // Braces would set attributes of the candles asked for (`AAPL{=d}`).
+            if symbol
+                .chars()
+                .any(|c| c.is_whitespace() || c.is_control() || matches!(c, '{' | '}'))
+            {
                 return Err(
                     tr!("dxFeed symbols are written like AAPL, SPX or BTC/USD:CXDXF").to_owned(),
                 );
@@ -481,6 +519,12 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
         DataSource::Alpaca | DataSource::Yahoo | DataSource::Ibkr => stock(source, &rest),
         DataSource::CoinGecko => {
             let id = rest.to_lowercase();
+            if !is_address_word(&id, "-_.") {
+                return Err(tr!(
+                    "CoinGecko coins are written by their id, like bitcoin or wrapped-bitcoin"
+                )
+                .to_owned());
+            }
             let name = id
                 .split('-')
                 .filter(|word| !word.is_empty())
@@ -503,6 +547,12 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
                 }
                 _ => rest.clone(),
             };
+            if !is_address_word(&address, "-_.:") {
+                return Err(tr!(
+                    "DEXScreener markets are written as a pool address, like solana/ADDRESS"
+                )
+                .to_owned());
+            }
             Ok(item(source, &address, &address, &address))
         }
         DataSource::Polymarket | DataSource::Kalshi => {
@@ -549,8 +599,27 @@ fn is_hyperliquid_name(name: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || ":/@-_.".contains(c))
 }
 
-fn is_upper_alphanumeric(c: char) -> bool {
-    c.is_ascii_uppercase() || c.is_ascii_digit()
+/// A letter or digit of an upper-cased market name, in any script: exchanges list coins with
+/// Chinese names (`币安人生USDT`).
+fn is_listed_letter(c: char) -> bool {
+    c.is_alphanumeric() && !c.is_lowercase()
+}
+
+/// Whether `pair` is shaped like a pair a venue joins into one id; `marks` are what the venue
+/// writes in it besides letters and digits.
+fn is_pair_name(pair: &str, marks: &str) -> bool {
+    (3..=MAX_PAIR_LEN).contains(&pair.chars().count())
+        && pair
+            .chars()
+            .all(|c| is_listed_letter(c) || marks.contains(c))
+}
+
+/// Whether `text` can go into an address as it is: ASCII letters, digits and `marks`, and not
+/// dots alone, which would name a directory.
+fn is_address_word(text: &str, marks: &str) -> bool {
+    text.chars()
+        .all(|c| c.is_ascii_alphanumeric() || marks.contains(c))
+        && text.chars().any(|c| c != '.')
 }
 
 fn capitalized(word: &str) -> String {
@@ -560,8 +629,8 @@ fn capitalized(word: &str) -> String {
     })
 }
 
-/// A US stock ticker, or on Yahoo Finance a listing outside the US that it charts (`RY.TO`,
-/// `DCAM.PA`), which Alpaca does not list.
+/// A US stock ticker or option contract (`AAPL261218C00200000`), or on Yahoo Finance a listing
+/// outside the US that it charts (`RY.TO`, `DCAM.PA`), which Alpaca does not list.
 fn stock(source: DataSource, symbol: &str) -> Result<WatchlistInstrument, String> {
     // Interactive Brokers writes a share class with a dot, as Alpaca does.
     let upper = if source == DataSource::Ibkr {
@@ -570,22 +639,34 @@ fn stock(source: DataSource, symbol: &str) -> Result<WatchlistInstrument, String
         symbol.to_uppercase()
     };
     let abroad = source == DataSource::Yahoo && yahoo_listing::find(&upper).is_some();
-    if !abroad && !is_us_ticker(&upper) {
+    if !abroad && option::parse(&upper).is_none() && !is_us_ticker(source, &upper) {
         return Err("Not a US stock ticker".to_owned());
     }
     Ok(item(source, &upper, &upper, &upper))
 }
 
-/// 1-5 letters, optionally followed by `.` or `-` and one letter (BRK.B).
-fn is_us_ticker(upper: &str) -> bool {
-    let (head, class) = match upper.split_once(['.', '-']) {
-        Some((head, class)) => (head, Some(class)),
-        None => (upper, None),
+/// 1-5 letters, then optionally a share class (`BRK.B`, `BF-B`), or what marks a preferred
+/// share, warrant, unit or right: Yahoo Finance writes it after a hyphen (`BAC-PK`), Alpaca and
+/// Interactive Brokers after a dot (`BAC.PRK`, `BAC.PR.K`, `AMBC.WS`).
+fn is_us_ticker(source: DataSource, upper: &str) -> bool {
+    let capitals = |part: &str, most: usize| {
+        (1..=most).contains(&part.len()) && part.chars().all(|c| c.is_ascii_uppercase())
     };
-    (1..=5).contains(&head.len())
-        && head.chars().all(|c| c.is_ascii_uppercase())
-        && class
-            .is_none_or(|class| class.len() == 1 && class.chars().all(|c| c.is_ascii_uppercase()))
+    let Some((head, class)) = upper.split_once(['.', '-']) else {
+        return capitals(upper, 5);
+    };
+    let issue = if source == DataSource::Yahoo {
+        upper[head.len()..].starts_with('-')
+            && (matches!(class, "WT" | "WS" | "UN" | "RT")
+                || class.strip_prefix('P').is_some_and(|of| capitals(of, 1)))
+    } else {
+        let (kind, series) = class.split_once('.').unwrap_or((class, ""));
+        upper[head.len()..].starts_with('.')
+            && (series.is_empty() || capitals(series, 1))
+            && (matches!(kind, "PR" | "WS" | "WT" | "UN" | "RT")
+                || kind.strip_prefix("PR").is_some_and(|of| capitals(of, 1)))
+    };
+    capitals(head, 5) && (capitals(class, 1) || issue)
 }
 
 /// `^GSPC`: one of the indices Yahoo charts here.
@@ -1130,6 +1211,182 @@ mod tests {
         assert!(validate_market(DataSource::Binance, "BTC-USD").is_err());
         assert!(validate_market(DataSource::Coinbase, "BTCUSD").is_err());
         assert!(validate_market(DataSource::Binance, "").is_err());
+    }
+
+    /// Ids as the venues' searches and listings give them. What search offers, every tool and
+    /// every text list takes, under the same id.
+    const LISTED_SHAPES: &[(DataSource, &[&str])] = {
+        use DataSource as S;
+        &[
+            (
+                S::Binance,
+                &[
+                    "BTCUSDT",
+                    "BTCUSDT.P",
+                    "BTCUSDT.P_OI",
+                    "币安人生USDT",
+                    "我踏马来了USDT.P",
+                    "龙虾USDT.P_OI",
+                ],
+            ),
+            (S::Bybit, &["BTCUSDT.P_OI", "1000000BABYDOGEUSDT"]),
+            (S::Bitget, &["龙虾USDT.P", "哈基米USDT.P"]),
+            (S::BingX, &["NCSKAAPL2USDUSDT.P", "NCCO1OILWTI2USDUSDT.P"]),
+            (S::Mexc, &["GOLD(XAUT)USDT", "奶蛙USDT", "我踏马来了USDT"]),
+            (S::Bitstamp, &["BTCUSD"]),
+            (S::Coinbase, &["USELESS-USD"]),
+            (S::Okx, &["BTC-USDT"]),
+            (S::KuCoin, &["BTC-USDT"]),
+            (S::Bitvavo, &["LIGHTER-EUR"]),
+            (S::Bitpanda, &["BTC-EUR"]),
+            (S::Robinhood, &["SWARMS-USD"]),
+            (S::Gate, &["牛来_USDT", "ACN3S_USDT"]),
+            (S::Kraken, &["1INCH/EUR"]),
+            (S::Hyperliquid, &["kPEPE", "xyz:SP500", "PURR/USDC", "@107"]),
+            (S::CoinGecko, &["bitcoin", "croak_on_linea", "01-token"]),
+            (
+                S::DexScreener,
+                &[
+                    "43554C5400000000000000000000000000000000.rCULtAKrKbQjk1Tpmg5hkw4dpcf9S9KCs_XRP",
+                    "refv1-1910:2",
+                    "EQCk6tGPlFoQ_1TgZJjuiulfSJz5aoJgnyy29eLsXtOmeYDw",
+                    "0xfd3f72a5285b0fe46be4930bde4fa4746505b7b7783ddfc56fea640efae7a905-\
+                     0x5d4b302506645c37ff133b98c4b50a5ae14841659738d6d733d59d0d217a93bf::coin::\
+                     COIN-0xf325ce1300e8dac124071d3152c5c5ee6174914f8bc2161e88329cf579246efc::\
+                     afsui::AFSUI",
+                ],
+            ),
+            (
+                S::DxFeed,
+                &[
+                    "AAPL",
+                    "/ESH27:XCME",
+                    "BTC/USD:CXDXF",
+                    "EUR/USD",
+                    "HSI:HK",
+                    "$TICK",
+                    "$TOP10L/Q",
+                    "$SP500#45",
+                ],
+            ),
+            (S::Biquote, &["US500", "EURTRY_HKN"]),
+            (S::TwelveData, &["AAPL", "BTC/USD", "ABR.PR.D"]),
+            (S::Tiingo, &["EURUSD"]),
+            (S::Oanda, &["SPX500_USD"]),
+            (S::Deriv, &["R_75", "1HZ100V"]),
+            (S::Vci, &["VNINDEX", "VN30F1M"]),
+            (S::Moex, &["SBER"]),
+            (S::MetaTrader, &["EURUSD.r", "#AAPL", "Volatility 75 Index"]),
+            (
+                S::Alpaca,
+                &[
+                    "BRK.B",
+                    "BAC.PRK",
+                    "ABR.PR.D",
+                    "AMBC.WS",
+                    "AAPL261218C00200000",
+                ],
+            ),
+            (
+                S::Yahoo,
+                &[
+                    "BRK-B",
+                    "BAC-PK",
+                    "AAC-WT",
+                    "AAC-UN",
+                    "M&M.NS",
+                    "^GSPC",
+                    "GC=F",
+                    "AAPL261218C00200000",
+                ],
+            ),
+            (S::Ibkr, &["BRK.B", "BAC.PR.K", "AAPL261218C00200000"]),
+            (S::CryptoCap, &["TOTAL2"]),
+        ]
+    };
+
+    #[test]
+    fn every_shape_search_lists_is_a_market() {
+        for (source, symbols) in LISTED_SHAPES {
+            for symbol in *symbols {
+                let market = validate_market(*source, symbol);
+                assert_eq!(
+                    market.map(|id| (id.source, id.symbol)),
+                    Ok((*source, (*symbol).to_owned())),
+                    "{source:?} {symbol}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_listed_market_is_read_back_from_the_list_it_was_written_to() {
+        let mut list = Watchlist::new("L");
+        for (source, symbols) in LISTED_SHAPES {
+            for symbol in *symbols {
+                let item = market_item(*source, symbol).unwrap();
+                list.add_checked(item, None).unwrap();
+            }
+        }
+        let text = export(&list);
+        let mut copy = Watchlist::new("Copy");
+        let report = import_into(&mut copy, &parse(&text)).unwrap();
+        // dxFeed's `$TOP10L/Q` alone is also the formula `$TOP10L` divided by `Q`, which is how
+        // a list's line reads.
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        assert_eq!(
+            export(&copy),
+            text.replace("DXFEED:$TOP10L/Q", "DXFEED:$TOP10L/BINANCE:QUSDT")
+        );
+    }
+
+    #[test]
+    fn a_symbol_that_would_be_more_than_a_name_in_an_address_is_refused() {
+        use DataSource as S;
+        for source in DataSource::ALL {
+            // What a venue's address is built with, and the text format's own separator.
+            for text in ["A?B=1", "A&B=1", "BTC USDT\n", "..", "a|b", "A%2F..%2Fb"] {
+                // A MetaTrader name is the terminal's, which takes no address.
+                if source == S::MetaTrader && !text.contains('|') {
+                    continue;
+                }
+                // dxFeed is asked over its socket, in JSON.
+                if source == S::DxFeed && !text.contains('|') {
+                    continue;
+                }
+                assert!(
+                    validate_market(source, text).is_err(),
+                    "{source:?} {text:?}"
+                );
+            }
+        }
+        for (source, text) in [
+            (S::Binance, "BTCUSDT&limit=1"),
+            (S::Binance, "BTCUSDT_OI"),
+            (S::Binance, "BTCUSDT.P_OI/.."),
+            (S::Bitget, "BTCUSDT.P_OI"),
+            (S::Mexc, "BTC#USDT"),
+            (S::CoinGecko, "bitcoin/../../ping"),
+            (S::CoinGecko, "bitcoin?x=1"),
+            (S::DexScreener, "solana/../x"),
+            (S::DexScreener, "0xabc#frag"),
+            (S::DexScreener, "0xabc?q=1"),
+            (S::DxFeed, "AAPL{=d}"),
+            (S::DxFeed, "/ES Z27"),
+            (S::Alpaca, "RY.TO"),
+            (S::Alpaca, "BAC-PK"),
+            (S::Yahoo, "SAP.ST"),
+            (S::Yahoo, "BAC.PRK"),
+            (S::Coinbase, "BTC-USD/../x"),
+        ] {
+            assert!(
+                validate_market(source, text).is_err(),
+                "{source:?} {text:?}"
+            );
+        }
+        let long = "A".repeat(MAX_SYMBOL_LEN + 1);
+        assert!(validate_market(S::DxFeed, &long).is_err());
+        assert!(validate_market(S::DexScreener, &"a".repeat(MAX_POOL_LEN + 1)).is_err());
     }
 
     #[test]
