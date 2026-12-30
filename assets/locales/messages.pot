@@ -30514,6 +30514,14 @@ msgstr ""
 msgid "Show as list"
 msgstr ""
 
+#: src/pine_studio/drawer/intro.rs
+msgid "An error stops the script from running."
+msgstr ""
+
+#: src/pine_studio/drawer/intro.rs
+msgid "A warning lets it run."
+msgstr ""
+
 #: src/model/pine/bundled/mod.rs
 msgid "Moving Average"
 msgstr ""

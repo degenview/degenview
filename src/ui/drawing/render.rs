@@ -3,6 +3,7 @@
 //! anchors through its time/price scales and hands the results to these helpers.
 
 use crate::i18n::{tr, tr_n};
+use crate::model::chart::sync::usual_spacing;
 use crate::model::{Anchor, PriceFormat};
 use crate::ui::chart::canvas::Backdrop;
 use crate::ui::chart::price_text;
@@ -236,10 +237,13 @@ pub fn duration(secs: i64) -> String {
 /// the bars are those the series' calendar has there (so a stock's future skips its nights,
 /// weekends and holidays), so a drawing anchored in the future or before the first bar still has a
 /// position. A series whose bars follow no clock (a price-based chart) goes on at the average
-/// interval.
+/// interval, and a line of points at the usual spacing at that end, as linked charts count it
+/// ([`usual_spacing`]).
 pub struct TimeIndex<'a> {
     candles: &'a [Kline],
-    interval: f64,
+    /// How long a bar lasts before the oldest one and past the newest.
+    spacing_before: f64,
+    spacing_after: f64,
     calendar: Option<Calendar>,
 }
 
@@ -251,26 +255,34 @@ impl<'a> TimeIndex<'a> {
             }
             _ => 60_000.0,
         };
+        let at = |end: Option<&Kline>, newest| match end {
+            Some(bar) if candles.len() > 1 && bar.close_time <= bar.open_time => {
+                usual_spacing(candles, newest)
+            }
+            _ => interval,
+        };
         Self {
             candles,
-            interval,
+            spacing_before: at(candles.first(), false),
+            spacing_after: at(candles.last(), true),
             calendar,
         }
     }
 
-    /// Bars from the one opening at `from` to `time_ms`, past either end of the data.
-    fn steps(&self, from: i64, time_ms: i64) -> f64 {
+    /// Bars from the one opening at `from` to `time_ms`, past either end of the data,
+    /// where without a calendar a bar lasts `interval`.
+    fn steps(&self, from: i64, time_ms: i64, interval: f64) -> f64 {
         match self.calendar {
             Some(calendar) => calendar.steps(from, time_ms),
-            None => (time_ms - from) as f64 / self.interval,
+            None => (time_ms - from) as f64 / interval,
         }
     }
 
     /// The inverse of `steps`.
-    fn after(&self, from: i64, steps: f64) -> i64 {
+    fn open_after(&self, from: i64, steps: f64, interval: f64) -> i64 {
         match self.calendar {
             Some(calendar) => calendar.after(from, steps),
-            None => from + (steps * self.interval).round() as i64,
+            None => from + (steps * interval).round() as i64,
         }
     }
 
@@ -307,7 +319,10 @@ impl<'a> TimeIndex<'a> {
             Some(calendar) => Self::counted(calendar, first.open_time, time_ms),
             // The average interval changes with every candle and page of history, so a time stored
             // some bars away is only near that many now.
-            None => self.steps(first.open_time, time_ms).round().min(-1.0),
+            None => self
+                .steps(first.open_time, time_ms, self.spacing_before)
+                .round()
+                .min(-1.0),
         }
     }
 
@@ -317,11 +332,12 @@ impl<'a> TimeIndex<'a> {
             return Self::counted(calendar, last.open_time, time_ms);
         }
         // A price-based chart has several bars to a candle's time, so its bars' ends say nothing.
-        let ends = ((last.close_time - last.open_time) as f64) < self.interval;
+        let ends = ((last.close_time - last.open_time) as f64) < self.spacing_after;
         if ends && time_ms <= last.close_time {
             0.0
         } else {
-            self.steps(last.open_time, time_ms).round()
+            self.steps(last.open_time, time_ms, self.spacing_after)
+                .round()
         }
     }
 
@@ -393,9 +409,9 @@ impl<'a> TimeIndex<'a> {
             .candles
             .partition_point(|candle| candle.open_time <= time_ms);
         if taken == 0 {
-            self.steps(first.open_time, time_ms)
+            self.steps(first.open_time, time_ms, self.spacing_before)
         } else if taken == count {
-            (count - 1) as f64 + self.steps(last.open_time, time_ms)
+            (count - 1) as f64 + self.steps(last.open_time, time_ms, self.spacing_after)
         } else {
             let (lower, upper) = (&self.candles[taken - 1], &self.candles[taken]);
             let width = (upper.open_time - lower.open_time).max(1) as f64;
@@ -420,9 +436,9 @@ impl<'a> TimeIndex<'a> {
         };
         let top = (self.candles.len() - 1) as f64;
         if index <= 0.0 {
-            self.after(first.open_time, index)
+            self.open_after(first.open_time, index, self.spacing_before)
         } else if index >= top {
-            self.after(last.open_time, index - top)
+            self.open_after(last.open_time, index - top, self.spacing_after)
         } else {
             let lower = index.floor() as usize;
             let (a, b) = (&self.candles[lower], &self.candles[lower + 1]);
@@ -595,6 +611,7 @@ pub fn hit_ruler(rect: Rect, pointer: Pos2) -> Option<RulerPart> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::chart::sync::TimeAxis;
     use degenview_market_core::Timeframe;
     use degenview_market_core::calendar::days_from_civil;
     use degenview_market_core::market::bucket::Grid;
@@ -937,6 +954,27 @@ mod tests {
         // Before the first bar: Wednesday at 17:00 and Thursday at 05:00.
         assert_eq!(index.index_of(date(9, 2) + 21 * HOUR), -1.0);
         assert_eq!(index.index_of(date(9, 3) + 9 * HOUR), -1.0);
+    }
+
+    #[test]
+    fn a_line_runs_past_its_ends_as_linked_charts_count_it() {
+        // A gap after the oldest point, and a newest one stamped when it was taken.
+        let data: Vec<Kline> = candles(&[0, 9_000, 10_000, 11_000, 12_000, 13_000, 14_700])
+            .into_iter()
+            .map(|bar| Kline {
+                close_time: bar.open_time,
+                ..bar
+            })
+            .collect();
+        let index = TimeIndex::new(&data, None);
+        assert_eq!(index.time_at(-2.0), -2_000);
+        assert_eq!(index.time_at(9.0), 17_700);
+        let linked = TimeAxis::new(&data);
+        for slot in [-2.0, 9.0] {
+            assert_eq!(Some(index.time_at(slot) as f64), linked.time_at(slot));
+            // A point stored there is on the bar the linked charts mark.
+            assert_eq!(index.index_of(index.time_at(slot)), slot);
+        }
     }
 
     #[test]

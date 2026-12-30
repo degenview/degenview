@@ -30624,6 +30624,14 @@ msgstr "Pokaż jako mapę ciepła"
 msgid "Show as list"
 msgstr "Pokaż jako listę"
 
+#: src/pine_studio/drawer/intro.rs
+msgid "An error stops the script from running."
+msgstr "Błąd uniemożliwia uruchomienie skryptu."
+
+#: src/pine_studio/drawer/intro.rs
+msgid "A warning lets it run."
+msgstr "Ostrzeżenie pozwala go uruchomić."
+
 #: src/model/pine/bundled/mod.rs
 msgid "Moving Average"
 msgstr "Średnia ruchoma"

@@ -29740,6 +29740,14 @@ msgstr "Показать тепловой картой"
 msgid "Show as list"
 msgstr "Показать списком"
 
+#: src/pine_studio/drawer/intro.rs
+msgid "An error stops the script from running."
+msgstr "Ошибка не даёт скрипту запуститься."
+
+#: src/pine_studio/drawer/intro.rs
+msgid "A warning lets it run."
+msgstr "С предупреждением он запускается."
+
 #: src/model/pine/bundled/mod.rs
 msgid "Moving Average"
 msgstr "Скользящая средняя"
