@@ -282,6 +282,10 @@ jobs:
   # proves the startup path and the window loop, not any real driver. "First frame presented" is
   # logged when a screenshot of the first frame comes back, so a hang in rendering is not a pass. `startup.log` (see
   # `crash_report`) is what the job reads, and prints when it fails.
+  #
+  # Keep the literal word in front of `matrix.name` in this job and `test-windows`. A matrix job that
+  # never expands (skipped, or cancelled while it waits for `needs`) is listed under its name as
+  # written, so a name that is only the matrix value shows as a bare `matrix.name`.
   smoke-windows:
     name: Launch ${{ matrix.name }}
     needs: changes
