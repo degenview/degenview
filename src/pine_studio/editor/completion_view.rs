@@ -7,7 +7,7 @@ use crate::model::editor_theme::{SurfaceColor, SyntaxRole};
 use crate::ui::editor_appearance::{Appearance, EditorFont};
 use crate::ui::{shortcut, theme};
 use eframe::egui::{
-    self, Align2, Color32, Event, FontId, Id, Key, Margin, Rect, Sense, Stroke, Ui, Vec2,
+    self, Align2, Event, FontId, Id, Key, Margin, Rect, Sense, Stroke, Ui, Vec2,
     text::{CCursor, CCursorRange},
     text_edit::TextEditState,
 };

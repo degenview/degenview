@@ -94,6 +94,35 @@ pub fn push_button(ui: &mut Ui, icon: Option<Icon>, label: &str, enabled: bool) 
     } else {
         theme::text_tertiary()
     };
+    bordered(ui, icon, label, enabled, color, primary)
+}
+
+/// [`push_button`] with its label and bezel drawn in `ink`, for a button that stands on a
+/// background that is not the app's, such as a chart's.
+pub fn push_button_on(
+    ui: &mut Ui,
+    icon: Option<Icon>,
+    label: &str,
+    ink: Color32,
+) -> egui::Response {
+    let own = ink == theme::text_primary();
+    bordered(ui, icon, label, true, ink, |opacity| {
+        if own {
+            primary(opacity)
+        } else {
+            theme::with_alpha(ink, opacity)
+        }
+    })
+}
+
+fn bordered(
+    ui: &mut Ui,
+    icon: Option<Icon>,
+    label: &str,
+    enabled: bool,
+    color: Color32,
+    wash: impl Fn(f32) -> Color32,
+) -> egui::Response {
     let label_galley = galley(ui, label, size::BODY, REGULAR, color, f32::INFINITY);
     let size = vec2(push_width(label_galley.size().x, icon.is_some()), 24.0);
     let sense = if enabled {
@@ -103,7 +132,7 @@ pub fn push_button(ui: &mut Ui, icon: Option<Icon>, label: &str, enabled: bool) 
     };
     let (rect, response) = ui.allocate_exact_size(size, sense);
     let response = crate::ui::accessibility::label(response, label);
-    let fill = primary(
+    let fill = wash(
         match (
             enabled,
             response.is_pointer_button_down_on(),
@@ -117,12 +146,7 @@ pub fn push_button(ui: &mut Ui, icon: Option<Icon>, label: &str, enabled: bool) 
     );
     let painter = ui.painter();
     painter.rect_filled(rect, 6.0, fill);
-    painter.rect_stroke(
-        rect,
-        6.0,
-        Stroke::new(1.0, primary(0.06)),
-        StrokeKind::Inside,
-    );
+    painter.rect_stroke(rect, 6.0, Stroke::new(1.0, wash(0.06)), StrokeKind::Inside);
     let mut x = rect.left() + 11.0;
     if let Some(icon) = icon {
         icons::paint(

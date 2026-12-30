@@ -26,5 +26,19 @@
       "zh": "在浅色编辑器主题下，Pine Studio 的函数提示中可以看清正在输入的参数。",
       "zh-Hant": "在淺色編輯器主題下，Pine Studio 的函式提示中可以看清正在輸入的參數。"
     }
+  },
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "A chart that is loading or could not load can be read, and retried, on a dark chart in a light app and on a light chart in a dark one.",
+      "de": "Ein Chart, der lädt oder nicht geladen werden konnte, ist auf einem dunklen Chart in einer hellen App und auf einem hellen Chart in einer dunklen App lesbar, und „Erneut versuchen“ ist sichtbar.",
+      "es": "Un gráfico que se está cargando o no se pudo cargar se lee, y se puede reintentar, en un gráfico oscuro dentro de la aplicación clara y en uno claro dentro de la oscura.",
+      "hi": "लोड हो रहा या लोड न हो पाया चार्ट, लाइट ऐप में डार्क चार्ट पर और डार्क ऐप में लाइट चार्ट पर पढ़ा जा सकता है और दोबारा आज़माया जा सकता है।",
+      "pl": "Wykres, który się wczytuje lub nie mógł się wczytać, jest czytelny i można ponowić próbę na ciemnym wykresie w jasnej aplikacji i na jasnym w ciemnej.",
+      "ru": "Загружающийся или не загрузившийся график читается, и загрузку можно повторить, на тёмном графике в светлом приложении и на светлом в тёмном.",
+      "zh": "在浅色应用的深色图表上，以及在深色应用的浅色图表上，正在加载或加载失败的图表清晰可读，并可重试。",
+      "zh-Hant": "在淺色應用程式的深色圖表上，以及在深色應用程式的淺色圖表上，正在載入或載入失敗的圖表清晰可讀，並可重試。"
+    }
   }
 ]
