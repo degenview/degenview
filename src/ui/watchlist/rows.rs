@@ -632,12 +632,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
 /// What a market says under the pointer: its names, a late feed, an extended-hours price and
 /// what its change is measured from.
 pub(super) fn hover_text(item: &WatchlistInstrument, quote: Option<&WatchlistQuote>) -> String {
-    let mut text = format!(
-        "{}\n{}:{}",
-        item.shown_name(),
-        item.instrument.source.watchlist_slug(),
-        item.instrument.symbol
-    );
+    let mut text = format!("{}\n{}", item.shown_name(), written_id(item));
     let delay = item
         .instrument
         .source
@@ -684,12 +679,19 @@ pub(super) fn spoken_name(item: &WatchlistInstrument) -> String {
     if item.card.is_some() {
         format!("{} {}", item.shown_name(), item.label)
     } else {
-        format!(
-            "{} {}:{}",
-            item.shown_name(),
-            item.instrument.source.watchlist_slug(),
-            item.instrument.symbol
-        )
+        format!("{} {}", item.shown_name(), written_id(item))
+    }
+}
+
+/// Which market a row is, as it is said to a person: `KRAKEN:BTC/USD`, or the venue alone where
+/// the id is a token or an address that says nothing.
+fn written_id(item: &WatchlistInstrument) -> String {
+    let source = item.instrument.source;
+    let symbol = &item.instrument.symbol;
+    if source.is_opaque(symbol) {
+        source.display_name().to_owned()
+    } else {
+        format!("{}:{symbol}", source.watchlist_slug())
     }
 }
 
@@ -1016,6 +1018,19 @@ mod tests {
         let mut market = item(DataSource::Polymarket, "123", "Q", "123");
         market.display_name = Some("Will it rain?".to_owned());
         assert_eq!(icon_base_symbol(&market), "Will it rain?");
+    }
+
+    #[test]
+    fn a_market_is_said_with_its_id_only_where_the_id_names_it() {
+        let token = "55115078421062885512";
+        let polymarket = item(DataSource::Polymarket, token, "Will it rain?", "");
+        assert_eq!(hover_text(&polymarket, None), "Will it rain?\nPolymarket");
+        assert_eq!(spoken_name(&polymarket), "Will it rain? Polymarket");
+        let kalshi = item(DataSource::Kalshi, "KXFED/KXFED-26-T3.00", "Above 3%?", "");
+        assert_eq!(
+            hover_text(&kalshi, None),
+            "Above 3%?\nKALSHI:KXFED/KXFED-26-T3.00"
+        );
     }
 
     #[test]

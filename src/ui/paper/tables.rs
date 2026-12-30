@@ -277,7 +277,11 @@ fn symbol_cell(ui: &mut egui::Ui, instrument: &PaperInstrument) {
         ))
         .truncate(),
     )
-    .on_hover_text(&instrument.display_name);
+    .on_hover_text(
+        instrument
+            .given_name()
+            .map_or_else(|| instrument.written(), str::to_owned),
+    );
 }
 
 // MARK: Positions

@@ -24064,6 +24064,16 @@ msgctxt "order side in a sentence"
 msgid "SELL"
 msgstr "बिक्री"
 
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "shares"
+msgstr "शेयर"
+
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "units"
+msgstr "इकाइयाँ"
+
 #: src/ui/trade/order_sheet/form.rs
 msgctxt "order size"
 msgid "Amount"

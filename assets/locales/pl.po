@@ -26820,6 +26820,16 @@ msgctxt "order side in a sentence"
 msgid "SELL"
 msgstr "Sprzedaż"
 
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "shares"
+msgstr "udziały"
+
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "units"
+msgstr "jednostki"
+
 #: src/ui/trade/order_sheet/form.rs
 msgctxt "order size"
 msgid "Amount"

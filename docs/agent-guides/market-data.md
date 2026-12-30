@@ -571,6 +571,14 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   | Crypto market cap (`CRYPTOCAP`) | none: readings, `market::samples` | See [Crypto market caps](#crypto-market-caps). 5m, 1h and 1d readings, so any length that is a whole number of five minutes |
   | CoinMarketCap | none | ignores the timeframe |
 
+- **An id that names nothing is never written for a person.** A Polymarket token id, a DEX pair
+  address and Hyperliquid's `@107` are `DataSource::is_opaque`: show the row's name or the chart's
+  title, and where nothing names the market `DataSource::readable_symbol` gives the venue's name.
+  Kalshi tickers (`SERIES/MARKET`) name their market and are written. Copy Symbol, export and
+  import carry the id.
+  An order's unit is never the id either (`model::paper::ticket::base_symbol`), and a question for
+  a person takes `ChartSummary::market_name`, not the machine's `display_symbol`.
+
 - **Hours belong to a market, not to its provider.** Ask `DataSource::market_grid(symbol)` where a
   market's buckets are cut, and `VenueSymbol::plan(timeframe)` which candles make a length.
   `DataSource::grid` is private to the core crate; `DataSource::plan` and `Listing::plan` are for
