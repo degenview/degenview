@@ -93,7 +93,10 @@ is hidden) on the right. The search field and the range pill are DegenView's lay
   Text is drawn as plain text; multi-line messages keep their lines and long tokens wrap. A
   right-click opens a narrow menu: Source code, Scroll to bar, Copy message, Copy with time, and
   **Clear logs**, which forgets every message kept for the script (the run goes on and what it
-  writes next is added; a restart or a rebuild brings the history back as it always did). Only the rows on screen are laid out;
+  writes next is added). Cleared messages stay cleared when the script runs again over the same
+  time (another timeframe or market, older history, a new background): historical messages of bars
+  that had opened by the clear are left out (`host::pine::chart::Cleared`). Editing the script or
+  its inputs, removing it or restarting the app brings them back. Only the rows on screen are laid out;
   heights are estimated, then measured as rows come into view.
 - **Following.** The list sticks to the bottom while it is there; scrolling up stops it and a
   "Latest" button jumps back. Changing the script jumps to the latest message.

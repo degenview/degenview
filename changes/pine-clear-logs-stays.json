@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Cleared Pine logs no longer come back when you switch the timeframe or market.",
+      "de": "Gelöschte Pine-Logs kommen beim Wechsel des Zeitrahmens oder Markts nicht mehr zurück.",
+      "es": "Los registros de Pine borrados ya no vuelven al cambiar de temporalidad o de mercado.",
+      "hi": "साफ़ किए गए Pine लॉग अब टाइमफ़्रेम या बाज़ार बदलने पर वापस नहीं आते।",
+      "pl": "Wyczyszczone logi Pine nie wracają już po zmianie interwału ani rynku.",
+      "ru": "Очищенные журналы Pine больше не возвращаются при смене таймфрейма или рынка.",
+      "zh": "切换时间周期或市场后，已清除的 Pine 日志不再重新出现。",
+      "zh-Hant": "切換時間週期或市場後，已清除的 Pine 日誌不再重新出現。"
+    }
+  }
+]

@@ -242,6 +242,53 @@ fn a_restart_is_a_new_epoch_and_keeps_the_last_valid_output_up() {
 }
 
 #[test]
+fn cleared_messages_stay_cleared_on_other_bars_until_the_script_changes() {
+    let symbol = symbol();
+    let mut runs = ChartRuns::default();
+    let logging =
+        "//@version=6\nindicator(\"Logs\", overlay = true)\nlog.info(\"bar\")\nplot(close)\n";
+    let mut instances = vec![PineInstance::new(1, None, "Logs", logging)];
+    let bars = hourly(30);
+    wait(
+        &mut runs,
+        &frame_in(&bars, &symbol, Timeframe::HOUR_1),
+        &instances,
+        1,
+    );
+    assert_eq!(runs.logs(1).unwrap().history.len(), 30);
+    runs.clear_logs(1);
+
+    // Another timeframe runs the script again over the same stretch: nothing comes back, and a
+    // bar after the cleared stretch is written.
+    let bars = hourly(31);
+    wait(
+        &mut runs,
+        &frame_in(&bars, &symbol, Timeframe::DAY_1),
+        &instances,
+        1,
+    );
+    let logs = runs.logs(1).unwrap().history;
+    assert_eq!(logs.len(), 1);
+    assert!(
+        logs.buffer()
+            .iter()
+            .all(|event| event.bar_time_ms == bars[30].open_time)
+    );
+
+    // An edited script writes all of its messages.
+    instances[0].source = logging.replace("\"bar\"", "\"edited\"").into();
+    let ctx = egui::Context::default();
+    wait_until("the edited script never wrote all its messages", || {
+        runs.update(
+            &ctx,
+            &frame_in(&bars, &symbol, Timeframe::DAY_1),
+            &instances,
+        );
+        runs.logs(1).unwrap().history.len() == 31
+    });
+}
+
+#[test]
 fn output_of_another_timeframe_is_never_shown_over_the_new_bars() {
     let ctx = egui::Context::default();
     let symbol = symbol();

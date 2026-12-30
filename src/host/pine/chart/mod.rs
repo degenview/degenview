@@ -307,6 +307,24 @@ struct HandedBars {
     fingerprint: u64,
 }
 
+/// What "Clear logs" forgot for one instance. A later run of the same script goes over the same
+/// stretch of time again (another timeframe or market, older history, a new background) and
+/// writes its messages anew; those stay forgotten. Editing the script or its inputs asks for
+/// its messages afresh and lifts this.
+struct Cleared {
+    source: Arc<str>,
+    inputs: HashMap<String, StoredInput>,
+    /// How far into the market's time the chart had got: historical messages of bars that had
+    /// opened by then are left out.
+    through_ms: i64,
+}
+
+impl Cleared {
+    fn is_of(&self, instance: &PineInstance) -> bool {
+        self.source == instance.source && self.inputs == instance.inputs
+    }
+}
+
 /// The runs of the scripts on one chart, by instance id.
 #[derive(Default)]
 pub struct ChartRuns {
@@ -317,6 +335,7 @@ pub struct ChartRuns {
     /// The instances whose realtime messages are not kept (the pane's Disable logging). The script
     /// keeps running; only what it writes from now on is left out.
     logging_paused: HashSet<u64>,
+    cleared: HashMap<u64, Cleared>,
     handed: Option<HandedBars>,
 }
 
@@ -333,10 +352,12 @@ impl ChartRuns {
         self.runs.clear();
     }
 
-    /// Stops instance `id`'s run and forgets its logging choice (the script was removed).
+    /// Stops instance `id`'s run and forgets what was chosen for its messages (the script was
+    /// removed).
     pub fn remove(&mut self, id: u64) {
         self.runs.remove(&id);
         self.logging_paused.remove(&id);
+        self.cleared.remove(&id);
     }
 
     /// What the user can restyle in an instance's output, as the script itself draws it: a matter
@@ -354,11 +375,31 @@ impl ChartRuns {
         })
     }
 
-    /// Forgets the messages kept for an instance's run. The run goes on and writes more.
+    /// Forgets the messages an instance's script has written so far, for this run and for those
+    /// that replace it (see [`Cleared`]). The run goes on and writes more.
     pub fn clear_logs(&mut self, id: u64) {
-        if let Some(run) = self.runs.get_mut(&id) {
-            run.logs.clear();
-        }
+        let Some(run) = self.runs.get_mut(&id) else {
+            return;
+        };
+        run.logs.clear();
+        let now_ms = run.series.symbol.market_time_ms(crate::clock::now_ms());
+        // In a replay the bars end long before the clock does.
+        let reached_ms = run
+            .requested_bars
+            .last()
+            .map_or(now_ms, |bar| bar.close_time.min(now_ms));
+        let through_ms = self
+            .cleared
+            .get(&id)
+            .map_or(reached_ms, |earlier| earlier.through_ms.max(reached_ms));
+        self.cleared.insert(
+            id,
+            Cleared {
+                source: run.source.clone(),
+                inputs: run.inputs.clone(),
+                through_ms,
+            },
+        );
     }
 
     /// Whether an instance keeps the messages it writes in realtime.
@@ -510,6 +551,11 @@ impl ChartRuns {
                 if self.logging_paused.contains(&instance.id) {
                     batch.events.retain(|event| !event.realtime);
                 }
+                if let Some(cleared) = self.cleared.get(&instance.id) {
+                    batch
+                        .events
+                        .retain(|event| event.realtime || event.bar_time_ms > cleared.through_ms);
+                }
                 run.logs.apply(batch);
                 if result.generation != run.generation {
                     continue;
@@ -578,6 +624,13 @@ impl ChartRuns {
     /// are replaced before one answers, so the chart does not lose and regain panes.
     fn start(&mut self, repaint: &egui::Context, chart: &ChartFrame<'_>, instance: &PineInstance) {
         self.epochs += 1;
+        if self
+            .cleared
+            .get(&instance.id)
+            .is_some_and(|cleared| !cleared.is_of(instance))
+        {
+            self.cleared.remove(&instance.id);
+        }
         let previous = self.runs.remove(&instance.id);
         let last_valid = previous
             .as_ref()
