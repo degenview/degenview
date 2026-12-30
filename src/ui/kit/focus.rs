@@ -76,11 +76,13 @@ pub fn any_menu_open(ctx: &egui::Context) -> bool {
     egui::Popup::is_any_open(ctx) || crate::ui::kit::text_edit::menu::any_open(ctx)
 }
 
-/// Whether Esc was pressed for what lies under any popup. While one is open the press is its
-/// own. Whatever reads Esc before the popups are drawn must ask this: [`crate::ui::kit::show_popup`]
-/// spends the press only once its popup is drawn.
-pub fn escape_below_popups(ctx: &egui::Context) -> bool {
-    !egui::Popup::is_any_open(ctx) && ctx.input(|input| input.key_pressed(Key::Escape))
+/// Whether Esc was pressed for what nothing lies over. While a popup, sheet or dialog is up the
+/// press is its own. Whatever lies under them must ask this: one drawn later in the frame has not
+/// spent the press yet, and not every sheet spends it at all.
+pub fn escape_uncovered(ctx: &egui::Context) -> bool {
+    !egui::Popup::is_any_open(ctx)
+        && ctx.memory(|memory| memory.top_modal_layer().is_none())
+        && ctx.input(|input| input.key_pressed(Key::Escape))
 }
 
 /// Takes this frame's press of Esc, whatever is held with it: egui lets go of a drag on any Esc,

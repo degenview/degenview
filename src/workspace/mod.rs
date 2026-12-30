@@ -1029,6 +1029,16 @@ mod tests {
             }
         }
 
+        fn escape(&mut self) {
+            self.settle(vec![egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }]);
+        }
+
         fn drawings(&self) -> usize {
             self.workspace.charts[0].drawings.len()
         }
@@ -1109,6 +1119,58 @@ mod tests {
         assert!(floating.workspace.content.links.consent.is_none());
         floating.press(delete);
         assert_eq!(floating.drawings(), 0, "with it answered, that is Delete");
+    }
+
+    #[test]
+    fn escape_on_a_sheet_leaves_the_chart_under_it_alone() {
+        let mut floating = Floating::new();
+        floating.settle(vec![egui::Event::Paste(
+            "https://x.com/degenview/status/1750000000000000000".to_owned(),
+        )]);
+        let selected = floating.workspace.tools.selection().cloned();
+        let (chart, card) = selected
+            .as_ref()
+            .and_then(|(chart, ids)| ids.first().map(|id| (*chart, *id)))
+            .expect("the pasted card is selected");
+
+        // The question about previews, drawn before the chart.
+        assert!(floating.workspace.content.links.consent.is_some());
+        floating.escape();
+        assert!(floating.workspace.content.links.consent.is_none());
+        assert_eq!(floating.workspace.tools.selection(), selected.as_ref());
+
+        // The sheet asking for another link.
+        floating.workspace.link_requested(
+            &floating.ctx.clone(),
+            chart,
+            card,
+            crate::ui::LinkRequest::Replace,
+        );
+        floating.settle(Vec::new());
+        assert!(floating.workspace.content.sheet_open());
+        floating.escape();
+        assert!(!floating.workspace.content.sheet_open());
+        assert_eq!(floating.workspace.tools.selection(), selected.as_ref());
+
+        // A dialog drawn after the chart.
+        floating.workspace.removing_chart = Some(chart);
+        floating.settle(Vec::new());
+        floating.escape();
+        assert!(floating.workspace.removing_chart.is_none());
+        assert_eq!(floating.workspace.tools.selection(), selected.as_ref());
+
+        floating.escape();
+        assert_eq!(floating.workspace.tools.selection(), None);
+
+        // Select portion is a mode of the chart as well.
+        floating.workspace.begin_portion_selection();
+        floating.workspace.removing_chart = Some(chart);
+        floating.settle(Vec::new());
+        floating.escape();
+        assert!(floating.workspace.removing_chart.is_none());
+        assert!(floating.workspace.is_selecting_portion());
+        floating.escape();
+        assert!(!floating.workspace.is_selecting_portion());
     }
 
     #[test]

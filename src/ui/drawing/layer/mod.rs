@@ -1465,7 +1465,7 @@ impl DrawingLayer {
         proj: &Projection,
     ) {
         // A press already spent (on a measurement, a script's point) is not spent twice.
-        let escape = !frame.escape_consumed && crate::ui::kit::focus::escape_below_popups(ui.ctx());
+        let escape = !frame.escape_consumed && crate::ui::kit::focus::escape_uncovered(ui.ctx());
         let (enter, delete, backspace) = ui.input(|input| {
             (
                 input.key_pressed(egui::Key::Enter),
