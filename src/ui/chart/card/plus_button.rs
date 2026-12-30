@@ -100,9 +100,9 @@ impl ChartCard {
                 )?;
                 let x = plot.left() + plot.width() * crosshair.x_fraction as f32;
                 let format = self.price_format();
-                let calendar = self.bar_calendar(data.chart_type, (data.symbol, data.source));
+                let clocks = self.clocks(data.chart_type, (data.symbol, data.source));
                 let time_ms = view
-                    .projection(plot, data.bars, data.candles, format, calendar, ui.ctx())
+                    .projection(plot, data.bars, data.candles, format, clocks, ui.ctx())
                     .bar_time(x);
                 let (value, pane) = match (level, area) {
                     (HoverLevel::Price(price), _) => (price, None),

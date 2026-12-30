@@ -6,6 +6,7 @@
 //! identifier resolver calls — they are not function calls.
 
 use super::broker::{Broker, CLOSE_POSITION, OcaKind, Order, OrderKind, RiskLimit};
+use super::total;
 use crate::outputs::drawings::{Arg, bind};
 use crate::runtime::state::RuntimeState;
 use crate::runtime::value::RuntimeValue;
@@ -340,7 +341,7 @@ fn statistic(name: &str, broker: &Broker, close: f64) -> Option<RuntimeValue> {
         "strategy.eventrades" => {
             RuntimeValue::Int(trades.iter().filter(|trade| trade.profit == 0.0).count() as i64)
         }
-        "strategy.grossprofit_percent" => share(wins().map(|trade| trade.profit).sum(), initial),
+        "strategy.grossprofit_percent" => share(broker.gross_profit(), initial),
         "strategy.netprofit_percent" => share(broker.net_profit(), initial),
         "strategy.grossloss_percent" => share(broker.gross_loss(), initial),
         // Unrealized profit against the equity it comes on top of.
@@ -392,13 +393,12 @@ fn statistic(name: &str, broker: &Broker, close: f64) -> Option<RuntimeValue> {
             .margin_liquidation_price()
             .map_or(RuntimeValue::Na, RuntimeValue::Float),
         // What the open trades put in: their whole value, whatever share of it margin asks for.
-        "strategy.opentrades.capital_held" => RuntimeValue::Float(
+        "strategy.opentrades.capital_held" => RuntimeValue::Float(total(
             broker
                 .open_trades
                 .iter()
-                .map(|trade| trade.entry_price * trade.quantity * broker.point_value)
-                .sum(),
-        ),
+                .map(|trade| trade.entry_price * trade.quantity * broker.point_value),
+        )),
         _ => return None,
     })
 }
@@ -437,14 +437,7 @@ pub fn strategy_value(name: &str, broker: &Broker, close: f64) -> Option<Runtime
                 .filter(|trade| trade.profit < 0.0)
                 .count() as i64,
         )),
-        "strategy.grossprofit" => Some(RuntimeValue::Float(
-            broker
-                .closed_trades
-                .iter()
-                .filter(|trade| trade.profit > 0.0)
-                .map(|trade| trade.profit)
-                .sum(),
-        )),
+        "strategy.grossprofit" => Some(RuntimeValue::Float(broker.gross_profit())),
         "strategy.grossloss" => Some(RuntimeValue::Float(broker.gross_loss())),
         _ => None,
     }

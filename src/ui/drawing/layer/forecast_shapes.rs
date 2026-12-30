@@ -92,7 +92,7 @@ fn sizing(options: &PositionOptions, point_value: f64) -> Sizing {
 
 /// The bar a time falls on, as an index into the bars the chart draws (never before the first).
 fn bar_at(proj: &Projection, time_ms: i64) -> usize {
-    proj.times.index_of(time_ms).round().max(0.0) as usize
+    proj.times.index_of(time_ms).max(0.0) as usize
 }
 
 fn solid(color: Rgba) -> Rgba {
@@ -305,7 +305,8 @@ fn position(
         levels,
         proj.market,
         // The right edge may have been dragged past the entry's: the zones span either way.
-        entry.time_ms.min(target.time_ms)..=entry.time_ms.max(target.time_ms),
+        proj.market_open(entry.time_ms.min(target.time_ms))
+            ..=proj.market_open(entry.time_ms.max(target.time_ms)),
     );
     if let Some(evaluation) = evaluation {
         position_progress(&mut screen, side, entry.price, evaluation, style, proj);
@@ -535,7 +536,8 @@ fn forecast(
         source.price,
         target.price,
         proj.market,
-        source.time_ms..=target.time_ms,
+        // Not over before the target's own time, which a longer bar opens days ahead of.
+        proj.market_open(source.time_ms)..=proj.market_open(target.time_ms).max(target.time_ms),
     );
     if let Some(result) = result {
         let (text, fill) = match result {
@@ -639,8 +641,8 @@ fn ghost_feed(
         (end, start)
     };
     let (from, to) = (
-        proj.times.index_of(earlier.time_ms).round(),
-        proj.times.index_of(later.time_ms).round(),
+        proj.times.index_of(earlier.time_ms),
+        proj.times.index_of(later.time_ms),
     );
     let count = ((to - from).max(1.0) as usize).min(forecast::ghost::MAX_CANDLES);
     let base = if earlier.price != 0.0 {
