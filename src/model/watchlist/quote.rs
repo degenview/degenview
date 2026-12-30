@@ -630,14 +630,17 @@ fn signed_change(value: f64, source: Option<DataSource>, format: PriceFormat) ->
 }
 
 /// A move as a line with room for both its figures writes it: the amount, then the percentage.
-/// A prediction market has one figure, its move in points.
+/// A prediction market has one figure, its move in points, and a quote with no move one dash.
 pub fn move_figures(
     quote: Option<&WatchlistQuote>,
     source: Option<DataSource>,
     format: PriceFormat,
 ) -> Vec<String> {
     let percent = percent_text(quote, source);
-    if is_probability(source) {
+    let unmoved = quote
+        .map(WatchlistQuote::shown)
+        .is_none_or(|shown| shown.change.is_none() && shown.change_percent.is_none());
+    if is_probability(source) || unmoved {
         return vec![percent];
     }
     vec![change_text(quote, source, format), percent]
@@ -1100,6 +1103,11 @@ mod tests {
         let figures = |source| move_figures(Some(&quote), Some(source), PriceFormat::AUTO);
         assert_eq!(figures(DataSource::Polymarket), ["+7.0 pp"]);
         assert_eq!(figures(DataSource::Binance).len(), 2);
+        // With no quote there is no move to write twice either.
+        assert_eq!(
+            move_figures(None, Some(DataSource::Binance), PriceFormat::AUTO),
+            [MISSING]
+        );
         assert_eq!(
             last_text(
                 Some(&quote),
