@@ -14,7 +14,7 @@ use degenview_market_core::market::grammar::perpetual::split_market;
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::hash::Hash;
-use std::sync::{Arc, Mutex, OnceLock, mpsc};
+use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError, mpsc};
 
 type Job = Box<dyn FnOnce() + Send + 'static>;
 
@@ -103,6 +103,132 @@ impl WorkQueue {
         });
         Pending {
             state: State::Running(receiver),
+        }
+    }
+}
+
+/// What a job on a [`LatestQueue`] has left once the rest would wait for an allowance.
+pub type Later = Option<Job>;
+
+type FirstJob = Box<dyn FnOnce() -> Later + Send + 'static>;
+
+/// Fixed sets of workers that take the job asked for last. For work a view asks about on every
+/// frame it shows the thing ([`Self::ask_again`]): what is on screen is done before what has
+/// scrolled away, however much of that still waits.
+///
+/// A job may leave its slow part ([`Later`]) to workers of that part alone, so that nothing
+/// which can be answered at once waits behind it. It keeps its place in the order there.
+pub struct LatestQueue {
+    workers: usize,
+    later_workers: usize,
+    waiting: OnceLock<Arc<Waiting>>,
+}
+
+#[derive(Default)]
+struct Waiting {
+    asked: Mutex<Asked>,
+    arrived: Condvar,
+}
+
+/// Jobs that wait, each with the number of the last ask for it: the highest is the newest.
+#[derive(Default)]
+struct Asked {
+    first: HashMap<String, (u64, FirstJob)>,
+    later: HashMap<String, (u64, Job)>,
+    asks: u64,
+}
+
+impl Asked {
+    fn number(&mut self) -> u64 {
+        self.asks += 1;
+        self.asks
+    }
+}
+
+fn take_newest<T>(jobs: &mut HashMap<String, (u64, T)>) -> Option<(String, u64, T)> {
+    let newest = jobs.iter().max_by_key(|(_, (number, _))| *number)?;
+    let key = newest.0.clone();
+    jobs.remove_entry(&key)
+        .map(|(key, (number, job))| (key, number, job))
+}
+
+impl LatestQueue {
+    pub const fn new(workers: usize, later_workers: usize) -> Self {
+        Self {
+            workers,
+            later_workers,
+            waiting: OnceLock::new(),
+        }
+    }
+
+    /// Queues `job` under `key`, in place of one still waiting there.
+    pub fn submit(&self, key: String, job: impl FnOnce() -> Later + Send + 'static) {
+        let waiting = self.waiting.get_or_init(|| {
+            let waiting = Arc::new(Waiting::default());
+            for _ in 0..self.workers {
+                let waiting = waiting.clone();
+                std::thread::spawn(move || waiting.work_first());
+            }
+            for _ in 0..self.later_workers {
+                let waiting = waiting.clone();
+                std::thread::spawn(move || waiting.work_later());
+            }
+            waiting
+        });
+        let mut asked = lock(&waiting.asked);
+        let number = asked.number();
+        asked.later.remove(&key);
+        asked.first.insert(key, (number, Box::new(job)));
+        waiting.arrived.notify_all();
+    }
+
+    /// Puts the job waiting under `key` first; nothing to do once a worker has it.
+    pub fn ask_again(&self, key: &str) {
+        let Some(waiting) = self.waiting.get() else {
+            return;
+        };
+        let mut asked = lock(&waiting.asked);
+        let number = asked.number();
+        if let Some(job) = asked.first.get_mut(key) {
+            job.0 = number;
+        }
+        if let Some(job) = asked.later.get_mut(key) {
+            job.0 = number;
+        }
+    }
+}
+
+impl Waiting {
+    /// The next job `take` finds, waiting for one if need be.
+    fn next<T>(&self, take: impl Fn(&mut Asked) -> Option<T>) -> T {
+        let mut asked = lock(&self.asked);
+        loop {
+            if let Some(job) = take(&mut asked) {
+                return job;
+            }
+            asked = self
+                .arrived
+                .wait(asked)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+
+    fn work_first(&self) {
+        loop {
+            let (key, number, job) = self.next(|asked| take_newest(&mut asked.first));
+            // As on the other queues, a panicking job never takes its worker down.
+            let later = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job));
+            if let Ok(Some(later)) = later {
+                lock(&self.asked).later.insert(key, (number, later));
+                self.arrived.notify_all();
+            }
+        }
+    }
+
+    fn work_later(&self) {
+        loop {
+            let (_, _, job) = self.next(|asked| take_newest(&mut asked.later));
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job));
         }
     }
 }
@@ -316,10 +442,13 @@ pub static IMAGES: WorkQueue = WorkQueue::new(4);
 
 /// How many logos are looked up at once ([`ICONS`]).
 pub const ICON_LOOKUPS: usize = 8;
+/// How many of them may be waiting for CoinGecko, which answers one request every few seconds.
+const ICON_SEARCHES: usize = 2;
 
 /// Finding out which artwork a market has takes requests of its own, and a long list asks about
-/// thousands of markets at once: they wait here, apart from the downloads of what is already known.
-pub static ICONS: WorkQueue = WorkQueue::new(ICON_LOOKUPS);
+/// thousands of markets: they wait here, apart from the downloads of what is already known, and
+/// the ones on screen go first.
+pub static ICONS: LatestQueue = LatestQueue::new(ICON_LOOKUPS, ICON_SEARCHES);
 
 /// Pictures for drawings are read and decoded on workers of their own, so a chart with a few large
 /// images never holds up a chart's candles.
@@ -669,6 +798,85 @@ mod tests {
         let answers = answers.expect("answered");
         assert_eq!(answers, [Some(1), None, Some(3)]);
         assert_eq!(all.poll(), None, "the answers are taken once");
+    }
+
+    /// A job that stays with its worker until `release` is dropped, and says once it has it.
+    fn holding() -> (impl FnOnce() + Send, mpsc::Receiver<()>, mpsc::Sender<()>) {
+        let (started, is_held) = mpsc::channel();
+        let (release, held) = mpsc::channel::<()>();
+        let job = move || {
+            let _ = started.send(());
+            let _ = held.recv();
+        };
+        (job, is_held, release)
+    }
+
+    const SOON: Duration = Duration::from_secs(5);
+
+    #[test]
+    fn the_job_asked_for_last_runs_first() {
+        let queue = LatestQueue::new(1, 1);
+        let (ran, order) = mpsc::channel();
+        let (held, is_held, release) = holding();
+        queue.submit("held".into(), move || {
+            held();
+            None
+        });
+        is_held.recv_timeout(SOON).unwrap();
+
+        for name in ["a", "b", "c"] {
+            let ran = ran.clone();
+            queue.submit(name.into(), move || {
+                let _ = ran.send(name);
+                None
+            });
+        }
+        // Newest of all, and no end to the worker.
+        queue.submit("boom".into(), || panic!("a job that fails"));
+        // Shown again: ahead of everything that came after it.
+        queue.ask_again("a");
+        drop(release);
+
+        let order: Vec<_> = (0..3).map(|_| order.recv_timeout(SOON).unwrap()).collect();
+        assert_eq!(order, ["a", "c", "b"]);
+    }
+
+    #[test]
+    fn what_is_left_for_later_holds_up_no_other_job_and_keeps_its_place() {
+        let queue = LatestQueue::new(1, 1);
+        let (ran, order) = mpsc::channel();
+        let (held, is_held, release) = holding();
+        queue.submit("slow".into(), move || Some(Box::new(held)));
+        is_held.recv_timeout(SOON).unwrap();
+
+        // The worker for what comes first is free while the slow part is under way.
+        let (first_held, first_is_held, first_release) = holding();
+        queue.submit("first".into(), move || {
+            first_held();
+            None
+        });
+        first_is_held.recv_timeout(SOON).unwrap();
+
+        // Asked last, so run last: it says both others have left their slow parts behind.
+        let (handed, both_handed) = mpsc::channel();
+        queue.submit("marker".into(), move || {
+            let _ = handed.send(());
+            None
+        });
+        for name in ["older", "newer"] {
+            let ran = ran.clone();
+            queue.submit(name.into(), move || {
+                Some(Box::new(move || {
+                    let _ = ran.send(name);
+                }))
+            });
+        }
+        drop(first_release);
+        both_handed.recv_timeout(SOON).unwrap();
+        drop(release);
+
+        let order: Vec<_> = (0..2).map(|_| order.recv_timeout(SOON).unwrap()).collect();
+        assert_eq!(order, ["newer", "older"]);
     }
 
     #[test]
