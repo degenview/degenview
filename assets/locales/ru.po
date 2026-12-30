@@ -27887,8 +27887,8 @@ msgid "Sign in to Claude Code: run `claude auth login`."
 msgstr "Войдите в Claude Code: выполните `claude auth login`."
 
 #: src/ui/doji/
-msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
-msgstr "Ваши сообщения и то, что Doji читает для ответа (цены, рисунки, скрипты и изображения графиков), отправляются в Anthropic программой Claude Code на этом компьютере с вашим собственным входом в Claude, который Doji никогда не видит и не хранит. Anthropic решает, для чего можно использовать подписку: если сомневаетесь, используйте ключ API."
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), go to whoever answers: your AI provider from Settings ▸ AI, or Anthropic through Claude Code under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key."
+msgstr "Ваши сообщения и всё, что Doji читает для ответа (цены, рисунки, скрипты и изображения графиков), получает тот, кто отвечает: ваш провайдер ИИ из Настройки ▸ ИИ или, через Claude Code под вашим собственным входом в Claude, который Doji не видит и не хранит, компания Anthropic. Anthropic решает, для чего можно использовать подписку: если сомневаетесь, используйте ключ API."
 
 #: src/ui/doji/transcript.rs
 msgid "Asked"
@@ -29713,3 +29713,33 @@ msgstr "Ожидание подключения советника…"
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Live prices from your MetaTrader 5 account, through an Expert Advisor."
 msgstr "Котировки в реальном времени с вашего счёта MetaTrader 5 через советника."
+
+msgid "Go to date"
+msgstr "Перейти к дате"
+
+msgid "Go to date…"
+msgstr "Перейти к дате…"
+
+msgid "Go to"
+msgstr "Перейти"
+
+msgid "Custom range"
+msgstr "Свой период"
+
+msgid "Enter the date as YYYY-MM-DD."
+msgstr "Введите дату в формате ГГГГ-ММ-ДД."
+
+msgid "Enter the date as YYYY-MM-DD and the time as HH:MM."
+msgstr "Введите дату в формате ГГГГ-ММ-ДД, а время — ЧЧ:ММ."
+
+msgid "The start of the range is after its end."
+msgstr "Начало периода позже его конца."
+
+msgid "Loading older history…"
+msgstr "Загрузка более ранней истории…"
+
+msgid "Older history could not be loaded. Try again."
+msgstr "Не удалось загрузить более раннюю историю. Повторите попытку."
+
+msgid "This chart has no bars that far back, so it went to the oldest one."
+msgstr "У этого графика нет столь ранних свечей, поэтому он перешёл к самой старой."

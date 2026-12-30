@@ -6,6 +6,7 @@ pub mod canvas;
 pub(in crate::ui) mod card;
 pub(in crate::ui) mod cmc_gauge;
 pub mod context_menu;
+pub mod go_to_sheet;
 pub mod indicator_action;
 pub mod indicator_host;
 pub(in crate::ui) mod legend;
