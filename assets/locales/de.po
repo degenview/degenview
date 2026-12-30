@@ -25079,12 +25079,6 @@ msgstr "Aktien funktionieren bereits über Yahoo Finance. Ein kostenloses Alpaca
 msgid "Switches this chart to Alpaca, which needs a free account."
 msgstr "Wechselt dieses Chart zu Alpaca, das ein kostenloses Konto braucht."
 
-#: src/ui/setup/words.rs
-msgid ""
-"US stock data comes from Alpaca. A free account is enough: connect it here. "
-"Without one, stock charts use Yahoo Finance."
-msgstr "US-Aktiendaten kommen von Alpaca. Ein kostenloses Konto genügt: Verbinde es hier. Ohne eines verwenden Aktiencharts Yahoo Finance."
-
 #: src/ui/fundamentals/message.rs
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} hat die gespeicherte Anmeldung nicht akzeptiert."
@@ -28139,3 +28133,118 @@ msgstr "Ein Fehler verhindert, dass das Skript läuft."
 #: src/pine_studio/drawer/intro.rs
 msgid "A warning lets it run."
 msgstr "Mit einer Warnung läuft es trotzdem."
+
+#: src/ui/chart/card/events.rs
+msgid "Hide news on chart"
+msgstr "Nachrichten im Chart ausblenden"
+
+#: src/ui/chart/card/events.rs
+msgid "Latest news"
+msgstr "Neueste Nachrichten"
+
+#: src/ui/chart/settings/events.rs
+msgid "A lightning bolt on the newest bar when a story about the market is less than a day old."
+msgstr "Ein Blitz auf der neuesten Kerze, wenn eine Meldung zum Markt weniger als einen Tag alt ist."
+
+#: src/ui/setup/words.rs
+msgid "US stock data and stock news come from Alpaca. A free account is enough: connect it here. Without one, stock charts use Yahoo Finance."
+msgstr "US-Aktiendaten und Aktiennachrichten kommen von Alpaca. Ein kostenloses Konto genügt: Verbinde es hier. Ohne eines verwenden Aktiencharts Yahoo Finance."
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide News"
+msgstr "Nachrichten ausblenden"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show News"
+msgstr "Nachrichten einblenden"
+
+#: src/ui/news/mod.rs
+msgid "{time} · {publisher}"
+msgstr "{time} · {publisher}"
+
+#: src/ui/news/panel.rs
+msgid "No news for the markets of this watchlist."
+msgstr "Keine Nachrichten zu den Märkten dieser Watchlist."
+
+#: src/ui/news/panel.rs
+msgid "No news for this market."
+msgstr "Keine Nachrichten zu diesem Markt."
+
+#: src/ui/news/panel.rs
+msgid "{symbol} • News"
+msgstr "{symbol} • Nachrichten"
+
+#: src/ui/news/panel.rs
+msgid "News"
+msgstr "Nachrichten"
+
+#: src/ui/news/panel.rs
+msgid "Close news"
+msgstr "Nachrichten schließen"
+
+#: src/ui/news/panel.rs
+msgid "Providers"
+msgstr "Anbieter"
+
+#: src/ui/news/panel.rs
+msgid "All providers"
+msgstr "Alle Anbieter"
+
+#: src/ui/news/panel.rs
+msgid "Loading older stories…"
+msgstr "Ältere Meldungen werden geladen…"
+
+#: src/ui/news/panel.rs
+msgid "Loading news…"
+msgstr "Nachrichten werden geladen…"
+
+#: src/ui/news/panel.rs
+msgid "News could not be loaded."
+msgstr "Nachrichten konnten nicht geladen werden."
+
+#: src/ui/news/panel.rs
+msgid "No stories yet."
+msgstr "Noch keine Meldungen."
+
+#: src/ui/news/panel.rs
+msgid "No stories from the chosen providers."
+msgstr "Keine Meldungen der ausgewählten Anbieter."
+
+#: src/ui/news/panel.rs
+msgctxt "news scope"
+msgid "All"
+msgstr "Alle"
+
+#: src/ui/news/popover.rs
+msgid "Latest updates"
+msgstr "Neueste Meldungen"
+
+#: src/ui/news/popover.rs
+msgid "See all news"
+msgstr "Alle Nachrichten ansehen"
+
+#: src/ui/news/story.rs
+msgid "Next story"
+msgstr "Nächste Meldung"
+
+#: src/ui/news/story.rs
+msgid "Previous story"
+msgstr "Vorherige Meldung"
+
+#: src/ui/news/story.rs
+msgid "Back to the news"
+msgstr "Zurück zu den Nachrichten"
+
+#: src/ui/news/story.rs
+msgid "{date} · {length}"
+msgstr "{date} · {length}"
+
+#: src/ui/news/story.rs
+msgid "Read the full story at {publisher}"
+msgstr "Ganzen Artikel bei {publisher} lesen"
+
+#: src/ui/news/story.rs
+msgid "{count} min read"
+msgid_plural "{count} min read"
+msgstr[0] "{count} Min. Lesezeit"
+msgstr[1] "{count} Min. Lesezeit"

@@ -12,6 +12,7 @@ pub mod indicator_picker;
 pub mod kit;
 pub mod market_flow;
 pub mod mcp;
+pub mod news;
 pub mod paper;
 pub mod pine;
 pub mod portfolio;
@@ -45,7 +46,7 @@ pub use chart::card::{
     ChartCard, ChartCardAction, CrosshairInfo, ErrorAction, ReplayGap, Scrolled, SeriesLine,
     WatchlistMembership,
 };
-pub use chart::card::{ContextRequest, PlusButton, PlusSpot};
+pub use chart::card::{ContextRequest, NewsRequest, PlusButton, PlusSpot};
 pub use chart::card::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
 pub use chart::card::{SnapshotError, SnapshotFrame};
 pub use chart::card::{ViewMove, ViewStep};

@@ -20418,10 +20418,6 @@ msgstr "美國指數"
 msgid "US regular hours"
 msgstr "美股一般交易時段"
 
-#: src/ui/setup/words.rs
-msgid "US stock data comes from Alpaca. A free account is enough: connect it here. Without one, stock charts use Yahoo Finance."
-msgstr "美股資料來自 Alpaca。免費帳戶即可：在此連線。沒有帳戶的話，股票圖表會使用 Yahoo Finance。"
-
 #: src/ui/settings/data_sources/words.rs
 msgid "US stock sessions"
 msgstr "美股交易時段"
@@ -28011,3 +28007,117 @@ msgstr "有錯誤時腳本無法執行。"
 #: src/pine_studio/drawer/intro.rs
 msgid "A warning lets it run."
 msgstr "只有警告時腳本仍可執行。"
+
+#: src/ui/chart/card/events.rs
+msgid "Hide news on chart"
+msgstr "在圖表上隱藏新聞"
+
+#: src/ui/chart/card/events.rs
+msgid "Latest news"
+msgstr "最新消息"
+
+#: src/ui/chart/settings/events.rs
+msgid "A lightning bolt on the newest bar when a story about the market is less than a day old."
+msgstr "當有不到一天的市場相關新聞時，最新的 K 線上會顯示閃電圖示。"
+
+#: src/ui/setup/words.rs
+msgid "US stock data and stock news come from Alpaca. A free account is enough: connect it here. Without one, stock charts use Yahoo Finance."
+msgstr "美股資料與股票新聞來自 Alpaca。免費帳戶即可：在此連接。沒有帳戶時，股票圖表會使用 Yahoo Finance。"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide News"
+msgstr "隱藏新聞"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show News"
+msgstr "顯示新聞"
+
+#: src/ui/news/mod.rs
+msgid "{time} · {publisher}"
+msgstr "{time} · {publisher}"
+
+#: src/ui/news/panel.rs
+msgid "No news for the markets of this watchlist."
+msgstr "此自選清單中的市場沒有新聞。"
+
+#: src/ui/news/panel.rs
+msgid "No news for this market."
+msgstr "此市場沒有新聞。"
+
+#: src/ui/news/panel.rs
+msgid "{symbol} • News"
+msgstr "{symbol} • 新聞"
+
+#: src/ui/news/panel.rs
+msgid "News"
+msgstr "新聞"
+
+#: src/ui/news/panel.rs
+msgid "Close news"
+msgstr "關閉新聞"
+
+#: src/ui/news/panel.rs
+msgid "Providers"
+msgstr "供應商"
+
+#: src/ui/news/panel.rs
+msgid "All providers"
+msgstr "所有供應商"
+
+#: src/ui/news/panel.rs
+msgid "Loading older stories…"
+msgstr "正在載入較早的新聞…"
+
+#: src/ui/news/panel.rs
+msgid "Loading news…"
+msgstr "正在載入新聞…"
+
+#: src/ui/news/panel.rs
+msgid "News could not be loaded."
+msgstr "無法載入新聞。"
+
+#: src/ui/news/panel.rs
+msgid "No stories yet."
+msgstr "尚無新聞。"
+
+#: src/ui/news/panel.rs
+msgid "No stories from the chosen providers."
+msgstr "所選供應商沒有新聞。"
+
+#: src/ui/news/panel.rs
+msgctxt "news scope"
+msgid "All"
+msgstr "全部"
+
+#: src/ui/news/popover.rs
+msgid "Latest updates"
+msgstr "最新動態"
+
+#: src/ui/news/popover.rs
+msgid "See all news"
+msgstr "查看所有新聞"
+
+#: src/ui/news/story.rs
+msgid "Next story"
+msgstr "下一則新聞"
+
+#: src/ui/news/story.rs
+msgid "Previous story"
+msgstr "上一則新聞"
+
+#: src/ui/news/story.rs
+msgid "Back to the news"
+msgstr "返回新聞"
+
+#: src/ui/news/story.rs
+msgid "{date} · {length}"
+msgstr "{date} · {length}"
+
+#: src/ui/news/story.rs
+msgid "Read the full story at {publisher}"
+msgstr "到 {publisher} 閱讀全文"
+
+#: src/ui/news/story.rs
+msgid "{count} min read"
+msgid_plural "{count} min read"
+msgstr[0] "閱讀時間 {count} 分鐘"

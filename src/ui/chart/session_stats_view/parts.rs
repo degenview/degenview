@@ -71,29 +71,6 @@ pub fn centered_row(ui: &mut Ui, height: f32, contents: impl FnOnce(&mut Ui)) {
     );
 }
 
-/// A gray underlined text button: a link in this app is never blue.
-pub fn link(ui: &mut Ui, label: &str) -> egui::Response {
-    let color = theme::text_secondary();
-    let galley = kit::galley(
-        ui,
-        label,
-        kit::size::SUBHEADLINE,
-        kit::REGULAR,
-        color,
-        f32::INFINITY,
-    );
-    let (rect, response) = ui.allocate_exact_size(galley.size(), Sense::click());
-    let response =
-        accessibility::label(response, label).on_hover_cursor(egui::CursorIcon::PointingHand);
-    ui.painter().galley(rect.min, galley, color);
-    ui.painter().hline(
-        rect.left()..=rect.right(),
-        rect.bottom() - 1.0,
-        Stroke::new(1.0, color),
-    );
-    response
-}
-
 /// A label at the left and its value at the right of one line.
 pub fn key_value(ui: &mut Ui, key: &str, value: &str) {
     let width = ui.available_width();

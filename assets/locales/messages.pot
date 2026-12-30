@@ -24482,12 +24482,6 @@ msgstr ""
 msgid "US shares and funds"
 msgstr ""
 
-#: src/ui/setup/words.rs
-msgid ""
-"US stock data comes from Alpaca. A free account is enough: connect it here. "
-"Without one, stock charts use Yahoo Finance."
-msgstr ""
-
 #: src/ui/settings/data_sources/words.rs
 msgid "US stock sessions"
 msgstr ""
@@ -30548,3 +30542,118 @@ msgstr ""
 msgctxt "window button"
 msgid "Minimize"
 msgstr ""
+
+#: src/ui/chart/card/events.rs
+msgid "Hide news on chart"
+msgstr ""
+
+#: src/ui/chart/card/events.rs
+msgid "Latest news"
+msgstr ""
+
+#: src/ui/chart/settings/events.rs
+msgid "A lightning bolt on the newest bar when a story about the market is less than a day old."
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "US stock data and stock news come from Alpaca. A free account is enough: connect it here. Without one, stock charts use Yahoo Finance."
+msgstr ""
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide News"
+msgstr ""
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show News"
+msgstr ""
+
+#: src/ui/news/mod.rs
+msgid "{time} · {publisher}"
+msgstr ""
+
+#: src/ui/news/panel.rs
+msgid "No news for the markets of this watchlist."
+msgstr ""
+
+#: src/ui/news/panel.rs
+msgid "No news for this market."
+msgstr ""
+
+#: src/ui/news/panel.rs
+msgid "{symbol} • News"
+msgstr ""
+
+#: src/ui/news/panel.rs
+msgid "News"
+msgstr ""
+
+#: src/ui/news/panel.rs
+msgid "Close news"
+msgstr ""
+
+#: src/ui/news/panel.rs
+msgid "Providers"
+msgstr ""
+
+#: src/ui/news/panel.rs
+msgid "All providers"
+msgstr ""
+
+#: src/ui/news/panel.rs
+msgid "Loading older stories…"
+msgstr ""
+
+#: src/ui/news/panel.rs
+msgid "Loading news…"
+msgstr ""
+
+#: src/ui/news/panel.rs
+msgid "News could not be loaded."
+msgstr ""
+
+#: src/ui/news/panel.rs
+msgid "No stories yet."
+msgstr ""
+
+#: src/ui/news/panel.rs
+msgid "No stories from the chosen providers."
+msgstr ""
+
+#: src/ui/news/panel.rs
+msgctxt "news scope"
+msgid "All"
+msgstr ""
+
+#: src/ui/news/popover.rs
+msgid "Latest updates"
+msgstr ""
+
+#: src/ui/news/popover.rs
+msgid "See all news"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "Next story"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "Previous story"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "Back to the news"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "{date} · {length}"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "Read the full story at {publisher}"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "{count} min read"
+msgid_plural "{count} min read"
+msgstr[0] ""
+msgstr[1] ""

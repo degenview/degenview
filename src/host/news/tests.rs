@@ -1,0 +1,162 @@
+use super::*;
+use degenview_market::alpaca::NewsPage;
+use std::time::Instant;
+
+/// Feeds that answer from memory: Alpaca has two pages, Yahoo one story, the publishers none.
+#[derive(Default)]
+struct Fake {
+    signed_out: bool,
+    broken: bool,
+    revision: Mutex<u64>,
+    asked: Mutex<Vec<String>>,
+}
+
+fn story(id: &str, feed: NewsFeed, published_ms: i64) -> Article {
+    Article {
+        id: id.to_owned(),
+        feed,
+        publisher: "p".to_owned(),
+        headline: id.to_owned(),
+        body: String::new(),
+        url: None,
+        published_ms,
+        tickers: vec!["AAPL".to_owned()],
+    }
+}
+
+impl Feeds for Fake {
+    fn alpaca(&self, _: &[String], page: Option<&str>) -> Result<Option<NewsPage>, Error> {
+        lock(&self.asked).push(format!("alpaca {page:?}"));
+        if self.broken {
+            return Err(Error("down".to_owned()));
+        }
+        if self.signed_out {
+            return Ok(None);
+        }
+        let (id, published_ms, next) = match page {
+            None => ("new", 200, Some("2".to_owned())),
+            Some(_) => ("old", 100, None),
+        };
+        Ok(Some(NewsPage {
+            articles: vec![story(id, NewsFeed::Alpaca, published_ms)],
+            next,
+        }))
+    }
+
+    fn yahoo(&self, term: &str) -> Result<Vec<Article>, Error> {
+        lock(&self.asked).push(format!("yahoo {term}"));
+        if self.broken {
+            return Err(Error("down".to_owned()));
+        }
+        Ok(vec![story("searched", NewsFeed::Yahoo, 150)])
+    }
+
+    fn publication(&self, _: NewsFeed) -> Result<Vec<Article>, Error> {
+        Ok(Vec::new())
+    }
+
+    fn coin_name(&self, _: &str) -> Option<String> {
+        None
+    }
+
+    fn alpaca_stamp(&self) -> Option<KeyStamp> {
+        Some(KeyStamp {
+            configured: Some(!self.signed_out),
+            run: 1,
+            revision: *lock(&self.revision),
+        })
+    }
+
+    fn stream(&self, _: Lease, _: Notify, _: Inbox) -> Option<Stream> {
+        None
+    }
+}
+
+fn apple() -> Query {
+    Query::about([Subject::Share {
+        ticker: "AAPL".to_owned(),
+    }])
+    .expect("a query")
+}
+
+/// Looks again and again, as frames would, until `done`.
+fn look_until(host: &NewsHost, ctx: &egui::Context, done: impl Fn(&News) -> bool) -> News {
+    let started = Instant::now();
+    loop {
+        let news = host.view(ctx, &apple(), false);
+        if done(&news) {
+            return news;
+        }
+        assert!(started.elapsed() < Duration::from_secs(20), "no answer");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn ids(news: &News) -> Vec<&str> {
+    news.articles.iter().map(|a| a.id.as_str()).collect()
+}
+
+#[test]
+fn every_feed_of_a_share_is_asked_once_and_older_pages_on_demand() {
+    let fake = Arc::new(Fake::default());
+    let host = NewsHost::new(fake.clone());
+    let ctx = egui::Context::default();
+    assert!(host.view(&ctx, &apple(), false).loading);
+    let news = look_until(&host, &ctx, |news| !news.loading);
+    assert_eq!(ids(&news), ["new", "searched"]);
+    assert!(news.more);
+    host.older(&ctx, &apple());
+    let news = look_until(&host, &ctx, |news| news.articles.len() == 3);
+    assert_eq!(ids(&news), ["new", "searched", "old"]);
+    assert!(!news.more);
+    let mut asked = lock(&fake.asked).clone();
+    asked.sort();
+    assert_eq!(asked, ["alpaca None", "alpaca Some(\"2\")", "yahoo AAPL"]);
+}
+
+#[test]
+fn a_list_without_alpaca_still_has_the_other_feeds() {
+    let host = NewsHost::new(Arc::new(Fake {
+        signed_out: true,
+        ..Fake::default()
+    }));
+    let ctx = egui::Context::default();
+    let news = look_until(&host, &ctx, |news| !news.loading);
+    assert_eq!(ids(&news), ["searched"]);
+    assert!(!news.failed && !news.more);
+}
+
+#[test]
+fn a_list_no_feed_could_fill_says_so() {
+    let host = NewsHost::new(Arc::new(Fake {
+        broken: true,
+        ..Fake::default()
+    }));
+    let ctx = egui::Context::default();
+    let news = look_until(&host, &ctx, |news| !news.loading);
+    assert!(news.failed);
+}
+
+#[test]
+fn another_login_asks_alpaca_again() {
+    let fake = Arc::new(Fake::default());
+    let host = NewsHost::new(fake.clone());
+    let ctx = egui::Context::default();
+    look_until(&host, &ctx, |news| !news.loading);
+    *lock(&fake.revision) += 1;
+    look_until(&host, &ctx, |news| !news.loading);
+    let asked = lock(&fake.asked);
+    assert_eq!(
+        asked.iter().filter(|a| *a == "alpaca None").count(),
+        2,
+        "{asked:?}"
+    );
+}
+
+#[test]
+fn the_market_as_a_whole_is_asked_of_every_feed() {
+    let asks = asks(&Query::Everything);
+    assert!(asks.contains(&Ask::Alpaca(Vec::new())));
+    assert!(asks.contains(&Ask::Publication(NewsFeed::Decrypt)));
+    assert!(asks.iter().any(|ask| matches!(ask, Ask::Yahoo(_))));
+}

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 8,
+    "text": {
+      "en": "News beside your charts: headlines for the symbol, your watchlist or the whole market, with a bolt on the chart when a story is new. Stock news needs an Alpaca account.",
+      "de": "Nachrichten neben deinen Charts: Meldungen zum Symbol, zu deiner Watchlist oder zum ganzen Markt, mit einem Blitz im Chart, wenn es etwas Neues gibt. Für Aktiennachrichten brauchst du ein Alpaca-Konto.",
+      "es": "Noticias junto a tus gráficos: titulares del símbolo, de tu lista de seguimiento o de todo el mercado, con un rayo en el gráfico cuando hay una noticia nueva. Las noticias de acciones necesitan una cuenta de Alpaca.",
+      "hi": "आपके चार्ट के साथ समाचार: सिंबल, आपकी वॉचलिस्ट या पूरे बाज़ार की सुर्खियाँ, और नई खबर होने पर चार्ट पर बिजली का निशान। शेयर समाचार के लिए Alpaca खाता चाहिए।",
+      "pl": "Wiadomości obok wykresów: nagłówki dla symbolu, listy obserwowanych lub całego rynku, z błyskawicą na wykresie, gdy pojawia się coś nowego. Wiadomości o akcjach wymagają konta Alpaca.",
+      "ru": "Новости рядом с графиками: заголовки по символу, вашему списку наблюдения или всему рынку и молния на графике, когда появляется свежая новость. Для новостей по акциям нужен аккаунт Alpaca.",
+      "zh": "图表旁的新闻：当前标的、自选列表或整个市场的头条，有新消息时图表上会显示闪电。股票新闻需要 Alpaca 账户。",
+      "zh-Hant": "圖表旁的新聞：目前標的、自選清單或整個市場的頭條，有新消息時圖表上會顯示閃電。股票新聞需要 Alpaca 帳戶。"
+    }
+  }
+]

@@ -1288,6 +1288,7 @@ dependencies = [
  "rcgen",
  "rfd",
  "rmcp",
+ "roxmltree 0.21.3",
  "rusqlite",
  "rustls-native-certs",
  "rustls-webpki",

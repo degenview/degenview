@@ -1,6 +1,7 @@
 use crate::clock::now_ms;
 use crate::host::calendar::CalendarHost;
 use crate::host::fundamentals::FundamentalsHost;
+use crate::host::news::NewsHost;
 use crate::host::paper::PaperHost;
 use crate::host::portfolio::card::PortfolioCardEnv;
 use crate::model::IndicatorKey;
@@ -63,6 +64,7 @@ mod grid;
 mod input;
 mod layout;
 mod market_flow;
+mod news;
 mod overlay;
 mod pine;
 mod replay;
@@ -163,6 +165,9 @@ pub struct PersistedWorkspace {
     /// The list this tab's sidebar shows. Device-local; missing or deleted lists use Favorites.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub watchlist_selected_list: Option<EntryId>,
+    /// The tab shows its news panel.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub news_visible: bool,
     pub charts: Vec<PersistedChart>,
     pub columns: Vec<ChartColumn>,
     pub focused: Option<u64>,
@@ -319,6 +324,10 @@ pub struct ChartWorkspace {
     calendar: Option<CalendarHost>,
     /// The economic calendar panel, while it is open.
     calendar_panel: Option<crate::ui::calendar::panel::PanelState>,
+    /// The news feeds; set by the window that draws this tab.
+    news: Option<NewsHost>,
+    /// The news panel, while it is open. Saved with the tab and its layouts.
+    news_panel: Option<crate::ui::news::panel::PanelState>,
     /// The order sheet and the orders panel, and the venue they trade on.
     trade: TradeSide,
     /// The chart menu's state: the open menu, its messages, and the panels it toggles.
@@ -466,6 +475,8 @@ impl ChartWorkspace {
             fundamentals: None,
             calendar: None,
             calendar_panel: None,
+            news: None,
+            news_panel: None,
             trade: TradeSide::default(),
             context: ContextState::default(),
             snapshot: SnapshotState::default(),
@@ -501,6 +512,7 @@ impl ChartWorkspace {
             watchlist_shows_detail,
             watchlist_heatmap,
             watchlist_selected_list,
+            news_visible,
             charts,
             columns,
             focused,
@@ -533,6 +545,7 @@ impl ChartWorkspace {
             store,
         );
         workspace.watchlist_pane.set_visible(watchlist_visible);
+        workspace.news_panel = news_visible.then(Default::default);
         workspace
             .watchlist_pane
             .set_shows_detail(watchlist_shows_detail);
@@ -756,6 +769,7 @@ impl ChartWorkspace {
 
         self.show_watchlist_panel(ui, &ctx);
         self.show_calendar_panel(ui);
+        self.show_news_panel(ui);
         self.show_market_flow_panel(ui, &ctx);
 
         actions.extend(self.show_trade_panels(ui, paper));
@@ -864,6 +878,7 @@ impl ChartWorkspace {
         actions.extend(self.take_financials_requests());
         self.take_event_settings_requests();
         self.take_calendar_requests();
+        self.take_news_requests();
         if self.watchlist_pane.take_sec_settings_request() {
             actions.push(WorkspaceAction::OpenSecSettings);
         }
@@ -1746,6 +1761,7 @@ mod tests {
             id: 7,
             timeframe: Timeframe::HOUR_1,
             watchlist_visible: false,
+            news_visible: false,
             watchlist_shows_detail: false,
             watchlist_heatmap: false,
             watchlist_selected_list: Some(123),

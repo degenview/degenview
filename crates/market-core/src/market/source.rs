@@ -528,6 +528,12 @@ impl DataSource {
                 .is_some_and(|class| class != biquote::Class::Crypto)
     }
 
+    /// Whether a forex provider's `symbol` prices a currency (`EUR_USD`, `USD_THB`), rather than
+    /// the coins, indices and metals it lists beside them.
+    pub fn trades_currency(self, symbol: &str) -> bool {
+        self.is_forex() && CURRENCIES.contains(&self.base_asset(symbol).as_str())
+    }
+
     /// Whether `symbol` is one currency priced in another, quoted by a provider of currencies or by
     /// the broker of a terminal.
     /// Metals, oil and the CFDs beside them keep shorter hours.

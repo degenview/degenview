@@ -164,6 +164,7 @@ pub struct DegenViewApp {
     fundamentals: Option<crate::host::fundamentals::FundamentalsHost>,
     /// Economic releases for every window's charts.
     calendar: crate::host::calendar::CalendarHost,
+    news: crate::host::news::NewsHost,
     /// The taker-flow feed every window's panel reads.
     taker_flow: crate::host::taker_flow::TakerFlowHost,
     /// The order-book feeds, one per market a panel is looking at.
@@ -485,6 +486,7 @@ impl DegenViewApp {
             liquidations: crate::host::liquidation::LiquidationHost::default(),
             fundamentals,
             calendar: Default::default(),
+            news: Default::default(),
             financials: Default::default(),
             taker_flow: crate::host::taker_flow::TakerFlowHost::new(
                 crate::service::taker_flow::euro_rate(fx_rates),

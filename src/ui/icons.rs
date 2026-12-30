@@ -88,6 +88,10 @@ pub enum Icon {
     Doji,
     ClockArrow,
     Flame,
+    /// News: a folded paper.
+    Newspaper,
+    /// A lightning bolt: the newest story on a chart.
+    Bolt,
     Diamond,
     ArrowDownRightCircle,
     CheckmarkSeal,
@@ -1187,6 +1191,26 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(&[p(1.3, 4.6), p(3.0, 6.0), p(4.8, 4.5)]);
             line(&[p(8.5, 4.8), p(8.5, 8.0), p(10.7, 9.4)]);
         }
+        Icon::Newspaper => {
+            painter.rect_stroke(
+                rect_of(p(1.8, 2.8), p(12.0, 13.2)),
+                round(1.6),
+                stroke,
+                StrokeKind::Middle,
+            );
+            line(&[p(12.0, 5.8), p(14.2, 5.8), p(14.2, 11.8), p(12.0, 13.2)]);
+            line(&[p(4.3, 5.8), p(9.5, 5.8)]);
+            line(&[p(4.3, 8.3), p(9.5, 8.3)]);
+            line(&[p(4.3, 10.8), p(7.3, 10.8)]);
+        }
+        Icon::Bolt => fill_poly(vec![
+            p(9.4, 1.4),
+            p(3.6, 9.0),
+            p(7.4, 9.0),
+            p(6.6, 14.6),
+            p(12.4, 6.8),
+            p(8.6, 6.8),
+        ]),
         Icon::Flame => closed(&[
             p(8.4, 1.6),
             p(10.9, 4.6),
@@ -2895,6 +2919,8 @@ mod tests {
             Doji,
             ClockArrow,
             Flame,
+            Newspaper,
+            Bolt,
             Diamond,
             ArrowDownRightCircle,
             CheckmarkSeal,

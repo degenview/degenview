@@ -1,0 +1,77 @@
+use super::*;
+use DataSource::{Alpaca, Binance, Oanda, Polymarket, Tiingo, Yahoo};
+
+fn of(source: DataSource, symbol: &str) -> Option<Subject> {
+    subject(source, symbol, None)
+}
+
+fn share(ticker: &str) -> Option<Subject> {
+    Some(Subject::Share {
+        ticker: ticker.to_owned(),
+    })
+}
+
+fn coin(ticker: &str) -> Option<Subject> {
+    Some(Subject::Coin {
+        ticker: ticker.to_owned(),
+    })
+}
+
+fn quoted(symbol: &str) -> Option<Subject> {
+    Some(Subject::Quoted {
+        symbol: symbol.to_owned(),
+    })
+}
+
+#[test]
+fn shares_are_asked_for_by_ticker() {
+    assert_eq!(of(Alpaca, "AAPL"), share("AAPL"));
+    assert_eq!(of(Yahoo, "BRK-B"), share("BRK.B"));
+    assert_eq!(of(Alpaca, "AAPL261218C00200000"), share("AAPL"));
+    assert_eq!(
+        subject(Yahoo, "SIE.DE", Some("Siemens AG")),
+        Some(Subject::Listing {
+            symbol: "SIE.DE".to_owned(),
+            company: Some("Siemens AG".to_owned()),
+        })
+    );
+}
+
+#[test]
+fn coins_are_the_asset_a_pair_trades() {
+    assert_eq!(of(Binance, "BTCUSDT"), coin("BTC"));
+    assert_eq!(of(Binance, "1000PEPEUSDT"), coin("PEPE"));
+    // A forex broker's coin is no currency pair.
+    assert_eq!(of(Oanda, "BTC_USD"), coin("BTC"));
+}
+
+#[test]
+fn indices_futures_pairs_and_metals_are_asked_for_by_yahoo_symbol() {
+    assert_eq!(of(Yahoo, "^GSPC"), quoted("^GSPC"));
+    assert_eq!(of(Yahoo, "GC=F"), quoted("GC=F"));
+    assert_eq!(of(Yahoo, "EURUSD=X"), quoted("EURUSD=X"));
+    assert_eq!(of(Oanda, "EUR_USD"), quoted("EURUSD=X"));
+    assert_eq!(of(Tiingo, "eurusd"), quoted("EURUSD=X"));
+    assert_eq!(of(Oanda, "XAU_USD"), quoted("GC=F"));
+    assert_eq!(of(Oanda, "SPX500_USD"), quoted("^GSPC"));
+}
+
+#[test]
+fn markets_no_feed_writes_about_have_none() {
+    assert_eq!(of(Polymarket, "0xabc"), None);
+    assert_eq!(of(DataSource::Formula, "BTCUSDT/ETHUSDT"), None);
+    assert_eq!(of(DataSource::Custom, "CPI"), None);
+    assert_eq!(of(DataSource::CoinMarketCap, "FNG"), None);
+}
+
+#[test]
+fn yahoo_is_asked_in_the_words_it_answers_to() {
+    let term = |source, symbol, coin| of(source, symbol).and_then(|s| s.search_term(coin));
+    assert_eq!(term(Yahoo, "BRK-B", None).as_deref(), Some("BRK-B"));
+    assert_eq!(
+        term(Binance, "BTCUSDT", Some("Bitcoin")).as_deref(),
+        Some("bitcoin")
+    );
+    assert_eq!(term(Binance, "BTCUSDT", None), None);
+    assert_eq!(term(Oanda, "XAU_USD", None).as_deref(), Some("GC=F"));
+}
