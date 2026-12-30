@@ -3600,6 +3600,8 @@ msgstr ""
 #: src/ui/alert/editor.rs
 #: src/ui/alert/pine_editor.rs
 #: src/ui/broker/panel.rs
+#: src/ui/chart/go_to_sheet/mod.rs
+#: src/ui/chart/go_to_sheet/tests.rs
 #: src/ui/chart/settings/compare.rs
 #: src/ui/chart/settings/templates/mod.rs
 #: src/ui/drawing/content/sheet.rs
@@ -4755,6 +4757,7 @@ msgstr ""
 
 #: src/pine_studio/editor/diff_view.rs
 #: src/pine_studio/editor/find.rs
+#: src/ui/chart/go_to_sheet/mod.rs
 #: src/ui/chart/symbol_picker/footer.rs
 #: src/ui/indicator_picker/footer.rs
 #: src/ui/kit/dialog/mod.rs
@@ -4921,6 +4924,10 @@ msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
 msgid "Code block: lines {first}–{last}"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "CoinGecko coins are written by their id, like bitcoin or wrapped-bitcoin"
 msgstr ""
 
 #: src/trading/paper/backend.rs
@@ -6557,6 +6564,10 @@ msgstr ""
 msgid "Custom pattern"
 msgstr ""
 
+#: src/ui/chart/go_to_sheet/mod.rs
+msgid "Custom range"
+msgstr ""
+
 #: src/model/mcp/activity.rs
 msgid "Custom range…"
 msgstr ""
@@ -6610,6 +6621,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
 msgid "DEX & aggregators"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "DEXScreener markets are written as a pool address, like solana/ADDRESS"
 msgstr ""
 
 #: src/ui/settings/network/dns.rs
@@ -6677,6 +6692,7 @@ msgid "Database name"
 msgstr ""
 
 #: src/pine_studio/debug/panel/bar_break.rs
+#: src/ui/chart/go_to_sheet/mod.rs
 #: src/ui/chart/settings/appearance.rs
 #: src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/import_preview.rs
@@ -8423,6 +8439,14 @@ msgstr ""
 msgid "Enter the address uploads are sent to."
 msgstr ""
 
+#: src/ui/chart/go_to_sheet/mod.rs
+msgid "Enter the date as YYYY-MM-DD and the time as HH:MM."
+msgstr ""
+
+#: src/ui/chart/go_to_sheet/mod.rs
+msgid "Enter the date as YYYY-MM-DD."
+msgstr ""
+
 #: src/ui/settings/network/mod.rs
 msgid "Enter the proxy's host name or address."
 msgstr ""
@@ -9628,6 +9652,7 @@ msgstr ""
 msgid "Frequency"
 msgstr ""
 
+#: src/ui/chart/go_to_sheet/mod.rs
 #: src/ui/mcp/activity.rs
 msgid "From"
 msgstr ""
@@ -9871,6 +9896,11 @@ msgstr ""
 msgid "Global (okx.com)"
 msgstr ""
 
+#: src/ui/chart/go_to_sheet/mod.rs
+#: src/ui/chart/go_to_sheet/tests.rs
+msgid "Go to"
+msgstr ""
+
 #: src/ui/settings/broker_words.rs
 msgid ""
 "Go to API keys and create a Secret API key for the portfolio you want to "
@@ -9881,6 +9911,14 @@ msgstr ""
 #: src/pine_studio/editor/navigation.rs
 #: src/pine_studio/menu_bar/edit.rs
 msgid "Go to Definition"
+msgstr ""
+
+#: src/ui/chart/buttons.rs
+msgid "Go to date"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "Go to date…"
 msgstr ""
 
 #: src/pine_studio/drawer/mod.rs
@@ -12329,6 +12367,10 @@ msgstr ""
 msgid "Loading older candles for the replay…"
 msgstr ""
 
+#: src/ui/chart/go_to_sheet/mod.rs
+msgid "Loading older history…"
+msgstr ""
+
 #: src/ui/portfolio/overview/hero.rs
 msgid "Loading portfolio value…"
 msgstr ""
@@ -14266,14 +14308,6 @@ msgid "Not a MetaTrader 5 symbol like EURUSD"
 msgstr ""
 
 #: src/model/watchlist/text.rs
-msgid "CoinGecko coins are written by their id, like bitcoin or wrapped-bitcoin"
-msgstr ""
-
-#: src/model/watchlist/text.rs
-msgid "DEXScreener markets are written as a pool address, like solana/ADDRESS"
-msgstr ""
-
-#: src/model/watchlist/text.rs
 msgid "Not a custom data symbol like CUSTOM:NAME or CUSTOM:NAME.FIELD"
 msgstr ""
 
@@ -14842,6 +14876,11 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/text.rs
 msgid "Older half {older} · newer half {newer} · the halves differ"
+msgstr ""
+
+#: src/ui/chart/go_to_sheet/tests.rs
+#: src/workspace/go_to/mod.rs
+msgid "Older history could not be loaded. Try again."
 msgstr ""
 
 #: src/ui/window/update_sheet/mod.rs
@@ -21950,6 +21989,7 @@ msgstr ""
 msgid "The chart changed while the menu was open, so nothing was done."
 msgstr ""
 
+#: src/workspace/go_to/mod.rs
 #: src/workspace/pine/logs/mod.rs
 msgid "The chart has no bars to scroll to."
 msgstr ""
@@ -22954,6 +22994,10 @@ msgstr ""
 msgid "The start is after the end, so nothing matches."
 msgstr ""
 
+#: src/ui/chart/go_to_sheet/mod.rs
+msgid "The start of the range is after its end."
+msgstr ""
+
 #: src/pine_studio/drawer/simulation.rs
 msgid ""
 "The strategy has closed {have}; the simulation takes up to {max} so the tab "
@@ -23296,6 +23340,10 @@ msgstr ""
 
 #: src/model/chart/context/mod.rs
 msgid "This chart has no bars that close on a clock"
+msgstr ""
+
+#: src/workspace/go_to/mod.rs
+msgid "This chart has no bars that far back, so it went to the oldest one."
 msgstr ""
 
 #: src/model/broker/chart.rs
@@ -23809,6 +23857,7 @@ msgstr ""
 msgid "Tiny"
 msgstr ""
 
+#: src/ui/chart/go_to_sheet/mod.rs
 #: src/ui/mcp/activity.rs
 msgid "To"
 msgstr ""
@@ -23845,6 +23894,8 @@ msgstr ""
 
 #: src/model/alert/feed.rs
 #: src/model/mcp/activity.rs
+#: src/ui/chart/go_to_sheet/mod.rs
+#: src/ui/chart/go_to_sheet/tests.rs
 #: src/ui/chart/symbol_picker/options/rows.rs
 #: src/ui/kit/date_picker.rs
 msgid "Today"

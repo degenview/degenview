@@ -27941,3 +27941,33 @@ msgstr "無法移除憑證：{error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "無法儲存憑證：{error}"
+
+msgid "Go to date"
+msgstr "跳至日期"
+
+msgid "Go to date…"
+msgstr "跳至日期…"
+
+msgid "Go to"
+msgstr "跳至"
+
+msgid "Custom range"
+msgstr "自訂範圍"
+
+msgid "Enter the date as YYYY-MM-DD."
+msgstr "請依 YYYY-MM-DD 格式輸入日期。"
+
+msgid "Enter the date as YYYY-MM-DD and the time as HH:MM."
+msgstr "請依 YYYY-MM-DD 格式輸入日期，依 HH:MM 格式輸入時間。"
+
+msgid "The start of the range is after its end."
+msgstr "範圍的開始時間晚於結束時間。"
+
+msgid "Loading older history…"
+msgstr "正在載入更早的歷史資料…"
+
+msgid "Older history could not be loaded. Try again."
+msgstr "無法載入更早的歷史資料。請再試一次。"
+
+msgid "This chart has no bars that far back, so it went to the oldest one."
+msgstr "此圖表沒有那麼早的 K 線，因此已跳至最早的一根。"

@@ -745,6 +745,7 @@ impl ChartWorkspace {
                 return vec![WorkspaceAction::OpenFinancials(instrument, None)];
             }
             Command::ResetChartView => self.charts[index].chart.reset_view_for_user(),
+            Command::GoTo => self.open_go_to(chart_id),
             Command::PaneSettings(_) => {
                 self.settings_state = ChartSettingsState::default();
                 self.settings_state.tab = chart_settings::Tab::Scripts;

@@ -166,8 +166,12 @@ impl ViewGeometry {
 
     /// The bars across `selection`, kept to a chart's own limits (what Zoom In shows). `None` for
     /// a rectangle too narrow to be a choice.
-    pub(super) fn zoomed_bars(&self, selection: &Selection) -> Option<HorizontalViewport> {
-        zoom::horizontal(selection, &self.slots(), self.total, self.reserved)
+    pub(super) fn zoomed_bars(
+        &self,
+        selection: &Selection,
+        shown: usize,
+    ) -> Option<HorizontalViewport> {
+        zoom::horizontal(selection, &self.slots(), self.total, self.reserved, shown)
     }
 
     /// The view as the Studio reframes it: where it starts, how many slots it spans across the
@@ -196,6 +200,7 @@ impl ViewGeometry {
     pub fn viewport_for(&self, selection: &Selection) -> Option<ChartViewport> {
         let horizontal = zoom::portion(selection, &self.slots(), self.total)?;
         Some(ChartViewport {
+            margin_folded: false,
             horizontal,
             vertical: VerticalViewport {
                 manual: self.zoomed_prices(selection),
@@ -623,6 +628,7 @@ impl ChartCard {
     /// "Scroll to the most recent bar" does.
     pub(super) fn scroll_to_latest(&mut self) {
         self.viewport.horizontal.follow_latest();
+        self.viewport.margin_folded = false;
         self.gesture = None;
     }
 

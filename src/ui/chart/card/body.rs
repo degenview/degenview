@@ -201,7 +201,11 @@ impl ChartCard {
             bars.len(),
             horizontal.visible,
             horizontal.right_offset,
-            reserved.unwrap_or(margin.max(future_bars)),
+            reserved.unwrap_or(if viewport.margin_folded {
+                0
+            } else {
+                margin.max(future_bars)
+            }),
             self.weigh(bars, chart_type).as_deref(),
         );
         overlay_extent(
@@ -710,8 +714,10 @@ impl ChartCard {
         canvas::paint_background(&painter, rect, style.fill);
 
         if self.paint_placeholder(ui, &response, &painter, args, &mut pointer) {
-            // Nothing is plotted, so no level is left for a click or a key to act at.
+            // Nothing is plotted, so no level is left for a click or a key to act at, and no
+            // bar built from candles that are gone.
             self.plus = None;
+            self.constructed = None;
             return pointer;
         }
 
@@ -733,6 +739,7 @@ impl ChartCard {
         let bars: &[Kline] = constructed
             .as_ref()
             .map_or(candles, |built| built.klines.as_slice());
+        self.unfold_margin();
         self.keep_view_on_its_bars(bars);
         self.begin_sync_frame();
         let series = self.pine_series(symbol, source, self.timeframe, candles);
@@ -796,7 +803,11 @@ impl ChartCard {
             return pointer;
         };
         self.near_oldest = view.start <= self.viewport.horizontal.visible * NEAR_OLDEST_SCREENS;
-        self.drawn = Some(view.geometry(plot, bars.len()));
+        let drawn = view.geometry(plot, bars.len());
+        if std::mem::take(&mut self.pin_prices) {
+            self.viewport.vertical.manual = Some(PriceRange::new(drawn.minimum, drawn.maximum));
+        }
+        self.drawn = Some(drawn);
         #[cfg(test)]
         {
             self.probe = Some(Probe {
