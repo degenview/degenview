@@ -153,6 +153,8 @@ pub(super) fn pinned(
 /// The margin right of the chat that its scroll bar lies in.
 const BAR_ROOM: f32 = 12.0;
 
+const BAR_WIDTH: f32 = 4.0;
+
 /// Further below the last message than any chat could leave the view.
 const PAST_END: f32 = 10_000.0;
 
@@ -176,9 +178,10 @@ pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
             ui.scope(|ui| {
                 kit::scroll::keep_bars_visible(ui);
                 let bar = &mut ui.spacing_mut().scroll;
-                bar.bar_width = 4.0;
-                bar.bar_inner_margin = BAR_ROOM - 4.0 - 3.0;
-                bar.bar_outer_margin = 3.0;
+                bar.bar_width = BAR_WIDTH;
+                bar.bar_inner_margin = BAR_ROOM - BAR_WIDTH - super::EDGE;
+                // Clear of the strip that resizes the window, which would take the bar's drag.
+                bar.bar_outer_margin = super::EDGE;
                 let scrolled = egui::ScrollArea::vertical()
                     // A place of its own for each chat: a new one does not start where the
                     // last was left.

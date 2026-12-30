@@ -334,6 +334,49 @@ fn a_long_chat_stays_at_its_end_when_a_question_is_pinned_under_it() {
 }
 
 #[test]
+fn the_scroll_bar_of_a_long_chat_scrolls_and_does_not_resize_the_window() {
+    let mut f = fixture();
+    for index in 0..14 {
+        f.host.send(&format!("question number {index}"));
+        let until = Instant::now() + Duration::from_secs(5);
+        while f.host.is_running() {
+            f.host.poll();
+            assert!(Instant::now() < until);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+    let mut screen = Screen::new(SCREEN);
+    let output = settle(&mut screen, &mut f);
+    let window = placement::rect(area(), &f.host.window());
+    // The bar as it is drawn: the narrow, tall strip at the right of the window.
+    let bar = output
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Rect(shape)
+                if shape.rect.width() < 6.0
+                    && shape.rect.height() > 20.0
+                    && shape.rect.center().x > window.center().x =>
+            {
+                Some(shape.rect)
+            }
+            _ => None,
+        })
+        .expect("the scroll bar");
+    // Its outer edge, next to the one that resizes the window.
+    let at = pos2(bar.right() - 0.5, bar.center().y);
+    drag(&mut screen, &mut f, at, at - vec2(40.0, 200.0));
+    assert_eq!(placement::rect(area(), &f.host.window()), window);
+    let after = settle(&mut screen, &mut f);
+    assert!(
+        Screen::words(&after) != Screen::words(&output)
+            || Screen::rect_of(&after, "question number 13")
+                != Screen::rect_of(&output, "question number 13"),
+        "the chat did not move"
+    );
+}
+
+#[test]
 fn a_message_is_sent_with_the_button_and_answered_in_the_chat() {
     let mut f = fixture();
     *f.host.draft() = "hello doji".into();
