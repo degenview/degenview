@@ -12,5 +12,19 @@
       "zh": "快速右键点击绘图后，菜单现在会保持打开。此前菜单可能一打开就关闭。",
       "zh-Hant": "在繪圖上快速按右鍵後，選單現在會保持開啟。先前選單可能一開啟就關閉。"
     }
+  },
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "A compared symbol's Settings…, picked from its menu with a quick click, now keeps the panel open. Before, the panel could close as soon as it opened.",
+      "de": "Wird Einstellungen … eines verglichenen Symbols per schnellem Klick aus seinem Menü gewählt, bleibt das Panel jetzt geöffnet. Zuvor konnte es sich sofort wieder schließen.",
+      "es": "Al elegir Ajustes… de un símbolo comparado con un clic rápido en su menú, el panel ahora queda abierto. Antes, podía cerrarse nada más abrirse.",
+      "hi": "तुलना वाले सिंबल के मेनू से तेज़ क्लिक करके सेटिंग… चुनने पर अब पैनल खुला रहता है। पहले पैनल खुलते ही बंद हो सकता था।",
+      "pl": "Po wybraniu szybkim kliknięciem pozycji Ustawienia… z menu porównywanego symbolu panel pozostaje teraz otwarty. Wcześniej mógł zamknąć się zaraz po otwarciu.",
+      "ru": "Если быстрым щелчком выбрать «Настройки…» в меню сравниваемого символа, панель теперь остаётся открытой. Раньше она могла закрыться сразу после открытия.",
+      "zh": "在对比标的的菜单中快速点击“设置…”后，面板现在会保持打开。此前面板可能一打开就关闭。",
+      "zh-Hant": "在比較標的的選單中快速點選「設定…」後，面板現在會保持開啟。先前面板可能一開啟就關閉。"
+    }
   }
 ]
