@@ -1324,6 +1324,9 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   readout under the pointer), `drawer/trades.rs` (aligned columns; bars held gives way first when
   narrow). Pictures in both themes: `cargo test --lib gallery_of_the_report -- --ignored` with
   `DEGENVIEW_GALLERY_DIR`.
+- A figure is never cut: a card's grids take their columns from `figures::card_columns`, none
+  narrower than the card's widest name, value or aside, and an aside (or the headline's return)
+  that does not fit beside its value goes under it.
 - Report's Simulation card (`drawer/simulation.rs`) shows `pine::strategy::monte_carlo`: closed
   trades redrawn with replacement (fixed seed, so a report always gives the same figures). Drawing
   with replacement is what spreads the final equity (a sum of the drawn profits, so order never

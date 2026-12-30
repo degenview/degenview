@@ -182,6 +182,25 @@ fn strategy_of(profits: impl Iterator<Item = f64>) -> StrategyReport {
     }
 }
 
+/// A strategy on `capital` whose every figure is as long as it gets: an account that doubled, with
+/// trades, an open position and costs in proportion.
+fn large_strategy(capital: f64) -> StrategyReport {
+    let unit = capital / 100.0;
+    let mut report =
+        strategy_of((1..=24).map(|id| if id % 3 == 0 { -4.0 * unit } else { 9.0 * unit }));
+    report.settings.initial_capital = capital;
+    report.settings.commission_type = degenview_pine::strategy::CommissionType::CashPerContract;
+    report.settings.commission_value = 1_234.5;
+    report.settings.slippage = 250;
+    for equity in &mut report.equity {
+        *equity += capital - 10_000.0;
+    }
+    report.open_profit = -0.5 * capital;
+    report.sharpe_ratio = Some(-12.34);
+    report.buy_and_hold_return = Some(1.029_58);
+    report
+}
+
 /// The painted figures reach the accessibility tree: a screen reader finds each one by name.
 #[test]
 fn the_report_figures_are_named_for_a_screen_reader() {
@@ -348,6 +367,46 @@ fn report_fits_the_drawer() {
                 drawer::report(ui, visual.as_ref(), None, None);
             });
         }
+    }
+}
+
+/// No name, amount or aside of the figures is cut short or left out, whatever the language, the
+/// width of the pane or the size of the account.
+#[test]
+fn the_report_figures_are_shown_in_full_at_every_width() {
+    use crate::i18n::{Locale, with_locale};
+    use crate::ui::pine::report::PineReportFormat;
+    for locale in Locale::all() {
+        with_locale(locale, || {
+            let mut screen = Screen::new(vec2(900.0, 2_000.0));
+            for capital in [1_000_000.0, 250_000_000_000.0] {
+                let report = large_strategy(capital);
+                let hold = PineReportFormat::signed_money(
+                    report.buy_and_hold_return.unwrap_or_default() * capital,
+                );
+                for width in (240..=1_800).step_by(20) {
+                    screen.size.x = width as f32;
+                    let mut last = None;
+                    for _ in 0..3 {
+                        last = Some(screen.run(Vec::new(), |ui| {
+                            drawer::figures::strategy(ui, &report, None);
+                        }));
+                    }
+                    let output = last.expect("a frame");
+                    let cut = Screen::truncated_text(&output);
+                    assert!(
+                        cut.is_empty(),
+                        "{} at {width} with {capital}: cut {cut:?}",
+                        locale.tag()
+                    );
+                    assert!(
+                        Screen::words(&output).contains(&hold),
+                        "{} at {width} with {capital}: no {hold}",
+                        locale.tag()
+                    );
+                }
+            }
+        });
     }
 }
 
