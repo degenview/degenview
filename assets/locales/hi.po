@@ -328,6 +328,18 @@ msgid "A bar closes once its high-to-low span reaches this."
 msgstr "हाई से लो तक का फैलाव इतना होते ही बार बंद हो जाता है।"
 
 #: src/model/broker/ticket.rs
+msgid "A change is in progress for this order."
+msgstr "इस ऑर्डर में बदलाव किया जा रहा है।"
+
+#: src/trading/broker/backend.rs
+msgid "The order is still being sent."
+msgstr "ऑर्डर अभी भेजा जा रहा है।"
+
+#: src/trading/broker/backend.rs
+msgid "The order is not confirmed yet. Check it in the orders panel first."
+msgstr "ऑर्डर की अभी पुष्टि नहीं हुई है। पहले ऑर्डर पैनल में उसकी जाँच करें।"
+
+#: src/model/broker/ticket.rs
 msgid "A cancel is in progress for this order."
 msgstr "इस ऑर्डर को रद्द किया जा रहा है।"
 
@@ -18701,8 +18713,8 @@ msgid "This broker does not offer this market, so it cannot be traded here."
 msgstr "यह ब्रोकर यह मार्केट ऑफ़र नहीं करता, इसलिए इसमें यहाँ ट्रेड नहीं किया जा सकता।"
 
 #: src/model/broker/ticket.rs
-msgid "This broker does not support editing this market's orders."
-msgstr "यह ब्रोकर इस मार्केट के ऑर्डर संपादित करने की सुविधा नहीं देता।"
+msgid "This broker does not support editing this market's orders. Cancel the order and place a new one."
+msgstr "यह ब्रोकर इस मार्केट के ऑर्डर संपादित करने की सुविधा नहीं देता। ऑर्डर रद्द करें और नया ऑर्डर लगाएँ।"
 
 #: src/trading/broker/backend.rs
 msgid "This broker has no plain stop order. Use a stop limit."

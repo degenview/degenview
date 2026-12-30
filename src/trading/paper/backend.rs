@@ -122,6 +122,7 @@ pub(crate) fn order_row(order: &PaperOrder) -> OrderRow {
         can_edit: working,
         note: order.rejection_reason.clone(),
         edit_hint: None,
+        cancel_hint: None,
         source: Some(order.instrument.source),
         tag: match order.role {
             PaperOrderRole::Entry => None,

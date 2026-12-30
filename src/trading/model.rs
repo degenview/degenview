@@ -360,6 +360,8 @@ pub struct OrderRow {
     pub note: Option<String>,
     /// Why a working order cannot be edited, for the tooltip of the disabled pencil.
     pub edit_hint: Option<String>,
+    /// Why a working order cannot be cancelled now, for the tooltip of the disabled cross.
+    pub cancel_hint: Option<String>,
     /// The market's data source, for its logo; none when the venue does not say.
     pub source: Option<degenview_market_core::DataSource>,
     /// A small chip beside the type: the role of a protective order ("TP", "SL").
