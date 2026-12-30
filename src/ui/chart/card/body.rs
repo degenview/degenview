@@ -117,10 +117,11 @@ impl ChartCard {
         {
             // Waiting for the terminal is not a failure: it shows the busy indicator, not an error.
             if matches!(error.kind, degenview_market::error::ErrorKind::Downloading) {
-                loading::message(
+                loading::message_in(
                     ui,
                     self.below_header(rect),
                     &provider_message::message(error),
+                    self.canvas_inks()[1],
                 );
                 return true;
             }
@@ -147,7 +148,7 @@ impl ChartCard {
                     Align2::CENTER_CENTER,
                     note,
                     FontId::proportional(13.0),
-                    theme::text_secondary(),
+                    self.canvas_inks()[1],
                 );
             } else if let Some(waited) = args.waited {
                 let left = loading::SHOWN_AFTER.saturating_sub(waited);
@@ -159,7 +160,8 @@ impl ChartCard {
                     } else {
                         tr!("Loading market data…")
                     };
-                    loading::message(ui, self.below_header(rect), words);
+                    let ink = self.canvas_inks()[1];
+                    loading::message_in(ui, self.below_header(rect), words, ink);
                 } else {
                     ui.ctx().request_repaint_after(left);
                 }

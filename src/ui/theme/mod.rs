@@ -250,6 +250,21 @@ pub fn text_on(fill: Color32) -> Color32 {
         Color32::WHITE
     }
 }
+/// [`text_primary`], [`text_secondary`] and [`text_tertiary`] for what is painted straight on
+/// `fill`, a chart's own background: the theme's where its text reads there, else shades of the
+/// ink that does.
+pub fn inks_on(fill: Color32) -> [Color32; 3] {
+    let strong = text_on(fill);
+    if strong == text_primary() {
+        [strong, text_secondary(), text_tertiary()]
+    } else {
+        [
+            strong,
+            strong.gamma_multiply(0.7),
+            strong.gamma_multiply(0.5),
+        ]
+    }
+}
 /// Text and glyphs on a fill of [`text_primary`].
 pub fn on_primary() -> Color32 {
     if is_light_fill(text_primary()) {
