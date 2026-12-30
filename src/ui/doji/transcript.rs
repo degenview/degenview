@@ -4,7 +4,6 @@ use super::{Output, State};
 use crate::host::doji::{DojiHost, Item, Notice, Problem, StepState, ToolStep};
 use crate::i18n::tr;
 use crate::mcp::confirm::PendingView;
-use crate::model::doji::Source;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::kit::markdown_view;
@@ -100,17 +99,19 @@ fn examples(mode: Mode) -> Vec<Example> {
 }
 
 /// What Doji needs before it can answer (a key, a sign-in, the disclosure) and what its tools ask,
-/// pinned over the box under whatever the window shows. Not drawn in the chat: a long chat scrolls
+/// pinned over the box under whatever the window shows. The disclosure waits until the user turns to
+/// the box: it is clicked, or holds a message. Not drawn in the chat: a long chat scrolls
 /// to its end, and the list of earlier chats replaces it, either of which would put a question out
 /// of sight while it waits for an answer.
 pub(super) fn pinned(
     ui: &mut Ui,
     host: &mut DojiHost,
+    state: &mut State,
     pending: &[PendingView],
     output: &mut Output,
 ) {
-    let needed =
-        host.problem().is_some() || !host.disclosed() || pending.iter().any(|view| view.in_app);
+    let disclose = !host.disclosed() && (state.box_clicked || !host.draft().trim().is_empty());
+    let needed = host.problem().is_some() || disclose || pending.iter().any(|view| view.in_app);
     if !needed {
         return;
     }
@@ -131,12 +132,13 @@ pub(super) fn pinned(
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 8.0;
                     if let Some(problem) = host.problem()
-                        && setup_card(ui, &problem_text(&problem), problem.is_in_settings())
+                        && setup_row(ui, &problem_text(&problem), problem.is_in_settings())
                     {
                         output.open_settings = true;
                     }
-                    if !host.disclosed() && disclosure_card(ui, host.source()) {
+                    if disclose && disclosure_row(ui, host.has_claude()) {
                         host.set_disclosed();
+                        state.focus_box = true;
                     }
                     for question in pending.iter().filter(|view| view.in_app) {
                         if let Some(answer) = approval_card(ui, question) {
@@ -148,6 +150,9 @@ pub(super) fn pinned(
         });
 }
 
+/// The margin right of the chat that its scroll bar lies in.
+const BAR_ROOM: f32 = 12.0;
+
 /// Further below the last message than any chat could leave the view.
 const PAST_END: f32 = 10_000.0;
 
@@ -157,10 +162,21 @@ pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
     let stick = !host.view().items.is_empty() || running;
     let mut draft_example = None;
     {
-        ui.with_layout(Layout::top_down(Align::Min), |ui| {
+        // The area reaches into the margin beside it, where the bar goes, so what is in the chat
+        // keeps the box's edges whether the bar shows or not.
+        let mut area = ui.available_rect_before_wrap();
+        let width = area.width();
+        area.max.x += BAR_ROOM;
+        let mut wide = ui.new_child(egui::UiBuilder::new().max_rect(area));
+        wide.set_clip_rect(area.intersect(ui.clip_rect().expand2(vec2(BAR_ROOM, 0.0))));
+        wide.with_layout(Layout::top_down(Align::Min), |ui| {
             // The bar takes room of its own: a floating one lies over the bubbles.
             ui.scope(|ui| {
                 kit::scroll::keep_bars_visible(ui);
+                let bar = &mut ui.spacing_mut().scroll;
+                bar.bar_width = 4.0;
+                bar.bar_inner_margin = BAR_ROOM - 4.0 - 3.0;
+                bar.bar_outer_margin = 3.0;
                 let scrolled = egui::ScrollArea::vertical()
                     .id_salt("doji-transcript")
                     .auto_shrink([false, false])
@@ -168,12 +184,12 @@ pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
                     .min_scrolled_height(0.0)
                     .stick_to_bottom(stick)
                     .show(ui, |ui| {
-                        ui.set_width(ui.available_width());
+                        ui.set_width(width);
                         ui.spacing_mut().item_spacing.y = 10.0;
                         ui.add_space(8.0);
                         let view = host.view();
                         if view.items.is_empty() && !running {
-                            draft_example = empty_state(ui, host.mode());
+                            draft_example = empty_state(ui, host.mode(), state);
                         }
                         let mut index = 0;
                         while index < view.items.len() {
@@ -633,112 +649,145 @@ fn notice_line(ui: &mut Ui, notice: &Notice) {
             (Icon::XmarkCircleFill, kit::RED, message.clone())
         }
     };
-    egui::Frame::new()
-        .fill(theme::with_alpha(tint, 0.1))
-        .corner_radius(10.0)
-        .inner_margin(Margin::symmetric(10, 8))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal_top(|ui| {
-                ui.spacing_mut().item_spacing.x = 8.0;
-                icons::inline(ui, icon, 13.0, tint);
-                ui.add(
-                    egui::Label::new(kit::text(
-                        text,
-                        kit::size::SUBHEADLINE + 0.5,
-                        kit::REGULAR,
-                        theme::text_primary(),
-                    ))
-                    // Beside the icon, where a label does not wrap unless told to.
-                    .wrap()
-                    .selectable(true),
-                );
-            });
-        });
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = 8.0;
+        icons::inline(ui, icon, 13.0, tint);
+        ui.add(
+            egui::Label::new(kit::text(
+                text,
+                kit::size::SUBHEADLINE,
+                kit::REGULAR,
+                theme::text_secondary(),
+            ))
+            // Beside the icon, where a label does not wrap unless told to.
+            .wrap()
+            .selectable(true),
+        );
+    });
 }
 
-/// What a question sends, and to whom, before the first one is asked.
-fn disclosure_card(ui: &mut Ui, source: Source) -> bool {
-    let mut understood = false;
-    egui::Frame::new()
-        .fill(theme::with_alpha(theme::text_secondary(), 0.08))
-        .corner_radius(10.0)
-        .stroke(egui::Stroke::new(1.0, kit::hairline()))
-        .inner_margin(Margin::same(12))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.spacing_mut().item_spacing.y = 6.0;
-            ui.add(
-                egui::Label::new(kit::text(
-                    tr!("Before you ask"),
-                    kit::size::SUBHEADLINE + 1.0,
-                    kit::SEMIBOLD,
-                    theme::text_primary(),
-                ))
-                .wrap(),
-            );
-            let words = match source {
-                Source::Api => tr!(
-                    "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to the AI provider you chose in Settings ▸ AI. {stored}",
-                    stored = crate::platform::key_stays_stored()
-                ),
-                Source::ClaudeCode => tr!(
-                    "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
-                )
-                .to_owned(),
-            };
-            ui.add(
-                egui::Label::new(kit::text(
-                    words,
-                    kit::size::SUBHEADLINE,
-                    kit::REGULAR,
-                    theme::text_secondary(),
-                ))
-                .wrap(),
-            );
-            understood = kit::sheet_button(ui, tr!("Got it"), true, true).clicked();
-        });
-    understood
+/// A hairline from side to side of the window, which sets what is said over the box apart from the
+/// chat without putting it in a card of its own.
+fn rule(ui: &mut Ui) {
+    let across = ui.clip_rect().x_range();
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
+    ui.painter().hline(
+        across,
+        rect.center().y,
+        egui::Stroke::new(1.0, kit::hairline()),
+    );
+    ui.add_space(2.0);
 }
 
-/// What to do before the first request.
-fn setup_card(ui: &mut Ui, problem: &str, settings: bool) -> bool {
-    let mut clicked = false;
-    egui::Frame::new()
-        .fill(theme::with_alpha(theme::text_secondary(), 0.08))
-        .corner_radius(10.0)
-        .stroke(egui::Stroke::new(1.0, kit::hairline()))
-        .inner_margin(Margin::same(12))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.spacing_mut().item_spacing.y = 6.0;
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 8.0;
-                icons::inline(ui, Icon::Key, 14.0, theme::text_secondary());
-                ui.add(
-                    egui::Label::new(kit::text(
-                        problem,
-                        kit::size::SUBHEADLINE + 1.0,
-                        kit::SEMIBOLD,
-                        theme::text_primary(),
-                    ))
-                    .wrap(),
-                );
-            });
-            if settings {
-                clicked = kit::sheet_button(ui, tr!("Open Settings"), true, true).clicked();
-            }
-        });
-    clicked
+/// Words with what they quote between backticks, a command to run, set in the code font.
+fn with_code(words: &str) -> egui::text::LayoutJob {
+    let mut job = egui::text::LayoutJob::default();
+    for (index, part) in words.split('`').enumerate() {
+        let code = index % 2 == 1;
+        let mut format = egui::TextFormat {
+            font_id: egui::FontId::proportional(kit::size::SUBHEADLINE),
+            color: theme::text_primary(),
+            // The code font sits lower in its line than the words do.
+            valign: Align::Center,
+            ..Default::default()
+        };
+        if code {
+            format.font_id = egui::FontId::monospace(kit::size::SUBHEADLINE - 0.5);
+            format.background = theme::ink(18);
+        }
+        // A command is one thing: it moves to the next line whole.
+        let part = if code {
+            part.replace(' ', "\u{a0}")
+        } else {
+            part.to_owned()
+        };
+        job.append(&part, 0.0, format);
+    }
+    job
 }
 
-/// The empty chat: Doji's mark, a greeting, what it is for, and three things to try. Returns the
-/// one picked.
-fn empty_state(ui: &mut Ui, mode: Mode) -> Option<Example> {
-    ui.add_space(14.0);
+/// What a question sends, and to whom, before the first one is sent. Said once, so it names every
+/// source that can be chosen.
+fn disclosure_row(ui: &mut Ui, claude: bool) -> bool {
+    rule(ui);
+    ui.add(
+        egui::Label::new(kit::text(
+            tr!("Before you ask"),
+            kit::size::SUBHEADLINE,
+            kit::SEMIBOLD,
+            theme::text_primary(),
+        ))
+        .wrap(),
+    );
+    let words = if claude {
+        tr!(
+            "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), go to whoever answers: your AI provider from Settings ▸ AI, or Anthropic through Claude Code under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key."
+        )
+        .to_owned()
+    } else {
+        tr!(
+            "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to the AI provider you chose in Settings ▸ AI. {stored}",
+            stored = crate::platform::key_stays_stored()
+        )
+    };
+    ui.add(
+        egui::Label::new(kit::text(
+            words,
+            kit::size::CAPTION,
+            kit::REGULAR,
+            theme::text_secondary(),
+        ))
+        .wrap(),
+    );
+    ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+        kit::sheet_button(ui, tr!("Got it"), true, true).clicked()
+    })
+    .inner
+}
+
+/// What to do before the first request: the words, the command in them to copy, and the way to
+/// Settings where that is the fix.
+fn setup_row(ui: &mut Ui, problem: &str, settings: bool) -> bool {
+    rule(ui);
+    let command = problem.split('`').nth(1);
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = 8.0;
+        icons::inline(ui, Icon::Key, 13.0, theme::text_secondary());
+        let copy = if command.is_some() { 28.0 } else { 0.0 };
+        ui.scope(|ui| {
+            ui.set_max_width((ui.available_width() - copy).max(60.0));
+            ui.add(egui::Label::new(with_code(problem)).wrap());
+        });
+        if let Some(command) = command
+            && icons::button(
+                ui,
+                Icon::CopyDoc,
+                16.0,
+                theme::text_secondary(),
+                tr!("Copy"),
+            )
+            .clicked()
+        {
+            ui.ctx().copy_text(command.to_owned());
+        }
+    });
+    settings
+        && ui
+            .with_layout(Layout::right_to_left(Align::Min), |ui| {
+                kit::sheet_button(ui, tr!("Open Settings"), true, true).clicked()
+            })
+            .inner
+}
+
+/// The empty chat: Doji's mark, a greeting, what it is for, and things to try, in the middle of the
+/// room there is. Returns the one picked.
+fn empty_state(ui: &mut Ui, mode: Mode, state: &mut State) -> Option<Example> {
+    let room = ui.clip_rect().height();
+    ui.add_space(((room - state.empty_height) / 2.0 - 16.0).max(0.0));
+    let top = ui.cursor().top();
     ui.vertical_centered(|ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
-        icons::inline(ui, Icon::Doji, 40.0, theme::text_primary());
+        icons::inline(ui, Icon::Doji, 36.0, theme::text_primary());
         ui.add(
             egui::Label::new(kit::text(
                 tr!("Hi, I'm Doji"),
@@ -748,31 +797,64 @@ fn empty_state(ui: &mut Ui, mode: Mode) -> Option<Example> {
             ))
             .selectable(false),
         );
-        ui.add(
-            egui::Label::new(kit::text(
-                match mode {
-                    Mode::Ask => {
-                        tr!("Ask about any chart you have open. Nothing is changed in Ask mode.")
-                    }
-                    Mode::Act => tr!(
-                        "Ask for analysis, drawings and Pine scripts. Deleting anything asks you first."
-                    ),
-                },
-                kit::size::BODY,
-                kit::REGULAR,
-                theme::text_secondary(),
-            ))
-            .wrap(),
-        );
+        ui.scope(|ui| {
+            // A short measure, so the two lines come out about as long as each other.
+            ui.set_max_width(ui.available_width().min(300.0));
+            ui.add(
+                egui::Label::new(kit::text(
+                    match mode {
+                        Mode::Ask => {
+                            tr!("Ask about any chart you have open. Nothing is changed in Ask mode.")
+                        }
+                        Mode::Act => tr!(
+                            "Ask for analysis, drawings and Pine scripts. Deleting anything asks you first."
+                        ),
+                    },
+                    kit::size::BODY,
+                    kit::REGULAR,
+                    theme::text_secondary(),
+                ))
+                .wrap(),
+            );
+        });
     });
-    ui.add_space(8.0);
-    ui.spacing_mut().item_spacing.y = 6.0;
-    let mut picked = None;
-    for example in examples(mode) {
-        if suggestion(ui, example.icon, example.text) {
-            picked = Some(example);
-        }
+    ui.add_space(4.0);
+    let picked = suggestions(ui, &examples(mode));
+    let height = ui.cursor().top() - top;
+    if (height - state.empty_height).abs() > 0.5 {
+        // Where it starts is worked out before it is drawn: once more.
+        state.empty_height = height;
+        ui.ctx().request_repaint();
     }
+    picked
+}
+
+/// The things to try: the rows of one card, a hairline between each two.
+fn suggestions(ui: &mut Ui, examples: &[Example]) -> Option<Example> {
+    let mut picked = None;
+    egui::Frame::new()
+        .fill(theme::ink(7))
+        .stroke(egui::Stroke::new(1.0, kit::hairline()))
+        .corner_radius(kit::CARD_RADIUS)
+        .inner_margin(Margin::same(3))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 1.0;
+            for (index, example) in examples.iter().enumerate() {
+                if index > 0 {
+                    let (line, _) =
+                        ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
+                    ui.painter().hline(
+                        (line.left() + 34.0)..=(line.right() - 8.0),
+                        line.center().y,
+                        egui::Stroke::new(1.0, kit::hairline()),
+                    );
+                }
+                if suggestion(ui, example.icon, example.text) {
+                    picked = Some(*example);
+                }
+            }
+        });
     picked
 }
 
@@ -782,38 +864,37 @@ fn suggestion(ui: &mut Ui, icon: Icon, text: &str) -> bool {
         text,
         kit::size::BODY,
         kit::REGULAR,
-        theme::text_primary(),
-        (ui.available_width() - 72.0).max(60.0),
+        egui::Color32::PLACEHOLDER,
+        (ui.available_width() - 56.0).max(60.0),
         6,
     );
-    let height = (galley.size().y + 18.0).max(40.0);
+    let height = (galley.size().y + 14.0).max(34.0);
     let (rect, response) =
         ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click());
+    let lit = response.hovered();
     let painter = ui.painter();
-    painter.rect(
-        rect,
-        8.0,
-        theme::ink(if response.hovered() { 14 } else { 7 }),
-        egui::Stroke::new(1.0, kit::hairline()),
-        egui::StrokeKind::Inside,
-    );
+    if lit {
+        painter.rect_filled(rect, 7.0, theme::ink(12));
+    }
     icons::paint(
         painter,
-        Rect::from_center_size(pos2(rect.left() + 22.0, rect.center().y), vec2(16.0, 16.0)),
+        Rect::from_center_size(pos2(rect.left() + 17.0, rect.center().y), vec2(14.0, 14.0)),
         icon,
         theme::text_secondary(),
     );
     painter.galley(
-        pos2(rect.left() + 42.0, rect.center().y - galley.size().y / 2.0),
+        pos2(rect.left() + 34.0, rect.center().y - galley.size().y / 2.0),
         galley,
         theme::text_primary(),
     );
-    icons::paint(
-        painter,
-        Rect::from_center_size(pos2(rect.right() - 16.0, rect.center().y), vec2(10.0, 10.0)),
-        Icon::ChevronRight,
-        theme::text_tertiary(),
-    );
+    if lit {
+        icons::paint(
+            painter,
+            Rect::from_center_size(pos2(rect.right() - 12.0, rect.center().y), vec2(9.0, 9.0)),
+            Icon::ChevronRight,
+            theme::text_tertiary(),
+        );
+    }
     response
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .clicked()
@@ -826,7 +907,7 @@ fn approval_card(ui: &mut Ui, view: &PendingView) -> Option<Answer> {
     let mut answer = None;
     egui::Frame::new()
         .fill(theme::with_alpha(kit::ORANGE, 0.08))
-        .corner_radius(10.0)
+        .corner_radius(12.0)
         .stroke(egui::Stroke::new(1.0, theme::with_alpha(kit::ORANGE, 0.35)))
         .inner_margin(Margin::same(12))
         .show(ui, |ui| {

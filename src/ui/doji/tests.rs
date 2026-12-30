@@ -191,29 +191,59 @@ fn an_open_window_offers_the_modes_and_things_to_try() {
 }
 
 #[test]
-fn nothing_is_asked_until_the_user_has_read_what_is_sent() {
+fn what_is_sent_is_said_when_the_box_is_turned_to_and_only_once() {
     let mut f = fixture();
-    f.host.set_disclosed();
-    let mut fresh = fixture();
-    // A host whose user has not read the card: build one with its own store.
-    fresh.host = DojiHost::new(
+    // A host whose user has not read it: one with its own store.
+    f.host = DojiHost::new(
         Arc::new(Mutex::new(Store::open_in_memory().unwrap())),
         Box::new(|_| Err("not needed".into())),
         Box::new(|_| Ok(Box::new(Says("x")))),
         Box::new(|| None),
         Arc::new(|| {}),
     );
-    fresh.host.set_open(true);
+    f.host.set_open(true);
+    let mut clicker = Clicker::new(SCREEN);
+    let mut body = |ui: &mut egui::Ui| {
+        show(ui.ctx(), &mut f.host, &mut f.state, area(), &[]);
+    };
+    let said = |clicker: &Clicker| clicker.words().iter().any(|text| text == "Before you ask");
+    for _ in 0..3 {
+        clicker.frame(Vec::new(), &mut body);
+    }
+    assert!(!said(&clicker), "not for having the window open");
+    clicker.click_text("Ask for something to be done", &mut body);
+    for _ in 0..3 {
+        clicker.frame(Vec::new(), &mut body);
+    }
+    assert!(said(&clicker), "{:?}", clicker.words());
+    clicker.click_text("Got it", &mut body);
+    for _ in 0..3 {
+        clicker.frame(Vec::new(), &mut body);
+    }
+    assert!(!said(&clicker), "{:?}", clicker.words());
+}
+
+#[test]
+fn a_message_typed_without_a_click_says_what_is_sent_and_waits() {
+    let mut f = fixture();
+    f.host = DojiHost::new(
+        Arc::new(Mutex::new(Store::open_in_memory().unwrap())),
+        Box::new(|_| Err("not needed".into())),
+        Box::new(|_| Ok(Box::new(Says("x")))),
+        Box::new(|| None),
+        Arc::new(|| {}),
+    );
+    f.host.set_open(true);
+    *f.host.draft() = "hello".into();
     let mut screen = Screen::new(SCREEN);
-    let words = Screen::words(&settle(&mut screen, &mut fresh));
+    let words = Screen::words(&settle(&mut screen, &mut f));
     assert!(
         words.iter().any(|text| text == "Before you ask"),
         "{words:?}"
     );
-    *fresh.host.draft() = "hello".into();
-    fresh.host.send_draft();
-    assert!(!fresh.host.is_running(), "nothing goes out before Got it");
-    assert_eq!(fresh.host.draft().as_str(), "hello", "what was typed stays");
+    f.host.send_draft();
+    assert!(!f.host.is_running(), "nothing goes out before Got it");
+    assert_eq!(f.host.draft().as_str(), "hello", "what was typed stays");
 }
 
 #[test]
@@ -915,6 +945,51 @@ fn doji_window_gallery() {
     let output = settle(&mut screen, &mut claude);
     let at = Screen::position_of(&output, "Claude Code").expect("the engine under the title");
     screen.save("doji-window-claude", output);
+    // Signed out, and nothing read yet: both lines over the box, in both themes and at the least
+    // size.
+    let mut fresh = claude_fixture();
+    fresh.host = DojiHost::new(
+        Arc::new(Mutex::new(Store::open_in_memory().unwrap())),
+        Box::new(|_| Err("not needed".into())),
+        Box::new(|_| Ok(Box::new(Says("x")))),
+        Box::new(|| None),
+        Arc::new(|| {}),
+    )
+    .with_claude(crate::host::doji::ClaudeLink {
+        status: Box::new(|| crate::service::doji::claude::Status::SignedOut),
+        start: Box::new(|_| Err("not started in this test".to_owned())),
+    });
+    fresh.host.set_source(Source::ClaudeCode);
+    fresh.host.set_open(true);
+    let output = settle(&mut screen, &mut fresh);
+    screen.save("doji-window-signed-out", output);
+    *fresh.host.draft() = "draw my buys on the chart".to_owned();
+    let output = settle(&mut screen, &mut fresh);
+    screen.save("doji-window-first-use", output);
+    for (name, app_theme) in [
+        (
+            "doji-window-first-use-light",
+            crate::ui::theme::AppTheme::Light,
+        ),
+        (
+            "doji-window-first-use-least",
+            crate::ui::theme::AppTheme::Dark,
+        ),
+    ] {
+        if name.ends_with("least") {
+            fresh.host.set_placement(crate::model::doji::WindowPrefs {
+                open: true,
+                width: placement::MIN.x,
+                height: placement::MIN.y,
+                ..crate::model::doji::WindowPrefs::default()
+            });
+        }
+        let mut themed = Screen::new(SCREEN);
+        crate::ui::theme::apply(&themed.ctx, app_theme);
+        let output = settle(&mut themed, &mut fresh);
+        themed.save(name, output);
+    }
+    crate::ui::theme::apply(&screen.ctx, crate::ui::theme::AppTheme::Dark);
     // The menu of the engine, open.
     let mut asked = Output::default();
     let hover = vec![egui::Event::PointerMoved(at)];
