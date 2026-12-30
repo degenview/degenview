@@ -43,22 +43,6 @@ msgstr ""
 msgid "\"{section}\" is not an object, so none of it was read."
 msgstr ""
 
-#: src/model/labels.rs
-msgid "$100K and up"
-msgstr ""
-
-#: src/model/labels.rs
-msgid "$10K and up"
-msgstr ""
-
-#: src/model/labels.rs
-msgid "$1K and up"
-msgstr ""
-
-#: src/model/labels.rs
-msgid "$1M and up"
-msgstr ""
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "% of account"
 msgstr ""
@@ -23885,11 +23869,11 @@ msgid "To share this chart, DegenView uploads its image to {destination}."
 msgstr ""
 
 #: src/ui/drawing/content/sheet.rs
-msgid ""
-"To show its text and the author's picture, DegenView sends this post's link to"
-" {host}, asks X's embed service for the author's picture and downloads it from"
-" X's image server. The few lines and the picture it gets back are kept on the "
-"card. Nothing else is sent: no account, no cookies, nothing about your charts."
+msgid "To show its text and the author's picture, DegenView sends this post's link to {host} and the author's handle to {avatar_host}, a service not run by X. Both see your IP address. The few lines and the picture they send back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
+msgstr ""
+
+#: src/ui/drawing/content/sheet.rs
+msgid "Avatars provided by Unavatar"
 msgstr ""
 
 #: src/model/alert/feed.rs
@@ -26876,6 +26860,10 @@ msgstr ""
 
 #: src/model/broker/ticket.rs
 msgid "{amount} (spend)"
+msgstr ""
+
+#: src/model/labels.rs
+msgid "{amount} and up"
 msgstr ""
 
 #: src/ui/chart/table_view.rs

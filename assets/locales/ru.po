@@ -375,22 +375,6 @@ msgstr "«{key}» не является цветом раздела {section} в
 msgid "\"{section}\" is not an object, so none of it was read."
 msgstr "«{section}» не является объектом, поэтому ничего не было прочитано."
 
-#: src/model/liquidation/mod.rs
-msgid "$100K and up"
-msgstr "От $100K"
-
-#: src/model/liquidation/mod.rs
-msgid "$10K and up"
-msgstr "От $10K"
-
-#: src/model/liquidation/mod.rs
-msgid "$1K and up"
-msgstr "От $1K"
-
-#: src/model/liquidation/mod.rs
-msgid "$1M and up"
-msgstr "От $1M"
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "% of account"
 msgstr "% от счёта"
@@ -18921,18 +18905,12 @@ msgstr ""
 "{destination}."
 
 #: src/ui/drawing/content/sheet.rs
-msgid ""
-"To show its text and the author's picture, DegenView sends this post's link "
-"to {host}, asks X's embed service for the author's picture and downloads it "
-"from X's image server. The few lines and the picture it gets back are kept "
-"on the card. Nothing else is sent: no account, no cookies, nothing about "
-"your charts."
-msgstr ""
-"Чтобы показать текст и аватар автора, DegenView отправляет ссылку на этот "
-"пост на {host}, запрашивает аватар через сервис встраивания X и скачивает "
-"его с сервера изображений X. Эти несколько строк и полученное изображение "
-"сохраняются на карточке. Больше ничего не отправляется: ни аккаунт, ни "
-"cookies, ни данные о ваших графиках."
+msgid "To show its text and the author's picture, DegenView sends this post's link to {host} and the author's handle to {avatar_host}, a service not run by X. Both see your IP address. The few lines and the picture they send back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
+msgstr "Чтобы показать текст и фото автора, DegenView отправляет ссылку на эту публикацию на {host}, а имя пользователя автора — на {avatar_host}, сервис, не принадлежащий X. Оба видят ваш IP-адрес. Несколько строк и фото, которые они возвращают, сохраняются на карточке. Больше ничего не отправляется: ни учётная запись, ни cookie, ни сведения о ваших графиках."
+
+#: src/ui/drawing/content/sheet.rs
+msgid "Avatars provided by Unavatar"
+msgstr "Аватары предоставлены Unavatar"
 
 #: src/model/alert/feed.rs src/model/mcp/activity.rs
 msgid "Today"
@@ -21345,6 +21323,10 @@ msgstr "{allowed} из {total}"
 #: src/model/broker/ticket.rs src/ui/broker/panel.rs src/ui/trade/tables.rs
 msgid "{amount} (spend)"
 msgstr "{amount} (трата)"
+
+#: src/model/liquidation/mod.rs
+msgid "{amount} and up"
+msgstr "От {amount}"
 
 #: src/ui/chart/table_view.rs
 msgid "{amount} bar"

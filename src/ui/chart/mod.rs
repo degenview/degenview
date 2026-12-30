@@ -15,7 +15,7 @@ pub mod object_tree;
 #[cfg(test)]
 mod painted_text;
 pub mod picker_kit;
-pub(in crate::ui) mod price_text;
+pub(crate) mod price_text;
 pub mod scale_menu;
 pub(in crate::ui) mod series;
 pub mod session_menu;

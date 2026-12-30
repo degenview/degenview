@@ -26,8 +26,11 @@ const LAST_SEQUENTIAL_POST: u64 = 29_700_859_247;
 
 /// The service the cards are for.
 pub const SERVICE: &str = "X";
-/// The only host a preview fetch may contact.
+/// The host a preview's words are asked of.
 pub const FETCH_HOST: &str = "publish.x.com";
+/// The host the author's picture is asked of: a service not run by X, which gives its pictures
+/// only to its own embeds.
+pub const AVATAR_HOST: &str = "unavatar.io";
 
 /// Why a link was refused, in words for the person who pasted it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -112,7 +115,7 @@ pub struct LinkMeta {
     pub excerpt: String,
     pub fetched_at_ms: i64,
     /// The author's profile picture, as the name of a stored picture (see `store::asset_store`);
-    /// absent when X gave none or it could not be had.
+    /// absent when there was none or it could not be had.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub avatar: Option<String>,
 }
@@ -145,12 +148,13 @@ impl LinkMeta {
 }
 
 /// What the user has agreed to, kept on this Mac only (it is not a synced setting): fetching a
-/// preview sends the link to X's own host, so it is asked once.
+/// preview sends the link to X and the author's handle to the picture service, so it is asked once.
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default)]
 pub struct ContentPrefs {
-    /// The user allowed previews to be fetched from X.
-    pub previews: bool,
+    /// The user allowed previews to be fetched, the picture from [`AVATAR_HOST`] included. Not
+    /// the older `previews`, which was agreed to for X alone.
+    pub previews_with_avatar_service: bool,
 }
 
 impl ContentPrefs {
@@ -548,5 +552,11 @@ mod tests {
         });
         let json = serde_json::to_string(&fetched).unwrap();
         assert_eq!(serde_json::from_str::<LinkCard>(&json).unwrap(), fetched);
+    }
+
+    #[test]
+    fn agreeing_to_x_alone_is_not_agreeing_to_the_picture_service() {
+        let old: ContentPrefs = serde_json::from_str(r#"{"previews":true}"#).unwrap();
+        assert!(!old.previews_with_avatar_service);
     }
 }
