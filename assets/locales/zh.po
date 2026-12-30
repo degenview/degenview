@@ -27812,3 +27812,11 @@ msgstr "以热力图显示"
 #: src/ui/watchlist/sidebar/header.rs
 msgid "Show as list"
 msgstr "以列表显示"
+
+#: src/pine_studio/drawer/intro.rs
+msgid "An error stops the script from running."
+msgstr "有错误时脚本无法运行。"
+
+#: src/pine_studio/drawer/intro.rs
+msgid "A warning lets it run."
+msgstr "只有警告时脚本仍可运行。"

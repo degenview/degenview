@@ -28143,3 +28143,11 @@ msgstr "हीटमैप के रूप में दिखाएँ"
 #: src/ui/watchlist/sidebar/header.rs
 msgid "Show as list"
 msgstr "सूची के रूप में दिखाएँ"
+
+#: src/pine_studio/drawer/intro.rs
+msgid "An error stops the script from running."
+msgstr "गड़बड़ी होने पर स्क्रिप्ट नहीं चलती।"
+
+#: src/pine_studio/drawer/intro.rs
+msgid "A warning lets it run."
+msgstr "चेतावनी होने पर भी वह चलती है।"
