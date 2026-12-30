@@ -1250,7 +1250,6 @@ mod tests {
                 &[
                     "43554C5400000000000000000000000000000000.rCULtAKrKbQjk1Tpmg5hkw4dpcf9S9KCs_XRP",
                     "refv1-1910:2",
-                    "near/refv1-4512",
                     "pcs-1",
                     "EQCk6tGPlFoQ_1TgZJjuiulfSJz5aoJgnyy29eLsXtOmeYDw",
                     "0xfd3f72a5285b0fe46be4930bde4fa4746505b7b7783ddfc56fea640efae7a905-\
