@@ -30615,3 +30615,11 @@ msgstr "Nie udało się wczytać starszej historii. Spróbuj ponownie."
 
 msgid "This chart has no bars that far back, so it went to the oldest one."
 msgstr "Ten wykres nie ma tak starych świec, więc przeszedł do najstarszej."
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "Pokaż jako mapę ciepła"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "Pokaż jako listę"

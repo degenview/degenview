@@ -28135,3 +28135,11 @@ msgstr "पुराना इतिहास लोड नहीं हो स�
 
 msgid "This chart has no bars that far back, so it went to the oldest one."
 msgstr "इस चार्ट में इतनी पुरानी कैंडल नहीं हैं, इसलिए यह सबसे पुरानी पर गया।"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "हीटमैप के रूप में दिखाएँ"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "सूची के रूप में दिखाएँ"

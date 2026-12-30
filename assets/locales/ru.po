@@ -29731,3 +29731,11 @@ msgstr "Не удалось загрузить более раннюю исто�
 
 msgid "This chart has no bars that far back, so it went to the oldest one."
 msgstr "У этого графика нет столь ранних свечей, поэтому он перешёл к самой старой."
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "Показать тепловой картой"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "Показать списком"

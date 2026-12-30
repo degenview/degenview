@@ -27971,3 +27971,11 @@ msgstr "無法載入更早的歷史資料。請再試一次。"
 
 msgid "This chart has no bars that far back, so it went to the oldest one."
 msgstr "此圖表沒有那麼早的 K 線，因此已跳至最早的一根。"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "以熱力圖顯示"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "以清單顯示"

@@ -28037,3 +28037,11 @@ msgstr "No se pudo cargar el historial anterior. Inténtalo de nuevo."
 
 msgid "This chart has no bars that far back, so it went to the oldest one."
 msgstr "Este gráfico no tiene velas tan antiguas, así que ha ido a la más antigua."
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "Mostrar como mapa de calor"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "Mostrar como lista"

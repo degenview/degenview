@@ -29,6 +29,7 @@ impl ChartWorkspace {
             timeframe: self.shared_timeframe,
             watchlist_visible: self.watchlist_pane.is_visible(),
             watchlist_shows_detail: self.watchlist_pane.shows_detail(),
+            watchlist_heatmap: self.watchlist_pane.shows_heatmap(),
             watchlist_selected_list: self.watchlist_pane.selected_list_id(),
             charts: self.charts.iter().map(Chart::persisted).collect(),
             columns: self.columns.clone(),
@@ -1497,10 +1498,12 @@ mod tests {
             let mut workspace = empty_workspace(42);
             workspace.watchlist_pane.set_visible(true);
             workspace.watchlist_pane.set_shows_detail(shows_detail);
+            workspace.watchlist_pane.set_shows_heatmap(!shows_detail);
 
             let restored = restart(&workspace);
 
             assert_eq!(restored.watchlist_pane.shows_detail(), shows_detail);
+            assert_eq!(restored.watchlist_pane.shows_heatmap(), !shows_detail);
             assert!(restored.watchlist_pane.is_visible());
         }
     }
