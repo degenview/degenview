@@ -28897,6 +28897,14 @@ msgstr "MetaTrader помечает свечи временем брокера. 
 msgid "Not a MetaTrader 5 symbol like EURUSD"
 msgstr "Это не инструмент MetaTrader 5 вида EURUSD"
 
+#: src/model/watchlist/text.rs
+msgid "CoinGecko coins are written by their id, like bitcoin or wrapped-bitcoin"
+msgstr "Монеты CoinGecko записываются их идентификатором, например bitcoin или wrapped-bitcoin"
+
+#: src/model/watchlist/text.rs
+msgid "DEXScreener markets are written as a pool address, like solana/ADDRESS"
+msgstr "Рынки DEXScreener записываются адресом пула, например solana/АДРЕС"
+
 #: src/service/provider_message.rs
 #: src/ui/settings/metatrader.rs
 msgid "Open MetaTrader 5 and sign in to see its prices"

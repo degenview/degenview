@@ -14169,6 +14169,14 @@ msgid "Not a MetaTrader 5 symbol like EURUSD"
 msgstr ""
 
 #: src/model/watchlist/text.rs
+msgid "CoinGecko coins are written by their id, like bitcoin or wrapped-bitcoin"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "DEXScreener markets are written as a pool address, like solana/ADDRESS"
+msgstr ""
+
+#: src/model/watchlist/text.rs
 msgid "Not a custom data symbol like CUSTOM:NAME or CUSTOM:NAME.FIELD"
 msgstr ""
 

@@ -85,10 +85,14 @@
      `service::wiring::live_tests` with `#[ignore]` and run
      `cargo test -p degenview --lib service::wiring::live_tests -- --ignored`.
      Currency conversion (`service::fx`) is outside the venues and owns its transport and retries.
-5. Route picker predictions through `is_prediction_market()`. Use `SearchResult::named` for
+5. Say what an id of the venue looks like in `model::watchlist::text::instrument_on`, the one
+   check of the MCP tools (charts, candles, quotes, alerts, paper orders, calendar, fundamentals)
+   and of text lists. It takes every id the venue's search lists (add the venue's odd shapes to
+   `LISTED_SHAPES` there) and nothing that would read as more than a name in the venue's address.
+6. Route picker predictions through `is_prediction_market()`. Use `SearchResult::named` for
    search names and `NamedAssets::fetch_asset_names` for names other venues lack. Set the
    fallback in `service::discovery::names::Directory`. See [Asset names](../symbol-picker.md#asset-names).
-6. Add the `SourceLogo` asset in `assets/source_logos/`, its `ui::kit::source_logo::source` arm
+7. Add the `SourceLogo` asset in `assets/source_logos/`, its `ui::kit::source_logo::source` arm
    and attribution in [source logos](../source-logos.md).
 
 Prediction markets: lines under Predictions, REST refresh. Kalshi ids are `"SERIES/MARKET"`; cache

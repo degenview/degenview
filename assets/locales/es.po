@@ -27205,6 +27205,14 @@ msgstr "MetaTrader fecha sus velas con la hora del bróker. Cámbialo solo si la
 msgid "Not a MetaTrader 5 symbol like EURUSD"
 msgstr "No es un símbolo de MetaTrader 5 como EURUSD"
 
+#: src/model/watchlist/text.rs
+msgid "CoinGecko coins are written by their id, like bitcoin or wrapped-bitcoin"
+msgstr "Las monedas de CoinGecko se escriben con su identificador, como bitcoin o wrapped-bitcoin"
+
+#: src/model/watchlist/text.rs
+msgid "DEXScreener markets are written as a pool address, like solana/ADDRESS"
+msgstr "Los mercados de DEXScreener se escriben como la dirección de un pool, como solana/DIRECCIÓN"
+
 #: src/service/provider_message.rs
 #: src/ui/settings/metatrader.rs
 msgid "Open MetaTrader 5 and sign in to see its prices"

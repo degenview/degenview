@@ -27141,6 +27141,14 @@ msgstr "MetaTrader 使用券商時間標記 K 線。僅當 K 線顯示在錯誤�
 msgid "Not a MetaTrader 5 symbol like EURUSD"
 msgstr "不是 EURUSD 這樣的 MetaTrader 5 標的"
 
+#: src/model/watchlist/text.rs
+msgid "CoinGecko coins are written by their id, like bitcoin or wrapped-bitcoin"
+msgstr "CoinGecko 幣種以其 ID 書寫，例如 bitcoin 或 wrapped-bitcoin"
+
+#: src/model/watchlist/text.rs
+msgid "DEXScreener markets are written as a pool address, like solana/ADDRESS"
+msgstr "DEXScreener 市場以流動性池地址書寫，例如 solana/地址"
+
 #: src/service/provider_message.rs
 #: src/ui/settings/metatrader.rs
 msgid "Open MetaTrader 5 and sign in to see its prices"
