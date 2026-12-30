@@ -5,7 +5,7 @@
 
 use crate::i18n::{tr, tr_c};
 use degenview_brokers::model::edit::{EditBlock, edit_block};
-use degenview_brokers::model::reducer::{Notice, NoticeKind};
+use degenview_brokers::model::reducer::{Notice, NoticeKind, OrderView, OverlayKind};
 use degenview_brokers::model::ticket::{TicketField, TicketIssue, TicketProblem};
 use degenview_brokers::{
     Capabilities, Decimal, LiveOrder, OrderSize, OrderStatus, OrderType, ProductSpec, Side,
@@ -198,6 +198,22 @@ pub enum StatusTone {
     Neutral,
 }
 
+/// What the broker was already asked to do with an order and has not confirmed: until then nothing
+/// else can be asked.
+pub fn request_in_progress(view: &OrderView) -> Option<&'static str> {
+    let cancelling = tr!("A cancel is in progress for this order.");
+    let changing = tr!("A change is in progress for this order.");
+    match (view.overlay.map(|overlay| overlay.kind), view.order.status) {
+        (Some(OverlayKind::CancelRequested), _) | (None, OrderStatus::CancelQueued) => {
+            Some(cancelling)
+        }
+        (Some(OverlayKind::EditRequested { .. }), _) | (None, OrderStatus::EditQueued) => {
+            Some(changing)
+        }
+        _ => None,
+    }
+}
+
 /// Why an order cannot be edited, or `None` when it can. The rule is the crate's
 /// (`model::edit::edit_block`); these are the words.
 pub fn edit_blocker(
@@ -211,7 +227,9 @@ pub fn edit_blocker(
         EditBlock::TypeNotEditable => tr!("This type of order cannot be edited."),
         EditBlock::SizedByAmount => tr!("Orders sized by an amount to spend cannot be edited."),
         EditBlock::NotSupported => {
-            tr!("This broker does not support editing this market's orders.")
+            tr!(
+                "This broker does not support editing this market's orders. Cancel the order and place a new one."
+            )
         }
         EditBlock::RulesNotRead => tr!("The market's rules have not been read yet."),
     })
@@ -495,6 +513,30 @@ mod tests {
     }
 
     #[test]
+    fn what_was_already_asked_of_the_broker_is_told_apart() {
+        use degenview_brokers::model::reducer::Overlay;
+        let asked = |kind: Option<OverlayKind>, status| {
+            let size = Some(OrderSize::Base(d("1")));
+            request_in_progress(&OrderView {
+                order: live_order(status, OrderType::Limit, size),
+                overlay: kind.map(|kind| Overlay { kind, since_ms: 0 }),
+            })
+        };
+        let cancel = Some("A cancel is in progress for this order.");
+        let change = Some("A change is in progress for this order.");
+        let edit = OverlayKind::EditRequested {
+            price: None,
+            size: None,
+        };
+        let cancelled = OverlayKind::CancelRequested;
+        assert_eq!(asked(None, OrderStatus::Open), None);
+        assert_eq!(asked(Some(cancelled), OrderStatus::Open), cancel);
+        assert_eq!(asked(None, OrderStatus::CancelQueued), cancel);
+        assert_eq!(asked(Some(edit), OrderStatus::Open), change);
+        assert_eq!(asked(None, OrderStatus::EditQueued), change);
+    }
+
+    #[test]
     fn only_an_open_priced_base_sized_order_with_native_edit_can_be_edited() {
         let open = live_order(
             OrderStatus::Open,
@@ -505,7 +547,8 @@ mod tests {
         assert!(
             edit_blocker(&open, Some(&edit_caps(false)), false)
                 .unwrap()
-                .contains("does not support")
+                .contains("Cancel the order and place a new one."),
+            "it says what can be done instead"
         );
         assert!(
             edit_blocker(&open, None, false)

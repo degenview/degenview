@@ -398,6 +398,10 @@ msgid ""
 "of the chart's last 20 bars."
 msgstr ""
 
+#: src/model/broker/ticket.rs
+msgid "A change is in progress for this order."
+msgstr ""
+
 #: src/ui/settings/metatrader.rs
 msgid ""
 "A chart shows its newest candles at once, then loads the rest. MetaTrader may "
@@ -2689,6 +2693,10 @@ msgstr ""
 msgid "Available {available}, used {used}"
 msgstr ""
 
+#: src/ui/drawing/content/sheet.rs
+msgid "Avatars provided by Unavatar"
+msgstr ""
+
 #: src/pine_studio/profiler/marks.rs
 msgid "Average"
 msgstr ""
@@ -3627,6 +3635,7 @@ msgstr ""
 #: src/ui/window/update_sheet/mod.rs
 #: src/ui/workspace/layout_prompts.rs
 #: src/workspace/chart/snapshot/mod.rs
+#: src/workspace/mod.rs
 msgid "Cancel"
 msgstr ""
 
@@ -22574,6 +22583,14 @@ msgstr ""
 msgid "The order is not complete."
 msgstr ""
 
+#: src/trading/broker/backend.rs
+msgid "The order is not confirmed yet. Check it in the orders panel first."
+msgstr ""
+
+#: src/trading/broker/backend.rs
+msgid "The order is still being sent."
+msgstr ""
+
 #: src/ui/broker/panel.rs
 msgid "The order was found and is placed."
 msgstr ""
@@ -23320,7 +23337,9 @@ msgid "This broker does not offer this market, so it cannot be traded here."
 msgstr ""
 
 #: src/model/broker/ticket.rs
-msgid "This broker does not support editing this market's orders."
+msgid ""
+"This broker does not support editing this market's orders. Cancel the order "
+"and place a new one."
 msgstr ""
 
 #: src/trading/broker/backend.rs
@@ -23904,11 +23923,12 @@ msgid "To share this chart, DegenView uploads its image to {destination}."
 msgstr ""
 
 #: src/ui/drawing/content/sheet.rs
-msgid "To show its text and the author's picture, DegenView sends this post's link to {host} and the author's handle to {avatar_host}, a service not run by X. Both see your IP address. The few lines and the picture they send back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
-msgstr ""
-
-#: src/ui/drawing/content/sheet.rs
-msgid "Avatars provided by Unavatar"
+msgid ""
+"To show its text and the author's picture, DegenView sends this post's link to"
+" {host} and the author's handle to {avatar_host}, a service not run by X. Both"
+" see your IP address. The few lines and the picture they send back are kept on"
+" the card. Nothing else is sent: no account, no cookies, nothing about your "
+"charts."
 msgstr ""
 
 #: src/model/alert/feed.rs

@@ -577,6 +577,18 @@ msgid "A bar closes once its high-to-low span reaches this."
 msgstr "Una barra se cierra cuando su recorrido de máximo a mínimo alcanza este valor."
 
 #: src/model/broker/ticket.rs
+msgid "A change is in progress for this order."
+msgstr "Se está modificando esta orden."
+
+#: src/trading/broker/backend.rs
+msgid "The order is still being sent."
+msgstr "La orden todavía se está enviando."
+
+#: src/trading/broker/backend.rs
+msgid "The order is not confirmed yet. Check it in the orders panel first."
+msgstr "La orden aún no está confirmada. Compruébala primero en el panel de órdenes."
+
+#: src/model/broker/ticket.rs
 msgid "A cancel is in progress for this order."
 msgstr "Se está cancelando esta orden."
 
@@ -17311,8 +17323,8 @@ msgid "This broker does not offer this market, so it cannot be traded here."
 msgstr "Este bróker no ofrece este mercado, así que no se puede operar aquí."
 
 #: src/model/broker/ticket.rs
-msgid "This broker does not support editing this market's orders."
-msgstr "Este bróker no permite editar las órdenes de este mercado."
+msgid "This broker does not support editing this market's orders. Cancel the order and place a new one."
+msgstr "Este bróker no permite editar las órdenes de este mercado. Cancela la orden y coloca una nueva."
 
 #: src/trading/broker/backend.rs
 msgid "This broker has no plain stop order. Use a stop limit."

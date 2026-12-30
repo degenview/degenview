@@ -113,19 +113,16 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, backend: &dyn Trad
             // The cross and the badge take their room first, so a long size and price is cut
             // short instead of running under them.
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.add_enabled_ui(row.can_cancel, |ui| {
-                    if icons::button(
-                        ui,
-                        Icon::Xmark,
-                        20.0,
-                        theme::text_secondary(),
-                        tr!("Cancel this order"),
-                    )
-                    .clicked()
-                    {
-                        state.cancels.push(backend.cancel(&row.id));
-                    }
-                });
+                let cross = tables::RowButton {
+                    icon: Icon::Xmark,
+                    color: theme::text_secondary(),
+                    name: tr!("Cancel this order"),
+                    enabled: row.can_cancel,
+                    why_not: row.cancel_hint.as_deref(),
+                };
+                if cross.show(ui) {
+                    state.cancels.push(backend.cancel(&row.id));
+                }
                 kit::status_badge(ui, row.status.label, tone(row.status.tone));
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     let price = row.price.map_or_else(

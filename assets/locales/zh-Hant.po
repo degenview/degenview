@@ -377,6 +377,18 @@ msgid "A bar closes once its high-to-low span reaches this."
 msgstr "當最高價到最低價的區間達到此值時，K 線收盤。"
 
 #: src/model/broker/ticket.rs
+msgid "A change is in progress for this order."
+msgstr "此委託單正在修改中。"
+
+#: src/trading/broker/backend.rs
+msgid "The order is still being sent."
+msgstr "委託單仍在傳送中。"
+
+#: src/trading/broker/backend.rs
+msgid "The order is not confirmed yet. Check it in the orders panel first."
+msgstr "委託單尚未確認。請先在委託單面板中檢查。"
+
+#: src/model/broker/ticket.rs
 msgid "A cancel is in progress for this order."
 msgstr "此委託單正在取消中。"
 
@@ -19450,8 +19462,8 @@ msgid "This broker does not offer this market, so it cannot be traded here."
 msgstr "該券商不提供此市場，因此無法在這裡交易。"
 
 #: src/model/broker/ticket.rs
-msgid "This broker does not support editing this market's orders."
-msgstr "該券商不支援編輯此市場的委託單。"
+msgid "This broker does not support editing this market's orders. Cancel the order and place a new one."
+msgstr "該券商不支援編輯此市場的委託單。請取消委託單並重新下單。"
 
 #: src/trading/broker/backend.rs
 msgid "This broker has no plain stop order. Use a stop limit."

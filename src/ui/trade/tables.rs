@@ -153,6 +153,29 @@ pub fn empty_orders(ui: &mut egui::Ui) {
     );
 }
 
+/// A small button of an order's row. One that cannot be pressed says why when the pointer rests on
+/// it: without that it looks broken.
+pub(crate) struct RowButton<'a> {
+    pub icon: Icon,
+    pub color: egui::Color32,
+    pub name: &'a str,
+    pub enabled: bool,
+    pub why_not: Option<&'a str>,
+}
+
+impl RowButton<'_> {
+    /// Draws it; true when it was pressed.
+    pub fn show(&self, ui: &mut egui::Ui) -> bool {
+        ui.add_enabled_ui(self.enabled, |ui| {
+            icons::button(ui, self.icon, 20.0, self.color, self.name)
+        })
+        .inner
+        // egui shows `on_hover_text` on what can be pressed only.
+        .on_disabled_hover_text(self.why_not.unwrap_or(self.name))
+        .clicked()
+    }
+}
+
 /// The table of `rows`. `selected` holds the ids ticked for a bulk cancel; ids that are no longer
 /// working are dropped from it. Editing is offered only when `allow_edit`; a row that can neither be
 /// edited nor cancelled where nothing is allowed shows no buttons at all.
@@ -263,28 +286,25 @@ pub fn orders(
             }
             9 if row.working && (allow_edit || row.can_cancel) => {
                 if allow_edit {
-                    let hint = row.edit_hint.as_deref();
-                    let pencil = ui
-                        .add_enabled_ui(row.can_edit, |ui| {
-                            icons::button(
-                                ui,
-                                Icon::Pencil,
-                                20.0,
-                                theme::text_secondary(),
-                                hint.unwrap_or(tr!("Edit price or size")),
-                            )
-                        })
-                        .inner;
-                    if pencil.clicked() {
+                    let pencil = RowButton {
+                        icon: Icon::Pencil,
+                        color: theme::text_secondary(),
+                        name: tr!("Edit price or size"),
+                        enabled: row.can_edit,
+                        why_not: row.edit_hint.as_deref(),
+                    };
+                    if pencil.show(ui) {
                         actions.push(OrderAction::Edit(row.id.clone()));
                     }
                 }
-                let cross = ui
-                    .add_enabled_ui(row.can_cancel, |ui| {
-                        icons::button(ui, Icon::Xmark, 20.0, kit::RED, tr!("Cancel order"))
-                    })
-                    .inner;
-                if cross.clicked() {
+                let cross = RowButton {
+                    icon: Icon::Xmark,
+                    color: kit::RED,
+                    name: tr!("Cancel order"),
+                    enabled: row.can_cancel,
+                    why_not: row.cancel_hint.as_deref(),
+                };
+                if cross.show(ui) {
                     actions.push(OrderAction::Cancel(row.id.clone()));
                 }
             }
@@ -376,6 +396,7 @@ pub(crate) fn sample_row() -> OrderRow {
         can_edit: true,
         note: None,
         edit_hint: None,
+        cancel_hint: None,
         source: None,
         tag: None,
         pending: false,
@@ -402,6 +423,47 @@ mod tests {
         assert_eq!(figure(d("1234567")), "1,234,567");
         assert_eq!(figure(d("-0.0015")), "-0.0015");
         assert_eq!(figure(d("999")), "999");
+    }
+
+    /// The reason stands beside a button that is greyed out, and the button keeps its name.
+    #[test]
+    fn a_button_that_cannot_be_pressed_says_why() {
+        use crate::ui::render_tests::Clicker;
+        let _theme = theme::RestoreDefaultTheme;
+        let mut greyed = row();
+        (greyed.can_edit, greyed.can_cancel) = (false, false);
+        greyed.edit_hint = Some("No changes here.".to_owned());
+        greyed.cancel_hint = Some("Being cancelled.".to_owned());
+        let mut screen = Clicker::new(egui::vec2(1_100.0, 200.0));
+        let mut pressed = Vec::new();
+        let mut body = |ui: &mut egui::Ui| {
+            theme::sync(ui.ctx());
+            let rows = std::slice::from_ref(&greyed);
+            pressed.extend(orders(ui, "test", rows, &mut BTreeSet::new(), true));
+        };
+        // The table lies where it stays once its size is known.
+        for _ in 0..4 {
+            screen.frame(Vec::new(), &mut body);
+        }
+        for (name, reason) in [
+            ("Edit price or size", "No changes here."),
+            ("Cancel order", "Being cancelled."),
+        ] {
+            let found = screen.buttons(name);
+            assert_eq!(found.len(), 1, "{name}");
+            assert!(!found[0].1, "{name} is greyed out");
+            let at = found[0].0.center();
+            screen.frame(vec![egui::Event::PointerMoved(at)], &mut body);
+            let started = std::time::Instant::now();
+            while screen.rects_of(reason).is_empty() {
+                let waited = started.elapsed();
+                assert!(waited.as_secs() < 10, "{name} does not say {reason:?}");
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                screen.frame(Vec::new(), &mut body);
+            }
+            screen.click_at(at, &mut body);
+        }
+        assert!(pressed.is_empty(), "greyed out, and still pressed");
     }
 
     #[test]
