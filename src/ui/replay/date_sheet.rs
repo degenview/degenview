@@ -282,13 +282,13 @@ fn day_choice(
     dated: Option<Calendar>,
 ) -> (i64, bool) {
     if let Some(calendar) = dated {
-        // Dates, not instants: a provider may stamp a day at its own midnight, not UTC's.
+        // Dates, not instants: a provider may stamp a day at its own midnight, not UTC's. A bar
+        // is picked from its stamp's day on, as "Go to" picks it, so a holiday Monday picks the
+        // week it opens. The newest one can be picked by the date it shows, which may be later.
         let date = days_from_civil(year, month, day);
-        let bar = timeline
-            .iter()
-            .rev()
-            .find(|t| day_of(calendar, **t) <= date);
-        let enabled = (day_of(calendar, lo)..=day_of(calendar, hi)).contains(&date);
+        let stamped = |t: i64| calendar.grid.trading_day(t);
+        let bar = timeline.iter().rev().find(|t| stamped(**t) <= date);
+        let enabled = (stamped(lo)..=day_of(calendar, hi)).contains(&date);
         return (bar.copied().unwrap_or(lo), enabled);
     }
     let enabled =
@@ -524,21 +524,21 @@ mod tests {
             );
             assert_eq!(choice, (bar, true), "March {date}");
         }
-        // A stock's week that starts on Labor Day, stamped Monday 7 September 2026, is picked
-        // from Tuesday on; the Monday still belongs to the week before.
+        // A stock's week stamped on Labor Day, Monday 7 September 2026, shows Tuesday's date. Both
+        // days pick it, as they do in "Go to", also while it is the newest week.
         let week = 7 * 86_400_000;
         let labor_day = 1_788_753_600_000;
-        let weeks = [labor_day - week, labor_day, labor_day + week];
+        let weeks = [labor_day - week, labor_day];
         let weekly = Some(Calendar {
             grid: Grid::UsEquities,
             timeframe: Timeframe::WEEK_1,
         });
-        for (date, bar) in [(7, weeks[0]), (8, weeks[1])] {
+        for (date, bar) in [(4, weeks[0]), (7, weeks[1]), (8, weeks[1])] {
             let choice = day_choice(
                 (2026, 9, date),
                 (0, 0),
                 &weeks,
-                (weeks[0], weeks[2]),
+                (weeks[0], weeks[1]),
                 weekly,
             );
             assert_eq!(choice, (bar, true), "September {date}");

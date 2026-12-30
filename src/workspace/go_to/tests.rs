@@ -201,7 +201,7 @@ fn a_stocks_holiday_week_is_asked_by_its_first_trading_day() {
     let ctx = egui::Context::default();
     let mut workspace = empty_workspace(1);
     let chart_id = workspace
-        .add_chart_for(&InstrumentId::new(DataSource::YahooFinance, "AAPL"), &ctx)
+        .add_chart_for(&InstrumentId::new(DataSource::Yahoo, "AAPL"), &ctx)
         .chart_id;
     workspace.shared_timeframe = Timeframe::WEEK_1;
     let chart = &mut workspace.charts[0];
