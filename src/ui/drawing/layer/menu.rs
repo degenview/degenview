@@ -8,7 +8,7 @@ use crate::i18n::{tr, tr_c};
 use crate::model::chart::kind::LineDash;
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::drawings::synced::Reach;
-use crate::model::{Caps, Drawing, DrawingCommand, Geometry, MagnetMode, Tool};
+use crate::model::{Anchor, Caps, Drawing, DrawingCommand, Geometry, MagnetMode, Tool};
 use crate::ui::drawing::geometry as geo;
 use crate::ui::drawing::sync;
 use crate::ui::icons::{self, Icon};
@@ -495,10 +495,14 @@ impl DrawingLayer {
             TableOp::DeleteRow => cell.is_some_and(|cell| table.delete_row(cell.0)),
             TableOp::DeleteColumn => cell.is_some_and(|cell| table.delete_column(cell.1)),
             TableOp::TogglePin => {
-                // Where the corner is now stays where it is: only what it is tied to changes.
+                // Pinned, the corner stays where it is on screen. Let loose, it keeps its height
+                // and goes to the middle of the bar it is over, where a table's point stands.
                 let corner = super::table_shapes::origin(table, proj);
                 if table.screen.is_some() {
-                    table.at = proj.anchor(corner);
+                    table.at = Anchor {
+                        time_ms: proj.bar_time(corner.x),
+                        ..proj.anchor(corner)
+                    };
                     table.screen = None;
                 } else {
                     table.screen = Some(super::table_shapes::pinned_at(corner, proj));

@@ -245,28 +245,25 @@ pub struct StrategyReport {
     pub chart: degenview_bars::ChartKind,
 }
 
+/// The sum of `amounts`, and `0.0` for none: Rust's own sum of no floats is `-0.0`, which reads as
+/// "-0.00".
+pub(crate) fn total(amounts: impl Iterator<Item = f64>) -> f64 {
+    amounts.fold(0.0, |sum, amount| sum + amount)
+}
+
 impl StrategyReport {
     /// What the closed trades made. The script's `strategy.netprofit` and `strategy.grossloss`
     /// count the entry commission of an open position too.
     pub fn net_profit(&self) -> f64 {
-        self.trades.iter().map(|trade| trade.profit).sum()
+        total(self.trades.iter().map(|trade| trade.profit))
     }
 
     pub fn gross_profit(&self) -> f64 {
-        self.trades
-            .iter()
-            .filter(|t| t.profit > 0.0)
-            .map(|t| t.profit)
-            .sum()
+        total(self.trades.iter().map(|t| t.profit).filter(|&p| p > 0.0))
     }
 
     pub fn gross_loss(&self) -> f64 {
-        -self
-            .trades
-            .iter()
-            .filter(|t| t.profit < 0.0)
-            .map(|t| t.profit)
-            .sum::<f64>()
+        total(self.trades.iter().map(|t| -t.profit).filter(|&l| l > 0.0))
     }
 
     pub fn win_count(&self) -> usize {

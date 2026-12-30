@@ -1,7 +1,7 @@
 //! Backtest broker for `strategy()` scripts, ported from `PineBrokerEmulator*.swift`. A plain
 //! value type the runtime keeps inside its per-bar state.
 
-use super::{OpenTrade, StrategyReport, StrategySettings, Trade};
+use super::{OpenTrade, StrategyReport, StrategySettings, Trade, total};
 use crate::runtime::rewind::Log;
 use degenview_market_core::Kline;
 use degenview_market_core::market::bucket::Grid;
@@ -602,16 +602,13 @@ impl Broker {
 
     /// Signed contracts: positive long, negative short.
     pub fn position_size(&self) -> f64 {
-        self.open_trades
-            .iter()
-            .map(|trade| {
-                if trade.is_long {
-                    trade.quantity
-                } else {
-                    -trade.quantity
-                }
-            })
-            .sum()
+        total(self.open_trades.iter().map(|trade| {
+            if trade.is_long {
+                trade.quantity
+            } else {
+                -trade.quantity
+            }
+        }))
     }
 
     pub fn average_price(&self) -> f64 {
@@ -627,27 +624,31 @@ impl Broker {
     }
 
     fn open_entry_commission(&self) -> f64 {
-        self.open_trades
-            .iter()
-            .map(|trade| trade.entry_commission)
-            .sum()
+        total(self.open_trades.iter().map(|trade| trade.entry_commission))
     }
 
     /// Gross unrealized P&L of the open trades at `price`.
     pub fn open_profit(&self, price: f64) -> f64 {
-        self.open_trades
-            .iter()
-            .map(|trade| {
-                let direction = if trade.is_long { 1.0 } else { -1.0 };
-                direction * (price - trade.entry_price) * trade.quantity * self.point_value
-            })
-            .sum()
+        total(self.open_trades.iter().map(|trade| {
+            let direction = if trade.is_long { 1.0 } else { -1.0 };
+            direction * (price - trade.entry_price) * trade.quantity * self.point_value
+        }))
     }
 
     /// `strategy.netprofit`: the profit of the closed trades, less what the open ones paid to get
     /// in.
     pub fn net_profit(&self) -> f64 {
         self.realized - self.open_entry_commission()
+    }
+
+    /// `strategy.grossprofit`: what the winning trades made.
+    pub fn gross_profit(&self) -> f64 {
+        total(
+            self.closed_trades
+                .iter()
+                .map(|trade| trade.profit)
+                .filter(|&profit| profit > 0.0),
+        )
     }
 
     /// `strategy.grossloss`: what the losing trades lost, and what the open ones paid to get in,

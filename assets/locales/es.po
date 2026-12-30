@@ -26239,8 +26239,8 @@ msgid "Sign in to Claude Code: run `claude auth login`."
 msgstr "Inicia sesión en Claude Code: ejecuta `claude auth login`."
 
 #: src/ui/doji/
-msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
-msgstr "Tus mensajes y lo que Doji lee para responderlos (precios, dibujos, scripts e imágenes de gráficos) los envía a Anthropic el Claude Code de este equipo, con tu propia sesión de Claude, que Doji nunca ve ni guarda. Anthropic decide para qué puede usarse una suscripción: si tienes dudas, usa una clave de API."
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), go to whoever answers: your AI provider from Settings ▸ AI, or Anthropic through Claude Code under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key."
+msgstr "Tus mensajes, y lo que Doji lee para responderlos (precios, dibujos, scripts e imágenes de gráficos), van a quien responde: tu proveedor de IA de Ajustes ▸ IA, o Anthropic a través de Claude Code con tu propio inicio de sesión de Claude, que Doji nunca ve ni guarda. Anthropic decide para qué puede usarse una suscripción: en caso de duda, usa una clave de API."
 
 #: src/ui/doji/transcript.rs
 msgid "Asked"
@@ -28021,3 +28021,33 @@ msgstr "Esta clave también permite operar. Para impedirlo, abre Herramientas �
 #: src/ui/setup/words.rs
 msgid "MetaTrader 5 is on this computer. DegenView can chart your broker's symbols from it. It only reads: it never signs in or places orders."
 msgstr "MetaTrader 5 está en este equipo. DegenView puede mostrar en gráficos los símbolos de tu bróker desde él. Solo lee: nunca inicia sesión ni envía órdenes."
+
+msgid "Go to date"
+msgstr "Ir a la fecha"
+
+msgid "Go to date…"
+msgstr "Ir a la fecha…"
+
+msgid "Go to"
+msgstr "Ir a"
+
+msgid "Custom range"
+msgstr "Intervalo"
+
+msgid "Enter the date as YYYY-MM-DD."
+msgstr "Introduce la fecha como AAAA-MM-DD."
+
+msgid "Enter the date as YYYY-MM-DD and the time as HH:MM."
+msgstr "Introduce la fecha como AAAA-MM-DD y la hora como HH:MM."
+
+msgid "The start of the range is after its end."
+msgstr "El inicio del intervalo es posterior a su final."
+
+msgid "Loading older history…"
+msgstr "Cargando historial anterior…"
+
+msgid "Older history could not be loaded. Try again."
+msgstr "No se pudo cargar el historial anterior. Inténtalo de nuevo."
+
+msgid "This chart has no bars that far back, so it went to the oldest one."
+msgstr "Este gráfico no tiene velas tan antiguas, así que ha ido a la más antigua."

@@ -281,7 +281,7 @@ fn the_plot_map_agrees_with_what_was_drawn() {
         price: (probe.minimum + probe.maximum) / 2.0,
     };
 
-    let [x, y] = map.fraction(anchor);
+    let [x, y] = map.fraction(anchor, true);
 
     let at = probe.plot.left() + x * probe.plot.width();
     assert!(
@@ -291,7 +291,15 @@ fn the_plot_map_agrees_with_what_was_drawn() {
     );
     let at = probe.plot.top() + y * probe.plot.height();
     assert!((at - rig.y_of(anchor.price)).abs() < 0.5);
-    assert!((map.time_at(x) - anchor.time_ms).abs() < 1_000);
+    assert_eq!(map.time_at(x, anchor.time_ms, true), anchor.time_ms);
+    // A time inside the bar is drawn on it, and comes back as it was.
+    let inside = anchor.time_ms + 1_000;
+    let within = crate::model::drawings::Anchor {
+        time_ms: inside,
+        ..anchor
+    };
+    assert_eq!(map.fraction(within, true), [x, y]);
+    assert_eq!(map.time_at(x, inside, true), inside);
     assert!(close(map.price_at(y, 0.0), anchor.price));
     assert!(map.price_at(y, 40.0) > anchor.price);
 }

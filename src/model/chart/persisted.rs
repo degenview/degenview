@@ -250,6 +250,7 @@ mod tests {
         use crate::model::chart::viewport::PriceRange;
         let mut saved = chart();
         saved.viewport = SavedViewport {
+            margin_folded: true,
             right_offset: -12.5,
             price_range: Some(PriceRange::new(60_000.0, 70_000.0)),
         };

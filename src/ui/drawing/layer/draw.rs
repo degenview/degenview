@@ -420,8 +420,8 @@ fn draw_arrow_extras(
     }
     if style.stats.any() && (selected || style.stats.always_show) {
         let bars = proj.times.bars_between(first.time_ms, second.time_ms);
-        let periods = (proj.times.index_of(second.time_ms).round()
-            - proj.times.index_of(first.time_ms).round()) as i64;
+        let periods =
+            (proj.times.index_of(second.time_ms) - proj.times.index_of(first.time_ms)) as i64;
         let readout = ArrowReadout::new(
             first.price,
             second.price,
