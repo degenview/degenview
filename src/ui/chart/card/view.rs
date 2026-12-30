@@ -303,6 +303,11 @@ impl ChartCard {
             .then_some(Calendar { grid, timeframe })
     }
 
+    /// The calendar the bars this card draws of `market` follow, if one does.
+    pub fn calendar(&self, market: (&str, DataSource)) -> Option<Calendar> {
+        self.bar_calendar(self.plotted_type(market.1), market)
+    }
+
     /// Whether the header has a cross that asks to remove the chart.
     pub fn set_closable(&mut self, closable: bool) {
         self.closable = closable;

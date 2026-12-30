@@ -140,6 +140,8 @@ pub struct ChartSpan {
 pub struct LibraryLinkage {
     /// Each library's `request_blanks`, by its path: call-site numbers are per source.
     pub request_blanks: FastMap<String, std::collections::HashMap<usize, Blank>>,
+    /// Each library's `int_nz`, likewise.
+    pub int_nz: FastMap<String, HashSet<usize>>,
     /// Each library's `overload_calls`, likewise.
     pub overload_calls: FastMap<String, std::collections::HashMap<usize, std::sync::Arc<Overload>>>,
     /// Scope (a library path, or `""` for the script) -> import alias -> library path.
@@ -201,6 +203,7 @@ impl LibraryLinkage {
     fn register(&mut self, library: &CompiledProgram, key: &str) {
         self.request_blanks
             .insert(key.to_owned(), library.request_blanks.clone());
+        self.int_nz.insert(key.to_owned(), library.int_nz.clone());
         self.overload_calls
             .insert(key.to_owned(), library.overload_calls.clone());
         self.exports

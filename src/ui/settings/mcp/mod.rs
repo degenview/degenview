@@ -56,7 +56,7 @@ pub struct McpSettingsInput<'a> {
     /// Rows in the log this version cannot read, so the sheet can say it hides some.
     pub activity_unreadable: usize,
     pub now_ms: i64,
-    pub utc_offset_secs: i64,
+    pub utc_offset: fn(i64) -> i64,
     /// SHA-256 of the certificate a remote client pins, when the server listens beyond this Mac.
     pub tls_fingerprint: Option<&'a str>,
 }
@@ -242,7 +242,7 @@ pub fn body(
         entries: input.activity,
         unreadable: input.activity_unreadable,
         now_ms: input.now_ms,
-        utc_offset_secs: input.utc_offset_secs,
+        utc_offset: input.utc_offset,
     };
     activity::preview(ui, &mut state.activity, &activity);
     permissions_sheet(ui.ctx(), state, input, actions);

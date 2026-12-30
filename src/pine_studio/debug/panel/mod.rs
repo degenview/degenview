@@ -23,6 +23,7 @@ use crate::pine_studio::library::prefs::LayoutPrefs;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::kit::split::{self, Axis, DefaultLength, SplitSpec, SplitState};
+use crate::ui::pine::bar_time;
 use crate::ui::theme;
 use degenview_pine::debug::{
     BarContext, BreakpointState, DebugCommand, DebugState, Outcome, StopReason,
@@ -31,6 +32,7 @@ use degenview_pine::debug::{
 pub use toolbar::panel_button;
 
 use degenview_market_core::calendar::civil_from_days;
+use degenview_market_core::market::bucket::Calendar;
 use widgets::{ROW, flat_filter, icon_button, mono, placeholder, section_header};
 
 const CONTROLS_HEIGHT: f32 = 36.0;
@@ -413,7 +415,7 @@ fn bar_strip(ui: &mut Ui, rect: Rect, bar: &BarContext, label: &str, stopped: bo
             .to_owned()));
         }
     }
-    row.label(dim(format_time(bar.time_ms)));
+    row.label(dim(bar_when(bar.calendar, bar.time_ms)));
     if row.available_width() > 300.0 {
         row.label(mono(
             format!(
@@ -438,6 +440,11 @@ fn number(value: f64) -> String {
         &degenview_pine::runtime::value::RuntimeValue::Float(value),
         0.01,
     )
+}
+
+/// When a bar is: the trading date of a stock's day or longer, else the moment it opens (UTC).
+fn bar_when(calendar: Option<Calendar>, time_ms: i64) -> String {
+    bar_time::iso_date(calendar, time_ms).unwrap_or_else(|| format_time(time_ms))
 }
 
 /// `2026-10-24 12:00` (UTC).
@@ -734,6 +741,21 @@ mod tests {
             "2000-03-01 05:07"
         );
         assert_eq!(format_time(-1000), "1969-12-31 23:59");
+    }
+
+    #[test]
+    fn a_stocks_day_is_written_as_its_trading_date() {
+        use degenview_market_core::{Timeframe, market::bucket::Grid};
+        let on = |grid, timeframe| Some(Calendar { grid, timeframe });
+        let open = 1_797_949_800_000;
+        let midnight = open - 52_200_000;
+        let daily = on(Grid::UsEquities, Timeframe::DAY_1);
+        assert_eq!(bar_when(daily, open), "2026-12-22");
+        assert_eq!(bar_when(daily, midnight), "2026-12-22");
+        let hourly = on(Grid::UsEquities, Timeframe::HOUR_1);
+        assert_eq!(bar_when(hourly, open), "2026-12-22 14:30");
+        let crypto = on(Grid::Utc, Timeframe::DAY_1);
+        assert_eq!(bar_when(crypto, midnight), "2026-12-22 00:00");
     }
 
     #[test]

@@ -5,7 +5,7 @@
 use super::*;
 use crate::model::{CursorMode, DrawingStyle, Visibility, VisibilityRow};
 use degenview_market_core::Kline;
-use eframe::egui::{Event, Key, Modifiers, RawInput, Sense, pos2, vec2};
+use eframe::egui::{Color32, Event, Key, Modifiers, RawInput, Sense, pos2, vec2};
 use menu::Action;
 
 mod card_tests;

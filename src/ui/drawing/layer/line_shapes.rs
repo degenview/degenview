@@ -28,6 +28,15 @@ fn spot(index: usize, pos: Pos2) -> HandleSpot {
         part: Part::Anchor(index),
         pos,
         control: false,
+        side: false,
+    }
+}
+
+/// [`spot`] on the middle of a side.
+fn side_spot(index: usize, pos: Pos2) -> HandleSpot {
+    HandleSpot {
+        side: true,
+        ..spot(index, pos)
     }
 }
 
@@ -280,7 +289,7 @@ fn parallel(style: &DrawingStyle, proj: &Projection, anchors: &[Pos2]) -> Screen
     screen.handles = vec![
         spot(0, pa),
         spot(1, pb),
-        spot(2, second_a.lerp(second_b, 0.5)),
+        side_spot(2, second_a.lerp(second_b, 0.5)),
     ];
     screen.text = lines::line_in_rect(pa, pb, plot, false, false)
         .or_else(|| lines::line_in_rect(pa, pb, plot, before, after))
@@ -330,7 +339,7 @@ fn flat(style: &DrawingStyle, proj: &Projection, anchors: &[Pos2], stored: &[Anc
             plot,
         );
     }
-    screen.handles = vec![spot(0, pa), spot(1, pb), spot(2, fa.lerp(fb, 0.5))];
+    screen.handles = vec![spot(0, pa), spot(1, pb), side_spot(2, fa.lerp(fb, 0.5))];
     if style.price_labels {
         screen.end_labels = vec![
             EndLabel {

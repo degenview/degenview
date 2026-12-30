@@ -141,16 +141,14 @@ impl TableFeed {
         match column {
             Column::Time => {
                 let is_calendar = self.timeframe.is_some_and(|tf| !tf.is_intraday());
-                if is_calendar {
-                    format::timestamp(self.grid.dated_ms(kline.open_time))
+                let local_ms = crate::model::timezone::bar_local_ms(
+                    kline.open_time,
+                    is_calendar.then_some(self.grid),
+                );
+                if self.seconds && !is_calendar {
+                    format::timestamp_seconds(local_ms)
                 } else {
-                    let offset_secs =
-                        crate::model::timezone::effective_offset_secs(kline.open_time);
-                    if self.seconds {
-                        format::timestamp_seconds_with_offset(kline.open_time, offset_secs)
-                    } else {
-                        format::timestamp_with_offset(kline.open_time, offset_secs)
-                    }
+                    format::timestamp(local_ms)
                 }
             }
             Column::Open => price.format(kline.open),

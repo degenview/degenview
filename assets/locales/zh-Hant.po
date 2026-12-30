@@ -10256,10 +10256,6 @@ msgstr "正在載入「{name}」…"
 msgid "Loading…"
 msgstr "正在載入…"
 
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
-msgstr "當地時間"
-
 #: src/ui/settings/storage.rs
 msgid "Location"
 msgstr "位置"
@@ -16999,6 +16995,10 @@ msgstr "靈敏"
 msgid "Snaps to the bar at {date} {time}"
 msgstr "對齊到 {date} {time} 的 K 線"
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "對齊到 {date} 的 K 線"
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr "快照"
@@ -19873,8 +19873,8 @@ msgid "Time not linked: {charts}. Price-based chart types have no shared time."
 msgstr "時間未連結：{charts}。以價格為基礎的圖表類型沒有共同的時間軸。"
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
-msgstr "回放游標所在時間（你的時區）"
+msgid "Time of the replay cursor"
+msgstr "回放游標所在時間"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Time range"
@@ -19897,8 +19897,8 @@ msgid "Time zone of the data"
 msgstr "資料的時區"
 
 #: src/ui/settings/appearance.rs
-msgid "Time zone shown on chart scales and tooltips."
-msgstr "圖表刻度和提示中顯示的時區。"
+msgid "Time zone for charts, replay, order history and alerts."
+msgstr "圖表、回放、訂單記錄和提醒使用的時區。"
 
 #: src/ui/chart/table_view.rs
 msgid "Time, {order}"
@@ -27140,6 +27140,14 @@ msgstr "MetaTrader 使用券商時間標記 K 線。僅當 K 線顯示在錯誤�
 #: src/model/watchlist/text.rs
 msgid "Not a MetaTrader 5 symbol like EURUSD"
 msgstr "不是 EURUSD 這樣的 MetaTrader 5 標的"
+
+#: src/model/watchlist/text.rs
+msgid "CoinGecko coins are written by their id, like bitcoin or wrapped-bitcoin"
+msgstr "CoinGecko 幣種以其 ID 書寫，例如 bitcoin 或 wrapped-bitcoin"
+
+#: src/model/watchlist/text.rs
+msgid "DEXScreener markets are written as a pool address, like solana/ADDRESS"
+msgstr "DEXScreener 市場以流動性池地址書寫，例如 solana/地址"
 
 #: src/service/provider_message.rs
 #: src/ui/settings/metatrader.rs

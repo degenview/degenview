@@ -891,12 +891,12 @@ fn template_row(
                         let when = if entry.updated_at > entry.created_at {
                             tr!(
                                 "Updated {time}",
-                                time = crate::format::timestamp(entry.updated_at)
+                                time = crate::model::timezone::chart_timestamp(entry.updated_at)
                             )
                         } else {
                             tr!(
                                 "Created {time}",
-                                time = crate::format::timestamp(entry.created_at)
+                                time = crate::model::timezone::chart_timestamp(entry.created_at)
                             )
                         };
                         ui.label(kit::text(

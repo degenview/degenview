@@ -697,6 +697,16 @@ workers that fetch candles.
   argument-less calls, `chart.point.now`, `{{time}}` and a fill's time (`Broker::process`).
   `last_bar_time` and `chart.*_visible_bar_time` are the chart's, also inside a request
   (`Session::chart_opens`). The `Kline` keeps the date, which the chart matches bars by.
+- What is shown of a bar's time goes through `ui::pine::bar_time`, never through the stamp or a
+  plain format: a US or Canadian stock's day, week or month (`Grid::is_us_session`) is its trading
+  date (`Calendar::trading_date`), whatever the viewer's zone. A trade, an alert or a report's range
+  on a day or longer bar of any other market, or of a price-based chart, is that bar's date too
+  (`BarDates::daily`); everything else is the moment the bar opens. The engine hands the calendar
+  over with the times (`VisualOutput::calendar`, `LogEvent::calendar`, `BarContext::calendar`).
+  Trade hover, the report's alerts and dates, the logs' bar range and the debugger take it from
+  there. A log message on such a bar is written on the exchange's clock (`09:30 -05:00`), any other
+  in UTC. The MCP report gives the script's `time` as a UTC instant. What finds a bar
+  (`LogEvent::bar_time_ms`, `AlertEvent::time`, the debugger's stop) stays the stamp.
 - Another series' stock day, week or month: an intraday chart reads it only once its first session
   has opened, `calc_bars_count` included (`Session::before_first_session`); a bar of a day or more
   reads by date. A live tick without `lookahead_on` reads what there is now, so a bar the session
@@ -984,6 +994,17 @@ workers that fetch candles.
   `and`, `or` and `not` are bools whatever their operands are, known or not. Known gaps, left at
   `na`: a bool handed through a call chain (`g(f(true))` where `f` returns its parameter), through
   a tuple, by name (`h(x = true)`), or as a default value of the parameter.
+- An `na` has no type at run time either, so `nz()` of a missing int needs the checker: the calls
+  it types as int are listed in `CompiledProgram::int_nz` (a library's under the library, as
+  `request_blanks` are), and those give the int 0. A float gives the float 0, as does a source the
+  checker cannot type (an untyped parameter, a tuple element, `x = if …`, `request.security`).
+  What is int follows TradingView (`translate_light`, 2026-12-30): `ta.barssince`,
+  `ta.highestbars`, `ta.lowestbars` and places in strings and arrays always; `ta.valuewhen`,
+  `ta.change`, `ta.median`, `ta.mode`, `ta.range`, `fixnan` and the array and matrix statistics
+  where the source holds ints, an average too; `ta.highest`, `ta.sma`, `math.sum` and `math.avg`
+  never. A matrix `sum`, `diff`, `mult` or `pow` with a float *scalar* stays an int matrix, with a
+  float matrix or array not. Being int, these are refused as conditions. Many of them still give a
+  float at run time, so an `int` slot of a map takes a whole float (`Map::admit`).
 - `var x = for …` (also `while`, `for … in`, `varip`) stops at the first pass that reaches the end of
   its body, which fills the variable for good; until one does, the loop runs again on the next bar
   (`Session::run_loop_initializer`). Any reassignment before that fills it too, `x := na` included. A loop deeper in the initializer (`var x = if …` holding it)
@@ -1314,6 +1335,9 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   readout under the pointer), `drawer/trades.rs` (aligned columns; bars held gives way first when
   narrow). Pictures in both themes: `cargo test --lib gallery_of_the_report -- --ignored` with
   `DEGENVIEW_GALLERY_DIR`.
+- A figure is never cut: a card's grids take their columns from `figures::card_columns`, none
+  narrower than the card's widest name, value or aside, and an aside (or the headline's return)
+  that does not fit beside its value goes under it.
 - Report's Simulation card (`drawer/simulation.rs`) shows `pine::strategy::monte_carlo`: closed
   trades redrawn with replacement (fixed seed, so a report always gives the same figures). Drawing
   with replacement is what spreads the final equity (a sum of the drawn profits, so order never

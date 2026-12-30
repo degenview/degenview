@@ -9143,10 +9143,6 @@ msgstr "Cargando “{name}”…"
 msgid "Loading…"
 msgstr "Cargando…"
 
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
-msgstr "Hora local"
-
 #: src/ui/settings/storage.rs
 msgid "Location"
 msgstr "Ubicación"
@@ -15192,6 +15188,10 @@ msgstr "Muestra pequeña"
 msgid "Snaps to the bar at {date} {time}"
 msgstr "Se ajusta a la barra de {date} {time}"
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "Se ajusta a la barra del {date}"
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr "Capturas"
@@ -17652,8 +17652,8 @@ msgid "Time levels"
 msgstr "Niveles de tiempo"
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
-msgstr "Hora del cursor de repetición, en tu zona horaria"
+msgid "Time of the replay cursor"
+msgstr "Hora del cursor de repetición"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Time range"
@@ -23008,8 +23008,8 @@ msgstr "Zona horaria del gráfico"
 msgid "Time zone of the data"
 msgstr "Zona horaria de los datos"
 
-msgid "Time zone shown on chart scales and tooltips."
-msgstr "Zona horaria que se muestra en las escalas y leyendas del gráfico."
+msgid "Time zone for charts, replay, order history and alerts."
+msgstr "Zona horaria de los gráficos, la repetición, el historial de órdenes y las alertas."
 
 msgid "Same as system"
 msgstr "Igual que el sistema"
@@ -27204,6 +27204,14 @@ msgstr "MetaTrader fecha sus velas con la hora del bróker. Cámbialo solo si la
 #: src/model/watchlist/text.rs
 msgid "Not a MetaTrader 5 symbol like EURUSD"
 msgstr "No es un símbolo de MetaTrader 5 como EURUSD"
+
+#: src/model/watchlist/text.rs
+msgid "CoinGecko coins are written by their id, like bitcoin or wrapped-bitcoin"
+msgstr "Las monedas de CoinGecko se escriben con su identificador, como bitcoin o wrapped-bitcoin"
+
+#: src/model/watchlist/text.rs
+msgid "DEXScreener markets are written as a pool address, like solana/ADDRESS"
+msgstr "Los mercados de DEXScreener se escriben como la dirección de un pool, como solana/DIRECCIÓN"
 
 #: src/service/provider_message.rs
 #: src/ui/settings/metatrader.rs

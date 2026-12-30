@@ -54,13 +54,15 @@ use crate::model::{
     Anchor, Caps, CursorMode, Drawing, DrawingCommand, Geometry, MAX_POINTS, MagnetMode, Placement,
     PriceFormat, Tool,
 };
+use crate::ui::chart::canvas::Backdrop;
 use crate::ui::chart::card::PriceScale;
 use crate::ui::chart::{price_text, time_tag};
 use crate::ui::kit::click;
 use crate::ui::theme;
+use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::{Kline, Timeframe};
 use edit::{BoxHandle, Part};
-use eframe::egui::{self, Color32, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
+use eframe::egui::{self, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
 use shape::Screen;
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
@@ -120,10 +122,15 @@ pub struct DrawingFrame<'a> {
     /// The step between two prices where it is known of the market; else the arrow keys work it
     /// out from the chart.
     pub price_step: Option<f64>,
+    /// The chart's grid when its bars are days or longer: what is copied off them keeps their
+    /// trading dates.
+    pub daily: Option<Grid>,
     /// The script pane the layer is working on for now (its instance id), `None` for the price
     /// plot. The layer sets it before it reads or paints a pane: what a drawing shows, and what
     /// the pointer can reach, is what is on that pane.
     pub pane: Option<u64>,
+    /// What the chart is painted on, which handles and selection marks are read against.
+    pub backdrop: Backdrop,
     // Outputs.
     pub commands: Vec<DrawingCommand>,
     /// `Some(x)` means set the selection to `x` (`Some(vec![])` clears it).
@@ -220,9 +227,11 @@ impl<'a> DrawingFrame<'a> {
             keys_blocked: false,
             price_step: None,
             pane: None,
+            backdrop: Backdrop::flat(theme::chart_surface()),
             preview: None,
             cursor: CursorMode::Cross,
             long_press_values: false,
+            daily: None,
             commands: Vec::new(),
             select: None,
             escape_consumed: false,
@@ -343,6 +352,11 @@ impl<'a> DrawingFrame<'a> {
 
     pub fn with_price_step(mut self, price_step: Option<f64>) -> Self {
         self.price_step = price_step;
+        self
+    }
+
+    pub fn with_daily(mut self, daily: Option<Grid>) -> Self {
+        self.daily = daily;
         self
     }
 
@@ -746,14 +760,13 @@ impl Marks {
     }
 }
 
-/// The colour a drawing's handles are painted in: its line's.
-fn handle_color(drawing: &Drawing) -> Color32 {
-    drawing
-        .style()
-        .map_or(Color32::WHITE, |style| {
-            crate::ui::chart::series::color(style.stroke.color)
-        })
-        .to_opaque()
+/// What a selected or hovered drawing is held by: its handles, or a frame when it is locked.
+fn paint_grips(painter: &Painter, screen: &shape::Screen, locked: bool, backdrop: Backdrop) {
+    if locked {
+        draw::paint_locked_frame(painter, screen.bounds, backdrop);
+    } else {
+        draw::paint_handles(painter, screen, backdrop);
+    }
 }
 
 #[derive(Default)]
@@ -2060,7 +2073,7 @@ impl DrawingLayer {
         } else if tool.caps().has(Caps::BARS) {
             // A bars pattern copies the bars the chart draws between its first two clicks and sets
             // them down at the third.
-            forecast_shapes::captured_pattern(&anchors, proj)
+            forecast_shapes::captured_pattern(&anchors, frame.daily, proj)
                 .and_then(|geometry| Drawing::from_geometry(id, geometry, frame.style_for(tool)))
         } else {
             Drawing::build(tool, id, &anchors, frame.style_for(tool))
@@ -2309,6 +2322,7 @@ impl DrawingLayer {
                 drawing,
                 Marks::new(emphasized, selected && single, false),
                 pass,
+                frame.backdrop,
             );
             // After the drawing, whose own tag wins at a price both name.
             if selected && single && pass != Pass::Over && drawing.pane() == proj.pane {
@@ -2321,7 +2335,8 @@ impl DrawingLayer {
             && edit.currents.iter().all(|copy| copy.pane() == proj.pane)
         {
             for copy in &edit.currents {
-                self.paint_drawing(&clipped, proj, copy, Marks::new(true, false, false), pass);
+                let marks = Marks::new(true, false, false);
+                self.paint_drawing(&clipped, proj, copy, marks, pass, frame.backdrop);
             }
         }
 
@@ -2340,6 +2355,7 @@ impl DrawingLayer {
                     &measure,
                     Marks::new(false, false, draft),
                     Pass::All,
+                    frame.backdrop,
                 );
             }
             // The picture waiting to be placed follows the pointer, faint, where a click would put it.
@@ -2378,6 +2394,7 @@ impl DrawingLayer {
                     &preview,
                     Marks::new(true, true, true),
                     Pass::All,
+                    frame.backdrop,
                 );
             }
         }
@@ -2491,6 +2508,7 @@ impl DrawingLayer {
             &preview,
             Marks::new(true, handles, true),
             Pass::All,
+            frame.backdrop,
         );
         // A closable shape shows where a click would close it.
         if matches!(tool.spec().placement, Placement::Open { closable: true })
@@ -2499,7 +2517,8 @@ impl DrawingLayer {
             let first = proj.point(draft.placed[0]);
             let near = proj.point(draft.rubber).distance(first) <= CLOSE_RADIUS;
             if near {
-                painter.circle_stroke(first, CLOSE_RADIUS, egui::Stroke::new(1.5, Color32::WHITE));
+                let ring = egui::Stroke::new(1.5, render::mark_color(frame.backdrop.at(first.y)));
+                painter.circle_stroke(first, CLOSE_RADIUS, ring);
             }
         }
     }
@@ -2511,6 +2530,7 @@ impl DrawingLayer {
         drawing: &Drawing,
         marks: Marks,
         pass: Pass,
+        backdrop: Backdrop,
     ) {
         let Marks {
             emphasized,
@@ -2532,8 +2552,8 @@ impl DrawingLayer {
                     ruler_rect(*a, *b, proj),
                     &readout,
                     proj.format,
-                    emphasized && !draft,
                     draft,
+                    (emphasized && !draft).then_some(backdrop),
                 );
             }
             Drawing::Brush { .. } | Drawing::Shape { .. } => {
@@ -2562,10 +2582,8 @@ impl DrawingLayer {
                 // Over what the script draws: the handles of what is picked or hovered, and
                 // nothing else.
                 if pass == Pass::Over {
-                    if (with_handles || (emphasized && !draft)) && !drawing.locked() {
-                        draw::paint_handles(painter, &screen, handle_color(drawing));
-                    } else if with_handles {
-                        draw::paint_locked_frame(painter, screen.bounds, Color32::WHITE);
+                    if with_handles || (emphasized && !draft) {
+                        paint_grips(painter, &screen, drawing.locked(), backdrop);
                     }
                     return;
                 }
@@ -2591,7 +2609,7 @@ impl DrawingLayer {
                     drawing,
                     proj,
                     draw::Emphasis {
-                        halo: emphasized && !draft,
+                        emphasized: emphasized && !draft,
                         selected: with_handles,
                         text,
                         open: !draft && self.open_notes.contains(&drawing.id()),
@@ -2621,11 +2639,8 @@ impl DrawingLayer {
                 }
                 // Hovered and selected drawings show their handles, over the script's plots on a
                 // pane.
-                if pass == Pass::Under {
-                } else if (with_handles || (emphasized && !draft)) && !drawing.locked() {
-                    draw::paint_handles(painter, &screen, handle_color(drawing));
-                } else if with_handles {
-                    draw::paint_locked_frame(painter, screen.bounds, Color32::WHITE);
+                if pass != Pass::Under && (with_handles || (emphasized && !draft)) {
+                    paint_grips(painter, &screen, drawing.locked(), backdrop);
                 }
             }
             Drawing::Unreadable(_) => {}

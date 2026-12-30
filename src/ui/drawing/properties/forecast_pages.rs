@@ -14,7 +14,9 @@ use crate::model::forecast::style::{
 };
 use crate::model::forecast::volume_profile::MAX_ROWS;
 use crate::model::pattern::bars::BarsMode;
+use crate::model::timezone::{bar_timestamp, chart_timestamp};
 use crate::model::{Caps, Geometry};
+use degenview_market_core::market::bucket::Grid;
 
 /// A card with a number in it. `Some` is the new value when it was edited.
 #[allow(clippy::too_many_arguments)]
@@ -267,16 +269,28 @@ impl DrawingProperties {
             tr!("Run the pattern backwards in time."),
             &mut edited.flipped,
         );
+        let (from, to) = match edited.days {
+            Some([from, to]) => {
+                let date = |day: i64| bar_timestamp(day * 86_400_000, Some(Grid::Utc));
+                (date(from), date(to))
+            }
+            None if edited.intraday => (
+                chart_timestamp(edited.from_ms),
+                chart_timestamp(edited.to_ms),
+            ),
+            // An older pattern does not say what it was copied from. UTC names the date of most
+            // daily bars, so it keeps reading that way.
+            None => (
+                crate::format::timestamp(edited.from_ms),
+                crate::format::timestamp(edited.to_ms),
+            ),
+        };
         page.section(ui, tr!("Copied from"), None);
         card::card(
             ui,
             Icon::Clock,
             &tr_n!(edited.bars.len(), "{count} bar", "{count} bars"),
-            Some(&tr!(
-                "{from} to {to}",
-                from = crate::format::timestamp(edited.from_ms),
-                to = crate::format::timestamp(edited.to_ms)
-            )),
+            Some(&tr!("{from} to {to}", from = from, to = to)),
             |_| {},
         );
         if edited != pattern

@@ -46,7 +46,8 @@ rebuild the projection (holdings, history, cards) and flip `is_updating`, which 
   finished by then (`last_finished_bar_at`). A candle still forming is never used, so a point never
   sees a price from after its holdings. Today's point is therefore priced at yesterday's close; the
   live value covers today.
-- Local midnights follow the system time zone through `service::system::timezone` (`ZoneOffset`): a
+- The Portfolio page keeps the system time zone, not the one chosen in Settings: its stored days
+  are cut there. Local midnights follow it through `service::system::timezone` (`ZoneOffset`): a
   daylight-saving day is 23 or 25 hours. Non-macOS builds and tests read UTC. The transaction
   editor still shows a past time with today's offset.
 - A rebuild carries `transactions_fingerprint` of the transactions it was computed from and is

@@ -14,7 +14,7 @@ use crate::model::chart::snapshot::{self, SnapshotAction, SnapshotDimensions, Sn
 use crate::service::snapshot::job::{self, Outcome, Retry, SystemBackend};
 use crate::service::snapshot::providers::Destination;
 use crate::service::snapshot::raster;
-use crate::service::{system::timezone, work_queue};
+use crate::service::work_queue;
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::snapshot_studio::capture::ChartParts;
@@ -363,7 +363,7 @@ impl ChartWorkspace {
             &chart.symbol,
             &timeframe,
             now,
-            timezone::local_utc_offset_secs(now),
+            crate::model::timezone::effective_offset_secs(now),
         );
         self.launch(
             ctx,
