@@ -30506,6 +30506,14 @@ msgctxt "window button"
 msgid "Minimize"
 msgstr ""
 
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr ""
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr ""
+
 #: src/model/pine/bundled/mod.rs
 msgid "Moving Average"
 msgstr ""

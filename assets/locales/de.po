@@ -28100,6 +28100,14 @@ msgstr "Ältere Daten konnten nicht geladen werden. Versuche es erneut."
 msgid "This chart has no bars that far back, so it went to the oldest one."
 msgstr "So weit zurück hat dieser Chart keine Kerzen, daher zeigt er die älteste."
 
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "Als Heatmap anzeigen"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "Als Liste anzeigen"
+
 #: src/model/pine/bundled/mod.rs
 msgid "Moving Average"
 msgstr "Gleitender Durchschnitt"

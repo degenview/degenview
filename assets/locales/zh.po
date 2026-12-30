@@ -27805,6 +27805,14 @@ msgstr "无法加载更早的历史数据。请重试。"
 msgid "This chart has no bars that far back, so it went to the oldest one."
 msgstr "此图表没有那么早的 K 线，因此已跳到最早的一根。"
 
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "以热力图显示"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "以列表显示"
+
 #: src/model/pine/bundled/mod.rs
 msgid "Moving Average"
 msgstr "移动平均线"
