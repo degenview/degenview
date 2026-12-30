@@ -450,8 +450,10 @@ fn axes_get_their_own_menus_not_the_background_one() {
         inside,
         [
             "Last price label",
+            "High and low price labels",
             "Countdown to bar close",
-            "Last price line"
+            "Last price line",
+            "High and low price lines"
         ]
     );
     // One mode is marked, the active one, and each row sets exactly its own.
@@ -541,6 +543,17 @@ fn the_price_axis_menu_marks_the_parts_of_the_last_price_that_are_shown() {
     assert_eq!(marked(&facts), [false, true]);
     facts.canvas.last_price_line = false;
     assert_eq!(marked(&facts), [false, false]);
+
+    let high_low = |facts: &Facts| {
+        [Command::ToggleHighLowLabel, Command::ToggleHighLowLine].map(|command| {
+            find_nested(&super::menu(&price, facts), &command)
+                .expect("the entry is always offered")
+                .checked
+        })
+    };
+    assert_eq!(high_low(&facts), [false, false], "off by default");
+    facts.canvas.high_low_line = true;
+    assert_eq!(high_low(&facts), [false, true]);
 }
 
 #[test]

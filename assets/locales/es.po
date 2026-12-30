@@ -16643,14 +16643,6 @@ msgstr "No se ha podido escribir el último autoguardado. Elige Guardar diseño.
 msgid "The last price's tag shows the price alone."
 msgstr "La etiqueta del último precio muestra solo el precio."
 
-#: src/ui/chart/settings/canvas.rs
-msgid "The dotted line across the chart at the last price."
-msgstr "La línea punteada que cruza el gráfico en el último precio."
-
-#: src/ui/chart/settings/canvas.rs
-msgid "The last price's tag on the price axis."
-msgstr "La etiqueta del último precio en el eje de precios."
-
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."
 msgstr "La recta de mínimos cuadrados de los cierres recientes con bandas de desviación."
@@ -28037,6 +28029,36 @@ msgstr "Mostrar como mapa de calor"
 #: src/ui/watchlist/sidebar/header.rs
 msgid "Show as list"
 msgstr "Mostrar como lista"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price labels"
+msgstr "Etiquetas de precio máximo y mínimo"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price lines"
+msgstr "Líneas de precio máximo y mínimo"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "High and low"
+msgstr "Máximo y mínimo"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The newest price: its label on the price axis and its line across the chart. It takes the color of the price change."
+msgstr "El precio más reciente: su etiqueta en el eje de precios y su línea a lo ancho del gráfico. Toma el color del cambio de precio."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The highest and lowest prices in view: their labels on the price axis and their lines across the chart."
+msgstr "Los precios más alto y más bajo a la vista: sus etiquetas en el eje de precios y sus líneas a lo ancho del gráfico."
+
+#: src/model/labels.rs
+msgctxt "highest price tag"
+msgid "High"
+msgstr "Máx."
+
+#: src/model/labels.rs
+msgctxt "lowest price tag"
+msgid "Low"
+msgstr "Mín."
 
 #: src/pine_studio/drawer/intro.rs
 msgid "An error stops the script from running."

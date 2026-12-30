@@ -801,6 +801,11 @@ impl ChartCard {
                 target_at(&targets, pointer).cloned()
             });
 
+        // Under the last price's own line, which stands over them where they meet.
+        let mut price_tags = self.draw_high_low(&main_painter, plot, scale, shown, style);
+        if let Some(bar) = shown_synthetic.and_then(|_| bars.last()) {
+            price_tags.extend(self.draw_constructed_last(&main_painter, plot, scale, bar, style));
+        }
         let last_price_tag = self.draw_last_price(
             &main_painter,
             plot,
@@ -808,12 +813,11 @@ impl ChartCard {
             backdrop,
             scale,
             candles,
-            shown_synthetic.and_then(|_| bars.last()),
             data.countdown.filter(|_| style.bar_countdown),
             style,
             chart_type,
         );
-        let session_tag = self.draw_extended_line(&main_painter, plot, scale, data.extended);
+        price_tags.extend(self.draw_extended_line(&main_painter, plot, scale, data.extended));
         // The band of a late market's price, which its "D" stands beside.
         let delayed_tag = last_price_tag.filter(|_| data.delay.is_some());
         if let (Some(tag), Some(last)) = (delayed_tag, candles.last()) {
@@ -828,7 +832,7 @@ impl ChartCard {
             view,
             style,
             last_price_tag,
-            session_tag,
+            price_tags,
             delayed_tag,
         );
         self.draw_time_axis(painter, rect, &time_labels, &x_for, plot.right(), style);

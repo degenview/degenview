@@ -130,6 +130,14 @@ pub fn extended_tag(session: ExtendedSession) -> &'static str {
     }
 }
 
+/// The words beside the highest and the lowest price in view on a chart's axis.
+pub fn high_low_tags() -> [&'static str; 2] {
+    [
+        tr_c!("highest price tag", "High"),
+        tr_c!("lowest price tag", "Low"),
+    ]
+}
+
 /// The letter of the badge beside a late price, as TradingView marks one.
 pub fn delay_badge() -> &'static str {
     tr_c!("badge beside a delayed price", "D")

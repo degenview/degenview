@@ -16643,14 +16643,6 @@ msgstr "Das letzte Autosave konnte nicht geschrieben werden. Wähle „Layout sp
 msgid "The last price's tag shows the price alone."
 msgstr "Das Label des letzten Preises zeigt nur den Preis."
 
-#: src/ui/chart/settings/canvas.rs
-msgid "The dotted line across the chart at the last price."
-msgstr "Die gepunktete Linie quer durch den Chart auf Höhe des letzten Preises."
-
-#: src/ui/chart/settings/canvas.rs
-msgid "The last price's tag on the price axis."
-msgstr "Das Label des letzten Preises an der Preisachse."
-
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."
 msgstr "Die Kleinste-Quadrate-Gerade der jüngsten Schlusskurse mit Abweichungsbändern."
@@ -28099,6 +28091,36 @@ msgstr "Als Heatmap anzeigen"
 #: src/ui/watchlist/sidebar/header.rs
 msgid "Show as list"
 msgstr "Als Liste anzeigen"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price labels"
+msgstr "Labels für Hoch und Tief"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price lines"
+msgstr "Linien für Hoch und Tief"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "High and low"
+msgstr "Hoch und Tief"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The newest price: its label on the price axis and its line across the chart. It takes the color of the price change."
+msgstr "Der neueste Kurs: sein Label an der Preisachse und seine Linie quer durch den Chart. Er übernimmt die Farbe der Kursänderung."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The highest and lowest prices in view: their labels on the price axis and their lines across the chart."
+msgstr "Der höchste und der tiefste Kurs im Sichtbereich: ihre Labels an der Preisachse und ihre Linien quer durch den Chart."
+
+#: src/model/labels.rs
+msgctxt "highest price tag"
+msgid "High"
+msgstr "Hoch"
+
+#: src/model/labels.rs
+msgctxt "lowest price tag"
+msgid "Low"
+msgstr "Tief"
 
 #: src/pine_studio/drawer/intro.rs
 msgid "An error stops the script from running."

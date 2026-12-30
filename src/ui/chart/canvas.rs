@@ -9,7 +9,9 @@
 
 use crate::model::ChartCanvas;
 use crate::model::app_theme::AppColor;
-use crate::model::chart::canvas::{BackgroundMode, ButtonVisibility, LineAppearance};
+use crate::model::chart::canvas::{
+    BackgroundMode, ButtonVisibility, LineAppearance, PriceMarkStyle,
+};
 use crate::model::chart::kind::{LineDash, Rgba};
 use crate::model::editor_theme::{Rgba as AppRgba, contrast::contrast_ratio};
 use crate::ui::theme;
@@ -153,6 +155,11 @@ pub struct CanvasStyle {
     /// Whether the last price has its tag on the axis and its line across the plot.
     pub last_price_label: bool,
     pub last_price_line: bool,
+    pub last_price_style: PriceMarkStyle,
+    /// The same for the highest and lowest prices in view.
+    pub high_low_label: bool,
+    pub high_low_line: bool,
+    pub high_low_style: PriceMarkStyle,
 }
 
 /// What a picture of the chart changes in its canvas without touching the chart's settings.
@@ -291,6 +298,10 @@ impl CanvasStyle {
             bar_countdown: canvas.bar_countdown,
             last_price_label: canvas.last_price_label,
             last_price_line: canvas.last_price_line,
+            last_price_style: canvas.last_price_style,
+            high_low_label: canvas.high_low_label,
+            high_low_line: canvas.high_low_line,
+            high_low_style: canvas.high_low_style,
         }
     }
 

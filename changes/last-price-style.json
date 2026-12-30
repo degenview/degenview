@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 3,
+    "text": {
+      "en": "You can pick the color of the last price's line and label, and how thick the line is, in the chart's canvas settings.",
+      "de": "Farbe von Linie und Label des letzten Preises sowie die Stärke der Linie lassen sich in den Canvas-Einstellungen des Charts wählen.",
+      "es": "En los ajustes del lienzo del gráfico puedes elegir el color de la línea y la etiqueta del último precio, y el grosor de la línea.",
+      "hi": "चार्ट की कैनवास सेटिंग्स में आप आखिरी कीमत की लाइन और लेबल का रंग, और लाइन की मोटाई चुन सकते हैं।",
+      "pl": "W ustawieniach płótna wykresu można wybrać kolor linii i etykiety ostatniej ceny oraz grubość linii.",
+      "ru": "В настройках холста графика можно выбрать цвет линии и метки последней цены, а также толщину линии.",
+      "zh": "可在图表的画布设置中选择最新价线和标签的颜色，以及线的粗细。",
+      "zh-Hant": "可在圖表的畫布設定中選擇最新價線和標籤的顏色，以及線的粗細。"
+    }
+  }
+]

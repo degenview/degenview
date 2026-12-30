@@ -17677,14 +17677,6 @@ msgstr "Не удалось записать автосохранение. Вы�
 msgid "The last price's tag shows the price alone."
 msgstr "Метка последней цены показывает только цену."
 
-#: src/ui/chart/settings/canvas.rs
-msgid "The dotted line across the chart at the last price."
-msgstr "Точечная линия через весь график на уровне последней цены."
-
-#: src/ui/chart/settings/canvas.rs
-msgid "The last price's tag on the price axis."
-msgstr "Метка последней цены на шкале цен."
-
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."
 msgstr ""
@@ -29721,6 +29713,36 @@ msgstr "Показать тепловой картой"
 #: src/ui/watchlist/sidebar/header.rs
 msgid "Show as list"
 msgstr "Показать списком"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price labels"
+msgstr "Метки максимальной и минимальной цены"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price lines"
+msgstr "Линии максимальной и минимальной цены"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "High and low"
+msgstr "Максимум и минимум"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The newest price: its label on the price axis and its line across the chart. It takes the color of the price change."
+msgstr "Последняя цена: её метка на ценовой шкале и линия через весь график. Принимает цвет изменения цены."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The highest and lowest prices in view: their labels on the price axis and their lines across the chart."
+msgstr "Самая высокая и самая низкая цена в видимой области: их метки на ценовой шкале и линии через весь график."
+
+#: src/model/labels.rs
+msgctxt "highest price tag"
+msgid "High"
+msgstr "Макс"
+
+#: src/model/labels.rs
+msgctxt "lowest price tag"
+msgid "Low"
+msgstr "Мин"
 
 #: src/pine_studio/drawer/intro.rs
 msgid "An error stops the script from running."

@@ -771,6 +771,10 @@ msgstr ""
 msgid "A volume-weighted RSI, 0 to 100."
 msgstr ""
 
+#: src/pine_studio/drawer/intro.rs
+msgid "A warning lets it run."
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid ""
 "A web address that answers with JSON, JSON Lines or CSV. It is asked again and"
@@ -2029,6 +2033,10 @@ msgstr ""
 
 #: src/ui/alert/center.rs
 msgid "An alert that fires once waits here until you re-enable it."
+msgstr ""
+
+#: src/pine_studio/drawer/intro.rs
+msgid "An error stops the script from running."
 msgstr ""
 
 #: src/trading/broker/backend.rs
@@ -5469,6 +5477,7 @@ msgstr ""
 #: src/pine_studio/editor/navigation.rs
 #: src/pine_studio/menu_bar/edit.rs
 #: src/ui/chart/object_tree/mod.rs
+#: src/ui/doji/transcript.rs
 #: src/ui/drawing/layer/menu.rs
 #: src/ui/kit/text_edit/menu.rs
 #: src/ui/settings/about.rs
@@ -10262,6 +10271,18 @@ msgstr ""
 msgid "High"
 msgstr ""
 
+#: src/ui/chart/settings/canvas.rs
+msgid "High and low"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price labels"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price lines"
+msgstr ""
+
 #: src/ui/calendar/mod.rs
 msgid "High importance"
 msgstr ""
@@ -11472,6 +11493,7 @@ msgstr ""
 msgid "LIVE · {name}"
 msgstr ""
 
+#: src/ui/chart/settings/canvas.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Label"
 msgstr ""
@@ -11589,17 +11611,16 @@ msgid "Last payment date"
 msgstr ""
 
 #: src/model/watchlist/mod.rs
+#: src/ui/chart/settings/canvas.rs
 #: src/ui/fundamentals/financials/overview.rs
 msgid "Last price"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
-#: src/ui/chart/settings/canvas.rs
 msgid "Last price label"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
-#: src/ui/chart/settings/canvas.rs
 msgid "Last price line"
 msgstr ""
 
@@ -11890,6 +11911,7 @@ msgstr ""
 msgid "Limited"
 msgstr ""
 
+#: src/ui/chart/settings/canvas.rs
 #: src/ui/chart/settings/overlay.rs
 #: src/ui/drawing/properties/style.rs
 msgid "Line"
@@ -19856,6 +19878,14 @@ msgstr ""
 msgid "Show an emoji on the marker at the anchor."
 msgstr ""
 
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr ""
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr ""
+
 #: src/ui/chart/settings/style.rs
 msgid "Show candle bodies."
 msgstr ""
@@ -22133,10 +22163,6 @@ msgid ""
 " is growing. A MACD line crossing its signal is the classic trigger."
 msgstr ""
 
-#: src/ui/chart/settings/canvas.rs
-msgid "The dotted line across the chart at the last price."
-msgstr ""
-
 #: src/service/update/archive.rs
 msgid "The download contains an unsafe file path."
 msgstr ""
@@ -22254,6 +22280,12 @@ msgid ""
 "from 1 to 3600."
 msgstr ""
 
+#: src/ui/chart/settings/canvas.rs
+msgid ""
+"The highest and lowest prices in view: their labels on the price axis and "
+"their lines across the chart."
+msgstr ""
+
 #: src/model/pine/bundled/mod.rs
 msgid "The highest high and lowest low of the last N bars."
 msgstr ""
@@ -22346,10 +22378,6 @@ msgstr ""
 
 #: src/ui/workspace/toolbar.rs
 msgid "The last autosave could not be written. Choose Save layout."
-msgstr ""
-
-#: src/ui/chart/settings/canvas.rs
-msgid "The last price's tag on the price axis."
 msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
@@ -22465,6 +22493,12 @@ msgstr ""
 
 #: src/ui/workspace/layout_prompts.rs
 msgid "The name is also the tab title."
+msgstr ""
+
+#: src/ui/chart/settings/canvas.rs
+msgid ""
+"The newest price: its label on the price axis and its line across the chart. "
+"It takes the color of the price change."
 msgstr ""
 
 #: src/ui/chart/session_menu.rs
@@ -23214,6 +23248,7 @@ msgstr ""
 msgid "Thick line"
 msgstr ""
 
+#: src/ui/chart/settings/canvas.rs
 #: src/ui/drawing/properties/fib_pages.rs
 #: src/ui/drawing/properties/levels.rs
 #: src/ui/drawing/properties/style.rs
@@ -26114,17 +26149,17 @@ msgstr ""
 #: src/ui/doji/transcript.rs
 msgid ""
 "Your messages, and what Doji reads to answer them (prices, drawings, scripts "
-"and chart pictures), go to whoever answers: your AI provider from Settings ▸ "
-"AI, or Anthropic through Claude Code under your own Claude sign-in, which "
-"Doji never sees or keeps. Anthropic decides what a subscription may be used "
-"for: if in doubt, use an API key."
+"and chart pictures), are sent to the AI provider you chose in Settings ▸ AI."
+" {stored}"
 msgstr ""
 
 #: src/ui/doji/transcript.rs
 msgid ""
 "Your messages, and what Doji reads to answer them (prices, drawings, scripts "
-"and chart pictures), are sent to the AI provider you chose in Settings ▸ AI."
-" {stored}"
+"and chart pictures), go to whoever answers: your AI provider from Settings ▸"
+" AI, or Anthropic through Claude Code under your own Claude sign-in, which "
+"Doji never sees or keeps. Anthropic decides what a subscription may be used "
+"for: if in doubt, use an API key."
 msgstr ""
 
 #: src/ui/settings/ai.rs
@@ -29822,6 +29857,11 @@ msgctxt "fill with the market price"
 msgid "Market"
 msgstr ""
 
+#: src/model/labels.rs
+msgctxt "highest price tag"
+msgid "High"
+msgstr ""
+
 #: src/pine_studio/debug/panel/lists.rs
 msgctxt "hit count field"
 msgid "n"
@@ -29870,6 +29910,11 @@ msgstr ""
 #: src/pine_studio/debug/panel/lists.rs
 msgctxt "logpoint tag"
 msgid "log"
+msgstr ""
+
+#: src/model/labels.rs
+msgctxt "lowest price tag"
+msgid "Low"
 msgstr ""
 
 #: src/ui/broker/positions.rs
@@ -30492,20 +30537,4 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
-msgstr ""
-
-#: src/ui/watchlist/sidebar/header.rs
-msgid "Show as heatmap"
-msgstr ""
-
-#: src/ui/watchlist/sidebar/header.rs
-msgid "Show as list"
-msgstr ""
-
-#: src/pine_studio/drawer/intro.rs
-msgid "An error stops the script from running."
-msgstr ""
-
-#: src/pine_studio/drawer/intro.rs
-msgid "A warning lets it run."
 msgstr ""
