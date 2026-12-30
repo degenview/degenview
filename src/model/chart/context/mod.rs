@@ -270,6 +270,7 @@ impl Default for Facts {
 pub enum Hint {
     Paste,
     ResetView,
+    GoTo,
     InvertScale,
     AddAlert,
     BuyLimit,
@@ -318,6 +319,8 @@ pub enum Command {
     /// Show the stock's financials window.
     OpenFinancials,
     ResetChartView,
+    /// Open the "Go to" dialog.
+    GoTo,
     PaneSettings(u64),
     /// Ask for every point of a pane's script again.
     PaneResetPoints(u64),
@@ -927,7 +930,7 @@ fn background(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
 
     let settings = vec![Item::new(Command::OpenSettings, tr!("Settings…"))];
     grouped(vec![
-        vec![reset_chart_view()],
+        vec![reset_chart_view(), go_to()],
         vec![copy, paste],
         trading,
         cursor,
@@ -1169,9 +1172,13 @@ fn reset_chart_view() -> Item {
     Item::new(Command::ResetChartView, tr!("Reset chart view")).hint(Hint::ResetView)
 }
 
+fn go_to() -> Item {
+    Item::new(Command::GoTo, tr!("Go to date…")).hint(Hint::GoTo)
+}
+
 fn time_axis(facts: &Facts) -> Vec<Entry> {
     grouped(vec![
-        vec![reset_chart_view()],
+        vec![reset_chart_view(), go_to()],
         session_submenu(facts).into_iter().collect(),
     ])
 }

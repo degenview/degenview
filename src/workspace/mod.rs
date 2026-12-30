@@ -58,6 +58,7 @@ mod chart;
 mod drawing;
 mod empty_page;
 mod events;
+mod go_to;
 mod grid;
 mod input;
 mod layout;
@@ -302,6 +303,7 @@ pub struct ChartWorkspace {
     history: UndoHistory,
     /// The replay clock, its bar and its date sheet.
     replay: ReplayState,
+    go_to: go_to::GoToState,
     watchlist: Arc<Mutex<WatchlistStore>>,
     quote_book: WatchlistQuoteBook,
     /// What the stock charts are listed as, for their headers.
@@ -454,6 +456,7 @@ impl ChartWorkspace {
             crosshair: None,
             history: UndoHistory::default(),
             replay: ReplayState::default(),
+            go_to: Default::default(),
             watchlist,
             quote_book,
             listings: chart::listing::StockListings::default(),
@@ -865,6 +868,8 @@ impl ChartWorkspace {
             actions.push(WorkspaceAction::OpenSecSettings);
         }
         self.show_replay_date_sheet(&ctx);
+        self.take_go_to_requests();
+        self.show_go_to(&ctx);
         ui::kit::focus::note_typing(&ctx, self.typing_id());
         self.note_over_charts(&ctx);
         actions
@@ -1815,6 +1820,7 @@ mod tests {
                 .restore_viewport(crate::model::chart::viewport::SavedViewport {
                     right_offset: 12.0,
                     price_range: None,
+                    margin_folded: false,
                 });
         }
         let before = workspace.persisted().charts;

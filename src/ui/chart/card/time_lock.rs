@@ -49,6 +49,7 @@ impl ChartCard {
                 canvas::vertical(painter, x, (pane.top(), pane.bottom()), line);
             }
         }
-        self.paint_time_tag(painter, plot, rect, x, time_ms, style, grid);
+        let shown = projection.times.open_of(time_ms);
+        self.paint_time_tag(painter, plot, rect, x, shown, style, grid);
     }
 }

@@ -609,7 +609,7 @@ impl ChartWorkspace {
 
     /// Drops everything that refers to a chart or its drawings by id. A layout's ids start over,
     /// so a selection, a pending question or an open dialog would land on another chart's.
-    fn forget_replaced_charts(&mut self) {
+    pub(super) fn forget_replaced_charts(&mut self) {
         self.tools.forget_charts();
         self.context.forget_charts();
         self.history.clear();
@@ -621,6 +621,7 @@ impl ChartWorkspace {
         self.removing_chart = None;
         self.applying_preset = None;
         self.grid_resize = None;
+        self.close_go_to();
     }
 
     /// Rebuilds the workspace's charts, grid and active-layout identity from `view`, without

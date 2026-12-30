@@ -16,7 +16,8 @@ pub struct DojiPrefs {
     pub mode: Mode,
     /// The user has read what a question to Doji sends to the model, and who gets it.
     pub disclosed: bool,
-    /// The same, for answers through Claude Code, which goes elsewhere.
+    /// Written by builds that asked once per source. Read into `disclosed`, never written.
+    #[serde(skip_serializing)]
     pub claude_disclosed: bool,
 }
 

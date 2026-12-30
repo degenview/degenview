@@ -64,7 +64,7 @@ impl ChartCard {
                 layout.plot,
                 layout.rect,
                 x,
-                time_ms,
+                projection.times.open_of(time_ms),
                 &layout.style,
                 layout.grid,
             );
