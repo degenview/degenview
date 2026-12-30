@@ -285,12 +285,10 @@ impl TicketDraft {
         self.parse(&self.quantity_text)
     }
 
-    /// The price typed as `text`. A step written in fewer places than it has is that step, so
-    /// the price of one can be typed as the app shows it.
+    /// The price typed as `text`, as the engine will take it
+    /// ([`PaperInstrument::typed_price`]).
     fn price(&self, text: &str) -> Option<f64> {
-        let value = self.parse(text)?;
-        let contract = self.instrument.source.contract(&self.instrument.symbol);
-        Some(contract.map_or(value, |contract| contract.typed(value)))
+        Some(self.instrument.typed_price(self.parse(text)?))
     }
 
     pub fn limit_price(&self) -> Option<f64> {
@@ -665,6 +663,20 @@ mod tests {
 
     #[test]
     fn a_price_can_be_typed_back_as_the_app_shows_it() {
+        // Every step of every Treasury, as the app's own printer writes it.
+        for symbol in ["ZT=F", "ZF=F", "ZN=F", "ZB=F"] {
+            let instrument = PaperInstrument::chart(symbol, symbol, DataSource::Yahoo);
+            let tick = instrument.tick_size;
+            let mut ticket = TicketDraft::new(instrument);
+            ticket.kind = PaperOrderType::Limit;
+            for step in 0..(1.0 / tick) as u32 {
+                let price = 112.0 + f64::from(step) * tick;
+                ticket.limit_price_text = fmt::price(price, &ticket.instrument);
+                assert_eq!(ticket.limit_price(), Some(price), "{symbol} {step}");
+                assert!(ticket.issues().is_empty(), "{symbol} {step}");
+            }
+        }
+
         // 1/64 of a point has six places, and the market is written in five.
         let note = PaperInstrument::chart("ZN=F", "ZN", DataSource::Yahoo);
         let price = 112.015_625;

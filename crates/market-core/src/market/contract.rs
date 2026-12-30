@@ -683,6 +683,10 @@ mod tests {
             ("ZN=F", 112.015_64, 112.015_64),
             ("ZN=F", 112.01, 112.01),
             ("GC=F", 3783.33, 3783.33),
+            // A sign or a size no price has changes nothing about the rule.
+            ("ZN=F", -112.015_62, -112.015_625),
+            ("ZN=F", f64::MAX, f64::MAX),
+            ("ZN=F", f64::INFINITY, f64::INFINITY),
         ] {
             assert_eq!(
                 find(symbol).expect(symbol).typed(typed),
