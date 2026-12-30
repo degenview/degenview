@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 4,
+    "text": {
+      "en": "Polymarket charts load on timeframes longer than a day, such as weekly and monthly.",
+      "de": "Polymarket-Charts laden auch bei Zeiteinheiten über einem Tag, etwa Woche und Monat.",
+      "es": "Los gráficos de Polymarket cargan en marcos temporales superiores a un día, como el semanal y el mensual.",
+      "hi": "Polymarket चार्ट अब एक दिन से लंबे टाइमफ़्रेम पर भी लोड होते हैं, जैसे साप्ताहिक और मासिक।",
+      "pl": "Wykresy Polymarket wczytują się na interwałach dłuższych niż dzień, na przykład tygodniowym i miesięcznym.",
+      "ru": "Графики Polymarket загружаются на таймфреймах длиннее дня, например недельном и месячном.",
+      "zh": "Polymarket 图表现在可以在超过一天的周期（如周线和月线）上加载。",
+      "zh-Hant": "Polymarket 圖表現在可以在超過一天的週期（例如週線和月線）上載入。"
+    }
+  }
+]
