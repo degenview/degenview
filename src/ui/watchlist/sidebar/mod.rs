@@ -177,6 +177,9 @@ pub struct WatchlistSidebarInput<'a> {
     pub today: Day,
     /// The market's newest daily volume and its average, once read.
     pub volume: &'a dyn Fn(&InstrumentId) -> Option<DayVolume>,
+    /// A drawing is selected on one of the tab's charts, so the arrows nudge it there instead
+    /// of walking the rows.
+    pub arrows_nudge_a_drawing: bool,
 }
 
 #[derive(Clone, Debug)]
