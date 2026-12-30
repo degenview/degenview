@@ -7,7 +7,10 @@ use degenview_doji::history::History;
 
 impl Store {
     pub fn doji_prefs(&self) -> DojiPrefs {
-        self.setting(PREFS_KEY).unwrap_or_default()
+        let mut prefs: DojiPrefs = self.setting(PREFS_KEY).unwrap_or_default();
+        // Having read it for either source is having read it.
+        prefs.disclosed |= std::mem::take(&mut prefs.claude_disclosed);
+        prefs
     }
 
     pub fn set_doji_prefs(&self, prefs: &DojiPrefs) -> rusqlite::Result<()> {
@@ -71,6 +74,15 @@ mod tests {
             .set_setting(PREFS_KEY, &serde_json::json!({"mode": "autopilot"}))
             .unwrap();
         assert_eq!(store.doji_prefs(), DojiPrefs::default());
+    }
+
+    #[test]
+    fn what_was_read_for_claude_code_alone_is_not_asked_again() {
+        let store = store();
+        store
+            .set_setting(PREFS_KEY, &serde_json::json!({"claudeDisclosed": true}))
+            .unwrap();
+        assert!(store.doji_prefs().disclosed);
     }
 
     #[test]

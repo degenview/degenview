@@ -20,17 +20,58 @@ pub fn show_escapable<R>(
     width: f32,
     body: impl FnOnce(&mut Ui) -> R,
 ) -> (R, bool) {
+    let (inner, escaped, _) = escapable(ctx, id, width, egui::Modal::default_area(id), body);
+    (inner, escaped)
+}
+
+/// How the user asked to put a sheet away.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Dismiss {
+    Escape,
+    ClickOutside,
+}
+
+/// A sheet that Esc and a click on the dimmed area around it both ask to put away, each on the
+/// terms of [`show_escapable`] and [`show_dismissable`]. For one whose height changes while it is
+/// used: its top stays where a sheet `tallest` high would be centred, so it grows downwards and
+/// nothing moves under the pointer.
+pub fn show_dismissable_from_top<R>(
+    ctx: &egui::Context,
+    id: Id,
+    width: f32,
+    tallest: f32,
+    body: impl FnOnce(&mut Ui) -> R,
+) -> (R, Option<Dismiss>) {
+    let top = ((ctx.content_rect().height() - tallest) / 2.0).max(8.0);
+    let area = egui::Modal::default_area(id).anchor(egui::Align2::CENTER_TOP, Vec2::new(0.0, top));
+    let (inner, escaped, outside) = escapable(ctx, id, width, area, body);
+    let asked = match (escaped, outside) {
+        (true, _) => Some(Dismiss::Escape),
+        (false, true) => Some(Dismiss::ClickOutside),
+        (false, false) => None,
+    };
+    (inner, asked)
+}
+
+fn escapable<R>(
+    ctx: &egui::Context,
+    id: Id,
+    width: f32,
+    area: egui::Area,
+    body: impl FnOnce(&mut Ui) -> R,
+) -> (R, bool, bool) {
     // All of this as the press found it: drawing the body closes what Esc closes.
     let popover = popover::is_open(ctx);
     let typing = focus::was_typing(ctx, id);
-    let shown = modal(ctx, id, width, body);
+    let shown = modal(ctx, id, width, area, body);
     focus::note_typing(ctx, id);
     let escaped = shown.is_top_modal
         && !shown.any_popup_open
         && !popover
         && !typing
         && ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
-    (shown.inner, escaped)
+    let outside = shown.backdrop_response.clicked() && !shown.any_popup_open;
+    (shown.inner, escaped, outside)
 }
 
 /// `show`, also saying whether the dimmed area around the sheet was clicked. A click that only
@@ -41,7 +82,7 @@ pub fn show_dismissable<R>(
     width: f32,
     body: impl FnOnce(&mut Ui) -> R,
 ) -> (R, bool) {
-    let shown = modal(ctx, id, width, body);
+    let shown = modal(ctx, id, width, egui::Modal::default_area(id), body);
     let outside = shown.backdrop_response.clicked() && !shown.any_popup_open;
     (shown.inner, outside)
 }
@@ -64,9 +105,11 @@ fn modal<R>(
     ctx: &egui::Context,
     id: Id,
     width: f32,
+    area: egui::Area,
     body: impl FnOnce(&mut Ui) -> R,
 ) -> egui::ModalResponse<R> {
     egui::Modal::new(id)
+        .area(area)
         .backdrop_color(Color32::from_black_alpha(110))
         .frame(
             egui::Frame::new()

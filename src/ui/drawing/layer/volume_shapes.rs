@@ -50,7 +50,7 @@ pub(super) fn project(
 
 /// The bar a time falls on, as an index into the bars the chart draws (never before the first).
 fn bar_at(proj: &Projection, time_ms: i64) -> usize {
-    proj.times.index_of(time_ms).round().max(0.0) as usize
+    proj.times.index_of(time_ms).max(0.0) as usize
 }
 
 fn faded(color: Rgba, factor: f32) -> Rgba {

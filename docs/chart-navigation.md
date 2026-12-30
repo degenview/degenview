@@ -15,7 +15,7 @@ anything but the frame's `View`.
 | `horizontal.visible` | Bars across the plot (zoom), 20 to the larger of the bars held and the default 120, so a short series (young pool, coarse timeframe) keeps a deep market's bar width and leaves blank space on the left rather than jumping to fit. Saved as `candle_count`. |
 | `horizontal.right_offset` | Bars scrolled back from the newest, as an `f64`. Negative is empty space past the newest bar. `0` is *follow latest*. |
 | `vertical.zoom` | The price-axis drag's stretch of the *automatic* range about its centre. Saved as `y_zoom`. |
-| `vertical.manual` | A price range the user placed by dragging the chart. While set, autoscale is off. |
+| `vertical.manual` | A price range the user placed: a drag of the plot with autoscale off, Zoom In, or the price menu's Auto. While set, autoscale is off. |
 
 `canvas::visible_window(len, visible, right_offset, reserved)` turns it into the bars to draw. The
 offset is continuous, so the first and last bar may be cut by the plot's edge; `Window::lead` is
@@ -52,7 +52,7 @@ measurement](drawing-tools.md) leaves the axes and panes to be dragged.
 | --- | --- |
 | Drag the plot | Pan. Follows the pointer exactly (`PanGesture`: measured from the press, no rounding, no dead zone, no jump on release). |
 | Shift + drag, cursor in hand | On empty plot or an unselected drawing [measures](drawing-tools.md#measuring-with-shift) instead of panning; on a selected drawing [drags it held](drawing-tools.md#shift-on-lines-and-channels). |
-| … vertical part | Once the drag strays 4 pt vertically the price range goes with it and autoscale turns off; the distance already travelled counts, so the chart never lags. A drag that stays horizontal leaves autoscale on. |
+| … vertical part | Follows the price scale menu's **Auto (fits data to screen)** (`VerticalViewport::is_default`). Checked: the drag scrolls through time only, however far it strays up or down, and the prices stay fitted. Unchecked (a placed or stretched range): the press pins the range shown and the drag moves it both ways. |
 | Drag a script pane | Pans through time only: panes share the time window. |
 | Drag, wheel or pinch on a script pane's value scale | Stretches that pane's values about the centre of the range its script fits, with the price axis' speed and limits. Autoscale stays on. A folded pane and one with no output have no scale to take. Not a step on the undo stack. |
 | Double-click a script pane's value scale | That pane back to the fitted range. The Reset button and ⌥R reset every pane. |
@@ -63,6 +63,7 @@ measurement](drawing-tools.md) leaves the axes and panes to be dragged.
 | Reset button | Both of the above. |
 | Alt+R (⌥R), the plot or time-axis menu's Reset chart view | The same, on the focused chart (the menu: the clicked one). Linked charts follow all three. A text field keeps the key. |
 | Scroll / zoom buttons | As before; the scroll buttons stop at the newest bar, only a drag goes on into empty space. |
+| Alt+G (⌥G), the navigation group's calendar button, the plot or time-axis menu's Go to date… | [Go to](#go-to) on the focused chart (the button and the menu: the one clicked). |
 | Scroll to the most recent bar button, Alt+Shift+→ (⌥⇧→) | `right_offset = 0` (`HorizontalViewport::follow_latest`): the newest bar goes back to where the right margin puts it, the zoom and the price range stay. The shortcut acts on the focused chart, linked charts follow, a text field keeps the key. See [the button](#scroll-to-the-most-recent-bar-button). |
 | Wheel | Zoom the bars about the right edge, as the time-axis drag and the zoom buttons do (`HorizontalViewport::zoom_at` with the anchor at 1, which is `set_visible`). |
 | Ctrl/⌘ + wheel, trackpad pinch | Zoom the bars about the pointer: the bar under it stays under it (`zoom_at`; `f` is the pointer's fraction of the plot's width, `right_offset += (1 − f)(S − S′)` for `S` slots before and `S′` after, the offset moved before it is clamped). Ctrl/⌘ + wheel steps as the plain wheel does; a pinch is egui's zoom factor (spreading shows fewer bars). A pointer off the plot zooms about the right edge. |
@@ -309,6 +310,44 @@ page was cut by the request, so a bar is never split across two pages.
 
 There is no loading indicator; the view does not move while a page loads.
 
+## Go to
+
+TradingView's "Go to" sheet (`ui::chart::go_to_sheet`), with its Date and Custom range tabs.
+`workspace::go_to` owns it; dates and times are in the chart's time zone, and days after today cannot
+be picked on the calendar. Today is the newest bar's day where that is dated past the wall clock's.
+The calendar's title leads to lists of months and years. A click outside the sheet closes it, as
+Cancel does; Esc stops a load first and closes on the next press. Return with nothing focused is
+"Go to" (`kit::focus::default_enter`).
+
+`model::chart::go_to` says which candle a moment falls on, as TradingView picks it (measured
+2026-12-30 on 1h and 1D): the one it is inside, or, where the market was shut then (a night, a
+weekend, a holiday), the next one; the newest where none comes after. Both ends of a range follow the
+same rule. A price-based chart goes to its own bars of those candles. The range fields open on the
+first and last bar on screen; left as written they carry the bars' instants, so the hour a clock
+falls back over is not read twice.
+
+- **Date** puts that bar in the middle at the zoom already set, with the [bar marker](#scrolling-to-a-bar).
+- **Custom range** fits exactly the bars from one moment to the other across the plot, at least two
+  of them, so the zoom may go below the usual 20 bars, down to `MIN_ZOOM`; a view that tight zooms
+  both ways from where it is. A range shorter than the right margin itself leaves the margin out
+  (`ChartViewport::margin_folded`, saved with the chart). It returns once zoomed out far enough
+  (`ChartCard::unfold_margin`), with "Scroll to the latest bar", when a linked chart leads back to
+  the newest bar, and with a view reset.
+  TradingView stops zooming out at a few pixels a bar and then keeps the end of a wide range; this
+  chart has no such limit and shows all of it.
+- Either refits the price scale to the bars shown. A price range the user had placed is placed
+  again on those bars, so "Auto" stays off. Linked charts follow, as they do any pan. It is not an
+  undo step.
+
+**Older history** is loaded first (`Chart::seek`, the same pages as [scrolling back](#older-history),
+asked until the moment is held), while the sheet says so and Cancel stops it. Unlike the logs'
+"Scroll to bar", scripts run again over the longer history. Where there is nothing older (the source
+does not page, its history starts later, or the chart holds `history::FULL_CANDLES` bars) the chart
+goes to its oldest bar, in the middle of the plot, and says so.
+
+The button is on the workspace's charts only (`ChartCard::offer_go_to`), not on Pine Studio's preview,
+and only where the plot has room for it beside the other controls (`buttons::navigation_group`).
+
 ## Scrolling to a bar
 
 `ChartCard::scroll_to_time(time_ms, candles)` puts the bar holding a time in the middle of the view
@@ -356,9 +395,14 @@ compared.
 
 **Not verified against TradingView.** TradingView's public docs do not state axis-drag direction,
 double-click behavior, right-side whitespace limits, or when autoscale turns off. These are
-inferred: dragging the body vertically turns autoscale off; dragging the price axis keeps it on
-(the app's existing behavior); the time axis stretches with the newest bar fixed; the 4 pt
-vertical lock-in. Check them against the product before calling any of them final.
+inferred: the time axis stretches with the newest bar fixed. Check it against the product before
+calling it final.
+
+**Observed on tradingview.com** (BTCUSDT 1D, web, 2026-12-30): with Auto checked a diagonal drag of
+the plot leaves it checked and the prices stay fitted; dragging the price axis unchecks it; with it
+unchecked a drag of the plot moves the prices. Here an axis drag stretches the fitted range, which
+the menu also shows as unchecked but which still refits while the time is scrolled or zoomed, until a
+drag of the plot pins it.
 
 ## Not done
 

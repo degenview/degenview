@@ -146,7 +146,7 @@ fn the_last_prices_label_and_line_are_hidden_apart() {
             let appearance = harness.card.appearance_mut();
             appearance.style.chart_type = chart_type;
             appearance.canvas.last_price_label = label;
-            appearance.canvas.last_price_line.visible = line;
+            appearance.canvas.last_price_line = line;
             let (drawn, _) = harness.draw();
             let counts = drawn.texts.iter().any(|(_, text, _)| text == "02:05");
             let dash = theme::text_secondary().gamma_multiply(0.7);

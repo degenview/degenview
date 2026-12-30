@@ -60,6 +60,10 @@ pub struct State {
     next_dock: Option<Dock>,
     /// The mode switch does not fit beside the buttons and has a row above them.
     switch_apart: bool,
+    /// The box was clicked, so what a message sends is said, if it has not been read yet.
+    box_clicked: bool,
+    /// How tall the empty chat was on the last frame, to centre it.
+    empty_height: f32,
 }
 
 /// What the window asks of the app.
@@ -286,7 +290,7 @@ fn chat(
 
     let mut chat = ui.new_child(UiBuilder::new().max_rect(content.shrink2(vec2(12.0, 0.0))));
     chat.set_clip_rect(content.intersect(ui.clip_rect()));
-    transcript::pinned(&mut chat, host, pending, output);
+    transcript::pinned(&mut chat, host, state, pending, output);
     if host.history_open() {
         body::history(&mut chat, host, state);
     } else {

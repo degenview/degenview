@@ -446,7 +446,7 @@ fn the_last_prices_label_and_line_toggle_apart_on_the_clicked_chart_only() {
     let second = rig.chart("ETHUSDT", 50.0);
     let shown = |rig: &mut Rig, id| {
         let canvas = rig.chart_mut(id).chart.appearance().canvas;
-        (canvas.last_price_label, canvas.last_price_line.visible)
+        (canvas.last_price_label, canvas.last_price_line)
     };
     let context = rig.open(first, 100.0);
     rig.run(context.clone(), Command::ToggleLastPriceLabel);
@@ -454,8 +454,18 @@ fn the_last_prices_label_and_line_toggle_apart_on_the_clicked_chart_only() {
     rig.run(context.clone(), Command::ToggleLastPriceLine);
     assert_eq!(shown(&mut rig, first), (false, false));
     assert_eq!(shown(&mut rig, second), (true, true));
-    rig.run(context, Command::ToggleLastPriceLabel);
+    rig.run(context.clone(), Command::ToggleLastPriceLabel);
     assert_eq!(shown(&mut rig, first), (true, false));
+
+    let high_low = |rig: &mut Rig, id| {
+        let canvas = rig.chart_mut(id).chart.appearance().canvas;
+        (canvas.high_low_label, canvas.high_low_line)
+    };
+    rig.run(context.clone(), Command::ToggleHighLowLabel);
+    assert_eq!(high_low(&mut rig, first), (true, false));
+    rig.run(context, Command::ToggleHighLowLine);
+    assert_eq!(high_low(&mut rig, first), (true, true));
+    assert_eq!(high_low(&mut rig, second), (false, false));
 }
 
 #[test]
@@ -1173,7 +1183,7 @@ fn the_menu_built_for_a_snapshot_matches_its_chart() {
         })
         .collect();
     assert_eq!(labels[0], "Reset chart view");
-    assert_eq!(labels[1], "Copy price 120.00");
+    assert_eq!(labels[2], "Copy price 120.00");
     assert!(
         labels
             .iter()

@@ -45,7 +45,6 @@ pub mod sheet_parts;
 pub mod source_logo;
 pub mod sparkline;
 pub mod split;
-pub mod split_color_well;
 mod star;
 mod steps;
 mod tab_bar;
@@ -75,8 +74,9 @@ pub use field::{
     search_field,
 };
 pub use form::{
-    STEPPER_SIZE, Segment, StepDirection, color_well, paint_switch, segmented, segmented_filling,
-    segments, segments_filling, segments_width, stepper, stepper_arrows, switch, switch_row,
+    STEPPER_SIZE, Segment, StepDirection, color_well, color_well_split, paint_switch, segmented,
+    segmented_filling, segments, segments_filling, segments_width, stepper, stepper_arrows, switch,
+    switch_row,
 };
 pub use menu::{
     HEADING_INSET, MenuRow, ModelMenuEvent, context_popup, fitted_context_menu,
@@ -97,7 +97,6 @@ pub use pill::{
     tile_chip_text_width, value_chip,
 };
 pub use promise::promises;
-pub use split_color_well::split_color_well;
 pub use star::{paint_star, star_button};
 pub use steps::{Opens, Step, steps, steps_bare};
 pub use tab_bar::{
@@ -105,8 +104,8 @@ pub use tab_bar::{
     tab_bar_tight,
 };
 pub use text::{
-    BOLD, MEDIUM, REGULAR, SEMIBOLD, centered_paragraph, digits, galley, galley_fitted, galley_on,
-    galley_rows, galley_words, paragraph, size, text,
+    BOLD, MEDIUM, REGULAR, SEMIBOLD, centered_paragraph, digits, galley, galley_centred,
+    galley_fitted, galley_on, galley_rows, galley_words, paragraph, size, text,
 };
 pub use text_edit::TextEdit;
 pub use ticker_icon::{

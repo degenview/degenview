@@ -26329,8 +26329,8 @@ msgid "Sign in to Claude Code: run `claude auth login`."
 msgstr "Claude Code में साइन इन करें: `claude auth login` चलाएँ।"
 
 #: src/ui/doji/
-msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
-msgstr "आपके संदेश और उनका उत्तर देने के लिए Doji जो पढ़ता है (कीमतें, ड्रॉइंग, स्क्रिप्ट और चार्ट चित्र), इस कंप्यूटर के Claude Code द्वारा आपके अपने Claude साइन-इन से Anthropic को भेजे जाते हैं; Doji उसे कभी न देखता है न रखता है। सब्सक्रिप्शन का उपयोग किसलिए हो सकता है, यह Anthropic तय करता है: संदेह हो तो इसके बजाय API कुंजी का उपयोग करें।"
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), go to whoever answers: your AI provider from Settings ▸ AI, or Anthropic through Claude Code under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key."
+msgstr "आपके संदेश, और उनका उत्तर देने के लिए Doji जो पढ़ता है (कीमतें, ड्रॉइंग, स्क्रिप्ट और चार्ट की तस्वीरें), उत्तर देने वाले के पास जाते हैं: सेटिंग्स ▸ AI वाला आपका AI प्रदाता, या Claude Code के ज़रिए आपके अपने Claude साइन-इन से Anthropic, जिसे Doji कभी नहीं देखता और न रखता है। सब्सक्रिप्शन किस काम में लिया जा सकता है, यह Anthropic तय करता है: संदेह हो तो API कुंजी इस्तेमाल करें।"
 
 #: src/ui/doji/transcript.rs
 msgid "Asked"
@@ -27295,6 +27295,14 @@ msgstr "MetaTrader अपनी कैंडल पर ब्रोकर का
 msgid "Not a MetaTrader 5 symbol like EURUSD"
 msgstr "यह EURUSD जैसा MetaTrader 5 सिंबल नहीं है"
 
+#: src/model/watchlist/text.rs
+msgid "CoinGecko coins are written by their id, like bitcoin or wrapped-bitcoin"
+msgstr "CoinGecko के कॉइन उनकी ID से लिखे जाते हैं, जैसे bitcoin या wrapped-bitcoin"
+
+#: src/model/watchlist/text.rs
+msgid "DEXScreener markets are written as a pool address, like solana/ADDRESS"
+msgstr "DEXScreener के बाज़ार पूल एड्रेस के रूप में लिखे जाते हैं, जैसे solana/ADDRESS"
+
 #: src/service/provider_message.rs
 #: src/ui/settings/metatrader.rs
 msgid "Open MetaTrader 5 and sign in to see its prices"
@@ -27720,10 +27728,145 @@ msgstr "डेमो कुंजियाँ सिर्फ़ डेमो �
 msgid "Buy & hold"
 msgstr "खरीदें और रखें"
 
+#: src/ui/pine/metric_help.rs
+msgid "Profit of the closed trades after costs. The percentage also counts open positions."
+msgstr "लागत घटाने के बाद बंद ट्रेडों का मुनाफ़ा। प्रतिशत में खुली पोज़िशन भी गिनी जाती हैं।"
+
+#: src/ui/pine/metric_help.rs
+msgid "Share of the closed trades that made money. How large the wins and losses are matters as much."
+msgstr "बंद ट्रेडों में मुनाफ़े वाले ट्रेडों का हिस्सा। मुनाफ़े और नुकसान कितने बड़े हैं, यह भी उतना ही मायने रखता है।"
+
+#: src/ui/pine/metric_help.rs
+msgid "Total gains divided by total losses. Above 1 the trades made money, below 1 they lost it."
+msgstr "कुल मुनाफ़े को कुल नुकसान से भाग। 1 से ऊपर ट्रेडों ने पैसा कमाया, 1 से नीचे गँवाया।"
+
+#: src/ui/pine/metric_help.rs
+msgid "The largest fall of the equity from a peak, in percent of that peak and in money. Smaller is better."
+msgstr "शिखर से इक्विटी की सबसे बड़ी गिरावट, उस शिखर के प्रतिशत में और पैसे में। कम बेहतर है।"
+
+#: src/ui/pine/metric_help.rs
+msgid "How many trades were closed. The fewer there are, the less the other figures prove. A partial exit counts as a trade of its own."
+msgstr "कितने ट्रेड बंद हुए। ये जितने कम हों, बाकी आँकड़े उतना ही कम साबित करते हैं। आंशिक निकास अलग ट्रेड गिना जाता है।"
+
+#: src/ui/pine/metric_help.rs
+msgid "Net profit per closed trade. A small one can vanish with higher costs."
+msgstr "हर बंद ट्रेड पर शुद्ध मुनाफ़ा। छोटा मुनाफ़ा अधिक लागत में खत्म हो सकता है।"
+
+#: src/ui/pine/metric_help.rs
+msgid "Gain or loss of the positions still open at the last bar. It is not final until they close."
+msgstr "आखिरी बार पर खुली पोज़िशन का मुनाफ़ा या नुकसान। बंद होने तक यह अंतिम नहीं है।"
+
+#: src/ui/pine/metric_help.rs
+msgid "The account at the last bar, open positions included."
+msgstr "आखिरी बार पर खाता, खुली पोज़िशन सहित।"
+
+#: src/ui/pine/metric_help.rs
+msgid "Return from buying at the first trade's entry price and holding to the last bar, without costs."
+msgstr "पहले ट्रेड की एंट्री कीमत पर खरीदकर आखिरी बार तक रखने का रिटर्न, बिना लागत के।"
+
+#: src/ui/pine/metric_help.rs
+msgid "What each order is charged, as the script sets it. With none, the result leaves out fees a real account pays."
+msgstr "हर ऑर्डर पर लगने वाला शुल्क, जैसा स्क्रिप्ट में तय है। शुल्क न होने पर नतीजे में वह लागत नहीं होती जो असली खाता चुकाता है।"
+
+#: src/ui/pine/metric_help.rs
+msgid "How many ticks worse market and stop orders fill, as the script sets it. With none, the result assumes perfect fills."
+msgstr "मार्केट और स्टॉप ऑर्डर कितने टिक खराब कीमत पर पूरे होते हैं, जैसा स्क्रिप्ट में तय है। न होने पर नतीजा एकदम सही कीमत मानकर चलता है।"
+
+#: src/ui/pine/metric_help.rs
+msgid "Average monthly return of the trades above the risk-free rate, divided by how much the returns vary. Runs under three months use daily returns. Needs at least two trades. Higher is better."
+msgstr "जोखिम-मुक्त दर से ऊपर ट्रेडों का औसत मासिक रिटर्न, रिटर्न के उतार-चढ़ाव से विभाजित। तीन महीने से छोटे रन में दैनिक रिटर्न लिए जाते हैं। कम से कम दो ट्रेड चाहिए। अधिक बेहतर है।"
+
+#: src/ui/pine/metric_help.rs
+msgid "Like the Sharpe ratio, but only returns below the risk-free rate count as risk. Higher is better."
+msgstr "शार्प अनुपात जैसा, पर केवल जोखिम-मुक्त दर से कम रिटर्न ही जोखिम गिने जाते हैं। अधिक बेहतर है।"
+
+#: src/ui/pine/metric_help.rs
+msgid "Yearly growth divided by the deepest fall from a peak in percent. Above 1 a year's growth exceeds that fall, below 0 the account shrank."
+msgstr "वार्षिक वृद्धि को शिखर से प्रतिशत में सबसे गहरी गिरावट से भाग। 1 से ऊपर साल भर की वृद्धि उस गिरावट से अधिक है, 0 से नीचे खाता घटा है।"
+
+#: src/ui/pine/metric_help.rs
+msgid "Returns of the good days added up, divided by those of the bad days, open positions included. Above 1 the good days outweigh the bad. A bar longer than a day counts as one."
+msgstr "अच्छे दिनों के रिटर्न का योग, बुरे दिनों के रिटर्न के योग से विभाजित, खुली पोज़िशन सहित। 1 से ऊपर अच्छे दिन भारी पड़ते हैं। एक दिन से लंबा बार एक दिन गिना जाता है।"
+
+#: src/ui/pine/metric_help.rs
+msgid "Growth of the account per year, compounded, over all the bars of the run, those before the first trade included."
+msgstr "खाते की सालाना चक्रवृद्धि वृद्धि, रन के सभी बारों पर, पहले ट्रेड से पहले वाले भी शामिल।"
+
+#: src/ui/pine/metric_help.rs
+msgid "How much the daily returns vary, scaled to a year, open positions included. Lower means a steadier account. A bar longer than a day gives one return."
+msgstr "दैनिक रिटर्न कितना बदलते हैं, सालाना पैमाने पर, खुली पोज़िशन सहित। कम यानी खाता अधिक स्थिर। एक दिन से लंबा बार एक रिटर्न देता है।"
+
+#: src/ui/pine/metric_help.rs
+msgid "What the account made, divided by its largest drawdown in money. Above 1 it made more than that fall, below 0 it lost."
+msgstr "खाते की कमाई को पैसे में उसके सबसे बड़े ड्रॉडाउन से भाग। 1 से ऊपर कमाई उस गिरावट से अधिक है, 0 से नीचे खाते ने गँवाया।"
+
+#: src/ui/pine/metric_help.rs
+msgid "The average winning trade divided by the average losing one. Below 1 the strategy has to win more often than it loses."
+msgstr "औसत मुनाफ़े वाले ट्रेड को औसत नुकसान वाले ट्रेड से भाग। 1 से नीचे रणनीति को हारने से ज़्यादा बार जीतना होगा।"
+
+#: src/ui/pine/metric_help.rs
+msgid "The middle result of the simulation: half the runs ended above it, half below."
+msgstr "सिमुलेशन का बीच का नतीजा: आधे रन इससे ऊपर खत्म हुए, आधे नीचे।"
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or worse."
+msgstr "लगभग 5% रन इस नतीजे या इससे बुरे पर खत्म हुए।"
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or better."
+msgstr "लगभग 5% रन इस नतीजे या इससे बेहतर पर खत्म हुए।"
+
+#: src/ui/pine/metric_help.rs
+msgid "Share of the runs that ended with less than the starting capital. Zero does not rule out a loss in trading."
+msgstr "उन रनों का हिस्सा जो शुरुआती पूँजी से कम पर खत्म हुए। शून्य होने पर भी असली ट्रेडिंग में नुकसान हो सकता है।"
+
+#: src/ui/pine/metric_help.rs
+msgid "The middle of the runs' largest drawdowns: half of them fell deeper."
+msgstr "सभी रनों के सबसे बड़े ड्रॉडाउन का बीच का मान: आधे रन इससे ज़्यादा गिरे।"
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs fell deeper than this at some point."
+msgstr "लगभग 5% रन किसी समय इससे ज़्यादा गिरे।"
+
 #: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
-msgid "Sharpe ratio"
-msgstr "शार्प अनुपात"
+msgid "CAGR and Calmar need a run of 30 days, Omega and annual volatility 30 daily returns."
+msgstr "CAGR और कैल्मर के लिए 30 दिनों का रन चाहिए, ओमेगा और वार्षिक अस्थिरता के लिए 30 दैनिक रिटर्न।"
+
+#: src/ui/pine/metric_help.rs
+msgid "Annual volatility"
+msgstr "वार्षिक अस्थिरता"
+
+#: src/ui/pine/metric_help.rs
+msgid "Avg win / avg loss"
+msgstr "औसत लाभ / औसत हानि"
+
+#: src/ui/pine/metric_help.rs
+msgid "CAGR"
+msgstr "CAGR"
+
+#: src/ui/pine/metric_help.rs
+msgid "Calmar"
+msgstr "कैल्मर"
+
+#: src/ui/pine/metric_help.rs
+msgid "Omega"
+msgstr "ओमेगा"
+
+#: src/ui/pine/metric_help.rs
+msgid "Recovery factor"
+msgstr "रिकवरी फ़ैक्टर"
+
+#: src/pine_studio/drawer/figures.rs
+msgid "Risk and return"
+msgstr "जोखिम और रिटर्न"
+
+#: src/ui/pine/metric_help.rs
+msgid "Sharpe"
+msgstr "शार्प"
+
+#: src/ui/pine/metric_help.rs
+msgid "Sortino"
+msgstr "सॉर्टिनो"
 
 #: src/pine_studio/drawer/figures.rs
 #: src/ui/pine/report.rs
@@ -27955,32 +28098,70 @@ msgstr "क्रेडेंशियल हटाए नहीं जा स�
 msgid "The credentials could not be saved: {error}"
 msgstr "क्रेडेंशियल सहेजे नहीं जा सके: {error}"
 
-msgid "Last price color follows price change color by default"
-msgstr "Last price color follows price change color by default"
+msgid "Go to date"
+msgstr "तारीख पर जाएँ"
 
-msgid "Maximum price"
-msgstr "Maximum price"
+msgid "Go to date…"
+msgstr "तारीख पर जाएँ…"
 
-msgid "Maximum price label"
-msgstr "Maximum price label"
+msgid "Go to"
+msgstr "यहाँ जाएँ"
 
-msgid "Maximum price line"
-msgstr "Maximum price line"
+msgid "Custom range"
+msgstr "कस्टम रेंज"
 
-msgid "Minimum price"
-msgstr "Minimum price"
+msgid "Enter the date as YYYY-MM-DD."
+msgstr "तारीख YYYY-MM-DD के रूप में लिखें।"
 
-msgid "Minimum price label"
-msgstr "Minimum price label"
+msgid "Enter the date as YYYY-MM-DD and the time as HH:MM."
+msgstr "तारीख YYYY-MM-DD और समय HH:MM के रूप में लिखें।"
 
-msgid "Minimum price line"
-msgstr "Minimum price line"
+msgid "The start of the range is after its end."
+msgstr "रेंज की शुरुआत उसके अंत के बाद है।"
 
-msgid "The highest price in view: its tag on the price axis and its line across the chart."
-msgstr "The highest price in view: its tag on the price axis and its line across the chart."
+msgid "Loading older history…"
+msgstr "पुराना इतिहास लोड हो रहा है…"
 
-msgid "The last price: its tag on the price axis and its line across the chart."
-msgstr "The last price: its tag on the price axis and its line across the chart."
+msgid "Older history could not be loaded. Try again."
+msgstr "पुराना इतिहास लोड नहीं हो सका। फिर कोशिश करें।"
 
-msgid "The lowest price in view: its tag on the price axis and its line across the chart."
-msgstr "The lowest price in view: its tag on the price axis and its line across the chart."
+msgid "This chart has no bars that far back, so it went to the oldest one."
+msgstr "इस चार्ट में इतनी पुरानी कैंडल नहीं हैं, इसलिए यह सबसे पुरानी पर गया।"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "हीटमैप के रूप में दिखाएँ"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "सूची के रूप में दिखाएँ"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price labels"
+msgstr "हाई और लो कीमत के टैग"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price lines"
+msgstr "हाई और लो कीमत की लाइनें"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "High and low"
+msgstr "हाई और लो"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The newest price: its label on the price axis and its line across the chart. It takes the color of the price change."
+msgstr "सबसे नई कीमत: कीमत अक्ष पर उसका लेबल और चार्ट के आर-पार उसकी लाइन। इसका रंग कीमत के बदलाव के अनुसार होता है।"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The highest and lowest prices in view: their labels on the price axis and their lines across the chart."
+msgstr "दिख रही सबसे ऊँची और सबसे नीची कीमत: कीमत अक्ष पर उनके लेबल और चार्ट के आर-पार उनकी लाइनें।"
+
+#: src/model/labels.rs
+msgctxt "highest price tag"
+msgid "High"
+msgstr "हाई"
+
+#: src/model/labels.rs
+msgctxt "lowest price tag"
+msgid "Low"
+msgstr "लो"

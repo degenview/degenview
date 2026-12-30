@@ -456,13 +456,13 @@ impl ChartCard {
         view: &View,
         style: &CanvasStyle,
         last_price_tag: Option<TagBand>,
-        session: Option<SessionTag>,
+        named: Vec<NamedTag>,
         delayed_tag: Option<TagBand>,
     ) {
         let half = style.tag_half_height();
         let format = self.appearance.price_format();
         let mode = view.scale.mode;
-        let mut axis: Vec<(f32, Color32, String)> = Vec::new();
+        let mut axis: Vec<AxisTag<(String, Option<&'static str>)>> = Vec::new();
         let mut inside: Vec<(f32, Color32, String)> = Vec::new();
         for line in frame
             .lines
@@ -478,16 +478,18 @@ impl ChartCard {
             if !plot.y_range().contains(y) {
                 continue;
             }
-            let tag = (y, line.color(), line.text(value, mode, format));
+            let text = line.text(value, mode, format);
             match line.mapping {
-                Mapping::Main { .. } => axis.push(tag),
-                _ => inside.push(tag),
+                Mapping::Main { .. } => axis.push((y, line.color(), (text, None))),
+                _ => inside.push((y, line.color(), text)),
             }
         }
-        if let Some(session) = &session {
-            axis.push((session.y, session.color, session.price.clone()));
-        }
-        for (y, fill, text) in spread(axis, half, plot, last_price_tag) {
+        axis.extend(
+            named
+                .into_iter()
+                .map(|tag| (tag.y, tag.color, (tag.price, Some(tag.name)))),
+        );
+        for (y, fill, (text, name)) in spread(axis, half, plot, last_price_tag) {
             let tag = price_text::axis_tag(
                 axis_painter,
                 (plot.right(), rect.right()),
@@ -495,14 +497,10 @@ impl ChartCard {
                 &[&text],
                 &style.price_font(),
             );
-            // "Pre" or "Post" beside the session's tag, wherever it was placed.
-            if let Some(session) = session
-                .as_ref()
-                .filter(|session| session.color == fill && session.price == text)
-            {
+            // The word beside a named tag ("Pre", "High"), wherever it was placed.
+            if let Some(name) = name {
                 let ink = on_color(fill);
-                let name =
-                    axis_painter.layout_no_wrap(session.name.to_owned(), style.price_font(), ink);
+                let name = axis_painter.layout_no_wrap(name.to_owned(), style.price_font(), ink);
                 let chip = Rect::from_min_max(
                     Pos2::new(tag.left() - name.size().x - 10.0, y - half),
                     Pos2::new(tag.left() - 2.0, y + half),
@@ -580,8 +578,9 @@ pub(super) struct TagBand {
     pub left: f32,
 }
 
-/// The tag of an extended-hours price, and the word that stands beside it.
-pub(super) struct SessionTag {
+/// A price tag on the axis and the word that stands beside it: an extended-hours price, or the
+/// highest or lowest price in view.
+pub(super) struct NamedTag {
     pub y: f32,
     pub color: Color32,
     pub price: String,
@@ -589,7 +588,7 @@ pub(super) struct SessionTag {
 }
 
 /// One tag on the axis: where it is centred, what it is filled with, what it says.
-type AxisTag = (f32, Color32, String);
+type AxisTag<T> = (f32, Color32, T);
 
 /// Pushes tags apart so neighbours do not stack, keeping them in the plot and clear of `avoid`
 /// (the last price's tag, which the chart itself draws); top to bottom.
@@ -599,12 +598,12 @@ type AxisTag = (f32, Color32, String);
 /// other, nearest first, so no tag is ever pushed back over `avoid` by the edge of the plot. Only
 /// when there are more tags than the axis holds do they stack over the whole plot, as when there
 /// is nothing to avoid.
-pub(super) fn spread(
-    tags: Vec<AxisTag>,
+pub(super) fn spread<T>(
+    tags: Vec<AxisTag<T>>,
     half: f32,
     plot: Rect,
     avoid: Option<TagBand>,
-) -> Vec<AxisTag> {
+) -> Vec<AxisTag<T>> {
     let Some(band) = avoid else {
         return stack(tags, half, plot);
     };

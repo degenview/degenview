@@ -1152,6 +1152,78 @@ fn drawing_collections_list_what_is_alive() {
     assert_eq!(value(&session, "none"), RuntimeValue::Int(0));
 }
 
+/// TradingView, 2026-12-03: `box.all[1]` holds the boxes there were as the last bar ended.
+#[test]
+fn the_history_of_a_drawing_collection_is_the_list_as_the_bar_left_it() {
+    let session = run(
+        "var box first = box.new(0, 2.0, 1, 1.0)\n\
+         if bar_index == 2\n    box.new(2, 3.0, 3, 2.0)\n\
+         if bar_index == 3\n    box.delete(first)\n\
+         now = box.all.size()\n\
+         prev = box.all[1]\n\
+         before = na(prev) ? -1 : prev.size()\n\
+         two = bar_index > 1 ? array.size(box.all[2]) : -1\n\
+         sizes(int back) => bar_index >= back ? array.size(box.all[back]) : -1\n\
+         three = sizes(3)\n\
+         var int at_start = na\n\
+         if bar_index == 0\n    at_start := na(box.all[1]) ? 1 : 0",
+        4,
+    );
+    // The bars ended with 1, 1, 2 and 1 boxes.
+    for (name, expected) in [
+        ("now", 1),
+        ("before", 2),
+        ("two", 1),
+        ("three", 1),
+        ("at_start", 1),
+    ] {
+        assert_eq!(value(&session, name), RuntimeValue::Int(expected), "{name}");
+    }
+
+    let session = run(
+        "if bar_index == 0\n\
+         \x20   a = line.new(0, 1.0, 1, 2.0)\n\
+         \x20   b = line.new(0, 2.0, 1, 3.0)\n\
+         \x20   linefill.new(a, b)\n\
+         \x20   label.new(0, 1.0, \"a\")\n\
+         \x20   table.new(position.top_right, 1, 1)\n\
+         \x20   polyline.new(array.from(chart.point.from_index(0, 1.0), chart.point.from_index(1, 2.0)))\n\
+         lines = bar_index > 0 ? array.size(line.all[1]) : 0\n\
+         labels = bar_index > 0 ? array.size(label.all[1]) : 0\n\
+         tables = bar_index > 0 ? array.size(table.all[1]) : 0\n\
+         fills = bar_index > 0 ? array.size(linefill.all[1]) : 0\n\
+         polys = bar_index > 0 ? array.size(polyline.all[1]) : 0",
+        2,
+    );
+    for (name, expected) in [
+        ("lines", 2),
+        ("labels", 1),
+        ("tables", 1),
+        ("fills", 1),
+        ("polys", 1),
+    ] {
+        assert_eq!(value(&session, name), RuntimeValue::Int(expected), "{name}");
+    }
+
+    // TradingView, 2026-12-24: `array.clear(line.all[1])` runs and leaves the past list whole.
+    let session = run(
+        "line.new(bar_index, 1.0, bar_index + 1, 2.0)\n\
+         var int direct = na\nvar int kept = na\nvar int later = na\n\
+         if bar_index == 2\n\
+         \x20   array.clear(line.all[1])\n\
+         \x20   direct := array.size(line.all[1])\n\
+         \x20   held = line.all[1]\n\
+         \x20   array.clear(held)\n\
+         \x20   kept := array.size(line.all[1])\n\
+         if bar_index == 3\n\
+         \x20   later := array.size(line.all[2])",
+        4,
+    );
+    for name in ["direct", "kept", "later"] {
+        assert_eq!(value(&session, name), RuntimeValue::Int(2), "{name}");
+    }
+}
+
 #[test]
 fn array_methods_are_called_on_the_drawing_collections() {
     let session = run(
@@ -2418,7 +2490,7 @@ fn every_builtin_variable_the_catalog_lists_can_be_read() {
 fn a_function_local_keeps_a_history_per_call_site() {
     let session = run(
         "step() =>\n    v = bar_index * 2\n    v[1]\n\
-         grow(float src) =>\n    total = nz(total[1]) + src\n    total\n\
+         grow(float src) =>\n    var total = 0.0\n    total += src\n    total\n\
          edge(int period) =>\n    stamp = time(\"60\")\n    not na(stamp[1]) and stamp != stamp[1]\n\
          reads_chart() =>\n    close[1] + high[2]\n\
          a = step()\n\
@@ -4063,6 +4135,203 @@ fn a_typed_map_refuses_what_the_checker_could_not_see_it_was_given() {
     assert_eq!(runtime_error_code(&body), "PINE4040");
 }
 
+/// TradingView, 27 December 2026 (`mq.put("k", nz(mq.get("k")) + 1)` on a `map<string, int>`).
+#[test]
+fn nz_of_an_int_that_is_na_is_an_int() {
+    let session = run(
+        "var m = map.new<string, int>()\n\
+         m.put(\"k\", nz(m.get(\"k\")) + 1)\n\
+         count = m.get(\"k\")\n\
+         bump(map<string, int> of, string key) => of.put(key, nz(of.get(key)) + 1)\n\
+         bump(m, \"f\")\n\
+         inside = m.get(\"f\")\n\
+         int none = na\n\
+         zero = nz(none)\n\
+         given = nz(none, 7)\n\
+         held = nz(bar_index)\n\
+         float gap = na\n\
+         real = nz(gap)\n\
+         neither = nz(none, none)\n\
+         nothing = nz(replacement = na, source = none)\n\
+         carried = nz(fixnan(none))\n\
+         whole = nz(gap, na)\n\
+         part = nz(none, 1.5)\n\
+         grid = matrix.new<int>(1, 1)\n\
+         m.put(\"g\", nz(grid.get(0, 0)) + 1)\n\
+         cell = m.get(\"g\")\n\
+         m.put(\"r\", nz(grid.row(0).get(0)) + nz(grid.transpose().get(0, 0)) + 1)\n\
+         row = m.get(\"r\")",
+        3,
+    );
+    for (name, expected) in [
+        ("count", RuntimeValue::Int(3)),
+        ("inside", RuntimeValue::Int(3)),
+        ("zero", RuntimeValue::Int(0)),
+        ("given", RuntimeValue::Int(7)),
+        ("held", RuntimeValue::Int(2)),
+        ("real", RuntimeValue::Float(0.0)),
+        ("neither", RuntimeValue::Int(0)),
+        ("nothing", RuntimeValue::Int(0)),
+        ("carried", RuntimeValue::Int(0)),
+        ("whole", RuntimeValue::Float(0.0)),
+        ("part", RuntimeValue::Float(1.5)),
+        ("cell", RuntimeValue::Int(1)),
+        ("row", RuntimeValue::Int(1)),
+    ] {
+        assert_eq!(value(&session, name), expected, "{name}");
+    }
+}
+
+/// TradingView, 30 December 2026 (`translate_light`): what counts bars or places, and what is worked
+/// out from ints, is an int. Each of these is `na`, or has nothing to work from.
+#[test]
+fn nz_of_what_is_worked_out_from_ints_is_an_int() {
+    let calls = [
+        "ta.barssince(close < 0)",
+        "ta.highestbars(30)",
+        "ta.lowestbars(30)",
+        "ta.valuewhen(close < 0, bar_index, 0)",
+        "ta.change(bar_index, 10)",
+        "ta.median(bar_index, 10)",
+        "ta.mode(bar_index, 10)",
+        "ta.range(bar_index, 10)",
+        "str.pos(\"abc\", \"z\")",
+        "array.sum(none)",
+        "none.min()",
+        "none.max()",
+        "none.median()",
+        "none.mode()",
+        "none.range()",
+        "none.avg()",
+        "none.stdev()",
+        "none.variance()",
+        "none.percentile_nearest_rank(50)",
+        "none.percentile_linear_interpolation(50)",
+        "none.percentrank(0)",
+        "none.abs().get(0)",
+        "none.standardize().get(0)",
+        "cell.min()",
+        "cell.max()",
+        "cell.avg()",
+        "cell.median()",
+        "cell.mode()",
+        "cell.trace()",
+        "cell.det()",
+        "cell.sum(cell).get(0, 0)",
+        "cell.diff(1.5).get(0, 0)",
+        "matrix.mult(cell, cell).get(0, 0)",
+        "cell.mult(array.new<int>(1)).get(0)",
+        "cell.pow(2).get(0, 0)",
+    ];
+    let mut body = "none = array.new<int>(1)\ncell = matrix.new<int>(1, 1)\n".to_owned();
+    for (number, call) in calls.iter().enumerate() {
+        body += &format!("v{number} = nz({call})\n");
+    }
+    let session = run(&body, 3);
+    for (number, call) in calls.iter().enumerate() {
+        let got = value(&session, &format!("v{number}"));
+        assert_eq!(got, RuntimeValue::Int(0), "{call}");
+    }
+}
+
+#[test]
+fn nz_of_what_is_worked_out_from_floats_stays_a_float() {
+    let session = run(
+        "gaps = array.new<float>(1)\n\
+         changed = nz(ta.change(close, 10))\n\
+         held = nz(ta.valuewhen(close < 0, close, 0))\n\
+         middle = nz(ta.median(close, 10))\n\
+         total = nz(array.max(gaps))\n\
+         mixed = nz(array.from(1, 2.5, na).get(2))\n\
+         apart = nz(matrix.new<int>(1, 1).diff(matrix.new<float>(1, 1)).get(0, 0))",
+        3,
+    );
+    for name in ["changed", "held", "middle", "total", "mixed", "apart"] {
+        assert_eq!(value(&session, name), RuntimeValue::Float(0.0), "{name}");
+    }
+}
+
+/// These builtins give a float at run time, which the map takes as the whole number it is.
+#[test]
+fn a_typed_map_takes_the_ints_that_builtins_count() {
+    let session = run(
+        "m = map.new<string, int>()\n\
+         m.put(\"since\", ta.barssince(bar_index == 0))\n\
+         m.put(\"change\", ta.change(bar_index))\n\
+         m.put(\"held\", nz(ta.valuewhen(bar_index == 1, bar_index, 0)))\n\
+         since = m.get(\"since\")\n\
+         change = m.get(\"change\")\n\
+         held = m.get(\"held\")",
+        3,
+    );
+    for (name, expected) in [("since", 2), ("change", 1), ("held", 1)] {
+        assert_eq!(value(&session, name), RuntimeValue::Int(expected), "{name}");
+    }
+}
+
+/// TradingView refuses a number where a condition is wanted.
+#[test]
+fn an_int_from_a_builtin_is_no_condition() {
+    for call in [
+        "ta.barssince(close > open)",
+        "ta.change(bar_index)",
+        "ta.valuewhen(close > open, bar_index, 0)",
+        "str.pos(\"a\", \"b\")",
+        "array.from(1, 2).sum()",
+        "matrix.new<int>(1, 1).get(0, 0)",
+    ] {
+        let source = format!("//@version=6\nindicator(\"T\")\nif {call}\n    x = 1\n");
+        let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+        assert!(
+            program.diagnostics.iter().any(|d| d.code == "PINE3033"),
+            "{call}: {:?}",
+            program.diagnostics
+        );
+    }
+}
+
+/// A library numbers its calls apart from the script's, so what is known of one call says nothing of
+/// the other with the same number.
+#[test]
+fn a_library_and_its_script_each_know_their_own_int_calls() {
+    struct Gaps;
+    impl crate::compiler::LibraryResolver for Gaps {
+        fn source_for_library(&self, path: &str) -> Option<String> {
+            (path == "user/Gaps/1").then(|| {
+                "//@version=6\nlibrary(\"Gaps\")\nexport whole() =>\n    int none = na\n    nz(none)\n\
+                 export part() =>\n    float gap = na\n    nz(gap)\n"
+                    .to_owned()
+            })
+        }
+    }
+    for body in [
+        "float gap = na\nown = nz(gap)\nlent = g.whole()",
+        "int none = na\nown = nz(none)\nlent = g.part()",
+    ] {
+        let source = format!("//@version=6\nindicator(\"T\")\nimport user/Gaps/1 as g\n{body}");
+        let program = compiler::compile(&source, Limits::default(), &Gaps);
+        assert!(program.is_valid(), "{:?}", program.diagnostics);
+        let mut session = Session::new(
+            program,
+            HashMap::new(),
+            Limits::default(),
+            None,
+            SymbolInfo::default(),
+            None,
+            None,
+        );
+        session.evaluate(&bars(1)).unwrap();
+        let (float, int) = (RuntimeValue::Float(0.0), RuntimeValue::Int(0));
+        let (own, lent) = if body.starts_with("float") {
+            (float, int)
+        } else {
+            (int, float)
+        };
+        assert_eq!(value(&session, "own"), own, "{body}");
+        assert_eq!(value(&session, "lent"), lent, "{body}");
+    }
+}
+
 #[test]
 fn put_all_copies_every_pair_of_another_map() {
     let session = run(
@@ -4266,6 +4535,147 @@ fn a_once_block_and_a_once_name_live_together() {
 
     // A condition that lost its block is still reported as one.
     assert_eq!(diagnostic_codes("once bar_index > 1\nx = 1"), ["PINE2002"]);
+}
+
+/// As TradingView's compiler (CE10013): only a statement that opens a block has lines indented
+/// under it.
+#[test]
+fn a_line_indented_under_a_statement_that_opens_no_block_is_refused() {
+    for body in [
+        "foo = 1\n    x = 1\nplot(1)",
+        "plot(1)\n    x = 1",
+        "foo = array.new_int()\nfoo.push(1)\n    x = 1\nplot(1)",
+        "if close > open\n    a = 1\n        b = 2\nplot(1)",
+        "f(x) => x\n    y = 1\nplot(f(1))",
+        // The block around it goes on, and so does what belongs to that block.
+        "if close > open\n    a = 1\n        b = 2\n    c = 3\nelse\n    d = 4\nplot(1)",
+        // One mistake however many lines are indented, and once each time it is made.
+        "foo = 1\n    x = 1\n    y = 2\nplot(1)",
+    ] {
+        assert_eq!(diagnostic_codes(body), ["PINE2018"], "{body:?}");
+    }
+    assert_eq!(
+        diagnostic_codes("a = 1\n    b = 1\nc = 1\n    d = 1"),
+        ["PINE2018", "PINE2018"]
+    );
+    // The block of a statement that did not parse is not a second mistake.
+    assert!(!diagnostic_codes("if close >\n    x = 1").contains(&"PINE2018".to_owned()));
+
+    for body in [
+        "if close > open\n    a = 1\n\n    b = 2\nplot(1)",
+        "if close > open\n    a = 1\n// note\n        // deeper note\n    b = 2\nplot(1)",
+        "foo = 1\n    // a comment, not a line\nplot(foo)",
+        "foo = close +\n  open\nplot(foo)",
+        "for i = 0 to 1\n    if i > 0\n        a = 1\n    b = 2\nplot(1)",
+        "x = switch\n    close > open =>\n        a = 1\n        a\n    => 2\nplot(x)",
+    ] {
+        assert!(diagnostic_codes(body).is_empty(), "{body:?}");
+    }
+}
+
+/// As TradingView (measured 2026-12-30): outside brackets, a multiple of four marks a block, so a
+/// wrapped line takes any other indentation.
+#[test]
+fn a_wrapped_line_is_not_indented_by_a_multiple_of_four() {
+    for body in [
+        "a = close +\nopen\nplot(a)",
+        "a = close +\n    open\nplot(a)",
+        "a = close +\n\topen\nplot(a)",
+        "a =\n        close\nplot(a)",
+        "a = close > open and\n    volume > 0\nplot(a ? 1 : 0)",
+        "a = close\nif close > open\n    a := close +\n    open\nplot(a)",
+        "x = switch\n    close > open => close +\n    open\n    => 2\nplot(x)",
+    ] {
+        assert_eq!(diagnostic_codes(body), ["PINE1006"], "{body:?}");
+    }
+    for body in [
+        "a = close +\n  open\nplot(a)",
+        "a =\n     close\nplot(a)",
+        "a = close\nif close > open\n    a := close +\n      open\nplot(a)",
+        "a = close +\n\n// note\n    // deeper note\n  open\nplot(a)",
+        "a = math.max(close +\n    open,\nhigh)\nplot(a)",
+        "a = close[\n    1]\nplot(a)",
+        "a = \"one\n    two\"\nplot(str.length(a))",
+    ] {
+        assert!(diagnostic_codes(body).is_empty(), "{body:?}");
+    }
+}
+
+/// A comma separates statements, so it may end a line: the line under it is one of its own where
+/// it is indented as one, and a wrapped one otherwise.
+#[test]
+fn a_line_may_end_in_the_comma_between_statements() {
+    for body in [
+        "a = 1, b = 2,\nc = 3\nplot(a + b + c)",
+        "a = 1,\n  b = 2\nplot(a + b)",
+        "a = 1,\n\n// note\nb = 2\nplot(a + b)",
+        "a = 0\nif close > open\n    b = 1,\n    a := b\nplot(a)",
+        "a = 0\nif close > open\n    a := 1,\nd = 3\nplot(a + d)",
+        "a = close\nplot(a),",
+    ] {
+        assert!(diagnostic_codes(body).is_empty(), "{body:?}");
+    }
+    assert_eq!(diagnostic_codes("a = 1,\n    b = 2\nplot(a)"), ["PINE2018"]);
+    for body in [
+        "m = map.new<string,\nfloat>()\nplot(m.size())",
+        "m = map.new<string,\n    float>()\nplot(m.size())",
+    ] {
+        assert!(!diagnostic_codes(body).is_empty(), "{body:?}");
+    }
+}
+
+/// As TradingView (measured 2026-12-30): a block is exactly one level under the line that opens it,
+/// which also rules out going back to a level that was never opened.
+#[test]
+fn a_block_is_indented_by_exactly_one_level() {
+    for body in [
+        "if close > open\n        a = 1\nplot(1)",
+        "if close > open\n\t\ta = 1\nplot(1)",
+        "if close > open\n        a = 1\n    b = 2\nplot(1)",
+        "if close > open\n    a = 1\nelse\n        a = 2\nplot(1)",
+        "for i = 0 to 2\n        a = i\nplot(1)",
+        "while false\n        a = 1\nplot(1)",
+        "f() =>\n        1\nplot(f())",
+        "x = switch\n        close > open => 1\n        => 2\nplot(x)",
+        "x = switch\n    close > open =>\n            1\n    => 2\nplot(x)",
+        "type T\n        int a\nt = T.new()\nplot(1)",
+        "enum E\n        x\n        y\nplot(E.x == E.y ? 1 : 0)",
+    ] {
+        assert_eq!(diagnostic_codes(body), ["PINE2019"], "{body:?}");
+    }
+    // Under a line that opens no block, how deep does not matter.
+    assert_eq!(
+        diagnostic_codes("a = 1\n        b = 1\nplot(a)"),
+        ["PINE2018"]
+    );
+}
+
+#[test]
+fn the_first_line_of_a_script_is_not_indented_by_a_level() {
+    let codes = |source: &str| -> Vec<String> {
+        compiler::compile(source, Limits::default(), &NoLibraries)
+            .diagnostics
+            .into_iter()
+            .map(|d| d.code)
+            .collect()
+    };
+    for source in [
+        "//@version=6\n    indicator(\"T\")\nplot(1)",
+        "//@version=6\n     indicator(\"T\")\nplot(1)",
+        "//@version=6\n        indicator(\"T\")\nplot(1)",
+        "//@version=6\n\tindicator(\"T\")\n\tplot(1)",
+        "    //@version=6\n    indicator(\"T\")\n    plot(1)",
+    ] {
+        assert_eq!(codes(source), ["PINE1002"], "{source:?}");
+    }
+    for source in [
+        "//@version=6\n  indicator(\"T\")\nplot(1)",
+        "//@version=6\n   indicator(\"T\")\nif close > open\n    x = 1\nplot(1)",
+        "//@version=6\n  if close > open\n    x = 1\nindicator(\"T\")\nplot(1)",
+        "//@version=6\n    // an indented comment is not a line\nindicator(\"T\")\nplot(1)",
+    ] {
+        assert!(codes(source).is_empty(), "{source:?}");
+    }
 }
 
 #[test]
@@ -8019,7 +8429,11 @@ fn run_a_future(declaration: &str, point_value: f64, currency: &str) -> Session 
          open_total = strategy.openprofit\n\
          to_account = strategy.convert_to_account(250.0)\n\
          to_symbol = strategy.convert_to_symbol(2.5)\n\
-         capital = strategy.opentrades.capital_held\n"
+         capital = strategy.opentrades.capital_held\n\
+         net = strategy.netprofit\n\
+         net_pct = strategy.netprofit_percent\n\
+         open_pct = strategy.openprofit_percent\n\
+         equity = strategy.equity\n"
     );
     let program = compiler::compile(&source, Limits::default(), &NoLibraries);
     assert!(program.is_valid(), "{:?}", program.diagnostics);
@@ -8070,7 +8484,96 @@ fn a_strategy_counts_money_by_the_point_value() {
     close("held", held);
     close("open", held * 10.0 * 50.0);
     close("open_total", held * 10.0 * 50.0);
+    // The open trade has paid 1% of its value to get in.
+    let net = 1_780.0 - held * 60.0;
+    close("net", net);
+    close("net_pct", net / 1_000_000.0 * 100.0);
+    close("open_pct", held * 500.0 / (1_000_000.0 + net) * 100.0);
+    close("equity", 1_000_000.0 + net + held * 500.0);
     close("capital", held * 6_000.0);
+}
+
+/// What an open trade paid to get in is in `strategy.netprofit` and `strategy.grossloss` from the
+/// fill on, and is not counted a second time when the trade closes, whole or in part. Figures are
+/// worked by hand: 2 long at 100 and 3 more at 110; 1 closed at 120; the other 4 reversed into 2
+/// short at 90; those closed at 80.
+#[test]
+fn an_open_trades_commission_is_counted_once_in_net_profit_and_gross_loss() {
+    const PRICES: [f64; 9] = [100.0, 100.0, 110.0, 110.0, 120.0, 120.0, 90.0, 90.0, 80.0];
+    const BODY: &str = "if bar_index == 0\n    strategy.entry(\"A\", strategy.long, qty=2)\n\
+        if bar_index == 1\n    strategy.entry(\"B\", strategy.long, qty=3)\n\
+        if bar_index == 3\n    strategy.close(\"A\", qty=1)\n\
+        if bar_index == 5\n    strategy.entry(\"S\", strategy.short, qty=2)\n\
+        if bar_index == 7\n    strategy.close_all()\n\
+        net = strategy.netprofit\ngross_profit = strategy.grossprofit\n\
+        gross_loss = strategy.grossloss\nopen = strategy.openprofit\nequity = strategy.equity\n\
+        net_pct = strategy.netprofit_percent\nloss_pct = strategy.grossloss_percent\n\
+        open_pct = strategy.openprofit_percent\n";
+    // Net profit, gross profit, gross loss and open profit on bars 2, 4, 6 and 8.
+    let expected: [(&str, [[f64; 4]; 4]); 3] = [
+        (
+            // 1%: 2.00 and 3.30 in; the close of 1 takes 1.00 of A's and pays 1.20.
+            "strategy.commission.percent, commission_value=1",
+            [
+                [-5.3, 0.0, 5.3, 20.0],
+                [13.5, 17.8, 4.3, 50.0],
+                [-61.9, 17.8, 79.7, 0.0],
+                [-43.5, 34.4, 77.9, 0.0],
+            ],
+        ),
+        (
+            "strategy.commission.cash_per_contract, commission_value=0.5",
+            [
+                [-2.5, 0.0, 2.5, 20.0],
+                [17.0, 19.0, 2.0, 50.0],
+                [-56.0, 19.0, 75.0, 0.0],
+                [-37.0, 37.0, 74.0, 0.0],
+            ],
+        ),
+        (
+            // 6 an order: the reversal's one fee is split over the 4 it closes and the 2 it opens.
+            "strategy.commission.cash_per_order, commission_value=6",
+            [
+                [-12.0, 0.0, 12.0, 20.0],
+                [2.0, 11.0, 9.0, 50.0],
+                [-74.0, 11.0, 85.0, 0.0],
+                [-60.0, 23.0, 83.0, 0.0],
+            ],
+        ),
+    ];
+    for (commission, steps) in expected {
+        let declaration = format!(
+            "strategy(\"C\", initial_capital=10000, pyramiding=2, commission_type={commission})"
+        );
+        for (bars, [net, gross_profit, gross_loss, open]) in [3, 5, 7, 9].into_iter().zip(steps) {
+            let session = run_priced_strategy(&declaration, BODY, &PRICES[..bars]);
+            for (name, expected) in [
+                ("net", net),
+                ("gross_profit", gross_profit),
+                ("gross_loss", gross_loss),
+                ("open", open),
+                ("equity", 10_000.0 + net + open),
+                ("net_pct", net / 100.0),
+                ("loss_pct", gross_loss / 100.0),
+                ("open_pct", open / (10_000.0 + net) * 100.0),
+            ] {
+                let got = number(&session, name);
+                assert!(
+                    (got - expected).abs() < 1e-9,
+                    "{commission}, {bars} bars, {name}: {got} != {expected}"
+                );
+            }
+            // The report keeps net profit to the closed trades and counts what the open ones paid
+            // in its open profit: together they make the same equity.
+            let report = session.working.broker.report();
+            let total = report.settings.initial_capital + report.net_profit() + report.open_profit;
+            assert!(
+                (total - report.final_equity()).abs() < 1e-9
+                    && (total - 10_000.0 - net - open).abs() < 1e-9,
+                "{commission}, {bars} bars: {total}"
+            );
+        }
+    }
 }
 
 #[test]

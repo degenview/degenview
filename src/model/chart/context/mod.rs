@@ -270,6 +270,7 @@ impl Default for Facts {
 pub enum Hint {
     Paste,
     ResetView,
+    GoTo,
     InvertScale,
     AddAlert,
     BuyLimit,
@@ -315,15 +316,14 @@ pub enum Command {
     /// Show or hide the last price's tag on the axis, and its line across the plot.
     ToggleLastPriceLabel,
     ToggleLastPriceLine,
-    /// Show or hide the highest price in view's tag on the axis, and its line across the plot.
-    ToggleMaxPriceLabel,
-    ToggleMaxPriceLine,
-    /// Show or hide the lowest price in view's tag on the axis, and its line across the plot.
-    ToggleMinPriceLabel,
-    ToggleMinPriceLine,
+    /// Show or hide the tags of the highest and lowest prices in view, and their lines.
+    ToggleHighLowLabel,
+    ToggleHighLowLine,
     /// Show the stock's financials window.
     OpenFinancials,
     ResetChartView,
+    /// Open the "Go to" dialog.
+    GoTo,
     PaneSettings(u64),
     /// Ask for every point of a pane's script again.
     PaneResetPoints(u64),
@@ -933,7 +933,7 @@ fn background(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
 
     let settings = vec![Item::new(Command::OpenSettings, tr!("Settings…"))];
     grouped(vec![
-        vec![reset_chart_view()],
+        vec![reset_chart_view(), go_to()],
         vec![copy, paste],
         trading,
         cursor,
@@ -1154,17 +1154,16 @@ fn price_axis(facts: &Facts) -> Vec<Entry> {
                             .checked(facts.canvas.last_price_label),
                     ),
                     Entry::Item(
+                        Item::new(
+                            Command::ToggleHighLowLabel,
+                            tr!("High and low price labels"),
+                        )
+                        .checked(facts.canvas.high_low_label),
+                    ),
+                    Entry::Item(
                         Item::new(Command::ToggleBarCountdown, tr!("Countdown to bar close"))
                             .checked(facts.canvas.bar_countdown)
                             .disabled_unless(facts.bar_countdown_eligible, no_bar_countdown()),
-                    ),
-                    Entry::Item(
-                        Item::new(Command::ToggleMaxPriceLabel, tr!("Maximum price label"))
-                            .checked(facts.canvas.max_price_label),
-                    ),
-                    Entry::Item(
-                        Item::new(Command::ToggleMinPriceLabel, tr!("Minimum price label"))
-                            .checked(facts.canvas.min_price_label),
                     ),
                 ],
             ),
@@ -1173,15 +1172,11 @@ fn price_axis(facts: &Facts) -> Vec<Entry> {
                 vec![
                     Entry::Item(
                         Item::new(Command::ToggleLastPriceLine, tr!("Last price line"))
-                            .checked(facts.canvas.last_price_line.visible),
+                            .checked(facts.canvas.last_price_line),
                     ),
                     Entry::Item(
-                        Item::new(Command::ToggleMaxPriceLine, tr!("Maximum price line"))
-                            .checked(facts.canvas.max_price_line.visible),
-                    ),
-                    Entry::Item(
-                        Item::new(Command::ToggleMinPriceLine, tr!("Minimum price line"))
-                            .checked(facts.canvas.min_price_line.visible),
+                        Item::new(Command::ToggleHighLowLine, tr!("High and low price lines"))
+                            .checked(facts.canvas.high_low_line),
                     ),
                 ],
             ),
@@ -1193,9 +1188,13 @@ fn reset_chart_view() -> Item {
     Item::new(Command::ResetChartView, tr!("Reset chart view")).hint(Hint::ResetView)
 }
 
+fn go_to() -> Item {
+    Item::new(Command::GoTo, tr!("Go to date…")).hint(Hint::GoTo)
+}
+
 fn time_axis(facts: &Facts) -> Vec<Entry> {
     grouped(vec![
-        vec![reset_chart_view()],
+        vec![reset_chart_view(), go_to()],
         session_submenu(facts).into_iter().collect(),
     ])
 }

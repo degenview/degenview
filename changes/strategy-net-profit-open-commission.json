@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Pine strategies: strategy.netprofit and strategy.grossloss now count the commission paid to open the current position at once, as on TradingView, not only when the position closes.",
+      "de": "Pine-Strategien: strategy.netprofit und strategy.grossloss berücksichtigen die für die offene Position gezahlte Einstiegsprovision jetzt wie bei TradingView sofort und nicht erst, wenn die Position geschlossen wird.",
+      "es": "Estrategias de Pine: strategy.netprofit y strategy.grossloss cuentan ahora de inmediato la comisión pagada al abrir la posición actual, como en TradingView, y no solo cuando la posición se cierra.",
+      "hi": "Pine रणनीतियाँ: strategy.netprofit और strategy.grossloss अब खुली पोज़िशन लेने में लगा कमीशन TradingView की तरह तुरंत गिनते हैं, केवल पोज़िशन बंद होने पर नहीं।",
+      "pl": "Strategie Pine: strategy.netprofit i strategy.grossloss od razu uwzględniają prowizję zapłaconą za otwarcie bieżącej pozycji, tak jak w TradingView, a nie dopiero po jej zamknięciu.",
+      "ru": "Стратегии Pine: strategy.netprofit и strategy.grossloss теперь сразу учитывают комиссию за вход в открытую позицию, как в TradingView, а не только при её закрытии.",
+      "zh": "Pine 策略：strategy.netprofit 和 strategy.grossloss 现在会像 TradingView 一样立即计入当前持仓的开仓手续费，而不是等到平仓时才计入。",
+      "zh-Hant": "Pine 策略：strategy.netprofit 和 strategy.grossloss 現在會像 TradingView 一樣立即計入目前部位的開倉手續費，而不是等到平倉時才計入。"
+    }
+  }
+]

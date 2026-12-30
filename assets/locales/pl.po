@@ -28803,8 +28803,8 @@ msgid "Sign in to Claude Code: run `claude auth login`."
 msgstr "Zaloguj się w Claude Code: uruchom `claude auth login`."
 
 #: src/ui/doji/
-msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
-msgstr "Twoje wiadomości i to, co Doji czyta, by na nie odpowiedzieć (ceny, rysunki, skrypty i obrazy wykresów), są wysyłane do Anthropic przez Claude Code na tym komputerze, z twoim własnym logowaniem do Claude, którego Doji nigdy nie widzi ani nie przechowuje. Anthropic decyduje, do czego można używać subskrypcji: w razie wątpliwości użyj klucza API."
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), go to whoever answers: your AI provider from Settings ▸ AI, or Anthropic through Claude Code under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key."
+msgstr "Twoje wiadomości i to, co Doji czyta, aby na nie odpowiedzieć (ceny, rysunki, skrypty i obrazy wykresów), trafiają do tego, kto odpowiada: do Twojego dostawcy AI z Ustawienia ▸ AI albo przez Claude Code do Anthropic, z Twoim własnym logowaniem Claude, którego Doji nigdy nie widzi ani nie przechowuje. O tym, do czego można używać subskrypcji, decyduje Anthropic: w razie wątpliwości użyj klucza API."
 
 #: src/ui/doji/transcript.rs
 msgid "Asked"
@@ -29773,6 +29773,14 @@ msgstr "MetaTrader oznacza świece czasem brokera. Zmień to tylko wtedy, gdy ś
 msgid "Not a MetaTrader 5 symbol like EURUSD"
 msgstr "To nie jest symbol MetaTrader 5, taki jak EURUSD"
 
+#: src/model/watchlist/text.rs
+msgid "CoinGecko coins are written by their id, like bitcoin or wrapped-bitcoin"
+msgstr "Monety CoinGecko zapisuje się ich identyfikatorem, na przykład bitcoin lub wrapped-bitcoin"
+
+#: src/model/watchlist/text.rs
+msgid "DEXScreener markets are written as a pool address, like solana/ADDRESS"
+msgstr "Rynki DEXScreener zapisuje się adresem puli, na przykład solana/ADRES"
+
 #: src/service/provider_message.rs
 #: src/ui/settings/metatrader.rs
 msgid "Open MetaTrader 5 and sign in to see its prices"
@@ -30198,10 +30206,145 @@ msgstr "Klucze demo czytają i handlują tylko na koncie demo. Nie ma w tym praw
 msgid "Buy & hold"
 msgstr "Kup i trzymaj"
 
+#: src/ui/pine/metric_help.rs
+msgid "Profit of the closed trades after costs. The percentage also counts open positions."
+msgstr "Zysk zamkniętych transakcji po kosztach. Procent uwzględnia także otwarte pozycje."
+
+#: src/ui/pine/metric_help.rs
+msgid "Share of the closed trades that made money. How large the wins and losses are matters as much."
+msgstr "Udział zamkniętych transakcji, które przyniosły zysk. Równie ważne jest, jak duże są zyski i straty."
+
+#: src/ui/pine/metric_help.rs
+msgid "Total gains divided by total losses. Above 1 the trades made money, below 1 they lost it."
+msgstr "Suma zysków podzielona przez sumę strat. Powyżej 1 transakcje zarobiły, poniżej 1 straciły."
+
+#: src/ui/pine/metric_help.rs
+msgid "The largest fall of the equity from a peak, in percent of that peak and in money. Smaller is better."
+msgstr "Największy spadek kapitału od szczytu, w procentach tego szczytu i kwotowo. Im mniejszy, tym lepiej."
+
+#: src/ui/pine/metric_help.rs
+msgid "How many trades were closed. The fewer there are, the less the other figures prove. A partial exit counts as a trade of its own."
+msgstr "Ile transakcji zamknięto. Im jest ich mniej, tym mniej dowodzą pozostałe wskaźniki. Częściowe wyjście liczy się jako osobna transakcja."
+
+#: src/ui/pine/metric_help.rs
+msgid "Net profit per closed trade. A small one can vanish with higher costs."
+msgstr "Zysk netto na zamkniętą transakcję. Mały może zniknąć przy wyższych kosztach."
+
+#: src/ui/pine/metric_help.rs
+msgid "Gain or loss of the positions still open at the last bar. It is not final until they close."
+msgstr "Zysk lub strata pozycji otwartych na ostatniej świecy. Wynik nie jest ostateczny, dopóki się nie zamkną."
+
+#: src/ui/pine/metric_help.rs
+msgid "The account at the last bar, open positions included."
+msgstr "Stan konta na ostatniej świecy, razem z otwartymi pozycjami."
+
+#: src/ui/pine/metric_help.rs
+msgid "Return from buying at the first trade's entry price and holding to the last bar, without costs."
+msgstr "Zwrot z zakupu po cenie wejścia pierwszej transakcji i trzymania do ostatniej świecy, bez kosztów."
+
+#: src/ui/pine/metric_help.rs
+msgid "What each order is charged, as the script sets it. With none, the result leaves out fees a real account pays."
+msgstr "Opłata za każde zlecenie, ustawiona w skrypcie. Gdy jej brak, wynik pomija koszty, które ponosi prawdziwe konto."
+
+#: src/ui/pine/metric_help.rs
+msgid "How many ticks worse market and stop orders fill, as the script sets it. With none, the result assumes perfect fills."
+msgstr "O ile ticków gorzej realizowane są zlecenia rynkowe i stop, zgodnie z ustawieniem w skrypcie. Gdy brak poślizgu, wynik zakłada idealne realizacje."
+
+#: src/ui/pine/metric_help.rs
+msgid "Average monthly return of the trades above the risk-free rate, divided by how much the returns vary. Runs under three months use daily returns. Needs at least two trades. Higher is better."
+msgstr "Średnia miesięczna stopa zwrotu z transakcji ponad stopę wolną od ryzyka, podzielona przez zmienność zwrotów. Przy okresie krótszym niż trzy miesiące liczone są zwroty dzienne. Wymaga co najmniej dwóch transakcji. Im wyżej, tym lepiej."
+
+#: src/ui/pine/metric_help.rs
+msgid "Like the Sharpe ratio, but only returns below the risk-free rate count as risk. Higher is better."
+msgstr "Jak wskaźnik Sharpe’a, ale za ryzyko uznaje tylko zwroty poniżej stopy wolnej od ryzyka. Im wyżej, tym lepiej."
+
+#: src/ui/pine/metric_help.rs
+msgid "Yearly growth divided by the deepest fall from a peak in percent. Above 1 a year's growth exceeds that fall, below 0 the account shrank."
+msgstr "Roczny wzrost podzielony przez najgłębszy procentowy spadek od szczytu. Powyżej 1 roczny wzrost przewyższa ten spadek, poniżej 0 konto się skurczyło."
+
+#: src/ui/pine/metric_help.rs
+msgid "Returns of the good days added up, divided by those of the bad days, open positions included. Above 1 the good days outweigh the bad. A bar longer than a day counts as one."
+msgstr "Suma zwrotów z dobrych dni podzielona przez sumę zwrotów ze złych, razem z otwartymi pozycjami. Powyżej 1 dobre dni przeważają. Świeca dłuższa niż dzień liczy się jako jeden dzień."
+
+#: src/ui/pine/metric_help.rs
+msgid "Growth of the account per year, compounded, over all the bars of the run, those before the first trade included."
+msgstr "Wzrost konta w skali roku, składany, ze wszystkich świec przebiegu, także tych sprzed pierwszej transakcji."
+
+#: src/ui/pine/metric_help.rs
+msgid "How much the daily returns vary, scaled to a year, open positions included. Lower means a steadier account. A bar longer than a day gives one return."
+msgstr "Jak bardzo zmieniają się dzienne zwroty, w przeliczeniu na rok, razem z otwartymi pozycjami. Im mniej, tym stabilniejsze konto. Świeca dłuższa niż dzień daje jeden zwrot."
+
+#: src/ui/pine/metric_help.rs
+msgid "What the account made, divided by its largest drawdown in money. Above 1 it made more than that fall, below 0 it lost."
+msgstr "Zarobek konta podzielony przez jego największy drawdown kwotowo. Powyżej 1 konto zarobiło więcej niż ten spadek, poniżej 0 straciło."
+
+#: src/ui/pine/metric_help.rs
+msgid "The average winning trade divided by the average losing one. Below 1 the strategy has to win more often than it loses."
+msgstr "Średnia zyskowna transakcja podzielona przez średnią stratną. Poniżej 1 strategia musi wygrywać częściej, niż przegrywa."
+
+#: src/ui/pine/metric_help.rs
+msgid "The middle result of the simulation: half the runs ended above it, half below."
+msgstr "Środkowy wynik symulacji: połowa przebiegów skończyła się powyżej, połowa poniżej."
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or worse."
+msgstr "Około 5% przebiegów skończyło się takim wynikiem lub gorszym."
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or better."
+msgstr "Około 5% przebiegów skończyło się takim wynikiem lub lepszym."
+
+#: src/ui/pine/metric_help.rs
+msgid "Share of the runs that ended with less than the starting capital. Zero does not rule out a loss in trading."
+msgstr "Udział przebiegów, które skończyły się poniżej kapitału początkowego. Zero nie wyklucza straty w handlu."
+
+#: src/ui/pine/metric_help.rs
+msgid "The middle of the runs' largest drawdowns: half of them fell deeper."
+msgstr "Środek największych drawdownów przebiegów: połowa spadła głębiej."
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs fell deeper than this at some point."
+msgstr "Około 5% przebiegów w pewnym momencie spadło głębiej."
+
 #: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
-msgid "Sharpe ratio"
-msgstr "Wskaźnik Sharpe’a"
+msgid "CAGR and Calmar need a run of 30 days, Omega and annual volatility 30 daily returns."
+msgstr "CAGR i Calmar wymagają przebiegu trwającego 30 dni, a Omega i zmienność roczna 30 dziennych zwrotów."
+
+#: src/ui/pine/metric_help.rs
+msgid "Annual volatility"
+msgstr "Zmienność roczna"
+
+#: src/ui/pine/metric_help.rs
+msgid "Avg win / avg loss"
+msgstr "Śr. zysk / śr. strata"
+
+#: src/ui/pine/metric_help.rs
+msgid "CAGR"
+msgstr "CAGR"
+
+#: src/ui/pine/metric_help.rs
+msgid "Calmar"
+msgstr "Calmar"
+
+#: src/ui/pine/metric_help.rs
+msgid "Omega"
+msgstr "Omega"
+
+#: src/ui/pine/metric_help.rs
+msgid "Recovery factor"
+msgstr "Wskaźnik odzysku"
+
+#: src/pine_studio/drawer/figures.rs
+msgid "Risk and return"
+msgstr "Ryzyko i zwrot"
+
+#: src/ui/pine/metric_help.rs
+msgid "Sharpe"
+msgstr "Sharpe"
+
+#: src/ui/pine/metric_help.rs
+msgid "Sortino"
+msgstr "Sortino"
 
 #: src/pine_studio/drawer/figures.rs
 #: src/ui/pine/report.rs
@@ -30435,32 +30578,70 @@ msgstr "Nie udało się usunąć danych logowania: {error}"
 msgid "The credentials could not be saved: {error}"
 msgstr "Nie udało się zapisać danych logowania: {error}"
 
-msgid "Last price color follows price change color by default"
-msgstr "Last price color follows price change color by default"
+msgid "Go to date"
+msgstr "Przejdź do daty"
 
-msgid "Maximum price"
-msgstr "Maximum price"
+msgid "Go to date…"
+msgstr "Przejdź do daty…"
 
-msgid "Maximum price label"
-msgstr "Maximum price label"
+msgid "Go to"
+msgstr "Przejdź"
 
-msgid "Maximum price line"
-msgstr "Maximum price line"
+msgid "Custom range"
+msgstr "Własny zakres"
 
-msgid "Minimum price"
-msgstr "Minimum price"
+msgid "Enter the date as YYYY-MM-DD."
+msgstr "Wpisz datę w formacie RRRR-MM-DD."
 
-msgid "Minimum price label"
-msgstr "Minimum price label"
+msgid "Enter the date as YYYY-MM-DD and the time as HH:MM."
+msgstr "Wpisz datę w formacie RRRR-MM-DD, a godzinę jako GG:MM."
 
-msgid "Minimum price line"
-msgstr "Minimum price line"
+msgid "The start of the range is after its end."
+msgstr "Początek zakresu jest późniejszy niż jego koniec."
 
-msgid "The highest price in view: its tag on the price axis and its line across the chart."
-msgstr "The highest price in view: its tag on the price axis and its line across the chart."
+msgid "Loading older history…"
+msgstr "Wczytywanie starszej historii…"
 
-msgid "The last price: its tag on the price axis and its line across the chart."
-msgstr "The last price: its tag on the price axis and its line across the chart."
+msgid "Older history could not be loaded. Try again."
+msgstr "Nie udało się wczytać starszej historii. Spróbuj ponownie."
 
-msgid "The lowest price in view: its tag on the price axis and its line across the chart."
-msgstr "The lowest price in view: its tag on the price axis and its line across the chart."
+msgid "This chart has no bars that far back, so it went to the oldest one."
+msgstr "Ten wykres nie ma tak starych świec, więc przeszedł do najstarszej."
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "Pokaż jako mapę ciepła"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "Pokaż jako listę"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price labels"
+msgstr "Etykiety najwyższej i najniższej ceny"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price lines"
+msgstr "Linie najwyższej i najniższej ceny"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "High and low"
+msgstr "Najwyższa i najniższa"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The newest price: its label on the price axis and its line across the chart. It takes the color of the price change."
+msgstr "Najnowsza cena: jej etykieta na osi cen i linia przez cały wykres. Przyjmuje kolor zmiany ceny."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The highest and lowest prices in view: their labels on the price axis and their lines across the chart."
+msgstr "Najwyższa i najniższa cena w widoku: ich etykiety na osi cen i linie przez cały wykres."
+
+#: src/model/labels.rs
+msgctxt "highest price tag"
+msgid "High"
+msgstr "Maks."
+
+#: src/model/labels.rs
+msgctxt "lowest price tag"
+msgid "Low"
+msgstr "Min."

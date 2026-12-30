@@ -69,6 +69,15 @@ one, so the chat is drawn in one place per frame and its widgets keep the same i
 
 While Doji works the transcript shows a typing indicator, three dots in a bubble on Doji's side.
 
+## What is said over the box
+
+Under the chat and over the box: what stops a request (a key, a sign-in; a command in it is set in
+code font with a copy button), the questions of the tools, and, before the first message, what a
+message sends and to whom. The first two have no card around them, only a hairline across the window.
+The last waits until the box is clicked or holds a message, and is read **once**: `DojiPrefs::disclosed`
+covers every source, so its words name both where Claude Code can be chosen. (`claudeDisclosed`, which
+earlier builds wrote, counts as read.)
+
 ## Ask and Act
 
 The switch under the chat is `Mode::{Ask, Act}`, saved as `doji.prefs`; **Act is the default** (Doji is there to do things, and what deletes still asks). The mode is enforced where
@@ -86,7 +95,7 @@ the window closed the modal of
 ## What is stored
 
 All local, never synced (`sync::record::policy`): `doji.prefs` (mode, whether the user has read what
-a question sends to each source), `doji.window`, `doji.history` (30 chats, 200 KB each, trimmed by `history`).
+a question sends), `doji.window`, `doji.history` (30 chats, 200 KB each, trimmed by `history`).
 A chat that was stopped or crashed mid-call is repaired (`Conversation::repaired`) before the next
 message, so no tool call is left without its answer.
 
@@ -95,7 +104,7 @@ message, so no tool call is left without its answer.
 The engine line under the chat's title (`ui/doji/engine.rs`) is a menu wherever Claude Code is available: it
 chooses `Source::{Api, ClaudeCode}` and, for Claude Code, the model (`Default model`, Sonnet, Opus, Haiku),
 saved in `ai.prefs` (`claudeCode`, `claudeModel`), which Settings and Pine Studio's panel read and
-write too; `doji.prefs` keeps one "read the disclosure" flag per source. A process that did not hear an
+write too. A process that did not hear an
 exchange answered by the API key is ended, and the next one is told the chat so far. With the API key chosen, a
 **Change model in Settings…** row opens Settings ▸ AI Assistant; it is the whole menu where Claude
 Code cannot be run. The line is not clickable while a request runs. It lives in the header because the box has no room for

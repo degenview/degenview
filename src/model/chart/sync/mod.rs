@@ -30,7 +30,7 @@
 //!
 //! Vertical state is not described by a [`HorizontalChange`], so it cannot be carried over.
 
-use crate::model::chart::viewport::{BarAxis, BarWidths, HorizontalViewport};
+use crate::model::chart::viewport::{BarAxis, BarWidths, HorizontalViewport, MIN_VISIBLE};
 use degenview_market_core::market::bucket::{Calendar, Grid};
 use degenview_market_core::market::session::forex;
 use degenview_market_core::{Kline, Timeframe};
@@ -120,6 +120,9 @@ impl ChartSyncSettings {
 /// The share of the first slot past the newest bar that holds the closed time before it.
 const SHUT: f64 = 0.01;
 
+/// How many spacings at an end of a line of points say what is usual there.
+const SPACINGS: usize = 32;
+
 /// Slots past the newest bar that are counted bar by bar: more than any chart can show. Further
 /// out, where only a broken time lies, slots last as long as the newest bar.
 const FARTHEST: f64 = 100_000.0;
@@ -173,8 +176,9 @@ const STAMP_TO_DATE_MS: i64 = 7 * 3_600_000;
 /// of its own, past the newest bar and not at it.
 ///
 /// A bar lasts from its open to its close. Providers whose bars are points (a prediction market's
-/// price, a raw pool trade) close the instant they open; such a bar lasts as long as the spacing
-/// to its neighbour, so empty space past either end is not a millisecond per slot.
+/// price, a raw pool trade) close the instant they open; past either end such a line runs on at the
+/// spacing its points there usually have, so that neither a newest point stamped when it was taken
+/// nor a gap beside the oldest stretches the empty space.
 #[derive(Clone, Copy, Debug)]
 pub struct TimeAxis<'a> {
     bars: &'a [Kline],
@@ -188,6 +192,33 @@ pub struct TimeAxis<'a> {
     /// The free slots the chart keeps past the newest bar. Over uneven slots, which bars they
     /// lie on once scrolled back decides where the bars in view end.
     reserved: usize,
+}
+
+/// How long a slot lasts past one end of a line of points (the `newest` or the oldest): the mean
+/// of the middle half of the up to [`SPACINGS`] spacings there. One odd stamp or gap is left out
+/// with the outer quarters, and a line thinned to fewer points, whose spacings alternate, keeps
+/// its density, which its median would not. A millisecond for a lone point.
+pub fn usual_spacing(bars: &[Kline], newest: bool) -> f64 {
+    let reach = bars.len().min(SPACINGS + 1);
+    let near = if newest {
+        &bars[bars.len() - reach..]
+    } else {
+        &bars[..reach]
+    };
+    let mut spacings = [0; SPACINGS];
+    let mut count = 0;
+    for (spacing, pair) in spacings.iter_mut().zip(near.windows(2)) {
+        *spacing = pair[1].open_time - pair[0].open_time;
+        count += 1;
+    }
+    let spacings = &mut spacings[..count];
+    spacings.sort_unstable();
+    let trim = count.div_ceil(4).min(count.saturating_sub(1) / 2);
+    let middle = &spacings[trim..count - trim];
+    if middle.is_empty() {
+        return 1.0;
+    }
+    (middle.iter().sum::<i64>() as f64 / middle.len() as f64).max(1.0)
 }
 
 impl<'a> TimeAxis<'a> {
@@ -291,21 +322,16 @@ impl<'a> TimeAxis<'a> {
         }
     }
 
-    /// How long bar `index` lasts, never less than a millisecond: its own open-to-close, or for a
-    /// bar that closes as it opens, the spacing to the next bar's open (the last bar takes the
-    /// spacing before it, a lone bar a millisecond).
+    /// How long a slot past the end at bar `index` (the oldest or the newest) lasts, never less
+    /// than a millisecond: that bar's own open-to-close, or for a bar that closes as it opens, the
+    /// usual spacing of the points at that end.
     fn span(&self, index: usize) -> f64 {
         let bar = &self.bars[index];
         let own = bar.close_time - bar.open_time + 1;
         if own > 1 {
             return own as f64;
         }
-        let spacing = match (self.bars.get(index + 1), index.checked_sub(1)) {
-            (Some(next), _) => next.open_time - bar.open_time,
-            (None, Some(before)) => bar.open_time - self.bars[before].open_time,
-            (None, None) => 1,
-        };
-        spacing.max(1) as f64
+        usual_spacing(self.bars, index > 0)
     }
 
     /// Where the slot `ahead` places past the newest bar begins, by the series' calendar: the open
@@ -762,6 +788,15 @@ pub fn follow(
 
     let mut wanted_offset = None;
     let mut reached = true;
+    // A leader fitted to a short range is under the zoom floor, so its followers may be too.
+    let tight = change.zoom.is_some_and(|zoom| zoom.to < MIN_VISIBLE);
+    let show = |next: &mut HorizontalViewport, count: usize| {
+        if tight {
+            next.fit(count, bars);
+        } else {
+            next.set_visible(count, bars);
+        }
+    };
     if zooms && settings.horizontal_position {
         // Both linked: the follower shows the leader's time range, counted in this chart's bars.
         let (Some(edge), Some(right), Some(left)) = (edge, right, axis.x_at(change.range.left))
@@ -778,7 +813,7 @@ pub fn follow(
         let span = bars.units_at(edge) - bars.units_at(left);
         if span > 0.0 {
             let wanted = (span.round() as usize).max(1);
-            next.set_visible(wanted, bars);
+            show(&mut next, wanted);
             // A chart with less history cannot show all of it yet; older bars may still load.
             reached = next.visible >= wanted;
             wanted_offset = Some(axis.offset_showing(right));
@@ -787,7 +822,7 @@ pub fn follow(
         // Only zoom linked: the same factor about the follower's own right edge.
         let wanted = (zoom.start_visible as f64 * zoom.factor).round();
         if wanted.is_finite() && wanted >= 1.0 {
-            next.set_visible(wanted as usize, bars);
+            show(&mut next, wanted as usize);
         }
     }
     if moves && wanted_offset.is_none() {

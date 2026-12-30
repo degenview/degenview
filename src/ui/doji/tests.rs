@@ -191,29 +191,59 @@ fn an_open_window_offers_the_modes_and_things_to_try() {
 }
 
 #[test]
-fn nothing_is_asked_until_the_user_has_read_what_is_sent() {
+fn what_is_sent_is_said_when_the_box_is_turned_to_and_only_once() {
     let mut f = fixture();
-    f.host.set_disclosed();
-    let mut fresh = fixture();
-    // A host whose user has not read the card: build one with its own store.
-    fresh.host = DojiHost::new(
+    // A host whose user has not read it: one with its own store.
+    f.host = DojiHost::new(
         Arc::new(Mutex::new(Store::open_in_memory().unwrap())),
         Box::new(|_| Err("not needed".into())),
         Box::new(|_| Ok(Box::new(Says("x")))),
         Box::new(|| None),
         Arc::new(|| {}),
     );
-    fresh.host.set_open(true);
+    f.host.set_open(true);
+    let mut clicker = Clicker::new(SCREEN);
+    let mut body = |ui: &mut egui::Ui| {
+        show(ui.ctx(), &mut f.host, &mut f.state, area(), &[]);
+    };
+    let said = |clicker: &Clicker| clicker.words().iter().any(|text| text == "Before you ask");
+    for _ in 0..3 {
+        clicker.frame(Vec::new(), &mut body);
+    }
+    assert!(!said(&clicker), "not for having the window open");
+    clicker.click_text("Ask for something to be done", &mut body);
+    for _ in 0..3 {
+        clicker.frame(Vec::new(), &mut body);
+    }
+    assert!(said(&clicker), "{:?}", clicker.words());
+    clicker.click_text("Got it", &mut body);
+    for _ in 0..3 {
+        clicker.frame(Vec::new(), &mut body);
+    }
+    assert!(!said(&clicker), "{:?}", clicker.words());
+}
+
+#[test]
+fn a_message_typed_without_a_click_says_what_is_sent_and_waits() {
+    let mut f = fixture();
+    f.host = DojiHost::new(
+        Arc::new(Mutex::new(Store::open_in_memory().unwrap())),
+        Box::new(|_| Err("not needed".into())),
+        Box::new(|_| Ok(Box::new(Says("x")))),
+        Box::new(|| None),
+        Arc::new(|| {}),
+    );
+    f.host.set_open(true);
+    *f.host.draft() = "hello".into();
     let mut screen = Screen::new(SCREEN);
-    let words = Screen::words(&settle(&mut screen, &mut fresh));
+    let words = Screen::words(&settle(&mut screen, &mut f));
     assert!(
         words.iter().any(|text| text == "Before you ask"),
         "{words:?}"
     );
-    *fresh.host.draft() = "hello".into();
-    fresh.host.send_draft();
-    assert!(!fresh.host.is_running(), "nothing goes out before Got it");
-    assert_eq!(fresh.host.draft().as_str(), "hello", "what was typed stays");
+    f.host.send_draft();
+    assert!(!f.host.is_running(), "nothing goes out before Got it");
+    assert_eq!(f.host.draft().as_str(), "hello", "what was typed stays");
 }
 
 #[test]
@@ -301,6 +331,49 @@ fn a_long_chat_stays_at_its_end_when_a_question_is_pinned_under_it() {
     let sent = Screen::rect_of(&last, "the last question").expect("the message");
     let answer = Screen::rect_of(&last, "Allow Once").expect("the question");
     assert!(sent.bottom() < answer.top() - 40.0, "{sent:?} {answer:?}");
+}
+
+#[test]
+fn the_scroll_bar_of_a_long_chat_scrolls_and_does_not_resize_the_window() {
+    let mut f = fixture();
+    for index in 0..14 {
+        f.host.send(&format!("question number {index}"));
+        let until = Instant::now() + Duration::from_secs(5);
+        while f.host.is_running() {
+            f.host.poll();
+            assert!(Instant::now() < until);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+    let mut screen = Screen::new(SCREEN);
+    let output = settle(&mut screen, &mut f);
+    let window = placement::rect(area(), &f.host.window());
+    // The bar as it is drawn: the narrow, tall strip at the right of the window.
+    let bar = output
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Rect(shape)
+                if shape.rect.width() < 6.0
+                    && shape.rect.height() > 20.0
+                    && shape.rect.center().x > window.center().x =>
+            {
+                Some(shape.rect)
+            }
+            _ => None,
+        })
+        .expect("the scroll bar");
+    // Its outer edge, next to the one that resizes the window.
+    let at = pos2(bar.right() - 0.5, bar.center().y);
+    drag(&mut screen, &mut f, at, at - vec2(40.0, 200.0));
+    assert_eq!(placement::rect(area(), &f.host.window()), window);
+    let after = settle(&mut screen, &mut f);
+    assert!(
+        Screen::words(&after) != Screen::words(&output)
+            || Screen::rect_of(&after, "question number 13")
+                != Screen::rect_of(&output, "question number 13"),
+        "the chat did not move"
+    );
 }
 
 #[test]
@@ -619,6 +692,62 @@ fn every_word_follows_the_language_and_fits_at_the_least_size() {
     );
 }
 
+/// A signed-out Claude Code and nothing read yet: both rows that can stand over the box.
+fn first_use_fixture() -> Fixture {
+    let mut f = fixture();
+    f.host = DojiHost::new(
+        Arc::new(Mutex::new(Store::open_in_memory().unwrap())),
+        Box::new(|_| Err("not needed".into())),
+        Box::new(|_| Ok(Box::new(Says("x")))),
+        Box::new(|| None),
+        Arc::new(|| {}),
+    )
+    .with_claude(crate::host::doji::ClaudeLink {
+        status: Box::new(|| crate::service::doji::claude::Status::SignedOut),
+        start: Box::new(|_| Err("not started in this test".to_owned())),
+    });
+    f.host.set_source(Source::ClaudeCode);
+    f.host.set_open(true);
+    f
+}
+
+#[test]
+fn an_empty_chat_opens_at_its_top_with_rows_over_the_box() {
+    let mut f = first_use_fixture();
+    *f.host.draft() = "BTC".into();
+    let mut screen = Screen::new(SCREEN);
+    let output = settle(&mut screen, &mut f);
+    let header = placement::rect(area(), &f.host.window()).top() + HEADER;
+    let greeting = Screen::rect_of(&output, "Hi, I'm Doji").expect("the greeting");
+    assert!(greeting.top() >= header, "{greeting:?} under {header}");
+}
+
+#[test]
+fn the_command_to_sign_in_is_copied_from_its_row() {
+    let mut f = first_use_fixture();
+    let mut screen = Screen::new(SCREEN);
+    let output = settle(&mut screen, &mut f);
+    let line = Screen::words(&output)
+        .into_iter()
+        .find(|word| word.starts_with("Sign in to Claude Code"))
+        .expect("the row");
+    let row = Screen::rect_of(&output, &line).expect("the row");
+    // The button follows the words, a space along.
+    let at = pos2(row.right() + 16.0, row.top() + 8.0);
+    let mut asked = Output::default();
+    let hover = vec![egui::Event::PointerMoved(at)];
+    frame(&mut screen, &mut f, hover, &[], &mut asked);
+    frame(&mut screen, &mut f, vec![press(at, true)], &[], &mut asked);
+    let released = frame(&mut screen, &mut f, vec![press(at, false)], &[], &mut asked);
+    assert!(
+        released.platform_output.commands.iter().any(|command| {
+            matches!(command, egui::OutputCommand::CopyText(text) if text == "claude auth login")
+        }),
+        "{:?}",
+        released.platform_output.commands
+    );
+}
+
 /// The window with Claude Code to choose from, set to it, and the engine under the title.
 fn claude_fixture() -> Fixture {
     let mut f = fixture();
@@ -915,6 +1044,51 @@ fn doji_window_gallery() {
     let output = settle(&mut screen, &mut claude);
     let at = Screen::position_of(&output, "Claude Code").expect("the engine under the title");
     screen.save("doji-window-claude", output);
+    // Signed out, and nothing read yet: both lines over the box, in both themes and at the least
+    // size.
+    let mut fresh = claude_fixture();
+    fresh.host = DojiHost::new(
+        Arc::new(Mutex::new(Store::open_in_memory().unwrap())),
+        Box::new(|_| Err("not needed".into())),
+        Box::new(|_| Ok(Box::new(Says("x")))),
+        Box::new(|| None),
+        Arc::new(|| {}),
+    )
+    .with_claude(crate::host::doji::ClaudeLink {
+        status: Box::new(|| crate::service::doji::claude::Status::SignedOut),
+        start: Box::new(|_| Err("not started in this test".to_owned())),
+    });
+    fresh.host.set_source(Source::ClaudeCode);
+    fresh.host.set_open(true);
+    let output = settle(&mut screen, &mut fresh);
+    screen.save("doji-window-signed-out", output);
+    *fresh.host.draft() = "draw my buys on the chart".to_owned();
+    let output = settle(&mut screen, &mut fresh);
+    screen.save("doji-window-first-use", output);
+    for (name, app_theme) in [
+        (
+            "doji-window-first-use-light",
+            crate::ui::theme::AppTheme::Light,
+        ),
+        (
+            "doji-window-first-use-least",
+            crate::ui::theme::AppTheme::Dark,
+        ),
+    ] {
+        if name.ends_with("least") {
+            fresh.host.set_placement(crate::model::doji::WindowPrefs {
+                open: true,
+                width: placement::MIN.x,
+                height: placement::MIN.y,
+                ..crate::model::doji::WindowPrefs::default()
+            });
+        }
+        let mut themed = Screen::new(SCREEN);
+        crate::ui::theme::apply(&themed.ctx, app_theme);
+        let output = settle(&mut themed, &mut fresh);
+        themed.save(name, output);
+    }
+    crate::ui::theme::apply(&screen.ctx, crate::ui::theme::AppTheme::Dark);
     // The menu of the engine, open.
     let mut asked = Output::default();
     let hover = vec![egui::Event::PointerMoved(at)];

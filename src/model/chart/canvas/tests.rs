@@ -22,7 +22,7 @@ fn the_default_canvas_follows_the_theme_everywhere() {
     assert_eq!(canvas.buttons.navigation, ButtonVisibility::OnHover);
     assert!(canvas.ohlc_readout);
     assert!(canvas.bar_countdown);
-    assert!(canvas.last_price_label && canvas.last_price_line.visible);
+    assert!(canvas.last_price_label && canvas.last_price_line);
     assert_eq!(
         canvas.margins,
         ChartMargins {
@@ -49,7 +49,7 @@ fn the_canvas_round_trips_through_json() {
     canvas.ohlc_readout = false;
     canvas.bar_countdown = false;
     canvas.last_price_label = false;
-    canvas.last_price_line.visible = false;
+    canvas.last_price_line = false;
     let encoded = serde_json::to_string(&canvas).expect("serialize");
     let decoded: ChartCanvas = serde_json::from_str(&encoded).expect("deserialize");
     assert_eq!(decoded, canvas);
@@ -108,20 +108,18 @@ fn the_last_price_is_written_only_when_a_part_of_it_is_hidden() {
         let row = serde_json::to_value(canvas).expect("serialize");
         ["last_price_label", "last_price_line"].map(|key| row.get(key).cloned())
     };
-    let off_label = Some(serde_json::Value::Bool(false));
-    let off_line =
-        Some(serde_json::json!({"visible": false, "color": null, "dash": "dotted", "width": 1}));
+    let off = Some(serde_json::Value::Bool(false));
     let mut canvas = ChartCanvas::default();
     assert_eq!(keys(canvas), [None, None]);
     // A canvas saved before the settings, which has neither key, shows both.
     let row = serde_json::to_value(canvas).expect("serialize");
     let restored: ChartCanvas = serde_json::from_value(row).expect("decode");
-    assert!(restored.last_price_label && restored.last_price_line.visible);
+    assert!(restored.last_price_label && restored.last_price_line);
 
-    canvas.last_price_line.visible = false;
-    assert_eq!(keys(canvas), [None, off_line.clone()]);
+    canvas.last_price_line = false;
+    assert_eq!(keys(canvas), [None, off.clone()]);
     canvas.last_price_label = false;
-    assert_eq!(keys(canvas), [off_label.clone(), off_line]);
+    assert_eq!(keys(canvas), [off.clone(), off]);
     assert!(canvas.bar_countdown, "the countdown is its own switch");
 }
 
@@ -818,4 +816,39 @@ fn inputs_are_written_only_with_titles() {
     assert!(!canvas.applies(StatusItem::Inputs));
     assert!(!canvas.writes(StatusItem::Inputs));
     assert!(canvas.writes(StatusItem::Values));
+}
+
+#[test]
+fn a_price_marks_style_outlives_its_switches_and_older_builds_still_read_the_switches() {
+    let style = PriceMarkStyle {
+        color: Some([1, 2, 3, 255]),
+        width: 3,
+    };
+    for on in [true, false] {
+        let mut canvas = ChartCanvas::default();
+        (canvas.last_price_label, canvas.last_price_line) = (on, on);
+        (canvas.high_low_label, canvas.high_low_line) = (on, on);
+        canvas.last_price_style = style;
+        canvas.high_low_style = style;
+        let row = serde_json::to_value(canvas).expect("serialize");
+        // A build without the styles reads the switches as booleans, and so must find them so.
+        assert!(
+            row.get("last_price_line")
+                .is_none_or(|line| line.is_boolean())
+        );
+        let restored: ChartCanvas = serde_json::from_value(row).expect("decode");
+        assert_eq!(restored, canvas);
+    }
+    let row = serde_json::to_value(ChartCanvas::default()).expect("serialize");
+    for key in [
+        "last_price_style",
+        "high_low_label",
+        "high_low_line",
+        "high_low_style",
+    ] {
+        assert!(row.get(key).is_none(), "{key} is written at its default");
+    }
+    let wide: ChartCanvas =
+        serde_json::from_str(r#"{"high_low_style":{"width":200}}"#).expect("decode");
+    assert_eq!(wide.sanitized().high_low_style.width, *LINE_WIDTHS.end());
 }

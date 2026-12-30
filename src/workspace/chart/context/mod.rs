@@ -737,23 +737,15 @@ impl ChartWorkspace {
             }
             Command::ToggleLastPriceLine => {
                 let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
-                canvas.last_price_line.visible = !canvas.last_price_line.visible;
+                canvas.last_price_line = !canvas.last_price_line;
             }
-            Command::ToggleMaxPriceLabel => {
+            Command::ToggleHighLowLabel => {
                 let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
-                canvas.max_price_label = !canvas.max_price_label;
+                canvas.high_low_label = !canvas.high_low_label;
             }
-            Command::ToggleMaxPriceLine => {
+            Command::ToggleHighLowLine => {
                 let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
-                canvas.max_price_line.visible = !canvas.max_price_line.visible;
-            }
-            Command::ToggleMinPriceLabel => {
-                let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
-                canvas.min_price_label = !canvas.min_price_label;
-            }
-            Command::ToggleMinPriceLine => {
-                let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
-                canvas.min_price_line.visible = !canvas.min_price_line.visible;
+                canvas.high_low_line = !canvas.high_low_line;
             }
             Command::OpenFinancials => {
                 let chart = &self.charts[index];
@@ -761,6 +753,7 @@ impl ChartWorkspace {
                 return vec![WorkspaceAction::OpenFinancials(instrument, None)];
             }
             Command::ResetChartView => self.charts[index].chart.reset_view_for_user(),
+            Command::GoTo => self.open_go_to(chart_id),
             Command::PaneSettings(_) => {
                 self.settings_state = ChartSettingsState::default();
                 self.settings_state.tab = chart_settings::Tab::Scripts;
@@ -1000,7 +993,10 @@ impl ChartWorkspace {
             chart: chart_id,
         };
         let screen = self.plot_map(chart).map_or_else(Vec::new, |map| {
-            clip.anchors().map(|anchor| map.fraction(anchor)).collect()
+            clip.anchors()
+                .zip(clip.on_bars())
+                .map(|(anchor, on_bar)| map.fraction(anchor, on_bar))
+                .collect()
         });
         let clip = clip.taken_from(from, screen);
         let count = clip.count();
@@ -1091,12 +1087,13 @@ impl ChartWorkspace {
         let map = (!same_market || same_chart)
             .then(|| self.plot_map(chart))
             .flatten();
+        let on_bars = clip.on_bars();
         let position = |index: usize, anchor: Anchor| {
             let Some((map, [x, y])) = map.as_ref().zip(clip.screen(index)) else {
                 return anchor;
             };
             Anchor {
-                time_ms: map.time_at(x),
+                time_ms: map.time_at(x, anchor.time_ms, on_bars[index]),
                 price: if same_market {
                     map.lifted(anchor.price, PASTE_LIFT)
                 } else {
