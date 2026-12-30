@@ -28,8 +28,9 @@ pub mod update;
 use crate::service::notify::Notify;
 use eframe::egui;
 
-/// What a feed or a job calls when it has something to show: asks for a frame of the window it was
-/// made in, which is the one that asked, and of the main window.
+/// What a job calls when it has its answer: asks for a frame of the window it was made in, which
+/// is the one that asked, and of the main window. A feed or a worker that stays takes
+/// [`main_window_notify`].
 ///
 /// A thread must not call `Context::request_repaint` itself. It names no window: it wakes whichever
 /// one egui happens to be drawing, else the main one, so a window of its own, like Settings or
@@ -40,6 +41,14 @@ impl From<&egui::Context> for Notify {
         let ctx = ctx.clone();
         Notify::new(move || wake(&ctx, window))
     }
+}
+
+/// For a feed or a worker that lives as long as what it feeds. Its tab can move to another window
+/// or be hidden, so the window it was opened in may not be the one that shows it: it wakes the main
+/// window alone. A window showing live data redraws on its own timer as well.
+pub fn main_window_notify(ctx: &egui::Context) -> Notify {
+    let ctx = ctx.clone();
+    Notify::new(move || wake(&ctx, egui::ViewportId::ROOT))
 }
 
 /// Asks for a frame of the main window, and of `window` while it is open. Asking for a frame of a
@@ -53,19 +62,25 @@ pub fn wake(ctx: &egui::Context, window: egui::ViewportId) {
     }
 }
 
+/// A context with two windows, to see which of them a wake reaches.
 #[cfg(test)]
-mod tests {
+pub(crate) mod testing {
     use super::*;
     use egui::ViewportId;
 
-    const MAIN: ViewportId = ViewportId::ROOT;
+    pub(crate) const MAIN: ViewportId = ViewportId::ROOT;
 
-    fn second() -> ViewportId {
+    pub(crate) fn second() -> ViewportId {
         ViewportId::from_hash_of("a second window")
     }
 
     /// Runs a frame of `window`, with `during` in it. The main one shows the second while `open`.
-    fn frame(ctx: &egui::Context, window: ViewportId, open: bool, during: impl Fn(&egui::Context)) {
+    pub(crate) fn frame(
+        ctx: &egui::Context,
+        window: ViewportId,
+        open: bool,
+        during: impl Fn(&egui::Context),
+    ) {
         let input = egui::RawInput {
             viewport_id: window,
             viewports: [MAIN, second()]
@@ -87,7 +102,7 @@ mod tests {
     }
 
     /// Frames until every request made so far is met: egui answers each with two.
-    fn rest(ctx: &egui::Context, open: bool) {
+    pub(crate) fn rest(ctx: &egui::Context, open: bool) {
         for _ in 0..3 {
             frame(ctx, MAIN, open, |_| {});
             if open {
@@ -98,18 +113,18 @@ mod tests {
     }
 
     /// Whether the main window and the second were asked for a frame.
-    fn asked(ctx: &egui::Context) -> [bool; 2] {
+    pub(crate) fn asked(ctx: &egui::Context) -> [bool; 2] {
         [MAIN, second()].map(|id| ctx.has_requested_repaint_for(&id))
     }
 
-    fn finish_on_a_job_thread(notify: Notify) {
+    pub(crate) fn finish_on_a_job_thread(notify: Notify) {
         std::thread::spawn(move || notify.notify())
             .join()
             .expect("the job ends");
     }
 
     /// The Notify of a job started while `window` draws.
-    fn started_in(ctx: &egui::Context, window: ViewportId) -> Notify {
+    pub(crate) fn started_in(ctx: &egui::Context, window: ViewportId) -> Notify {
         let started = std::cell::RefCell::new(None);
         frame(ctx, window, true, |ctx| {
             started.replace(Some(Notify::from(ctx)));
@@ -117,13 +132,19 @@ mod tests {
         started.into_inner().expect("the window drew")
     }
 
-    fn two_windows() -> egui::Context {
+    pub(crate) fn two_windows() -> egui::Context {
         let ctx = egui::Context::default();
         // Without this egui draws the second window inside the first.
         ctx.set_embed_viewports(false);
         rest(&ctx, true);
         ctx
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::testing::*;
+    use super::*;
 
     #[test]
     fn a_job_wakes_the_window_that_started_it_and_the_main_one() {
@@ -148,6 +169,18 @@ mod tests {
             finish_on_a_job_thread(Notify::from(ctx));
             assert!(ctx.has_requested_repaint_for(&second()));
         });
+    }
+
+    #[test]
+    fn a_worker_that_stays_wakes_only_the_main_window() {
+        let ctx = two_windows();
+        let notify = std::cell::RefCell::new(None);
+        frame(&ctx, second(), true, |ctx| {
+            notify.replace(Some(main_window_notify(ctx)));
+        });
+        rest(&ctx, true);
+        finish_on_a_job_thread(notify.into_inner().expect("the window drew"));
+        assert_eq!(asked(&ctx), [true, false]);
     }
 
     #[test]

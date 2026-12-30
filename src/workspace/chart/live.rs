@@ -1,6 +1,7 @@
 //! Keeping the charts' candles current: fetches, and the live candle feeds, one per streamed
 //! source on the workspace, folding its candles into the charts.
 
+use crate::host::main_window_notify;
 use crate::service;
 use crate::service::live::LiveFeed;
 use crate::service::live::trades::{self, Want, Wants};
@@ -69,7 +70,7 @@ impl ChartWorkspace {
                 let feed = service::for_source(listing.source)
                     .candle_stream()
                     .and_then(|stream| {
-                        LiveFeed::connect(stream, listing, symbols, base, ctx.into())
+                        LiveFeed::connect(stream, listing, symbols, base, main_window_notify(ctx))
                     });
                 match feed {
                     Some(feed) => {
@@ -247,7 +248,7 @@ impl ChartWorkspace {
             .retain(|source, _| wants.contains_key(source));
         for (source, wants) in wants {
             if !self.trade_feeds.contains_key(&source)
-                && let Some(feed) = trades::feed(source, ctx.into())
+                && let Some(feed) = trades::feed(source, main_window_notify(ctx))
             {
                 self.trade_feeds.insert(source, feed);
             }
@@ -1121,6 +1122,24 @@ mod tests {
             workspace.trade_feeds.is_empty(),
             "the last chart gone, the workspace leaves the socket"
         );
+    }
+
+    #[test]
+    fn a_trade_feed_opened_in_a_second_window_wakes_only_the_main_one() {
+        use crate::host::testing::{asked, frame, rest, second, two_windows};
+
+        let ctx = two_windows();
+        let workspace = std::cell::RefCell::new(empty_workspace(1));
+        stock_chart(&mut workspace.borrow_mut(), "TRDM", Timeframe::MINUTE_1);
+        frame(&ctx, second(), true, |ctx| {
+            workspace.borrow_mut().update_trade_feeds(ctx);
+        });
+        rest(&ctx, true);
+
+        // The tab may be in another window by now: the timer of that one redraws it.
+        workspace.borrow().trade_feeds[&DataSource::Alpaca].wake_for_test();
+
+        assert_eq!(asked(&ctx), [true, false]);
     }
 
     #[test]

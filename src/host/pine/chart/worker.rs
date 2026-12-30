@@ -2,6 +2,7 @@
 //! bars on the work queue, latest request first.
 
 use super::super::{KlineSecurityDataProvider, SeriesHold};
+use crate::host::main_window_notify;
 use crate::service::notify::Notify;
 use crate::store::scripts::registry::LibraryRegistry;
 use degenview_market_core::{Kline, Timeframe};
@@ -84,7 +85,7 @@ impl PineWorker {
             })),
             results,
             result_sender,
-            repaint: Notify::from(&repaint),
+            repaint: main_window_notify(&repaint),
             cancellation: Arc::new(AtomicBool::new(false)),
         }
     }

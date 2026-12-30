@@ -8,11 +8,11 @@ use eframe::egui;
 
 use super::marks::GutterEvent;
 use super::{Notice, PanelAction, StartMode};
+use crate::host::main_window_notify;
 use crate::i18n::tr;
 use crate::model::pine::script::{CompileStatus, ScriptType};
 use crate::pine_studio::PineStudio;
 use crate::pine_studio::commands::Cmd;
-use crate::service::notify::Notify;
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::shortcut;
 use degenview_pine::compiler;
@@ -145,7 +145,7 @@ impl PineStudio {
             return;
         };
         self.refresh_debug_map();
-        let done = Notify::from(ctx);
+        let done = main_window_notify(ctx);
         let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || done.notify());
         self.debug
             .start(&source, feed, mode, Box::new(LibraryRegistry), wake);
