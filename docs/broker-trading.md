@@ -90,6 +90,10 @@ chart, and says so. It offers only what the market allows. Text is parsed exactl
 rounded**. The broker's own preview (fees, total, warnings, refusals) replaces the estimate when it
 arrives.
 
+An order that the broker's preview refuses is asked about again by itself, after 5 seconds and then less
+and less often (at most every 30 seconds), because the reason may pass; the refusal stays on screen until
+the next answer. A preview that *failed* is asked again only by "Try again".
+
 **The broker's preview is required.** Review is enabled only on a *fresh, accepting* preview of the
 order exactly as it stands (the crate's `model::preview::preview_gate`): no answer yet, a failed preview, a
 preview that lists problems, or one older than a minute all leave it off. A failed preview says so
