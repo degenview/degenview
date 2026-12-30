@@ -3,6 +3,7 @@
 //! `ChartScriptInstance`; the source is stored with the instance (as `PineAlertSubscription` does),
 //! so a restored chart needs no script store to run it.
 
+use crate::model::pine::bundled;
 use crate::model::pine::script::SavedScript;
 use degenview_pine::compiler::program::InputValue;
 use serde::{Deserialize, Serialize};
@@ -159,6 +160,24 @@ impl PineInstance {
         true
     }
 
+    /// Takes the source the app ships now, for a bundled indicator: like a saved script's, its
+    /// text is not the chart's. Returns whether it changed.
+    pub fn take_bundled(&mut self) -> bool {
+        let Some(shipped) = self
+            .script_id
+            .as_deref()
+            .and_then(|id| id.strip_prefix(bundled::SCRIPT_ID_PREFIX))
+            .and_then(bundled::find)
+        else {
+            return false;
+        };
+        if self.source.as_ref() == shipped.source {
+            return false;
+        }
+        self.source = shipped.source.into();
+        true
+    }
+
     /// The overrides in the engine's own type.
     pub fn input_values(&self) -> HashMap<String, InputValue> {
         self.inputs
@@ -172,7 +191,7 @@ impl PineInstance {
     pub fn saved_script_id(&self) -> Option<&str> {
         self.script_id
             .as_deref()
-            .filter(|id| !id.starts_with(crate::model::pine::bundled::SCRIPT_ID_PREFIX))
+            .filter(|id| !id.starts_with(bundled::SCRIPT_ID_PREFIX))
     }
 
     pub fn set_input_values(&mut self, values: &HashMap<String, InputValue>) {
@@ -263,8 +282,33 @@ mod tests {
     }
 
     #[test]
+    fn a_bundled_indicator_takes_the_apps_source_and_keeps_the_users_settings() {
+        let obv = bundled::find("obv").expect("bundled");
+        let mut instance = PineInstance::new(1, Some(bundled::script_id(obv)), "OBV", "old");
+        instance.set_input_values(&HashMap::from([(
+            "signalLength".to_owned(),
+            InputValue::Int(5),
+        )]));
+        instance
+            .style_overrides
+            .insert("plot.0.color".into(), "ff0000ff".into());
+        let mut expected = instance.clone();
+        expected.source = obv.source.into();
+
+        assert!(instance.take_bundled());
+        assert_eq!(instance, expected);
+        assert!(!instance.take_bundled(), "nothing left to change");
+
+        // A saved script, an unsaved one and an indicator this build lacks keep their text.
+        for script_id in [Some("mine".to_owned()), None, Some("builtin:gone".into())] {
+            let mut other = PineInstance::new(2, script_id, "S", "old");
+            assert!(!other.take_bundled());
+            assert_eq!(other.source.as_ref(), "old");
+        }
+    }
+
+    #[test]
     fn only_a_saved_script_has_source_to_open() {
-        use crate::model::pine::bundled;
         let from = |script_id: Option<String>| PineInstance::new(1, script_id, "S", "src");
         let rsi = bundled::find("rsi").expect("bundled");
         assert_eq!(from(Some(bundled::script_id(rsi))).saved_script_id(), None);
