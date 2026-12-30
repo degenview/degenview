@@ -16,14 +16,16 @@ const PANE_INSET: f32 = 4.0;
 impl ChartCard {
     /// The colours the legend takes from the chart it labels.
     pub(super) fn legend_look(&self, data: &FrameData, style: &CanvasStyle) -> Look {
-        let side = |rising| {
-            self.readable_bar_color(data.chart_type, rising, style.fill.foot(), style.text_color)
-        };
+        let colors = self.bar_colors(
+            data.chart_type,
+            bar_colors::under_readouts(style),
+            style.text_color,
+        );
         Look {
             text: style.text_color,
             fill: style.fill.foot(),
-            up: side(true),
-            down: side(false),
+            up: colors.up,
+            down: colors.down,
         }
     }
 

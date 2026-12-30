@@ -343,6 +343,7 @@ impl ChartCard {
             };
             let x = x_for(index);
             let color = colors.side(bullish);
+            let ink = on_color(color);
             let galley = painter.layout_no_wrap(
                 if bullish {
                     tr!("Bullish")
@@ -351,7 +352,7 @@ impl ChartCard {
                 }
                 .to_owned(),
                 FontId::proportional(TREND_FLIP_LABEL_FONT_SIZE),
-                Color32::WHITE,
+                ink,
             );
             let label_size = galley.size() + TREND_FLIP_LABEL_PAD * 2.0;
             let group_height = TREND_FLIP_MARKER_SIZE + TREND_FLIP_LABEL_GAP + label_size.y;
@@ -388,7 +389,7 @@ impl ChartCard {
 
             let pill = Rect::from_center_size(Pos2::new(label_center_x, label_y), label_size);
             painter.rect_filled(pill, label_size.y / 2.0, color);
-            painter.galley(pill.min + TREND_FLIP_LABEL_PAD, galley, Color32::WHITE);
+            painter.galley(pill.min + TREND_FLIP_LABEL_PAD, galley, ink);
         }
     }
 
@@ -401,7 +402,8 @@ impl ChartCard {
         &self,
         painter: &egui::Painter,
         plot: Rect,
-        (rect, backdrop): (Rect, Rect),
+        rect: Rect,
+        backdrop: canvas::Backdrop,
         scale: &PriceScale,
         candles: &[Kline],
         constructed_last: Option<&Kline>,
@@ -450,12 +452,9 @@ impl ChartCard {
             .len()
             .checked_sub(2)
             .map(|before| candles[before].close);
-        let color = self.readable_bar_color(
-            chart_type,
-            self.bar_colors(chart_type).is_rising(last, previous_close),
-            style.fill.at(y, backdrop),
-            style.text_color,
-        );
+        let color = self
+            .bar_colors(chart_type, backdrop.at(y), style.text_color)
+            .of(last, previous_close);
         // Dotted, so the line that follows the price reads apart from the grid and the drawings.
         if style.last_price_line {
             canvas::horizontal(

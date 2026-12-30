@@ -1139,7 +1139,9 @@ fn the_last_price_follows_the_charts_reference_for_up_and_down() {
             .chart_style_mut()
             .candles
             .color_by_previous_close = by_previous_close;
-        let colors = harness.card.bar_colors(ChartType::Candles);
+        let colors = harness
+            .card
+            .bar_colors(ChartType::Candles, Color32::BLACK, Color32::WHITE);
         let (up, down) = (colors.up, colors.down);
         let (drawn, _) = harness.draw();
         let tag = |color| {
@@ -1213,6 +1215,29 @@ fn the_last_price_is_seen_whatever_the_candles_are_filled_with() {
             assert!(chosen.contains(&opaque(side)), "body: {chosen:?}");
         }
     }
+}
+
+/// A clear backdrop shows the theme's chart surface, so that is what a bar's colour has to stand
+/// out from.
+#[test]
+fn a_clear_backdrop_is_judged_by_the_surface_under_it() {
+    let [r, g, b, _] = theme::chart_surface().to_array();
+    let surface = [r, g, b, 255];
+    let border = [230, 120, 20, 255];
+    let mut canvas = ChartCanvas::default();
+    canvas.background.solid = Some([255, 255, 255, 0]);
+    let mut harness = Harness::new(canvas);
+    let candles = &mut harness.card.chart_style_mut().candles;
+    (candles.up_body, candles.down_body) = (Some(surface), Some(surface));
+    (candles.up_border, candles.down_border) = (Some(border), Some(border));
+    let (drawn, _) = harness.draw();
+    let [r, g, b, _] = border;
+    assert!(
+        drawn.rects.iter().any(|(rect, fill)| {
+            rect.min.x > SIZE.x - 90.0 && *fill == Color32::from_rgb(r, g, b)
+        }),
+        "the tag takes the border's colour"
+    );
 }
 
 #[test]

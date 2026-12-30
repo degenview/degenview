@@ -80,17 +80,18 @@ impl ChartCard {
         hovered: Option<usize>,
     ) -> Option<BarChange> {
         let bars = data.bars;
+        let style = &layout.style;
+        // The header stands on the top of the backdrop.
+        let behind = theme::chart_surface().blend(style.fill.head());
+        let colors = self.bar_colors(data.chart_type, behind, style.text_color);
         if data.line && !self.series.is_empty() {
-            let colors = self.bar_colors(data.chart_type);
             return self.leader_change(hovered.map(|index| bars[index].open_time), colors);
         }
         let index = hovered.or_else(|| bars.len().checked_sub(1))?;
         let previous = index.checked_sub(1).map(|before| bars[before].close);
         // Up or down from the close before: the colour where no bar is drawn.
-        let direction = || {
-            let colors = self.bar_colors(data.chart_type);
-            previous.map_or(colors.up, |from| colors.segment(from, bars[index].close))
-        };
+        let direction =
+            || previous.map_or(colors.up, |from| colors.segment(from, bars[index].close));
         if data.line {
             return BarChange::new(&bars[index], previous, direction());
         }
@@ -127,16 +128,11 @@ impl ChartCard {
         }
         .tint(index - start)
         .unwrap_or_else(direction);
-        let style = &layout.style;
-        let behind = style.fill.head();
         // A script's `barcolor()` is what the script says; the chart's own colours are to be seen.
         let color = if recolor(index - start).is_some() || bar_colors::is_seen(color, behind) {
             color
         } else {
-            let rising = self
-                .bar_colors(data.chart_type)
-                .is_rising(&bars[index], previous);
-            self.readable_bar_color(data.chart_type, rising, behind, style.text_color)
+            colors.of(&bars[index], previous)
         };
         BarChange::new(&bars[index], previous, color)
     }
@@ -244,6 +240,13 @@ mod tests {
             .collect()
     }
 
+    /// The candles' colours on the default dark backdrop, where they are all seen.
+    fn on_dark(harness: &Harness) -> BarColors {
+        harness
+            .card
+            .bar_colors(ChartType::Candles, Color32::BLACK, Color32::WHITE)
+    }
+
     fn drawn(harness: &mut Harness) -> BarChange {
         harness.draw();
         harness.card.bar_change.expect("a change")
@@ -271,7 +274,7 @@ mod tests {
         assert_eq!(leader, Some(("B", 0.80)));
         assert_eq!(change.price, 0.80);
         assert_eq!(change.text(None), "−11.11%");
-        let down = harness.card.bar_colors(ChartType::Candles).down;
+        let down = on_dark(&harness).down;
         assert_eq!(change.color, down, "its line fell");
     }
 
@@ -280,8 +283,20 @@ mod tests {
         let mut harness = Harness::new(ChartCanvas::default());
         harness.source = DataSource::CoinMarketCap;
         harness.candles = points(&[58.0, 60.0, 54.0]);
-        let down = harness.card.bar_colors(ChartType::Candles).down;
+        let down = on_dark(&harness).down;
         assert_eq!(drawn(&mut harness).color, down);
+    }
+
+    /// A line market's header takes no candle from the painter, and is seen all the same.
+    #[test]
+    fn a_line_charts_drop_is_seen_on_a_backdrop_of_its_colour() {
+        let mut canvas = ChartCanvas::default();
+        canvas.background.solid = Some([255, 255, 255, 255]);
+        let mut harness = Harness::new(canvas);
+        harness.source = DataSource::CoinMarketCap;
+        harness.candles = points(&[58.0, 60.0, 54.0]);
+        harness.card.appearance_mut().bearish = Some([255, 255, 255]);
+        assert_ne!(drawn(&mut harness).color, Color32::WHITE);
     }
 
     #[test]
@@ -300,7 +315,7 @@ mod tests {
     fn a_line_or_area_is_green_or_red_whatever_colour_its_line_is() {
         let mut harness = Harness::new(ChartCanvas::default());
         harness.candles = points(&[58.0, 60.0, 54.0]);
-        let colors = harness.card.bar_colors(ChartType::Candles);
+        let colors = on_dark(&harness);
         let style = harness.card.chart_style_mut();
         style.line.color = Some([1, 2, 3, 255]);
         style.area.line = Some([1, 2, 3, 255]);
