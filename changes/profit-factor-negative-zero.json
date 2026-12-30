@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 1,
+    "text": {
+      "en": "A strategy that never won a trade shows a profit factor of 0.00, not -0.00.",
+      "de": "Eine Strategie ohne einen einzigen Gewinntrade zeigt jetzt einen Profitfaktor von 0.00 statt -0.00.",
+      "es": "Una estrategia que nunca ganó una operación muestra un factor de beneficio de 0.00, no -0.00.",
+      "hi": "जिस रणनीति ने एक भी ट्रेड नहीं जीता, उसका प्रॉफ़िट फ़ैक्टर अब -0.00 के बजाय 0.00 दिखता है।",
+      "pl": "Strategia bez ani jednej wygranej transakcji pokazuje współczynnik zysku 0.00, a nie -0.00.",
+      "ru": "Стратегия без единой прибыльной сделки показывает фактор прибыли 0.00, а не -0.00.",
+      "zh": "从未盈利过一笔交易的策略现在显示利润因子为 0.00，而不是 -0.00。",
+      "zh-Hant": "從未獲利過一筆交易的策略現在顯示獲利因子為 0.00，而不是 -0.00。"
+    }
+  }
+]
