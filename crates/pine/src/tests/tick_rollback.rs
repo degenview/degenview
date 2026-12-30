@@ -64,6 +64,14 @@ plot(strategy.equity)
 plot(strategy.closedtrades)
 ";
 
+/// The scripts and how long their bars are. The strategy also runs on days, whose returns its report
+/// measures.
+const RUNS: [(&str, i64); 3] = [
+    (INDICATOR, MINUTE_MS),
+    (STRATEGY, MINUTE_MS),
+    (STRATEGY, 24 * 60 * MINUTE_MS),
+];
+
 fn run(session: &mut Session, candle: &Kline, phase: BarPhase) {
     let _ = session.execute(
         BarEvent {
@@ -106,9 +114,9 @@ fn live(source: &str, history: &[Kline], bars: &[Kline], ticks: usize) -> Sessio
 
 #[test]
 fn ticks_leave_nothing_behind_once_the_bar_closes() {
-    let all = bars(90, MINUTE_MS);
-    let (history, later) = all.split_at(60);
-    for source in [INDICATOR, STRATEGY] {
+    for (source, step) in RUNS {
+        let all = bars(90, step);
+        let (history, later) = all.split_at(60);
         let ticked = live(source, history, later, 6);
         let closed = live(source, history, later, 0);
         assert_eq!(
@@ -120,9 +128,9 @@ fn ticks_leave_nothing_behind_once_the_bar_closes() {
 
 #[test]
 fn a_tick_starts_from_the_closed_bars_whatever_ticks_came_before() {
-    let all = bars(61, MINUTE_MS);
-    let (bar, history) = all.split_last().expect("bars");
-    for source in [INDICATOR, STRATEGY] {
+    for (source, step) in RUNS {
+        let all = bars(61, step);
+        let (bar, history) = all.split_last().expect("bars");
         let tick = BarPhase::RealtimeTick { is_new: false };
         let mut once = run_script(source, history, false, |_| {});
         run(&mut once, bar, tick);
