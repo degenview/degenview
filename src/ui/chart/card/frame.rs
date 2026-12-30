@@ -467,7 +467,10 @@ impl ChartCard {
         let (style, plot, rect, full_rect) =
             (&layout.style, layout.plot, layout.rect, layout.full_rect);
         let main_visible = layout.main_visible;
-        let colors = self.bar_colors(chart_type);
+        // What is painted in the bars' colours alone has to be seen where it is painted.
+        let backdrop =
+            canvas::Backdrop::new(style.fill, theme::chart_surface(), full_rect.y_range());
+        let colors_at = |y: f32| self.bar_colors(chart_type, backdrop.at(y), style.text_color);
         let main_painter = if main_visible {
             painter.clone()
         } else {
@@ -633,7 +636,12 @@ impl ChartCard {
                     plot,
                     &x_for,
                     &width_for,
-                    VolumeBars::new(shown, previous_close, colors, &drawn_indicators),
+                    VolumeBars::new(
+                        shown,
+                        previous_close,
+                        colors_at(plot.bottom()),
+                        &drawn_indicators,
+                    ),
                 );
             });
         }
@@ -665,14 +673,14 @@ impl ChartCard {
                     scale,
                     shown,
                     &series.trend_flips,
-                    colors,
+                    colors_at(plot.center().y),
                 );
             });
         }
         self.overlay_layers(&mut stack, &overlay_frame, view, &x_for);
         stack.push(Source::Series, Targets::SERIES, |painter| {
             if line && self.series.is_empty() {
-                self.draw_line(painter, shown, &x_for, scale, colors);
+                self.draw_line(painter, shown, &x_for, scale, colors_at(plot.center().y));
             } else if line {
                 self.draw_series(painter, plot, shown, &x_for, scale);
             } else {
@@ -797,12 +805,13 @@ impl ChartCard {
             &main_painter,
             plot,
             rect,
+            backdrop,
             scale,
             candles,
             shown_synthetic.and_then(|_| bars.last()),
             data.countdown.filter(|_| style.bar_countdown),
             style,
-            colors,
+            chart_type,
         );
         let session_tag = self.draw_extended_line(&main_painter, plot, scale, data.extended);
         // The band of a late market's price, which its "D" stands beside.

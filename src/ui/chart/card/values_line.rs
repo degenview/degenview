@@ -40,7 +40,13 @@ impl ChartCard {
         if area.height() < LINE_HEIGHT {
             return area.top();
         }
-        let color = self.bar_colors(info.chart_type).of(candle, previous_close);
+        let color = self
+            .bar_colors(
+                info.chart_type,
+                bar_colors::under_readouts(style),
+                style.text_color,
+            )
+            .of(candle, previous_close);
         let font = FontId::proportional(TEXT_SIZE);
         let galleys: Vec<_> = self
             .line_items(info, index, candle, show_volume)

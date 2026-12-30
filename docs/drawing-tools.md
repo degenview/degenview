@@ -450,7 +450,8 @@ day's 09:30 bar on an hourly chart, a week that begins on a holiday is the Tuesd
 Sunday evening is Monday's daily bar. Where the loaded history begins within a stock's day, that
 day is the first bar there is, until older bars say otherwise. The hours after a stock's close are on
 its last bar. Without a
-calendar, a time past the data is on the nearest bar counted at the average interval. A date's stamp
+calendar, a time past the data is on the nearest bar counted at the average interval (a line
+chart's points: at their usual spacing at that end, [Linked charts](chart-sync.md)). A date's stamp
 is taken for the bar that opens at it where there can be one: the app writes the day of a Yahoo
 future or pair at 00:00 UTC, hours after it opened, and that is the bar of that hour on an hourly
 chart; so is New York midnight on a stock's 24 hour chart, and 00:00 UTC on one with extended hours.
@@ -719,9 +720,10 @@ Drawings project through the bars the chart draws: the constructed series on Ren
 others, and the replay-truncated candles during replay. A time is on the bar that holds it. Times
 beyond the data count the bars the series can have there (`bucket::Calendar`: a stock's nights and
 weekends and holidays are none, a half day holds fewer; a currency pair's weekend holds none); bars
-that follow no clock the app knows (a price-based chart type, a line chart's points, Oanda's weekend-closed markets:
-`DataSource::bar_clock`) extrapolate at their average interval. So a drawing anchored after the replay cursor
-stays where it is. Changing the chart type, the timeframe or the replay position never rewrites an
+that follow no clock the app knows (a price-based chart type, Oanda's weekend-closed markets:
+`DataSource::bar_clock`) extrapolate at their average interval, and a line chart's points at their
+usual spacing at that end ([Linked charts](chart-sync.md)). So a drawing anchored after the replay
+cursor stays where it is. Changing the chart type, the timeframe or the replay position never rewrites an
 anchor; per-timeframe visibility is only a predicate on what is shown.
 
 Visibility is a `u8` mask with one fixed bit per `VisibilityRow` (Hours 0, Days 1, Weeks 2, Months 3,
