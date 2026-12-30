@@ -28107,3 +28107,11 @@ msgstr "Als Heatmap anzeigen"
 #: src/ui/watchlist/sidebar/header.rs
 msgid "Show as list"
 msgstr "Als Liste anzeigen"
+
+#: src/pine_studio/drawer/intro.rs
+msgid "An error stops the script from running."
+msgstr "Ein Fehler verhindert, dass das Skript läuft."
+
+#: src/pine_studio/drawer/intro.rs
+msgid "A warning lets it run."
+msgstr "Mit einer Warnung läuft es trotzdem."
