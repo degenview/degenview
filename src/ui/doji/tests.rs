@@ -649,6 +649,62 @@ fn every_word_follows_the_language_and_fits_at_the_least_size() {
     );
 }
 
+/// A signed-out Claude Code and nothing read yet: both rows that can stand over the box.
+fn first_use_fixture() -> Fixture {
+    let mut f = fixture();
+    f.host = DojiHost::new(
+        Arc::new(Mutex::new(Store::open_in_memory().unwrap())),
+        Box::new(|_| Err("not needed".into())),
+        Box::new(|_| Ok(Box::new(Says("x")))),
+        Box::new(|| None),
+        Arc::new(|| {}),
+    )
+    .with_claude(crate::host::doji::ClaudeLink {
+        status: Box::new(|| crate::service::doji::claude::Status::SignedOut),
+        start: Box::new(|_| Err("not started in this test".to_owned())),
+    });
+    f.host.set_source(Source::ClaudeCode);
+    f.host.set_open(true);
+    f
+}
+
+#[test]
+fn an_empty_chat_opens_at_its_top_with_rows_over_the_box() {
+    let mut f = first_use_fixture();
+    *f.host.draft() = "BTC".into();
+    let mut screen = Screen::new(SCREEN);
+    let output = settle(&mut screen, &mut f);
+    let header = placement::rect(area(), &f.host.window()).top() + HEADER;
+    let greeting = Screen::rect_of(&output, "Hi, I'm Doji").expect("the greeting");
+    assert!(greeting.top() >= header, "{greeting:?} under {header}");
+}
+
+#[test]
+fn the_command_to_sign_in_is_copied_from_its_row() {
+    let mut f = first_use_fixture();
+    let mut screen = Screen::new(SCREEN);
+    let output = settle(&mut screen, &mut f);
+    let line = Screen::words(&output)
+        .into_iter()
+        .find(|word| word.starts_with("Sign in to Claude Code"))
+        .expect("the row");
+    let row = Screen::rect_of(&output, &line).expect("the row");
+    // The button follows the words, a space along.
+    let at = pos2(row.right() + 16.0, row.top() + 8.0);
+    let mut asked = Output::default();
+    let hover = vec![egui::Event::PointerMoved(at)];
+    frame(&mut screen, &mut f, hover, &[], &mut asked);
+    frame(&mut screen, &mut f, vec![press(at, true)], &[], &mut asked);
+    let released = frame(&mut screen, &mut f, vec![press(at, false)], &[], &mut asked);
+    assert!(
+        released.platform_output.commands.iter().any(|command| {
+            matches!(command, egui::OutputCommand::CopyText(text) if text == "claude auth login")
+        }),
+        "{:?}",
+        released.platform_output.commands
+    );
+}
+
 /// The window with Claude Code to choose from, set to it, and the engine under the title.
 fn claude_fixture() -> Fixture {
     let mut f = fixture();

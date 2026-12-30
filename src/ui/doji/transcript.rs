@@ -157,9 +157,11 @@ const BAR_ROOM: f32 = 12.0;
 const PAST_END: f32 = 10_000.0;
 
 pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
-    let scroll_to_end = std::mem::take(&mut state.scroll_to_end);
+    let asked_to_end = std::mem::take(&mut state.scroll_to_end);
     let running = host.is_running();
     let stick = !host.view().items.is_empty() || running;
+    // The end is the latest message: a chat with none is read from its top.
+    let scroll_to_end = asked_to_end && stick;
     let mut draft_example = None;
     {
         // The area reaches into the margin beside it, where the bar goes, so what is in the chat
@@ -178,7 +180,9 @@ pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
                 bar.bar_inner_margin = BAR_ROOM - 4.0 - 3.0;
                 bar.bar_outer_margin = 3.0;
                 let scrolled = egui::ScrollArea::vertical()
-                    .id_salt("doji-transcript")
+                    // A place of its own for each chat: a new one does not start where the
+                    // last was left.
+                    .id_salt(("doji-transcript", host.chat_id()))
                     .auto_shrink([false, false])
                     // Only the room the pinned cards leave, however little, or it lies over them.
                     .min_scrolled_height(0.0)
