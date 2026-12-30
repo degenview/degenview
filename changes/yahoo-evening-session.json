@@ -12,5 +12,19 @@
       "zh": "Yahoo Finance 的期货和货币对：晚间时段开盘后，日线图会保留刚结束的那一天，新时段则有自己的 K 线。",
       "zh-Hant": "Yahoo Finance 的期貨和貨幣對：晚間時段開盤後，日線圖會保留剛結束的那一天，新時段則有自己的 K 線。"
     }
+  },
+  {
+    "kind": "fixed-rc",
+    "rank": 5,
+    "text": {
+      "en": "Yahoo Finance futures: today's daily candle no longer drops to zero when Yahoo sends only a last price for the day.",
+      "de": "Yahoo-Finance-Futures: Die heutige Tageskerze fällt nicht mehr auf null, wenn Yahoo für den Tag nur einen letzten Kurs sendet.",
+      "es": "Futuros de Yahoo Finance: la vela diaria de hoy ya no cae a cero cuando Yahoo solo envía un último precio para el día.",
+      "hi": "Yahoo Finance के फ़्यूचर्स: जब Yahoo दिन के लिए केवल आख़िरी भाव भेजता है, तो आज की दैनिक कैंडल अब शून्य तक नहीं गिरती।",
+      "pl": "Kontrakty terminowe z Yahoo Finance: dzisiejsza świeca dzienna nie spada już do zera, gdy Yahoo przesyła dla tego dnia tylko ostatnią cenę.",
+      "ru": "Фьючерсы Yahoo Finance: сегодняшняя дневная свеча больше не падает до нуля, когда Yahoo присылает за день только последнюю цену.",
+      "zh": "Yahoo Finance 期货：当 Yahoo 只发送当天的最新价时，今天的日 K 线不再跌到零。",
+      "zh-Hant": "Yahoo Finance 期貨：當 Yahoo 只傳送當天的最新價時，今天的日 K 線不再跌到零。"
+    }
   }
 ]
