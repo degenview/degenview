@@ -289,9 +289,16 @@ impl<'a> TimeIndex<'a> {
     }
 
     /// Whole bars from the candle opening at `from` to the one that holds `time_ms`, on the
-    /// calendar. The slack is for rounding: a bar's own open is never on the bar before.
+    /// calendar. The slack is for rounding: a bar's own open is never on the bar before. It is a
+    /// part of a bar, seconds of a month, so a count it rounded up is held to that bar's open.
     fn counted(calendar: Calendar, from: i64, time_ms: i64) -> f64 {
-        (calendar.steps(from, time_ms) + 1e-6).floor()
+        let steps = calendar.steps(from, time_ms);
+        let bars = (steps + 1e-6).floor();
+        if bars > steps && calendar.after(from, bars) > time_ms {
+            bars - 1.0
+        } else {
+            bars
+        }
     }
 
     /// Whole bars from the first candle to `time_ms`, before it.
@@ -342,7 +349,21 @@ impl<'a> TimeIndex<'a> {
         );
         let taken = opened(at);
         if taken == 0 {
-            return self.before(first, at);
+            // A stock's date whose session the loaded history begins within is on the first bar
+            // there is of it, as it is once the day before is loaded. Only a shorter bar's open
+            // says which session it is in: a longer one's is a date too.
+            let begins_in_it = is_date
+                && self.calendar.is_some_and(|calendar| {
+                    let grid = calendar.grid;
+                    grid.is_us_session()
+                        && calendar.timeframe.is_intraday()
+                        && grid.session_day(first.open_time) == grid.session_day(at)
+                });
+            return if begins_in_it {
+                0.0
+            } else {
+                self.before(first, at)
+            };
         }
         let index = (taken - 1) as f64;
         if taken == self.candles.len() {
@@ -828,10 +849,32 @@ mod tests {
         }
         // A moment of trading with no bar of its own is on the one before.
         assert_eq!(index.index_of(date(9, 3) + 13 * HOUR + half), 0.0);
+        // The history may begin within that day: the same bar then, as with the day before loaded.
+        let begun = candles(&[date(9, 3) + 14 * HOUR + half, date(9, 3) + 15 * HOUR + half]);
+        let index = TimeIndex::new(&begun, Some(hourly(Grid::UsEquities)));
+        for stamp in [0, 4 * HOUR] {
+            assert_eq!(index.index_of(date(9, 3) + stamp), 0.0);
+        }
+        // An earlier date is still counted back to: the 09:30 slot and Wednesday's seven bars.
+        assert_eq!(index.index_of(date(9, 2)), -8.0);
         // A market whose hours nobody modelled: its day is stamped at midnight too.
         let data = candles(&[date(9, 2) + 14 * HOUR, date(9, 3) + 7 * HOUR]);
         let index = TimeIndex::new(&data, Some(hourly(Grid::Utc)));
         assert_eq!(index.index_of(date(9, 3)), 1.0);
+    }
+
+    /// Two seconds is less than the slack a month's count is given.
+    #[test]
+    fn a_time_just_before_a_bar_opens_is_on_the_bar_before_it() {
+        let monthly = Calendar {
+            grid: Grid::Utc,
+            timeframe: Timeframe::MONTH_1,
+        };
+        let data = candles(&[date(8, 1), date(9, 1)]);
+        let index = TimeIndex::new(&data, Some(monthly));
+        assert_eq!(index.index_of(date(11, 1) - 2_000), 2.0);
+        assert_eq!(index.index_of(date(11, 1)), 3.0);
+        assert_eq!(index.index_of(date(8, 1) - 2_000), -1.0);
     }
 
     #[test]

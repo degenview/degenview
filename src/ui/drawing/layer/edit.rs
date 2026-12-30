@@ -497,8 +497,9 @@ pub(super) fn resize_image(
 /// A parallel channel keeps the price distance between its edges when an end of the first edge
 /// is dragged, and the handle on the second edge moves that distance by the pointer's vertical
 /// travel alone. Both are worked in screen space, where the distance is a vertical offset, so
-/// they are right on a log scale too, and at the points' exact times: the distance is the same on
-/// every timeframe, and both ends may be on one bar here.
+/// they are right on a log scale too, and where the points are drawn: what is kept is the width
+/// on screen. An edge whose ends are on one bar is drawn upright and has none, so there it is
+/// worked at the points' exact times.
 fn keep_channel_width(
     original: &Drawing,
     result: &mut Drawing,
@@ -518,17 +519,17 @@ fn keep_channel_width(
     else {
         return;
     };
-    let (pa, pb, pc) = (
-        proj.exact_point(*a),
-        proj.exact_point(*b),
-        proj.exact_point(*c),
-    );
+    let upright =
+        |from: Anchor, to: Anchor| (proj.x(to.time_ms) - proj.x(from.time_ms)).abs() < 1e-3;
+    let on_bars = !upright(*a, *b) && !upright(*new_a, *new_b);
+    let at = |anchor: Anchor| proj.place(anchor, on_bars);
+    let (pa, pb, pc) = (at(*a), at(*b), at(*c));
     if (pb.x - pa.x).abs() < 1e-3 {
         // A vertical first edge has no price distance; the generic edit stands.
         return;
     }
     let offset = lines::channel_offset(pa, pb, pc).y;
-    let (edge_a, edge_b) = (proj.exact_point(*new_a), proj.exact_point(*new_b));
+    let (edge_a, edge_b) = (at(*new_a), at(*new_b));
     let offset = match part {
         Part::Anchor(2) => offset + (now.y - press.y),
         Part::Anchor(0 | 1) => offset,

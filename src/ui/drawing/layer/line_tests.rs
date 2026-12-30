@@ -799,6 +799,24 @@ fn dragging_a_channel_end_keeps_the_price_distance_between_its_edges() {
     assert!((channel_width(&moved, &proj) - width).abs() < 0.1);
     assert_eq!(moved.anchors()[2].time_ms, channel.anchors()[2].time_ms);
     assert_eq!(moved.anchors()[1], channel.anchors()[1]);
+    // Points set on a shorter timeframe are inside their bars: it is the distance drawn that is
+    // kept.
+    let mut inside = channel.clone();
+    for (anchor, into) in inside
+        .anchors_mut()
+        .into_iter()
+        .zip([45_000, 5_000, 30_000])
+    {
+        anchor.time_ms += into;
+    }
+    let raised = edit_with(
+        &inside,
+        edit::Part::Anchor(1),
+        pos2(350.0, 100.0),
+        pos2(350.0, 60.0),
+        &proj,
+    );
+    assert!((channel_width(&raised, &proj) - width).abs() < 0.1);
     // So does dragging the other end, and moving the whole channel.
     let other = edit_with(
         &channel,

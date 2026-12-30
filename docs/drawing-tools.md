@@ -100,7 +100,8 @@ moves. Nothing derived is stored: a drawing holds its anchors and its style.
   and draws nothing but its handles.
 - **Parallel channel**: the second edge keeps the first edge's times and moves by a vertical price
   offset (a perpendicular one for a vertical first edge). Dragging an end of the first edge keeps
-  the offset; the second edge's handle changes only the offset.
+  the offset as drawn (where both ends stand on one bar, as worked at their exact times); the second
+  edge's handle changes only the offset.
 - **Flat channel**: the third anchor's time is kept at the middle of the first two, so only its
   price is its own. **Disjoint channel**: four anchors, the fourth read only for its time.
 - **Pitchforks** (`line_geometry::fork`): the four constructions differ only in where the median
@@ -446,7 +447,9 @@ drawing reads from the bars (a regression, a volume profile, a position's outcom
 on those bars. `Calendar::resolve` reads the stamps for this: a bar of a day or longer is stamped
 with its date, not with its first trade, so a stock's day (midnight, in New York or UTC) is that
 day's 09:30 bar on an hourly chart, a week that begins on a holiday is the Tuesday, and a future's
-Sunday evening is Monday's daily bar. The hours after a stock's close are on its last bar. Without a
+Sunday evening is Monday's daily bar. Where the loaded history begins within a stock's day, that
+day is the first bar there is, until older bars say otherwise. The hours after a stock's close are on
+its last bar. Without a
 calendar, a time past the data is on the nearest bar counted at the average interval. A date's stamp
 is taken for the bar that opens at it where there can be one: the app writes the day of a Yahoo
 future or pair at 00:00 UTC, hours after it opened, and that is the bar of that hour on an hourly
