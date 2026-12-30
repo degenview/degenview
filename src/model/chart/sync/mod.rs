@@ -32,6 +32,7 @@
 
 use crate::model::chart::viewport::{BarAxis, BarWidths, HorizontalViewport, MIN_VISIBLE};
 use degenview_market_core::market::bucket::{Calendar, Grid};
+use degenview_market_core::market::line;
 use degenview_market_core::market::session::forex;
 use degenview_market_core::{Kline, Timeframe};
 use serde::{Deserialize, Serialize};
@@ -175,10 +176,10 @@ const STAMP_TO_DATE_MS: i64 = 7 * 3_600_000;
 /// the first [`SHUT`] of that bar's slot: it takes no room to speak of, yet a time in it is a place
 /// of its own, past the newest bar and not at it.
 ///
-/// A bar lasts from its open to its close. Providers whose bars are points (a prediction market's
-/// price, a raw pool trade) close the instant they open; past either end such a line runs on at the
-/// spacing its points there usually have, so that neither a newest point stamped when it was taken
-/// nor a gap beside the oldest stretches the empty space.
+/// A bar lasts from its open to its close. A line of points ([`line::is_points`]: a prediction
+/// market's prices) has no such length; past either end it runs on at the spacing its points there
+/// usually have, so that neither a newest point stamped when it was taken nor a gap beside the
+/// oldest stretches the empty space.
 #[derive(Clone, Copy, Debug)]
 pub struct TimeAxis<'a> {
     bars: &'a [Kline],
@@ -313,7 +314,7 @@ impl<'a> TimeAxis<'a> {
                 match self.calendar {
                     // A bar that closes as it opens still lasts one bar of its calendar: the
                     // spacing from the bar before may be a whole weekend.
-                    Some(calendar) if bar.close_time <= bar.open_time => {
+                    Some(calendar) if line::is_points(self.bars) => {
                         calendar.after(bar.open_time, 1.0) as f64
                     }
                     _ => bar.open_time as f64 + self.span(last),
@@ -323,12 +324,12 @@ impl<'a> TimeAxis<'a> {
     }
 
     /// How long a slot past the end at bar `index` (the oldest or the newest) lasts, never less
-    /// than a millisecond: that bar's own open-to-close, or for a bar that closes as it opens, the
-    /// usual spacing of the points at that end.
+    /// than a millisecond: that bar's own open-to-close, or for a line of points (and a lone bar
+    /// that closes as it opens), the usual spacing of the points at that end.
     fn span(&self, index: usize) -> f64 {
         let bar = &self.bars[index];
         let own = bar.close_time - bar.open_time + 1;
-        if own > 1 {
+        if own > 1 && !line::is_points(self.bars) {
             return own as f64;
         }
         usual_spacing(self.bars, index > 0)
@@ -476,7 +477,7 @@ impl<'a> TimeAxis<'a> {
                 .ok()
                 .and_then(|i| self.bars.get(i))
                 .map(|bar| bar.close_time - bar.open_time + 1)
-                .filter(|length| *length > 1)
+                .filter(|length| *length > 1 && !line::is_points(self.bars))
                 .unwrap_or_else(|| next.saturating_sub(open))
                 .min(self.step.unwrap_or(i64::MAX)),
         };

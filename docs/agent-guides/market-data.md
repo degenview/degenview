@@ -1388,8 +1388,9 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   window does not lapse before the poll that replaces it. An answer of before the open prices
   nothing after it (its newest bar may be the last session's). A prediction line's last point is
   stamped with when its ask was read (`replace_last_price`), so a line whose ask failed ends at its
-  sample and prices nothing. The price's time on the row is the market time the answer reached
-  (`market_time_ms`). A workspace that is dropped withdraws its readings, and one that has not published for
+  sample and prices nothing. That close is no length of a bar: read a series as a line with
+  `market::line::is_points` (its oldest point), never from the newest point's close. The price's
+  time on the row is the market time the answer reached (`market_time_ms`). A workspace that is dropped withdraws its readings, and one that has not published for
   `CHART_SEEN_MS` (a tab that is not on screen stops updating, so its last reading is old however
   fresh its own age reads) is not read: the row's quote is newer. Tabs read the same price
   (`TabBar`, through `get_at_chart`), and a changed reading bumps the book's revision so every

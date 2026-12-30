@@ -10,6 +10,7 @@ use crate::ui::chart::price_text;
 use crate::ui::theme;
 use degenview_market_core::Kline;
 use degenview_market_core::market::bucket::{Calendar, Resolved};
+use degenview_market_core::market::line;
 use eframe::egui::{self, Align2, Color32, FontId, Painter, Pos2, Rect, Stroke, StrokeKind, Vec2};
 
 pub const HANDLE_RADIUS: f32 = 4.5;
@@ -255,16 +256,18 @@ impl<'a> TimeIndex<'a> {
             }
             _ => 60_000.0,
         };
-        let at = |end: Option<&Kline>, newest| match end {
-            Some(bar) if candles.len() > 1 && bar.close_time <= bar.open_time => {
+        let points = candles.len() > 1 && line::is_points(candles);
+        let at = |newest| {
+            if points {
                 usual_spacing(candles, newest)
+            } else {
+                interval
             }
-            _ => interval,
         };
         Self {
             candles,
-            spacing_before: at(candles.first(), false),
-            spacing_after: at(candles.last(), true),
+            spacing_before: at(false),
+            spacing_after: at(true),
             calendar,
         }
     }
@@ -331,8 +334,10 @@ impl<'a> TimeIndex<'a> {
         if let Some(calendar) = self.calendar {
             return Self::counted(calendar, last.open_time, time_ms);
         }
-        // A price-based chart has several bars to a candle's time, so its bars' ends say nothing.
-        let ends = ((last.close_time - last.open_time) as f64) < self.spacing_after;
+        // A price-based chart has several bars to a candle's time, so its bars' ends say nothing,
+        // and a line's point has none.
+        let ends = !line::is_points(self.candles)
+            && ((last.close_time - last.open_time) as f64) < self.spacing_after;
         if ends && time_ms <= last.close_time {
             0.0
         } else {
@@ -958,14 +963,16 @@ mod tests {
 
     #[test]
     fn a_line_runs_past_its_ends_as_linked_charts_count_it() {
-        // A gap after the oldest point, and a newest one stamped when it was taken.
-        let data: Vec<Kline> = candles(&[0, 9_000, 10_000, 11_000, 12_000, 13_000, 14_700])
+        // A gap after the oldest point, and a newest one stamped when it was taken, which closes
+        // when the ask on it was read.
+        let mut data: Vec<Kline> = candles(&[0, 9_000, 10_000, 11_000, 12_000, 13_000, 14_700])
             .into_iter()
             .map(|bar| Kline {
                 close_time: bar.open_time,
                 ..bar
             })
             .collect();
+        data[6].close_time += 400;
         let index = TimeIndex::new(&data, None);
         assert_eq!(index.time_at(-2.0), -2_000);
         assert_eq!(index.time_at(9.0), 17_700);

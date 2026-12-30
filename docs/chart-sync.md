@@ -115,11 +115,13 @@ one slot wide, so the map is continuous and strictly increasing and a chart neve
 between Friday and Monday. Beyond either end it continues at the length of the first or last bar:
 empty space is a position in time, never an invented bar.
 
-A bar's length is `close_time - open_time + 1`. Several providers (Polymarket, Kalshi,
-CoinMarketCap, raw GeckoTerminal trades) close a bar as it opens, which would make the empty space
-past either end run at a millisecond per slot: a follower whose data ends before the leader's time
-would jump to its widest margin, and with both switches on the span of a zoom would explode. Past
-either end such a line runs on at its usual spacing there instead (`sync::usual_spacing`): the mean
+A bar's length is `close_time - open_time + 1`. A line of points (Polymarket, Kalshi,
+CoinMarketCap) closes each as it opens, which would make the empty space past either end run at a
+millisecond per slot: a follower whose data ends before the leader's time would jump to its widest
+margin, and with both switches on the span of a zoom would explode. A prediction line's newest
+point is restamped to close when its ask was read, so whether a series is a line is told by its
+oldest point (`market::line::is_points`), never by the newest. Past either end a line runs on at its
+usual spacing there instead (`sync::usual_spacing`): the mean
 of the middle half of up to 32 spacings between its points at that end, for a lone point a
 millisecond. One spacing alone does not tell: the newest point is stamped when it was fetched, and
 the oldest may have a gap beside it. Nor does the timeframe, or the median: a line thinned to 500
