@@ -22,6 +22,7 @@ use crate::i18n::tr;
 use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
 use crate::model::overlay::{OverlayId, OverlayList};
 use crate::service::custom::changes::Version;
+use crate::service::notify::Notify;
 use crate::service::provider_message;
 use crate::service::{self, LiveCandles};
 use degenview_market::error::{ErrorKind, ProviderError};
@@ -735,7 +736,7 @@ fn request_newest(
         crate::service::custom::changes::version_of(instrument.source, &instrument.symbol);
     let generation = series.generation.fetch_add(1, Ordering::AcqRel) + 1;
     let current: Weak<AtomicU64> = Arc::downgrade(&series.generation);
-    let (worker, repaint) = (backend.clone(), ctx.clone());
+    let (worker, repaint) = (backend.clone(), Notify::from(ctx));
     backend.submit(
         instrument.source,
         &instrument.symbol,
@@ -748,7 +749,7 @@ fn request_newest(
             }
             let result = worker.klines(&market, timeframe, count);
             let _ = sender.send(result);
-            repaint.request_repaint();
+            repaint.notify();
         }),
     );
     series.inbox = Some(receiver);
@@ -770,14 +771,14 @@ fn request_older(
         .feed_revision(&series.instrument.symbol);
     let (sender, receiver) = mpsc::channel();
     let market = series.venue_symbol();
-    let (worker, repaint) = (backend.clone(), ctx.clone());
+    let (worker, repaint) = (backend.clone(), Notify::from(ctx));
     backend.submit_older(
         series.instrument.source,
         &series.instrument.symbol,
         Box::new(move || {
             let page = worker.page(&market, timeframe, end);
             let _ = sender.send(page);
-            repaint.request_repaint();
+            repaint.notify();
         }),
     );
     series.older.started();

@@ -12,6 +12,7 @@ use crate::i18n::tr;
 use crate::model::pine::script::{CompileStatus, ScriptType};
 use crate::pine_studio::PineStudio;
 use crate::pine_studio::commands::Cmd;
+use crate::service::notify::Notify;
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::shortcut;
 use degenview_pine::compiler;
@@ -144,8 +145,8 @@ impl PineStudio {
             return;
         };
         self.refresh_debug_map();
-        let ctx = ctx.clone();
-        let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || ctx.request_repaint());
+        let done = Notify::from(ctx);
+        let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || done.notify());
         self.debug
             .start(&source, feed, mode, Box::new(LibraryRegistry), wake);
         self.prefs.debug_open = true;

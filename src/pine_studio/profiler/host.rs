@@ -12,6 +12,7 @@ use crate::i18n::tr;
 use crate::model::pine::script::{CompileStatus, ScriptType};
 use crate::pine_studio::PineStudio;
 use crate::pine_studio::commands::Cmd;
+use crate::service::notify::Notify;
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::shortcut;
 use degenview_pine::profile::ProfileConfig;
@@ -128,8 +129,8 @@ impl PineStudio {
         config.security_data = Some(Box::new(
             crate::host::pine::KlineSecurityDataProvider::default(),
         ));
-        let ctx = ctx.clone();
-        let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || ctx.request_repaint());
+        let done = Notify::from(ctx);
+        let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || done.notify());
         // A refusal to start is kept by the profiler and shown in its place.
         let _ = self.profiler.begin(key, &source, feed.label, config, wake);
     }

@@ -24,6 +24,7 @@ use crate::model::portfolio::card::PortfolioCard;
 use crate::model::watchlist::WatchlistInstrument;
 use crate::model::watchlist::quote::{Freshness, evaluate_freshness};
 use crate::service::metatrader::Opening;
+use crate::service::notify::Notify;
 use crate::service::{self};
 use crate::ui::ReplayGap;
 use crate::ui::{ChartCard, SeriesLine};
@@ -556,7 +557,7 @@ impl Chart {
         self.data_version = crate::service::custom::changes::version_of(source, &symbol);
         self.chart.set_market(source, &symbol, timeframe);
         let choices = self.pm_series.clone();
-        let repaint = ctx.clone();
+        let repaint = Notify::from(ctx);
         let holds_none = self.candles.is_empty();
 
         let generation = self.fetch_generation.fetch_add(1, Ordering::AcqRel) + 1;
@@ -592,7 +593,7 @@ impl Chart {
                 )
             };
             let _ = sender.send(result);
-            repaint.request_repaint();
+            repaint.notify();
         });
 
         self.inbox = Some(receiver);
@@ -872,13 +873,13 @@ impl Chart {
         let (sender, receiver) = mpsc::channel();
         let (source, symbol) = (self.source, self.symbol.clone());
         let session = self.shown_session;
-        let repaint = ctx.clone();
+        let repaint = Notify::from(ctx);
         let asked = self.venue_symbol();
         let room = market::history::FULL_CANDLES.saturating_sub(self.candles.len());
         service::work_queue::submit_for_older(source, &self.symbol, move || {
             let page = service::chart_series::page(&asked, timeframe, end, room);
             let _ = sender.send(page);
-            repaint.request_repaint();
+            repaint.notify();
         });
         self.older.started();
         self.older_inbox = Some(OlderRequest {

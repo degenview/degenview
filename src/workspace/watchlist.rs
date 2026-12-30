@@ -7,6 +7,7 @@ use crate::model::alert::AlertAsset;
 use crate::model::chart::events::new_york;
 use crate::model::watchlist::text::ImportReport;
 use crate::model::watchlist::{EntryId, WatchlistError, WatchlistInstrument, WatchlistNotice};
+use crate::service::notify::Notify;
 use crate::service::system::file_dialog;
 use crate::service::work_queue::{self, Pending};
 use crate::ui::fundamentals::financials::Place;
@@ -245,8 +246,8 @@ impl ChartWorkspace {
             true,
         );
         self.quote_coordinator.set_sidebar_focus(self.id, selected);
-        let repaint = ctx.clone();
-        let arrived: Arc<dyn Fn() + Send + Sync> = Arc::new(move || repaint.request_repaint());
+        let repaint = Notify::from(ctx);
+        let arrived: Arc<dyn Fn() + Send + Sync> = Arc::new(move || repaint.notify());
         crate::service::month_trends().request(
             self.watchlist_pane.sidebar.trend_demand(),
             Arc::clone(&arrived),

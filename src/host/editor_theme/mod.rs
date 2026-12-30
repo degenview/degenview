@@ -15,7 +15,6 @@
 //! comes back when it does.
 
 use crate::clock::now_ms;
-use crate::host::settings::viewport;
 use crate::i18n::tr;
 use crate::model::editor_theme::codec;
 use crate::model::editor_theme::{
@@ -25,6 +24,7 @@ use crate::model::editor_theme::{
 };
 use crate::service::editor_theme::files;
 use crate::service::editor_theme::fonts::{FontCatalog, check_outlines, read_font};
+use crate::service::notify::Notify;
 use crate::service::work_queue::{self, Pending};
 use crate::store::Store;
 use crate::store::editor_theme::Loaded;
@@ -218,7 +218,6 @@ impl Inner {
         );
         if let Some(ctx) = &self.ctx {
             ctx.request_repaint();
-            viewport::wake(ctx);
         }
     }
 
@@ -293,7 +292,7 @@ impl Inner {
         self.font = FontStatus::Loading(family.clone());
         self.pending = Some(family.clone());
         let reply_to = self.reply_to.clone();
-        let ctx = self.ctx.clone();
+        let read = self.ctx.as_ref().map(Notify::from);
         let spawned = std::thread::Builder::new()
             .name("font-read".into())
             .spawn(move || {
@@ -306,8 +305,8 @@ impl Inner {
                         Arc::new(data)
                     });
                 let _ = reply_to.send((family, result));
-                if let Some(ctx) = ctx {
-                    viewport::wake(&ctx);
+                if let Some(read) = read {
+                    read.notify();
                 }
             });
         if let Err(error) = spawned {
@@ -709,7 +708,7 @@ impl EditorThemeHost {
     /// The answer is `None` when they cancel; [`Self::import`] takes the text.
     pub fn choose_file(&self) -> FileRead {
         let ctx = self.lock().ctx.clone();
-        work_queue::SNAPSHOTS.start(ctx.as_ref().map(viewport::notify), || {
+        work_queue::SNAPSHOTS.start(ctx.as_ref().map(Into::into), || {
             files::choose_and_read(codec::MAX_FILE_BYTES)
         })
     }
@@ -721,7 +720,7 @@ impl EditorThemeHost {
         let (stem, text) = self.export(source)?;
         let ctx = self.lock().ctx.clone();
         let name = stem.clone();
-        let job = work_queue::SNAPSHOTS.start(ctx.as_ref().map(viewport::notify), move || {
+        let job = work_queue::SNAPSHOTS.start(ctx.as_ref().map(Into::into), move || {
             files::save(&name, files::EDITOR_KIND, &text)
         });
         Ok((stem, job))
