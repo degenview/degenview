@@ -16,7 +16,9 @@ use degenview_market_core::calendar::days_from_civil;
 use eframe::egui::{self, Id, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
 /// The column the tabs, the fields, the calendar and the buttons all fill.
-const WIDTH: f32 = 280.0;
+const WIDTH: f32 = 308.0;
+/// About as high as the sheet gets, on its Custom range tab: what its top is placed by.
+const TALLEST: f32 = 520.0;
 const TIME_WIDTH: f32 = 96.0;
 const FIELD_GAP: f32 = 8.0;
 const DAY_MS: i64 = 86_400_000;
@@ -202,7 +204,7 @@ pub fn show(ctx: &egui::Context, state: &mut GoToSheet, progress: Progress) -> O
     let id = Id::unique("go-to");
     let loading = progress == Progress::Loading;
     let width = WIDTH + 2.0 * f32::from(sheet::INSET);
-    let (mut answer, escaped) = sheet::show_escapable(ctx, id, width, |ui| {
+    let (mut answer, escaped) = sheet::show_escapable_from_top(ctx, id, width, TALLEST, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         ui.add_space(20.0);
         let (mut answer, go) = sheet::inset(ui, |ui| {
@@ -291,16 +293,17 @@ fn body(ui: &mut Ui, id: Id, state: &mut GoToSheet) -> bool {
         Tab::Range => (day_of(Row::From), day_of(Row::To)),
     };
     let today = today();
+    // The two ends where they make a range worth banding.
+    let range = first.zip(last).filter(|(first, last)| first < last);
     let mark = |day| {
         let day = number(day);
-        if Some(day) == first || Some(day) == last {
-            DayMark::Selected
-        } else if day > number(today) {
-            DayMark::Off
-        } else if first.is_some_and(|first| first < day) && last.is_some_and(|last| day < last) {
-            DayMark::Within
-        } else {
-            DayMark::Open
+        match range {
+            Some((first, _)) if day == first => DayMark::Start,
+            Some((_, last)) if day == last => DayMark::End,
+            _ if Some(day) == first || Some(day) == last => DayMark::Selected,
+            _ if day > number(today) => DayMark::Off,
+            Some((first, last)) if first < day && day < last => DayMark::Within,
+            _ => DayMark::Open,
         }
     };
     let mut shown = state.shown;

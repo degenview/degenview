@@ -20,10 +20,35 @@ pub fn show_escapable<R>(
     width: f32,
     body: impl FnOnce(&mut Ui) -> R,
 ) -> (R, bool) {
+    escapable(ctx, id, width, egui::Modal::default_area(id), body)
+}
+
+/// [`show_escapable`] for a sheet whose height changes while it is used: its top stays where a
+/// sheet `tallest` high would be centred, so it grows downwards and nothing moves under the
+/// pointer.
+pub fn show_escapable_from_top<R>(
+    ctx: &egui::Context,
+    id: Id,
+    width: f32,
+    tallest: f32,
+    body: impl FnOnce(&mut Ui) -> R,
+) -> (R, bool) {
+    let top = ((ctx.content_rect().height() - tallest) / 2.0).max(8.0);
+    let area = egui::Modal::default_area(id).anchor(egui::Align2::CENTER_TOP, Vec2::new(0.0, top));
+    escapable(ctx, id, width, area, body)
+}
+
+fn escapable<R>(
+    ctx: &egui::Context,
+    id: Id,
+    width: f32,
+    area: egui::Area,
+    body: impl FnOnce(&mut Ui) -> R,
+) -> (R, bool) {
     // All of this as the press found it: drawing the body closes what Esc closes.
     let popover = popover::is_open(ctx);
     let typing = focus::was_typing(ctx, id);
-    let shown = modal(ctx, id, width, body);
+    let shown = modal(ctx, id, width, area, body);
     focus::note_typing(ctx, id);
     let escaped = shown.is_top_modal
         && !shown.any_popup_open
@@ -41,7 +66,7 @@ pub fn show_dismissable<R>(
     width: f32,
     body: impl FnOnce(&mut Ui) -> R,
 ) -> (R, bool) {
-    let shown = modal(ctx, id, width, body);
+    let shown = modal(ctx, id, width, egui::Modal::default_area(id), body);
     let outside = shown.backdrop_response.clicked() && !shown.any_popup_open;
     (shown.inner, outside)
 }
@@ -64,9 +89,11 @@ fn modal<R>(
     ctx: &egui::Context,
     id: Id,
     width: f32,
+    area: egui::Area,
     body: impl FnOnce(&mut Ui) -> R,
 ) -> egui::ModalResponse<R> {
     egui::Modal::new(id)
+        .area(area)
         .backdrop_color(Color32::from_black_alpha(110))
         .frame(
             egui::Frame::new()

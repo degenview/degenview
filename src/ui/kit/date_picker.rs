@@ -258,6 +258,10 @@ pub enum DayMark {
     Open,
     /// Between the two ends of a range: banded.
     Within,
+    /// The first day of a range: filled, the band leaving it to the right.
+    Start,
+    /// The last day of a range: filled, the band reaching it from the left.
+    End,
     /// Filled.
     Selected,
 }
@@ -349,9 +353,16 @@ pub fn month_view(
                 vec2(CELL.x - 2.0, CELL.y),
             );
             let mark = mark(day);
-            if mark == DayMark::Within {
-                // The whole column, so that neighbouring days join into one band.
-                let band = Rect::from_center_size(cell.center(), vec2(column, CELL.y));
+            // Whole columns, so that neighbouring days join into one band.
+            let (middle, half) = (cell.center().x, column / 2.0);
+            let band = match mark {
+                DayMark::Within => Some((middle - half, middle + half)),
+                DayMark::Start => Some((middle, middle + half)),
+                DayMark::End => Some((middle - half, middle)),
+                DayMark::Off | DayMark::Open | DayMark::Selected => None,
+            };
+            if let Some((left, right)) = band {
+                let band = Rect::from_x_y_ranges(left..=right, cell.y_range());
                 ui.painter().rect_filled(band, 0.0, theme::ink(14));
             }
             let pickable = mark != DayMark::Off;
@@ -367,7 +378,7 @@ pub fn month_view(
             if pickable {
                 response = response.on_hover_cursor(CursorIcon::PointingHand);
             }
-            let is_selected = mark == DayMark::Selected;
+            let is_selected = matches!(mark, DayMark::Selected | DayMark::Start | DayMark::End);
             let is_today = day == today;
             if is_selected {
                 ui.painter().rect_filled(cell, 7.0, theme::selected_plate());
