@@ -120,12 +120,17 @@ impl DailyEquity {
         let finite = |value: f64| value.is_finite().then_some(value);
         let years = (end - first) as f64 / YEAR_MS;
         let returns = self.returns();
-        figures.too_short = returns.count < MIN_DAYS;
-        if self.initial <= 0.0 || end - first < MIN_DAYS as i64 * DAY_MS {
+        // Days of bars are not days of run: thirty dates can cover little more than twenty-nine.
+        let covered = end - first >= MIN_DAYS as i64 * DAY_MS;
+        let counted = returns.count >= MIN_DAYS;
+        figures.too_short = !(covered && counted);
+        if self.initial <= 0.0 {
             return figures;
         }
-        figures.annual_return = finite((self.equity / self.initial).powf(1.0 / years) - 1.0);
-        if !figures.too_short && returns.mean.is_finite() {
+        if covered {
+            figures.annual_return = finite((self.equity / self.initial).powf(1.0 / years) - 1.0);
+        }
+        if counted && returns.mean.is_finite() {
             let count = returns.count as f64;
             let variance = returns.spread / (count - 1.0);
             // As many returns as a year has at this rate: a stock has none on a weekend.
@@ -229,6 +234,20 @@ mod tests {
         assert!(weekly.annual_return.is_some());
         assert_eq!((weekly.annual_volatility, weekly.omega_ratio), (None, None));
         assert!(weekly.too_short);
+    }
+
+    /// Six-hour bars from noon of one day to noon of the thirtieth: thirty returns, a run of
+    /// twenty-nine days and a bit.
+    #[test]
+    fn thirty_returns_of_a_shorter_run_still_say_it_is_too_short() {
+        let step = DAY_MS / 4;
+        let bars = (2..118).map(|bar| bar * step);
+        let days = alternating(30, 0.02, -0.01);
+        let equity: Vec<f64> = (2..118).map(|bar| days[bar / 4]).collect();
+        let figures = figures(bars, step, &equity);
+        assert!(figures.annual_volatility.is_some() && figures.omega_ratio.is_some());
+        assert_eq!(figures.annual_return, None);
+        assert!(figures.too_short);
     }
 
     #[test]
