@@ -643,7 +643,7 @@ fn statements(chars: &[char], tokens: &[Token]) -> Vec<Statement> {
     };
     for token in tokens {
         match token.kind {
-            TokenKind::Indent | TokenKind::Dedent => {}
+            TokenKind::Indent | TokenKind::OverIndent | TokenKind::Dedent => {}
             TokenKind::Newline | TokenKind::Eof => flush(&mut current),
             _ => current.push(Tok {
                 kind: token.kind.clone(),
