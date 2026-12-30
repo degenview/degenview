@@ -50,12 +50,14 @@ pub struct ChartStudies {
     pub scripts: Vec<PineInstance>,
 }
 
-/// A saved script's text and name are the library's, not the layout's: a chart takes them when the
-/// script is saved and when it is loaded, and neither is a change to the layout.
+/// The text and name of a saved or bundled script are the library's or the app's, not the layout's:
+/// a chart takes them when the script is saved and when it is loaded, and neither is a change to
+/// the layout.
 impl PartialEq for ChartStudies {
     fn eq(&self, other: &Self) -> bool {
         let same = |a: &PineInstance, b: &PineInstance| {
-            if a.saved_script_id().is_none() {
+            // Only a script put on the chart without being saved owns its text.
+            if a.script_id.is_none() {
                 return a == b;
             }
             let mut a = a.clone();

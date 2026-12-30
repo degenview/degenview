@@ -1636,6 +1636,12 @@ mod tests {
         tab.charts[0]
             .chart
             .add_pine_instance(None, "My Script", "plot(close)");
+        let obv = crate::model::pine::bundled::find("obv").expect("bundled");
+        tab.charts[0].chart.add_pine_instance(
+            Some(crate::model::pine::bundled::script_id(obv)),
+            "OBV",
+            "an older release's OBV",
+        );
         assert!(tab.save_named("Swing".to_owned(), None));
         let swing_id = tab.layout.active_view_id.unwrap();
 
@@ -1654,7 +1660,13 @@ mod tests {
         assert_eq!(opened.charts.len(), 1);
         assert_eq!(opened.charts[0].symbol, "SOLUSDT");
         assert!(opened.charts[0].indicators.show_ema);
-        assert_eq!(opened.charts[0].chart.pine_instances().len(), 1);
+        let scripts = opened.charts[0].chart.pine_instances();
+        assert_eq!(scripts.len(), 2);
+        assert_eq!(
+            scripts[1].source.as_ref(),
+            obv.source,
+            "the app's, not the copy"
+        );
         assert!(!opened.is_dirty());
     }
 
