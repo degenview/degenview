@@ -29579,10 +29579,6 @@ msgstr "Графики валютных пар и CFD по ценам вашег
 msgid "Connect your FOREX.com account to search and chart its currency pairs and CFDs."
 msgstr "Подключите счёт FOREX.com, чтобы искать его валютные пары и CFD и строить по ним графики."
 
-#: src/ui/settings/api_keys.rs
-msgid "Credentials removed. FOREX.com charts need them to load."
-msgstr "Учётные данные удалены. Без них графики FOREX.com не загружаются."
-
 #: src/ui/settings/market_data.rs
 msgid "Currency pairs and CFDs of your account"
 msgstr "Валютные пары и CFD вашего счёта"
@@ -29670,3 +29666,27 @@ msgstr "Ваш пароль FOREX.com"
 #: src/ui/settings/broker_words.rs
 msgid "Given out by FOREX.com on request"
 msgstr "Выдаётся FOREX.com по запросу"
+
+#: src/ui/settings/api_keys.rs
+msgid "Credentials removed. FOREX.com charts need them to load, and the account is disconnected."
+msgstr "Учётные данные удалены. Без них графики FOREX.com не загружаются, а счёт отключён."
+
+#: src/ui/settings/api_keys.rs
+msgid "This login also connects your account under Brokers."
+msgstr "Этот вход также подключает ваш счёт в разделе «Брокеры»."
+
+#: src/ui/settings/api_keys.rs
+msgid "Remove the FOREX.com login?"
+msgstr "Удалить вход FOREX.com?"
+
+#: src/ui/settings/brokers.rs
+msgid "Its charts under Market Data use this login too."
+msgstr "Его графики в разделе «Рыночные данные» тоже используют этот вход."
+
+#: src/platform.rs
+msgid "This removes your login from this Mac: its charts stop loading and the account is disconnected. It does not change your password at the broker."
+msgstr "Ваш вход будет удалён с этого Mac: графики перестанут загружаться, а счёт будет отключён. Пароль у брокера не изменится."
+
+#: src/platform.rs
+msgid "This removes your login from this computer: its charts stop loading and the account is disconnected. It does not change your password at the broker."
+msgstr "Ваш вход будет удалён с этого компьютера: графики перестанут загружаться, а счёт будет отключён. Пароль у брокера не изменится."

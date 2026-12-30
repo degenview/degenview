@@ -27947,10 +27947,6 @@ msgstr "Zeige Währungspaare und CFDs mit den Kursen deines FOREX.com-Kontos an.
 msgid "Connect your FOREX.com account to search and chart its currency pairs and CFDs."
 msgstr "Verbinde dein FOREX.com-Konto, um seine Währungspaare und CFDs zu suchen und als Chart zu sehen."
 
-#: src/ui/settings/api_keys.rs
-msgid "Credentials removed. FOREX.com charts need them to load."
-msgstr "Zugangsdaten entfernt. FOREX.com-Charts brauchen sie zum Laden."
-
 #: src/ui/settings/market_data.rs
 msgid "Currency pairs and CFDs of your account"
 msgstr "Währungspaare und CFDs deines Kontos"
@@ -28038,3 +28034,27 @@ msgstr "Dein FOREX.com-Passwort"
 #: src/ui/settings/broker_words.rs
 msgid "Given out by FOREX.com on request"
 msgstr "Wird von FOREX.com auf Anfrage vergeben"
+
+#: src/ui/settings/api_keys.rs
+msgid "Credentials removed. FOREX.com charts need them to load, and the account is disconnected."
+msgstr "Zugangsdaten entfernt. FOREX.com-Charts brauchen sie zum Laden, und das Konto ist getrennt."
+
+#: src/ui/settings/api_keys.rs
+msgid "This login also connects your account under Brokers."
+msgstr "Diese Anmeldung verbindet auch dein Konto unter Broker."
+
+#: src/ui/settings/api_keys.rs
+msgid "Remove the FOREX.com login?"
+msgstr "FOREX.com-Anmeldung entfernen?"
+
+#: src/ui/settings/brokers.rs
+msgid "Its charts under Market Data use this login too."
+msgstr "Die Charts dieses Brokers unter Marktdaten nutzen diese Anmeldung ebenfalls."
+
+#: src/platform.rs
+msgid "This removes your login from this Mac: its charts stop loading and the account is disconnected. It does not change your password at the broker."
+msgstr "Damit wird deine Anmeldung von diesem Mac entfernt: Die Charts laden nicht mehr und das Konto wird getrennt. Dein Passwort beim Broker bleibt unverändert."
+
+#: src/platform.rs
+msgid "This removes your login from this computer: its charts stop loading and the account is disconnected. It does not change your password at the broker."
+msgstr "Damit wird deine Anmeldung von diesem Computer entfernt: Die Charts laden nicht mehr und das Konto wird getrennt. Dein Passwort beim Broker bleibt unverändert."

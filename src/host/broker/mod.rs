@@ -3,7 +3,7 @@
 //!
 //! The work is in the `degenview-brokers` crate. This module is only the seam:
 //!
-//! * credentials live in the operating system's secret store ([`BrokerSecrets`]), never anywhere
+//! * credentials live in the operating system's secret store ([`BrokerStore`]), never anywhere
 //!   else, and are read when a connection is made;
 //! * an order sent and not yet confirmed is remembered in a **local-only** setting
 //!   (`broker.pending`), so a restart cannot lose track of an order that may be live;
@@ -39,13 +39,12 @@ use degenview_brokers::{
 
 use crate::model::broker;
 use crate::model::broker::prefs::{AllPrefs, BrokerPrefs};
-use crate::service::keychain::broker_secrets::BrokerSecrets;
+use crate::service::keychain::shared_logins::{self, BrokerStore};
 use crate::service::net::proxy::BrokerNetwork;
 use crate::service::work_queue::{self, Pending};
 use crate::store::SharedStore;
 use crate::trading::task::Task;
 use degenview_market_core::lock::lock;
-use degenview_market_core::market::forexcom::ForexComCredentials;
 
 /// The setting that holds submissions sent and not yet confirmed.
 pub const PENDING_KEY: &str = "broker.pending";
@@ -208,6 +207,9 @@ pub struct BrokerHost {
     env: Env,
     config: fn(RuntimeConfig) -> RuntimeConfig,
     slots: Mutex<Slots>,
+    /// The credentials each broker's connection was last started with, so that a saved login
+    /// that changed is told from one that was only written again. Secrets thread only.
+    started: Mutex<BTreeMap<BrokerId, Credentials>>,
     /// Numbers the connections the user asks for, so each is told apart from the one before it.
     epochs: AtomicU64,
     /// Where every read, write and delete of a secret happens, in the order they were asked for.
@@ -252,6 +254,7 @@ impl BrokerHost {
             env,
             config,
             slots: Mutex::new(Slots::default()),
+            started: Mutex::default(),
             epochs: AtomicU64::new(1),
             jobs: Mutex::new(jobs),
             saved: Arc::new(Mutex::new(SavedKeys::default())),
@@ -266,7 +269,7 @@ impl BrokerHost {
     /// reaches it through the trading hub.
     pub fn production(store: SharedStore) -> Arc<Self> {
         Self::new(
-            Arc::new(SharedSecrets),
+            Arc::new(BrokerStore::app()),
             Arc::new(store_journal(store.clone())),
             Some(store),
             production_env(),
@@ -422,6 +425,16 @@ impl BrokerHost {
         let _ = lock(&self.jobs).send(Box::new(job));
     }
 
+    /// Waits for everything queued for the secrets thread so far.
+    #[cfg(test)]
+    pub(crate) fn settle_for_test(&self) {
+        let (done, wait) = mpsc::channel();
+        self.on_secrets_thread(move || {
+            let _ = done.send(());
+        });
+        let _ = wait.recv();
+    }
+
     /// Whether a key is saved, as far as the secret store has said. Never asks it from the caller's
     /// thread: the first time it is wanted the question is queued and the answer is "no" until it
     /// comes (the screens redraw when it does).
@@ -474,6 +487,9 @@ impl BrokerHost {
                 Ok(())
             };
             host.probe(id);
+            // As the store holds them now, which is what a later look is compared with.
+            let kept = host.secrets.load(id, PROFILE).ok().flatten();
+            lock(&host.started).insert(id, kept.unwrap_or_else(|| credentials.clone()));
             let starter = Arc::clone(&host);
             std::thread::spawn(move || starter.start(id, epoch, credentials));
             let _ = answer.send(saved);
@@ -498,9 +514,60 @@ impl BrokerHost {
                 return;
             }
             if let Ok(Some(credentials)) = host.secrets.load(id, PROFILE) {
+                lock(&host.started).insert(id, credentials.clone());
                 let starter = Arc::clone(&host);
                 std::thread::spawn(move || starter.start(id, epoch, credentials));
             }
+        });
+    }
+
+    /// The saved login of this broker changed somewhere else: connects with what is saved now,
+    /// in place of a connection made with another. Returns at once.
+    pub fn reconnect_saved(self: &Arc<Self>, id: BrokerId) {
+        let asked = self.wanted(id);
+        let host = Arc::clone(self);
+        self.on_secrets_thread(move || {
+            host.probe(id);
+            let Ok(Some(credentials)) = host.secrets.load(id, PROFILE) else {
+                return;
+            };
+            if lock(&host.started).get(&id) == Some(&credentials) {
+                return;
+            }
+            // Disconnected, or given other credentials, while this waited its turn.
+            let epoch = host.epochs.fetch_add(1, Ordering::AcqRel);
+            let stopped = {
+                let mut slots = host.lock();
+                if slots.wanted.get(&id).copied().unwrap_or(0) != asked {
+                    return;
+                }
+                slots.wanted.insert(id, epoch);
+                slots.running.remove(&id)
+            };
+            drop(stopped);
+            lock(&host.started).insert(id, credentials.clone());
+            let starter = Arc::clone(&host);
+            std::thread::spawn(move || starter.start(id, epoch, credentials));
+        });
+    }
+
+    /// Stops the connection now and leaves the secret store alone.
+    pub fn stop(self: &Arc<Self>, id: BrokerId) {
+        // The wanted connection changes first, under the lock that publishes one, so a start that
+        // is still in flight finds itself out of date instead of putting the connection back.
+        let stopped = {
+            let next = self.epochs.fetch_add(1, Ordering::AcqRel);
+            let mut slots = self.lock();
+            slots.wanted.insert(id, next);
+            slots.running.remove(&id)
+        };
+        // Dropped, not joined: the interface thread never waits on a network request.
+        drop(stopped);
+        self.changed();
+        let host = Arc::clone(self);
+        self.on_secrets_thread(move || {
+            lock(&host.started).remove(&id);
+            host.probe(id);
         });
     }
 
@@ -561,17 +628,7 @@ impl BrokerHost {
     /// The connection stops before this returns; the removal runs on the secrets thread, behind
     /// anything asked earlier, and the answer is its result.
     pub fn disconnect(self: &Arc<Self>, id: BrokerId) -> Operation {
-        // Dropped, not joined: the interface thread never waits on a network request. The wanted
-        // connection changes first, under the lock that publishes one, so a start that is still in
-        // flight finds itself out of date instead of putting the connection back.
-        let stopped = {
-            let next = self.epochs.fetch_add(1, Ordering::AcqRel);
-            let mut slots = self.lock();
-            slots.wanted.insert(id, next);
-            slots.running.remove(&id)
-        };
-        drop(stopped);
-        self.changed();
+        self.stop(id);
         let (answer, receiver) = mpsc::channel();
         let host = Arc::clone(self);
         self.on_secrets_thread(move || {
@@ -639,12 +696,7 @@ impl SharedSessions for HeldSessions {
         if broker != forexcom::ID {
             return open();
         }
-        let field = |key| credentials.get(key).unwrap_or_default().to_owned();
-        let login = ForexComCredentials {
-            username: field(forexcom::FIELD_USERNAME),
-            password: field(forexcom::FIELD_PASSWORD),
-            app_key: field(forexcom::FIELD_APP_KEY),
-        };
+        let login = shared_logins::forexcom_login(credentials);
         let refused =
             |failure: &BrokerError| matches!(failure.kind, ErrorKind::Auth | ErrorKind::Permission);
         crate::service::forexcom_shared_session(&login, stale, open, refused).map_err(|failure| {
@@ -655,39 +707,5 @@ impl SharedSessions for HeldSessions {
                 )
             })
         })
-    }
-}
-
-/// The process-wide secret store as a `SecretStore` the host can own.
-struct SharedSecrets;
-
-impl SecretStore for SharedSecrets {
-    fn load(
-        &self,
-        broker: BrokerId,
-        profile: &str,
-    ) -> Result<Option<Credentials>, degenview_brokers::SecretStoreError> {
-        BrokerSecrets::shared().load(broker, profile)
-    }
-
-    fn save(
-        &self,
-        broker: BrokerId,
-        profile: &str,
-        credentials: &Credentials,
-    ) -> Result<(), degenview_brokers::SecretStoreError> {
-        BrokerSecrets::shared().save(broker, profile, credentials)
-    }
-
-    fn delete(
-        &self,
-        broker: BrokerId,
-        profile: &str,
-    ) -> Result<(), degenview_brokers::SecretStoreError> {
-        BrokerSecrets::shared().delete(broker, profile)
-    }
-
-    fn is_configured(&self, broker: BrokerId, profile: &str) -> bool {
-        BrokerSecrets::shared().is_configured(broker, profile)
     }
 }

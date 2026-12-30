@@ -208,6 +208,19 @@ pub fn broker_credentials_hint() -> &'static str {
     }
 }
 
+/// What removing a login does, where a broker and its charts share it.
+pub fn shared_login_removal_message() -> &'static str {
+    if cfg!(target_os = "macos") {
+        tr!(
+            "This removes your login from this Mac: its charts stop loading and the account is disconnected. It does not change your password at the broker."
+        )
+    } else {
+        tr!(
+            "This removes your login from this computer: its charts stop loading and the account is disconnected. It does not change your password at the broker."
+        )
+    }
+}
+
 /// What disconnecting a broker does.
 pub fn broker_disconnect_message() -> &'static str {
     if cfg!(target_os = "macos") {

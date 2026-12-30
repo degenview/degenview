@@ -14,14 +14,17 @@
 #[cfg(test)]
 mod tests;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
+
+use degenview_brokers::BrokerId;
 
 use super::broker::{BrokerHost, Connection, Operation};
 use super::paper::PaperHost;
 use crate::model::broker::prefs::BrokerPrefs;
 use crate::model::broker::venue::TradingVenue;
 use crate::model::paper::prefs::PaperPrefs;
+use crate::service::keychain::key_standing::KeyStamp;
 use crate::store::{SharedStore, Store};
 use crate::trading::backend::TradingBackend;
 use crate::trading::broker::backend::BrokerBackend;
@@ -52,6 +55,8 @@ fn venue_id(venue: TradingVenue) -> String {
 struct Choices {
     enabled: BTreeSet<String>,
     last_used: Option<String>,
+    /// The change count of each shared login that the venues have caught up with.
+    logins: BTreeMap<BrokerId, u64>,
 }
 
 pub struct TradingHub {
@@ -109,7 +114,11 @@ impl TradingHub {
             brokers,
             paper,
             store,
-            choices: Mutex::new(Choices { enabled, last_used }),
+            choices: Mutex::new(Choices {
+                enabled,
+                last_used,
+                logins: BTreeMap::new(),
+            }),
             backends,
         });
         if first_run {
@@ -252,6 +261,34 @@ impl TradingHub {
             self.save_enabled();
         }
         self.brokers.adopt(id, credentials)
+    }
+
+    /// Keeps a broker in step with a login it shares with its market data, which another page
+    /// may have saved or removed: a saved one connects the broker, a removed one disconnects it.
+    /// Cheap enough to ask every frame.
+    pub fn follow_login(self: &Arc<Self>, id: BrokerId, stamp: KeyStamp) {
+        let venue = venue_id(TradingVenue::Broker(id));
+        let saved = {
+            let mut choices = self.choices();
+            if choices.logins.get(&id).copied().unwrap_or(0) == stamp.revision {
+                return;
+            }
+            choices.logins.insert(id, stamp.revision);
+            let saved = stamp.configured == Some(true);
+            if saved {
+                choices.enabled.insert(venue);
+            } else {
+                choices.enabled.remove(&venue);
+            }
+            saved
+        };
+        self.changed();
+        self.save_enabled();
+        if saved {
+            self.brokers.reconnect_saved(id);
+        } else {
+            self.brokers.stop(id);
+        }
     }
 
     /// Stops using a venue. A broker is disconnected now and its saved key removed from this Mac

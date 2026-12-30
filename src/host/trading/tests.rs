@@ -14,6 +14,7 @@ use crate::host::broker::{BrokerHost, store_journal, test_support};
 use crate::host::paper::PaperHost;
 use crate::model::broker::venue::TradingVenue;
 use crate::model::paper::{PaperAccountSettings, PaperCurrency};
+use crate::service::keychain::key_standing::KeyStamp;
 use crate::store::{SharedStore, Store};
 use crate::trading::model::{BackendState, VenueKind};
 
@@ -377,6 +378,51 @@ fn disabling_a_broker_disconnects_it_and_removes_its_key() {
     assert!(rig.brokers.snapshot(COINBASE).is_none());
     assert!(!hub.is_enabled(TradingVenue::Broker(COINBASE)));
     assert!(!rig.secrets.is_configured(COINBASE, "default"));
+}
+
+/// The login a broker shares with its market data is saved and removed on another page.
+#[test]
+fn a_login_saved_or_removed_elsewhere_connects_or_disconnects_its_broker() {
+    let rig = Rig::new();
+    let hub = rig.hub();
+    let venue = TradingVenue::Broker(COINBASE);
+    let stamp = |configured, revision| KeyStamp {
+        configured: Some(configured),
+        run: 1,
+        revision,
+    };
+    let key = credentials(&generate_key_pem());
+    rig.secrets.save(COINBASE, "default", &key).unwrap();
+    hub.follow_login(COINBASE, stamp(true, 1));
+    wait_for("the broker to go live", || {
+        rig.brokers
+            .snapshot(COINBASE)
+            .is_some_and(|s| s.status == Status::Live)
+    });
+    let running = rig.brokers.runtime(COINBASE).expect("a connection");
+
+    // Written again as it was: the connection is left alone.
+    hub.follow_login(COINBASE, stamp(true, 2));
+    rig.brokers.settle_for_test();
+    assert!(Arc::ptr_eq(
+        &running,
+        &rig.brokers.runtime(COINBASE).expect("still connected")
+    ));
+
+    rig.secrets
+        .save(COINBASE, "default", &credentials(&generate_key_pem()))
+        .unwrap();
+    hub.follow_login(COINBASE, stamp(true, 3));
+    wait_for("a connection with the new login", || {
+        rig.brokers
+            .runtime(COINBASE)
+            .is_some_and(|now| !Arc::ptr_eq(&running, &now))
+    });
+
+    rig.secrets.delete(COINBASE, "default").unwrap();
+    hub.follow_login(COINBASE, stamp(false, 4));
+    assert!(rig.brokers.runtime(COINBASE).is_none());
+    wait_for("the venue to be off", || !hub.is_enabled(venue));
 }
 
 /// Settings is drawn while the shared store is locked, and enabling a venue from it saves and

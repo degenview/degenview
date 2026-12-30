@@ -26,6 +26,7 @@ use eframe::egui::{self, vec2};
 use crate::host::broker::{BrokerHost, Connection, Operation};
 use crate::host::trading::TradingHub;
 use crate::model::paper::prefs::PaperPrefs;
+use crate::service::keychain::shared_logins;
 use crate::ui::icons::Icon;
 use crate::ui::kit::Tone;
 use crate::ui::kit::{destructive_button, field};
@@ -55,6 +56,8 @@ struct BrokerForm {
     /// The key being checked, and the answer when it comes.
     checking: Option<(Credentials, Pending<Result<Session, BrokerError>>)>,
     confirming_disconnect: bool,
+    /// The change count of a shared login that `status` was said about.
+    said_of: u64,
     /// A save or a removal of the key that has not answered yet (the secret store may prompt).
     operation: Option<(KeyOperation, Operation)>,
     /// What the key may do, as last checked, shown until the connection reports its own.
@@ -276,6 +279,7 @@ fn broker_card(
     let host = hub.brokers();
     poll_check(hub, descriptor, form);
     poll_operation(descriptor, form);
+    forget_outdated_status(form, shared_logins::revision(id));
     let connection = host.connection(id);
     if form.checking.is_some() || form.operation.is_some() {
         ui.ctx()
@@ -338,6 +342,12 @@ fn broker_card(
                 (Some(snapshot), false) => connected_body(inner, hub, id, snapshot, form),
                 _ => setup_body(inner, host, broker, &connection, form),
             }
+            if shared_logins::is_shared(id) {
+                muted(
+                    inner,
+                    tr!("Its charts under Market Data use this login too."),
+                );
+            }
             if let Some(status) = &form.status {
                 status_message(inner, &status.text(), status.is_error);
             }
@@ -355,7 +365,11 @@ fn broker_card(
             &kit::Confirm {
                 icon: Icon::Trash,
                 title: &tr!("Disconnect {name}?", name = descriptor.display_name),
-                message: crate::platform::broker_disconnect_message(),
+                message: if shared_logins::is_shared(id) {
+                    crate::platform::shared_login_removal_message()
+                } else {
+                    crate::platform::broker_disconnect_message()
+                },
                 destructive: tr!("Disconnect"),
             },
         ) {
@@ -776,6 +790,14 @@ pub(in crate::ui) fn step_row(ui: &mut egui::Ui, number: usize, text: &str) {
 }
 
 /// Takes the answer of a save or a removal of the key, and says what it came to.
+/// What the card said was about one login: another page saving or removing it makes it untrue.
+fn forget_outdated_status(form: &mut BrokerForm, revision: u64) {
+    if form.said_of != revision {
+        form.status = None;
+        form.said_of = revision;
+    }
+}
+
 fn poll_operation(descriptor: &'static Descriptor, form: &mut BrokerForm) {
     let Some((kind, task)) = &mut form.operation else {
         return;
@@ -785,6 +807,7 @@ fn poll_operation(descriptor: &'static Descriptor, form: &mut BrokerForm) {
         return;
     };
     form.operation = None;
+    form.said_of = shared_logins::revision(descriptor.id);
     form.status = Some(match (kind, answer) {
         // A broker that takes no key has nothing to keep: say so instead of "saved".
         (KeyOperation::Saving, Ok(())) if descriptor.credential_fields.is_empty() => {
@@ -882,6 +905,7 @@ fn poll_check(
         }
         Err(error) => {
             // The error text is the broker's refusal in plain words; it never contains the key.
+            form.said_of = shared_logins::revision(descriptor.id);
             form.status = Some(StatusMessage::error(error.to_string()));
         }
     }
@@ -1035,6 +1059,19 @@ mod tests {
             operation: Some((kind, Task::ready(answer))),
             ..BrokerForm::default()
         }
+    }
+
+    #[test]
+    fn a_status_is_forgotten_once_its_login_changes_elsewhere() {
+        let mut form = BrokerForm {
+            status: Some(StatusMessage::saved_securely()),
+            said_of: 1,
+            ..BrokerForm::default()
+        };
+        forget_outdated_status(&mut form, 1);
+        assert!(form.status.is_some());
+        forget_outdated_status(&mut form, 2);
+        assert!(form.status.is_none());
     }
 
     #[test]

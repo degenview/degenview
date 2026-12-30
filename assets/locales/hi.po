@@ -27983,10 +27983,6 @@ msgstr "अपने FOREX.com खाते के भावों से मु
 msgid "Connect your FOREX.com account to search and chart its currency pairs and CFDs."
 msgstr "इसके मुद्रा जोड़े और CFD खोजने और चार्ट देखने के लिए अपना FOREX.com खाता जोड़ें।"
 
-#: src/ui/settings/api_keys.rs
-msgid "Credentials removed. FOREX.com charts need them to load."
-msgstr "क्रेडेंशियल हटा दिए गए। FOREX.com चार्ट लोड होने के लिए इनकी ज़रूरत है।"
-
 #: src/ui/settings/market_data.rs
 msgid "Currency pairs and CFDs of your account"
 msgstr "आपके खाते के मुद्रा जोड़े और CFD"
@@ -28074,3 +28070,27 @@ msgstr "आपका FOREX.com पासवर्ड"
 #: src/ui/settings/broker_words.rs
 msgid "Given out by FOREX.com on request"
 msgstr "FOREX.com अनुरोध पर देता है"
+
+#: src/ui/settings/api_keys.rs
+msgid "Credentials removed. FOREX.com charts need them to load, and the account is disconnected."
+msgstr "क्रेडेंशियल हटा दिए गए। FOREX.com चार्ट लोड होने के लिए उनकी ज़रूरत होती है, और खाता डिस्कनेक्ट हो गया है।"
+
+#: src/ui/settings/api_keys.rs
+msgid "This login also connects your account under Brokers."
+msgstr "यह लॉगिन ब्रोकर में आपका खाता भी कनेक्ट करता है।"
+
+#: src/ui/settings/api_keys.rs
+msgid "Remove the FOREX.com login?"
+msgstr "FOREX.com लॉगिन हटाएँ?"
+
+#: src/ui/settings/brokers.rs
+msgid "Its charts under Market Data use this login too."
+msgstr "बाज़ार डेटा में इसके चार्ट भी इसी लॉगिन का उपयोग करते हैं।"
+
+#: src/platform.rs
+msgid "This removes your login from this Mac: its charts stop loading and the account is disconnected. It does not change your password at the broker."
+msgstr "इससे आपका लॉगिन इस Mac से हट जाता है: इसके चार्ट लोड होना बंद हो जाते हैं और खाता डिस्कनेक्ट हो जाता है। ब्रोकर पर आपका पासवर्ड नहीं बदलता।"
+
+#: src/platform.rs
+msgid "This removes your login from this computer: its charts stop loading and the account is disconnected. It does not change your password at the broker."
+msgstr "इससे आपका लॉगिन इस कंप्यूटर से हट जाता है: इसके चार्ट लोड होना बंद हो जाते हैं और खाता डिस्कनेक्ट हो जाता है। ब्रोकर पर आपका पासवर्ड नहीं बदलता।"

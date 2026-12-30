@@ -27819,10 +27819,6 @@ msgstr "用你的 FOREX.com 帳戶價格查看貨幣對和差價合約圖表。�
 msgid "Connect your FOREX.com account to search and chart its currency pairs and CFDs."
 msgstr "連接你的 FOREX.com 帳戶，即可搜尋其貨幣對和差價合約並查看圖表。"
 
-#: src/ui/settings/api_keys.rs
-msgid "Credentials removed. FOREX.com charts need them to load."
-msgstr "憑證已移除。FOREX.com 圖表需要憑證才能載入。"
-
 #: src/ui/settings/market_data.rs
 msgid "Currency pairs and CFDs of your account"
 msgstr "你帳戶中的貨幣對和差價合約"
@@ -27910,3 +27906,27 @@ msgstr "你的 FOREX.com 密碼"
 #: src/ui/settings/broker_words.rs
 msgid "Given out by FOREX.com on request"
 msgstr "由 FOREX.com 依申請核發"
+
+#: src/ui/settings/api_keys.rs
+msgid "Credentials removed. FOREX.com charts need them to load, and the account is disconnected."
+msgstr "憑證已移除。FOREX.com 圖表需要憑證才能載入，帳戶也已中斷連線。"
+
+#: src/ui/settings/api_keys.rs
+msgid "This login also connects your account under Brokers."
+msgstr "此登入資訊也會連接「券商」中的帳戶。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Remove the FOREX.com login?"
+msgstr "移除 FOREX.com 登入資訊？"
+
+#: src/ui/settings/brokers.rs
+msgid "Its charts under Market Data use this login too."
+msgstr "「行情資料」中它的圖表也使用此登入資訊。"
+
+#: src/platform.rs
+msgid "This removes your login from this Mac: its charts stop loading and the account is disconnected. It does not change your password at the broker."
+msgstr "這會從此 Mac 移除你的登入資訊：其圖表將停止載入，帳戶將中斷連線。你在券商處的密碼不會改變。"
+
+#: src/platform.rs
+msgid "This removes your login from this computer: its charts stop loading and the account is disconnected. It does not change your password at the broker."
+msgstr "這會從此電腦移除你的登入資訊：其圖表將停止載入，帳戶將中斷連線。你在券商處的密碼不會改變。"

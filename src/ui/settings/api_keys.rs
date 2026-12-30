@@ -36,6 +36,11 @@ pub struct CredentialForm<C> {
     credentials: C,
     loaded: bool,
     is_saved: bool,
+    /// The store's change count the fields were last read at: a login saved or removed by
+    /// another page is read again.
+    revision: u64,
+    /// The user is being asked whether to remove a login that another page uses too.
+    confirming_removal: bool,
     /// What saving or removing last said.
     status: Option<StatusMessage>,
     /// A test of the credentials in the fields.
@@ -148,7 +153,9 @@ impl CredentialFormCopy for ForexComCredentials {
     }
 
     fn removed_message() -> &'static str {
-        tr!("Credentials removed. FOREX.com charts need them to load.")
+        tr!(
+            "Credentials removed. FOREX.com charts need them to load, and the account is disconnected."
+        )
     }
 
     fn remove_error(error: String) -> String {
@@ -157,14 +164,23 @@ impl CredentialFormCopy for ForexComCredentials {
 }
 
 impl<C: CredentialFormCopy> CredentialForm<C> {
+    fn is_current(&self, store: &CredentialsStore<C>) -> bool {
+        self.loaded && self.revision == store.stamp().revision
+    }
+
     fn load(&mut self, store: &CredentialsStore<C>) {
-        if self.loaded {
+        if self.is_current(store) {
             return;
         }
+        let was_saved = self.is_saved;
         self.loaded = true;
+        self.revision = store.stamp().revision;
+        self.status = None;
         self.is_saved = store.is_configured();
         if self.is_saved {
             self.credentials = store.credentials();
+        } else if was_saved {
+            self.credentials = C::default();
         }
     }
 
@@ -186,7 +202,7 @@ impl<C: CredentialFormCopy> CredentialForm<C> {
 
     /// `badge`, before the form has read the store.
     fn saved_badge(&self, store: &CredentialsStore<C>) -> (&'static str, Tone) {
-        if self.loaded {
+        if self.is_current(store) {
             self.badge()
         } else {
             Self::badge_for(store.is_configured())
@@ -197,6 +213,7 @@ impl<C: CredentialFormCopy> CredentialForm<C> {
         self.status = Some(match store.save(&self.credentials) {
             Ok(()) => {
                 self.is_saved = self.can_save();
+                self.revision = store.stamp().revision;
                 C::stored_changed();
                 StatusMessage::saved_securely()
             }
@@ -247,6 +264,7 @@ impl<C: CredentialFormCopy> CredentialForm<C> {
             Ok(()) => {
                 self.credentials = C::default();
                 self.is_saved = false;
+                self.revision = store.stamp().revision;
                 C::stored_changed();
                 StatusMessage::ok(C::removed_message())
             }
@@ -885,7 +903,8 @@ fn forexcom_credentials(
                     &mut form.credentials.username,
                     false,
                 );
-                form.autosave.watch(&username, false);
+                // Every field waits to be left: a half-typed login would be signed in with.
+                form.autosave.watch(&username, true);
                 ui.add_space(12.0);
                 let password = field(
                     ui,
@@ -921,15 +940,39 @@ fn forexcom_credentials(
                     });
                 }
                 if form.is_saved && destructive_button(ui, tr!("Remove Credentials")).clicked() {
-                    form.remove(store);
+                    form.confirming_removal = true;
                 }
             });
         });
+        ui.add_space(8.0);
+        crate::ui::settings::brokers::muted(
+            ui,
+            tr!("This login also connects your account under Brokers."),
+        );
         for status in form.statuses() {
             ui.add_space(8.0);
             status_message(ui, &status.text(), status.is_error);
         }
     });
+    if form.confirming_removal {
+        match kit::confirm(
+            ui.ctx(),
+            egui::Id::unique("forexcom-remove"),
+            &kit::Confirm {
+                icon: Icon::Trash,
+                title: tr!("Remove the FOREX.com login?"),
+                message: crate::platform::shared_login_removal_message(),
+                destructive: tr!("Remove Credentials"),
+            },
+        ) {
+            Some(kit::ConfirmOutcome::Confirmed) => {
+                form.confirming_removal = false;
+                form.remove(store);
+            }
+            Some(kit::ConfirmOutcome::Cancelled) => form.confirming_removal = false,
+            None => {}
+        }
+    }
     // All three fields are needed, so nothing is saved until they are there.
     form.save_if_due(ui.ctx(), store);
 }
@@ -1014,6 +1057,27 @@ mod tests {
 
     fn oanda_store() -> OandaCredentialsStore {
         OandaCredentialsStore::with_backend(Box::new(MemoryBackend::default()))
+    }
+
+    #[test]
+    fn a_login_saved_or_removed_by_another_page_is_read_again() {
+        let store = oanda_store();
+        let mut form = OandaForm::default();
+        form.load(&store);
+        let login = OandaCredentials {
+            account_id: "101-001".to_owned(),
+            access_token: "token".to_owned(),
+            ..Default::default()
+        };
+        store.save(&login).unwrap();
+        form.load(&store);
+        assert_eq!(form.credentials.account_id, "101-001");
+        assert!(form.is_saved);
+
+        store.save(&OandaCredentials::default()).unwrap();
+        form.load(&store);
+        assert!(form.credentials == OandaCredentials::default());
+        assert!(!form.is_saved);
     }
 
     #[test]

@@ -569,6 +569,10 @@ impl eframe::App for DegenViewApp {
             &self.quote_coordinator,
             self.broker_host.revision(),
         );
+        // A login saved on the Market Data page connects its broker, and the other way round.
+        for (broker, stamp) in crate::service::keychain::shared_logins::stamps() {
+            self.trading_hub.follow_login(broker, stamp);
+        }
         self.tick_broker_notices();
         self.tick_paper_sound();
         self.broker_host.tick_quotes();

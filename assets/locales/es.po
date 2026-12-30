@@ -27885,10 +27885,6 @@ msgstr "Visualiza pares de divisas y CFD con los precios de tu cuenta de FOREX.c
 msgid "Connect your FOREX.com account to search and chart its currency pairs and CFDs."
 msgstr "Conecta tu cuenta de FOREX.com para buscar y graficar sus pares de divisas y CFD."
 
-#: src/ui/settings/api_keys.rs
-msgid "Credentials removed. FOREX.com charts need them to load."
-msgstr "Credenciales eliminadas. Los gráficos de FOREX.com las necesitan para cargar."
-
 #: src/ui/settings/market_data.rs
 msgid "Currency pairs and CFDs of your account"
 msgstr "Pares de divisas y CFD de tu cuenta"
@@ -27976,3 +27972,27 @@ msgstr "Tu contraseña de FOREX.com"
 #: src/ui/settings/broker_words.rs
 msgid "Given out by FOREX.com on request"
 msgstr "FOREX.com la entrega bajo petición"
+
+#: src/ui/settings/api_keys.rs
+msgid "Credentials removed. FOREX.com charts need them to load, and the account is disconnected."
+msgstr "Credenciales eliminadas. Los gráficos de FOREX.com las necesitan para cargar y la cuenta queda desconectada."
+
+#: src/ui/settings/api_keys.rs
+msgid "This login also connects your account under Brokers."
+msgstr "Este inicio de sesión también conecta tu cuenta en Brókers."
+
+#: src/ui/settings/api_keys.rs
+msgid "Remove the FOREX.com login?"
+msgstr "¿Eliminar el inicio de sesión de FOREX.com?"
+
+#: src/ui/settings/brokers.rs
+msgid "Its charts under Market Data use this login too."
+msgstr "Sus gráficos en Datos de mercado también usan este inicio de sesión."
+
+#: src/platform.rs
+msgid "This removes your login from this Mac: its charts stop loading and the account is disconnected. It does not change your password at the broker."
+msgstr "Esto elimina tu inicio de sesión de este Mac: sus gráficos dejan de cargar y la cuenta se desconecta. No cambia tu contraseña en el bróker."
+
+#: src/platform.rs
+msgid "This removes your login from this computer: its charts stop loading and the account is disconnected. It does not change your password at the broker."
+msgstr "Esto elimina tu inicio de sesión de este equipo: sus gráficos dejan de cargar y la cuenta se desconecta. No cambia tu contraseña en el bróker."

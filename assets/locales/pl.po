@@ -30463,10 +30463,6 @@ msgstr "Wykresy par walutowych i kontraktów CFD z cenami Twojego rachunku FOREX
 msgid "Connect your FOREX.com account to search and chart its currency pairs and CFDs."
 msgstr "Połącz rachunek FOREX.com, aby wyszukiwać jego pary walutowe i kontrakty CFD oraz oglądać ich wykresy."
 
-#: src/ui/settings/api_keys.rs
-msgid "Credentials removed. FOREX.com charts need them to load."
-msgstr "Dane logowania usunięte. Wykresy FOREX.com potrzebują ich do wczytania."
-
 #: src/ui/settings/market_data.rs
 msgid "Currency pairs and CFDs of your account"
 msgstr "Pary walutowe i kontrakty CFD z Twojego rachunku"
@@ -30554,3 +30550,27 @@ msgstr "Twoje hasło do FOREX.com"
 #: src/ui/settings/broker_words.rs
 msgid "Given out by FOREX.com on request"
 msgstr "Wydawany przez FOREX.com na wniosek"
+
+#: src/ui/settings/api_keys.rs
+msgid "Credentials removed. FOREX.com charts need them to load, and the account is disconnected."
+msgstr "Dane logowania usunięte. Wykresy FOREX.com potrzebują ich do wczytania, a konto zostało rozłączone."
+
+#: src/ui/settings/api_keys.rs
+msgid "This login also connects your account under Brokers."
+msgstr "To logowanie łączy też Twoje konto w sekcji Brokerzy."
+
+#: src/ui/settings/api_keys.rs
+msgid "Remove the FOREX.com login?"
+msgstr "Usunąć logowanie FOREX.com?"
+
+#: src/ui/settings/brokers.rs
+msgid "Its charts under Market Data use this login too."
+msgstr "Jego wykresy w Danych rynkowych też używają tego logowania."
+
+#: src/platform.rs
+msgid "This removes your login from this Mac: its charts stop loading and the account is disconnected. It does not change your password at the broker."
+msgstr "To usuwa Twoje dane logowania z tego Maca: wykresy przestają się wczytywać, a konto zostaje rozłączone. Nie zmienia to hasła u brokera."
+
+#: src/platform.rs
+msgid "This removes your login from this computer: its charts stop loading and the account is disconnected. It does not change your password at the broker."
+msgstr "To usuwa Twoje dane logowania z tego komputera: wykresy przestają się wczytywać, a konto zostaje rozłączone. Nie zmienia to hasła u brokera."

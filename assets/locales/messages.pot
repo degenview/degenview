@@ -2455,6 +2455,13 @@ msgstr ""
 msgid "Ask Doji to change this script"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Ask FOREX.com customer service for API access and an AppKey "
+"(PartnershipServices@cityindex.com handles requests). They may ask you to "
+"accept API terms."
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid "Ask FOREX.com customer service for API access."
 msgstr ""
@@ -6345,7 +6352,9 @@ msgid ""
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
-msgid "Credentials removed. FOREX.com charts need them to load."
+msgid ""
+"Credentials removed. FOREX.com charts need them to load, and the account is "
+"disconnected."
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -8454,6 +8463,12 @@ msgstr ""
 msgid "Enter your API key above to see the models you can use."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Enter your FOREX.com username, password and the AppKey in the fields below. "
+"Two-factor sign-in cannot be completed here."
+msgstr ""
+
 #: src/ui/doji/transcript.rs
 msgid "Enter your server's address in Settings ▸ AI."
 msgstr ""
@@ -8906,6 +8921,12 @@ msgstr ""
 
 #: src/ui/chart/cmc_gauge.rs
 msgid "Extreme Greed"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"FOREX.com has no read-only sign-in: this password can also trade. DegenView "
+"only reads the account and sends no order."
 msgstr ""
 
 #: src/model/watchlist/text.rs
@@ -9857,6 +9878,10 @@ msgstr ""
 
 #: src/model/editor_theme/theme/mod.rs
 msgid "Give the theme a name."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Given out by FOREX.com on request"
 msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
@@ -11126,6 +11151,10 @@ msgstr ""
 msgid ""
 "Its answers are fixed examples. The balances, orders and fills do not change "
 "when you place, edit or cancel an order, and it has no live prices."
+msgstr ""
+
+#: src/ui/settings/brokers.rs
+msgid "Its charts under Market Data use this login too."
 msgstr ""
 
 #: src/host/mcp/confirmation.rs
@@ -15174,6 +15203,10 @@ msgid ""
 "machines, or to revoke it. Revoking cuts it off at once."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "Open a live account at FOREX.com. API access is not offered without one."
+msgstr ""
+
 #: src/pine_studio/bar.rs
 msgid "Open a script"
 msgstr ""
@@ -15686,6 +15719,7 @@ msgid "Passphrase"
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
+#: src/ui/settings/broker_words.rs
 #: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 #: src/ui/settings/network/mod.rs
@@ -17663,6 +17697,10 @@ msgstr ""
 
 #: src/model/chart/snapshot/mod.rs
 msgid "Remove the # part of the address."
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Remove the FOREX.com login?"
 msgstr ""
 
 #: src/ui/pine/logs_view/mod.rs
@@ -22395,6 +22433,10 @@ msgid "The one you chose when you created the key"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
+msgid "The one you sign in to FOREX.com with"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
 msgid "The order action you enabled for this key in Robinhood"
 msgstr ""
 
@@ -23324,6 +23366,10 @@ msgid ""
 "orders, create a key with the Trade permission."
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
+msgid "This login also connects your account under Brokers."
+msgstr ""
+
 #: src/model/portfolio/mod.rs
 msgid "This market can't be held in a portfolio."
 msgstr ""
@@ -23422,6 +23468,18 @@ msgid ""
 "This removes the key from this computer and stops the connection. Orders "
 "already placed stay live at the broker. It does not revoke the key: to do "
 "that, delete it in the broker's own settings."
+msgstr ""
+
+#: src/platform.rs
+msgid ""
+"This removes your login from this Mac: its charts stop loading and the account"
+" is disconnected. It does not change your password at the broker."
+msgstr ""
+
+#: src/platform.rs
+msgid ""
+"This removes your login from this computer: its charts stop loading and the "
+"account is disconnected. It does not change your password at the broker."
 msgstr ""
 
 #: src/ui/alert/center.rs
@@ -24832,6 +24890,7 @@ msgid "User-defined functions"
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
+#: src/ui/settings/broker_words.rs
 msgid "Username"
 msgstr ""
 
@@ -25939,6 +25998,10 @@ msgstr ""
 
 #: src/ui/setup/words.rs
 msgid "Your FOREX.com account's markets"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Your FOREX.com password"
 msgstr ""
 
 #: src/service/provider_message.rs
@@ -30370,32 +30433,4 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Open a live account at FOREX.com. API access is not offered without one."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Ask FOREX.com customer service for API access and an AppKey (PartnershipServices@cityindex.com handles requests). They may ask you to accept API terms."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Enter your FOREX.com username, password and the AppKey in the fields below. Two-factor sign-in cannot be completed here."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "FOREX.com has no read-only sign-in: this password can also trade. DegenView only reads the account and sends no order."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "The one you sign in to FOREX.com with"
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Your FOREX.com password"
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Given out by FOREX.com on request"
 msgstr ""
