@@ -25,6 +25,8 @@ const TILE_HEIGHT: f32 = 48.0;
 const TILE_PAD: f32 = 4.0;
 const TILE_GAP: f32 = 4.0;
 const TILE_RADIUS: f32 = 6.0;
+/// How far a delay badge sits from its tile's corner.
+const BADGE_INSET: f32 = 3.0;
 /// The day's move, in percent, at which a tile is at its strongest colour.
 const FULL_MOVE: f64 = 3.0;
 /// The share of the up or down colour in the faintest and in the strongest tile that moved.
@@ -97,6 +99,10 @@ struct Face {
     name: Arc<Galley>,
     about: Option<Arc<Galley>>,
     moved: Arc<Galley>,
+    /// The market's prices are late, marked in the tile's corner.
+    delayed: bool,
+    /// Room above the words for that mark, where a centred name would run under it.
+    head: f32,
     /// The tile's colour as it is painted.
     plate: Color32,
     ink: Color32,
@@ -108,7 +114,7 @@ struct Face {
 impl Face {
     fn height(&self) -> f32 {
         let about = self.about.as_ref().map_or(0.0, |about| about.size().y);
-        self.name.size().y + about + self.moved.size().y
+        self.head + self.name.size().y + about + self.moved.size().y
     }
 }
 
@@ -145,9 +151,15 @@ fn face(
     let line = |text: &str, size, weight, rows| {
         kit::galley_centred(ui, text, size, weight, ink, room, rows)
     };
+    // A prediction market is told from the next by the end of its question.
+    let name = line(&rows::ticker_name(item), size::BODY, kit::SEMIBOLD, 3);
+    let delayed = item.card.is_none() && source.data_delay(&item.instrument.symbol).is_some();
+    let badge = kit::delay_badge_size(ui);
+    let under_badge = delayed && name.size().x / 2.0 > width / 2.0 - badge.x - BADGE_INSET;
     Face {
-        // A prediction market is told from the next by the end of its question.
-        name: line(&rows::ticker_name(item), size::BODY, kit::SEMIBOLD, 3),
+        head: if under_badge { badge.y } else { 0.0 },
+        delayed,
+        name,
         about: about.map(|about| line(about, size::CAPTION, kit::REGULAR, 2)),
         moved: line(&moved, size::SUBHEADLINE, kit::REGULAR, 1),
         plate,
@@ -242,7 +254,6 @@ fn tile(
     if !ui.is_rect_visible(rect) {
         return response;
     }
-    let source = item.instrument.source;
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, TILE_RADIUS, face.plate);
     if state.selected_entry == Some(item.id) {
@@ -264,7 +275,7 @@ fn tile(
         style::paint_flag(&painter, rect.left(), rect.center().y, *flag);
     }
 
-    let mut top = rect.center().y - face.height() / 2.0;
+    let mut top = rect.center().y - face.height() / 2.0 + face.head;
     for galley in [Some(face.name), face.about, Some(face.moved)]
         .into_iter()
         .flatten()
@@ -274,9 +285,12 @@ fn tile(
         top += height;
     }
     // A late market is marked in the corner, and says so under the pointer.
-    if item.card.is_none() && source.data_delay(&item.instrument.symbol).is_some() {
+    if face.delayed {
         let badge = kit::delay_badge_size(ui);
-        let at = Pos2::new(rect.right() - badge.x - 3.0, rect.top() + 3.0);
+        let at = Pos2::new(
+            rect.right() - badge.x - BADGE_INSET,
+            rect.top() + BADGE_INSET,
+        );
         // The badge's tint is made for the panel, and cannot be read over a tile's colour.
         painter.rect_filled(Rect::from_min_size(at, badge), 4.0, theme::chrome());
         kit::paint_delay_badge(ui, &painter, at.x, at.y + badge.y / 2.0);
@@ -297,12 +311,14 @@ fn hover_text(item: &WatchlistInstrument, quote: Option<&WatchlistQuote>) -> Str
     }
     let source = Some(item.instrument.source);
     let format = crate::model::PriceFormat::quoted(item.instrument.source, &item.instrument.symbol);
-    format!(
-        "{}  {}  {}\n{about}",
-        quote::last_text(quote, source, format),
-        quote::change_text(quote, source, format),
-        quote::percent_text(quote, source),
-    )
+    let last = quote::last_text(quote, source, format);
+    let change = quote::change_text(quote, source, format);
+    let percent = quote::percent_text(quote, source);
+    if percent == change {
+        format!("{last}  {change}\n{about}")
+    } else {
+        format!("{last}  {change}  {percent}\n{about}")
+    }
 }
 
 #[cfg(test)]
