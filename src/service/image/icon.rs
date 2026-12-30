@@ -18,9 +18,13 @@
 //! something other than a coin, are kept out of every coin-oriented step: an absent logo must become a
 //! monogram, never a plausible but wrong crypto match. Polymarket artwork is looked up by
 //! token; the other prediction markets have none. Callers draw a monogram until `get_url` has an answer.
+//!
+//! Lookups run a few at a time (`work_queue::ICONS`): a list asks about thousands of markets, and
+//! a thread for each would run the process out of them.
 
 use crate::service::cache::lookup::{self, Hit, LookupCache};
 use crate::service::discovery::coin_index;
+use crate::service::work_queue;
 use degenview_market::venue::coins::CoinDirectory;
 use degenview_market_core::DataSource;
 use degenview_market_core::lock::lock;
@@ -138,6 +142,12 @@ pub fn get_url(source: DataSource, ticker: &str) -> Option<String> {
     entry.url.clone()
 }
 
+/// Whether anything has asked for this market's artwork: what was never drawn has not.
+#[cfg(test)]
+pub(crate) fn was_asked_for(source: DataSource, ticker: &str) -> bool {
+    lock(cache()).contains_key(&key(source, ticker))
+}
+
 /// Ensure an icon is resolving in the background; the URL appears via `get_url`. The base
 /// asset is read off the ticker (`SEIUSDT` → `sei`).
 pub fn request(source: DataSource, ticker: &str) {
@@ -174,8 +184,15 @@ pub fn request_with_base(source: DataSource, ticker: &str, base: &str) {
         .unwrap_or_else(|| base.to_owned())
         .to_lowercase();
     let ticker = ticker.to_owned();
-    std::thread::spawn(move || {
-        let (url, failed) = resolve(source, &ticker, &base);
+    look_up(cache_key, move || resolve(source, &ticker, &base));
+}
+
+/// Runs `resolve` for the entry under `cache_key` when an icon worker is free, and records what
+/// it found.
+fn look_up(cache_key: String, resolve: impl FnOnce() -> (Option<String>, bool) + Send + 'static) {
+    // Through `start`, which keeps a panic from taking the worker down; nothing waits on the handle.
+    work_queue::ICONS.start(None, move || {
+        let (url, failed) = resolve();
         if let Ok(mut guard) = cache().lock()
             && let Some(entry) = guard.get_mut(&cache_key)
         {
@@ -873,5 +890,26 @@ mod tests {
         for status in [Some(403), Some(429), Some(500), Some(503), None] {
             assert_eq!(verdict(status, url()), Err(()), "{status:?}");
         }
+    }
+
+    #[test]
+    fn lookups_for_a_long_list_share_a_few_threads() {
+        const MARKETS: usize = 200;
+        let (ran_on, threads) = std::sync::mpsc::channel();
+        for market in 0..MARKETS {
+            let ran_on = ran_on.clone();
+            // No entry under this key, so the answer is dropped and nothing is stored.
+            look_up(format!("test:{market}"), move || {
+                let _ = ran_on.send(std::thread::current().id());
+                (None, false)
+            });
+        }
+        drop(ran_on);
+        let threads: std::collections::HashSet<_> = threads.iter().collect();
+        assert!(
+            (1..=work_queue::ICON_LOOKUPS).contains(&threads.len()),
+            "{MARKETS} lookups ran on {} threads",
+            threads.len()
+        );
     }
 }

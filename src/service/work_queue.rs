@@ -314,6 +314,13 @@ impl<T> Pending<T> {
 /// chart's candles.
 pub static IMAGES: WorkQueue = WorkQueue::new(4);
 
+/// How many logos are looked up at once ([`ICONS`]).
+pub const ICON_LOOKUPS: usize = 8;
+
+/// Finding out which artwork a market has takes requests of its own, and a long list asks about
+/// thousands of markets at once: they wait here, apart from the downloads of what is already known.
+pub static ICONS: WorkQueue = WorkQueue::new(ICON_LOOKUPS);
+
 /// Pictures for drawings are read and decoded on workers of their own, so a chart with a few large
 /// images never holds up a chart's candles.
 pub static ASSETS: WorkQueue = WorkQueue::new(2);
