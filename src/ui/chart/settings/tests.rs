@@ -35,11 +35,13 @@ fn draw_in(
     indicators: &mut IndicatorConfig,
 ) {
     let store = test_store();
+    let mut open = true;
     for _ in 0..2 {
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            let _ = show(
+            let _ = show_window(
                 ui.ctx(),
                 state,
+                &mut open,
                 ChartSettingsContext {
                     title: "BTC/USDT",
                     symbol: "BTCUSDT",
@@ -138,11 +140,13 @@ fn the_compare_page_lists_every_market_however_many_and_says_what_is_wrong_with_
     let ctx = egui::Context::default();
     let store = test_store();
     let mut texts = Vec::new();
+    let mut open = true;
     for _ in 0..2 {
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            let _ = show(
+            let _ = show_window(
                 ui.ctx(),
                 &mut state,
+                &mut open,
                 ChartSettingsContext {
                     title: "BTC/USDT",
                     symbol: "BTCUSDT",
@@ -310,12 +314,14 @@ fn appearance_text(source: DataSource) -> String {
     let mut card = ChartCard::default();
     let mut indicators = IndicatorConfig::default();
     let mut text = String::new();
+    let mut open = true;
     for _ in 0..2 {
         text.clear();
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            let _ = show(
+            let _ = show_window(
                 ui.ctx(),
                 &mut state,
+                &mut open,
                 ChartSettingsContext {
                     title: "Chart",
                     symbol: "SYM",
@@ -474,11 +480,13 @@ fn gallery_of_the_scripts_page() {
         let mut indicators = IndicatorConfig::default();
         let store = test_store();
         let mut last = None;
+        let mut open = true;
         for _ in 0..4 {
             last = Some(screen.run(Vec::new(), |ui| {
-                let _ = show(
+                let _ = show_window(
                     ui.ctx(),
                     &mut state,
+                    &mut open,
                     ChartSettingsContext {
                         title: "BTC/USDT",
                         symbol: "BTCUSDT",
@@ -592,11 +600,13 @@ fn gallery_of_the_compare_page() {
         let mut indicators = IndicatorConfig::default();
         let store = test_store();
         let mut last = None;
+        let mut open = true;
         for _ in 0..4 {
             last = Some(screen.run(Vec::new(), |ui| {
-                let _ = show(
+                let _ = show_window(
                     ui.ctx(),
                     &mut state,
+                    &mut open,
                     ChartSettingsContext {
                         title: "BTC/USDT",
                         symbol: "BTCUSDT",
@@ -649,11 +659,13 @@ fn every_page_draws_in_the_pseudo_locale() {
             let store = test_store();
             let mut last = None;
             with_locale(Locale::PSEUDO, || {
+                let mut open = true;
                 for _ in 0..4 {
                     last = Some(screen.run(Vec::new(), |ui| {
-                        let _ = show(
+                        let _ = show_window(
                             ui.ctx(),
                             &mut state,
+                            &mut open,
                             ChartSettingsContext {
                                 title: "BTC/USDT",
                                 symbol: "BTCUSDT",
@@ -698,6 +710,7 @@ fn escape_in_a_number_field_leaves_the_field_before_the_sheet() {
     let mut indicators = IndicatorConfig::default();
     let before = card.appearance().canvas.margins.right;
     let mut actions = Vec::new();
+    let mut open = true;
     let mut frame = |events: Vec<egui::Event>| {
         let input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
@@ -708,9 +721,10 @@ fn escape_in_a_number_field_leaves_the_field_before_the_sheet() {
             ..Default::default()
         };
         let mut output = ctx.run_ui(input, |ui| {
-            actions.extend(show(
+            actions.extend(show_window(
                 ui.ctx(),
                 &mut state,
+                &mut open,
                 ChartSettingsContext {
                     title: "BTC/USDT",
                     symbol: "BTCUSDT",

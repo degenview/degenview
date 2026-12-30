@@ -710,7 +710,6 @@ impl ChartWorkspace {
             Command::RemoveDrawings => self.tools.ask_to_remove_all(chart_id),
             Command::RemoveIndicators => self.context.confirm_remove_indicators = Some(chart_id),
             Command::OpenSettings => {
-                self.settings_state = ChartSettingsState::default();
                 self.settings_state.tab = chart_settings::Tab::Appearance;
                 self.settings_chart = Some(chart_id);
             }
@@ -747,7 +746,6 @@ impl ChartWorkspace {
             Command::ResetChartView => self.charts[index].chart.reset_view_for_user(),
             Command::GoTo => self.open_go_to(chart_id),
             Command::PaneSettings(_) => {
-                self.settings_state = ChartSettingsState::default();
                 self.settings_state.tab = chart_settings::Tab::Scripts;
                 self.settings_chart = Some(chart_id);
             }
@@ -765,7 +763,6 @@ impl ChartWorkspace {
                 self.charts[index].chart.set_appearance(appearance);
             }
             Command::OpenStatusSettings => {
-                self.settings_state = ChartSettingsState::default();
                 self.settings_state.tab = chart_settings::Tab::StatusLine;
                 self.settings_chart = Some(chart_id);
             }
@@ -1437,7 +1434,6 @@ impl ChartWorkspace {
                 self.open_drawing_properties(chart_id, id);
             }
             TreeAction::Settings(TreeKey::Indicator(key)) => {
-                self.settings_state = ChartSettingsState::default();
                 self.settings_state.tab = match key {
                     IndicatorKey::BuiltIn(_) => chart_settings::Tab::Indicators,
                     IndicatorKey::Script(_) => chart_settings::Tab::Scripts,
@@ -1446,7 +1442,6 @@ impl ChartWorkspace {
             }
             TreeAction::Settings(TreeKey::Overlay(_)) => {
                 // The Compare page, as from the legend's pill.
-                self.settings_state = ChartSettingsState::default();
                 self.settings_state.tab = chart_settings::Tab::Overlays;
                 self.settings_chart = Some(chart_id);
             }

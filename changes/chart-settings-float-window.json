@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "Chart settings open as a draggable floating window that remembers where you put it.",
+      "de": "Die Diagrammeinstellungen öffnen sich als verschiebbares schwimmendes Fenster, das sich seine Position merkt.",
+      "es": "La configuración del gráfico se abre como una ventana flotante arrastrable que recuerda dónde la colocaste.",
+      "hi": "चार्ट सेटिंग्स एक ड्रैग करने योग्य तैरती विंडो के रूप में खुलती हैं जो याद रखती हैं कि आपने इसे कहां रखा है।",
+      "pl": "Ustawienia wykresu otwierają się jako przeciągane okno pływające, które pamięta, gdzie je postawiłeś.",
+      "ru": "Настройки графика открываются как перетаскиваемое плавающее окно, которое запоминает, куда вы его поставили.",
+      "zh-Hant": "圖表設定現在以可拖曳的浮動視窗開啟，並記住你把它放的位置。",
+      "zh": "图表设置以可拖拽的浮窗打开，并记住你把它放的位置。"
+    }
+  }
+]

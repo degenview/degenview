@@ -16,7 +16,6 @@ use crate::model::pine::bundled::{self, BundledIndicator};
 use crate::model::pine::command::{NewScript, ScriptChange, ScriptCommand};
 use crate::model::pine::logs_view::SourceTarget;
 use crate::model::{BuiltIn, EMA_PERIODS, IndicatorConfig, IndicatorKey};
-use crate::ui::chart::settings::ChartSettingsState;
 use crate::ui::pine::settings_popover::{self, PineSettingsPopover};
 use crate::ui::{self};
 use crate::workspace::WorkspaceAction;
@@ -383,7 +382,6 @@ impl ChartWorkspace {
                 self.edit_built_ins(chart_id, |config| config.ema_period = *period)
             }
             Action::OpenIndicatorSettings => {
-                self.settings_state = ChartSettingsState::default();
                 self.settings_chart = Some(chart_id);
                 false
             }
