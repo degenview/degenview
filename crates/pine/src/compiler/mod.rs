@@ -20,7 +20,7 @@ use super::runtime::operators;
 use super::runtime::session::Session;
 use super::runtime::value::RuntimeValue;
 use super::strategy::StrategySettings;
-use super::syntax::ast::{Argument, BinaryOperator, EnumMember, Expression, Literal, Statement};
+use super::syntax::ast::{Argument, BinaryOperator, EnumMember, Expression, Statement};
 use program::{
     CompiledProgram, DeclarationMetadata, Import, InputDefinition, InputSchema, InputValue,
     ScriptType,
@@ -184,28 +184,6 @@ fn compile_internal(
             *blank = *known;
         }
     });
-    // An `na` has no type at run time, so what the checker knows of it is written out: an int
-    // zero after the arguments of each `nz()` that gives an int. For `nz(count)` that is its
-    // replacement; `nz(count, other)` takes it where `other` is `na` too.
-    if !int_nz.is_empty() {
-        super::syntax::traversal::for_each_expression_mut(&mut statements, &mut |expression| {
-            if let Expression::Call {
-                arguments,
-                site,
-                range,
-                ..
-            } = expression
-                && int_nz.contains(site)
-            {
-                arguments.push(Argument {
-                    name: None,
-                    value: Expression::Literal(Literal::Int(0), *range),
-                    name_range: None,
-                });
-            }
-        });
-    }
-
     CompiledProgram {
         source: normalized,
         statements,
@@ -217,6 +195,7 @@ fn compile_internal(
         resolutions,
         overload_calls,
         constant_fills,
+        int_nz,
         request_blanks,
         exported_names: parser.exported_names().clone(),
         imports: linked.imports,

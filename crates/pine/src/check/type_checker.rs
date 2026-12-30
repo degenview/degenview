@@ -1458,7 +1458,8 @@ impl TypeChecker {
             && let Some(first) = values.first()
         {
             let receiver = self.ty_of(*first);
-            if let Some(typed) = self.collection_result(namespace, member, &receiver) {
+            if let Some(typed) = self.collection_result(namespace, member, &receiver, &values[1..])
+            {
                 return typed;
             }
         }
@@ -1479,7 +1480,14 @@ impl TypeChecker {
                 _ => Ty::Any,
             })
         } else if name == "array.from" {
-            values.first().map(|first| self.ty_of(*first))
+            // One float among numbers makes a float array.
+            let float = values
+                .iter()
+                .any(|value| value.kind() == Some(ValueType::Float));
+            values.first().map(|first| match self.ty_of(*first) {
+                Ty::Scalar(ValueType::Int) if float => Ty::Scalar(ValueType::Float),
+                first => first,
+            })
         } else if name == "str.split" {
             Some(Ty::Scalar(ValueType::String))
         } else {
@@ -1502,11 +1510,60 @@ impl TypeChecker {
         namespace: &str,
         member: &str,
         receiver: &Ty,
+        operands: &[Inferred],
     ) -> Option<Inferred> {
+        let int = Ty::Scalar(ValueType::Int);
         let ty = match (namespace, receiver, member) {
             // The same members as `builtin_types` names, called on the collection.
             ("array", Ty::Array(_), "includes" | "every" | "some")
             | ("map", Ty::Map(..), "contains") => Ty::Scalar(ValueType::Bool),
+            // Places in an array are ints, whatever it holds.
+            (
+                "array",
+                Ty::Array(_),
+                "indexof"
+                | "lastindexof"
+                | "binary_search"
+                | "binary_search_leftmost"
+                | "binary_search_rightmost",
+            ) => int,
+            // What is worked out from ints is an int to TradingView, an average too
+            // (`translate_light`, 2026-12-30).
+            (
+                "array",
+                Ty::Array(element),
+                "sum"
+                | "min"
+                | "max"
+                | "median"
+                | "mode"
+                | "range"
+                | "avg"
+                | "stdev"
+                | "variance"
+                | "percentile_nearest_rank"
+                | "percentile_linear_interpolation"
+                | "percentrank",
+            )
+            | (
+                "matrix",
+                Ty::Matrix(element),
+                "min" | "max" | "avg" | "median" | "mode" | "trace" | "det",
+            ) if **element == int => int,
+            ("array", Ty::Array(element), "abs" | "standardize") if **element == int => {
+                receiver.clone()
+            }
+            // With a second matrix, both must hold ints; a float scalar leaves an int matrix one.
+            ("matrix", Ty::Matrix(element), "sum" | "diff" | "mult" | "pow")
+                if **element == int =>
+            {
+                match self.ty_of(*operands.first()?) {
+                    Ty::Matrix(other) if *other == int => receiver.clone(),
+                    Ty::Scalar(ValueType::Int | ValueType::Float) => receiver.clone(),
+                    Ty::Array(other) if member == "mult" && *other == int => Ty::Array(other),
+                    _ => return None,
+                }
+            }
             ("matrix", Ty::Matrix(_), member) if member.starts_with("is_") => {
                 Ty::Scalar(ValueType::Bool)
             }
@@ -1802,9 +1859,8 @@ impl TypeChecker {
         }
         self.builtin_methods
             .insert(site, format!("{namespace}.{member}"));
-        let _ = values;
         Some(
-            self.collection_result(namespace, member, receiver)
+            self.collection_result(namespace, member, receiver, values)
                 .unwrap_or(Inferred::Unknown),
         )
     }

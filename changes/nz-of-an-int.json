@@ -12,5 +12,19 @@
       "zh": "Pine：在整数映射中计数（例如 m.put(key, nz(m.get(key)) + 1)）不再使脚本停止。对缺失的整数使用 nz() 现在返回整数。",
       "zh-Hant": "Pine：在整數映射中計數（例如 m.put(key, nz(m.get(key)) + 1)）不再使腳本停止。對缺少的整數使用 nz() 現在傳回整數。"
     }
+  },
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Pine: a script that uses a whole number as a condition, such as if ta.change(bar_index) or if ta.barssince(x), is now refused, as on TradingView. Compare it instead, for example with != 0.",
+      "de": "Pine: Ein Skript, das eine ganze Zahl als Bedingung verwendet, etwa if ta.change(bar_index) oder if ta.barssince(x), wird jetzt wie bei TradingView abgelehnt. Stattdessen vergleichen, zum Beispiel mit != 0.",
+      "es": "Pine: un script que usa un número entero como condición, como if ta.change(bar_index) o if ta.barssince(x), ahora se rechaza, como en TradingView. Compáralo, por ejemplo con != 0.",
+      "hi": "Pine: जो स्क्रिप्ट पूर्णांक को शर्त के रूप में इस्तेमाल करती है, जैसे if ta.change(bar_index) या if ta.barssince(x), उसे अब TradingView की तरह अस्वीकार किया जाता है। इसके बजाय तुलना करें, जैसे != 0 से।",
+      "pl": "Pine: skrypt, który używa liczby całkowitej jako warunku, np. if ta.change(bar_index) lub if ta.barssince(x), jest teraz odrzucany, tak jak w TradingView. Zamiast tego porównaj ją, np. przez != 0.",
+      "ru": "Pine: скрипт, использующий целое число как условие, например if ta.change(bar_index) или if ta.barssince(x), теперь отклоняется, как в TradingView. Вместо этого сравните значение, например через != 0.",
+      "zh": "Pine：将整数用作条件的脚本（例如 if ta.change(bar_index) 或 if ta.barssince(x)）现在会像 TradingView 一样被拒绝。请改为进行比较，例如 != 0。",
+      "zh-Hant": "Pine：將整數用作條件的腳本（例如 if ta.change(bar_index) 或 if ta.barssince(x)）現在會像 TradingView 一樣被拒絕。請改為進行比較，例如 != 0。"
+    }
   }
 ]
