@@ -5,6 +5,7 @@ prediction market, a CoinMarketCap index or a view of the user's portfolios. It 
 
 - the symbol button at the left of the toolbar and ⌘K / Ctrl+K (`shortcut::SYMBOL_SEARCH`, handled in
   `workspace/input.rs`): **Chart** mode, a pick replaces the focused chart's market;
+- **typing on a chart** (below): **Chart** mode, with what was typed in the box;
 - the new-tab page's search launcher: **Add** mode, a pick adds a chart
   (`ChartWorkspace::open_add_picker`); the toolbar has no Add Chart button, ⇧Return and the row's plus
   add from Chart mode;
@@ -33,6 +34,14 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
   name for Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, BingX, Gate.io, MEXC, Bitvavo, Bitstamp, Bitpanda, Twelve Data, Robinhood, Hyperliquid (the pair's label for a numbered one such as `@107`), Alpaca and CoinGecko, the base token for a DEX pair, nothing for a
   prediction market or a CoinMarketCap gauge. The text is selected, so typing replaces it. Add,
   Compare and Watchlist modes open empty.
+- **Typing on a chart opens it** (`ui/workspace/chart_typing.rs`, `open_on_typing`), as on
+  TradingView: any character typed while nothing takes the keyboard (the conditions of the
+  [interval box](workspace-toolbar.md)) lands in the box, caret after it (`open_typed`), so the next
+  key goes on. Armed drawing tools do not stop it, and Esc then closes only the search. Not taken:
+  `1`–`9` and `,` (the interval box), a space, `/` and `.` (TradingView keeps them for other things),
+  anything held with Cmd, Ctrl or Alt, and Shift+T while the pointer is on a price (the order key).
+  Unlike TradingView the box keeps the case as typed (it also takes token addresses and prediction
+  questions) and opens on the All tab, not the last one used.
 - **The search box keeps the keyboard.** Tab switches tabs without moving the focus off it
   (`large_search_box`). egui takes the keyboard away on a click anywhere else, so the box, the
   picker's only field, takes it back with what was selected in it, except while a menu is open

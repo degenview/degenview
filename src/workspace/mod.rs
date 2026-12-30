@@ -1295,6 +1295,48 @@ mod tests {
     }
 
     #[test]
+    fn letters_typed_on_the_chart_search_for_them_and_escape_keeps_the_tool() {
+        use egui::{Event, Key, Modifiers};
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(1);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let store: SharedStore = Arc::new(Mutex::new(
+            crate::store::Store::open_in_memory().expect("in-memory store"),
+        ));
+        let paper = Arc::new(Mutex::new(PaperHost::load(store)));
+        let mut time = 0.0;
+        workspace.arm_tool(crate::model::Tool::TrendLine);
+        for _ in 0..3 {
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        }
+        // A letter a frame, as fast as the search can be typed into.
+        for letter in ["e", "t", "h", "5"] {
+            let typed = vec![Event::Text(letter.into())];
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, typed);
+        }
+        assert!(workspace.symbol_picker.is_open());
+        assert_eq!(workspace.symbol_picker.query(), "eth5");
+        assert!(workspace.interval_jump.is_none());
+        let escape = Event::Key {
+            key: Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        workspace_frame(&ctx, &mut workspace, &paper, &mut time, vec![escape]);
+        assert!(
+            !workspace.symbol_picker.is_open(),
+            "Escape shuts the search"
+        );
+        assert_eq!(
+            workspace.tools.active_tool(),
+            crate::model::Tool::TrendLine,
+            "and only the search: the tool is still in hand"
+        );
+    }
+
+    #[test]
     fn a_selected_table_cell_keeps_the_digits_typed_for_it() {
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(1);
