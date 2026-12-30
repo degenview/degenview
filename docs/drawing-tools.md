@@ -347,6 +347,11 @@ there, mirrored: the plain arrow on most points, resize arrows on a rectangle's 
 target, stop and width ([handles](forecast-tools.md)), on a parallel channel's width and, turned
 with its tilt, on a rotated rectangle's width.
 
+A handle is filled with the chart's background and outlined in a thin neutral that stands off it,
+whatever the drawing's colour or the app's theme: a ring, or a rounded square where it changes one
+side alone (the middle of a box's or channel's side, a note's width). A control point's fill is see-through. There is no glow
+around a hovered or selected drawing: the handles mark it, and a locked one gets a thin frame.
+
 Each shape has the handles its geometry needs (eight on a rectangle or ellipse, a radius handle on
 a circle, three on a rotated rectangle with the width handle on the far edge, vertices on paths,
 hollow control points on curves).
@@ -805,7 +810,7 @@ this (time bounds are flaky); measure with the ignored `drag_frame_cost_report` 
 ## Manual visual test matrix
 
 Compare against TradingView in both themes, at 1× and 2× scale. For each tool: default look after
-placement, selected (handles, halo, toolbar), hovered, locked, with text, and under a log scale.
+placement, selected (handles, toolbar), hovered, locked, with text, and under a log scale.
 
 | Check | Where |
 |---|---|

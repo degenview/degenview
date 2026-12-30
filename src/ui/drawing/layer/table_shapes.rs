@@ -121,11 +121,13 @@ pub(super) fn project(
             part: Part::Anchor(0),
             pos: pos2(left, top),
             control: false,
+            side: false,
         },
         HandleSpot {
             part: Part::Box(BoxHandle::BottomRight),
             pos: pos2(right, bottom),
             control: false,
+            side: false,
         },
     ];
     screen.grid = Some(grid);

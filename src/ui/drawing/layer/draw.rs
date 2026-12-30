@@ -3,7 +3,8 @@
 //! neutral plates behind labels and the handle faces.
 
 use super::Projection;
-use super::shape::{HandleSpot, LabelLook, LabelPlace, PivotLabel, Screen, TextPlace};
+use super::edit::Part;
+use super::shape::{LabelLook, LabelPlace, PivotLabel, Screen, TextPlace};
 use crate::i18n::tr;
 use crate::model::Drawing;
 use crate::model::chart::kind::LineDash;
@@ -15,7 +16,7 @@ use crate::ui::chart::canvas::{dash_pattern, dashed};
 use crate::ui::chart::price_text;
 use crate::ui::drawing::geometry as geo;
 use crate::ui::drawing::geometry::line as lines;
-use crate::ui::drawing::render::{ArrowReadout, HANDLE_RADIUS};
+use crate::ui::drawing::render::{self, ArrowReadout, HandleGlyph};
 use crate::ui::{chart::series, theme};
 use eframe::egui::{
     self, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2,
@@ -26,8 +27,8 @@ use std::f32::consts::FRAC_PI_2;
 /// How a drawing is emphasized this frame.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Emphasis {
-    /// Hovered or selected: a halo behind the strokes.
-    pub halo: bool,
+    /// Hovered or selected.
+    pub emphasized: bool,
     /// Selected: handles and construction lines.
     pub selected: bool,
     /// What the drawing's text place shows.
@@ -37,7 +38,7 @@ pub(super) struct Emphasis {
     /// The selected cell of a table, as `(row, column)`.
     pub cell: Option<(usize, usize)>,
     /// The row or column border of a table the pointer is on.
-    pub divider: Option<super::edit::Part>,
+    pub divider: Option<Part>,
 }
 
 /// What a drawing's text place shows this frame.
@@ -102,21 +103,6 @@ fn stroke_around(
         if length >= MIN_PIECE {
             stroke_path(painter, &piece, false, stroke, dash);
         }
-    }
-}
-
-/// The glyph of a handle: a filled disc with a coloured rim, or a hollow ring for a control.
-pub(super) fn draw_handle(painter: &Painter, spot: &HandleSpot, color: Color32) {
-    let radius = HANDLE_RADIUS;
-    if spot.control {
-        painter.circle(
-            spot.pos,
-            radius,
-            theme::with_alpha_byte(theme::surface(), 120),
-            Stroke::new(1.5, color),
-        );
-    } else {
-        painter.circle(spot.pos, radius, theme::surface(), Stroke::new(1.5, color));
     }
 }
 
@@ -601,7 +587,7 @@ pub(super) fn paint(
             &picture.name,
             picture.opacity,
         );
-        if emphasis.halo && !emphasis.selected {
+        if emphasis.emphasized && !emphasis.selected {
             painter.rect_stroke(
                 picture.rect,
                 0.0,
@@ -640,7 +626,7 @@ pub(super) fn paint(
             painter.circle_filled(*center, *radius, series::color(*fill));
         }
         crate::ui::drawing::content::card::paint(painter, card.rect, &card.card, 1.0, avatar);
-        if emphasis.selected || emphasis.halo {
+        if emphasis.selected || emphasis.emphasized {
             let alpha = if emphasis.selected { 255 } else { 160 };
             painter.rect_stroke(
                 card.rect,
@@ -679,13 +665,6 @@ pub(super) fn paint(
         return None;
     }
     if let Some(mesh) = &screen.stroke {
-        if emphasis.halo
-            && let Some(path) = screen.lines.first()
-            && let Some(halo) =
-                geo::stroke_mesh(path, width + 6.0, theme::with_alpha_byte(color, 40), 1.0)
-        {
-            painter.add(Shape::mesh(halo));
-        }
         painter.add(Shape::mesh(mesh.clone()));
         paint_stroke_frame(painter, screen.bounds, color, emphasis);
         return None;
@@ -730,7 +709,7 @@ pub(super) fn paint(
                 Stroke::new(border.width, series::color(border.color)),
                 border.dash,
             );
-        } else if emphasis.halo {
+        } else if emphasis.emphasized {
             // A box without a border still shows how far it reaches while it is hovered or
             // selected.
             stroke_path(
@@ -816,25 +795,6 @@ pub(super) fn paint(
             Stroke::new(middle.width, series::color(middle.color)),
             middle.dash,
         );
-    }
-
-    if emphasis.halo {
-        let halo = Stroke::new(width + 5.0, theme::with_alpha_byte(color, 40));
-        for path in &screen.lines {
-            stroke_around(painter, path, halo, LineDash::Solid, &on_line);
-        }
-        for path in &screen.outlines {
-            stroke_path(painter, path, true, halo, LineDash::Solid);
-        }
-        for solid in &screen.solids {
-            stroke_path(
-                painter,
-                solid,
-                true,
-                Stroke::new(4.0, theme::with_alpha_byte(color, 40)),
-                LineDash::Solid,
-            );
-        }
     }
 
     let stroke = Stroke::new(width, color);
@@ -1404,7 +1364,7 @@ fn paint_stroke_frame(painter: &Painter, bounds: Rect, color: Color32, emphasis:
             4.0,
             3.0,
         ));
-    } else if emphasis.halo {
+    } else if emphasis.emphasized {
         painter.add(Shape::line(
             corners.to_vec(),
             Stroke::new(1.0, theme::with_alpha_byte(color, 90)),
@@ -1412,19 +1372,24 @@ fn paint_stroke_frame(painter: &Painter, bounds: Rect, color: Color32, emphasis:
     }
 }
 
-/// The handles of a selected drawing.
-pub(super) fn paint_handles(painter: &Painter, screen: &Screen, color: Color32) {
+/// The handles of a selected or hovered drawing, on a chart painted `backdrop`.
+pub(super) fn paint_handles(painter: &Painter, screen: &Screen, backdrop: Color32) {
     for spot in &screen.handles {
-        draw_handle(painter, spot, color);
+        let glyph = if spot.side {
+            HandleGlyph::Side
+        } else {
+            HandleGlyph::Point
+        };
+        render::draw_handle(painter, spot.pos, glyph, spot.control, backdrop);
     }
 }
 
-/// A rectangle's bounds as the marching hint shown around a locked selection.
-pub(super) fn paint_locked_frame(painter: &Painter, bounds: Rect, color: Color32) {
+/// The frame around a locked drawing that is selected or hovered: it has no handles to show it.
+pub(super) fn paint_locked_frame(painter: &Painter, bounds: Rect, backdrop: Color32) {
     painter.rect_stroke(
         bounds,
         2.0,
-        Stroke::new(1.0, theme::with_alpha_byte(color, 120)),
+        Stroke::new(1.0, render::mark_color(backdrop)),
         StrokeKind::Outside,
     );
 }

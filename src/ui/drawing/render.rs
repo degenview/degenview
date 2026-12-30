@@ -4,6 +4,7 @@
 
 use crate::i18n::{tr, tr_n};
 use crate::model::{Anchor, PriceFormat};
+use crate::ui::chart::price_text;
 use crate::ui::theme;
 use degenview_market_core::Kline;
 use degenview_market_core::market::bucket::Calendar;
@@ -351,8 +352,45 @@ pub fn resize_ruler(a: Anchor, b: Anchor, corner: RulerCorner, to: Anchor) -> (A
     (a, b)
 }
 
-fn draw_handle(painter: &Painter, at: Pos2, color: Color32) {
-    painter.circle(at, HANDLE_RADIUS, theme::surface(), Stroke::new(1.5, color));
+/// The neutral that marks a drawing on a chart painted `backdrop`: a gray that stands off it,
+/// whatever the drawing's own colour and the app's theme.
+pub(super) fn mark_color(backdrop: Color32) -> Color32 {
+    backdrop.lerp_to_gamma(price_text::on_color(backdrop), 0.6)
+}
+
+/// What a grab point looks like.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum HandleGlyph {
+    /// A point of the drawing, or a corner that resizes both ways: a ring.
+    Point,
+    /// A side that changes one extent: a rounded square.
+    Side,
+}
+
+/// One grab point: the chart's own colour inside a thin neutral outline. `see_through` marks a
+/// control point, which lets what is under it show.
+pub(super) fn draw_handle(
+    painter: &Painter,
+    at: Pos2,
+    glyph: HandleGlyph,
+    see_through: bool,
+    backdrop: Color32,
+) {
+    let fill = if see_through {
+        theme::with_alpha_byte(backdrop, 120)
+    } else {
+        backdrop
+    };
+    let outline = Stroke::new(1.5, mark_color(backdrop));
+    match glyph {
+        HandleGlyph::Point => {
+            painter.circle(at, HANDLE_RADIUS, fill, outline);
+        }
+        HandleGlyph::Side => {
+            let square = Rect::from_center_size(at, Vec2::splat(2.0 * HANDLE_RADIUS));
+            painter.rect(square, 2.0, fill, outline, StrokeKind::Middle);
+        }
+    }
 }
 
 /// A ruler rectangle with its readout card. Green when measured upward, red downward.
@@ -364,6 +402,7 @@ pub fn draw_ruler(
     format: PriceFormat,
     emphasized: bool,
     dashed_draft: bool,
+    backdrop: Color32,
 ) {
     let color = if readout.is_upward() {
         theme::up()
@@ -391,7 +430,13 @@ pub fn draw_ruler(
     }
     if emphasized {
         for corner in RulerCorner::ALL {
-            draw_handle(&clipped, corner.position(rect), color);
+            draw_handle(
+                &clipped,
+                corner.position(rect),
+                HandleGlyph::Point,
+                false,
+                backdrop,
+            );
         }
     }
 

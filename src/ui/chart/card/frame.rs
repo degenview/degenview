@@ -754,6 +754,7 @@ impl ChartCard {
         }
         layer.begin_paint();
         drawing.pane = None;
+        drawing.backdrop = style.fill.middle(theme::chart_surface());
         // A plot with no room can be inside out, which the drawings' geometry is not made for.
         if main_visible {
             layer.paint_pane(&clipped, &projection, drawing, Pass::All);
