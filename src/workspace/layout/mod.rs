@@ -956,6 +956,29 @@ mod tests {
     }
 
     #[test]
+    fn a_bundled_indicator_updated_between_runs_leaves_no_unsaved_change() {
+        let obv = crate::model::pine::bundled::find("obv").expect("bundled");
+        let mut workspace = empty_workspace(8);
+        chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
+        workspace.charts[0].chart.add_pine_instance(
+            Some(crate::model::pine::bundled::script_id(obv)),
+            "OBV",
+            "an older release's OBV",
+        );
+        assert!(workspace.save_named("Nico".to_owned(), None));
+        // An unsaved edit, so the session keeps what was saved, old source and all.
+        workspace.charts[0].indicators.show_ema = true;
+
+        let mut restored = restart(&workspace);
+
+        let script = &restored.charts[0].chart.pine_instances()[0];
+        assert_eq!(script.source.as_ref(), obv.source);
+        assert!(restored.is_dirty(), "the edit is still unsaved");
+        restored.charts[0].indicators.show_ema = false;
+        assert!(!restored.is_dirty(), "the new source is no edit");
+    }
+
+    #[test]
     fn drawings_not_saved_before_a_restart_are_still_unsaved_after_it() {
         let mut workspace = empty_workspace(8);
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1, 2]);

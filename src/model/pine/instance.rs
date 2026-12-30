@@ -282,6 +282,32 @@ mod tests {
     }
 
     #[test]
+    fn a_bundled_indicator_takes_the_apps_source_and_keeps_the_users_settings() {
+        let obv = bundled::find("obv").expect("bundled");
+        let mut instance = PineInstance::new(1, Some(bundled::script_id(obv)), "OBV", "old");
+        instance.set_input_values(&HashMap::from([(
+            "signalLength".to_owned(),
+            InputValue::Int(5),
+        )]));
+        instance
+            .style_overrides
+            .insert("plot.0.color".into(), "ff0000ff".into());
+        let mut expected = instance.clone();
+        expected.source = obv.source.into();
+
+        assert!(instance.take_bundled());
+        assert_eq!(instance, expected);
+        assert!(!instance.take_bundled(), "nothing left to change");
+
+        // A saved script, an unsaved one and an indicator this build lacks keep their text.
+        for script_id in [Some("mine".to_owned()), None, Some("builtin:gone".into())] {
+            let mut other = PineInstance::new(2, script_id, "S", "old");
+            assert!(!other.take_bundled());
+            assert_eq!(other.source.as_ref(), "old");
+        }
+    }
+
+    #[test]
     fn only_a_saved_script_has_source_to_open() {
         let from = |script_id: Option<String>| PineInstance::new(1, script_id, "S", "src");
         let rsi = bundled::find("rsi").expect("bundled");
