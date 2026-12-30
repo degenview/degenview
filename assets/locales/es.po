@@ -21376,6 +21376,10 @@ msgstr "{provider} ha rechazado tu clave de API. Revísala en Ajustes"
 msgid "{provider} sent an answer DegenView could not read"
 msgstr "{provider} envió una respuesta que DegenView no pudo leer"
 
+#: src/service/provider_message.rs
+msgid "Set up MetaTrader 5 in Settings to chart its symbols"
+msgstr "Configura MetaTrader 5 en Ajustes para ver sus símbolos en gráficos"
+
 #: src/ui/portfolio/empty.rs
 msgid "{quantity} at {price}"
 msgstr "{quantity} a {price}"
@@ -27232,10 +27236,6 @@ msgstr "El que esté en ejecución"
 msgid "Traded volume"
 msgstr "Volumen negociado"
 
-#: src/service/provider_message.rs
-msgid "Set up MetaTrader 5 in Settings to chart its symbols"
-msgstr "Configura MetaTrader 5 en Ajustes para ver sus símbolos en gráficos"
-
 #: src/ui/settings/metatrader.rs
 msgid ""
 "Where the broker reports it. Otherwise, and for currencies, volume is the "
@@ -27245,6 +27245,26 @@ msgstr "Cuando el bróker lo informa. En caso contrario, y en divisas, el volume
 #: src/ui/settings/metatrader.rs
 msgid "Which terminal"
 msgstr "Qué terminal"
+
+#: src/ui/settings/metatrader.rs
+msgid "Paste the API key of MetaTrader 5 below"
+msgstr "Pega abajo la clave API de MetaTrader 5"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 refused the key"
+msgstr "MetaTrader 5 ha rechazado la clave"
+
+#: src/ui/settings/metatrader.rs
+msgid "Saved. Paste a new key to replace it."
+msgstr "Guardada. Pega una clave nueva para sustituirla."
+
+#: src/ui/settings/metatrader.rs
+msgid "In MetaTrader 5, open Tools ▸ Options ▸ MCP and copy the API key. It stays on this computer."
+msgstr "En MetaTrader 5, abre Herramientas ▸ Opciones ▸ MCP y copia la clave API. Se queda en este equipo."
+
+#: src/ui/settings/metatrader.rs
+msgid "This key can also trade. To stop that, open Tools ▸ Options ▸ AI Assistant in MetaTrader 5 and set Trading to Disabled."
+msgstr "Esta clave también permite operar. Para impedirlo, abre Herramientas ▸ Opciones ▸ AI Assistant en MetaTrader 5 y pon Trading en Disabled."
 
 #: src/ui/setup/words.rs
 msgid "Your broker's markets"
@@ -27998,30 +28018,6 @@ msgstr "No se pudieron eliminar las credenciales: {error}"
 msgid "The credentials could not be saved: {error}"
 msgstr "No se pudieron guardar las credenciales: {error}"
 
-#: src/ui/settings/metatrader.rs
-msgid "Paste the API key of MetaTrader 5 below"
-msgstr "Pega abajo la clave API de MetaTrader 5"
-
-#: src/ui/settings/metatrader.rs
-msgid "MetaTrader 5 refused the key"
-msgstr "MetaTrader 5 ha rechazado la clave"
-
-#: src/ui/settings/metatrader.rs
-msgid "Saved. Paste a new key to replace it."
-msgstr "Guardada. Pega una clave nueva para sustituirla."
-
-#: src/ui/settings/metatrader.rs
-msgid "In MetaTrader 5, open Tools ▸ Options ▸ MCP and copy the API key. It stays on this computer."
-msgstr "En MetaTrader 5, abre Herramientas ▸ Opciones ▸ MCP y copia la clave API. Se queda en este equipo."
-
-#: src/ui/settings/metatrader.rs
-msgid "This key can also trade. To stop that, open Tools ▸ Options ▸ AI Assistant in MetaTrader 5 and set Trading to Disabled."
-msgstr "Esta clave también permite operar. Para impedirlo, abre Herramientas ▸ Opciones ▸ AI Assistant en MetaTrader 5 y pon Trading en Disabled."
-
-#: src/ui/setup/words.rs
-msgid "MetaTrader 5 is on this computer. DegenView can chart your broker's symbols from it. It only reads: it never signs in or places orders."
-msgstr "MetaTrader 5 está en este equipo. DegenView puede mostrar en gráficos los símbolos de tu bróker desde él. Solo lee: nunca inicia sesión ni envía órdenes."
-
 msgid "Go to date"
 msgstr "Ir a la fecha"
 
@@ -28051,3 +28047,11 @@ msgstr "No se pudo cargar el historial anterior. Inténtalo de nuevo."
 
 msgid "This chart has no bars that far back, so it went to the oldest one."
 msgstr "Este gráfico no tiene velas tan antiguas, así que ha ido a la más antigua."
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "Mostrar como mapa de calor"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "Mostrar como lista"

@@ -23960,6 +23960,10 @@ msgstr "{provider} 回傳了 DegenView 無法讀取的內容。"
 msgid "{provider} sent an answer DegenView could not read"
 msgstr "{provider} 傳回了 DegenView 無法讀取的資料"
 
+#: src/service/provider_message.rs
+msgid "Set up MetaTrader 5 in Settings to chart its symbols"
+msgstr "在設定中設定 MetaTrader 5 即可查看其標的圖表"
+
 #: src/ui/portfolio/empty.rs
 msgid "{quantity} at {price}"
 msgstr "{quantity} @ {price}"
@@ -27168,10 +27172,6 @@ msgstr "目前執行中的終端機"
 msgid "Traded volume"
 msgstr "實際成交量"
 
-#: src/service/provider_message.rs
-msgid "Set up MetaTrader 5 in Settings to chart its symbols"
-msgstr "在設定中設定 MetaTrader 5 即可查看其標的圖表"
-
 #: src/ui/settings/metatrader.rs
 msgid ""
 "Where the broker reports it. Otherwise, and for currencies, volume is the "
@@ -27181,6 +27181,26 @@ msgstr "僅在券商提供時使用。否則（以及外匯標的）成交量為
 #: src/ui/settings/metatrader.rs
 msgid "Which terminal"
 msgstr "使用哪個終端機"
+
+#: src/ui/settings/metatrader.rs
+msgid "Paste the API key of MetaTrader 5 below"
+msgstr "請在下方貼上 MetaTrader 5 的 API 金鑰"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 refused the key"
+msgstr "MetaTrader 5 拒絕了此金鑰"
+
+#: src/ui/settings/metatrader.rs
+msgid "Saved. Paste a new key to replace it."
+msgstr "已儲存。貼上新金鑰即可取代。"
+
+#: src/ui/settings/metatrader.rs
+msgid "In MetaTrader 5, open Tools ▸ Options ▸ MCP and copy the API key. It stays on this computer."
+msgstr "在 MetaTrader 5 中開啟 工具 ▸ 選項 ▸ MCP 並複製 API 金鑰。金鑰只保存在本機。"
+
+#: src/ui/settings/metatrader.rs
+msgid "This key can also trade. To stop that, open Tools ▸ Options ▸ AI Assistant in MetaTrader 5 and set Trading to Disabled."
+msgstr "此金鑰也可用於交易。如需禁止，請在 MetaTrader 5 中開啟 工具 ▸ 選項 ▸ AI Assistant，將 Trading 設為 Disabled。"
 
 #: src/ui/setup/words.rs
 msgid "Your broker's markets"
@@ -27932,30 +27952,6 @@ msgstr "無法移除憑證：{error}"
 msgid "The credentials could not be saved: {error}"
 msgstr "無法儲存憑證：{error}"
 
-#: src/ui/settings/metatrader.rs
-msgid "Paste the API key of MetaTrader 5 below"
-msgstr "請在下方貼上 MetaTrader 5 的 API 金鑰"
-
-#: src/ui/settings/metatrader.rs
-msgid "MetaTrader 5 refused the key"
-msgstr "MetaTrader 5 拒絕了此金鑰"
-
-#: src/ui/settings/metatrader.rs
-msgid "Saved. Paste a new key to replace it."
-msgstr "已儲存。貼上新金鑰即可取代。"
-
-#: src/ui/settings/metatrader.rs
-msgid "In MetaTrader 5, open Tools ▸ Options ▸ MCP and copy the API key. It stays on this computer."
-msgstr "在 MetaTrader 5 中開啟 工具 ▸ 選項 ▸ MCP 並複製 API 金鑰。金鑰只保存在本機。"
-
-#: src/ui/settings/metatrader.rs
-msgid "This key can also trade. To stop that, open Tools ▸ Options ▸ AI Assistant in MetaTrader 5 and set Trading to Disabled."
-msgstr "此金鑰也可用於交易。如需禁止，請在 MetaTrader 5 中開啟 工具 ▸ 選項 ▸ AI Assistant，將 Trading 設為 Disabled。"
-
-#: src/ui/setup/words.rs
-msgid "MetaTrader 5 is on this computer. DegenView can chart your broker's symbols from it. It only reads: it never signs in or places orders."
-msgstr "此電腦上裝有 MetaTrader 5。DegenView 可以從中繪製您券商商品的圖表。它只讀取資料：從不登入，也從不下單。"
-
 msgid "Go to date"
 msgstr "跳至日期"
 
@@ -27985,3 +27981,11 @@ msgstr "無法載入更早的歷史資料。請再試一次。"
 
 msgid "This chart has no bars that far back, so it went to the oldest one."
 msgstr "此圖表沒有那麼早的 K 線，因此已跳至最早的一根。"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "以熱力圖顯示"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "以清單顯示"
