@@ -113,12 +113,12 @@ fn actions_column_width(ui: &egui::Ui, rows: &[OrderRow]) -> f32 {
 }
 
 /// The columns of a table with a trigger column.
-fn with_trigger(side: f32, status: f32, actions: f32) -> [Col; 10] {
+fn with_trigger(side: f32, kind: f32, status: f32, actions: f32) -> [Col; 10] {
     [
         col("", 30.0, 0.0, false),
         col(tr!("Market"), 130.0, 1.2, false),
         col(tr!("Side"), side, 0.0, false),
-        col(tr!("Type"), 120.0, 1.0, false),
+        col(tr!("Type"), kind, 1.0, false),
         col(tr!("Price"), 110.0, 1.0, true),
         col(tr!("Trigger"), 100.0, 0.8, true),
         col(tr!("Filled / Size"), 130.0, 1.0, true),
@@ -129,12 +129,12 @@ fn with_trigger(side: f32, status: f32, actions: f32) -> [Col; 10] {
 }
 
 /// The columns of a table with no trigger column.
-fn without_trigger(side: f32, status: f32, actions: f32) -> [Col; 9] {
+fn without_trigger(side: f32, kind: f32, status: f32, actions: f32) -> [Col; 9] {
     [
         col("", 30.0, 0.0, false),
         col(tr!("Market"), 130.0, 1.2, false),
         col(tr!("Side"), side, 0.0, false),
-        col(tr!("Type"), 120.0, 1.0, false),
+        col(tr!("Type"), kind, 1.0, false),
         col(tr!("Price"), 110.0, 1.0, true),
         col(tr!("Filled / Size"), 130.0, 1.0, true),
         col(tr!("Status"), status, 0.0, false),
@@ -170,10 +170,11 @@ pub fn orders(
     }
     let trigger = rows.iter().any(|row| row.trigger.is_some());
     let side = side_column_width(ui);
+    let kind = grid::texts_width(ui, 120.0, rows.iter().map(|row| row.kind.as_str()));
     let status = status_column_width(ui, 120.0, rows);
     let last = actions_column_width(ui, rows);
-    let with_trigger = with_trigger(side, status, last);
-    let without_trigger = without_trigger(side, status, last);
+    let with_trigger = with_trigger(side, kind, status, last);
+    let without_trigger = without_trigger(side, kind, status, last);
     let cols: &[Col] = if trigger {
         &with_trigger
     } else {

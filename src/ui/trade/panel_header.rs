@@ -17,7 +17,7 @@ use crate::ui::theme;
 use crate::ui::trade::venue_pill::{self, PillAction, PillSize};
 
 /// Width below which the tabs drop to a second row instead of being cut off.
-pub const COMPACT_WIDTH: f32 = 900.0;
+pub const COMPACT_WIDTH: f32 = 1040.0;
 
 /// Every control in the header is this tall, so a row of them shares one top and bottom edge: the
 /// outlined controls' header height, which the tab bar (`kit::tab_bar_slim`) draws too.
@@ -275,9 +275,14 @@ pub fn show<T: Copy + PartialEq>(
             ui.spacing_mut().item_spacing = vec2(10.0, 0.0);
             if compact {
                 row(ui, CONTROL_HEIGHT, |ui| {
-                    identity(ui, header, &mut events);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         buttons(ui, header, &mut events);
+                        ui.add_space(10.0);
+                        // In what the buttons leave: the account's name gives way to them.
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.spacing_mut().item_spacing.x = 10.0;
+                            identity(ui, header, &mut events);
+                        });
                     });
                 });
                 ui.add_space(8.0);
@@ -320,14 +325,6 @@ fn chip(ui: &mut egui::Ui, chip: &Chip) -> Option<ChipPick> {
         return None;
     }
     let has_menu = !chip.rows.is_empty() || chip.add.is_some();
-    let name = kit::galley(
-        ui,
-        &chip.label,
-        13.0,
-        kit::SEMIBOLD,
-        theme::text_primary(),
-        170.0,
-    );
     let sub = chip.sub.as_ref().map(|sub| {
         kit::galley(
             ui,
@@ -338,11 +335,24 @@ fn chip(ui: &mut egui::Ui, chip: &Chip) -> Option<ChipPick> {
             f32::INFINITY,
         )
     });
-    let width = 11.0
-        + name.size().x
+    let beside = 11.0
         + sub.as_ref().map_or(0.0, |sub| 7.0 + sub.size().x)
         + if has_menu { 7.0 + 9.0 } else { 0.0 }
         + 10.0;
+    // The most a name takes, or what is left for it on a narrow panel.
+    let room = (ui.available_width() - beside).min(170.0);
+    if room < 40.0 && !has_menu {
+        return None;
+    }
+    let name = kit::galley(
+        ui,
+        &chip.label,
+        13.0,
+        kit::SEMIBOLD,
+        theme::text_primary(),
+        room.max(40.0),
+    );
+    let width = name.size().x + beside;
     let sense = if has_menu {
         Sense::click()
     } else {
@@ -499,6 +509,48 @@ mod tests {
     use super::*;
     use crate::model::broker::venue::TradingVenue;
     use crate::trading::model::VenueKind;
+
+    /// On a narrow panel the account's name gives way to the buttons, it does not run under them.
+    #[test]
+    fn a_long_venue_and_account_leave_the_buttons_their_room() {
+        use crate::ui::render_tests::Clicker;
+        let bar = sample_bar(TradingVenue::Paper, VenueKind::Test, "BingX Futures Demo");
+        let chip = Chip {
+            label: "Default portfolio · …55abcd".to_owned(),
+            tip: "The account".to_owned(),
+            ..Chip::default()
+        };
+        let tabs = [kit::TabItem {
+            value: 0,
+            title: "Orders",
+            icon: Icon::List,
+            count: 0,
+        }];
+        let header = Header {
+            bar: &bar,
+            chip: &chip,
+            tabs: &tabs,
+            overlay: None,
+            new_order: Some(true),
+            more: &[],
+            settings_tip: "Settings",
+        };
+        for width in [420.0, 480.0, 560.0, 800.0] {
+            let mut screen = Clicker::new(vec2(width, 120.0));
+            for _ in 0..3 {
+                screen.frame(Vec::new(), &mut |ui: &mut egui::Ui| {
+                    show(ui, &header, &mut 0);
+                });
+            }
+            let button = screen.rect_of("New order");
+            let venue = screen.rect_of("TEST · BINGX FUTURES DEMO");
+            assert!(venue.right() <= button.left(), "{width}: the venue");
+            for (chip, _) in screen.buttons("The account") {
+                assert!(chip.right() <= button.left(), "{width}: the account");
+                assert!(venue.right() <= chip.left(), "{width}: one on the other");
+            }
+        }
+    }
 
     /// The whole header drawn in both themes:
     /// `DEGENVIEW_GALLERY_DIR=<dir> cargo test --lib gallery_of_the_panel_header -- --ignored`.
