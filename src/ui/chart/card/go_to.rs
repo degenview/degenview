@@ -176,11 +176,32 @@ mod tests {
             Scrolled::Done
         );
         let (left, right) = span(&card, bars.len());
-        // The middle of the bars' slots: the free ones at the right edge are beside them.
-        let middle = (left + right - card.reserved_slots() as f64) / 2.0;
-        assert!((middle - 500.5).abs() <= 1.0, "{left}..{right}");
+        assert!(
+            ((left + right) / 2.0 - 500.5).abs() <= 1.0,
+            "{left}..{right}"
+        );
         assert!(card.prices_fit_screen());
         assert_eq!(card.bar_marker(), Some(500 * HOUR));
+    }
+
+    #[test]
+    fn a_date_is_mid_plot_however_much_of_it_is_margin() {
+        let bars = candles(1_000);
+        for (margin, zoomed) in [(10, 20), (10, 120), (60, 20), (200, 50)] {
+            let mut card = with_margin(margin);
+            card.set_visible_candles(zoomed);
+            card.go_to(
+                GoTo::Date(Moment::At(500 * HOUR)),
+                &bars,
+                Grid::Utc,
+                Timeframe::HOUR_1,
+            );
+            let (left, right) = span(&card, bars.len());
+            assert!(
+                ((left + right) / 2.0 - 500.5).abs() <= 1.0,
+                "{margin}/{zoomed}: {left}..{right}"
+            );
+        }
     }
 
     #[test]
@@ -375,8 +396,7 @@ mod tests {
             Timeframe::HOUR_1,
         );
         let (left, right) = span(&card, bars.len());
-        let middle = (left + right - card.reserved_slots() as f64) / 2.0;
-        assert!((middle - 0.5).abs() <= 1.0, "{left}..{right}");
+        assert!(((left + right) / 2.0 - 0.5).abs() <= 1.0, "{left}..{right}");
     }
 
     #[test]
