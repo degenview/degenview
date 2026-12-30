@@ -27639,3 +27639,11 @@ msgstr "无法移除凭据：{error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "无法保存凭据：{error}"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "以热力图显示"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "以列表显示"

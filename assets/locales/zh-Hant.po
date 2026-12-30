@@ -27806,3 +27806,11 @@ msgstr "無法移除憑證：{error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "無法儲存憑證：{error}"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "以熱力圖顯示"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "以清單顯示"

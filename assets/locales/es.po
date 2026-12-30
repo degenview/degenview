@@ -27872,3 +27872,11 @@ msgstr "No se pudieron eliminar las credenciales: {error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "No se pudieron guardar las credenciales: {error}"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "Mostrar como mapa de calor"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "Mostrar como lista"

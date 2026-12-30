@@ -30281,3 +30281,11 @@ msgstr ""
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr ""
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr ""
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr ""

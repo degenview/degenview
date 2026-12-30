@@ -904,3 +904,65 @@ fn escape_in_the_filter_closes_and_clears_it() {
         (false, String::new(), false)
     );
 }
+
+/// Where the widget `id` was drawn last frame.
+fn drawn_at(ctx: &egui::Context, id: Id) -> Option<Pos2> {
+    ctx.read_response(id).map(|response| response.rect.center())
+}
+
+/// A click at `at`, over as many frames as egui needs to see one; returns what was asked for.
+fn click_sidebar(
+    ctx: &egui::Context,
+    state: &mut WatchlistSidebarState,
+    lists: &[Watchlist],
+    at: Pos2,
+) -> Vec<WatchlistAction> {
+    let button = |pressed| egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let mut actions = show_frame(ctx, state, lists, vec![egui::Event::PointerMoved(at)]);
+    actions.extend(show_frame(ctx, state, lists, vec![button(true)]));
+    actions.extend(show_frame(ctx, state, lists, vec![button(false)]));
+    actions
+}
+
+#[test]
+fn the_header_button_swaps_the_rows_for_tiles_that_open_their_market() {
+    let (list, [btc, eth, sol], section) = sample_list();
+    let mut lists = vec![list];
+    let ctx = egui::Context::default();
+    crate::ui::theme::install_offscreen(&ctx);
+    let mut state = WatchlistSidebarState::default();
+    state.select_list(lists[0].id);
+    let tile = |id: EntryId| Id::unique(("watchlist-tile", id));
+    show_frame(&ctx, &mut state, &lists, Vec::new());
+    assert!(!state.shows_heatmap());
+    assert!(drawn_at(&ctx, tile(btc)).is_none());
+
+    let button = drawn_at(&ctx, Id::unique("watchlist-view")).expect("the view button");
+    click_sidebar(&ctx, &mut state, &lists, button);
+    assert!(state.shows_heatmap());
+    show_frame(&ctx, &mut state, &lists, Vec::new());
+    // Every market asks for its price, and none for a month of closes no tile draws.
+    assert_eq!(state.quote_demand().len(), 3);
+    assert!(state.trend_demand().is_empty());
+
+    let at = drawn_at(&ctx, tile(eth)).expect("ETH's tile");
+    let actions = click_sidebar(&ctx, &mut state, &lists, at);
+    assert!(
+        matches!(actions.as_slice(), [WatchlistAction::Open(item)] if item.id == eth),
+        "{actions:?}"
+    );
+    assert_eq!(state.selected_entry, Some(eth));
+
+    // A folded section hides its tiles.
+    assert!(drawn_at(&ctx, tile(sol)).is_some());
+    lists[0].set_section_collapsed(section, true).unwrap();
+    show_frame(&ctx, &mut state, &lists, Vec::new());
+    show_frame(&ctx, &mut state, &lists, Vec::new());
+    assert_eq!(state.quote_demand().len(), 2);
+    assert!(drawn_at(&ctx, tile(sol)).is_none());
+}

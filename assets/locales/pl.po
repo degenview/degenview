@@ -30450,3 +30450,11 @@ msgstr "Nie udało się usunąć danych logowania: {error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "Nie udało się zapisać danych logowania: {error}"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "Pokaż jako mapę ciepła"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "Pokaż jako listę"

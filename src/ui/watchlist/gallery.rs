@@ -153,6 +153,7 @@ struct Case {
     extra: f32,
     /// Trends known: false shows every chart still loading.
     loaded: bool,
+    heatmap: bool,
 }
 
 #[test]
@@ -168,6 +169,7 @@ fn gallery_of_the_sidebar() {
             symbol_display: WatchlistSymbolDisplay::CompanyName,
             extra: 0.0,
             loaded: true,
+            heatmap: false,
         },
         Case {
             name: "ticker-only",
@@ -177,6 +179,7 @@ fn gallery_of_the_sidebar() {
             symbol_display: WatchlistSymbolDisplay::Ticker,
             extra: 0.0,
             loaded: true,
+            heatmap: false,
         },
         Case {
             name: "volume-wide",
@@ -186,6 +189,7 @@ fn gallery_of_the_sidebar() {
             symbol_display: WatchlistSymbolDisplay::CompanyName,
             extra: 60.0,
             loaded: true,
+            heatmap: false,
         },
         Case {
             name: "chart-off",
@@ -195,6 +199,7 @@ fn gallery_of_the_sidebar() {
             symbol_display: WatchlistSymbolDisplay::CompanyName,
             extra: 0.0,
             loaded: true,
+            heatmap: false,
         },
         Case {
             name: "compact",
@@ -204,6 +209,7 @@ fn gallery_of_the_sidebar() {
             symbol_display: WatchlistSymbolDisplay::CompanyName,
             extra: 0.0,
             loaded: true,
+            heatmap: false,
         },
         Case {
             name: "loading",
@@ -213,6 +219,17 @@ fn gallery_of_the_sidebar() {
             symbol_display: WatchlistSymbolDisplay::CompanyName,
             extra: 0.0,
             loaded: false,
+            heatmap: false,
+        },
+        Case {
+            name: "heatmap",
+            columns: &DEFAULT_COLUMNS,
+            shows_chart: true,
+            shows_description: true,
+            symbol_display: WatchlistSymbolDisplay::CompanyName,
+            extra: 0.0,
+            loaded: true,
+            heatmap: true,
         },
     ];
 
@@ -231,6 +248,14 @@ fn gallery_of_the_sidebar() {
         list.add(item, None).expect("added");
     }
     let second = list.instruments().nth(1).map(|item| item.id);
+    let section = list.add_section("Waiting", None).expect("section").id;
+    for symbol in ["CL=F", "^GDAXI"] {
+        let item = WatchlistInstrument::from_market(DataSource::Yahoo, symbol, symbol);
+        if symbol == "CL=F" {
+            quotes.insert(item.instrument.key(), quote(71.2, 0.4, 1_000.0));
+        }
+        list.add(item, Some(section)).expect("added");
+    }
     let lookup = |id: &InstrumentId| quotes.get(&id.key()).cloned();
     let flags = Flags::default();
     let no_trends = HashMap::new();
@@ -252,6 +277,7 @@ fn gallery_of_the_sidebar() {
             });
             let mut state = WatchlistSidebarState::default();
             state.selected_entry = second;
+            state.set_shows_heatmap(case.heatmap);
             let input = WatchlistSidebarInput {
                 volume: &|_| None,
                 fundamentals: &|_| None,

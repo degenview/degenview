@@ -187,6 +187,11 @@ fn title_with<'a>(
     Cow::Borrowed(item.shown_name())
 }
 
+/// The shortest name a market goes by here: its ticker where it has one.
+pub(super) fn ticker_name(item: &WatchlistInstrument) -> Cow<'_, str> {
+    title(item, WatchlistSymbolDisplay::Ticker)
+}
+
 fn title(item: &WatchlistInstrument, display: WatchlistSymbolDisplay) -> Cow<'_, str> {
     title_with(
         item,
@@ -605,60 +610,8 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
             .map(|icon| (icon.expand(ICON_HOVER_SLACK), extended.session));
     }
 
-    let hover = match warning {
-        Some(note) => note,
-        None => {
-            let mut text = format!(
-                "{}\n{}:{}",
-                item.shown_name(),
-                item.instrument.source.watchlist_slug(),
-                item.instrument.symbol
-            );
-            if let Some(delay) = delay {
-                text.push('\n');
-                text.push_str(&crate::model::labels::data_delay(delay));
-            }
-            // Providers disagree on what a change is measured against, so say which.
-            if let Some(extended) = quote.and_then(|quote| quote.extended) {
-                let (_, percent) = extended.change();
-                let price = format.format(extended.price);
-                let percent = format!("{percent:+.2}%");
-                text.push('\n');
-                text.push_str(&match extended.session {
-                    ExtendedSession::Pre => tr!(
-                        "Pre-market {price} ({percent})",
-                        price = price,
-                        percent = percent
-                    ),
-                    ExtendedSession::Post => tr!(
-                        "Post-market {price} ({percent})",
-                        price = price,
-                        percent = percent
-                    ),
-                    ExtendedSession::Overnight => tr!(
-                        "Overnight {price} ({percent})",
-                        price = price,
-                        percent = percent
-                    ),
-                });
-            }
-            if let Some(basis) = quote.and_then(|quote| quote.change_basis) {
-                text.push('\n');
-                text.push_str(basis.label());
-            }
-            text
-        }
-    };
-    let spoken = if item.card.is_some() {
-        format!("{} {}", item.shown_name(), item.label)
-    } else {
-        format!(
-            "{} {}:{}",
-            item.shown_name(),
-            item.instrument.source.watchlist_slug(),
-            item.instrument.symbol
-        )
-    };
+    let hover = warning.unwrap_or_else(|| hover_text(item, quote));
+    let spoken = spoken_name(item);
     // The icon is a hover target of its own, so its tooltip hangs from it and not from the row.
     // It senses no click: one on the icon is still the row's.
     let on_mark = mark.is_some_and(|(rect, session)| {
@@ -673,6 +626,70 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
         response
     } else {
         response.on_hover_text(hover)
+    }
+}
+
+/// What a market says under the pointer: its names, a late feed, an extended-hours price and
+/// what its change is measured from.
+pub(super) fn hover_text(item: &WatchlistInstrument, quote: Option<&WatchlistQuote>) -> String {
+    let mut text = format!(
+        "{}\n{}:{}",
+        item.shown_name(),
+        item.instrument.source.watchlist_slug(),
+        item.instrument.symbol
+    );
+    let delay = item
+        .instrument
+        .source
+        .data_delay(&item.instrument.symbol)
+        .filter(|_| item.card.is_none());
+    if let Some(delay) = delay {
+        text.push('\n');
+        text.push_str(&crate::model::labels::data_delay(delay));
+    }
+    // Providers disagree on what a change is measured against, so say which.
+    if let Some(extended) = quote.and_then(|quote| quote.extended) {
+        let (_, percent) = extended.change();
+        let format = PriceFormat::quoted(item.instrument.source, &item.instrument.symbol);
+        let price = format.format(extended.price);
+        let percent = format!("{percent:+.2}%");
+        text.push('\n');
+        text.push_str(&match extended.session {
+            ExtendedSession::Pre => tr!(
+                "Pre-market {price} ({percent})",
+                price = price,
+                percent = percent
+            ),
+            ExtendedSession::Post => tr!(
+                "Post-market {price} ({percent})",
+                price = price,
+                percent = percent
+            ),
+            ExtendedSession::Overnight => tr!(
+                "Overnight {price} ({percent})",
+                price = price,
+                percent = percent
+            ),
+        });
+    }
+    if let Some(basis) = quote.and_then(|quote| quote.change_basis) {
+        text.push('\n');
+        text.push_str(basis.label());
+    }
+    text
+}
+
+/// What a screen reader calls a market.
+pub(super) fn spoken_name(item: &WatchlistInstrument) -> String {
+    if item.card.is_some() {
+        format!("{} {}", item.shown_name(), item.label)
+    } else {
+        format!(
+            "{} {}:{}",
+            item.shown_name(),
+            item.instrument.source.watchlist_slug(),
+            item.instrument.symbol
+        )
     }
 }
 
