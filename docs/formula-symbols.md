@@ -34,7 +34,8 @@ alerts, Pine and the MCP tools take it with no case of their own.
   the quote only if it is money, or an asset's name after what is no whole pair yet:
   `COINBASE:BTCUSD-1` and `KRAKEN:XBTUSD/ETHUSDT` are arithmetic, `COINBASE:ETH-BTC` a pair.
   dxFeed also writes its statistic of one market's shares so: `DXFEED:$TOP10L/Q` is one symbol.
-  A DEXScreener pool id may end in a number: `DEXSCREENER:near/refv1-4512`.
+  Some exchanges on DEXScreener number their pools after a tag of their own, and the number is
+  part of the id: `DEXSCREENER:near/refv1-4512`. After a pool's address it is arithmetic.
 - A pair written joined after a prefix, as TradingView writes every exchange's (`COINBASE:BTCUSD`,
   `KRAKEN:XBTUSD`, `OANDA:EURUSD`), is spelled as that venue writes it
   (`venue::pair_from_tradingview`), in formulas and in a script's symbols alike. A token whose name
