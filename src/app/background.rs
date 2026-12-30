@@ -41,7 +41,7 @@ impl DegenViewApp {
                 if let Ok(mut content) = slot.content.lock()
                     && let TabContent::Chart(workspace) = &mut *content
                 {
-                    workspace.announce(format!("{}: {}", text.title, text.body), text.error);
+                    workspace.announce(&text);
                 }
             }
             macos_notifications::notify_async(

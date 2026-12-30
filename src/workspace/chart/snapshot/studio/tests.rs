@@ -153,8 +153,8 @@ fn click(rig: &mut Rig, label: &str) {
 fn notice(rig: &Rig) -> Option<(String, bool)> {
     rig.workspace
         .context
-        .notice
-        .as_ref()
+        .notices
+        .shown()
         .map(|notice| (notice.text.clone(), notice.error))
 }
 

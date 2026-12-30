@@ -31,6 +31,7 @@ pub mod loading;
 pub mod markdown_view;
 pub mod matching;
 mod menu;
+pub mod on_screen;
 pub(in crate::ui) mod outline;
 mod page;
 mod palette;

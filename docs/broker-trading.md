@@ -144,6 +144,14 @@ the focused tab and a system notification, once each (the crate's book deduplica
 orders already open when a connection starts are not announced). Settings ▸ Brokers turns them off
 (`broker.prefs`, local to this Mac).
 
+The foot of a tab shows one message at a time (`workspace/chart/context/notices.rs`). News of orders is
+told in turn, each piece for as long as it takes to read, and a repeat of the same news (its
+`identifier`) takes the place of the first. The answer to a command shows at once; a problem, and
+whatever came of an order, comes back after it. Only time on the screen counts, and news that waited for
+more than a minute is dropped. The panel shows each answer on a line of its own, for four seconds at
+least when others follow. An order's answer is told on the tab, with its market, when the sheet has moved
+on to another market or is closed, and a cancel's with its broker when the panel is closed.
+
 ## Trading from a chart
 
 With a broker as the tab's venue, a chart whose data comes from **that broker's own source** (the
