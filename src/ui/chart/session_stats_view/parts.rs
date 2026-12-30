@@ -1,5 +1,5 @@
 //! The small painted parts of the Session statistics panel: section headings, label/value rows,
-//! a bar for a share, the interval bar, and a gray link. They own no state and read no model; the
+//! a bar for a share and the interval bar. They own no state and read no model; the
 //! panel and its result cards compose them.
 
 use crate::i18n::tr;

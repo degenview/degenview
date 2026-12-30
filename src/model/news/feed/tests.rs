@@ -95,7 +95,10 @@ fn a_query_asks_each_market_once_and_not_without_end() {
         ticker: n.to_string(),
     };
     let query = Query::about((0..100).map(|n| coin(n % 50))).expect("a query");
-    assert_eq!(query.subjects().len(), Query::MARKETS);
+    let Query::About(subjects) = query else {
+        panic!("a query about markets");
+    };
+    assert_eq!(subjects.len(), Query::MARKETS);
     assert_eq!(Query::about([]), None);
 }
 

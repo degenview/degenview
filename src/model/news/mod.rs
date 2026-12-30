@@ -56,11 +56,4 @@ impl Query {
 
     /// The most markets one list is made of: Yahoo is asked once for each.
     pub const MARKETS: usize = 40;
-
-    pub fn subjects(&self) -> &[Subject] {
-        match self {
-            Self::About(subjects) => subjects,
-            Self::Everything => &[],
-        }
-    }
 }

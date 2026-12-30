@@ -142,12 +142,14 @@ pub fn show(ui: &mut Ui, state: &mut PanelState, input: &Input) -> Option<Action
     }
     // The end of the list: the next page is asked for once it is in sight, once for every list
     // of a length, so a page that adds nothing listed ends the asking.
-    if input.news.more && !input.news.loading_more && listed.len() > state.asked_older_at {
-        // Set where the list's end came into view.
-        if ui.ctx().data(|d| d.get_temp::<bool>(end_id(input.tab))) == Some(true) {
-            state.asked_older_at = listed.len();
-            action = action.or(Some(Action::Older));
-        }
+    // The list notes whether its end came into view.
+    if input.news.more
+        && !input.news.loading_more
+        && listed.len() > state.asked_older_at
+        && ui.ctx().data(|d| d.get_temp::<bool>(end_id(input.tab))) == Some(true)
+    {
+        state.asked_older_at = listed.len();
+        action = action.or(Some(Action::Older));
     }
     action
 }
