@@ -1483,7 +1483,7 @@ mod tests {
     /// The longer of what Yahoo's quotes and its list of exchanges state, for a share and an ETF
     /// (Vienna's two are shares).
     #[test]
-    fn a_european_listing_is_as_late_as_yahoo_says_its_exchange_is() {
+    fn a_listing_abroad_is_as_late_as_its_quotes_arrive() {
         const MINUTE: i64 = 60_000;
         for (symbols, minutes) in [
             (["ASML.AS", "IWDA.AS"], 15),
@@ -1492,8 +1492,10 @@ mod tests {
             (["SAP.DE", "SXR8.DE"], 15),
             (["SAN.MC", "LYXIB.MC"], 15),
             (["VOE.VI", "EBS.VI"], 15),
-            (["ENI.MI", "SWDA.MI"], 20),
-            (["NESN.SW", "CHDVD.SW"], 30),
+            (["ENI.MI", "SWDA.MI"], 15),
+            (["NESN.SW", "CHDVD.SW"], 15),
+            (["2222.SR", "1120.SR"], 15),
+            (["ECOPETROL.CL", "PFCIBEST.CL"], 15),
         ] {
             for symbol in symbols {
                 let delay = DataSource::Yahoo.data_delay(symbol);
@@ -1510,11 +1512,8 @@ mod tests {
                 assert_eq!(reached(closes + minutes * MINUTE), closes, "{symbol}");
             }
         }
-        // Bogotá's are late too, as measured, and Alpaca charts none of these.
-        let delay = DataSource::Yahoo.data_delay("ECOPETROL.CL");
-        assert_eq!(delay.map(|delay| delay.as_secs()), Some(15 * 60));
-        // The other listings abroad declare none, and the suffix says nothing to another provider.
-        for symbol in ["RY.TO", "DEF.V", "2222.SR"] {
+        // Toronto's and India's prices are current, and the suffix says nothing to another provider.
+        for symbol in ["RY.TO", "DEF.V", "TCS.NS"] {
             assert_eq!(DataSource::Yahoo.data_delay(symbol), None, "{symbol}");
         }
         assert_eq!(DataSource::Alpaca.data_delay("SAP.DE"), None);

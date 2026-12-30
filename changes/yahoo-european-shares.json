@@ -31,14 +31,14 @@
     "kind": "fixed-rc",
     "rank": 4,
     "text": {
-      "en": "European ETFs from Yahoo Finance are now marked as delayed by 15 to 30 minutes, so price alerts on them can fire: before, late prices were taken as too old.",
-      "de": "Europäische ETFs von Yahoo Finance sind jetzt als um 15 bis 30 Minuten verzögert gekennzeichnet, sodass Preisalarme darauf auslösen können: Bisher galten verspätete Kurse als zu alt.",
-      "es": "Los ETF europeos de Yahoo Finance ahora se marcan con un retraso de 15 a 30 minutos, así que sus alertas de precio pueden activarse: antes los precios retrasados se consideraban demasiado antiguos.",
-      "hi": "Yahoo Finance के यूरोपीय ETF पर अब 15 से 30 मिनट की देरी दिखाई जाती है, इसलिए उन पर लगे कीमत अलर्ट बज सकते हैं: पहले देर से आने वाले भाव बहुत पुराने मान लिए जाते थे।",
-      "pl": "Europejskie ETF-y z Yahoo Finance są teraz oznaczone jako opóźnione o 15–30 minut, więc alerty cenowe na nich mogą zadziałać: wcześniej opóźnione ceny uznawano za zbyt stare.",
-      "ru": "Европейские ETF из Yahoo Finance теперь отмечены как поступающие с задержкой 15–30 минут, поэтому ценовые оповещения по ним могут срабатывать: раньше запоздавшие цены считались слишком старыми.",
-      "zh": "来自 Yahoo Finance 的欧洲 ETF 现在会标明延迟 15 至 30 分钟，因此其价格提醒可以触发：此前延迟到达的价格被视为过旧。",
-      "zh-Hant": "來自 Yahoo Finance 的歐洲 ETF 現在會標明延遲 15 至 30 分鐘，因此其價格提醒可以觸發：先前延遲到達的價格被視為過舊。"
+      "en": "European ETFs from Yahoo Finance are now marked as delayed by 15 minutes, so price alerts on them can fire: before, late prices were taken as too old.",
+      "de": "Europäische ETFs von Yahoo Finance sind jetzt als um 15 Minuten verzögert gekennzeichnet, sodass Preisalarme darauf auslösen können: Bisher galten verspätete Kurse als zu alt.",
+      "es": "Los ETF europeos de Yahoo Finance ahora se marcan con un retraso de 15 minutos, así que sus alertas de precio pueden activarse: antes los precios retrasados se consideraban demasiado antiguos.",
+      "hi": "Yahoo Finance के यूरोपीय ETF पर अब 15 मिनट की देरी दिखाई जाती है, इसलिए उन पर लगे कीमत अलर्ट बज सकते हैं: पहले देर से आने वाले भाव बहुत पुराने मान लिए जाते थे।",
+      "pl": "Europejskie ETF-y z Yahoo Finance są teraz oznaczone jako opóźnione o 15 minut, więc alerty cenowe na nich mogą zadziałać: wcześniej opóźnione ceny uznawano za zbyt stare.",
+      "ru": "Европейские ETF из Yahoo Finance теперь отмечены как поступающие с задержкой 15 минут, поэтому ценовые оповещения по ним могут срабатывать: раньше запоздавшие цены считались слишком старыми.",
+      "zh": "来自 Yahoo Finance 的欧洲 ETF 现在会标明延迟 15 分钟，因此其价格提醒可以触发：此前延迟到达的价格被视为过旧。",
+      "zh-Hant": "來自 Yahoo Finance 的歐洲 ETF 現在會標明延遲 15 分鐘，因此其價格提醒可以觸發：先前延遲到達的價格被視為過舊。"
     }
   }
 ]

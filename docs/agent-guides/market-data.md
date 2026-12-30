@@ -617,8 +617,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   `default_delay` (an exhaustive match, so a new provider has to say). Today `^RUT`, `^NYA`,
   `^OEX`, `^MID` and `^VIX` are 15 minutes late (measured 2026-12-04, quotes 901 to 907 s old; the
   others 1 to 3 s), and every Yahoo future 10 minutes (measured 2026-12-07, quotes and candles
-  602 s old at the least; the currency pairs 1 s). The European listings are 15 minutes late, Milan's
-  20 and Zurich's 30, as Yahoo states (below), not measured. A late market's hours and bar countdown are read
+  602 s old at the least; the currency pairs 1 s). The European, Saudi and
+  Colombian listings are 15 minutes late, Toronto's and India's current (below). A late market's hours and bar countdown are read
   at `market_time_ms`, so it reads open, and counts down, for as long after the close. Yahoo's `exchangeDataDelayedBy` is not read by
   the app: it says 15 for `AAPL`, which arrives in 2 s. `live_yahoo_quotes_are_as_late_as_declared` (ignored) shows a change. The delay
   widens a price alert's allowed age (`maximum_price_age_secs`), the script alert's settle delay
@@ -1168,13 +1168,14 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   - **Not done**: 2h, 3h and 4h candles are cut on UTC and not from the open (#1283), Pine's sessions
     and time zone are New York's (#1789), holidays read as weekdays. London (`.L`, priced in pence) and the
     other European exchanges are refused.
-  - **Delay** (`Listing::delay`): the longer of the two Yahoo states, both read 2026-12-27. Its quotes'
-    `exchangeDataDelayedBy` says 15 minutes for shares and ETFs of every suffix but `.AS`, which says
-    0 (each named "Delayed Quote"; no ETF of Vienna's was found); its list of exchanges (<https://help.yahoo.com/kb/SLN2310.html>)
-    says 15, Milan 20 and Zurich 30. Not measured: the markets were shut. A delay declared too long
-    only makes bars close and the market open later here; one too short stops price alerts. Toronto
-    and Saudi listings declare none; the list says real-time and 15 minutes. Colombian ones declare
-    15, as measured 2026-12-29 (quotes 918 s old at the least; the list says 20).
+  - **Delay** (`Listing::delay`): as measured while the exchange is open, by the age of the newest
+    quote. The least seen: 900 to 946 s on the eight European exchanges, 901 s on Saudi listings
+    (2026-12-29 and 30) and 905 s on Colombian ones (2026-12-29), so all declare 15 minutes. Toronto
+    (2 s) and India (0 s) declare none. Yahoo's list of exchanges
+    (<https://help.yahoo.com/kb/SLN2310.html>) says 20 for Milan and Colombia and 30 for Zurich,
+    and its quotes' `exchangeDataDelayedBy` says 0 for Amsterdam: neither is what arrives. A delay
+    declared too long makes bars close and the market open later here, and the countdown run behind;
+    one too short stops price alerts.
   - **Half days**: on 2026-12-24 Paris, Amsterdam, Brussels and Madrid shut at 14:00, and their answers
     hold the closing auction as a row at 14:00 with its volume, then rows with no price to 17:30. No
     flat row with no volume was there, so none has to be left out before 17:30.

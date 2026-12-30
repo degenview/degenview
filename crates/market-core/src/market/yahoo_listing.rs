@@ -81,9 +81,10 @@ const fn minutes(count: u64) -> Option<Duration> {
 
 /// Paris, Amsterdam and Brussels, one exchange to TradingView.
 ///
-/// The European delays are the longer of the two Yahoo states, both read 2026-12-27: its quotes'
-/// `exchangeDataDelayedBy` (15 minutes for shares and ETFs alike, 0 for Amsterdam's) and its list
-/// of exchanges (<https://help.yahoo.com/kb/SLN2310.html>: 15, Milan 20, Zurich 30).
+/// Every European exchange here is 15 minutes late: its quotes were 900 to 946 s old at the least
+/// while open (2026-12-29 and 30). Yahoo's list of exchanges
+/// (<https://help.yahoo.com/kb/SLN2310.html>) says 20 for Milan and 30 for Zurich, which is not what
+/// arrives.
 const EURONEXT: Listing = Listing {
     currency: "EUR",
     exchange: Some("EURONEXT"),
@@ -103,7 +104,6 @@ const XETRA: Listing = Listing {
 
 const MILAN: Listing = Listing {
     exchange: Some("MIL"),
-    delay: minutes(20),
     ..EURONEXT
 };
 
@@ -121,7 +121,6 @@ const VIENNA: Listing = Listing {
 const SWITZERLAND: Listing = Listing {
     currency: "CHF",
     exchange: Some("SIX"),
-    delay: minutes(30),
     ..EURONEXT
 };
 
@@ -155,7 +154,8 @@ const TADAWUL: Listing = Listing {
     shares: true,
     closing_print: ClosingPrint::Closes,
     natives: None,
-    delay: None,
+    // Its quotes arrived 901 s old at the least (`2222.SR`, `1120.SR` and `2010.SR`, 2026-12-30).
+    delay: minutes(15),
     days: SessionDays::Riyadh,
 };
 
