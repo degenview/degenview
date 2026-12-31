@@ -8,8 +8,9 @@
   (`ChartWorkspace::update_market_data`); hidden tabs suspend. What a hidden tab did ask for, when
   it was opened again with the app or since an agent or a linked tab changed its market or timeframe,
   still arrives: the app's loop takes the answers for every tab (`ChartWorkspace::take_answers`) and
-  asks again after a failure that passes, until the candles are here.
-  The markets compared on its charts wait until it is shown. Fetching never belongs in `ui` alone.
+  asks again after a failure that passes, until the candles are here. A replay on the tab moves onto
+  the new bars the same way; it does not play until the tab is shown.
+  The markets compared on its charts and its Pine scripts wait until it is shown. Fetching never belongs in `ui` alone.
   Stores and portfolio/paper/alert/webhook/Pine hosts are shared `Arc<Mutex>`; presentation state is
   per tab/window. The watchlist sidebar's selected list ID is saved in `PersistedWorkspace` alongside
   visibility and detail-card state. It survives list renames and restarts, including with the sidebar

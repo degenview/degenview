@@ -20,16 +20,39 @@ impl ChartWorkspace {
     /// is next shown. It keeps nothing current: only [`Self::update_market_data`], for a tab on
     /// screen, asks again as time goes and follows the live feeds.
     pub fn take_answers(&mut self, ctx: &egui::Context) {
+        self.receive_answers(ctx);
         let shared = self.shared_timeframe;
+        let rebasing = self.replay.is_rebasing();
         for chart in &mut self.charts {
             let timeframe = chart.timeframe_in(shared);
-            chart.receive_fetch(timeframe);
-            chart.receive_older(timeframe);
             // Shown first from candles kept or few, the request is only half answered; failed for the
             // moment, it is not answered at all.
             if chart.awaits_the_rest() || chart.must_ask_again() {
                 chart.fetch(timeframe, ctx);
             }
+            // A replay waiting to move onto the new bars may need older ones to reach its moment.
+            let cut = self.replay.cut_for(chart, shared);
+            if rebasing && chart.replay_wants_older(timeframe, cut) {
+                chart.request_older(timeframe, cut, ctx);
+            }
+        }
+        if rebasing {
+            self.settle_replay();
+            // A snapshot of the tab reads what its cards were told.
+            for index in 0..self.charts.len() {
+                self.apply_replay_cut(index);
+            }
+        }
+    }
+
+    /// Reads the finished fetches, and judges a market a linked tab asked for before anything is
+    /// asked again: with a request under way its failure no longer shows.
+    fn receive_answers(&mut self, ctx: &egui::Context) {
+        let shared = self.shared_timeframe;
+        for chart in &mut self.charts {
+            let timeframe = chart.timeframe_in(shared);
+            chart.receive_fetch(timeframe);
+            chart.receive_older(timeframe);
         }
         self.tick_link_probation(ctx);
     }
@@ -37,19 +60,17 @@ impl ChartWorkspace {
     /// Brings the charts' data up to date for a tab on screen: takes finished fetches, starts the
     /// ones due and reads the live feeds.
     pub fn update_market_data(&mut self, ctx: &egui::Context) {
+        self.receive_answers(ctx);
         let shared = self.shared_timeframe;
         for chart in &mut self.charts {
             let timeframe = chart.timeframe_in(shared);
             chart.mark_stale(crate::clock::now_ms());
-            chart.receive_fetch(timeframe);
-            chart.receive_older(timeframe);
             let cut = self.replay.cut_for(chart, shared);
             chart.request_older(timeframe, cut, ctx);
             if chart.refresh_due() {
                 chart.fetch(timeframe, ctx);
             }
         }
-        self.tick_link_probation(ctx);
         self.tick_overlays(ctx);
         self.update_live_feeds(ctx);
         self.update_trade_feeds(ctx);
@@ -373,6 +394,7 @@ impl Chart {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{ReplayCommand, ReplayStart};
     use crate::service::metatrader::Opening;
     use crate::workspace::chart::{Chart, Fetched};
     use crate::workspace::test_support::{candle, empty_workspace};
@@ -438,27 +460,85 @@ mod tests {
     #[test]
     fn a_chart_that_is_never_drawn_asks_again_after_a_failure_that_passes() {
         let ctx = egui::Context::default();
-        let busy = ProviderError::new(DataSource::DexScreener, ErrorKind::RateLimited);
-        let mut workspace = answered(Err(busy));
         let Some(long_ago) = Instant::now().checked_sub(Duration::from_secs(3_600)) else {
             return;
         };
-        workspace.charts[0].last_fetch = Instant::now();
-        workspace.take_answers(&ctx);
-        assert!(workspace.charts[0].error.is_some());
-        assert!(workspace.charts[0].inbox.is_none(), "not at once");
+        // A terminal still downloading or not started yet passes as a busy provider does.
+        for kind in [
+            ErrorKind::RateLimited,
+            ErrorKind::Downloading,
+            ErrorKind::TerminalClosed,
+        ] {
+            let mut workspace = answered(Err(ProviderError::new(DataSource::DexScreener, kind)));
+            workspace.charts[0].last_fetch = Instant::now();
+            workspace.take_answers(&ctx);
+            assert!(workspace.charts[0].error.is_some());
+            assert!(workspace.charts[0].inbox.is_none(), "not at once");
 
-        workspace.charts[0].last_fetch = long_ago;
-        workspace.take_answers(&ctx);
-        assert!(workspace.charts[0].inbox.is_some());
+            workspace.charts[0].last_fetch = long_ago;
+            workspace.take_answers(&ctx);
+            assert!(workspace.charts[0].inbox.is_some());
 
-        // With its candles here, a failed refresh is left to a chart on screen.
+            // With its candles here, a failed refresh is left to a chart on screen.
+            let chart = &mut workspace.charts[0];
+            chart.inbox = None;
+            chart.candles = vec![candle(0, 5.0)];
+            chart.last_fetch = long_ago;
+            workspace.take_answers(&ctx);
+            assert!(workspace.charts[0].inbox.is_none());
+        }
+    }
+
+    const HOUR: i64 = 3_600_000;
+
+    /// A tab nothing draws, in a replay on the third of ten days, then moved to hourly candles
+    /// whose first answer is `hours`.
+    fn replaying_then_hourly(source: DataSource, hours: std::ops::Range<i64>) -> ChartWorkspace {
+        let ctx = egui::Context::default();
+        let mut workspace = answered(Ok(fetched(None)));
+        workspace.take_answers(&ctx);
         let chart = &mut workspace.charts[0];
-        chart.inbox = None;
-        chart.candles = vec![candle(0, 5.0)];
-        chart.last_fetch = long_ago;
+        chart.source = source;
+        chart.candles = (0..10).map(|day| candle(day * 24 * HOUR, 5.0)).collect();
+        workspace
+            .replay_command(ReplayCommand::Start {
+                chart_id: Some(1),
+                at: ReplayStart::At(2 * 24 * HOUR),
+            })
+            .expect("replay");
+        assert!(workspace.set_timeframe_for_mcp(Timeframe::HOUR_1, &ctx));
+        assert!(workspace.replay_view().preparing);
+
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let answer = Fetched {
+            candles: hours.map(|hour| candle(hour * HOUR, 5.0)).collect(),
+            ..fetched(None)
+        };
+        sender.send(Ok(answer)).expect("send");
+        workspace.charts[0].inbox = Some(receiver);
         workspace.take_answers(&ctx);
-        assert!(workspace.charts[0].inbox.is_none());
+        workspace
+    }
+
+    /// Otherwise an agent reads "preparing" until somebody opens the tab.
+    #[test]
+    fn a_replay_that_is_never_drawn_moves_onto_the_new_bars() {
+        let workspace = replaying_then_hourly(DataSource::DexScreener, 0..240);
+        let view = workspace.replay_view();
+        assert!(!view.preparing);
+        assert_eq!(
+            view.current_ms,
+            Some(71 * HOUR),
+            "the third day's last hour"
+        );
+    }
+
+    #[test]
+    fn a_replay_that_is_never_drawn_asks_for_the_older_bars_it_waits_for() {
+        // The newest candles only, all of them after the replay's moment.
+        let workspace = replaying_then_hourly(DataSource::Binance, 200..240);
+        assert!(workspace.replay_view().preparing);
+        assert!(workspace.charts[0].older_inbox.is_some());
     }
 
     #[test]
