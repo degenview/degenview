@@ -468,39 +468,44 @@ fn the_screens_never_hold_a_brokers_runtime() {
 }
 
 /// Live trading has no path to scripts, alerts, webhooks or MCP: nothing in them may name the
-/// broker crate or its host. A future automated-trading feature needs its own design and its own
-/// permission, not a side door through one of these.
+/// broker crate, its host, the trading hub or what stands on them. A future automated-trading
+/// feature needs its own design and its own permission, not a side door through one of these.
 #[test]
 fn nothing_that_scripts_or_agents_reach_can_touch_a_broker() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    for area in ["mcp", "pine", "pine_studio", "model/alert"] {
+    let doors = [
+        "degenview_brokers",
+        "broker_host",
+        "BrokerHost",
+        "host::broker",
+        "TradingHub",
+        "trading_hub",
+        "host::trading",
+        "crate::trading",
+    ];
+    for area in [
+        "mcp",
+        "pine_studio",
+        "model/alert",
+        "host/alert",
+        "host/mcp",
+    ] {
         let mut files = Vec::new();
-        let path = root.join(area);
-        if path.is_dir() {
-            rust_files(&path, &mut files);
-        } else if path.exists() {
-            files.push((
-                path.display().to_string(),
-                std::fs::read_to_string(&path).unwrap(),
-            ));
-        }
+        rust_files(&root.join(area), &mut files);
+        assert!(!files.is_empty(), "{area} is where it was");
         for (name, text) in files {
-            assert!(
-                !text.contains("degenview_brokers") && !text.contains("broker_host"),
-                "{name} reaches live trading"
-            );
+            for door in doors {
+                assert!(!text.contains(door), "{name} reaches live trading: {door}");
+            }
         }
     }
-    for file in [
-        "host/alert/mod.rs",
-        "host/alert/runtime.rs",
-        "host/settings/mod.rs",
-        "host/mcp/mod.rs",
-    ] {
-        let text = std::fs::read_to_string(root.join(file)).unwrap();
+    // The settings host passes the hub on for the choices about paper trading, and no more.
+    let settings = "host/settings/mod.rs";
+    let text = std::fs::read_to_string(root.join(settings)).unwrap();
+    for door in &doors[..4] {
         assert!(
-            !text.contains("degenview_brokers") && !text.contains("broker_host"),
-            "{file} reaches live trading"
+            !text.contains(door),
+            "{settings} reaches live trading: {door}"
         );
     }
 }

@@ -25,8 +25,9 @@ Venues that hold positions on margin (BingX Futures, read only) are described in
   broker is a change to the crate (see its `docs/adding-a-broker.md`), plus enabling its Cargo
   feature here.
 * **No side doors.** Pine scripts, alerts, webhooks and MCP have no path to a broker: a test fails
-  if anything under `mcp/`, `pine/`, `pine_studio/` or the alert and Settings hosts mentions the crate
-  or the host. A future automated-trading feature needs its own design and its own permission.
+  if anything under `mcp/`, `pine_studio/`, `model/alert/` or the alert and MCP hosts mentions the crate,
+  its host, the trading hub or `trading/` (the Settings host only passes the hub on, for the choices about
+  paper trading). A future automated-trading feature needs its own design and its own permission.
 * **No funds movement.** The app asks for no permission that moves funds, and warns when a key has
   it.
 
