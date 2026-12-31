@@ -317,7 +317,9 @@ fn strategy_settings_the_broker_ignores_are_warned_about() {
 }
 
 /// TradingView, 24 December 2026: a v6 strategy with no arguments of its own opened 306 shares of
-/// `NASDAQ:AAPL`, all of a 100,000 account, and each argument left out keeps its own default.
+/// `NASDAQ:AAPL`, all of a 100,000 account, and placed nothing where the next open was above the
+/// close the order was sized on. That each argument left out keeps its own default is the v6
+/// reference's.
 #[test]
 fn a_strategy_that_sets_no_size_trades_all_of_its_equity() {
     use crate::strategy::QuantityType::{Fixed, PercentOfEquity};
@@ -362,6 +364,27 @@ fn a_strategy_that_sets_no_size_trades_all_of_its_equity() {
         assert!(session.evaluate(&flat_bars(&[100.0; 3])).is_ok());
         assert_eq!(value_of(&session), Some(size), "{arguments}");
     }
+}
+
+/// The size decides which orders fill as well: all of the equity at the close is more than the
+/// account holds where the next bar opens higher. An order's own `qty` is contracts, never a share.
+#[test]
+fn an_order_for_all_of_the_equity_is_dropped_where_the_next_bar_opens_higher() {
+    let size = |order: &str, prices: &[f64]| {
+        let body = format!(
+            "if bar_index == 0\n    strategy.entry(\"L\", strategy.long{order})\n\
+             size = strategy.position_size"
+        );
+        value(
+            &run_priced_strategy("strategy(\"S\")", &body, prices),
+            "size",
+        )
+        .number()
+    };
+    let (higher, lower) = ([100.0, 101.0, 101.0], [100.0, 99.0, 99.0]);
+    assert_eq!(size("", &higher), Some(0.0));
+    assert_eq!(size("", &lower), Some(1000.0));
+    assert_eq!(size(", qty = 3", &higher), Some(3.0));
 }
 
 #[test]
