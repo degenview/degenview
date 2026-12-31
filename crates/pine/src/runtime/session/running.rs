@@ -448,6 +448,8 @@ impl Session {
     }
 
     fn finish_strategy_bar(&mut self, candle: Kline) {
+        let close = candle.close;
+        let until = self.reached(&candle);
         let candle_for_risk = candle.clone();
         let bar_index = self.working.bar_index as usize;
         // Immediate closes go first, also where every market order fills at the close.
@@ -465,8 +467,7 @@ impl Session {
                 .broker
                 .fill_orders_at_close(candle, bar_index, self.mintick);
         }
-        let bar_index = self.working.bar_index as usize;
-        self.working.broker.record_equity(&candle_for_risk);
+        self.working.broker.record_equity(close, until);
         self.working
             .broker
             .check_risk(&candle_for_risk, bar_index, self.mintick);

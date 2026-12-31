@@ -93,10 +93,11 @@ impl FxRateService {
     /// holiday), and a later one is asked for again after an hour.
     fn asked_about(&self, state: &State, day: i64) -> bool {
         const HOUR_MS: i64 = 3_600_000;
-        let cache = &state.historical;
-        cache.asked_through_ms.is_some_and(|through| day <= through)
-            && (day <= start_of_day(cache.asked_at_ms) - DAY_MS
-                || self.now() - cache.asked_at_ms < HOUR_MS)
+        state
+            .historical
+            .asked_at_ms
+            .get(&day_key(day))
+            .is_some_and(|&at| day <= start_of_day(at) - DAY_MS || self.now() - at < HOUR_MS)
     }
 
     /// The newest stored rate within a week before `requested` that covers both currencies.
@@ -142,11 +143,11 @@ impl FxRateService {
                 .or_default()
                 .insert(quote, rate);
         }
-        let through = start_of_day(end);
-        let cache = &mut state.historical;
-        if cache.asked_through_ms.is_none_or(|known| through >= known) {
-            cache.asked_through_ms = Some(through);
-            cache.asked_at_ms = self.now();
+        let now = self.now();
+        let mut day = start_of_day(start);
+        while day <= start_of_day(end) {
+            state.historical.asked_at_ms.insert(day_key(day), now);
+            day += DAY_MS;
         }
         save(&self.directory, HISTORICAL_FILE, &state.historical);
         Ok(())

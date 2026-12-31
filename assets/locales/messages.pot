@@ -16881,8 +16881,8 @@ msgstr ""
 
 #: src/ui/pine/metric_help.rs
 msgid ""
-"Profit of the closed trades after costs. The percentage also counts open "
-"positions."
+"Profit of the closed trades after costs, and that profit as a percentage of "
+"the starting capital."
 msgstr ""
 
 #: src/trading/broker/backend.rs
@@ -22405,7 +22405,8 @@ msgstr ""
 
 #: src/ui/pine/metric_help.rs
 msgid ""
-"The largest fall of the equity from a peak, in percent of that peak and in "
+"The largest fall from the highest equity of closed trades to the lowest the "
+"account reached, prices inside bars included, in percent of that peak and in "
 "money. Smaller is better."
 msgstr ""
 

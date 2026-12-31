@@ -47,7 +47,7 @@ fn run(body: &str, count: usize) -> Session {
     session
 }
 
-fn value(session: &Session, name: &str) -> RuntimeValue {
+pub(super) fn value(session: &Session, name: &str) -> RuntimeValue {
     session
         .working
         .variables
@@ -3793,43 +3793,6 @@ fn trade_properties_read_the_closed_and_open_trades() {
 }
 
 #[test]
-fn the_equity_is_the_capital_the_net_profit_and_the_open_profit() {
-    let source = "//@version=6\nstrategy(\"S\", default_qty_type = strategy.fixed, default_qty_value = 10, \
-         commission_type = strategy.commission.percent, commission_value = 0.1)\n\
-         if bar_index == 1\n    strategy.entry(\"L\", strategy.long)\n\
-         if bar_index == 3\n    strategy.close(\"L\")\n\
-         if bar_index == 5\n    strategy.entry(\"L\", strategy.long)\n\
-         gap = strategy.equity - strategy.initial_capital - strategy.netprofit - strategy.openprofit\n\
-         openProfit = strategy.openprofit\n\
-         tradeProfit = strategy.opentrades.profit(0)";
-    let program = compiler::compile(source, Limits::default(), &NoLibraries);
-    assert!(program.is_valid(), "{:?}", program.diagnostics);
-    let mut session = Session::new(
-        program,
-        HashMap::new(),
-        Limits::default(),
-        None,
-        SymbolInfo::default(),
-        None,
-        None,
-    );
-    assert!(session.evaluate(&bars(8)).is_ok());
-    let RuntimeValue::Float(gap) = value(&session, "gap") else {
-        panic!("a number");
-    };
-    assert!(gap.abs() < 1e-6, "{gap}");
-    // Bought 10 at 106, the last close is 108: +20, less the 1.06 paid to open.
-    let RuntimeValue::Float(open) = value(&session, "openProfit") else {
-        panic!("a number");
-    };
-    assert!((open - 18.94).abs() < 1e-9, "{open}");
-    assert_eq!(
-        value(&session, "tradeProfit"),
-        value(&session, "openProfit")
-    );
-}
-
-#[test]
 fn the_chart_colours_are_the_themes() {
     let source = "//@version=6\nindicator(\"T\")\nbg = chart.bg_color\nfg = chart.fg_color\n\
                   light = color.r(chart.bg_color) > 128\nplot(close)";
@@ -6293,27 +6256,25 @@ fn drawdown_and_run_up_follow_the_equity_curve() {
         &STRATEGY_PRICES,
     );
     let number = |name: &str| value(&session, name).number().unwrap();
-    // The bars reach 1 past their price either way and two units are held, as TradingView's
-    // intrabar figures count them: the short is worth 1042 at bar 6's low of 89, and the last
-    // long closes at bar 13's open of 80, leaving 1000. The run-up starts from 998, the first
-    // long at bar 1's low of 99.
-    assert_eq!(number("drawdown"), 42.0);
-    assert!((number("drawdown_pct") - 42.0 / 1042.0 * 100.0).abs() < 1e-9);
-    assert_eq!(number("runup"), 44.0);
-    assert!((number("runup_pct") - 44.0 / 998.0 * 100.0).abs() < 1e-9);
+    // The realized equity runs 1000, 1020, 1040, 1040 and ends on 1000: the fall from its peak
+    // is 40. With two units the short is worth 1042 at bar 6's low of 89, 42 above the lowest
+    // realized equity.
+    assert_eq!(number("drawdown"), 40.0);
+    assert!((number("drawdown_pct") - 40.0 / 1040.0 * 100.0).abs() < 1e-9);
+    assert_eq!(number("runup"), 42.0);
+    assert!((number("runup_pct") - 42.0 / 1042.0 * 100.0).abs() < 1e-9);
 }
 
 #[test]
 fn the_extremes_include_the_bar_being_run() {
-    // On bar 6 the short is 20 in profit and not yet closed, 22 at the bar's low: equity 1042 is
-    // already the peak. The long touched 1022 at bar 2's high of 111, and the short opened at
-    // bar 5 sat at 1018 at that bar's high of 101: 4 down from there.
+    // On bar 6 the short is 20 in profit and not yet closed, 22 at the bar's low. The deepest
+    // fall so far is 2: the first long at bar 1's low, and the short at bar 5's high.
     let session = run_strategy(
         "runup = strategy.max_runup\ndrawdown = strategy.max_drawdown",
         &STRATEGY_PRICES[..7],
     );
     assert_eq!(value(&session, "runup"), RuntimeValue::Float(42.0));
-    assert_eq!(value(&session, "drawdown"), RuntimeValue::Float(4.0));
+    assert_eq!(value(&session, "drawdown"), RuntimeValue::Float(2.0));
 }
 
 #[test]
@@ -8524,8 +8485,12 @@ fn a_strategy_counts_money_by_the_point_value() {
     // A tenth of 1,001,780 at 120 x 50 a contract, with room for the 1% commission.
     let held = 100_178.0 / 6_060.0;
     close("held", held);
-    close("open", held * 10.0 * 50.0);
     close("open_total", held * 10.0 * 50.0);
+    // The trade's own profit is net of the 1% to open it at 120 and to close it at 130.
+    close(
+        "open",
+        held * 10.0 * 50.0 - held * (120.0 + 130.0) * 50.0 / 100.0,
+    );
     // The open trade has paid 1% of its value to get in.
     let net = 1_780.0 - held * 60.0;
     close("net", net);

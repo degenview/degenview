@@ -27,6 +27,7 @@ use crate::model::Drawing;
 use crate::model::alert::AlertId;
 use crate::model::alert::pine::{ChartKey, PineAlertSubscription};
 use crate::model::mcp::{McpAuditEntry, McpAuditKind, McpAuditOutcome, is_in_app_client};
+use crate::model::paper::PaperInstrument;
 use crate::model::paper::{PaperOrderChanges, PaperOrderRequest, PaperOrderType, PaperTimeInForce};
 use crate::model::watchlist::new_id;
 use crate::store::watchlist::{ListChanges, WatchlistStore, preview_edit};
@@ -539,7 +540,7 @@ pub fn place_order(host: &PaperHost, request: &PaperOrderRequest) -> Result<Summ
         "{side} {quantity} {market} {kind} on “{account}”",
         side = request.side.label(),
         quantity = number(request.quantity),
-        market = request.instrument.display_name,
+        market = named(host, &request.instrument),
         kind = kind_text(request.kind, request.limit_price, request.stop_price),
         account = account
     );

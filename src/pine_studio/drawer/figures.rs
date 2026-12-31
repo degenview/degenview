@@ -150,7 +150,7 @@ fn headline(ui: &mut Ui, report: &StrategyReport) {
         kit::size::SUBHEADLINE,
         kit::MEDIUM,
         report::tint(report.net_profit_fraction(), theme::text_secondary()),
-        room,
+        width,
     );
     let beside = value.size().x + 8.0 + ret_galley.size().x <= width;
     let under = if beside {

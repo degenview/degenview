@@ -330,6 +330,14 @@ impl PaperTradingEngine {
         if !order.status.is_working() {
             return Err(PaperTradingError::InvalidTransition);
         }
+        // No quote since its day ended: changed now, it could fill on the last one from before.
+        let now = now_ms();
+        if order.time_in_force == PaperTimeInForce::Day
+            && now >= order.instrument.day_order_end(order.created_at)
+        {
+            self.expire_day_orders(&order.instrument.key, now, &HashSet::new());
+            return Err(PaperTradingError::InvalidTransition);
+        }
         if let Some(quantity) = changes.quantity {
             if quantity < order.filled_quantity || quantity <= 0.0 {
                 return Err(PaperTradingError::InvalidQuantity(
@@ -2259,6 +2267,36 @@ mod tests {
                 .iter()
                 .any(|event| event.order_id == id && event.kind == PaperOrderEventKind::Expired)
         );
+    }
+
+    #[test]
+    fn a_day_order_whose_day_is_over_cannot_be_changed_into_a_fill() {
+        let (mut engine, account) = engine_with_account();
+        engine.process(quote("Binance:BTCUSDT", 110.0)).unwrap();
+        let id = engine
+            .submit(PaperOrderRequest {
+                time_in_force: PaperTimeInForce::Day,
+                ..request(account, PaperOrderType::Limit, 1.0)
+            })
+            .unwrap();
+        // Placed two days ago, and no quote since.
+        engine
+            .snapshot
+            .orders
+            .iter_mut()
+            .find(|order| order.id == id)
+            .unwrap()
+            .created_at -= 2 * 86_400_000;
+        let through_the_market = PaperOrderChanges {
+            limit_price: Some(120.0),
+            ..PaperOrderChanges::default()
+        };
+        assert_eq!(
+            engine.modify(id, through_the_market),
+            Err(PaperTradingError::InvalidTransition)
+        );
+        assert_eq!(find(&engine, id).status, PaperOrderStatus::Expired);
+        assert!(engine.snapshot().positions.is_empty());
     }
 
     #[test]

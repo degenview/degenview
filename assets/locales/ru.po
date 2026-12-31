@@ -29339,8 +29339,8 @@ msgid "Buy & hold"
 msgstr "Купить и держать"
 
 #: src/ui/pine/metric_help.rs
-msgid "Profit of the closed trades after costs. The percentage also counts open positions."
-msgstr "Прибыль закрытых сделок после издержек. Процент учитывает и открытые позиции."
+msgid "Profit of the closed trades after costs, and that profit as a percentage of the starting capital."
+msgstr "Прибыль закрытых сделок после издержек, а также эта прибыль в процентах от начального капитала."
 
 #: src/ui/pine/metric_help.rs
 msgid "Share of the closed trades that made money. How large the wins and losses are matters as much."
@@ -29351,8 +29351,8 @@ msgid "Total gains divided by total losses. Above 1 the trades made money, below
 msgstr "Сумма прибылей, делённая на сумму убытков. Выше 1 сделки заработали, ниже 1 потеряли."
 
 #: src/ui/pine/metric_help.rs
-msgid "The largest fall of the equity from a peak, in percent of that peak and in money. Smaller is better."
-msgstr "Самое большое падение капитала от пика, в процентах от этого пика и в деньгах. Чем меньше, тем лучше."
+msgid "The largest fall from the highest equity of closed trades to the lowest the account reached, prices inside bars included, in percent of that peak and in money. Smaller is better."
+msgstr "Самое большое падение от наивысшего капитала по закрытым сделкам до самого низкого уровня счёта, с учётом цен внутри свечей, в процентах от этого пика и в деньгах. Чем меньше, тем лучше."
 
 #: src/ui/pine/metric_help.rs
 msgid "How many trades were closed. The fewer there are, the less the other figures prove. A partial exit counts as a trade of its own."

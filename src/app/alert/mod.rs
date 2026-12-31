@@ -50,6 +50,8 @@ pub(super) struct AlertCoordinator {
     /// Whether this window ran the alerts on its last turn. Until it does, the agent does, and
     /// what the agent saved last must be read before this window runs and saves the alerts.
     runs_alerts: bool,
+    /// Keeps the system from napping this app while it has price alerts to judge.
+    activity: AlertActivity,
 }
 
 impl AlertCoordinator {
@@ -80,6 +82,7 @@ impl AlertCoordinator {
             script_cursor: None,
             last_script_poll: i64::MIN / 2,
             runs_alerts: false,
+            activity: AlertActivity::default(),
         }
     }
 

@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::i18n::tr;
 use degenview_market_core::DataSource;
+use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::contract::ContractKind;
 use degenview_market_core::market::currency::is_dollar_quote;
 use degenview_market_core::market::session;
@@ -334,33 +335,55 @@ impl PaperInstrument {
         }
     }
 
-    /// When a day order placed at `placed_ms` expires: at the close of the regular session it
-    /// was placed for on a US stock market (the next one when placed after the close or on a
-    /// day without one), at the 17:00 New York rollover for a currency pair, and at the end of
-    /// the UTC day for a market that trades around the clock.
+    /// When a day order placed at `placed_ms` expires, by the hours the market's bars are cut
+    /// on ([`DataSource::market_grid`]): at the close of the regular session it was placed for on
+    /// a US or Toronto listing (the next one when placed after the close or on a day without one),
+    /// at the 17:00 New York rollover for a currency pair or a CME, CBOT or COMEX future, at the
+    /// end of the next weekday (UTC) for another weekday market, and at the end of its own day for
+    /// one that trades around the clock.
     pub fn day_order_end(&self, placed_ms: i64) -> i64 {
         const DAY_MS: i64 = 86_400_000;
-        if self.source.trades_us_session() && self.asset_class == PaperAssetClass::Stock {
+        let grid = self.source.market_grid(&self.symbol);
+        if matches!(grid, Grid::UsEquities | Grid::CboeFull | Grid::Toronto) {
+            let exchange = grid.exchanges();
             let mut day = session::local_day(placed_ms);
-            while !session::is_trading_day(day) || placed_ms >= session::close_ms(day) {
+            while !exchange.is_trading_day(day) || placed_ms >= exchange.close_ms(day) {
                 day += 1;
             }
-            return session::close_ms(day);
+            return exchange.close_ms(day);
         }
-        if self.asset_class == PaperAssetClass::Forex {
+        if matches!(grid, Grid::Forex | Grid::Globex | Grid::Grains)
+            || self.asset_class == PaperAssetClass::Forex
+        {
             let mut day = session::forex::trading_day(placed_ms);
             while !session::forex::is_trading_day(day) {
                 day += 1;
             }
             return session::forex::day_open_ms(day + 1);
         }
-        (placed_ms.div_euclid(DAY_MS) + 1) * DAY_MS
+        if grid == Grid::WeekdayUtc {
+            let mut day = placed_ms.div_euclid(DAY_MS);
+            while !session::is_weekday(day) {
+                day += 1;
+            }
+            return (day + 1) * DAY_MS;
+        }
+        // Midnight UTC, or of the zone the market keeps: no zone is offset by less than a
+        // quarter hour.
+        const STEP_MS: i64 = 900_000;
+        let today = grid.trading_day(placed_ms);
+        let mut end = (placed_ms.div_euclid(STEP_MS) + 1) * STEP_MS;
+        while grid.trading_day(end) == today && end < placed_ms + 2 * DAY_MS {
+            end += STEP_MS;
+        }
+        end
     }
 
-    /// The market's name as it is shown: `EURUSD` for the `eurusd` Tiingo files it under. The
-    /// raw `symbol` is the id, which is not always how a name is written.
-    pub fn written(&self) -> String {
-        self.source.display_symbol(&self.symbol)
+    /// Whether a stored copy values a point as the market does. An earlier build booked every
+    /// future at one.
+    pub fn point_value_is_current(&self) -> bool {
+        let value = self.source.money_point_value(&self.symbol);
+        self.contract_multiplier == value && self.point_value == value
     }
 
     /// The market's name as it is shown: `EURUSD` for the `eurusd` Tiingo files it under. The
@@ -906,6 +929,81 @@ mod tests {
 
         let coin = instrument(DataSource::Binance);
         assert_eq!(coin.day_order_end(utc(0, 20)), utc(1, 0));
+
+        // A CME future's day ends at 17:00 New York, not at midnight UTC.
+        let future = PaperInstrument::chart("ES=F", "ES=F", DataSource::Yahoo);
+        assert_eq!(future.day_order_end(utc(-2, 15)), utc(-2, 22));
+        assert_eq!(future.day_order_end(utc(-2, 23)), utc(-1, 22));
+
+        // Placed on Saturday in Paris: it lasts Monday out, rather than ending before it opens.
+        let paris = PaperInstrument::chart("DCAM.PA", "DCAM.PA", DataSource::Yahoo);
+        assert_eq!(paris.day_order_end(utc(1, 12)), utc(4, 0));
+    }
+
+    #[test]
+    fn a_yahoo_future_is_worth_its_contract_size_a_point() {
+        // Dollars a whole point, from each exchange's contract unit. Corn, wheat, soybeans and
+        // soybean oil are quoted in cents: 5,000 bushels and 60,000 pounds of a cent.
+        for (symbol, value) in [
+            ("ES=F", 50.0),
+            ("NQ=F", 20.0),
+            ("YM=F", 5.0),
+            ("RTY=F", 50.0),
+            ("GC=F", 100.0),
+            ("SI=F", 5_000.0),
+            ("CL=F", 1_000.0),
+            ("BZ=F", 1_000.0),
+            ("NG=F", 10_000.0),
+            ("HG=F", 25_000.0),
+            ("PL=F", 50.0),
+            ("PA=F", 100.0),
+            ("ZT=F", 2_000.0),
+            ("ZF=F", 1_000.0),
+            ("ZN=F", 1_000.0),
+            ("ZB=F", 1_000.0),
+            ("ZC=F", 50.0),
+            ("ZW=F", 50.0),
+            ("KE=F", 50.0),
+            ("ZS=F", 50.0),
+            ("ZM=F", 100.0),
+            ("ZL=F", 600.0),
+        ] {
+            let future = PaperInstrument::chart(symbol, symbol, DataSource::Yahoo);
+            assert_eq!(
+                (future.contract_multiplier, future.point_value),
+                (value, value),
+                "{symbol}"
+            );
+            assert_eq!(future.money_currency(), "USD", "{symbol}");
+        }
+        let corn = PaperInstrument::chart("ZC=F", "Corn", DataSource::Yahoo);
+        assert_eq!(corn.price_unit(), "USX");
+    }
+
+    #[test]
+    fn a_dxfeed_future_is_whole_contracts_of_its_size() {
+        let chart = |symbol| PaperInstrument::chart(symbol, symbol, DataSource::DxFeed);
+        let micro = chart("/MNQH27:XCME");
+        assert_eq!(micro.asset_class, PaperAssetClass::Futures);
+        assert_eq!((micro.tick_size, micro.minimum_quantity), (0.25, 1.0));
+        assert_eq!((micro.contract_multiplier, micro.point_value), (2.0, 2.0));
+        let corn = chart("/ZCH27:XCBT");
+        assert_eq!(
+            (corn.point_value, corn.money_currency().as_str()),
+            (50.0, "USD")
+        );
+    }
+
+    #[test]
+    fn a_vietnamese_future_is_whole_contracts_of_100_000_dong_a_point() {
+        let future = PaperInstrument::chart("VN30F1M", "VN30F1M", DataSource::Vci);
+        assert_eq!(future.asset_class, PaperAssetClass::Futures);
+        assert_eq!((future.tick_size, future.minimum_quantity), (0.1, 1.0));
+        assert_eq!(
+            (future.contract_multiplier, future.point_value),
+            (100_000.0, 100_000.0)
+        );
+        assert_eq!(future.expiration, None);
     }
 
     #[test]

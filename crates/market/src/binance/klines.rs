@@ -360,6 +360,61 @@ mod tests {
     }
 
     #[test]
+    fn a_range_that_ends_after_now_is_counted_back_from_the_forming_candle() {
+        let rig = Rig::new();
+        rig.http.on("/klines?", &minute_rows(NOON - 2 * MINUTE, 3));
+        // A week chart's last bar, days before its end, read in minutes.
+        let candles = venue(&rig)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("BTCUSDT"),
+                Timeframe::MINUTE_1,
+                0,
+                NOON + 5 * 24 * 60 * MINUTE,
+                3,
+            ))
+            .expect("candles");
+        assert_eq!(candles.len(), 3);
+        assert_eq!(
+            rig.http.urls(),
+            [format!(
+                "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1m&startTime={}&endTime={}&limit=1000",
+                NOON - 2 * MINUTE,
+                NOON + MINUTE - 1
+            )]
+        );
+    }
+
+    #[test]
+    fn a_range_that_starts_before_binance_did_is_asked_from_2017() {
+        const DAY: i64 = 24 * 60 * MINUTE;
+        let rig = Rig::new();
+        rig.http.on("/klines?", "[]");
+        rig.http.on("/klines?", "[]");
+        // The weeks of an index that go back to 1927, read by a script that asks for days.
+        let candles = venue(&rig)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("BTCUSDT"),
+                Timeframe::DAY_1,
+                -15_000 * DAY,
+                EARLIEST_MS + 1_500 * DAY,
+                60_000,
+            ))
+            .expect("Binance is asked for times it takes");
+        assert!(candles.is_empty());
+        let mut starts: Vec<i64> = rig
+            .http
+            .urls()
+            .iter()
+            .map(|url| {
+                let (_, rest) = url.split_once("startTime=").expect("a start");
+                rest.split('&').next().unwrap().parse().expect("a time")
+            })
+            .collect();
+        starts.sort_unstable();
+        assert_eq!(starts, [EARLIEST_MS, EARLIEST_MS + 1_000 * DAY]);
+    }
+
+    #[test]
     fn a_request_for_more_than_one_page_of_the_newest_pages_back_from_the_clock() {
         let rig = Rig::new();
         let first = NOON + 1 - 1_200 * MINUTE;

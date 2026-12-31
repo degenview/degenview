@@ -339,6 +339,33 @@ fn a_later_day_than_any_fetch_asked_for_is_fetched_not_taken_from_an_earlier_one
 }
 
 #[test]
+fn a_day_between_two_fetched_ranges_is_fetched_too() {
+    let f = fixture(None);
+    f.transport.ok(
+        "from=2024-02-02&to=2024-02-09",
+        &history_body(&[("2024-02-09", "EUR", 0.9)]),
+    );
+    let early = DAY - 25 * DAY_MS;
+    f.service.conversion(Usd, Eur, Some(early)).unwrap();
+    f.transport.ok(
+        "from=2024-02-27&to=2024-03-05",
+        &history_body(&[("2024-03-05", "EUR", 0.92)]),
+    );
+    f.service.conversion(Usd, Eur, Some(DAY)).unwrap();
+    // Within a week of the first range's last rate, but in neither range.
+    f.transport.ok(
+        "from=2024-02-06&to=2024-02-13",
+        &history_body(&[("2024-02-13", "EUR", 0.91)]),
+    );
+    let between = DAY - 21 * DAY_MS;
+    assert_eq!(
+        f.service.conversion(Usd, Eur, Some(between)).unwrap().rate,
+        0.91
+    );
+    assert_eq!(f.transport.calls().len(), 3);
+}
+
+#[test]
 fn a_date_with_nothing_within_a_week_is_unavailable() {
     let f = fixture(None);
     f.transport.ok(

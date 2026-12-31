@@ -27719,8 +27719,8 @@ msgid "Buy & hold"
 msgstr "Kaufen & Halten"
 
 #: src/ui/pine/metric_help.rs
-msgid "Profit of the closed trades after costs. The percentage also counts open positions."
-msgstr "Gewinn der geschlossenen Trades nach Kosten. Der Prozentsatz zählt auch offene Positionen."
+msgid "Profit of the closed trades after costs, and that profit as a percentage of the starting capital."
+msgstr "Gewinn der geschlossenen Trades nach Kosten, auch als Prozentsatz des Startkapitals."
 
 #: src/ui/pine/metric_help.rs
 msgid "Share of the closed trades that made money. How large the wins and losses are matters as much."
@@ -27731,8 +27731,8 @@ msgid "Total gains divided by total losses. Above 1 the trades made money, below
 msgstr "Alle Gewinne geteilt durch alle Verluste. Über 1 haben die Trades Geld verdient, unter 1 verloren."
 
 #: src/ui/pine/metric_help.rs
-msgid "The largest fall of the equity from a peak, in percent of that peak and in money. Smaller is better."
-msgstr "Der größte Rückgang des Eigenkapitals von einem Hoch, in Prozent dieses Hochs und in Geld. Kleiner ist besser."
+msgid "The largest fall from the highest equity of closed trades to the lowest the account reached, prices inside bars included, in percent of that peak and in money. Smaller is better."
+msgstr "Der größte Rückgang vom höchsten Eigenkapital aus geschlossenen Trades bis zum niedrigsten Stand des Kontos, Kurse innerhalb der Kerzen eingeschlossen, in Prozent dieses Hochs und in Geld. Kleiner ist besser."
 
 #: src/ui/pine/metric_help.rs
 msgid "How many trades were closed. The fewer there are, the less the other figures prove. A partial exit counts as a trade of its own."

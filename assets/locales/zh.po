@@ -27426,8 +27426,8 @@ msgid "Buy & hold"
 msgstr "买入并持有"
 
 #: src/ui/pine/metric_help.rs
-msgid "Profit of the closed trades after costs. The percentage also counts open positions."
-msgstr "已平仓交易扣除成本后的利润。百分比还计入未平仓持仓。"
+msgid "Profit of the closed trades after costs, and that profit as a percentage of the starting capital."
+msgstr "已平仓交易扣除成本后的利润，以及该利润占初始资金的百分比。"
 
 #: src/ui/pine/metric_help.rs
 msgid "Share of the closed trades that made money. How large the wins and losses are matters as much."
@@ -27438,8 +27438,8 @@ msgid "Total gains divided by total losses. Above 1 the trades made money, below
 msgstr "总盈利除以总亏损。大于 1 表示交易赚钱，小于 1 表示亏钱。"
 
 #: src/ui/pine/metric_help.rs
-msgid "The largest fall of the equity from a peak, in percent of that peak and in money. Smaller is better."
-msgstr "权益从峰值的最大跌幅，以该峰值的百分比和金额表示。越小越好。"
+msgid "The largest fall from the highest equity of closed trades to the lowest the account reached, prices inside bars included, in percent of that peak and in money. Smaller is better."
+msgstr "从已平仓交易的最高权益到账户触及的最低点的最大跌幅（包括 K 线内部价格），以该峰值的百分比和金额表示。越小越好。"
 
 #: src/ui/pine/metric_help.rs
 msgid "How many trades were closed. The fewer there are, the less the other figures prove. A partial exit counts as a trade of its own."

@@ -387,12 +387,22 @@ impl Converter {
             // A day is not always as long, and a month never: those open where the calendar says.
             // So does an intraday candle the session cuts short, as a stock's last hour from 15:30
             // or a future's last 4 hours before the 17:00 break: counted back its full length it
-            // would open in the bucket before. One the grid does not cut keeps its own minute.
+            // would open in the bucket before. One that closes inside a bucket is not cut by the
+            // grid (hours kept on the half hour, on the UTC grid) and keeps its own minute.
+            let start = grid.bucket_start_ms(length, close_ms - 1);
             event_ms = if length.is_intraday() {
                 let nominal = close_ms - length.nominal_ms();
-                grid.bucket_start_ms(length, close_ms - 1).max(nominal)
+                // A stock's last bucket ends at the close. A future's runs on into the hourly
+                // break, where nothing trades.
+                let ends_its_bucket = close_ms >= grid.next_bucket_start_ms(length, close_ms - 1)
+                    || (grid.is_forex_day() && !grid.trades_at(close_ms));
+                if ends_its_bucket {
+                    start.max(nominal)
+                } else {
+                    nominal
+                }
             } else {
-                grid.bucket_start_ms(length, close_ms - 1)
+                start
             };
         }
         let available_ms = match (self.availability, &self.mapping.published) {
