@@ -2802,7 +2802,7 @@ fn an_infinite_series_reaches_no_output_as_a_non_finite_number() {
          huge = math.pow(10.0, 400.0)\n\
          plot(x, \"x\")\n\
          plot(huge, \"huge\")\n\
-         plot(close, \"base\", histbase = x)\n\
+         plot(close, \"base\", histbase = huge)\n\
          hline(huge)\n\
          plotshape(x)\n\
          plotarrow(huge)\n\
@@ -5724,6 +5724,178 @@ fn plot_linestyle_refuses_anything_else() {
         let source = format!("plot(close, linestyle = {value})");
         assert_eq!(runtime_error_code(&source), "PINE4047", "{source}");
     }
+}
+
+// TradingView's compiler on every parameter of the output functions, measured 2026-12-28.
+#[test]
+fn output_arguments_refuse_what_changes_too_often() {
+    let series = "close > open";
+    let number = "bar_index % 2 + 1";
+    let text = "close > open ? \"a\" : \"b\"";
+    let simple = "syminfo.mintick > 0";
+    let choice = |a: &str, b: &str| format!("{series} ? {a} : {b}");
+    let plots = "p = plot(1)\nq = plot(2)\n";
+    let refused = [
+        format!(
+            "plot(close, style = {})",
+            choice("plot.style_line", "plot.style_area")
+        ),
+        format!("plot(close, linewidth = {number})"),
+        format!("plot(close, \"a\", color.red, {number})"),
+        format!("plot(close, title = {text})"),
+        format!("plot(close, trackprice = {series})"),
+        "plot(close, histbase = close)".to_owned(),
+        format!("plot(close, offset = {number})"),
+        format!(
+            "plot(close, display = {})",
+            choice("display.all", "display.none")
+        ),
+        format!("plot(close, force_overlay = {simple})"),
+        "hline(close)".to_owned(),
+        "hline(syminfo.mintick)".to_owned(),
+        format!("hline(1, color = {})", choice("color.red", "color.blue")),
+        format!(
+            "hline(1, linestyle = {})",
+            choice("hline.style_solid", "hline.style_dashed")
+        ),
+        format!(
+            "plotshape({series}, style = {})",
+            choice("shape.cross", "shape.circle")
+        ),
+        format!(
+            "plotshape({series}, location = {})",
+            choice("location.top", "location.bottom")
+        ),
+        format!(
+            "plotshape({series}, size = {})",
+            choice("size.tiny", "size.small")
+        ),
+        format!("plotshape({series}, text = {text})"),
+        format!("plotchar({series}, char = {text})"),
+        format!("plotarrow(close - open, minheight = {number})"),
+        format!("plotcandle(open, high, low, close, show_last = {number})"),
+        format!("plotbar(open, high, low, close, editable = {series})"),
+        format!("bgcolor(color.red, offset = {number})"),
+        format!("barcolor(color.red, title = {text})"),
+        format!("{plots}fill(p, q, color.red, {text})"),
+        format!("{plots}fill(p, q, fillgaps = {simple})"),
+        format!("{plots}fill(p, q, 1.0, 0.0, color.red, color.blue, {text})"),
+        format!("alertcondition({series}, message = {text})\nplot(close)"),
+        "s = input.string(\"a\")\nplot(close, title = s)".to_owned(),
+    ];
+    for source in refused {
+        let codes = diagnostic_codes(&source);
+        assert!(
+            codes.contains(&"PINE3067".to_owned()),
+            "{source}: {codes:?}"
+        );
+    }
+    let accepted = [
+        "plot(close, color = close > open ? color.red : color.blue)".to_owned(),
+        "w = input.int(2)\nplot(close, linewidth = w, editable = w > 1)".to_owned(),
+        "b = input.bool(true)\nplot(close, style = b ? plot.style_line : plot.style_area)"
+            .to_owned(),
+        "plot(close, offset = syminfo.mintick > 0 ? 1 : 2)".to_owned(),
+        "hline(1, color = chart.fg_color)".to_owned(),
+        "hline(1, color = color.new(chart.bg_color, 50))".to_owned(),
+        "enum M\n    a\n    b\nm = input.enum(M.a)\nplot(close, linewidth = m == M.a ? 2 : 1)"
+            .to_owned(),
+        "enum M\n    a\n    b\nM m = input.enum(M.a)\nplot(close, linewidth = m == M.a ? 2 : 1)"
+            .to_owned(),
+        format!(
+            "plotshape({series}, color = {})",
+            choice("color.red", "color.blue")
+        ),
+        format!("{plots}fill(p, q, close, open, color.red, color.blue)"),
+        // A gradient whose top value's type is not known is still one.
+        format!(
+            "{plots}f(x) => x\nfill(p, q, f(close), open, color.new(close > open ? color.red : color.blue, 50), color.red)"
+        ),
+    ];
+    for source in accepted {
+        let codes = diagnostic_codes(&source);
+        assert!(codes.is_empty(), "{source}: {codes:?}");
+    }
+}
+
+// What each builtin gives, as TradingView's compiler rates it (measured 2026-12-28).
+#[test]
+fn builtin_values_have_the_qualifier_tradingview_gives_them() {
+    let linewidth = |value: &str| format!("plot(close, linewidth = {value})");
+    let title = |value: &str| format!("plot(close, title = {value})");
+    let refused = [
+        // Read from the bar, or kept across bars, whatever is given.
+        linewidth("strategy.max_contracts_held_all"),
+        linewidth("strategy.eventrades"),
+        linewidth("weekofyear"),
+        linewidth("ta.barssince(true)"),
+        linewidth("ta.highestbars(1.0, 2)"),
+        linewidth("math.round(math.random(1, 2))"),
+        linewidth("math.round(math.sum(1, 2))"),
+        linewidth("math.round(math.todegrees(1))"),
+        linewidth("year(0)"),
+        linewidth("math.round(input(close))"),
+        linewidth("math.round(1.5, bar_index)"),
+        linewidth("math.round(ta.obv)"),
+        linewidth("int(request.financial(\"NASDAQ:AAPL\", \"TOTAL_REVENUE\", \"FQ\"))"),
+        linewidth("int(strategy.closedtrades.profit(0))"),
+        "l = label.new(0, 1)\nplot(close, linewidth = l.get_x())".to_owned(),
+        "m = matrix.new<int>(1, 1, 1)\nplot(close, linewidth = matrix.rows(m))".to_owned(),
+        // A colour handed on keeps changing as often as it did.
+        "hline(1, color = nz(close > open ? color.red : color.blue))".to_owned(),
+        "hline(1, color = fixnan(color.red))".to_owned(),
+        "hline(1, color = ta.valuewhen(close > open, color.red, 0))".to_owned(),
+        title("timeframe.from_seconds(60)"),
+        // Never below `simple`.
+        linewidth("timeframe.multiplier"),
+        linewidth("syminfo.pricescale"),
+        linewidth("math.round(math.avg(1, 2))"),
+        linewidth("timeframe.in_seconds(\"D\")"),
+        title("str.tostring(1)"),
+        title("str.format(\"{0}\", 1)"),
+        title("str.replace_all(\"a\", \"a\", \"b\")"),
+        title("syminfo.ticker(\"NASDAQ:AAPL\")"),
+        title("syminfo.description"),
+        // `const` only while everything given is.
+        "s = input.string(\"a\")\nplot(close, linewidth = str.length(s))".to_owned(),
+        "s = syminfo.mintick > 0\nfill(plot(1), plot(2), fillgaps = bool(s))".to_owned(),
+        // The other market's value changes from bar to bar, unless it is a constant.
+        linewidth("request.security(syminfo.tickerid, \"D\", 2 * input(1))"),
+    ];
+    for source in refused {
+        let codes = diagnostic_codes(&source);
+        assert!(
+            codes.contains(&"PINE3067".to_owned()),
+            "{source}: {codes:?}"
+        );
+    }
+    let accepted = [
+        linewidth("chart.left_visible_bar_time"),
+        linewidth("input(2)"),
+        linewidth("math.max(1, 2)"),
+        // A precision that is not `series` raises nothing.
+        linewidth("math.floor(math.round(1.5, timeframe.multiplier))"),
+        // Nothing is said of what a function gives, on another market either.
+        "f() => true\nx = request.security(syminfo.tickerid, \"D\", f())\nplot(close, linewidth = x ? 1 : 2)".to_owned(),
+        // A constant stays one on another market, a bool too.
+        "x = request.security(syminfo.tickerid, \"D\", \"a\" != \"D\")\nplot(close, title = x ? \"a\" : \"b\")".to_owned(),
+        linewidth("str.length(\"ab\")"),
+        title("str.lower(\"A\")"),
+        title("str.repeat(\"a\", 2)"),
+        "s = syminfo.mintick > 0 ? 1 : 2\nfill(plot(1), plot(2), fillgaps = bool(s))".to_owned(),
+        linewidth("request.security(syminfo.tickerid, \"D\", 2)"),
+        "enum E\n    a\nplot(close, title = str.tostring(E.a))".to_owned(),
+        // Held in a variable, a member stays `const`.
+        "enum E\n    a\nk = E.a\nplot(close, title = str.tostring(k))".to_owned(),
+        "enum E\n    a\nvar E k = E.a\nplot(close, title = str.tostring(k) + \" x\")".to_owned(),
+        "enum E\n    a\n    b\nk = E.a\nplot(close, linewidth = k == E.b ? 1 : 2)".to_owned(),
+    ];
+    for source in accepted {
+        let codes = diagnostic_codes(&source);
+        assert!(codes.is_empty(), "{source}: {codes:?}");
+    }
+    let codes = diagnostic_codes("int x = math.sign(-2)\nplot(x)");
+    assert!(!codes.is_empty(), "math.sign gives a float");
 }
 
 /// `linestyle` is `plot()`'s last parameter: every argument before it keeps its place.

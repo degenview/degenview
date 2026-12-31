@@ -7,8 +7,9 @@ use super::builtin_overloads;
 use super::builtin_types::{self, value_type_name};
 use super::callables::{Callables, Given, NoFit, Resolution};
 use super::name_check;
+use super::output_qualifiers;
 use super::types::{Ty, TyId, Types, qualifier_fits};
-use crate::compiler::{registry, symbol_catalog};
+use crate::compiler::{registry, signatures, symbol_catalog};
 use crate::outputs::visuals::FillForm;
 use crate::syntax::ast::{
     Argument, AssignmentOperator, BinaryOperator, Blank, Expression, FunctionKind, Literal,
@@ -622,6 +623,22 @@ impl TypeChecker {
         self.check_statements(statements, &mut inner);
     }
 
+    /// What a variable holding a typed value is qualified as: an object or a collection is
+    /// `series`, an enum's member keeps what it was given unless it is reassigned.
+    fn held_qualifier(
+        &self,
+        ty: TyId,
+        given: Option<Qualifier>,
+        annotation: TypeAnnotation,
+        reassigned: bool,
+    ) -> Option<Qualifier> {
+        if reassigned || !matches!(self.types.get(ty), Ty::Enum(_)) {
+            Some(Qualifier::Series)
+        } else {
+            annotation.qualifier.or(given)
+        }
+    }
+
     fn declare(
         &mut self,
         name: &str,
@@ -673,21 +690,31 @@ impl TypeChecker {
             // Whether a value fits the annotated type is not judged, but a value whose type is
             // known keeps it.
             let kept = match value {
-                Inferred::Typed { ty, kind, .. } => Inferred::Typed {
+                Inferred::Typed {
                     ty,
                     kind,
-                    qualifier: Some(Qualifier::Series),
+                    qualifier,
+                } => Inferred::Typed {
+                    ty,
+                    kind,
+                    qualifier: self.held_qualifier(ty, qualifier, annotation, series),
                 },
                 _ => Inferred::Unknown,
             };
             scope.insert(name.to_owned(), kept);
-        } else if let Inferred::Typed { ty, kind, .. } = value {
+        } else if let Inferred::Typed {
+            ty,
+            kind,
+            qualifier,
+        } = value
+        {
+            let qualifier = self.held_qualifier(ty, qualifier, annotation, series);
             scope.insert(
                 name.to_owned(),
                 Inferred::Typed {
                     ty,
                     kind,
-                    qualifier: Some(Qualifier::Series),
+                    qualifier,
                 },
             );
         } else if let Some(declared) = annotation.kind {
@@ -1310,8 +1337,16 @@ impl TypeChecker {
             if blank != Blank::Na {
                 self.request_blanks.insert(site, blank);
             }
+            // It gives what the expression is on the other market: `series`, but for a constant.
+            let across = |qualifier| match qualifier {
+                Qualifier::Constant => qualifier,
+                _ => Qualifier::Series,
+            };
             if blank == Blank::False {
-                return Inferred::Known(ValueType::Bool, Some(Qualifier::Series));
+                return Inferred::Known(ValueType::Bool, value.qualifier().map(across));
+            }
+            if let Inferred::Known(kind, qualifier) = *value {
+                return Inferred::Known(kind, qualifier.map(across));
             }
         }
         if name == "alert" || name == "alertcondition" {
@@ -1336,13 +1371,13 @@ impl TypeChecker {
             let ty = Ty::Matrix(Box::new(Ty::Scalar(ValueType::Bool)));
             return self.inferred_of(&ty, Some(Qualifier::Series));
         }
+        if name == "fill" {
+            self.check_fill(arguments, &values, site);
+        }
+        self.check_output_qualifiers(name, arguments, &values, site);
         match name {
-            "plot" => {
-                self.check_plot_linestyle(arguments, &values);
-                return self.inferred_of(&Ty::Plot, Some(Qualifier::Series));
-            }
+            "plot" => return self.inferred_of(&Ty::Plot, Some(Qualifier::Series)),
             "hline" => return self.inferred_of(&Ty::Hline, Some(Qualifier::Series)),
-            "fill" => self.check_fill(arguments, &values, site),
             _ => {}
         }
         let result = builtin_types::call(name, arguments, &values, qualifier);
@@ -1503,10 +1538,18 @@ impl TypeChecker {
                 .or_else(|| positional(slot))
                 .map(|(argument, value)| (self.ty_of(*value), argument.value.range()))
         };
+        // The colour form has a colour third, then a title and a bool: a number third or fourth,
+        // or a colour fifth, is a gradient's, also where the third's type is not known.
+        let is = |position, kinds: &[ValueType]| {
+            positional(position)
+                .and_then(|(_, value)| value.kind())
+                .is_some_and(|kind| kinds.contains(&kind))
+        };
+        let numbers = [ValueType::Int, ValueType::Float];
         let gradient = named(&["top_value"])
-            || positional(2).is_some_and(|(_, value)| {
-                matches!(value.kind(), Some(ValueType::Int | ValueType::Float))
-            });
+            || is(2, &numbers)
+            || is(3, &numbers)
+            || is(4, &[ValueType::Color]);
         let handles = [handle(0), handle(1)];
         let hlines = named(&["hline1", "hline2"])
             || matches!(handles[0], Some((Ty::Hline, _)))
@@ -2009,12 +2052,17 @@ impl TypeChecker {
         if !exists {
             return None;
         }
-        self.builtin_methods
-            .insert(site, format!("{namespace}.{member}"));
-        Some(
-            self.collection_result(namespace, member, receiver, values)
-                .unwrap_or(Inferred::Unknown),
-        )
+        let name = format!("{namespace}.{member}");
+        // Written as a method or as a function, a builtin gives the same.
+        let result = self
+            .collection_result(namespace, member, receiver, values)
+            .or_else(|| {
+                builtin_types::series_result(&name)
+                    .map(|kind| Inferred::Known(kind, Some(Qualifier::Series)))
+            })
+            .unwrap_or(Inferred::Unknown);
+        self.builtin_methods.insert(site, name);
+        Some(result)
     }
 
     /// A write to a map of known types (`put`, `put_all`) must bring what the map holds, as a script
@@ -2247,35 +2295,44 @@ impl TypeChecker {
         }
     }
 
-    /// `plot(linestyle =)` is fixed for the whole run: TradingView refuses one that is `simple` or
-    /// `series`, as a choice between the constants on a bar's prices is.
-    fn check_plot_linestyle(
+    /// Refuses an argument of an output function that changes more often than its parameter
+    /// allows ([`output_qualifiers`]).
+    fn check_output_qualifiers(
         &mut self,
+        name: &str,
         arguments: &[crate::syntax::ast::Argument],
         values: &[Inferred],
+        site: usize,
     ) {
-        /// `linestyle` is the last of `plot()`'s parameters.
-        const POSITION: usize = 15;
-        let Some(index) = arguments
-            .iter()
-            .position(|argument| argument.name.as_deref() == Some("linestyle"))
-            .or_else(|| {
-                arguments
-                    .get(POSITION)
-                    .filter(|argument| argument.name.is_none())
-                    .map(|_| POSITION)
-            })
-        else {
-            return;
+        // Which of `fill()`'s forms a call is written in decides what its positions mean.
+        let parameters = match self.fill_forms.get(&site) {
+            Some(form) if name == "fill" => Some(form.parameters().to_vec()),
+            _ => signatures::parameters(name),
         };
-        if !qualifier_fits(Some(Qualifier::Input), values[index].qualifier()) {
-            self.error(
-                "PINE3067",
-                "Argument 'linestyle' of 'plot' must be input or lower, but it changes from \
-                 bar to bar or with the symbol."
-                    .to_owned(),
-                arguments[index].value.range(),
-            );
+        for (position, (argument, value)) in arguments.iter().zip(values).enumerate() {
+            let Some(parameter) = argument.name.as_deref().or_else(|| {
+                parameters
+                    .as_ref()
+                    .and_then(|parameters| parameters.get(position).copied())
+            }) else {
+                continue;
+            };
+            let Some(required) = output_qualifiers::required(name, parameter) else {
+                continue;
+            };
+            if let Some(given) = value.qualifier()
+                && !qualifier_fits(Some(required), Some(given))
+            {
+                self.error(
+                    "PINE3067",
+                    format!(
+                        "Argument '{parameter}' of '{name}' must be {} or lower, but it is {}.",
+                        describe_qualifier(required),
+                        describe_qualifier(given)
+                    ),
+                    argument.value.range(),
+                );
+            }
         }
     }
 

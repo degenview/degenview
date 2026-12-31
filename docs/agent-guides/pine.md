@@ -125,9 +125,18 @@ workers that fetch candles.
   area outlines are dashed; dashed is 5 and 6 line widths, dotted 1 and 3 (`pine::geometry::plot_dashes`;
   drawings keep `dash_pattern`). One unbroken line keeps one run of dashes across colour changes
   (`canvas::dashed_from`), counted back from
-  its newest drawn point, which closes a whole dash (TradingView sets `lineDashOffset` so). A `simple` or `series` value is a compile error (`PINE3067`, measured 2026-12-28).
-  The checker calls every reassigned variable `series`, so one reassigned without a condition is
-  refused here where TradingView takes it.
+  its newest drawn point, which closes a whole dash (TradingView sets `lineDashOffset` so). A `simple` or `series` value is a compile error (see the next point).
+- The arguments of the output functions (`plot`, `hline`, the `plot*` marks, `fill`, `bgcolor`,
+  `barcolor`, `alertcondition`) each take a highest qualifier; above it is a compile error
+  (`PINE3067`). The table is `check::output_qualifiers`, measured parameter by parameter on
+  TradingView (2026-12-28): add a parameter there, never as a branch in the checker. Builtin
+  variables and functions carry TradingView's qualifier (`builtin_types::identifier` and
+  `rule`, measured 2026-12-28; `series_result` for what is `series` whatever it is given): a new builtin needs its row there, or it passes anything. The named
+  choices (`plot.style_*`, `shape.*`, `location.*`, `size.*`) are `const` in `builtin_types`, so a
+  choice between them on a bar's prices is seen as `series`. A value the checker has no qualifier for
+  (a script function's result, an `if` or `switch` used as a value) passes. The checker calls every
+  reassigned variable `series`, so one reassigned without a condition is refused here where
+  TradingView takes it.
 - `fill(plot1, plot2, ..., fillgaps = true)` draws over a bar where a plot is `na` as TradingView does:
   each plot is bridged on its own, straight between its nearest values, within a run of one fill colour;
   at a run's ends a plot with nothing to bridge to closes on the other one, and the edge of the view
