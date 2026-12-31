@@ -98,15 +98,18 @@ pub(super) fn section(ui: &mut Ui, c: &ChartSettingsContext, instances: &[PineIn
     ui.add_space(20.0);
     card::section_title(ui, tr!("Backtest"), None);
     for (instance, backtest) in &backtests {
-        if backtests.len() > 1 {
-            ui.label(kit::text(
-                &instance.name,
-                kit::size::SUBHEADLINE + 1.0,
-                kit::SEMIBOLD,
-                theme::text_secondary(),
-            ));
-        }
-        show(ui, c, *backtest);
+        // What is unfolded in one strategy's report is not in the next one's.
+        ui.push_id(instance.id, |ui| {
+            if backtests.len() > 1 {
+                ui.label(kit::text(
+                    &instance.name,
+                    kit::size::SUBHEADLINE + 1.0,
+                    kit::SEMIBOLD,
+                    theme::text_secondary(),
+                ));
+            }
+            show(ui, c, *backtest);
+        });
         ui.add_space(8.0);
     }
 }

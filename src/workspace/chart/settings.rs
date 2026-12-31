@@ -299,6 +299,61 @@ mod tests {
         assert!(!shows(&words, "Backtest"), "{words:?}");
     }
 
+    #[test]
+    fn unfolding_one_strategys_trades_leaves_the_others_folded() {
+        let (mut rig, _) = strategy_rig();
+        rig.add_script("Second", &STRATEGY.replace("% 7", "% 5"));
+        let mut screen = Screen::new(egui::vec2(1_200.0, 1_600.0));
+        let mut draw = |events: Vec<egui::Event>| {
+            screen.run(events, |ui| {
+                rig.workspace.show_settings_window(ui.ctx());
+            })
+        };
+        let middle = egui::pos2(600.0, 800.0);
+        draw(Vec::new());
+        draw(vec![egui::Event::PointerMoved(middle)]);
+        draw(vec![egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, -5_000.0),
+            phase: egui::TouchPhase::Move,
+            modifiers: egui::Modifiers::NONE,
+            source: egui::MouseWheelSource::Unknown,
+        }]);
+        let mut output = draw(Vec::new());
+        for _ in 0..20 {
+            output = draw(Vec::new());
+        }
+        let folded = Screen::words(&output);
+        let headers: Vec<&String> = folded
+            .iter()
+            .filter(|w| w.starts_with("Trades ("))
+            .collect();
+        let [first, second] = headers[..] else {
+            panic!("both reports are in view: {folded:?}");
+        };
+        let gap = |output: &egui::FullOutput| {
+            let y = |word| Screen::rect_of(output, word).expect("in view").min.y;
+            y(second) - y(first)
+        };
+        let before = gap(&output);
+
+        let at = Screen::rect_of(&output, second).expect("in view").center();
+        draw(vec![egui::Event::PointerMoved(at)]);
+        for pressed in [true, false] {
+            draw(vec![egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            }]);
+        }
+        for _ in 0..20 {
+            output = draw(Vec::new());
+        }
+        assert!(Screen::words(&output).len() > folded.len(), "unfolded");
+        assert_eq!(gap(&output), before, "the first one's trades unfolded too");
+    }
+
     /// The sheet reads the candles the chart draws: a replay's, not the ones it has loaded.
     #[test]
     fn a_replay_just_started_shows_no_backtest_of_the_live_chart() {
