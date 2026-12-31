@@ -1512,7 +1512,7 @@ mod tests {
             0.0,
             WindowState::Normal,
         );
-        show(&host, home, 0.0, WindowState::Fullscreen);
+        show(&host, home, 100.0, WindowState::Fullscreen);
         host.apply(
             home,
             vec![TabBarEvent::DragStarted {
