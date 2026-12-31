@@ -62,7 +62,7 @@ use crate::ui::theme;
 use degenview_market_core::market::bucket::{Calendar, Grid};
 use degenview_market_core::{Kline, Timeframe};
 use edit::{BoxHandle, Part};
-use eframe::egui::{self, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
+use eframe::egui::{self, Color32, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
 pub(in crate::ui) use menu::toolbar_layer;
 use shape::Screen;
 use std::borrow::Cow;
@@ -830,6 +830,12 @@ pub(in crate::ui) struct DrawingLayer {
     tags: Vec<(Option<u64>, shape::Tag)>,
     /// What the selected drawing covers of the axes, as painted this frame.
     bands: Vec<shape::AxisBand>,
+    /// The start and end date chips of the selected drawing's time span, painted in the plot's
+    /// foot row beside the navigation buttons, never over the time-axis band's highlight.
+    time_chips: Vec<shape::TimeChip>,
+    /// The painted rectangles of the start/end date chips this frame, so the navigation group
+    /// can keep clear of them.
+    pub(in crate::ui) chip_rects: Vec<Rect>,
     /// The text being edited in place.
     text_edit: Option<text_edit::TextEditing>,
     /// The drawings whose note is open (a pin's): view state, never saved or synced.
@@ -2241,26 +2247,21 @@ impl DrawingLayer {
         };
         let on_bars = drawing.stands_on_bars();
         let mut xs = Vec::with_capacity(times.len());
-        for time_ms in times {
+        let mut first_x: Option<f32> = None;
+        let mut last_x: Option<f32> = None;
+        for time_ms in &times {
             let x = proj
                 .place(
                     Anchor {
-                        time_ms,
+                        time_ms: *time_ms,
                         price: 0.0,
                     },
                     on_bars,
                 )
                 .x;
-            // A point on a bar is named after that bar, as a line's own tag is.
-            let time_ms = if on_bars {
-                proj.times.open_of(time_ms)
-            } else {
-                time_ms
-            };
             xs.push(x);
-            if x >= proj.plot.left() && x <= proj.plot.right() {
-                self.add_tag(proj.pane, shape::Tag::Time { x, time_ms, color });
-            }
+            first_x.get_or_insert(x);
+            last_x = Some(x);
         }
         let mut ys = Vec::with_capacity(prices.len());
         for price in prices {
@@ -2276,12 +2277,48 @@ impl DrawingLayer {
             prices: span(&ys),
             color,
         });
+        // The start and end of the time span: one chip per end, painted in the plot's foot row
+        // beside the navigation buttons, never over the time-axis band's highlight. Chip centres
+        // use the same precise projection as the axis tag, so each chip stands vertically above
+        // its line segment end, not at a bar-cell centre.
+        if times.len() >= 2 {
+            let (Some(from_ms), Some(to_ms)) = (times.first().copied(), times.last().copied())
+            else {
+                return;
+            };
+            if from_ms != to_ms {
+                let from_x = first_x.expect("a first time chip x");
+                let to_x = last_x.expect("a last time chip x");
+                if from_x >= proj.plot.left()
+                    && from_x <= proj.plot.right()
+                    && to_x >= proj.plot.left()
+                    && to_x <= proj.plot.right()
+                {
+                    let fill =
+                        Color32::from_rgba_unmultiplied(color[0], color[1], color[2], color[3]);
+                    self.time_chips.push(shape::TimeChip {
+                        pane: proj.pane,
+                        x: from_x,
+                        time_ms: from_ms,
+                        color: fill,
+                    });
+                    self.time_chips.push(shape::TimeChip {
+                        pane: proj.pane,
+                        x: to_x,
+                        time_ms: to_ms,
+                        color: fill,
+                    });
+                }
+            }
+        }
     }
 
     /// Starts a frame's painting: what the passes of every pane add up, until [`Self::end_paint`].
     pub(in crate::ui) fn begin_paint(&mut self) {
         self.tags.clear();
         self.bands.clear();
+        self.time_chips.clear();
+        self.chip_rects.clear();
         self.textures.begin();
     }
 
@@ -2484,7 +2521,7 @@ impl DrawingLayer {
     /// `proj` is the pane whose tags these are, written in its own scale; a time tag is painted
     /// by the pane that first painted its line, and once.
     pub(in crate::ui) fn paint_tags(
-        &self,
+        &mut self,
         painter: &Painter,
         rect: Rect,
         plot: Rect,
@@ -2512,6 +2549,52 @@ impl DrawingLayer {
         // Prices close together move apart, as the axis' other tags do.
         for (y, fill, price) in price_text::stack(prices, style.tag_half_height(), proj.plot) {
             draw::paint_price_tag(painter, y, price, fill, rect, plot, proj, style);
+        }
+        // The selected drawing's start/end date chips in the plot's foot row: beside the
+        // navigation buttons and clear of the time-axis band's highlight. One chip per end.
+        let mut chips = self.time_chips.iter().filter(|chip| chip.pane == proj.pane);
+        if let (Some(from), Some(to)) = (chips.next(), chips.next()) {
+            // While a drag retimes the drawing's ends, pin the chip width to the value it had
+            // when the drag began, so the chip does not pulse as the date/time text changes.
+            let frozen_width = if let Some(Gesture::Edit(edit)) = &self.gesture {
+                edit.originals.first().and_then(|drawing| {
+                    let (times, _) = drawing.axis_values();
+                    if times.len() >= 2 {
+                        let (Some(from_ms), Some(to_ms)) =
+                            (times.first().copied(), times.last().copied())
+                        else {
+                            return None;
+                        };
+                        if from_ms == to_ms {
+                            return None;
+                        }
+                        Some(draw::chip_width_for_times(
+                            painter, style, time_text, from_ms, to_ms,
+                        ))
+                    } else {
+                        None
+                    }
+                })
+            } else {
+                None
+            };
+            let (from_rect, to_rect) = draw::paint_time_chips(
+                painter,
+                &draw::TimeChipArgs {
+                    plot,
+                    from_x: from.x,
+                    from_time_ms: from.time_ms,
+                    from_color: from.color,
+                    to_x: to.x,
+                    to_time_ms: to.time_ms,
+                    to_color: to.color,
+                    style,
+                    time_text,
+                    frozen_width,
+                },
+            );
+            self.chip_rects.push(from_rect);
+            self.chip_rects.push(to_rect);
         }
     }
 

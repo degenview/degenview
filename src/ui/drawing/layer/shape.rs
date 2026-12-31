@@ -17,7 +17,7 @@ use crate::model::drawings::style::{DrawingStyle, LineEnd, MiddleLine};
 use crate::model::{ArrowDirection, Drawing, Geometry};
 use crate::ui::chart::series;
 use crate::ui::drawing::geometry as geo;
-use eframe::egui::{self, Mesh, Pos2, Rect, Vec2, pos2};
+use eframe::egui::{self, Color32, Mesh, Pos2, Rect, Vec2, pos2};
 use std::sync::{Arc, OnceLock};
 
 /// A grab point on a shape.
@@ -156,6 +156,16 @@ pub(super) struct AxisBand {
     pub times: Option<(f32, f32)>,
     pub prices: Option<(f32, f32)>,
     pub color: Rgba,
+}
+
+/// The start/end date chip of a selected drawing's time span: one chip per end, painted in the
+/// plot's foot row beside the navigation buttons, never over the time-axis band's highlight.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct TimeChip {
+    pub pane: Option<u64>,
+    pub x: f32,
+    pub time_ms: i64,
+    pub color: Color32,
 }
 
 /// A price printed beside the end of a line, pushed away from it along `outward`.

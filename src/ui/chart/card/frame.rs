@@ -155,6 +155,8 @@ pub(super) struct Written<'a> {
     pub tables: &'a [Rect],
     /// Where the DegenView mark stands, in the lowest pane.
     pub brand_mark: Option<Rect>,
+    /// Where the selected drawing's start/end date chips stand, in the plot's foot row.
+    pub chip_rects: &'a [Rect],
     /// How far down the status line and the legend reach.
     pub readouts_bottom: f32,
 }
@@ -1177,6 +1179,7 @@ impl ChartCard {
                 Written {
                     tables: &tables,
                     brand_mark: mark,
+                    chip_rects: &layer.chip_rects,
                     readouts_bottom: status_bottom,
                 },
             );

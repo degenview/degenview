@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "A drawing's start/end date chips no longer hide the chart's navigation buttons; the buttons slide aside to stay clickable.",
+      "de": "Die Anfangs- und Enddatum-Chips einer Zeichnung verdecken die Navigationsschaltflächen des Charts nicht mehr; die Schaltflächen gleiten zur Seite, um klickbar zu bleiben.",
+      "es": "Las fichas de fecha de inicio y fin de un dibujo ya no ocultan los botones de navegación del gráfico; los botones se desplazan a un lado para seguir siendo clicables.",
+      "hi": "एक चित्रांकन की प्रारंभ/अंत तिथि चिप्स अब चार्ट के नेविगेशन बटन को नहीं छिपाते; बटन हटकर क्लिक करने योग्य बने रहते हैं।",
+      "pl": "Chipy daty początkowej i końcowej rysunku już nie zasłaniają przycisków nawigacji wykresu; przyciski zsuwają się na bok, pozostając klikalne.",
+      "ru": "Чипы начальной и конечной даты рисунка больше не закрывают кнопки навигации графика; кнопки сдвигаются в сторону, чтобы оставаться кликабельными.",
+      "zh": "图注的起止日期芯片不再遮挡图表的导航按钮；按钮会滑到一旁，保持可点击。",
+      "zh-Hant": "圖註的起止日期晶片不再遮擋圖表的導覽按鈕；按鈕會滑到一旁，保持可點擊。"
+    }
+  }
+]

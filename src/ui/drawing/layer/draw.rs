@@ -17,6 +17,7 @@ use crate::ui::chart::price_text;
 use crate::ui::drawing::geometry as geo;
 use crate::ui::drawing::geometry::line as lines;
 use crate::ui::drawing::render::{self, ArrowReadout, HandleGlyph};
+use crate::ui::kit::fit::keep_within;
 use crate::ui::{chart::series, theme};
 use eframe::egui::{
     self, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2,
@@ -1393,4 +1394,338 @@ pub(super) fn paint_locked_frame(painter: &Painter, bounds: Rect, backdrop: Back
         Stroke::new(1.0, render::mark_color(backdrop.at(bounds.center().y))),
         StrokeKind::Outside,
     );
+}
+
+/// The gap between the two start/end date chips in the plot's foot row.
+const TIME_CHIP_GAP: f32 = 2.0;
+
+/// The padding inside each date chip, left and right of the text.
+const TIME_CHIP_PADDING: f32 = 6.0;
+/// The height of each date chip.
+const TIME_CHIP_HEIGHT: f32 = 18.0;
+
+/// The chip width that [`time_chip_rects`] would use for `from_ms`/`to_ms`: the wider of the two
+/// rendered labels plus padding. Used to pin the chip width while a drag retimes the ends, so
+/// the chip does not pulse as the text changes.
+pub(super) fn chip_width_for_times(
+    painter: &Painter,
+    style: &CanvasStyle,
+    time_text: &dyn Fn(i64) -> String,
+    from_ms: i64,
+    to_ms: i64,
+) -> f32 {
+    let chip_padding = TIME_CHIP_PADDING;
+    let ink = Color32::WHITE;
+    let from_words = painter.layout_no_wrap(time_text(from_ms), style.time_font(), ink);
+    let to_words = painter.layout_no_wrap(time_text(to_ms), style.time_font(), ink);
+    from_words.size().x.max(to_words.size().x) + 2.0 * chip_padding
+}
+
+/// The rectangles of the two start/end date chips, computed but not painted. `from_x`/`to_x`
+/// are the chip centres before separation; when the chips would overlap they move outward
+/// symmetrically (at most twice) so they stay centred about their midpoint. Each chip is kept
+/// whole inside `plot` horizontally.
+pub(super) fn time_chip_rects(plot: Rect, from_x: f32, to_x: f32, width: f32) -> (Rect, Rect) {
+    let half = width / 2.0;
+    let chip_y = plot.bottom() - TIME_CHIP_GAP - TIME_CHIP_HEIGHT;
+
+    let mut from_center = from_x;
+    let mut to_center = to_x;
+    let mut from_rect =
+        Rect::from_center_size(pos2(from_center, chip_y), vec2(width, TIME_CHIP_HEIGHT));
+    let mut to_rect =
+        Rect::from_center_size(pos2(to_center, chip_y), vec2(width, TIME_CHIP_HEIGHT));
+    // Symmetric outward separation: from moves left, to moves right by the same delta, at most
+    // twice, so the centre stays put and the chips never overlap.
+    for _ in 0..2 {
+        if from_rect.right() > to_rect.left() {
+            let overlap = from_rect.right() - to_rect.left();
+            let delta = overlap / 2.0 + TIME_CHIP_GAP;
+            from_center -= delta;
+            to_center += delta;
+            from_rect =
+                Rect::from_center_size(pos2(from_center, chip_y), vec2(width, TIME_CHIP_HEIGHT));
+            to_rect =
+                Rect::from_center_size(pos2(to_center, chip_y), vec2(width, TIME_CHIP_HEIGHT));
+        } else {
+            break;
+        }
+    }
+
+    // Keep each chip whole inside the plot horizontally.
+    from_center = keep_within(from_center, plot.left() + half, plot.right() - half);
+    to_center = keep_within(to_center, plot.left() + half, plot.right() - half);
+    (
+        Rect::from_center_size(pos2(from_center, chip_y), vec2(width, TIME_CHIP_HEIGHT)),
+        Rect::from_center_size(pos2(to_center, chip_y), vec2(width, TIME_CHIP_HEIGHT)),
+    )
+}
+
+/// Arguments for [`paint_time_chips`]: one start/end date chip each, painted in the plot's foot
+/// row beside the navigation buttons, clear of the time-axis band's highlight. `frozen_width`,
+/// when set, pins the chip width while a drag retimes the ends, so the chip does not pulse as
+/// the date/time text changes.
+pub(super) struct TimeChipArgs<'a> {
+    pub plot: Rect,
+    pub from_x: f32,
+    pub from_time_ms: i64,
+    pub from_color: Color32,
+    pub to_x: f32,
+    pub to_time_ms: i64,
+    pub to_color: Color32,
+    pub style: &'a CanvasStyle,
+    pub time_text: &'a dyn Fn(i64) -> String,
+    pub frozen_width: Option<f32>,
+}
+
+/// The start/end date chips of a selected drawing's time span: painted in the plot's foot row
+/// beside the navigation buttons, clear of the time-axis band's highlight. Returns the painted
+/// chip rectangles so the navigation group can keep clear of them.
+pub(super) fn paint_time_chips(painter: &Painter, args: &TimeChipArgs<'_>) -> (Rect, Rect) {
+    let chip_padding = TIME_CHIP_PADDING;
+
+    let from_fill = args.from_color;
+    let to_fill = args.to_color;
+    let from_ink = price_text::on_color(from_fill);
+    let to_ink = price_text::on_color(to_fill);
+
+    let from_words = painter.layout_no_wrap(
+        (args.time_text)(args.from_time_ms),
+        args.style.time_font(),
+        from_ink,
+    );
+    let to_words = painter.layout_no_wrap(
+        (args.time_text)(args.to_time_ms),
+        args.style.time_font(),
+        to_ink,
+    );
+    let width = args
+        .frozen_width
+        .unwrap_or_else(|| from_words.size().x.max(to_words.size().x) + 2.0 * chip_padding);
+
+    let (from_rect, to_rect) = time_chip_rects(args.plot, args.from_x, args.to_x, width);
+
+    painter.rect_filled(from_rect, 3.0, from_fill);
+    painter.rect_filled(to_rect, 3.0, to_fill);
+    painter.galley(
+        from_rect.center() - from_words.size() / 2.0,
+        from_words,
+        from_ink,
+    );
+    painter.galley(to_rect.center() - to_words.size() / 2.0, to_words, to_ink);
+    (from_rect, to_rect)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::chart::canvas::CanvasStyle;
+    use eframe::egui::{Context, RawInput};
+
+    fn style() -> CanvasStyle {
+        CanvasStyle::resolve(&Default::default())
+    }
+
+    fn painted_chip_rects(centres: [f32; 2]) -> (Rect, Rect) {
+        let ctx = Context::default();
+        let plot = Rect::from_min_max(Pos2::ZERO, Pos2::new(400.0, 300.0));
+        let time_text = |_| "14 Nov '23   22:13".to_owned();
+        let mut output = ctx.run_ui(RawInput::default(), |ui| {
+            let style = style();
+            super::paint_time_chips(
+                ui.painter(),
+                &super::TimeChipArgs {
+                    plot,
+                    from_x: centres[0],
+                    from_time_ms: 1_700_000_000_000,
+                    from_color: Color32::RED,
+                    to_x: centres[1],
+                    to_time_ms: 1_700_000_000_000 + 3_600_000,
+                    to_color: Color32::BLUE,
+                    style: &style,
+                    time_text: &time_text,
+                    frozen_width: None,
+                },
+            );
+        });
+        output.textures_delta.clear();
+        let painted = output
+            .shapes
+            .iter()
+            .filter_map(|clipped| {
+                if let eframe::egui::Shape::Rect(shape) = &clipped.shape {
+                    Some(shape.rect)
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(painted.len(), 2, "two chips painted");
+        (painted[0], painted[1])
+    }
+
+    #[test]
+    fn well_separated_time_chips_do_not_move() {
+        let (a, b) = painted_chip_rects([50.0, 350.0]);
+        assert!(!a.intersects(b), "chips do not overlap");
+        assert!((a.center().x - 50.0).abs() < 1.0, "left chip stays put");
+        assert!((b.center().x - 350.0).abs() < 1.0, "right chip stays put");
+    }
+
+    #[test]
+    fn overlapping_time_chips_separate_symmetrically() {
+        let (a, b) = painted_chip_rects([100.0, 120.0]);
+        assert!(!a.intersects(b), "overlapping chips are separated");
+        // Symmetric about the original midpoint (100 + 120) / 2 = 110.
+        let mid = (a.center().x + b.center().x) / 2.0;
+        assert!(
+            (mid - 110.0).abs() < 2.0,
+            "separation stays symmetric: {mid}"
+        );
+        // Both chips stay inside the plot horizontally.
+        let plot = Rect::from_min_max(Pos2::ZERO, Pos2::new(400.0, 300.0));
+        assert!(plot.contains_rect(a));
+        assert!(plot.contains_rect(b));
+    }
+
+    #[test]
+    fn time_chip_rects_are_returned_for_navigation_to_avoid() {
+        let plot = Rect::from_min_max(Pos2::ZERO, Pos2::new(400.0, 300.0));
+        let (from, to) = super::time_chip_rects(plot, 50.0, 350.0, 100.0);
+        assert!(!from.intersects(to));
+        assert!((from.center().x - 50.0).abs() < 1.0);
+        assert!((to.center().x - 350.0).abs() < 1.0);
+        assert!(plot.contains_rect(from));
+        assert!(plot.contains_rect(to));
+    }
+
+    #[test]
+    fn time_chip_rects_separate_overlapping_chips() {
+        let plot = Rect::from_min_max(Pos2::ZERO, Pos2::new(400.0, 300.0));
+        let (from, to) = super::time_chip_rects(plot, 100.0, 120.0, 40.0);
+        assert!(!from.intersects(to));
+        let mid = (from.center().x + to.center().x) / 2.0;
+        assert!((mid - 110.0).abs() < 2.0);
+        assert!(plot.contains_rect(from));
+        assert!(plot.contains_rect(to));
+    }
+
+    #[test]
+    fn time_chip_rects_stay_inside_plot_at_edges() {
+        let plot = Rect::from_min_max(Pos2::ZERO, Pos2::new(400.0, 300.0));
+        let (from, to) = super::time_chip_rects(plot, 0.0, 400.0, 100.0);
+        assert!(plot.contains_rect(from));
+        assert!(plot.contains_rect(to));
+    }
+
+    #[test]
+    fn chip_width_for_times_is_stable_across_retiming() {
+        use std::cell::Cell;
+        let ctx = Context::default();
+        let time_text = |ms| format!("{ms}");
+        let width = Cell::new(0.0);
+        let mut output = ctx.run_ui(RawInput::default(), |ui| {
+            let style = style();
+            width.set(super::chip_width_for_times(
+                ui.painter(),
+                &style,
+                &time_text,
+                1_700_000_000_000,
+                1_700_000_000_000 + 3_600_000,
+            ));
+        });
+        output.textures_delta.clear();
+        let width_again = Cell::new(0.0);
+        let mut output = ctx.run_ui(RawInput::default(), |ui| {
+            let style = style();
+            width_again.set(super::chip_width_for_times(
+                ui.painter(),
+                &style,
+                &time_text,
+                1_700_000_000_000,
+                1_700_000_000_000 + 3_600_000,
+            ));
+        });
+        output.textures_delta.clear();
+        assert!(
+            (width.get() - width_again.get()).abs() < 0.01,
+            "frozen width is stable: {} vs {}",
+            width.get(),
+            width_again.get()
+        );
+    }
+
+    #[test]
+    fn paint_time_chips_uses_frozen_width_instead_of_retimed_text() {
+        let ctx = Context::default();
+        let plot = Rect::from_min_max(Pos2::ZERO, Pos2::new(400.0, 300.0));
+        let time_text = |_| "a long date string that would make a wide chip".to_owned();
+        let short = |_| "short".to_owned();
+        let auto_width = {
+            let mut output = ctx.run_ui(RawInput::default(), |ui| {
+                let style = style();
+                super::paint_time_chips(
+                    ui.painter(),
+                    &super::TimeChipArgs {
+                        plot,
+                        from_x: 100.0,
+                        from_time_ms: 0,
+                        from_color: Color32::RED,
+                        to_x: 300.0,
+                        to_time_ms: 0,
+                        to_color: Color32::BLUE,
+                        style: &style,
+                        time_text: &time_text,
+                        frozen_width: None,
+                    },
+                );
+            });
+            output.textures_delta.clear();
+            let mut rects = output.shapes.iter().filter_map(|s| {
+                if let eframe::egui::Shape::Rect(shape) = &s.shape {
+                    Some(shape.rect.width())
+                } else {
+                    None
+                }
+            });
+            rects.next().expect("first chip")
+        };
+        let frozen_width = {
+            let mut output = ctx.run_ui(RawInput::default(), |ui| {
+                let style = style();
+                super::paint_time_chips(
+                    ui.painter(),
+                    &super::TimeChipArgs {
+                        plot,
+                        from_x: 100.0,
+                        from_time_ms: 0,
+                        from_color: Color32::RED,
+                        to_x: 300.0,
+                        to_time_ms: 0,
+                        to_color: Color32::BLUE,
+                        style: &style,
+                        time_text: &short,
+                        frozen_width: Some(60.0),
+                    },
+                );
+            });
+            output.textures_delta.clear();
+            let mut rects = output.shapes.iter().filter_map(|s| {
+                if let eframe::egui::Shape::Rect(shape) = &s.shape {
+                    Some(shape.rect.width())
+                } else {
+                    None
+                }
+            });
+            rects.next().expect("first chip")
+        };
+        assert!(
+            (frozen_width - 60.0).abs() < 0.5,
+            "frozen width: {frozen_width}"
+        );
+        assert!(
+            auto_width > frozen_width,
+            "auto width {auto_width} exceeds frozen width"
+        );
+    }
 }
