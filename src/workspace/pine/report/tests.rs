@@ -314,7 +314,16 @@ fn starting_a_replay_never_shows_the_live_report_with_its_later_trades() {
         rig.workspace.report_shown(),
         Some(Shown::Report { .. })
     ));
+    // MCP reads the same runs, and is no more given the live one.
+    let read = |rig: &ScriptRig| {
+        let views = rig
+            .workspace
+            .pine_instance_views(rig.chart, Some(first), true);
+        views.expect("the chart").remove(0).run
+    };
+    assert!(read(&rig).is_none());
     rig.settle_scripts();
+    assert!(read(&rig).is_some());
     let Some(Shown::Report { visual, .. }) = rig.workspace.report_shown() else {
         panic!("the replay's own report");
     };
