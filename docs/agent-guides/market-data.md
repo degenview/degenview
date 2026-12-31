@@ -301,8 +301,9 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
     against the readings of those midnights.
   - **The global feed's holes.** It states `ethDominance` 0 before about November 2020: the indices
     Ether is part of (`ETH.D`, `TOTAL3`, `OTHERS`, `OTHERS.D`) read Ether's own daily caps there
-    (`with_ether`). It states `btcDominance` 0 on five days of 2019 and 2020: such a reading is left out
-    (`windows::readings`). `ETH.D`, `OTHERS` and `OTHERS.D` are charted from July 2017, where
+    (`with_ether`). It states `btcDominance` 0 on some days and hours of 2019 and 2020, and 0.0011
+    at 2025-11-01 21:00 (a `TOTAL2` wick of the whole market): a reading with a share under 1 % is left
+    out (`windows::readings`). `ETH.D`, `OTHERS` and `OTHERS.D` are charted from July 2017, where
     TradingView's `ETH.D` begins and before which its `TOTAL` barely counts Ether. Two weekly points
     sit either side of the week of July 2017 when TradingView widened its list. A factor read between
     two months never makes the shares more than the whole, and Bitcoin and Ether never take all of the
@@ -391,7 +392,15 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   `crypto_cap_tether_1h`, `crypto_cap_tether_1d`, `crypto_cap_coin_1h`, `crypto_cap_coin_1d`; never renamed), the open window for 60 s,
   5 and 30 minutes, a failed request served from what was kept however old. The first candle of a
   series whose first window does not reach the start of the history (2013-04-29) is left out: the
-  window cut it. No older-history paging (`Candles::Newest`).
+  window cut it.
+- **Older history** (`Candles::Ranged`). A chart pages back from its newest candles to the start of
+  the history, as for any venue. A page is built by the same rule as the newest candles (`plan::plan`
+  takes where it ends and, apart from that, now, which alone places the cuts), with its coin histories
+  read up to its end; one that ends in the past takes no newest reading. An empty page is the start of
+  that index's history. That includes a page the website answers with no readings: any range ending
+  before late December 2013 gets none (seen 2026-12-31), so pages stop at October 2013. Pages are not held by the app
+  (`OlderPages::Refetch`): they are folded again from the kept windows, so they follow the factors and
+  spacings as those move.
 - **Cost of a chart** (counted 2026-12-08, 500 candles): a cold start asks 1 window of five-minute
   readings for a 5m chart, 3 for 1h, 5 for 1D and 1W, and 8 for `USDT.D` at 1D (Tether's hourly and
   daily windows added), **plus the listing (1)** unless it was read in the last five minutes: 2, 4, 6
