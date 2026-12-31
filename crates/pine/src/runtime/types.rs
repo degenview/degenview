@@ -57,6 +57,8 @@ pub struct RuntimeContext {
     /// body keep separate histories per call site.
     pub site_prefix: usize,
     pub depth: usize,
+    /// How many loops are running, those around the call of the function that is running included.
+    pub loops: usize,
     /// The library whose code is running (`user/name/version`); None for the script itself.
     pub scope: Option<String>,
     /// Inside a user function: the locals the body reads a history of (`value[1]`), which keep a
@@ -73,6 +75,7 @@ impl RuntimeContext {
             intrabar_names: HashSet::new(),
             site_prefix: 0,
             depth: 0,
+            loops: 0,
             scope: None,
             history_locals: None,
         }

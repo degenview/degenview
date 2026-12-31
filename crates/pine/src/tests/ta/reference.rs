@@ -2,11 +2,11 @@
 //! definition. Each test plots both and compares them bar by bar (the same bars, `na` where the
 //! other is `na`), on a random walk, so a built-in that drifts from its definition fails here.
 
-use super::varip::live_bar;
 use crate::fixtures::{bars, run_script};
+use crate::tests::varip::live_bar;
 
 /// The plotted series of `source`, one `Vec` per `plot`, over `count` one-minute bars.
-pub(super) fn plots(source: &str, count: usize) -> Vec<Vec<Option<f64>>> {
+pub(in crate::tests) fn plots(source: &str, count: usize) -> Vec<Vec<Option<f64>>> {
     let data = bars(count, 60_000);
     let session = run_script(source, &data, false, |_| {});
     session
@@ -676,29 +676,6 @@ plot(sometimes ? 2 * ta.tr / close : na)
     assert!(plotted[0].iter().flatten().count() > 150);
 }
 
-#[test]
-fn a_conditional_supertrend_follows_the_reference_code() {
-    let source = format!(
-        "//@version=6
-indicator(\"Conditional supertrend\", overlay = true)
-{SUPERTREND_REFERENCE}
-sometimes = bar_index % 3 == 1
-float line = na
-float expected = na
-if sometimes
-    [built, direction] = ta.supertrend(3, 4)
-    line := built
-    [wanted, wantedDirection] = f_supertrend(3, 4)
-    expected := wanted
-plot(line)
-plot(expected)
-"
-    );
-    let plotted = plots(&source, 900);
-    assert_same("line", &plotted[0], &plotted[1]);
-    assert!(plotted[0].iter().flatten().count() > 100);
-}
-
 /// The reference code for `ta.dmi`, written out from its definition: the directional movement
 /// and the true range smoothed with `ta.rma`, ADX as the smoothed directional index.
 const DMI_REFERENCE: &str = "
@@ -1002,15 +979,10 @@ plot(adx)
 /// Pine logs print them (`tests/data/tradingview-true-range-family.log`): `A` lines carry the bar and
 /// what `ta.tr`, `ta.atr(14)`, `ta.supertrend(3, 10)`, `ta.kc(close, 20, 1.5)` and `ta.dmi(14, 9)`
 /// gave on it; `B` lines what the same calls gave inside `if bar_index % 3 == 1`.
-///
-/// One column is not compared: a conditional `ta.supertrend`. TradingView's built-in prints `0` on
-/// some of its first calls and then a band that is neither the reference code's nor the chart's
-/// (the reference code run conditionally is what `a_conditional_supertrend_follows_the_reference_code`
-/// pins); nothing in the documentation says what it is, so it is left as it was.
 #[test]
 fn the_true_range_family_matches_tradingview_over_eighty_bars() {
     use degenview_market_core::Kline;
-    let text = include_str!("data/tradingview-true-range-family.log");
+    let text = include_str!("../data/tradingview-true-range-family.log");
     let parse = |t: &str| -> f64 {
         if t == "NaN" {
             f64::NAN
@@ -1094,9 +1066,6 @@ plot(gAdx)
         let wanted: Vec<f64> = a.iter().chain(b).copied().collect();
         let names: Vec<&str> = a_names.iter().chain(&b_names).copied().collect();
         for (k, name) in names.iter().enumerate() {
-            if *name == "gSt" {
-                continue;
-            }
             let got = output.plots[k].values[bar];
             let w = wanted[k];
             let ok = match got {
@@ -1183,7 +1152,7 @@ plot(wantedDirection)
 #[test]
 fn the_true_range_family_matches_tradingview_with_other_inputs_and_deeper_history() {
     use degenview_market_core::Kline;
-    let text = include_str!("data/tradingview-true-range-inputs.log");
+    let text = include_str!("../data/tradingview-true-range-inputs.log");
     let parse = |t: &str| -> f64 {
         if t == "NaN" {
             f64::NAN
@@ -1630,7 +1599,7 @@ pub(super) fn assert_matches_log(
 /// 120 bars.
 #[test]
 fn a_missing_source_bar_gives_what_tradingview_gives() {
-    let text = include_str!("data/tradingview-missing-bars.log");
+    let text = include_str!("../data/tradingview-missing-bars.log");
     let mut source = String::from("//@version=6\nindicator(\"Missing\", overlay = true)\n");
     source.push_str("src = bar_index % 37 == 0 ? na : close\n");
     source.push_str("[bbm, bbu, bbl] = ta.bb(src, 20, 2)\n");
@@ -1815,8 +1784,11 @@ plot(na(src) or slots.size() < 10 ? na : weighted / 55)
 /// the 18 results of the functions this change rewrote.
 #[test]
 fn a_run_of_missing_bars_gives_what_tradingview_gives() {
-    let data = logged_bars(include_str!("data/tradingview-missing-bars.log"));
-    let rows = logged_rows(include_str!("data/tradingview-missing-bar-runs.log"), 'D');
+    let data = logged_bars(include_str!("../data/tradingview-missing-bars.log"));
+    let rows = logged_rows(
+        include_str!("../data/tradingview-missing-bar-runs.log"),
+        'D',
+    );
     assert_eq!(rows.len(), 100);
     let columns = [
         ("ta.ema(10)", "ta.ema(src, 10)"),
@@ -1855,7 +1827,7 @@ fn a_run_of_missing_bars_gives_what_tradingview_gives() {
 /// far back. `A` lines are the bars.
 #[test]
 fn windows_over_long_and_sparse_gaps_give_what_tradingview_gives() {
-    let text = include_str!("data/tradingview-missing-bar-windows.log");
+    let text = include_str!("../data/tradingview-missing-bar-windows.log");
     let data = logged_bars(text);
     assert_eq!(data.len(), 100);
     let patterns = [
@@ -1926,7 +1898,7 @@ fn timed_log(text: &str) -> (Vec<degenview_market_core::Kline>, Vec<(usize, Vec<
 /// (BINANCE:BTCUSDT 1h, bars 0-59). Without an anchor it restarts each day and is never `na`.
 #[test]
 fn the_first_wma_and_anchored_vwap_values_match_tradingview() {
-    let (data, rows) = timed_log(include_str!("data/tradingview-wma-vwap-start.log"));
+    let (data, rows) = timed_log(include_str!("../data/tradingview-wma-vwap-start.log"));
     assert_eq!(rows.len(), 60);
     let columns = [
         ("wma(q, 3)", "ta.wma(q, 3)"),
@@ -1957,7 +1929,7 @@ fn the_first_wma_and_anchored_vwap_values_match_tradingview() {
 /// (BINANCE:BTCUSDT 1h, bars 0-49): it is not replaced by the close.
 #[test]
 fn a_missing_source_leaves_vwap_na_until_the_next_anchor_like_tradingview() {
-    let (data, rows) = timed_log(include_str!("data/tradingview-vwap-missing-source.log"));
+    let (data, rows) = timed_log(include_str!("../data/tradingview-vwap-missing-source.log"));
     assert_eq!(rows.len(), 50);
     let columns = [
         ("daily", "ta.vwap(r)"),
@@ -2078,7 +2050,7 @@ plot(ta.hma(x, 4))"
 /// over chart bars shows only here.
 #[test]
 fn calls_made_on_some_bars_only_match_tradingview() {
-    let text = include_str!("data/tradingview-conditional-windows.log");
+    let text = include_str!("../data/tradingview-conditional-windows.log");
     let data = logged_bars(text);
     assert_eq!(data.len(), 80);
     let blocks = [
@@ -2139,7 +2111,7 @@ const CONDITIONAL_COLUMNS: [(&str, &str); 17] = [
 /// engine agree; the rest is described in `docs/pine-ta-parity.md`.
 #[test]
 fn calls_that_look_back_match_tradingview_on_some_bars_only() {
-    let text = include_str!("data/tradingview-conditional-lookbacks.log");
+    let text = include_str!("../data/tradingview-conditional-lookbacks.log");
     let data = logged_bars(text);
     assert_eq!(data.len(), 80);
     let blocks = [
@@ -2194,9 +2166,8 @@ fn calls_that_look_back_match_tradingview_on_some_bars_only() {
 /// What the probe logged, in order, and the call patterns on which the engine matches each.
 const LOOKBACK_COLUMNS: [(&str, &str, &str); 22] = [
     ("ta.dev", "ta.dev(SRC, 5)", "PQRU"),
-    // TradingView's running sums go wrong when bars are skipped.
-    ("ta.linreg", "ta.linreg(SRC, 5, 0)", "U"),
-    ("ta.linreg offset 2", "ta.linreg(SRC, 5, 2)", "U"),
+    ("ta.linreg", "ta.linreg(SRC, 5, 0)", "PQRU"),
+    ("ta.linreg offset 2", "ta.linreg(SRC, 5, 2)", "PQRU"),
     ("ta.alma", "ta.alma(SRC, 5, 0.85, 6)", "PQRU"),
     ("ta.swma", "ta.swma(SRC)", "PQRU"),
     ("ta.change", "ta.change(SRC)", "PQRU"),
@@ -2204,17 +2175,16 @@ const LOOKBACK_COLUMNS: [(&str, &str, &str); 22] = [
     ("ta.mom", "ta.mom(SRC, 3)", "PQRU"),
     ("ta.roc", "ta.roc(SRC, 3)", "PQRU"),
     ("ta.cog", "ta.cog(SRC, 5)", "PQRU"),
-    ("ta.rci", "ta.rci(SRC, 5)", ""),
-    // Over a missing value TradingView's percentiles follow no rule found.
+    ("ta.rci", "ta.rci(SRC, 5)", "PQRU"),
     (
         "ta.percentile_nearest_rank",
         "ta.percentile_nearest_rank(SRC, 5, 50)",
-        "P",
+        "PQRU",
     ),
     (
         "ta.percentile_linear_interpolation",
         "ta.percentile_linear_interpolation(SRC, 5, 40)",
-        "P",
+        "PQRU",
     ),
     ("ta.pivothigh", "ta.pivothigh(SRC, 2, 2)", "PQRU"),
     ("ta.pivotlow", "ta.pivotlow(SRC, 2, 2)", "PQRU"),
@@ -2232,7 +2202,7 @@ const LOOKBACK_COLUMNS: [(&str, &str, &str); 22] = [
 /// some bars compares with the bar before (BINANCE:BTCUSDT 1h, bars 0-119).
 #[test]
 fn crosses_over_missing_values_match_tradingview() {
-    let text = include_str!("data/tradingview-cross-gaps.log");
+    let text = include_str!("../data/tradingview-cross-gaps.log");
     let mut data = Vec::new();
     let mut rows = Vec::new();
     for (bar, line) in text.lines().enumerate() {
@@ -2631,9 +2601,9 @@ plot(request.security(syminfo.tickerid, \"5\", f_stdev(bar_index % 7 == 3 ? na :
 /// bar without a call holds the last value, and the others read the series of their own calls.
 #[test]
 fn conditional_calls_over_a_missing_bar_match_tradingview() {
-    let data = logged_bars(include_str!("data/tradingview-missing-bars.log"));
+    let data = logged_bars(include_str!("../data/tradingview-missing-bars.log"));
     let rows = logged_rows(
-        include_str!("data/tradingview-missing-bars-conditional.log"),
+        include_str!("../data/tradingview-missing-bars-conditional.log"),
         'E',
     );
     assert_eq!(rows.len(), 33);
@@ -2860,7 +2830,7 @@ plot(ta.percentile_nearest_rank(close, 20, 30))
 /// on a bar without a range, which no bar of this data is (it is the formula's 0 / 0, unmeasured).
 #[test]
 fn flat_windows_give_what_tradingview_gives() {
-    let text = include_str!("data/tradingview-flat-windows.log");
+    let text = include_str!("../data/tradingview-flat-windows.log");
     let data = logged_bars(text);
     let rows = logged_rows(text, 'C');
     let mut source = String::from("//@version=6\nindicator(\"Flat\", overlay = true)\n");
@@ -2976,8 +2946,11 @@ const FLAT_WINDOW_COLUMNS: [(&str, &str); 20] = [
 /// columns are calls made on every third bar only, so each reads the series of its own calls.
 #[test]
 fn flat_window_edges_give_what_tradingview_gives() {
-    let data = logged_bars(include_str!("data/tradingview-flat-windows.log"));
-    let rows = logged_rows(include_str!("data/tradingview-flat-windows-edges.log"), 'C');
+    let data = logged_bars(include_str!("../data/tradingview-flat-windows.log"));
+    let rows = logged_rows(
+        include_str!("../data/tradingview-flat-windows-edges.log"),
+        'C',
+    );
     let mut source = String::from("//@version=6\nindicator(\"Edges\", overlay = true)\n");
     source.push_str(
         "flat = (bar_index >= 40 and bar_index < 80) or (bar_index >= 100 and bar_index < 106) ? 1000.0 : close\n\
@@ -3177,20 +3150,19 @@ fn probe_columns(series: &str, length: usize) -> Vec<String> {
         .collect()
 }
 
-const LINREG: &str = "ta.linreg";
 const PERCENTILE: &str = "ta.percentile_";
 
 /// A call that starts late (bar 61), pauses for sixty bars and starts again (BINANCE:BTCUSDT 1h).
 #[test]
 fn a_late_and_paused_conditional_call_matches_tradingview() {
     assert_probe_matches(
-        include_str!("data/tradingview-conditional-late-start.log"),
+        include_str!("../data/tradingview-conditional-late-start.log"),
         'L',
         "",
         "bar_index >= 60 and bar_index < 90 and bar_index % 3 == 1 \
          or bar_index >= 150 and bar_index < 185 and bar_index % 4 != 2",
         &probe_columns("close", 5),
-        &[LINREG],
+        &[],
     );
 }
 
@@ -3199,7 +3171,7 @@ fn a_late_and_paused_conditional_call_matches_tradingview() {
 /// every third bar (`G`).
 #[test]
 fn long_changing_and_gappy_conditional_calls_match_tradingview() {
-    let text = include_str!("data/tradingview-conditional-untried.log");
+    let text = include_str!("../data/tradingview-conditional-untried.log");
     let third = "bar_index % 3 == 1";
     assert_probe_matches(
         text,
@@ -3207,7 +3179,7 @@ fn long_changing_and_gappy_conditional_calls_match_tradingview() {
         "",
         "bar_index % 3 == 1 and bar_index < 150 or bar_index >= 170",
         &probe_columns("close", 30),
-        &[LINREG],
+        &[],
     );
     assert_probe_matches(
         text,
@@ -3215,7 +3187,7 @@ fn long_changing_and_gappy_conditional_calls_match_tradingview() {
         "n = 2 + bar_index % 5",
         third,
         &VARYING_COLUMNS.map(String::from),
-        &[LINREG, PERCENTILE],
+        &[PERCENTILE],
     );
     assert_probe_matches(
         text,
@@ -3223,7 +3195,7 @@ fn long_changing_and_gappy_conditional_calls_match_tradingview() {
         "g = bar_index % 20 >= 7 and bar_index % 20 <= 12 ? na : close",
         third,
         &probe_columns("g", 5),
-        &[LINREG, PERCENTILE],
+        &[],
     );
     let others = OTHER_COLUMNS.map(String::from);
     assert_probe_matches(
@@ -3257,7 +3229,7 @@ fn conditional_calls_on_a_stock_chart_match_tradingview() {
         "array.get(ta.pivot_point_levels(\"Traditional\", bar_index % 12 == 4), 0)",
     ];
     assert_probe_matches(
-        include_str!("data/tradingview-conditional-stock.log"),
+        include_str!("../data/tradingview-conditional-stock.log"),
         'O',
         "",
         "bar_index < 30 or bar_index % 7 < 3",
@@ -3270,7 +3242,7 @@ fn conditional_calls_on_a_stock_chart_match_tradingview() {
 /// changing length (`H`).
 #[test]
 fn pivot_ties_and_skipped_sar_calls_match_tradingview() {
-    let text = include_str!("data/tradingview-conditional-untried.log");
+    let text = include_str!("../data/tradingview-conditional-untried.log");
     let source = "//@version=6
 indicator(\"Ties\")
 s = float((bar_index * 7 + int(bar_index / 3)) % 4)
@@ -3308,7 +3280,7 @@ plot(ta.percentile_nearest_rank(close, n, 50))
 /// same (`I`).
 #[test]
 fn pivots_over_missing_values_and_skipped_bars_match_tradingview() {
-    let text = include_str!("data/tradingview-conditional-untried.log");
+    let text = include_str!("../data/tradingview-conditional-untried.log");
     let calls = [
         "ta.pivothigh(X, 2, 2)",
         "ta.pivotlow(X, 2, 2)",
@@ -3346,7 +3318,7 @@ g = hole ? na : s
 /// TradingView already gives Woodie levels, which the engine does not.
 #[test]
 fn conditional_pivot_point_levels_match_tradingview() {
-    let text = include_str!("data/tradingview-conditional-untried.log");
+    let text = include_str!("../data/tradingview-conditional-untried.log");
     let columns = [
         ("Traditional", 0, false),
         ("Traditional", 1, false),
@@ -3384,4 +3356,108 @@ called = bar_index % 5 == 2 or a or bar_index % 7 == 1 or bar_index >= 100
         .filter(|(bar, _)| *bar >= 12)
         .collect();
     assert_matches_log(&source, &logged_bars(text), &names, &rows);
+}
+
+/// Where the windows of `ta.rci` and `ta.linreg` begin, called on every bar (`U`) and from bar 1,
+/// 2 and 6 on: `ta.rci` has its first value on bar `length`, and the bars before the first call
+/// read 0.
+#[test]
+fn the_first_windows_of_rci_and_linreg_match_tradingview() {
+    let text = include_str!("../data/tradingview-first-window.log");
+    let run = |tag: char, start: usize, columns: &[&str]| {
+        let mut source = String::from("//@version=6\nindicator(\"First windows\")\n");
+        for index in 0..columns.len() {
+            source.push_str(&format!("float v{index} = na\n"));
+        }
+        source.push_str(&format!("if bar_index >= {start}\n"));
+        for (index, column) in columns.iter().enumerate() {
+            source.push_str(&format!("    v{index} := {column}\n"));
+        }
+        for index in 0..columns.len() {
+            source.push_str(&format!("plot(v{index})\n"));
+        }
+        let names: Vec<(&str, &str)> = columns.iter().map(|column| (*column, "")).collect();
+        assert_matches_log(&source, &logged_bars(text), &names, &logged_rows(text, tag));
+    };
+    run(
+        'U',
+        0,
+        &[
+            "ta.rci(open, 4)",
+            "ta.rci(open, 2)",
+            "ta.rci(open, 7)",
+            "ta.linreg(open, 4, 0)",
+            "ta.linreg(open, 3 + bar_index % 3, 0)",
+        ],
+    );
+    let both = ["ta.rci(open, 4)", "ta.linreg(open, 4, 0)"];
+    run('V', 1, &both);
+    run('W', 2, &both);
+    run('X', 6, &[both[0], both[1], "ta.rci(open, 5)"]);
+}
+
+/// The history of an expression under an `if`: a bar that does not reach it holds its last value.
+/// `K` is a `ta.linreg` whose length changes from call to call, from its second call on.
+#[test]
+fn the_history_of_an_expression_under_an_if_matches_tradingview() {
+    let text = include_str!("../data/tradingview-expression-history.log");
+    let irregular = "bar_index % 7 == 3 or bar_index % 7 == 4 or bar_index > 20";
+    let blocks: [(char, &str, &[&str]); 4] = [
+        (
+            'H',
+            "bar_index % 4 == 1",
+            &["(x + 1)[1]", "(x * 2)[2]", "x[1]"],
+        ),
+        (
+            'I',
+            irregular,
+            &["(x + 1)[1]", "(x * 2)[3]", "((x > 20)[1] ? 1 : 0)"],
+        ),
+        (
+            'J',
+            "true",
+            &[
+                "ta.linreg(nz(x) * bar_index % 13, 2 + bar_index % 4, 0)",
+                "(bar_index > 9 ? x + 1 : na)[1]",
+            ],
+        ),
+        (
+            'K',
+            irregular,
+            &["ta.linreg(bar_index, 2 + bar_index % 3, 0)"],
+        ),
+    ];
+    for (tag, condition, columns) in blocks {
+        let mut source = String::from(
+            "//@version=6
+indicator(\"Expression history\")
+x = bar_index % 5 == 0 ? na : float((bar_index * 7) % 17 + bar_index)
+",
+        );
+        for (index, column) in columns.iter().enumerate() {
+            source.push_str(&format!(
+                "float v{index} = na\nif {condition}\n    v{index} := {column}\nplot(v{index})\n"
+            ));
+        }
+        let names: Vec<(&str, &str)> = columns.iter().map(|column| (*column, "")).collect();
+        assert_matches_log(&source, &logged_bars(text), &names, &logged_rows(text, tag));
+    }
+}
+
+/// An offset that is 0 or `na` on this bar still records the expression for the bars after it.
+#[test]
+fn an_expression_is_recorded_whatever_offset_the_bar_reads() {
+    let source = "//@version=6
+indicator(\"Offsets\")
+int offset = bar_index % 3 == 0 ? na : bar_index % 3 - 1
+plot((close + 1)[offset])
+plot(bar_index % 3 == 0 ? na : close[offset] + 1)
+int previous = bar_index % 2
+plot((close + 1)[previous])
+plot(close[previous] + 1)
+";
+    let plotted = plots(source, 40);
+    assert_same("with na", &plotted[0], &plotted[1]);
+    assert_same("with 0", &plotted[2], &plotted[3]);
+    assert!(plotted[2].iter().flatten().count() > 30);
 }
