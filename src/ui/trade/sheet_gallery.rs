@@ -3,12 +3,16 @@
 //! hand: `DEGENVIEW_GALLERY_DIR=<dir> cargo test --lib sheet_gallery`.
 
 use crate::service::work_queue::wait_until;
+use std::io::{Read as _, Write as _};
+use std::net::TcpStream;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use degenview_brokers::coinbase::fake::{CoinbaseExchange, credentials, generate_key_pem};
 use degenview_brokers::testing::conformance::Exchange as _;
-use degenview_brokers::{BrokerId, MarketRef, MemorySecretStore, Side, Status};
+use degenview_brokers::testing::mock::{MockServer, RecordedRequest, Reply};
+use degenview_brokers::{BrokerId, Env, MarketRef, MemorySecretStore, Side, Status};
 use eframe::egui::{self, Vec2};
 
 use super::order_sheet::{self, SheetAction, SheetInput, SheetState};
@@ -41,8 +45,13 @@ fn wait(what: &str, ready: impl FnMut() -> bool) {
 
 fn rig() -> Rig {
     let exchange = CoinbaseExchange::start();
-    let store: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().expect("store")));
     let env = test_support::env(&exchange);
+    rig_at(exchange, env)
+}
+
+/// The rig with its broker connected through `env`, which leads to `exchange`.
+fn rig_at(exchange: CoinbaseExchange, env: Env) -> Rig {
+    let store: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().expect("store")));
     let brokers = BrokerHost::new(
         Arc::new(MemorySecretStore::new()),
         Arc::new(store_journal(store.clone())),
@@ -60,6 +69,41 @@ fn rig() -> Rig {
         symbol: std::cell::RefCell::new("BTC-USD".to_owned()),
         with_face: std::cell::Cell::new(true),
     }
+}
+
+/// Stands before `exchange` and passes everything on, but refuses every order it is asked to check
+/// while `refuses` is set. The exchange itself refuses only sizes that the ticket stops before it
+/// is asked.
+fn refusing_front(exchange: &CoinbaseExchange, refuses: Arc<AtomicBool>) -> MockServer {
+    let address = exchange.rest.url().trim_start_matches("http://").to_owned();
+    MockServer::start(move |request| {
+        if request.path().ends_with("/orders/preview") && refuses.load(Ordering::SeqCst) {
+            return Reply::json(
+                200,
+                r#"{"errs":["PREVIEW_INSUFFICIENT_FUND"],"warning":[]}"#,
+            );
+        }
+        pass_on(&address, request).unwrap_or(Reply::Drop)
+    })
+}
+
+/// What the mock exchange at `address` answers to `request`; none when it hangs up.
+fn pass_on(address: &str, request: &RecordedRequest) -> Option<Reply> {
+    let RecordedRequest {
+        method,
+        target,
+        body,
+        ..
+    } = request;
+    let mut stream = TcpStream::connect(address).ok()?;
+    let length = body.len();
+    let sent = format!("{method} {target} HTTP/1.1\r\nContent-Length: {length}\r\n\r\n{body}");
+    stream.write_all(sent.as_bytes()).ok()?;
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).ok()?;
+    let (head, body) = answer.split_once("\r\n\r\n")?;
+    let status = head.split_whitespace().nth(1)?.parse().ok()?;
+    Some(Reply::json(status, body))
 }
 
 impl Rig {
@@ -542,23 +586,26 @@ fn an_order_cannot_be_reviewed_or_sent_without_the_venues_preview() {
     assert_eq!(rig.exchange.order_posts(), 0, "and still nothing is sent");
 }
 
-/// A refusal is asked about again by itself, and stays on the sheet meanwhile. Only the check is
-/// repeated, and only for somebody who can see it: no order is written.
+/// A refusal is asked about again by itself and stays on the sheet meanwhile, until the broker
+/// takes the order. Only the check is repeated, and only for somebody who can see it: no order is
+/// written.
 #[test]
 fn a_refused_order_is_checked_again_and_the_check_sends_nothing() {
     let _restore = theme::RestoreDefaultTheme;
-    let rig = rig();
+    let exchange = CoinbaseExchange::start();
+    let refuses = Arc::new(AtomicBool::new(true));
+    let front = refusing_front(&exchange, refuses.clone());
+    let env = test_support::env_at(&front.url, exchange.stream.url.clone());
+    let rig = rig_at(exchange, env);
     rig.connect_broker();
     let venue = Some(TradingVenue::Broker(COINBASE));
     let mut screen = Screen::new(Vec2::new(340.0, 900.0));
     let mut state = SheetState::default();
-    // The size the mock exchange refuses.
-    limit_order(&mut state, "99999", "90000.00");
-    let posts = || {
-        rig.exchange.rest.with_state(|s| {
-            let posts = s.requests_seen.iter().filter(|r| r.starts_with("POST"));
-            posts.cloned().collect::<Vec<String>>()
-        })
+    limit_order(&mut state, "0.001", "90000.00");
+    let posts = || -> Vec<String> {
+        let requests = front.requests();
+        let posts = requests.iter().filter(|request| request.method == "POST");
+        posts.map(|request| request.path().to_owned()).collect()
     };
     wait("the refusal", || {
         rig.frames(&mut screen, &mut state, venue, 1);
@@ -602,7 +649,14 @@ fn a_refused_order_is_checked_again_and_the_check_sends_nothing() {
         rig.frames(&mut screen, &mut state, venue, 1);
         posts().len() == 11
     });
+    assert!(!state.button_enabled_for_test());
+
+    // The reason passes: the next check, which nobody asked for, makes the order sendable.
+    grow_old(&mut screen, &mut state);
+    refuses.store(false, Ordering::SeqCst);
+    rig.until_sendable(&mut screen, &mut state, venue);
     let sent = posts();
+    assert_eq!(sent.len(), 12);
     assert!(
         sent.iter().all(|post| post.ends_with("/orders/preview")),
         "{sent:?}"
