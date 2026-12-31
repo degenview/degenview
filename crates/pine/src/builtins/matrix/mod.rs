@@ -3,13 +3,10 @@
 //! matrix arithmetic (`sum`, `diff`, `mult`, `pow`, `kron`), reshaping and sorting work on the
 //! interpreter's values; linear algebra works on `f64`s in `pine::linalg`. Pure over the run's
 //! `RuntimeState`.
-//!
-//! One deliberate difference: `matrix.row` / `matrix.col` with a missing (`na`) index are an
-//! out-of-bounds error here; Swift resolved a missing index to `count` and then read past the end.
 
 pub mod linalg;
 
-use super::array::{self, Bound, new_array};
+use super::array::{self, Bound, new_array, whole};
 use crate::runtime::containers::Matrix;
 use crate::runtime::operators;
 use crate::runtime::rewind::Lent;
@@ -126,30 +123,27 @@ fn cell(
     matrix: &Matrix,
     name: &str,
     range: SourceRange,
-) -> Result<(usize, usize), Diagnostic> {
-    let row = bound.get("row").and_then(RuntimeValue::int_value);
-    let column = bound.get("column").and_then(RuntimeValue::int_value);
-    match (row, column) {
-        (Some(row), Some(column))
-            if row >= 0 && column >= 0 && matrix.contains(row as usize, column as usize) =>
-        {
-            Ok((row as usize, column as usize))
-        }
-        _ => {
-            let shown = |value: Option<i64>| value.map_or("na".to_owned(), |v| v.to_string());
-            Err(runtime_error(
-                "PINE4010",
-                format!(
-                    "{name} cell ({}, {}) is out of bounds ({}×{}).",
-                    shown(row),
-                    shown(column),
-                    matrix.rows(),
-                    matrix.columns()
-                ),
-                range,
-            ))
-        }
+) -> Result<Option<(usize, usize)>, Diagnostic> {
+    // A `na` row or column names no cell, whatever the other one says.
+    let (row, column) = (
+        whole(name, bound.get("row"), range)?,
+        whole(name, bound.get("column"), range)?,
+    );
+    let (Some(row), Some(column)) = (row, column) else {
+        return Ok(None);
+    };
+    if row >= 0 && column >= 0 && matrix.contains(row as usize, column as usize) {
+        return Ok(Some((row as usize, column as usize)));
     }
+    Err(runtime_error(
+        "PINE4010",
+        format!(
+            "{name} cell ({row}, {column}) is out of bounds ({}×{}).",
+            matrix.rows(),
+            matrix.columns()
+        ),
+        range,
+    ))
 }
 
 fn bounds(
@@ -179,7 +173,7 @@ fn index(
     name: &str,
     range: SourceRange,
 ) -> Result<usize, Diagnostic> {
-    let Some(value) = value.filter(|value| **value != RuntimeValue::Na) else {
+    let Some(index) = whole(name, value, range)? else {
         return match default {
             Some(default) => Ok(default),
             None if allow_end => Ok(count),
@@ -187,9 +181,9 @@ fn index(
         };
     };
     let limit = count + usize::from(allow_end);
-    match value.int_value() {
-        Some(index) if index >= 0 && (index as usize) < limit => Ok(index as usize),
-        other => Err(bounds(name, "index", other, count, range)),
+    match usize::try_from(index) {
+        Ok(at) if at < limit => Ok(at),
+        _ => Err(bounds(name, "index", Some(index), count, range)),
     }
 }
 
@@ -200,6 +194,30 @@ fn values_of(state: &RuntimeState, array: Option<&RuntimeValue>) -> Vec<RuntimeV
         }
         _ => Vec::new(),
     }
+}
+
+/// The row or column `add_row` / `add_col` inserts: `length` elements long, except into a 0×0
+/// matrix, which takes its shape from it. Left out or a `na` array, it is all `na`.
+fn line(
+    state: &RuntimeState,
+    bound: &Bound,
+    name: &str,
+    matrix: &Matrix,
+    length: usize,
+    range: SourceRange,
+) -> Result<Vec<RuntimeValue>, Diagnostic> {
+    let array = bound.get("array_id");
+    let values = values_of(state, array);
+    let given = matches!(array, Some(RuntimeValue::Ref(RefKind::Array, _)));
+    let shaped = matrix.rows() > 0 || matrix.columns() > 0;
+    if given && shaped && values.len() != length {
+        return Err(dimensions(
+            name,
+            &format!("the array has {} elements, not {length}", values.len()),
+            range,
+        ));
+    }
+    Ok(values)
 }
 
 /// The second operand of a two-matrix function: another matrix, a vector (`matrix.mult` takes an
@@ -232,10 +250,9 @@ pub fn call(
     let member = name.strip_prefix("matrix.").unwrap_or(name);
     if member == "new" {
         let dimension = |key: &str| {
-            bound
-                .get(key)
-                .and_then(RuntimeValue::int_value)
-                .map_or(0, |n| n.max(0) as usize)
+            let size = whole(name, bound.get(key), range)?.unwrap_or(0);
+            usize::try_from(size)
+                .map_err(|_| dimensions(name, &format!("cannot create {size} {key}"), range))
         };
         let initial = bound
             .get("initial_value")
@@ -243,7 +260,7 @@ pub fn call(
             .unwrap_or(RuntimeValue::Na);
         return Ok(new_matrix(
             state,
-            Matrix::new(dimension("rows"), dimension("columns"), initial),
+            Matrix::new(dimension("rows")?, dimension("columns")?, initial),
         ));
     }
     let not_a_matrix = || {
@@ -305,23 +322,29 @@ fn apply(
         range,
         ..
     } = *call;
+    // The whole number bound to `key`, none when it is left out or `na`.
+    let given = |key: &str| whole(name, bound.get(key), range);
     let result = match member {
-        "get" => {
-            let (row, column) = cell(bound, matrix, name, range)?;
-            matrix.get(row, column).clone()
-        }
+        "get" => match cell(bound, matrix, name, range)? {
+            Some((row, column)) => matrix.get(row, column).clone(),
+            None => matrix.unset().clone(),
+        },
         "set" => {
-            let (row, column) = cell(bound, matrix, name, range)?;
-            matrix.set(
-                row,
-                column,
-                bound.get("value").cloned().unwrap_or(RuntimeValue::Na),
-            );
+            if let Some((row, column)) = cell(bound, matrix, name, range)? {
+                matrix.set(
+                    row,
+                    column,
+                    bound.get("value").cloned().unwrap_or(RuntimeValue::Na),
+                );
+            }
             RuntimeValue::Void
         }
         "rows" => RuntimeValue::Int(matrix.rows() as i64),
         "columns" => RuntimeValue::Int(matrix.columns() as i64),
         "elements_count" => RuntimeValue::Int(matrix.count() as i64),
+        // A `na` index gives a `na` array.
+        "row" if given("row")?.is_none() => RuntimeValue::Na,
+        "col" if given("column")?.is_none() => RuntimeValue::Na,
         "row" => {
             let at = index(bound.get("row"), matrix.rows(), false, None, name, range)?;
             return Ok(new_array(state, matrix.row(at)));
@@ -339,7 +362,7 @@ fn apply(
         }
         "add_row" => {
             let at = index(bound.get("row"), matrix.rows(), true, None, name, range)?;
-            let values = values_of(state, bound.get("array_id"));
+            let values = line(state, bound, name, matrix, matrix.columns(), range)?;
             // The first row added to a 0×0 matrix gives it its width.
             if matrix.is_empty() {
                 matrix.reshape_empty(0, values.len());
@@ -356,7 +379,7 @@ fn apply(
                 name,
                 range,
             )?;
-            let values = values_of(state, bound.get("array_id"));
+            let values = line(state, bound, name, matrix, matrix.rows(), range)?;
             if matrix.is_empty() {
                 matrix.reshape_empty(values.len(), 0);
             }
@@ -448,6 +471,11 @@ fn apply(
             matrix.reverse();
             RuntimeValue::Void
         }
+        // A `na` index swaps nothing, and the other one is not looked at.
+        "swap_rows" if given("row1")?.is_none() || given("row2")?.is_none() => RuntimeValue::Void,
+        "swap_columns" if given("column1")?.is_none() || given("column2")?.is_none() => {
+            RuntimeValue::Void
+        }
         "swap_rows" => {
             let first = index(bound.get("row1"), matrix.rows(), false, None, name, range)?;
             let second = index(bound.get("row2"), matrix.rows(), false, None, name, range)?;
@@ -497,8 +525,7 @@ fn apply(
             RuntimeValue::Void
         }
         "reshape" => {
-            let dimension = |key: &str| bound.get(key).and_then(RuntimeValue::int_value);
-            let (Some(rows), Some(columns)) = (dimension("rows"), dimension("columns")) else {
+            let (Some(rows), Some(columns)) = (given("rows")?, given("columns")?) else {
                 return Err(dimensions(
                     name,
                     "reshape needs a number of rows and columns",
@@ -542,7 +569,8 @@ fn dimensions(name: &str, why: &str, range: SourceRange) -> Diagnostic {
 }
 
 /// The half-open run `[from, to)` along one axis of `count` cells; an absent or `na` end means the
-/// start (0) or the whole axis.
+/// start (0) or the whole axis. `from` has to name a cell and `to` come after it, so no run is
+/// empty.
 fn span(
     call: &Call,
     count: usize,
@@ -550,31 +578,27 @@ fn span(
     to_key: &str,
     what: &str,
 ) -> Result<std::ops::Range<usize>, Diagnostic> {
-    let end = |key: &str, default: usize| -> Result<usize, Diagnostic> {
-        match call
-            .bound
-            .get(key)
-            .filter(|value| **value != RuntimeValue::Na)
-        {
-            None => Ok(default),
-            Some(value) => match value.int_value() {
-                Some(index) if index >= 0 && index as usize <= count => Ok(index as usize),
-                other => Err(bounds(
+    let end = |key: &str, default: usize| {
+        let index = whole(call.name, call.bound.get(key), call.range)?.unwrap_or(default as i64);
+        usize::try_from(index)
+            .ok()
+            .filter(|index| *index <= count)
+            .ok_or_else(|| {
+                bounds(
                     call.name,
                     &format!("{what} index"),
-                    other,
+                    Some(index),
                     count,
                     call.range,
-                )),
-            },
-        }
+                )
+            })
     };
     let from = end(from_key, 0)?;
     let to = end(to_key, count)?;
-    if from > to {
+    if from >= to {
         return Err(dimensions(
             call.name,
-            &format!("the {what} range starts at {from}, after it ends at {to}"),
+            &format!("the {what} index 'from' ({from}) should be less than 'to' ({to})"),
             call.range,
         ));
     }
@@ -638,10 +662,12 @@ fn power(call: &Call, matrix: &Matrix) -> Result<Matrix, Diagnostic> {
             call.range,
         ));
     }
-    let Some(exponent) = call.bound.get("power").and_then(RuntimeValue::int_value) else {
+    // A `na` power is 1.
+    let exponent = whole(call.name, call.bound.get("power"), call.range)?.unwrap_or(1);
+    let Ok(exponent) = u64::try_from(exponent) else {
         return Err(dimensions(
             call.name,
-            "needs a whole number power",
+            &format!("the power must not be negative ({exponent})"),
             call.range,
         ));
     };
@@ -649,16 +675,7 @@ fn power(call: &Call, matrix: &Matrix) -> Result<Matrix, Diagnostic> {
     if base.data().iter().any(|value| value.is_nan()) {
         return Ok(unavailable(matrix.rows(), matrix.columns()));
     }
-    // A negative power is the power of the inverse; a singular matrix has none.
-    let base = if exponent < 0 {
-        match base.inverse() {
-            Some(inverse) => inverse,
-            None => return Ok(unavailable(matrix.rows(), matrix.columns())),
-        }
-    } else {
-        base
-    };
-    Ok(matrix_of(&base.power(exponent.unsigned_abs())))
+    Ok(matrix_of(&base.power(exponent)))
 }
 
 /// A matrix of `na`: what a calculation that has no answer (a singular inverse, a `na` input)
@@ -939,7 +956,7 @@ fn dot<'a>(
 mod tests {
     use super::*;
     use crate::runtime::arrays::Array;
-    use RuntimeValue::{Float, Int, Na};
+    use RuntimeValue::{Bool, Float, Int, Na};
 
     fn run(
         state: &mut RuntimeState,
@@ -1006,12 +1023,14 @@ mod tests {
             ok(&mut state, "matrix.get", &[m, Int(1), Int(2)]),
             Float(1.5)
         );
-        let empty = ok(&mut state, "matrix.new", &[Int(-2), Na]);
+        let empty = ok(&mut state, "matrix.new", &[Int(2), Na]);
         assert_eq!(
             ok(&mut state, "matrix.elements_count", &[empty]),
             Int(0),
-            "negative or na: empty"
+            "na: empty"
         );
+        let negative = run(&mut state, "matrix.new", &[Int(-2), Int(2)]);
+        assert_eq!(negative.unwrap_err().code, "PINE4037");
     }
 
     #[test]
@@ -1032,13 +1051,37 @@ mod tests {
             assert_eq!(error.code, "PINE4010");
             assert!(error.message.contains("(2×3)"), "{}", error.message);
         }
-        let error = run(&mut state, "matrix.set", &[m.clone(), Na, Int(0), Int(1)]).unwrap_err();
-        assert!(error.message.contains("cell (na, 0)"), "{}", error.message);
         assert_eq!(
             run(&mut state, "matrix.get", &[Na, Int(0), Int(0)])
                 .unwrap_err()
                 .code,
             "PINE4028"
+        );
+    }
+
+    /// Expected values measured on TradingView (2026-12-24, v6).
+    #[test]
+    fn a_na_index_names_no_cell_row_or_column() {
+        let mut state = RuntimeState::default();
+        let m = sample(&mut state);
+        for cell in [[Na, Int(0)], [Int(0), Na], [Na, Int(9)], [Int(9), Na]] {
+            let get = [m.clone(), cell[0].clone(), cell[1].clone()];
+            assert_eq!(ok(&mut state, "matrix.get", &get), Na);
+            let set = [m.clone(), cell[0].clone(), cell[1].clone(), Int(99)];
+            ok(&mut state, "matrix.set", &set);
+        }
+        assert_eq!(ok(&mut state, "matrix.row", &[m.clone(), Na]), Na);
+        assert_eq!(ok(&mut state, "matrix.col", &[m.clone(), Na]), Na);
+        ok(&mut state, "matrix.swap_rows", &[m.clone(), Na, Int(9)]);
+        ok(&mut state, "matrix.swap_columns", &[m.clone(), Int(9), Na]);
+        for (row, expected) in [[1, 2, 3], [4, 5, 6]].into_iter().enumerate() {
+            let values = ok(&mut state, "matrix.row", &[m.clone(), Int(row as i64)]);
+            assert_eq!(items(&state, &values), expected.map(Int));
+        }
+        let bools = ok(&mut state, "matrix.new", &[Int(1), Int(1), Bool(true)]);
+        assert_eq!(
+            ok(&mut state, "matrix.get", &[bools, Na, Int(0)]),
+            Bool(false)
         );
     }
 
@@ -1055,13 +1098,6 @@ mod tests {
                 .unwrap_err()
                 .code,
             "PINE4010"
-        );
-        assert_eq!(
-            run(&mut state, "matrix.row", &[m.clone(), Na])
-                .unwrap_err()
-                .code,
-            "PINE4010",
-            "no read past the end"
         );
         assert!(run(&mut state, "matrix.col", &[m, Int(-1)]).is_err());
     }
@@ -1122,7 +1158,14 @@ mod tests {
             Int(1)
         );
 
-        ok(&mut state, "matrix.add_col", &[m.clone(), Int(1), array]);
+        // The matrix has three rows: an array of three fits a column, a shorter one does not.
+        let short = new_array(&mut state, ints(&[1]));
+        for name in ["matrix.add_row", "matrix.add_col"] {
+            let refused = run(&mut state, name, &[m.clone(), Int(0), short.clone()]);
+            assert_eq!(refused.unwrap_err().code, "PINE4037", "{name}");
+        }
+        let pair = new_array(&mut state, ints(&[7, 8]));
+        ok(&mut state, "matrix.add_col", &[m.clone(), Int(1), pair]);
         assert_eq!(
             ok(&mut state, "matrix.columns", std::slice::from_ref(&m)),
             Int(4)
@@ -1335,27 +1378,14 @@ mod tests {
                 .code,
             "PINE4037"
         );
+        let once = ok(&mut state, "matrix.pow", &[fibonacci.clone(), Na]);
         assert_eq!(
-            run(&mut state, "matrix.pow", &[fibonacci.clone(), Na])
-                .unwrap_err()
-                .code,
-            "PINE4037"
+            rows_of(&state, &once),
+            [[Float(1.0), Float(1.0)], [Float(1.0), Float(0.0)]],
+            "a `na` power is 1"
         );
-        // A negative power is the power of the inverse; a singular matrix has none.
-        let inverse_cubed = ok(&mut state, "matrix.pow", &[fibonacci, Int(-3)]);
-        let rows = rows_of(&state, &inverse_cubed);
-        // [[1,1],[1,0]]⁻³ = [[-1,2],[2,-3]].
-        for (row, expected) in rows.iter().zip([[-1.0, 2.0], [2.0, -3.0]]) {
-            for (cell, want) in row.iter().zip(expected) {
-                assert!(
-                    matches!(cell, Float(got) if (got - want).abs() < 1e-12),
-                    "{rows:?}"
-                );
-            }
-        }
-        let singular = matrix_from(&mut state, &[&[1, 2], &[2, 4]]);
-        let none = ok(&mut state, "matrix.pow", &[singular, Int(-1)]);
-        assert_eq!(rows_of(&state, &none), [[Na, Na], [Na, Na]]);
+        let negative = run(&mut state, "matrix.pow", &[fibonacci, Int(-1)]);
+        assert_eq!(negative.unwrap_err().code, "PINE4037");
     }
 
     #[test]
@@ -1525,6 +1555,17 @@ mod tests {
         assert_eq!(backwards.unwrap_err().code, "PINE4037");
         let outside = run(&mut state, "matrix.submatrix", &[m.clone(), Int(0), Int(4)]);
         assert_eq!(outside.unwrap_err().code, "PINE4010");
+        for name in ["matrix.submatrix", "matrix.fill"] {
+            // The value of `fill` comes before its bounds.
+            let bounds: &[RuntimeValue] = if name == "matrix.fill" {
+                &[Int(0), Int(1), Int(1)]
+            } else {
+                &[Int(1), Int(1)]
+            };
+            let arguments = [std::slice::from_ref(&m), bounds].concat();
+            let empty = run(&mut state, name, &arguments);
+            assert_eq!(empty.unwrap_err().code, "PINE4037", "{name}");
+        }
         ok(
             &mut state,
             "matrix.fill",

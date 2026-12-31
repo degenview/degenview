@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Pine: array.pop(), shift(), first() and last() on an empty array now stop the script with an error, as on TradingView, instead of giving na.",
+      "de": "Pine: array.pop(), shift(), first() und last() auf einem leeren Array beenden das Skript jetzt mit einem Fehler wie auf TradingView, statt na zu liefern.",
+      "es": "Pine: array.pop(), shift(), first() y last() en un array vacío ahora detienen el script con un error, como en TradingView, en lugar de devolver na.",
+      "hi": "Pine: खाली array पर array.pop(), shift(), first() और last() अब na देने के बजाय TradingView की तरह त्रुटि के साथ स्क्रिप्ट रोक देते हैं।",
+      "pl": "Pine: array.pop(), shift(), first() i last() na pustej tablicy zatrzymują teraz skrypt z błędem, jak w TradingView, zamiast zwracać na.",
+      "ru": "Pine: array.pop(), shift(), first() и last() для пустого массива теперь останавливают скрипт с ошибкой, как в TradingView, а не возвращают na.",
+      "zh": "Pine：对空数组调用 array.pop()、shift()、first() 和 last() 现在会像 TradingView 一样报错并停止脚本，而不再返回 na。",
+      "zh-Hant": "Pine：對空陣列呼叫 array.pop()、shift()、first() 和 last() 現在會像 TradingView 一樣報錯並停止腳本，而不再傳回 na。"
+    }
+  }
+]

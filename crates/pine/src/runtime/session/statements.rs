@@ -577,10 +577,12 @@ impl Session {
     ) -> Result<Step, Diagnostic> {
         let target = self.eval(collection, context)?;
         if target == RuntimeValue::Na {
-            return Ok(Step {
-                flow: Flow::Normal,
-                value: RuntimeValue::Void,
-            });
+            return Err(Diagnostic::error(
+                "PINE4011",
+                DiagnosticCategory::Runtime,
+                "for...in cannot loop over a na collection.",
+                range,
+            ));
         }
         let value = match target {
             RuntimeValue::Ref(RefKind::Array, id) => {

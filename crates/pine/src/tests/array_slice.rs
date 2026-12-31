@@ -1244,3 +1244,52 @@ fn a_request_replays_the_claim_of_a_slice_it_does_not_read() {
         assert_eq!(plots[0].values, plots[1].values, "{claim}");
     }
 }
+
+/// Two arrays that look at the same elements: `concat` reads each one as it gets to it.
+#[test]
+fn concat_reads_shared_elements_as_it_adds_them() {
+    let body = |from, to, other: &str| {
+        format!(
+            "x = array.from(1, 2, 3, 4)\nz = x.slice({from}, {to})\ny = {other}\ny.concat(x)\nout = both(x, z)"
+        )
+    };
+    check([(
+        "slice of a slice",
+        body(0, 3, "z.slice(0, 2)"),
+        "w=[1, 2, 1, 2, 1, 2, 3, 4]#8 z=[1, 2, 1, 2, 1, 2, 3]#7",
+    )]);
+    check([(
+        "between slices",
+        "x = array.from(1, 2, 3)\nz = x.slice(0, 1)\ny = x.slice(1, 3)\nz.concat(y)\nout = both(x, z)"
+            .to_owned(),
+        "w=[1, 2, 2, 2, 3]#5 z=[1, 2, 2]#3",
+    )]);
+}
+
+/// A slice whose array shrank shows what is left, but `last` reads at its stored end.
+#[test]
+fn last_of_a_shrunk_slice_reads_past_the_array() {
+    let body = sliced(1, 4, "w.pop()\nw.pop()\nx = z.last()");
+    let error = out(&body).unwrap_err();
+    assert!(error.contains("index 3"), "{error}");
+}
+
+/// TradingView stops on a write to a `na` collection and on a `for ... in` over one, but counts
+/// none in a `na` map.
+#[test]
+fn a_na_collection_takes_no_writes() {
+    check([(
+        "size",
+        "map<string, int> p = na\nout = str.tostring(map.size(p))".to_owned(),
+        "0",
+    )]);
+    for body in [
+        "array<int> a = na\narray.push(a, 1)",
+        "matrix<int> a = na\nmatrix.set(a, 0, 0, 1)",
+        "map<string, int> a = na\nmap.clear(a)",
+        "array<int> a = na\nfor v in a\n    x = 1",
+        "matrix<int> a = na\nfor v in a\n    x = 1",
+    ] {
+        assert!(out(&format!("{body}\nout = \"\"")).is_err(), "{body}");
+    }
+}
