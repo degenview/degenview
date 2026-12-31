@@ -4,6 +4,7 @@
 
 use crate::model::{CursorMode, Drawing, DrawingStyle, MagnetMode, Tool};
 use crate::store::drawing_template::{DrawingPrefs, DrawingTemplateStore};
+use crate::ui::TemplateSaveDialog;
 use crate::ui::drawing::properties::DrawingProperties;
 
 pub(in crate::workspace) struct DrawingTools {
@@ -29,6 +30,8 @@ pub(in crate::workspace) struct DrawingTools {
     pub(super) style_clipboard: Option<(Tool, DrawingStyle)>,
     /// The open properties dialog of a drawing.
     pub(super) properties: Option<DrawingProperties>,
+    /// The toolbar's "Save as template…", while its dialog is open.
+    pub(super) template_save: Option<TemplateSaveDialog>,
     /// A chart whose drawings the user asked to remove all of; waiting for the confirmation.
     pub(super) confirm_remove: Option<u64>,
     /// A removal that includes locked drawings; waiting for the answer about them.
@@ -57,6 +60,7 @@ impl Default for DrawingTools {
             selected: None,
             style_clipboard: None,
             properties: None,
+            template_save: None,
             confirm_remove: None,
             locked_removal: None,
         }
@@ -266,7 +270,10 @@ impl DrawingTools {
 
     /// A dialog about drawings (properties, or Remove all's question) is up and takes the keys.
     pub(in crate::workspace) fn has_dialog(&self) -> bool {
-        self.properties.is_some() || self.confirm_remove.is_some() || self.locked_removal.is_some()
+        self.properties.is_some()
+            || self.template_save.is_some()
+            || self.confirm_remove.is_some()
+            || self.locked_removal.is_some()
     }
 
     /// The drawing the properties dialog edits, as it would look: the chart draws it in its place.

@@ -194,22 +194,33 @@ fn web_row() -> SourceRow {
     row
 }
 
+/// One frame of the page, as the Settings window draws it.
+fn frame(
+    screen: &mut Screen,
+    events: Vec<egui::Event>,
+    state: &mut State,
+    input: &Input,
+    actions: &mut Vec<Action>,
+) -> egui::FullOutput {
+    screen.run(events, |ui| {
+        ui.painter()
+            .rect_filled(ui.max_rect(), 0.0, crate::ui::theme::background());
+        let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
+        page_shell(
+            &mut page,
+            SettingsSection::DataSources,
+            "Chart your own data. Each series is a symbol like CUSTOM:NAME.",
+            |ui| body(ui, state, input, actions),
+        );
+    })
+}
+
 /// Draws the page until it settles and returns what it asked for and the last frame.
 fn draw(screen: &mut Screen, state: &mut State, input: &Input) -> (Vec<Action>, egui::FullOutput) {
     let mut actions = Vec::new();
     let mut last = None;
     for _ in 0..4 {
-        last = Some(screen.run(Vec::new(), |ui| {
-            ui.painter()
-                .rect_filled(ui.max_rect(), 0.0, crate::ui::theme::background());
-            let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
-            page_shell(
-                &mut page,
-                SettingsSection::DataSources,
-                "Chart your own data. Each series is a symbol like CUSTOM:NAME.",
-                |ui| body(ui, state, input, &mut actions),
-            );
-        }));
+        last = Some(frame(screen, Vec::new(), state, input, &mut actions));
     }
     (actions, last.expect("a frame"))
 }
@@ -237,17 +248,7 @@ fn scroll_sheet(
         } else {
             Vec::new()
         };
-        last = Some(screen.run(events, |ui| {
-            ui.painter()
-                .rect_filled(ui.max_rect(), 0.0, crate::ui::theme::background());
-            let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
-            page_shell(
-                &mut page,
-                SettingsSection::DataSources,
-                "Chart your own data. Each series is a symbol like CUSTOM:NAME.",
-                |ui| body(ui, state, input, &mut Vec::new()),
-            );
-        }));
+        last = Some(frame(screen, events, state, input, &mut Vec::new()));
     }
     last.expect("a frame")
 }
@@ -346,6 +347,105 @@ fn a_push_source_refusal_goes_once_the_sheet_asks_something_else() {
     assert_eq!(open.problem(), Some("Refused."));
     open.port = "9000".to_owned();
     assert_eq!(open.problem(), None);
+}
+
+/// "Read all" asks what a card's "Read now" would, but leaves a stream that is up connected.
+#[test]
+fn read_all_asks_each_source_there_is_something_to_read_from() {
+    let stream = |name: &str, state| {
+        let mut row = row(name, state, None, 0);
+        row.source.connector = Connector::Stream {
+            stream: Default::default(),
+            format: Format::Ndjson,
+        };
+        row
+    };
+    let off = row("off.csv", ConnectionState::Disabled, None, 0);
+    let up = stream("up", ConnectionState::Connected);
+    let filling = stream("filling", ConnectionState::Backfilling);
+    let connecting = stream("connecting", ConnectionState::Connecting);
+    let idle = vec![off, push_row(), up, filling, connecting];
+    let mut rows = idle.clone();
+    rows.extend([
+        row("watched.csv", ConnectionState::Connected, None, 0),
+        row("failed.csv", ConnectionState::Error, None, 0),
+        web_row(),
+        stream("waiting", ConnectionState::Reconnecting),
+        stream("refused", ConnectionState::AuthenticationFailed),
+    ]);
+    let pressed = |rows| {
+        let mut state = State::default();
+        let input = Input {
+            rows,
+            detail: None,
+            now_ms: 1_200_000,
+        };
+        let mut screen = Screen::new(egui::vec2(616.0, 600.0));
+        let output = draw(&mut screen, &mut state, &input).1;
+        let at = Screen::position_of(&output, "Read all").expect("the button");
+        let mut actions = Vec::new();
+        for pressed in [true, false] {
+            let events = vec![
+                egui::Event::PointerMoved(at),
+                egui::Event::PointerButton {
+                    pos: at,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ];
+            frame(&mut screen, events, &mut state, &input, &mut actions);
+        }
+        actions
+    };
+
+    let asked = [
+        "watched.csv",
+        "failed.csv",
+        "api.example.com",
+        "waiting",
+        "refused",
+    ];
+    assert_eq!(
+        pressed(rows),
+        asked.map(|id| Action::ReadNow(id.to_owned()))
+    );
+    assert_eq!(pressed(idle), []);
+}
+
+/// A message answers something asked anywhere on the page, so a new one is scrolled to once.
+#[test]
+fn a_new_message_is_scrolled_into_view() {
+    let input = Input {
+        rows: (0..12)
+            .map(|n| row(&format!("s{n}.csv"), ConnectionState::Connected, None, 0))
+            .collect(),
+        detail: None,
+        now_ms: 1_200_000,
+    };
+    let mut state = State::default();
+    let size = egui::vec2(616.0, 600.0);
+    let mut screen = Screen::new(size);
+    draw(&mut screen, &mut state, &input);
+    let shown = |output: &egui::FullOutput| {
+        Screen::rect_of(output, "Refused.")
+            .is_some_and(|said| said.min.y >= 0.0 && said.max.y <= size.y)
+    };
+
+    scroll_sheet(&mut screen, &mut state, &input, size);
+    draw(&mut screen, &mut state, &input);
+    state.say(StatusMessage::ok("Refused."));
+    // Twice: the page glides there.
+    draw(&mut screen, &mut state, &input);
+    let output = draw(&mut screen, &mut state, &input).1;
+    assert!(shown(&output), "{:?}", Screen::rect_of(&output, "Refused."));
+    // Only once: the page can be scrolled away from it again.
+    let output = scroll_sheet(&mut screen, &mut state, &input, size);
+    assert!(
+        !shown(&output),
+        "{:?}",
+        Screen::rect_of(&output, "Refused.")
+    );
 }
 
 fn views() -> Vec<(&'static str, State, Input)> {

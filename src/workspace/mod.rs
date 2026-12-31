@@ -1,6 +1,7 @@
 use crate::clock::now_ms;
 use crate::host::calendar::CalendarHost;
 use crate::host::fundamentals::FundamentalsHost;
+use crate::host::news::NewsHost;
 use crate::host::paper::PaperHost;
 use crate::host::portfolio::card::PortfolioCardEnv;
 use crate::model::IndicatorKey;
@@ -63,6 +64,7 @@ mod grid;
 mod input;
 mod layout;
 mod market_flow;
+mod news;
 mod overlay;
 mod pine;
 mod replay;
@@ -163,6 +165,9 @@ pub struct PersistedWorkspace {
     /// The list this tab's sidebar shows. Device-local; missing or deleted lists use Favorites.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub watchlist_selected_list: Option<EntryId>,
+    /// The tab shows its news panel.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub news_visible: bool,
     pub charts: Vec<PersistedChart>,
     pub columns: Vec<ChartColumn>,
     pub focused: Option<u64>,
@@ -319,6 +324,10 @@ pub struct ChartWorkspace {
     calendar: Option<CalendarHost>,
     /// The economic calendar panel, while it is open.
     calendar_panel: Option<crate::ui::calendar::panel::PanelState>,
+    /// The news feeds; set by the window that draws this tab.
+    news: Option<NewsHost>,
+    /// The news panel, while it is open. Saved with the tab.
+    news_panel: Option<crate::ui::news::panel::PanelState>,
     /// The order sheet and the orders panel, and the venue they trade on.
     trade: TradeSide,
     /// The chart menu's state: the open menu, its messages, and the panels it toggles.
@@ -466,6 +475,8 @@ impl ChartWorkspace {
             fundamentals: None,
             calendar: None,
             calendar_panel: None,
+            news: None,
+            news_panel: None,
             trade: TradeSide::default(),
             context: ContextState::default(),
             snapshot: SnapshotState::default(),
@@ -501,6 +512,7 @@ impl ChartWorkspace {
             watchlist_shows_detail,
             watchlist_heatmap,
             watchlist_selected_list,
+            news_visible,
             charts,
             columns,
             focused,
@@ -533,6 +545,7 @@ impl ChartWorkspace {
             store,
         );
         workspace.watchlist_pane.set_visible(watchlist_visible);
+        workspace.news_panel = news_visible.then(Default::default);
         workspace
             .watchlist_pane
             .set_shows_detail(watchlist_shows_detail);
@@ -756,6 +769,7 @@ impl ChartWorkspace {
 
         self.show_watchlist_panel(ui, &ctx);
         self.show_calendar_panel(ui);
+        self.show_news_panel(ui);
         self.show_market_flow_panel(ui, &ctx);
 
         actions.extend(self.show_trade_panels(ui, paper));
@@ -842,6 +856,7 @@ impl ChartWorkspace {
         self.show_script_popover(&ctx);
         self.show_overlay_popover(&ctx);
         self.show_drawing_properties(&ctx);
+        self.show_template_save(&ctx);
         self.confirm_drawings_removal(&ctx);
         self.confirm_locked_removal(&ctx);
         if self.settings_chart.is_some() {
@@ -864,6 +879,7 @@ impl ChartWorkspace {
         actions.extend(self.take_financials_requests());
         self.take_event_settings_requests();
         self.take_calendar_requests();
+        self.take_news_requests();
         if self.watchlist_pane.take_sec_settings_request() {
             actions.push(WorkspaceAction::OpenSecSettings);
         }
@@ -1295,6 +1311,48 @@ mod tests {
     }
 
     #[test]
+    fn letters_typed_on_the_chart_search_for_them_and_escape_keeps_the_tool() {
+        use egui::{Event, Key, Modifiers};
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(1);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let store: SharedStore = Arc::new(Mutex::new(
+            crate::store::Store::open_in_memory().expect("in-memory store"),
+        ));
+        let paper = Arc::new(Mutex::new(PaperHost::load(store)));
+        let mut time = 0.0;
+        workspace.arm_tool(crate::model::Tool::TrendLine);
+        for _ in 0..3 {
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, Vec::new());
+        }
+        // A letter a frame, as fast as the search can be typed into.
+        for letter in ["e", "t", "h", "5"] {
+            let typed = vec![Event::Text(letter.into())];
+            workspace_frame(&ctx, &mut workspace, &paper, &mut time, typed);
+        }
+        assert!(workspace.symbol_picker.is_open());
+        assert_eq!(workspace.symbol_picker.query(), "eth5");
+        assert!(workspace.interval_jump.is_none());
+        let escape = Event::Key {
+            key: Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        workspace_frame(&ctx, &mut workspace, &paper, &mut time, vec![escape]);
+        assert!(
+            !workspace.symbol_picker.is_open(),
+            "Escape shuts the search"
+        );
+        assert_eq!(
+            workspace.tools.active_tool(),
+            crate::model::Tool::TrendLine,
+            "and only the search: the tool is still in hand"
+        );
+    }
+
+    #[test]
     fn a_selected_table_cell_keeps_the_digits_typed_for_it() {
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(1);
@@ -1314,6 +1372,30 @@ mod tests {
             vec![egui::Event::Text("5".into())],
         );
         assert!(workspace.interval_jump.is_none());
+    }
+
+    #[test]
+    fn a_selected_table_cell_is_its_own_windows() {
+        let ctx = egui::Context::default();
+        let other = egui::ViewportId::from_hash_of("another window");
+        let in_window = |viewport: egui::ViewportId, run: &mut dyn FnMut()| {
+            let raw = egui::RawInput {
+                viewport_id: viewport,
+                viewports: std::iter::once((viewport, Default::default())).collect(),
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(raw, |_| run());
+            output.textures_delta.clear();
+        };
+        in_window(egui::ViewportId::ROOT, &mut || {
+            crate::ui::mark_table_cell_selected(&ctx);
+        });
+        in_window(other, &mut || {
+            assert!(!crate::ui::take_table_cell_selected(&ctx), "not its cell");
+        });
+        in_window(egui::ViewportId::ROOT, &mut || {
+            assert!(crate::ui::table_cell_selected(&ctx), "still selected here");
+        });
     }
 
     #[test]
@@ -1680,6 +1762,7 @@ mod tests {
             id: 7,
             timeframe: Timeframe::HOUR_1,
             watchlist_visible: false,
+            news_visible: false,
             watchlist_shows_detail: false,
             watchlist_heatmap: false,
             watchlist_selected_list: Some(123),

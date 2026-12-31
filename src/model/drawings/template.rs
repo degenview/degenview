@@ -7,9 +7,10 @@
 //! These are not chart appearance templates ([`crate::model::chart::template`]) and share only their
 //! naming rules. Pure: no egui types, no storage.
 
+use crate::model::Drawing;
 use crate::model::chart::template::{TemplateError, TemplateId, clean_name};
 use crate::model::drawings::style::DrawingStyle;
-use crate::model::drawings::tool::Tool;
+use crate::model::drawings::tool::{Caps, Tool};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -27,6 +28,27 @@ pub struct DrawingTemplate {
     pub created_at: i64,
     #[serde(default)]
     pub updated_at: i64,
+}
+
+impl DrawingTemplate {
+    /// Gives `drawing` everything the template saved, as TradingView does: its style, and its
+    /// text in place of the drawing's. Another tool's drawing is left alone.
+    pub fn apply_to(&self, drawing: &mut Drawing) {
+        if drawing.tool() != Some(self.tool) {
+            return;
+        }
+        drawing.set_style(self.style);
+        if let Some(text) = &self.text {
+            drawing.set_text(text);
+        }
+    }
+
+    /// The text a template saved from `drawing` holds: the drawing's, or `None` for a tool
+    /// without any.
+    pub fn text_of(drawing: &Drawing) -> Option<String> {
+        let has_text = drawing.tool()?.caps().has(Caps::TEXT);
+        has_text.then(|| drawing.text().to_owned())
+    }
 }
 
 /// The user's saved drawing templates, in the order they were made, and every rule about

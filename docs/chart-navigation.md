@@ -35,6 +35,12 @@ The offset counts from the **newest** bar. Two consequences are deliberate:
   added to the offset (`ChartCard::keep_view_on_its_bars`) so the same bars stay on screen.
 - A bar that arrives mid-drag with the newest bar on screen moves the chart a slot under the
   pointer, as there; the compensation for a held view is applied to the drag too.
+- The newest bar also moves back, when a replay cuts the series. The same rule holds, counted from
+  the oldest bar last seen: a view that showed the newest bar keeps its offset, any other stays on
+  its bars, so a replay start picked in history stays where it was picked. Where that would leave
+  the whole series left of the plot (a start on an earlier date than the view), the view goes to
+  the newest bar. Leaving the replay closes any empty space past the newest bar
+  (`set_series_cutoff`), so the present comes back where the right margin puts it.
 
 The Canvas right margin stays the default placement of the newest bar; panning into empty space is
 temporary viewport state and never writes the Canvas setting. It goes on until two bars are left on
@@ -204,9 +210,9 @@ Both tiles give way to the bottom group on a short window, as the options below 
 order things happened with drawing and indicator steps; a new step ends the redo line. A stored view is a
 `ViewStep` the card makes (`ChartCard::view_step`): the whole `ChartViewport`, plus two numbers.
 
-- `arrivals`: the card counts every bar that arrives at the newest end. The offset counts from the newest
-  bar, so a stored view that did not show the newest bar is moved by the bars that arrived since it was
-  stored when it is put back (`restore_step`), the rule the live view follows (`keep_view_on_its_bars`);
+- `arrivals`: the card counts how far the newest end moves (up as bars arrive, down as a replay
+  cuts them). The offset counts from the newest bar, so a stored view that did not show the newest
+  bar is moved by as much as that bar moved since it was stored when it is put back (`restore_step`), the rule the live view follows (`keep_view_on_its_bars`);
   one that did show the newest bar keeps its offset and follows it.
 - `epoch`: which series the offset counts in. It moves when a chart switches to, from or between
   price-based types (`set_chart_type`) and when a price-based construction is edited (noticed in the next
@@ -306,7 +312,8 @@ page was cut by the request, so a bar is never split across two pages.
 | OKX | Yes, every timeframe (`history-candles` pages of 300 with an `after` cursor, folded; spaced 100 ms for its 20 requests per 2 seconds). Bucket opens match Binance and Coinbase (`live_sources_cut_the_same_buckets`). |
 | Alpaca | Yes, every timeframe (needs the API keys; `start`/`end` bars). Not verified live. |
 | DexScreener | Hourly only. A first candle that began before the 180 days is left out. GeckoTerminal's free API serves the last 180 days (`before_timestamp` older than that is HTTP 401, taken as the start of history), so daily bars arrive whole (about 180) and 1W / 1M / 3M / 1Y are shallow by nature. |
-| CoinGecko, crypto market caps, prediction markets, CoinMarketCap | No: no time-range fetch is implemented. The chart reaches back to its first load (CoinGecko keeps what later refreshes leave behind; line charts do not). |
+| Crypto market caps (`CRYPTOCAP`) | Yes, every timeframe it serves, back to late 2013 (`ETH.D`, `OTHERS`, `OTHERS.D`: July 2017), in pages of at most four request windows, one a second. |
+| CoinGecko, prediction markets, CoinMarketCap | No: no time-range fetch is implemented. The chart reaches back to its first load (CoinGecko keeps what later refreshes leave behind; line charts do not). |
 
 There is no loading indicator; the view does not move while a page loads.
 
@@ -411,8 +418,8 @@ drag of the plot pins it.
 - Price-based chart types navigate on their constructed bars' index, and "near the oldest bar" means
   the oldest constructed bar, so scrolling back there fetches older *source* candles and rebuilds.
   Not tested.
-- **Replay** is untested end to end: replay cuts the bars the chart receives, so whitespace and
-  stepping follow from the bar list, and a stepped-in bar adjusts the offset like a live one.
+- Replay cuts the bars the chart receives, so whitespace and stepping follow from the bar list, and
+  a bar stepped in or out moves the offset like a live one.
 - Alert lines, paper-trading overlays and Pine drawings are projected through the same `View` as
   before; they were not exercised by panning tests beyond the shared geometry.
 - Not driven in the running app: all of the above was exercised through egui's input pipeline in

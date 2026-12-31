@@ -12728,6 +12728,10 @@ msgid "Read lines {start}–{end}"
 msgstr "Zeilen {start}–{end} gelesen"
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Read all"
+msgstr "Alle lesen"
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Read now"
 msgstr "Jetzt lesen"
 
@@ -22214,6 +22218,16 @@ msgctxt "order side in a sentence"
 msgid "SELL"
 msgstr "VERKAUF"
 
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "shares"
+msgstr "Anteile"
+
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "units"
+msgstr "Einheiten"
+
 #: src/ui/trade/order_sheet/form.rs
 msgctxt "order size"
 msgid "Amount"
@@ -28129,3 +28143,142 @@ msgstr "Ein Fehler verhindert, dass das Skript läuft."
 #: src/pine_studio/drawer/intro.rs
 msgid "A warning lets it run."
 msgstr "Mit einer Warnung läuft es trotzdem."
+
+#: src/ui/chart/card/events.rs
+msgid "Hide news on chart"
+msgstr "Nachrichten im Chart ausblenden"
+
+#: src/ui/chart/card/events.rs
+msgid "Latest news"
+msgstr "Neueste Nachrichten"
+
+#: src/ui/chart/settings/events.rs
+msgid "A lightning bolt on the newest bar when a story about the market is less than a day old."
+msgstr "Ein Blitz auf der neuesten Kerze, wenn eine Meldung zum Markt weniger als einen Tag alt ist."
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide News"
+msgstr "Nachrichten ausblenden"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show News"
+msgstr "Nachrichten einblenden"
+
+#: src/ui/news/mod.rs
+msgid "{time} · {publisher}"
+msgstr "{time} · {publisher}"
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for the markets of this watchlist."
+msgstr "Keine Nachrichten zu den Märkten dieser Watchlist."
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for this market."
+msgstr "Keine Nachrichten zu diesem Markt."
+
+#: src/ui/news/panel/mod.rs
+msgid "{symbol} • News"
+msgstr "{symbol} • Nachrichten"
+
+#: src/ui/news/panel/mod.rs
+msgid "News"
+msgstr "Nachrichten"
+
+#: src/ui/news/panel/mod.rs
+msgid "Close news"
+msgstr "Nachrichten schließen"
+
+#: src/ui/news/panel/mod.rs
+msgid "Providers"
+msgstr "Anbieter"
+
+#: src/ui/news/panel/mod.rs
+msgid "All providers"
+msgstr "Alle Anbieter"
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading older stories…"
+msgstr "Ältere Meldungen werden geladen…"
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading news…"
+msgstr "Nachrichten werden geladen…"
+
+#: src/ui/news/panel/mod.rs
+msgid "News could not be loaded."
+msgstr "Nachrichten konnten nicht geladen werden."
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories yet."
+msgstr "Noch keine Meldungen."
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories from the chosen providers."
+msgstr "Keine Meldungen der ausgewählten Anbieter."
+
+#: src/ui/news/panel/mod.rs
+msgctxt "news scope"
+msgid "All"
+msgstr "Alle"
+
+#: src/ui/news/popover.rs
+msgid "Latest updates"
+msgstr "Neueste Meldungen"
+
+#: src/ui/news/popover.rs
+msgid "See all news"
+msgstr "Alle Nachrichten ansehen"
+
+#: src/ui/news/story.rs
+msgid "Next story"
+msgstr "Nächste Meldung"
+
+#: src/ui/news/story.rs
+msgid "Previous story"
+msgstr "Vorherige Meldung"
+
+#: src/ui/news/story.rs
+msgid "Back to the news"
+msgstr "Zurück zu den Nachrichten"
+
+#: src/ui/news/story.rs
+msgid "{date} · {length}"
+msgstr "{date} · {length}"
+
+#: src/ui/news/story.rs
+msgid "Read the full story at {publisher}"
+msgstr "Ganzen Artikel bei {publisher} lesen"
+
+#: src/ui/news/story.rs
+msgid "{count} min read"
+msgid_plural "{count} min read"
+msgstr[0] "{count} Min. Lesezeit"
+msgstr[1] "{count} Min. Lesezeit"
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "A template with that name already exists. Replacing it gives it this chart's current look. Charts that already use it keep theirs."
+msgstr "Eine Vorlage mit diesem Namen gibt es bereits. Beim Ersetzen übernimmt sie das aktuelle Aussehen dieses Charts. Charts, die sie bereits nutzen, behalten ihres."
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "Replaced “{name}”."
+msgstr "„{name}“ ersetzt."
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Mixed"
+msgstr "Gemischt"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Logs cleared"
+msgstr "Logs gelöscht"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "New messages appear here as the script writes them."
+msgstr "Neue Meldungen erscheinen hier, sobald das Skript sie schreibt."
+
+#: src/ui/chart/settings/events.rs
+msgid "Medium-importance releases"
+msgstr "Ereignisse mittlerer Wichtigkeit"
+
+#: src/ui/chart/settings/events.rs
+msgid "Marked in amber; the important ones are red."
+msgstr "In Bernstein markiert; die wichtigen sind rot."

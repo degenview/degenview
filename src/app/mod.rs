@@ -164,6 +164,7 @@ pub struct DegenViewApp {
     fundamentals: Option<crate::host::fundamentals::FundamentalsHost>,
     /// Economic releases for every window's charts.
     calendar: crate::host::calendar::CalendarHost,
+    news: crate::host::news::NewsHost,
     /// The taker-flow feed every window's panel reads.
     taker_flow: crate::host::taker_flow::TakerFlowHost,
     /// The order-book feeds, one per market a panel is looking at.
@@ -485,6 +486,7 @@ impl DegenViewApp {
             liquidations: crate::host::liquidation::LiquidationHost::default(),
             fundamentals,
             calendar: Default::default(),
+            news: Default::default(),
             financials: Default::default(),
             taker_flow: crate::host::taker_flow::TakerFlowHost::new(
                 crate::service::taker_flow::euro_rate(fx_rates),
@@ -547,6 +549,9 @@ impl eframe::App for DegenViewApp {
         if self.setup.poll() {
             self.tabs.repaint_windows(ctx);
         }
+        // A tab on screen reads them as it draws; one that is not would never get them.
+        self.tabs
+            .each_chart(|workspace| workspace.take_answers(ctx));
         self.tick_sync(ctx);
         // After MCP and sync, whose saves it carries in this same frame.
         self.tick_saved_scripts(ctx);

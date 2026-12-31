@@ -72,7 +72,17 @@ pub fn ticker_icon(ui: &Ui, rect: Rect, market: &str, label: &str, source: DataS
     {
         return;
     }
-    monogram(ui, rect, &base);
+    monogram(ui, rect, &monogram_text(source, market, label));
+}
+
+/// What a stand-in monogram spells: the asset `label` names, or the venue where all there is is an
+/// id that says nothing.
+pub fn monogram_text(source: DataSource, market: &str, label: &str) -> String {
+    if label == market && source.is_opaque(market) {
+        source.display_name().to_owned()
+    } else {
+        source.base_asset(label)
+    }
 }
 
 /// `ChartIconView`: the artwork for a chart's own market, resolved per (source, symbol) as the
@@ -99,7 +109,7 @@ pub fn chart_icon_with_label(
     }
     let base = source.base_asset(label);
     if !cached_logo(ui, rect, source, symbol, Some(&base), Color32::WHITE) {
-        monogram(ui, rect, &base);
+        monogram(ui, rect, &monogram_text(source, symbol, label));
     }
     if shows_source {
         source_badge(ui, rect, source);

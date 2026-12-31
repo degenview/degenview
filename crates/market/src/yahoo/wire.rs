@@ -21,6 +21,16 @@ const US_EXCHANGES: [&str; 9] = [
     "NMS", "NGM", "NCM", "NAS", "NYQ", "NYSE", "ASE", "PCX", "BTS",
 ];
 
+/// The app's name for the market Yahoo calls `answered`. It answers some requests for a pair
+/// quoted per dollar with its short name, `JPY=X` for `USDJPY=X` (measured 2026-12-31).
+pub(super) fn listed_name(answered: &str) -> &str {
+    answered
+        .strip_suffix("=X")
+        .filter(|code| code.len() == 3)
+        .and_then(|code| contract::find(DataSource::Yahoo, &format!("USD{code}=X")))
+        .map_or(answered, |contract| contract.symbol)
+}
+
 /// Whether the market Yahoo describes as `symbol`'s is one this venue charts: one of the indices
 /// of [`index`], which must say it is an index in dollars, one of the futures and currency pairs of
 /// [`contract`], which must say it is that kind of market in its own currency, an option contract

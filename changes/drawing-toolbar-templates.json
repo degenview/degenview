@@ -1,0 +1,30 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "The floating toolbar of a selected drawing has a Templates button: apply one of the tool's saved templates, save the drawing's look as a new one, or reset it to the default style.",
+      "de": "Die schwebende Leiste einer ausgewählten Zeichnung hat eine Schaltfläche für Vorlagen: eine gespeicherte Vorlage des Werkzeugs anwenden, das Aussehen der Zeichnung als neue speichern oder auf den Standardstil zurücksetzen.",
+      "es": "La barra flotante de un dibujo seleccionado tiene un botón Plantillas: aplica una plantilla guardada de la herramienta, guarda el aspecto del dibujo como una nueva o restablece el estilo predeterminado.",
+      "hi": "चुने गए ड्रॉइंग की तैरती पट्टी में टेम्पलेट बटन है: टूल का सहेजा गया टेम्पलेट लागू करें, ड्रॉइंग के रूप को नए टेम्पलेट के रूप में सहेजें या डिफ़ॉल्ट स्टाइल पर लौटें।",
+      "pl": "Pływający pasek zaznaczonego rysunku ma przycisk Szablony: można zastosować zapisany szablon narzędzia, zapisać wygląd rysunku jako nowy lub przywrócić styl domyślny.",
+      "ru": "На плавающей панели выбранного рисунка появилась кнопка «Шаблоны»: можно применить сохранённый шаблон инструмента, сохранить вид рисунка как новый или вернуть стиль по умолчанию.",
+      "zh": "选中绘图的浮动工具栏新增“模板”按钮：可应用该工具已保存的模板、将绘图外观另存为新模板，或恢复默认样式。",
+      "zh-Hant": "選取繪圖的浮動工具列新增「範本」按鈕：可套用該工具已儲存的範本、將繪圖外觀另存為新範本，或恢復預設樣式。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "\"Reset to the default style\" on a drawing now gives it the tool's built-in look. Before, it often changed nothing.",
+      "de": "„Auf den Standardstil zurücksetzen“ gibt einer Zeichnung jetzt das eingebaute Aussehen des Werkzeugs. Vorher änderte sich oft nichts.",
+      "es": "«Restablecer el estilo predeterminado» ahora da al dibujo el aspecto original de la herramienta. Antes a menudo no cambiaba nada.",
+      "hi": "ड्रॉइंग पर डिफ़ॉल्ट स्टाइल पर लौटने से अब टूल का मूल रूप लागू होता है। पहले अक्सर कुछ नहीं बदलता था।",
+      "pl": "Przywracanie domyślnego stylu rysunku nadaje mu teraz wbudowany wygląd narzędzia. Wcześniej często nic się nie zmieniało.",
+      "ru": "Сброс к стилю по умолчанию теперь возвращает рисунку встроенный вид инструмента. Раньше часто ничего не менялось.",
+      "zh": "绘图的“恢复默认样式”现在会应用工具的内置外观。此前经常没有任何变化。",
+      "zh-Hant": "繪圖的「恢復預設樣式」現在會套用工具的內建外觀。先前經常沒有任何變化。"
+    }
+  }
+]

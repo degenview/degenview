@@ -13658,6 +13658,10 @@ msgid "Read lines {start}–{end}"
 msgstr "लाइनें {start}–{end} पढ़ीं"
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Read all"
+msgstr "सब पढ़ें"
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Read now"
 msgstr "अभी पढ़ें"
 
@@ -24064,6 +24068,16 @@ msgctxt "order side in a sentence"
 msgid "SELL"
 msgstr "बिक्री"
 
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "shares"
+msgstr "शेयर"
+
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "units"
+msgstr "इकाइयाँ"
+
 #: src/ui/trade/order_sheet/form.rs
 msgctxt "order size"
 msgid "Amount"
@@ -28165,3 +28179,142 @@ msgstr "गड़बड़ी होने पर स्क्रिप्ट �
 #: src/pine_studio/drawer/intro.rs
 msgid "A warning lets it run."
 msgstr "चेतावनी होने पर भी वह चलती है।"
+
+#: src/ui/chart/card/events.rs
+msgid "Hide news on chart"
+msgstr "चार्ट पर समाचार छिपाएँ"
+
+#: src/ui/chart/card/events.rs
+msgid "Latest news"
+msgstr "ताज़ा समाचार"
+
+#: src/ui/chart/settings/events.rs
+msgid "A lightning bolt on the newest bar when a story about the market is less than a day old."
+msgstr "जब बाज़ार के बारे में कोई खबर एक दिन से कम पुरानी हो, तो सबसे नई बार पर बिजली का निशान।"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide News"
+msgstr "समाचार छिपाएँ"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show News"
+msgstr "समाचार दिखाएँ"
+
+#: src/ui/news/mod.rs
+msgid "{time} · {publisher}"
+msgstr "{time} · {publisher}"
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for the markets of this watchlist."
+msgstr "इस वॉचलिस्ट के बाज़ारों के लिए कोई समाचार नहीं।"
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for this market."
+msgstr "इस बाज़ार के लिए कोई समाचार नहीं।"
+
+#: src/ui/news/panel/mod.rs
+msgid "{symbol} • News"
+msgstr "{symbol} • समाचार"
+
+#: src/ui/news/panel/mod.rs
+msgid "News"
+msgstr "समाचार"
+
+#: src/ui/news/panel/mod.rs
+msgid "Close news"
+msgstr "समाचार बंद करें"
+
+#: src/ui/news/panel/mod.rs
+msgid "Providers"
+msgstr "प्रदाता"
+
+#: src/ui/news/panel/mod.rs
+msgid "All providers"
+msgstr "सभी प्रदाता"
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading older stories…"
+msgstr "पुरानी खबरें लोड हो रही हैं…"
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading news…"
+msgstr "समाचार लोड हो रहे हैं…"
+
+#: src/ui/news/panel/mod.rs
+msgid "News could not be loaded."
+msgstr "समाचार लोड नहीं हो सके।"
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories yet."
+msgstr "अभी कोई खबर नहीं।"
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories from the chosen providers."
+msgstr "चुने गए प्रदाताओं से कोई खबर नहीं।"
+
+#: src/ui/news/panel/mod.rs
+msgctxt "news scope"
+msgid "All"
+msgstr "सभी"
+
+#: src/ui/news/popover.rs
+msgid "Latest updates"
+msgstr "नवीनतम अपडेट"
+
+#: src/ui/news/popover.rs
+msgid "See all news"
+msgstr "सभी समाचार देखें"
+
+#: src/ui/news/story.rs
+msgid "Next story"
+msgstr "अगली खबर"
+
+#: src/ui/news/story.rs
+msgid "Previous story"
+msgstr "पिछली खबर"
+
+#: src/ui/news/story.rs
+msgid "Back to the news"
+msgstr "समाचारों पर वापस"
+
+#: src/ui/news/story.rs
+msgid "{date} · {length}"
+msgstr "{date} · {length}"
+
+#: src/ui/news/story.rs
+msgid "Read the full story at {publisher}"
+msgstr "पूरी खबर {publisher} पर पढ़ें"
+
+#: src/ui/news/story.rs
+msgid "{count} min read"
+msgid_plural "{count} min read"
+msgstr[0] "पढ़ने में {count} मिनट"
+msgstr[1] "पढ़ने में {count} मिनट"
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "A template with that name already exists. Replacing it gives it this chart's current look. Charts that already use it keep theirs."
+msgstr "इस नाम का टेम्पलेट पहले से मौजूद है। बदलने पर उसे इस चार्ट का मौजूदा लुक मिल जाता है। जो चार्ट पहले से इसका इस्तेमाल करते हैं, उनका लुक वैसा ही रहता है।"
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "Replaced “{name}”."
+msgstr "“{name}” बदला गया।"
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Mixed"
+msgstr "मिश्रित"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Logs cleared"
+msgstr "लॉग साफ़ किए गए"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "New messages appear here as the script writes them."
+msgstr "स्क्रिप्ट के लिखते ही नए संदेश यहाँ दिखाई देते हैं।"
+
+#: src/ui/chart/settings/events.rs
+msgid "Medium-importance releases"
+msgstr "मध्यम महत्व की घोषणाएँ"
+
+#: src/ui/chart/settings/events.rs
+msgid "Marked in amber; the important ones are red."
+msgstr "एम्बर रंग में दिखती हैं; महत्वपूर्ण वाली लाल में।"

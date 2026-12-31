@@ -83,6 +83,17 @@ fn an_intraday_date_takes_the_first_bar_of_its_session() {
 }
 
 #[test]
+fn a_story_is_marked_on_the_newest_bar_whenever_it_was_written() {
+    let bars = daily();
+    let days = calendar(Timeframe::DAY_1);
+    for published in ["2024-08-07", "2024-08-17"] {
+        let published = days_from_civil(2024, 8, published[8..].parse().expect("a day")) * DAY_MS;
+        assert_eq!(bar_of_event(&news(published), &bars, days, true), Some(3));
+    }
+    assert_eq!(bar_of_event(&news(0), &[], days, true), None);
+}
+
+#[test]
 fn a_weekly_bar_takes_every_date_of_its_week() {
     let bars = vec![candle((2024, 7, 29), 0), candle((2024, 8, 5), 0)];
     let weeks = calendar(Timeframe::WEEK_1);
@@ -371,6 +382,41 @@ fn a_chart_marks_the_releases_of_its_economies_and_only_those_to_come_when_asked
     };
     assert!(marked(off).is_empty());
     assert!(releases(&held, &[], all, now).is_empty());
+}
+
+#[test]
+fn releases_of_medium_importance_are_marked_only_when_asked() {
+    use degenview_calendar::Importance;
+    let release = |importance| EconomicEvent {
+        at_ms: DAY_MS,
+        country: "us".to_owned(),
+        name: "CPI".to_owned(),
+        actual: None,
+        forecast: None,
+        prior: None,
+        unit: Default::default(),
+        digits: 1,
+        exact_time: true,
+        importance,
+        sector: None,
+    };
+    let held = [
+        release(Importance::Low),
+        release(Importance::Medium),
+        release(Importance::High),
+    ];
+    let marked = |economic_medium| {
+        let shown = EventMarkers {
+            economic_medium,
+            ..EventMarkers::default()
+        };
+        releases(&held, &["us"], shown, 0)
+            .iter()
+            .map(|event| event.index)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(marked(false), [2]);
+    assert_eq!(marked(true), [1, 2]);
 }
 
 #[test]

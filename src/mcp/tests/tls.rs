@@ -7,6 +7,7 @@
 
 use super::hardening::head;
 use super::{READ, client};
+use crate::http_server::port_is_freed;
 use crate::mcp::bridge;
 use crate::mcp::state::{McpShared, McpStatus};
 use crate::mcp::transport::tls::TlsIdentity;
@@ -149,33 +150,33 @@ fn an_address_that_could_not_have_been_chosen_is_refused_even_with_a_matching_ce
         "::1",
     ] {
         let address: IpAddr = text.parse().unwrap();
-        // A port nothing holds, so a socket opened after all would show.
-        let port = {
-            let probe = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
-            probe.local_addr().unwrap().port()
-        };
-        let shared = McpShared::new();
-        let (bridge, _inbox) = bridge::channel(shared.clone(), Arc::new(|| {}));
-        let error = McpServer::start_listening(
-            shared.clone(),
-            bridge,
-            Listen {
-                bind: BindMode::Interface(address),
-                port,
-                tls: Some(TlsIdentity::generate(address).unwrap()),
-            },
-        )
-        .err()
-        .unwrap_or_else(|| panic!("{text} must be refused"));
-        assert!(
-            !error.contains("Could not listen") && !error.contains("already in use"),
-            "{text} reached the socket: {error}"
-        );
-        assert!(matches!(shared.status(), McpStatus::Failed(message) if message == error));
-        assert!(
-            std::net::TcpListener::bind(("127.0.0.1", port)).is_ok(),
-            "{text} left a listener on the port"
-        );
+        let freed = port_is_freed(|| {
+            // A port nothing holds, so a socket opened after all would show.
+            let port = {
+                let probe = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+                probe.local_addr().unwrap().port()
+            };
+            let shared = McpShared::new();
+            let (bridge, _inbox) = bridge::channel(shared.clone(), Arc::new(|| {}));
+            let error = McpServer::start_listening(
+                shared.clone(),
+                bridge,
+                Listen {
+                    bind: BindMode::Interface(address),
+                    port,
+                    tls: Some(TlsIdentity::generate(address).unwrap()),
+                },
+            )
+            .err()
+            .unwrap_or_else(|| panic!("{text} must be refused"));
+            assert!(
+                !error.contains("Could not listen") && !error.contains("already in use"),
+                "{text} reached the socket: {error}"
+            );
+            assert!(matches!(shared.status(), McpStatus::Failed(message) if message == error));
+            std::net::TcpListener::bind(("127.0.0.1", port)).is_ok()
+        });
+        assert!(freed, "{text} left a listener on the port");
     }
 }
 

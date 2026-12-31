@@ -73,14 +73,13 @@ impl Tab {
     ];
 
     /// The pages a chart of `symbol` from `source` offers: CoinMarketCap's indices take no
-    /// indicators or compared markets, a line chart takes no scripts, and events are a US
-    /// stock's own or, on a market of currencies, its economies' releases.
+    /// indicators or compared markets, a prediction market takes no indicators or scripts, and
+    /// events are a US stock's own or, on a market of currencies, its economies' releases.
     fn for_market(source: DataSource, symbol: &str) -> &'static [Self] {
         if source == DataSource::CoinMarketCap {
             &[Self::Appearance, Self::Canvas]
         } else if !source.takes_indicators() {
             &[
-                Self::Indicators,
                 Self::StatusLine,
                 Self::Overlays,
                 Self::Appearance,

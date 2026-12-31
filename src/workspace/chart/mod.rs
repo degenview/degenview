@@ -11,6 +11,7 @@ pub(in crate::workspace) mod price;
 pub(in crate::workspace) mod session;
 pub(in crate::workspace) mod settings;
 pub(in crate::workspace) mod snapshot;
+mod studies;
 pub(in crate::workspace) mod symbol_picker;
 mod symbol_sync;
 
@@ -52,6 +53,8 @@ const TERMINAL_REFRESH_INTERVAL: Duration = Duration::from_secs(1);
 /// it is left alone after an error rather than spending the limiter on retries.
 const SLOW_REFRESH_INTERVAL: Duration = Duration::from_secs(15);
 const SLOW_RETRY_INTERVAL: Duration = Duration::from_secs(45);
+/// How long a chart on a tab nobody sees waits before it asks again after a failure that passes.
+const HIDDEN_RETRY_INTERVAL: Duration = Duration::from_secs(30);
 
 /// Whether a market costs requests its provider gives few of, so that a failure is not asked
 /// again at once.
@@ -133,6 +136,8 @@ pub(super) struct Chart {
     /// it, else the regular session ([`session`]).
     pub(super) shown_session: SessionMode,
     pub(super) indicators: IndicatorConfig,
+    /// The indicators and scripts put aside while the market shown takes none ([`studies`]).
+    waiting_studies: Option<studies::Studies>,
     /// What is drawn on the chart ([`drawing_sets`]).
     pub(super) drawings: ChartDrawings,
     pub(super) last_paper_quote: Option<(f64, Instant)>,
@@ -192,13 +197,6 @@ pub(super) struct MarketState {
     pub(in crate::workspace) title: Option<String>,
     pub(in crate::workspace) image_url: Option<String>,
     pub(in crate::workspace) pm_series: Vec<PmSeries>,
-}
-
-impl MarketState {
-    /// Whether a chart showing this market can have indicators and scripts.
-    pub(super) fn takes_indicators(&self) -> bool {
-        self.source.takes_indicators()
-    }
 }
 
 /// What one fetch brought back: the candles the chart reads, and for a multi-choice prediction
@@ -287,6 +285,7 @@ impl Chart {
             session: SessionMode::Regular,
             shown_session: SessionMode::Regular,
             indicators: IndicatorConfig::default(),
+            waiting_studies: None,
             drawings: ChartDrawings::default(),
             last_paper_quote: None,
             last_data_ms: None,
@@ -350,6 +349,16 @@ impl Chart {
         self.chart
             .title()
             .map_or_else(|| self.source.display_symbol(&self.symbol), str::to_owned)
+    }
+
+    /// What the chart's market is called beside a figure or an order: its symbol as the venue
+    /// writes it, or the chart's title where the id says nothing.
+    pub(super) fn market_name(&self) -> String {
+        if self.source.is_opaque(&self.symbol) {
+            self.display_title()
+        } else {
+            self.source.display_symbol(&self.symbol)
+        }
     }
 
     /// What the symbol picker searches for when it opens on this chart: the market's own ticker,
@@ -421,8 +430,8 @@ impl Chart {
         self.image_url = item.image_url.clone();
     }
 
-    /// Replaces the market-specific state while preserving this card's presentation settings.
-    /// A market that takes no indicators leaves the chart without the ones it had.
+    /// Replaces the market-specific state while preserving this card's presentation settings and
+    /// its indicators, which wait while the market takes none ([`Self::fit_studies`]).
     pub(super) fn replace_market(&mut self, item: &WatchlistInstrument) {
         let from = self.drawing_market();
         self.symbol = item.instrument.symbol.clone();
@@ -430,10 +439,7 @@ impl Chart {
         self.apply_watchlist_metadata(item);
         self.clear_market_data();
         self.file_drawings(&from);
-        if !self.source.takes_indicators() {
-            self.indicators = IndicatorConfig::default();
-            self.chart.set_pine_instances(Vec::new());
-        }
+        self.fit_studies();
     }
 
     /// What names this chart's market, to put back when a replacement is undone.
@@ -447,8 +453,8 @@ impl Chart {
         }
     }
 
-    /// Puts `state` on the chart, dropping the candles of the market it had, and returns what the
-    /// chart showed. The caller reloads the candles.
+    /// Puts `state` on the chart as [`Self::replace_market`] does, dropping the candles of the
+    /// market it had, and returns what the chart showed. The caller reloads the candles.
     pub(super) fn swap_market(&mut self, state: MarketState) -> MarketState {
         let current = self.market_state();
         let from = self.drawing_market();
@@ -459,6 +465,7 @@ impl Chart {
         self.clear_market_data();
         self.file_drawings(&from);
         self.pm_series = state.pm_series;
+        self.fit_studies();
         current
     }
 
@@ -501,6 +508,7 @@ impl Chart {
 
     /// Everything a session or a layout keeps of the chart, and a copy of it is made from.
     pub(super) fn persisted(&self) -> PersistedChart {
+        let (indicators, scripts) = self.studies();
         PersistedChart {
             id: self.id,
             symbol: self.symbol.clone(),
@@ -511,10 +519,10 @@ impl Chart {
             scale_inverted: self.scale_inverted,
             session: self.session,
             y_zoom: self.chart.y_zoom(),
-            indicators: self.indicators,
+            indicators,
             appearance: self.chart.appearance(),
             drawings: self.stored_drawings(),
-            pine_instances: self.chart.pine_instances().to_vec(),
+            pine_instances: scripts.to_vec(),
             candle_count: self.chart.visible_candles() as i64,
             viewport: self.chart.saved_viewport(),
             title: self.chart.title().map(str::to_owned),
@@ -552,6 +560,7 @@ impl Chart {
         chart.chart.set_visible_candles(saved.candle_count as usize);
         chart.chart.restore_viewport(saved.viewport);
         chart.indicators = indicators;
+        chart.fit_studies();
         chart.set_stored_drawings(saved.drawings);
         chart
     }
@@ -762,12 +771,38 @@ impl Chart {
         self.is_market()
             && self.inbox.is_none()
             && (self.has_news()
-                || (self.partial && self.error.is_none())
+                || self.awaits_the_rest()
                 || self.last_fetch.elapsed() >= self.refresh_after(crate::clock::now_ms()))
             && !self
                 .error
                 .as_ref()
                 .is_some_and(ProviderError::is_unsupported_interval)
+    }
+
+    /// Whether the last answer was only the beginning (kept candles, or the newest few), and the
+    /// rest is still to be asked for.
+    pub(super) fn awaits_the_rest(&self) -> bool {
+        self.is_market() && self.inbox.is_none() && self.partial && self.error.is_none()
+    }
+
+    /// Whether the request failed in a way that may pass (a timeout, too many requests, a terminal
+    /// not started or still downloading, a worker that ended) before its candles were here, and it is
+    /// time to ask again: seldom, since nobody looks and every hidden tab may be asking.
+    pub(super) fn must_ask_again(&self) -> bool {
+        if !self.is_market() || self.inbox.is_some() || !(self.candles.is_empty() || self.partial) {
+            return false;
+        }
+        let Some(error) = &self.error else {
+            return false;
+        };
+        let wait = match error.kind {
+            // The terminal is on this computer and has the history in a moment.
+            ErrorKind::Downloading => REFRESH_INTERVAL,
+            ErrorKind::TerminalClosed | ErrorKind::Interrupted => HIDDEN_RETRY_INTERVAL,
+            _ if error.is_transient() => HIDDEN_RETRY_INTERVAL,
+            _ => return false,
+        };
+        self.last_fetch.elapsed() >= self.refresh_after(crate::clock::now_ms()).max(wait)
     }
 
     /// Tells the card whether the user's series on it has gone quiet. A provider's market says

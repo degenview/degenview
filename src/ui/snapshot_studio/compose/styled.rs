@@ -111,7 +111,15 @@ pub fn paint_header(
         None => kit::monogram_on(
             painter,
             logo,
-            &chart.source().base_asset(chart.symbol()),
+            &kit::monogram_text(
+                chart.source(),
+                chart.symbol(),
+                if chart.source().is_opaque(chart.symbol()) {
+                    chart.title()
+                } else {
+                    chart.symbol()
+                },
+            ),
             0.4,
             Some(BOLD),
         ),

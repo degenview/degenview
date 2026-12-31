@@ -16,11 +16,15 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::time::Duration;
 
+/// Bitcoin's share of the whole market, in percent, has never been near this low: below it the
+/// website did not have the figure. It states zero there (daily and hourly readings of 2019 and
+/// 2020), and once 0.0011 (2025-11-01 21:00).
+const LEAST_BITCOIN_SHARE: f64 = 1.0;
+
 /// The readings of every window, oldest first. `fetch` asks the network for one window.
 ///
-/// Bitcoin has always had a share: a reading where it is zero is a figure the website did not have
-/// (five days between December 2019 and May 2020), which would read as `OTHERS.D` 76 %. It is
-/// left out here, so from windows already kept as well.
+/// A reading without Bitcoin's share would make `TOTAL2` the whole market and `OTHERS.D` 76 %. It
+/// is left out here, so from windows already kept as well.
 pub(super) fn readings(
     cache: &dyn CacheStore,
     interval: Interval,
@@ -37,7 +41,7 @@ pub(super) fn readings(
         now_ms,
         fetch,
     )?;
-    readings.retain(|reading| reading.btc_dominance > 0.0);
+    readings.retain(|reading| reading.btc_dominance >= LEAST_BITCOIN_SHARE);
     Ok(readings)
 }
 

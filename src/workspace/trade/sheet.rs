@@ -65,6 +65,7 @@ impl ChartWorkspace {
         });
         let face = chart.map(|chart| MarketFace {
             source: chart.source,
+            name: chart.market_name(),
             last: chart.market_close(),
             change: chart.chart.visible_move(&chart.candles),
         });

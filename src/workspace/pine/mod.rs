@@ -339,8 +339,8 @@ impl ChartWorkspace {
         action: &ui::chart::indicator_action::Action,
     ) -> bool {
         use ui::chart::indicator_action::Action;
-        // A chart that takes no indicators (a prediction market, a gauge) can still be told to
-        // take one off, to clear what an older layout left on it; adding is refused.
+        // A chart that takes no indicators (a prediction market, a gauge) has none on it to
+        // change, so only adding needs refusing here.
         let takes_indicators = self
             .charts
             .iter()

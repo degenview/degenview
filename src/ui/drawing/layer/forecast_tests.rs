@@ -1213,6 +1213,59 @@ fn the_histogram_can_show_total_up_down_or_delta_and_grow_from_either_side() {
     assert!((right.boxes[0].rect.left() - 90.0).abs() < 0.05);
 }
 
+/// Every pixel the histogram covers is painted once: rows thinner than a pixel, and the up and down
+/// volume of one row, neither overlap nor leave a slit, and the point of control is always there.
+#[test]
+fn a_profile_of_rows_thinner_than_a_pixel_has_no_slits_or_overlaps() {
+    let mut data = bars(&[100.0, 100.4, 101.0, 100.7, 100.2]);
+    for index in [0, 2, 3] {
+        data[index].close = data[index].open + 0.3;
+    }
+    let scale = scale(false);
+    for pixels_per_point in [1.0, 1.5, 2.0] {
+        for (rows, right) in [(24, false), (77, true), (500, false), (500, true)] {
+            let mut style = profile_style(rows);
+            style.profile.volume = ProfileVolume::UpDown;
+            style.profile.right = right;
+            let anchors = [at(0, 100.0), at(4, 100.0)];
+            let tool = Tool::FixedRangeVolumeProfile;
+            let drawing = Drawing::build(tool, 1, &anchors, style).expect("built");
+            let proj = Projection {
+                pixels_per_point,
+                ..projection(&data, &scale)
+            };
+            let screen = shape::build(&drawing, &proj).expect("projected");
+            // Each box as the pixels it covers, grouped by its first line.
+            let mut lines: std::collections::BTreeMap<i64, Vec<[i64; 3]>> = Default::default();
+            for color_box in &screen.boxes {
+                let pixel = |at: f32| {
+                    let whole = (at * pixels_per_point).round();
+                    assert!((at * pixels_per_point - whole).abs() < 0.01, "{at}");
+                    whole as i64
+                };
+                let rect = color_box.rect;
+                lines.entry(pixel(rect.top())).or_default().push([
+                    pixel(rect.left()),
+                    pixel(rect.right()),
+                    pixel(rect.bottom()),
+                ]);
+            }
+            let mut end = *lines.keys().next().expect("rows");
+            let mut longest = 0;
+            for (top, mut boxes) in lines {
+                assert_eq!(top, end, "{rows} rows at {pixels_per_point}x");
+                boxes.sort_unstable();
+                end = boxes[0][2];
+                assert!(boxes.iter().all(|other| other[2] == end));
+                assert!(boxes.windows(2).all(|pair| pair[0][1] == pair[1][0]));
+                longest = longest.max(boxes[boxes.len() - 1][1] - boxes[0][0]);
+            }
+            // The longest row is 70 % of the 500 the range is wide.
+            assert_eq!(longest, (350.0 * pixels_per_point) as i64);
+        }
+    }
+}
+
 #[test]
 fn an_anchored_profile_runs_from_its_bar_to_the_last() {
     let screen = built_on(

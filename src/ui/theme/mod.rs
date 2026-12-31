@@ -250,6 +250,21 @@ pub fn text_on(fill: Color32) -> Color32 {
         Color32::WHITE
     }
 }
+
+/// [`text_on`]'s `ink` at `opacity`, for the quieter words on `fill`, and `ink` itself where
+/// dimming it would leave them hard to read.
+pub fn dimmed_on(ink: Color32, fill: Color32, opacity: f32) -> Color32 {
+    let rgba = |color: Color32| {
+        let [r, g, b, a] = color.to_srgba_unmultiplied();
+        Rgba::new(r, g, b, a)
+    };
+    let dimmed = with_alpha(ink, opacity);
+    if contrast_ratio(rgba(dimmed), rgba(fill)) >= 3.0 {
+        dimmed
+    } else {
+        ink
+    }
+}
 /// [`text_primary`], [`text_secondary`] and [`text_tertiary`] for what is painted straight on
 /// `fill`, a chart's own background: the theme's where its text reads there, else shades of the
 /// ink that does.
@@ -436,11 +451,27 @@ pub fn event_split() -> Color32 {
     )
 }
 
+/// The bolt of the newest story, in TradingView's purple.
+pub fn event_news() -> Color32 {
+    pick(
+        Color32::from_rgb(171, 99, 214),
+        Color32::from_rgb(126, 34, 206),
+    )
+}
+
 /// The ring of an economic release marked as important, in TradingView's red.
 pub fn event_release() -> Color32 {
     pick(
         Color32::from_rgb(242, 54, 69),
         Color32::from_rgb(214, 40, 57),
+    )
+}
+
+/// The ring of a release of medium importance, and its bars: amber.
+pub fn event_release_medium() -> Color32 {
+    pick(
+        Color32::from_rgb(255, 167, 38),
+        Color32::from_rgb(199, 119, 0),
     )
 }
 
@@ -473,14 +504,13 @@ pub fn install_offscreen(ctx: &egui::Context) {
     });
 }
 
-/// Takes the colours worn in a dark and in a light appearance, and repaints every window of
-/// `ctx` with them.
+/// Takes the colours worn in a dark and in a light appearance, and gives them to `ctx`. Asking
+/// the windows for a frame is the caller's ([`crate::host::wake_all`]).
 pub fn wear(ctx: Option<&egui::Context>, dark: &AppPalette, light: &AppPalette) {
     state::set_colors(false, resolve(dark));
     state::set_colors(true, resolve(light));
     if let Some(ctx) = ctx {
         set_visuals(ctx);
-        ctx.request_repaint();
     }
 }
 
@@ -736,6 +766,7 @@ fn base_fonts() -> egui::FontDefinitions {
     add_language_names_fallback(&mut fonts);
     add_devanagari_fallback(&mut fonts);
     add_symbol_fallback(&mut fonts);
+    add_semibold_family(&mut fonts);
     fonts
 }
 
@@ -756,6 +787,44 @@ pub fn bundled_ui_font() -> std::sync::Arc<egui::FontData> {
         }))
     })
     .clone()
+}
+
+const SEMIBOLD_FAMILY: &str = "ui-semibold";
+
+/// The family of the chart axes' bold labels: Inter SemiBold (`assets/fonts`, the same release as the
+/// Regular and unhinted like it), then the proportional family for the characters it lacks. Called
+/// once every fallback is in that family.
+fn add_semibold_family(fonts: &mut egui::FontDefinitions) {
+    const SEMIBOLD: &[u8] = include_bytes!("../../../assets/fonts/Inter-SemiBold.ttf");
+    const FONT: &str = "inter-semibold";
+    let data = egui::FontData::from_static(SEMIBOLD).tweak(egui::FontTweak {
+        hinting: Some(false),
+        ..Default::default()
+    });
+    fonts
+        .font_data
+        .insert(FONT.to_owned(), std::sync::Arc::new(data));
+    let mut chain = fonts
+        .families
+        .get(&egui::FontFamily::Proportional)
+        .cloned()
+        .unwrap_or_default();
+    chain.insert(0, FONT.to_owned());
+    fonts
+        .families
+        .insert(egui::FontFamily::Name(SEMIBOLD_FAMILY.into()), chain);
+}
+
+/// The app's font in semibold at `size`, as `ctx` can draw it: the proportional font where the app's
+/// fonts were never installed (a test), since egui panics on a family it does not know.
+pub fn semibold(ctx: &egui::Context, size: f32) -> egui::FontId {
+    let named = egui::FontFamily::Name(SEMIBOLD_FAMILY.into());
+    let family = if ctx.fonts(|fonts| fonts.families().contains(&named)) {
+        named
+    } else {
+        egui::FontFamily::Proportional
+    };
+    egui::FontId::new(size, family)
 }
 
 /// The app's fonts without the editor's choice, read from the system once.

@@ -48,6 +48,17 @@ pub struct SourceRow {
     pub push: Option<PushRow>,
 }
 
+impl SourceRow {
+    /// Whether "Read all" asks this source. A disabled one reads nothing, a push source is sent
+    /// to, and a stream that is up or connecting is left alone: asking it would connect it again,
+    /// and lose what it sends meanwhile.
+    fn read_all_asks(&self) -> bool {
+        let receiving = matches!(self.source.connector, Connector::Stream { .. })
+            && (self.status.state.is_live() || self.status.state == ConnectionState::Connecting);
+        self.source.enabled && self.push.is_none() && !receiving
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PushRow {
     /// Where programs send to.
@@ -204,10 +215,21 @@ pub struct State {
     pub detail: Option<DetailView>,
     /// What went wrong with the last thing asked.
     pub message: Option<StatusMessage>,
+    /// Set until the page has scrolled to a new [`State::message`].
+    reveal: bool,
     confirming: Option<(String, Destroy)>,
 }
 
+impl State {
+    /// Shows `message` on the page, scrolling to it: what was asked may be far from where it is.
+    pub fn say(&mut self, message: StatusMessage) {
+        self.message = Some(message);
+        self.reveal = true;
+    }
+}
+
 pub fn body(ui: &mut egui::Ui, state: &mut State, input: &Input, actions: &mut Vec<Action>) {
+    let mut listed = false;
     if let Some(shown) = &input.detail
         && state.detail.is_some()
     {
@@ -215,20 +237,50 @@ pub fn body(ui: &mut egui::Ui, state: &mut State, input: &Input, actions: &mut V
     } else if input.rows.is_empty() {
         kinds::choices(ui, state, actions);
     } else {
+        listed = true;
+        // Above the cards, so that neither is scrolled to.
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 8.0;
+            read_all_button(ui, input, actions);
+            add_button(ui, state, actions);
+        });
+        ui.add_space(10.0);
+        // By the buttons it mostly answers, not under the last card.
+        if state.message.is_some() {
+            message(ui, state);
+            ui.add_space(10.0);
+        }
         for row in &input.rows {
             source_card(ui, state, row, input.now_ms, actions);
             ui.add_space(10.0);
         }
-        ui.add_space(2.0);
-        add_button(ui, state, actions);
     }
-    if let Some(message) = &state.message {
+    if !listed && state.message.is_some() {
         ui.add_space(10.0);
-        status_message(ui, &message.text(), message.is_error);
+        message(ui, state);
     }
     confirm(ui.ctx(), state, input, actions);
     sheet::show(ui.ctx(), state, actions);
     push::show(ui.ctx(), state, input, actions);
+}
+
+fn message(ui: &mut egui::Ui, state: &mut State) {
+    let Some(message) = &state.message else {
+        return;
+    };
+    let shown = ui.scope(|ui| status_message(ui, &message.text(), message.is_error));
+    if std::mem::take(&mut state.reveal) {
+        shown.response.scroll_to_me(None);
+    }
+}
+
+/// Asks every source there is something to read from, as its card's "Read now" does.
+fn read_all_button(ui: &mut egui::Ui, input: &Input, actions: &mut Vec<Action>) {
+    let asked = input.rows.iter().filter(|row| row.read_all_asks());
+    let any = asked.clone().next().is_some();
+    if kit::push_button(ui, None, tr!("Read all"), any).clicked() {
+        actions.extend(asked.map(|row| Action::ReadNow(row.source.id.clone())));
+    }
 }
 
 fn add_button(ui: &mut egui::Ui, state: &mut State, actions: &mut Vec<Action>) -> f32 {

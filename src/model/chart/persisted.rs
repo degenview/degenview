@@ -84,15 +84,12 @@ impl PersistedChart {
             .unwrap_or_else(|| PriceScaleMode::from_log_flag(self.log_scale))
     }
 
-    /// The indicators and scripts a chart opened from this row holds, with what older builds
-    /// wrote brought up to date: none on a source that takes none, and an RSI kept as a flag of
-    /// the built-in indicators (drawn as a band of the price plot) as the bundled RSI, hidden if
+    /// The indicators and scripts a chart opened from this row has (waiting, on a source that takes
+    /// none), with what older builds wrote brought up to date: an RSI kept as a flag of the
+    /// built-in indicators (drawn as a band of the price plot) as the bundled RSI, hidden if
     /// its eye was off. A chart that already has the bundled one (another build wrote the flag
     /// back) keeps just that.
     pub fn opened_studies(&self) -> (IndicatorConfig, Vec<PineInstance>) {
-        if !self.source.takes_indicators() {
-            return (IndicatorConfig::default(), Vec::new());
-        }
         let mut indicators = self.indicators;
         let mut scripts = self.pine_instances.clone();
         if let Some(hidden) = indicators.take_legacy_rsi()

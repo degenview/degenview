@@ -87,6 +87,51 @@ fn a_registration_drops_the_status_query_started_before_it() {
     assert_eq!(control.service_state, AlertServiceState::Enabled);
 }
 
+/// The script worker reports to a mirror the window reads, and the app's tick wakes only the root
+/// window: with the pointer still, a new alert would read "Loading market data…" for good.
+#[test]
+fn the_open_alerts_window_draws_again_with_no_input() {
+    use crate::ui::render_tests::Screen;
+    use std::time::Duration;
+
+    let store = crate::store::Store::open_in_memory().unwrap();
+    let alert_host = AlertHost::load(&store, now_ms());
+    let pine_host = crate::host::pine::subscription::PineSubscriptionHost::load(&store);
+    let quote_book = WatchlistQuoteBook::default();
+    let env = AlertsWindowEnv {
+        window: AlertsWindow::default(),
+        alert_host: Arc::new(Mutex::new(alert_host)),
+        registration: AlertRegistration::new(
+            Arc::new(CountingNotifier::default()),
+            BackgroundAlertService::default(),
+            AlertRuntimeControl::new(AlertServiceState::Disabled, 0),
+        ),
+        fx: SharedFxRates::default(),
+        store: Arc::new(Mutex::new(store)),
+        quote_coordinator: WatchlistQuoteCoordinator::new(quote_book.clone(), Arc::new(|| {})),
+        quote_book,
+        settings_host: Arc::default(),
+        pine_host: Arc::new(Mutex::new(pine_host)),
+        app_actions: Arc::default(),
+        market: None,
+    };
+    let mut screen = Screen::new(egui::vec2(880.0, 600.0));
+    let mut next_frame = || {
+        let output = screen.run(Vec::new(), |ui| window::show(ui, &env));
+        output.viewport_output[&egui::ViewportId::ROOT].repaint_delay
+    };
+    // A context repaints its first frames at once whatever is asked, and so does an animation.
+    for _ in 0..10 {
+        next_frame();
+    }
+    let mut delay = Duration::ZERO;
+    crate::service::work_queue::wait_until("the window never rests", || {
+        delay = next_frame();
+        !delay.is_zero()
+    });
+    assert!(delay <= Duration::from_secs(1), "{delay:?}");
+}
+
 fn agent_health(build: &str, heartbeat_ms: i64) -> crate::model::alert::AlertRuntimeHealth {
     crate::model::alert::AlertRuntimeHealth {
         owner: crate::model::alert::AlertRuntimeOwner::Agent,

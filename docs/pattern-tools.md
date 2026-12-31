@@ -166,7 +166,7 @@ pointer), so one never differs from the other.
   (only the painter can size text). A pattern's names are plates in its line colour with its text
   colour (**lib**: white 12 px); a ratio is a ringed plate on the chart's surface in the theme's text
   colour, so a drive of 2 is never mistaken for the pivot named 2; a wave's labels are text in the
-  text colour (the line's, until changed) with a halo. Each gives way along its push to the labels
+  text colour (the line's, until changed), with no plate or outline. Each gives way along its push to the labels
   already placed.
 - **Hit-testing** is the shape's: its lines, its dashed measuring lines, its fills when the fill is
   on, and its handles first. Labels are not interactive.
@@ -252,7 +252,7 @@ comparison with TradingView.
 
 | Check | Where |
 |---|---|
-| Label plates, ratio plates and the halo of a wave's labels over dense candles, dark and light | XABCD, Cypher, impulse |
+| Label plates, ratio plates and a wave's labels over dense candles, dark and light | XABCD, Cypher, impulse |
 | Ratios on a log scale and a Percent scale (the same numbers) | XABCD |
 | Pivot labels staying clear of each other when pivots are close | a small pattern |
 | Neckline and fills with a sloped neckline and uneven shoulders; inverse | Head and shoulders |

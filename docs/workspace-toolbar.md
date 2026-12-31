@@ -69,7 +69,7 @@ Left to right: symbol (the focused chart's market, opens the [symbol picker](sym
 ⊕ beside it that compares another market (the same picker in Compare mode as the chart settings'
 Compare page, `open_compare_picker`; disabled where a chart cannot take one) |
 timeframe controls (as TradingView lays them out: with no favorites one button, the current timeframe and a chevron that
-turns up while the picker is open; with favorites one button per favorite, the current timeframe lit, and a bare chevron after them) | Indicators | chart type | Replay, Alert | Undo, Redo. Right end, from the edge inwards: watchlist toggle, Object tree toggle (Alt+O), Market flow toggle, Doji toggle (⌘J; shows the [assistant](doji.md)'s window, lit while it is open) | Pine Studio, Portfolio |
+turns up while the picker is open; with favorites one button per favorite, the current timeframe lit, and a bare chevron after them) | Indicators | chart type | Replay, Alert | Undo, Redo. Right end, from the edge inwards: watchlist toggle, Object tree toggle (Alt+O), Market flow toggle, News toggle (the [news panel](news.md)), Doji toggle (⌘J; shows the [assistant](doji.md)'s window, lit while it is open) | Pine Studio, Portfolio |
 snapshot menu, chart settings, chart grid, layout menu.
 
 - Every button is a `Button` (id, glyph, label, tooltip, enabled, lit, action). `measure` lays the
@@ -117,11 +117,11 @@ one per tab: `Chart` is `ToolbarAction::SetTimeframe` (`reload_for_timeframe`, t
   keyboard. Starring a timeframe that is
   not listed (a custom one, a removed preset) lists it. Favorites are the `timeframePicker.favorites`
   setting; a favorite that arrives without being listed (the lists sync apart) still gets a chip.
-- **Typing on the chart** (`ui/workspace/interval_jump.rs`, `workspace/timeframe`), TradingView's "Change
-  interval": a digit typed while nothing takes the keyboard (no text field, popup, sheet, chart menu,
+- **Typing on the chart** (`ui/workspace/chart_typing.rs` reads it, `workspace/input.rs` opens;
+  the box is `ui/workspace/interval_jump.rs`), TradingView's "Change interval": a digit typed while nothing takes the keyboard (no text field, popup, sheet, chart menu,
   drawing properties or picker, `covered_for_keys`; no selected table cell, which edits with what is
   typed; and a chart a pick would reach) opens a box in the middle of the window with the digit in the
-  field. A comma opens it empty; `0` alone opens nothing. Under the field is one row for every unit the
+  field. A comma opens it empty; `0` is searched for instead. Under the field is one row for every unit the
   number can be: minutes, seconds, hours, days, weeks, months, each only within its ceiling (`60`
   reads as 1 hour and 60 days). A unit letter narrows the list (`2h`, `1D`); `m` and `M` offer both
   minutes and months, the typed one first. Return charts the highlighted row (`pick_timeframe`, so Tab
@@ -133,8 +133,9 @@ one per tab: `Chart` is `ToolbarAction::SetTimeframe` (`reload_for_timeframe`, t
   deselect a drawing; a click away closes it and still does what it was made for. The box lives as long
   as its field has the keyboard: the symbol search, a sheet or a switch to another tab end it, while
   Tab, the arrows and a press on the box itself leave it there. Only bare digits (and the comma) open
-  it: a letter or a chord (Cmd, Ctrl, Alt) is left to the rest of the app. Shift does not count as a
-  chord, as the digits are the shifted keys of an AZERTY keyboard; on QWERTY it types a symbol.
+  it: any other character opens the [symbol search](symbol-picker.md), and a chord (Cmd, Ctrl, Alt) is
+  left to the rest of the app. Shift does not count as a chord, as the digits are the shifted keys of
+  an AZERTY keyboard.
   Unlike TradingView: Esc leaves an armed tool armed, nothing opens over the right-click menu, and
   seconds stop at 59.
 - **Chips** by section (`Timeframe::section`), one row each: SECONDS `1s 5s 10s 15s 30s 45s`, MINUTES

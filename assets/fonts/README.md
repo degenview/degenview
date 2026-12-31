@@ -1,6 +1,6 @@
 # Bundled fonts
 
-Five fonts are compiled into DegenView (`include_bytes!` in `src/ui/theme/`), all under the
+Five fonts (six files) are compiled into DegenView (`include_bytes!` in `src/ui/theme/`), all under the
 **SIL Open Font License 1.1** and none with a Reserved Font Name. The licence texts are
 `OFL-JetBrainsMono.txt`, `OFL-NotoSansSymbols2.txt`, `OFL-Inter.txt`, `OFL-NotoSansSC.txt` and `OFL-NotoSansDevanagari.txt`. They are copied into the macOS app
 (`Contents/Resources/Licenses/`), the Flatpak (`/app/share/licenses/es.nico.degenview/`) and the Linux
@@ -12,6 +12,7 @@ their own licence.
 | --- | --- | --- | --- |
 | `JetBrainsMonoNL-Regular.ttf` | JetBrains Mono NL Regular 2.304 | the Pine editor's code (the default font), and the first stop of the code families | `OFL-JetBrainsMono.txt` |
 | `Inter-Regular.ttf` | Inter 4.1 Regular (static) | the text of the whole app, first in the proportional family on every platform | `OFL-Inter.txt` |
+| `Inter-SemiBold.ttf` | Inter 4.1 SemiBold (static) | the bold labels of the chart axes, with the proportional family as its fallback | `OFL-Inter.txt` |
 | `NotoSansSymbols2-subset.ttf` | Noto Sans Symbols 2 2.008, subset | the last glyph fallback of every font family | `OFL-NotoSansSymbols2.txt` |
 | `NotoSansSC-language-names.otf` | Noto Sans SC Regular 2.004, subset | the Han characters of the languages' own names in the language picker | `OFL-NotoSansSC.txt` |
 | `NotoSansDevanagari-Regular.ttf` | Noto Sans Devanagari 2.007 Regular (unhinted) | Devanagari text (the Hindi interface, and names typed in it), a fallback of every family | `OFL-NotoSansDevanagari.txt` |
@@ -56,18 +57,20 @@ Font Name.
 It is the first font of egui's proportional family (`ui::theme::base_fonts`), so buttons, menus, labels and
 tables look the same on macOS, Linux and Windows; before, macOS read SF Pro from the system and the others got
 egui's Ubuntu-Light. The file is the **static** Regular from the release's `extras/ttf/`, **unmodified**
-(411,640 bytes): egui draws a variable font at its default instance only. Bold and Italic are not bundled
-(`RichText::strong` only changes the colour). egui cannot turn on OpenType features, so Inter's tabular
+(411,640 bytes): egui draws a variable font at its default instance only. The **static** SemiBold beside it is from the same folder of the same release, **unmodified**
+(419,744 bytes), and draws the bold labels of the chart axes (`ui::theme::semibold`). Bold and Italic are not
+bundled, and the rest of the app has one weight (`RichText::strong` only changes the colour). egui cannot turn on OpenType features, so Inter's tabular
 digits (`tnum`) are not available.
 
 ```
 sha256  40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82  Inter-Regular.ttf
+sha256  78a843fade9d4612a5567302fb595b56976eb5fcebf4fea5a5912d638bafcde3  Inter-SemiBold.ttf
 ```
 
 ```sh
 curl -fsSLO https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip
-unzip -j Inter-4.1.zip extras/ttf/Inter-Regular.ttf LICENSE.txt
-shasum -a 256 Inter-Regular.ttf        # the hash above
+unzip -j Inter-4.1.zip extras/ttf/Inter-Regular.ttf extras/ttf/Inter-SemiBold.ttf LICENSE.txt
+shasum -a 256 Inter-Regular.ttf Inter-SemiBold.ttf   # the hashes above
 cmp LICENSE.txt OFL-Inter.txt          # no output: the same text
 ```
 

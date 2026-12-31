@@ -322,6 +322,7 @@ impl Overlays for LiveOverlays<'_> {
                     releases: self.card.known_releases(),
                     now_ms: self.card.now(data),
                 },
+                self.card.latest_news(),
                 self.card.today(data),
                 self.card.event_pin,
                 self.card.appearance.canvas.events,

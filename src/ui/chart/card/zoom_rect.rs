@@ -25,14 +25,14 @@ struct Drag {
 /// A view the user can be put back to, with what it takes to put it back on the same bars.
 ///
 /// The offset counts from the newest bar, so a stored view drifts as bars arrive unless it is
-/// translated: [`ChartCard`] counts every bar that arrives (`arrivals`) and a restored view that did
-/// not show the newest bar is moved by what arrived since, the rule the live view follows. The
+/// translated: [`ChartCard`] counts how far the newest bar moves (`arrivals`) and a restored view
+/// that did not show it is moved by as much, the rule the live view follows. The
 /// `epoch` says which series the offset counts in (a price-based type, a construction setting): a
 /// step from another one is stale and is never restored.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ViewStep {
     pub(super) viewport: ChartViewport,
-    arrivals: u64,
+    arrivals: i64,
     epoch: u64,
 }
 
@@ -105,7 +105,7 @@ impl ChartCard {
         }
     }
 
-    /// Puts a stored view on screen, moved by the bars that arrived since it was stored when it
+    /// Puts a stored view on screen, moved as the newest bar has moved since it was stored when it
     /// did not show the newest bar. Made outside a frame, so the card remembers where the view was
     /// and the next frame tells linked charts about the change.
     fn restore_step(&mut self, step: ViewStep) {

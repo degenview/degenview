@@ -151,6 +151,7 @@ impl Rig {
                 let window = ui.max_rect();
                 workspace.render_grid(ui, paper, window)
             });
+        workspace.show_template_save(ui.ctx());
         if self.studio {
             let ctx = ui.ctx().clone();
             workspace.show_studio(&ctx);

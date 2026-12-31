@@ -208,7 +208,7 @@ impl CryptoCap {
         }
         let mut counted: Vec<Reading> = readings
             .iter()
-            .map(|reading| reading.counted(&factors, self.history))
+            .map(|reading| reading.counted(&factors, &self.history))
             .collect();
         // No history is no chart, whatever the listing says.
         if let Some(last) = counted.last()

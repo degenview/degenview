@@ -24,7 +24,7 @@ use degenview_market_core::Kline;
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::session::SessionMode;
 use eframe::egui::{self, Align, Layout, Rect, Role, Sense, Stroke, Ui, WidgetInfo, pos2, vec2};
-use parts::{centered_row, label_column, link, paragraph, section_header, section_label};
+use parts::{centered_row, label_column, paragraph, section_header, section_label};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -321,7 +321,7 @@ fn question(ui: &mut Ui, state: &mut StatsViewState) {
 fn conditions(ui: &mut Ui, state: &mut StatsViewState) {
     let active = state.filter.active_count();
     section_header(ui, tr!("Only count days that…"), |ui| {
-        if active > 0 && link(ui, tr!("Clear")).clicked() {
+        if active > 0 && kit::link(ui, tr!("Clear")).clicked() {
             state.clear_conditions();
         }
     });

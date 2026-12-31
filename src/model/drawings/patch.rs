@@ -26,6 +26,9 @@ pub struct DrawingPatch {
     order_after: Vec<u64>,
     /// The drawings the edit moved, which the order alone cannot tell from those they passed.
     moved: HashSet<u64>,
+    /// The drawings whose look the user chose with this edit. Such a look is its tool's next
+    /// default, and so is the one that taking the edit back or repeating it puts on the drawing.
+    restyled: HashSet<u64>,
     /// The stacking numbers of shared drawings the edit changed. Other charts stack by them, so
     /// the order here alone cannot give them back.
     renumbered: Renumbered,
@@ -67,6 +70,7 @@ impl DrawingPatch {
             order_before: ids(before),
             order_after: ids(after),
             moved: HashSet::new(),
+            restyled: HashSet::new(),
             renumbered: Renumbered::new(),
         };
         (!patch.changes.is_empty() || patch.reordered()).then_some(patch)
@@ -76,6 +80,20 @@ impl DrawingPatch {
     pub fn moving(mut self, moved: HashSet<u64>) -> Self {
         self.moved = moved;
         self
+    }
+
+    /// The step with the drawings its edit gave a chosen look.
+    pub fn restyling(mut self, restyled: HashSet<u64>) -> Self {
+        self.restyled = restyled;
+        self
+    }
+
+    /// The drawings the edit gave a chosen look, as it left them.
+    pub fn restyled(&self) -> impl Iterator<Item = &Drawing> {
+        self.changes
+            .iter()
+            .filter(|change| self.restyled.contains(&change.id))
+            .filter_map(|change| change.after.as_ref())
     }
 
     /// The step with the stacking numbers its edit changed.
@@ -136,7 +154,10 @@ impl DrawingPatch {
         }
         groups::normalize(drawings);
         groups::supersede(&claims, drawings);
-        let inverse = Self::between(&start, drawings).map(|step| step.moving(self.moved.clone()));
+        let inverse = Self::between(&start, drawings).map(|step| {
+            step.moving(self.moved.clone())
+                .restyling(self.restyled.clone())
+        });
         if inverse.is_none() {
             *drawings = start;
         }
@@ -144,11 +165,16 @@ impl DrawingPatch {
         inverse
     }
 
-    /// A later restyle of one drawing that counts as part of this step.
-    pub fn then_restyled(&mut self, drawing: &Drawing) {
-        let id = drawing.stored_id();
-        if let Some(change) = self.changes.iter_mut().find(|change| change.id == id) {
-            change.after = Some(drawing.clone());
+    /// A later restyle that counts as part of this step: each drawing ends where `later` leaves
+    /// it, and one this step had not changed yet joins it. A restyle moves nothing, so the order
+    /// stays this step's.
+    pub fn then(&mut self, later: Self) {
+        self.restyled.extend(later.restyled);
+        for change in later.changes {
+            match self.changes.iter_mut().find(|own| own.id == change.id) {
+                Some(own) => own.after = change.after,
+                None => self.changes.push(change),
+            }
         }
     }
 

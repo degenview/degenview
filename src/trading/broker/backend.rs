@@ -252,6 +252,7 @@ fn history_row(order: &LiveOrder, source: Option<degenview_market_core::DataSour
     OrderRow {
         id: order.id.as_str().to_owned(),
         market: order.product.as_str().to_owned(),
+        name: order.product.as_str().to_owned(),
         side: order.side,
         kind: rules::type_label(order),
         market_order: order.order_type == OrderType::Market,
@@ -425,6 +426,7 @@ fn order_row(view: &OrderView, snapshot: &BrokerSnapshot) -> OrderRow {
     OrderRow {
         id: order.id.as_str().to_owned(),
         market: order.product.as_str().to_owned(),
+        name: order.product.as_str().to_owned(),
         side: order.side,
         kind: rules::type_label(order),
         market_order: order.order_type == OrderType::Market,
@@ -682,6 +684,7 @@ fn pending_row(pending: &PendingView, broker: degenview_brokers::BrokerId) -> Or
     OrderRow {
         id: pending.client_id.0.clone(),
         market: draft.product.as_str().to_owned(),
+        name: draft.product.as_str().to_owned(),
         side: draft.side,
         kind: kind.to_owned(),
         market_order: matches!(draft.kind, OrderKind::Market { .. }),

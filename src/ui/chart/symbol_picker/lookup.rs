@@ -141,15 +141,6 @@ impl Lookup {
     pub fn outside(&self, scope: Scope) -> Option<DataSource> {
         self.venue.filter(|venue| !scope.includes(*venue))
     }
-
-    /// The venues one search of `scope` asks, as the no-results card lists them.
-    pub fn searched(&self, scope: Scope) -> Vec<DataSource> {
-        scope
-            .venues()
-            .into_iter()
-            .filter(|venue| self.venue.is_none_or(|only| only == *venue))
-            .collect()
-    }
 }
 
 /// Whether the picker lists markets of `source` (CoinMarketCap's indices are a dashboard).
@@ -298,7 +289,6 @@ mod tests {
         let chosen = Lookup::of("POLONIEX:BTCUSDT", Scope::All, Some(DataSource::Coinbase));
         assert_eq!(chosen.unsupported, Some("POLONIEX".to_owned()));
         assert_eq!(chosen.venue, None);
-        assert_eq!(chosen.searched(Scope::All).len(), Scope::All.venues().len());
         // CoinMarketCap has indices, not markets to search.
         assert_eq!(
             of("CMC:BTC.D", Scope::All).unsupported,
@@ -366,12 +356,12 @@ mod tests {
     }
 
     #[test]
-    fn the_searched_venues_are_the_tabs_or_the_one_chosen() {
-        let names = |lookup: &Lookup, scope| -> Vec<&'static str> {
-            lookup.searched(scope).into_iter().map(short_name).collect()
+    fn a_tabs_venues_are_named_in_the_order_they_are_asked() {
+        let names = |scope: Scope| -> Vec<&'static str> {
+            scope.venues().into_iter().map(short_name).collect()
         };
         assert_eq!(
-            names(&of("btc", Scope::All), Scope::All),
+            names(Scope::All),
             [
                 "Binance",
                 "Coinbase",
@@ -404,11 +394,7 @@ mod tests {
             ]
         );
         assert_eq!(
-            names(&of("coinbase:btc", Scope::All), Scope::All),
-            ["Coinbase"]
-        );
-        assert_eq!(
-            names(&of("btc", Scope::Stocks), Scope::Stocks),
+            names(Scope::Stocks),
             [
                 "Alpaca",
                 "Yahoo Finance",
@@ -420,7 +406,7 @@ mod tests {
             ]
         );
         assert_eq!(
-            names(&of("eur", Scope::Forex), Scope::Forex),
+            names(Scope::Forex),
             ["Yahoo Finance", "Tiingo", "Oanda", "Twelve Data", "biquote"]
         );
     }

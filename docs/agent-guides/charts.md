@@ -37,8 +37,9 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   same places across the whole axis (`0.1100`, `0.0900`; a step of 0.1 reads `0.80`, `0.90`,
   `1.00`). The spacing is `tick_step`, kept to nine digits so float error in a difference of
   ticks never changes a label. Grid ticks: `format_tick` (the ticks themselves come from
-  `degenview_chart_core`, [Chart canvas](../chart-canvas.md#grid-lines)); bold labels are the
-  the same face drawn twice `price_text::faux_bold_offset` (one device pixel) apart (Inter ships regular only); `ui::chart::price_text`
+  `degenview_chart_core`, [Chart canvas](../chart-canvas.md#grid-lines)); bold labels are
+  set in Inter SemiBold (`price_text::label_font`, `theme::semibold`); measure and paint one with the
+  same font. Never fake bold by drawing text twice: it smears at 1x. `ui::chart::price_text`
   paints the subscript count.
 - A bar's time on a chart is written by one function, `ui::chart::time_tag`: the time-axis tag
   (crosshair, locked time line, point pick, drawings' time lines), the values tooltip, the bar

@@ -7,7 +7,7 @@ Limit restyling to the requested screens.
 
 - **One bundled UI font.** Text is Inter Regular on every platform (`theme::bundled_ui_font`, first of the
   proportional family); never reintroduce a system font for text. One weight only: `strong()` brightens, it
-  does not embolden. No tabular digits (egui has no OpenType features). Details: `assets/fonts/README.md`.
+  does not embolden. Inter SemiBold (`theme::semibold`) is for the chart axes' bold labels only. No tabular digits (egui has no OpenType features). Details: `assets/fonts/README.md`.
 - **Flat surfaces.** Faint fill (`theme::card_fill`), 1px hairline (`theme::card_border`, a clearly
   visible lighter gray, not faint), radius `kit::CARD_RADIUS` (10). Build cards with `kit::card_frame`.
   No gradients, lit top edge or drop shadows; shadows only for things floating above the app (menus,
@@ -123,7 +123,8 @@ content they act on.
 | Text (`text`) | `text`, `galley` (one line, cut mid-word), `galley_words` (cut at a word), `galley_rows` (wrapped, up to n lines), `digits`, `paragraph`, `size::*`, `REGULAR`…`BOLD` |
 | Palette (`palette`) | `Tone`, `primary`, `hairline`, `window`, `control`, `GREEN`/`ORANGE`/`RED`; byte alphas with `theme::with_alpha_byte`, opacities with `theme::with_alpha` |
 | Favorite star (`star`) | `star_button` (a target of its own on a menu row or chip, made after it), `paint_star` |
-| Pills (`pill`) | `status_badge`, `paint_status_badge`, `paint_chip`, `paint_count`, `value_chip`, `tile_chip_starred` |
+| Figure rows (`figure_row`) | `figure_row` with a `FigureRow`: a name at the left, its value at the right end (order totals and fees, a field title and its hint). A name too long for what is left wraps and the value keeps its line; the value wraps (at its spaces) only if it would break a word of the name, and goes under the name rather than split a number. Never pair a label with a `right_to_left` value by hand: a longer language squeezes or overlaps it |
+| Pills (`pill`) | `title_pill` (a notice beside a chart's name), `status_badge`, `paint_status_badge`, `paint_chip`, `paint_count`, `value_chip`, `tile_chip_starred` |
 | Market logos (`ticker_icon`) | `ticker_icon`, `chart_icon`, `cached_logo` (the icon cache's logo in a circle, asking for it when missing), `round_image`, `monogram_with`, `source_badge` |
 | Outlined look (`outline`) | the one look of segmented controls, tab bars and pickers: `paint_track`, `paint_plate`, `paint_divider`, `HEIGHT`, `RADIUS` |
 | Tabs (`tab_bar`) | `tab_bar`, `tab_bar_slim`, `tab_bar_regular`, `tab_bar_fitting` (shrinks to the width on offer), `tab_bar_tight` (five short choices in one row: shrinks into its well instead of overflowing) |

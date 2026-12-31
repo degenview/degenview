@@ -77,6 +77,42 @@ impl Regions {
     }
 }
 
+/// The series a view was last drawn over, as far as telling how its newest bar moved needs it.
+#[derive(Clone, Copy)]
+pub(super) struct BarsSeen {
+    oldest: i64,
+    newest: i64,
+    count: usize,
+}
+
+impl BarsSeen {
+    fn of(bars: &[Kline]) -> Option<Self> {
+        Some(Self {
+            oldest: bars.first()?.open_time,
+            newest: bars.last()?.open_time,
+            count: bars.len(),
+        })
+    }
+
+    /// How many bars the newest end of `bars` lies past the one seen: positive for bars that
+    /// arrived, negative for bars a replay cut away. `None` where the two share no bar to count
+    /// from.
+    fn newest_moved(self, bars: &[Kline]) -> Option<i64> {
+        if bars.last()?.open_time >= self.newest {
+            let index = bars
+                .binary_search_by_key(&self.newest, |bar| bar.open_time)
+                .ok()?;
+            Some((bars.len() - 1 - index) as i64)
+        } else {
+            // Counted from the oldest bar seen, as older ones may have loaded at the same time.
+            let index = bars
+                .binary_search_by_key(&self.oldest, |bar| bar.open_time)
+                .ok()?;
+            Some((bars.len() - index) as i64 - self.count as i64)
+        }
+    }
+}
+
 /// What a press that became a drag is doing.
 pub(super) enum Kind {
     /// Dragging the chart; `vertical` is false in a pane, which has no price scale to move.
@@ -98,7 +134,7 @@ pub(super) struct ActiveGesture {
 }
 
 impl ActiveGesture {
-    /// `bars` arrived after the newest one: what the drag measures from moves with the view.
+    /// The newest bar moved by `bars`: what the drag measures from moves with the view.
     fn arrived(&mut self, bars: f64) {
         self.start.horizontal.right_offset += bars;
         if let Kind::Pan { drag, .. } = &mut self.kind {
@@ -210,29 +246,33 @@ impl ChartCard {
     /// while the previous newest bar is on screen keeps the offset, so the chart slides left by a
     /// slot and the new bar appears where the newest one was, wherever the user has scrolled to.
     /// Only a chart whose newest bar is already out of view is held on its bars: the offset counts
-    /// from the newest bar, so it grows by what arrived. Older bars loading need no such care: the
+    /// from the newest bar, so it moves as that one does. Older bars loading need no such care: the
     /// offset never counted them.
+    ///
+    /// The newest bar also moves back, when a replay cuts the series. The same rule holds, so a
+    /// start picked in history stays where it was picked; where that would leave the whole series
+    /// left of the plot, the view goes to the newest bar instead.
     pub(super) fn keep_view_on_its_bars(&mut self, bars: &[Kline]) {
-        let newest = bars.last().map(|bar| bar.open_time);
-        if let (Some(previous), Some(_)) = (self.newest_bar, newest)
-            && let Ok(index) = bars.binary_search_by_key(&previous, |bar| bar.open_time)
-        {
-            let arrived = (bars.len() - 1 - index) as f64;
-            if arrived > 0.0 {
-                // Counted for every view, shown or stored: a stored one is translated by it.
-                self.arrivals += arrived as u64;
-                if !self.viewport.horizontal.shows_newest(self.reserved_slots()) {
-                    self.viewport.horizontal.right_offset += arrived;
-                    if let Some(zoom) = self.wheel_zoom.as_mut() {
-                        zoom.arrived(arrived);
-                    }
-                    if let Some(active) = self.gesture.as_mut() {
-                        active.arrived(arrived);
-                    }
+        let moved = self.bars_seen.and_then(|seen| seen.newest_moved(bars));
+        if let Some(moved) = moved.filter(|moved| *moved != 0) {
+            // Counted for every view, shown or stored: a stored one is translated by it.
+            self.arrivals += moved;
+            if !self.viewport.horizontal.shows_newest(self.reserved_slots()) {
+                let moved = moved as f64;
+                self.viewport.horizontal.right_offset += moved;
+                if let Some(zoom) = self.wheel_zoom.as_mut() {
+                    zoom.arrived(moved);
+                }
+                if let Some(active) = self.gesture.as_mut() {
+                    active.arrived(moved);
+                }
+                let view = &mut self.viewport.horizontal;
+                if moved < 0.0 && view.right_offset <= 0.5 - view.visible as f64 {
+                    view.follow_latest();
                 }
             }
         }
-        self.newest_bar = newest;
+        self.bars_seen = BarsSeen::of(bars);
     }
 
     /// The wheel zooms the bars about the right edge; Ctrl/⌘ with the wheel, and a pinch, zoom

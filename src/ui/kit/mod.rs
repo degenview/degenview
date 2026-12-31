@@ -19,6 +19,7 @@ pub mod disclosure;
 pub mod emblem;
 pub mod error_notice;
 mod field;
+mod figure_row;
 pub mod fit;
 pub mod focus;
 mod form;
@@ -66,7 +67,7 @@ pub const CHART_FLOAT_ORDER: eframe::egui::Order = eframe::egui::Order::Middle;
 pub use button::{
     FooterButton, SHEET_BUTTON_HEIGHT, child_button_id, cta_button, destructive_button,
     destructive_sheet_button, footer_button, hover_button, large_button, large_prominent_button,
-    neutral_button, neutral_button_width, open_button, push_button, push_button_on,
+    link, neutral_button, neutral_button_width, open_button, push_button, push_button_on,
     push_button_width, sheet_button, sheet_button_beside_segments, sheet_button_focusable,
     sheet_button_width, tinted_button,
 };
@@ -79,6 +80,7 @@ pub use field::{
     FIELD_HEIGHT, field, field_frame, field_hint, field_title, input_frame, plain_field,
     search_field,
 };
+pub use figure_row::{FigureRow, RowKind, figure_row};
 pub use form::{
     STEPPER_SIZE, Segment, StepDirection, color_well, color_well_split, paint_switch, segmented,
     segmented_filling, segments, segments_filling, segments_width, stepper, stepper_arrows, switch,
@@ -100,7 +102,7 @@ pub use palette::{ACCENT, GREEN, ORANGE, RED, Tone, hairline, primary, window};
 pub use pill::{
     ChipMark, StarredChip, chip_size, delay_badge, delay_badge_size, paint_chip, paint_count,
     paint_delay_badge, paint_status_badge, status_badge, status_badge_size, tile_chip_starred,
-    tile_chip_text_width, value_chip,
+    tile_chip_text_width, title_pill, title_pill_size, value_chip,
 };
 pub use promise::promises;
 pub use star::{paint_star, star_button};
@@ -115,6 +117,6 @@ pub use text::{
 };
 pub use text_edit::TextEdit;
 pub use ticker_icon::{
-    cached_logo, chart_icon, chart_icon_with_label, fits_a_circle, monogram_on, monogram_with,
-    round_image, source_badge, ticker_icon,
+    cached_logo, chart_icon, chart_icon_with_label, fits_a_circle, monogram_on, monogram_text,
+    monogram_with, round_image, source_badge, ticker_icon,
 };

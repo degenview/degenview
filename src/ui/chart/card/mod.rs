@@ -166,6 +166,7 @@ use crosshair::{CrosshairBars, READOUT_MARGIN, READOUT_PAD, READOUT_ROW_GAP};
 pub use error_state::ErrorAction;
 #[cfg(test)]
 pub use error_state::has_settings_page;
+pub use events::NewsRequest;
 use legend_change::BarChange;
 use live_overlays::LiveOverlays;
 use overlays::TagBand;
@@ -419,6 +420,10 @@ pub struct ChartCard {
     /// frame.
     releases: Option<std::sync::Arc<Vec<degenview_calendar::EconomicEvent>>>,
     release_countries: Vec<&'static str>,
+    /// The newest story about the market, where this chart marks it. Set each frame.
+    latest_news: Option<degenview_market_core::news::Article>,
+    /// What the news marker's popover asked for.
+    news_requested: Option<events::NewsRequest>,
     /// A marker's menu asked for the Events page of the settings.
     events_settings_requested: bool,
     /// Whether this chart has the "Go to" button: the workspace's charts do, a preview does not.
@@ -449,9 +454,9 @@ pub struct ChartCard {
     gesture: Option<navigation::ActiveGesture>,
     /// Whether the view reached the oldest bar the chart holds, so older ones are wanted.
     near_oldest: bool,
-    /// Open time of the newest bar at the last frame: how many bars arrived since is how far a
-    /// scrolled-back view has to move to stay on the same bars.
-    newest_bar: Option<i64>,
+    /// The bars at the last frame: how far the newest one has moved since is how far a view that
+    /// does not show it has to move to stay on the same bars.
+    bars_seen: Option<navigation::BarsSeen>,
     /// The horizontal viewport as this frame's input found it, to tell what the user changed.
     sync_baseline: Option<crate::model::chart::viewport::HorizontalViewport>,
     /// What the user's navigation changed this frame, for the workspace to hand to linked charts.
@@ -550,9 +555,10 @@ pub struct ChartCard {
     values_tooltip: bool,
     /// Where the current press stands on its way to the tooltip.
     hold: values_tooltip::Hold,
-    /// Bars that arrived at the newest end since this card began, whatever the view showed: what a
-    /// stored view is translated by (see [`zoom_rect::ViewStep`]).
-    arrivals: u64,
+    /// How many bars the newest end has moved by since this card began, whatever the view showed:
+    /// up as bars arrive, down as a replay cuts them. What a stored view is translated by (see
+    /// [`zoom_rect::ViewStep`]).
+    arrivals: i64,
     /// Which series the viewport's offset counts in; moves when that changes meaning.
     series_epoch: u64,
     /// The construction the card last drew, to notice one being edited. View state.
@@ -657,6 +663,8 @@ impl Default for ChartCard {
             event_pin: None,
             releases: None,
             release_countries: Vec::new(),
+            latest_news: None,
+            news_requested: None,
             events_settings_requested: false,
             offers_go_to: false,
             go_to_requested: false,
@@ -668,7 +676,7 @@ impl Default for ChartCard {
             overlay: overlays::OverlayState::default(),
             viewport: ChartViewport::default(),
             gesture: None,
-            newest_bar: None,
+            bars_seen: None,
             near_oldest: false,
             sync_baseline: None,
             sync_change: None,
@@ -1146,6 +1154,12 @@ impl ChartCard {
     }
 
     pub fn set_series_cutoff(&mut self, cutoff: Option<i64>) {
+        // A replay start picked in history leaves the plot empty past its newest bar. With the
+        // bars back that would be empty space in the middle of the present.
+        let lifted = cutoff.is_none() && self.series_cutoff.is_some();
+        if lifted && self.viewport.horizontal.right_offset < 0.0 {
+            self.viewport.horizontal.follow_latest();
+        }
         self.series_cutoff = cutoff;
     }
 
@@ -1226,33 +1240,31 @@ pub fn supports_alerts(source: DataSource) -> bool {
     source != DataSource::CoinMarketCap && !source.is_prediction_market()
 }
 
-/// Whether a table's cell was selected on some chart in the last frame, and forgets it: while one
-/// is, the keyboard's Copy, Cut and Paste are the cell's and the workspace leaves them alone.
+/// Where the drawing layer notes that a table's cell is selected. Each window has its own: every
+/// window draws into one context, and one must not read, or forget, another's.
+fn table_cell_flag(ctx: &egui::Context) -> egui::Id {
+    egui::Id::unique(("drawing-table-cell-selected", ctx.viewport_id()))
+}
+
+/// What the drawing layer leaves each frame while a table's cell is selected.
+pub(crate) fn mark_table_cell_selected(ctx: &egui::Context) {
+    let flag = table_cell_flag(ctx);
+    ctx.data_mut(|data| data.insert_temp(flag, true));
+}
+
+/// Whether a table's cell was selected on some chart of this window in the last frame, and forgets
+/// it: while one is, the keyboard's Copy, Cut and Paste are the cell's and the workspace leaves
+/// them alone.
 pub fn take_table_cell_selected(ctx: &egui::Context) -> bool {
-    ctx.data_mut(|data| {
-        data.remove_temp::<bool>(egui::Id::unique(crate::ui::drawing::layer::TABLE_CELL_FLAG))
-            .unwrap_or(false)
-    })
+    let flag = table_cell_flag(ctx);
+    ctx.data_mut(|data| data.remove_temp::<bool>(flag).unwrap_or(false))
 }
 
 /// [`take_table_cell_selected`] without forgetting it, for what must ask before the clipboard does:
 /// a selected cell also takes the characters typed, so nothing else may start on them.
 pub fn table_cell_selected(ctx: &egui::Context) -> bool {
-    ctx.data(|data| {
-        data.get_temp::<bool>(egui::Id::unique(crate::ui::drawing::layer::TABLE_CELL_FLAG))
-            .unwrap_or(false)
-    })
-}
-
-/// What the drawing layer leaves while a table's cell is selected, for the workspace tests.
-#[cfg(test)]
-pub(crate) fn mark_table_cell_selected(ctx: &egui::Context) {
-    ctx.data_mut(|data| {
-        data.insert_temp(
-            egui::Id::unique(crate::ui::drawing::layer::TABLE_CELL_FLAG),
-            true,
-        );
-    });
+    let flag = table_cell_flag(ctx);
+    ctx.data(|data| data.get_temp::<bool>(flag).unwrap_or(false))
 }
 
 impl ChartCard {
