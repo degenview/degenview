@@ -57,6 +57,9 @@ use std::ops::Range;
 const DAY_MS: i64 = 86_400_000;
 /// From where the forex trading day opens, 17:00 New York, to midnight there.
 const EVENING_MS: i64 = 7 * 3_600_000;
+/// The shortest span a request for a future's half hours covers. Yahoo answers a shorter one with
+/// no bar: 7 days gave none and 8 gave them (measured 2026-12-31 on `NQ=F`, `GC=F` and `ZC=F`).
+const HALVES_SPAN_MS: i64 = 10 * DAY_MS;
 /// The most bars one fetch keeps.
 const MAX_BARS: usize = 20_000;
 
@@ -162,6 +165,13 @@ fn skip_weekend(grid: Grid, start_ms: i64) -> i64 {
     day * DAY_MS
 }
 
+/// Where a request for half hours up to `to` starts when `wanted` is the first one needed: at
+/// least [`HALVES_SPAN_MS`] before `to`, as far as Yahoo's reach goes.
+fn halves_from(wanted: i64, to: i64, now: i64) -> i64 {
+    let widest = (to - HALVES_SPAN_MS).max(earliest_start_ms(Timeframe::MINUTE_30, now));
+    wanted.min(widest)
+}
+
 /// The earliest time a request for bars of `timeframe` may start at.
 fn earliest_start_ms(timeframe: Timeframe, now_ms: i64) -> i64 {
     reach_ms(timeframe).map_or(EARLIEST_MS, |reach| now_ms - reach)
@@ -263,16 +273,22 @@ impl Yahoo {
         bars.dedup_by_key(|candle| candle.open_time);
         // Before the cut, which may take the day a copy was made of.
         if bar == Timeframe::DAY_1 && until >= now {
-            // Days made again from half hours are told apart already.
-            if !self.price_the_latest_days(symbol, plan.grid(), &mut bars, now) {
+            // A newest row with a price alone holds no day to tell apart from another.
+            let priceless = bars.last().is_some_and(is_priceless);
+            self.price_the_latest_days(symbol, plan.grid(), &mut bars, now);
+            if !priceless {
                 self.part_the_evening_session(symbol, plan.grid(), &mut bars, now);
             }
             // The new day opens at tomorrow's midnight, maybe past what was asked.
             bars.retain(|candle| candle.open_time < until);
         }
-        // A future's or pair's row with a price and nothing else is no candle.
+        // A future's or pair's row with a price and nothing else that no half hour could make a
+        // day of is a flat candle at that price, rather than one from 0.
         if DataSource::Yahoo.contract(symbol).is_some() {
-            bars.retain(|candle| !is_priceless(candle));
+            bars.retain(|candle| !(is_priceless(candle) && candle.close == 0.0));
+            for candle in bars.iter_mut().filter(|candle| is_priceless(candle)) {
+                (candle.open, candle.high, candle.low) = (candle.close, candle.close, candle.close);
+            }
         }
         if bar == Timeframe::DAY_1 {
             self.replace_copied_volume(symbol, &mut bars, now);
@@ -291,25 +307,19 @@ impl Yahoo {
 
     /// Yahoo's daily row for a future can carry a price and no open, high or low, each 0
     /// (measured 2026-12-30 on all 22 futures, from 16:30 New York to past the evening's open,
-    /// and on a few during the session). The days from such a row on are made from their half
-    /// hours, as in [`Self::part_the_evening_session`]; true where that was done. Where the
-    /// request fails the row is left to be dropped.
-    fn price_the_latest_days(
-        &self,
-        symbol: &str,
-        grid: Grid,
-        days: &mut Vec<Kline>,
-        now: i64,
-    ) -> bool {
+    /// and on a few during the session). Such a day, and one that went missing beside it, is made
+    /// from its half hours as in [`Self::part_the_evening_session`]; a day Yahoo has prices for
+    /// stays as it came. A row whose day cannot be made is left in place.
+    fn price_the_latest_days(&self, symbol: &str, grid: Grid, days: &mut Vec<Kline>, now: i64) {
         let Some(calendar) = ForexDays::of(symbol, grid) else {
-            return false;
+            return;
         };
         let today = calendar.date_of(now);
         let Some(first) = days
             .iter()
             .position(|day| is_priceless(day) && calendar.date_of(day.open_time) >= today - 7)
         else {
-            return false;
+            return;
         };
         // From the day after the last one with prices: the row may be stamped a day late, with
         // the time of a trade of the evening.
@@ -321,25 +331,33 @@ impl Yahoo {
             })
             .max(today - 7);
         let Some(halves) = self.half_hours_from(symbol, grid, start, now) else {
-            return false;
+            return;
         };
         let came = days.split_off(first);
-        for date in (start..=today).filter(|date| calendar.has_day(*date)) {
-            days.extend(calendar.made(&halves, date).or_else(|| {
-                let has_prices = |day: &&Kline| !is_priceless(day);
-                came.iter()
-                    .filter(has_prices)
-                    .find(|day| calendar.date_of(day.open_time) == date)
+        // As far as Yahoo's rows reach, or to today where the newest of them has no price.
+        let end = match came.last() {
+            Some(newest) if !is_priceless(newest) => calendar.date_of(newest.open_time),
+            _ => today,
+        };
+        for date in (start..=end).filter(|date| calendar.has_day(*date)) {
+            let row = |priceless: bool| {
+                came.iter().find(|day| {
+                    is_priceless(day) == priceless && calendar.date_of(day.open_time) == date
+                })
+            };
+            days.extend(
+                row(false)
                     .cloned()
-            }));
+                    .or_else(|| calendar.made(&halves, date))
+                    .or_else(|| row(true).cloned()),
+            );
         }
-        true
     }
 
     /// The half hours from before the trading day `date` opens up to `now`.
     fn half_hours_from(&self, symbol: &str, grid: Grid, date: i64, now: i64) -> Option<Vec<Kline>> {
         let half_hour = Timeframe::MINUTE_30;
-        let from = forex::day_open_ms(date) - lead_ms(half_hour);
+        let from = halves_from(forex::day_open_ms(date) - lead_ms(half_hour), now, now);
         self.ask(symbol, half_hour, grid, from..now, now)
             .ok()
             .filter(|halves| !halves.is_empty())
@@ -439,10 +457,11 @@ impl Yahoo {
             // The trading day opens at 17:00 New York the evening before its date.
             let date = days[i].open_time.div_euclid(DAY_MS);
             let (open, close) = (forex::day_open_ms(date), forex::day_open_ms(date + 1));
-            let from = open - lead_ms(half_hour);
-            if from < earliest_start_ms(half_hour, now) {
+            let wanted = open - lead_ms(half_hour);
+            if wanted < earliest_start_ms(half_hour, now) {
                 continue;
             }
+            let from = halves_from(wanted, close, now);
             let grid = DataSource::Yahoo.market_grid(symbol);
             let Ok(halves) = self.ask(symbol, half_hour, grid, from..close, close - 1) else {
                 continue;
@@ -545,10 +564,8 @@ impl Yahoo {
         ) else {
             return;
         };
-        let (from, to) = (
-            hours[first].open_time - lead_ms(half_hour),
-            hours[last].close_time + 1,
-        );
+        let to = hours[last].close_time + 1;
+        let from = halves_from(hours[first].open_time - lead_ms(half_hour), to, now);
         let Ok(halves) = self.ask(symbol, half_hour, grid, from..to, to) else {
             return;
         };
@@ -1469,6 +1486,18 @@ mod tests {
         let days = venue(&rig)
             .fetch_candles(&CandleRequest::latest(&symbol(text), Timeframe::DAY_1, 9))
             .expect("days");
+        let urls = rig.http.urls();
+        for url in urls.iter().filter(|url| url.contains("interval=30m")) {
+            let stamp = |name: &str| -> i64 {
+                let value = url
+                    .split(name)
+                    .nth(1)
+                    .and_then(|rest| rest.split('&').next());
+                value.and_then(|value| value.parse().ok()).expect("stamp")
+            };
+            let span_ms = (stamp("period2=") - stamp("period1=")) * 1_000;
+            assert!(span_ms >= HALVES_SPAN_MS, "Yahoo answers no bar: {url}");
+        }
         let days = days
             .iter()
             .map(|day| {
@@ -1680,10 +1709,36 @@ mod tests {
             let got = days(evening + 2_400, stamp, Some(&all[..]));
             assert_eq!(got, [first, made, new_day]);
         }
-        // Without half hours there is no candle, rather than one from 0.
+        // Without half hours the day is flat at its price, rather than a candle from 0.
+        let flat = (date(wednesday), [3640.7; 4], 0.0);
         for halves in [None, Some(&[][..])] {
-            assert_eq!(days(evening + 2_400, wednesday, halves), [first]);
+            assert_eq!(days(evening + 2_400, wednesday, halves), [first, flat]);
         }
+    }
+
+    /// One row with a price alone, days back, leaves the days Yahoo has prices for as they came:
+    /// half hours know neither the settlement nor the whole volume.
+    #[test]
+    fn a_day_with_prices_after_a_priceless_one_stays_as_it_came() {
+        let (monday, tuesday, wednesday) = (1_797_829_200, 1_797_915_600, 1_798_002_000);
+        let mondays = (monday, [3600.0, 3610.0, 3590.0, 3605.0], 80_000);
+        let priceless = (tuesday, [0.0, 0.0, 0.0, 3607.0], 0);
+        let wednesdays = (wednesday, [3610.0, 3700.0, 3500.0, 3650.0], 90_000);
+        // 06:00 New York on Wednesday.
+        let now = 1_798_023_600;
+        let halves = [
+            (now - 80_000, [3606.0, 3612.0, 3601.0, 3607.0], 500),
+            (now - 1_800, [3640.0, 3641.0, 3639.0, 3640.0], 10),
+        ];
+        let rows = [mondays, priceless, wednesdays];
+        let (got, _) = evening_days(GOLD, now, &rows, Some(&halves[..]));
+        let date = |stamp: i64| stamp / 86_400;
+        let expected = [
+            (date(monday), mondays.1, 80_000.0),
+            (date(tuesday), halves[0].1, 500.0),
+            (date(wednesday), wednesdays.1, 90_000.0),
+        ];
+        assert_eq!(got, expected);
     }
 
     /// A pair's row starts over at 23:00 UTC, two hours after its trading day opened here, so it
