@@ -687,8 +687,9 @@ fn the_sheet_in_other_shapes_light_and_dark() {
             if class == OrderClass::StopLimit {
                 state.draft.stop_text = "91000".to_owned();
                 state.draft.price_text = "91500".to_owned();
-                state.draft.bracket = true;
-                state.draft.take_profit_text = "95000".to_owned();
+                let exit = &mut state.draft.exits.level_mut(0).unwrap().take_profit;
+                exit.on = true;
+                exit.price_text = "95000".to_owned();
             }
             let output = rig.frames(&mut screen, &mut state, venue, 4);
             screen.save(&format!("sheet-{name}-{tag}"), output);
@@ -775,8 +776,9 @@ fn the_sheet_draws_in_the_pseudo_locale() {
             state.draft.size_text = "0.5".to_owned();
             state.draft.stop_text = "91000".to_owned();
             state.draft.price_text = "91500".to_owned();
-            state.draft.bracket = true;
-            state.draft.take_profit_text = "95000".to_owned();
+            let exit = &mut state.draft.exits.level_mut(0).unwrap().take_profit;
+            exit.on = true;
+            exit.price_text = "95000".to_owned();
             let output = rig.frames(&mut screen, &mut state, Some(TradingVenue::Paper), 4);
             // Order types, time in force and the venue's name come from the trading model, which
             // is not converted yet.
@@ -799,4 +801,66 @@ fn the_sheet_draws_in_the_pseudo_locale() {
             assert!(loose.is_empty(), "texts that skipped `tr!`: {loose:?}");
         }
     });
+}
+
+/// A size by risk with two exit levels, sent for real: what the sheet worked out is what the account
+/// gets, and nothing is left typed for the next order.
+#[test]
+fn a_size_by_risk_and_two_exit_levels_reach_the_account() {
+    use crate::trading::exits::{ExitKind, ExitMode};
+    use crate::trading::sizing::SizeMode;
+    let _restore = theme::RestoreDefaultTheme;
+    let rig = rig();
+    rig.enable_paper();
+    let venue = Some(TradingVenue::Paper);
+    for light in [false, true] {
+        let mut screen = Screen::new(Vec2::new(340.0, 1500.0));
+        screen.ctx.set_theme(if light {
+            egui::ThemePreference::Light
+        } else {
+            egui::ThemePreference::Dark
+        });
+        let mut state = SheetState::default();
+        limit_order(&mut state, "", "90000");
+        // 1% of the 100,000 balance, lost 900 lower.
+        state.draft.size.mode = SizeMode::RiskPercent;
+        state.draft.size.typed = "1".to_owned();
+        let level = state.draft.exits.level_mut(0).unwrap();
+        for (kind, percent) in [(ExitKind::TakeProfit, "2"), (ExitKind::StopLoss, "1")] {
+            let entry = level.entry_mut(kind);
+            entry.on = true;
+            entry.mode = ExitMode::Percent;
+            entry.shown = ExitMode::Amount;
+            entry.typed = percent.to_owned();
+        }
+        rig.frames(&mut screen, &mut state, venue, 2);
+        let units = state.draft.units();
+        state.draft.exits.add_level(units);
+        let tag = if light { "light" } else { "dark" };
+        let output = rig.frames(&mut screen, &mut state, venue, 3);
+        screen.save(&format!("sheet-exit-levels-{tag}"), output);
+        if light {
+            continue;
+        }
+        rig.until_sendable(&mut screen, &mut state, venue);
+        let button = state.button.unwrap().center();
+        rig.press(&mut screen, &mut state, venue, button);
+        wait_until("the order was never placed", || {
+            rig.frames(&mut screen, &mut state, venue, 1);
+            state.draft.size_text.is_empty()
+        });
+        assert!(!state.draft.exits.any_on());
+        assert_eq!(state.draft.size.mode, SizeMode::RiskPercent);
+        let host = rig.paper.lock().unwrap();
+        let order = &host.snapshot().orders[0];
+        assert!((order.original_quantity * 900.0 - 1_000.0).abs() < 0.01);
+        let exits: Vec<_> = order
+            .exits
+            .iter()
+            .map(|level| (level.take_profit, level.stop_loss))
+            .collect();
+        assert_eq!(exits, [(Some(91_800.0), Some(89_100.0)); 2]);
+        let covered: f64 = order.exits.iter().map(|level| level.quantity).sum();
+        assert!((covered - order.original_quantity).abs() < 1e-9);
+    }
 }

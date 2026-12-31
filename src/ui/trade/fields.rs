@@ -15,7 +15,7 @@ use degenview_market_core::DataSource;
 
 /// The height of a box the user types in or picks from.
 pub const FIELD_HEIGHT: f32 = 40.0;
-const FIELD_RADIUS: f32 = 9.0;
+pub(super) const FIELD_RADIUS: f32 = 9.0;
 
 /// What a stepper press did, so the caller can note that the user edited the field.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -191,21 +191,9 @@ pub struct NumberInput<'a> {
     pub start: Option<Decimal>,
 }
 
-/// A number the user types, with the asset it is counted in beside it and −/+ buttons at the end.
-/// A red outline marks a value the sheet will not take.
-pub fn number_field(ui: &mut Ui, text: &mut String, input: &NumberInput, is_error: bool) -> Edit {
-    let NumberInput {
-        scope,
-        placeholder,
-        unit,
-        step,
-        start,
-    } = *input;
-    const SIZE: f32 = 14.0;
-    let id = Id::unique(("trade-number-field", scope));
-    let focused = ui.memory(|memory| memory.has_focus(id));
-    let (rect, background) =
-        ui.allocate_exact_size(vec2(ui.available_width(), FIELD_HEIGHT), Sense::click());
+/// The box a number is typed in: a brighter edge while it is typed in, a red one round a value the
+/// sheet will not take.
+pub(super) fn paint_box(ui: &Ui, rect: Rect, focused: bool, is_error: bool) {
     let (border, width) = if is_error {
         (theme::with_alpha(theme::down(), 0.8), 1.5)
     } else if focused {
@@ -221,6 +209,24 @@ pub fn number_field(ui: &mut Ui, text: &mut String, input: &NumberInput, is_erro
         egui::Stroke::new(width, border),
         egui::StrokeKind::Inside,
     );
+}
+
+/// A number the user types, with the asset it is counted in beside it and −/+ buttons at the end.
+/// A red outline marks a value the sheet will not take.
+pub fn number_field(ui: &mut Ui, text: &mut String, input: &NumberInput, is_error: bool) -> Edit {
+    let NumberInput {
+        scope,
+        placeholder,
+        unit,
+        step,
+        start,
+    } = *input;
+    const SIZE: f32 = 14.0;
+    let id = Id::unique(("trade-number-field", scope));
+    let focused = ui.memory(|memory| memory.has_focus(id));
+    let (rect, background) =
+        ui.allocate_exact_size(vec2(ui.available_width(), FIELD_HEIGHT), Sense::click());
+    paint_box(ui, rect, focused, is_error);
     let mut edit = Edit::None;
     let before = text.clone();
     let buttons = if step.is_some() {
@@ -318,21 +324,6 @@ pub fn number_field(ui: &mut Ui, text: &mut String, input: &NumberInput, is_erro
         edit = Edit::Typed;
     }
     edit
-}
-
-/// A field's label with a glyph before it: the take-profit and stop-loss pair.
-pub fn labelled_icon(ui: &mut Ui, icon: Icon, tint: Color32, label: &str) {
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 6.0;
-        icons::inline(ui, icon, 14.0, tint);
-        ui.label(kit::text(
-            label,
-            kit::size::SUBHEADLINE,
-            kit::MEDIUM,
-            theme::text_secondary(),
-        ));
-    });
-    ui.add_space(6.0);
 }
 
 /// The Buy and Sell tabs: two halves, the chosen one filled in its side's colour. Colour here is

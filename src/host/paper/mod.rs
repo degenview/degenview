@@ -10,8 +10,8 @@ use crate::model::paper::engine::PaperTradingEngine;
 use crate::model::paper::prefs::{KEY as PREFS_KEY, PaperPrefs};
 use crate::model::paper::{
     PaperAccountMetrics, PaperAccountSettings, PaperCurrency, PaperInstrument, PaperOrderChanges,
-    PaperOrderRequest, PaperOrderSide, PaperOrderType, PaperPosition, PaperQuote, PaperTimeInForce,
-    PaperTradingError, PaperTradingSnapshot,
+    PaperOrderRequest, PaperOrderRole, PaperOrderSide, PaperOrderType, PaperPosition, PaperQuote,
+    PaperTimeInForce, PaperTradingError, PaperTradingSnapshot,
 };
 use crate::service::sound::{Sound, Sounder};
 use crate::store::sync::Elsewhere;
@@ -398,6 +398,33 @@ impl PaperHost {
         self.apply_for(account, move |engine| engine.modify(order_id, changes))
     }
 
+    /// Sets, moves or (with no price) takes off an exit of an order that waits to fill.
+    pub fn set_order_exit(
+        &mut self,
+        order_id: u64,
+        level: Option<usize>,
+        role: PaperOrderRole,
+        price: Option<f64>,
+    ) -> Result<(), PaperHostError> {
+        let account = self.account_of_order(order_id);
+        self.apply_for(account, |engine| {
+            engine.set_order_exit(order_id, level, role, price)
+        })
+    }
+
+    /// Gives an open position the exit it does not have.
+    pub fn protect_position(
+        &mut self,
+        account_id: u64,
+        instrument_key: &str,
+        role: PaperOrderRole,
+        price: f64,
+    ) -> Result<(), PaperHostError> {
+        self.apply_for(Some(account_id), |engine| {
+            engine.protect_position(account_id, instrument_key, role, price)
+        })
+    }
+
     pub fn move_order(&mut self, order_id: u64, price: f64) -> Result<(), PaperHostError> {
         let order = self
             .snapshot()
@@ -559,8 +586,7 @@ impl PaperHost {
             limit_price: None,
             stop_price: None,
             time_in_force: PaperTimeInForce::GoodTilCanceled,
-            take_profit: None,
-            stop_loss: None,
+            exits: Vec::new(),
         })
     }
 

@@ -10,6 +10,7 @@ Always read [Core guidance](docs/agent-guides/core.md), then every guide whose s
 | --- | --- |
 | Providers, symbols, timeframes, prediction markets, caches, icons, live data, or watchlists | [Market data](docs/agent-guides/market-data.md) |
 | Live trading, brokers, broker credentials, or Settings ▸ Brokers | [Live trading](docs/broker-trading.md) |
+| Paper orders: how a size or an exit is typed, take profit and stop loss levels, their lines and handles on the chart | [Paper orders](docs/paper-orders.md) |
 | Interactive Brokers, Trader Workstation, IB Gateway, `ports::gateway`, `ibapi`, or Settings ▸ Market Data ▸ Interactive Brokers | [Interactive Brokers](docs/interactive-brokers.md) |
 | dxFeed, dxLink, `ports::dxlink`, or Settings ▸ Market Data ▸ dxFeed | [dxFeed](docs/dxfeed.md) |
 | Custom data sources: the user's own series (files, web APIs, streams, databases, push), the `custom` market, `crates/data*`, Settings ▸ Custom Sources | [Custom data sources](docs/custom-data.md), [push API](docs/push-api.md) |

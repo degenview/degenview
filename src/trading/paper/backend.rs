@@ -12,7 +12,7 @@ use crate::host::paper::PaperHost;
 use crate::i18n::{tr, tr_c};
 use crate::model::broker::ticket::display;
 use crate::model::broker::venue::TradingVenue;
-use crate::model::paper::ticket::{TicketDraft as PaperTicket, TicketField};
+use crate::model::paper::ticket::{TicketDraft as PaperTicket, TicketExit, TicketField};
 use crate::model::paper::{
     PaperCurrency, PaperInstrument, PaperOrder, PaperOrderRole, PaperOrderSide, PaperOrderStatus,
     PaperOrderType, PaperTimeInForce,
@@ -22,11 +22,13 @@ use crate::trading::draft::{
     CancelResult, DraftCheck, DraftField, DraftIssue, Estimate, PreviewResult, SubmitResult,
     Submitted, TradeDraft,
 };
+use crate::trading::exits::{ExitEntry, ExitKind};
 use crate::trading::model::{
     AccountStats, AccountStrip, Amount, BackendState, Binding, MarketAccess, MarketRules,
     OrderClass, OrderRow, QuoteView, RowStatus, TicketCaps, TimeInForce, Tone, Unavailable,
     UnavailableKind, VenueInfo, VenueKind,
 };
+use crate::trading::sizing::SizingFacts;
 use crate::trading::task::Task;
 use degenview_market_core::DataSource;
 use degenview_market_core::lock::lock;
@@ -216,10 +218,23 @@ fn paper_ticket(
     ticket.quantity_text = draft.size_text.clone();
     ticket.limit_price_text = draft.price_text.clone();
     ticket.stop_price_text = draft.stop_text.clone();
-    if draft.bracket {
-        ticket.take_profit_text = draft.take_profit_text.clone();
-        ticket.stop_loss_text = draft.stop_loss_text.clone();
-    }
+    let price_of = |entry: &ExitEntry| {
+        if entry.on {
+            entry.price_text.clone()
+        } else {
+            String::new()
+        }
+    };
+    ticket.exits = draft
+        .exits
+        .levels()
+        .iter()
+        .map(|level| TicketExit {
+            quantity_text: level.size.units_text.clone(),
+            take_profit_text: price_of(&level.take_profit),
+            stop_loss_text: price_of(&level.stop_loss),
+        })
+        .collect();
     Some((ticket, account.id))
 }
 
@@ -228,8 +243,9 @@ fn field_of(field: TicketField) -> DraftField {
         TicketField::Quantity => DraftField::Size,
         TicketField::LimitPrice => DraftField::Price,
         TicketField::StopPrice => DraftField::StopPrice,
-        TicketField::TakeProfit => DraftField::TakeProfit,
-        TicketField::StopLoss => DraftField::StopLoss,
+        TicketField::ExitQuantity(level) => DraftField::ExitSize(level),
+        TicketField::TakeProfit(level) => DraftField::Exit(level, ExitKind::TakeProfit),
+        TicketField::StopLoss(level) => DraftField::Exit(level, ExitKind::StopLoss),
     }
 }
 
@@ -308,6 +324,22 @@ impl TradingBackend for PaperBackend {
             dec(metrics.available_funds),
             code(account.base_currency),
         ))
+    }
+
+    fn sizing(&self, market: &MarketRef) -> Option<SizingFacts> {
+        let instrument = instrument(market).ok()?;
+        let host = self.host();
+        let snapshot = host.snapshot();
+        let account = snapshot
+            .selected_account_id
+            .and_then(|id| snapshot.accounts.iter().find(|a| a.id == id))
+            .or_else(|| snapshot.accounts.first())?;
+        let leverage = account.settings.leverage.leverage(instrument.asset_class);
+        Some(SizingFacts {
+            balance: dec(host.metrics(account.id).balance),
+            leverage: dec(leverage.max(1.0)),
+            point_value: dec(instrument.contract_multiplier),
+        })
     }
 
     fn market(&self, market: &MarketRef) -> MarketAccess {

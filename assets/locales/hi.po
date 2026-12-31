@@ -17161,10 +17161,6 @@ msgstr "स्नैपशॉट लें"
 msgid "Take profit"
 msgstr "टेक प्रॉफ़िट"
 
-#: src/ui/trade/order_sheet/form.rs
-msgid "Take profit / stop loss"
-msgstr "टेक प्रॉफ़िट / स्टॉप लॉस"
-
 #: src/ui/settings/data_sources/words.rs
 msgid "Take the user and password out of the address and set them below."
 msgstr "पते से उपयोगकर्ता और पासवर्ड हटाएँ और नीचे भरें।"
@@ -28318,3 +28314,109 @@ msgstr "मध्यम महत्व की घोषणाएँ"
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
 msgstr "एम्बर रंग में दिखती हैं; महत्वपूर्ण वाली लाल में।"
+
+msgid "The exit levels cover more than the order."
+msgstr "एग्ज़िट लेवल ऑर्डर से ज़्यादा कवर करते हैं।"
+
+msgid "Enter how much each exit level closes."
+msgstr "डालें कि हर एग्ज़िट लेवल कितना बंद करेगा।"
+
+msgid "Enter a take profit."
+msgstr "टेक प्रॉफ़िट डालें।"
+
+msgid "Enter a stop loss."
+msgstr "स्टॉप लॉस डालें।"
+
+msgid "Drag to set a take profit"
+msgstr "टेक प्रॉफ़िट सेट करने के लिए खींचें"
+
+msgid "Drag to set a stop loss"
+msgstr "स्टॉप लॉस सेट करने के लिए खींचें"
+
+msgid "Remove the take profit"
+msgstr "टेक प्रॉफ़िट हटाएँ"
+
+msgid "Remove the stop loss"
+msgstr "स्टॉप लॉस हटाएँ"
+
+msgid "Type it as: {way}"
+msgstr "इस रूप में लिखें: {way}"
+
+msgid "Exits"
+msgstr "एग्ज़िट"
+
+msgid "The part of the order that a stop loss closes."
+msgstr "ऑर्डर का वह हिस्सा जिसे स्टॉप लॉस बंद करता है।"
+
+msgid "Protected size"
+msgstr "सुरक्षित साइज़"
+
+msgid "What is made if every take profit is hit, for each one lost if every stop loss is."
+msgstr "हर टेक प्रॉफ़िट लगने पर मुनाफ़ा, हर स्टॉप लॉस लगने पर नुकसान की प्रति इकाई के हिसाब से।"
+
+msgid "Reward / risk"
+msgstr "रिवॉर्ड / जोखिम"
+
+msgid "Level {number} • {share}"
+msgstr "लेवल {number} • {share}"
+
+msgid "Level {number}"
+msgstr "लेवल {number}"
+
+msgid "TP {price}"
+msgstr "TP {price}"
+
+msgid "SL {price}"
+msgstr "SL {price}"
+
+msgid "No exit"
+msgstr "कोई एग्ज़िट नहीं"
+
+msgid "Remove this level"
+msgstr "यह लेवल हटाएँ"
+
+msgid "% of order"
+msgstr "ऑर्डर का %"
+
+msgid "% of price"
+msgstr "कीमत का %"
+
+msgid "% of balance"
+msgstr "बैलेंस का %"
+
+msgid "Amount, {currency}"
+msgstr "रकम, {currency}"
+
+msgid "{exit}: {way}"
+msgstr "{exit}: {way}"
+
+msgid "Enter the order's size first."
+msgstr "पहले ऑर्डर का साइज़ डालें।"
+
+msgid "Margin, {currency}"
+msgstr "मार्जिन, {currency}"
+
+msgid "Risk, {currency}"
+msgstr "जोखिम, {currency}"
+
+msgid "Risk, % of balance"
+msgstr "जोखिम, बैलेंस का %"
+
+msgid "Set a stop loss for the whole order: the size is worked out from it."
+msgstr "पूरे ऑर्डर के लिए स्टॉप लॉस सेट करें: साइज़ उसी से निकाला जाता है।"
+
+msgctxt "order size"
+msgid "Units"
+msgstr "यूनिट"
+
+msgctxt "exit"
+msgid "Price"
+msgstr "कीमत"
+
+msgctxt "exit"
+msgid "Ticks"
+msgstr "टिक"
+
+msgctxt "exit"
+msgid "ticks"
+msgstr "टिक"

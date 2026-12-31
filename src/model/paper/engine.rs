@@ -5,10 +5,14 @@
 use std::collections::HashSet;
 
 use crate::clock::now_ms;
+use crate::i18n::tr;
+use crate::model::paper::exits::{fit_levels, unprotected};
+use crate::model::paper::format;
+use crate::model::paper::ticket::rounded_to_increment;
 use crate::model::paper::{
     PaperAccount, PaperAccountMetrics, PaperAccountSettings, PaperClosedTrade,
-    PaperCommissionConfiguration, PaperCurrency, PaperFill, PaperFillPriceSource, PaperInstrument,
-    PaperJournalEntry, PaperNote, PaperOrder, PaperOrderChanges, PaperOrderEvent,
+    PaperCommissionConfiguration, PaperCurrency, PaperExitLevel, PaperFill, PaperFillPriceSource,
+    PaperInstrument, PaperJournalEntry, PaperNote, PaperOrder, PaperOrderChanges, PaperOrderEvent,
     PaperOrderEventKind, PaperOrderRequest, PaperOrderRole, PaperOrderSide, PaperOrderStatus,
     PaperOrderType, PaperPosition, PaperPositionSide, PaperQuote, PaperTimeInForce,
     PaperTradingError, PaperTradingSnapshot,
@@ -211,6 +215,7 @@ impl PaperTradingEngine {
             role: PaperOrderRole::Entry,
             parent_order_id: None,
             oco_group_id: None,
+            exits: request.exits.clone(),
             stop_triggered: false,
             reserved_margin: 0.0,
             rejection_reason: None,
@@ -236,13 +241,7 @@ impl PaperTradingEngine {
             },
         );
 
-        match self.try_accept(
-            &mut order,
-            &account,
-            timestamp,
-            request.take_profit,
-            request.stop_loss,
-        ) {
+        match self.try_accept(&mut order, &account, timestamp) {
             Ok(()) => Ok(id),
             Err(error) => {
                 order.status = PaperOrderStatus::Rejected;
@@ -267,9 +266,16 @@ impl PaperTradingEngine {
         order: &mut PaperOrder,
         account: &PaperAccount,
         timestamp: i64,
-        take_profit: Option<f64>,
-        stop_loss: Option<f64>,
     ) -> Result<(), PaperTradingError> {
+        // An exit on the wrong side would close the position as it opens.
+        let reference = self.reference_price(order)?;
+        for level in &order.exits {
+            for role in [PaperOrderRole::TakeProfit, PaperOrderRole::StopLoss] {
+                if let Some(price) = level.price(role) {
+                    check_exit_side(&order.instrument, order.side, role, price, reference)?;
+                }
+            }
+        }
         let (margin, needed) = self.funds_needed(order, account)?;
         let available = self.available_excluding(account.id, order.id);
         if needed > available {
@@ -288,7 +294,7 @@ impl PaperTradingEngine {
             "PAPER order accepted".to_owned(),
             PaperNote::OrderAccepted,
         );
-        self.evaluate(order.id, Some((take_profit, stop_loss)))
+        self.evaluate(order.id)
     }
 
     pub fn cancel(&mut self, order_id: u64) -> Result<(), PaperTradingError> {
@@ -343,6 +349,12 @@ impl PaperTradingEngine {
                 ));
             }
             validate_step(quantity, order.instrument.quantity_increment, false)?;
+            order.exits = fit_levels(
+                &order.exits,
+                order.original_quantity,
+                quantity,
+                order.instrument.quantity_increment,
+            );
             order.original_quantity = quantity;
         }
         if let Some(price) = changes.limit_price {
@@ -354,6 +366,17 @@ impl PaperTradingEngine {
             let price = order.instrument.typed_price(price);
             validate_price(price, &order.instrument)?;
             order.stop_price = Some(price);
+        }
+        if changes.limit_price.is_some() || changes.stop_price.is_some() {
+            // An entry moved past one of its exits would be closed the moment it fills.
+            let reference = self.reference_price(&order)?;
+            for level in &order.exits {
+                for role in [PaperOrderRole::TakeProfit, PaperOrderRole::StopLoss] {
+                    if let Some(price) = level.price(role) {
+                        check_exit_side(&order.instrument, order.side, role, price, reference)?;
+                    }
+                }
+            }
         }
         order.updated_at = now_ms();
         let account = self.account(order.account_id)?;
@@ -375,7 +398,7 @@ impl PaperTradingEngine {
             "PAPER order modified".to_owned(),
             PaperNote::OrderModified,
         );
-        match self.evaluate(order.id, None) {
+        match self.evaluate(order.id) {
             Err(error @ PaperTradingError::InsufficientFunds { .. }) => {
                 self.reject_working(order.id, &error);
                 Err(error)
@@ -422,7 +445,7 @@ impl PaperTradingEngine {
         // One order's failure must not leave the rest of the quote's orders unevaluated.
         let mut first_error = None;
         for id in ids {
-            match self.evaluate(id, None) {
+            match self.evaluate(id) {
                 Ok(()) => {}
                 Err(error @ PaperTradingError::InsufficientFunds { .. }) => {
                     // Reserved at a better price than it filled at (a gap through a stop, slippage,
@@ -640,11 +663,7 @@ impl PaperTradingEngine {
 
     // MARK: Execution
 
-    fn evaluate(
-        &mut self,
-        order_id: u64,
-        bracket: Option<(Option<f64>, Option<f64>)>,
-    ) -> Result<(), PaperTradingError> {
+    fn evaluate(&mut self, order_id: u64) -> Result<(), PaperTradingError> {
         let Some(mut order) = self
             .snapshot
             .orders
@@ -726,7 +745,7 @@ impl PaperTradingEngine {
             price += direction * ticks * order.instrument.tick_size;
         }
         let quantity = order.remaining_quantity();
-        self.fill(&mut order, quantity, price, source, bracket)
+        self.fill(&mut order, quantity, price, source)
     }
 
     fn fill(
@@ -735,7 +754,6 @@ impl PaperTradingEngine {
         quantity: f64,
         price: f64,
         source: PaperFillPriceSource,
-        bracket: Option<(Option<f64>, Option<f64>)>,
     ) -> Result<(), PaperTradingError> {
         if quantity <= 0.0 || !order.status.is_working() {
             return Ok(());
@@ -776,7 +794,7 @@ impl PaperTradingEngine {
         self.replace(order.clone());
         self.snapshot.fills.push(fill.clone());
 
-        let realized = self.apply_position(fill.clone());
+        let realized = self.apply_position(fill.clone(), order.oco_group_id);
         let account_index = self
             .account_index(order.account_id)
             .ok_or(PaperTradingError::AccountNotFound)?;
@@ -817,17 +835,14 @@ impl PaperTradingEngine {
         if order.status == PaperOrderStatus::Filled {
             let group = order.oco_group_id;
             self.cancel_oco_counterpart(order.id, group);
-            if order.role == PaperOrderRole::Entry
-                && let Some((take_profit, stop_loss)) = bracket
-            {
-                self.create_bracket_children(order, take_profit, stop_loss);
-            }
+            self.arm_exits(order);
         }
         Ok(())
     }
 
-    /// Apply a fill to the position it touches, returning the realized gross P&L.
-    fn apply_position(&mut self, fill: PaperFill) -> f64 {
+    /// Apply a fill to the position it touches, returning the realized gross P&L. `group` is the
+    /// one-cancels-the-other group of the order that filled.
+    fn apply_position(&mut self, fill: PaperFill, group: Option<u64>) -> f64 {
         let delta = if fill.side == PaperOrderSide::Buy {
             fill.quantity
         } else {
@@ -906,7 +921,10 @@ impl PaperTradingEngine {
 
         position.realized_gross_pnl += gross;
         position.commissions -= allocated_entry_commission;
-        position.signed_quantity += delta;
+        // On the increment: closing 0.3 in parts of 0.1 and 0.2 must leave nothing, not the float
+        // noise of the subtraction, which would stay open as a position the other way.
+        position.signed_quantity =
+            rounded_to_increment(old_signed + delta, position.instrument.quantity_increment);
         position.updated_at = fill.timestamp;
         if position.signed_quantity == 0.0 {
             self.snapshot.positions.remove(index);
@@ -918,29 +936,22 @@ impl PaperTradingEngine {
         } else {
             self.snapshot.positions[index] = position;
         }
-        self.rebalance_protection(fill.account_id, &fill.instrument.key);
+        self.rebalance_protection(fill.account_id, &fill.instrument.key, group);
         gross
     }
 
-    fn create_bracket_children(
-        &mut self,
-        parent: &PaperOrder,
-        take_profit: Option<f64>,
-        stop_loss: Option<f64>,
-    ) {
-        if take_profit.is_none() && stop_loss.is_none() {
+    /// Turns the exits a filled entry carried into working orders. Each level is a pair of its
+    /// own: whichever fills cancels the other, and the other levels stand.
+    fn arm_exits(&mut self, parent: &mut PaperOrder) {
+        if parent.exits.is_empty() {
             return;
         }
+        let exits = std::mem::take(&mut parent.exits);
+        self.replace(parent.clone());
         // Protection is sized to the position the entry left, on the entry's side: an entry that
         // only reduced or reversed an existing position must not arm an exit larger than it.
         let protected = self
-            .snapshot
-            .positions
-            .iter()
-            .find(|position| {
-                position.account_id == parent.account_id
-                    && position.instrument.key == parent.instrument.key
-            })
+            .position(parent.account_id, &parent.instrument.key)
             .filter(|position| {
                 (position.signed_quantity > 0.0) == (parent.side == PaperOrderSide::Buy)
             })
@@ -950,47 +961,197 @@ impl PaperTradingEngine {
         if protected <= 0.0 {
             return;
         }
-        let group = self.mint();
-        if let Some(price) = take_profit {
-            self.append_bracket_child(
-                parent,
-                group,
-                PaperOrderType::Limit,
-                price,
-                PaperOrderRole::TakeProfit,
-                protected,
-            );
-        }
-        if let Some(price) = stop_loss {
-            self.append_bracket_child(
-                parent,
-                group,
-                PaperOrderType::Stop,
-                price,
-                PaperOrderRole::StopLoss,
-                protected,
-            );
+        let increment = parent.instrument.quantity_increment;
+        for level in fit_levels(&exits, parent.filled_quantity, protected, increment) {
+            let group = self.mint();
+            for role in [PaperOrderRole::TakeProfit, PaperOrderRole::StopLoss] {
+                if let Some(price) = level.price(role) {
+                    self.append_exit(
+                        (parent.account_id, &parent.instrument, parent.side),
+                        (Some(parent.id), group),
+                        role,
+                        price,
+                        level.quantity,
+                    );
+                }
+            }
         }
     }
 
-    fn append_bracket_child(
+    /// Sets, moves or (with no price) takes off an exit a working entry order carries. `level` is
+    /// the index of one of its levels; with none, the price goes to every level that has no exit
+    /// of `role` yet, or to the whole order where it has no level.
+    pub fn set_order_exit(
         &mut self,
-        parent: &PaperOrder,
-        group: u64,
-        kind: PaperOrderType,
-        price: f64,
+        order_id: u64,
+        level: Option<usize>,
         role: PaperOrderRole,
+        price: Option<f64>,
+    ) -> Result<(), PaperTradingError> {
+        let Some(mut order) = self
+            .snapshot
+            .orders
+            .iter()
+            .find(|order| order.id == order_id)
+            .cloned()
+        else {
+            return Err(PaperTradingError::OrderNotFound);
+        };
+        if !order.status.is_working() || order.role != PaperOrderRole::Entry {
+            return Err(PaperTradingError::InvalidTransition);
+        }
+        let price = price.map(|price| order.instrument.typed_price(price));
+        if let Some(price) = price {
+            validate_price(price, &order.instrument)?;
+            let reference = self.reference_price(&order)?;
+            check_exit_side(&order.instrument, order.side, role, price, reference)?;
+        }
+        match level {
+            Some(level) => order
+                .exits
+                .get_mut(level)
+                .ok_or(PaperTradingError::InvalidTransition)?
+                .set_price(role, price),
+            None => {
+                if order.exits.is_empty() {
+                    order.exits.push(PaperExitLevel {
+                        quantity: order.original_quantity,
+                        take_profit: None,
+                        stop_loss: None,
+                    });
+                }
+                for level in &mut order.exits {
+                    if level.price(role).is_none() {
+                        level.set_price(role, price);
+                    }
+                }
+            }
+        }
+        order.exits.retain(|level| !level.is_empty());
+        order.updated_at = now_ms();
+        self.replace(order.clone());
+        self.event(
+            order,
+            PaperOrderEventKind::Modified,
+            "PAPER order modified".to_owned(),
+            PaperNote::OrderModified,
+        );
+        Ok(())
+    }
+
+    /// Adds a take-profit or a stop-loss at `price` to an open position, for the part of it that
+    /// has none. Where the other exit stands alone the two become a pair, so the one that fills
+    /// cancels the other.
+    pub fn protect_position(
+        &mut self,
+        account_id: u64,
+        instrument_key: &str,
+        role: PaperOrderRole,
+        price: f64,
+    ) -> Result<(), PaperTradingError> {
+        let position = self
+            .position(account_id, instrument_key)
+            .cloned()
+            .ok_or(PaperTradingError::InvalidTransition)?;
+        let instrument = position.instrument.clone();
+        // Checked as an order: a position kept from before may not be bookable any more.
+        self.account(account_id)?.check_currency(&instrument)?;
+        let price = instrument.typed_price(price);
+        validate_price(price, &instrument)?;
+        let (entry_side, exit_side) = if position.signed_quantity > 0.0 {
+            (PaperOrderSide::Buy, PaperOrderSide::Sell)
+        } else {
+            (PaperOrderSide::Sell, PaperOrderSide::Buy)
+        };
+        // An exit on the wrong side of the market would fill at once.
+        if let Some((market, _)) = self
+            .snapshot
+            .quotes
+            .get(instrument_key)
+            .and_then(|quote| quote.executable_price(exit_side))
+        {
+            check_exit_side(&instrument, entry_side, role, price, market)?;
+        }
+        let orders: Vec<PaperOrder> = self
+            .snapshot
+            .orders
+            .iter()
+            .filter(|order| {
+                order.account_id == account_id
+                    && order.instrument.key == instrument_key
+                    && order.role != PaperOrderRole::Entry
+                    && order.status.is_working()
+            })
+            .cloned()
+            .collect();
+        let increment = instrument.quantity_increment;
+        let mut open = unprotected(position.quantity(), role, increment, orders.iter());
+        if open <= 0.0 {
+            return Err(PaperTradingError::InvalidTransition);
+        }
+        for other in orders.iter().filter(|order| order.role != role) {
+            let paired = other.oco_group_id.is_some()
+                && orders
+                    .iter()
+                    .any(|order| order.role == role && order.oco_group_id == other.oco_group_id);
+            let quantity = other.remaining_quantity().min(open);
+            if paired || quantity <= 0.0 {
+                continue;
+            }
+            let group = match other.oco_group_id {
+                Some(group) => group,
+                None => {
+                    let group = self.mint();
+                    self.replace(PaperOrder {
+                        oco_group_id: Some(group),
+                        ..other.clone()
+                    });
+                    group
+                }
+            };
+            let link = (other.parent_order_id, group);
+            let owner = (account_id, &instrument, entry_side);
+            self.append_exit(owner, link, role, price, quantity);
+            open = rounded_to_increment(open - quantity, increment);
+        }
+        if open > 0.0 {
+            let link = (None, self.mint());
+            let owner = (account_id, &instrument, entry_side);
+            self.append_exit(owner, link, role, price, open);
+        }
+        Ok(())
+    }
+
+    fn position(&self, account_id: u64, instrument_key: &str) -> Option<&PaperPosition> {
+        self.snapshot.positions.iter().find(|position| {
+            position.account_id == account_id && position.instrument.key == instrument_key
+        })
+    }
+
+    /// Adds a working exit of `quantity` for a position entered on `entry_side`, belonging to
+    /// `parent` and to the one-cancels-the-other `group`.
+    fn append_exit(
+        &mut self,
+        (account_id, instrument, entry_side): (u64, &PaperInstrument, PaperOrderSide),
+        (parent, group): (Option<u64>, u64),
+        role: PaperOrderRole,
+        price: f64,
         quantity: f64,
     ) {
-        let side = if parent.side == PaperOrderSide::Buy {
+        let side = if entry_side == PaperOrderSide::Buy {
             PaperOrderSide::Sell
         } else {
             PaperOrderSide::Buy
         };
+        let kind = if role == PaperOrderRole::TakeProfit {
+            PaperOrderType::Limit
+        } else {
+            PaperOrderType::Stop
+        };
         let child = PaperOrder {
             id: self.mint(),
-            account_id: parent.account_id,
-            instrument: parent.instrument.clone(),
+            account_id,
+            instrument: instrument.clone(),
             side,
             kind,
             original_quantity: quantity,
@@ -1001,8 +1162,9 @@ impl PaperTradingEngine {
             time_in_force: PaperTimeInForce::GoodTilCanceled,
             status: PaperOrderStatus::Working,
             role,
-            parent_order_id: Some(parent.id),
+            parent_order_id: parent,
             oco_group_id: Some(group),
+            exits: Vec::new(),
             stop_triggered: false,
             reserved_margin: 0.0,
             rejection_reason: None,
@@ -1051,8 +1213,14 @@ impl PaperTradingEngine {
     /// Keeps stops and take-profits honest after the position changed. Protection that no longer
     /// reduces the position (it was closed, or reversed so the old exit now adds to the new side)
     /// is canceled; protection larger than what is left is shrunk to it, never grown. Every
-    /// change is audited. A protective order can therefore at worst close the position.
-    fn rebalance_protection(&mut self, account_id: u64, instrument_key: &str) {
+    /// change is audited. A protective order can therefore at worst close the position. The orders
+    /// of `filled_group` are left alone: one of them just filled, which cancels the others.
+    fn rebalance_protection(
+        &mut self,
+        account_id: u64,
+        instrument_key: &str,
+        filled_group: Option<u64>,
+    ) {
         let signed = self
             .snapshot
             .positions
@@ -1072,6 +1240,7 @@ impl PaperTradingEngine {
                     && order.instrument.key == instrument_key
                     && order.role != PaperOrderRole::Entry
                     && order.status.is_working()
+                    && (filled_group.is_none() || order.oco_group_id != filled_group)
             })
             .map(|(index, _)| index)
             .collect();
@@ -1167,28 +1336,31 @@ impl PaperTradingEngine {
                 validate_price(stop, &request.instrument)?;
             }
         }
-        if let Some(price) = request.take_profit {
-            validate_price(price, &request.instrument)?;
+        let mut covered = 0.0;
+        for level in &request.exits {
+            if level.quantity <= 0.0 {
+                return Err(PaperTradingError::InvalidQuantity(
+                    "An exit level needs a quantity greater than zero.".to_owned(),
+                ));
+            }
+            validate_step(level.quantity, request.instrument.quantity_increment, false)?;
+            covered += level.quantity;
+            for price in [level.take_profit, level.stop_loss].into_iter().flatten() {
+                validate_price(price, &request.instrument)?;
+            }
         }
-        if let Some(price) = request.stop_loss {
-            validate_price(price, &request.instrument)?;
+        if covered > request.quantity * (1.0 + 1e-9) {
+            return Err(PaperTradingError::InvalidQuantity(
+                "The exit levels cover more than the order.".to_owned(),
+            ));
         }
         Ok(())
     }
 
     /// The price an entry order is sized at: its limit or stop, else what the quote offers.
     fn reference_price(&self, order: &PaperOrder) -> Result<f64, PaperTradingError> {
-        if matches!(
-            order.kind,
-            PaperOrderType::Limit | PaperOrderType::StopLimit
-        ) && let Some(limit) = order.limit_price
-        {
-            return Ok(limit);
-        }
-        if order.kind == PaperOrderType::Stop
-            && let Some(stop) = order.stop_price
-        {
-            return Ok(stop);
+        if let Some(price) = order.expected_price() {
+            return Ok(price);
         }
         self.snapshot
             .quotes
@@ -1415,17 +1587,43 @@ fn side_label(side: PaperOrderSide) -> &'static str {
     }
 }
 
+/// Refuses an exit on the wrong side of `reference`: a take-profit belongs beyond it in the trade's
+/// favour, a stop-loss behind it.
+fn check_exit_side(
+    instrument: &PaperInstrument,
+    entry_side: PaperOrderSide,
+    role: PaperOrderRole,
+    price: f64,
+    reference: f64,
+) -> Result<(), PaperTradingError> {
+    let above = (entry_side == PaperOrderSide::Buy) == (role == PaperOrderRole::TakeProfit);
+    if above && price <= reference {
+        return Err(PaperTradingError::InvalidPrice(tr!(
+            "Must be above {price}.",
+            price = format::price(reference, instrument)
+        )));
+    }
+    if !above && price >= reference {
+        return Err(PaperTradingError::InvalidPrice(tr!(
+            "Must be below {price}.",
+            price = format::price(reference, instrument)
+        )));
+    }
+    Ok(())
+}
+
 /// The order with each of its prices read as its market reads a given one
 /// ([`PaperInstrument::typed_price`]).
 fn with_typed_prices(mut request: PaperOrderRequest) -> PaperOrderRequest {
-    for price in [
-        &mut request.limit_price,
-        &mut request.stop_price,
-        &mut request.take_profit,
-        &mut request.stop_loss,
-    ]
-    .into_iter()
-    .flatten()
+    for price in [&mut request.limit_price, &mut request.stop_price]
+        .into_iter()
+        .chain(
+            request
+                .exits
+                .iter_mut()
+                .flat_map(|level| [&mut level.take_profit, &mut level.stop_loss]),
+        )
+        .flatten()
     {
         *price = request.instrument.typed_price(*price);
     }
@@ -1561,8 +1759,7 @@ mod tests {
             limit_price: (kind == PaperOrderType::Limit).then_some(100.0),
             stop_price: None,
             time_in_force: PaperTimeInForce::GoodTilCanceled,
-            take_profit: None,
-            stop_loss: None,
+            exits: Vec::new(),
         }
     }
 
@@ -1675,8 +1872,7 @@ mod tests {
         engine
             .submit(PaperOrderRequest {
                 instrument: note.clone(),
-                take_profit: Some(113.015_62),
-                stop_loss: Some(111.015_62),
+                exits: PaperExitLevel::whole(1.0, Some(113.015_62), Some(111.015_62)),
                 ..request(account, PaperOrderType::Market, 1.0)
             })
             .unwrap();
@@ -1874,8 +2070,7 @@ mod tests {
 
     fn bracketed_buy(account_id: u64, quantity: f64) -> PaperOrderRequest {
         PaperOrderRequest {
-            take_profit: Some(120.0),
-            stop_loss: Some(50.0),
+            exits: PaperExitLevel::whole(quantity, Some(120.0), Some(50.0)),
             ..request(account_id, PaperOrderType::Market, quantity)
         }
     }
@@ -1887,6 +2082,203 @@ mod tests {
             .iter()
             .filter(|order| order.role != PaperOrderRole::Entry && order.status.is_working())
             .collect()
+    }
+
+    fn exit_level(quantity: f64, take_profit: f64, stop_loss: f64) -> PaperExitLevel {
+        PaperExitLevel {
+            quantity,
+            take_profit: Some(take_profit),
+            stop_loss: Some(stop_loss),
+        }
+    }
+
+    fn price_of(engine: &PaperTradingEngine, id: u64) -> f64 {
+        let order = find(engine, id);
+        order.limit_price.or(order.stop_price).unwrap()
+    }
+
+    /// Exits were only looked at when an order was sent, so one that had to wait lost them.
+    #[test]
+    fn an_order_that_waits_keeps_its_exits_until_it_fills() {
+        let (mut engine, account) = engine_with_account();
+        engine.process(quote("Binance:BTCUSDT", 110.0)).unwrap();
+        let id = engine
+            .submit(PaperOrderRequest {
+                exits: PaperExitLevel::whole(1.0, Some(120.0), Some(90.0)),
+                ..request(account, PaperOrderType::Limit, 1.0)
+            })
+            .unwrap();
+        assert!(working_protection(&engine).is_empty());
+
+        // The app may be closed while it waits.
+        let saved = serde_json::to_string(engine.snapshot()).unwrap();
+        let mut engine = PaperTradingEngine::new(serde_json::from_str(&saved).unwrap());
+        engine.process(quote("Binance:BTCUSDT", 99.0)).unwrap();
+        assert_eq!(find(&engine, id).status, PaperOrderStatus::Filled);
+        let exits: Vec<_> = working_protection(&engine)
+            .iter()
+            .map(|order| {
+                (
+                    order.role,
+                    price_of(&engine, order.id),
+                    order.parent_order_id,
+                )
+            })
+            .collect();
+        assert_eq!(
+            exits,
+            [
+                (PaperOrderRole::TakeProfit, 120.0, Some(id)),
+                (PaperOrderRole::StopLoss, 90.0, Some(id)),
+            ]
+        );
+        engine.process(quote("Binance:BTCUSDT", 98.0)).unwrap();
+        assert_eq!(working_protection(&engine).len(), 2, "armed once");
+    }
+
+    #[test]
+    fn each_exit_level_closes_its_own_part_and_the_last_leaves_nothing() {
+        let (mut engine, account) = engine_with_account();
+        engine.process(quote("Binance:BTCUSDT", 100.0)).unwrap();
+        engine
+            .submit(PaperOrderRequest {
+                exits: vec![exit_level(0.1, 110.0, 90.0), exit_level(0.2, 120.0, 80.0)],
+                ..request(account, PaperOrderType::Market, 0.3)
+            })
+            .unwrap();
+        assert_eq!(working_protection(&engine).len(), 4);
+
+        engine.process(quote("Binance:BTCUSDT", 111.0)).unwrap();
+        assert_eq!(engine.snapshot().positions[0].signed_quantity, 0.2);
+        let left: Vec<_> = working_protection(&engine)
+            .iter()
+            .map(|order| (price_of(&engine, order.id), order.original_quantity))
+            .collect();
+        assert_eq!(
+            left,
+            [(120.0, 0.2), (80.0, 0.2)],
+            "the first stop went, the second stays"
+        );
+
+        engine.process(quote("Binance:BTCUSDT", 79.0)).unwrap();
+        assert!(engine.snapshot().positions.is_empty());
+        assert!(working_protection(&engine).is_empty());
+    }
+
+    #[test]
+    fn exit_levels_must_fit_in_their_order() {
+        let (mut engine, account) = engine_with_account();
+        engine.process(quote("Binance:BTCUSDT", 110.0)).unwrap();
+        let limit = |exits| PaperOrderRequest {
+            exits,
+            ..request(account, PaperOrderType::Limit, 1.0)
+        };
+        for exits in [
+            vec![exit_level(0.6, 120.0, 90.0), exit_level(0.6, 130.0, 80.0)],
+            vec![exit_level(0.0, 120.0, 90.0)],
+            vec![exit_level(1.0, 95.0, 90.0)],
+            vec![exit_level(1.0, 120.0, 105.0)],
+        ] {
+            assert!(engine.submit(limit(exits.clone())).is_err(), "{exits:?}");
+        }
+        assert!(
+            engine
+                .snapshot()
+                .orders
+                .iter()
+                .all(|o| !o.status.is_working())
+        );
+        engine
+            .submit(limit(vec![
+                exit_level(0.4, 120.0, 90.0),
+                exit_level(0.6, 130.0, 80.0),
+            ]))
+            .unwrap();
+    }
+
+    #[test]
+    fn changing_a_waiting_order_keeps_its_exits_right() {
+        let (mut engine, account) = engine_with_account();
+        engine.process(quote("Binance:BTCUSDT", 110.0)).unwrap();
+        let id = engine
+            .submit(PaperOrderRequest {
+                exits: vec![exit_level(0.5, 120.0, 90.0), exit_level(0.5, 130.0, 80.0)],
+                ..request(account, PaperOrderType::Limit, 1.0)
+            })
+            .unwrap();
+        let change = |quantity, limit_price| PaperOrderChanges {
+            quantity,
+            limit_price,
+            ..PaperOrderChanges::default()
+        };
+        engine.modify(id, change(Some(3.0), None)).unwrap();
+        let quantities: Vec<_> = find(&engine, id).exits.iter().map(|l| l.quantity).collect();
+        assert_eq!(quantities, [1.5, 1.5]);
+        // Below its first stop, the order would be stopped out as it fills.
+        assert!(engine.modify(id, change(None, Some(85.0))).is_err());
+        assert_eq!(find(&engine, id).limit_price, Some(100.0));
+
+        let stop = PaperOrderRole::StopLoss;
+        engine
+            .set_order_exit(id, Some(0), stop, Some(95.0))
+            .unwrap();
+        engine.set_order_exit(id, Some(1), stop, None).unwrap();
+        assert!(
+            engine
+                .set_order_exit(id, Some(0), stop, Some(101.0))
+                .is_err()
+        );
+        assert!(
+            engine
+                .set_order_exit(id, Some(7), stop, Some(95.0))
+                .is_err()
+        );
+        let stops: Vec<_> = find(&engine, id)
+            .exits
+            .iter()
+            .map(|l| l.stop_loss)
+            .collect();
+        assert_eq!(stops, [Some(95.0), None]);
+        // With no level named, only what has no stop gets one.
+        engine.set_order_exit(id, None, stop, Some(70.0)).unwrap();
+        let stops: Vec<_> = find(&engine, id)
+            .exits
+            .iter()
+            .map(|l| l.stop_loss)
+            .collect();
+        assert_eq!(stops, [Some(95.0), Some(70.0)]);
+    }
+
+    #[test]
+    fn an_exit_added_to_a_position_pairs_with_the_one_that_stands_alone() {
+        let (mut engine, account) = engine_with_account();
+        let key = "Binance:BTCUSDT";
+        engine.process(quote(key, 100.0)).unwrap();
+        engine
+            .submit(PaperOrderRequest {
+                exits: PaperExitLevel::whole(1.0, Some(120.0), None),
+                ..request(account, PaperOrderType::Market, 1.0)
+            })
+            .unwrap();
+        let stop = PaperOrderRole::StopLoss;
+        assert!(
+            engine.protect_position(account, key, stop, 105.0).is_err(),
+            "a stop above the market would close the position at once"
+        );
+        engine.protect_position(account, key, stop, 90.0).unwrap();
+        assert!(
+            engine.protect_position(account, key, stop, 80.0).is_err(),
+            "nothing is left without a stop"
+        );
+        let groups: Vec<_> = working_protection(&engine)
+            .iter()
+            .map(|order| order.oco_group_id)
+            .collect();
+        assert_eq!(groups.len(), 2);
+        assert!(groups[0].is_some() && groups[0] == groups[1]);
+        engine.process(quote(key, 89.0)).unwrap();
+        assert!(engine.snapshot().positions.is_empty());
+        assert!(working_protection(&engine).is_empty());
     }
 
     fn small_engine(balance: f64, settings: PaperAccountSettings) -> (PaperTradingEngine, u64) {
@@ -2106,8 +2498,7 @@ mod tests {
         engine
             .submit(PaperOrderRequest {
                 side: PaperOrderSide::Sell,
-                take_profit: Some(90.0),
-                stop_loss: Some(150.0),
+                exits: PaperExitLevel::whole(1.0, Some(90.0), Some(150.0)),
                 ..request(account, PaperOrderType::Market, 1.0)
             })
             .unwrap();
@@ -2122,8 +2513,7 @@ mod tests {
         engine.process(quote("Binance:BTCUSDT", 100.0)).unwrap();
         engine
             .submit(PaperOrderRequest {
-                take_profit: Some(120.0),
-                stop_loss: Some(90.0),
+                exits: PaperExitLevel::whole(1.0, Some(120.0), Some(90.0)),
                 ..request(account, PaperOrderType::Market, 1.0)
             })
             .unwrap();

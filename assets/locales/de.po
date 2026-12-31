@@ -15902,10 +15902,6 @@ msgstr "Snapshot erstellen"
 msgid "Take profit"
 msgstr "Take-Profit"
 
-#: src/ui/trade/order_sheet/form.rs
-msgid "Take profit / stop loss"
-msgstr "Take-Profit / Stop-Loss"
-
 #: src/ui/settings/data_sources/words.rs
 msgid "Take the user and password out of the address and set them below."
 msgstr "Entfernen Sie Benutzer und Passwort aus der Adresse und tragen Sie sie unten ein."
@@ -28282,3 +28278,109 @@ msgstr "Ereignisse mittlerer Wichtigkeit"
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
 msgstr "In Bernstein markiert; die wichtigen sind rot."
+
+msgid "The exit levels cover more than the order."
+msgstr "Die Ausstiegsstufen decken mehr als die Order ab."
+
+msgid "Enter how much each exit level closes."
+msgstr "Gib ein, wie viel jede Ausstiegsstufe schließt."
+
+msgid "Enter a take profit."
+msgstr "Gib einen Take-Profit ein."
+
+msgid "Enter a stop loss."
+msgstr "Gib einen Stop-Loss ein."
+
+msgid "Drag to set a take profit"
+msgstr "Ziehen, um einen Take-Profit zu setzen"
+
+msgid "Drag to set a stop loss"
+msgstr "Ziehen, um einen Stop-Loss zu setzen"
+
+msgid "Remove the take profit"
+msgstr "Take-Profit entfernen"
+
+msgid "Remove the stop loss"
+msgstr "Stop-Loss entfernen"
+
+msgid "Type it as: {way}"
+msgstr "Eingeben als: {way}"
+
+msgid "Exits"
+msgstr "Ausstiege"
+
+msgid "The part of the order that a stop loss closes."
+msgstr "Der Teil der Order, den ein Stop-Loss schließt."
+
+msgid "Protected size"
+msgstr "Abgesicherte Größe"
+
+msgid "What is made if every take profit is hit, for each one lost if every stop loss is."
+msgstr "Was gewonnen wird, wenn jeder Take-Profit erreicht wird, je Einheit Verlust, wenn jeder Stop-Loss erreicht wird."
+
+msgid "Reward / risk"
+msgstr "Chance / Risiko"
+
+msgid "Level {number} • {share}"
+msgstr "Stufe {number} • {share}"
+
+msgid "Level {number}"
+msgstr "Stufe {number}"
+
+msgid "TP {price}"
+msgstr "TP {price}"
+
+msgid "SL {price}"
+msgstr "SL {price}"
+
+msgid "No exit"
+msgstr "Kein Ausstieg"
+
+msgid "Remove this level"
+msgstr "Diese Stufe entfernen"
+
+msgid "% of order"
+msgstr "% der Order"
+
+msgid "% of price"
+msgstr "% vom Preis"
+
+msgid "% of balance"
+msgstr "% vom Guthaben"
+
+msgid "Amount, {currency}"
+msgstr "Betrag, {currency}"
+
+msgid "{exit}: {way}"
+msgstr "{exit}: {way}"
+
+msgid "Enter the order's size first."
+msgstr "Gib zuerst die Ordergröße ein."
+
+msgid "Margin, {currency}"
+msgstr "Margin, {currency}"
+
+msgid "Risk, {currency}"
+msgstr "Risiko, {currency}"
+
+msgid "Risk, % of balance"
+msgstr "Risiko, % vom Guthaben"
+
+msgid "Set a stop loss for the whole order: the size is worked out from it."
+msgstr "Setze einen Stop-Loss für die ganze Order: Die Größe wird daraus berechnet."
+
+msgctxt "order size"
+msgid "Units"
+msgstr "Einheiten"
+
+msgctxt "exit"
+msgid "Price"
+msgstr "Preis"
+
+msgctxt "exit"
+msgid "Ticks"
+msgstr "Ticks"
+
+msgctxt "exit"
+msgid "ticks"
+msgstr "Ticks"

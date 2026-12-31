@@ -70,8 +70,7 @@ pub(in crate::sync) fn limit_buy(account: u64, price: f64) -> PaperOrderRequest 
         limit_price: Some(price),
         stop_price: None,
         time_in_force: PaperTimeInForce::GoodTilCanceled,
-        take_profit: None,
-        stop_loss: None,
+        exits: Vec::new(),
     }
 }
 

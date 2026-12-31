@@ -2,6 +2,7 @@
 //! drawn from `crate::trading` only, so a venue added there appears here with no change.
 
 pub mod connect_list;
+pub mod convert_field;
 pub mod fields;
 pub mod figures;
 pub mod notice;

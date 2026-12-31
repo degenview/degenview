@@ -1,7 +1,7 @@
 //! The order sheet beside the chart: which venue this tab trades on, what the sheet is given, and
 //! what its actions do. The sheet itself is `ui::trade::order_sheet`; it knows no venue.
 
-use degenview_brokers::{Decimal, MarketRef, Side};
+use degenview_brokers::{Decimal, Side};
 use eframe::egui;
 
 use crate::host::trading::TradingHub;
@@ -59,10 +59,7 @@ impl ChartWorkspace {
             .and_then(|venue| all.iter().find(|info| info.venue == venue))
             .zip(backend.as_deref());
         let chart = self.focused_market_chart();
-        let market = chart.map(|chart| MarketRef {
-            source: chart.source.watchlist_slug().to_lowercase(),
-            symbol: chart.symbol.clone(),
-        });
+        let market = chart.map(Self::market_ref);
         let face = chart.map(|chart| MarketFace {
             source: chart.source,
             name: chart.market_name(),

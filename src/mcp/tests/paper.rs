@@ -27,8 +27,7 @@ fn request(account_id: u64, kind: PaperOrderType, limit: Option<f64>) -> PaperOr
         limit_price: limit,
         stop_price: None,
         time_in_force: PaperTimeInForce::GoodTilCanceled,
-        take_profit: None,
-        stop_loss: None,
+        exits: Vec::new(),
     }
 }
 
