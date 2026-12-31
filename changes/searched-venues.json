@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "Symbol search: when nothing is found, the list names only the venues that answered, not ones without a key or whose program is not running.",
+      "de": "Symbolsuche: Wird nichts gefunden, nennt die Liste nur noch die Quellen, die geantwortet haben, nicht mehr solche ohne Schlüssel oder deren Programm nicht läuft.",
+      "es": "Búsqueda de símbolos: cuando no se encuentra nada, la lista nombra solo las fuentes que respondieron, no las que no tienen clave o cuyo programa no está en marcha.",
+      "hi": "सिंबल खोज: कुछ न मिलने पर सूची अब केवल उन्हीं स्रोतों के नाम बताती है जिन्होंने जवाब दिया, न कि वे जिनकी कुंजी नहीं है या जिनका प्रोग्राम नहीं चल रहा।",
+      "pl": "Wyszukiwanie symboli: gdy nic nie znaleziono, lista wymienia tylko źródła, które odpowiedziały, a nie te bez klucza lub z niedziałającym programem.",
+      "ru": "Поиск символов: когда ничего не найдено, называются только ответившие источники, без тех, для которых нет ключа или не запущена программа.",
+      "zh": "标的搜索：没有结果时，列表只列出已响应的数据源，不再列出未设置密钥或程序未运行的数据源。",
+      "zh-Hant": "標的搜尋：沒有結果時，清單只列出已回應的資料來源，不再列出未設定金鑰或程式未執行的資料來源。"
+    }
+  }
+]

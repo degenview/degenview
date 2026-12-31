@@ -433,17 +433,15 @@ impl SymbolPicker {
                 ui,
                 &tr!(
                     "{venue} could not be searched",
-                    venue = source.display_name()
+                    venue = lookup::short_name(*source)
                 ),
                 &provider_message::message(error),
             );
         } else {
-            let own =
-                (lookup.venue.is_none() && self.offers_own_series()).then_some(DataSource::Custom);
-            let searched = lookup
-                .searched(self.scope)
-                .into_iter()
-                .chain(own)
+            let searched = listing
+                .answered
+                .iter()
+                .copied()
                 .map(lookup::short_name)
                 .collect::<Vec<_>>();
             let searched = crate::i18n::join_list(&searched);
