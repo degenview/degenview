@@ -742,6 +742,54 @@ fn reconcile_holds_a_mass_delete() {
 }
 
 #[test]
+fn a_mass_delete_a_failure_cut_short_is_still_held_whole() {
+    let store = store(true);
+    let rows: Vec<_> = (1..=6).map(|id| watchlist(id, "x")).collect();
+    put(&store, "watchlist", &rows);
+    store
+        .connection
+        .execute_batch(
+            "DELETE FROM sync_outbox;
+             DELETE FROM watchlist;
+             CREATE TEMP TRIGGER refuse BEFORE INSERT ON sync_outbox
+             WHEN (SELECT COUNT(*) FROM sync_outbox) >= 3
+             BEGIN SELECT RAISE(ABORT, 'busy'); END;",
+        )
+        .unwrap();
+    assert!(store.reconcile_stored().is_err());
+    store
+        .connection
+        .execute_batch("DROP TRIGGER refuse;")
+        .unwrap();
+    store.reconcile_stored().unwrap();
+    let states: Vec<_> = outbox(&store).into_iter().map(|row| row.3).collect();
+    assert_eq!(states, [OutboxState::Held; 6]);
+}
+
+#[test]
+fn a_picture_marked_but_never_sent_nor_queued_is_queued_by_a_reconcile() {
+    let store = store(true);
+    let picture = StoredAsset {
+        id: "abc".to_owned(),
+        mime: "image/png".to_owned(),
+        width: 1,
+        height: 1,
+        data: String::new(),
+    };
+    store.put_asset_from_cloud(&picture).unwrap();
+    store
+        .queue_entity_upsert(EntityKind::DrawingAsset, "abc", "abc")
+        .unwrap();
+    // What a build that wrote the mark and its outbox row apart could leave.
+    store
+        .connection
+        .execute("DELETE FROM sync_outbox", [])
+        .unwrap();
+    assert_eq!(store.reconcile_stored().unwrap().upserts, 1);
+    assert_eq!(store.outbox().unwrap()[0].sync_id, "abc");
+}
+
+#[test]
 fn reconcile_never_touches_local_only_data() {
     let store = store(true);
     put(&store, "tab", &[watchlist(1, "A")]);

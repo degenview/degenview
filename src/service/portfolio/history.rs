@@ -239,10 +239,7 @@ fn rebuild(
     } else {
         transactions
             .iter()
-            .filter(|tx| {
-                (tx.price.is_some() && tx.price_currency != base)
-                    || (tx.fee != 0.0 && tx.fee_currency != base)
-            })
+            .filter(|tx| tx.needs_rate_to(base))
             .map(|tx| tx.asset.key.clone())
             .collect()
     };

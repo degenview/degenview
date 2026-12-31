@@ -34,6 +34,7 @@ use cache::{
 use current::binance_btc_spot;
 use day::{DAY_MS, start_of_day};
 use degenview_market_core::lock::lock;
+use frankfurter::QUOTES;
 use rate::{cross_rate, is_btc_or_usd};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -44,6 +45,8 @@ use transport::{FxTransport, UreqFxTransport};
 struct State {
     current: Option<CurrentCache>,
     historical: HistoricalCache,
+    /// The ranges of days whose last fetch failed: when, and why.
+    failed_ranges: HashMap<(i64, i64), (i64, FxError)>,
     bitcoin: Option<BitcoinCache>,
     spot: Option<(i64, f64)>,
 }
@@ -84,7 +87,10 @@ impl FxRateService {
     ) -> Self {
         let state = State {
             current: load(&directory, CURRENT_FILE),
-            historical: load(&directory, HISTORICAL_FILE).unwrap_or_default(),
+            historical: load::<HistoricalCache>(&directory, HISTORICAL_FILE)
+                .unwrap_or_default()
+                .asking_for(QUOTES),
+            failed_ranges: HashMap::new(),
             bitcoin: load(&directory, BITCOIN_FILE),
             spot: None,
         };
@@ -168,8 +174,7 @@ impl FxRateService {
                 .iter()
                 .copied()
                 .filter(|day| {
-                    self.stored_historical(&state, from, to, *day, bitcoin_by_day.get(day).copied())
-                        .is_none()
+                    self.needs_fetch(&state, from, to, *day, bitcoin_by_day.get(day).copied())
                 })
                 .collect();
             if let (Some(first), Some(last)) = (missing.first(), missing.last()) {

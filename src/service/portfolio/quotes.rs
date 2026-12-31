@@ -104,9 +104,8 @@ struct ProjectionBasis {
 struct FeedState {
     basis: Option<ProjectionBasis>,
     book_revision: u64,
-    generation: u64,
     published: PortfolioQuoteState,
-    pending: Option<(ProjectionBasis, u64, i64)>,
+    pending: Option<(ProjectionBasis, i64)>,
     worker_running: bool,
     /// When the current basis first asked for prices.
     settle_started: Option<Instant>,
@@ -124,7 +123,6 @@ impl Default for FeedState {
         Self {
             basis: None,
             book_revision: u64::MAX,
-            generation: 0,
             published: PortfolioQuoteState::default(),
             pending: None,
             worker_running: false,
@@ -144,7 +142,8 @@ struct Inner {
 }
 
 /// Cheap shared handle. Each visible portfolio tab supplies one demand owner id; expensive
-/// projections are generation-checked so a late result can never replace a newer selection.
+/// projections are checked against the basis asked for since, so a late result can never replace
+/// that of a newer ledger, selection or currency.
 #[derive(Clone)]
 pub struct PortfolioQuoteFeed {
     inner: Arc<Inner>,
@@ -241,11 +240,9 @@ impl PortfolioQuoteFeed {
             }
             state.basis = Some(basis.clone());
             state.book_revision = book_revision;
-            state.generation = state.generation.wrapping_add(1);
             state.published.is_updating = state.published.projection.is_none();
             state.published.error = None;
-            let generation = state.generation;
-            state.pending = Some((basis, generation, now_ms));
+            state.pending = Some((basis, now_ms));
             if state.worker_running {
                 false
             } else {
@@ -280,7 +277,7 @@ fn run_projections(inner: &Inner) {
                 }
             }
         };
-        let (basis, generation, now_ms) = request;
+        let (basis, now_ms) = request;
         let result = build_projection(
             &basis.snapshot,
             &basis.portfolio_ids,
@@ -290,7 +287,10 @@ fn run_projections(inner: &Inner) {
             now_ms,
         );
         let mut state = lock(&inner.state);
-        if state.generation == generation {
+        // A result for prices that moved meanwhile still counts: the valuation of the newer ones
+        // waits in `pending`, and dropping this one would show nothing for as long as valuing
+        // takes longer than the prices stand still.
+        if state.basis.as_ref() == Some(&basis) {
             // An error is news too; so is a valuation that differs from the one on screen.
             let mut changed = true;
             match result {
@@ -772,6 +772,67 @@ mod tests {
             Some(16_200.0)
         );
         assert_eq!(projection.unpriced_asset_count, 0);
+    }
+
+    /// Prices move again during each of the first valuations, which notes whether the one before
+    /// it was published.
+    #[derive(Default)]
+    struct FxWhilePricesMove {
+        feed: std::sync::OnceLock<PortfolioQuoteFeed>,
+        published: Mutex<Vec<bool>>,
+    }
+
+    impl PortfolioFxRates for FxWhilePricesMove {
+        fn conversion(
+            &self,
+            from: PortfolioCurrency,
+            to: PortfolioCurrency,
+            on: Option<i64>,
+        ) -> Result<Conversion, String> {
+            FakeFx.conversion(from, to, on)
+        }
+
+        fn conversions(
+            &self,
+            from: PortfolioCurrency,
+            to: PortfolioCurrency,
+            dates: &[i64],
+        ) -> HashMap<i64, Result<Conversion, String>> {
+            let mut state = lock(&self.feed.get().unwrap().inner.state);
+            let mut published = lock(&self.published);
+            published.push(state.published.projection.is_some());
+            if published.len() < 3 {
+                state.pending = state.basis.clone().map(|basis| (basis, NOW));
+            }
+            FakeFx.conversions(from, to, dates)
+        }
+    }
+
+    #[test]
+    fn a_valuation_is_published_though_prices_moved_while_it_was_made() {
+        let book = WatchlistQuoteBook::default();
+        live_quote(&book, 20_000.0, 0.0);
+        let fx = Arc::new(FxWhilePricesMove::default());
+        let feed = PortfolioQuoteFeed::new(
+            book.clone(),
+            WatchlistQuoteCoordinator::new(book, Arc::new(|| {})),
+            fx.clone(),
+            Arc::new(|| {}),
+        );
+        assert!(fx.feed.set(feed.clone()).is_ok());
+        let basis = ProjectionBasis {
+            snapshot: snapshot(),
+            portfolio_ids: HashSet::from([1]),
+            reporting_currency: PortfolioCurrency::Eur,
+        };
+        {
+            let mut state = lock(&feed.inner.state);
+            state.basis = Some(basis.clone());
+            state.pending = Some((basis, NOW));
+            state.worker_running = true;
+        }
+        run_projections(&feed.inner);
+        assert_eq!(*lock(&fx.published), [false, true, true]);
     }
 
     /// Dollars are worth 0.8 euros a day ago and 0.9 now.

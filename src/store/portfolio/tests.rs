@@ -687,3 +687,46 @@ fn stale_days_that_cannot_be_read_stale_the_history_from_the_first_transaction()
         HashMap::from([(5, 1_000), (6, 2_000), (7, 500)])
     );
 }
+
+#[test]
+fn history_stored_with_unconverted_amounts_is_marked_for_a_rebuild_once_and_kept_meanwhile() {
+    let path = std::env::temp_dir().join(format!(
+        "degenview-unconverted-{}.sqlite",
+        crate::model::watchlist::new_id()
+    ));
+    {
+        let store = Store::open(&path).unwrap();
+        let euros = Portfolio {
+            base_currency: PortfolioCurrency::Eur,
+            ..portfolio(1)
+        };
+        let dollars = Portfolio {
+            base_currency: PortfolioCurrency::Usd,
+            ..portfolio(2)
+        };
+        store
+            .save_portfolio_ledger(&PortfolioLedgerSnapshot {
+                portfolios: vec![euros, dollars],
+                transactions: vec![transaction(10, 1), transaction(20, 2)],
+                historical_snapshots: vec![point(1), point(2)],
+                ..Default::default()
+            })
+            .unwrap();
+    }
+    {
+        let store = Store::open(&path).unwrap();
+        let loaded = store.portfolio_ledger().unwrap();
+        assert_eq!(
+            loaded.unpriced_history,
+            HashMap::from([(1, UnpricedHistory::to_rebuild_from(2_000))]),
+            "only the one that mixed currencies"
+        );
+        assert_eq!(loaded.historical_snapshots, vec![point(1), point(2)]);
+        store.set_unpriced_history(&HashMap::new()).unwrap();
+    }
+    let again = Store::open(&path).unwrap().portfolio_ledger().unwrap();
+    assert!(again.unpriced_history.is_empty(), "once");
+    for suffix in ["", "-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+    }
+}

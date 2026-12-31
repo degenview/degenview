@@ -351,11 +351,12 @@ impl PortfolioLedger {
     /// Returns the time the stored points were replaced from.
     pub fn store_history(
         &mut self,
-        rebuilt: RebuiltHistory,
+        mut rebuilt: RebuiltHistory,
         now_ms: i64,
         zone: impl ZoneOffset + Copy,
     ) -> i64 {
         let portfolio_id = rebuilt.portfolio_id;
+        self.keep_priced_days(&mut rebuilt);
         let unpriced = UnpricedHistory::settle(
             self.snapshot.unpriced_history.get(&portfolio_id),
             &rebuilt,
@@ -393,6 +394,50 @@ impl PortfolioLedger {
             .extend(rebuilt.snapshots.unwrap_or_default());
         self.snapshot.invalidated_after.remove(&portfolio_id);
         replaced_from
+    }
+
+    /// Gives each day `rebuilt` could not price in full the value stored for it when that one was:
+    /// a venue that is down, or has delisted a market since, takes nothing away that was known. An
+    /// edit drops the points it made wrong, so a stored value is of the holdings the ledger still
+    /// says; those of the days still to be dropped are not used. With every day whole again, the
+    /// stretch leaves nothing out.
+    fn keep_priced_days(&self, rebuilt: &mut RebuiltHistory) {
+        let portfolio_id = rebuilt.portfolio_id;
+        let stale_from = self
+            .snapshot
+            .invalidated_after
+            .get(&portfolio_id)
+            .copied()
+            .unwrap_or(i64::MAX);
+        let priced: HashMap<i64, f64> = self
+            .snapshot
+            .historical_snapshots
+            .iter()
+            .filter(|point| {
+                point.portfolio_id == portfolio_id
+                    && point.is_complete
+                    && point.timestamp < stale_from
+            })
+            .map(|point| (point.timestamp, point.value))
+            .collect();
+        let Some(points) = &mut rebuilt.snapshots else {
+            return;
+        };
+        let mut kept = false;
+        for point in points.iter_mut().filter(|point| !point.is_complete) {
+            if let Some(value) = priced.get(&point.timestamp) {
+                point.value = *value;
+                // What the money put in does not explain and was not realized.
+                point.unrealized_pnl = *value - point.net_contributions - point.realized_pnl;
+                point.is_complete = true;
+                kept = true;
+            }
+        }
+        if kept && points.iter().all(|point| point.is_complete) {
+            rebuilt.gaps.clear();
+            rebuilt.priced_from.clear();
+            rebuilt.keys.clear();
+        }
     }
 
     /// Whether a key some stretch waits for was saved, removed or replaced, as `state` finds the
@@ -851,6 +896,38 @@ mod tests {
         );
         assert!(ledger.snapshot().invalidated_after.is_empty());
         assert!(ledger.snapshot().unpriced_history.contains_key(&a));
+    }
+
+    #[test]
+    fn a_rebuild_keeps_the_value_of_a_day_it_can_no_longer_price_and_corrects_the_rest() {
+        let (mut ledger, a, _) = ledger_with_two_portfolios();
+        ledger
+            .add_transaction(transaction(1, a, "btc", 1.0, 50.0))
+            .unwrap();
+        ledger.snapshot.invalidated_after.remove(&a);
+        ledger.snapshot.historical_snapshots = vec![PortfolioSnapshot {
+            value: 90.0,
+            net_contributions: 100.0,
+            ..point(a, 10)
+        }];
+        // The market was delisted since; the 100 dollars put in were 80 euros.
+        let rebuilt = RebuiltHistory {
+            portfolio_id: a,
+            from: 10,
+            snapshots: Some(vec![PortfolioSnapshot {
+                value: 0.0,
+                net_contributions: 80.0,
+                is_complete: false,
+                ..point(a, 10)
+            }]),
+            gaps: [("btc".to_owned(), HistoryGap::NotListed)].into(),
+            ..Default::default()
+        };
+        ledger.store_history(rebuilt, 100, 0);
+        let kept = &ledger.snapshot().historical_snapshots[0];
+        assert_eq!((kept.value, kept.net_contributions), (90.0, 80.0));
+        assert!(kept.is_complete);
+        assert!(ledger.snapshot().unpriced_history.is_empty());
     }
 
     #[test]

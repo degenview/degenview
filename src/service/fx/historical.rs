@@ -11,6 +11,9 @@ use super::{FxRateService, State};
 use crate::model::portfolio::PortfolioCurrency;
 use std::collections::HashMap;
 
+/// How long a range of days whose fetch failed is not asked for again.
+const RETRY_PAUSE_MS: i64 = 60_000;
+
 impl FxRateService {
     pub(super) fn historical_conversion(
         &self,
@@ -38,10 +41,10 @@ impl FxRateService {
                 is_cached: false,
             });
         }
-        if let Some(found) = self.stored_historical(state, from, to, requested, btc) {
-            return Ok(found);
-        }
-        if let Err(error) = self.fetch_historical_fiat(state, requested - 7 * DAY_MS, requested) {
+        let fetches = self.needs_fetch(state, from, to, requested, btc);
+        if fetches
+            && let Err(error) = self.fetch_historical_fiat(state, requested - 7 * DAY_MS, requested)
+        {
             // Offline, an older day of the week may still answer.
             return self
                 .cached_historical(state, from, to, requested, btc)
@@ -49,7 +52,7 @@ impl FxRateService {
         }
         match self.cached_historical(state, from, to, requested, btc) {
             Some(found) => Ok(Conversion {
-                is_cached: false,
+                is_cached: !fetches,
                 ..found
             }),
             None => Err(FxError::RateUnavailable {
@@ -60,44 +63,44 @@ impl FxRateService {
         }
     }
 
-    /// What needs no fetch: the rate of the newest day stored within a week before `requested`.
-    /// `None` also when that day lacks one of the currencies (stored by a version that asked for
-    /// fewer), so an older day that has it does not stand in without the newer one being asked for,
-    /// and when an earlier day would stand in for one no fetch has asked about yet: the week back
-    /// is for weekends and holidays, not for days after the last range fetched.
-    pub(super) fn stored_historical(
+    /// Whether the rate on `requested` has yet to be asked for: that very day has none stored, and
+    /// no fetch has asked about it whose answer still stands. Until one has, an earlier day does
+    /// not stand in: the week back is for weekends, holidays and currencies not quoted every day.
+    pub(super) fn needs_fetch(
         &self,
         state: &State,
         from: PortfolioCurrency,
         to: PortfolioCurrency,
         requested: i64,
         btc_usd: Option<f64>,
-    ) -> Option<Conversion> {
-        let (observation_ms, rates) = (0..=7).find_map(|offset| {
-            let candidate = requested - offset * DAY_MS;
-            let rates = state.historical.rates_by_day.get(&day_key(candidate))?;
-            Some((candidate, rates))
-        })?;
-        if observation_ms != requested && !self.asked_about(state, requested) {
-            return None;
+    ) -> bool {
+        let on_the_day = state
+            .historical
+            .rates_by_day
+            .get(&day_key(requested))
+            .and_then(|rates| cross_rate(from, to, rates, btc_usd));
+        if on_the_day.is_some() {
+            return false;
         }
-        cross_rate(from, to, rates, btc_usd).map(|rate| Conversion {
-            rate,
-            observation_ms,
-            is_cached: true,
-        })
+        let answered = self
+            .cached_historical(state, from, to, requested, btc_usd)
+            .is_some();
+        !self.asked_about(state, requested, answered)
     }
 
     /// Whether a range fetch has asked about the day starting at `day` and its answer still
-    /// stands: a day that was over when it was asked for has its rate published (or none, on a
-    /// holiday), and a later one is asked for again after an hour.
-    fn asked_about(&self, state: &State, day: i64) -> bool {
+    /// stands: for a day that was over when it was asked for, the rate is published (or none, on a
+    /// holiday). A later day, and one the answer left without any rate to use (`answered`), is
+    /// asked for again after an hour.
+    fn asked_about(&self, state: &State, day: i64, answered: bool) -> bool {
         const HOUR_MS: i64 = 3_600_000;
         state
             .historical
             .asked_at_ms
             .get(&day_key(day))
-            .is_some_and(|&at| day <= start_of_day(at) - DAY_MS || self.now() - at < HOUR_MS)
+            .is_some_and(|&at| {
+                (answered && day <= start_of_day(at) - DAY_MS) || self.now() - at < HOUR_MS
+            })
     }
 
     /// The newest stored rate within a week before `requested` that covers both currencies.
@@ -120,18 +123,38 @@ impl FxRateService {
         })
     }
 
+    /// Fetches and keeps the rates from the day `start` through the day `end`. A range that just
+    /// failed fails again without a request for [`RETRY_PAUSE_MS`]: a valuation asks every few
+    /// seconds, and each try takes seconds and holds up every other rate.
     pub(super) fn fetch_historical_fiat(
         &self,
         state: &mut State,
         start: i64,
         end: i64,
     ) -> Result<(), FxError> {
+        let pauses = |at: i64, now: i64| (0..RETRY_PAUSE_MS).contains(&(now - at));
+        if let Some((at, error)) = state.failed_ranges.get(&(start, end))
+            && pauses(*at, self.now())
+        {
+            return Err(error.clone());
+        }
         let url = format!(
             "{RATES}?base=USD&quotes={QUOTES}&from={}&to={}",
             day_key(start),
             day_key(end)
         );
-        let items = parse_frankfurter(&self.request(&url)?)?;
+        let answer = self.request(&url).and_then(|body| parse_frankfurter(&body));
+        let now = self.now();
+        state.failed_ranges.retain(|_, (at, _)| pauses(*at, now));
+        let items = match answer {
+            Ok(items) => items,
+            Err(error) => {
+                state
+                    .failed_ranges
+                    .insert((start, end), (now, error.clone()));
+                return Err(error);
+            }
+        };
         for (date, quote, rate) in items {
             let Some(day) = date else {
                 continue;
@@ -143,7 +166,6 @@ impl FxRateService {
                 .or_default()
                 .insert(quote, rate);
         }
-        let now = self.now();
         let mut day = start_of_day(start);
         while day <= start_of_day(end) {
             state.historical.asked_at_ms.insert(day_key(day), now);

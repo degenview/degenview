@@ -120,17 +120,14 @@ fn decimal_count(text: &str, multiply: i64, divide: i64) -> Option<Result<i64, T
     // Digits past the nanosecond change no millisecond.
     let fraction = &fraction[..fraction.len().min(18)];
     let scale = 10_i128.pow(fraction.len() as u32);
-    let count = format!("{whole}{fraction}")
-        .trim_start_matches('0')
-        .parse::<i128>();
-    let count = match count {
-        Ok(count) => count,
-        Err(_) if whole.chars().chain(fraction.chars()).all(|c| c == '0') => 0,
-        Err(_) => return Some(Err(TimeError::OutOfRange)),
-    };
-    let signed = if negative { -count } else { count };
-    let millis = (signed * i128::from(multiply)).div_euclid(i128::from(divide) * scale);
-    Some(i64::try_from(millis).map_err(|_| TimeError::OutOfRange))
+    let millis = format!("{whole}{fraction}")
+        .parse::<i128>()
+        .ok()
+        .map(|count| if negative { -count } else { count })
+        .and_then(|count| count.checked_mul(i128::from(multiply)))
+        .map(|scaled| scaled.div_euclid(i128::from(divide) * scale))
+        .and_then(|millis| i64::try_from(millis).ok());
+    Some(millis.ok_or(TimeError::OutOfRange))
 }
 
 /// A count since 1970, in units of `multiply / divide` milliseconds. A fraction is kept as far as
@@ -197,6 +194,15 @@ mod tests {
         assert_eq!(
             read(TimeFormat::UnixMicros, "UTC", "1709596800000999.9"),
             Ok(MARCH_5)
+        );
+        assert_eq!(
+            read(
+                TimeFormat::UnixSeconds,
+                "UTC",
+                "999999999999999999999999999999999999.5"
+            ),
+            Err(TimeError::OutOfRange),
+            "digits that fit a count but not its milliseconds"
         );
         assert_eq!(
             read(TimeFormat::UnixSeconds, "UTC", "soon"),

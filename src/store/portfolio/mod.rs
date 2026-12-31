@@ -12,6 +12,9 @@ use std::collections::{HashMap, HashSet};
 const KEY_SELECTED: &str = "portfolio.selectedPortfolioID";
 const KEY_INVALIDATED_AFTER: &str = "portfolio.invalidatedAfter";
 const KEY_UNPRICED_HISTORY: &str = "portfolio.unpricedHistory";
+/// Whether every stored point counts its contributions in its portfolio's currency, or is marked to
+/// be rebuilt: see [`Store::mark_unconverted_history`].
+const KEY_CONVERTED_HISTORY: &str = "portfolio.convertedHistory";
 
 impl Document for Portfolio {
     fn document_id(&self) -> String {
@@ -99,6 +102,46 @@ impl Store {
         })
     }
 
+    /// Marks, once, the history an older version stored for a portfolio with transactions in
+    /// another currency: it added their amounts to the portfolio's own unconverted. The mark asks
+    /// for a rebuild from the first of them and drops no point, so what is stored stays until the
+    /// rates and prices are there, however long that takes.
+    pub(super) fn mark_unconverted_history(&self) -> rusqlite::Result<()> {
+        if self.setting::<bool>(KEY_CONVERTED_HISTORY).is_some()
+            || self.portfolios_with_points()?.is_empty()
+        {
+            return Ok(());
+        }
+        self.in_transaction(|| {
+            let mut ledger = self.portfolio_ledger()?;
+            let with_points = self.portfolios_with_points()?;
+            for portfolio in &ledger.portfolios {
+                let first = ledger
+                    .transactions
+                    .iter()
+                    .filter(|tx| {
+                        tx.portfolio_id == portfolio.id && tx.needs_rate_to(portfolio.base_currency)
+                    })
+                    .map(|tx| tx.timestamp)
+                    .min();
+                let Some(first) = first.filter(|_| with_points.contains(&portfolio.id)) else {
+                    continue;
+                };
+                let due = UnpricedHistory::to_rebuild_from(first);
+                ledger
+                    .unpriced_history
+                    .entry(portfolio.id)
+                    .and_modify(|mark| {
+                        mark.from = mark.from.min(due.from);
+                        mark.retry_at = due.retry_at;
+                    })
+                    .or_insert(due);
+            }
+            self.set_marks(KEY_UNPRICED_HISTORY, &ledger.unpriced_history)?;
+            self.set_setting(KEY_CONVERTED_HISTORY, &true)
+        })
+    }
+
     /// The moment of each portfolio's first transaction.
     fn first_transactions(&self) -> rusqlite::Result<HashMap<u64, i64>> {
         let mut statement = self.connection.prepare(
@@ -146,6 +189,10 @@ impl Store {
         unpriced_history: &HashMap<u64, UnpricedHistory>,
     ) -> rusqlite::Result<()> {
         self.in_transaction(|| {
+            // The first points there are: none of an older version's to look for later.
+            if self.portfolios_with_points()?.is_empty() {
+                self.set_setting(KEY_CONVERTED_HISTORY, &true)?;
+            }
             self.connection.execute(
                 "DELETE FROM portfolio_snapshot WHERE portfolio_id = ?1 AND timestamp >= ?2",
                 params![portfolio_id.to_string(), from],

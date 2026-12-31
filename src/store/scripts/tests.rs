@@ -49,6 +49,31 @@ fn a_script_another_store_creates_keeps_its_id_in_a_store_that_stays_open() {
 }
 
 #[test]
+fn a_script_another_store_renamed_keeps_its_id_when_this_one_writes_the_index() {
+    let (mut one, root) = temp_store("renamed-elsewhere");
+    let foo = one
+        .create("Foo", ScriptType::Indicator, None, true)
+        .unwrap();
+    let mut other = ScriptStore::new(root.join("Scripts"), root.join("ScriptMetadata"));
+    other.all_scripts().unwrap();
+    one.rename(&foo.id, "Bar").unwrap();
+    // The other store still knows the script as Foo.
+    let new = other
+        .create("New", ScriptType::Indicator, None, true)
+        .unwrap();
+    // Off macOS the index is all that says which id a file has.
+    let index: HashMap<ScriptId, String> = read_json(&other.index_path()).unwrap();
+    assert_eq!(
+        index,
+        HashMap::from([
+            (foo.id, "Bar.pine".to_owned()),
+            (new.id, "New.pine".to_owned())
+        ])
+    );
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
 fn create_uses_template_and_disambiguates() {
     let (mut store, root) = temp_store("create");
     let first = store

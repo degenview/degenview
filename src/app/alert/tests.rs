@@ -278,6 +278,24 @@ fn taking_the_runtime_over_keeps_what_the_agent_fired() {
     assert_eq!(fired.len(), 1);
     agent.save_if_dirty(&lock(&store));
 
+    // What the agent saved cannot be read at first: nothing runs from the older copy.
+    lock(&store)
+        .raw_connection()
+        .execute(
+            "INSERT INTO alert_event (alert_id, timestamp, payload) VALUES ('7', 1, 'bad')",
+            [],
+        )
+        .unwrap();
+    assert!(
+        window
+            .take_turn(turn(true), &store, &book, &quotes, now)
+            .is_empty()
+    );
+    lock(&store)
+        .raw_connection()
+        .execute("DELETE FROM alert_event WHERE payload = 'bad'", [])
+        .unwrap();
+
     let taken = window.take_turn(turn(true), &store, &book, &quotes, now);
     assert_eq!(taken.len(), 1, "what the agent fired shows here");
     let kept = lock(&store).load_alert_snapshot().unwrap().unwrap();

@@ -31,14 +31,14 @@
     "kind": "fixed",
     "rank": 5,
     "text": {
-      "en": "Paper trading: a day order expires when its market's trading day ends instead of staying open until it fills.",
-      "de": "Papierhandel: Eine Tagesorder verfällt, wenn der Handelstag ihres Markts endet, statt offen zu bleiben, bis sie ausgeführt wird.",
-      "es": "Trading simulado: una orden del día vence cuando termina la jornada de su mercado en lugar de seguir abierta hasta ejecutarse.",
-      "hi": "पेपर ट्रेडिंग: दिन का ऑर्डर अपने बाज़ार का ट्रेडिंग दिन ख़त्म होने पर समाप्त हो जाता है, भरने तक खुला नहीं रहता।",
-      "pl": "Handel symulowany: zlecenie ważne na dzień wygasa, gdy kończy się dzień handlowy jego rynku, zamiast czekać otwarte aż do realizacji.",
-      "ru": "Бумажная торговля: дневной ордер истекает, когда заканчивается торговый день его рынка, а не остаётся открытым до исполнения.",
-      "zh-Hant": "模擬交易：當日委託會在其市場的交易日結束時到期，而不再一直掛著直到成交。",
-      "zh": "模拟交易：当日订单会在其市场的交易日结束时过期，而不再一直挂着直到成交。"
+      "en": "Paper trading: a day order expires when its market's trading day ends, at the exchange's close where its hours are known, instead of staying open until it fills.",
+      "de": "Papierhandel: Eine Tagesorder verfällt, wenn der Handelstag ihres Markts endet (bei bekannten Handelszeiten zum Börsenschluss), statt offen zu bleiben, bis sie ausgeführt wird.",
+      "es": "Trading simulado: una orden del día vence cuando termina la jornada de su mercado (al cierre de la bolsa si se conoce su horario) en lugar de seguir abierta hasta ejecutarse.",
+      "hi": "पेपर ट्रेडिंग: दिन का ऑर्डर अपने बाज़ार का ट्रेडिंग दिन ख़त्म होने पर (जहाँ समय ज्ञात हो, एक्सचेंज बंद होने पर) समाप्त हो जाता है, भरने तक खुला नहीं रहता।",
+      "pl": "Handel symulowany: zlecenie ważne na dzień wygasa, gdy kończy się dzień handlowy jego rynku (przy znanych godzinach: na zamknięciu giełdy), zamiast czekać otwarte aż do realizacji.",
+      "ru": "Бумажная торговля: дневной ордер истекает, когда заканчивается торговый день его рынка (если часы известны — при закрытии биржи), а не остаётся открытым до исполнения.",
+      "zh-Hant": "模擬交易：當日委託會在其市場的交易日結束時到期（已知交易時間的市場以收盤為準），而不再一直掛著直到成交。",
+      "zh": "模拟交易：当日订单会在其市场的交易日结束时过期（已知交易时间的市场以收盘为准），而不再一直挂着直到成交。"
     }
   },
   {
@@ -115,14 +115,14 @@
     "kind": "fixed",
     "rank": 5,
     "text": {
-      "en": "Paper trading: the order size buttons and the maximum size count the commission and leave a position being closed free, so the largest order shown is one the account accepts.",
-      "de": "Papierhandel: Die Größenknöpfe und die Maximalgröße zählen die Gebühr mit und rechnen das Schließen einer Position nicht an, sodass die größte angezeigte Order angenommen wird.",
-      "es": "Trading simulado: los botones de tamaño y el tamaño máximo cuentan la comisión y no cobran por cerrar una posición, así que la orden más grande mostrada es una que la cuenta acepta.",
-      "hi": "पेपर ट्रेडिंग: ऑर्डर साइज़ बटन और अधिकतम साइज़ अब कमीशन गिनते हैं और पोज़िशन बंद करने को मुफ़्त मानते हैं, इसलिए दिखाया गया सबसे बड़ा ऑर्डर खाता स्वीकार करता है।",
-      "pl": "Handel symulowany: przyciski wielkości i wielkość maksymalna uwzględniają prowizję i nie liczą zamykania pozycji, więc największe pokazane zlecenie zostanie przyjęte.",
-      "ru": "Бумажная торговля: кнопки размера и максимальный размер учитывают комиссию и не требуют средств на закрытие позиции, поэтому показанный максимум счёт действительно примет.",
-      "zh-Hant": "模擬交易：委託數量按鈕與最大數量會計入手續費，平倉部分不佔資金，因此顯示的最大委託帳戶一定接受。",
-      "zh": "模拟交易：订单数量按钮和最大数量会计入手续费，平仓部分不占资金，因此显示的最大订单账户一定接受。"
+      "en": "Paper trading: the order size buttons and the maximum size count the commission and slippage and leave a position being closed free, so the largest order shown is one the account accepts when you place it.",
+      "de": "Papierhandel: Die Größenknöpfe und die Maximalgröße zählen Gebühr und Slippage mit und rechnen das Schließen einer Position nicht an, sodass die größte angezeigte Order beim Aufgeben angenommen wird.",
+      "es": "Trading simulado: los botones de tamaño y el tamaño máximo cuentan la comisión y el deslizamiento y no cobran por cerrar una posición, así que la orden más grande mostrada se acepta al enviarla.",
+      "hi": "पेपर ट्रेडिंग: ऑर्डर साइज़ बटन और अधिकतम साइज़ अब कमीशन और स्लिपेज गिनते हैं और पोज़िशन बंद करने को मुफ़्त मानते हैं, इसलिए दिखाया गया सबसे बड़ा ऑर्डर लगाते समय खाता स्वीकार करता है।",
+      "pl": "Handel symulowany: przyciski wielkości i wielkość maksymalna uwzględniają prowizję i poślizg i nie liczą zamykania pozycji, więc największe pokazane zlecenie zostanie przyjęte przy składaniu.",
+      "ru": "Бумажная торговля: кнопки размера и максимальный размер учитывают комиссию и проскальзывание и не требуют средств на закрытие позиции, поэтому показанный максимум счёт примет при выставлении.",
+      "zh-Hant": "模擬交易：委託數量按鈕與最大數量會計入手續費和滑價，平倉部分不佔資金，因此顯示的最大委託在下單時帳戶會接受。",
+      "zh": "模拟交易：订单数量按钮和最大数量会计入手续费和滑点，平仓部分不占资金，因此显示的最大订单在下单时账户会接受。"
     }
   },
   {
@@ -213,14 +213,14 @@
     "kind": "fixed",
     "rank": 6,
     "text": {
-      "en": "Portfolio history: purchases made in another currency than the portfolio's are converted at that day's rate, so its contributions and profit are no longer mixed across currencies.",
-      "de": "Portfolioverlauf: Käufe in einer anderen Währung als der des Portfolios werden zum Kurs des Tages umgerechnet, sodass Einlagen und Gewinn nicht mehr Währungen vermischen.",
-      "es": "Historial de la cartera: las compras en otra moneda distinta a la de la cartera se convierten al tipo de ese día, así que sus aportes y beneficios ya no mezclan monedas.",
-      "hi": "पोर्टफ़ोलियो इतिहास: पोर्टफ़ोलियो से अलग मुद्रा में की गई ख़रीद उस दिन की दर से बदली जाती है, इसलिए योगदान और लाभ अब मुद्राओं को नहीं मिलाते।",
-      "pl": "Historia portfela: zakupy w innej walucie niż waluta portfela są przeliczane po kursie z tego dnia, więc wpłaty i zysk nie mieszają już walut.",
-      "ru": "История портфеля: покупки в валюте, отличной от валюты портфеля, пересчитываются по курсу того дня, и взносы и прибыль больше не смешивают валюты.",
-      "zh-Hant": "投資組合歷史：以非投資組合貨幣進行的買入會按當日匯率換算，投入資金與損益不再混用不同貨幣。",
-      "zh": "投资组合历史：以非投资组合货币进行的买入会按当日汇率换算，投入资金与盈亏不再混用不同货币。"
+      "en": "Portfolio history: purchases made in another currency than the portfolio's are converted at that day's rate, so its contributions and profit are no longer mixed across currencies. History stored before is recalculated once.",
+      "de": "Portfolioverlauf: Käufe in einer anderen Währung als der des Portfolios werden zum Kurs des Tages umgerechnet, sodass Einlagen und Gewinn nicht mehr Währungen vermischen. Bereits gespeicherter Verlauf wird einmal neu berechnet.",
+      "es": "Historial de la cartera: las compras en otra moneda distinta a la de la cartera se convierten al tipo de ese día, así que sus aportes y beneficios ya no mezclan monedas. El historial ya guardado se vuelve a calcular una vez.",
+      "hi": "पोर्टफ़ोलियो इतिहास: पोर्टफ़ोलियो से अलग मुद्रा में की गई ख़रीद उस दिन की दर से बदली जाती है, इसलिए योगदान और लाभ अब मुद्राओं को नहीं मिलाते। पहले से सहेजा गया इतिहास एक बार फिर से गिना जाता है।",
+      "pl": "Historia portfela: zakupy w innej walucie niż waluta portfela są przeliczane po kursie z tego dnia, więc wpłaty i zysk nie mieszają już walut. Wcześniej zapisana historia jest raz przeliczana na nowo.",
+      "ru": "История портфеля: покупки в валюте, отличной от валюты портфеля, пересчитываются по курсу того дня, и взносы и прибыль больше не смешивают валюты. Ранее сохранённая история один раз пересчитывается.",
+      "zh-Hant": "投資組合歷史：以非投資組合貨幣進行的買入會按當日匯率換算，投入資金與損益不再混用不同貨幣。先前儲存的歷史會重新計算一次。",
+      "zh": "投资组合历史：以非投资组合货币进行的买入会按当日汇率换算，投入资金与盈亏不再混用不同货币。此前保存的历史会重新计算一次。"
     }
   },
   {
@@ -277,6 +277,34 @@
       "ru": "Свои данные: свечи с временем закрытия попадают в правильный бар, когда сессия заканчивается раньше (последние полчаса акции, перерыв фьючерса), а дробное время Unix больше не сдвигается на миллисекунду раньше.",
       "zh-Hant": "自訂資料：以收盤時間標記的 K 線在交易時段提早結束時（股票最後半小時、期貨休市）會落在正確的 K 線，帶小數的 Unix 時間也不再早一毫秒。",
       "zh": "自定义数据：以收盘时间标记的 K 线在交易时段提前结束时（股票最后半小时、期货休市）会落在正确的 K 线，带小数的 Unix 时间也不再早一毫秒。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Paper trading: an order can no longer be placed or moved past its own take profit or stop loss, which would sell or cover it again as soon as it filled.",
+      "de": "Papierhandel: Eine Order kann nicht mehr jenseits ihres eigenen Take-Profit oder Stop-Loss aufgegeben oder verschoben werden, was die Position sofort nach der Ausführung wieder geschlossen hätte.",
+      "es": "Trading simulado: ya no se puede colocar ni mover una orden más allá de su propio take profit o stop loss, lo que cerraba la posición nada más ejecutarse.",
+      "hi": "पेपर ट्रेडिंग: ऑर्डर को अब उसके अपने टेक प्रॉफ़िट या स्टॉप लॉस के पार लगाया या खिसकाया नहीं जा सकता, जिससे भरते ही पोज़िशन फिर बंद हो जाती थी।",
+      "pl": "Handel symulowany: zlecenia nie można już złożyć ani przesunąć poza jego własny take profit lub stop loss, co zamykałoby pozycję zaraz po realizacji.",
+      "ru": "Бумажная торговля: ордер больше нельзя выставить или перенести за его собственный тейк-профит или стоп-лосс, из-за чего позиция закрывалась сразу после исполнения.",
+      "zh-Hant": "模擬交易：委託無法再掛到或移到自身停利或停損的另一側，否則部位一成交就會立即平倉。",
+      "zh": "模拟交易：订单无法再挂到或移到自身止盈或止损的另一侧，否则持仓一成交就会立即平仓。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Portfolio history: days already valued keep their value when a market is delisted or its exchange cannot be reached.",
+      "de": "Portfolioverlauf: Bereits bewertete Tage behalten ihren Wert, wenn ein Markt delistet wird oder seine Börse nicht erreichbar ist.",
+      "es": "Historial de la cartera: los días ya valorados conservan su valor cuando un mercado deja de cotizar o no se puede contactar con su bolsa.",
+      "hi": "पोर्टफ़ोलियो इतिहास: जिन दिनों का मूल्य पहले निकाला जा चुका है, वह बाज़ार के डीलिस्ट होने या एक्सचेंज से संपर्क न होने पर भी बना रहता है।",
+      "pl": "Historia portfela: wycenione już dni zachowują wartość, gdy rynek zostaje wycofany lub jego giełda jest nieosiągalna.",
+      "ru": "История портфеля: уже оценённые дни сохраняют стоимость, когда рынок снят с торгов или биржа недоступна.",
+      "zh-Hant": "投資組合歷史：市場下架或交易所無法連線時，已估值的日期會保留原值。",
+      "zh": "投资组合历史：市场下架或交易所无法连接时，已估值的日期会保留原值。"
     }
   }
 ]

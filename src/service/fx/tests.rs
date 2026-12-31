@@ -366,6 +366,56 @@ fn a_day_between_two_fetched_ranges_is_fetched_too() {
 }
 
 #[test]
+fn an_outage_is_asked_about_once_a_minute_and_an_earlier_day_answers_meanwhile() {
+    let f = fixture(None);
+    f.transport.ok(
+        "to=2024-03-01",
+        &history_body(&[("2024-03-01", "EUR", 0.9)]),
+    );
+    f.service
+        .conversion(Usd, Eur, Some(DAY - 4 * DAY_MS))
+        .unwrap();
+    f.transport
+        .on("to=2024-03-04", Err(TransportError::Fatal("down".into())));
+    let later = DAY - DAY_MS;
+    for _ in 0..3 {
+        let batch = f.service.conversions(Usd, Eur, &[later]);
+        assert_eq!(batch[&later].as_ref().unwrap().rate, 0.9);
+        let one = f.service.conversion(Usd, Eur, Some(later)).unwrap();
+        assert_eq!(one.rate, 0.9);
+    }
+    assert_eq!(f.transport.calls().len(), 2, "one request for the outage");
+
+    f.transport.replies.lock().unwrap().clear();
+    f.transport.ok(
+        "to=2024-03-04",
+        &history_body(&[("2024-03-04", "EUR", 0.92)]),
+    );
+    f.clock.fetch_add(60_000, Ordering::SeqCst);
+    assert_eq!(
+        f.service.conversion(Usd, Eur, Some(later)).unwrap().rate,
+        0.92
+    );
+}
+
+#[test]
+fn a_day_quoted_without_a_currency_is_asked_for_once_and_then_an_earlier_one_answers() {
+    let f = fixture(None);
+    // Nobody quotes the dong on the 4th, a day that is over.
+    f.transport.ok(
+        "to=2024-03-04",
+        &history_body(&[("2024-03-01", "VND", 24_000.0), ("2024-03-04", "EUR", 0.92)]),
+    );
+    let day = DAY - DAY_MS;
+    for _ in 0..3 {
+        let batch = f.service.conversions(Usd, PortfolioCurrency::Vnd, &[day]);
+        assert_eq!(batch[&day].as_ref().unwrap().rate, 24_000.0);
+        f.clock.fetch_add(2 * 3_600_000, Ordering::SeqCst);
+    }
+    assert_eq!(f.transport.calls().len(), 1);
+}
+
+#[test]
 fn a_date_with_nothing_within_a_week_is_unavailable() {
     let f = fixture(None);
     f.transport.ok(

@@ -207,9 +207,15 @@ impl AlertCoordinator {
         self.runs_alerts = runs_alerts;
         if runs_alerts {
             // The agent may have fired an alert, or applied a command, after this window's last
-            // reload: running from that older snapshot would save over it.
+            // reload: running from that older snapshot would fire it again and save over it. While
+            // what the agent saved cannot be read, the window has not taken over: the next turn
+            // tries again.
             let mut events = if taking_over {
                 let store = lock(store);
+                if store.load_alert_snapshot().is_err() {
+                    self.runs_alerts = false;
+                    return Vec::new();
+                }
                 lock(&self.host).reload_from_store(&store, now)
             } else {
                 Vec::new()
