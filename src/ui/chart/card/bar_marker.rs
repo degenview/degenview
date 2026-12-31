@@ -1,6 +1,6 @@
 //! Scrolling the chart to a bar, and the marker that says which bar it is.
 //!
-//! The Pine logs pane's "Scroll to bar" uses this. Like the locked cursor line, the marker is view
+//! The Pine logs pane's "Scroll to bar" and a strategy report's trade targets use this. Like the locked cursor line, the marker is view
 //! state: neither a drawing nor part of linked navigation, never saved, and gone after a few
 //! seconds. The scroll itself only moves the viewport, so it never reruns a script or touches a
 //! drawing; linked charts follow through the same time-range sync as any other pan.
@@ -47,6 +47,7 @@ impl ChartCard {
         let axis = self.bar_axis(total, widths.as_deref());
         // Linked charts follow the move: the frame that draws next measures it from here.
         self.scroll_from.get_or_insert(self.viewport.horizontal);
+        self.fit_prices_to_jump();
         let horizontal = &mut self.viewport.horizontal;
         if time_ms < first.open_time {
             horizontal.right_offset = horizontal.offset_limits(axis).1;

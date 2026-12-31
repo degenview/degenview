@@ -1,9 +1,12 @@
-//! Cards: the flat frame, the bare badge, the inset well and the hairline between rows.
+//! Cards: the flat frame, the bare badge, the inset well and the hairline between rows; and a
+//! docked panel's header row.
 
-use super::hairline;
+use super::{SEMIBOLD, hairline, size, text};
 use crate::ui::icons::{self, Icon};
 use crate::ui::theme;
-use eframe::egui::{self, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, vec2};
+use eframe::egui::{
+    self, Align, Color32, Id, Layout, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, vec2,
+};
 
 /// Corner radius of a settings card.
 pub const CARD_RADIUS: f32 = 10.0;
@@ -278,6 +281,45 @@ pub fn divider(ui: &mut Ui) {
 /// [`divider`] in the separator colour, between the bands of a docked panel.
 pub fn panel_divider(ui: &mut Ui) {
     line_across(ui, theme::separator());
+}
+
+/// The space at the left of a docked panel's title.
+const PANEL_PAD: f32 = 16.0;
+const PANEL_HEADER_HEIGHT: f32 = 44.0;
+
+/// A docked panel's header row: its title and what `detail` puts after it at the left, the close
+/// button and what `trailing` puts before it at the right. The right side keeps its room; the left
+/// takes what is left and is cut at its edge, however long the words are in the language in use.
+/// Returns whether close was clicked.
+pub fn panel_header(
+    ui: &mut Ui,
+    title: &str,
+    close_tip: &str,
+    trailing: impl FnOnce(&mut Ui),
+    detail: impl FnOnce(&mut Ui),
+) -> bool {
+    let width = ui.available_width();
+    let mut closed = false;
+    ui.allocate_ui_with_layout(
+        vec2(width, PANEL_HEADER_HEIGHT),
+        Layout::right_to_left(Align::Center),
+        |ui| {
+            ui.spacing_mut().item_spacing = vec2(8.0, 0.0);
+            ui.add_space(PANEL_PAD - 4.0);
+            let close = icons::button(ui, Icon::Xmark, 26.0, theme::text_secondary(), close_tip);
+            closed = close.clicked();
+            ui.add_space(4.0);
+            trailing(ui);
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                ui.shrink_clip_rect(ui.max_rect());
+                ui.add_space(PANEL_PAD);
+                let title = text(title, size::HEADLINE, SEMIBOLD, theme::text_primary());
+                ui.add(egui::Label::new(title).truncate());
+                detail(ui);
+            });
+        },
+    );
+    closed
 }
 
 fn line_across(ui: &mut Ui, color: Color32) {

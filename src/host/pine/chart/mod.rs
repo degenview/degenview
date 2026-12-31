@@ -150,7 +150,26 @@ pub struct PineLogs<'a> {
 /// How one instance's run went: what it computed and whether it failed.
 pub struct InstanceStatus<'a> {
     pub output: &'a VisualOutput,
+    /// The bars `output` was computed over.
+    pub bars: &'a [Kline],
     pub error: Option<&'a Diagnostic>,
+}
+
+impl InstanceStatus<'_> {
+    /// Whether the output was computed over bars later than any of `candles`: the chart has been
+    /// cut back, as a replay does, and these figures are of its future. A failure is of the run
+    /// that failed, whatever the output under it covers.
+    pub fn reaches_past(&self, candles: &[Kline]) -> bool {
+        // A price-based chart's bars start within the candle that built them.
+        let end = candles
+            .last()
+            .map(|candle| candle.close_time.max(candle.open_time));
+        self.error.is_none()
+            && self
+                .bars
+                .last()
+                .is_some_and(|bar| end.is_none_or(|end| bar.open_time > end))
+    }
 }
 
 /// An output with the bars it was computed over. Its bar 0 is the first of them, and a script that
@@ -221,6 +240,10 @@ struct Run {
     output: Option<Computed>,
     /// The runtime failure that stopped this run early.
     error: Option<Diagnostic>,
+    /// A result of this run has arrived.
+    answered: bool,
+    /// The run this one replaced had failed, so what it left up is from before that.
+    follows_failure: bool,
     /// The last run that finished without a runtime failure: what stays on screen while a newer
     /// source fails to run.
     last_valid: Option<Computed>,
@@ -239,9 +262,16 @@ impl Run {
         self.source == instance.source && self.inputs == instance.inputs && self.series == *series
     }
 
+    /// [`Self::is_of`], once this run has answered. Until then its `output` is what the run it
+    /// replaced left up so the chart does not go blank: of other inputs or another source.
+    fn answers(&self, instance: &PineInstance, series: &Series) -> bool {
+        self.answered && self.is_of(instance, series)
+    }
+
     fn status(&self) -> Option<InstanceStatus<'_>> {
         self.output.as_ref().map(|computed| InstanceStatus {
             output: &computed.output,
+            bars: &computed.bars,
             error: self.error.as_ref(),
         })
     }
@@ -431,8 +461,9 @@ impl ChartRuns {
         self.runs.get(&id)?.status()
     }
 
-    /// [`Self::status`] of `instance` as it is applied now over `series`, `None` where the run is
-    /// of something else: what to answer when no frame may have brought the runs up to date.
+    /// [`Self::status`] of `instance` as it is applied now over `series`, `None` until a run of
+    /// exactly that has answered: what to answer when no frame may have brought the runs up to
+    /// date.
     pub fn status_of(
         &self,
         instance: &PineInstance,
@@ -440,7 +471,22 @@ impl ChartRuns {
     ) -> Option<InstanceStatus<'_>> {
         self.runs
             .get(&instance.id)
-            .filter(|run| run.is_of(instance, series))?
+            .filter(|run| run.answers(instance, series))?
+            .status()
+    }
+
+    /// What the run of `id` over `series` has up while it is too quick to be shown as busy: on a
+    /// run not yet answered, what the one it replaced drew. Not a result of the instance as it is
+    /// applied now (see [`Self::status_of`]), only what may stay up, marked as old, so a view does
+    /// not blank for a moment. Nothing where the replaced run had failed.
+    pub fn outgoing(&self, id: u64, series: &Series, now: Instant) -> Option<InstanceStatus<'_>> {
+        self.runs
+            .get(&id)
+            .filter(|run| {
+                run.series == *series
+                    && !is_slow(run.busy_since, now)
+                    && (run.answered || !run.follows_failure)
+            })?
             .status()
     }
 
@@ -578,6 +624,7 @@ impl ChartRuns {
                     continue;
                 }
                 run.busy_since = None;
+                run.answered = true;
                 let computed = Computed {
                     output: Arc::new(result.output),
                     bars: Arc::clone(&run.requested_bars),
@@ -649,6 +696,9 @@ impl ChartRuns {
             .as_ref()
             .filter(|run| run.series == chart.series)
             .and_then(|run| run.last_valid.clone());
+        let follows_failure = previous
+            .as_ref()
+            .is_some_and(|run| run.error.is_some() || (!run.answered && run.follows_failure));
         let held_series = previous
             .as_ref()
             .map(|run| run.held_series.succeeding())
@@ -691,6 +741,8 @@ impl ChartRuns {
                 styled_with: None,
                 output: last_valid.clone(),
                 error: None,
+                answered: false,
+                follows_failure,
                 last_valid,
                 busy_since: None,
             },

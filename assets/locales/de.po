@@ -28282,3 +28282,44 @@ msgstr "Ereignisse mittlerer Wichtigkeit"
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
 msgstr "In Bernstein markiert; die wichtigen sind rot."
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Close strategy report"
+msgstr "Strategiebericht schließen"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Choose a strategy…"
+msgstr "Strategie auswählen …"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Running the strategy…"
+msgstr "Strategie wird ausgeführt …"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "The strategy stopped with an error: {error}"
+msgstr "Die Strategie wurde mit einem Fehler beendet: {error}"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This strategy is hidden: show it to see its report."
+msgstr "Diese Strategie ist ausgeblendet: Blende sie ein, um ihren Bericht zu sehen."
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This script is no longer a strategy."
+msgstr "Dieses Skript ist keine Strategie mehr."
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This strategy is no longer on the chart."
+msgstr "Diese Strategie ist nicht mehr im Chart."
+
+#: src/workspace/pine/report/mod.rs
+msgid "{name} (hidden)"
+msgstr "{name} (ausgeblendet)"
+
+msgid "Show entry of trade {number} on chart"
+msgstr "Einstieg von Trade {number} im Chart zeigen"
+
+msgid "Show exit of trade {number} on chart"
+msgstr "Ausstieg von Trade {number} im Chart zeigen"
+
+msgid "There are no candles to run the strategy on."
+msgstr "Es gibt keine Kerzen, auf denen die Strategie laufen kann."

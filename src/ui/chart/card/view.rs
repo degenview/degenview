@@ -639,6 +639,8 @@ impl ChartCard {
     /// Back to the newest bars at the natural scale, autoscale on.
     pub fn reset_view(&mut self) {
         self.viewport.reset();
+        // A jump still waiting to place the price range asked for the view this puts away.
+        self.pin_prices = false;
         self.reset_pane_scales();
         self.gesture = None;
         self.bars_seen = None;

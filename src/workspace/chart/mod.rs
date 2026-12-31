@@ -351,6 +351,16 @@ impl Chart {
             .map_or_else(|| self.source.display_symbol(&self.symbol), str::to_owned)
     }
 
+    /// The chart's market and the timeframe it is drawn on, `shared` being the tab's: what names a
+    /// window or a panel about it.
+    pub(super) fn market_title(&self, shared: Timeframe) -> String {
+        format!(
+            "{} \u{b7} {}",
+            self.display_title(),
+            self.timeframe_in(shared).label()
+        )
+    }
+
     /// What the chart's market is called beside a figure or an order: its symbol as the venue
     /// writes it, or the chart's title where the id says nothing.
     pub(super) fn market_name(&self) -> String {

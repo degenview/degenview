@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "A strategy's full backtest report can stay open under the chart: choose Strategy report in its legend or pane menu, and it follows every change of inputs and every new bar.",
+      "de": "Der vollständige Backtest-Bericht einer Strategie kann unter dem Chart geöffnet bleiben: Wähle „Strategiebericht“ im Menü ihrer Legende oder ihres Bereichs, und er folgt jeder Änderung der Eingaben und jedem neuen Balken.",
+      "es": "El informe completo del backtest de una estrategia puede quedarse abierto bajo el gráfico: elige «Informe de la estrategia» en el menú de su leyenda o de su panel, y sigue cada cambio de entradas y cada barra nueva.",
+      "hi": "किसी स्ट्रैटेजी की पूरी बैकटेस्ट रिपोर्ट अब चार्ट के नीचे खुली रह सकती है: उसकी लेजेंड या पेन के मेन्यू में स्ट्रैटेजी रिपोर्ट चुनें, और यह इनपुट के हर बदलाव और हर नए बार के साथ चलती है।",
+      "pl": "Pełny raport z backtestu strategii może pozostać otwarty pod wykresem: wybierz „Raport strategii” w menu jej legendy lub panelu, a będzie nadążał za każdą zmianą parametrów i każdą nową świecą.",
+      "ru": "Полный отчёт бэктеста стратегии теперь может оставаться открытым под графиком: выберите «Отчёт по стратегии» в меню её легенды или панели, и он будет следовать каждому изменению параметров и каждому новому бару.",
+      "zh": "策略的完整回测报告可以一直显示在图表下方：在其图例或窗格菜单中选择“策略报告”，它会随每次输入更改和每根新K线更新。",
+      "zh-Hant": "策略的完整回測報告可以一直顯示在圖表下方：在其圖例或窗格選單中選擇「策略報告」，它會隨每次輸入變更和每根新K線更新。"
+    }
+  }
+]
