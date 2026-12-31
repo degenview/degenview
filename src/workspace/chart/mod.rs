@@ -376,6 +376,7 @@ impl Chart {
             | DataSource::BingX
             | DataSource::Gate
             | DataSource::Mexc
+            | DataSource::Pionex
             | DataSource::Bitvavo
             | DataSource::Bitstamp
             | DataSource::Bitpanda

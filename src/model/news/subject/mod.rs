@@ -194,6 +194,7 @@ fn is_coin_exchange(source: DataSource) -> bool {
             | BingX
             | Gate
             | Mexc
+            | Pionex
             | Bitvavo
             | Bitstamp
             | Bitpanda

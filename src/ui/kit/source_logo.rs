@@ -15,6 +15,7 @@ fn source(source: DataSource) -> ImageSource<'static> {
         DataSource::KuCoin => egui::include_image!("../../../assets/source_logos/kucoin.svg"),
         DataSource::BingX => egui::include_image!("../../../assets/source_logos/bingx.svg"),
         DataSource::Gate => egui::include_image!("../../../assets/source_logos/gateio.svg"),
+        DataSource::Pionex => egui::include_image!("../../../assets/source_logos/pionex.svg"),
         DataSource::Mexc => egui::include_image!("../../../assets/source_logos/mexc.svg"),
         DataSource::Bitvavo => egui::include_image!("../../../assets/source_logos/bitvavo.svg"),
         DataSource::Bitstamp => egui::include_image!("../../../assets/source_logos/bitstamp.svg"),

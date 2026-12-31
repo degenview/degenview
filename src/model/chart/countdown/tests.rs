@@ -316,6 +316,7 @@ fn only_sources_with_utc_candles_count_down() {
             DataSource::BingX,
             DataSource::Gate,
             DataSource::Mexc,
+            DataSource::Pionex,
             DataSource::Bitvavo,
             DataSource::Bitstamp,
             DataSource::Bitpanda,

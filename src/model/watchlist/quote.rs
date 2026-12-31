@@ -35,6 +35,7 @@ impl ChangeBasis {
             | DataSource::BingX
             | DataSource::Gate
             | DataSource::Mexc
+            | DataSource::Pionex
             | DataSource::Bitvavo
             | DataSource::Bitstamp
             | DataSource::Bitpanda
@@ -349,12 +350,13 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Custom => 5,
         // Every ticker is one request, which weighs 25 of Bitvavo's 1,000 a minute.
         // Hyperliquid's quotes are one query per dex, each weighing 20 of 1,200 a minute.
-        // KuCoin's and BingX's socket bring their prices; the poll beside it is every ticker, half a
+        // KuCoin's, BingX's and Pionex's socket bring their prices; the poll beside it is every ticker, half a
         // megabyte of them.
         // The Moscow Exchange's are a quarter hour late whatever the pace, and its service states no
         // limit.
         DataSource::KuCoin
         | DataSource::BingX
+        | DataSource::Pionex
         | DataSource::Moex
         | DataSource::Bitvavo
         | DataSource::Bitstamp
@@ -422,6 +424,7 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::BingX
         | DataSource::Gate
         | DataSource::Mexc
+        | DataSource::Pionex
         | DataSource::Bitvavo
         | DataSource::Bitstamp
         | DataSource::Bitpanda

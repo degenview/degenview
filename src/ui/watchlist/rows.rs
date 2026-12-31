@@ -73,6 +73,7 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
         | DataSource::Bybit
         | DataSource::Bitget
         | DataSource::Mexc
+        | DataSource::Pionex
         | DataSource::Bitstamp) => source.base_asset(symbol),
         DataSource::Coinbase
         | DataSource::Okx

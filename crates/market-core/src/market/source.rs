@@ -44,6 +44,7 @@ pub enum DataSource {
     BingX,
     Gate,
     Mexc,
+    Pionex,
     Bitvavo,
     Bitstamp,
     Bitpanda,
@@ -102,6 +103,7 @@ impl DataSource {
             Self::BingX => "BingX",
             Self::Gate => "Gate.io",
             Self::Mexc => "MEXC",
+            Self::Pionex => "Pionex",
             Self::Bitvavo => "Bitvavo",
             Self::Bitstamp => "Bitstamp",
             Self::Bitpanda => "Bitpanda",
@@ -143,6 +145,7 @@ impl DataSource {
             Self::BingX => "BINGX",
             Self::Gate => "GATEIO",
             Self::Mexc => "MEXC",
+            Self::Pionex => "PIONEX",
             Self::Bitvavo => "BITVAVO",
             Self::Bitstamp => "BITSTAMP",
             Self::Bitpanda => "BITPANDA",
@@ -172,7 +175,7 @@ impl DataSource {
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 35] = [
+    pub const ALL: [DataSource; 36] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
@@ -183,6 +186,7 @@ impl DataSource {
         DataSource::BingX,
         DataSource::Gate,
         DataSource::Mexc,
+        DataSource::Pionex,
         DataSource::Bitvavo,
         DataSource::Bitstamp,
         DataSource::Bitpanda,
@@ -241,6 +245,7 @@ impl DataSource {
             | Self::BingX
             | Self::Gate
             | Self::Mexc
+            | Self::Pionex
             | Self::Bitvavo
             | Self::Bitstamp
             | Self::Bitpanda
@@ -659,6 +664,7 @@ impl DataSource {
                 | Self::BingX
                 | Self::Gate
                 | Self::Mexc
+                | Self::Pionex
                 | Self::Bitvavo
                 | Self::Bitstamp
                 | Self::Bitpanda
@@ -862,6 +868,7 @@ impl DataSource {
             | Self::BingX
             | Self::Gate
             | Self::Mexc
+            | Self::Pionex
             | Self::Bitvavo
             | Self::Bitstamp
             | Self::Bitpanda

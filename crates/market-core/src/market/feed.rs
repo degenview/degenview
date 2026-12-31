@@ -249,7 +249,7 @@ impl DataSource {
     /// Whether a watchlist polls this source's quotes although its socket carries its prices:
     /// Tiingo's poll is what downloads the history it keeps, biquote's socket says neither
     /// whether a market is open nor what its day's change is measured from, Bitstamp's,
-    /// Deriv's, KuCoin's, BingX's and dxFeed's carry the last price alone, and Alpaca's trades say
+    /// Deriv's, KuCoin's, BingX's, Pionex's and dxFeed's carry the last price alone, and Alpaca's trades say
     /// nothing of the previous close, the volume or the extended hours' price.
     pub fn polls_beside_its_stream(self) -> bool {
         self.answers_from_kept_prices()
@@ -260,6 +260,7 @@ impl DataSource {
                     | Self::Deriv
                     | Self::KuCoin
                     | Self::BingX
+                    | Self::Pionex
                     | Self::Alpaca
                     | Self::DxFeed
             )
@@ -271,7 +272,13 @@ impl DataSource {
     pub fn ticks_are_bare_trades(self) -> bool {
         matches!(
             self,
-            Self::Bitstamp | Self::Deriv | Self::KuCoin | Self::BingX | Self::Alpaca | Self::DxFeed
+            Self::Bitstamp
+                | Self::Deriv
+                | Self::KuCoin
+                | Self::BingX
+                | Self::Pionex
+                | Self::Alpaca
+                | Self::DxFeed
         )
     }
 
@@ -603,13 +610,16 @@ mod tests {
                 source.polls_beside_its_stream(),
                 matches!(
                     source,
-                    Tiingo | Biquote | Bitstamp | Deriv | KuCoin | BingX | Alpaca | DxFeed
+                    Tiingo | Biquote | Bitstamp | Deriv | KuCoin | BingX | Pionex | Alpaca | DxFeed
                 ),
                 "{source:?}"
             );
             assert_eq!(
                 source.ticks_are_bare_trades(),
-                matches!(source, Bitstamp | Deriv | KuCoin | BingX | Alpaca | DxFeed),
+                matches!(
+                    source,
+                    Bitstamp | Deriv | KuCoin | BingX | Pionex | Alpaca | DxFeed
+                ),
                 "{source:?}"
             );
         }

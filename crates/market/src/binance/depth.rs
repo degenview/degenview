@@ -208,6 +208,7 @@ fn socket(host: &str, path: String) -> Session {
         port: 443,
         subscribe: Vec::new(),
         // A thin market can be quiet for a long while: the ping says the socket is alive.
+        message_gap: None,
         after: None,
         max_data_silence: Duration::from_secs(600),
         keepalive: Keepalive::Frame,

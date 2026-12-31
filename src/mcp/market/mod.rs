@@ -101,6 +101,7 @@ pub fn source_id(source: DataSource) -> &'static str {
         DataSource::BingX => "bingx",
         DataSource::Gate => "gateio",
         DataSource::Mexc => "mexc",
+        DataSource::Pionex => "pionex",
         DataSource::Bitvavo => "bitvavo",
         DataSource::Bitstamp => "bitstamp",
         DataSource::Bitpanda => "bitpanda",

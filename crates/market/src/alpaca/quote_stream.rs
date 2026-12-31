@@ -79,6 +79,7 @@ fn session(products: &[VenueSymbol], auth: Option<&AlpacaAuth>, plan: AlpacaPlan
             auth_message(auth),
             json!({"action": "subscribe", "trades": shares(products)}).to_string(),
         ],
+        message_gap: None,
         after: None,
         max_data_silence: MAX_SILENCE,
         keepalive: Keepalive::Frame,

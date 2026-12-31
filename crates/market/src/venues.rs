@@ -29,6 +29,7 @@ use super::mexc::Mexc;
 use super::moex::Moex;
 use super::oanda::Oanda;
 use super::okx::Okx;
+use super::pionex::Pionex;
 use super::polymarket::Polymarket;
 use super::ports::context::MarketContext;
 use super::robinhood::Robinhood;
@@ -68,6 +69,7 @@ pub struct Venues {
     pub kraken: Kraken,
     pub kucoin: KuCoin,
     pub mexc: Mexc,
+    pub pionex: Pionex,
     pub metatrader: MetaTrader,
     pub moex: Moex,
     pub oanda: Oanda,
@@ -110,6 +112,7 @@ impl Venues {
             kraken: Kraken::new(context),
             kucoin: KuCoin::new(context),
             mexc: Mexc::new(context),
+            pionex: Pionex::new(context),
             metatrader: MetaTrader::new(context),
             moex: Moex::new(context),
             oanda: Oanda::new(context),
@@ -166,6 +169,7 @@ impl Venues {
             DataSource::Kraken => &self.kraken,
             DataSource::KuCoin => &self.kucoin,
             DataSource::Mexc => &self.mexc,
+            DataSource::Pionex => &self.pionex,
             DataSource::Moex => &self.moex,
             DataSource::Oanda => &self.oanda,
             DataSource::Tiingo => &self.tiingo,

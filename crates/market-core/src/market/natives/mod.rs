@@ -153,6 +153,20 @@ const BINGX: [Timeframe; 9] = [
     hours(8),
 ];
 
+/// Pionex's candle `interval`s, on both of its markets: 1, 5, 15 and 30 minutes, 1, 4, 8 and 12
+/// hours and the UTC day.
+const PIONEX: [Timeframe; 9] = [
+    minutes(1),
+    minutes(5),
+    minutes(15),
+    minutes(30),
+    hours(1),
+    hours(4),
+    hours(8),
+    hours(12),
+    Timeframe::DAY_1,
+];
+
 /// KuCoin's candle `type`s: 1, 3, 5, 15 and 30 minutes, 1, 2, 4, 6, 8 and 12 hours, `1day` and
 /// `1month`, which is the calendar month. Left out: its `1week` starts on a Thursday (weeks counted
 /// from 1970-01-01), so weeks fold from days.
@@ -582,6 +596,7 @@ impl DataSource {
             Self::BingX => &BINGX,
             Self::Gate => &GATE,
             Self::Mexc => &MEXC,
+            Self::Pionex => &PIONEX,
             Self::Bitvavo => &BITVAVO,
             Self::Bitstamp => &BITSTAMP,
             Self::Bitpanda => &BITPANDA,
@@ -911,6 +926,7 @@ impl DataSource {
             | Self::BingX
             | Self::Gate
             | Self::Mexc
+            | Self::Pionex
             | Self::Bitvavo
             | Self::Bitstamp
             | Self::Bitpanda
@@ -1197,6 +1213,7 @@ impl DataSource {
             | Self::BingX
             | Self::Gate
             | Self::Mexc
+            | Self::Pionex
             | Self::Bitvavo
             | Self::Bitstamp
             | Self::Bitpanda

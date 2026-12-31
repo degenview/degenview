@@ -373,6 +373,7 @@ mod tests {
                 "BingX",
                 "Gate.io",
                 "MEXC",
+                "Pionex",
                 "Bitvavo",
                 "Bitstamp",
                 "Bitpanda",

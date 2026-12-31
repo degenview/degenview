@@ -515,6 +515,8 @@ struct Lanes {
     /// holds up no spot chart.
     binance: WorkQueue,
     binance_futures: WorkQueue,
+    /// Pionex's: a long history waits a second for every five pages.
+    pionex: WorkQueue,
     /// Twelve Data's: a few credits a minute, so a request waits its turn on the plan's budget
     /// here and holds no worker anything else needs.
     twelvedata: WorkQueue,
@@ -543,6 +545,7 @@ impl Lanes {
             alpaca: WorkQueue::set_aside(4),
             binance: WorkQueue::set_aside(4),
             binance_futures: WorkQueue::set_aside(4),
+            pionex: WorkQueue::new(4),
             twelvedata: WorkQueue::set_aside(2),
             formula: WorkQueue::set_aside(4),
             paced_formula: WorkQueue::set_aside(2),
@@ -573,6 +576,7 @@ impl Lanes {
                 &self.binance_futures
             }
             Some(Pace::Binance { .. }) => &self.binance,
+            Some(Pace::Pionex { .. }) => &self.pionex,
             Some(Pace::TwelveData { .. }) => &self.twelvedata,
             None => &self.general,
         }
@@ -1033,6 +1037,12 @@ mod tests {
             &lanes.searches
         ));
         assert!(!crate::service::is_paced(DataSource::Binance));
+        let pionex = lanes.of(DataSource::Pionex);
+        assert!(std::ptr::eq(pionex, &lanes.pionex));
+        assert!(std::ptr::eq(
+            lanes.of_search(DataSource::Pionex),
+            &lanes.searches
+        ));
         // A formula may wait for any of them, on workers of its own, and so may its legs' threads.
         assert!(std::ptr::eq(lanes.of(DataSource::Formula), &lanes.formula));
         let mut pending = lanes.formula.start(None, || {
@@ -1048,7 +1058,7 @@ mod tests {
         for source in DataSource::ALL.into_iter().filter(|source| {
             !matches!(
                 source,
-                DataSource::Alpaca | DataSource::Binance | DataSource::Formula
+                DataSource::Alpaca | DataSource::Binance | DataSource::Pionex | DataSource::Formula
             )
         }) {
             let limited = [

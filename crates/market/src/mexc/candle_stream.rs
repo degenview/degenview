@@ -52,6 +52,7 @@ fn sessions(symbols: &[VenueSymbol], base: Timeframe) -> Option<Vec<Session>> {
                     .map(|topic| json!({"method": "SUBSCRIPTION", "params": [topic]}).to_string())
                     .collect(),
                 // A thin market's candle is quiet for minutes: the pong says the socket is alive.
+                message_gap: None,
                 after: None,
                 max_data_silence: Duration::from_secs(600),
                 keepalive: Keepalive::Text {

@@ -89,7 +89,7 @@ pub trait SymbolGrammar: Sync {
     }
 
     /// Which of the venue's markets the market named by `id` is, an id as [`Self::id`] writes it:
-    /// the one reading of a market, whatever it was typed as. Binance, Bybit, Bitget, BingX and Hyperliquid list perpetuals.
+    /// the one reading of a market, whatever it was typed as. Binance, Bybit, Bitget, BingX, Pionex and Hyperliquid list perpetuals.
     fn market(&self, _id: &str) -> Market {
         Market::Spot
     }
@@ -164,7 +164,7 @@ pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
             requoted: true,
             open_interest: true,
         },
-        DataSource::Bitget | DataSource::BingX => &perpetual::Grammar {
+        DataSource::Bitget | DataSource::BingX | DataSource::Pionex => &perpetual::Grammar {
             requoted: false,
             open_interest: false,
         },

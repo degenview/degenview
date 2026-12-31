@@ -258,6 +258,7 @@ fn base_symbol(source: DataSource, symbol: &str) -> String {
         | DataSource::BingX
         | DataSource::Gate
         | DataSource::Mexc
+        | DataSource::Pionex
         | DataSource::Bitvavo
         | DataSource::Bitstamp
         | DataSource::Bitpanda

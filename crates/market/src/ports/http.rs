@@ -77,6 +77,12 @@ pub enum Pace {
     TwelveData {
         per_minute: u16,
     },
+    /// Pionex's budget of request weight a second: `weight` is what it charges for this request.
+    /// The wait is a second or two, so any thread is held for it. After an HTTP 429 the address is
+    /// shut out for a minute, which each further request lengthens: none is sent until then.
+    Pionex {
+        weight: u16,
+    },
 }
 
 impl Pace {
@@ -89,6 +95,7 @@ impl Pace {
                 | Self::Binance { .. }
                 | Self::BinanceOpenInterest
                 | Self::TwelveData { .. }
+                | Self::Pionex { .. }
         )
     }
 }

@@ -82,6 +82,7 @@ fn session(auth: &AlpacaAuth) -> Session {
             login.to_string(),
             json!({"action": "subscribe", "news": ["*"]}).to_string(),
         ],
+        message_gap: None,
         after: None,
         max_data_silence: MAX_SILENCE,
         keepalive: Keepalive::Frame,

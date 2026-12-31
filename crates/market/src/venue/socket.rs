@@ -13,6 +13,9 @@ pub struct Session {
     /// Sent in order, one message each, after every (re)connect; empty for a feed that subscribes
     /// through its URL.
     pub subscribe: Vec<String>,
+    /// The least time between two messages sent, for a server that closes a connection which sends
+    /// faster (Pionex). `None` sends them at once.
+    pub message_gap: Option<Duration>,
     /// Messages held back until the server has said something ([`Gate`]).
     pub after: Option<Gate>,
     pub max_data_silence: Duration,
