@@ -223,6 +223,8 @@ impl ChartWorkspace {
                 host.and_then(|host| host.view(ctx, id, &parts, Priority::Interactive))
             };
             let volume = |id: &InstrumentId| crate::service::month_trends().volume(&id.key());
+            // A drawing selected on a chart holds the arrows for its nudge.
+            let arrows_nudge_a_drawing = self.tools.selection().is_some();
             let input = WatchlistSidebarInput {
                 volume: &volume,
                 fundamentals: &fundamentals,
@@ -232,6 +234,7 @@ impl ChartWorkspace {
                 quote: &quote,
                 trends: &trends,
                 focused_market: focused_market.as_ref(),
+                arrows_nudge_a_drawing,
                 load_failed: store.load_failed(),
                 error: self
                     .watchlist_pane

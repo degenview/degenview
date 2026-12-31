@@ -92,6 +92,63 @@ pub(super) fn content(
                     }
                 }
             }
+
+            // The bare arrows walk the symbol rows that are drawn — a filter, a collapsed
+            // section or another list hides the rest — and stop at the first and last; a held
+            // modifier leaves them to the editor's line chords, and a drawing selected on a
+            // chart takes them for its nudge. A move is the person's own pick, so the Enter
+            // below opens the row they land on. It runs inside the scroll area, where the row
+            // it lands on can be scrolled into view.
+            if keys_reach(ui)
+                && !state.filter_blurred
+                && !input.arrows_nudge_a_drawing
+                && let Some(down) = ui.input(|input| {
+                    input.events.iter().find_map(|event| {
+                        let egui::Event::Key {
+                            key,
+                            pressed: true,
+                            modifiers,
+                            ..
+                        } = event
+                        else {
+                            return None;
+                        };
+                        if *modifiers != egui::Modifiers::NONE {
+                            return None;
+                        }
+                        match key {
+                            egui::Key::ArrowDown => Some(true),
+                            egui::Key::ArrowUp => Some(false),
+                            _ => None,
+                        }
+                    })
+                })
+            {
+                let symbols: Vec<usize> = rows
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(index, row)| match row {
+                        Row::Instrument { .. } => Some(index),
+                        _ => None,
+                    })
+                    .collect();
+                let current = symbols
+                    .iter()
+                    .position(|&index| rows[index].entry_id() == state.selected_entry);
+                let next = match (current, down) {
+                    (Some(position), true) => (position + 1).min(symbols.len().saturating_sub(1)),
+                    (Some(position), false) => position.saturating_sub(1),
+                    (None, true) => 0,
+                    (None, false) => symbols.len().saturating_sub(1),
+                };
+                if current != Some(next)
+                    && let Some(&index) = symbols.get(next)
+                    && let Row::Instrument { item, .. } = &rows[index]
+                {
+                    state.select_entry(item.id);
+                    ui.scroll_to_rect(rects[index], None);
+                }
+            }
         });
 
     if let Some(index) = drag_started {

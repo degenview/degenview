@@ -102,6 +102,7 @@ fn import_sheet_height(text: String) -> f32 {
         load_failed: false,
         error: None,
         import_report: None,
+        arrows_nudge_a_drawing: false,
     };
     let mut actions = Vec::new();
     for _ in 0..8 {
@@ -162,6 +163,7 @@ fn the_import_box_takes_a_click_below_its_text_and_typing() {
         load_failed: false,
         error: None,
         import_report: None,
+        arrows_nudge_a_drawing: false,
     };
     let mut actions = Vec::new();
     let mut frame = |state: &mut WatchlistSidebarState, events: Vec<egui::Event>| {
@@ -259,6 +261,7 @@ fn a_picked_list_that_is_away_for_a_while_is_shown_again() {
             load_failed,
             error: None,
             import_report: None,
+            arrows_nudge_a_drawing: false,
         };
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
             show(ui, &mut state, &input);
@@ -377,6 +380,7 @@ impl SelectorRig {
             load_failed: false,
             error: None,
             import_report: None,
+            arrows_nudge_a_drawing: false,
         };
         let state = &mut self.state;
         let mut output = self.ctx.run_ui(raw, |ui| {
@@ -484,6 +488,7 @@ fn show_frame_following(
         load_failed: false,
         error: None,
         import_report: None,
+        arrows_nudge_a_drawing: false,
     };
     let mut actions = Vec::new();
     let mut output = ctx.run_ui(
@@ -687,6 +692,181 @@ fn keys_reach_a_selected_row_that_is_drawn() {
     );
 }
 
+#[test]
+fn arrow_keys_walk_the_drawn_symbol_rows() {
+    let (list, [btc, eth, sol], _) = sample_list();
+    let lists = vec![list.clone()];
+    let ctx = egui::Context::default();
+    let mut state = primed(&ctx, &lists, btc);
+    let actions = show_frame(&ctx, &mut state, &lists, key(egui::Key::ArrowDown));
+    assert!(actions.is_empty(), "a move opens nothing");
+    assert_eq!(state.selected_entry, Some(eth));
+    // The section header between ETH and SOL is not a stop.
+    show_frame(&ctx, &mut state, &lists, key(egui::Key::ArrowDown));
+    assert_eq!(state.selected_entry, Some(sol));
+    show_frame(&ctx, &mut state, &lists, key(egui::Key::ArrowUp));
+    assert_eq!(state.selected_entry, Some(eth));
+}
+
+#[test]
+fn arrow_keys_stop_at_the_first_and_last_row() {
+    let (list, [btc, _, sol], _) = sample_list();
+    let lists = vec![list.clone()];
+    let ctx = egui::Context::default();
+    let mut state = primed(&ctx, &lists, btc);
+    show_frame(&ctx, &mut state, &lists, key(egui::Key::ArrowUp));
+    assert_eq!(state.selected_entry, Some(btc));
+    let mut state = primed(&ctx, &lists, sol);
+    show_frame(&ctx, &mut state, &lists, key(egui::Key::ArrowDown));
+    assert_eq!(state.selected_entry, Some(sol));
+}
+
+#[test]
+fn arrow_keys_pick_a_row_when_none_is_selected() {
+    let (list, [btc, _, sol], _) = sample_list();
+    let lists = vec![list.clone()];
+    let ctx = egui::Context::default();
+    let mut state = WatchlistSidebarState::default();
+    state.select_list(lists[0].id);
+    show_frame(&ctx, &mut state, &lists, Vec::new());
+    show_frame(&ctx, &mut state, &lists, key(egui::Key::ArrowDown));
+    assert_eq!(state.selected_entry, Some(btc));
+    state.selected_entry = None;
+    show_frame(&ctx, &mut state, &lists, key(egui::Key::ArrowUp));
+    assert_eq!(state.selected_entry, Some(sol));
+}
+
+#[test]
+fn enter_opens_the_row_the_arrows_landed_on() {
+    let (list, [btc, eth, _], _) = sample_list();
+    let lists = vec![list.clone()];
+    let ctx = egui::Context::default();
+    let mut state = primed(&ctx, &lists, btc);
+    show_frame(&ctx, &mut state, &lists, key(egui::Key::ArrowDown));
+    assert_eq!(state.selected_entry, Some(eth));
+    let actions = show_frame(&ctx, &mut state, &lists, key(egui::Key::Enter));
+    assert!(
+        actions
+            .iter()
+            .any(|action| matches!(action, WatchlistAction::Open(item) if item.id == eth))
+    );
+}
+
+#[test]
+fn arrow_keys_never_reach_a_row_under_a_dialog() {
+    let (list, [btc, ..], _) = sample_list();
+    let lists = vec![list.clone()];
+    let ctx = egui::Context::default();
+    let mut state = primed(&ctx, &lists, btc);
+    show_under_modal(&ctx, &mut state, &lists, Vec::new());
+    show_under_modal(&ctx, &mut state, &lists, key(egui::Key::ArrowDown));
+    assert_eq!(state.selected_entry, Some(btc));
+}
+
+#[test]
+fn arrow_keys_walk_only_the_rows_the_filter_leaves_drawn() {
+    let (list, [btc, _, sol], _) = sample_list();
+    let lists = vec![list.clone()];
+    let ctx = egui::Context::default();
+    let mut state = primed(&ctx, &lists, btc);
+    state.filter.text = "sol".to_owned();
+    show_frame(&ctx, &mut state, &lists, Vec::new());
+    assert_eq!(state.selected_entry, None, "the hidden row is dropped");
+    show_frame(&ctx, &mut state, &lists, key(egui::Key::ArrowDown));
+    assert_eq!(state.selected_entry, Some(sol));
+}
+
+#[test]
+fn arrow_keys_move_nothing_over_a_list_of_no_symbols() {
+    let mut list = Watchlist::new("Empty");
+    list.add_section("Alts", None).unwrap();
+    let lists = vec![list.clone()];
+    let ctx = egui::Context::default();
+    let mut state = WatchlistSidebarState::default();
+    state.select_list(lists[0].id);
+    show_frame(&ctx, &mut state, &lists, Vec::new());
+    show_frame(&ctx, &mut state, &lists, key(egui::Key::ArrowDown));
+    assert_eq!(state.selected_entry, None);
+}
+
+#[test]
+fn a_held_modifier_keeps_the_arrows_off_the_rows() {
+    let (list, [btc, ..], _) = sample_list();
+    let lists = vec![list.clone()];
+    let ctx = egui::Context::default();
+    let mut state = primed(&ctx, &lists, btc);
+    let alt_arrow = vec![egui::Event::Key {
+        key: egui::Key::ArrowDown,
+        physical_key: Some(egui::Key::ArrowDown),
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::ALT,
+    }];
+    show_frame(&ctx, &mut state, &lists, alt_arrow);
+    assert_eq!(state.selected_entry, Some(btc));
+}
+
+/// The arrows nudge a drawing selected on a chart, so they must not also walk the rows.
+#[test]
+fn the_arrows_leave_the_rows_alone_while_they_nudge_a_drawing() {
+    let (list, [btc, ..], _) = sample_list();
+    let lists = vec![list.clone()];
+    let ctx = egui::Context::default();
+    let mut state = primed(&ctx, &lists, btc);
+    let flags = Flags::default();
+    let quote = |_: &InstrumentId| None;
+    let input = WatchlistSidebarInput {
+        volume: &|_| None,
+        fundamentals: &|_| None,
+        today: crate::model::chart::events::new_york(0).0,
+        lists: &lists,
+        flags: &flags,
+        quote: &quote,
+        trends: &HashMap::new(),
+        focused_market: None,
+        load_failed: false,
+        error: None,
+        import_report: None,
+        arrows_nudge_a_drawing: true,
+    };
+    let mut output = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(320.0, 600.0))),
+            events: key(egui::Key::ArrowDown),
+            ..Default::default()
+        },
+        |ui| {
+            show(ui, &mut state, &input);
+        },
+    );
+    output.textures_delta.clear();
+    assert_eq!(state.selected_entry, Some(btc));
+}
+
+#[test]
+fn arrow_keys_stay_in_the_filter_box() {
+    let (list, [_, ..], _) = sample_list();
+    let lists = vec![list.clone()];
+    let ctx = egui::Context::default();
+    let mut state = WatchlistSidebarState {
+        filter_visible: true,
+        focus_filter: true,
+        ..Default::default()
+    };
+    state.select_list(lists[0].id);
+    show_frame(&ctx, &mut state, &lists, Vec::new());
+    show_frame(&ctx, &mut state, &lists, Vec::new());
+    assert!(
+        ctx.memory(|memory| memory.focused()).is_some(),
+        "the filter box holds the focus"
+    );
+    show_frame(&ctx, &mut state, &lists, key(egui::Key::ArrowDown));
+    assert_eq!(
+        state.selected_entry, None,
+        "the arrow moved the caret, not the highlight"
+    );
+}
+
 /// One frame of the sidebar with a dialog over it.
 fn show_under_modal(
     ctx: &egui::Context,
@@ -708,6 +888,7 @@ fn show_under_modal(
         load_failed: false,
         error: None,
         import_report: None,
+        arrows_nudge_a_drawing: false,
     };
     let mut actions = Vec::new();
     let mut output = ctx.run_ui(
@@ -833,6 +1014,7 @@ fn words_with_highlight(source: DataSource, symbol: &str) -> Vec<String> {
         load_failed: false,
         error: None,
         import_report: None,
+        arrows_nudge_a_drawing: false,
     };
     let mut screen = crate::ui::render_tests::Screen::new(egui::vec2(300.0, 900.0));
     let mut state = WatchlistSidebarState::default();

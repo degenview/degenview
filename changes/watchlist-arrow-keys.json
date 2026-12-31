@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 3,
+    "text": {
+      "en": "The up and down arrow keys now move the highlight in a watchlist; Enter opens the highlighted symbol.",
+      "de": "Mit den Aufwärts- und Abwärtspfeilen lässt sich die Markierung in einer Watchlist jetzt bewegen; Enter öffnet das markierte Symbol.",
+      "es": "Las flechas arriba y abajo ahora mueven el resaltado en una lista de seguimiento; Intro abre el símbolo resaltado.",
+      "hi": "ऊपर और नीचे की तीर कुंजियाँ अब वॉचलिस्ट में हाइलाइट को खिसकाती हैं; Enter उस हाइलाइट किए गए प्रतीक को खोलता है।",
+      "pl": "Strzałki w górę i w dół przesuwają teraz podświetlenie na liście obserwowanych; Enter otwiera podświetlony symbol.",
+      "ru": "Стрелки вверх и вниз теперь передвигают выделение в списке наблюдения; Enter открывает выделенный символ.",
+      "zh": "上、下方向键现在可以在自选列表中移动高亮；回车打开高亮的标的。",
+      "zh-Hant": "上、下方向鍵現在可以在自選清單中移動高亮；按 Enter 開啟高亮的標的。"
+    }
+  }
+]
