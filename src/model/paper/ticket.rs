@@ -5,7 +5,7 @@
 //! charged only for the part of an order that adds exposure, and quantities and prices must sit on
 //! the instrument's increments. The engine stays the authority; this only warns before submitting.
 
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_c};
 use crate::model::paper::format::{self as fmt, decimal_places};
 use crate::model::paper::{
     PaperCommissionConfiguration, PaperInstrument, PaperOrderRequest, PaperOrderSide,
@@ -183,14 +183,25 @@ pub fn rounded_to_increment(value: f64, tick: f64) -> f64 {
 }
 
 /// The asset being traded: `BTC` for `BTCUSDT`, `BTC-USD` or a DEX pair named `BTC/USDT`. A
-/// symbol that names no pair is the asset itself.
+/// symbol that names no pair is the asset itself; where it is an id that says nothing, this is
+/// the word for what is bought.
 pub fn base_symbol(instrument: &PaperInstrument) -> String {
+    let source = instrument.source;
+    let opaque = source.is_opaque(&instrument.symbol);
+    // A prediction market is named by a question, which may hold a slash of its own.
+    if opaque && source.is_prediction_market() {
+        return tr_c!("order unit", "shares").to_owned();
+    }
     if let Some((base, _)) = instrument.display_name.split_once('/')
         && !base.is_empty()
     {
         return base.to_uppercase();
     }
-    instrument.source.base_asset(&instrument.symbol)
+    let asset = source.base_asset(&instrument.symbol);
+    if opaque && asset.eq_ignore_ascii_case(&instrument.symbol) {
+        return tr_c!("order unit", "units").to_owned();
+    }
+    asset
 }
 
 /// Whole-unit instruments (stocks) start at one share; fractional ones start empty, where a
@@ -538,6 +549,19 @@ mod tests {
         draft.last = Some(100.0);
         draft.available_funds = Some(10_000.0);
         draft
+    }
+
+    #[test]
+    fn an_id_that_says_nothing_is_never_the_unit_of_an_order() {
+        let token = "55115078421062885512";
+        let market = PaperInstrument::chart(token, "Will A/B happen?", DataSource::Polymarket);
+        assert_eq!(base_symbol(&market), "shares");
+        let pool = "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640";
+        let unnamed = PaperInstrument::chart(pool, pool, DataSource::DexScreener);
+        assert_eq!(base_symbol(&unnamed), "units");
+        let named = PaperInstrument::chart(pool, "WETH/USDC", DataSource::DexScreener);
+        assert_eq!(base_symbol(&named), "WETH");
+        assert_eq!(base_symbol(&btc()), "BTC");
     }
 
     #[test]

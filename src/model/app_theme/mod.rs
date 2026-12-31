@@ -22,4 +22,4 @@ pub use color::{AppColor, AppColorGroup};
 pub use mode::{AppTheme, THEME_KEY};
 pub use palette::AppPalette;
 pub use slots::{AppThemeRef, AppThemeSlots, SLOTS_KEY};
-pub use theme::{AppThemeBook, CustomTheme, NewAppTheme};
+pub use theme::{AppThemeBook, CustomTheme, MIN_TEXT_CONTRAST, NewAppTheme};

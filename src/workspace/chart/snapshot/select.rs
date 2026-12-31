@@ -56,10 +56,11 @@ pub(super) struct Input {
 impl Input {
     fn read(ctx: &Context, over_grid: bool) -> Self {
         let frame = ctx.cumulative_frame_nr();
+        let escape = crate::ui::kit::focus::escape_uncovered(ctx);
         ctx.input(|input| Self {
             frame,
             focused: input.focused,
-            escape: input.key_pressed(egui::Key::Escape),
+            escape,
             secondary: input.pointer.secondary_down(),
             pressed: input
                 .pointer

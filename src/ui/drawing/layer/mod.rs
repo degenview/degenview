@@ -24,6 +24,7 @@ mod label_wrap_tests;
 mod line_shapes;
 #[cfg(test)]
 mod line_tests;
+mod marquee;
 mod measure;
 mod menu;
 mod note_shapes;
@@ -50,6 +51,7 @@ use crate::model::chart::viewport::BarWidths;
 use crate::model::chart::viewport::zoom::Slots;
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::drawings::synced::{FIRST_ID, Reach, SyncedDrawing};
+use crate::model::drawings::template::TemplateBook;
 use crate::model::{
     Anchor, Caps, CursorMode, Drawing, DrawingCommand, Geometry, MAX_POINTS, MagnetMode, Placement,
     PriceFormat, Tool,
@@ -59,10 +61,11 @@ use crate::ui::chart::card::PriceScale;
 use crate::ui::chart::{price_text, time_tag};
 use crate::ui::kit::click;
 use crate::ui::theme;
-use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::bucket::{Calendar, Grid};
 use degenview_market_core::{Kline, Timeframe};
 use edit::{BoxHandle, Part};
 use eframe::egui::{self, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
+pub(in crate::ui) use menu::toolbar_layer;
 use shape::Screen;
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
@@ -79,9 +82,6 @@ const MIN_DRAG: f32 = 4.0;
 const MIN_EXTENT: f32 = 2.0;
 /// A click this near (px) the first vertex of an open shape closes it.
 const CLOSE_RADIUS: f32 = 9.0;
-/// The note left in the context for the workspace: a table's cell is selected on some chart, so
-/// Copy, Cut and Paste are the cell's this frame and not the drawing's.
-pub(in crate::ui) const TABLE_CELL_FLAG: &str = "drawing-table-cell-selected";
 /// The reach (px) of a table's row or column border.
 const DIVIDER_REACH: f32 = 4.0;
 
@@ -104,8 +104,12 @@ pub struct DrawingFrame<'a> {
     pub hide_all: bool,
     /// Stay on the tool after a drawing is committed; off returns to the crosshair.
     pub keep_drawing: bool,
+    /// A chart of the tab holds a Ruler measurement, this one or another.
+    pub ruler_on_tab: bool,
     /// Per-tool styles that replace the built-in defaults.
     pub defaults: Option<&'a HashMap<Tool, DrawingStyle>>,
+    /// The saved drawing templates, for the toolbar's Templates menu; `None` offers no menu.
+    pub templates: Option<&'a TemplateBook>,
     /// The style the user copied, for the menu's Paste style.
     pub style_clipboard: Option<(Tool, DrawingStyle)>,
     /// A dialog or sheet has the keyboard: Return, Delete and the duplicate shortcut are its.
@@ -144,6 +148,8 @@ pub struct DrawingFrame<'a> {
     pub middle_claimed: bool,
     /// The user asked to edit this drawing's properties (double-click or Enter).
     pub open_properties: Option<u64>,
+    /// The toolbar's "Save as template…": the drawing whose look the workspace asks to name.
+    pub save_template: Option<Drawing>,
     /// A style was copied from a drawing (menu).
     pub style_copied: Option<(Tool, DrawingStyle)>,
     /// The menu's Copy: the workspace copies the selected drawings.
@@ -222,7 +228,9 @@ impl<'a> DrawingFrame<'a> {
             magnet: MagnetMode::Off,
             hide_all: false,
             keep_drawing: true,
+            ruler_on_tab: false,
             defaults: None,
+            templates: None,
             style_clipboard: None,
             keys_blocked: false,
             price_step: None,
@@ -253,7 +261,13 @@ impl<'a> DrawingFrame<'a> {
             copy_image: None,
             link_request: None,
             alert_price: None,
+            save_template: None,
         }
+    }
+
+    pub fn with_templates(mut self, templates: &'a TemplateBook) -> Self {
+        self.templates = Some(templates);
+        self
     }
 
     /// Where the chart's own ids go on, while new drawings take shared ones.
@@ -290,6 +304,11 @@ impl<'a> DrawingFrame<'a> {
     pub fn with_behavior(mut self, magnet: MagnetMode, keep_drawing: bool) -> Self {
         self.magnet = magnet;
         self.keep_drawing = keep_drawing;
+        self
+    }
+
+    pub fn with_ruler_on_tab(mut self, ruler_on_tab: bool) -> Self {
+        self.ruler_on_tab = ruler_on_tab;
         self
     }
 
@@ -450,6 +469,8 @@ pub(in crate::ui) struct Projection<'a> {
     /// chart type, whose bars may never have traded. What says whether the price reached a level
     /// (a position, a forecast) reads these.
     pub market: &'a [Kline],
+    /// The clock `market` follows, which the bars of a price-based chart do not.
+    pub market_clock: Option<Calendar>,
     /// Global index of the first shown candle.
     pub start: usize,
     pub slot_width: f32,
@@ -509,6 +530,13 @@ impl SeriesKey {
 }
 
 impl Projection<'_> {
+    /// The open of the market's candle that holds `time_ms`: on a price-based chart the bars drawn
+    /// are others, and one of them may have opened days before.
+    fn market_open(&self, time_ms: i64) -> i64 {
+        TimeIndex::new(self.market, self.market_clock).open_of(time_ms)
+    }
+
+    /// The middle of the bar that holds `time_ms`.
     pub(in crate::ui) fn x(&self, time_ms: i64) -> f32 {
         self.x_at_index(self.times.index_of(time_ms))
     }
@@ -539,6 +567,25 @@ impl Projection<'_> {
 
     pub(in crate::ui) fn point(&self, anchor: Anchor) -> Pos2 {
         Pos2::new(self.x(anchor.time_ms), self.scale.y(anchor.price))
+    }
+
+    /// Where an anchor of a drawing is: on its bar where `on_bars`
+    /// ([`Drawing::stands_on_bars`]), else where it was put.
+    pub(in crate::ui) fn place(&self, anchor: Anchor, on_bars: bool) -> Pos2 {
+        if on_bars {
+            self.point(anchor)
+        } else {
+            self.exact_point(anchor)
+        }
+    }
+
+    /// The inverse of [`Self::anchor`]: where an anchor that belongs to no bar is
+    /// (`Geometry::stands_on_bars`), between two bars too.
+    pub(in crate::ui) fn exact_point(&self, anchor: Anchor) -> Pos2 {
+        Pos2::new(
+            self.x_at_index(self.times.place_of(anchor.time_ms)),
+            self.scale.y(anchor.price),
+        )
     }
 
     pub(in crate::ui) fn anchor(&self, point: Pos2) -> Anchor {
@@ -709,6 +756,8 @@ struct Edit {
 enum Gesture {
     Draft(Draft),
     Edit(Edit),
+    /// The box being dragged to select drawings.
+    Marquee(marquee::Marquee),
     /// The selection moving while an arrow key is held.
     Nudge(nudge::Nudge),
 }
@@ -719,7 +768,7 @@ impl Gesture {
     fn holds_press(&self) -> bool {
         match self {
             Self::Draft(draft) => draft.dragging,
-            Self::Edit(_) => true,
+            Self::Edit(_) | Self::Marquee(_) => true,
             Self::Nudge(_) => false,
         }
     }
@@ -1002,6 +1051,8 @@ impl DrawingLayer {
         self.pending_cell = None;
         self.table_cell = None;
         self.menu = None;
+        // Nothing holds the chart to a pane now: the one it was on may be gone.
+        self.engaged = None;
     }
 
     /// Ends a move under way before an undo or redo, and returns what to store first: a held
@@ -1278,8 +1329,7 @@ impl DrawingLayer {
             self.table_cell = None;
         }
         if self.table_cell.is_some() {
-            ui.ctx()
-                .data_mut(|data| data.insert_temp(egui::Id::unique(TABLE_CELL_FLAG), true));
+            crate::ui::mark_table_cell_selected(ui.ctx());
         }
         self.place_waiting_content(frame, proj);
         self.replace_picture(frame);
@@ -1428,7 +1478,7 @@ impl DrawingLayer {
         proj: &Projection,
     ) {
         // A press already spent (on a measurement, a script's point) is not spent twice.
-        let escape = !frame.escape_consumed && crate::ui::kit::focus::escape_below_popups(ui.ctx());
+        let escape = !frame.escape_consumed && crate::ui::kit::focus::escape_uncovered(ui.ctx());
         let (enter, delete, backspace) = ui.input(|input| {
             (
                 input.key_pressed(egui::Key::Enter),
@@ -1456,6 +1506,11 @@ impl DrawingLayer {
                     if is_open(draft.tool) && draft.placed.len() >= 2 {
                         self.commit_draft(draft, false, frame, proj);
                     }
+                    frame.escape_consumed = true;
+                    self.cancelled_drag = response.dragged();
+                }
+                Some(Gesture::Marquee(marquee)) => {
+                    frame.select = Some(marquee.before);
                     frame.escape_consumed = true;
                     self.cancelled_drag = response.dragged();
                 }
@@ -1566,6 +1621,9 @@ impl DrawingLayer {
         // A drag is never followed by a click: the press ends here.
         let pressed = self.pressed.take();
         let modifiers = pressed.as_ref().map_or(modifiers, |press| press.modifiers);
+        if Self::ends_measurement(frame) {
+            return;
+        }
         if let Some(Gesture::Draft(_)) = &self.gesture {
             // A press while a draft waits for its next anchor: the anchor lands at release.
             self.begin_press_in_draft();
@@ -1576,6 +1634,14 @@ impl DrawingLayer {
         }
         if frame.tool == Tool::Cursor {
             let Some(hit) = pressed.and_then(|press| press.hit) else {
+                // Command (Ctrl) and a drag of empty chart selects with a box; else it pans.
+                if modifiers.command {
+                    self.gesture = Some(Gesture::Marquee(marquee::Marquee::new(
+                        press,
+                        proj.pane,
+                        frame.selected.clone(),
+                    )));
+                }
                 return;
             };
             // Pressing a drawing outside the selection selects it alone, or with Command adds
@@ -1634,9 +1700,7 @@ impl DrawingLayer {
             }
             return;
         }
-        if Self::ends_measurement(frame) {
-            return;
-        }
+        Self::replace_measurement(frame);
         let tool = frame.tool;
         let anchor = Self::anchor_for(tool, press, modifiers, frame, proj);
         self.gesture = Some(Gesture::Draft(Draft {
@@ -1655,9 +1719,21 @@ impl DrawingLayer {
     fn ends_measurement(frame: &mut DrawingFrame) -> bool {
         let ends = frame.tool == Tool::Ruler
             && !frame.keep_drawing
-            && frame.drawings.iter().any(Drawing::is_ruler);
+            && (frame.ruler_on_tab || frame.drawings.iter().any(Drawing::is_ruler));
         frame.put_down |= ends;
         ends
+    }
+
+    /// One measurement at a time, as on TradingView: with Keep drawing on, the press that starts
+    /// the ruler's next measurement takes the last one off the chart.
+    fn replace_measurement(frame: &mut DrawingFrame) {
+        if frame.tool != Tool::Ruler {
+            return;
+        }
+        let measured = frame.drawings.iter().filter(|drawing| drawing.is_ruler());
+        frame
+            .commands
+            .extend(measured.map(|ruler| DrawingCommand::Remove(ruler.id())));
     }
 
     fn begin_press_in_draft(&mut self) {
@@ -1671,9 +1747,17 @@ impl DrawingLayer {
         &mut self,
         pointer: Pos2,
         modifiers: egui::Modifiers,
-        frame: &DrawingFrame,
+        frame: &mut DrawingFrame,
         proj: &Projection,
     ) {
+        // Lifted out: what the box touches is read from the layer.
+        if let Some(Gesture::Marquee(_)) = &self.gesture
+            && let Some(Gesture::Marquee(mut marquee)) = self.gesture.take()
+        {
+            self.drag_marquee(&mut marquee, pointer, frame, proj);
+            self.gesture = Some(Gesture::Marquee(marquee));
+            return;
+        }
         match &mut self.gesture {
             Some(Gesture::Edit(edit)) => {
                 let target = match edit.part {
@@ -1733,6 +1817,8 @@ impl DrawingLayer {
         proj: &Projection,
     ) {
         match self.gesture.take() {
+            // The selection followed the box; letting go only takes the box away.
+            Some(Gesture::Marquee(_)) => {}
             Some(Gesture::Edit(edit)) if edit.copies => {
                 frame.select = Some(edit.currents.iter().map(Drawing::id).collect());
                 for mut copy in edit.currents {
@@ -1799,6 +1885,9 @@ impl DrawingLayer {
         frame: &mut DrawingFrame,
         proj: &Projection,
     ) {
+        if Self::ends_measurement(frame) {
+            return;
+        }
         // A click while a draft waits for its next anchor.
         if let Some(Gesture::Draft(mut draft)) = self.gesture.take() {
             let tool = draft.tool;
@@ -1899,9 +1988,7 @@ impl DrawingLayer {
                 }
             }
             tool => {
-                if Self::ends_measurement(frame) {
-                    return;
-                }
+                Self::replace_measurement(frame);
                 let anchor = Self::anchor_for(tool, point, modifiers, frame, proj);
                 let draft = Draft {
                     tool,
@@ -2044,7 +2131,8 @@ impl DrawingLayer {
             let Some(content) = frame.pending_content.clone() else {
                 return;
             };
-            let Some(first) = anchors.first().map(|anchor| proj.point(*anchor)) else {
+            // A dropped or pasted one is put in the plot's middle, not on a bar.
+            let Some(first) = anchors.first().map(|anchor| proj.exact_point(*anchor)) else {
                 return;
             };
             // Where its top-left corner goes, and (for a picture) the size the plot allows it.
@@ -2141,6 +2229,7 @@ impl DrawingLayer {
             Some(Gesture::Edit(edit)) if edit.part == Part::Body => Some(CursorIcon::Grabbing),
             Some(Gesture::Edit(edit)) => Some(self.handle_cursor(edit.currents.first(), edit.part)),
             Some(Gesture::Draft(_)) => Some(CursorIcon::Crosshair),
+            Some(Gesture::Marquee(_)) => Some(CursorIcon::Default),
             Some(Gesture::Nudge(_)) => None,
             None if !over_plot => None,
             None if self.is_measuring() => Some(CursorIcon::Crosshair),
@@ -2191,9 +2280,24 @@ impl DrawingLayer {
             let high = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
             (high > low).then_some((low, high))
         };
+        let on_bars = drawing.stands_on_bars();
         let mut xs = Vec::with_capacity(times.len());
         for time_ms in times {
-            let x = proj.x(time_ms);
+            let x = proj
+                .place(
+                    Anchor {
+                        time_ms,
+                        price: 0.0,
+                    },
+                    on_bars,
+                )
+                .x;
+            // A point on a bar is named after that bar, as a line's own tag is.
+            let time_ms = if on_bars {
+                proj.times.open_of(time_ms)
+            } else {
+                time_ms
+            };
             xs.push(x);
             if x >= proj.plot.left() && x <= proj.plot.right() {
                 self.add_tag(proj.pane, shape::Tag::Time { x, time_ms, color });
@@ -2344,6 +2448,9 @@ impl DrawingLayer {
         if pass != Pass::Under {
             if let Some(Gesture::Draft(draft)) = &gesture {
                 self.paint_draft(&clipped, proj, frame, draft);
+            }
+            if let Some(Gesture::Marquee(marquee)) = &gesture {
+                marquee.paint(&clipped, proj, frame);
             }
             if let Some(measure) = self.measure_drawing()
                 && measure.pane() == proj.pane

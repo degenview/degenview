@@ -9,4 +9,9 @@ impl SymbolGrammar for Grammar {
     fn display(&self, symbol: &str) -> String {
         symbol.to_owned()
     }
+
+    /// A token id is a number some 77 digits long: the question is the market's name.
+    fn is_opaque(&self, _id: &str) -> bool {
+        true
+    }
 }

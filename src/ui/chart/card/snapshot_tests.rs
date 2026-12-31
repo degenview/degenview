@@ -195,8 +195,8 @@ fn swinging(count: usize) -> Vec<Kline> {
 /// picture draws, not of whatever a frame on screen last drew.
 #[test]
 fn a_chart_not_on_screen_snapshots_in_its_types_own_colours() {
-    const UP: [u8; 4] = [10, 20, 30, 255];
-    const DOWN: [u8; 4] = [40, 50, 60, 255];
+    const UP: [u8; 4] = [200, 100, 50, 255];
+    const DOWN: [u8; 4] = [40, 150, 220, 255];
     for chart_type in [ChartType::Bars, ChartType::Kagi] {
         for last_shown in [None, Some(ChartType::Candles)] {
             let mut harness = Harness::new(ChartCanvas::default());
@@ -454,6 +454,7 @@ fn drawings_on_a_hidden_scripts_pane_are_in_the_picture() {
         }
         if earlier {
             input.frame.viewport = Some(ChartViewport {
+                margin_folded: false,
                 horizontal: HorizontalViewport {
                     visible: 40,
                     right_offset: 60.0,

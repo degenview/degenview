@@ -947,3 +947,34 @@ fn a_follower_eases_to_a_leaders_wheel_zoom_but_not_to_its_axis_drag() {
     );
     assert!(after_drag < after);
 }
+
+#[test]
+fn a_linked_chart_follows_a_tight_go_to_and_back() {
+    use crate::model::chart::go_to::{GoTo, Moment};
+    use degenview_market_core::market::bucket::Grid;
+
+    let mut linked = Linked::pair(BOTH);
+    let candles = linked.members[0].candles.clone();
+    let target = GoTo::Range {
+        from: Moment::At(T0 + 400 * HOUR),
+        to: Moment::At(T0 + 402 * HOUR),
+    };
+    linked.members[0]
+        .card
+        .go_to(target, &candles, Grid::Utc, Timeframe::HOUR_1);
+    linked.frames(20);
+    let span = (T0 + 400 * HOUR, T0 + 402 * HOUR);
+    assert_eq!(linked.members[0].card.shown_span(&candles), Some(span));
+    assert!(linked.view(1).visible < 20, "{:?}", linked.view(1));
+    let (first, last) = linked.members[1]
+        .card
+        .shown_span(&candles)
+        .expect("bars on screen");
+    assert!(first <= span.0 && last >= span.1, "{first}..{last}");
+
+    // Back to the newest bar, and the follower has its margin again with it.
+    linked.members[0].card.reset_view_for_user();
+    linked.frames(20);
+    assert!(linked.view(1).follows_latest(), "{:?}", linked.view(1));
+    assert!(linked.view(1).visible >= 20);
+}

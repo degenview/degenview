@@ -603,10 +603,12 @@ fn body(
     let buffer = feed.history.buffer();
     state.filtered.refresh(feed.epoch, buffer, &state.filter);
     if buffer.is_empty() {
-        return if feed.logging {
-            onboarding(ui)
-        } else {
+        return if !feed.logging {
             logging_off(ui, script, actions)
+        } else if feed.history.cleared {
+            logs_cleared(ui)
+        } else {
+            onboarding(ui)
         };
     }
     if state.filtered.indices().is_empty() {
@@ -765,11 +767,6 @@ fn level_color(level: LogLevel) -> Color32 {
     }
 }
 
-/// When a message was written, as the row draws it and "Copy with time" copies it.
-fn stamp(event: &LogEvent) -> String {
-    bar_time::log_text(event.calendar, event.time_ms)
-}
-
 /// One message as the row draws it: its time, then the text under it, with the search matches lit.
 /// egui keeps the shaped result between frames, so scrolling over the same rows reshapes nothing.
 fn row_galley(ui: &Ui, event: &LogEvent, filtered: &FilteredLogs, width: f32) -> Arc<egui::Galley> {
@@ -778,7 +775,7 @@ fn row_galley(ui: &Ui, event: &LogEvent, filtered: &FilteredLogs, width: f32) ->
     // A long token with no break in it wraps instead of widening the pane.
     job.wrap.break_anywhere = true;
     job.append(
-        &stamp(event),
+        &bar_time::log_text(event.time_ms),
         0.0,
         TextFormat {
             font_id: FontId::monospace(STAMP_SIZE),
@@ -896,8 +893,8 @@ fn row_menu(ui: &Ui, response: &egui::Response, event: &LogEvent, actions: &mut 
             ui.close();
         }
         if kit::menu_item(ui, Icon::CopyDoc, tr!("Copy with time"), true, false) {
-            ui.ctx()
-                .copy_text(format!("{} {}", stamp(event), event.message));
+            let time = bar_time::log_text(event.time_ms);
+            ui.ctx().copy_text(format!("{time} {}", event.message));
             ui.close();
         }
         kit::menu_separator(ui);
@@ -916,6 +913,16 @@ fn no_script(ui: &mut Ui) {
         detail(
             ui,
             tr!("Add a Pine script that calls the log functions and its messages appear here."),
+        );
+    });
+}
+
+fn logs_cleared(ui: &mut Ui) {
+    centered(ui, |ui| {
+        heading(ui, tr!("Logs cleared"));
+        detail(
+            ui,
+            tr!("New messages appear here as the script writes them."),
         );
     });
 }

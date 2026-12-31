@@ -7,6 +7,7 @@ use crate::model::alert::AlertAsset;
 use crate::model::chart::events::new_york;
 use crate::model::watchlist::text::ImportReport;
 use crate::model::watchlist::{EntryId, WatchlistError, WatchlistInstrument, WatchlistNotice};
+use crate::service::notify::Notify;
 use crate::service::system::file_dialog;
 use crate::service::work_queue::{self, Pending};
 use crate::ui::fundamentals::financials::Place;
@@ -94,7 +95,7 @@ impl WatchlistPane {
         self.sidebar.restore_selected_list(id);
     }
 
-    #[cfg(test)]
+    /// The list the sidebar shows, or would.
     pub(super) fn shown_list<'a>(
         &self,
         lists: &'a [crate::model::watchlist::Watchlist],
@@ -149,6 +150,16 @@ impl WatchlistPane {
     /// Whether the detail card under the watchlist rows is shown.
     pub(super) fn shows_detail(&self) -> bool {
         self.sidebar.shows_detail()
+    }
+
+    /// Whether the sidebar shows its list as a heatmap.
+    pub(super) fn shows_heatmap(&self) -> bool {
+        self.sidebar.shows_heatmap()
+    }
+
+    /// Sets whether the sidebar shows its list as a heatmap.
+    pub(super) fn set_shows_heatmap(&mut self, shows: bool) {
+        self.sidebar.set_shows_heatmap(shows);
     }
 
     /// Sets whether the detail card under the watchlist rows is shown.
@@ -245,8 +256,8 @@ impl ChartWorkspace {
             true,
         );
         self.quote_coordinator.set_sidebar_focus(self.id, selected);
-        let repaint = ctx.clone();
-        let arrived: Arc<dyn Fn() + Send + Sync> = Arc::new(move || repaint.request_repaint());
+        let repaint = Notify::from(ctx);
+        let arrived: Arc<dyn Fn() + Send + Sync> = Arc::new(move || repaint.notify());
         crate::service::month_trends().request(
             self.watchlist_pane.sidebar.trend_demand(),
             Arc::clone(&arrived),

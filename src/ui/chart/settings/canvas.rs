@@ -10,8 +10,8 @@ use super::style::{color_control, int_row, number_field, reset_once_set};
 use crate::i18n::tr;
 use crate::model::ChartCanvas;
 use crate::model::chart::canvas::{
-    BackgroundMode, ButtonVisibility, ChartMargins, LINE_WIDTHS, LineAppearance, ScaleTextSize,
-    WatermarkMode,
+    BackgroundMode, ButtonVisibility, ChartMargins, LINE_WIDTHS, LineAppearance, PriceMarkStyle,
+    ScaleTextSize, WatermarkMode,
 };
 use crate::model::chart::kind::{LineDash, Rgba};
 use crate::ui::chart::canvas::{self, CanvasStyle, Fill};
@@ -19,6 +19,8 @@ use crate::ui::chart::card::ChartCard;
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::settings::card;
+use crate::ui::theme;
+use eframe::egui::color_picker::Alpha;
 use eframe::egui::{self, Id, Sense, Stroke, StrokeKind, Ui, vec2};
 
 /// The width of a switch: the column rows without one keep free (or put a preview in), so the
@@ -56,6 +58,8 @@ pub fn show(
     let has_panes = card.pane_count() > 0;
     ui.spacing_mut().item_spacing.y = CARD_SPACING;
     let defaults = CanvasStyle::resolve(&ChartCanvas::default());
+    let (up, down) = theme::candle_colors(&card.appearance());
+    let up_down = [up, down].map(|[r, g, b]| egui::Color32::from_rgb(r, g, b));
     let canvas = &mut card.appearance_mut().canvas;
 
     section_title(
@@ -111,7 +115,7 @@ pub fn show(
 
     ui.add_space(16.0);
     section_title(ui, tr!("Scales"), Some(tr!("The price and time axes.")));
-    scales_rows(ui, canvas, &defaults);
+    scales_rows(ui, canvas, &defaults, up_down, id);
 
     ui.add_space(16.0);
     section_title(
@@ -390,7 +394,13 @@ fn watermark_row(ui: &mut Ui, canvas: &mut ChartCanvas, default: Rgba) {
 
 // MARK: Scales
 
-fn scales_rows(ui: &mut Ui, canvas: &mut ChartCanvas, defaults: &CanvasStyle) {
+fn scales_rows(
+    ui: &mut Ui,
+    canvas: &mut ChartCanvas,
+    defaults: &CanvasStyle,
+    up_down: [egui::Color32; 2],
+    id: Id,
+) {
     let scales = &mut canvas.scales;
     let sizes: Vec<String> = ScaleTextSize::ALL.iter().map(|size| size.label()).collect();
     let selected = ScaleTextSize::ALL
@@ -430,7 +440,8 @@ fn scales_rows(ui: &mut Ui, canvas: &mut ChartCanvas, defaults: &CanvasStyle) {
         },
     );
     scale_chart_only_row(ui, &mut canvas.scale_chart_only);
-    last_price_rows(ui, canvas);
+    last_price_card(ui, id.with("last-price"), canvas, up_down);
+    high_low_card(ui, id.with("high-low"), canvas);
     countdown_row(ui, &mut canvas.bar_countdown);
 }
 
@@ -458,25 +469,98 @@ fn scale_chart_only_row(ui: &mut Ui, on: &mut bool) {
     );
 }
 
-/// The last price's tag on the axis and its line across the plot, each with a switch.
-fn last_price_rows(ui: &mut Ui, canvas: &mut ChartCanvas) {
-    card::card(
+/// What a price mark's colour box shows until a colour is picked.
+enum Unpicked {
+    /// The colour follows the price change: the rising and the falling colour.
+    PriceChange([egui::Color32; 2]),
+    One(Rgba),
+}
+
+/// The last price's label on the axis and its line across the plot.
+fn last_price_card(ui: &mut Ui, id: Id, canvas: &mut ChartCanvas, up_down: [egui::Color32; 2]) {
+    price_mark_card(
         ui,
+        id,
         Icon::Tag,
-        tr!("Last price label"),
-        Some(tr!("The last price's tag on the price axis.")),
-        |ui| {
-            card::switch(ui, &mut canvas.last_price_label);
-        },
+        tr!("Last price"),
+        tr!(
+            "The newest price: its label on the price axis and its line across the chart. It takes the color of the price change."
+        ),
+        (&mut canvas.last_price_label, &mut canvas.last_price_line),
+        &mut canvas.last_price_style,
+        Unpicked::PriceChange(up_down),
     );
-    card::card(
+}
+
+/// The same for the highest and lowest prices in view.
+fn high_low_card(ui: &mut Ui, id: Id, canvas: &mut ChartCanvas) {
+    price_mark_card(
         ui,
-        Icon::LineDiagonal,
-        tr!("Last price line"),
-        Some(tr!("The dotted line across the chart at the last price.")),
+        id,
+        Icon::ArrowUpDown,
+        tr!("High and low"),
+        tr!(
+            "The highest and lowest prices in view: their labels on the price axis and their lines across the chart."
+        ),
+        (&mut canvas.high_low_label, &mut canvas.high_low_line),
+        &mut canvas.high_low_style,
+        Unpicked::One(swatch(theme::text_secondary())),
+    );
+}
+
+/// A card for a price the chart marks: its colour, and switches for its label and its line, with
+/// the line's thickness under them while there is one.
+#[allow(clippy::too_many_arguments)]
+fn price_mark_card(
+    ui: &mut Ui,
+    id: Id,
+    icon: Icon,
+    title: &str,
+    hint: &str,
+    (label, line): (&mut bool, &mut bool),
+    style: &mut PriceMarkStyle,
+    unpicked: Unpicked,
+) {
+    let shown = *label || *line;
+    let PriceMarkStyle { color, width } = style;
+    card::card_below(
+        ui,
+        icon,
+        title,
+        Some(hint),
+        card::CONTROL_RESERVE,
         |ui| {
-            card::switch(ui, &mut canvas.last_price_line);
+            if !shown {
+                return;
+            }
+            match unpicked {
+                Unpicked::One(default) => color_control(ui, title, color, default),
+                Unpicked::PriceChange(up_down) => {
+                    if reset_once_set(ui, color.is_some()) {
+                        *color = None;
+                    }
+                    let size = vec2(44.0, 24.0);
+                    let picked = match *color {
+                        Some(set) => kit::color_well(ui, size, title, set, Alpha::OnlyBlend),
+                        None => kit::color_well_split(ui, size, title, up_down, Alpha::OnlyBlend),
+                    };
+                    *color = picked.or(*color);
+                }
+            }
         },
+        Some(|ui: &mut Ui| {
+            card::sub_row(ui, tr!("Label"), None, |ui| {
+                card::switch(ui, label);
+            });
+            card::sub_row(ui, tr!("Line"), None, |ui| {
+                card::switch(ui, line);
+            });
+            if *line {
+                card::sub_row(ui, tr!("Thickness"), None, |ui| {
+                    width_stepper(ui, id.with("width"), width);
+                });
+            }
+        }),
     );
 }
 
@@ -628,6 +712,14 @@ mod tests {
             canvas.bar_countdown = false;
             canvas.last_price_label = false;
             canvas.last_price_line = false;
+        }
+        assert!(draw(&mut card) > 600.0);
+        {
+            let canvas = &mut card.appearance_mut().canvas;
+            canvas.last_price_line = true;
+            canvas.high_low_label = true;
+            canvas.high_low_line = true;
+            canvas.high_low_style.color = Some([1, 2, 3, 255]);
         }
         assert!(draw(&mut card) > 600.0);
         assert!(

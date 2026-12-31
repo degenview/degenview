@@ -1152,6 +1152,78 @@ fn drawing_collections_list_what_is_alive() {
     assert_eq!(value(&session, "none"), RuntimeValue::Int(0));
 }
 
+/// TradingView, 2026-12-03: `box.all[1]` holds the boxes there were as the last bar ended.
+#[test]
+fn the_history_of_a_drawing_collection_is_the_list_as_the_bar_left_it() {
+    let session = run(
+        "var box first = box.new(0, 2.0, 1, 1.0)\n\
+         if bar_index == 2\n    box.new(2, 3.0, 3, 2.0)\n\
+         if bar_index == 3\n    box.delete(first)\n\
+         now = box.all.size()\n\
+         prev = box.all[1]\n\
+         before = na(prev) ? -1 : prev.size()\n\
+         two = bar_index > 1 ? array.size(box.all[2]) : -1\n\
+         sizes(int back) => bar_index >= back ? array.size(box.all[back]) : -1\n\
+         three = sizes(3)\n\
+         var int at_start = na\n\
+         if bar_index == 0\n    at_start := na(box.all[1]) ? 1 : 0",
+        4,
+    );
+    // The bars ended with 1, 1, 2 and 1 boxes.
+    for (name, expected) in [
+        ("now", 1),
+        ("before", 2),
+        ("two", 1),
+        ("three", 1),
+        ("at_start", 1),
+    ] {
+        assert_eq!(value(&session, name), RuntimeValue::Int(expected), "{name}");
+    }
+
+    let session = run(
+        "if bar_index == 0\n\
+         \x20   a = line.new(0, 1.0, 1, 2.0)\n\
+         \x20   b = line.new(0, 2.0, 1, 3.0)\n\
+         \x20   linefill.new(a, b)\n\
+         \x20   label.new(0, 1.0, \"a\")\n\
+         \x20   table.new(position.top_right, 1, 1)\n\
+         \x20   polyline.new(array.from(chart.point.from_index(0, 1.0), chart.point.from_index(1, 2.0)))\n\
+         lines = bar_index > 0 ? array.size(line.all[1]) : 0\n\
+         labels = bar_index > 0 ? array.size(label.all[1]) : 0\n\
+         tables = bar_index > 0 ? array.size(table.all[1]) : 0\n\
+         fills = bar_index > 0 ? array.size(linefill.all[1]) : 0\n\
+         polys = bar_index > 0 ? array.size(polyline.all[1]) : 0",
+        2,
+    );
+    for (name, expected) in [
+        ("lines", 2),
+        ("labels", 1),
+        ("tables", 1),
+        ("fills", 1),
+        ("polys", 1),
+    ] {
+        assert_eq!(value(&session, name), RuntimeValue::Int(expected), "{name}");
+    }
+
+    // TradingView, 2026-12-24: `array.clear(line.all[1])` runs and leaves the past list whole.
+    let session = run(
+        "line.new(bar_index, 1.0, bar_index + 1, 2.0)\n\
+         var int direct = na\nvar int kept = na\nvar int later = na\n\
+         if bar_index == 2\n\
+         \x20   array.clear(line.all[1])\n\
+         \x20   direct := array.size(line.all[1])\n\
+         \x20   held = line.all[1]\n\
+         \x20   array.clear(held)\n\
+         \x20   kept := array.size(line.all[1])\n\
+         if bar_index == 3\n\
+         \x20   later := array.size(line.all[2])",
+        4,
+    );
+    for name in ["direct", "kept", "later"] {
+        assert_eq!(value(&session, name), RuntimeValue::Int(2), "{name}");
+    }
+}
+
 #[test]
 fn array_methods_are_called_on_the_drawing_collections() {
     let session = run(
@@ -1443,8 +1515,9 @@ fn strategy_settings_the_engine_cannot_honour_are_warnings_not_errors() {
         .map(|d| d.code.as_str())
         .collect();
     codes.sort_unstable();
-    // magnifier, fill limits and risk-free rate are warned about; standard-OHLC fills are a no-op here.
-    assert_eq!(codes, ["PINE7001", "PINE7001", "PINE7001"]);
+    // magnifier and fill limits are warned about; standard-OHLC fills are a no-op here, and the
+    // risk-free rate is used.
+    assert_eq!(codes, ["PINE7001", "PINE7001"]);
     let session = run(
         "amount = strategy.convert_to_account(12.5)\nsame = strategy.convert_to_symbol(3)",
         1,
@@ -2418,7 +2491,7 @@ fn every_builtin_variable_the_catalog_lists_can_be_read() {
 fn a_function_local_keeps_a_history_per_call_site() {
     let session = run(
         "step() =>\n    v = bar_index * 2\n    v[1]\n\
-         grow(float src) =>\n    total = nz(total[1]) + src\n    total\n\
+         grow(float src) =>\n    var total = 0.0\n    total += src\n    total\n\
          edge(int period) =>\n    stamp = time(\"60\")\n    not na(stamp[1]) and stamp != stamp[1]\n\
          reads_chart() =>\n    close[1] + high[2]\n\
          a = step()\n\
@@ -4463,6 +4536,147 @@ fn a_once_block_and_a_once_name_live_together() {
 
     // A condition that lost its block is still reported as one.
     assert_eq!(diagnostic_codes("once bar_index > 1\nx = 1"), ["PINE2002"]);
+}
+
+/// As TradingView's compiler (CE10013): only a statement that opens a block has lines indented
+/// under it.
+#[test]
+fn a_line_indented_under_a_statement_that_opens_no_block_is_refused() {
+    for body in [
+        "foo = 1\n    x = 1\nplot(1)",
+        "plot(1)\n    x = 1",
+        "foo = array.new_int()\nfoo.push(1)\n    x = 1\nplot(1)",
+        "if close > open\n    a = 1\n        b = 2\nplot(1)",
+        "f(x) => x\n    y = 1\nplot(f(1))",
+        // The block around it goes on, and so does what belongs to that block.
+        "if close > open\n    a = 1\n        b = 2\n    c = 3\nelse\n    d = 4\nplot(1)",
+        // One mistake however many lines are indented, and once each time it is made.
+        "foo = 1\n    x = 1\n    y = 2\nplot(1)",
+    ] {
+        assert_eq!(diagnostic_codes(body), ["PINE2018"], "{body:?}");
+    }
+    assert_eq!(
+        diagnostic_codes("a = 1\n    b = 1\nc = 1\n    d = 1"),
+        ["PINE2018", "PINE2018"]
+    );
+    // The block of a statement that did not parse is not a second mistake.
+    assert!(!diagnostic_codes("if close >\n    x = 1").contains(&"PINE2018".to_owned()));
+
+    for body in [
+        "if close > open\n    a = 1\n\n    b = 2\nplot(1)",
+        "if close > open\n    a = 1\n// note\n        // deeper note\n    b = 2\nplot(1)",
+        "foo = 1\n    // a comment, not a line\nplot(foo)",
+        "foo = close +\n  open\nplot(foo)",
+        "for i = 0 to 1\n    if i > 0\n        a = 1\n    b = 2\nplot(1)",
+        "x = switch\n    close > open =>\n        a = 1\n        a\n    => 2\nplot(x)",
+    ] {
+        assert!(diagnostic_codes(body).is_empty(), "{body:?}");
+    }
+}
+
+/// As TradingView (measured 2026-12-30): outside brackets, a multiple of four marks a block, so a
+/// wrapped line takes any other indentation.
+#[test]
+fn a_wrapped_line_is_not_indented_by_a_multiple_of_four() {
+    for body in [
+        "a = close +\nopen\nplot(a)",
+        "a = close +\n    open\nplot(a)",
+        "a = close +\n\topen\nplot(a)",
+        "a =\n        close\nplot(a)",
+        "a = close > open and\n    volume > 0\nplot(a ? 1 : 0)",
+        "a = close\nif close > open\n    a := close +\n    open\nplot(a)",
+        "x = switch\n    close > open => close +\n    open\n    => 2\nplot(x)",
+    ] {
+        assert_eq!(diagnostic_codes(body), ["PINE1006"], "{body:?}");
+    }
+    for body in [
+        "a = close +\n  open\nplot(a)",
+        "a =\n     close\nplot(a)",
+        "a = close\nif close > open\n    a := close +\n      open\nplot(a)",
+        "a = close +\n\n// note\n    // deeper note\n  open\nplot(a)",
+        "a = math.max(close +\n    open,\nhigh)\nplot(a)",
+        "a = close[\n    1]\nplot(a)",
+        "a = \"one\n    two\"\nplot(str.length(a))",
+    ] {
+        assert!(diagnostic_codes(body).is_empty(), "{body:?}");
+    }
+}
+
+/// A comma separates statements, so it may end a line: the line under it is one of its own where
+/// it is indented as one, and a wrapped one otherwise.
+#[test]
+fn a_line_may_end_in_the_comma_between_statements() {
+    for body in [
+        "a = 1, b = 2,\nc = 3\nplot(a + b + c)",
+        "a = 1,\n  b = 2\nplot(a + b)",
+        "a = 1,\n\n// note\nb = 2\nplot(a + b)",
+        "a = 0\nif close > open\n    b = 1,\n    a := b\nplot(a)",
+        "a = 0\nif close > open\n    a := 1,\nd = 3\nplot(a + d)",
+        "a = close\nplot(a),",
+    ] {
+        assert!(diagnostic_codes(body).is_empty(), "{body:?}");
+    }
+    assert_eq!(diagnostic_codes("a = 1,\n    b = 2\nplot(a)"), ["PINE2018"]);
+    for body in [
+        "m = map.new<string,\nfloat>()\nplot(m.size())",
+        "m = map.new<string,\n    float>()\nplot(m.size())",
+    ] {
+        assert!(!diagnostic_codes(body).is_empty(), "{body:?}");
+    }
+}
+
+/// As TradingView (measured 2026-12-30): a block is exactly one level under the line that opens it,
+/// which also rules out going back to a level that was never opened.
+#[test]
+fn a_block_is_indented_by_exactly_one_level() {
+    for body in [
+        "if close > open\n        a = 1\nplot(1)",
+        "if close > open\n\t\ta = 1\nplot(1)",
+        "if close > open\n        a = 1\n    b = 2\nplot(1)",
+        "if close > open\n    a = 1\nelse\n        a = 2\nplot(1)",
+        "for i = 0 to 2\n        a = i\nplot(1)",
+        "while false\n        a = 1\nplot(1)",
+        "f() =>\n        1\nplot(f())",
+        "x = switch\n        close > open => 1\n        => 2\nplot(x)",
+        "x = switch\n    close > open =>\n            1\n    => 2\nplot(x)",
+        "type T\n        int a\nt = T.new()\nplot(1)",
+        "enum E\n        x\n        y\nplot(E.x == E.y ? 1 : 0)",
+    ] {
+        assert_eq!(diagnostic_codes(body), ["PINE2019"], "{body:?}");
+    }
+    // Under a line that opens no block, how deep does not matter.
+    assert_eq!(
+        diagnostic_codes("a = 1\n        b = 1\nplot(a)"),
+        ["PINE2018"]
+    );
+}
+
+#[test]
+fn the_first_line_of_a_script_is_not_indented_by_a_level() {
+    let codes = |source: &str| -> Vec<String> {
+        compiler::compile(source, Limits::default(), &NoLibraries)
+            .diagnostics
+            .into_iter()
+            .map(|d| d.code)
+            .collect()
+    };
+    for source in [
+        "//@version=6\n    indicator(\"T\")\nplot(1)",
+        "//@version=6\n     indicator(\"T\")\nplot(1)",
+        "//@version=6\n        indicator(\"T\")\nplot(1)",
+        "//@version=6\n\tindicator(\"T\")\n\tplot(1)",
+        "    //@version=6\n    indicator(\"T\")\n    plot(1)",
+    ] {
+        assert_eq!(codes(source), ["PINE1002"], "{source:?}");
+    }
+    for source in [
+        "//@version=6\n  indicator(\"T\")\nplot(1)",
+        "//@version=6\n   indicator(\"T\")\nif close > open\n    x = 1\nplot(1)",
+        "//@version=6\n  if close > open\n    x = 1\nindicator(\"T\")\nplot(1)",
+        "//@version=6\n    // an indented comment is not a line\nindicator(\"T\")\nplot(1)",
+    ] {
+        assert!(codes(source).is_empty(), "{source:?}");
+    }
 }
 
 #[test]

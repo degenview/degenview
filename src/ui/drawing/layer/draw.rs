@@ -138,6 +138,18 @@ impl TextBox {
         local.x.abs() <= self.size.x / 2.0 + slack && local.y.abs() <= self.size.y / 2.0 + slack
     }
 
+    /// Whether `area` has a point of the (turned) box.
+    pub(super) fn meets(&self, area: Rect) -> bool {
+        let (sin, cos) = self.angle.sin_cos();
+        let half = self.size / 2.0;
+        let corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].map(|(x, y)| {
+            let (x, y) = (x * half.x, y * half.y);
+            self.center + vec2(x * cos - y * sin, x * sin + y * cos)
+        });
+        crate::ui::drawing::geometry::polyline_meets_rect(&corners, true, area)
+            || self.contains(area.center(), 0.0)
+    }
+
     /// The room the text takes, `margin` px larger on every side: what a line is not stroked
     /// through.
     fn room(&self, margin: f32) -> lines::Turned {
@@ -420,8 +432,8 @@ fn draw_arrow_extras(
     }
     if style.stats.any() && (selected || style.stats.always_show) {
         let bars = proj.times.bars_between(first.time_ms, second.time_ms);
-        let periods = (proj.times.index_of(second.time_ms).round()
-            - proj.times.index_of(first.time_ms).round()) as i64;
+        let periods =
+            (proj.times.index_of(second.time_ms) - proj.times.index_of(first.time_ms)) as i64;
         let readout = ArrowReadout::new(
             first.price,
             second.price,

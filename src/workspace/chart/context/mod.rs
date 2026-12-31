@@ -63,7 +63,8 @@ pub(in crate::workspace) struct OpenMenu {
 pub(in crate::workspace) struct Notice {
     pub(in crate::workspace) text: String,
     pub(in crate::workspace) error: bool,
-    at: Instant,
+    /// Since when it is on screen: one said to a tab nobody looks at waits for them.
+    seen_at: Option<Instant>,
 }
 
 /// Everything the chart menus keep between frames.
@@ -197,14 +198,16 @@ impl ChartWorkspace {
     /// The plus button's shortcuts, at the level it stands on under the pointer. Each runs what
     /// the button's own menu offers, so a key does nothing where the row would be greyed out or
     /// missing, and none of them places an order by itself.
-    pub(in crate::workspace) fn handle_plus_keys(&mut self, ui: &egui::Ui) {
+    /// Returns whether it took one.
+    pub(in crate::workspace) fn handle_plus_keys(&mut self, ui: &egui::Ui) -> bool {
         let Some((chart_id, spot)) = self
             .charts
             .iter()
             .find_map(|chart| chart.chart.plus_spot().map(|spot| (chart.id, spot.clone())))
         else {
-            return;
+            return false;
         };
+        let mut taken = false;
         for (hint, shortcut) in [
             (Hint::AddAlert, shortcut::ADD_ALERT),
             (Hint::BuyLimit, shortcut::BUY_LIMIT),
@@ -214,8 +217,10 @@ impl ChartWorkspace {
         ] {
             if ui.input_mut(|input| shortcut.consume(input)) {
                 self.context.plus_key = Some((chart_id, spot.clone(), hint));
+                taken = true;
             }
         }
+        taken
     }
 
     /// Runs the key [`Self::handle_plus_keys`] took, now that the paper account is at hand.
@@ -319,7 +324,7 @@ impl ChartWorkspace {
         self.context.notice = Some(Notice {
             text: text.into(),
             error,
-            at: Instant::now(),
+            seen_at: None,
         });
     }
 
@@ -327,10 +332,10 @@ impl ChartWorkspace {
         if let Some((text, error)) = self.context.templates.take_notice() {
             self.say(text, error);
         }
-        let Some(notice) = &self.context.notice else {
+        let Some(notice) = &mut self.context.notice else {
             return;
         };
-        if notice.at.elapsed() > NOTICE_LIFETIME {
+        if notice.seen_at.get_or_insert_with(Instant::now).elapsed() > NOTICE_LIFETIME {
             self.context.notice = None;
             return;
         }
@@ -739,12 +744,21 @@ impl ChartWorkspace {
                 let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
                 canvas.last_price_line = !canvas.last_price_line;
             }
+            Command::ToggleHighLowLabel => {
+                let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
+                canvas.high_low_label = !canvas.high_low_label;
+            }
+            Command::ToggleHighLowLine => {
+                let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
+                canvas.high_low_line = !canvas.high_low_line;
+            }
             Command::OpenFinancials => {
                 let chart = &self.charts[index];
                 let instrument = InstrumentId::new(chart.source, &chart.symbol);
                 return vec![WorkspaceAction::OpenFinancials(instrument, None)];
             }
             Command::ResetChartView => self.charts[index].chart.reset_view_for_user(),
+            Command::GoTo => self.open_go_to(chart_id),
             Command::PaneSettings(_) => {
                 self.settings_state = ChartSettingsState::default();
                 self.settings_state.tab = chart_settings::Tab::Scripts;
@@ -984,7 +998,10 @@ impl ChartWorkspace {
             chart: chart_id,
         };
         let screen = self.plot_map(chart).map_or_else(Vec::new, |map| {
-            clip.anchors().map(|anchor| map.fraction(anchor)).collect()
+            clip.anchors()
+                .zip(clip.on_bars())
+                .map(|(anchor, on_bar)| map.fraction(anchor, on_bar))
+                .collect()
         });
         let clip = clip.taken_from(from, screen);
         let count = clip.count();
@@ -1075,12 +1092,13 @@ impl ChartWorkspace {
         let map = (!same_market || same_chart)
             .then(|| self.plot_map(chart))
             .flatten();
+        let on_bars = clip.on_bars();
         let position = |index: usize, anchor: Anchor| {
             let Some((map, [x, y])) = map.as_ref().zip(clip.screen(index)) else {
                 return anchor;
             };
             Anchor {
-                time_ms: map.time_at(x),
+                time_ms: map.time_at(x, anchor.time_ms, on_bars[index]),
                 price: if same_market {
                     map.lifted(anchor.price, PASTE_LIFT)
                 } else {

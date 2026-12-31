@@ -254,6 +254,10 @@ pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State, output: 
                     if std::mem::take(&mut state.focus_box) {
                         response.request_focus();
                     }
+                    if response.clicked() && !state.box_clicked {
+                        state.box_clicked = true;
+                        ui.ctx().request_repaint();
+                    }
                 });
             ui.add_space(ROW_SPACE);
             // The buttons at their widest, so that the box does not change height when Send

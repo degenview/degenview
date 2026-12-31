@@ -693,6 +693,9 @@ pub struct Listing {
     pub results: Vec<SearchResult>,
     /// A provider is still answering.
     pub searching: bool,
+    /// The providers that searched for it, whether or not they found anything, in the order they
+    /// are asked. One without its key, or whose program is not running, is in `errors` instead.
+    pub answered: Vec<DataSource>,
     /// Why a provider gave nothing, by provider.
     pub errors: Vec<(DataSource, ProviderError)>,
 }
@@ -753,6 +756,7 @@ impl SymbolSearch {
             return Listing {
                 results: lookup.formula_hit().into_iter().collect(),
                 searching: false,
+                answered: Vec::new(),
                 errors: Vec::new(),
             };
         }
@@ -766,18 +770,22 @@ impl SymbolSearch {
             }
         }
         let mut groups = Vec::new();
+        let mut answered = Vec::new();
         let mut errors = Vec::new();
         let mut searching = self.edited.is_some();
         for source in &sources {
             let slot = (key_of(*source), *source);
             match self.answers.get(&slot) {
-                Some(Ok(results)) => groups.push(
-                    results
-                        .iter()
-                        .filter(|result| scope.shows(result))
-                        .cloned()
-                        .collect(),
-                ),
+                Some(Ok(results)) => {
+                    answered.push(*source);
+                    groups.push(
+                        results
+                            .iter()
+                            .filter(|result| scope.shows(result))
+                            .cloned()
+                            .collect(),
+                    );
+                }
                 Some(Err(error)) => {
                     errors.push((*source, error.clone()));
                     let known = (self.backend.known)(*source, &slot.0);
@@ -798,6 +806,7 @@ impl SymbolSearch {
         Listing {
             results,
             searching,
+            answered,
             errors,
         }
     }
@@ -1379,6 +1388,9 @@ mod tests {
     fn a_failing_provider_is_reported_while_the_others_answer() {
         let ctx = egui::Context::default();
         let mut search = SymbolSearch::default();
+        search
+            .answers
+            .insert(("aapl".into(), DataSource::Yahoo), Ok(Vec::new()));
         search.answers.insert(
             ("aapl".into(), DataSource::Alpaca),
             Err(ProviderError::new(
@@ -1392,6 +1404,8 @@ mod tests {
             Scope::Stocks,
         );
         assert_eq!(listing.errors.len(), 1);
+        // Only the one that did search is said to have: not the failed one, nor one still asked.
+        assert_eq!(listing.answered, [DataSource::Yahoo]);
         assert!(listing.results.is_empty());
     }
 

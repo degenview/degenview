@@ -413,7 +413,16 @@ fn a_program_started_again_is_found_again() {
     fake.stop();
     drop(fake);
     assert!(gateway.search("AAPL").is_err());
-    let again = FakeTws::start(&format!("127.0.0.1:{port}")).expect("the port is free again");
+    // It has to be the same port, which the stopped fake, or a child process another test is
+    // starting, may hold for a moment yet.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let again = loop {
+        match FakeTws::start(&format!("127.0.0.1:{port}")) {
+            Ok(fake) => break fake,
+            Err(error) => assert!(Instant::now() < deadline, "port not free again: {error}"),
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
     again.set_now(MIDSESSION);
     // The failure is remembered for a few seconds, so that a busy chart does not knock on a closed
     // door; after that the next ask finds the program.

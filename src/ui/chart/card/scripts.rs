@@ -338,6 +338,7 @@ impl ChartCard {
             series,
             theme: self.script_theme(),
             visible_range: self.visible_open_range(bars),
+            replaying: self.replay_end.is_some(),
         };
         let outputs = self.pine.update(ctx, &chart, &self.instances);
         self.remember_pane_scales(&outputs);
