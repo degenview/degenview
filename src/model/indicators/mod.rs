@@ -2,7 +2,7 @@ pub mod catalog;
 
 use crate::i18n::{tr, tr_c};
 use crate::model::chart::kind::Rgba;
-use degenview_market_core::Kline;
+use degenview_market_core::{IndicatorFeed, Kline};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -85,6 +85,16 @@ impl IndicatorConfig {
         std::mem::take(&mut self.show_rsi).then_some(hidden)
     }
 
+    /// This, with the indicators that work on `feed` as `other` has them.
+    pub fn with_those_on(mut self, feed: IndicatorFeed, other: &Self) -> Self {
+        for kind in BuiltIn::ALL {
+            if kind.works_on(feed) {
+                kind.copy(other, &mut self);
+            }
+        }
+        self
+    }
+
     /// The flags shown in the settings sheet mean "applied". Rendering additionally
     /// respects the header eye controls, while the chips remain available to restore them.
     pub fn drawn(self) -> Self {
@@ -158,9 +168,61 @@ impl BuiltIn {
         }
     }
 
-    /// Volume has nothing to draw on a line chart (prediction markets, CoinMarketCap).
-    pub fn supports_line_charts(self) -> bool {
-        self != Self::Volume
+    /// The least a market has to give for this to be computed.
+    fn needs(self) -> IndicatorFeed {
+        match self {
+            Self::Ema | Self::Bollinger => IndicatorFeed::Values,
+            Self::Volume | Self::TrendFlips => IndicatorFeed::Bars,
+        }
+    }
+
+    /// Whether a market that gives `feed` gives enough for this.
+    pub fn works_on(self, feed: IndicatorFeed) -> bool {
+        self.needs() <= feed
+    }
+
+    /// Sets up this indicator on `config` as it is on `from`, its colours and hidden eye
+    /// included.
+    fn copy(self, from: &IndicatorConfig, config: &mut IndicatorConfig) {
+        // Every field by name, so a new one has to say whose it is.
+        let IndicatorConfig {
+            show_volume,
+            show_rsi: _,
+            show_ema,
+            ema_period,
+            show_bollinger,
+            show_trend_flips,
+            hide_volume,
+            hide_rsi: _,
+            hide_ema,
+            hide_bollinger,
+            hide_trend_flips,
+            volume_up,
+            volume_down,
+            volume_by_previous_close,
+        } = *from;
+        match self {
+            Self::Volume => {
+                config.show_volume = show_volume;
+                config.hide_volume = hide_volume;
+                config.volume_up = volume_up;
+                config.volume_down = volume_down;
+                config.volume_by_previous_close = volume_by_previous_close;
+            }
+            Self::Ema => {
+                config.show_ema = show_ema;
+                config.hide_ema = hide_ema;
+                config.ema_period = ema_period;
+            }
+            Self::Bollinger => {
+                config.show_bollinger = show_bollinger;
+                config.hide_bollinger = hide_bollinger;
+            }
+            Self::TrendFlips => {
+                config.show_trend_flips = show_trend_flips;
+                config.hide_trend_flips = hide_trend_flips;
+            }
+        }
     }
 
     pub fn chip_title(self, config: &IndicatorConfig) -> String {
@@ -532,7 +594,40 @@ mod tests {
         assert_eq!(ids, ["volume", "ema", "bollinger", "trend_flips"]);
         assert!(BuiltIn::Ema.is_overlay() && BuiltIn::Bollinger.is_overlay());
         assert!(!BuiltIn::Volume.is_overlay());
-        assert!(!BuiltIn::Volume.supports_line_charts());
+    }
+
+    #[test]
+    fn every_setting_goes_with_its_indicator() {
+        let set = IndicatorConfig {
+            show_volume: true,
+            show_rsi: false,
+            show_ema: true,
+            ema_period: 200,
+            show_bollinger: true,
+            show_trend_flips: true,
+            hide_volume: true,
+            hide_rsi: false,
+            hide_ema: true,
+            hide_bollinger: true,
+            hide_trend_flips: true,
+            volume_up: Some([1, 2, 3, 4]),
+            volume_down: Some([5, 6, 7, 8]),
+            volume_by_previous_close: true,
+        };
+        let blank = IndicatorConfig::default();
+        assert_eq!(blank.with_those_on(IndicatorFeed::Bars, &set), set);
+        assert_eq!(blank.with_those_on(IndicatorFeed::Nothing, &set), blank);
+        assert_eq!(
+            blank.with_those_on(IndicatorFeed::Values, &set),
+            IndicatorConfig {
+                show_ema: true,
+                ema_period: 200,
+                hide_ema: true,
+                show_bollinger: true,
+                hide_bollinger: true,
+                ..blank
+            }
+        );
     }
 
     use super::*;

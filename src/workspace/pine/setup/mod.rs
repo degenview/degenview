@@ -33,7 +33,7 @@ pub enum AddOutcome {
     Added(u64),
     /// It will be on the chart, under this id, once its inputs are given.
     AwaitingInputs(u64),
-    /// The chart takes no indicators.
+    /// The chart takes no scripts.
     Refused,
 }
 
@@ -201,7 +201,7 @@ impl ChartWorkspace {
         let Some(chart) = self
             .charts
             .iter_mut()
-            .find(|chart| chart.id == chart_id && Chart::takes_indicators(chart))
+            .find(|chart| chart.id == chart_id && Chart::takes_scripts(chart))
         else {
             return AddOutcome::Refused;
         };
@@ -329,7 +329,7 @@ impl ChartWorkspace {
         self.script_setups.queue.retain_mut(|session| {
             let Some(chart) = charts
                 .iter()
-                .find(|chart| chart.id == session.chart_id && Chart::takes_indicators(chart))
+                .find(|chart| chart.id == session.chart_id && Chart::takes_scripts(chart))
             else {
                 return false;
             };

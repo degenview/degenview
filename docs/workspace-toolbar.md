@@ -180,7 +180,7 @@ one per tab: `Chart` is `ToolbarAction::SetTimeframe` (`reload_for_timeframe`, t
 - **Chart type, Indicators, chart settings** act on the focused market chart
   (`ChartWorkspace::focused_market_chart`). They are disabled with none (empty tab, a portfolio card
   focused), the chart type for a line-only source, settings for a CoinMarketCap gauge, Indicators for a
-  prediction market or a gauge (`DataSource::takes_indicators`). A card header has
+  gauge (`DataSource::indicator_feed`). A card header has
   no chart-type button and no "+" any more; a card's title still opens its settings.
 - **Replay** moved here from the tool rail (`ChartWorkspace::toggle_replay`); enabled with a market
   chart (CoinMarketCap excepted) or while a replay is open.

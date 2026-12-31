@@ -18478,6 +18478,14 @@ msgstr "На этом графике нет баров, закрывающихс
 msgid "This chart has no market to trade."
 msgstr "На этом графике нет рынка для торговли."
 
+#: src/ui/chart/indicator_host.rs
+msgid "Pine scripts do not run on this market."
+msgstr "Pine-скрипты на этом рынке не работают."
+
+#: src/ui/chart/indicator_host.rs
+msgid "This indicator needs highs, lows or volume, which this market does not have."
+msgstr "Этому индикатору нужны максимумы, минимумы или объём, а у этого рынка их нет."
+
 #: src/ui/chart/indicator_picker/mod.rs
 msgid "This chart takes no indicators."
 msgstr "Этот график не принимает индикаторы."
@@ -24356,12 +24364,65 @@ msgid "The {interval} interval isn’t a timeframe here"
 msgstr "Интервал {interval} здесь не является таймфреймом"
 
 #: src/ui/tradingview/words.rs
+msgid "{count} script of your own"
+msgid_plural "{count} scripts of your own"
+msgstr[0] "{count} ваш скрипт"
+msgstr[1] "{count} ваших скрипта"
+msgstr[2] "{count} ваших скриптов"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} community script"
+msgid_plural "{count} community scripts"
+msgstr[0] "{count} скрипт сообщества"
+msgstr[1] "{count} скрипта сообщества"
+msgstr[2] "{count} скриптов сообщества"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} financial metric"
+msgid_plural "{count} financial metrics"
+msgstr[0] "{count} финансовый показатель"
+msgstr[1] "{count} финансовых показателя"
+msgstr[2] "{count} финансовых показателей"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator whose name isn’t known"
+msgid_plural "{count} indicators whose names aren’t known"
+msgstr[0] "{count} индикатор с неизвестным названием"
+msgstr[1] "{count} индикатора с неизвестными названиями"
+msgstr[2] "{count} индикаторов с неизвестными названиями"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator named {name}"
+msgid_plural "{count} indicators named {name}"
+msgstr[0] "{count} индикатор с названием {name}"
+msgstr[1] "{count} индикатора с названием {name}"
+msgstr[2] "{count} индикаторов с названием {name}"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator named {name} is added with its default settings"
+msgid_plural "{count} indicators named {name} are added with their default settings"
+msgstr[0] "{count} индикатор с названием {name} добавляется с настройками по умолчанию"
+msgstr[1] "{count} индикатора с названием {name} добавляются с настройками по умолчанию"
+msgstr[2] "{count} индикаторов с названием {name} добавляются с настройками по умолчанию"
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Not imported"
+msgstr "Не импортируется"
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Good to know"
+msgstr "Полезно знать"
+
+#: src/ui/tradingview/words.rs
 msgid "The {name} indicator"
 msgstr "Индикатор {name}"
 
 #: src/ui/tradingview/words.rs
-msgid "The {symbol} chart: its symbol has no market"
-msgstr "График {symbol}: его символу не сопоставлен рынок"
+msgid "{count} chart of {symbol}, which has no market"
+msgid_plural "{count} charts of {symbol}, which has no market"
+msgstr[0] "{count} график {symbol}: символу не сопоставлен рынок"
+msgstr[1] "{count} графика {symbol}: символу не сопоставлен рынок"
+msgstr[2] "{count} графиков {symbol}: символу не сопоставлен рынок"
 
 #: src/service/tradingview/mod.rs
 msgid "This Flatpak can’t look for TradingView’s data by itself."

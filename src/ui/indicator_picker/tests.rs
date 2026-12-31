@@ -187,10 +187,23 @@ fn availability_follows_the_chart_and_the_indicator() {
     for entry in [rsi, macd, volume] {
         assert!(
             matches!(availability(entry, Some(&line)), Availability::Blocked(_)),
-            "a line chart takes nothing: {}",
+            "a gauge takes nothing: {}",
             entry.title
         );
     }
+    // A prediction market has one value per bar.
+    let prediction = target(DataSource::Kalshi);
+    let bollinger = find(EntryKey::Native(BuiltIn::Bollinger));
+    for entry in [ema, bollinger] {
+        assert_eq!(availability(entry, Some(&prediction)), Availability::Add);
+    }
+    let flips = find(EntryKey::Native(BuiltIn::TrendFlips));
+    let reason = |entry| match availability(entry, Some(&prediction)) {
+        Availability::Blocked(reason) => reason,
+        other => panic!("{}: {other:?}", entry.title),
+    };
+    assert_eq!(reason(volume), reason(flips), "for want of the same");
+    assert_ne!(reason(volume), reason(rsi), "a script waits for no data");
     assert!(matches!(availability(rsi, None), Availability::Blocked(_)));
 }
 
@@ -528,6 +541,14 @@ fn gallery_of_the_picker() {
             "",
             Section::All,
             DataSource::CoinMarketCap,
+            false,
+        ),
+        (
+            "picker-prediction",
+            1100.0,
+            "",
+            Section::All,
+            DataSource::Polymarket,
             false,
         ),
     ] {

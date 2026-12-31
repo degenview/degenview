@@ -20372,6 +20372,56 @@ msgid "The {interval} interval isn’t a timeframe here"
 msgstr "Ten {interval} nie jest interwałem tutaj"
 
 #: src/ui/tradingview/words.rs
+msgid "{count} script of your own"
+msgid_plural "{count} scripts of your own"
+msgstr[0] "{count} własny skrypt"
+msgstr[1] "{count} własne skrypty"
+msgstr[2] "{count} własnych skryptów"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} community script"
+msgid_plural "{count} community scripts"
+msgstr[0] "{count} skrypt społeczności"
+msgstr[1] "{count} skrypty społeczności"
+msgstr[2] "{count} skryptów społeczności"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} financial metric"
+msgid_plural "{count} financial metrics"
+msgstr[0] "{count} wskaźnik finansowy"
+msgstr[1] "{count} wskaźniki finansowe"
+msgstr[2] "{count} wskaźników finansowych"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator whose name isn’t known"
+msgid_plural "{count} indicators whose names aren’t known"
+msgstr[0] "{count} wskaźnik o nieznanej nazwie"
+msgstr[1] "{count} wskaźniki o nieznanych nazwach"
+msgstr[2] "{count} wskaźników o nieznanych nazwach"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator named {name}"
+msgid_plural "{count} indicators named {name}"
+msgstr[0] "{count} wskaźnik o nazwie {name}"
+msgstr[1] "{count} wskaźniki o nazwie {name}"
+msgstr[2] "{count} wskaźników o nazwie {name}"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator named {name} is added with its default settings"
+msgid_plural "{count} indicators named {name} are added with their default settings"
+msgstr[0] "{count} wskaźnik o nazwie {name} jest dodawany z domyślnymi ustawieniami"
+msgstr[1] "{count} wskaźniki o nazwie {name} są dodawane z domyślnymi ustawieniami"
+msgstr[2] "{count} wskaźników o nazwie {name} jest dodawanych z domyślnymi ustawieniami"
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Not imported"
+msgstr "Nie zostanie zaimportowane"
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Good to know"
+msgstr "Warto wiedzieć"
+
+#: src/ui/tradingview/words.rs
 msgid "The {name} indicator"
 msgstr "Wskaźnik {name}"
 
@@ -20380,8 +20430,11 @@ msgid "The {symbol} alert is removed. Its trigger history is kept."
 msgstr "Usuwam alert {symbol}. Historia jego wyzwalania zostanie zachowana"
 
 #: src/ui/tradingview/words.rs
-msgid "The {symbol} chart: its symbol has no market"
-msgstr "Wykres {symbol}: jego symbol nie ma rynku"
+msgid "{count} chart of {symbol}, which has no market"
+msgid_plural "{count} charts of {symbol}, which has no market"
+msgstr[0] "{count} wykres {symbol}, który nie ma rynku"
+msgstr[1] "{count} wykresy {symbol}, który nie ma rynku"
+msgstr[2] "{count} wykresów {symbol}, który nie ma rynku"
 
 #: src/ui/tradingview/words.rs
 msgid ""
@@ -20632,6 +20685,14 @@ msgstr "Ten wykres nie zawiera świec zamykających się o ustalonej godzinie."
 #: src/model/broker/chart.rs
 msgid "This chart has no market to trade."
 msgstr "Na tym wykresie nie ma rynku do handlu."
+
+#: src/ui/chart/indicator_host.rs
+msgid "Pine scripts do not run on this market."
+msgstr "Skrypty Pine nie działają na tym rynku."
+
+#: src/ui/chart/indicator_host.rs
+msgid "This indicator needs highs, lows or volume, which this market does not have."
+msgstr "Ten wskaźnik wymaga maksimów, minimów lub wolumenu, których ten rynek nie podaje."
 
 #: src/ui/chart/indicator_host.rs
 msgid "This chart takes no indicators."
@@ -24109,9 +24170,9 @@ msgstr[2] "{count} zmian"
 #: src/ui/tradingview/words.rs src/ui/workspace/grid/menu.rs
 msgid "{count} chart"
 msgid_plural "{count} charts"
-msgstr[0] "{count} chart"
-msgstr[1] "{count} charts"
-msgstr[2] "{count} charts"
+msgstr[0] "{count} wykres"
+msgstr[1] "{count} wykresy"
+msgstr[2] "{count} wykresów"
 
 #: src/ui/tradingview/words.rs
 msgid "{count} chart TradingView keeps but doesn’t show"
@@ -24902,16 +24963,16 @@ msgstr[2] ""
 #: src/ui/tradingview/words.rs
 msgid "{count} symbol that is the same market as another"
 msgid_plural "{count} symbols that are the same market as others"
-msgstr[0] "{count} symbole, które są na tym samym rynku co inne"
+msgstr[0] "{count} symbol, który jest na tym samym rynku co inny"
 msgstr[1] "{count} symbole są na tym samym rynku co inne"
 msgstr[2] "{count} symboli są na tym samym rynku co inne"
 
 #: src/ui/tradingview/words.rs
 msgid "{count} symbol without a market"
 msgid_plural "{count} symbols without a market"
-msgstr[0] "{count} symbol without a market"
-msgstr[1] "{count} symbols without a market"
-msgstr[2] "{count} symbols without a market"
+msgstr[0] "{count} symbol bez rynku"
+msgstr[1] "{count} symbole bez rynku"
+msgstr[2] "{count} symboli bez rynku"
 
 #: src/ui/settings/sync.rs
 msgid "{count} template"

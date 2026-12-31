@@ -25,3 +25,18 @@ pub(crate) mod fixtures;
 
 pub use library::{Library, Script};
 pub use symbol::TvSymbol;
+
+/// A name TradingView writes as one word: `CumulativeVolumeDelta` is `Cumulative Volume Delta`.
+/// `RSI` stays.
+fn words_of(id: &str) -> String {
+    let mut words = String::with_capacity(id.len() + 4);
+    let mut after_lower = false;
+    for c in id.chars() {
+        if after_lower && c.is_uppercase() {
+            words.push(' ');
+        }
+        after_lower = c.is_lowercase();
+        words.push(c);
+    }
+    words
+}

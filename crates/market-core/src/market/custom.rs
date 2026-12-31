@@ -218,6 +218,6 @@ mod tests {
         assert_eq!(custom.syminfo_kind(symbol), "custom");
         assert!(!custom.provides_volume(symbol, Timeframe::HOUR_1));
         assert!(!custom.has_tradable_price());
-        assert!(custom.takes_indicators());
+        assert!(custom.takes_scripts());
     }
 }

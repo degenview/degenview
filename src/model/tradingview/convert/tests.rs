@@ -112,6 +112,8 @@ fn a_position_nothing_measures_is_left_out() {
 
 #[test]
 fn what_has_no_tool_says_why() {
+    assert_eq!(class_label("LineToolEmoji"), "Emoji");
+    assert_eq!(class_label("LineToolGhostFeed"), "Ghost Feed");
     let emoji = drawing("e", "LineToolEmoji", "A:B", json!({}), &[(0, 1.0)]);
     assert_eq!(convert(&raw(&emoji), 1, None), Err(Unsupported::Tool));
     let image = drawing("i", "LineToolImage", "A:B", json!({}), &[(0, 1.0)]);

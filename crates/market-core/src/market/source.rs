@@ -10,6 +10,7 @@ use crate::market::grammar::dxfeed;
 use crate::market::grammar::perpetual;
 use crate::market::grammar::twelvedata;
 use crate::market::index::{self, StockIndex};
+use crate::market::indicator_feed::IndicatorFeed;
 use crate::market::metatrader;
 use crate::market::option::{self, OptionContract};
 use crate::market::price_step;
@@ -839,10 +840,22 @@ impl DataSource {
         self.is_prediction_market() || matches!(self, Self::CoinMarketCap)
     }
 
-    /// Whether a chart of this source can carry indicators and scripts. A prediction market or a
-    /// CoinMarketCap gauge is a probability or an index line with no price to study.
-    pub fn takes_indicators(self) -> bool {
-        !self.is_line_chart()
+    /// What this source's charts give an indicator to work from. A prediction market is one
+    /// probability per bar; a CoinMarketCap gauge is a reading to look at, not a market to study.
+    pub fn indicator_feed(self) -> IndicatorFeed {
+        if self.is_prediction_market() {
+            IndicatorFeed::Values
+        } else if self.is_line_chart() {
+            IndicatorFeed::Nothing
+        } else {
+            IndicatorFeed::Bars
+        }
+    }
+
+    /// Whether a Pine script, bundled or saved, runs on this source's charts: it may read any
+    /// part of a bar, so only where whole bars are given.
+    pub fn takes_scripts(self) -> bool {
+        self.indicator_feed() == IndicatorFeed::Bars
     }
 
     /// Whether this source's markets have a price an order can be filled at, on paper or at a

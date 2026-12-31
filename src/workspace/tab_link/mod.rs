@@ -7,6 +7,7 @@
 //! a comparison of values.
 
 use super::ChartWorkspace;
+use super::chart::Chart;
 use super::undo::Snapshot;
 use crate::host::tab::link::TabLinkHost;
 use crate::i18n::tr;
@@ -163,12 +164,10 @@ impl ChartWorkspace {
     }
 
     fn forget_steps_of_a_left_market(&mut self, chart_id: u64) {
-        let takes_indicators = self
-            .charts
-            .iter()
-            .any(|chart| chart.id == chart_id && chart.takes_indicators());
-        self.history
-            .forget_for_new_market(chart_id, takes_indicators);
+        let chart = self.charts.iter().find(|chart| chart.id == chart_id);
+        if let Some(feed) = chart.map(Chart::indicator_feed) {
+            self.history.forget_for_new_market(chart_id, feed);
+        }
     }
 
     #[cfg(test)]

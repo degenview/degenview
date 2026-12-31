@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 2,
+    "text": {
+      "en": "Import from TradingView says in words which indicators it leaves out instead of showing internal codes, and no longer repeats them for every chart of a layout.",
+      "de": "Der Import aus TradingView sagt in Worten, welche Indikatoren er weglässt, statt interne Codes zu zeigen, und wiederholt sie nicht mehr für jeden Chart eines Layouts.",
+      "es": "La importación desde TradingView dice con palabras qué indicadores deja fuera en lugar de mostrar códigos internos, y ya no los repite para cada gráfico de un diseño.",
+      "hi": "TradingView से इंपोर्ट अब अंदरूनी कोड दिखाने के बजाय शब्दों में बताता है कि कौन-से इंडिकेटर छोड़े गए हैं, और लेआउट के हर चार्ट के लिए उन्हें दोहराता नहीं है।",
+      "pl": "Import z TradingView opisuje słowami, które wskaźniki pomija, zamiast pokazywać wewnętrzne kody, i nie powtarza ich już dla każdego wykresu w układzie.",
+      "ru": "Импорт из TradingView словами сообщает, какие индикаторы пропущены, вместо показа внутренних кодов и больше не повторяет их для каждого графика макета.",
+      "zh": "从 TradingView 导入时，会用文字说明哪些指标未导入，而不是显示内部代码，并且不再为布局中的每个图表重复列出。",
+      "zh-Hant": "從 TradingView 匯入時，會用文字說明哪些指標未匯入，而不是顯示內部代碼，並且不再為版面配置中的每個圖表重複列出。"
+    }
+  }
+]

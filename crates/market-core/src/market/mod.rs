@@ -16,6 +16,7 @@ pub mod formula;
 pub mod grammar;
 pub mod history;
 pub mod index;
+pub(crate) mod indicator_feed;
 pub(crate) mod instrument;
 pub(crate) mod kline;
 pub mod line;

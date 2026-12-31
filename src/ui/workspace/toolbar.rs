@@ -78,7 +78,7 @@ pub struct ToolbarChart {
     pub settings: bool,
     /// Another market can be drawn on it (not a line-only source or a price-based type).
     pub compare: bool,
-    /// The market can carry indicators (a prediction market or a gauge cannot).
+    /// The market can carry indicators (a gauge cannot).
     pub indicators: bool,
 }
 

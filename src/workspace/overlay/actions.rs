@@ -48,7 +48,7 @@ impl ChartWorkspace {
         let Some(chart) = self
             .charts
             .iter_mut()
-            .find(|chart| chart.id == chart_id && Chart::takes_indicators(chart))
+            .find(|chart| chart.id == chart_id && Chart::takes_scripts(chart))
         else {
             return false;
         };

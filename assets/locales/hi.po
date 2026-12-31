@@ -18528,6 +18528,50 @@ msgid "The {interval} interval isn’t a timeframe here"
 msgstr "{interval} इंटरवल यहाँ कोई टाइमफ़्रेम नहीं है"
 
 #: src/ui/tradingview/words.rs
+msgid "{count} script of your own"
+msgid_plural "{count} scripts of your own"
+msgstr[0] "आपकी अपनी {count} स्क्रिप्ट"
+msgstr[1] "आपकी अपनी {count} स्क्रिप्ट"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} community script"
+msgid_plural "{count} community scripts"
+msgstr[0] "{count} कम्युनिटी स्क्रिप्ट"
+msgstr[1] "{count} कम्युनिटी स्क्रिप्ट"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} financial metric"
+msgid_plural "{count} financial metrics"
+msgstr[0] "{count} वित्तीय आँकड़ा"
+msgstr[1] "{count} वित्तीय आँकड़े"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator whose name isn’t known"
+msgid_plural "{count} indicators whose names aren’t known"
+msgstr[0] "{count} इंडिकेटर, जिसका नाम पता नहीं है"
+msgstr[1] "{count} इंडिकेटर, जिनके नाम पता नहीं हैं"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator named {name}"
+msgid_plural "{count} indicators named {name}"
+msgstr[0] "{name} नाम का {count} इंडिकेटर"
+msgstr[1] "{name} नाम के {count} इंडिकेटर"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator named {name} is added with its default settings"
+msgid_plural "{count} indicators named {name} are added with their default settings"
+msgstr[0] "{name} नाम का {count} इंडिकेटर अपनी डिफ़ॉल्ट सेटिंग के साथ जोड़ा जाता है"
+msgstr[1] "{name} नाम के {count} इंडिकेटर अपनी डिफ़ॉल्ट सेटिंग के साथ जोड़े जाते हैं"
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Not imported"
+msgstr "इंपोर्ट नहीं होगा"
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Good to know"
+msgstr "ध्यान दें"
+
+#: src/ui/tradingview/words.rs
 msgid "The {name} indicator"
 msgstr "{name} इंडिकेटर"
 
@@ -18536,8 +18580,10 @@ msgid "The {symbol} alert is removed. Its trigger history is kept."
 msgstr "{symbol} अलर्ट हटा दिया जाएगा। इसका ट्रिगर इतिहास बना रहेगा।"
 
 #: src/ui/tradingview/words.rs
-msgid "The {symbol} chart: its symbol has no market"
-msgstr "{symbol} चार्ट: इसके सिंबल का कोई मार्केट नहीं है"
+msgid "{count} chart of {symbol}, which has no market"
+msgid_plural "{count} charts of {symbol}, which has no market"
+msgstr[0] "{symbol} का {count} चार्ट, जिसका कोई मार्केट नहीं है"
+msgstr[1] "{symbol} के {count} चार्ट, जिसका कोई मार्केट नहीं है"
 
 #: src/ui/tradingview/words.rs
 msgid "The {symbol} chart: its symbol has no market, so it opens on {market} ({exchange}), where most of the drawings are"
@@ -18743,6 +18789,14 @@ msgstr "इस चार्ट में घड़ी के हिसाब स
 #: src/model/broker/chart.rs
 msgid "This chart has no market to trade."
 msgstr "इस चार्ट में ट्रेड करने के लिए कोई मार्केट नहीं है।"
+
+#: src/ui/chart/indicator_host.rs
+msgid "Pine scripts do not run on this market."
+msgstr "Pine स्क्रिप्ट इस बाज़ार पर नहीं चलतीं।"
+
+#: src/ui/chart/indicator_host.rs
+msgid "This indicator needs highs, lows or volume, which this market does not have."
+msgstr "इस इंडिकेटर को हाई, लो या वॉल्यूम चाहिए, जो इस बाज़ार में नहीं हैं।"
 
 #: src/ui/chart/indicator_picker/mod.rs
 msgid "This chart takes no indicators."

@@ -11,7 +11,7 @@ pub use drawings::{PlannedGlobal, PlannedShared};
 
 pub use mapping::{Mappings, Market, Match, Unmatched, Usage};
 
-use super::library::{Library, WatchRow};
+use super::library::{Library, StudyKind, WatchRow};
 use crate::model::ChartSyncSettings;
 use crate::model::pine::script_name;
 use crate::model::tradingview::TvSymbol;
@@ -260,8 +260,8 @@ pub enum LeftOut {
     },
     /// A layout none of whose charts has a market.
     NoChart,
-    /// A chart whose market has no match.
-    Chart(TvSymbol),
+    /// The charts of a market with no match.
+    Chart { symbol: TvSymbol, count: usize },
     /// The same, in a layout where no chart has one: the chart opens on the market most of the
     /// layout's drawings are on.
     StandIn {
@@ -272,15 +272,9 @@ pub enum LeftOut {
     /// A compared market with no match.
     Comparison(TvSymbol),
     /// Drawings on a market with no match.
-    DrawingsOfMarket {
-        symbol: TvSymbol,
-        count: usize,
-    },
+    DrawingsOfMarket { symbol: TvSymbol, count: usize },
     /// Drawings of a kind DegenView has no tool for.
-    DrawingsOfTool {
-        class: String,
-        count: usize,
-    },
+    DrawingsOfTool { class: String, count: usize },
     /// Pictures, which TradingView keeps on its servers.
     Pictures(usize),
     /// Positions whose distances cannot be worked out.
@@ -289,13 +283,16 @@ pub enum LeftOut {
     BrokenDrawings(usize),
     /// Drawings whose text was cut to DegenView's limit.
     CutText(usize),
-    Indicator(String),
-    /// An indicator is brought over with DegenView's settings, not TradingView's.
-    IndicatorSettings(String),
+    /// Different indicators of one name; nearly always one.
+    Indicator { name: String, count: usize },
+    /// Different indicators whose names are not known, by whose they are.
+    UnnamedIndicators(StudyKind, usize),
+    /// Different indicators of one name, brought over with DegenView's settings, not TradingView's.
+    IndicatorSettings { name: String, count: usize },
     /// Charts TradingView keeps but its grid does not show.
     HiddenCharts(usize),
     /// A chart type DegenView does not draw.
-    ChartStyle(i64),
+    ChartStyle,
     /// An interval that is not a length of time (ticks, ranges).
     Interval(String),
     /// A watchlist's markets with no match.
@@ -341,8 +338,8 @@ impl LeftOut {
         match self {
             Self::StandIn { .. }
             | Self::CutText(_)
-            | Self::IndicatorSettings(_)
-            | Self::ChartStyle(_)
+            | Self::IndicatorSettings { .. }
+            | Self::ChartStyle
             | Self::Interval(_)
             | Self::Unserved { .. }
             | Self::SameMarket(_)
@@ -356,14 +353,15 @@ impl LeftOut {
             | Self::PostsPlacing(_)
             | Self::PercentBands(_) => true,
             Self::NoChart
-            | Self::Chart(_)
+            | Self::Chart { .. }
             | Self::Comparison(_)
             | Self::DrawingsOfMarket { .. }
             | Self::DrawingsOfTool { .. }
             | Self::Pictures(_)
             | Self::PositionsWithoutPriceStep(_)
             | Self::BrokenDrawings(_)
-            | Self::Indicator(_)
+            | Self::Indicator { .. }
+            | Self::UnnamedIndicators(..)
             | Self::HiddenCharts(_)
             | Self::Markets(_)
             | Self::NoMarket

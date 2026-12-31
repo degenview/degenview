@@ -1381,6 +1381,8 @@ mod indicator_hit_tests;
 #[cfg(test)]
 mod invert_scale_tests;
 #[cfg(test)]
+mod prediction_tests;
+#[cfg(test)]
 mod price_scale_tests;
 
 #[cfg(test)]

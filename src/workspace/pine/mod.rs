@@ -22,7 +22,7 @@ use crate::ui::{self};
 use crate::workspace::WorkspaceAction;
 use crate::workspace::pine::setup::AddOutcome;
 use degenview_market_core::lock::lock;
-use degenview_market_core::{InstrumentId, Timeframe};
+use degenview_market_core::{IndicatorFeed, InstrumentId, Timeframe};
 use degenview_pine::inputs::values::InputValues;
 use eframe::egui;
 use std::collections::HashMap;
@@ -93,8 +93,13 @@ pub enum IndicatorOutcome {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IndicatorError {
     NoSuchChart,
-    /// Any indicator on a chart that takes none (prediction markets, CoinMarketCap).
-    UnsupportedOnLineChart,
+    /// The chart takes no indicators at all (a CoinMarketCap gauge).
+    ChartTakesNone,
+    /// The chart's market gives too little to compute the indicator from (volume or trend flips
+    /// on a prediction market).
+    NeedsBars,
+    /// Pine scripts, the bundled ones included, do not run on the chart (a prediction market).
+    NoScripts,
     /// A period for an indicator that has none (only EMA takes one).
     NoParameters,
     /// An EMA period outside `EMA_PERIODS`.
@@ -187,7 +192,10 @@ impl ChartWorkspace {
             .find(|chart| chart.id == chart_id)
             .ok_or(IndicatorError::NoSuchChart)?;
         if !chart.takes_indicators() {
-            return Err(IndicatorError::UnsupportedOnLineChart);
+            return Err(IndicatorError::ChartTakesNone);
+        }
+        if !kind.works_on(chart.indicator_feed()) {
+            return Err(IndicatorError::NeedsBars);
         }
         if let Some(period) = ema_period {
             if kind != BuiltIn::Ema {
@@ -244,7 +252,10 @@ impl ChartWorkspace {
             .find(|chart| chart.id == chart_id)
             .ok_or(IndicatorError::NoSuchChart)?;
         if !chart.takes_indicators() {
-            return Err(IndicatorError::UnsupportedOnLineChart);
+            return Err(IndicatorError::ChartTakesNone);
+        }
+        if !chart.takes_scripts() {
+            return Err(IndicatorError::NoScripts);
         }
         let script_id = bundled::script_id(indicator);
         // The picker may have added it more than once: it is on the chart when any copy is drawn.
@@ -339,16 +350,16 @@ impl ChartWorkspace {
         action: &ui::chart::indicator_action::Action,
     ) -> bool {
         use ui::chart::indicator_action::Action;
-        // A chart that takes no indicators (a prediction market, a gauge) has none on it to
-        // change, so only adding needs refusing here.
-        let takes_indicators = self
+        // A chart has nothing on it that its market gives too little for, so only adding needs
+        // refusing here.
+        let feed = self
             .charts
             .iter()
             .find(|chart| chart.id == chart_id)
-            .is_some_and(Chart::takes_indicators);
+            .map_or(IndicatorFeed::Nothing, Chart::indicator_feed);
         match action {
             Action::Add(kind) => {
-                let added = takes_indicators
+                let added = kind.works_on(feed)
                     && self.edit_built_ins(chart_id, |config| kind.set_applied(config, true));
                 if added {
                     self.used_indicator(&EntryKey::Native(*kind));
@@ -358,7 +369,7 @@ impl ChartWorkspace {
             Action::Remove(kind) => {
                 self.edit_built_ins(chart_id, |config| kind.set_applied(config, false))
             }
-            Action::AddScript(_) | Action::AddBundled(_) if !takes_indicators => false,
+            Action::AddScript(_) | Action::AddBundled(_) if feed != IndicatorFeed::Bars => false,
             Action::AddScript(script) => {
                 let script = NewScript::new(Some(script.id.clone()), &script.name, &script.source);
                 self.add_script(chart_id, script) != AddOutcome::Refused
@@ -1157,7 +1168,7 @@ mod tests {
     }
 
     #[test]
-    fn a_line_chart_takes_no_indicator() {
+    fn a_line_chart_takes_only_the_indicators_of_one_value_per_bar() {
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(6);
         for (source, symbol) in [
@@ -1169,12 +1180,30 @@ mod tests {
                 .add_chart_for(&InstrumentId::new(source, symbol), &ctx)
                 .chart_id;
             for kind in BuiltIn::ALL {
+                let taken = source.is_prediction_market()
+                    && matches!(kind, BuiltIn::Ema | BuiltIn::Bollinger);
+                let result = workspace.apply_indicator(market, kind, None);
                 assert_eq!(
-                    workspace.apply_indicator(market, kind, None),
-                    Err(IndicatorError::UnsupportedOnLineChart),
+                    result.map(|(outcome, _)| outcome),
+                    if taken {
+                        Ok(IndicatorOutcome::Added)
+                    } else if source.is_prediction_market() {
+                        Err(IndicatorError::NeedsBars)
+                    } else {
+                        Err(IndicatorError::ChartTakesNone)
+                    },
                     "{kind:?} on {source:?}"
                 );
             }
+            let rsi = bundled::find("rsi").unwrap();
+            assert_eq!(
+                workspace.apply_bundled_indicator(market, rsi),
+                Err(if source.is_prediction_market() {
+                    IndicatorError::NoScripts
+                } else {
+                    IndicatorError::ChartTakesNone
+                })
+            );
             assert_eq!(
                 workspace.insert_script(
                     market,
@@ -1289,7 +1318,7 @@ mod tests {
         assert!(!workspace.apply_indicator_action(999, &Action::Add(BuiltIn::Bollinger)));
         assert!(!workspace.apply_indicator_action(999, &Action::AddBundled(macd)));
 
-        // A line chart takes nothing.
+        // A prediction market takes no script and nothing that reads more than a value per bar.
         let line = workspace
             .add_chart_for(
                 &InstrumentId::new(DataSource::Polymarket, "some-market"),
@@ -1297,13 +1326,20 @@ mod tests {
             )
             .chart_id;
         assert!(!workspace.apply_indicator_action(line, &Action::AddBundled(macd)));
-        assert!(!workspace.apply_indicator_action(line, &Action::Add(BuiltIn::Bollinger)));
-        assert!(
-            !workspace
-                .charts
-                .iter()
-                .any(|c| c.id == line && c.indicators.show_bollinger)
-        );
+        assert!(!workspace.apply_indicator_action(line, &Action::Add(BuiltIn::Volume)));
+        assert!(!workspace.apply_indicator_action(line, &Action::Add(BuiltIn::TrendFlips)));
+        let applied = |workspace: &ChartWorkspace| {
+            let chart = workspace.charts.iter().find(|c| c.id == line).unwrap();
+            BuiltIn::ALL
+                .into_iter()
+                .filter(|kind| kind.applied(&chart.indicators))
+                .collect::<Vec<_>>()
+        };
+        assert!(applied(&workspace).is_empty());
+        assert!(workspace.apply_indicator_action(line, &Action::Add(BuiltIn::Bollinger)));
+        assert_eq!(applied(&workspace), [BuiltIn::Bollinger]);
+        workspace.undo(&ctx);
+        assert!(applied(&workspace).is_empty(), "one step to take back");
     }
 
     #[test]

@@ -23139,6 +23139,50 @@ msgid "The {interval} interval isn’t a timeframe here"
 msgstr ""
 
 #: src/ui/tradingview/words.rs
+msgid "{count} script of your own"
+msgid_plural "{count} scripts of your own"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/tradingview/words.rs
+msgid "{count} community script"
+msgid_plural "{count} community scripts"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/tradingview/words.rs
+msgid "{count} financial metric"
+msgid_plural "{count} financial metrics"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator whose name isn’t known"
+msgid_plural "{count} indicators whose names aren’t known"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator named {name}"
+msgid_plural "{count} indicators named {name}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator named {name} is added with its default settings"
+msgid_plural "{count} indicators named {name} are added with their default settings"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Not imported"
+msgstr ""
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Good to know"
+msgstr ""
+
+#: src/ui/tradingview/words.rs
 msgid "The {name} indicator"
 msgstr ""
 
@@ -23147,8 +23191,10 @@ msgid "The {symbol} alert is removed. Its trigger history is kept."
 msgstr ""
 
 #: src/ui/tradingview/words.rs
-msgid "The {symbol} chart: its symbol has no market"
-msgstr ""
+msgid "{count} chart of {symbol}, which has no market"
+msgid_plural "{count} charts of {symbol}, which has no market"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/tradingview/words.rs
 msgid ""
@@ -23396,6 +23442,14 @@ msgstr ""
 
 #: src/model/broker/chart.rs
 msgid "This chart has no market to trade."
+msgstr ""
+
+#: src/ui/chart/indicator_host.rs
+msgid "Pine scripts do not run on this market."
+msgstr ""
+
+#: src/ui/chart/indicator_host.rs
+msgid "This indicator needs highs, lows or volume, which this market does not have."
 msgstr ""
 
 #: src/ui/chart/indicator_host.rs

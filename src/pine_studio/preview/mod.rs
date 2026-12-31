@@ -46,7 +46,7 @@ const REFRESH_INTERVAL: Duration = Duration::from_secs(5);
 /// range wants before them is paged in.
 const CANDLE_LIMIT: u32 = 500;
 
-/// A market the preview can chart: any a script runs on ([`DataSource::takes_indicators`]).
+/// A market the preview can chart: any a script runs on ([`DataSource::takes_scripts`]).
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct PreviewMarket {
     /// The symbol as the chart takes it (a search result's `full_symbol`).

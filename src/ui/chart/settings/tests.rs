@@ -64,10 +64,10 @@ fn coinmarketcap_charts_offer_only_the_pages_that_apply_to_them() {
         Tab::for_market(DataSource::CoinMarketCap, "AAPL"),
         [Tab::Appearance, Tab::Canvas]
     );
-    // A prediction market draws a probability: it takes no indicators and no scripts.
+    // A prediction market draws a probability: enough for an average, not for a script.
     for source in [DataSource::Polymarket, DataSource::Kalshi] {
         let tabs = Tab::for_market(source, "AAPL");
-        assert!(!tabs.contains(&Tab::Indicators), "{source:?}");
+        assert!(tabs.contains(&Tab::Indicators), "{source:?}");
         assert!(!tabs.contains(&Tab::Scripts), "{source:?}");
     }
 }
