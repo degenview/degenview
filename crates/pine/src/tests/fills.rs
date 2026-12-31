@@ -15,17 +15,26 @@ fn run(declaration: &str, body: &str, bars: &[[f64; 4]]) -> Session {
 
 /// [`run`] with `pyramiding` left to the declaration.
 fn run_with(declaration: &str, body: &str, bars: &[[f64; 4]]) -> Session {
-    run_every(60_000, declaration, body, bars)
+    run_on(60_000, 1.0, declaration, body, bars)
 }
 
-/// [`run_with`] on bars `step` milliseconds apart.
-fn run_every(step: i64, declaration: &str, body: &str, bars: &[[f64; 4]]) -> Session {
+/// [`run_with`] on bars `spacing` milliseconds apart.
+fn run_every(spacing: i64, declaration: &str, body: &str, bars: &[[f64; 4]]) -> Session {
+    run_on(spacing, 1.0, declaration, body, bars)
+}
+
+/// [`run_with`] on a market that trades in steps of `lot`.
+fn run_in_steps(lot: f64, declaration: &str, body: &str, bars: &[[f64; 4]]) -> Session {
+    run_on(60_000, lot, declaration, body, bars)
+}
+
+fn run_on(spacing: i64, lot: f64, declaration: &str, body: &str, bars: &[[f64; 4]]) -> Session {
     let source =
         format!("//@version=6\nstrategy(\"S\", initial_capital=1000000, {declaration})\n{body}\n");
     let program = compiler::compile(&source, Limits::default(), &NoLibraries);
     assert!(program.is_valid(), "{:?}", program.diagnostics);
     let symbol = SymbolInfo {
-        min_contract: Some(1.0),
+        min_contract: Some(lot),
         min_tick: Some(0.01),
         ..SymbolInfo::default()
     };
@@ -42,8 +51,8 @@ fn run_every(step: i64, declaration: &str, body: &str, bars: &[[f64; 4]]) -> Ses
         .iter()
         .enumerate()
         .map(|(index, [open, high, low, close])| Kline {
-            open_time: index as i64 * step,
-            close_time: (index as i64 + 1) * step - 1,
+            open_time: index as i64 * spacing,
+            close_time: (index as i64 + 1) * spacing - 1,
             open: *open,
             high: *high,
             low: *low,
@@ -292,6 +301,330 @@ fn pairs(session: &Session) -> Vec<(String, String)> {
         .iter()
         .map(|trade| (trade.entry_id.clone(), trade.exit_id.clone()))
         .collect()
+}
+
+/// The trades closed, by which order, and then those open: `A3>S | S1`.
+fn trades(session: &Session) -> String {
+    let broker = &session.working.broker;
+    let closed: Vec<String> = (broker.closed_trades.iter())
+        .map(|trade| format!("{}{}>{}", trade.entry_id, trade.quantity, trade.exit_id))
+        .collect();
+    let open: Vec<String> = (broker.open_trades.iter())
+        .map(|trade| format!("{}{}", trade.entry_id, trade.quantity))
+        .collect();
+    format!("{} | {}", closed.join(" "), open.join(" "))
+}
+
+/// TradingView, `BINANCE:BTCUSDT` 1m, 25 December 2026: a stop exit and an opposite stop entry at
+/// one price, called on every bar. Each line is a bar, the two levels, the position and the number
+/// of closed trades.
+const SAME_PRICE: &str = include_str!("data/tradingview-same-price-stops.log");
+
+#[test]
+fn a_stop_exit_and_a_stop_entry_at_one_price_both_fill_in_full() {
+    let rows: Vec<Vec<f64>> = SAME_PRICE
+        .lines()
+        .map(|line| line.split(',').map(|cell| cell.parse().unwrap()).collect())
+        .collect();
+    let bars: Vec<[f64; 4]> = rows
+        .iter()
+        .map(|row| [row[0], row[1], row[2], row[3]])
+        .collect();
+    let session = run_with(
+        "pyramiding=0",
+        "hh = ta.highest(high, 5)[1]\n\
+         ll = ta.lowest(low, 5)[1]\n\
+         if bar_index >= 12 and bar_index < 100\n    \
+         strategy.entry(\"L\", strategy.long, stop=hh)\n    \
+         strategy.entry(\"S\", strategy.short, stop=ll)\n    \
+         strategy.exit(\"e\", stop=strategy.position_size > 0 ? ll : hh)\n\
+         if bar_index == 100\n    \
+         strategy.cancel_all()\n    \
+         strategy.close_all()\n\
+         plot(strategy.position_size)\n\
+         plot(strategy.closedtrades)",
+        &bars,
+    );
+    let plots = &session.output().plots;
+    for (bar, row) in rows.iter().enumerate() {
+        let ours = [plots[0].values[bar], plots[1].values[bar]];
+        assert_eq!(ours, [Some(row[6]), Some(row[7])], "bar {bar}");
+    }
+}
+
+#[test]
+fn stops_reached_at_one_price_are_not_made_smaller_by_one_another() {
+    // `A` 3 is open, in some also `B` 2. The orders are past at the next open. TradingView, 26
+    // December 2026: the trades closed there, by which order, and what is open afterwards.
+    let both = "B";
+    for (open, earlier, calls, expected) in [
+        ("", "", "S; e(stop=9)", "A3>S | S1 e3"),
+        ("", "", "e(stop=9); S", "A3>e | S4"),
+        // A call with another level counts, not when the order was first placed.
+        ("", "e(stop=1)", "S; e(stop=9)", "A3>S | S1 e3"),
+        ("", "Low", "e(stop=9); S", "A3>e | S4"),
+        // At an open past both, the level nearer to it goes first.
+        ("", "", "S; e(stop=8)", "A3>e | S4"),
+        ("", "", "e(stop=10); S", "A3>S | S1 e3"),
+        ("", "", "S; e(from_entry='A', stop=9)", "A3>S | S1 e3"),
+        ("", "", "S; e(qty=2, stop=9)", "A3>S | S1 e2"),
+        (
+            "",
+            "",
+            "S; e1(qty=1, stop=9); e2(stop=9)",
+            "A3>S | S1 e11 e22",
+        ),
+        ("", "", "o4; e(stop=9)", "A3>o | o1 e3"),
+        ("", "", "o2; e(stop=9)", "A2>o A1>e | e2"),
+        ("", "", "e(stop=9); o2", "A3>e | o2"),
+        (
+            both,
+            "",
+            "S; e(from_entry='B', stop=9)",
+            "A3>S B2>S | S1 e2",
+        ),
+        (both, "", "S; e(stop=9)", "A3>S B2>S | S1 e3 e2"),
+        (both, "", "o4; e(stop=9)", "A3>o B1>o B1>e | e2 e2"),
+        // A limit is not a stop: it fills after them, and only what is left.
+        ("", "", "S; e(limit=1)", "A3>S | S1"),
+        ("", "", "e(limit=1); S", "A3>S | S1"),
+        ("", "", "Limit; e(stop=9)", "A3>e | S4"),
+        ("", "", "Limit; e(limit=1)", "A3>S | S1"),
+    ] {
+        let line = |call: &str| match call {
+            "" => "0".to_owned(),
+            "S" => "strategy.entry(\"S\", strategy.short, qty=1, stop=9)".to_owned(),
+            "Low" => "strategy.entry(\"S\", strategy.short, qty=1, stop=1)".to_owned(),
+            "Limit" => "strategy.entry(\"S\", strategy.short, qty=1, limit=1)".to_owned(),
+            "o2" | "o4" => format!(
+                "strategy.order(\"o\", strategy.short, qty={}, stop=9)",
+                &call[1..]
+            ),
+            exit => {
+                let (id, rest) = exit.split_once('(').unwrap();
+                format!("strategy.exit(\"{id}\", {}", rest.replace('\'', "\""))
+            }
+        };
+        let calls: Vec<String> = calls.split("; ").map(line).collect();
+        let second = if open == both {
+            "    strategy.entry(\"B\", strategy.long, qty=2)\n"
+        } else {
+            ""
+        };
+        let body = format!(
+            "if bar_index == 0\n    strategy.entry(\"A\", strategy.long, qty=3)\n{second}\
+             if bar_index == 2\n    {}\nif bar_index == 3\n    {}",
+            line(earlier),
+            calls.join("\n    ")
+        );
+        let session = run("", &body, &[[5.0; 4]; 6]);
+        assert_eq!(trades(&session), expected, "{earlier} then {calls:?}");
+    }
+}
+
+#[test]
+fn an_order_called_again_keeps_its_place_unless_the_call_changes_it() {
+    // `A` 3 is open and both stops are reached at once, five bars after the first of them was
+    // placed. TradingView, `BINANCE:BTCUSDT` 1m, 27 December 2026.
+    let sell = "strategy.entry('S', strategy.short, qty=1, stop=9)";
+    let sell_two = "strategy.entry('S', strategy.short, qty=2, stop=9)";
+    let sell_near = "strategy.entry('S', strategy.short, qty=1, stop=9.001 + bar_index * 0.001)";
+    let sell_noted =
+        "strategy.entry('S', strategy.short, qty=1, stop=9, comment=str.tostring(close))";
+    let exit = "strategy.exit('e', stop=9)";
+    let exit_near = "strategy.exit('e', stop=9.001 + bar_index * 0.001)";
+    let exit_noted = "strategy.exit('e', stop=9, comment=str.tostring(bar_index))";
+    let both = "strategy.exit('e', stop=9)\n    strategy.exit('e', 'A', stop=9)";
+    let exit_three = "strategy.exit('e', qty=3, stop=9)";
+    let exit_two = "strategy.exit('e', qty=2, stop=9)";
+    for (first, second, again, expected) in [
+        // The later call of the two on each bar would be the other way round.
+        (exit, sell, [sell, exit], "A3>e | S4"),
+        (sell, exit, [exit, sell], "A3>S | S1 e3"),
+        // Another quantity makes it a new order.
+        (exit_three, sell, [exit_two, exit_two], "A3>S | S1 e2"),
+        (sell_two, exit, [sell, sell], "A3>e | S4"),
+        // Another level on the same tick does not, nor another comment.
+        (exit_near, sell_near, [exit_near, exit_near], "A3>e | S4"),
+        (sell_near, exit_near, [sell_near, sell_near], "A3>S | S1 e3"),
+        (exit_noted, sell, [exit_noted, exit_noted], "A3>e | S4"),
+        (sell_noted, exit, [sell_noted, sell_noted], "A3>S | S1 e3"),
+        // Two exits with one id that take the entry from each other.
+        (both, sell, [both, both], "A3>e | S4"),
+    ] {
+        let body = format!(
+            "if bar_index == 0\n    strategy.entry('A', strategy.long, qty=3)\n\
+             if bar_index == 2\n    {first}\n\
+             if bar_index == 3\n    {second}\n\
+             if bar_index >= 4 and bar_index <= 6\n    {}\n    {}",
+            again[0], again[1]
+        );
+        let mut bars = [[15.0; 4]; 9];
+        bars[7] = [15.0, 15.0, 5.0, 5.0];
+        bars[8] = [5.0; 4];
+        let session = run("", &body, &bars);
+        assert_eq!(trades(&session), expected, "{first}, {second}, {again:?}");
+    }
+}
+
+#[test]
+fn an_entry_whose_default_size_moves_with_the_equity_is_a_new_order_each_time() {
+    // The same day. `S` is called first and on every bar, the exit once: the exit fills first, as
+    // the profit of `A` has changed the size of `S` since.
+    let body = "if bar_index == 0\n    strategy.entry('A', strategy.long, qty=300)\n\
+                if bar_index >= 2 and bar_index <= 6\n    \
+                strategy.entry('S', strategy.short, stop=9)\n\
+                if bar_index == 3\n    strategy.exit('e', stop=9)";
+    let mut bars: Vec<[f64; 4]> = (0..9).map(|bar| [15.0 + f64::from(bar); 4]).collect();
+    bars[7] = [22.0, 22.0, 5.0, 5.0];
+    bars[8] = [5.0; 4];
+    let session = run(
+        ", default_qty_type=strategy.percent_of_equity, default_qty_value=50",
+        body,
+        &bars,
+    );
+    let first = &session.working.broker.closed_trades[0];
+    assert_eq!((first.exit_id.as_str(), first.quantity), ("e", 300.0));
+}
+
+#[test]
+fn stops_at_one_price_under_other_rules() {
+    // As above, with `A` 3 and, where `B` is named, `B` 2. TradingView, 26 December 2026.
+    let any = ", close_entries_rule=\"ANY\"";
+    let long_only = "strategy.risk.allow_entry_in(strategy.direction.long)\n";
+    let second = "    strategy.entry(\"B\", strategy.long, qty=2)\n";
+    let sell = |quantity: u32| {
+        format!("    strategy.order(\"o\", strategy.short, qty={quantity}, stop=9)\n")
+    };
+    let entry = "    strategy.entry(\"S\", strategy.short, qty=1, stop=9)\n";
+    let exit = "    strategy.exit(\"e\", stop=9)\n";
+    let of = |id: &str| format!("    strategy.exit(\"e\", \"{id}\", stop=9)\n");
+    for (rule, body, calls, expected) in [
+        // Under `ANY` an exit takes its own entry's trades first and then the others.
+        (any, second, sell(3) + &of("A"), "A3>o B2>e | e1"),
+        (any, second, entry.to_owned() + exit, "A3>S B2>S | S1 e3 e2"),
+        (
+            any,
+            second,
+            entry.to_owned() + &of("A"),
+            "A3>S B2>S | S1 e3",
+        ),
+        (any, second, sell(2) + &of("A"), "A2>o A1>e B2>e | "),
+        (any, second, sell(4) + exit, "A3>o B1>o B1>e | e2 e2"),
+        (any, second, sell(1) + &of("B"), "A1>o B2>e | A2"),
+        (any, second, sell(4) + &of("B"), "A3>o B1>o B1>e | e1"),
+        // A forbidden entry opens nothing of its own, but keeps its reversal.
+        ("", long_only, entry.to_owned() + exit, "A3>S | e3"),
+        ("", long_only, exit.to_owned() + entry, "A3>e | S3"),
+        ("", long_only, sell(2) + exit, "A2>o A1>e | e2"),
+        ("", long_only, entry.to_owned(), "A3>S | "),
+    ] {
+        let (rules, more) = if body == second {
+            ("", second)
+        } else {
+            (body, "")
+        };
+        let source = format!(
+            "{rules}if bar_index == 0\n    strategy.entry(\"A\", strategy.long, qty=3)\n{more}\
+             if bar_index == 2\n{calls}"
+        );
+        let session = run(rule, &source, &[[5.0; 4]; 5]);
+        assert_eq!(trades(&session), expected, "{calls}");
+    }
+}
+
+#[test]
+fn an_exit_opens_nothing_for_what_rounding_leaves() {
+    // `A` less the size of `B` and back is not `A` again to the last bit.
+    let session = run_in_steps(
+        0.01,
+        "pyramiding=5",
+        "if bar_index == 0\n    \
+         strategy.entry(\"A\", strategy.long, qty=14348.72)\n    \
+         strategy.entry(\"B\", strategy.long, qty=5084.05)\n\
+         if bar_index == 2\n    \
+         strategy.exit(\"eB\", \"B\", stop=9)\n    \
+         strategy.exit(\"eA\", \"A\", stop=9)",
+        &[[5.0; 4]; 5],
+    );
+    let broker = &session.working.broker;
+    assert_eq!(
+        (broker.closed_trades.len(), broker.open_trades.len()),
+        (3, 0)
+    );
+}
+
+#[test]
+fn an_open_past_several_levels_fills_the_nearest_first() {
+    // TradingView, 26 December 2026. The market opens at 100. An order is `s` or `b` to sell or buy
+    // at a stop, `S` or `B` at a limit, with the level; the result is the order they fill in.
+    for (calls, expected) in [
+        ("s210 s200 s220", "s200 s210 s220"),
+        ("s200 s220 s210", "s200 s210 s220"),
+        ("b45 b50 b40", "b50 b45 b40"),
+        ("S45 S50 S40", "S50 S45 S40"),
+        ("B210 B200 B220", "B200 B210 B220"),
+        ("S99 s220 s200 S98", "s200 s220 S99 S98"),
+        ("B102 b50 B101 b99", "b99 b50 B101 B102"),
+        // Buys go before sells however far their level is.
+        ("s101 b50", "b50 s101"),
+        ("b99 s200", "b99 s200"),
+        ("S99 B200", "B200 S99"),
+        ("s120 s101 b90", "b90 s101 s120"),
+    ] {
+        let orders: Vec<String> = (calls.split(' '))
+            .map(|id| {
+                let (kind, level) = id.split_at(1);
+                let side = if kind.eq_ignore_ascii_case("b") {
+                    "long"
+                } else {
+                    "short"
+                };
+                let at = if kind.chars().all(char::is_lowercase) {
+                    "stop"
+                } else {
+                    "limit"
+                };
+                format!("    strategy.order(\"{id}\", strategy.{side}, qty=1, {at}={level})")
+            })
+            .collect();
+        let body = format!("if bar_index == 0\n{}", orders.join("\n"));
+        let session = run("", &body, &[[100.0; 4]; 2]);
+        let broker = &session.working.broker;
+        // A trade closed by a later order names both, in turn.
+        let mut filled: Vec<String> = Vec::new();
+        for trade in broker.closed_trades.iter() {
+            filled.push(trade.entry_id.clone());
+            filled.push(trade.exit_id.clone());
+        }
+        filled.extend(
+            broker
+                .open_trades
+                .iter()
+                .map(|trade| trade.entry_id.clone()),
+        );
+        assert_eq!(filled.join(" "), expected, "{calls}");
+    }
+}
+
+#[test]
+fn a_stop_reached_after_another_closed_the_position_does_not_fill() {
+    // The same day: the entry's level lies above the exit's, so the price is there first.
+    let session = run(
+        "",
+        "if bar_index == 0\n    \
+         strategy.entry(\"A\", strategy.long, qty=3)\n\
+         if bar_index == 2\n    \
+         strategy.entry(\"S\", strategy.short, qty=1, stop=290)\n    \
+         strategy.exit(\"e\", stop=289)",
+        &[
+            [300.0; 4],
+            [300.0; 4],
+            [300.0; 4],
+            [300.0, 301.0, 280.0, 300.0],
+        ],
+    );
+    assert_eq!(position(&session), -1.0);
 }
 
 #[test]

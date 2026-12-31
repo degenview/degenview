@@ -108,6 +108,19 @@ fn take_from(list: &mut Vec<(&str, f64)>, entry: Option<&str>, mut quantity: f64
     quantity
 }
 
+/// One fill of a `strategy.exit`.
+struct ExitFill {
+    /// The entry it is for, which may be closed already.
+    lot: usize,
+    /// The side it closes.
+    is_long: bool,
+    quantity: f64,
+    via_stop: bool,
+    /// Whether it sells all of `quantity` even where its entry no longer holds that much, as a stop
+    /// filled beside an entry's does ([`Broker::stops_beside`]).
+    in_full: bool,
+}
+
 /// What an order that closes trades fills with.
 struct CloseFill<'a> {
     price: f64,
@@ -367,7 +380,9 @@ pub struct Order {
     pub loss_ticks: Option<f64>,
     pub sequence: usize,
     /// The `sequence` it counts as called at: of the first of the pending entries or orders it
-    /// replaced, or of the latest `close_all` call made while it waits. Else its own.
+    /// replaced, or of the latest `close_all` call made while it waits. Else its own, which for an
+    /// exit is that of the latest call that changed it, where `sequence` is its turn (see
+    /// `place_exit`).
     pub called: usize,
     /// `comment`: shown with the order's trade; an exit's `comment_profit` and `comment_loss` take
     /// its place when the profit or the loss level fills it.
@@ -422,6 +437,26 @@ impl Order {
         self.id == other.id && self.from_entry == other.from_entry
     }
 
+    /// Whether `other`, placed with the same id, asks for the same at the same ticks. Such a call
+    /// changes nothing on TradingView: the order keeps its place among those that fill at one
+    /// price. One that asks for something else takes the place of a new order.
+    fn same_terms(&self, other: &Order, mintick: f64) -> bool {
+        // An entry's levels are on ticks already, an exit's where they are used.
+        let levels = |order: &Order| match self.covered_side {
+            Some(is_long) if self.kind == OrderKind::Exit => {
+                exit_ticks(is_long, order.stop, order.limit, mintick)
+            }
+            _ => (order.stop, order.limit),
+        };
+        self.kind == other.kind
+            && self.is_long == other.is_long
+            && self.quantity == other.quantity
+            && self.quantity_percent == other.quantity_percent
+            && levels(self) == levels(other)
+            && self.profit_ticks == other.profit_ticks
+            && self.loss_ticks == other.loss_ticks
+    }
+
     /// Whether this exit order can close the open entry `lot`.
     fn covers(&self, lot: &Lot) -> bool {
         self.protects(&lot.entry_id) && self.covered_side.is_none_or(|long| long == lot.is_long)
@@ -458,17 +493,35 @@ pub struct Trigger {
     pub action: TriggerAction,
     pub price: f64,
     pub distance: f64,
+    /// How far the price is already past the level, as at an open that jumped it.
+    pub gap: f64,
     pub buys: bool,
     pub sequence: usize,
 }
 
 impl Trigger {
-    fn is_buy_stop(&self) -> bool {
-        let stop = matches!(
+    /// What fills first, lowest first: what the price reaches first. Of those at one price, stops go
+    /// before limits, then buys before sells, then the level the price is least far past, then the
+    /// order called earlier. One called again counts from there if the call changed it
+    /// ([`Order::same_terms`]).
+    fn rank(&self) -> (f64, bool, bool, f64, usize) {
+        let stop = match self.action {
+            TriggerAction::FillEntry(_, stop) | TriggerAction::Exit(_, _, stop) => stop,
+            TriggerAction::Activate(_) => true,
+        };
+        (self.distance, !stop, !self.buys, self.gap, self.sequence)
+    }
+
+    /// Whether it fills an order at its stop.
+    fn is_stop_fill(&self) -> bool {
+        matches!(
             self.action,
             TriggerAction::FillEntry(_, true) | TriggerAction::Exit(_, _, true)
-        );
-        self.buys && stop
+        )
+    }
+
+    fn is_buy_stop(&self) -> bool {
+        self.buys && self.is_stop_fill()
     }
 }
 
@@ -848,6 +901,13 @@ impl Broker {
             OrderKind::Close => return self.place_close(order),
             OrderKind::CloseAll => return self.place_close_all(order),
             OrderKind::Entry | OrderKind::Order => {}
+        }
+        let replaced = |other: &&Order| other.kind.is_entry_like() && other.id == order.id;
+        if !order.is_market()
+            && let Some(replaced) = self.orders.iter().find(replaced)
+            && order.same_terms(replaced, self.mintick)
+        {
+            order.sequence = replaced.sequence;
         }
         // `retain` keeps what is true: drop the pending entry or order this one replaces, and
         // nothing else.
@@ -1239,6 +1299,9 @@ impl Broker {
             });
         // With the same id, a call for one entry takes it from the one for every entry, and a
         // call for every entry takes them all back. It inherits the earliest turn it takes over.
+        // Taken over as it was, it also keeps its place among what fills at one price.
+        let mintick = self.mintick;
+        let mut unchanged: Option<usize> = None;
         let mut turn: Option<usize> = None;
         let mut take_turn = |sequence: usize| {
             turn = Some(turn.map_or(sequence, |turn| turn.min(sequence)));
@@ -1250,6 +1313,9 @@ impl Broker {
                     && other.from_entry.is_some();
                 if taken_back {
                     take_turn(other.sequence);
+                    if order.same_terms(other, mintick) {
+                        unchanged = Some(other.called);
+                    }
                 }
                 !taken_back
             }),
@@ -1262,6 +1328,9 @@ impl Broker {
                     {
                         other.overridden.push(entry.clone());
                         take_turn(other.sequence);
+                        if order.same_terms(other, mintick) {
+                            unchanged = Some(other.called);
+                        }
                     }
                 }
             }
@@ -1269,8 +1338,11 @@ impl Broker {
         let existing = self.orders.iter().position(|other| pending(other, &order));
         // A changed exit keeps its turn at the quantity it reserves (see `exit_quantity`).
         if let Some(index) = existing {
-            take_turn(self.orders[index].sequence);
+            let waiting = &self.orders[index];
+            take_turn(waiting.sequence);
+            unchanged = order.same_terms(waiting, mintick).then_some(waiting.called);
         }
+        order.called = unchanged.unwrap_or(order.called);
         order.sequence = turn.unwrap_or(order.sequence);
         match existing {
             Some(index) => self.orders[index] = order,
@@ -1377,6 +1449,7 @@ impl Broker {
             else {
                 return;
             };
+            let beside = self.stops_beside(&trigger, start, end, buy_stops_only, context);
             start = trigger.price;
             // The trades open now have been this far; one this trigger opens starts here.
             self.touch(start);
@@ -1385,6 +1458,80 @@ impl Broker {
             if one_price {
                 self.note_shortfall(start);
             }
+            for (trigger, quantity) in beside {
+                self.apply_beside(trigger, quantity, context);
+                self.cull_exits();
+                if one_price {
+                    self.note_shortfall(start);
+                }
+            }
+        }
+    }
+
+    /// The other stops on the side of `trigger` that its price reaches, where `trigger` is the
+    /// stop of an entry or order: a stop reached is a market order, and none of them is made
+    /// smaller by one that fills before it. In the order they fill, an exit with the quantity it
+    /// closes.
+    fn stops_beside(
+        &self,
+        trigger: &Trigger,
+        from: f64,
+        to: f64,
+        buy_stops_only: bool,
+        context: &BarContext,
+    ) -> Vec<(Trigger, f64)> {
+        let TriggerAction::FillEntry(entry, true) = &trigger.action else {
+            return Vec::new();
+        };
+        let mut beside = Vec::new();
+        self.each_trigger(from, to, context.mintick, buy_stops_only, &mut |other| {
+            let quantity = match &other.action {
+                TriggerAction::Exit(exit, number, true) => self
+                    .lots
+                    .iter()
+                    .find(|lot| lot.number == *number)
+                    .map_or(0.0, |lot| self.exit_quantity(exit, lot)),
+                TriggerAction::FillEntry(order, true) if order.sequence != entry.sequence => 0.0,
+                _ => return,
+            };
+            if other.buys == trigger.buys && other.distance == trigger.distance {
+                beside.push((other, quantity));
+            }
+        });
+        // Alone, entries go one after another as they always do.
+        if !beside.iter().any(|(_, quantity)| *quantity > 0.0) {
+            return Vec::new();
+        }
+        beside.sort_by(|(a, _), (b, _)| {
+            a.rank()
+                .partial_cmp(&b.rank())
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        beside
+    }
+
+    /// Fills a stop that [`Self::stops_beside`] found, an exit for all of its `quantity`.
+    fn apply_beside(&mut self, trigger: Trigger, quantity: f64, context: &BarContext) {
+        match trigger.action {
+            TriggerAction::Exit(order, lot, _) => {
+                let exit = ExitFill {
+                    lot,
+                    is_long: !trigger.buys,
+                    quantity,
+                    via_stop: true,
+                    in_full: true,
+                };
+                self.apply_exit(order, exit, trigger.price, context);
+            }
+            TriggerAction::FillEntry(order, _) => {
+                // As it is now: a fill before it can have cancelled or shrunk it.
+                let waiting = self.orders.iter().find(|o| o.sequence == order.sequence);
+                if let Some(order) = waiting.cloned() {
+                    let action = TriggerAction::FillEntry(order, true);
+                    self.apply(Trigger { action, ..trigger }, context);
+                }
+            }
+            TriggerAction::Activate(_) => {}
         }
     }
 
@@ -1772,7 +1919,8 @@ impl Broker {
 
         match order.kind {
             OrderKind::Entry => {
-                // `allow_entry_in`: an entry against the allowed direction only closes the other side.
+                // `allow_entry_in`: an entry against the allowed direction has no size of its own. It
+                // closes the other side, and sells what it was to reverse even if that is gone.
                 let forbidden = self
                     .risk
                     .allowed_direction
@@ -1792,7 +1940,7 @@ impl Broker {
                 } else {
                     held_opposite.min(total)
                 };
-                let opening = if forbidden { 0.0 } else { total - closing };
+                let opening = (total - closing).max(0.0);
                 if self.fill(&order, quantity, closing, opening, price, context) {
                     self.note_fill();
                     self.apply_oca(&order, quantity, price);
@@ -2093,13 +2241,28 @@ impl Broker {
         buy_stops_only: bool,
     ) -> Option<Trigger> {
         let mut best: Option<Trigger> = None;
+        self.each_trigger(from, to, mintick, buy_stops_only, &mut |trigger| {
+            consider(&mut best, trigger);
+        });
+        best
+    }
+
+    /// Hands over everything the price reaches on its way.
+    fn each_trigger(
+        &self,
+        from: f64,
+        to: f64,
+        mintick: f64,
+        buy_stops_only: bool,
+        found: &mut dyn FnMut(Trigger),
+    ) {
         let wanted = |candidate: &Trigger| !buy_stops_only || candidate.is_buy_stop();
         for order in &self.orders {
             match order.kind {
                 OrderKind::Entry | OrderKind::Order => {
                     let candidate = entry_trigger(order, from, to);
                     if let Some(candidate) = candidate.filter(wanted) {
-                        consider(&mut best, candidate);
+                        found(candidate);
                     }
                 }
                 OrderKind::Exit => {
@@ -2112,38 +2275,33 @@ impl Broker {
                             && !(buy_stops_only && lot.is_long)
                             && let Some(hit) = reach(stop, !lot.is_long, from, to)
                         {
-                            consider(
-                                &mut best,
-                                Trigger {
-                                    action: TriggerAction::Exit(order.clone(), lot.number, true),
-                                    price: hit.0,
-                                    distance: hit.1,
-                                    buys: !lot.is_long,
-                                    sequence: order.sequence,
-                                },
-                            );
+                            found(Trigger {
+                                action: TriggerAction::Exit(order.clone(), lot.number, true),
+                                price: hit.0,
+                                distance: hit.1,
+                                gap: hit.2,
+                                buys: !lot.is_long,
+                                sequence: order.called,
+                            });
                         }
                         if !buy_stops_only
                             && let Some(limit) = limit
                             && let Some(hit) = reach(limit, lot.is_long, from, to)
                         {
-                            consider(
-                                &mut best,
-                                Trigger {
-                                    action: TriggerAction::Exit(order.clone(), lot.number, false),
-                                    price: hit.0,
-                                    distance: hit.1,
-                                    buys: !lot.is_long,
-                                    sequence: order.sequence,
-                                },
-                            );
+                            found(Trigger {
+                                action: TriggerAction::Exit(order.clone(), lot.number, false),
+                                price: hit.0,
+                                distance: hit.1,
+                                gap: hit.2,
+                                buys: !lot.is_long,
+                                sequence: order.called,
+                            });
                         }
                     }
                 }
                 OrderKind::Close | OrderKind::CloseAll => {}
             }
         }
-        best
     }
 
     fn apply(&mut self, trigger: Trigger, context: &BarContext) {
@@ -2161,8 +2319,18 @@ impl Broker {
                 self.orders.retain(|o| o.sequence != order.sequence);
                 self.execute_entry(order, trigger.price, via_stop, context);
             }
-            TriggerAction::Exit(order, lot, via_stop) => {
-                self.apply_exit(order, lot, via_stop, trigger.price, context);
+            TriggerAction::Exit(order, number, via_stop) => {
+                let Some(lot) = self.lots.iter().find(|lot| lot.number == number) else {
+                    return;
+                };
+                let exit = ExitFill {
+                    lot: number,
+                    is_long: lot.is_long,
+                    quantity: self.exit_quantity(&order, lot),
+                    via_stop,
+                    in_full: false,
+                };
+                self.apply_exit(order, exit, trigger.price, context);
             }
         }
     }
@@ -2201,21 +2369,27 @@ impl Broker {
         reserve(exit, left)
     }
 
+    /// Fills `order` as `exit` says. One filled in full takes what its entry holds, then the oldest
+    /// of what else is open on that side, also under `ANY`, and opens the other side with the rest
+    /// under the exit's id.
     fn apply_exit(
         &mut self,
         order: Order,
-        number: usize,
-        via_stop: bool,
+        exit: ExitFill,
         trigger_price: f64,
         context: &BarContext,
     ) {
-        let Some(index) = self.lots.iter().position(|lot| lot.number == number) else {
-            return;
-        };
-        let quantity = self.exit_quantity(&order, &self.lots[index]);
-        let is_long = self.lots[index].is_long;
+        let ExitFill {
+            lot: number,
+            is_long,
+            quantity,
+            via_stop,
+            in_full,
+        } = exit;
         // Its one fill on this entry: what the close leaves open is not this order's any more.
-        self.lots[index].exits_filled.push(order.id.clone());
+        if let Some(lot) = self.lots.iter_mut().find(|lot| lot.number == number) {
+            lot.exits_filled.push(order.id.clone());
+        }
         let price = if via_stop {
             self.slipped(trigger_price, !is_long, context.mintick)
         } else {
@@ -2232,20 +2406,57 @@ impl Broker {
             .filter(|comment| !comment.is_empty())
             .unwrap_or(&order.comment)
             .clone();
-        let closed = self.close(
-            Closing::Lot(number),
-            Some(quantity),
-            CloseFill {
-                price,
-                opening: 0.0,
-                exit_id: &order.id,
-                exit_comment: &comment,
-            },
-            context,
-        );
-        if closed {
-            self.note_fill();
+        let fill = |opening: f64| CloseFill {
+            price,
+            opening,
+            exit_id: &order.id,
+            exit_comment: &comment,
+        };
+        if !in_full {
+            if self.close(Closing::Lot(number), Some(quantity), fill(0.0), context) {
+                self.note_fill();
+            }
+            return;
         }
+        let any = self.settings.close_any_entry;
+        let held = |own: bool| -> f64 {
+            self.open_trades
+                .iter()
+                .filter(|trade| trade.is_long == is_long)
+                .filter(|trade| !any || (trade.number == number) == own)
+                .map(|trade| trade.quantity)
+                .sum()
+        };
+        // Without `ANY` every trade is anyone's to take, the oldest first.
+        let from_own = quantity.min(held(true));
+        let from_others = if any {
+            (quantity - from_own).min(held(false))
+        } else {
+            0.0
+        };
+        let opening = quantity - from_own - from_others;
+        for (closing, part) in [
+            (Closing::Lot(number), from_own),
+            (Closing::Oldest, from_others),
+        ] {
+            if part > EPSILON {
+                self.close(closing, Some(part), fill(quantity - part), context);
+            }
+        }
+        // More than what rounding leaves of the subtraction.
+        if opening > EPSILON * quantity.max(1.0) {
+            // Two of its fills can open a trade each, so each has a number of its own.
+            let sequence = self.next_sequence;
+            self.next_sequence += 1;
+            let other_side = Order {
+                is_long: !is_long,
+                sequence,
+                comment: comment.clone(),
+                ..order.clone()
+            };
+            self.open(&other_side, opening, quantity, price, context);
+        }
+        self.note_fill();
     }
 }
 
@@ -2255,24 +2466,14 @@ impl Default for Broker {
     }
 }
 
-/// The earliest trigger wins; ties go to the older order.
-/// Keeps the trigger the price reaches first. Of those at one price, stops go before limits, then
-/// buys before sells, then the order placed earlier.
+/// Keeps the trigger that fills first ([`Trigger::rank`]).
 fn consider(best: &mut Option<Trigger>, candidate: Trigger) {
-    let rank = |trigger: &Trigger| {
-        let stop = match trigger.action {
-            TriggerAction::FillEntry(_, stop) | TriggerAction::Exit(_, _, stop) => stop,
-            TriggerAction::Activate(_) => true,
-        };
-        (trigger.distance, !stop, !trigger.buys, trigger.sequence)
-    };
     if best
         .as_ref()
-        .is_some_and(|current| rank(current) <= rank(&candidate))
+        .is_none_or(|current| candidate.rank() < current.rank())
     {
-        return;
+        *best = Some(candidate);
     }
-    *best = Some(candidate);
 }
 
 /// The bar as the broker trades it, every price on a tick.
@@ -2283,20 +2484,22 @@ fn bar_on_ticks(mut bar: Kline, mintick: f64) -> Kline {
     bar
 }
 
-fn reach(level: f64, at_or_above: bool, p0: f64, p1: f64) -> Option<(f64, f64)> {
+/// Where the price reaches `level` on its way from `p0` to `p1`: the price, how far away that is and
+/// how far `p0` is past the level.
+fn reach(level: f64, at_or_above: bool, p0: f64, p1: f64) -> Option<(f64, f64, f64)> {
     if at_or_above {
         if p0 >= level {
-            return Some((p0, 0.0));
+            return Some((p0, 0.0, p0 - level));
         }
         if p1 >= level {
-            return Some((level, level - p0));
+            return Some((level, level - p0, 0.0));
         }
     } else {
         if p0 <= level {
-            return Some((p0, 0.0));
+            return Some((p0, 0.0, level - p0));
         }
         if p1 <= level {
-            return Some((level, p0 - level));
+            return Some((level, p0 - level, 0.0));
         }
     }
     None
@@ -2315,6 +2518,7 @@ fn entry_trigger(order: &Order, from: f64, to: f64) -> Option<Trigger> {
             action,
             price: hit.0,
             distance: hit.1,
+            gap: hit.2,
             buys: order.is_long,
             sequence: order.sequence,
         });
@@ -2327,6 +2531,7 @@ fn entry_trigger(order: &Order, from: f64, to: f64) -> Option<Trigger> {
             action: TriggerAction::FillEntry(order.clone(), false),
             price: hit.0,
             distance: hit.1,
+            gap: hit.2,
             buys: order.is_long,
             sequence: order.sequence,
         });
@@ -2346,10 +2551,20 @@ fn exit_levels(order: &Order, lot: &Lot, mintick: f64) -> (Option<f64>, Option<f
             .loss_ticks
             .map(|ticks| lot.entry_price - direction * ticks * mintick)
     });
-    // Where the exit sells, the limit is a level to rise to and the stop one to fall to.
+    exit_ticks(lot.is_long, stop, limit, mintick)
+}
+
+/// The stop and the limit of an exit from the `is_long` side, on ticks. Where the exit sells, the
+/// limit is a level to rise to and the stop one to fall to.
+fn exit_ticks(
+    is_long: bool,
+    stop: Option<f64>,
+    limit: Option<f64>,
+    mintick: f64,
+) -> (Option<f64>, Option<f64>) {
     (
-        stop.map(|price| on_tick(price, mintick, Tick::reached_from(!lot.is_long))),
-        limit.map(|price| on_tick(price, mintick, Tick::reached_from(lot.is_long))),
+        stop.map(|price| on_tick(price, mintick, Tick::reached_from(!is_long))),
+        limit.map(|price| on_tick(price, mintick, Tick::reached_from(is_long))),
     )
 }
 
