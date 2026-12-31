@@ -357,7 +357,7 @@ fn typing_dots(ui: &mut Ui) {
         let tint = theme::with_alpha(theme::text_secondary(), 0.45 + 0.45 * lift);
         ui.painter().circle_filled(centre, RADIUS, tint);
     }
-    ui.ctx().request_repaint();
+    kit::loading::next_frame(ui.ctx());
 }
 
 /// How much of the window's width a bubble may take, so the other side stays visible.

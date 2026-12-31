@@ -484,7 +484,7 @@ pub(crate) fn loading_pill(ui: &Ui, area: Rect, message: &str) {
     );
     // A spinner drawn in place: a quarter turn of arc that keeps turning.
     let time = ui.ctx().input(|input| input.time) as f32;
-    ui.ctx().request_repaint();
+    kit::loading::next_frame(ui.ctx());
     let start = time * 5.0;
     ui.painter().add(Shape::line(
         crate::ui::portfolio::charts::arc(
