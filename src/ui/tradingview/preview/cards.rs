@@ -122,7 +122,8 @@ fn fallback_choice(ui: &mut Ui, layout: &str, fallback: &Fallback, actions: &mut
     }
 }
 
-/// What is not brought over, then what comes over changed, set apart from the item itself.
+/// What is not brought over, then what comes over changed, each under its heading, set apart from
+/// the item itself.
 fn notes(ui: &mut Ui, entries: &[LeftOut]) {
     if entries.is_empty() {
         return;
@@ -137,31 +138,50 @@ fn notes(ui: &mut Ui, entries: &[LeftOut]) {
             ui.spacing_mut().item_spacing.y = 4.0;
             let (changed, dropped): (Vec<_>, Vec<_>) =
                 entries.iter().partition(|entry| entry.is_change());
-            for entry in dropped.into_iter().chain(changed) {
-                ui.horizontal_top(|ui| {
-                    ui.spacing_mut().item_spacing.x = 8.0;
-                    let (icon, tint) = if entry.is_change() {
-                        (Icon::InfoCircle, theme::text_secondary())
-                    } else {
-                        (Icon::TriangleFill, theme::REPLAY)
-                    };
-                    let (mark, _) = ui.allocate_exact_size(vec2(12.0, 14.0), Sense::hover());
-                    icons::paint(
-                        ui.painter(),
-                        egui::Rect::from_center_size(mark.center(), Vec2::splat(11.0)),
-                        icon,
-                        tint,
-                    );
-                    ui.add(
-                        egui::Label::new(kit::text(
-                            words::left_out(entry),
-                            kit::size::CAPTION + 0.5,
-                            kit::REGULAR,
-                            theme::text_secondary(),
-                        ))
-                        .wrap(),
-                    );
-                });
+            let mut spaced = false;
+            for (heading, entries) in [
+                (tr!("Not imported"), dropped),
+                (tr!("Good to know"), changed),
+            ] {
+                if entries.is_empty() {
+                    continue;
+                }
+                if spaced {
+                    ui.add_space(6.0);
+                }
+                spaced = true;
+                ui.label(kit::text(
+                    heading,
+                    kit::size::CAPTION + 0.5,
+                    kit::MEDIUM,
+                    theme::text_primary(),
+                ));
+                for entry in entries {
+                    ui.horizontal_top(|ui| {
+                        ui.spacing_mut().item_spacing.x = 8.0;
+                        let (icon, tint) = if entry.is_change() {
+                            (Icon::InfoCircle, theme::text_secondary())
+                        } else {
+                            (Icon::TriangleFill, theme::REPLAY)
+                        };
+                        let (mark, _) = ui.allocate_exact_size(vec2(12.0, 14.0), Sense::hover());
+                        icons::paint(
+                            ui.painter(),
+                            egui::Rect::from_center_size(mark.center(), Vec2::splat(11.0)),
+                            icon,
+                            tint,
+                        );
+                        ui.add(
+                            egui::Label::new(kit::text(
+                                words::left_out(entry),
+                                kit::size::CAPTION + 0.5,
+                                kit::REGULAR,
+                                theme::text_secondary(),
+                            ))
+                            .wrap(),
+                        );
+                    });
+                }
             }
         });
 }

@@ -19269,6 +19269,44 @@ msgid "The {interval} interval isn’t a timeframe here"
 msgstr "{interval} 週期在這裡不是可用的週期"
 
 #: src/ui/tradingview/words.rs
+msgid "{count} script of your own"
+msgid_plural "{count} scripts of your own"
+msgstr[0] "{count} 個你自己的腳本"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} community script"
+msgid_plural "{count} community scripts"
+msgstr[0] "{count} 個社群腳本"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} financial metric"
+msgid_plural "{count} financial metrics"
+msgstr[0] "{count} 個財務指標"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator whose name isn’t known"
+msgid_plural "{count} indicators whose names aren’t known"
+msgstr[0] "{count} 個名稱未知的指標"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator named {name}"
+msgid_plural "{count} indicators named {name}"
+msgstr[0] "{count} 個名為 {name} 的指標"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator named {name} is added with its default settings"
+msgid_plural "{count} indicators named {name} are added with their default settings"
+msgstr[0] "{count} 個名為 {name} 的指標以預設設定新增"
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Not imported"
+msgstr "不會匯入"
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Good to know"
+msgstr "請注意"
+
+#: src/ui/tradingview/words.rs
 msgid "The {name} indicator"
 msgstr "{name} 指標"
 
@@ -19277,8 +19315,9 @@ msgid "The {symbol} alert is removed. Its trigger history is kept."
 msgstr "{symbol} 提醒已移除，觸發歷史仍會保留。"
 
 #: src/ui/tradingview/words.rs
-msgid "The {symbol} chart: its symbol has no market"
-msgstr "{symbol} 圖表：該標的沒有對應市場"
+msgid "{count} chart of {symbol}, which has no market"
+msgid_plural "{count} charts of {symbol}, which has no market"
+msgstr[0] "{count} 個 {symbol} 圖表：該標的沒有對應市場"
 
 #: src/ui/tradingview/words.rs
 msgid "The {symbol} chart: its symbol has no market, so it opens on {market} ({exchange}), where most of the drawings are"

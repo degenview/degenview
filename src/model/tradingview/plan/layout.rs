@@ -11,15 +11,17 @@ use crate::model::drawings::groups as drawing_groups;
 use crate::model::drawings::market::MarketDrawings;
 use crate::model::drawings::synced::SyncedDrawing;
 use crate::model::indicators::EMA_PERIODS;
-use crate::model::pine::bundled;
+use crate::model::pine::bundled::{self, BundledIndicator};
 use crate::model::pine::instance::PineInstance;
 use crate::model::tradingview::drawing::RawDrawing;
-use crate::model::tradingview::library::{Layout, LayoutChart, Library, Study};
+use crate::model::tradingview::library::{
+    Layout, LayoutChart, Library, Study, StudyKind, StudyName,
+};
 use crate::model::tradingview::{TvSymbol, interval};
 use crate::model::{BuiltIn, ChartAppearance, Drawing, IndicatorConfig, PersistedChart};
 use degenview_chart_core::grid::ChartColumn;
 use degenview_market_core::{DataSource, InstrumentId, Timeframe};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// TradingView's built-in indicators DegenView draws natively.
 const NATIVE: [(&str, BuiltIn); 2] = [("Volume", BuiltIn::Volume), ("BB", BuiltIn::Bollinger)];
@@ -92,6 +94,7 @@ pub(super) fn plan(
 ) -> PlannedLayout {
     let mut left_out = Vec::new();
     let mut own_scripts = Vec::new();
+    let mut studies = Studies::default();
     let mut building: Vec<Building> = Vec::new();
     // The chart id given to the chart at each place of TradingView's list.
     let mut places: BTreeMap<usize, u64> = BTreeMap::new();
@@ -115,7 +118,7 @@ pub(super) fn plan(
                     (symbol, market)
                 }
                 None => {
-                    left_out.push(LeftOut::Chart(source.symbol.clone()));
+                    lose_chart(&source.symbol, &mut left_out);
                     continue;
                 }
             },
@@ -131,9 +134,7 @@ pub(super) fn plan(
                     },
                     None => LeftOut::Interval(source.interval.clone()),
                 };
-                if !left_out.contains(&entry) {
-                    left_out.push(entry);
-                }
+                left_out.push(entry);
                 None
             }
         };
@@ -143,7 +144,7 @@ pub(super) fn plan(
         if let Some(style) = source.style {
             match chart_type(style) {
                 Some(kind) => appearance.style.chart_type = kind,
-                None => left_out.push(LeftOut::ChartStyle(style)),
+                None => left_out.push(LeftOut::ChartStyle),
             }
         }
         let mut chart = PersistedChart {
@@ -182,7 +183,7 @@ pub(super) fn plan(
                 None => left_out.push(LeftOut::Comparison(overlay.clone())),
             }
         }
-        indicators(source, &mut chart, library, &mut own_scripts, &mut left_out);
+        indicators(source, &mut chart, library, &mut own_scripts, &mut studies);
         places.insert(place, id);
         building.push(Building {
             interval,
@@ -192,6 +193,8 @@ pub(super) fn plan(
             next_drawing: 1,
         });
     }
+
+    studies.report(&mut left_out);
 
     // The layout's shared timeframe is the first chart's; a chart on another keeps its own.
     let fallback = fallback(&building, chosen);
@@ -259,8 +262,135 @@ pub(super) fn plan(
         own_scripts,
         drawings: filed.count,
         shared: filed.shared,
-        left_out,
+        left_out: each_once(left_out),
     }
+}
+
+/// Several charts can lose the same thing, which is said once for the layout.
+fn each_once(entries: Vec<LeftOut>) -> Vec<LeftOut> {
+    let mut once = Vec::with_capacity(entries.len());
+    for entry in entries {
+        if !once.contains(&entry) {
+            once.push(entry);
+        }
+    }
+    once
+}
+
+fn lose_chart(lost: &TvSymbol, left_out: &mut Vec<LeftOut>) {
+    let counted = left_out.iter_mut().find_map(|entry| match entry {
+        LeftOut::Chart { symbol, count } if symbol == lost => Some(count),
+        _ => None,
+    });
+    match counted {
+        Some(count) => *count += 1,
+        None => left_out.push(LeftOut::Chart {
+            symbol: lost.clone(),
+            count: 1,
+        }),
+    }
+}
+
+/// Indicators by the name shown, in the order met, with the ids of those that have it.
+#[derive(Default)]
+struct Named<'a>(Vec<(String, BTreeSet<&'a str>)>);
+
+impl<'a> Named<'a> {
+    fn add(&mut self, name: &str, study: &'a Study) {
+        let id = study.script_id();
+        match self.0.iter_mut().find(|(known, _)| known == name) {
+            Some((_, ids)) => {
+                ids.insert(id);
+            }
+            None => self.0.push((name.to_owned(), BTreeSet::from([id]))),
+        }
+    }
+
+    fn counted(self) -> impl Iterator<Item = (String, usize)> + use<'a> {
+        self.0.into_iter().map(|(name, ids)| (name, ids.len()))
+    }
+}
+
+/// What a layout's charts lose of their indicators. Each is counted once however many charts have
+/// it, by its id: two scripts can have one title.
+#[derive(Default)]
+struct Studies<'a> {
+    missing: Named<'a>,
+    /// Those whose names are not known.
+    unnamed: BTreeMap<StudyKind, BTreeSet<&'a str>>,
+    /// Those brought over with other settings.
+    reset: Named<'a>,
+}
+
+impl<'a> Studies<'a> {
+    fn leave_out(&mut self, study: &'a Study) {
+        match (Counterpart::of(study), &study.name) {
+            (Some(counterpart), _) => self.missing.add(&counterpart.name(study), study),
+            (None, StudyName::Known(name)) => self.missing.add(name, study),
+            (None, StudyName::Unknown(kind)) => {
+                self.unnamed
+                    .entry(*kind)
+                    .or_default()
+                    .insert(study.script_id());
+            }
+        }
+    }
+
+    fn report(self, left_out: &mut Vec<LeftOut>) {
+        left_out.extend(
+            self.missing
+                .counted()
+                .map(|(name, count)| LeftOut::Indicator { name, count }),
+        );
+        left_out.extend(
+            self.unnamed
+                .into_iter()
+                .map(|(kind, ids)| LeftOut::UnnamedIndicators(kind, ids.len())),
+        );
+        left_out.extend(
+            self.reset
+                .counted()
+                .map(|(name, count)| LeftOut::IndicatorSettings { name, count }),
+        );
+    }
+}
+
+/// The indicator of DegenView's that a TradingView built-in is.
+enum Counterpart {
+    /// One line, at one of a few lengths.
+    Ema,
+    Native(BuiltIn),
+    Bundled(&'static BundledIndicator),
+}
+
+impl Counterpart {
+    fn of(study: &Study) -> Option<Self> {
+        let (kind, package) = study.id.split_once('@')?;
+        if package != "tv-basicstudies" {
+            return None;
+        }
+        if kind == "MAExp" {
+            return Some(Self::Ema);
+        }
+        if let Some((_, native)) = NATIVE.iter().find(|(id, _)| *id == kind) {
+            return Some(Self::Native(*native));
+        }
+        let (_, id) = BUNDLED.iter().find(|(id, _)| *id == kind)?;
+        bundled::find(id).map(Self::Bundled)
+    }
+
+    fn name(&self, study: &Study) -> String {
+        match self {
+            Self::Ema => format!("EMA {}", ema_length(study)),
+            Self::Native(native) => native.display_title().to_owned(),
+            Self::Bundled(indicator) => indicator.name.text().to_owned(),
+        }
+    }
+}
+
+/// An EMA's length: TradingView's default when the study does not say.
+fn ema_length(study: &Study) -> usize {
+    study.length.map_or(9, |length| length as usize)
 }
 
 /// What the charts without a usable interval open on, when there is any such chart: one of the
@@ -311,65 +441,60 @@ fn stand_in<'a>(found: &'a Layout, mappings: &'a Mappings) -> Option<(&'a TvSymb
         .map(|(_, symbol, market)| (symbol, market))
 }
 
-fn indicators(
-    source: &LayoutChart,
+fn indicators<'a>(
+    source: &'a LayoutChart,
     chart: &mut PersistedChart,
     library: &Library,
     own_scripts: &mut Vec<(u64, u64, String)>,
-    left_out: &mut Vec<LeftOut>,
+    studies: &mut Studies<'a>,
 ) {
     if !chart.source.takes_indicators() {
-        left_out.extend(
-            source
-                .studies
-                .iter()
-                .map(|study| LeftOut::Indicator(study.name.clone())),
-        );
+        for study in &source.studies {
+            studies.leave_out(study);
+        }
         return;
     }
     for study in &source.studies {
-        let (kind, package) = study.id.split_once('@').unwrap_or((&study.id, ""));
-        let built_in = package == "tv-basicstudies";
         let instance_id = chart.pine_instances.len() as u64 + 1;
-        // The native EMA is one line, at one of a few lengths.
-        if built_in && kind == "MAExp" {
-            // TradingView's default length, when the study does not say.
-            let length = study.length.map_or(9, |length| length as usize);
-            if chart.indicators.show_ema || !EMA_PERIODS.contains(&length) {
-                left_out.push(LeftOut::Indicator(format!("EMA {length}")));
-            } else {
-                BuiltIn::Ema.set_applied(&mut chart.indicators, true);
-                chart.indicators.ema_period = length;
+        match Counterpart::of(study) {
+            Some(Counterpart::Ema) => {
+                let length = ema_length(study);
+                if chart.indicators.show_ema || !EMA_PERIODS.contains(&length) {
+                    studies.leave_out(study);
+                } else {
+                    BuiltIn::Ema.set_applied(&mut chart.indicators, true);
+                    chart.indicators.ema_period = length;
+                }
             }
-        } else if built_in && let Some((_, native)) = NATIVE.iter().find(|(id, _)| *id == kind) {
-            native.set_applied(&mut chart.indicators, true);
-            if *native == BuiltIn::Bollinger && study.length.is_some_and(|l| l != 20) {
-                left_out.push(LeftOut::IndicatorSettings(study.name.clone()));
+            Some(Counterpart::Native(native)) => {
+                native.set_applied(&mut chart.indicators, true);
+                if native == BuiltIn::Bollinger && study.length.is_some_and(|l| l != 20) {
+                    studies.reset.add(native.display_title(), study);
+                }
             }
-        } else if built_in
-            && let Some(indicator) = BUNDLED
-                .iter()
-                .find(|(id, _)| *id == kind)
-                .and_then(|(_, id)| bundled::find(id))
-        {
-            chart.pine_instances.push(PineInstance::new(
-                instance_id,
-                Some(bundled::script_id(indicator)),
-                indicator.name.text(),
-                indicator.source,
-            ));
-            left_out.push(LeftOut::IndicatorSettings(study.name.clone()));
-        } else if let Some(script) = own_script(study, library) {
-            chart.pine_instances.push(PineInstance::new(
-                instance_id,
-                None,
-                &script.name,
-                &script.source,
-            ));
-            own_scripts.push((chart.id, instance_id, script.id.clone()));
-            left_out.push(LeftOut::IndicatorSettings(script.name.clone()));
-        } else {
-            left_out.push(LeftOut::Indicator(study.name.clone()));
+            Some(Counterpart::Bundled(indicator)) => {
+                chart.pine_instances.push(PineInstance::new(
+                    instance_id,
+                    Some(bundled::script_id(indicator)),
+                    indicator.name.text(),
+                    indicator.source,
+                ));
+                studies.reset.add(indicator.name.text(), study);
+            }
+            None => {
+                let Some(script) = own_script(study, library) else {
+                    studies.leave_out(study);
+                    continue;
+                };
+                chart.pine_instances.push(PineInstance::new(
+                    instance_id,
+                    None,
+                    &script.name,
+                    &script.source,
+                ));
+                own_scripts.push((chart.id, instance_id, script.id.clone()));
+                studies.reset.add(&script.name, study);
+            }
         }
     }
 }
@@ -382,7 +507,7 @@ fn own_script<'a>(
     library
         .scripts
         .iter()
-        .find(|script| study.id.contains(script.id.as_str()))
+        .find(|script| study.script_id() == script.id)
 }
 
 /// Where a layout's drawings went.

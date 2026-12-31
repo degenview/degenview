@@ -85,11 +85,10 @@ fn a_chart_with_no_market_is_left_out_and_so_are_its_drawings() {
     mappings.skip(&symbol("BINANCE:BTCUSDT"));
     let layout = built(&mappings).layouts.remove(0);
     assert_eq!(layout.charts.len(), 1);
-    assert!(
-        layout
-            .left_out
-            .contains(&LeftOut::Chart(symbol("BINANCE:BTCUSDT")))
-    );
+    assert!(layout.left_out.contains(&LeftOut::Chart {
+        symbol: symbol("BINANCE:BTCUSDT"),
+        count: 1,
+    }));
     assert!(layout.left_out.contains(&LeftOut::DrawingsOfMarket {
         symbol: symbol("BINANCE:BTCUSDT"),
         count: 2,
@@ -700,4 +699,143 @@ fn a_drawing_that_changed_mode_is_where_it_was_seen_last() {
     ]);
     assert!(back.global.drawings.is_empty());
     assert_eq!(back.layouts[0].drawings[0].reach, Some(Reach::Layout));
+}
+
+fn missing(name: &str, count: usize) -> LeftOut {
+    LeftOut::Indicator {
+        name: name.into(),
+        count,
+    }
+}
+
+#[test]
+fn indicators_left_out_are_named_and_said_once() {
+    const TITLED: &str = "Script$USER;aaaa56789abcdef0123456789abcdef0@tv-scripting-101[v.4.0]";
+    const NEWER: &str = "Script$USER;aaaa56789abcdef0123456789abcdef0@tv-scripting-101[v.5.0]";
+    const UNTITLED: &str = "Script$USER;bbbb56789abcdef0123456789abcdef0@tv-scripting-101[v.1.0]";
+    const OTHER: &str = "Script$USER;cccc56789abcdef0123456789abcdef0@tv-scripting-101[v.1.0]";
+    const PUBLIC: &str = "Script$PUB;h2EL3ALo2d1FnVNCDruYNEJPGnQW1xGp@tv-scripting-101[v.3.0]";
+    const ICHIMOKU: &str = "Script$STD;Ichimoku%1Cloud@tv-scripting-101[v.33.0]";
+    let saved = serde_json::json!([
+        {"scriptIdPart": "USER;aaaa56789abcdef0123456789abcdef0", "scriptName": "Session levels"},
+    ]);
+    let library = parse::library(vec![
+        fixtures::layout_with_studies(
+            "Ab",
+            10,
+            &[TITLED, UNTITLED, UNTITLED, PUBLIC, ICHIMOKU],
+            &[UNTITLED, OTHER, NEWER, ICHIMOKU],
+        ),
+        parse::Fetched {
+            at_ms: 20,
+            folder: 0,
+            document: parse::Document::SavedScripts {
+                json: saved.to_string(),
+            },
+        },
+    ]);
+    assert_eq!(
+        first_layout(&library, &mapped()).left_out,
+        [
+            missing("Session levels", 1),
+            missing("Ichimoku Cloud", 1),
+            LeftOut::UnnamedIndicators(StudyKind::Own, 2),
+            LeftOut::UnnamedIndicators(StudyKind::Community, 1),
+        ]
+    );
+}
+
+#[test]
+fn an_own_script_added_to_two_charts_is_said_once() {
+    let mut documents = fixtures::documents();
+    documents.retain(|fetched| !matches!(fetched.document, parse::Document::LayoutPage { .. }));
+    let script = "Script$USER;abc@tv-scripting-101[v.12.0]";
+    documents.push(fixtures::layout_with_studies(
+        "Ab",
+        10,
+        &[script],
+        &[script],
+    ));
+    let layout = first_layout(&parse::library(documents), &mapped());
+    assert_eq!(layout.own_scripts.len(), 2, "one on each chart");
+    assert_eq!(
+        layout.left_out,
+        [LeftOut::IndicatorSettings {
+            name: "My bands".into(),
+            count: 1,
+        }]
+    );
+}
+
+#[test]
+fn two_scripts_of_one_title_are_two_indicators() {
+    let saved = serde_json::json!([
+        {"scriptIdPart": "USER;aaaa", "scriptName": "Levels"},
+        {"scriptIdPart": "USER;bbbb", "scriptName": "Levels"},
+    ]);
+    let library = parse::library(vec![
+        fixtures::layout_with_studies(
+            "Ab",
+            10,
+            &["Script$USER;aaaa@tv-scripting-101[v.1.0]"],
+            &[
+                "Script$USER;aaaa@tv-scripting-101[v.1.0]",
+                "Script$USER;bbbb@tv-scripting-101[v.1.0]",
+            ],
+        ),
+        parse::Fetched {
+            at_ms: 20,
+            folder: 0,
+            document: parse::Document::SavedScripts {
+                json: saved.to_string(),
+            },
+        },
+    ]);
+    assert_eq!(
+        first_layout(&library, &mapped()).left_out,
+        [missing("Levels", 2)]
+    );
+}
+
+#[test]
+fn built_ins_on_a_market_without_indicators_have_their_names() {
+    let mut mappings = mapped();
+    mappings.found(
+        symbol("BINANCE:BTCUSDT"),
+        Match::Exact(market(DataSource::CoinMarketCap, "fear-and-greed")),
+    );
+    let ids = [
+        "MF@tv-basicstudies-274",
+        "KLTNR@tv-basicstudies-274",
+        "MAExp@tv-basicstudies-274",
+        "BB@tv-basicstudies-274",
+    ];
+    let library = parse::library(vec![fixtures::layout_with_studies("Ab", 10, &ids, &[])]);
+    let left_out = first_layout(&library, &mappings).left_out;
+    for name in [
+        "Money Flow Index",
+        "Keltner Channels",
+        "EMA 9",
+        "Bollinger Bands",
+    ] {
+        assert!(left_out.contains(&missing(name, 1)), "{name}: {left_out:?}");
+    }
+}
+
+#[test]
+fn charts_of_one_market_without_a_match_are_counted() {
+    let mut library = parse::library(vec![fixtures::layout_with_studies("Ab", 10, &[], &[])]);
+    for chart in &mut library.layouts[0].charts {
+        chart.symbol = symbol("NOPE:XYZ");
+    }
+    assert_eq!(
+        first_layout(&library, &mapped()).left_out,
+        [
+            LeftOut::Chart {
+                symbol: symbol("NOPE:XYZ"),
+                count: 2,
+            },
+            LeftOut::NoChart,
+        ]
+    );
 }
