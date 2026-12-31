@@ -97,6 +97,8 @@ pub enum Icon {
     Briefcase,
     PieChart,
     Layers,
+    /// Three squares and a plus: drawing templates.
+    Templates,
     /// A folder: a group of drawings in the Object tree.
     Folder,
     /// A folder with a plus: group the selected drawings.
@@ -533,6 +535,19 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(&arc(8.004, 11.63, 1.32, 65.6, 114.4));
             line(&[p(8.547, 12.831), p(14.217, 10.25)]);
             line(&arc(13.94, 9.65, 0.66, 0.0, 65.0));
+        }
+
+        Icon::Templates => {
+            for corner in [p(2.0, 2.0), p(9.5, 2.0), p(2.0, 9.5)] {
+                painter.rect_stroke(
+                    Rect::from_min_size(corner, Vec2::splat(4.5 * scale)),
+                    round(1.2),
+                    stroke,
+                    StrokeKind::Middle,
+                );
+            }
+            line(&[p(11.75, 9.0), p(11.75, 14.5)]);
+            line(&[p(9.0, 11.75), p(14.5, 11.75)]);
         }
 
         Icon::Folder | Icon::FolderPlus => {
@@ -2817,6 +2832,7 @@ mod tests {
     fn every_icon_paints_shapes() {
         use Icon::*;
         let all = [
+            Templates,
             Folder,
             FolderPlus,
             ChartLine,

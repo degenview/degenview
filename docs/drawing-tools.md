@@ -617,6 +617,18 @@ and keeps its name and id; a rename onto a used name stays an error. They are se
 appearance templates and share only the naming rules. Like the chart templates, the store re-reads
 the table before every write and refuses to write over a row it cannot decode.
 
+The floating toolbar of one selected, unlocked drawing starts with a **Templates** button, as on
+TradingView: "Save as template…" (a small dialog, `ui/drawing/template_save.rs`, with the same
+"Replace …?" question as the properties dialog), "Reset to the default style" and the tool's saved
+templates. A pick is one `DrawingCommand::Style`: one undo step, and remembered as the tool's last
+look like any other restyle.
+
+"Reset to the default style", there and in the properties dialog, gives the **built-in** look
+(`Tool::default_style`), never the stored default: that is the last look given to any drawing of the
+tool (next paragraph), so going back to it would often change nothing. TradingView's "Apply default
+drawing template" does the same, and the next new drawing takes that look (measured on its
+Trading Platform demo, 2026-12-31: a trend line at 4 px went back to 2 px).
+
 **The last look a user gave a tool is its next default** (measured on TradingView, 2026-12-02, signed
 in, on the Trendline and Ray). Picking 4 px in the floating toolbar, or in the Settings dialog's Style
 tab, makes the next trend line 4 px; the colour stuck the same way. It is per tool (a ray stayed at
