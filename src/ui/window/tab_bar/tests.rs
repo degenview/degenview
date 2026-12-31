@@ -550,7 +550,7 @@ fn title_color(shapes: &[egui::epaint::ClippedShape], title: &str) -> egui::Colo
 fn only_the_showing_tab_is_written_at_full_strength() {
     let _restore = theme::RestoreDefaultTheme;
     // Tabs 1 and 3 have no chart, so they paint their title as one piece.
-    let shapes = paint_strip(4, 1, 700.0, TabTitleStyle::Full);
+    let shapes = paint_strip(4, 1, 900.0, TabTitleStyle::Full);
     assert_eq!(title_color(&shapes, "Tab 1"), theme::text_primary());
     assert_eq!(title_color(&shapes, "Tab 3"), theme::tab_idle_text());
 }
