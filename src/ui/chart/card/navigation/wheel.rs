@@ -1,8 +1,13 @@
-//! How far a wheel zooms, measured on tradingview.com.
+//! What a wheel or a touchpad swipe does, measured on tradingview.com.
 //!
 //! TradingView reads a wheel event in browser pixels. Over the chart, 100 of them change the bar
 //! spacing by a tenth and anything beyond 100 in one event counts as 100; fewer count in
 //! proportion. Over the price axis a wheel is a drag of the price scale by 0.15 of the pixels.
+//! Sideways, 100 pixels scroll the bars by 80 points.
+//!
+//! Both are read from the frame's events, never from `InputState::smooth_scroll_delta`: that one
+//! spreads a wheel that counts in lines over the following tenth of a second, and a Windows
+//! touchpad counts in lines, so the chart trailed the fingers.
 
 use eframe::egui::{Event, InputState, Modifiers, MouseWheelUnit};
 
@@ -14,6 +19,8 @@ const STEP_SPACING: f64 = 0.1;
 const PRICE_DRAG_PER_PIXEL: f64 = 0.15;
 /// The share of the scale's height a price drag adds to the distance it is measured from.
 const PRICE_DRAG_PADDING: f64 = 0.2;
+/// The points the bars scroll for each pixel of a sideways move.
+const PAN_PER_PIXEL: f32 = 0.8;
 
 /// One wheel event that zooms.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -24,44 +31,73 @@ pub(super) struct Step {
     pub about_pointer: bool,
 }
 
-/// The frame's zooming wheel events. A mostly sideways one scrolls instead, as does one with
-/// Shift held. `line_pixels` is the size of a line ([`crate::service::system::mouse`]).
-pub(super) fn steps(
-    events: &[Event],
-    zoom_modifier: Modifiers,
-    line_pixels: impl Fn() -> f32,
-) -> Vec<Step> {
-    events
-        .iter()
-        .filter_map(|event| {
-            let Event::MouseWheel {
-                unit,
-                delta,
-                modifiers,
-                ..
-            } = event
-            else {
-                return None;
-            };
-            let vertical = if modifiers.alt {
-                delta.x + delta.y
-            } else if modifiers.shift || delta.x.abs() > delta.y.abs() {
-                return None;
-            } else {
-                delta.y
-            };
-            let scale = match unit {
-                MouseWheelUnit::Point => 1.0,
-                MouseWheelUnit::Line => line_pixels(),
-                MouseWheelUnit::Page => PAGE_PIXELS,
-            };
-            let pixels = f64::from(vertical * scale);
-            (pixels != 0.0 && pixels.is_finite()).then(|| Step {
+/// One frame's wheel events: what zooms, and how far they scroll sideways.
+#[derive(Debug, Default, PartialEq)]
+pub(super) struct Wheel {
+    pub steps: Vec<Step>,
+    /// Points the bars move, positive to the right (older bars come into view).
+    pub pan: f32,
+}
+
+/// The browser pixels of one line ([`crate::service::system::mouse`]).
+#[derive(Clone, Copy)]
+pub(super) struct Lines {
+    /// Up and down, which is also what Shift turns sideways.
+    pub vertical: fn() -> f32,
+    /// A sideways wheel or swipe, which Windows sizes with a setting of its own.
+    pub sideways: fn() -> f32,
+}
+
+/// Sorts the frame's wheel events. A mostly sideways one scrolls, as does one with Shift held;
+/// any other zooms, as does every one with Alt held. Ctrl/⌘ never scrolls.
+pub(super) fn read(events: &[Event], zoom_modifier: Modifiers, lines: Lines) -> Wheel {
+    let mut wheel = Wheel::default();
+    for event in events {
+        let Event::MouseWheel {
+            unit,
+            delta,
+            modifiers,
+            ..
+        } = event
+        else {
+            continue;
+        };
+        let pixels = |along: f32, line: fn() -> f32| {
+            // An axis that did not move asks for no line size.
+            if along == 0.0 {
+                return 0.0;
+            }
+            along
+                * match unit {
+                    MouseWheelUnit::Point => 1.0,
+                    MouseWheelUnit::Line => line(),
+                    MouseWheelUnit::Page => PAGE_PIXELS,
+                }
+        };
+        let zooming = modifiers.matches_any(zoom_modifier);
+        let vertical = if modifiers.alt {
+            delta.x + delta.y
+        } else if modifiers.shift || delta.x.abs() > delta.y.abs() {
+            let mut pan = pixels(delta.x, lines.sideways);
+            if modifiers.shift {
+                pan += pixels(delta.y, lines.vertical);
+            }
+            if !zooming && pan.is_finite() {
+                wheel.pan += pan * PAN_PER_PIXEL;
+            }
+            continue;
+        } else {
+            delta.y
+        };
+        let pixels = f64::from(pixels(vertical, lines.vertical));
+        if pixels != 0.0 && pixels.is_finite() {
+            wheel.steps.push(Step {
                 pixels,
-                about_pointer: modifiers.matches_any(zoom_modifier),
-            })
-        })
-        .collect()
+                about_pointer: zooming,
+            });
+        }
+    }
+    wheel
 }
 
 /// The frame's pinch as a zoom factor, 1 for none. Not `InputState::zoom_delta`, which also holds
@@ -113,6 +149,11 @@ mod tests {
         }
     }
 
+    const LINES: Lines = Lines {
+        vertical: || 40.0,
+        sideways: || 100.0,
+    };
+
     fn close(a: f64, b: f64) -> bool {
         (a - b).abs() < 1e-5
     }
@@ -156,29 +197,47 @@ mod tests {
             Vec2::new(0.0, 0.1),
             Modifiers::NONE,
         )];
-        let found = steps(&events, Modifiers::COMMAND, || 40.0);
+        let found = read(&events, Modifiers::COMMAND, LINES).steps;
         assert_eq!(found.len(), 1);
         assert!(close(found[0].pixels, 4.0));
         assert!(!found[0].about_pointer);
-        assert!(steps(&events, Modifiers::COMMAND, || 0.0).is_empty());
+        let none = Lines {
+            vertical: || 0.0,
+            sideways: || 0.0,
+        };
+        assert!(read(&events, Modifiers::COMMAND, none).steps.is_empty());
     }
 
+    /// Sideways and shifted events scroll, at 80 points for 100 pixels, and do not zoom.
     #[test]
-    fn sideways_and_shifted_events_do_not_zoom() {
+    fn sideways_and_shifted_events_scroll() {
         let events = [
-            wheel(MouseWheelUnit::Point, Vec2::new(9.0, 3.0), Modifiers::NONE),
-            wheel(MouseWheelUnit::Point, Vec2::new(0.0, 9.0), Modifiers::SHIFT),
+            wheel(MouseWheelUnit::Point, Vec2::new(10.0, 3.0), Modifiers::NONE),
+            wheel(MouseWheelUnit::Line, Vec2::new(0.5, 0.0), Modifiers::NONE),
+            wheel(MouseWheelUnit::Line, Vec2::new(0.0, 1.0), Modifiers::SHIFT),
         ];
-        assert!(steps(&events, Modifiers::COMMAND, || 40.0).is_empty());
+        let found = read(&events, Modifiers::COMMAND, LINES);
+        assert!(found.steps.is_empty());
+        assert_eq!(found.pan, 8.0 + 40.0 + 32.0);
     }
 
     #[test]
     fn the_zoom_modifier_zooms_about_the_pointer() {
-        let events = [wheel(
-            MouseWheelUnit::Point,
-            Vec2::new(0.0, 9.0),
-            Modifiers::COMMAND,
-        )];
-        assert!(steps(&events, Modifiers::COMMAND, || 40.0)[0].about_pointer);
+        let events = [
+            wheel(
+                MouseWheelUnit::Point,
+                Vec2::new(0.0, 9.0),
+                Modifiers::COMMAND,
+            ),
+            wheel(
+                MouseWheelUnit::Point,
+                Vec2::new(9.0, 0.0),
+                Modifiers::COMMAND,
+            ),
+        ];
+        let found = read(&events, Modifiers::COMMAND, LINES);
+        assert_eq!(found.steps.len(), 1);
+        assert!(found.steps[0].about_pointer);
+        assert_eq!(found.pan, 0.0);
     }
 }

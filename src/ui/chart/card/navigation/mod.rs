@@ -242,14 +242,13 @@ impl ChartCard {
         let zoom_modifier = ui
             .ctx()
             .options(|options| options.input_options.zoom_modifier);
-        let (scroll, wheel, pinch) = ui.input(|input| {
+        let (wheel, pinch) = ui.input(|input| {
+            let lines = wheel::Lines {
+                vertical: crate::service::system::mouse::wheel_line_pixels,
+                sideways: crate::service::system::mouse::wheel_char_pixels,
+            };
             (
-                input.smooth_scroll_delta,
-                wheel::steps(
-                    &input.events,
-                    zoom_modifier,
-                    crate::service::system::mouse::wheel_line_pixels,
-                ),
+                wheel::read(&input.events, zoom_modifier, lines),
                 wheel::pinch(input),
             )
         });
@@ -259,12 +258,12 @@ impl ChartCard {
             .or_else(|| ui.ctx().pointer_latest_pos());
         let on_price_axis = nav.shown.is_some()
             && pointer.is_some_and(|point| nav.regions.of(point) == Region::PriceAxis);
-        if scroll.x.abs() > scroll.y.abs() {
+        if wheel.pan != 0.0 {
             // Swiping right moves the chart right, as dragging does.
             let horizontal = &mut self.viewport.horizontal;
             horizontal.pan(
                 horizontal.right_offset,
-                scroll.x,
+                wheel.pan,
                 nav.slot_width.max(1.0),
                 nav.bar_axis(),
             );
@@ -272,7 +271,7 @@ impl ChartCard {
         // Keep raw notches separate for the speed and clamp rules. Only the transition to
         // their combined destination is smoothed.
         let before = self.viewport.horizontal;
-        for step in wheel {
+        for step in wheel.steps {
             let pane = pointer.and_then(|point| Some((point, nav.pane_axis(point)?)));
             if let Some((point, pane)) = pane {
                 let factor = wheel::price_factor(

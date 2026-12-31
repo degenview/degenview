@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 6,
+    "text": {
+      "en": "Swiping a chart sideways on a touchpad now follows your fingers without lag, and on Windows moves it twice as far, as TradingView does.",
+      "de": "Seitliches Wischen über ein Chart mit dem Touchpad folgt jetzt verzögerungsfrei den Fingern und verschiebt es unter Windows doppelt so weit, wie bei TradingView.",
+      "es": "Al deslizar lateralmente un gráfico con el panel táctil, ahora sigue los dedos sin retraso y, en Windows, avanza el doble, como en TradingView.",
+      "hi": "टचपैड पर चार्ट को बाएँ-दाएँ स्वाइप करने पर अब वह बिना देरी के उँगलियों के साथ चलता है, और Windows पर TradingView की तरह दोगुनी दूरी तय करता है।",
+      "pl": "Przesuwanie wykresu w bok na touchpadzie nadąża teraz za palcami bez opóźnienia, a w systemie Windows przesuwa go dwa razy dalej, tak jak w TradingView.",
+      "ru": "Прокрутка графика вбок на тачпаде теперь следует за пальцами без задержки, а в Windows сдвигает его вдвое дальше, как в TradingView.",
+      "zh": "在触控板上左右滑动图表现在会无延迟地跟随手指，在 Windows 上移动距离也增加一倍，与 TradingView 一致。",
+      "zh-Hant": "在觸控板上左右滑動圖表現在會零延遲跟隨手指，在 Windows 上移動距離也加倍，與 TradingView 一致。"
+    }
+  }
+]

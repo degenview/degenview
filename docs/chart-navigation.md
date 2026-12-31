@@ -68,7 +68,7 @@ measurement](drawing-tools.md) leaves the axes and panes to be dragged.
 | Wheel | Zoom the bars about the right edge, as the time-axis drag and the zoom buttons do (`HorizontalViewport::zoom_at` with the anchor at 1, which is `set_visible`). |
 | Ctrl/⌘ + wheel, trackpad pinch | Zoom the bars about the pointer: the bar under it stays under it (`zoom_at`; `f` is the pointer's fraction of the plot's width, `right_offset += (1 − f)(S − S′)` for `S` slots before and `S′` after, the offset moved before it is clamped). Ctrl/⌘ + wheel steps as the plain wheel does; a pinch is egui's zoom factor (spreading shows fewer bars). A pointer off the plot zooms about the right edge. |
 | Wheel, Ctrl/⌘ + wheel or pinch over the price axis | Stretches the price range (`VerticalViewport::stretch`, applied to the current range for each event; wheeling up makes the candles taller like dragging up). Autoscale stays on; a manual range scales about its centre. The time is left alone. |
-| Sideways trackpad swipe | Scrolls through time (swiping right shows older bars). Mostly vertical swipes still zoom. |
+| Sideways trackpad swipe, sideways or Shift + wheel | Scrolls through time (swiping right shows older bars), 80 points for 100 pixels, in the frame the event arrives. Mostly vertical swipes still zoom. |
 | Escape during a drag | The view returns to where the press found it; the rest of the drag is ignored. The Escape is reported as consumed so nothing else answers it. |
 | Cursor | The chosen cursor's pointer over the plot (crosshair for Cross, hidden for Dot, the platform arrow for Arrow, unless a drawing under it chose one ([Picking and moving](drawing-tools.md#picking-and-moving)); [Chart cursors](chart-cursors.md)), a grabbing hand while panning, resize arrows on the axes. |
 
@@ -124,8 +124,17 @@ scale's bar spacing and the price scale's range before and after; the rules are 
 Checked in virtual machines: Edge and tradingview.com on Windows 11 (100% and 150% display scale,
 lines settings 0 to "one screen": no correction for the scale), and Firefox on Fedora (Wayland,
 132 pixels a notch, a full step). Not compared: trackpads on Windows and Linux, X11, Chromium on
-Linux, the pinch, and the sideways swipe (TradingView scrolls 80 points per 100 pixels; here it is
-100). Bars are whole here, so a single slow macOS notch may only show with the next one.
+Linux, and the pinch. Bars are whole here, so a single slow macOS notch may only show with the next
+one.
+
+- Sideways, TradingView scrolls 80 points per 100 pixels, and so does this
+  (`wheel::read`). On Windows a sideways line is sized by the "characters to scroll at a time"
+  setting, as in Chromium.
+- Both are read from the frame's `Event::MouseWheel`s, not from egui's `smooth_scroll_delta`,
+  which spreads a wheel that counts in lines over the next tenth of a second. A Windows touchpad
+  counts in lines, so the chart trailed the fingers.
+- **Not done:** a Windows touchpad's flick does not coast. winit receives it as plain wheel
+  messages, without finger-up or momentum; Chromium takes it from DirectManipulation.
 
 ## Wheel transition
 

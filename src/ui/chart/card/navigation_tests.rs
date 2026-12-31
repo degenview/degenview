@@ -769,6 +769,25 @@ fn the_wheel_zooms_and_a_sideways_swipe_scrolls() {
     assert_eq!(rig.card.viewport.horizontal.visible, visible);
 }
 
+/// A Windows touchpad swipes in lines: the whole move lands in its own frame and nothing trails.
+#[test]
+fn a_swipe_counted_in_lines_moves_at_once() {
+    let mut rig = Rig::new();
+    let at = rig.in_plot();
+    rig.frame(vec![egui::Event::PointerMoved(at)]);
+    rig.frame(vec![egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Line,
+        delta: Vec2::new(0.5, 0.0),
+        phase: egui::TouchPhase::Move,
+        modifiers: Modifiers::NONE,
+        source: egui::MouseWheelSource::Unknown,
+    }]);
+    let at_once = rig.offset();
+    assert!(at_once > 0.0, "the swipe scrolls in its own frame");
+    rig.frames(&[]);
+    assert_eq!(rig.offset(), at_once, "no tail after the fingers stop");
+}
+
 impl Rig {
     /// The (fractional) bar index drawn at `x`.
     fn bar_at(&self, x: f32) -> f64 {
