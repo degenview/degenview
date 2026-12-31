@@ -354,6 +354,17 @@ impl Overlays for LiveOverlays<'_> {
             && self.card.scale_menu
             && let Some(mut cell) = scale_menu::corner(plot, layout.rect)
         {
+            let behind = canvas::Backdrop::new(
+                layout.style.fill,
+                theme::chart_surface(),
+                layout.full_rect.y_range(),
+            )
+            .at(cell.center().y);
+            // At rest they are written as the axis labels beside them are.
+            let inks = theme::ControlInk {
+                quiet: layout.style.text_color,
+                ..theme::ControlInk::on(behind)
+            };
             if let Some(button) = self.card.session_button(data.symbol, data.source) {
                 let width = session_menu::width(self.ui.painter(), &button);
                 let left = cell.left() + 2.0;
@@ -361,6 +372,7 @@ impl Overlays for LiveOverlays<'_> {
                     self.ui,
                     session_menu::id(self.chart_id),
                     egui::pos2(left + width / 2.0, cell.center().y),
+                    inks,
                     &button,
                 ) {
                     self.session = Some(session);
@@ -373,7 +385,7 @@ impl Overlays for LiveOverlays<'_> {
                 logarithmic_drawn: scale.logarithmic,
             };
             if let Some(pick) =
-                scale_menu::show(self.ui, scale_menu::id(self.chart_id), cell, &state)
+                scale_menu::show(self.ui, scale_menu::id(self.chart_id), cell, inks, &state)
             {
                 self.scale_pick = Some(pick);
             }

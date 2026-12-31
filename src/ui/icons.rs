@@ -2768,17 +2768,24 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
 
 /// An icon-only button: a square hit target with a hover/press fill, like a toolbar item.
 pub fn button(ui: &mut Ui, icon: Icon, size: f32, color: Color32, tooltip: &str) -> Response {
+    let ink = super::theme::ControlInk::window();
+    button_in(ui, icon, size, color, ink, tooltip)
+}
+
+/// [`button`] on something other than the window, whose hover fill is one of `ink`'s.
+pub fn button_in(
+    ui: &mut Ui,
+    icon: Icon,
+    size: f32,
+    color: Color32,
+    ink: super::theme::ControlInk,
+    tooltip: &str,
+) -> Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(size), Sense::click());
     let response = super::accessibility::label(response, tooltip).on_hover_text(tooltip);
     if ui.is_rect_visible(rect) {
-        let fill = if response.is_pointer_button_down_on() {
-            super::theme::ink(26)
-        } else if response.hovered() {
-            super::theme::ink(14)
-        } else {
-            Color32::TRANSPARENT
-        };
-        ui.painter().rect_filled(rect, 5.0, fill);
+        ui.painter()
+            .rect_filled(rect, 5.0, ink.fill(&response, false));
         paint(
             ui.painter(),
             Rect::from_center_size(rect.center(), Vec2::splat(size * 0.62)),
