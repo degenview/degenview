@@ -474,6 +474,10 @@ pub static SNAPSHOTS: WorkQueue = WorkQueue::new(2);
 /// deadline allows, and must not hold up the candles of other charts.
 pub static SCRIPTS: WorkQueue = WorkQueue::new(4);
 
+/// News is asked of several feeds at once, one request a market: on workers of its own, so a long
+/// watchlist never holds up a chart's candles.
+pub static NEWS: WorkQueue = WorkQueue::new(3);
+
 /// The workers that requests to market providers run on, and everything else without a pool of its
 /// own. The app has one set, [`LANES`]; a test that has to hold workers busy builds its own, so it
 /// never delays the tests that run beside it.

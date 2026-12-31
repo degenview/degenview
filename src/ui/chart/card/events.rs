@@ -13,14 +13,16 @@ use crate::service::image::icon;
 use crate::ui::calendar::release_popover;
 use crate::ui::fundamentals::event_popover;
 use crate::ui::fundamentals::financials::Place;
-use crate::ui::icons::Icon;
+use crate::ui::icons::{self, Icon};
 use crate::ui::kit::popover;
+use crate::ui::news::popover as news_popover;
 use crate::ui::{accessibility, kit, theme};
 use degenview_calendar::EconomicEvent;
 use degenview_calendar::concern::{self, Offer};
 use degenview_fundamentals::{CompanyFilings, CorporateActions, Day, Filing, ResultsRelease};
 use degenview_market_core::market::bucket::{Calendar, Grid};
 use degenview_market_core::market::emblem::{Emblem, Mark};
+use degenview_market_core::news::Article;
 use eframe::egui::{self, Id, Rect, Sense, Shape, Stroke, StrokeKind, Vec2, pos2};
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -47,8 +49,19 @@ pub(super) struct PointerOutcome {
     pub settings: bool,
     /// A popover asked for the calendar at this day.
     pub calendar: Option<i64>,
+    /// The news marker's popover asked for the news panel.
+    pub news: Option<NewsRequest>,
     /// What a marker's menu left marked.
     pub shown: Option<EventMarkers>,
+}
+
+/// What a news marker asks the tab for.
+#[derive(Clone, Debug, PartialEq)]
+pub enum NewsRequest {
+    /// This story, read in the panel.
+    Open(Box<Article>),
+    /// The panel's list.
+    SeeAll,
 }
 
 /// One marker as drawn this frame.
@@ -67,6 +80,8 @@ pub(super) enum Face {
     Flag(&'static str),
     /// How many releases it stands for.
     Count(usize),
+    /// The newest story's bolt.
+    Bolt,
 }
 
 impl ChartCard {
@@ -99,6 +114,24 @@ impl ChartCard {
     ) {
         self.releases = releases;
         self.release_countries = countries;
+    }
+
+    /// Hands the card the newest story about its market, if a chart marks one. The workspace
+    /// sets it each frame.
+    pub fn set_latest_news(&mut self, story: Option<&Article>) {
+        // Set each frame: a story is copied only when it is another one.
+        if self.latest_news.as_ref() != story {
+            self.latest_news = story.cloned();
+        }
+    }
+
+    /// What the news marker asked for, once.
+    pub fn take_news_request(&mut self) -> Option<NewsRequest> {
+        self.news_requested.take()
+    }
+
+    pub(super) fn latest_news(&self) -> Option<&Article> {
+        self.latest_news.as_ref()
     }
 
     /// Whether a marker's menu asked for the Events page since this was last read.
@@ -221,12 +254,21 @@ impl ChartCard {
         )
         .into_iter()
         .chain(releases)
+        // A replay stands before the story was written.
+        .chain(
+            self.latest_news
+                .as_ref()
+                .filter(|_| {
+                    self.appearance.canvas.events.latest_news && self.series_cutoff.is_none()
+                })
+                .map(|story| events::news(story.published_ms)),
+        )
         .filter_map(|event| {
             // A replay has not reached what lies past its newest bar, but a release was on the
             // calendar before it came: TradingView marks it too.
             let future =
                 ahead && (event.kind == EventKind::Economic || self.series_cutoff.is_none());
-            let calendar = if event.kind == EventKind::Economic {
+            let calendar = if matches!(event.kind, EventKind::Economic | EventKind::News) {
                 release
             } else {
                 company?
@@ -256,6 +298,9 @@ impl ChartCard {
     }
 
     fn face(&self, marker: &Marker) -> Face {
+        if marker.kind == EventKind::News {
+            return Face::Bolt;
+        }
         if marker.kind != EventKind::Economic {
             return Face::Letter;
         }
@@ -342,6 +387,7 @@ impl ChartCard {
 
 pub(super) fn colour(kind: EventKind) -> egui::Color32 {
     match kind {
+        EventKind::News => theme::event_news(),
         EventKind::Earnings => theme::event_earnings(),
         EventKind::Dividend => theme::event_dividend(),
         EventKind::Split => theme::event_split(),
@@ -355,8 +401,8 @@ pub(super) fn letter(kind: EventKind) -> &'static str {
         EventKind::Earnings => "E",
         EventKind::Dividend => "D",
         EventKind::Split => "S",
-        // A release wears a flag or a count, never a letter.
-        EventKind::Economic => "",
+        // A release wears a flag or a count, and news a bolt, never a letter.
+        EventKind::Economic | EventKind::News => "",
     }
 }
 
@@ -390,6 +436,14 @@ fn paint_marker(painter: &egui::Painter, placed: &Placed, background: egui::Colo
     };
     match placed.face {
         Face::Letter => written(letter(kind), colour),
+        Face::Bolt => {
+            if open {
+                painter.circle_filled(centre, radius, colour);
+            }
+            let ink = if open { egui::Color32::WHITE } else { colour };
+            let inside = Rect::from_center_size(centre, Vec2::splat(LETTER_SIZE + 1.0));
+            icons::paint(painter, inside, Icon::Bolt, ink);
+        }
         // The pinned marker is filled, as TradingView fills the one whose popover is open.
         Face::Count(count) => {
             if open {
@@ -433,6 +487,7 @@ pub(super) fn pointer(
     markers: &[Placed],
     known: &event_popover::Known,
     releases: &release_popover::Known,
+    story: Option<&Article>,
     today: Day,
     pinned: Option<MarkerKey>,
     shown: EventMarkers,
@@ -509,6 +564,32 @@ pub(super) fn pointer(
     let id = Id::unique(("chart-event-popover", chart_id));
     // Clear of the marker, which the popover's point would otherwise cover.
     let anchor = marker.rect.expand(2.0);
+    // The story's popover, too, is opened by a click only.
+    if marker.marker.kind == EventKind::News {
+        let mut action = None;
+        if let (Some(_), Some(story)) = (open, story)
+            && popover::show(
+                ui.ctx(),
+                id,
+                anchor,
+                news_popover::WIDTH,
+                news_popover::PADDING,
+                true,
+                |ui| action = news_popover::body(ui, story, releases.now_ms),
+            )
+        {
+            outcome.pinned = None;
+        }
+        if let (Some(action), Some(story)) = (action, story) {
+            outcome.news = Some(match action {
+                news_popover::Action::Open => NewsRequest::Open(Box::new(story.clone())),
+                news_popover::Action::SeeAll => NewsRequest::SeeAll,
+            });
+            // The panel takes over; the popover has done its job.
+            outcome.pinned = None;
+        }
+        return outcome;
+    }
     // A release's popover is opened by a click only, as TradingView's is.
     if marker.marker.kind == EventKind::Economic {
         if open.is_some() {
@@ -575,9 +656,13 @@ fn marker_menu(
     offer: Option<Offer>,
     outcome: &mut PointerOutcome,
 ) {
-    if kind == EventKind::Economic {
+    if matches!(kind, EventKind::Economic | EventKind::News) {
         let settings = tr!("Settings…");
-        let hide = tr!("Hide events on chart");
+        let hide = if kind == EventKind::News {
+            tr!("Hide news on chart")
+        } else {
+            tr!("Hide events on chart")
+        };
         kit::fitted_context_menu(ui, response, &[(settings, None), (hide, None)], |ui| {
             if kit::menu_item(ui, Icon::Gear, settings, true, false) {
                 outcome.settings = true;
@@ -586,7 +671,9 @@ fn marker_menu(
             }
             if kit::menu_item(ui, Icon::EyeSlash, hide, true, false) {
                 let mut hidden = shown;
-                if let Some(offer) = offer {
+                if kind == EventKind::News {
+                    hidden.latest_news = false;
+                } else if let Some(offer) = offer {
                     *hidden.economic_switch(offer) = false;
                 }
                 outcome.shown = Some(hidden);
@@ -640,6 +727,7 @@ fn marker_menu(
 
 fn name(kind: EventKind) -> &'static str {
     match kind {
+        EventKind::News => tr!("Latest news"),
         EventKind::Earnings => tr!("Earnings"),
         EventKind::Dividend => tr!("Dividend"),
         EventKind::Split => tr!("Split"),

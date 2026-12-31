@@ -28011,3 +28011,133 @@ msgstr "有錯誤時腳本無法執行。"
 #: src/pine_studio/drawer/intro.rs
 msgid "A warning lets it run."
 msgstr "只有警告時腳本仍可執行。"
+
+#: src/ui/chart/card/events.rs
+msgid "Hide news on chart"
+msgstr "在圖表上隱藏新聞"
+
+#: src/ui/chart/card/events.rs
+msgid "Latest news"
+msgstr "最新消息"
+
+#: src/ui/chart/settings/events.rs
+msgid "A lightning bolt on the newest bar when a story about the market is less than a day old."
+msgstr "當有不到一天的市場相關新聞時，最新的 K 線上會顯示閃電圖示。"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide News"
+msgstr "隱藏新聞"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show News"
+msgstr "顯示新聞"
+
+#: src/ui/news/mod.rs
+msgid "{time} · {publisher}"
+msgstr "{time} · {publisher}"
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for the markets of this watchlist."
+msgstr "此自選清單中的市場沒有新聞。"
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for this market."
+msgstr "此市場沒有新聞。"
+
+#: src/ui/news/panel/mod.rs
+msgid "{symbol} • News"
+msgstr "{symbol} • 新聞"
+
+#: src/ui/news/panel/mod.rs
+msgid "News"
+msgstr "新聞"
+
+#: src/ui/news/panel/mod.rs
+msgid "Close news"
+msgstr "關閉新聞"
+
+#: src/ui/news/panel/mod.rs
+msgid "Providers"
+msgstr "供應商"
+
+#: src/ui/news/panel/mod.rs
+msgid "All providers"
+msgstr "所有供應商"
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading older stories…"
+msgstr "正在載入較早的新聞…"
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading news…"
+msgstr "正在載入新聞…"
+
+#: src/ui/news/panel/mod.rs
+msgid "News could not be loaded."
+msgstr "無法載入新聞。"
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories yet."
+msgstr "尚無新聞。"
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories from the chosen providers."
+msgstr "所選供應商沒有新聞。"
+
+#: src/ui/news/panel/mod.rs
+msgctxt "news scope"
+msgid "All"
+msgstr "全部"
+
+#: src/ui/news/popover.rs
+msgid "Latest updates"
+msgstr "最新動態"
+
+#: src/ui/news/popover.rs
+msgid "See all news"
+msgstr "查看所有新聞"
+
+#: src/ui/news/story.rs
+msgid "Next story"
+msgstr "下一則新聞"
+
+#: src/ui/news/story.rs
+msgid "Previous story"
+msgstr "上一則新聞"
+
+#: src/ui/news/story.rs
+msgid "Back to the news"
+msgstr "返回新聞"
+
+#: src/ui/news/story.rs
+msgid "{date} · {length}"
+msgstr "{date} · {length}"
+
+#: src/ui/news/story.rs
+msgid "Read the full story at {publisher}"
+msgstr "到 {publisher} 閱讀全文"
+
+#: src/ui/news/story.rs
+msgid "{count} min read"
+msgid_plural "{count} min read"
+msgstr[0] "閱讀時間 {count} 分鐘"
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "A template with that name already exists. Replacing it gives it this chart's current look. Charts that already use it keep theirs."
+msgstr "已存在同名範本。取代後，它會採用此圖表目前的外觀。已使用該範本的圖表保持各自的外觀。"
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "Replaced “{name}”."
+msgstr "已取代「{name}」。"
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Mixed"
+msgstr "混合"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Logs cleared"
+msgstr "日誌已清除"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "New messages appear here as the script writes them."
+msgstr "腳本寫入新訊息後，會顯示在這裡。"

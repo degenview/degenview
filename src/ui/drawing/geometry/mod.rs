@@ -54,6 +54,50 @@ pub fn distance_to_polyline(point: Pos2, points: &[Pos2], closed: bool) -> f32 {
     }
 }
 
+/// Whether the segment `a`–`b` has a point in `rect`, its edges counted (Liang–Barsky).
+pub fn segment_meets_rect(a: Pos2, b: Pos2, rect: Rect) -> bool {
+    if !all_finite(&[a, b]) {
+        return false;
+    }
+    let along = b - a;
+    let mut within = (0.0_f32, 1.0_f32);
+    for (step, room) in [
+        (-along.x, a.x - rect.min.x),
+        (along.x, rect.max.x - a.x),
+        (-along.y, a.y - rect.min.y),
+        (along.y, rect.max.y - a.y),
+    ] {
+        if step == 0.0 {
+            if room < 0.0 {
+                return false;
+            }
+            continue;
+        }
+        let at = room / step;
+        if step < 0.0 {
+            within.0 = within.0.max(at);
+        } else {
+            within.1 = within.1.min(at);
+        }
+    }
+    within.0 <= within.1
+}
+
+/// [`segment_meets_rect`] for any segment of a polyline (`closed` adds the last→first one). A
+/// single point is a dot.
+pub fn polyline_meets_rect(points: &[Pos2], closed: bool, rect: Rect) -> bool {
+    match points {
+        [] => false,
+        [only] => rect.contains(*only),
+        _ => {
+            points
+                .windows(2)
+                .any(|pair| segment_meets_rect(pair[0], pair[1], rect))
+                || closed && segment_meets_rect(points[points.len() - 1], points[0], rect)
+        }
+    }
+}
+
 /// The smallest rectangle holding every point; `None` for no points.
 pub fn bounds(points: &[Pos2]) -> Option<Rect> {
     let first = *points.first()?;

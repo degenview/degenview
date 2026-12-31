@@ -323,6 +323,26 @@ jobs:
           CARGO_BUILD_WARNINGS: deny
         run: cargo build --release --locked
 
+      # One import of a function that Windows lacks keeps the whole program from starting there
+      # ("Entry Point Not Found"), and the runner, being newer, launches it all the same. These came
+      # with Windows 10 1607: look them up when called, as `title_bars::window_dpi` does.
+      - name: Check the executable starts on older Windows
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $dumpbin = & $vswhere -latest -products * -find 'VC\Tools\MSVC\**\dumpbin.exe' | Select-Object -First 1
+          if (-not $dumpbin) { Write-Host '::error::dumpbin.exe was not found'; exit 1 }
+          $imports = & $dumpbin /nologo /imports target\release\degenview.exe
+          if ($LASTEXITCODE -ne 0 -or -not ($imports -match 'USER32\.dll')) {
+            Write-Host '::error::the imports of degenview.exe could not be read'
+            exit 1
+          }
+          $newer = 'AdjustWindowRectExForDpi', 'EnableNonClientDpiScaling', 'GetDpiForSystem',
+            'GetDpiForWindow', 'GetSystemMetricsForDpi', 'SetProcessDpiAwarenessContext',
+            'SetThreadDpiAwarenessContext', 'SystemParametersInfoForDpi'
+          $found = @($newer | Where-Object { $imports -match "\b$_\b" })
+          if ($found) { Write-Host "::error::degenview.exe imports $($found -join ', ')"; exit 1 }
+
       - name: Launch it and wait for a window
         shell: pwsh
         run: |

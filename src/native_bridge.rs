@@ -1143,8 +1143,16 @@ mod title_bars {
         fn GetForegroundWindow() -> Hwnd;
         fn GetWindowRect(window: Hwnd, rect: *mut [i32; 4]) -> i32;
         fn GetClientRect(window: Hwnd, rect: *mut [i32; 4]) -> i32;
-        fn GetDpiForWindow(window: Hwnd) -> u32;
         fn DefWindowProcW(window: Hwnd, message: u32, wparam: usize, lparam: isize) -> isize;
+    }
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetModuleHandleW(name: *const u16) -> *mut c_void;
+        fn GetProcAddress(
+            module: *mut c_void,
+            name: *const u8,
+        ) -> Option<unsafe extern "system" fn()>;
     }
 
     #[link(name = "dwmapi")]
@@ -1207,17 +1215,35 @@ mod title_bars {
     fn has_title_bar(window: Hwnd) -> bool {
         const LEAST_HEIGHT_AT_96_DPI: u32 = 24;
         let (mut outer, mut client) = ([0; 4], [0; 4]);
-        // SAFETY: each rectangle call writes one `RECT` (four `i32`s) into a local; asking for a
-        // window's DPI passes no pointer.
-        let (read, dpi) = unsafe {
-            (
-                GetWindowRect(window, &raw mut outer) != 0
-                    && GetClientRect(window, &raw mut client) != 0,
-                GetDpiForWindow(window),
-            )
+        // SAFETY: each call writes one `RECT` (four `i32`s) into a local.
+        let read = unsafe {
+            GetWindowRect(window, &raw mut outer) != 0
+                && GetClientRect(window, &raw mut client) != 0
+        };
+        // A system without it has no dark title bar to redraw either.
+        let Some(dpi) = window_dpi(window) else {
+            return false;
         };
         let taken = (outer[3] - outer[1]) - (client[3] - client[1]);
         read && taken >= (LEAST_HEIGHT_AT_96_DPI * dpi / 96) as i32
+    }
+
+    /// `GetDpiForWindow`, looked up when called: Windows has it from 10 version 1607, and an import
+    /// of it keeps the whole program from starting on anything older.
+    fn window_dpi(window: Hwnd) -> Option<u32> {
+        type GetDpiForWindow = unsafe extern "system" fn(Hwnd) -> u32;
+        let user32: Vec<u16> = "user32.dll\0".encode_utf16().collect();
+        // SAFETY: both names are NUL-terminated, and `user32` stays loaded as long as the process.
+        // The address is that of `GetDpiForWindow`, so it has this signature, and calling it passes
+        // no pointer.
+        unsafe {
+            let function = GetProcAddress(
+                GetModuleHandleW(user32.as_ptr()),
+                c"GetDpiForWindow".as_ptr().cast(),
+            )?;
+            let function: GetDpiForWindow = std::mem::transmute(function);
+            Some(function(window))
+        }
     }
 
     /// Hands the messages straight to the system's own handling, which draws the title bar: sent to

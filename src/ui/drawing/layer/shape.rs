@@ -523,6 +523,34 @@ impl Screen {
             || (interior && !self.fill.is_empty() && geo::polygon_contains(&self.fill, point))
     }
 
+    /// Whether the selection box `area` touches the shape: what picks it with a click
+    /// ([`Self::hits_body`]), so neither the shading between lines nor the inside of an outline.
+    pub(super) fn touches(&self, area: Rect, open: bool) -> bool {
+        let popup = open
+            && self
+                .popup
+                .as_ref()
+                .is_some_and(|popup| popup.rect.intersects(area));
+        let path = |path: &Vec<Pos2>, closed: bool| geo::polyline_meets_rect(path, closed, area);
+        popup
+            || self.lines.iter().any(|line| path(line, false))
+            || self.styled.iter().any(|styled| path(&styled.path, false))
+            || self.outlines.iter().any(|outline| path(outline, true))
+            || self.frames.iter().any(|frame| path(frame, true))
+            || self.hit.iter().any(|rect| rect.intersects(area))
+            || self
+                .boxes
+                .iter()
+                .any(|color_box| color_box.rect.intersects(area))
+            || self
+                .middle
+                .is_some_and(|line| geo::segment_meets_rect(line[0], line[1], area))
+            || self
+                .solids
+                .iter()
+                .any(|solid| path(solid, true) || geo::polygon_contains(solid, area.center()))
+    }
+
     /// The row or column border within `reach` of `point`, the nearest when two meet.
     pub(super) fn divider_at(&self, point: Pos2, reach: f32) -> Option<Part> {
         self.dividers

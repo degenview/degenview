@@ -731,6 +731,12 @@ msgstr ""
 msgid "A template with that name already exists."
 msgstr ""
 
+#: src/ui/chart/settings/templates/mod.rs
+msgid ""
+"A template with that name already exists. Replacing it gives it this chart's "
+"current look. Charts that already use it keep theirs."
+msgstr ""
+
 #: src/ui/drawing/properties/templates.rs
 msgid ""
 "A template with that name already exists. Replacing it gives it this drawing's"
@@ -2689,6 +2695,10 @@ msgstr ""
 msgid "Available {available}, used {used}"
 msgstr ""
 
+#: src/ui/drawing/content/sheet.rs
+msgid "Avatars provided by Unavatar"
+msgstr ""
+
 #: src/pine_studio/profiler/marks.rs
 msgid "Average"
 msgstr ""
@@ -3627,6 +3637,7 @@ msgstr ""
 #: src/ui/window/update_sheet/mod.rs
 #: src/ui/workspace/layout_prompts.rs
 #: src/workspace/chart/snapshot/mod.rs
+#: src/workspace/mod.rs
 msgid "Cancel"
 msgstr ""
 
@@ -12460,6 +12471,10 @@ msgstr ""
 msgid "Logs"
 msgstr ""
 
+#: src/ui/pine/logs_view/mod.rs
+msgid "Logs cleared"
+msgstr ""
+
 #: src/ui/chart/card/logs_range.rs
 msgid "Logs · drag over the bars"
 msgstr ""
@@ -13629,6 +13644,10 @@ msgstr ""
 
 #: src/ui/workspace/toolbar.rs
 msgid "New layout"
+msgstr ""
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "New messages appear here as the script writes them."
 msgstr ""
 
 #: src/ui/trade/panel_header.rs
@@ -17933,6 +17952,7 @@ msgstr ""
 msgid "Repeat"
 msgstr ""
 
+#: src/ui/chart/settings/templates/mod.rs
 #: src/ui/drawing/content/sheet.rs
 #: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/templates.rs
@@ -17970,6 +17990,7 @@ msgstr ""
 msgid "Replace {market}"
 msgstr ""
 
+#: src/ui/chart/settings/templates/mod.rs
 #: src/ui/drawing/properties/templates.rs
 #: src/ui/drawing/properties/tests.rs
 msgid "Replace “{name}”?"
@@ -17977,6 +17998,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/templates.rs
 msgid "Replaced “{name}”"
+msgstr ""
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "Replaced “{name}”."
 msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
@@ -23904,11 +23929,12 @@ msgid "To share this chart, DegenView uploads its image to {destination}."
 msgstr ""
 
 #: src/ui/drawing/content/sheet.rs
-msgid "To show its text and the author's picture, DegenView sends this post's link to {host} and the author's handle to {avatar_host}, a service not run by X. Both see your IP address. The few lines and the picture they send back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
-msgstr ""
-
-#: src/ui/drawing/content/sheet.rs
-msgid "Avatars provided by Unavatar"
+msgid ""
+"To show its text and the author's picture, DegenView sends this post's link to"
+" {host} and the author's handle to {avatar_host}, a service not run by X. Both"
+" see your IP address. The few lines and the picture they send back are kept on"
+" the card. Nothing else is sent: no account, no cookies, nothing about your "
+"charts."
 msgstr ""
 
 #: src/model/alert/feed.rs
@@ -30547,4 +30573,119 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
+msgstr ""
+
+#: src/ui/chart/card/events.rs
+msgid "Hide news on chart"
+msgstr ""
+
+#: src/ui/chart/card/events.rs
+msgid "Latest news"
+msgstr ""
+
+#: src/ui/chart/settings/events.rs
+msgid "A lightning bolt on the newest bar when a story about the market is less than a day old."
+msgstr ""
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide News"
+msgstr ""
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show News"
+msgstr ""
+
+#: src/ui/news/mod.rs
+msgid "{time} · {publisher}"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for the markets of this watchlist."
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for this market."
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "{symbol} • News"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "News"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "Close news"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "Providers"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "All providers"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading older stories…"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading news…"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "News could not be loaded."
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories yet."
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories from the chosen providers."
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgctxt "news scope"
+msgid "All"
+msgstr ""
+
+#: src/ui/news/popover.rs
+msgid "Latest updates"
+msgstr ""
+
+#: src/ui/news/popover.rs
+msgid "See all news"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "Next story"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "Previous story"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "Back to the news"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "{date} · {length}"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "Read the full story at {publisher}"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "{count} min read"
+msgid_plural "{count} min read"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Mixed"
 msgstr ""

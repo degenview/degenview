@@ -33,6 +33,7 @@ pub mod mcp;
 pub mod metatrader;
 pub mod moment_format;
 pub mod new_tab;
+mod news;
 #[cfg(test)]
 pub(crate) mod other_writer;
 pub mod paper;

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Holding Return no longer confirms a question the moment it opens.",
+      "de": "Wird die Eingabetaste gehalten, bestätigt sie nicht mehr sofort die Frage, die gerade erscheint.",
+      "es": "Mantener pulsada la tecla Retorno ya no confirma una pregunta en cuanto aparece.",
+      "hi": "Return दबाए रखने से अब कोई सवाल खुलते ही उसकी पुष्टि नहीं होती।",
+      "pl": "Przytrzymanie klawisza Return nie zatwierdza już pytania w chwili, gdy się pojawia.",
+      "ru": "Удержание клавиши Return больше не подтверждает вопрос, как только он появляется.",
+      "zh": "按住 Return 键不会再在提示框刚出现时就直接确认。",
+      "zh-Hant": "按住 Return 鍵不會再在提示框剛出現時就直接確認。"
+    }
+  }
+]
