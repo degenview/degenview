@@ -49,10 +49,11 @@ pub enum ProviderKind {
     Groq,
     OpenRouter,
     OpenCode,
+    Bf16,
 }
 
 impl ProviderKind {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::OpenAi,
         Self::Anthropic,
         Self::Gemini,
@@ -62,6 +63,7 @@ impl ProviderKind {
         Self::Groq,
         Self::OpenRouter,
         Self::OpenCode,
+        Self::Bf16,
         Self::Compatible,
     ];
 
@@ -77,6 +79,7 @@ impl ProviderKind {
             Self::Groq => "Groq",
             Self::OpenRouter => "OpenRouter",
             Self::OpenCode => "OpenCode",
+            Self::Bf16 => "bf16.ai",
         }
     }
 
@@ -93,6 +96,7 @@ impl ProviderKind {
             Self::Groq => "groq",
             Self::OpenRouter => "openrouter",
             Self::OpenCode => "opencode",
+            Self::Bf16 => "bf16",
         }
     }
 
@@ -109,6 +113,7 @@ impl ProviderKind {
             Self::Groq => "DEGENVIEW_GROQ_KEY",
             Self::OpenRouter => "DEGENVIEW_OPENROUTER_KEY",
             Self::OpenCode => "DEGENVIEW_OPENCODE_KEY",
+            Self::Bf16 => "DEGENVIEW_BF16_KEY",
         }
     }
 
@@ -141,6 +146,7 @@ impl ProviderKind {
             Self::Groq => "https://api.groq.com/openai/v1",
             Self::OpenRouter => "https://openrouter.ai/api/v1",
             Self::OpenCode => "https://opencode.ai/inference/go/openai/v1",
+            Self::Bf16 => "https://api.bf16.ai/v1",
         }
     }
 
@@ -157,6 +163,7 @@ impl ProviderKind {
             Self::Groq => "openai/gpt-oss-120b",
             Self::OpenRouter => "openrouter/auto",
             Self::OpenCode => "deepseek-v4.1-flash",
+            Self::Bf16 => "deepseek/deepseek-v4.1-flash-uncensored",
         }
     }
 
@@ -200,6 +207,7 @@ impl ProviderKind {
             Self::Groq => Some("https://console.groq.com/keys"),
             Self::OpenRouter => Some("https://openrouter.ai/keys"),
             Self::OpenCode => Some("https://opencode.ai/console"),
+            Self::Bf16 => Some("https://bf16.ai/dashboard/keys"),
         }
     }
 }
@@ -1647,6 +1655,10 @@ mod tests {
             (ProviderKind::Gemini, "gemini-3.8-flash"),
             (ProviderKind::Xai, "grok-4.7"),
             (ProviderKind::OpenCode, "deepseek-v4.1-flash"),
+            (
+                ProviderKind::Bf16,
+                "deepseek/deepseek-v4.1-flash-uncensored",
+            ),
         ];
         for (kind, model) in suggested {
             assert_eq!(kind.default_model(), model, "{kind:?}");
@@ -1742,6 +1754,38 @@ mod tests {
             {"id":"judge","type":"decision"},{"id":"plain"}]}"#;
         let ids = parse_models(list).unwrap();
         assert_eq!(chat_models(list, ids), vec!["plain", "talk"]);
+    }
+
+    #[test]
+    fn bf16_uses_its_openai_compatible_endpoint() {
+        assert_eq!(ProviderKind::Bf16.title(), "bf16.ai");
+        assert_eq!(ProviderKind::Bf16.key(), "bf16");
+        assert_eq!(ProviderKind::Bf16.env_var(), "DEGENVIEW_BF16_KEY");
+        assert_eq!(
+            ProviderKind::Bf16.key_page(),
+            Some("https://bf16.ai/dashboard/keys")
+        );
+        let provider =
+            HttpProvider::new(ProviderKind::Bf16, "", Some("sk-bf16-test".to_owned())).unwrap();
+        let wire = provider.chat_request(&hello_request());
+        assert_eq!(wire.url, "https://api.bf16.ai/v1/chat/completions");
+        assert!(
+            wire.headers
+                .iter()
+                .any(|(name, value)| name == "authorization" && value == "Bearer sk-bf16-test")
+        );
+        let models = provider.models_request();
+        assert_eq!(models.url, "https://api.bf16.ai/v1/models");
+        assert!(
+            models
+                .headers
+                .iter()
+                .any(|(name, value)| name == "authorization" && value == "Bearer sk-bf16-test")
+        );
+        assert!(
+            !ProviderKind::Bf16
+                .replays_this_turn_only(&serde_json::json!({"reasoning_content": "r"}))
+        );
     }
 
     #[test]
