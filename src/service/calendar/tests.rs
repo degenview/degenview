@@ -3,7 +3,7 @@ use super::*;
 #[test]
 #[ignore = "asks biquote.io over the network"]
 fn the_calendar_answers_with_releases() {
-    let events = fetch(crate::clock::now_ms()).expect("the calendar answers");
+    let events = fetch(crate::clock::now_ms(), Importance::High).expect("the calendar answers");
     assert!(events.len() > 100, "{} releases", events.len());
     assert!(events.is_sorted_by_key(|event| event.at_ms));
     assert!(events.iter().any(|event| event.country == "us"));
@@ -12,6 +12,20 @@ fn the_calendar_answers_with_releases() {
         events
             .iter()
             .any(|event| event.at_ms > crate::clock::now_ms())
+    );
+}
+
+#[test]
+#[ignore = "asks biquote.io over the network"]
+fn asking_from_medium_answers_with_the_high_releases_too() {
+    let events = fetch(crate::clock::now_ms(), Importance::Medium).expect("the calendar answers");
+    for rating in [Importance::Medium, Importance::High] {
+        assert!(events.iter().any(|event| event.importance == rating));
+    }
+    assert!(
+        events
+            .iter()
+            .all(|event| event.importance >= Importance::Medium)
     );
 }
 
