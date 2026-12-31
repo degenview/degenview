@@ -71,7 +71,7 @@ impl BingX {
 
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::BingX,
-    caching: Caching::WhenFolded,
+    caching: Caching::Always(Duration::ZERO),
     older_pages: OlderPages::Reuse,
     pace: None,
 };

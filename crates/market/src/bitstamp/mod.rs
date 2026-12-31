@@ -29,6 +29,7 @@ use super::venue::streams::{CandleStream, QuoteStream};
 use crate::venue::price_steps::PriceSteps;
 use degenview_market_core::{DataSource, Listing};
 use std::sync::Arc;
+use std::time::Duration;
 
 const BASE_URL: &str = "https://www.bitstamp.net/api/v2";
 const HOST: &str = "ws.bitstamp.net";
@@ -57,7 +58,7 @@ impl Bitstamp {
 
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Bitstamp,
-    caching: Caching::WhenFolded,
+    caching: Caching::Always(Duration::ZERO),
     older_pages: OlderPages::Reuse,
     pace: None,
 };

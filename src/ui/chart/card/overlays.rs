@@ -456,6 +456,7 @@ impl ChartCard {
         view: &View,
         style: &CanvasStyle,
         last_price_tag: Option<TagBand>,
+        plot_tags: Vec<(f32, Color32, String)>,
         price_tags: Vec<PriceTag>,
         delayed_tag: Option<TagBand>,
     ) {
@@ -488,6 +489,12 @@ impl ChartCard {
             price_tags
                 .into_iter()
                 .map(|tag| (tag.y, tag.color, (tag.price, tag.name, tag.outlined))),
+        );
+        // Last values of the scripts drawn on this scale, tagged where their lines end.
+        axis.extend(
+            plot_tags
+                .into_iter()
+                .map(|(y, color, text)| (y, color, (text, None, false))),
         );
         for (y, fill, (text, name, outlined)) in spread(axis, half, plot, last_price_tag) {
             if outlined {

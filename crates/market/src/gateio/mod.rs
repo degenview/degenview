@@ -26,6 +26,7 @@ use super::venue::streams::{CandleStream, QuoteStream};
 use crate::venue::price_steps::PriceSteps;
 use degenview_market_core::{DataSource, Listing};
 use std::sync::Arc;
+use std::time::Duration;
 
 pub(crate) const BASE_URL: &str = "https://api.gateio.ws/api/v4/spot";
 
@@ -52,7 +53,7 @@ impl Gate {
 
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Gate,
-    caching: Caching::WhenFolded,
+    caching: Caching::Always(Duration::ZERO),
     older_pages: OlderPages::Reuse,
     pace: None,
 };

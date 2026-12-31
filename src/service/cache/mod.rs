@@ -22,8 +22,10 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, SystemTime};
 
 /// Series kept at once; the least recently fetched goes first.
-const MAX_ENTRIES: usize = 64;
-/// A series older than this is fetched whole again rather than patched.
+const MAX_ENTRIES: usize = 256;
+/// How long after a series was last fetched whole its tail is enough. Then it is fetched whole
+/// again, however often it was patched meanwhile: a candle the venue corrects behind the tail is
+/// seen only then.
 const MAX_PATCH_AGE: Duration = Duration::from_secs(600);
 
 /// How one source's candles are cached.
@@ -35,23 +37,19 @@ pub struct Policy {
 
 /// The series worth holding, and for how long they are served as they are: what the venue says of
 /// its own series (`Caching`). The line charts are small and not held.
-pub fn policy(listing: impl Into<Listing>, timeframe: Timeframe) -> Option<Policy> {
-    let listing = listing.into();
-    let fresh = match for_source(listing.source).info().caching {
-        Caching::Never => return None,
-        Caching::Always(fresh) => fresh,
-        Caching::WhenFolded => listing
-            .plan(timeframe)
-            .is_some_and(|plan| !plan.is_native())
-            .then_some(Duration::ZERO)?,
-    };
-    Some(Policy { fresh })
+pub fn policy(listing: impl Into<Listing>) -> Option<Policy> {
+    match for_source(listing.into().source).info().caching {
+        Caching::Never => None,
+        Caching::Always(fresh) => Some(Policy { fresh }),
+    }
 }
 
 struct Entry {
-    /// When the request for it was sent, on the wall clock: the provider knew nothing later, and a
-    /// monotonic clock stands still while the computer sleeps.
+    /// When the request that brought it up to date was sent, on the wall clock: the provider knew
+    /// nothing later, and a monotonic clock stands still while the computer sleeps.
     asked: SystemTime,
+    /// When it was last fetched whole.
+    whole: SystemTime,
     /// The `limit` the series was fetched for: a request for more cannot be answered from it.
     requested: u32,
     /// The [`feed revision`](degenview_market_core::DataSource::feed_revision) it was fetched at.
@@ -108,8 +106,9 @@ fn patched(candles: &[Kline], tail: &[Kline]) -> Option<Vec<Kline>> {
 
 /// Candles for `symbol`/`timeframe` through `fetch`, which asks the provider for a `limit`.
 ///
-/// Fresh candles are served as they are; older ones are patched with `fetch(TAIL_LIMIT)`; anything
-/// else, or a tail that failed for any reason but a rate limit, is fetched whole. Calls for one
+/// Fresh candles are served as they are; older ones are patched with `fetch(TAIL_LIMIT)` while the
+/// last whole fetch is recent ([`MAX_PATCH_AGE`]); anything else, or a tail that failed for any
+/// reason but a rate limit, is fetched whole. Calls for one
 /// series wait for each other, and the later ones find what the first brought.
 pub fn fetch(
     symbol: &VenueSymbol,
@@ -118,9 +117,29 @@ pub fn fetch(
     policy: Policy,
     fetch: impl Fn(u32) -> Result<Vec<Kline>, ProviderError>,
 ) -> Result<Vec<Kline>, ProviderError> {
+    fetch_at(SystemTime::now, symbol, timeframe, limit, policy, fetch)
+}
+
+/// [`fetch`] by the time `clock` tells.
+fn fetch_at(
+    clock: impl Fn() -> SystemTime,
+    symbol: &VenueSymbol,
+    timeframe: Timeframe,
+    limit: u32,
+    policy: Policy,
+    fetch: impl Fn(u32) -> Result<Vec<Kline>, ProviderError>,
+) -> Result<Vec<Kline>, ProviderError> {
     let source = symbol.source();
     let feed = || source.feed_revision(symbol.as_str());
-    fetch_on_feed(source, key(symbol, timeframe), feed, limit, policy, fetch)
+    fetch_on_feed(
+        clock,
+        source,
+        key(symbol, timeframe),
+        feed,
+        limit,
+        policy,
+        fetch,
+    )
 }
 
 /// [`fetch`] with the series' feed revision asked for before and after `fetch`: which feed serves
@@ -128,6 +147,7 @@ pub fn fetch(
 /// either feed's, so it is given to the caller and not held; and a series of another revision
 /// than the present one is neither served nor patched.
 fn fetch_on_feed(
+    clock: impl Fn() -> SystemTime,
     source: degenview_market_core::DataSource,
     key: String,
     feed: impl Fn() -> u64,
@@ -158,19 +178,28 @@ fn fetch_on_feed(
         held.entries
             .get(&key)
             .filter(|entry| entry.requested >= limit && entry.feed == asked_on)
-            .map(|entry| (since(entry.asked), entry.requested, entry.candles.clone()))
+            .map(|entry| {
+                (
+                    since_at(entry.asked, clock()),
+                    entry.whole,
+                    entry.requested,
+                    entry.candles.clone(),
+                )
+            })
     };
-    if let Some((age, requested, candles)) = current {
+    if let Some((age, whole, requested, candles)) = current {
         if age < policy.fresh {
             return Ok(newest(&candles, limit));
         }
-        if age < MAX_PATCH_AGE {
-            let asked = SystemTime::now();
+        if since_at(whole, clock()) < MAX_PATCH_AGE {
+            let asked = clock();
             match fetch(TAIL_LIMIT) {
                 Ok(tail) => {
                     let merged = patched(&candles, &tail).filter(|_| feed() == asked_on);
                     if let Some(merged) = merged {
-                        return Ok(store(&key, asked, requested, asked_on, merged, limit));
+                        return Ok(store(
+                            &key, asked, whole, requested, asked_on, merged, limit,
+                        ));
                     }
                 }
                 // Asking again whole would only spend the limit that was just refused.
@@ -181,12 +210,12 @@ fn fetch_on_feed(
             }
         }
     }
-    let asked = SystemTime::now();
+    let asked = clock();
     let candles = fetch(limit)?;
     if feed() != asked_on {
         return Ok(newest(&candles, limit));
     }
-    Ok(store(&key, asked, limit, asked_on, candles, limit))
+    Ok(store(&key, asked, asked, limit, asked_on, candles, limit))
 }
 
 /// How long ago the provider was asked for the series held: what a request served from it is as old as.
@@ -200,13 +229,19 @@ pub fn age(symbol: &VenueSymbol, timeframe: Timeframe) -> Option<Duration> {
 
 /// The time since `asked`; a clock set back since then leaves nothing to trust.
 fn since(asked: SystemTime) -> Duration {
-    asked.elapsed().unwrap_or(Duration::MAX)
+    since_at(asked, SystemTime::now())
+}
+
+/// The time from `asked` to `now`; a clock set back between them leaves nothing to trust.
+fn since_at(asked: SystemTime, now: SystemTime) -> Duration {
+    now.duration_since(asked).unwrap_or(Duration::MAX)
 }
 
 /// Keeps `candles` and returns the newest `limit` of them.
 fn store(
     key: &str,
     asked: SystemTime,
+    whole: SystemTime,
     requested: u32,
     feed: u64,
     mut candles: Vec<Kline>,
@@ -232,6 +267,7 @@ fn store(
             key.to_owned(),
             Entry {
                 asked,
+                whole,
                 requested,
                 feed,
                 candles,
@@ -320,6 +356,7 @@ mod tests {
         let ask = |during: u64| {
             let key = "feed-change-test".to_owned();
             fetch_on_feed(
+                SystemTime::now,
                 DataSource::Alpaca,
                 key,
                 || feed.get(),
@@ -375,6 +412,37 @@ mod tests {
         // More than was held needs a whole fetch.
         fetch(&symbol, Timeframe::HOUR_1, 50, LONG, provider).unwrap();
         assert_eq!(*asked.lock().unwrap(), [10, TAIL_LIMIT, 50]);
+    }
+
+    #[test]
+    fn a_series_patched_all_along_is_still_fetched_whole_in_time() {
+        let start = SystemTime::now();
+        let minutes = std::cell::Cell::new(0);
+        let clock = || start + Duration::from_secs(60 * minutes.get());
+        let corrected = std::cell::Cell::new(false);
+        let asked = Mutex::new(Vec::new());
+        let provider = |limit: u32| {
+            asked.lock().unwrap().push(limit);
+            let mut candles = series(0..10);
+            if corrected.get() {
+                candles[1].close = 99.0;
+            }
+            Ok(if limit == TAIL_LIMIT {
+                candles.split_off(6)
+            } else {
+                candles
+            })
+        };
+        let symbol = VenueSymbol::new(DataSource::Coinbase, "whole-test");
+        let refresh = || fetch_at(clock, &symbol, Timeframe::HOUR_1, 10, STALE, provider).unwrap();
+        refresh();
+        corrected.set(true);
+        minutes.set(6);
+        assert_eq!(refresh()[1].close, 1.0, "the tail does not reach it");
+        // Patched 6 minutes ago, fetched whole 12 minutes ago.
+        minutes.set(12);
+        assert_eq!(refresh()[1].close, 99.0);
+        assert_eq!(*asked.lock().unwrap(), [10, TAIL_LIMIT, 10]);
     }
 
     #[test]
@@ -573,22 +641,20 @@ mod tests {
 
     #[test]
     fn each_source_is_held_for_the_time_it_always_was() {
-        let fresh = |source: DataSource| {
-            policy(source, Timeframe::HOUR_1).map(|policy| policy.fresh.as_secs())
-        };
+        let fresh = |source: DataSource| policy(source).map(|policy| policy.fresh.as_secs());
         let expected = [
-            (DataSource::Binance, None),
+            (DataSource::Binance, Some(0)),
             (DataSource::Coinbase, Some(0)),
             (DataSource::Okx, Some(0)),
             (DataSource::Kraken, None),
-            (DataSource::Bybit, None),
-            (DataSource::Bitget, None),
-            (DataSource::KuCoin, None),
-            (DataSource::BingX, None),
-            (DataSource::Gate, None),
-            (DataSource::Mexc, None),
-            (DataSource::Bitvavo, None),
-            (DataSource::Bitstamp, None),
+            (DataSource::Bybit, Some(0)),
+            (DataSource::Bitget, Some(0)),
+            (DataSource::KuCoin, Some(0)),
+            (DataSource::BingX, Some(0)),
+            (DataSource::Gate, Some(0)),
+            (DataSource::Mexc, Some(0)),
+            (DataSource::Bitvavo, Some(0)),
+            (DataSource::Bitstamp, Some(0)),
             (DataSource::Bitpanda, Some(0)),
             (DataSource::Robinhood, Some(0)),
             (DataSource::Hyperliquid, Some(0)),
@@ -616,18 +682,6 @@ mod tests {
         assert_eq!(expected.map(|(source, _)| source), DataSource::ALL);
         for (source, held) in expected {
             assert_eq!(fresh(source), held, "{source:?}");
-        }
-    }
-
-    #[test]
-    fn binance_is_cached_only_where_a_series_is_folded_from_finer_candles() {
-        for native in ["1m", "1h", "4h", "1d", "1w", "1M"] {
-            let timeframe = Timeframe::parse(native).unwrap();
-            assert!(policy(DataSource::Binance, timeframe).is_none(), "{native}");
-        }
-        for folded in ["22m", "3h", "3d", "2w", "3M", "1Y"] {
-            let timeframe = Timeframe::parse(folded).unwrap();
-            assert!(policy(DataSource::Binance, timeframe).is_some(), "{folded}");
         }
     }
 

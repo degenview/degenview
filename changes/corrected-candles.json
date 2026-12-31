@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "A chart left open now picks up older candles that an exchange or data provider corrects later, within about 10 minutes.",
+      "de": "Ein offen gelassenes Chart übernimmt jetzt ältere Kerzen, die eine Börse oder ein Datenanbieter nachträglich korrigiert, innerhalb von etwa 10 Minuten.",
+      "es": "Un gráfico que se deja abierto ahora recoge en unos 10 minutos las velas antiguas que un exchange o proveedor de datos corrige más tarde.",
+      "hi": "खुला छोड़ा गया चार्ट अब पुरानी कैंडल में एक्सचेंज या डेटा प्रदाता के बाद में किए गए सुधार को लगभग 10 मिनट में ले लेता है।",
+      "pl": "Wykres pozostawiony otwarty przejmuje teraz w ciągu około 10 minut starsze świece, które giełda lub dostawca danych poprawi później.",
+      "ru": "Открытый график теперь примерно за 10 минут подхватывает старые свечи, которые биржа или поставщик данных исправили позже.",
+      "zh": "保持打开的图表现在会在约 10 分钟内更新交易所或数据提供商事后修正的较早 K 线。",
+      "zh-Hant": "保持開啟的圖表現在會在約 10 分鐘內更新交易所或資料供應商事後修正的較早 K 線。"
+    }
+  }
+]

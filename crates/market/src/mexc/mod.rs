@@ -25,6 +25,7 @@ use super::venue::streams::CandleStream;
 use crate::venue::price_steps::PriceSteps;
 use degenview_market_core::{DataSource, Listing};
 use std::sync::Arc;
+use std::time::Duration;
 
 pub(crate) const BASE_URL: &str = "https://api.mexc.com/api/v3";
 
@@ -47,7 +48,7 @@ impl Mexc {
 
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Mexc,
-    caching: Caching::WhenFolded,
+    caching: Caching::Always(Duration::ZERO),
     older_pages: OlderPages::Reuse,
     pace: None,
 };
