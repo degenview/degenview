@@ -88,7 +88,7 @@ pub fn subject(source: DataSource, symbol: &str, company: Option<&str>) -> Optio
         if let Some((base, quote)) = symbol.split_once('-')
             && is_currency(&quote.to_uppercase())
         {
-            return coin(base.trim_end_matches(|c: char| c.is_ascii_digit()));
+            return coin(without_yahoo_id(base));
         }
     }
     // Alpaca writes only its crypto pairs with a slash.
@@ -121,15 +121,13 @@ pub fn subject(source: DataSource, symbol: &str, company: Option<&str>) -> Optio
         .to_uppercase();
     // On a coin exchange the letters an index or a commodity goes by are a coin's (`SPX`,
     // `GOLD`), but for the metals' own codes.
-    let exchange = Exchange::of(source);
+    let coins_only = is_coin_exchange(source);
     if let Some(future) = commodity(&base)
-        && (exchange.is_none() || METAL_CODES.contains(&base.as_str()))
+        && (!coins_only || METAL_CODES.contains(&base.as_str()))
     {
         return quoted(future.to_owned());
     }
-    if exchange.is_none()
-        && let Some(found) = index_named(&base)
-    {
+    if !coins_only && let Some(found) = index_named(&base) {
         return quoted(found.to_owned());
     }
     let kind = source.syminfo_kind(symbol);
@@ -148,7 +146,7 @@ pub fn subject(source: DataSource, symbol: &str, company: Option<&str>) -> Optio
     }
     // A broker's `EURUSD` (Deriv writes `frxEURUSD`) spells both sides of a pair.
     let spelled = base.strip_prefix("FRX").unwrap_or(&base);
-    if exchange.is_none()
+    if !coins_only
         && spelled.len() == 6
         && spelled.is_ascii()
         && is_currency(&spelled[..3])
@@ -157,19 +155,55 @@ pub fn subject(source: DataSource, symbol: &str, company: Option<&str>) -> Optio
         return quoted(format!("{spelled}=X"));
     }
     // A market counted in thousands (`1000PEPE`) is news about the coin.
-    let ticker = match exchange {
+    let ticker = match Exchange::of(source) {
         Some(exchange) => exchange.coin_of(&base).to_owned(),
         None => base,
     };
     // Off the coin exchanges, "crypto" is also what is said of anything unclassed (a broker's
-    // `CORN`): only a coin the app knows is taken for one there.
-    let known = exchange.is_some()
+    // `CORN`): only a coin the app knows is taken for one there. A MetaTrader terminal says
+    // which of its markets are crypto.
+    let known = coins_only
+        || source == DataSource::MetaTrader
         || source.market_class(symbol) == Some(Class::Crypto)
         || well_known::COINS.iter().any(|coin| coin.ticker == ticker);
     if kind == "crypto" && known {
         coin(&ticker)
     } else {
         None
+    }
+}
+
+/// Whether every market of `source` that is no share is a coin's.
+fn is_coin_exchange(source: DataSource) -> bool {
+    use DataSource::*;
+    matches!(
+        source,
+        Binance
+            | Coinbase
+            | Okx
+            | Kraken
+            | Bybit
+            | Bitget
+            | KuCoin
+            | BingX
+            | Gate
+            | Mexc
+            | Bitvavo
+            | Bitstamp
+            | Bitpanda
+            | Robinhood
+            | Hyperliquid
+    )
+}
+
+/// `base` without the number Yahoo ends a coin's symbol with to tell it from a namesake
+/// (`SUI20947`). It has four digits or more; a ticker's own are fewer (`API3`, `C98`).
+pub(super) fn without_yahoo_id(base: &str) -> &str {
+    let ticker = base.trim_end_matches(|c: char| c.is_ascii_digit());
+    if !ticker.is_empty() && base.len() - ticker.len() >= 4 {
+        ticker
+    } else {
+        base
     }
 }
 

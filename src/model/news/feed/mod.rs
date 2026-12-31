@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use super::subject::without_yahoo_id;
 use super::{Query, Subject};
 use degenview_market_core::news::{Article, NewsFeed};
 use std::collections::{HashMap, HashSet};
@@ -68,11 +69,9 @@ pub fn mentions(headline: &str, ticker: &str, name: Option<&String>) -> bool {
             .collect()
     };
     let marked = headline.contains(&format!("({ticker})"))
-        || headline.split_whitespace().any(|word| {
-            word.trim_end_matches(|c: char| !c.is_alphanumeric())
-                .strip_prefix('$')
-                == Some(ticker)
-        });
+        || headline
+            .split(|c: char| !c.is_alphanumeric() && c != '$')
+            .any(|word| word.strip_prefix('$') == Some(ticker));
     let headline = words(headline);
     let plain = ticker.len() > 2 && !WORDS.contains(&ticker) && ticker != "AI";
     if marked || plain && headline.iter().any(|word| word == ticker) {
@@ -105,10 +104,8 @@ pub fn mentions(headline: &str, ticker: &str, name: Option<&String>) -> bool {
 /// search by a coin's name also answers a company of that name or ticker.
 pub fn tags_coin(article: &Article, ticker: &str) -> bool {
     article.tickers.iter().any(|tag| {
-        tag.strip_suffix("-USD").is_some_and(|base| {
-            base.trim_end_matches(|c: char| c.is_ascii_digit())
-                .eq_ignore_ascii_case(ticker)
-        })
+        tag.strip_suffix("-USD")
+            .is_some_and(|base| without_yahoo_id(base).eq_ignore_ascii_case(ticker))
     })
 }
 

@@ -64,6 +64,10 @@ impl PanelState {
             self.asked_older_at = 0;
             return false;
         }
+        // A list that got shorter started over, or lost the rows of a hidden provider.
+        if listed < self.asked_older_at {
+            self.asked_older_at = 0;
+        }
         let wanted =
             news.more && !news.loading_more && (listed > self.asked_older_at || news.older_failed);
         if wanted {

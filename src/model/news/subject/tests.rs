@@ -1,6 +1,7 @@
 use super::*;
 use DataSource::{
-    Alpaca, Binance, CoinGecko, Deriv, Hyperliquid, MetaTrader, Oanda, Polymarket, Tiingo, Yahoo,
+    Alpaca, Binance, CoinGecko, Coinbase, Deriv, Hyperliquid, MetaTrader, Oanda, Okx, Polymarket,
+    Tiingo, Yahoo,
 };
 
 fn of(source: DataSource, symbol: &str) -> Option<Subject> {
@@ -86,6 +87,11 @@ fn a_symbol_is_not_taken_for_what_it_only_spells() {
     assert_eq!(of(Alpaca, "BTC/USD"), coin("BTC"));
     // Coins that share an index's or a commodity's letters.
     assert_eq!(of(Binance, "SPXUSDT"), coin("SPX"));
+    assert_eq!(of(Coinbase, "SPX-USD"), coin("SPX"));
+    assert_eq!(of(Coinbase, "PEPE-USD"), coin("PEPE"));
+    assert_eq!(of(Okx, "GOLD-USDT"), coin("GOLD"));
+    assert_eq!(of(Hyperliquid, "HYPE"), coin("HYPE"));
+    assert_eq!(of(Yahoo, "API3-USD"), coin("API3"));
     assert_eq!(of(Binance, "XAUUSDT"), quoted("GC=F"));
     assert_eq!(of(Oanda, "DE30_EUR"), quoted("^GDAXI"));
     assert_eq!(of(Oanda, "JP225_USD"), quoted("^N225"));

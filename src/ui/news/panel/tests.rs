@@ -61,4 +61,8 @@ fn older_stories_are_asked_for_once_until_the_end_is_come_back_to() {
     // One that failed is asked for again where the end stays in sight.
     held.older_failed = true;
     assert!(state.wants_older(&held, 1, true));
+    held.older_failed = false;
+    assert!(state.wants_older(&held, 9, true));
+    // A list that started over is shorter than when it was last asked for.
+    assert!(state.wants_older(&held, 2, true));
 }

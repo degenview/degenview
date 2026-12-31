@@ -153,6 +153,8 @@ fn a_company_is_not_tagged_as_the_coin_it_shares_a_ticker_with() {
     assert!(tags_coin(&article, "SUI"));
     article.tickers = vec!["BTC-USD".to_owned()];
     assert!(tags_coin(&article, "BTC"));
+    article.tickers = vec!["API3-USD".to_owned()];
+    assert!(tags_coin(&article, "API3"));
 }
 
 #[test]
