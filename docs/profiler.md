@@ -1,5 +1,8 @@
 # Implement a Production-Ready Pine Script Profiler in DegenView
 
+> The original brief. The Pine Studio it names, a tab then, is now the Pine editor beside a chart; how
+> the profiler works today is in [Pine profiler](pine-profiler.md).
+
 ## Objective
 
 Implement a complete, high-performance **Pine Script Profiler** in DegenView's existing Pine engine and Pine Studio.

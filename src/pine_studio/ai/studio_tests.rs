@@ -71,7 +71,7 @@ fn ask_with_tools(rig: &mut Rig, mode: Mode, turns: Vec<Result<Scripted, LlmErro
 fn begin_with_tools(rig: &mut Rig, mode: Mode, turns: Vec<Result<Scripted, LlmError>>) {
     assert!(rig.manager.ai.set_mode(mode));
     let base = source(rig);
-    let feed = rig.manager.preview.run_bars().feed(crate::clock::now_ms());
+    let feed = rig.feed();
     let tools = ToolBox::new(mode, &base, diagnostics_of).with_bars(feed);
     let request = ChatRequest {
         tools: tools.specs(),
@@ -288,7 +288,7 @@ fn the_panel_state_is_saved_with_the_layout() {
     let mut rig = Rig::new("ai-prefs");
     open_panel(&mut rig);
     rig.frame();
-    let saved = LayoutPrefs::load(&rig.shared);
+    let (_, saved) = crate::pine_studio::dock::Dock::load(&rig.shared);
     assert!(saved.ai_open);
 }
 
@@ -959,19 +959,9 @@ fn the_trail_draws_while_running_after_it_and_at_a_small_size() {
 }
 
 #[test]
-fn the_assistant_can_profile_its_draft_on_the_preview_bars_in_ask_mode_too() {
+fn the_assistant_can_profile_its_draft_on_the_charts_bars_in_ask_mode_too() {
     let mut rig = Rig::new("ai-agent-profile");
     open_panel(&mut rig);
-    if rig
-        .manager
-        .preview
-        .run_bars()
-        .feed(crate::clock::now_ms())
-        .is_none()
-    {
-        // The preview has not loaded bars in this rig; the tool says so instead (covered in ai_profile).
-        return;
-    }
     let before = source(&rig);
     let turns = vec![
         Ok(Scripted::call("p1", "profile", serde_json::json!({}))),

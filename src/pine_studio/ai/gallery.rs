@@ -16,6 +16,7 @@ use crate::pine_studio::*;
 use crate::service::keychain::ai_keys::AiKeyStore;
 use crate::service::llm::mock::{MockProvider, Scripted};
 use crate::service::llm::{ChatMessage, ChatRequest, Done, LlmError, LlmProvider, ProviderKind};
+use crate::ui::theme;
 
 use crate::ui::render_tests::{Screen, gallery_dir};
 use crate::ui::theme::AppTheme;
@@ -57,10 +58,8 @@ impl Scene<'_> {
     fn frames(&mut self, count: usize) {
         for _ in 0..count {
             theme::sync(&self.screen.ctx);
-            let manager = &mut self.rig.manager;
-            self.last = Some(self.screen.run(Vec::new(), |ui| {
-                manager.ui(ui, None);
-            }));
+            let rig = &mut *self.rig;
+            self.last = Some(self.screen.run(Vec::new(), |ui| rig.show(ui)));
             std::thread::sleep(Duration::from_millis(15));
         }
     }
@@ -68,10 +67,8 @@ impl Scene<'_> {
     /// One frame with these input events.
     fn frame_with(&mut self, events: Vec<egui::Event>) {
         theme::sync(&self.screen.ctx);
-        let manager = &mut self.rig.manager;
-        self.last = Some(self.screen.run(events, |ui| {
-            manager.ui(ui, None);
-        }));
+        let rig = &mut *self.rig;
+        self.last = Some(self.screen.run(events, |ui| rig.show(ui)));
     }
 
     /// A click at `pos`: move, press, release.
@@ -115,8 +112,9 @@ fn shoot_the_assistant(suffix: &str) {
         return;
     }
     for (theme_name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
-        for (layout, width) in [("wide", 1360.0), ("narrow", 760.0)] {
-            let mut rig = Rig::new(&format!("ai-gallery-{layout}-{theme_name}"));
+        for (layout, width) in [("wide", 900.0), ("narrow", 520.0)] {
+            // Its own folder: the pseudo-locale pictures are taken at the same time.
+            let mut rig = Rig::new(&format!("ai-gallery-{layout}-{theme_name}{suffix}"));
             rig.manager.prefs.ai_open = true;
             rig.manager.prefs.debug_open = layout == "wide" && theme_name == "dark";
             let screen = Screen::new(egui::vec2(width, 860.0));
@@ -294,12 +292,7 @@ fn shoot_the_assistant(suffix: &str) {
                     ],
                 ),
             ] {
-                let feed = scene
-                    .rig
-                    .manager
-                    .preview
-                    .run_bars()
-                    .feed(crate::clock::now_ms());
+                let feed = scene.rig.feed();
                 let tools = ToolBox::new(Mode::Edit, &tools_base, super::host::diagnostics_of)
                     .with_bars(feed);
                 let request = ChatRequest {
@@ -389,12 +382,7 @@ fn shoot_the_assistant(suffix: &str) {
             assert!(scene.rig.manager.ai.set_mode(Mode::Plan));
             scene.frames(2);
             scene.save("plan-empty");
-            let feed = scene
-                .rig
-                .manager
-                .preview
-                .run_bars()
-                .feed(crate::clock::now_ms());
+            let feed = scene.rig.feed();
             let plan_tools =
                 ToolBox::new(Mode::Plan, &tools_base, super::host::diagnostics_of).with_bars(feed);
             let plan_request = ChatRequest {

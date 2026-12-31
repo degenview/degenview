@@ -911,10 +911,6 @@ msgstr "Etwa {statement} pro Anweisung und {call} pro Funktionsaufruf, größten
 msgid "Above"
 msgstr "Über"
 
-#: src/pine_studio/library/prefs.rs
-msgid "Above Code"
-msgstr "Über dem Code"
-
 #: src/model/paper/format.rs
 msgid "Accepted"
 msgstr "Angenommen"
@@ -1688,10 +1684,6 @@ msgstr "Darf „{client}“ ein Skript erstellen?"
 msgid "Allowed"
 msgstr "Erlaubt"
 
-#: src/pine_studio/preview/chart.rs
-msgid "Alpaca isn't set up"
-msgstr "Alpaca ist nicht eingerichtet"
-
 #: src/model/watchlist/mod.rs
 msgid "Already in Watchlist"
 msgstr "Bereits in der Watchlist"
@@ -1887,18 +1879,6 @@ msgid_plural "Applied {selected} of {count} changes. Undo brings the old script 
 msgstr[0] "{selected} von {count} Änderung angewendet. Mit „Rückgängig“ holst du das alte Skript zurück."
 msgstr[1] "{selected} von {count} Änderungen angewendet. Mit „Rückgängig“ holst du das alte Skript zurück."
 
-#: src/pine_studio/preview/state.rs
-msgid "Applied {title} · {count} bar"
-msgid_plural "Applied {title} · {count} bars"
-msgstr[0] "{title} angewendet · {count} Balken"
-msgstr[1] "{title} angewendet · {count} Balken"
-
-#: src/pine_studio/preview/state.rs
-msgid "Applied {title} · {count} bar · live"
-msgid_plural "Applied {title} · {count} bars · live"
-msgstr[0] "{title} angewendet · {count} Balken · live"
-msgstr[1] "{title} angewendet · {count} Balken · live"
-
 #: src/ui/drawing/properties/templates.rs
 msgid "Applied “{name}”"
 msgstr "„{name}“ angewendet"
@@ -1935,10 +1915,6 @@ msgstr "Anwenden"
 #: src/model/mcp/operation.rs
 msgid "Apply a script to a chart"
 msgstr "Skript auf einen Chart anwenden"
-
-#: src/pine_studio/drawer/intro.rs
-msgid "Apply a strategy to the preview chart."
-msgstr "Wende eine Strategie auf den Vorschau-Chart an."
 
 #: src/pine_studio/ai/panel.rs
 msgid "Apply all"
@@ -2451,10 +2427,6 @@ msgstr "Unter 0.001 wird jede Null ausgeschrieben. Bei automatischen Nachkommast
 #: src/ui/chart/settings/appearance.rs
 msgid "Below 0.001 the small number counts the zeros after the point: 0.0₅278 is 0.00000278, whatever the decimal places."
 msgstr "Unter 0.001 zählt die kleine Zahl die Nullen nach dem Punkt: 0.0₅278 steht für 0.00000278, unabhängig von den Nachkommastellen."
-
-#: src/pine_studio/library/prefs.rs
-msgid "Below Code"
-msgstr "Unter dem Code"
 
 #: src/ui/portfolio/overview/summary.rs
 msgid "Best Performer"
@@ -3159,10 +3131,6 @@ msgstr "Ändere jede Farbe, die es verwendet, mit dem Editor daneben."
 msgid "Change in ticks"
 msgstr "Änderung in Ticks"
 
-#: src/pine_studio/drawer/intro.rs
-msgid "Change it and the preview chart updates."
-msgstr "Ändere den Wert, und der Vorschau-Chart wird aktualisiert."
-
 #: src/ui/broker/panel.rs
 msgid "Change live order?"
 msgstr "Live-Order ändern?"
@@ -3235,10 +3203,6 @@ msgstr "Gleichzeitig auf zwei Macs geändert. Die andere Version wurde als Layou
 #: src/ui/settings/sync.rs
 msgid "Changed on two Macs at once. The other version is kept as a paused copy with “conflict from” in its name. Use the … menu ▸ Delete Account on the copy you don't need."
 msgstr "Gleichzeitig auf zwei Macs geändert. Die andere Version wurde als pausierte Kopie mit „conflict from“ im Namen behalten. Nutze bei der Kopie, die du nicht brauchst, das Menü … ▸ Konto löschen."
-
-#: src/ui/settings/sync.rs
-msgid "Changed on two Macs at once. The other version is kept as a script with “conflict from” in its name. Delete the one you don't need in the Pine Studio."
-msgstr "Gleichzeitig auf zwei Macs geändert. Die andere Version wurde als Skript mit „conflict from“ im Namen behalten. Lösche das, das du nicht brauchst, im Pine Studio."
 
 #: src/pine_studio/ai/review_view.rs
 msgid "Changes"
@@ -3537,10 +3501,6 @@ msgstr "Wählen Sie die Datenbankdatei."
 #: src/ui/settings/data_sources/words.rs
 msgid "Choose the length of one candle."
 msgstr "Wähle die Länge einer Kerze."
-
-#: src/pine_studio/bar.rs
-msgid "Choose the market to test on"
-msgstr "Markt zum Testen wählen"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Choose the model"
@@ -4067,18 +4027,6 @@ msgstr "Verglichene Symbole"
 #: src/model/pine/bundled/mod.rs
 msgid "Compares the close with the high-low range of the last N bars, smoothed into %K and %D. Above the upper level is overbought and below the lower level is oversold."
 msgstr "Vergleicht den Schlusskurs mit der Spanne zwischen Hoch und Tief der letzten N Balken, geglättet zu %K und %D. Über dem oberen Niveau gilt der Markt als überkauft, unter dem unteren als überverkauft."
-
-#: src/pine_studio/preview/state.rs
-msgid "Compile failed"
-msgstr "Kompilieren fehlgeschlagen"
-
-#: src/pine_studio/preview/state.rs
-msgid "Compile failed — last valid output remains active"
-msgstr "Kompilieren fehlgeschlagen — letzte gültige Ausgabe bleibt aktiv"
-
-#: src/pine_studio/editor/status.rs
-msgid "Compile status of the code in the editor"
-msgstr "Kompilierstatus des Codes im Editor"
 
 #: src/pine_studio/profiler/marks.rs
 msgid "Compiled in"
@@ -5142,10 +5090,6 @@ msgstr "Gezählte Tage"
 msgid "Days it happened"
 msgstr "Tage mit Treffer"
 
-#: src/pine_studio/menu_bar/view.rs
-msgid "Debugger"
-msgstr "Debugger"
-
 #: src/ui/settings/data_sources/sheet.rs
 msgid "Decimal comma"
 msgstr "Dezimalkomma"
@@ -5161,10 +5105,6 @@ msgstr "Nachkommastellen müssen eine ganze Zahl sein."
 #: src/ui/drawing/properties/levels.rs
 msgid "Decimal places of a ratio."
 msgstr "Nachkommastellen eines Verhältnisses."
-
-#: src/pine_studio/drawer/intro.rs
-msgid "Declare one in the script with input.int(), input.bool() and friends."
-msgstr "Deklariere eine im Skript mit input.int(), input.bool() und Co."
 
 #: src/model/mcp/activity.rs
 msgid "Declined"
@@ -5792,10 +5732,6 @@ msgstr "Zeichne mit den Werkzeugen links oder füge einen Indikator hinzu – be
 #: src/pine_studio/drawer/simulation.rs
 msgid "Drawdown, worst 5%"
 msgstr "Drawdown, schlimmste 5%"
-
-#: src/pine_studio/menu_bar/view.rs
-msgid "Drawer Tab"
-msgstr "Tab im unteren Panel"
 
 #: src/model/chart/object_tree.rs src/ui/chart/object_tree/mod.rs
 msgid "Drawing"
@@ -6984,10 +6920,6 @@ msgstr "Gemeinsam mit einem anderen Markt skaliert, damit sich beide miteinander
 msgid "Fitted together with {owner}, so they can be read against each other."
 msgstr "Gemeinsam mit {owner} skaliert, damit sich beide miteinander vergleichen lassen."
 
-#: src/pine_studio/preview/chart.rs
-msgid "Fix the errors to update the chart — showing the last working version"
-msgstr "Behebe die Fehler, um den Chart zu aktualisieren — letzte funktionierende Version"
-
 #: src/ui/portfolio/import_preview.rs
 msgid "Fix the source data and import again."
 msgstr "Korrigiere die Quelldaten und importiere erneut."
@@ -7451,10 +7383,6 @@ msgstr "Ausgeblendet"
 msgid "Hide"
 msgstr "Ausblenden"
 
-#: src/pine_studio/menu_bar/view.rs
-msgid "Hide Drawer"
-msgstr "Unteres Panel ausblenden"
-
 #: src/ui/workspace/toolbar.rs
 msgid "Hide Market Flow"
 msgstr "Market Flow ausblenden"
@@ -7466,10 +7394,6 @@ msgstr "Andere ausblenden"
 #: src/ui/workspace/tool_sidebar.rs
 msgid "Hide trading panel"
 msgstr "Trading-Panel ausblenden"
-
-#: src/pine_studio/menu_bar/view.rs
-msgid "Hide Preview Chart"
-msgstr "Vorschau-Chart ausblenden"
 
 #: src/ui/workspace/toolbar.rs
 msgid "Hide Watchlists"
@@ -7534,10 +7458,6 @@ msgstr "Doji ausblenden"
 #: src/pine_studio/debug/panel/toolbar.rs
 msgid "Hide the debugger"
 msgstr "Debugger ausblenden"
-
-#: src/pine_studio/rail.rs
-msgid "Hide the preview chart"
-msgstr "Vorschau-Chart ausblenden"
 
 #: src/ui/trade/panel_header.rs
 msgid "Hide trading on charts"
@@ -7989,10 +7909,6 @@ msgstr "Wird importiert …"
 msgid "Import…"
 msgstr "Importieren …"
 
-#: src/ui/tradingview/done.rs
-msgid "In Pine Studio"
-msgstr "Im Pine Studio"
-
 #: src/ui/settings/api_keys.rs
 msgid ""
 "In Account Management, open Personal Access Tokens and generate a token."
@@ -8164,10 +8080,6 @@ msgstr "Ungültige Adresse"
 #: src/ui/webhook/settings.rs
 msgid "Invalid header"
 msgstr "Ungültiger Header"
-
-#: src/pine_studio/drawer/intro.rs
-msgid "It appears here as a control, grouped as you set."
-msgstr "Sie erscheint hier als Bedienelement, so gruppiert, wie du es festlegst."
 
 #: src/trading/broker/backend.rs
 msgid "It filled before the cancel arrived."
@@ -8635,10 +8547,6 @@ msgstr "Labels links"
 msgid "Left neckline"
 msgstr "Linke Nackenlinie"
 
-#: src/pine_studio/library/prefs.rs
-msgid "Left of Code"
-msgstr "Links vom Code"
-
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Left shoulder"
 msgstr "Linke Schulter"
@@ -8709,10 +8617,6 @@ msgstr "Hebel"
 #: src/pine_studio/library/picker.rs
 msgid "Libraries"
 msgstr "Bibliotheken"
-
-#: src/pine_studio/preview/chart.rs src/pine_studio/preview/state.rs
-msgid "Libraries export functions — they don't draw on a chart."
-msgstr "Bibliotheken exportieren Funktionen — sie zeichnen nichts auf einen Chart."
 
 #: src/model/pine/script.rs src/ui/chart/indicator_picker/mod.rs
 msgid "Library"
@@ -10503,17 +10407,9 @@ msgstr "Kein Bericht"
 msgid "No results"
 msgstr "Keine Ergebnisse"
 
-#: src/ui/chart/indicator_picker/sections.rs
-msgid "No saved scripts yet. Open Pine Studio to write one."
-msgstr "Noch keine gespeicherten Skripte. Öffne Pine Studio, um eines zu schreiben."
-
 #: src/ui/drawing/properties/templates.rs
 msgid "No saved templates yet"
 msgstr "Noch keine gespeicherten Vorlagen"
-
-#: src/pine_studio/preview/state.rs
-msgid "No script applied"
-msgstr "Kein Skript angewendet"
 
 #: src/pine_studio/workspace.rs
 msgid "No script open"
@@ -10717,10 +10613,6 @@ msgstr "Bei mehreren Charts nicht verfügbar"
 msgid "Not available in this market."
 msgstr "In diesem Markt nicht verfügbar."
 
-#: src/pine_studio/editor/status.rs
-msgid "Not compiled"
-msgstr "Nicht kompiliert"
-
 #: src/ui/settings/api_keys.rs
 msgid "Not configured"
 msgstr "Nicht eingerichtet"
@@ -10893,10 +10785,6 @@ msgstr "Nichts ausgewählt"
 #: src/ui/market_flow/mod.rs
 msgid "Nothing this size yet"
 msgstr "Noch nichts in dieser Größe"
-
-#: src/pine_studio/preview/chart.rs
-msgid "Nothing to chart"
-msgstr "Nichts darzustellen"
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Nothing to count yet"
@@ -11285,10 +11173,6 @@ msgstr "Öffne einen Chart, um ihm Indikatoren hinzuzufügen."
 #: src/ui/settings/mcp/clients.rs
 msgid "Open a client to choose what it may do, whether it can be used from other machines, or to revoke it. Revoking cuts it off at once."
 msgstr "Öffne einen Client, um festzulegen, was er darf und ob er von anderen Rechnern nutzbar ist, oder um ihn zu widerrufen. Ein Widerruf trennt ihn sofort."
-
-#: src/pine_studio/bar.rs
-msgid "Open a script"
-msgstr "Skript öffnen"
 
 #: src/ui/chart/settings/style.rs
 msgid "Open and close ticks"
@@ -11917,10 +11801,6 @@ msgstr "An Bildschirm heften"
 msgid "Pine Script documentation"
 msgstr "Pine-Script-Dokumentation"
 
-#: src/native_bridge.rs src/ui/settings/window.rs
-msgid "Pine Studio"
-msgstr "Pine Studio"
-
 #: src/model/chart/context/mod.rs src/ui/chart/indicator_strip.rs
 #: src/ui/pine/logs_view/mod.rs
 msgid "Pine logs"
@@ -12250,10 +12130,6 @@ msgstr "Voreinstellungen"
 msgid "Preview"
 msgstr "Vorschau"
 
-#: src/pine_studio/menu_bar/view.rs
-msgid "Preview Chart"
-msgstr "Vorschau-Chart"
-
 #: src/ui/tradingview/offer/mod.rs
 msgid "Preview first"
 msgstr "Erst Vorschau"
@@ -12515,10 +12391,6 @@ msgid "Profiled the draft · {count} bar · {time} · hottest line {line} ({shar
 msgid_plural "Profiled the draft · {count} bars · {time} · hottest line {line} ({share})"
 msgstr[0] "Entwurf profiliert · {count} Balken · {time} · teuerste Zeile {line} ({share})"
 msgstr[1] "Entwurf profiliert · {count} Balken · {time} · teuerste Zeile {line} ({share})"
-
-#: src/pine_studio/menu_bar/view.rs
-msgid "Profiler"
-msgstr "Profiler"
 
 #: src/pine_studio/profiler/ui.rs
 msgid "Profiler off"
@@ -13641,10 +13513,6 @@ msgstr "Retracement A"
 msgid "Retracement C"
 msgstr "Retracement C"
 
-#: src/pine_studio/preview/chart.rs
-msgid "Retry"
-msgstr "Erneut versuchen"
-
 #: src/ui/settings/window.rs
 msgid "Retry Registration"
 msgstr "Erneut registrieren"
@@ -13895,14 +13763,6 @@ msgstr "Läuft auf {name}. Wenn du hier eine Order platzierst, übernimmt dieser
 #: src/pine_studio/profiler/ui.rs
 msgid "Runs the script once on the chart's bars and times every line."
 msgstr "Führt das Skript einmal auf den Balken des Charts aus und misst die Zeit jeder Zeile."
-
-#: src/pine_studio/preview/state.rs
-msgid "Runtime failed"
-msgstr "Ausführung fehlgeschlagen"
-
-#: src/pine_studio/preview/state.rs
-msgid "Runtime failed — last valid output remains active"
-msgstr "Ausführung fehlgeschlagen — letzte gültige Ausgabe bleibt aktiv"
 
 #: src/pine_studio/editor/diff_view.rs
 msgid "SAVED"
@@ -14733,10 +14593,6 @@ msgstr "Gelöschte Zeilen anzeigen"
 msgid "Show Details"
 msgstr "Details anzeigen"
 
-#: src/pine_studio/menu_bar/view.rs
-msgid "Show Drawer"
-msgstr "Unteres Panel anzeigen"
-
 #: src/ui/workspace/toolbar.rs
 msgid "Show Market Flow"
 msgstr "Market Flow anzeigen"
@@ -14752,10 +14608,6 @@ msgstr "Trading-Panel anzeigen"
 #: src/ui/workspace/tool_sidebar.rs
 msgid "Trading panel"
 msgstr "Trading-Panel"
-
-#: src/pine_studio/menu_bar/view.rs
-msgid "Show Preview Chart"
-msgstr "Vorschau-Chart anzeigen"
 
 #: src/native_bridge.rs
 msgid "Show Previous Tab"
@@ -14853,14 +14705,6 @@ msgstr "Im Chart anzeigen"
 msgid "Show only messages written on bars you drag over on the chart"
 msgstr "Nur Meldungen von Balken anzeigen, über die du im Chart ziehst"
 
-#: src/pine_studio/drawer/mod.rs
-msgid "Show panel"
-msgstr "Panel anzeigen"
-
-#: src/pine_studio/preview/chart.rs
-msgid "Show problems"
-msgstr "Probleme anzeigen"
-
 #: src/ui/chart/settings/compare.rs
 msgid "Show settings"
 msgstr "Einstellungen anzeigen"
@@ -14880,10 +14724,6 @@ msgstr "Debugger anzeigen: Steuerung, Haltepunkte, Variablen, Überwachung"
 #: src/ui/chart/settings/style.rs
 msgid "Show the high and low as wicks."
 msgstr "Hoch und Tief als Dochte anzeigen."
-
-#: src/pine_studio/rail.rs
-msgid "Show the preview chart"
-msgstr "Vorschau-Chart anzeigen"
 
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Show the time range, the price range and their ratio."
@@ -15490,10 +15330,6 @@ msgstr "Stochastik-RSI"
 msgid "Stock"
 msgstr "Aktie"
 
-#: src/pine_studio/preview/chart.rs
-msgid "Stock candles come from Alpaca. Add your keys in Settings to test on stocks."
-msgstr "Aktienkerzen kommen von Alpaca. Hinterlege deine Schlüssel in den Einstellungen, um mit Aktien zu testen."
-
 #: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/symbol_picker/search.rs src/ui/portfolio/asset_picker.rs
 msgid "Stocks"
@@ -16023,10 +15859,6 @@ msgstr "Textfarbe"
 msgid "Text that has no color of its own, and the editor's foreground."
 msgstr "Text ohne eigene Farbe und die Vordergrundfarbe des Editors."
 
-#: src/pine_studio/drawer/logs/mod.rs
-msgid "That bar is older than the candles the preview chart has loaded."
-msgstr "Dieser Balken ist älter als die Kerzen, die der Vorschau-Chart geladen hat."
-
 #: src/workspace/pine/logs/mod.rs
 msgid "That bar is older than the candles this chart holds, so it went to the oldest bar."
 msgstr "Dieser Balken ist älter als die Kerzen in diesem Chart, daher wurde zum ältesten Balken gesprungen."
@@ -16135,10 +15967,6 @@ msgstr "Dieses Bild ist größer als 10 MB. Wähle ein kleineres."
 #: src/service/annotation/ingest.rs
 msgid "That picture is too large (over 8192 pixels a side)."
 msgstr "Dieses Bild ist zu groß (über 8192 Pixel pro Seite)."
-
-#: src/pine_studio/open_script.rs
-msgid "That script is no longer in the Pine Studio."
-msgstr "Dieses Skript ist nicht mehr im Pine Studio."
 
 #: src/host/snapshot/mod.rs
 msgid "That snapshot host is not available."
@@ -16654,10 +16482,6 @@ msgstr "Der linke Tick ist die Eröffnung, der rechte der Schluss."
 msgid "The library is busy."
 msgstr "Die Bibliothek ist gerade beschäftigt."
 
-#: src/pine_studio/open_script.rs
-msgid "The library “{name}” is not in the Pine Studio."
-msgstr "Die Bibliothek „{name}“ ist nicht im Pine Studio."
-
 #: src/ui/chart/settings/canvas.rs
 msgid "The line between the price chart and a script's pane. It appears once a script with its own pane is on the chart."
 msgstr "Die Linie zwischen Preis-Chart und dem Bereich eines Skripts. Sie erscheint, sobald ein Skript mit eigenem Bereich im Chart ist."
@@ -16825,10 +16649,6 @@ msgstr "Der Port muss zwischen 1 und 65535 liegen."
 #: src/host/portfolio/card.rs
 msgid "The portfolio database is unavailable."
 msgstr "Die Portfolio-Datenbank ist nicht verfügbar."
-
-#: src/pine_studio/drawer/logs/mod.rs
-msgid "The preview chart has no bars yet."
-msgstr "Der Vorschau-Chart hat noch keine Balken."
 
 #: src/pine_studio/profiler/host.rs
 msgid "The chart has no bars yet. Wait for it to load."
@@ -17496,10 +17316,6 @@ msgstr "Für dieses Skript konnte kein Profil erstellt werden"
 msgid "This script has no inputs or style options."
 msgstr "Dieses Skript hat keine Eingaben oder Stiloptionen."
 
-#: src/pine_studio/drawer/intro.rs
-msgid "This script has no inputs yet."
-msgstr "Dieses Skript hat noch keine Eingaben."
-
 #: src/pine_studio/ai/host.rs
 msgid "This script is too long to send to Doji."
 msgstr "Dieses Skript ist zu lang, um es an Doji zu senden."
@@ -17960,10 +17776,6 @@ msgstr "Erneut versuchen …"
 #: src/workspace/chart/snapshot/mod.rs
 msgid "Try again"
 msgstr "Erneut versuchen"
-
-#: src/pine_studio/drawer/intro.rs
-msgid "Tune a script without editing it"
-msgstr "Passe ein Skript an, ohne es zu bearbeiten"
 
 #: src/ui/chart/settings/scripts/rows.rs src/ui/settings/mcp/security.rs
 msgid "Turn Off"
@@ -18659,10 +18471,6 @@ msgstr "Vertikale Linie"
 msgid "Vertical scales remain independent."
 msgstr "Vertikale Skalen bleiben unabhängig."
 
-#: src/pine_studio/menu_bar/mod.rs
-msgid "View"
-msgstr "Ansicht"
-
 #: src/ui/portfolio/overview/top_holdings.rs
 msgid "View All"
 msgstr "Alle ansehen"
@@ -19109,10 +18917,6 @@ msgstr "Wo der Schlusskurs in der jüngsten Spanne liegt, 0 bis 100."
 msgid "Where the median starts and ends."
 msgstr "Wo der Median beginnt und endet."
 
-#: src/pine_studio/rail.rs
-msgid "Where the preview chart sits next to the code"
-msgstr "Position des Vorschau-Charts neben dem Code"
-
 #: src/pine_studio/profiler/marks.rs
 msgid "Where the time goes"
 msgstr "Wohin die Zeit geht"
@@ -19203,10 +19007,6 @@ msgstr "Skript erstellen"
 #: src/ui/workspace/toolbar.rs
 msgid "Write changes to this layout a moment after you make them."
 msgstr "Änderungen kurz nach dem Vornehmen in dieses Layout schreiben."
-
-#: src/ui/chart/settings/scripts/mod.rs
-msgid "Write one in the Pine Studio and it shows up here."
-msgstr "Schreib eines im Pine Studio, dann erscheint es hier."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Write one query that starts with SELECT or WITH."
@@ -21194,10 +20994,6 @@ msgstr "{name} · {kind}"
 #: src/ui/chart/card/overlay_card.rs
 msgid "{name} · {source}"
 msgstr "{name} · {source}"
-
-#: src/pine_studio/mod.rs
-msgid "{name} — Edited"
-msgstr "{name} — Bearbeitet"
 
 #: src/pine_studio/profiler/marks.rs
 msgid "{name}() · {calls} calls"
@@ -24606,21 +24402,6 @@ msgstr "Nicht dieselbe Größe"
 msgid "Crypto market caps count the same 125 coins as TradingView, from CoinMarketCap’s data. Recent values agree closely and older ones can differ by a few percent, so levels, and drawings placed on them, can land a little differently."
 msgstr "Die Krypto-Marktkapitalisierungen zählen dieselben 125 Coins wie TradingView, aus den Daten von CoinMarketCap. Aktuelle Werte stimmen eng überein, ältere können um einige Prozent abweichen, daher können Kurse und darauf gezeichnete Zeichnungen etwas anders liegen."
 
-msgid "500 bars"
-msgstr "500 Balken"
-
-msgid "5,000 bars"
-msgstr "5.000 Balken"
-
-msgid "20,000 bars"
-msgstr "20.000 Balken"
-
-msgid "99,000 bars"
-msgstr "99.000 Balken"
-
-msgid "How much history the script runs over"
-msgstr "Wie viel Historie das Skript durchläuft"
-
 msgid "loading older bars…"
 msgstr "ältere Balken werden geladen…"
 
@@ -25240,10 +25021,6 @@ msgstr "Nur einmal"
 #: src/ui/alert/script_list.rs
 msgid "Open Chart"
 msgstr "Chart öffnen"
-
-#: src/ui/alert/pine_editor.rs
-msgid "Open Pine Studio to create a script first."
-msgstr "Öffne Pine Studio, um zuerst ein Skript zu erstellen."
 
 #: src/ui/alert/pine_editor.rs
 msgid "Play sound"
@@ -28295,10 +28072,6 @@ msgid "Close the Pine Editor"
 msgstr "Pine Editor schließen"
 
 #: src/pine_studio/dock/mod.rs
-msgid "Open in New Window"
-msgstr "In neuem Fenster öffnen"
-
-#: src/pine_studio/dock/mod.rs
 msgid "Editor Settings…"
 msgstr "Editor-Einstellungen …"
 
@@ -28317,3 +28090,43 @@ msgstr "Ereignisse mittlerer Wichtigkeit"
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
 msgstr "In Bernstein markiert; die wichtigen sind rot."
+
+#: src/ui/settings/sync.rs
+msgid "Changed on two Macs at once. The other version is kept as a script with “conflict from” in its name. Delete the one you don't need in the Pine Editor."
+msgstr "Gleichzeitig auf zwei Macs geändert. Die andere Version wurde als Skript mit „conflict from“ im Namen behalten. Lösche das, das du nicht brauchst, im Pine Editor."
+
+#: src/pine_studio/drawer/intro.rs
+msgid "Add a strategy to the chart."
+msgstr "Füge dem Chart eine Strategie hinzu."
+
+#: src/ui/tradingview/done.rs
+msgid "In the Pine Editor"
+msgstr "Im Pine Editor"
+
+#: src/workspace/report_panel.rs
+msgid "Load more bars"
+msgstr "Mehr Kerzen laden"
+
+#: src/ui/indicator_picker/sections.rs
+msgid "No saved scripts yet. Open the Pine Editor to write one."
+msgstr "Noch keine gespeicherten Skripte. Öffne den Pine Editor, um eines zu schreiben."
+
+#: src/ui/alert/pine_editor.rs
+msgid "Open the Pine Editor to create a script first."
+msgstr "Öffne den Pine Editor, um zuerst ein Skript zu erstellen."
+
+#: src/workspace/report_panel.rs
+msgid "Strategy Report"
+msgstr "Strategiebericht"
+
+#: src/pine_studio/open_script.rs
+msgid "That script is no longer in the Pine Editor."
+msgstr "Dieses Skript ist nicht mehr im Pine Editor."
+
+#: src/pine_studio/open_script.rs
+msgid "The library “{name}” is not in the Pine Editor."
+msgstr "Die Bibliothek „{name}“ ist nicht im Pine Editor."
+
+#: src/ui/chart/settings/scripts/mod.rs
+msgid "Write one in the Pine Editor and it shows up here."
+msgstr "Schreib eines im Pine Editor, dann erscheint es hier."

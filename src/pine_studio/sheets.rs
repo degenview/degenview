@@ -12,7 +12,7 @@ use crate::ui::theme;
 use degenview_market_core::DataSource;
 use eframe::egui::{self, Key};
 
-/// Every Pine Studio sheet is this wide, as the layout sheets are.
+/// Every the Pine editor sheet is this wide, as the layout sheets are.
 const SHEET_WIDTH: f32 = 420.0;
 
 impl PineStudio {
@@ -54,7 +54,13 @@ impl PineStudio {
             |ui| {
                 ui.add_space(24.0);
                 sheet::inset(ui, |ui| {
-                    sheet::header(ui, Icon::TriangleFill, "Pine Studio", &message, kit::ORANGE);
+                    sheet::header(
+                        ui,
+                        Icon::TriangleFill,
+                        tr!("Pine Editor"),
+                        &message,
+                        kit::ORANGE,
+                    );
                     ui.add_space(22.0);
                 });
                 sheet::footer(ui, |ui| {

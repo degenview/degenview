@@ -46,7 +46,7 @@ impl WindowState {
 }
 
 /// A saved side below this is garbage, not a window. The tab's own minimum is not applied here:
-/// it depends on the tab the window opens on (a Pine Studio is smaller than a chart), so the
+/// it depends on the tab the window opens on (an older Pine editor tab was smaller than a chart), so the
 /// window's `min_inner_size` raises a size that is too small.
 const SANE_SIDE: f32 = 200.0;
 

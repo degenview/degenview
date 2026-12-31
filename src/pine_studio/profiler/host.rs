@@ -1,5 +1,5 @@
-//! The Pine Studio's side of the profiler: the key a profile has to match, starting a run on the
-//! open script and the preview chart's bars, and routing the toolbar, the drawer and the keyboard
+//! The Pine editor's side of the profiler: the key a profile has to match, starting a run on the
+//! open script and the chart's bars, and routing the toolbar, the drawer and the keyboard
 //! to the [`Profiler`](super::Profiler).
 
 use std::sync::Arc;
@@ -32,9 +32,7 @@ impl PineStudio {
     /// What a profile of the open script would have to be of to be current, now.
     fn profiler_key(&self) -> Option<ProfileKey> {
         let open = self.open.as_ref()?;
-        let run = self
-            .run_bars()?
-            .identity(&open.editor.source, crate::clock::now_ms());
+        let run = self.run_bars()?.identity(&open.editor.source);
         Some(ProfileKey::new(&open.id, &open.editor.source, run))
     }
 
@@ -73,15 +71,15 @@ impl PineStudio {
             self.profiler_now = None;
         } else if self.open.is_some() {
             self.profiler.enable();
-            // The drawer shows the result; the person asked to see it.
-            self.prefs.drawer_tab = crate::pine_studio::library::prefs::DrawerTab::Profile;
-            self.prefs.drawer_open = true;
+            // The console shows the result; the person asked to see it.
+            self.prefs.console_tab = crate::pine_studio::library::prefs::ConsoleTab::Profile;
+            self.prefs.console_open = true;
         }
     }
 
-    /// Profiles the text in the editor on the preview chart's bars, ending a run in flight. The
-    /// run is a thread of its own over a frozen copy of the bars: nothing it does reaches the
-    /// preview, a chart, an alert or an order.
+    /// Profiles the text in the editor on the chart's bars, ending a run in flight. The
+    /// run is a thread of its own over a frozen copy of the bars: nothing it does reaches a
+    /// chart, an alert or an order.
     pub(in crate::pine_studio) fn profiler_start(&mut self, ctx: &egui::Context) {
         if !self.profiler.is_on() {
             return;

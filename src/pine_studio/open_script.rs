@@ -91,10 +91,10 @@ impl PineStudio {
         let Some(script) = found else {
             self.error = Some(match &target.library {
                 Some(name) => tr!(
-                    "The library “{name}” is not in the Pine Studio.",
+                    "The library “{name}” is not in the Pine Editor.",
                     name = name
                 ),
-                None => tr!("That script is no longer in the Pine Studio.").to_owned(),
+                None => tr!("That script is no longer in the Pine Editor.").to_owned(),
             });
             return;
         };
@@ -148,7 +148,6 @@ impl PineStudio {
             }
             None => compile_into(&mut editor),
         }
-        self.preview.script_changed(&script.id);
         self.debug.script_changed(&script.id);
         self.profiler.script_changed();
         self.open = Some(OpenScript {
@@ -161,34 +160,6 @@ impl PineStudio {
         });
         self.prefs.selected_script_id = Some(script.id);
         self.refresh_debug_map();
-    }
-
-    /// Hands the open script over, unsaved typing and undo history included.
-    pub(crate) fn take_open(&mut self) -> Option<OpenScript> {
-        self.flush_draft();
-        self.open.take()
-    }
-
-    /// Takes over a script another editor had open, its editor and undo history included. If it
-    /// is open here with other text, the other text replaces this one as a single undo step
-    /// instead, so neither typing is lost.
-    pub(crate) fn adopt_open(&mut self, ctx: &egui::Context, mut incoming: OpenScript) {
-        self.ensure_loaded();
-        if let Some(open) = self.open.as_mut().filter(|open| open.id == incoming.id) {
-            if open.editor.source != incoming.editor.source {
-                editor::apply_script(ctx, &mut open.editor, &incoming.editor.source);
-                self.editor_changed();
-                return;
-            }
-        } else {
-            self.open_script(&incoming.id);
-        }
-        incoming.editor.move_to(ctx, &incoming.id, self.id);
-        if let Some(open) = self.open.as_mut().filter(|open| open.id == incoming.id) {
-            open.editor = incoming.editor;
-            open.watch = incoming.watch;
-            self.editor_changed();
-        }
     }
 
     pub(super) fn close_script(&mut self) {
@@ -258,7 +229,7 @@ impl PineStudio {
     }
 
     /// Shows an edit made from outside in the open editor (`saved`: it is also the saved source
-    /// now). Returns whether `id` was open. Recompiles, so the status chip and Problems follow.
+    /// now). Returns whether `id` was open. Recompiles, so the console button and Problems follow.
     pub(crate) fn adopt_external_text(&mut self, id: &str, text: &str, saved: bool) -> bool {
         let Some(open) = self.open.as_mut().filter(|open| open.id == id) else {
             return false;

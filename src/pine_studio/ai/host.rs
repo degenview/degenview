@@ -1,4 +1,4 @@
-//! Connects the assistant to the Pine Studio: builds a request from the open script, applies an
+//! Connects the assistant to the Pine editor: builds a request from the open script, applies an
 //! accepted proposal to the editor, and follows the open script around. The state and the rules
 //! about replies live in `ai`; the words sent to the model in `ai::prompt`.
 
@@ -142,11 +142,6 @@ impl PineStudio {
                 .collect(),
             current: kind,
         }
-    }
-
-    /// Shows or hides the Doji panel, for the app's shortcut.
-    pub fn toggle_ai_panel(&mut self) {
-        self.ai_toggle_panel();
     }
 
     pub(in crate::pine_studio) fn ai_toggle_panel(&mut self) {

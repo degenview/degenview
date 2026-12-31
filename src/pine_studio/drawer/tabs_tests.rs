@@ -1,6 +1,7 @@
-//! The drawer's tabs at the sizes a person can leave it at: none of them draws past the room it is
-//! given (the body scrolls instead), at a quarter of the width and at a hundredth of the height.
-//! With `DEGENVIEW_GALLERY_DIR` set, each frame is also written as a picture to look at.
+//! The strategy report, the Problems list and the profile's words. The report stands in the panel
+//! under the charts and must not draw past the room that panel gives it (its body scrolls instead),
+//! down to the panel's least height. With `DEGENVIEW_GALLERY_DIR` set, each frame is also written
+//! as a picture to look at.
 
 use std::time::Instant;
 
@@ -18,13 +19,33 @@ use degenview_pine::syntax::token::{
     Diagnostic, DiagnosticCategory, DiagnosticSeverity, SourcePosition, SourceRange,
 };
 
+/// The panel's least height first.
 const SIZES: [(f32, f32); 5] = [
-    (320.0, 90.0),
-    (480.0, 140.0),
-    (900.0, 200.0),
+    (320.0, 160.0),
+    (480.0, 200.0),
+    (900.0, 240.0),
     (1400.0, 300.0),
     (900.0, 640.0),
 ];
+
+/// The report as the panel under the charts draws it, the close button's room taken. `applied`:
+/// the strategy is on the chart.
+fn draw_report(ui: &mut Ui, visual: Option<&VisualOutput>, applied: bool) {
+    drawer::report(
+        ui,
+        drawer::ReportRun {
+            visual,
+            coverage: None,
+            daily: None,
+            applied,
+        },
+        "",
+        22.0,
+        |ui| {
+            ui.allocate_space(vec2(22.0, 22.0));
+        },
+    );
+}
 
 /// What the tabs draw that is data, not interface text: the script's own lines and alerts, the
 /// compiler's messages and codes, log lines, a symbol, and the words the tests hand a tab as a
@@ -256,7 +277,7 @@ fn the_report_figures_are_named_for_a_screen_reader() {
             time: Some(f64::from(frame) * 0.1),
             ..Default::default()
         };
-        nodes.absorb(ctx.run_ui(raw, |ui| drawer::report(ui, Some(&visual), None, None)));
+        nodes.absorb(ctx.run_ui(raw, |ui| draw_report(ui, Some(&visual), true)));
     }
     for label in &wanted {
         assert!(nodes.find(label).is_some(), "no node named {label:?}");
@@ -336,7 +357,7 @@ fn problems_are_counted_in_words() {
 }
 
 #[test]
-fn report_fits_the_drawer() {
+fn report_fits_the_panel() {
     let cases: [(&str, Option<VisualOutput>); 6] = [
         ("none", None),
         (
@@ -379,9 +400,14 @@ fn report_fits_the_drawer() {
     for (state, visual) in &cases {
         for size in SIZES {
             fits("report", state, size, |ui| {
-                drawer::report(ui, visual.as_ref(), None, None);
+                draw_report(ui, visual.as_ref(), false);
             });
         }
+    }
+    for size in SIZES {
+        fits("report", "applied-no-output", size, |ui| {
+            draw_report(ui, None, true);
+        });
     }
 }
 
@@ -425,7 +451,7 @@ fn the_report_figures_are_shown_in_full_at_every_width() {
     }
 }
 
-/// The Report tab in both themes, narrow and wide, with a strategy that wins, one that loses, one
+/// The report in both themes, narrow and wide, with a strategy that wins, one that loses, one
 /// with too few trades to simulate and one with none, and the pointer on a chart.
 #[test]
 #[ignore = "writes pictures"]
@@ -468,7 +494,7 @@ fn gallery_of_the_report() {
                         last = Some(screen.run(events, |ui| {
                             ui.painter()
                                 .rect_filled(ui.max_rect(), 0.0, theme::background());
-                            drawer::report(ui, Some(&visual), None, None);
+                            draw_report(ui, Some(&visual), true);
                         }));
                     }
                     screen.save(
@@ -495,7 +521,7 @@ fn a_figures_icon_opens_what_it_means() {
     let mut body = |ui: &mut Ui| {
         ui.painter()
             .rect_filled(ui.max_rect(), 0.0, theme::background());
-        drawer::report(ui, Some(&visual), None, None);
+        draw_report(ui, Some(&visual), true);
     };
     for (tag, name, means) in [
         ("en", "Sortino", "only returns below the risk-free rate"),

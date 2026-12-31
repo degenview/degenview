@@ -1,8 +1,8 @@
 # Editor themes
 
 What the Pine editor looks like: the colour of every kind of text and of the surfaces around it, and
-the font the code is set in. Settings ▸ Pine Studio chooses and edits them, and the Pine Studio's
-**Theme** menu (in the strip over the editor) chooses one; every window's editor follows at once.
+the font the code is set in. Settings ▸ Pine Editor chooses and edits them, and the editor's
+**Theme** menu (under `…` in the panel's header) chooses one; every window's editor follows at once.
 
 **Status.** Built-in Dark, Light and Dracula; custom themes (create, duplicate, rename, delete,
 edit, import, export); typography (font family, size, line height) with **JetBrains Mono built in and
@@ -140,7 +140,7 @@ is the host that loaded the saved choice); `EditorThemeHost::default()`, a place
 default or a test's stand-in, builds the same host but publishes nothing. This matters because publishing
 replaces what every editor in the process draws: `SettingsHost::new` fills the fields it is not given from
 `Self::default()`, which builds a throwaway `EditorThemeHost`, and when that throwaway published (as
-`new` did) it put Automatic over the saved theme before the first frame, so the Pine Studio opened Dark
+`new` did) it put Automatic over the saved theme before the first frame, so the editor opened Dark
 although Dracula was selected (and Settings, reading the real host, still showed Dracula); picking any
 theme again published from the real host and healed it. Tests hold both halves
 (`a_placeholder_host_never_undoes_the_real_hosts_choice`,
@@ -282,19 +282,18 @@ writes to the downloads folder.
 
 ## The Theme menu
 
-The Pine Studio's menu strip has a Theme menu (`pine_studio/menu_bar/themes.rs`) with the same choices as
+The editor's `…` menu has a Theme submenu (`pine_studio/menus/themes.rs`) with the same choices as
 Settings' tiles, in the same order and under the same names: Automatic, Dark, Light, Dracula, then (after a
 separator) your own themes, the one worn checked. Choosing a row calls `EditorThemeHost::select`, as a
 tile does, so it is one path: every window repaints and the choice is saved after the usual pause. The
 rows come from `EditorThemeHost::choices()`, which copies the worn theme and the custom names and none of
 the colours, and is read only while the menu is open. The list scrolls past 320 points and a long name is cut
-at the menu's widest (360). Under a separator, "Configure Themes…" opens Settings on the Pine Studio page
+at the menu's widest (360). Under a separator, "Configure Themes…" opens Settings on the Pine Editor page
 (`PineStudioAction::OpenEditorThemeSettings`). The menu offers no create, rename or delete: those are on the page.
-Pictures: `gallery_of_the_menu_bar` (`pine_studio/tests.rs`).
 
 ## The page
 
-Settings ▸ Pine Studio (after Appearance): the theme tiles (Automatic, the built-ins, your own; each
+Settings ▸ Pine Editor (after Appearance): the theme tiles (Automatic, the built-ins, your own; each
 a miniature of the editor in its colours, a Built-in/Custom caption, a mark for the one worn, a menu
 and a right-click menu: Edit, Duplicate, Rename, Export, Delete for yours, Duplicate & Customize and
 Export for the built-ins), **Create Theme** (a name and which theme to start from, checked as you
@@ -336,7 +335,7 @@ tile miniatures, a preview that left no room for the colours, tabs that ran into
 points).
 
 A release build was launched against a throwaway home folder with `editor.prefs` set to Dracula, a Pine
-Studio tab and a script selected (`setting` rows `editor.prefs`, `pineStudio.layout` with
+Studio tab (which that version still had) and a script selected (`setting` rows `editor.prefs`, `pineStudio.layout` with
 `selectedScriptId`, and a `tab` row `{"id":2,"kind":"pine"}`), and **only that window was captured** by its
 window id: the first frames drew the Dark colours (background `#181F22`, blue and red syntax) until the
 bug above was fixed; afterwards they draw Dracula (`#282A36`, pink, yellow and purple), with the app in
@@ -348,7 +347,7 @@ A release build was launched against an empty home folder: it ran for minutes, c
 table in a fresh database and did not crash. **No one has used the page in a real window**: the
 pictures above are rendered by the tests, not captured from the app, and driving the real window from
 a script was not possible here (the macOS automation prompt was never answered). Open Settings ▸
-Pine Studio, pick each theme, edit a colour, change the font and size, and open a script with a
+Pine Editor, pick each theme, edit a colour, change the font and size, and open a script with a
 second window before calling it done.
 
 Not verified: how JetBrains Mono looks in a real window next to the old SF Mono (it is wider, 0.6 em per

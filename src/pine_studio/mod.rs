@@ -1,12 +1,9 @@
-//! The Pine Studio window: file-backed Pine script library, editor, preview chart and drawer.
-//! A port of DegenView's `PineStudioView` and its view models.
-//!
-//! Layout (see `workspace.rs`): the bar's script button opens the indicator picker over the scripts, and for the
-//! open script the window is a split between the code editor and the preview chart, with the
-//! Inputs / Report / Problems drawer under the chart.
+//! The Pine editor docked beside a chart: the file-backed script library, the code editor with its
+//! debugger, profiler and assistant, and the console under it. The chart beside it is what a script
+//! is tried on; its inputs are in the script's settings there, and a strategy's report is under its
+//! charts.
 
 pub mod ai;
-mod bar;
 mod commands;
 pub mod debug;
 mod dock;
@@ -14,19 +11,17 @@ pub mod drawer;
 pub mod editor;
 pub mod inputs;
 pub mod library;
-mod menu_bar;
+mod menus;
 mod migrate_swift;
 mod open_script;
-mod preview;
+mod panes;
 pub mod profiler;
 mod rail;
 pub mod run_bars;
 mod sheets;
 pub mod theme_preview;
-mod workspace;
 
 use crate::host::editor_theme::EditorThemeHost;
-use crate::i18n::tr;
 use crate::model::alert::pine::{ChartKey, PineAlertSubscription};
 use crate::model::indicators::catalog::EntryKey;
 use crate::model::pine::instance::PineInstance;
@@ -36,12 +31,12 @@ use crate::store::SharedStore;
 use crate::store::scripts::ScriptStore;
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::shortcut;
-use crate::ui::theme;
 use commands::Cmd;
 use degenview_pine::compiler;
 use degenview_pine::syntax::token::Limits;
+pub use dock::ChartRun;
 use editor::EditorState;
-use eframe::egui::{self, Ui};
+use eframe::egui::{self};
 use library::picker::Picker;
 use library::prefs::LayoutPrefs;
 pub use library::unsaved::{ExitDecision, ExitReason};
@@ -50,7 +45,7 @@ use migrate_swift::swift_scripts_dir;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-/// What the Pine Studio asks the app to do.
+/// What the Pine editor asks its chart tab to do.
 #[derive(Clone, Debug, PartialEq)]
 pub enum PineStudioAction {
     /// Add the script to the focused chart.
@@ -71,13 +66,19 @@ pub enum PineStudioAction {
     OpenWebhookSettings,
     /// Open Settings on the AI Assistant page.
     OpenAiSettings,
-    /// Open Settings on the Pine Studio page, where the editor's themes are.
+    /// Open Settings on the Pine Editor page, where the editor's themes are.
     OpenEditorThemeSettings,
-    /// Move the editor docked beside a chart into the Pine Studio tab, in a window of its own
-    /// if `new_window`.
-    OpenInTab {
-        new_window: bool,
+    /// Forget the messages kept for a script's run on the focused chart.
+    ClearLogs {
+        instance: u64,
     },
+    /// Keep or drop the realtime messages of a script on the focused chart.
+    SetLogging {
+        instance: u64,
+        enabled: bool,
+    },
+    /// Show the strategy report under the charts.
+    ShowReport,
     /// Close the editor docked beside a chart.
     CloseDock,
 }
@@ -163,7 +164,6 @@ pub struct PineStudio {
     loaded: bool,
     last_scan: Instant,
     pub(crate) prefs: LayoutPrefs,
-    saved_prefs: LayoutPrefs,
     /// The indicator picker over the scripts, which the bar's script button opens.
     picker: Picker,
     pub(crate) open: Option<OpenScript>,
@@ -175,7 +175,12 @@ pub struct PineStudio {
     pub(crate) chart: Option<ChartInfo>,
     pub(crate) error: Option<String>,
     pub(crate) cmds: Vec<Cmd>,
-    pub(crate) preview: workspace::PreviewState,
+    /// How the focused chart's run of a script failed, with the source it ran.
+    chart_failure: Option<(String, degenview_pine::syntax::token::Diagnostic)>,
+    /// The focused chart's instance of the open script, as of this frame.
+    chart_instance: Option<u64>,
+    /// Whether that instance has fired `alert()` calls.
+    chart_fired_alerts: bool,
     /// The Logs tab's state.
     logs: drawer::logs::LogsPane,
     /// Breakpoints, watches and the debugging session of the open script.
@@ -192,12 +197,12 @@ pub struct PineStudio {
     export: Option<Pending<(ScriptId, Option<PathBuf>)>>,
     /// The editor's themes, which the Theme menu lists and chooses from.
     themes: EditorThemeHost,
-    /// Set for the editor docked beside a chart: it has no preview chart of its own, and keeps
-    /// its own preferences.
-    dock: Option<dock::Dock>,
+    /// The panel's own state: its preferences, the chart's bars and what is picked on it.
+    dock: dock::Dock,
 }
 
 impl PineStudio {
+    /// The editor to dock beside a chart. `id` is the chart tab's.
     pub fn new(id: u64, shared: SharedStore, themes: EditorThemeHost) -> Self {
         let mut studio = Self {
             themes,
@@ -212,11 +217,10 @@ impl PineStudio {
         shared: SharedStore,
         script_store: Option<ScriptStore>,
     ) -> Self {
-        let prefs = LayoutPrefs::load(&shared);
+        let (dock, prefs) = dock::Dock::load(&shared);
         Self {
             id,
             picker: Picker::new(shared.clone(), id),
-            preview: workspace::PreviewState::load(&shared),
             logs: drawer::logs::LogsPane::load(&shared),
             debug: debug::DebugPanel::load(&shared),
             profiler: profiler::Profiler::default(),
@@ -227,7 +231,6 @@ impl PineStudio {
             scripts: Vec::new(),
             loaded: false,
             last_scan: Instant::now(),
-            saved_prefs: prefs.clone(),
             prefs,
             open: None,
             sheet: None,
@@ -236,10 +239,13 @@ impl PineStudio {
             chart: None,
             error: None,
             cmds: Vec::new(),
+            chart_failure: None,
+            chart_instance: None,
+            chart_fired_alerts: false,
             actions: Vec::new(),
             export: None,
             problems_copied: None,
-            dock: None,
+            dock,
             // A placeholder that publishes nothing; the app's host comes through `new`.
             themes: EditorThemeHost::default(),
         }
@@ -284,10 +290,6 @@ impl PineStudio {
         if self.can_create_script() {
             self.cmds.push(Cmd::NewScript);
         }
-    }
-
-    pub fn id(&self) -> u64 {
-        self.id
     }
 
     // MARK: iCloud Sync
@@ -375,7 +377,7 @@ impl PineStudio {
         let mut scripts = self.unsaved_scripts();
         // Closing a chart tab leaves the drafts of other scripts where they are: only what is in
         // its own editor is asked about.
-        if self.dock.is_some() && reason == ExitReason::CloseTab {
+        if reason == ExitReason::CloseTab {
             let open = self.open.as_ref().map(|open| open.id.as_str());
             scripts.retain(|script| Some(script.id.as_str()) == open);
         }
@@ -450,146 +452,59 @@ impl PineStudio {
         self.editor_changed();
     }
 
-    /// The window title: the open script's name (and " — Edited" while unsaved).
-    pub fn title(&self) -> String {
-        match &self.open {
-            Some(open) if open.editor.is_dirty() => {
-                tr!("{name} — Edited", name = open.name)
-            }
-            Some(open) => open.name.clone(),
-            None => "Pine Studio".to_owned(),
-        }
-    }
-
-    /// The bars the script is debugged, profiled and tried on: the docked editor's chart's, the
-    /// preview chart's in the Pine Studio tab.
+    /// The bars the script is debugged, profiled and tried on: the chart's beside the editor.
     fn run_bars(&self) -> Option<run_bars::RunBars<'_>> {
-        match &self.dock {
-            Some(dock) => dock.bars(),
-            None => Some(self.preview.run_bars()),
-        }
+        self.dock.bars()
     }
 
     /// "Stop at bar": waits for a candle of that chart to be clicked.
     fn begin_bar_pick(&mut self) {
-        match self.dock.as_mut() {
-            Some(dock) => dock.begin_bar_pick(),
-            None => {
-                // The chart has to be there to be clicked.
-                self.prefs.chart_visible = true;
-                self.preview.begin_bar_pick();
-            }
-        }
+        self.dock.begin_bar_pick();
     }
 
     pub fn cancel_bar_pick(&mut self) {
-        match self.dock.as_mut() {
-            Some(dock) => dock.cancel_bar_pick(),
-            None => self.preview.cancel_bar_pick(),
-        }
+        self.dock.cancel_bar_pick();
     }
 
     pub fn is_picking_bar(&self) -> bool {
-        match &self.dock {
-            Some(dock) => dock.is_picking_bar(),
-            None => self.preview.is_picking_bar(),
-        }
+        self.dock.is_picking_bar()
     }
 
     fn take_picked_bar(&mut self) -> Option<i64> {
-        match self.dock.as_mut() {
-            Some(dock) => dock.take_picked_bar(),
-            None => self.preview.take_picked_bar(),
-        }
+        self.dock.take_picked_bar()
     }
 
     /// The Logs tab's range of bars: waits for a drag over them.
     fn begin_range_pick(&mut self) {
-        match self.dock.as_mut() {
-            Some(dock) => dock.begin_range_pick(),
-            None => {
-                // The chart has to be there to be dragged on.
-                self.prefs.chart_visible = true;
-                self.preview.begin_range_pick();
-            }
-        }
+        self.dock.begin_range_pick();
     }
 
     pub fn cancel_range_pick(&mut self) {
-        match self.dock.as_mut() {
-            Some(dock) => dock.cancel_range_pick(),
-            None => self.preview.cancel_range_pick(),
-        }
+        self.dock.cancel_range_pick();
     }
 
     pub fn is_picking_range(&self) -> bool {
-        match &self.dock {
-            Some(dock) => dock.is_picking_range(),
-            None => self.preview.is_picking_range(),
-        }
+        self.dock.is_picking_range()
     }
 
     fn take_picked_range(&mut self) -> Option<(i64, i64)> {
-        match self.dock.as_mut() {
-            Some(dock) => dock.take_picked_range(),
-            None => self.preview.take_picked_range(),
-        }
+        self.dock.take_picked_range()
     }
 
-    /// The inputs `id` runs with: those of the one instance of it among `instances`, else the
-    /// stored ones.
+    /// The inputs `id` runs with: those of its first instance among `instances`, the one whose
+    /// errors and logs the panel shows, else the script's defaults.
     fn inputs_for(
         &self,
         id: &str,
         instances: &[crate::model::pine::instance::PineInstance],
     ) -> std::collections::HashMap<String, crate::model::pine::instance::StoredInput> {
-        let mut matching = instances
+        instances
             .iter()
-            .filter(|instance| instance.script_id.as_deref() == Some(id));
-        let instance = matching.next().filter(|_| matching.next().is_none());
-        instance.map_or_else(
-            || self.preview.alert_inputs(id),
-            |instance| instance.inputs.clone(),
-        )
+            .find(|instance| instance.script_id.as_deref() == Some(id))
+            .map_or_else(Default::default, |instance| instance.inputs.clone())
     }
 
     // MARK: Frame
-
-    pub fn ui(&mut self, ui: &mut Ui, chart: Option<ChartInfo>) -> Vec<PineStudioAction> {
-        self.chart = chart;
-        let ctx = ui.ctx().clone();
-        self.begin_frame(&ctx);
-        self.shortcuts(&ctx);
-        if !self.under_picker() {
-            self.debug_shortcuts(&ctx);
-            self.profiler_shortcuts(&ctx);
-        }
-        self.debug_frame(&ctx);
-        self.profiler_frame(&ctx);
-        // Before the toolbar and the editor: a picker takes the arrows, Return and Escape
-        // before either sees them.
-        self.picker_ui(&ctx);
-        if let Some(source) = self.preview.market_picker(&ctx) {
-            self.open_market_settings(source);
-        }
-
-        egui::Panel::top("pine-studio-toolbar")
-            .exact_size(crate::ui::kit::bar::HEIGHT)
-            .resizable(false)
-            .frame(egui::Frame::new().fill(theme::chrome()))
-            .show(ui, |ui| self.show_bar(ui));
-
-        self.sync_logs_range();
-        egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(theme::background()))
-            .show(ui, |ui| self.detail_ui(ui));
-
-        self.sheets_ui(&ctx);
-        self.apply_cmds(&ctx);
-        self.save_logs_prefs();
-        self.end_frame(&ctx);
-        std::mem::take(&mut self.actions)
-    }
 
     fn begin_frame(&mut self, ctx: &egui::Context) {
         let now = Instant::now();
@@ -628,17 +543,11 @@ impl PineStudio {
         }
     }
 
-    /// Whether the script picker or the market picker covers the studio.
-    fn under_picker(&self) -> bool {
-        self.picker.is_open() || self.preview.picking_market()
-    }
-
     fn shortcuts(&mut self, ctx: &egui::Context) {
-        let (save, picker, chart, new_script) = ctx.input(|i| {
+        let (save, picker, new_script) = ctx.input(|i| {
             (
                 shortcut::SAVE.peek(i),
                 shortcut::OPEN_SCRIPT_PICKER.peek(i),
-                shortcut::TOGGLE_PREVIEW_CHART.peek(i),
                 // macOS owns New Script in its File menu (`NativeCommand::NewScript`).
                 !shortcut::is_mac() && shortcut::NEW_SCRIPT.peek(i),
             )
@@ -649,15 +558,9 @@ impl PineStudio {
         if save && self.open.is_some() {
             self.cmds.push(Cmd::Save);
         }
-        // Under an open picker these would change what cannot be seen.
-        if self.under_picker() {
-            return;
-        }
-        if picker {
+        // Under an open picker it would change what cannot be seen.
+        if picker && !self.picker.is_open() {
             self.cmds.push(Cmd::OpenScriptPicker);
-        }
-        if chart {
-            self.cmds.push(Cmd::ToggleChart);
         }
     }
 
@@ -700,17 +603,11 @@ impl PineStudio {
                 ctx.request_repaint_after(editor::COMPILE_DELAY);
             }
         }
-        self.preview.tick(ctx);
         self.save_prefs();
     }
 
     fn save_prefs(&mut self) {
-        if let Some(dock) = self.dock.as_mut() {
-            dock.save(&self.shared, &self.prefs);
-        } else if self.prefs != self.saved_prefs {
-            self.prefs.save(&self.shared);
-            self.saved_prefs = self.prefs.clone();
-        }
+        self.dock.save(&self.shared, &self.prefs);
     }
 
     // MARK: Store
@@ -760,7 +657,6 @@ impl PineStudio {
             let _ = shared.set_setting(library::demo::SEEDED_KEY, &true);
         }
         self.refresh();
-        self.import_swift_inputs();
         // Reopen where the user left off.
         if let Some(id) = self.prefs.selected_script_id.clone()
             && self.scripts.iter().any(|s| s.id == id)

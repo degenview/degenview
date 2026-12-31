@@ -1,4 +1,4 @@
-//! What the two theme pages, Settings ▸ Appearance and Settings ▸ Pine Studio, draw alike: the
+//! What the two theme pages, Settings ▸ Appearance and Settings ▸ Pine Editor, draw alike: the
 //! row of theme tiles, the sheet that names a theme, and the rows of the colour editor.
 
 use crate::i18n::{tr, tr_n};

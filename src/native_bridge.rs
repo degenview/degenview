@@ -4,13 +4,13 @@ use eframe::egui;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum NativeCommand {
     NewTab,
-    /// File ▸ New Script, for the focused Pine Studio.
+    /// File ▸ New Script, for the focused the Pine editor.
     NewScript,
     OpenSettings,
     /// DegenView ▸ Check for Updates….
     CheckForUpdates,
-    /// View ▸ Pine Studio.
-    OpenPineStudio,
+    /// View ▸ the Pine editor.
+    OpenPineEditor,
     /// View ▸ Portfolio.
     OpenPortfolio,
     /// View ▸ Doji: shows or hides the assistant.
@@ -36,7 +36,7 @@ pub enum NativeCommand {
     SelectPreviousTab,
     /// ⌘Q, the Dock's Quit or a logout, held back while the app asks about unsaved scripts.
     Quit,
-    /// Edit ▸ Cut, Copy, Paste, Go to Definition and Rename Symbol…: for the Pine Studio's
+    /// Edit ▸ Cut, Copy, Paste, Go to Definition and Rename Symbol…: for the Pine editor's
     /// code editor, whenever it has the keyboard.
     EditCut,
     EditCopy,
@@ -45,7 +45,7 @@ pub enum NativeCommand {
     RenameSymbol,
 }
 
-/// What the Edit menu can do right now. Everything is off unless a Pine Studio editor has the
+/// What the Edit menu can do right now. Everything is off unless a Pine editor has the
 /// keyboard; an item that is off is grey, and AppKit then leaves its key to the window, so ⌘C in
 /// a chart or a text field elsewhere behaves exactly as it did before the menu existed.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -157,7 +157,7 @@ mod menu_titles {
             "goToDefinition:" => tr!("Go to Definition").to_string(),
             "renameSymbol:" => tr!("Rename Symbol…").to_string(),
             // View.
-            "openPineStudio:" => tr!("Pine Studio").to_string(),
+            "openPineEditor:" => tr!("Pine Editor").to_string(),
             "openPortfolio:" => tr!("Portfolio").to_string(),
             "toggleDoji:" => tr!("Doji").to_string(),
             "toggleFullScreen:" => full_screen(false),
@@ -229,7 +229,7 @@ mod platform {
         }
     }
 
-    /// `NSApplicationTerminateReply`: with the Pine Studio open, the app asks before it goes;
+    /// `NSApplicationTerminateReply`: with the Pine editor open, the app asks before it goes;
     /// it quits itself once the answer is in. Otherwise AppKit terminates as it always did.
     extern "C-unwind" fn should_terminate(
         _delegate: &AnyObject,
@@ -321,8 +321,8 @@ mod platform {
         push(NativeCommand::CheckForUpdates);
     }
 
-    extern "C-unwind" fn open_pine_studio(_d: &AnyObject, _s: Sel, _sender: Option<&AnyObject>) {
-        push(NativeCommand::OpenPineStudio);
+    extern "C-unwind" fn open_pine_editor(_d: &AnyObject, _s: Sel, _sender: Option<&AnyObject>) {
+        push(NativeCommand::OpenPineEditor);
     }
 
     extern "C-unwind" fn open_portfolio(_d: &AnyObject, _s: Sel, _sender: Option<&AnyObject>) {
@@ -624,7 +624,7 @@ mod platform {
         install_action(delegate_class, sel!(newScript:), new_script);
         install_action(delegate_class, sel!(openSettings:), open_settings);
         install_action(delegate_class, sel!(checkForUpdates:), check_for_updates);
-        install_action(delegate_class, sel!(openPineStudio:), open_pine_studio);
+        install_action(delegate_class, sel!(openPineEditor:), open_pine_editor);
         install_action(delegate_class, sel!(openPortfolio:), open_portfolio);
         install_action(delegate_class, sel!(toggleDoji:), toggle_doji);
         install_action(
@@ -763,7 +763,7 @@ mod platform {
         menubar.addItem(&top_level(mtm, menu_titles::FILE, &file_menu));
 
         // Edit: the code editor's clipboard and navigation. Items are grey (and their keys left to
-        // the window) unless a Pine Studio editor has the keyboard; see `EditMenu`.
+        // the window) unless a Pine editor has the keyboard; see `EditMenu`.
         let edit_menu = submenu(mtm, menu_titles::EDIT);
         for (selector, key) in [
             (sel!(editCut:), ns_string!("x")),
@@ -790,10 +790,10 @@ mod platform {
         }
         menubar.addItem(&top_level(mtm, menu_titles::EDIT, &edit_menu));
 
-        // View: the two tabs that are one per app (each opens its tab, or shows the one that is
-        // open, as the chart toolbar's buttons do), and full screen.
+        // View: the Pine editor beside a chart, the Portfolio tab (opened, or shown if it is
+        // open), and full screen.
         let view_menu = submenu(mtm, menu_titles::VIEW);
-        for selector in [sel!(openPineStudio:), sel!(openPortfolio:)] {
+        for selector in [sel!(openPineEditor:), sel!(openPortfolio:)] {
             let item = menu_item(mtm, selector, ns_string!(""));
             unsafe { item.setTarget(Some(delegate)) };
             view_menu.addItem(&item);
@@ -1622,7 +1622,7 @@ mod menu_title_tests {
         "editPaste:",
         "goToDefinition:",
         "renameSymbol:",
-        "openPineStudio:",
+        "openPineEditor:",
         "openPortfolio:",
         "toggleDoji:",
         "toggleFullScreen:",

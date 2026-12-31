@@ -1,4 +1,4 @@
-//! The timeframe picker behind the toolbar's timeframe button (and Pine Studio's): a field that
+//! The timeframe picker behind the toolbar's timeframe button (and the Pine editor's): a field that
 //! reads any timeframe ("22m", "3h", "2D"), the presets and the custom timeframes as chips by
 //! section, each with its favorite star, and behind "Customize" a sidebar that adds new ones and
 //! removes any. A line warns when a chart's source cannot draw the highlighted one. It only
@@ -50,7 +50,7 @@ const NOTE_HEIGHT: f32 = 24.0;
 
 /// What the picker needs from its caller.
 pub struct TimeframePickerInput<'a> {
-    /// The timeframe the tab (or the preview chart) is on: lit, and what an empty field points at.
+    /// The timeframe the tab (or the chart) is on: lit, and what an empty field points at.
     pub current: Timeframe,
     /// The custom timeframes the person added, in any order.
     pub pinned: &'a [Timeframe],

@@ -1,4 +1,4 @@
-//! The profiler's two surfaces besides the editor's column: the stopwatch in the Pine Studio's
+//! The profiler's two surfaces besides the editor's column: the stopwatch in the Pine editor's
 //! toolbar and the Profile tab of the drawer. Both draw what they are handed and return what was
 //! asked of them; neither runs or measures anything.
 //!

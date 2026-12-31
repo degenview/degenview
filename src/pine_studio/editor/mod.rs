@@ -218,7 +218,7 @@ fn text_hash(text: &str) -> u64 {
     hasher.finish()
 }
 
-/// The text with its status bar under it.
+/// The text with its status bar under it, for the theme preview.
 pub fn show(ui: &mut Ui, state: &mut EditorState) -> EditorOutput {
     let full = ui.available_rect_before_wrap();
     let bar = super::drawer::bottom_bar::rect(full);
@@ -229,11 +229,11 @@ pub fn show(ui: &mut Ui, state: &mut EditorState) -> EditorOutput {
         })
         .inner;
     let changes = state.changes();
-    status_bar(ui, bar, state, &changes, &[]);
+    status_bar(ui, bar, state, &changes, 0.0);
     output
 }
 
-/// The text alone, for a host that draws the status bar itself.
+/// The editor's text. The host draws the status bar under it.
 pub(in crate::pine_studio) fn show_text(ui: &mut Ui, state: &mut EditorState) -> EditorOutput {
     let mut output = EditorOutput::default();
     let full = ui.available_rect_before_wrap();

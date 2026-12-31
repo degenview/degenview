@@ -1,4 +1,4 @@
-//! What the indicator picker keeps. Shared by every chart tab and Pine Studio: the favorite
+//! What the indicator picker keeps. Shared by every chart tab and the Pine editor: the favorite
 //! built-in and bundled indicators, and what was used last, each one `setting` holding [`EntryKey`]
 //! texts. Kept for each [`PickerPlace`] apart: the sidebar section it was left on.
 //!
@@ -74,7 +74,7 @@ impl Store {
         self.set_indicator_list(FAVORITES_KEY, &favorites)
     }
 
-    /// What was added to a chart or opened in Pine Studio, newest first.
+    /// What was added to a chart or opened in the Pine editor, newest first.
     pub fn recent_indicators(&self) -> Vec<EntryKey> {
         self.indicator_list(RECENTS_KEY)
     }

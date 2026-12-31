@@ -1,5 +1,5 @@
 //! The assistant's state: the conversation about the open script, the request in flight, and the
-//! change it proposed. No egui and no store; `ai::host` connects it to the Pine Studio and
+//! change it proposed. No egui and no store; `ai::host` connects it to the Pine editor and
 //! `ai::panel` draws it.
 //!
 //! A reply streams on its own thread and arrives over a channel, so the UI never waits on the

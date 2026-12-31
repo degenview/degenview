@@ -130,7 +130,7 @@ Delete and saved-source writes require their own grants.
 | Portfolio (read-only) | `list_portfolios`, `get_portfolio_holdings`, `list_portfolio_transactions` |
 | Pine instances | `list_chart_pine_instances`, `get_pine_instance`, `get_pine_styles`, `get_pine_report`, `list_pine_alerts`, `add_pine_script_to_chart`, `update_pine_instance`, `remove_pine_instance` |
 
-- Workspace ids are persisted tab ids. Reject Portfolio/Pine Studio tabs. Timeframe is
+- Workspace ids are persisted tab ids. Reject Portfolio tabs. Timeframe is
   workspace-wide; adding an existing market returns its chart.
 - Indicators use `model::BuiltIn` and `ChartWorkspace::apply_indicator`: one instance per chart,
   EMA alone takes one of `EMA_PERIODS`, and any indicator is invalid on a chart that takes none (prediction markets, CoinMarketCap).

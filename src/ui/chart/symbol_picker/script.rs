@@ -1,4 +1,4 @@
-//! The picker as a script's market choice: what Pine Studio tries a script on, and what a script
+//! The picker as a script's market choice: what the Pine editor tries a script on, and what a script
 //! alert watches. Neither has a chart, a watchlist or a portfolio behind it, and both offer the
 //! markets a chart takes a script on ([`DataSource::takes_indicators`]).
 

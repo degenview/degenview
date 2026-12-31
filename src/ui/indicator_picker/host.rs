@@ -1,6 +1,6 @@
 //! What differs between the places the picker is shown in. The picker draws; its host says what
 //! the entries can do there and does it. The hosts are `ui::chart::indicator_host` (add to the
-//! focused chart) and Pine Studio's `library::picker` (open in the editor).
+//! focused chart) and the Pine editor's `library::picker` (open in the editor).
 
 use super::sections::Section;
 use crate::model::indicators::catalog::{CatalogEntry, Depth};

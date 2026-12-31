@@ -13,7 +13,7 @@ person can duplicate any of them and change its colours. The Pine editor has its
 | `store/app_theme/` | Custom themes in the `app_theme` table; settings `appTheme` and `app.themeSlots`. |
 | `host/app_theme/` | The one owner at run time: wears the theme, saves a moment after the last change, reloads after iCloud Sync. |
 | `ui/theme/` | `wear` resolves two palettes into the colours `theme::` hands out and into egui's visuals. |
-| `ui/settings/app_themes/` | The tiles on Settings ▸ Appearance and the colour editor. `ui/settings/theme_parts.rs` is what it shares with the Pine Studio page. |
+| `ui/settings/app_themes/` | The tiles on Settings ▸ Appearance and the colour editor. `ui/settings/theme_parts.rs` is what it shares with the Pine Editor page. |
 
 ## Rules
 

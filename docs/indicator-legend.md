@@ -40,7 +40,7 @@ TradingView. Rows replaced the header's indicator chips
   ([draw order](chart-canvas.md#the-price-charts-sources)); double click opens the
   settings (scripts, EMA). Tab reaches rows and buttons.
 - Buttons: Hide/Show, Settings (scripts, EMA), Source code (saved scripts only: the [Pine Editor beside the
-  chart](agent-guides/pine.md#editor-docked-beside-a-chart)), Remove, More.
+  chart](agent-guides/pine.md#editor-beside-a-chart)), Remove, More.
   Where the row has no room, source, bin and gear go in that order (the menu offers them all), then
   the name is cut: nothing reaches past the plot.
 - A right-click: Chart values, Bar change values, Indicator titles, Indicator inputs, Indicator

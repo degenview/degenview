@@ -1,18 +1,19 @@
 use super::entry::{self, Entry, Item};
 use super::*;
+use super::{edit, file, themes};
 use crate::host::editor_theme::Choices;
 use crate::model::editor_theme::{AUTOMATIC_NAME, BuiltInTheme, ThemeSelection};
 use crate::model::pine::script::ScriptType;
 use crate::pine_studio::debug::PanelAction;
 use crate::pine_studio::debug::marks::{BreakpointMark, GutterEvent, MarkKind};
 use crate::pine_studio::editor::diff::ChangeKind;
-use crate::pine_studio::editor::status::Chip;
 use crate::pine_studio::editor::{EditAction, breakpoint_rows, change_rows};
-use crate::pine_studio::library::prefs::{ChartPosition, DrawerTab};
-use crate::pine_studio::profiler::Status;
-use crate::pine_studio::rail::RailState;
+use crate::ui::kit::size;
+use crate::ui::render_tests::Clicker;
 use crate::ui::shortcut;
-use eframe::egui::{Event, PointerButton};
+use crate::ui::theme;
+use eframe::egui::vec2;
+use std::cell::Cell;
 
 fn file_state() -> FileState {
     FileState {
@@ -20,14 +21,6 @@ fn file_state() -> FileState {
         favorite: false,
         script_type: ScriptType::Indicator,
         dirty: true,
-    }
-}
-
-fn view_state() -> ViewState {
-    ViewState {
-        panels: RailState::idle(),
-        drawer_open: true,
-        drawer_tab: DrawerTab::Inputs,
     }
 }
 
@@ -439,96 +432,44 @@ fn the_change_submenu_is_the_change_columns_menu_for_each_kind_of_change() {
     }
 }
 
-// MARK: View
+// MARK: The more menu
 
 #[test]
-fn the_view_menu_lists_the_panels_the_preview_chart_and_the_drawer() {
-    let entries = view::entries(&view_state());
+fn the_more_menu_holds_edit_theme_the_report_and_the_settings() {
+    let themes = EditorThemeHost::default();
+    let entries = more_entries(&busy_editor(), &themes, None);
     assert_eq!(
         outline(&entries),
         [
-            "Doji",
-            "Profiler",
-            "Debugger",
+            "Edit >",
+            "Theme >",
             "|",
-            "Preview Chart >",
-            "Hide Preview Chart",
+            "Strategy Report",
             "|",
-            "Hide Drawer",
-            "Drawer Tab >",
+            "Editor Settings…",
         ]
     );
-    assert!(matches!(item(&entries, "Doji").command, Cmd::ToggleAiPanel));
-    assert!(matches!(
-        item(&entries, "Profiler").command,
-        Cmd::ProfilerToggle
-    ));
-    assert!(matches!(
-        item(&entries, "Debugger").command,
-        Cmd::ToggleDebugPanel
-    ));
-    assert!(matches!(
-        item(&entries, "Hide Preview Chart").command,
-        Cmd::ToggleChart
-    ));
-    assert!(matches!(
-        item(&entries, "Hide Drawer").command,
-        Cmd::ToggleDrawer
-    ));
-    assert_eq!(
-        item(&entries, "Profiler").shortcut,
-        Some(shortcut::PROFILER_TOGGLE.label())
+    assert!(
+        !item(&entries, "Strategy Report").enabled,
+        "nothing to report"
     );
-    assert_eq!(
-        item(&entries, "Hide Preview Chart").shortcut,
-        Some(shortcut::TOGGLE_PREVIEW_CHART.label())
-    );
+    for (report, label) in [
+        (Report::Strategy, "Strategy Report"),
+        (Report::Alerts, "Alerts"),
+    ] {
+        let entries = more_entries(&busy_editor(), &themes, Some(report));
+        let row = item(&entries, label);
+        assert!(row.enabled, "{label}");
+        assert!(matches!(row.command, Cmd::ShowReport));
+    }
 }
 
 #[test]
-fn the_view_menu_marks_what_is_open_and_flips_its_show_and_hide_labels() {
-    let mut state = view_state();
-    let entries = view::entries(&state);
-    for label in ["Doji", "Profiler", "Debugger"] {
-        assert!(!item(&entries, label).checked, "{label}");
-    }
-    state.panels.assistant_open = true;
-    state.panels.debugger_open = true;
-    state.panels.profiler = Status::Idle;
-    state.panels.preview = Some((false, ChartPosition::Left));
-    state.drawer_open = false;
-    let entries = view::entries(&state);
-    for label in ["Doji", "Profiler", "Debugger"] {
-        assert!(item(&entries, label).checked, "{label}");
-    }
-    let labels = outline(&entries);
-    assert!(labels.contains(&"Show Preview Chart".to_owned()));
-    assert!(labels.contains(&"Show Drawer".to_owned()));
-}
-
-#[test]
-fn the_position_and_drawer_tab_submenus_check_the_current_choice_and_ask_to_change_it() {
-    let mut state = view_state();
-    state.panels.preview = Some((true, ChartPosition::Bottom));
-    state.drawer_tab = DrawerTab::Logs;
-    let entries = view::entries(&state);
-    let positions = items(submenu(&entries, "Preview Chart"));
-    let titles: Vec<_> = positions.iter().map(|row| row.label.as_str()).collect();
-    assert_eq!(titles, ["Left of Code", "Above Code", "Below Code"]);
-    let checked: Vec<_> = positions.iter().map(|row| row.checked).collect();
-    assert_eq!(checked, [false, false, true]);
-    assert!(matches!(
-        positions[1].command,
-        Cmd::SetChartPosition(ChartPosition::Top)
-    ));
-
-    let tabs = items(submenu(&entries, "Drawer Tab"));
-    assert_eq!(tabs.len(), DrawerTab::ALL.len());
-    for (row, tab) in tabs.iter().zip(DrawerTab::ALL) {
-        assert_eq!(row.label, tab.title());
-        assert_eq!(row.checked, tab == DrawerTab::Logs);
-        assert!(matches!(row.command, Cmd::SetDrawerTab(asked) if asked == tab));
-    }
+fn with_no_script_open_the_script_menu_only_starts_one() {
+    assert_eq!(
+        outline(&file::without_script()),
+        ["New Script…", "Open Script…"]
+    );
 }
 
 // MARK: Theme
@@ -651,12 +592,17 @@ fn needed(ui: &Ui, label: &str, shortcut: Option<&str>, submenu: bool) -> f32 {
 fn each_menu_is_as_wide_as_its_longest_row_and_no_wider() {
     let ctx = egui::Context::default();
     crate::ui::theme::install_offscreen(&ctx);
-    let mut view = view_state();
-    view.panels.profiler = Status::Idle;
     let menus = [
         ("file", file::entries(&file_state())),
         ("edit", edit::entries(&busy_editor())),
-        ("view", view::entries(&view)),
+        (
+            "more",
+            more_entries(
+                &busy_editor(),
+                &EditorThemeHost::default(),
+                Some(Report::Strategy),
+            ),
+        ),
         ("theme", themes::entries(&choices())),
     ];
     let mut checked = 0;
@@ -690,257 +636,95 @@ fn each_menu_is_as_wide_as_its_longest_row_and_no_wider() {
     assert!(checked > 30);
 }
 
-// MARK: The strip
+// MARK: Choosing
 
-struct Strip {
-    ctx: egui::Context,
-    time: f64,
-    state: MenuBarState,
-    editor: EditorMenuState,
-    cmds: RefCell<Vec<Cmd>>,
-    /// egui's id for the menu of each title.
-    popups: Vec<(Menu, Id)>,
-    editor_asked: std::cell::Cell<u32>,
-}
-
-impl Strip {
-    fn new() -> Self {
-        let ctx = egui::Context::default();
-        crate::ui::theme::install_offscreen(&ctx);
-        let mut strip = Self {
-            ctx,
-            time: 0.0,
-            state: MenuBarState {
-                editor_id: Id::unique("test-editor"),
-                file: file_state(),
-                view: view_state(),
-                themes: EditorThemeHost::default(),
-                problems: Chip::problems(&crate::pine_studio::editor::EditorState::new(
-                    "s", "", "",
-                )),
-            },
-            editor: busy_editor(),
-            cmds: RefCell::new(Vec::new()),
-            popups: Vec::new(),
-            editor_asked: std::cell::Cell::new(0),
-        };
-        strip.frame(Vec::new());
-        strip
-    }
-
-    fn frame(&mut self, events: Vec<Event>) {
-        self.time += 0.1;
-        let raw = egui::RawInput {
-            screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(800.0, 600.0))),
-            time: Some(self.time),
-            events,
-            ..Default::default()
-        };
-        let (state, editor, asked) = (&self.state, &self.editor, &self.editor_asked);
-        let mut popups = Vec::new();
-        let mut chosen = Vec::new();
-        let editor_id = state.editor_id;
-        let mut text = String::from("text");
-        let mut output = self.ctx.run_ui(raw, |ui| {
-            egui::Panel::top("pine-studio-menu-bar")
-                .exact_size(HEIGHT)
-                .show(ui, |ui| {
-                    for menu in Menu::ALL {
-                        popups.push((menu, title_id(ui, menu).with("popup")));
-                    }
-                    chosen = titles_and_menus(ui, state, || {
-                        asked.set(asked.get() + 1);
-                        editor.clone()
-                    });
-                });
-            // A field of the editor's id under the strip, which lets go of the keyboard when a
-            // click lands elsewhere, as the editor's does.
-            ui.add(egui::TextEdit::multiline(&mut text).id(editor_id));
-        });
-        output.textures_delta.clear();
-        self.popups = popups;
-        self.cmds.borrow_mut().extend(chosen);
-    }
-
-    fn at(&self, menu: Menu) -> egui::Pos2 {
-        title_centre(menu, egui::Pos2::ZERO)
-    }
-
-    fn open(&self) -> Option<Menu> {
-        self.popups
-            .iter()
-            .find(|(_, id)| Popup::is_id_open(&self.ctx, *id))
-            .map(|(menu, _)| *menu)
-    }
-
-    fn click(&mut self, at: egui::Pos2) {
-        let button = |pressed| Event::PointerButton {
-            pos: at,
-            button: PointerButton::Primary,
-            pressed,
-            modifiers: egui::Modifiers::NONE,
-        };
-        self.frame(vec![Event::PointerMoved(at)]);
-        self.frame(vec![button(true)]);
-        self.frame(vec![button(false)]);
-        for _ in 0..3 {
-            self.frame(Vec::new());
+/// One of the header's menus under a button that opens it.
+fn frame(
+    clicker: &mut Clicker,
+    script: Option<&FileState>,
+    themes: Option<&EditorThemeHost>,
+    asked: &Cell<u32>,
+    chosen: &mut Vec<Cmd>,
+    click: Option<&str>,
+) {
+    let mut body = |ui: &mut Ui| {
+        let response = ui.button("open");
+        match themes {
+            Some(themes) => more_menu(
+                ui,
+                &response,
+                || {
+                    asked.set(asked.get() + 1);
+                    busy_editor()
+                },
+                themes,
+                None,
+                chosen,
+            ),
+            None => script_menu(ui, &response, script, chosen),
         }
+    };
+    match click {
+        Some(text) => clicker.click_text(text, &mut body),
+        None => clicker.frame(Vec::new(), &mut body),
     }
-
-    fn hover(&mut self, at: egui::Pos2) {
-        self.frame(vec![Event::PointerMoved(at)]);
-        self.frame(Vec::new());
-    }
-}
-
-#[test]
-fn a_click_on_a_title_opens_its_menu_and_a_second_click_closes_it() {
-    let mut strip = Strip::new();
-    assert_eq!(strip.open(), None);
-    let file = strip.at(Menu::File);
-    strip.click(file);
-    assert_eq!(strip.open(), Some(Menu::File));
-    strip.click(file);
-    assert_eq!(strip.open(), None);
-}
-
-#[test]
-fn pointing_at_another_title_while_a_menu_is_up_opens_that_one() {
-    let mut strip = Strip::new();
-    let edit = strip.at(Menu::Edit);
-    strip.hover(edit);
-    assert_eq!(
-        strip.open(),
-        None,
-        "nothing is up, so pointing opens nothing"
-    );
-    let file = strip.at(Menu::File);
-    strip.click(file);
-    assert_eq!(strip.open(), Some(Menu::File));
-    strip.hover(edit);
-    assert_eq!(strip.open(), Some(Menu::Edit));
-    let view = strip.at(Menu::View);
-    strip.hover(view);
-    assert_eq!(strip.open(), Some(Menu::View));
-    let theme = strip.at(Menu::Theme);
-    strip.hover(theme);
-    assert_eq!(strip.open(), Some(Menu::Theme));
-    strip.hover(file);
-    assert_eq!(strip.open(), Some(Menu::File));
-}
-
-#[test]
-fn escape_closes_the_menu() {
-    let mut strip = Strip::new();
-    let edit = strip.at(Menu::Edit);
-    strip.click(edit);
-    assert_eq!(strip.open(), Some(Menu::Edit));
-    strip.frame(vec![Event::Key {
-        key: egui::Key::Escape,
-        physical_key: Some(egui::Key::Escape),
-        pressed: true,
-        repeat: false,
-        modifiers: egui::Modifiers::NONE,
-    }]);
-    strip.frame(Vec::new());
-    assert_eq!(strip.open(), None);
-}
-
-#[test]
-fn the_editors_state_is_asked_for_only_while_the_edit_menu_is_up() {
-    let mut strip = Strip::new();
-    let file = strip.at(Menu::File);
-    strip.click(file);
-    let view = strip.at(Menu::View);
-    strip.hover(view);
-    assert_eq!(
-        strip.editor_asked.get(),
-        0,
-        "no copy of the undo history for File or View"
-    );
-    let edit = strip.at(Menu::Edit);
-    strip.hover(edit);
-    assert!(strip.editor_asked.get() > 0);
 }
 
 #[test]
 fn choosing_a_row_asks_for_its_command_and_closes_the_menu() {
-    let mut strip = Strip::new();
-    let file = strip.at(Menu::File);
-    strip.click(file);
-    // The first row is New Script…, under the title and the menu's margin.
-    strip.click(egui::pos2(file.x + 20.0, HEIGHT + 4.0 + 5.0 + 12.0));
-    assert!(matches!(strip.cmds.borrow().as_slice(), [Cmd::NewScript]));
-    assert_eq!(strip.open(), None);
-}
-
-#[test]
-fn choosing_a_theme_or_configure_in_the_theme_menu_asks_for_it_and_closes_the_menu() {
-    let mut strip = Strip::new();
-    let theme = strip.at(Menu::Theme);
-    strip.click(theme);
-    assert_eq!(strip.open(), Some(Menu::Theme));
-    // The second row is Dark: Automatic is first, under the title and the menu's margin.
-    let first = HEIGHT + 4.0 + 5.0 + 12.0;
-    strip.click(egui::pos2(theme.x, first + 24.0));
-    assert!(matches!(
-        strip.cmds.borrow().as_slice(),
-        [Cmd::SetEditorTheme(ThemeSelection::BuiltIn(
-            BuiltInTheme::Dark
-        ))]
-    ));
-    assert_eq!(strip.open(), None);
-
-    strip.cmds.borrow_mut().clear();
-    strip.click(theme);
-    // Configure Themes… comes after the four themes and a separator.
-    strip.click(egui::pos2(theme.x, first + 4.0 * 24.0 + 9.0));
-    assert!(matches!(
-        strip.cmds.borrow().as_slice(),
-        [Cmd::OpenThemeSettings]
-    ));
-    assert_eq!(strip.open(), None);
+    let mut clicker = Clicker::new(vec2(600.0, 600.0));
+    let (mut chosen, asked, state) = (Vec::new(), Cell::new(0), file_state());
+    let run = |click, chosen: &mut Vec<Cmd>, clicker: &mut Clicker| {
+        frame(clicker, Some(&state), None, &asked, chosen, click);
+    };
+    run(None, &mut chosen, &mut clicker);
+    run(Some("open"), &mut chosen, &mut clicker);
+    assert!(clicker.popup_open());
+    run(Some("New Script…"), &mut chosen, &mut clicker);
+    assert!(matches!(chosen.as_slice(), [Cmd::NewScript]));
+    assert!(!clicker.popup_open());
 }
 
 #[test]
 fn a_disabled_row_asks_for_nothing() {
-    let mut strip = Strip::new();
-    strip.state.file.dirty = false;
-    let file = strip.at(Menu::File);
-    strip.click(file);
-    // Save is the third row.
-    strip.click(egui::pos2(
-        file.x + 20.0,
-        HEIGHT + 4.0 + 5.0 + 2.0 * 24.0 + 12.0,
-    ));
-    assert!(strip.cmds.borrow().is_empty());
+    let mut clicker = Clicker::new(vec2(600.0, 600.0));
+    let (mut chosen, asked) = (Vec::new(), Cell::new(0));
+    let saved = FileState {
+        dirty: false,
+        ..file_state()
+    };
+    frame(&mut clicker, Some(&saved), None, &asked, &mut chosen, None);
+    for click in ["open", "Save"] {
+        frame(
+            &mut clicker,
+            Some(&saved),
+            None,
+            &asked,
+            &mut chosen,
+            Some(click),
+        );
+    }
+    assert!(chosen.is_empty());
 }
 
 #[test]
-fn the_editor_keeps_the_keyboard_while_a_menu_is_up_if_it_had_it() {
-    let mut strip = Strip::new();
-    let editor = strip.state.editor_id;
-    strip.ctx.memory_mut(|memory| memory.request_focus(editor));
-    strip.frame(Vec::new());
-    let edit = strip.at(Menu::Edit);
-    strip.click(edit);
-    assert_eq!(strip.open(), Some(Menu::Edit));
-    assert!(strip.ctx.memory(|memory| memory.has_focus(editor)));
-}
-
-#[test]
-fn a_menu_opened_while_something_else_has_the_keyboard_leaves_it_there() {
-    let mut strip = Strip::new();
-    let other = Id::unique("the assistant's input");
-    strip.ctx.memory_mut(|memory| memory.request_focus(other));
-    strip.frame(Vec::new());
-    let edit = strip.at(Menu::Edit);
-    strip.click(edit);
-    assert_eq!(strip.open(), Some(Menu::Edit));
-    assert!(
-        !strip
-            .ctx
-            .memory(|memory| memory.has_focus(strip.state.editor_id))
+fn the_editors_state_is_asked_for_only_while_the_more_menu_is_up() {
+    let mut clicker = Clicker::new(vec2(600.0, 600.0));
+    let themes = EditorThemeHost::default();
+    let (mut chosen, asked) = (Vec::new(), Cell::new(0));
+    frame(&mut clicker, None, Some(&themes), &asked, &mut chosen, None);
+    assert_eq!(
+        asked.get(),
+        0,
+        "no copy of the undo history while it is shut"
     );
+    frame(
+        &mut clicker,
+        None,
+        Some(&themes),
+        &asked,
+        &mut chosen,
+        Some("open"),
+    );
+    assert!(asked.get() > 0);
 }

@@ -44,8 +44,9 @@ use drawing::tools::DrawingTools;
 use eframe::egui;
 use empty_page::EmptyPageCache;
 use layout::session::LayoutSession;
-pub use pine::setup::AddOutcome;
 use replay::ReplayState;
+pub use report_panel::PersistedReport;
+use report_panel::ReportPanel;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::mpsc::{self, Receiver};
@@ -71,6 +72,7 @@ mod news;
 mod overlay;
 mod pine;
 mod replay;
+mod report_panel;
 mod tab_link;
 #[cfg(test)]
 mod test_support;
@@ -82,7 +84,6 @@ mod undo;
 mod watchlist;
 
 pub use chart::collection::{ChartSummary, ChartTypeError};
-pub(crate) use chart::listing::StockListings;
 pub use chart::snapshot::CaptureError;
 pub use pine::{
     IndicatorError, IndicatorOutcome, PineChartTarget, PineInstanceView, RemoveOutcome,
@@ -94,11 +95,6 @@ pub use pine::PineRunView;
 #[derive(Clone, Debug, PartialEq)]
 pub enum WorkspaceAction {
     OpenPortfolio,
-    /// Move the docked Pine editor into the Pine Studio tab, in a window of its own if
-    /// `new_window`.
-    MovePineEditor {
-        new_window: bool,
-    },
     OpenAiSettings,
     OpenEditorThemeSettings,
     OpenAlerts,
@@ -224,6 +220,9 @@ pub struct PersistedWorkspace {
     /// The Pine editor docked beside the charts, while its panel is open. Device-local.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pine_editor: Option<PersistedEditor>,
+    /// The strategy report was open. Device-local like the title.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strategy_report: Option<PersistedReport>,
 }
 
 /// A row this build cannot read costs that drawing, not the tab.
@@ -299,6 +298,7 @@ pub struct ChartWorkspace {
     script_popover: Option<PineSettingsPopover>,
     /// The Pine editor docked at the right.
     code_editor: CodeEditor,
+    report: ReportPanel,
     /// Scripts being set up by clicking their chart.
     script_setups: pine::setup::ScriptSetups,
     /// The indicator selected from its chip, and its chart.
@@ -466,6 +466,7 @@ impl ChartWorkspace {
             error_outbox: Vec::new(),
             script_popover: None,
             code_editor: Default::default(),
+            report: Default::default(),
             script_setups: Default::default(),
             selected_indicator: None,
             over_charts: Default::default(),
@@ -537,6 +538,7 @@ impl ChartWorkspace {
             shared,
             start_blank,
             pine_editor,
+            strategy_report,
         } = saved;
 
         // The layout may have been deleted (here or on another Mac) since the tab was saved.
@@ -604,6 +606,7 @@ impl ChartWorkspace {
         workspace.shared = drawing::shared::SharedDrawings::with_unsaved(shared);
         workspace.follow_shared_drawings();
         workspace.code_editor = CodeEditor::restored(pine_editor);
+        workspace.report = ReportPanel::restored(strategy_report);
         workspace
     }
 
@@ -643,7 +646,7 @@ impl ChartWorkspace {
         Some(InstrumentId::new(chart.source, &chart.symbol))
     }
 
-    fn focused_market_chart(&self) -> Option<&Chart> {
+    pub(in crate::workspace) fn focused_market_chart(&self) -> Option<&Chart> {
         let id = self.resolved_focused_id()?;
         self.charts
             .iter()
@@ -842,6 +845,7 @@ impl ChartWorkspace {
                 .frame(egui::Frame::new().fill(ui::kit::window()))
                 .show(ui, |ui| self.show_table_panel(ui));
         }
+        self.show_report_panel(ui);
 
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(ui::theme::background()))
@@ -1870,6 +1874,7 @@ mod tests {
             unsaved: None,
             shared: Vec::new(),
             pine_editor: None,
+            strategy_report: None,
             start_blank: false,
         };
         let encoded = serde_json::to_string(&saved).expect("serialize workspace");

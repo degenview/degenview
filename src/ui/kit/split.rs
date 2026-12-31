@@ -1,6 +1,6 @@
 //! A draggable two-pane split, ported from `SplitContainer` / `SplitLayout` / `SplitMetrics`.
 //!
-//! One pane is the *secondary* (the sidebar, the preview chart, the drawer): it owns the stored
+//! One pane is the *secondary* (the sidebar, the chart, the drawer): it owns the stored
 //! length and can be collapsed. The other is the *primary* and takes the rest. A stored length of
 //! zero means "use the default"; a double-click on the divider resets to it.
 

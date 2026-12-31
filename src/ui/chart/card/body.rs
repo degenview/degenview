@@ -928,8 +928,7 @@ impl ChartCard {
             ..
         } = overlays;
         self.raised = raised;
-        let offered = !self.preview
-            && self.cursor.caps().axis_tags
+        let offered = self.cursor.caps().axis_tags
             && drawing.tool == crate::model::Tool::Cursor
             && !self.is_zoom_armed()
             && !self.snapshot_select

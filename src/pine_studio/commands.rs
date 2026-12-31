@@ -1,7 +1,7 @@
 //! The commands a frame's views collect (`Cmd`) and what running each one does: selecting,
 //! renaming, duplicating, exporting and deleting scripts, saving, the panels and the sheets.
 
-use super::library::prefs::{ChartPosition, DrawerTab};
+use super::library::prefs::ConsoleTab;
 use super::{PineStudio, PineStudioAction, Sheet, ai, debug, editor, library};
 use crate::i18n::tr;
 use crate::model::editor_theme::ThemeSelection;
@@ -38,12 +38,14 @@ pub(crate) enum Cmd {
     /// An item of an Edit menu, run by the editor on its next frame.
     Edit(editor::EditAction),
     Reveal(degenview_pine::syntax::token::Diagnostic),
-    ToggleChart,
-    SetChartPosition(ChartPosition),
-    SetDrawerTab(DrawerTab),
-    ToggleDrawer,
-    /// Something chosen in the Logs tab.
+    SetConsoleTab(ConsoleTab),
+    ToggleConsole,
+    /// Something chosen in the Logs tab's toolbar.
     Logs(crate::ui::pine::logs_view::LogsAction),
+    /// Show the call that wrote a message.
+    LogSource(Box<degenview_pine::logs::LogEvent>),
+    /// Bring the chart to a message's bar, by its open time.
+    LogScroll(i64),
     /// A debugger command from the toolbar or the keyboard.
     Debug(degenview_pine::debug::DebugCommand),
     /// Something the debug panel asked for.
@@ -60,7 +62,8 @@ pub(crate) enum Cmd {
     ProfilerCancel,
     /// Show a one-based line of the open script.
     RevealLine(usize),
-    OpenAlpacaSettings,
+    /// The strategy report under the charts.
+    ShowReport,
     /// Make a theme the editor's, in every window.
     SetEditorTheme(ThemeSelection),
     /// Open Settings on the page that edits the editor's themes.
@@ -182,14 +185,15 @@ impl PineStudio {
                     ctx.request_repaint();
                 }
             }
-            Cmd::ToggleChart => self.prefs.chart_visible = !self.prefs.chart_visible,
-            Cmd::SetChartPosition(position) => self.prefs.chart_position = position,
-            Cmd::SetDrawerTab(tab) => {
-                self.prefs.drawer_tab = tab;
-                self.prefs.drawer_open = true;
+            Cmd::SetConsoleTab(tab) => {
+                self.prefs.console_tab = tab;
+                self.prefs.console_open = true;
             }
-            Cmd::ToggleDrawer => self.prefs.drawer_open = !self.prefs.drawer_open,
+            Cmd::ToggleConsole => self.prefs.console_open = !self.prefs.console_open,
             Cmd::Logs(action) => self.apply_logs_action(action),
+            Cmd::LogSource(event) => self.reveal_logged(&event),
+            Cmd::LogScroll(time_ms) => self.dock.scroll_chart_to(time_ms),
+            Cmd::ShowReport => self.actions.push(PineStudioAction::ShowReport),
             Cmd::Debug(command) => self.debug_command(command, ctx),
             Cmd::DebugPanel(action) => self.debug_action(action, ctx),
             Cmd::Gutter(event) => self.debug_gutter(event),
@@ -205,7 +209,6 @@ impl PineStudio {
                     ctx.request_repaint();
                 }
             }
-            Cmd::OpenAlpacaSettings => self.actions.push(PineStudioAction::OpenAlpacaSettings),
             Cmd::SetEditorTheme(selection) => self.themes.select(selection),
             Cmd::OpenThemeSettings => self.actions.push(PineStudioAction::OpenEditorThemeSettings),
         }
@@ -240,21 +243,18 @@ impl PineStudio {
             .as_ref()
             .map_or(&[][..], |chart| chart.instances.as_slice());
         let inputs = self.inputs_for(id, instances);
-        let market = self.chart.as_ref().map_or_else(
-            || self.preview.alert_market(),
-            |chart| PineAlertMarket {
-                symbol_key: chart.symbol_key.clone(),
-                timeframe: chart.timeframe.clone(),
-                construction: chart.construction,
-            },
-        );
+        let market = self.chart.as_ref().map(|chart| PineAlertMarket {
+            symbol_key: chart.symbol_key.clone(),
+            timeframe: chart.timeframe.clone(),
+            construction: chart.construction,
+        });
         let state = PineAlertEditorState::from_script(
             self.shared.clone(),
             Some(script.id.clone()),
             script.name.clone(),
             source,
             inputs,
-            Some(market),
+            market,
         );
         self.sheet = Some(Sheet::Alert(Box::new(state)));
     }

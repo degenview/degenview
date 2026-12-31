@@ -52,7 +52,6 @@ use degenview_market_core::{DataSource, Kline, PmSeries, Timeframe};
 use degenview_pine::compiler::program::ChartTheme;
 use degenview_pine::compiler::program::{InputValue, SymbolInfo, VisualOutput};
 use degenview_pine::outputs::style_overrides::StyleRow;
-use degenview_pine::syntax::token::Diagnostic;
 use eframe::egui::{
     self, Align2, Color32, FontId, Pos2, Rect, Response, Sense, Shape, Stroke, StrokeKind, Vec2,
 };
@@ -384,11 +383,6 @@ pub struct ChartCard {
     top_inset: f32,
     /// The header offers to remove the card: it is not the only one in its grid.
     closable: bool,
-    /// Pine Studio's preview: its header has nothing that acts on a workspace (no drag handle, no
-    /// watchlist star), and its market title opens the market picker.
-    preview: bool,
-    /// How far down the last frame's status line and legend reached.
-    readouts_bottom: std::cell::Cell<f32>,
     /// Whether the header last drawn needed a second row.
     header_wraps: std::cell::Cell<bool>,
     /// Where the header's buttons stood when it was last drawn; it is drawn over the plot.
@@ -477,9 +471,6 @@ pub struct ChartCard {
     /// The Pine scripts applied to this chart, in order. Overlay scripts draw over the candles;
     /// the others share a pane under them.
     instances: Vec<PineInstance>,
-    /// The preview's input overrides, kept here so they reach an instance made after they were set
-    /// (the Pine Studio sets a script's saved inputs before its source arrives).
-    preview_inputs: HashMap<String, InputValue>,
     /// The instances' runs: the latest output, failure and logs of each, run in the background.
     pine: ChartRuns,
     /// The last output each script pane drew while its script was shown, by instance id. A hidden
@@ -628,9 +619,6 @@ struct ConstructedSeries {
     klines: Vec<Kline>,
 }
 
-/// The instance the Pine Studio's single-script preview chart runs.
-pub const PREVIEW_INSTANCE: u64 = 0;
-
 impl Default for ChartCard {
     fn default() -> Self {
         Self {
@@ -643,8 +631,6 @@ impl Default for ChartCard {
             bar_change: Default::default(),
             top_inset: 0.0,
             closable: false,
-            preview: false,
-            readouts_bottom: Default::default(),
             header_wraps: Default::default(),
             header_controls: Default::default(),
             plot_controls: Vec::new(),
@@ -687,7 +673,6 @@ impl Default for ChartCard {
             paper: PaperCardState::default(),
             live: Default::default(),
             instances: Vec::new(),
-            preview_inputs: HashMap::new(),
             pine: ChartRuns::default(),
             pane_scales: HashMap::new(),
             pick_kind: overlay::PickKind::default(),
@@ -1340,6 +1325,8 @@ mod press_claim;
 mod price_scale;
 mod scripts;
 mod session_shade;
+#[cfg(test)]
+mod single_script;
 mod snapshot;
 mod snapshot_select;
 mod source_order;

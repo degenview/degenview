@@ -345,8 +345,7 @@ asked until the moment is held), while the sheet says so and Cancel stops it. Un
 does not page, its history starts later, or the chart holds `history::FULL_CANDLES` bars) the chart
 goes to its oldest bar, in the middle of the plot, and says so.
 
-The button is on the workspace's charts only (`ChartCard::offer_go_to`), not on Pine Studio's preview,
-and only where the plot has room for it beside the other controls (`buttons::navigation_group`).
+The button is on the workspace's charts only (`ChartCard::offer_go_to`), and only where the plot has room for it beside the other controls (`buttons::navigation_group`).
 
 ## Scrolling to a bar
 

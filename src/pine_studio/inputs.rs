@@ -1,9 +1,7 @@
-//! A script's `input.*` declarations as editable cards, and the per-script cache of the values
-//! tried in the preview. Ported from `PineInputsView`, `SettingsCardRow` and
-//! `ScriptPreviewInputsStore`.
+//! A script's `input.*` declarations as editable cards. Ported from `PineInputsView` and
+//! `SettingsCardRow`.
 
 use crate::i18n::{tr, tr_c, tr_n};
-use crate::model::pine::instance::StoredInput as Stored;
 use crate::ui::icons::Icon;
 use crate::ui::kit::StepDirection as Direction;
 use crate::ui::settings::card;
@@ -12,90 +10,7 @@ use degenview_market_core::calendar::{civil_from_days, days_from_civil};
 use degenview_pine::compiler::program::{InputControl, InputDefinition, InputSchema, InputValue};
 use degenview_pine::inputs::values::{InputEdit, InputValues};
 use degenview_pine::syntax::token::ValueType;
-use eframe::egui::{self, Align, FontId, Id, Layout, Margin, Ui, vec2};
-use std::collections::HashMap;
-use std::path::PathBuf;
-
-// MARK: Persistence
-
-/// The input values a user tried in the preview, per script: a small cache beside the scripts,
-/// not part of them. Nothing here is applied to a chart.
-pub struct InputsStore {
-    path: Option<PathBuf>,
-    entries: HashMap<String, HashMap<String, Stored>>,
-}
-
-impl InputsStore {
-    pub fn open(path: Option<PathBuf>) -> Self {
-        let entries = path
-            .as_ref()
-            .and_then(|p| std::fs::read(p).ok())
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default();
-        Self { path, entries }
-    }
-
-    pub fn inputs(&self, script_id: &str) -> InputValues {
-        self.entries
-            .get(script_id)
-            .map(|map| {
-                map.iter()
-                    .map(|(k, v)| (k.clone(), v.clone().into()))
-                    .collect()
-            })
-            .unwrap_or_default()
-    }
-
-    /// An empty map forgets the script, so defaults are what the next session starts from.
-    pub fn set_inputs(&mut self, script_id: &str, inputs: &InputValues) {
-        let stored: HashMap<String, Stored> =
-            inputs.iter().map(|(k, v)| (k.clone(), v.into())).collect();
-        let before = self.entries.get(script_id);
-        if stored.is_empty() {
-            if before.is_none() {
-                return;
-            }
-            self.entries.remove(script_id);
-        } else {
-            if before == Some(&stored) {
-                return;
-            }
-            self.entries.insert(script_id.to_owned(), stored);
-        }
-        self.save();
-    }
-
-    /// Adds the values of scripts that have none yet, returning how many scripts it filled. A
-    /// script the user already tried in this app keeps its own values.
-    pub fn import_missing(&mut self, imported: HashMap<String, InputValues>) -> usize {
-        let mut added = 0;
-        for (script_id, values) in imported {
-            if values.is_empty() || self.entries.contains_key(&script_id) {
-                continue;
-            }
-            let stored = values.iter().map(|(k, v)| (k.clone(), v.into())).collect();
-            self.entries.insert(script_id, stored);
-            added += 1;
-        }
-        if added > 0 {
-            self.save();
-        }
-        added
-    }
-
-    fn save(&self) {
-        if let Some(path) = &self.path
-            && let Ok(bytes) = serde_json::to_vec_pretty(&self.entries)
-        {
-            if let Some(dir) = path.parent() {
-                let _ = std::fs::create_dir_all(dir);
-            }
-            let _ = std::fs::write(path, bytes);
-        }
-    }
-}
-
-// MARK: Layout
+use eframe::egui::{self, FontId, Id, Margin, Ui, vec2};
 
 /// The group an input names: none for no `group` and for an empty one, which TradingView treats
 /// alike.
@@ -217,74 +132,6 @@ pub fn option_titles(input: &InputDefinition) -> Vec<(String, String)> {
 /// Width cap for an options dropdown: a long title would crowd the card's name and hint.
 pub fn menu_width(titles: &[String]) -> Option<f32> {
     (titles.iter().map(|t| t.chars().count()).max().unwrap_or(0) > 20).then_some(95.0)
-}
-
-/// The Swift app's `script_preview_inputs.json`: script UUID → input id → a synthesized-Codable
-/// `PineInputValue` (`{"bool": {"_0": true}}`). Entries it cannot read are skipped.
-pub fn parse_swift_inputs(bytes: &[u8]) -> HashMap<String, InputValues> {
-    let Ok(serde_json::Value::Object(scripts)) = serde_json::from_slice(bytes) else {
-        return HashMap::new();
-    };
-    scripts
-        .into_iter()
-        .filter_map(|(script, inputs)| {
-            let values: InputValues = inputs
-                .as_object()?
-                .iter()
-                .filter_map(|(id, value)| Some((id.clone(), swift_value(value)?)))
-                .collect();
-            Some((script, values))
-        })
-        .collect()
-}
-
-fn swift_value(value: &serde_json::Value) -> Option<InputValue> {
-    let (case, payload) = value.as_object()?.iter().next()?;
-    let payload = payload.get("_0")?;
-    Some(match case.as_str() {
-        "int" => InputValue::Int(payload.as_i64()?),
-        "float" => InputValue::Float(payload.as_f64()?),
-        "bool" => InputValue::Bool(payload.as_bool()?),
-        "string" => InputValue::String(payload.as_str()?.to_owned()),
-        "color" => InputValue::Color(u32::try_from(payload.as_u64()?).ok()?),
-        "source" => InputValue::Source(payload.as_str()?.to_owned()),
-        _ => return None,
-    })
-}
-
-// MARK: View
-
-/// The Inputs tab: cards sectioned by group, then "Reset to Defaults".
-pub fn show(ui: &mut Ui, schema: &InputSchema, values: &InputValues) -> Vec<InputEdit> {
-    let mut edits = Vec::new();
-    if schema.inputs.is_empty() {
-        super::drawer::intro::inputs(ui);
-        return edits;
-    }
-    egui::ScrollArea::vertical()
-        .id_salt("script-inputs-scroll")
-        .auto_shrink([false, false])
-        .min_scrolled_height(0.0)
-        .show(ui, |ui| {
-            egui::Frame::new()
-                .inner_margin(Margin::same(12))
-                .show(ui, |ui| {
-                    edits = cards(ui, schema, values, false, |_| true);
-                    ui.add_space(12.0);
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui
-                            .add_enabled(
-                                !values.is_empty(),
-                                egui::Button::new(tr!("Reset to Defaults")),
-                            )
-                            .clicked()
-                        {
-                            edits.push(InputEdit::Reset);
-                        }
-                    });
-                });
-        });
-    edits
 }
 
 /// `PineInputsView`: one card per input row (combining inputs that share an `inline` key within
@@ -1262,44 +1109,6 @@ mod tests {
     }
 
     #[test]
-    fn the_cache_round_trips_and_forgets_empty_maps() {
-        let dir = std::env::temp_dir().join(format!("degenview-inputs-{}", std::process::id()));
-        let path = dir.join("script_preview_inputs.json");
-        let mut store = InputsStore::open(Some(path.clone()));
-        let mut values = InputValues::new();
-        values.insert("len".into(), InputValue::Int(30));
-        values.insert("c".into(), InputValue::Color(0xff00_00ff));
-        store.set_inputs("s1", &values);
-        assert_eq!(InputsStore::open(Some(path.clone())).inputs("s1"), values);
-        store.set_inputs("s1", &InputValues::new());
-        assert!(InputsStore::open(Some(path)).inputs("s1").is_empty());
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn swift_inputs_are_read_and_never_replace_existing_values() {
-        let json = br#"{"A":{"colorCandles":{"bool":{"_0":true}},"n":{"int":{"_0":3}},
-            "x":{"float":{"_0":1.5}},"p":{"string":{"_0":"Top left"}},"c":{"color":{"_0":255}},
-            "s":{"source":{"_0":"close"}},"odd":{"matrix":{"_0":1}}},"B":{"k":{"int":{"_0":1}}}}"#;
-        let parsed = parse_swift_inputs(json);
-        let a = &parsed["A"];
-        assert_eq!(a.len(), 6, "the unknown case is skipped");
-        assert_eq!(a["colorCandles"], InputValue::Bool(true));
-        assert_eq!(a["x"], InputValue::Float(1.5));
-        assert_eq!(a["c"], InputValue::Color(255));
-        assert!(parse_swift_inputs(b"not json").is_empty());
-
-        let mut store = InputsStore::open(None);
-        let mut own = InputValues::new();
-        own.insert("k".into(), InputValue::Int(9));
-        store.set_inputs("B", &own);
-        let added = store.import_missing(parsed);
-        assert_eq!(added, 1);
-        assert_eq!(store.inputs("B"), own, "an existing entry stays");
-        assert_eq!(store.inputs("A").len(), 6);
-    }
-
-    #[test]
     fn typed_integers_parse_whole_numbers_only() {
         assert_eq!(parse_int("14"), Some(14));
         assert_eq!(parse_int("  -3 "), Some(-3));
@@ -1510,7 +1319,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut edits = 0;
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            edits = show(ui, schema, &InputValues::default()).len();
+            edits = cards(ui, schema, &InputValues::default(), false, |_| true).len();
         });
         output.textures_delta.clear();
         edits

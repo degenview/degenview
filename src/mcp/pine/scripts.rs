@@ -1,4 +1,4 @@
-//! Listing, reading and compiling scripts: the library as the Pine Studio shows it, one
+//! Listing, reading and compiling scripts: the library as the Pine editor shows it, one
 //! script's saved or draft text, and a compile's diagnostics.
 
 use super::{

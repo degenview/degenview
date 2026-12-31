@@ -147,6 +147,8 @@ pub struct PaneFacts {
     pub has_points: bool,
     pub visible: bool,
     pub order: VisualOrder,
+    /// A `strategy()`, which has a report.
+    pub strategy: bool,
 }
 
 /// What a legend row's menu needs to know about its indicator.
@@ -163,6 +165,8 @@ pub struct IndicatorFacts {
     pub has_points: bool,
     /// It came from a saved script the editor can open.
     pub has_source: bool,
+    /// A `strategy()`, which has a report.
+    pub strategy: bool,
 }
 
 /// What an order pill's menu needs to know about its order.
@@ -341,6 +345,8 @@ pub enum Command {
     EmaPeriod(usize),
     /// Open the Pine logs pane on this script.
     PineLogs(u64),
+    /// Open the strategy report on this strategy.
+    StrategyReport(u64),
     /// Create an independent alert from this applied script.
     AddPineAlert(u64),
     EditAlert(AlertId),
@@ -741,6 +747,12 @@ fn indicator(key: IndicatorKey, facts: &Facts) -> Vec<Entry> {
             tr!("Create Alert"),
         ));
         script.push(Item::new(Command::PineLogs(instance), tr!("Pine logs")));
+        if about.strategy {
+            script.push(Item::new(
+                Command::StrategyReport(instance),
+                tr!("Strategy Report"),
+            ));
+        }
     }
     let shown = Item::new(
         Command::ToggleIndicator(key),
@@ -1262,6 +1274,12 @@ fn pane(instance: u64, facts: &Facts) -> Vec<Entry> {
     ];
     if let Some(reset) = reset {
         script.insert(1, reset);
+    }
+    if pane.strategy {
+        script.push(Item::new(
+            Command::StrategyReport(instance),
+            tr!("Strategy Report"),
+        ));
     }
     grouped(vec![
         script,

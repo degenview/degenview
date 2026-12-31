@@ -90,8 +90,7 @@ paper orders wait for the user's approval in the app; the setting is on by defau
   (they are easy to see and undo in the app). Change its domain's `Confirm::gate` if that changes.
 - Approval is "Allow once" for the exact call. There is no "allow this client for ten minutes" or
   per-client trust; an agent doing twenty deletes asks twenty times.
-- The question shows in the tab windows and Settings, not in the Alerts window or Pine Studio
-  windows; the notification covers a user who is elsewhere, and a question waits two minutes.
+- The question shows in the tab windows and Settings, not in the Alerts window; the notification covers a user who is elsewhere, and a question waits two minutes.
 - Enabling, pausing or deleting script-alert subscriptions has no MCP tool yet; when it does it
   should be gated (item 5).
 
@@ -221,7 +220,7 @@ cancellation on disconnect (see [architecture/mcp.md](architecture/mcp.md)). Lef
 - Draft reads can lag the open editor by about a second (the editor writes drafts after a 1 s pause);
   edits are checked against the live text, so this is a staleness, not a data-loss, risk.
 - `ScriptStore` scans have housekeeping side effects (metadata for unseen files), as when the Pine
-  Studio opens.
+  editor opens.
 - Creating a price alert goes through the sheet's Save path, which may prompt for notification
   permission.
 - Price and Pine alerts can also run in the macOS login item. Strategies on charts require the app.

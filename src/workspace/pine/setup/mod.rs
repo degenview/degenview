@@ -206,13 +206,20 @@ impl ChartWorkspace {
             return AddOutcome::Refused;
         };
         let declaration = Arc::new(ScriptDeclaration::of(&script.source));
+        // As on TradingView, a strategy brings its report up with it.
+        let strategy = declaration.strategy;
         let Some(setup) = declaration
             .valid
             .then(|| InputSetup::adding(&declaration.schema))
             .flatten()
         else {
             return match self.insert_script(chart_id, script) {
-                Some(id) => AddOutcome::Added(id),
+                Some(id) => {
+                    if strategy {
+                        self.report.open(Some(id));
+                    }
+                    AddOutcome::Added(id)
+                }
                 None => AddOutcome::Refused,
             };
         };
@@ -221,6 +228,9 @@ impl ChartWorkspace {
         instance.set_input_values(&script.inputs);
         instance.visible = script.visible;
         let market = InstrumentId::new(chart.source, &chart.symbol);
+        if strategy {
+            self.report.open(Some(id));
+        }
         self.begin_setup(Session {
             chart_id,
             market,

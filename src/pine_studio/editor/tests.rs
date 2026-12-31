@@ -2,7 +2,6 @@ use super::completion_view::{COMPLETION_ROW_HEIGHT, COMPLETION_ROWS, accept_comp
 use super::diff::ChangeKind;
 use super::gutter::changes::apply_hunk_edit;
 use super::indent_guides::indent_levels;
-use super::status::status_chip;
 use super::*;
 use degenview_pine::syntax::token::DiagnosticSeverity;
 use degenview_pine::syntax::token::{DiagnosticCategory, SourcePosition, SourceRange};
@@ -24,29 +23,6 @@ fn diagnostic(
             SourcePosition::new(line, column + 1, offset + 1),
         ),
     }
-}
-
-#[test]
-fn the_chip_reads_like_swift() {
-    let error = diagnostic(DiagnosticSeverity::Error, 1, 1, 0);
-    let warning = diagnostic(DiagnosticSeverity::Warning, 1, 1, 0);
-    assert_eq!(
-        status_chip(CompileStatus::NotCompiled, &[]).2,
-        "Not compiled"
-    );
-    assert_eq!(status_chip(CompileStatus::Valid, &[]).2, "No problems");
-    assert_eq!(
-        status_chip(CompileStatus::Warning, std::slice::from_ref(&warning)).2,
-        "1 warning"
-    );
-    assert_eq!(
-        status_chip(CompileStatus::Warning, &[warning.clone(), warning]).2,
-        "2 warnings"
-    );
-    assert_eq!(
-        status_chip(CompileStatus::Error, &[error.clone(), error]).2,
-        "2 errors"
-    );
 }
 
 #[test]

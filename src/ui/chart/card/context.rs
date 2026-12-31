@@ -199,6 +199,7 @@ impl ChartCard {
     }
 
     /// Shows or hides the price-scale menu in the corner of the chart.
+    #[cfg(test)]
     pub fn set_scale_menu(&mut self, shown: bool) {
         self.scale_menu = shown;
     }

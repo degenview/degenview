@@ -99,7 +99,7 @@ impl Default for Placement {
 pub enum TabRequest {
     /// The `+`: a new empty tab in this window.
     New(WindowId),
-    /// Close one tab (a Pine Studio with edits asks first).
+    /// Close one tab (one whose editor has edits asks first).
     Close(TabId),
     /// The OS close button: `TabWindowHost::close_window` says whether it quits or closes the
     /// window's tabs.
@@ -597,15 +597,6 @@ impl TabWindowHost {
             .and_then(|id| state.windows.window(id).cloned())
         {
             Self::detach(&mut state, window.active, None);
-        }
-    }
-
-    /// Puts `tab` in a window of its own, as Move Tab to New Window does.
-    pub fn move_to_new_window(&self, tab: TabId) {
-        // Read before `apply`, which locks again.
-        let window = self.lock().windows.window_of(tab);
-        if let Some(window) = window {
-            self.apply(window, vec![TabBarEvent::MoveToNewWindow(tab)]);
         }
     }
 
@@ -1165,13 +1156,6 @@ mod tests {
             ]
         );
         assert!(host.take_requests().is_empty());
-    }
-
-    #[test]
-    fn a_tab_moves_to_a_window_of_its_own() {
-        let host = TabWindowHost::restore([1, 2], Placement::default());
-        host.move_to_new_window(2);
-        assert_ne!(host.window_of(1), host.window_of(2));
     }
 
     #[test]

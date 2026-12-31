@@ -1,4 +1,4 @@
-//! A script that compiles and then fails when it runs, through the whole Pine Studio window: the
+//! A script that compiles and then fails when it runs, through the whole Pine editor: the
 //! failure has to be listed, counted, shown in the chip and underlined in the text, the same as a
 //! compile error, and has to go when the text changes.
 
@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use super::combined;
 use crate::pine_studio::debug::studio_tests::Rig;
-use crate::pine_studio::editor::status::status_chip_with_runtime;
+use crate::pine_studio::dock::console_alert;
 use crate::pine_studio::editor::syntax;
 use crate::pine_studio::*;
 use degenview_pine::syntax::token::DiagnosticSeverity;
@@ -56,8 +56,9 @@ fn runtime(rig: &Rig) -> Vec<degenview_pine::syntax::token::Diagnostic> {
 fn failing(tag: &str) -> Rig {
     let mut rig = Rig::new(tag);
     rig.set_source(FAILS_ON_THE_LAST_BAR);
+    rig.add_to_chart();
     until(&mut rig, "the chart to report the failure", |rig| {
-        rig.manager.preview.runtime_error().is_some()
+        rig.chart.error().is_some()
     });
     rig.frame();
     rig
@@ -90,14 +91,14 @@ fn a_failure_is_in_the_list_the_chip_and_the_editor() {
     let list = combined(&editor(&rig).diagnostics, &failures);
     assert_eq!(list.len(), 1);
 
-    // The editor was handed the failure this frame, and the chip counts it.
+    // The editor was handed the failure this frame, and the console button says it.
     assert_eq!(editor(&rig).runtime_problems().len(), 1);
-    let (_, _, text) = status_chip_with_runtime(
-        editor(&rig).status,
-        &editor(&rig).diagnostics,
-        editor(&rig).runtime_problems(),
+    let alert = console_alert(&list, editor(&rig).runtime_problems()).unwrap();
+    assert!(
+        alert.hover.contains(&failures[0].message),
+        "{}",
+        alert.hover
     );
-    assert_eq!(text, "1 error");
 }
 
 #[test]
@@ -116,23 +117,20 @@ fn the_failure_points_at_the_whole_failing_name() {
 fn editing_the_script_takes_the_failure_away() {
     let mut rig = failing("problems-edit");
     rig.set_source(FINE);
+    rig.add_to_chart();
     until(&mut rig, "the chart to run the new text", |rig| {
-        runtime(rig).is_empty() && rig.manager.preview.runtime_error().is_none()
+        runtime(rig).is_empty() && rig.chart.error().is_none()
     });
     rig.frame();
     assert!(editor(&rig).runtime_problems().is_empty());
-    let (_, _, text) = status_chip_with_runtime(
-        editor(&rig).status,
-        &editor(&rig).diagnostics,
-        editor(&rig).runtime_problems(),
-    );
-    assert_eq!(text, "No problems");
+    let list = combined(&editor(&rig).diagnostics, &runtime(&rig));
+    assert!(console_alert(&list, editor(&rig).runtime_problems()).is_none());
 }
 
 #[test]
 fn text_the_chart_has_not_run_does_not_inherit_the_old_failure() {
     let mut rig = failing("problems-stale");
-    // Edited, and not yet applied to the chart: the old failure's offsets mean nothing here.
+    // Edited, and not yet saved to the chart: the old failure's offsets mean nothing here.
     let edited = format!("// a comment that moves everything down\n{FAILS_ON_THE_LAST_BAR}");
     rig.set_source(&edited);
     assert!(runtime(&rig).is_empty());
@@ -158,7 +156,7 @@ fn a_failure_the_chart_kept_reporting_is_not_forgotten() {
         rig.frame();
         std::thread::sleep(Duration::from_millis(5));
     }
-    assert!(rig.manager.preview.runtime_error().is_some());
+    assert!(rig.chart.error().is_some());
     assert_eq!(runtime(&rig).len(), 1);
 }
 

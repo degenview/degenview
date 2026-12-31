@@ -182,10 +182,6 @@ fn persisted_session(tabs: &TabState) -> Result<PersistedSession, String> {
                     id: portfolio.id(),
                     kind: PersistedSpecialTabKind::Portfolio,
                 }),
-                TabContent::Pine(pine) => PersistedTab::Special(PersistedSpecialTab {
-                    id: pine.id(),
-                    kind: PersistedSpecialTabKind::Pine,
-                }),
             })
         })
         .collect::<Result<Vec<_>, String>>()?;

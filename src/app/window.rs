@@ -109,12 +109,7 @@ pub(super) struct WindowEnv {
 }
 
 /// One window: the tab strip, then the tab showing.
-fn show_window(
-    ui: &mut egui::Ui,
-    env: &WindowEnv,
-    window_id: WindowId,
-    chart_info: Option<crate::pine_studio::ChartInfo>,
-) {
+fn show_window(ui: &mut egui::Ui, env: &WindowEnv, window_id: WindowId) {
     let ctx = ui.ctx().clone();
     crate::graphics::observe_frame(&ctx);
     if ui.input(|input| input.viewport().close_requested()) {
@@ -333,7 +328,7 @@ fn show_window(
         pending.push(AppAction::OpenAiSettings);
     }
     ui.push_id(window.active, |ui| {
-        show_tab(ui, env, window.active, &content, chart_info);
+        show_tab(ui, env, window.active, &content);
     });
 }
 
@@ -412,10 +407,6 @@ fn show_restart_prompt(ctx: &egui::Context, env: &WindowEnv, update: &UpdateView
 
 impl DegenViewApp {
     pub(super) fn sync_viewports(&self, ctx: &egui::Context) {
-        // What a script alert would watch: the focused chart's market.
-        let chart_info = self
-            .focused_pine_target()
-            .map(crate::pine_studio::ChartInfo::from);
         let env = WindowEnv {
             tabs: self.tabs.shared().clone(),
             portfolio_host: Arc::clone(&self.portfolio),
@@ -442,36 +433,25 @@ impl DegenViewApp {
             quote_book: self.quote_book.clone(),
         };
         for (window, placement) in self.tabs.windows().snapshot() {
-            let (title, is_scripts) = env
+            let title = env
                 .tabs
                 .content(window.active)
-                .and_then(|content| {
-                    let content = content.lock().ok()?;
-                    Some((content.title(), matches!(&*content, TabContent::Pine(_))))
-                })
+                .and_then(|content| Some(content.lock().ok()?.title()))
                 .unwrap_or_default();
-            // The Pine Studio shrinks to what its panes' minimums allow, and no further than
-            // its market picker fits.
-            let min = if is_scripts {
-                [620.0, crate::ui::chart::symbol_picker::MIN_HOST_SIZE[1]]
-            } else {
-                [960.0, 620.0]
-            };
             let builder = crate::ui::window::chrome::apply(
                 placement.apply(
                     egui::ViewportBuilder::default()
                         .with_title(title)
-                        .with_min_inner_size(min),
+                        .with_min_inner_size([960.0, 620.0]),
                 ),
             );
             let env = env.clone();
-            let chart_info = chart_info.clone();
             let window_id = window.id;
             ctx.show_viewport_deferred(
                 TabWindowHost::viewport_id(window_id),
                 builder,
                 move |ui, _class| {
-                    show_window(ui, &env, window_id, chart_info.clone());
+                    show_window(ui, &env, window_id);
                     // Over everything the window drew.
                     crate::ui::window::chrome::handle_resize_edges(ui.ctx());
                 },

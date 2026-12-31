@@ -1,5 +1,5 @@
 //! A user script as values: its id, type, compile record, draft and revisions, as the script
-//! store keeps them and Pine Studio, charts, sync and MCP read them. Ported from
+//! store keeps them and the Pine editor, charts, sync and MCP read them. Ported from
 //! `Model/Script/*.swift`.
 
 use crate::i18n::tr;

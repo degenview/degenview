@@ -75,7 +75,7 @@ Review the full diff before pushing and fix what you find. Run the
 Finder-launchable app: `./tools/bundle.sh`, then open `target/DegenView.app`. Binary: `degenview`.
 
 - Gate platform-only code with `cfg`. Unit tests cover engines, parsing, layout, storage and
-  policy. Outside Pine Studio there has been no complete GUI pass.
+  policy. Outside the Pine editor there has been no complete GUI pass.
 - Tests disable Keychain. Launch dev builds with `DEGENVIEW_NO_KEYCHAIN=1` to avoid signing
   prompts. See [MCP sealing](mcp.md#sealed-trust-state) for debug and release behavior.
 - Optional cache override: `DEGENVIEW_CACHE_DIR=<scratch-dir>`.

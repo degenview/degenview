@@ -5,50 +5,32 @@ measuring, `arrange`, painting and `show`, generic over a click action `A` and a
 button with `with_menu(key)` gets that key handed to the caller's `popup` callback once it is
 drawn, only while enabled). `kit::bar::HEIGHT` (44) is the height of every tab's bar, on
 `theme::chrome()`; the chart's toolbar, the Portfolio's (`ui/portfolio/tab/bar.rs`, see
-[Portfolio page](portfolio-page.md)) and the Pine Studio's (`pine_studio/bar.rs`) differ only in
-their items, so switching tabs never changes the window's chrome. `show_column` lays the same items
+[Portfolio page](portfolio-page.md)) and the Pine editor panel's header (`pine_studio/dock`) differ
+only in their items, so the window's chrome stays one. `show_column` lays the same items
 out down a narrow rail instead (below). Button ids are scoped by the
 panel's `ui.id()`. Do not draw a tab's top controls with anything else.
 
-**Pine Studio bar.** Left: market button (name,
-then the last price and change as quiet text; opens the app's [symbol picker](symbol-picker.md)) |
-timeframe dropdown and favorite timeframes (the same
-[picker](#timeframe-picker) and buttons as the chart toolbar's; the warning line looks at the
-preview chart's source) | script button (a document glyph, the open script's name or
-"Scripts", a chevron; `keep_label`, so the name stays when the bar narrows). The script button
-opens the script picker (⌃⌘S / Ctrl+B), the only way to list, open, rename or
-delete scripts: the sidebar that held them is gone. It is the chart tab's
-[indicator picker](indicator-picker.md#in-pine-studio) with Pine Studio's host
-(`library::picker`). The market and timeframe act on the preview chart and are disabled with no open
-script or a hidden chart; the script button is always enabled. The right run is empty. The market and timeframe used to sit in a
-52 pt strip over the preview chart; that strip is gone.
+**Pine editor header** (`pine_studio/dock`). Left: the script button (a document glyph, the open
+script's name or "Scripts", a chevron; `keep_label`, so the name stays when the panel narrows), a
+separator, **Add to chart** (**Update on chart** once the focused chart runs the script; both save
+first) and Save. Right: `…` and ✕, which hides the panel. The two menus are
+`pine_studio/menus/`: the script menu (New Script, Open Script, Save, the open script's actions, Add
+Example Scripts) and `…` (Edit, Theme, Strategy Report, Editor Settings). Together they hold every
+item of the editor's right-click menus: see [Pine and the Pine editor](agent-guides/pine.md#editor).
+Open Script (⌃⌘S / Ctrl+B) is the [indicator picker](indicator-picker.md#in-the-pine-editor) with the
+editor's host (`library::picker`), the only way to list, open, rename or delete scripts. The market
+and timeframe a script is tried on are the focused chart's.
 
-**Pine Studio editor rail** (`pine_studio/rail.rs`). A 41 pt column (`rail::WIDTH`, a right
-`egui::Panel` on `theme::chrome()`, its egui separator the only edge) down the right of the code
-editor, drawn with `kit::bar::show_column`: the same `Button`s and `paint_button` as the bar, icon
-only, centred, with a short horizontal hairline for `Item::Separator`. Top to bottom: assistant,
-profiler (tinted when it needs attention) and debugger | preview-chart position menu (the icon
-follows the position; opens to the left of the rail) and the preview toggle. It spans the whole
-editor column (code, assistant and debugger panels) and never reaches over the preview chart, so
-with the chart left of the code it is the window's right edge, and above or below it sits beside the
-code only. It is shown whenever a script is open.
+**Pine editor rail** (`pine_studio/rail.rs`). A 41 pt column (`rail::WIDTH`, a right `egui::Panel` on
+`theme::chrome()`, its egui separator the only edge) down the right of the panel under its header,
+drawn with `kit::bar::show_column`: the same `Button`s and `paint_button` as the bar, icon only,
+centred, with a short horizontal hairline for `Item::Separator`. Top to bottom: assistant, profiler
+(tinted when it needs attention) and debugger | Create Alert. It is shown whenever a script is open.
 
-**Pine Studio menu strip** (`pine_studio/menu_bar/`). A 28 pt strip on `theme::chrome()` (its egui
-separator the only edge) under the bar, at the top of the editor column: left of the rail, over the
-code and the assistant and debugger panels, never over the preview chart. Three flat text titles,
-File, Edit, View and Theme, with the bar's hover and lit tints, and at its right end the editor's problems
-chip (`editor::status::ProblemsChip`; the status strip under the code keeps only the changed-line
-counts and notices, and has no Save button). The titles open fitted pull-downs
-(`kit::fitted_menu_rows`, shortcut column included) and, while one is up, pointing at another title
-opens that one. Theme lists the editor's themes (Automatic, the built-ins, your own; the worn one
-checked, the list scrolling when long) and ends in "Configure Themes…", which opens Settings on the
-Pine Studio page. It is how every right-click menu of the studio is reached without a right-click: see
-[Pine and Pine Studio](agent-guides/pine.md#editor).
-
-**View menu (macOS).** Between Edit and Window: Pine Studio and Portfolio
-(`NativeCommand::OpenPineStudio` / `OpenPortfolio`), each opening its one tab or showing the open
-one, like the chart toolbar's two buttons, which stay. Windows and Linux have no menu bar; the
-buttons are their entry.
+**View menu (macOS).** Between Edit and Window: Pine Editor and Portfolio
+(`NativeCommand::OpenPineEditor` / `OpenPortfolio`). Pine Editor opens the panel in the focused chart
+tab, else the first one, else a new one; Portfolio opens its one tab or shows the open one. Windows
+and Linux have no menu bar; the toolbar's two buttons are their entry.
 
 `src/ui/workspace/toolbar.rs` draws the bar above a tab's charts; `src/workspace/toolbar.rs` builds its
 input and applies what it asks for. It is flat like TradingView's and LuxAlgo's: no capsules, a
@@ -69,7 +51,7 @@ Left to right: symbol (the focused chart's market, opens the [symbol picker](sym
 ⊕ beside it that compares another market (the same picker in Compare mode as the chart settings'
 Compare page, `open_compare_picker`; disabled where a chart cannot take one) |
 timeframe controls (as TradingView lays them out: with no favorites one button, the current timeframe and a chevron that
-turns up while the picker is open; with favorites one button per favorite, the current timeframe lit, and a bare chevron after them) | Indicators | chart type | Replay, Alert | Undo, Redo. Right end, from the edge inwards: watchlist toggle, Object tree toggle (Alt+O), Market flow toggle, News toggle (the [news panel](news.md)), Doji toggle (⌘J; shows the [assistant](doji.md)'s window, lit while it is open) | Pine Editor (lit while the [panel](agent-guides/pine.md#editor-docked-beside-a-chart) is open), Portfolio |
+turns up while the picker is open; with favorites one button per favorite, the current timeframe lit, and a bare chevron after them) | Indicators | chart type | Replay, Alert | Undo, Redo. Right end, from the edge inwards: watchlist toggle, Object tree toggle (Alt+O), Market flow toggle, News toggle (the [news panel](news.md)), Doji toggle (⌘J; shows the [assistant](doji.md)'s window, lit while it is open) | Pine Editor (lit while the [panel](agent-guides/pine.md#editor-beside-a-chart) is open), Portfolio |
 snapshot menu, chart settings, chart grid, layout menu.
 
 - Every button is a `Button` (id, glyph, label, tooltip, enabled, lit, action). `measure` lays the
@@ -90,8 +72,8 @@ snapshot menu, chart settings, chart grid, layout menu.
 
 ## Timeframe picker
 
-`ui/kit/timeframe_picker/`, shared by this bar and Pine Studio's. `bar_buttons` (`buttons.rs`) makes
-the controls both bars show. With no favorites: the picker button, named for the current timeframe.
+`ui/kit/timeframe_picker/`. `bar_buttons` (`buttons.rs`) makes
+the bar's controls. With no favorites: the picker button, named for the current timeframe.
 With favorites: a compact button per favorite (a click charts it), the current timeframe lit, and the
 picker as a bare chevron after them. A current timeframe that is no favorite still gets a lit button
 among them, in order, and is never left out; only the favorites are `optional`. The picker button
@@ -159,12 +141,12 @@ one per tab: `Chart` is `ToolbarAction::SetTimeframe` (`reload_for_timeframe`, t
   ignores outside clicks, so the first click away only dismisses it.
 - **Warning line**: when the highlighted timeframe is one a chart's source cannot draw
   (`DataSource::serves`), "CoinGecko can't chart 1m" (two sources named, more counted). The sources are
-  the tab's market charts (overlays are not looked at) or the preview chart's. It warns; it does not
+  the tab's market charts (overlays are not looked at). It warns; it does not
   stop the pick, and the chart then shows why it cannot load.
 - **Where the lists are stored**: the `timeframePicker.pinned` (custom timeframes),
   `timeframePicker.hidden` (removed presets) and `timeframePicker.favorites` settings, each a JSON
   list of labels (`store::timeframe_picker`), read through the `*_timeframes_cached` calls
-  (`frame_cache`, so no parse per frame), one list for every tab and Pine Studio. Portable, last
+  (`frame_cache`, so no parse per frame), one list for every tab. Portable, last
   writer wins (`sync::record::policy`). A label that does not parse is dropped on read; removing a
   custom timeframe forgets it.
 - The footer is `kit::hints::hint_row`, also the symbol picker's, as wide as the chips' column so it stays put while the sidebar is open; the field is `kit::search_box`.

@@ -64,26 +64,10 @@ impl EditorState {
     }
 
     /// Keeps the field's cursor and undo history apart from those of another editor that has the
-    /// same script open (the Pine Studio tab, a chart's docked editor).
+    /// same script open (another chart tab's editor).
     pub(in crate::pine_studio) fn owned_by(mut self, script_id: &str, studio: u64) -> Self {
         self.id = Self::field_id(script_id, studio);
         self
-    }
-
-    /// Hands the editor to another studio, its cursor and undo history with it, so that the one
-    /// it left starts afresh if it opens the script again.
-    pub(in crate::pine_studio) fn move_to(
-        &mut self,
-        ctx: &egui::Context,
-        script_id: &str,
-        studio: u64,
-    ) {
-        let id = Self::field_id(script_id, studio);
-        if let Some(state) = TextEditState::load(ctx, self.id) {
-            state.store(ctx, id);
-            ctx.data_mut(|data| data.remove::<TextEditState>(self.id));
-        }
-        self.id = id;
     }
 
     fn field_id(script_id: &str, studio: u64) -> Id {
@@ -151,7 +135,7 @@ impl EditorState {
     }
 
     /// What differs from the saved script, computed once per change of either text (never while
-    /// painting) and shared by the gutter, the status chip, the preview and the revert.
+    /// painting) and shared by the gutter, the status strip, the preview and the revert.
     pub fn changes(&mut self) -> Arc<DiffSnapshot> {
         let key = (text_hash(&self.source), self.saved_key);
         if let Some((cached, snapshot)) = &self.diff
@@ -221,7 +205,6 @@ impl EditorState {
     }
 
     /// The runtime failures being shown with the compile diagnostics.
-    #[cfg(test)]
     pub fn runtime_problems(&self) -> &[Diagnostic] {
         &self.runtime_problems
     }

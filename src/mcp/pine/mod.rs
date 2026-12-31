@@ -1,4 +1,4 @@
-//! Read-only views of the Pine Studio's scripts, built on the worker thread, and what the Pine
+//! Read-only views of the Pine editor's scripts, built on the worker thread, and what the Pine
 //! tools (`tools`) hand the app thread ([`PineCommand`]).
 //!
 //! These read through `ScriptStore` (the owner of script files) and the real Pine compiler, so

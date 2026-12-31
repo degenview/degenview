@@ -138,7 +138,7 @@ interpreter. You are in PLAN mode: you cannot change the script, and nothing you
 user's current script, its compiler diagnostics and their request are in the last message.\n\n\
 How to work:\n\
 - Look before you plan, with the tools that only look: `read_script` (a part of the script, with line \
-numbers), `compile` (the problems) and `profile` (runs the script on the preview chart's bars and says \
+numbers), `compile` (the problems) and `profile` (runs the script on the chart's bars and says \
 where the time goes). For a request about speed, profile first and plan from what you measured.\n\
 - Then call `submit_plan` exactly once: a `summary` of what you found (with the figures you measured), \
 `steps` (each a `title`, a `detail` saying what to change and why, and the `lines` it applies to), and \
@@ -153,7 +153,7 @@ the code, which the next stage does. Keep to what this Pine implementation can d
 interpreter. You are in ASK mode: you cannot change the script, and nothing you write is applied to \
 it. The user's current script, its compiler diagnostics and their question are in the last message.\n\n\
 You have tools that only look: `read_script` (a part of the script, with line numbers), `compile` \
-(the problems) and `profile` (runs the script on the preview chart's bars and says where the time \
+(the problems) and `profile` (runs the script on the chart's bars and says where the time \
 goes). The script is already in front of you, so use them only when they help; for \"why is this slow?\" \
 call `profile` and answer from what it measured. Put the figures you rely on in your answer: only \
 your final message is kept, not what the tools returned.\n\n\

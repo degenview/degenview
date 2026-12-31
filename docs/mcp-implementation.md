@@ -790,7 +790,7 @@ Use actual application identities.
 
 Do not rely on tab indices or window titles as stable identifiers.
 
-Account for the architecture's `TabSlot` variants: chart workspaces, portfolio tabs, and Pine Studio tabs are not interchangeable.
+Account for the architecture's `TabSlot` variants: chart workspaces and portfolio tabs are not interchangeable.
 
 Only chart workspaces should be valid targets for chart creation.
 
@@ -1121,7 +1121,7 @@ store::scripts::ScriptStore
 store::scripts::registry::LibraryRegistry
 ```
 
-The Pine Studio supports:
+The Pine editor supports:
 
 - File-backed Pine source.
 - Script metadata.
@@ -1129,7 +1129,6 @@ The Pine Studio supports:
 - Compilation.
 - Inputs.
 - Style options.
-- Preview charts.
 - Diagnostics.
 - Strategy reports.
 
@@ -1176,7 +1175,7 @@ Include:
 
 Do not expose arbitrary filesystem paths unless necessary and authorized.
 
-Do not read files outside the Pine Studio's managed script library.
+Do not read files outside the Pine editor's managed script library.
 
 ---
 
@@ -1256,7 +1255,7 @@ If the script changed since the client read it, reject with a conflict.
 
 Do not overwrite a user's newer edits.
 
-Do not replace the entire Pine Studio state with stale MCP data.
+Do not replace the entire Pine editor state with stale MCP data.
 
 ---
 
@@ -1564,7 +1563,6 @@ pine::strategy::broker
 pine::strategy
 pine::outputs
 ui::pine::report
-pine_studio::preview
 pine_studio::drawer
 ```
 
@@ -1583,7 +1581,7 @@ Include available metadata:
 ```text
 Script ID
 Source revision/hash
-Chart/preview instance
+Chart instance
 Instrument
 Timeframe
 Input values
@@ -1595,7 +1593,6 @@ Execution timestamp
 Distinguish:
 
 - A cached report from an existing chart.
-- A Pine Studio preview report.
 - A newly requested backtest.
 
 Do not silently return a stale report as though it represents the current draft.
@@ -2266,7 +2263,7 @@ The implementation is complete when the following works:
 23. Confirm subsequent source requests are rejected.
 24. Grant Pine source write permission.
 25. Update a script draft with an expected revision.
-26. Confirm the Pine Studio reflects the change.
+26. Confirm the Pine editor reflects the change.
 27. Attempt an edit with a stale revision and confirm a conflict.
 28. Revoke the client credential.
 29. Confirm all subsequent requests using that credential fail.

@@ -1,5 +1,5 @@
 //! The indicator picker: a large modal with a sidebar of sections, a search field, a grid of cards
-//! with a small generated chart each, and a detail panel. The chart toolbar and Pine Studio both
+//! with a small generated chart each, and a detail panel. The chart toolbar and the Pine editor both
 //! show it; what an entry can do in each is the [`Host`]'s business.
 //!
 //! The list comes from `model::indicators::catalog`; see `docs/indicator-picker.md`.
@@ -47,7 +47,7 @@ pub fn family_sections() -> impl Iterator<Item = Section> {
 }
 
 /// The section a picker opens on before one was chosen there: charts are for finding an indicator,
-/// Pine Studio for opening a script of one's own.
+/// the Pine editor for opening a script of one's own.
 fn first_section(place: PickerPlace) -> Section {
     match place {
         PickerPlace::Chart => Section::Discover,

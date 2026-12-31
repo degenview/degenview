@@ -82,7 +82,7 @@ vocabulary.
 
 1. **Write the glossary first** (in your scratchpad, not committed): the region and register, the
    style rules above, and a table of the core vocabulary (chart, alert, watchlist, portfolio,
-   holdings, order, position, fill, timeframe, drawing tools, Pine Studio panels, menu-bar items).
+   holdings, order, position, fill, timeframe, drawing tools, Pine editor panels, menu-bar items).
    The Spanish one is the model: every term the product uses repeatedly, plus the "stays English"
    list and the platform menu names.
 2. **Split the template** into chunks of about 500 messages, sorted by `#:` file so one chunk is one
@@ -134,7 +134,7 @@ reviewed and the flag removed, so never leave a guess flagged and never remove t
   language for one run (over the saved choice and the system's). Use a release build and a scratch
   `HOME` with a copy of the data folder; never a branch build on the real store
   ([Core guidance](core.md#build-and-test)). Open Settings (every page), a chart with the toolbar and
-  its menus, the symbol picker (⌘K), Portfolio, Pine Studio, the paper and live trading sheets, the
+  its menus, the symbol picker (⌘K), Portfolio, the Pine editor, the paper and live trading sheets, the
   alert drawer, context menus, and the macOS menu bar; at the narrowest window width. Look for text
   cut with an ellipsis, columns whose values clip, buttons wider than their row.
 - When a window cannot be captured (no Screen Recording or Accessibility permission for the shell),

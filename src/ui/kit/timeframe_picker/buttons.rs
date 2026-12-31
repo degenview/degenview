@@ -1,4 +1,4 @@
-//! The timeframe controls of a bar (the chart toolbar's and Pine Studio's), laid out as
+//! The timeframe controls of a bar (the chart toolbar's and the Pine editor's), laid out as
 //! TradingView lays them out: with no favorites, one button naming the current timeframe that opens
 //! the picker; with favorites, a button for each of them (and for the current timeframe when it is
 //! none of them, lit), then a bare chevron that opens the picker.

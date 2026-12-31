@@ -1,4 +1,4 @@
-//! The debugger as the Pine Studio drives it: one session at a time on the open script, the
+//! The debugger as the Pine editor drives it: one session at a time on the open script, the
 //! breakpoints and watches saved for each script, and everything the panels show of a stopped
 //! script.
 //!
@@ -37,17 +37,17 @@ use degenview_pine::logs::LogHistory;
 use marks::{BreakpointMark, DebugMarks, GutterEvent, MarkKind, StopMark};
 use state::{DebugStates, KEY, ScriptDebugState, StoredBreakpoint};
 
-/// What a session is started on: the preview chart's bars as they are now.
+/// What a session is started on: the chart's bars as they are now.
 pub struct DebugFeed {
     pub bars: Vec<Kline>,
     pub symbol: SymbolInfo,
     pub inputs: HashMap<String, InputValue>,
     pub now_ms: i64,
-    /// Open times of the first and last candle the preview shows: what a script reading
+    /// Open times of the first and last candle the chart shows: what a script reading
     /// `chart.left_visible_bar_time` and `chart.right_visible_bar_time` sees.
     pub visible_range: Option<(i64, i64)>,
     pub theme: ChartTheme,
-    /// The preview chart's timeframe.
+    /// The chart's timeframe.
     pub timeframe: Option<Timeframe>,
     /// "BTCUSDT · 1D": shown beside the bar context.
     pub label: String,
@@ -122,7 +122,7 @@ pub enum PanelAction {
     /// Stop at the start of a bar: `text` is a bar index, or a time `YYYY-MM-DD HH:MM` in UTC.
     BreakOnBar(String),
     ClearBarBreak,
-    /// Wait for a click on a candle of the preview chart, and stop at its bar.
+    /// Wait for a click on a candle of the chart, and stop at its bar.
     PickBar,
     CancelPickBar,
     Evaluate(String),
@@ -275,7 +275,6 @@ pub struct Shown {
 
 pub struct DebugPanel {
     shared: SharedStore,
-    states: DebugStates,
     script_id: Option<String>,
     pub state: ScriptDebugState,
     saved: ScriptDebugState,
@@ -291,9 +290,9 @@ pub struct DebugPanel {
     pub hits: Vec<(u64, u64)>,
     pub label: String,
     pub bar_break: Option<String>,
-    /// The preview chart is waiting for a click on a candle (set by the host each frame).
+    /// The chart is waiting for a click on a candle (set by the host each frame).
     pub picking_bar: bool,
-    /// The open times of the preview chart's bars, oldest first: the stops the pickers offer.
+    /// The open times of the chart's bars, oldest first: the stops the pickers offer.
     pub bar_times: Vec<i64>,
     /// `bar_times` cut into UTC days, and the days' names, for the date picker.
     pub bar_days: Vec<BarDay>,
@@ -332,7 +331,7 @@ pub struct BarDay {
 }
 
 impl DebugPanel {
-    /// Takes the open times of the bars the preview chart shows, and the calendar they follow.
+    /// Takes the open times of the bars the chart shows, and the calendar they follow.
     pub fn set_bars(
         &mut self,
         times: Vec<i64>,
@@ -364,14 +363,8 @@ impl DebugPanel {
     }
 
     pub fn load(shared: &SharedStore) -> Self {
-        let states = shared
-            .lock()
-            .ok()
-            .and_then(|store| store.setting::<DebugStates>(KEY))
-            .unwrap_or_default();
         Self {
             shared: shared.clone(),
-            states,
             script_id: None,
             state: ScriptDebugState::default(),
             saved: ScriptDebugState::default(),
@@ -415,7 +408,7 @@ impl DebugPanel {
         self.save();
         self.end_session();
         self.script_id = Some(id.to_owned());
-        self.state = self.states.get(id);
+        self.state = self.stored_states().get(id);
         self.saved = self.state.clone();
         self.map = None;
         self.text = None;
@@ -426,8 +419,7 @@ impl DebugPanel {
     }
 
     pub fn script_deleted(&mut self, id: &str) {
-        self.states.forget(id);
-        self.write_states();
+        self.change_states(|states| states.forget(id));
         if self.script_id.as_deref() == Some(id) {
             self.end_session();
             self.script_id = None;
@@ -436,9 +428,20 @@ impl DebugPanel {
         }
     }
 
-    fn write_states(&self) {
+    fn stored_states(&self) -> DebugStates {
+        self.shared
+            .lock()
+            .ok()
+            .and_then(|store| store.setting::<DebugStates>(KEY))
+            .unwrap_or_default()
+    }
+
+    /// Changes what is stored as it is now: every tab's editor writes the one row.
+    fn change_states(&self, change: impl FnOnce(&mut DebugStates)) {
         if let Ok(store) = self.shared.lock() {
-            let _ = store.set_setting(KEY, &self.states);
+            let mut states = store.setting::<DebugStates>(KEY).unwrap_or_default();
+            change(&mut states);
+            let _ = store.set_setting(KEY, &states);
         }
     }
 
@@ -448,8 +451,8 @@ impl DebugPanel {
             return;
         };
         if self.state != self.saved {
-            self.states.set(&id, self.state.clone());
-            self.write_states();
+            let state = self.state.clone();
+            self.change_states(|states| states.set(&id, state));
             self.saved = self.state.clone();
         }
     }
@@ -767,7 +770,7 @@ impl DebugPanel {
         }
     }
 
-    /// Whether the Logs tab should show this panel's run rather than the preview chart's.
+    /// Whether the Logs tab should show this panel's run rather than the chart's.
     pub fn has_logs(&self) -> bool {
         self.session.is_some()
     }

@@ -48,9 +48,9 @@ a portfolio card is not a target) through `apply_indicator_action`, so undo is o
   for a saved script, so a change to a bundled script reaches the charts that have it. Neither counts
   as a layout change.
 
-## In Pine Studio
+## In the Pine editor
 
-The bar's script button (⌃⌘S / Ctrl+B) opens it with the open script badged "In editor", and selected
+The script menu's Open Script (⌃⌘S / Ctrl+B) opens it with the open script badged "In editor", and selected
 if the section lists it. It is the only place to list, open, rename or delete scripts.
 
 - **Sidebar**: Yours (Favorites, Recents, My scripts, Indicators, Strategies, Libraries), Built-in
@@ -63,18 +63,18 @@ if the section lists it. It is the only place to list, open, rename or delete sc
   instead of making another ("Open your copy").
 - A card's right-click menu is the script's actions (`library::script_actions`); the footer has New
   Script and the community scripts link; an empty library shows `library::empty_library::short`.
-- The picker is drawn before the toolbar and editor so it gets arrows, Return and Esc first, and it
+- The picker is drawn before the header and editor so it gets arrows, Return and Esc first, and it
   closes if a sheet or prompt comes up.
 
 ## Where it opens
 
 A picker opens on the sidebar section last clicked there, kept per `PickerPlace`
 (`indicatorPicker.chartSection`, `indicatorPicker.editorSection`; this computer only). Before a click,
-charts start on Discover and Pine Studio on My scripts. Every chart tab shares the chart one.
+charts start on Discover and the Pine editor on My scripts. Every chart tab shares the chart one.
 
 ## Favorites and Recents
 
-One list each for every chart tab and Pine Studio (`store/indicator_picker.rs`).
+One list each for every chart tab and Pine editor (`store/indicator_picker.rs`).
 
 - **Favorites** of built-in and bundled indicators are `native:ema` / `bundled:macd` strings in the
   `indicatorPicker.favorites` setting (portable, last writer wins, see `sync::record::policy`); a key
@@ -84,8 +84,8 @@ One list each for every chart tab and Pine Studio (`store/indicator_picker.rs`).
   cannot undo one set elsewhere. Earlier builds put `script:<id>` in the setting;
   `Store::adopt_script_favorites` moves those at startup and after a sync.
 - **Recents** (`indicatorPicker.recents`, newest first, 24, this computer only) records what a person
-  used: adding to a chart (picker, chart settings, Pine Studio's "Add to Chart") and opening a script
-  in Pine Studio. MCP calls, refused adds and the script reopened at startup do not count. The picker
+  used: adding to a chart (picker, chart settings, the editor's "Add to chart") and opening a script
+  in the Pine editor. MCP calls, refused adds and the script reopened at startup do not count. The picker
   reads the list when it opens, so cards do not move under the pointer.
 
 Pictures: `DEGENVIEW_GALLERY_DIR=<dir> cargo test --lib -- --ignored indicator_picker::tests::gallery
@@ -110,8 +110,8 @@ none (prediction market, gauge) lists the saved scripts' place empty and blocks 
 when the chart already has an instance (a bundled indicator can be added again). A pick is an
 `Action` (`Add`, `AddScript`, `AddBundled`) that `ChartWorkspace::apply_indicator_action` applies as
 one undo step; it refuses every add on a chart that takes no indicators (taking one off is still
-allowed), so any surface can call it, as the MCP tools and Pine Studio's "Add to Chart" do through
-`apply_indicator`, `insert_script` and `add_script_on_focused`. Replacing a chart's market with one
+allowed), so any surface can call it, as the MCP tools and the Pine editor's "Add to chart" do through
+`apply_indicator`, `insert_script` and `add_script`. Replacing a chart's market with one
 that takes none removes its indicators and scripts in the same undo step as the replacement, and a layout
 saved before this rule drops them when it opens.
 

@@ -47,8 +47,8 @@ While the pointer is on the price plot or a script pane, a plus button sits on t
 line, against the price axis (`ui::chart::card::plus_button`). A click opens its menu under it,
 right edges level; a second click, Esc or a click elsewhere shuts it. The level stays marked while
 the menu is open. The button is not offered with a drawing tool or Zoom In armed, during a replay or
-script-point pick, during Select portion, under a cursor without axis tags, or in Pine Studio's
-preview, and a snapshot never has it.
+script-point pick, during Select portion, under a cursor without axis tags, and a snapshot never has
+it.
 
 | Where | Entries |
 | --- | --- |

@@ -227,10 +227,6 @@ msgstr ""
 msgid "2  Columns"
 msgstr ""
 
-#: src/pine_studio/preview/history.rs
-msgid "20,000 bars"
-msgstr ""
-
 #: src/ui/workspace/interval_jump.rs
 msgid "22m, 3h, 2D"
 msgstr ""
@@ -270,14 +266,6 @@ msgstr ""
 msgid "5 minutes"
 msgstr ""
 
-#: src/pine_studio/preview/history.rs
-msgid "5,000 bars"
-msgstr ""
-
-#: src/pine_studio/preview/history.rs
-msgid "500 bars"
-msgstr ""
-
 #: src/ui/settings/broker_words.rs
 msgid "56 characters, ending in a letter or digit"
 msgstr ""
@@ -312,10 +300,6 @@ msgstr ""
 
 #: src/ui/pine/metric_help.rs
 msgid "95th percentile"
-msgstr ""
-
-#: src/pine_studio/preview/history.rs
-msgid "99,000 bars"
 msgstr ""
 
 #: src/ui/drawing/properties/coordinates.rs
@@ -908,10 +892,6 @@ msgstr ""
 
 #: src/model/alert/draft/mod.rs
 msgid "Above"
-msgstr ""
-
-#: src/pine_studio/library/prefs.rs
-msgid "Above Code"
 msgstr ""
 
 #: src/model/app_theme/color.rs
@@ -1903,10 +1883,6 @@ msgstr ""
 msgid "Alpaca did not give DegenView access."
 msgstr ""
 
-#: src/pine_studio/preview/chart.rs
-msgid "Alpaca isn't set up"
-msgstr ""
-
 #: src/ui/settings/broker_words.rs
 msgid ""
 "Alpaca keys cannot be limited to reading: anyone who holds this key and its "
@@ -2234,18 +2210,6 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/pine_studio/preview/state.rs
-msgid "Applied {title} · {count} bar"
-msgid_plural "Applied {title} · {count} bars"
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/pine_studio/preview/state.rs
-msgid "Applied {title} · {count} bar · live"
-msgid_plural "Applied {title} · {count} bars · live"
-msgstr[0] ""
-msgstr[1] ""
-
 #: src/ui/drawing/properties/templates.rs
 msgid "Applied “{name}”"
 msgstr ""
@@ -2292,10 +2256,6 @@ msgstr ""
 
 #: src/model/mcp/operation.rs
 msgid "Apply a script to a chart"
-msgstr ""
-
-#: src/pine_studio/drawer/intro.rs
-msgid "Apply a strategy to the preview chart."
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
@@ -3010,10 +2970,6 @@ msgstr ""
 msgid ""
 "Below 0.001 the small number counts the zeros after the point: 0.0₅278 is "
 "0.00000278, whatever the decimal places."
-msgstr ""
-
-#: src/pine_studio/library/prefs.rs
-msgid "Below Code"
 msgstr ""
 
 #: src/ui/portfolio/overview/summary.rs
@@ -3931,10 +3887,6 @@ msgstr ""
 msgid "Change interval"
 msgstr ""
 
-#: src/pine_studio/drawer/intro.rs
-msgid "Change it and the preview chart updates."
-msgstr ""
-
 #: src/ui/broker/panel.rs
 msgid "Change live order?"
 msgstr ""
@@ -4016,13 +3968,6 @@ msgid ""
 "Changed on two Macs at once. The other version is kept as a paused copy with "
 "“conflict from” in its name. Use the … menu ▸ Delete Account on the "
 "copy you don't need."
-msgstr ""
-
-#: src/ui/settings/sync.rs
-msgid ""
-"Changed on two Macs at once. The other version is kept as a script with "
-"“conflict from” in its name. Delete the one you don't need in the Pine "
-"Studio."
 msgstr ""
 
 #: src/pine_studio/ai/review_view.rs
@@ -4487,10 +4432,6 @@ msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Choose the length of one candle."
-msgstr ""
-
-#: src/pine_studio/bar.rs
-msgid "Choose the market to test on"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
@@ -5151,24 +5092,12 @@ msgid ""
 "oversold."
 msgstr ""
 
-#: src/pine_studio/preview/state.rs
-msgid "Compile failed"
-msgstr ""
-
-#: src/pine_studio/preview/state.rs
-msgid "Compile failed — last valid output remains active"
-msgstr ""
-
 #: src/model/mcp/mod.rs
 msgid "Compile scripts and read diagnostics"
 msgstr ""
 
 #: src/model/mcp/mod.rs
 msgid "Compile scripts and read errors and warnings."
-msgstr ""
-
-#: src/pine_studio/editor/status.rs
-msgid "Compile status of the code in the editor"
 msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
@@ -6786,10 +6715,6 @@ msgstr ""
 msgid "Debt to equity"
 msgstr ""
 
-#: src/pine_studio/menu_bar/view.rs
-msgid "Debugger"
-msgstr ""
-
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Decimal comma"
 msgstr ""
@@ -6809,10 +6734,6 @@ msgstr ""
 
 #: src/ui/fundamentals/event_popover.rs
 msgid "Declaration date"
-msgstr ""
-
-#: src/pine_studio/drawer/intro.rs
-msgid "Declare one in the script with input.int(), input.bool() and friends."
 msgstr ""
 
 #: src/model/mcp/activity.rs
@@ -7763,10 +7684,6 @@ msgstr ""
 
 #: src/ui/pine/metric_help.rs
 msgid "Drawdown, worst 5%"
-msgstr ""
-
-#: src/pine_studio/menu_bar/view.rs
-msgid "Drawer Tab"
 msgstr ""
 
 #: src/ui/chart/object_tree/mod.rs
@@ -9431,10 +9348,6 @@ msgstr ""
 msgid "Fitted together with {owner}, so they can be read against each other."
 msgstr ""
 
-#: src/pine_studio/preview/chart.rs
-msgid "Fix the errors to update the chart — showing the last working version"
-msgstr ""
-
 #: src/ui/portfolio/import_preview.rs
 msgid "Fix the source data and import again."
 msgstr ""
@@ -10174,20 +10087,12 @@ msgstr ""
 msgid "Hide Doji ({shortcut})"
 msgstr ""
 
-#: src/pine_studio/menu_bar/view.rs
-msgid "Hide Drawer"
-msgstr ""
-
 #: src/ui/workspace/toolbar.rs
 msgid "Hide Market Flow"
 msgstr ""
 
 #: src/native_bridge.rs
 msgid "Hide Others"
-msgstr ""
-
-#: src/pine_studio/menu_bar/view.rs
-msgid "Hide Preview Chart"
 msgstr ""
 
 #: src/ui/workspace/toolbar.rs
@@ -10256,10 +10161,6 @@ msgstr ""
 
 #: src/pine_studio/debug/panel/toolbar.rs
 msgid "Hide the debugger"
-msgstr ""
-
-#: src/pine_studio/rail.rs
-msgid "Hide the preview chart"
 msgstr ""
 
 #: src/ui/trade/panel_header.rs
@@ -10574,10 +10475,6 @@ msgid ""
 "prove. A partial exit counts as a trade of its own."
 msgstr ""
 
-#: src/pine_studio/bar.rs
-msgid "How much history the script runs over"
-msgstr ""
-
 #: src/ui/snapshot_studio/window/footer.rs
 msgid ""
 "How much of the price axis the image shows. Drag the ruler left to zoom in, "
@@ -10887,10 +10784,6 @@ msgstr ""
 msgid "In Account Management, open Personal Access Tokens and generate a token."
 msgstr ""
 
-#: src/ui/tradingview/done.rs
-msgid "In Pine Studio"
-msgstr ""
-
 #: src/pine_studio/library/picker.rs
 msgid "In editor"
 msgstr ""
@@ -11151,10 +11044,6 @@ msgstr ""
 #: src/ui/chart/scale_menu.rs
 #: src/ui/chart/settings/appearance.rs
 msgid "Invert scale"
-msgstr ""
-
-#: src/pine_studio/drawer/intro.rs
-msgid "It appears here as a control, grouped as you set."
 msgstr ""
 
 #: src/trading/broker/backend.rs
@@ -11796,10 +11685,6 @@ msgstr ""
 msgid "Left neckline"
 msgstr ""
 
-#: src/pine_studio/library/prefs.rs
-msgid "Left of Code"
-msgstr ""
-
 #: src/ui/tradingview/choose/symbols.rs
 msgid "Left out of the import"
 msgstr ""
@@ -11878,11 +11763,6 @@ msgstr ""
 
 #: src/ui/indicator_picker/sections.rs
 msgid "Libraries"
-msgstr ""
-
-#: src/pine_studio/preview/chart.rs
-#: src/pine_studio/preview/state.rs
-msgid "Libraries export functions — they don't draw on a chart."
 msgstr ""
 
 #: src/model/pine/script.rs
@@ -14208,16 +14088,8 @@ msgstr ""
 msgid "No saved chats yet."
 msgstr ""
 
-#: src/ui/indicator_picker/sections.rs
-msgid "No saved scripts yet. Open Pine Studio to write one."
-msgstr ""
-
 #: src/ui/drawing/properties/templates.rs
 msgid "No saved templates yet"
-msgstr ""
-
-#: src/pine_studio/preview/state.rs
-msgid "No script applied"
 msgstr ""
 
 #: src/pine_studio/workspace.rs
@@ -14411,10 +14283,6 @@ msgstr ""
 
 #: src/model/chart/context/mod.rs
 msgid "Not available in this market."
-msgstr ""
-
-#: src/pine_studio/editor/status.rs
-msgid "Not compiled"
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -14676,10 +14544,6 @@ msgstr ""
 
 #: src/ui/tradingview/result.rs
 msgid "Nothing to Import Yet"
-msgstr ""
-
-#: src/pine_studio/preview/chart.rs
-msgid "Nothing to chart"
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -15234,10 +15098,6 @@ msgstr ""
 msgid "Open Pine Editor"
 msgstr ""
 
-#: src/ui/alert/pine_editor.rs
-msgid "Open Pine Studio to create a script first."
-msgstr ""
-
 #: src/ui/fundamentals/event_popover.rs
 msgid "Open SEC filing ({form})"
 msgstr ""
@@ -15280,10 +15140,6 @@ msgid ""
 "machines, or to revoke it. Revoking cuts it off at once."
 msgstr ""
 
-#: src/pine_studio/bar.rs
-msgid "Open a script"
-msgstr ""
-
 #: src/ui/chart/settings/style.rs
 msgid "Open and close ticks"
 msgstr ""
@@ -15295,10 +15151,6 @@ msgstr ""
 #: src/pine_studio/dock/mod.rs
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Open in New Tab"
-msgstr ""
-
-#: src/pine_studio/dock/mod.rs
-msgid "Open in New Window"
 msgstr ""
 
 #: src/model/chart/snapshot/mod.rs
@@ -16156,11 +16008,6 @@ msgstr ""
 msgid "Pine Scripts"
 msgstr ""
 
-#: src/native_bridge.rs
-#: src/ui/settings/window.rs
-msgid "Pine Studio"
-msgstr ""
-
 #: src/model/chart/context/mod.rs
 #: src/ui/pine/logs_view/mod.rs
 msgid "Pine logs"
@@ -16592,10 +16439,6 @@ msgstr ""
 msgid "Preview"
 msgstr ""
 
-#: src/pine_studio/menu_bar/view.rs
-msgid "Preview Chart"
-msgstr ""
-
 #: src/ui/setup/step_page.rs
 #: src/ui/setup/words.rs
 #: src/ui/tradingview/welcome/mod.rs
@@ -16872,10 +16715,6 @@ msgid_plural ""
 "Profiled the draft · {count} bars · {time} · hottest line {line} ({share})"
 msgstr[0] ""
 msgstr[1] ""
-
-#: src/pine_studio/menu_bar/view.rs
-msgid "Profiler"
-msgstr ""
 
 #: src/pine_studio/profiler/ui.rs
 msgid "Profiler off"
@@ -18399,10 +18238,6 @@ msgstr ""
 msgid "Retracement C"
 msgstr ""
 
-#: src/pine_studio/preview/chart.rs
-msgid "Retry"
-msgstr ""
-
 #: src/ui/settings/window.rs
 msgid "Retry Registration"
 msgstr ""
@@ -18742,14 +18577,6 @@ msgstr ""
 
 #: src/pine_studio/profiler/ui.rs
 msgid "Runs the script once on the chart's bars and times every line."
-msgstr ""
-
-#: src/pine_studio/preview/state.rs
-msgid "Runtime failed"
-msgstr ""
-
-#: src/pine_studio/preview/state.rs
-msgid "Runtime failed — last valid output remains active"
 msgstr ""
 
 #: src/pine_studio/editor/diff_view.rs
@@ -19900,20 +19727,12 @@ msgstr ""
 msgid "Show Details"
 msgstr ""
 
-#: src/pine_studio/menu_bar/view.rs
-msgid "Show Drawer"
-msgstr ""
-
 #: src/ui/workspace/toolbar.rs
 msgid "Show Market Flow"
 msgstr ""
 
 #: src/native_bridge.rs
 msgid "Show Next Tab"
-msgstr ""
-
-#: src/pine_studio/menu_bar/view.rs
-msgid "Show Preview Chart"
 msgstr ""
 
 #: src/native_bridge.rs
@@ -20038,14 +19857,6 @@ msgstr ""
 msgid "Show options"
 msgstr ""
 
-#: src/pine_studio/drawer/mod.rs
-msgid "Show panel"
-msgstr ""
-
-#: src/pine_studio/preview/chart.rs
-msgid "Show problems"
-msgstr ""
-
 #: src/ui/settings/metatrader.rs
 msgid "Show recent candles first"
 msgstr ""
@@ -20072,10 +19883,6 @@ msgstr ""
 
 #: src/ui/chart/settings/style.rs
 msgid "Show the high and low as wicks."
-msgstr ""
-
-#: src/pine_studio/rail.rs
-msgid "Show the preview chart"
 msgstr ""
 
 #: src/ui/drawing/properties/fib_pages.rs
@@ -20895,11 +20702,6 @@ msgstr ""
 msgid "Stock"
 msgstr ""
 
-#: src/pine_studio/preview/chart.rs
-msgid ""
-"Stock candles come from Alpaca. Add your keys in Settings to test on stocks."
-msgstr ""
-
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Stock data, dividends and splits use this sign-in."
 msgstr ""
@@ -21563,10 +21365,6 @@ msgstr[1] ""
 msgid "Text that has no color of its own, and the editor's foreground."
 msgstr ""
 
-#: src/pine_studio/drawer/logs/mod.rs
-msgid "That bar is older than the candles the preview chart has loaded."
-msgstr ""
-
 #: src/workspace/pine/logs/mod.rs
 msgid ""
 "That bar is older than the candles this chart holds, so it went to the oldest "
@@ -21682,10 +21480,6 @@ msgstr ""
 
 #: src/service/annotation/ingest.rs
 msgid "That picture is too large (over 8192 pixels a side)."
-msgstr ""
-
-#: src/pine_studio/open_script.rs
-msgid "That script is no longer in the Pine Studio."
 msgstr ""
 
 #: src/host/snapshot/mod.rs
@@ -22468,10 +22262,6 @@ msgstr ""
 msgid "The library is busy."
 msgstr ""
 
-#: src/pine_studio/open_script.rs
-msgid "The library “{name}” is not in the Pine Studio."
-msgstr ""
-
 #: src/ui/chart/settings/canvas.rs
 msgid ""
 "The line between the price chart and a script's pane. It appears once a script"
@@ -22695,10 +22485,6 @@ msgstr ""
 
 #: src/host/portfolio/card.rs
 msgid "The portfolio database is unavailable."
-msgstr ""
-
-#: src/pine_studio/drawer/logs/mod.rs
-msgid "The preview chart has no bars yet."
 msgstr ""
 
 #: src/service/annotation/link_fetch.rs
@@ -23647,10 +23433,6 @@ msgstr ""
 msgid "This script has no inputs or style options."
 msgstr ""
 
-#: src/pine_studio/drawer/intro.rs
-msgid "This script has no inputs yet."
-msgstr ""
-
 #: src/pine_studio/ai/host.rs
 msgid "This script is too long to send to Doji."
 msgstr ""
@@ -24344,10 +24126,6 @@ msgstr ""
 #: src/ui/trade/order_sheet/status.rs
 #: src/workspace/chart/snapshot/mod.rs
 msgid "Try again"
-msgstr ""
-
-#: src/pine_studio/drawer/intro.rs
-msgid "Tune a script without editing it"
 msgstr ""
 
 #: src/ui/chart/settings/scripts/rows.rs
@@ -25232,10 +25010,6 @@ msgstr ""
 msgid "Vietnamese Dong"
 msgstr ""
 
-#: src/pine_studio/menu_bar/mod.rs
-msgid "View"
-msgstr ""
-
 #: src/ui/portfolio/overview/top_holdings.rs
 msgid "View All"
 msgstr ""
@@ -25818,10 +25592,6 @@ msgstr ""
 msgid "Where the median starts and ends."
 msgstr ""
 
-#: src/pine_studio/rail.rs
-msgid "Where the preview chart sits next to the code"
-msgstr ""
-
 #: src/ui/settings/ibkr.rs
 msgid "Where the program listens"
 msgstr ""
@@ -25991,10 +25761,6 @@ msgstr ""
 
 #: src/ui/workspace/toolbar.rs
 msgid "Write changes to this layout a moment after you make them."
-msgstr ""
-
-#: src/ui/chart/settings/scripts/mod.rs
-msgid "Write one in the Pine Studio and it shows up here."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -28533,10 +28299,6 @@ msgstr ""
 msgid "{name} · {source}"
 msgstr ""
 
-#: src/pine_studio/mod.rs
-msgid "{name} — Edited"
-msgstr ""
-
 #: src/pine_studio/profiler/marks.rs
 msgid "{name}() · {calls} calls"
 msgstr ""
@@ -30746,4 +30508,44 @@ msgstr ""
 
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
+msgstr ""
+
+#: src/ui/settings/sync.rs
+msgid "Changed on two Macs at once. The other version is kept as a script with “conflict from” in its name. Delete the one you don't need in the Pine Editor."
+msgstr ""
+
+#: src/pine_studio/drawer/intro.rs
+msgid "Add a strategy to the chart."
+msgstr ""
+
+#: src/ui/tradingview/done.rs
+msgid "In the Pine Editor"
+msgstr ""
+
+#: src/workspace/report_panel.rs
+msgid "Load more bars"
+msgstr ""
+
+#: src/ui/indicator_picker/sections.rs
+msgid "No saved scripts yet. Open the Pine Editor to write one."
+msgstr ""
+
+#: src/ui/alert/pine_editor.rs
+msgid "Open the Pine Editor to create a script first."
+msgstr ""
+
+#: src/workspace/report_panel.rs
+msgid "Strategy Report"
+msgstr ""
+
+#: src/pine_studio/open_script.rs
+msgid "That script is no longer in the Pine Editor."
+msgstr ""
+
+#: src/pine_studio/open_script.rs
+msgid "The library “{name}” is not in the Pine Editor."
+msgstr ""
+
+#: src/ui/chart/settings/scripts/mod.rs
+msgid "Write one in the Pine Editor and it shows up here."
 msgstr ""

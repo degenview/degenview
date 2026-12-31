@@ -130,7 +130,7 @@ pub enum PickMode {
     Add,
     /// Compare markets on the focused chart (the Compare button): a pick draws it over the chart.
     Compare,
-    /// Choose the market a script runs on: the one Pine Studio tries it on, or the one a script
+    /// Choose the market a script runs on: the one the Pine editor tries it on, or the one a script
     /// alert watches (the `script` module).
     Script,
     /// Add markets to a watchlist (its plus): a pick follows the market, and the picker stays open

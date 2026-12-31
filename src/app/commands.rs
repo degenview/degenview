@@ -7,7 +7,6 @@ use crate::host::tab::window::TabRequest;
 use crate::host::tradingview::Start;
 
 use crate::model::alert::{AlertRuntimeCommand, AlertRuntimeCommandPayload};
-use crate::model::pine::command::NewScript;
 use crate::model::tab::windows::WindowClose;
 
 use crate::native_bridge::{self, NativeCommand};
@@ -15,7 +14,6 @@ use crate::pine_studio::ExitReason;
 use crate::pine_studio::editor::EditAction;
 
 use crate::ui::window::tab_bar;
-use crate::workspace::AddOutcome;
 use eframe::egui;
 
 impl DegenViewApp {
@@ -72,7 +70,7 @@ impl DegenViewApp {
                     self.open_settings_page(ctx, SettingsHost::open_about);
                     self.updates.check_now(ctx);
                 }
-                NativeCommand::OpenPineStudio => self.open_pine(ctx),
+                NativeCommand::OpenPineEditor => self.open_pine_editor(ctx),
                 NativeCommand::OpenPortfolio => self.open_portfolio(ctx),
                 NativeCommand::ToggleDoji => {
                     let front = self.tabs.content(self.tabs.focused_tab());
@@ -94,7 +92,7 @@ impl DegenViewApp {
                 NativeCommand::SaveCurrentLayout => {
                     let focused = self.tabs.focused_tab();
                     // File ▸ Save (⌘S) belongs to the focused tab: a chart saves its layout,
-                    // the Pine Studio saves the script open in its editor.
+                    // or the script while its editor has the keyboard.
                     for tab in self.tabs.slots() {
                         let Ok(mut content) = tab.content.lock() else {
                             continue;
@@ -109,11 +107,6 @@ impl DegenViewApp {
                                 } else {
                                     workspace.save_layout(ctx);
                                 }
-                                break;
-                            }
-                            TabContent::Pine(pine) if pine.id() == focused => {
-                                pine.request_save();
-                                ctx.request_repaint();
                                 break;
                             }
                             _ => {}
@@ -146,9 +139,6 @@ impl DegenViewApp {
                 AppAction::ScriptsImported => self.sync.note_scripts_changed(),
                 AppAction::ChooseTradingViewImport => self.import_tradingview(Start::Choose, ctx),
                 AppAction::OpenSetupAssistant => self.open_setup_assistant(ctx),
-                AppAction::MovePineEditor { tab, new_window } => {
-                    self.move_pine_editor(ctx, tab, new_window);
-                }
                 AppAction::OpenAlpacaSettings => {
                     self.open_settings_page(ctx, SettingsHost::open_alpaca);
                 }
@@ -228,28 +218,6 @@ impl DegenViewApp {
                     }
                 }
                 AppAction::OpenWatchlistInNewTab(item) => self.add_watchlist_tab(item, ctx),
-                AppAction::AddPineScript {
-                    script_id,
-                    name,
-                    source,
-                } => {
-                    let mut waiting = None;
-                    for tab in self.tabs.slots() {
-                        if let Ok(mut content) = tab.content.lock()
-                            && let TabContent::Chart(workspace) = &mut *content
-                        {
-                            let script = NewScript::new(script_id.clone(), &name, &source);
-                            let outcome = workspace.add_script_on_focused(script);
-                            waiting =
-                                matches!(outcome, AddOutcome::AwaitingInputs(_)).then(|| tab.id());
-                            break;
-                        }
-                    }
-                    // A script that asks for clicks has to be seen to be answered.
-                    if let Some(tab) = waiting {
-                        self.tabs.show(ctx, tab);
-                    }
-                }
                 AppAction::OpenPineAlertChart {
                     symbol_key,
                     timeframe,

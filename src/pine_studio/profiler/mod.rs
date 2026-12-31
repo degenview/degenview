@@ -1,4 +1,4 @@
-//! The Pine Studio's profiler: whether it is on, the run in flight, the profile it produced and
+//! The Pine editor's profiler: whether it is on, the run in flight, the profile it produced and
 //! whether that profile still describes what is on screen.
 //!
 //! A profile belongs to the exact script text, inputs, symbol, timeframe and bars it was produced
@@ -32,7 +32,7 @@ const PROGRESS_FRAME: Duration = Duration::from_millis(100);
 
 /// What a profile was produced for. Two keys are equal exactly when running the script again would
 /// measure the same thing. It holds numbers only, so building one every frame allocates nothing.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ProfileKey {
     script: u64,
     source: u64,
@@ -150,7 +150,7 @@ pub enum Status {
     Off,
     /// On, and nothing has run yet for the script shown.
     Idle,
-    /// Waiting for something the run needs (the preview chart's bars).
+    /// Waiting for something the run needs (the chart's bars).
     Waiting(&'static str),
     Running {
         done: u64,
@@ -178,7 +178,7 @@ pub struct Profiler {
     run: Option<Run>,
     profile: Option<Profile>,
     failure: Option<Failure>,
-    /// Something the run needs has not arrived (the preview chart's bars); asked again each frame.
+    /// Something the run needs has not arrived (the chart's bars); asked again each frame.
     waiting: Option<&'static str>,
     /// A run may start by itself: just turned on, or switched to another script. A run that was
     /// started, or a profile gone stale by editing, clears it; rerunning is then the person's call.

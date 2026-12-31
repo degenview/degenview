@@ -1,5 +1,5 @@
 //! The flat bar every tab kind carries along its top: the chart's toolbar, the Portfolio's and the
-//! Pine Studio's. Borderless buttons that tint on hover, hairline separators between groups, and
+//! the Pine editor's. Borderless buttons that tint on hover, hairline separators between groups, and
 //! labels that fall back to icons when the window is too narrow for them. A bar is two runs of
 //! [`Item`]s, one from each edge; what the buttons do is the caller's: a button carries an action
 //! `A` that [`show`] returns when it is clicked, and a key `M` for the popup it owns, which the

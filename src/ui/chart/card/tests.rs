@@ -24,20 +24,6 @@ fn the_refresh_warning_names_rate_limits() {
     assert!(!refresh_warning_text(&timeout, source, false).contains("timeout"));
 }
 
-#[test]
-fn preview_inputs_set_before_the_source_still_apply() {
-    let mut card = ChartCard::default();
-    let mut inputs = HashMap::new();
-    inputs.insert("len".to_owned(), InputValue::Int(30));
-    card.set_pine_inputs(inputs.clone());
-    card.set_pine_source(Some("indicator(\"x\")".into()));
-    assert_eq!(card.instances[0].input_values(), inputs);
-    // Clearing the script keeps the overrides for the next source.
-    card.set_pine_source(None);
-    card.set_pine_source(Some("indicator(\"x\")".into()));
-    assert_eq!(card.instances[0].input_values(), inputs);
-}
-
 fn candle(open: f64, close: f64) -> Kline {
     Kline {
         open_time: 0,
@@ -803,21 +789,6 @@ fn the_trade_pills_stay_left_of_the_price_axis() {
 }
 
 #[test]
-fn a_card_with_no_workspace_does_what_its_pane_buttons_ask() {
-    use crate::ui::chart::buttons::PaneAction;
-    let mut card = ChartCard::default();
-    card.add_pine_instance(
-        None,
-        "Preview",
-        "//@version=6\nindicator(\"x\")\nplot(close)",
-    );
-    let id = card.pine_instances()[0].id;
-    card.apply_pane_action(id, PaneAction::Remove);
-    card.run_script_commands();
-    assert!(card.pine_instances().is_empty());
-}
-
-#[test]
 fn a_stock_header_reads_company_timeframe_and_exchange() {
     use degenview_market::venue::search::StockListing;
     let mut card = ChartCard::default();
@@ -1140,7 +1111,7 @@ fn a_removed_script_releases_what_was_compiled_for_it() {
     assert!(second.upgrade().is_none());
 
     card.set_pine_source(Some(SOURCE.to_owned()));
-    let preview = compiled(&card, PREVIEW_INSTANCE);
+    let preview = compiled(&card, super::single_script::INSTANCE);
     card.set_pine_source(None);
     assert!(preview.upgrade().is_none());
 }

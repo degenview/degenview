@@ -56,7 +56,7 @@ impl ChartCard {
     }
 
     /// Lets go of what was compiled for scripts no longer on the chart.
-    fn forget_absent_declarations(&self) {
+    pub(super) fn forget_absent_declarations(&self) {
         self.declarations
             .retain(|id| self.instances.iter().any(|instance| instance.id == id));
     }
@@ -126,14 +126,6 @@ impl ChartCard {
     /// make as undo steps.
     pub fn take_script_commands(&mut self) -> Vec<ScriptCommand> {
         std::mem::take(&mut self.script_commands)
-    }
-
-    /// Does what the card's own controls asked for, at once: for a card no workspace owns, which
-    /// keeps no history (the Pine Studio's preview).
-    pub fn run_script_commands(&mut self) {
-        for command in self.take_script_commands() {
-            self.apply_script_command(&command);
-        }
     }
 
     /// Moves an instance to `index` (clamped); draw order follows list order.
@@ -214,6 +206,12 @@ impl ChartCard {
         self.pine.status(id)
     }
 
+    /// An instance's last output with the bars it was computed over, which the chart's may have
+    /// moved on from.
+    pub fn pine_computed_of(&self, id: u64) -> Option<(&VisualOutput, &[Kline])> {
+        self.pine.computed(id)
+    }
+
     /// [`Self::pine_status`] of `instance` as it is applied now, on the chart of `symbol` from
     /// `candles` on `timeframe`: `None` where the last run is of something else, as on a chart no
     /// frame has drawn since it changed.
@@ -233,70 +231,6 @@ impl ChartCard {
     /// hidden instance has no run, so it is never busy.
     pub fn pine_busy(&self, id: u64, now: Instant) -> bool {
         self.pine.busy(id, now)
-    }
-
-    // The single-script preview (Pine Studio): one instance, id 0, that keeps its last good
-    // output while a newer source fails to run.
-
-    /// Makes this card Pine Studio's preview chart (see the `preview` field).
-    pub fn set_preview(&mut self) {
-        self.preview = true;
-    }
-
-    /// Where the last frame's status line and legend ended: what is laid over the chart stands
-    /// under it.
-    pub fn readouts_bottom(&self) -> f32 {
-        self.readouts_bottom.get()
-    }
-
-    /// Sets (or clears) the one script the preview chart runs.
-    pub fn set_pine_source(&mut self, source: Option<String>) {
-        match source {
-            Some(source) => match self.instances.first_mut() {
-                Some(instance) if instance.id == PREVIEW_INSTANCE => {
-                    instance.source = source.into()
-                }
-                _ => {
-                    let mut instance =
-                        PineInstance::new(PREVIEW_INSTANCE, None, "Preview", &source);
-                    instance.set_input_values(&self.preview_inputs);
-                    self.instances = vec![instance];
-                    self.forget_absent_declarations();
-                    self.pine.stop_all();
-                }
-            },
-            None => {
-                self.instances.clear();
-                self.forget_absent_declarations();
-                self.pine.stop_all();
-            }
-        }
-    }
-
-    /// Sets the input overrides the preview script runs with.
-    pub fn set_pine_inputs(&mut self, inputs: HashMap<String, InputValue>) {
-        self.set_pine_instance_inputs(PREVIEW_INSTANCE, &inputs);
-        self.preview_inputs = inputs;
-    }
-
-    /// The preview run's runtime failure, if it stopped early.
-    pub fn pine_error(&self) -> Option<&Diagnostic> {
-        self.pine.error(PREVIEW_INSTANCE)
-    }
-
-    /// Whether a preview run has finished cleanly, so a later failure leaves real output up.
-    pub fn has_valid_pine_output(&self) -> bool {
-        self.pine.has_valid_output(PREVIEW_INSTANCE)
-    }
-
-    /// The preview run's output (strategy report, alerts), for the Report tab.
-    pub fn pine_visual(&self) -> Option<&VisualOutput> {
-        self.pine.output(PREVIEW_INSTANCE)
-    }
-
-    /// [`Self::pine_visual`] with the bars it was computed over.
-    pub fn pine_computed(&self) -> Option<(&VisualOutput, &[Kline])> {
-        self.pine.computed(PREVIEW_INSTANCE)
     }
 
     /// What the scripts run over when the chart draws `symbol` from `candles` on `timeframe`.
@@ -359,7 +293,7 @@ impl ChartCard {
     /// it had.
     fn remember_pane_scales(&mut self, outputs: &[frame::Placed]) {
         for (output, _, id) in outputs {
-            if !output.overlay && output.bar_count > 0 && *id != PREVIEW_INSTANCE {
+            if !output.overlay && output.bar_count > 0 {
                 self.pane_scales.insert(*id, Arc::clone(output));
             }
         }
@@ -381,9 +315,7 @@ impl ChartCard {
     ) -> HashMap<u64, Arc<VisualOutput>> {
         outputs
             .iter()
-            .filter(|(output, _, id)| {
-                !output.overlay && output.bar_count == 0 && *id != PREVIEW_INSTANCE
-            })
+            .filter(|(output, _, _)| !output.overlay && output.bar_count == 0)
             .filter_map(|(_, _, id)| Some((*id, Arc::clone(self.pane_scales.get(id)?))))
             .collect()
     }
@@ -399,7 +331,7 @@ impl ChartCard {
             while let Some(output) = rest.next_if(|(_, _, id)| *id == instance.id) {
                 placed.push(output);
             }
-            if placed.len() > before || instance.id == PREVIEW_INSTANCE {
+            if placed.len() > before {
                 continue;
             }
             let declared = self.declarations.of_instance(instance.id, &instance.source);
@@ -651,7 +583,7 @@ impl PaneInput {
 }
 
 /// The panes that show values and can have drawings: not a folded one, one with nothing to scale
-/// yet, or the preview of a script being written.
+/// yet.
 pub(super) fn pane_inputs(
     pane_rects: &[Rect],
     specs: &[PaneSpec],
@@ -665,7 +597,6 @@ pub(super) fn pane_inputs(
         .iter()
         .zip(specs)
         .zip(outputs)
-        .filter(|(_, (id, _))| *id != PREVIEW_INSTANCE)
         .filter_map(|((rect, spec), (id, pine))| {
             let scale = readable_pane_scale(
                 pine,
@@ -735,15 +666,13 @@ pub(super) struct PaneAxis {
 }
 
 /// The panes whose axis answers a drag: those that show values and write them, so not a folded
-/// one, one standing on a remembered scale, or the preview of a script being written.
+/// one, or one standing on a remembered scale.
 pub(super) fn pane_axes(layout: &frame::FrameLayout) -> Vec<PaneAxis> {
     layout
         .pane_rects
         .iter()
         .zip(&layout.pane_outputs)
-        .filter(|(rect, (id, pine))| {
-            *id != PREVIEW_INSTANCE && pine.bar_count > 0 && shows_values(**rect)
-        })
+        .filter(|(rect, (_, pine))| pine.bar_count > 0 && shows_values(**rect))
         .map(|(rect, (id, _))| PaneAxis {
             id: *id,
             rect: *rect,

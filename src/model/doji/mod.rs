@@ -21,7 +21,7 @@ pub struct DojiPrefs {
     pub claude_disclosed: bool,
 }
 
-/// Where Doji's answers come from, in the window and in Pine Studio alike. Saved in Settings ▸ AI's
+/// Where Doji's answers come from, in the window and in the Pine editor alike. Saved in Settings ▸ AI's
 /// `ai.prefs` (`AiPrefs::claude_code`), never here.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum Source {

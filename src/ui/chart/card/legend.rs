@@ -194,7 +194,6 @@ impl ChartCard {
             mark,
             has_settings: true,
             has_source: instance.saved_script_id().is_some(),
-            removable: instance.id != PREVIEW_INSTANCE,
         }
     }
 
@@ -222,10 +221,8 @@ impl ChartCard {
             ctx.request_repaint();
         }
         // The menu opens from the next frame's request, as an alert tag's does.
-        // The preview's script has no menu: everything in it takes the script off or moves it.
         let menu = outcome
             .menu
-            .filter(|(key, _)| *key != IndicatorKey::Script(PREVIEW_INSTANCE))
             .map(|(key, at)| (Some(key), at))
             .or(outcome.status_menu.map(|at| (None, at)));
         if let Some(menu) = menu {
@@ -279,6 +276,5 @@ fn pending_row(id: u64, name: &str) -> Row {
         mark: Some(Mark::Busy),
         has_settings: false,
         has_source: false,
-        removable: true,
     }
 }

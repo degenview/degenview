@@ -89,7 +89,7 @@ impl SettingsSection {
             Self::Appearance => tr!("Appearance"),
             Self::MarketData => tr!("Market Data"),
             Self::Graphics => tr!("Graphics"),
-            Self::PineStudio => tr!("Pine Studio"),
+            Self::PineStudio => tr!("Pine Editor"),
             Self::MetaTrader => "MetaTrader 5",
             Self::Brokers => tr!("Brokers"),
             Self::DataSources => tr!("Custom Sources"),

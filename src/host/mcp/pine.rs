@@ -182,7 +182,7 @@ fn subscriptions(store: &SharedStore) -> Result<Vec<PineAlertSubscription>, McpE
     Ok(store.pine_subscriptions())
 }
 
-/// Writes a script edit through `ScriptStore`, checked against the text the Pine Studio shows
+/// Writes a script edit through `ScriptStore`, checked against the text the Pine editor shows
 /// (its open editor if there is one), and updates that editor. `source: Some` is a draft edit;
 /// `None` saves the current draft. Runs on the app thread, so no frame can type into the editor
 /// between the check and the write.
@@ -335,7 +335,7 @@ pub fn list_chart_pine(
     })
 }
 
-/// `script_status` is filled in by the caller, who can read the Pine Studio off this thread.
+/// `script_status` is filled in by the caller, who can read the Pine editor off this thread.
 pub fn chart_pine_detail(
     workspace: &ChartWorkspace,
     chart_id: u64,

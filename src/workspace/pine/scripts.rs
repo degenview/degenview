@@ -6,7 +6,6 @@ use crate::model::pine::script::SavedScript;
 use crate::store::scripts::saved;
 use crate::workspace::ChartWorkspace;
 use crate::workspace::chart::Chart;
-use crate::workspace::pine::setup::AddOutcome;
 use crate::workspace::undo::Snapshot;
 
 impl ChartWorkspace {
@@ -26,14 +25,6 @@ impl ChartWorkspace {
         chart.chart.set_pine_visible(id, script.visible);
         self.history.record(chart_id, before);
         Some(id)
-    }
-
-    /// Adds a script to the focused chart (the Pine Studio's "Add to Chart").
-    pub fn add_script_on_focused(&mut self, script: NewScript) -> AddOutcome {
-        match self.resolved_focused_id() {
-            Some(id) => self.add_script(id, script),
-            None => AddOutcome::Refused,
-        }
     }
 
     /// Runs a script's newly saved source on every chart it is on, where the person's inputs,

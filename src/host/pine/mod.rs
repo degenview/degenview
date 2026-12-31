@@ -637,7 +637,7 @@ fn resolve_symbol(symbol: &str) -> Option<VenueSymbol> {
 /// overrides (by input id; anything absent runs at its default). Returns the chart output and the
 /// runtime failure that stopped the run early, if any: the output is whatever the script had drawn
 /// up to that bar, and empty for a script with syntax/type errors. `import`s resolve against the
-/// Pine Studio's library scripts.
+/// the Pine editor's library scripts.
 #[cfg(test)]
 pub fn run_script_checked(
     source: &str,

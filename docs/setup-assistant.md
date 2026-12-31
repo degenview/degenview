@@ -77,7 +77,7 @@ back; a string it does not know was written by a newer build and is kept.
 **Retired keys:** `ai`, the AI Assistant step, `bitpanda`, the Bitpanda data key step, and
 `twelvedata`, the Twelve Data key step. All were removed before release. Lists written by
 development builds may still hold them; they read as unknown, never count as a step seen and are
-kept like any other name. Pine Studio and Settings ▸ AI Assistant carry their own setup. Bitpanda's
+kept like any other name. The Pine editor and Settings ▸ AI Assistant carry their own setup. Bitpanda's
 and Twelve Data's keys are set up in Settings only, by choice: do not add a step for either again.
 
 ## What is done: the survey and the live probes

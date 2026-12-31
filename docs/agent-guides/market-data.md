@@ -469,7 +469,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   apart from `1D`, and `12M` is the year. Equality, hashing and ordering (by nominal length, then
   unit) follow that form.
 - Consts: `MINUTE_1` ... `YEAR_1`; `PRESETS` are the lengths providers serve natively, `LEGACY` the
-  six (`1h`, `1D`, `1W`, `1M`, `3M`, `1Y`) saved data names with a variant name (see serde below). The toolbar and Pine Studio offer every timeframe through the [timeframe picker](../workspace-toolbar.md#timeframe-picker).
+  six (`1h`, `1D`, `1W`, `1M`, `3M`, `1Y`) saved data names with a variant name (see serde below). The toolbar offers every timeframe through the [timeframe picker](../workspace-toolbar.md#timeframe-picker).
 - `Timeframe::parse`: digits, then an optional unit, spaces allowed. No unit is minutes (`22` is
   `22m`); `m` is minutes and `M` months, the rest take either case (`s h d w y`); `1Y` is `12M`, `2Y`
   is refused. It reads the old labels and provider tokens too.

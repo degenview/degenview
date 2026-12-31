@@ -166,7 +166,7 @@ pub fn conflict_detail(kind: &str) -> &'static str {
         }
         "script" => {
             tr!(
-                "Changed on two Macs at once. The other version is kept as a script with \u{201c}conflict from\u{201d} in its name. Delete the one you don't need in the Pine Studio."
+                "Changed on two Macs at once. The other version is kept as a script with \u{201c}conflict from\u{201d} in its name. Delete the one you don't need in the Pine Editor."
             )
         }
         "ledger" => {

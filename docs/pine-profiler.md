@@ -1,7 +1,7 @@
 # Pine profiler
 
 Shows where a script's execution time goes: a bar and a share beside each line of the Pine
-Studio's editor, the cost of whole loops and branches as code blocks, and a ranked list of the
+editor, the cost of whole loops and branches as code blocks, and a ranked list of the
 hottest regions. The engine measures; the editor only draws what it is handed.
 
 TradingView documents the *presentation* of its profiler (bars and percentages beside significant
@@ -11,24 +11,23 @@ is described exactly, so a number on screen has one meaning.
 
 ## Using it
 
-1. Open a script in the Pine Studio and click the profiler button on the editor's rail (the stopwatch,
+1. Open a script in the Pine editor and click the profiler button on the editor's rail (the stopwatch,
    between the assistant's and the debugger's). The profiler is **off** by default and costs nothing while off.
-2. Turning it on runs the script once on the preview chart's bars, on a thread of its own. The button
+2. Turning it on runs the script once on the focused chart's bars, on a thread of its own. The button
    reads *Profiling…* with a progress count, then *Profile ready*.
 3. The editor gains a narrow column beside the line numbers: a bar per measured line, its share of the
    script's time, a flame on the three hottest regions. Hover a line for the details; hover its
-   column to highlight the code block it covers. The panel under the editor ranks the hottest regions;
+   column to highlight the code block it covers. The console's Profile tab ranks the hottest regions;
    click one to go to it.
-4. A profile belongs to the text, inputs, chart and bars it was made for. Edit the script and it is
-   **stale**: the column goes empty (its line numbers describe other text), and the tab keeps the old
-   figures, dimmed, with a banner. Change an input, the symbol, data source or timeframe, switch the
-   theme, let the live chart get a new candle, or have any candle's values change or the last one
-   close, and it is stale too, but the text is the same, so the marks stay on the column, faded, and
-   rows of the list still go to their lines. For a script that reads `chart.left_visible_bar_time` or
-   `chart.right_visible_bar_time`, panning or zooming the preview does the same. *Run again* replaces it.
-
-In the Pine Editor docked beside a chart the same button profiles the script on the focused chart's
-bars, and the ranked list sits under the code.
+4. A profile belongs to the text, inputs, chart and history it was made for. Edit the script and
+   it is **stale**: the column goes empty (its line numbers describe other text), and the tab keeps
+   the old figures, dimmed, with a banner. Change an input, the symbol, data source, timeframe or
+   theme, or have the history start elsewhere (more bars loaded), or move a bar replay, and it is stale too, but the text
+   is the same, so the marks stay on the column, faded, and rows of the list still go to their
+   lines. For a script that reads `chart.left_visible_bar_time` or
+   `chart.right_visible_bar_time`, panning or zooming the chart does the same. The market moving on
+   does not: ticks, a candle closing and new candles leave a profile current, as they would
+   otherwise end it within a second of every run. *Run again* replaces it.
 
 ## What is measured
 
@@ -95,7 +94,7 @@ script does with the candles afterwards is timed like anything else.
     asserted exactly rather than within a tolerance. A session takes its clocks from one source
     (`ProfileConfig::clock`), which times both the recorder and the fetches it leaves out.
 * A **profile session** is a thread with its own `ExecutionController` over a frozen copy of the
-  preview's bars, the way a debugging session is. It shares nothing with the preview or a chart: no
+  focused chart's bars, the way a debugging session is. It shares nothing with a chart: no
   alerts, no paper trading, no orders reach anything outside it, and outputs are dropped. Cancelling
   sets the controller's cancellation flag; dropping the session does the same, so closing the tab,
   switching scripts or quitting ends the thread.
@@ -121,7 +120,7 @@ script does with the candles afterwards is timed like anything else.
   turns the profiler on and off (⌥⌘R, Ctrl+Alt+R elsewhere). It is the primary text colour while the
   profiler is on (never blue) and the secondary one while off, amber when the profile is partial or
   out of date, red when it failed, and its tooltip says which.
-  Turning it on opens the drawer's **Profile** tab.
+  Turning it on opens the console's **Profile** tab.
 * **A failure is also a problem.** A script that compiles and then fails (an unknown function, an
   index out of range) ends the profile with no data ("the script failed on bar N: …"), and the
   same error is listed in the Problems tab, counted on its badge and in the chip under the editor, and
@@ -153,34 +152,33 @@ script does with the candles afterwards is timed like anything else.
   A stale one says so and is dimmed (figures, labels, bars and icon chips all fade, whether the text
   changed or only the inputs or data); its rows go to their lines only while the editor still holds the
   text that was profiled, which is a separate fact from being current (`profile_ui::Freshness`). All text in the tab is the secondary label colour or darker, so it reads in
-  both appearances. Where the drawer is wide, the introduction puts its picture beside the steps and
+  both appearances. Where the console is wide, the introduction puts its picture beside the steps and
   the hottest lines stand beside the two cards of figures; the body scrolls instead of being cut off
-  in a short drawer.
+  in a short console.
 * The editor keeps its syntax colouring, selection, find highlights and diagnostics: the wash is
   painted under the text with the current-line band, and the column is a separate rectangle.
 
 ## The AI assistant's profile
 
-The Pine Studio's assistant can call `profile` on its own draft (`pine_studio::ai::profile`, see
+The editor's assistant can call `profile` on its own draft (`pine_studio::ai::profile`, see
 [AI assistant](ai-assistant.md)). It uses the same engine, `ProfileSession`, on a frozen copy of the
-preview chart's bars, and turns the report into text with `ProfileMarks`. It is a session of its own: it
+focused chart's bars, and turns the report into text with `ProfileMarks`. It is a session of its own: it
 does not use the editor's profiler state, so it never draws a column or fills the Profile tab, and a
 profile the user ran stays as it was. A profile of the assistant's draft is of text that is not in the
 editor, so showing it there would mislabel it.
 
 ## Scope and what a profile belongs to
 
-A profile is of the script **open in the Pine Studio** on the **preview chart's** bars (all the
-preview holds: its history range, 500 candles unless changed), with the preview's inputs, symbol and timeframe: the same scope as the
-debugger. It is not the run of a script already applied to a chart, whose text, inputs and bars can be
-different. Each profile records what the script could see when it ran: its text, the inputs, every
-field of every candle and whether the last one had closed, the symbol, data source and timeframe, the
-theme (`chart.bg_color`), and, for a script that reads it, the visible range (also what the run is
-given, so a branch on `chart.left_visible_bar_time` runs as it does in the preview). It is stale as
-soon as any of them changes. The candle part is `host::pine::chart::candles_fingerprint`, the one the chart's own
-runs use; the key is made of numbers (`ProfileKey` is `Copy`), so asking for it every frame while
-the profiler is on allocates nothing. The script text is still hashed each frame, one pass over it. The Pine Studio
-has no bar replay; there is no future to expose.
+A profile is of the script **open in the Pine editor** on the **focused chart's** bars (those the
+chart's scripts run over, cut at a replay), with that chart's symbol and timeframe and the inputs of
+the script's instance on it, else the declared defaults: the same scope as the debugger. It is not the
+run of the instance already applied to the chart, whose text can be different. Each profile records
+what was chosen for the run: the text, the inputs, the symbol, data source and timeframe, where the
+history starts (its first candle), where a replay has got to, the theme (`chart.bg_color`) and, for a script that reads it, the
+visible range (also what the run is given, so a branch on `chart.left_visible_bar_time` runs as it
+does on the chart). It is stale as soon as any of them changes. Live data is deliberately not part
+of it. The key is made of numbers (`ProfileKey` is `Copy`), so asking for it every frame while the
+profiler is on allocates nothing. The script text is still hashed each frame, one pass over it.
 
 ## Performance
 
@@ -255,16 +253,13 @@ The run's own slowdown is in the table above; nothing is subtracted from any fig
   `profiled_*` twins.
 * Pictures: `DEGENVIEW_GALLERY_DIR=… cargo test --lib pine_studio::profiler::gallery -- --ignored`
   (off, ready, hovering, stale; wide and narrow; dark and light).
-* `cargo test --lib pine_studio::drawer::tabs_tests` draws a finished profile, current and stale (same text
-  and other text), at the five drawer sizes and asserts it fits; with `DEGENVIEW_GALLERY_DIR` set it
-  writes the pictures.
 
 ## Not verified / limitations
 
 * **Nothing is checked against TradingView's numbers**, which are not documented. Only its
   presentation was followed.
-* **A profile is of the open script on the preview chart's bars**, not of a
-  script applied to a chart. The Pine Studio has no bar replay, so none is handled. A profile of a
+* **A profile is of the open script on the focused chart's bars**, not of the
+  instance applied to it. A profile of a
   few hundred bars runs for milliseconds: shares are meaningful, absolute times are of that run, and a
   second run differs (TradingView's own documentation shows the same spread). Run it again and compare.
 * **Measurement is per statement.** Expressions inside one are not separated, and a line that costs
@@ -273,7 +268,7 @@ The run's own slowdown is in the table above; nothing is subtracted from any fig
   what a normal run spends.
 * **Library code** is part of the statement that called it; library lines are never shown. Libraries
   themselves are not profiled.
-* **Realtime:** the preview's last bar, if still forming, runs as one tick and the run ends. The
+* **Realtime:** the chart's last bar, if still forming, runs as one tick and the run ends. The
   profile does not follow later ticks; run it again.
 * The deadline is extended by the estimated overhead of each bar; a script close to the 40 s limit may
   still time out, and then the profile is partial and says so.

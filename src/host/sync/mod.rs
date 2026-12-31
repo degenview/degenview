@@ -434,7 +434,7 @@ impl SyncHost {
         (self.repaint)();
     }
 
-    /// Text typed but not saved in the Pine Studio, which sync must never overwrite.
+    /// Text typed but not saved in the Pine editor, which sync must never overwrite.
     pub fn set_unsaved_scripts(&self, ids: HashSet<String>) {
         lock(&self.shared).unsaved_scripts = ids;
     }

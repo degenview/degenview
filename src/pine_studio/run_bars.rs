@@ -2,7 +2,9 @@
 //! chart's, or for the editor docked in a chart tab the focused chart's.
 
 use super::debug::DebugFeed;
+use crate::host::pine::chart::candles_fingerprint;
 use crate::model::ChartType;
+use crate::model::chart::synthetic::Construction;
 use crate::ui::ChartCard;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Kline, Timeframe};
@@ -19,12 +21,17 @@ pub struct RunBars<'a> {
     pub session: SessionMode,
     /// The bars the chart's scripts run over: built ones for a price-based type.
     pub candles: &'a [Kline],
-    /// `candles_fingerprint(candles)`, made when they were taken and not every frame.
-    pub fingerprint: u64,
     pub inputs: &'a InputValues,
     /// Open times of the first and last candle the chart shows.
     pub visible_range: Option<(i64, i64)>,
     pub theme: ChartTheme,
+    /// The newest open time a replay lets the chart show, `None` outside one.
+    pub replay: Option<i64>,
+    /// How a price-based type builds its bars.
+    pub construction: Option<Construction>,
+    /// Where the history starts; `None` for a line, which is a window that slides with every
+    /// answer.
+    pub history: Option<u64>,
 }
 
 /// What the tab hands the docked editor of its focused chart, every frame it asks.
@@ -37,6 +44,10 @@ pub struct ChartBars<'a> {
     pub candles: &'a [Kline],
     pub visible_range: Option<(i64, i64)>,
     pub theme: ChartTheme,
+    pub replay: Option<i64>,
+    pub construction: Option<Construction>,
+    /// The market's first candle, which a price-based type's first bar is built from.
+    pub first: Option<&'a Kline>,
 }
 
 /// [`ChartBars`] as the docked editor keeps them: the candles are copied only when they change.
@@ -51,12 +62,15 @@ pub(super) struct HeldBars {
     inputs: InputValues,
     visible_range: Option<(i64, i64)>,
     theme: ChartTheme,
+    replay: Option<i64>,
+    construction: Option<Construction>,
+    history: Option<u64>,
 }
 
 impl HeldBars {
     /// `bars` with the inputs the script runs on there, reusing the candles `previous` holds.
     pub(super) fn take(previous: Option<Self>, bars: ChartBars<'_>, inputs: InputValues) -> Self {
-        let fingerprint = crate::host::pine::chart::candles_fingerprint(bars.candles);
+        let fingerprint = candles_fingerprint(bars.candles);
         let candles = previous
             .filter(|held| held.fingerprint == fingerprint)
             .map_or_else(|| bars.candles.to_vec(), |held| held.candles);
@@ -71,6 +85,12 @@ impl HeldBars {
             inputs,
             visible_range: bars.visible_range,
             theme: bars.theme,
+            replay: bars.replay,
+            construction: bars.construction,
+            history: bars
+                .first
+                .filter(|_| !bars.source.is_line_chart())
+                .map(|first| candles_fingerprint(std::slice::from_ref(first))),
         }
     }
 
@@ -82,27 +102,38 @@ impl HeldBars {
             chart_type: self.chart_type,
             session: self.session,
             candles: &self.candles,
-            fingerprint: self.fingerprint,
             inputs: &self.inputs,
             visible_range: self.visible_range,
             theme: self.theme,
+            replay: self.replay,
+            construction: self.construction,
+            history: self.history,
         }
     }
 }
 
-/// Everything about a run, besides the script's text, that a script can see: the candles (every
-/// field, and whether the last one has closed), the market and timeframe, the inputs and, for a
-/// script that reads them, the chart's colours and the visible range. Two identities are equal
-/// exactly when running the script again would measure the same thing. It is `Copy` and made
-/// without allocating, because the Pine Studio asks for it every frame while the profiler is on.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// What was chosen for a run, besides the script's text: the market and timeframe, how far back the
+/// history goes, where a replay has got to, the inputs and, for a script that reads them, the
+/// chart's colours and the visible range. The market moving on is not part of it: ticks, a candle
+/// closing and new candles leave a profile current. It is `Copy` and made without allocating, because the Pine editor asks for it
+/// every frame while the profiler is on.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RunIdentity {
-    candles: u64,
-    last_is_closed: bool,
+    history: Option<u64>,
     market: u64,
+    construction: Option<Construction>,
     theme: Option<ChartTheme>,
     inputs: u64,
-    visible_range: Option<(i64, i64)>,
+    shown: Option<Shown>,
+    replay: Option<i64>,
+}
+
+/// What of the bars the chart shows: the newest so many, which stays so as candles arrive, or a
+/// stretch of the past.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Shown {
+    Newest(usize),
+    Past(i64, i64),
 }
 
 #[cfg(test)]
@@ -110,12 +141,13 @@ impl RunIdentity {
     /// Some identity, for a test that needs a key and not what it describes.
     pub(crate) fn for_test() -> Self {
         Self {
-            candles: 0,
-            last_is_closed: true,
+            history: None,
             market: 0,
+            construction: None,
             theme: None,
             inputs: 0,
-            visible_range: None,
+            shown: None,
+            replay: None,
         }
     }
 }
@@ -165,10 +197,21 @@ impl RunBars<'_> {
         self.candles.iter().map(|bar| bar.open_time).collect()
     }
 
+    fn shown(&self) -> Option<Shown> {
+        let (left, right) = self.visible_range?;
+        let newest = self.candles.last()?.open_time;
+        Some(if right >= newest {
+            let before = self.candles.partition_point(|bar| bar.open_time < left);
+            Shown::Newest(self.candles.len() - before)
+        } else {
+            Shown::Past(left, right)
+        })
+    }
+
     /// What a profile of `source_text` has to be of, besides the text, to be current now. The
     /// visible range and the chart's colours are part of it only for a script that reads them, as
     /// for the chart's own runs.
-    pub fn identity(&self, source_text: &str, now_ms: i64) -> RunIdentity {
+    pub fn identity(&self, source_text: &str) -> RunIdentity {
         use std::hash::{Hash, Hasher};
         let mut market = std::collections::hash_map::DefaultHasher::new();
         self.ticker.hash(&mut market);
@@ -177,18 +220,15 @@ impl RunBars<'_> {
         std::mem::discriminant(&self.chart_type).hash(&mut market);
         std::mem::discriminant(&self.session).hash(&mut market);
         RunIdentity {
-            candles: self.fingerprint,
-            last_is_closed: crate::host::pine::chart::last_candle_is_closed(
-                self.candles,
-                self.source
-                    .market_time_ms(self.ticker, self.session, now_ms),
-            ),
+            history: self.history,
             market: market.finish(),
+            construction: self.construction,
             theme: crate::host::pine::chart::reads_chart_colors(source_text).then_some(self.theme),
             inputs: inputs_fingerprint(self.inputs),
-            visible_range: crate::host::pine::chart::reads_visible_range(source_text)
-                .then_some(self.visible_range)
+            shown: crate::host::pine::chart::reads_visible_range(source_text)
+                .then(|| self.shown())
                 .flatten(),
+            replay: self.replay,
         }
     }
 

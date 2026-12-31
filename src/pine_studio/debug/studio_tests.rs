@@ -1,6 +1,6 @@
-//! The debugger through the whole Pine Studio window: starting on the open script and the
-//! preview chart's bars, the gutter, the toolbar's commands and the shortcuts, persistence, and the
-//! session's end with the script, the tab and the window.
+//! The debugger through the whole Pine editor: starting on the open script and the chart's bars,
+//! the gutter, the toolbar's commands and the shortcuts, persistence, and the session's end with
+//! the script and the panel.
 
 use crate::service::work_queue::wait_until;
 use std::path::PathBuf;
@@ -11,10 +11,15 @@ use eframe::egui;
 
 use super::marks::{GutterEvent, MarkKind};
 use super::{PanelAction, StartMode};
-use crate::pine_studio::library::prefs;
+use crate::host::pine::chart::{ChartFrame, ChartRuns, Series};
+use crate::model::ChartType;
+use crate::model::pine::instance::PineInstance;
+use crate::pine_studio::run_bars::ChartBars;
 use crate::pine_studio::*;
 use crate::store::Store;
-use degenview_market_core::Kline;
+use degenview_market_core::market::session::SessionMode;
+use degenview_market_core::{DataSource, Kline, Timeframe};
+use degenview_pine::compiler::program::{ChartTheme, InputValue};
 use degenview_pine::debug::{DebugCommand, DebugState, Outcome};
 
 /// Line 3 is `calculate`; the body is lines 4-6, `value = …` is 9, `plot` is 11.
@@ -57,8 +62,79 @@ impl Drop for Folder {
     }
 }
 
+/// The chart beside the editor, as its tab lends it every frame.
+pub(in crate::pine_studio) struct TestChart {
+    pub source: DataSource,
+    pub candles: Vec<Kline>,
+    pub visible_range: Option<(i64, i64)>,
+    pub theme: ChartTheme,
+    pub replay: Option<i64>,
+    /// The scripts on it, and their runs.
+    pub instances: Vec<PineInstance>,
+    pub runs: ChartRuns,
+}
+
+impl TestChart {
+    pub fn new(candles: Vec<Kline>) -> Self {
+        Self {
+            source: DataSource::Binance,
+            candles,
+            visible_range: None,
+            theme: ChartTheme::DARK,
+            replay: None,
+            instances: Vec::new(),
+            runs: ChartRuns::default(),
+        }
+    }
+
+    /// How the run of the first script on it failed.
+    pub fn error(&self) -> Option<&degenview_pine::syntax::token::Diagnostic> {
+        self.runs.status(self.instances.first()?.id)?.error
+    }
+
+    /// Runs the scripts on it over its bars, as its card does when drawn.
+    fn run_scripts(&mut self, ctx: &egui::Context) {
+        let series = Series {
+            symbol: crate::ui::ChartCard::symbol_info_on(
+                "BTCUSDT",
+                self.source,
+                ChartType::Candles,
+                SessionMode::Regular,
+            ),
+            timeframe: Some(Timeframe::HOUR_1),
+            construction: None,
+            bar_seconds: Some(3600.0),
+        };
+        let frame = ChartFrame {
+            bars: &self.candles,
+            series,
+            theme: self.theme,
+            visible_range: self.visible_range,
+            replaying: false,
+        };
+        self.runs.update(ctx, &frame, &self.instances);
+    }
+
+    pub fn bars(&self) -> ChartBars<'_> {
+        ChartBars {
+            ticker: "BTCUSDT",
+            source: self.source,
+            timeframe: Timeframe::HOUR_1,
+            chart_type: ChartType::Candles,
+            session: SessionMode::Regular,
+            candles: &self.candles,
+            visible_range: self.visible_range,
+            theme: self.theme,
+            replay: self.replay,
+            construction: None,
+            first: self.candles.first(),
+        }
+    }
+}
+
 pub(in crate::pine_studio) struct Rig {
     pub manager: PineStudio,
+    pub chart: TestChart,
     pub shared: SharedStore,
     folder: Folder,
     pub ctx: egui::Context,
@@ -83,13 +159,13 @@ impl Rig {
         manager.open_script(&id);
         let mut rig = Self {
             manager,
+            chart: TestChart::new(bars(40)),
             shared,
             folder,
             ctx: egui::Context::default(),
             screen: None,
         };
         rig.set_source(SOURCE);
-        rig.manager.preview.set_candles_for_test(bars(40));
         rig.frame();
         rig
     }
@@ -117,18 +193,94 @@ impl Rig {
     }
 
     pub fn frame_with(&mut self, events: Vec<egui::Event>) {
-        let manager = &mut self.manager;
-        let mut output = self.ctx.run_ui(
+        let ctx = self.ctx.clone();
+        let mut output = ctx.run_ui(
             egui::RawInput {
                 events,
                 screen_rect: self.screen,
                 ..egui::RawInput::default()
             },
-            |ui| {
-                manager.ui(ui, None);
-            },
+            |ui| self.show(ui),
         );
         output.textures_delta.clear();
+    }
+
+    /// The editor in `ui` beside its chart, as the tab draws it.
+    pub fn show(&mut self, ui: &mut egui::Ui) {
+        self.chart.run_scripts(ui.ctx());
+        self.sync_chart();
+        let chart = &self.chart;
+        let open = self.manager.open_script_id();
+        let run = chart
+            .instances
+            .iter()
+            .find(|instance| open.is_some() && instance.script_id.as_deref() == open)
+            .map(|instance| ChartRun {
+                instance: instance.id,
+                source: &instance.source,
+                error: chart
+                    .runs
+                    .status(instance.id)
+                    .and_then(|status| status.error),
+                logs: chart.runs.logs(instance.id),
+                logging: chart.runs.logging(instance.id),
+                fired_alerts: chart
+                    .runs
+                    .status(instance.id)
+                    .is_some_and(|status| !status.output.alerts.is_empty()),
+            });
+        self.manager.dock_ui(ui, None, run);
+    }
+
+    /// Lends the editor the chart's bars as they are now.
+    pub fn sync_chart(&mut self) {
+        self.manager
+            .set_chart_bars(Some(self.chart.bars()), &self.chart.instances);
+    }
+
+    /// The bars a run started now would get.
+    pub fn feed(&mut self) -> Option<crate::pine_studio::debug::DebugFeed> {
+        self.sync_chart();
+        self.manager.run_bars()?.feed(crate::clock::now_ms())
+    }
+
+    /// Puts the open script on the chart as it is written now, or updates it there.
+    pub fn add_to_chart(&mut self) {
+        let open = self.manager.open.as_ref().expect("a script is open");
+        match self.chart.instances.first_mut() {
+            Some(instance) if instance.script_id.as_deref() == Some(open.id.as_str()) => {
+                instance.source = open.editor.source.as_str().into();
+            }
+            _ => {
+                self.chart.instances = vec![PineInstance::new(
+                    1,
+                    Some(open.id.clone()),
+                    &open.name,
+                    &open.editor.source,
+                )];
+            }
+        }
+    }
+
+    /// The script on the chart with `name` set to `value`.
+    pub fn set_input(&mut self, name: &str, value: InputValue) {
+        if self.chart.instances.is_empty() {
+            self.add_to_chart();
+        }
+        self.chart.instances[0]
+            .set_input_values(&std::collections::HashMap::from([(name.to_owned(), value)]));
+    }
+
+    /// Gives the code the keyboard, which the editor's shortcuts need.
+    pub fn focus_editor(&mut self) {
+        let id = self.manager.open.as_ref().unwrap().editor.focus_id();
+        self.ctx.memory_mut(|memory| memory.request_focus(id));
+        self.frame();
+        self.frame();
+        assert!(
+            self.manager.dock_has_keyboard(),
+            "the editor has the keyboard"
+        );
     }
 
     pub fn press(&mut self, key: egui::Key) {
@@ -494,7 +646,7 @@ fn a_script_with_errors_or_a_library_is_not_started_and_says_why() {
 #[test]
 fn a_chart_with_no_bars_cannot_be_debugged_yet() {
     let mut rig = Rig::new("nobars");
-    rig.manager.preview.set_candles_for_test(Vec::new());
+    rig.chart.candles.clear();
     rig.run(DebugCommand::Continue);
     let notice = rig.manager.debug.notice.clone().expect("a notice");
     assert!(notice.text.contains("no bars"), "{notice:?}");
@@ -530,6 +682,7 @@ fn the_shortcuts_drive_the_session() {
     } else {
         (egui::Key::F10, egui::Key::F11)
     };
+    rig.focus_editor();
     // Step Into with no session starts one on the first statement.
     rig.press(into);
     rig.paused();
@@ -568,6 +721,57 @@ fn switching_scripts_ends_the_session_and_deleting_one_forgets_its_state() {
     let states: Option<super::state::DebugStates> =
         rig.shared.lock().unwrap().setting(super::state::KEY);
     assert!(states.is_none_or(|s| s.get(&first).is_empty()));
+}
+
+#[test]
+fn another_tabs_editor_keeps_the_breakpoints_set_here() {
+    let rig = Rig::new("two-editors");
+    let mut here = super::DebugPanel::load(&rig.shared);
+    let mut there = super::DebugPanel::load(&rig.shared);
+    here.script_changed("one");
+    there.script_changed("two");
+    here.state.toggle(5);
+    here.save();
+    there.state.toggle(7);
+    there.save();
+    let mut reloaded = super::DebugPanel::load(&rig.shared);
+    for (script, line) in [("one", 5), ("two", 7)] {
+        reloaded.script_changed(script);
+        let lines: Vec<usize> = reloaded
+            .state
+            .breakpoints
+            .iter()
+            .map(|b| b.spec.line)
+            .collect();
+        assert_eq!(lines, vec![line], "{script}");
+    }
+}
+
+#[test]
+fn a_paused_session_is_stepped_without_clicking_back_into_the_code() {
+    let mut rig = Rig::new("step-unfocused");
+    rig.gutter(GutterEvent::Toggle { line: 5 });
+    rig.run(DebugCommand::Continue);
+    rig.paused();
+    assert!(!rig.manager.dock_has_keyboard());
+    let line = rig.stopped_line();
+    rig.press(if cfg!(target_os = "macos") {
+        egui::Key::F6
+    } else {
+        egui::Key::F10
+    });
+    rig.until("the next line", |m| {
+        m.debug.is_paused()
+            && m.debug.shown.as_ref().is_some_and(|shown| {
+                shown
+                    .snapshot
+                    .stack
+                    .first()
+                    .and_then(|f| f.location)
+                    .map(|l| l.line)
+                    != line
+            })
+    });
 }
 
 #[test]
@@ -677,30 +881,29 @@ fn the_arrow_keys_walk_the_variables_and_open_and_close_rows() {
 #[test]
 fn select_bar_waits_for_a_candle_and_arms_the_stop_at_it() {
     let mut rig = Rig::new("pick");
-    rig.manager.prefs.chart_visible = false;
     rig.manager.cmds.push(Cmd::DebugPanel(PanelAction::PickBar));
     rig.frame();
-    assert!(rig.manager.preview.is_picking_bar());
-    assert!(rig.manager.debug.picking_bar, "the panel is told");
-    assert!(
-        rig.manager.prefs.chart_visible,
-        "the chart has to be there to click"
+    assert_eq!(
+        rig.manager.chart_pick(),
+        Some(crate::ui::PickKind::StopAtBar),
+        "the chart is asked for the click"
     );
+    assert!(rig.manager.debug.picking_bar, "the panel is told");
     // The same button again cancels.
     rig.manager
         .cmds
         .push(Cmd::DebugPanel(PanelAction::CancelPickBar));
     rig.frame();
-    assert!(!rig.manager.preview.is_picking_bar() && !rig.manager.debug.picking_bar);
+    assert!(!rig.manager.is_picking_bar() && !rig.manager.debug.picking_bar);
     assert!(rig.manager.debug.bar_break.is_none());
 
-    // A click on the sixth candle of the preview.
+    // A click on the sixth candle of the chart.
     let sixth = 1_700_000_000_000 + 5 * 3_600_000;
     rig.manager.cmds.push(Cmd::DebugPanel(PanelAction::PickBar));
     rig.frame();
-    rig.manager.preview.pick_for_test(sixth);
+    rig.manager.pick_bar(sixth);
     rig.frame();
-    assert!(!rig.manager.preview.is_picking_bar());
+    assert!(!rig.manager.is_picking_bar());
     assert_eq!(
         rig.manager.debug.bar_break.as_deref(),
         Some(super::panel::bar_time_text(sixth).as_str())
@@ -723,10 +926,6 @@ fn the_debug_panel_draws_in_every_state_without_panicking() {
         .cmds
         .push(Cmd::DebugPanel(PanelAction::AddWatch("close".into())));
     rig.frame();
-    for position in prefs::ChartPosition::ALL {
-        rig.manager.prefs.chart_position = position;
-        rig.frame();
-    }
     rig.run(DebugCommand::Continue);
     rig.paused();
     rig.manager
@@ -760,7 +959,7 @@ fn long_script() -> String {
 fn small_window(rig: &mut Rig) {
     rig.screen = Some(egui::Rect::from_min_size(
         egui::Pos2::ZERO,
-        // Tall enough that the menu strip over the editor leaves the first lines well inside it.
+        // Tall enough that the header over the editor leaves the first lines well inside it.
         egui::vec2(900.0, 540.0),
     ));
     // The test's clock does not move, so a scroll that animates would never get anywhere.

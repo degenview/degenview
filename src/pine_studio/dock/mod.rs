@@ -1,35 +1,50 @@
-//! The Pine editor docked beside a chart, as TradingView's: the script's menu, Add to chart and
-//! Save over the code, with the problems under it. The chart next to it is what the script is
-//! tried on; the preview chart, inputs, report, debugger, profiler and assistant are in the Pine
-//! Studio tab, which the `…` menu moves the editor to.
+//! The panel, laid out as TradingView's: the script's menu, Add to chart and Save over the code,
+//! the console button under it, and the rail of the assistant, profiler and debugger beside it.
 
 use super::commands::Cmd;
-use super::editor::{self, status::Chip};
-use super::library::prefs::{DrawerTab, LayoutPrefs};
+use super::editor;
+use super::library::prefs::{ConsoleTab, LayoutPrefs};
+use super::menus::{self, FileState};
+use super::panes::{self, AiPane, Code};
 use super::profiler::ui::TabView;
 use super::rail::{self, RailState};
 use super::run_bars::{ChartBars, HeldBars, RunBars};
-use super::workspace::{AiPane, Code};
-use super::{ChartInfo, PineStudio, PineStudioAction, drawer, profiler, workspace};
-use crate::host::editor_theme::EditorThemeHost;
+use super::{ChartInfo, OpenScript, PineStudio, PineStudioAction, drawer, profiler};
+use crate::host::pine::chart::PineLogs;
 use crate::i18n::tr;
 use crate::model::pine::instance::PineInstance;
-use crate::model::pine::script::{CompileStatus, ScriptId, ScriptType};
+use crate::model::pine::script::{CompileStatus, ScriptType};
 use crate::store::SharedStore;
-use crate::store::scripts::ScriptStore;
 use crate::ui::PickKind;
 use crate::ui::icons::Icon;
-use crate::ui::kit;
 use crate::ui::kit::bar::{self, Button, Item};
 use crate::ui::shortcut;
 use crate::ui::theme;
-use eframe::egui::{self, Id, RectAlign, Response, Ui};
+use degenview_pine::syntax::token::{Diagnostic, DiagnosticSeverity};
+use eframe::egui::{self, Color32, Id, Rect, Sense, Ui, Vec2, pos2};
 use serde::{Deserialize, Serialize};
 use std::cell::{Cell, RefCell};
 
 const KEY: &str = "pineStudio.dock";
 
-/// What the docked editor remembers, apart from the Pine Studio tab's layout.
+/// The room the console button takes at the left end of the status strip.
+const CONSOLE_BUTTON: f32 = 22.0;
+
+/// The open script as the focused chart runs it, lent for a frame.
+pub struct ChartRun<'a> {
+    pub instance: u64,
+    /// The source that instance runs.
+    pub source: &'a str,
+    /// How its last run failed.
+    pub error: Option<&'a Diagnostic>,
+    pub logs: Option<PineLogs<'a>>,
+    /// Whether it keeps the messages it writes in realtime.
+    pub logging: bool,
+    /// Whether it has fired `alert()` calls.
+    pub fired_alerts: bool,
+}
+
+/// What the panel remembers.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 struct Prefs {
@@ -57,6 +72,36 @@ pub(super) struct Dock {
 }
 
 impl Dock {
+    /// The panel as it was left, and its layout. A first use opens the script the Pine Studio tab
+    /// had open.
+    pub(super) fn load(shared: &SharedStore) -> (Self, LayoutPrefs) {
+        let prefs: Prefs = shared
+            .lock()
+            .ok()
+            .and_then(|store| store.setting(KEY))
+            .unwrap_or_default();
+        let layout = LayoutPrefs {
+            selected_script_id: prefs
+                .layout
+                .selected_script_id
+                .clone()
+                .or_else(|| LayoutPrefs::load_studio(shared).selected_script_id),
+            ..prefs.layout.clone()
+        };
+        let dock = Self {
+            saved: prefs.clone(),
+            prefs,
+            keyboard: false,
+            opening: true,
+            bars: None,
+            picking: None,
+            picked_bar: None,
+            picked_range: None,
+            scroll_to: None,
+        };
+        (dock, layout)
+    }
+
     pub(super) fn save(&mut self, shared: &SharedStore, layout: &LayoutPrefs) {
         self.prefs.layout.clone_from(layout);
         if self.prefs != self.saved
@@ -190,126 +235,15 @@ fn items(state: &BarState) -> (BarItems, BarItems) {
     (left, right)
 }
 
-/// The script's own menu, as TradingView's under its name.
-fn script_menu(
-    ui: &Ui,
-    response: &Response,
-    script: Option<(&ScriptId, bool)>,
-    cmds: &mut Vec<Cmd>,
-) {
-    let save = shortcut::SAVE.label();
-    let open = shortcut::OPEN_SCRIPT_PICKER.label();
-    let rows = [
-        (tr!("Save"), Some(save.as_str())),
-        (tr!("Make a Copy"), None),
-        (tr!("Rename…"), None),
-        (tr!("New Script…"), None),
-        (tr!("Open Script…"), Some(open.as_str())),
-    ];
-    kit::fitted_menu_rows(ui, response, RectAlign::BOTTOM_START, &rows, |ui| {
-        let dirty = script.is_some_and(|(_, dirty)| dirty);
-        let mut pick = |ui: &mut Ui, row: usize, icon, enabled, cmd: Option<Cmd>| {
-            let (label, hint) = rows[row];
-            if kit::menu_item_with_shortcut(ui, icon, label, hint, enabled, false) {
-                cmds.extend(cmd);
-                ui.close();
-            }
-        };
-        let id = script.map(|(id, _)| id.clone());
-        pick(ui, 0, Icon::Download, dirty, Some(Cmd::Save));
-        pick(
-            ui,
-            1,
-            Icon::CopyDoc,
-            id.is_some(),
-            id.clone().map(Cmd::Duplicate),
-        );
-        pick(ui, 2, Icon::Pencil, id.is_some(), id.map(Cmd::BeginRename));
-        ui.separator();
-        pick(ui, 3, Icon::Plus, true, Some(Cmd::NewScript));
-        pick(ui, 4, Icon::DocText, true, Some(Cmd::OpenScriptPicker));
-    });
-}
-
-/// The `…` menu: the editor's settings and where else it can be opened.
-fn more_menu(
-    ui: &Ui,
-    response: &Response,
-    cmds: &mut Vec<Cmd>,
-    actions: &mut Vec<PineStudioAction>,
-) {
-    let rows = [
-        tr!("Open in New Tab"),
-        tr!("Open in New Window"),
-        tr!("Editor Settings…"),
-    ];
-    kit::fitted_menu(ui, response, RectAlign::BOTTOM_END, &rows, |ui| {
-        if kit::menu_item(ui, Icon::ArrowUpRightSquare, rows[0], true, false) {
-            actions.push(PineStudioAction::OpenInTab { new_window: false });
-            ui.close();
-        }
-        if kit::menu_item(ui, Icon::MacWindow, rows[1], true, false) {
-            actions.push(PineStudioAction::OpenInTab { new_window: true });
-            ui.close();
-        }
-        ui.separator();
-        if kit::menu_item(ui, Icon::Gear, rows[2], true, false) {
-            cmds.push(Cmd::OpenThemeSettings);
-            ui.close();
-        }
-    });
-}
-
 impl PineStudio {
-    /// The editor to dock beside a chart. `id` is the chart tab's.
-    pub fn docked(id: u64, shared: SharedStore, themes: EditorThemeHost) -> Self {
-        Self::docked_with_store(id, shared, themes, ScriptStore::default_location())
-    }
-
-    pub(crate) fn docked_with_store(
-        id: u64,
-        shared: SharedStore,
-        themes: EditorThemeHost,
-        script_store: Option<ScriptStore>,
-    ) -> Self {
-        let prefs: Prefs = shared
-            .lock()
-            .ok()
-            .and_then(|store| store.setting(KEY))
-            .unwrap_or_default();
-        let mut studio = Self {
-            themes,
-            ..Self::with_script_store(id, shared.clone(), script_store)
-        };
-        // A first use opens what the Pine Studio tab had open.
-        studio.prefs = LayoutPrefs {
-            selected_script_id: prefs
-                .layout
-                .selected_script_id
-                .clone()
-                .or_else(|| studio.prefs.selected_script_id.clone()),
-            ..prefs.layout.clone()
-        };
-        studio.dock = Some(Dock {
-            saved: prefs.clone(),
-            prefs,
-            keyboard: false,
-            opening: true,
-            bars: None,
-            picking: None,
-            picked_bar: None,
-            picked_range: None,
-            scroll_to: None,
-        });
-        studio
-    }
-
     /// Whether the focused chart's bars are wanted: something here may run the script over them.
     pub fn wants_chart_bars(&self) -> bool {
         self.dock_has_keyboard()
             || self.prefs.debug_open
             || self.prefs.ai_open
             || self.profiler.is_on()
+            // Its range of bars is named by their calendar.
+            || self.console_tab() == Some(ConsoleTab::Logs)
     }
 
     /// The focused chart's bars for this frame; `None` where there is no chart to run on.
@@ -323,78 +257,71 @@ impl PineStudio {
                     .collect()
             })
             .unwrap_or_default();
-        if let Some(dock) = self.dock.as_mut() {
-            let held = dock.bars.take();
-            dock.bars = bars.map(|bars| HeldBars::take(held, bars, inputs));
-        }
+        let held = self.dock.bars.take();
+        self.dock.bars = bars.map(|bars| HeldBars::take(held, bars, inputs));
     }
 
     /// The candle of the chart clicked for "Stop at bar", as its open time in milliseconds.
     pub fn pick_bar(&mut self, open_time_ms: i64) {
-        if let Some(dock) = self.dock.as_mut() {
-            dock.picked_bar = Some(open_time_ms);
-            dock.picking = None;
-        }
+        self.dock.picked_bar = Some(open_time_ms);
+        self.dock.picking = None;
     }
 
     /// The range of bars dragged over on the chart for the Logs tab, as open times.
     pub fn pick_range(&mut self, range: (i64, i64)) {
-        if let Some(dock) = self.dock.as_mut() {
-            dock.picked_range = Some(range);
-            dock.picking = None;
-        }
+        self.dock.picked_range = Some(range);
+        self.dock.picking = None;
     }
 
     /// What the chart is waiting to have picked on it for the panel.
     pub fn chart_pick(&self) -> Option<PickKind> {
-        self.dock.as_ref()?.picking
+        self.dock.picking
     }
 
     pub fn cancel_chart_pick(&mut self) {
-        if let Some(dock) = self.dock.as_mut() {
-            dock.picking = None;
-        }
+        self.dock.picking = None;
     }
 
     /// The bars the chart marks: those the Logs tab is showing the messages of.
     pub fn logs_band(&self) -> Option<(i64, i64)> {
-        (self.dock_drawer() == Some(DrawerTab::Logs))
+        (self.console_tab() == Some(ConsoleTab::Logs))
             .then(|| self.filtered_range())
             .flatten()
     }
 
     /// The bar "Scroll to bar" asked for, once.
     pub fn take_chart_scroll(&mut self) -> Option<i64> {
-        self.dock.as_mut()?.scroll_to.take()
+        self.dock.scroll_to.take()
     }
 
-    /// The tab open under the docked editor, if it has what it shows.
-    fn dock_drawer(&self) -> Option<DrawerTab> {
-        let open = self.prefs.drawer_open.then_some(self.prefs.drawer_tab);
-        open.filter(|tab| match tab {
-            DrawerTab::Problems => true,
-            DrawerTab::Profile => self.profiler.is_on(),
-            DrawerTab::Logs => self.debug.has_logs(),
-            DrawerTab::Inputs | DrawerTab::Report => false,
+    /// The console's tabs: the profile's only while the profiler is on.
+    fn console_tabs(&self) -> Vec<ConsoleTab> {
+        let mut tabs = vec![ConsoleTab::Problems, ConsoleTab::Logs];
+        if self.profiler.is_on() {
+            tabs.push(ConsoleTab::Profile);
+        }
+        tabs
+    }
+
+    /// The tab the console shows, if it is open.
+    fn console_tab(&self) -> Option<ConsoleTab> {
+        let tab = self.prefs.console_open.then_some(self.prefs.console_tab);
+        tab.map(|tab| match tab {
+            ConsoleTab::Profile if !self.profiler.is_on() => ConsoleTab::Problems,
+            tab => tab,
         })
     }
 
     /// The panel was closed, so the next frame is it coming up again.
     pub fn panel_closed(&mut self) {
-        if let Some(dock) = self.dock.as_mut() {
-            dock.opening = true;
-            dock.picking = None;
-        }
+        self.dock.opening = true;
+        self.dock.picking = None;
     }
 
     /// A panel coming up with nothing open shows the script it had last, or starts a new one, as
     /// TradingView's starts an untitled script.
     fn fill_empty_panel(&mut self) {
-        if !self
-            .dock
-            .as_mut()
-            .is_some_and(|dock| std::mem::take(&mut dock.opening))
-        {
+        if !std::mem::take(&mut self.dock.opening) {
             return;
         }
         self.ensure_loaded();
@@ -433,18 +360,16 @@ impl PineStudio {
 
     /// The panel's remembered width, 0 before it was ever dragged.
     pub fn dock_width(&self) -> f32 {
-        self.dock.as_ref().map_or(0.0, |dock| dock.prefs.width)
+        self.dock.prefs.width
     }
 
     pub fn set_dock_width(&mut self, width: f32) {
-        if let Some(dock) = self.dock.as_mut() {
-            dock.prefs.width = width;
-        }
+        self.dock.prefs.width = width;
     }
 
     /// Whether the docked editor had the keyboard when last drawn: the chart's shortcuts are off.
     pub fn dock_has_keyboard(&self) -> bool {
-        self.dock.as_ref().is_some_and(|dock| dock.keyboard)
+        self.dock.keyboard
     }
 
     /// A picker, sheet or question of the editor's lies over the tab.
@@ -456,9 +381,20 @@ impl PineStudio {
             || self.ai.review.is_some()
     }
 
-    /// The docked editor's frame, filling `ui` (the chart tab's side panel).
-    pub fn dock_ui(&mut self, ui: &mut Ui, chart: Option<ChartInfo>) -> Vec<PineStudioAction> {
+    /// The panel's frame, filling `ui` (the chart tab's side panel). `run` is the open script as
+    /// the focused chart runs it.
+    pub fn dock_ui(
+        &mut self,
+        ui: &mut Ui,
+        chart: Option<ChartInfo>,
+        run: Option<ChartRun<'_>>,
+    ) -> Vec<PineStudioAction> {
         self.chart = chart;
+        self.chart_instance = run.as_ref().map(|run| run.instance);
+        self.chart_fired_alerts = run.as_ref().is_some_and(|run| run.fired_alerts);
+        self.chart_failure = run
+            .as_ref()
+            .and_then(|run| Some((run.source.to_owned(), run.error?.clone())));
         let ctx = ui.ctx().clone();
         let panel = ui.max_rect();
         self.begin_frame(&ctx);
@@ -467,6 +403,10 @@ impl PineStudio {
             self.shortcuts(&ctx);
             self.debug_shortcuts(&ctx);
             self.profiler_shortcuts(&ctx);
+        } else if !self.debug.would_start() {
+            // A running session is stepped from wherever the last click went: the debugger's
+            // buttons, or the candle "Stop at bar" was picked on.
+            self.debug_shortcuts(&ctx);
         }
         self.debug_frame(&ctx);
         self.profiler_frame(&ctx);
@@ -480,7 +420,7 @@ impl PineStudio {
             .show(ui, |ui| self.dock_bar(ui));
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(theme::background()))
-            .show(ui, |ui| self.dock_body(ui));
+            .show(ui, |ui| self.dock_body(ui, run.as_ref()));
 
         self.sheets_ui(&ctx);
         self.apply_cmds(&ctx);
@@ -494,9 +434,7 @@ impl PineStudio {
             .is_some_and(|response| {
                 response.layer_id == layer && panel.intersects(response.interact_rect)
             });
-        if let Some(dock) = self.dock.as_mut() {
-            dock.keyboard = keyboard;
-        }
+        self.dock.keyboard = keyboard;
         std::mem::take(&mut self.actions)
     }
 
@@ -520,22 +458,54 @@ impl PineStudio {
                         && open.editor.status != CompileStatus::Error
                 }),
         };
-        let script = open.map(|open| (open.id.clone(), open.editor.is_dirty()));
+        let file = open.map(|open| FileState {
+            id: open.id.clone(),
+            favorite: self
+                .script_named(&open.id)
+                .is_some_and(|script| script.is_favorite),
+            script_type: open.script_type,
+            dirty: open.editor.is_dirty(),
+        });
+        let report = match open.map(|open| open.script_type) {
+            Some(ScriptType::Strategy) => state.on_chart.then_some(menus::Report::Strategy),
+            _ => self.chart_fired_alerts.then_some(menus::Report::Alerts),
+        };
+        let editor_id = open.map(|open| open.editor.focus_id());
         let on_chart = state.on_chart;
         let (left, right) = items(&state);
-        let mut menu_cmds = Vec::new();
-        let mut menu_actions = Vec::new();
-        let pressed = bar::show(ui, &left, &right, |ui, menu, response, _| match menu {
-            BarMenu::Script => script_menu(
-                ui,
-                response,
-                script.as_ref().map(|(id, dirty)| (id, *dirty)),
-                &mut menu_cmds,
-            ),
-            BarMenu::More => more_menu(ui, response, &mut menu_cmds, &mut menu_actions),
+        let ctx = ui.ctx().clone();
+        let themes = &self.themes;
+        let editor = &mut self.open;
+        let mut chosen = Vec::new();
+        let mut menu_up = false;
+        let pressed = bar::show(ui, &left, &right, |ui, menu, response, _| {
+            menu_up |= response.clicked() || menus::is_open(ui.ctx(), response);
+            match menu {
+                BarMenu::Script => menus::script_menu(ui, response, file.as_ref(), &mut chosen),
+                BarMenu::More => menus::more_menu(
+                    ui,
+                    response,
+                    || {
+                        editor
+                            .as_mut()
+                            .map(|open| open.editor.menu_state(&ctx))
+                            .unwrap_or_default()
+                    },
+                    themes,
+                    report,
+                    &mut chosen,
+                ),
+            }
         });
-        self.cmds.extend(menu_cmds);
-        self.actions.extend(menu_actions);
+        if let Some(editor_id) = editor_id {
+            menus::keep_keyboard(&ctx, editor_id, menu_up, !chosen.is_empty());
+        }
+        if menu_up {
+            // The menu has had Esc; the editor under it must not also act on it (close its find
+            // bar, drop its extra carets).
+            ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+        }
+        self.cmds.extend(chosen);
         for action in pressed {
             match action {
                 BarAction::Save => self.cmds.push(Cmd::Save),
@@ -558,7 +528,7 @@ impl PineStudio {
         }
     }
 
-    fn dock_body(&mut self, ui: &mut Ui) {
+    fn dock_body(&mut self, ui: &mut Ui, run: Option<&ChartRun<'_>>) {
         if self.open.is_none() {
             if self.loaded && self.scripts.is_empty() {
                 self.empty_library(ui);
@@ -567,8 +537,8 @@ impl PineStudio {
             }
             return;
         }
-        // One list of problems for the chip, the list and the editor: what the compiler said plus
-        // how the script failed when it was profiled.
+        // One list of problems for the console button, the list and the editor: what the compiler said plus
+        // how the script failed when it ran, on the chart or in the profile.
         let (problems, runtime) = match self.open.as_ref() {
             Some(open) => {
                 let compile = &open.editor.diagnostics;
@@ -581,24 +551,20 @@ impl PineStudio {
         let profile_column = self.profiler.column(self.profiler_now.as_ref());
         let profile_status = self.profiler.status(self.profiler_now.as_ref());
         let lines_match = self.profiler.lines_match(self.profiler_now.as_ref());
+        let console = self.console_tab();
+        let tabs = self.console_tabs();
         let Some(open) = self.open.as_mut() else {
             return;
         };
         open.editor.set_runtime_problems(runtime);
         let script_name = open.name.clone();
-        let rail = RailState {
-            preview: None,
-            ..RailState::new(
-                &self.prefs,
-                profile_status.clone(),
-                (open.script_type != ScriptType::Library).then(|| open.id.clone()),
-            )
-        };
-        let drawer = self.dock_drawer();
-        let has_logs = self.debug.has_logs();
+        let rail = RailState::new(
+            &self.prefs,
+            profile_status.clone(),
+            (open.script_type != ScriptType::Library).then(|| open.id.clone()),
+        );
         let cmds = RefCell::new(Vec::new());
         let changed = Cell::new(false);
-        let mut chip_clicked = None;
         let id = self.id;
         let assistant = RefCell::new(&mut self.ai);
         let ai_pane = AiPane {
@@ -613,58 +579,69 @@ impl PineStudio {
         let script = &mut self.open;
         rail::show(ui, &rail, &cmds, |ui| {
             if let Some(open) = script.as_mut() {
-                // The chips open their lists here; Pine Studio's preview has tabs for them. The
-                // logs are a debugging session's, so theirs comes and goes with it.
-                let mut chips = vec![(DrawerTab::Problems, Chip::problems(&open.editor))];
-                if has_logs {
-                    chips.push((DrawerTab::Logs, Chip::logs()));
-                }
-                let changes = open.editor.changes();
-                egui::Panel::bottom(Id::unique(("pine-dock-status", id)))
-                    .exact_size(drawer::bottom_bar::HEIGHT)
-                    .resizable(false)
-                    .show_separator_line(false)
-                    .frame(egui::Frame::NONE)
-                    .show(ui, |ui| {
-                        let bar = ui.max_rect();
-                        let shown: Vec<&Chip> = chips.iter().map(|(_, chip)| chip).collect();
-                        let responses = editor::status_bar(ui, bar, &open.editor, &changes, &shown);
-                        for ((tab, _), response) in chips.iter().zip(responses) {
-                            let response = response
-                                .interact(egui::Sense::click())
-                                .on_hover_cursor(egui::CursorIcon::PointingHand);
-                            if response.clicked() {
-                                chip_clicked = Some(*tab);
-                            }
-                        }
-                    });
+                status_strip(ui, id, open, console, &problems, &cmds);
             }
-            if let Some(tab) = drawer {
-                egui::Panel::bottom(Id::unique(("pine-dock-drawer", id)))
+            if let Some(tab) = console {
+                let height = shared.borrow().0.console_height;
+                let default = if height > 0.0 {
+                    height
+                } else {
+                    ui.available_height() * 0.38
+                };
+                let panel = egui::Panel::bottom(Id::unique(("pine-console", id)))
                     .resizable(true)
-                    // The share of its pane Pine Studio's drawer takes.
-                    .default_size(ui.available_height() * 0.38)
+                    .default_size(default)
                     .min_size(80.0)
+                    .max_size((ui.available_height() - 140.0).max(80.0))
                     .frame(egui::Frame::new().fill(theme::background()))
                     .show(ui, |ui| {
                         ui.take_available_space();
-                        if tab == DrawerTab::Logs {
-                            let guard = shared.borrow();
-                            drawer::logs::tab(ui, None, guard.1, logs_state, &script_name, &cmds);
-                        } else if tab == DrawerTab::Profile {
-                            let view = TabView {
-                                status: &profile_status,
-                                profile: profiler.profile(),
-                                lines_match,
-                            };
-                            for action in profiler::ui::tab(ui, &view) {
-                                cmds.borrow_mut().push(Cmd::from(action));
+                        let full = ui.max_rect();
+                        let header = Rect::from_min_size(
+                            full.min,
+                            Vec2::new(full.width(), drawer::bottom_bar::HEIGHT),
+                        );
+                        let output = drawer::header(ui, header, &tabs, tab, &problems);
+                        if let Some(tab) = output.tab {
+                            cmds.borrow_mut().push(Cmd::SetConsoleTab(tab));
+                        }
+                        if output.close {
+                            cmds.borrow_mut().push(Cmd::ToggleConsole);
+                        }
+                        let body = Rect::from_min_max(pos2(full.min.x, header.max.y), full.max);
+                        let mut body = ui.new_child(egui::UiBuilder::new().max_rect(body));
+                        match tab {
+                            ConsoleTab::Logs => {
+                                let guard = shared.borrow();
+                                drawer::logs::tab(
+                                    &mut body,
+                                    run,
+                                    guard.1,
+                                    logs_state,
+                                    &script_name,
+                                    &cmds,
+                                );
                             }
-                        } else if let Some(diagnostic) = drawer::problems(ui, &problems, copied_at)
-                        {
-                            cmds.borrow_mut().push(Cmd::Reveal(diagnostic));
+                            ConsoleTab::Profile => {
+                                let view = TabView {
+                                    status: &profile_status,
+                                    profile: profiler.profile(),
+                                    lines_match,
+                                };
+                                for action in profiler::ui::tab(&mut body, &view) {
+                                    cmds.borrow_mut().push(Cmd::from(action));
+                                }
+                            }
+                            ConsoleTab::Problems => {
+                                if let Some(diagnostic) =
+                                    drawer::problems(&mut body, &problems, copied_at)
+                                {
+                                    cmds.borrow_mut().push(Cmd::Reveal(diagnostic));
+                                }
+                            }
                         }
                     });
+                shared.borrow_mut().0.console_height = panel.response.rect.height().round();
             }
             egui::CentralPanel::default()
                 .frame(egui::Frame::new().fill(theme::background()))
@@ -673,15 +650,10 @@ impl PineStudio {
                         cmds: &cmds,
                         changed: &changed,
                         profile_column: profile_column.clone(),
-                        show: editor::show_text,
                     };
-                    workspace::editor_pane(ui, script, &shared, &code, &ai_pane);
+                    panes::editor_pane(ui, script, &shared, &code, &ai_pane);
                 });
         });
-        if let Some(tab) = chip_clicked {
-            self.prefs.drawer_open = drawer != Some(tab);
-            self.prefs.drawer_tab = tab;
-        }
         self.cmds.extend(cmds.into_inner());
         if changed.get()
             && let Some(open) = self.open.as_mut()
@@ -689,6 +661,112 @@ impl PineStudio {
             open.editor.request_compile();
         }
     }
+}
+
+/// The strip under the code and the console: the console's button at its left end, then what has
+/// changed.
+fn status_strip(
+    ui: &mut Ui,
+    id: u64,
+    open: &mut OpenScript,
+    console: Option<ConsoleTab>,
+    problems: &[Diagnostic],
+    cmds: &RefCell<Vec<Cmd>>,
+) {
+    let changes = open.editor.changes();
+    let alert = console_alert(problems, open.editor.runtime_problems());
+    egui::Panel::bottom(Id::unique(("pine-dock-status", id)))
+        .exact_size(drawer::bottom_bar::HEIGHT)
+        .resizable(false)
+        .show_separator_line(false)
+        .frame(egui::Frame::NONE)
+        .show(ui, |ui| {
+            let bar = ui.max_rect();
+            editor::status_bar(ui, bar, &open.editor, &changes, CONSOLE_BUTTON + 8.0);
+            let rect = Rect::from_center_size(
+                pos2(bar.min.x + 8.0 + CONSOLE_BUTTON / 2.0, bar.center().y),
+                Vec2::splat(CONSOLE_BUTTON),
+            );
+            if console_button(ui, rect, console.is_some(), alert.as_ref()).clicked() {
+                // A closed console opens on what the button warns of.
+                cmds.borrow_mut()
+                    .push(if console.is_none() && alert.is_some() {
+                        Cmd::SetConsoleTab(ConsoleTab::Problems)
+                    } else {
+                        Cmd::ToggleConsole
+                    });
+            }
+        });
+}
+
+/// What the console button warns of: the colour of its dot and what hovering it says.
+pub(super) struct ConsoleAlert {
+    color: Color32,
+    pub(super) hover: String,
+}
+
+/// `None` while there is nothing wrong. `problems` is everything the Problems tab lists; `runtime`
+/// the part of it that failed when the script ran, whose message says more than a count.
+pub(super) fn console_alert(
+    problems: &[Diagnostic],
+    runtime: &[Diagnostic],
+) -> Option<ConsoleAlert> {
+    if problems.is_empty() {
+        return None;
+    }
+    let has_errors = problems
+        .iter()
+        .any(|d| d.severity == DiagnosticSeverity::Error);
+    Some(ConsoleAlert {
+        color: if has_errors {
+            theme::syntax::string()
+        } else {
+            theme::YELLOW
+        },
+        hover: match runtime.first() {
+            Some(failure) => tr!(
+                "The script failed when it ran: {message}",
+                message = failure.message
+            ),
+            None => drawer::problems_summary(problems),
+        },
+    })
+}
+
+/// TradingView's console button: the prompt icon, tinted while the console is open, with a dot
+/// while the script has problems.
+fn console_button(
+    ui: &mut Ui,
+    rect: Rect,
+    open: bool,
+    alert: Option<&ConsoleAlert>,
+) -> egui::Response {
+    let response = ui
+        .interact(rect, ui.scope_id().with("console-button"), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(alert.map_or_else(|| tr!("Console"), |alert| alert.hover.as_str()));
+    if open {
+        ui.painter()
+            .rect_filled(rect, 6.0, theme::selected_tint(false));
+    } else if response.hovered() {
+        ui.painter().rect_filled(rect, 6.0, theme::ink(10));
+    }
+    let color = if open || response.hovered() {
+        theme::text_primary()
+    } else {
+        theme::text_secondary()
+    };
+    let icon = Rect::from_center_size(rect.center(), Vec2::splat(15.0));
+    crate::ui::icons::paint(ui.painter(), icon, Icon::Terminal, color);
+    if let Some(alert) = alert {
+        ui.painter()
+            .circle_filled(icon.right_top(), 3.5, alert.color);
+    }
+    let name = match alert {
+        Some(alert) => format!("{}, {}", tr!("Console"), alert.hover),
+        None => tr!("Console").to_owned(),
+    };
+    crate::ui::accessibility::label(response, name)
 }
 
 #[cfg(test)]
