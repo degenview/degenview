@@ -6,7 +6,7 @@ use crate::clock::now_ms;
 use crate::i18n::tr;
 use crate::model::chart::go_to::{GoTo, Moment};
 use crate::model::portfolio::editor::{date_text, parse_date_text};
-use crate::model::timezone::{bar_local_ms, effective_offset_secs, utc_from_local_ms};
+use crate::model::timezone::{effective_offset_secs, moment_local_ms, utc_from_local_ms};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::date_picker::{self, Day, DayMark};
 use crate::ui::kit::focus;
@@ -184,7 +184,7 @@ impl GoToSheet {
 
     /// The wall clock in the chart's zone, or the newest bar where that is dated later.
     fn now_ms(&self) -> i64 {
-        let now = bar_local_ms(now_ms(), None);
+        let now = moment_local_ms(now_ms());
         self.latest_ms.map_or(now, |latest| latest.max(now))
     }
 

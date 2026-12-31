@@ -134,9 +134,9 @@ parse or is not allowed is reported on the breakpoint, and a line with no code i
   Enter or leaving the field arms it, emptying it disarms); and a **date** and a **time of day**
   (UTC) picked from drop-downs that list only the days and times the chart has a bar for. A chart of
   one bar a day has no time picker. Choosing another date keeps the time of day when that date has a
-  bar at it. The armed stop is shown as "Stops at bar 31 · 2026-10-24 12:00 UTC" (a US or
-  Canadian stock's day, week or month by its trading date alone, as in the lists and the bar
-  context) with a button to take it back, or says why it
+  bar at it. The armed stop is shown as "Stops at bar 31 · 2026-10-24 12:00 UTC" (a day,
+  week or month by its trading date alone, as in the lists and the bar context) with a button to
+  take it back, or says why it
   cannot happen (a bar past the end, or a time after the last bar). The stop is kept as a UTC time
   or an index; a time stops at the first bar opening at or after it. The lists are the preview's
   bars, and a session runs on a copy taken when it started, so a candle newer than the copy never

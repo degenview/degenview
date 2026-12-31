@@ -3,7 +3,7 @@
 
 use crate::i18n::tr;
 use crate::model::chart::events::EventRef;
-use crate::model::chart::moment_format;
+use crate::model::chart::moment_format::{self, MomentFormat};
 use crate::model::timezone::effective_offset_secs;
 use crate::ui::chart::time_tag;
 use crate::ui::{kit, theme};
@@ -25,7 +25,6 @@ pub struct Known<'a> {
     pub releases: &'a [EconomicEvent],
     /// The moment the chart stands at: a replay has no figure for what came out later.
     pub now_ms: i64,
-    pub grid: Grid,
 }
 
 /// What the popover asked for.
@@ -76,22 +75,22 @@ pub fn body(ui: &mut Ui, known: Known, events: &[EventRef]) -> Option<Action> {
     .then_some(Action::SeeAll(week::day_of(first, effective_offset_secs)))
 }
 
+/// When a release comes out: the moment, or its date alone where no time is known. It is no bar,
+/// so no market's holidays move that date.
+fn when(release: &EconomicEvent, format: MomentFormat) -> String {
+    // A day is written without a time of day, and the plain grid keeps the date as it is.
+    let timeframe = if release.exact_time {
+        Timeframe::MINUTE_1
+    } else {
+        Timeframe::DAY_1
+    };
+    time_tag::text(release.at_ms, Some(timeframe), Grid::Utc, format)
+}
+
 fn entry(ui: &mut Ui, known: Known, release: &EconomicEvent) {
     ui.horizontal(|ui| {
-        // A day or longer is written without a time of day: what a release of unknown time gets.
-        let timeframe = if release.exact_time {
-            Timeframe::MINUTE_1
-        } else {
-            Timeframe::DAY_1
-        };
-        let moment = time_tag::text(
-            release.at_ms,
-            Some(timeframe),
-            known.grid,
-            moment_format::active(),
-        );
         ui.label(kit::text(
-            moment,
+            when(release, moment_format::active()),
             kit::size::SUBHEADLINE,
             kit::REGULAR,
             theme::text_secondary(),
@@ -115,4 +114,29 @@ fn entry(ui: &mut Ui, known: Known, release: &EconomicEvent) {
         );
     });
     super::figures(ui, release, known.now_ms);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_release_with_only_a_date_keeps_it_on_a_holiday() {
+        // UTC midnight of Monday 7 September 2026, Labor Day: no US stock trades, and the
+        // release is still that day's.
+        let release = EconomicEvent {
+            at_ms: 1_788_739_200_000,
+            country: "us".into(),
+            name: "Labor Day".into(),
+            actual: None,
+            forecast: None,
+            prior: None,
+            unit: Default::default(),
+            digits: 0,
+            exact_time: false,
+            importance: Default::default(),
+            sector: None,
+        };
+        assert_eq!(when(&release, MomentFormat::DEFAULT), "Mon 07 Sep '26");
+    }
 }

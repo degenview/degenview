@@ -194,3 +194,22 @@ fn a_replay_goes_to_no_bar_it_has_not_reached() {
         );
     }
 }
+
+/// The week of Labor Day 2026 is stamped on its Monday, and first trades on the Tuesday.
+#[test]
+fn a_stocks_holiday_week_is_asked_by_its_first_trading_day() {
+    let ctx = egui::Context::default();
+    let mut workspace = empty_workspace(1);
+    let chart_id = workspace
+        .add_chart_for(&InstrumentId::new(DataSource::Yahoo, "AAPL"), &ctx)
+        .chart_id;
+    workspace.shared_timeframe = Timeframe::WEEK_1;
+    let chart = &mut workspace.charts[0];
+    chart.inbox = None;
+    chart.loading = false;
+    // 2026-09-07 00:00 UTC.
+    let labor_day = START + 249 * 24 * HOUR;
+    chart.candles = vec![candle(labor_day, 100.0)];
+    workspace.open_go_to(chart_id);
+    assert_eq!(workspace.go_to.sheet.latest_ms, Some(labor_day + 24 * HOUR));
+}

@@ -11,7 +11,7 @@
 use crate::i18n::tr;
 use crate::model::drawings::Anchor;
 use degenview_market_core::Kline;
-use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::bucket::Calendar;
 use serde::{Deserialize, Serialize};
 
 /// The most bars one pattern keeps: a longer selection keeps its first `MAX_BARS`.
@@ -136,12 +136,14 @@ impl BarsPattern {
         pattern.is_valid().then_some(pattern)
     }
 
-    /// Notes what was copied: the trading days of bars that are days or longer, `daily` their
-    /// chart's grid, or that the bars are shorter.
-    pub fn dated(mut self, daily: Option<Grid>) -> Self {
-        self.days =
-            daily.map(|grid| [grid.trading_day(self.from_ms), grid.trading_day(self.to_ms)]);
-        self.intraday = daily.is_none();
+    /// Notes what was copied off `calendar`: the trading dates of bars that are told by one, or
+    /// that the bars are shorter.
+    pub fn dated(mut self, calendar: Calendar) -> Self {
+        self.days = calendar
+            .trading_date(self.from_ms)
+            .zip(calendar.trading_date(self.to_ms))
+            .map(|(from, to)| [from, to]);
+        self.intraday = !calendar.is_dated();
         self
     }
 
@@ -193,6 +195,8 @@ impl BarsPattern {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use degenview_market_core::Timeframe;
+    use degenview_market_core::market::bucket::Grid;
 
     fn bar(open: f64, high: f64, low: f64, close: f64, time: i64) -> Kline {
         Kline {
@@ -244,11 +248,15 @@ mod tests {
             bar(1.5, 2.0, 1.0, 1.8, monday + 86_400_000),
         ];
         let pattern = BarsPattern::capture(&bars, 0, 1, at()).unwrap();
-        let shorter = pattern.clone().dated(None);
+        let calendar = |timeframe| Calendar {
+            grid: Grid::Forex,
+            timeframe,
+        };
+        let shorter = pattern.clone().dated(calendar(Timeframe::HOUR_1));
         assert_eq!((shorter.days, shorter.intraday), (None, true));
         // 2024-03-04 is day 19786.
         assert_eq!(
-            pattern.dated(Some(Grid::Forex)).days,
+            pattern.dated(calendar(Timeframe::DAY_1)).days,
             Some([19_786, 19_787])
         );
     }

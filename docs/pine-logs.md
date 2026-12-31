@@ -116,7 +116,7 @@ is hidden) on the right. The search field and the range pill are DegenView's lay
   (the pill reads "Drag on the chart" and is outlined; a second click or Esc cancels): the user drags
   over candles and lets go, and only messages written on those bars are listed. A click on one candle
   keeps that bar alone. The pill then reads "Oct 9, 14:03 – 14:45" (the chart's time zone, the day written once
-  when both ends are on it; a US or Canadian stock's day, week or month is its trading date) with a cross that removes it, and the chart shows a band over the bars with
+  when both ends are on it; a day, week or month is its trading date) with a cross that removes it, and the chart shows a band over the bars with
   a "Logs" tag. The range is on `bar_time_ms`, the open time of the bar the call ran on (a
   `request.*` call carries the requested bar's), both ends included, so a realtime message follows its
   bar, not the wall clock. It replaces a start date typed into a calendar, which filtered on `time_ms`

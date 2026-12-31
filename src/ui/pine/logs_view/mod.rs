@@ -443,7 +443,7 @@ fn range_label(state: &LogsState) -> String {
     let Some(range) = state.filter.range else {
         return tr!("All bars").to_owned();
     };
-    let dated = state.calendar.is_some_and(Calendar::holds_sessions);
+    let dated = state.calendar.is_some_and(Calendar::is_dated);
     let from = bar_time::compact_text(state.calendar, range.from_ms);
     let to = bar_time::compact_text(state.calendar, range.to_ms);
     if range.from_ms == range.to_ms || (dated && from == to) {

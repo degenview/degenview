@@ -152,7 +152,7 @@ impl ChartWorkspace {
             },
         });
         self.context.logs.view.picking = self.context.logs.picking;
-        self.context.logs.view.calendar = card.calendar((chart.symbol.as_str(), chart.source));
+        self.context.logs.view.calendar = Some(chart.calendar_in(self.shared_timeframe));
         let actions = logs_view::show(ui, &mut self.context.logs.view, &scripts, feed);
         for action in actions {
             self.apply_logs_action(chart_id, action);

@@ -9,8 +9,9 @@
 use crate::format;
 use crate::i18n::{tr, tr_c};
 use crate::model::PriceFormat;
+use crate::model::timezone::{bar_local_ms, moment_local_ms};
 use crate::model::watchlist::quote::compact_number;
-use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::bucket::{Calendar, Grid};
 use degenview_market_core::{Kline, Timeframe};
 
 /// How a column's numbers read.
@@ -140,10 +141,14 @@ impl TableFeed {
         };
         match column {
             Column::Time => {
-                let is_calendar = self.timeframe.is_some_and(|tf| !tf.is_intraday());
-                let local_ms = crate::model::timezone::bar_local_ms(
-                    kline.open_time,
-                    is_calendar.then_some(self.grid),
+                let calendar = self.timeframe.map(|timeframe| Calendar {
+                    grid: self.grid,
+                    timeframe,
+                });
+                let is_calendar = calendar.is_some_and(Calendar::is_dated);
+                let local_ms = calendar.map_or_else(
+                    || moment_local_ms(kline.open_time),
+                    |calendar| bar_local_ms(kline.open_time, calendar),
                 );
                 if self.seconds && !is_calendar {
                     format::timestamp_seconds(local_ms)
@@ -355,6 +360,12 @@ mod tests {
             // Daily (calendar bar): preserves session date (July 1), formatted as UTC.
             feed.timeframe = Some(Timeframe::DAY_1);
             assert_eq!(feed.cell(0, Column::Time, price), "2026-07-01 00:00");
+
+            // A stock's week stamped on Labor Day, Monday 7 September, starts on Tuesday.
+            feed.bars[0].open_time = 1_788_753_600_000;
+            feed.timeframe = Some(Timeframe::WEEK_1);
+            feed.grid = Grid::UsEquities;
+            assert_eq!(feed.cell(0, Column::Time, price), "2026-09-08 00:00");
         });
     }
 

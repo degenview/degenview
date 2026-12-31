@@ -14,9 +14,8 @@ use crate::model::forecast::style::{
 };
 use crate::model::forecast::volume_profile::MAX_ROWS;
 use crate::model::pattern::bars::BarsMode;
-use crate::model::timezone::{bar_timestamp, chart_timestamp};
+use crate::model::timezone::chart_timestamp;
 use crate::model::{Caps, Geometry};
-use degenview_market_core::market::bucket::Grid;
 
 /// A card with a number in it. `Some` is the new value when it was edited.
 #[allow(clippy::too_many_arguments)]
@@ -271,7 +270,11 @@ impl DrawingProperties {
         );
         let (from, to) = match edited.days {
             Some([from, to]) => {
-                let date = |day: i64| bar_timestamp(day * 86_400_000, Some(Grid::Utc));
+                let date = |day: i64| {
+                    let mut text = crate::format::timestamp(day * 86_400_000);
+                    text.truncate("YYYY-MM-DD".len());
+                    text
+                };
                 (date(from), date(to))
             }
             None if edited.intraday => (

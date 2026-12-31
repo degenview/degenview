@@ -653,6 +653,29 @@ fn the_bar_context_describes_the_bar_the_script_is_on() {
     assert!(seen[2].historical && seen[2].confirmed);
 }
 
+#[test]
+fn a_stop_on_a_price_based_chart_dates_its_bar_by_the_markets_calendar() {
+    let seen: Arc<Mutex<Vec<BarContext>>> = Arc::default();
+    let sink = Arc::clone(&seen);
+    let probe: Probe = Box::new(move |_, view| sink.lock().unwrap().push(view.bar()));
+    let source = with_header("plot(close)\n");
+    let specs = vec![BreakpointSpec::line(1, 3)];
+    let (runtime, _) = runtime_with(
+        &source,
+        specs,
+        false,
+        &[],
+        DebugControl::default(),
+        Some(probe),
+    );
+    run_script(&source, &bars(3), false, |session| {
+        session.symbol.chart = degenview_bars::ChartKind::Renko;
+        session.attach_debugger(runtime);
+    });
+    // Its bricks are stamped with the market's times, so the bar strip reads them as dates.
+    assert!(seen.lock().unwrap()[2].calendar.is_some());
+}
+
 // MARK: Watches
 
 fn watches(

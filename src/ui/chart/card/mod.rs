@@ -836,13 +836,6 @@ impl ChartCard {
         source.session_grid(symbol, self.session)
     }
 
-    /// The grid of bars that are days or longer, which are named by trading date.
-    pub fn daily_grid(&self, symbol: &str, source: DataSource) -> Option<Grid> {
-        self.timeframe
-            .filter(|timeframe| !timeframe.is_intraday())
-            .map(|_| self.grid(symbol, source))
-    }
-
     /// The corner's session button: only on an intraday chart of a market with a choice of hours.
     pub(super) fn session_button(
         &self,

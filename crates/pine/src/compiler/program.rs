@@ -321,8 +321,8 @@ pub struct VisualOutput {
     pub overlay: bool,
     /// Number of bars the script ran over.
     pub bar_count: usize,
-    /// The calendar those bars follow, by which a time in the output is shown; `None` on a
-    /// price-based chart.
+    /// The calendar a time in the output is shown by; `None` where the bars' length is no
+    /// timeframe.
     pub calendar: Option<Calendar>,
     pub plots: Vec<PlotOutput>,
     pub hlines: Vec<HorizontalLine>,

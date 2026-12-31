@@ -8,6 +8,7 @@ use crate::model::chart::go_to::GoTo;
 use crate::model::timezone::bar_local_ms;
 use crate::ui::Scrolled;
 use crate::ui::chart::go_to_sheet::{self, Answer, BarTime, GoToSheet, Progress};
+use degenview_market_core::market::bucket::Calendar;
 use degenview_market_core::{DataSource, Timeframe};
 use eframe::egui;
 
@@ -59,11 +60,13 @@ impl ChartWorkspace {
         let Some(chart) = self.charts.iter().find(|chart| chart.id == chart_id) else {
             return;
         };
-        let daily = !chart.timeframe_in(shared).is_intraday();
-        let grid = chart.grid();
+        let calendar = Calendar {
+            grid: chart.grid(),
+            timeframe: chart.timeframe_in(shared),
+        };
         let candles = displayed_candles(&chart.candles, self.replay.cut_for(chart, shared));
         let bar = |epoch_ms| BarTime {
-            local_ms: bar_local_ms(epoch_ms, daily.then_some(grid)),
+            local_ms: bar_local_ms(epoch_ms, calendar),
             epoch_ms,
         };
         let shown = chart
@@ -71,7 +74,7 @@ impl ChartWorkspace {
             .shown_span(candles)
             .map(|(first, last)| (bar(first), bar(last)));
         self.go_to.sheet.latest_ms = candles.last().map(|last| bar(last.open_time).local_ms);
-        self.go_to.sheet.open(daily, shown);
+        self.go_to.sheet.open(calendar.is_dated(), shown);
     }
 
     /// The charts whose "Go to" button was clicked.

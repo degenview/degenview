@@ -442,7 +442,7 @@ fn number(value: f64) -> String {
     )
 }
 
-/// When a bar is: the trading date of a stock's day or longer, else the moment it opens (UTC).
+/// When a bar is: the trading date of a day or longer, else the moment it opens (UTC).
 fn bar_when(calendar: Option<Calendar>, time_ms: i64) -> String {
     bar_time::iso_date(calendar, time_ms).unwrap_or_else(|| format_time(time_ms))
 }
@@ -744,7 +744,7 @@ mod tests {
     }
 
     #[test]
-    fn a_stocks_day_is_written_as_its_trading_date() {
+    fn a_day_is_written_as_its_trading_date() {
         use degenview_market_core::{Timeframe, market::bucket::Grid};
         let on = |grid, timeframe| Some(Calendar { grid, timeframe });
         let open = 1_797_949_800_000;
@@ -755,7 +755,7 @@ mod tests {
         let hourly = on(Grid::UsEquities, Timeframe::HOUR_1);
         assert_eq!(bar_when(hourly, open), "2026-12-22 14:30");
         let crypto = on(Grid::Utc, Timeframe::DAY_1);
-        assert_eq!(bar_when(crypto, midnight), "2026-12-22 00:00");
+        assert_eq!(bar_when(crypto, midnight), "2026-12-22");
     }
 
     #[test]

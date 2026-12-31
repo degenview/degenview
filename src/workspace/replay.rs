@@ -11,7 +11,7 @@ use crate::ui::ReplayGap;
 use crate::ui::replay::bar::{self, ReplayBarAction, ReplayBarInput};
 use crate::ui::replay::date_sheet::{self, ReplayDateSheetState};
 use degenview_market_core::Timeframe;
-use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::bucket::{Calendar, Grid};
 use eframe::egui;
 use std::time::{Duration, Instant};
 
@@ -404,22 +404,23 @@ impl ChartWorkspace {
         }
     }
 
-    /// The grid of the bars the replay bar names, when they are days or longer: those the replay
-    /// steps through, whichever chart has the focus.
-    fn replay_daily(&self) -> Option<Grid> {
+    /// The bars the replay bar names: those the replay steps through, whichever chart has the
+    /// focus, and the focused chart's before one runs.
+    fn replay_calendar(&self) -> Option<Calendar> {
         match self.replay.source {
-            Some(source) if self.replay.engine.session.is_some() => {
-                (!source.timeframe.is_intraday()).then_some(source.grid)
-            }
-            _ => self.focused_daily(),
+            Some(source) if self.replay.engine.session.is_some() => Some(Calendar {
+                grid: source.grid,
+                timeframe: source.timeframe,
+            }),
+            _ => self.focused_calendar(),
         }
     }
 
-    /// The focused chart's grid when its bars are days or longer, for a replay started on it.
-    fn focused_daily(&self) -> Option<Grid> {
+    /// The focused chart's bars, for a replay started on it.
+    fn focused_calendar(&self) -> Option<Calendar> {
         let id = self.resolved_focused_id()?;
         let chart = self.charts.iter().find(|chart| chart.id == id)?;
-        (!chart.timeframe_in(self.shared_timeframe).is_intraday()).then(|| chart.grid())
+        Some(chart.calendar_in(self.shared_timeframe))
     }
 
     pub(super) fn focused_chart_data(&self) -> (String, Vec<i64>) {
@@ -474,7 +475,7 @@ impl ChartWorkspace {
     pub(super) fn show_replay_bar(&mut self, ui: &mut egui::Ui) {
         let available = [ReplayInterval::Automatic, ReplayInterval::ChartBar];
         let input = ReplayBarInput {
-            daily: self.replay_daily(),
+            calendar: self.replay_calendar(),
             engine: &self.replay.engine,
             is_preparing: self.replay.rebase,
             notice: None,
@@ -513,8 +514,8 @@ impl ChartWorkspace {
                 ReplayBarAction::RandomBar => self.start_replay_random(),
                 ReplayBarAction::ChooseDate => {
                     let timeline = self.replay_timeline();
-                    let daily = self.focused_daily();
-                    self.replay.date_sheet.open(&timeline, daily);
+                    let calendar = self.focused_calendar();
+                    self.replay.date_sheet.open(&timeline, calendar);
                 }
                 ReplayBarAction::DismissNotice => {}
             }
@@ -567,7 +568,7 @@ mod tests {
             })
             .unwrap();
         workspace.focus_chart(other);
-        assert!(workspace.replay_daily().is_some());
+        assert!(workspace.replay_calendar().is_some_and(Calendar::is_dated));
     }
 
     #[test]

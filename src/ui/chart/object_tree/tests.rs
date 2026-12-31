@@ -1,5 +1,7 @@
 use super::*;
 use crate::model::{IndicatorKey, Tool};
+use degenview_market_core::Timeframe;
+use degenview_market_core::market::bucket::{Calendar, Grid};
 use eframe::egui::{
     Event, Modifiers, MouseWheelUnit, PointerButton, Pos2, RawInput, TouchDeviceId, TouchId,
     TouchPhase,
@@ -292,7 +294,10 @@ fn only_indicators_compared_markets_and_readable_drawings_have_settings() {
         overlays: &overlays,
         drawings: &[grouped, locked, hidden, newer],
         price: PriceFormat::AUTO,
-        daily: None,
+        calendar: Calendar {
+            grid: Grid::Utc,
+            timeframe: Timeframe::HOUR_1,
+        },
     });
 
     let with_settings: Vec<Key> = every

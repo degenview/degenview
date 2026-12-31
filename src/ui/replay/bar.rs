@@ -3,7 +3,7 @@
 //! it reads the engine and returns `ReplayBarAction`s for the workspace to apply.
 
 use crate::i18n::{tr, tr_c};
-use crate::model::timezone::bar_local_ms;
+use crate::model::timezone::{bar_local_ms, moment_local_ms};
 use crate::model::{ReplayEngine, ReplayInterval, ReplaySpeed, ReplayStatus};
 use crate::ui::accessibility;
 use crate::ui::icons::{self, Icon};
@@ -11,7 +11,7 @@ use crate::ui::kit::focus::keys_reach;
 use crate::ui::kit::time_text::{compact_text, date_text, time_text};
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD};
 use crate::ui::theme;
-use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::bucket::Calendar;
 use eframe::egui::{
     self, Align2, Color32, FontId, Key, Modifiers, Pos2, Rect, Response, Sense, Shape, Stroke, Vec2,
 };
@@ -38,8 +38,8 @@ fn flat_tint(ui: &egui::Ui, rect: Rect, hovered: bool, pressed: bool) {
 }
 
 pub struct ReplayBarInput<'a> {
-    /// The chart's grid when its bars are days or longer: their dates are read alone.
-    pub daily: Option<Grid>,
+    /// The bars replayed, or those a replay would start on.
+    pub calendar: Option<Calendar>,
     pub engine: &'a ReplayEngine,
     /// History is loading: transport and timeline are disabled.
     pub is_preparing: bool,
@@ -302,7 +302,7 @@ fn wide_row(ui: &mut egui::Ui, input: &ReplayBarInput, actions: &mut Vec<ReplayB
             close_button(ui, actions);
             live_button(ui, actions);
             change_start_button(ui, actions);
-            clock(ui, input.engine, input.daily, false);
+            clock(ui, input.engine, input.calendar, false);
         },
     );
 }
@@ -321,7 +321,7 @@ fn narrow_rows(ui: &mut egui::Ui, input: &ReplayBarInput, actions: &mut Vec<Repl
             close_button(ui, actions);
             live_button(ui, actions);
             change_start_button(ui, actions);
-            clock(ui, input.engine, input.daily, true);
+            clock(ui, input.engine, input.calendar, true);
         },
     );
     let (rect, _) =
@@ -983,14 +983,17 @@ fn scrubber(
     } else {
         egui::CursorIcon::Default
     });
-    let daily = input.daily;
+    let calendar = input.calendar;
     let (number, count) = step_of(engine);
     match (enabled, response.hover_pos()) {
         (true, Some(hover)) if !response.dragged() => {
             let fraction = ((hover.x - span.left()) / span.width()).clamp(0.0, 1.0);
             let index = (fraction * last_index(engine) as f32).round() as usize;
             let when = engine.timeline.get(index).map_or_else(String::new, |ms| {
-                daily.map_or_else(|| compact_text(*ms), |grid| date_text(grid.dated_ms(*ms)))
+                match calendar.filter(|calendar| calendar.is_dated()) {
+                    Some(calendar) => date_text(bar_local_ms(*ms, calendar)),
+                    None => compact_text(*ms),
+                }
             });
             response.on_hover_text_at_pointer(tr!(
                 "{when}  ·  Step {number} of {count}",
@@ -1010,7 +1013,7 @@ fn scrubber(
 }
 
 /// `Oct 9, 2026  14:03:07`, right-aligned in a slot that does not move as the digits change.
-fn clock(ui: &mut egui::Ui, engine: &ReplayEngine, daily: Option<Grid>, compact: bool) {
+fn clock(ui: &mut egui::Ui, engine: &ReplayEngine, calendar: Option<Calendar>, compact: bool) {
     let Some(ms) = engine.current_ms() else {
         ui.label(kit::text(
             "—",
@@ -1023,13 +1026,14 @@ fn clock(ui: &mut egui::Ui, engine: &ReplayEngine, daily: Option<Grid>, compact:
     let digits = |ui: &egui::Ui, text: &str, size: f32, weight: f32, color: Color32| {
         kit::digits(ui, text, size, weight, color, f32::INFINITY)
     };
-    let (date, time, reference) = if let Some(grid) = daily {
-        let date = date_text(grid.dated_ms(ms));
+    let dated = calendar.filter(|calendar| calendar.is_dated());
+    let (date, time, reference) = if let Some(calendar) = dated {
+        let date = date_text(bar_local_ms(ms, calendar));
         (None, date, "May 28, 2026".to_owned())
     } else if compact {
         (None, compact_text(ms), "May 28, 88:88".to_owned())
     } else {
-        let local = bar_local_ms(ms, None);
+        let local = moment_local_ms(ms);
         (
             Some(date_text(local)),
             time_text(local),
@@ -1596,7 +1600,7 @@ mod tests {
                         .rect_filled(ui.max_rect(), 0.0, theme::background());
                     for (index, (engine, preparing, notice)) in cases.iter().enumerate() {
                         let input = ReplayBarInput {
-                            daily: None,
+                            calendar: None,
                             engine,
                             is_preparing: *preparing,
                             notice: *notice,
@@ -1654,7 +1658,7 @@ mod tests {
                     ui.painter()
                         .rect_filled(ui.max_rect(), 0.0, theme::background());
                     let input = ReplayBarInput {
-                        daily: None,
+                        calendar: None,
                         engine: &engine,
                         is_preparing: false,
                         notice: None,

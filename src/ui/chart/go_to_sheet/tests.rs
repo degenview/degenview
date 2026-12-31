@@ -207,7 +207,7 @@ fn a_prefilled_bar_in_a_repeated_hour_is_asked_for_by_its_instant() {
         // Clocks fall back on 2024-10-27: 02:10 comes twice, at 00:10 and at 01:10 UTC.
         let (first, second) = (1_729_987_800_000, 1_729_991_400_000);
         let bar = |epoch_ms| BarTime {
-            local_ms: bar_local_ms(epoch_ms, None),
+            local_ms: moment_local_ms(epoch_ms),
             epoch_ms,
         };
         let mut state = sheet(Tab::Range, false);
@@ -248,7 +248,7 @@ fn return_for_the_sheets_first_frame_is_not_its_answer() {
 
 #[test]
 fn the_calendar_reaches_the_newest_bars_day_past_the_wall_clock() {
-    let tomorrow = bar_local_ms(now_ms(), None) + DAY_MS;
+    let tomorrow = moment_local_ms(now_ms()) + DAY_MS;
     let mut state = GoToSheet {
         latest_ms: Some(tomorrow),
         ..Default::default()

@@ -324,11 +324,6 @@ impl ChartCard {
             .then_some(Calendar { grid, timeframe })
     }
 
-    /// The calendar the bars this card draws of `market` follow, if one does.
-    pub fn calendar(&self, market: (&str, DataSource)) -> Option<Calendar> {
-        self.bar_calendar(self.plotted_type(market.1), market)
-    }
-
     /// The clocks of the bars a frame draws as `chart_type` and of the market's own candles.
     pub(super) fn clocks(&self, chart_type: ChartType, market: (&str, DataSource)) -> Clocks {
         Clocks {

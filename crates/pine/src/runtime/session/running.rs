@@ -489,7 +489,7 @@ impl Session {
         let mut output = VisualOutput {
             overlay: self.program.declaration.overlay,
             bar_count,
-            calendar: self.calendar(),
+            calendar: self.shown_calendar(),
             plots: sorted_by_id(&w.plots)
                 .into_iter()
                 .map(crate::outputs::PlotOutput::shifted)

@@ -19,7 +19,7 @@ use crate::model::overlay::{OverlayId, OverlayList};
 use crate::model::pine::instance::PineInstance;
 use crate::model::timezone::bar_timestamp;
 use crate::model::{BuiltIn, IndicatorConfig, IndicatorKey, Tool};
-use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::bucket::Calendar;
 use std::borrow::Cow;
 use std::collections::HashSet;
 
@@ -122,8 +122,8 @@ pub struct Inputs<'a> {
     pub drawings: &'a [Drawing],
     /// How the chart writes a price.
     pub price: PriceFormat,
-    /// The chart's grid when its bars are days or longer.
-    pub daily: Option<Grid>,
+    /// The chart's bars, which the drawings' times are shown by.
+    pub calendar: Calendar,
 }
 
 /// Every row, each written and each group summed up once. Every row of a group is listed whether
@@ -266,7 +266,7 @@ pub fn rows(inputs: &Inputs, filter: &str) -> Vec<Row> {
 /// What writing a drawing's row needs.
 struct Writer {
     price: PriceFormat,
-    daily: Option<Grid>,
+    calendar: Calendar,
     /// A drawing from a newer version is numbered among those, by id.
     unreadable: Vec<u64>,
     /// The scripts, whose panes hold drawings: a drawing on one says whose.
@@ -284,7 +284,7 @@ impl Writer {
         unreadable.sort_unstable();
         Self {
             price: inputs.price,
-            daily: inputs.daily,
+            calendar: inputs.calendar,
             unreadable,
             scripts: inputs
                 .scripts
@@ -374,18 +374,18 @@ impl Writer {
                 format!("{from} → {to}")
             }
         });
-        let time = bar_timestamp(first.time_ms, self.daily);
+        let time = bar_timestamp(first.time_ms, self.calendar);
         match (own, price) {
             (Some(own), price) => (own, price.unwrap_or(time)),
-            (None, Some(price)) => (price, date_of(first.time_ms, self.daily)),
+            (None, Some(price)) => (price, date_of(first.time_ms, self.calendar)),
             (None, None) => (time, String::new()),
         }
     }
 }
 
 /// `YYYY-MM-DD` of the bar, as the drawing's axis tag dates it.
-fn date_of(time_ms: i64, daily: Option<Grid>) -> String {
-    let mut text = bar_timestamp(time_ms, daily);
+fn date_of(time_ms: i64, calendar: Calendar) -> String {
+    let mut text = bar_timestamp(time_ms, calendar);
     text.truncate("YYYY-MM-DD".len());
     text
 }

@@ -61,7 +61,7 @@ use crate::ui::chart::card::PriceScale;
 use crate::ui::chart::{price_text, time_tag};
 use crate::ui::kit::click;
 use crate::ui::theme;
-use degenview_market_core::market::bucket::{Calendar, Grid};
+use degenview_market_core::market::bucket::Calendar;
 use degenview_market_core::{Kline, Timeframe};
 use edit::{BoxHandle, Part};
 use eframe::egui::{self, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
@@ -126,9 +126,9 @@ pub struct DrawingFrame<'a> {
     /// The step between two prices where it is known of the market; else the arrow keys work it
     /// out from the chart.
     pub price_step: Option<f64>,
-    /// The chart's grid when its bars are days or longer: what is copied off them keeps their
-    /// trading dates.
-    pub daily: Option<Grid>,
+    /// The chart's bars, by which a drawing that copies them notes their times. Without them it
+    /// notes none, and they read as UTC.
+    pub calendar: Option<Calendar>,
     /// The script pane the layer is working on for now (its instance id), `None` for the price
     /// plot. The layer sets it before it reads or paints a pane: what a drawing shows, and what
     /// the pointer can reach, is what is on that pane.
@@ -239,7 +239,7 @@ impl<'a> DrawingFrame<'a> {
             preview: None,
             cursor: CursorMode::Cross,
             long_press_values: false,
-            daily: None,
+            calendar: None,
             commands: Vec::new(),
             select: None,
             escape_consumed: false,
@@ -292,6 +292,12 @@ impl<'a> DrawingFrame<'a> {
 
     pub fn with_selection(mut self, selected: Vec<u64>) -> Self {
         self.selected = selected;
+        self
+    }
+
+    /// The chart's bars.
+    pub fn with_calendar(mut self, calendar: Calendar) -> Self {
+        self.calendar = Some(calendar);
         self
     }
 
@@ -371,11 +377,6 @@ impl<'a> DrawingFrame<'a> {
 
     pub fn with_price_step(mut self, price_step: Option<f64>) -> Self {
         self.price_step = price_step;
-        self
-    }
-
-    pub fn with_daily(mut self, daily: Option<Grid>) -> Self {
-        self.daily = daily;
         self
     }
 
@@ -2165,7 +2166,13 @@ impl DrawingLayer {
         } else if tool.caps().has(Caps::BARS) {
             // A bars pattern copies the bars the chart draws between its first two clicks and sets
             // them down at the third.
-            forecast_shapes::captured_pattern(&anchors, frame.daily, proj)
+            forecast_shapes::captured_pattern(&anchors, proj)
+                .map(|pattern| {
+                    Geometry::Bars(match frame.calendar {
+                        Some(calendar) => pattern.dated(calendar),
+                        None => pattern,
+                    })
+                })
                 .and_then(|geometry| Drawing::from_geometry(id, geometry, frame.style_for(tool)))
         } else {
             Drawing::build(tool, id, &anchors, frame.style_for(tool))

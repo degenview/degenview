@@ -130,19 +130,37 @@ impl Calendar {
     /// month, which is stamped at a midnight, hours before (a weekend or holiday before) the first
     /// session it holds.
     pub fn opens_at(self, open: i64) -> i64 {
-        self.trading_date(open)
+        self.first_session(open)
             .map_or(open, |day| self.grid.day_open_ms(day))
     }
 
-    /// The date (days since the epoch) of the first session in the bar stamped `open`, for a
-    /// stock's day, week or month: what such a bar is called. `None` for any other bar, which is
-    /// told by the moment it opens. Takes what [`Self::opens_at`] answers too.
+    /// Whether these bars are told by a date: a day or longer, on any market. A shorter bar is
+    /// told by the moment it opens, in the viewer's time zone.
+    pub fn is_dated(self) -> bool {
+        !self.timeframe.is_intraday()
+    }
+
+    /// The date (days since the epoch) the bar stamped `open` is called by, `None` for one that is
+    /// not [dated](Self::is_dated). The one answer to it: no time zone moves it. A stock's day,
+    /// week or month is called by its first session, any other bar by the trading day its stamp
+    /// falls on. Takes what [`Self::opens_at`] answers too.
     pub fn trading_date(self, open: i64) -> Option<i64> {
+        self.is_dated().then(|| {
+            self.first_session(open)
+                .unwrap_or_else(|| self.grid.trading_day(open))
+        })
+    }
+
+    /// The date of the first session in a stock's day, week or month; `None` for any other bar.
+    /// A day is stamped with its date, so it is that date even where the holiday rules say the
+    /// exchange was shut (a custom series' row, history older than those rules). A longer bar is
+    /// stamped before it trades.
+    fn first_session(self, open: i64) -> Option<i64> {
         if !self.holds_sessions() {
             return None;
         }
         let mut day = session::bar_day(open);
-        while !self.grid.exchanges().is_trading_day(day) {
+        while self.timeframe != Timeframe::DAY_1 && !self.grid.exchanges().is_trading_day(day) {
             day += 1;
         }
         Some(day)
@@ -150,7 +168,7 @@ impl Calendar {
 
     /// Whether these are a stock's days, weeks or months, whose stamps are not when they trade.
     pub fn holds_sessions(self) -> bool {
-        self.stock() && !self.timeframe.is_intraday()
+        self.stock() && self.is_dated()
     }
 
     /// When trading in the bar stamped `open` stops, for a stock's day, week or month: the close of
@@ -1318,7 +1336,7 @@ mod tests {
     }
 
     #[test]
-    fn a_stocks_day_or_longer_bar_is_called_by_the_date_of_its_first_session() {
+    fn a_day_or_longer_bar_is_called_by_its_date_a_stocks_by_its_first_session() {
         let day = |month, day| Some(days_from_civil(2026, month, day));
         let daily = calendar(Grid::UsEquities, Timeframe::DAY_1);
         // Stamped at UTC midnight and at New York midnight; 09:30 New York is 14:30 UTC.
@@ -1327,14 +1345,30 @@ mod tests {
             assert_eq!(daily.trading_date(stamp), day(12, 22));
             assert_eq!(daily.trading_date(daily.opens_at(stamp)), day(12, 22));
         }
+        // A daily bar there is on a day the rules call shut (Saturday, Labor Day) keeps its date.
+        for date in [5, 7] {
+            assert_eq!(daily.trading_date(utc(2026, 9, date, 0, 0)), day(9, date));
+            assert_eq!(
+                daily.opens_at(utc(2026, 9, date, 0, 0)),
+                utc(2026, 9, date, 13, 30)
+            );
+        }
         // Monday 7 September is Labor Day: the week opens on Tuesday.
         let weekly = calendar(Grid::UsEquities, Timeframe::WEEK_1);
         assert_eq!(weekly.trading_date(utc(2026, 9, 7, 4, 0)), day(9, 8));
-        // A shorter bar and another market's day are told by their moment.
+        // A shorter bar is told by its moment.
         let hourly = calendar(Grid::UsEquities, Timeframe::HOUR_1);
         assert_eq!(hourly.trading_date(utc(2026, 12, 22, 14, 30)), None);
+        // Another market's day is dated too, and nothing moves its open.
         let crypto = calendar(Grid::Utc, Timeframe::DAY_1);
-        assert_eq!(crypto.trading_date(utc(2026, 12, 22, 0, 0)), None);
+        assert_eq!(crypto.trading_date(utc(2026, 12, 22, 0, 0)), day(12, 22));
+        assert_eq!(
+            crypto.opens_at(utc(2026, 12, 22, 0, 0)),
+            utc(2026, 12, 22, 0, 0)
+        );
+        // A currency day opens the evening before the date it is called by.
+        let currency = calendar(Grid::Forex, Timeframe::DAY_1);
+        assert_eq!(currency.trading_date(utc(2026, 12, 21, 22, 0)), day(12, 22));
     }
 
     /// TradingView, `NASDAQ:AAPL` on 2026-12-03: the bars ahead of the last one, Wednesday

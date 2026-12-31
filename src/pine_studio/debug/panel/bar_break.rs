@@ -209,7 +209,7 @@ fn pickers(ui: &mut Ui, context: &mut Context<'_>, armed_bar: Option<usize>) {
         days.iter()
             .position(|day| (day.first..day.end).contains(&bar))
     });
-    let dated = panel.bar_calendar.is_some_and(Calendar::holds_sessions);
+    let dated = panel.bar_calendar.is_some_and(Calendar::is_dated);
     // A chart of daily bars has one a day; the time of day would only ever say 00:00.
     let intraday = days.iter().any(|day| day.end - day.first > 1);
     {
@@ -351,7 +351,7 @@ mod tests {
     }
 
     #[test]
-    fn a_stop_past_the_last_bar_names_a_stocks_day_by_its_date() {
+    fn a_stop_past_the_last_bar_names_a_day_by_its_date() {
         // Wednesday's stamp at New York midnight.
         assert_eq!(
             missing(Grid::UsEquities, TUESDAY + 29 * HOUR),
@@ -364,7 +364,7 @@ mod tests {
         );
         assert_eq!(
             missing(Grid::Utc, TUESDAY + 24 * HOUR),
-            "No bar opens at or after 2026-12-23 00:00"
+            "No bar opens at or after 2026-12-23"
         );
     }
 }

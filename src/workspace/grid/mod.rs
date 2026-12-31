@@ -342,7 +342,7 @@ impl ChartWorkspace {
                         });
                     }
                     let timeframe = chart.timeframe_in(shared_timeframe);
-                    let daily = (!timeframe.is_intraday()).then(|| chart.grid());
+                    let calendar = chart.calendar_in(shared_timeframe);
                     let replay_ms = self.replay.cut_for(chart, shared_timeframe);
                     chart.chart.set_series_cutoff(replay_ms);
                     chart.chart.set_replay_end(self.replay.end_ms());
@@ -464,7 +464,7 @@ impl ChartWorkspace {
                             .with_price_step(chart.candles.last().and_then(|last| {
                                 chart.source.price_step(&chart.symbol, last.close)
                             }))
-                            .with_daily(daily)
+                            .with_calendar(calendar)
                             .with_cursor(cursor)
                             .with_defaults(&drawing_defaults)
                             .with_templates(&drawing_templates)

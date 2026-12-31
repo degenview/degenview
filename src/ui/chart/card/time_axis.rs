@@ -80,6 +80,7 @@ struct Stamp {
     calendar: Option<Calendar>,
     cadence: Cadence,
     grid: Grid,
+    timeframe: Option<Timeframe>,
     zone: u64,
     language: Locale,
 }
@@ -145,7 +146,8 @@ impl ChartCard {
         };
         let cadence = cadence_of(self.timeframe, bars);
         let mut cache = lock(&self.time_axis);
-        cache.weigh(bars, ahead, calendar, cadence, grid);
+        let dates = (grid, self.timeframe);
+        cache.weigh(bars, ahead, calendar, cadence, dates);
         let format = moment_format::active().time;
         let zoom = Zoom {
             slot_width: slot_width.to_bits(),
@@ -193,7 +195,7 @@ impl TimeAxisCache {
         ahead: usize,
         calendar: Option<Calendar>,
         cadence: Cadence,
-        grid: Grid,
+        (grid, timeframe): (Grid, Option<Timeframe>),
     ) {
         let stamp = Stamp {
             len: bars.len(),
@@ -203,6 +205,7 @@ impl TimeAxisCache {
             calendar,
             cadence,
             grid,
+            timeframe,
             zone: timezone::revision(),
             language: i18n::current(),
         };
@@ -226,7 +229,7 @@ impl TimeAxisCache {
             .map(|bar| bar.open_time)
             .chain(coming.iter().copied());
         self.axis = Some(TimeAxis::new(
-            &local_seconds(opens, by_the_day, grid),
+            &local_seconds(opens, by_the_day, grid, timeframe),
             cadence,
         ));
         self.selections.clear();
@@ -288,16 +291,25 @@ fn cadence_of(timeframe: Option<Timeframe>, bars: &[Kline]) -> Cadence {
 }
 
 /// The slots' open times (ms) in seconds, moved into the chart's time zone: what a calendar reads
-/// them by. Daily and longer candles are read as the date they trade on, at midnight UTC (a
-/// currency pair's opens the evening before it). The offset is asked once an hour, not once a bar:
+/// them by. Daily and longer candles are read as the date they are called by, at midnight UTC: the
+/// one [`Calendar::trading_date`] gives the crosshair. Bars of no known timeframe that are a day or
+/// more apart are read as the date they trade on. The offset is asked once an hour, not once a bar:
 /// it only changes between hours.
-fn local_seconds(opens: impl Iterator<Item = i64>, by_the_day: bool, grid: Grid) -> Vec<i64> {
+fn local_seconds(
+    opens: impl Iterator<Item = i64>,
+    by_the_day: bool,
+    grid: Grid,
+    timeframe: Option<Timeframe>,
+) -> Vec<i64> {
+    let calendar = timeframe.map(|timeframe| Calendar { grid, timeframe });
     let mut offset = 0;
     let mut asked_in = i64::MIN;
     opens
         .map(|open| {
             if by_the_day {
-                return grid.dated_ms(open).div_euclid(1_000);
+                return calendar
+                    .and_then(|calendar| calendar.trading_date(open))
+                    .map_or_else(|| grid.dated_ms(open).div_euclid(1_000), |day| day * 86_400);
             }
             let seconds = open.div_euclid(1_000);
             let hour = open.div_euclid(3_600_000);
@@ -314,6 +326,19 @@ fn local_seconds(opens: impl Iterator<Item = i64>, by_the_day: bool, grid: Grid)
 mod tests {
     use super::*;
     use degenview_market_core::market::bucket::Grid;
+
+    /// The axis and the crosshair call a bar by the same date.
+    #[test]
+    fn a_stocks_week_that_opens_on_a_holiday_is_read_by_its_first_session() {
+        // Monday 2026-09-07 is Labor Day, the stamp of its week.
+        let stamp = 1_788_739_200_000;
+        let read = |timeframe| {
+            local_seconds([stamp].into_iter(), true, Grid::UsEquities, timeframe)[0] * 1_000
+        };
+        let tuesday = stamp + 86_400_000;
+        assert_eq!(read(Some(Timeframe::WEEK_1)), tuesday);
+        assert_eq!(read(None), stamp);
+    }
 
     #[test]
     fn the_times_to_come_are_kept_until_the_newest_bar_or_the_calendar_changes() {

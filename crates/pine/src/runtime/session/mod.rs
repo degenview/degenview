@@ -368,6 +368,13 @@ impl Session {
         self.calendar_of(grid, self.bar_seconds)
     }
 
+    /// The calendar the output's times are shown by: the market's, on a price-based chart too,
+    /// whose bricks are still stamped with its bars' times.
+    pub(crate) fn shown_calendar(&self) -> Option<Calendar> {
+        let grid = self.request_grid.unwrap_or(self.symbol.grid);
+        self.calendar_of(grid, self.bar_seconds)
+    }
+
     fn calendar_of(&self, grid: Grid, seconds: f64) -> Option<Calendar> {
         // The configured timeframe where it is what runs: a request runs another length.
         let timeframe = self
