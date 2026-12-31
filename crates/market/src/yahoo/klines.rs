@@ -38,7 +38,7 @@
 use super::Yahoo;
 use super::auth::Auth;
 use super::wire::{
-    CHART_STATUSES, CHART_URL, api_error, is_charted, is_empty_range, is_symbol, json,
+    CHART_STATUSES, CHART_URL, api_error, is_charted, is_empty_range, is_symbol, json, listed_name,
     path_segment, price,
 };
 use crate::candles::market_plan;
@@ -1096,7 +1096,7 @@ fn parse_bars(body: &str, length: Timeframe, until: i64) -> Result<Vec<Kline>, P
             .pointer(&format!("/meta/{name}"))
             .and_then(Value::as_str)
     };
-    let symbol = meta("symbol").unwrap_or_default();
+    let symbol = listed_name(meta("symbol").unwrap_or_default());
     if !is_charted(
         symbol,
         meta("exchangeName"),
@@ -2090,6 +2090,20 @@ mod tests {
                 "{symbol} {kind} {currency}"
             );
         }
+    }
+
+    #[test]
+    fn a_pair_answered_by_its_short_name_is_charted_as_the_pair_asked_for() {
+        for (short, currency) in [("JPY=X", "JPY"), ("CHF=X", "CHF"), ("CAD=X", "CAD")] {
+            let body = market_body(short, "CURRENCY", currency, &[1_794_891_600]);
+            assert!(
+                parse_bars(&body, Timeframe::DAY_1, i64::MAX).is_ok(),
+                "{short}"
+            );
+        }
+        // Yahoo's `EUR=X` is dollars in euros, which is not listed.
+        let body = market_body("EUR=X", "CURRENCY", "EUR", &[1_794_891_600]);
+        assert!(parse_bars(&body, Timeframe::DAY_1, i64::MAX).is_err());
     }
 
     /// 2026-11-17 is a Tuesday; Yahoo stamps a future's day at midnight New York (05:00 UTC), on a

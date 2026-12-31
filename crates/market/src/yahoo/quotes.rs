@@ -6,7 +6,7 @@
 use super::Yahoo;
 use super::auth::Auth;
 use super::wire::price as clean;
-use super::wire::{LIST_STATUSES, QUOTE_URL, is_charted, is_symbol, json};
+use super::wire::{LIST_STATUSES, QUOTE_URL, is_charted, is_symbol, json, listed_name};
 use crate::error::ProviderError;
 use crate::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use crate::venue::ticker::number as raw_number;
@@ -65,6 +65,7 @@ fn parse(
         let Some(symbol) = entry.get("symbol").and_then(Value::as_str) else {
             continue;
         };
+        let symbol = listed_name(symbol);
         let text = |name: &str| entry.get(name).and_then(Value::as_str);
         if !is_charted(
             symbol,
@@ -196,6 +197,15 @@ mod tests {
         assert_eq!(aapl.volume_kind, Some(VolumeKind::Shares));
         // The market is open: Yahoo's extended price belongs to a break that is over.
         assert_eq!(aapl.extended, None);
+    }
+
+    #[test]
+    fn a_pair_quoted_by_its_short_name_is_priced_as_the_pair_asked_for() {
+        let body = r#"{"quoteResponse":{"result":[{"symbol":"JPY=X","quoteType":"CURRENCY",
+            "currency":"JPY","regularMarketPrice":157.2}]}}"#;
+        let (quotes, rejected) = parse(body, OPEN).expect("quotes");
+        assert!(rejected.is_empty());
+        assert_eq!(quotes["USDJPY=X"].price, 157.2);
     }
 
     #[test]
