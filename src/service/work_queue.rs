@@ -606,6 +606,37 @@ mod tests {
         wait_for_repaint(&repaints);
     }
 
+    /// What the handle of `job` says from inside the call that asks for a frame, so what the frame
+    /// it wakes can see: the answer, and whether one may still come.
+    fn seen_when_woken(job: fn() -> u8) -> (Option<u8>, bool) {
+        let queue = WorkQueue::new(1);
+        let handle = Arc::new(Mutex::new(None::<Pending<u8>>));
+        let read = Arc::clone(&handle);
+        let (seen, woken) = mpsc::channel();
+        let notify = Notify::new(move || {
+            if let Some(pending) = lock(&read).as_mut() {
+                let _ = seen.send((pending.poll(), pending.is_pending()));
+            }
+        });
+        // The job is held back until its handle is where `notify` reads it.
+        let (release, released) = mpsc::channel::<()>();
+        *lock(&handle) = Some(queue.start(Some(notify), move || {
+            let _ = released.recv();
+            job()
+        }));
+        release.send(()).unwrap();
+        woken
+            .recv_timeout(JOB_DEADLINE)
+            .expect("the job never asked for a repaint")
+    }
+
+    /// A frame woken before the job's end shows would draw nothing new and sleep again.
+    #[test]
+    fn the_frame_a_job_wakes_already_sees_how_it_ended() {
+        assert_eq!(seen_when_woken(|| 7), (Some(7), false));
+        assert_eq!(seen_when_woken(|| panic!("the job failed")), (None, false));
+    }
+
     #[test]
     fn a_job_still_running_is_pending() {
         let queue = WorkQueue::new(1);
