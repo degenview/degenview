@@ -16,7 +16,6 @@
 use super::indicator_hit::Targets;
 use super::source_order::{Source, Stack};
 use super::{ChartCard, View};
-use crate::model::PriceFormat;
 use crate::model::chart;
 use crate::model::chart::kind::{ChartType, PriceSource};
 use crate::model::chart::price_scale::PriceScaleMode;
@@ -25,6 +24,7 @@ use crate::model::overlay::align::{Aligned, align, align_standing};
 use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
 use crate::model::overlay::scale::{Mapping, legend_value, mappings};
 use crate::model::overlay::{ChartOverlay, OverlayId, OverlayList};
+use crate::model::{ChartAppearance, PriceFormat};
 use crate::ui::chart::canvas::CanvasStyle;
 use crate::ui::chart::price_text::{on_color, stack};
 use crate::ui::{
@@ -132,8 +132,14 @@ impl OverlayLine<'_> {
     }
 
     /// The value as the legend, the tag and the crosshair read it: the overlay's own change in
-    /// the relative scale modes (a rebased line has no price of its own there), else its price.
-    pub(super) fn text(&self, value: f64, mode: PriceScaleMode, format: PriceFormat) -> String {
+    /// the relative scale modes (a rebased line has no price of its own there), else its price as
+    /// a chart of that market with this `appearance` writes it.
+    pub(super) fn text(
+        &self,
+        value: f64,
+        mode: PriceScaleMode,
+        appearance: &ChartAppearance,
+    ) -> String {
         match (self.mapping, mode) {
             (
                 Mapping::Main { baseline, .. },
@@ -143,9 +149,16 @@ impl OverlayLine<'_> {
                 legend_value(mode, Some(baseline), value),
                 None,
             ),
-            _ => format.format(value),
+            _ => overlay_price_format(self.overlay, appearance).format(value),
         }
     }
+}
+
+/// How a chart with this `appearance` prints the prices of a compared market: by the market's own
+/// rule, not by that of the market the chart is of.
+pub fn overlay_price_format(overlay: &ChartOverlay, appearance: &ChartAppearance) -> PriceFormat {
+    let market = &overlay.instrument;
+    appearance.market_price_format(PriceFormat::quoted(market.source, &market.symbol))
 }
 
 pub(super) struct OverlayFrame<'a> {
@@ -383,7 +396,6 @@ impl ChartCard {
     ) -> Vec<String> {
         let frame =
             self.overlay_frame(bars, view.start, view.end, chart_type, view.scale.reference);
-        let format = self.appearance.price_format();
         frame
             .lines
             .iter()
@@ -394,7 +406,7 @@ impl ChartCard {
             })
             .filter_map(|line| {
                 let (_, value) = line.last()?;
-                Some(line.text(value, view.scale.mode, format))
+                Some(line.text(value, view.scale.mode, &self.appearance))
             })
             .collect()
     }
@@ -460,7 +472,6 @@ impl ChartCard {
         delayed_tag: Option<TagBand>,
     ) {
         let half = style.tag_half_height();
-        let format = self.appearance.price_format();
         let mode = view.scale.mode;
         let mut axis: Vec<AxisTag<(String, Option<&'static str>, bool)>> = Vec::new();
         let mut inside: Vec<(f32, Color32, String)> = Vec::new();
@@ -478,7 +489,7 @@ impl ChartCard {
             if !plot.y_range().contains(y) {
                 continue;
             }
-            let text = line.text(value, mode, format);
+            let text = line.text(value, mode, &self.appearance);
             match line.mapping {
                 Mapping::Main { .. } => axis.push((y, line.color(), (text, None, false))),
                 _ => inside.push((y, line.color(), text)),

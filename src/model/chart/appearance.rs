@@ -77,13 +77,20 @@ impl From<ChartAppearance> for Stored {
 }
 
 impl ChartAppearance {
-    /// How this chart prints a price on its axis, crosshair, readouts and drawings.
+    /// How this chart prints a price of no market in particular (the settings' preview). A
+    /// market's price, the chart's own or a compared one's, takes [`Self::market_price_format`].
     pub fn price_format(&self) -> PriceFormat {
+        self.market_price_format(PriceFormat::AUTO)
+    }
+
+    /// How this chart prints the prices of a market that is written as `quoted`
+    /// ([`PriceFormat::quoted`]): the places the person pinned, else the places the market is
+    /// quoted in, else by the price's size; in units where the market is a sum of trillions.
+    pub fn market_price_format(&self, quoted: PriceFormat) -> PriceFormat {
         PriceFormat {
-            decimals: self.axis_decimals,
+            decimals: self.axis_decimals.or(quoted.decimals),
             small: self.axis_small_prices,
-            // The market's, not the chart's: the card sets it where it knows the market.
-            in_units: false,
+            in_units: quoted.in_units,
         }
     }
 }

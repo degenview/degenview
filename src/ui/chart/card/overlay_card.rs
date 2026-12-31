@@ -133,7 +133,6 @@ impl ChartCard {
 
         let painter = ui.painter().clone();
         let mode = view.scale.mode;
-        let format = self.appearance.price_format();
         let rows: Vec<Row> = frame
             .lines
             .iter()
@@ -146,11 +145,10 @@ impl ChartCard {
                 let value = if line.state == LineState::Hidden {
                     "hidden".to_owned()
                 } else {
-                    line.values
-                        .get(memo.index)
-                        .copied()
-                        .flatten()
-                        .map_or_else(|| "—".to_owned(), |value| line.text(value, mode, format))
+                    line.values.get(memo.index).copied().flatten().map_or_else(
+                        || "—".to_owned(),
+                        |value| line.text(value, mode, &self.appearance),
+                    )
                 };
                 Row {
                     line,

@@ -38,8 +38,6 @@ impl ChartCard {
         let header_width = ui.available_width();
         let mut controls = self.header_controls.borrow_mut();
         controls.clear();
-        // The body sets the card's own copy; the header is drawn from the market it is given.
-        let places = source.quoted_decimals(symbol);
         // The right end holds the cross and little else. A chart alone in its tab has none, except
         // a CoinMarketCap gauge, which nothing else would remove.
         let closable = self.closable || source == DataSource::CoinMarketCap;
@@ -93,12 +91,10 @@ impl ChartCard {
         let texts = |change: BarChange| {
             priced
                 .then(|| {
-                    let pinned = self.appearance.price_format();
-                    change.text(Some(PriceFormat {
-                        decimals: pinned.decimals.or(places),
-                        in_units: source.quoted_in_units(symbol),
-                        ..pinned
-                    }))
+                    // The body sets the card's own copy; the header is drawn from the market it
+                    // is given.
+                    let quoted = PriceFormat::quoted(source, symbol);
+                    change.text(Some(self.appearance.market_price_format(quoted)))
                 })
                 .into_iter()
                 .chain([change.text(None)])

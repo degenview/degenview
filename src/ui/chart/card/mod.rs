@@ -362,10 +362,8 @@ pub enum ReplayGap {
 }
 
 pub struct ChartCard {
-    /// The places the market last drawn is quoted in (`DataSource::quoted_decimals`).
-    quoted_decimals: Option<u8>,
-    /// Whether the market last drawn is written in units (`DataSource::quoted_in_units`).
-    quoted_in_units: bool,
+    /// How the market last drawn writes its prices (`PriceFormat::quoted`).
+    quoted: PriceFormat,
     /// What one point of the market last drawn is worth (`DataSource::money_point_value`), which
     /// a position drawing sizes by.
     money_point_value: f64,
@@ -635,8 +633,7 @@ pub const PREVIEW_INSTANCE: u64 = 0;
 impl Default for ChartCard {
     fn default() -> Self {
         Self {
-            quoted_decimals: None,
-            quoted_in_units: false,
+            quoted: PriceFormat::AUTO,
             money_point_value: 1.0,
             appearance: ChartAppearance::default(),
             body_rect: Rect::ZERO,
@@ -764,16 +761,10 @@ impl ChartCard {
         self.appearance
     }
 
-    /// How this chart prints its market's prices: the places the person pinned, else the places
-    /// the market is quoted in, else by the price's size; in units where the market is a sum of
-    /// trillions.
+    /// How this chart prints its own market's prices. A compared market has a format of its own
+    /// (`OverlayLine::text`).
     pub fn price_format(&self) -> PriceFormat {
-        let pinned = self.appearance.price_format();
-        PriceFormat {
-            decimals: pinned.decimals.or(self.quoted_decimals),
-            in_units: self.quoted_in_units,
-            ..pinned
-        }
+        self.appearance.market_price_format(self.quoted)
     }
 
     pub fn appearance_mut(&mut self) -> &mut ChartAppearance {
@@ -1342,6 +1333,7 @@ mod view;
 mod width_cache;
 mod zoom_rect;
 pub use bar_marker::Scrolled;
+pub use overlays::overlay_price_format;
 pub use zoom_rect::{ViewMove, ViewStep};
 mod logs_range;
 mod time_axis;

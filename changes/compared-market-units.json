@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 3,
+    "text": {
+      "en": "A compared market's price is now written as on its own chart: TOTAL3 over TOTAL2 reads 595.2B instead of every digit.",
+      "de": "Der Preis eines verglichenen Marktes wird jetzt wie auf seinem eigenen Chart geschrieben: TOTAL3 über TOTAL2 zeigt 595.2B statt aller Ziffern.",
+      "es": "El precio de un mercado comparado ahora se escribe como en su propio gráfico: TOTAL3 sobre TOTAL2 muestra 595.2B en lugar de todas las cifras.",
+      "ru": "Цена сравниваемого рынка теперь пишется так же, как на его собственном графике: TOTAL3 поверх TOTAL2 показывает 595.2B, а не все цифры.",
+      "zh": "对比市场的价格现在与其自身图表的写法一致：在 TOTAL2 上对比 TOTAL3 时显示 5,952亿，而不是全部数字。",
+      "hi": "तुलना किए गए मार्केट की कीमत अब उसके अपने चार्ट जैसी लिखी जाती है: TOTAL2 पर TOTAL3 सभी अंकों के बजाय 595.2B दिखाता है।",
+      "pl": "Cena porównywanego rynku jest teraz zapisywana tak jak na jego własnym wykresie: TOTAL3 na wykresie TOTAL2 pokazuje 595.2B zamiast wszystkich cyfr.",
+      "zh-Hant": "對比市場的價格現在與其自身圖表的寫法一致：在 TOTAL2 上對比 TOTAL3 時顯示 5,952億，而不是全部數字。"
+    }
+  }
+]
