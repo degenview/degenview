@@ -343,20 +343,14 @@ impl ChartCard {
                 Pos2::new(rect.min.x, plot_top),
                 Pos2::new(rect.max.x, plot_bottom),
             );
-            let font = style.price_font();
             // By the shape of the label, not its digits, so a price that ticks does not move
             // the plot.
             let measure_as = |text: &str, bold: bool| {
+                let font = price_text::label_font(painter, style.price_font(), bold);
                 let text = price_text::widest_digits(painter, text, &font);
-                price_text::PriceText::weighted(
-                    painter,
-                    &text,
-                    font.clone(),
-                    style.text_color,
-                    bold,
-                )
-                .size()
-                .x
+                price_text::PriceText::new(painter, &text, font, style.text_color)
+                    .size()
+                    .x
             };
             let measure = |text: &str| measure_as(text, false);
             let mut widest = 0.0f32;
