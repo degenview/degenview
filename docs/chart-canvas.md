@@ -430,8 +430,8 @@ at the foot whatever markers stand there, and are painted over them.
 - **When it is hidden**, rather than mislead: the setting is off; the type is price-based (Renko,
   Kagi, Line Break, Point & Figure, Range: `ChartType::is_time_based`; Heikin Ashi counts down with
   its candle); the market has no clock-cut bars (`DataSource::counts_down_bars_of`: not line charts,
-  CoinGecko, nor a stock whose exchange's hours are not kept (a European or Saudi listing, a
-  Vietnamese or Russian share), an option, nor a formula of stocks; a Yahoo future or currency pair,
+  CoinGecko, nor a stock or index whose exchange's days off are not known (a European, Saudi or
+  Taiwanese listing, `^N225`, `^HSI`, `^TWII`, a Vietnamese or Russian share), an option, nor a formula of stocks; a Yahoo future or currency pair,
   and a share, ETF or index of the US and Toronto exchanges, are the exceptions, their hours being
   known, as are India's); the source publishes no hours and its latest quote does not say the
   market is trading (`DataSource::counts_down_only_while_said_open`: biquote;
@@ -543,7 +543,8 @@ market, not the look.
 - Charts are per-chart settings only; there is no document-wide "apply to every window".
 - The crosshair's price pill and a drawing's price tag paint over the last-price tag, countdown
   row included, as they do over the price alone.
-- No countdown for the stocks of other exchanges (European, Saudi, Vietnamese, Russian), options,
+- No countdown for the stocks of other exchanges (European, Saudi, Taiwanese, Vietnamese, Russian),
+  the indices of Tokyo, Hong Kong and Taipei, options,
   formulas of stocks and Oanda's currencies (no weekend known), and none for CoinGecko. A stock's
   count follows the clock its data has reached (`market_time_ms`), so Alpaca's extended, 24 hour
   and 23 hour charts, whose candles are taken as a quarter hour late, count 15 minutes behind

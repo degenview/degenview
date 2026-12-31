@@ -746,6 +746,15 @@ impl SymbolPicker {
                     .push((rows.items.len(), tr!("Indian indices").to_owned()));
                 rows.items.extend(indian.into_iter().map(Item::Market));
             }
+            let east_asian: Vec<SearchResult> = search::east_asian_indices()
+                .into_iter()
+                .filter(in_scope)
+                .collect();
+            if !east_asian.is_empty() {
+                rows.heads
+                    .push((rows.items.len(), tr!("East Asian indices").to_owned()));
+                rows.items.extend(east_asian.into_iter().map(Item::Market));
+            }
             let caps: Vec<SearchResult> =
                 search::crypto_caps().into_iter().filter(in_scope).collect();
             if !caps.is_empty() {

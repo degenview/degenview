@@ -1,0 +1,30 @@
+[
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "Shares and ETFs of Taiwan, such as 2330.TW and 6488.TWO, and the Nikkei 225, Hang Seng and Taiwan Weighted indices (^N225, ^HSI, ^TWII) can be searched, charted and watched through Yahoo Finance with no key.",
+      "de": "Aktien und ETFs aus Taiwan wie 2330.TW und 6488.TWO sowie die Indizes Nikkei 225, Hang Seng und Taiwan Weighted (^N225, ^HSI, ^TWII) lassen sich über Yahoo Finance ohne Schlüssel suchen, darstellen und beobachten.",
+      "es": "Las acciones y los ETF de Taiwán, como 2330.TW y 6488.TWO, y los índices Nikkei 225, Hang Seng y Taiwan Weighted (^N225, ^HSI, ^TWII) se pueden buscar, graficar y seguir mediante Yahoo Finance, sin clave.",
+      "hi": "ताइवान के शेयर और ETF, जैसे 2330.TW और 6488.TWO, और Nikkei 225, Hang Seng और Taiwan Weighted इंडेक्स (^N225, ^HSI, ^TWII) अब Yahoo Finance से बिना किसी कुंजी के खोजे, चार्ट किए और वॉच किए जा सकते हैं।",
+      "pl": "Akcje i ETF-y z Tajwanu, takie jak 2330.TW i 6488.TWO, oraz indeksy Nikkei 225, Hang Seng i Taiwan Weighted (^N225, ^HSI, ^TWII) można wyszukiwać, wyświetlać na wykresach i obserwować przez Yahoo Finance, bez klucza.",
+      "ru": "Акции и ETF Тайваня, например 2330.TW и 6488.TWO, и индексы Nikkei 225, Hang Seng и Taiwan Weighted (^N225, ^HSI, ^TWII) можно искать, открывать на графиках и отслеживать через Yahoo Finance без ключа.",
+      "zh": "现在无需密钥即可通过 Yahoo Finance 搜索、查看图表并关注台湾的股票和 ETF（例如 2330.TW 和 6488.TWO），以及日经 225、恒生和台湾加权指数（^N225、^HSI、^TWII）。",
+      "zh-Hant": "現在無需金鑰即可透過 Yahoo Finance 搜尋、查看圖表並關注台灣的股票和 ETF（例如 2330.TW 和 6488.TWO），以及日經 225、恆生和台灣加權指數（^N225、^HSI、^TWII）。"
+    }
+  },
+  {
+    "kind": "fixed-rc",
+    "rank": 2,
+    "text": {
+      "en": "Session statistics on 6 to 12 hour candles of Saudi, Vietnamese and Moscow shares now count a day's first candle for that day: before, it could count for the day before.",
+      "de": "Die Sitzungsstatistik auf Kerzen von 6 bis 12 Stunden saudischer, vietnamesischer und Moskauer Aktien zählt die erste Kerze eines Tages jetzt zu diesem Tag: Bisher konnte sie zum Tag davor zählen.",
+      "es": "Las estadísticas de sesión en velas de 6 a 12 horas de acciones saudíes, vietnamitas y de Moscú ahora cuentan la primera vela de un día en ese mismo día: antes podía contar en el día anterior.",
+      "hi": "सऊदी, वियतनामी और मॉस्को के शेयरों की 6 से 12 घंटे की कैंडल पर सेशन के आँकड़े अब दिन की पहली कैंडल को उसी दिन में गिनते हैं: पहले वह एक दिन पहले में गिनी जा सकती थी।",
+      "pl": "Statystyki sesji na świecach od 6 do 12 godzin akcji saudyjskich, wietnamskich i moskiewskich zaliczają teraz pierwszą świecę dnia do tego dnia: wcześniej mogła być zaliczona do dnia poprzedniego.",
+      "ru": "Статистика сессий на свечах от 6 до 12 часов саудовских, вьетнамских и московских акций теперь относит первую свечу дня к этому дню: раньше она могла попасть в предыдущий день.",
+      "zh": "沙特、越南和莫斯科股票 6 至 12 小时 K 线上的交易时段统计现在把一天的第一根 K 线计入当天：此前它可能被计入前一天。",
+      "zh-Hant": "沙烏地、越南和莫斯科股票 6 至 12 小時 K 線上的交易時段統計現在把一天的第一根 K 線計入當天：先前它可能被計入前一天。"
+    }
+  }
+]

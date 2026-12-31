@@ -14,6 +14,7 @@ use crate::market::metatrader;
 use crate::market::option::{self, OptionContract};
 use crate::market::price_step;
 use crate::market::timeframe::Timeframe;
+use crate::market::yahoo_listing::{self, Listing};
 use serde::{Deserialize, Serialize};
 
 /// OANDA's index CFDs named without a number: the Spain 35 and the China H Shares (TradingView
@@ -421,6 +422,15 @@ impl DataSource {
         (self == Self::Yahoo).then(|| index::find(symbol)).flatten()
     }
 
+    /// What the exchange outside the US is like that the market `symbol` names on this source is
+    /// of: a listing's, by its suffix, or an index's, by its entry.
+    pub fn abroad(self, symbol: &str) -> Option<Listing> {
+        if self != Self::Yahoo {
+            return None;
+        }
+        yahoo_listing::find(symbol).or_else(|| self.index(symbol)?.exchange_abroad().copied())
+    }
+
     /// The synthetic index `symbol` names on this source, where this build knows it: Deriv's
     /// `R_75`.
     pub fn synthetic(self, symbol: &str) -> Option<&'static SyntheticIndex> {
@@ -681,7 +691,7 @@ impl DataSource {
     }
 
     /// Whether this source serves US stock listings (Alpaca and Yahoo). A provider may also serve
-    /// markets with another schedule, such as Yahoo's European ETF listings.
+    /// markets with another schedule, such as Yahoo's European listings.
     pub fn trades_us_session(self) -> bool {
         matches!(self, Self::Alpaca | Self::Yahoo | Self::Ibkr)
     }
@@ -730,8 +740,8 @@ impl DataSource {
     }
 
     /// Whether `symbol` is a share or fund listed in the US, on the New York session: what US
-    /// company data (fundamentals, corporate events, options) exists for. A Toronto listing or a
-    /// European ETF Yahoo charts is a [`Self::is_stock`] and none of these.
+    /// company data (fundamentals, corporate events, options) exists for. A Toronto or
+    /// European listing Yahoo charts is a [`Self::is_stock`] and none of these.
     pub fn is_us_stock(self, symbol: &str) -> bool {
         self.is_stock(symbol) && self.market_grid(symbol) == Grid::UsEquities
     }
@@ -981,13 +991,8 @@ impl DataSource {
         if let Some(currency) = self.contract_currency(symbol) {
             return currency.to_owned();
         }
-        if let Some(index) = self.index(symbol) {
-            return index.currency().to_owned();
-        }
-        if self == Self::Yahoo
-            && let Some(currency) = crate::market::yahoo_listing::currency(symbol)
-        {
-            return currency.to_owned();
+        if let Some(listing) = self.abroad(symbol) {
+            return listing.currency.to_owned();
         }
         if self == Self::Vci {
             return "VND".to_owned();
@@ -1074,8 +1079,9 @@ impl DataSource {
     }
 
     /// The currency a price of `symbol` is written with, `None` for a formula, whose value is no
-    /// sum of money, and for an index or a future on one quoted in its points: its level is written as a bare number, though `syminfo.currency` still reads dollars (dong for Vietnam's futures). A crypto market
-    /// cap is a sum of dollars and says so; a dominance is a percent, a bare number.
+    /// sum of money, and for an index or a future on one quoted in its points: its level is
+    /// written as a bare number, though `syminfo.currency` still reads dollars (yen for the Nikkei
+    /// 225, dong for Vietnam's futures). A crypto market cap is a sum of dollars and says so; a dominance is a percent, a bare number.
     pub fn written_currency(self, symbol: &str) -> Option<String> {
         if self == Self::Custom {
             return custom::find(symbol).and_then(|market| market.currency.clone());
@@ -1357,8 +1363,14 @@ mod tests {
         // Stocks keep theirs, and the list is Yahoo's.
         assert_eq!(yahoo.market_grid("AAPL"), Grid::UsEquities);
         assert_eq!(yahoo.market_grid("DCAM.PA"), Grid::WeekdayUtc);
-        // A fund on a European exchange is a stock, but not a US one: no fundamentals or options.
-        assert!(yahoo.is_stock("DCAM.PA") && !yahoo.is_us_stock("DCAM.PA"));
+        // A share or fund on a European exchange is a stock, but not a US one: no fundamentals or
+        // options.
+        for symbol in ["DCAM.PA", "ASML.AS", "NESN.SW"] {
+            assert!(
+                yahoo.is_stock(symbol) && !yahoo.is_us_stock(symbol),
+                "{symbol}"
+            );
+        }
         assert!(yahoo.is_us_stock("AAPL") && DataSource::Alpaca.is_us_stock("AAPL"));
         assert!(!yahoo.is_us_stock("^GSPC"));
         // A Toronto share is a stock in Canadian dollars on its own session, with no US company
@@ -1411,6 +1423,20 @@ mod tests {
         assert!(
             !yahoo.has_extended_hours("ECOPETROL.CL") && yahoo.sessions("ECOPETROL.CL").is_empty()
         );
+        // A Taiwanese share is a stock in Taiwan dollars on the Taipei clock, likewise.
+        for symbol in ["2330.TW", "6488.TWO"] {
+            assert!(
+                yahoo.is_stock(symbol) && !yahoo.is_us_stock(symbol),
+                "{symbol}"
+            );
+            assert_eq!(
+                yahoo.market_grid(symbol),
+                Grid::Zoned(&crate::market::bucket::TAIPEI_ZONE)
+            );
+            assert_eq!(yahoo.price_currency(symbol), "TWD");
+            assert_eq!(yahoo.written_currency(symbol).as_deref(), Some("TWD"));
+            assert!(yahoo.sessions(symbol).is_empty(), "{symbol}");
+        }
         // Which exchange's hours a market keeps: its own where no session grid says them.
         use crate::market::schedule;
         for (source, symbol, hours) in [
@@ -1420,6 +1446,11 @@ mod tests {
                 Some(&schedule::CENTRAL_EUROPE),
             ),
             (DataSource::Yahoo, "2222.SR", Some(&schedule::TADAWUL)),
+            (DataSource::Yahoo, "2330.TW", Some(&schedule::TAIWAN)),
+            (DataSource::Yahoo, "^TWII", Some(&schedule::TAIWAN)),
+            (DataSource::Yahoo, "^n225", Some(&schedule::TOKYO)),
+            (DataSource::Yahoo, "^HSI", Some(&schedule::HONG_KONG)),
+            (DataSource::Yahoo, "^GSPC", None),
             (DataSource::Yahoo, "RY.TO", None),
             (DataSource::Yahoo, "AAPL", None),
             (DataSource::Alpaca, "2222.SR", None),
@@ -1487,6 +1518,33 @@ mod tests {
         }
     }
 
+    /// An index abroad is on its exchange's clock and in its currency, where a US one is on New
+    /// York's and in dollars, and is a bare number on both.
+    #[test]
+    fn an_index_abroad_keeps_the_clock_and_the_currency_of_its_exchange() {
+        use crate::market::bucket::{HONG_KONG_ZONE, TAIPEI_ZONE, TOKYO_ZONE};
+        let yahoo = DataSource::Yahoo;
+        for (symbol, zone, currency) in [
+            ("^N225", &TOKYO_ZONE, "JPY"),
+            ("^HSI", &HONG_KONG_ZONE, "HKD"),
+            ("^TWII", &TAIPEI_ZONE, "TWD"),
+        ] {
+            assert_eq!(yahoo.market_grid(symbol), Grid::Zoned(zone), "{symbol}");
+            assert_eq!(yahoo.price_currency(symbol), currency, "{symbol}");
+            assert_eq!(yahoo.written_currency(symbol), None, "{symbol}");
+            assert_eq!(yahoo.quoted_decimals(symbol), Some(2), "{symbol}");
+            assert_eq!(yahoo.syminfo_kind(symbol), "index", "{symbol}");
+            assert!(yahoo.is_index(symbol) && !yahoo.is_stock(symbol));
+            assert!(!yahoo.has_extended_hours(symbol), "{symbol}");
+            for length in [Timeframe::MINUTE_5, Timeframe::DAY_1] {
+                assert!(!yahoo.provides_volume(symbol, length), "{symbol}");
+            }
+            // The entry is Yahoo's.
+            assert_eq!(DataSource::Alpaca.abroad(symbol), None, "{symbol}");
+        }
+        assert_eq!(yahoo.abroad("^GSPC"), None);
+    }
+
     #[test]
     fn a_delay_belongs_to_a_market_not_to_its_provider() {
         let quarter = Some(std::time::Duration::from_secs(900));
@@ -1497,13 +1555,60 @@ mod tests {
         }
         // The list is Yahoo's: another source's market of that name is not late.
         assert_eq!(DataSource::Binance.data_delay("^VIX"), None);
-        // Settled bars must still be asked for until the late ones have arrived.
-        for source in DataSource::ALL {
-            for symbol in ["^VIX", "^RUT", "AAPL", "GC=F", "ZC=F"] {
-                let delay = source.data_delay(symbol).unwrap_or_default();
-                assert!(delay.as_secs() < 20 * 60, "{source:?} {symbol}");
+    }
+
+    /// The longer of what Yahoo's quotes and its list of exchanges state, for a share and an ETF
+    /// (Vienna's two are shares).
+    #[test]
+    fn a_market_abroad_is_as_late_as_yahoo_says_its_exchange_is() {
+        const MINUTE: i64 = 60_000;
+        for (symbols, minutes) in [
+            (["ASML.AS", "IWDA.AS"], 15),
+            (["MC.PA", "WLD.PA"], 15),
+            (["ABI.BR", "BEL.BR"], 15),
+            (["SAP.DE", "SXR8.DE"], 15),
+            (["SAN.MC", "LYXIB.MC"], 15),
+            (["VOE.VI", "EBS.VI"], 15),
+            (["ENI.MI", "SWDA.MI"], 20),
+            (["NESN.SW", "CHDVD.SW"], 30),
+            (["2222.SR", "1120.SR"], 15),
+            (["ECOPETROL.CL", "ISA.CL"], 20),
+        ] {
+            for symbol in symbols {
+                let delay = DataSource::Yahoo.data_delay(symbol);
+                assert_eq!(
+                    delay.map(|delay| delay.as_secs()),
+                    Some(minutes as u64 * 60),
+                    "{symbol}"
+                );
+                // A bar has not closed before what traded in it has arrived.
+                let closes = 100 * MINUTE;
+                let reached =
+                    |now| DataSource::Yahoo.market_time_ms(symbol, SessionMode::Regular, now);
+                assert!(reached(closes + minutes * MINUTE - 1) < closes, "{symbol}");
+                assert_eq!(reached(closes + minutes * MINUTE), closes, "{symbol}");
             }
         }
+        for (symbol, minutes) in [
+            ("2330.TW", 20),
+            ("0050.TW", 20),
+            ("6488.TWO", 20),
+            ("^TWII", 20),
+            ("^N225", 30),
+            ("^HSI", 15),
+        ] {
+            let delay = DataSource::Yahoo.data_delay(symbol);
+            assert_eq!(
+                delay.map(|delay| delay.as_secs()),
+                Some(minutes * 60),
+                "{symbol}"
+            );
+        }
+        // Toronto's are current, and the suffix says nothing to another provider.
+        for symbol in ["RY.TO", "DEF.V"] {
+            assert_eq!(DataSource::Yahoo.data_delay(symbol), None, "{symbol}");
+        }
+        assert_eq!(DataSource::Alpaca.data_delay("SAP.DE"), None);
     }
 
     #[test]

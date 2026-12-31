@@ -447,6 +447,10 @@ msgid ""
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid "A day is a UTC date: this exchange opens and closes within one."
+msgstr ""
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid ""
 "A day is a UTC date: this exchange trades from 09:00 to 17:30 in Central "
 "European time."
@@ -8041,6 +8045,14 @@ msgstr ""
 msgid "Earnings yield"
 msgstr ""
 
+#: src/model/session_stats/mod.rs
+msgid "East Asian exchange days"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "East Asian indices"
+msgstr ""
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Economic"
 msgstr ""
@@ -14370,6 +14382,10 @@ msgstr ""
 
 #: src/model/watchlist/text.rs
 msgid "Not an index DegenView charts"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "Not a Paris, Amsterdam or Brussels listing DegenView knows"
 msgstr ""
 
 #: src/pine_studio/ai/host.rs

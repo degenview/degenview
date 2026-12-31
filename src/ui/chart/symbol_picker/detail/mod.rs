@@ -587,6 +587,7 @@ fn status(result: &SearchResult, quote: Option<&WatchlistQuote>) -> Option<(&'st
                 | MarketHours::SaudiDays
                 | MarketHours::ColombianDays
                 | MarketHours::IndianDays
+                | MarketHours::EastAsianDays
         )
         // biquote publishes no hours and shuts some of its tokens too, and neither does a
         // broker's terminal: only its quote says.

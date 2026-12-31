@@ -331,6 +331,9 @@ fn footer(ui: &mut Ui, stats: &Stats, setting: &Setting) {
             tr!("A day is a UTC date: India's National Stock Exchange trades from 09:15 to 15:30 in Mumbai.")
                 .to_owned()
         }
+        MarketHours::EastAsianDays => {
+            tr!("A day is a UTC date: this exchange opens and closes within one.").to_owned()
+        }
         MarketHours::ExchangeDays => {
             tr!("A day is a UTC date: this exchange trades from 09:00 to 17:30 in Central European time.")
                 .to_owned()

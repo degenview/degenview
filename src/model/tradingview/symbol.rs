@@ -54,7 +54,7 @@ impl TvSymbol {
     /// The provider that serves this exchange, if one does. A US stock's is Alpaca; without a
     /// key the matcher goes on to [`keyless_stock_name`].
     pub fn source(&self) -> Option<DataSource> {
-        venue::source_for_prefix(self.exchange(), DataSource::Alpaca)
+        venue::source_for_ticker(self.exchange(), self.ticker(), DataSource::Alpaca)
     }
 
     /// A perpetual or a dated future. The only ones a provider here lists are Binance's,
@@ -143,8 +143,10 @@ pub fn native_name(symbol: &TvSymbol) -> Option<(DataSource, String)> {
     }
     match source {
         DataSource::Alpaca => Some((source, symbol.ticker().to_owned())),
-        // A Toronto exchange's ticker is Yahoo's with a suffix after it.
-        DataSource::Yahoo if yahoo_listing::suffix_of(symbol.exchange()).is_some() => {
+        // The ticker of an exchange Yahoo names by suffix is Yahoo's with that suffix after it.
+        DataSource::Yahoo
+            if yahoo_listing::suffix_for(symbol.exchange(), symbol.ticker()).is_some() =>
+        {
             venue::parse(&symbol.0, source).map(|query| (source, query.symbol))
         }
         // TradingView's own exchange for them: the list is TradingView's tickers, so a name it
@@ -208,6 +210,13 @@ mod tests {
             ("TSX:RY", DataSource::Yahoo, "RY.TO"),
             ("TSX:BBD.B", DataSource::Yahoo, "BBD-B.TO"),
             ("TSXV:DEF", DataSource::Yahoo, "DEF.V"),
+            ("XETR:SAP", DataSource::Yahoo, "SAP.DE"),
+            ("EURONEXT:ASML", DataSource::Yahoo, "ASML.AS"),
+            ("SIX:NESN", DataSource::Yahoo, "NESN.SW"),
+            ("TWSE:2330", DataSource::Yahoo, "2330.TW"),
+            ("TPEX:6488", DataSource::Yahoo, "6488.TWO"),
+            ("TWSE:TAIEX", DataSource::Yahoo, "^TWII"),
+            ("TWSE:IX0001", DataSource::Yahoo, "^TWII"),
         ] {
             assert_eq!(
                 native_name(&symbol(tv)),
@@ -307,6 +316,14 @@ mod tests {
                 source != DataSource::CryptoCap,
                 "{source:?}"
             );
+        }
+    }
+
+    #[test]
+    fn an_index_listed_beside_an_exchanges_shares_is_served_by_none() {
+        for text in ["XETR:DAX", "SIX:SMI", "VIE:ATX", "BME:IBC"] {
+            assert_eq!(symbol(text).source(), None, "{text}");
+            assert_eq!(native_name(&symbol(text)), None, "{text}");
         }
     }
 

@@ -311,6 +311,37 @@ mod tests {
         assert!(crypto.is_market_open);
     }
 
+    /// Until the open's own prices arrive the newest is yesterday's close, which fills nothing.
+    #[test]
+    fn a_late_exchange_is_sent_as_closed_until_its_open_has_arrived() {
+        let at = |text: &str| {
+            degenview_market_core::calendar::parse_iso8601(&format!("2026-12-02T{text}:00Z"))
+                .unwrap()
+        };
+        // Wednesday 2 December 2026: 09:00 in Central Europe is 08:00 UTC.
+        for (symbol, time, open) in [
+            ("ASML.AS", "08:14", false),
+            ("ASML.AS", "08:15", true),
+            ("DCAM.PA", "08:14", false),
+            ("NESN.SW", "08:29", false),
+            ("NESN.SW", "08:30", true),
+            // Its last trades are still arriving after the 17:30 close.
+            ("ASML.AS", "16:44", true),
+            ("ASML.AS", "16:45", false),
+        ] {
+            let now = at(time);
+            let quote = paper_quote(
+                format!("yahoo:{symbol}"),
+                (symbol, DataSource::Yahoo),
+                100.0,
+                Some(now),
+                now,
+            )
+            .expect("quote");
+            assert_eq!(quote.is_market_open, open, "{symbol} {time}");
+        }
+    }
+
     #[test]
     fn a_snapshot_of_an_old_tick_is_stamped_with_the_ticks_time() {
         let tick = WatchlistQuote {
