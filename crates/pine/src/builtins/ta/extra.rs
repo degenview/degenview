@@ -43,7 +43,7 @@ pub enum Fold {
     /// (`None` until the first value). The state remembers how many bars it has folded in, so a
     /// bar where the script did not read the variable is caught up from the committed history.
     Running(fn(&Kline, Option<&Kline>, Option<f64>) -> f64),
-    /// Anchored to the UTC day, so it keeps more than a total: [`super::evaluate_vwap_variable`].
+    /// Anchored to the trading day, so it keeps more than a total: [`super::evaluate_vwap_variable`].
     Anchored,
 }
 

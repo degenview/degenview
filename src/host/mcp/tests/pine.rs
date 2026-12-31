@@ -192,7 +192,7 @@ fn a_report_carries_the_charts_own_numbers_and_the_context_that_made_them() {
     // Every trade here closes at a bar's close, so the drawdown is the curve's own.
     let mut extremes = EquityExtremes::starting_at(1000.0);
     for &equity in &strategy.equity {
-        extremes.include(equity);
+        extremes.include_marked(equity, equity);
     }
     strategy.intrabar = extremes;
     strategy.risk = degenview_pine::strategy::risk::RiskFigures {

@@ -518,7 +518,9 @@ pub struct Broker {
     realized: f64,
     pub orders: Vec<Order>,
     equity_curve: Log<f64>,
-    extremes: super::EquityExtremes,
+    /// The highest equity at a bar's close (at least the initial capital), which the
+    /// `strategy.risk.max_drawdown` rule measures from.
+    peak_equity: f64,
     /// What `strategy.max_drawdown` and `max_runup` read, fed wherever the price reaches and
     /// wherever a fill changes the net profit.
     marked: super::EquityExtremes,
@@ -543,7 +545,8 @@ pub struct Broker {
 
 impl Broker {
     pub fn new(settings: StrategySettings) -> Self {
-        let extremes = super::EquityExtremes::starting_at(settings.initial_capital);
+        let marked = super::EquityExtremes::starting_at(settings.initial_capital);
+        let peak_equity = settings.initial_capital;
         let daily = super::risk::DailyEquity::starting_at(settings.initial_capital);
         Self {
             settings,
@@ -555,8 +558,8 @@ impl Broker {
             realized: 0.0,
             orders: Vec::new(),
             equity_curve: Log::default(),
-            extremes,
-            marked: extremes,
+            peak_equity,
+            marked,
             daily,
             last_close: 0.0,
             mark: 0.0,
@@ -685,13 +688,15 @@ impl Broker {
         self.last_close = close;
         let equity = self.equity(close);
         self.equity_curve.push(equity);
-        self.extremes.include(equity);
+        self.peak_equity = self.peak_equity.max(equity);
         self.mark_equity(close);
         self.daily.include(self.bar_time, until, equity);
     }
 
-    /// The drawdown and run-up up to the bar being run, at `price`.
+    /// The drawdown and run-up up to the bar being run, at `price`, which counts on its tick as
+    /// everywhere else: a maximum must not read higher now than what is kept of it.
     pub fn equity_extremes(&self, price: f64) -> super::EquityExtremes {
+        let price = on_tick(price, self.mintick, Tick::Nearest);
         let realized = self.settings.initial_capital + self.net_profit();
         let mut extremes = self.marked;
         extremes.include_marked(realized, realized + self.open_profit(price));
@@ -777,11 +782,11 @@ impl Broker {
         if self.halt == Halt::Forever {
             return;
         }
-        let drawdown = self.extremes.peak() - equity;
+        let drawdown = self.peak_equity - equity;
         let forever = self
             .risk
             .max_drawdown
-            .is_some_and(|limit| limit.reached(drawdown, self.extremes.peak()))
+            .is_some_and(|limit| limit.reached(drawdown, self.peak_equity))
             || self.risk.max_consecutive_loss_days.is_some_and(|days| {
                 // Today counts when it is a loss so far.
                 let today = usize::from(equity < day.start_equity - EPSILON);
@@ -2612,6 +2617,11 @@ mod tests {
         // 200 down at 80 on the way; the close alone shows 10.
         assert_eq!(broker.report().max_drawdown().0, 200.0);
         assert_eq!(broker.equity_extremes(99.0).max_drawdown, 200.0);
+        // A close between two ticks counts on its tick in both.
+        step(&mut broker, bar(110.0, 110.004, 110.0, 110.004), 2);
+        let read = broker.equity_extremes(110.004);
+        assert_eq!(read, broker.report().intrabar);
+        assert_eq!(read.max_runup, 100.0);
     }
 
     #[test]

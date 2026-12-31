@@ -700,9 +700,9 @@ pub fn evaluate_barssince(condition: &RuntimeValue, state: &mut State) -> Runtim
 
 /// `ta.vwap(source, anchor, stdev_mult)`: volume-weighted average price, restarting each trading
 /// day of `grid` (the UTC day, a US stock's session date, a currency pair's or a CME future's day
-/// from 17:00 New York, a zoned market's local date) unless the script passes its own `anchor`. With a multiplier it is `[vwap, upper, lower]` using
-/// the volume-weighted standard deviation. The state holds `[Σ price·volume, Σ volume,
-/// Σ price²·volume, day]`.
+/// from 17:00 New York, a zoned market's local date) unless the script passes its own `anchor`.
+/// With a multiplier it is `[vwap, upper, lower]` using the volume-weighted standard deviation.
+/// The state holds `[Σ price·volume, Σ volume, Σ price²·volume, day]`.
 ///
 /// `anchor` is `None` when the script passed none. One it did pass gives `na` until it is first
 /// true, and a missing `price` leaves the sums, and so the average, `na` until the next anchor
@@ -717,7 +717,7 @@ pub fn evaluate_vwap(
 ) -> RuntimeValue {
     // TradingView's default anchor is the session's day, which is not the UTC date on a stock's
     // longer hours, a currency pair, a future or a market in another zone.
-    let day = grid.dated_ms(bar.open_time).div_euclid(86_400_000) as f64;
+    let day = grid.trading_day(bar.open_time) as f64;
     let missing = || match multiplier {
         Some(_) => RuntimeValue::Tuple(vec![RuntimeValue::Na; 3]),
         None => RuntimeValue::Na,

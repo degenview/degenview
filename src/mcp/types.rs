@@ -538,9 +538,14 @@ pub struct PineReportMetrics {
     pub profit_factor: Option<f64>,
     pub average_trade: Option<f64>,
     pub final_equity: Option<f64>,
-    /// Fractional return on the initial capital (0.1 = 10%).
+    /// Fractional return on the initial capital (0.1 = 10%), the open position included, which
+    /// `net_profit` leaves out.
     pub return_fraction: Option<f64>,
+    /// The largest fall, in money, from the highest equity of closed trades, prices inside bars
+    /// included.
     pub max_drawdown: Option<f64>,
+    /// The largest such fall as a fraction of its peak, which can be another fall than
+    /// `max_drawdown`.
     pub max_drawdown_fraction: Option<f64>,
     pub open_profit: Option<f64>,
     pub open_trades: usize,
@@ -550,8 +555,8 @@ pub struct PineReportMetrics {
     /// The same returns above the risk-free rate over their downside deviation. Null when none fell
     /// short of that rate.
     pub sortino_ratio: Option<f64>,
-    /// `annualized_return` over the deepest fall from a peak as a fraction of that peak, which can
-    /// be another fall than `max_drawdown`, the largest in money.
+    /// `annualized_return` over the deepest fall of the equity at bar closes, as a fraction of its
+    /// peak. Not `max_drawdown_fraction`, which also counts prices inside bars.
     pub calmar_ratio: Option<f64>,
     /// The daily returns of the equity above zero, summed, over those below it. A bar longer than a
     /// day gives one return. Null under 30 of them, as is `annualized_volatility`.
