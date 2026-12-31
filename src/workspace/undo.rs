@@ -437,11 +437,16 @@ impl ChartWorkspace {
         }
         // The chart has to know the tab's layout and show what others shared before it edits.
         self.follow_shared_drawings();
-        // The toolbar's restyle (and Paste style) sets what the tool's next drawing looks like. A
-        // restyle of several sorts those, and says nothing of how a tool is to draw.
-        if let [DrawingCommand::Style { drawing, .. }] = commands.as_slice() {
-            self.remember_restyle([drawing]);
-        }
+        // The toolbar's restyle of one drawing (and Paste style) sets what the tool's next drawing
+        // looks like.
+        self.remember_restyle(commands.iter().filter_map(|command| match command {
+            DrawingCommand::Style {
+                drawing,
+                remember: true,
+                ..
+            } => Some(drawing),
+            _ => None,
+        }));
         let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) else {
             return;
         };
@@ -836,6 +841,7 @@ mod tests {
         let style = DrawingCommand::Style {
             id: 3,
             drawing: drawing.clone(),
+            remember: true,
         };
         assert_eq!(restyled_drawings(std::slice::from_ref(&style)), [3]);
         assert_eq!(restyled_drawings(&[style.clone(), style.clone()]), [3, 3]);
@@ -962,7 +968,11 @@ mod tests {
             let mut style = *drawing.style().expect("style");
             style.stroke.width = width;
             drawing.set_style(style);
-            DrawingCommand::Style { id: 1, drawing }
+            DrawingCommand::Style {
+                id: 1,
+                drawing,
+                remember: true,
+            }
         };
         // Dragging a colour picker sends one restyle per frame.
         for width in [3.0, 4.0, 5.0, 6.0] {
@@ -1006,13 +1016,19 @@ mod tests {
             let mut style = *drawing.style().expect("style");
             style.stroke.width = width;
             drawing.set_style(style);
-            DrawingCommand::Style { id, drawing }
+            DrawingCommand::Style {
+                id,
+                drawing,
+                remember: false,
+            }
         };
         let own = Tool::Rectangle.default_style().stroke.width;
         // The second drawing has the first width picked already, and changes only later.
         workspace.apply_drawing_commands(chart, vec![restyle(1, 6.0), restyle(2, own)]);
         workspace.apply_drawing_commands(chart, vec![restyle(1, 8.0), restyle(2, 8.0)]);
         assert_eq!(workspace.history.undo.len(), 1);
+        // A control only one of them has (a fill among lines) is still a restyle of several.
+        workspace.apply_drawing_commands(chart, vec![restyle(1, 9.0)]);
         assert!(workspace.drawing_templates().defaults().is_empty());
 
         workspace.undo(&egui::Context::default());
@@ -1031,7 +1047,14 @@ mod tests {
         let mut style = *drawing.style().expect("style");
         style.stroke.width = 4.0;
         drawing.set_style(style);
-        workspace.apply_drawing_commands(chart, vec![DrawingCommand::Style { id: 1, drawing }]);
+        workspace.apply_drawing_commands(
+            chart,
+            vec![DrawingCommand::Style {
+                id: 1,
+                drawing,
+                remember: true,
+            }],
+        );
 
         let defaults = workspace.drawing_templates().defaults().clone();
         assert_eq!(defaults[&Tool::Rectangle].stroke.width, 4.0);
@@ -1047,6 +1070,7 @@ mod tests {
             vec![DrawingCommand::Style {
                 id: 1,
                 drawing: rectangle(1, 100),
+                remember: true,
             }],
         );
         assert!(other.drawing_templates().defaults().is_empty());

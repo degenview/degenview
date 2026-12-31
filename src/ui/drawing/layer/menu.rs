@@ -390,6 +390,7 @@ impl DrawingLayer {
             .extend(restyled.into_iter().map(|drawing| DrawingCommand::Style {
                 id: drawing.id(),
                 drawing,
+                remember: ids.len() == 1,
             }));
         if let Some(action) = action {
             self.run(action, &ids, None, frame, proj);
@@ -1073,6 +1074,7 @@ impl DrawingLayer {
                         frame.commands.push(DrawingCommand::Style {
                             id: changed.id(),
                             drawing: changed,
+                            remember: true,
                         });
                     }
                 }

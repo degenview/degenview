@@ -1039,6 +1039,8 @@ impl DrawingLayer {
         self.pending_cell = None;
         self.table_cell = None;
         self.menu = None;
+        // Nothing holds the chart to a pane now: the one it was on may be gone.
+        self.engaged = None;
     }
 
     /// Ends a move under way before an undo or redo, and returns what to store first: a held
