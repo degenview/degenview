@@ -101,7 +101,14 @@ impl DegenViewApp {
                         };
                         match &mut *content {
                             TabContent::Chart(workspace) if workspace.id() == focused => {
-                                workspace.save_layout(ctx);
+                                if workspace.code_editor_has_keyboard()
+                                    && let Some(editor) = workspace.code_editor_mut()
+                                {
+                                    editor.request_save();
+                                    ctx.request_repaint();
+                                } else {
+                                    workspace.save_layout(ctx);
+                                }
                                 break;
                             }
                             TabContent::Pine(pine) if pine.id() == focused => {
@@ -136,11 +143,12 @@ impl DegenViewApp {
                     }
                 }
                 AppAction::OpenPortfolio => self.open_portfolio(ctx),
-                AppAction::OpenPine => self.open_pine(ctx),
                 AppAction::ScriptsImported => self.sync.note_scripts_changed(),
                 AppAction::ChooseTradingViewImport => self.import_tradingview(Start::Choose, ctx),
                 AppAction::OpenSetupAssistant => self.open_setup_assistant(ctx),
-                AppAction::OpenPineSource(target) => self.open_pine_source(ctx, &target),
+                AppAction::MovePineEditor { tab, new_window } => {
+                    self.move_pine_editor(ctx, tab, new_window);
+                }
                 AppAction::OpenAlpacaSettings => {
                     self.open_settings_page(ctx, SettingsHost::open_alpaca);
                 }
@@ -281,14 +289,10 @@ impl DegenViewApp {
     }
 
     pub(super) fn request_quit(&mut self, ctx: &egui::Context) {
-        let asking =
-            self.tabs
-                .slots()
-                .iter()
-                .find_map(|tab| match &mut *tab.content.lock().ok()? {
-                    TabContent::Pine(pine) => pine.begin_exit(ExitReason::Quit).then(|| pine.id()),
-                    _ => None,
-                });
+        let asking = self.tabs.slots().iter().find_map(|tab| {
+            let mut content = tab.content.lock().ok()?;
+            content.begin_exit(ExitReason::Quit).then(|| content.id())
+        });
         match asking {
             Some(id) => self.tabs.show(ctx, id),
             None => ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Close),
@@ -303,7 +307,7 @@ impl DegenViewApp {
         self.reopen_on_exit = false;
         for tab in self.tabs.slots() {
             if let Ok(mut content) = tab.content.lock()
-                && let TabContent::Pine(pine) = &mut *content
+                && let Some(pine) = content.pine_mut()
             {
                 pine.cancel_exit();
             }

@@ -544,8 +544,8 @@ fn report_says_what_it_holds() {
 
 /// A finished profile of a small script, to draw.
 fn finished_profile() -> crate::pine_studio::profiler::Profile {
-    use crate::pine_studio::preview::RunIdentity;
     use crate::pine_studio::profiler::{Profile, ProfileKey};
+    use crate::pine_studio::run_bars::RunIdentity;
     let body =
         "sq(x) =>\n    x * x\ntotal = 0.0\nfor i = 1 to 20\n    total += sq(i)\nplot(total)\n";
     let source = format!("//@version=6\nindicator(\"T\")\n{body}");

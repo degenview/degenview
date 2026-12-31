@@ -165,7 +165,7 @@ fn index_field(ui: &mut Ui, context: &mut Context<'_>, bars: usize, armed_bar: O
     }
 }
 
-/// "Select bar": wait for a click on a candle of the preview chart.
+/// "Select bar": wait for a click on a candle of the chart.
 fn select_button(ui: &mut Ui, context: &mut Context<'_>) {
     let picking = context.panel.picking_bar;
     let button = kit::push_button(
@@ -179,9 +179,9 @@ fn select_button(ui: &mut Ui, context: &mut Context<'_>) {
         true,
     )
     .on_hover_text(if picking {
-        tr!("Click a candle on the preview chart, or press Esc to cancel")
+        tr!("Click a candle on the chart, or press Esc to cancel")
     } else {
-        tr!("Click a candle on the preview chart to stop at its bar")
+        tr!("Click a candle on the chart to stop at its bar")
     });
     if picking {
         ui.painter().rect_stroke(

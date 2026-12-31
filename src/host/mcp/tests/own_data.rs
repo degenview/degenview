@@ -30,12 +30,7 @@ impl McpTabs for One {
         visit(&self.0.borrow(), true);
     }
 
-    fn find_in_pine_studios<R>(
-        &self,
-        _find: impl FnMut(&mut crate::pine_studio::PineStudio) -> Option<R>,
-    ) -> Option<R> {
-        None
-    }
+    fn each_pine_editor(&self, _visit: impl FnMut(&mut crate::pine_studio::PineStudio)) {}
 }
 
 fn candles(chart_id: u64) -> McpCommand {

@@ -44,6 +44,8 @@ pub struct ToolbarInput<'a> {
     pub active_layout: Option<u64>,
     pub watchlist_visible: bool,
     pub market_flow_visible: bool,
+    /// The Pine editor is docked beside the charts.
+    pub pine_editor_visible: bool,
     pub news_visible: bool,
     /// Doji's window is open.
     pub doji_visible: bool,
@@ -122,7 +124,7 @@ pub enum ToolbarAction {
     ToggleDoji,
     ToggleObjectTree,
     OpenPortfolio,
-    OpenPineStudio,
+    TogglePineEditor,
     /// Open the indicator picker for the focused chart.
     OpenIndicators,
     /// Open the focused chart's settings sheet.
@@ -436,9 +438,10 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
                 .on_click(ToolbarAction::OpenPortfolio),
         ),
         Item::Button(
-            Button::new("pine-studio", "Pine Studio")
+            Button::new("pine-editor", tr!("Pine Editor"))
                 .icon(Icon::AngleBrackets)
-                .on_click(ToolbarAction::OpenPineStudio),
+                .active(input.pine_editor_visible)
+                .on_click(ToolbarAction::TogglePineEditor),
         ),
         Item::Separator,
         Item::Button(
@@ -744,6 +747,7 @@ mod tests {
             active_layout: None,
             watchlist_visible: true,
             market_flow_visible: false,
+            pine_editor_visible: false,
             news_visible: false,
             doji_visible: false,
             object_tree_visible: false,

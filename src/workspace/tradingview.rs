@@ -31,6 +31,7 @@ impl ChartWorkspace {
             || self.tradingview.is_some()
             || self.script_setups.dialog_open()
             || self.go_to.is_open()
+            || self.code_editor_has_modal()
     }
 
     pub(super) fn show_tradingview_import(

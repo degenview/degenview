@@ -9,6 +9,7 @@ pub mod ai;
 mod bar;
 mod commands;
 pub mod debug;
+mod dock;
 pub mod drawer;
 pub mod editor;
 pub mod inputs;
@@ -19,17 +20,17 @@ mod open_script;
 mod preview;
 pub mod profiler;
 mod rail;
+pub mod run_bars;
 mod sheets;
 pub mod theme_preview;
 mod workspace;
 
-use crate::clock::now_ms;
 use crate::host::editor_theme::EditorThemeHost;
 use crate::i18n::tr;
 use crate::model::alert::pine::{ChartKey, PineAlertSubscription};
 use crate::model::indicators::catalog::EntryKey;
 use crate::model::pine::instance::PineInstance;
-use crate::model::pine::script::{CompileStatus, LocalScript, ScriptDraft, ScriptId, ScriptType};
+use crate::model::pine::script::{CompileStatus, LocalScript, ScriptId, ScriptType};
 use crate::service::work_queue::Pending;
 use crate::store::SharedStore;
 use crate::store::scripts::ScriptStore;
@@ -72,6 +73,28 @@ pub enum PineStudioAction {
     OpenAiSettings,
     /// Open Settings on the Pine Studio page, where the editor's themes are.
     OpenEditorThemeSettings,
+    /// Move the editor docked beside a chart into the Pine Studio tab, in a window of its own
+    /// if `new_window`.
+    OpenInTab {
+        new_window: bool,
+    },
+    /// Close the editor docked beside a chart.
+    CloseDock,
+}
+
+impl From<crate::workspace::PineChartTarget> for ChartInfo {
+    fn from(target: crate::workspace::PineChartTarget) -> Self {
+        let source = target.instrument.source;
+        Self {
+            on: target.on,
+            construction: target.construction,
+            title: source.display_symbol(&target.instrument.symbol),
+            source_name: source.name_beside(&target.instrument.symbol).to_owned(),
+            timeframe: target.timeframe.interval().to_owned(),
+            symbol_key: target.symbol_key,
+            instances: target.instances,
+        }
+    }
 }
 
 /// The focused chart a script alert would watch: its market and timeframe.
@@ -102,7 +125,7 @@ pub(crate) struct OpenDiskState {
 }
 
 /// The script open in the editor.
-pub(crate) struct OpenScript {
+pub struct OpenScript {
     pub id: ScriptId,
     pub name: String,
     pub script_type: ScriptType,
@@ -169,6 +192,9 @@ pub struct PineStudio {
     export: Option<Pending<(ScriptId, Option<PathBuf>)>>,
     /// The editor's themes, which the Theme menu lists and chooses from.
     themes: EditorThemeHost,
+    /// Set for the editor docked beside a chart: it has no preview chart of its own, and keeps
+    /// its own preferences.
+    dock: Option<dock::Dock>,
 }
 
 impl PineStudio {
@@ -213,8 +239,15 @@ impl PineStudio {
             actions: Vec::new(),
             export: None,
             problems_copied: None,
+            dock: None,
             // A placeholder that publishes nothing; the app's host comes through `new`.
             themes: EditorThemeHost::default(),
+        }
+    }
+
+    fn ensure_loaded(&mut self) {
+        if !self.loaded {
+            self.first_load();
         }
     }
 
@@ -339,7 +372,13 @@ impl PineStudio {
             prompt.reason = reason;
             return true;
         }
-        let scripts = self.unsaved_scripts();
+        let mut scripts = self.unsaved_scripts();
+        // Closing a chart tab leaves the drafts of other scripts where they are: only what is in
+        // its own editor is asked about.
+        if self.dock.is_some() && reason == ExitReason::CloseTab {
+            let open = self.open.as_ref().map(|open| open.id.as_str());
+            scripts.retain(|script| Some(script.id.as_str()) == open);
+        }
         if scripts.is_empty() {
             return false;
         }
@@ -420,6 +459,98 @@ impl PineStudio {
             Some(open) => open.name.clone(),
             None => "Pine Studio".to_owned(),
         }
+    }
+
+    /// The bars the script is debugged, profiled and tried on: the docked editor's chart's, the
+    /// preview chart's in the Pine Studio tab.
+    fn run_bars(&self) -> Option<run_bars::RunBars<'_>> {
+        match &self.dock {
+            Some(dock) => dock.bars(),
+            None => Some(self.preview.run_bars()),
+        }
+    }
+
+    /// "Stop at bar": waits for a candle of that chart to be clicked.
+    fn begin_bar_pick(&mut self) {
+        match self.dock.as_mut() {
+            Some(dock) => dock.begin_bar_pick(),
+            None => {
+                // The chart has to be there to be clicked.
+                self.prefs.chart_visible = true;
+                self.preview.begin_bar_pick();
+            }
+        }
+    }
+
+    pub fn cancel_bar_pick(&mut self) {
+        match self.dock.as_mut() {
+            Some(dock) => dock.cancel_bar_pick(),
+            None => self.preview.cancel_bar_pick(),
+        }
+    }
+
+    pub fn is_picking_bar(&self) -> bool {
+        match &self.dock {
+            Some(dock) => dock.is_picking_bar(),
+            None => self.preview.is_picking_bar(),
+        }
+    }
+
+    fn take_picked_bar(&mut self) -> Option<i64> {
+        match self.dock.as_mut() {
+            Some(dock) => dock.take_picked_bar(),
+            None => self.preview.take_picked_bar(),
+        }
+    }
+
+    /// The Logs tab's range of bars: waits for a drag over them.
+    fn begin_range_pick(&mut self) {
+        match self.dock.as_mut() {
+            Some(dock) => dock.begin_range_pick(),
+            None => {
+                // The chart has to be there to be dragged on.
+                self.prefs.chart_visible = true;
+                self.preview.begin_range_pick();
+            }
+        }
+    }
+
+    pub fn cancel_range_pick(&mut self) {
+        match self.dock.as_mut() {
+            Some(dock) => dock.cancel_range_pick(),
+            None => self.preview.cancel_range_pick(),
+        }
+    }
+
+    pub fn is_picking_range(&self) -> bool {
+        match &self.dock {
+            Some(dock) => dock.is_picking_range(),
+            None => self.preview.is_picking_range(),
+        }
+    }
+
+    fn take_picked_range(&mut self) -> Option<(i64, i64)> {
+        match self.dock.as_mut() {
+            Some(dock) => dock.take_picked_range(),
+            None => self.preview.take_picked_range(),
+        }
+    }
+
+    /// The inputs `id` runs with: those of the one instance of it among `instances`, else the
+    /// stored ones.
+    fn inputs_for(
+        &self,
+        id: &str,
+        instances: &[crate::model::pine::instance::PineInstance],
+    ) -> std::collections::HashMap<String, crate::model::pine::instance::StoredInput> {
+        let mut matching = instances
+            .iter()
+            .filter(|instance| instance.script_id.as_deref() == Some(id));
+        let instance = matching.next().filter(|_| matching.next().is_none());
+        instance.map_or_else(
+            || self.preview.alert_inputs(id),
+            |instance| instance.inputs.clone(),
+        )
     }
 
     // MARK: Frame
@@ -559,13 +690,7 @@ impl PineStudio {
         if let Some(open) = self.open.as_mut()
             && open.editor.take_draft_due(Instant::now())
         {
-            let draft = ScriptDraft {
-                script_id: open.id.clone(),
-                source: open.editor.source.clone(),
-                modified_at_ms: now_ms(),
-                based_on_revision_id: None,
-            };
-            self.with_store(|store| store.save_draft(&draft));
+            self.write_draft();
         }
         // Compile once typing pauses, not on every keystroke.
         if let Some(open) = self.open.as_ref() {
@@ -576,7 +701,13 @@ impl PineStudio {
             }
         }
         self.preview.tick(ctx);
-        if self.prefs != self.saved_prefs {
+        self.save_prefs();
+    }
+
+    fn save_prefs(&mut self) {
+        if let Some(dock) = self.dock.as_mut() {
+            dock.save(&self.shared, &self.prefs);
+        } else if self.prefs != self.saved_prefs {
             self.prefs.save(&self.shared);
             self.saved_prefs = self.prefs.clone();
         }

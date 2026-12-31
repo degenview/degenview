@@ -88,7 +88,7 @@ impl Rig {
             let feed = Feed {
                 epoch: 1,
                 history: &self.history,
-                logging: self.logging,
+                logging: Some(self.logging),
             };
             let actions = egui::CentralPanel::default()
                 .frame(egui::Frame::NONE)
@@ -693,7 +693,7 @@ fn gallery_of_the_pane() {
                     let feed = Feed {
                         epoch: 1,
                         history: &history,
-                        logging,
+                        logging: Some(logging),
                     };
                     egui::CentralPanel::default()
                         .frame(egui::Frame::new().fill(theme::chrome()))
@@ -722,7 +722,7 @@ fn gallery_of_the_pane() {
                 let feed = Feed {
                     epoch: 1,
                     history: &history,
-                    logging: true,
+                    logging: Some(true),
                 };
                 egui::CentralPanel::default()
                     .frame(egui::Frame::new().fill(theme::chrome()))
@@ -775,7 +775,7 @@ fn gallery_of_the_pane() {
                 let feed = Feed {
                     epoch: 1,
                     history: &history,
-                    logging: true,
+                    logging: Some(true),
                 };
                 egui::CentralPanel::default()
                     .frame(egui::Frame::new().fill(theme::chrome()))

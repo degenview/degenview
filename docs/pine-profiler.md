@@ -27,6 +27,9 @@ is described exactly, so a number on screen has one meaning.
    rows of the list still go to their lines. For a script that reads `chart.left_visible_bar_time` or
    `chart.right_visible_bar_time`, panning or zooming the preview does the same. *Run again* replaces it.
 
+In the Pine Editor docked beside a chart the same button profiles the script on the focused chart's
+bars, and the ranked list sits under the code.
+
 ## What is measured
 
 The interpreter walks the syntax tree, so the unit of measurement is a **region**: one statement (a

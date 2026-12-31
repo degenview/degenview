@@ -74,6 +74,7 @@ impl PineStudio {
     /// call. A script that was edited since the message was written is opened all the same, with a
     /// note that the line may have moved; one that is gone is told so and nothing else changes.
     pub(crate) fn reveal_source(&mut self, target: &crate::model::pine::logs_view::SourceTarget) {
+        self.ensure_loaded();
         let Some(scripts) = self.with_store(|store| store.all_scripts()) else {
             return;
         };
@@ -134,7 +135,8 @@ impl PineStudio {
             .filter(|d| d.source != script.source)
             .map(|d| d.source)
             .unwrap_or_else(|| script.source.clone());
-        let mut editor = EditorState::new(&script.id, &source, &script.source);
+        let mut editor =
+            EditorState::new(&script.id, &source, &script.source).owned_by(&script.id, self.id);
         // A cached compile counts only when the compiler hasn't changed and the text matches.
         let cached = script.compile_record.as_ref().filter(|r| {
             r.compiler_version == COMPILER_VERSION && r.source_hash == hash_source(&source)
@@ -161,6 +163,34 @@ impl PineStudio {
         self.refresh_debug_map();
     }
 
+    /// Hands the open script over, unsaved typing and undo history included.
+    pub(crate) fn take_open(&mut self) -> Option<OpenScript> {
+        self.flush_draft();
+        self.open.take()
+    }
+
+    /// Takes over a script another editor had open, its editor and undo history included. If it
+    /// is open here with other text, the other text replaces this one as a single undo step
+    /// instead, so neither typing is lost.
+    pub(crate) fn adopt_open(&mut self, ctx: &egui::Context, mut incoming: OpenScript) {
+        self.ensure_loaded();
+        if let Some(open) = self.open.as_mut().filter(|open| open.id == incoming.id) {
+            if open.editor.source != incoming.editor.source {
+                editor::apply_script(ctx, &mut open.editor, &incoming.editor.source);
+                self.editor_changed();
+                return;
+            }
+        } else {
+            self.open_script(&incoming.id);
+        }
+        incoming.editor.move_to(ctx, &incoming.id, self.id);
+        if let Some(open) = self.open.as_mut().filter(|open| open.id == incoming.id) {
+            open.editor = incoming.editor;
+            open.watch = incoming.watch;
+            self.editor_changed();
+        }
+    }
+
     pub(super) fn close_script(&mut self) {
         self.flush_draft();
         self.open = None;
@@ -169,18 +199,33 @@ impl PineStudio {
 
     /// Writes the pending draft now (switching scripts or closing).
     pub(super) fn flush_draft(&mut self) {
-        let Some(open) = self.open.as_mut() else {
+        if self
+            .open
+            .as_ref()
+            .is_some_and(|open| open.editor.has_pending_draft())
+        {
+            self.write_draft();
+        }
+    }
+
+    /// Keeps the open script's unsaved text on disk, and forgets it once the text is the saved one
+    /// again, so that typing undone does not come back when the script is opened again.
+    pub(super) fn write_draft(&mut self) {
+        let Some(open) = self.open.as_ref() else {
             return;
         };
-        if open.editor.has_pending_draft() && open.editor.is_dirty() {
-            let draft = ScriptDraft {
-                script_id: open.id.clone(),
-                source: open.editor.source.clone(),
-                modified_at_ms: now_ms(),
-                based_on_revision_id: None,
-            };
-            self.with_store(|store| store.save_draft(&draft));
+        let id = open.id.clone();
+        if !open.editor.is_dirty() {
+            self.with_store(|store| store.discard_draft(&id));
+            return;
         }
+        let draft = ScriptDraft {
+            script_id: id,
+            source: open.editor.source.clone(),
+            modified_at_ms: now_ms(),
+            based_on_revision_id: None,
+        };
+        self.with_store(|store| store.save_draft(&draft));
     }
 
     /// The text in the editor if `id` is the open script: what the person sees, which can be ahead

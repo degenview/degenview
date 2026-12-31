@@ -8,6 +8,7 @@ use super::tabs::SharedTabs;
 use super::tabs::TabContent;
 use super::tabs::show_tab;
 use crate::host::alert::AlertHost;
+use crate::host::editor_theme::EditorThemeHost;
 use crate::host::paper::PaperHost;
 use crate::host::portfolio::PortfolioHost;
 use crate::host::portfolio::card::PortfolioCardEnv;
@@ -99,6 +100,8 @@ pub(super) struct WindowEnv {
     pub(super) mcp_questions: McpQuestions,
     /// Doji, the built-in assistant, whose window floats over the focused window.
     pub(super) doji: super::mcp::DojiWindow,
+    /// The Pine editor's themes, for the editor docked in a chart tab.
+    pub(super) editor_themes: EditorThemeHost,
     /// The alert banner: every window paints it, wherever the user is looking.
     pub(super) alert_banner: SharedAlertBanner,
     /// The shared quotes the tab strip reads its prices from.
@@ -412,22 +415,7 @@ impl DegenViewApp {
         // What a script alert would watch: the focused chart's market.
         let chart_info = self
             .focused_pine_target()
-            .map(|target| crate::pine_studio::ChartInfo {
-                on: target.on,
-                construction: target.construction,
-                title: target
-                    .instrument
-                    .source
-                    .display_symbol(&target.instrument.symbol),
-                source_name: target
-                    .instrument
-                    .source
-                    .name_beside(&target.instrument.symbol)
-                    .to_owned(),
-                timeframe: target.timeframe.interval().to_owned(),
-                symbol_key: target.symbol_key,
-                instances: target.instances,
-            });
+            .map(crate::pine_studio::ChartInfo::from);
         let env = WindowEnv {
             tabs: self.tabs.shared().clone(),
             portfolio_host: Arc::clone(&self.portfolio),
@@ -449,6 +437,7 @@ impl DegenViewApp {
             depth: self.depth.clone(),
             mcp_questions: self.mcp.questions().clone(),
             doji: self.mcp.doji().clone(),
+            editor_themes: self.editor_themes.clone(),
             alert_banner: self.alerts.banner().clone(),
             quote_book: self.quote_book.clone(),
         };
@@ -488,11 +477,11 @@ impl DegenViewApp {
                 },
             );
         }
-        // With a Pine Studio open, ⌘Q is answered by the app (see `request_quit`).
+        // With a Pine editor in use, ⌘Q is answered by the app (see `request_quit`).
         native_bridge::intercept_quit(self.tabs.slots().iter().any(|tab| {
             tab.content
                 .lock()
-                .is_ok_and(|content| matches!(&*content, TabContent::Pine(_)))
+                .is_ok_and(|mut content| content.pine_mut().is_some())
         }));
     }
 

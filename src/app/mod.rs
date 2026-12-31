@@ -71,9 +71,11 @@ enum AppAction {
         proceed: bool,
     },
     OpenPortfolio,
-    OpenPine,
-    /// Open the Pine Studio on the source of a Pine logs message.
-    OpenPineSource(crate::model::pine::logs_view::SourceTarget),
+    /// Move a chart tab's docked Pine editor into the Pine Studio tab.
+    MovePineEditor {
+        tab: u64,
+        new_window: bool,
+    },
     /// The Setup Assistant's "Choose What to Import": the import, started past its welcome.
     ChooseTradingViewImport,
     /// Open the Setup Assistant (Settings ▸ About), in the window the person last worked in.

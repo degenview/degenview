@@ -19,7 +19,7 @@ pub(super) fn entries(state: &ViewState) -> Vec<Entry> {
     let panels = &state.panels;
     let toggle = |label: &str, on: bool, command: Cmd| Item::new(label, command).checked(on);
     let (chart_label, drawer_label) = (
-        if panels.chart_visible {
+        if panels.preview.is_some_and(|(visible, _)| visible) {
             tr!("Hide Preview Chart")
         } else {
             tr!("Show Preview Chart")
@@ -50,7 +50,7 @@ pub(super) fn entries(state: &ViewState) -> Vec<Entry> {
                     .map(|position| {
                         toggle(
                             position.title(),
-                            position == panels.chart_position,
+                            panels.preview.is_some_and(|(_, at)| at == position),
                             Cmd::SetChartPosition(position),
                         )
                         .into()

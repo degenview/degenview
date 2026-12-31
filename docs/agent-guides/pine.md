@@ -1,5 +1,44 @@
 # Pine and Pine Studio guidance
 
+## Editor docked beside a chart
+
+A panel coming up with no script open shows the one it had last, else creates "Untitled script"
+(`fill_empty_panel`), as TradingView starts an untitled script. The Pine Studio tab keeps its empty
+state.
+
+A chart tab docks the editor at its right (`workspace::code_editor`, `pine_studio::dock`), as
+TradingView's Pine Editor. It opens from the toolbar's Pine Editor button, an indicator's Source code
+button or menu, Pine logs' "Source code", and every "Open Pine Editor" link on a chart tab. It is a
+`PineStudio` in dock mode, so saving, the script watch, sheets and the unsaved-changes question are
+the Pine Studio tab's.
+
+- Measured on TradingView (web, 2026-12-31): the panel covers the right side at full height, is
+  resized by its left edge, and its `…` menu offers "Open editor: New window / New tab".
+- The header has the script's menu, Add to chart (Update on chart once the focused chart runs the
+  script; both save first), Save, `…` and ✕. Under the code is one status bar: changed lines at the
+  left, the problems chip at the right, which opens the list (`editor::show_text`).
+- The rail down its right edge is the tab's (`rail`, `preview: None`): assistant, profiler,
+  debugger, Create Alert. No preview chart, inputs, report or logs: those are in the tab.
+- The debugger, the profiler and the assistant run the script on the **focused chart's** bars
+  (`run_bars::RunBars`): those its scripts run over (built ones for Renko and the like, cut at a
+  replay), with the inputs of the script's instance on that chart, else the stored ones. The tab
+  hands them over while `wants_chart_bars`. "Stop at bar" takes a click on that chart.
+- Open in New Tab or New Window moves the open script there, unsaved typing and undo history
+  included (`take_open` / `adopt_open`), and closes the panel. A debugging session does not move.
+- ✕ and the toolbar button only hide the panel. Closing the chart tab asks about unsaved text in
+  its own editor; quitting asks about every draft, as for the tab.
+- Each editor is independent: two with one script behave as the editor and an outside writer do (a
+  clean one reloads, a dirty one asks). Anything that reaches "the editor" must reach every one of
+  them (`TabContent::pine_mut`, `McpTabs::each_pine_editor`).
+- While a field of the panel has the keyboard the chart's shortcuts are off and ⌘S saves the script.
+- Preferences are its own (`pineStudio.dock`, device-local): the width and a `LayoutPrefs` (script
+  opened last, what is open under the code). It never writes the tab's `pineStudio.layout`. An open panel is restored with
+  its tab (`PersistedWorkspace::pine_editor`).
+
+A debugging session's messages (`log.*()` and logpoints) are read there too: a Logs chip in the
+status bar opens Pine Studio's Logs pane, and its "Scroll to bar" and range of bars act on the
+focused chart (`Dock::picking`, `take_chart_scroll`, `logs_band`).
+
 ## Pine Studio preview chart
 
 The preview is a `ChartCard` with `set_preview`: a workspace chart's header (no drag handle or

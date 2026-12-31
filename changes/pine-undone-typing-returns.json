@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Typing you undid in the Pine editor no longer comes back when you reopen the script.",
+      "de": "Im Pine-Editor rückgängig gemachte Eingaben kehren beim erneuten Öffnen des Skripts nicht mehr zurück.",
+      "es": "Lo que deshiciste en el editor Pine ya no reaparece al volver a abrir el script.",
+      "hi": "Pine एडिटर में पूर्ववत की गई टाइपिंग अब स्क्रिप्ट दोबारा खोलने पर वापस नहीं आती।",
+      "pl": "Cofnięte zmiany w edytorze Pine nie wracają już po ponownym otwarciu skryptu.",
+      "ru": "Отменённый в редакторе Pine текст больше не возвращается при повторном открытии скрипта.",
+      "zh": "在 Pine 编辑器中撤销的输入，重新打开脚本时不会再出现。",
+      "zh-Hant": "在 Pine 編輯器中復原掉的輸入，重新開啟指令碼時不會再出現。"
+    }
+  }
+]

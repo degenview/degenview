@@ -69,7 +69,7 @@ use gutter::profile::{PROFILE_WIDTH, profile_gutter};
 use gutter::{gutter_width, paint_gutter};
 pub(in crate::pine_studio) use menu_state::EditorMenuState;
 use signature_view::draw_signature;
-use status::status_bar;
+pub(in crate::pine_studio) use status::status_bar;
 use text_view::text_view;
 
 #[cfg(test)]
@@ -218,12 +218,27 @@ fn text_hash(text: &str) -> u64 {
     hasher.finish()
 }
 
+/// The text with its status bar under it.
 pub fn show(ui: &mut Ui, state: &mut EditorState) -> EditorOutput {
+    let full = ui.available_rect_before_wrap();
+    let bar = super::drawer::bottom_bar::rect(full);
+    let text = Rect::from_min_max(full.min, egui::pos2(full.max.x, bar.min.y));
+    let output = ui
+        .scope_builder(egui::UiBuilder::new().max_rect(text), |ui| {
+            show_text(ui, state)
+        })
+        .inner;
+    let changes = state.changes();
+    status_bar(ui, bar, state, &changes, &[]);
+    output
+}
+
+/// The text alone, for a host that draws the status bar itself.
+pub(in crate::pine_studio) fn show_text(ui: &mut Ui, state: &mut EditorState) -> EditorOutput {
     let mut output = EditorOutput::default();
     let full = ui.available_rect_before_wrap();
     ui.allocate_rect(full, Sense::hover());
-    let bar = super::drawer::bottom_bar::rect(full);
-    let area = Rect::from_min_max(full.min, egui::pos2(full.max.x, bar.min.y));
+    let area = full;
     handle_find_shortcuts(ui.ctx(), state);
     let find_height = if state.find.open {
         find::BAR_HEIGHT
@@ -297,13 +312,11 @@ pub fn show(ui: &mut Ui, state: &mut EditorState) -> EditorOutput {
     output.text_area = Some(text_area);
     output.changed = edited;
     if edited {
-        state.last_edit = Some(Instant::now());
+        state.note_edit();
     }
     if state.last_edit.is_some() {
         ui.ctx().request_repaint_after(DRAFT_DELAY);
     }
-
-    status_bar(ui, bar, state, &changes);
     output
 }
 

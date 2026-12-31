@@ -24,7 +24,7 @@ use degenview_pine::profile::{
 };
 use degenview_pine::syntax::token::Diagnostic;
 
-use super::preview::RunIdentity;
+use super::run_bars::RunIdentity;
 use marks::{ProfileColumn, ProfileMarks};
 
 /// How often a running profile asks for a frame, to show its progress.

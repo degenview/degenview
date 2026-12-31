@@ -56,8 +56,8 @@ type RailButton = Button<RailAction, RailMenu>;
 
 /// What the rail shows, from the studio's state.
 pub(super) struct RailState {
-    pub(super) chart_visible: bool,
-    pub(super) chart_position: ChartPosition,
+    /// Whether the preview chart shows and where; `None` where the editor has none.
+    pub(super) preview: Option<(bool, ChartPosition)>,
     pub(super) debugger_open: bool,
     pub(super) assistant_open: bool,
     pub(super) profiler: profiler::Status,
@@ -72,8 +72,7 @@ impl RailState {
         alert_script: Option<ScriptId>,
     ) -> Self {
         Self {
-            chart_visible: prefs.chart_visible,
-            chart_position: prefs.chart_position,
+            preview: Some((prefs.chart_visible, prefs.chart_position)),
             debugger_open: prefs.debug_open,
             assistant_open: prefs.ai_open,
             profiler,
@@ -87,8 +86,7 @@ impl RailState {
     /// The preview chart shown at the left, every panel closed, the profiler off.
     pub(in crate::pine_studio) fn idle() -> Self {
         Self {
-            chart_visible: true,
-            chart_position: ChartPosition::Left,
+            preview: Some((true, ChartPosition::Left)),
             debugger_open: false,
             assistant_open: false,
             profiler: profiler::Status::Off,
@@ -105,13 +103,38 @@ fn position_icon(position: ChartPosition) -> Icon {
     }
 }
 
-fn items(state: &RailState) -> Vec<RailItem> {
-    let preview_toggle = shortcut::TOGGLE_PREVIEW_CHART.hint(if state.chart_visible {
+/// The preview chart's two buttons: where it sits and whether it shows.
+fn preview_items(chart_visible: bool, chart_position: ChartPosition) -> Vec<RailItem> {
+    let preview_toggle = shortcut::TOGGLE_PREVIEW_CHART.hint(if chart_visible {
         tr!("Hide the preview chart")
     } else {
         tr!("Show the preview chart")
     });
     vec![
+        Item::Button(
+            RailButton::new(
+                "chart-position",
+                tr!("Where the preview chart sits next to the code"),
+            )
+            .icon(position_icon(chart_position))
+            .with_menu(RailMenu::ChartPosition),
+        ),
+        Item::Button(
+            RailButton::new("preview-chart", preview_toggle)
+                .icon(if chart_visible {
+                    Icon::ChartLine
+                } else {
+                    Icon::ChartLineFlat
+                })
+                .active(chart_visible)
+                .on_click(RailAction::ToggleChart),
+        ),
+        Item::Separator,
+    ]
+}
+
+fn items(state: &RailState) -> Vec<RailItem> {
+    let mut items = vec![
         Item::Button(ai::panel::panel_button(
             state.assistant_open,
             RailAction::ToggleAssistant,
@@ -125,32 +148,17 @@ fn items(state: &RailState) -> Vec<RailItem> {
             RailAction::ToggleDebugger,
         )),
         Item::Separator,
-        Item::Button(
-            RailButton::new(
-                "chart-position",
-                tr!("Where the preview chart sits next to the code"),
-            )
-            .icon(position_icon(state.chart_position))
-            .with_menu(RailMenu::ChartPosition),
-        ),
-        Item::Button(
-            RailButton::new("preview-chart", preview_toggle)
-                .icon(if state.chart_visible {
-                    Icon::ChartLine
-                } else {
-                    Icon::ChartLineFlat
-                })
-                .active(state.chart_visible)
-                .on_click(RailAction::ToggleChart),
-        ),
-        Item::Separator,
-        Item::Button(
-            RailButton::new("create-alert", tr!("Create Alert"))
-                .icon(Icon::BellPlus)
-                .enabled(state.alert_script.is_some())
-                .on_click(RailAction::CreateAlert),
-        ),
-    ]
+    ];
+    if let Some((visible, position)) = state.preview {
+        items.extend(preview_items(visible, position));
+    }
+    items.push(Item::Button(
+        RailButton::new("create-alert", tr!("Create Alert"))
+            .icon(Icon::BellPlus)
+            .enabled(state.alert_script.is_some())
+            .on_click(RailAction::CreateAlert),
+    ));
+    items
 }
 
 /// Draws the rail at the right edge of `ui` and then `editor` in what is left of it. What the
@@ -171,7 +179,9 @@ pub(super) fn show(
                 &items(state),
                 |ui, menu, response, actions| match menu {
                     RailMenu::ChartPosition => {
-                        position_menu(ui, response, state.chart_position, actions);
+                        if let Some((_, position)) = state.preview {
+                            position_menu(ui, response, position, actions);
+                        }
                     }
                 },
             )

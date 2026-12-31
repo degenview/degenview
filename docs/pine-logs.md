@@ -141,7 +141,8 @@ is hidden) on the right. The search field and the range pill are DegenView's lay
 Hovering a row shows two buttons (the same two are in its right-click menu): **Source code**
 (`</>`) and **Scroll to bar**.
 
-- **Source code** opens the Pine Studio (the tab there already is, or a new one) on the saved
+- **Source code** opens the [Pine Editor beside the chart](agent-guides/pine.md#editor-docked-beside-a-chart)
+  (in the Pine Studio tab's drawer, that tab's own editor) on the saved
   script the chart's instance came from, with the caret on the `log.*()` call: the call's
   `SourceRange` start, which is already the UTF-16 offset the editor takes, never a search for the
   message text. A message written by library code opens the library (found by the name in its

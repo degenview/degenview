@@ -3693,12 +3693,12 @@ msgid "Click a candle on a chart to start the replay there (Esc cancels)"
 msgstr "Haz clic en una vela de un gráfico para iniciar la repetición ahí (Esc cancela)"
 
 #: src/pine_studio/debug/panel/bar_break.rs
-msgid "Click a candle on the preview chart to stop at its bar"
-msgstr "Haz clic en una vela del gráfico de vista previa para detenerte en su barra"
+msgid "Click a candle on the chart to stop at its bar"
+msgstr "Haz clic en una vela del gráfico para detenerte en su barra"
 
 #: src/pine_studio/debug/panel/bar_break.rs
-msgid "Click a candle on the preview chart, or press Esc to cancel"
-msgstr "Haz clic en una vela del gráfico de vista previa o pulsa Esc para cancelar"
+msgid "Click a candle on the chart, or press Esc to cancel"
+msgstr "Haz clic en una vela del gráfico o pulsa Esc para cancelar"
 
 #: src/pine_studio/debug/panel/bar_break.rs
 msgid "Click a candle…"
@@ -8178,8 +8178,8 @@ msgid "It kept repeating the same step."
 msgstr "Repetía el mismo paso una y otra vez."
 
 #: src/pine_studio/profiler/ui.rs
-msgid "It runs the script on the preview chart's bars."
-msgstr "Ejecuta el script con las barras del gráfico de vista previa."
+msgid "It runs the script on the chart's bars."
+msgstr "Ejecuta el script con las barras del gráfico."
 
 #: src/pine_studio/debug/panel/lists.rs
 msgid "It shows who called whom when the script is stopped."
@@ -11263,11 +11263,6 @@ msgstr "P&G abierto"
 msgid "Open P&L: {amount}"
 msgstr "P&G abierto: {amount}"
 
-#: src/model/chart/context/mod.rs src/ui/alert/script_list.rs
-#: src/ui/chart/indicator_picker/mod.rs src/ui/chart/settings/scripts/mod.rs
-msgid "Open Pine Studio"
-msgstr "Abrir Pine Studio"
-
 #: src/pine_studio/menu_bar/file.rs
 msgid "Open Script…"
 msgstr "Abrir script…"
@@ -13898,8 +13893,8 @@ msgid "Running on {name}. Placing an order here takes it over."
 msgstr "Se está ejecutando en {name}. Al colocar una orden aquí, se toma el control."
 
 #: src/pine_studio/profiler/ui.rs
-msgid "Runs the script once on the preview chart's bars and times every line."
-msgstr "Ejecuta el script una vez con las barras del gráfico de vista previa y cronometra cada línea."
+msgid "Runs the script once on the chart's bars and times every line."
+msgstr "Ejecuta el script una vez con las barras del gráfico y cronometra cada línea."
 
 #: src/pine_studio/preview/state.rs
 msgid "Runtime failed"
@@ -16835,9 +16830,9 @@ msgstr "La base de datos de la cartera no está disponible."
 msgid "The preview chart has no bars yet."
 msgstr "El gráfico de vista previa aún no tiene barras."
 
-#: src/pine_studio/debug/host.rs src/pine_studio/profiler/host.rs
-msgid "The preview chart has no bars yet. Wait for it to load."
-msgstr "El gráfico de vista previa aún no tiene barras. Espera a que se cargue."
+#: src/pine_studio/profiler/host.rs
+msgid "The chart has no bars yet. Wait for it to load."
+msgstr "El gráfico aún no tiene velas. Espera a que cargue."
 
 #: src/service/annotation/link_fetch.rs
 msgid "The preview could not be fetched. Check your connection."
@@ -25244,6 +25239,10 @@ msgstr "Esta alerta ha cambiado o se ha eliminado. Vuelve a abrirla e inténtalo
 msgid "This alert keeps running if you close or change the chart."
 msgstr "Esta alerta sigue activa aunque cierres o cambies el gráfico."
 
+#: src/pine_studio/dock/mod.rs
+msgid "Untitled script"
+msgstr "Script sin título"
+
 #: src/ui/alert/pine_editor.rs
 msgid "Untitled condition"
 msgstr "Condición sin título"
@@ -28212,6 +28211,42 @@ msgstr "Registros borrados"
 #: src/ui/pine/logs_view/mod.rs
 msgid "New messages appear here as the script writes them."
 msgstr "Los mensajes nuevos aparecen aquí a medida que el script los escribe."
+
+#: src/pine_studio/dock/mod.rs
+msgid "Update on chart"
+msgstr "Actualizar en el gráfico"
+
+#: src/pine_studio/dock/mod.rs
+msgid "Save the script and update it on the chart"
+msgstr "Guardar el script y actualizarlo en el gráfico"
+
+#: src/pine_studio/dock/mod.rs
+msgid "Add the script to the focused chart"
+msgstr "Añadir el script al gráfico seleccionado"
+
+#: src/pine_studio/dock/mod.rs
+msgid "Script menu"
+msgstr "Menú del script"
+
+#: src/pine_studio/dock/mod.rs
+msgid "Close the Pine Editor"
+msgstr "Cerrar el Editor Pine"
+
+#: src/pine_studio/dock/mod.rs
+msgid "Open in New Window"
+msgstr "Abrir en una ventana nueva"
+
+#: src/pine_studio/dock/mod.rs
+msgid "Editor Settings…"
+msgstr "Ajustes del editor…"
+
+#: src/ui/chart/settings/scripts/mod.rs src/ui/workspace/toolbar.rs
+msgid "Pine Editor"
+msgstr "Editor Pine"
+
+#: src/model/chart/context/mod.rs src/ui/chart/indicator_host.rs src/ui/chart/settings/scripts/mod.rs
+msgid "Open Pine Editor"
+msgstr "Abrir el Editor Pine"
 
 #: src/ui/chart/settings/events.rs
 msgid "Medium-importance releases"

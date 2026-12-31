@@ -1,5 +1,7 @@
 use super::migrate_swift::parse_swift_index;
 use super::*;
+use crate::clock::now_ms;
+use crate::model::pine::script::ScriptDraft;
 use crate::store::Store;
 use crate::store::indicator_picker::PickerPlace;
 use crate::ui::render_tests::{Screen, gallery_dir};
@@ -346,6 +348,32 @@ fn dont_save_puts_the_script_back_and_forgets_its_draft() {
             .is_none()
     );
     assert!(!manager.begin_exit(ExitReason::Quit));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn typing_undone_back_to_the_saved_text_leaves_no_draft() {
+    let (mut manager, root, id) = edited("undone-draft");
+    let editor = &mut manager.open.as_mut().unwrap().editor;
+    editor.note_edit();
+    manager.flush_draft();
+    assert!(
+        manager
+            .with_store(|store| store.draft(&id))
+            .flatten()
+            .is_some()
+    );
+
+    let editor = &mut manager.open.as_mut().unwrap().editor;
+    editor.source = editor.saved_source().to_owned();
+    editor.note_edit();
+    manager.flush_draft();
+    assert!(
+        manager
+            .with_store(|store| store.draft(&id))
+            .flatten()
+            .is_none()
+    );
     let _ = std::fs::remove_dir_all(root);
 }
 

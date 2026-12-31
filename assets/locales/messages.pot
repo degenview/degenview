@@ -1313,6 +1313,10 @@ msgstr ""
 msgid "Add the indicator to the chart."
 msgstr ""
 
+#: src/pine_studio/dock/mod.rs
+msgid "Add the script to the focused chart"
+msgstr ""
+
 #: src/ui/webhook/editor.rs
 msgid "Add the secret value that {token} stands for."
 msgstr ""
@@ -1342,6 +1346,7 @@ msgstr ""
 msgid "Add to Watchlist"
 msgstr ""
 
+#: src/pine_studio/dock/mod.rs
 #: src/ui/chart/indicator_host.rs
 msgid "Add to chart"
 msgstr ""
@@ -4696,11 +4701,11 @@ msgid "Click a candle on a chart to start the replay there (Esc cancels)"
 msgstr ""
 
 #: src/pine_studio/debug/panel/bar_break.rs
-msgid "Click a candle on the preview chart to stop at its bar"
+msgid "Click a candle on the chart to stop at its bar"
 msgstr ""
 
 #: src/pine_studio/debug/panel/bar_break.rs
-msgid "Click a candle on the preview chart, or press Esc to cancel"
+msgid "Click a candle on the chart, or press Esc to cancel"
 msgstr ""
 
 #: src/pine_studio/debug/panel/bar_break.rs
@@ -4863,6 +4868,10 @@ msgstr ""
 
 #: src/ui/chart/table_view.rs
 msgid "Close table view"
+msgstr ""
+
+#: src/pine_studio/dock/mod.rs
+msgid "Close the Pine Editor"
 msgstr ""
 
 #: src/pine_studio/debug/panel/mod.rs
@@ -8182,6 +8191,10 @@ msgstr ""
 msgid "Editor"
 msgstr ""
 
+#: src/pine_studio/dock/mod.rs
+msgid "Editor Settings…"
+msgstr ""
+
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Editor Theme"
 msgstr ""
@@ -11165,7 +11178,7 @@ msgid "It kept repeating the same step."
 msgstr ""
 
 #: src/pine_studio/profiler/ui.rs
-msgid "It runs the script on the preview chart's bars."
+msgid "It runs the script on the chart's bars."
 msgstr ""
 
 #: src/pine_studio/debug/panel/lists.rs
@@ -12638,6 +12651,7 @@ msgstr ""
 msgid "Main"
 msgstr ""
 
+#: src/pine_studio/dock/mod.rs
 #: src/ui/watchlist/sidebar/mod.rs
 #: src/ui/workspace/layout_prompts.rs
 msgid "Make a Copy"
@@ -13163,6 +13177,7 @@ msgstr ""
 msgid "Months go from 1 to {max}"
 msgstr ""
 
+#: src/pine_studio/dock/mod.rs
 #: src/ui/chart/legend/mod.rs
 #: src/ui/chart/settings/compare.rs
 #: src/ui/settings/data_sources/mod.rs
@@ -13581,6 +13596,7 @@ msgstr ""
 msgid "New Script"
 msgstr ""
 
+#: src/pine_studio/dock/mod.rs
 #: src/pine_studio/menu_bar/file.rs
 msgid "New Script…"
 msgstr ""
@@ -15215,7 +15231,7 @@ msgstr ""
 #: src/model/chart/context/mod.rs
 #: src/ui/chart/indicator_host.rs
 #: src/ui/chart/settings/scripts/mod.rs
-msgid "Open Pine Studio"
+msgid "Open Pine Editor"
 msgstr ""
 
 #: src/ui/alert/pine_editor.rs
@@ -15226,6 +15242,7 @@ msgstr ""
 msgid "Open SEC filing ({form})"
 msgstr ""
 
+#: src/pine_studio/dock/mod.rs
 #: src/pine_studio/menu_bar/file.rs
 msgid "Open Script…"
 msgstr ""
@@ -15275,8 +15292,13 @@ msgstr ""
 msgid "Open in Focused Chart"
 msgstr ""
 
+#: src/pine_studio/dock/mod.rs
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Open in New Tab"
+msgstr ""
+
+#: src/pine_studio/dock/mod.rs
+msgid "Open in New Window"
 msgstr ""
 
 #: src/model/chart/snapshot/mod.rs
@@ -16119,6 +16141,11 @@ msgstr ""
 
 #: src/ui/drawing/layer/menu.rs
 msgid "Pin to screen"
+msgstr ""
+
+#: src/ui/chart/settings/scripts/mod.rs
+#: src/ui/workspace/toolbar.rs
+msgid "Pine Editor"
 msgstr ""
 
 #: src/pine_studio/library/empty_library.rs
@@ -17941,6 +17968,7 @@ msgstr ""
 msgid "Renamed to “{name}”"
 msgstr ""
 
+#: src/pine_studio/dock/mod.rs
 #: src/pine_studio/library/script_actions.rs
 #: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
@@ -18713,7 +18741,7 @@ msgid "Running on {name}. Placing an order here takes it over."
 msgstr ""
 
 #: src/pine_studio/profiler/ui.rs
-msgid "Runs the script once on the preview chart's bars and times every line."
+msgid "Runs the script once on the chart's bars and times every line."
 msgstr ""
 
 #: src/pine_studio/preview/state.rs
@@ -18763,6 +18791,7 @@ msgid "Saudi exchange days"
 msgstr ""
 
 #: src/native_bridge.rs
+#: src/pine_studio/dock/mod.rs
 #: src/pine_studio/library/unsaved.rs
 #: src/pine_studio/menu_bar/file.rs
 #: src/ui/alert/pine_editor.rs
@@ -18866,6 +18895,10 @@ msgstr ""
 
 #: src/ui/workspace/toolbar.rs
 msgid "Save the layout first, then Autosave can keep it up to date."
+msgstr ""
+
+#: src/pine_studio/dock/mod.rs
+msgid "Save the script and update it on the chart"
 msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
@@ -19051,6 +19084,10 @@ msgstr ""
 msgid "Script inputs"
 msgstr ""
 
+#: src/pine_studio/dock/mod.rs
+msgid "Script menu"
+msgstr ""
+
 #: src/pine_studio/sheets.rs
 msgid "Script name"
 msgstr ""
@@ -19060,6 +19097,7 @@ msgid "Script stopped with an error"
 msgstr ""
 
 #: src/pine_studio/bar.rs
+#: src/pine_studio/dock/mod.rs
 #: src/pine_studio/library/picker.rs
 #: src/ui/alert/center.rs
 #: src/ui/chart/settings/mod.rs
@@ -22041,6 +22079,11 @@ msgstr ""
 msgid "The chart has no bars yet. The answer appears once it has loaded some."
 msgstr ""
 
+#: src/pine_studio/debug/host.rs
+#: src/pine_studio/profiler/host.rs
+msgid "The chart has no bars yet. Wait for it to load."
+msgstr ""
+
 #: src/ui/kit/dialog/tests.rs
 #: src/workspace/chart/collection.rs
 msgid "The chart leaves this tab. You can add it again from the symbol search."
@@ -22656,11 +22699,6 @@ msgstr ""
 
 #: src/pine_studio/drawer/logs/mod.rs
 msgid "The preview chart has no bars yet."
-msgstr ""
-
-#: src/pine_studio/debug/host.rs
-#: src/pine_studio/profiler/host.rs
-msgid "The preview chart has no bars yet. Wait for it to load."
 msgstr ""
 
 #: src/service/annotation/link_fetch.rs
@@ -24677,6 +24715,10 @@ msgstr ""
 msgid "Untitled condition"
 msgstr ""
 
+#: src/pine_studio/dock/mod.rs
+msgid "Untitled script"
+msgstr ""
+
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Up"
 msgstr ""
@@ -24753,6 +24795,10 @@ msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Update from this chart"
+msgstr ""
+
+#: src/pine_studio/dock/mod.rs
+msgid "Update on chart"
 msgstr ""
 
 #: src/ui/window/update_sheet/mod.rs

@@ -34,6 +34,8 @@ use alerts::AlertUi;
 use chart::context::ContextState;
 use chart::snapshot::SnapshotState;
 use chart::{Chart, displayed_candles};
+use code_editor::CodeEditor;
+pub use code_editor::PersistedEditor;
 use degenview_chart_core::grid::{ChartColumn, resolved as resolved_columns};
 use degenview_market_core::lock::lock;
 use degenview_market_core::{DataSource, InstrumentId, Listing, Timeframe};
@@ -56,6 +58,7 @@ use watchlist::WatchlistPane;
 mod alerts;
 mod calendar;
 mod chart;
+mod code_editor;
 mod drawing;
 mod empty_page;
 mod events;
@@ -91,10 +94,13 @@ pub use pine::PineRunView;
 #[derive(Clone, Debug, PartialEq)]
 pub enum WorkspaceAction {
     OpenPortfolio,
-    /// Open the Pine Studio tab.
-    OpenPineScripts,
-    /// Open the Pine Studio on the source of a Pine logs message.
-    OpenPineSource(crate::model::pine::logs_view::SourceTarget),
+    /// Move the docked Pine editor into the Pine Studio tab, in a window of its own if
+    /// `new_window`.
+    MovePineEditor {
+        new_window: bool,
+    },
+    OpenAiSettings,
+    OpenEditorThemeSettings,
     OpenAlerts,
     /// Show a stock's financials, in their window.
     /// Show a stock's financials, at `place` when the asker meant a particular page.
@@ -215,6 +221,9 @@ pub struct PersistedWorkspace {
     /// instead of reloading the last saved layout. Device-local.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub start_blank: bool,
+    /// The Pine editor docked beside the charts, while its panel is open. Device-local.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pine_editor: Option<PersistedEditor>,
 }
 
 /// A row this build cannot read costs that drawing, not the tab.
@@ -288,6 +297,8 @@ pub struct ChartWorkspace {
     error_outbox: Vec<WorkspaceAction>,
     /// The Inputs and Style popover of an applied script, up beside its chip or settings row.
     script_popover: Option<PineSettingsPopover>,
+    /// The Pine editor docked at the right.
+    code_editor: CodeEditor,
     /// Scripts being set up by clicking their chart.
     script_setups: pine::setup::ScriptSetups,
     /// The indicator selected from its chip, and its chart.
@@ -454,6 +465,7 @@ impl ChartWorkspace {
             settings_chart: None,
             error_outbox: Vec::new(),
             script_popover: None,
+            code_editor: Default::default(),
             script_setups: Default::default(),
             selected_indicator: None,
             over_charts: Default::default(),
@@ -524,6 +536,7 @@ impl ChartWorkspace {
             unsaved,
             shared,
             start_blank,
+            pine_editor,
         } = saved;
 
         // The layout may have been deleted (here or on another Mac) since the tab was saved.
@@ -590,6 +603,7 @@ impl ChartWorkspace {
         workspace.restore_baseline(unsaved);
         workspace.shared = drawing::shared::SharedDrawings::with_unsaved(shared);
         workspace.follow_shared_drawings();
+        workspace.code_editor = CodeEditor::restored(pine_editor);
         workspace
     }
 
@@ -713,8 +727,6 @@ impl ChartWorkspace {
         paper: &std::sync::Arc<std::sync::Mutex<PaperHost>>,
     ) -> Vec<WorkspaceAction> {
         let ctx = ui.ctx().clone();
-        // Everything below the tab strip: the favorites bar may be moved over all of it.
-        let window = ui.max_rect();
         self.note_press(&ctx);
         self.update_market_data(&ctx);
         {
@@ -738,11 +750,17 @@ impl ChartWorkspace {
 
         ctx.request_repaint_after(Duration::from_millis(250));
 
+        let editor_actions = self.show_code_editor(ui);
+        // Everything below the tab strip and beside the editor: the favorites bar may be moved
+        // over all of it.
+        let window = ui.available_rect_before_wrap();
+
         let mut actions = egui::Panel::top("workspace_toolbar")
             .exact_size(ui::kit::bar::HEIGHT)
             .frame(egui::Frame::new().fill(ui::theme::chrome()))
             .show(ui, |ui| self.show_toolbar(ui, &ctx))
             .inner;
+        actions.extend(editor_actions);
 
         if self.replay.is_bar_visible() {
             egui::Panel::top("replay_bar")
@@ -846,9 +864,7 @@ impl ChartWorkspace {
                         self.apply_indicator_action(chart_id, &action);
                     }
                 }
-                Some(indicator_host::Output::OpenPineStudio) => {
-                    actions.push(WorkspaceAction::OpenPineScripts);
-                }
+                Some(indicator_host::Output::OpenPineEditor) => self.open_code_editor(),
                 None => {}
             }
         }
@@ -860,7 +876,7 @@ impl ChartWorkspace {
         self.confirm_drawings_removal(&ctx);
         self.confirm_locked_removal(&ctx);
         if self.settings_chart.is_some() {
-            actions.extend(self.show_settings_window(&ctx));
+            self.show_settings_window(&ctx);
         }
         if let Some(chart_id) = self.removing_chart {
             self.confirm_chart_removal(&ctx, chart_id);
@@ -874,7 +890,6 @@ impl ChartWorkspace {
         // Before the notices (in the context UI), so a result is drawn over the window.
         self.show_studio(&ctx);
         actions.extend(self.show_context_ui(&ctx, &mut lock(paper)));
-        actions.extend(self.take_logs_actions());
         actions.append(&mut self.error_outbox);
         actions.extend(self.take_financials_requests());
         self.take_event_settings_requests();
@@ -1854,6 +1869,7 @@ mod tests {
             link: Some(LinkColor::Orange),
             unsaved: None,
             shared: Vec::new(),
+            pine_editor: None,
             start_blank: false,
         };
         let encoded = serde_json::to_string(&saved).expect("serialize workspace");

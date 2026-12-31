@@ -17,6 +17,7 @@ use crate::mcp::types::{
 use crate::model::alert::pine::{ChartKey, PineAlertSubscription, ScriptFailure};
 use crate::model::chart::session_choice;
 use crate::model::pine::command::{NewScript, ScriptChange, ScriptCommand};
+use crate::pine_studio::OpenDiskState;
 use crate::store::SharedStore;
 use crate::workspace::{ChartWorkspace, PineInstanceView};
 use std::sync::Mutex;
@@ -195,31 +196,30 @@ fn edit_script(
     let mut store = shared
         .script_store()
         .ok_or_else(|| McpError::AppUnavailable("The script library is unavailable".into()))?;
-    // What the person sees, if an editor has the script open.
-    let live = tabs.find_in_pine_studios(|studio| studio.open_text(id));
+    // What the person sees, if an editor has the script open. With the script in several, the
+    // one holding unsaved typing is the one an edit must not overwrite.
+    let mut live: Option<(String, OpenDiskState)> = None;
+    tabs.each_pine_editor(|editor| {
+        if let (Some(text), Some(disk)) = (editor.open_text(id), editor.open_disk_state(id))
+            && live
+                .as_ref()
+                .is_none_or(|(held, held_disk)| *held == held_disk.saved_source)
+        {
+            live = Some((text, disk));
+        }
+    });
+    let text_shown = live.as_ref().map(|(text, _)| text.as_str());
     let mut result = match source {
-        Some(source) => crate::mcp::pine::update_draft(
-            &mut store,
-            id,
-            expected_revision,
-            source,
-            live.as_deref(),
-        )?,
+        Some(source) => {
+            crate::mcp::pine::update_draft(&mut store, id, expected_revision, source, text_shown)?
+        }
         None => {
-            let open = tabs.find_in_pine_studios(|studio| studio.open_disk_state(id));
-            let saved = crate::mcp::pine::save_script(
-                &mut store,
-                id,
-                expected_revision,
-                live.as_deref(),
-                open.as_ref(),
-            );
+            let open = live.as_ref().map(|(_, disk)| disk);
+            let saved =
+                crate::mcp::pine::save_script(&mut store, id, expected_revision, text_shown, open);
             if matches!(saved, Err(McpError::Conflict(_))) && open.is_some() {
                 // Same as the editor's own refused Save: raise the file/typing question now.
-                tabs.find_in_pine_studios(|studio| {
-                    studio.look_at_disk_now(id);
-                    None::<()>
-                });
+                tabs.each_pine_editor(|editor| editor.look_at_disk_now(id));
             }
             saved?
         }
@@ -237,11 +237,9 @@ fn edit_script(
                 true,
             ),
         };
-        result.applied_to_open_editor = tabs
-            .find_in_pine_studios(|studio| {
-                studio.adopt_external_text(id, &text, saved).then_some(())
-            })
-            .is_some();
+        let mut applied = false;
+        tabs.each_pine_editor(|editor| applied |= editor.adopt_external_text(id, &text, saved));
+        result.applied_to_open_editor = applied;
     } else {
         result.applied_to_open_editor = live.is_some();
     }

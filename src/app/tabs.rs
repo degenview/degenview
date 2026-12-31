@@ -9,7 +9,7 @@ use crate::model::setup::StepKey;
 use crate::model::tab::link::LinkHub;
 use crate::model::tab::windows::{LAST_WINDOW_QUITS, WindowId};
 use crate::model::watchlist::WatchlistInstrument;
-use crate::pine_studio::{ExitReason, PineStudio, PineStudioAction};
+use crate::pine_studio::{ExitDecision, ExitReason, PineStudio, PineStudioAction};
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::ui::icons::Icon;
 use crate::ui::portfolio::tab::PortfolioTab;
@@ -28,6 +28,24 @@ pub(super) enum TabContent {
 }
 
 impl TabContent {
+    /// The tab's Pine editor: the Pine Studio tab's, or the one docked in a chart tab.
+    pub(super) fn pine_mut(&mut self) -> Option<&mut PineStudio> {
+        match self {
+            Self::Chart(workspace) => workspace.code_editor_mut(),
+            Self::Pine(pine) => Some(pine),
+            Self::Portfolio(_) => None,
+        }
+    }
+
+    /// Asks about unsaved typing before `reason` goes ahead; false when there is none.
+    pub(super) fn begin_exit(&mut self, reason: ExitReason) -> bool {
+        match self {
+            Self::Chart(workspace) => workspace.begin_editor_exit(reason),
+            Self::Pine(pine) => pine.begin_exit(reason),
+            Self::Portfolio(_) => false,
+        }
+    }
+
     pub(super) fn id(&self) -> u64 {
         match self {
             Self::Chart(workspace) => workspace.id(),
@@ -100,6 +118,7 @@ pub(super) fn show_tab(
             workspace.set_trading_hub(&env.trading_hub);
             workspace.set_snapshots(&env.snapshots);
             workspace.set_doji(env.doji.host());
+            workspace.set_editor_themes(&env.editor_themes);
             workspace.set_market_flow(&env.liquidations, &env.taker_flow, &env.depth);
             workspace.set_fundamentals(env.fundamentals.as_ref());
             workspace.set_calendar(&env.calendar);
@@ -115,9 +134,13 @@ pub(super) fn show_tab(
             {
                 pending.extend(actions.into_iter().map(|action| match action {
                     WorkspaceAction::OpenPortfolio => AppAction::OpenPortfolio,
-                    WorkspaceAction::OpenPineScripts => AppAction::OpenPine,
+                    WorkspaceAction::MovePineEditor { new_window } => AppAction::MovePineEditor {
+                        tab: id,
+                        new_window,
+                    },
+                    WorkspaceAction::OpenAiSettings => AppAction::OpenAiSettings,
+                    WorkspaceAction::OpenEditorThemeSettings => AppAction::OpenEditorThemeSettings,
                     WorkspaceAction::ScriptsImported => AppAction::ScriptsImported,
-                    WorkspaceAction::OpenPineSource(target) => AppAction::OpenPineSource(target),
                     WorkspaceAction::SavePineAlert(alert) => AppAction::SavePineAlert(alert),
                     WorkspaceAction::OpenAlerts => AppAction::OpenAlerts,
                     WorkspaceAction::OpenFinancials(instrument, place) => {
@@ -147,6 +170,9 @@ pub(super) fn show_tab(
                     }
                 }));
             }
+            if let Some(decision) = workspace.take_editor_exit_decision() {
+                apply_exit_decision(ui, env, id, decision);
+            }
         }
         TabContent::Portfolio(portfolio) => {
             if let Ok(mut host) = env.portfolio_host.lock() {
@@ -160,47 +186,60 @@ pub(super) fn show_tab(
                 ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
             }
             if let Some(decision) = pine.take_exit_decision() {
-                match decision.reason {
-                    ExitReason::CloseTab if decision.proceed => {
-                        env.tabs.windows().close_tab(id);
-                    }
-                    ExitReason::CloseTab => {}
-                    ExitReason::Quit => {
-                        if let Ok(mut pending) = env.app_actions.lock() {
-                            pending.push(AppAction::QuitDecided {
-                                proceed: decision.proceed,
-                            });
-                        }
-                    }
-                }
-                ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
+                apply_exit_decision(ui, env, id, decision);
             }
             if !pine_actions.is_empty()
                 && let Ok(mut pending) = env.app_actions.lock()
             {
-                pending.extend(pine_actions.into_iter().map(|action| match action {
-                    PineStudioAction::AddToChart {
-                        script_id,
-                        name,
-                        source,
-                    } => AppAction::AddPineScript {
-                        script_id: Some(script_id),
-                        name,
-                        source,
-                    },
-                    PineStudioAction::SavePineAlert(alert) => AppAction::SavePineAlert(alert),
-                    PineStudioAction::OpenOandaSettings => AppAction::OpenOandaSettings,
-                    PineStudioAction::OpenTiingoSettings => AppAction::OpenTiingoSettings,
-                    PineStudioAction::OpenBitpandaSettings => AppAction::OpenBitpandaSettings,
-                    PineStudioAction::OpenTwelveDataSettings => AppAction::OpenTwelveDataSettings,
-                    PineStudioAction::OpenAlpacaSettings => AppAction::OpenAlpacaSettings,
-                    PineStudioAction::OpenWebhookSettings => AppAction::OpenWebhookSettings,
-                    PineStudioAction::OpenAiSettings => AppAction::OpenAiSettings,
-                    PineStudioAction::OpenEditorThemeSettings => AppAction::OpenEditorThemeSettings,
+                pending.extend(pine_actions.into_iter().filter_map(|action| {
+                    Some(match action {
+                        PineStudioAction::AddToChart {
+                            script_id,
+                            name,
+                            source,
+                        } => AppAction::AddPineScript {
+                            script_id: Some(script_id),
+                            name,
+                            source,
+                        },
+                        PineStudioAction::SavePineAlert(alert) => AppAction::SavePineAlert(alert),
+                        PineStudioAction::OpenOandaSettings => AppAction::OpenOandaSettings,
+                        PineStudioAction::OpenTiingoSettings => AppAction::OpenTiingoSettings,
+                        PineStudioAction::OpenBitpandaSettings => AppAction::OpenBitpandaSettings,
+                        PineStudioAction::OpenTwelveDataSettings => {
+                            AppAction::OpenTwelveDataSettings
+                        }
+                        PineStudioAction::OpenAlpacaSettings => AppAction::OpenAlpacaSettings,
+                        PineStudioAction::OpenWebhookSettings => AppAction::OpenWebhookSettings,
+                        PineStudioAction::OpenAiSettings => AppAction::OpenAiSettings,
+                        PineStudioAction::OpenEditorThemeSettings => {
+                            AppAction::OpenEditorThemeSettings
+                        }
+                        // Only the docked editor asks these, and the workspace answers it.
+                        PineStudioAction::OpenInTab { .. } | PineStudioAction::CloseDock => {
+                            return None;
+                        }
+                    })
                 }));
             }
         }
     }
+}
+
+/// The answer to "save changes?", asked before a tab closed or the app quit.
+fn apply_exit_decision(ui: &egui::Ui, env: &WindowEnv, tab: u64, decision: ExitDecision) {
+    match decision.reason {
+        ExitReason::CloseTab if decision.proceed => env.tabs.windows().close_tab(tab),
+        ExitReason::CloseTab => {}
+        ExitReason::Quit => {
+            if let Ok(mut pending) = env.app_actions.lock() {
+                pending.push(AppAction::QuitDecided {
+                    proceed: decision.proceed,
+                });
+            }
+        }
+    }
+    ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
 }
 
 /// What the tab windows' callbacks share with the app: which tabs share a window, every tab's
@@ -446,18 +485,13 @@ impl TabState {
         self.slots.push(slot);
     }
 
-    /// Closes `tab`, unless it is a Pine Studio with unsaved edits: that one comes to the front
+    /// Closes `tab`, unless its Pine editor has unsaved edits: that one comes to the front
     /// and asks first (its answer closes it through `TabWindowHost::close_tab`).
     pub(super) fn request_close(&self, ctx: &egui::Context, tab: u64) {
         let asking = self.slots.iter().any(|slot| {
-            slot.content
-                .lock()
-                .is_ok_and(|mut content| match &mut *content {
-                    TabContent::Pine(pine) => {
-                        pine.id() == tab && pine.begin_exit(ExitReason::CloseTab)
-                    }
-                    _ => false,
-                })
+            slot.content.lock().is_ok_and(|mut content| {
+                content.id() == tab && content.begin_exit(ExitReason::CloseTab)
+            })
         });
         if asking {
             self.show(ctx, tab);

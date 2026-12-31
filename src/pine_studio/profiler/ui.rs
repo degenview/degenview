@@ -210,7 +210,7 @@ pub fn tab(ui: &mut Ui, view: &TabView<'_>) -> Vec<Action> {
         (Status::Idle, None) => message(
             ui,
             tr!("Ready to profile"),
-            tr!("Runs the script once on the preview chart's bars and times every line."),
+            tr!("Runs the script once on the chart's bars and times every line."),
             Some((tr!("Run profile"), Icon::PlayCircle)),
             &mut actions,
         ),
@@ -284,9 +284,7 @@ fn introduction(ui: &mut Ui, actions: &mut Vec<Action>) {
                     ui.label(muted(tr!("Turn the profiler on with the stopwatch.")));
                 });
                 step(ui, 2, |ui| {
-                    ui.label(muted(tr!(
-                        "It runs the script on the preview chart's bars."
-                    )));
+                    ui.label(muted(tr!("It runs the script on the chart's bars.")));
                 });
                 step(ui, 3, |ui| {
                     ui.label(muted(tr!("Bars and shares appear beside the code.")));

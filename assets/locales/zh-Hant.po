@@ -3862,12 +3862,12 @@ msgid "Click a candle on a chart to start the replay there (Esc cancels)"
 msgstr "點擊圖表上的一根 K 線，從該處開始回放（Esc 取消）"
 
 #: src/pine_studio/debug/panel/bar_break.rs
-msgid "Click a candle on the preview chart to stop at its bar"
-msgstr "點擊預覽圖表上的 K 線，即可在該 K 線處停止"
+msgid "Click a candle on the chart to stop at its bar"
+msgstr "點擊圖表上的 K 線，即可在該 K 線處停止"
 
 #: src/pine_studio/debug/panel/bar_break.rs
-msgid "Click a candle on the preview chart, or press Esc to cancel"
-msgstr "點擊預覽圖表上的 K 線，或按 Esc 取消"
+msgid "Click a candle on the chart, or press Esc to cancel"
+msgstr "點擊圖表上的 K 線，或按 Esc 取消"
 
 #: src/pine_studio/debug/panel/bar_break.rs
 msgid "Click a candle…"
@@ -9209,8 +9209,8 @@ msgid "It kept repeating the same step."
 msgstr "它一直在重複同一個步驟。"
 
 #: src/pine_studio/profiler/ui.rs
-msgid "It runs the script on the preview chart's bars."
-msgstr "它會在預覽圖表的 K 線上執行腳本。"
+msgid "It runs the script on the chart's bars."
+msgstr "它在圖表的 K 線上執行腳本。"
 
 #: src/pine_studio/debug/panel/lists.rs
 msgid "It shows who called whom when the script is stopped."
@@ -12634,11 +12634,6 @@ msgstr "未平倉損益"
 msgid "Open P&L: {amount}"
 msgstr "未平倉損益：{amount}"
 
-#: src/model/chart/context/mod.rs src/ui/chart/indicator_host.rs
-#: src/ui/chart/settings/scripts/mod.rs
-msgid "Open Pine Studio"
-msgstr "開啟 Pine Studio"
-
 #: src/ui/alert/pine_editor.rs
 msgid "Open Pine Studio to create a script first."
 msgstr "請先開啟 Pine Studio 建立腳本。"
@@ -15579,8 +15574,8 @@ msgid "Running on {name}. Placing an order here takes it over."
 msgstr "正在 {name} 上執行。在這裡下單會接手執行。"
 
 #: src/pine_studio/profiler/ui.rs
-msgid "Runs the script once on the preview chart's bars and times every line."
-msgstr "在預覽圖表的 K 線上執行一次腳本，並為每一行計時。"
+msgid "Runs the script once on the chart's bars and times every line."
+msgstr "在圖表的 K 線上執行一次腳本，並為每一行計時。"
 
 #: src/pine_studio/preview/state.rs
 msgid "Runtime failed"
@@ -18856,9 +18851,9 @@ msgstr "投資組合資料庫無法使用。"
 msgid "The preview chart has no bars yet."
 msgstr "預覽圖表還沒有 K 線。"
 
-#: src/pine_studio/debug/host.rs src/pine_studio/profiler/host.rs
-msgid "The preview chart has no bars yet. Wait for it to load."
-msgstr "預覽圖表還沒有 K 線，等它載入完成。"
+#: src/pine_studio/profiler/host.rs
+msgid "The chart has no bars yet. Wait for it to load."
+msgstr "圖表還沒有K線。請等待載入完成。"
 
 #: src/service/annotation/link_fetch.rs
 msgid "The preview could not be fetched. Check your connection."
@@ -20549,6 +20544,10 @@ msgstr "未實現損益"
 #: src/ui/alert/center.rs
 msgid "Unsupported"
 msgstr "不支援"
+
+#: src/pine_studio/dock/mod.rs
+msgid "Untitled script"
+msgstr "未命名指令碼"
 
 #: src/ui/alert/pine_editor.rs
 msgid "Untitled condition"
@@ -28145,6 +28144,42 @@ msgstr "日誌已清除"
 #: src/ui/pine/logs_view/mod.rs
 msgid "New messages appear here as the script writes them."
 msgstr "腳本寫入新訊息後，會顯示在這裡。"
+
+#: src/pine_studio/dock/mod.rs
+msgid "Update on chart"
+msgstr "在圖表上更新"
+
+#: src/pine_studio/dock/mod.rs
+msgid "Save the script and update it on the chart"
+msgstr "儲存腳本並在圖表上更新"
+
+#: src/pine_studio/dock/mod.rs
+msgid "Add the script to the focused chart"
+msgstr "將腳本加入目前圖表"
+
+#: src/pine_studio/dock/mod.rs
+msgid "Script menu"
+msgstr "腳本選單"
+
+#: src/pine_studio/dock/mod.rs
+msgid "Close the Pine Editor"
+msgstr "關閉 Pine 編輯器"
+
+#: src/pine_studio/dock/mod.rs
+msgid "Open in New Window"
+msgstr "在新視窗中開啟"
+
+#: src/pine_studio/dock/mod.rs
+msgid "Editor Settings…"
+msgstr "編輯器設定…"
+
+#: src/ui/chart/settings/scripts/mod.rs src/ui/workspace/toolbar.rs
+msgid "Pine Editor"
+msgstr "Pine 編輯器"
+
+#: src/model/chart/context/mod.rs src/ui/chart/indicator_host.rs src/ui/chart/settings/scripts/mod.rs
+msgid "Open Pine Editor"
+msgstr "開啟 Pine 編輯器"
 
 #: src/ui/chart/settings/events.rs
 msgid "Medium-importance releases"

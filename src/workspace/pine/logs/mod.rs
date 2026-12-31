@@ -26,15 +26,6 @@ pub(in crate::workspace) struct PineLogsPane {
     pub(in crate::workspace) picking: bool,
     prefs_loaded: bool,
     prefs_saved: LogsPrefs,
-    /// What the pane asks of the app (open the Pine Studio), handed on with the frame's actions.
-    outbox: Vec<WorkspaceAction>,
-}
-
-impl PineLogsPane {
-    /// Hands `action` to the app with the frame's other actions.
-    pub(in crate::workspace) fn ask(&mut self, action: WorkspaceAction) {
-        self.outbox.push(action);
-    }
 }
 
 /// The scripts the pane can pick: each instance by name, the later ones of a repeated name
@@ -143,12 +134,12 @@ impl ChartWorkspace {
             Some(logs) => Feed {
                 epoch: logs.epoch,
                 history: logs.history,
-                logging: card.pine_logging(id),
+                logging: Some(card.pine_logging(id)),
             },
             None => Feed {
                 epoch: 0,
                 history: &nothing,
-                logging: card.pine_logging(id),
+                logging: Some(card.pine_logging(id)),
             },
         });
         self.context.logs.view.picking = self.context.logs.picking;
@@ -207,17 +198,13 @@ impl ChartWorkspace {
         Some((instance, event))
     }
 
-    /// "Source code": the Pine Studio on the call that wrote the message.
+    /// "Source code": the Pine editor on the call that wrote the message.
     fn open_log_source(&mut self, chart_id: u64, sequence: u64) {
         let Some((instance, event)) = self.selected_log(chart_id, sequence) else {
             return;
         };
         match source_target(&instance, &event) {
-            Ok(target) => self
-                .context
-                .logs
-                .outbox
-                .push(WorkspaceAction::OpenPineSource(target)),
+            Ok(target) => self.open_code_editor_at(target),
             Err(reason) => self.say(reason, true),
         }
     }
@@ -232,7 +219,7 @@ impl ChartWorkspace {
 
     /// Takes the chart to the bar holding `time_ms`. A bar older than the candles held is not
     /// fetched for: paging older history starts the script over and clears its messages.
-    fn scroll_chart_to(&mut self, chart_id: u64, time_ms: i64) {
+    pub(in crate::workspace) fn scroll_chart_to(&mut self, chart_id: u64, time_ms: i64) {
         let Some(index) = self.chart_index(chart_id) else {
             return;
         };
@@ -248,10 +235,6 @@ impl ChartWorkspace {
             ),
             Scrolled::NoBars => self.say(tr!("The chart has no bars to scroll to."), true),
         }
-    }
-
-    pub(in crate::workspace) fn take_logs_actions(&mut self) -> Vec<WorkspaceAction> {
-        std::mem::take(&mut self.context.logs.outbox)
     }
 }
 

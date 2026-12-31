@@ -330,7 +330,7 @@ pub enum Command {
     PaneToggle(u64),
     PaneRemove(u64),
     PaneOrder(u64, VisualOrder),
-    OpenPineStudio,
+    OpenPineEditor,
     ToggleStatus(StatusItem),
     OpenStatusSettings,
     ToggleIndicator(IndicatorKey),
@@ -1258,7 +1258,7 @@ fn pane(instance: u64, facts: &Facts) -> Vec<Entry> {
         .glyph(Glyph::Layers),
         Item::new(Command::AddPineAlert(instance), tr!("Create Alert")),
         Item::new(Command::PineLogs(instance), tr!("Pine logs")),
-        Item::new(Command::OpenPineStudio, tr!("Open Pine Studio")),
+        Item::new(Command::OpenPineEditor, tr!("Open Pine Editor")),
     ];
     if let Some(reset) = reset {
         script.insert(1, reset);

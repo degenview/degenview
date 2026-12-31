@@ -294,7 +294,12 @@ fn shoot_the_assistant(suffix: &str) {
                     ],
                 ),
             ] {
-                let feed = scene.rig.manager.preview.debug_feed(crate::clock::now_ms());
+                let feed = scene
+                    .rig
+                    .manager
+                    .preview
+                    .run_bars()
+                    .feed(crate::clock::now_ms());
                 let tools = ToolBox::new(Mode::Edit, &tools_base, super::host::diagnostics_of)
                     .with_bars(feed);
                 let request = ChatRequest {
@@ -384,7 +389,12 @@ fn shoot_the_assistant(suffix: &str) {
             assert!(scene.rig.manager.ai.set_mode(Mode::Plan));
             scene.frames(2);
             scene.save("plan-empty");
-            let feed = scene.rig.manager.preview.debug_feed(crate::clock::now_ms());
+            let feed = scene
+                .rig
+                .manager
+                .preview
+                .run_bars()
+                .feed(crate::clock::now_ms());
             let plan_tools =
                 ToolBox::new(Mode::Plan, &tools_base, super::host::diagnostics_of).with_bars(feed);
             let plan_request = ChatRequest {

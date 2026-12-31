@@ -6,7 +6,7 @@ use crate::model::pine::script::ScriptType;
 use crate::pine_studio::debug::PanelAction;
 use crate::pine_studio::debug::marks::{BreakpointMark, GutterEvent, MarkKind};
 use crate::pine_studio::editor::diff::ChangeKind;
-use crate::pine_studio::editor::status::ProblemsChip;
+use crate::pine_studio::editor::status::Chip;
 use crate::pine_studio::editor::{EditAction, breakpoint_rows, change_rows};
 use crate::pine_studio::library::prefs::{ChartPosition, DrawerTab};
 use crate::pine_studio::profiler::Status;
@@ -495,7 +495,7 @@ fn the_view_menu_marks_what_is_open_and_flips_its_show_and_hide_labels() {
     state.panels.assistant_open = true;
     state.panels.debugger_open = true;
     state.panels.profiler = Status::Idle;
-    state.panels.chart_visible = false;
+    state.panels.preview = Some((false, ChartPosition::Left));
     state.drawer_open = false;
     let entries = view::entries(&state);
     for label in ["Doji", "Profiler", "Debugger"] {
@@ -509,7 +509,7 @@ fn the_view_menu_marks_what_is_open_and_flips_its_show_and_hide_labels() {
 #[test]
 fn the_position_and_drawer_tab_submenus_check_the_current_choice_and_ask_to_change_it() {
     let mut state = view_state();
-    state.panels.chart_position = ChartPosition::Bottom;
+    state.panels.preview = Some((true, ChartPosition::Bottom));
     state.drawer_tab = DrawerTab::Logs;
     let entries = view::entries(&state);
     let positions = items(submenu(&entries, "Preview Chart"));
@@ -715,7 +715,7 @@ impl Strip {
                 file: file_state(),
                 view: view_state(),
                 themes: EditorThemeHost::default(),
-                problems: ProblemsChip::of(&crate::pine_studio::editor::EditorState::new(
+                problems: Chip::problems(&crate::pine_studio::editor::EditorState::new(
                     "s", "", "",
                 )),
             },

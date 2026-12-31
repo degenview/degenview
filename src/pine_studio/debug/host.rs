@@ -34,14 +34,18 @@ impl PineStudio {
         {
             open.editor.reveal_stop_line(line);
         }
-        self.debug.picking_bar = self.preview.is_picking_bar();
-        let bars = self.preview.bar_key();
-        let calendar = Some(self.preview.bar_calendar());
-        if self.debug.bars_key != bars || self.debug.bar_calendar != calendar {
-            self.debug
-                .set_bars(self.preview.bar_open_times(), calendar, bars);
+        self.debug.picking_bar = self.is_picking_bar();
+        let bars = self.run_bars().map(|run| {
+            let key = run.bar_key();
+            let calendar = Some(run.calendar());
+            let times = (self.debug.bars_key != key || self.debug.bar_calendar != calendar)
+                .then(|| run.open_times());
+            (key, calendar, times)
+        });
+        if let Some((key, calendar, Some(times))) = bars {
+            self.debug.set_bars(times, calendar, key);
         }
-        if let Some(picked) = self.preview.take_picked_bar() {
+        if let Some(picked) = self.take_picked_bar() {
             self.debug
                 .apply(PanelAction::BreakOnBar(super::panel::bar_time_text(picked)));
         }
@@ -136,9 +140,12 @@ impl PineStudio {
             return;
         }
         let source = open.editor.source.clone();
-        let Some(feed) = self.preview.debug_feed(crate::clock::now_ms()) else {
+        let feed = self
+            .run_bars()
+            .and_then(|bars| bars.feed(crate::clock::now_ms()));
+        let Some(feed) = feed else {
             self.debug.notice = Some(Notice {
-                text: tr!("The preview chart has no bars yet. Wait for it to load.").to_owned(),
+                text: tr!("The chart has no bars yet. Wait for it to load.").to_owned(),
                 error: true,
             });
             self.prefs.debug_open = true;
@@ -161,14 +168,12 @@ impl PineStudio {
             PanelAction::Command(command) => self.debug_command(command, ctx),
             PanelAction::Close => self.prefs.debug_open = false,
             PanelAction::PickBar => {
-                // The chart has to be there to be clicked.
-                self.prefs.chart_visible = true;
-                self.preview.begin_bar_pick();
+                self.begin_bar_pick();
                 self.debug.picking_bar = true;
                 ctx.request_repaint();
             }
             PanelAction::CancelPickBar => {
-                self.preview.cancel_bar_pick();
+                self.cancel_bar_pick();
                 self.debug.picking_bar = false;
             }
             other => {
