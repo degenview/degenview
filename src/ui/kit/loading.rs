@@ -14,7 +14,7 @@ use crate::ui::accessibility;
 use crate::ui::kit::{self, REGULAR};
 use crate::ui::theme;
 use eframe::egui::{
-    Color32, Painter, Rect, Response, Role, Sense, Stroke, Ui, Vec2, Widget, pos2, vec2,
+    Color32, Context, Painter, Rect, Response, Role, Sense, Stroke, Ui, Vec2, Widget, pos2, vec2,
 };
 use std::time::Duration;
 
@@ -25,6 +25,10 @@ pub const SHOWN_AFTER: Duration = Duration::from_millis(400);
 
 /// Seconds a candle takes to move one slot to the left.
 const STEP: f64 = 0.6;
+/// How long a picture stands before the next: often enough to read as motion. Each one draws the
+/// whole window again, a wait can last for minutes, and where the processor does the drawing every
+/// display frame costs several cores.
+pub(crate) const FRAME: Duration = Duration::from_millis(50);
 /// The side of an indicator when the caller does not say.
 const DEFAULT_SIZE: f32 = 24.0;
 /// From this side up the candles take the chart's colours instead of one flat colour.
@@ -33,6 +37,12 @@ const MARKET_FROM: f32 = 28.0;
 const WICKS_FROM: f32 = 20.0;
 /// A body is never thinner than this, so a candle that opened where it closed is still seen.
 const MIN_BODY: f32 = 1.5;
+
+/// Asks for the next picture of an animation that plays for as long as something lasts: a wait, or
+/// a mode that is on. One that ends by itself in a moment (a fade, a slide) asks for every frame.
+pub fn next_frame(ctx: &Context) {
+    ctx.request_repaint_after(FRAME);
+}
 
 /// One candle, every value in `0.0..=1.0` from the bottom of the picture to its top.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -263,7 +273,7 @@ impl LoadingIndicator {
         }
         let tint = Tint::resolve(rect.width().min(rect.height()), self.color);
         paint(ui.painter(), rect, ui.input(|input| input.time), tint);
-        ui.ctx().request_repaint();
+        next_frame(ui.ctx());
     }
 }
 
@@ -344,7 +354,8 @@ mod tests {
 
     #[test]
     fn it_keeps_the_window_painting_only_while_shown() {
-        assert!(settled_repaint(true) < std::time::Duration::from_millis(100));
+        // At its own pace, not the display's.
+        assert_eq!(settled_repaint(true), FRAME);
         assert!(settled_repaint(false) >= std::time::Duration::from_millis(100));
     }
 

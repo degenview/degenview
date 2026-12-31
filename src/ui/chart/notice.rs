@@ -42,13 +42,12 @@ const BOTTOM: f32 = 32.0;
 const RAISED: f32 = 52.0;
 
 /// A notice for work that is still going on: the candle indicator over the message, so it is
-/// never taken for a result. It keeps the window repainting for as long as it is shown, so the
-/// candles scroll smoothly.
+/// never taken for a result. The indicator keeps the window repainting for as long as it is
+/// shown.
 /// `above_a_notice`: a result is on screen as well, and this sits over it.
 pub fn show_progress(ctx: &Context, id: Id, text: &str, above_a_notice: bool) {
     let lift = if above_a_notice { RAISED } else { 0.0 };
     area(ctx, id, text, Lead::Progress, lift);
-    ctx.request_repaint();
 }
 
 fn area(ctx: &Context, id: Id, text: &str, lead: Lead, lift: f32) {
@@ -166,7 +165,7 @@ mod tests {
     #[test]
     fn a_progress_notice_keeps_the_window_painting_so_the_candles_scroll() {
         let delay = settled_repaint(|ctx| show_progress(ctx, id(), "Uploading to ImgBB…", false));
-        assert!(delay < std::time::Duration::from_millis(100), "{delay:?}");
+        assert_eq!(delay, crate::ui::kit::loading::FRAME);
     }
 
     #[test]

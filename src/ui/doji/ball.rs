@@ -24,7 +24,7 @@ pub(super) fn show(
     let waiting = pending.iter().any(|question| question.in_app);
     let running = host.is_running();
     if running {
-        ctx.request_repaint();
+        kit::loading::next_frame(ctx);
     }
     egui::Area::new(Id::unique("doji-ball"))
         .order(Order::Middle)

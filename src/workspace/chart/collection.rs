@@ -586,7 +586,7 @@ impl ChartWorkspace {
             ErrorAction::Retry => {
                 let shared = self.shared_timeframe;
                 if let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) {
-                    chart.fetch(chart.timeframe_in(shared), ctx);
+                    chart.try_again(chart.timeframe_in(shared), ctx);
                 }
             }
             ErrorAction::OpenSettings(source) => {

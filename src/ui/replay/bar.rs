@@ -444,7 +444,7 @@ fn state_pill(ui: &mut egui::Ui, status: ReplayStatus, preparing: bool) {
             })
             .collect();
         painter.add(Shape::line(arc, Stroke::new(1.5, theme::text_secondary())));
-        ui.ctx().request_repaint();
+        kit::loading::next_frame(ui.ctx());
     } else {
         if pulse {
             let phase = (ui.input(|input| input.time) * 1.1).fract() as f32;
@@ -453,6 +453,7 @@ fn state_pill(ui: &mut egui::Ui, status: ReplayStatus, preparing: bool) {
                 3.0 + 4.5 * phase,
                 color.gamma_multiply((1.0 - phase) * 0.35),
             );
+            // Every frame, unlike a wait: playback steps on them, up to dozens of times a second.
             ui.ctx().request_repaint();
         }
         painter.circle_filled(dot, 3.0, color);
@@ -482,7 +483,7 @@ fn loading_sweep(ui: &egui::Ui, bar: Rect) {
     if sweep.width() > 0.0 {
         ui.painter().rect_filled(sweep, 1.0, theme::REPLAY);
     }
-    ui.ctx().request_repaint();
+    kit::loading::next_frame(ui.ctx());
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -1191,7 +1192,7 @@ fn primary_button(
             Stroke::new(1.5, theme::REPLAY.gamma_multiply(0.35 + 0.5 * breath)),
             egui::StrokeKind::Inside,
         );
-        ui.ctx().request_repaint();
+        kit::loading::next_frame(ui.ctx());
     }
     paint_glyph(
         painter,

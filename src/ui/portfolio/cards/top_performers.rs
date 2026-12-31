@@ -379,7 +379,7 @@ pub(super) fn paint(
 fn paint_skeleton(ui: &Ui, area: Rect) {
     let time = ui.ctx().input(|input| input.time);
     let pulse = 0.5 + 0.5 * (time * 3.0).sin() as f32;
-    ui.ctx().request_repaint();
+    kit::loading::next_frame(ui.ctx());
     let rows = ((area.height() / ROW_HEIGHT).floor() as usize).clamp(1, 6);
     for index in 0..rows {
         let y = area.top() + index as f32 * ROW_HEIGHT + ROW_HEIGHT / 2.0;

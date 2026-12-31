@@ -28,7 +28,7 @@ impl ChartWorkspace {
             // Shown first from candles kept or few, the request is only half answered; failed for the
             // moment, it is not answered at all.
             if chart.awaits_the_rest() || chart.must_ask_again() {
-                chart.fetch(timeframe, ctx);
+                chart.refresh(timeframe, ctx);
             }
             // A replay waiting to move onto the new bars may need older ones to reach its moment.
             let cut = self.replay.cut_for(chart, shared);
@@ -68,7 +68,7 @@ impl ChartWorkspace {
             let cut = self.replay.cut_for(chart, shared);
             chart.request_older(timeframe, cut, ctx);
             if chart.refresh_due() {
-                chart.fetch(timeframe, ctx);
+                chart.refresh(timeframe, ctx);
             }
         }
         self.tick_overlays(ctx);

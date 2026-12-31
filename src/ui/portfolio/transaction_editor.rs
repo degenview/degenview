@@ -703,7 +703,7 @@ fn footer(
                 130.0,
             );
             if state.submitting {
-                ui.spinner();
+                ui.add(kit::loading::LoadingIndicator::new().size(16.0));
             }
             if submit.clicked()
                 && let Some(transaction) = state

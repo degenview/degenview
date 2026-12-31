@@ -1191,7 +1191,7 @@ fn draw_form(ctx: &egui::Context, session: &mut EditSession, form: &EditForm) ->
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if form.sending {
-                        ui.spinner();
+                        ui.add(kit::loading::LoadingIndicator::new().size(16.0));
                     } else if kit::sheet_button(ui, tr!("Review change"), true, form.can_review)
                         .clicked()
                     {
