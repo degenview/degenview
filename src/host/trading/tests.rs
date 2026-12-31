@@ -101,6 +101,7 @@ fn a_new_profile_has_no_venue_enabled_and_lists_every_one_to_choose_from() {
             TradingVenue::Broker(degenview_brokers::bingx::perp::DEMO_ID),
             TradingVenue::Broker(degenview_brokers::bitget::ID),
             TradingVenue::Broker(degenview_brokers::bitget::DEMO_ID),
+            TradingVenue::Broker(degenview_brokers::pionex::ID),
             TradingVenue::Broker(degenview_brokers::alpaca::ID),
             TradingVenue::Broker(degenview_brokers::alpaca::PAPER_ID)
         ]

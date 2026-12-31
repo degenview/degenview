@@ -10,7 +10,8 @@
 use crate::i18n::tr;
 use degenview_brokers::{CredentialField, Descriptor, FieldChoice};
 use degenview_brokers::{
-    alpaca, binance, bingx, bitget, bitpanda, bitvavo, bybit, coinbase, kraken, okx, robinhood,
+    alpaca, binance, bingx, bitget, bitpanda, bitvavo, bybit, coinbase, kraken, okx, pionex,
+    robinhood,
 };
 
 /// How to create a credential, one entry per step.
@@ -181,6 +182,22 @@ pub fn setup_steps(descriptor: &Descriptor) -> Vec<String> {
                 "Copy the API key, the secret key (shown once) and the passphrase into the fields below."
             ),
         ]
+    } else if descriptor.id == pionex::ID {
+        vec![
+            tr!(
+                "Sign in to pionex.com and open Account, then API Management (pionex.com/my-account/api)."
+            ),
+            tr!(
+                "Click Create API. Turn on Enable reading, which lets DegenView read balances and orders, and Enable trading, which lets it place and cancel spot orders."
+            ),
+            tr!(
+                "Leave Enable transfer and every bot, earn and institutional permission off. DegenView never moves funds and does not need them."
+            ),
+            tr!(
+                "If you restrict the key to certain IP addresses, add this computer's public address, or Pionex refuses every request."
+            ),
+            tr!("Copy the API key and the API secret into the fields below."),
+        ]
     } else if descriptor.id == bitvavo::ID {
         vec![
             tr!(
@@ -305,6 +322,10 @@ pub fn permission_note(descriptor: &Descriptor) -> &'static str {
         tr!(
             "Read lets DegenView read balances and orders. Trade lets it place, change and cancel spot orders. Withdraw is never needed."
         )
+    } else if descriptor.id == pionex::ID {
+        tr!(
+            "Enable reading is needed to connect, and Enable trading to place and cancel spot orders. Pionex does not tell DegenView whether a key may trade, so a key without that permission is only noticed when an order is refused. Never turn on Enable transfer: DegenView does not use it."
+        )
     } else if descriptor.id == bitvavo::ID {
         tr!(
             "View and Trade digital assets are needed (Bitvavo shows orders and trades only to a key that can trade). Never tick Withdraw digital assets: DegenView does not use it."
@@ -384,6 +405,13 @@ pub fn field_label(descriptor: &Descriptor, field: &CredentialField) -> &'static
             okx::FIELD_SECRET_KEY => return tr!("Secret key"),
             okx::FIELD_PASSPHRASE => return tr!("Passphrase"),
             okx::FIELD_REGION => return tr!("Account region"),
+            _ => {}
+        }
+    }
+    if descriptor.id == pionex::ID {
+        match field.key {
+            pionex::FIELD_API_KEY => return tr!("API key"),
+            pionex::FIELD_API_SECRET => return tr!("API secret"),
             _ => {}
         }
     }
@@ -475,6 +503,15 @@ pub fn field_hint(descriptor: &Descriptor, field: &CredentialField) -> &'static 
             _ => {}
         }
     }
+    if descriptor.id == pionex::ID {
+        match field.key {
+            pionex::FIELD_API_KEY => {
+                return tr!("Shown on the API Management page of your account");
+            }
+            pionex::FIELD_API_SECRET => return tr!("Created together with the API key"),
+            _ => {}
+        }
+    }
     if descriptor.id == bitvavo::ID {
         match field.key {
             bitvavo::FIELD_API_KEY => return tr!("64 characters, from Bitvavo's API settings"),
@@ -542,7 +579,7 @@ mod tests {
     use crate::i18n::{Locale, with_locale};
     use degenview_brokers::FieldKind;
 
-    fn known() -> [&'static Descriptor; 16] {
+    fn known() -> [&'static Descriptor; 17] {
         [
             &coinbase::DESCRIPTOR,
             &bitpanda::DESCRIPTOR,
@@ -560,6 +597,7 @@ mod tests {
             &bingx::perp::DEMO_DESCRIPTOR,
             &bitget::DESCRIPTOR,
             &bitget::DEMO_DESCRIPTOR,
+            &pionex::DESCRIPTOR,
         ]
     }
 

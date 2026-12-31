@@ -305,6 +305,18 @@ request descriptions for the checklist.
   what is inferred, and its specification is BingX's own `api-ai-skills` repository, because the
   documentation site is a script-rendered page. Its words are translated in
   `ui/settings/broker_words.rs`. The first run with a real key should be read-only.
+* **Pionex** (the crate's `pionex` feature; the `pionex` source's spot markets such as `BTCUSDT`, never
+  its perpetuals) is experimental: same chip, same wording. A key is an API key and its secret, with
+  reading and trading on and transfers off. Limit orders (good til cancelled, immediate or cancel)
+  and market orders: a market buy is sized in the quote asset, a market sell in the coin. There is no
+  post-only, fill or kill, stop-limit or change in place (cancel and place again). Pionex has no
+  order-test endpoint and states no fee rate, so the preview is an estimate without a fee, and it does
+  not say whether a key may trade. Orders are listed per market: one placed elsewhere in a market the
+  account is not known to use can take a while to appear. The connection keeps to half of the ten
+  requests a second Pionex allows an address, which its charts share. Nothing that needs a key has
+  run against Pionex; the crate's `docs/pionex.md` lists what is verified and what is inferred. Its
+  words are translated in `ui/settings/broker_words.rs`. The first run with a real key should have
+  trading off.
 * **Bitget** (the crate's `bitget` feature; the `bitget` source's spot markets such as `BTCUSDT`, never
   its perpetuals) is experimental: same chip, same wording. A key is an API key, its secret and a
   passphrase the user chose. Only a **Unified Trading Account** works (Bitget's v3 API); a Classic
