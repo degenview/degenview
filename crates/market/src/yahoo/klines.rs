@@ -277,12 +277,15 @@ impl Yahoo {
             // Rows with a price alone wait while Yahoo's own days are told apart: they hold none.
             let (priceless, priced) = bars.into_iter().partition(is_priceless);
             bars = priced;
-            if until >= now {
-                self.part_the_evening_session(symbol, plan.grid(), &mut bars, now);
+            if self.part_the_evening_session(symbol, plan.grid(), &mut bars, now) {
+                self.price_the_latest_days(symbol, plan.grid(), &mut bars, priceless, now);
+            } else {
+                // A row that may hold either of two days names none to make another beside.
+                bars.extend(priceless);
+                bars.sort_by_key(|candle| candle.open_time);
             }
-            self.price_the_latest_days(symbol, plan.grid(), &mut bars, priceless, now);
             // A day made here may open past what was asked: the new one, at tomorrow's midnight.
-            bars.retain(|candle| candle.open_time <= until);
+            bars.retain(|candle| candle.open_time < until);
         }
         // A future's or pair's row with a price and nothing else that no half hour could make a
         // day of is a flat candle at that price, rather than one from 0.
@@ -376,19 +379,25 @@ impl Yahoo {
     /// The stamp therefore does not say which day the row holds; its prices, held against the
     /// half hours of both, do ([`day_held`]). The row gets that day's date and the other day is
     /// made from its half hours, which equal Yahoo's day but for a volume a few per cent short
-    /// and a close that is the last trade, not the settlement. Where the request fails the days
-    /// stay as they came.
-    fn part_the_evening_session(&self, symbol: &str, grid: Grid, days: &mut Vec<Kline>, now: i64) {
+    /// and a close that is the last trade, not the settlement. Where the request fails, or the row
+    /// cannot be told, the days stay as they came and this is false.
+    fn part_the_evening_session(
+        &self,
+        symbol: &str,
+        grid: Grid,
+        days: &mut Vec<Kline>,
+        now: i64,
+    ) -> bool {
         let Some(calendar) = ForexDays::of(symbol, grid) else {
-            return;
+            return true;
         };
         // Only in the evening: later, a day Yahoo has no row for is one it skips.
         if !grid.trades_at(now) || now >= forex::day_open_ms(grid.trading_day(now)) + EVENING_MS {
-            return;
+            return true;
         }
         let today = calendar.date_of(now);
         let Some(finished) = (today - 7..today).rfind(|day| calendar.has_day(*day)) else {
-            return;
+            return true;
         };
         let mut last = days.iter().rev().map(|day| day.open_time);
         let dated = last.next().map(|day| calendar.date_of(day));
@@ -398,14 +407,14 @@ impl Yahoo {
                 .next()
                 .is_some_and(|day| grid.trading_day(day) >= finished)
         {
-            return;
+            return true;
         }
         let Some(halves) = self.half_hours_from(symbol, grid, finished, now) else {
-            return;
+            return false;
         };
         let made = |date| calendar.made(&halves, date);
         let (Some(done), current) = (made(finished), made(today)) else {
-            return;
+            return false;
         };
         // The day before says whether a future's days and half hours are one contract's. A pair has
         // no contracts, and its day differs from the half hours' by being London's.
@@ -425,11 +434,11 @@ impl Yahoo {
             .last()
             .and_then(|row| day_held(row, &done, current.as_ref(), apart, !calendar.is_future))
         else {
-            return;
+            return false;
         };
         // There is one: `held` is of it.
         let Some(row) = days.pop() else {
-            return;
+            return false;
         };
         match held {
             Held::Finished => {
@@ -442,6 +451,7 @@ impl Yahoo {
                 days.extend(current);
             }
         }
+        true
     }
 
     /// Yahoo gives a future's last finished day the volume of the day before it once the next
@@ -1620,6 +1630,31 @@ mod tests {
         assert_eq!(got, [first, second, kept, thursday]);
     }
 
+    /// Where the evening row cannot be told apart for want of half hours, nothing is made
+    /// beside it, though a later request would bring them: it would show one day twice.
+    #[test]
+    fn no_day_is_made_beside_an_evening_row_that_could_not_be_told() {
+        let tuesday = 1_797_915_600;
+        let priceless = (tuesday, [0.0, 0.0, 0.0, 3607.3], 0);
+        let evening = 1_798_066_800;
+        // Wednesday's settled row, stamped with the time of the new session's last trade.
+        let settled = (evening + 2_300, [3616.1, 3642.2, 3581.6, 3618.6], 80_442);
+        let halves = [(evening - 5_400, [3615.0, 3642.2, 3581.6, 3641.4], 70_000)];
+        let rig = Rig::new();
+        let wait = (evening + 2_400) * 1_000 - rig.clock.now_ms();
+        rig.clock
+            .advance(Duration::from_millis(wait.unsigned_abs()));
+        let answer = |rows: &[PricedRow]| priced_as("GC=F", "CMX", "FUTURE", rows);
+        rig.http.on("interval=1d&", &answer(&[priceless, settled]));
+        rig.http.on_raw("interval=30m&", 500, "", &[]);
+        rig.http.on("interval=30m&", &answer(&halves));
+        let bars = venue(&rig)
+            .fetch_candles(&CandleRequest::latest(&symbol("GC=F"), Timeframe::DAY_1, 9))
+            .expect("days");
+        let got: Vec<_> = bars.iter().map(|day| (day.low, day.high)).collect();
+        assert_eq!(got, [(3607.3, 3607.3), (3581.6, 3642.2)]);
+    }
+
     /// A range that ends before now, as an older page does, has its price-only day made too.
     #[test]
     fn a_priceless_day_of_a_range_that_ended_is_made_from_half_hours() {
@@ -1627,7 +1662,11 @@ mod tests {
         let tuesdays = (tuesday, [3635.6, 3646.4, 3583.9, 3607.3], 90_000);
         let priceless = (wednesday, [0.0, 0.0, 0.0, 3640.7], 0);
         let evening = 1_798_066_800;
-        let halves = [(evening - 5_400, [3615.0, 3642.2, 3581.6, 3641.4], 70_000)];
+        // The finished day's, and one of the session that opened at 18:00.
+        let halves = [
+            (evening - 5_400, [3615.0, 3642.2, 3581.6, 3641.4], 70_000),
+            (evening, [3641.6, 3644.3, 3635.8, 3640.7], 1_198),
+        ];
         let rig = Rig::new();
         // 06:00 New York on Thursday.
         let wait = (evening + 43_200) * 1_000 - rig.clock.now_ms();
