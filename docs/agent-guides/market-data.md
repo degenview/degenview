@@ -298,7 +298,9 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
     weekly closes (not what it is made of), mean error in points or %: `OTHERS.D` 0.47 in 2021, 0.40 in
     2022, 0.14 to 0.20 since (worst week 2.1); `BTC.D` 0.03 to 0.14; `ETH.D` under 0.07; `TOTAL` 0.05 to
     0.4 %. To extend it, read the four symbols' monthly closes off TradingView's chart and set them
-    against the readings of those midnights.
+    against the readings of those midnights. Between August 2017 and February 2018 month ends were too
+    coarse (up to 23 % on `TOTAL2`), so single days are in the table too: within 3 % of every day's
+    `TOTAL` and `TOTAL2`.
   - **Before 2017-07-14 only the altcoins are scaled** (`crypto_cap/narrow.rs`, `NARROW`; measured
     2026-12-31). TradingView's `TOTAL` was then Bitcoin, as the history has it, and 5 to 54 % of the
     history's altcoins. With Bitcoin's dominance at 95 to 99 %, a factor on the dominance put `TOTAL2`

@@ -10,7 +10,11 @@
 //! Measured 2026-12-26: TradingView's monthly closes of `TOTAL`, `BTC.D`, `ETH.D` and `OTHERS.D`
 //! over CoinMarketCap's daily readings at the same midnight, and every daily close of July 2017 from
 //! the 14th, on which TradingView widened its list at once (measured 2026-12-28: the line between
-//! two weekly closes put `OTHERS.D` at a third of its figure on the 12th). Against its weekly closes, which the
+//! two weekly closes put `OTHERS.D` at a third of its figure on the 12th).
+//! From August 2017 to February 2018, when the market moved too fast for month ends (Bitcoin Cash,
+//! which TradingView counted days after CoinMarketCap; `TOTAL2` 23 % out), there are also the days
+//! it takes to stay within 3 % of TradingView's daily `TOTAL` and `TOTAL2` (measured 2026-12-31;
+//! their Ether and leaders' factors are read along the months). Against its weekly closes, which the
 //! table is not made of, `OTHERS.D` is off by 0.5 points on average in 2021 and 0.15 to 0.4 since
 //! (4.2 and 0.3 to 3.9 without), `BTC.D` by 0.03 to 0.16. The table is not extended by itself:
 //! months after its last are the line to today's factors.
@@ -116,7 +120,8 @@ pub const TRADINGVIEW: History<'static> = History {
     months: MONTHS,
 };
 
-/// TradingView's month ends since it widened its list, oldest first.
+/// TradingView's month ends since it widened its list, and the days between them that are needed,
+/// oldest first.
 #[rustfmt::skip]
 const MONTHS: &[Month] = &[
     month(17362, 0.8702, 1.1395, 1.1574, 0.7713), // 2017-07-14
@@ -136,13 +141,39 @@ const MONTHS: &[Month] = &[
     month(17376, 0.8655, 1.1453, 1.0796, 0.6887), // 2017-07-28
     month(17377, 0.8633, 1.1496, 1.1412, 0.7315), // 2017-07-29
     month(17378, 0.8672, 1.1475, 1.0920, 0.7191), // 2017-07-30
-    month(17379, 0.8792, 1.1372, 1.1544, 0.7152), // 2017-08
-    month(17410, 0.8815, 1.1422, 1.1481, 0.8507), // 2017-09
-    month(17440, 0.8977, 1.1097, 1.1139, 0.8730), // 2017-10
-    month(17471, 0.9209, 1.0868, 1.0730, 0.8723), // 2017-11
-    month(17501, 0.9063, 1.0741, 1.0824, 0.9324), // 2017-12
-    month(17532, 0.8738, 1.1206, 1.0839, 1.0769), // 2018-01
-    month(17563, 0.8744, 1.1293, 1.1351, 1.1182), // 2018-02
+    month(17379, 0.8789, 1.1373, 1.1544, 0.7152), // 2017-08-01
+    month(17380, 0.8192, 1.2221, 1.1542, 0.7196), // 2017-08-02
+    month(17381, 0.7962, 1.2541, 1.1540, 0.7239), // 2017-08-03
+    month(17382, 0.8281, 1.1977, 1.1538, 0.7283), // 2017-08-04
+    month(17386, 0.8853, 1.1359, 1.1530, 0.7458), // 2017-08-08
+    month(17388, 0.8654, 1.1590, 1.1526, 0.7545), // 2017-08-10
+    month(17393, 0.8777, 1.1374, 1.1516, 0.7764), // 2017-08-15
+    month(17396, 0.8617, 1.1491, 1.1509, 0.7895), // 2017-08-18
+    month(17397, 0.8828, 1.1223, 1.1507, 0.7939), // 2017-08-19
+    month(17398, 0.8611, 1.1480, 1.1505, 0.7982), // 2017-08-20
+    month(17401, 0.8838, 1.1322, 1.1499, 0.8114), // 2017-08-23
+    month(17417, 0.8830, 1.1367, 1.1401, 0.8559), // 2017-09-08
+    month(17424, 0.9178, 1.1155, 1.1321, 0.8611), // 2017-09-15
+    month(17444, 0.8916, 1.1163, 1.1086, 0.8729), // 2017-10-05
+    month(17455, 0.9218, 1.0853, 1.0941, 0.8727), // 2017-10-16
+    month(17470, 0.9171, 1.0890, 1.0743, 0.8723), // 2017-10-31
+    month(17476, 0.9382, 1.0644, 1.0746, 0.8823), // 2017-11-06
+    month(17480, 0.9251, 1.0763, 1.0758, 0.8903), // 2017-11-10
+    month(17483, 0.9343, 1.0538, 1.0768, 0.8963), // 2017-11-13
+    month(17495, 0.9332, 1.0666, 1.0805, 0.9204), // 2017-11-25
+    month(17496, 0.9118, 1.0953, 1.0808, 0.9224), // 2017-11-26
+    month(17499, 0.9008, 1.0945, 1.0818, 0.9284), // 2017-11-29
+    month(17502, 0.9214, 1.0783, 1.0824, 0.9371), // 2017-12-02
+    month(17512, 0.9255, 1.0727, 1.0829, 0.9837), // 2017-12-12
+    month(17525, 0.9188, 1.0963, 1.0836, 1.0443), // 2017-12-25
+    month(17526, 0.8876, 1.1224, 1.0836, 1.0489), // 2017-12-26
+    month(17534, 0.8721, 1.1279, 1.0872, 1.0796), // 2018-01-03
+    month(17539, 0.8354, 1.1731, 1.0955, 1.0862), // 2018-01-08
+    month(17540, 0.8770, 1.1289, 1.0971, 1.0876), // 2018-01-09
+    month(17548, 0.8897, 1.1203, 1.1103, 1.0982), // 2018-01-17
+    month(17561, 0.8689, 1.1331, 1.1318, 1.1155), // 2018-01-30
+    month(17566, 0.9020, 1.1132, 1.1331, 1.1143), // 2018-02-04
+    month(17574, 0.8799, 1.1269, 1.1277, 1.1041), // 2018-02-12
     month(17591, 0.9031, 1.0974, 1.1162, 1.0822), // 2018-03
     month(17622, 0.8946, 1.1039, 1.1042, 1.1747), // 2018-04
     month(17652, 0.8993, 1.1109, 1.1221, 1.1541), // 2018-05
