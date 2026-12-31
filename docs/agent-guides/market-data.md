@@ -1333,8 +1333,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
     higher volume wins, ties take the arrival, and a newer held bucket stays. Replace only the
     forming candle, preserving finished REST candles. With no base answer, use the held
     candle's open, range and volume and subtract the first tick's volume via `first_volume`.
-  - Merge every REST answer through the fold, including when a tick arrived before the initial
-    fetch. Reset when REST replaces the forming bucket or the series changes. A current-or-newer
+  - Merge every REST answer through the fold. Ticks that arrive before the first answer are
+    dropped (next point), so there is nothing held to merge into that one. Reset when REST replaces the forming bucket or the series changes. A current-or-newer
     socket candle wins over REST only if delivered after the fetch began (`LiveMark::guard_for`);
     REST can update the forming bar once the socket goes quiet.
   - A live bar continues a series and never begins one (`LiveFold::apply`, `live::extend_live`), on

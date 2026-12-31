@@ -526,6 +526,28 @@ fn an_overlay_spelled_any_way_the_source_takes_streams_and_takes_the_bar_by_its_
 }
 
 #[test]
+fn a_live_candle_before_the_first_answer_leaves_a_compared_market_loading() {
+    let (mut hub, fake) = hub();
+    let now = Instant::now();
+    frame(&mut hub, 1, &overlays(&["ETHUSDT"]), now);
+    let bar = candle(11 * HOUR, 5.0);
+    let binance = DataSource::Binance;
+    hub.apply_live(binance.into(), Timeframe::HOUR_1, "ETHUSDT", &bar, now);
+    let feed = hub.feed(&market("ETHUSDT"), Timeframe::HOUR_1).unwrap();
+    assert!(feed.candles.is_empty());
+    assert_eq!(feed.status, OverlayStatus::Loading);
+
+    // Once the history is there the same candle continues it.
+    fake.run_jobs();
+    hub.poll(&egui::Context::default(), now);
+    hub.apply_live(binance.into(), Timeframe::HOUR_1, "ETHUSDT", &bar, now);
+    assert_eq!(last_close(&hub), 5.0);
+    let feed = hub.feed(&market("ETHUSDT"), Timeframe::HOUR_1).unwrap();
+    assert_eq!(feed.status, OverlayStatus::Ready);
+    assert!(feed.candles.len() > 1);
+}
+
+#[test]
 fn a_live_candle_updates_every_holder_of_the_symbol_and_nothing_else() {
     let (mut hub, fake) = hub();
     let now = Instant::now();

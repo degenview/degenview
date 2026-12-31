@@ -690,8 +690,10 @@ mod tests {
             seed ^= seed << 17;
             seed % bound
         };
+        // One workspace for all: each opens a store and starts a thread.
+        let mut workspace = ether_chart();
         for _ in 0..2_000 {
-            let mut workspace = ether_chart();
+            workspace.charts[0] = Chart::blank(1, "ETHUSDT", DataSource::Binance);
             let mut answers = Some(ask(&mut workspace));
             let mut told = Told::Nothing;
             let mut steps = Vec::new();
