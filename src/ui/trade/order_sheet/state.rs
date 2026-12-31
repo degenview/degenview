@@ -109,6 +109,19 @@ impl SheetState {
         self.preview.retry(Instant::now());
     }
 
+    /// Whether the venue answered that it would refuse the order.
+    #[cfg(test)]
+    pub(crate) fn preview_refused(&self) -> bool {
+        self.preview.gate(Instant::now()) == PreviewGate::Blocked
+    }
+
+    /// Makes the venue's answer older than it is, for a test that cannot wait. False while another
+    /// one is on its way.
+    #[cfg(test)]
+    pub(crate) fn age_preview(&mut self, by: std::time::Duration) -> bool {
+        self.preview.age(by)
+    }
+
     /// Whether the review dialog is open.
     #[cfg(test)]
     pub(crate) fn is_reviewing(&self) -> bool {

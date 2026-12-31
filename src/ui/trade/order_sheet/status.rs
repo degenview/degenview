@@ -85,10 +85,7 @@ pub(super) fn line(
                 ),
                 true,
             );
-            ui.add_space(6.0);
-            if kit::sheet_button(ui, tr!("Try again"), false, true).clicked() {
-                state.preview.retry(now);
-            }
+            try_again(ui, state, now);
         }
         PreviewGate::Blocked => {
             if let Some(preview) = state.preview.result() {
@@ -96,6 +93,9 @@ pub(super) fn line(
                     note(ui, problem, true);
                     ui.add_space(4.0);
                 }
+            }
+            if state.preview.gave_up() {
+                try_again(ui, state, now);
             }
         }
         PreviewGate::Ready => {
@@ -106,6 +106,13 @@ pub(super) fn line(
                 }
             }
         }
+    }
+}
+
+fn try_again(ui: &mut egui::Ui, state: &mut SheetState, now: Instant) {
+    ui.add_space(6.0);
+    if kit::sheet_button(ui, tr!("Try again"), false, true).clicked() {
+        state.preview.retry(now);
     }
 }
 

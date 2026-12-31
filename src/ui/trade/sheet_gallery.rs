@@ -542,6 +542,74 @@ fn an_order_cannot_be_reviewed_or_sent_without_the_venues_preview() {
     assert_eq!(rig.exchange.order_posts(), 0, "and still nothing is sent");
 }
 
+/// A refusal is asked about again by itself, and stays on the sheet meanwhile. Only the check is
+/// repeated, and only for somebody who can see it: no order is written.
+#[test]
+fn a_refused_order_is_checked_again_and_the_check_sends_nothing() {
+    let _restore = theme::RestoreDefaultTheme;
+    let rig = rig();
+    rig.connect_broker();
+    let venue = Some(TradingVenue::Broker(COINBASE));
+    let mut screen = Screen::new(Vec2::new(340.0, 900.0));
+    let mut state = SheetState::default();
+    // The size the mock exchange refuses.
+    limit_order(&mut state, "99999", "90000.00");
+    let posts = || {
+        rig.exchange.rest.with_state(|s| {
+            let posts = s.requests_seen.iter().filter(|r| r.starts_with("POST"));
+            posts.cloned().collect::<Vec<String>>()
+        })
+    };
+    wait("the refusal", || {
+        rig.frames(&mut screen, &mut state, venue, 1);
+        state.preview_refused()
+    });
+    assert_eq!(posts().len(), 1, "asked once: {:?}", posts());
+    let output = rig.frames(&mut screen, &mut state, venue, 2);
+    assert!(Screen::position_of(&output, "Try again").is_none());
+    screen.save("sheet-live-refused", output);
+
+    // Old enough to ask again, but in a window nobody sees.
+    let grow_old = |screen: &mut Screen, state: &mut SheetState| {
+        wait("the answer to arrive and grow old", || {
+            rig.frames(screen, state, venue, 1);
+            state.age_preview(Duration::from_secs(31))
+        });
+    };
+    screen.minimized = true;
+    grow_old(&mut screen, &mut state);
+    rig.frames(&mut screen, &mut state, venue, 6);
+    assert_eq!(posts().len(), 1, "nobody sees the answer");
+    screen.minimized = false;
+
+    for asked in 2..=10 {
+        wait("the next check", || {
+            rig.frames(&mut screen, &mut state, venue, 1);
+            assert!(state.preview_refused(), "the refusal stands meanwhile");
+            assert!(!state.button_enabled_for_test());
+            posts().len() == asked
+        });
+        grow_old(&mut screen, &mut state);
+    }
+
+    // It has given up: nothing asks by itself, and the user is offered to.
+    let output = rig.frames(&mut screen, &mut state, venue, 6);
+    assert_eq!(posts().len(), 10);
+    let at = Screen::position_of(&output, "Try again").expect("the button to ask again");
+    screen.save("sheet-live-refused-try-again", output);
+    rig.press(&mut screen, &mut state, venue, at);
+    wait("the check the user asked for", || {
+        rig.frames(&mut screen, &mut state, venue, 1);
+        posts().len() == 11
+    });
+    let sent = posts();
+    assert!(
+        sent.iter().all(|post| post.ends_with("/orders/preview")),
+        "{sent:?}"
+    );
+    assert_eq!(rig.exchange.order_posts(), 0);
+}
+
 #[test]
 fn an_unreadable_record_of_unconfirmed_orders_stops_new_orders_at_the_sheet() {
     let _restore = theme::RestoreDefaultTheme;

@@ -258,19 +258,20 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
         PREVIEW_DEBOUNCE
     };
     let ready = bstate.is_ready();
+    // The sheet can be drawn while its window is hidden (another window of the app is showing).
+    let seen = ui.input(|input| input.viewport().visible() != Some(false));
+    let may_repeat = seen && !matches!(state.stage, Stage::Sending(_));
+    let complete = check.is_complete() && ready;
     let waiting = {
         let draft = &state.draft;
         state
             .preview
-            .sync(&key, check.is_complete() && ready, now, debounce, || {
+            .sync(&key, complete, may_repeat, now, debounce, || {
                 backend.preview(market, draft, &binding)
             })
     };
     if waiting {
         ui.ctx().request_repaint_after(Duration::from_millis(100));
-    } else if let Some(wait) = state.preview.asks_again_in(now) {
-        ui.ctx()
-            .request_repaint_after(wait + Duration::from_millis(100));
     }
     let gate = state.preview.gate(now);
     status::line(ui, state, &check, &gate, info, now);

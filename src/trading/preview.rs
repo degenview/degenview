@@ -1,10 +1,10 @@
 //! When to ask a venue what an order would do, and whether its answer may still be acted on.
 //!
 //! The sheet asks once what is typed is complete and has stopped changing for a moment. It asks
-//! again when the answer is too old or was a refusal, whose reason may have passed. An order is
-//! never reviewed on an answer that is missing, failed, refused it, or is stale. (A venue's order
-//! endpoint may not require a preview; this is this application's rule, so a real order is never
-//! sent on a guess.)
+//! again when the answer is too old, and a few times when it was a refusal, whose reason may pass.
+//! An order is never reviewed on an answer that is missing, failed, refused it, or is stale. (A
+//! venue's order endpoint may not require a preview; this is this application's rule, so a real
+//! order is never sent on a guess.)
 
 use std::time::{Duration, Instant};
 
@@ -21,42 +21,52 @@ pub struct PreviewSlot {
     task: Option<Task<Answer>>,
     answer: Option<(Answer, Instant)>,
     /// How many refusals of this very order came one after the other.
-    refused: u32,
+    refused: usize,
 }
 
-/// How long after a refusal the venue is asked again. Each further refusal doubles it, up to
-/// [`REFUSED_AT_MOST`]: what passes in a moment is seen soon, and what does not costs little of what
-/// a venue lets be asked in a minute.
-const REFUSED_AGAIN: Duration = Duration::from_secs(5);
-const REFUSED_AT_MOST: Duration = Duration::from_secs(30);
+/// How long each refusal in a row stands before the venue is asked again: what passes in a moment is
+/// seen soon, and the requests a venue allows are not spent on what does not. After the last one only
+/// the user asks again, since most refusals (not enough money, too small an order) do not pass by
+/// themselves.
+const REFUSAL_STANDS: [Duration; 9] = [
+    Duration::from_secs(5),
+    Duration::from_secs(10),
+    Duration::from_secs(20),
+    Duration::from_secs(30),
+    Duration::from_secs(30),
+    Duration::from_secs(30),
+    Duration::from_secs(30),
+    Duration::from_secs(30),
+    Duration::from_secs(30),
+];
 
 impl PreviewSlot {
-    /// For how long the answer there is counts. `None` where only the user asks again: there is
-    /// none, or the venue could not be asked.
-    fn lasts(&self) -> Option<Duration> {
+    /// How long the answer stands before the venue is asked again by itself. `None` where only the
+    /// user asks again: there is no answer, the venue could not be asked, or it kept refusing.
+    fn stands_for(&self) -> Option<Duration> {
         match &self.answer {
             Some((Ok(preview), _)) if preview.accepted => Some(PREVIEW_FRESH),
-            Some((Ok(_), _)) => {
-                let doubled = 1_u32 << self.refused.saturating_sub(1).min(8);
-                Some((REFUSED_AGAIN * doubled).min(REFUSED_AT_MOST))
-            }
+            Some((Ok(_), _)) => REFUSAL_STANDS.get(self.refused.saturating_sub(1)).copied(),
             _ => None,
         }
     }
 
-    /// When the venue will be asked again by itself, for a caller that has nothing else to draw.
-    pub fn asks_again_in(&self, now: Instant) -> Option<Duration> {
-        let (_, at) = self.answer.as_ref()?;
-        Some(self.lasts()?.saturating_sub(now.duration_since(*at)))
+    /// Whether the venue refused the order so often that it is no longer asked by itself.
+    pub fn gave_up(&self) -> bool {
+        matches!(&self.answer, Some((Ok(preview), _)) if !preview.accepted)
+            && self.stands_for().is_none()
     }
 
     /// Called every frame. `complete` is whether the draft can be asked about; `key` identifies
-    /// exactly what would be asked (the venue, the market and what is typed). `ask` starts the
-    /// question. Returns whether something is waiting on the venue, so the caller keeps repainting.
+    /// exactly what would be asked (the venue, the market and what is typed). `may_repeat` is whether
+    /// an order that was answered may be asked about again now (not while it is being sent, or while
+    /// nobody can see the answer). `ask` starts the question. Returns whether something is waiting on
+    /// the venue, so the caller keeps repainting.
     pub fn sync(
         &mut self,
         key: &str,
         complete: bool,
+        may_repeat: bool,
         now: Instant,
         debounce: Duration,
         ask: impl FnOnce() -> Task<Answer>,
@@ -81,10 +91,11 @@ impl PreviewSlot {
             self.task = None;
         }
         // An answer that has aged is asked for again, and stands until the next one is there.
-        if let Some((_, at)) = &self.answer
+        if may_repeat
+            && let Some((_, at)) = &self.answer
             && self
-                .lasts()
-                .is_some_and(|lasts| now.duration_since(*at) > lasts)
+                .stands_for()
+                .is_some_and(|stands| now.duration_since(*at) > stands)
             && self.task.is_none()
             && self.due.is_none()
         {
@@ -103,6 +114,17 @@ impl PreviewSlot {
         self.answer = None;
         self.refused = 0;
         self.due = Some(now);
+    }
+
+    /// Makes the answer older than it is, for a test that draws the sheet and cannot wait. False
+    /// while another answer is on its way, which would take its place.
+    #[cfg(test)]
+    pub fn age(&mut self, by: Duration) -> bool {
+        let (None, Some((_, at))) = (&self.task, &mut self.answer) else {
+            return false;
+        };
+        *at = at.checked_sub(by).expect("the clock goes back that far");
+        true
     }
 
     pub fn result(&self) -> Option<&PreviewResult> {
@@ -143,20 +165,20 @@ mod tests {
         let mut slot = PreviewSlot::default();
         let mut asked = 0;
         // Incomplete: never asked, and a gate that waits.
-        assert!(!slot.sync("a", false, t0, DEBOUNCE, || unreachable!()));
+        assert!(!slot.sync("a", false, true, t0, DEBOUNCE, || unreachable!()));
         assert_eq!(slot.gate(t0), PreviewGate::Waiting);
         // Complete, but still within the debounce.
-        assert!(slot.sync("a", true, t0, DEBOUNCE, || {
+        assert!(slot.sync("a", true, true, t0, DEBOUNCE, || {
             asked += 1;
             Task::ready(accepted())
         }));
         assert_eq!(asked, 0);
         // After it: asked once, answered at once, and not asked again.
-        slot.sync("a", true, t0 + DEBOUNCE, DEBOUNCE, || {
+        slot.sync("a", true, true, t0 + DEBOUNCE, DEBOUNCE, || {
             asked += 1;
             Task::ready(accepted())
         });
-        slot.sync("a", true, t0 + DEBOUNCE * 2, DEBOUNCE, || {
+        slot.sync("a", true, true, t0 + DEBOUNCE * 2, DEBOUNCE, || {
             asked += 1;
             Task::ready(accepted())
         });
@@ -164,54 +186,114 @@ mod tests {
         assert_eq!(slot.gate(t0 + DEBOUNCE * 2), PreviewGate::Ready);
     }
 
-    /// What a venue refuses now it may take in a moment (nobody offered anything just then). It is
-    /// asked again by itself, less and less often, and what it said stands meanwhile.
+    fn refused() -> Answer {
+        Ok(PreviewResult {
+            problems: vec!["Nobody offers any".to_owned()],
+            ..PreviewResult::default()
+        })
+    }
+
+    /// The seconds at which "a" is asked about, one frame a second over `seconds`, when the venue
+    /// gives `answer` each time.
+    fn asked_at(
+        slot: &mut PreviewSlot,
+        t0: Instant,
+        seconds: std::ops::Range<u64>,
+        may_repeat: bool,
+        answer: impl Fn() -> Answer,
+    ) -> Vec<u64> {
+        let mut asked = Vec::new();
+        for second in seconds {
+            let now = t0 + Duration::from_secs(second);
+            slot.sync("a", true, may_repeat, now, Duration::ZERO, || {
+                asked.push(second);
+                Task::ready(answer())
+            });
+        }
+        asked
+    }
+
+    /// What a venue refuses now it may take in a moment (nobody offered anything just then).
     #[test]
     fn a_refusal_is_asked_about_again_and_stands_until_the_next_answer() {
-        let refusal = || Ok(PreviewResult::default());
         let t0 = Instant::now();
         let mut slot = PreviewSlot::default();
-        let mut asked: Vec<u64> = Vec::new();
-        for second in 0..=100 {
-            let now = t0 + Duration::from_secs(second);
-            slot.sync("a", true, now, Duration::ZERO, || {
-                asked.push(second);
-                Task::ready(refusal())
-            });
-            if second > 0 {
-                assert_eq!(slot.gate(now), PreviewGate::Blocked, "{second}");
-                assert!(slot.result().is_some(), "the reason does not go away");
-            }
-        }
-        // Asked in one frame and answered in the next; then after 5, 10, 20 and 30 seconds.
-        assert_eq!(asked, [0, 7, 19, 41, 73]);
+        asked_at(&mut slot, t0, 0..2, true, refused);
+        assert_eq!(slot.gate(t0), PreviewGate::Blocked);
+        // Asked again, and not answered yet: the reason stays, and nothing can be reviewed.
+        let again = t0 + Duration::from_secs(7);
+        let mut taken = None;
+        let (answer, arrives) = std::sync::mpsc::channel();
+        assert!(slot.sync("a", true, true, again, DEBOUNCE, || {
+            Task::new(move || {
+                taken = taken.take().or_else(|| arrives.try_recv().ok());
+                taken.clone()
+            })
+        }));
+        assert_eq!(slot.gate(again), PreviewGate::Blocked);
+        assert_eq!(slot.result().unwrap().problems, ["Nobody offers any"]);
+        // Taken now: an answer like any other, which lasts as long as one.
+        answer.send(accepted()).unwrap();
+        assert!(!slot.sync("a", true, true, again, DEBOUNCE, || unreachable!()));
+        assert_eq!(slot.gate(again), PreviewGate::Ready);
+        let fresh = again + PREVIEW_FRESH;
+        assert!(!slot.sync("a", true, true, fresh, DEBOUNCE, || unreachable!()));
+    }
 
-        // Once it is accepted it is an answer like any other, and lasts as long as one.
-        let later = t0 + Duration::from_secs(200);
-        slot.sync("a", true, later, Duration::ZERO, || Task::ready(accepted()));
-        slot.sync("a", true, later, Duration::ZERO, || unreachable!());
-        assert_eq!(slot.gate(later), PreviewGate::Ready);
-        assert_eq!(slot.asks_again_in(later), Some(PREVIEW_FRESH));
-        let soon = later + REFUSED_AT_MOST + Duration::from_secs(1);
-        assert!(!slot.sync("a", true, soon, Duration::ZERO, || unreachable!()));
-
-        // One that failed waits for the user, as before.
+    #[test]
+    fn an_order_that_keeps_being_refused_is_asked_about_less_often_and_then_only_by_the_user() {
+        let t0 = Instant::now();
         let mut slot = PreviewSlot::default();
-        let failed = || Task::ready(Err("no".to_owned()));
-        slot.sync("a", true, t0, Duration::ZERO, failed);
-        slot.sync("a", true, t0, Duration::ZERO, || unreachable!());
-        assert_eq!(slot.asks_again_in(t0), None);
-        assert!(!slot.sync("a", true, later, Duration::ZERO, || unreachable!()));
+        // Asked in one frame and answered in the next, so each wait shows as two seconds more.
+        let asked = asked_at(&mut slot, t0, 0..3600, true, refused);
+        assert_eq!(asked, [0, 7, 19, 41, 73, 105, 137, 169, 201, 233]);
+        assert!(slot.gave_up());
+        let end = t0 + Duration::from_secs(3600);
+        assert_eq!(slot.gate(end), PreviewGate::Blocked, "and it says why");
+        // "Try again" starts over.
+        slot.retry(end);
+        assert!(!slot.gave_up());
+        assert_eq!(
+            asked_at(&mut slot, end, 0..10, true, refused),
+            [0, 7],
+            "by itself again"
+        );
+        // So does another order.
+        slot.sync("b", true, true, end, DEBOUNCE, || unreachable!());
+        assert!(!slot.gave_up());
+    }
+
+    #[test]
+    fn an_order_nobody_sees_or_that_is_being_sent_is_not_asked_about_again() {
+        for answer in [refused, accepted] {
+            let t0 = Instant::now();
+            let mut slot = PreviewSlot::default();
+            let asked = asked_at(&mut slot, t0, 0..600, false, answer);
+            assert_eq!(asked, [0], "once, and not again");
+            assert!(!slot.gate(t0 + Duration::from_secs(600)).allows_review());
+            assert_eq!(asked_at(&mut slot, t0, 600..601, true, answer), [600]);
+        }
+    }
+
+    #[test]
+    fn a_failure_is_asked_about_again_only_by_the_user() {
+        let mut slot = PreviewSlot::default();
+        let failed = || Err("The key was rejected".to_owned());
+        let asked = asked_at(&mut slot, Instant::now(), 0..600, true, failed);
+        assert_eq!(asked, [0]);
+        assert!(!slot.gave_up(), "it offers to try again by itself");
     }
 
     #[test]
     fn changing_what_is_typed_makes_the_old_answer_about_another_order() {
         let t0 = Instant::now();
         let mut slot = PreviewSlot::default();
-        slot.sync("a", true, t0, Duration::ZERO, || Task::ready(accepted()));
-        slot.sync("a", true, t0, Duration::ZERO, || unreachable!());
+        slot.sync("a", true, true, t0, Duration::ZERO, || {
+            Task::ready(accepted())
+        });
+        slot.sync("a", true, true, t0, Duration::ZERO, || unreachable!());
         assert_eq!(slot.gate(t0), PreviewGate::Ready);
-        slot.sync("b", true, t0, DEBOUNCE, || unreachable!());
+        slot.sync("b", true, true, t0, DEBOUNCE, || unreachable!());
         assert_eq!(
             slot.gate(t0),
             PreviewGate::Waiting,
@@ -224,11 +306,13 @@ mod tests {
     fn an_answer_goes_stale_and_is_asked_for_again() {
         let t0 = Instant::now();
         let mut slot = PreviewSlot::default();
-        slot.sync("a", true, t0, Duration::ZERO, || Task::ready(accepted()));
-        slot.sync("a", true, t0, Duration::ZERO, || unreachable!());
+        slot.sync("a", true, true, t0, Duration::ZERO, || {
+            Task::ready(accepted())
+        });
+        slot.sync("a", true, true, t0, Duration::ZERO, || unreachable!());
         let late = t0 + PREVIEW_FRESH + Duration::from_secs(1);
         let mut asked = 0;
-        slot.sync("a", true, late, DEBOUNCE, || {
+        slot.sync("a", true, true, late, DEBOUNCE, || {
             asked += 1;
             Task::new(|| None)
         });
@@ -244,21 +328,21 @@ mod tests {
     fn a_refusal_and_a_failure_block_review_and_a_retry_asks_again() {
         let t0 = Instant::now();
         let mut slot = PreviewSlot::default();
-        slot.sync("a", true, t0, Duration::ZERO, || {
+        slot.sync("a", true, true, t0, Duration::ZERO, || {
             Task::ready(Ok(PreviewResult {
                 accepted: false,
                 problems: vec!["Insufficient funds".to_owned()],
                 ..PreviewResult::default()
             }))
         });
-        slot.sync("a", true, t0, Duration::ZERO, || unreachable!());
+        slot.sync("a", true, true, t0, Duration::ZERO, || unreachable!());
         assert_eq!(slot.gate(t0), PreviewGate::Blocked);
         assert_eq!(slot.result().unwrap().problems, vec!["Insufficient funds"]);
         slot.retry(t0);
-        slot.sync("a", true, t0, Duration::ZERO, || {
+        slot.sync("a", true, true, t0, Duration::ZERO, || {
             Task::ready(Err("The connection dropped".to_owned()))
         });
-        slot.sync("a", true, t0, Duration::ZERO, || unreachable!());
+        slot.sync("a", true, true, t0, Duration::ZERO, || unreachable!());
         assert_eq!(
             slot.gate(t0),
             PreviewGate::Failed("The connection dropped".to_owned())
