@@ -1063,12 +1063,31 @@ impl ChartCard {
         self.pick_kind = kind;
     }
 
-    /// The `syminfo` a script reads on a chart of plain candles for `symbol`.
-    pub(crate) fn pine_symbol_info(
+    /// The `syminfo` a script reads on a chart of `symbol` drawn as `chart_type`.
+    pub(crate) fn symbol_info_on(
         symbol: &str,
         source: DataSource,
+        chart_type: ChartType,
+        session: SessionMode,
     ) -> degenview_pine::compiler::program::SymbolInfo {
-        body::symbol_info(symbol, source, ChartType::Candles, SessionMode::Regular)
+        body::symbol_info(symbol, source, chart_type, session)
+    }
+
+    /// Hands `read` the bars this card's scripts run over when it draws `candles` (built ones for
+    /// a price-based type), with the type and session that name their symbol.
+    pub(crate) fn with_script_bars<T>(
+        &self,
+        symbol: &str,
+        source: DataSource,
+        candles: &[Kline],
+        read: impl FnOnce(&[Kline], ChartType, SessionMode) -> T,
+    ) -> T {
+        let chart_type = self.plotted_type(source);
+        let built = self.constructed_for(candles, chart_type, (symbol, source));
+        let bars = built
+            .as_ref()
+            .map_or(candles, |built| built.klines.as_slice());
+        read(bars, chart_type, self.session)
     }
 
     /// How the chart builds its bars for `source`: the construction of a price-based type, `None`

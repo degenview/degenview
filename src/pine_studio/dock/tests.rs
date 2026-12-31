@@ -1,7 +1,12 @@
 use super::*;
+use crate::model::ChartType;
 use crate::pine_studio::ExitReason;
+use crate::pine_studio::library::prefs::DrawerTab;
+use crate::pine_studio::run_bars::ChartBars;
 use crate::store::Store;
 use crate::ui::render_tests::{Clicker, Screen};
+use degenview_market_core::market::session::SessionMode;
+use degenview_market_core::{DataSource, Kline, Timeframe};
 use eframe::egui::vec2;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -230,5 +235,52 @@ fn clicking_the_problems_chip_opens_the_list() {
     clicker.frame(Vec::new(), &mut body);
     clicker.frame(Vec::new(), &mut body);
     clicker.click_text("No problems", &mut body);
-    assert!(docked.dock.as_ref().unwrap().prefs.problems_open);
+    assert!(docked.prefs.drawer_open);
+    assert_eq!(docked.prefs.drawer_tab, DrawerTab::Problems);
+}
+
+fn bar(open_time: i64) -> Kline {
+    Kline {
+        open_time,
+        close_time: open_time + 59_999,
+        open: 1.0,
+        high: 2.0,
+        low: 0.5,
+        close: 1.5,
+        volume: 10.0,
+    }
+}
+
+#[test]
+fn the_debugger_and_the_profiler_run_over_the_charts_bars() {
+    let rig = Rig::new("run-bars");
+    let mut docked = rig.docked(1);
+    docked.fill_empty_panel();
+    docked.prefs.debug_open = true;
+    assert!(docked.wants_chart_bars());
+    assert!(
+        docked.run_bars().is_none(),
+        "nothing before the tab hands them over"
+    );
+
+    let candles = [bar(60_000), bar(120_000)];
+    let bars = ChartBars {
+        ticker: "BTCUSDT",
+        source: DataSource::Binance,
+        timeframe: Timeframe::MINUTE_1,
+        chart_type: ChartType::Candles,
+        session: SessionMode::Regular,
+        candles: &candles,
+        visible_range: None,
+        theme: docked.preview.run_bars().theme,
+    };
+    docked.set_chart_bars(Some(bars), &[]);
+
+    let feed = docked.run_bars().unwrap().feed(180_000).unwrap();
+    assert_eq!(feed.bars.len(), 2);
+    assert_eq!(feed.label, "BTCUSDT · 1m");
+    docked.begin_bar_pick();
+    docked.pick_bar(120_000);
+    assert!(!docked.is_picking_bar());
+    assert_eq!(docked.take_picked_bar(), Some(120_000));
 }

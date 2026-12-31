@@ -3693,12 +3693,12 @@ msgid "Click a candle on a chart to start the replay there (Esc cancels)"
 msgstr "Klicke in einem Chart auf eine Kerze, um das Replay dort zu starten (Esc bricht ab)"
 
 #: src/pine_studio/debug/panel/bar_break.rs
-msgid "Click a candle on the preview chart to stop at its bar"
-msgstr "Klicke auf eine Kerze im Vorschau-Chart, um an ihrem Balken anzuhalten"
+msgid "Click a candle on the chart to stop at its bar"
+msgstr "Klicke auf eine Kerze im Chart, um an ihrem Balken anzuhalten"
 
 #: src/pine_studio/debug/panel/bar_break.rs
-msgid "Click a candle on the preview chart, or press Esc to cancel"
-msgstr "Klicke auf eine Kerze im Vorschau-Chart oder drücke Esc zum Abbrechen"
+msgid "Click a candle on the chart, or press Esc to cancel"
+msgstr "Klicke auf eine Kerze im Chart oder drücke Esc zum Abbrechen"
 
 #: src/pine_studio/debug/panel/bar_break.rs
 msgid "Click a candle…"
@@ -8178,8 +8178,8 @@ msgid "It kept repeating the same step."
 msgstr "Er hat immer wieder denselben Schritt wiederholt."
 
 #: src/pine_studio/profiler/ui.rs
-msgid "It runs the script on the preview chart's bars."
-msgstr "Er führt das Skript auf den Balken des Vorschau-Charts aus."
+msgid "It runs the script on the chart's bars."
+msgstr "Es führt das Skript auf den Balken des Charts aus."
 
 #: src/pine_studio/debug/panel/lists.rs
 msgid "It shows who called whom when the script is stopped."
@@ -13889,8 +13889,8 @@ msgid "Running on {name}. Placing an order here takes it over."
 msgstr "Läuft auf {name}. Wenn du hier eine Order platzierst, übernimmt dieser Mac das Konto."
 
 #: src/pine_studio/profiler/ui.rs
-msgid "Runs the script once on the preview chart's bars and times every line."
-msgstr "Führt das Skript einmal auf den Balken des Vorschau-Charts aus und misst die Zeit jeder Zeile."
+msgid "Runs the script once on the chart's bars and times every line."
+msgstr "Führt das Skript einmal auf den Balken des Charts aus und misst die Zeit jeder Zeile."
 
 #: src/pine_studio/preview/state.rs
 msgid "Runtime failed"
@@ -16826,9 +16826,9 @@ msgstr "Die Portfolio-Datenbank ist nicht verfügbar."
 msgid "The preview chart has no bars yet."
 msgstr "Der Vorschau-Chart hat noch keine Balken."
 
-#: src/pine_studio/debug/host.rs src/pine_studio/profiler/host.rs
-msgid "The preview chart has no bars yet. Wait for it to load."
-msgstr "Der Vorschau-Chart hat noch keine Balken. Warte, bis er geladen ist."
+#: src/pine_studio/profiler/host.rs
+msgid "The chart has no bars yet. Wait for it to load."
+msgstr "Der Chart hat noch keine Kerzen. Warte, bis er geladen ist."
 
 #: src/service/annotation/link_fetch.rs
 msgid "The preview could not be fetched. Check your connection."

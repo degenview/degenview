@@ -4,16 +4,17 @@
 
 use super::{
     APPLY_DELAY, BacktestRange, CANDLE_KEY, MARKET_KEY, PreviewMarket, PreviewState, RANGE_KEY,
-    RunIdentity, TIMEFRAME_KEY, YZOOM_KEY, inputs_fingerprint, inputs_path,
+    TIMEFRAME_KEY, YZOOM_KEY, inputs_path,
 };
 use crate::i18n::{tr, tr_n};
+use crate::model::ChartType;
 use crate::model::pine::script::ScriptType;
 use crate::pine_studio::inputs::InputsStore;
+use crate::pine_studio::run_bars::RunBars;
 use crate::store::SharedStore;
 use crate::ui::chart::symbol_picker::SymbolPicker;
 use crate::ui::{ChartCard, PREVIEW_INSTANCE};
 use crate::workspace::StockListings;
-use degenview_market_core::market::bucket::Calendar;
 use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{Kline, Timeframe};
@@ -208,15 +209,6 @@ impl PreviewState {
         self.candles = candles;
     }
 
-    /// What the chart's bars are, cheaply: how many, and the first and last open times.
-    pub fn bar_key(&self) -> Option<(usize, i64, i64)> {
-        Some((
-            self.candles.len(),
-            self.candles.first()?.open_time,
-            self.candles.last()?.open_time,
-        ))
-    }
-
     /// Sets one input value as if the person had typed it.
     #[cfg(test)]
     pub fn set_input_for_test(&mut self, name: &str, value: InputValue) {
@@ -239,68 +231,20 @@ impl PreviewState {
         self.card.set_visible_candles(count);
     }
 
-    /// What a profile of `source` has to be of, besides the text, to be current now. The visible
-    /// range and the chart's colours are part of it only for a script that reads them, as for the
-    /// chart's own runs.
-    pub fn run_identity(&self, source: &str, now_ms: i64) -> RunIdentity {
-        use std::hash::{Hash, Hasher};
-        let mut market = std::collections::hash_map::DefaultHasher::new();
-        self.market.ticker.hash(&mut market);
-        self.market.source.hash(&mut market);
-        self.timeframe.label().hash(&mut market);
-        RunIdentity {
-            candles: self.candles_fingerprint,
-            last_is_closed: crate::host::pine::chart::last_candle_is_closed(
-                &self.candles,
-                self.market.source.market_time_ms(
-                    &self.market.ticker,
-                    SessionMode::Regular,
-                    now_ms,
-                ),
-            ),
-            market: market.finish(),
-            theme: crate::host::pine::chart::reads_chart_colors(source)
-                .then(|| self.card.script_theme()),
-            inputs: inputs_fingerprint(&self.input_values),
-            visible_range: crate::host::pine::chart::reads_visible_range(source)
-                .then(|| self.card.visible_open_range(&self.candles))
-                .flatten(),
-        }
-    }
-
-    /// The calendar the chart's bars follow.
-    pub fn bar_calendar(&self) -> Calendar {
-        let market = &self.market;
-        let grid = market
-            .source
-            .session_grid(&market.ticker, SessionMode::Regular);
-        Calendar {
-            grid,
+    /// The bars the preview chart shows, for a run over them.
+    pub(in crate::pine_studio) fn run_bars(&self) -> RunBars<'_> {
+        RunBars {
+            ticker: &self.market.ticker,
+            source: self.market.source,
             timeframe: self.timeframe,
-        }
-    }
-
-    /// The open times of the chart's bars, oldest first.
-    pub fn bar_open_times(&self) -> Vec<i64> {
-        self.candles.iter().map(|bar| bar.open_time).collect()
-    }
-
-    /// The bars the preview chart shows, as a debugging session receives them: frozen, with the
-    /// symbol and inputs the script runs on now. `None` until the chart has candles.
-    pub fn debug_feed(&self, now_ms: i64) -> Option<crate::pine_studio::debug::DebugFeed> {
-        if self.candles.is_empty() {
-            return None;
-        }
-        Some(crate::pine_studio::debug::DebugFeed {
-            bars: self.candles.clone(),
-            symbol: ChartCard::pine_symbol_info(&self.market.ticker, self.market.source),
-            inputs: self.input_values.clone(),
-            now_ms,
+            chart_type: ChartType::Candles,
+            session: SessionMode::Regular,
+            candles: &self.candles,
+            fingerprint: self.candles_fingerprint,
+            inputs: &self.input_values,
             visible_range: self.card.visible_open_range(&self.candles),
             theme: self.card.script_theme(),
-            timeframe: Some(self.timeframe),
-            label: format!("{} · {}", self.market.ticker, self.timeframe.label()),
-        })
+        }
     }
 
     /// Points the preview at another script; its source arrives through `source_changed`.

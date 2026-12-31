@@ -33,8 +33,8 @@ impl PineStudio {
     fn profiler_key(&self) -> Option<ProfileKey> {
         let open = self.open.as_ref()?;
         let run = self
-            .preview
-            .run_identity(&open.editor.source, crate::clock::now_ms());
+            .run_bars()?
+            .identity(&open.editor.source, crate::clock::now_ms());
         Some(ProfileKey::new(&open.id, &open.editor.source, run))
     }
 
@@ -114,10 +114,12 @@ impl PineStudio {
             return;
         }
         let source = open.editor.source.clone();
-        let Some(feed) = self.preview.debug_feed(crate::clock::now_ms()) else {
-            self.profiler.wait(tr!(
-                "The preview chart has no bars yet. Wait for it to load."
-            ));
+        let feed = self
+            .run_bars()
+            .and_then(|bars| bars.feed(crate::clock::now_ms()));
+        let Some(feed) = feed else {
+            self.profiler
+                .wait(tr!("The chart has no bars yet. Wait for it to load."));
             return;
         };
         let mut config = ProfileConfig::new(source.clone(), feed.symbol, feed.bars, feed.now_ms);

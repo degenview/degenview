@@ -214,9 +214,12 @@ impl PineStudio {
                             ui,
                             open,
                             &shared,
-                            &cmds,
-                            &changed,
-                            profile_column.clone(),
+                            &Code {
+                                cmds: &cmds,
+                                changed: &changed,
+                                profile_column: profile_column.clone(),
+                                show: editor::show,
+                            },
                             &ai_pane,
                         )
                     })
@@ -239,7 +242,16 @@ impl PineStudio {
     }
 }
 
-type Shared<'a> = RefCell<(&'a mut LayoutPrefs, &'a mut DebugPanel)>;
+pub(super) type Shared<'a> = RefCell<(&'a mut LayoutPrefs, &'a mut DebugPanel)>;
+
+/// What the code editor of a pane is drawn with.
+pub(super) struct Code<'a> {
+    pub(super) cmds: &'a RefCell<Vec<Cmd>>,
+    pub(super) changed: &'a Cell<bool>,
+    pub(super) profile_column: Option<ProfileColumn>,
+    /// `editor::show`, or `editor::show_text` where the host draws the status bar.
+    pub(super) show: fn(&mut Ui, &mut editor::EditorState) -> editor::EditorOutput,
+}
 
 /// What the drawer reads of the open script and of its profile.
 struct Side<'a> {
@@ -255,20 +267,18 @@ struct ProfileTab<'a> {
 }
 
 /// What the editor pane needs for the assistant's panel.
-struct AiPane<'a> {
-    assistant: &'a RefCell<&'a mut Assistant>,
-    setup: &'a Setup,
-    script_name: &'a str,
+pub(super) struct AiPane<'a> {
+    pub(super) assistant: &'a RefCell<&'a mut Assistant>,
+    pub(super) setup: &'a Setup,
+    pub(super) script_name: &'a str,
 }
 
 /// The editor with the debugger's panel, and under both the assistant's panel when it is shown.
-fn editor_pane(
+pub(super) fn editor_pane(
     ui: &mut Ui,
     open: &mut Option<OpenScript>,
     shared: &Shared<'_>,
-    cmds: &RefCell<Vec<Cmd>>,
-    changed: &Cell<bool>,
-    profile_column: Option<ProfileColumn>,
+    code: &Code<'_>,
     ai: &AiPane<'_>,
 ) {
     let (shown, height) = {
@@ -276,7 +286,7 @@ fn editor_pane(
         (guard.0.ai_open, guard.0.ai_height)
     };
     if !shown {
-        editor_and_debug(ui, open, shared, cmds, changed, profile_column);
+        editor_and_debug(ui, open, shared, code);
         return;
     }
     let spec = SplitSpec {
@@ -296,11 +306,11 @@ fn editor_pane(
         Id::unique("script-ai-split"),
         spec,
         &mut state,
-        |ui| editor_and_debug(ui, open, shared, cmds, changed, profile_column),
+        |ui| editor_and_debug(ui, open, shared, code),
         |ui| {
             let mut assistant = ai.assistant.borrow_mut();
             for action in ai_panel::show(ui, &mut assistant, ai.setup, ai.script_name) {
-                cmds.borrow_mut().push(Cmd::Ai(action));
+                code.cmds.borrow_mut().push(Cmd::Ai(action));
             }
         },
     );
@@ -312,23 +322,21 @@ fn editor_and_debug(
     ui: &mut Ui,
     open: &mut Option<OpenScript>,
     shared: &Shared<'_>,
-    cmds: &RefCell<Vec<Cmd>>,
-    changed: &Cell<bool>,
-    profile_column: Option<ProfileColumn>,
+    code: &Code<'_>,
 ) {
     let Some(open) = open.as_mut() else {
         return;
     };
     let marks = shared.borrow_mut().1.marks();
     open.editor.set_debug_marks(marks);
-    open.editor.set_profile_column(profile_column);
+    open.editor.set_profile_column(code.profile_column.clone());
     let (shown, height) = {
         let guard = shared.borrow();
         (guard.0.debug_open, guard.0.debug_height)
     };
     let open = RefCell::new(open);
     let draw_editor = |ui: &mut Ui| {
-        editor_with_banner(ui, &mut open.borrow_mut(), cmds, changed, editor::show);
+        editor_with_banner(ui, &mut open.borrow_mut(), code);
     };
     if !shown {
         draw_editor(ui);
@@ -358,7 +366,7 @@ fn editor_and_debug(
             let (prefs, debug) = &mut *guard;
             let out_of_date = debug.is_out_of_date(&source);
             for action in debug_panel::show(ui, debug, prefs, &source, out_of_date) {
-                cmds.borrow_mut().push(Cmd::DebugPanel(action));
+                code.cmds.borrow_mut().push(Cmd::DebugPanel(action));
             }
         },
     );
@@ -366,30 +374,24 @@ fn editor_and_debug(
 }
 
 /// The editor, under the question about a file changed outside the app while it is open.
-pub(super) fn editor_with_banner(
-    ui: &mut Ui,
-    open: &mut OpenScript,
-    cmds: &RefCell<Vec<Cmd>>,
-    changed: &Cell<bool>,
-    show: fn(&mut Ui, &mut editor::EditorState) -> editor::EditorOutput,
-) {
+fn editor_with_banner(ui: &mut Ui, open: &mut OpenScript, code: &Code<'_>) {
     if open.watch.conflict.is_some() {
         match super::library::disk_banner::show(ui, &open.name) {
             Some(super::library::disk_banner::BannerAction::Reload) => {
-                cmds.borrow_mut().push(Cmd::DiskReload);
+                code.cmds.borrow_mut().push(Cmd::DiskReload);
             }
             Some(super::library::disk_banner::BannerAction::Keep) => {
-                cmds.borrow_mut().push(Cmd::DiskKeep);
+                code.cmds.borrow_mut().push(Cmd::DiskKeep);
             }
             None => {}
         }
     }
-    let output = show(ui, &mut open.editor);
+    let output = (code.show)(ui, &mut open.editor);
     if output.changed {
-        changed.set(true);
+        code.changed.set(true);
     }
     for event in output.gutter {
-        cmds.borrow_mut().push(Cmd::Gutter(event));
+        code.cmds.borrow_mut().push(Cmd::Gutter(event));
     }
 }
 

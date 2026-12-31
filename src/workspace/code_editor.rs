@@ -1,17 +1,19 @@
 //! The Pine editor docked at the right of a chart tab, as on TradingView. The tab owns it: closing
 //! the panel only hides it, so what is typed and its undo history stay until the tab goes.
 
+use super::chart::displayed_candles;
 use super::{ChartWorkspace, WorkspaceAction};
 use crate::host::editor_theme::EditorThemeHost;
 use crate::model::pine::command::NewScript;
 use crate::model::pine::logs_view::SourceTarget;
+use crate::pine_studio::run_bars::ChartBars;
 use crate::pine_studio::{ExitDecision, ExitReason, OpenScript, PineStudio, PineStudioAction};
 use crate::ui;
 use eframe::egui;
 use serde::{Deserialize, Serialize};
 
 /// The panel is at least this wide, and leaves the charts at least `MIN_CHARTS`.
-const MIN_WIDTH: f32 = 360.0;
+const MIN_WIDTH: f32 = 400.0;
 const MIN_CHARTS: f32 = 420.0;
 /// The share of the tab it takes before it was ever dragged.
 const DEFAULT_SHARE: f32 = 0.4;
@@ -166,6 +168,7 @@ impl ChartWorkspace {
             return Vec::new();
         }
         let chart = self.focused_pine_target().map(Into::into);
+        self.hand_bars_to_editor();
         let source = self.code_editor.source.take();
         let available = ui.available_width();
         let id = egui::Id::unique(("pine_editor", self.id));
@@ -199,6 +202,64 @@ impl ChartWorkspace {
             ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
         }
         actions
+    }
+
+    /// The focused chart's bars, for the editor to debug, profile and try the script on: those
+    /// its scripts run over, up to where a replay has got to.
+    fn hand_bars_to_editor(&mut self) {
+        if !self.editor_studio().wants_chart_bars() {
+            return;
+        }
+        let focused = self.resolved_focused_id();
+        let cut = self.replay.cut_ms();
+        let shared_timeframe = self.shared_timeframe;
+        let Some(studio) = self.code_editor.studio.as_deref_mut() else {
+            return;
+        };
+        let chart = self
+            .charts
+            .iter()
+            .find(|chart| Some(chart.id) == focused && chart.is_market());
+        let Some(chart) = chart else {
+            studio.set_chart_bars(None, &[]);
+            return;
+        };
+        let card = &chart.chart;
+        let candles = displayed_candles(&chart.candles, cut);
+        card.with_script_bars(
+            &chart.symbol,
+            chart.source,
+            candles,
+            |bars, chart_type, session| {
+                let bars = ChartBars {
+                    ticker: &chart.symbol,
+                    source: chart.source,
+                    timeframe: chart.timeframe_in(shared_timeframe),
+                    chart_type,
+                    session,
+                    candles: bars,
+                    visible_range: card.visible_open_range(bars),
+                    theme: card.script_theme(),
+                };
+                studio.set_chart_bars(Some(bars), card.pine_instances());
+            },
+        );
+    }
+
+    /// Whether the debugger waits for a candle of the focused chart to be clicked.
+    pub(super) fn code_editor_picking_bar(&self) -> bool {
+        self.code_editor.shown
+            && self
+                .code_editor
+                .studio
+                .as_ref()
+                .is_some_and(|studio| studio.is_picking_bar())
+    }
+
+    pub(super) fn cancel_code_editor_pick(&mut self) {
+        if let Some(studio) = self.code_editor_mut() {
+            studio.cancel_bar_pick();
+        }
     }
 
     fn apply_editor_action(

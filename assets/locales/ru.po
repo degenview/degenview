@@ -3930,13 +3930,12 @@ msgstr ""
 "Кликните по свече на графике, чтобы начать воспроизведение (Esc для отмены)"
 
 #: src/pine_studio/debug/panel/bar_break.rs
-msgid "Click a candle on the preview chart to stop at its bar"
-msgstr ""
-"Нажмите на свечу на графике предпросмотра, чтобы остановиться на её баре"
+msgid "Click a candle on the chart to stop at its bar"
+msgstr "Нажмите на свечу на графике, чтобы остановиться на её баре"
 
 #: src/pine_studio/debug/panel/bar_break.rs
-msgid "Click a candle on the preview chart, or press Esc to cancel"
-msgstr "Нажмите на свечу на графике предпросмотра или Esc для отмены"
+msgid "Click a candle on the chart, or press Esc to cancel"
+msgstr "Нажмите на свечу на графике или Esc для отмены"
 
 #: src/pine_studio/debug/panel/bar_break.rs
 msgid "Click a candle…"
@@ -8710,8 +8709,8 @@ msgid "It kept repeating the same step."
 msgstr "Выполнение зациклилось на одном шаге."
 
 #: src/pine_studio/profiler/ui.rs
-msgid "It runs the script on the preview chart's bars."
-msgstr "Запускает скрипт на барах графика предпросмотра."
+msgid "It runs the script on the chart's bars."
+msgstr "Скрипт запускается на барах графика."
 
 #: src/pine_studio/debug/panel/lists.rs
 msgid "It shows who called whom when the script is stopped."
@@ -14731,10 +14730,8 @@ msgid "Running on {name}. Placing an order here takes it over."
 msgstr "Запущено на {name}. Размещение ордера здесь передаст управление сюда."
 
 #: src/pine_studio/profiler/ui.rs
-msgid "Runs the script once on the preview chart's bars and times every line."
-msgstr ""
-"Однократно запускает скрипт на барах графика предпросмотра и замеряет время "
-"каждой строки."
+msgid "Runs the script once on the chart's bars and times every line."
+msgstr "Однократно запускает скрипт на барах графика и замеряет время каждой строки."
 
 #: src/pine_studio/preview/state.rs
 msgid "Runtime failed"
@@ -17881,9 +17878,9 @@ msgstr "База данных портфеля недоступна."
 msgid "The preview chart has no bars yet."
 msgstr "На графике предпросмотра пока нет баров."
 
-#: src/pine_studio/debug/host.rs src/pine_studio/profiler/host.rs
-msgid "The preview chart has no bars yet. Wait for it to load."
-msgstr "На графике предпросмотра пока нет баров. Дождитесь загрузки."
+#: src/pine_studio/profiler/host.rs
+msgid "The chart has no bars yet. Wait for it to load."
+msgstr "На графике пока нет свечей. Дождитесь загрузки."
 
 #: src/service/annotation/link_fetch.rs
 msgid "The preview could not be fetched. Check your connection."

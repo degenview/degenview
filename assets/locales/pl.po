@@ -4077,12 +4077,12 @@ msgstr ""
 "anuluje)"
 
 #: src/pine_studio/debug/panel/bar_break.rs
-msgid "Click a candle on the preview chart to stop at its bar"
-msgstr "Kliknij świecę na wykresie podglądu, aby zatrzymać się na jej słupku"
+msgid "Click a candle on the chart to stop at its bar"
+msgstr "Kliknij świecę na wykresie, aby zatrzymać się na jej słupku"
 
 #: src/pine_studio/debug/panel/bar_break.rs
-msgid "Click a candle on the preview chart, or press Esc to cancel"
-msgstr "Kliknij świecę na wykresie podglądu lub naciśnij Esc, aby anulować"
+msgid "Click a candle on the chart, or press Esc to cancel"
+msgstr "Kliknij świecę na wykresie lub naciśnij Esc, aby anulować"
 
 #: src/pine_studio/debug/panel/bar_break.rs
 msgid "Click a candle…"
@@ -9716,8 +9716,8 @@ msgid "It kept repeating the same step."
 msgstr "Powtarzało się to samo kroki."
 
 #: src/pine_studio/profiler/ui.rs
-msgid "It runs the script on the preview chart's bars."
-msgstr "Uruchamia skrypt na słupkach wykresu podglądu."
+msgid "It runs the script on the chart's bars."
+msgstr "Uruchamia skrypt na słupkach wykresu."
 
 #: src/pine_studio/debug/panel/lists.rs
 msgid "It shows who called whom when the script is stopped."
@@ -16383,10 +16383,8 @@ msgstr ""
 "tego."
 
 #: src/pine_studio/profiler/ui.rs
-msgid "Runs the script once on the preview chart's bars and times every line."
-msgstr ""
-"Uruchamia skrypt raz na słupkach wykresu podglądu i mierzy czas dla każdej "
-"linii."
+msgid "Runs the script once on the chart's bars and times every line."
+msgstr "Uruchamia skrypt raz na słupkach wykresu i mierzy czas dla każdej linii."
 
 #: src/pine_studio/preview/state.rs
 msgid "Runtime failed"
@@ -19902,11 +19900,9 @@ msgstr "Baza danych portfela jest niedostępna."
 msgid "The preview chart has no bars yet."
 msgstr "Podglądowy wykres nie zawiera jeszcze żadnych świec."
 
-#: src/pine_studio/debug/host.rs src/pine_studio/profiler/host.rs
-msgid "The preview chart has no bars yet. Wait for it to load."
-msgstr ""
-"Podglądowy wykres nie zawiera jeszcze żadnych świec. Poczekaj, aż się "
-"załaduje."
+#: src/pine_studio/profiler/host.rs
+msgid "The chart has no bars yet. Wait for it to load."
+msgstr "Wykres nie ma jeszcze świec. Poczekaj, aż się załaduje."
 
 #: src/service/annotation/link_fetch.rs
 msgid "The preview could not be fetched. Check your connection."

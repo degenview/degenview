@@ -115,6 +115,19 @@ impl ChartWorkspace {
         if replay_selecting {
             self.context.logs.picking = false;
         }
+        // "Stop at bar" in the docked editor: the next click on the focused chart's candles. It
+        // takes the pointer from the logs pane's drag, as a replay's start takes it from both.
+        if replay_selecting {
+            self.cancel_code_editor_pick();
+        }
+        let debug_chart = self
+            .code_editor_picking_bar()
+            .then(|| self.resolved_focused_id())
+            .flatten();
+        if debug_chart.is_some() {
+            self.context.logs.picking = false;
+        }
+        let mut debug_picked: Option<i64> = None;
         let logs_chart = self.context.logs.chart;
         let logs_picking = self.context.logs.picking;
         let logs_range = self
@@ -475,7 +488,10 @@ impl ChartWorkspace {
                         chart.chart.set_snapshot_select(selecting_portion);
                         let for_logs = logs_chart == Some(chart_id);
                         chart.chart.set_logs_range(logs_range.filter(|_| for_logs));
-                        chart.chart.set_pick_kind(if for_logs && logs_picking {
+                        let for_debug = debug_chart == Some(chart_id);
+                        chart.chart.set_pick_kind(if for_debug {
+                            PickKind::StopAtBar
+                        } else if for_logs && logs_picking {
                             PickKind::LogsRange
                         } else {
                             PickKind::Replay
@@ -483,7 +499,9 @@ impl ChartWorkspace {
                         let mut replay_frame = ReplayChartFrame {
                             // Select portion has the pointer: nothing is
                             // picked meanwhile, and the pick waits.
-                            selecting: (replay_selecting || (for_logs && logs_picking))
+                            selecting: (replay_selecting
+                                || for_debug
+                                || (for_logs && logs_picking))
                                 && !selecting_portion,
                             active: replay_active,
                             picked_ms: None,
@@ -521,7 +539,11 @@ impl ChartWorkspace {
                             logs_picked = Some(range);
                         }
                         if let Some(picked_ms) = replay_frame.picked_ms {
-                            replay_picked = Some((chart_id, picked_ms));
+                            if for_debug {
+                                debug_picked = Some(picked_ms);
+                            } else {
+                                replay_picked = Some((chart_id, picked_ms));
+                            }
                         }
                         if link_focus == Some(chart_id)
                             && let Some(change) = chart.chart.link_change()
@@ -645,8 +667,8 @@ impl ChartWorkspace {
         }
         ui.advance_cursor_after_rect(grid_rect);
         // After the cards, so an edge wins over the plot under it.
-        let resizable =
-            dragged.is_none() && !selecting_portion && !replay_selecting && !logs_picking;
+        let picking = replay_selecting || logs_picking || debug_chart.is_some();
+        let resizable = dragged.is_none() && !selecting_portion && !picking;
         if let Some(resize) = splitter::show(
             ui,
             grid_rect,
@@ -739,6 +761,13 @@ impl ChartWorkspace {
         }
         if let Some((chart_id, request)) = context_request {
             self.open_context_menu(chart_id, request);
+        }
+
+        if let Some(picked_ms) = debug_picked
+            && let Some(studio) = self.code_editor_mut()
+        {
+            studio.pick_bar(picked_ms);
+            ctx.request_repaint();
         }
 
         if let Some((from_ms, to_ms)) = logs_picked {
@@ -929,6 +958,8 @@ impl ChartWorkspace {
             self.replay.cancel_selection();
         } else if self.context.logs.picking {
             self.context.logs.picking = false;
+        } else if self.code_editor_picking_bar() {
+            self.cancel_code_editor_pick();
         } else if !self.tools.put_down() {
             // A setup is given up for good, so an Esc meant for something on top of the chart
             // must not reach it.

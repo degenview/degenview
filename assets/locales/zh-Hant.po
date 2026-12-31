@@ -3862,12 +3862,12 @@ msgid "Click a candle on a chart to start the replay there (Esc cancels)"
 msgstr "點擊圖表上的一根 K 線，從該處開始回放（Esc 取消）"
 
 #: src/pine_studio/debug/panel/bar_break.rs
-msgid "Click a candle on the preview chart to stop at its bar"
-msgstr "點擊預覽圖表上的 K 線，即可在該 K 線處停止"
+msgid "Click a candle on the chart to stop at its bar"
+msgstr "點擊圖表上的 K 線，即可在該 K 線處停止"
 
 #: src/pine_studio/debug/panel/bar_break.rs
-msgid "Click a candle on the preview chart, or press Esc to cancel"
-msgstr "點擊預覽圖表上的 K 線，或按 Esc 取消"
+msgid "Click a candle on the chart, or press Esc to cancel"
+msgstr "點擊圖表上的 K 線，或按 Esc 取消"
 
 #: src/pine_studio/debug/panel/bar_break.rs
 msgid "Click a candle…"
@@ -9209,8 +9209,8 @@ msgid "It kept repeating the same step."
 msgstr "它一直在重複同一個步驟。"
 
 #: src/pine_studio/profiler/ui.rs
-msgid "It runs the script on the preview chart's bars."
-msgstr "它會在預覽圖表的 K 線上執行腳本。"
+msgid "It runs the script on the chart's bars."
+msgstr "它在圖表的 K 線上執行腳本。"
 
 #: src/pine_studio/debug/panel/lists.rs
 msgid "It shows who called whom when the script is stopped."
@@ -15570,8 +15570,8 @@ msgid "Running on {name}. Placing an order here takes it over."
 msgstr "正在 {name} 上執行。在這裡下單會接手執行。"
 
 #: src/pine_studio/profiler/ui.rs
-msgid "Runs the script once on the preview chart's bars and times every line."
-msgstr "在預覽圖表的 K 線上執行一次腳本，並為每一行計時。"
+msgid "Runs the script once on the chart's bars and times every line."
+msgstr "在圖表的 K 線上執行一次腳本，並為每一行計時。"
 
 #: src/pine_studio/preview/state.rs
 msgid "Runtime failed"
@@ -18847,9 +18847,9 @@ msgstr "投資組合資料庫無法使用。"
 msgid "The preview chart has no bars yet."
 msgstr "預覽圖表還沒有 K 線。"
 
-#: src/pine_studio/debug/host.rs src/pine_studio/profiler/host.rs
-msgid "The preview chart has no bars yet. Wait for it to load."
-msgstr "預覽圖表還沒有 K 線，等它載入完成。"
+#: src/pine_studio/profiler/host.rs
+msgid "The chart has no bars yet. Wait for it to load."
+msgstr "圖表還沒有K線。請等待載入完成。"
 
 #: src/service/annotation/link_fetch.rs
 msgid "The preview could not be fetched. Check your connection."

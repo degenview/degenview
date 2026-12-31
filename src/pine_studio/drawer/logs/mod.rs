@@ -104,7 +104,7 @@ impl PineStudio {
     /// the bars the drag marked, and hands the chart the band to show.
     pub(in crate::pine_studio) fn sync_logs_range(&mut self) {
         self.logs.view.picking = self.preview.is_picking_range();
-        self.logs.view.calendar = Some(self.preview.bar_calendar());
+        self.logs.view.calendar = Some(self.preview.run_bars().calendar());
         if let Some((from_ms, to_ms)) = self.preview.take_picked_range() {
             self.logs.view.set_range(from_ms, to_ms);
         }

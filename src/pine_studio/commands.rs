@@ -235,16 +235,11 @@ impl PineStudio {
             .as_ref()
             .filter(|open| open.id == id)
             .map_or_else(|| script.source.clone(), |open| open.editor.source.clone());
-        let mut matching = self
+        let instances = self
             .chart
-            .iter()
-            .flat_map(|chart| &chart.instances)
-            .filter(|instance| instance.script_id.as_deref() == Some(id));
-        let instance = matching.next().filter(|_| matching.next().is_none());
-        let inputs = instance.map_or_else(
-            || self.preview.alert_inputs(id),
-            |instance| instance.inputs.clone(),
-        );
+            .as_ref()
+            .map_or(&[][..], |chart| chart.instances.as_slice());
+        let inputs = self.inputs_for(id, instances);
         let market = self.chart.as_ref().map_or_else(
             || self.preview.alert_market(),
             |chart| PineAlertMarket {

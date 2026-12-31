@@ -370,7 +370,9 @@ impl PineStudio {
         let mode = self.ai.mode;
         // The assistant works on a copy of what is in the editor now; the editor itself is not
         // touched until the user applies a proposal.
-        let feed = self.preview.debug_feed(crate::clock::now_ms());
+        let feed = self
+            .run_bars()
+            .and_then(|bars| bars.feed(crate::clock::now_ms()));
         let tools = ToolBox::new(mode, &source, diagnostics_of).with_bars(feed);
         let messages = prompt::build_messages(&self.ai.turns, &source, &typed, &diagnostics);
         let system = prompt::agent_system_prompt(mode);

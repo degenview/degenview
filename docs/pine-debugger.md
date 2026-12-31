@@ -26,6 +26,9 @@ A session runs on a **frozen copy of the preview chart's bars**, as the preview 
 moment it starts (as many as the preview's history range holds). Later fetches and ticks do not reach it. Edit the script while
 a session exists and the panel says the session is running the old text; Restart runs the new one.
 
+The Pine Editor docked beside a chart has the same debugger, run on the focused chart's bars
+(see [Editor docked beside a chart](agent-guides/pine.md#editor-docked-beside-a-chart)).
+
 | | macOS | Windows / Linux |
 |---|---|---|
 | Start / Continue | ⌃⌘Y | F5 |

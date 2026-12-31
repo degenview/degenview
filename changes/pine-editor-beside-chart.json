@@ -3,14 +3,14 @@
     "kind": "new",
     "rank": 8,
     "text": {
-      "en": "The Pine Editor opens beside your charts, from the toolbar or an indicator's source code button, and can be moved to its own tab or window.",
-      "de": "Der Pine Editor öffnet sich neben deinen Charts, über die Symbolleiste oder die Quellcode-Schaltfläche eines Indikators, und lässt sich in einen eigenen Tab oder ein eigenes Fenster verschieben.",
-      "es": "El Editor Pine se abre junto a tus gráficos, desde la barra de herramientas o el botón de código fuente de un indicador, y se puede pasar a su propia pestaña o ventana.",
-      "hi": "Pine एडिटर आपके चार्ट के साथ खुलता है, टूलबार से या किसी इंडिकेटर के सोर्स कोड बटन से, और इसे अलग टैब या विंडो में ले जाया जा सकता है।",
-      "pl": "Edytor Pine otwiera się obok wykresów, z paska narzędzi lub przyciskiem kodu źródłowego wskaźnika, i można go przenieść do osobnej karty lub okna.",
-      "ru": "Редактор Pine открывается рядом с графиками — с панели инструментов или кнопкой исходного кода индикатора — и его можно перенести в отдельную вкладку или окно.",
-      "zh": "Pine 编辑器可在图表旁打开（通过工具栏或指标的源代码按钮），也可以移到单独的标签页或窗口。",
-      "zh-Hant": "Pine 編輯器可在圖表旁開啟（透過工具列或指標的原始碼按鈕），也可以移到獨立的分頁或視窗。"
+      "en": "The Pine Editor opens beside your charts, from the toolbar or an indicator's source code button, and can be moved to its own tab or window. The debugger, profiler and assistant work there too, on the chart you are looking at.",
+      "de": "Der Pine Editor öffnet sich neben deinen Charts, über die Symbolleiste oder die Quellcode-Schaltfläche eines Indikators, und lässt sich in einen eigenen Tab oder ein eigenes Fenster verschieben. Debugger, Profiler und Assistent funktionieren auch dort, auf dem Chart, den du gerade ansiehst.",
+      "es": "El Editor Pine se abre junto a tus gráficos, desde la barra de herramientas o el botón de código fuente de un indicador, y se puede pasar a su propia pestaña o ventana. El depurador, el perfilador y el asistente también funcionan allí, sobre el gráfico que estás viendo.",
+      "hi": "Pine एडिटर आपके चार्ट के साथ खुलता है, टूलबार से या किसी इंडिकेटर के सोर्स कोड बटन से, और इसे अलग टैब या विंडो में ले जाया जा सकता है। डिबगर, प्रोफ़ाइलर और असिस्टेंट वहाँ भी काम करते हैं, उसी चार्ट पर जिसे आप देख रहे हैं।",
+      "pl": "Edytor Pine otwiera się obok wykresów, z paska narzędzi lub przyciskiem kodu źródłowego wskaźnika, i można go przenieść do osobnej karty lub okna. Debugger, profiler i asystent działają tam również, na wykresie, który oglądasz.",
+      "ru": "Редактор Pine открывается рядом с графиками — с панели инструментов или кнопкой исходного кода индикатора — и его можно перенести в отдельную вкладку или окно. Отладчик, профилировщик и ассистент работают и там — на графике, который вы смотрите.",
+      "zh": "Pine 编辑器可在图表旁打开（通过工具栏或指标的源代码按钮），也可以移到单独的标签页或窗口。调试器、性能分析器和助手在那里同样可用，作用于你正在查看的图表。",
+      "zh-Hant": "Pine 編輯器可在圖表旁開啟（透過工具列或指標的原始碼按鈕），也可以移到獨立的分頁或視窗。偵錯器、效能分析器和助理在那裡同樣可用，作用於你正在檢視的圖表。"
     }
   }
 ]

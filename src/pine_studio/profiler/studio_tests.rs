@@ -406,10 +406,10 @@ fn a_forming_candle_that_closes_makes_the_profile_stale() {
         .last()
         .unwrap()
         .close_time;
-    let forming = preview.run_identity("", last_close - 1);
-    let closed = preview.run_identity("", last_close);
+    let forming = preview.run_bars().identity("", last_close - 1);
+    let closed = preview.run_bars().identity("", last_close);
     assert_ne!(forming, closed);
-    assert_eq!(forming, preview.run_identity("", last_close - 2));
+    assert_eq!(forming, preview.run_bars().identity("", last_close - 2));
 }
 
 #[test]
@@ -418,15 +418,15 @@ fn the_theme_the_chart_is_drawn_on_is_part_of_what_a_profile_is_of() {
     let preview = &rig.manager.preview;
     let _restore = crate::ui::theme::RestoreDefaultTheme;
     let reads = "plot(color.r(chart.bg_color))";
-    let dark = preview.run_identity(reads, 0);
-    let plain = preview.run_identity("", 0);
+    let dark = preview.run_bars().identity(reads, 0);
+    let plain = preview.run_bars().identity("", 0);
     crate::ui::theme::apply(
         &eframe::egui::Context::default(),
         crate::ui::theme::AppTheme::Light,
     );
-    assert_ne!(preview.run_identity(reads, 0), dark);
+    assert_ne!(preview.run_bars().identity(reads, 0), dark);
     assert_eq!(
-        preview.run_identity("", 0),
+        preview.run_bars().identity("", 0),
         plain,
         "a script that never asks"
     );
@@ -497,7 +497,8 @@ fn a_script_that_reads_the_visible_range_is_profiled_over_the_range_on_screen() 
     let feed = rig
         .manager
         .preview
-        .debug_feed(crate::clock::now_ms())
+        .run_bars()
+        .feed(crate::clock::now_ms())
         .expect("a feed");
     let (left, right) = feed.visible_range.expect("a range");
     let inside = feed
@@ -519,16 +520,24 @@ fn panning_makes_only_a_script_that_reads_the_range_stale() {
         .manager
         .preview
         .set_candles_for_test(crate::pine_studio::debug::studio_tests::bars(40));
-    let before_reader = preview_rig.manager.preview.run_identity(READS_RANGE, 0);
-    let before_plain = preview_rig.manager.preview.run_identity(SOURCE, 0);
+    let before_reader = preview_rig
+        .manager
+        .preview
+        .run_bars()
+        .identity(READS_RANGE, 0);
+    let before_plain = preview_rig.manager.preview.run_bars().identity(SOURCE, 0);
     preview_rig.manager.preview.set_visible_candles_for_test(8);
     assert_ne!(
         before_reader,
-        preview_rig.manager.preview.run_identity(READS_RANGE, 0)
+        preview_rig
+            .manager
+            .preview
+            .run_bars()
+            .identity(READS_RANGE, 0)
     );
     assert_eq!(
         before_plain,
-        preview_rig.manager.preview.run_identity(SOURCE, 0)
+        preview_rig.manager.preview.run_bars().identity(SOURCE, 0)
     );
 }
 

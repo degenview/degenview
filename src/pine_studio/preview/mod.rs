@@ -16,10 +16,9 @@ use crate::workspace::StockListings;
 use degenview_market::error::ProviderError;
 use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::{DataSource, InstrumentId, Kline, Listing, Timeframe};
-use degenview_pine::compiler::program::{ChartTheme, InputSchema, InputValue};
+use degenview_pine::compiler::program::InputSchema;
 use degenview_pine::inputs::values::InputValues;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 pub(super) mod chart;
@@ -65,58 +64,6 @@ impl PreviewMarket {
     fn title(&self) -> String {
         self.source.display_symbol(&self.ticker)
     }
-}
-
-/// Everything about the preview's run, besides the script's text, that a script can see: the
-/// candles (every field, and whether the last one has closed), the market and timeframe, the
-/// inputs and, for a script that reads them, the chart's colours and the visible range. Two
-/// identities are equal exactly when running the script again would measure the same thing. It is `Copy` and made
-/// without allocating, because the Pine Studio asks for it every frame while the profiler is on.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct RunIdentity {
-    candles: u64,
-    last_is_closed: bool,
-    market: u64,
-    theme: Option<ChartTheme>,
-    inputs: u64,
-    visible_range: Option<(i64, i64)>,
-}
-
-#[cfg(test)]
-impl RunIdentity {
-    /// Some identity, for a test that needs a key and not what it describes.
-    pub(crate) fn for_test() -> Self {
-        Self {
-            candles: 0,
-            last_is_closed: true,
-            market: 0,
-            theme: None,
-            inputs: 0,
-            visible_range: None,
-        }
-    }
-}
-
-/// The inputs as one number, whatever order the map holds them in: each entry hashes by itself and
-/// the results are added.
-fn inputs_fingerprint(inputs: &HashMap<String, InputValue>) -> u64 {
-    use std::hash::{Hash, Hasher};
-    inputs
-        .iter()
-        .map(|(name, value)| {
-            let mut hasher = std::collections::hash_map::DefaultHasher::new();
-            name.hash(&mut hasher);
-            match value {
-                InputValue::Int(value) => (0u8, *value).hash(&mut hasher),
-                InputValue::Float(value) => (1u8, value.to_bits()).hash(&mut hasher),
-                InputValue::Bool(value) => (2u8, *value).hash(&mut hasher),
-                InputValue::String(value) => (3u8, value).hash(&mut hasher),
-                InputValue::Color(value) => (4u8, *value).hash(&mut hasher),
-                InputValue::Source(value) => (5u8, value).hash(&mut hasher),
-            }
-            hasher.finish()
-        })
-        .fold(0u64, u64::wrapping_add)
 }
 
 pub struct PreviewState {

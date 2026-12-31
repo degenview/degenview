@@ -20,6 +20,7 @@ mod open_script;
 mod preview;
 pub mod profiler;
 mod rail;
+pub mod run_bars;
 mod sheets;
 pub mod theme_preview;
 mod workspace;
@@ -460,6 +461,65 @@ impl PineStudio {
         }
     }
 
+    /// The bars the script is debugged, profiled and tried on: the docked editor's chart's, the
+    /// preview chart's in the Pine Studio tab.
+    fn run_bars(&self) -> Option<run_bars::RunBars<'_>> {
+        match &self.dock {
+            Some(dock) => dock.bars(),
+            None => Some(self.preview.run_bars()),
+        }
+    }
+
+    /// "Stop at bar": waits for a candle of that chart to be clicked.
+    fn begin_bar_pick(&mut self) {
+        match self.dock.as_mut() {
+            Some(dock) => dock.begin_bar_pick(),
+            None => {
+                // The chart has to be there to be clicked.
+                self.prefs.chart_visible = true;
+                self.preview.begin_bar_pick();
+            }
+        }
+    }
+
+    pub fn cancel_bar_pick(&mut self) {
+        match self.dock.as_mut() {
+            Some(dock) => dock.cancel_bar_pick(),
+            None => self.preview.cancel_bar_pick(),
+        }
+    }
+
+    pub fn is_picking_bar(&self) -> bool {
+        match &self.dock {
+            Some(dock) => dock.is_picking_bar(),
+            None => self.preview.is_picking_bar(),
+        }
+    }
+
+    fn take_picked_bar(&mut self) -> Option<i64> {
+        match self.dock.as_mut() {
+            Some(dock) => dock.take_picked_bar(),
+            None => self.preview.take_picked_bar(),
+        }
+    }
+
+    /// The inputs `id` runs with: those of the one instance of it among `instances`, else the
+    /// stored ones.
+    fn inputs_for(
+        &self,
+        id: &str,
+        instances: &[crate::model::pine::instance::PineInstance],
+    ) -> std::collections::HashMap<String, crate::model::pine::instance::StoredInput> {
+        let mut matching = instances
+            .iter()
+            .filter(|instance| instance.script_id.as_deref() == Some(id));
+        let instance = matching.next().filter(|_| matching.next().is_none());
+        instance.map_or_else(
+            || self.preview.alert_inputs(id),
+            |instance| instance.inputs.clone(),
+        )
+    }
+
     // MARK: Frame
 
     pub fn ui(&mut self, ui: &mut Ui, chart: Option<ChartInfo>) -> Vec<PineStudioAction> {
@@ -613,7 +673,7 @@ impl PineStudio {
 
     fn save_prefs(&mut self) {
         if let Some(dock) = self.dock.as_mut() {
-            dock.save(&self.shared, self.prefs.selected_script_id.as_deref());
+            dock.save(&self.shared, &self.prefs);
         } else if self.prefs != self.saved_prefs {
             self.prefs.save(&self.shared);
             self.saved_prefs = self.prefs.clone();

@@ -3693,12 +3693,12 @@ msgid "Click a candle on a chart to start the replay there (Esc cancels)"
 msgstr "Haz clic en una vela de un gráfico para iniciar la repetición ahí (Esc cancela)"
 
 #: src/pine_studio/debug/panel/bar_break.rs
-msgid "Click a candle on the preview chart to stop at its bar"
-msgstr "Haz clic en una vela del gráfico de vista previa para detenerte en su barra"
+msgid "Click a candle on the chart to stop at its bar"
+msgstr "Haz clic en una vela del gráfico para detenerte en su barra"
 
 #: src/pine_studio/debug/panel/bar_break.rs
-msgid "Click a candle on the preview chart, or press Esc to cancel"
-msgstr "Haz clic en una vela del gráfico de vista previa o pulsa Esc para cancelar"
+msgid "Click a candle on the chart, or press Esc to cancel"
+msgstr "Haz clic en una vela del gráfico o pulsa Esc para cancelar"
 
 #: src/pine_studio/debug/panel/bar_break.rs
 msgid "Click a candle…"
@@ -8178,8 +8178,8 @@ msgid "It kept repeating the same step."
 msgstr "Repetía el mismo paso una y otra vez."
 
 #: src/pine_studio/profiler/ui.rs
-msgid "It runs the script on the preview chart's bars."
-msgstr "Ejecuta el script con las barras del gráfico de vista previa."
+msgid "It runs the script on the chart's bars."
+msgstr "Ejecuta el script con las barras del gráfico."
 
 #: src/pine_studio/debug/panel/lists.rs
 msgid "It shows who called whom when the script is stopped."
@@ -13889,8 +13889,8 @@ msgid "Running on {name}. Placing an order here takes it over."
 msgstr "Se está ejecutando en {name}. Al colocar una orden aquí, se toma el control."
 
 #: src/pine_studio/profiler/ui.rs
-msgid "Runs the script once on the preview chart's bars and times every line."
-msgstr "Ejecuta el script una vez con las barras del gráfico de vista previa y cronometra cada línea."
+msgid "Runs the script once on the chart's bars and times every line."
+msgstr "Ejecuta el script una vez con las barras del gráfico y cronometra cada línea."
 
 #: src/pine_studio/preview/state.rs
 msgid "Runtime failed"
@@ -16826,9 +16826,9 @@ msgstr "La base de datos de la cartera no está disponible."
 msgid "The preview chart has no bars yet."
 msgstr "El gráfico de vista previa aún no tiene barras."
 
-#: src/pine_studio/debug/host.rs src/pine_studio/profiler/host.rs
-msgid "The preview chart has no bars yet. Wait for it to load."
-msgstr "El gráfico de vista previa aún no tiene barras. Espera a que se cargue."
+#: src/pine_studio/profiler/host.rs
+msgid "The chart has no bars yet. Wait for it to load."
+msgstr "El gráfico aún no tiene velas. Espera a que cargue."
 
 #: src/service/annotation/link_fetch.rs
 msgid "The preview could not be fetched. Check your connection."

@@ -3659,12 +3659,12 @@ msgid "Click a candle on a chart to start the replay there (Esc cancels)"
 msgstr "रीप्ले वहीं से शुरू करने के लिए चार्ट की किसी कैंडल पर क्लिक करें (रद्द करने के लिए Esc)"
 
 #: src/pine_studio/debug/panel/bar_break.rs
-msgid "Click a candle on the preview chart to stop at its bar"
-msgstr "किसी कैंडल के बार पर रोकने के लिए प्रीव्यू चार्ट पर उस पर क्लिक करें"
+msgid "Click a candle on the chart to stop at its bar"
+msgstr "किसी कैंडल के बार पर रोकने के लिए चार्ट पर उस पर क्लिक करें"
 
 #: src/pine_studio/debug/panel/bar_break.rs
-msgid "Click a candle on the preview chart, or press Esc to cancel"
-msgstr "प्रीव्यू चार्ट पर किसी कैंडल पर क्लिक करें, या रद्द करने के लिए Esc दबाएँ"
+msgid "Click a candle on the chart, or press Esc to cancel"
+msgstr "चार्ट पर किसी कैंडल पर क्लिक करें, या रद्द करने के लिए Esc दबाएँ"
 
 #: src/pine_studio/debug/panel/bar_break.rs
 msgid "Click a candle…"
@@ -8722,8 +8722,8 @@ msgid "It kept repeating the same step."
 msgstr "वह एक ही चरण बार-बार दोहराता रहा।"
 
 #: src/pine_studio/profiler/ui.rs
-msgid "It runs the script on the preview chart's bars."
-msgstr "यह प्रीव्यू चार्ट के बार पर स्क्रिप्ट चलाता है।"
+msgid "It runs the script on the chart's bars."
+msgstr "यह चार्ट के बार पर स्क्रिप्ट चलाता है।"
 
 #: src/pine_studio/debug/panel/lists.rs
 msgid "It shows who called whom when the script is stopped."
@@ -14916,8 +14916,8 @@ msgid "Running on {name}. Placing an order here takes it over."
 msgstr "{name} पर चल रहा है। यहाँ ऑर्डर लगाने पर यह Mac इसे सँभाल लेगा।"
 
 #: src/pine_studio/profiler/ui.rs
-msgid "Runs the script once on the preview chart's bars and times every line."
-msgstr "प्रीव्यू चार्ट के बार पर स्क्रिप्ट एक बार चलाता है और हर लाइन का समय मापता है।"
+msgid "Runs the script once on the chart's bars and times every line."
+msgstr "चार्ट के बार पर स्क्रिप्ट एक बार चलाता है और हर लाइन का समय मापता है।"
 
 #: src/pine_studio/preview/state.rs
 msgid "Runtime failed"
@@ -18146,9 +18146,9 @@ msgstr "पोर्टफ़ोलियो डेटाबेस उपलब�
 msgid "The preview chart has no bars yet."
 msgstr "प्रीव्यू चार्ट में अभी कोई बार नहीं है।"
 
-#: src/pine_studio/debug/host.rs src/pine_studio/profiler/host.rs
-msgid "The preview chart has no bars yet. Wait for it to load."
-msgstr "प्रीव्यू चार्ट में अभी कोई बार नहीं है। उसके लोड होने तक रुकें।"
+#: src/pine_studio/profiler/host.rs
+msgid "The chart has no bars yet. Wait for it to load."
+msgstr "चार्ट में अभी कोई बार नहीं है। लोड होने तक प्रतीक्षा करें।"
 
 #: src/service/annotation/link_fetch.rs
 msgid "The preview could not be fetched. Check your connection."
