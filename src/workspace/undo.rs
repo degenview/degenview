@@ -1030,7 +1030,13 @@ mod tests {
         // A control only one of them has (a fill among lines) is still a restyle of several.
         workspace.apply_drawing_commands(chart, vec![restyle(1, 9.0)]);
         assert!(workspace.drawing_templates().defaults().is_empty());
+        assert_eq!(
+            workspace.history.undo.len(),
+            2,
+            "other drawings, another edit"
+        );
 
+        workspace.undo(&egui::Context::default());
         workspace.undo(&egui::Context::default());
         for drawing in workspace.charts[0].drawings.iter() {
             assert_eq!(drawing.style().expect("style").stroke.width, own);
