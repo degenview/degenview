@@ -6,7 +6,7 @@
 use crate::egui::{CursorIcon, Id, Rect, Sense, Ui};
 
 use super::ChartCard;
-use super::frame::FrameLayout;
+use super::frame::{BOTTOM_ROW_HEIGHT, FrameLayout};
 use crate::model::chart::canvas::{self, PaneHeights, PaneSpec};
 
 /// How far either side of a line the pointer still grabs it.
@@ -101,8 +101,13 @@ impl ChartCard {
                 && let Some(origin) = ui.input(|input| input.pointer.press_origin())
                 && let Some(now) = response.interact_pointer_pos()
             {
-                let shares =
-                    canvas::drag_divider(total, &drag.start, &drag.panes, index, origin.y - now.y);
+                let shares = canvas::drag_divider(
+                    total - BOTTOM_ROW_HEIGHT,
+                    &drag.start,
+                    &drag.panes,
+                    index,
+                    origin.y - now.y,
+                );
                 for (id, share) in shares {
                     if let Some(instance) = self.instances.iter_mut().find(|i| i.id == id) {
                         instance.pane.share = Some(share);

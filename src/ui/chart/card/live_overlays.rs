@@ -514,7 +514,8 @@ impl Overlays for LiveOverlays<'_> {
                 theme::text_primary(),
             );
             // Time-zone picker popup: the same list as Settings ▸ Appearance ▸ Time zone.
-            let mut chosen_tz = None;
+            // As wide as the longest time-zone label needs, never a guessed width; aligned to
+            // the clock's right edge so it never overhangs the card.
             let labels: Vec<String> = ChartTimezone::ALL
                 .iter()
                 .map(|tz| tz.label().to_owned())
@@ -523,18 +524,21 @@ impl Overlays for LiveOverlays<'_> {
                 .iter()
                 .position(|tz| *tz == current_tz)
                 .unwrap_or(0);
-            let popup = egui::Popup::menu(&clock_response)
-                .frame(kit::menu_frame())
-                .width(220.0);
-            kit::show_popup(&clock_response, popup, |ui| {
-                kit::menu_scope(ui, 160.0);
-                for (index, label) in labels.iter().enumerate() {
-                    if kit::menu_item_marked(ui, Icon::Check, label, index == selected) {
-                        chosen_tz = Some(ChartTimezone::ALL[index]);
-                        ui.close();
+            let mut chosen_tz = None;
+            kit::fitted_menu(
+                self.ui,
+                &clock_response,
+                egui::RectAlign::BOTTOM_END,
+                &labels,
+                |ui| {
+                    for (index, label) in labels.iter().enumerate() {
+                        if kit::menu_item_marked(ui, Icon::Check, label, index == selected) {
+                            chosen_tz = Some(ChartTimezone::ALL[index]);
+                            ui.close();
+                        }
                     }
-                }
-            });
+                },
+            );
             if let Some(tz) = chosen_tz {
                 self.timezone = Some(tz);
             }

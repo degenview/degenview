@@ -3052,9 +3052,17 @@ fn pane_heights(harness: &Harness) -> (chart::canvas::PaneHeights, f32) {
         .iter()
         .map(|instance| chart::canvas::PaneSpec::of(instance.id, instance.pane))
         .collect();
+    // Match frame_layout: panes are split on the height above the bottom row, then stacked up to
+    // the card's foot. The line above the first pane is pane_total + bottom_row_height above it.
     let area = harness.card.body_rect;
-    let heights = chart::canvas::split_panes(area.height(), &specs, None, 0.0);
-    let line = area.top() + heights.main;
+    let heights = chart::canvas::split_panes(
+        area.height() - super::frame::BOTTOM_ROW_HEIGHT,
+        &specs,
+        None,
+        0.0,
+    );
+    let pane_total: f32 = heights.panes.iter().sum();
+    let line = area.bottom() - pane_total - super::frame::BOTTOM_ROW_HEIGHT;
     (heights, line)
 }
 
@@ -3216,7 +3224,7 @@ fn a_pane_squeezed_beside_a_maximized_one_shows_only_its_legend_row() {
     harness.pane_button(ids[0], PaneAction::ToggleMaximize);
     let (drawn, pointer) = harness.draw();
     let bottom = pointer.rect.expect("chart").bottom();
-    let strip = bottom - COLLAPSED_PANE_HEIGHT;
+    let strip = bottom - super::frame::BOTTOM_ROW_HEIGHT - COLLAPSED_PANE_HEIGHT;
     let names: Vec<&str> = drawn
         .texts
         .iter()

@@ -401,6 +401,15 @@ at the foot whatever markers stand there, and are painted over them.
   (`Restyle::hide_brand_mark`): its title strip holds the mark, and the Include toggle for it must
   turn the only one off.
 
+## The bottom row (Go to + clock)
+
+Beneath the time axis, beneath every chart card's foot, is a fixed-height row (`BOTTOM_ROW_HEIGHT = 32 pt` in `src/ui/chart/card/frame.rs`). It holds two things:
+
+- **Left:** an enlarged "Go to" button (34 pt square, the same size as the magnet/tool buttons) with a calendar icon. Clicking triggers `NavAction::GoTo`, reusing the existing go-to dialog that jumps the viewport to a date.
+- **Right:** a real-time clock showing weekday, date, seconds and the chart's time zone, e.g. `(UTC+8)` or `(UTC-5:30)`, in the chart's own time zone. It ticks once per second while the row is visible, and clicking it opens the same time-zone picker list as Settings ▸ Appearance ▸ Time zone, for switching zones. The picked zone takes effect immediately and is persisted with the chart.
+
+The row is cut from the card's foot, so script panes and the plot shrink upward instead of overlapping it: `frame_layout` subtracts `BOTTOM_ROW_HEIGHT` from the pane area before splitting panes (`frame.rs`), and scale lines now end at `bottom_row.top()` rather than running under the row. The hover state on both buttons is a tinted ink fill (`theme::with_alpha(theme::ink(40), 1.0)`), never blue. All user-facing text goes through `tr!` and is translated in every locale catalog.
+
 ## Countdown to bar close
 
 `model::chart::countdown` (pure, given the time) and `ChartCard::draw_last_price`.

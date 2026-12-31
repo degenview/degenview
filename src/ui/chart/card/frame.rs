@@ -315,17 +315,19 @@ impl ChartCard {
         // so script panes and the plot shrink instead of overlapping it.
         let bottom_row_height = BOTTOM_ROW_HEIGHT;
         // What stays above a maximized pane: the header, drawn over the card's top, and the time
-        // axis under it.
+        // axis under it. Panes are split on the height above the bottom row, so their total never
+        // overshoots into it. The line above the first pane sits pane_total + bottom_row_height
+        // above the card's foot.
         let heights = chart::canvas::split_panes(
-            rect.height(),
+            rect.height() - bottom_row_height,
             &pane_specs,
             maximized,
             top_inset + time_axis_height,
         );
         let pane_total: f32 = heights.panes.iter().sum();
-        let pane_area_top = rect.max.y - pane_total - bottom_row_height;
-        let rect = Rect::from_min_max(rect.min, Pos2::new(rect.max.x, pane_area_top));
-        let mut pane_top = pane_area_top;
+        let pane_line = rect.max.y - pane_total - bottom_row_height;
+        let rect = Rect::from_min_max(rect.min, Pos2::new(rect.max.x, pane_line));
+        let mut pane_top = pane_line;
         let pane_rects: Vec<Rect> = heights
             .panes
             .iter()
