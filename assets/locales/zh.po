@@ -27852,3 +27852,11 @@ msgstr "已存在同名模板。替换后，它会采用此图表当前的外观
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Replaced “{name}”."
 msgstr "已替换“{name}”。"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Logs cleared"
+msgstr "日志已清除"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "New messages appear here as the script writes them."
+msgstr "脚本写入新消息后，会显示在这里。"
