@@ -32,3 +32,20 @@ fn an_answer_without_news_is_malformed() {
     assert!(parse(r#"{"finance":{"error":null}}"#).is_err());
     assert!(parse(r#"{"news":[]}"#).expect("none").is_empty());
 }
+
+#[test]
+fn a_session_gives_the_request_its_cookie_but_no_crumb() {
+    let rig = Rig::new();
+    rig.http.on_raw("/v1/finance/search?", 401, "", &[]);
+    rig.http.on_raw("fc.yahoo.com", 404, "", &["A3=x; Path=/"]);
+    rig.http.on("getcrumb", "crumb1");
+    rig.http.on("/v1/finance/search?", ANSWER);
+    Yahoo::new(&rig.context()).news("bitcoin").expect("news");
+    let last = rig.http.sent().pop().expect("sent");
+    assert!(!last.url.contains("crumb="), "{}", last.url);
+    assert!(
+        last.headers
+            .iter()
+            .any(|(name, value)| name == "Cookie" && value == "A3=x")
+    );
+}

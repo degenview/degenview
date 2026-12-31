@@ -32,6 +32,7 @@ Measured 2026-12-30:
 - Alpaca had no crypto, forex or ETF stories (`BTC/USD`, `BTCUSD`, `EURUSD` and `SPY` empty), named
   `fiscal.ai` as the source, and reached back to about April 2026. The limit is 50 a page and 200
   requests a minute.
+- The news search is sent without Yahoo's session crumb: with it, `bitcoin` answers no stories.
 - Yahoo finds nothing under `BTC-USD` or `SIE.DE`, so a coin is asked for by name and a share
   listed abroad by its company. It answers a browser-like client only.
 - biquote's `/api/news/market` passes Google News and Hacker News through and ignores the symbol:

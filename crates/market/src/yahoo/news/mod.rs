@@ -3,6 +3,9 @@
 //! (`bitcoin`; a coin's ticker finds nothing), and has no way to older ones and no socket.
 //!
 //! Measured 2026-12-30: `SIE.DE` and `BTC-USD` answer no stories.
+//!
+//! The request carries no crumb: with one, `bitcoin` answers no stories and without it 48 (measured
+//! 2026-12-31; `AAPL`, `ethereum` and `GC=F` answer the same either way).
 
 use super::Yahoo;
 use super::auth::Auth;
@@ -21,7 +24,7 @@ impl Yahoo {
             "{SEARCH_URL}?q={}&quotesCount=0&newsCount={COUNT}&listsCount=0",
             crate::url::encode_component(query)
         );
-        let body = self.send(&url, Auth::Crumb, LIST_STATUSES)?;
+        let body = self.send(&url, Auth::Cookie, LIST_STATUSES)?;
         parse(&body)
     }
 }
