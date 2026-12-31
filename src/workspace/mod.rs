@@ -856,6 +856,7 @@ impl ChartWorkspace {
         self.show_script_popover(&ctx);
         self.show_overlay_popover(&ctx);
         self.show_drawing_properties(&ctx);
+        self.show_template_save(&ctx);
         self.confirm_drawings_removal(&ctx);
         self.confirm_locked_removal(&ctx);
         if self.settings_chart.is_some() {

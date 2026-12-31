@@ -363,3 +363,58 @@ fn only_a_chart_with_company_has_a_cross_to_remove_it() {
     beside.release(cross);
     assert!(beside.workspace.removing_chart.is_some());
 }
+
+#[test]
+fn the_toolbar_templates_menu_saves_applies_and_goes_back_to_the_built_in_look() {
+    let mut rig = rig(&["BTCUSDT"]);
+    let chart = rig.workspace.charts[0].id;
+    let last = rig.workspace.charts[0].candles.last().expect("a candle");
+    let anchor = |bars_back: i64, offset: f64| crate::model::Anchor {
+        time_ms: last.open_time - bars_back * 3_600_000,
+        price: last.close + offset,
+    };
+    let anchors = [anchor(30, -4.0), anchor(10, 4.0)];
+    let built_in = Tool::Rectangle.default_style();
+    let mut wide = built_in;
+    wide.stroke.width = 8.0;
+    let mut drawing =
+        crate::model::Drawing::build(Tool::Rectangle, 1, &anchors, wide).expect("a rectangle");
+    drawing.set_text("Demand");
+    rig.workspace.charts[0].drawings.shown_mut().push(drawing);
+    rig.workspace.select_drawings(chart, vec![1]);
+    rig.settle();
+
+    let click = |rig: &mut Rig, label: &str| {
+        let at = rig.label_at(label);
+        rig.press(at);
+        rig.release(at);
+        rig.settle();
+    };
+    let style = |rig: &Rig| {
+        *rig.workspace.charts[0].drawings[0]
+            .style()
+            .expect("a style")
+    };
+
+    click(&mut rig, "Templates");
+    click(&mut rig, "Save as template…");
+    click(&mut rig, "Save");
+    let saved = rig.workspace.drawing_templates().book().saved().to_vec();
+    assert_eq!(saved.len(), 1);
+    assert_eq!(saved[0].name, "My rectangle");
+    assert_eq!(saved[0].style, wide);
+    assert_eq!(saved[0].text.as_deref(), Some("Demand"));
+
+    // The look last given to a rectangle is what the next one starts with, so going back to the
+    // default must not mean going back to that.
+    let shown: Vec<_> = rig.workspace.charts[0].drawings.iter().cloned().collect();
+    rig.workspace.remember_restyle(&shown);
+    click(&mut rig, "Templates");
+    click(&mut rig, "Reset to the default style");
+    assert_eq!(style(&rig), built_in);
+    assert_eq!(rig.workspace.charts[0].drawings[0].text(), "Demand");
+
+    click(&mut rig, "Templates");
+    click(&mut rig, "My rectangle");
+    assert_eq!(style(&rig), wide);
+}

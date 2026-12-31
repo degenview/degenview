@@ -317,6 +317,17 @@ is selected or moves: a press places a point.
   selected.
 - **Ctrl/⌘-click** adds or takes away; **Ctrl/⌘-drag** of a body moves a copy of the selection.
   Shift does not build a selection ([measuring](#measuring-with-shift)).
+- **Ctrl/⌘-drag of empty chart** draws a selection box (`marquee.rs`). It selects what it
+  touches, not only what lies wholly inside: whatever a click would pick a drawing by (lines,
+  outlines, labels, text, surfaces that are the drawing), so not the inside of an unfilled or
+  filled rectangle. It **adds** to the selection; an empty box keeps it; Escape mid-drag puts back
+  what was selected. It takes the drawings of the pane it began on, hidden and other-timeframe
+  ones excepted, locked ones included. A box begun on a drawing copies instead. Measured on
+  TradingView's charting library demo (2026-12-31).
+- With several selected, the floating toolbar sets line, fill, border and text colour, width and
+  line style on every unlocked one that has it (`Look` in `menu.rs`). Drawings that differ show a
+  two-colour swatch or "Mixed". One drag of a picker is one undo step, and it changes no tool's
+  defaults.
 - A locked drawing is selected but does not move: the drag pans.
 - A drag or an arrow move is stored with `ReplaceUnchanged`: only if its drawings are still what
   it started from, so an undo, another Mac or an MCP client is not written over. The preview
@@ -605,6 +616,18 @@ first (`TemplateBook::named`, `save_over`): Replace gives that template the draw
 and keeps its name and id; a rename onto a used name stays an error. They are separate from chart
 appearance templates and share only the naming rules. Like the chart templates, the store re-reads
 the table before every write and refuses to write over a row it cannot decode.
+
+The floating toolbar of one selected, unlocked drawing starts with a **Templates** button, as on
+TradingView: "Save as template…" (a small dialog, `ui/drawing/template_save.rs`, with the same
+"Replace …?" question as the properties dialog), "Reset to the default style" and the tool's saved
+templates. A pick is one `DrawingCommand::Style`: one undo step, and remembered as the tool's last
+look like any other restyle.
+
+"Reset to the default style", there and in the properties dialog, gives the **built-in** look
+(`Tool::default_style`), never the stored default: that is the last look given to any drawing of the
+tool (next paragraph), so going back to it would often change nothing. TradingView's "Apply default
+drawing template" does the same, and the next new drawing takes that look (measured on its
+Trading Platform demo, 2026-12-31: a trend line at 4 px went back to 2 px).
 
 **The last look a user gave a tool is its next default** (measured on TradingView, 2026-12-02, signed
 in, on the Trendline and Ray). Picking 4 px in the floating toolbar, or in the Settings dialog's Style

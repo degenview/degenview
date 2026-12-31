@@ -12471,6 +12471,10 @@ msgstr ""
 msgid "Logs"
 msgstr ""
 
+#: src/ui/pine/logs_view/mod.rs
+msgid "Logs cleared"
+msgstr ""
+
 #: src/ui/chart/card/logs_range.rs
 msgid "Logs · drag over the bars"
 msgstr ""
@@ -13640,6 +13644,10 @@ msgstr ""
 
 #: src/ui/workspace/toolbar.rs
 msgid "New layout"
+msgstr ""
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "New messages appear here as the script writes them."
 msgstr ""
 
 #: src/ui/trade/panel_header.rs
@@ -30677,3 +30685,7 @@ msgid "{count} min read"
 msgid_plural "{count} min read"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Mixed"
+msgstr ""

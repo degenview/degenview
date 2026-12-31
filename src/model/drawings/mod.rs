@@ -1801,6 +1801,9 @@ pub enum DrawingCommand {
     Style {
         id: u64,
         drawing: Drawing,
+        /// The tool's next drawing starts with this look. Not for a restyle of several at once,
+        /// however many of them the control reached.
+        remember: bool,
     },
     Remove(u64),
     /// Moves a drawing in the stacking order: positive steps bring it forward (later, drawn
@@ -1877,7 +1880,9 @@ pub fn apply_commands(drawings: &mut Vec<Drawing>, commands: Vec<DrawingCommand>
                 }
             }
             DrawingCommand::Replace { id, mut drawing }
-            | DrawingCommand::Style { id, mut drawing } => {
+            | DrawingCommand::Style {
+                id, mut drawing, ..
+            } => {
                 let Some(slot) = drawings.iter_mut().find(|d| d.id() == id) else {
                     continue;
                 };

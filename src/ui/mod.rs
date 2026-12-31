@@ -52,4 +52,5 @@ pub use chart::card::{SnapshotError, SnapshotFrame};
 pub use chart::card::{ViewMove, ViewStep};
 pub use chart::card::{table_cell_selected, take_table_cell_selected};
 pub use drawing::layer::{DrawingFrame, LinkRequest};
+pub use drawing::template_save::TemplateSaveDialog;
 pub use replay::overlay::{PickKind, ReplayChartFrame};

@@ -12,6 +12,7 @@ mod card_tests;
 mod erase_tests;
 mod image_tests;
 mod inert_tests;
+mod marquee_tests;
 mod measure_tests;
 mod middle_click_tests;
 mod note_tests;

@@ -183,6 +183,8 @@ impl ChartWorkspace {
         // The chart a script's point is being picked on answers with a crosshair.
         let asking_chart = self.script_setups.asking_chart();
         let drawing_defaults = self.drawing_templates().defaults().clone();
+        let drawing_templates = self.drawing_templates().book().clone();
+        let mut drawing_to_template: Option<Drawing> = None;
         let drawing_preview: Option<(u64, Drawing)> = self.tools.previewed_draft();
         let mut drawing_escape = false;
         // A click on an empty part of a plot lets go of the selected indicator.
@@ -465,6 +467,7 @@ impl ChartWorkspace {
                             .with_daily(daily)
                             .with_cursor(cursor)
                             .with_defaults(&drawing_defaults)
+                            .with_templates(&drawing_templates)
                             .with_preview(
                                 drawing_preview
                                     .as_ref()
@@ -573,6 +576,9 @@ impl ChartWorkspace {
                         }
                         if let Some(price) = frame.alert_price {
                             drawing_alert = Some((chart_id, price));
+                        }
+                        if frame.save_template.is_some() {
+                            drawing_to_template = frame.save_template.take();
                         }
                         if frame.style_copied.is_some() {
                             drawing_style_copied = frame.style_copied;
@@ -774,6 +780,9 @@ impl ChartWorkspace {
             self.start_replay_on(Some(chart_id), picked_ms, &symbol, timeline);
         }
 
+        if let Some(drawing) = drawing_to_template {
+            self.ask_to_save_template(&drawing);
+        }
         for (chart_id, drawing) in drawing_commands {
             self.apply_drawing_commands(chart_id, drawing);
         }

@@ -6,8 +6,10 @@ use super::edit::{self, Part};
 use super::{DrawingFrame, DrawingLayer, Projection};
 use crate::i18n::{tr, tr_c};
 use crate::model::chart::kind::LineDash;
+use crate::model::chart::template::TemplateId;
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::drawings::synced::Reach;
+use crate::model::drawings::template::TemplateBook;
 use crate::model::{Anchor, Caps, Drawing, DrawingCommand, Geometry, MagnetMode, Tool};
 use crate::ui::drawing::geometry as geo;
 use crate::ui::drawing::sync;
@@ -84,6 +86,12 @@ pub(super) enum Action {
     Duplicate,
     CopyStyle,
     PasteStyle,
+    /// Asks for a name to save the drawing's look under.
+    SaveTemplate,
+    /// The tool's built-in look.
+    DefaultStyle,
+    /// A saved template of the drawing's tool.
+    ApplyTemplate(TemplateId),
     ToggleLock,
     Hide,
     /// How far to share it.
@@ -244,8 +252,14 @@ impl DrawingLayer {
         let single = (selected.len() == 1).then(|| selected[0].clone());
         let ids: Vec<u64> = selected.iter().map(|drawing| drawing.id()).collect();
         let all_locked = selected.iter().all(|drawing| drawing.locked());
+        // What restyles several leaves the locked ones as they are.
+        let unlocked: Vec<&Drawing> = selected
+            .iter()
+            .copied()
+            .filter(|drawing| !drawing.locked())
+            .collect();
         let mut action: Option<Action> = None;
-        let mut restyled: Option<Drawing> = None;
+        let mut restyled: Vec<Drawing> = Vec::new();
 
         egui::Area::new(toolbar_layer().id)
             .order(toolbar_layer().order)
@@ -271,7 +285,13 @@ impl DrawingLayer {
                             // A locked drawing resists edits: only the lock itself, hiding,
                             // copying and deleting are offered.
                             if let Some(drawing) = single.as_ref().filter(|d| !d.locked()) {
-                                restyled = style_controls(ui, drawing);
+                                // First in the row, as on TradingView.
+                                if let Some(templates) = frame.templates
+                                    && let Some(chosen) = template_menu(ui, drawing, templates)
+                                {
+                                    action = Some(chosen);
+                                }
+                                restyled.extend(style_controls(ui, drawing));
                                 if has_style_controls(drawing) {
                                     divider(ui);
                                 }
@@ -324,6 +344,12 @@ impl DrawingLayer {
                                     action = Some(Action::Settings);
                                 }
                             }
+                            if single.is_none() {
+                                restyled = group_style_controls(ui, &unlocked);
+                                if unlocked.iter().any(|d| has_look_controls(d)) {
+                                    divider(ui);
+                                }
+                            }
                             let lock_icon = if all_locked {
                                 Icon::LockFill
                             } else {
@@ -373,12 +399,13 @@ impl DrawingLayer {
                     });
             });
 
-        if let Some(drawing) = restyled {
-            frame.commands.push(DrawingCommand::Style {
+        frame
+            .commands
+            .extend(restyled.into_iter().map(|drawing| DrawingCommand::Style {
                 id: drawing.id(),
                 drawing,
-            });
-        }
+                remember: ids.len() == 1,
+            }));
         if let Some(action) = action {
             self.run(action, &ids, None, frame, proj);
         }
@@ -986,6 +1013,26 @@ impl DrawingLayer {
             });
         };
         match action {
+            Action::SaveTemplate => frame.save_template = targets.first().cloned(),
+            Action::DefaultStyle | Action::ApplyTemplate(_) => {
+                for drawing in targets.iter().filter(|d| !d.locked()) {
+                    let mut changed = drawing.clone();
+                    if let Action::ApplyTemplate(id) = action {
+                        if let Some(template) = frame.templates.and_then(|book| book.get(id)) {
+                            template.apply_to(&mut changed);
+                        }
+                    } else if let Some(tool) = changed.tool() {
+                        changed.set_style(tool.default_style());
+                    }
+                    if changed != *drawing {
+                        frame.commands.push(DrawingCommand::Style {
+                            id: changed.id(),
+                            drawing: changed,
+                            remember: true,
+                        });
+                    }
+                }
+            }
             Action::Settings => {
                 if let [drawing] = &targets[..] {
                     frame.open_properties = Some(drawing.id());
@@ -1061,6 +1108,7 @@ impl DrawingLayer {
                         frame.commands.push(DrawingCommand::Style {
                             id: changed.id(),
                             drawing: changed,
+                            remember: true,
                         });
                     }
                 }
@@ -1176,6 +1224,61 @@ fn nearest_segment(path: &[Pos2], closed: bool, point: Pos2) -> Option<usize> {
         .map(|(index, _)| index)
 }
 
+/// The toolbar's Templates button and its menu: save the drawing's look, go back to the tool's
+/// built-in one, or take a saved template of the tool. Returns what was picked.
+fn template_menu(ui: &mut Ui, drawing: &Drawing, templates: &TemplateBook) -> Option<Action> {
+    let tool = drawing.tool()?;
+    drawing.style()?;
+    // The menu belongs to this drawing: it does not stay open over another one selected.
+    ui.push_id(("drawing-templates", drawing.id()), |ui| {
+        let button = icons::button(
+            ui,
+            Icon::Templates,
+            26.0,
+            theme::text_primary(),
+            tr!("Templates"),
+        );
+        let save = tr!("Save as template…");
+        let reset = tr!("Reset to the default style");
+        let none = tr!("No saved templates yet");
+        let saved = templates.for_tool(tool);
+        let mut labels = vec![save, reset];
+        labels.extend(saved.iter().map(|template| template.name.as_str()));
+        if saved.is_empty() {
+            labels.push(none);
+        }
+        let width = kit::menu_width_for(ui, &labels, 0.0);
+        let mut chosen = None;
+        let popup = kit::menu_popup(&button).width(width);
+        kit::show_popup(&button, popup, |ui| {
+            ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+            if kit::menu_item(ui, Icon::Plus, save, true, false) {
+                chosen = Some(Action::SaveTemplate);
+            }
+            if kit::menu_item(ui, Icon::Undo, reset, true, false) {
+                chosen = Some(Action::DefaultStyle);
+            }
+            kit::menu_separator(ui);
+            // Names alone, as on TradingView: no icon repeated down the list.
+            if saved.is_empty() {
+                let mut row = kit::MenuRow::new(none);
+                row.enabled = false;
+                kit::menu_row(ui, row);
+            }
+            for template in &saved {
+                if kit::menu_row(ui, kit::MenuRow::new(&template.name)).clicked() {
+                    chosen = Some(Action::ApplyTemplate(template.id));
+                }
+            }
+            if chosen.is_some() {
+                ui.close();
+            }
+        });
+        chosen
+    })
+    .inner
+}
+
 /// The toolbar's controls for a picture: opacity, the shape lock, replace. Returns the one used.
 fn image_controls(ui: &mut Ui, drawing: &Drawing) -> Option<ImageOp> {
     let Some(Geometry::Image(image)) = drawing.geometry() else {
@@ -1274,6 +1377,208 @@ pub(super) fn has_style_controls(drawing: &Drawing) -> bool {
         || (drawing.edits_text_in_place() && !drawing.text().is_empty())
 }
 
+/// One of the looks every kind of drawing may have, as the toolbar sets it: on one drawing or on
+/// every drawing of a selection that has it.
+#[derive(Clone, Copy, Debug)]
+enum Look {
+    Line([u8; 4]),
+    Fill([u8; 4]),
+    Border([u8; 4]),
+    Text([u8; 4]),
+    Width(f32),
+    Dash(LineDash),
+}
+
+/// Which [`Look`] a control is for.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum LookKind {
+    Line,
+    Fill,
+    Border,
+    Text,
+    Width,
+    Dash,
+}
+
+impl LookKind {
+    const ALL: [Self; 6] = [
+        Self::Line,
+        Self::Fill,
+        Self::Border,
+        Self::Text,
+        Self::Width,
+        Self::Dash,
+    ];
+
+    fn applies(self, drawing: &Drawing) -> bool {
+        let Some(tool) = drawing.tool().filter(|_| drawing.style().is_some()) else {
+            return false;
+        };
+        let caps = tool.caps();
+        match self {
+            Self::Line => caps.has(Caps::COLOR),
+            Self::Fill => caps.has(Caps::FILL),
+            Self::Border => caps.has(Caps::BOX),
+            // A drawing with text has its colour at hand; the rest of the text's look is in
+            // Settings.
+            Self::Text => has_text(drawing),
+            Self::Width => caps.has(Caps::WIDTH),
+            Self::Dash => caps.has(Caps::DASH),
+        }
+    }
+}
+
+impl Look {
+    fn apply(self, drawing: &Drawing, style: &mut DrawingStyle) {
+        match self {
+            Self::Line(color) => {
+                if let Some(tool) = drawing.tool() {
+                    style.recolor(color, tool.caps());
+                }
+            }
+            Self::Fill(color) => {
+                style.fill.color = color;
+                style.fill.enabled = true;
+            }
+            Self::Border(color) => {
+                style.border.color = color;
+                style.border.enabled = true;
+            }
+            Self::Text(color) => style.recolor_text(color),
+            Self::Width(width) => style.stroke.width = width,
+            Self::Dash(dash) => style.stroke.dash = dash,
+        }
+    }
+}
+
+fn has_text(drawing: &Drawing) -> bool {
+    drawing
+        .tool()
+        .is_some_and(|tool| tool.caps().has(Caps::AUTO_TEXT))
+        || (drawing.edits_text_in_place() && !drawing.text().is_empty())
+}
+
+fn has_look_controls(drawing: &Drawing) -> bool {
+    LookKind::ALL.into_iter().any(|kind| kind.applies(drawing))
+}
+
+/// The control of one look, shown when any of `drawings` has it. Where they differ it says so (a
+/// swatch of two of their colours, "Mixed" in a list) until something is picked.
+fn look_control(ui: &mut Ui, drawings: &[&Drawing], kind: LookKind) -> Option<Look> {
+    let styles: Vec<DrawingStyle> = drawings
+        .iter()
+        .filter(|drawing| kind.applies(drawing))
+        .filter_map(|drawing| drawing.style().copied())
+        .collect();
+    let first = *styles.first()?;
+    match kind {
+        LookKind::Line => {
+            color_look(ui, tr!("Line color"), &styles, |s| s.stroke.color).map(Look::Line)
+        }
+        LookKind::Fill => {
+            color_look(ui, tr!("Fill color"), &styles, |s| s.fill.color).map(Look::Fill)
+        }
+        LookKind::Border => {
+            color_look(ui, tr!("Border color"), &styles, |s| s.border.color).map(Look::Border)
+        }
+        LookKind::Text => {
+            color_look(ui, tr!("Text color"), &styles, |s| s.text.color).map(Look::Text)
+        }
+        LookKind::Width => {
+            let labels: Vec<String> = WIDTHS
+                .iter()
+                .map(|width| format!("{width:.0} px"))
+                .collect();
+            let selected = if styles.iter().all(|s| s.stroke.width == first.stroke.width) {
+                WIDTHS
+                    .iter()
+                    .enumerate()
+                    .min_by(|a, b| {
+                        (a.1 - first.stroke.width)
+                            .abs()
+                            .total_cmp(&(b.1 - first.stroke.width).abs())
+                    })
+                    .map_or(0, |(index, _)| index)
+            } else {
+                labels.len()
+            };
+            list_look(ui, 70.0, &labels, selected).map(|index| Look::Width(WIDTHS[index]))
+        }
+        LookKind::Dash => {
+            let labels: Vec<String> = LineDash::ALL
+                .iter()
+                .map(|dash| crate::model::labels::line_dash(*dash).to_owned())
+                .collect();
+            let selected = if styles.iter().all(|s| s.stroke.dash == first.stroke.dash) {
+                LineDash::ALL
+                    .iter()
+                    .position(|dash| *dash == first.stroke.dash)
+                    .unwrap_or(0)
+            } else {
+                labels.len()
+            };
+            list_look(ui, 78.0, &labels, selected).map(|index| Look::Dash(LineDash::ALL[index]))
+        }
+    }
+}
+
+fn color_look(
+    ui: &mut Ui,
+    name: &str,
+    styles: &[DrawingStyle],
+    color: impl Fn(&DrawingStyle) -> [u8; 4],
+) -> Option<[u8; 4]> {
+    let first = color(styles.first()?);
+    let size = vec2(24.0, 20.0);
+    match styles.iter().map(&color).find(|other| *other != first) {
+        Some(other) => {
+            let two =
+                [first, other].map(|[r, g, b, a]| Color32::from_rgba_unmultiplied(r, g, b, a));
+            kit::color_well_split(ui, size, name, two, Alpha::OnlyBlend)
+        }
+        None => kit::color_well(ui, size, name, first, Alpha::OnlyBlend),
+    }
+}
+
+/// A pull-down of looks; `selected` past the last row reads "Mixed".
+fn list_look(ui: &mut Ui, min_width: f32, labels: &[String], selected: usize) -> Option<usize> {
+    if selected < labels.len() {
+        return kit::menu_picker_fitted(ui, min_width, labels, selected, true);
+    }
+    let mixed = tr!("Mixed");
+    let mut measured = labels.to_vec();
+    measured.push(mixed.to_owned());
+    let width = kit::fitted_picker_width(ui, min_width, &measured);
+    kit::menu_picker_hinted(ui, width, labels, selected, true, mixed)
+}
+
+/// The toolbar's controls for several drawings: the looks any of them has. Returns those it
+/// restyled.
+fn group_style_controls(ui: &mut Ui, drawings: &[&Drawing]) -> Vec<Drawing> {
+    let mut picked = None;
+    for kind in LookKind::ALL {
+        if let Some(look) = look_control(ui, drawings, kind) {
+            picked = Some((kind, look));
+        }
+    }
+    let Some((kind, look)) = picked else {
+        return Vec::new();
+    };
+    // Every drawing the control speaks for, changed or not: a colour being dragged restyles the
+    // same ones each frame, which keeps it one undo step.
+    drawings
+        .iter()
+        .filter(|drawing| kind.applies(drawing))
+        .filter_map(|drawing| {
+            let mut style = *drawing.style()?;
+            look.apply(drawing, &mut style);
+            let mut changed = (*drawing).clone();
+            changed.set_style(style);
+            Some(changed)
+        })
+        .collect()
+}
+
 /// The toolbar's style controls for one drawing: colours, thickness and pattern, only those its
 /// tool has. Returns the drawing restyled when the user changed something.
 fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
@@ -1281,56 +1586,20 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
     let caps = tool.caps();
     let style = *drawing.style()?;
     let mut next: DrawingStyle = style;
-    if caps.has(Caps::COLOR)
-        && let Some(picked) = kit::color_well(
-            ui,
-            vec2(24.0, 20.0),
-            tr!("Line color"),
-            style.stroke.color,
-            Alpha::OnlyBlend,
-        )
-    {
-        next.recolor(picked, caps);
+    let look = |ui: &mut Ui, next: &mut DrawingStyle, kind: LookKind| {
+        if let Some(look) = look_control(ui, &[drawing], kind) {
+            look.apply(drawing, next);
+        }
+    };
+    for kind in [
+        LookKind::Line,
+        LookKind::Fill,
+        LookKind::Border,
+        LookKind::Text,
+    ] {
+        look(ui, &mut next, kind);
     }
-    if caps.has(Caps::FILL)
-        && let Some(picked) = kit::color_well(
-            ui,
-            vec2(24.0, 20.0),
-            tr!("Fill color"),
-            style.fill.color,
-            Alpha::OnlyBlend,
-        )
-    {
-        next.fill.color = picked;
-        next.fill.enabled = true;
-    }
-    if caps.has(Caps::BOX)
-        && let Some(picked) = kit::color_well(
-            ui,
-            vec2(24.0, 20.0),
-            tr!("Border color"),
-            style.border.color,
-            Alpha::OnlyBlend,
-        )
-    {
-        next.border.color = picked;
-        next.border.enabled = true;
-    }
-    // A drawing with text has its colour at hand; the rest of the text's look is in Settings.
-    let has_text =
-        caps.has(Caps::AUTO_TEXT) || (drawing.edits_text_in_place() && !drawing.text().is_empty());
-    if has_text
-        && let Some(picked) = kit::color_well(
-            ui,
-            vec2(24.0, 20.0),
-            tr!("Text color"),
-            style.text.color,
-            Alpha::OnlyBlend,
-        )
-    {
-        next.recolor_text(picked);
-    }
-    if caps.has(Caps::BOX) && has_text {
+    if caps.has(Caps::BOX) && has_text(drawing) {
         let labels: Vec<String> = FONT_SIZES.iter().map(|size| format!("{size:.0}")).collect();
         let selected = FONT_SIZES
             .iter()
@@ -1351,36 +1620,8 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
             next.text.italic = !style.text.italic;
         }
     }
-    if caps.has(Caps::WIDTH) {
-        let labels: Vec<String> = WIDTHS
-            .iter()
-            .map(|width| format!("{width:.0} px"))
-            .collect();
-        let selected = WIDTHS
-            .iter()
-            .enumerate()
-            .min_by(|a, b| {
-                (a.1 - style.stroke.width)
-                    .abs()
-                    .total_cmp(&(b.1 - style.stroke.width).abs())
-            })
-            .map_or(0, |(index, _)| index);
-        if let Some(index) = kit::menu_picker_fitted(ui, 70.0, &labels, selected, true) {
-            next.stroke.width = WIDTHS[index];
-        }
-    }
-    if caps.has(Caps::DASH) {
-        let labels: Vec<String> = LineDash::ALL
-            .iter()
-            .map(|dash| crate::model::labels::line_dash(*dash).to_owned())
-            .collect();
-        let selected = LineDash::ALL
-            .iter()
-            .position(|dash| *dash == style.stroke.dash)
-            .unwrap_or(0);
-        if let Some(index) = kit::menu_picker_fitted(ui, 78.0, &labels, selected, true) {
-            next.stroke.dash = LineDash::ALL[index];
-        }
+    for kind in [LookKind::Width, LookKind::Dash] {
+        look(ui, &mut next, kind);
     }
     if caps.has(Caps::WAVE) {
         use crate::model::pattern::elliott::Degree;

@@ -10,6 +10,7 @@ use crate::model::drawings::style::DrawingStyle;
 use crate::model::{Caps, Drawing, Geometry, Tool};
 use crate::store::drawing_template::DrawingTemplateStore;
 use crate::ui::chart::settings::style::{number_field, picker_row};
+use crate::ui::drawing::template_save::replace_question_id;
 use crate::ui::icons::Icon;
 use crate::ui::kit::date_picker;
 use crate::ui::workspace::tool_sidebar::tool_icon;
@@ -376,7 +377,7 @@ impl DrawingProperties {
         if self.asking_to_replace() {
             // The question's backdrop shares its layer, so only its own rect tells them apart.
             return ctx
-                .memory(|memory| memory.area_rect(templates::replace_question_id()))
+                .memory(|memory| memory.area_rect(replace_question_id()))
                 .is_some_and(|question| !question.contains(pos));
         }
         let above = ctx
