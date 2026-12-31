@@ -42,7 +42,8 @@ time, 43000518159 circles, 43000791611 spiral, 43000518157 speed arcs, 430005181
 
 ## Defaults (lib)
 
-Levels are 2 px, background fill 20 % (transparency 80), labels 12 pt.
+Levels are 2 px, background fill 20 % (transparency 80), labels 12 pt, regular weight, painted once in
+the level's colour with no plate, outline or shadow, as TradingView's are.
 
 - **Retracement, extension and channel**, 24 slots: 0 `#787B86`, 0.236 `#F23645`, 0.382 `#FF9800`,
   0.5 `#4CAF50`, 0.618 `#089981`, 0.786 `#00BCD4`, 1 `#787B86`, 1.618 `#2962FF`, 2.618 `#F23645`,

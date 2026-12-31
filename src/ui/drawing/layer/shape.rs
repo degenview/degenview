@@ -178,15 +178,15 @@ pub(super) struct AngleMark {
 pub(super) enum LabelLook {
     /// On a plate in the drawing's line colour, in the text colour: a chart pattern's.
     Pill,
-    /// The text alone, in the text colour, with a halo so it reads over the candles: a wave's.
+    /// The text alone, straight on the chart in the text colour: a wave's.
     Plain,
     /// On a plate of the chart's own surface, ringed and written in the drawing's line colour: a
     /// ratio, which must not be mistaken for the name of a pivot (a drive of 2 is not wave 2).
     Ratio,
     /// On a plate of its own colour, in an ink of its own: a position's stats, a measurement.
     Plate { fill: Rgba, ink: Rgba },
-    /// The text alone in a colour of its own, with a halo: a Fibonacci level's ratio, written in
-    /// the level's colour.
+    /// The text alone in a colour of its own: a Fibonacci level's ratio, written in the level's
+    /// colour.
     Ink(Rgba),
 }
 
