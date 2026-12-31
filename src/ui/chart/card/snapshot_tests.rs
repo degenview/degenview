@@ -1501,6 +1501,13 @@ fn forecast_drawings() -> Vec<(&'static str, Drawing)> {
                 &[at(225, 230.0), at(272, 230.0)],
             ),
         ),
+        ("volume-profile-of-thin-rows", {
+            let tool = Tool::FixedRangeVolumeProfile;
+            let mut style = tool.default_style();
+            style.profile.rows = 500;
+            style.profile.down = style.profile.up;
+            Drawing::build(tool, 1, &[at(225, 230.0), at(272, 230.0)], style).expect("builds")
+        }),
         (
             "anchored-volume-profile",
             build(Tool::AnchoredVolumeProfile, &[at(246, 230.0)]),

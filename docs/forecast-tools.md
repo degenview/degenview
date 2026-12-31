@@ -212,6 +212,9 @@ anchors, or an anchor to the latest bar).
 - Drawn: bars from the range's left edge (or its right, leftwards) up to 70 % of its width; rows outside
   the value area dimmer; the point of control (optionally run on to the edge of the chart) and the value area's
   high and low as lines.
+- Rows are laid on whole physical pixels, each starting where the one below ends, and painted as one mesh
+  without softened edges (`Screen::box_mesh`): softened rectangles that share an edge show a slit or a darker line there.
+  Of rows that share a pixel the longest is drawn.
 
 **What the data can and cannot say.** A bar carries one volume and a range, not the trades inside it. TradingView
 refines a profile with lower-timeframe bars (down to one second, stepping through 1, 5, 15, 30, 60, 240 minutes and a day until

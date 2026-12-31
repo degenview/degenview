@@ -456,7 +456,8 @@ pub(in crate::ui) struct Projection<'a> {
     /// Where what the chart paints over the plot's top ends (the header and the values line
     /// under it): a note that has to be read stays below.
     pub header_bottom: f32,
-    /// Physical pixels per point, for the shapes that are painted as images.
+    /// Physical pixels per point, for the shapes that are painted as images or laid on whole
+    /// pixels.
     pub pixels_per_point: f32,
     /// How the chart writes a price: the fib labels, the ruler's readout and the arrow's
     /// price labels follow it.
@@ -490,6 +491,8 @@ pub(in crate::ui) struct Projection<'a> {
 struct ProjectionKey {
     pane: Option<u64>,
     plot: Rect,
+    /// A window moved to another display keeps its points and changes its pixels.
+    pixels_per_point: f32,
     slot_width: f32,
     start: usize,
     lead: f32,
@@ -665,6 +668,7 @@ impl Projection<'_> {
         ProjectionKey {
             pane: self.pane,
             plot: self.plot,
+            pixels_per_point: self.pixels_per_point,
             slot_width: self.slot_width,
             widths: self.widths.as_ref().map(|widths| {
                 let units = |slot: usize| widths.units_at(slot as f64).to_bits();

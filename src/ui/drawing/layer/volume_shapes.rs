@@ -15,15 +15,13 @@ use crate::model::chart::kind::{LineDash, Rgba};
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::forecast;
 use crate::model::forecast::style::{ProfileOptions, ProfileVolume, RowsLayout};
-use crate::model::forecast::volume_profile::RowSize;
+use crate::model::forecast::volume_profile::{Row, RowSize};
 use crate::model::{Anchor, Geometry};
 use crate::ui::drawing::geometry::line as lines;
 use eframe::egui::{Pos2, Rect, Vec2, pos2, vec2};
 
 /// How far (px) beyond the shape its labels may reach, for its bounds.
 const REACH: f32 = 60.0;
-/// A row shorter than this (px) is still drawn this tall, so a thin row is not invisible.
-const MIN_ROW_HEIGHT: f32 = 0.5;
 /// The share of its colour's opacity a row outside the value area keeps.
 const OUTSIDE_VALUE_AREA: f32 = 0.55;
 /// The opacity of the shade between a VWAP's bands.
@@ -312,6 +310,65 @@ fn profile(
     Some(screen)
 }
 
+/// A row of the histogram as it is drawn, between two pixel edges.
+struct DrawnRow {
+    /// Index into the profile's rows.
+    index: usize,
+    top: f32,
+    bottom: f32,
+}
+
+/// The rows as they fall on whole pixels, `edge` giving a price's pixel edge: each begins where the
+/// one below it ends, so no two overlap or leave a slit between them. Of the rows that share a
+/// pixel the longest is drawn (`volume` is what a row's length shows), so the point of control
+/// never drops out. A profile always covers at least one `pixel`.
+fn rows_on_pixels(
+    rows: &[Row],
+    volume: impl Fn(&Row) -> f64,
+    edge: impl Fn(f64) -> f32,
+    pixel: f32,
+) -> Vec<DrawnRow> {
+    let longer = |index: usize, than: usize| {
+        if volume(&rows[index]) > volume(&rows[than]) {
+            index
+        } else {
+            than
+        }
+    };
+    let mut drawn: Vec<DrawnRow> = Vec::new();
+    let Some(mut from) = rows.first().map(|row| edge(row.low)) else {
+        return drawn;
+    };
+    // The longest of the rows since the last one drawn.
+    let mut longest: Option<usize> = None;
+    for (index, row) in rows.iter().enumerate() {
+        let shown = longest.map_or(index, |other| longer(index, other));
+        let to = edge(row.high);
+        if to == from {
+            longest = Some(shown);
+            continue;
+        }
+        drawn.push(DrawnRow {
+            index: shown,
+            top: from.min(to),
+            bottom: from.max(to),
+        });
+        from = to;
+        longest = None;
+    }
+    // Rows left over at the far end share the last pixel drawn.
+    match (longest, drawn.last_mut()) {
+        (Some(index), Some(last)) => last.index = longer(index, last.index),
+        (Some(index), None) => drawn.push(DrawnRow {
+            index,
+            top: from,
+            bottom: from + pixel,
+        }),
+        (None, _) => {}
+    }
+    drawn
+}
+
 /// The bars of the histogram, from the range's left edge (or its right, leftwards) as wide as the
 /// longest bar is allowed, each in its mode's colours, those outside the value area faded.
 fn histogram(
@@ -328,56 +385,53 @@ fn histogram(
     } else {
         (left, 1.0)
     };
-    let scale = match options.volume {
-        ProfileVolume::Delta => built
-            .rows
-            .iter()
-            .map(|row| (row.up - row.down).abs())
-            .fold(0.0, f64::max),
-        _ => built.peak(),
+    // What a row's length shows.
+    let volume = |row: &Row| match options.volume {
+        ProfileVolume::Delta => (row.up - row.down).abs(),
+        ProfileVolume::Total | ProfileVolume::UpDown => row.total(),
     };
+    let scale = built.rows.iter().map(volume).fold(0.0, f64::max);
     if !(scale.is_finite() && scale > 0.0) {
         return;
     }
-    let length = |volume: f64| (volume / scale) as f32 * longest;
-    for (index, row) in built.rows.iter().enumerate() {
-        let (y0, y1) = (proj.scale.y(row.high), proj.scale.y(row.low));
-        let (top, bottom) = (y0.min(y1), y0.max(y1));
+    let pixels = proj.pixels_per_point;
+    let snap = |at: f32| (at * pixels).round() / pixels;
+    let x = |volume: f64| snap(origin + direction * (volume / scale) as f32 * longest);
+    let rows = rows_on_pixels(
+        &built.rows,
+        volume,
+        |price| snap(proj.scale.y(price)),
+        1.0 / pixels,
+    );
+    for DrawnRow { index, top, bottom } in rows {
         if bottom < proj.plot.top() - 1.0 || top > proj.plot.bottom() + 1.0 {
             continue;
         }
-        let bottom = bottom.max(top + MIN_ROW_HEIGHT);
+        let row = &built.rows[index];
         let inside = index >= built.value_area.0 && index <= built.value_area.1;
         let tint = |color: Rgba| faded(color, if inside { 1.0 } else { OUTSIDE_VALUE_AREA });
-        let mut bar = |from: f32, to: f32, color: Rgba| {
-            if (to - from).abs() > 0.0 {
+        let mut bar = |from: f64, to: f64, color: Rgba| {
+            let (from, to) = (x(from), x(to));
+            if from != to {
                 screen.boxes.push(ColorBox {
-                    rect: Rect::from_two_pos(
-                        pos2(origin + direction * from, top),
-                        pos2(origin + direction * to, bottom),
-                    ),
+                    rect: Rect::from_two_pos(pos2(from, top), pos2(to, bottom)),
                     color: tint(color),
                 });
             }
         };
         match options.volume {
-            ProfileVolume::Total => bar(0.0, length(row.total()), options.up),
+            ProfileVolume::Total => bar(0.0, row.total(), options.up),
             ProfileVolume::UpDown => {
-                let up = length(row.up);
-                bar(0.0, up, options.up);
-                bar(up, up + length(row.down), options.down);
+                bar(0.0, row.up, options.up);
+                bar(row.up, row.total(), options.down);
             }
             ProfileVolume::Delta => {
-                let delta = row.up - row.down;
-                bar(
-                    0.0,
-                    length(delta.abs()),
-                    if delta >= 0.0 {
-                        options.up
-                    } else {
-                        options.down
-                    },
-                );
+                let side = if row.up >= row.down {
+                    options.up
+                } else {
+                    options.down
+                };
+                bar(0.0, volume(row), side);
             }
         }
     }
