@@ -168,12 +168,17 @@ impl EditorState {
         &self.saved_source
     }
 
-    /// The pending draft, once typing has paused for `DRAFT_DELAY`.
+    /// Notes typing, for the draft to follow.
+    pub fn note_edit(&mut self) {
+        self.last_edit = Some(Instant::now());
+    }
+
+    /// Whether typing has paused for `DRAFT_DELAY` since the draft was last brought up to date.
     pub fn take_draft_due(&mut self, now: Instant) -> bool {
         match self.last_edit {
             Some(at) if now.duration_since(at) >= DRAFT_DELAY => {
                 self.last_edit = None;
-                self.is_dirty()
+                true
             }
             _ => false,
         }

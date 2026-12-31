@@ -598,13 +598,7 @@ impl PineStudio {
         if let Some(open) = self.open.as_mut()
             && open.editor.take_draft_due(Instant::now())
         {
-            let draft = ScriptDraft {
-                script_id: open.id.clone(),
-                source: open.editor.source.clone(),
-                modified_at_ms: now_ms(),
-                based_on_revision_id: None,
-            };
-            self.with_store(|store| store.save_draft(&draft));
+            self.write_draft();
         }
         // Compile once typing pauses, not on every keystroke.
         if let Some(open) = self.open.as_ref() {

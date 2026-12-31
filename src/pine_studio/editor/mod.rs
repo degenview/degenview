@@ -297,7 +297,7 @@ pub fn show(ui: &mut Ui, state: &mut EditorState) -> EditorOutput {
     output.text_area = Some(text_area);
     output.changed = edited;
     if edited {
-        state.last_edit = Some(Instant::now());
+        state.note_edit();
     }
     if state.last_edit.is_some() {
         ui.ctx().request_repaint_after(DRAFT_DELAY);

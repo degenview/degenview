@@ -350,6 +350,32 @@ fn dont_save_puts_the_script_back_and_forgets_its_draft() {
 }
 
 #[test]
+fn typing_undone_back_to_the_saved_text_leaves_no_draft() {
+    let (mut manager, root, id) = edited("undone-draft");
+    let editor = &mut manager.open.as_mut().unwrap().editor;
+    editor.note_edit();
+    manager.flush_draft();
+    assert!(
+        manager
+            .with_store(|store| store.draft(&id))
+            .flatten()
+            .is_some()
+    );
+
+    let editor = &mut manager.open.as_mut().unwrap().editor;
+    editor.source = editor.saved_source().to_owned();
+    editor.note_edit();
+    manager.flush_draft();
+    assert!(
+        manager
+            .with_store(|store| store.draft(&id))
+            .flatten()
+            .is_none()
+    );
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
 fn cancel_keeps_the_edits_and_the_window() {
     let (mut manager, root, _) = edited("exit-cancel");
     assert!(manager.begin_exit(ExitReason::CloseTab));
