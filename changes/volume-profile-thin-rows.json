@@ -1,6 +1,6 @@
 [
   {
-    "kind": "fixed",
+    "kind": "fixed-rc",
     "rank": 3,
     "text": {
       "en": "Volume profiles with many thin rows no longer show white slits and dark lines between the rows.",
