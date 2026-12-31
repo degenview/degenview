@@ -27974,3 +27974,11 @@ msgstr "日志已清除"
 #: src/ui/pine/logs_view/mod.rs
 msgid "New messages appear here as the script writes them."
 msgstr "脚本写入新消息后，会显示在这里。"
+
+#: src/ui/chart/settings/events.rs
+msgid "Medium-importance releases"
+msgstr "中重要性公布"
+
+#: src/ui/chart/settings/events.rs
+msgid "Marked in amber; the important ones are red."
+msgstr "以琥珀色标记；重要的以红色标记。"

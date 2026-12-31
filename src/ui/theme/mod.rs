@@ -467,6 +467,14 @@ pub fn event_release() -> Color32 {
     )
 }
 
+/// The ring of a release of medium importance, and its bars: amber.
+pub fn event_release_medium() -> Color32 {
+    pick(
+        Color32::from_rgb(255, 167, 38),
+        Color32::from_rgb(199, 119, 0),
+    )
+}
+
 /// The line down the plot at a release, unless a colour is picked.
 pub fn event_break() -> Color32 {
     pick(

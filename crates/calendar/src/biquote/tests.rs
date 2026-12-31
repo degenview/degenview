@@ -20,7 +20,7 @@ fn a_release_is_read_with_its_revised_prior() {
         row("a", "2026-12-16T13:30:00Z"),
         row("a", "2026-12-16T13:30:00Z"),
     );
-    let events = fetch(NOW, &|url| {
+    let events = fetch(NOW, Importance::High, &|url| {
         asked.borrow_mut().push(url.to_owned());
         Ok(answer.clone())
     })
@@ -41,13 +41,38 @@ fn a_release_is_read_with_its_revised_prior() {
 }
 
 #[test]
+fn medium_releases_come_with_the_high_ones_and_nothing_lower() {
+    let asked = RefCell::new(Vec::new());
+    let rated = |id: &str, rating: &str| {
+        row(id, "2026-12-16T13:30:00Z").replace(
+            r#""importance":"high""#,
+            &format!(r#""importance":"{rating}""#),
+        )
+    };
+    let answer = format!(
+        "[{},{},{}]",
+        rated("a", "high"),
+        rated("b", "medium"),
+        rated("c", "low")
+    );
+    let events = fetch(NOW, Importance::Medium, &|url| {
+        asked.borrow_mut().push(url.to_owned());
+        Ok(answer.clone())
+    })
+    .expect("events");
+    let ratings: Vec<_> = events.iter().map(|event| event.importance).collect();
+    assert_eq!(ratings, [Importance::High, Importance::Medium]);
+    assert!(asked.into_inner()[0].contains("importance=medium&"));
+}
+
+#[test]
 fn a_full_page_is_asked_again_in_halves() {
     let full = format!(
         "[{}]",
         vec![row("x", "2026-12-16T13:30:00Z"); PAGE].join(",")
     );
     let asked = RefCell::new(0usize);
-    let events = fetch(NOW, &|_| {
+    let events = fetch(NOW, Importance::High, &|_| {
         let mut asked = asked.borrow_mut();
         *asked += 1;
         // Only the first request answers a full page.
@@ -68,7 +93,7 @@ fn a_full_page_is_asked_again_in_halves() {
 
 #[test]
 fn an_answer_that_is_no_list_is_an_error() {
-    let answer = fetch(NOW, &|_| Ok("<html>".to_owned()));
+    let answer = fetch(NOW, Importance::High, &|_| Ok("<html>".to_owned()));
     assert_eq!(answer, Err(Error::Unreadable));
 }
 
@@ -80,7 +105,7 @@ fn a_week_is_asked_for_whatever_the_rating_with_its_categories() {
         {"id":"p","time":"2026-12-23T13:30:00Z","countryCode":"US","name":"Core PCE",
         "importance":"medium","sector":"prices"}]"#;
     // Monday 2026-12-21.
-    let events = days(20_807, 20_815, Rated::Any, &|url| {
+    let events = days(20_807, 20_815, Importance::None, &|url| {
         asked.borrow_mut().push(url.to_owned());
         Ok(answer.to_owned())
     })
@@ -133,7 +158,7 @@ fn read_row(fields: &str) -> EconomicEvent {
         "importance":"high"{fields}}}]"#
     );
     let asked = RefCell::new(false);
-    fetch(NOW, &|_| {
+    fetch(NOW, Importance::High, &|_| {
         Ok(if asked.replace(true) {
             "[]".to_owned()
         } else {
@@ -178,7 +203,7 @@ fn a_figure_takes_its_unit_and_magnitude_from_the_row() {
 #[test]
 fn a_stretch_that_cannot_be_had_fails_the_whole_fetch() {
     let asked = RefCell::new(0);
-    let answer = fetch(NOW, &|_| {
+    let answer = fetch(NOW, Importance::High, &|_| {
         *asked.borrow_mut() += 1;
         if *asked.borrow() < 3 {
             Ok("[]".to_owned())
@@ -196,7 +221,7 @@ fn halving_stops_at_two_days_and_keeps_what_the_page_holds() {
         "[{}]",
         vec![row("x", "2026-12-16T13:30:00Z"); PAGE].join(",")
     );
-    let events = fetch(NOW, &|_| Ok(full.clone())).expect("an end to it");
+    let events = fetch(NOW, Importance::High, &|_| Ok(full.clone())).expect("an end to it");
     assert_eq!(events.len(), 1);
 }
 

@@ -17,8 +17,8 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::kit::popover;
 use crate::ui::news::popover as news_popover;
 use crate::ui::{accessibility, kit, theme};
-use degenview_calendar::EconomicEvent;
 use degenview_calendar::concern::{self, Offer};
+use degenview_calendar::{EconomicEvent, Importance};
 use degenview_fundamentals::{CompanyFilings, CorporateActions, Day, Filing, ResultsRelease};
 use degenview_market_core::market::bucket::{Calendar, Grid};
 use degenview_market_core::market::emblem::{Emblem, Mark};
@@ -69,6 +69,8 @@ pub(super) struct Placed {
     pub marker: Marker,
     pub rect: Rect,
     pub face: Face,
+    /// The ring's colour, and the line's under the pointer.
+    pub colour: egui::Color32,
 }
 
 /// What a marker shows inside its ring.
@@ -291,10 +293,33 @@ impl ChartCard {
                 Placed {
                     rect: Rect::from_center_size(pos2(marker.x, y), Vec2::splat(SIZE)),
                     face: self.face(&marker),
+                    colour: self.marker_colour(&marker),
                     marker,
                 }
             })
             .collect()
+    }
+
+    /// A marker of releases is as important as the most important one it holds.
+    fn marker_colour(&self, marker: &Marker) -> egui::Color32 {
+        let medium =
+            marker.kind == EventKind::Economic && self.marker_importance(marker) < Importance::High;
+        if medium {
+            theme::event_release_medium()
+        } else {
+            colour(marker.kind)
+        }
+    }
+
+    /// The highest rating among the releases a marker stands for.
+    pub(super) fn marker_importance(&self, marker: &Marker) -> Importance {
+        marker
+            .events
+            .iter()
+            .filter_map(|event| self.known_releases().get(event.index))
+            .map(|release| release.importance)
+            .max()
+            .unwrap_or_default()
     }
 
     fn face(&self, marker: &Marker) -> Face {
@@ -409,7 +434,7 @@ pub(super) fn letter(kind: EventKind) -> &'static str {
 fn paint_marker(painter: &egui::Painter, placed: &Placed, background: egui::Color32, open: bool) {
     let kind = placed.marker.kind;
     let centre = placed.rect.center();
-    let colour = colour(kind);
+    let colour = placed.colour;
     let radius = SIZE / 2.0 - 0.75;
     let stroke = Stroke::new(1.5, colour);
     let tint = theme::with_alpha(colour, 0.22);
@@ -557,7 +582,7 @@ pub(super) fn pointer(
             pos2(marker.rect.center().x, plot.top()),
             pos2(marker.rect.center().x, marker.rect.top()),
         ],
-        Stroke::new(1.0, colour(marker.marker.kind)),
+        Stroke::new(1.0, marker.colour),
         DASH,
         DASH,
     ));

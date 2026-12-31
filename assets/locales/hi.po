@@ -28306,3 +28306,11 @@ msgstr "लॉग साफ़ किए गए"
 #: src/ui/pine/logs_view/mod.rs
 msgid "New messages appear here as the script writes them."
 msgstr "स्क्रिप्ट के लिखते ही नए संदेश यहाँ दिखाई देते हैं।"
+
+#: src/ui/chart/settings/events.rs
+msgid "Medium-importance releases"
+msgstr "मध्यम महत्व की घोषणाएँ"
+
+#: src/ui/chart/settings/events.rs
+msgid "Marked in amber; the important ones are red."
+msgstr "एम्बर रंग में दिखती हैं; महत्वपूर्ण वाली लाल में।"

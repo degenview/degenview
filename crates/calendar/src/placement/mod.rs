@@ -4,7 +4,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::EconomicEvent;
+use crate::{EconomicEvent, Importance};
 use degenview_market_core::market::bucket::Calendar;
 use degenview_market_core::market::line;
 use degenview_market_core::market::session::forex;
@@ -21,17 +21,19 @@ pub struct Marked {
     pub at_ms: i64,
 }
 
-/// The releases of `countries` that a chart standing at `now_ms` marks, in the order held, with
-/// `only_to_come` leaving out those that are past.
+/// The releases of `countries` rated `at_least` that a chart standing at `now_ms` marks, in the
+/// order held, with `only_to_come` leaving out those that are past.
 pub fn marked<'a>(
     releases: &'a [EconomicEvent],
     countries: &'a [&str],
+    at_least: Importance,
     only_to_come: bool,
     now_ms: i64,
 ) -> impl Iterator<Item = Marked> + 'a {
     releases
         .iter()
         .enumerate()
+        .filter(move |(_, release)| release.importance >= at_least)
         .filter(|(_, release)| countries.contains(&release.country.as_str()))
         .filter(move |(_, release)| !only_to_come || still_ahead(release, now_ms))
         .map(|(index, release)| Marked {
