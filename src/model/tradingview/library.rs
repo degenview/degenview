@@ -148,9 +148,16 @@ pub struct Study {
 impl Study {
     /// The script it runs, as the script lists name it (`USER;<hex>`); a built-in's own id.
     pub fn script_id(&self) -> &str {
-        let study = self.id.split('@').next().unwrap_or(&self.id);
-        study.split_once('$').map_or(study, |(_, script)| script)
+        script_part(&self.id)
     }
+}
+
+/// The part of a study's id that says which one it is: `<owner>;<script>`, or a built-in's name.
+/// The rest is the service in front (`Script$`, `Internal$`, or nothing) and the package and
+/// version behind `@`.
+pub(super) fn script_part(id: &str) -> &str {
+    let study = id.split('@').next().unwrap_or(id);
+    study.split_once('$').map_or(study, |(_, script)| script)
 }
 
 /// What an indicator is called. A chart stores only its id, which names TradingView's own

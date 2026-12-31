@@ -65,7 +65,7 @@ fn tradingview_gallery() {
         "Cd",
         90,
         &[own, own, community, standard],
-        &[own, standard],
+        &[own, standard, "Script$USER;abc@tv-scripting-101[v.12.0]"],
     ));
     let library = parse::library(documents);
     let selection = plan::Selection::all(&library);

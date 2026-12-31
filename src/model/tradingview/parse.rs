@@ -6,9 +6,9 @@ use super::drawing::{RawDrawing, named_owner, named_symbol};
 use super::grid::Grid;
 use super::library::{
     GlobalDrawings, Layout, LayoutChart, Library, Script, Study, StudyKind, StudyName, TvGroup,
-    TvWatchlist, WatchRow,
+    TvWatchlist, WatchRow, script_part,
 };
-use super::{TvSymbol, interval};
+use super::{TvSymbol, interval, words_of};
 use crate::model::drawings::synced::Reach;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -556,54 +556,81 @@ fn study_identity(source: &Value) -> Option<(String, StudyName)> {
     Some((id, name))
 }
 
-/// What a study's id says it is called. A script's is `Script$<owner>;<script>@…`, also with
-/// `Internal$` in front. The script is a number unless TradingView is the owner: then it is a
-/// name, with `%1`, `%` or `_` for each space (`Script$STD;Ichimoku%1Cloud@…`). The older
-/// built-ins' ids are names written as one word (`CumulativeVolumeDelta@…`).
+/// What a study's id says it is called. A script's is `<owner>;<script>`. The script is a number
+/// unless TradingView is the owner: then it is a name, with `%1`, `%` or `_` for each space
+/// (`STD;Ichimoku%1Cloud`). The older built-ins have no owner, and a name written as one word
+/// (`CumulativeVolumeDelta`) or a code.
 fn study_name(id: &str) -> StudyName {
-    let study = id.split('@').next().unwrap_or(id);
-    let Some((_, script)) = study.split_once('$') else {
-        // `VbPVisible`, `VbPSessions` and the others by price.
-        return StudyName::Known(if study.starts_with("VbP") {
-            "Volume Profile".to_owned()
-        } else {
-            words_of(study)
-        });
-    };
-    let (owner, script) = script.split_once(';').unwrap_or((script, ""));
-    let kind = match owner {
-        "USER" => StudyKind::Own,
-        "PUB" => StudyKind::Community,
+    let study = script_part(id);
+    let (name, kind) = match study.split_once(';') {
+        Some(("USER", _)) => (None, StudyKind::Own),
+        Some(("PUB", _)) => (None, StudyKind::Community),
         // Figures from company reports.
-        "EDGR" => StudyKind::Financial,
-        "STD" if script.starts_with("Fund_") || script.starts_with("CryptoFund_") => {
-            StudyKind::Financial
+        Some(("EDGR", _)) => (None, StudyKind::Financial),
+        Some(("STD", script))
+            if script.starts_with("Fund_") || script.starts_with("CryptoFund_") =>
+        {
+            (None, StudyKind::Financial)
         }
-        "STD" => {
-            let spaced = script.replace("%1", " ").replace(['%', '_'], " ");
-            let name = spaced.split_whitespace().collect::<Vec<_>>().join(" ");
-            if !name.is_empty() {
-                return StudyName::Known(name);
-            }
-            StudyKind::Other
-        }
-        _ => StudyKind::Other,
+        Some(("STD", script)) => (Some(spaced(script)), StudyKind::Other),
+        None if !id.contains('$') => (Some(built_in_name(study)), StudyKind::Other),
+        _ => (None, StudyKind::Other),
     };
-    StudyName::Unknown(kind)
+    name.filter(|name| reads_as_name(name))
+        .map_or(StudyName::Unknown(kind), StudyName::Known)
 }
 
-/// `CumulativeVolumeDelta` as `Cumulative Volume Delta`; `RSI` stays.
-fn words_of(id: &str) -> String {
-    let mut words = String::with_capacity(id.len() + 4);
-    let mut after_lower = false;
-    for c in id.chars() {
-        if after_lower && c.is_uppercase() {
-            words.push(' ');
-        }
-        after_lower = c.is_lowercase();
-        words.push(c);
+fn spaced(script: &str) -> String {
+    let spaced = script.replace("%1", " ").replace(['%', '_'], " ");
+    spaced.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Whether text from an id can be shown as a name, not a code or a number.
+fn reads_as_name(name: &str) -> bool {
+    /// No word of a name that has a digit in it (`24h`) is as long as this; identifiers are.
+    const IDENTIFIER: usize = 12;
+    name.chars().any(char::is_alphabetic)
+        && name
+            .chars()
+            .all(|c| c.is_alphanumeric() || " -+/&.,'():#".contains(c))
+        && !name.split(' ').any(|word| {
+            word.chars().count() >= IDENTIFIER && word.chars().any(|c| c.is_ascii_digit())
+        })
+}
+
+/// TradingView's built-ins whose ids do not spell their names. Those DegenView has too are named
+/// as it names them (`plan::layout`).
+const CODES: [(&str, &str); 19] = [
+    ("ACCD", "Accumulation/Distribution"),
+    ("BollingerBandsR", "Bollinger Bands %B"),
+    ("CRSI", "Connors RSI"),
+    ("EFI", "Elder Force Index"),
+    ("ENV", "Envelopes"),
+    ("HV", "Historical Volatility"),
+    ("KST", "Know Sure Thing"),
+    ("MASimple", "Moving Average"),
+    ("MAVolumeWeighted", "Volume Weighted Moving Average"),
+    ("MAWeighted", "Weighted Moving Average"),
+    ("MOM", "Momentum"),
+    ("PriceOsc", "Price Oscillator"),
+    ("ROC", "Rate of Change"),
+    ("UltimateOsc", "Ultimate Oscillator"),
+    ("VSTOP", "Volatility Stop"),
+    ("VigorIndex", "Relative Vigor Index"),
+    ("chandeMO", "Chande Momentum Oscillator"),
+    ("hullMA", "Hull Moving Average"),
+    ("studyADR", "Advance/Decline Ratio"),
+];
+
+fn built_in_name(id: &str) -> String {
+    // `VbPVisible`, `VbPSessions` and the others by price.
+    if id.starts_with("VbP") {
+        return "Volume Profile".to_owned();
     }
-    words
+    CODES
+        .iter()
+        .find(|(code, _)| *code == id)
+        .map_or_else(|| words_of(&spaced(id)), |(_, name)| (*name).to_owned())
 }
 
 /// Gives the account's own scripts on the charts the titles its saved list or their sources have.
@@ -942,10 +969,58 @@ mod tests {
                 format!("Script$NEW;{hex}@tv-scripting-101"),
                 unknown(StudyKind::Other),
             ),
+            // The service in front can be missing.
+            (
+                format!("USER;{hex}@tv-scripting-101[v.1.0]"),
+                unknown(StudyKind::Own),
+            ),
+            (
+                "PUB;h2EL3ALo2d1FnVNCDruYNEJPGnQW1xGp@tv-scripting-101[v.1.0]".into(),
+                unknown(StudyKind::Community),
+            ),
+            (
+                "STD;CryptoFund_x@tv-scripting-101".into(),
+                unknown(StudyKind::Financial),
+            ),
+            (
+                "STD;Moon%1Phases@tv-scripting-101".into(),
+                known("Moon Phases"),
+            ),
+            (
+                "hullMA@tv-basicstudies-274".into(),
+                known("Hull Moving Average"),
+            ),
+            // No name in the id.
+            ("@tv-basicstudies".into(), unknown(StudyKind::Other)),
+            (
+                "Script$STD;@tv-scripting-101".into(),
+                unknown(StudyKind::Other),
+            ),
+            (
+                "Script$PUB@tv-scripting-101".into(),
+                unknown(StudyKind::Other),
+            ),
+            (format!("{hex}@tv-scripting-101"), unknown(StudyKind::Other)),
+            (
+                format!("STD;{hex}@tv-scripting-101"),
+                unknown(StudyKind::Other),
+            ),
         ] {
             let read = study_identity(&fixtures::study(&id)).map(|(_, name)| name);
             assert_eq!(read, Some(name), "{id}");
         }
+    }
+
+    #[test]
+    fn an_own_script_no_saved_list_names_has_the_title_of_its_source() {
+        let mut documents = fixtures::documents();
+        documents.retain(|fetched| matches!(fetched.document, Document::Script { .. }));
+        let script = "Script$USER;abc@tv-scripting-101[v.12.0]";
+        documents.push(fixtures::layout_with_studies("Ab", 10, &[script], &[]));
+        assert_eq!(
+            library(documents).layouts[0].charts[0].studies[0].name,
+            StudyName::Known("Bands draft".into())
+        );
     }
 
     #[test]

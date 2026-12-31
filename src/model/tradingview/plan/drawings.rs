@@ -205,7 +205,7 @@ impl<'a> Converter<'a> {
             Err(Unsupported::Tool) => {
                 *self
                     .tools
-                    .entry(convert::class_label(&raw.tool).to_owned())
+                    .entry(convert::class_label(&raw.tool))
                     .or_default() += 1;
             }
             Err(Unsupported::Picture) => self.pictures += 1,

@@ -88,8 +88,10 @@ pub fn left_out(entry: &LeftOut) -> String {
         LeftOut::NoChart => {
             tr!("None of its charts has a market, so it isn\u{2019}t imported").to_owned()
         }
-        LeftOut::Chart(symbol) => tr!(
-            "The {symbol} chart: its symbol has no market",
+        LeftOut::Chart { symbol, count } => tr_n!(
+            *count,
+            "{count} chart of {symbol}, which has no market",
+            "{count} charts of {symbol}, which has no market",
             symbol = symbol.as_str()
         ),
         LeftOut::StandIn {
@@ -139,7 +141,15 @@ pub fn left_out(entry: &LeftOut) -> String {
             "Text of {count} drawing is shortened",
             "Text of {count} drawings is shortened"
         ),
-        LeftOut::Indicator(name) => tr!("The {name} indicator", name = name.as_str()),
+        LeftOut::Indicator { name, count: 1 } => {
+            tr!("The {name} indicator", name = name.as_str())
+        }
+        LeftOut::Indicator { name, count } => tr_n!(
+            *count,
+            "{count} indicator named {name}",
+            "{count} indicators named {name}",
+            name = name.as_str()
+        ),
         LeftOut::UnnamedIndicators(kind, count) => match kind {
             StudyKind::Own => tr_n!(
                 *count,
@@ -164,8 +174,14 @@ pub fn left_out(entry: &LeftOut) -> String {
                 "{count} indicators whose names aren\u{2019}t known"
             ),
         },
-        LeftOut::IndicatorSettings(name) => tr!(
+        LeftOut::IndicatorSettings { name, count: 1 } => tr!(
             "{name} is added with its default settings",
+            name = name.as_str()
+        ),
+        LeftOut::IndicatorSettings { name, count } => tr_n!(
+            *count,
+            "{count} indicator named {name} is added with its default settings",
+            "{count} indicators named {name} are added with their default settings",
             name = name.as_str()
         ),
         LeftOut::HiddenCharts(count) => tr_n!(

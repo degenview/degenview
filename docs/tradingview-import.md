@@ -256,14 +256,19 @@ most of its drawings were made on.
 
   | Id | Named |
   | --- | --- |
-  | `RSI@tv-basicstudies-274`, `CumulativeVolumeDelta@…` | The id, in words |
+  | `RSI@tv-basicstudies-274`, `CumulativeVolumeDelta@…` | The name DegenView has for it, else the id in words; `CODES` holds those that are codes (`hullMA`) |
   | `Script$STD;Ichimoku%1Cloud@tv-scripting-101[v.33.0]` | TradingView's own Pine: the id, with `%1`, `%` and `_` as spaces |
   | `Script$USER;<hex>@…` | The account's own: its title from the saved list or its source, else "scripts of your own" |
   | `Script$PUB;<hex>@…` | "Community scripts". Invite-only ones look the same |
   | `Script$STD;Fund_…`, `Internal$STD;Fund_…`, `STD;CryptoFund_…`, `Script$EDGR;…` | "Financial metrics" (`EDGR` was not seen) |
 
-  Those without a name are counted by kind, each script once however many charts have it
-  (`LeftOut::UnnamedIndicators`), and no line of a layout's list repeats. Dividends, splits, earnings
+  The service in front (`Script$`, `Internal$`) can be missing: `library::script_part` reads the id
+  either way. Text that does not read as a name (empty, or a long number) is never shown: that
+  indicator is counted as one whose name is not known.
+
+  Those without a name are counted by kind (`LeftOut::UnnamedIndicators`), those with one by name.
+  An indicator counts once however many charts have it, by its id, so two scripts of one title are
+  two. No line of a layout's list repeats, and charts of one unmatched market are counted. Dividends, splits, earnings
   and roll dates (source ids `ESD$TV_…`) are on every chart and are no indicators: they are not listed.
 - **Nothing is replaced.** A taken name gets a number.
 

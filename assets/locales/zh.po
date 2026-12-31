@@ -22562,11 +22562,31 @@ msgid "{count} indicator whose name isn’t known"
 msgid_plural "{count} indicators whose names aren’t known"
 msgstr[0] "{count} 个名称未知的指标"
 
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator named {name}"
+msgid_plural "{count} indicators named {name}"
+msgstr[0] "{count} 个名为 {name} 的指标"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator named {name} is added with its default settings"
+msgid_plural "{count} indicators named {name} are added with their default settings"
+msgstr[0] "{count} 个名为 {name} 的指标以默认设置添加"
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Not imported"
+msgstr "不会导入"
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Good to know"
+msgstr "请注意"
+
 msgid "The {name} indicator"
 msgstr "{name} 指标"
 
-msgid "The {symbol} chart: its symbol has no market"
-msgstr "{symbol} 图表：该代码没有对应市场"
+#: src/ui/tradingview/words.rs
+msgid "{count} chart of {symbol}, which has no market"
+msgid_plural "{count} charts of {symbol}, which has no market"
+msgstr[0] "{count} 个 {symbol} 图表：该代码没有对应市场"
 
 #: src/host/custom/mod.rs
 msgid "This does not look like a CSV, JSON, JSON Lines or Parquet file: {error}"

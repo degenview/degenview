@@ -18552,6 +18552,26 @@ msgstr[0] "{count} इंडिकेटर, जिसका नाम पता
 msgstr[1] "{count} इंडिकेटर, जिनके नाम पता नहीं हैं"
 
 #: src/ui/tradingview/words.rs
+msgid "{count} indicator named {name}"
+msgid_plural "{count} indicators named {name}"
+msgstr[0] "{name} नाम का {count} इंडिकेटर"
+msgstr[1] "{name} नाम के {count} इंडिकेटर"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator named {name} is added with its default settings"
+msgid_plural "{count} indicators named {name} are added with their default settings"
+msgstr[0] "{name} नाम का {count} इंडिकेटर अपनी डिफ़ॉल्ट सेटिंग के साथ जोड़ा जाता है"
+msgstr[1] "{name} नाम के {count} इंडिकेटर अपनी डिफ़ॉल्ट सेटिंग के साथ जोड़े जाते हैं"
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Not imported"
+msgstr "इंपोर्ट नहीं होगा"
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Good to know"
+msgstr "ध्यान दें"
+
+#: src/ui/tradingview/words.rs
 msgid "The {name} indicator"
 msgstr "{name} इंडिकेटर"
 
@@ -18560,8 +18580,10 @@ msgid "The {symbol} alert is removed. Its trigger history is kept."
 msgstr "{symbol} अलर्ट हटा दिया जाएगा। इसका ट्रिगर इतिहास बना रहेगा।"
 
 #: src/ui/tradingview/words.rs
-msgid "The {symbol} chart: its symbol has no market"
-msgstr "{symbol} चार्ट: इसके सिंबल का कोई मार्केट नहीं है"
+msgid "{count} chart of {symbol}, which has no market"
+msgid_plural "{count} charts of {symbol}, which has no market"
+msgstr[0] "{symbol} का {count} चार्ट, जिसका कोई मार्केट नहीं है"
+msgstr[1] "{symbol} के {count} चार्ट, जिसका कोई मार्केट नहीं है"
 
 #: src/ui/tradingview/words.rs
 msgid "The {symbol} chart: its symbol has no market, so it opens on {market} ({exchange}), where most of the drawings are"
