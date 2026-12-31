@@ -1037,6 +1037,9 @@ mod tests {
     fn a_replacing_run_finds_the_series_and_settling_lets_go_of_the_unread() {
         let (cache, first) = seeded();
         let next = first.succeeding();
+        // The replaced run's worker gets through its replay after all: that lets go of its own.
+        first.retire();
+        first.settle();
         drop(first);
         assert_eq!(cache.live(), 1);
         // Replaced again before it asked for anything: still there.

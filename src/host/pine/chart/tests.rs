@@ -616,8 +616,9 @@ fn output_stays_on_its_candles_when_others_appear_among_them() {
     assert!(replaced[0].0.plots.is_empty());
 }
 
-/// Gives the first instance a run that keeps a series. The run has answered, and so settled: a
-/// worker still at it would release the series the moment it was done.
+/// Gives the first instance a run that keeps a series. Only once the run has answered: a run
+/// lets go of what it held before its replay and did not ask for in it, and the script here asks
+/// for nothing.
 fn run_holding_a_series(
     runs: &mut ChartRuns,
     chart: &ChartFrame<'_>,
