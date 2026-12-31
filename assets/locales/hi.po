@@ -25115,6 +25115,12 @@ msgstr "स्टॉक पहले से Yahoo Finance से चलते �
 msgid "Switches this chart to Alpaca, which needs a free account."
 msgstr "इस चार्ट को Alpaca पर ले जाता है, जिसके लिए एक मुफ़्त खाता चाहिए।"
 
+#: src/ui/setup/words.rs
+msgid ""
+"US stock data comes from Alpaca. A free account is enough: connect it here. "
+"Without one, stock charts use Yahoo Finance."
+msgstr "अमेरिकी स्टॉक डेटा Alpaca से आता है। एक मुफ़्त खाता काफ़ी है: उसे यहीं कनेक्ट करें। इसके बिना स्टॉक चार्ट Yahoo Finance का उपयोग करते हैं।"
+
 #: src/ui/fundamentals/message.rs
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} ने सहेजा गया लॉगिन स्वीकार नहीं किया।"
@@ -28181,10 +28187,6 @@ msgstr "ताज़ा समाचार"
 #: src/ui/chart/settings/events.rs
 msgid "A lightning bolt on the newest bar when a story about the market is less than a day old."
 msgstr "जब बाज़ार के बारे में कोई खबर एक दिन से कम पुरानी हो, तो सबसे नई बार पर बिजली का निशान।"
-
-#: src/ui/setup/words.rs
-msgid "US stock data and stock news come from Alpaca. A free account is enough: connect it here. Without one, stock charts use Yahoo Finance."
-msgstr "अमेरिकी शेयरों का डेटा और शेयर समाचार Alpaca से आते हैं। एक निःशुल्क खाता काफ़ी है: उसे यहाँ जोड़ें। खाते के बिना शेयर चार्ट Yahoo Finance का उपयोग करते हैं।"
 
 #: src/ui/workspace/toolbar.rs
 msgid "Hide News"

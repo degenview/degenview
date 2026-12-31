@@ -24500,6 +24500,12 @@ msgstr ""
 msgid "US shares and funds"
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid ""
+"US stock data comes from Alpaca. A free account is enough: connect it here. "
+"Without one, stock charts use Yahoo Finance."
+msgstr ""
+
 #: src/ui/settings/data_sources/words.rs
 msgid "US stock sessions"
 msgstr ""
@@ -30571,10 +30577,6 @@ msgstr ""
 
 #: src/ui/chart/settings/events.rs
 msgid "A lightning bolt on the newest bar when a story about the market is less than a day old."
-msgstr ""
-
-#: src/ui/setup/words.rs
-msgid "US stock data and stock news come from Alpaca. A free account is enough: connect it here. Without one, stock charts use Yahoo Finance."
 msgstr ""
 
 #: src/ui/workspace/toolbar.rs

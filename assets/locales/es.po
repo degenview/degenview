@@ -25017,6 +25017,12 @@ msgstr "Las acciones ya funcionan con Yahoo Finance. Una cuenta gratuita de Alpa
 msgid "Switches this chart to Alpaca, which needs a free account."
 msgstr "Cambia este gráfico a Alpaca, que necesita una cuenta gratuita."
 
+#: src/ui/setup/words.rs
+msgid ""
+"US stock data comes from Alpaca. A free account is enough: connect it here. "
+"Without one, stock charts use Yahoo Finance."
+msgstr "Los datos de acciones de EE. UU. vienen de Alpaca. Basta con una cuenta gratuita: conéctala aquí. Sin ninguna, los gráficos de acciones usan Yahoo Finance."
+
 #: src/ui/fundamentals/message.rs
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} no aceptó el inicio de sesión guardado."
@@ -28083,10 +28089,6 @@ msgstr "Últimas noticias"
 #: src/ui/chart/settings/events.rs
 msgid "A lightning bolt on the newest bar when a story about the market is less than a day old."
 msgstr "Un rayo en la barra más reciente cuando hay una noticia sobre el mercado de menos de un día."
-
-#: src/ui/setup/words.rs
-msgid "US stock data and stock news come from Alpaca. A free account is enough: connect it here. Without one, stock charts use Yahoo Finance."
-msgstr "Los datos y las noticias de acciones de EE. UU. provienen de Alpaca. Basta con una cuenta gratuita: conéctala aquí. Sin ella, los gráficos de acciones usan Yahoo Finance."
 
 #: src/ui/workspace/toolbar.rs
 msgid "Hide News"
