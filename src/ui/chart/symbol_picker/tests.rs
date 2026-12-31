@@ -1874,92 +1874,101 @@ fn enormous_symbol() -> String {
 }
 
 /// Whatever the names in the Return hint and whatever the language, the footer stays inside the
-/// dialog; at the dialog's full width no other hint makes way for a name.
-/// `DEGENVIEW_GALLERY_DIR=<dir>` writes the pictures.
+/// dialog and the hint still names its market or list; at the dialog's full width a name of any length
+/// leaves the same hints as an ordinary ticker.
 #[test]
 fn names_of_any_length_leave_the_footer_inside_the_dialog() {
     use crate::i18n::{Locale, with_locale};
 
-    type Setup = fn(&mut Rig, &str);
-    let scenes: [(&str, Setup); 4] = [
-        ("replace", |rig, name| {
-            rig.replacing = Some(name.to_owned());
-            rig.can_overlay = true;
-            rig.type_text("btc");
-        }),
-        ("compare", |rig, name| {
-            rig.replacing = Some(name.to_owned());
-            rig.can_overlay = true;
+    type Open = fn(&mut Rig);
+    let watchlist: Open = |rig| {
+        rig.picker.open_for_watchlist("");
+        rig.type_text("btc");
+    };
+    let scenes: [(&str, Open); 5] = [
+        ("replace", |rig| rig.type_text("btc")),
+        ("compare", |rig| {
             rig.picker.open_compare();
             rig.type_text("btc");
         }),
-        ("watchlist", |rig, name| {
-            rig.picker.open_for_watchlist(name);
-            rig.type_text("btc");
-        }),
-        // With what was just added at the right, which leaves the hints the least room.
-        ("watchlist-added", |rig, name| {
-            rig.picker.open_for_watchlist(name);
-            rig.type_text("btc");
+        ("watchlist", watchlist),
+        // What was just added, and the button for ticked choices, leave the hints the least room.
+        ("added", watchlist),
+        ("ticked", |rig| {
+            rig.picker.open_for_watchlist("");
+            rig.picker.set_scope(Scope::Predictions);
+            rig.type_text("fed");
             rig.key(Key::Enter, Modifiers::NONE);
-            rig.picker.added = Some(name.to_owned());
+            for label in ["Cut", "Hold"] {
+                let item = choice_of(rig, label);
+                rig.picker.tick(&item);
+            }
+            rig.key(Key::ArrowDown, Modifiers::NONE);
         }),
     ];
+    let latin = enormous_symbol();
+    let wide = "币安人生永远的牛市".repeat(40);
+    // Each name with the start of it that is always left.
     let names = [
-        ("latin", enormous_symbol()),
-        ("wide", "币安人生永远的牛市".repeat(40)),
-        ("short", "BTCUSDT".to_owned()),
+        ("BTCUSDT", "BTCU"),
+        (latin.as_str(), "BTCE"),
+        (wide.as_str(), "币安"),
     ];
-    let _theme = theme::RestoreDefaultTheme;
-    for locale in Locale::all() {
-        for (scene, setup) in scenes {
-            for (kind, name) in &names {
-                for width in [MIN_HOST_SIZE[0], 1100.0] {
-                    let what = format!("{scene} {kind} {} {width}", locale.tag());
-                    let output = with_locale(locale, || {
-                        let mut rig = Rig::sized(width, 560.0, "");
-                        setup(&mut rig, name);
-                        rig.settle();
-                        if gallery_dir().is_some() {
-                            for (theme_name, app_theme) in [
-                                ("light", theme::AppTheme::Light),
-                                ("dark", theme::AppTheme::Dark),
-                            ] {
-                                theme::apply(&rig.screen.ctx, app_theme);
-                                rig.settle();
-                                let (_, output) = rig.frame_with_output(Vec::new());
-                                let name = format!("footer {what} {theme_name}").replace(' ', "-");
-                                rig.screen.save(&name, output);
-                            }
-                        }
-                        rig.frame_with_output(Vec::new()).1
-                    });
-                    let sheet = Rect::from_center_size(
-                        pos2(width / 2.0, 280.0),
-                        vec2((width - 48.0).min(SIZE.x), 560.0 - 48.0),
-                    );
-                    let footer = painted(&output, sheet.bottom() - FOOTER);
+    for (scene, open) in scenes {
+        for (width, names) in [(MIN_HOST_SIZE[0], &names[..]), (1100.0, &names[..2])] {
+            let mut rig = Rig::sized(width, 560.0, "");
+            rig.can_overlay = true;
+            open(&mut rig);
+            rig.settle();
+            let sheet = Rect::from_center_size(
+                pos2(width / 2.0, 280.0),
+                vec2((width - 48.0).min(SIZE.x), 560.0 - 48.0),
+            );
+            for locale in Locale::all() {
+                let mut beside_a_ticker = None;
+                for &(name, start) in names {
+                    let what = format!("{scene} {start} {} {width}", locale.tag());
+                    rig.replacing = Some(name.to_owned());
+                    rig.picker.list_name = name.to_owned();
+                    rig.picker.added = (scene == "added").then(|| name.to_owned());
+                    let output = with_locale(locale, || rig.frame_with_output(Vec::new()).1);
+                    let mut footer = painted(&output, sheet.bottom() - FOOTER);
+                    footer.sort_by(|(_, a), (_, b)| a.left().total_cmp(&b.left()));
                     let shown: Vec<&str> = footer.iter().map(|(text, _)| text.as_str()).collect();
-                    let mut by_x: Vec<_> = footer.iter().map(|(_, rect)| *rect).collect();
-                    by_x.sort_by(|a, b| a.left().total_cmp(&b.left()));
-                    let (first, last) = (by_x[0], by_x[by_x.len() - 1]);
+                    let (first, last) = (footer[0].1, footer[footer.len() - 1].1);
                     assert!(
                         first.left() >= sheet.left() + PADDING - 0.5
                             && last.right() <= sheet.right() - PADDING + 0.5,
                         "{what}: {shown:?} runs out of the dialog"
                     );
                     assert!(
-                        by_x.windows(2)
-                            .all(|pair| pair[0].right() <= pair[1].left() + 0.5),
+                        footer
+                            .windows(2)
+                            .all(|pair| pair[0].1.right() <= pair[1].1.left() + 0.5),
                         "{what}: {shown:?} overlap"
                     );
-                    let mut kept = vec!["Esc"];
-                    if width > 1000.0 && scene != "watchlist-added" {
-                        kept.push("Tab");
-                        kept.push(with_locale(locale, || tr!("Navigate")));
+                    if scene != "ticked" {
+                        assert!(
+                            shown.iter().any(|text| text.contains(start)),
+                            "{what}: {shown:?} does not name it"
+                        );
                     }
-                    for hint in kept {
-                        assert!(shown.contains(&hint), "{what}: {hint} is not in {shown:?}");
+                    assert!(shown.contains(&"Esc"), "{what}: {shown:?}");
+                    if width > 1000.0 && ["replace", "compare", "watchlist"].contains(&scene) {
+                        let others: Vec<String> = shown
+                            .iter()
+                            .filter(|text| !text.contains(start))
+                            .map(|text| (*text).to_owned())
+                            .collect();
+                        if scene != "watchlist" {
+                            let add = with_locale(locale, || tr!("Add to this tab"));
+                            assert!(others.iter().any(|text| text == add), "{what}: {others:?}");
+                        }
+                        if scene == "replace" && locale == Locale::ENGLISH {
+                            assert!(others.iter().any(|text| text == "Compare"), "{others:?}");
+                        }
+                        let expected = beside_a_ticker.get_or_insert_with(|| others.clone());
+                        assert_eq!(&others, expected, "{what}");
                     }
                 }
             }

@@ -33,14 +33,17 @@ const TEXT: f32 = 13.0;
 /// its edge.
 pub(super) fn show(ui: &mut Ui, area: Rect, footer: Footer) -> bool {
     let mut pressed = false;
+    let widths = name_widths(ui);
     let mut hints = vec![
         Hint::new(&["↑", "↓"], tr!("Navigate")),
         Hint::shortening(
             &["↵"],
-            NAME_WIDTHS.map(|width| {
-                footer
-                    .return_hint
-                    .text(|name| kit::elided(ui, name, TEXT, REGULAR, width))
+            widths.map(|width| {
+                footer.return_hint.text(|name| {
+                    // Narrower cuts are made from the widest, not from the whole name each time.
+                    let widest = kit::elided(ui, name, TEXT, REGULAR, widths[0]);
+                    kit::elided(ui, &widest, TEXT, REGULAR, width)
+                })
             }),
         ),
     ];
@@ -81,14 +84,13 @@ pub(super) fn show(ui: &mut Ui, area: Rect, footer: Footer) -> bool {
         pressed = widgets::sheet_button(&mut cell, &label, true, true).clicked();
         right = button.left() - 16.0;
     } else if let Some(added) = footer.added {
-        let galley = kit::galley(
-            ui,
-            &tr!("Added {market}", market = added),
-            TEXT,
-            REGULAR,
-            theme::text_secondary(),
-            (area.width() * 0.4).max(80.0),
-        );
+        let room = (area.width() * 0.4).max(80.0);
+        let color = theme::text_secondary();
+        let line = |text: &str| kit::galley(ui, text, TEXT, REGULAR, color, room);
+        // The name is cut, not the sentence: some languages end it with the verb.
+        let words = line(&tr!("Added {market}", market = "")).size().x;
+        let name = kit::elided(ui, added, TEXT, REGULAR, room - words);
+        let galley = line(&tr!("Added {market}", market = name));
         let left = right - galley.size().x;
         ui.painter().galley(
             pos2(left, area.center().y - galley.size().y / 2.0),
@@ -125,8 +127,19 @@ pub(super) fn show(ui: &mut Ui, area: Rect, footer: Footer) -> bool {
 }
 
 /// The widths a name in the Return hint is cut to, in points: the longest any name gets, then what it
-/// gives up before another hint is dropped for it. An ordinary ticker fits the last one whole.
-const NAME_WIDTHS: [f32; 6] = [200.0, 180.0, 160.0, 140.0, 120.0, 100.0];
+/// gives up before another hint is dropped for it. The last is an ordinary ticker's own width: a
+/// ticker is never cut, and no name costs a hint that a ticker would leave.
+fn name_widths(ui: &Ui) -> [f32; 5] {
+    let ticker = kit::galley(
+        ui,
+        "BTCUSDT",
+        TEXT,
+        REGULAR,
+        Color32::PLACEHOLDER,
+        f32::INFINITY,
+    );
+    [200.0, 160.0, 120.0, 90.0, ticker.size().x]
+}
 
 /// What Return does on the highlighted row, in the footer's words, and the names it says.
 pub(super) struct ReturnHint<'a> {

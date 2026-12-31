@@ -48,10 +48,14 @@ pub fn elided(ui: &Ui, value: &str, size: f32, weight: f32, max_width: f32) -> S
         return value.to_owned();
     }
     let cut = |end: usize| format!("{}…", value[..end].trim_end());
-    // Cut between whole characters as a person sees them, never inside an emoji or a syllable.
-    let ends: Vec<usize> = value.grapheme_indices(true).map(|(at, _)| at).collect();
-    let fitting = ends.partition_point(|&end| fits(&cut(end)));
-    cut(ends[fitting.saturating_sub(1)])
+    // Cut between whole characters as a person sees them, never inside an emoji or a syllable. Only
+    // what fits is walked: a name can be thousands of characters long.
+    let end = value
+        .grapheme_indices(true)
+        .map(|(at, _)| at)
+        .take_while(|&end| fits(&cut(end)))
+        .last();
+    cut(end.unwrap_or(0))
 }
 
 /// A one-line galley at `size`, or at the smaller size that makes all of it fit `max_width`: for a
