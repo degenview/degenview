@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "Chart tabs have a new sidebar on the right for price alerts, the object tree and Market Flow.",
+      "de": "Chart-Tabs haben rechts eine neue Seitenleiste für Preisalarme, den Objektbaum und Market Flow.",
+      "es": "Las pestañas de gráficos tienen una nueva barra lateral a la derecha para las alertas de precio, el árbol de objetos y el flujo de mercado.",
+      "hi": "चार्ट टैब में दाईं ओर प्राइस अलर्ट, ऑब्जेक्ट ट्री और मार्केट फ़्लो के लिए नया साइडबार है।",
+      "pl": "Karty wykresów mają po prawej nowy pasek boczny z alertami cenowymi, drzewem obiektów i przepływem rynku.",
+      "ru": "На вкладках с графиками справа появилась боковая панель для ценовых оповещений, дерева объектов и потока рынка.",
+      "zh": "图表标签页右侧新增侧边栏，可打开价格提醒、对象树和市场流向。",
+      "zh-Hant": "圖表分頁右側新增側邊欄，可開啟價格提醒、物件樹和市場流向。"
+    }
+  }
+]

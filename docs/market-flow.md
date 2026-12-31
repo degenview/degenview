@@ -1,6 +1,6 @@
 # Market flow: liquidations, taker flow and order book
 
-A docked panel on the right of a tab (toolbar flame button, next to the watchlist toggle) with three
+A docked panel on the right of a tab (flame button of the [side rail](workspace-toolbar.md#side-rail)) with three
 modes, chosen at its top. It listens to the exchanges' public sockets only while a panel is drawn,
 and only for the mode on show. Nothing is stored: each record is the last hour, in memory.
 
@@ -23,7 +23,7 @@ numbers undercount a busy moment (below).
 | The lease and the feed | `service/liquidation/mod.rs` (`LiquidationFeed`), on `service/stream` |
 | Owning the feed, the per-frame snapshot cache | `host/liquidation/mod.rs` (`LiquidationHost`, one for the app, in `WindowEnv`) |
 | The panel | `ui/market_flow/mod.rs` (`show`, `usd`); one file per mode body (`flow.rs`, `book/`) |
-| The tab's side of it, docking | `workspace/market_flow.rs`; the button is in `ui/workspace/toolbar.rs` |
+| The tab's side of it, docking | `workspace/market_flow.rs`; the button is in `ui/workspace/side_rail.rs` |
 
 ## How it runs
 

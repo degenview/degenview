@@ -79,15 +79,12 @@ impl ChartWorkspace {
             layouts,
             active_layout: active_view_id,
             watchlist_visible: self.watchlist_pane.is_visible(),
-            market_flow_visible: self.market_flow.is_visible(),
             news_visible: self.news_panel.is_some(),
             doji_visible: self
                 .doji
                 .as_ref()
                 .and_then(|doji| doji.lock().ok())
                 .is_some_and(|doji| doji.is_open()),
-            object_tree_visible: self.object_tree_open(),
-            can_list_objects: self.object_tree_open() || self.object_tree_target().is_some(),
             symbol: symbol.as_deref(),
             chart: self
                 .focused_market_chart()
@@ -152,14 +149,12 @@ impl ChartWorkspace {
                 ToolbarAction::ToggleWatchlist => {
                     self.watchlist_pane.toggle();
                 }
-                ToolbarAction::ToggleMarketFlow => self.market_flow.toggle(),
                 ToolbarAction::ToggleNews => self.toggle_news_panel(),
                 ToolbarAction::ToggleDoji => {
                     if let Some(mut doji) = self.doji.as_ref().and_then(|doji| doji.lock().ok()) {
                         doji.toggle();
                     }
                 }
-                ToolbarAction::ToggleObjectTree => self.toggle_object_tree(),
                 ToolbarAction::OpenPortfolio => actions.push(WorkspaceAction::OpenPortfolio),
                 ToolbarAction::OpenPineStudio => {
                     actions.push(WorkspaceAction::OpenPineScripts);
