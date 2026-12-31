@@ -268,14 +268,7 @@ impl PaperTradingEngine {
         timestamp: i64,
     ) -> Result<(), PaperTradingError> {
         // An exit on the wrong side would close the position as it opens.
-        let reference = self.reference_price(order)?;
-        for level in &order.exits {
-            for role in [PaperOrderRole::TakeProfit, PaperOrderRole::StopLoss] {
-                if let Some(price) = level.price(role) {
-                    check_exit_side(&order.instrument, order.side, role, price, reference)?;
-                }
-            }
-        }
+        self.check_exits(order)?;
         let (margin, needed) = self.funds_needed(order, account)?;
         let available = self.available_excluding(account.id, order.id);
         if needed > available {
@@ -369,14 +362,7 @@ impl PaperTradingEngine {
         }
         if changes.limit_price.is_some() || changes.stop_price.is_some() {
             // An entry moved past one of its exits would be closed the moment it fills.
-            let reference = self.reference_price(&order)?;
-            for level in &order.exits {
-                for role in [PaperOrderRole::TakeProfit, PaperOrderRole::StopLoss] {
-                    if let Some(price) = level.price(role) {
-                        check_exit_side(&order.instrument, order.side, role, price, reference)?;
-                    }
-                }
-            }
+            self.check_exits(&order)?;
         }
         order.updated_at = now_ms();
         let account = self.account(order.account_id)?;
@@ -1353,6 +1339,22 @@ impl PaperTradingEngine {
             return Err(PaperTradingError::InvalidQuantity(
                 "The exit levels cover more than the order.".to_owned(),
             ));
+        }
+        Ok(())
+    }
+
+    /// Refuses an order with an exit on the wrong side of its own price.
+    fn check_exits(&self, order: &PaperOrder) -> Result<(), PaperTradingError> {
+        if order.exits.is_empty() {
+            return Ok(());
+        }
+        let reference = self.reference_price(order)?;
+        for level in &order.exits {
+            for role in [PaperOrderRole::TakeProfit, PaperOrderRole::StopLoss] {
+                if let Some(price) = level.price(role) {
+                    check_exit_side(&order.instrument, order.side, role, price, reference)?;
+                }
+            }
         }
         Ok(())
     }
