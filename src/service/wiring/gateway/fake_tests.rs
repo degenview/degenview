@@ -323,7 +323,8 @@ fn a_pacing_violation_comes_back_as_the_programs_refusal() {
 
 #[test]
 fn history_requests_are_spaced_apart() {
-    // Six for one contract within two seconds are refused, so five spacings have to last that long.
+    // The program's rule for small bars, kept for all: never six for one contract within two
+    // seconds, so five spacings have to last that long.
     assert!(HISTORY_SPACING * 5 >= Duration::from_secs(2));
     let (fake, gateway) = rig();
     // Connected first, so that the time measured is not the connecting.
