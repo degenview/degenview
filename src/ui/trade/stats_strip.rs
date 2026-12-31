@@ -50,7 +50,15 @@ pub fn show(ui: &mut egui::Ui, stats: Option<&AccountStats>) {
                         ui.vertical(|ui| {
                             ui.spacing_mut().item_spacing.y = 3.0;
                             ui.add_space((STRIP_HEIGHT - CELL_HEIGHT) / 2.0);
-                            ui.label(kit::text(&cell.title, 10.0, kit::REGULAR, secondary));
+                            ui.add(
+                                egui::Label::new(kit::text(
+                                    &cell.title,
+                                    10.0,
+                                    kit::REGULAR,
+                                    secondary,
+                                ))
+                                .extend(),
+                            );
                             let color = if cell.value == "—" {
                                 secondary
                             } else {
