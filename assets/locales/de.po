@@ -28151,3 +28151,11 @@ msgstr "„{name}“ ersetzt."
 #: src/ui/drawing/layer/menu.rs
 msgid "Mixed"
 msgstr "Gemischt"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Logs cleared"
+msgstr "Logs gelöscht"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "New messages appear here as the script writes them."
+msgstr "Neue Meldungen erscheinen hier, sobald das Skript sie schreibt."

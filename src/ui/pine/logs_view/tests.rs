@@ -159,6 +159,15 @@ fn a_chart_with_no_scripts_says_so() {
 }
 
 #[test]
+fn a_cleared_history_says_so_instead_of_how_to_start() {
+    let mut cleared = history(Vec::new());
+    cleared.clear();
+    let text = Rig::new(cleared).text();
+    assert!(text.contains("Logs cleared"), "{text}");
+    assert!(!text.contains("How to work with logs"), "{text}");
+}
+
+#[test]
 fn an_empty_history_shows_how_to_work_with_logs() {
     let rig = Rig::new(history(Vec::new()));
     let text = rig.text();
@@ -620,6 +629,7 @@ fn gallery_of_the_pane() {
     }
     let scenes: Vec<(&str, f32, Setup)> = vec![
         ("empty", 320.0, |_, _, _| {}),
+        ("cleared", 320.0, |_, history, _| history.clear()),
         ("embedded", 520.0, |state, history, _| {
             state.embedded = true;
             *history = history_of(mixed_messages());

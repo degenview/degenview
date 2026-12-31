@@ -603,10 +603,12 @@ fn body(
     let buffer = feed.history.buffer();
     state.filtered.refresh(feed.epoch, buffer, &state.filter);
     if buffer.is_empty() {
-        return if feed.logging {
-            onboarding(ui)
-        } else {
+        return if !feed.logging {
             logging_off(ui, script, actions)
+        } else if feed.history.cleared {
+            logs_cleared(ui)
+        } else {
+            onboarding(ui)
         };
     }
     if state.filtered.indices().is_empty() {
@@ -911,6 +913,16 @@ fn no_script(ui: &mut Ui) {
         detail(
             ui,
             tr!("Add a Pine script that calls the log functions and its messages appear here."),
+        );
+    });
+}
+
+fn logs_cleared(ui: &mut Ui) {
+    centered(ui, |ui| {
+        heading(ui, tr!("Logs cleared"));
+        detail(
+            ui,
+            tr!("New messages appear here as the script writes them."),
         );
     });
 }

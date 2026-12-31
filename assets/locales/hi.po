@@ -28187,3 +28187,11 @@ msgstr "“{name}” बदला गया।"
 #: src/ui/drawing/layer/menu.rs
 msgid "Mixed"
 msgstr "मिश्रित"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Logs cleared"
+msgstr "लॉग साफ़ किए गए"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "New messages appear here as the script writes them."
+msgstr "स्क्रिप्ट के लिखते ही नए संदेश यहाँ दिखाई देते हैं।"
