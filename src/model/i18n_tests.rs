@@ -146,6 +146,7 @@ fn session_statistics_split_what_is_shown_from_what_tools_are_told() {
     follows_the_language(|| MarketHours::SaudiDays.display_label().to_owned());
     follows_the_language(|| MarketHours::IndianDays.display_label().to_owned());
     follows_the_language(|| MarketHours::ColombianDays.display_label().to_owned());
+    follows_the_language(|| MarketHours::EastAsianDays.display_label().to_owned());
     follows_the_language(|| Unavailable::NoBars.display_text().to_owned());
     follows_the_language(|| Note::NoGaps.display_text().to_owned());
     let filter = Filter {

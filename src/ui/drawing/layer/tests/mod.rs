@@ -814,7 +814,7 @@ struct Rig {
     style_copied: Option<(Tool, DrawingStyle)>,
     background_click: Option<Pos2>,
     keys_blocked: bool,
-    price_step: Option<f64>,
+    price_step: Option<PriceStep>,
     /// The next frame puts the held tool down, as the chart does for a right-click on it.
     release_next: bool,
     /// The cursor the pointer rests on.

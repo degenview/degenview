@@ -126,6 +126,14 @@ fn sums_and_differences_carry_no_float_noise() {
     assert_eq!(spread.value(&[0.000_000_03, 0.000_000_01]), 0.000_000_02);
 }
 
+/// TradingView's name of an index beside an exchange's shares is Yahoo's index.
+#[test]
+fn a_leg_can_be_the_index_of_an_exchange_abroad() {
+    let ratio = formula("TWSE:2330/TWSE:TAIEX");
+    let legs: Vec<&str> = ratio.legs().iter().map(|leg| leg.symbol.as_str()).collect();
+    assert_eq!(legs, ["2330.TW", "^TWII"]);
+}
+
 #[test]
 fn what_is_refused() {
     use FormulaError::*;
@@ -137,6 +145,8 @@ fn what_is_refused() {
     assert!(matches!(error("BTC%ETH"), Syntax { .. }));
     assert_eq!(error("2*3"), NoSymbol);
     assert_eq!(error("HKEX:700/2"), UnknownVenue("HKEX".to_owned()));
+    // The exchange's shares are served, its index is not.
+    assert_eq!(error("XETR:DAX/2"), UnknownVenue("XETR:DAX".to_owned()));
     assert_eq!(error("2*FORMULA:BTC"), Nested);
     assert_eq!(
         error("POLYMARKET:abc*100"),
@@ -319,6 +329,10 @@ fn a_formula_keeps_the_hours_of_the_leg_that_trades_least_and_is_as_late_as_the_
     assert_eq!(
         formula.data_delay("YAHOO:GC=F/BINANCE:BTCUSDT"),
         DataSource::Yahoo.data_delay("GC=F")
+    );
+    assert_eq!(
+        formula.data_delay("YAHOO:SAP.DE/YAHOO:NESN.SW"),
+        DataSource::Yahoo.data_delay("NESN.SW")
     );
 }
 

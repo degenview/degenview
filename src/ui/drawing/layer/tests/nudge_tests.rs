@@ -59,7 +59,7 @@ fn the_tick_is_the_markets_own_where_it_has_one() {
         bar.close = 105.25;
         bar
     };
-    let declared = |rig: &mut Rig| rig.price_step = Some(0.5);
+    let declared = |rig: &mut Rig| rig.price_step = PriceStep::even(0.5);
     let from_candles = |rig: &mut Rig| {
         rig.data = std::mem::take(&mut rig.data)
             .into_iter()
@@ -78,6 +78,44 @@ fn the_tick_is_the_markets_own_where_it_has_one() {
             (after[0].price - before[0].price - tick).abs() < 1e-9,
             "{tick}"
         );
+    }
+}
+
+#[test]
+fn the_tick_is_the_one_at_the_first_points_price() {
+    let (mut rig, id) = selected_rect();
+    rig.price_step = Some(PriceStep::Banded(&[(0.0, 0.05), (100.0, 0.1)]));
+    rig.drawings[0].anchors_mut()[0].price = 100.0;
+    let second = anchors(&rig, id)[1].price;
+    for (key, by) in [
+        (Key::ArrowDown, -0.05),
+        (Key::ArrowUp, 0.0),
+        (Key::ArrowUp, 0.1),
+    ] {
+        rig.key(key);
+        let after = anchors(&rig, id);
+        assert!((after[0].price - 100.0 - by).abs() < 1e-9, "{by}");
+        assert!((after[1].price - second - by).abs() < 1e-9, "{by}");
+    }
+}
+
+#[test]
+fn a_selection_on_two_sides_of_an_edge_moves_as_one() {
+    let mut rig = Rig::new();
+    let (a, b) = (rig.rect_with(0.0), rig.rect_with(300.0));
+    rig.selected = vec![a, b];
+    rig.price_step = Some(PriceStep::Banded(&[(0.0, 0.05), (100.0, 0.1)]));
+    rig.drawings[0].anchors_mut()[0].price = 99.9;
+    rig.drawings[1].anchors_mut()[0].price = 100.5;
+
+    // 99.95, 100, 100.1, 100.2, 100.3.
+    for _ in 0..5 {
+        rig.key(Key::ArrowUp);
+    }
+
+    for (id, price) in [(a, 100.3), (b, 100.9)] {
+        let after = anchors(&rig, id)[0].price;
+        assert!((after - price).abs() < 1e-9, "{after}, not {price}");
     }
 }
 

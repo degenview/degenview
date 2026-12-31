@@ -388,6 +388,9 @@ impl<'a> Reader<'a> {
             length += more;
         }
         let symbol = self.rest()[..length].to_owned();
+        if venue::source_for_ticker(&prefix, &symbol, self.us_stocks).is_none() {
+            return Err(FormulaError::UnknownVenue(format!("{prefix}:{symbol}")));
+        }
         self.at += length;
         let listed = venue::listed_ticker(&prefix, source, &symbol);
         self.leg(source, &venue::pair_from_tradingview(source, listed))

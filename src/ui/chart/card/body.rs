@@ -14,6 +14,7 @@ use crate::ui::kit::{click, loading};
 use crate::ui::paper::chart_trading::{MarkerMenu, PaperOverlayAction};
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::cmc::LatestReading;
+use degenview_market_core::market::price_rules::PriceStep;
 use degenview_pine::time::bucket::seconds_of;
 use std::time::Duration;
 
@@ -606,7 +607,7 @@ impl ChartCard {
                     clocks,
                     ui.ctx(),
                 );
-                let step = drawing.price_step.replace(pane.step());
+                let step = drawing.price_step.replace(PriceStep::Even(pane.step()));
                 self.layer.update(ui, response, &projection, drawing);
                 drawing.price_step = step;
                 // The chart's own menu for a plot click reads the price plot's prices. A click no

@@ -3890,6 +3890,18 @@ msgstr "印度交易所交易日"
 msgid "Indian indices"
 msgstr "印度指数"
 
+#: src/model/session_stats/mod.rs
+msgid "East Asian exchange days"
+msgstr "东亚交易所交易日"
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid "A day is a UTC date: this exchange opens and closes within one."
+msgstr "一天即一个 UTC 日期：该交易所的开盘和收盘在同一日期内。"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "East Asian indices"
+msgstr "东亚指数"
+
 #: src/ui/drawing/properties/style.rs
 msgid "Color"
 msgstr "颜色"
@@ -10654,6 +10666,10 @@ msgstr "不允许"
 #: src/model/watchlist/text.rs
 msgid "Not an index DegenView charts"
 msgstr "DegenView 不支持显示该指数"
+
+#: src/model/watchlist/text.rs
+msgid "Not a Paris, Amsterdam or Brussels listing DegenView knows"
+msgstr "DegenView 不认识这个巴黎、阿姆斯特丹或布鲁塞尔的上市代码"
 
 #: src/pine_studio/ai/host.rs
 msgid "Not applied automatically: {reason}"

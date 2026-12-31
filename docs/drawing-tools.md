@@ -337,9 +337,12 @@ is selected or moves: a press places a point.
   empty Redo.
 - **Arrow keys** move the selection: Left and Right by one candle, Up and Down by one tick of the
   price (`nudge.rs`), as TradingView (measured on its charting library demo, 2026-12-19). The tick
-  is a future's or pair's own (`Contract::tick`), else the one a custom series declares, else its quoted places, else a share's cent (0.0001 below 1),
-  else the one its candles are written in (`DataSource::price_step`). Candles alone would not do
-  for shares: Yahoo's AAPL reads 0.01 on daily bars and 0.0001 on 1-minute ones.
+  is a future's or pair's own (`Contract::tick`), else the one a custom series declares, else its
+  quoted places, else its exchange's step at the drawing's price (Toronto, Saudi Arabia and Taiwan:
+  [Market data](agent-guides/market-data.md), **Price steps abroad**), else a share's cent (0.0001
+  below 1), else the one its candles are written in (`DataSource::price_step`). Candles alone would
+  not do for shares: Yahoo's AAPL reads 0.01 on daily bars and 0.0001 on 1-minute ones. A drawing
+  between two valid prices stays as far between them.
   On a logarithmic scale the first point moves by the tick and the others by
   the same ratio. Locked drawings and ones not on screen stay. A table pinned to the screen moves
   10 px (not measured). **Different here:** a held key is one gesture, as a drag is, stored once as

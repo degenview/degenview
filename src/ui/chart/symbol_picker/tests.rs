@@ -1598,15 +1598,17 @@ fn the_empty_indices_tab_lists_every_index_that_is_known_under_its_own_caption()
         [
             "US indices",
             "Indian indices",
+            "East Asian indices",
             "Crypto market cap",
             "Vietnam indices",
             "Synthetic indices"
         ]
     );
     let names = rig.names();
-    assert_eq!(names.len(), 11 + 2 + 8 + 6 + 52, "{names:?}");
+    assert_eq!(names.len(), 11 + 2 + 3 + 8 + 6 + 52, "{names:?}");
     assert_eq!(names[11], "^NSEI — Nifty 50");
-    assert_eq!(names[13], "TOTAL — Crypto Total Market Cap");
+    assert_eq!(names[13], "^N225 — Nikkei 225");
+    assert_eq!(names[16], "TOTAL — Crypto Total Market Cap");
     assert!(names.contains(&"BTC.D — Bitcoin Dominance".to_owned()));
     assert!(names.contains(&"VNINDEX — VN-Index".to_owned()));
     // The caps are one provider's: narrowed to it, they stand alone under their own caption.

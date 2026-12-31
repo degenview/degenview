@@ -449,13 +449,13 @@ fn a_share_on_the_regular_session_folds_its_hours_from_yahoos_hour() {
 
 /// Every market whose hours Yahoo cuts otherwise, or was not measured, keeps folding them from
 /// half hours: the extended hours (its hour is the clock's before the open and after the close, and
-/// the 09:30 one between), the grains, an index, a Toronto or European listing and a contract.
+/// the 09:30 one between), the grains, an index, a listing abroad and a contract.
 #[test]
 fn every_other_hour_still_folds_from_half_hours() {
     use crate::VenueSymbol;
     use crate::market::session::SessionMode;
     for text in [
-        "ZC=F", "ZS=F", "ZW=F", "^GSPC", "^VIX", "RY.TO", "VWCE.DE", "IWDA.AS",
+        "ZC=F", "ZS=F", "ZW=F", "^GSPC", "^VIX", "RY.TO", "VWCE.DE", "IWDA.AS", "2330.TW", "^N225",
     ] {
         let symbol = VenueSymbol::new(DataSource::Yahoo, text);
         for length in ["1h", "4h"] {

@@ -8,6 +8,7 @@ use crate::model::tradingview::symbol;
 use degenview_market::error::ProviderError;
 use degenview_market::venue::search::SearchResult;
 use degenview_market_core::DataSource;
+use degenview_market_core::market::yahoo_listing;
 use std::collections::VecDeque;
 
 pub fn market_of(result: &SearchResult) -> Market {
@@ -79,7 +80,9 @@ impl Resolution {
             requests: VecDeque::new(),
             asked: 0,
             failed: 0,
-            venue_unserved: tv.source().is_none(),
+            // A Euronext ticker off the app's list is an exchange served and a name not found.
+            venue_unserved: tv.source().is_none()
+                && !yahoo_listing::is_shared_exchange(tv.exchange()),
             needs_key: false,
             found: None,
         };
@@ -107,9 +110,10 @@ impl Resolution {
                 role: Role::SameStock,
             }),
         );
-        // A stock's ticker is not a pair, whatever it ends in, and no other exchange's spot pair
-        // stands in for a derivative.
-        let stock = tv.source().is_some_and(DataSource::trades_us_session);
+        // A stock's ticker is not a pair, whatever it ends in (nor one of a stock exchange whose
+        // list lacks it), and no other exchange's spot pair stands in for a derivative.
+        let stock = yahoo_listing::is_exchange(tv.exchange())
+            || tv.source().is_some_and(DataSource::trades_us_session);
         let pair = tv.pair().filter(|_| !stock && !tv.is_derivative());
         if let Some((base, quote)) = pair {
             for source in symbol::substitutes(quote) {
@@ -391,6 +395,15 @@ mod tests {
 
     fn resolve_stock(text: &str, search: &Search) -> Match {
         resolve(&TvSymbol::read(text).unwrap(), search)
+    }
+
+    #[test]
+    fn a_euronext_ticker_off_the_list_is_no_crypto_pair_whatever_it_ends_in() {
+        let resolution = Resolution::new(&TvSymbol::read("EURONEXT:SOLEUR").unwrap());
+        assert_eq!(
+            resolution.step(),
+            Step::Done(&Match::Unmatched(Unmatched::NotFound))
+        );
     }
 
     #[test]
