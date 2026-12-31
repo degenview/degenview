@@ -7,7 +7,7 @@ use crate::model::chart::moment_format;
 use crate::model::timezone::effective_offset_secs;
 use crate::ui::chart::time_tag;
 use crate::ui::{kit, theme};
-use degenview_calendar::{EconomicEvent, Importance, week};
+use degenview_calendar::{EconomicEvent, week};
 use degenview_market_core::Timeframe;
 use degenview_market_core::market::bucket::Grid;
 use eframe::egui::{self, Align, Layout, Ui};
@@ -97,7 +97,7 @@ fn entry(ui: &mut Ui, known: Known, release: &EconomicEvent) {
             theme::text_secondary(),
         ));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            super::importance_bars(ui, Importance::High);
+            super::importance_bars(ui, release.importance);
         });
     });
     ui.add_space(4.0);

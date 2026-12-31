@@ -464,6 +464,15 @@ impl TemplateBook {
         self.entries().into_iter().find(|entry| entry.id == id)
     }
 
+    /// The saved template called `name`, ignoring case and surrounding space: the one a new save
+    /// under that name could replace. A preset is never one.
+    pub fn named(&self, name: &str) -> Option<&ChartAppearanceTemplate> {
+        let lowered = name.trim().to_lowercase();
+        self.templates
+            .iter()
+            .find(|template| template.name.to_lowercase() == lowered)
+    }
+
     fn name_taken(&self, name: &str, except: Option<TemplateId>) -> bool {
         let lowered = name.to_lowercase();
         BUILT_INS
@@ -547,8 +556,8 @@ impl TemplateBook {
         Ok(())
     }
 
-    /// Replaces a template's look with `appearance`, keeping its name. Explicit: nothing calls
-    /// this but the "Update from this chart" action.
+    /// Replaces a template's look with `appearance`, keeping its name. Explicit: only "Update
+    /// from this chart" and a confirmed save under the same name do this.
     pub fn update_appearance(
         &mut self,
         id: TemplateId,
@@ -558,6 +567,23 @@ impl TemplateBook {
         let template = self.saved_mut(id)?;
         template.appearance = *appearance;
         template.updated_at = now_ms;
+        Ok(())
+    }
+
+    /// Saves over a template: it keeps its name and takes `appearance`, and `description` unless
+    /// that is blank.
+    pub fn save_over(
+        &mut self,
+        id: TemplateId,
+        description: &str,
+        appearance: &ChartAppearance,
+        now_ms: i64,
+    ) -> Result<(), TemplateError> {
+        let description = clean_description(description)?;
+        self.update_appearance(id, appearance, now_ms)?;
+        if description.is_some() {
+            self.saved_mut(id)?.description = description;
+        }
         Ok(())
     }
 

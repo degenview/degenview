@@ -1086,22 +1086,7 @@ fn draw_review(ctx: &egui::Context, lines: &[ReviewLine]) -> Option<EditEvent> {
     let outcome = dialog::show(ctx, Id::unique("broker-edit-confirm"), &spec, |ui| {
         ui.add_space(12.0);
         for line in lines {
-            ui.horizontal(|ui| {
-                ui.label(kit::text(
-                    line.label,
-                    kit::size::BODY,
-                    kit::REGULAR,
-                    theme::text_secondary(),
-                ));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(kit::text(
-                        &line.value,
-                        kit::size::BODY,
-                        kit::MEDIUM,
-                        theme::text_primary(),
-                    ));
-                });
-            });
+            kit::figure_row(ui, &kit::FigureRow::new(line.label, &line.value));
             ui.add_space(4.0);
         }
     });

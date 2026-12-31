@@ -343,20 +343,15 @@ impl ChartCard {
                 Pos2::new(rect.min.x, plot_top),
                 Pos2::new(rect.max.x, plot_bottom),
             );
-            let font = style.price_font();
             // By the shape of the label, not its digits, so a price that ticks does not move
-            // the plot.
+            // the plot. A tick label is measured in bold whether or not it is: which ones are
+            // changes as the chart pans, and the plot must not.
             let measure_as = |text: &str, bold: bool| {
+                let font = price_text::label_font(painter, style.price_font(), bold);
                 let text = price_text::widest_digits(painter, text, &font);
-                price_text::PriceText::weighted(
-                    painter,
-                    &text,
-                    font.clone(),
-                    style.text_color,
-                    bold,
-                )
-                .size()
-                .x
+                price_text::PriceText::new(painter, &text, font, style.text_color)
+                    .size()
+                    .x
             };
             let measure = |text: &str| measure_as(text, false);
             let mut widest = 0.0f32;
@@ -368,10 +363,10 @@ impl ChartCard {
                 chart_type,
             ) {
                 let scale = &view.scale;
-                let AxisTicks { prices, bold, step } = scale.axis_ticks(style.price_label_gap());
+                let AxisTicks { prices, step, .. } = scale.axis_ticks(style.price_label_gap());
                 let format = self.price_format();
-                for (price, bold) in prices.iter().zip(&bold) {
-                    widest = widest.max(measure_as(&scale.tick_label(format, *price, step), *bold));
+                for price in &prices {
+                    widest = widest.max(measure_as(&scale.tick_label(format, *price, step), true));
                 }
                 // The tags that stay: the last closes, in the range or off it, written in full
                 // wherever they are. What follows the pointer takes the room it needs when it
@@ -393,7 +388,7 @@ impl ChartCard {
                         continue;
                     }
                     let height = (pane_rect.height() - 16.0).max(0.0);
-                    for (_, label, bold) in pane_labels(
+                    for (_, label, _) in pane_labels(
                         pine,
                         view.visible,
                         &bars[view.start..view.end],
@@ -402,7 +397,7 @@ impl ChartCard {
                         spec.zoom,
                         style,
                     ) {
-                        widest = widest.max(measure_as(&label, bold));
+                        widest = widest.max(measure_as(&label, true));
                     }
                 }
             }
@@ -467,7 +462,10 @@ impl ChartCard {
         let (style, plot, rect, full_rect) =
             (&layout.style, layout.plot, layout.rect, layout.full_rect);
         let main_visible = layout.main_visible;
-        let colors = self.bar_colors(chart_type);
+        // What is painted in the bars' colours alone has to be seen where it is painted.
+        let backdrop =
+            canvas::Backdrop::new(style.fill, theme::chart_surface(), full_rect.y_range());
+        let colors_at = |y: f32| self.bar_colors(chart_type, backdrop.at(y), style.text_color);
         let main_painter = if main_visible {
             painter.clone()
         } else {
@@ -546,7 +544,8 @@ impl ChartCard {
 
         // The time labels, and the vertical grid that stands on them.
         let grid = self.grid(data.symbol, data.source);
-        let calendar = self.bar_calendar(data.chart_type, (data.symbol, data.source));
+        let clocks = self.clocks(data.chart_type, (data.symbol, data.source));
+        let calendar = clocks.bars();
         let time_labels = self.time_labels(painter, style, bars, view, plot, calendar, grid);
         let tick_xs: Vec<f32> = time_labels.iter().map(|label| x_for(label.index)).collect();
         let areas: Vec<Rect> = main_visible
@@ -632,7 +631,12 @@ impl ChartCard {
                     plot,
                     &x_for,
                     &width_for,
-                    VolumeBars::new(shown, previous_close, colors, &drawn_indicators),
+                    VolumeBars::new(
+                        shown,
+                        previous_close,
+                        colors_at(plot.bottom()),
+                        &drawn_indicators,
+                    ),
                 );
             });
         }
@@ -664,14 +668,14 @@ impl ChartCard {
                     scale,
                     shown,
                     &series.trend_flips,
-                    colors,
+                    colors_at(plot.center().y),
                 );
             });
         }
         self.overlay_layers(&mut stack, &overlay_frame, view, &x_for);
         stack.push(Source::Series, Targets::SERIES, |painter| {
             if line && self.series.is_empty() {
-                self.draw_line(painter, shown, &x_for, scale, colors);
+                self.draw_line(painter, shown, &x_for, scale, colors_at(plot.center().y));
             } else if line {
                 self.draw_series(painter, plot, shown, &x_for, scale);
             } else {
@@ -745,7 +749,7 @@ impl ChartCard {
 
         let format = self.price_format();
         let mut projection =
-            view.projection(plot, bars, data.candles, format, calendar, painter.ctx());
+            view.projection(plot, bars, data.candles, format, clocks, painter.ctx());
         // The header covers the plot's top and the values line stands under it, both painted
         // over the drawings.
         let values_line = style.ohlc_readout && main_visible && !bars.is_empty();
@@ -754,6 +758,8 @@ impl ChartCard {
         }
         layer.begin_paint();
         drawing.pane = None;
+        let surface = theme::chart_surface();
+        drawing.backdrop = canvas::Backdrop::new(style.fill, surface, rect.y_range());
         // A plot with no room can be inside out, which the drawings' geometry is not made for.
         if main_visible {
             layer.paint_pane(&clipped, &projection, drawing, Pass::All);
@@ -790,18 +796,23 @@ impl ChartCard {
                 target_at(&targets, pointer).cloned()
             });
 
+        // Under the last price's own line, which stands over them where they meet.
+        let mut price_tags = self.draw_high_low(&main_painter, plot, scale, shown, style);
+        if let Some(bar) = shown_synthetic.and_then(|_| bars.last()) {
+            price_tags.extend(self.draw_constructed_last(&main_painter, plot, scale, bar, style));
+        }
         let last_price_tag = self.draw_last_price(
             &main_painter,
             plot,
             rect,
+            backdrop,
             scale,
             candles,
-            shown_synthetic.and_then(|_| bars.last()),
             data.countdown.filter(|_| style.bar_countdown),
             style,
-            colors,
+            chart_type,
         );
-        let session_tag = self.draw_extended_line(&main_painter, plot, scale, data.extended);
+        price_tags.extend(self.draw_extended_line(&main_painter, plot, scale, data.extended));
         // The band of a late market's price, which its "D" stands beside.
         let delayed_tag = last_price_tag.filter(|_| data.delay.is_some());
         if let (Some(tag), Some(last)) = (delayed_tag, candles.last()) {
@@ -816,7 +827,7 @@ impl ChartCard {
             view,
             style,
             last_price_tag,
-            session_tag,
+            price_tags,
             delayed_tag,
         );
         self.draw_time_axis(painter, rect, &time_labels, &x_for, plot.right(), style);
@@ -903,7 +914,7 @@ impl ChartCard {
                         pane_price_format(pine, scale),
                         bars,
                         data.candles,
-                        calendar,
+                        clocks,
                         painter.ctx(),
                     );
                     drawing.pane = Some(*id);

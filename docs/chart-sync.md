@@ -41,7 +41,7 @@ delivery arriving while one is focused moves the linked charts instead (`linked_
 own row is opened as without the link.
 
 A follower takes the market as a replaced chart does: its drawings are the new market's, indicators
-and scripts stay unless the market takes none, and prediction choices come along. The focus does not
+and scripts stay (waiting while the market takes none), and prediction choices come along. The focus does not
 move. One change is **one Undo** for every chart it touched (`UndoEntry::parts`); removing a chart
 leaves the others their part. A watchlist row moves the whole tab even when one chart already shows
 it, where without the link that chart is only focused.
@@ -115,13 +115,21 @@ one slot wide, so the map is continuous and strictly increasing and a chart neve
 between Friday and Monday. Beyond either end it continues at the length of the first or last bar:
 empty space is a position in time, never an invented bar.
 
-A bar's length is `close_time - open_time + 1`. Several providers (Polymarket, Kalshi,
-CoinMarketCap, raw GeckoTerminal trades) close a bar as it opens, which would make the empty space
-past either end run at a millisecond per slot: a follower whose data ends before the leader's time
-would jump to its widest margin, and with both switches on the span of a zoom would explode. Such a
-bar lasts as long as the spacing to its neighbour instead: the next bar's open (the first bar
-included), for the last bar the spacing before it, for a lone bar a millisecond. Provider-shaped
-bars are covered by tests; nothing was checked against a live prediction-market feed.
+A bar's length is `close_time - open_time + 1`. A line of points (Polymarket, Kalshi,
+CoinMarketCap) closes each as it opens, which would make the empty space past either end run at a
+millisecond per slot: a follower whose data ends before the leader's time would jump to its widest
+margin, and with both switches on the span of a zoom would explode. A prediction line's newest
+point is restamped to close when its ask was read, so a series is never told to be a line by its
+newest point: a line source says so to linked charts, and other readers go by the oldest point
+(`market::line::is_points`). Past either end a line runs on at its
+usual spacing there instead (`sync::usual_spacing`): the mean
+of the middle half of up to 32 spacings between its points at that end. A market just opened has one
+point and no spacing: it runs on at the step its timeframe asks of points (`market::line::window`).
+One spacing alone does not tell: the newest point is stamped when it was fetched, and
+the oldest may have a gap beside it. Nor does the timeframe, or the median: a line thinned to 500
+points (Polymarket's 720 hourly ones) alternates one and two steps, and CoinMarketCap ignores the
+timeframe. Drawings past a line's ends use the same rule. Provider-shaped bars are covered by
+tests, and the rule was checked against live Polymarket and Kalshi series (2026-12-30).
 
 | Position | Zoom | A pan | A zoom |
 | --- | --- | --- | --- |

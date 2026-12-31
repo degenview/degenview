@@ -76,6 +76,39 @@ pub struct LineAppearance {
 
 pub const LINE_WIDTHS: std::ops::RangeInclusive<u8> = 1..=4;
 
+/// The look of a price's own marks on the chart (the last price, the high and low in view):
+/// TradingView's one colour and thickness for the line and the tag. Saved apart from their
+/// switches, so it is kept while either of them is off.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(default)]
+pub struct PriceMarkStyle {
+    /// `None` takes the mark's own colour, which follows the chart and the theme.
+    pub color: Option<Rgba>,
+    /// The line's thickness in points.
+    pub width: u8,
+}
+
+impl Default for PriceMarkStyle {
+    fn default() -> Self {
+        Self {
+            color: None,
+            width: 1,
+        }
+    }
+}
+
+impl PriceMarkStyle {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// The width forced into [`LINE_WIDTHS`], for a row a hand-edited value reached.
+    fn sanitized(mut self) -> Self {
+        self.width = self.width.clamp(*LINE_WIDTHS.start(), *LINE_WIDTHS.end());
+        self
+    }
+}
+
 impl LineAppearance {
     pub const fn new(dash: LineDash) -> Self {
         Self {
@@ -332,6 +365,20 @@ pub struct ChartCanvas {
     /// Whether the last price has its line across the plot. Written only when off, too.
     #[serde(skip_serializing_if = "is_on")]
     pub last_price_line: bool,
+    /// The last price's colour and line thickness. Written only when changed.
+    #[serde(skip_serializing_if = "PriceMarkStyle::is_default")]
+    pub last_price_style: PriceMarkStyle,
+    /// Whether the highest and lowest prices in view are tagged on the price axis. Written only
+    /// when on.
+    #[serde(skip_serializing_if = "is_off")]
+    pub high_low_label: bool,
+    /// Whether the highest and lowest prices in view have their lines across the plot. Written
+    /// only when on.
+    #[serde(skip_serializing_if = "is_off")]
+    pub high_low_line: bool,
+    /// The colour and line thickness of both. Written only when changed.
+    #[serde(skip_serializing_if = "PriceMarkStyle::is_default")]
+    pub high_low_style: PriceMarkStyle,
     /// TradingView's "Scale price chart only": the automatic price range fits the main series
     /// (and the markets compared with it) and no indicator or script, which are drawn off the
     /// scale where they fall outside it. Written only when set, so a build that predates it
@@ -463,6 +510,10 @@ impl Default for ChartCanvas {
             bar_countdown: true,
             last_price_label: true,
             last_price_line: true,
+            last_price_style: PriceMarkStyle::default(),
+            high_low_label: false,
+            high_low_line: false,
+            high_low_style: PriceMarkStyle::default(),
             scale_chart_only: false,
             events: EventMarkers::default(),
             status_line: StatusLine::default(),
@@ -477,6 +528,8 @@ impl ChartCanvas {
         self.horizontal_grid = self.horizontal_grid.sanitized();
         self.pane_separator = self.pane_separator.sanitized();
         self.crosshair = self.crosshair.sanitized();
+        self.last_price_style = self.last_price_style.sanitized();
+        self.high_low_style = self.high_low_style.sanitized();
         self.margins = self.margins.sanitized();
         self
     }

@@ -106,7 +106,8 @@ impl Waker for AppWaker {
     fn wake(&self) {
         self.wakes.fetch_add(1, Ordering::AcqRel);
         if let Some(context) = self.context.get() {
-            context.request_repaint();
+            // Settings ▸ Brokers shows connections and orders in a window of its own.
+            crate::host::wake(context, crate::host::settings::viewport_id());
         }
     }
 }

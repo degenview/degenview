@@ -195,8 +195,8 @@ fn swinging(count: usize) -> Vec<Kline> {
 /// picture draws, not of whatever a frame on screen last drew.
 #[test]
 fn a_chart_not_on_screen_snapshots_in_its_types_own_colours() {
-    const UP: [u8; 4] = [10, 20, 30, 255];
-    const DOWN: [u8; 4] = [40, 50, 60, 255];
+    const UP: [u8; 4] = [200, 100, 50, 255];
+    const DOWN: [u8; 4] = [40, 150, 220, 255];
     for chart_type in [ChartType::Bars, ChartType::Kagi] {
         for last_shown in [None, Some(ChartType::Candles)] {
             let mut harness = Harness::new(ChartCanvas::default());
@@ -454,6 +454,7 @@ fn drawings_on_a_hidden_scripts_pane_are_in_the_picture() {
         }
         if earlier {
             input.frame.viewport = Some(ChartViewport {
+                margin_folded: false,
                 horizontal: HorizontalViewport {
                     visible: 40,
                     right_offset: 60.0,
@@ -1500,6 +1501,13 @@ fn forecast_drawings() -> Vec<(&'static str, Drawing)> {
                 &[at(225, 230.0), at(272, 230.0)],
             ),
         ),
+        ("volume-profile-of-thin-rows", {
+            let tool = Tool::FixedRangeVolumeProfile;
+            let mut style = tool.default_style();
+            style.profile.rows = 500;
+            style.profile.down = style.profile.up;
+            Drawing::build(tool, 1, &[at(225, 230.0), at(272, 230.0)], style).expect("builds")
+        }),
         (
             "anchored-volume-profile",
             build(Tool::AnchoredVolumeProfile, &[at(246, 230.0)]),

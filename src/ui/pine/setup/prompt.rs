@@ -14,7 +14,7 @@ pub const HEIGHT_TAKEN: f32 = RISE + 36.0;
 pub fn show(ui: &Ui, chart_id: u64, chart: Rect, text: &str) -> bool {
     let mut closed = false;
     egui::Area::new(Id::unique(("script-point-prompt", chart_id)))
-        .order(egui::Order::Foreground)
+        .order(kit::CHART_FLOAT_ORDER)
         .pivot(Align2::CENTER_BOTTOM)
         .fixed_pos(pos2(chart.center().x, chart.bottom() - RISE))
         .show(ui.ctx(), |ui| {

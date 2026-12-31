@@ -17,8 +17,7 @@ use std::sync::Arc;
 use super::ChartCard;
 use super::scripts::PaneAxis;
 use crate::model::chart::viewport::{
-    BarAxis, BarWidths, ChartViewport, HorizontalViewport, MIN_VISIBLE, PanGesture, PriceRange,
-    VerticalViewport,
+    BarAxis, BarWidths, ChartViewport, HorizontalViewport, PanGesture, PriceRange, VerticalViewport,
 };
 use crate::ui::chart::buttons::NavAction;
 use degenview_market_core::Kline;
@@ -78,10 +77,46 @@ impl Regions {
     }
 }
 
+/// The series a view was last drawn over, as far as telling how its newest bar moved needs it.
+#[derive(Clone, Copy)]
+pub(super) struct BarsSeen {
+    oldest: i64,
+    newest: i64,
+    count: usize,
+}
+
+impl BarsSeen {
+    fn of(bars: &[Kline]) -> Option<Self> {
+        Some(Self {
+            oldest: bars.first()?.open_time,
+            newest: bars.last()?.open_time,
+            count: bars.len(),
+        })
+    }
+
+    /// How many bars the newest end of `bars` lies past the one seen: positive for bars that
+    /// arrived, negative for bars a replay cut away. `None` where the two share no bar to count
+    /// from.
+    fn newest_moved(self, bars: &[Kline]) -> Option<i64> {
+        if bars.last()?.open_time >= self.newest {
+            let index = bars
+                .binary_search_by_key(&self.newest, |bar| bar.open_time)
+                .ok()?;
+            Some((bars.len() - 1 - index) as i64)
+        } else {
+            // Counted from the oldest bar seen, as older ones may have loaded at the same time.
+            let index = bars
+                .binary_search_by_key(&self.oldest, |bar| bar.open_time)
+                .ok()?;
+            Some((bars.len() - index) as i64 - self.count as i64)
+        }
+    }
+}
+
 /// What a press that became a drag is doing.
 pub(super) enum Kind {
     /// Dragging the chart; `vertical` is false in a pane, which has no price scale to move.
-    Pan { drag: PanGesture, vertical: bool },
+    Pan { drag: PanGesture },
     /// Dragging the price axis.
     PriceAxis { origin: VerticalViewport },
     /// Dragging the axis of the pane of script `id`.
@@ -99,7 +134,7 @@ pub(super) struct ActiveGesture {
 }
 
 impl ActiveGesture {
-    /// `bars` arrived after the newest one: what the drag measures from moves with the view.
+    /// The newest bar moved by `bars`: what the drag measures from moves with the view.
     fn arrived(&mut self, bars: f64) {
         self.start.horizontal.right_offset += bars;
         if let Kind::Pan { drag, .. } = &mut self.kind {
@@ -211,29 +246,33 @@ impl ChartCard {
     /// while the previous newest bar is on screen keeps the offset, so the chart slides left by a
     /// slot and the new bar appears where the newest one was, wherever the user has scrolled to.
     /// Only a chart whose newest bar is already out of view is held on its bars: the offset counts
-    /// from the newest bar, so it grows by what arrived. Older bars loading need no such care: the
+    /// from the newest bar, so it moves as that one does. Older bars loading need no such care: the
     /// offset never counted them.
+    ///
+    /// The newest bar also moves back, when a replay cuts the series. The same rule holds, so a
+    /// start picked in history stays where it was picked; where that would leave the whole series
+    /// left of the plot, the view goes to the newest bar instead.
     pub(super) fn keep_view_on_its_bars(&mut self, bars: &[Kline]) {
-        let newest = bars.last().map(|bar| bar.open_time);
-        if let (Some(previous), Some(_)) = (self.newest_bar, newest)
-            && let Ok(index) = bars.binary_search_by_key(&previous, |bar| bar.open_time)
-        {
-            let arrived = (bars.len() - 1 - index) as f64;
-            if arrived > 0.0 {
-                // Counted for every view, shown or stored: a stored one is translated by it.
-                self.arrivals += arrived as u64;
-                if !self.viewport.horizontal.shows_newest(self.reserved_slots()) {
-                    self.viewport.horizontal.right_offset += arrived;
-                    if let Some(zoom) = self.wheel_zoom.as_mut() {
-                        zoom.arrived(arrived);
-                    }
-                    if let Some(active) = self.gesture.as_mut() {
-                        active.arrived(arrived);
-                    }
+        let moved = self.bars_seen.and_then(|seen| seen.newest_moved(bars));
+        if let Some(moved) = moved.filter(|moved| *moved != 0) {
+            // Counted for every view, shown or stored: a stored one is translated by it.
+            self.arrivals += moved;
+            if !self.viewport.horizontal.shows_newest(self.reserved_slots()) {
+                let moved = moved as f64;
+                self.viewport.horizontal.right_offset += moved;
+                if let Some(zoom) = self.wheel_zoom.as_mut() {
+                    zoom.arrived(moved);
+                }
+                if let Some(active) = self.gesture.as_mut() {
+                    active.arrived(moved);
+                }
+                let view = &mut self.viewport.horizontal;
+                if moved < 0.0 && view.right_offset <= 0.5 - view.visible as f64 {
+                    view.follow_latest();
                 }
             }
         }
-        self.newest_bar = newest;
+        self.bars_seen = BarsSeen::of(bars);
     }
 
     /// The wheel zooms the bars about the right edge; Ctrl/⌘ with the wheel, and a pinch, zoom
@@ -398,10 +437,10 @@ impl ChartCard {
             },
             // A folded pane's strip has no scale: it pans, as the rest of a pane does.
             Region::Plot | Region::Pane | Region::PaneAxis => {
-                let shown = nav.shown.unwrap_or_else(|| PriceRange::new(0.0, 1.0));
+                // Only the main plot has prices to move; a pane scrolls through time.
+                let shown = nav.shown.filter(|_| region == Region::Plot);
                 Kind::Pan {
                     drag: PanGesture::begin(&self.viewport, shown),
-                    vertical: region == Region::Plot && nav.shown.is_some(),
                 }
             }
             Region::PriceAxis if nav.shown.is_some() => Kind::PriceAxis {
@@ -431,14 +470,10 @@ impl ChartCard {
                 scale.stretch(&origin, taller, false);
                 self.set_pane_zoom(id, scale.zoom);
             }
-            Kind::Pan { drag, vertical } => {
+            Kind::Pan { drag } => {
                 // Dragged content follows the pointer: on an inverted scale a drag down shows
                 // lower prices, not higher.
-                let dy = match (*vertical, nav.inverted) {
-                    (false, _) => 0.0,
-                    (true, false) => dy,
-                    (true, true) => -dy,
-                };
+                let dy = if nav.inverted { -dy } else { dy };
                 drag.update(
                     &mut self.viewport,
                     (dx, dy),
@@ -572,6 +607,7 @@ impl ChartCard {
             }
             NavAction::Reset => self.reset_view(),
             NavAction::ScrollToLatest => self.scroll_to_latest(),
+            NavAction::GoTo => self.go_to_requested = true,
         }
         self.viewport.horizontal.clamp(axis);
     }
@@ -581,7 +617,7 @@ impl ChartCard {
     fn set_zoom(&mut self, wanted: usize, forced: usize, axis: BarAxis) {
         let visible = self.viewport.horizontal.visible;
         let next = if wanted == visible { forced } else { wanted };
-        self.viewport.horizontal.visible =
-            next.clamp(MIN_VISIBLE, HorizontalViewport::max_visible(axis));
+        let floor = self.viewport.horizontal.floor();
+        self.viewport.horizontal.visible = next.clamp(floor, HorizontalViewport::max_visible(axis));
     }
 }

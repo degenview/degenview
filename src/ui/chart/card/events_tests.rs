@@ -6,7 +6,8 @@ use super::snapshot_tests::{dumped, settled};
 use super::*;
 use crate::model::ChartCanvas;
 use crate::model::chart::canvas::ButtonVisibility;
-use degenview_calendar::EconomicEvent;
+use crate::model::chart::events::{EventKind, EventRef, Marker};
+use degenview_calendar::{EconomicEvent, Importance};
 use degenview_fundamentals::{CorporateActions, Day, Dividend, Payment, Split};
 use degenview_market_core::calendar::days_from_civil;
 
@@ -90,7 +91,7 @@ fn two_releases(candle: &Kline) -> Vec<EconomicEvent> {
         unit: Default::default(),
         digits: 1,
         exact_time: true,
-        importance: Default::default(),
+        importance: Importance::High,
         sector: None,
     };
     vec![release.clone(), release]
@@ -892,4 +893,34 @@ fn a_half_placed_measurement_survives_a_marker_under_the_pointer() {
     let away = frames(&mut harness, 8);
     assert!(harness.card.measure_drawing().is_some(), "it stays");
     assert!(!says(&away, "Ratio"), "the click pinned nothing");
+}
+
+#[test]
+fn a_marker_is_as_important_as_the_most_important_release_it_holds() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let mut held = two_releases(&weekdays(2)[0]);
+    held[0].importance = Importance::Medium;
+    harness.card.set_releases(Some(Arc::new(held)), vec!["us"]);
+    let marker = |indices: &[usize]| Marker {
+        kind: EventKind::Economic,
+        x: 0.0,
+        row: 0,
+        events: indices
+            .iter()
+            .map(|&index| EventRef {
+                kind: EventKind::Economic,
+                day: Day::from_epoch_days(0),
+                public_ms: Some(0),
+                index,
+            })
+            .collect(),
+    };
+    assert_eq!(
+        harness.card.marker_importance(&marker(&[0])),
+        Importance::Medium
+    );
+    assert_eq!(
+        harness.card.marker_importance(&marker(&[0, 1])),
+        Importance::High
+    );
 }

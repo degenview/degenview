@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 6,
+    "text": {
+      "en": "Crypto market cap charts (TOTAL, TOTAL2, TOTAL3, BTC.D and the rest) now load older candles as you scroll back, instead of stopping after the first 500.",
+      "de": "Charts zur Krypto-Marktkapitalisierung (TOTAL, TOTAL2, TOTAL3, BTC.D und die übrigen) laden beim Zurückscrollen jetzt ältere Kerzen, statt nach den ersten 500 aufzuhören.",
+      "es": "Los gráficos de capitalización del mercado cripto (TOTAL, TOTAL2, TOTAL3, BTC.D y los demás) ahora cargan velas más antiguas al desplazarse hacia atrás, en lugar de detenerse tras las primeras 500.",
+      "ru": "Графики капитализации крипторынка (TOTAL, TOTAL2, TOTAL3, BTC.D и другие) теперь подгружают старые свечи при прокрутке назад, а не обрываются после первых 500.",
+      "zh": "加密货币市值图表（TOTAL、TOTAL2、TOTAL3、BTC.D 等）现在向后滚动时会加载更早的 K 线，不再停在前 500 根。",
+      "hi": "क्रिप्टो मार्केट कैप चार्ट (TOTAL, TOTAL2, TOTAL3, BTC.D और बाकी) अब पीछे स्क्रॉल करने पर पुरानी कैंडल लोड करते हैं, पहली 500 के बाद रुकते नहीं।",
+      "pl": "Wykresy kapitalizacji rynku krypto (TOTAL, TOTAL2, TOTAL3, BTC.D i pozostałe) przy przewijaniu wstecz wczytują teraz starsze świece, zamiast kończyć się po pierwszych 500.",
+      "zh-Hant": "加密貨幣市值圖表（TOTAL、TOTAL2、TOTAL3、BTC.D 等）現在向後捲動時會載入更早的 K 線，不再停在前 500 根。"
+    }
+  }
+]

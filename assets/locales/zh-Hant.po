@@ -52,22 +52,6 @@ msgstr "「{key}」不是此版本支援的 {section} 顏色。"
 msgid "\"{section}\" is not an object, so none of it was read."
 msgstr "「{section}」不是物件，因此沒有讀取其中任何內容。"
 
-#: src/model/labels.rs
-msgid "$100K and up"
-msgstr "$100K 及以上"
-
-#: src/model/labels.rs
-msgid "$10K and up"
-msgstr "$10K 及以上"
-
-#: src/model/labels.rs
-msgid "$1K and up"
-msgstr "$1K 及以上"
-
-#: src/model/labels.rs
-msgid "$1M and up"
-msgstr "$1M 及以上"
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "% of account"
 msgstr "佔帳戶 %"
@@ -14289,6 +14273,10 @@ msgid "Read lines {start}–{end}"
 msgstr "已讀取第 {start}–{end} 行"
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Read all"
+msgstr "全部讀取"
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Read now"
 msgstr "立即讀取"
 
@@ -18664,14 +18652,6 @@ msgstr "上次自動儲存寫入失敗。選擇「儲存版面配置」。"
 msgid "The last price's tag shows the price alone."
 msgstr "最新價標籤僅顯示價格。"
 
-#: src/ui/chart/settings/canvas.rs
-msgid "The dotted line across the chart at the last price."
-msgstr "圖表上最新價位置的橫向點線。"
-
-#: src/ui/chart/settings/canvas.rs
-msgid "The last price's tag on the price axis."
-msgstr "價格軸上的最新價標籤。"
-
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."
 msgstr "近期收盤價的最小平方直線，帶有偏差通道。"
@@ -19961,8 +19941,12 @@ msgid "To share this chart, DegenView uploads its image to {destination}."
 msgstr "要分享此圖表，DegenView 會把它的圖片上傳到 {destination}。"
 
 #: src/ui/drawing/content/sheet.rs
-msgid "To show its text and the author's picture, DegenView sends this post's link to {host}, asks X's embed service for the author's picture and downloads it from X's image server. The few lines and the picture it gets back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
-msgstr "為了顯示貼文文字和作者頭像，DegenView 會把此貼文的連結傳送到 {host}，向 X 的嵌入服務要求作者頭像，並從 X 的圖片伺服器下載。取得的幾行文字和頭像會儲存在卡片上。除此之外不會傳送任何內容：沒有帳號、沒有 Cookie，也不涉及你的圖表。"
+msgid "To show its text and the author's picture, DegenView sends this post's link to {host} and the author's handle to {avatar_host}, a service not run by X. Both see your IP address. The few lines and the picture they send back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
+msgstr "為了顯示貼文文字和作者頭像，DegenView 會把此貼文的連結傳送到 {host}，並把作者的使用者名稱傳送到 {avatar_host}（並非由 X 營運的服務）。兩者都能看到你的 IP 位址。傳回的幾行文字和頭像會保存在卡片上。除此之外不會傳送任何內容：沒有帳戶、沒有 Cookie，也沒有任何與你的圖表有關的資訊。"
+
+#: src/ui/drawing/content/sheet.rs
+msgid "Avatars provided by Unavatar"
+msgstr "頭像由 Unavatar 提供"
 
 #: src/model/alert/feed.rs src/model/mcp/activity.rs
 #: src/ui/chart/symbol_picker/options/rows.rs
@@ -22504,6 +22488,10 @@ msgstr "{allowed} / {total}"
 msgid "{amount} (spend)"
 msgstr "{amount}（花費）"
 
+#: src/model/labels.rs
+msgid "{amount} and up"
+msgstr "{amount} 及以上"
+
 #: src/ui/chart/table_view.rs
 msgid "{amount} bar"
 msgid_plural "{amount} bars"
@@ -24939,6 +24927,16 @@ msgctxt "order side in a sentence"
 msgid "SELL"
 msgstr "賣出"
 
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "shares"
+msgstr "份"
+
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "units"
+msgstr "單位"
+
 #: src/ui/trade/order_sheet/form.rs
 msgctxt "order size"
 msgid "Amount"
@@ -26183,8 +26181,8 @@ msgid "Sign in to Claude Code: run `claude auth login`."
 msgstr "請登入 Claude Code：執行 `claude auth login`。"
 
 #: src/ui/doji/
-msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
-msgstr "你的訊息以及 Doji 為回答而讀取的內容（價格、繪圖、腳本和圖表圖片）會由這台電腦上的 Claude Code 使用你自己的 Claude 登入傳送給 Anthropic，Doji 不會看到也不會儲存該登入。訂閱可用於什麼由 Anthropic 決定：如有疑問，請改用 API 金鑰。"
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), go to whoever answers: your AI provider from Settings ▸ AI, or Anthropic through Claude Code under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key."
+msgstr "您的訊息，以及 Doji 為回答而讀取的內容（價格、繪圖、指令碼和圖表圖片），會傳給回答方：設定 ▸ AI 中的 AI 供應商，或透過 Claude Code、以您自己的 Claude 登入傳給 Anthropic；Doji 從不查看或儲存該登入資訊。訂閱可用於什麼由 Anthropic 決定：如有疑問，請使用 API 金鑰。"
 
 #: src/ui/doji/transcript.rs
 msgid "Asked"
@@ -27145,6 +27143,14 @@ msgstr "MetaTrader 使用券商時間標記 K 線。僅當 K 線顯示在錯誤�
 msgid "Not a MetaTrader 5 symbol like EURUSD"
 msgstr "不是 EURUSD 這樣的 MetaTrader 5 標的"
 
+#: src/model/watchlist/text.rs
+msgid "CoinGecko coins are written by their id, like bitcoin or wrapped-bitcoin"
+msgstr "CoinGecko 幣種以其 ID 書寫，例如 bitcoin 或 wrapped-bitcoin"
+
+#: src/model/watchlist/text.rs
+msgid "DEXScreener markets are written as a pool address, like solana/ADDRESS"
+msgstr "DEXScreener 市場以流動性池地址書寫，例如 solana/地址"
+
 #: src/service/provider_message.rs
 #: src/ui/settings/metatrader.rs
 msgid "Open MetaTrader 5 and sign in to see its prices"
@@ -27570,10 +27576,145 @@ msgstr "模擬金鑰只讀取和交易模擬帳戶。不涉及真實資金。"
 msgid "Buy & hold"
 msgstr "買入並持有"
 
+#: src/ui/pine/metric_help.rs
+msgid "Profit of the closed trades after costs. The percentage also counts open positions."
+msgstr "已平倉交易扣除成本後的獲利。百分比還計入未平倉部位。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Share of the closed trades that made money. How large the wins and losses are matters as much."
+msgstr "已平倉交易中獲利交易的占比。獲利和虧損的大小同樣重要。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Total gains divided by total losses. Above 1 the trades made money, below 1 they lost it."
+msgstr "總獲利除以總虧損。大於 1 表示交易賺錢，小於 1 表示虧錢。"
+
+#: src/ui/pine/metric_help.rs
+msgid "The largest fall of the equity from a peak, in percent of that peak and in money. Smaller is better."
+msgstr "權益從高點的最大跌幅，以該高點的百分比和金額表示。越小越好。"
+
+#: src/ui/pine/metric_help.rs
+msgid "How many trades were closed. The fewer there are, the less the other figures prove. A partial exit counts as a trade of its own."
+msgstr "已平倉的交易數量。數量越少，其他數據的說服力越弱。部分平倉算作單獨一筆交易。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Net profit per closed trade. A small one can vanish with higher costs."
+msgstr "每筆已平倉交易的淨利。數額較小時，成本一高就可能消失。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Gain or loss of the positions still open at the last bar. It is not final until they close."
+msgstr "最後一根 K 線時仍未平倉的部位損益。平倉之前並非最終結果。"
+
+#: src/ui/pine/metric_help.rs
+msgid "The account at the last bar, open positions included."
+msgstr "最後一根 K 線時的帳戶權益，包含未平倉部位。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Return from buying at the first trade's entry price and holding to the last bar, without costs."
+msgstr "以首筆交易的進場價買入並持有到最後一根 K 線的報酬，不計成本。"
+
+#: src/ui/pine/metric_help.rs
+msgid "What each order is charged, as the script sets it. With none, the result leaves out fees a real account pays."
+msgstr "腳本設定的每筆委託費用。若為無，結果未計入真實帳戶要支付的費用。"
+
+#: src/ui/pine/metric_help.rs
+msgid "How many ticks worse market and stop orders fill, as the script sets it. With none, the result assumes perfect fills."
+msgstr "腳本設定的市價單和停損單成交價變差的跳動點數。若為無，結果假設成交價完全理想。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Average monthly return of the trades above the risk-free rate, divided by how much the returns vary. Runs under three months use daily returns. Needs at least two trades. Higher is better."
+msgstr "交易的月均報酬率超出無風險利率的部分，除以報酬率的波動。執行不足三個月時使用日報酬率。至少需要兩筆交易。越高越好。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Like the Sharpe ratio, but only returns below the risk-free rate count as risk. Higher is better."
+msgstr "與夏普比率類似，但只有低於無風險利率的報酬率才算作風險。越高越好。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Yearly growth divided by the deepest fall from a peak in percent. Above 1 a year's growth exceeds that fall, below 0 the account shrank."
+msgstr "年成長率除以從高點的最深百分比跌幅。大於 1 表示一年的成長超過該跌幅，小於 0 表示帳戶縮水。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Returns of the good days added up, divided by those of the bad days, open positions included. Above 1 the good days outweigh the bad. A bar longer than a day counts as one."
+msgstr "獲利日的報酬率總和除以虧損日的報酬率總和，包含未平倉部位。大於 1 表示獲利日占優。長於一天的 K 線按一天計算。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Growth of the account per year, compounded, over all the bars of the run, those before the first trade included."
+msgstr "帳戶每年的複合成長率，以執行的全部 K 線計算，包括首筆交易之前的 K 線。"
+
+#: src/ui/pine/metric_help.rs
+msgid "How much the daily returns vary, scaled to a year, open positions included. Lower means a steadier account. A bar longer than a day gives one return."
+msgstr "日報酬率的波動幅度，折算為全年，包含未平倉部位。越低表示帳戶越平穩。長於一天的 K 線產生一個報酬率。"
+
+#: src/ui/pine/metric_help.rs
+msgid "What the account made, divided by its largest drawdown in money. Above 1 it made more than that fall, below 0 it lost."
+msgstr "帳戶的獲利除以其最大回撤金額。大於 1 表示獲利超過該跌幅，小於 0 表示虧損。"
+
+#: src/ui/pine/metric_help.rs
+msgid "The average winning trade divided by the average losing one. Below 1 the strategy has to win more often than it loses."
+msgstr "平均獲利交易除以平均虧損交易。小於 1 時，策略贏的次數必須多於輸的次數。"
+
+#: src/ui/pine/metric_help.rs
+msgid "The middle result of the simulation: half the runs ended above it, half below."
+msgstr "模擬的中位結果：一半的模擬高於它，一半低於它。"
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or worse."
+msgstr "約 5% 的模擬以此結果或更差的結果結束。"
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or better."
+msgstr "約 5% 的模擬以此結果或更好的結果結束。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Share of the runs that ended with less than the starting capital. Zero does not rule out a loss in trading."
+msgstr "結束時低於初始資金的模擬占比。為零也不能排除實際交易虧損。"
+
+#: src/ui/pine/metric_help.rs
+msgid "The middle of the runs' largest drawdowns: half of them fell deeper."
+msgstr "各次模擬最大回撤的中位數：一半的模擬跌得更深。"
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs fell deeper than this at some point."
+msgstr "約 5% 的模擬曾跌得比這更深。"
+
 #: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
-msgid "Sharpe ratio"
+msgid "CAGR and Calmar need a run of 30 days, Omega and annual volatility 30 daily returns."
+msgstr "年複合成長率和卡瑪比率需要 30 天的執行，歐米伽比率和年化波動率需要 30 個日報酬率。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Annual volatility"
+msgstr "年化波動率"
+
+#: src/ui/pine/metric_help.rs
+msgid "Avg win / avg loss"
+msgstr "平均獲利 / 平均虧損"
+
+#: src/ui/pine/metric_help.rs
+msgid "CAGR"
+msgstr "年複合成長率"
+
+#: src/ui/pine/metric_help.rs
+msgid "Calmar"
+msgstr "卡瑪比率"
+
+#: src/ui/pine/metric_help.rs
+msgid "Omega"
+msgstr "歐米伽比率"
+
+#: src/ui/pine/metric_help.rs
+msgid "Recovery factor"
+msgstr "恢復因子"
+
+#: src/pine_studio/drawer/figures.rs
+msgid "Risk and return"
+msgstr "風險與報酬"
+
+#: src/ui/pine/metric_help.rs
+msgid "Sharpe"
 msgstr "夏普比率"
+
+#: src/ui/pine/metric_help.rs
+msgid "Sortino"
+msgstr "索提諾比率"
 
 #: src/pine_studio/drawer/figures.rs
 #: src/ui/pine/report.rs
@@ -27802,3 +27943,217 @@ msgstr "無法移除憑證：{error}"
 #: src/host/settings/forms.rs
 msgid "The credentials could not be saved: {error}"
 msgstr "無法儲存憑證：{error}"
+
+msgid "Go to date"
+msgstr "跳至日期"
+
+msgid "Go to date…"
+msgstr "跳至日期…"
+
+msgid "Go to"
+msgstr "跳至"
+
+msgid "Custom range"
+msgstr "自訂範圍"
+
+msgid "Enter the date as YYYY-MM-DD."
+msgstr "請依 YYYY-MM-DD 格式輸入日期。"
+
+msgid "Enter the date as YYYY-MM-DD and the time as HH:MM."
+msgstr "請依 YYYY-MM-DD 格式輸入日期，依 HH:MM 格式輸入時間。"
+
+msgid "The start of the range is after its end."
+msgstr "範圍的開始時間晚於結束時間。"
+
+msgid "Loading older history…"
+msgstr "正在載入更早的歷史資料…"
+
+msgid "Older history could not be loaded. Try again."
+msgstr "無法載入更早的歷史資料。請再試一次。"
+
+msgid "This chart has no bars that far back, so it went to the oldest one."
+msgstr "此圖表沒有那麼早的 K 線，因此已跳至最早的一根。"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "以熱力圖顯示"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "以清單顯示"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price labels"
+msgstr "最高價和最低價標籤"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price lines"
+msgstr "最高價和最低價線"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "High and low"
+msgstr "最高價和最低價"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The newest price: its label on the price axis and its line across the chart. It takes the color of the price change."
+msgstr "最新價：價格軸上的標籤和橫貫圖表的線。顏色隨價格漲跌變化。"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The highest and lowest prices in view: their labels on the price axis and their lines across the chart."
+msgstr "可見範圍內的最高價和最低價：價格軸上的標籤和橫貫圖表的線。"
+
+#: src/model/labels.rs
+msgctxt "highest price tag"
+msgid "High"
+msgstr "高"
+
+#: src/model/labels.rs
+msgctxt "lowest price tag"
+msgid "Low"
+msgstr "低"
+
+#: src/pine_studio/drawer/intro.rs
+msgid "An error stops the script from running."
+msgstr "有錯誤時腳本無法執行。"
+
+#: src/pine_studio/drawer/intro.rs
+msgid "A warning lets it run."
+msgstr "只有警告時腳本仍可執行。"
+
+#: src/ui/chart/card/events.rs
+msgid "Hide news on chart"
+msgstr "在圖表上隱藏新聞"
+
+#: src/ui/chart/card/events.rs
+msgid "Latest news"
+msgstr "最新消息"
+
+#: src/ui/chart/settings/events.rs
+msgid "A lightning bolt on the newest bar when a story about the market is less than a day old."
+msgstr "當有不到一天的市場相關新聞時，最新的 K 線上會顯示閃電圖示。"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide News"
+msgstr "隱藏新聞"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show News"
+msgstr "顯示新聞"
+
+#: src/ui/news/mod.rs
+msgid "{time} · {publisher}"
+msgstr "{time} · {publisher}"
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for the markets of this watchlist."
+msgstr "此自選清單中的市場沒有新聞。"
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for this market."
+msgstr "此市場沒有新聞。"
+
+#: src/ui/news/panel/mod.rs
+msgid "{symbol} • News"
+msgstr "{symbol} • 新聞"
+
+#: src/ui/news/panel/mod.rs
+msgid "News"
+msgstr "新聞"
+
+#: src/ui/news/panel/mod.rs
+msgid "Close news"
+msgstr "關閉新聞"
+
+#: src/ui/news/panel/mod.rs
+msgid "Providers"
+msgstr "供應商"
+
+#: src/ui/news/panel/mod.rs
+msgid "All providers"
+msgstr "所有供應商"
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading older stories…"
+msgstr "正在載入較早的新聞…"
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading news…"
+msgstr "正在載入新聞…"
+
+#: src/ui/news/panel/mod.rs
+msgid "News could not be loaded."
+msgstr "無法載入新聞。"
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories yet."
+msgstr "尚無新聞。"
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories from the chosen providers."
+msgstr "所選供應商沒有新聞。"
+
+#: src/ui/news/panel/mod.rs
+msgctxt "news scope"
+msgid "All"
+msgstr "全部"
+
+#: src/ui/news/popover.rs
+msgid "Latest updates"
+msgstr "最新動態"
+
+#: src/ui/news/popover.rs
+msgid "See all news"
+msgstr "查看所有新聞"
+
+#: src/ui/news/story.rs
+msgid "Next story"
+msgstr "下一則新聞"
+
+#: src/ui/news/story.rs
+msgid "Previous story"
+msgstr "上一則新聞"
+
+#: src/ui/news/story.rs
+msgid "Back to the news"
+msgstr "返回新聞"
+
+#: src/ui/news/story.rs
+msgid "{date} · {length}"
+msgstr "{date} · {length}"
+
+#: src/ui/news/story.rs
+msgid "Read the full story at {publisher}"
+msgstr "到 {publisher} 閱讀全文"
+
+#: src/ui/news/story.rs
+msgid "{count} min read"
+msgid_plural "{count} min read"
+msgstr[0] "閱讀時間 {count} 分鐘"
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "A template with that name already exists. Replacing it gives it this chart's current look. Charts that already use it keep theirs."
+msgstr "已存在同名範本。取代後，它會採用此圖表目前的外觀。已使用該範本的圖表保持各自的外觀。"
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "Replaced “{name}”."
+msgstr "已取代「{name}」。"
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Mixed"
+msgstr "混合"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Logs cleared"
+msgstr "日誌已清除"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "New messages appear here as the script writes them."
+msgstr "腳本寫入新訊息後，會顯示在這裡。"
+
+#: src/ui/chart/settings/events.rs
+msgid "Medium-importance releases"
+msgstr "中重要性公布"
+
+#: src/ui/chart/settings/events.rs
+msgid "Marked in amber; the important ones are red."
+msgstr "以琥珀色標示；重要的以紅色標示。"

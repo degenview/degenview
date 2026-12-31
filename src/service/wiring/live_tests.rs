@@ -2945,6 +2945,66 @@ fn live_crypto_cap_join_steps() {
     }
 }
 
+/// Scrolling back on the indices, as a chart does it: page after page of daily and 12-hour candles
+/// to the start of the history, each ending where the one before began, with no candle far from
+/// its neighbours; and one page of the indices that read coin histories too.
+#[test]
+#[ignore = "needs the network and takes minutes"]
+fn live_crypto_cap_pages_back_to_the_start_of_the_history() {
+    let source = DataSource::CryptoCap;
+    let fetch = |id: &str, request: CandleRequest<'_>| {
+        venues()
+            .venue(source)
+            .candles()
+            .fetch(&request)
+            .unwrap_or_else(|error| panic!("{id}: {error:?}"))
+    };
+    for (id, timeframe, pages) in [
+        ("TOTAL2", Timeframe::DAY_1, usize::MAX),
+        ("TOTAL2", Timeframe::parse("12h").unwrap(), usize::MAX),
+        ("TOTAL2", Timeframe::parse("4h").unwrap(), 3),
+        ("USDT.D", Timeframe::DAY_1, 2),
+        ("OTHERS.D", Timeframe::DAY_1, 2),
+    ] {
+        let market = symbol(source, id);
+        let mut held = fetch(id, CandleRequest::latest(&market, timeframe, 500));
+        for _ in 0..pages {
+            let end = held[0].open_time;
+            let mut page = fetch(
+                id,
+                CandleRequest::between(&market, timeframe, 0, end, 1_000),
+            );
+            if page.is_empty() {
+                break;
+            }
+            assert!(page.iter().all(|candle| candle.open_time < end), "{id}");
+            page.append(&mut held);
+            held = page;
+        }
+        println!(
+            "{id} {}: {} candles from {}",
+            timeframe.label(),
+            held.len(),
+            degenview_market_core::calendar::iso8601(held[0].open_time)
+        );
+        let gap = held
+            .windows(2)
+            .map(|pair| (pair[1].open_time - pair[0].open_time) / timeframe.nominal_ms())
+            .max();
+        println!("  longest step between candles: {gap:?} candles");
+        // A dominance or a cap does not leave its neighbours by half within one candle, from 2019
+        // on. The market itself did before.
+        for candle in held.iter().filter(|c| c.open_time >= 1_546_300_800_000) {
+            let body = candle.open.max(candle.close);
+            assert!(
+                candle.high < body * 1.5,
+                "{id} {}: {candle:?}",
+                timeframe.label()
+            );
+        }
+    }
+}
+
 /// CoinMarketCap's website data, through the app's own wiring: each index at 5 minutes, 1 hour and
 /// 1 day (cut by what the endpoint answers: no key, a second apart), its search and its prices.
 /// Run with `--nocapture` to see the newest values.
@@ -3078,7 +3138,8 @@ fn live_crypto_cap_serves_every_index_at_five_minutes_one_hour_and_one_day() {
 }
 
 /// Polymarket's price history moved from the CLOB (retired, `410 Gone`) to the data API's
-/// `/v2/prices-history`: the busiest live market still draws a line at a minute, an hour and a day.
+/// `/v2/prices-history`: the busiest live market still draws a line at a minute, an hour, a day, a
+/// week and a month.
 #[test]
 #[ignore = "needs the network"]
 fn live_polymarket_serves_a_price_line_from_the_data_api() {
@@ -3091,11 +3152,21 @@ fn live_polymarket_serves_a_price_line_from_the_data_api() {
         .map(|hit| hit.full_symbol)
         .next()
         .expect("a live market");
-    for timeframe in [Timeframe::MINUTE_1, Timeframe::HOUR_1, Timeframe::DAY_1] {
+    for timeframe in [
+        Timeframe::MINUTE_1,
+        Timeframe::HOUR_1,
+        Timeframe::DAY_1,
+        Timeframe::WEEK_1,
+        Timeframe::MONTH_1,
+    ] {
         let line = fetch_klines(DataSource::Polymarket, &token, timeframe, 300)
             .unwrap_or_else(|error| panic!("{timeframe} of {token}: {error:?}"));
         // A market under a day old has one daily point: the newest.
-        let wanted = if timeframe == Timeframe::DAY_1 { 1 } else { 2 };
+        let wanted = if timeframe.nominal_ms() >= Timeframe::DAY_1.nominal_ms() {
+            1
+        } else {
+            2
+        };
         assert!(line.len() >= wanted, "{timeframe}: {} points", line.len());
         assert!(
             line.iter().all(|point| (0.0..=1.0).contains(&point.close)),

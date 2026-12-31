@@ -454,11 +454,7 @@ pub(super) fn detail_panel(
     let moved = if direction == Direction::Flat {
         quote::percent_text(shown, Some(source))
     } else {
-        format!(
-            "{} {}",
-            quote::change_text(shown, Some(source), format),
-            quote::percent_text(shown, Some(source))
-        )
+        quote::move_figures(shown, Some(source), format).join(" ")
     };
     let galley = kit::galley(
         ui,

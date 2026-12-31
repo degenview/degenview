@@ -5,15 +5,15 @@
 mod tests;
 
 use crate::service::net::http::{self, Retry};
-use degenview_calendar::{Country, EconomicEvent, Error, biquote};
+use degenview_calendar::{Country, EconomicEvent, Error, Importance, biquote};
 
 fn get(url: &str) -> Result<String, Error> {
     http::get_text(url, &[], Retry::Transient).map_err(|error| Error::Fetch(error.to_string()))
 }
 
-/// Every important release of the provider's window around `now_ms`, oldest first.
-pub fn fetch(now_ms: i64) -> Result<Vec<EconomicEvent>, Error> {
-    biquote::fetch(now_ms, &get)
+/// Every release of the provider's window around `now_ms` rated `at_least`, oldest first.
+pub fn fetch(now_ms: i64, at_least: Importance) -> Result<Vec<EconomicEvent>, Error> {
+    biquote::fetch(now_ms, at_least, &get)
 }
 
 /// Every release of the week from `monday` (a day counted from 1970), whatever its rating.

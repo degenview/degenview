@@ -43,7 +43,7 @@ fn every_source_has_the_venue_that_names_it() {
 }
 
 #[test]
-fn a_time_range_of_candles_is_asked_of_twenty_five_venues() {
+fn a_time_range_of_candles_is_asked_of_thirty_one_venues() {
     assert_eq!(
         having(|venue| venue.candles().serves_ranges()),
         [
@@ -75,6 +75,7 @@ fn a_time_range_of_candles_is_asked_of_twenty_five_venues() {
             Deriv,
             Vci,
             Moex,
+            CryptoCap,
             Formula,
             Custom
         ]

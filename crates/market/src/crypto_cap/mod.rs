@@ -6,8 +6,9 @@
 //! charts never read the Pro API key the gauges of [`crate::cmc`] use. Its readings are price
 //! samples, folded into candles the way CoinGecko's are
 //! ([`degenview_market_core::market::samples`]): five-minute readings serve candles of a whole
-//! number of five minutes, hourly readings whole hours, daily readings whole days. There is no
-//! older-history paging: a chart asks for as many candles as it shows.
+//! number of five minutes, hourly readings whole hours, daily readings whole days. A chart asks
+//! for the newest candles and pages back from them to the start of the history; a page is built by
+//! the same rule as the newest candles, only up to where it ends.
 //!
 //! **One model for what a candle is made of** (`plan`): the finest readings that cover it, never
 //! two spacings in one candle, open or closed. The series is cut at fixed candle starts into a
@@ -47,14 +48,14 @@ use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
 use super::ports::http::Pace;
 use super::venue::Venue;
-use super::venue::candles::{Candles, NewestCandles};
+use super::venue::candles::{CandleRequest, CandleSource, Candles, Span as CandleSpan};
 use super::venue::info::{Caching, OlderPages, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use crate::error::{ErrorKind, ProviderError};
 use degenview_market_core::market::crypto_cap::{
     self, BITCOIN_ID, Coin, CoinCap, Coins, Composition, CryptoCap as Index, ETHER_ID, HELD_FOR_MS,
-    Month, Needs, PAST_SHARES, PastShares, Reading, TETHER_ID, TRADINGVIEW, altcoin_shares,
+    History, Needs, PAST_SHARES, PastShares, Reading, TETHER_ID, TRADINGVIEW, altcoin_shares,
     lacks_ether, leaders, with_ether, with_others, with_tether,
 };
 use degenview_market_core::market::samples;
@@ -71,7 +72,7 @@ pub struct CryptoCap {
     clock: Arc<dyn Clock>,
     cache: Arc<dyn CacheStore>,
     /// What the past is scaled by ([`TRADINGVIEW`]).
-    history: &'static [Month],
+    history: History<'static>,
     /// The excluded coins' share of the days that need no request ([`PAST_SHARES`]).
     past: PastShares,
     /// Whether a round of prices has been asked for since the start.
@@ -113,7 +114,8 @@ static INFO: VenueInfo = VenueInfo {
     id: DataSource::CryptoCap,
     // Each window of readings is kept on its own, so a series is cheap to build again.
     caching: Caching::Never,
-    older_pages: OlderPages::Reuse,
+    // Built again from the kept windows, which also follows the factors and spacings as they move.
+    older_pages: OlderPages::Refetch,
     pace: Some(PACE),
 };
 
@@ -123,7 +125,7 @@ impl Venue for CryptoCap {
     }
 
     fn candles(&self) -> Candles<'_> {
-        Candles::Newest(self)
+        Candles::Ranged(self)
     }
 
     fn search(&self) -> &dyn SymbolSearch {
@@ -135,28 +137,61 @@ impl Venue for CryptoCap {
     }
 }
 
-impl NewestCandles for CryptoCap {
-    fn fetch_newest(
-        &self,
-        symbol: &VenueSymbol,
-        timeframe: Timeframe,
-        count: usize,
-    ) -> Result<Vec<Kline>, ProviderError> {
-        let index = index_of(symbol)?;
+impl CandleSource for CryptoCap {
+    fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
+        let index = index_of(request.symbol)?;
+        let timeframe = request.timeframe;
         let coarse = Interval::for_timeframe(timeframe)
             .ok_or_else(|| ProviderError::unsupported(DataSource::CryptoCap, timeframe))?;
         let now = self.clock.now_ms();
-        let from = now - count as i64 * timeframe.nominal_ms();
-        let spans = plan::plan(coarse, timeframe, from, now);
+        let nominal = timeframe.nominal_ms();
+        // The candles that open in `[start_ms, end_ms)` are wanted, made of the readings of
+        // `[from, to]`.
+        let (start_ms, end_ms, from, to) = match request.span {
+            CandleSpan::Latest(count) => {
+                let from = now - count as i64 * nominal;
+                (i64::MIN, i64::MAX, from, now)
+            }
+            CandleSpan::Between {
+                start_ms,
+                end_ms,
+                max,
+            } => {
+                if end_ms <= HISTORY_START_MS {
+                    return Ok(Vec::new());
+                }
+                let to = end_ms.min(now);
+                // One more than wanted, whose close is the first one's open.
+                let reach = (max as i64).saturating_add(1).saturating_mul(nominal);
+                let from = to
+                    .saturating_sub(reach)
+                    .max(start_ms.saturating_sub(nominal));
+                (start_ms, end_ms, from, to)
+            }
+        };
+        let spans = plan::plan(coarse, timeframe, from, to, now);
         let finest = spans.last().map(|span| span.interval);
-        let (mut readings, first_window) = self.read_spans(spans, from, now)?;
-        if finest != Some(Interval::Minutes5) {
+        let (mut readings, first_window) = self.read_spans(spans, (from, to), now)?;
+        // A page that ends in the past has no open candle to close on the figure of now.
+        if finest != Some(Interval::Minutes5) && end_ms > now {
             self.push_newest(&mut readings, now);
         }
+        // Before the first reading the website answers, an older page has none.
+        if readings.is_empty() && matches!(request.span, CandleSpan::Between { .. }) {
+            return Ok(Vec::new());
+        }
         let composition = self.composition()?;
-        let (readings, _) = self.completed(index.needs(), &composition, from, now, readings)?;
+        let (readings, _) =
+            self.completed(index.needs(), &composition, (from, to), now, readings)?;
         let readings = self.counted(&composition, &readings)?;
-        candles(index, timeframe, count, first_window, &readings)
+        let mut candles = candles(index, timeframe, first_window, &readings);
+        candles.retain(|candle| candle.open_time >= start_ms && candle.open_time < end_ms);
+        candles.drain(..candles.len().saturating_sub(request.span.count()));
+        // An empty page is the start of this index's history; an empty chart is an error.
+        if candles.is_empty() && matches!(request.span, CandleSpan::Latest(_)) {
+            return Err(ProviderError::new(DataSource::CryptoCap, ErrorKind::NoData));
+        }
+        Ok(candles)
     }
 }
 
@@ -168,7 +203,7 @@ impl CryptoCap {
     fn read_spans(
         &self,
         mut spans: Vec<Span>,
-        from_ms: i64,
+        (from_ms, to_ms): (i64, i64),
         now_ms: i64,
     ) -> Result<(Vec<Reading>, Option<i64>), ProviderError> {
         let mut taken: Vec<Vec<Reading>> = Vec::new();
@@ -194,7 +229,7 @@ impl CryptoCap {
                 }
                 Err(error) if index == 0 => return Err(error),
                 _ => {
-                    spans[index - 1] = spans[index - 1].absorbing(&span, from_ms, now_ms);
+                    spans[index - 1] = spans[index - 1].absorbing(&span, from_ms, to_ms);
                 }
             }
         }
@@ -239,7 +274,7 @@ impl CryptoCap {
         &self,
         needs: Needs,
         composition: &Composition,
-        from_ms: i64,
+        (from_ms, to_ms): (i64, i64),
         now_ms: i64,
         mut readings: Vec<Reading>,
     ) -> Result<(Vec<Reading>, i64), ProviderError> {
@@ -251,7 +286,7 @@ impl CryptoCap {
             None => Ok((readings, i64::MAX)),
             Some(Coins::Tether) => {
                 let (hourly, daily) =
-                    self.coin_history(TETHER_ID, grid, (from_ms, now_ms), now_ms)?;
+                    self.coin_history(TETHER_ID, grid, (from_ms, to_ms), now_ms)?;
                 let heard = hourly.last().or(daily.last()).map(|cap| cap.time_ms);
                 Ok((
                     with_tether(&readings, &hourly, &daily),
@@ -270,25 +305,29 @@ impl CryptoCap {
                 }
                 let from_ms = from_ms.max(end - HELD_FOR_MS);
                 // Each coin over the span it may have been among them; one in the listing's ten
-                // that the list does not have up to now, over as much of the chart as reaches now.
+                // that the list does not have up to now, over as much of the chart as is asked for.
                 let mut spans: BTreeMap<u64, (i64, i64)> = BTreeMap::new();
-                for (id, from, to) in leaders(from_ms, now_ms) {
+                for (id, from, to) in leaders(from_ms, to_ms) {
                     let span = spans.entry(id).or_insert((from, to));
                     *span = (span.0.min(from), span.1.max(to));
                 }
                 for id in composition.leader_ids {
                     if ![0, BITCOIN_ID, ETHER_ID].contains(&id) {
-                        let span = spans.entry(id).or_insert((from_ms, now_ms));
-                        span.1 = now_ms;
+                        let span = spans.entry(id).or_insert((from_ms, to_ms));
+                        span.1 = to_ms;
                     }
                 }
                 // The whole market the shares are of, at the spacing of the coins' points and
                 // not of the chart.
                 let hourly_from = grid.max(from_ms - Interval::Hour1.spacing_ms());
-                let hourly_market = self.market(Interval::Hour1, (hourly_from, now_ms), now_ms)?;
+                let hourly_market = if to_ms >= hourly_from {
+                    self.market(Interval::Hour1, (hourly_from, to_ms), now_ms)?
+                } else {
+                    Vec::new()
+                };
                 let daily_market = if from_ms - Interval::Hour1.spacing_ms() < hourly_from {
                     let from = from_ms - Interval::Day1.spacing_ms();
-                    self.market(Interval::Day1, (from, hourly_from), now_ms)?
+                    self.market(Interval::Day1, (from, hourly_from.min(to_ms)), now_ms)?
                 } else {
                     Vec::new()
                 };
@@ -403,23 +442,20 @@ pub(crate) fn index_of(symbol: &VenueSymbol) -> Result<&'static Index, ProviderE
         .ok_or_else(|| ProviderError::new(DataSource::CryptoCap, ErrorKind::UnknownSymbol))
 }
 
-/// The newest `count` candles of `index` the readings of `windows` make. A candle opens where the
+/// The candles of `index` the readings of `windows` make, oldest first. A candle opens where the
 /// one before it closed, which the readings do not say of their first bucket when the windows do
 /// not reach the start of the history: that one is cut by the first window, so it is left out
 /// (unless it is all there is), and a candle is the same whichever window it was asked in.
 fn candles(
     index: &Index,
     timeframe: Timeframe,
-    count: usize,
     first_window_start: Option<i64>,
     readings: &[Reading],
-) -> Result<Vec<Kline>, ProviderError> {
-    let candles = samples::fold_samples(&index.samples(readings), timeframe);
-    if candles.is_empty() {
-        return Err(ProviderError::new(DataSource::CryptoCap, ErrorKind::NoData));
-    }
+) -> Vec<Kline> {
+    let mut candles = samples::fold_samples(&index.samples(readings), timeframe);
     let reaches_start = first_window_start.is_some_and(|start| start <= HISTORY_START_MS);
-    let unanchored = usize::from(!reaches_start && candles.len() > 1);
-    let start = candles.len().saturating_sub(count).max(unanchored);
-    Ok(candles[start..].to_vec())
+    if !reaches_start && candles.len() > 1 {
+        candles.remove(0);
+    }
+    candles
 }

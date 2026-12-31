@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "Settings ▸ Custom Sources has a “Read all” button that asks every source that is switched on for new data at once. It sits above the list, next to “Add a source”.",
+      "de": "Einstellungen ▸ Eigene Quellen hat die Schaltfläche „Alle lesen“, die alle eingeschalteten Quellen auf einmal nach neuen Daten fragt. Sie steht über der Liste, neben „Quelle hinzufügen“.",
+      "es": "Ajustes ▸ Fuentes propias tiene el botón “Leer todo”, que pide datos nuevos a todas las fuentes activadas a la vez. Está encima de la lista, junto a “Añadir una fuente”.",
+      "hi": "सेटिंग्स ▸ कस्टम स्रोत में “सब पढ़ें” बटन है, जो सभी चालू स्रोतों से एक साथ नया डेटा माँगता है। यह सूची के ऊपर, “स्रोत जोड़ें” के बगल में है।",
+      "pl": "Ustawienia ▸ Własne źródła mają przycisk „Odczytaj wszystko”, który prosi wszystkie włączone źródła o nowe dane naraz. Znajduje się nad listą, obok „Dodaj źródło”.",
+      "ru": "В разделе «Настройки ▸ Свои источники» появилась кнопка «Прочитать все»: она запрашивает новые данные сразу у всех включённых источников. Кнопка находится над списком, рядом с «Добавить источник».",
+      "zh": "设置 ▸ 自定义数据源新增“全部读取”按钮，可一次向所有已启用的数据源获取新数据。按钮位于列表上方，在“添加数据源”旁边。",
+      "zh-Hant": "設定 ▸ 自訂資料來源新增「全部讀取」按鈕，可一次向所有已啟用的資料來源取得新資料。按鈕位於清單上方，在「新增資料來源」旁邊。"
+    }
+  }
+]

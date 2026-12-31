@@ -330,9 +330,18 @@ impl PaperInstrument {
     }
 
     /// The market's name as it is shown: `EURUSD` for the `eurusd` Tiingo files it under. The
-    /// raw `symbol` is the id, which is not always how a name is written.
+    /// raw `symbol` is the id, which is not always how a name is written, and where it says
+    /// nothing at all the market goes by [`Self::display_name`].
     pub fn written(&self) -> String {
-        self.source.display_symbol(&self.symbol)
+        match self.given_name() {
+            Some(name) if self.source.is_opaque(&self.symbol) => name.to_owned(),
+            _ => self.source.readable_symbol(&self.symbol),
+        }
+    }
+
+    /// [`Self::display_name`], where it is more than the id over again.
+    pub fn given_name(&self) -> Option<&str> {
+        Some(self.display_name.as_str()).filter(|name| !name.is_empty() && *name != self.symbol)
     }
 
     /// What the market's prices are written in. Read from the market every time and never
@@ -345,6 +354,16 @@ impl PaperInstrument {
     /// in cents.
     pub fn money_currency(&self) -> String {
         self.source.money_currency(&self.symbol)
+    }
+
+    /// The price a given one means. A step written in fewer places than it has (a Treasury's,
+    /// [`Contract::typed`]) is that step, so a price can be given as the app shows it.
+    ///
+    /// [`Contract::typed`]: degenview_market_core::market::contract::Contract::typed
+    pub fn typed_price(&self, value: f64) -> f64 {
+        self.source
+            .contract(&self.symbol)
+            .map_or(value, |contract| contract.typed(value))
     }
 }
 

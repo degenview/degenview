@@ -565,6 +565,15 @@ impl Geometry {
         }
     }
 
+    /// Whether its anchors are points on bars. The corner of a picture or a post's card is wherever
+    /// its size puts it, and strokes from before `smooth` were thinned between bars.
+    pub fn stands_on_bars(&self) -> bool {
+        !matches!(
+            self,
+            Self::Highlighter { smooth: false, .. } | Self::Image(_) | Self::Card { .. }
+        )
+    }
+
     /// Every anchor, in the order they were placed.
     pub fn anchors(&self) -> Vec<Anchor> {
         match self {
@@ -1511,6 +1520,14 @@ impl Drawing {
         }
     }
 
+    /// [`Geometry::stands_on_bars`] for any drawing.
+    pub fn stands_on_bars(&self) -> bool {
+        match self {
+            Self::Brush { smooth, .. } => *smooth,
+            _ => self.geometry().is_none_or(Geometry::stands_on_bars),
+        }
+    }
+
     /// The ruler is a transient measurement: never saved, never in undo history.
     pub fn is_ruler(&self) -> bool {
         matches!(self, Self::Ruler { .. })
@@ -1784,6 +1801,9 @@ pub enum DrawingCommand {
     Style {
         id: u64,
         drawing: Drawing,
+        /// The tool's next drawing starts with this look. Not for a restyle of several at once,
+        /// however many of them the control reached.
+        remember: bool,
     },
     Remove(u64),
     /// Moves a drawing in the stacking order: positive steps bring it forward (later, drawn
@@ -1860,7 +1880,9 @@ pub fn apply_commands(drawings: &mut Vec<Drawing>, commands: Vec<DrawingCommand>
                 }
             }
             DrawingCommand::Replace { id, mut drawing }
-            | DrawingCommand::Style { id, mut drawing } => {
+            | DrawingCommand::Style {
+                id, mut drawing, ..
+            } => {
                 let Some(slot) = drawings.iter_mut().find(|d| d.id() == id) else {
                     continue;
                 };

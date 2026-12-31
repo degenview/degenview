@@ -979,11 +979,40 @@ fn a_formula_over_a_terminals_history_reads_the_terminal() {
 
 mod spans;
 
-/// dxFeed writes a pair with a slash, a venue after a colon and a future with a leading slash:
-/// none of them is a formula.
+/// Some exchanges number their pools after a tag of their own: the number is part of the id, and
+/// a space takes it away. A pool's address is no tag, so what follows one is arithmetic.
+#[test]
+fn a_numbered_pool_is_one_market_and_an_address_less_a_number_is_a_formula() {
+    for text in [
+        "DEXSCREENER:pcs-1",
+        "DEXSCREENER:liquidswap-82",
+        "DEXSCREENER:near/refv1-4512",
+    ] {
+        assert_eq!(detect(text, US), None, "{text}");
+    }
+    for text in [
+        "DEXSCREENER:pcs - 1",
+        "DEXSCREENER:Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE-100",
+        "DEXSCREENER:solana/Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE-100",
+        "DEXSCREENER:ethereum/0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640-100",
+    ] {
+        assert!(
+            matches!(detect(text, US), Some(Ok(formula)) if formula.is_arithmetic()),
+            "{text}"
+        );
+    }
+}
+
+/// dxFeed writes a pair and a statistic of one market with a slash, a venue after a colon and a
+/// future with a leading slash: none of them is a formula.
 #[test]
 fn a_dxfeed_id_with_a_slash_is_one_market() {
-    for text in ["DXFEED:EUR/USD", "DXFEED:BTC/USD:CXDXF", "DXFEED:/ES:XCME"] {
+    for text in [
+        "DXFEED:EUR/USD",
+        "DXFEED:BTC/USD:CXDXF",
+        "DXFEED:/ES:XCME",
+        "DXFEED:$TOP10L/Q",
+    ] {
         let id = text.strip_prefix("DXFEED:").unwrap_or_default();
         assert_eq!(
             crate::market::venue::resolve(text, DataSource::Alpaca),

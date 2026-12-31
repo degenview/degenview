@@ -528,6 +528,12 @@ impl DataSource {
                 .is_some_and(|class| class != biquote::Class::Crypto)
     }
 
+    /// Whether a forex provider's `symbol` prices a currency (`EUR_USD`, `USD_THB`), rather than
+    /// the coins, indices and metals it lists beside them.
+    pub fn trades_currency(self, symbol: &str) -> bool {
+        self.is_forex() && CURRENCIES.contains(&self.base_asset(symbol).as_str())
+    }
+
     /// Whether `symbol` is one currency priced in another, quoted by a provider of currencies or by
     /// the broker of a terminal.
     /// Metals, oil and the CFDs beside them keep shorter hours.
@@ -923,6 +929,16 @@ impl DataSource {
         }
     }
 
+    /// What a person is shown for `symbol` where nothing else names the market: the symbol as the
+    /// exchange writes it, or the exchange alone where the id says nothing to a reader.
+    pub fn readable_symbol(self, symbol: &str) -> String {
+        if self.is_opaque(symbol) {
+            self.display_name().to_owned()
+        } else {
+            self.display_symbol(symbol)
+        }
+    }
+
     /// Whether the market's id says nothing to a reader, so its search label is its title.
     pub fn is_opaque(self, symbol: &str) -> bool {
         grammar::of(self).is_opaque(symbol.trim())
@@ -1220,6 +1236,15 @@ mod tests {
         assert_eq!(DataSource::Tiingo.display_symbol(" eurusd "), "EURUSD");
         // A DEX pair address is an id, not a name: it is left alone.
         assert_eq!(DataSource::DexScreener.display_symbol("0xAbC"), "0xAbC");
+        // Where nothing else names the market, an id that says nothing is not shown for one.
+        assert_eq!(
+            DataSource::Polymarket.readable_symbol("5511507842106288"),
+            "Polymarket"
+        );
+        assert_eq!(
+            DataSource::Kalshi.readable_symbol("KXFED/KXFED-26-T3.00"),
+            "KXFED/KXFED-26-T3.00"
+        );
     }
 
     #[test]

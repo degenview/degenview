@@ -460,30 +460,23 @@ impl RowHeights {
     }
 }
 
-/// An instant as ISO 8601 in UTC, to the millisecond: `2026-10-24T12:00:00.000Z`.
-pub fn iso_utc(epoch_ms: i64) -> String {
-    format!("{}Z", iso_clock(epoch_ms))
-}
-
-/// The same on a clock `offset_ms` ahead of UTC: `2026-12-22T09:30:00.000-05:00`.
-pub fn iso_zoned(epoch_ms: i64, offset_ms: i64) -> String {
-    let sign = if offset_ms < 0 { '-' } else { '+' };
-    let minutes = offset_ms.abs() / 60_000;
-    format!(
-        "{}{sign}{:02}:{:02}",
-        iso_clock(epoch_ms + offset_ms),
-        minutes / 60,
-        minutes % 60
-    )
-}
-
-fn iso_clock(epoch_ms: i64) -> String {
+/// An instant as ISO 8601 to the millisecond, on a clock `offset_secs` ahead of UTC:
+/// `2026-12-22T09:30:00.000-05:00`, and `2026-12-22T14:30:00.000Z` for no offset.
+pub fn iso_zoned(epoch_ms: i64, offset_secs: i64) -> String {
+    let zone = if offset_secs == 0 {
+        "Z".to_owned()
+    } else {
+        let sign = if offset_secs < 0 { '-' } else { '+' };
+        let minutes = offset_secs.abs() / 60;
+        format!("{sign}{:02}:{:02}", minutes / 60, minutes % 60)
+    };
+    let epoch_ms = epoch_ms + offset_secs * 1_000;
     let seconds = epoch_ms.div_euclid(1_000);
     let (year, month, day) =
         degenview_market_core::calendar::civil_from_days(seconds.div_euclid(86_400));
     let rest = seconds.rem_euclid(86_400);
     format!(
-        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}.{:03}",
+        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}.{:03}{zone}",
         rest / 3_600,
         rest % 3_600 / 60,
         rest % 60,
@@ -512,7 +505,6 @@ mod tests {
             message: message.to_owned(),
             time_ms,
             bar_time_ms: time_ms,
-            calendar: None,
             bar_index: Some(sequence as i64),
             realtime: false,
             confirmed: true,
@@ -887,16 +879,15 @@ mod tests {
     }
 
     #[test]
-    fn instants_read_as_iso_8601_in_utc() {
-        assert_eq!(iso_utc(0), "1970-01-01T00:00:00.000Z");
-        assert_eq!(iso_utc(1_700_000_123_456), "2023-11-14T22:15:23.456Z");
-        assert_eq!(iso_utc(-1), "1969-12-31T23:59:59.999Z");
+    fn instants_read_as_iso_8601_with_their_offset() {
+        assert_eq!(iso_zoned(0, 0), "1970-01-01T00:00:00.000Z");
+        assert_eq!(iso_zoned(-1, 0), "1969-12-31T23:59:59.999Z");
         assert_eq!(
-            iso_zoned(1_700_000_123_456, -5 * 3_600_000),
+            iso_zoned(1_700_000_123_456, -5 * 3_600),
             "2023-11-14T17:15:23.456-05:00"
         );
         assert_eq!(
-            iso_zoned(1_700_000_123_456, 5 * 3_600_000 + 1_800_000),
+            iso_zoned(1_700_000_123_456, 5 * 3_600 + 1_800),
             "2023-11-15T03:45:23.456+05:30"
         );
     }

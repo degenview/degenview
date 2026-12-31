@@ -7,7 +7,7 @@
 //! built from, with no I/O, are in `degenview-market-core`. Neither crate draws or writes words for a
 //! person. docs/agent-guides/market-data.md.
 
-mod alpaca;
+pub mod alpaca;
 mod binance;
 mod bingx;
 mod biquote;

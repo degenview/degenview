@@ -467,6 +467,9 @@ mod tests {
         assert_eq!(first_value(plotted[1]), Some(21));
         assert!(plotted[0][1..].iter().all(Option::is_some));
         assert!(plotted[1][21..].iter().all(Option::is_some));
+        // A running sum of volume, so its figures are written short, as on TradingView.
+        let declared = compiler::compile(obv.source, Limits::default(), &LibraryRegistry);
+        assert_eq!(declared.declaration.format.as_deref(), Some("volume"));
     }
 
     #[test]

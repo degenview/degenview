@@ -31,7 +31,7 @@ fn importance_bars(ui: &mut Ui, importance: Importance) {
     let (lit, color, tip) = match importance {
         Importance::None => return,
         Importance::Low => (1, theme::text_secondary(), tr!("Low importance")),
-        Importance::Medium => (2, theme::text_secondary(), tr!("Medium importance")),
+        Importance::Medium => (2, theme::event_release_medium(), tr!("Medium importance")),
         Importance::High => (3, theme::event_release(), tr!("High importance")),
     };
     for (at, height) in [4.0, 7.0, 10.0].into_iter().enumerate() {

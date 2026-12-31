@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Removing an indicator pane while a drawing on it was half placed no longer stops the chart from answering the drawing tools.",
+      "de": "Wird ein Indikatorbereich entfernt, während darauf eine Zeichnung erst halb gesetzt ist, reagiert der Chart weiterhin auf die Zeichenwerkzeuge.",
+      "es": "Quitar el panel de un indicador con un dibujo a medio colocar en él ya no hace que el gráfico deje de responder a las herramientas de dibujo.",
+      "hi": "इंडिकेटर पेन पर आधी बनी ड्रॉइंग के रहते उस पेन को हटाने पर अब चार्ट ड्रॉइंग टूल पर प्रतिक्रिया देना बंद नहीं करता।",
+      "pl": "Usunięcie panelu wskaźnika z niedokończonym rysunkiem nie sprawia już, że wykres przestaje reagować na narzędzia rysowania.",
+      "ru": "Удаление панели индикатора, пока на ней не дорисован рисунок, больше не приводит к тому, что график перестаёт реагировать на инструменты рисования.",
+      "zh": "在指标窗格上的绘图尚未画完时移除该窗格，图表不会再对绘图工具失去响应。",
+      "zh-Hant": "在指標窗格上的繪圖尚未畫完時移除該窗格，圖表不會再對繪圖工具失去回應。"
+    }
+  }
+]
