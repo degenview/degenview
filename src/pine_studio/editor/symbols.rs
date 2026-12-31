@@ -1740,7 +1740,10 @@ mod tests {
 
     #[test]
     fn rename_refuses_a_function_the_run_may_trade_for_the_builtin() {
-        let source = script("same(x) => x\nfixnan(string s) => 1.0\ny = fixnan(same(close))\n");
+        // The checker does not follow a tuple, so only the run knows what `same` gives.
+        let source = script(
+            "same(x) =>\n    [y, z] = [x, 0]\n    y\nfixnan(string s) => 1.0\ny = fixnan(same(close))\n",
+        );
         assert!(matches!(
             renamed(&source, "fixnan", 0, "custom"),
             Err(RenameError::Conflict)

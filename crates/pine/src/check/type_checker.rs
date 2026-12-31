@@ -2,6 +2,7 @@
 //! from `PineTypeChecker.swift` + `PineTypeChecker+Expressions.swift`.
 
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 use super::builtin_overloads;
 use super::builtin_types::{self, value_type_name};
@@ -12,13 +13,13 @@ use crate::compiler::{registry, symbol_catalog};
 use crate::outputs::visuals::FillForm;
 use crate::syntax::ast::{
     Argument, AssignmentOperator, BinaryOperator, Blank, Expression, FunctionKind, Literal,
-    Qualifier, Statement, TypeAnnotation, TypeRef, UnaryOperator,
+    Parameter, Qualifier, Statement, TypeAnnotation, TypeRef, UnaryOperator,
 };
 use crate::syntax::scopes;
 use crate::syntax::traversal::assigned_names;
 use crate::{Diagnostic, DiagnosticCategory, SourceRange, ValueType};
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum Inferred {
     /// A qualifier of None means the type is certain but the qualifier is not.
     Known(ValueType, Option<Qualifier>),
@@ -98,30 +99,12 @@ pub struct Checked {
 
 type Scope = HashMap<String, Inferred>;
 
-pub struct TypeChecker {
+/// What checking statements notes about them. An instance of a function
+/// ([`TypeChecker::result_for`]) notes it in a sheet of its own, which is thrown away but for the
+/// [`ARGUMENT_REFUSED`] errors.
+#[derive(Default)]
+struct Found {
     diagnostics: Vec<Diagnostic>,
-    reassigned: HashSet<String>,
-    /// The names of `for [x, y] in` that mean an outer variable in the loop (`scopes::resolve`),
-    /// by the loop's slot: whether that variable is a global.
-    outer_reads: HashMap<scopes::Slot, bool>,
-    /// What the function being checked saw before its parameters were added.
-    function_globals: Scope,
-    types: Types,
-    enums: HashSet<String>,
-    /// The fields of each user type the script declares, in order.
-    udts: HashMap<String, Vec<(String, Ty)>>,
-    /// Where each type and enum is declared: above that line its name is still the builtin's
-    /// (`label.new`, `open`), if it is one.
-    declared_at: HashMap<String, usize>,
-    callables: Callables,
-    /// What each callable's body evaluates to, once the body has been checked.
-    returns: Vec<Inferred>,
-    /// Whether each callable's body has been checked in some pass, so `returns` holds its result.
-    settled: Vec<bool>,
-    /// Whether this pass selected a callable whose body had not been checked yet.
-    read_unsettled: bool,
-    /// The callable whose body is being checked.
-    current: Option<usize>,
     /// Calls between callables, for finding the ones that reach themselves.
     edges: Vec<(usize, usize, SourceRange)>,
     resolutions: HashMap<usize, usize>,
@@ -136,6 +119,55 @@ pub struct TypeChecker {
     int_nz: HashSet<usize>,
     blanks: HashMap<usize, Blank>,
     request_blanks: HashMap<usize, Blank>,
+    /// For a call site, the positional arguments that are bools, by position.
+    bool_arguments: HashMap<usize, u32>,
+}
+
+/// A builtin called with a value of a type it never takes: a collection for `array.from`, a plot and
+/// an hline for `fill`.
+const ARGUMENT_REFUSED: &str = "CE10123";
+
+/// The most instances of functions one pass checks. A script has a few for each call; the cap only
+/// ends one whose functions multiply them at every level.
+const MAX_INSTANCES: usize = 2_000;
+
+/// The most functions whose instances are checked inside one another, each a level of the stack.
+const MAX_INSTANCE_DEPTH: usize = 32;
+
+pub struct TypeChecker<'a> {
+    found: Found,
+    reassigned: HashSet<String>,
+    /// The names of `for [x, y] in` that mean an outer variable in the loop (`scopes::resolve`),
+    /// by the loop's slot: whether that variable is a global.
+    outer_reads: HashMap<scopes::Slot, bool>,
+    /// What the function being checked saw before its parameters were added.
+    function_globals: Scope,
+    types: Types,
+    enums: HashSet<String>,
+    /// The fields of each user type the script declares, in order.
+    udts: HashMap<String, Vec<(String, Ty)>>,
+    /// Where each type and enum is declared: above that line its name is still the builtin's
+    /// (`label.new`, `open`), if it is one.
+    declared_at: HashMap<String, usize>,
+    callables: Callables,
+    /// The declaration of each callable.
+    declarations: Vec<&'a Statement>,
+    /// What each callable's body evaluates to, once the body has been checked.
+    returns: Vec<Inferred>,
+    /// For each callable with a parameter that has no type, what its declaration saw.
+    untyped: Vec<Option<Rc<Scope>>>,
+    /// The type of each callable's defaults, by parameter; unknown where there is none.
+    defaults: Vec<Vec<Inferred>>,
+    /// The result of a callable for arguments of these types, found in this pass.
+    instances: HashMap<(usize, Vec<Inferred>), Inferred>,
+    /// The callables whose instances are being checked, each called by the one before.
+    instantiating: Vec<usize>,
+    /// Whether each callable's body has been checked in some pass, so `returns` holds its result.
+    settled: Vec<bool>,
+    /// Whether this pass selected a callable whose body had not been checked yet.
+    read_unsettled: bool,
+    /// The callable whose body is being checked.
+    current: Option<usize>,
     /// What each callable gives where its body's last line gives nothing, like `returns`.
     returns_blank: Vec<Blank>,
     /// The [`Blank`] of the statement just checked, which a block gives when it is the last.
@@ -144,17 +176,15 @@ pub struct TypeChecker {
     untyped_parameters: HashSet<String>,
     /// The names of the parameters of the function being checked, in order.
     parameter_names: Vec<String>,
-    /// For a call site, the positional arguments that are bools, by position.
-    bool_arguments: HashMap<usize, u32>,
     /// The value of the statement just checked, which a function returns when it is the last.
     last: Inferred,
     /// Whether the script imports a library, whose methods this checker cannot see.
     imports: bool,
 }
 
-impl TypeChecker {
+impl<'a> TypeChecker<'a> {
     /// Checks `statements`; `imports` says the script imports libraries.
-    pub fn check_program(statements: &[Statement], imports: bool) -> Checked {
+    pub fn check_program(statements: &'a [Statement], imports: bool) -> Checked {
         let enums: HashSet<String> = statements
             .iter()
             .filter_map(|statement| match statement {
@@ -194,7 +224,7 @@ impl TypeChecker {
         let callables = Callables::collect(statements, &enums);
         let callables_len = callables.len();
         let mut checker = Self {
-            diagnostics: Vec::new(),
+            found: Found::default(),
             reassigned: assigned_names(statements),
             outer_reads: scopes::resolve(statements)
                 .unread()
@@ -207,28 +237,22 @@ impl TypeChecker {
             udts,
             declared_at,
             returns: vec![Inferred::Unknown; callables.len()],
+            untyped: vec![None; callables.len()],
+            defaults: vec![Vec::new(); callables.len()],
+            instances: HashMap::new(),
+            instantiating: Vec::new(),
             settled: vec![false; callables.len()],
             read_unsettled: false,
             callables,
+            declarations: statements
+                .iter()
+                .filter(|statement| matches!(statement, Statement::Function { .. }))
+                .collect(),
             current: None,
-            edges: Vec::new(),
-            resolutions: HashMap::new(),
-            builtin_methods: HashMap::new(),
-            candidates: HashMap::new(),
-            maybe_builtin: HashSet::new(),
-            either: HashSet::new(),
-            by_place: HashMap::new(),
-            user_type_histories: HashSet::new(),
-            constant_fills: HashSet::new(),
-            fill_forms: HashMap::new(),
-            int_nz: HashSet::new(),
-            blanks: HashMap::new(),
-            request_blanks: HashMap::new(),
             returns_blank: vec![Blank::Na; callables_len],
             gives: Blank::Na,
             untyped_parameters: HashSet::new(),
             parameter_names: Vec::new(),
-            bool_arguments: HashMap::new(),
             last: Inferred::Unknown,
             imports,
         };
@@ -246,38 +270,28 @@ impl TypeChecker {
             again = (&checker.returns, &checker.returns_blank) != (&before.0, &before.1);
         }
         checker.report_recursion();
+        let found = checker.found;
         Checked {
-            diagnostics: checker.diagnostics,
-            resolutions: checker.resolutions,
-            builtin_methods: checker.builtin_methods,
-            candidates: checker.candidates,
-            maybe_builtin: checker.maybe_builtin,
-            either: checker.either,
-            by_place: checker.by_place,
-            user_type_histories: checker.user_type_histories,
-            constant_fills: checker.constant_fills,
-            fill_forms: checker.fill_forms,
-            int_nz: checker.int_nz,
-            blanks: checker.blanks,
-            request_blanks: checker.request_blanks,
+            diagnostics: found.diagnostics,
+            resolutions: found.resolutions,
+            builtin_methods: found.builtin_methods,
+            candidates: found.candidates,
+            maybe_builtin: found.maybe_builtin,
+            either: found.either,
+            by_place: found.by_place,
+            user_type_histories: found.user_type_histories,
+            constant_fills: found.constant_fills,
+            fill_forms: found.fill_forms,
+            int_nz: found.int_nz,
+            blanks: found.blanks,
+            request_blanks: found.request_blanks,
         }
     }
 
     /// Forget what a pass reported, keeping the return types it found.
     fn reset_pass(&mut self) {
-        self.diagnostics.clear();
-        self.edges.clear();
-        self.resolutions.clear();
-        self.builtin_methods.clear();
-        self.candidates.clear();
-        self.maybe_builtin.clear();
-        self.either.clear();
-        self.by_place.clear();
-        self.user_type_histories.clear();
-        self.int_nz.clear();
-        self.blanks.clear();
-        self.request_blanks.clear();
-        self.bool_arguments.clear();
+        self.found = Found::default();
+        self.instances.clear();
         self.gives = Blank::Na;
         self.last = Inferred::Unknown;
         self.current = None;
@@ -491,45 +505,28 @@ impl TypeChecker {
                     range,
                     ..
                 } => {
-                    self.function_globals.clone_from(scope);
-                    let mut inner = scope.clone();
-                    for parameter in parameters {
-                        if let Some(default) = &parameter.default_value {
-                            self.infer(default, scope);
-                        }
-                        let declared = parameter
-                            .type_ref
-                            .as_ref()
-                            .map(|reference| Ty::from_ref(reference, &self.enums));
-                        let value = match declared {
-                            Some(Ty::Scalar(kind)) => Inferred::Known(kind, None),
-                            Some(ty) => self.inferred_of(&ty, None),
-                            None => Inferred::Unknown,
-                        };
-                        inner.insert(parameter.name.clone(), value);
-                    }
-                    self.untyped_parameters = parameters
+                    let defaults: Vec<Inferred> = parameters
                         .iter()
-                        .filter(|parameter| parameter.type_ref.is_none())
-                        .map(|parameter| parameter.name.clone())
+                        .map(|parameter| match &parameter.default_value {
+                            Some(default) => self.infer(default, scope),
+                            None => Inferred::Unknown,
+                        })
                         .collect();
-                    self.parameter_names = parameters.iter().map(|p| p.name.clone()).collect();
                     let outer = self.current;
                     self.current = self.callables.at(range.start.offset);
-                    self.check_statements(body, &mut inner);
-                    self.untyped_parameters.clear();
-                    self.parameter_names.clear();
-                    let body_gives = std::mem::take(&mut self.gives);
-                    let body_gives = self.record_blank(statement, body_gives);
+                    let given = vec![Inferred::Unknown; parameters.len()];
+                    let (returned, body_gives) =
+                        self.function_body(parameters, body, &given, scope);
+                    self.record_blank(statement, body_gives);
                     if let Some(id) = self.current {
-                        // A bool body is a bool call, whichever of its lines gives it.
-                        self.returns[id] = if body_gives == Blank::False {
-                            Inferred::Known(ValueType::Bool, None)
-                        } else {
-                            self.last
-                        };
+                        self.returns[id] = returned;
+                        self.defaults[id] = defaults;
                         self.returns_blank[id] = body_gives;
                         self.settled[id] = true;
+                        self.untyped[id] = parameters
+                            .iter()
+                            .any(|parameter| parameter.type_ref.is_none())
+                            .then(|| Rc::new(scope.clone()));
                     }
                     self.current = outer;
                     scope.insert(name.clone(), Inferred::Unknown);
@@ -557,7 +554,9 @@ impl TypeChecker {
     /// Notes what `statement` gives where its last line gives nothing, and hands it back.
     fn record_blank(&mut self, statement: &Statement, blank: Blank) -> Blank {
         if blank != Blank::Na {
-            self.blanks.insert(statement.range().start.offset, blank);
+            self.found
+                .blanks
+                .insert(statement.range().start.offset, blank);
         }
         blank
     }
@@ -588,20 +587,23 @@ impl TypeChecker {
 
     /// The [`Blank`] of what `expression`, just inferred as `value`, gives.
     fn value_blank(&self, expression: &Expression, value: Inferred) -> Blank {
-        let noted = |at: usize| self.blanks.get(&at).copied().unwrap_or_default();
+        let noted = |at: usize| self.found.blanks.get(&at).copied().unwrap_or_default();
         match expression {
             Expression::Statement(statement, _) => noted(statement.range().start.offset),
             Expression::Tuple(_, range) => noted(range.start.offset),
-            Expression::Call { name, site, .. } if name == "request.security" => {
-                self.request_blanks.get(site).copied().unwrap_or_default()
-            }
+            Expression::Call { name, site, .. } if name == "request.security" => self
+                .found
+                .request_blanks
+                .get(site)
+                .copied()
+                .unwrap_or_default(),
             Expression::Call { site, .. } | Expression::MethodCall { site, .. } => {
-                match self.resolutions.get(site) {
+                match self.found.resolutions.get(site) {
                     // What a call gives is a bool when the argument it hands to the parameter
                     // that is the callee's last line is one.
                     Some(id) => match self.returns_blank[*id] {
                         Blank::Dynamic { params } => {
-                            let bools = self.bool_arguments.get(site).copied().unwrap_or(0);
+                            let bools = self.found.bool_arguments.get(site).copied().unwrap_or(0);
                             if params & bools != 0 {
                                 Blank::False
                             } else {
@@ -826,7 +828,7 @@ impl TypeChecker {
     }
 
     fn error(&mut self, code: &str, message: String, range: SourceRange) {
-        self.diagnostics.push(Diagnostic::error(
+        self.found.diagnostics.push(Diagnostic::error(
             code,
             DiagnosticCategory::Semantic,
             message,
@@ -957,7 +959,7 @@ impl TypeChecker {
                 if let Expression::Identifier(_, name) = base.as_ref()
                     && matches!(self.ty_of(value), Ty::Udt(_) | Ty::Enum(_))
                 {
-                    self.user_type_histories.insert(name.start.offset);
+                    self.found.user_type_histories.insert(name.start.offset);
                 }
                 if let Inferred::Known(kind, _) = value {
                     return Inferred::Known(kind, Some(Qualifier::Series));
@@ -970,7 +972,7 @@ impl TypeChecker {
                 let blank =
                     Blank::tuple(values.iter().map(|value| blank_of(*value) == Blank::False));
                 if blank != Blank::Na {
-                    self.blanks.insert(range.start.offset, blank);
+                    self.found.blanks.insert(range.start.offset, blank);
                 }
                 Inferred::Tuple(items.len())
             }
@@ -1308,7 +1310,7 @@ impl TypeChecker {
         {
             let blank = self.value_blank(&argument.value, *value);
             if blank != Blank::Na {
-                self.request_blanks.insert(site, blank);
+                self.found.request_blanks.insert(site, blank);
             }
             if blank == Blank::False {
                 return Inferred::Known(ValueType::Bool, Some(Qualifier::Series));
@@ -1347,7 +1349,7 @@ impl TypeChecker {
         }
         let result = builtin_types::call(name, arguments, &values, qualifier);
         if name == "nz" && result.kind() == Some(ValueType::Int) {
-            self.int_nz.insert(site);
+            self.found.int_nz.insert(site);
         }
         if let Some(member) = name.strip_prefix("map.")
             && let Some((map, written)) = values.split_first()
@@ -1511,7 +1513,8 @@ impl TypeChecker {
         let hlines = named(&["hline1", "hline2"])
             || matches!(handles[0], Some((Ty::Hline, _)))
             || (!named(&["plot1", "plot2"]) && matches!(handles[1], Some((Ty::Hline, _))));
-        self.fill_forms
+        self.found
+            .fill_forms
             .insert(site, FillForm::new(gradient, hlines));
         // The colour (or a gradient's two values and two colours) by position, after the handles.
         let colors = if gradient { 2..6 } else { 2..3 };
@@ -1531,9 +1534,9 @@ impl TypeChecker {
             }))
             .all(|(_, value)| value.qualifier() == Some(Qualifier::Constant));
         if constant {
-            self.constant_fills.insert(site);
+            self.found.constant_fills.insert(site);
         } else {
-            self.constant_fills.remove(&site);
+            self.found.constant_fills.remove(&site);
         }
         let expected = if named(&["hline1", "hline2"]) {
             Ty::Hline
@@ -1557,7 +1560,7 @@ impl TypeChecker {
                 "Cannot call \"fill\" with argument \"{expected}{}\". An argument of \"{given}\" type was used but a \"{expected}\" is expected.",
                 slot + 1
             );
-            self.error("CE10123", message, range);
+            self.error(ARGUMENT_REFUSED, message, range);
         }
     }
 
@@ -1572,7 +1575,7 @@ impl TypeChecker {
                     "Cannot call \"array.from\" with argument \"arg_{index}\". An argument of \"{}\" type was used, and an array cannot hold a collection. Create a user-defined type with that collection as a field and use it instead.",
                     ty.describe()
                 );
-                self.error("CE10123", message, argument.value.range());
+                self.error(ARGUMENT_REFUSED, message, argument.value.range());
             }
         }
     }
@@ -1736,15 +1739,26 @@ impl TypeChecker {
             .collect()
     }
 
-    /// What a call to callable `id` evaluates to. A scalar's qualifier is not carried over: it
-    /// depends on the arguments.
-    fn select(&mut self, id: usize, site: usize, range: SourceRange) -> Inferred {
-        self.resolutions.insert(site, id);
+    /// What a call to callable `id` with these arguments evaluates to. A scalar's qualifier is not
+    /// carried over: it depends on the arguments.
+    fn select(
+        &mut self,
+        id: usize,
+        given: &[Given],
+        values: &[Inferred],
+        site: usize,
+        range: SourceRange,
+    ) -> Inferred {
+        self.found.resolutions.insert(site, id);
         if let Some(from) = self.current {
-            self.edges.push((from, id, range));
+            self.found.edges.push((from, id, range));
         }
         self.read_unsettled |= !self.settled[id];
-        match self.returns[id] {
+        let result = match self.result_for(id, given, values) {
+            Inferred::Unknown => self.returns[id],
+            of_this_call => of_this_call,
+        };
+        match result {
             Inferred::Known(kind, _) => Inferred::Known(kind, None),
             other => other,
         }
@@ -1768,6 +1782,114 @@ impl TypeChecker {
         }
     }
 
+    /// What callable `id` gives for arguments of these types: a parameter without a type takes that
+    /// of its argument in each call, as on TradingView (`same(x) => x` gives a float for a float).
+    /// Unknown where every parameter has a type, which the declaration has settled, and where the
+    /// arguments do not say.
+    fn result_for(&mut self, id: usize, given: &[Given], values: &[Inferred]) -> Inferred {
+        let Some(globals) = self.untyped[id].clone() else {
+            return Inferred::Unknown;
+        };
+        let Statement::Function {
+            parameters, body, ..
+        } = self.declarations[id]
+        else {
+            return Inferred::Unknown;
+        };
+        if self.instantiating.contains(&id)
+            || self.instantiating.len() >= MAX_INSTANCE_DEPTH
+            || self.instances.len() >= MAX_INSTANCES
+        {
+            return Inferred::Unknown;
+        }
+        let mut arguments = self.defaults[id].clone();
+        for (slot, value) in self.callables.get(id).slots(given).zip(values) {
+            if let Some(argument) = slot.and_then(|slot| arguments.get_mut(slot)) {
+                *argument = *value;
+            }
+        }
+        let key = (id, arguments);
+        if let Some(&result) = self.instances.get(&key) {
+            return result;
+        }
+        self.instantiating.push(id);
+        let noted = std::mem::take(&mut self.found);
+        let outer = (
+            self.current.replace(id),
+            std::mem::take(&mut self.function_globals),
+            std::mem::take(&mut self.untyped_parameters),
+            std::mem::take(&mut self.parameter_names),
+            self.last,
+            self.gives,
+        );
+        let (result, _) = self.function_body(parameters, body, &key.1, &globals);
+        (
+            self.current,
+            self.function_globals,
+            self.untyped_parameters,
+            self.parameter_names,
+            self.last,
+            self.gives,
+        ) = outer;
+        let instance = std::mem::replace(&mut self.found, noted);
+        for refusal in instance.diagnostics {
+            let known = |other: &Diagnostic| other.range == refusal.range;
+            if refusal.code == ARGUMENT_REFUSED && !self.found.diagnostics.iter().any(known) {
+                self.found.diagnostics.push(refusal);
+            }
+        }
+        self.instantiating.pop();
+        let result = match result {
+            Inferred::Known(kind, _) => Inferred::Known(kind, None),
+            // A bare `na` has no type to hand on.
+            Inferred::Na => Inferred::Unknown,
+            other => other,
+        };
+        self.instances.insert(key, result);
+        result
+    }
+
+    /// Checks a function's body with the parameters that have no type holding `given`, and says
+    /// what it evaluates to and what it gives where its last line gives nothing.
+    fn function_body(
+        &mut self,
+        parameters: &[Parameter],
+        body: &[Statement],
+        given: &[Inferred],
+        globals: &Scope,
+    ) -> (Inferred, Blank) {
+        self.function_globals.clone_from(globals);
+        let mut inner = globals.clone();
+        self.untyped_parameters.clear();
+        for (parameter, given) in parameters.iter().zip(given) {
+            let declared = parameter
+                .type_ref
+                .as_ref()
+                .map(|reference| Ty::from_ref(reference, &self.enums));
+            let value = match declared {
+                Some(Ty::Scalar(kind)) => Inferred::Known(kind, None),
+                Some(ty) => self.inferred_of(&ty, None),
+                None => *given,
+            };
+            if parameter.type_ref.is_none() && value == Inferred::Unknown {
+                self.untyped_parameters.insert(parameter.name.clone());
+            }
+            inner.insert(parameter.name.clone(), value);
+        }
+        self.parameter_names = parameters.iter().map(|p| p.name.clone()).collect();
+        self.check_statements(body, &mut inner);
+        self.untyped_parameters.clear();
+        self.parameter_names.clear();
+        let gives = std::mem::take(&mut self.gives);
+        // A bool body is a bool call, whichever of its lines gives it.
+        let returned = if gives == Blank::False {
+            Inferred::Known(ValueType::Bool, None)
+        } else {
+            self.last
+        };
+        (returned, gives)
+    }
+
     /// `name(a, b)` where `name` is declared by the script.
     fn plain_call(
         &mut self,
@@ -1782,13 +1904,13 @@ impl TypeChecker {
         if let [only] = self.callables.declared(name)
             && let Some(from) = self.current
         {
-            self.edges.push((from, *only, range));
+            self.found.edges.push((from, *only, range));
         }
         let given = self.given(None, arguments, values);
         match self.callables.resolve(name, &given, false) {
-            Resolution::Selected(id) => self.select(id, site, range),
+            Resolution::Selected(id) => self.select(id, &given, values, site, range),
             Resolution::Dynamic(ids) => {
-                self.candidates.insert(site, ids);
+                self.found.candidates.insert(site, ids);
                 Inferred::Unknown
             }
             Resolution::Ambiguous(ids) => {
@@ -1812,7 +1934,7 @@ impl TypeChecker {
                 } else {
                     // Not refused, so the run still calls one of them by name.
                     let declared = self.callables.declared(name).to_vec();
-                    self.candidates.insert(site, declared);
+                    self.found.candidates.insert(site, declared);
                 }
                 Inferred::Unknown
             }
@@ -1836,6 +1958,7 @@ impl TypeChecker {
     ) -> Option<Inferred> {
         let ids = self.callables.above(name, range.start.offset, self.current);
         let mut given = self.given(None, arguments, values);
+        let mut values = values.to_vec();
         let mut resolution = self.callables.resolve_among(&ids, &given, false);
         if matches!(resolution, Resolution::NoFit(_))
             && let Some(order) = builtin_overloads::places(name, arguments)
@@ -1848,14 +1971,15 @@ impl TypeChecker {
                     ..given
                 })
                 .collect();
+            values = order.iter().map(|&at| values[at]).collect();
             resolution = self.callables.resolve_among(&ids, &given, false);
             if !matches!(resolution, Resolution::NoFit(_)) {
-                self.by_place.insert(site, order);
+                self.found.by_place.insert(site, order);
             }
         }
         let candidates = match resolution {
             Resolution::Selected(id) if self.callables.get(id).proves(&given) => {
-                return Some(self.select(id, site, range));
+                return Some(self.select(id, &given, &values, site, range));
             }
             Resolution::Selected(id) => vec![id],
             Resolution::Dynamic(ids) => ids,
@@ -1866,12 +1990,13 @@ impl TypeChecker {
             Resolution::NoFit(_) => return None,
         };
         if let Some(from) = self.current {
-            self.edges
+            self.found
+                .edges
                 .extend(candidates.iter().map(|&id| (from, id, range)));
         }
-        self.either.insert(site);
-        self.maybe_builtin.insert(site);
-        self.candidates.insert(site, candidates);
+        self.found.either.insert(site);
+        self.found.maybe_builtin.insert(site);
+        self.found.candidates.insert(site, candidates);
         Some(Inferred::Unknown)
     }
 
@@ -1896,9 +2021,9 @@ impl TypeChecker {
             }
         }
         if bools == 0 {
-            self.bool_arguments.remove(&site);
+            self.found.bool_arguments.remove(&site);
         } else {
-            self.bool_arguments.insert(site, bools);
+            self.found.bool_arguments.insert(site, bools);
         }
     }
 
@@ -1929,18 +2054,23 @@ impl TypeChecker {
                     Resolution::Dynamic(ids) | Resolution::Ambiguous(ids) => ids,
                     Resolution::NoFit(_) => Vec::new(),
                 };
-                self.candidates.insert(site, ids);
+                self.found.candidates.insert(site, ids);
                 if builtin {
-                    self.maybe_builtin.insert(site);
+                    self.found.maybe_builtin.insert(site);
                 }
             }
             return Inferred::Unknown;
         }
         let given = self.given(Some(receiver), arguments, values);
         match self.callables.resolve(member, &given, true) {
-            Resolution::Selected(id) => self.select(id, site, range),
+            Resolution::Selected(id) => {
+                let values: Vec<Inferred> = std::iter::once(receiver)
+                    .chain(values.iter().copied())
+                    .collect();
+                self.select(id, &given, &values, site, range)
+            }
             Resolution::Dynamic(ids) => {
-                self.candidates.insert(site, ids);
+                self.found.candidates.insert(site, ids);
                 Inferred::Unknown
             }
             Resolution::Ambiguous(ids) => {
@@ -2009,7 +2139,8 @@ impl TypeChecker {
         if !exists {
             return None;
         }
-        self.builtin_methods
+        self.found
+            .builtin_methods
             .insert(site, format!("{namespace}.{member}"));
         Some(
             self.collection_result(namespace, member, receiver, values)
@@ -2171,7 +2302,7 @@ impl TypeChecker {
     /// Reports each callable that reaches itself through the calls the checker resolved.
     fn report_recursion(&mut self) {
         let mut out: Vec<Vec<(usize, SourceRange)>> = vec![Vec::new(); self.callables.len()];
-        for (from, to, range) in &self.edges {
+        for (from, to, range) in &self.found.edges {
             out[*from].push((*to, *range));
         }
         let reaches = |from: usize, target: usize| {
@@ -2530,6 +2661,64 @@ mod tests {
         assert_eq!(callee_first.len(), 1, "{callee_first:?}");
         assert_eq!(callee_first[0].0, "PINE3030");
         assert_eq!(callee_first, callee_last);
+    }
+
+    /// TradingView's compiler, 26 December 2026.
+    #[test]
+    fn an_untyped_function_gives_the_type_of_its_arguments() {
+        let script = |body: &str| format!("//@version=6\nindicator(\"T\")\n{body}\n");
+        let functions = "same(x) => x\n\
+            twice(x) => same(same(x))\n\
+            kept(x) =>\n    y = x\n    y\n\
+            pick(bool a, x, y = 1.0) => a ? x : y\n\
+            first(xs) => array.get(xs, 0)\n\
+            method second(float x, y) => y\n";
+        for (fits, refused) in [
+            ("float v = same(close)", "string v = same(close)"),
+            ("string v = same(\"a\")", "float v = same(\"a\")"),
+            ("string v = twice(\"a\")", "float v = twice(\"a\")"),
+            ("int v = kept(1)", "string v = kept(1)"),
+            (
+                "float v = pick(x = 1, a = true)",
+                "string v = pick(x = 1, a = true)",
+            ),
+            (
+                "string v = close.second(\"a\")",
+                "float v = close.second(\"a\")",
+            ),
+            (
+                "array<float> v = same(array.new<float>())",
+                "int v = same(array.new<float>())",
+            ),
+            (
+                "float v = first(array.new<float>())",
+                "string v = first(array.new<float>())",
+            ),
+            (
+                "m = map.new<int, float>()\nm.put(same(1), 1.0)",
+                "m = map.new<int, float>()\nm.put(same(\"a\"), 1.0)",
+            ),
+        ] {
+            let below = |line: &str| script(&format!("{functions}{line}"));
+            assert_eq!(messages(&below(fits)), [], "{fits}");
+            assert_eq!(messages(&below(refused)).len(), 1, "{refused}");
+        }
+        // An argument's type wins over the default's.
+        let given = script("f(x = 1.0) => x\nint v = f(2)\nstring w = f(\"a\")");
+        assert_eq!(messages(&given), []);
+        // What no argument tells stays open, and a function that calls itself is still caught.
+        let open = script("f(x) => x\nfloat v = f(na)\nstring w = f(na)");
+        assert_eq!(messages(&open), []);
+        let looped = messages(&script("f(x) => f(x)\nfloat v = f(1)"));
+        assert_eq!(looped.len(), 1, "{looped:?}");
+        assert_eq!(looped[0].0, "PINE3063");
+        // Also where a default calls the function it belongs to.
+        messages(&script("f(x = f(1)) => x\nplot(f())"));
+        messages(&script("f(x = g(1)) => x\ng(y = f(1)) => y\nplot(g())"));
+        // Overloads that only a qualifier tells apart are still the run's to choose.
+        let qualified = "same(x) => x\ng(simple int n) => n\ng(series int n) => n + 1\n\
+                         plot(g(same(bar_index)))";
+        assert_eq!(messages(&script(qualified)), []);
     }
 
     #[test]

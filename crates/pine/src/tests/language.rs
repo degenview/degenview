@@ -809,9 +809,9 @@ fn fillgaps_reaches_the_output_with_the_gap_and_the_colours_it_bridges() {
 
 #[test]
 fn an_argument_of_unknown_type_picks_the_overload_by_its_value() {
-    // `same` has an untyped parameter, so nothing tells what it returns before it runs.
+    // The checker does not follow a tuple, so nothing tells what `same` returns before it runs.
     let session = run(
-        "same(x) => x\n\
+        "same(x) =>\n    [y, z] = [x, 0]\n    y\n\
          fixnan(string s) => 123.0\n\
          a = fixnan(same(close))\n\
          b = fixnan(same(\"text\"))\n\
@@ -826,6 +826,29 @@ fn an_argument_of_unknown_type_picks_the_overload_by_its_value() {
     assert_eq!(value(&session, "b").number(), Some(123.0));
     // Whichever takes the call, its argument is read once on each bar.
     assert_eq!(value(&session, "d").number(), Some(3.0));
+}
+
+/// TradingView, 2026-12-25: the builtin runs for a float that is `na`, the script's function for a
+/// string, `na` or not.
+#[test]
+fn an_na_through_an_untyped_function_picks_the_overload_by_its_type() {
+    let session = run(
+        "fixnan(string s) => \"user\"\n\
+         same(x) => x\n\
+         float a = fixnan(same(float(na)))\n\
+         float b = fixnan(5.0)\n\
+         string c = fixnan(\"q\")\n\
+         string d = fixnan(same(string(na)))\n\
+         nz(first, second) => second\n\
+         string e = fixnan(nz(replacement = string(na), source = 1.0))",
+        3,
+    );
+    assert_eq!(value(&session, "a"), RuntimeValue::Na);
+    assert_eq!(value(&session, "b").number(), Some(5.0));
+    // Of the last the arguments are named as the builtin's and written the other way round.
+    for name in ["c", "d", "e"] {
+        assert_eq!(value(&session, name), RuntimeValue::String("user".into()));
+    }
 }
 
 #[test]
@@ -2305,6 +2328,19 @@ fn array_from_cannot_be_given_a_collection() {
         assert_eq!(error_messages(body, "CE10123").len(), 1, "{body}");
     }
     assert!(error_messages("a = array.from(1.0, close)", "CE10123").is_empty());
+    // A function's body is held to the types of each call, on a TradingView chart too (25 December
+    // 2026), and refused once however often it is called so.
+    let wrapped = "f(x) => array.from(x)\ng(x) => f(x)\nmethod m(float n, x) => array.from(x)\n";
+    for (calls, refused) in [
+        ("a = f(array.new_float(1, 1.0))", 1),
+        ("a = f(array.new_float())\nb = f(array.new_int())", 1),
+        ("a = g(array.new_float())", 1),
+        ("a = close.m(array.new_float())", 1),
+        ("a = f(1.0)\nb = g(\"text\")\nc = close.m(2)", 0),
+    ] {
+        let found = error_messages(&format!("{wrapped}{calls}"), "CE10123");
+        assert_eq!(found.len(), refused, "{calls}: {found:?}");
+    }
 }
 
 #[test]
@@ -4120,7 +4156,7 @@ fn runtime_error_code(body: &str) -> String {
 #[test]
 fn a_typed_map_refuses_what_the_checker_could_not_see_it_was_given() {
     // `keep` hides the type from the checker, so the map itself has to refuse it.
-    let keep = "keep(x) =>\n    x\n";
+    let keep = "keep(x) =>\n    [y, z] = [x, 0]\n    y\n";
     for write in [
         "m.put(keep(\"a\"), 1.0)",
         "m.put(1, keep(\"b\"))",

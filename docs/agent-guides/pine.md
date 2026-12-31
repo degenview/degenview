@@ -927,7 +927,11 @@ workers that fetch candles.
   an input keep such a call, as does `timestamp` (`plot`, `fill`, `alert`, `input` and the rest of
   `KEEP_NAMED_CALLS`; measured 2026-12-27). TradingView does give a two-parameter user `alert`
   `alert(message = "x", freq = …)`; here the builtin has it. A call that skips a parameter stays the builtin's (unmeasured).
-  Known gaps: a `na` of a type the checker cannot tell goes to the script's function (#1092).
+  Known gaps: a `na` of a type the checker cannot tell goes to the script's function.
+  A function's parameter without a type takes the type of its argument in each call, so
+  `TypeChecker::result_for` checks the body once more for the types a call brings (`same(x) => x` of
+  a `float(na)` is a float). Inside such a body a call that rests on the parameter is still the
+  run's to choose.
   `time`, `time_close` and `max_bars_back` are not in the list, so a script's function of one
   takes every call of it,
   where TradingView gives the builtin a call that does not fit. TradingView also warns about a
@@ -978,8 +982,8 @@ workers that fetch candles.
   (`identifier_rules::RESERVED_WORDS`: `catch class do ellipse in is polygon range return struct text
   throw try` as any *declared* name, methods, types, enums, fields, members, import aliases and names
   inside a block used as a value included; named arguments, the `text.*` namespace and `ta.range` stay
-  free). `array.from` given a collection is `CE10123` (type checker, so only where it knows the type:
-  one passed through an untyped parameter still gets in).
+  free). `array.from` given a collection is `CE10123` (type checker), in a function's body too
+  where a call brings one (`TypeChecker::result_for`, which keeps that error alone).
 - A history offset may be a float, as on TradingView: the fraction is dropped toward zero
   (`close[1.9]` is `close[1]`, `close[-0.5]` is `close`). `ast::history_bars` is that rule; whatever
   reads an offset before a run (`call_binding/hoist.rs`, `reclaim/history_reads.rs`) uses it too.

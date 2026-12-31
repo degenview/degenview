@@ -182,12 +182,39 @@ impl Callables {
             .iter()
             .filter(|(_, rank, _)| *rank == best)
             .collect();
-        let ids = || tied.iter().map(|(id, ..)| *id).collect();
+        let ids = || tied.iter().map(|(id, ..)| *id).collect::<Vec<usize>>();
         match tied.as_slice() {
             [(id, ..)] => Resolution::Selected(*id),
-            _ if tied.iter().any(|(.., loose)| *loose) => Resolution::Dynamic(ids()),
+            _ if tied.iter().any(|(.., loose)| *loose)
+                || self.turns_on_a_qualifier(&ids(), given) =>
+            {
+                Resolution::Dynamic(ids())
+            }
             _ => Resolution::Ambiguous(ids()),
         }
+    }
+}
+
+impl Callables {
+    /// Whether these ask for different qualifiers where that of the argument is not known, so that
+    /// they are only as good as one another for that.
+    fn turns_on_a_qualifier(&self, ids: &[usize], given: &[Given]) -> bool {
+        let wanted: Vec<Vec<Option<Qualifier>>> = ids
+            .iter()
+            .map(|&id| {
+                let callable = &self.items[id];
+                callable
+                    .slots(given)
+                    .zip(given)
+                    .filter(|(_, argument)| argument.qualifier.is_none())
+                    .map(|(slot, _)| {
+                        let parameter = callable.params.get(slot?)?;
+                        Some(parameter.qualifier.unwrap_or(Qualifier::Series))
+                    })
+                    .collect()
+            })
+            .collect();
+        wanted.windows(2).any(|pair| pair[0] != pair[1])
     }
 }
 
@@ -195,15 +222,7 @@ impl Callable {
     /// Whether the fit of these arguments rests on nothing unknown: no argument for a typed
     /// parameter is of a type the checker could not tell.
     pub fn proves(&self, given: &[Given]) -> bool {
-        let mut position = 0;
-        given.iter().all(|argument| {
-            let slot = match &argument.label {
-                Some(label) => self.params.iter().position(|p| &p.name == label),
-                None => {
-                    position += 1;
-                    Some(position - 1)
-                }
-            };
+        given.iter().zip(self.slots(given)).all(|(argument, slot)| {
             slot.and_then(|slot| self.params.get(slot))
                 .and_then(|parameter| parameter.ty.as_ref())
                 .is_none_or(|expected| {
@@ -212,6 +231,19 @@ impl Callable {
                         Some(Fit::Exact | Fit::Widened)
                     )
                 })
+        })
+    }
+
+    /// The parameter each argument is for, by its label or its place. None for a label that no
+    /// parameter has; a place past the last parameter is not checked here.
+    pub fn slots<'a>(&'a self, given: &'a [Given]) -> impl Iterator<Item = Option<usize>> + 'a {
+        let mut position = 0;
+        given.iter().map(move |argument| match &argument.label {
+            Some(label) => self.params.iter().position(|p| &p.name == label),
+            None => {
+                position += 1;
+                Some(position - 1)
+            }
         })
     }
 
