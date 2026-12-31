@@ -214,6 +214,7 @@ fn calendar_grid(
     let offset = (first_day + 3).rem_euclid(7) as usize; // Monday-first; 1970-01-01 was Thursday.
     let month_days = days_in_month(state.display_year, state.display_month) as usize;
     let selected = shown_fields(state.draft_ms, timeline, state.dated);
+    let before = state.draft_ms;
     egui::Grid::new("replay-calendar-grid")
         .spacing([4.0, 3.0])
         .show(ui, |ui| {
@@ -270,6 +271,18 @@ fn calendar_grid(
                 }
             }
         });
+    if state.draft_ms != before {
+        follow_pick(state, timeline);
+    }
+}
+
+/// Turns the calendar to the picked bar where its date is in a later month than the one clicked:
+/// a week a holiday opens at the end of May is dated in June.
+fn follow_pick(state: &mut ReplayDateSheetState, timeline: &[i64]) {
+    let (year, month, ..) = shown_fields(state.draft_ms, timeline, state.dated);
+    if month_index(year, month) > month_index(state.display_year, state.display_month) {
+        (state.display_year, state.display_month) = (year, month);
+    }
 }
 
 /// The instant a click on a day picks, and whether the chart has that day. `clock` is the hour and
@@ -283,8 +296,9 @@ fn day_choice(
 ) -> (i64, bool) {
     if let Some(calendar) = dated {
         // Dates, not instants: a provider may stamp a day at its own midnight, not UTC's. A bar
-        // is picked from its stamp's day on, as "Go to" picks it, so a holiday Monday picks the
-        // week it opens. The newest one can be picked by the date it shows, which may be later.
+        // is picked from its stamp's day on, as in "Go to", so a holiday Monday picks the week it
+        // opens. A day with no bar picks the one before (a replay starts no later than asked).
+        // The newest bar can be picked by the date it shows, which may be later than its stamp.
         let date = days_from_civil(year, month, day);
         let stamped = |t: i64| calendar.grid.trading_day(t);
         let bar = timeline.iter().rev().find(|t| stamped(**t) <= date);
@@ -493,6 +507,24 @@ mod tests {
             grid,
             timeframe: Timeframe::DAY_1,
         }
+    }
+
+    #[test]
+    fn the_calendar_turns_to_a_picked_bar_dated_in_the_next_month() {
+        // The week stamped Monday 31 May 2027, Memorial Day, is dated Tuesday 1 June.
+        let memorial_day = 1_811_721_600_000;
+        let mut state = ReplayDateSheetState {
+            draft_ms: memorial_day,
+            display_year: 2027,
+            display_month: 5,
+            dated: Some(Calendar {
+                grid: Grid::UsEquities,
+                timeframe: Timeframe::WEEK_1,
+            }),
+            ..Default::default()
+        };
+        follow_pick(&mut state, &[memorial_day]);
+        assert_eq!((state.display_year, state.display_month), (2027, 6));
     }
 
     #[test]

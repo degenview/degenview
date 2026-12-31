@@ -705,11 +705,11 @@ workers that fetch candles.
   plain format: a day, week or month of any market is its trading date (`Calendar::trading_date`, a
   US or Canadian stock's being its first session), whatever the viewer's zone, and a shorter bar the
   moment it opens. The engine hands the calendar over with the times (`VisualOutput::calendar`,
-  `LogEvent::calendar`, `BarContext::calendar`). Trade hover, the report's alerts and dates, the
-  logs' bar range and the debugger take it from there. A log message has an instant of its own,
-  written in full in the app's time zone with its offset, a stock's included. The MCP report gives
-  the script's `time` as a UTC instant. What finds a bar (`LogEvent::bar_time_ms`,
-  `AlertEvent::time`, the debugger's stop) stays the stamp.
+  `BarContext::calendar`). Trade hover, the report's alerts and dates and the debugger take it from
+  there; the logs' bar range takes the preview's own (`PreviewState::bar_calendar`). A log message
+  has an instant of its own, written in full in the app's time zone with its offset, a stock's
+  included. The MCP report gives the script's `time` as a UTC instant. What finds a bar
+  (`LogEvent::bar_time_ms`, `AlertEvent::time`, the debugger's stop) stays the stamp.
 - Another series' stock day, week or month: an intraday chart reads it only once its first session
   has opened, `calc_bars_count` included (`Session::before_first_session`); a bar of a day or more
   reads by date. A live tick without `lookahead_on` reads what there is now, so a bar the session

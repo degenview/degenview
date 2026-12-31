@@ -152,12 +152,15 @@ impl Calendar {
     }
 
     /// The date of the first session in a stock's day, week or month; `None` for any other bar.
+    /// A day is stamped with its date, so it is that date even where the holiday rules say the
+    /// exchange was shut (a custom series' row, history older than those rules). A longer bar is
+    /// stamped before it trades.
     fn first_session(self, open: i64) -> Option<i64> {
         if !self.holds_sessions() {
             return None;
         }
         let mut day = session::bar_day(open);
-        while !self.grid.exchanges().is_trading_day(day) {
+        while self.timeframe != Timeframe::DAY_1 && !self.grid.exchanges().is_trading_day(day) {
             day += 1;
         }
         Some(day)
@@ -1341,6 +1344,14 @@ mod tests {
             assert_eq!(daily.opens_at(stamp), utc(2026, 12, 22, 14, 30));
             assert_eq!(daily.trading_date(stamp), day(12, 22));
             assert_eq!(daily.trading_date(daily.opens_at(stamp)), day(12, 22));
+        }
+        // A daily bar there is on a day the rules call shut (Saturday, Labor Day) keeps its date.
+        for date in [5, 7] {
+            assert_eq!(daily.trading_date(utc(2026, 9, date, 0, 0)), day(9, date));
+            assert_eq!(
+                daily.opens_at(utc(2026, 9, date, 0, 0)),
+                utc(2026, 9, date, 13, 30)
+            );
         }
         // Monday 7 September is Labor Day: the week opens on Tuesday.
         let weekly = calendar(Grid::UsEquities, Timeframe::WEEK_1);

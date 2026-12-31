@@ -200,7 +200,7 @@ impl StopView<'_> {
             request,
             bar_index: self.session.working.bar_index,
             time_ms: self.context.time,
-            calendar: self.session.calendar(),
+            calendar: self.session.shown_calendar(),
             open: bar.open,
             high: bar.high,
             low: bar.low,
