@@ -1,10 +1,9 @@
 //! What the sheet holds between frames: the typed order, the stage it is in, the message under the
 //! button, and how a send, a review or a cancel moves it on.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use degenview_brokers::{Decimal, MarketRef, Side};
-#[cfg(test)]
 use eframe::egui;
 
 use crate::i18n::tr;
@@ -28,12 +27,19 @@ pub struct SheetState {
     pub draft: TradeDraft,
     /// The market the typed prices were for; a different chart starts the prices over.
     pub(super) market: Option<MarketRef>,
+    /// What the venue calls that market, once its rules are read.
+    pub(super) market_name: Option<String>,
     pub(super) venue: Option<TradingVenue>,
     pub(super) prefilled: bool,
     /// The prices in the draft came from a click and have not been put on the tick yet.
     pub(super) snap_prices: bool,
     pub(super) preview: PreviewSlot,
     pub(super) stage: Stage,
+    /// Orders on their way that the form has moved on from, each with its market: their answers are
+    /// told on the tab.
+    left_sending: Vec<(String, Task<SubmitResult>)>,
+    /// The form was drawn in this frame, and says itself what comes of its order.
+    pub(super) is_form_drawn: bool,
     pub(super) notice: Option<(String, bool, Instant)>,
     pub(super) cancels: Vec<Task<CancelResult>>,
     /// Whether the open-orders list is unfolded; none until the user folds it either way.
@@ -50,11 +56,14 @@ impl Default for SheetState {
         Self {
             draft: TradeDraft::new(Side::Buy),
             market: None,
+            market_name: None,
             venue: None,
             prefilled: false,
             snap_prices: false,
             preview: PreviewSlot::default(),
             stage: Stage::Editing,
+            left_sending: Vec::new(),
+            is_form_drawn: false,
             notice: None,
             cancels: Vec::new(),
             orders_open: None,
@@ -82,7 +91,58 @@ impl SheetState {
         self.prefilled = price.is_some();
         // A clicked price is a raw float: it goes onto the market's tick once the market is known.
         self.snap_prices = price.is_some();
-        self.stage = Stage::Editing;
+        self.start_over();
+    }
+
+    /// The market the order is for, as the venue calls it.
+    fn market_title(&self) -> String {
+        let symbol = self.market.as_ref().map(|market| market.symbol.clone());
+        self.market_name.clone().or(symbol).unwrap_or_default()
+    }
+
+    /// Back to editing, for another order than the one so far. One that is on its way cannot be
+    /// called back, and what comes of it is still to be told.
+    pub(super) fn start_over(&mut self) {
+        if let Stage::Sending(task) = std::mem::replace(&mut self.stage, Stage::Editing) {
+            self.left_sending.push((self.market_title(), task));
+        }
+    }
+
+    /// What came of the orders the form does not tell of, in words, and whether it is a problem:
+    /// those it has moved on from, and the last one while the form is not drawn (the sheet is
+    /// closed, say). Asked for in every frame, after the sheet.
+    pub fn take_late_answers(&mut self, ctx: &egui::Context) -> Vec<(String, bool)> {
+        let mut said = Vec::new();
+        self.left_sending.retain_mut(|(market, task)| {
+            let (text, error) = match task.poll() {
+                Some(Ok(_)) => (tr!("Order placed."), false),
+                Some(Err(text)) => (text.as_str(), true),
+                None => return true,
+            };
+            said.push((format!("{market}: {text}"), error));
+            false
+        });
+        let mut is_waiting = !self.left_sending.is_empty();
+        let is_form_drawn = std::mem::take(&mut self.is_form_drawn);
+        if !is_form_drawn && matches!(self.stage, Stage::Sending(_)) {
+            self.take_send_result();
+            is_waiting |= matches!(self.stage, Stage::Sending(_));
+            if matches!(self.stage, Stage::Editing)
+                && let Some((text, error, _)) = &self.notice
+            {
+                said.push((format!("{}: {text}", self.market_title()), *error));
+            }
+        }
+        if is_waiting {
+            ctx.request_repaint_after(Duration::from_millis(120));
+        }
+        said
+    }
+
+    /// Puts an order on its way, as the button does.
+    #[cfg(test)]
+    pub(crate) fn send_for_test(&mut self, task: Task<SubmitResult>) {
+        self.stage = Stage::Sending(task);
     }
 
     /// Whether the button was pressable when it was last drawn.
@@ -155,10 +215,14 @@ impl SheetState {
             self.draft.take_profit_text.clear();
             self.draft.stop_loss_text.clear();
         }
+        // Before the market changes: it names the order's own.
+        self.start_over();
+        // It was about an order for the other one.
+        self.notice = None;
         self.market = Some(market.clone());
+        self.market_name = None;
         self.venue = Some(venue);
         self.prefilled = false;
-        self.stage = Stage::Editing;
     }
 
     pub(super) fn say(&mut self, text: impl Into<String>, error: bool) {
@@ -218,8 +282,98 @@ impl SheetState {
             Some(Ok(())) => false,
             None => true,
         });
-        for text in said {
-            self.say(text, true);
+        if !said.is_empty() {
+            self.say(crate::i18n::join_sentences(&said), true);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+
+    fn market(symbol: &str) -> MarketRef {
+        MarketRef {
+            source: "coinbase".to_owned(),
+            symbol: symbol.to_owned(),
+        }
+    }
+
+    fn sheet_on(symbol: &str) -> SheetState {
+        let mut state = SheetState::default();
+        state.follow(&market(symbol), TradingVenue::Paper);
+        state
+    }
+
+    /// The chart is changed at once after "Place": what came of the order is still told, and by the
+    /// market it was for. What is typed for the next one stays.
+    #[test]
+    fn the_answer_to_an_order_is_told_after_another_market_is_chosen() {
+        let ctx = egui::Context::default();
+        let answered = Arc::new(AtomicBool::new(false));
+        let answer = Arc::clone(&answered);
+        let mut state = sheet_on("BTC");
+        state.send_for_test(Task::new(move || {
+            answer
+                .load(SeqCst)
+                .then(|| Err("Not enough margin.".to_owned()))
+        }));
+        state.follow(&market("ETH"), TradingVenue::Paper);
+        state.draft.size_text = "2".to_owned();
+        assert!(!state.is_sending(), "another order can be made");
+        assert!(state.take_late_answers(&ctx).is_empty());
+
+        answered.store(true, SeqCst);
+        let refused = ("BTC: Not enough margin.".to_owned(), true);
+        assert_eq!(state.take_late_answers(&ctx), [refused]);
+        assert!(state.take_late_answers(&ctx).is_empty(), "told once");
+        assert_eq!(state.draft.size_text, "2");
+
+        // The same for an order started from the chart meanwhile.
+        state.send_for_test(Task::ready(Err("Refused.".to_owned())));
+        state.start(Side::Sell, None, None);
+        let refused = ("ETH: Refused.".to_owned(), true);
+        assert_eq!(state.take_late_answers(&ctx), [refused]);
+    }
+
+    /// The sheet is closed right after "Place": nothing draws the message under its button.
+    #[test]
+    fn the_answer_to_an_order_is_told_when_the_sheet_is_closed() {
+        let ctx = egui::Context::default();
+        let mut state = sheet_on("BTC");
+        state.send_for_test(Task::ready(Err("Refused.".to_owned())));
+        state.is_form_drawn = true;
+        let late = state.take_late_answers(&ctx);
+        assert!(late.is_empty(), "the form says it by itself");
+        let refused = ("BTC: Refused.".to_owned(), true);
+        assert_eq!(state.take_late_answers(&ctx), [refused]);
+        assert!(state.take_late_answers(&ctx).is_empty(), "told once");
+        assert!(!state.is_sending());
+        assert_eq!(state.notice_text(), Some("Refused."), "there when it opens");
+    }
+
+    #[test]
+    fn a_message_about_an_order_does_not_follow_to_another_market() {
+        let mut state = sheet_on("BTC");
+        state.say("Refused", true);
+        state.follow(&market("BTC"), TradingVenue::Paper);
+        assert_eq!(state.notice_text(), Some("Refused"));
+        state.follow(&market("ETH"), TradingVenue::Paper);
+        assert_eq!(state.notice_text(), None);
+    }
+
+    #[test]
+    fn two_cancels_that_fail_together_are_both_told() {
+        let mut state = SheetState::default();
+        for why in ["It filled first.", "It is not known."] {
+            state.cancels.push(Task::ready(Err(why.to_owned())));
+        }
+        state.poll_cancels();
+        assert_eq!(
+            state.notice_text(),
+            Some("It filled first. It is not known.")
+        );
     }
 }

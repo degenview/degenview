@@ -518,7 +518,7 @@ fn there_is_nothing_to_select_without_a_market_chart() {
     let mut workspace = empty_workspace(1);
     workspace.begin_portion_selection();
     assert!(!workspace.is_selecting_portion());
-    let notice = workspace.context.notice.as_ref().expect("it says why");
+    let notice = workspace.context.notices.shown().expect("it says why");
     assert!(notice.error);
 }
 
@@ -601,7 +601,10 @@ fn a_tiny_drag_or_a_click_ends_the_mode_and_captures_nothing() {
         rig.drag(from, from + delta);
         assert!(!rig.selecting(), "{delta:?}");
         assert!(rig.captured().is_none(), "{delta:?}");
-        assert!(rig.workspace.context.notice.is_none(), "it is not an error");
+        assert!(
+            rig.workspace.context.notices.shown().is_none(),
+            "it is not an error"
+        );
     }
 }
 

@@ -53,6 +53,7 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
         confirm_resting,
     } = *context;
     let now = Instant::now();
+    state.is_form_drawn = true;
     state.draft.fit_to(&rules.caps);
     if state.snap_prices {
         state.snap_prices = false;
@@ -86,7 +87,7 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
     let before_side = state.draft.side;
     fields::side_tabs(ui, &mut state.draft.side);
     if state.draft.side != before_side {
-        state.stage = Stage::Editing;
+        state.start_over();
     }
     ui.add_space(12.0);
     let side_tint = match state.draft.side {
