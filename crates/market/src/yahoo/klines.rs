@@ -61,6 +61,9 @@ const EVENING_MS: i64 = 7 * 3_600_000;
 /// with no bar: up to 6 days gave none, 7 gave them or not, 8 and more gave them (measured
 /// 2026-12-31 on `NQ=F`, `GC=F` and `ZC=F`).
 const HALVES_SPAN_MS: i64 = 10 * DAY_MS;
+
+/// How far past a range's end an evening's daily row may be dated: over a weekend and a holiday.
+const EVENING_DATE_AHEAD_MS: i64 = 4 * DAY_MS;
 /// The most bars one fetch keeps.
 const MAX_BARS: usize = 20_000;
 
@@ -263,7 +266,12 @@ impl Yahoo {
                 lo = asked.start;
             }
             // An older window ends where the newer one starts.
-            let before = if hi == asked.end { until } else { hi };
+            let mut before = if hi == asked.end { until } else { hi };
+            // An evening's row is dated the next trading day until it is told apart, so a range
+            // that ends before that date still holds it here. The cut to `until` comes after.
+            if hi == asked.end && bar == Timeframe::DAY_1 {
+                before = before.saturating_add(EVENING_DATE_AHEAD_MS);
+            }
             let (page, dropped) =
                 self.fetch_window(symbol, bar, plan.grid(), lo..hi, before, now)?;
             bars.extend(plan.grid().retain_traded(page, bar));
@@ -1653,6 +1661,38 @@ mod tests {
             .expect("days");
         let got: Vec<_> = bars.iter().map(|day| (day.low, day.high)).collect();
         assert_eq!(got, [(3607.3, 3607.3), (3581.6, 3642.2)]);
+    }
+
+    /// Yahoo stamps the finished day's row with the new session's last trade, which dates it past
+    /// a range that ends at that day's midnight. The day is still in the range.
+    #[test]
+    fn a_range_keeps_the_finished_day_of_a_row_stamped_in_the_evening() {
+        let tuesday = (1_797_915_600, [3601.0, 3620.0, 3590.0, 3607.3], 90_000);
+        let evening = 1_798_066_800;
+        let settled = (evening + 2_300, [3616.1, 3642.2, 3581.6, 3618.6], 80_442);
+        let halves = [
+            (evening - 5_400, [3615.0, 3642.2, 3581.6, 3641.4], 70_000),
+            (evening, [3641.6, 3644.3, 3635.8, 3640.7], 1_198),
+        ];
+        let rig = Rig::new();
+        let wait = (evening + 2_400) * 1_000 - rig.clock.now_ms();
+        rig.clock
+            .advance(Duration::from_millis(wait.unsigned_abs()));
+        let answer = |rows: &[PricedRow]| priced_as("GC=F", "CMX", "FUTURE", rows);
+        rig.http.on("interval=1d&", &answer(&[tuesday, settled]));
+        rig.http.on("interval=30m&", &answer(&halves));
+        let thursday = (evening + 3_600) * 1_000;
+        let bars = venue(&rig)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("GC=F"),
+                Timeframe::DAY_1,
+                thursday - 9 * DAY_MS,
+                thursday,
+                9,
+            ))
+            .expect("days");
+        let got: Vec<_> = bars.iter().map(|day| (day.low, day.high)).collect();
+        assert_eq!(got, [(3590.0, 3620.0), (3581.6, 3642.2)]);
     }
 
     /// A range that ends before now, as an older page does, has its price-only day made too.
