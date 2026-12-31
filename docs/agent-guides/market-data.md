@@ -288,8 +288,8 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
     and is not tried again for five minutes (`attempted`), so a failing listing is not downloaded by every
     refresh. With none ever read the request fails like any other fetch failure; the factors are never
     guessed. The request goes on the same one-a-second lane, unkeyed, `Retry::Never`.
-  - **The past is TradingView's month ends** (`crypto_cap/history.rs`, `TRADINGVIEW`; measured
-    2026-12-26). The factors above are for now: the top 125 were 11 % under the whole market in 2016 and
+  - **The past is TradingView's month ends** since 2017-07-14 (`crypto_cap/history.rs`, `TRADINGVIEW`;
+    measured 2026-12-26). The factors above are for now: the top 125 were 11 % under the whole market in 2016 and
     1 % under it now, so today's factors put `TOTAL` 1 to 5 % off and `OTHERS.D` up to 6 points high.
     The table holds, per month end, TradingView's `TOTAL`, `BTC.D`, `ETH.D` and `OTHERS.D` over the
     global daily reading at the same midnight, as four factors (the last: of the excluded coins' share).
@@ -298,16 +298,26 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
     weekly closes (not what it is made of), mean error in points or %: `OTHERS.D` 0.47 in 2021, 0.40 in
     2022, 0.14 to 0.20 since (worst week 2.1); `BTC.D` 0.03 to 0.14; `ETH.D` under 0.07; `TOTAL` 0.05 to
     0.4 %. To extend it, read the four symbols' monthly closes off TradingView's chart and set them
-    against the readings of those midnights.
+    against the readings of those midnights. Between August 2017 and February 2018 month ends were too
+    coarse (up to 23 % on `TOTAL2`), so single days are in the table too: within 3 % of every day's
+    `TOTAL` and `TOTAL2`.
+  - **Before 2017-07-14 only the altcoins are scaled** (`crypto_cap/narrow.rs`, `NARROW`; measured
+    2026-12-31). TradingView's `TOTAL` was then Bitcoin, as the history has it, and 5 to 54 % of the
+    history's altcoins. With Bitcoin's dominance at 95 to 99 %, a factor on the dominance put `TOTAL2`
+    out by half and more, so the table holds one factor of the altcoins' cap per kept day (330 of
+    them): the line between them is within 5 % of TradingView's daily `TOTAL2` on every day from
+    2014-04, within 1 % on half. TradingView's figures move on their own there (2 % a day on the median
+    day against the history's altcoins), so no formula comes closer without a row for every day. No
+    fixed list of coins gives them either.
   - **The global feed's holes.** It states `ethDominance` 0 before about November 2020: the indices
     Ether is part of (`ETH.D`, `TOTAL3`, `OTHERS`, `OTHERS.D`) read Ether's own daily caps there
     (`with_ether`). It states `btcDominance` 0 on some days and hours of 2019 and 2020, and 0.0011
     at 2025-11-01 21:00 (a `TOTAL2` wick of the whole market): a reading with a share under 1 % is left
     out (`windows::readings`). `ETH.D`, `OTHERS` and `OTHERS.D` are charted from July 2017, where
-    TradingView's `ETH.D` begins and before which its `TOTAL` barely counts Ether. Two weekly points
-    sit either side of the week of July 2017 when TradingView widened its list. A factor read between
-    two months never makes the shares more than the whole, and Bitcoin and Ether never take all of the
-    altcoins (`Reading::counted`, `ALTS_KEPT`).
+    TradingView's `ETH.D` begins and before which its `TOTAL` barely counts Ether, and `TOTAL3` from
+    2017-07-14, where TradingView's begins. A factor read between two months never makes the shares
+    more than the whole, and Ether never takes all of what is beside Bitcoin (`Reading::counted`,
+    `ALTS_KEPT`).
 - **What a candle is made of: one rule** (`crypto_cap/plan.rs`). Every candle, open or closed, is built
   from the finest readings that cover it, and never from two spacings. A spacing makes candles of a
   length only if the longest of them (a month is 31 days, a quarter 92, a year 366) **fits in one
@@ -446,7 +456,7 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   `ChangeBasis::Rolling24h`), one round pricing every index.
 - **Close to TradingView's, not the same.** Ours count TradingView's 125 coins (above), from
   CoinMarketCap's unofficial data: the newest figures agree within about a tenth of a percent, month ends of the
-  past are TradingView's own and between them the figures are within fractions of a point (errors
+  past since July 2017 are TradingView's own and between them the figures are within fractions of a point (errors
   in `crypto_cap/history.rs`). A TradingView import therefore matches them as a substitute, not
   exactly ([TradingView import](../tradingview-import.md)).
 - **Not fixed:** inside `request.security`, `syminfo.*` still describes the chart's symbol, as for every
