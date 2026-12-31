@@ -28,6 +28,7 @@ impl ChartWorkspace {
             id: self.id,
             timeframe: self.shared_timeframe,
             watchlist_visible: self.watchlist_pane.is_visible(),
+            news_visible: self.news_panel.is_some(),
             watchlist_shows_detail: self.watchlist_pane.shows_detail(),
             watchlist_heatmap: self.watchlist_pane.shows_heatmap(),
             watchlist_selected_list: self.watchlist_pane.selected_list_id(),
@@ -1514,6 +1515,14 @@ mod tests {
         let shown = restored.watchlist_pane.shown_list(store.lists());
         assert_eq!(shown.map(|list| list.id), Some(favorites));
         assert_eq!(restored.persisted().watchlist_selected_list, Some(selected));
+    }
+
+    #[test]
+    fn the_news_panel_is_open_again_after_a_restart() {
+        let mut workspace = empty_workspace(43);
+        assert!(!restart(&workspace).persisted().news_visible);
+        workspace.toggle_news_panel();
+        assert!(restart(&workspace).persisted().news_visible);
     }
 
     #[test]

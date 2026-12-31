@@ -166,6 +166,7 @@ use crosshair::{CrosshairBars, READOUT_MARGIN, READOUT_PAD, READOUT_ROW_GAP};
 pub use error_state::ErrorAction;
 #[cfg(test)]
 pub use error_state::has_settings_page;
+pub use events::NewsRequest;
 use legend_change::BarChange;
 use live_overlays::LiveOverlays;
 use overlays::TagBand;
@@ -419,6 +420,10 @@ pub struct ChartCard {
     /// frame.
     releases: Option<std::sync::Arc<Vec<degenview_calendar::EconomicEvent>>>,
     release_countries: Vec<&'static str>,
+    /// The newest story about the market, where this chart marks it. Set each frame.
+    latest_news: Option<degenview_market_core::news::Article>,
+    /// What the news marker's popover asked for.
+    news_requested: Option<events::NewsRequest>,
     /// A marker's menu asked for the Events page of the settings.
     events_settings_requested: bool,
     /// Whether this chart has the "Go to" button: the workspace's charts do, a preview does not.
@@ -657,6 +662,8 @@ impl Default for ChartCard {
             event_pin: None,
             releases: None,
             release_countries: Vec::new(),
+            latest_news: None,
+            news_requested: None,
             events_settings_requested: false,
             offers_go_to: false,
             go_to_requested: false,

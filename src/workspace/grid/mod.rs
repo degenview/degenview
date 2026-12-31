@@ -8,7 +8,7 @@ mod preset;
 mod tests;
 
 use super::chart::displayed_candles;
-use super::{ChartWorkspace, events};
+use super::{ChartWorkspace, events, news};
 use crate::host::paper::PaperHost;
 use crate::model::cursor::CursorMode;
 use crate::model::watchlist::WatchlistError;
@@ -110,6 +110,12 @@ impl ChartWorkspace {
         // One reading of the clock for every chart of the frame, so the countdowns agree.
         let now_ms = crate::clock::now_ms();
         let replay_selecting = self.replay.is_selecting_start();
+        // Read once: every chart's news marker leaves out the same publishers.
+        let news_filters = self
+            .store
+            .lock()
+            .map(|store| store.news_filters())
+            .unwrap_or_default();
         // The logs pane's drag over bars: only its own chart takes it, and a replay's start wins
         // if both were somehow asked for.
         if replay_selecting {
@@ -190,6 +196,8 @@ impl ChartWorkspace {
         // The chart a script's point is being picked on answers with a crosshair.
         let asking_chart = self.script_setups.asking_chart();
         let drawing_defaults = self.drawing_templates().defaults().clone();
+        let drawing_templates = self.drawing_templates().book().clone();
+        let mut drawing_to_template: Option<Drawing> = None;
         let drawing_preview: Option<(u64, Drawing)> = self.tools.previewed_draft();
         let mut drawing_escape = false;
         // A click on an empty part of a plot lets go of the selected indicator.
@@ -413,6 +421,13 @@ impl ChartWorkspace {
                         &mut chart.chart,
                         &instrument,
                     );
+                    news::feed_latest(
+                        self.news.as_ref(),
+                        ui.ctx(),
+                        &mut chart.chart,
+                        &instrument,
+                        &news_filters,
+                    );
                     let memberships: Vec<crate::ui::WatchlistMembership> = watchlist_memberships
                         .iter()
                         .map(|(id, name, instruments)| crate::ui::WatchlistMembership {
@@ -465,6 +480,7 @@ impl ChartWorkspace {
                             .with_daily(daily)
                             .with_cursor(cursor)
                             .with_defaults(&drawing_defaults)
+                            .with_templates(&drawing_templates)
                             .with_preview(
                                 drawing_preview
                                     .as_ref()
@@ -589,6 +605,9 @@ impl ChartWorkspace {
                         }
                         if let Some(price) = frame.alert_price {
                             drawing_alert = Some((chart_id, price));
+                        }
+                        if frame.save_template.is_some() {
+                            drawing_to_template = frame.save_template.take();
                         }
                         if frame.style_copied.is_some() {
                             drawing_style_copied = frame.style_copied;
@@ -802,6 +821,9 @@ impl ChartWorkspace {
             self.start_replay_on(Some(chart_id), picked_ms, &symbol, timeline);
         }
 
+        if let Some(drawing) = drawing_to_template {
+            self.ask_to_save_template(&drawing);
+        }
         for (chart_id, drawing) in drawing_commands {
             self.apply_drawing_commands(chart_id, drawing);
         }

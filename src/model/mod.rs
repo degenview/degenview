@@ -19,6 +19,7 @@ pub mod indicators;
 pub mod labels;
 pub mod mcp;
 pub mod metatrader;
+pub mod news;
 pub mod overlay;
 pub mod paper;
 pub mod pattern;

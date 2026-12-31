@@ -250,6 +250,21 @@ pub fn text_on(fill: Color32) -> Color32 {
         Color32::WHITE
     }
 }
+
+/// [`text_on`]'s `ink` at `opacity`, for the quieter words on `fill`, and `ink` itself where
+/// dimming it would leave them hard to read.
+pub fn dimmed_on(ink: Color32, fill: Color32, opacity: f32) -> Color32 {
+    let rgba = |color: Color32| {
+        let [r, g, b, a] = color.to_srgba_unmultiplied();
+        Rgba::new(r, g, b, a)
+    };
+    let dimmed = with_alpha(ink, opacity);
+    if contrast_ratio(rgba(dimmed), rgba(fill)) >= 3.0 {
+        dimmed
+    } else {
+        ink
+    }
+}
 /// [`text_primary`], [`text_secondary`] and [`text_tertiary`] for what is painted straight on
 /// `fill`, a chart's own background: the theme's where its text reads there, else shades of the
 /// ink that does.
@@ -436,6 +451,14 @@ pub fn event_split() -> Color32 {
     )
 }
 
+/// The bolt of the newest story, in TradingView's purple.
+pub fn event_news() -> Color32 {
+    pick(
+        Color32::from_rgb(171, 99, 214),
+        Color32::from_rgb(126, 34, 206),
+    )
+}
+
 /// The ring of an economic release marked as important, in TradingView's red.
 pub fn event_release() -> Color32 {
     pick(
@@ -473,14 +496,13 @@ pub fn install_offscreen(ctx: &egui::Context) {
     });
 }
 
-/// Takes the colours worn in a dark and in a light appearance, and repaints every window of
-/// `ctx` with them.
+/// Takes the colours worn in a dark and in a light appearance, and gives them to `ctx`. Asking
+/// the windows for a frame is the caller's ([`crate::host::wake_all`]).
 pub fn wear(ctx: Option<&egui::Context>, dark: &AppPalette, light: &AppPalette) {
     state::set_colors(false, resolve(dark));
     state::set_colors(true, resolve(light));
     if let Some(ctx) = ctx {
         set_visuals(ctx);
-        ctx.request_repaint();
     }
 }
 

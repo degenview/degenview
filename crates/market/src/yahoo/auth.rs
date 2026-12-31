@@ -41,7 +41,7 @@ pub(super) struct Session {
 /// Whether a request carries the crumb.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Auth {
-    /// Candles: no crumb. The cookie goes along once there is one.
+    /// Candles and news: no crumb. The cookie goes along once there is one.
     Cookie,
     /// Search and prices: the crumb too, once there is one.
     Crumb,

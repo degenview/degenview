@@ -15,7 +15,7 @@ use crate::ui::{ViewMove, ViewStep};
 use degenview_market::venue::search::SearchResult;
 use degenview_market_core::market::session::SessionMode;
 use eframe::egui;
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
 /// The most steps Undo keeps: past it the oldest is dropped.
@@ -212,29 +212,34 @@ fn push(stack: &mut VecDeque<UndoEntry>, entry: UndoEntry) {
     }
 }
 
-/// How long after a restyle another of the same drawing still counts as the same edit.
+/// How long after a restyle another of the same drawings still counts as the same edit.
 pub(super) const RESTYLE_WINDOW: Duration = Duration::from_millis(800);
 
-/// The drawing a batch restyles, when that is all the batch does.
-fn restyled_drawing(commands: &[DrawingCommand]) -> Option<u64> {
-    match commands {
-        [DrawingCommand::Style { id, .. }] => Some(*id),
-        _ => None,
-    }
+/// The drawings a batch restyles, when that is all the batch does; else none.
+fn restyled_drawings(commands: &[DrawingCommand]) -> Vec<u64> {
+    commands
+        .iter()
+        .map(|command| match command {
+            DrawingCommand::Style { id, .. } => Some(*id),
+            _ => None,
+        })
+        .collect::<Option<_>>()
+        .unwrap_or_default()
 }
 
-/// Whether restyling `drawing_id` of `chart_id` at `now` continues `last`.
+/// Whether restyling `drawings` of `chart_id` at `now` continues `last`.
 fn restyle_merges(
-    last: Option<(u64, u64, Instant)>,
+    last: Option<&(u64, Vec<u64>, Instant)>,
     chart_id: u64,
-    drawing_id: u64,
+    drawings: &[u64],
     now: Instant,
 ) -> bool {
-    last.is_some_and(|(chart, drawing, at)| {
-        chart == chart_id
-            && drawing == drawing_id
-            && now.saturating_duration_since(at) <= RESTYLE_WINDOW
-    })
+    !drawings.is_empty()
+        && last.is_some_and(|(chart, last, at)| {
+            *chart == chart_id
+                && last == drawings
+                && now.saturating_duration_since(*at) <= RESTYLE_WINDOW
+        })
 }
 
 /// The workspace's undo and redo stacks, and the runs of edits that collapse into one step (a
@@ -245,7 +250,7 @@ pub(super) struct UndoHistory {
     undo: VecDeque<UndoEntry>,
     redo: VecDeque<UndoEntry>,
     /// The last restyle, so a burst of them (dragging a colour picker) is one undo step.
-    last_restyle: Option<(u64, u64, Instant)>,
+    last_restyle: Option<(u64, Vec<u64>, Instant)>,
     /// The overlay colour edit just made, with no step taken since: chart, overlay and when. A
     /// drag of the colour picker continues it instead of stacking steps.
     last_overlay_style: Option<(u64, OverlayId, Instant)>,
@@ -332,36 +337,36 @@ impl UndoHistory {
     }
 
     /// Takes a drawing edit: `before` is the step to push, `None` when the edit continues the last
-    /// restyle; `restyle` is the drawing a lone restyle changed and when, which starts (or
-    /// continues) a run.
+    /// restyle; `restyle` is the drawings a batch of restyles alone is about and when, which starts
+    /// (or continues) a run.
     fn record_drawing_edit(
         &mut self,
         chart_id: u64,
         before: Option<Snapshot>,
-        restyle: Option<(u64, Instant)>,
+        restyle: Option<(Vec<u64>, Instant)>,
     ) {
         if let Some(before) = before {
             push(&mut self.undo, UndoEntry::of(chart_id, before));
         }
         self.redo.clear();
         self.last_overlay_style = None;
-        self.last_restyle = restyle.map(|(drawing, at)| (chart_id, drawing, at));
+        self.last_restyle = restyle.map(|(drawings, at)| (chart_id, drawings, at));
     }
 
     /// Takes a restyle that continues the last one into its step.
-    fn extend_restyle(&mut self, drawing: &Drawing) {
+    fn extend_restyle(&mut self, later: DrawingPatch) {
         if let Some((_, Snapshot::Drawings(step))) = self
             .undo
             .back_mut()
             .and_then(|entry| entry.parts.first_mut())
         {
-            step.then_restyled(drawing);
+            step.then(later);
         }
     }
 
-    /// Whether restyling `drawing_id` of `chart_id` at `now` continues the last restyle.
-    fn continues_restyle(&self, chart_id: u64, drawing_id: u64, now: Instant) -> bool {
-        restyle_merges(self.last_restyle, chart_id, drawing_id, now)
+    /// Whether restyling `drawings` of `chart_id` at `now` continues the last restyle.
+    fn continues_restyle(&self, chart_id: u64, drawings: &[u64], now: Instant) -> bool {
+        restyle_merges(self.last_restyle.as_ref(), chart_id, drawings, now)
     }
 
     fn end_restyle_run(&mut self) {
@@ -432,20 +437,34 @@ impl ChartWorkspace {
         }
         // The chart has to know the tab's layout and show what others shared before it edits.
         self.follow_shared_drawings();
-        // The toolbar's restyle (and Paste style) sets what the tool's next drawing looks like.
-        self.remember_restyle(commands.iter().filter_map(|command| match command {
-            DrawingCommand::Style { drawing, .. } => Some(drawing),
+        // The toolbar's restyle of one drawing (and Paste style) sets what the tool's next drawing
+        // looks like.
+        let chosen = commands.iter().filter_map(|command| match command {
+            DrawingCommand::Style {
+                drawing,
+                remember: true,
+                ..
+            } => Some(drawing),
             _ => None,
-        }));
+        });
+        let looks: HashSet<u64> = chosen.clone().map(Drawing::stored_id).collect();
+        self.remember_restyle(chosen);
         let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) else {
             return;
         };
-        let restyled = restyled_drawing(&commands);
+        let restyled = restyled_drawings(&commands);
         let now = Instant::now();
-        let merge = restyled.is_some_and(|id| self.history.continues_restyle(chart_id, id, now));
-        // A restyle that merges into the last step needs no copy of the drawings to compare.
+        let merge = self.history.continues_restyle(chart_id, &restyled, now);
+        let picked = |drawings: &[Drawing]| -> Vec<Drawing> {
+            drawings
+                .iter()
+                .filter(|drawing| restyled.contains(&drawing.id()))
+                .cloned()
+                .collect()
+        };
+        // A restyle that merges into the last step needs a copy of its own drawings alone.
         let before: Vec<Drawing> = if merge {
-            Vec::new()
+            picked(&chart.drawings)
         } else {
             chart.drawings.without_rulers()
         };
@@ -453,23 +472,26 @@ impl ChartWorkspace {
         let market = chart.drawing_market();
         let moved = moved_by(&commands, &chart.drawings);
         if let Some(shared) = chart.drawings.apply(&market, commands) {
-            // A restyle that follows another of the same drawing moments ago is part of it.
+            // A restyle that follows another of the same drawings moments ago is part of it.
             let step = if merge {
-                if let Some(drawing) = chart.drawings.iter().find(|d| Some(d.id()) == restyled) {
-                    self.history.extend_restyle(drawing);
+                if let Some(later) = DrawingPatch::between(&before, &picked(&chart.drawings)) {
+                    self.history.extend_restyle(later.restyling(looks));
                 }
                 None
             } else {
-                DrawingPatch::between(&before, &chart.drawings.without_rulers())
-                    .map(|step| step.moving(moved).renumbering(shared.renumbered.clone()))
+                DrawingPatch::between(&before, &chart.drawings.without_rulers()).map(|step| {
+                    step.moving(moved)
+                        .restyling(looks)
+                        .renumbering(shared.renumbered.clone())
+                })
             };
             self.history.record_drawing_edit(
                 chart_id,
                 step.map(Snapshot::Drawings),
-                restyled.map(|id| (id, now)),
+                (!restyled.is_empty()).then(|| (restyled.clone(), now)),
             );
             self.publish_shared(shared);
-        } else if restyled.is_none() {
+        } else if restyled.is_empty() {
             self.history.end_restyle_run();
         }
     }
@@ -606,6 +628,10 @@ impl ChartWorkspace {
                 if changes_market {
                     reloads.push(chart_id);
                 }
+                // A look taken back or repeated is the last one the drawing was given.
+                if let Snapshot::Drawings(step) = &after {
+                    self.remember_restyle(step.restyled());
+                }
                 inverse.push((chart_id, after));
                 self.publish_shared(shared);
             }
@@ -665,6 +691,7 @@ impl Chart {
 mod tests {
     use super::*;
     use crate::model::Tool;
+    use crate::model::drawings::template::style_for;
     use crate::model::pine::command::NewScript;
     use crate::model::pine::instance::PineInstance;
     use crate::workspace::test_support::{
@@ -676,15 +703,17 @@ mod tests {
         let now = Instant::now();
         let soon = now + Duration::from_millis(300);
         let late = now + Duration::from_secs(2);
-        let last = Some((1, 7, now));
-        assert!(restyle_merges(last, 1, 7, soon));
+        let last = Some((1, vec![7], now));
+        let last = last.as_ref();
+        assert!(restyle_merges(last, 1, &[7], soon));
         assert!(
-            !restyle_merges(last, 1, 7, late),
+            !restyle_merges(last, 1, &[7], late),
             "a pause starts a new edit"
         );
-        assert!(!restyle_merges(last, 1, 8, soon), "another drawing");
-        assert!(!restyle_merges(last, 2, 7, soon), "another chart");
-        assert!(!restyle_merges(None, 1, 7, soon));
+        assert!(!restyle_merges(last, 1, &[8], soon), "another drawing");
+        assert!(!restyle_merges(last, 1, &[7, 8], soon), "more drawings");
+        assert!(!restyle_merges(last, 2, &[7], soon), "another chart");
+        assert!(!restyle_merges(None, 1, &[7], soon));
     }
 
     /// A removed chart leaves no presses behind, and a market that takes no indicators gets none
@@ -806,7 +835,7 @@ mod tests {
     }
 
     #[test]
-    fn only_a_lone_restyle_command_counts_as_one() {
+    fn only_a_batch_of_restyles_alone_is_one() {
         let drawing = Drawing::Ruler {
             id: 3,
             a: crate::model::Anchor {
@@ -822,11 +851,12 @@ mod tests {
         let style = DrawingCommand::Style {
             id: 3,
             drawing: drawing.clone(),
+            remember: true,
         };
-        assert_eq!(restyled_drawing(std::slice::from_ref(&style)), Some(3));
-        assert_eq!(restyled_drawing(&[style.clone(), style]), None);
-        assert_eq!(restyled_drawing(&[DrawingCommand::Remove(3)]), None);
-        assert_eq!(restyled_drawing(&[]), None);
+        assert_eq!(restyled_drawings(std::slice::from_ref(&style)), [3]);
+        assert_eq!(restyled_drawings(&[style.clone(), style.clone()]), [3, 3]);
+        assert!(restyled_drawings(&[style, DrawingCommand::Remove(3)]).is_empty());
+        assert!(restyled_drawings(&[]).is_empty());
     }
 
     #[test]
@@ -948,7 +978,11 @@ mod tests {
             let mut style = *drawing.style().expect("style");
             style.stroke.width = width;
             drawing.set_style(style);
-            DrawingCommand::Style { id: 1, drawing }
+            DrawingCommand::Style {
+                id: 1,
+                drawing,
+                remember: true,
+            }
         };
         // Dragging a colour picker sends one restyle per frame.
         for width in [3.0, 4.0, 5.0, 6.0] {
@@ -983,6 +1017,46 @@ mod tests {
         assert_eq!(workspace.history.undo.len(), 3);
     }
 
+    #[test]
+    fn restyling_several_drawings_is_one_step_and_no_tools_default() {
+        let mut workspace = empty_workspace(13);
+        let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1, 2]);
+        let restyle = |id: u64, width: f32| {
+            let mut drawing = rectangle(id, id as i64 * 100);
+            let mut style = *drawing.style().expect("style");
+            style.stroke.width = width;
+            drawing.set_style(style);
+            DrawingCommand::Style {
+                id,
+                drawing,
+                remember: false,
+            }
+        };
+        let own = Tool::Rectangle.default_style().stroke.width;
+        // The second drawing has the first width picked already, and changes only later.
+        workspace.apply_drawing_commands(chart, vec![restyle(1, 6.0), restyle(2, own)]);
+        workspace.apply_drawing_commands(chart, vec![restyle(1, 8.0), restyle(2, 8.0)]);
+        assert_eq!(workspace.history.undo.len(), 1);
+        // A control only one of them has (a fill among lines) is still a restyle of several.
+        workspace.apply_drawing_commands(chart, vec![restyle(1, 9.0)]);
+        assert!(workspace.drawing_templates().defaults().is_empty());
+        assert_eq!(
+            workspace.history.undo.len(),
+            2,
+            "other drawings, another edit"
+        );
+
+        workspace.undo(&egui::Context::default());
+        workspace.undo(&egui::Context::default());
+        for drawing in workspace.charts[0].drawings.iter() {
+            assert_eq!(drawing.style().expect("style").stroke.width, own);
+        }
+        assert!(
+            workspace.drawing_templates().defaults().is_empty(),
+            "taking it back sets none either"
+        );
+    }
+
     /// TradingView makes the last thickness a user picked on a tool the thickness of that tool's
     /// next drawing, per tool and not for drawings that exist already.
     #[test]
@@ -993,7 +1067,14 @@ mod tests {
         let mut style = *drawing.style().expect("style");
         style.stroke.width = 4.0;
         drawing.set_style(style);
-        workspace.apply_drawing_commands(chart, vec![DrawingCommand::Style { id: 1, drawing }]);
+        workspace.apply_drawing_commands(
+            chart,
+            vec![DrawingCommand::Style {
+                id: 1,
+                drawing,
+                remember: true,
+            }],
+        );
 
         let defaults = workspace.drawing_templates().defaults().clone();
         assert_eq!(defaults[&Tool::Rectangle].stroke.width, 4.0);
@@ -1009,9 +1090,99 @@ mod tests {
             vec![DrawingCommand::Style {
                 id: 1,
                 drawing: rectangle(1, 100),
+                remember: true,
             }],
         );
         assert!(other.drawing_templates().defaults().is_empty());
+    }
+
+    /// The thickness a tool's next drawing starts with.
+    fn next_width(workspace: &mut ChartWorkspace, tool: Tool) -> f32 {
+        let defaults = workspace.drawing_templates().defaults().clone();
+        style_for(tool, &defaults).stroke.width
+    }
+
+    fn thick(id: u64, width: f32) -> Drawing {
+        let mut drawing = rectangle(id, id as i64 * 100);
+        let mut style = *drawing.style().expect("style");
+        style.stroke.width = width;
+        drawing.set_style(style);
+        drawing
+    }
+
+    /// Measured on TradingView: a restyle that is undone or redone gives the tool's next drawing
+    /// the look it put back on the drawing, which need not be the default from before.
+    #[test]
+    fn undoing_and_redoing_a_restyle_takes_the_tools_default_along() {
+        let mut workspace = empty_workspace(15);
+        let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1, 2]);
+        let ctx = egui::Context::default();
+        let restyle = |workspace: &mut ChartWorkspace, id: u64, width: f32| {
+            workspace.history.end_restyle_run();
+            let drawing = thick(id, width);
+            workspace.apply_drawing_commands(
+                chart,
+                vec![DrawingCommand::Style {
+                    id,
+                    drawing,
+                    remember: true,
+                }],
+            );
+        };
+
+        restyle(&mut workspace, 1, 4.0);
+        restyle(&mut workspace, 2, 1.0);
+        restyle(&mut workspace, 1, 6.0);
+        assert_eq!(next_width(&mut workspace, Tool::Rectangle), 6.0);
+        workspace.undo(&ctx);
+        assert_eq!(next_width(&mut workspace, Tool::Rectangle), 4.0);
+        workspace.redo(&ctx);
+        assert_eq!(next_width(&mut workspace, Tool::Rectangle), 6.0);
+
+        // A burst is one step, and undoing it puts back the look from before all of it.
+        restyle(&mut workspace, 2, 3.0);
+        let drawing = thick(2, 5.0);
+        workspace.apply_drawing_commands(
+            chart,
+            vec![DrawingCommand::Style {
+                id: 2,
+                drawing,
+                remember: true,
+            }],
+        );
+        workspace.undo(&ctx);
+        assert_eq!(next_width(&mut workspace, Tool::Rectangle), 1.0);
+    }
+
+    #[test]
+    fn undoing_anything_but_a_restyle_leaves_the_tools_default() {
+        let mut workspace = empty_workspace(16);
+        let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1, 2]);
+        let ctx = egui::Context::default();
+        let drawing = thick(1, 4.0);
+        workspace.apply_drawing_commands(
+            chart,
+            vec![DrawingCommand::Style {
+                id: 1,
+                drawing,
+                remember: true,
+            }],
+        );
+
+        // An edit that is no restyle (an MCP client's) may change the look all the same.
+        let drawing = thick(2, 8.0);
+        for command in [
+            DrawingCommand::Replace { id: 2, drawing },
+            DrawingCommand::Add(rectangle(3, 300)),
+            DrawingCommand::Remove(2),
+        ] {
+            workspace.apply_drawing_commands(chart, vec![command]);
+            workspace.undo(&ctx);
+            assert_eq!(next_width(&mut workspace, Tool::Rectangle), 4.0);
+            workspace.redo(&ctx);
+            assert_eq!(next_width(&mut workspace, Tool::Rectangle), 4.0);
+            workspace.undo(&ctx);
+        }
     }
 
     // MARK: Zoom steps

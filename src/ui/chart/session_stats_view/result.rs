@@ -3,7 +3,7 @@
 //! the bars behind it. Each is a card; none reads anything but the `Stats` it is given.
 
 use super::parts::{
-    TEXT_SIZE, callout, interval_bar, key_value, label_column, link, paragraph, section_header,
+    TEXT_SIZE, callout, interval_bar, key_value, label_column, paragraph, section_header,
     share_row, text_width,
 };
 use super::text;
@@ -287,7 +287,7 @@ fn empty(ui: &mut Ui, stats: &Stats, setting: &Setting) -> Option<Request> {
             );
             if setting.narrowed {
                 ui.add_space(4.0);
-                if link(ui, tr!("Clear conditions")).clicked() {
+                if kit::link(ui, tr!("Clear conditions")).clicked() {
                     request = Some(Request::ClearConditions);
                 }
             }

@@ -57,17 +57,26 @@ fn nothing_searched(scope: Scope, listing: &Listing) -> bool {
 /// override the ordinary no-results message. A source with no card (dxFeed) that is not set up,
 /// or a program on this computer that is not running or not signed in, is news only when it was
 /// asked for by name: every broad search asks it, and most people never set it up.
+///
+/// Where no venue answered at all, the first failure is said even beside its card: there is no
+/// venue the no-results message could name as searched.
 pub(super) fn empty_list_failure<'a>(
     listing: &'a Listing,
     lookup: &Lookup,
 ) -> Option<&'a (DataSource, ProviderError)> {
-    listing.errors.iter().find(|(source, error)| {
+    let unexplained = listing.errors.iter().find(|(source, error)| {
         let page = SettingsPage::for_source(*source);
         let unset = matches!(error.kind, ErrorKind::NotListening | ErrorKind::SignedOut)
             || error.missing_key().is_some();
         (error.missing_key().is_none() || page.is_none())
             && page.and_then(SettingsPage::search_failure_title).is_none()
             && (!unset || lookup.venue == Some(*source))
+    });
+    unexplained.or_else(|| {
+        listing
+            .errors
+            .first()
+            .filter(|_| listing.answered.is_empty())
     })
 }
 
@@ -336,6 +345,7 @@ mod tests {
             let listing = Listing {
                 results: Vec::new(),
                 searching: false,
+                answered: vec![DataSource::Yahoo],
                 errors: vec![(DataSource::Ibkr, ProviderError::new(DataSource::Ibkr, kind))],
             };
             let broad = Lookup::of("zzzz", Scope::All, None);
@@ -351,6 +361,7 @@ mod tests {
         let listing = Listing {
             results: Vec::new(),
             searching: false,
+            answered: vec![DataSource::Yahoo],
             errors: vec![missing(DataSource::DxFeed)],
         };
         let broad = Lookup::of("zzzz", Scope::All, None);
@@ -365,6 +376,7 @@ mod tests {
         let nothing = Listing {
             results: Vec::new(),
             searching: false,
+            answered: vec![DataSource::Biquote],
             errors: vec![missing(DataSource::Tiingo), missing(DataSource::Oanda)],
         };
         // biquote needs no key and answered, so the tab did search somewhere.

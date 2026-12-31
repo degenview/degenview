@@ -88,6 +88,8 @@ pub enum Icon {
     Doji,
     ClockArrow,
     Flame,
+    /// News: a folded paper.
+    Newspaper,
     Diamond,
     ArrowDownRightCircle,
     CheckmarkSeal,
@@ -97,6 +99,8 @@ pub enum Icon {
     Briefcase,
     PieChart,
     Layers,
+    /// Three squares and a plus: drawing templates.
+    Templates,
     /// A folder: a group of drawings in the Object tree.
     Folder,
     /// A folder with a plus: group the selected drawings.
@@ -533,6 +537,19 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(&arc(8.004, 11.63, 1.32, 65.6, 114.4));
             line(&[p(8.547, 12.831), p(14.217, 10.25)]);
             line(&arc(13.94, 9.65, 0.66, 0.0, 65.0));
+        }
+
+        Icon::Templates => {
+            for corner in [p(2.0, 2.0), p(9.5, 2.0), p(2.0, 9.5)] {
+                painter.rect_stroke(
+                    Rect::from_min_size(corner, Vec2::splat(4.5 * scale)),
+                    round(1.2),
+                    stroke,
+                    StrokeKind::Middle,
+                );
+            }
+            line(&[p(11.75, 9.0), p(11.75, 14.5)]);
+            line(&[p(9.0, 11.75), p(14.5, 11.75)]);
         }
 
         Icon::Folder | Icon::FolderPlus => {
@@ -1186,6 +1203,18 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(&arc(8.5, 8.0, 5.9, 200.0, 515.0));
             line(&[p(1.3, 4.6), p(3.0, 6.0), p(4.8, 4.5)]);
             line(&[p(8.5, 4.8), p(8.5, 8.0), p(10.7, 9.4)]);
+        }
+        Icon::Newspaper => {
+            painter.rect_stroke(
+                rect_of(p(1.8, 2.8), p(12.0, 13.2)),
+                round(1.6),
+                stroke,
+                StrokeKind::Middle,
+            );
+            line(&[p(12.0, 5.8), p(14.2, 5.8), p(14.2, 11.8), p(12.0, 13.2)]);
+            line(&[p(4.3, 5.8), p(9.5, 5.8)]);
+            line(&[p(4.3, 8.3), p(9.5, 8.3)]);
+            line(&[p(4.3, 10.8), p(7.3, 10.8)]);
         }
         Icon::Flame => closed(&[
             p(8.4, 1.6),
@@ -2817,6 +2846,7 @@ mod tests {
     fn every_icon_paints_shapes() {
         use Icon::*;
         let all = [
+            Templates,
             Folder,
             FolderPlus,
             ChartLine,
@@ -2895,6 +2925,7 @@ mod tests {
             Doji,
             ClockArrow,
             Flame,
+            Newspaper,
             Diamond,
             ArrowDownRightCircle,
             CheckmarkSeal,

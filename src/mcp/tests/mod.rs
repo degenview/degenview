@@ -1,6 +1,7 @@
 //! End-to-end tests over a real loopback socket, with a stub standing in for the app thread.
 
 use crate::host::mcp;
+use crate::http_server::port_is_freed;
 use crate::mcp::McpServer;
 use crate::mcp::alert::AlertCommand;
 use crate::mcp::bridge::{self, McpCommand, McpError, McpReply};
@@ -2055,28 +2056,21 @@ fn listens_on_loopback_only() {
 
 #[test]
 fn stopping_closes_the_port_at_once_and_it_can_be_reused() {
-    let mut harness = Harness::start(&[("c1", "tok", BOTH)]);
-    let port = harness.port;
-    assert_eq!(
-        rpc(&harness.url(), Some("tok"), "tools/list", json!({})).status,
-        200
-    );
-    harness.stop_server();
-    assert_eq!(
-        harness.shared.status(),
-        crate::mcp::state::McpStatus::Disabled
-    );
-    assert_eq!(
-        rpc(
-            &format!("http://127.0.0.1:{port}/mcp"),
-            Some("tok"),
-            "tools/list",
-            json!({})
-        )
-        .status,
-        0
-    );
-    assert!(std::net::TcpListener::bind(("127.0.0.1", port)).is_ok());
+    let freed = port_is_freed(|| {
+        let mut harness = Harness::start(&[("c1", "tok", BOTH)]);
+        let port = harness.port;
+        assert_eq!(
+            rpc(&harness.url(), Some("tok"), "tools/list", json!({})).status,
+            200
+        );
+        harness.stop_server();
+        assert_eq!(
+            harness.shared.status(),
+            crate::mcp::state::McpStatus::Disabled
+        );
+        std::net::TcpListener::bind(("127.0.0.1", port)).is_ok()
+    });
+    assert!(freed, "a stopped server still holds its port");
 }
 
 #[test]

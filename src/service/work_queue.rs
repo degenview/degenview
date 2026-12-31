@@ -474,6 +474,10 @@ pub static SNAPSHOTS: WorkQueue = WorkQueue::new(2);
 /// deadline allows, and must not hold up the candles of other charts.
 pub static SCRIPTS: WorkQueue = WorkQueue::new(4);
 
+/// News is asked of several feeds at once, one request a market: on workers of its own, so a long
+/// watchlist never holds up a chart's candles.
+pub static NEWS: WorkQueue = WorkQueue::new(3);
+
 /// The workers that requests to market providers run on, and everything else without a pool of its
 /// own. The app has one set, [`LANES`]; a test that has to hold workers busy builds its own, so it
 /// never delays the tests that run beside it.
@@ -713,7 +717,7 @@ mod tests {
         assert_eq!(of("BINANCE:BTCUSDT/2"), &lanes.formula as *const _);
     }
     use crate::service::notify::counting::counter;
-    use std::sync::atomic::Ordering;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::{Duration, Instant};
 
     fn poll_until<T>(pending: &mut Pending<T>) -> Option<T> {
@@ -725,6 +729,13 @@ mod tests {
         answer
     }
 
+    /// The answer is sent before the frame is asked for, so a handle can have it first.
+    fn wait_for_repaint(repaints: &AtomicUsize) {
+        wait_until("the job never asked for a repaint", || {
+            repaints.load(Ordering::SeqCst) >= 1
+        });
+    }
+
     #[test]
     fn a_finished_job_answers_once_and_asks_for_a_repaint() {
         let queue = WorkQueue::new(1);
@@ -734,7 +745,38 @@ mod tests {
         assert!(!pending.is_pending());
         assert_eq!(pending.poll(), None, "the answer is taken once");
         assert_eq!(pending.poll_or(|| 0), None, "an answered job is not lost");
-        assert!(repaints.load(Ordering::SeqCst) >= 1);
+        wait_for_repaint(&repaints);
+    }
+
+    /// What the handle of `job` says from inside the call that asks for a frame, so what the frame
+    /// it wakes can see: the answer, and whether one may still come.
+    fn seen_when_woken(job: fn() -> u8) -> (Option<u8>, bool) {
+        let queue = WorkQueue::new(1);
+        let handle = Arc::new(Mutex::new(None::<Pending<u8>>));
+        let read = Arc::clone(&handle);
+        let (seen, woken) = mpsc::channel();
+        let notify = Notify::new(move || {
+            if let Some(pending) = lock(&read).as_mut() {
+                let _ = seen.send((pending.poll(), pending.is_pending()));
+            }
+        });
+        // The job is held back until its handle is where `notify` reads it.
+        let (release, released) = mpsc::channel::<()>();
+        *lock(&handle) = Some(queue.start(Some(notify), move || {
+            let _ = released.recv();
+            job()
+        }));
+        release.send(()).unwrap();
+        woken
+            .recv_timeout(JOB_DEADLINE)
+            .expect("the job never asked for a repaint")
+    }
+
+    /// A frame woken before the job's end shows would draw nothing new and sleep again.
+    #[test]
+    fn the_frame_a_job_wakes_already_sees_how_it_ended() {
+        assert_eq!(seen_when_woken(|| 7), (Some(7), false));
+        assert_eq!(seen_when_woken(|| panic!("the job failed")), (None, false));
     }
 
     #[test]
@@ -757,10 +799,8 @@ mod tests {
         assert!(!lost.is_pending());
         assert_eq!(lost.poll_or(|| 9), Some(9), "the loss is answered once");
         assert_eq!(lost.poll_or(|| 9), None);
-        assert!(
-            repaints.load(Ordering::SeqCst) >= 1,
-            "a lost job repaints too"
-        );
+        // A lost job repaints too.
+        wait_for_repaint(&repaints);
         // The only worker is still there to run the next job.
         assert_eq!(queue.start(None, || 3).wait(), Some(3));
     }

@@ -4,6 +4,7 @@ use super::backend::{Access, Backend, keep, registered, still_allowed};
 use super::journal::Journal;
 use super::server::Server;
 use super::token;
+use crate::http_server::port_is_freed;
 use crate::store::Store;
 use degenview_data::mapping::Mapping;
 use degenview_data::push::{ApiError, MAX_BODY_BYTES, Permissions};
@@ -306,10 +307,13 @@ fn guessing_is_slowed_down_and_a_good_token_is_not() {
 
 #[test]
 fn stopping_frees_the_port() {
-    let api = start();
-    let port = api.server.port();
-    drop(api.server);
-    std::net::TcpListener::bind(("127.0.0.1", port)).unwrap();
+    let freed = port_is_freed(|| {
+        let api = start();
+        let port = api.server.port();
+        drop(api.server);
+        std::net::TcpListener::bind(("127.0.0.1", port)).is_ok()
+    });
+    assert!(freed, "a stopped server still holds its port");
 }
 
 #[test]
