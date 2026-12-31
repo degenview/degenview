@@ -3,6 +3,7 @@
 use crate::model::BuiltIn;
 use crate::model::indicators::catalog::EntryKey;
 use crate::ui::chart::settings::{self, ChartSettingsAction, ChartSettingsContext};
+use crate::workspace::chart::displayed_candles;
 use crate::workspace::{ChartWorkspace, WorkspaceAction, events};
 use degenview_market_core::{DataSource, InstrumentId};
 use eframe::egui;
@@ -21,6 +22,8 @@ impl ChartWorkspace {
             self.settings_chart = None;
             return Vec::new();
         };
+        let timeframe = chart.timeframe_in(self.shared_timeframe);
+        let replay_ms = self.replay.cut_for(chart, self.shared_timeframe);
         let title = chart.display_title();
         let events_errors = events::load_errors(
             self.fundamentals.as_ref(),
@@ -39,6 +42,8 @@ impl ChartWorkspace {
                 title: &title,
                 symbol: &chart.symbol,
                 source: chart.source,
+                timeframe,
+                candles: displayed_candles(&chart.candles, replay_ms),
                 indicators: &mut chart.indicators,
                 card: &mut chart.chart,
                 scale_mode: chart.scale_mode,
@@ -158,8 +163,159 @@ impl ChartWorkspace {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::workspace::test_support::empty_workspace;
+    use crate::model::pine::instance::PineInstance;
+    use crate::model::{ReplayCommand, ReplayStart};
+    use crate::ui::chart::settings::Tab;
+    use crate::ui::chart::settings::scripts::backtest::{self, Backtest};
+    use crate::ui::render_tests::Screen;
+    use crate::workspace::test_support::{ScriptRig, empty_workspace};
     use degenview_market_core::InstrumentId;
+    use degenview_pine::compiler::program::InputValue;
+
+    /// Buys and sells, and stops with an error on the last bar when `n` is 2.
+    const STRATEGY: &str = "//@version=6\nstrategy(\"Cross\", overlay = true)\nn = input.int(1, \"n\")\nif close > open\n    strategy.entry(\"L\", strategy.long)\nif bar_index % 7 == 0\n    strategy.close(\"L\")\nif barstate.islast and n == 2\n    runtime.error(\"boom\")\n";
+    const INDICATOR: &str = "//@version=6\nindicator(\"Line\", overlay = true)\nplot(close)\n";
+
+    /// A chart that has run [`STRATEGY`], with the settings sheet open on its Scripts page.
+    fn strategy_rig() -> (ScriptRig, u64) {
+        let mut rig = ScriptRig::new();
+        let id = rig.add_script("Cross", STRATEGY);
+        rig.workspace.settings_chart = Some(rig.chart);
+        rig.workspace.settings_state.tab = Tab::Scripts;
+        (rig, id)
+    }
+
+    /// Changes the script as its settings or Pine Studio do. No frame has drawn it since.
+    fn change(rig: &mut ScriptRig, mut to: impl FnMut(&mut PineInstance)) {
+        rig.workspace.charts[0]
+            .chart
+            .update_pine_instances(|instance| {
+                to(instance);
+                true
+            });
+    }
+
+    fn set_n(rig: &mut ScriptRig, n: i64) {
+        change(rig, |instance| {
+            instance.set_input_values(&[("n".to_owned(), InputValue::Int(n))].into());
+        });
+    }
+
+    /// What the Backtest section shows of the chart's only script.
+    fn backtest(rig: &ScriptRig) -> Option<Backtest<'_>> {
+        let chart = &rig.workspace.charts[0];
+        let market = backtest::Market {
+            symbol: &chart.symbol,
+            source: chart.source,
+            timeframe: chart.timeframe_in(rig.workspace.shared_timeframe),
+            candles: &chart.candles,
+        };
+        backtest::of(&chart.chart, market, chart.chart.pine_instances().first()?)
+    }
+
+    fn is_current(rig: &ScriptRig) -> bool {
+        matches!(backtest(rig), Some(Backtest::Report { current: true, .. }))
+    }
+
+    /// The words of the open settings sheet.
+    fn sheet_words(rig: &mut ScriptRig) -> Vec<String> {
+        let mut screen = Screen::new(egui::vec2(1_200.0, 1_600.0));
+        let mut words = Vec::new();
+        for _ in 0..3 {
+            let output = screen.run(Vec::new(), |ui| {
+                rig.workspace.show_settings_window(ui.ctx());
+            });
+            words = Screen::words(&output);
+        }
+        words
+    }
+
+    fn shows(words: &[String], text: &str) -> bool {
+        words.iter().any(|word| word == text)
+    }
+
+    #[test]
+    fn changed_inputs_never_take_the_previous_runs_backtest_for_their_own() {
+        let (mut rig, _) = strategy_rig();
+        assert!(is_current(&rig));
+        let words = sheet_words(&mut rig);
+        assert!(shows(&words, "Strategy report"), "{words:?}");
+
+        set_n(&mut rig, 3);
+        assert!(
+            matches!(
+                backtest(&rig),
+                Some(Backtest::Report { current: false, .. })
+            ),
+            "the old figures stay up, marked as old"
+        );
+        // The chart has started the new run, and draws what the old one left up until it answers.
+        rig.frame();
+        assert!(!is_current(&rig));
+        rig.settle_scripts();
+        assert!(is_current(&rig));
+    }
+
+    #[test]
+    fn a_failed_run_says_so_and_brings_no_older_backtest_back() {
+        let (mut rig, _) = strategy_rig();
+        set_n(&mut rig, 2);
+        rig.settle_scripts();
+        assert!(matches!(
+            backtest(&rig),
+            Some(Backtest::Failed(error)) if error.contains("boom")
+        ));
+        let words = sheet_words(&mut rig);
+        assert!(shows(&words, "Script stopped with an error"), "{words:?}");
+        assert!(!shows(&words, "Strategy report"), "{words:?}");
+
+        // The next run is on its way: what is still drawn is from before the failure.
+        set_n(&mut rig, 3);
+        rig.frame();
+        assert!(matches!(backtest(&rig), Some(Backtest::Running)));
+        rig.settle_scripts();
+        assert!(is_current(&rig));
+    }
+
+    #[test]
+    fn a_script_that_is_gone_off_or_no_longer_a_strategy_has_no_backtest() {
+        let (mut rig, id) = strategy_rig();
+        change(&mut rig, |instance| instance.source = INDICATOR.into());
+        assert!(backtest(&rig).is_none(), "before the new source has run");
+        rig.settle_scripts();
+        assert!(backtest(&rig).is_none());
+        let words = sheet_words(&mut rig);
+        assert!(!shows(&words, "Backtest"), "{words:?}");
+
+        change(&mut rig, |instance| instance.source = STRATEGY.into());
+        rig.settle_scripts();
+        assert!(is_current(&rig));
+        change(&mut rig, |instance| instance.visible = false);
+        assert!(backtest(&rig).is_none());
+        change(&mut rig, |instance| instance.visible = true);
+        rig.workspace.charts[0].chart.remove_pine_instance(id);
+        assert!(backtest(&rig).is_none());
+        let words = sheet_words(&mut rig);
+        assert!(!shows(&words, "Backtest"), "{words:?}");
+    }
+
+    /// The sheet reads the candles the chart draws: a replay's, not the ones it has loaded.
+    #[test]
+    fn a_replay_just_started_shows_no_backtest_of_the_live_chart() {
+        let (mut rig, _) = strategy_rig();
+        rig.workspace
+            .replay_command(ReplayCommand::Start {
+                chart_id: Some(rig.chart),
+                at: ReplayStart::At(100 * 3_600_000),
+            })
+            .expect("a replay of loaded candles");
+        let words = sheet_words(&mut rig);
+        assert!(shows(&words, "Backtest"), "{words:?}");
+        assert!(!shows(&words, "Strategy report"), "{words:?}");
+        rig.settle_scripts();
+        let words = sheet_words(&mut rig);
+        assert!(shows(&words, "Strategy report"), "{words:?}");
+    }
 
     #[test]
     #[allow(clippy::field_reassign_with_default)]

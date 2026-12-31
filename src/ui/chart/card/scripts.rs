@@ -215,8 +215,8 @@ impl ChartCard {
     }
 
     /// [`Self::pine_status`] of `instance` as it is applied now, on the chart of `symbol` from
-    /// `candles` on `timeframe`: `None` where the last run is of something else, as on a chart no
-    /// frame has drawn since it changed.
+    /// `candles` on `timeframe`: `None` until a run of exactly that has answered, as on a chart
+    /// no frame has drawn since it changed.
     pub fn current_pine_status(
         &self,
         instance: &PineInstance,
@@ -226,7 +226,23 @@ impl ChartCard {
         candles: &[Kline],
     ) -> Option<InstanceStatus<'_>> {
         let series = self.pine_series(symbol, source, Some(timeframe), candles);
-        self.pine.status_of(instance, &series)
+        let status = self.pine.status_of(instance, &series)?;
+        (!status.reaches_past(candles)).then_some(status)
+    }
+
+    /// What a view of instance `id` may keep up, marked as old, while the run that replaces it is
+    /// too quick to be shown as busy: see [`crate::host::pine::ChartRuns::outgoing`].
+    pub fn outgoing_pine_status(
+        &self,
+        id: u64,
+        symbol: &str,
+        source: DataSource,
+        timeframe: Timeframe,
+        candles: &[Kline],
+    ) -> Option<InstanceStatus<'_>> {
+        let series = self.pine_series(symbol, source, Some(timeframe), candles);
+        let status = self.pine.outgoing(id, &series, Instant::now())?;
+        (!status.reaches_past(candles)).then_some(status)
     }
 
     /// Whether the instance's latest run has been going on long enough to show a busy state. A

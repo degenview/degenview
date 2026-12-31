@@ -6,7 +6,6 @@ use crate::i18n::{tr, tr_n};
 use crate::model::pine::command::{NewScript, ScriptCommand};
 use crate::model::pine::instance::{PineInstance, VisualOrder};
 use crate::model::pine::script::{LocalScript, ScriptType};
-use crate::pine_studio::drawer;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::pine::script_catalog;
@@ -19,6 +18,7 @@ use rows::{available_row, instance_row, row_card};
 use std::sync::Arc;
 use std::time::Instant;
 
+pub(crate) mod backtest;
 mod rows;
 
 /// What one row of the "On this chart" list shows, copied out so drawing needs no borrow of the
@@ -130,7 +130,7 @@ pub(super) fn scripts_page(
             RowData {
                 id: instance.id,
                 title: instance.name.clone(),
-                is_strategy: status.as_ref().is_some_and(|s| s.output.strategy.is_some()),
+                is_strategy: c.card.declaration(instance).strategy,
                 overlay: status.as_ref().map(|s| s.output.overlay),
                 visible: instance.visible,
                 failure: status
@@ -220,34 +220,7 @@ pub(super) fn scripts_page(
         action = Some(asked);
     }
 
-    // One backtest report per applied strategy, so several never hide behind "the first one".
-    let strategies: Vec<&PineInstance> = instances
-        .iter()
-        .filter(|i| {
-            c.card
-                .pine_status(i.id)
-                .is_some_and(|s| s.output.strategy.is_some())
-        })
-        .collect();
-    if !strategies.is_empty() {
-        ui.add_space(20.0);
-        card::section_title(ui, tr!("Backtest"), None);
-        let daily = c.card.daily_grid(c.symbol, c.source);
-        for instance in &strategies {
-            if strategies.len() > 1 {
-                ui.label(kit::text(
-                    &instance.name,
-                    kit::size::SUBHEADLINE + 1.0,
-                    kit::SEMIBOLD,
-                    theme::text_secondary(),
-                ));
-            }
-            if let Some(status) = c.card.pine_status(instance.id) {
-                drawer::report_content(ui, Some(status.output), daily);
-            }
-            ui.add_space(8.0);
-        }
-    }
+    backtest::section(ui, c, &instances);
     action
 }
 

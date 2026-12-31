@@ -15,7 +15,7 @@ use crate::store::SharedStore;
 use crate::store::Store;
 use crate::ui::chart::card::ChartCard;
 use crate::ui::pine::script_catalog;
-use degenview_market_core::DataSource;
+use degenview_market_core::{DataSource, Timeframe};
 use eframe::egui;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -44,6 +44,8 @@ fn draw_in(
                     title: "BTC/USDT",
                     symbol: "BTCUSDT",
                     source: DataSource::Binance,
+                    timeframe: Timeframe::DAY_1,
+                    candles: &[],
                     indicators,
                     card,
                     scale_mode: PriceScaleMode::Regular,
@@ -150,6 +152,8 @@ fn the_compare_page_lists_every_market_however_many_and_says_what_is_wrong_with_
                     title: "BTC/USDT",
                     symbol: "BTCUSDT",
                     source: DataSource::Binance,
+                    timeframe: Timeframe::DAY_1,
+                    candles: &[],
                     indicators: &mut indicators,
                     card: &mut card,
                     scale_mode: PriceScaleMode::Percent,
@@ -323,6 +327,8 @@ fn appearance_text(source: DataSource) -> String {
                     title: "Chart",
                     symbol: "SYM",
                     source,
+                    timeframe: Timeframe::DAY_1,
+                    candles: &[],
                     indicators: &mut indicators,
                     card: &mut card,
                     scale_mode: PriceScaleMode::Regular,
@@ -486,6 +492,8 @@ fn gallery_of_the_scripts_page() {
                         title: "BTC/USDT",
                         symbol: "BTCUSDT",
                         source: DataSource::Binance,
+                        timeframe: Timeframe::DAY_1,
+                        candles: &[],
                         indicators: &mut indicators,
                         card: &mut card,
                         scale_mode: PriceScaleMode::Regular,
@@ -604,6 +612,8 @@ fn gallery_of_the_compare_page() {
                         title: "BTC/USDT",
                         symbol: "BTCUSDT",
                         source: DataSource::Binance,
+                        timeframe: Timeframe::DAY_1,
+                        candles: &[],
                         indicators: &mut indicators,
                         card: &mut card,
                         scale_mode: mode,
@@ -661,6 +671,8 @@ fn every_page_draws_in_the_pseudo_locale() {
                                 title: "BTC/USDT",
                                 symbol: "BTCUSDT",
                                 source: DataSource::Binance,
+                                timeframe: Timeframe::DAY_1,
+                                candles: &[],
                                 indicators: &mut indicators,
                                 card: &mut card,
                                 scale_mode: PriceScaleMode::Regular,
@@ -718,6 +730,8 @@ fn escape_in_a_number_field_leaves_the_field_before_the_sheet() {
                     title: "BTC/USDT",
                     symbol: "BTCUSDT",
                     source: DataSource::Binance,
+                    timeframe: Timeframe::DAY_1,
+                    candles: &[],
                     indicators: &mut indicators,
                     card: &mut card,
                     scale_mode: PriceScaleMode::Regular,
