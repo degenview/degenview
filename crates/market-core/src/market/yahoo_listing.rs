@@ -194,16 +194,18 @@ pub fn is_on_unknown_exchange(symbol: &str) -> bool {
     }
     symbol
         .rsplit_once('.')
-        .is_some_and(|(ticker, suffix)| !ticker.is_empty() && !is_us_issue(suffix))
+        .is_some_and(|(ticker, suffix)| !ticker.is_empty() && !is_us_issue(ticker, suffix))
         && find(symbol).is_none()
 }
 
 /// Whether `suffix` marks a US share class, warrant, unit, right or preferred share, as the US
-/// exchanges write them after a dot (`B`, `WS`, `PRK`).
-fn is_us_issue(suffix: &str) -> bool {
-    let suffix = suffix.to_ascii_uppercase();
+/// exchanges write them after a dot (`B`, `WS`, `PRK`). After `.PR` or `.WS` any letter is the
+/// series (`BAC.PR.L`), no exchange.
+fn is_us_issue(ticker: &str, suffix: &str) -> bool {
+    let (ticker, suffix) = (ticker.to_ascii_uppercase(), suffix.to_ascii_uppercase());
     let is_letter = |text: &str| text.len() == 1 && text.as_bytes()[0].is_ascii_uppercase();
-    (is_letter(&suffix) && !LETTER_EXCHANGES.contains(&suffix.as_str()))
+    let is_series = ticker.ends_with(".PR") || ticker.ends_with(".WS");
+    (is_letter(&suffix) && (is_series || !LETTER_EXCHANGES.contains(&suffix.as_str())))
         || matches!(suffix.as_str(), "WS" | "WT" | "UN" | "RT")
         || suffix.strip_prefix("PR").is_some_and(is_letter)
 }
@@ -377,6 +379,11 @@ mod tests {
             "ACHR.WS.A",
             "BAC.PRK",
             "BAC.PR.K",
+            "BAC.PR.F",
+            "BAC.PR.L",
+            "bac.pr.t",
+            "BAC.PR.V",
+            "ACHR.WS.L",
             // Listings whose exchange is known, and what is no listing.
             "RY.TO",
             "DEF.V",

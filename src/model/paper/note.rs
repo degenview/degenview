@@ -56,7 +56,8 @@ pub enum PaperNote {
     Rejected {
         error: PaperTradingError,
     },
-    /// A working order canceled because the account cannot book the market's currency.
+    /// A working order canceled because the account cannot book the market's currency. An empty
+    /// `quote` is a currency that is not known.
     OrderRetired {
         symbol: String,
         quote: String,
@@ -164,6 +165,20 @@ impl PaperNote {
                 size = size
             ),
             Self::Rejected { error } => error.text(),
+            Self::OrderRetired { symbol, quote, .. } if quote.is_empty() => tr!(
+                "PAPER order for {symbol} canceled: the currency it is priced in is not known",
+                symbol = symbol
+            ),
+            Self::PositionRetired {
+                quantity,
+                symbol,
+                quote,
+                ..
+            } if quote.is_empty() => tr!(
+                "PAPER position of {quantity} {symbol} removed with no profit or loss: the currency it is priced in is not known",
+                quantity = quantity,
+                symbol = symbol
+            ),
             Self::OrderRetired {
                 symbol,
                 quote,

@@ -26527,6 +26527,14 @@ msgid "Change model in Settings…"
 msgstr "Modell in den Einstellungen ändern…"
 
 #: src/model/paper/note.rs
+msgid "PAPER order for {symbol} canceled: the currency it is priced in is not known"
+msgstr "PAPER-Order für {symbol} storniert: Die Währung, in der der Markt notiert, ist nicht bekannt"
+
+#: src/model/paper/note.rs
+msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: the currency it is priced in is not known"
+msgstr "PAPER-Position von {quantity} {symbol} ohne Gewinn oder Verlust entfernt: Die Währung, in der der Markt notiert, ist nicht bekannt"
+
+#: src/model/paper/note.rs
 msgid "PAPER order for {symbol} canceled: it was not placed at the contract's size"
 msgstr "PAPER-Order für {symbol} storniert: Sie wurde nicht mit der Kontraktgröße aufgegeben"
 

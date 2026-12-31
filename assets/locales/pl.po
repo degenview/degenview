@@ -29029,6 +29029,14 @@ msgid "Change model in Settings…"
 msgstr "Zmień model w Ustawieniach…"
 
 #: src/model/paper/note.rs
+msgid "PAPER order for {symbol} canceled: the currency it is priced in is not known"
+msgstr "Zlecenie PAPER na {symbol} anulowane: waluta, w której podawana jest cena, nie jest znana"
+
+#: src/model/paper/note.rs
+msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: the currency it is priced in is not known"
+msgstr "Pozycja PAPER {quantity} {symbol} usunięta bez zysku i straty: waluta, w której podawana jest cena, nie jest znana"
+
+#: src/model/paper/note.rs
 msgid "PAPER order for {symbol} canceled: it was not placed at the contract's size"
 msgstr "Zlecenie PAPER na {symbol} anulowane: nie zostało złożone według wielkości kontraktu"
 

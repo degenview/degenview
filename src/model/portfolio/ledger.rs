@@ -690,6 +690,39 @@ mod tests {
         assert_eq!(ledger.snapshot().transactions.len(), 1);
     }
 
+    /// An earlier build took `SHEL.L` for a US share. What it let in stays the user's to sell,
+    /// correct and move; another portfolio still takes none by hand.
+    #[test]
+    fn a_market_the_ledger_already_has_can_be_sold_and_edited() {
+        let (stored, a, b) = ledger_with_two_portfolios();
+        let mut shell = transaction(1, a, "SHEL.L", 2.0, 30.0);
+        shell.asset.source = DataSource::Yahoo;
+        let mut snapshot = stored.into_snapshot();
+        snapshot.transactions.push(shell.clone());
+        let mut ledger = PortfolioLedger::new(snapshot);
+
+        let mut sell = shell.clone();
+        sell.id = 2;
+        sell.kind = PortfolioTransactionType::Sell;
+        sell.quantity = 1.0;
+        sell.timestamp += 1;
+        ledger.add_transaction(sell.clone()).unwrap();
+        shell.price = Some(31.0);
+        ledger.update_transaction(shell.clone()).unwrap();
+
+        let mut elsewhere = shell.clone();
+        elsewhere.id = 3;
+        elsewhere.portfolio_id = b;
+        assert_eq!(
+            ledger.add_transaction(elsewhere),
+            Err(PortfolioError::NotHoldable)
+        );
+        // The only row left still names a market of this ledger, wherever it goes.
+        ledger.delete_transaction(sell.id).unwrap();
+        shell.portfolio_id = b;
+        ledger.update_transaction(shell).unwrap();
+    }
+
     #[test]
     fn a_transaction_needs_an_asset_and_a_sane_price_and_fee() {
         let (mut ledger, a, _) = ledger_with_two_portfolios();

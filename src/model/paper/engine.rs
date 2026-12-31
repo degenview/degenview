@@ -511,8 +511,8 @@ impl PaperTradingEngine {
             let (message, note) = if account.check_currency(&order.instrument).is_err() {
                 (
                     format!(
-                        "PAPER order for {symbol} canceled: it is priced in {quote}, which a {} account cannot book",
-                        currency.code()
+                        "PAPER order for {symbol} canceled: {}",
+                        unbookable_reason(&quote, currency)
                     ),
                     PaperNote::OrderRetired {
                         symbol,
@@ -544,8 +544,8 @@ impl PaperTradingEngine {
             let (message, note) = if account.check_currency(&position.instrument).is_err() {
                 (
                     format!(
-                        "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {} account cannot book",
-                        currency.code()
+                        "PAPER position of {quantity} {symbol} removed with no profit or loss: {}",
+                        unbookable_reason(&quote, currency)
                     ),
                     PaperNote::PositionRetired {
                         quantity,
@@ -1457,6 +1457,19 @@ fn validate_step(value: f64, increment: f64, is_price: bool) -> Result<(), Paper
         };
     }
     Ok(())
+}
+
+/// Why an account in `currency` cannot book a market priced in `quote`, for the journal's English
+/// sentence. An empty `quote` is a currency that is not known.
+fn unbookable_reason(quote: &str, currency: PaperCurrency) -> String {
+    if quote.is_empty() {
+        "the currency it is priced in is not known".to_owned()
+    } else {
+        format!(
+            "it is priced in {quote}, which a {} account cannot book",
+            currency.code()
+        )
+    }
 }
 
 /// Whether an account can carry `instrument` as it is stored: in its own money, at the market's
