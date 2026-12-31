@@ -7,6 +7,7 @@
 //! chains). The request flow and wire formats are adapted from yfinance-rs (MIT), see `NOTICE.md`.
 
 mod auth;
+mod daily;
 mod klines;
 mod options;
 mod quotes;
