@@ -12,6 +12,7 @@ use std::borrow::Cow;
 use std::collections::HashSet;
 
 use super::source_map::SourceMap;
+use crate::compiler::registry;
 use crate::runtime::call_binding::is_builtin_call;
 use crate::syntax::ast::{Argument, Expression, Statement};
 use crate::syntax::{scopes, traversal};
@@ -204,6 +205,9 @@ fn check_call(name: &str) -> Result<(), ExpressionError> {
         "str" | "color" => Ok(()),
         "array" | "map" | "matrix" if READ_ONLY_METHODS.contains(&function) => Ok(()),
         "timeframe" if matches!(function, "in_seconds" | "from_seconds") => Ok(()),
+        // They only build or split a symbol's text. By name, as a script's own variable can be
+        // called `ticker` and hold an array.
+        "syminfo" | "ticker" if registry::is_function(name) => Ok(()),
         "ta" => Err(ExpressionError::new(format!(
             "{name}() keeps state at each call site in the script, so it is unavailable while debugging."
         ))),
@@ -315,6 +319,8 @@ mod tests {
             "array.get(prices, 1)",
             "map.get(counts, \"k\")",
             "matrix.get(grid, 0, 1)",
+            "syminfo.prefix(\"NASDAQ:AAPL\") + syminfo.ticker(syminfo.tickerid)",
+            "ticker.new(\"NASDAQ\", \"AAPL\")",
             "position.entryPrice",
             "[close, open]",
         ] {
@@ -341,6 +347,7 @@ mod tests {
         assert!(refused("line.new(1, 2, 3, 4)").contains("draws"));
         assert!(refused("myArray.push(1)").contains("change"));
         assert!(refused("array.push(a, 1)").contains("change"));
+        assert!(refused("ticker.push(1)").contains("change"));
         assert!(refused("map.put(m, \"k\", 1)").contains("change"));
         assert!(refused("array.slice(a, 0, 2)").contains("change"));
         assert!(refused("math.random()").contains("change"));

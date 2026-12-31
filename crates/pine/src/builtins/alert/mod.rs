@@ -8,6 +8,7 @@ pub mod frequency;
 
 use std::collections::HashSet;
 
+use super::market_values::exchange_prefix;
 use super::number_format;
 use crate::compiler::program::SymbolInfo;
 use crate::outputs::drawings::{Arg, bind};
@@ -166,16 +167,6 @@ fn message_context(
         volume: Some(bar.volume),
         time_ms: Some(time),
         now_ms: if flags.is_realtime { now_ms() } else { time },
-    }
-}
-
-/// The exchange part of `<exchange>:<ticker>`, upper-cased as TradingView shows it.
-fn exchange_prefix(symbol: &SymbolInfo) -> Option<String> {
-    let (prefix, _) = symbol.ticker_id.split_once(':')?;
-    if prefix.is_empty() {
-        None
-    } else {
-        Some(prefix.to_uppercase())
     }
 }
 

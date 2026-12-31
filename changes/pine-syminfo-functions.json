@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Pine scripts that split a symbol into its exchange and its ticker now run.",
+      "de": "Pine-Skripte, die ein Symbol in Börse und Ticker zerlegen, laufen jetzt.",
+      "es": "Los scripts de Pine que separan un símbolo en su bolsa y su ticker ahora funcionan.",
+      "hi": "सिंबल को उसके एक्सचेंज और टिकर में बाँटने वाली Pine स्क्रिप्ट अब चलती हैं।",
+      "pl": "Skrypty Pine, które dzielą symbol na giełdę i ticker, teraz działają.",
+      "ru": "Скрипты Pine, которые разделяют символ на биржу и тикер, теперь работают.",
+      "zh": "将标的拆分为交易所和代码的 Pine 脚本现在可以运行。",
+      "zh-Hant": "將標的拆分為交易所和代碼的 Pine 腳本現在可以執行。"
+    }
+  }
+]

@@ -665,6 +665,11 @@ workers that fetch candles.
   session (`ALPACA:AAPL@extended`, `degenview_bars::session_choice`), so
   `request.security(syminfo.tickerid, …)` reads the chart's hours and a plain symbol the regular
   ones. `ticker.new`/`modify`/`inherit`/`standard` set that suffix; `adjustment` is dropped.
+  `syminfo.prefix(symbol)` and `syminfo.ticker(symbol)` leave the suffix out
+  (`market_values::split_ticker_id`): the text before and after the first colon, a symbol without one
+  all ticker with an `na` prefix, a spread cut at its first colon. TradingView's compiler was probed
+  2026-12-31 (one `symbol`, no method form, `simple`, and `series` for a series symbol); what they
+  give for those edge cases there is not measured.
   `ticker.new` without a session takes an extended intraday chart's, and no other. A request of a
   day or more is always the regular session's candles, the chart's own symbol included
   (`security_call::regular_hours`).

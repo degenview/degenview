@@ -83,7 +83,7 @@ pub const CLOSED_VALUES: &[&str] = &[
 
 /// Functions of the remaining families, which the session evaluates in `scalar_call` and
 /// `misc_call` rather than from a table of their own.
-const OTHER_FUNCTIONS: [&str; 32] = [
+const OTHER_FUNCTIONS: [&str; 34] = [
     "color.new",
     "color.rgb",
     "color.from_gradient",
@@ -100,6 +100,8 @@ const OTHER_FUNCTIONS: [&str; 32] = [
     "ticker.kagi",
     "ticker.linebreak",
     "ticker.pointfigure",
+    "syminfo.prefix",
+    "syminfo.ticker",
     "timeframe.in_seconds",
     "timeframe.change",
     "timeframe.from_seconds",

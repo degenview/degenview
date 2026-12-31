@@ -270,6 +270,25 @@ fn stateless_builtins_return_what_the_app_can_know() {
     assert_eq!(value(&session, "seed"), RuntimeValue::Na);
 }
 
+/// TradingView's compiler, `translate_light`, 2026-12-31.
+#[test]
+fn a_symbols_parts_are_simple_and_series_where_the_symbol_is() {
+    for name in ["syminfo.prefix", "syminfo.ticker"] {
+        let of = |declared: &str, symbol: &str| {
+            diagnostic_codes(&format!(
+                "moving = close > open ? \"A:B\" : \"C:D\"\n{declared} p = {name}({symbol})\nplot(close)"
+            ))
+        };
+        let none = Vec::<String>::new();
+        assert_eq!(of("simple string", "\"A:B\""), none, "{name}");
+        assert_eq!(of("string", "moving"), none, "{name}");
+        assert_ne!(of("const string", "\"A:B\""), none, "{name}");
+        assert_ne!(of("simple string", "moving"), none, "{name}");
+        assert_ne!(of("int", "\"A:B\""), none, "{name}");
+        assert_ne!(of("string", "tickerid = \"A:B\""), none, "{name}");
+    }
+}
+
 #[test]
 fn what_cannot_be_honoured_is_warned_about() {
     let codes = diagnostic_codes(

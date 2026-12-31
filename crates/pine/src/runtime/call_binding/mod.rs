@@ -85,9 +85,9 @@ pub(crate) const INLINE: [&str; 18] = [
 ];
 
 /// The builtins `Session::call`'s chain evaluates by value or one-off, which have no `Route`:
-/// `request.*`, `log.*`, `ticker.*`, `str.split`, the footprint accessors and the few
-/// `strategy` converters. Listed once, here; the tests hold every registered function to being
-/// either routed or one of these.
+/// `request.*`, `log.*`, `ticker.*`, `syminfo.prefix()` and `syminfo.ticker()`, `str.split`, the
+/// footprint accessors and the few `strategy` converters. Listed once, here; the tests hold every
+/// registered function to being either routed or one of these.
 pub fn is_by_value(name: &str) -> bool {
     name.starts_with("request.")
         || name.starts_with("log.")
@@ -98,6 +98,8 @@ pub fn is_by_value(name: &str) -> bool {
         || matches!(
             name,
             "str.split"
+                | "syminfo.prefix"
+                | "syminfo.ticker"
                 | "max_bars_back"
                 | "strategy.convert_to_account"
                 | "strategy.convert_to_symbol"
