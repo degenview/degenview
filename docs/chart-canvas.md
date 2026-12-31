@@ -447,7 +447,8 @@ at the foot whatever markers stand there, and are painted over them.
   refresh intervals of the source (arrival of a refresh or the live feed, not of a trade, so a
   quiet market is not a dead one; a failed refresh alone does not hide it). Both are recorded by
   `Chart::note_arrival`, which a refresh and an accepted live bar call alike, so a chart the socket
-  keeps current counts down while its REST answer is slow or failing.
+  keeps current counts down while a refresh is slow or failing. A live bar is accepted only onto
+  candles an answer brought (`LiveFold::apply`), so a chart still waiting for its history has none.
 - **Text** (`countdown::format`): `MM:SS` under an hour, `HH:MM:SS` under a day, `4d 3h` from a day
   (hours rounded up), never negative.
 - **Tag.** The price row stays on the price line; the countdown is a second row of the same filled

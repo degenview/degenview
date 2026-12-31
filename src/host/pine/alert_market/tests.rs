@@ -302,6 +302,25 @@ fn a_hundred_alerts_share_the_chart_script_warmup_depth() {
 }
 
 #[test]
+fn a_live_bar_neither_stands_in_for_the_history_nor_clears_why_it_failed() {
+    let key = bitcoin();
+    let backend = Arc::new(Fake::default());
+    *lock(&backend.failure) = Some(ErrorKind::RateLimited);
+    let mut market = AlertMarket::with_backend(backend.clone());
+    let now = Instant::now();
+    market.sync([key.clone()], now, None);
+    backend.complete();
+    market.sync([key.clone()], now, None);
+
+    let series = market.series.get_mut(&key).unwrap();
+    series.apply_live(&key, key.timeframe, &candle(0, 9.0), false, now, 1_000);
+    let snapshot = market.snapshot(&key).unwrap();
+    assert!(snapshot.bars.is_empty(), "an alert would read one bar");
+    assert_eq!(snapshot.error.unwrap().kind, ErrorKind::RateLimited);
+    assert_eq!(snapshot.freshness.as_of_ms, None);
+}
+
+#[test]
 fn a_reconnected_socket_keeps_the_gap_until_rest_repairs_the_candles() {
     let key = bitcoin();
     let backend = Arc::new(Fake::default());

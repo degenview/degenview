@@ -588,34 +588,163 @@ mod tests {
         bar
     }
 
-    #[test]
-    fn a_live_bar_alone_gives_a_chart_its_countdown_while_the_history_is_still_coming() {
+    /// Puts a request out for the only chart as [`Chart::fetch`] does, answered by the test.
+    fn ask(workspace: &mut ChartWorkspace) -> Answers {
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let chart = &mut workspace.charts[0];
+        chart.inbox = Some(receiver);
+        chart.loading = true;
+        chart.last_fetch = Instant::now();
+        chart.fetch_began_ms = crate::clock::now_ms();
+        sender
+    }
+
+    type Answers = std::sync::mpsc::Sender<Result<Fetched, ProviderError>>;
+
+    fn ether_chart() -> ChartWorkspace {
         let mut workspace = empty_workspace(1);
         workspace.shared_timeframe = Timeframe::MINUTE_1;
         workspace
             .charts
-            .push(Chart::blank(1, "BTCUSDT", DataSource::Binance));
-        let now = crate::clock::now_ms();
-        assert!(
-            workspace.charts[0]
-                .bar_countdown(Timeframe::MINUTE_1, false, now)
-                .is_none(),
-            "nothing has arrived"
-        );
+            .push(Chart::blank(1, "ETHUSDT", DataSource::Binance));
+        workspace
+    }
 
+    /// The socket delivers `bar` of the chart's market.
+    fn tick(workspace: &mut ChartWorkspace, bar: Kline) {
         workspace.apply_live_kline(
             InstrumentId::new(DataSource::Binance, "x").listing(),
             Timeframe::MINUTE_1,
-            "BTCUSDT",
-            minute_bar_now(),
+            "ETHUSDT",
+            bar,
             Instant::now(),
         );
+    }
+
+    /// The candles of an answer: the bar the clock is in and those before it.
+    fn history(bars: i64) -> Vec<Kline> {
+        let newest = minute_bar_now().open_time;
+        (0..bars)
+            .rev()
+            .map(|back| candle(newest - back * 60_000, 2.0))
+            .collect()
+    }
+
+    /// The sockets are shared, so one that already carries the market delivers at once, while a
+    /// request can wait a minute for its provider's budget.
+    #[test]
+    fn a_live_bar_does_not_stand_in_for_the_history_still_out() {
+        let mut workspace = ether_chart();
+        let ctx = egui::Context::default();
+        let answers = ask(&mut workspace);
+        tick(&mut workspace, minute_bar_now());
+        let chart = &workspace.charts[0];
+        assert!(chart.candles.is_empty());
         assert!(
-            workspace.charts[0]
-                .bar_countdown(Timeframe::MINUTE_1, false, crate::clock::now_ms())
-                .is_some(),
-            "the socket's bar is a bar of this timeframe, REST or no REST"
+            chart.awaited_for().is_some(),
+            "the chart says it is loading"
         );
+
+        // The request fails: the chart says so, and a tab nobody looks at asks again.
+        let error = ProviderError::interrupted(DataSource::Binance);
+        answers.send(Err(error.clone())).expect("send");
+        workspace.take_answers(&ctx);
+        tick(&mut workspace, minute_bar_now());
+        let chart = &mut workspace.charts[0];
+        assert!(chart.candles.is_empty());
+        assert_eq!(chart.error, Some(error));
+        if let Some(long_ago) = Instant::now().checked_sub(Duration::from_secs(120)) {
+            chart.last_fetch = long_ago;
+            assert!(chart.must_ask_again());
+        }
+
+        let answers = ask(&mut workspace);
+        let answer = Fetched {
+            candles: history(500),
+            ..fetched(None)
+        };
+        answers.send(Ok(answer)).expect("send");
+        workspace.take_answers(&ctx);
+        tick(&mut workspace, minute_bar_now());
+        let chart = &workspace.charts[0];
+        assert!(chart.candles.len() >= 500 && chart.error.is_none());
+        assert!(chart.live.is_some(), "the socket continues the history");
+    }
+
+    /// Ticks, answers of every kind, lost requests and changes of the market in 2,000 orders:
+    /// the chart holds candles only once an answer brought them, and without any it is waiting,
+    /// says what failed, or was told there are none.
+    #[test]
+    fn in_no_order_is_a_chart_left_with_the_live_bar_alone() {
+        #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+        enum Told {
+            Nothing,
+            NoCandles,
+            History,
+        }
+        let ctx = egui::Context::default();
+        let mut seed = 0x9e37_79b9_7f4a_7c15_u64;
+        let mut next = |bound: u64| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed % bound
+        };
+        // One workspace for all: each opens a store and starts a thread.
+        let mut workspace = ether_chart();
+        for _ in 0..2_000 {
+            workspace.charts[0] = Chart::blank(1, "ETHUSDT", DataSource::Binance);
+            let mut answers = Some(ask(&mut workspace));
+            let mut told = Told::Nothing;
+            let mut steps = Vec::new();
+            for _ in 0..10 {
+                let step = next(8);
+                steps.push(step);
+                match step {
+                    0..=2 => tick(&mut workspace, minute_bar_now()),
+                    // The market or timeframe changes, with whatever is out for the old one.
+                    3 => {
+                        workspace.charts[0].forget_candles();
+                        answers = Some(ask(&mut workspace));
+                        told = Told::Nothing;
+                    }
+                    _ => {
+                        let sender = answers.take().unwrap_or_else(|| ask(&mut workspace));
+                        let answer = match step {
+                            4 => Some(Ok(history(50))),
+                            5 => Some(Ok(Vec::new())),
+                            6 => Some(Err(ProviderError::refused(DataSource::Binance, "down"))),
+                            // The worker ended without an answer.
+                            _ => None,
+                        };
+                        match &answer {
+                            Some(Ok(candles)) if !candles.is_empty() => told = Told::History,
+                            Some(Ok(_)) if told == Told::Nothing => told = Told::NoCandles,
+                            _ => {}
+                        }
+                        if let Some(answer) = answer {
+                            let answer = answer.map(|candles| Fetched {
+                                candles,
+                                ..fetched(None)
+                            });
+                            sender.send(answer).expect("send");
+                        }
+                        drop(sender);
+                        workspace.take_answers(&ctx);
+                    }
+                }
+                let chart = &workspace.charts[0];
+                let held = chart.candles.len();
+                match told {
+                    Told::History => assert!(held >= 50, "{steps:?}: {held}"),
+                    _ => assert_eq!(held, 0, "{steps:?}"),
+                }
+                assert!(
+                    told != Told::Nothing || chart.awaited_for().is_some() || chart.error.is_some(),
+                    "{steps:?}: neither loading nor an error"
+                );
+            }
+        }
     }
 
     #[test]
@@ -888,9 +1017,9 @@ mod tests {
         let mut workspace = empty_workspace(1);
         workspace.shared_timeframe = Timeframe::parse("4m").unwrap();
         for id in 1..=2 {
-            workspace
-                .charts
-                .push(Chart::blank(id, "BTCUSDT", DataSource::Binance));
+            let mut chart = Chart::blank(id, "BTCUSDT", DataSource::Binance);
+            chart.candles = vec![candle(-4 * minute, 4.0)];
+            workspace.charts.push(chart);
         }
         let live = |open: i64, volume: f64| Kline {
             volume,
@@ -908,9 +1037,9 @@ mod tests {
         }
 
         for chart in &workspace.charts {
-            assert_eq!(chart.candles.len(), 1);
+            assert_eq!(chart.candles.len(), 2);
             assert_eq!(
-                chart.candles[0].volume, 5.0,
+                chart.candles[1].volume, 5.0,
                 "each bar once, each chart its own"
             );
             assert_eq!(
@@ -924,9 +1053,9 @@ mod tests {
     fn a_refresh_that_replaces_the_forming_bucket_makes_the_next_live_kline_start_from_it() {
         let mut workspace = empty_workspace(1);
         workspace.shared_timeframe = Timeframe::parse("4m").unwrap();
-        workspace
-            .charts
-            .push(Chart::blank(1, "BTCUSDT", DataSource::Binance));
+        let mut chart = Chart::blank(1, "BTCUSDT", DataSource::Binance);
+        chart.candles = vec![candle(-4 * 60_000, 4.0)];
+        workspace.charts.push(chart);
         let mut kline = candle(0, 5.0);
         kline.volume = 4.0;
         workspace.apply_live_kline(
@@ -936,6 +1065,8 @@ mod tests {
             kline.clone(),
             Instant::now(),
         );
+
+        assert_eq!(workspace.charts[0].candles[1].volume, 4.0);
 
         // A refresh with no live guard replaces the candle: the socket's account is dropped.
         let chart = &mut workspace.charts[0];
@@ -968,7 +1099,7 @@ mod tests {
             kline.clone(),
             Instant::now(),
         );
-        assert_eq!(workspace.charts[0].candles[0].volume, 10.0);
+        assert_eq!(workspace.charts[0].candles[1].volume, 10.0);
         kline.volume = 5.0;
         workspace.apply_live_kline(
             InstrumentId::new(DataSource::Binance, "x").listing(),
@@ -977,7 +1108,7 @@ mod tests {
             kline,
             Instant::now(),
         );
-        assert_eq!(workspace.charts[0].candles[0].volume, 10.5);
+        assert_eq!(workspace.charts[0].candles[1].volume, 10.5);
     }
 
     #[test]
@@ -985,7 +1116,8 @@ mod tests {
         let mut workspace = empty_workspace(1);
         workspace.shared_timeframe = Timeframe::parse("4m").unwrap();
         let mut chart = Chart::blank(1, "BTCUSDT", DataSource::Binance);
-        // The socket was first: it saw only the bar at minute 3, 8 traded.
+        // The socket reached the bucket first: it saw only the bar at minute 3, 8 traded.
+        chart.candles = vec![candle(-4 * 60_000, 4.0)];
         chart.last_fetch = Instant::now();
         workspace.charts.push(chart);
         let mut kline = candle(3 * 60_000, 5.0);
@@ -1026,9 +1158,9 @@ mod tests {
         chart.live = Some(LiveMark::new(0, Instant::now()));
         chart.receive_fetch(workspace.shared_timeframe);
 
-        assert_eq!(workspace.charts[0].candles.len(), 1);
+        assert_eq!(workspace.charts[0].candles.len(), 2);
         assert_eq!(
-            workspace.charts[0].candles[0].volume, 14.0,
+            workspace.charts[0].candles[1].volume, 14.0,
             "three minutes of 2 and the socket's 8"
         );
     }
