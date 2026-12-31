@@ -24994,6 +24994,10 @@ msgstr "消息和触发频率由脚本决定。"
 msgid "This alert keeps running if you close or change the chart."
 msgstr "关闭或更改图表后，此提醒仍会运行。"
 
+#: src/pine_studio/dock/mod.rs
+msgid "Untitled script"
+msgstr "未命名脚本"
+
 #: src/ui/alert/pine_editor.rs
 msgid "Untitled condition"
 msgstr "未命名条件"

@@ -25235,6 +25235,10 @@ msgstr "Esta alerta ha cambiado o se ha eliminado. Vuelve a abrirla e inténtalo
 msgid "This alert keeps running if you close or change the chart."
 msgstr "Esta alerta sigue activa aunque cierres o cambies el gráfico."
 
+#: src/pine_studio/dock/mod.rs
+msgid "Untitled script"
+msgstr "Script sin título"
+
 #: src/ui/alert/pine_editor.rs
 msgid "Untitled condition"
 msgstr "Condición sin título"

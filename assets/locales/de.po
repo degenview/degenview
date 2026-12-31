@@ -25297,6 +25297,10 @@ msgstr "Dieser Alarm wurde geändert oder gelöscht. Öffne ihn erneut und versu
 msgid "This alert keeps running if you close or change the chart."
 msgstr "Dieser Alarm läuft weiter, wenn du den Chart schließt oder änderst."
 
+#: src/pine_studio/dock/mod.rs
+msgid "Untitled script"
+msgstr "Unbenanntes Skript"
+
 #: src/ui/alert/pine_editor.rs
 msgid "Untitled condition"
 msgstr "Unbenannte Bedingung"

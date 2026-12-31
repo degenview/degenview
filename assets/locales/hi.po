@@ -25333,6 +25333,10 @@ msgstr "यह अलर्ट बदल गया है या हटा द�
 msgid "This alert keeps running if you close or change the chart."
 msgstr "चार्ट बंद करने या बदलने पर भी यह अलर्ट चलता रहेगा।"
 
+#: src/pine_studio/dock/mod.rs
+msgid "Untitled script"
+msgstr "बिना शीर्षक की स्क्रिप्ट"
+
 #: src/ui/alert/pine_editor.rs
 msgid "Untitled condition"
 msgstr "बिना शीर्षक वाली शर्त"

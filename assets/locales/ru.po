@@ -26890,6 +26890,10 @@ msgstr "Скрипт задаёт сообщение и частоту сраб�
 msgid "This alert keeps running if you close or change the chart."
 msgstr "Оповещение продолжит работать, даже если вы закроете или измените график."
 
+#: src/pine_studio/dock/mod.rs
+msgid "Untitled script"
+msgstr "Скрипт без названия"
+
 #: src/ui/alert/pine_editor.rs
 msgid "Untitled condition"
 msgstr "Условие без названия"

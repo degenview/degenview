@@ -101,7 +101,18 @@ impl ChartWorkspace {
     }
 
     pub(super) fn toggle_code_editor(&mut self) {
-        self.code_editor.shown = !self.code_editor.shown;
+        if self.code_editor.shown {
+            self.hide_code_editor();
+        } else {
+            self.open_code_editor();
+        }
+    }
+
+    fn hide_code_editor(&mut self) {
+        self.code_editor.shown = false;
+        if let Some(studio) = self.code_editor_mut() {
+            studio.panel_closed();
+        }
     }
 
     pub fn open_code_editor(&mut self) {
@@ -132,7 +143,7 @@ impl ChartWorkspace {
 
     /// Closes the panel and hands over its script, for the Pine Studio tab to take.
     pub fn move_code_editor_out(&mut self) -> Option<OpenScript> {
-        self.code_editor.shown = false;
+        self.hide_code_editor();
         self.code_editor_mut()?.take_open()
     }
 
@@ -207,7 +218,7 @@ impl ChartWorkspace {
                 return;
             }
             PineStudioAction::CloseDock => {
-                self.code_editor.shown = false;
+                self.hide_code_editor();
                 return;
             }
             PineStudioAction::OpenInTab { new_window } => {

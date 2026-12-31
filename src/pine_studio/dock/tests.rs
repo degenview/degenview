@@ -201,3 +201,20 @@ fn a_script_on_the_chart_is_only_saved() {
     assert!(!docked.open.as_ref().unwrap().editor.is_dirty());
     assert!(docked.actions.is_empty());
 }
+
+#[test]
+fn a_panel_with_nothing_to_show_starts_a_script_and_comes_back_to_it() {
+    let rig = Rig::new("untitled");
+    let mut docked = rig.docked(1);
+    docked.fill_empty_panel();
+    let id = docked.open_script_id().unwrap().to_owned();
+    assert_eq!(docked.script_named(&id).unwrap().name, "Untitled script");
+    let scripts = docked.scripts.len();
+
+    docked.take_open();
+    docked.panel_closed();
+    docked.fill_empty_panel();
+
+    assert_eq!(docked.open_script_id(), Some(id.as_str()));
+    assert_eq!(docked.scripts.len(), scripts);
+}

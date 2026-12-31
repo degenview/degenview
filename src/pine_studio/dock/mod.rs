@@ -39,6 +39,8 @@ pub(super) struct Dock {
     saved: Prefs,
     /// A field of the panel had the keyboard when it was last drawn.
     keyboard: bool,
+    /// The panel is coming up: a script is put in it if it has none.
+    opening: bool,
 }
 
 impl Dock {
@@ -236,8 +238,47 @@ impl PineStudio {
             saved: prefs.clone(),
             prefs,
             keyboard: false,
+            opening: true,
         });
         studio
+    }
+
+    /// The panel was closed, so the next frame is it coming up again.
+    pub fn panel_closed(&mut self) {
+        if let Some(dock) = self.dock.as_mut() {
+            dock.opening = true;
+        }
+    }
+
+    /// A panel coming up with nothing open shows the script it had last, or starts a new one, as
+    /// TradingView's starts an untitled script.
+    fn fill_empty_panel(&mut self) {
+        if !self
+            .dock
+            .as_mut()
+            .is_some_and(|dock| std::mem::take(&mut dock.opening))
+        {
+            return;
+        }
+        self.ensure_loaded();
+        if self.open.is_some() {
+            return;
+        }
+        let last = self
+            .prefs
+            .selected_script_id
+            .clone()
+            .filter(|id| self.scripts.iter().any(|script| script.id == *id));
+        let id = last.or_else(|| {
+            let script = self.with_store(|store| {
+                store.create(tr!("Untitled script"), ScriptType::Indicator, None, true)
+            })?;
+            self.refresh();
+            Some(script.id)
+        });
+        if let Some(id) = id {
+            self.open_script(&id);
+        }
     }
 
     /// The script open in the docked editor, for the session to restore.
@@ -283,6 +324,7 @@ impl PineStudio {
         let ctx = ui.ctx().clone();
         let panel = ui.max_rect();
         self.begin_frame(&ctx);
+        self.fill_empty_panel();
         if self.dock_has_keyboard() {
             self.shortcuts(&ctx);
         }

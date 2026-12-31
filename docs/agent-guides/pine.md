@@ -2,6 +2,10 @@
 
 ## Editor docked beside a chart
 
+A panel coming up with no script open shows the one it had last, else creates "Untitled script"
+(`fill_empty_panel`), as TradingView starts an untitled script. The Pine Studio tab keeps its empty
+state.
+
 A chart tab docks the editor at its right (`workspace::code_editor`, `pine_studio::dock`), as
 TradingView's Pine Editor. It opens from the toolbar's Pine Editor button, an indicator's Source code
 button or menu, Pine logs' "Source code", and every "Open Pine Editor" link on a chart tab. It is a

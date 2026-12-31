@@ -24711,6 +24711,10 @@ msgstr ""
 msgid "Untitled condition"
 msgstr ""
 
+#: src/pine_studio/dock/mod.rs
+msgid "Untitled script"
+msgstr ""
+
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Up"
 msgstr ""

@@ -20541,6 +20541,10 @@ msgstr "未實現損益"
 msgid "Unsupported"
 msgstr "不支援"
 
+#: src/pine_studio/dock/mod.rs
+msgid "Untitled script"
+msgstr "未命名指令碼"
+
 #: src/ui/alert/pine_editor.rs
 msgid "Untitled condition"
 msgstr "未命名條件"
