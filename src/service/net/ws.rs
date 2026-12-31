@@ -2,15 +2,19 @@
 //! deadlines, heartbeat checks and reconnect pacing. What a venue's socket is (where it connects,
 //! what it subscribes to, how it is probed) is the venue's [`Session`]; this runs it.
 
+use super::timed::TimedStream;
 use super::{current, proxy};
 use degenview_market::venue::socket::{Frame, Keepalive, Session};
 use degenview_market_core::lock::lock;
 use std::io;
-use std::net::TcpStream;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
-use tungstenite::{Message, WebSocket, stream::MaybeTlsStream};
+use tungstenite::{HandshakeError, Message, WebSocket, stream::MaybeTlsStream};
+
+/// An open connection. A read that has waited its time answers [`io::ErrorKind::WouldBlock`] and may
+/// be made again: nothing is lost (see [`TimedStream`]).
+pub type Socket = WebSocket<MaybeTlsStream<TimedStream>>;
 
 const READ_TIMEOUT: Duration = Duration::from_secs(5);
 /// How often a socket with changeable subscriptions looks for a change.
@@ -39,21 +43,19 @@ impl Route {
 
 /// Bound TCP connect and TLS/WebSocket handshakes before entering the read loop. The connection
 /// goes through the proxy in force, unless it skips `host` (see `net::proxy`).
-pub fn connect(
-    url: &str,
-    host: &str,
-    port: u16,
-) -> Result<(WebSocket<MaybeTlsStream<TcpStream>>, Route), String> {
+pub fn connect(url: &str, host: &str, port: u16) -> Result<(Socket, Route), String> {
     let (stream, route) = dial(host, port)?;
-    let (mut socket, _) =
-        tungstenite::client_tls(url, stream).map_err(|error| error.to_string())?;
+    let (mut socket, _) = tungstenite::client_tls(url, stream).map_err(|error| match error {
+        HandshakeError::Failure(error) => error.to_string(),
+        HandshakeError::Interrupted(_) => "the handshake timed out".to_owned(),
+    })?;
     configure(&mut socket).map_err(|error| error.to_string())?;
     Ok((socket, route))
 }
 
 /// A connection to `host`, and the route it was made by, for a caller that does the handshake
 /// itself.
-pub fn dial(host: &str, port: u16) -> Result<(TcpStream, Route), String> {
+pub fn dial(host: &str, port: u16) -> Result<(TimedStream, Route), String> {
     // Refreshed and read first: a change while dialling then counts as a change after.
     current::refresh_if_stale();
     let route = Route(current::generation());
@@ -61,19 +63,16 @@ pub fn dial(host: &str, port: u16) -> Result<(TcpStream, Route), String> {
     Ok((stream, route))
 }
 
-pub fn configure(socket: &mut WebSocket<MaybeTlsStream<TcpStream>>) -> io::Result<()> {
+pub fn configure(socket: &mut Socket) -> io::Result<()> {
     set_read_timeout(socket, READ_TIMEOUT)?;
-    tcp(socket)?.set_write_timeout(Some(READ_TIMEOUT))
+    tcp(socket)?.set_write_wait(READ_TIMEOUT)
 }
 
-pub fn set_read_timeout(
-    socket: &mut WebSocket<MaybeTlsStream<TcpStream>>,
-    timeout: Duration,
-) -> io::Result<()> {
-    tcp(socket)?.set_read_timeout(Some(timeout))
+pub fn set_read_timeout(socket: &mut Socket, timeout: Duration) -> io::Result<()> {
+    tcp(socket)?.set_read_wait(timeout)
 }
 
-fn tcp(socket: &mut WebSocket<MaybeTlsStream<TcpStream>>) -> io::Result<&mut TcpStream> {
+fn tcp(socket: &mut Socket) -> io::Result<&mut TimedStream> {
     match socket.get_mut() {
         MaybeTlsStream::Plain(stream) => Ok(stream),
         MaybeTlsStream::Rustls(stream) => Ok(&mut stream.sock),
@@ -114,10 +113,7 @@ impl Health {
     /// A timeout lets the owning thread check shutdown and probe a quiet socket.
     // `tungstenite::Error` is large, but it is the error type the socket API hands back.
     #[allow(clippy::result_large_err)]
-    pub fn read(
-        &mut self,
-        socket: &mut WebSocket<MaybeTlsStream<TcpStream>>,
-    ) -> tungstenite::Result<Option<Message>> {
+    pub fn read(&mut self, socket: &mut Socket) -> tungstenite::Result<Option<Message>> {
         if self.route_changed() {
             return Err(tungstenite::Error::Io(io::Error::new(
                 io::ErrorKind::ConnectionAborted,
@@ -152,12 +148,7 @@ impl Health {
                 self.ping_sent = None;
                 Ok(Some(message))
             }
-            Err(tungstenite::Error::Io(error))
-                if matches!(
-                    error.kind(),
-                    io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
-                ) =>
-            {
+            Err(tungstenite::Error::Io(error)) if error.kind() == io::ErrorKind::WouldBlock => {
                 self.on_timeout(socket)
             }
             Err(error) => Err(error),
@@ -170,7 +161,7 @@ impl Health {
     #[allow(clippy::result_large_err)]
     fn read_gzipped(
         &mut self,
-        socket: &mut WebSocket<MaybeTlsStream<TcpStream>>,
+        socket: &mut Socket,
         message: Message,
     ) -> tungstenite::Result<Option<Message>> {
         let Keepalive::Gzipped { ping, pong } = self.keepalive else {
@@ -211,10 +202,7 @@ impl Health {
     }
 
     #[allow(clippy::result_large_err)]
-    fn on_timeout(
-        &mut self,
-        socket: &mut WebSocket<MaybeTlsStream<TcpStream>>,
-    ) -> tungstenite::Result<Option<Message>> {
+    fn on_timeout(&mut self, socket: &mut Socket) -> tungstenite::Result<Option<Message>> {
         let now = Instant::now();
         if now.duration_since(self.last_data) >= self.max_data_silence
             || self
@@ -372,7 +360,7 @@ impl Changes {
     }
 }
 
-fn send_all(socket: &mut WebSocket<MaybeTlsStream<TcpStream>>, messages: &[String]) -> bool {
+fn send_all(socket: &mut Socket, messages: &[String]) -> bool {
     messages
         .iter()
         .all(|message| socket.send(Message::Text(message.as_str().into())).is_ok())
@@ -454,7 +442,7 @@ const CLOSE_WAIT: Duration = Duration::from_secs(3);
 /// Says goodbye and waits for the server's answer. A venue that allows one connection counts
 /// this one until it has heard of the close, and refuses the next one dialled before that:
 /// a replacement's, or this feed's own reconnect.
-fn close(socket: &mut WebSocket<MaybeTlsStream<TcpStream>>) {
+fn close(socket: &mut Socket) {
     if set_read_timeout(socket, CHANGE_POLL).is_err() || socket.close(None).is_err() {
         return;
     }
@@ -462,11 +450,7 @@ fn close(socket: &mut WebSocket<MaybeTlsStream<TcpStream>>) {
     while Instant::now() < deadline {
         match socket.read() {
             Ok(_) => {}
-            Err(tungstenite::Error::Io(error))
-                if matches!(
-                    error.kind(),
-                    io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
-                ) => {}
+            Err(tungstenite::Error::Io(error)) if error.kind() == io::ErrorKind::WouldBlock => {}
             Err(_) => return,
         }
     }
@@ -479,7 +463,7 @@ fn jittered(delay: Duration, random: u32) -> Duration {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::net::TcpListener;
+    use std::net::{TcpListener, TcpStream};
 
     #[test]
     fn reconnect_delay_has_bounded_jitter() {
@@ -992,6 +976,38 @@ mod tests {
         assert!(health.route_changed(), "the proxy changed under the feed");
     }
 
+    /// A read runs out of time in the middle of a message, and the next ones finish it.
+    #[test]
+    fn a_message_that_arrives_in_pieces_is_whole() {
+        use std::io::Write;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            stream.set_nodelay(true).unwrap();
+            let mut socket = tungstenite::accept(stream).unwrap();
+            // An unmasked text frame of five bytes.
+            for piece in [&b"\x81"[..], b"\x05pr", b"ice"] {
+                socket.get_mut().write_all(piece).unwrap();
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        });
+        let (mut socket, route) =
+            connect(&format!("ws://127.0.0.1:{port}"), "127.0.0.1", port).unwrap();
+        set_read_timeout(&mut socket, Duration::from_millis(5)).unwrap();
+        let mut health = Health::new(Duration::from_secs(60), Keepalive::Frame, route);
+        let mut quiet = 0;
+        let message = loop {
+            match health.read(&mut socket).unwrap() {
+                Some(message) => break message,
+                None => quiet += 1,
+            }
+        };
+        assert_eq!(message, Message::Text("price".into()));
+        assert!(quiet > 1, "no read ran out of time in between");
+        server.join().unwrap();
+    }
+
     #[test]
     fn silent_socket_reaches_heartbeat_deadline() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -1003,11 +1019,7 @@ mod tests {
         });
         let (mut socket, route) =
             connect(&format!("ws://127.0.0.1:{port}"), "127.0.0.1", port).unwrap();
-        if let MaybeTlsStream::Plain(stream) = socket.get_mut() {
-            stream
-                .set_read_timeout(Some(Duration::from_millis(20)))
-                .unwrap();
-        }
+        set_read_timeout(&mut socket, Duration::from_millis(20)).unwrap();
         let mut health = Health::new(Duration::ZERO, Keepalive::Frame, route);
         assert!(matches!(
             health.read(&mut socket),

@@ -1543,6 +1543,34 @@ fn only_the_network_layer_opens_connections() {
     );
 }
 
+/// How a socket is given a time-out of its own.
+const OWN_TIME_OUTS: &[&str] = &[
+    ".set_read_timeout(",
+    ".set_write_timeout(",
+    "TcpStream::set_read_timeout",
+    "TcpStream::set_write_timeout",
+];
+
+/// Windows loses data and overwrites the caller's stack when a socket's own time-out runs out just
+/// as something arrives (`service::net::timed`).
+#[test]
+fn no_socket_waits_by_its_own_time_out() {
+    let mut offenders = Vec::new();
+    for module in EVERY_MODULE {
+        for (file, text) in module_sources(module) {
+            let code = production_code(&text);
+            if OWN_TIME_OUTS.iter().any(|call| code.contains(call)) {
+                offenders.push(file);
+            }
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "wrap the stream in `service::net::timed::TimedStream`, which waits by polling:\n{}",
+        offenders.join("\n")
+    );
+}
+
 #[test]
 fn a_connector_is_found_however_it_is_written() {
     let found = |source: &str| connector_named(source, &module_of("service/fx/mod.rs")).is_some();

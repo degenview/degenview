@@ -24,7 +24,9 @@ impl Network for BrokerNetwork {
     }
 
     fn dial(&self, host: &str, port: u16, timeout: Duration) -> io::Result<TcpStream> {
-        dial(host, port, timeout).map_err(into_io_error)
+        dial(host, port, timeout)
+            .map_err(into_io_error)?
+            .into_blocking()
     }
 
     /// The names of the crate's HTTP requests are looked up as every other connection's are: by

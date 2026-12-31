@@ -7,10 +7,9 @@ use degenview_market::ports::http::Error;
 use degenview_market::ports::socket::{Question, Socket};
 use degenview_market_core::lock::lock;
 use std::io;
-use std::net::TcpStream;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use tungstenite::{Message, WebSocket, stream::MaybeTlsStream};
+use tungstenite::Message;
 
 /// How long a connection waits for its next question before it is dropped.
 const KEPT_FOR: Duration = Duration::from_secs(30);
@@ -19,11 +18,9 @@ const KEPT: usize = 4;
 /// How long an answer may take.
 const ANSWER_WITHIN: Duration = Duration::from_secs(20);
 
-type Connection = WebSocket<MaybeTlsStream<TcpStream>>;
-
 struct Waiting {
     url: String,
-    connection: Connection,
+    connection: ws::Socket,
     route: Route,
     since: Instant,
 }
@@ -42,7 +39,7 @@ impl NetSocket {
         Some(waiting.swap_remove(index))
     }
 
-    fn keep(&self, url: &str, connection: Connection, route: Route) {
+    fn keep(&self, url: &str, connection: ws::Socket, route: Route) {
         let mut waiting = lock(&self.waiting);
         if waiting.len() < KEPT {
             waiting.push(Waiting {
@@ -56,7 +53,7 @@ impl NetSocket {
 }
 
 /// Sends `message` and reads the answer to it.
-fn exchange(connection: &mut Connection, message: &str, within: Duration) -> Result<String, Error> {
+fn exchange(connection: &mut ws::Socket, message: &str, within: Duration) -> Result<String, Error> {
     let failed = |error: tungstenite::Error| Error::Network(error.to_string());
     connection
         .send(Message::Text(message.into()))
@@ -70,11 +67,7 @@ fn exchange(connection: &mut Connection, message: &str, within: Duration) -> Res
             }
             Ok(_) => {}
             // A read that timed out, to be tried until the answer is overdue.
-            Err(tungstenite::Error::Io(error))
-                if matches!(
-                    error.kind(),
-                    io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
-                ) => {}
+            Err(tungstenite::Error::Io(error)) if error.kind() == io::ErrorKind::WouldBlock => {}
             Err(error) => return Err(failed(error)),
         }
         if asked.elapsed() >= within {
