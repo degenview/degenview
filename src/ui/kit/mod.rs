@@ -19,6 +19,7 @@ pub mod disclosure;
 pub mod emblem;
 pub mod error_notice;
 mod field;
+mod figure_row;
 pub mod fit;
 pub mod focus;
 mod form;
@@ -79,6 +80,7 @@ pub use field::{
     FIELD_HEIGHT, field, field_frame, field_hint, field_title, input_frame, plain_field,
     search_field,
 };
+pub use figure_row::{FigureRow, RowKind, figure_row};
 pub use form::{
     STEPPER_SIZE, Segment, StepDirection, color_well, color_well_split, paint_switch, segmented,
     segmented_filling, segments, segments_filling, segments_width, stepper, stepper_arrows, switch,
