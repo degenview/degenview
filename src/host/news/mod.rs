@@ -252,6 +252,8 @@ struct State {
     lease: Lease,
     inbox: Inbox,
     heard: Vec<Article>,
+    /// When each story dated ahead of this clock was first had.
+    ahead: HashMap<String, i64>,
 }
 
 /// A cheap handle: clones share what is held.
@@ -358,7 +360,8 @@ impl NewsHost {
             state.coins.extend(fetched.coin);
             state.generation += 1;
             match fetched.answer {
-                Ok(answer) => {
+                Ok(mut answer) => {
+                    date(&mut state.ahead, &mut answer.articles, now);
                     let fresh = match (ask, answer.signed_in) {
                         (_, Some(false)) => RETRY_MS,
                         (Ask::Alpaca(_), _) => ALPACA_FRESH_MS,
@@ -489,9 +492,24 @@ fn forget_idle(state: &mut State) {
     }
 }
 
+/// Dates what a feed says is still to come by when it was first had, and keeps it there however
+/// often it is fetched: a publisher's clock running ahead would else hold its story on top, and
+/// keep later ones from reading as new.
+fn date(ahead: &mut HashMap<String, i64>, articles: &mut [Article], now: i64) {
+    for article in articles {
+        if let Some(&had) = ahead.get(&article.id) {
+            article.published_ms = article.published_ms.min(had);
+        } else if article.published_ms > now {
+            ahead.insert(article.id.clone(), now);
+            article.published_ms = now;
+        }
+    }
+}
+
 /// Takes what the socket has heard.
 fn hear(state: &mut State) {
-    let heard = state.inbox.take();
+    let mut heard = state.inbox.take();
+    date(&mut state.ahead, &mut heard, now_ms());
     if heard.is_empty() {
         return;
     }

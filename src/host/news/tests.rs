@@ -182,6 +182,23 @@ fn a_newest_page_that_reaches_nothing_held_starts_the_list_over() {
 }
 
 #[test]
+fn a_story_dated_ahead_of_this_clock_is_dated_by_when_it_was_had() {
+    let mut ahead = HashMap::new();
+    let mut stories = [
+        story("late", NewsFeed::Yahoo, 500),
+        story("now", NewsFeed::Yahoo, 90),
+    ];
+    date(&mut ahead, &mut stories, 100);
+    assert_eq!(stories.map(|a| a.published_ms), [100, 90]);
+    // Fetched again later it has not moved, even once its stamp is in the past.
+    for now in [200, 900] {
+        let mut again = [story("late", NewsFeed::Yahoo, 500)];
+        date(&mut ahead, &mut again, now);
+        assert_eq!(again[0].published_ms, 100);
+    }
+}
+
+#[test]
 fn another_login_asks_alpaca_again() {
     let fake = Arc::new(Fake::default());
     let host = NewsHost::new(fake.clone());

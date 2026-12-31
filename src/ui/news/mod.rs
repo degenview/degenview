@@ -25,12 +25,11 @@ pub struct Mark {
     pub symbol: String,
 }
 
-/// "5 min. ago · Benzinga". A publisher's clock that runs ahead of this one has published
-/// just now, not in the future.
+/// "5 min. ago · Benzinga".
 fn byline(article: &Article, now_ms: i64) -> String {
     tr!(
         "{time} · {publisher}",
-        time = time_text::relative_time(now_ms, article.published_ms.min(now_ms)),
+        time = time_text::relative_time(now_ms, article.published_ms),
         publisher = article.publisher
     )
 }
@@ -125,12 +124,5 @@ mod tests {
             [(DataSource::Binance, "BTCUSDT")]
         );
         assert_eq!(pictured(&unnamed, None), []);
-    }
-
-    #[test]
-    fn a_story_dated_ahead_of_this_clock_was_published_just_now() {
-        let mut ahead = article(NewsFeed::Decrypt, &[]);
-        ahead.published_ms = 90_000;
-        assert_eq!(byline(&ahead, 0), "now · p");
     }
 }
