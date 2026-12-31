@@ -26,5 +26,19 @@
       "zh": "Yahoo Finance 期货：当 Yahoo 只发送当天的最新价时，今天的日 K 线不再跌到零。",
       "zh-Hant": "Yahoo Finance 期貨：當 Yahoo 只傳送當天的最新價時，今天的日 K 線不再跌到零。"
     }
+  },
+  {
+    "kind": "fixed-rc",
+    "rank": 4,
+    "text": {
+      "en": "Yahoo Finance futures no longer miss candles or volume when only a few days of them are loaded.",
+      "de": "Futures von Yahoo Finance fehlen keine Kerzen und kein Volumen mehr, wenn nur wenige Tage davon geladen werden.",
+      "es": "A los futuros de Yahoo Finance ya no les faltan velas ni volumen cuando solo se cargan unos pocos días.",
+      "hi": "Yahoo Finance के फ़्यूचर्स में अब केवल कुछ दिन लोड होने पर कैंडल या वॉल्यूम गायब नहीं होते।",
+      "pl": "Kontraktom futures z Yahoo Finance nie brakuje już świec ani wolumenu, gdy wczytywanych jest tylko kilka dni.",
+      "ru": "У фьючерсов Yahoo Finance больше не пропадают свечи и объём, когда загружается всего несколько дней.",
+      "zh": "仅加载几天数据时，Yahoo Finance 期货不再缺少K线或成交量。",
+      "zh-Hant": "僅載入幾天資料時，Yahoo Finance 期貨不再缺少K線或成交量。"
+    }
   }
 ]

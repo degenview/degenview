@@ -57,10 +57,14 @@ use std::ops::Range;
 const DAY_MS: i64 = 86_400_000;
 /// From where the forex trading day opens, 17:00 New York, to midnight there.
 const EVENING_MS: i64 = 7 * 3_600_000;
-/// The shortest span a request for a future's half hours covers. Yahoo can answer a shorter one
-/// with no bar: up to 6 days gave none, 7 gave them or not, 8 and more gave them (measured
-/// 2026-12-31 on `NQ=F`, `GC=F` and `ZC=F`).
-const HALVES_SPAN_MS: i64 = 10 * DAY_MS;
+/// The shortest stretch a future is asked for. Yahoo answers a shorter one, of days or of any
+/// intraday length, with no bar (measured 2026-12-31 on `ES=F`, `GC=F`, `CL=F`, `NQ=F` and
+/// `ZC=F`: up to 6 days none, 7 days bars or none, 7 days and an hour and more bars, stretches
+/// that ended weeks ago like current ones; a pair, a share and `BTC-USD` answer any). It refuses
+/// 1 minute bars over more than 8 days, to the second, so this sits half way between.
+const FUTURE_SPAN_MS: i64 = 15 * DAY_MS / 2;
+/// How many half hours after its trading day opened a pair's row can still start over.
+const RESTART_HALF_HOURS: i64 = 6;
 
 /// How far past a range's end an evening's daily row may be dated: over a weekend and a holiday.
 const EVENING_DATE_AHEAD_MS: i64 = 4 * DAY_MS;
@@ -167,13 +171,6 @@ fn skip_weekend(grid: Grid, start_ms: i64) -> i64 {
         day += 1;
     }
     day * DAY_MS
-}
-
-/// Where a request for half hours up to `to` starts when `wanted` is the first one needed: at
-/// least [`HALVES_SPAN_MS`] before `to`, as far as Yahoo's reach goes.
-fn halves_from(wanted: i64, to: i64, now: i64) -> i64 {
-    let widest = (to - HALVES_SPAN_MS).max(earliest_start_ms(Timeframe::MINUTE_30, now));
-    wanted.min(widest)
 }
 
 /// The earliest time a request for bars of `timeframe` may start at.
@@ -372,7 +369,7 @@ impl Yahoo {
     /// The half hours from before the trading day `date` opens up to `now`.
     fn half_hours_from(&self, symbol: &str, grid: Grid, date: i64, now: i64) -> Option<Vec<Kline>> {
         let half_hour = Timeframe::MINUTE_30;
-        let from = halves_from(forex::day_open_ms(date) - lead_ms(half_hour), now, now);
+        let from = forex::day_open_ms(date) - lead_ms(half_hour);
         self.ask(symbol, half_hour, grid, from..now, now)
             .ok()
             .filter(|halves| !halves.is_empty())
@@ -438,9 +435,20 @@ impl Yahoo {
                 ))
             })
             .unwrap_or(0.0);
+        // A pair's row can start over after its day opened, with only what traded from there.
+        let parts: Option<Vec<Kline>> = (!calendar.is_future).then(|| {
+            let opened = forex::day_open_ms(today);
+            (1..=RESTART_HALF_HOURS)
+                .filter_map(|n| {
+                    let from = opened + n * Timeframe::MINUTE_30.nominal_ms();
+                    let at = halves.partition_point(|half| half.open_time < from);
+                    calendar.made(&halves[at..], today)
+                })
+                .collect()
+        });
         let Some(held) = days
             .last()
-            .and_then(|row| day_held(row, &done, current.as_ref(), apart, !calendar.is_future))
+            .and_then(|row| day_held(row, &done, current.as_ref(), parts.as_deref(), apart))
         else {
             return false;
         };
@@ -479,11 +487,10 @@ impl Yahoo {
             // The trading day opens at 17:00 New York the evening before its date.
             let date = days[i].open_time.div_euclid(DAY_MS);
             let (open, close) = (forex::day_open_ms(date), forex::day_open_ms(date + 1));
-            let wanted = open - lead_ms(half_hour);
-            if wanted < earliest_start_ms(half_hour, now) {
+            let from = open - lead_ms(half_hour);
+            if from < earliest_start_ms(half_hour, now) {
                 continue;
             }
-            let from = halves_from(wanted, close, now);
             let grid = DataSource::Yahoo.market_grid(symbol);
             let Ok(halves) = self.ask(symbol, half_hour, grid, from..close, close - 1) else {
                 continue;
@@ -586,8 +593,10 @@ impl Yahoo {
         ) else {
             return;
         };
-        let to = hours[last].close_time + 1;
-        let from = halves_from(hours[first].open_time - lead_ms(half_hour), to, now);
+        let (from, to) = (
+            hours[first].open_time - lead_ms(half_hour),
+            hours[last].close_time + 1,
+        );
         let Ok(halves) = self.ask(symbol, half_hour, grid, from..to, to) else {
             return;
         };
@@ -718,7 +727,8 @@ impl Yahoo {
     }
 
     /// One request: Yahoo's bars from `asked.start` (a weekend's moved to its Monday) to
-    /// `asked.end`, none of them stamped after `until`.
+    /// `asked.end`, none of them stamped after `until`. A future is asked for at least
+    /// [`FUTURE_SPAN_MS`], and what was not asked for is left out again.
     fn ask(
         &self,
         symbol: &str,
@@ -727,12 +737,21 @@ impl Yahoo {
         asked: Range<i64>,
         until: i64,
     ) -> Result<Vec<Kline>, ProviderError> {
+        let start = skip_weekend(grid, asked.start);
+        let end = period_end_ms(grid, asked.end);
+        // Yahoo's suffix for a future, also one the list does not name.
+        let from = if symbol.ends_with("=F") {
+            let now = self.clock.now_ms();
+            start.min((end.min(now) - FUTURE_SPAN_MS).max(earliest_start_ms(bar, now)))
+        } else {
+            start
+        };
         let url = format!(
             "{CHART_URL}/{}?interval={}&period1={}&period2={}&includePrePost={}",
             path_segment(symbol),
             token(bar),
-            skip_weekend(grid, asked.start).div_euclid(1000),
-            (period_end_ms(grid, asked.end) + 999).div_euclid(1000),
+            from.div_euclid(1000),
+            (end + 999).div_euclid(1000),
             grid == Grid::UsExtended,
         );
         let answer = self.send_answer(&url, Auth::Cookie)?;
@@ -747,7 +766,11 @@ impl Yahoo {
                 crate::ports::http::Error::Status(answer.status),
             ));
         }
-        parse_bars(&answer.body, bar, until)
+        let mut bars = parse_bars(&answer.body, bar, until)?;
+        if from < start {
+            bars.retain(|candle| candle.open_time + bar.nominal_ms() > start);
+        }
+        Ok(bars)
     }
 }
 
@@ -853,10 +876,11 @@ fn contracts_apart(row: &Kline, made: &Kline) -> f64 {
 /// Yahoo's days may have rolled since. It is the new day's row where its high and low are that
 /// session's, to within an eighth of the finished day's range.
 ///
-/// A row that `starts_over` can also hold only a part of the new day: a pair's starts again at
-/// 23:00 UTC, an hour or two after its day opened (measured 2026-12-30). Such a row lies inside
-/// the new session's prices and not at the finished day's, and is smaller than half the finished
-/// day's range or nearer the new session's ends than its.
+/// A pair's row can also hold only a part of the new day: it starts again at 23:00 UTC, an hour
+/// or two after its day opened (measured 2026-12-30). `parts` are the new session from each half
+/// hour a row can start over at, `None` for a future. Such a row lies inside the new session's
+/// prices and not at the finished day's, and is smaller than half the finished day's range or has
+/// the high and low of one of them.
 ///
 /// Else it is the finished day's if its high and low are that day's, or it spans at least half
 /// that day's range.
@@ -864,8 +888,8 @@ fn day_held(
     row: &Kline,
     done: &Kline,
     current: Option<&Kline>,
+    parts: Option<&[Kline]>,
     apart: f64,
-    starts_over: bool,
 ) -> Option<Held> {
     let range = done.high - done.low;
     let off_by =
@@ -874,11 +898,12 @@ fn day_held(
     let near = |day: &Kline| off(day) <= range / 8.0;
     let spans_half = row.high - row.low >= range / 2.0;
     let begun = |current: &Kline| {
-        starts_over
-            && !near(done)
-            && row.high <= current.high + range / 8.0
-            && row.low >= current.low - range / 8.0
-            && (!spans_half || off(current) < off(done))
+        parts.is_some_and(|parts| {
+            !near(done)
+                && row.high <= current.high + range / 8.0
+                && row.low >= current.low - range / 8.0
+                && (!spans_half || parts.iter().any(near))
+        })
     };
     if current.is_some_and(|current| near(current) && off(current) < off(done)) {
         Some(Held::Opened)
@@ -1519,7 +1544,10 @@ mod tests {
                 value.and_then(|value| value.parse().ok()).expect("stamp")
             };
             let span_ms = (stamp("period2=") - stamp("period1=")) * 1_000;
-            assert!(span_ms >= HALVES_SPAN_MS, "Yahoo answers no bar: {url}");
+            assert!(
+                !text.ends_with("=F") || span_ms >= FUTURE_SPAN_MS,
+                "Yahoo answers no bar: {url}"
+            );
         }
         let days = days
             .iter()
@@ -1901,24 +1929,67 @@ mod tests {
         let tuesdays = (tuesday, [206.0, 207.0, 205.0, 206.5], 0);
         // 17:00 New York on Wednesday, when the pair's next day opens.
         let evening = 1_798_063_200;
-        let halves = [
-            (evening - 43_200, [207.0, 207.25, 206.11, 206.3], 0),
-            (evening, [206.31, 206.9, 205.88, 206.25], 0),
-            (evening + 3_600, [206.19, 206.32, 206.13, 206.23], 0),
-        ];
         let pair = ("GBPJPY=X", "CCY", "JPY");
         let date = |stamp: i64| stamp / 86_400;
-        let expected = [
-            (date(tuesday), tuesdays.1, 0.0),
-            (date(wednesday), halves[0].1, 0.0),
-            (date(wednesday) + 1, [206.31, 206.9, 205.88, 206.23], 0.0),
-        ];
-        // A quiet hour, and one that spans more than half of the finished day's range.
-        for [high, low] in [[206.32, 206.13], [206.75, 206.13]] {
+        // A quiet hour, one that spans more than half of the finished day's range, and that one
+        // after a first hour that moved further than the finished day did.
+        for ([high, low], [top, bottom]) in [
+            ([206.32, 206.13], [206.9, 205.88]),
+            ([206.75, 206.13], [206.9, 205.88]),
+            ([206.75, 206.13], [207.6, 205.2]),
+        ] {
+            let halves = [
+                (evening - 43_200, [207.0, 207.25, 206.11, 206.3], 0),
+                (evening, [206.31, top, bottom, 206.25], 0),
+                (evening + 3_600, [206.19, high, low, 206.23], 0),
+            ];
+            let expected = [
+                (date(tuesday), tuesdays.1, 0.0),
+                (date(wednesday), halves[0].1, 0.0),
+                (date(wednesday) + 1, [206.31, top, bottom, 206.23], 0.0),
+            ];
             let started_over = (wednesday, [206.21, high, low, 206.23], 0);
             let rows = [tuesdays, started_over];
             let (got, _) = evening_days(pair, evening + 4_800, &rows, Some(&halves[..]));
-            assert_eq!(got, expected, "{high} {low}");
+            assert_eq!(got, expected, "{high} {low} after {top} {bottom}");
+        }
+    }
+
+    /// Yahoo answers a future's short stretch with nothing, so 7.5 days are asked for and what
+    /// was asked comes back. A pair is asked as it is.
+    #[test]
+    fn a_future_is_asked_for_over_a_week_at_least() {
+        let now = 1_798_074_000;
+        let stamps = [now - 3 * 86_400, now - 7_200, now - 3_600];
+        for (symbol_text, body, asked_from) in [
+            (
+                "ES=F",
+                market_body("ES=F", "FUTURE", "USD", &stamps),
+                now - 648_000,
+            ),
+            (
+                "EURUSD=X",
+                market_body("EURUSD=X", "CURRENCY", "USD", &stamps),
+                now - 10_800,
+            ),
+        ] {
+            let rig = Rig::new();
+            let wait = now * 1000 - rig.clock.now_ms();
+            rig.clock
+                .advance(Duration::from_millis(u64::try_from(wait).expect("later")));
+            rig.http.on("interval=30m&", &body);
+            let grid = DataSource::Yahoo.market_grid(symbol_text);
+            let range = (now - 10_800) * 1000..now * 1000;
+            let got = venue(&rig)
+                .ask(symbol_text, Timeframe::MINUTE_30, grid, range, now * 1000)
+                .expect("bars");
+            let url = &rig.http.urls()[0];
+            assert!(url.contains(&format!("period1={asked_from}&")), "{url}");
+            // The bar of three days ago is outside what was asked: left out of the widened
+            // answer, while a pair's answer is kept as Yahoo gave it.
+            let first = usize::from(symbol_text == "ES=F");
+            let opened: Vec<i64> = got.iter().map(|bar| bar.open_time / 1000).collect();
+            assert_eq!(opened, stamps[first..], "{symbol_text}");
         }
     }
 
@@ -2029,13 +2100,16 @@ mod tests {
     fn a_window_that_opens_on_a_sunday_is_asked_for_there_only_where_the_market_trades() {
         // Sunday 2026-11-08, 23:00 UTC, four days (the lead) before the start.
         let sunday = 1_794_178_800_000;
-        let (start, end) = (sunday + 4 * DAY_MS, sunday + 4 * DAY_MS + 3_600_000);
+        // Longer than a future is asked for at least, so its start is the one asked.
+        let (start, end) = (sunday + 4 * DAY_MS, sunday + 9 * DAY_MS);
         for (ticker, from) in [
             ("GC=F", sunday),
             ("EURUSD=X", sunday),
             ("AAPL", sunday + 3_600_000),
         ] {
             let rig = Rig::new();
+            // Once the window is over, or a future would be asked for up to now only.
+            rig.clock.advance(Duration::from_secs(10 * 86_400));
             let body = if ticker == "AAPL" {
                 MINUTES.to_owned()
             } else {
