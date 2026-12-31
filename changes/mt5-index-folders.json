@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "MetaTrader 5 markets in a broker's index folders, such as Deriv's Volatility Indices, now show on the Indices tab.",
+      "de": "MetaTrader-5-Märkte aus den Index-Ordnern eines Brokers, etwa Derivs Volatility Indices, erscheinen jetzt im Tab „Indizes“.",
+      "es": "Los mercados de MetaTrader 5 que están en las carpetas de índices de un bróker, como Volatility Indices de Deriv, ahora aparecen en la pestaña Índices.",
+      "hi": "ब्रोकर के इंडेक्स फ़ोल्डरों वाले MetaTrader 5 बाज़ार, जैसे Deriv के Volatility Indices, अब इंडेक्स टैब में दिखते हैं।",
+      "pl": "Rynki MetaTrader 5 z folderów indeksów brokera, takich jak Volatility Indices w Deriv, są teraz widoczne na karcie Indeksy.",
+      "ru": "Рынки MetaTrader 5 из папок индексов брокера, например Volatility Indices у Deriv, теперь показываются на вкладке «Индексы».",
+      "zh": "券商指数文件夹中的 MetaTrader 5 市场（例如 Deriv 的 Volatility Indices）现在会显示在“指数”标签页中。",
+      "zh-Hant": "券商指數資料夾中的 MetaTrader 5 市場（例如 Deriv 的 Volatility Indices）現在會顯示在「指數」分頁中。"
+    }
+  }
+]

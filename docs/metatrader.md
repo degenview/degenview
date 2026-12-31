@@ -10,7 +10,7 @@ Nothing is downloaded up front.
 | Where | What |
 | --- | --- |
 | `crates/data/src/metatrader/` | `ServerClock`: the broker's server time rules and how they are found |
-| `crates/market-core/src/market/metatrader.rs` | The symbols and clock the host publishes; `Kind` from a symbol's path |
+| `crates/market-core/src/market/metatrader.rs` | The symbols and clock the host publishes; `Kind` from the folders of a symbol's path (the top one, else any folder named for indices, such as `Volatility Indices`) |
 | `crates/market-core/src/market/grammar/metatrader.rs` | Names kept as the broker writes them, case included |
 | `crates/market/src/ports/terminal.rs` | The read-only `Terminal` port |
 | `crates/market/src/metatrader/` | The venue: candles, search, quotes |
