@@ -29871,3 +29871,11 @@ msgid_plural "{count} min read"
 msgstr[0] "{count} мин чтения"
 msgstr[1] "{count} мин чтения"
 msgstr[2] "{count} мин чтения"
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "A template with that name already exists. Replacing it gives it this chart's current look. Charts that already use it keep theirs."
+msgstr "Шаблон с таким именем уже существует. После замены он получит текущий вид этого графика. Графики, которые уже его используют, сохранят свой вид."
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "Replaced “{name}”."
+msgstr "«{name}» заменён."
