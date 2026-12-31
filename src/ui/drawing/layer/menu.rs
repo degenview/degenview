@@ -16,7 +16,7 @@ use crate::ui::drawing::sync;
 use crate::ui::icons::{self, Icon};
 use crate::ui::{kit, shortcut, theme};
 use eframe::egui::{
-    self, Align2, Color32, Id, LayerId, Order, Pos2, Rect, Stroke, Ui, color_picker::Alpha, pos2,
+    self, Color32, Id, LayerId, Order, Pos2, Rect, Stroke, Ui, Vec2, color_picker::Alpha, pos2,
     vec2,
 };
 
@@ -28,6 +28,9 @@ const TO_EXTREME: i32 = 1_000_000;
 const FONT_SIZES: [f32; 10] = [10.0, 11.0, 12.0, 14.0, 16.0, 18.0, 20.0, 24.0, 32.0, 48.0];
 /// Stroke widths the toolbar's width menu offers.
 const WIDTHS: [f32; 9] = [1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 20.0, 40.0];
+
+/// How far the toolbar stays from the edges of its plot and of the window.
+const TOOLBAR_MARGIN: f32 = 4.0;
 
 /// The open menu: where it was opened and which drawing (and which part of it) it is about.
 /// A right-click on empty chart belongs to the chart's own menu, not this one.
@@ -236,19 +239,6 @@ impl DrawingLayer {
         else {
             return;
         };
-        // Above the selection, or below it when there is no room.
-        let above = bounds.top() - 8.0 > proj.plot.top() + 40.0;
-        let (anchor, pivot) = if above {
-            (
-                pos2(bounds.center().x, bounds.top() - 8.0),
-                Align2::CENTER_BOTTOM,
-            )
-        } else {
-            (
-                pos2(bounds.center().x, bounds.bottom() + 8.0),
-                Align2::CENTER_TOP,
-            )
-        };
         let single = (selected.len() == 1).then(|| selected[0].clone());
         let ids: Vec<u64> = selected.iter().map(|drawing| drawing.id()).collect();
         let all_locked = selected.iter().all(|drawing| drawing.locked());
@@ -261,13 +251,21 @@ impl DrawingLayer {
         let mut action: Option<Action> = None;
         let mut restyled: Vec<Drawing> = Vec::new();
 
-        egui::Area::new(toolbar_layer().id)
+        let window = ui.ctx().content_rect();
+        // As large as it was last drawn; not known the first time, when egui only measures it.
+        let size = egui::AreaState::load(ui.ctx(), toolbar_layer().id)
+            .and_then(|state| state.size)
+            .unwrap_or_default();
+        let shown = egui::Area::new(toolbar_layer().id)
             .order(toolbar_layer().order)
-            .pivot(pivot)
-            .fixed_pos(anchor)
-            .constrain_to(proj.plot.shrink(4.0))
-            .interactable(true)
+            .fixed_pos(toolbar_corner(size, bounds, proj.plot, window))
+            // Also what it is clipped to: a toolbar wider than its chart reaches past it.
+            .constrain_to(window)
+            // Drags too: egui gives one that starts by the area's edge to the chart behind it
+            // otherwise.
+            .sense(egui::Sense::click_and_drag())
             .show(ui.ctx(), |ui| {
+                ui.set_max_width(window.width() - 2.0 * TOOLBAR_MARGIN);
                 egui::Frame::new()
                     .fill(theme::with_alpha(theme::surface(), 0.97))
                     .stroke(Stroke::new(1.0, theme::border()))
@@ -280,8 +278,10 @@ impl DrawingLayer {
                         color: Color32::from_black_alpha(70),
                     })
                     .show(ui, |ui| {
-                        ui.spacing_mut().item_spacing = vec2(3.0, 0.0);
-                        ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing = vec2(3.0, 4.0);
+                        ui.spacing_mut().interact_size.y = 26.0;
+                        // Further rows only in a window narrower than the toolbar.
+                        ui.horizontal_wrapped(|ui| {
                             // A locked drawing resists edits: only the lock itself, hiding,
                             // copying and deleting are offered.
                             if let Some(drawing) = single.as_ref().filter(|d| !d.locked()) {
@@ -398,6 +398,10 @@ impl DrawingLayer {
                         });
                     });
             });
+        // Other controls than last time: place it by the size it now has before anyone sees it.
+        if (shown.response.rect.size() - size).abs().max_elem() > 0.5 {
+            ui.ctx().request_discard("the drawing toolbar changed size");
+        }
 
         frame
             .commands
@@ -1181,6 +1185,33 @@ impl DrawingLayer {
     }
 }
 
+/// The top left corner of a toolbar of `size` for a selection at `bounds` in `plot`: centred above
+/// the selection, or below it when there is no room, inside the plot. One larger than the plot
+/// keeps to the plot's right and bottom edges, clear of the axes there, and reaches over what is
+/// on the other side as far as `window` goes; only then does it cover the axes too.
+fn toolbar_corner(size: Vec2, bounds: Rect, plot: Rect, window: Rect) -> Pos2 {
+    const GAP: f32 = 8.0;
+    let (plot, window) = (plot.shrink(TOOLBAR_MARGIN), window.shrink(TOOLBAR_MARGIN));
+    let along = |wanted: f32, length: f32, plot: egui::Rangef, window: egui::Rangef| {
+        wanted.max(plot.min).min(plot.max - length).max(window.min)
+    };
+    let above = bounds.top() - GAP - size.y;
+    let y = if above > plot.top() {
+        above
+    } else {
+        bounds.bottom() + GAP
+    };
+    pos2(
+        along(
+            bounds.center().x - size.x / 2.0,
+            size.x,
+            plot.x_range(),
+            window.x_range(),
+        ),
+        along(y, size.y, plot.y_range(), window.y_range()),
+    )
+}
+
 /// The vertex limits of a path or polyline: its minimum and its current count.
 /// Whether the drawing marks one price: a horizontal line or ray, or a crossline. An alert needs
 /// a price that does not change with time, so a sloped line offers none. On a script pane the
@@ -1735,5 +1766,39 @@ mod tests {
         assert_eq!(nearest_segment(&path, true, pos2(40.0, 55.0)), Some(2));
         assert_eq!(nearest_segment(&path[..1], false, pos2(0.0, 0.0)), None);
         assert_eq!(nearest_segment(&[], true, pos2(0.0, 0.0)), None);
+    }
+
+    #[test]
+    fn the_toolbar_is_placed_in_its_plot_then_in_the_window_and_never_leaps() {
+        let window = Rect::from_min_size(Pos2::ZERO, vec2(1200.0, 800.0));
+        let plots = [
+            Rect::from_min_max(pos2(0.0, 40.0), pos2(530.0, 700.0)),
+            Rect::from_min_max(pos2(300.0, 40.0), pos2(800.0, 700.0)),
+            Rect::from_min_max(pos2(650.0, 400.0), pos2(1130.0, 780.0)),
+        ];
+        for plot in plots {
+            for across in [0.02, 0.5, 0.98] {
+                let at = plot.min + plot.size() * vec2(across, 0.5);
+                let bounds = Rect::from_center_size(at, vec2(20.0, 30.0));
+                let mut before: Option<Pos2> = None;
+                for width in 30..=1192 {
+                    let size = vec2(width as f32, 36.0);
+                    let toolbar =
+                        Rect::from_min_size(toolbar_corner(size, bounds, plot, window), size);
+                    let case = format!("{plot:?} {across} {toolbar:?}");
+                    assert!(window.contains_rect(toolbar), "{case}");
+                    assert!(toolbar.bottom() < bounds.top(), "{case}");
+                    if size.x <= plot.width() - 2.0 * TOOLBAR_MARGIN {
+                        assert!(plot.contains_rect(toolbar), "{case}");
+                    } else if toolbar.left() > TOOLBAR_MARGIN {
+                        assert!(toolbar.right() <= plot.right(), "clear of the axis: {case}");
+                    }
+                    if let Some(before) = before {
+                        assert!(before.distance(toolbar.min) <= 1.01, "{case}");
+                    }
+                    before = Some(toolbar.min);
+                }
+            }
+        }
     }
 }

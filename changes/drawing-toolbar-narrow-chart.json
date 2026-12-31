@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "The toolbar of a selected drawing is no longer cut off when it is wider than its chart: it reaches over the chart beside it, and every button can be clicked.",
+      "de": "Die Werkzeugleiste einer ausgewählten Zeichnung wird nicht mehr abgeschnitten, wenn sie breiter als ihr Chart ist: Sie reicht über den Chart daneben, und jede Schaltfläche lässt sich anklicken.",
+      "es": "La barra de herramientas de un dibujo seleccionado ya no se corta cuando es más ancha que su gráfico: se extiende sobre el gráfico de al lado y se puede hacer clic en todos los botones.",
+      "ru": "Панель инструментов выбранного рисунка больше не обрезается, если она шире своего графика: она заходит на соседний график, и все кнопки можно нажать.",
+      "hi": "चुनी गई ड्रॉइंग का टूलबार अब अपने चार्ट से चौड़ा होने पर कटता नहीं है: वह बगल के चार्ट के ऊपर तक फैलता है और हर बटन पर क्लिक किया जा सकता है।",
+      "pl": "Pasek narzędzi zaznaczonego rysunku nie jest już ucinany, gdy jest szerszy niż jego wykres: zachodzi na sąsiedni wykres i można kliknąć każdy przycisk.",
+      "zh": "选中绘图的工具栏比所在图表更宽时不再被截断：它会延伸到旁边的图表上方，每个按钮都可以点击。",
+      "zh-Hant": "選取繪圖的工具列比所在圖表更寬時不再被截斷：它會延伸到旁邊的圖表上方，每個按鈕都可以點擊。"
+    }
+  }
+]
