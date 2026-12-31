@@ -56,6 +56,7 @@ fn frame<'a>(bars: &'a [Kline], symbol: &SymbolInfo) -> ChartFrame<'a> {
         },
         theme: ChartTheme::DARK,
         visible_range: None,
+        replaying: false,
     }
 }
 
@@ -275,16 +276,35 @@ fn cleared_messages_stay_cleared_on_other_bars_until_the_script_changes() {
             .all(|event| event.bar_time_ms == bars[30].open_time)
     );
 
+    // A replay writes the bars it shows again, cleared live or not.
+    let mut replay = frame_in(&bars[..10], &symbol, Timeframe::DAY_1);
+    replay.replaying = true;
+    wait_for_logs(&mut runs, &replay, &instances, 10);
+    // Cleared there, they stay cleared there, and the next bar replayed is written.
+    runs.clear_logs(1);
+    let mut replay = frame_in(&bars[..11], &symbol, Timeframe::DAY_1);
+    replay.replaying = true;
+    wait_for_logs(&mut runs, &replay, &instances, 1);
+    // Back on the live chart, what was cleared there is still cleared.
+    let live = frame_in(&bars, &symbol, Timeframe::DAY_1);
+    wait_for_logs(&mut runs, &live, &instances, 1);
+
     // An edited script writes all of its messages.
     instances[0].source = logging.replace("\"bar\"", "\"edited\"").into();
+    wait_for_logs(&mut runs, &live, &instances, 31);
+}
+
+/// Updates until the first instance's run holds `count` messages.
+fn wait_for_logs(
+    runs: &mut ChartRuns,
+    chart: &ChartFrame<'_>,
+    instances: &[PineInstance],
+    count: usize,
+) {
     let ctx = egui::Context::default();
-    wait_until("the edited script never wrote all its messages", || {
-        runs.update(
-            &ctx,
-            &frame_in(&bars, &symbol, Timeframe::DAY_1),
-            &instances,
-        );
-        runs.logs(1).unwrap().history.len() == 31
+    wait_until(&format!("the script never held {count} messages"), || {
+        runs.update(&ctx, chart, instances);
+        runs.logs(1).unwrap().history.len() == count
     });
 }
 

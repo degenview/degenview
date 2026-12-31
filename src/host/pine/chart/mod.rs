@@ -136,6 +136,8 @@ pub struct ChartFrame<'a> {
     pub theme: ChartTheme,
     /// The open times of the first and last bar on screen, for a script that reads them.
     pub visible_range: Option<(i64, i64)>,
+    /// Whether a replay is cutting the bars.
+    pub replaying: bool,
 }
 
 /// One run's `log.*()` messages. The epoch tells a restarted run from the one before it, which
@@ -208,6 +210,8 @@ struct Run {
     /// The `log.*()` messages the run wrote. They belong to the run, not to an output generation:
     /// a result whose output went stale still carries messages nothing else will deliver.
     logs: LogHistory,
+    /// Whether the chart was replaying when the run was last handed it.
+    replaying: bool,
     /// From the last run that compiled, this one or one it replaced. `None` until one is in: a
     /// script claims no pane before its declaration says which.
     declared: Option<Declared>,
@@ -311,6 +315,9 @@ struct HandedBars {
 /// stretch of time again (another timeframe or market, older history, a new background) and
 /// writes its messages anew; those stay forgotten. Editing the script or its inputs asks for
 /// its messages afresh and lifts this.
+///
+/// It holds for the chart it was made on, live or a replay: a replay writes past bars again for
+/// someone watching them a second time, and what is cleared during one ends with it.
 struct Cleared {
     source: Arc<str>,
     inputs: HashMap<String, StoredInput>,
@@ -335,7 +342,8 @@ pub struct ChartRuns {
     /// The instances whose realtime messages are not kept (the pane's Disable logging). The script
     /// keeps running; only what it writes from now on is left out.
     logging_paused: HashSet<u64>,
-    cleared: HashMap<u64, Cleared>,
+    /// By instance id and whether the chart was replaying.
+    cleared: HashMap<(u64, bool), Cleared>,
     handed: Option<HandedBars>,
 }
 
@@ -357,7 +365,7 @@ impl ChartRuns {
     pub fn remove(&mut self, id: u64) {
         self.runs.remove(&id);
         self.logging_paused.remove(&id);
-        self.cleared.remove(&id);
+        self.cleared.retain(|(of, _), _| *of != id);
     }
 
     /// What the user can restyle in an instance's output, as the script itself draws it: a matter
@@ -388,12 +396,13 @@ impl ChartRuns {
             .requested_bars
             .last()
             .map_or(now_ms, |bar| bar.close_time.min(now_ms));
+        let key = (id, run.replaying);
         let through_ms = self
             .cleared
-            .get(&id)
+            .get(&key)
             .map_or(reached_ms, |earlier| earlier.through_ms.max(reached_ms));
         self.cleared.insert(
-            id,
+            key,
             Cleared {
                 source: run.source.clone(),
                 inputs: run.inputs.clone(),
@@ -513,6 +522,9 @@ impl ChartRuns {
             self.handed = None;
             return Vec::new();
         }
+        if !chart.replaying {
+            self.cleared.retain(|(_, replaying), _| !replaying);
+        }
         let now_ms = crate::clock::now_ms();
         let bars = self.handed_bars(chart.bars);
         let revision = RunRevision {
@@ -539,6 +551,10 @@ impl ChartRuns {
                     // A series it requested was rewritten: its earlier bars are computed again.
                     && !run.held_series.restated()
                     && run.libraries == imported_libraries(&instance.source)
+                    // What was cleared differs between the live chart and a replay, so a script
+                    // with cleared messages writes its history again on going between them.
+                    && (run.replaying == chart.replaying
+                        || !self.cleared.keys().any(|(id, _)| *id == instance.id))
             });
             if !configured {
                 self.start(repaint, chart, instance);
@@ -551,7 +567,7 @@ impl ChartRuns {
                 if self.logging_paused.contains(&instance.id) {
                     batch.events.retain(|event| !event.realtime);
                 }
-                if let Some(cleared) = self.cleared.get(&instance.id) {
+                if let Some(cleared) = self.cleared.get(&(instance.id, chart.replaying)) {
                     batch
                         .events
                         .retain(|event| event.realtime || event.bar_time_ms > cleared.through_ms);
@@ -579,6 +595,7 @@ impl ChartRuns {
                 run.error = result.error;
                 run.styled_with = None;
             }
+            run.replaying = chart.replaying;
             // Only a script that reads the visible range depends on where the chart is scrolled:
             // for every other one, panning is not a reason to run it again.
             let (revision, visible_range) = if reads_visible_range(&instance.source) {
@@ -624,13 +641,8 @@ impl ChartRuns {
     /// are replaced before one answers, so the chart does not lose and regain panes.
     fn start(&mut self, repaint: &egui::Context, chart: &ChartFrame<'_>, instance: &PineInstance) {
         self.epochs += 1;
-        if self
-            .cleared
-            .get(&instance.id)
-            .is_some_and(|cleared| !cleared.is_of(instance))
-        {
-            self.cleared.remove(&instance.id);
-        }
+        self.cleared
+            .retain(|(id, _), cleared| *id != instance.id || cleared.is_of(instance));
         let previous = self.runs.remove(&instance.id);
         let last_valid = previous
             .as_ref()
@@ -668,6 +680,7 @@ impl ChartRuns {
                 generation: 0,
                 epoch: self.epochs,
                 logs: LogHistory::default(),
+                replaying: chart.replaying,
                 declared,
                 styled: Arc::default(),
                 styled_with: None,
