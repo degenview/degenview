@@ -273,7 +273,7 @@ fn is_builtin(name: &str) -> bool {
 
 /// Whether a builtin call gives something that changes whatever it is given. A collection, drawing
 /// or object is series from where it is made; reading one gives what it was read from.
-fn builtin_call_varies(name: &str) -> bool {
+pub(crate) fn builtin_call_varies(name: &str) -> bool {
     const SERIES: [&str; 6] = [
         "request.",
         "chart.point",

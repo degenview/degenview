@@ -1,0 +1,30 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Scripts that change a variable without any changing condition can now use it where a fixed value is needed, such as a plot's line style, as on TradingView.",
+      "de": "Skripte, die eine Variable ohne veränderliche Bedingung ändern, können sie jetzt wie auf TradingView dort verwenden, wo ein fester Wert nötig ist, etwa als Linienstil eines Plots.",
+      "es": "Los scripts que cambian una variable sin ninguna condición variable ya pueden usarla donde se necesita un valor fijo, como el estilo de línea de un plot, igual que en TradingView.",
+      "hi": "जो स्क्रिप्ट किसी वेरिएबल को बिना किसी बदलती शर्त के बदलती हैं, वे अब TradingView की तरह उसे वहाँ इस्तेमाल कर सकती हैं जहाँ स्थिर मान चाहिए, जैसे प्लॉट की लाइन शैली।",
+      "pl": "Skrypty, które zmieniają zmienną bez żadnego zmiennego warunku, mogą teraz używać jej tam, gdzie potrzebna jest stała wartość, np. jako stylu linii wykresu, tak jak w TradingView.",
+      "ru": "Скрипты, меняющие переменную без каких-либо изменяющихся условий, теперь могут использовать её там, где нужно постоянное значение, например как стиль линии графика, как в TradingView.",
+      "zh": "脚本在没有任何可变条件的情况下修改变量后，现在可以像在 TradingView 上一样，将它用于需要固定值的地方，例如绘图的线型。",
+      "zh-Hant": "指令碼在沒有任何可變條件的情況下修改變數後，現在可以像在 TradingView 上一樣，將它用於需要固定值的地方，例如繪圖的線型。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "Pine Studio now reports an error, as TradingView does, when an if, switch or loop could give a built-in constant such as a line style nothing to hold.",
+      "de": "Pine Studio meldet jetzt wie TradingView einen Fehler, wenn ein if, switch oder eine Schleife eine eingebaute Konstante wie einen Linienstil nicht sicher liefern kann.",
+      "es": "Pine Studio ahora muestra un error, como TradingView, cuando un if, un switch o un bucle no puede entregar con certeza una constante integrada, como un estilo de línea.",
+      "hi": "अब Pine Studio TradingView की तरह त्रुटि दिखाता है, जब कोई if, switch या लूप लाइन शैली जैसा बिल्ट-इन कॉन्स्टेंट पक्के तौर पर नहीं दे सकता।",
+      "pl": "Pine Studio zgłasza teraz błąd, tak jak TradingView, gdy if, switch lub pętla nie może na pewno zwrócić wbudowanej stałej, np. stylu linii.",
+      "ru": "Pine Studio теперь, как и TradingView, сообщает об ошибке, когда if, switch или цикл не может гарантированно вернуть встроенную константу, например стиль линии.",
+      "zh": "现在当 if、switch 或循环无法确定给出线型等内置常量时，Pine Studio 会像 TradingView 一样报错。",
+      "zh-Hant": "現在當 if、switch 或迴圈無法確定給出線型等內建常數時，Pine Studio 會像 TradingView 一樣回報錯誤。"
+    }
+  }
+]

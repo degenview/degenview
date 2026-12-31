@@ -2281,16 +2281,443 @@ fn a_var_keeps_its_values_qualifier() {
         "var int n = 14\nplot(ta.ema(close, n))",
         "varip int n = 14\nplot(ta.ema(close, n))",
         "var int n = 14\nsimple int m = n",
+        "var int n = 14\nn := 15\nsimple int m = n",
     ] {
         assert!(error_messages(body, "PINE3031").is_empty(), "{body}");
     }
     for body in [
         "var int n = bar_index + 1\nsimple int m = n",
-        "var int n = 14\nn := 15\nsimple int m = n",
+        // A `var` that is assigned to is `simple`, no longer `const`.
+        "var int n = 14\nn := 15\nconst int m = n",
         // Reassigned inside a block used as a value.
         "var int n = 14\nx = if close > open\n    n := n + 1\n    n\nsimple int m = n",
     ] {
         assert_eq!(error_messages(body, "PINE3031").len(), 1, "{body}");
+    }
+}
+
+/// The qualifier of `x` where it is read, as TradingView's compiler has it (measured 2026-12-28):
+/// `const` if a `const int` takes it, `simple` if a `simple int` does, else `series`.
+fn qualifier_of_x(body: &str) -> &'static str {
+    let (before, indent) = match body.split_once("<read>") {
+        Some((before, _)) => (before, &before[before.rfind('\n').map_or(0, |at| at + 1)..]),
+        None => (body, ""),
+    };
+    let after = body.split_once("<read>").map_or("", |(_, after)| after);
+    let read = |qualifier: &str| match body.contains("<read>") {
+        true => format!("{before}{qualifier} int y = x{after}"),
+        false => format!("{before}{indent}\n{qualifier} int y = x"),
+    };
+    ["const", "simple"]
+        .into_iter()
+        .find(|qualifier| error_messages(&read(qualifier), "PINE3031").is_empty())
+        .unwrap_or("series")
+}
+
+#[test]
+fn a_reassignment_raises_a_qualifier_only_as_far_as_what_it_brings() {
+    for (body, expected) in [
+        ("x = 1\nx := 2", "const"),
+        ("x = 1\nx += 2", "const"),
+        ("x = 1\nx := x + 1", "const"),
+        ("x = 1\nx := true ? 2 : 3", "const"),
+        ("x = 1\nif true\n    x := 2", "const"),
+        ("x = 1\nswitch\n    true => x := 2\n    => x := 3", "const"),
+        ("x = 1\nwhile true\n    x := 2\n    break", "const"),
+        (
+            "x = 1\nwhile true\n    if close > open\n        break\n    x := 2\n    break",
+            "const",
+        ),
+        ("x = 1\nx := int(syminfo.mintick)", "simple"),
+        ("x = 1\nif syminfo.mintick > 0\n    x := 2", "simple"),
+        (
+            "x = 1\nswitch syminfo.tickerid\n    \"a\" => x := 2\n    => x := 3",
+            "simple",
+        ),
+        ("x = 1\nx := bar_index", "series"),
+        ("x = bar_index\nx := 2", "series"),
+        ("x = 1\nif close > open\n    x := 2", "series"),
+        ("x = 1\nif barstate.islast\n    x := 2", "series"),
+        (
+            "x = 1\nif close > open\n    if true\n        x := 2",
+            "series",
+        ),
+        (
+            "x = 1\nif close > open\n    y = 1\nelse\n    x := 2",
+            "series",
+        ),
+        (
+            "x = 1\nif false\n    y = 1\nelse if close > open\n    y = 2\nelse\n    x := 2",
+            "series",
+        ),
+        (
+            "x = 1\nswitch\n    close > open => 1\n    true => x := 2\n    => 3",
+            "series",
+        ),
+        // A `for` body is `series` whatever its bounds; a `while` body goes by its condition.
+        ("x = 1\nfor i = 0 to 2\n    x := 2", "series"),
+        ("x = 1\nfor v in array.from(1, 2)\n    x := 2", "series"),
+        ("x = 1\nn = 0\nwhile n < 3\n    n += 1\n    x := 2", "const"),
+        (
+            "x = 1\nn = 0\nwhile n < bar_index % 3\n    n += 1\n    x := 2",
+            "series",
+        ),
+        ("x = 1\nonce\n    x := 2", "const"),
+        ("x = 1\nonce close > open\n    x := 2", "series"),
+        // Only the conditions inside the variable's own block count.
+        (
+            "if close > open\n    x = 1\n    if true\n        x := 2\n    <read>",
+            "const",
+        ),
+        ("for i = 0 to 2\n    x = 1\n    x := 2\n    <read>", "const"),
+        ("x = 1\nif close > open\n    x = 5\n    x := 2", "const"),
+        // A read sees the assignments written above it, even in a loop.
+        ("x = 1\n<read>\nx := bar_index", "const"),
+        (
+            "x = 1\nfor i = 0 to 2\n    <read>\n    x := bar_index",
+            "const",
+        ),
+        (
+            "x = 1\nif close > open\n    x := 2\nelse\n    <read>",
+            "series",
+        ),
+        // An assigned `var` is no longer `const`.
+        ("var x = 1", "const"),
+        ("var x = 1\n<read>\nx := 2", "const"),
+        ("var x = 1\nx := 2", "simple"),
+        ("varip x = 1\nx += 2", "simple"),
+        ("var x = 1\nif close > open\n    x := 2", "series"),
+    ] {
+        assert_eq!(qualifier_of_x(body), expected, "{body}");
+    }
+}
+
+/// An `if`, `switch` or loop used as a value, the other operators, builtins and functions
+/// (TradingView's compiler, measured 2026-12-28).
+#[test]
+fn an_assigned_value_brings_its_own_qualifier() {
+    for (body, expected) in [
+        ("x = 1\nx := if true\n    2", "const"),
+        ("x = 1\nx := if true\n    2\nelse\n    3", "const"),
+        (
+            "x = 1\nx := if input.bool(true)\n    2\nelse\n    3",
+            "simple",
+        ),
+        (
+            "x = 1\nx := if syminfo.mintick > 0\n    2\nelse\n    3",
+            "simple",
+        ),
+        ("x = 1\nx := if close > open\n    2\nelse\n    3", "series"),
+        ("x = 1\nx := if true\n    bar_index", "series"),
+        ("x = 1\nx := if true\n    input.int(5)", "simple"),
+        ("x = 1\nx := if false\n    bar_index\nelse\n    2", "series"),
+        (
+            "x = 1\nx := if false\n    2\nelse if true\n    3\nelse\n    4",
+            "const",
+        ),
+        (
+            "x = 1\nx := if false\n    2\nelse if close > open\n    3\nelse\n    4",
+            "series",
+        ),
+        ("x = 1\nx := if true\n    z = 2\n    z + 1", "const"),
+        ("x = 1\nx := if true\n    z = 2\n    z := 3\n    z", "const"),
+        ("x = 1\nx := if true\n    if true\n        2", "const"),
+        (
+            "x = 1\nx := if true\n    if close > open\n        2",
+            "series",
+        ),
+        ("int x = if true\n    2", "const"),
+        ("int x = if close > open\n    2", "series"),
+        ("int x = if input.bool(true)\n    2", "simple"),
+        ("int x = if syminfo.mintick > 0\n    2", "simple"),
+        ("int x = switch\n    true => 2\n    => 3", "const"),
+        ("x = 1\nx := switch\n    true => 2\n    => 3", "const"),
+        ("x = 1\nx := switch\n    true => 2", "const"),
+        (
+            "x = 1\nx := switch \"a\"\n    \"a\" => 2\n    => 3",
+            "const",
+        ),
+        (
+            "x = 1\nx := switch input.string(\"a\")\n    \"a\" => 2\n    => 3",
+            "simple",
+        ),
+        (
+            "x = 1\nx := switch syminfo.tickerid\n    \"a\" => 2\n    => 3",
+            "simple",
+        ),
+        (
+            "x = 1\nx := switch\n    true => bar_index\n    => 3",
+            "series",
+        ),
+        (
+            "x = 1\nx := switch\n    true => 2\n    close > open => 3\n    => 4",
+            "series",
+        ),
+        ("x = 1\nx := for i = 0 to 2\n    3", "series"),
+        ("int x = for i = 0 to 2\n    3", "series"),
+        (
+            "x = 1\nn = 0\nx := while n < 3\n    n += 1\n    3",
+            "simple",
+        ),
+        ("n = 0\nint x = while n < 3\n    n += 1\n    3", "simple"),
+        (
+            "n = 0\nint x = while n < bar_index % 3\n    n += 1\n    3",
+            "series",
+        ),
+        ("var int x = if true\n    2", "const"),
+        ("var x = 1\nx := if true\n    2", "simple"),
+        ("x = 1\nx -= 2", "const"),
+        ("x = 1\nx *= 2", "const"),
+        ("x = 1\nx %= 2", "const"),
+        ("x = 1\nx -= bar_index", "series"),
+        ("x = 1\nx *= input.int(2)", "simple"),
+        ("var x = 1\nx *= 2", "simple"),
+        (
+            "x = 1\nfor i = 0 to 1\n    for j = 0 to 1\n        x := 2",
+            "series",
+        ),
+        (
+            "x = 1\nif input.bool(true)\n    if syminfo.mintick > 0\n        x := 2",
+            "simple",
+        ),
+        (
+            "x = 1\nif input.bool(true)\n    while true\n        x := 2\n        break",
+            "simple",
+        ),
+        (
+            "x = 1\nfor i = 0 to 1\n    if true\n        x := 2",
+            "series",
+        ),
+        (
+            "x = 1\nif close > open\n    switch\n        true => x := 2",
+            "series",
+        ),
+        (
+            "x = 1\nif input.bool(true)\n    x := 2\nif true\n    x := 3",
+            "simple",
+        ),
+        ("x = 1\nif true and input.bool(true)\n    x := 2", "simple"),
+        ("x = 1\nif not barstate.islast\n    x := 2", "series"),
+        (
+            "x = 1\na = array.from(1, 2)\nfor [i, v] in a\n    x := 2",
+            "series",
+        ),
+        (
+            "type T\n    int v = 1\nt = T.new()\nx = 1\nx := t.v",
+            "series",
+        ),
+        ("f() => 2\nx = 1\nx := f()", "const"),
+        ("x = 1\nx := math.max(2, 3)", "const"),
+        ("x = 1\nx := input.bool(true) ? 2 : 3", "simple"),
+        ("x = 1\nx := na", "const"),
+        ("x = 1\ny = 2\nx := y[1]", "series"),
+        ("x = 1\nx := int(math.random())", "series"),
+        ("x = 1\nx := time(\"D\")", "series"),
+        ("x = 1\nx := ta.barssince(true)", "series"),
+        ("x = 1\nx := str.length(\"ab\")", "const"),
+        ("x = 1\nx := int(2.5)", "const"),
+        ("x = 1\nx := math.round(2.5)", "const"),
+        (
+            "f(a) =>\n    x = a\n    x := 2\n    <read>\n    x\nplot(f(10))",
+            "const",
+        ),
+        (
+            "f(a) =>\n    x = a\n    x := 2\n    <read>\n    x\nplot(f(bar_index))",
+            "const",
+        ),
+        (
+            "f(a) =>\n    x = 1\n    x := a\n    <read>\n    x\nplot(f(10))",
+            "const",
+        ),
+        (
+            "f(a) =>\n    x = 1\n    if a > 0\n        x := 2\n    <read>\n    x\nplot(f(10))",
+            "const",
+        ),
+        (
+            "g = 1\ng := 2\nf() =>\n    x = g\n    <read>\n    x\nplot(f())",
+            "const",
+        ),
+        (
+            "f(int a) =>\n    x = a\n    x := 2\n    <read>\n    x\nplot(f(10))",
+            "series",
+        ),
+        (
+            "f() =>\n    x = 1\n    if close > open\n        x := 2\n    <read>\n    x\nplot(f())",
+            "series",
+        ),
+        (
+            "f() =>\n    x = 1\n    for i = 0 to 2\n        x += 1\n    <read>\n    x\nplot(f())",
+            "series",
+        ),
+    ] {
+        assert_eq!(qualifier_of_x(body), expected, "{body}");
+    }
+}
+
+/// A value whose type the checker does not work out still has its qualifier (TradingView refuses
+/// each of these, measured 2026-12-28).
+#[test]
+fn a_value_of_an_unknown_type_keeps_its_qualifier() {
+    let branches = "\n    1\nelse\n    2\n";
+    for (body, expected) in [
+        (
+            format!("b = input.bool(true)\nx = if b{branches}"),
+            "simple",
+        ),
+        (format!("x = if close > open{branches}"), "series"),
+        ("x = for i = 0 to 2\n    i".to_owned(), "series"),
+        (
+            format!("x = if close > open{branches}y = x + 1\nx := y"),
+            "series",
+        ),
+        (format!("x = if true{branches}x := bar_index"), "series"),
+        (format!("x = if true{branches}x := 3"), "const"),
+    ] {
+        assert_eq!(qualifier_of_x(&body), expected, "{body}");
+    }
+}
+
+/// What random scripts turned up (TradingView's compiler, measured 2026-12-28).
+#[test]
+fn history_na_and_inputs_shape_a_qualifier() {
+    let mintick = "int(syminfo.mintick)";
+    for (body, expected) in [
+        // Reading a variable's history makes the variable `series` from there on.
+        ("x = 1\ny = x[1]".to_owned(), "series"),
+        ("x = 1\ny = x[0]".to_owned(), "series"),
+        ("x = 1\nif false\n    y = x[1]".to_owned(), "series"),
+        ("x = 1\n<read>\ny = x[1]".to_owned(), "const"),
+        ("x = 1\ny = (x + 1)[1]".to_owned(), "series"),
+        // Lines that only give `na` bring nothing, whatever decides them.
+        ("x = 1\nx := if close > open\n    na".to_owned(), "const"),
+        (
+            "x = 1\nx := while barstate.islast\n    na".to_owned(),
+            "const",
+        ),
+        // A scalar type over `na` alone is `simple`.
+        ("int x = na".to_owned(), "simple"),
+        ("int x = if true\n    na".to_owned(), "simple"),
+        (
+            "x = request.security(syminfo.tickerid, \"D\", 1)".to_owned(),
+            "const",
+        ),
+        (
+            "x = request.security(syminfo.tickerid, \"D\", input.int(1))".to_owned(),
+            "series",
+        ),
+        // An integer division keeps its operands' qualifier, though its type is left open.
+        ("x = bar_index / 2".to_owned(), "series"),
+        ("x = 1\nx %= x / 2".to_owned(), "const"),
+        // An `if` or `switch` value that an input leads stays `input`.
+        (format!("x = if input.bool(true)\n    {mintick}"), "simple"),
+    ] {
+        // `input` reads as `simple` here: it cannot be written on a declaration.
+        assert_eq!(qualifier_of_x(&body), expected, "{body}");
+    }
+}
+
+#[test]
+fn an_input_led_value_is_taken_where_an_input_is() {
+    let value = "int(syminfo.mintick) > 0 ? plot.linestyle_solid : plot.linestyle_dashed";
+    for (head, refused) in [("input.bool(true)", false), ("syminfo.mintick > 0", true)] {
+        let source = format!("x = if {head}\n    s = {value}\n    s\nplot(close, linestyle = x)");
+        let codes = diagnostic_codes(&source);
+        assert_eq!(
+            codes.contains(&"PINE3067".to_owned()),
+            refused,
+            "{source}: {codes:?}"
+        );
+    }
+}
+
+#[test]
+fn an_assignment_cannot_pass_a_declared_qualifier() {
+    for body in [
+        "simple int x = 1\nx := bar_index",
+        "simple int x = 1\nif close > open\n    x := 2",
+        "simple int x = if close > open\n    2",
+        "f(int a) =>\n    simple int y = a\n    y\nplot(f(1))",
+    ] {
+        assert_eq!(error_messages(body, "PINE3031").len(), 1, "{body}");
+    }
+    for body in [
+        "simple int x = 1\nx := 2",
+        "simple int x = 1\nif syminfo.mintick > 0\n    x := 2",
+        "series int x = 1\nx := bar_index",
+        "f(simple int a) =>\n    simple int y = a\n    y\nplot(f(1))",
+    ] {
+        assert!(error_messages(body, "PINE3031").is_empty(), "{body}");
+    }
+}
+
+#[test]
+fn a_typed_parameter_handed_to_a_call_may_be_simple() {
+    // TradingView types `a` `simple` where the body passes it where only `simple` values fit.
+    for body in [
+        "simple int y = a\n    ta.ema(close, a)",
+        "while close > open\n        simple int y = a\n        break\n    ta.ema(close, a)",
+        "n = 10\n    if a > 0\n        n := 20\n    simple int y = a\n    ta.ema(close, n)",
+        "n = 10\n    switch a\n        1 => n := 20\n    simple int y = a\n    ta.ema(close, n)",
+        "b = math.abs(a) + 1\n    simple int y = a\n    ta.ema(close, b)",
+        "simple int y = a\n    if close > open\n        ta.ema(close, a)",
+    ] {
+        let source = format!("f(int a) =>\n    {body}\nplot(f(1))");
+        let found = error_messages(&source, "PINE3031");
+        assert!(found.is_empty(), "{source}: {found:?}");
+    }
+    let source = "f(int a) =>\n    simple int y = a\n    ta.ema(close, 2) + y\nplot(f(1))";
+    assert_eq!(error_messages(source, "PINE3031").len(), 1);
+}
+
+#[test]
+fn a_script_function_is_no_series_for_what_it_is_given() {
+    for body in [
+        "f(a) => 1\nsimple int x = f(ta.sma(close, 3))",
+        "f(float a) => 2\nx = 1\nx := f(ta.sma(close, 3))\nsimple int y = x",
+        "type T\n    int i\nmethod f(T this, float a) => 1\nk = T.new(1)\nsimple int x = k.f(ta.sma(close, 3))",
+        "x = chart.left_visible_bar_time\nsimple int y = x",
+        "simple bool x = request.security(syminfo.tickerid, \"D\", true)",
+    ] {
+        let found = error_messages(body, "PINE3031");
+        assert!(found.is_empty(), "{body}: {found:?}");
+    }
+}
+
+#[test]
+fn values_nested_in_values_are_checked_in_linear_time() {
+    // Walking a block once more at every level would take hours here.
+    let depth = 40;
+    let mut body = String::new();
+    for level in 0..depth {
+        body += &format!(
+            "{}v{level} = if input.bool(true)\n",
+            "    ".repeat(level + 1)
+        );
+    }
+    body += &format!("{}a\n", "    ".repeat(depth + 1));
+    let source = format!("f(int a) =>\n{body}plot(f(1))");
+    assert!(error_messages(&source, "PINE3078").is_empty());
+}
+
+#[test]
+fn plot_linestyle_takes_a_reassigned_variable_that_stays_fixed() {
+    let head = "x = plot.linestyle_solid\n";
+    for (body, refused) in [
+        ("x := plot.linestyle_dashed", false),
+        ("if true\n    x := plot.linestyle_dashed", false),
+        ("if input.bool(true)\n    x := plot.linestyle_dashed", false),
+        (
+            "if syminfo.mintick > 0\n    x := plot.linestyle_dashed",
+            true,
+        ),
+    ] {
+        let source = format!("{head}{body}\nplot(close, linestyle = x)");
+        let codes = diagnostic_codes(&source);
+        assert_eq!(
+            codes.contains(&"PINE3067".to_owned()),
+            refused,
+            "{source}: {codes:?}"
+        );
     }
 }
 
@@ -8970,4 +9397,135 @@ fn editable_false_leaves_every_output_out_of_the_style_settings() {
         3,
     );
     assert!(style_rows(&session.output()).is_empty());
+}
+
+#[test]
+fn a_constant_type_needs_a_value_on_every_path() {
+    let refused = |body: &str| {
+        let source = format!("ib = input.bool(true)\n{body}\n");
+        diagnostic_codes(&source).contains(&"PINE3078".to_owned())
+    };
+    for body in [
+        "x = if ib\n    plot.linestyle_solid",
+        "x = if true\n    plot.style_line",
+        "x = switch\n    ib => barmerge.gaps_on",
+        "s = plot.linestyle_solid\nx = if ib\n    s",
+        "x = if ib\n    ib ? display.all : display.none",
+        "x = if ib\n    hline.style_solid\nelse if ib\n    hline.style_dashed",
+        "x = if ib\n    if ib\n        scale.left\nelse\n    scale.right",
+        "x = if ib\n    order.ascending\nelse\n    na",
+        "x = plot.linestyle_solid\nx := if ib\n    plot.linestyle_dashed",
+        "f() =>\n    if ib\n        strategy.long",
+        "x = ib ? plot.linestyle_solid : na",
+        "x = if ib\n    display.all - display.status_line",
+        "x = plot.linestyle_solid\nx := na",
+        "x = if ib\n    plot.linestyle_solid\nelse\n    if ib\n        na",
+        "x = if close > open\n    plot.linestyle_solid\nelse\n    plot.linestyle_dashed",
+        "x = switch bar_index\n    1 => barmerge.gaps_on\n    => barmerge.gaps_off",
+        "x = if ib\n    if close > open\n        display.all\n    else\n        display.none\nelse\n    display.none",
+        "for i = 0 to 1\n    plot.linestyle_solid",
+        "x = for i = 0 to 1\n    if ib\n        plot.linestyle_solid\n    else\n        plot.linestyle_dashed",
+        "x = while ib\n    if ib\n        plot.linestyle_solid",
+        "f() => plot.linestyle_solid\nx = if ib\n    f()",
+        "for i = 0 to 1\n    while ib\n        display.all",
+        "while ib\n    for i = 0 to 1\n        display.all",
+    ] {
+        assert!(refused(body), "{body}");
+    }
+    for body in [
+        "x = if ib\n    plot.linestyle_solid\nelse\n    plot.linestyle_dashed",
+        "x = switch\n    ib => plot.linestyle_solid\n    => plot.linestyle_dashed",
+        "if ib\n    plot.linestyle_solid",
+        "for i = 0 to 1\n    if ib\n        plot.linestyle_solid",
+        "[a, b] = if ib\n    [plot.linestyle_solid, 1]",
+        "x = if ib\n    shape.cross",
+        // A name runs whichever overload takes the arguments, and an enum of the script's
+        // hides the builtins of its name.
+        "f(int a) => plot.style_line\nf(string a) => 1\ny = close > open ? f(\"a\") : na",
+        "enum scale\n    big\nw = close > open ? scale.big : na",
+        "enum display\n    big\nw = switch\n    close > open => display.big",
+        "for i = 0 to 1\n    while ib\n        if ib\n            display.all",
+        "while ib\n    while ib\n        display.all",
+        // A loop's variable hides the builtins of its name.
+        "for display in array.from(1)\n    x = ib ? display.name : na",
+        "for [scale, order] in array.from(1)\n    x = ib ? order : na",
+        "x = if ib\n    color.red",
+        "x = if ib\n    currency.USD",
+        "x = if syminfo.mintick > 0\n    plot.linestyle_solid\nelse\n    plot.linestyle_dashed",
+        "if close > open\n    x = if ib\n        plot.linestyle_solid\n    else\n        plot.linestyle_dashed",
+        "x = close > open ? plot.linestyle_solid : plot.linestyle_dashed",
+        "for i = 0 to 1\n    if ib\n        plot.linestyle_solid",
+        "while ib\n    plot.linestyle_solid",
+    ] {
+        assert!(!refused(body), "{body}");
+    }
+}
+
+/// An enum's member is `const`, and `:=` leaves an enum variable's qualifier as it was declared.
+#[test]
+fn an_enum_keeps_the_qualifier_of_its_declaration() {
+    let head = "enum E\n    a\n    b\nib = input.bool(true)\n";
+    for (body, qualifier) in [
+        ("x = E.a", "const"),
+        ("x = E.a\nif close > open\n    x := E.b", "const"),
+        ("x = E.a\nx := close > open ? E.a : E.b", "const"),
+        ("x = E.a\nfor i = 0 to 1\n    x := E.b", "const"),
+        ("x = E.a\nx := na", "const"),
+        (
+            "x = if ib\n    E.a\nelse\n    E.b\nif close > open\n    x := E.b",
+            "input",
+        ),
+        (
+            "y = E.a\nx = switch\n    ib => y\n    => E.b\nx := close > open ? E.a : E.b",
+            "input",
+        ),
+        (
+            "x = input.enum(E.a)\nx := close > open ? E.a : E.b",
+            "input",
+        ),
+        ("x = ib ? E.a : E.b", "input"),
+        // Lines that are not all `const` say the qualifier without what decides between them.
+        (
+            "v = input.enum(E.a)\nx = switch\n    close > open => na\n    => v",
+            "input",
+        ),
+        (
+            "v = input.enum(E.a)\nx = if close > open\n    E.a\nelse\n    v",
+            "input",
+        ),
+        // The enum comes from whichever line gives one.
+        (
+            "x = if ib\n    na\nelse\n    E.a\nif close > open\n    x := E.b",
+            "input",
+        ),
+        (
+            "x = if ib\n    y = E.a\nelse\n    ib ? E.a : E.b\nif close > open\n    x := E.b",
+            "input",
+        ),
+        (
+            "x = switch\n    ib => na\n    => E.b\nif close > open\n    x := E.a",
+            "input",
+        ),
+        ("x = close > open ? E.a : E.b\nx := E.a", "series"),
+        ("E x = close > open ? E.a : E.b", "series"),
+        ("E x = na", "simple"),
+        ("x = E.a\ny = x[1]", "series"),
+        ("x = E.a\nif close > open\n    x := x[1]", "series"),
+    ] {
+        let refused = |wanted: &str| {
+            let source = format!("{head}{body}\n{wanted} E y = x\n");
+            diagnostic_codes(&source).contains(&"PINE3031".to_owned())
+        };
+        let found = ["const", "simple"]
+            .into_iter()
+            .find(|wanted| !refused(wanted))
+            .unwrap_or("series");
+        // What a `const` takes a `simple` takes, so `input` shows as `simple` here.
+        let expected = if qualifier == "input" {
+            "simple"
+        } else {
+            qualifier
+        };
+        assert_eq!(found, expected, "{body}");
+    }
 }

@@ -38,8 +38,6 @@ const INT_SERIES: &[&str] = &[
     "last_bar_time",
     "timenow",
     "time_tradingday",
-    "chart.left_visible_bar_time",
-    "chart.right_visible_bar_time",
     "year",
     "month",
     "dayofmonth",
@@ -51,6 +49,12 @@ const INT_SERIES: &[&str] = &[
     "strategy.opentrades",
     "strategy.wintrades",
     "strategy.losstrades",
+];
+
+/// What the chart is scrolled to, which is as fixed for a run as an input.
+const INPUT_INTS: &[&str] = &[
+    "chart.left_visible_bar_time",
+    "chart.right_visible_bar_time",
 ];
 
 const SIMPLE_STRINGS: &[&str] = &[
@@ -158,6 +162,9 @@ pub fn identifier(name: &str) -> Inferred {
     if INT_SERIES.contains(&name) {
         return Inferred::Known(ValueType::Int, Some(Qualifier::Series));
     }
+    if INPUT_INTS.contains(&name) {
+        return Inferred::Known(ValueType::Int, Some(Qualifier::Input));
+    }
     if SIMPLE_STRINGS.contains(&name) {
         return Inferred::Known(ValueType::String, Some(Qualifier::Simple));
     }
@@ -179,7 +186,7 @@ pub fn identifier(name: &str) -> Inferred {
     if let Some(qualifier) = flag {
         return Inferred::Known(ValueType::Bool, Some(qualifier));
     }
-    Inferred::Unknown
+    Inferred::Unknown(None)
 }
 
 /// What a builtin variable that holds a collection is: `line.all` and its likes, which
@@ -378,7 +385,7 @@ pub fn call(
                     Inferred::Known(ValueType::Float, qualifier)
                 }
                 (Some(ValueType::Int), _) => Inferred::Known(ValueType::Int, qualifier),
-                _ => Inferred::Unknown,
+                _ => Inferred::Unknown(None),
             }
         }
         "math.abs" => {
@@ -387,7 +394,7 @@ pub fn call(
             {
                 return Inferred::Known(kind, qualifier);
             }
-            Inferred::Unknown
+            Inferred::Unknown(None)
         }
         "math.round" => {
             let kind = if arguments.len() > 1 {
@@ -407,13 +414,13 @@ pub fn call(
                 };
                 Inferred::Known(kind, qualifier)
             } else {
-                Inferred::Unknown
+                Inferred::Unknown(None)
             }
         }
         _ if name.starts_with("array.new_") => {
             Inferred::Known(ValueType::Array, Some(Qualifier::Series))
         }
-        _ => Inferred::Unknown,
+        _ => Inferred::Unknown(None),
     }
 }
 

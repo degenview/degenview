@@ -126,8 +126,38 @@ workers that fetch candles.
   drawings keep `dash_pattern`). One unbroken line keeps one run of dashes across colour changes
   (`canvas::dashed_from`), counted back from
   its newest drawn point, which closes a whole dash (TradingView sets `lineDashOffset` so). A `simple` or `series` value is a compile error (`PINE3067`, measured 2026-12-28).
-  The checker calls every reassigned variable `series`, so one reassigned without a condition is
-  refused here where TradingView takes it.
+- **A variable's qualifier** (`check::type_checker`, measured on TradingView 2026-12-28) is that of
+  the script up to where it is read: it starts as its value's and only rises with each `:=` or `+=`,
+  to the highest of what it held, what it is given, and the conditions around the assignment inside
+  the variable's own block (`if` and `else if`, a `switch`'s subject and the arms up to this one,
+  `while`, `once`; a `for` body counts as `series` whatever its bounds; a `break` does not count).
+  So `x = 1`, `x := 2` stays `const`, and a read above the assignment that raises it, in a loop too,
+  keeps the lower one. A `var` or `varip` that is assigned to is at least `simple`.
+  An `if`, `switch` or loop used as a value takes the highest of its branches' last values and what
+  decides them; a `for` is `series`, a `while` at least `simple`. A builtin that changes whatever it
+  is given (`ta.*`, `time()`, `math.random()`) makes the assigned value `series`. A variable
+  declared `const` or `simple` cannot be raised past it (`PINE3031`), and a typed parameter without
+  a qualifier is `series`. Where the body hands it (or a value made from
+  it, or set under a condition on it) to a call it is unknown: TradingView makes it `simple` if only that fits there (measured
+  2026-12-31).
+  Reading a variable's history (`x[1]`, also `x[0]`) makes the variable itself `series` from there
+  on. Lines that only give `na` bring no qualifier; a scalar type written over `na` alone is
+  `simple`. An `if` or `switch` value whose first condition is an input stays `input` even with
+  `simple` lines, while an assignment under that condition becomes `simple`.
+  `request.security` of a `const` expression is `const`, else `series`.
+  A qualifier the checker does not know (an untyped parameter's, some call results) stays unknown
+  unless something `series` joins it, and nothing refuses an unknown one: functions are not checked
+  once per call as TradingView does, so `x = a`, `x := 2` passes, and so does a `series` argument.
+- **An enum** (measured 2026-12-28): a member is `const`, a declaration keeps its value's qualifier
+  (`na` under the enum's name: `simple`), and `:=` never raises it. Reading its history does. An `if` or
+  `switch` whose lines are not all `const` takes theirs, whatever decides between them. TradingView
+  says `series` for some with three lines and a `series` condition; we do not.
+- **Constant types** (`check::constant_types`, `PINE3078`, measured 2026-12-28): `plot.style_*`,
+  `plot.linestyle_*`, `hline.style_*`, `display.*`, `scale.*`, `barmerge.*` and the other builtin
+  constants that TradingView types as more than a string or number have no empty value. `?:` and
+  `:=` cannot set one against `na`; an `if` or `switch` whose value is used needs a default arm, no
+  `na` arm however deeply nested, and no `series` condition; a `for` cannot end in one unless its
+  last line (seen through any `while`) is a structure and its value is unused. Unused `if`s are not judged.
 - `fill(plot1, plot2, ..., fillgaps = true)` draws over a bar where a plot is `na` as TradingView does:
   each plot is bridged on its own, straight between its nearest values, within a run of one fill colour;
   at a run's ends a plot with nothing to bridge to closes on the other one, and the edge of the view

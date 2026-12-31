@@ -6,16 +6,19 @@ use std::collections::{HashMap, HashSet};
 use super::builtin_overloads;
 use super::builtin_types::{self, value_type_name};
 use super::callables::{Callables, Given, NoFit, Resolution};
+use super::constant_types;
+use super::handed_parameters;
 use super::name_check;
+use super::series::builtin_call_varies;
 use super::types::{Ty, TyId, Types, qualifier_fits};
 use crate::compiler::{registry, symbol_catalog};
 use crate::outputs::visuals::FillForm;
 use crate::syntax::ast::{
-    Argument, AssignmentOperator, BinaryOperator, Blank, Expression, FunctionKind, Literal,
-    Qualifier, Statement, TypeAnnotation, TypeRef, UnaryOperator,
+    Argument, AssignmentOperator, BinaryOperator, Blank, DeclarationMode, Expression, FunctionKind,
+    Literal, Qualifier, Statement, TypeAnnotation, TypeRef, UnaryOperator,
 };
 use crate::syntax::scopes;
-use crate::syntax::traversal::assigned_names;
+use crate::syntax::traversal::children;
 use crate::{Diagnostic, DiagnosticCategory, SourceRange, ValueType};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -35,7 +38,8 @@ pub enum Inferred {
     /// [`TypeChecker::infer_result`] hands it out: [`TypeChecker::infer`], which every place that
     /// wants one value goes through, reports it.
     Tuple(usize),
-    Unknown,
+    /// A type the checker does not know, with the qualifier where it does know that.
+    Unknown(Option<Qualifier>),
 }
 
 impl Inferred {
@@ -47,12 +51,27 @@ impl Inferred {
         }
     }
 
+    /// The same value, `series`.
+    fn series(self) -> Self {
+        let series = Some(Qualifier::Series);
+        match self {
+            Self::Known(kind, _) => Self::Known(kind, series),
+            Self::Typed { ty, kind, .. } => Self::Typed {
+                ty,
+                kind,
+                qualifier: series,
+            },
+            Self::Unknown(_) | Self::Na => Self::Unknown(series),
+            Self::Tuple(_) => self,
+        }
+    }
+
     pub fn qualifier(self) -> Option<Qualifier> {
         match self {
             Self::Known(_, qualifier) | Self::Typed { qualifier, .. } => qualifier,
             Self::Na => Some(Qualifier::Constant),
             Self::Tuple(_) => Some(Qualifier::Series),
-            Self::Unknown => None,
+            Self::Unknown(qualifier) => qualifier,
         }
     }
 }
@@ -96,11 +115,29 @@ pub struct Checked {
     pub request_blanks: HashMap<usize, Blank>,
 }
 
-type Scope = HashMap<String, Inferred>;
+/// The names a block sees, each with its variable's place in [`TypeChecker::variables`]. A block
+/// copies it, so its declarations stay its own while its assignments reach the variable.
+type Scope = HashMap<String, usize>;
+
+struct Variable {
+    /// Its type, and its qualifier as far as the checker has read the script.
+    value: Inferred,
+    /// How many of [`TypeChecker::conditions`] were around its declaration.
+    depth: usize,
+    /// Declared with `var` or `varip`.
+    persistent: bool,
+    /// The qualifier it was declared with, which nothing assigned to it may pass.
+    declared: Option<Qualifier>,
+}
 
 pub struct TypeChecker {
     diagnostics: Vec<Diagnostic>,
-    reassigned: HashSet<String>,
+    variables: Vec<Variable>,
+    /// The qualifiers of what decides whether the block being checked runs, outermost first.
+    conditions: Vec<Option<Qualifier>>,
+    /// The conditions and `switch` subjects that change from bar to bar, by the source offset
+    /// they start at (see `constant_types`).
+    series_conditions: HashSet<usize>,
     /// The names of `for [x, y] in` that mean an outer variable in the loop (`scopes::resolve`),
     /// by the loop's slot: whether that variable is a global.
     outer_reads: HashMap<scopes::Slot, bool>,
@@ -140,6 +177,15 @@ pub struct TypeChecker {
     returns_blank: Vec<Blank>,
     /// The [`Blank`] of the statement just checked, which a block gives when it is the last.
     gives: Blank,
+    /// The qualifier of what the statement just checked gives as a value, which for an `if`,
+    /// `switch` or loop takes in what decides which of its lines runs.
+    value_qualifier: Option<Qualifier>,
+    /// Whether that value can only be `na`, which no condition makes more than `const`.
+    value_is_na: bool,
+    /// The enum that value is one of, and the highest qualifier of the lines that give it. An
+    /// `if` or `switch` gives the enum any of its lines gives, the others being `na`, and so
+    /// stays of a type `:=` never raises.
+    value_enum: Option<(Ty, Option<Qualifier>)>,
     /// The parameters without a type of the function being checked.
     untyped_parameters: HashSet<String>,
     /// The names of the parameters of the function being checked, in order.
@@ -195,7 +241,8 @@ impl TypeChecker {
         let callables_len = callables.len();
         let mut checker = Self {
             diagnostics: Vec::new(),
-            reassigned: assigned_names(statements),
+            variables: Vec::new(),
+            conditions: Vec::new(),
             outer_reads: scopes::resolve(statements)
                 .unread()
                 .iter()
@@ -206,7 +253,7 @@ impl TypeChecker {
             enums,
             udts,
             declared_at,
-            returns: vec![Inferred::Unknown; callables.len()],
+            returns: vec![Inferred::Unknown(None); callables.len()],
             settled: vec![false; callables.len()],
             read_unsettled: false,
             callables,
@@ -219,6 +266,7 @@ impl TypeChecker {
             either: HashSet::new(),
             by_place: HashMap::new(),
             user_type_histories: HashSet::new(),
+            series_conditions: HashSet::new(),
             constant_fills: HashSet::new(),
             fill_forms: HashMap::new(),
             int_nz: HashSet::new(),
@@ -226,10 +274,13 @@ impl TypeChecker {
             request_blanks: HashMap::new(),
             returns_blank: vec![Blank::Na; callables_len],
             gives: Blank::Na,
+            value_qualifier: None,
+            value_is_na: false,
+            value_enum: None,
             untyped_parameters: HashSet::new(),
             parameter_names: Vec::new(),
             bool_arguments: HashMap::new(),
-            last: Inferred::Unknown,
+            last: Inferred::Unknown(None),
             imports,
         };
         checker.check_statements(statements, &mut Scope::new());
@@ -246,6 +297,8 @@ impl TypeChecker {
             again = (&checker.returns, &checker.returns_blank) != (&before.0, &before.1);
         }
         checker.report_recursion();
+        let constants = constant_types::check(statements, &checker.series_conditions);
+        checker.diagnostics.extend(constants);
         Checked {
             diagnostics: checker.diagnostics,
             resolutions: checker.resolutions,
@@ -274,13 +327,16 @@ impl TypeChecker {
         self.either.clear();
         self.by_place.clear();
         self.user_type_histories.clear();
+        self.series_conditions.clear();
         self.int_nz.clear();
         self.blanks.clear();
         self.request_blanks.clear();
         self.bool_arguments.clear();
         self.gives = Blank::Na;
-        self.last = Inferred::Unknown;
+        self.last = Inferred::Unknown(None);
         self.current = None;
+        self.variables.clear();
+        self.conditions.clear();
         self.read_unsettled = false;
     }
 
@@ -288,32 +344,56 @@ impl TypeChecker {
 
     fn check_statements(&mut self, statements: &[Statement], scope: &mut Scope) {
         self.gives = Blank::Na;
+        self.value_qualifier = Some(Qualifier::Constant);
+        self.value_is_na = true;
+        self.value_enum = None;
         for statement in statements {
-            self.last = Inferred::Unknown;
+            self.last = Inferred::Unknown(None);
             let mut gives = Blank::Na;
+            let mut qualifier = None;
+            let mut is_na = false;
+            let mut given_enum = None;
             match statement {
                 Statement::Declaration {
                     name,
                     annotation,
                     type_ref,
+                    mode,
                     value,
                     ..
                 } => {
                     self.declare(name, *annotation, type_ref.as_ref(), value, scope);
-                    let declared = scope.get(name).copied().unwrap_or(Inferred::Unknown);
+                    if let Some(&at) = scope.get(name) {
+                        self.variables[at].persistent = *mode != DeclarationMode::Ordinary;
+                    }
+                    let declared = self
+                        .value_of(scope, name)
+                        .unwrap_or(Inferred::Unknown(None));
                     self.last = declared;
+                    given_enum = self.enum_of(declared);
+                    qualifier = self.qualifier_of(value, declared);
                     gives = self.last_line(declared, Some(name), false);
                 }
                 Statement::Assignment {
                     name, op, value, ..
                 } => {
                     self.assign(name, *op, value, scope);
-                    let held = scope.get(name).copied().unwrap_or(Inferred::Unknown);
+                    let held = self
+                        .value_of(scope, name)
+                        .unwrap_or(Inferred::Unknown(None));
+                    qualifier = held.qualifier();
+                    given_enum = self.enum_of(held);
                     gives = self.last_line(held, Some(name), false);
                 }
                 Statement::Expression(expression) => {
                     let value = self.infer_result(expression, scope);
                     self.last = value;
+                    given_enum = self.enum_of(value);
+                    qualifier = self.qualifier_of(expression, value);
+                    is_na = match expression {
+                        Expression::Statement(..) => self.value_is_na,
+                        _ => value == Inferred::Na,
+                    };
                     gives = match expression {
                         Expression::Identifier(name, _) => self.last_line(value, Some(name), true),
                         _ => self.value_blank(expression, value),
@@ -327,9 +407,20 @@ impl TypeChecker {
                 } => {
                     let value = self.infer(condition, scope);
                     self.require_bool(value, "if condition", condition.range());
+                    let test = self.qualifier_of(condition, value);
+                    self.note_condition(condition, test);
+                    self.conditions.push(test);
                     self.block(when_true, scope);
                     let taken = std::mem::take(&mut self.gives);
+                    let first = self.value_qualifier;
+                    let first_is_na = self.value_is_na;
+                    let first_enum = self.value_enum.take();
                     self.block(when_false, scope);
+                    given_enum = either_enum(first_enum, self.value_enum.take());
+                    self.conditions.pop();
+                    qualifier = join_qualifiers(test, join_qualifiers(first, self.value_qualifier));
+                    is_na = first_is_na && self.value_is_na;
+                    qualifier = led_by(test, qualifier);
                     let both = taken.join(std::mem::take(&mut self.gives));
                     gives = self.record_blank(statement, both);
                 }
@@ -348,18 +439,26 @@ impl TypeChecker {
                     let mut inner = scope.clone();
                     let all_int = operands.iter().all(|o| o.kind() == Some(ValueType::Int));
                     let any_float = operands.iter().any(|o| o.kind() == Some(ValueType::Float));
-                    inner.insert(
-                        variable.clone(),
+                    self.bind(
+                        &mut inner,
+                        variable,
                         if all_int {
                             Inferred::Known(ValueType::Int, Some(Qualifier::Series))
                         } else if any_float {
                             Inferred::Known(ValueType::Float, Some(Qualifier::Series))
                         } else {
-                            Inferred::Unknown
+                            Inferred::Unknown(None)
                         },
                     );
+                    // Also as a value, a `for` is `series`.
+                    qualifier = Some(Qualifier::Series);
+                    // TradingView takes a `for` body as run from bar to bar, whatever its bounds.
+                    self.conditions.push(Some(Qualifier::Series));
                     self.check_statements(body, &mut inner);
+                    self.conditions.pop();
                     let body_gives = std::mem::take(&mut self.gives);
+                    is_na = self.value_is_na;
+                    given_enum = self.value_enum.take();
                     gives = self.record_blank(statement, body_gives);
                 }
                 Statement::ForIn {
@@ -405,12 +504,17 @@ impl TypeChecker {
                             Some(false) => {}
                             None => {
                                 let value = self.inferred_of(&ty, series);
-                                inner.insert(name.clone(), value);
+                                self.bind(&mut inner, name, value);
                             }
                         }
                     }
+                    qualifier = series;
+                    self.conditions.push(series);
                     self.check_statements(body, &mut inner);
+                    self.conditions.pop();
                     let body_gives = std::mem::take(&mut self.gives);
+                    is_na = self.value_is_na;
+                    given_enum = self.value_enum.take();
                     gives = self.record_blank(statement, body_gives);
                 }
                 Statement::WhileLoop {
@@ -418,36 +522,67 @@ impl TypeChecker {
                 } => {
                     let value = self.infer(condition, scope);
                     self.require_bool(value, "while condition", condition.range());
+                    let test = self.qualifier_of(condition, value);
+                    self.conditions.push(test);
                     self.block(body, scope);
+                    self.conditions.pop();
+                    // A `while` used as a value is at least `simple`.
+                    qualifier = join_qualifiers(
+                        Some(Qualifier::Simple),
+                        join_qualifiers(test, self.value_qualifier),
+                    );
                     let body_gives = std::mem::take(&mut self.gives);
+                    is_na = self.value_is_na;
+                    given_enum = self.value_enum.take();
                     gives = self.record_blank(statement, body_gives);
                 }
                 Statement::Once {
                     condition, body, ..
                 } => {
+                    let mut decides = Some(Qualifier::Constant);
                     if let Some(condition) = condition {
                         let value = self.infer(condition, scope);
                         self.require_bool(value, "once condition", condition.range());
+                        decides = self.qualifier_of(condition, value);
                     }
+                    self.conditions.push(decides);
                     self.block(body, scope);
+                    self.conditions.pop();
                 }
                 Statement::Switch { subject, arms, .. } => {
+                    // An arm is reached past the subject and every condition before it.
+                    let mut decides = Some(Qualifier::Constant);
                     if let Some(subject) = subject {
-                        self.infer(subject, scope);
+                        let value = self.infer(subject, scope);
+                        decides = self.qualifier_of(subject, value);
+                        self.note_condition(subject, decides);
                     }
                     let mut taken = Blank::Na;
+                    let mut arms_give = Some(Qualifier::Constant);
+                    let mut arms_are_na = true;
+                    // The subject and the first condition.
+                    let mut first = None;
                     for arm in arms {
                         if let Some(condition) = &arm.condition {
+                            let value = self.infer(condition, scope);
                             if subject.is_none() {
-                                let value = self.infer(condition, scope);
                                 self.require_bool(value, "switch arm condition", condition.range());
-                            } else {
-                                self.infer(condition, scope);
                             }
+                            let test = self.qualifier_of(condition, value);
+                            self.note_condition(condition, test);
+                            decides = join_qualifiers(decides, test);
                         }
+                        first.get_or_insert(decides);
+                        self.conditions.push(decides);
                         self.block(&arm.body, scope);
+                        self.conditions.pop();
                         taken = taken.join(std::mem::take(&mut self.gives));
+                        arms_give = join_qualifiers(arms_give, self.value_qualifier);
+                        arms_are_na &= self.value_is_na;
+                        given_enum = either_enum(given_enum, self.value_enum.take());
                     }
+                    qualifier = led_by(first.flatten(), join_qualifiers(decides, arms_give));
+                    is_na = arms_are_na;
                     gives = self.record_blank(statement, taken);
                 }
                 Statement::TupleDeclaration {
@@ -474,14 +609,14 @@ impl TypeChecker {
                             *range,
                         );
                     }
-                    gives = self.value_blank(value, Inferred::Unknown);
+                    gives = self.value_blank(value, Inferred::Unknown(None));
                     for (position, name) in names.iter().enumerate() {
                         let value = if gives.is_bool_at(position) {
                             Inferred::Known(ValueType::Bool, None)
                         } else {
-                            Inferred::Unknown
+                            Inferred::Unknown(None)
                         };
-                        scope.insert(name.clone(), value);
+                        self.bind(scope, name, value);
                     }
                 }
                 Statement::Function {
@@ -501,12 +636,19 @@ impl TypeChecker {
                             .type_ref
                             .as_ref()
                             .map(|reference| Ty::from_ref(reference, &self.enums));
+                        // A typed parameter with no qualifier takes `series` values, as
+                        // TradingView's compiler reads it in the body, unless it is handed on.
+                        let qualifier = parameter.qualifier.or_else(|| {
+                            (!handed_parameters::is_handed_on(&parameter.name, body))
+                                .then_some(Qualifier::Series)
+                        });
                         let value = match declared {
-                            Some(Ty::Scalar(kind)) => Inferred::Known(kind, None),
+                            Some(Ty::Scalar(kind)) => Inferred::Known(kind, qualifier),
+                            Some(ty @ Ty::Enum(_)) => self.inferred_of(&ty, qualifier),
                             Some(ty) => self.inferred_of(&ty, None),
-                            None => Inferred::Unknown,
+                            None => Inferred::Unknown(None),
                         };
-                        inner.insert(parameter.name.clone(), value);
+                        self.bind(&mut inner, &parameter.name, value);
                     }
                     self.untyped_parameters = parameters
                         .iter()
@@ -532,7 +674,7 @@ impl TypeChecker {
                         self.settled[id] = true;
                     }
                     self.current = outer;
-                    scope.insert(name.clone(), Inferred::Unknown);
+                    self.bind(scope, name, Inferred::Unknown(None));
                 }
                 Statement::FieldAssignment { target, value, .. } => {
                     let field = self.infer(target, scope);
@@ -548,9 +690,16 @@ impl TypeChecker {
                 statement,
                 Statement::Expression(_) | Statement::Declaration { .. }
             ) {
-                self.last = Inferred::Unknown;
+                self.last = Inferred::Unknown(None);
             }
             self.gives = gives;
+            self.value_enum = given_enum;
+            self.value_is_na = is_na;
+            self.value_qualifier = if is_na {
+                Some(Qualifier::Constant)
+            } else {
+                qualifier
+            };
         }
     }
 
@@ -570,7 +719,7 @@ impl TypeChecker {
             return Blank::False;
         }
         match (value, name) {
-            (Inferred::Unknown, Some(name)) => {
+            (Inferred::Unknown(_), Some(name)) => {
                 let params = by_name
                     .then(|| {
                         self.parameter_names
@@ -617,6 +766,86 @@ impl TypeChecker {
         }
     }
 
+    fn note_condition(&mut self, condition: &Expression, qualifier: Option<Qualifier>) {
+        if qualifier == Some(Qualifier::Series) {
+            self.series_conditions
+                .insert(condition.range().start.offset);
+        }
+    }
+
+    /// Declares `name` in `scope`.
+    fn bind(&mut self, scope: &mut Scope, name: &str, value: Inferred) {
+        scope.insert(name.to_owned(), self.variables.len());
+        self.variables.push(Variable {
+            value,
+            depth: self.conditions.len(),
+            persistent: false,
+            declared: None,
+        });
+    }
+
+    /// What the variable `name` holds where the checker is reading.
+    fn value_of(&self, scope: &Scope, name: &str) -> Option<Inferred> {
+        scope.get(name).map(|&at| self.variables[at].value)
+    }
+
+    /// The qualifier of `expression`, just inferred as `value`.
+    fn qualifier_of(&self, expression: &Expression, value: Inferred) -> Option<Qualifier> {
+        match expression {
+            Expression::Statement(..) => self.value_qualifier,
+            _ if self.calls_a_varying_builtin(expression) => Some(Qualifier::Series),
+            _ => value.qualifier(),
+        }
+    }
+
+    /// Whether a builtin call in `expression` makes it `series`, also where the checker does not
+    /// know the call's type (`int(math.random())`, `time("D")`).
+    fn calls_a_varying_builtin(&self, expression: &Expression) -> bool {
+        match expression {
+            // A tuple is several values, which this does not tell apart.
+            Expression::Tuple(..) => return false,
+            // What the script's own function, or a library's, gives does not follow from what
+            // its arguments do.
+            Expression::Call { name, .. }
+                if !self.callables.declared(name).is_empty()
+                    || !name_check::is_builtin_call(name) =>
+            {
+                return false;
+            }
+            Expression::MethodCall { name, .. } if !self.callables.declared(name).is_empty() => {
+                return false;
+            }
+            Expression::Call { name, .. }
+                if name != "request.security" && builtin_call_varies(name) =>
+            {
+                return true;
+            }
+            _ => {}
+        }
+        children(expression)
+            .into_iter()
+            .any(|child| self.calls_a_varying_builtin(child))
+    }
+
+    /// Reading history makes a variable itself `series` from there on (TradingView), also a
+    /// `const` or `simple` one, without a complaint: through operators, not through calls.
+    fn raise_read_history(&mut self, read: &Expression, scope: &Scope) {
+        match read {
+            Expression::Identifier(name, _) => {
+                if let Some(&at) = scope.get(name) {
+                    let held = &mut self.variables[at].value;
+                    *held = held.series();
+                }
+            }
+            Expression::Unary { .. } | Expression::Binary { .. } | Expression::Ternary { .. } => {
+                for part in children(read) {
+                    self.raise_read_history(part, scope);
+                }
+            }
+            _ => {}
+        }
+    }
+
     fn block(&mut self, statements: &[Statement], scope: &Scope) {
         let mut inner = scope.clone();
         self.check_statements(statements, &mut inner);
@@ -633,27 +862,33 @@ impl TypeChecker {
         // The runtime keeps a list a variable is given, so it is no error here.
         let value = if matches!(expression, Expression::Tuple(..)) {
             self.infer_result(expression, scope);
-            Inferred::Unknown
+            Inferred::Unknown(None)
         } else {
             self.infer(expression, scope)
         };
-        // `var` and `varip` keep their value's qualifier: only a reassignment makes a variable
-        // series, as TradingView's compiler has it.
-        let series = self.reassigned.contains(name);
-
-        if let Some(wanted) = annotation.qualifier
-            && let Some(actual) = value.qualifier()
-            && actual > wanted
+        let mut given = self.qualifier_of(expression, value);
+        // A scalar type written over nothing but `na` makes it `simple` (TradingView).
+        let written_na = match expression {
+            Expression::Literal(Literal::Na, _) => true,
+            Expression::Statement(..) => self.value_is_na,
+            _ => false,
+        };
+        if written_na
+            && matches!(
+                annotation.kind,
+                Some(
+                    ValueType::Int
+                        | ValueType::Float
+                        | ValueType::Bool
+                        | ValueType::String
+                        | ValueType::Color
+                )
+            )
         {
-            self.error(
-                "PINE3031",
-                format!(
-                    "Cannot assign a {} value to a {} variable '{name}'.",
-                    describe_qualifier(actual),
-                    describe_qualifier(wanted)
-                ),
-                expression.range(),
-            );
+            given = Some(Qualifier::Simple);
+        }
+        if let Some(wanted) = annotation.qualifier {
+            self.check_qualifier(name, wanted, given, expression.range());
         }
         let mismatched = self.annotation_mismatch(name, type_ref, value, expression.range());
         // A written collection type says what it holds, which its initializer may not show: a call
@@ -663,10 +898,21 @@ impl TypeChecker {
                 || (matches!(reference.kind, ValueType::Array | ValueType::Matrix)
                     && !reference.arguments.is_empty())
         });
-        if let Some(reference) = collection {
+        let enumeration = match type_ref.map(|reference| Ty::from_ref(reference, &self.enums)) {
+            Some(ty @ Ty::Enum(_)) => Some(ty),
+            _ => Some(self.ty_of(value)).filter(|ty| matches!(ty, Ty::Enum(_))),
+        };
+        if let Some(ty) = enumeration {
+            // As a scalar declared over `na` alone, so an enum is `simple`.
+            if written_na {
+                given = Some(Qualifier::Simple);
+            }
+            let typed = self.inferred_of(&ty, annotation.qualifier.or(given));
+            self.bind(scope, name, typed);
+        } else if let Some(reference) = collection {
             let declared = Ty::from_ref(reference, &self.enums);
             let typed = self.inferred_of(&declared, Some(Qualifier::Series));
-            scope.insert(name.to_owned(), typed);
+            self.bind(scope, name, typed);
         } else if annotation.kind == Some(ValueType::Object)
             || annotation.kind == Some(ValueType::Matrix)
         {
@@ -678,18 +924,16 @@ impl TypeChecker {
                     kind,
                     qualifier: Some(Qualifier::Series),
                 },
-                _ => Inferred::Unknown,
+                _ => Inferred::Unknown(None),
             };
-            scope.insert(name.to_owned(), kept);
+            self.bind(scope, name, kept);
         } else if let Inferred::Typed { ty, kind, .. } = value {
-            scope.insert(
-                name.to_owned(),
-                Inferred::Typed {
-                    ty,
-                    kind,
-                    qualifier: Some(Qualifier::Series),
-                },
-            );
+            let typed = Inferred::Typed {
+                ty,
+                kind,
+                qualifier: Some(Qualifier::Series),
+            };
+            self.bind(scope, name, typed);
         } else if let Some(declared) = annotation.kind {
             if !mismatched && !fits(value, declared) {
                 self.error(
@@ -702,31 +946,17 @@ impl TypeChecker {
                     expression.range(),
                 );
             }
-            scope.insert(
-                name.to_owned(),
-                Inferred::Known(
-                    declared,
-                    annotation.qualifier.or(if series {
-                        Some(Qualifier::Series)
-                    } else {
-                        value.qualifier()
-                    }),
-                ),
-            );
-        } else if let Inferred::Known(kind, qualifier) = value {
-            scope.insert(
-                name.to_owned(),
-                Inferred::Known(
-                    kind,
-                    if series {
-                        Some(Qualifier::Series)
-                    } else {
-                        annotation.qualifier.or(qualifier)
-                    },
-                ),
-            );
+            let qualifier = annotation.qualifier.or(given);
+            self.bind(scope, name, Inferred::Known(declared, qualifier));
+        } else if let Inferred::Known(kind, _) = value {
+            let qualifier = annotation.qualifier.or(given);
+            self.bind(scope, name, Inferred::Known(kind, qualifier));
         } else {
-            scope.insert(name.to_owned(), Inferred::Unknown);
+            let qualifier = annotation.qualifier.or(given);
+            self.bind(scope, name, Inferred::Unknown(qualifier));
+        }
+        if let Some(&at) = scope.get(name) {
+            self.variables[at].declared = annotation.qualifier;
         }
     }
 
@@ -751,7 +981,7 @@ impl TypeChecker {
                 declared,
                 Ty::Udt(_) | Ty::Enum(_) | Ty::Map(..) | Ty::Matrix(_)
             ),
-            Inferred::Na | Inferred::Tuple(_) | Inferred::Unknown => false,
+            Inferred::Na | Inferred::Tuple(_) | Inferred::Unknown(_) => false,
         };
         if !judged {
             return false;
@@ -780,10 +1010,12 @@ impl TypeChecker {
         scope: &Scope,
     ) {
         let value = self.infer(expression, scope);
-        let Some(target) = scope.get(name) else {
+        let value_qualifier = self.qualifier_of(expression, value);
+        let Some(&at) = scope.get(name) else {
             return;
         };
-        if let declared @ Ty::Map(..) = self.ty_of(*target) {
+        let target = self.variables[at].value;
+        if let declared @ Ty::Map(..) = self.ty_of(target) {
             let given = self.ty_of(value);
             if !declared.assignable(&given) {
                 self.error(
@@ -798,21 +1030,27 @@ impl TypeChecker {
             }
             return;
         }
-        let Inferred::Known(kind, _) = *target else {
-            return;
+        let (kind, held) = match target {
+            Inferred::Known(kind, held) => (Some(kind), held),
+            Inferred::Unknown(held) => (None, held),
+            _ => return,
         };
         let mut result = value;
-        if let AssignmentOperator::Compound(underlying) = op {
+        if let AssignmentOperator::Compound(underlying) = op
+            && kind.is_some()
+        {
             result = self.binary(
                 underlying,
-                *target,
+                target,
                 value,
                 expression.range(),
                 expression.range(),
                 expression.range(),
             );
         }
-        if !fits(result, kind) {
+        if let Some(kind) = kind
+            && !fits(result, kind)
+        {
             self.error(
                 "PINE3032",
                 format!(
@@ -821,6 +1059,46 @@ impl TypeChecker {
                     value_type_name(kind)
                 ),
                 expression.range(),
+            );
+        }
+        let variable = &self.variables[at];
+        let raised = self.conditions[variable.depth..]
+            .iter()
+            .copied()
+            .fold(value_qualifier, join_qualifiers);
+        if let Some(wanted) = variable.declared {
+            self.check_qualifier(name, wanted, raised, expression.range());
+            return;
+        }
+        let mut qualifier = join_qualifiers(held, raised);
+        // A `var` or `varip` that is assigned to is no longer `const`.
+        if variable.persistent && qualifier == Some(Qualifier::Constant) {
+            qualifier = Some(Qualifier::Simple);
+        }
+        self.variables[at].value = match kind {
+            Some(kind) => Inferred::Known(kind, qualifier),
+            None => Inferred::Unknown(qualifier),
+        };
+    }
+
+    fn check_qualifier(
+        &mut self,
+        name: &str,
+        wanted: Qualifier,
+        given: Option<Qualifier>,
+        range: SourceRange,
+    ) {
+        if let Some(actual) = given
+            && actual > wanted
+        {
+            self.error(
+                "PINE3031",
+                format!(
+                    "Cannot assign a {} value to a {} variable '{name}'.",
+                    describe_qualifier(actual),
+                    describe_qualifier(wanted)
+                ),
+                range,
             );
         }
     }
@@ -854,7 +1132,7 @@ impl TypeChecker {
             )
         };
         self.error("PINE3069", message, expression.range());
-        Inferred::Unknown
+        Inferred::Unknown(None)
     }
 
     /// What `expression` evaluates to, a tuple included: for the places that take one, which are a
@@ -871,16 +1149,14 @@ impl TypeChecker {
                 Literal::Na => Inferred::Na,
             },
             Expression::Identifier(name, range) => {
-                if let Some(value) = scope.get(name) {
-                    *value
+                if let Some(value) = self.value_of(scope, name) {
+                    value
                 } else if let Some(value) = self.field_path(name, scope) {
                     value
                 } else if self.is_type(name, *range) {
                     self.inferred_of(&Ty::Udt(name.clone()), None)
-                } else if let Some((of, _)) = name.split_once('.')
-                    && self.is_enum(of, *range)
-                {
-                    self.inferred_of(&Ty::Enum(of.to_owned()), None)
+                } else if let Some(member) = self.enum_member(name, *range) {
+                    member
                 } else {
                     self.builtin_identifier(name)
                 }
@@ -910,8 +1186,9 @@ impl TypeChecker {
                 let a = self.infer(when_true, scope);
                 let b = self.infer(when_false, scope);
                 self.require_bool(test, "Ternary condition", condition.range());
-                if test == Inferred::Unknown {
-                    return Inferred::Unknown;
+                if matches!(test, Inferred::Unknown(_)) {
+                    let branches = max_qualifier(a.qualifier(), b.qualifier());
+                    return Inferred::Unknown(max_qualifier(test.qualifier(), branches));
                 }
                 unify(a, b, test.qualifier())
             }
@@ -959,10 +1236,11 @@ impl TypeChecker {
                 {
                     self.user_type_histories.insert(name.start.offset);
                 }
+                self.raise_read_history(base, scope);
                 if let Inferred::Known(kind, _) = value {
                     return Inferred::Known(kind, Some(Qualifier::Series));
                 }
-                Inferred::Unknown
+                Inferred::Unknown(Some(Qualifier::Series))
             }
             Expression::Tuple(items, range) => {
                 let values: Vec<Inferred> =
@@ -979,7 +1257,7 @@ impl TypeChecker {
                 let ty = self.ty_of(base);
                 match self.field_type(&ty, name) {
                     Some(field) => self.inferred_of(&field, Some(Qualifier::Series)),
-                    None => Inferred::Unknown,
+                    None => Inferred::Unknown(None),
                 }
             }
             Expression::MethodCall {
@@ -999,11 +1277,20 @@ impl TypeChecker {
             }
             Expression::Statement(statement, _) => {
                 self.block(std::slice::from_ref(statement.as_ref()), scope);
+                // An enum stays one, so that `:=` cannot raise what it lands in.
+                if let Some((ty, lines)) = self.value_enum.take() {
+                    // Lines that are not all `const` say the qualifier alone: what decides
+                    // between them does not count (TradingView).
+                    if lines != Some(Qualifier::Constant) {
+                        self.value_qualifier = lines;
+                    }
+                    return self.inferred_of(&ty, self.value_qualifier);
+                }
                 // Only a bool is named here: it is what changes how an empty value reads.
                 if self.gives == Blank::False {
-                    Inferred::Known(ValueType::Bool, None)
+                    Inferred::Known(ValueType::Bool, self.value_qualifier)
                 } else {
-                    Inferred::Unknown
+                    Inferred::Unknown(self.value_qualifier)
                 }
             }
         }
@@ -1068,10 +1355,10 @@ impl TypeChecker {
                 ),
                 range,
             );
-            return Inferred::Unknown;
+            return Inferred::Unknown(None);
         }
         let Some(kind) = operand.kind() else {
-            return Inferred::Unknown;
+            return Inferred::Unknown(operand.qualifier());
         };
         if !is_numeric(kind) {
             let symbol = if op == UnaryOperator::Negate {
@@ -1087,7 +1374,7 @@ impl TypeChecker {
                 ),
                 range,
             );
-            return Inferred::Unknown;
+            return Inferred::Unknown(None);
         }
         operand
     }
@@ -1119,7 +1406,7 @@ impl TypeChecker {
             return if op.is_comparison() || matches!(op, BinaryOperator::And | BinaryOperator::Or) {
                 Inferred::Known(ValueType::Bool, None)
             } else {
-                Inferred::Unknown
+                Inferred::Unknown(None)
             };
         }
         if op.is_comparison() && (a == Inferred::Na || b == Inferred::Na) {
@@ -1139,7 +1426,7 @@ impl TypeChecker {
                     max_qualifier(a.qualifier(), b.qualifier()),
                 );
             }
-            return Inferred::Unknown;
+            return Inferred::Unknown(max_qualifier(a.qualifier(), b.qualifier()));
         };
         let qualifier = max_qualifier(a.qualifier(), b.qualifier());
 
@@ -1190,7 +1477,7 @@ impl TypeChecker {
                 if is_numeric(x) && is_numeric(y) {
                     // Two ints may divide to an int in what TradingView accepts.
                     return if x == ValueType::Int && y == ValueType::Int {
-                        Inferred::Unknown
+                        Inferred::Unknown(qualifier)
                     } else {
                         Inferred::Known(ValueType::Float, qualifier)
                     };
@@ -1212,7 +1499,7 @@ impl TypeChecker {
             ),
             range,
         );
-        Inferred::Unknown
+        Inferred::Unknown(None)
     }
 
     // MARK: Calls
@@ -1266,7 +1553,7 @@ impl TypeChecker {
                     .method_call(receiver, parameter, member, arguments, &values, site, range);
             }
             if !self.callables.declared(member).is_empty() {
-                return Inferred::Unknown;
+                return Inferred::Unknown(None);
             }
         }
         let (written, marked) = builtin_overloads::split(name);
@@ -1299,6 +1586,14 @@ impl TypeChecker {
                 },
             );
         }
+        if name == "input.enum" {
+            let ty = builtin_types::given(arguments, &values, "defval", 0)
+                .map_or(Ty::Any, |value| self.ty_of(*value));
+            return match ty {
+                Ty::Any => Inferred::Unknown(Some(Qualifier::Input)),
+                ty => self.inferred_of(&ty, Some(Qualifier::Input)),
+            };
+        }
         if name == "request.security"
             && let Some((_, (argument, value))) = arguments
                 .iter()
@@ -1311,7 +1606,18 @@ impl TypeChecker {
                 self.request_blanks.insert(site, blank);
             }
             if blank == Blank::False {
-                return Inferred::Known(ValueType::Bool, Some(Qualifier::Series));
+                let across = value.qualifier().map(|qualifier| match qualifier {
+                    Qualifier::Constant => qualifier,
+                    _ => Qualifier::Series,
+                });
+                return Inferred::Known(ValueType::Bool, across.or(Some(Qualifier::Series)));
+            }
+            // A `const` expression comes back `const`, anything else `series` (TradingView).
+            if name == "request.security" && !matches!(value, Inferred::Tuple(_)) {
+                return Inferred::Unknown(value.qualifier().map(|qualifier| match qualifier {
+                    Qualifier::Constant => qualifier,
+                    _ => Qualifier::Series,
+                }));
             }
         }
         if name == "alert" || name == "alertcondition" {
@@ -1320,6 +1626,10 @@ impl TypeChecker {
         let mut qualifier = Some(Qualifier::Constant);
         for value in &values {
             qualifier = max_qualifier(qualifier, value.qualifier());
+        }
+        // `ta.*`, `time()`, `math.random()` and the like change whatever they are given.
+        if builtin_call_varies(name) {
+            qualifier = Some(Qualifier::Series);
         }
         if let Some(arity) = builtin_types::tuple_arity(name) {
             return Inferred::Tuple(arity);
@@ -1369,14 +1679,14 @@ impl TypeChecker {
             Inferred::Known(ValueType::Object, _) => Ty::Any,
             Inferred::Known(kind, _) => Ty::Scalar(kind),
             Inferred::Typed { ty, .. } => self.types.get(ty).clone(),
-            Inferred::Na | Inferred::Tuple(_) | Inferred::Unknown => Ty::Any,
+            Inferred::Na | Inferred::Tuple(_) | Inferred::Unknown(_) => Ty::Any,
         }
     }
 
     /// The inferred value of type `ty`. A scalar stays a plain `Known`, as it always was.
     fn inferred_of(&mut self, ty: &Ty, qualifier: Option<Qualifier>) -> Inferred {
         match ty {
-            Ty::Any => Inferred::Unknown,
+            Ty::Any => Inferred::Unknown(None),
             Ty::Scalar(kind) => Inferred::Known(*kind, qualifier),
             Ty::Array(_) => Inferred::Typed {
                 ty: self.types.intern(ty.clone()),
@@ -1425,14 +1735,31 @@ impl TypeChecker {
     /// the path is not a variable.
     fn field_path(&mut self, path: &str, scope: &Scope) -> Option<Inferred> {
         let (head, rest) = path.split_once('.')?;
-        let mut ty = self.ty_of(scope.get(head).copied()?);
+        let mut ty = self.ty_of(self.value_of(scope, head)?);
         for field in rest.split('.') {
             let Some(next) = self.field_type(&ty, field) else {
-                return Some(Inferred::Unknown);
+                return Some(Inferred::Unknown(None));
             };
             ty = next;
         }
         Some(self.inferred_of(&ty, Some(Qualifier::Series)))
+    }
+
+    /// What `Name.member` of one of the script's enums holds.
+    fn enum_member(&mut self, path: &str, range: SourceRange) -> Option<Inferred> {
+        let (name, _) = path.split_once('.')?;
+        self.is_enum(name, range)
+            .then(|| self.inferred_of(&Ty::Enum(name.to_owned()), Some(Qualifier::Constant)))
+    }
+
+    /// The enum `value` is one of, if it is, with its qualifier.
+    fn enum_of(&self, value: Inferred) -> Option<(Ty, Option<Qualifier>)> {
+        match value {
+            Inferred::Typed { ty, qualifier, .. } => Some(self.types.get(ty))
+                .filter(|ty| matches!(ty, Ty::Enum(_)))
+                .map(|ty| (ty.clone(), qualifier)),
+            _ => None,
+        }
     }
 
     /// What a builtin variable holds.
@@ -1447,8 +1774,8 @@ impl TypeChecker {
     /// or a builtin variable such as `close` or `table.all`. None when the path is none of those (a namespace such
     /// as `ta`).
     fn receiver_value(&mut self, path: &str, member: &str, scope: &Scope) -> Option<Inferred> {
-        if let Some(value) = scope.get(path) {
-            return Some(*value);
+        if let Some(value) = self.value_of(scope, path) {
+            return Some(value);
         }
         if let Some(value) = self.field_path(path, scope) {
             return Some(value);
@@ -1459,7 +1786,7 @@ impl TypeChecker {
             return None;
         }
         match self.builtin_identifier(path) {
-            Inferred::Unknown => None,
+            Inferred::Unknown(_) => None,
             known => Some(known),
         }
     }
@@ -1789,11 +2116,11 @@ impl TypeChecker {
             Resolution::Selected(id) => self.select(id, site, range),
             Resolution::Dynamic(ids) => {
                 self.candidates.insert(site, ids);
-                Inferred::Unknown
+                Inferred::Unknown(None)
             }
             Resolution::Ambiguous(ids) => {
                 self.ambiguous(name, &ids, range);
-                Inferred::Unknown
+                Inferred::Unknown(None)
             }
             Resolution::NoFit(reasons) => {
                 let only_methods = !reasons.is_empty()
@@ -1814,7 +2141,7 @@ impl TypeChecker {
                     let declared = self.callables.declared(name).to_vec();
                     self.candidates.insert(site, declared);
                 }
-                Inferred::Unknown
+                Inferred::Unknown(None)
             }
         }
     }
@@ -1861,7 +2188,7 @@ impl TypeChecker {
             Resolution::Dynamic(ids) => ids,
             Resolution::Ambiguous(ids) => {
                 self.ambiguous(name, &ids, range);
-                return Some(Inferred::Unknown);
+                return Some(Inferred::Unknown(None));
             }
             Resolution::NoFit(_) => return None,
         };
@@ -1872,7 +2199,7 @@ impl TypeChecker {
         self.either.insert(site);
         self.maybe_builtin.insert(site);
         self.candidates.insert(site, candidates);
-        Some(Inferred::Unknown)
+        Some(Inferred::Unknown(None))
     }
 
     /// Notes which of the parameters the call at `site` gives a bool: the receiver of a method is
@@ -1934,18 +2261,18 @@ impl TypeChecker {
                     self.maybe_builtin.insert(site);
                 }
             }
-            return Inferred::Unknown;
+            return Inferred::Unknown(None);
         }
         let given = self.given(Some(receiver), arguments, values);
         match self.callables.resolve(member, &given, true) {
             Resolution::Selected(id) => self.select(id, site, range),
             Resolution::Dynamic(ids) => {
                 self.candidates.insert(site, ids);
-                Inferred::Unknown
+                Inferred::Unknown(None)
             }
             Resolution::Ambiguous(ids) => {
                 self.ambiguous(member, &ids, range);
-                Inferred::Unknown
+                Inferred::Unknown(None)
             }
             Resolution::NoFit(reasons) => {
                 // A builtin method of the same name takes the call when no declaration does.
@@ -1960,7 +2287,7 @@ impl TypeChecker {
                         } else {
                             self.refused(member, &reasons, arguments, true, range);
                         }
-                        Inferred::Unknown
+                        Inferred::Unknown(None)
                     }
                 }
             }
@@ -1994,14 +2321,14 @@ impl TypeChecker {
                     if member == "copy" {
                         value
                     } else {
-                        Inferred::Unknown
+                        Inferred::Unknown(None)
                     }
                 });
             }
             Ty::Scalar(_) | Ty::Enum(_) | Ty::Plot | Ty::Hline => {
-                return self.imports.then_some(Inferred::Unknown);
+                return self.imports.then_some(Inferred::Unknown(None));
             }
-            Ty::Any => return Some(Inferred::Unknown),
+            Ty::Any => return Some(Inferred::Unknown(None)),
         };
         let exists = !registry::is_closed(namespace)
             || self.imports
@@ -2013,7 +2340,7 @@ impl TypeChecker {
             .insert(site, format!("{namespace}.{member}"));
         Some(
             self.collection_result(namespace, member, receiver, values)
-                .unwrap_or(Inferred::Unknown),
+                .unwrap_or(Inferred::Unknown(None)),
         )
     }
 
@@ -2330,6 +2657,37 @@ fn is_numeric(kind: ValueType) -> bool {
     matches!(kind, ValueType::Int | ValueType::Float)
 }
 
+/// What a variable or a block's value is after both `a` and `b` reached it. An unknown one, as of
+/// an untyped parameter, stays unknown, unless the other already makes it `series`.
+/// The enum two lines of a structure give between them, as [`TypeChecker::value_enum`].
+fn either_enum(
+    first: Option<(Ty, Option<Qualifier>)>,
+    second: Option<(Ty, Option<Qualifier>)>,
+) -> Option<(Ty, Option<Qualifier>)> {
+    match (first, second) {
+        (Some((ty, a)), Some((_, b))) => Some((ty, join_qualifiers(a, b))),
+        (one, other) => one.or(other),
+    }
+}
+
+fn join_qualifiers(a: Option<Qualifier>, b: Option<Qualifier>) -> Option<Qualifier> {
+    if a == Some(Qualifier::Series) || b == Some(Qualifier::Series) {
+        Some(Qualifier::Series)
+    } else {
+        max_qualifier(a, b)
+    }
+}
+
+/// The qualifier of an `if` or `switch` used as a value, whose lines and conditions come to `all`.
+/// One that an input leads stays `input` with `simple` lines or later conditions, unlike an
+/// assignment under it (TradingView).
+fn led_by(first: Option<Qualifier>, all: Option<Qualifier>) -> Option<Qualifier> {
+    match all {
+        Some(Qualifier::Simple) if first == Some(Qualifier::Input) => first,
+        _ => all,
+    }
+}
+
 fn max_qualifier(a: Option<Qualifier>, b: Option<Qualifier>) -> Option<Qualifier> {
     match (a, b) {
         (Some(a), Some(b)) => Some(a.max(b)),
@@ -2365,13 +2723,44 @@ fn unify(a: Inferred, b: Inferred, test: Option<Qualifier>) -> Inferred {
             if is_numeric(x) && is_numeric(y) {
                 return Inferred::Known(ValueType::Float, qualifier);
             }
-            Inferred::Unknown
+            Inferred::Unknown(None)
         }
         (Inferred::Known(x, qx), Inferred::Na) | (Inferred::Na, Inferred::Known(x, qx)) => {
             Inferred::Known(x, max_qualifier(test, qx))
         }
         (Inferred::Na, Inferred::Na) => Inferred::Na,
-        _ => Inferred::Unknown,
+        (Inferred::Typed { ty, kind, .. }, Inferred::Typed { ty: other, .. }) if ty == other => {
+            Inferred::Typed {
+                ty,
+                kind,
+                qualifier: max_qualifier(test, max_qualifier(a.qualifier(), b.qualifier())),
+            }
+        }
+        (
+            Inferred::Typed {
+                ty,
+                kind,
+                qualifier,
+            },
+            Inferred::Na,
+        )
+        | (
+            Inferred::Na,
+            Inferred::Typed {
+                ty,
+                kind,
+                qualifier,
+            },
+        ) => Inferred::Typed {
+            ty,
+            kind,
+            qualifier: max_qualifier(test, qualifier),
+        },
+        // Of no type the checker can name, its qualifier still is what went into it.
+        _ => Inferred::Unknown(join_qualifiers(
+            test,
+            join_qualifiers(a.qualifier(), b.qualifier()),
+        )),
     }
 }
 
@@ -2390,7 +2779,7 @@ fn describe(value: Inferred) -> String {
         }),
         Inferred::Na => "na".to_owned(),
         Inferred::Tuple(arity) => format!("a tuple of {arity} values"),
-        Inferred::Unknown => "an unknown type".to_owned(),
+        Inferred::Unknown(_) => "an unknown type".to_owned(),
     }
 }
 
