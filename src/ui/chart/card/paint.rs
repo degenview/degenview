@@ -46,15 +46,17 @@ impl<'a> VolumeBars<'a> {
     }
 }
 
-/// How much of its colour a price label at `y` keeps beside the axis' `tags`: all of it with a tag's
-/// own margin between the two, none with half of that. In between it fades, so a label the live
-/// price moves along does not blink.
+/// How much of its colour a price label at `y` keeps beside the axis' `tags`: all of it from half a
+/// tag's own margin away, and none half a point closer. The step is soft, so a label does not blink
+/// while the live price ticks about the spot where it gives way, and short, so hardly any chart
+/// stands still with a label half gone.
 fn label_strength(y: f32, style: &CanvasStyle, tags: &[egui::Rangef]) -> f32 {
+    const STEP: f32 = 0.5;
     let text = style.price_size / 2.0;
-    let margin = style.tag_half_height() - text;
+    let near = (style.tag_half_height() - text) / 2.0;
     tags.iter()
         .map(|tag| (tag.min - y).max(y - tag.max) - text)
-        .map(|apart| 2.0 * apart / margin - 1.0)
+        .map(|apart| 1.0 - (near - apart) / STEP)
         .fold(1.0, f32::min)
         .max(0.0)
 }
