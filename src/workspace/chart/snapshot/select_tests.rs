@@ -39,6 +39,8 @@ pub(in crate::workspace) struct Rig {
     pub(in crate::workspace) paper: PaperHost,
     pub(in crate::workspace) ids: Vec<u64>,
     pub(in crate::workspace) time: f64,
+    /// The window's.
+    pub(in crate::workspace) size: Vec2,
     /// The window has the keyboard focus.
     pub(in crate::workspace) focused: bool,
     /// Draws the Studio over the grid, and gives the workspace the keyboard, as a frame does.
@@ -75,6 +77,7 @@ impl Rig {
             paper: PaperHost::load(store),
             ids,
             time: 0.0,
+            size: SIZE,
             focused: true,
             studio: false,
             cursor: egui::CursorIcon::Default,
@@ -90,7 +93,7 @@ impl Rig {
     pub(in crate::workspace) fn frame(&mut self, events: Vec<Event>) {
         self.time += 0.016;
         let input = RawInput {
-            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)),
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)),
             time: Some(self.time),
             events,
             focused: self.focused,
@@ -129,7 +132,7 @@ impl Rig {
     pub(in crate::workspace) fn away(&mut self, events: Vec<Event>) {
         self.time += 0.016;
         let input = RawInput {
-            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)),
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)),
             time: Some(self.time),
             events,
             focused: self.focused,

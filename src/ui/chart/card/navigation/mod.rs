@@ -207,7 +207,7 @@ impl ChartCard {
         }
 
         // A row of the legend takes presses from the plot, not the wheel.
-        let wheeled = response.hovered() || self.legend_has_pointer(ui.ctx());
+        let wheeled = response.hovered() || self.legend_has_pointer(ui);
         if wheeled && !self.snapshot_select {
             self.scroll_and_zoom(ui, nav);
         }
