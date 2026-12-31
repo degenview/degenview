@@ -30645,3 +30645,7 @@ msgstr "Błąd uniemożliwia uruchomienie skryptu."
 #: src/pine_studio/drawer/intro.rs
 msgid "A warning lets it run."
 msgstr "Ostrzeżenie pozwala go uruchomić."
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Mixed"
+msgstr "Różne"

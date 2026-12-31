@@ -24,6 +24,7 @@ mod label_wrap_tests;
 mod line_shapes;
 #[cfg(test)]
 mod line_tests;
+mod marquee;
 mod measure;
 mod menu;
 mod note_shapes;
@@ -743,6 +744,8 @@ struct Edit {
 enum Gesture {
     Draft(Draft),
     Edit(Edit),
+    /// The box being dragged to select drawings.
+    Marquee(marquee::Marquee),
     /// The selection moving while an arrow key is held.
     Nudge(nudge::Nudge),
 }
@@ -753,7 +756,7 @@ impl Gesture {
     fn holds_press(&self) -> bool {
         match self {
             Self::Draft(draft) => draft.dragging,
-            Self::Edit(_) => true,
+            Self::Edit(_) | Self::Marquee(_) => true,
             Self::Nudge(_) => false,
         }
     }
@@ -1492,6 +1495,11 @@ impl DrawingLayer {
                     frame.escape_consumed = true;
                     self.cancelled_drag = response.dragged();
                 }
+                Some(Gesture::Marquee(marquee)) => {
+                    frame.select = Some(marquee.before);
+                    frame.escape_consumed = true;
+                    self.cancelled_drag = response.dragged();
+                }
                 Some(Gesture::Edit(_)) => {
                     frame.escape_consumed = true;
                     self.cancelled_drag = response.dragged();
@@ -1612,6 +1620,14 @@ impl DrawingLayer {
         }
         if frame.tool == Tool::Cursor {
             let Some(hit) = pressed.and_then(|press| press.hit) else {
+                // Command (Ctrl) and a drag of empty chart selects with a box; else it pans.
+                if modifiers.command {
+                    self.gesture = Some(Gesture::Marquee(marquee::Marquee::new(
+                        press,
+                        proj.pane,
+                        frame.selected.clone(),
+                    )));
+                }
                 return;
             };
             // Pressing a drawing outside the selection selects it alone, or with Command adds
@@ -1717,9 +1733,17 @@ impl DrawingLayer {
         &mut self,
         pointer: Pos2,
         modifiers: egui::Modifiers,
-        frame: &DrawingFrame,
+        frame: &mut DrawingFrame,
         proj: &Projection,
     ) {
+        // Lifted out: what the box touches is read from the layer.
+        if let Some(Gesture::Marquee(_)) = &self.gesture
+            && let Some(Gesture::Marquee(mut marquee)) = self.gesture.take()
+        {
+            self.drag_marquee(&mut marquee, pointer, frame, proj);
+            self.gesture = Some(Gesture::Marquee(marquee));
+            return;
+        }
         match &mut self.gesture {
             Some(Gesture::Edit(edit)) => {
                 let target = match edit.part {
@@ -1779,6 +1803,8 @@ impl DrawingLayer {
         proj: &Projection,
     ) {
         match self.gesture.take() {
+            // The selection followed the box; letting go only takes the box away.
+            Some(Gesture::Marquee(_)) => {}
             Some(Gesture::Edit(edit)) if edit.copies => {
                 frame.select = Some(edit.currents.iter().map(Drawing::id).collect());
                 for mut copy in edit.currents {
@@ -2189,6 +2215,7 @@ impl DrawingLayer {
             Some(Gesture::Edit(edit)) if edit.part == Part::Body => Some(CursorIcon::Grabbing),
             Some(Gesture::Edit(edit)) => Some(self.handle_cursor(edit.currents.first(), edit.part)),
             Some(Gesture::Draft(_)) => Some(CursorIcon::Crosshair),
+            Some(Gesture::Marquee(_)) => Some(CursorIcon::Default),
             Some(Gesture::Nudge(_)) => None,
             None if !over_plot => None,
             None if self.is_measuring() => Some(CursorIcon::Crosshair),
@@ -2407,6 +2434,9 @@ impl DrawingLayer {
         if pass != Pass::Under {
             if let Some(Gesture::Draft(draft)) = &gesture {
                 self.paint_draft(&clipped, proj, frame, draft);
+            }
+            if let Some(Gesture::Marquee(marquee)) = &gesture {
+                marquee.paint(&clipped, proj, frame);
             }
             if let Some(measure) = self.measure_drawing()
                 && measure.pane() == proj.pane

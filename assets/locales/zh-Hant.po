@@ -28011,3 +28011,7 @@ msgstr "有錯誤時腳本無法執行。"
 #: src/pine_studio/drawer/intro.rs
 msgid "A warning lets it run."
 msgstr "只有警告時腳本仍可執行。"
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Mixed"
+msgstr "混合"

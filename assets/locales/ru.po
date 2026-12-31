@@ -29761,3 +29761,7 @@ msgstr "Ошибка не даёт скрипту запуститься."
 #: src/pine_studio/drawer/intro.rs
 msgid "A warning lets it run."
 msgstr "С предупреждением он запускается."
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Mixed"
+msgstr "Разные"

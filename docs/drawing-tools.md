@@ -317,6 +317,17 @@ is selected or moves: a press places a point.
   selected.
 - **Ctrl/⌘-click** adds or takes away; **Ctrl/⌘-drag** of a body moves a copy of the selection.
   Shift does not build a selection ([measuring](#measuring-with-shift)).
+- **Ctrl/⌘-drag of empty chart** draws a selection box (`marquee.rs`). It selects what it
+  touches, not only what lies wholly inside: whatever a click would pick a drawing by (lines,
+  outlines, labels, text, surfaces that are the drawing), so not the inside of an unfilled or
+  filled rectangle. It **adds** to the selection; an empty box keeps it; Escape mid-drag puts back
+  what was selected. It takes the drawings of the pane it began on, hidden and other-timeframe
+  ones excepted, locked ones included. A box begun on a drawing copies instead. Measured on
+  TradingView's charting library demo (2026-12-31).
+- With several selected, the floating toolbar sets line, fill, border and text colour, width and
+  line style on every unlocked one that has it (`Look` in `menu.rs`). Drawings that differ show a
+  two-colour swatch or "Mixed". One drag of a picker is one undo step, and it changes no tool's
+  defaults.
 - A locked drawing is selected but does not move: the drag pans.
 - A drag or an arrow move is stored with `ReplaceUnchanged`: only if its drawings are still what
   it started from, so an undo, another Mac or an MCP client is not written over. The preview

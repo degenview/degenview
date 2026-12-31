@@ -28077,3 +28077,7 @@ msgstr "Un error impide que el script se ejecute."
 #: src/pine_studio/drawer/intro.rs
 msgid "A warning lets it run."
 msgstr "Un aviso deja que se ejecute."
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Mixed"
+msgstr "Varios"

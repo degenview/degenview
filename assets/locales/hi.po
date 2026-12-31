@@ -28175,3 +28175,7 @@ msgstr "गड़बड़ी होने पर स्क्रिप्ट �
 #: src/pine_studio/drawer/intro.rs
 msgid "A warning lets it run."
 msgstr "चेतावनी होने पर भी वह चलती है।"
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Mixed"
+msgstr "मिश्रित"

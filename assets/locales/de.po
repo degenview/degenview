@@ -28139,3 +28139,7 @@ msgstr "Ein Fehler verhindert, dass das Skript läuft."
 #: src/pine_studio/drawer/intro.rs
 msgid "A warning lets it run."
 msgstr "Mit einer Warnung läuft es trotzdem."
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Mixed"
+msgstr "Gemischt"
