@@ -2,7 +2,7 @@ use super::super::test_support::{chart_with_drawings, drawing_ids, empty_workspa
 use crate::model::ReplayStatus;
 use crate::model::tab::link::{LinkColor, LinkSignal};
 use crate::model::watchlist::WatchlistInstrument;
-use degenview_market::error::ProviderError;
+use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market_core::{DataSource, InstrumentId, Timeframe};
 use eframe::egui;
 
@@ -186,6 +186,32 @@ fn a_symbol_that_fails_to_load_is_put_back_and_the_tab_says_so() {
     assert!(workspace.take_link_signals().is_empty(), "not announced");
     let notice = workspace.context.notice.as_ref().expect("a notice");
     assert!(notice.error && notice.text.contains("NOPEUSDT"));
+}
+
+/// A request that timed out is due again as soon as its answer is read, and asked before the link
+/// is judged it would be under way every time.
+#[test]
+fn a_symbol_that_fails_slowly_on_a_tab_nothing_draws_is_put_back() {
+    let ctx = egui::Context::default();
+    let mut workspace = empty_workspace(1);
+    let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
+    workspace.set_link(Some(LinkColor::Orange));
+    assert!(workspace.apply_link(1, &market("NOPEUSDT"), &ctx));
+
+    let Some(long_ago) = std::time::Instant::now().checked_sub(std::time::Duration::from_secs(60))
+    else {
+        return;
+    };
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let slow = ProviderError::new(DataSource::Binance, ErrorKind::RateLimited);
+    sender.send(Err(slow)).expect("send");
+    let index = workspace.chart_index(chart).unwrap();
+    workspace.charts[index].inbox = Some(receiver);
+    workspace.charts[index].last_fetch = long_ago;
+    workspace.take_answers(&ctx);
+
+    assert_eq!(shown(&workspace, chart), "BTCUSDT");
+    assert!(workspace.link_state.probation.is_none());
 }
 
 #[test]
