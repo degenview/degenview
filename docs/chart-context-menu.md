@@ -272,7 +272,8 @@ entry and its exit price; each takes the chart to that bar
 another market, timeframe or inputs is never shown:
 while the new run is on its way the report it replaces stays up, faded and untouchable, and after
 400 ms (when the chart itself shows the script as busy) gives way to a loader saying the strategy is
-running. Without a report the body says why: the run failed (its error, scrolling when long), the
+running. Nothing old stays up after a failed run, or where its bars reach past what the chart shows
+(a replay just started or stepped back). Without a report the body says why: the run failed (its error, scrolling when long), the
 strategy is hidden (with a Show button), the script no longer declares a strategy, the chart has no
 candles, or it was taken off the chart (Undo brings it and its report back). Closing
 the chart closes the panel. Which chart and strategy it shows is not saved; egui remembers its

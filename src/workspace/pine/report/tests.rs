@@ -1,8 +1,11 @@
 use super::*;
-use crate::model::IndicatorKey;
+use crate::model::{ChartType, IndicatorKey};
 use crate::model::{ReplayCommand, ReplayStart};
 use crate::ui::chart::indicator_action::Action;
+use crate::ui::render_tests::Clicker;
 use crate::workspace::test_support::ScriptRig;
+use degenview_pine::compiler::program::InputValue;
+use eframe::egui::vec2;
 
 const STRATEGY: &str = "//@version=6\nstrategy(\"Cross\", overlay = true)\nif close > open\n    strategy.entry(\"L\", strategy.long)\nif bar_index % 7 == 0\n    strategy.close(\"L\")\n";
 const INDICATOR: &str = "//@version=6\nindicator(\"Line\", overlay = true)\nplot(close)\n";
@@ -189,10 +192,7 @@ fn a_changed_input_waits_for_its_run_and_a_failed_one_says_why() {
     rig.workspace.charts[index]
         .chart
         .update_pine_instances(|instance| {
-            let inputs = std::collections::HashMap::from([(
-                "n".to_owned(),
-                degenview_pine::compiler::program::InputValue::Int(2),
-            )]);
+            let inputs = std::collections::HashMap::from([("n".to_owned(), InputValue::Int(2))]);
             instance.set_input_values(&inputs);
             true
         });
@@ -252,5 +252,122 @@ fn a_replay_from_before_the_loaded_bars_never_shows_the_live_report() {
     assert!(matches!(
         rig.workspace.report_shown(),
         Some(Shown::Running | Shown::NoBars)
+    ));
+}
+
+/// What is clicked in the drawn panel reaches the workspace: the header's choice of strategy, a
+/// trade's targets and a hidden strategy's button.
+#[test]
+fn clicks_in_the_drawn_panel_reach_the_chart() {
+    let (mut rig, [first, second, _]) = rig();
+    rig.workspace.open_strategy_report(rig.chart, first);
+    let Some(Shown::Report { visual, .. }) = rig.workspace.report_shown() else {
+        panic!("no report");
+    };
+    let report = visual.strategy.as_ref().expect("a strategy");
+    let trade = report.trades.last().expect("a closed trade").clone();
+    let mut screen = Clicker::new(vec2(1_000.0, 400.0));
+    let mut panel = |rig: &mut ScriptRig, click: Option<&str>, text: bool| {
+        let mut body = |ui: &mut eframe::egui::Ui| rig.workspace.show_report_panel(ui);
+        screen.frame(Vec::new(), &mut body);
+        screen.frame(Vec::new(), &mut body);
+        match click {
+            Some(label) if text => screen.click_text(label, &mut body),
+            Some(label) => screen.click(label, &mut body),
+            None => {}
+        }
+    };
+    for (side, time_ms) in [("entry", trade.entry_time), ("exit", trade.exit_time)] {
+        let target = format!("Show {side} of trade #{} on chart", trade.id);
+        panel(&mut rig, Some(&target), false);
+        assert_eq!(card(&rig).bar_marker(), Some(time_ms), "{side}");
+    }
+
+    panel(&mut rig, Some("Cross"), true);
+    panel(&mut rig, Some("Cross #2"), true);
+    assert_eq!(target(&rig), Some((rig.chart, second)));
+
+    let toggle = Action::ToggleVisible(IndicatorKey::Script(second));
+    rig.workspace.apply_indicator_action(rig.chart, &toggle);
+    rig.frame();
+    panel(&mut rig, Some("Show"), true);
+    rig.settle_scripts();
+    assert!(shows_report(&rig), "shown again from the panel");
+}
+
+/// Starting a replay cuts the chart back before the run over what is left has answered: the live
+/// report, with its trades from after the replay's position, is shown neither as current nor as
+/// the one being replaced.
+#[test]
+fn starting_a_replay_never_shows_the_live_report_with_its_later_trades() {
+    let (mut rig, [first, ..]) = rig();
+    rig.workspace.open_strategy_report(rig.chart, first);
+    assert!(shows_report(&rig));
+    let cut = 100 * 3_600_000;
+    rig.workspace
+        .replay_command(ReplayCommand::Start {
+            chart_id: Some(rig.chart),
+            at: ReplayStart::At(cut),
+        })
+        .expect("a replay of loaded candles");
+    assert!(!matches!(
+        rig.workspace.report_shown(),
+        Some(Shown::Report { .. })
+    ));
+    rig.settle_scripts();
+    let Some(Shown::Report { visual, .. }) = rig.workspace.report_shown() else {
+        panic!("the replay's own report");
+    };
+    let trades = &visual.strategy.as_ref().expect("a strategy").trades;
+    assert!(trades.iter().all(|trade| trade.exit_time <= cut));
+}
+
+/// A price-based chart's bars are timed within the candles that built them, which is not the
+/// future: its report shows.
+#[test]
+fn a_built_chart_shows_its_report() {
+    let (mut rig, [first, ..]) = rig();
+    rig.workspace.open_strategy_report(rig.chart, first);
+    let index = rig.workspace.chart_index(rig.chart).expect("the chart");
+    rig.workspace.charts[index]
+        .chart
+        .set_chart_type(ChartType::Renko);
+    rig.frame();
+    rig.settle_scripts();
+    assert!(shows_report(&rig));
+}
+
+/// After a failed run, the figures from before the failure do not come back while the next run
+/// is on its way.
+#[test]
+fn a_run_after_a_failed_one_brings_nothing_old_back() {
+    let mut rig = ScriptRig::new();
+    let id = rig.add_script(
+        "Fails",
+        "//@version=6\nstrategy(\"Fails\")\nn = input.int(1, \"n\")\nif barstate.islast and n == 2\n    runtime.error(\"boom\")\n",
+    );
+    rig.workspace.open_strategy_report(rig.chart, id);
+    let set = |rig: &mut ScriptRig, n: i64| {
+        let index = rig.workspace.chart_index(rig.chart).expect("the chart");
+        rig.workspace.charts[index]
+            .chart
+            .update_pine_instances(|instance| {
+                let inputs =
+                    std::collections::HashMap::from([("n".to_owned(), InputValue::Int(n))]);
+                instance.set_input_values(&inputs);
+                true
+            });
+        rig.frame();
+    };
+    set(&mut rig, 2);
+    rig.settle_scripts();
+    assert!(matches!(
+        rig.workspace.report_shown(),
+        Some(Shown::Failed(_))
+    ));
+    set(&mut rig, 3);
+    assert!(!matches!(
+        rig.workspace.report_shown(),
+        Some(Shown::Report { .. })
     ));
 }

@@ -7,7 +7,7 @@ mod selection;
 pub mod setup;
 
 use super::ChartWorkspace;
-use super::chart::Chart;
+use super::chart::{Chart, displayed_candles};
 use super::undo::Snapshot;
 use crate::host::pine::subscription::ChartFeed;
 use crate::model::alert::pine::ChartKey;
@@ -131,7 +131,10 @@ impl ChartWorkspace {
                             &chart.symbol,
                             chart.source,
                             chart.timeframe_in(self.shared_timeframe),
-                            &chart.candles,
+                            displayed_candles(
+                                &chart.candles,
+                                self.replay.cut_for(chart, self.shared_timeframe),
+                            ),
                         )
                         .map(|status| PineRunView {
                             error: status.error.cloned(),

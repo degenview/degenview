@@ -226,7 +226,8 @@ impl ChartCard {
         candles: &[Kline],
     ) -> Option<InstanceStatus<'_>> {
         let series = self.pine_series(symbol, source, Some(timeframe), candles);
-        self.pine.status_of(instance, &series)
+        let status = self.pine.status_of(instance, &series)?;
+        (!status.reaches_past(candles)).then_some(status)
     }
 
     /// What a view of instance `id` may keep up, marked as old, while the run that replaces it is
@@ -240,7 +241,8 @@ impl ChartCard {
         candles: &[Kline],
     ) -> Option<InstanceStatus<'_>> {
         let series = self.pine_series(symbol, source, Some(timeframe), candles);
-        self.pine.outgoing(id, &series, Instant::now())
+        let status = self.pine.outgoing(id, &series, Instant::now())?;
+        (!status.reaches_past(candles)).then_some(status)
     }
 
     /// Whether the instance's latest run has been going on long enough to show a busy state. A

@@ -15,7 +15,10 @@ use crate::ui::theme;
 use degenview_market_core::market::bucket::Grid;
 use degenview_pine::compiler::program::VisualOutput;
 use eframe::egui::{self, Ui};
+use std::time::Duration;
 
+/// How often a report being replaced is looked at again.
+const REPLACED_CHECK: Duration = Duration::from_millis(100);
 /// The strategy picker's width: names are the user's, so a long one is cut, not the header.
 const PICKER_WIDTH: std::ops::RangeInclusive<f32> = 80.0..=220.0;
 
@@ -91,6 +94,8 @@ pub fn show(ui: &mut Ui, header: &Header, shown: Shown) -> Option<ReportAction> 
             let chosen = ui.scope(|ui| {
                 if !current {
                     ui.disable();
+                    // The wait that turns this into the loader is timed, so ask to be woken.
+                    ui.ctx().request_repaint_after(REPLACED_CHECK);
                 }
                 drawer::report(ui, Some(visual), coverage, daily)
             });

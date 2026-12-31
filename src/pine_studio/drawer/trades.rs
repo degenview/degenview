@@ -165,7 +165,7 @@ fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns, dates: BarDates) -> 
     let (rect, response) =
         ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::hover());
     // The targets sit on top of the row, so the row is asked for the pointer, not for its hover.
-    let pointed = response.contains_pointer();
+    let pointed = ui.is_enabled() && response.contains_pointer();
     if pointed {
         ui.painter()
             .rect_filled(rect.shrink2(vec2(4.0, 1.0)), 6.0, theme::ink(10));
@@ -204,7 +204,7 @@ fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns, dates: BarDates) -> 
     paint(rect.right() - PAD_X - amount.size().x, amount);
 
     let held_x = profit_x - GAP - columns.held;
-    let with_held = held_x - GAP - prices_x >= MIN_PRICES;
+    let with_held = held_x - GAP - prices_x >= columns.prices.max(MIN_PRICES);
     if with_held {
         let galley = caption(&held(trade));
         paint(held_x + columns.held - galley.size().x, galley);
@@ -293,7 +293,7 @@ fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns, dates: BarDates) -> 
 mod tests {
     use super::*;
     use crate::pine_studio::drawer::fixtures::{strategy_of, trade};
-    use crate::ui::render_tests::Clicker;
+    use crate::ui::render_tests::{Clicker, Screen};
     use eframe::egui::Event;
     use std::cell::Cell;
 
@@ -404,7 +404,6 @@ mod tests {
             }
         };
         screen.frame(Vec::new(), &mut body);
-        assert_eq!(screen.rects_of(&prices).len(), 1, "whole, not cut");
         let side = screen.rects_of("Long")[0];
         screen.frame(vec![Event::PointerMoved(side.center())], &mut body);
         assert!(
@@ -413,5 +412,30 @@ mod tests {
         );
         screen.click("Show exit of trade #1 on chart", &mut body);
         assert_eq!(chosen.take(), Some(1_700_003_600_000));
+    }
+
+    /// The held column gives way before the prices are cut, at every width that has room for them.
+    #[test]
+    fn prices_are_never_cut_while_there_is_room_without_the_held_column() {
+        let mut report = strategy_of([65.0].into_iter());
+        report.trades = vec![Trade {
+            entry_price: 100_123.45,
+            exit_price: 101_234.56,
+            entry_bar: 1,
+            exit_bar: 3,
+            ..trade(1, true, 65.0)
+        }];
+        let prices = prices(&report.trades[0]);
+        for width in (320..=480).step_by(4) {
+            let mut screen = Screen::new(vec2(width as f32, 200.0));
+            let mut last = None;
+            for _ in 0..3 {
+                last = Some(screen.run(Vec::new(), |ui| {
+                    trades_card(ui, &report, BarDates::default());
+                }));
+            }
+            let cut = Screen::truncated_text(&last.expect("a frame"));
+            assert!(!cut.contains(&prices), "at {width}: {cut:?}");
+        }
     }
 }

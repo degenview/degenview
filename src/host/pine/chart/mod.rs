@@ -155,6 +155,23 @@ pub struct InstanceStatus<'a> {
     pub error: Option<&'a Diagnostic>,
 }
 
+impl InstanceStatus<'_> {
+    /// Whether the output was computed over bars later than any of `candles`: the chart has been
+    /// cut back, as a replay does, and these figures are of its future. A failure is of the run
+    /// that failed, whatever the output under it covers.
+    pub fn reaches_past(&self, candles: &[Kline]) -> bool {
+        // A price-based chart's bars start within the candle that built them.
+        let end = candles
+            .last()
+            .map(|candle| candle.close_time.max(candle.open_time));
+        self.error.is_none()
+            && self
+                .bars
+                .last()
+                .is_some_and(|bar| end.is_none_or(|end| bar.open_time > end))
+    }
+}
+
 /// An output with the bars it was computed over. Its bar 0 is the first of them, and a script that
 /// stopped covers only as many as it got through.
 #[derive(Clone)]
@@ -225,6 +242,8 @@ struct Run {
     error: Option<Diagnostic>,
     /// A result of this run has arrived.
     answered: bool,
+    /// The run this one replaced had failed, so what it left up is from before that.
+    follows_failure: bool,
     /// The last run that finished without a runtime failure: what stays on screen while a newer
     /// source fails to run.
     last_valid: Option<Computed>,
@@ -459,11 +478,15 @@ impl ChartRuns {
     /// What the run of `id` over `series` has up while it is too quick to be shown as busy: on a
     /// run not yet answered, what the one it replaced drew. Not a result of the instance as it is
     /// applied now (see [`Self::status_of`]), only what may stay up, marked as old, so a view does
-    /// not blank for a moment.
+    /// not blank for a moment. Nothing where the replaced run had failed.
     pub fn outgoing(&self, id: u64, series: &Series, now: Instant) -> Option<InstanceStatus<'_>> {
         self.runs
             .get(&id)
-            .filter(|run| run.series == *series && !is_slow(run.busy_since, now))?
+            .filter(|run| {
+                run.series == *series
+                    && !is_slow(run.busy_since, now)
+                    && (run.answered || !run.follows_failure)
+            })?
             .status()
     }
 
@@ -673,6 +696,9 @@ impl ChartRuns {
             .as_ref()
             .filter(|run| run.series == chart.series)
             .and_then(|run| run.last_valid.clone());
+        let follows_failure = previous
+            .as_ref()
+            .is_some_and(|run| run.error.is_some() || (!run.answered && run.follows_failure));
         let held_series = previous
             .as_ref()
             .map(|run| run.held_series.succeeding())
@@ -716,6 +742,7 @@ impl ChartRuns {
                 output: last_valid.clone(),
                 error: None,
                 answered: false,
+                follows_failure,
                 last_valid,
                 busy_since: None,
             },
