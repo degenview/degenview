@@ -742,7 +742,8 @@ fn the_plural_formulas_translators_write_agree_with_cldr() {
     use super::plural_forms::PluralForms;
     use icu_plurals::PluralRules;
 
-    let formulas: [(&str, usize, &str); 12] = [
+    let formulas: [(&str, usize, &str); 13] = [
+        ("sk", 3, "n==1 ? 0 : n>=2 && n<=4 ? 1 : 2"),
         ("de", 2, "n != 1"),
         ("es", 2, "n != 1"),
         ("hi", 2, "n > 1"),
