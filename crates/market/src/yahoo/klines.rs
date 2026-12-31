@@ -57,8 +57,9 @@ use std::ops::Range;
 const DAY_MS: i64 = 86_400_000;
 /// From where the forex trading day opens, 17:00 New York, to midnight there.
 const EVENING_MS: i64 = 7 * 3_600_000;
-/// The shortest span a request for a future's half hours covers. Yahoo answers a shorter one with
-/// no bar: 7 days gave none and 8 gave them (measured 2026-12-31 on `NQ=F`, `GC=F` and `ZC=F`).
+/// The shortest span a request for a future's half hours covers. Yahoo can answer a shorter one
+/// with no bar: up to 6 days gave none, 7 gave them or not, 8 and more gave them (measured
+/// 2026-12-31 on `NQ=F`, `GC=F` and `ZC=F`).
 const HALVES_SPAN_MS: i64 = 10 * DAY_MS;
 /// The most bars one fetch keeps.
 const MAX_BARS: usize = 20_000;
