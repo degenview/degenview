@@ -34,6 +34,9 @@
 //!
 //! A dotted name (`zone.top`, `array.push`) resolves by its head, the part before the first dot.
 //!
+//! A read of the builtin `na` is a literal and no occurrence. The parser tells it from a read of a
+//! variable called `na`, which is an identifier like any other.
+//!
 //! # Keys
 //!
 //! An occurrence is found by where it sits in the source, which survives cloning the tree (a
@@ -144,6 +147,17 @@ impl<'a> Bindings<'a> {
         &self.unread
     }
 
+    /// The binding of the name an `Identifier` or a `Call` ranged at `range` starts with.
+    pub fn at(&self, range: SourceRange) -> Option<Binding<'a>> {
+        self.uses.get(&span(range)).copied()
+    }
+
+    /// Whether the name at `range` is, or starts with, a variable, parameter or loop variable that
+    /// the script declares.
+    pub fn reads_variable(&self, range: SourceRange) -> bool {
+        !matches!(self.at(range), None | Some(Binding::Free(_)))
+    }
+
     /// Every name a statement declares or assigns, by slot.
     pub fn names(&self) -> impl Iterator<Item = (Slot, Binding<'a>)> + '_ {
         self.names.iter().map(|(slot, binding)| (*slot, *binding))
@@ -162,9 +176,7 @@ impl<'a> Bindings<'a> {
     /// the call `a.b()`).
     pub fn occurrence(&self, expression: &Expression) -> Option<Binding<'a>> {
         match expression {
-            Expression::Identifier(_, range) | Expression::Call { range, .. } => {
-                self.uses.get(&span(*range)).copied()
-            }
+            Expression::Identifier(_, range) | Expression::Call { range, .. } => self.at(*range),
             _ => None,
         }
     }

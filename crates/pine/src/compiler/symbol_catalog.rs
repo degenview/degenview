@@ -134,6 +134,22 @@ pub const VARIABLES: &[&str] = &[
     "syminfo.volumetype",
 ];
 
+/// The builtin series whose bars the session always records under their own names, whatever the
+/// script declares: the history of a script's own global of one of these names is the builtin's.
+pub const BAR_SERIES: [&str; 11] = [
+    "open",
+    "high",
+    "low",
+    "close",
+    "volume",
+    "hl2",
+    "hlc3",
+    "ohlc4",
+    "time",
+    "time_close",
+    "bar_index",
+];
+
 /// Builtins callable without a namespace (`plot`, `na`, `timestamp`, `year`). Namespaced calls
 /// (`ta.ema`) are not listed: a call on a builtin namespace is a builtin. `color` is a cast too,
 /// but Pine treats it as a namespace first, so [`is_function`] does not protect it.
@@ -343,6 +359,14 @@ pub const RESERVED_FUNCTIONS: &[&str] = &[];
 /// Whether `name` is a builtin variable.
 pub fn is_variable(name: &str) -> bool {
     VARIABLES.contains(&name)
+}
+
+/// Whether a variable the script calls `name` hides a builtin variable. Those are the listed ones
+/// and `na`, which TradingView counts among them too. It is not listed because no name is ever
+/// looked up for it: the tree holds a read of the builtin `na` as a literal, so an identifier `na`
+/// is always the script's.
+pub fn hides_variable(name: &str) -> bool {
+    name == "na" || is_variable(name)
 }
 
 /// Whether `name` is a builtin function a user may not shadow. Object types and `color` stay free.

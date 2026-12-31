@@ -604,6 +604,193 @@ fn a_variable_named_like_a_builtin_function_leaves_the_calls_to_the_builtin() {
     assert_eq!(value(&session, "y"), RuntimeValue::Int(1));
 }
 
+/// Every value is what a TradingView chart showed for the same reads (2026-12-25).
+#[test]
+fn a_variable_called_na_is_read_like_any_other() {
+    let session = run(
+        "na = 3\n\
+         plus = na + 1\ntimes = na * 2\nminus = -na\nmore = na > 1\n\
+         picked = true ? na : 0\nfloat typed = na\n\
+         called = na(close)\nitself = na(na)\nfilled = nz(na, 9)\n\
+         h(float na) => na(na) ? 1 : 0\n\
+         given = h(2.0)\n\
+         na := na + 1\nafter = na\nna += 1\nadded = na",
+        3,
+    );
+    for (name, expected) in [
+        ("plus", 4.0),
+        ("times", 6.0),
+        ("minus", -3.0),
+        ("picked", 3.0),
+        ("typed", 3.0),
+        ("filled", 3.0),
+        ("given", 0.0),
+        ("after", 4.0),
+        ("added", 5.0),
+    ] {
+        assert_eq!(value(&session, name).number(), Some(expected), "{name}");
+    }
+    assert_eq!(value(&session, "more"), RuntimeValue::Bool(true));
+    assert_eq!(value(&session, "called"), RuntimeValue::Bool(false));
+    assert_eq!(value(&session, "itself"), RuntimeValue::Bool(false));
+    // Its history is its own: the closes are 101, 102 and 103.
+    let session = run("na = close\nlast = na[1]\nvar kept = 0.0\nkept := na", 3);
+    assert_eq!(value(&session, "last"), RuntimeValue::Float(102.0));
+    assert_eq!(value(&session, "kept"), RuntimeValue::Float(103.0));
+}
+
+#[test]
+fn na_names_a_parameter_a_loop_variable_and_a_tuple_element() {
+    let session = run(
+        "total = 0\nfor na = 1 to 3\n    total += na\n\
+         sum = 0.0\nfor na in array.from(1.5, 2.5)\n    sum += na\n\
+         pairs = 0\nfor [na, v] in array.from(10, 20)\n    pairs += na * v\n\
+         f(na) => na + 1\n\
+         g(float na) =>\n    na * 2\n\
+         untyped = f(4)\ntyped = g(4.0)\nlabelled = g(na = 5.0)\n\
+         previous(float na) => na[1]\n\
+         lagged = previous(close)\n\
+         inside = 0\nif true\n    na = 5\n    na += 1\n    inside := na\n\
+         t() => [7, 8]\n\
+         [na, b] = t()\nelements = na + b",
+        3,
+    );
+    for (name, expected) in [
+        ("total", 6.0),
+        ("sum", 4.0),
+        ("pairs", 20.0),
+        ("untyped", 5.0),
+        ("typed", 8.0),
+        ("labelled", 10.0),
+        ("lagged", 102.0),
+        ("inside", 6.0),
+        ("elements", 15.0),
+    ] {
+        assert_eq!(value(&session, name).number(), Some(expected), "{name}");
+    }
+}
+
+#[test]
+fn na_is_the_builtin_where_no_variable_of_it_is_in_scope() {
+    let session = run(
+        "f(na) => na + 1\n\
+         inside = 0\nif true\n    na = f(1)\n    inside := na\n\
+         for na = 0 to 1\n    inside += na\n\
+         float gap = na\nmissing = na(na)\nfilled = nz(na, 9)",
+        2,
+    );
+    assert_eq!(value(&session, "inside"), RuntimeValue::Int(3));
+    assert_eq!(value(&session, "gap"), RuntimeValue::Na);
+    assert_eq!(value(&session, "missing"), RuntimeValue::Bool(true));
+    assert_eq!(value(&session, "filled"), RuntimeValue::Int(9));
+}
+
+#[test]
+fn an_object_called_na_has_its_fields_and_methods() {
+    let session = run(
+        "type Zone\n    float top\n    float na = 4.0\n\
+         method up(float this) => this + 1\n\
+         Zone na = Zone.new(1.0)\n\
+         na.top := 2.0\n\
+         top = na.top\nfield = na.na\ncalled = na.top.up()",
+        1,
+    );
+    assert_eq!(value(&session, "top"), RuntimeValue::Float(2.0));
+    assert_eq!(value(&session, "field"), RuntimeValue::Float(4.0));
+    assert_eq!(value(&session, "called"), RuntimeValue::Float(3.0));
+}
+
+#[test]
+fn na_read_as_the_builtin_cannot_be_shadowed_below() {
+    for body in [
+        // Measured on a TradingView chart (2026-12-25): a read above it in the same scope.
+        "float x = na\nna = 1",
+        "if true\n    float x = na\n    na = 1",
+        // And in any other scope (compiler, 2026-12-26), a field's or parameter's default included.
+        "f(x) =>\n    float r = na\n    r := x\n    r\ng(y) =>\n    na = y * 2\n    na",
+        "if true\n    float x = na\nf(y) =>\n    na = y * 2\n    na",
+        "float x = na\nif true\n    na = 2.0",
+        "type Zone\n    float top = na\nna = 1",
+        "f(float x = na) => x\nna = 1",
+        // The rules of the other builtin variables (measured on those, 2026-12-03).
+        "na = na",
+        "float x = na\nfor na = 0 to 2\n    y = na",
+        "f() => na\nna = 1",
+        "for na in array.from(1, na)\n    x = na",
+    ] {
+        assert_eq!(
+            error_messages(body, "CE10190"),
+            [
+                "Cannot shadow the built-in variable \"na\" because it has already been used as a built-in."
+            ],
+            "{body}"
+        );
+    }
+    for body in [
+        // A call is no read of the variable.
+        "x = na(close)\nna = 1\ny = na",
+        "f(na) => na\nna = 1\nx = f(na)",
+        "for na = 0 to 1\n    x = na\nna = 2",
+        "if true\n    na = 1\n    x = na\nfloat y = na",
+        "float x = na\nf(float na) => na\ny = f(x)",
+    ] {
+        let codes = diagnostic_codes(body);
+        assert!(
+            !codes.is_empty() && codes.iter().all(|code| code == "PINE7006"),
+            "{body}: {codes:?}"
+        );
+    }
+}
+
+#[test]
+fn the_shadowing_warning_speaks_of_the_history_only_where_it_stays_the_builtins() {
+    let told = |name: &str| {
+        let warnings = error_messages(&format!("{name} = 1.0"), "PINE7006");
+        assert_eq!(warnings.len(), 1, "{name}: {warnings:?}");
+        warnings[0].contains("history")
+    };
+    assert!(told("low") && told("time"));
+    // `second[1]` and `na[1]` read the script's own variable.
+    assert!(!told("second") && !told("na"));
+}
+
+#[test]
+fn a_method_runs_on_a_variable_called_like_the_request_namespace() {
+    // `request.up()` of the global is what a TradingView chart ran (2026-12-25).
+    let session = run(
+        "method up(float this) => this + 1\n\
+         request = close\n\
+         x = request.up()\n\
+         f(float request) => request.up()\n\
+         g(request) => request.up() * 2\n\
+         y = f(1.0) + g(2.0)",
+        1,
+    );
+    assert_eq!(value(&session, "x"), RuntimeValue::Float(102.0));
+    assert_eq!(value(&session, "y"), RuntimeValue::Float(8.0));
+    // Without the variable it is a feature the app lacks, without the method an unknown one.
+    let method = "method up(float this) => this + 1\n";
+    assert!(diagnostic_codes(&format!("{method}x = request.up()")).contains(&"PINE9003".into()));
+    let unknown = diagnostic_codes("request = close\nx = request.nosuch()");
+    assert_eq!(unknown, ["PINE3064"]);
+}
+
+#[test]
+fn a_method_on_a_variable_called_input_is_refused() {
+    // On a TradingView chart (2026-12-25): refused at `input.order`.
+    let body = "method order(float this) => this + 1\ninput = close\nplot(input.order())";
+    assert_eq!(diagnostic_codes(body), ["CE10153"]);
+    assert_eq!(
+        error_messages(body, "CE10153"),
+        [
+            "Cannot name a method \"input\" or use dot notation to call a method from a variable with this identifier."
+        ]
+    );
+    // The variable alone, and the namespace's own functions beside it, stay as they were.
+    assert!(diagnostic_codes("input = 5\nx = input.int(3) + input").is_empty());
+    assert!(diagnostic_codes("x = input.nosuch()").contains(&"PINE3010".into()));
+}
+
 #[test]
 fn a_function_named_like_a_builtin_is_one_more_overload_of_it() {
     // Every value is what TradingView showed for the same lines (2026-12-02).

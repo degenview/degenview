@@ -410,24 +410,11 @@ fn history_builtin_names(
     linkage: &LibraryLinkage,
     shadowed: &[String],
 ) -> Vec<String> {
-    const ALWAYS_RECORDED: [&str; 11] = [
-        "open",
-        "high",
-        "low",
-        "close",
-        "volume",
-        "hl2",
-        "hlc3",
-        "ohlc4",
-        "time",
-        "time_close",
-        "bar_index",
-    ];
     let mut names: Vec<String> = Vec::new();
     let mut note = |name: &str| {
         if (crate::compiler::symbol_catalog::is_variable(name)
             || crate::compiler::registry::DRAWING_COLLECTIONS.contains(&name))
-            && !ALWAYS_RECORDED.contains(&name)
+            && !crate::compiler::symbol_catalog::BAR_SERIES.contains(&name)
             && !STRATEGY_SERIES.contains(&name)
             && !shadowed.iter().any(|shadow| shadow == name)
             && !names.iter().any(|known| known == name)

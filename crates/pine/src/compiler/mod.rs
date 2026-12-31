@@ -26,6 +26,7 @@ use program::{
     ScriptType,
 };
 
+use super::syntax::scopes::Bindings;
 use super::syntax::traversal::assigned_names;
 use super::time::timestamp;
 use crate::{Diagnostic, DiagnosticCategory, Lexer, Limits, Parser, SourceRange, ValueType};
@@ -779,7 +780,10 @@ struct InputDeclaration<'a> {
     site: usize,
 }
 
-fn input_declaration(statement: &Statement) -> Option<InputDeclaration<'_>> {
+fn input_declaration<'a>(
+    statement: &'a Statement,
+    bindings: &Bindings<'_>,
+) -> Option<InputDeclaration<'a>> {
     let Statement::Declaration {
         name: variable,
         value:
@@ -795,7 +799,7 @@ fn input_declaration(statement: &Statement) -> Option<InputDeclaration<'_>> {
     else {
         return None;
     };
-    is_input_function(function).then_some(InputDeclaration {
+    is_input_call(function, *range, bindings).then_some(InputDeclaration {
         variable: Some(variable),
         function,
         arguments,
@@ -804,13 +808,21 @@ fn input_declaration(statement: &Statement) -> Option<InputDeclaration<'_>> {
     })
 }
 
-fn is_input_function(function: &str) -> bool {
-    function.starts_with("input.") || function == "input"
+/// Whether the call written as `function` at `range` is one of `input`'s, and not a method of a
+/// variable the script calls `input` (which `structure_validator` refuses).
+fn is_input_call(function: &str, range: SourceRange, bindings: &Bindings<'_>) -> bool {
+    function == "input"
+        || function.starts_with("input.")
+            && (registry::is_function(function) || !bindings.reads_variable(range))
 }
 
 /// Every `input.*` call written inside `expression`, outermost and leftmost first. The calls
 /// inside an input's own arguments are not looked at: its arguments are constants.
-fn inline_inputs<'a>(expression: &'a Expression, found: &mut Vec<InputDeclaration<'a>>) {
+fn inline_inputs<'a>(
+    expression: &'a Expression,
+    bindings: &Bindings<'_>,
+    found: &mut Vec<InputDeclaration<'a>>,
+) {
     if let Expression::Call {
         name,
         arguments,
@@ -818,7 +830,7 @@ fn inline_inputs<'a>(expression: &'a Expression, found: &mut Vec<InputDeclaratio
         site,
         ..
     } = expression
-        && is_input_function(name)
+        && is_input_call(name, *range, bindings)
     {
         found.push(InputDeclaration {
             variable: None,
@@ -830,7 +842,7 @@ fn inline_inputs<'a>(expression: &'a Expression, found: &mut Vec<InputDeclaratio
         return;
     }
     for child in super::syntax::traversal::children(expression) {
-        inline_inputs(child, found);
+        inline_inputs(child, bindings, found);
     }
 }
 
@@ -869,7 +881,7 @@ impl InputIds {
 struct InputCollector<'a, 's> {
     environment: &'a HashMap<String, RuntimeValue>,
     enums: HashMap<String, Vec<EnumMember>>,
-    bindings: super::syntax::scopes::Bindings<'s>,
+    bindings: Bindings<'s>,
     /// The inputs declared above the statement at hand.
     declared: activity::Declared<'s>,
     ids: InputIds,
@@ -886,7 +898,7 @@ impl<'s> InputCollector<'_, 's> {
     /// expression. Each, in source order, is one setting.
     fn collect(&mut self, statements: &'s [Statement], scope: Scope) {
         for statement in statements {
-            if let Some(declared) = input_declaration(statement) {
+            if let Some(declared) = input_declaration(statement, &self.bindings) {
                 let variable = declared.variable.unwrap_or_default();
                 let id = match scope {
                     Scope::Global => variable.to_owned(),
@@ -901,12 +913,12 @@ impl<'s> InputCollector<'_, 's> {
             } else {
                 let mut inline = Vec::new();
                 for expression in super::syntax::traversal::expressions(statement) {
-                    inline_inputs(expression, &mut inline);
+                    inline_inputs(expression, &self.bindings, &mut inline);
                 }
                 // An input called alone on a line of the script's own level is refused by
                 // TradingView (measured 2026-12-02; inside a block, loop or function it compiles).
                 let alone = matches!(scope, Scope::Global)
-                    && matches!(statement, Statement::Expression(Expression::Call { name, .. }) if is_input_function(name));
+                    && matches!(statement, Statement::Expression(Expression::Call { name, range, .. }) if is_input_call(name, *range, &self.bindings));
                 for call in inline {
                     let id = self.ids.numbered(call.function);
                     self.sites.insert(call.site, id.clone());

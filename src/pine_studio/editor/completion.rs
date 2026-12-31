@@ -539,6 +539,12 @@ mod tests {
         let found = complete("close = 1\nclo", 13, false).unwrap();
         assert_eq!(found.items[0].kind, Kind::User);
         assert_eq!(found.items.iter().filter(|i| i.label == "close").count(), 1);
+        let found = complete("na = 1\nn", 8, true).unwrap();
+        let na: Vec<_> = found.items.iter().filter(|i| i.label == "na").collect();
+        assert_eq!(
+            (na.len(), na[0].kind, na[0].callable),
+            (1, Kind::User, false)
+        );
         assert!(complete("// clo", 6, false).is_none(), "comments are text");
         assert!(complete("s = \"clo", 8, false).is_none(), "so are strings");
         assert!(complete("12", 2, false).is_none(), "numbers are not names");

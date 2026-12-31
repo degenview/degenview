@@ -178,6 +178,8 @@ script's) and accepted only if every part is a read:
   `math.*` (except `random`), `str.*`, `color.*`, `na`/`nz`/`int`/`float`/`bool`, the read-only
   `array.*`/`map.*`/`matrix.*` functions and methods (`get`, `size`, `first`, `last`, `includes`,
   `indexof`, `avg`, `min`, `max`, `sum`, …).
+* `na` is the script's variable where one of that name is in scope, and the builtin elsewhere. Which it
+  is depends on where the script stopped, so both readings are parsed and kept.
 * refused, with the reason: `ta.*` and `fixnan` (they keep a window per call site), indexing an
   expression (`(a+b)[1]` keeps its history in a slot named after its source offset, which would
   collide with the script's own), user functions, mutators and allocators (`push`, `put`, `slice`,

@@ -211,6 +211,32 @@ fn a_builtin_read_before_it_is_shadowed_is_the_builtin() {
 }
 
 #[test]
+fn na_is_the_script_s_name_only_where_it_declares_one() {
+    let f = found("na = 1\nx = na + 1\ny = na(close)\n");
+    let own = SyntaxRole::UserVariable;
+    assert_eq!(
+        roles_of_text(&f, "na"),
+        [own, own, SyntaxRole::BuiltinFunction],
+        "{f:?}"
+    );
+    let f = found("f(float na) => na\nfor na = 0 to 1\n    x = na\nfloat y = na\n");
+    let parameter = SyntaxRole::Parameter;
+    assert_eq!(
+        roles_of_text(&f, "na"),
+        [parameter, parameter, own, own, SyntaxRole::Literal],
+        "{f:?}"
+    );
+    let f = lexical("na = 1\nx = na\n");
+    assert_eq!(roles_of_text(&f, "na"), [own, own], "{f:?}");
+    let f = lexical("float x = na\ny = na(x)\n");
+    assert_eq!(
+        roles_of_text(&f, "na"),
+        [SyntaxRole::Literal, SyntaxRole::BuiltinFunction],
+        "{f:?}"
+    );
+}
+
+#[test]
 fn types_colour_literals_and_operators() {
     let f = found("var float x = na\ny = #FF8800 + 1\n");
     assert!(has(&f, "var", SyntaxRole::Keyword), "{f:?}");

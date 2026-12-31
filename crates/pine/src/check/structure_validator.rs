@@ -1,15 +1,18 @@
 //! Scope and structure rules that need no type information, ported from
 //! `PineStructureValidator.swift`: duplicate declarations, undeclared reassignment, `break`/`continue`
-//! placement, duplicate functions, dangling expression statements, and unsupported `request.*` calls.
+//! placement, duplicate functions, dangling expression statements, unsupported `request.*` calls and
+//! methods called on a variable named `input` (`CE10153`).
 //! Name rules (`CE10090`, `CE10190`) come from [`super::identifier_rules`].
 
 use std::collections::{HashMap, HashSet};
 
 use super::identifier_rules;
-use crate::compiler::symbol_catalog;
+use crate::compiler::{registry, symbol_catalog};
 use crate::syntax::ast::{Expression, Literal, Parameter, Statement};
-use crate::syntax::scopes::{self, Binding, span};
-use crate::syntax::traversal::{for_each_call, for_each_identifier, nested_blocks, value_blocks};
+use crate::syntax::scopes::{self, Binding, Bindings};
+use crate::syntax::traversal::{
+    for_each_call, for_each_identifier, for_each_literal, nested_blocks, value_blocks,
+};
 use crate::{Diagnostic, DiagnosticCategory, DiagnosticSeverity, SourceRange, ValueType};
 
 /// Validates `statements`. `methods` is the set of names declared with `method`, which may be
@@ -19,11 +22,12 @@ pub fn validate(
     methods: &HashSet<String>,
     source: &str,
 ) -> Vec<Diagnostic> {
+    let bindings = scopes::resolve(statements);
     let mut validator = Validator {
         diagnostics: Vec::new(),
         methods,
         source,
-        builtin_reads: builtin_reads(statements),
+        builtin_reads: builtin_reads(statements, &bindings),
     };
     validator.validate(
         statements,
@@ -34,14 +38,25 @@ pub fn validate(
         false,
     );
     for_each_call(statements, &mut |name, range| {
+        if registry::is_function(name) {
+            return;
+        }
+        // What is no function of the namespace is a method of the script's variable called like it.
+        let on_variable = bindings.reads_variable(range);
+        if name.starts_with("input.") && on_variable {
+            // `input` alone is refused as such a variable (measured 2026-12-25).
+            validator.report(
+                "CE10153",
+                DiagnosticCategory::Semantic,
+                "Cannot name a method \"input\" or use dot notation to call a method from a \
+                 variable with this identifier."
+                    .to_owned(),
+                range,
+            );
+        }
         // The data feeds the app lacks read as `na` (and warn); anything else under `request.` has no
         // meaningful stand-in, since its result is an object or a series the app cannot build.
-        if name.starts_with("request.")
-            && name != "request.security"
-            && name != "request.security_lower_tf"
-            && name != "request.footprint"
-            && !crate::builtins::misc::UNAVAILABLE_FEEDS.contains(&name)
-        {
+        if name.starts_with("request.") && !on_variable {
             validator.report(
                 "PINE9003",
                 DiagnosticCategory::Unsupported,
@@ -64,17 +79,16 @@ struct Validator<'a> {
 /// The source offsets at which each name means the builtin: nothing the script declared is in sight
 /// there. A top-level name is the script's only after its declaration, whose own value (and any
 /// function written above it) still reads the builtin.
-fn builtin_reads(statements: &[Statement]) -> HashMap<String, Vec<usize>> {
-    let bindings = scopes::resolve(statements);
-    let uses: HashMap<_, _> = bindings.uses().collect();
+fn builtin_reads(statements: &[Statement], bindings: &Bindings<'_>) -> HashMap<String, Vec<usize>> {
     let mut declared: HashSet<&str> = HashSet::new();
     let mut found: HashMap<String, Vec<usize>> = HashMap::new();
     for statement in statements {
-        for_each_identifier(std::slice::from_ref(statement), &mut |name, range| {
-            let builtin = match uses.get(&span(range)) {
-                Some(Binding::Free(_)) => true,
+        for_each_read(statement, &mut |name, range| {
+            let builtin = match bindings.at(range) {
+                // A literal, which only the builtin `na` is.
+                None | Some(Binding::Free(_)) => true,
                 Some(Binding::Global(global)) => !declared.contains(global),
-                _ => false,
+                Some(Binding::Local(_) | Binding::Parameter { .. }) => false,
             };
             if builtin {
                 found
@@ -96,10 +110,29 @@ fn builtin_reads(statements: &[Statement]) -> HashMap<String, Vec<usize>> {
     found
 }
 
+/// Visits every name `statement` reads, at any depth, with the builtin `na`, which the parser
+/// hands on as a literal. A parameter's `= na` is a read of it too, as on TradingView.
+fn for_each_read(statement: &Statement, visit: &mut impl FnMut(&str, SourceRange)) {
+    if let Statement::Function { parameters, .. } = statement {
+        for parameter in parameters {
+            if let Some(Expression::Literal(Literal::Na, range)) = &parameter.default_value {
+                visit("na", *range);
+            }
+        }
+    }
+    let statement = std::slice::from_ref(statement);
+    for_each_identifier(statement, visit);
+    for_each_literal(statement, &mut |literal, range| {
+        if matches!(literal, Literal::Na) {
+            visit("na", range);
+        }
+    });
+}
+
 /// The offsets of everything `statement` reads.
 fn read_offsets(statement: &Statement) -> HashSet<usize> {
     let mut offsets = HashSet::new();
-    for_each_identifier(std::slice::from_ref(statement), &mut |_, range| {
+    for_each_read(statement, &mut |_, range| {
         offsets.insert(range.start.offset);
     });
     offsets
@@ -378,7 +411,7 @@ impl Validator<'_> {
     fn check_name(&mut self, name: &str, range: SourceRange, variable: Option<&HashSet<usize>>) {
         // Pine lets a script declare a name that a builtin variable has (`low = shareZ < limit`): from
         // that line on the name is the script's, which is worth a warning but not a refusal.
-        if symbol_catalog::is_variable(name) {
+        if symbol_catalog::hides_variable(name) {
             // TradingView refuses it once the script has read the builtin above the declaration:
             // the name would mean two things. The manual says "anywhere", but published scripts read
             // the builtin below a local shadow, so only a read before the declaration counts, and
@@ -402,12 +435,17 @@ impl Validator<'_> {
                 );
                 return;
             }
+            let history = if symbol_catalog::BAR_SERIES.contains(&name) {
+                format!(", and `{name}[n]` keeps reading the built-in's history")
+            } else {
+                String::new()
+            };
             self.diagnostics.push(Diagnostic {
                 code: "PINE7006".to_owned(),
                 severity: DiagnosticSeverity::Warning,
                 category: DiagnosticCategory::Semantic,
                 message: format!(
-                    "'{name}' shadows the built-in variable '{name}' from this declaration on; earlier lines still read the built-in, and `{name}[n]` keeps reading the built-in's history."
+                    "'{name}' shadows the built-in variable '{name}' from this declaration on; earlier lines still read the built-in{history}."
                 ),
                 range,
             });

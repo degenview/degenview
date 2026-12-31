@@ -156,6 +156,10 @@ fn every_registered_function_is_a_builtin_call() {
     assert!(unknown.is_empty(), "{unknown:?}");
     assert!(!super::is_builtin_call("levels.push"));
     assert!(!super::is_builtin_call("p.area"));
+    // Nor is what only begins like a builtin: a method of a variable called like the namespace.
+    for name in ["request.up", "ticker.up", "log.up", "footprint.up"] {
+        assert!(!super::is_builtin_call(name), "{name}");
+    }
 }
 
 #[test]

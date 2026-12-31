@@ -232,14 +232,16 @@ pub enum TokenKind {
 }
 
 impl TokenKind {
-    /// The name this token gives a variable, loop counter, tuple element, function or method: an
-    /// identifier, or the keyword of a type, which TradingView lets name any of them (`int = 1`,
-    /// `for int = 0 to 2`, `[int, b] = f()`, `int(x) => …`). Everything that decides which token
-    /// names a declaration asks this, the parser and the editor's symbol table alike.
+    /// The name this token gives a variable, parameter, loop counter, tuple element, function or
+    /// method: an identifier, or a word of the language that TradingView lets name any of them.
+    /// Those are the keywords of types (`int = 1`, `for int = 0 to 2`, `[int, b] = f()`,
+    /// `int(x) => …`) and `na` (`na = 1`, `f(float na) => …`). Everything that decides which
+    /// token names a declaration asks this, the parser and the editor's symbol table alike.
     pub fn declared_name(&self) -> Option<&str> {
         match self {
             Self::Identifier(name) => Some(name),
             Self::TypeKeyword(kind) => Some(kind.name()),
+            Self::Na => Some("na"),
             _ => None,
         }
     }

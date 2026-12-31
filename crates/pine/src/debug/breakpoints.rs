@@ -101,7 +101,7 @@ pub struct Template {
 #[derive(Clone, Debug, PartialEq)]
 enum Part {
     Text(String),
-    Expression(DebugExpression),
+    Expression(Box<DebugExpression>),
 }
 
 impl Template {
@@ -137,7 +137,7 @@ impl Template {
                     if !text.is_empty() {
                         parts.push(Part::Text(std::mem::take(&mut text)));
                     }
-                    parts.push(Part::Expression(expression));
+                    parts.push(Part::Expression(Box::new(expression)));
                 }
                 '}' => return Err("A } has no opening {.".to_owned()),
                 other => text.push(other),
