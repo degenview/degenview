@@ -2,7 +2,7 @@
 //! deadlines, heartbeat checks and reconnect pacing. What a venue's socket is (where it connects,
 //! what it subscribes to, how it is probed) is the venue's [`Session`]; this runs it.
 
-use super::{current, proxy};
+use super::{current, proxy, rate_limit};
 use degenview_market::venue::socket::{Frame, Keepalive, Session};
 use degenview_market_core::lock::lock;
 use std::collections::VecDeque;
@@ -433,6 +433,12 @@ fn run_session(
 ) {
     let mut backoff = Backoff::new();
     while !shutdown.load(Ordering::Acquire) {
+        if let Some(turns) = rate_limit::handshakes(&session.host) {
+            turns.wait_unless(shutdown);
+            if shutdown.load(Ordering::Acquire) {
+                return;
+            }
+        }
         if let Ok((mut socket, route)) = connect(&session.url, &session.host, session.port) {
             // Told to stop while the handshake was under way: signing in now would hold a venue's
             // one connection against whoever replaces this socket.

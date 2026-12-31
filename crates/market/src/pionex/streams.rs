@@ -27,8 +27,8 @@ use std::time::Duration;
 
 const HOST: &str = "ws.pionex.com";
 const TOPICS_PER_CONNECTION: usize = 100;
-/// Under the ten messages a second, with room for the heartbeat.
-const MESSAGE_GAP: Duration = Duration::from_millis(125);
+/// Under the five messages a second Pionex allows a connection, with room for the heartbeat.
+const MESSAGE_GAP: Duration = Duration::from_millis(250);
 
 const LISTINGS: [Listing; 2] = [Listing::spot(DataSource::Pionex), Listing::PIONEX_PERPETUAL];
 

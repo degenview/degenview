@@ -39,8 +39,8 @@ pub(super) fn native(id: &str) -> Option<(String, Market)> {
     let (base, quote) = grammar::of(DataSource::Pionex).split_pair(&pair)?;
     let base = MIXED_CASE
         .into_iter()
-        .find(|name| name.eq_ignore_ascii_case(&base))
-        .unwrap_or(&base);
+        .find(|name| name.eq_ignore_ascii_case(base))
+        .unwrap_or(base);
     let suffix = match market {
         Market::Spot => "",
         Market::Perpetual => PERPETUAL_SUFFIX,
@@ -107,7 +107,8 @@ pub(super) fn rows(market: Market, body: &str, key: &str) -> Result<Vec<Value>, 
 
 impl Pionex {
     /// A request about `market`, which Pionex charges `weight`: 5 for a list of its markets, 1 for
-    /// anything else.
+    /// anything else, perpetuals too. The specification of its futures API says 5 for those, but
+    /// the server's `x-ratelimit-tokens` counts 1 (measured 2026-12-31).
     pub(super) fn get(
         &self,
         market: Market,

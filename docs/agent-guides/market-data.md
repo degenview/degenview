@@ -744,10 +744,14 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   ticker list of each market, one request a round. The socket (`wss://ws.pionex.com/wsPub`) has
   trades and order books but **no candles and no tickers**, so the forming candle is built from
   trades (`CandleStream::partial`, as on Bitstamp) and ticks are bare trades. It sends JSON in binary
-  frames and closes a connection that sends more than ten messages in a second, that misses three
-  pongs, or whose address has ten already; 100 topics at most on one. `Session::message_gap` spaces
-  the subscriptions, one market each, so a hundred markets take about 13 seconds to join, polled
-  meanwhile. Its order book, taker flow and index prices are not read.
+  frames and closes a connection that sends too fast (five messages a second are allowed, more than
+  ten ended it), that misses three pongs, or whose address has ten already; 100 topics at most on
+  one. `Session::message_gap` spaces the subscriptions, one market each, so a hundred markets take
+  about 25 seconds to join, polled meanwhile. New connections are limited too (five at once, then
+  about two a second, or HTTP 429 for a minute): `rate_limit::handshakes` spaces them. REST allows a
+  weight of 10 a second; each answer's `x-ratelimit-tokens` says what is left of a burst of 30. A
+  request about a perpetual costs 1 there like one about a pair, not the 5 of Pionex's futures
+  specification. Its order book, taker flow and index prices are not read.
 - **Bitget's Reality stock tokens are not searched** (`rNKE`, `RNKEUSDT`; about 3,100 of 3,650 spot
   markets on 2026-12-04). Their candles answer `400` (code `48001`) for `3min`, `30min` and every
   `…utc` bar, and the plain `1day`, `1week` and `1M` they do serve open at 16:00 UTC. Charting them

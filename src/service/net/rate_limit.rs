@@ -1,6 +1,6 @@
 use degenview_market_core::lock::lock;
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -42,6 +42,18 @@ impl RateLimiter {
             .saturating_duration_since(now);
         if !wait.is_zero() {
             std::thread::sleep(wait);
+        }
+    }
+
+    /// Waits for room for one call, or until `shutdown`.
+    pub fn wait_unless(&self, shutdown: &AtomicBool) {
+        let slot = self.reserve_weight(Instant::now(), 1);
+        while !shutdown.load(Ordering::Acquire) {
+            let left = slot.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                break;
+            }
+            std::thread::sleep(left.min(Duration::from_millis(250)));
         }
     }
 
@@ -254,6 +266,16 @@ pub fn pionex() -> &'static RateLimiter {
     PIONEX.get_or_init(|| RateLimiter::budget(5, Duration::from_secs(1)))
 }
 
+/// The schedule a host keeps for new WebSocket connections, whichever feed opens them. Pionex takes
+/// a burst of five and about two a second after it, and refuses every one for about a minute once
+/// that is passed (HTTP 429; measured by another client on 2026-10-09). Each candle length is a
+/// connection of its own, so a workspace that opens can ask for more at once.
+pub fn handshakes(host: &str) -> Option<&'static RateLimiter> {
+    static PIONEX: OnceLock<RateLimiter> = OnceLock::new();
+    (host == "ws.pionex.com")
+        .then(|| PIONEX.get_or_init(|| RateLimiter::budget(2, Duration::from_secs(2))))
+}
+
 /// The pause of Pionex's API after it refused this address.
 pub fn pionex_pause() -> &'static HostPause {
     &PIONEX_PAUSE
@@ -273,6 +295,17 @@ mod tests {
     use super::*;
 
     const SECOND: Duration = Duration::from_secs(1);
+
+    #[test]
+    fn a_wait_for_a_connection_ends_when_its_feed_is_stopped() {
+        let limiter = RateLimiter::budget(1, 600 * SECOND);
+        limiter.wait_unless(&AtomicBool::new(false));
+        let started = Instant::now();
+        limiter.wait_unless(&AtomicBool::new(true));
+        assert!(started.elapsed() < 60 * SECOND);
+        assert!(handshakes("ws.pionex.com").is_some());
+        assert!(handshakes("stream.binance.com").is_none());
+    }
 
     #[test]
     fn a_gap_limiter_spaces_every_call() {
