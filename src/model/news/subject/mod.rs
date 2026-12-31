@@ -97,7 +97,9 @@ pub fn subject(source: DataSource, symbol: &str, company: Option<&str>) -> Optio
     {
         return coin(base);
     }
-    if source.is_us_stock(symbol) {
+    // Yahoo writes a US share class with a dash (`BRK-B`): what follows a dot is an exchange
+    // (`SHEL.L`), one whose hours the app may not know.
+    if source.is_us_stock(symbol) && !(source == DataSource::Yahoo && symbol.contains('.')) {
         let ticker = source.base_asset(symbol).to_uppercase().replace('-', ".");
         return (!ticker.is_empty()).then_some(Subject::Share { ticker });
     }
@@ -129,6 +131,10 @@ pub fn subject(source: DataSource, symbol: &str, company: Option<&str>) -> Optio
     }
     if !coins_only && let Some(found) = index_named(&base) {
         return quoted(found.to_owned());
+    }
+    // A coin exchange's market in a currency (`EURUSDT`) is that currency against the dollar.
+    if coins_only && base != "USD" && is_currency(&base) {
+        return quoted(format!("{base}USD=X"));
     }
     let kind = source.syminfo_kind(symbol);
     // A forex broker's pairs are of no kind of their own to `syminfo_kind`, which says crypto.

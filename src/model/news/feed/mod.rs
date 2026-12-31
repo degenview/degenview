@@ -57,8 +57,9 @@ fn names_ticker(article: &Article, ticker: &str) -> bool {
         .any(|named| named.eq_ignore_ascii_case(ticker))
 }
 
-/// Whether a headline names a coin: its name in any case, as a word of its own that does not
-/// begin another coin's name, or its ticker as written (`LINK`, not `link`). A ticker of one or two
+/// Whether a headline names a coin: its name, as a word of its own that does not begin another
+/// coin's name, written with a capital where the name has one (`Safe`, not `quantum-safe`), or
+/// its ticker as written (`LINK`, not `link`). A ticker of one or two
 /// letters (`U.S.` would be the coins `U` and `S`), or one of [`WORDS`], counts only when marked as
 /// a ticker: `$S`, `(S)`.
 pub fn mentions(headline: &str, ticker: &str, name: Option<&String>) -> bool {
@@ -93,10 +94,13 @@ pub fn mentions(headline: &str, ticker: &str, name: Option<&String>) -> bool {
         .map(|other| words(other))
         .filter(|other| other.len() > name.len() && begins(other, &name))
         .collect();
+    let capital = |word: &String| word.starts_with(char::is_uppercase);
     !name.is_empty()
         && (0..headline.len()).any(|at| {
             let rest = &headline[at..];
-            begins(rest, &name) && !namesakes.iter().any(|other| begins(rest, other))
+            begins(rest, &name)
+                && (capital(&headline[at]) || !capital(&name[0]))
+                && !namesakes.iter().any(|other| begins(rest, other))
         })
 }
 

@@ -30,6 +30,16 @@ fn quoted(symbol: &str) -> Option<Subject> {
 fn shares_are_asked_for_by_ticker() {
     assert_eq!(of(Alpaca, "AAPL"), share("AAPL"));
     assert_eq!(of(Yahoo, "BRK-B"), share("BRK.B"));
+    // An exchange's suffix is no US share, whether or not the app knows that exchange's hours.
+    for symbol in ["SHEL.L", "7203.T", "0700.HK"] {
+        assert_eq!(
+            of(Yahoo, symbol),
+            Some(Subject::Listing {
+                symbol: symbol.to_owned(),
+                company: None,
+            })
+        );
+    }
     assert_eq!(of(Alpaca, "AAPL261218C00200000"), share("AAPL"));
     assert_eq!(
         subject(Yahoo, "SIE.DE", Some("Siemens AG")),
@@ -93,6 +103,8 @@ fn a_symbol_is_not_taken_for_what_it_only_spells() {
     assert_eq!(of(Hyperliquid, "HYPE"), coin("HYPE"));
     assert_eq!(of(Yahoo, "API3-USD"), coin("API3"));
     assert_eq!(of(Binance, "XAUUSDT"), quoted("GC=F"));
+    assert_eq!(of(Binance, "EURUSDT"), quoted("EURUSD=X"));
+    assert_eq!(of(DataSource::Bitstamp, "eurusd"), quoted("EURUSD=X"));
     assert_eq!(of(Oanda, "DE30_EUR"), quoted("^GDAXI"));
     assert_eq!(of(Oanda, "JP225_USD"), quoted("^N225"));
     assert_eq!(of(Oanda, "CORN_USD"), None);

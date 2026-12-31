@@ -56,7 +56,7 @@ fn the_same_headline_a_day_later_is_another_story() {
 }
 
 #[test]
-fn a_coin_is_found_by_ticker_as_written_or_name_in_any_case() {
+fn a_coin_is_found_by_ticker_as_written_or_by_name() {
     let name = "Chainlink".to_owned();
     assert!(mentions("LINK rallies", "LINK", Some(&name)));
     assert!(mentions("Why CHAINLINK rallies", "LINK", Some(&name)));
@@ -75,6 +75,16 @@ fn a_coin_is_found_by_ticker_as_written_or_name_in_any_case() {
     ));
     let fork = "Ethereum Classic".to_owned();
     assert!(mentions("Ethereum Classic jumps", "ETC", Some(&fork)));
+}
+
+#[test]
+fn a_name_that_is_an_ordinary_word_counts_only_as_a_name() {
+    let safe = "Safe".to_owned();
+    assert!(mentions("Safe wallet adds recovery", "SAFE", Some(&safe)));
+    assert!(!mentions("A quantum-safe switch", "SAFE", Some(&safe)));
+    // A coin whose name is written small is found however a headline writes it.
+    let hat = "dogwifhat".to_owned();
+    assert!(mentions("Dogwifhat surges", "WIF", Some(&hat)));
 }
 
 #[test]
