@@ -3,6 +3,7 @@ use crate::model::chart;
 use crate::model::chart::context::{QuickOrder, Target};
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::pine::command::NewScript;
+use crate::model::watchlist::WatchlistInstrument;
 use crate::model::{Anchor, IndicatorKey, Tool};
 use degenview_market_core::Kline;
 use eframe::egui::{OutputCommand, pos2, vec2};
@@ -775,6 +776,33 @@ fn remove_indicators_counts_and_takes_the_compared_markets_in_one_undo_step() {
     assert_eq!(rig.chart_mut(chart).overlays.len(), 1, "the market is back");
     rig.workspace.redo(&rig.ctx);
     assert!(rig.chart_mut(chart).overlays.is_empty());
+}
+
+#[test]
+fn remove_indicators_on_a_gauge_leaves_the_waiting_ones_out_of_its_step() {
+    use degenview_market_core::{DataSource, InstrumentId};
+    let mut rig = Rig::new();
+    let chart = rig.chart("BTCUSDT", 100.0);
+    BuiltIn::Ema.set_applied(&mut rig.chart_mut(chart).indicators, true);
+    rig.workspace.add_overlay(
+        chart,
+        InstrumentId::new(DataSource::Binance, "ETHUSDT"),
+        None,
+    );
+    let market = |source, symbol| WatchlistInstrument::from_market(source, symbol, symbol);
+    let gauge = market(DataSource::CoinMarketCap, "fear-greed");
+    let bitcoin = market(DataSource::Binance, "BTCUSDT");
+
+    // Changed as Tab Linking changes them, which is no undo step.
+    rig.workspace.switch_chart_for_fuzz(chart, &gauge, &rig.ctx);
+    rig.workspace.remove_all_indicators(chart);
+    rig.workspace
+        .switch_chart_for_fuzz(chart, &bitcoin, &rig.ctx);
+    assert!(BuiltIn::Ema.applied(&rig.chart_mut(chart).indicators));
+
+    rig.workspace.undo(&rig.ctx);
+    assert_eq!(rig.chart_mut(chart).overlays.len(), 1, "the market is back");
+    assert!(BuiltIn::Ema.applied(&rig.chart_mut(chart).indicators));
 }
 
 #[test]

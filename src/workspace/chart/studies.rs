@@ -59,13 +59,15 @@ impl Chart {
 
 #[cfg(test)]
 mod tests {
-    use crate::model::IndicatorConfig;
     use crate::model::pine::instance::PineInstance;
     use crate::model::pine::script::SavedScript;
     use crate::model::watchlist::WatchlistInstrument;
+    use crate::model::{DrawingCommand, IndicatorConfig};
     use crate::workspace::ChartWorkspace;
     use crate::workspace::chart::Chart;
-    use crate::workspace::test_support::{chart_with_drawings, empty_workspace};
+    use crate::workspace::test_support::{
+        chart_with_drawings, drawing_ids, empty_workspace, rectangle,
+    };
     use degenview_market_core::DataSource;
     use eframe::egui;
 
@@ -131,7 +133,12 @@ mod tests {
         let mut workspace = studied();
         let had = on_chart(&workspace.charts[0]);
         show(&mut workspace, GAUGE);
-        let saved = workspace.persisted();
+        let listed = workspace.chart_summaries().remove(0);
+        assert!(listed.pine_instances.is_empty(), "nothing is applied");
+        assert_eq!(listed.indicators, IndicatorConfig::default());
+        // As the session stores it and iCloud carries it.
+        let stored = serde_json::to_string(&workspace.persisted()).unwrap();
+        let saved = serde_json::from_str(&stored).unwrap();
 
         let mut opened = ChartWorkspace::restored(
             saved,
@@ -148,6 +155,33 @@ mod tests {
         );
         show(&mut opened, BITCOIN);
         assert_eq!(on_chart(&opened.charts[0]), had);
+    }
+
+    #[test]
+    fn a_drawing_on_a_scripts_pane_waits_with_its_script() {
+        let mut workspace = studied();
+        let pane = workspace.charts[0].chart.pine_instances()[0].id;
+        let mut drawing = rectangle(1, 100);
+        drawing.set_pane(Some(pane));
+        workspace
+            .apply_drawing_commands(workspace.charts[0].id, vec![DrawingCommand::Add(drawing)]);
+        show(&mut workspace, GAUGE);
+        workspace.follow_shared_drawings();
+        let stored = workspace.persisted().charts.remove(0);
+        show(&mut workspace, BITCOIN);
+        workspace.follow_shared_drawings();
+        assert_eq!(drawing_ids(&workspace, stored.id), [1]);
+
+        // And for the app started again while the gauge showed.
+        let ctx = egui::Context::default();
+        let mut reopened = empty_workspace(2);
+        reopened
+            .charts
+            .push(Chart::restored(stored, workspace.shared_timeframe, &ctx));
+        reopened.follow_shared_drawings();
+        show(&mut reopened, BITCOIN);
+        reopened.follow_shared_drawings();
+        assert_eq!(drawing_ids(&reopened, reopened.charts[0].id), [1]);
     }
 
     #[test]
