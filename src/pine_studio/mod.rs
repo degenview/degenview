@@ -24,13 +24,12 @@ mod sheets;
 pub mod theme_preview;
 mod workspace;
 
-use crate::clock::now_ms;
 use crate::host::editor_theme::EditorThemeHost;
 use crate::i18n::tr;
 use crate::model::alert::pine::{ChartKey, PineAlertSubscription};
 use crate::model::indicators::catalog::EntryKey;
 use crate::model::pine::instance::PineInstance;
-use crate::model::pine::script::{CompileStatus, LocalScript, ScriptDraft, ScriptId, ScriptType};
+use crate::model::pine::script::{CompileStatus, LocalScript, ScriptId, ScriptType};
 use crate::service::work_queue::Pending;
 use crate::store::SharedStore;
 use crate::store::scripts::ScriptStore;

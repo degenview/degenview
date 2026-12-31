@@ -67,6 +67,8 @@ enum BarMenu {
 }
 
 type BarButton = Button<BarAction, BarMenu>;
+/// One side of the header.
+type BarItems = Vec<Item<BarAction, BarMenu>>;
 
 /// What the header shows.
 #[derive(Default)]
@@ -80,7 +82,7 @@ struct BarState {
     can_add: bool,
 }
 
-fn items(state: &BarState) -> (Vec<Item<BarAction, BarMenu>>, Vec<Item<BarAction, BarMenu>>) {
+fn items(state: &BarState) -> (BarItems, BarItems) {
     let open = state.script_name.is_some();
     let mut script = BarButton::new("script", tr!("Script menu"))
         .icon(Icon::DocText)

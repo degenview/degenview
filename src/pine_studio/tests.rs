@@ -1,5 +1,7 @@
 use super::migrate_swift::parse_swift_index;
 use super::*;
+use crate::clock::now_ms;
+use crate::model::pine::script::ScriptDraft;
 use crate::store::Store;
 use crate::store::indicator_picker::PickerPlace;
 use crate::ui::render_tests::{Screen, gallery_dir};
