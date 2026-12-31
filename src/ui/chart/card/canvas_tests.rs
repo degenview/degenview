@@ -316,10 +316,13 @@ fn price_labels(drawn: &Drawn) -> Vec<(f32, String)> {
 /// count is drawn as its own smaller piece of text, lowered under the line; it reads here as the
 /// subscript digits it stands for.
 pub(super) fn axis_texts(drawn: &Drawn) -> Vec<String> {
+    // The bottom-row clock sits in the last BOTTOM_ROW_HEIGHT points of the card; exclude it
+    // so it is not mistaken for an axis tick label.
+    let bottom_row_top = SIZE.y - super::frame::BOTTOM_ROW_HEIGHT;
     let mut pieces: Vec<&(Pos2, String, f32)> = drawn
         .texts
         .iter()
-        .filter(|(pos, ..)| pos.x > SIZE.x - 90.0)
+        .filter(|(pos, ..)| pos.x > SIZE.x - 90.0 && pos.y < bottom_row_top)
         .collect();
     pieces.sort_by(|a, b| a.0.y.total_cmp(&b.0.y));
     // Labels are many points apart; the pieces of one are within a few.
@@ -429,7 +432,8 @@ fn a_market_cap_chart_writes_its_prices_in_units() {
     harness.source = DataSource::CryptoCap;
     harness.symbol = "TOTAL";
     harness.candles = scaled_series(1.7e10);
-    let (drawn, _) = harness.draw();
+    let (drawn, pointer) = harness.draw();
+    let rect = pointer.rect.expect("chart");
     let labels = axis_texts(&drawn);
     assert!(labels.len() >= 3, "{labels:?}");
     for label in &labels {
@@ -439,7 +443,12 @@ fn a_market_cap_chart_writes_its_prices_in_units() {
         );
     }
     // Nothing on the chart (axis, price tag, legend, hover) writes a sum digit by digit.
-    for (_, text, _) in &drawn.texts {
+    // The bottom-row clock (weekday, date, seconds, time zone) sits in the last ~25 pt of the
+    // card and carries many digits; it is not a chart value, so skip it.
+    for (pos, text, _) in &drawn.texts {
+        if pos.y > rect.bottom() - 25.0 {
+            continue;
+        }
         assert!(
             text.chars().filter(char::is_ascii_digit).count() < 9,
             "{text} is every digit"
@@ -737,10 +746,16 @@ fn the_vertical_grid_stands_on_the_time_labels() {
     let mut harness = Harness::new(ChartCanvas::default());
     let (drawn, pointer) = harness.draw();
     let rect = pointer.rect.expect("chart");
+    // Time-axis labels now sit above the bottom row (Go to + clock), whose height is
+    // BOTTOM_ROW_HEIGHT. Keep the window wide enough to catch them while excluding the row.
     let labels: Vec<f32> = drawn
         .texts
         .iter()
-        .filter(|(pos, text, _)| pos.y > rect.bottom() - 30.0 && is_time_label(text))
+        .filter(|(pos, text, _)| {
+            pos.y > rect.bottom() - 60.0
+                && pos.y <= rect.bottom() - super::frame::BOTTOM_ROW_HEIGHT
+                && is_time_label(text)
+        })
         .map(|(pos, ..)| pos.x)
         .collect();
     assert!(labels.len() >= 3, "{labels:?}");
@@ -798,10 +813,17 @@ fn newest_bar_x(harness: &Harness) -> f32 {
 fn time_axis_xs(harness: &mut Harness) -> (Vec<f32>, Vec<f32>) {
     let (drawn, pointer) = harness.draw();
     let rect = pointer.rect.expect("chart");
+    // The bottom row beneath the time axis (Go to + clock) sits at the card's foot, so time-axis
+    // labels now live higher than rect.bottom() - 30.0. Keep the window wide enough to catch them
+    // while excluding the bottom row itself (the clock's "HH:MM" would otherwise match is_time_label).
     let labels = drawn
         .texts
         .iter()
-        .filter(|(pos, text, _)| pos.y > rect.bottom() - 30.0 && is_time_label(text))
+        .filter(|(pos, text, _)| {
+            pos.y > rect.bottom() - 60.0
+                && pos.y <= rect.bottom() - super::frame::BOTTOM_ROW_HEIGHT
+                && is_time_label(text)
+        })
         .map(|(pos, ..)| pos.x)
         .collect();
     let verticals = drawn

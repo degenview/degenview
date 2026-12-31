@@ -272,6 +272,7 @@ fn time_label_extents(harness: &mut Harness) -> (Vec<(f32, f32)>, f32) {
         match shape {
             egui::Shape::Text(text)
                 if text.pos.y >= below
+                    && text.pos.y <= below + 30.0
                     && super::canvas_tests::is_time_label(text.galley.text()) =>
             {
                 into.push((text.pos.x, text.pos.x + text.galley.size().x));

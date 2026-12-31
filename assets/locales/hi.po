@@ -28318,3 +28318,13 @@ msgstr "मध्यम महत्व की घोषणाएँ"
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
 msgstr "एम्बर रंग में दिखती हैं; महत्वपूर्ण वाली लाल में।"
+
+#: src/ui/chart/card/live_overlays.rs
+msgid "{weekday} {date} {time} {zone}"
+msgstr "{weekday} {date} {time} {zone}"
+
+#: src/ui/chart/card/live_overlays.rs
+msgid "Click to change time zone"
+msgstr "टाइम ज़ोन बदलने के लिए क्लिक करें"
+
+

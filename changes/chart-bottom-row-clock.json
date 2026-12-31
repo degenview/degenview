@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "Charts show a clock below the time axis, in the chart's time zone, beside an enlarged Go to button. Click the clock to pick another time zone.",
+      "es": "Los gráficos muestran un reloj bajo el eje de tiempo, en la zona horaria del gráfico, junto a un botón Ir a fecha agrandado. Haz clic en el reloj para elegir otra zona horaria.",
+      "zh": "图表在时间轴下方显示时钟（遵循图表时区，显示星期、日期、秒、时区），旁边是放大的“转到”按钮。点击时钟可选择其他时区。",
+      "de": "Charts zeigen unterhalb der Zeitachse eine Uhr in der Zeitzone des Charts, daneben eine vergrößerte Schaltfläche „Gehe zu Datum“. Klicken Sie auf die Uhr, um eine andere Zeitzone zu wählen.",
+      "ru": "На графиках ниже временной оси показываются часы в часовом поясе графика, рядом с увеличенной кнопкой «Перейти к дате». Нажмите на часы, чтобы выбрать другой часовой пояс.",
+      "hi": "चार्ट्स में समय अक्ष के नीचे चार्ट के टाइम ज़ोन में घड़ी दिखती है (सप्ताह का दिन, तारीख, सेकंड, टाइम ज़ोन), जिसके पास बड़ा 'जाएं तारीख पर' बटन होता है। टाइम ज़ोन बदलने के लिए घड़ी पर क्लिक करें।",
+      "pl": "Wykresy pokazują zegar poniżej osi czasu, w strefie czasowej wykresu (dzień tygodnia, data, sekundy, strefa czasowa), obok powiększonego przycisku „Przejdź do daty”. Kliknij zegar, aby wybrać inną strefę czasową.",
+      "zh-Hant": "圖表在時間軸下方顯示時鐘（遵循圖表時區，顯示星期、日期、秒、時區），旁邊是放大的「轉到」按鈕。點擊時鐘可選擇其他時區。"
+    }
+  }
+]

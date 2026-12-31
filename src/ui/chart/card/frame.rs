@@ -22,6 +22,10 @@ use crate::ui::chart::time_tag;
 use crate::ui::pine::chart_render::{hover_targets_in_order, target_at};
 use degenview_market_core::market::bucket::Grid;
 
+/// Height of the bottom row beneath the time axis: the "Go to" button on the left, the clock on
+/// the right. Mirrors the time axis height so the card's foot stays balanced.
+pub(super) const BOTTOM_ROW_HEIGHT: f32 = 32.0;
+
 /// A script's output, how it is ordered against the chart, and the instance it belongs to.
 pub(super) type Placed = (Arc<VisualOutput>, VisualOrder, u64);
 
@@ -105,6 +109,9 @@ pub(super) struct FrameLayout<'a> {
     pub main_visible: bool,
     /// Where the market cuts its buckets: the date a bar of a day or longer is written as.
     pub grid: Grid,
+    /// The bottom row beneath the time axis: holds the "Go to" button on the left and the clock on
+    /// the right. Cut from the card's foot so script panes and the plot shrink instead of overlap.
+    pub bottom_row: Rect,
 }
 
 impl FrameLayout<'_> {
@@ -304,6 +311,9 @@ impl ChartCard {
             .maximized_pane
             .filter(|id| pane_specs.iter().any(|pane| pane.id == *id));
         let time_axis_height = style.time_axis_height();
+        // The bottom row beneath the time axis (Go to button + clock) is cut from the card's foot,
+        // so script panes and the plot shrink instead of overlapping it.
+        let bottom_row_height = BOTTOM_ROW_HEIGHT;
         // What stays above a maximized pane: the header, drawn over the card's top, and the time
         // axis under it.
         let heights = chart::canvas::split_panes(
@@ -313,7 +323,7 @@ impl ChartCard {
             top_inset + time_axis_height,
         );
         let pane_total: f32 = heights.panes.iter().sum();
-        let pane_area_top = rect.max.y - pane_total;
+        let pane_area_top = rect.max.y - pane_total - bottom_row_height;
         let rect = Rect::from_min_max(rect.min, Pos2::new(rect.max.x, pane_area_top));
         let mut pane_top = pane_area_top;
         let pane_rects: Vec<Rect> = heights
@@ -425,6 +435,10 @@ impl ChartCard {
         // price chart nothing to draw or to take input: only its time axis (under the header,
         // for a maximized pane) stays.
         let main_visible = plot.height() >= MIN_PLOT_HEIGHT && plot.width() > 0.0;
+        let bottom_row = Rect::from_min_max(
+            Pos2::new(full_rect.min.x, full_rect.bottom() - bottom_row_height),
+            full_rect.max,
+        );
         FrameLayout {
             bars,
             style: *style,
@@ -441,6 +455,7 @@ impl ChartCard {
             maximized,
             main_visible,
             grid: self.grid(data.symbol, data.source),
+            bottom_row,
         }
     }
 
@@ -568,7 +583,7 @@ impl ChartCard {
             painter,
             plot,
             rect.right(),
-            full_rect.bottom(),
+            layout.bottom_row.top(),
             style.scale_line,
         );
         if self

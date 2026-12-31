@@ -23,6 +23,7 @@ use crate::model::chart::viewport::{
 };
 use crate::model::paper::PaperOrderSide;
 use crate::model::pine::instance::{PineInstance, VisualOrder};
+use crate::model::timezone::ChartTimezone;
 use crate::model::{
     Anchor, BollingerSeries, ChartAppearance, IndicatorCache, IndicatorConfig, IndicatorSeries,
     PriceFormat,
@@ -618,6 +619,8 @@ pub struct ChartCard {
     /// picked from the corner menu since it last took them.
     session: SessionMode,
     session_request: Option<SessionMode>,
+    /// The chart time zone picked from the bottom-row clock since the workspace last took it.
+    timezone_request: Option<ChartTimezone>,
 }
 
 /// The bars a price-based type built, with what they were built from.
@@ -755,6 +758,7 @@ impl Default for ChartCard {
             scale_request: None,
             session: SessionMode::Regular,
             session_request: None,
+            timezone_request: None,
         }
     }
 }

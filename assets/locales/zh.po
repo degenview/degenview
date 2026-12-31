@@ -27986,3 +27986,13 @@ msgstr "中重要性公布"
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
 msgstr "以琥珀色标记；重要的以红色标记。"
+
+#: src/ui/chart/card/live_overlays.rs
+msgid "{weekday} {date} {time} {zone}"
+msgstr "{weekday} {date} {time} {zone}"
+
+#: src/ui/chart/card/live_overlays.rs
+msgid "Click to change time zone"
+msgstr "点击更改时区"
+
+
