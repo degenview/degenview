@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 6,
+    "text": {
+      "en": "Pine: a label with a number as its size is drawn at exactly that size, and one with size.auto grows and shrinks with the zoom, as on TradingView. A label.style_label_center above or below a bar now stands as close to it as the other bubbles.",
+      "de": "Pine: Ein Label mit einer Zahl als Größe wird genau in dieser Größe gezeichnet, und eines mit size.auto wächst und schrumpft mit dem Zoom, wie in TradingView. Ein label.style_label_center über oder unter einer Kerze steht jetzt so nah an ihr wie die anderen Sprechblasen.",
+      "es": "Pine: una etiqueta con un número como tamaño se dibuja exactamente a ese tamaño, y una con size.auto crece y se reduce con el zoom, como en TradingView. Una label.style_label_center encima o debajo de una vela queda ahora tan cerca de ella como los demás globos.",
+      "hi": "Pine: जिस लेबल का साइज़ संख्या में दिया गया है वह ठीक उसी साइज़ में बनता है, और size.auto वाला लेबल ज़ूम के साथ बड़ा-छोटा होता है, जैसे TradingView पर। कैंडल के ऊपर या नीचे का label.style_label_center अब बाकी बबल जितना ही पास रहता है।",
+      "pl": "Pine: etykieta z rozmiarem podanym liczbą jest rysowana dokładnie w tym rozmiarze, a z size.auto rośnie i maleje wraz z powiększeniem, jak w TradingView. Etykieta label.style_label_center nad świecą lub pod nią stoi teraz tak blisko niej jak pozostałe dymki.",
+      "ru": "Pine: метка с числовым размером рисуется ровно этим размером, а с size.auto растёт и уменьшается вместе с масштабом, как в TradingView. Метка label.style_label_center над свечой или под ней теперь стоит так же близко к ней, как остальные.",
+      "zh": "Pine：以数字指定大小的标签现在按该大小绘制，size.auto 的标签会随缩放变大变小，与 TradingView 一致。K 线上方或下方的 label.style_label_center 现在与其他气泡离 K 线一样近。",
+      "zh-Hant": "Pine：以數字指定大小的標籤現在按該大小繪製，size.auto 的標籤會隨縮放變大變小，與 TradingView 一致。K 線上方或下方的 label.style_label_center 現在與其他氣泡離 K 線一樣近。"
+    }
+  }
+]
