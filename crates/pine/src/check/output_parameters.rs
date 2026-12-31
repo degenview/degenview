@@ -33,17 +33,20 @@ impl Takes {
     pub fn admits(self, ty: &Ty) -> bool {
         // A `time` is an int.
         use ValueType::{Float, Int, Time};
-        match (self, ty) {
-            (_, Ty::Any) => true,
-            (Self::Number, Ty::Scalar(Int | Float | Time)) => true,
-            (Self::NumberOrBool, Ty::Scalar(Int | Float | Time | ValueType::Bool)) => true,
-            (Self::Int, Ty::Scalar(Int | Time)) => true,
-            (Self::Bool, Ty::Scalar(ValueType::Bool)) => true,
-            (Self::Color, Ty::Scalar(ValueType::Color)) => true,
-            (Self::String, Ty::Scalar(ValueType::String)) => true,
-            (Self::Handle, Ty::Plot | Ty::Hline) => true,
-            _ => false,
-        }
+        matches!(
+            (self, ty),
+            (_, Ty::Any)
+                | (Self::Number, Ty::Scalar(Int | Float | Time))
+                | (
+                    Self::NumberOrBool,
+                    Ty::Scalar(Int | Float | Time | ValueType::Bool)
+                )
+                | (Self::Int, Ty::Scalar(Int | Time))
+                | (Self::Bool, Ty::Scalar(ValueType::Bool))
+                | (Self::Color, Ty::Scalar(ValueType::Color))
+                | (Self::String, Ty::Scalar(ValueType::String))
+                | (Self::Handle, Ty::Plot | Ty::Hline)
+        )
     }
 
     pub fn describe(self) -> &'static str {

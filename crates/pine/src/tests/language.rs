@@ -5901,7 +5901,6 @@ fn builtin_values_have_the_qualifier_tradingview_gives_them() {
 // TradingView's compiler on each of these, measured 2026-12-28.
 #[test]
 fn output_arguments_take_one_type() {
-    let script = |call: &str| format!("//@version=6\nindicator(\"t\")\n{call}\n");
     for call in [
         "plot(\"x\")",
         "plot(close > open)",
@@ -5917,7 +5916,7 @@ fn output_arguments_take_one_type() {
         "l = label.new(0, 1)\nplot(l)",
         "enum E\n    a\nplot(E.a)",
     ] {
-        let codes = diagnostic_codes(&script(call));
+        let codes = diagnostic_codes(call);
         assert!(codes.contains(&"PINE3066".to_owned()), "{call}: {codes:?}");
     }
     for call in [
@@ -5932,7 +5931,7 @@ fn output_arguments_take_one_type() {
         "plot(close, linewidth = math.max(1, 2), show_last = math.round(2.5))",
         "p = plot(close)\nq = plot(open)\nfill(p, q, color.red)",
     ] {
-        let codes = diagnostic_codes(&script(call));
+        let codes = diagnostic_codes(call);
         assert!(codes.is_empty(), "{call}: {codes:?}");
     }
 }
