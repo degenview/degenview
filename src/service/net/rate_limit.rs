@@ -131,6 +131,8 @@ static BINANCE_FUTURES: OnceLock<RateLimiter> = OnceLock::new();
 static BINANCE_OPEN_INTEREST: OnceLock<RateLimiter> = OnceLock::new();
 static BINANCE_SPOT_PAUSE: HostPause = HostPause::new();
 static BINANCE_FUTURES_PAUSE: HostPause = HostPause::new();
+static PIONEX: OnceLock<RateLimiter> = OnceLock::new();
+static PIONEX_PAUSE: HostPause = HostPause::new();
 
 /// A host that refused this address for asking too often and said how long to wait: no request is
 /// sent to it until then.
@@ -244,6 +246,17 @@ pub fn binance(futures: bool) -> &'static RateLimiter {
     } else {
         BINANCE_SPOT.get_or_init(|| RateLimiter::budget(4_800, Duration::from_secs(60)))
     }
+}
+
+/// Pionex lets an address spend 10 of request weight a second (a list of its markets weighs 5, a
+/// page of candles 1). Half of it is left to trading there, whose adapter keeps to the other half.
+pub fn pionex() -> &'static RateLimiter {
+    PIONEX.get_or_init(|| RateLimiter::budget(5, Duration::from_secs(1)))
+}
+
+/// The pause of Pionex's API after it refused this address.
+pub fn pionex_pause() -> &'static HostPause {
+    &PIONEX_PAUSE
 }
 
 /// The pause of Binance's spot API or of its futures API after it refused this address.

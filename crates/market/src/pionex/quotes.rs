@@ -26,7 +26,7 @@ impl QuoteSource for Pionex {
     ) -> Result<Fetched, ProviderError> {
         let url = format!("{BASE_URL}/market/tickers?type={}", kind(market));
         // The caller owns backoff: a refused round is not asked again.
-        let body = self.get(market, &url, Retry::Never)?;
+        let body = self.get(market, &url, 1, Retry::Never)?;
         Ok(Fetched::from(outcome(
             &rows(market, &body, "tickers")?,
             requests,
@@ -53,6 +53,9 @@ fn quote(symbol: &str, row: &Value) -> Option<SourceQuote> {
         previous_day_price: number(row.get("open")).filter(|open| *open > 0.0),
         volume_24h,
         volume_kind: volume_24h.map(|_| volume_kind),
+        // `time` is when the list was made: a market nothing traded in for days has it too.
+        timestamp_ms: row.get("time").and_then(Value::as_i64),
+        trade_time_unknown: true,
         ..SourceQuote::default()
     })
 }
@@ -130,6 +133,7 @@ mod tests {
             (btc.volume_24h, btc.volume_kind),
             (Some(1_780_713_685.8), Some(VolumeKind::QuoteCurrency))
         );
+        assert!(btc.trade_time_unknown);
         let eth = &outcome.quotes["ETHBTC.P"];
         assert_eq!(
             (eth.volume_24h, eth.volume_kind),
