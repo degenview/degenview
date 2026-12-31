@@ -1349,6 +1349,43 @@ fn a_new_bar_does_not_move_a_chart_scrolled_back() {
     assert!(close(f64::from(x_at_time(&rig, 350)), f64::from(before)));
 }
 
+/// A replay cuts the newest bars away: a start picked in history stays where it was picked.
+#[test]
+fn cutting_the_series_holds_a_view_that_was_off_the_newest_bar_on_its_bars() {
+    let mut rig = Rig::new();
+    rig.card.viewport.horizontal.right_offset = 200.0;
+    rig.frames(&[]);
+    let picked = x_at_time(&rig, 150);
+    rig.candles.truncate(151);
+    rig.frames(&[]);
+    assert!(close(f64::from(x_at_time(&rig, 150)), f64::from(picked)));
+}
+
+#[test]
+fn leaving_a_replay_closes_the_empty_space_its_start_left() {
+    let mut rig = Rig::new();
+    rig.card.viewport.horizontal.right_offset = 200.0;
+    rig.frames(&[]);
+    let all = rig.candles.clone();
+    rig.card.set_series_cutoff(Some(all[150].open_time));
+    rig.candles.truncate(151);
+    rig.frames(&[]);
+    rig.card.set_series_cutoff(None);
+    rig.candles = all;
+    rig.frames(&[]);
+    assert_eq!(rig.offset(), 0.0);
+}
+
+#[test]
+fn a_series_cut_to_before_the_view_brings_the_view_to_its_newest_bar() {
+    let mut rig = Rig::new();
+    rig.card.viewport.horizontal.right_offset = 11.0;
+    rig.frames(&[]);
+    rig.candles.truncate(200);
+    rig.frames(&[]);
+    assert_eq!(rig.offset(), 0.0);
+}
+
 #[test]
 fn a_chart_held_on_the_newest_bar_follows_it() {
     let mut rig = Rig::new();
