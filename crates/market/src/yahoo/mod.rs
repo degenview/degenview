@@ -3,7 +3,7 @@
 //!
 //! Its concerns are beside this file: `auth` (the cookie and crumb Yahoo asks of some requests,
 //! and the one place every request is sent through), `wire` (the answers' shapes), `klines`
-//! (candles), `search` (symbol search), `quotes` (watchlist prices), `options` (option
+//! (candles; `daily` and `pair_days` make its days), `search` (symbol search), `quotes` (watchlist prices), `options` (option
 //! chains) and `news` (headlines). The request flow and wire formats are adapted from
 //! yfinance-rs (MIT), see `NOTICE.md`.
 
@@ -12,6 +12,7 @@ mod daily;
 mod klines;
 mod news;
 mod options;
+mod pair_days;
 mod quotes;
 mod search;
 #[cfg(test)]
@@ -28,6 +29,7 @@ use super::venue::options::OptionChains;
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use degenview_market_core::DataSource;
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -42,6 +44,8 @@ pub struct Yahoo {
     /// Until when a handshake that failed is not tried again, in the clock's milliseconds: a
     /// refused host is not asked twice for every request that wants a session.
     handshake_barred_until: std::sync::atomic::AtomicI64,
+    /// The finished days of the currency pairs asked for, by symbol.
+    pair_days: Mutex<HashMap<String, pair_days::Kept>>,
 }
 
 impl Yahoo {
@@ -52,6 +56,7 @@ impl Yahoo {
             session: Mutex::default(),
             refresh: Mutex::default(),
             handshake_barred_until: std::sync::atomic::AtomicI64::new(i64::MIN),
+            pair_days: Mutex::default(),
         }
     }
 }

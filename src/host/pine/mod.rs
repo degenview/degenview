@@ -624,7 +624,7 @@ fn construct(symbol: &str, candles: Vec<Kline>, now_ms: i64) -> Vec<Kline> {
 
 /// The market a symbol of a script names: `SOURCE:SYMBOL` is that source's (every provider's
 /// prefix and the US exchanges', as the watchlists and the symbol picker read them: Alpaca's with
-/// keys saved, else Yahoo Finance's), and a bare symbol is read by `market::venue::bare` (a
+/// a login for it, else Yahoo Finance's), and a bare symbol is read by `market::venue::bare` (a
 /// crypto market cap, a well-known US share, else Binance's, the chart's default source). A
 /// session the ticker names ([`session_choice`]) is carried with the market.
 fn resolve_symbol(symbol: &str) -> Option<VenueSymbol> {

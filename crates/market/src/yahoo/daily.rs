@@ -1,6 +1,6 @@
-//! What Yahoo's daily rows need before they are days: the rows of a future or currency pair told
-//! apart, filled and repaired from half hours ([`Yahoo::repair_days`]), which a fetch asks for
-//! once, and a day dropped whose session has not opened.
+//! What Yahoo's daily rows need before they are days: the rows of a future told apart, filled and
+//! repaired from half hours ([`Yahoo::repair_days`]), which a fetch asks for once, and a day
+//! dropped whose session has not opened. A currency pair's days are made in `pair_days`.
 
 use super::Yahoo;
 use super::klines::{DAY_MS, close_ms, earliest_start_ms, lead_ms};
@@ -12,9 +12,6 @@ use std::cell::OnceCell;
 
 /// From where the forex trading day opens, 17:00 New York, to midnight there.
 const EVENING_MS: i64 = 7 * 3_600_000;
-
-/// How many half hours after its trading day opened a pair's row can still start over.
-const RESTART_HALF_HOURS: i64 = 6;
 
 /// How far past a range's end an evening's daily row may be dated: over a weekend and a holiday.
 pub(super) const EVENING_DATE_AHEAD_MS: i64 = 4 * DAY_MS;
@@ -120,30 +117,27 @@ fn copied_volumes(days: &[Kline]) -> impl Iterator<Item = usize> + use<'_> {
     (1..days.len()).filter(|&i| days[i].volume > 0.0 && days[i].volume == days[i - 1].volume)
 }
 
-/// The trading days of a future or currency pair, and how one is made from half hours.
+/// The trading days of a future, and how one is made from half hours.
 ///
 /// A future's exchange holiday has no day of its own: what trades then is the next day's
 /// (Yahoo's row of 2026-11-27 opens where Wednesday evening did). The New York stock exchanges'
 /// holidays stand for them.
-struct ForexDays<'a> {
+struct FutureDays<'a> {
     symbol: &'a str,
     grid: Grid,
-    is_future: bool,
 }
 
-impl<'a> ForexDays<'a> {
+impl<'a> FutureDays<'a> {
     /// `None` for any other market.
     fn of(symbol: &'a str, grid: Grid) -> Option<Self> {
-        let contract = DataSource::Yahoo.contract(symbol)?;
-        grid.is_forex_day().then(|| Self {
-            symbol,
-            grid,
-            is_future: contract.kind == ContractKind::Future,
-        })
+        DataSource::Yahoo
+            .contract(symbol)
+            .filter(|contract| contract.kind == ContractKind::Future)?;
+        grid.is_forex_day().then_some(Self { symbol, grid })
     }
 
     fn has_day(&self, day: i64) -> bool {
-        forex::is_trading_day(day) && !(self.is_future && session::is_holiday(day))
+        forex::is_trading_day(day) && !session::is_holiday(day)
     }
 
     /// The date of the day that takes what trades at `t_ms`.
@@ -177,17 +171,16 @@ impl<'a> ForexDays<'a> {
     }
 }
 
-/// A future's or currency pair's next trading day opens in the evening, but for the first
-/// hours Yahoo's days can have one row for the two. A future's starts over with the new
-/// session's prices and volume (measured 2026-12-23 on `ES=F`, `GC=F` and `CL=F`: 22:50 UTC
-/// the whole day, 23:40 the new session, 01:30 both). That row is stamped with the finished
-/// day's midnight or with the time of its last trade, which is the new day's, and so is a
-/// row still holding the finished day (a pair's is London's day, which ends two hours later).
-/// The stamp therefore does not say which day the row holds; its prices, held against the
-/// half hours of both, do ([`day_held`]). The row gets that day's date and the other day is
-/// made from its half hours, which equal Yahoo's day but for a volume a few per cent short
-/// and a close that is the last trade, not the settlement. Where the request fails, or the row
-/// cannot be told, the days stay as they came and this is false.
+/// A future's next trading day opens in the evening, but for the first hours Yahoo's days can
+/// have one row for the two. It starts over with the new session's prices and volume (measured
+/// 2026-12-23 on `ES=F`, `GC=F` and `CL=F`: 22:50 UTC the whole day, 23:40 the new session, 01:30
+/// both). That row is stamped with the finished day's midnight or with the time of its last trade,
+/// which is the new day's, and so is a row still holding the finished day. The stamp therefore
+/// does not say which day the row holds; its prices, held against the half hours of both, do
+/// ([`day_held`]). The row gets that day's date and the other day is made from its half hours,
+/// which equal Yahoo's day but for a volume a few per cent short and a close that is the last
+/// trade, not the settlement. Where the request fails, or the row cannot be told, the days stay as
+/// they came and this is false.
 fn part_the_evening_session(
     symbol: &str,
     grid: Grid,
@@ -195,7 +188,7 @@ fn part_the_evening_session(
     half_hours: &HalfHours,
     now: i64,
 ) -> bool {
-    let Some(calendar) = ForexDays::of(symbol, grid) else {
+    let Some(calendar) = FutureDays::of(symbol, grid) else {
         return true;
     };
     // Only in the evening: later, a day Yahoo has no row for is one it skips.
@@ -223,13 +216,11 @@ fn part_the_evening_session(
     let (Some(done), current) = (made(finished), made(today)) else {
         return false;
     };
-    // The day before says whether a future's days and half hours are one contract's. A pair has
-    // no contracts, and its day differs from the half hours' by being London's.
+    // The day before says whether the days and the half hours are one contract's.
     let apart = days
         .iter()
         .rev()
         .nth(1)
-        .filter(|_| calendar.is_future)
         .and_then(|row| {
             Some(contracts_apart(
                 row,
@@ -237,20 +228,9 @@ fn part_the_evening_session(
             ))
         })
         .unwrap_or(0.0);
-    // A pair's row can start over after its day opened, with only what traded from there.
-    let parts: Option<Vec<Kline>> = (!calendar.is_future).then(|| {
-        let opened = forex::day_open_ms(today);
-        (1..=RESTART_HALF_HOURS)
-            .filter_map(|n| {
-                let from = opened + n * Timeframe::MINUTE_30.nominal_ms();
-                let at = halves.partition_point(|half| half.open_time < from);
-                calendar.made(&halves[at..], today)
-            })
-            .collect()
-    });
     let Some(held) = days
         .last()
-        .and_then(|row| day_held(row, &done, current.as_ref(), parts.as_deref(), apart))
+        .and_then(|row| day_held(row, &done, current.as_ref(), apart))
     else {
         return false;
     };
@@ -264,10 +244,6 @@ fn part_the_evening_session(
             days.extend(current);
         }
         Held::Opened => days.extend([done, calendar.dated(row, today)]),
-        Held::Begun => {
-            days.push(done);
-            days.extend(current);
-        }
     }
     true
 }
@@ -278,8 +254,6 @@ enum Held {
     Finished,
     /// The one that opened this evening.
     Opened,
-    /// A part of the one that opened: the row started over after it did.
-    Begun,
 }
 
 /// How far Yahoo's day `row` lies from the same day made of half hours, `made`. Around a roll its
@@ -302,39 +276,17 @@ fn contracts_apart(row: &Kline, made: &Kline) -> f64 {
 /// Yahoo's days may have rolled since. It is the new day's row where its high and low are that
 /// session's, to within an eighth of the finished day's range.
 ///
-/// A pair's row can also hold only a part of the new day: it starts again at 23:00 UTC, an hour
-/// or two after its day opened (measured 2026-12-30). `parts` are the new session from each half
-/// hour a row can start over at, `None` for a future. Such a row lies inside the new session's
-/// prices and not at the finished day's, and is smaller than half the finished day's range or has
-/// the high and low of one of them.
-///
 /// Else it is the finished day's if its high and low are that day's, or it spans at least half
 /// that day's range.
-fn day_held(
-    row: &Kline,
-    done: &Kline,
-    current: Option<&Kline>,
-    parts: Option<&[Kline]>,
-    apart: f64,
-) -> Option<Held> {
+fn day_held(row: &Kline, done: &Kline, current: Option<&Kline>, apart: f64) -> Option<Held> {
     let range = done.high - done.low;
     let off_by =
         |day: &Kline, by: f64| (row.high - day.high - by).abs() + (row.low - day.low - by).abs();
     let off = |day: &Kline| off_by(day, 0.0).min(off_by(day, apart));
     let near = |day: &Kline| off(day) <= range / 8.0;
     let spans_half = row.high - row.low >= range / 2.0;
-    let begun = |current: &Kline| {
-        parts.is_some_and(|parts| {
-            !near(done)
-                && row.high <= current.high + range / 8.0
-                && row.low >= current.low - range / 8.0
-                && (!spans_half || parts.iter().any(near))
-        })
-    };
     if current.is_some_and(|current| near(current) && off(current) < off(done)) {
         Some(Held::Opened)
-    } else if current.is_some_and(begun) {
-        Some(Held::Begun)
     } else {
         (near(done) || spans_half).then_some(Held::Finished)
     }
@@ -357,13 +309,13 @@ fn price_the_latest_days(
     if priceless.is_empty() {
         return;
     }
-    if let Some(calendar) = ForexDays::of(symbol, grid) {
+    if let Some(calendar) = FutureDays::of(symbol, grid) {
         let today = calendar.date_of(now);
         let date = |day: &Kline| calendar.date_of(day.open_time);
         // Yahoo has a row of a holiday's own now and then: it holds none of the next day.
         let held_date = |day: &Kline| {
             let own = day.open_time.div_euclid(DAY_MS);
-            if calendar.is_future && session::is_holiday(own) {
+            if session::is_holiday(own) {
                 own
             } else {
                 date(day)

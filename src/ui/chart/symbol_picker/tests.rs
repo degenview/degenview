@@ -3,6 +3,7 @@ use crate::model::portfolio::card::CardKind;
 use crate::model::watchlist::quote::Freshness;
 use crate::service::discovery::coin_index::CoinIndex;
 use crate::service::discovery::names::Listed;
+use crate::service::keychain::shared_stores::SharedStores;
 use crate::service::watchlist_quotes::{
     Config, QuoteAccess, QuoteProvider, Supply, WatchlistQuoteBook, WatchlistQuoteCoordinator,
 };
@@ -885,6 +886,7 @@ fn the_previews_button_opens_a_stocks_option_chain() {
 
 #[test]
 fn the_source_chosen_for_a_stock_lists_its_chain() {
+    let _stores = SharedStores::take();
     let mut rig = Rig::new(1100.0, "");
     rig.picker.set_scope(Scope::Options);
     assert_eq!(
@@ -925,6 +927,7 @@ fn a_venue_narrows_the_list_to_one_exchange() {
 
 #[test]
 fn a_stock_needs_an_alpaca_key_before_it_opens() {
+    let _stores = SharedStores::take();
     let mut rig = Rig::new(1100.0, "aapl");
     // Tests run with no key saved.
     assert_eq!(rig.names(), ["AAPL — Apple Inc."]);
@@ -939,6 +942,7 @@ fn a_stock_needs_an_alpaca_key_before_it_opens() {
 
 #[test]
 fn opening_an_oanda_market_without_credentials_prompts_for_oanda_settings() {
+    let _stores = SharedStores::take();
     let mut rig = Rig::new(1100.0, "eurusd");
     assert_eq!(rig.names(), ["EUR_USD"]);
     assert!(
@@ -1931,6 +1935,7 @@ fn what_the_list_holds_is_ignored_outside_a_watchlists_picker() {
 
 #[test]
 fn a_prefixed_query_searches_the_symbol_on_that_venue_alone() {
+    let _stores = SharedStores::take();
     for mode_open in [
         (|picker: &mut SymbolPicker| picker.open("", None)) as fn(&mut SymbolPicker),
         |picker| picker.open_add(),
