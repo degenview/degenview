@@ -685,8 +685,8 @@ pub(super) fn paint(
     for mesh in screen.band_meshes.iter().chain(&screen.shade_meshes) {
         painter.add(Shape::mesh(mesh.clone()));
     }
-    for color_box in &screen.boxes {
-        painter.rect_filled(color_box.rect, 0.0, series::color(color_box.color));
+    if let Some(mesh) = &screen.box_mesh {
+        painter.add(Shape::mesh(mesh.clone()));
     }
     for candle in &screen.candles {
         paint_candle(painter, candle);
