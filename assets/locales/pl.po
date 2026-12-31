@@ -30657,31 +30657,31 @@ msgstr "Logi wyczyszczone"
 msgid "New messages appear here as the script writes them."
 msgstr "Nowe komunikaty pojawiają się tutaj, gdy skrypt je zapisuje."
 
-#: src/pine_studio/dock.rs
+#: src/pine_studio/dock/mod.rs
 msgid "Update on chart"
 msgstr "Zaktualizuj na wykresie"
 
-#: src/pine_studio/dock.rs
+#: src/pine_studio/dock/mod.rs
 msgid "Save the script and update it on the chart"
 msgstr "Zapisz skrypt i zaktualizuj go na wykresie"
 
-#: src/pine_studio/dock.rs
+#: src/pine_studio/dock/mod.rs
 msgid "Add the script to the focused chart"
 msgstr "Dodaj skrypt do wybranego wykresu"
 
-#: src/pine_studio/dock.rs
+#: src/pine_studio/dock/mod.rs
 msgid "Script menu"
 msgstr "Menu skryptu"
 
-#: src/pine_studio/dock.rs
+#: src/pine_studio/dock/mod.rs
 msgid "Close the Pine Editor"
 msgstr "Zamknij edytor Pine"
 
-#: src/pine_studio/dock.rs
+#: src/pine_studio/dock/mod.rs
 msgid "Open in New Window"
 msgstr "Otwórz w nowym oknie"
 
-#: src/pine_studio/dock.rs
+#: src/pine_studio/dock/mod.rs
 msgid "Editor Settings…"
 msgstr "Ustawienia edytora…"
 

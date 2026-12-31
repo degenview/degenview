@@ -28151,31 +28151,31 @@ msgstr "Logs gelöscht"
 msgid "New messages appear here as the script writes them."
 msgstr "Neue Meldungen erscheinen hier, sobald das Skript sie schreibt."
 
-#: src/pine_studio/dock.rs
+#: src/pine_studio/dock/mod.rs
 msgid "Update on chart"
 msgstr "Im Chart aktualisieren"
 
-#: src/pine_studio/dock.rs
+#: src/pine_studio/dock/mod.rs
 msgid "Save the script and update it on the chart"
 msgstr "Skript speichern und im Chart aktualisieren"
 
-#: src/pine_studio/dock.rs
+#: src/pine_studio/dock/mod.rs
 msgid "Add the script to the focused chart"
 msgstr "Skript zum ausgewählten Chart hinzufügen"
 
-#: src/pine_studio/dock.rs
+#: src/pine_studio/dock/mod.rs
 msgid "Script menu"
 msgstr "Skriptmenü"
 
-#: src/pine_studio/dock.rs
+#: src/pine_studio/dock/mod.rs
 msgid "Close the Pine Editor"
 msgstr "Pine Editor schließen"
 
-#: src/pine_studio/dock.rs
+#: src/pine_studio/dock/mod.rs
 msgid "Open in New Window"
 msgstr "In neuem Fenster öffnen"
 
-#: src/pine_studio/dock.rs
+#: src/pine_studio/dock/mod.rs
 msgid "Editor Settings…"
 msgstr "Editor-Einstellungen …"
 

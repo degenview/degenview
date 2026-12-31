@@ -29773,31 +29773,31 @@ msgstr "Журналы очищены"
 msgid "New messages appear here as the script writes them."
 msgstr "Новые сообщения появляются здесь по мере того, как скрипт их пишет."
 
-#: src/pine_studio/dock.rs
+#: src/pine_studio/dock/mod.rs
 msgid "Update on chart"
 msgstr "Обновить на графике"
 
-#: src/pine_studio/dock.rs
+#: src/pine_studio/dock/mod.rs
 msgid "Save the script and update it on the chart"
 msgstr "Сохранить скрипт и обновить его на графике"
 
-#: src/pine_studio/dock.rs
+#: src/pine_studio/dock/mod.rs
 msgid "Add the script to the focused chart"
 msgstr "Добавить скрипт на выбранный график"
 
-#: src/pine_studio/dock.rs
+#: src/pine_studio/dock/mod.rs
 msgid "Script menu"
 msgstr "Меню скрипта"
 
-#: src/pine_studio/dock.rs
+#: src/pine_studio/dock/mod.rs
 msgid "Close the Pine Editor"
 msgstr "Закрыть редактор Pine"
 
-#: src/pine_studio/dock.rs
+#: src/pine_studio/dock/mod.rs
 msgid "Open in New Window"
 msgstr "Открыть в новом окне"
 
-#: src/pine_studio/dock.rs
+#: src/pine_studio/dock/mod.rs
 msgid "Editor Settings…"
 msgstr "Настройки редактора…"
 
