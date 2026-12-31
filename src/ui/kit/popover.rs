@@ -404,24 +404,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn asking_whether_a_popover_is_up_survives_repaint_requests_from_other_threads() {
-        use std::sync::atomic::{AtomicBool, Ordering};
+    fn asking_whether_a_popover_is_up_survives_other_threads_writing_to_the_context() {
         let ctx = Context::default();
-        let stop = std::sync::Arc::new(AtomicBool::new(false));
-        let worker = std::thread::spawn({
-            let (ctx, stop) = (ctx.clone(), stop.clone());
+        let asking = std::thread::spawn({
+            let ctx = ctx.clone();
             move || {
-                while !stop.load(Ordering::Relaxed) {
-                    ctx.request_repaint();
+                for _ in 0..200_000 {
+                    assert!(!is_open(&ctx));
                 }
             }
         });
-        // A second lock inside the first stops here: egui's debug build panics after 10 s.
-        for _ in 0..200_000 {
-            assert!(!is_open(&ctx));
+        // A second lock inside the first stops both threads: egui's debug build panics after 10 s.
+        // The write stands for a worker's `request_repaint`, which takes the same lock but keeps the
+        // cause of every request until the next frame. None is drawn here, so those filled memory.
+        while !asking.is_finished() {
+            ctx.data_mut(|_| ());
         }
-        stop.store(true, Ordering::Relaxed);
-        worker.join().expect("the worker");
+        asking.join().expect("the thread that asks");
     }
 
     fn window() -> Rect {
