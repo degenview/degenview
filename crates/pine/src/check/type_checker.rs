@@ -7,6 +7,7 @@ use super::builtin_overloads;
 use super::builtin_types::{self, value_type_name};
 use super::callables::{Callables, Given, NoFit, Resolution};
 use super::constant_types;
+use super::handed_parameters;
 use super::name_check;
 use super::series::builtin_call_varies;
 use super::types::{Ty, TyId, Types, qualifier_fits};
@@ -619,17 +620,15 @@ impl TypeChecker {
                             .type_ref
                             .as_ref()
                             .map(|reference| Ty::from_ref(reference, &self.enums));
+                        // A typed parameter with no qualifier takes `series` values, as
+                        // TradingView's compiler reads it in the body, unless it is handed on.
+                        let qualifier = parameter.qualifier.or_else(|| {
+                            (!handed_parameters::is_handed_on(&parameter.name, body))
+                                .then_some(Qualifier::Series)
+                        });
                         let value = match declared {
-                            // A typed parameter with no qualifier takes `series` values, as
-                            // TradingView's compiler reads it in the body.
-                            Some(Ty::Scalar(kind)) => Inferred::Known(
-                                kind,
-                                Some(parameter.qualifier.unwrap_or(Qualifier::Series)),
-                            ),
-                            Some(ty @ Ty::Enum(_)) => self.inferred_of(
-                                &ty,
-                                Some(parameter.qualifier.unwrap_or(Qualifier::Series)),
-                            ),
+                            Some(Ty::Scalar(kind)) => Inferred::Known(kind, qualifier),
+                            Some(ty @ Ty::Enum(_)) => self.inferred_of(&ty, qualifier),
                             Some(ty) => self.inferred_of(&ty, None),
                             None => Inferred::Unknown(None),
                         };

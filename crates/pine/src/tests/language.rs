@@ -2651,6 +2651,23 @@ fn an_assignment_cannot_pass_a_declared_qualifier() {
 }
 
 #[test]
+fn a_typed_parameter_handed_to_a_call_may_be_simple() {
+    // TradingView types `a` `simple` where the body passes it where only `simple` values fit.
+    for body in [
+        "simple int y = a\n    ta.ema(close, a)",
+        "while close > open\n        simple int y = a\n        break\n    ta.ema(close, a)",
+        "b = math.abs(a) + 1\n    simple int y = a\n    ta.ema(close, b)",
+        "simple int y = a\n    if close > open\n        ta.ema(close, a)",
+    ] {
+        let source = format!("f(int a) =>\n    {body}\nplot(f(1))");
+        let found = error_messages(&source, "PINE3031");
+        assert!(found.is_empty(), "{source}: {found:?}");
+    }
+    let source = "f(int a) =>\n    simple int y = a\n    ta.ema(close, 2) + y\nplot(f(1))";
+    assert_eq!(error_messages(source, "PINE3031").len(), 1);
+}
+
+#[test]
 fn plot_linestyle_takes_a_reassigned_variable_that_stays_fixed() {
     let head = "x = plot.linestyle_solid\n";
     for (body, refused) in [

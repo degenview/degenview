@@ -137,7 +137,9 @@ workers that fetch candles.
   decides them; a `for` is `series`, a `while` at least `simple`. A builtin that changes whatever it
   is given (`ta.*`, `time()`, `math.random()`) makes the assigned value `series`. A variable
   declared `const` or `simple` cannot be raised past it (`PINE3031`), and a typed parameter without
-  a qualifier is `series`.
+  a qualifier is `series`. Where the body hands it (or a value made from
+  it) to a call it is unknown: TradingView makes it `simple` if only that fits there (measured
+  2026-12-31).
   Reading a variable's history (`x[1]`, also `x[0]`) makes the variable itself `series` from there
   on. Lines that only give `na` bring no qualifier; a scalar type written over `na` alone is
   `simple`. An `if` or `switch` value whose first condition is an input stays `input` even with
