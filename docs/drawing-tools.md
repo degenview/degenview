@@ -317,6 +317,17 @@ is selected or moves: a press places a point.
   selected.
 - **Ctrl/⌘-click** adds or takes away; **Ctrl/⌘-drag** of a body moves a copy of the selection.
   Shift does not build a selection ([measuring](#measuring-with-shift)).
+- **Ctrl/⌘-drag of empty chart** draws a selection box (`marquee.rs`). It selects what it
+  touches, not only what lies wholly inside: whatever a click would pick a drawing by (lines,
+  outlines, labels, text, surfaces that are the drawing), so not the inside of an unfilled or
+  filled rectangle. It **adds** to the selection; an empty box keeps it; Escape mid-drag puts back
+  what was selected. It takes the drawings of the pane it began on, hidden and other-timeframe
+  ones excepted, locked ones included. A box begun on a drawing copies instead. Measured on
+  TradingView's charting library demo (2026-12-31).
+- With several selected, the floating toolbar sets line, fill, border and text colour, width and
+  line style on every unlocked one that has it (`Look` in `menu.rs`). Drawings that differ show a
+  two-colour swatch or "Mixed". One drag of a picker is one undo step, and it changes no tool's
+  defaults.
 - A locked drawing is selected but does not move: the drag pans.
 - A drag or an arrow move is stored with `ReplaceUnchanged`: only if its drawings are still what
   it started from, so an undo, another Mac or an MCP client is not written over. The preview
@@ -626,16 +637,17 @@ the chart as they are and survives a reload. Here `ChartWorkspace::remember_rest
 restyled drawing's whole `DrawingStyle` as the tool's default. A restyle is a
 `DrawingCommand::Style`: from the toolbar, Paste style, and the dialog on OK when its user chose a
 look there (`DrawingProperties::has_new_look`; moving an anchor or editing the text is none, and
-after Forget default only a later change counts). `DrawingTemplateStore::remember` compares with the
-stored defaults, not a tab's copy of them.
+after Forget default only a later change counts). A toolbar restyle of several selected drawings sets
+no default (`remember: false`). `DrawingTemplateStore::remember` compares with the stored defaults, not
+a tab's copy of them.
 
 **Taking a restyle back is a restyle too** (measured on TradingView's Trading Platform demo,
 2026-12-31, on a trend line). Undo gives the next line the look it puts back on the drawing, not the
 default from before: with a line at 4 px and the default at 1 px, set that line to 3 px and undo, and
 the next line is 4 px. Redo gives it 3 px again. So the undo step records which drawings got a
 chosen look (`DrawingPatch::restyling`), and stepping through it either way remembers what it puts
-on them; undoing a move, an add, a delete or an edit that is no restyle (an MCP client's) changes no
-default. The dialog's Cancel does the same after a look was changed in it: with a 4 px line and a
+on them; undoing a move, an add, a delete, a restyle of several or an edit that is no restyle (an MCP
+client's) changes no default. The dialog's Cancel does the same after a look was changed in it: with a 4 px line and a
 2 px default, pick 1 px and Cancel, and the next line is 4 px. Cancel without a change leaves the
 default alone, and so does Cancel after "Make default" or "Forget default" there
 (`DrawingProperties::cancel_restores_look`; those two have no TradingView twin and are not undone).

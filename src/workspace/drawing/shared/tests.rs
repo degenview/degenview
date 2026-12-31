@@ -144,6 +144,7 @@ fn undoing_a_shared_drawings_restyle_takes_the_tools_default_along() {
         vec![DrawingCommand::Style {
             id: drawn,
             drawing: wide,
+            remember: true,
         }],
     );
     assert_eq!(next_width(&mut workspace), before + 4.0);

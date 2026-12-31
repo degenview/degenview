@@ -28086,6 +28086,10 @@ msgstr "Ya existe una plantilla con ese nombre. Al sustituirla, toma el aspecto 
 msgid "Replaced “{name}”."
 msgstr "Sustituida “{name}”."
 
+#: src/ui/drawing/layer/menu.rs
+msgid "Mixed"
+msgstr "Varios"
+
 #: src/ui/pine/logs_view/mod.rs
 msgid "Logs cleared"
 msgstr "Registros borrados"

@@ -165,11 +165,16 @@ impl DrawingPatch {
         inverse
     }
 
-    /// A later restyle of one drawing that counts as part of this step.
-    pub fn then_restyled(&mut self, drawing: &Drawing) {
-        let id = drawing.stored_id();
-        if let Some(change) = self.changes.iter_mut().find(|change| change.id == id) {
-            change.after = Some(drawing.clone());
+    /// A later restyle that counts as part of this step: each drawing ends where `later` leaves
+    /// it, and one this step had not changed yet joins it. A restyle moves nothing, so the order
+    /// stays this step's.
+    pub fn then(&mut self, later: Self) {
+        self.restyled.extend(later.restyled);
+        for change in later.changes {
+            match self.changes.iter_mut().find(|own| own.id == change.id) {
+                Some(own) => own.after = change.after,
+                None => self.changes.push(change),
+            }
         }
     }
 

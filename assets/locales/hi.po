@@ -28184,6 +28184,10 @@ msgstr "इस नाम का टेम्पलेट पहले से म
 msgid "Replaced “{name}”."
 msgstr "“{name}” बदला गया।"
 
+#: src/ui/drawing/layer/menu.rs
+msgid "Mixed"
+msgstr "मिश्रित"
+
 #: src/ui/pine/logs_view/mod.rs
 msgid "Logs cleared"
 msgstr "लॉग साफ़ किए गए"

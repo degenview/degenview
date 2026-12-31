@@ -254,3 +254,17 @@ fn the_editor_of_a_text_not_yet_added_floats_over_its_own_pane() {
     let frame = DrawingFrame::new(&rig.drawings, rig.tool, None, rig.next_id);
     assert_eq!(rig.layer.overlay_pane(&frame), Some(PANE));
 }
+
+#[test]
+fn what_is_abandoned_with_its_pane_leaves_the_chart_to_the_pointer() {
+    let mut rig = on_pane();
+    rig.modifiers = Modifiers::COMMAND;
+    rig.move_to(POINTS[0]);
+    rig.press(POINTS[0]);
+    rig.move_to(POINTS[1]);
+    assert_eq!(rig.layer.engaged_pane(), Some(Some(PANE)));
+    // The pane is removed under the held box: the card abandons it and must be free to run the
+    // layer on the pane under the pointer again.
+    rig.layer.abandon();
+    assert_eq!(rig.layer.engaged_pane(), None);
+}

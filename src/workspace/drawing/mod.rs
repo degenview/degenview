@@ -446,6 +446,7 @@ impl ChartWorkspace {
                     DrawingCommand::Style {
                         id: drawing_id,
                         drawing,
+                        remember: true,
                     }
                 } else {
                     DrawingCommand::Replace {
