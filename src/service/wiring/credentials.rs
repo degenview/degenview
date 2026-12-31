@@ -37,7 +37,7 @@ impl KeychainCredentials<'static> {
                 bitpanda: ApiKeyStore::bitpanda(),
                 twelvedata: ApiKeyStore::twelvedata(),
             },
-            |name| std::env::var(name).ok(),
+            api_keys::process_env,
         )
     }
 }

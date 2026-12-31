@@ -1514,8 +1514,8 @@ Code: `service::alpaca_sign_in` (the flow), `service::keychain::api_keys`
   `es.nico.degenview.alpaca`). `key_stamp(Alpaca)` combines both stores, so what waits for an Alpaca
   login (search, quotes, the stock shortcuts' source) sees either arrive or go.
 - **Is there a login?** `api_keys::alpaca_configured` (may ask the Keychain for attributes, for a worker)
-  and `alpaca_known_with` (atomics, for a frame) count the environment's keys, as the lookup that signs a
-  request does; so do `oanda_configured`, `tiingo_configured` and `twelvedata_configured`. Only what shows,
+  and, for a frame, `stock_source` and `alpaca_known_missing` (atomics) count the environment's keys,
+  as the lookup that signs a request does; so do `oanda_configured`, `tiingo_configured` and `twelvedata_configured`. Only what shows,
   saves or removes a *saved* key asks a store (`is_configured`, `key_stamp`): Settings' forms and
   badges, and the Setup Assistant, which tells the environment's apart with `from_environment`.
 - **Dividends and splits** (`degenview-fundamentals`, ≥ 0.1.2) take the same login: `SavedKeys::auth`

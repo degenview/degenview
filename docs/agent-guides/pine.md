@@ -1061,7 +1061,7 @@ workers that fetch candles.
 and the symbol picker read, so a script can name every market they list: `BINANCE:ETHUSDT`, a pair
 joined as TradingView writes it where the venue writes it apart (`COINBASE:BTCUSD`,
 `venue::pair_from_tradingview`), `NASDAQ:AAPL` (the US
-exchanges are Alpaca's with keys saved, else Yahoo Finance's, which needs none), `CRYPTOCAP:TOTAL3`, and bare symbols as `venue::bare` reads them, the same inside a formula:
+exchanges are Alpaca's with a login, saved or the environment's, else Yahoo Finance's, which needs none), `CRYPTOCAP:TOTAL3`, and bare symbols as `venue::bare` reads them, the same inside a formula:
 `TOTAL` or `BTC.D` for the crypto market caps, a `^` index on Yahoo, a well-known US share or fund
 (`market::well_known`: `AAPL`, `SPY`, as TradingView reads them, `DIA` the fund and not the coin),
 and any other is Binance's, as written; a prefix nothing serves resolves to nothing and the script gets

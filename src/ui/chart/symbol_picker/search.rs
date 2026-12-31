@@ -1129,7 +1129,7 @@ mod tests {
 
     #[test]
     fn the_popular_stocks_open_on_yahoo_until_alpaca_keys_are_known_to_be_saved() {
-        // Tests never see a saved key.
+        let _stores = crate::service::keychain::shared_stores::SharedStores::take();
         let stocks: Vec<_> = popular()
             .into_iter()
             .filter(|hit| hit.source.trades_us_session())

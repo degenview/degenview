@@ -685,6 +685,17 @@ fn holder(source: DataSource) -> Option<&'static dyn KeyHolder> {
     }
 }
 
+/// The process environment, as every key lookup of the app reads it. A test that holds the shared
+/// stores sees none of the developer's own keys, so it says what is set up; a live test, which
+/// holds nothing, signs with them.
+pub fn process_env(name: &str) -> Option<String> {
+    #[cfg(test)]
+    if super::shared_stores::held() {
+        return None;
+    }
+    std::env::var(name).ok()
+}
+
 /// How the key `source` needs stands as far as the app knows, or `None` for a source that needs
 /// none. Reads atomics only: no lock, no Keychain, so a frame may call it. `configured` is unknown
 /// until a worker has [`sample_key`]d it or the key was used or saved.
@@ -706,7 +717,7 @@ pub fn stock_source() -> DataSource {
     if alpaca_known_with(
         AlpacaCredentialsStore::shared_if_made(),
         AlpacaSignInStore::shared_if_made(),
-        &|name| std::env::var(name).ok(),
+        &process_env,
     ) {
         DataSource::Alpaca
     } else {
@@ -726,15 +737,16 @@ pub fn stock_source_looked_up() -> DataSource {
 }
 
 /// Whether [`alpaca_credentials`] has a login to give: a saved sign-in, saved keys or the
-/// environment's. For anything that only needs to know (Pine Studio's preview, the MCP server).
-/// The first answer reads the Keychain items' attributes, never their secrets, so it never
-/// prompts; the stores keep it, so asking again costs nothing. Whether a login is *saved*, which
-/// Settings shows and can remove, is a question for the stores.
+/// environment's. For a worker that only needs to know (the MCP server, a script's symbols); a
+/// frame asks [`alpaca_known_missing`] or [`stock_source`]. The first answer reads the Keychain
+/// items' attributes, never their secrets, so it never prompts; the stores keep it, so asking
+/// again costs nothing. Whether a login is *saved*, which Settings shows and can remove, is a
+/// question for the stores.
 pub fn alpaca_configured() -> bool {
     alpaca_configured_with(
         AlpacaCredentialsStore::shared(),
         AlpacaSignInStore::shared(),
-        &|name| std::env::var(name).ok(),
+        &process_env,
     )
 }
 
@@ -759,6 +771,28 @@ pub fn alpaca_known_with(
     sign_in.is_some_and(|store| is_saved(store.stamp()))
         || keys.is_some_and(|store| is_saved(store.stamp()))
         || alpaca_from_env(env).is_some()
+}
+
+/// Whether it is known that there is no Alpaca login: both stores have looked and found nothing,
+/// and the environment has none. Asks the Keychain nothing, so a frame may ask; while nothing has
+/// looked it is `false`, and the first request, on its worker, finds out.
+pub fn alpaca_known_missing() -> bool {
+    alpaca_known_missing_with(
+        AlpacaCredentialsStore::shared_if_made(),
+        AlpacaSignInStore::shared_if_made(),
+        &process_env,
+    )
+}
+
+fn alpaca_known_missing_with(
+    keys: Option<&AlpacaCredentialsStore>,
+    sign_in: Option<&AlpacaSignInStore>,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> bool {
+    let is_absent = |stamp: KeyStamp| stamp.configured == Some(false);
+    keys.is_some_and(|store| is_absent(store.stamp()))
+        && sign_in.is_some_and(|store| is_absent(store.stamp()))
+        && alpaca_from_env(env).is_none()
 }
 
 /// The Alpaca key id and secret the user saved in Settings, else the environment's. Only the
@@ -806,15 +840,13 @@ pub fn alpaca_credentials() -> Option<AlpacaAuth> {
     alpaca_credentials_with(
         AlpacaCredentialsStore::shared(),
         AlpacaSignInStore::shared(),
-        &|name| std::env::var(name).ok(),
+        &process_env,
     )
 }
 
 /// [`alpaca_keys_with`] over the app's store and process environment.
 pub fn alpaca_keys() -> Option<(String, String)> {
-    alpaca_keys_with(AlpacaCredentialsStore::shared(), &|name| {
-        std::env::var(name).ok()
-    })
+    alpaca_keys_with(AlpacaCredentialsStore::shared(), &process_env)
 }
 
 /// Whether [`oanda_credentials`] has a login to give, saved or the environment's. Like
@@ -861,9 +893,7 @@ fn oanda_from_env(env: &dyn Fn(&str) -> Option<String>) -> Option<OandaCredentia
 }
 
 pub fn oanda_credentials() -> Option<OandaCredentials> {
-    oanda_credentials_with(OandaCredentialsStore::shared(), &|name| {
-        std::env::var(name).ok()
-    })
+    oanda_credentials_with(OandaCredentialsStore::shared(), &process_env)
 }
 
 /// The CoinMarketCap key to send: the saved one, else the environment.
@@ -883,7 +913,7 @@ pub fn bitpanda_api_key_with(
 }
 
 pub fn bitpanda_api_key() -> Option<String> {
-    bitpanda_api_key_with(ApiKeyStore::bitpanda(), &|name| std::env::var(name).ok())
+    bitpanda_api_key_with(ApiKeyStore::bitpanda(), &process_env)
 }
 
 /// The Twelve Data key to send: the saved one, else the environment.
@@ -895,7 +925,7 @@ pub fn twelvedata_api_key_with(
 }
 
 pub fn twelvedata_api_key() -> Option<String> {
-    twelvedata_api_key_with(ApiKeyStore::twelvedata(), &|name| std::env::var(name).ok())
+    twelvedata_api_key_with(ApiKeyStore::twelvedata(), &process_env)
 }
 
 /// The Tiingo token to send: the saved one, else the environment.
@@ -907,14 +937,14 @@ pub fn tiingo_api_key_with(
 }
 
 pub fn tiingo_api_key() -> Option<String> {
-    tiingo_api_key_with(ApiKeyStore::tiingo(), &|name| std::env::var(name).ok())
+    tiingo_api_key_with(ApiKeyStore::tiingo(), &process_env)
 }
 
 /// Whether the environment alone gives `source` a complete credential, the way the providers'
 /// fallback reads it. The saved keys are not asked, so the setup assistant can tell a key that
 /// was supplied from outside the app from one the user typed in.
 pub fn from_environment(source: DataSource) -> bool {
-    from_environment_with(source, &|name| std::env::var(name).ok())
+    from_environment_with(source, &process_env)
 }
 
 fn from_environment_with(source: DataSource, env: &dyn Fn(&str) -> Option<String>) -> bool {
@@ -1427,10 +1457,20 @@ mod tests {
                     from_env,
                     "{case}"
                 );
+                assert!(!alpaca_known_missing_with(None, None, &env), "{case}");
+                assert!(
+                    !alpaca_known_missing_with(Some(&keys), Some(&sign_in), &env),
+                    "nothing has looked: {case}"
+                );
                 assert_eq!(
                     alpaca_configured_with(&keys, &sign_in, &env),
                     has_login,
                     "{case}"
+                );
+                assert_eq!(
+                    alpaca_known_missing_with(Some(&keys), Some(&sign_in), &env),
+                    !has_login,
+                    "looked: {case}"
                 );
                 assert_eq!(reads.load(Ordering::SeqCst), 0, "no secret read: {case}");
             }

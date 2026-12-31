@@ -11,9 +11,18 @@ use super::api_keys::{
 };
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::oanda::OandaCredentials;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
 
 static SHARED_STORES: Mutex<()> = Mutex::new(());
+static HELD: AtomicBool = AtomicBool::new(false);
+
+/// Whether a test holds the stores. While one does, the environment's keys are not read either
+/// ([`super::api_keys::process_env`]), on any thread: the developer's own would be a login the
+/// test did not save.
+pub(super) fn held() -> bool {
+    HELD.load(Ordering::Acquire)
+}
 
 pub(crate) struct SharedStores {
     _exclusive: MutexGuard<'static, ()>,
@@ -25,6 +34,7 @@ impl SharedStores {
         let held = Self {
             _exclusive: lock(&SHARED_STORES),
         };
+        HELD.store(true, Ordering::Release);
         held.reset();
         held
     }
@@ -72,5 +82,6 @@ impl SharedStores {
 impl Drop for SharedStores {
     fn drop(&mut self) {
         self.reset();
+        HELD.store(false, Ordering::Release);
     }
 }
