@@ -6,6 +6,7 @@
 use super::Resolved;
 use crate::model::encoding::base64_encode;
 use crate::service::net::current::{refresh_if_stale, route};
+use crate::service::net::timed::TimedStream;
 use std::io::{self, Read, Write};
 use std::net::{IpAddr, TcpStream};
 use std::time::Duration;
@@ -35,11 +36,11 @@ pub enum TunnelError {
 
 /// A connection to `host:port`: through the proxy in force unless it skips this host. Blocks; it
 /// may refresh the system's proxy first.
-pub fn dial(host: &str, port: u16, timeout: Duration) -> Result<TcpStream, TunnelError> {
+pub fn dial(host: &str, port: u16, timeout: Duration) -> Result<TimedStream, TunnelError> {
     refresh_if_stale();
     match route(host) {
         Some(proxy) => open(&proxy, host, port, timeout),
-        None => connect(host, port, timeout).map_err(TunnelError::Connect),
+        None => dial_directly(host, port, timeout).map_err(TunnelError::Connect),
     }
 }
 
@@ -49,36 +50,38 @@ pub fn open(
     host: &str,
     port: u16,
     timeout: Duration,
-) -> Result<TcpStream, TunnelError> {
+) -> Result<TimedStream, TunnelError> {
     let handshake = match proxy.spec.protocol {
         ProxyProtocol::Http => http_connect,
         ProxyProtocol::Socks5 | ProxyProtocol::Socks5h => socks5,
         ProxyProtocol::Https => return Err(TunnelError::Unsupported("HTTPS")),
         _ => return Err(TunnelError::Unsupported("SOCKS4")),
     };
-    let mut stream = connect(&proxy.spec.host, proxy.spec.port, timeout)?;
+    let mut stream = dial_directly(&proxy.spec.host, proxy.spec.port, timeout)?;
     let credentials = proxy
         .spec
         .username
         .as_deref()
         .map(|user| (user, proxy.spec.password.as_deref().unwrap_or_default()));
-    handshake(&mut stream, host, port, credentials)?;
+    handshake(&mut stream, host, port, credentials).map_err(|error| match error {
+        TunnelError::Proxy(error) if error.kind() == io::ErrorKind::WouldBlock => {
+            TunnelError::Proxy(io::Error::new(io::ErrorKind::TimedOut, "no answer in time"))
+        }
+        error => error,
+    })?;
     Ok(stream)
 }
 
-/// A plain TCP connection with `timeout` for the connect and for each read and write after.
-fn connect(host: &str, port: u16, timeout: Duration) -> io::Result<TcpStream> {
+/// A plain TCP connection, past any proxy, with `timeout` for the connect and for each read and
+/// write after. For [`dial`], and for a program that runs on this computer or near it.
+pub fn dial_directly(host: &str, port: u16, timeout: Duration) -> io::Result<TimedStream> {
     let mut last = None;
     for address in crate::service::net::dns::resolve(host, port, timeout)?
         .into_iter()
         .take(4)
     {
         match TcpStream::connect_timeout(&address, timeout) {
-            Ok(stream) => {
-                stream.set_read_timeout(Some(timeout))?;
-                stream.set_write_timeout(Some(timeout))?;
-                return Ok(stream);
-            }
+            Ok(stream) => return TimedStream::new(stream, timeout),
             Err(error) => last = Some(error),
         }
     }
@@ -86,7 +89,7 @@ fn connect(host: &str, port: u16, timeout: Duration) -> io::Result<TcpStream> {
 }
 
 fn http_connect(
-    stream: &mut TcpStream,
+    stream: &mut TimedStream,
     host: &str,
     port: u16,
     credentials: Option<(&str, &str)>,
@@ -130,7 +133,7 @@ fn http_connect(
 }
 
 fn socks5(
-    stream: &mut TcpStream,
+    stream: &mut TimedStream,
     host: &str,
     port: u16,
     credentials: Option<(&str, &str)>,

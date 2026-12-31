@@ -58,13 +58,12 @@ pub(super) fn run(
     }
     let bare = host.trim_start_matches('[').trim_end_matches(']');
     let (socket, _) = ws::dial(bare, *port).map_err(ImportError::Network)?;
-    socket.set_nonblocking(true)?;
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
     runtime.block_on(async {
         let work = async {
-            let socket = TcpStream::from_std(socket)?;
+            let socket = TcpStream::from_std(socket.into_nonblocking())?;
             if settings.encrypts() {
                 let name = ServerName::try_from(bare.to_owned())
                     .map_err(|_| ImportError::Network("not a server name".to_owned()))?;

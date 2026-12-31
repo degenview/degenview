@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "On Windows, live prices from online sources and Interactive Brokers no longer lose their connection now and then because a message arrived at an unlucky moment, which in rare cases could also crash the app.",
+      "de": "Unter Windows verlieren Live-Kurse aus Online-Quellen und von Interactive Brokers nicht mehr gelegentlich die Verbindung, weil eine Nachricht in einem ungünstigen Moment eintraf; in seltenen Fällen konnte das auch die App zum Absturz bringen.",
+      "es": "En Windows, los precios en vivo de fuentes en línea y de Interactive Brokers ya no pierden la conexión de vez en cuando porque un mensaje llegue en un mal momento; en casos raros, eso también podía cerrar la aplicación de forma inesperada.",
+      "hi": "Windows पर, किसी संदेश के गलत पल पर पहुँचने से ऑनलाइन स्रोतों और Interactive Brokers की लाइव कीमतों का कनेक्शन अब कभी-कभार नहीं टूटता; दुर्लभ मामलों में इससे ऐप क्रैश भी हो सकता था।",
+      "pl": "W systemie Windows ceny na żywo ze źródeł internetowych i z Interactive Brokers nie tracą już od czasu do czasu połączenia, gdy wiadomość nadejdzie w niefortunnym momencie; w rzadkich przypadkach mogło to też spowodować awarię aplikacji.",
+      "ru": "В Windows соединение с онлайн-источниками котировок и Interactive Brokers больше не обрывается время от времени из-за сообщения, пришедшего в неудачный момент; в редких случаях это могло привести и к сбою приложения.",
+      "zh": "在 Windows 上，来自在线数据源和 Interactive Brokers 的实时价格不再因消息在不巧的时刻到达而偶尔断开连接；此前在极少数情况下还会导致应用崩溃。",
+      "zh-Hant": "在 Windows 上，來自線上資料來源和 Interactive Brokers 的即時價格不再因訊息在不巧的時刻到達而偶爾斷線；先前在極少數情況下還會導致應用程式當機。"
+    }
+  }
+]

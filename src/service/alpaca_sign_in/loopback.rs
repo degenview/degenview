@@ -5,6 +5,7 @@
 //! callback of its own `state` and nothing else.
 
 use crate::i18n::tr;
+use crate::service::net::timed::TimedStream;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -73,11 +74,8 @@ impl Listener {
 }
 
 /// Answers one connection. `Some` only for the callback of `state`.
-fn serve(mut stream: TcpStream, state: &str) -> Option<Answer> {
-    // Accepted sockets may inherit the listener's non-blocking mode.
-    stream.set_nonblocking(false).ok()?;
-    stream.set_read_timeout(Some(REQUEST_TIMEOUT)).ok()?;
-    stream.set_write_timeout(Some(REQUEST_TIMEOUT)).ok()?;
+fn serve(stream: TcpStream, state: &str) -> Option<Answer> {
+    let mut stream = TimedStream::new(stream, REQUEST_TIMEOUT).ok()?;
     let mut request = Vec::new();
     let mut chunk = [0u8; 1024];
     while request.len() < MAX_REQUEST_BYTES && !request.windows(4).any(|end| end == b"\r\n\r\n") {

@@ -59,6 +59,13 @@ to the program that is its local symbol with the root padded to six (`bars::cont
 - With no port saved the app tries `127.0.0.1` on **7496** (TWS live), **7497** (TWS paper),
   **4001** (Gateway live) and **4002** (Gateway paper), in that order. A saved host and port are the
   only address tried. The connection is direct (no proxy), as it is a program on the same computer.
+  A saved host's name is looked up as every other is, so by the DNS server when DNS over HTTPS is on,
+  but for local names ([Network proxy](network-proxy.md)).
+- The client is handed a socket of the app's (`gateway::stream::ProgramStream`, through
+  `ClientBuilder::connector`), not left to open its own: `ibapi` waits by the socket's time-out,
+  once a second, which on Windows can lose what arrives just then and overwrite memory
+  ([Network proxy](network-proxy.md#how-it-reaches-the-code), `net::timed`). A write waits for as
+  long as the connection lasts, as a request cut short would garble the next.
 - Client ids 4300 to 4309, the first the program does not refuse as in use.
 - A failed connection is believed for 4 s, so a picker search without TWS running does not retry at
   every key press. Nothing reaches the person unless they asked for Interactive Brokers: the picker

@@ -27,7 +27,7 @@ pub(in crate::service) use bypass::is_local;
 pub(in crate::service::net) use bypass::{check as check_hosts, is_simple_name, split};
 pub use config::{Protocol, ProxyConfig, ProxyError, ProxyMode};
 pub use status::{Active, ProxyProblem, Status};
-pub(in crate::service) use tunnel::dial;
+pub(in crate::service) use tunnel::{dial, dial_directly};
 
 /// The system's own proxy setting. Reading it blocks.
 pub(in crate::service::net) fn system_proxy() -> Option<SystemProxy> {

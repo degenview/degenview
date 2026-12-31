@@ -98,7 +98,7 @@ fn a_bracketed_ipv6_target_is_dialled() {
     };
     let port = listener.local_addr().unwrap().port();
     let thread = std::thread::spawn(move || listener.accept().unwrap());
-    connect("[::1]", port, WAIT).unwrap();
+    dial_directly("[::1]", port, WAIT).unwrap();
     thread.join().unwrap();
 }
 
@@ -326,6 +326,28 @@ fn a_proxy_that_is_down_is_an_error_not_a_hang() {
     )
     .unwrap_err();
     assert!(matches!(error, TunnelError::Proxy(_)), "{error}");
+}
+
+#[test]
+fn a_proxy_that_never_answers_is_said_to() {
+    let (hang_up, held) = std::sync::mpsc::channel::<()>();
+    let (port, thread) = serve(move |_stream| {
+        let _ = held.recv();
+    });
+    let error = open(
+        &proxy(ProxyProtocol::Http, port, None),
+        "a.example",
+        443,
+        Duration::from_millis(500),
+    )
+    .unwrap_err();
+    assert!(
+        matches!(&error, TunnelError::Proxy(why) if why.kind() == io::ErrorKind::TimedOut),
+        "{error}"
+    );
+    assert_eq!(error.to_string(), "proxy: no answer in time");
+    drop(hang_up);
+    thread.join().unwrap();
 }
 
 #[test]

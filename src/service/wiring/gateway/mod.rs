@@ -18,6 +18,7 @@ mod fake_tests;
 mod fake_tws;
 mod lookup;
 mod options;
+mod stream;
 
 pub use config::{Connection, KEY as CONNECTION_KEY};
 
@@ -220,7 +221,11 @@ fn connect(wanted: &Connection) -> Result<(Client, String), Error> {
     let mut failure = None;
     for address in wanted.addresses() {
         for id in CLIENT_IDS {
-            match Client::connect(&address, id) {
+            let open = {
+                let address = address.clone();
+                move || stream::ProgramStream::open(&address)
+            };
+            match Client::builder().connector(open).client_id(id).connect() {
                 Ok(client) => {
                     // Real-time prices where the account has them, delayed where it has not.
                     let _ = client.switch_market_data_type(MarketDataType::DelayedFrozen);
