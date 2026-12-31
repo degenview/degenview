@@ -240,10 +240,12 @@ impl ChartCard {
         self.legend_press.holds(ctx, &self.legend_covered)
     }
 
-    /// Whether the pointer was last frame on a row, its pill or the legend's toggle.
-    pub(super) fn legend_has_pointer(&self, ctx: &egui::Context) -> bool {
-        ctx.pointer_latest_pos()
-            .is_some_and(|at| self.legend_covered.iter().any(|rect| rect.contains(at)))
+    /// Whether the pointer was last frame on a row, its pill or the legend's toggle, and nothing
+    /// lies over it there (a menu, the drawing toolbar of the chart beside this one).
+    pub(super) fn legend_has_pointer(&self, ui: &egui::Ui) -> bool {
+        self.legend_covered
+            .iter()
+            .any(|rect| ui.rect_contains_pointer(*rect))
     }
 
     /// The script whose settings popover is up, so its row keeps its buttons.

@@ -617,6 +617,15 @@ and keeps its name and id; a rename onto a used name stays an error. They are se
 appearance templates and share only the naming rules. Like the chart templates, the store re-reads
 the table before every write and refuses to write over a row it cannot decode.
 
+**Where the floating toolbar stands** (`toolbar_corner` in `ui/drawing/layer/menu.rs`): centred
+above the selection, or below it when there is no room, inside the plot. One wider than its plot
+keeps to the plot's right edge, clear of the price axis, and reaches over what is on the left (the
+chart beside it, the tool rail) as far as the window goes; only then does it cover the axis and what
+is right of it. In a window narrower than the toolbar its controls go on in further rows. It is an
+area above every chart of the window, so a press on it, dragged or not, is never a neighbouring
+chart's. A frame whose controls changed size (another selection, a table's cell picked) is laid out
+again before it is shown, so the toolbar never appears off its place first. It cannot be dragged.
+
 The floating toolbar of one selected, unlocked drawing starts with a **Templates** button, as on
 TradingView: "Save as template…" (a small dialog, `ui/drawing/template_save.rs`, with the same
 "Replace …?" question as the properties dialog), "Reset to the default style" and the tool's saved

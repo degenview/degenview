@@ -10,7 +10,10 @@ use crate::workspace::chart::snapshot::select_tests::{Rig, SIZE};
 use crate::workspace::test_support::{empty_workspace, rectangle};
 use degenview_chart_core::grid::{PRESETS, reading_order};
 use degenview_market_core::{DataSource, InstrumentId};
-use eframe::egui::{PointerButton, Pos2, pos2, vec2};
+use eframe::egui::{
+    Event, Id, Modifiers, MouseWheelSource, MouseWheelUnit, PointerButton, Pos2, Rect, TouchPhase,
+    pos2, vec2,
+};
 
 /// A drawn grid that a screen reader can be asked about.
 fn rig(symbols: &[&str]) -> Rig {
@@ -417,4 +420,195 @@ fn the_toolbar_templates_menu_saves_applies_and_goes_back_to_the_built_in_look()
     click(&mut rig, "Templates");
     click(&mut rig, "My rectangle");
     assert_eq!(style(&rig), wide);
+}
+
+// MARK: The drawing toolbar over the grid
+
+/// A table pinned a little into the plot of chart `chart` and selected, one of its cells too: the
+/// drawing with the widest toolbar.
+fn select_a_table(rig: &mut Rig, chart: usize) {
+    let id = 700 + chart as u64;
+    let at = crate::model::Anchor {
+        time_ms: 0,
+        price: 100.0,
+    };
+    let mut table =
+        crate::model::Drawing::build(Tool::Table, id, &[at], Tool::Table.default_style())
+            .expect("a table");
+    if let Some(crate::model::Geometry::Table(table)) = table.geometry_mut() {
+        table.screen = Some(crate::model::annotation::table::ScreenAnchor { x: 0.3, y: 0.4 });
+    }
+    let index = rig.workspace.chart_index(rig.ids[chart]).expect("chart");
+    rig.workspace.charts[index].drawings.shown_mut().push(table);
+    rig.workspace.select_drawings(rig.ids[chart], vec![id]);
+    rig.settle();
+    let whole = drawing_toolbar(rig);
+    let cell = pos2(
+        rig.at(chart, (0.3, 0.0)).x + 40.0,
+        whole.bottom() + 8.0 + 12.0,
+    );
+    rig.press(cell);
+    rig.release(cell);
+    rig.settle();
+    let with_cell = drawing_toolbar(rig);
+    assert!(
+        with_cell.width() > whole.width() || with_cell.height() > whole.height(),
+        "the cell's controls were added: {whole:?} {with_cell:?}"
+    );
+}
+
+fn drawing_toolbar(rig: &Rig) -> Rect {
+    rig.ctx
+        .memory(|memory| memory.area_rect(Id::unique("drawing-toolbar")))
+        .expect("the toolbar is shown")
+}
+
+fn click(rig: &mut Rig, at: Pos2) {
+    rig.press(at);
+    rig.release(at);
+    rig.settle();
+}
+
+#[test]
+fn every_control_of_the_drawing_toolbar_can_be_clicked_in_any_chart_of_a_grid() {
+    use crate::i18n::{Locale, tr, with_locale};
+    let window = Rect::from_min_size(Pos2::ZERO, SIZE);
+    let symbols = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT"];
+    let mut past_its_chart = 0;
+    for locale in [Locale::ENGLISH, Locale::PSEUDO] {
+        for count in [1, 2, 4] {
+            for chart in 0..count {
+                with_locale(locale, || {
+                    let case = format!("{locale:?}, chart {chart} of {count}");
+                    let mut rig = rig(&symbols[..count]);
+                    select_a_table(&mut rig, chart);
+                    let toolbar = drawing_toolbar(&rig);
+                    assert!(window.contains_rect(toolbar), "{case}: {toolbar:?}");
+                    past_its_chart += usize::from(!rig.frame_of(chart).contains_rect(toolbar));
+                    let others: Vec<_> = (0..count).map(|other| rig.view_of(other)).collect();
+                    let focused = rig.workspace.resolved_focused_id();
+
+                    // The first control and the last, wherever they lie.
+                    let first = rig.label_at(tr!("Templates"));
+                    click(&mut rig, first);
+                    assert!(
+                        rig.words
+                            .iter()
+                            .any(|word| word == tr!("Reset to the default style")),
+                        "{case}: the first button opens its menu"
+                    );
+                    click(&mut rig, first);
+                    assert_eq!(drawing_toolbar(&rig), toolbar, "{case}: it stays put");
+                    let last = rig.label_at(tr!("Delete"));
+                    assert!(toolbar.contains(first) && toolbar.contains(last), "{case}");
+                    // A drag along it is not the pan of a chart under it.
+                    let edge = toolbar.left_center() + vec2(2.0, 0.0);
+                    rig.drag(edge, edge + vec2(0.0, 60.0));
+                    click(&mut rig, last);
+                    assert_eq!(rig.drawings_of(chart), 0, "{case}: the last one deletes");
+
+                    let after: Vec<_> = (0..count).map(|other| rig.view_of(other)).collect();
+                    assert_eq!(others, after, "{case}: no chart was moved");
+                    assert_eq!(rig.workspace.resolved_focused_id(), focused, "{case}");
+                });
+            }
+        }
+    }
+    assert!(past_its_chart > 0, "some toolbar is wider than its chart");
+}
+
+#[test]
+fn the_drawing_toolbar_is_in_its_place_in_the_first_frame_of_a_selection() {
+    let mut rig = rig(&["BTCUSDT", "ETHUSDT"]);
+    select_a_table(&mut rig, 1);
+    let index = rig.workspace.chart_index(rig.ids[1]).expect("chart");
+    let mut locked = rig.workspace.charts[index].drawings[0].clone();
+    locked.set_locked(true);
+    // Fewer controls, then all of them again: the size of the other set is never used to place it.
+    for drawing in [locked.clone(), {
+        locked.set_locked(false);
+        locked
+    }] {
+        rig.workspace.charts[index].drawings.shown_mut()[0] = drawing;
+        rig.frame(Vec::new());
+        let first = drawing_toolbar(&rig);
+        rig.settle();
+        assert_eq!(first, drawing_toolbar(&rig));
+    }
+}
+
+#[test]
+fn in_a_window_narrower_than_the_drawing_toolbar_its_controls_go_on_in_further_rows() {
+    let mut rig = rig(&["BTCUSDT"]);
+    select_a_table(&mut rig, 0);
+    let one_row = drawing_toolbar(&rig).height();
+    rig.size.x = 700.0;
+    rig.settle();
+    let toolbar = drawing_toolbar(&rig);
+    assert!(Rect::from_min_size(Pos2::ZERO, rig.size).contains_rect(toolbar));
+    assert!(toolbar.height() > one_row * 1.5, "{toolbar:?}");
+
+    let first = rig.label_at("Templates");
+    click(&mut rig, first);
+    assert!(
+        rig.words
+            .iter()
+            .any(|word| word == "Reset to the default style")
+    );
+    click(&mut rig, first);
+    let last = rig.label_at("Delete");
+    assert!(last.y > first.y + one_row / 2.0, "it is in another row");
+    click(&mut rig, last);
+    assert_eq!(rig.drawings_of(0), 0);
+}
+
+#[test]
+fn the_wheel_over_the_drawing_toolbar_leaves_the_chart_under_it_alone() {
+    let mut rig = rig(&["BTCUSDT", "ETHUSDT"]);
+    rig.workspace.add_script(
+        rig.ids[1],
+        crate::model::pine::command::NewScript::new(
+            None,
+            "Plain",
+            "//@version=6\nindicator(\"Plain\", overlay = true)\nplot(close)",
+        ),
+    );
+    select_a_table(&mut rig, 0);
+    let index = rig.workspace.chart_index(rig.ids[0]).expect("chart");
+    let pin = |rig: &mut Rig, y: f32| {
+        let drawing = &mut rig.workspace.charts[index].drawings.shown_mut()[0];
+        if let Some(crate::model::Geometry::Table(table)) = drawing.geometry_mut() {
+            table.screen = Some(crate::model::annotation::table::ScreenAnchor { x: 0.3, y });
+        }
+        rig.settle();
+        drawing_toolbar(rig)
+    };
+    // The table goes where its toolbar lies over the script's row in the other chart's legend.
+    let row = rig.card(1).legend_rects()[0];
+    let (upper, lower) = (pin(&mut rig, 0.4), pin(&mut rig, 0.6));
+    let height = (lower.top() - upper.top()) / 0.2;
+    let toolbar = pin(&mut rig, 0.4 + (row.center().y - upper.center().y) / height);
+    let over = row.left_center() + vec2(8.0, 0.0);
+    assert!(toolbar.contains(over), "{toolbar:?} {row:?}");
+
+    let wheel = |rig: &mut Rig| {
+        rig.frame(vec![Event::PointerMoved(over)]);
+        rig.frame(Vec::new());
+        rig.frame(vec![Event::MouseWheel {
+            unit: MouseWheelUnit::Line,
+            delta: vec2(0.0, -5.0),
+            phase: TouchPhase::Move,
+            modifiers: Modifiers::NONE,
+            source: MouseWheelSource::Unknown,
+        }]);
+        rig.settle();
+    };
+    let view = rig.view_of(1);
+    wheel(&mut rig);
+    assert_eq!(rig.view_of(1), view, "the toolbar has the pointer");
+    // With the toolbar gone the row leaves the wheel to its chart.
+    rig.workspace.select_drawings(rig.ids[0], Vec::new());
+    rig.settle();
+    wheel(&mut rig);
+    assert_ne!(rig.view_of(1), view);
 }
