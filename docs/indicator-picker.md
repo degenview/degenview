@@ -1,6 +1,6 @@
 # Indicator picker, catalog and bundled indicators
 
-The picker modal that adds an indicator to a chart and opens a script in Pine Studio, the one
+The picker modal that adds an indicator to a chart and opens a script in the Pine Editor, the one
 catalog every add-indicator surface draws from, the Pine indicators that ship inside the app, and the
 rules for adding one.
 
@@ -23,7 +23,7 @@ opens the picker, owned by `ChartWorkspace::indicator_picker` and shown beside
 the symbol picker. It adds to the **focused** chart (`ChartWorkspace::indicator_target` names it;
 a portfolio card is not a target) through `apply_indicator_action`, so undo is one step.
 
-- **Sidebar**: Yours (Favorites, Recents, My scripts, Open Pine Studio), Built-in
+- **Sidebar**: Yours (Favorites, Recents, My scripts, Open Pine Editor), Built-in
   (Overlays, Separate pane), Library (Discover, All indicators), Families. Counts sit on the right.
   Searching lists matches across every section (`sections::search_blocks`) and ignores the sidebar.
   Discover is a fixed "Popular" row and the rest in a seeded order (the Shuffle button bumps the

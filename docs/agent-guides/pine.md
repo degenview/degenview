@@ -1,5 +1,30 @@
 # Pine and Pine Studio guidance
 
+## Editor docked beside a chart
+
+A chart tab docks the editor at its right (`workspace::code_editor`, `pine_studio::dock`), as
+TradingView's Pine Editor. It opens from the toolbar's Pine Editor button, an indicator's Source code
+button or menu, Pine logs' "Source code", and every "Open Pine Editor" link on a chart tab. It is a
+`PineStudio` in dock mode, so saving, the script watch, sheets and the unsaved-changes question are
+the Pine Studio tab's.
+
+- Measured on TradingView (web, 2026-12-31): the panel covers the right side at full height, is
+  resized by its left edge, and its `…` menu offers "Open editor: New window / New tab".
+- The header has the script's menu, Add to chart (Update on chart once the focused chart runs the
+  script; both save first), Save, `…` and ✕. Under the code, the problems chip shows the list.
+- No preview chart, inputs, report, debugger, profiler or assistant: those are in the tab. Open in
+  New Tab or New Window moves the open script there, unsaved typing and undo history included
+  (`take_open` / `adopt_open`), and closes the panel.
+- ✕ and the toolbar button only hide the panel. Closing the chart tab asks about unsaved text in
+  its own editor; quitting asks about every draft, as for the tab.
+- Each editor is independent: two with one script behave as the editor and an outside writer do (a
+  clean one reloads, a dirty one asks). Anything that reaches "the editor" must reach every one of
+  them (`TabContent::pine_mut`, `McpTabs::each_pine_editor`).
+- While a field of the panel has the keyboard the chart's shortcuts are off and ⌘S saves the script.
+- Preferences are its own (`pineStudio.dock`, device-local): the script opened last, the width and
+  the problems list. It never writes the tab's `pineStudio.layout`. An open panel is restored with
+  its tab (`PersistedWorkspace::pine_editor`).
+
 ## Pine Studio preview chart
 
 The preview is a `ChartCard` with `set_preview`: a workspace chart's header (no drag handle or

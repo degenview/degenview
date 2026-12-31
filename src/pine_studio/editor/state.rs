@@ -63,6 +63,13 @@ impl EditorState {
         }
     }
 
+    /// Keeps the field's cursor and undo history apart from those of another editor that has the
+    /// same script open (the Pine Studio tab, a chart's docked editor).
+    pub(in crate::pine_studio) fn owned_by(mut self, studio: u64) -> Self {
+        self.id = self.id.with(studio);
+        self
+    }
+
     /// The text field's id, for whatever hands the keyboard back to it.
     pub(in crate::pine_studio) fn focus_id(&self) -> Id {
         self.id

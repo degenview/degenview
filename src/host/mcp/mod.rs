@@ -56,8 +56,9 @@ pub trait McpTabs {
     /// Calls `visit` with every chart workspace, in tab order, and whether it is the focused tab.
     fn each_workspace(&self, visit: impl FnMut(&ChartWorkspace, bool));
 
-    /// The first answer `find` gives, asking each open Pine Studio in turn.
-    fn find_in_pine_studios<R>(&self, find: impl FnMut(&mut PineStudio) -> Option<R>) -> Option<R>;
+    /// Calls `visit` with every Pine editor: the Pine Studio tab's and the ones docked in chart
+    /// tabs.
+    fn each_pine_editor(&self, visit: impl FnMut(&mut PineStudio));
 }
 
 /// Whether the credential seal is off. Tests and debug builds run without it: every rebuild

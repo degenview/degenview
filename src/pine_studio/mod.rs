@@ -9,6 +9,7 @@ pub mod ai;
 mod bar;
 mod commands;
 pub mod debug;
+mod dock;
 pub mod drawer;
 pub mod editor;
 pub mod inputs;
@@ -72,6 +73,28 @@ pub enum PineStudioAction {
     OpenAiSettings,
     /// Open Settings on the Pine Studio page, where the editor's themes are.
     OpenEditorThemeSettings,
+    /// Move the editor docked beside a chart into the Pine Studio tab, in a window of its own
+    /// if `new_window`.
+    OpenInTab {
+        new_window: bool,
+    },
+    /// Close the editor docked beside a chart.
+    CloseDock,
+}
+
+impl From<crate::workspace::PineChartTarget> for ChartInfo {
+    fn from(target: crate::workspace::PineChartTarget) -> Self {
+        let source = target.instrument.source;
+        Self {
+            on: target.on,
+            construction: target.construction,
+            title: source.display_symbol(&target.instrument.symbol),
+            source_name: source.name_beside(&target.instrument.symbol).to_owned(),
+            timeframe: target.timeframe.interval().to_owned(),
+            symbol_key: target.symbol_key,
+            instances: target.instances,
+        }
+    }
 }
 
 /// The focused chart a script alert would watch: its market and timeframe.
@@ -102,7 +125,7 @@ pub(crate) struct OpenDiskState {
 }
 
 /// The script open in the editor.
-pub(crate) struct OpenScript {
+pub struct OpenScript {
     pub id: ScriptId,
     pub name: String,
     pub script_type: ScriptType,
@@ -169,6 +192,9 @@ pub struct PineStudio {
     export: Option<Pending<(ScriptId, Option<PathBuf>)>>,
     /// The editor's themes, which the Theme menu lists and chooses from.
     themes: EditorThemeHost,
+    /// Set for the editor docked beside a chart: it has no preview chart of its own, and keeps
+    /// its own preferences.
+    dock: Option<dock::Dock>,
 }
 
 impl PineStudio {
@@ -213,8 +239,15 @@ impl PineStudio {
             actions: Vec::new(),
             export: None,
             problems_copied: None,
+            dock: None,
             // A placeholder that publishes nothing; the app's host comes through `new`.
             themes: EditorThemeHost::default(),
+        }
+    }
+
+    fn ensure_loaded(&mut self) {
+        if !self.loaded {
+            self.first_load();
         }
     }
 
@@ -339,7 +372,13 @@ impl PineStudio {
             prompt.reason = reason;
             return true;
         }
-        let scripts = self.unsaved_scripts();
+        let mut scripts = self.unsaved_scripts();
+        // Closing a chart tab leaves the drafts of other scripts where they are: only what is in
+        // its own editor is asked about.
+        if self.dock.is_some() && reason == ExitReason::CloseTab {
+            let open = self.open.as_ref().map(|open| open.id.as_str());
+            scripts.retain(|script| Some(script.id.as_str()) == open);
+        }
         if scripts.is_empty() {
             return false;
         }
@@ -576,7 +615,13 @@ impl PineStudio {
             }
         }
         self.preview.tick(ctx);
-        if self.prefs != self.saved_prefs {
+        self.save_prefs();
+    }
+
+    fn save_prefs(&mut self) {
+        if let Some(dock) = self.dock.as_mut() {
+            dock.save(&self.shared, self.prefs.selected_script_id.as_deref());
+        } else if self.prefs != self.saved_prefs {
             self.prefs.save(&self.shared);
             self.saved_prefs = self.prefs.clone();
         }

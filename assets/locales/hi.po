@@ -28183,3 +28183,39 @@ msgstr "इस नाम का टेम्पलेट पहले से म
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Replaced “{name}”."
 msgstr "“{name}” बदला गया।"
+
+#: src/pine_studio/dock.rs
+msgid "Update on chart"
+msgstr "चार्ट पर अपडेट करें"
+
+#: src/pine_studio/dock.rs
+msgid "Save the script and update it on the chart"
+msgstr "स्क्रिप्ट सहेजें और चार्ट पर अपडेट करें"
+
+#: src/pine_studio/dock.rs
+msgid "Add the script to the focused chart"
+msgstr "स्क्रिप्ट को चुने हुए चार्ट में जोड़ें"
+
+#: src/pine_studio/dock.rs
+msgid "Script menu"
+msgstr "स्क्रिप्ट मेनू"
+
+#: src/pine_studio/dock.rs
+msgid "Close the Pine Editor"
+msgstr "Pine एडिटर बंद करें"
+
+#: src/pine_studio/dock.rs
+msgid "Open in New Window"
+msgstr "नई विंडो में खोलें"
+
+#: src/pine_studio/dock.rs
+msgid "Editor Settings…"
+msgstr "एडिटर सेटिंग्स…"
+
+#: src/ui/chart/settings/scripts/mod.rs src/ui/workspace/toolbar.rs
+msgid "Pine Editor"
+msgstr "Pine एडिटर"
+
+#: src/model/chart/context/mod.rs src/ui/chart/indicator_host.rs src/ui/chart/settings/scripts/mod.rs
+msgid "Open Pine Editor"
+msgstr "Pine एडिटर खोलें"

@@ -26,15 +26,6 @@ pub(in crate::workspace) struct PineLogsPane {
     pub(in crate::workspace) picking: bool,
     prefs_loaded: bool,
     prefs_saved: LogsPrefs,
-    /// What the pane asks of the app (open the Pine Studio), handed on with the frame's actions.
-    outbox: Vec<WorkspaceAction>,
-}
-
-impl PineLogsPane {
-    /// Hands `action` to the app with the frame's other actions.
-    pub(in crate::workspace) fn ask(&mut self, action: WorkspaceAction) {
-        self.outbox.push(action);
-    }
 }
 
 /// The scripts the pane can pick: each instance by name, the later ones of a repeated name
@@ -207,17 +198,13 @@ impl ChartWorkspace {
         Some((instance, event))
     }
 
-    /// "Source code": the Pine Studio on the call that wrote the message.
+    /// "Source code": the Pine editor on the call that wrote the message.
     fn open_log_source(&mut self, chart_id: u64, sequence: u64) {
         let Some((instance, event)) = self.selected_log(chart_id, sequence) else {
             return;
         };
         match source_target(&instance, &event) {
-            Ok(target) => self
-                .context
-                .logs
-                .outbox
-                .push(WorkspaceAction::OpenPineSource(target)),
+            Ok(target) => self.open_code_editor_at(target),
             Err(reason) => self.say(reason, true),
         }
     }
@@ -248,10 +235,6 @@ impl ChartWorkspace {
             ),
             Scrolled::NoBars => self.say(tr!("The chart has no bars to scroll to."), true),
         }
-    }
-
-    pub(in crate::workspace) fn take_logs_actions(&mut self) -> Vec<WorkspaceAction> {
-        std::mem::take(&mut self.context.logs.outbox)
     }
 }
 

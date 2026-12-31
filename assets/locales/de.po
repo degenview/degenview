@@ -28147,3 +28147,39 @@ msgstr "Eine Vorlage mit diesem Namen gibt es bereits. Beim Ersetzen übernimmt 
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Replaced “{name}”."
 msgstr "„{name}“ ersetzt."
+
+#: src/pine_studio/dock.rs
+msgid "Update on chart"
+msgstr "Im Chart aktualisieren"
+
+#: src/pine_studio/dock.rs
+msgid "Save the script and update it on the chart"
+msgstr "Skript speichern und im Chart aktualisieren"
+
+#: src/pine_studio/dock.rs
+msgid "Add the script to the focused chart"
+msgstr "Skript zum ausgewählten Chart hinzufügen"
+
+#: src/pine_studio/dock.rs
+msgid "Script menu"
+msgstr "Skriptmenü"
+
+#: src/pine_studio/dock.rs
+msgid "Close the Pine Editor"
+msgstr "Pine Editor schließen"
+
+#: src/pine_studio/dock.rs
+msgid "Open in New Window"
+msgstr "In neuem Fenster öffnen"
+
+#: src/pine_studio/dock.rs
+msgid "Editor Settings…"
+msgstr "Editor-Einstellungen …"
+
+#: src/ui/chart/settings/scripts/mod.rs src/ui/workspace/toolbar.rs
+msgid "Pine Editor"
+msgstr "Pine Editor"
+
+#: src/model/chart/context/mod.rs src/ui/chart/indicator_host.rs src/ui/chart/settings/scripts/mod.rs
+msgid "Open Pine Editor"
+msgstr "Pine Editor öffnen"

@@ -806,7 +806,7 @@ impl ChartWorkspace {
             Command::EmaPeriod(period) => {
                 self.apply_indicator_action(chart_id, &Action::EmaPeriod(period));
             }
-            Command::OpenPineStudio => actions.push(WorkspaceAction::OpenPineScripts),
+            Command::OpenPineEditor => self.open_code_editor(),
             Command::PineLogs(instance) => self.open_pine_logs(chart_id, Some(instance)),
             Command::AddPineAlert(instance) => self.open_pine_alert(chart_id, instance),
             Command::EditAlert(id) => {

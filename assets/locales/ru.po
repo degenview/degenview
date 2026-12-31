@@ -29769,3 +29769,39 @@ msgstr "Шаблон с таким именем уже существует. П�
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Replaced “{name}”."
 msgstr "«{name}» заменён."
+
+#: src/pine_studio/dock.rs
+msgid "Update on chart"
+msgstr "Обновить на графике"
+
+#: src/pine_studio/dock.rs
+msgid "Save the script and update it on the chart"
+msgstr "Сохранить скрипт и обновить его на графике"
+
+#: src/pine_studio/dock.rs
+msgid "Add the script to the focused chart"
+msgstr "Добавить скрипт на выбранный график"
+
+#: src/pine_studio/dock.rs
+msgid "Script menu"
+msgstr "Меню скрипта"
+
+#: src/pine_studio/dock.rs
+msgid "Close the Pine Editor"
+msgstr "Закрыть редактор Pine"
+
+#: src/pine_studio/dock.rs
+msgid "Open in New Window"
+msgstr "Открыть в новом окне"
+
+#: src/pine_studio/dock.rs
+msgid "Editor Settings…"
+msgstr "Настройки редактора…"
+
+#: src/ui/chart/settings/scripts/mod.rs src/ui/workspace/toolbar.rs
+msgid "Pine Editor"
+msgstr "Редактор Pine"
+
+#: src/model/chart/context/mod.rs src/ui/chart/indicator_host.rs src/ui/chart/settings/scripts/mod.rs
+msgid "Open Pine Editor"
+msgstr "Открыть редактор Pine"

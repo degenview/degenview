@@ -600,6 +600,13 @@ impl TabWindowHost {
         }
     }
 
+    /// Puts `tab` in a window of its own, as Move Tab to New Window does.
+    pub fn move_to_new_window(&self, tab: TabId) {
+        if let Some(window) = self.lock().windows.window_of(tab) {
+            self.apply(window, vec![TabBarEvent::MoveToNewWindow(tab)]);
+        }
+    }
+
     /// The Window menu's Merge All Windows, into the window in front.
     pub fn merge_all(&self) {
         let mut state = self.lock();

@@ -79,8 +79,8 @@ pub fn action_for(entry: &CatalogEntry, availability: Availability) -> Option<Ac
 pub enum Output {
     /// Apply to the focused chart; `keep_open` leaves the picker up for the next one.
     Apply { action: Action, keep_open: bool },
-    /// "Open Pine Studio" in the sidebar.
-    OpenPineStudio,
+    /// "Open Pine Editor" in the sidebar.
+    OpenPineEditor,
 }
 
 /// Shows the picker while it is open and returns what was asked of it this frame.
@@ -135,7 +135,7 @@ impl Host for ChartHost<'_> {
         let mut yours = SidebarGroup::of(tr!("Yours"), YOURS);
         yours.items.push(SidebarItem::Action(
             Icon::AngleBrackets,
-            tr!("Open Pine Studio"),
+            tr!("Open Pine Editor"),
         ));
         vec![
             yours,
@@ -187,7 +187,7 @@ impl Host for ChartHost<'_> {
     }
 
     fn sidebar_action(&mut self) -> Then {
-        self.output = Some(Output::OpenPineStudio);
+        self.output = Some(Output::OpenPineEditor);
         Then::Close
     }
 }

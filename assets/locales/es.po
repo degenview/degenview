@@ -28085,3 +28085,39 @@ msgstr "Ya existe una plantilla con ese nombre. Al sustituirla, toma el aspecto 
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Replaced “{name}”."
 msgstr "Sustituida “{name}”."
+
+#: src/pine_studio/dock.rs
+msgid "Update on chart"
+msgstr "Actualizar en el gráfico"
+
+#: src/pine_studio/dock.rs
+msgid "Save the script and update it on the chart"
+msgstr "Guardar el script y actualizarlo en el gráfico"
+
+#: src/pine_studio/dock.rs
+msgid "Add the script to the focused chart"
+msgstr "Añadir el script al gráfico seleccionado"
+
+#: src/pine_studio/dock.rs
+msgid "Script menu"
+msgstr "Menú del script"
+
+#: src/pine_studio/dock.rs
+msgid "Close the Pine Editor"
+msgstr "Cerrar el Editor Pine"
+
+#: src/pine_studio/dock.rs
+msgid "Open in New Window"
+msgstr "Abrir en una ventana nueva"
+
+#: src/pine_studio/dock.rs
+msgid "Editor Settings…"
+msgstr "Ajustes del editor…"
+
+#: src/ui/chart/settings/scripts/mod.rs src/ui/workspace/toolbar.rs
+msgid "Pine Editor"
+msgstr "Editor Pine"
+
+#: src/model/chart/context/mod.rs src/ui/chart/indicator_host.rs src/ui/chart/settings/scripts/mod.rs
+msgid "Open Pine Editor"
+msgstr "Abrir el Editor Pine"

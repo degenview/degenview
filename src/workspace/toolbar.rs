@@ -80,6 +80,7 @@ impl ChartWorkspace {
             active_layout: active_view_id,
             watchlist_visible: self.watchlist_pane.is_visible(),
             market_flow_visible: self.market_flow.is_visible(),
+            pine_editor_visible: self.code_editor_shown(),
             doji_visible: self
                 .doji
                 .as_ref()
@@ -159,9 +160,7 @@ impl ChartWorkspace {
                 }
                 ToolbarAction::ToggleObjectTree => self.toggle_object_tree(),
                 ToolbarAction::OpenPortfolio => actions.push(WorkspaceAction::OpenPortfolio),
-                ToolbarAction::OpenPineStudio => {
-                    actions.push(WorkspaceAction::OpenPineScripts);
-                }
+                ToolbarAction::TogglePineEditor => self.toggle_code_editor(),
                 ToolbarAction::SetChartType(chart_type) => {
                     self.set_focused_chart_type(chart_type);
                 }

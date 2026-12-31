@@ -27852,3 +27852,39 @@ msgstr "已存在同名模板。替换后，它会采用此图表当前的外观
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Replaced “{name}”."
 msgstr "已替换“{name}”。"
+
+#: src/pine_studio/dock.rs
+msgid "Update on chart"
+msgstr "在图表上更新"
+
+#: src/pine_studio/dock.rs
+msgid "Save the script and update it on the chart"
+msgstr "保存脚本并在图表上更新"
+
+#: src/pine_studio/dock.rs
+msgid "Add the script to the focused chart"
+msgstr "将脚本添加到当前图表"
+
+#: src/pine_studio/dock.rs
+msgid "Script menu"
+msgstr "脚本菜单"
+
+#: src/pine_studio/dock.rs
+msgid "Close the Pine Editor"
+msgstr "关闭 Pine 编辑器"
+
+#: src/pine_studio/dock.rs
+msgid "Open in New Window"
+msgstr "在新窗口中打开"
+
+#: src/pine_studio/dock.rs
+msgid "Editor Settings…"
+msgstr "编辑器设置…"
+
+#: src/ui/chart/settings/scripts/mod.rs src/ui/workspace/toolbar.rs
+msgid "Pine Editor"
+msgstr "Pine 编辑器"
+
+#: src/model/chart/context/mod.rs src/ui/chart/indicator_host.rs src/ui/chart/settings/scripts/mod.rs
+msgid "Open Pine Editor"
+msgstr "打开 Pine 编辑器"

@@ -1,0 +1,173 @@
+use super::*;
+use crate::pine_studio::ExitReason;
+use crate::store::Store;
+use crate::ui::render_tests::Screen;
+use eframe::egui::vec2;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+struct Rig {
+    shared: SharedStore,
+    root: PathBuf,
+}
+
+impl Rig {
+    fn new(tag: &str) -> Self {
+        let root =
+            std::env::temp_dir().join(format!("degenview-dock-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let shared: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
+        Self { shared, root }
+    }
+
+    fn store(&self) -> ScriptStore {
+        ScriptStore::new(self.root.join("Scripts"), self.root.join("ScriptMetadata"))
+    }
+
+    fn docked(&self, id: u64) -> PineStudio {
+        let mut studio = PineStudio::docked_with_store(
+            id,
+            self.shared.clone(),
+            EditorThemeHost::default(),
+            Some(self.store()),
+        );
+        studio.ensure_loaded();
+        studio
+    }
+
+    fn tab(&self, id: u64) -> PineStudio {
+        let mut studio = PineStudio::with_script_store(id, self.shared.clone(), Some(self.store()));
+        studio.ensure_loaded();
+        studio
+    }
+}
+
+impl Drop for Rig {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+fn frame(studio: &mut PineStudio, screen: &mut Screen) -> Vec<PineStudioAction> {
+    let mut actions = Vec::new();
+    screen.run(Vec::new(), |ui| actions.extend(studio.dock_ui(ui, None)));
+    actions
+}
+
+fn type_into(studio: &mut PineStudio, text: &str) {
+    studio.open.as_mut().unwrap().editor.source.push_str(text);
+}
+
+#[test]
+fn the_docked_editor_keeps_the_pine_studios_layout_as_it_was() {
+    let rig = Rig::new("prefs");
+    let mut tab = rig.tab(1);
+    let (first, second) = (tab.scripts[0].id.clone(), tab.scripts[1].id.clone());
+    tab.open_script(&first);
+    tab.save_prefs();
+    let saved = LayoutPrefs::load(&rig.shared);
+
+    let mut docked = rig.docked(2);
+    assert_eq!(
+        docked.open_script_id(),
+        Some(first.as_str()),
+        "starts where the tab was"
+    );
+    docked.open_script(&second);
+    frame(&mut docked, &mut Screen::new(vec2(500.0, 700.0)));
+
+    assert_eq!(LayoutPrefs::load(&rig.shared), saved);
+    assert_eq!(rig.docked(3).open_script_id(), Some(second.as_str()));
+}
+
+#[test]
+fn closing_a_chart_tab_asks_only_about_the_script_in_its_editor() {
+    let rig = Rig::new("exit");
+    let mut docked = rig.docked(1);
+    let (first, second) = (docked.scripts[0].id.clone(), docked.scripts[1].id.clone());
+    // The draft of the first script is not this tab's to ask about.
+    let draft = crate::model::pine::script::ScriptDraft {
+        script_id: first,
+        source: "// kept as a draft\n".into(),
+        modified_at_ms: 0,
+        based_on_revision_id: None,
+    };
+    docked.with_store(|store| store.save_draft(&draft));
+    docked.open_script(&second);
+    assert!(!docked.begin_exit(ExitReason::CloseTab));
+    assert!(
+        docked.begin_exit(ExitReason::Quit),
+        "a quit asks about every draft"
+    );
+}
+
+#[test]
+fn a_moved_script_keeps_its_unsaved_typing() {
+    let rig = Rig::new("move");
+    let mut docked = rig.docked(1);
+    let id = docked.scripts[0].id.clone();
+    docked.open_script(&id);
+    type_into(&mut docked, "// typed beside the chart\n");
+
+    let mut tab = rig.tab(2);
+    let other = tab.scripts[1].id.clone();
+    tab.open_script(&other);
+    let ctx = egui::Context::default();
+    tab.adopt_open(&ctx, docked.take_open().unwrap());
+
+    let open = tab.open.as_ref().unwrap();
+    assert_eq!(open.id, id);
+    assert!(open.editor.is_dirty());
+    assert!(open.editor.source.ends_with("// typed beside the chart\n"));
+    assert!(docked.open.is_none());
+}
+
+#[test]
+fn a_script_already_open_in_the_tab_takes_the_moved_text() {
+    let rig = Rig::new("merge");
+    let mut docked = rig.docked(1);
+    let id = docked.scripts[0].id.clone();
+    docked.open_script(&id);
+    let mut tab = rig.tab(2);
+    tab.open_script(&id);
+    type_into(&mut docked, "// newer\n");
+
+    tab.adopt_open(&egui::Context::default(), docked.take_open().unwrap());
+
+    let open = tab.open.as_ref().unwrap();
+    assert!(open.editor.source.ends_with("// newer\n"));
+    assert!(open.editor.is_dirty());
+}
+
+#[test]
+fn adding_to_the_chart_saves_the_typing_first() {
+    let rig = Rig::new("add");
+    let mut docked = rig.docked(1);
+    let id = docked.scripts[0].id.clone();
+    docked.open_script(&id);
+    type_into(&mut docked, "// on the chart\n");
+
+    docked.add_open_to_chart(false);
+    docked.apply_cmds(&egui::Context::default());
+
+    assert!(!docked.open.as_ref().unwrap().editor.is_dirty());
+    assert!(matches!(
+        docked.actions.as_slice(),
+        [PineStudioAction::AddToChart { source, .. }] if source.ends_with("// on the chart\n")
+    ));
+}
+
+#[test]
+fn a_script_on_the_chart_is_only_saved() {
+    let rig = Rig::new("update");
+    let mut docked = rig.docked(1);
+    let id = docked.scripts[0].id.clone();
+    docked.open_script(&id);
+    type_into(&mut docked, "// updated\n");
+
+    docked.add_open_to_chart(true);
+    docked.apply_cmds(&egui::Context::default());
+
+    assert!(!docked.open.as_ref().unwrap().editor.is_dirty());
+    assert!(docked.actions.is_empty());
+}

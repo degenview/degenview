@@ -166,7 +166,7 @@ pub struct ChartSettingsContext<'a> {
 pub enum ChartSettingsAction {
     Done,
     RemoveChart,
-    OpenPineStudio,
+    OpenPineEditor,
     /// Open (or put away) the Inputs and Style popover of an applied script, pointing at `Rect`.
     ConfigureScript(u64, Rect),
     /// Put a script on the chart.

@@ -3,23 +3,19 @@
 use crate::model::BuiltIn;
 use crate::model::indicators::catalog::EntryKey;
 use crate::ui::chart::settings::{self, ChartSettingsAction, ChartSettingsContext};
-use crate::workspace::{ChartWorkspace, WorkspaceAction, events};
+use crate::workspace::{ChartWorkspace, events};
 use degenview_market_core::{DataSource, InstrumentId};
 use eframe::egui;
 
 impl ChartWorkspace {
-    /// The chart settings sheet over the focused window; returns what the workspace's host should
-    /// do (opening the Pine Studio).
-    pub(in crate::workspace) fn show_settings_window(
-        &mut self,
-        ctx: &egui::Context,
-    ) -> Vec<WorkspaceAction> {
+    /// The chart settings sheet over the focused window.
+    pub(in crate::workspace) fn show_settings_window(&mut self, ctx: &egui::Context) {
         let Some(chart_id) = self.settings_chart else {
-            return Vec::new();
+            return;
         };
         let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) else {
             self.settings_chart = None;
-            return Vec::new();
+            return;
         };
         let title = chart.display_title();
         let events_errors = events::load_errors(
@@ -55,7 +51,6 @@ impl ChartWorkspace {
                 self.used_indicator(&EntryKey::Native(kind));
             }
         }
-        let mut actions = Vec::new();
         match outcome {
             Some(ChartSettingsAction::Done) => {
                 self.settings_chart = None;
@@ -68,11 +63,11 @@ impl ChartWorkspace {
                 self.overlay_popover = None;
                 self.remove_chart(chart_id);
             }
-            Some(ChartSettingsAction::OpenPineStudio) => {
+            Some(ChartSettingsAction::OpenPineEditor) => {
                 self.settings_chart = None;
                 self.dismiss_script_popover();
                 self.overlay_popover = None;
-                actions.push(WorkspaceAction::OpenPineScripts);
+                self.open_code_editor();
             }
             Some(ChartSettingsAction::ConfigureScript(id, anchor)) => {
                 self.toggle_script_popover(chart_id, id, anchor);
@@ -116,7 +111,6 @@ impl ChartWorkspace {
             }
             None => {}
         }
-        actions
     }
 
     /// Gives every other chart of this workspace `appearance`. The plan is made first, for every

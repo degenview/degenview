@@ -81,11 +81,11 @@ pub(super) fn scripts_page(
             );
         });
         ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-            if kit::push_button(ui, Some(Icon::AngleBrackets), "Pine Studio", true)
+            if kit::push_button(ui, Some(Icon::AngleBrackets), tr!("Pine Editor"), true)
                 .on_hover_text(tr!("Write, edit and organise scripts"))
                 .clicked()
             {
-                action = Some(ChartSettingsAction::OpenPineStudio);
+                action = Some(ChartSettingsAction::OpenPineEditor);
             }
         });
     });
@@ -347,8 +347,8 @@ fn empty_state(ui: &mut Ui, action: &mut Option<ChartSettingsAction>) {
                     theme::text_secondary(),
                 ));
                 ui.add_space(12.0);
-                if kit::sheet_button(ui, tr!("Open Pine Studio"), true, true).clicked() {
-                    *action = Some(ChartSettingsAction::OpenPineStudio);
+                if kit::sheet_button(ui, tr!("Open Pine Editor"), true, true).clicked() {
+                    *action = Some(ChartSettingsAction::OpenPineEditor);
                 }
             });
         });

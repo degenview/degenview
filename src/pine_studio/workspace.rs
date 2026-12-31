@@ -65,7 +65,7 @@ impl PineStudio {
     }
 
     /// Scripts exist but none is open: say so and offer the picker.
-    fn no_script_open(&mut self, ui: &mut Ui) {
+    pub(super) fn no_script_open(&mut self, ui: &mut Ui) {
         centered(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 12.0;
             ui.label(kit::text(
@@ -107,7 +107,7 @@ impl PineStudio {
         })
     }
 
-    fn empty_library(&mut self, ui: &mut Ui) {
+    pub(super) fn empty_library(&mut self, ui: &mut Ui) {
         super::library::empty_library::library(ui, &mut self.cmds);
     }
 
@@ -328,26 +328,7 @@ fn editor_and_debug(
     };
     let open = RefCell::new(open);
     let draw_editor = |ui: &mut Ui| {
-        let question = open.borrow().watch.conflict.is_some();
-        if question {
-            let name = open.borrow().name.clone();
-            match super::library::disk_banner::show(ui, &name) {
-                Some(super::library::disk_banner::BannerAction::Reload) => {
-                    cmds.borrow_mut().push(Cmd::DiskReload);
-                }
-                Some(super::library::disk_banner::BannerAction::Keep) => {
-                    cmds.borrow_mut().push(Cmd::DiskKeep);
-                }
-                None => {}
-            }
-        }
-        let output = editor::show(ui, &mut open.borrow_mut().editor);
-        if output.changed {
-            changed.set(true);
-        }
-        for event in output.gutter {
-            cmds.borrow_mut().push(Cmd::Gutter(event));
-        }
+        editor_with_banner(ui, &mut open.borrow_mut(), cmds, changed);
     };
     if !shown {
         draw_editor(ui);
@@ -382,6 +363,33 @@ fn editor_and_debug(
         },
     );
     shared.borrow_mut().0.debug_height = state.length;
+}
+
+/// The editor, under the question about a file changed outside the app while it is open.
+pub(super) fn editor_with_banner(
+    ui: &mut Ui,
+    open: &mut OpenScript,
+    cmds: &RefCell<Vec<Cmd>>,
+    changed: &Cell<bool>,
+) {
+    if open.watch.conflict.is_some() {
+        match super::library::disk_banner::show(ui, &open.name) {
+            Some(super::library::disk_banner::BannerAction::Reload) => {
+                cmds.borrow_mut().push(Cmd::DiskReload);
+            }
+            Some(super::library::disk_banner::BannerAction::Keep) => {
+                cmds.borrow_mut().push(Cmd::DiskKeep);
+            }
+            None => {}
+        }
+    }
+    let output = editor::show(ui, &mut open.editor);
+    if output.changed {
+        changed.set(true);
+    }
+    for event in output.gutter {
+        cmds.borrow_mut().push(Cmd::Gutter(event));
+    }
 }
 
 /// The preview chart and the drawer with its tab bar.

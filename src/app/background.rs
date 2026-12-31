@@ -93,13 +93,16 @@ impl DegenViewApp {
         // Script files change outside the database: tell sync when the library or the text being
         // typed changes.
         let mut unsaved = std::collections::HashSet::new();
+        // Folded in order rather than XORed: two editors on one library would cancel out.
         let mut signature = 0u64;
         for slot in self.tabs.slots() {
-            if let Ok(content) = slot.content.try_lock()
-                && let TabContent::Pine(manager) = &*content
+            if let Ok(mut content) = slot.content.try_lock()
+                && let Some(editor) = content.pine_mut()
             {
-                signature ^= manager.library_signature();
-                unsaved.extend(manager.open_unsaved_id());
+                signature = signature
+                    .rotate_left(17)
+                    .wrapping_add(editor.library_signature());
+                unsaved.extend(editor.open_unsaved_id());
             }
         }
         if signature != self.script_signature {

@@ -19,7 +19,6 @@ use crate::model::{BuiltIn, EMA_PERIODS, IndicatorConfig, IndicatorKey};
 use crate::ui::chart::settings::ChartSettingsState;
 use crate::ui::pine::settings_popover::{self, PineSettingsPopover};
 use crate::ui::{self};
-use crate::workspace::WorkspaceAction;
 use crate::workspace::pine::setup::AddOutcome;
 use degenview_market_core::lock::lock;
 use degenview_market_core::{InstrumentId, Timeframe};
@@ -434,9 +433,7 @@ impl ChartWorkspace {
                 })
             });
         if let Some(target) = target {
-            self.context
-                .logs
-                .ask(WorkspaceAction::OpenPineSource(target));
+            self.open_code_editor_at(target);
         }
     }
 

@@ -42,6 +42,7 @@ impl ChartWorkspace {
             unsaved: self.unsaved_base(),
             shared: self.shared.unsaved.clone(),
             start_blank: self.layout.start_blank,
+            pine_editor: self.code_editor.persisted(),
         }
     }
 

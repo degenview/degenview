@@ -525,16 +525,13 @@ impl McpTabs for TabState {
         }
     }
 
-    fn find_in_pine_studios<R>(
-        &self,
-        mut find: impl FnMut(&mut PineStudio) -> Option<R>,
-    ) -> Option<R> {
-        self.slots().iter().find_map(|tab| {
-            let mut content = tab.content.lock().ok()?;
-            match &mut *content {
-                TabContent::Pine(studio) => find(studio),
-                _ => None,
+    fn each_pine_editor(&self, mut visit: impl FnMut(&mut PineStudio)) {
+        for tab in self.slots() {
+            if let Ok(mut content) = tab.content.lock()
+                && let Some(editor) = content.pine_mut()
+            {
+                visit(editor);
             }
-        })
+        }
     }
 }
