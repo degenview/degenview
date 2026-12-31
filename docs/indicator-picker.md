@@ -53,8 +53,8 @@ a portfolio card is not a target) through `apply_indicator_action`, so undo is o
   Scripts pages where there is something to put on them, and list no built-in the market has too
   little for. A new built-in says what it needs in `BuiltIn::needs`, never which providers it is for.
 - **On a prediction market** the indicators read the chart's own choice: the one its candles, price
-  tag, values line and MCP candles are of (the first one ticked). The other lines of a chart of
-  several choices, the leading one the header's change names included, have none. The price scale
+  tag, values line and MCP candles are of. That is the first one ticked or, while it has no
+  history, the first other choice that has some. The other lines of a chart of several choices, the leading one the header's change names included, have none. The price scale
   fits the lines and not the indicators, as on every chart, so bands that pass 0 or 100% (two
   deviations of a jump to 99% can) leave the plot rather than stretch the axis.
 - **A chart keeps its indicators across a market that takes fewer.** Built-ins and scripts are the

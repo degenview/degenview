@@ -93,9 +93,13 @@ pub enum IndicatorOutcome {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IndicatorError {
     NoSuchChart,
-    /// The chart does not give the indicator what it works from (volume or trend flips on a
-    /// prediction market, anything on a CoinMarketCap gauge).
-    UnsupportedOnChart,
+    /// The chart takes no indicators at all (a CoinMarketCap gauge).
+    ChartTakesNone,
+    /// The chart's market gives too little to compute the indicator from (volume or trend flips
+    /// on a prediction market).
+    NeedsBars,
+    /// Pine scripts, the bundled ones included, do not run on the chart (a prediction market).
+    NoScripts,
     /// A period for an indicator that has none (only EMA takes one).
     NoParameters,
     /// An EMA period outside `EMA_PERIODS`.
@@ -187,8 +191,11 @@ impl ChartWorkspace {
             .iter_mut()
             .find(|chart| chart.id == chart_id)
             .ok_or(IndicatorError::NoSuchChart)?;
+        if !chart.takes_indicators() {
+            return Err(IndicatorError::ChartTakesNone);
+        }
         if !kind.works_on(chart.indicator_feed()) {
-            return Err(IndicatorError::UnsupportedOnChart);
+            return Err(IndicatorError::NeedsBars);
         }
         if let Some(period) = ema_period {
             if kind != BuiltIn::Ema {
@@ -244,8 +251,11 @@ impl ChartWorkspace {
             .iter()
             .find(|chart| chart.id == chart_id)
             .ok_or(IndicatorError::NoSuchChart)?;
+        if !chart.takes_indicators() {
+            return Err(IndicatorError::ChartTakesNone);
+        }
         if !chart.takes_scripts() {
-            return Err(IndicatorError::UnsupportedOnChart);
+            return Err(IndicatorError::NoScripts);
         }
         let script_id = bundled::script_id(indicator);
         // The picker may have added it more than once: it is on the chart when any copy is drawn.
@@ -1177,8 +1187,10 @@ mod tests {
                     result.map(|(outcome, _)| outcome),
                     if taken {
                         Ok(IndicatorOutcome::Added)
+                    } else if source.is_prediction_market() {
+                        Err(IndicatorError::NeedsBars)
                     } else {
-                        Err(IndicatorError::UnsupportedOnChart)
+                        Err(IndicatorError::ChartTakesNone)
                     },
                     "{kind:?} on {source:?}"
                 );
@@ -1186,7 +1198,11 @@ mod tests {
             let rsi = bundled::find("rsi").unwrap();
             assert_eq!(
                 workspace.apply_bundled_indicator(market, rsi),
-                Err(IndicatorError::UnsupportedOnChart)
+                Err(if source.is_prediction_market() {
+                    IndicatorError::NoScripts
+                } else {
+                    IndicatorError::ChartTakesNone
+                })
             );
             assert_eq!(
                 workspace.insert_script(

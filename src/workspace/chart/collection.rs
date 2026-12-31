@@ -1180,6 +1180,38 @@ mod tests {
             .collect()
     }
 
+    /// An agent told that RSI cannot be put on a prediction market is sent to its values.
+    #[test]
+    fn a_pine_indicator_refused_on_a_prediction_market_can_still_be_read() {
+        use crate::host::mcp::chart::{apply_indicator, indicator_readings};
+        use crate::mcp::bridge::McpError;
+        use crate::mcp::indicator::{Reading, ReadingRequest};
+        use crate::mcp::tools::McpIndicator;
+
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(7);
+        let chart_id = workspace
+            .add_chart_for(&InstrumentId::new(DataSource::Kalshi, "KXFED-27"), &ctx)
+            .chart_id;
+        workspace.charts[0].candles = wavy_candles();
+        let refused = apply_indicator(&mut workspace, chart_id, McpIndicator::Rsi, None);
+        let Err(McpError::Unsupported(reason)) = refused else {
+            panic!("not refused as unsupported");
+        };
+        assert!(
+            reason.contains("degenview_get_indicator_values"),
+            "{reason}"
+        );
+        let request = ReadingRequest {
+            readings: vec![Reading::Rsi],
+            ema_period: 20,
+            limit: 1,
+            before: None,
+        };
+        let read = indicator_readings(&workspace, chart_id, &request).unwrap();
+        assert!(read.series[0].values[0].is_some());
+    }
+
     #[test]
     fn indicator_readings_use_the_bars_a_constructed_chart_draws() {
         use crate::host::mcp::chart::indicator_readings;

@@ -323,8 +323,16 @@ pub fn apply_indicator(
         Err(IndicatorError::NoSuchChart) => Err(McpError::NotFound(format!(
             "No chart {chart_id} in workspace {workspace_id}"
         ))),
-        Err(IndicatorError::UnsupportedOnChart) => Err(McpError::Unsupported(format!(
-            "{} is not available on this chart: its market does not give it what it is computed from",
+        Err(IndicatorError::ChartTakesNone) => Err(McpError::Unsupported(format!(
+            "{} is not available on this chart: it takes no indicators",
+            indicator.title()
+        ))),
+        Err(IndicatorError::NeedsBars) => Err(McpError::Unsupported(format!(
+            "{} is not available on this chart: it needs highs, lows or volume, which this market does not have",
+            indicator.title()
+        ))),
+        Err(IndicatorError::NoScripts) => Err(McpError::Unsupported(format!(
+            "{} is not available on this chart: it is a Pine indicator, and those do not run on this market. Its values can still be read with degenview_get_indicator_values",
             indicator.title()
         ))),
         Err(IndicatorError::NoParameters) => Err(McpError::InvalidArgument(format!(
