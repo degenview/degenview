@@ -2530,7 +2530,8 @@ impl DrawingLayer {
 
     /// Paints the tags the drawings painted this frame asked for on the price and time axes.
     /// `proj` is the pane whose tags these are, written in its own scale; a time tag is painted
-    /// by the pane that first painted its line, and once.
+    /// by the pane that first painted its line, and once. Returns the heights the ones on the price
+    /// axis stand between.
     pub(in crate::ui) fn paint_tags(
         &self,
         painter: &Painter,
@@ -2539,7 +2540,7 @@ impl DrawingLayer {
         proj: &Projection,
         style: &crate::ui::chart::canvas::CanvasStyle,
         time_text: &dyn Fn(i64) -> String,
-    ) {
+    ) -> Vec<egui::Rangef> {
         let mut prices = Vec::new();
         for (_, tag) in self.tags.iter().filter(|(pane, _)| *pane == proj.pane) {
             match *tag {
@@ -2558,9 +2559,14 @@ impl DrawingLayer {
             }
         }
         // Prices close together move apart, as the axis' other tags do.
-        for (y, fill, price) in price_text::stack(prices, style.tag_half_height(), proj.plot) {
-            draw::paint_price_tag(painter, y, price, fill, rect, plot, proj, style);
-        }
+        let half = style.tag_half_height();
+        price_text::stack(prices, half, proj.plot)
+            .into_iter()
+            .map(|(y, fill, price)| {
+                draw::paint_price_tag(painter, y, price, fill, rect, plot, proj, style);
+                egui::Rangef::new(y - half, y + half)
+            })
+            .collect()
     }
 
     fn paint_draft(

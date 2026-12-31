@@ -146,12 +146,7 @@ fn markers_sit_at_the_foot_of_the_plot_without_moving_the_prices() {
 /// Where the DegenView mark and the navigation group stand.
 fn mark_and_navigation(harness: &mut Harness) -> (Pos2, Rect) {
     let (drawn, _) = harness.draw();
-    let mark = drawn
-        .texts
-        .iter()
-        .find(|(_, text, _)| text == "DegenView")
-        .map(|(at, ..)| *at)
-        .expect("the mark");
+    let mark = *drawn.pictures.first().expect("the mark");
     let group = drawn
         .rects
         .iter()

@@ -6,10 +6,16 @@ use eframe::egui::{self, Color32, Margin, Rect, Stroke, StrokeKind, Ui, pos2};
 
 /// Space between a card's edge and its text and controls. A plot takes none of it: it runs to
 /// the card's edges, and what is drawn over it keeps this distance itself.
-pub const PADDING: i8 = 7;
+pub const PADDING: i8 = 8;
 
 /// How strongly an outline's colour shows: enough to find the card, not to compete with it.
 const OUTLINE_STRENGTH: f32 = 0.45;
+
+/// What the outline round the focused card is mixed from. Gray, as a selection is: colour on a chart
+/// is for its bars.
+pub fn focus_color() -> Color32 {
+    theme::text_secondary()
+}
 
 /// Where a card sits in the grid, to know which of its edges another card lies across.
 #[derive(Clone, Copy)]
@@ -60,8 +66,9 @@ pub fn show<R>(
         seam(pos2(card.left(), card.bottom() - 1.0), card.right_bottom());
     }
     if let Some(color) = outline {
-        let stroke = Stroke::new(1.0, color.gamma_multiply(OUTLINE_STRENGTH));
-        painter.rect_stroke(card, 0.0, stroke, StrokeKind::Inside);
+        // Opaque, so that it is one colour over the seams and off them.
+        let color = theme::surface().lerp_to_gamma(color, OUTLINE_STRENGTH);
+        painter.rect_stroke(card, 0.0, Stroke::new(1.0, color), StrokeKind::Inside);
     }
     inner
 }

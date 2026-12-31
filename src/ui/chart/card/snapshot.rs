@@ -386,6 +386,7 @@ impl ChartCard {
                     replay_active: input.replay_active,
                     time_lock: false,
                     crosshair: None,
+                    hidden_labels: &[],
                 },
                 &mut overlays,
             );

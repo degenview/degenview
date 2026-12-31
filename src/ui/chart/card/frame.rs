@@ -133,6 +133,8 @@ pub(super) struct Decor<'a> {
     pub replay_active: bool,
     pub time_lock: bool,
     pub crosshair: Option<&'a CrosshairInfo>,
+    /// The prices whose labels the frame before this one left out ([`Written::hidden_labels`]).
+    pub hidden_labels: &'a [f64],
 }
 
 /// One script pane, as its overlay hook sees it.
@@ -157,6 +159,8 @@ pub(super) struct Written<'a> {
     pub brand_mark: Option<Rect>,
     /// How far down the status line and the legend reach.
     pub readouts_bottom: f32,
+    /// The prices whose labels left their place on the axis to a tag.
+    pub hidden_labels: &'a [f64],
 }
 
 /// What the live chart adds to a frame, in the places it adds it.
@@ -563,7 +567,8 @@ impl ChartCard {
             (x_for(index) - half, x_for(index) + half)
         };
         self.paint_session_shade(painter, &areas, shown, &column);
-        self.draw_grid(&main_painter, plot, rect, scale, style, &tick_xs);
+        let price_ticks = scale.axis_ticks(style.price_label_gap());
+        Self::draw_grid(&main_painter, plot, scale, style, &price_ticks, &tick_xs);
         canvas::paint_scale_lines(
             painter,
             plot,
@@ -770,7 +775,7 @@ impl ChartCard {
         // The mark and the navigation group float over everything else on the plot's foot: the
         // event markers stand under them and never lift them.
         if layout.mark_pane().is_none() {
-            mark = brand_mark::paint(&clipped, layout.foot(0.0), style);
+            mark = brand_mark::paint(&clipped, layout.foot(0.0), backdrop, style);
         }
         overlays.after_drawings(layer, &projection, drawing, layout);
         let tables: Vec<Rect> = pine_layers
@@ -818,7 +823,8 @@ impl ChartCard {
         if let (Some(tag), Some(last)) = (delayed_tag, candles.last()) {
             Self::paint_delay_chip(&main_painter, tag, scale.y(last.close), style);
         }
-        self.paint_overlay_tags(
+        // Where the axis' tags stand, which its labels keep clear of.
+        let mut tags = self.paint_overlay_tags(
             &main_painter,
             &clipped,
             plot,
@@ -830,14 +836,32 @@ impl ChartCard {
             price_tags,
             delayed_tag,
         );
+        tags.extend(last_price_tag.map(|tag| egui::Rangef::new(tag.top, tag.bottom)));
         self.draw_time_axis(painter, rect, &time_labels, &x_for, plot.right(), style);
         // The tags of the lines at a price or a time sit on the axes, which the drawings'
         // clipped painter cannot reach.
         let time_text =
             |time_ms| time_tag::text(time_ms, self.timeframe, grid, moment_format::active());
         if main_visible {
-            layer.paint_tags(&main_painter, rect, plot, &projection, style, &time_text);
+            tags.extend(layer.paint_tags(
+                &main_painter,
+                rect,
+                plot,
+                &projection,
+                style,
+                &time_text,
+            ));
         }
+        let hidden_labels = self.draw_price_labels(
+            &main_painter,
+            plot,
+            rect,
+            scale,
+            style,
+            &price_ticks,
+            &tags,
+            decor.hidden_labels,
+        );
         // The bar under the crosshair, or else the last one: what the values line and the legend
         // name.
         let named_bar = decor
@@ -969,7 +993,7 @@ impl ChartCard {
                 pane_tables = drawn.tables;
             }
             if layout.mark_pane() == Some(index) {
-                mark = brand_mark::paint(painter, layout.foot(0.0), style);
+                mark = brand_mark::paint(painter, layout.foot(0.0), backdrop, style);
             }
             // The price axis' edge runs on through the pane.
             canvas::vertical(
@@ -1117,13 +1141,12 @@ impl ChartCard {
                 tail: 0,
                 ..info.clone()
             };
-            let previous = index.checked_sub(1).map(|before| bars[before].close);
             let bottom = self.paint_values_line(
                 &main_painter,
                 below_header,
                 style,
                 &whole,
-                (index, &bars[index], previous),
+                (index, &bars[index]),
                 show_volume && !volume_listed,
             );
             status_bottom = status_bottom.max(bottom);
@@ -1173,6 +1196,7 @@ impl ChartCard {
                     tables: &tables,
                     brand_mark: mark,
                     readouts_bottom: status_bottom,
+                    hidden_labels: &hidden_labels,
                 },
             );
         }

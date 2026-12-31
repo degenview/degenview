@@ -342,6 +342,9 @@ impl Overlays for LiveOverlays<'_> {
         self.overlay_action = card.action;
         self.on_overlay_card = card.on_card;
         self.card.readouts_bottom.set(written.readouts_bottom);
+        self.card
+            .hidden_labels
+            .replace(written.hidden_labels.to_vec());
         // Under the status line, the legend and the compared markets, which share its corner.
         if let Some(tag) = self.pick_tag.take() {
             let readouts = written.readouts_bottom;
@@ -372,9 +375,11 @@ impl Overlays for LiveOverlays<'_> {
                 inverted: scale.inverted,
                 logarithmic_drawn: scale.logarithmic,
             };
-            if let Some(pick) =
-                scale_menu::show(self.ui, scale_menu::id(self.chart_id), cell, &state)
-            {
+            let id = scale_menu::id(self.chart_id);
+            let opacity = buttons::reveal(self.ui, id, self.chart_hovered, &[id]);
+            let mut corner = self.ui.new_child(egui::UiBuilder::new().max_rect(cell));
+            corner.multiply_opacity(opacity);
+            if let Some(pick) = scale_menu::show(&mut corner, id, cell, &state) {
                 self.scale_pick = Some(pick);
             }
         }

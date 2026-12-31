@@ -61,6 +61,12 @@ a change is read to two decimals), then mapped back to prices: `-10%`, `0%`, `+1
 are bold, as on any price axis. Logarithmic works its step out again after every label, as
 TradingView does, so labels crowd toward the low prices.
 
+A label is whole or not there (`draw_price_labels`). One that would hang over the plot's top or
+bottom waits for the scale to move. One the axis' tags would cover (the last price's, a compared
+line's, a drawing's) leaves its place to the tag just before they touch, and comes back once there
+is twice that room, so a live price ticking about the spot makes nothing blink. Its grid
+line stays. The crosshair's tag passes over the labels.
+
 Labels: Percent carries its sign and never reads `-0%` (zero is `0%`); places follow the tick step
 (`+2.5%`) and a tag writes two (`+12.35%`); Indexed is a plain number; thousands are grouped. The
 axis is as wide as the widest of the tick and tag labels, measured in the mode's own text.
@@ -174,7 +180,8 @@ mode is not Regular (a control, so no accent colour). It opens a menu in the sha
 (`Alt+P` / `Alt+L` elsewhere) in the muted shortcut slot. A pick closes the menu, makes that chart
 the focused one and goes to `ChartWorkspace::set_scale_mode`, as do the shortcuts and the price-axis
 right-click menu (which lists the four modes in place of the old log toggle): one path, no state of
-the menu's own.
+the menu's own. The button shows while the pointer is on the card, and while it has the keyboard or
+its menu is open (`buttons::reveal`).
 
 The chart settings sheet's **Price axis** section (Appearance tab) has a **Scale** row with the same
 four modes. It is not part of `ChartAppearance`, so a pick does not go through the appearance

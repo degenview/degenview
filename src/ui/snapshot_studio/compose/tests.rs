@@ -231,24 +231,32 @@ fn the_styled_look_names_the_market_and_the_chart_look_does_not() {
     let fixture = Fixture::plain(ChartCanvas::default(), 300);
     let capture = single(&fixture);
     let cards = |id: u64| (id == CHART_ID).then(|| fixture.card());
-    let styled_words = texts(&painted(
+    let styled_look = painted(
         &capture,
         &cards,
         &styled(AspectRatio::Original, Background::None),
         1.0,
-    ));
+    );
+    let styled_words = texts(&styled_look);
     assert!(
         styled_words.contains(&"BTC/USDT".to_owned()),
         "{styled_words:?}"
     );
     assert!(styled_words.contains(&"BINANCE · 1h".to_owned()));
-    let chart_words = texts(&painted(&capture, &cards, &plain(), 1.0));
+    let chart_look = painted(&capture, &cards, &plain(), 1.0);
+    let chart_words = texts(&chart_look);
     assert!(!chart_words.contains(&"BTC/USDT".to_owned()));
-    // The mark: the chart look has the one in the pane's corner, the Styled look the one in its
-    // title strip and not a second in the pane.
-    let marks = |words: &[String]| words.iter().filter(|word| *word == "DegenView").count();
-    assert_eq!(marks(&chart_words), 1, "{chart_words:?}");
-    assert_eq!(marks(&styled_words), 1, "{styled_words:?}");
+    // The mark: the chart look has the one in the pane's corner, its icon alone. The Styled look has
+    // the one in its title strip, with the name, and not a second in the pane.
+    let marks = |shapes: &[_]| {
+        let flat = flatten(shapes);
+        let icons = flat.iter().filter(|flat| matches!(flat, Flat::Picture(_)));
+        icons.count()
+    };
+    assert_eq!(marks(&chart_look), 1);
+    assert_eq!(marks(&styled_look), 1);
+    assert!(!chart_words.contains(&"DegenView".to_owned()));
+    assert!(styled_words.contains(&"DegenView".to_owned()));
     // The header is inside the strip the layout gave it.
     let config = styled(AspectRatio::Original, Background::None);
     let header = composition::layout(capture.size(), &config)

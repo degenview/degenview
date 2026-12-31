@@ -3,6 +3,9 @@
 //! pane. Whether each group shows is the canvas' Buttons setting; hiding a group hides only the
 //! buttons, since the wheel, the trackpad, the drag and the keyboard drive the same viewport.
 //!
+//! What a card has besides them, its own group in the corner (`card::header_buttons`) and the price
+//! scale's button, comes up with the pointer whatever that setting says ([`reveal`]).
+//!
 //! The newest bar has a button of its own at the other end of the foot of the plot, which shows
 //! only while the newest bar is out of view ([`latest`]).
 //!
@@ -14,6 +17,7 @@
 //! viewport and Pine instance list, so there is one zoom/scroll state and one pane order.
 
 use super::canvas::CanvasStyle;
+use super::scale_menu;
 use crate::i18n::tr;
 use crate::model::chart::canvas::ButtonVisibility;
 use crate::ui::accessibility;
@@ -22,9 +26,9 @@ use crate::ui::shortcut;
 use crate::ui::theme;
 use eframe::egui::{self, CursorIcon, Id, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, vec2};
 
-const BUTTON: f32 = 20.0;
-const GAP: f32 = 2.0;
-const PADDING: f32 = 2.0;
+pub(super) const BUTTON: f32 = 20.0;
+pub(super) const GAP: f32 = 2.0;
+pub(super) const PADDING: f32 = 2.0;
 const INSET: f32 = 10.0;
 /// The gap a sliding group keeps from a script table or a pane's title.
 const CLEARANCE: f32 = 6.0;
@@ -35,7 +39,7 @@ const PANE_TITLE: f32 = 80.0;
 /// How long a group takes to fade in or out.
 const FADE: f32 = 0.12;
 /// Clicks are taken once a fading group is this opaque.
-const CLICKABLE: f32 = 0.5;
+pub(super) const CLICKABLE: f32 = 0.5;
 /// The side of the scroll-to-latest button's plate.
 const LATEST: f32 = BUTTON + 2.0 * PADDING;
 /// How far in from the plot's right edge and up from its foot the pointer brings the
@@ -348,6 +352,26 @@ fn fade_to(ui: &Ui, id: Id, wanted: bool) -> f32 {
         .animate_bool_with_time(fade_id(ui, id), wanted, FADE)
 }
 
+/// Whether the pointer is on `card`, a card of the grid. Where the pointer last was outlives it by a
+/// frame when it leaves the window, and that may be the last frame for a while.
+pub(in crate::ui) fn pointer_on(ui: &Ui, card: Rect) -> bool {
+    ui.rect_contains_pointer(card) && ui.input(|input| input.pointer.has_pointer())
+}
+
+/// How visible the card's own `buttons` are this frame: up while the pointer is on the card
+/// (`hovered`), and while the keyboard or a screen reader is on one of them or its menu is open,
+/// which take the pointer elsewhere. A touch screen has no pointer to bring them up, so on one they
+/// stay.
+pub(super) fn reveal(ui: &Ui, id: Id, hovered: bool, buttons: &[Id]) -> f32 {
+    let ctx = ui.ctx();
+    let in_use = buttons.iter().any(|button| {
+        ctx.memory(|memory| memory.has_focus(*button))
+            || egui::Popup::is_id_open(ctx, scale_menu::popup_id(*button))
+    });
+    let touch = ui.input(egui::InputState::has_touch_screen);
+    fade_to(ui, id, hovered || in_use || touch)
+}
+
 /// The animation key of a group's fade. Chart ids restart at 1 in every workspace, so charts in
 /// different windows share `id`; every window is a viewport of one context, whose animation store
 /// they share while each keeps its own clock. Without the viewport in the key, a repaint of
@@ -357,25 +381,32 @@ fn fade_id(ui: &Ui, id: Id) -> Id {
     id.with(("fade", ui.ctx().viewport_id()))
 }
 
-fn paint_group(ui: &Ui, pill: Rect, opacity: f32) {
+pub(super) fn paint_group(ui: &Ui, pill: Rect, opacity: f32) {
     let radius = 8.0;
     ui.painter().rect_filled(
         pill,
         radius,
-        theme::with_alpha(theme::surface(), 0.92 * opacity),
+        theme::surface().gamma_multiply(0.92 * opacity),
     );
     ui.painter().rect_stroke(
         pill,
         radius,
-        Stroke::new(1.0, theme::with_alpha(theme::border(), opacity)),
+        Stroke::new(1.0, theme::border().gamma_multiply(opacity)),
         StrokeKind::Inside,
     );
 }
 
-fn paint_button(ui: &Ui, rect: Rect, icon: Icon, hovered: bool, enabled: bool, opacity: f32) {
+pub(super) fn paint_button(
+    ui: &Ui,
+    rect: Rect,
+    icon: Icon,
+    hovered: bool,
+    enabled: bool,
+    opacity: f32,
+) {
     if hovered && enabled {
         ui.painter()
-            .rect_filled(rect, 6.0, theme::with_alpha(theme::ink(40), opacity));
+            .rect_filled(rect, 6.0, theme::ink(26).gamma_multiply(opacity));
     }
     let color = if enabled {
         theme::text_primary()
@@ -386,7 +417,7 @@ fn paint_button(ui: &Ui, rect: Rect, icon: Icon, hovered: bool, enabled: bool, o
         ui.painter(),
         egui::Rect::from_center_size(rect.center(), Vec2::splat(12.0)),
         icon,
-        theme::with_alpha(color, opacity),
+        color.gamma_multiply(opacity),
     );
 }
 

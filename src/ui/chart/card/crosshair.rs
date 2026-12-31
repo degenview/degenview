@@ -528,15 +528,8 @@ pub(super) fn paint_value_tag(
     let half = style.tag_half_height();
     let ends = (y - half, y + half);
     let tag = price_text::axis_tag(painter, axis, ends, &[label], &style.price_font());
-    painter.rect_filled(tag, 3.0, theme::color(AppColor::ChartCrosshairTag));
-    price_text::paint(
-        painter,
-        tag.center(),
-        Align2::CENTER_CENTER,
-        label,
-        style.price_font(),
-        Color32::WHITE,
-    );
+    painter.rect_filled(tag.rect, 3.0, theme::color(AppColor::ChartCrosshairTag));
+    tag.write(painter, y, label, style.price_font(), Color32::WHITE);
 }
 
 #[cfg(test)]

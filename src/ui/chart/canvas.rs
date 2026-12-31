@@ -145,7 +145,12 @@ pub struct CanvasStyle {
     /// The price axis' size in points; the time axis reads one smaller.
     pub price_size: f32,
     pub time_size: f32,
+    /// The lines beside the scales: see-through, so not drawn, unless the chart or the theme has a
+    /// colour for them.
     pub scale_line: Color32,
+    /// The faint line between two parts of the chart, or two charts of one picture, where no colour
+    /// was picked: the same step off the backdrop whether that is the theme's or the chart's own.
+    pub hairline: Color32,
     pub navigation: ButtonVisibility,
     pub pane_buttons: ButtonVisibility,
     /// Whether the crosshair carries its box of values.
@@ -223,13 +228,17 @@ fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
     )
 }
 
+/// How far a [`CanvasStyle::hairline`] stands out from the backdrop, on the way to the ink that
+/// reads on it.
+const HAIRLINE: f32 = 0.18;
+
 /// The theme colours a canvas leaves to the theme.
 #[derive(Clone, Copy, Debug)]
 pub struct ThemeColors {
     pub surface: Color32,
     pub grid: Color32,
     pub text: Color32,
-    pub border: Color32,
+    pub scale_line: Color32,
     pub watermark: Color32,
     pub crosshair: Color32,
     /// What the bottom of a gradient background leans towards.
@@ -244,7 +253,7 @@ impl ThemeColors {
             surface: theme::chart_surface(),
             grid: theme::color(AppColor::ChartGrid),
             text: theme::color(AppColor::ChartText),
-            border: theme::color(AppColor::ChartScaleLine),
+            scale_line: theme::color(AppColor::ChartScaleLine),
             watermark: theme::color(AppColor::ChartWatermark),
             crosshair: theme::color(AppColor::ChartCrosshair),
             gradient: theme::color(AppColor::ChartGradient),
@@ -272,12 +281,14 @@ impl CanvasStyle {
             },
         };
         let grid = colors.grid;
+        let behind = fill.middle(surface);
+        let hairline = mix(behind, theme::text_on(behind), HAIRLINE);
         let size = canvas.scales.text_size;
         Self {
             fill,
             vertical_grid: line(&canvas.vertical_grid, grid.gamma_multiply(0.65)),
             horizontal_grid: line(&canvas.horizontal_grid, grid),
-            separator: line(&canvas.pane_separator, grid),
+            separator: line(&canvas.pane_separator, hairline),
             crosshair: line(
                 &LineAppearance {
                     visible: true,
@@ -291,7 +302,8 @@ impl CanvasStyle {
             text_color: canvas.scales.text_color.map_or(colors.text, rgba),
             price_size: size.points(),
             time_size: size.time_points(),
-            scale_line: canvas.scales.line_color.map_or(colors.border, rgba),
+            scale_line: canvas.scales.line_color.map_or(colors.scale_line, rgba),
+            hairline,
             navigation: canvas.buttons.navigation,
             pane_buttons: canvas.buttons.pane,
             ohlc_readout: canvas.ohlc_readout,
@@ -525,9 +537,9 @@ fn path_between(path: &[Pos2], along: &[f32], from: f32, to: f32) -> Vec<Pos2> {
     piece
 }
 
-/// Draws `from → to` in `style`.
+/// Draws `from → to` in `style`: nothing for a see-through one.
 pub fn stroke_segment(painter: &Painter, from: Pos2, to: Pos2, style: LineStyle) {
-    if !(from.is_finite() && to.is_finite()) {
+    if style.stroke.is_empty() || !(from.is_finite() && to.is_finite()) {
         return;
     }
     match dash_pattern(style.dash, style.stroke.width) {
@@ -694,7 +706,7 @@ mod tests {
             surface: Color32::from_rgb(20, 26, 28),
             grid: Color32::from_rgb(36, 44, 48),
             text: Color32::from_rgb(152, 152, 157),
-            border: Color32::from_rgb(44, 53, 57),
+            scale_line: Color32::from_rgb(44, 53, 57),
             watermark: Color32::from_white_alpha(22),
             crosshair: Color32::from_gray(135).gamma_multiply(0.6),
             gradient: theme::SYSTEM_ACCENT,
@@ -707,7 +719,7 @@ mod tests {
             surface: Color32::WHITE,
             grid: Color32::from_rgb(236, 237, 240),
             text: Color32::from_rgb(110, 110, 115),
-            border: Color32::from_rgb(208, 209, 213),
+            scale_line: Color32::from_rgb(208, 209, 213),
             watermark: Color32::from_black_alpha(22),
             crosshair: Color32::from_gray(135).gamma_multiply(0.6),
             gradient: theme::SYSTEM_ACCENT,
@@ -726,7 +738,7 @@ mod tests {
                 colors.grid.gamma_multiply(0.65)
             );
             assert_eq!(style.text_color, colors.text);
-            assert_eq!(style.scale_line, colors.border);
+            assert_eq!(style.scale_line, colors.scale_line);
             assert_eq!(style.watermark, colors.watermark);
             assert_eq!(style.price_size, 12.0);
             assert_eq!(style.time_size, 11.0);

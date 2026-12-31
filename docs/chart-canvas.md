@@ -36,7 +36,10 @@ Not stated by TradingView's documentation, so **inferred**, not claimed as Tradi
 - The default colours: candles up `#089981`, down `#F23645`; background `#1A1A1A` on dark and white
   on light (`theme::chart_surface`, only what a canvas leaves unset; the app's own `surface` is
   unchanged). Candles sampled from a screenshot of TradingView's dark chart (logged out, 2026-12-02), within anti-aliasing. That chart was pure black; `#1A1A1A` is the default chosen for dark by the user, greyer than it. The light theme is recalled, not measured.
-  A saved chart or template keeps the colours it stored.
+  A saved chart or template keeps the colours it stored. Only the grid and scale lines of Default
+  Dark and Default Light follow the preset when it changes (`template::with_current_lines`): a chart
+  holds them because applying a preset copies it, not because anyone picked them. A chart with one of
+  the three coloured by hand keeps them all.
 - The option names "Always visible / Visible on mouse over / Never visible" and their meaning.
 - The scale text sizes (10, 11, 12, 13, 14, 16, 18 pt) and the margin limits (a margin is at most
   45 %, both together at most 80 %; right margin at most 200 bars).
@@ -66,7 +69,9 @@ those colours writes.
   The horizontal lines stand on the price axis' labels and the vertical lines on the time axis'
   labels: one tick list each, from `degenview_chart_core::axis::{price, time}` (below). The
   grid is drawn from the scale and never feeds back into it. Each script pane has its own price grid
-  on its own scale and shares the vertical one.
+  on its own scale and shares the vertical one. The built-in themes keep it faint, the horizontal
+  lines at 1.16:1 to 1.34:1 against the chart's background and the vertical ones at 65 % of that
+  strength: the bars are what a chart shows.
 - **Axis labels, as TradingView's** (measured on its live chart, 2026-12-02; the crate
   `degenview-chart-core` is pure arithmetic and runs anywhere, a browser included):
   - *Time axis.* The axis runs on past the newest bar: panned into the empty space, the slots
@@ -104,6 +109,8 @@ those colours writes.
     scale works it out again after every label, so labels crowd toward the low prices. The **round
     labels are bold**: those on a coarser grid (350 and 300 at a step of 10, every fifth at a step
     of 1), none when there are seven labels or fewer. Percent and Indexed read to two decimals.
+    A label is drawn whole or not at all: one that would hang over the plot's top or foot waits for
+    the scale to move.
   - Verified against TradingView: the label selection on 1h and daily bars at six and five zoom
     levels (`crates/chart-core/tests/tradingview_time_axis.rs`), the bar weights on every timeframe
     from 1 minute to 1 month (0 differences), and ten price ranges (`price_axis/tests.rs`).
@@ -111,7 +118,8 @@ those colours writes.
     TradingView's fade when labels change.
 - **Pane separators.** The line above each script pane: on/off, colour, thickness, style. Shown
   only when the chart has a pane; with none, the row says so. The line is also the handle that
-  resizes the pane below it (see Panes).
+  resizes the pane below it (see Panes). With no colour picked it is `CanvasStyle::hairline`, the
+  same step off the backdrop whether that is the theme's or the chart's own.
 - **Crosshair.** Colour, opacity, thickness (1–4 pt) and style. The vertical line runs through the
   price chart and on through every pane; the horizontal line and price tag are drawn on every chart
   of a grid at the shared price on its own scale (a value in a script pane belongs to the chart
@@ -127,7 +135,8 @@ those colours writes.
   from the end, a constructed bar's source candles first. On by default (`ohlc_readout`); the
   crosshair itself does not depend on it. A pane maximized over the price chart hides it. Snapshots
   contain it, naming the last bar. TradingView measures: 24px row, 13px text, a half-transparent
-  patch of the chart's background (probed 2026-12-04).
+  patch of the chart's background (probed 2026-12-04). **Different here:** TradingView writes the
+  values in the bar's colour; ours are gray, and only the change in the header is green or red.
 - **Scale price chart only.** What the automatic price range fits: off, everything drawn on the price
   scale including overlay scripts; on, the candles and compared markets alone, scripts far from the
   price being drawn off the scale (`scale_chart_only`; [what the range fits](price-scale.md#what-the-automatic-range-fits)).
@@ -166,14 +175,19 @@ those colours writes.
   the plot, sized to the plot (at most 72 pt, never above 70 % of its width or 24 % of its height
   for the title) and left out when it would be under 16 pt. It is painted behind everything the
   chart draws and takes no input.
-- **Scales.** Text size, text colour and line colour. The axes are set in the app's font (Inter),
+- **Scales.** Text size, text colour, and the lines beside the axes. The built-in themes have no
+  such lines, as on TradingView: their `ChartScaleLine` is see-through. The Lines switch draws them as
+  a hairline or hides them, and the swatch beside it sets their colour. It saves nothing of its own:
+  a see-through `line_color` is no lines. The axes are set in the app's font (Inter),
   12 pt by default: smaller, its glyphs crowd on a display of one pixel per point, and a canvas saved
   before the default moved keeps the size it stored. The size drives both axes (the time axis is
   one point smaller), the price axis' width, the time axis' height, the price tag height and the
   label spacing, so the geometry follows the font. It does not touch menus or Pine tables.
   The price axis is as wide as the widest label that stays on it (grid ticks, the last price's and
   compared lines' tags and every script pane's ticks, measured by `ChartCard::body` before the plot is laid out), plus a
-  margin, rounded up to 4 pt (`canvas::axis_width`) and never under 44 pt scaled by the text size. Inter's digits differ in width, so every width and tick
+  margin, rounded up to 4 pt (`canvas::axis_width`) and never under 44 pt scaled by the text size. Every label, and the text
+  of every tag, starts 11 pt into the axis (`price_text::label_left`), so the numbers stand in one
+  column whatever their length. Inter's digits differ in width, so every width and tick
   spacing is measured with each digit written as the widest (`price_text::widest_digits`): it depends
   on a label's shape, not its digits, and a live price does not move the plot. The countdown is not
   measured at all (see [the countdown](#countdown-to-bar-close)), and neither is what the crosshair
@@ -195,7 +209,9 @@ those colours writes.
   The group fades; it counts as hovered while the pointer is over it, so it does not vanish under
   the pointer. The fade state is kept per window, since chart ids repeat across windows. A collapsed or
   maximized pane keeps its buttons, they are its way back. Hiding them never disables the wheel,
-  trackpad, drag or keyboard: the buttons drive the same viewport.
+  trackpad, drag or keyboard: the buttons drive the same viewport. The card's own buttons (its
+  corner's star, grip and cross, and the price scale's) are not part of this setting: they come up
+  with the pointer ([Charts](agent-guides/charts.md#the-header-over-the-plot)).
 - **Margins.** Top and bottom are a percentage of the plot's height kept free above the highest
   and below the lowest price, applied in log space on a log scale. Right is a number of bars.
   Fields keep what you type until you leave them or press Return, then clamp to their range (the
@@ -349,8 +365,8 @@ Not offered: an eyedropper and a numeric RGB/HSB mode.
 
 Back to front: backdrop → grid → watermark → script backgrounds → the price chart's sources →
 strategy trades → drawings → event markers → [DegenView mark, when the price chart is the lowest pane] → replay
-overlay → last-price tag → time axis → script panes ([DegenView mark] in the lowest one) and their
-separators → crosshair → paper-trading markers → navigation buttons.
+overlay → last-price tag → time axis → price labels, which keep clear of the tags → script panes
+([DegenView mark] in the lowest one) and their separators → crosshair → paper-trading markers → navigation buttons.
 
 ### The price chart's sources
 
@@ -380,7 +396,7 @@ A snapshot lifts nothing.
 
 ## DegenView mark
 
-`ui::chart::brand_mark`. The app icon in a circle and "DegenView" beside it, in the bottom-left
+`ui::chart::brand_mark`. The app icon in a circle, in the bottom-left
 corner of the lowest pane, as TradingView puts its logo. Measured on the live TradingView chart
 (2026-12-17): the logo is the last thing painted on the pane's background canvas, so it stands over
 the grid, the volume, the bars and every indicator line of that pane; drawings, the crosshair, the
@@ -391,11 +407,12 @@ strip); otherwise it is in the price chart, on the plot's foot, with the navigat
 same row, in the middle of the foot. Event markers never lift either: the mark and the group stay
 at the foot whatever markers stand there, and are painted over them.
 
-- **Look.** 22 pt tall, 10 pt from the pane's left and bottom edges, 70 % of its colour. The name
-  is ink chosen against the fill at the pane's foot (`ink_on`: near black on a light canvas, near
-  white on a dark one). The icon's texture is uploaded once per context (`icon_texture`).
-- **Room.** Drawn in full; as the icon alone when the name does not fit; not at all in a pane
-  shorter than three marks (the legend row stands at the pane's top) or narrower than the icon.
+- **Look.** 20 pt, 8 pt from the pane's left and bottom edges (under the header's logo), 62 % of its
+  colour, on a thin ring of the chart's background that parts it from the bars. The icon's texture is
+  uploaded once per context (`icon_texture`). It has no name beside it: only the Styled look's title
+  strip writes that.
+- **Room.** Not drawn in a pane shorter than three marks (the legend row stands at the pane's top)
+  or too narrow for the icon.
 - **No setting.** It is not a template field and is never saved. A
   snapshot in the Chart look carries it like the live chart. The Styled look leaves it out
   (`Restyle::hide_brand_mark`): its title strip holds the mark, and the Include toggle for it must
@@ -452,10 +469,11 @@ at the foot whatever markers stand there, and are painted over them.
   (hours rounded up), never negative.
 - **Tag.** The price row stays on the price line; the countdown is a second row of the same filled
   tag, in the same size as the price, a line (1.2 × the price size) under it, or over it where the
-  plot ends too soon for the row. Both rows start at one left edge, the wider of the two centred in
-  the tag, as TradingView lays them out (measured on its canvas: equal glyph heights, rows 14 CSS px
+  plot ends too soon for the row. Both rows start at the left edge the axis labels have, as
+  TradingView lays them out (measured on its canvas: equal glyph heights, rows 14 CSS px
   apart, left-aligned). The text is black on the greens and light fills and white on the reds and
   dark ones (`on_color`, shared with the other axis tags), since white on the green is hard to read.
+  Under a price the countdown is written at three quarters of that ink's strength.
   Comparison-overlay tags keep clear of the whole tag (`TagBand`): the room they have is the plot
   less the tag, each keeps its side, and one its side has no room for goes to the other, so the
   plot's edge never pushes a tag back over the countdown. The axis is

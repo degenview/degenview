@@ -351,9 +351,9 @@ fn the_price_range_stays_finite_for_extreme_and_bad_input() {
 
 #[test]
 fn the_axis_holds_its_widest_label_and_a_margin() {
-    // 40 points of text and 17 of margin, rounded up to a 4 point step.
+    // 40 points of text and 20 of margin, rounded up to a 4 point step.
     assert_eq!(axis_width(40.0, 44.0, 148.0), 60.0);
-    assert_eq!(axis_width(43.0, 44.0, 148.0), 60.0);
+    assert_eq!(axis_width(41.0, 44.0, 148.0), 64.0);
     assert_eq!(axis_width(44.0, 44.0, 148.0), 64.0);
 }
 

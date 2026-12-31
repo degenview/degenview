@@ -64,9 +64,9 @@ use std::time::Instant;
 const PRICE_AXIS_WIDTH: f32 = 44.0;
 /// The header's height: one row, the name and what follows it. The header is drawn over the top of
 /// the plot (`set_top_inset`), which reaches the card's top edge.
-pub const HEADER_HEIGHT: f32 = 30.0;
+pub const HEADER_HEIGHT: f32 = 20.0;
 /// Its height with a second row: the bar's change, where the title's row has no room for it.
-const HEADER_TWO_ROWS: f32 = 45.0;
+const HEADER_TWO_ROWS: f32 = 35.0;
 /// A plot shorter than this is not drawn: only the time axis stays.
 const MIN_PLOT_HEIGHT: f32 = 16.0;
 /// How many screens from the oldest bar held the view asks for an older page.
@@ -389,6 +389,8 @@ pub struct ChartCard {
     preview: bool,
     /// How far down the last frame's status line and legend reached.
     readouts_bottom: std::cell::Cell<f32>,
+    /// The prices whose labels the last frame left out beside a tag on the axis.
+    hidden_labels: std::cell::RefCell<Vec<f64>>,
     /// Whether the header last drawn needed a second row.
     header_wraps: std::cell::Cell<bool>,
     /// Where the header's buttons stood when it was last drawn; it is drawn over the plot.
@@ -646,6 +648,7 @@ impl Default for ChartCard {
             closable: false,
             preview: false,
             readouts_bottom: Default::default(),
+            hidden_labels: Default::default(),
             header_wraps: Default::default(),
             header_controls: Default::default(),
             plot_controls: Vec::new(),
@@ -784,7 +787,7 @@ impl ChartCard {
         // A saved row may hold values the builders cannot use: heal them rather than draw nothing.
         self.appearance = ChartAppearance {
             style: appearance.style.sanitized(),
-            canvas: appearance.canvas.sanitized(),
+            canvas: chart::template::with_current_lines(appearance.canvas.sanitized()),
             ..appearance
         };
     }
@@ -1312,6 +1315,8 @@ mod frame;
 mod go_to;
 mod header;
 pub(in crate::ui) mod header_buttons;
+#[cfg(test)]
+mod header_buttons_tests;
 mod indicator_hit;
 mod legend;
 mod legend_change;

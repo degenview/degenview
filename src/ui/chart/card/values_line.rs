@@ -1,6 +1,8 @@
 //! The chart values line: one row under the header naming the bar under the crosshair, or else
 //! the last one, as TradingView's status line does. Measured on its charts: 24px rows of 13px
 //! text, 4px in from the plot's edge, over a half-transparent patch of the chart's background.
+//! TradingView writes the values in the bar's colour. Here they are gray: which way the bar went is
+//! said once, by the change in the header.
 
 use super::crosshair::CrosshairBars;
 use super::*;
@@ -11,6 +13,8 @@ const TEXT_SIZE: f32 = 13.0;
 const LEFT: f32 = 8.0;
 const ITEM_GAP: f32 = 8.0;
 const PATCH_PAD: f32 = 4.0;
+/// How strong the values are written. Their names are in the scale's own, quieter colour.
+const VALUE_OPACITY: f32 = 0.8;
 
 /// How many leading items of these widths fit in `max_width`. The line never wraps.
 pub(super) fn fitting(widths: &[f32], gap: f32, max_width: f32) -> usize {
@@ -25,28 +29,23 @@ pub(super) fn fitting(widths: &[f32], gap: f32, max_width: f32) -> usize {
 }
 
 impl ChartCard {
-    /// Paints the line for the bar `bar` names (its index among `info`'s, the bar and the close
-    /// before it) at the top of `area`, the plot under the header. Returns where it ends, or
-    /// `area`'s top when there is no room for it.
+    /// Paints the line for the bar given (its index among `info`'s, and the bar) at the top of
+    /// `area`, the plot under the header. Returns where it ends, or `area`'s top when there is no
+    /// room for it.
     pub(super) fn paint_values_line(
         &self,
         painter: &egui::Painter,
         area: Rect,
         style: &CanvasStyle,
         info: &CrosshairBars,
-        (index, candle, previous_close): (usize, &Kline, Option<f64>),
+        (index, candle): (usize, &Kline),
         show_volume: bool,
     ) -> f32 {
         if area.height() < LINE_HEIGHT {
             return area.top();
         }
-        let color = self
-            .bar_colors(
-                info.chart_type,
-                bar_colors::under_readouts(style),
-                style.text_color,
-            )
-            .of(candle, previous_close);
+        let behind = bar_colors::under_readouts(style);
+        let color = theme::dimmed_on(theme::text_on(behind), behind, VALUE_OPACITY);
         let font = FontId::proportional(TEXT_SIZE);
         let galleys: Vec<_> = self
             .line_items(info, index, candle, show_volume)

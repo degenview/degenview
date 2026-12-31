@@ -72,7 +72,7 @@ fn dividers(painter: &Painter, rects: &[Rect], style: &CanvasStyle) {
     let Some(outline) = rects.iter().copied().reduce(Rect::union) else {
         return;
     };
-    let stroke = Stroke::new(1.0, style.scale_line);
+    let stroke = Stroke::new(1.0, style.hairline);
     let inside =
         |edge: f32, bounds: [f32; 2]| bounds.iter().all(|bound| (edge - bound).abs() > SAME_EDGE);
     for rect in rects {

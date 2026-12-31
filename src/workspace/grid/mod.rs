@@ -3,6 +3,8 @@
 
 mod arrange;
 mod drag;
+#[cfg(test)]
+mod gallery_tests;
 mod preset;
 #[cfg(test)]
 mod tests;
@@ -279,7 +281,7 @@ impl ChartWorkspace {
                 let outline = if replaying {
                     Some(ui::theme::REPLAY)
                 } else {
-                    is_focused.then_some(ui::theme::accent())
+                    is_focused.then(card::focus_color)
                 };
 
                 let selected_here = self.selected_on(chart_id);

@@ -13,9 +13,13 @@ Limit restyling to the requested screens.
   No gradients, lit top edge or drop shadows; shadows only for things floating above the app (menus,
   popovers, dialogs).
 - **The chart grid is the exception.** Its cards are square and fill the grid edge to edge, told
-  apart by one hairline seam; no gaps, radius or margin (`ui::workspace::grid::card`). Only focus and
-  replay outline a card. An edge between two cards shows a gray line only under the pointer
+  apart by one hairline seam; no gaps, radius or margin (`ui::workspace::grid::card`). Only focus
+  (gray) and replay outline a card. An edge between two cards shows a gray line only under the pointer
   (`ui::workspace::grid::splitter`).
+- **A chart at rest shows the market.** What only acts on a card (star, grip, cross, the price scale's
+  button) comes up while the pointer is on it, in the pill the zoom buttons have
+  (`chart::buttons::reveal`, `paint_group`). What says something stays: the session button, a notice.
+  Which way a bar went is said once, by the change in the header; its O H L C values are gray.
 - **Colours come from the theme.** Read them through `theme::` (`theme::color(AppColor::…)` for a
   token without its own accessor), never a literal: people recolour the app
   ([App themes](../app-themes.md)).

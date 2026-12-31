@@ -1,7 +1,7 @@
 //! The countdown on the last price's tag, drawn headlessly: where its row sits, that the price
 //! stays where it was, and that the axis keeps its width as the digits change.
 
-use super::canvas_tests::{Drawn, Harness};
+use super::canvas_tests::{Drawn, Harness, horizontal_lines};
 use crate::model::ChartCanvas;
 use crate::model::chart::countdown::Countdown;
 use crate::model::chart::kind::ChartType;
@@ -154,7 +154,12 @@ fn the_last_prices_label_and_line_are_hidden_apart() {
                 .segments
                 .iter()
                 .any(|(_, stroke)| stroke.color == dash);
-            (drawn.segments.len(), drawn.texts.len(), counts, dashed)
+            // Not the scale's own labels, each on its grid line: one that gave way to a tag is
+            // back without it.
+            let lines = horizontal_lines(&drawn);
+            let on_a_line = |y: f32| lines.iter().any(|line| (line - y).abs() < 1.0);
+            let texts = drawn.texts.iter().filter(|(at, ..)| !on_a_line(at.y));
+            (drawn.segments.len(), texts.count(), counts, dashed)
         };
         let constructed = chart_type == ChartType::Renko;
         let (segments, texts, counts, dashed) = drawn(true, true);
@@ -196,9 +201,12 @@ fn daily(scale: f64, countdown: bool) -> Harness {
     harness
 }
 
+/// A scale at which the fixture's prices are much shorter than the longest countdown: `26.80`.
+const SHORT_PRICES: f64 = 0.1;
+
 /// The countdown at its longest, on a chart whose prices are shorter than it.
 fn long_countdown() -> Harness {
-    let mut harness = daily(1.0, true);
+    let mut harness = daily(SHORT_PRICES, true);
     harness.card.set_countdown(Some(countdown(86_399_000)));
     harness
 }
@@ -206,7 +214,7 @@ fn long_countdown() -> Harness {
 #[test]
 fn a_countdown_longer_than_the_prices_does_not_widen_the_axis() {
     let with = plot_right_of(&mut long_countdown());
-    let without = plot_right_of(&mut daily(1.0, false));
+    let without = plot_right_of(&mut daily(SHORT_PRICES, false));
     assert_eq!(with, without);
 }
 

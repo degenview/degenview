@@ -47,38 +47,23 @@ impl<'a> VolumeBars<'a> {
 }
 
 impl ChartCard {
-    /// The price labels and the grid lines behind the series. One tick list serves both, so a
-    /// line is always on its label; the vertical lines stand on the time axis' own ticks. The
-    /// grid is drawn from the scale and never feeds back into it.
+    /// The grid lines behind the series. The horizontal ones stand on the price axis' `ticks`,
+    /// which its labels are written on too ([`Self::draw_price_labels`]), so a line is always on
+    /// its label; the vertical ones stand on the time axis' own. The grid is drawn from the scale
+    /// and never feeds back into it.
     pub(super) fn draw_grid(
-        &self,
         painter: &egui::Painter,
         plot: Rect,
-        rect: Rect,
         scale: &PriceScale,
         style: &CanvasStyle,
+        ticks: &AxisTicks,
         tick_xs: &[f32],
     ) {
-        let AxisTicks { prices, bold, step } = scale.axis_ticks(style.price_label_gap());
-        let half = style.tag_half_height();
-        for (price, bold) in prices.into_iter().zip(bold) {
-            let y = scale.y(price);
-            if !y.is_finite() || y < plot.top() || y > plot.bottom() {
-                continue;
-            }
-            if let Some(grid) = style.horizontal_grid {
-                canvas::horizontal(painter, (plot.left(), plot.right()), y, grid);
-            }
-            // A label that would hang over the plot's edge waits for the scale to move.
-            if y - half >= plot.top() - half && y + half <= plot.bottom() + half {
-                price_text::paint(
-                    painter,
-                    Pos2::new(rect.right() - 7.0, y),
-                    Align2::RIGHT_CENTER,
-                    &scale.tick_label(self.price_format(), price, step),
-                    price_text::label_font(painter, style.price_font(), bold),
-                    style.text_color,
-                );
+        if let Some(grid) = style.horizontal_grid {
+            for y in ticks.prices.iter().map(|price| scale.y(*price)) {
+                if y >= plot.top() && y <= plot.bottom() {
+                    canvas::horizontal(painter, (plot.left(), plot.right()), y, grid);
+                }
             }
         }
         if let Some(grid) = style.vertical_grid {
@@ -88,6 +73,53 @@ impl ChartCard {
                 }
             }
         }
+    }
+
+    /// The price labels, on the axis' `ticks`. A label is whole or not there: one that would hang
+    /// over the plot's edge waits for the scale to move, and one that would show from behind one
+    /// of the axis' `tags` (the heights each stands between) leaves its place to it.
+    ///
+    /// Returns the prices whose labels left theirs to a tag. Those in `hidden` had done so by the
+    /// last frame, and come back only with twice the room they left at, so that the live price
+    /// ticking about that spot makes none blink.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn draw_price_labels(
+        &self,
+        painter: &egui::Painter,
+        plot: Rect,
+        rect: Rect,
+        scale: &PriceScale,
+        style: &CanvasStyle,
+        ticks: &AxisTicks,
+        tags: &[egui::Rangef],
+        hidden: &[f64],
+    ) -> Vec<f64> {
+        let (half, half_text) = (style.tag_half_height(), style.price_size / 2.0);
+        let least = (half - half_text) / 4.0;
+        let mut behind = Vec::new();
+        for (price, bold) in ticks.prices.iter().zip(&ticks.bold) {
+            let y = scale.y(*price);
+            let room = if hidden.contains(price) {
+                2.0 * least
+            } else {
+                least
+            };
+            let taken = |tag: &egui::Rangef| (tag.min - y).max(y - tag.max) - half_text < room;
+            if tags.iter().any(taken) {
+                behind.push(*price);
+                continue;
+            }
+            if y - half >= plot.top() && y + half <= plot.bottom() {
+                let text = scale.tick_label(self.price_format(), *price, ticks.step);
+                let font = price_text::label_font(painter, style.price_font(), *bold);
+                price_text::PriceText::new(painter, &text, font, style.text_color).paint_on_axis(
+                    painter,
+                    (plot.right(), rect.right()),
+                    y,
+                );
+            }
+        }
+        behind
     }
 
     pub(super) fn draw_line(
@@ -552,8 +584,7 @@ impl ChartCard {
         }
         let half = style.tag_half_height();
         // The price stays on the line it is the price of; the countdown hangs under it, or over
-        // it where the plot ends too soon for a second row. Alone, it takes the line itself. Both
-        // rows start at the same left edge, the widest of the two centred in the tag.
+        // it where the plot ends too soon for a second row. Alone, it takes the line itself.
         let pitch = if price.is_some() && countdown.is_some() {
             style.countdown_pitch()
         } else {
@@ -566,23 +597,19 @@ impl ChartCard {
             (y - half - pitch, y + half)
         };
         let ink = on_color(color);
-        let rows = [
-            price.map(|price| (price, y)),
-            countdown
-                .map(|countdown| (countdown.text(), if below { y + pitch } else { y - pitch })),
-        ];
-        let laid_out: Vec<_> = rows
+        // Under a price the countdown is the quieter of the two.
+        let countdown_ink = if pitch > 0.0 {
+            ink.gamma_multiply(COUNTDOWN_OPACITY)
+        } else {
+            ink
+        };
+        let countdown_y = if below { y + pitch } else { y - pitch };
+        let rows: Vec<(String, f32, Color32)> = price
+            .map(|price| (price, y, ink))
             .into_iter()
-            .flatten()
-            .map(|(text, row_y)| {
-                (
-                    price_text::PriceText::new(painter, &text, style.price_font(), ink),
-                    row_y,
-                    text,
-                )
-            })
+            .chain(countdown.map(|countdown| (countdown.text(), countdown_y, countdown_ink)))
             .collect();
-        let lines: Vec<&str> = laid_out.iter().map(|(_, _, line)| line.as_str()).collect();
+        let lines: Vec<&str> = rows.iter().map(|(text, ..)| text.as_str()).collect();
         let tag = price_text::axis_tag(
             painter,
             (plot.right(), rect.right()),
@@ -590,18 +617,14 @@ impl ChartCard {
             &lines,
             &style.price_font(),
         );
-        painter.rect_filled(tag, 3.0, color);
-        let shown = laid_out
-            .iter()
-            .fold(0.0f32, |widest, (text, _, _)| widest.max(text.size().x));
-        let left = tag.center().x - shown / 2.0;
-        for (text, row_y, _) in &laid_out {
-            text.paint(painter, Align2::LEFT_CENTER, Pos2::new(left, *row_y));
+        painter.rect_filled(tag.rect, 3.0, color);
+        for (text, row_y, ink) in &rows {
+            tag.write(painter, *row_y, text, style.price_font(), *ink);
         }
         Some(TagBand {
             top,
             bottom,
-            left: tag.left(),
+            left: tag.rect.left(),
         })
     }
 
@@ -702,6 +725,8 @@ impl ChartCard {
     }
 }
 
+/// How strong the countdown is written under the price in the last price's tag.
+const COUNTDOWN_OPACITY: f32 = 0.75;
 const TREND_FLIP_MARKER_SIZE: f32 = 7.0;
 const TREND_FLIP_MARKER_GAP: f32 = 4.0;
 const TREND_FLIP_LABEL_FONT_SIZE: f32 = 10.5;

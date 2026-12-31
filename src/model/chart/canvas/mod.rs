@@ -232,7 +232,8 @@ pub struct ScaleAppearance {
     /// `None` is the theme's secondary text.
     pub text_color: Option<Rgba>,
     pub text_size: ScaleTextSize,
-    /// The lines that bound the scales; `None` is the theme's border.
+    /// The lines that bound the scales; `None` is the theme's, which the built-in ones leave out.
+    /// See-through is no lines.
     pub line_color: Option<Rgba>,
 }
 
@@ -537,9 +538,9 @@ impl ChartCanvas {
 
 // MARK: Price axis width
 
-/// Room the price axis keeps around its widest label: the label's right inset plus the margin a
-/// price tag needs on both sides.
-const AXIS_PADDING: f32 = 17.0;
+/// Room the price axis keeps around its widest label: 11 points before it, where every label starts,
+/// and 9 after it, for the padding of a tag and the tag's own distance from the axis's edge.
+const AXIS_PADDING: f32 = 20.0;
 /// The axis grows in steps of this many points, so a label gaining a pixel does not resize the plot.
 const AXIS_STEP: f32 = 4.0;
 

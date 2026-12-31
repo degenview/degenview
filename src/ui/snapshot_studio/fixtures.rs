@@ -126,6 +126,7 @@ pub(super) enum Flat {
         rect: Rect,
         fill: Color32,
     },
+    Picture(Rect),
     Circle {
         center: Pos2,
         radius: f32,
@@ -153,6 +154,7 @@ fn flatten_shape(shape: &Shape, out: &mut Vec<Flat>) {
                 .first()
                 .map_or(Color32::PLACEHOLDER, |section| section.format.color),
         }),
+        Shape::Rect(rect) if rect.brush.is_some() => out.push(Flat::Picture(rect.rect)),
         Shape::Rect(rect) => out.push(Flat::Rect {
             rect: rect.rect,
             fill: rect.fill,
@@ -217,6 +219,7 @@ fn same(a: &Flat, b: &Flat, tolerance: f32) -> bool {
                 fill: tint,
             },
         ) => fill == tint && rects_near(*rect, *other, tolerance),
+        (Flat::Picture(a), Flat::Picture(b)) => rects_near(*a, *b, tolerance),
         (
             Flat::Circle {
                 center,

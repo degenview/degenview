@@ -28,8 +28,9 @@ pub fn id(chart_id: u64) -> Id {
     Id::unique(("scale-menu", chart_id))
 }
 
-/// The menu's own id: what egui derives from the button's response (`Popup::default_response_id`).
-fn popup_id(button: Id) -> Id {
+/// The id of the menu a button opens: what egui derives from the button's response
+/// (`Popup::default_response_id`).
+pub(super) fn popup_id(button: Id) -> Id {
     button.with("popup")
 }
 

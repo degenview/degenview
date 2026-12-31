@@ -401,6 +401,7 @@ fn scales_rows(
     up_down: [egui::Color32; 2],
     id: Id,
 ) {
+    let hairline = swatch(CanvasStyle::resolve(canvas).hairline);
     let scales = &mut canvas.scales;
     let sizes: Vec<String> = ScaleTextSize::ALL.iter().map(|size| size.label()).collect();
     let selected = ScaleTextSize::ALL
@@ -425,24 +426,51 @@ fn scales_rows(
             }
         },
     );
+    scale_lines_row(
+        ui,
+        &mut scales.line_color,
+        swatch(defaults.scale_line),
+        hairline,
+    );
+    scale_chart_only_row(ui, &mut canvas.scale_chart_only);
+    last_price_card(ui, id.with("last-price"), canvas, up_down);
+    high_low_card(ui, id.with("high-low"), canvas);
+    countdown_row(ui, &mut canvas.bar_countdown);
+}
+
+/// The lines beside the scales: on/off and their colour. They are drawn while their colour can be
+/// seen, so the switch sets that colour and nothing of its own is saved.
+fn scale_lines_row(ui: &mut Ui, color: &mut Option<Rgba>, theme: Rgba, hairline: Rgba) {
     card::card(
         ui,
         Icon::LineDiagonal,
         tr!("Lines"),
         Some(tr!("The lines that bound the price and time axes.")),
         |ui| {
-            color_control(
-                ui,
-                tr!("Scale lines"),
-                &mut scales.line_color,
-                swatch(defaults.scale_line),
-            );
+            let mut on = seen(color.unwrap_or(theme));
+            if card::switch(ui, &mut on) {
+                *color = switched_lines(on, theme, hairline);
+            }
+            if on {
+                well(ui, tr!("Scale lines"), color, theme);
+                // Off is the switch's: a drag to no opacity would take the open picker away.
+                if let Some([_, _, _, alpha]) = color {
+                    *alpha = (*alpha).max(1);
+                }
+            }
         },
     );
-    scale_chart_only_row(ui, &mut canvas.scale_chart_only);
-    last_price_card(ui, id.with("last-price"), canvas, up_down);
-    high_low_card(ui, id.with("high-low"), canvas);
-    countdown_row(ui, &mut canvas.bar_countdown);
+}
+
+const fn seen([_, _, _, alpha]: Rgba) -> bool {
+    alpha > 0
+}
+
+/// The colour that turns the lines beside the scales `on` or off: `theme`'s own where that does
+/// it, else a `hairline`, or the theme's made see-through.
+fn switched_lines(on: bool, theme: Rgba, hairline: Rgba) -> Option<Rgba> {
+    let [red, green, blue, _] = theme;
+    (seen(theme) != on).then_some(if on { hairline } else { [red, green, blue, 0] })
 }
 
 /// What the automatic price range fits. Off, it takes in every indicator and script that is
@@ -726,6 +754,55 @@ mod tests {
             !card.appearance().canvas.ohlc_readout && !card.appearance().canvas.bar_countdown,
             "drawing keeps them off"
         );
+    }
+
+    #[test]
+    fn the_scale_lines_switch_shows_and_hides_them_whether_or_not_the_theme_has_any() {
+        let hairline = [52, 55, 58, 255];
+        for theme in [[57, 68, 73, 0], [57, 68, 73, 255]] {
+            for on in [true, false] {
+                let mut canvas = ChartCanvas::default();
+                canvas.scales.line_color = switched_lines(on, theme, hairline);
+                let drawn = canvas.scales.line_color.unwrap_or(theme);
+                assert_eq!(seen(drawn), on, "{theme:?}");
+                // What the theme says already is left to the theme.
+                assert_eq!(canvas.scales.line_color.is_none(), seen(theme) == on);
+            }
+        }
+    }
+
+    /// The page as pictures, the lines beside the scales off and on. Run by hand:
+    /// `DEGENVIEW_GALLERY_DIR=… cargo test --lib gallery_of_the_canvas_page -- --ignored`.
+    #[test]
+    #[ignore = "writes images for a person to look at"]
+    fn gallery_of_the_canvas_page() {
+        use crate::ui::render_tests::{Screen, gallery_dir};
+        use crate::ui::theme::AppTheme;
+        if gallery_dir().is_none() {
+            return;
+        }
+        let _theme = theme::RestoreDefaultTheme;
+        for (look, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
+            for (name, line_color) in [("off", None), ("on", Some([110, 120, 126, 255]))] {
+                let mut screen = Screen::new(vec2(660.0, 2000.0));
+                theme::apply(&screen.ctx, app_theme);
+                let mut card = ChartCard::default();
+                card.appearance_mut().canvas.scales.line_color = line_color;
+                let mut last = None;
+                for _ in 0..3 {
+                    last = Some(screen.run(Vec::new(), |ui| {
+                        let page = ui.max_rect();
+                        ui.painter().rect_filled(page, 0.0, kit::window());
+                        let inset = egui::UiBuilder::new().max_rect(page.shrink(20.0));
+                        ui.scope_builder(inset, |ui| {
+                            show(ui, &mut card, Id::unique("gallery"), |_, _| {});
+                        });
+                    }));
+                }
+                let last = last.expect("a frame");
+                screen.save(&format!("canvas-page-{name}-{look}"), last);
+            }
+        }
     }
 
     #[test]

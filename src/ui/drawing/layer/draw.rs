@@ -1276,22 +1276,16 @@ pub(super) fn paint_price_tag(
     // On the axis it reads as the axis does (a change in Percent), while the drawing stays
     // anchored to the real price.
     let label = proj.scale.tag_label(proj.format, price);
-    let area = price_text::axis_tag(
+    let tag = price_text::axis_tag(
         painter,
         (plot.right(), rect.right()),
         (y - half, y + half),
         &[&label],
         &style.price_font(),
     );
-    painter.rect_filled(area, 3.0, fill);
-    price_text::paint(
-        painter,
-        area.center(),
-        Align2::CENTER_CENTER,
-        &label,
-        style.price_font(),
-        price_text::on_color(fill),
-    );
+    painter.rect_filled(tag.rect, 3.0, fill);
+    let ink = price_text::on_color(fill);
+    tag.write(painter, y, &label, style.price_font(), ink);
 }
 
 /// Tints the stretches of the axes between a selected drawing's points. `area` is the pane's

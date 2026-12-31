@@ -33,7 +33,7 @@ use crate::ui::{
 };
 use degenview_market_core::lock::lock;
 use degenview_market_core::{DataSource, Kline, Timeframe};
-use eframe::egui::{Align2, Color32, Painter, Pos2, Rect, Stroke, StrokeKind};
+use eframe::egui::{Align2, Color32, Painter, Pos2, Rangef, Rect, Stroke, StrokeKind};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -445,6 +445,7 @@ impl ChartCard {
 
     /// The last value of each line as a tag: on the axis for a main-scale line (it reads as the
     /// axis does), in the plot's right edge for one on a scale of its own (it has no axis).
+    /// Returns the heights the ones on the axis stand between.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn paint_overlay_tags(
         &self,
@@ -458,7 +459,7 @@ impl ChartCard {
         last_price_tag: Option<TagBand>,
         price_tags: Vec<PriceTag>,
         delayed_tag: Option<TagBand>,
-    ) {
+    ) -> Vec<Rangef> {
         let half = style.tag_half_height();
         let format = self.appearance.price_format();
         let mode = view.scale.mode;
@@ -489,23 +490,12 @@ impl ChartCard {
                 .into_iter()
                 .map(|tag| (tag.y, tag.color, (tag.price, tag.name, tag.outlined))),
         );
-        for (y, fill, (text, name, outlined)) in spread(axis, half, plot, last_price_tag) {
-            if outlined {
-                let tag = Rect::from_min_max(
-                    Pos2::new(plot.right() + 3.0, y - half),
-                    Pos2::new(rect.right() - 3.0, y + half),
-                );
-                axis_painter.rect_stroke(tag, 3.0, Stroke::new(1.0, fill), StrokeKind::Inside);
-                price_text::paint(
-                    axis_painter,
-                    tag.center(),
-                    Align2::CENTER_CENTER,
-                    &text,
-                    style.price_font(),
-                    fill,
-                );
-                continue;
-            }
+        let axis = spread(axis, half, plot, last_price_tag);
+        let taken = axis
+            .iter()
+            .map(|(y, ..)| Rangef::new(y - half, y + half))
+            .collect();
+        for (y, fill, (text, name, outlined)) in axis {
             let tag = price_text::axis_tag(
                 axis_painter,
                 (plot.right(), rect.right()),
@@ -513,26 +503,26 @@ impl ChartCard {
                 &[&text],
                 &style.price_font(),
             );
+            let plate = tag.rect;
+            if outlined {
+                let stroke = Stroke::new(1.0, fill);
+                axis_painter.rect_stroke(plate, 3.0, stroke, StrokeKind::Inside);
+                tag.write(axis_painter, y, &text, style.price_font(), fill);
+                continue;
+            }
             // The word beside a named tag ("Pre", "High"), wherever it was placed.
             if let Some(name) = name {
                 let ink = on_color(fill);
                 let name = axis_painter.layout_no_wrap(name.to_owned(), style.price_font(), ink);
                 let chip = Rect::from_min_max(
-                    Pos2::new(tag.left() - name.size().x - 10.0, y - half),
-                    Pos2::new(tag.left() - 2.0, y + half),
+                    Pos2::new(plate.left() - name.size().x - 10.0, y - half),
+                    Pos2::new(plate.left() - 2.0, y + half),
                 );
                 axis_painter.rect_filled(chip, 3.0, fill);
                 axis_painter.galley(chip.center() - name.size() / 2.0, name, ink);
             }
-            axis_painter.rect_filled(tag, 3.0, fill);
-            price_text::paint(
-                axis_painter,
-                tag.center(),
-                Align2::CENTER_CENTER,
-                &text,
-                style.price_font(),
-                on_color(fill),
-            );
+            axis_painter.rect_filled(plate, 3.0, fill);
+            tag.write(axis_painter, y, &text, style.price_font(), on_color(fill));
         }
         // A late market's "D" stands inside the plot, where these tags are, and so does a last
         // price's tag too long for the axis.
@@ -556,6 +546,7 @@ impl ChartCard {
                 on_color(fill),
             );
         }
+        taken
     }
 
     /// A ring on each listed line at the bar under the crosshair. The card of values is the
