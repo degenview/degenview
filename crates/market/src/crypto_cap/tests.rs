@@ -109,9 +109,7 @@ fn a_chart_of_days_whose_share_is_held_asks_about_no_coin() {
     let mut venue = venue(&rig);
     static SHARES: [u32; 4] = [10_000; 4];
     venue.past = PastShares::new(NOW / 86_400_000 - 2, &SHARES);
-    let candles = venue
-        .fetch_newest(&symbol("OTHERS.D"), Timeframe::MINUTE_5, 3)
-        .expect("candles");
+    let candles = latest(&venue, "OTHERS.D", Timeframe::MINUTE_5, 3).expect("candles");
     assert!(candles.iter().all(|candle| candle.close > 0.0));
     let asked = rig.http.urls();
     assert!(
@@ -441,9 +439,7 @@ fn a_chart_of_the_past_is_scaled_by_the_table_of_month_ends() {
     serve_all(&rig, from, NOW);
     let mut venue = venue(&rig);
     venue.history = HALVED;
-    let candles = venue
-        .fetch_newest(&symbol("TOTAL"), Timeframe::parse("1h").unwrap(), 20)
-        .expect("candles");
+    let candles = latest(&venue, "TOTAL", Timeframe::parse("1h").unwrap(), 20).expect("candles");
     // The factors measured live are older than the month, which holds.
     assert_eq!(candles.last().unwrap().close, total_at(NOW) / 2.0);
 }
@@ -771,7 +767,9 @@ fn a_reading_with_no_share_for_bitcoin_is_left_out() {
     let rig = Rig::new();
     let window = Interval::Hour1.windows(NOW, NOW)[0];
     let rows = [
-        row_of(NOW - HOUR_MS, 1e12, 0.0, 8.0),
+        row_of(NOW - 2 * HOUR_MS, 1e12, 0.0, 8.0),
+        // Seen on 2025-11-01: not zero, and no share either.
+        row_of(NOW - HOUR_MS, 1e12, 0.0011, 0.0002),
         row_of(NOW, 1e12, 60.0, 8.0),
     ];
     rig.http.on("global-metrics", &body_of(&rows));
@@ -841,7 +839,8 @@ fn window_body(interval: Interval, window: &Window, until_ms: i64) -> String {
     } else {
         0
     };
-    let rows: Vec<String> = (window.start_ms + offset..window.end_ms.min(until_ms + 1))
+    let start = window.start_ms.max(HISTORY_START_MS);
+    let rows: Vec<String> = (start + offset..window.end_ms.min(until_ms + 1))
         .step_by(interval.spacing_ms() as usize)
         .map(|time| row(time, total_at(time)))
         .collect();
@@ -872,7 +871,21 @@ fn fetch(
     timeframe: &str,
     count: usize,
 ) -> Result<Vec<Kline>, ProviderError> {
-    venue(rig).fetch_newest(&symbol(text), Timeframe::parse(timeframe).unwrap(), count)
+    latest(
+        &venue(rig),
+        text,
+        Timeframe::parse(timeframe).unwrap(),
+        count,
+    )
+}
+
+fn latest(
+    venue: &CryptoCap,
+    text: &str,
+    timeframe: Timeframe,
+    count: usize,
+) -> Result<Vec<Kline>, ProviderError> {
+    venue.fetch_candles(&CandleRequest::latest(&symbol(text), timeframe, count))
 }
 
 #[test]
@@ -1454,26 +1467,63 @@ fn no_readings_is_no_data_not_an_empty_chart() {
 }
 
 #[test]
-fn the_venue_serves_the_newest_candles_only_on_its_own_lane() {
+fn the_venue_serves_ranges_on_its_own_lane() {
     let rig = Rig::new();
     let venue = venue(&rig);
-    assert!(!venue.candles().serves_ranges());
+    assert!(venue.candles().serves_ranges());
     assert_eq!(venue.info().id, DataSource::CryptoCap);
     assert_eq!(venue.info().pace, Some(Pace::CryptoCap));
     assert!(Pace::CryptoCap.spaces_requests());
-    // A span of time is not something it can be asked for.
-    let symbol = symbol("TOTAL");
-    let error = venue
-        .candles()
-        .fetch(&CandleRequest::between(
-            &symbol,
-            Timeframe::HOUR_1,
-            0,
-            NOW,
-            10,
-        ))
-        .unwrap_err();
-    assert_eq!(error.kind, ErrorKind::NoTimeRange);
+}
+
+#[test]
+fn older_pages_go_back_to_the_start_of_the_history_with_the_same_candles() {
+    let rig = Rig::new();
+    serve_all(&rig, HISTORY_START_MS, NOW);
+    let venue = venue(&rig);
+    let day = Timeframe::parse("1D").unwrap();
+    let total = symbol("TOTAL");
+    let page = |end_ms: i64, max: usize| {
+        let request = CandleRequest::between(&total, day, 0, end_ms, max);
+        venue.fetch_candles(&request).expect("page")
+    };
+    let newest = latest(&venue, "TOTAL", day, 500).expect("candles");
+    let held = newest[0].open_time;
+    let older = page(held, 1_000);
+    assert_eq!(older.len(), 1_000);
+    assert_eq!(older.last().unwrap().open_time, held - DAY_MS);
+    // The same candles as one long chart has.
+    let long = latest(&venue, "TOTAL", day, 1_500).expect("candles");
+    assert_eq!([older, newest].concat(), long);
+    // Page after page, down to the first day of the history and no further.
+    let mut oldest = held;
+    loop {
+        let candles = page(oldest, 1_000);
+        let Some(first) = candles.first() else {
+            break;
+        };
+        assert!(first.open_time < oldest);
+        oldest = first.open_time;
+    }
+    assert_eq!(oldest, HISTORY_START_MS);
+}
+
+#[test]
+fn a_page_the_website_has_no_readings_for_is_the_start_of_the_history() {
+    // Seen on 2026-12-31: a range that ends before late December 2013 is answered with nothing,
+    // though the history is held from April on.
+    let rig = Rig::new();
+    rig.http.on("interval=1d", &body_of(&[]));
+    let total = symbol("TOTAL");
+    let end = HISTORY_START_MS + 100 * DAY_MS;
+    let page = venue(&rig).fetch_candles(&CandleRequest::between(
+        &total,
+        Timeframe::DAY_1,
+        0,
+        end,
+        1_000,
+    ));
+    assert_eq!(page.expect("an empty page"), []);
 }
 
 // ---- what is found and priced ----------------------------------------------------------------
@@ -1636,7 +1686,12 @@ fn fetch_bare(
     timeframe: &str,
     count: usize,
 ) -> Result<Vec<Kline>, ProviderError> {
-    bare_venue(rig).fetch_newest(&symbol(text), Timeframe::parse(timeframe).unwrap(), count)
+    latest(
+        &bare_venue(rig),
+        text,
+        Timeframe::parse(timeframe).unwrap(),
+        count,
+    )
 }
 
 /// The factors the venue has kept.

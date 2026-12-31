@@ -34,9 +34,9 @@ pub(super) struct Span {
 }
 
 impl Span {
-    fn new(interval: Interval, after_ms: i64, until_ms: i64, from_ms: i64, now_ms: i64) -> Self {
+    fn new(interval: Interval, after_ms: i64, until_ms: i64, from_ms: i64, to_ms: i64) -> Self {
         let first = after_ms.max(from_ms);
-        let last = until_ms.min(now_ms).max(first);
+        let last = until_ms.min(to_ms).max(first);
         Self {
             interval,
             after_ms,
@@ -52,14 +52,8 @@ impl Span {
 
     /// This span with `finer`'s stretch added to its own: what to read when the finer one could
     /// not be.
-    pub fn absorbing(&self, finer: &Span, from_ms: i64, now_ms: i64) -> Self {
-        Self::new(
-            self.interval,
-            self.after_ms,
-            finer.until_ms,
-            from_ms,
-            now_ms,
-        )
+    pub fn absorbing(&self, finer: &Span, from_ms: i64, to_ms: i64) -> Self {
+        Self::new(self.interval, self.after_ms, finer.until_ms, from_ms, to_ms)
     }
 }
 
@@ -94,10 +88,17 @@ fn candle_start_from(timeframe: Timeframe, time_ms: i64) -> i64 {
     }
 }
 
-/// The readings a chart of `timeframe` from `from_ms` to `now_ms` is made of, oldest first.
+/// The readings the candles of `timeframe` from `from_ms` to `to_ms` are made of, oldest first.
+/// The cuts are those of `now_ms`, so a page that ends before it has the same candles.
 /// `coarse` is the coarsest spacing that divides the candles; every finer spacing takes the newest
 /// stretch it can, and a stretch that begins before `from_ms` is not asked for.
-pub(super) fn plan(coarse: Interval, timeframe: Timeframe, from_ms: i64, now_ms: i64) -> Vec<Span> {
+pub(super) fn plan(
+    coarse: Interval,
+    timeframe: Timeframe,
+    from_ms: i64,
+    to_ms: i64,
+    now_ms: i64,
+) -> Vec<Span> {
     let levels: Vec<Interval> = Interval::ALL
         .into_iter()
         .filter(|interval| {
@@ -115,10 +116,10 @@ pub(super) fn plan(coarse: Interval, timeframe: Timeframe, from_ms: i64, now_ms:
         .enumerate()
         .filter_map(|(index, interval)| {
             let until = starts.get(index + 1).copied().unwrap_or(i64::MAX);
-            // A stretch that begins after now holds no reading, and one that ends before the chart
-            // begins none of its candles.
-            (until > from_ms && starts[index] < now_ms)
-                .then(|| Span::new(*interval, starts[index], until, from_ms, now_ms))
+            // A stretch that begins after the end holds no reading wanted, and one that ends
+            // before the chart begins none of its candles.
+            (until > from_ms && starts[index] < to_ms)
+                .then(|| Span::new(*interval, starts[index], until, from_ms, to_ms))
         })
         .collect()
 }
@@ -140,7 +141,7 @@ mod tests {
 
     #[test]
     fn a_chart_of_days_has_five_minutes_then_hours_then_days() {
-        let spans = plan(Interval::Day1, tf("1D"), NOW - 400 * DAY, NOW);
+        let spans = plan(Interval::Day1, tf("1D"), NOW - 400 * DAY, NOW, NOW);
         assert_eq!(
             intervals(&spans),
             [Interval::Day1, Interval::Hour1, Interval::Minutes5]
@@ -162,19 +163,25 @@ mod tests {
 
     #[test]
     fn a_chart_of_hours_never_reads_days_and_one_of_five_minutes_only_five_minutes() {
-        let spans = plan(Interval::Hour1, tf("4h"), NOW - 500 * 4 * 3_600_000, NOW);
+        let spans = plan(
+            Interval::Hour1,
+            tf("4h"),
+            NOW - 500 * 4 * 3_600_000,
+            NOW,
+            NOW,
+        );
         assert_eq!(intervals(&spans), [Interval::Hour1, Interval::Minutes5]);
-        let spans = plan(Interval::Minutes5, tf("15m"), NOW - 500 * 900_000, NOW);
+        let spans = plan(Interval::Minutes5, tf("15m"), NOW - 500 * 900_000, NOW, NOW);
         assert_eq!(intervals(&spans), [Interval::Minutes5]);
         assert_eq!((spans[0].after_ms, spans[0].until_ms), (i64::MIN, i64::MAX));
     }
 
     #[test]
     fn a_stretch_that_ends_before_the_chart_begins_is_not_asked_for() {
-        let spans = plan(Interval::Day1, tf("1D"), NOW - 2 * DAY, NOW);
+        let spans = plan(Interval::Day1, tf("1D"), NOW - 2 * DAY, NOW, NOW);
         assert_eq!(intervals(&spans), [Interval::Minutes5]);
         assert!(spans[0].windows.len() <= 2);
-        let spans = plan(Interval::Day1, tf("1D"), NOW - 30 * DAY, NOW);
+        let spans = plan(Interval::Day1, tf("1D"), NOW - 30 * DAY, NOW, NOW);
         assert_eq!(intervals(&spans), [Interval::Hour1, Interval::Minutes5]);
     }
 
@@ -182,7 +189,7 @@ mod tests {
     fn the_cuts_move_only_when_a_window_begins_and_a_candle_keeps_its_spacing_a_window_at_least() {
         let from = NOW - 400 * DAY;
         let cuts = |now: i64| {
-            let spans = plan(Interval::Day1, tf("1D"), from, now);
+            let spans = plan(Interval::Day1, tf("1D"), from, now, now);
             (spans[1].after_ms, spans[2].after_ms)
         };
         let window = Interval::Minutes5.window_ms();
@@ -211,7 +218,7 @@ mod tests {
         for offset_days in 0..40 {
             let day = (NOW - NOW.rem_euclid(DAY)) + offset_days * DAY;
             let mut now = day + DAY;
-            while plan(Interval::Day1, tf("1D"), day - DAY, now)
+            while plan(Interval::Day1, tf("1D"), day - DAY, now, now)
                 .iter()
                 .find(|span| span.interval == Interval::Minutes5)
                 .is_some_and(|span| span.after_ms <= day)
@@ -227,7 +234,7 @@ mod tests {
 
     /// The spacing the candle that opens at `open_ms` is read at, as `plan` has it at `now_ms`.
     fn spacing_of(timeframe: Timeframe, coarse: Interval, open_ms: i64, now_ms: i64) -> Interval {
-        plan(coarse, timeframe, open_ms - DAY, now_ms)
+        plan(coarse, timeframe, open_ms - DAY, now_ms, now_ms)
             .iter()
             .find(|span| span.takes(open_ms + 1))
             .map(|span| span.interval)
@@ -295,14 +302,14 @@ mod tests {
     #[test]
     fn a_candle_that_began_before_a_stretch_could_reach_it_is_the_coarse_ones() {
         // The open year began long before the newest hourly readings: it is read in days, whole.
-        let spans = plan(Interval::Day1, tf("1Y"), NOW - 3 * 366 * DAY, NOW);
+        let spans = plan(Interval::Day1, tf("1Y"), NOW - 3 * 366 * DAY, NOW, NOW);
         assert_eq!(intervals(&spans), [Interval::Day1]);
         assert!(spans[0].windows.len() <= 4 && spans[0].until_ms > NOW);
     }
 
     #[test]
     fn a_failed_stretch_is_the_next_coarser_ones_to_read_whole() {
-        let spans = plan(Interval::Day1, tf("1D"), NOW - 400 * DAY, NOW);
+        let spans = plan(Interval::Day1, tf("1D"), NOW - 400 * DAY, NOW, NOW);
         let wider = spans[1].absorbing(&spans[2], NOW - 400 * DAY, NOW);
         assert_eq!(wider.interval, Interval::Hour1);
         assert_eq!(
