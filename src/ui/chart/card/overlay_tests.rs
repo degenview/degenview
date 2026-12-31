@@ -1031,7 +1031,7 @@ fn gallery_of_compared_caps() {
         ),
     ] {
         let mut chart = compared(main, &[over], scale);
-        let mut screen = Screen::new(vec2(720.0, 420.0));
+        let mut screen = Screen::new(egui::vec2(720.0, 420.0));
         crate::ui::theme::apply(&screen.ctx, theme);
         with_locale(Locale::from_tag(language).unwrap(), || {
             let mut last = None;
