@@ -113,7 +113,8 @@ fn shoot_the_assistant(suffix: &str) {
     }
     for (theme_name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
         for (layout, width) in [("wide", 900.0), ("narrow", 520.0)] {
-            let mut rig = Rig::new(&format!("ai-gallery-{layout}-{theme_name}"));
+            // Its own folder: the pseudo-locale pictures are taken at the same time.
+            let mut rig = Rig::new(&format!("ai-gallery-{layout}-{theme_name}{suffix}"));
             rig.manager.prefs.ai_open = true;
             rig.manager.prefs.debug_open = layout == "wide" && theme_name == "dark";
             let screen = Screen::new(egui::vec2(width, 860.0));
