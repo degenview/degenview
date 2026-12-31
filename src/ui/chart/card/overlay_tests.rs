@@ -868,13 +868,14 @@ const TOTAL3: [f64; 12] = [
     595_158_127_824.0,
 ];
 
-/// A chart of `main` with `compared` drawn over it, under a crosshair near its last bar.
+/// A chart of `main` with `compared` drawn over it, the crosshair on one of its bars. The closes
+/// repeat until bars fill the plot: the markets' card is up only over a bar.
 fn compared(
     main: (DataSource, &'static str, &[f64]),
     compared: &[(DataSource, &str, &[f64])],
     scale: Option<ScaleChoice>,
 ) -> Harness {
-    let candles = |closes: &[f64]| market(closes.len(), |n| closes[n]);
+    let candles = |closes: &[f64]| market(300, |n| closes[n % closes.len()]);
     let mut chart = Harness::new(ChartCanvas::default());
     (chart.source, chart.symbol) = (main.0, main.1);
     chart.candles = candles(main.2);
