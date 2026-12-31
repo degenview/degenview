@@ -2,7 +2,7 @@
 //! deadlines, heartbeat checks and reconnect pacing. What a venue's socket is (where it connects,
 //! what it subscribes to, how it is probed) is the venue's [`Session`]; this runs it.
 
-use super::{current, proxy};
+use super::{current, proxy, tls};
 use degenview_market::venue::socket::{Frame, Keepalive, Session};
 use degenview_market_core::lock::lock;
 use std::io;
@@ -10,7 +10,10 @@ use std::net::TcpStream;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
-use tungstenite::{Message, WebSocket, stream::MaybeTlsStream};
+use tungstenite::client::{IntoClientRequest, uri_mode};
+use tungstenite::protocol::WebSocketConfig;
+use tungstenite::stream::{MaybeTlsStream, Mode};
+use tungstenite::{Connector, HandshakeError, Message, WebSocket};
 
 const READ_TIMEOUT: Duration = Duration::from_secs(5);
 /// How often a socket with changeable subscriptions looks for a change.
@@ -45,8 +48,7 @@ pub fn connect(
     port: u16,
 ) -> Result<(WebSocket<MaybeTlsStream<TcpStream>>, Route), String> {
     let (stream, route) = dial(host, port)?;
-    let (mut socket, _) =
-        tungstenite::client_tls(url, stream).map_err(|error| error.to_string())?;
+    let mut socket = handshake(url, stream, None).map_err(|error| error.to_string())?;
     configure(&mut socket).map_err(|error| error.to_string())?;
     Ok((socket, route))
 }
@@ -59,6 +61,30 @@ pub fn dial(host: &str, port: u16) -> Result<(TcpStream, Route), String> {
     let route = Route(current::generation());
     let stream = proxy::dial(host, port, CONNECT_TIMEOUT).map_err(|error| error.to_string())?;
     Ok((stream, route))
+}
+
+/// The handshakes over a connection [`dial`] made: TLS where the address is a `wss` one, trusting
+/// what [`tls`] says, and the WebSocket's.
+// `tungstenite::Error` is large, but it is the error type the socket API hands back.
+#[allow(clippy::result_large_err)]
+pub fn handshake(
+    request: impl IntoClientRequest,
+    stream: TcpStream,
+    config: Option<WebSocketConfig>,
+) -> tungstenite::Result<WebSocket<MaybeTlsStream<TcpStream>>> {
+    let request = request.into_client_request()?;
+    let connector = match uri_mode(request.uri())? {
+        Mode::Plain => Connector::Plain,
+        Mode::Tls => Connector::Rustls(tls::client_config()),
+    };
+    match tungstenite::client_tls_with_config(request, stream, config, Some(connector)) {
+        Ok((socket, _)) => Ok(socket),
+        Err(HandshakeError::Failure(error)) => Err(error),
+        Err(HandshakeError::Interrupted(_)) => Err(tungstenite::Error::Io(io::Error::new(
+            io::ErrorKind::TimedOut,
+            "the handshake timed out",
+        ))),
+    }
 }
 
 pub fn configure(socket: &mut WebSocket<MaybeTlsStream<TcpStream>>) -> io::Result<()> {

@@ -1,10 +1,11 @@
 //! Hosts whose certificates chain to a root that no operating system carries.
 //!
 //! The Moscow Exchange's ISS service (`iss.moex.com`) is certified by the Russian Trusted Root CA
-//! (the Ministry of Digital Development's), so a request trusts the system's roots and fails with
-//! "self-signed certificate in certificate chain". That one root is trusted for that one host and
-//! for nothing else: the agent that asks it trusts no other root, and no other host is asked with
-//! that agent, so a certificate that CA issued for any other name is as refused here as anywhere.
+//! (the Ministry of Digital Development's), which is not among the roots a request trusts, so it
+//! fails with "self-signed certificate in certificate chain". That one root is trusted for that one
+//! host and for nothing else: the agent that asks it trusts no other root, and no other host is
+//! asked with that agent, so a certificate that CA issued for any other name is as refused here as
+//! anywhere.
 //! The root is `assets/certs/russian_trusted_root_ca.der`, valid until 2032-02-27; where it comes
 //! from and how to renew it is in [`docs/network-proxy.md`](../../../docs/network-proxy.md).
 

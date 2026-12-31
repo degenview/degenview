@@ -1490,9 +1490,10 @@ fn venues_are_built_only_by_the_wiring_and_tests() {
     );
 }
 
-/// What opens a connection, looks a name up or builds an HTTP client. Only `service/net` may:
-/// it is where the proxy and the DNS setting are applied (docs/network-proxy.md), so a request
-/// made anywhere else would go past both.
+/// What opens a connection, looks a name up, builds an HTTP client or reads the certificates the
+/// system trusts. Only `service/net` may: it is where the proxy and the DNS setting are applied
+/// and the roots are chosen (docs/network-proxy.md), so a request made anywhere else would go past
+/// them.
 const CONNECTORS: &[&[&str]] = &[
     &["ureq", "Agent", "config_builder"],
     &["ureq", "Agent", "new_with_config"],
@@ -1509,7 +1510,9 @@ const CONNECTORS: &[&[&str]] = &[
     &["std", "net", "TcpStream", "connect"],
     &["std", "net", "TcpStream", "connect_timeout"],
     &["std", "net", "ToSocketAddrs"],
+    &["rustls_native_certs"],
     &["tungstenite", "client_tls"],
+    &["tungstenite", "client_tls_with_config"],
     &["tungstenite", "connect"],
 ];
 
@@ -1538,7 +1541,7 @@ fn only_the_network_layer_opens_connections() {
     assert!(
         offenders.is_empty(),
         "build the agent with `service::net::agent` (`for_url` or `FollowingAgent`), so the proxy \
-         and DNS settings apply:\n{}",
+         and DNS settings apply, and take the TLS roots from `service::net::tls`:\n{}",
         offenders.join("\n")
     );
 }
@@ -1556,6 +1559,10 @@ fn a_connector_is_found_however_it_is_written() {
     assert!(found("use std::net::ToSocketAddrs;"));
     assert!(found(
         "use std::net::TcpStream;\nfn f() { TcpStream::connect(\"a:1\"); }"
+    ));
+    assert!(found("fn f() { tungstenite::client_tls_with_config(); }"));
+    assert!(found(
+        "fn f() { rustls_native_certs::load_native_certs(); }"
     ));
     assert!(!found("use ureq::Agent;\nstruct S { agent: Agent }"));
     assert!(!found("fn f(e: ureq::Error) {}"));

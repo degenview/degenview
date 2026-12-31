@@ -137,9 +137,18 @@ registry call (`os/registry.rs`) is `cfg(windows)`.
   segments removed, fragment dropped; `agent::resolve_location`), and send the caller's headers only
   to the host the request started at. The webhook, snapshot, AI, link-preview and update agents refuse redirects
   (update's own checked chain stays on its allow-list).
+- **Which certificates are trusted.** `ureq` uses the bundled public roots (`webpki-roots`,
+  Mozilla's list) for HTTP. Where the app does the TLS handshake itself, `net::tls::client_config`
+  decides: the WebSockets (`net::ws::handshake`) and a custom source's PostgreSQL server. It trusts
+  the bundled roots **and** the system's. The system's alone are not enough on Windows, which
+  fetches most roots only when a program first verifies a certificate through the system's own API;
+  reading the store does not count, so on a new machine the live feeds failed with `UnknownIssuer`.
+  The bundled ones alone are not enough behind a proxy that inspects TLS, whose root only the
+  system has (HTTP requests do not trust such a root). Live trading's account stream makes its own
+  handshake inside `degenview-brokers` and still trusts the system's roots only.
 - **One host is trusted with a root of its own** (`net::trust`). The Moscow Exchange's ISS service
-  (`iss.moex.com`) is certified by the Russian Trusted Root CA, which no operating system lists, so
-  an agent with the system's roots refuses it ("self-signed certificate in certificate chain").
+  (`iss.moex.com`) is certified by the Russian Trusted Root CA, which no public list of roots has, so
+  an ordinary agent refuses it ("self-signed certificate in certificate chain").
   `net::http` asks that one host with a second `FollowingAgent` whose only root is
   `assets/certs/russian_trusted_root_ca.der`; no other host is asked with it, and a redirect leaves
   it by the same agent, so a certificate that CA issued for another name is refused as anywhere. The
@@ -153,7 +162,7 @@ registry call (`os/registry.rs`) is `cfg(windows)`.
   venue's answers are only prices.
 - **WebSockets** (a venue describes one as a `Session`, `market::venue::socket`; `net::ws::run` and `connect` run it) open their TCP stream with `proxy::dial`, which tunnels
   through the proxy unless it skips the host (a direct socket resolves with `dns::resolve`), and then speak TLS over the tunnel
-  (`tunnel/mod.rs`): HTTP `CONNECT` with Basic auth, SOCKS5 no-auth and user/password (the host
+  (`net::ws::handshake`; the tunnel is `tunnel/mod.rs`): HTTP `CONNECT` with Basic auth, SOCKS5 no-auth and user/password (the host
   name goes to the proxy, not an address, unless it is one). SOCKS4 and `https://` proxies work for
   REST (`ureq`) but not for live feeds: the error says so. Tests run against in-process fake
   proxies. A feed reconnects when a setting changes: `ws::connect` returns the generation
@@ -191,7 +200,7 @@ registry call (`os/registry.rs`) is `cfg(windows)`.
 
 Unit-tested: resolution order, env and OS parsers, bypass rules, the tunnels against fake proxies,
 the setting round trip, the page's rules, the broker route mapping, that only `service/net` opens
-connections, and for DNS the wire format (including hostile answers), caching and sharing of
+connections, which roots are trusted, and for DNS the wire format (including hostile answers), caching and sharing of
 lookups, the names left to the system and fail-closed behaviour. Looked at in a picture: the Network
 page in System, Manual and Off and the DNS card in its states, both themes. **Not exercised**: a real Windows
 machine (the registry reader is only type-checked there), Karing, a real HTTP/SOCKS proxy end to end
