@@ -13534,6 +13534,10 @@ msgid "Read lines {start}–{end}"
 msgstr "Прочитаны строки {start}–{end}"
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Read all"
+msgstr "Прочитать все"
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Read now"
 msgstr "Прочитать сейчас"
 
