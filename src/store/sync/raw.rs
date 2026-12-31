@@ -101,21 +101,24 @@ impl Store {
         self.write_setting(key, value.map(Value::to_string).as_deref())
     }
 
+    /// What [`Self::clear_replaceable_collections`] empties.
+    pub const REPLACEABLE_COLLECTIONS: [&'static str; 7] = [
+        "watchlist",
+        "saved_view",
+        "chart_template",
+        "drawing_template",
+        "editor_theme",
+        "app_theme",
+        "synced_drawing",
+    ];
+
     /// Empties the synced collections that the cloud's copy replaces when the user chooses to use
     /// iCloud's data. Deliberately bypasses sync tracking: the cloud must never be told these
     /// rows were deleted. Alerts and scripts are never cleared; they merge instead.
     pub fn clear_replaceable_collections(&self) -> rusqlite::Result<()> {
         // All of them or none: a failure part way must not leave a mixture of cleared and kept.
         self.in_transaction(|| {
-            for table in [
-                "watchlist",
-                "saved_view",
-                "chart_template",
-                "drawing_template",
-                "editor_theme",
-                "app_theme",
-                "synced_drawing",
-            ] {
+            for table in Self::REPLACEABLE_COLLECTIONS {
                 self.connection
                     .execute(&format!("DELETE FROM {table}"), [])?;
             }

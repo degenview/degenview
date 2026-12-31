@@ -310,6 +310,25 @@ fn a_covered_window_still_receives_changes_and_reports_them_on_its_first_frame_b
 }
 
 #[test]
+fn using_another_accounts_data_tells_the_app_what_to_read_again() {
+    let cloud = MockCloud::new();
+    let a = rig(&cloud, "Mac A");
+    a.set_up(JoinMode::Merge);
+    a.put_watchlist(30, "The old account's");
+    lock(&a.host.shared).mismatched_account = Some("another".into());
+
+    a.host.act(SyncAction::ResolveAccount(
+        AccountChoice::UseThisAccountsData,
+    ));
+    let tables: std::collections::BTreeSet<String> =
+        a.host.tick().into_iter().flat_map(|r| r.tables).collect();
+
+    for table in ["watchlist", "saved_view", "app_theme", "editor_theme"] {
+        assert!(tables.contains(table), "{table} in {tables:?}");
+    }
+}
+
+#[test]
 fn turning_sync_off_keeps_local_data_and_stops_the_worker() {
     let cloud = MockCloud::new();
     let a = rig(&cloud, "Mac A");

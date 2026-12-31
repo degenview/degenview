@@ -73,6 +73,8 @@ pub struct Resolution {
     pub backup: Option<PathBuf>,
     /// The first-time merge must run against the new account before uploads resume.
     pub needs_join: bool,
+    /// The tables emptied, which whoever holds them in memory has to read again.
+    pub cleared: &'static [&'static str],
 }
 
 /// Applies the user's choice after a different Apple Account was signed in. Until this runs,
@@ -103,6 +105,7 @@ pub fn resolve_account_change(
             Ok(Resolution {
                 backup: None,
                 needs_join: false,
+                cleared: &[],
             })
         }),
         AccountChoice::UseThisAccountsData => {
@@ -114,6 +117,7 @@ pub fn resolve_account_change(
                 Ok(Resolution {
                     backup: Some(backup),
                     needs_join: true,
+                    cleared: &Store::REPLACEABLE_COLLECTIONS,
                 })
             })
         }
@@ -123,6 +127,7 @@ pub fn resolve_account_change(
             Ok(Resolution {
                 backup: None,
                 needs_join: true,
+                cleared: &[],
             })
         }),
     }
@@ -343,7 +348,8 @@ mod tests {
             resolution,
             Resolution {
                 backup: None,
-                needs_join: false
+                needs_join: false,
+                cleared: &[],
             }
         );
         let state = store.sync_state().unwrap().unwrap();

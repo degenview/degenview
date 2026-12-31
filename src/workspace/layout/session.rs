@@ -13,6 +13,10 @@ use std::collections::HashMap;
 pub(in crate::workspace) struct LayoutSession {
     /// The layout's fingerprint as last saved or opened; `None` until the tab has one.
     pub(super) baseline: Option<LayoutSnapshot>,
+    /// The open layout's row as this tab last saw it: the common ancestor when its charts were
+    /// changed elsewhere. It differs from `baseline` where the tab was opened onto another market
+    /// than the row holds. `None` on a tab with no saved layout.
+    pub(super) stored: Option<LayoutSnapshot>,
     /// Each chart's own drawings as of the last save or open: what unsaved ones differ from, and
     /// the common ancestor when the stored layout was changed elsewhere (`merge_stored_layout`).
     pub(super) saved_drawings: HashMap<u64, MarketDrawings>,

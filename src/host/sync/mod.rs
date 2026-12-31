@@ -861,6 +861,14 @@ impl SyncHost {
             resolution,
         ) {
             Some(resolution) if resolution.needs_join => {
+                if !resolution.cleared.is_empty() {
+                    // Or a store would write the old account's rows back on its next change.
+                    let tables = resolution.cleared.iter().map(ToString::to_string).collect();
+                    lock(&self.shared).reports.push(ApplyReport {
+                        tables,
+                        ..ApplyReport::default()
+                    });
+                }
                 self.tell(WorkerMsg::ClearPause);
                 self.tell(WorkerMsg::Restart);
             }

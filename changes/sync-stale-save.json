@@ -1,0 +1,30 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 7,
+    "text": {
+      "en": "A chart layout that is open no longer saves over the symbols, timeframes, charts or indicators that iCloud Sync brought from another Mac.",
+      "de": "Ein geöffnetes Chart-Layout überschreibt nicht mehr die Symbole, Zeitrahmen, Charts oder Indikatoren, die iCloud Sync von einem anderen Mac gebracht hat.",
+      "es": "Un diseño de gráficos abierto ya no sobrescribe los símbolos, temporalidades, gráficos o indicadores que iCloud Sync trajo de otro Mac.",
+      "hi": "खुला हुआ चार्ट लेआउट अब उन प्रतीकों, टाइमफ़्रेम, चार्ट या इंडिकेटर पर नहीं लिखता जिन्हें iCloud Sync किसी दूसरे Mac से लाया है।",
+      "pl": "Otwarty układ wykresów nie nadpisuje już symboli, interwałów, wykresów ani wskaźników, które iCloud Sync przyniósł z innego Maca.",
+      "ru": "Открытый макет графиков больше не перезаписывает символы, таймфреймы, графики и индикаторы, которые iCloud Sync принёс с другого Mac.",
+      "zh": "打开中的图表布局不再覆盖 iCloud Sync 从另一台 Mac 同步来的代码、时间周期、图表或指标。",
+      "zh-Hant": "開啟中的圖表版面配置不再覆蓋 iCloud Sync 從另一台 Mac 同步來的代號、時間週期、圖表或指標。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "After switching to another Apple Account and using its data, the previous account's watchlists are no longer written back into it.",
+      "de": "Nach dem Wechsel zu einem anderen Apple-Account mit dessen Daten werden die Watchlists des vorherigen Accounts nicht mehr in ihn zurückgeschrieben.",
+      "es": "Al cambiar a otra cuenta de Apple y usar sus datos, las listas de seguimiento de la cuenta anterior ya no se escriben en ella.",
+      "hi": "दूसरे Apple खाते पर जाकर उसका डेटा इस्तेमाल करने पर पिछले खाते की वॉचलिस्ट अब उसमें वापस नहीं लिखी जातीं।",
+      "pl": "Po przejściu na inne konto Apple i użyciu jego danych listy obserwowanych z poprzedniego konta nie są już do niego zapisywane.",
+      "ru": "После перехода на другую учётную запись Apple с использованием её данных списки наблюдения прежней записи больше не попадают в неё.",
+      "zh": "切换到另一个 Apple 账户并使用其数据后，之前账户的自选列表不会再写入该账户。",
+      "zh-Hant": "切換到另一個 Apple 帳號並使用其資料後，先前帳號的自選清單不會再寫入該帳號。"
+    }
+  }
+]
