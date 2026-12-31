@@ -135,7 +135,8 @@ impl PineStudio {
             .filter(|d| d.source != script.source)
             .map(|d| d.source)
             .unwrap_or_else(|| script.source.clone());
-        let mut editor = EditorState::new(&script.id, &source, &script.source).owned_by(self.id);
+        let mut editor =
+            EditorState::new(&script.id, &source, &script.source).owned_by(&script.id, self.id);
         // A cached compile counts only when the compiler hasn't changed and the text matches.
         let cached = script.compile_record.as_ref().filter(|r| {
             r.compiler_version == COMPILER_VERSION && r.source_hash == hash_source(&source)
@@ -168,18 +169,21 @@ impl PineStudio {
         self.open.take()
     }
 
-    /// Takes over a script another editor had open. If it is already open here, the other text
-    /// replaces this one as a single undo step, so neither typing is lost.
-    pub(crate) fn adopt_open(&mut self, ctx: &egui::Context, incoming: OpenScript) {
+    /// Takes over a script another editor had open, its editor and undo history included. If it
+    /// is open here with other text, the other text replaces this one as a single undo step
+    /// instead, so neither typing is lost.
+    pub(crate) fn adopt_open(&mut self, ctx: &egui::Context, mut incoming: OpenScript) {
         self.ensure_loaded();
         if let Some(open) = self.open.as_mut().filter(|open| open.id == incoming.id) {
             if open.editor.source != incoming.editor.source {
                 editor::apply_script(ctx, &mut open.editor, &incoming.editor.source);
                 self.editor_changed();
+                return;
             }
-            return;
+        } else {
+            self.open_script(&incoming.id);
         }
-        self.open_script(&incoming.id);
+        incoming.editor.move_to(ctx, &incoming.id, self.id);
         if let Some(open) = self.open.as_mut().filter(|open| open.id == incoming.id) {
             open.editor = incoming.editor;
             open.watch = incoming.watch;

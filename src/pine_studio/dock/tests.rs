@@ -123,6 +123,36 @@ fn a_moved_script_keeps_its_unsaved_typing() {
 }
 
 #[test]
+fn the_editor_itself_moves_even_when_the_tab_had_loaded_the_same_draft() {
+    let rig = Rig::new("same-draft");
+    let mut docked = rig.docked(1);
+    let id = docked.scripts[0].id.clone();
+    docked.open_script(&id);
+    type_into(&mut docked, "// typed\n");
+    let mut tab = rig.tab(2);
+    tab.open_script(&id);
+    let text = docked.open_text(&id).unwrap();
+    tab.open
+        .as_mut()
+        .unwrap()
+        .editor
+        .replace_source(&text, false);
+    docked
+        .open
+        .as_mut()
+        .unwrap()
+        .editor
+        .set_notice("carried over");
+
+    tab.adopt_open(&egui::Context::default(), docked.take_open().unwrap());
+
+    assert_eq!(
+        tab.open.as_ref().unwrap().editor.notice(),
+        Some("carried over")
+    );
+}
+
+#[test]
 fn a_script_already_open_in_the_tab_takes_the_moved_text() {
     let rig = Rig::new("merge");
     let mut docked = rig.docked(1);
