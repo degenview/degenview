@@ -13,6 +13,7 @@ use crate::model::drawings::market::MarketDrawings;
 use crate::model::drawings::own;
 use crate::model::{Drawing, DrawingCommand};
 use crate::store::drawing_template::{DrawingPrefs, DrawingTemplateStore};
+use crate::ui::TemplateSaveDialog;
 use crate::ui::drawing::properties::{self, DrawingProperties};
 use crate::workspace::chart::drawing_sets::is_shared;
 use eframe::egui;
@@ -202,6 +203,21 @@ impl ChartWorkspace {
         };
         self.tools.prefs = DrawingPrefs { cursor, ..now };
         self.tools.saved_prefs = self.tools.prefs;
+    }
+
+    /// Asks for a name to save `drawing`'s look under.
+    pub(super) fn ask_to_save_template(&mut self, drawing: &Drawing) {
+        let book = self.drawing_templates().book();
+        self.tools.template_save = TemplateSaveDialog::new(drawing, book);
+    }
+
+    pub(super) fn show_template_save(&mut self, ctx: &egui::Context) {
+        let Some(mut dialog) = self.tools.template_save.take() else {
+            return;
+        };
+        if dialog.show(ctx, self.drawing_templates()) {
+            self.tools.template_save = Some(dialog);
+        }
     }
 
     /// Opens the properties dialog of one drawing (replacing any other that was open).

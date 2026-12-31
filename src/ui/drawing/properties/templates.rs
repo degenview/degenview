@@ -2,10 +2,11 @@
 
 use super::{DrawingProperties, Notice, PAGE_MARGIN, Prompt};
 use crate::i18n::tr;
+use crate::model::Tool;
 use crate::model::chart::template::TemplateId;
-use crate::model::drawings::template::{DrawingTemplate, style_for};
-use crate::model::{Caps, Tool};
+use crate::model::drawings::template::DrawingTemplate;
 use crate::store::drawing_template::DrawingTemplateStore;
+use crate::ui::drawing::template_save::ask_to_replace;
 use crate::ui::icons::Icon;
 use crate::ui::{
     kit::{self, dialog, sheet},
@@ -15,11 +16,6 @@ use eframe::egui::{self, Id, Key, Sense, Ui, pos2, vec2};
 
 /// The least width of the Template menu; a language whose rows are longer widens it.
 const MENU_WIDTH: f32 = 250.0;
-
-/// The question whether to save over a template.
-pub(super) fn replace_question_id() -> Id {
-    Id::unique("drawing-template-replace")
-}
 
 /// The words of the Template menu's fixed rows: they label the rows and size the menu.
 struct MenuText {
@@ -82,7 +78,7 @@ impl DrawingProperties {
                 }
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 10.0;
-                    let button = kit::push_button(ui, Some(Icon::Layers), tr!("Template"), true);
+                    let button = kit::push_button(ui, Some(Icon::Templates), tr!("Template"), true);
                     let width = MenuText::new(self.tool).width(ui);
                     let popup = egui::Popup::menu(&button)
                         .frame(kit::menu_frame())
@@ -145,7 +141,7 @@ impl DrawingProperties {
             .map(|template| (template.id, template.name.clone()))
             .collect();
         if saved.is_empty() {
-            kit::menu_item(ui, Icon::Layers, text.none, false, false);
+            kit::menu_item(ui, Icon::Templates, text.none, false, false);
         }
         for (id, name) in saved {
             match template_row(ui, &name) {
@@ -191,8 +187,9 @@ impl DrawingProperties {
             ui.close();
         }
         if kit::menu_item(ui, Icon::Undo, text.reset, true, false) {
-            let style = style_for(tool, templates.defaults());
-            self.set_style(style);
+            // The built-in look: the tool's stored default is the last look given to any of its
+            // drawings, so going back to that would often change nothing.
+            self.set_style(tool.default_style());
             self.say(tr!("Back to the default style"), false);
             ui.close();
         }
@@ -209,20 +206,10 @@ impl DrawingProperties {
         }
     }
 
-    /// Gives the draft everything the template saved, as TradingView does: its style, and its text
-    /// in place of the draft's. The chart shows the result at once, and Cancel takes it back.
+    /// Gives the draft what the template saved. The chart shows the result at once, and Cancel
+    /// takes it back.
     pub(super) fn apply_template(&mut self, template: &DrawingTemplate) {
-        self.set_style(template.style);
-        if let Some(text) = &template.text {
-            self.draft.set_text(text);
-        }
-    }
-
-    /// The text a template saved from the draft holds: the draft's, or `None` for a tool without
-    /// any.
-    fn text_to_save(&self) -> Option<String> {
-        let has_text = self.tool.caps().has(Caps::TEXT);
-        has_text.then(|| self.draft.text().to_owned())
+        template.apply_to(&mut self.draft);
     }
 
     /// Forgets the tool's default. The look on show stays on the drawing, and OK must not
@@ -306,7 +293,7 @@ impl DrawingProperties {
     pub(super) fn submit_prompt(&mut self, templates: &mut DrawingTemplateStore) {
         let tool = self.tool;
         let style = self.style();
-        let text = self.text_to_save();
+        let text = DrawingTemplate::text_of(&self.draft);
         let Some(prompt) = &mut self.prompt else {
             return;
         };
@@ -358,28 +345,11 @@ impl DrawingProperties {
             }
             return;
         };
-        let title = tr!("Replace “{name}”?", name = name);
-        let detail = if self.tool.caps().has(Caps::TEXT) {
-            tr!(
-                "A template with that name already exists. Replacing it gives it this drawing's style and text. Drawings that already use it keep theirs."
-            )
-        } else {
-            tr!(
-                "A template with that name already exists. Replacing it gives it this drawing's style. Drawings that already use it keep theirs."
-            )
-        };
-        let spec = dialog::Dialog::new(
-            Icon::Layers,
-            theme::text_secondary(),
-            &title,
-            detail,
-            tr!("Replace"),
-        );
-        let Some(outcome) = dialog::show(ctx, replace_question_id(), &spec, |_| {}) else {
+        let Some(outcome) = ask_to_replace(ctx, self.tool, &name) else {
             return;
         };
         let style = self.style();
-        let text = self.text_to_save();
+        let text = DrawingTemplate::text_of(&self.draft);
         if outcome == dialog::Outcome::Accepted {
             match templates.save_over(id, &style, text) {
                 Ok(()) => {

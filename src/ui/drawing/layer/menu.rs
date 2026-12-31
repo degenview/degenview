@@ -6,8 +6,10 @@ use super::edit::{self, Part};
 use super::{DrawingFrame, DrawingLayer, Projection};
 use crate::i18n::{tr, tr_c};
 use crate::model::chart::kind::LineDash;
+use crate::model::chart::template::TemplateId;
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::drawings::synced::Reach;
+use crate::model::drawings::template::TemplateBook;
 use crate::model::{Anchor, Caps, Drawing, DrawingCommand, Geometry, MagnetMode, Tool};
 use crate::ui::drawing::geometry as geo;
 use crate::ui::drawing::sync;
@@ -84,6 +86,12 @@ pub(super) enum Action {
     Duplicate,
     CopyStyle,
     PasteStyle,
+    /// Asks for a name to save the drawing's look under.
+    SaveTemplate,
+    /// The tool's built-in look.
+    DefaultStyle,
+    /// A saved template of the drawing's tool.
+    ApplyTemplate(TemplateId),
     ToggleLock,
     Hide,
     /// How far to share it.
@@ -271,6 +279,12 @@ impl DrawingLayer {
                             // A locked drawing resists edits: only the lock itself, hiding,
                             // copying and deleting are offered.
                             if let Some(drawing) = single.as_ref().filter(|d| !d.locked()) {
+                                // First in the row, as on TradingView.
+                                if let Some(templates) = frame.templates
+                                    && let Some(chosen) = template_menu(ui, drawing, templates)
+                                {
+                                    action = Some(chosen);
+                                }
                                 restyled = style_controls(ui, drawing);
                                 if has_style_controls(drawing) {
                                     divider(ui);
@@ -986,6 +1000,25 @@ impl DrawingLayer {
             });
         };
         match action {
+            Action::SaveTemplate => frame.save_template = targets.first().cloned(),
+            Action::DefaultStyle | Action::ApplyTemplate(_) => {
+                for drawing in targets.iter().filter(|d| !d.locked()) {
+                    let mut changed = drawing.clone();
+                    if let Action::ApplyTemplate(id) = action {
+                        if let Some(template) = frame.templates.and_then(|book| book.get(id)) {
+                            template.apply_to(&mut changed);
+                        }
+                    } else if let Some(tool) = changed.tool() {
+                        changed.set_style(tool.default_style());
+                    }
+                    if changed != *drawing {
+                        frame.commands.push(DrawingCommand::Style {
+                            id: changed.id(),
+                            drawing: changed,
+                        });
+                    }
+                }
+            }
             Action::Settings => {
                 if let [drawing] = &targets[..] {
                     frame.open_properties = Some(drawing.id());
@@ -1174,6 +1207,61 @@ fn nearest_segment(path: &[Pos2], closed: bool, point: Pos2) -> Option<usize> {
         })
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map(|(index, _)| index)
+}
+
+/// The toolbar's Templates button and its menu: save the drawing's look, go back to the tool's
+/// built-in one, or take a saved template of the tool. Returns what was picked.
+fn template_menu(ui: &mut Ui, drawing: &Drawing, templates: &TemplateBook) -> Option<Action> {
+    let tool = drawing.tool()?;
+    drawing.style()?;
+    // The menu belongs to this drawing: it does not stay open over another one selected.
+    ui.push_id(("drawing-templates", drawing.id()), |ui| {
+        let button = icons::button(
+            ui,
+            Icon::Templates,
+            26.0,
+            theme::text_primary(),
+            tr!("Templates"),
+        );
+        let save = tr!("Save as template…");
+        let reset = tr!("Reset to the default style");
+        let none = tr!("No saved templates yet");
+        let saved = templates.for_tool(tool);
+        let mut labels = vec![save, reset];
+        labels.extend(saved.iter().map(|template| template.name.as_str()));
+        if saved.is_empty() {
+            labels.push(none);
+        }
+        let width = kit::menu_width_for(ui, &labels, 0.0);
+        let mut chosen = None;
+        let popup = kit::menu_popup(&button).width(width);
+        kit::show_popup(&button, popup, |ui| {
+            ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+            if kit::menu_item(ui, Icon::Plus, save, true, false) {
+                chosen = Some(Action::SaveTemplate);
+            }
+            if kit::menu_item(ui, Icon::Undo, reset, true, false) {
+                chosen = Some(Action::DefaultStyle);
+            }
+            kit::menu_separator(ui);
+            // Names alone, as on TradingView: no icon repeated down the list.
+            if saved.is_empty() {
+                let mut row = kit::MenuRow::new(none);
+                row.enabled = false;
+                kit::menu_row(ui, row);
+            }
+            for template in &saved {
+                if kit::menu_row(ui, kit::MenuRow::new(&template.name)).clicked() {
+                    chosen = Some(Action::ApplyTemplate(template.id));
+                }
+            }
+            if chosen.is_some() {
+                ui.close();
+            }
+        });
+        chosen
+    })
+    .inner
 }
 
 /// The toolbar's controls for a picture: opacity, the shape lock, replace. Returns the one used.
