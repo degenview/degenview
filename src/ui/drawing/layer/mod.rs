@@ -50,6 +50,7 @@ use crate::model::chart::viewport::BarWidths;
 use crate::model::chart::viewport::zoom::Slots;
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::drawings::synced::{FIRST_ID, Reach, SyncedDrawing};
+use crate::model::drawings::template::TemplateBook;
 use crate::model::{
     Anchor, Caps, CursorMode, Drawing, DrawingCommand, Geometry, MAX_POINTS, MagnetMode, Placement,
     PriceFormat, Tool,
@@ -106,6 +107,8 @@ pub struct DrawingFrame<'a> {
     pub ruler_on_tab: bool,
     /// Per-tool styles that replace the built-in defaults.
     pub defaults: Option<&'a HashMap<Tool, DrawingStyle>>,
+    /// The saved drawing templates, for the toolbar's Templates menu; `None` offers no menu.
+    pub templates: Option<&'a TemplateBook>,
     /// The style the user copied, for the menu's Paste style.
     pub style_clipboard: Option<(Tool, DrawingStyle)>,
     /// A dialog or sheet has the keyboard: Return, Delete and the duplicate shortcut are its.
@@ -144,6 +147,8 @@ pub struct DrawingFrame<'a> {
     pub middle_claimed: bool,
     /// The user asked to edit this drawing's properties (double-click or Enter).
     pub open_properties: Option<u64>,
+    /// The toolbar's "Save as template…": the drawing whose look the workspace asks to name.
+    pub save_template: Option<Drawing>,
     /// A style was copied from a drawing (menu).
     pub style_copied: Option<(Tool, DrawingStyle)>,
     /// The menu's Copy: the workspace copies the selected drawings.
@@ -224,6 +229,7 @@ impl<'a> DrawingFrame<'a> {
             keep_drawing: true,
             ruler_on_tab: false,
             defaults: None,
+            templates: None,
             style_clipboard: None,
             keys_blocked: false,
             price_step: None,
@@ -254,7 +260,13 @@ impl<'a> DrawingFrame<'a> {
             copy_image: None,
             link_request: None,
             alert_price: None,
+            save_template: None,
         }
+    }
+
+    pub fn with_templates(mut self, templates: &'a TemplateBook) -> Self {
+        self.templates = Some(templates);
+        self
     }
 
     /// Where the chart's own ids go on, while new drawings take shared ones.
