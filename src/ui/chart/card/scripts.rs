@@ -215,8 +215,8 @@ impl ChartCard {
     }
 
     /// [`Self::pine_status`] of `instance` as it is applied now, on the chart of `symbol` from
-    /// `candles` on `timeframe`: `None` where the last run is of something else, as on a chart no
-    /// frame has drawn since it changed.
+    /// `candles` on `timeframe`: `None` until a run of exactly that has answered, as on a chart
+    /// no frame has drawn since it changed.
     pub fn current_pine_status(
         &self,
         instance: &PineInstance,
@@ -299,8 +299,7 @@ impl ChartCard {
         self.pine.computed(PREVIEW_INSTANCE)
     }
 
-    /// [`Self::current_pine_status`]'s output with the bars it was computed over: `None` where
-    /// the last run is of something else.
+    /// [`Self::current_pine_status`]'s output with the bars it was computed over.
     pub fn current_pine_computed(
         &self,
         instance: &PineInstance,

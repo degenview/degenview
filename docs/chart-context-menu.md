@@ -268,13 +268,14 @@ chart's market and timeframe, a picker of the chart's strategies (a hidden one m
 is another to go to, and close. Hovering a trade in its List of trades shows a target beside its
 entry and its exit price; each takes the chart to that bar
 ([scrolling to a bar](chart-navigation.md#scrolling-to-a-bar)). It reads the run of the instance as it is applied now
-(`ChartCard::current_pine_status`), so a run of another market, timeframe or inputs is never shown:
+(`ChartCard::current_pine_status`, `None` until a run of exactly that has answered), so a run of
+another market, timeframe or inputs is never shown:
 while the new run is on its way the body says the strategy is running. Without a report the body
 says why in one line: the run failed (its error), the strategy is hidden, the script no longer
 declares a strategy, or it was taken off the chart (Undo brings it and its report back). Closing
 the chart closes the panel. Which chart and strategy it shows is not saved; egui remembers its
-height, which is capped so the charts above keep 120 pt and the panel never takes more than 70 % of
-the tab.
+height, which is capped so the charts above keep 120 pt while there is room for that beside the
+panel's own 160 pt, and the panel never takes more than 70 % of the tab.
 
 ## Undo
 
