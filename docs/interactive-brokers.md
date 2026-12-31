@@ -76,8 +76,11 @@ to the program that is its local symbol with the root padded to six (`bars::cont
 
 ## The program's limits (kept by the gateway, not the venue)
 
-- History requests are spaced 450 ms apart (the program refuses identical requests inside 15 s, more
-  than 6 per contract in 2 s, and 60 small-bar requests in 10 minutes).
+- History requests are spaced 450 ms apart. For bars of 30 seconds or less the program refuses
+  identical requests inside 15 s, 6 or more per contract in 2 s, and more than 60 in 10 minutes
+  ([limits](https://interactivebrokers.github.io/tws-api/historical_limitations.html)). The gateway
+  asks for none shorter than a minute; it keeps to the 2 s rule as a precaution, since heavy use of
+  longer bars is still throttled.
 - The newest bars of a chart come from **one `keepUpToDate` request per chart and bar size**
   (`bars::Live`): the first ask sends it and waits for the bars; later asks (the chart refreshes every
   5 s) are served from what it streamed since. At most 6 are kept, each dropped after 150 s unasked;

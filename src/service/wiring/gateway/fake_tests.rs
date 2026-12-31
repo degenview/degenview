@@ -4,7 +4,7 @@
 
 use super::bars::Patience;
 use super::fake_tws::{CLIENT_ID_IN_USE, FakeTws, NO_SECURITY_DEFINITION, PACING_VIOLATION};
-use super::{Connection, TwsGateway};
+use super::{Connection, HISTORY_SPACING, TwsGateway};
 use degenview_market::ports::gateway::{Bar, BarsRequest, Error, Gateway, Stamp};
 use degenview_market_core::Timeframe;
 use degenview_market_core::market::option::{self, Right};
@@ -323,7 +323,16 @@ fn a_pacing_violation_comes_back_as_the_programs_refusal() {
 
 #[test]
 fn history_requests_are_spaced_apart() {
+    // The program's rule for small bars, kept for all: never six for one contract within two
+    // seconds, so five spacings have to last that long.
+    assert!(HISTORY_SPACING * 5 >= Duration::from_secs(2));
     let (fake, gateway) = rig();
+    // Connected first, so that the time measured is not the connecting.
+    gateway.check().expect("connects");
+    // Requests reach the program after they are sent, the earlier one perhaps later than the next,
+    // so the gap between two arrivals says little. From before the first is sent, an arrival can
+    // only be late, never early: request `n` has waited for `n` turns.
+    let started = Instant::now();
     for ticker in ["AAPL", "MSFT", "SPY"] {
         gateway
             .bars(&newest(ticker, Timeframe::MINUTE_30, 5))
@@ -331,12 +340,9 @@ fn history_requests_are_spaced_apart() {
     }
     let asked = fake.requests_of("historical");
     assert_eq!(asked.len(), 3);
-    for pair in asked.windows(2) {
-        assert!(
-            pair[1].at - pair[0].at >= Duration::from_millis(400),
-            "{:?}",
-            pair[1].at - pair[0].at
-        );
+    for (turns, request) in (0..).zip(&asked) {
+        let after = request.at - started;
+        assert!(after >= HISTORY_SPACING * turns, "{turns}: {after:?}");
     }
 }
 
