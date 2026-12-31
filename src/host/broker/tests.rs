@@ -406,6 +406,8 @@ fn pending_orders_and_broker_choices_never_sync_between_macs() {
 
 // ---- Boundaries ---------------------------------------------------------------------------------
 
+/// Every source file under `dir`: its path with `/` and its text with `\n`, as the rules below look
+/// for them, on Windows too.
 fn rust_files(dir: &Path, out: &mut Vec<(String, String)>) {
     for entry in std::fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
@@ -413,8 +415,10 @@ fn rust_files(dir: &Path, out: &mut Vec<(String, String)>) {
             rust_files(&path, out);
         } else if path.extension().is_some_and(|e| e == "rs") {
             out.push((
-                path.display().to_string(),
-                std::fs::read_to_string(&path).unwrap(),
+                path.display().to_string().replace('\\', "/"),
+                std::fs::read_to_string(&path)
+                    .unwrap()
+                    .replace("\r\n", "\n"),
             ));
         }
     }
@@ -431,7 +435,9 @@ fn the_screens_never_hold_a_brokers_runtime() {
     rust_files(&root.join("workspace"), &mut files);
     files.push((
         "workspace/mod.rs".to_owned(),
-        std::fs::read_to_string(root.join("workspace/mod.rs")).unwrap(),
+        std::fs::read_to_string(root.join("workspace/mod.rs"))
+            .unwrap()
+            .replace("\r\n", "\n"),
     ));
     for (name, text) in files {
         if name.contains("gallery") || name.contains("test_support") || name.ends_with("tests.rs") {
