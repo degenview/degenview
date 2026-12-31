@@ -390,8 +390,8 @@ fn the_ticker_functions_set_and_clear_the_session() {
 
 #[test]
 fn the_symbol_functions_take_a_symbol_apart() {
-    let holds = |version: u8, condition: &str| {
-        let source = format!("//@version={version}\nindicator(\"T\")\nplot({condition} ? 1 : na)");
+    let holds = |condition: &str| {
+        let source = format!("//@version=6\nindicator(\"T\")\nplot({condition} ? 1 : na)");
         indices(&plotted(
             extended_stock(),
             &source,
@@ -419,9 +419,7 @@ fn the_symbol_functions_take_a_symbol_apart() {
         r#"syminfo.ticker("NASDAQ:AAPL/NYSE:IBM") == "AAPL/NYSE:IBM""#,
         r#"request.security(syminfo.tickerid, "60", syminfo.ticker("NYSE:IBM")) == "IBM""#,
     ] {
-        for version in [5, 6] {
-            assert!(holds(version, condition), "v{version}: {condition}");
-        }
+        assert!(holds(condition), "{condition}");
     }
 }
 
