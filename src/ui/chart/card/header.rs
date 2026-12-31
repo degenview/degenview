@@ -76,7 +76,8 @@ impl ChartCard {
         let title_block_width = (header_width - reserved).max(96.0);
         // What the title is painted on.
         let fill = CanvasStyle::resolve(&self.appearance.canvas).fill.head();
-        let ink = theme::text_on(fill);
+        let inks = theme::ControlInk::on(fill);
+        let ink = inks.strong;
         let notice_ink = theme::dimmed_on(ink, fill, 0.7);
         let title_content_width = title_block_width - 18.0;
         let show_replay_badge = replaying && header_width >= 430.0;
@@ -111,7 +112,7 @@ impl ChartCard {
             egui::Layout::left_to_right(egui::Align::Min),
             |ui| {
                 if !self.preview {
-                    controls.push(self.drag_handle(ui, drag_id));
+                    controls.push(self.drag_handle(ui, drag_id, inks));
                 }
                 ui.vertical(|ui| {
                     ui.set_width(title_content_width);
@@ -234,16 +235,8 @@ impl ChartCard {
                             action.settings_requested = source != DataSource::CoinMarketCap;
                         }
                         if let Some(context) = context {
-                            ui.label(
-                                egui::RichText::new("·")
-                                    .size(12.0)
-                                    .color(theme::text_secondary()),
-                            );
-                            ui.label(
-                                egui::RichText::new(context)
-                                    .size(12.0)
-                                    .color(theme::text_secondary()),
-                            );
+                            ui.label(egui::RichText::new("·").size(12.0).color(inks.quiet));
+                            ui.label(egui::RichText::new(context).size(12.0).color(inks.quiet));
                         }
                         if !self.preview {
                             ui.add_space(-STAR_TUCK);
@@ -252,8 +245,14 @@ impl ChartCard {
                             } else {
                                 tr!("Add to watchlist")
                             };
-                            let star =
-                                header_buttons::star(ui, is_favorite, ink, tip, watchlists, action);
+                            let star = header_buttons::star(
+                                ui,
+                                is_favorite,
+                                inks,
+                                tip,
+                                watchlists,
+                                action,
+                            );
                             controls.push(star.rect);
                             ui.add_space(-STAR_TUCK);
                         }
@@ -327,11 +326,7 @@ impl ChartCard {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 6.0;
                             if let Some(index) = index {
-                                ui.label(
-                                    egui::RichText::new(index)
-                                        .size(11.0)
-                                        .color(theme::text_secondary()),
-                                );
+                                ui.label(egui::RichText::new(index).size(11.0).color(inks.quiet));
                             }
                             if let Some((text, color)) = wrapped {
                                 ui.label(egui::RichText::new(text).color(color).size(11.0));
@@ -341,7 +336,7 @@ impl ChartCard {
                 });
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if let Some(cross) = header_buttons::corner(ui, closable) {
+                    if let Some(cross) = header_buttons::corner(ui, closable, inks) {
                         controls.push(cross.rect);
                         action.remove_requested |= cross.clicked();
                     }
@@ -395,10 +390,10 @@ impl ChartCard {
 
 impl ChartCard {
     /// The grip a chart is dragged by to another place in its grid.
-    fn drag_handle(&self, ui: &mut egui::Ui, drag_id: u64) -> Rect {
+    fn drag_handle(&self, ui: &mut egui::Ui, drag_id: u64, inks: theme::ControlInk) -> Rect {
         ui.dnd_drag_source(egui::Id::unique(("chart-drag", drag_id)), drag_id, |ui| {
             let (rect, _) = ui.allocate_exact_size(Vec2::new(10.0, TITLE_ROW), Sense::hover());
-            let color = theme::text_secondary().gamma_multiply(0.7);
+            let color = inks.quiet.gamma_multiply(0.7);
             for x in [-2.0, 2.0] {
                 for y in [-4.0, 0.0, 4.0] {
                     ui.painter()
@@ -554,22 +549,10 @@ mod tests {
     use super::*;
     use crate::model::editor_theme::{Rgba, contrast::contrast_ratio};
     use crate::ui::render_tests::Screen;
-    use eframe::egui::{Color32, Shape, vec2};
+    use eframe::egui::{Color32, vec2};
 
     /// The colour the header writes `words` in.
     fn ink_of(card: &ChartCard, symbol: &str, source: DataSource, words: &str) -> Color32 {
-        fn find(shape: &Shape, words: &str) -> Option<Color32> {
-            match shape {
-                Shape::Vec(shapes) => shapes.iter().find_map(|shape| find(shape, words)),
-                Shape::Text(text) if text.galley.text() == words => {
-                    let own = text.galley.job.sections.first().map(|s| s.format.color);
-                    text.override_text_color
-                        .or(own.filter(|color| *color != Color32::PLACEHOLDER))
-                        .or(Some(text.fallback_color))
-                }
-                _ => None,
-            }
-        }
         let mut screen = Screen::new(vec2(800.0, 100.0));
         let mut draw = |ui: &mut egui::Ui| {
             card.header(
@@ -586,10 +569,7 @@ mod tests {
         };
         screen.run(Vec::new(), &mut draw);
         let output = screen.run(Vec::new(), &mut draw);
-        output
-            .shapes
-            .iter()
-            .find_map(|clipped| find(&clipped.shape, words))
+        super::super::canvas_tests::text_ink(&output.shapes, words)
             .unwrap_or_else(|| panic!("{words} is not written"))
     }
 
@@ -599,7 +579,9 @@ mod tests {
         let late = "AAPL270115C00200000";
         for background in [[255, 255, 255, 255], [0, 0, 0, 255], [128, 128, 128, 255]] {
             let mut card = ChartCard::default();
+            card.set_timeframe(Timeframe::HOUR_1);
             card.appearance_mut().canvas.background.solid = Some(background);
+            let context = card.header_contexts(DataSource::Binance).swap_remove(0);
             let rgba = |color: Color32| {
                 let [r, g, b, a] = color.to_srgba_unmultiplied();
                 Rgba::new(r, g, b, a)
@@ -608,6 +590,7 @@ mod tests {
             let fill = Rgba::new(r, g, b, a);
             for (symbol, source, words) in [
                 ("BTCUSDT", DataSource::Binance, "BTCUSDT"),
+                ("BTCUSDT", DataSource::Binance, context.as_str()),
                 (late, DataSource::Yahoo, "15 min delayed"),
             ] {
                 let ink = ink_of(&card, symbol, source, words);

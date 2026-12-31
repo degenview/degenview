@@ -7,7 +7,8 @@
 
 use crate::i18n::tr;
 use crate::model::chart::session_choice::hours;
-use crate::ui::{accessibility, kit, theme};
+use crate::ui::theme::ControlInk;
+use crate::ui::{accessibility, kit};
 use degenview_market_core::DataSource;
 use degenview_market_core::market::feed::AlpacaPlan;
 use degenview_market_core::market::session::SessionMode;
@@ -121,8 +122,15 @@ pub fn width(painter: &egui::Painter, state: &SessionButton) -> f32 {
     (text.size().x + 2.0 * PADDING).ceil()
 }
 
-/// The button, centred on `centre`. Returns the hours picked this frame.
-pub fn show(ui: &mut Ui, id: Id, centre: egui::Pos2, state: &SessionButton) -> Option<SessionMode> {
+/// The button, centred on `centre`, in the `inks` of the chart it lies on. Returns the hours picked
+/// this frame.
+pub fn show(
+    ui: &mut Ui,
+    id: Id,
+    centre: egui::Pos2,
+    inks: ControlInk,
+    state: &SessionButton,
+) -> Option<SessionMode> {
     let rect = Rect::from_center_size(centre, Vec2::new(width(ui.painter(), state), HEIGHT));
     let response = ui
         .interact(rect, id, Sense::click())
@@ -130,19 +138,13 @@ pub fn show(ui: &mut Ui, id: Id, centre: egui::Pos2, state: &SessionButton) -> O
         .on_hover_text(state.tooltip());
     let response = accessibility::label(response, state.tooltip());
     let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&response));
-    let fill = if open || response.is_pointer_button_down_on() {
-        theme::ink(26)
-    } else if response.hovered() {
-        theme::ink(14)
-    } else {
-        Color32::TRANSPARENT
-    };
-    ui.painter().rect_filled(rect, 5.0, fill);
+    ui.painter()
+        .rect_filled(rect, 5.0, inks.fill(&response, open));
     // Hours other than the regular ones are set apart by a stronger ink, not by a colour.
     let ink = if state.shown.is_regular() {
-        theme::text_secondary()
+        inks.quiet
     } else {
-        theme::text_primary()
+        inks.strong
     };
     ui.painter().text(
         rect.center(),
@@ -237,7 +239,7 @@ mod tests {
                 Vec::new(),
             ] {
                 last = Some(screen.run(events, |ui| {
-                    show(ui, id(1), centre, &state);
+                    show(ui, id(1), centre, ControlInk::window(), &state);
                 }));
             }
             screen.save(&format!("session-menu-{suffix}"), last.expect("a frame"));

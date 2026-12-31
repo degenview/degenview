@@ -312,6 +312,35 @@ fn no_time_label_reaches_over_the_plots_right_edge_into_the_corner_button() {
     assert!(checked > 100, "the labels were looked at: {checked}");
 }
 
+/// The session's name stands for both corner buttons: they take one pair of inks.
+#[test]
+fn the_corner_buttons_can_be_read_on_whatever_the_chart_is_painted() {
+    use crate::model::editor_theme::{Rgba, contrast::contrast_ratio};
+    for background in [[255, 255, 255, 255], [0, 0, 0, 255], [128, 128, 128, 255]] {
+        // The scale's text in the theme's colour, then hidden in the background's.
+        for text_color in [None, Some(background)] {
+            let mut canvas = ChartCanvas::default();
+            canvas.background.solid = Some(background);
+            canvas.scales.text_color = text_color;
+            let mut harness = Harness::new(canvas);
+            (harness.symbol, harness.source) = ("AAPL", DataSource::Yahoo);
+            harness.draw();
+            let (shapes, _) = harness.frame();
+            let ink = super::canvas_tests::text_ink(&shapes, "RTH").expect("a session button");
+            let [r, g, b, a] = ink.to_srgba_unmultiplied();
+            let [fill_r, fill_g, fill_b, _] = background;
+            let contrast = contrast_ratio(
+                Rgba::new(r, g, b, a),
+                Rgba::new(fill_r, fill_g, fill_b, 255),
+            );
+            assert!(
+                contrast >= 3.0,
+                "{ink:?} on {background:?}, labels {text_color:?}: {contrast}"
+            );
+        }
+    }
+}
+
 /// A chart card in a window with a drawing tool armed, driven by pointer and key events through
 /// `body` like the app does, so what the card and its drawing layer do with a key or a click
 /// while the scale menu is open is what the user would get.

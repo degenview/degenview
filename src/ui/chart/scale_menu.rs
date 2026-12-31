@@ -9,10 +9,9 @@
 use crate::i18n::tr;
 use crate::model::chart::price_scale::{PriceScaleMode, ScalePick};
 use crate::ui::icons::{self, Icon};
-use crate::ui::{accessibility, kit, shortcut, theme};
-use eframe::egui::{
-    self, Color32, CursorIcon, Id, Key, Modifiers, Pos2, Rect, RectAlign, Sense, Ui, Vec2,
-};
+use crate::ui::theme::ControlInk;
+use crate::ui::{accessibility, kit, shortcut};
+use eframe::egui::{self, CursorIcon, Id, Key, Modifiers, Pos2, Rect, RectAlign, Sense, Ui, Vec2};
 
 /// The rows of the menu: the modes, then the switch that turns the scale over.
 const ROWS: usize = PriceScaleMode::ALL.len() + 1;
@@ -89,8 +88,14 @@ impl ScaleButton {
     }
 }
 
-/// The button in `cell`. Returns what was picked this frame.
-pub fn show(ui: &mut Ui, id: Id, cell: Rect, state: &ScaleButton) -> Option<ScalePick> {
+/// The button in `cell`, in the `inks` of the chart it lies on. Returns what was picked this frame.
+pub fn show(
+    ui: &mut Ui,
+    id: Id,
+    cell: Rect,
+    inks: ControlInk,
+    state: &ScaleButton,
+) -> Option<ScalePick> {
     let rect = button_rect(cell);
     if rect.width() < 12.0 {
         return None;
@@ -106,20 +111,14 @@ pub fn show(ui: &mut Ui, id: Id, cell: Rect, state: &ScaleButton) -> Option<Scal
     if !open {
         ui.data_mut(|data| data.remove_temp::<Option<usize>>(focus_id));
     }
-    let fill = if open || response.is_pointer_button_down_on() {
-        theme::ink(26)
-    } else if response.hovered() {
-        theme::ink(14)
-    } else {
-        Color32::TRANSPARENT
-    };
-    ui.painter().rect_filled(rect, 5.0, fill);
+    ui.painter()
+        .rect_filled(rect, 5.0, inks.fill(&response, open));
     // A scale other than the plain one is set apart by a stronger ink, not by a colour: the
     // accent belongs to selection and data, and this is a control.
     let ink = if state.mode == PriceScaleMode::Regular && !state.inverted {
-        theme::text_secondary()
+        inks.quiet
     } else {
-        theme::text_primary()
+        inks.strong
     };
     icons::paint(
         ui.painter(),
@@ -322,7 +321,13 @@ mod tests {
             let mut picked = None;
             let cell = corner(plot(), main()).unwrap();
             let mut output = self.ctx.run_ui(input, |ui| {
-                picked = picked.or(show(ui, Id::unique("scale"), cell, state));
+                picked = picked.or(show(
+                    ui,
+                    Id::unique("scale"),
+                    cell,
+                    ControlInk::window(),
+                    state,
+                ));
             });
             output.textures_delta.clear();
             picked

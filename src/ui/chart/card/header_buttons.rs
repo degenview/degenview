@@ -4,8 +4,8 @@
 use super::{ChartCardAction, WatchlistMembership};
 use crate::i18n::tr;
 use crate::ui::icons::{self, Icon};
-use crate::ui::theme;
-use eframe::egui::{self, Color32, Vec2};
+use crate::ui::theme::ControlInk;
+use eframe::egui::{self, Vec2};
 
 /// The centre of a header's first row, from the header's top. A market chart's drag handle, its
 /// name and these buttons all stand on it.
@@ -27,8 +27,12 @@ fn corner_width(closable: bool) -> f32 {
 }
 
 /// Draws the cross of a card that can be removed into a header's right-to-left end. Returns it,
-/// when the card has one.
-pub(in crate::ui) fn corner(ui: &mut egui::Ui, closable: bool) -> Option<egui::Response> {
+/// when the card has one. `inks` are those of what the header is drawn on.
+pub(in crate::ui) fn corner(
+    ui: &mut egui::Ui,
+    closable: bool,
+    inks: ControlInk,
+) -> Option<egui::Response> {
     ui.spacing_mut().item_spacing.x = AFTER;
     let width = corner_width(closable);
     ui.allocate_ui_with_layout(
@@ -43,11 +47,12 @@ pub(in crate::ui) fn corner(ui: &mut egui::Ui, closable: bool) -> Option<egui::R
                     ui.spacing_mut().item_spacing.x = 0.0;
                     ui.add_space(INSET);
                     closable.then(|| {
-                        icons::button(
+                        icons::button_in(
                             ui,
                             Icon::Xmark,
                             SIZE,
-                            theme::text_secondary(),
+                            inks.quiet,
+                            inks,
                             tr!("Remove Chart"),
                         )
                         // A header is drawn over the plot, whose crosshair cursor would show here.
@@ -66,18 +71,18 @@ pub(in crate::ui) fn corner(ui: &mut egui::Ui, closable: bool) -> Option<egui::R
 pub(in crate::ui) fn star(
     ui: &mut egui::Ui,
     is_favorite: bool,
-    ink: Color32,
+    inks: ControlInk,
     tip: &str,
     watchlists: &[WatchlistMembership],
     action: &mut ChartCardAction,
 ) -> egui::Response {
     let (icon, color) = if is_favorite {
-        (Icon::StarFill, ink)
+        (Icon::StarFill, inks.strong)
     } else {
-        (Icon::Star, theme::text_secondary())
+        (Icon::Star, inks.quiet)
     };
-    let star =
-        icons::button(ui, icon, SIZE, color, tip).on_hover_cursor(egui::CursorIcon::PointingHand);
+    let star = icons::button_in(ui, icon, SIZE, color, inks, tip)
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
     star.context_menu(|ui| {
         ui.label(egui::RichText::new(tr!("Add to Watchlist")).small().weak());
         for list in watchlists {

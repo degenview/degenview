@@ -94,6 +94,25 @@ pub(super) fn gather(shapes: &[ClippedShape]) -> Drawn {
     out
 }
 
+/// The colour `words` are written in, if they are.
+pub(super) fn text_ink(shapes: &[ClippedShape], words: &str) -> Option<Color32> {
+    fn find(shape: &Shape, words: &str) -> Option<Color32> {
+        match shape {
+            Shape::Vec(shapes) => shapes.iter().find_map(|shape| find(shape, words)),
+            Shape::Text(text) if text.galley.text() == words => {
+                let own = text.galley.job.sections.first().map(|s| s.format.color);
+                text.override_text_color
+                    .or(own.filter(|color| *color != Color32::PLACEHOLDER))
+                    .or(Some(text.fallback_color))
+            }
+            _ => None,
+        }
+    }
+    shapes
+        .iter()
+        .find_map(|clipped| find(&clipped.shape, words))
+}
+
 /// A chart on a window: the card's own draw, run for a few frames so animations settle.
 pub(super) struct Harness {
     pub(super) selected: Vec<u64>,

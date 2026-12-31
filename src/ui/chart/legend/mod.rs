@@ -73,6 +73,11 @@ pub struct Look {
 }
 
 impl Look {
+    /// A hover or selection wash over [`Self::fill`].
+    fn wash(&self, alpha: u8) -> Color32 {
+        theme::ControlInk::on(self.fill).wash(alpha)
+    }
+
     fn ink(&self, ink: Ink) -> Color32 {
         match ink {
             Ink::Plot(color) => crate::ui::pine::geometry::rgba(color),
@@ -537,7 +542,7 @@ fn show_row(
         StrokeKind::Inside,
     );
     if selected {
-        painter.rect_filled(pill, 4.0, theme::selected_tint(under_pointer));
+        painter.rect_filled(pill, 4.0, look.wash(if under_pointer { 38 } else { 28 }));
     }
     paint_name(Some(ui), painter, row, &hover.set, place);
     let name_width = hover.set.name_width(row);
@@ -573,7 +578,7 @@ fn show_button(
     )
     .on_hover_text(tip(button, row));
     if response.hovered() || response.has_focus() {
-        painter.rect_filled(slot.shrink(1.0), 4.0, kit::primary(0.10));
+        painter.rect_filled(slot.shrink(1.0), 4.0, look.wash(26));
     }
     icons::paint(
         painter,

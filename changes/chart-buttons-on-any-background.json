@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 2,
+    "text": {
+      "en": "The price scale and session buttons in the corner of a chart, and the star and close button in its header, stay visible when a dark chart is used in the light theme, and the other way around.",
+      "de": "Die Schaltflächen für Preisskala und Handelssitzung in der Ecke eines Charts sowie der Stern und die Schließen-Schaltfläche in seiner Kopfzeile bleiben sichtbar, wenn ein dunkler Chart im hellen Theme verwendet wird, und umgekehrt.",
+      "es": "Los botones de escala de precios y de sesión en la esquina de un gráfico, y la estrella y el botón de cerrar de su encabezado, siguen siendo visibles al usar un gráfico oscuro con el tema claro, y al revés.",
+      "hi": "लाइट थीम में डार्क चार्ट इस्तेमाल करने पर, या इसका उल्टा करने पर भी, चार्ट के कोने में कीमत स्केल और सेशन के बटन तथा उसके हेडर में स्टार और बंद करने का बटन दिखते रहते हैं।",
+      "pl": "Przyciski skali cen i sesji w rogu wykresu oraz gwiazdka i przycisk zamykania w jego nagłówku pozostają widoczne, gdy ciemny wykres jest używany w jasnym motywie i odwrotnie.",
+      "ru": "Кнопки шкалы цен и сессии в углу графика, а также звезда и кнопка закрытия в его заголовке остаются видимыми, когда тёмный график используется в светлой теме, и наоборот.",
+      "zh": "在浅色主题下使用深色图表，或在深色主题下使用浅色图表时，图表角落的价格刻度和交易时段按钮，以及标题栏中的星标和关闭按钮仍然清晰可见。",
+      "zh-Hant": "在淺色主題下使用深色圖表，或在深色主題下使用淺色圖表時，圖表角落的價格刻度和交易時段按鈕，以及標題列中的星標和關閉按鈕仍然清晰可見。"
+    }
+  }
+]

@@ -232,19 +232,26 @@ pub fn on_selected_plate() -> Color32 {
         Color32::WHITE
     }
 }
-/// Strong text and glyphs painted straight on `fill`, a chart's own background or a heatmap's
-/// tile, which need not be as light or as dark as the window: [`text_primary`] where it reads
-/// there, else whichever of white and near-black stands out more.
-pub fn text_on(fill: Color32) -> Color32 {
+/// The contrast of `ink` over `fill`.
+fn contrast_on(ink: Color32, fill: Color32) -> f32 {
     let rgba = |color: Color32| {
         let [r, g, b, a] = color.to_srgba_unmultiplied();
         Rgba::new(r, g, b, a)
     };
-    let contrast = |ink| contrast_ratio(rgba(ink), rgba(fill));
+    contrast_ratio(rgba(ink), rgba(fill))
+}
+/// Whether `ink` can be read on `fill`.
+fn reads_on(ink: Color32, fill: Color32) -> bool {
+    contrast_on(ink, fill) >= 3.0
+}
+/// Strong text and glyphs painted straight on `fill`, a chart's own background or a heatmap's
+/// tile, which need not be as light or as dark as the window: [`text_primary`] where it reads
+/// there, else whichever of white and near-black stands out more.
+pub fn text_on(fill: Color32) -> Color32 {
     let dark = Color32::from_gray(22);
-    if contrast(text_primary()) >= 3.0 {
+    if reads_on(text_primary(), fill) {
         text_primary()
-    } else if contrast(dark) > contrast(Color32::WHITE) {
+    } else if contrast_on(dark, fill) > contrast_on(Color32::WHITE, fill) {
         dark
     } else {
         Color32::WHITE
@@ -254,32 +261,87 @@ pub fn text_on(fill: Color32) -> Color32 {
 /// [`text_on`]'s `ink` at `opacity`, for the quieter words on `fill`, and `ink` itself where
 /// dimming it would leave them hard to read.
 pub fn dimmed_on(ink: Color32, fill: Color32, opacity: f32) -> Color32 {
-    let rgba = |color: Color32| {
-        let [r, g, b, a] = color.to_srgba_unmultiplied();
-        Rgba::new(r, g, b, a)
-    };
     let dimmed = with_alpha(ink, opacity);
-    if contrast_ratio(rgba(dimmed), rgba(fill)) >= 3.0 {
-        dimmed
-    } else {
-        ink
-    }
+    if reads_on(dimmed, fill) { dimmed } else { ink }
 }
 /// [`text_primary`], [`text_secondary`] and [`text_tertiary`] for what is painted straight on
 /// `fill`, a chart's own background: the theme's where its text reads there, else shades of the
-/// ink that does.
+/// ink that does. The first two always read. So does the third, unless it is the theme's own,
+/// which is as faint there as the theme makes it.
 pub fn inks_on(fill: Color32) -> [Color32; 3] {
     let strong = text_on(fill);
-    if strong == text_primary() {
+    // On a mid grey the theme's text can read where its quieter ones do not.
+    if strong == text_primary() && reads_on(text_secondary(), fill) {
         [strong, text_secondary(), text_tertiary()]
     } else {
         [
             strong,
-            strong.gamma_multiply(0.7),
-            strong.gamma_multiply(0.5),
+            dimmed_on(strong, fill, 0.7),
+            dimmed_on(strong, fill, 0.5),
         ]
     }
 }
+/// What a control with no plate of its own is drawn in: the window's inks, or those that read on the
+/// chart it is painted over, which need not be as light or as dark as the window.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ControlInk {
+    /// At rest.
+    pub quiet: Color32,
+    /// Set apart from the resting ones.
+    pub strong: Color32,
+}
+
+impl ControlInk {
+    /// On the window's own surfaces.
+    pub fn window() -> Self {
+        Self {
+            quiet: text_secondary(),
+            strong: text_primary(),
+        }
+    }
+
+    /// On `fill`, a chart's own background.
+    pub fn on(fill: Color32) -> Self {
+        let [strong, quiet, _] = inks_on(fill);
+        Self { quiet, strong }
+    }
+
+    /// [`Self::on`] `fill`, at rest in the colour of the `label`s beside it where that reads. It may
+    /// not: their colour is the user's to set, and by default the theme's on any background.
+    pub fn beside(label: Color32, fill: Color32) -> Self {
+        let own = Self::on(fill);
+        Self {
+            quiet: if reads_on(label, fill) {
+                label
+            } else {
+                own.quiet
+            },
+            ..own
+        }
+    }
+
+    /// The strong ink at `alpha` (0 to 255): [`ink`] wherever the theme's own text reads.
+    pub fn wash(self, alpha: u8) -> Color32 {
+        if self.strong == text_primary() {
+            ink(alpha)
+        } else {
+            with_alpha_byte(self.strong, alpha)
+        }
+    }
+
+    /// The fill behind a control: none at rest, more while it is pressed or its menu is `open`
+    /// than under the pointer.
+    pub fn fill(self, response: &egui::Response, open: bool) -> Color32 {
+        if open || response.is_pointer_button_down_on() {
+            self.wash(26)
+        } else if response.hovered() {
+            self.wash(14)
+        } else {
+            Color32::TRANSPARENT
+        }
+    }
+}
+
 /// Text and glyphs on a fill of [`text_primary`].
 pub fn on_primary() -> Color32 {
     if is_light_fill(text_primary()) {
@@ -976,17 +1038,23 @@ fn add_symbol_fallback(fonts: &mut egui::FontDefinitions) {
 mod tests {
     #[test]
     fn text_on_a_fill_of_any_colour_can_be_read() {
-        let steps = [0, 51, 102, 153, 204, 255];
-        for r in steps {
-            for g in steps {
-                for b in steps {
-                    let fill = super::Color32::from_rgb(r, g, b);
-                    let rgba = |color: super::Color32| {
-                        let [r, g, b, a] = color.to_srgba_unmultiplied();
-                        super::Rgba::new(r, g, b, a)
-                    };
-                    let ratio = super::contrast_ratio(rgba(super::text_on(fill)), rgba(fill));
-                    assert!(ratio >= 3.0, "{fill:?}: {ratio}");
+        let _theme = RestoreDefaultTheme;
+        let steps = [0, 51, 102, 128, 153, 204, 255];
+        for theme in AppBuiltIn::ALL {
+            wear(None, &theme.palette(), &theme.palette());
+            for r in steps {
+                for g in steps {
+                    for b in steps {
+                        let fill = Color32::from_rgb(r, g, b);
+                        let [strong, quiet, _] = inks_on(fill);
+                        // Labels in the theme's colour, and ones hidden in the background's.
+                        let beside = [text_secondary(), fill]
+                            .map(|label| ControlInk::beside(label, fill).quiet);
+                        for ink in [text_on(fill), strong, quiet].into_iter().chain(beside) {
+                            let ratio = contrast_on(ink, fill);
+                            assert!(ratio >= 3.0, "{theme:?}, {ink:?} on {fill:?}: {ratio}");
+                        }
+                    }
                 }
             }
         }
