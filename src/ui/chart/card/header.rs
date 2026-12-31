@@ -177,7 +177,7 @@ impl ChartCard {
                                 || tr!("Stale").to_owned(),
                                 crate::model::labels::data_delay,
                             );
-                            let word_width = gap + measure(ui, &words, 12.0);
+                            let word_width = gap + crate::ui::kit::title_pill_size(ui, &words).x;
                             let widths = DelayWidths {
                                 words: word_width,
                                 badge: delayed.map_or(word_width, |_| {
@@ -260,10 +260,11 @@ impl ChartCard {
                                 crate::ui::kit::delay_badge(ui, delayed);
                             }
                             (Some(_), Some((delayed, words, _))) => {
-                                ui.label(
-                                    egui::RichText::new(words)
-                                        .size(12.0)
-                                        .color(crate::ui::kit::Tone::Warning.text()),
+                                crate::ui::kit::title_pill(
+                                    ui,
+                                    crate::ui::icons::Icon::Clock,
+                                    crate::ui::kit::Tone::Warning.text(),
+                                    &words,
                                 )
                                 .on_hover_text(match delayed {
                                     Some(_) => tr!("Data is delayed"),
@@ -273,39 +274,13 @@ impl ChartCard {
                             _ => {}
                         }
                         if show_replay_badge {
-                            // The size and fill of an indicator pill (chart_indicator_strip).
-                            let label = crate::ui::kit::galley(
+                            crate::ui::kit::title_pill(
                                 ui,
-                                tr!("Replay"),
-                                10.0,
-                                crate::ui::kit::MEDIUM,
-                                crate::ui::kit::primary(0.7),
-                                f32::INFINITY,
-                            );
-                            let (rect, response) = ui.allocate_exact_size(
-                                Vec2::new(8.0 + 9.0 + 4.0 + label.size().x + 8.0, 20.0),
-                                Sense::hover(),
-                            );
-                            ui.painter()
-                                .rect_filled(rect, 10.0, crate::ui::kit::primary(0.06));
-                            crate::ui::icons::paint(
-                                ui.painter(),
-                                Rect::from_center_size(
-                                    Pos2::new(rect.left() + 8.0 + 4.5, rect.center().y),
-                                    Vec2::splat(9.0),
-                                ),
                                 crate::ui::icons::Icon::ClockArrow,
                                 theme::REPLAY,
-                            );
-                            ui.painter().galley(
-                                Pos2::new(
-                                    rect.left() + 21.0,
-                                    rect.center().y - label.size().y / 2.0,
-                                ),
-                                label,
-                                crate::ui::kit::primary(0.7),
-                            );
-                            response.on_hover_text(tr!("Historical replay"));
+                                tr!("Replay"),
+                            )
+                            .on_hover_text(tr!("Historical replay"));
                         }
                         if let Some(session) = session_badge {
                             session_pill(ui, session);
@@ -490,7 +465,7 @@ fn pills_on_title_line<R>(
 /// What says a market is late, after its name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum DelayMark {
-    /// `15 min delayed`.
+    /// The `15 min delayed` pill.
     Words,
     /// The "D" alone, where the words have no room.
     Badge,
@@ -538,38 +513,13 @@ pub(super) fn fit_title(room: f32, contexts: &[f32], delay: Option<DelayWidths>)
     }
 }
 
-/// "Pre-market", "Post-market" or "Overnight" beside a stock's name while its session is shut, with the icon in
-/// the session's colour; the size and fill of the replay badge.
+/// "Pre-market", "Post-market" or "Overnight" beside a stock's name while its session is shut.
 fn session_pill(ui: &mut egui::Ui, session: ExtendedSession) {
-    let words = crate::model::labels::extended_session(session);
-    let icon = crate::ui::icons::Icon::of_session(session);
-    let label = crate::ui::kit::galley(
+    crate::ui::kit::title_pill(
         ui,
-        words,
-        10.0,
-        crate::ui::kit::MEDIUM,
-        crate::ui::kit::primary(0.7),
-        f32::INFINITY,
-    );
-    let (rect, _) = ui.allocate_exact_size(
-        Vec2::new(8.0 + 9.0 + 4.0 + label.size().x + 8.0, 20.0),
-        Sense::hover(),
-    );
-    ui.painter()
-        .rect_filled(rect, 10.0, crate::ui::kit::primary(0.06));
-    crate::ui::icons::paint(
-        ui.painter(),
-        Rect::from_center_size(
-            Pos2::new(rect.left() + 8.0 + 4.5, rect.center().y),
-            Vec2::splat(9.0),
-        ),
-        icon,
+        crate::ui::icons::Icon::of_session(session),
         theme::extended_session(session),
-    );
-    ui.painter().galley(
-        Pos2::new(rect.left() + 21.0, rect.center().y - label.size().y / 2.0),
-        label,
-        crate::ui::kit::primary(0.7),
+        crate::model::labels::extended_session(session),
     );
 }
 

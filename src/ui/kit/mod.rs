@@ -100,7 +100,7 @@ pub use palette::{ACCENT, GREEN, ORANGE, RED, Tone, hairline, primary, window};
 pub use pill::{
     ChipMark, StarredChip, chip_size, delay_badge, delay_badge_size, paint_chip, paint_count,
     paint_delay_badge, paint_status_badge, status_badge, status_badge_size, tile_chip_starred,
-    tile_chip_text_width, value_chip,
+    tile_chip_text_width, title_pill, title_pill_size, value_chip,
 };
 pub use promise::promises;
 pub use star::{paint_star, star_button};
