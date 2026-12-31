@@ -120,7 +120,7 @@ content they act on.
 
 | Family (file) | Helpers |
 | --- | --- |
-| Text (`text`) | `text`, `galley` (one line, cut mid-word), `galley_words` (cut at a word), `galley_rows` (wrapped, up to n lines), `digits`, `paragraph`, `size::*`, `REGULAR`…`BOLD` |
+| Text (`text`) | `text`, `galley` (one line, cut mid-word), `galley_words` (cut at a word), `elided` (the cut text itself, for a name inside a sentence), `galley_rows` (wrapped, up to n lines), `digits`, `paragraph`, `size::*`, `REGULAR`…`BOLD` |
 | Palette (`palette`) | `Tone`, `primary`, `hairline`, `window`, `control`, `GREEN`/`ORANGE`/`RED`; byte alphas with `theme::with_alpha_byte`, opacities with `theme::with_alpha` |
 | Favorite star (`star`) | `star_button` (a target of its own on a menu row or chip, made after it), `paint_star` |
 | Figure rows (`figure_row`) | `figure_row` with a `FigureRow`: a name at the left, its value at the right end (order totals and fees, a field title and its hint). A name too long for what is left wraps and the value keeps its line; the value wraps (at its spaces) only if it would break a word of the name, and goes under the name rather than split a number. Never pair a label with a `right_to_left` value by hand: a longer language squeezes or overlaps it |

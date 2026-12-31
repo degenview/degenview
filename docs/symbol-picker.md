@@ -80,6 +80,12 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
   - **The footer names the market** Return adds, resolved from the highlighted row: "Add Binance ·
     BTCUSDT to Favorites" (the venue as `lookup::short_name` says it, so "Alpaca (IEX)" is "Alpaca",
     then the row's name; an event's title for a prediction market).
+  - **Names in the Return hint are cut to the room** (`footer::ReturnHint`): the market replaced, compared
+    with or added and the watchlist's name all go through one cut, by width, so a name of any length and
+    script leaves the footer inside the dialog. A name gives up room (`footer::name_widths`) before another hint
+    is dropped (`kit::hints::Hint::shortening`): the narrowest cut is as wide as an ordinary ticker,
+    so at the dialog's full width the longest name leaves the same hints as "BTCUSDT" does. "Added
+    {market}" at the right cuts its name the same way.
 - **Tabs** All, Stocks, ETFs, Indices, Crypto, Forex, Futures, Options, Predictions, Dashboards, Watchlists (Tab cycles the tabs of the mode)
   and a filter pull-down at their right: the exchange ("All venues"), the prediction provider, or on
   Dashboards the portfolio ("All Portfolios"), or in an option chain the expiry date. With venues of several categories the venue list is headed
@@ -368,7 +374,7 @@ Unit tests cover the names and their fallbacks, the columns and the preview's la
 scopes, modes and venues, the prediction grouping and ticking, the dashboards lists and filters,
 recents and popular markets, the tab bar's fitting, the workspace replace/add/prefill behaviour
 (including a prediction market keeping its title, artwork and lines) and layout at several widths.
-The footer's key hints are `kit::hints::hint_row` and the field `kit::search_box`, shared with the
+The footer's key hints are `kit::hints::spaced_hint_row` and the field `kit::search_box`, shared with the
 [timeframe picker](workspace-toolbar.md#timeframe-picker).
 
 `gallery_of_the_symbol_picker` (ignored, set `DEGENVIEW_GALLERY_DIR`) writes pictures of every tab and

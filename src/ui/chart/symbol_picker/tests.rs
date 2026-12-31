@@ -1823,21 +1823,178 @@ fn the_watchlist_footer_names_the_market_the_return_key_adds() {
 }
 
 #[test]
-fn a_long_event_title_is_cut_in_the_footer_hint() {
-    let result = chance(
-        DataSource::Polymarket,
-        "Will the Federal Reserve cut interest rates at its next meeting?",
-        "Yes",
-        Some(0.4),
+fn a_long_event_title_is_cut_in_the_footer_hint_and_the_rest_of_it_is_not() {
+    let mut rig = Rig::new(1100.0, "");
+    rig.picker.open_for_watchlist("Favorites");
+    let title = "Will the Federal Reserve cut interest rates at its next meeting?";
+    let hint = |rig: &mut Rig, result| {
+        rig.picker.highlighted = Some(Item::Market(result));
+        let output = rig.screen.run(Vec::new(), |ui| {
+            let env = Env {
+                on_tab: &[],
+                quote: None,
+                replacing: None,
+                overlaid: &[],
+                can_overlay: false,
+                cards_on_tab: &[],
+                in_list: &[],
+            };
+            footer::show(ui, ui.max_rect(), rig.picker.footer(&env));
+        });
+        Screen::words(&output)
+            .into_iter()
+            .find(|text| text.starts_with("Add "))
+            .expect("the Return hint")
+    };
+    let long = hint(
+        &mut rig,
+        chance(DataSource::Polymarket, title, "Yes", Some(0.4)),
     );
+    assert!(
+        long.starts_with("Add Polymarket · Will the Federal"),
+        "{long}"
+    );
+    assert!(long.ends_with("… to Favorites"), "{long}");
     assert_eq!(
-        market_label(&result),
-        "Polymarket · Will the Federal Reserve cu…"
+        hint(
+            &mut rig,
+            pair(DataSource::Binance, "BTCUSDT", "BTC", "USDT")
+        ),
+        "Add Binance · BTCUSDT to Favorites"
     );
-    assert_eq!(
-        market_label(&pair(DataSource::Binance, "BTCUSDT", "BTC", "USDT")),
-        "Binance · BTCUSDT"
-    );
+}
+
+/// A DEXScreener pair's symbol as "fed rate" finds it: 9,575 characters without a space.
+fn enormous_symbol() -> String {
+    "BTCETHUSDTBNBUSDCXRPSOLTRXHYPEDOGERAINZECDELLEOXLMXMRLINKADACCDAIBCHUSD1USDEGT币安人生PUMP"
+        .chars()
+        .cycle()
+        .take(9_575)
+        .collect()
+}
+
+/// Whatever the names in the Return hint and whatever the language, the footer stays inside the
+/// dialog and the hint still names its market or list; at the dialog's full width a name of any length
+/// leaves the same hints as an ordinary ticker.
+#[test]
+fn names_of_any_length_leave_the_footer_inside_the_dialog() {
+    use crate::i18n::{Locale, with_locale};
+
+    type Open = fn(&mut Rig);
+    let watchlist: Open = |rig| {
+        rig.picker.open_for_watchlist("");
+        rig.type_text("btc");
+    };
+    let scenes: [(&str, Open); 5] = [
+        ("replace", |rig| rig.type_text("btc")),
+        ("compare", |rig| {
+            rig.picker.open_compare();
+            rig.type_text("btc");
+        }),
+        ("watchlist", watchlist),
+        // What was just added, and the button for ticked choices, leave the hints the least room.
+        ("added", watchlist),
+        ("ticked", |rig| {
+            rig.picker.open_for_watchlist("");
+            rig.picker.set_scope(Scope::Predictions);
+            rig.type_text("fed");
+            rig.key(Key::Enter, Modifiers::NONE);
+            for label in ["Cut", "Hold"] {
+                let item = choice_of(rig, label);
+                rig.picker.tick(&item);
+            }
+            rig.key(Key::ArrowDown, Modifiers::NONE);
+        }),
+    ];
+    let latin = enormous_symbol();
+    let wide = "币安人生永远的牛市".repeat(40);
+    // Each name with the start of it that is always left.
+    let names = [
+        ("BTCUSDT", "BTCU"),
+        (latin.as_str(), "BTCE"),
+        (wide.as_str(), "币安"),
+    ];
+    for (scene, open) in scenes {
+        for (width, names) in [(MIN_HOST_SIZE[0], &names[..]), (1100.0, &names[..2])] {
+            let mut rig = Rig::sized(width, 560.0, "");
+            rig.can_overlay = true;
+            open(&mut rig);
+            rig.settle();
+            let sheet = Rect::from_center_size(
+                pos2(width / 2.0, 280.0),
+                vec2((width - 48.0).min(SIZE.x), 560.0 - 48.0),
+            );
+            for locale in Locale::all() {
+                let mut beside_a_ticker = None;
+                for &(name, start) in names {
+                    let what = format!("{scene} {start} {} {width}", locale.tag());
+                    rig.replacing = Some(name.to_owned());
+                    rig.picker.list_name = name.to_owned();
+                    rig.picker.added = (scene == "added").then(|| name.to_owned());
+                    let output = with_locale(locale, || rig.frame_with_output(Vec::new()).1);
+                    let mut footer = painted(&output, sheet.bottom() - FOOTER);
+                    footer.sort_by(|(_, a), (_, b)| a.left().total_cmp(&b.left()));
+                    let shown: Vec<&str> = footer.iter().map(|(text, _)| text.as_str()).collect();
+                    let (first, last) = (footer[0].1, footer[footer.len() - 1].1);
+                    assert!(
+                        first.left() >= sheet.left() + PADDING - 0.5
+                            && last.right() <= sheet.right() - PADDING + 0.5,
+                        "{what}: {shown:?} runs out of the dialog"
+                    );
+                    assert!(
+                        footer
+                            .windows(2)
+                            .all(|pair| pair[0].1.right() <= pair[1].1.left() + 0.5),
+                        "{what}: {shown:?} overlap"
+                    );
+                    if scene != "ticked" {
+                        assert!(
+                            shown.iter().any(|text| text.contains(start)),
+                            "{what}: {shown:?} does not name it"
+                        );
+                    }
+                    assert!(shown.contains(&"Esc"), "{what}: {shown:?}");
+                    if width > 1000.0 && ["replace", "compare", "watchlist"].contains(&scene) {
+                        let others: Vec<String> = shown
+                            .iter()
+                            .filter(|text| !text.contains(start))
+                            .map(|text| (*text).to_owned())
+                            .collect();
+                        if scene != "watchlist" {
+                            let add = with_locale(locale, || tr!("Add to this tab"));
+                            assert!(others.iter().any(|text| text == add), "{what}: {others:?}");
+                        }
+                        if scene == "replace" && locale == Locale::ENGLISH {
+                            assert!(others.iter().any(|text| text == "Compare"), "{others:?}");
+                        }
+                        let expected = beside_a_ticker.get_or_insert_with(|| others.clone());
+                        assert_eq!(&others, expected, "{what}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The texts `output` paints below `top`, and where. A row scrolled under the footer is not painted.
+fn painted(output: &egui::FullOutput, top: f32) -> Vec<(String, Rect)> {
+    fn walk(shape: &egui::Shape, top: f32, found: &mut Vec<(String, Rect)>) {
+        match shape {
+            egui::Shape::Text(text) if text.pos.y > top => {
+                let rect = Rect::from_min_size(text.pos, text.galley.size());
+                found.push((text.galley.text().to_owned(), rect));
+            }
+            egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| walk(shape, top, found)),
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    for clipped in &output.shapes {
+        if clipped.clip_rect.bottom() > top + 1.0 {
+            walk(&clipped.shape, top, &mut found);
+        }
+    }
+    found
 }
 
 #[test]
@@ -1911,7 +2068,10 @@ fn a_portfolio_view_the_list_holds_is_checked_and_not_added_again() {
         in_list: &held,
     };
     assert!(rig.picker.row_state(0, &item, &env).on_chart);
-    assert_eq!(rig.picker.footer(&env).return_hint, "Already in Favorites");
+    assert_eq!(
+        rig.picker.footer(&env).return_hint.text(str::to_owned),
+        "Already in Favorites"
+    );
     assert!(rig.picker.commit(pick, PickKind::Watchlist, &env).is_none());
 }
 
