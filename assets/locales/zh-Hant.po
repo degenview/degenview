@@ -14264,6 +14264,10 @@ msgid "Read lines {start}–{end}"
 msgstr "已讀取第 {start}–{end} 行"
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Read all"
+msgstr "全部讀取"
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Read now"
 msgstr "立即讀取"
 
@@ -28176,3 +28180,11 @@ msgstr "Pine 編輯器"
 #: src/model/chart/context/mod.rs src/ui/chart/indicator_host.rs src/ui/chart/settings/scripts/mod.rs
 msgid "Open Pine Editor"
 msgstr "開啟 Pine 編輯器"
+
+#: src/ui/chart/settings/events.rs
+msgid "Medium-importance releases"
+msgstr "中重要性公布"
+
+#: src/ui/chart/settings/events.rs
+msgid "Marked in amber; the important ones are red."
+msgstr "以琥珀色標示；重要的以紅色標示。"

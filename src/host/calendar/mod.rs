@@ -10,7 +10,7 @@ use crate::service::calendar;
 use crate::service::notify::Notify;
 use crate::service::work_queue::{self, Pending};
 use degenview_calendar::refresh::{COUNTRIES_FRESH_MS, Held, next_due};
-use degenview_calendar::{Country, EconomicEvent, Error};
+use degenview_calendar::{Country, EconomicEvent, Error, Importance};
 use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::collections::{BTreeMap, HashSet};
@@ -48,11 +48,34 @@ impl<T: Send + 'static> Asked<T> {
 
 #[derive(Default)]
 struct State {
-    /// The important releases of the whole window, for charts.
+    /// The releases of the whole window, for charts: the important ones, and the medium ones too
+    /// once a chart has marked them.
     marks: Asked<Vec<EconomicEvent>>,
+    /// Whether one has, since the app started. One list serves every chart, each leaving out
+    /// what it does not mark, so none is shown an older list than another.
+    medium: bool,
     /// Every release of the weeks the panel has shown, by their Mondays.
     weeks: BTreeMap<i64, Asked<Vec<EconomicEvent>>>,
     countries: Asked<Vec<Country>>,
+}
+
+impl State {
+    /// Takes note of a chart marking from `at_least`, and answers with the rating the charts'
+    /// list is to be asked for from.
+    fn marked_from(&mut self, at_least: Importance) -> Importance {
+        if at_least < Importance::High && !self.medium {
+            self.medium = true;
+            // What is under way, or still fresh, has the important ones only. They stay shown
+            // until the longer list has come.
+            self.marks.pending = None;
+            self.marks.held.due_ms = 0;
+        }
+        if self.medium {
+            Importance::Medium
+        } else {
+            Importance::High
+        }
+    }
 }
 
 /// A cheap handle: clones share what is held.
@@ -63,13 +86,15 @@ pub struct CalendarHost {
 }
 
 impl CalendarHost {
-    /// The important releases, fetching again if stale. Remembers `ctx`'s window, which repaints
-    /// when an answer comes and when the next one is due.
-    pub fn view(&self, ctx: &egui::Context) -> Calendar {
+    /// The window's releases for a chart marking from `at_least` (medium or high), fetching
+    /// again if stale. Remembers `ctx`'s window, which repaints when an answer comes and when
+    /// the next one is due.
+    pub fn view(&self, ctx: &egui::Context, at_least: Importance) -> Calendar {
         let now = now_ms();
         let mut state = lock(&self.state);
+        let from = state.marked_from(at_least);
         self.ask(ctx, now, &mut state.marks, releases_due, move || {
-            calendar::fetch(now)
+            calendar::fetch(now, from)
         })
     }
 

@@ -13653,6 +13653,10 @@ msgid "Read lines {start}–{end}"
 msgstr "लाइनें {start}–{end} पढ़ीं"
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Read all"
+msgstr "सब पढ़ें"
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Read now"
 msgstr "अभी पढ़ें"
 
@@ -28341,3 +28345,11 @@ msgstr "Pine एडिटर"
 #: src/model/chart/context/mod.rs src/ui/chart/indicator_host.rs src/ui/chart/settings/scripts/mod.rs
 msgid "Open Pine Editor"
 msgstr "Pine एडिटर खोलें"
+
+#: src/ui/chart/settings/events.rs
+msgid "Medium-importance releases"
+msgstr "मध्यम महत्व की घोषणाएँ"
+
+#: src/ui/chart/settings/events.rs
+msgid "Marked in amber; the important ones are red."
+msgstr "एम्बर रंग में दिखती हैं; महत्वपूर्ण वाली लाल में।"

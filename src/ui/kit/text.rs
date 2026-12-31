@@ -195,7 +195,7 @@ pub fn centered_paragraph(
     aligned_paragraph(ui, value, size, weight, color, width, egui::Align::Center)
 }
 
-fn aligned_paragraph(
+pub(super) fn aligned_paragraph(
     ui: &Ui,
     value: &str,
     size: f32,

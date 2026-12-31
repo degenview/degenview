@@ -175,7 +175,7 @@ fn a_release_of_an_unknown_time_stays_to_the_end_of_its_date() {
     let date = days_from_civil(2024, 8, 9) * DAY_MS;
     let held = [release_at(date, false), release_at(date, true)];
     let marked = |now| {
-        super::marked(&held, &["us"], true, now)
+        super::marked(&held, &["us"], crate::Importance::High, true, now)
             .map(|marked| (marked.index, marked.at_ms))
             .collect::<Vec<_>>()
     };
@@ -197,7 +197,7 @@ fn only_the_releases_of_the_economies_asked_about_are_marked() {
         release(now + 2, "eu"),
     ];
     let indices = |countries: &[&str], only_to_come| {
-        marked(&held, countries, only_to_come, now)
+        marked(&held, countries, crate::Importance::High, only_to_come, now)
             .map(|marked| marked.index)
             .collect::<Vec<_>>()
     };

@@ -15065,6 +15065,10 @@ msgid "Read lines {start}–{end}"
 msgstr "Odczyt wierszy {start}–{end}"
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Read all"
+msgstr "Odczytaj wszystko"
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Read now"
 msgstr "Odczytaj teraz"
 
@@ -30808,3 +30812,11 @@ msgstr "Edytor Pine"
 #: src/model/chart/context/mod.rs src/ui/chart/indicator_host.rs src/ui/chart/settings/scripts/mod.rs
 msgid "Open Pine Editor"
 msgstr "Otwórz edytor Pine"
+
+#: src/ui/chart/settings/events.rs
+msgid "Medium-importance releases"
+msgstr "Publikacje o średnim znaczeniu"
+
+#: src/ui/chart/settings/events.rs
+msgid "Marked in amber; the important ones are red."
+msgstr "Oznaczane na bursztynowo; te ważne na czerwono."

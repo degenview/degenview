@@ -8,6 +8,7 @@
 //! yfinance-rs (MIT), see `NOTICE.md`.
 
 mod auth;
+mod daily;
 mod klines;
 mod news;
 mod options;

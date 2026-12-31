@@ -159,6 +159,11 @@ impl ReplayState {
         self.date_sheet.is_open()
     }
 
+    /// Whether the replay waits for the bars of another market or timeframe.
+    pub(super) fn is_rebasing(&self) -> bool {
+        self.rebase
+    }
+
     /// A timeframe changed, on `reloaded` alone or (`None`) on every chart. A replay that has a
     /// session and steps through one of them waits for the new bars and then moves onto them
     /// (`tick_replay`); another chart's change leaves it alone.
@@ -371,7 +376,8 @@ impl ChartWorkspace {
         self.replay.last_step = Instant::now();
     }
 
-    pub(super) fn tick_replay(&mut self) {
+    /// Moves a replay that waits for new bars onto them, once they are here.
+    pub(super) fn settle_replay(&mut self) {
         if self.replay.rebase {
             if self.replay.engine.session.is_none() {
                 self.replay.rebase = false;
@@ -379,6 +385,10 @@ impl ChartWorkspace {
                 self.finish_replay_rebase();
             }
         }
+    }
+
+    pub(super) fn tick_replay(&mut self) {
+        self.settle_replay();
         if self.replay.rebase || self.replay.engine.status != ReplayStatus::Playing {
             return;
         }

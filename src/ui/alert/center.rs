@@ -443,6 +443,7 @@ pub fn empty_message(
 
 pub(in crate::ui) const GUTTER: f32 = 20.0;
 const CARD_HEIGHT: f32 = 58.0;
+const DAY_HEADER_HEIGHT: f32 = 30.0;
 const ICON: f32 = 34.0;
 const SEARCH_ID: &str = "alert-center-search";
 
@@ -680,9 +681,24 @@ pub(in crate::ui) fn card_scroll(
         });
 }
 
+/// Whether a row `height` tall, laid out next in a scrolled list, would show. One that would not
+/// only takes its room: a history holds thousands of triggers, and the Alerts window draws four
+/// times a second.
+fn on_screen(ui: &mut egui::Ui, height: f32) -> bool {
+    let size = Vec2::new(ui.available_width(), height);
+    let shown = ui.is_rect_visible(Rect::from_min_size(ui.cursor().min, size));
+    if !shown {
+        ui.allocate_exact_size(size, Sense::hover());
+    }
+    shown
+}
+
 /// A day's heading in a history list ("Today", "Monday, 29 September") with how many fired.
 pub(in crate::ui) fn day_header(ui: &mut egui::Ui, title: &str, count: usize) {
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 30.0), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(
+        Vec2::new(ui.available_width(), DAY_HEADER_HEIGHT),
+        Sense::hover(),
+    );
     let y = rect.bottom() - 11.0;
     let title = kit::galley(
         ui,
@@ -1207,14 +1223,15 @@ fn history_view(ui: &mut egui::Ui, state: &mut AlertCenterState, input: &AlertCe
         .script_history
         .iter()
         .filter(|event| {
-            [
-                &event.name,
-                &event.script_name,
-                &event.symbol_key,
-                &event.message,
-            ]
-            .iter()
-            .any(|value| value.to_lowercase().contains(&search))
+            search.is_empty()
+                || [
+                    &event.name,
+                    &event.script_name,
+                    &event.symbol_key,
+                    &event.message,
+                ]
+                .iter()
+                .any(|value| value.to_lowercase().contains(&search))
         })
         .map(Event::Script);
     let events: Vec<_> = prices.chain(scripts).collect();
@@ -1238,8 +1255,13 @@ fn history_view(ui: &mut egui::Ui, state: &mut AlertCenterState, input: &AlertCe
         ui.allocate_ui(Vec2::new(ui.available_width(), body_height), |ui| {
             card_scroll(ui, body_height, |ui| {
                 for section in sections {
-                    day_header(ui, &section.title, section.items.len());
+                    if on_screen(ui, DAY_HEADER_HEIGHT) {
+                        day_header(ui, &section.title, section.items.len());
+                    }
                     for event in section.items {
+                        if !on_screen(ui, CARD_HEIGHT) {
+                            continue;
+                        }
                         match event {
                             Event::Price(event) => {
                                 history_row(ui, input, event, rules.get(&event.alert_id).copied());
@@ -1797,6 +1819,54 @@ mod tests {
             assert!(show(ui, &mut state, &input).is_empty());
         });
         assert!(Screen::words(&frame).join(" ").contains("Signal fired"));
+    }
+
+    #[test]
+    fn a_long_history_lays_out_only_what_shows_and_still_scrolls_to_its_oldest_trigger() {
+        use crate::ui::render_tests::Screen;
+
+        let newer = alert("BTC", "Bitcoin", AlertState::Active, 0);
+        let oldest = alert("SOL", "Solana", AlertState::Active, 0);
+        let mut history: Vec<_> = (1..2_000).map(|at| event(&newer, at * 3_600_000)).collect();
+        history.push(event(&oldest, 0));
+        let health = AlertRuntimeHealth::default();
+        let input = input(&[], &history, &health);
+        let mut state = AlertCenterState {
+            tab: AlertTab::History,
+            ..Default::default()
+        };
+        let mut screen = Screen::new(egui::vec2(880.0, 600.0));
+        let mut frame = |events| {
+            let output = screen.run(events, |ui| {
+                show(ui, &mut state, &input);
+            });
+            Screen::words(&output).join("\n")
+        };
+
+        frame(Vec::new());
+        let top = frame(Vec::new());
+        assert!(top.contains("BTC"), "{top}");
+        assert!(
+            top.matches("BTC").count() < 20,
+            "rows off screen were drawn"
+        );
+
+        frame(vec![
+            egui::Event::PointerMoved(egui::pos2(440.0, 350.0)),
+            egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, -1_000_000.0),
+                phase: egui::TouchPhase::Move,
+                modifiers: egui::Modifiers::NONE,
+                source: egui::MouseWheelSource::Unknown,
+            },
+        ]);
+        // egui spreads a wheel step over a few frames.
+        let mut end = String::new();
+        for _ in 0..30 {
+            end = frame(Vec::new());
+        }
+        assert!(end.contains("SOL"), "{end}");
     }
 
     #[test]

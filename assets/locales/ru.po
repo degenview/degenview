@@ -13528,6 +13528,10 @@ msgid "Read lines {start}–{end}"
 msgstr "Прочитаны строки {start}–{end}"
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Read all"
+msgstr "Прочитать все"
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Read now"
 msgstr "Прочитать сейчас"
 
@@ -29925,3 +29929,11 @@ msgstr "Редактор Pine"
 #: src/model/chart/context/mod.rs src/ui/chart/indicator_host.rs src/ui/chart/settings/scripts/mod.rs
 msgid "Open Pine Editor"
 msgstr "Открыть редактор Pine"
+
+#: src/ui/chart/settings/events.rs
+msgid "Medium-importance releases"
+msgstr "Публикации средней важности"
+
+#: src/ui/chart/settings/events.rs
+msgid "Marked in amber; the important ones are red."
+msgstr "Отмечаются янтарным цветом, а важные — красным."

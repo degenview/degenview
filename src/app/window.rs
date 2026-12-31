@@ -36,6 +36,7 @@ use crate::ui::window::update_sheet;
 use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 pub(super) use crate::host::settings::viewport_id as settings_viewport_id;
 
@@ -50,6 +51,17 @@ pub(super) fn raise_viewport(ctx: &egui::Context, viewport: egui::ViewportId) {
     ctx.send_viewport_cmd_to(viewport, egui::ViewportCommand::Minimized(false));
     ctx.send_viewport_cmd_to(viewport, egui::ViewportCommand::Focus);
     ctx.request_repaint_of(viewport);
+}
+
+/// How often a window that shows live data draws, as a workspace does.
+const LIVE_FRAME_EVERY: Duration = Duration::from_millis(250);
+
+/// Asks for the next frame of a window whose content changes without the user: quotes, and what a
+/// worker thread reports. The app's own tick wakes only the root window, so a window that does not
+/// ask would show what was true when the pointer last moved over it. A window nobody sees is not
+/// drawn, and so stops asking.
+pub(super) fn keep_live(ctx: &egui::Context) {
+    ctx.request_repaint_after(LIVE_FRAME_EVERY);
 }
 
 /// Titles the window, but only when the title changed. Every viewport command asks egui for

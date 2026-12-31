@@ -1,0 +1,44 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 6,
+    "text": {
+      "en": "Yahoo Finance futures and currency pairs: the daily chart keeps the day that just finished after the evening session opens, and the new session gets a candle of its own.",
+      "de": "Yahoo-Finance-Futures und Währungspaare: Der Tages-Chart behält den gerade beendeten Tag, nachdem die Abendsitzung begonnen hat, und die neue Sitzung bekommt eine eigene Kerze.",
+      "es": "Futuros y pares de divisas de Yahoo Finance: el gráfico diario conserva el día que acaba de terminar cuando abre la sesión nocturna, y la nueva sesión tiene su propia vela.",
+      "hi": "Yahoo Finance के फ़्यूचर्स और करेंसी पेयर: शाम का सत्र खुलने के बाद दैनिक चार्ट अभी पूरा हुआ दिन बनाए रखता है, और नए सत्र को अपनी अलग कैंडल मिलती है।",
+      "pl": "Kontrakty terminowe i pary walutowe z Yahoo Finance: wykres dzienny zachowuje właśnie zakończony dzień po otwarciu sesji wieczornej, a nowa sesja dostaje własną świecę.",
+      "ru": "Фьючерсы и валютные пары Yahoo Finance: после открытия вечерней сессии дневной график сохраняет только что закончившийся день, а новая сессия получает свою свечу.",
+      "zh": "Yahoo Finance 的期货和货币对：晚间时段开盘后，日线图会保留刚结束的那一天，新时段则有自己的 K 线。",
+      "zh-Hant": "Yahoo Finance 的期貨和貨幣對：晚間時段開盤後，日線圖會保留剛結束的那一天，新時段則有自己的 K 線。"
+    }
+  },
+  {
+    "kind": "fixed-rc",
+    "rank": 5,
+    "text": {
+      "en": "Yahoo Finance futures: today's daily candle no longer drops to zero when Yahoo sends only a last price for the day.",
+      "de": "Yahoo-Finance-Futures: Die heutige Tageskerze fällt nicht mehr auf null, wenn Yahoo für den Tag nur einen letzten Kurs sendet.",
+      "es": "Futuros de Yahoo Finance: la vela diaria de hoy ya no cae a cero cuando Yahoo solo envía un último precio para el día.",
+      "hi": "Yahoo Finance के फ़्यूचर्स: जब Yahoo दिन के लिए केवल आख़िरी भाव भेजता है, तो आज की दैनिक कैंडल अब शून्य तक नहीं गिरती।",
+      "pl": "Kontrakty terminowe z Yahoo Finance: dzisiejsza świeca dzienna nie spada już do zera, gdy Yahoo przesyła dla tego dnia tylko ostatnią cenę.",
+      "ru": "Фьючерсы Yahoo Finance: сегодняшняя дневная свеча больше не падает до нуля, когда Yahoo присылает за день только последнюю цену.",
+      "zh": "Yahoo Finance 期货：当 Yahoo 只发送当天的最新价时，今天的日 K 线不再跌到零。",
+      "zh-Hant": "Yahoo Finance 期貨：當 Yahoo 只傳送當天的最新價時，今天的日 K 線不再跌到零。"
+    }
+  },
+  {
+    "kind": "fixed-rc",
+    "rank": 4,
+    "text": {
+      "en": "Yahoo Finance futures no longer miss candles or volume when only a few days of them are loaded.",
+      "de": "Futures von Yahoo Finance fehlen keine Kerzen und kein Volumen mehr, wenn nur wenige Tage davon geladen werden.",
+      "es": "A los futuros de Yahoo Finance ya no les faltan velas ni volumen cuando solo se cargan unos pocos días.",
+      "hi": "Yahoo Finance के फ़्यूचर्स में अब केवल कुछ दिन लोड होने पर कैंडल या वॉल्यूम गायब नहीं होते।",
+      "pl": "Kontraktom futures z Yahoo Finance nie brakuje już świec ani wolumenu, gdy wczytywanych jest tylko kilka dni.",
+      "ru": "У фьючерсов Yahoo Finance больше не пропадают свечи и объём, когда загружается всего несколько дней.",
+      "zh": "仅加载几天数据时，Yahoo Finance 期货不再缺少K线或成交量。",
+      "zh-Hant": "僅載入幾天資料時，Yahoo Finance 期貨不再缺少K線或成交量。"
+    }
+  }
+]
