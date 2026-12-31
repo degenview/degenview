@@ -3,11 +3,21 @@ use crate::i18n::{Locale, with_locale};
 use crate::pine_studio::drawer::fixtures::strategy;
 use crate::ui::render_tests::{Screen, gallery_dir};
 use crate::ui::theme::{self, AppTheme, RestoreDefaultTheme};
+use eframe::egui::vec2;
 
 fn entry(id: u64, label: &str) -> ScriptEntry {
     ScriptEntry {
         id,
         label: label.to_owned(),
+    }
+}
+
+fn shown(visual: &VisualOutput, current: bool) -> Shown<'_> {
+    Shown::Report {
+        visual,
+        coverage: None,
+        daily: None,
+        current,
     }
 }
 
@@ -50,7 +60,9 @@ fn the_panel_fits_its_room_in_every_language() {
         with_locale(locale, || {
             for size in [vec2(420.0, 160.0), vec2(1_200.0, 300.0)] {
                 let bodies = [
-                    Shown::Report(&report, None, None),
+                    shown(&report, true),
+                    shown(&report, false),
+                    Shown::NoBars,
                     Shown::Running,
                     Shown::Failed("Division by zero"),
                     Shown::Hidden,
@@ -99,9 +111,17 @@ fn gallery_of_the_strategy_report_panel() {
     let one = [entry(1, "Cross")];
     let two = [entry(1, "Cross"), entry(2, "Cross #2")];
     let report = output(24);
-    let cases: [(&str, &[ScriptEntry], Shown); 4] = [
-        ("one", &one, Shown::Report(&report, None, None)),
-        ("two", &two, Shown::Report(&report, None, None)),
+    let cases: [(&str, &[ScriptEntry], Shown); 6] = [
+        ("one", &one, shown(&report, true)),
+        ("two", &two, shown(&report, true)),
+        ("replaced", &one, shown(&report, false)),
+        (
+            "failed",
+            &one,
+            Shown::Failed(
+                "Cannot call 'ta.ema' with argument 'length'='-1': it must be above zero.",
+            ),
+        ),
         ("running", &one, Shown::Running),
         ("hidden", &one, Shown::Hidden),
     ];

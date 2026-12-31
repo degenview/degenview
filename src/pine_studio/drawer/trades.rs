@@ -20,7 +20,8 @@ const PAD_X: f32 = 12.0;
 /// The space between two columns.
 const GAP: f32 = 12.0;
 const SIDE_ICON: f32 = 10.0;
-/// The room beside each price for its target, held free so nothing moves when it appears.
+/// The room beside each price for its target, held free so nothing moves when it appears. A row
+/// without it to spare keeps the prices whole and puts both targets over the side instead.
 const TARGET: f32 = 20.0;
 /// The narrowest the prices may get before the held column, then the prices, give way.
 const MIN_PRICES: f32 = 64.0;
@@ -99,6 +100,8 @@ struct Columns {
     side: f32,
     held: f32,
     profit: f32,
+    /// The entry and exit prices, whole.
+    prices: f32,
 }
 
 impl Columns {
@@ -126,6 +129,7 @@ impl Columns {
                 )),
             held: widest(&held, kit::size::CAPTION, kit::REGULAR),
             profit: widest(&profit, kit::size::SUBHEADLINE, kit::MEDIUM),
+            prices: widest(&prices, kit::size::SUBHEADLINE, kit::REGULAR),
         }
     }
 }
@@ -136,6 +140,14 @@ fn long() -> &'static str {
 
 fn short() -> &'static str {
     tr!("Short")
+}
+
+fn prices(trade: &Trade) -> String {
+    format!(
+        "{} \u{2192} {}",
+        PineReportFormat::price(trade.entry_price),
+        PineReportFormat::price(trade.exit_price)
+    )
 }
 
 fn number(trade: &Trade) -> String {
@@ -179,29 +191,7 @@ fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns, dates: BarDates) -> 
     paint(number_x, caption(&number(trade)));
 
     let side_x = number_x + columns.number + GAP;
-    let (icon, side) = if trade.is_long {
-        (Icon::ArrowUpRight, long())
-    } else {
-        (Icon::ArrowDownRight, short())
-    };
-    icons::paint(
-        &painter,
-        Rect::from_min_size(pos2(side_x, mid - SIDE_ICON / 2.0), Vec2::splat(SIDE_ICON)),
-        icon,
-        theme::text_secondary(),
-    );
-    paint(
-        side_x + SIDE_ICON + 4.0,
-        kit::galley(
-            ui,
-            side,
-            kit::size::SUBHEADLINE,
-            kit::REGULAR,
-            theme::text_primary(),
-            f32::INFINITY,
-        ),
-    );
-
+    let prices_x = side_x + columns.side + GAP;
     let profit_x = rect.right() - PAD_X - columns.profit;
     let amount = kit::digits(
         ui,
@@ -213,57 +203,85 @@ fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns, dates: BarDates) -> 
     );
     paint(rect.right() - PAD_X - amount.size().x, amount);
 
-    let prices_x = side_x + columns.side + GAP;
     let held_x = profit_x - GAP - columns.held;
-    let with_held = held_x - GAP - prices_x >= MIN_PRICES + 2.0 * TARGET;
+    let with_held = held_x - GAP - prices_x >= MIN_PRICES;
     if with_held {
         let galley = caption(&held(trade));
         paint(held_x + columns.held - galley.size().x, galley);
     }
     let prices_right = if with_held { held_x } else { profit_x } - GAP;
-    let room = prices_right - prices_x - 2.0 * TARGET;
+    let free = prices_right - prices_x;
+    let beside = free - 2.0 * TARGET >= columns.prices;
+    let room = if beside { free - 2.0 * TARGET } else { free };
+
+    let ids = [0, 1].map(|slot| kit::child_button_id(response.id, slot));
+    // A target focused from the keyboard is drawn too, so Enter is not pressed blind.
+    let targets_shown = pointed || ui.memory(|m| ids.iter().any(|id| m.has_focus(*id)));
     let mut targets = None;
     if room >= MIN_PRICES / 2.0 {
-        let prices = kit::digits(
+        let galley = kit::digits(
             ui,
-            &format!(
-                "{} \u{2192} {}",
-                PineReportFormat::price(trade.entry_price),
-                PineReportFormat::price(trade.exit_price)
-            ),
+            &prices(trade),
             kit::size::SUBHEADLINE,
             kit::REGULAR,
             theme::text_secondary(),
             room,
         );
-        targets = Some([prices_x, prices_x + TARGET + prices.size().x]);
-        paint(prices_x + TARGET, prices);
+        let (left, at) = if beside {
+            let exit_x = prices_x + TARGET + galley.size().x;
+            (prices_x + TARGET, [prices_x, exit_x])
+        } else {
+            (prices_x, [side_x, side_x + TARGET])
+        };
+        targets = Some(at);
+        paint(left, galley);
     }
-    let row = response.id;
+    // Targets with no room of their own stand where the side is written.
+    if beside || targets.is_none() || !targets_shown {
+        let (icon, side) = if trade.is_long {
+            (Icon::ArrowUpRight, long())
+        } else {
+            (Icon::ArrowDownRight, short())
+        };
+        icons::paint(
+            &painter,
+            Rect::from_min_size(pos2(side_x, mid - SIDE_ICON / 2.0), Vec2::splat(SIDE_ICON)),
+            icon,
+            theme::text_secondary(),
+        );
+        paint(
+            side_x + SIDE_ICON + 4.0,
+            kit::galley(
+                ui,
+                side,
+                kit::size::SUBHEADLINE,
+                kit::REGULAR,
+                theme::text_primary(),
+                f32::INFINITY,
+            ),
+        );
+    }
     response.on_hover_text(hover_text(trade, dates));
 
     let [entry_x, exit_x] = targets?;
     let number = number(trade);
     let mut chosen = None;
-    for (slot, x, time_ms, tip) in [
+    for (id, x, time_ms, tip) in [
         (
-            0,
+            ids[0],
             entry_x,
             trade.entry_time,
             tr!("Show entry of trade {number} on chart", number = number),
         ),
         (
-            1,
+            ids[1],
             exit_x,
             trade.exit_time,
             tr!("Show exit of trade {number} on chart", number = number),
         ),
     ] {
-        let id = kit::child_button_id(row, slot);
-        // A target focused from the keyboard is drawn too, so Enter is not pressed blind.
-        let shown = pointed || ui.memory(|memory| memory.has_focus(id));
         let target = Rect::from_min_size(pos2(x, mid - TARGET / 2.0), Vec2::splat(TARGET));
-        let button = kit::hover_button(ui, target, id, Icon::Target, &tip, shown, true);
+        let button = kit::hover_button(ui, target, id, Icon::Target, &tip, targets_shown, true);
         if button.clicked() {
             chosen = Some(time_ms);
         }
@@ -362,6 +380,38 @@ mod tests {
         screen.click("Show entry of trade #7 on chart", &mut body);
         assert_eq!(chosen.take(), Some(1_700_000_000_000));
         screen.click("Show exit of trade #7 on chart", &mut body);
+        assert_eq!(chosen.take(), Some(1_700_003_600_000));
+    }
+
+    /// A card too narrow for the targets beside the prices keeps the prices whole: the targets
+    /// stand over the side instead, and work there.
+    #[test]
+    fn a_narrow_row_keeps_its_prices_whole_and_puts_the_targets_over_the_side() {
+        let mut report = strategy_of([65.0].into_iter());
+        report.trades = vec![Trade {
+            entry_time: 1_700_000_000_000,
+            exit_time: 1_700_003_600_000,
+            entry_price: 100_123.45,
+            exit_price: 101_234.56,
+            ..trade(1, true, 65.0)
+        }];
+        let prices = prices(&report.trades[0]);
+        let mut screen = Clicker::new(vec2(320.0, 200.0));
+        let chosen = Cell::new(None);
+        let mut body = |ui: &mut Ui| {
+            if let Some(time_ms) = trades_card(ui, &report, BarDates::default()) {
+                chosen.set(Some(time_ms));
+            }
+        };
+        screen.frame(Vec::new(), &mut body);
+        assert_eq!(screen.rects_of(&prices).len(), 1, "whole, not cut");
+        let side = screen.rects_of("Long")[0];
+        screen.frame(vec![Event::PointerMoved(side.center())], &mut body);
+        assert!(
+            screen.rects_of("Long").is_empty(),
+            "the targets stand there"
+        );
+        screen.click("Show exit of trade #1 on chart", &mut body);
         assert_eq!(chosen.take(), Some(1_700_003_600_000));
     }
 }

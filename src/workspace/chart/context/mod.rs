@@ -42,7 +42,6 @@ use crate::ui::chart::table_view::{self, TableAction, TableViewState};
 use crate::ui::{PlusButton, PlusSpot, shortcut};
 use crate::workspace::alerts::AlertRequest;
 use crate::workspace::overlay::actions::reverts_to_regular;
-use crate::workspace::pine::report::is_strategy;
 use crate::workspace::undo::Snapshot;
 use crate::workspace::*;
 use eframe::egui::{Context, Id, Pos2, Rect, Vec2};
@@ -82,7 +81,7 @@ pub(in crate::workspace) struct ContextState {
     /// The Pine logs pane: the chart it shows and what it keeps between frames.
     pub(in crate::workspace) logs: crate::workspace::pine::logs::PineLogsPane,
     /// The strategy report panel under the charts: the chart and strategy it shows.
-    pub(in crate::workspace) report: crate::workspace::pine::report::ReportPane,
+    pub(in crate::workspace) report: Option<crate::workspace::pine::report::ReportTarget>,
     /// A bulk indicator removal waiting for its confirmation.
     confirm_remove_indicators: Option<u64>,
     /// The template dialogs opened from the menu, and the chart they act on.
@@ -446,7 +445,7 @@ impl ChartWorkspace {
                         has_points: self.charts[index].chart.has_point_inputs(instance.id),
                         visible: instance.visible,
                         order: instance.visual_order,
-                        is_strategy: is_strategy(&chart.chart, instance.id),
+                        is_strategy: chart.chart.declaration(instance).strategy,
                     });
             }
             chart::context::Target::Indicator { key } => {
@@ -605,7 +604,7 @@ impl ChartWorkspace {
                     order: overlay.then_some(instance.visual_order),
                     has_points: chart.chart.has_point_inputs(id),
                     has_source: instance.saved_script_id().is_some(),
-                    is_strategy: is_strategy(&chart.chart, id),
+                    is_strategy: chart.chart.declaration(instance).strategy,
                 })
             }
         }
@@ -1200,10 +1199,9 @@ impl ChartWorkspace {
         if self
             .context
             .report
-            .chart
-            .is_some_and(|id| !self.charts.iter().any(|chart| chart.id == id))
+            .is_some_and(|target| !self.charts.iter().any(|chart| chart.id == target.chart))
         {
-            self.context.report = Default::default();
+            self.context.report = None;
         }
         let table = self.context.table_chart;
         let replaying = self.replay.is_engaged();

@@ -190,22 +190,33 @@ fn title(
                 }
                 if scripts.len() > 1 {
                     ui.add_space(6.0);
-                    let labels: Vec<String> =
-                        scripts.iter().map(|script| script.label.clone()).collect();
-                    let current = scripts
-                        .iter()
-                        .position(|script| Some(script.id) == state.selected)
-                        .unwrap_or(0);
+                    let selected = state.selected.or(scripts.first().map(|script| script.id));
                     let room = (ui.available_width() - 12.0).clamp(80.0, 190.0);
-                    if let Some(chosen) = kit::menu_picker(ui, room, &labels, current, true)
-                        && scripts[chosen].id != state.selected.unwrap_or(0)
-                    {
-                        actions.push(LogsAction::Select(scripts[chosen].id));
+                    if let Some(chosen) = script_picker(ui, room, scripts, selected, "") {
+                        actions.push(LogsAction::Select(chosen));
                     }
                 }
             });
         },
     );
+}
+
+/// The choice of script in a docked panel's header, `hint` standing where `selected` is none of
+/// them. Returns the id picked when it is another one.
+pub(crate) fn script_picker(
+    ui: &mut Ui,
+    room: f32,
+    scripts: &[ScriptEntry],
+    selected: Option<u64>,
+    hint: &str,
+) -> Option<u64> {
+    let labels: Vec<String> = scripts.iter().map(|script| script.label.clone()).collect();
+    let current = scripts
+        .iter()
+        .position(|script| Some(script.id) == selected)
+        .unwrap_or(usize::MAX);
+    let chosen = kit::menu_picker_hinted(ui, room, &labels, current, true, hint)?;
+    (chosen != current).then(|| scripts[chosen].id)
 }
 
 // MARK: Toolbar

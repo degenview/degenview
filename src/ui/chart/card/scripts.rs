@@ -229,6 +229,20 @@ impl ChartCard {
         self.pine.status_of(instance, &series)
     }
 
+    /// What a view of instance `id` may keep up, marked as old, while the run that replaces it is
+    /// too quick to be shown as busy: see [`crate::host::pine::ChartRuns::outgoing`].
+    pub fn outgoing_pine_status(
+        &self,
+        id: u64,
+        symbol: &str,
+        source: DataSource,
+        timeframe: Timeframe,
+        candles: &[Kline],
+    ) -> Option<InstanceStatus<'_>> {
+        let series = self.pine_series(symbol, source, Some(timeframe), candles);
+        self.pine.outgoing(id, &series, Instant::now())
+    }
+
     /// Whether the instance's latest run has been going on long enough to show a busy state. A
     /// hidden instance has no run, so it is never busy.
     pub fn pine_busy(&self, id: u64, now: Instant) -> bool {
@@ -297,19 +311,6 @@ impl ChartCard {
     /// [`Self::pine_visual`] with the bars it was computed over.
     pub fn pine_computed(&self) -> Option<(&VisualOutput, &[Kline])> {
         self.pine.computed(PREVIEW_INSTANCE)
-    }
-
-    /// [`Self::current_pine_status`]'s output with the bars it was computed over.
-    pub fn current_pine_computed(
-        &self,
-        instance: &PineInstance,
-        symbol: &str,
-        source: DataSource,
-        timeframe: Timeframe,
-        candles: &[Kline],
-    ) -> Option<(&VisualOutput, &[Kline])> {
-        let series = self.pine_series(symbol, source, Some(timeframe), candles);
-        self.pine.computed_of(instance, &series)
     }
 
     /// What the scripts run over when the chart draws `symbol` from `candles` on `timeframe`.

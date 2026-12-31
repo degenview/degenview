@@ -150,6 +150,8 @@ pub struct PineLogs<'a> {
 /// How one instance's run went: what it computed and whether it failed.
 pub struct InstanceStatus<'a> {
     pub output: &'a VisualOutput,
+    /// The bars `output` was computed over.
+    pub bars: &'a [Kline],
     pub error: Option<&'a Diagnostic>,
 }
 
@@ -250,6 +252,7 @@ impl Run {
     fn status(&self) -> Option<InstanceStatus<'_>> {
         self.output.as_ref().map(|computed| InstanceStatus {
             output: &computed.output,
+            bars: &computed.bars,
             error: self.error.as_ref(),
         })
     }
@@ -453,17 +456,15 @@ impl ChartRuns {
             .status()
     }
 
-    /// [`Self::computed`] of `instance` as it is applied now over `series`, `None` as
-    /// [`Self::status_of`] is.
-    pub fn computed_of(
-        &self,
-        instance: &PineInstance,
-        series: &Series,
-    ) -> Option<(&VisualOutput, &[Kline])> {
+    /// What the run of `id` over `series` has up while it is too quick to be shown as busy: on a
+    /// run not yet answered, what the one it replaced drew. Not a result of the instance as it is
+    /// applied now (see [`Self::status_of`]), only what may stay up, marked as old, so a view does
+    /// not blank for a moment.
+    pub fn outgoing(&self, id: u64, series: &Series, now: Instant) -> Option<InstanceStatus<'_>> {
         self.runs
-            .get(&instance.id)
-            .filter(|run| run.answers(instance, series))?;
-        self.computed(instance.id)
+            .get(&id)
+            .filter(|run| run.series == *series && !is_slow(run.busy_since, now))?
+            .status()
     }
 
     /// Whether the instance's latest run has been going on long enough to show a busy state. A

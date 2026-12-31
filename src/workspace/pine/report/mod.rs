@@ -6,8 +6,11 @@
 //! run shows at once and a run of another market or timeframe never does; nothing is computed
 //! here. Which chart and strategy it shows is kept for the session only, like the logs pane's.
 
+use crate::host::pine::chart::InstanceStatus;
 use crate::i18n::tr;
+use crate::model::IndicatorKey;
 use crate::pine_studio::drawer::Coverage;
+use crate::ui::chart::indicator_action::Action;
 use crate::ui::pine::logs_view::ScriptEntry;
 use crate::ui::pine::strategy_report_view::{self as report_view, Header, ReportAction, Shown};
 use crate::ui::{ChartCard, ReplayGap};
@@ -17,22 +20,12 @@ use crate::workspace::pine::logs::script_entries;
 use degenview_market_core::Timeframe;
 use eframe::egui;
 
-/// What the panel keeps between frames.
-#[derive(Default)]
-pub(in crate::workspace) struct ReportPane {
-    /// The chart the panel shows, when open.
-    pub(in crate::workspace) chart: Option<u64>,
-    /// The strategy instance on that chart it shows.
-    pub(in crate::workspace) instance: Option<u64>,
-}
-
-/// Whether the instance `id` on `card` declares a `strategy()`, which has a report. Read from the
-/// declaration, so a hidden strategy (which does not run) is one too.
-pub(in crate::workspace) fn is_strategy(card: &ChartCard, id: u64) -> bool {
-    card.pine_instances()
-        .iter()
-        .find(|instance| instance.id == id)
-        .is_some_and(|instance| card.declaration(instance).strategy)
+/// What the open panel shows: it is closed while there is none.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(in crate::workspace) struct ReportTarget {
+    pub(in crate::workspace) chart: u64,
+    /// The strategy instance on that chart.
+    pub(in crate::workspace) instance: u64,
 }
 
 /// The strategies on `card`, named as the logs pane names its scripts (a repeated name numbered),
@@ -85,56 +78,62 @@ pub(in crate::workspace) fn shown(
             Shown::NoBars
         };
     }
-    let Some(status) =
-        card.current_pine_status(instance, &chart.symbol, chart.source, timeframe, candles)
+    let (symbol, source) = (&chart.symbol, chart.source);
+    let Some(status) = card.current_pine_status(instance, symbol, source, timeframe, candles)
     else {
-        return Shown::Running;
+        // A quick run is not worth blanking the panel for: what it replaces stays, marked as old.
+        return card
+            .outgoing_pine_status(id, symbol, source, timeframe, candles)
+            .filter(|status| status.error.is_none())
+            .and_then(|status| report_of(chart, status, false))
+            .unwrap_or(Shown::Running);
     };
-    match (&status.output.strategy, status.error) {
+    match status.error {
         // A failed run leaves the last good one's figures on the chart; they are not this one's.
-        (_, Some(error)) => Shown::Failed(&error.message),
-        (Some(_), None) => {
-            let coverage = card
-                .current_pine_computed(instance, &chart.symbol, chart.source, timeframe, candles)
-                .and_then(|(output, bars)| Coverage::of(output, bars, false));
-            let daily = card.daily_grid(&chart.symbol, chart.source);
-            Shown::Report(status.output, coverage, daily)
-        }
-        (None, None) => Shown::Running,
+        Some(error) => Shown::Failed(&error.message),
+        None => report_of(chart, status, true).unwrap_or(Shown::NotStrategy),
     }
+}
+
+/// The report in `status`, a run of a script on `chart`, if it has one.
+fn report_of<'a>(chart: &Chart, status: InstanceStatus<'a>, current: bool) -> Option<Shown<'a>> {
+    status.output.strategy.as_ref()?;
+    Some(Shown::Report {
+        visual: status.output,
+        coverage: Coverage::of(status.output, status.bars, false),
+        daily: chart.chart.daily_grid(&chart.symbol, chart.source),
+        current,
+    })
 }
 
 impl ChartWorkspace {
     /// Opens the panel on `instance` of `chart_id`. An open panel is only pointed elsewhere, never
     /// opened twice.
     pub(in crate::workspace) fn open_strategy_report(&mut self, chart_id: u64, instance: u64) {
-        self.context.report.chart = Some(chart_id);
-        self.context.report.instance = Some(instance);
+        self.context.report = Some(ReportTarget {
+            chart: chart_id,
+            instance,
+        });
     }
 
     /// What the panel shows now, `None` while it is closed or its chart is gone.
     pub(in crate::workspace) fn report_shown(&self) -> Option<Shown<'_>> {
-        let chart = &self.charts[self.chart_index(self.context.report.chart?)?];
+        let target = self.context.report?;
+        let chart = &self.charts[self.chart_index(target.chart)?];
         let timeframe = chart.timeframe_in(self.shared_timeframe);
-        Some(match self.context.report.instance {
-            Some(id) => {
-                let replay_ms = self.replay.cut_for(chart, self.shared_timeframe);
-                shown(chart, timeframe, replay_ms, id)
-            }
-            None => Shown::Removed,
-        })
+        let replay_ms = self.replay.cut_for(chart, self.shared_timeframe);
+        Some(shown(chart, timeframe, replay_ms, target.instance))
     }
 
     pub(in crate::workspace) fn show_report_panel(&mut self, ui: &mut egui::Ui) {
-        let Some(chart_id) = self.context.report.chart else {
+        let Some(target) = self.context.report else {
             return;
         };
-        let Some(index) = self.chart_index(chart_id) else {
+        let Some(index) = self.chart_index(target.chart) else {
             return;
         };
         let chart = &self.charts[index];
-        let timeframe = chart.timeframe_in(self.shared_timeframe);
-        let market = format!("{} \u{b7} {}", chart.display_title(), timeframe.label());
+        let market = chart.market_title(self.shared_timeframe);
         let strategies = strategy_entries(&chart.chart);
         let Some(body) = self.report_shown() else {
             return;
@@ -142,22 +141,24 @@ impl ChartWorkspace {
         let header = Header {
             market: &market,
             strategies: &strategies,
-            selected: self.context.report.instance,
+            selected: Some(target.instance),
         };
-        let action = report_view::show(ui, &header, body);
-        if let Some(action) = action {
+        if let Some(action) = report_view::show(ui, &header, body) {
             self.apply_report_action(action);
         }
     }
 
     pub(in crate::workspace) fn apply_report_action(&mut self, action: ReportAction) {
+        let Some(target) = self.context.report else {
+            return;
+        };
         match action {
-            ReportAction::Close => self.context.report = ReportPane::default(),
-            ReportAction::Select(id) => self.context.report.instance = Some(id),
-            ReportAction::ShowTrade(time_ms) => {
-                if let Some(chart) = self.context.report.chart {
-                    self.scroll_chart_to(chart, time_ms);
-                }
+            ReportAction::Close => self.context.report = None,
+            ReportAction::Select(id) => self.open_strategy_report(target.chart, id),
+            ReportAction::ShowTrade(time_ms) => self.scroll_chart_to(target.chart, time_ms),
+            ReportAction::Unhide => {
+                let toggle = Action::ToggleVisible(IndicatorKey::Script(target.instance));
+                self.apply_indicator_action(target.chart, &toggle);
             }
         }
     }

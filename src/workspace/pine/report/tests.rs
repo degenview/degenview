@@ -1,5 +1,6 @@
 use super::*;
-use crate::model::{IndicatorKey, ReplayCommand, ReplayStart};
+use crate::model::IndicatorKey;
+use crate::model::{ReplayCommand, ReplayStart};
 use crate::ui::chart::indicator_action::Action;
 use crate::workspace::test_support::ScriptRig;
 
@@ -22,16 +23,22 @@ fn card(rig: &ScriptRig) -> &ChartCard {
     &rig.workspace.charts[index].chart
 }
 
+fn target(rig: &ScriptRig) -> Option<(u64, u64)> {
+    let target = rig.workspace.context.report?;
+    Some((target.chart, target.instance))
+}
+
 fn shows_report(rig: &ScriptRig) -> bool {
-    matches!(rig.workspace.report_shown(), Some(Shown::Report(..)))
+    matches!(
+        rig.workspace.report_shown(),
+        Some(Shown::Report { current: true, .. })
+    )
 }
 
 #[test]
 fn only_a_strategy_has_a_report_to_offer() {
-    let (rig, [first, second, line]) = rig();
+    let (rig, [first, second, _]) = rig();
     let card = card(&rig);
-    assert!(is_strategy(card, first));
-    assert!(!is_strategy(card, line));
     let labels: Vec<(u64, String)> = strategy_entries(card)
         .into_iter()
         .map(|entry| (entry.id, entry.label))
@@ -48,11 +55,10 @@ fn opening_shows_the_strategys_report_and_opening_again_only_points_it_elsewhere
     rig.workspace.open_strategy_report(rig.chart, first);
     assert!(shows_report(&rig));
     rig.workspace.open_strategy_report(rig.chart, second);
-    assert_eq!(rig.workspace.context.report.chart, Some(rig.chart));
-    assert_eq!(rig.workspace.context.report.instance, Some(second));
+    assert_eq!(target(&rig), Some((rig.chart, second)));
     rig.workspace
         .apply_report_action(ReportAction::Select(first));
-    assert_eq!(rig.workspace.context.report.instance, Some(first));
+    assert_eq!(target(&rig), Some((rig.chart, first)));
     rig.workspace
         .apply_report_action(ReportAction::Select(line));
     assert!(matches!(
@@ -86,11 +92,8 @@ fn a_hidden_strategy_says_so_and_stays_in_the_picker() {
         .find(|entry| entry.id == first)
         .expect("a hidden strategy is still listed");
     assert_eq!(entry.label, "Cross (hidden)");
-    assert!(
-        is_strategy(card(&rig), first),
-        "its menu still offers the report"
-    );
-    rig.workspace.apply_indicator_action(rig.chart, &toggle);
+    // The panel's own button shows it again.
+    rig.workspace.apply_report_action(ReportAction::Unhide);
     rig.settle_scripts();
     assert!(shows_report(&rig));
 }
@@ -106,7 +109,7 @@ fn a_removed_strategy_says_so_and_undo_brings_its_report_back() {
             .apply_indicator_action(rig.chart, &Action::RemoveScript(first))
     );
     rig.frame();
-    assert_eq!(rig.workspace.context.report.chart, Some(rig.chart));
+    assert_eq!(target(&rig), Some((rig.chart, first)));
     assert!(matches!(rig.workspace.report_shown(), Some(Shown::Removed)));
     let left: Vec<u64> = strategy_entries(card(&rig))
         .into_iter()
@@ -124,14 +127,12 @@ fn the_panel_closes_with_its_close_button_and_with_its_chart() {
     let (mut rig, [first, ..]) = rig();
     rig.workspace.open_strategy_report(rig.chart, first);
     rig.workspace.apply_report_action(ReportAction::Close);
-    assert_eq!(rig.workspace.context.report.chart, None);
-    assert_eq!(rig.workspace.context.report.instance, None);
+    assert_eq!(target(&rig), None);
 
     rig.workspace.open_strategy_report(rig.chart, first);
     assert!(rig.workspace.remove_market_chart(rig.chart));
     rig.frame();
-    assert_eq!(rig.workspace.context.report.chart, None);
-    assert_eq!(rig.workspace.context.report.instance, None);
+    assert_eq!(target(&rig), None);
 }
 
 /// A trade's entry or exit chosen in the panel takes the panel's chart to that bar.
@@ -139,7 +140,7 @@ fn the_panel_closes_with_its_close_button_and_with_its_chart() {
 fn a_trade_chosen_takes_the_chart_to_its_entry_or_exit() {
     let (mut rig, [first, ..]) = rig();
     rig.workspace.open_strategy_report(rig.chart, first);
-    let Some(Shown::Report(visual, ..)) = rig.workspace.report_shown() else {
+    let Some(Shown::Report { visual, .. }) = rig.workspace.report_shown() else {
         panic!("the strategy has a report");
     };
     let trade = visual
@@ -169,7 +170,7 @@ fn a_report_of_a_daily_chart_names_its_trades_by_date() {
     );
     assert!(matches!(
         rig.workspace.report_shown(),
-        Some(Shown::Report(_, _, Some(_)))
+        Some(Shown::Report { daily: Some(_), .. })
     ));
 }
 
@@ -196,7 +197,17 @@ fn a_changed_input_waits_for_its_run_and_a_failed_one_says_why() {
             true
         });
     rig.frame();
-    assert!(!shows_report(&rig), "the old inputs' figures");
+    assert!(
+        !shows_report(&rig),
+        "the old inputs' figures as these ones'"
+    );
+    assert!(
+        matches!(
+            rig.workspace.report_shown(),
+            Some(Shown::Report { current: false, .. })
+        ),
+        "they stay up, as old, while the run is quick"
+    );
     rig.settle_scripts();
     crate::service::work_queue::wait_until("the run never failed", || {
         rig.frame();

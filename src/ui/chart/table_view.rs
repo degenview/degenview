@@ -13,9 +13,8 @@ use crate::model::PriceFormat;
 use crate::model::chart::table::{Column as Field, Order, TableFeed, ValueKind};
 use crate::ui::icons::{self, Icon};
 use crate::ui::{kit, theme};
-use eframe::egui::{self, Align, Align2, Color32, Layout, Rect, Sense, Ui, pos2, vec2};
+use eframe::egui::{self, Align2, Color32, Rect, Sense, Ui, pos2, vec2};
 
-const TOOLBAR_HEIGHT: f32 = 44.0;
 const HEADER_HEIGHT: f32 = 32.0;
 const ROW_HEIGHT: f32 = 30.0;
 /// Space between a cell's edge and its text, and at the table's own edges.
@@ -144,62 +143,38 @@ fn toolbar(
     feed: Option<&TableFeed>,
     action: &mut Option<TableAction>,
 ) {
-    let width = ui.available_width();
-    ui.allocate_ui_with_layout(
-        vec2(width, TOOLBAR_HEIGHT),
-        Layout::right_to_left(Align::Center),
-        |ui| {
-            ui.spacing_mut().item_spacing = vec2(8.0, 0.0);
-            // The buttons keep their room; the title and chips take what is left and are cut at
-            // its edge, however long the words are in the language in use.
-            ui.add_space(PAD - 4.0);
-            let close = icons::button(
+    let close_tip = tr!("Close table view");
+    let order = |ui: &mut Ui| {
+        let (icon, label) = match state.order {
+            Order::NewestFirst => (Icon::ArrowDown, tr!("Newest first")),
+            Order::OldestFirst => (Icon::ArrowUp, tr!("Oldest first")),
+        };
+        if kit::push_button(ui, Some(icon), label, true)
+            .on_hover_text(tr!("Change the order of the rows"))
+            .clicked()
+        {
+            state.order = state.order.flipped();
+        }
+    };
+    let chips = |ui: &mut Ui| {
+        ui.add_space(4.0);
+        chip(ui, title);
+        if let Some(feed) = feed {
+            chip(ui, &feed.bars_label);
+            chip(
                 ui,
-                Icon::Xmark,
-                26.0,
-                theme::text_secondary(),
-                tr!("Close table view"),
+                &tr_n!(
+                    feed.len(),
+                    "{amount} bar",
+                    "{amount} bars",
+                    amount = group_thousands(&feed.len().to_string())
+                ),
             );
-            if close.clicked() {
-                *action = Some(TableAction::Close);
-            }
-            ui.add_space(4.0);
-            let (icon, label) = match state.order {
-                Order::NewestFirst => (Icon::ArrowDown, tr!("Newest first")),
-                Order::OldestFirst => (Icon::ArrowUp, tr!("Oldest first")),
-            };
-            if kit::push_button(ui, Some(icon), label, true)
-                .on_hover_text(tr!("Change the order of the rows"))
-                .clicked()
-            {
-                state.order = state.order.flipped();
-            }
-            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                ui.shrink_clip_rect(ui.max_rect());
-                ui.add_space(PAD);
-                ui.label(kit::text(
-                    tr!("Table view"),
-                    kit::size::HEADLINE,
-                    kit::SEMIBOLD,
-                    theme::text_primary(),
-                ));
-                ui.add_space(4.0);
-                chip(ui, title);
-                if let Some(feed) = feed {
-                    chip(ui, &feed.bars_label);
-                    chip(
-                        ui,
-                        &tr_n!(
-                            feed.len(),
-                            "{amount} bar",
-                            "{amount} bars",
-                            amount = group_thousands(&feed.len().to_string())
-                        ),
-                    );
-                }
-            });
-        },
-    );
+        }
+    };
+    if kit::panel_header(ui, tr!("Table view"), close_tip, order, chips) {
+        *action = Some(TableAction::Close);
+    }
 }
 
 /// A small read-only label: what the table is of.
