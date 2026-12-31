@@ -111,31 +111,36 @@ fn toolbar(ui: &mut Ui, article: &Article, buttons: impl FnOnce(&mut Ui), back: 
         vec2(width, TOOLBAR_HEIGHT),
         Layout::left_to_right(Align::Center),
         |ui| {
-            ui.add_space(MARGIN - 6.0);
-            if icons::button(
-                ui,
-                Icon::ChevronLeft,
-                BUTTON,
-                theme::text_secondary(),
-                tr!("Back to the news"),
-            )
-            .clicked()
-            {
-                *back = true;
-            }
-            ui.add(
-                egui::Label::new(kit::text(
-                    article.publisher.as_str(),
-                    kit::size::HEADLINE,
-                    kit::SEMIBOLD,
-                    theme::text_primary(),
-                ))
-                .truncate(),
-            );
+            // The buttons first: a publisher's long name is cut short of them.
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.add_space(12.0);
+                let spacing = ui.spacing().item_spacing.x;
                 ui.spacing_mut().item_spacing.x = 2.0;
                 buttons(ui);
+                ui.spacing_mut().item_spacing.x = spacing;
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    ui.add_space(MARGIN - 6.0);
+                    if icons::button(
+                        ui,
+                        Icon::ChevronLeft,
+                        BUTTON,
+                        theme::text_secondary(),
+                        tr!("Back to the news"),
+                    )
+                    .clicked()
+                    {
+                        *back = true;
+                    }
+                    ui.add(
+                        egui::Label::new(kit::text(
+                            article.publisher.as_str(),
+                            kit::size::HEADLINE,
+                            kit::SEMIBOLD,
+                            theme::text_primary(),
+                        ))
+                        .truncate(),
+                    );
+                });
             });
         },
     );

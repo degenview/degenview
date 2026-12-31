@@ -9,7 +9,7 @@ use crate::host::news::News;
 use crate::i18n::{tr, tr_c};
 use crate::model::news::{NewsFilters, Query, Scope};
 use crate::ui::icons::{self, Icon};
-use crate::ui::kit::{self, MenuRow};
+use crate::ui::kit::{self, MenuRow, Segment};
 use crate::ui::theme;
 use degenview_market_core::news::Article;
 use eframe::egui::{self, Align, Id, Layout, Sense, Ui, Vec2, vec2};
@@ -19,6 +19,10 @@ const TOOLBAR_HEIGHT: f32 = 44.0;
 const SCOPE_HEIGHT: f32 = 36.0;
 const MARGIN: f32 = 16.0;
 const BUTTON: f32 = 26.0;
+/// The room after a toolbar's last button.
+const END: f32 = 12.0;
+/// The narrowest the panel gets in any language.
+const MIN_WIDTH: f32 = 300.0;
 /// The lines a headline gets in the list.
 const HEADLINE_ROWS: usize = 3;
 /// A story that has just come is lit twice.
@@ -183,32 +187,31 @@ fn end_id(tab: u64) -> Id {
     Id::unique(("news-end", tab))
 }
 
+/// The narrowest the panel may be: its scope control and the providers button side by side, in
+/// the language on show.
+pub fn min_width(ui: &Ui) -> f32 {
+    let options = scopes().map(|(scope, label)| Segment::new(scope, label));
+    let toolbar = MARGIN + kit::segments_width(ui, &options) + 8.0 + BUTTON + END;
+    toolbar.ceil().max(MIN_WIDTH)
+}
+
+fn scopes() -> [(Scope, &'static str); 3] {
+    [
+        (Scope::Symbol, tr!("Symbol")),
+        (Scope::Watchlist, tr!("Watchlist")),
+        (Scope::All, tr_c!("news scope", "All")),
+    ]
+}
+
 fn header(ui: &mut Ui, input: &Input, action: &mut Option<Action>) {
     let width = ui.available_width();
     ui.allocate_ui_with_layout(
         vec2(width, TOOLBAR_HEIGHT),
         Layout::left_to_right(Align::Center),
         |ui| {
-            ui.add_space(MARGIN);
-            let symbol = input
-                .symbol
-                .filter(|_| input.filters.scope == Scope::Symbol);
-            if let (Some(mark), Some(_)) = (input.mark, symbol) {
-                let (rect, _) = ui.allocate_exact_size(Vec2::splat(18.0), Sense::hover());
-                kit::chart_icon(ui, rect, &mark.symbol, mark.source, false);
-            }
-            let title = match symbol {
-                Some(symbol) => tr!("{symbol} • News", symbol = symbol),
-                None => tr!("News").to_owned(),
-            };
-            ui.label(kit::text(
-                title,
-                kit::size::HEADLINE,
-                kit::SEMIBOLD,
-                theme::text_primary(),
-            ));
+            // The button first: a long symbol is cut short of it.
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.add_space(12.0);
+                ui.add_space(END);
                 let close = icons::button(
                     ui,
                     Icon::Xmark,
@@ -219,6 +222,27 @@ fn header(ui: &mut Ui, input: &Input, action: &mut Option<Action>) {
                 if close.clicked() {
                     *action = Some(Action::Close);
                 }
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    ui.add_space(MARGIN);
+                    let symbol = input
+                        .symbol
+                        .filter(|_| input.filters.scope == Scope::Symbol);
+                    if let (Some(mark), Some(_)) = (input.mark, symbol) {
+                        let (rect, _) = ui.allocate_exact_size(Vec2::splat(18.0), Sense::hover());
+                        kit::chart_icon(ui, rect, &mark.symbol, mark.source, false);
+                    }
+                    let title = match symbol {
+                        Some(symbol) => tr!("{symbol} • News", symbol = symbol),
+                        None => tr!("News").to_owned(),
+                    };
+                    let title = kit::text(
+                        title,
+                        kit::size::HEADLINE,
+                        kit::SEMIBOLD,
+                        theme::text_primary(),
+                    );
+                    ui.add(egui::Label::new(title).truncate());
+                });
             });
         },
     );
@@ -232,11 +256,7 @@ fn scope_bar(ui: &mut Ui, input: &Input, action: &mut Option<Action>) {
         Layout::left_to_right(Align::Center),
         |ui| {
             ui.add_space(MARGIN);
-            let options = [
-                (Scope::Symbol, tr!("Symbol")),
-                (Scope::Watchlist, tr!("Watchlist")),
-                (Scope::All, tr_c!("news scope", "All")),
-            ];
+            let options = scopes();
             let mut scope = input.filters.scope;
             kit::segmented(
                 ui,
@@ -250,7 +270,7 @@ fn scope_bar(ui: &mut Ui, input: &Input, action: &mut Option<Action>) {
                 *action = Some(Action::SetFilters(filters));
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.add_space(12.0);
+                ui.add_space(END);
                 publisher_button(ui, input, action);
             });
         },

@@ -129,10 +129,11 @@ impl ChartWorkspace {
         let (Some(host), Some(state)) = (&self.news, &mut self.news_panel) else {
             return;
         };
+        let narrowest = panel::min_width(ui);
         let action = egui::Panel::right(egui::Id::unique(("news", self.id)))
             .resizable(true)
-            .default_size(340.0)
-            .min_size(300.0)
+            .default_size(narrowest.max(340.0))
+            .min_size(narrowest)
             .max_size(560.0)
             .frame(
                 egui::Frame::new()
