@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 4,
+    "text": {
+      "en": "A chart whose provider cannot be reached no longer keeps the processor busy while it tries again.",
+      "de": "Ein Chart, dessen Anbieter nicht erreichbar ist, lastet den Prozessor bei neuen Versuchen nicht mehr aus.",
+      "es": "Un gráfico cuyo proveedor no está disponible ya no mantiene ocupado el procesador mientras lo vuelve a intentar.",
+      "hi": "जिस चार्ट के प्रदाता तक पहुँचा नहीं जा सकता, वह दोबारा कोशिश करते समय अब प्रोसेसर को व्यस्त नहीं रखता।",
+      "pl": "Wykres, z którego dostawcą nie można się połączyć, nie obciąża już procesora podczas ponawiania prób.",
+      "ru": "График, поставщик которого недоступен, больше не загружает процессор при повторных попытках.",
+      "zh": "当图表的数据提供商无法连接时，重试过程不再持续占用处理器。",
+      "zh-Hant": "當圖表的資料供應商無法連線時，重試過程不再持續佔用處理器。"
+    }
+  }
+]

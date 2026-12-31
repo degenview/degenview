@@ -110,6 +110,9 @@ pub(super) struct Chart {
     pub(super) loading: bool,
     pub(super) error: Option<ProviderError>,
     pub(super) last_fetch: Instant,
+    /// The request out repeats a failed one by itself: the chart goes on showing the failure, and
+    /// nobody is told to wait.
+    unasked_retry: bool,
     /// The version of the user's series the last read was of (`service::custom::changes`).
     data_version: crate::service::custom::changes::Version,
     /// The `restated` of the version `candles` were read at.
@@ -266,6 +269,7 @@ impl Chart {
             loading: false,
             error: None,
             last_fetch: Instant::now(),
+            unasked_retry: false,
             data_version: Default::default(),
             candles_restated: 0,
             candles_feed: None,
@@ -493,10 +497,12 @@ impl Chart {
 
     /// How long the chart has waited for the first answer to what it shows now, `None` when it is
     /// not waiting. A refresh is no wait: a market that answered with no candles has answered,
-    /// however often it is asked again. Each request begins a wait of its own, so a change of
-    /// market or timeframe starts afresh.
+    /// however often it is asked again, and neither is a failed request the chart repeats by
+    /// itself. Each request begins a wait of its own, so a change of market or timeframe starts
+    /// afresh.
     pub(super) fn awaited_for(&self) -> Option<Duration> {
-        (self.loading && self.last_data_ms.is_none()).then(|| self.last_fetch.elapsed())
+        (self.loading && self.last_data_ms.is_none() && !self.unasked_retry)
+            .then(|| self.last_fetch.elapsed())
     }
 
     fn clear_market_data(&mut self) {
@@ -565,6 +571,21 @@ impl Chart {
         chart
     }
 
+    /// Asks again because it is time to, not because anybody did.
+    pub(super) fn refresh(&mut self, timeframe: Timeframe, ctx: &egui::Context) {
+        self.fetch(timeframe, ctx);
+        self.unasked_retry = self.error.is_some();
+    }
+
+    /// Someone asked for another attempt after a failure. One already on its way is theirs now.
+    pub(super) fn try_again(&mut self, timeframe: Timeframe, ctx: &egui::Context) {
+        if self.inbox.is_some() {
+            self.unasked_retry = false;
+        } else {
+            self.fetch(timeframe, ctx);
+        }
+    }
+
     pub(super) fn fetch(&mut self, timeframe: Timeframe, ctx: &egui::Context) {
         if !self.is_market() {
             return;
@@ -627,6 +648,7 @@ impl Chart {
 
         self.inbox = Some(receiver);
         self.loading = true;
+        self.unasked_retry = false;
         self.last_fetch = Instant::now();
         self.fetch_began_ms = crate::clock::now_ms();
     }
@@ -1804,6 +1826,42 @@ mod tests {
         chart.loading = true;
         chart.last_fetch = Instant::now();
         assert!(chart.awaited_for().is_some_and(|wait| wait.as_secs() < 5));
+    }
+
+    /// The busy mark of a wait keeps the window repainting, so a provider that stays away must not
+    /// have the chart waiting for as long as it does.
+    #[test]
+    fn a_failed_chart_waits_only_for_an_attempt_someone_asked_for() {
+        let ctx = egui::Context::default();
+        let timeframe = Timeframe::MINUTE_1;
+        let down = || Err(ProviderError::interrupted(DataSource::DexScreener));
+        // The requests are only queued: each is answered here.
+        let mut chart = Chart::blank(1, "pair", DataSource::DexScreener);
+        chart.fetch(timeframe, &ctx);
+        assert!(chart.awaited_for().is_some(), "the first look");
+
+        answer_fetch(&mut chart, down());
+        chart.refresh(timeframe, &ctx);
+        assert!(chart.inbox.is_some() && chart.awaited_for().is_none());
+
+        // "Try again" pressed meanwhile: that attempt is waited for, and no second one is made.
+        let asked = chart.last_fetch;
+        chart.try_again(timeframe, &ctx);
+        assert!(chart.awaited_for().is_some());
+        assert_eq!(chart.last_fetch, asked);
+
+        // Pressed between two attempts, it makes one.
+        answer_fetch(&mut chart, down());
+        assert!(chart.inbox.is_none());
+        chart.try_again(timeframe, &ctx);
+        assert!(chart.inbox.is_some() && chart.awaited_for().is_some());
+
+        // Another timeframe, whose own first look has not failed.
+        answer_fetch(&mut chart, down());
+        chart.refresh(timeframe, &ctx);
+        chart.forget_candles();
+        chart.fetch(timeframe, &ctx);
+        assert!(chart.awaited_for().is_some());
     }
 
     #[test]

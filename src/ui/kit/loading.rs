@@ -25,6 +25,10 @@ pub const SHOWN_AFTER: Duration = Duration::from_millis(400);
 
 /// Seconds a candle takes to move one slot to the left.
 const STEP: f64 = 0.6;
+/// How long a picture stands before the next. The candles move less than a point in it, so more
+/// frames would show nothing new, and each one draws the whole window again: a wait can last for
+/// minutes, and where the processor does the drawing every display frame costs several cores.
+const FRAME: Duration = Duration::from_millis(50);
 /// The side of an indicator when the caller does not say.
 const DEFAULT_SIZE: f32 = 24.0;
 /// From this side up the candles take the chart's colours instead of one flat colour.
@@ -263,7 +267,7 @@ impl LoadingIndicator {
         }
         let tint = Tint::resolve(rect.width().min(rect.height()), self.color);
         paint(ui.painter(), rect, ui.input(|input| input.time), tint);
-        ui.ctx().request_repaint();
+        ui.ctx().request_repaint_after(FRAME);
     }
 }
 
@@ -344,7 +348,8 @@ mod tests {
 
     #[test]
     fn it_keeps_the_window_painting_only_while_shown() {
-        assert!(settled_repaint(true) < std::time::Duration::from_millis(100));
+        // At its own pace, not the display's.
+        assert_eq!(settled_repaint(true), FRAME);
         assert!(settled_repaint(false) >= std::time::Duration::from_millis(100));
     }
 

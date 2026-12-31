@@ -60,8 +60,9 @@ Limit restyling to the requested screens.
 - **Busy states.** Use `kit::loading::LoadingIndicator` throughout. Square size below 20 gives
   three candles, 20 adds wicks, 28 adds `theme::UP`/ `DOWN`; smaller sizes use
   `text_secondary()`. Use `.color(c)` for a single colour and `.paint_at(ui, rect)` for a
-  given rect. It repaints itself. Use 10–16 pt inline, `kit::loading::message` (40 pt) for
-  an empty pane and 48 pt above progress-toast text.
+  given rect. It repaints itself, 20 times a second and no oftener: every frame draws the whole
+  window. A retry nobody asked for shows none (a chart keeps its error card and "Try again").
+  Use 10–16 pt inline, `kit::loading::message` (40 pt) for an empty pane and 48 pt above progress-toast text.
 
 - **Lists that scroll say so.** A scrolling list in a sheet keeps its bar in view (`kit::scroll::keep_bars_visible` around the `ScrollArea`) and fades the edge that has more past it (`kit::scroll::Beyond::of` from the area's offset, content and viewport, then `fade_edges`), so a cut list never looks finished. The update sheet is the reference.
 - **Sheets with steps.** A sheet that walks through pages keeps one fixed size so it does not jump, scrolls its body under faded edges and shows where the person is with a strip of one capsule per step (green when done, gray when passed, a sliding plate for the current one). The Setup Assistant is the reference ([Setup assistant](../setup-assistant.md#page-anatomy)).
