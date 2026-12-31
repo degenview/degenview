@@ -27,7 +27,7 @@ pub struct Article {
     /// As much of the story as the feed gives, as plain text with a blank line between
     /// paragraphs. Empty where it gives a headline alone.
     pub body: String,
-    /// The story's page: always `https`, so it can be handed to a browser.
+    /// The story's page, `http` or `https` only ([`web_url`]), so it can be handed to a browser.
     pub url: Option<String>,
     pub published_ms: i64,
     /// The markets the feed names for the story, as it writes them (`AAPL`, `GC=F`).

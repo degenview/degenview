@@ -7,7 +7,7 @@ use super::canvas::dash_picker;
 use super::style::color_control;
 use crate::i18n::tr;
 use crate::model::chart::events::EventMarkers;
-use crate::model::news;
+use crate::service::news::subject_of;
 use crate::ui::fundamentals::message;
 use crate::ui::icons::Icon;
 use crate::ui::kit;
@@ -41,7 +41,7 @@ pub(super) fn events_page(ui: &mut Ui, c: &mut ChartSettingsContext) {
             note(ui, tr!("The economic calendar could not be loaded."));
         }
     }
-    if news::subject(c.source, c.symbol, None).is_some() {
+    if subject_of(c.source, c.symbol).is_some() {
         card::card(
             ui,
             Icon::Newspaper,

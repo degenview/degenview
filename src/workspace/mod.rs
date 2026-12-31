@@ -326,7 +326,7 @@ pub struct ChartWorkspace {
     calendar_panel: Option<crate::ui::calendar::panel::PanelState>,
     /// The news feeds; set by the window that draws this tab.
     news: Option<NewsHost>,
-    /// The news panel, while it is open. Saved with the tab and its layouts.
+    /// The news panel, while it is open. Saved with the tab.
     news_panel: Option<crate::ui::news::panel::PanelState>,
     /// The order sheet and the orders panel, and the venue they trade on.
     trade: TradeSide,

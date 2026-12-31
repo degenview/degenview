@@ -6,7 +6,7 @@ about its market is new. It follows TradingView's news, measured on its site on 
 ## Where it shows
 
 - **Panel** (`workspace/news/`, `ui/news/`): the toolbar's News button, docked like the economic
-  calendar. Whether it is open is saved with the tab and its layouts.
+  calendar. Whether it is open is saved with the tab.
   - Scope: **Symbol** (the focused chart), **Watchlist** (the list the sidebar shows, at most
     `Query::MARKETS` markets) or **All**.
   - Publishers can be hidden. Scope and hidden publishers are the `news.filters` setting, this Mac
@@ -53,11 +53,18 @@ A story shows the text its feed gives and links to its publisher: Alpaca's `cont
    others every 3, a failure after 1, twice as long after each one more in a row (15 minutes at
    most). Requests run on `work_queue::NEWS`.
 3. `model::news::feed` keeps what is about the query (a publisher's feed names no markets, so a
-   coin is found in the headline by ticker or name), lists each story once, and orders them.
+   coin is found in the headline by name, or by a ticker of three letters or more that is no
+   common word; `$S` and `(S)` count), lists each story once, and orders them. A Yahoo answer to a
+   coin's name is kept only where Yahoo tags it `<TICKER>-USD`: `sui` also finds Sun Communities.
 
 ## Limits
 
 - The panel lists live news during a replay; only the chart marker is hidden.
+- Not asked about (no news rather than the wrong news): DEX pools, Hyperliquid's builder markets,
+  a CoinGecko coin outside the loaded ranking, a foreign share with neither a company name nor an
+  exchange suffix.
+- A stock perpetual on a coin exchange (`TSLAUSDT.P`) is read as a coin, and finds news only if a
+  coin of that ticker is known.
 - No category chips and no "Key facts": no feed used here classifies stories, and Key facts is
   TradingView's own AI summary.
 - No news notifications and no flash or urgency styling.

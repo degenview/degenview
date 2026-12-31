@@ -36,6 +36,10 @@ pub struct PanelState {
     arrived: HashMap<String, f64>,
     /// How many stories were listed when older ones were last asked for.
     asked_older_at: usize,
+    /// How tall each row drawn so far came out, at `heights_at` wide: a row out of sight takes
+    /// that room without being laid out, and a list of hundreds costs what is on show.
+    heights: HashMap<String, f32>,
+    heights_at: f32,
 }
 
 impl PanelState {
@@ -73,6 +77,7 @@ impl PanelState {
         if self.newest.as_ref().is_some_and(|(of, _)| of != query) {
             self.newest = None;
             self.arrived.clear();
+            self.heights.clear();
             self.asked_older_at = 0;
         }
         // While a feed has not answered, what it brings is not new.
@@ -157,7 +162,7 @@ pub fn show(ui: &mut Ui, state: &mut PanelState, input: &Input) -> Option<Action
     let time = ui.input(|i| i.time);
     state.note_arrivals(query, input.news, time);
     if listed.is_empty() {
-        empty(ui, input);
+        empty(ui, input, &mut action);
     } else {
         list(ui, state, &listed, input, time);
     }
@@ -320,7 +325,20 @@ fn list(ui: &mut Ui, state: &mut PanelState, listed: &[&Article], input: &Input,
         .auto_shrink([false, false])
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing = Vec2::ZERO;
+            let width = ui.available_width();
+            if state.heights_at != width {
+                state.heights.clear();
+                state.heights_at = width;
+            }
             for article in listed {
+                let top = ui.cursor().top();
+                if let Some(height) = state.heights.get(&article.id).copied() {
+                    let room = egui::Rect::from_min_size(ui.cursor().min, vec2(width, height));
+                    if !ui.is_rect_visible(room) {
+                        ui.allocate_space(vec2(width, height));
+                        continue;
+                    }
+                }
                 let flash = state.flash(&article.id, time);
                 if row(ui, article, input, flash) {
                     state.story = Some((*article).clone());
@@ -329,6 +347,9 @@ fn list(ui: &mut Ui, state: &mut PanelState, listed: &[&Article], input: &Input,
                     ui.ctx().request_repaint();
                 }
                 kit::divider(ui);
+                state
+                    .heights
+                    .insert(article.id.clone(), ui.cursor().top() - top);
             }
             if input.news.loading_more {
                 note(ui, tr!("Loading older stories…"));
@@ -415,7 +436,7 @@ fn note(ui: &mut Ui, text: &str) {
 }
 
 /// What stands where the rows would: loading, a failure, or nothing to list.
-fn empty(ui: &mut Ui, input: &Input) {
+fn empty(ui: &mut Ui, input: &Input, action: &mut Option<Action>) {
     if input.news.articles.is_empty() && input.news.loading {
         let area = ui.available_rect_before_wrap();
         kit::loading::message(ui, area, tr!("Loading news…"));
@@ -425,5 +446,16 @@ fn empty(ui: &mut Ui, input: &Input) {
         note(ui, tr!("No stories yet."));
     } else {
         note(ui, tr!("No stories from the chosen providers."));
+        // With no rows there is no end to scroll to, and older pages may hold other providers.
+        if input.news.loading_more {
+            note(ui, tr!("Loading older stories…"));
+        } else if input.news.more {
+            ui.horizontal(|ui| {
+                ui.add_space(MARGIN);
+                if kit::link(ui, tr!("Load more")).clicked() {
+                    *action = Some(Action::Older);
+                }
+            });
+        }
     }
 }

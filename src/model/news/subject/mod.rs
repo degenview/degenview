@@ -6,7 +6,9 @@ mod tests;
 
 use degenview_market_core::DataSource;
 use degenview_market_core::exchange::Exchange;
-use degenview_market_core::market::index::{self, StockIndex};
+use degenview_market_core::market::grammar::biquote::Class;
+use degenview_market_core::market::index;
+use degenview_market_core::market::well_known;
 
 /// A market as the feeds know it.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -30,9 +32,11 @@ impl Subject {
     pub fn search_term(&self, coin: Option<&str>) -> Option<String> {
         match self {
             Self::Share { ticker } => Some(ticker.replace('.', "-")),
-            Self::Listing { symbol, company } => {
-                Some(company.clone().unwrap_or_else(|| symbol.clone()))
-            }
+            // Without its company, only a symbol with an exchange's suffix is safe to ask for: a
+            // bare `T` of Moscow is AT&T to Yahoo.
+            Self::Listing { symbol, company } => company
+                .clone()
+                .or_else(|| symbol.contains('.').then(|| symbol.clone())),
             Self::Coin { .. } => coin.map(str::to_lowercase),
             Self::Quoted { symbol } => Some(symbol.clone()),
         }
@@ -48,7 +52,7 @@ impl Subject {
 }
 
 /// What the feeds can be asked about `symbol`; `company` is the name of a share's company, where it
-/// is known.
+/// is known, and for a CoinGecko coin, whose symbol is an id, its ticker.
 pub fn subject(source: DataSource, symbol: &str, company: Option<&str>) -> Option<Subject> {
     if source.is_prediction_market() || source.is_line_chart() || source == DataSource::Custom {
         return None;
@@ -56,10 +60,42 @@ pub fn subject(source: DataSource, symbol: &str, company: Option<&str>) -> Optio
     if source == DataSource::Formula || source.open_interest_of(symbol).is_some() {
         return None;
     }
+    // A pool's token may carry any ticker, and a builder's market on Hyperliquid too: news by
+    // that ticker would be about something else.
+    if source == DataSource::DexScreener || source.is_builder_market(symbol) {
+        return None;
+    }
+    let coin = |ticker: &str| {
+        (!ticker.is_empty()).then(|| Subject::Coin {
+            ticker: ticker.to_uppercase(),
+        })
+    };
+    if source == DataSource::CoinGecko {
+        return company.and_then(coin);
+    }
     if let Some(option) = source.option(symbol) {
         return Some(Subject::Share {
             ticker: option.root,
         });
+    }
+    let quoted = |symbol: String| Some(Subject::Quoted { symbol });
+    if source == DataSource::Yahoo {
+        // `^GSPC`, `GC=F`, `JPY=X`.
+        if symbol.starts_with('^') || symbol.contains('=') {
+            return quoted(symbol.to_uppercase());
+        }
+        // `BTC-USD`, `SUI20947-USD`; a share class (`BRK-B`) has no currency after the dash.
+        if let Some((base, quote)) = symbol.split_once('-')
+            && is_currency(&quote.to_uppercase())
+        {
+            return coin(base.trim_end_matches(|c: char| c.is_ascii_digit()));
+        }
+    }
+    // Alpaca writes only its crypto pairs with a slash.
+    if source == DataSource::Alpaca
+        && let Some((base, _)) = symbol.split_once('/')
+    {
+        return coin(base);
     }
     if source.is_us_stock(symbol) {
         let ticker = source.base_asset(symbol).to_uppercase().replace('-', ".");
@@ -74,7 +110,6 @@ pub fn subject(source: DataSource, symbol: &str, company: Option<&str>) -> Optio
     if source.crypto_cap(symbol).is_some() {
         return None;
     }
-    let quoted = |symbol: String| Some(Subject::Quoted { symbol });
     if source == DataSource::Yahoo
         && (source.index(symbol).is_some() || source.contract(symbol).is_some())
     {
@@ -84,11 +119,18 @@ pub fn subject(source: DataSource, symbol: &str, company: Option<&str>) -> Optio
         .multiple_of(symbol)
         .unwrap_or_else(|| source.base_asset(symbol))
         .to_uppercase();
-    if let Some(future) = commodity(&base) {
+    // On a coin exchange the letters an index or a commodity goes by are a coin's (`SPX`,
+    // `GOLD`), but for the metals' own codes.
+    let exchange = Exchange::of(source);
+    if let Some(future) = commodity(&base)
+        && (exchange.is_none() || METAL_CODES.contains(&base.as_str()))
+    {
         return quoted(future.to_owned());
     }
-    if let Some(found) = index_named(&base) {
-        return quoted(found.symbol.to_owned());
+    if exchange.is_none()
+        && let Some(found) = index_named(&base)
+    {
+        return quoted(found.to_owned());
     }
     let kind = source.syminfo_kind(symbol);
     // A forex broker's pairs are of no kind of their own to `syminfo_kind`, which says crypto.
@@ -104,12 +146,62 @@ pub fn subject(source: DataSource, symbol: &str, company: Option<&str>) -> Optio
             symbol: format!("{pair}=X"),
         });
     }
+    // A broker's `EURUSD` (Deriv writes `frxEURUSD`) spells both sides of a pair.
+    let spelled = base.strip_prefix("FRX").unwrap_or(&base);
+    if exchange.is_none()
+        && spelled.len() == 6
+        && spelled.is_ascii()
+        && is_currency(&spelled[..3])
+        && is_currency(&spelled[3..])
+    {
+        return quoted(format!("{spelled}=X"));
+    }
     // A market counted in thousands (`1000PEPE`) is news about the coin.
-    let ticker = match Exchange::of(source) {
+    let ticker = match exchange {
         Some(exchange) => exchange.coin_of(&base).to_owned(),
         None => base,
     };
-    (kind == "crypto" && !ticker.is_empty()).then_some(Subject::Coin { ticker })
+    // Off the coin exchanges, "crypto" is also what is said of anything unclassed (a broker's
+    // `CORN`): only a coin the app knows is taken for one there.
+    let known = exchange.is_some()
+        || source.market_class(symbol) == Some(Class::Crypto)
+        || well_known::COINS.iter().any(|coin| coin.ticker == ticker);
+    if kind == "crypto" && known {
+        coin(&ticker)
+    } else {
+        None
+    }
+}
+
+/// The codes of the spot metals, which no coin trades as.
+const METAL_CODES: [&str; 4] = ["XAU", "XAG", "XPT", "XPD"];
+
+fn is_currency(code: &str) -> bool {
+    matches!(
+        code,
+        "USD"
+            | "EUR"
+            | "JPY"
+            | "GBP"
+            | "CHF"
+            | "CAD"
+            | "AUD"
+            | "NZD"
+            | "SEK"
+            | "NOK"
+            | "DKK"
+            | "PLN"
+            | "HUF"
+            | "CZK"
+            | "TRY"
+            | "ZAR"
+            | "MXN"
+            | "HKD"
+            | "SGD"
+            | "CNH"
+            | "CNY"
+            | "ILS"
+    )
 }
 
 /// The US future whose news a spot metal or an energy CFD follows.
@@ -127,15 +219,22 @@ fn commodity(base: &str) -> Option<&'static str> {
     })
 }
 
-/// The index a CFD on it is named after (`US500`, `NAS100`, `SPX500`).
-fn index_named(base: &str) -> Option<&'static StockIndex> {
-    let base = match base {
-        "SPX500" => "SPX",
-        "US30" | "DJ30" | "WS30" => "DJI",
-        "DE30" | "DE40" | "GER30" | "GER40" => "DAX",
-        "UK100" => "FTSE",
-        "JP225" | "JPN225" => "N225",
-        other => other,
-    };
-    index::matching(base).find(|found| found.is_ticker(base))
+/// Yahoo's symbol of the index a CFD on it is named after (`US500`, `NAS100`, `DE30`).
+fn index_named(base: &str) -> Option<&'static str> {
+    Some(match base {
+        "SPX500" => "^GSPC",
+        "US30" | "DJ30" | "WS30" => "^DJI",
+        "DE30" | "DE40" | "GER30" | "GER40" => "^GDAXI",
+        "UK100" => "^FTSE",
+        "JP225" | "JPN225" => "^N225",
+        "FR40" | "FRA40" => "^FCHI",
+        "EU50" => "^STOXX50E",
+        "HK33" | "HK50" => "^HSI",
+        "AU200" | "AUS200" => "^AXJO",
+        other => {
+            return index::matching(other)
+                .find(|found| found.is_ticker(other))
+                .map(|found| found.symbol);
+        }
+    })
 }

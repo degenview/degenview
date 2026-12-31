@@ -6,9 +6,13 @@ pub mod stream;
 #[cfg(test)]
 mod tests;
 
+use crate::model::news::{Subject, subject};
+use crate::service::discovery::coin_index;
+use crate::service::discovery::names::stock_company;
 use crate::service::net::http::{self, Retry};
 use degenview_market::alpaca::NewsPage;
 use degenview_market::error::{ErrorKind, ProviderError};
+use degenview_market_core::DataSource;
 use degenview_market_core::market::well_known;
 use degenview_market_core::news::{Article, NewsFeed};
 
@@ -46,6 +50,17 @@ fn signed_in<T>(answer: Result<T, ProviderError>) -> Result<Option<T>, Error> {
         Err(error) if error.kind == ErrorKind::MissingKey => Ok(None),
         Err(error) => Err(failure(error)),
     }
+}
+
+/// What the feeds can be asked about a market, with what the app knows of its name. Does not block,
+/// so a frame may ask.
+pub fn subject_of(source: DataSource, symbol: &str) -> Option<Subject> {
+    let known = if source == DataSource::CoinGecko {
+        coin_index::cached_symbol_for_id(symbol)
+    } else {
+        stock_company(source, symbol)
+    };
+    subject(source, symbol, known.as_deref())
 }
 
 /// What Yahoo's search finds written about `query`.

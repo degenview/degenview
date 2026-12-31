@@ -7,6 +7,7 @@ use std::time::Instant;
 struct Fake {
     signed_out: bool,
     broken: bool,
+    coin: Option<String>,
     revision: Mutex<u64>,
     asked: Mutex<Vec<String>>,
 }
@@ -27,11 +28,11 @@ fn story(id: &str, feed: NewsFeed, published_ms: i64) -> Article {
 impl Feeds for Fake {
     fn alpaca(&self, _: &[String], page: Option<&str>) -> Result<Option<NewsPage>, Error> {
         lock(&self.asked).push(format!("alpaca {page:?}"));
-        if self.broken {
-            return Err(Error("down".to_owned()));
-        }
         if self.signed_out {
             return Ok(None);
+        }
+        if self.broken {
+            return Err(Error("down".to_owned()));
         }
         let (id, published_ms, next) = match page {
             None => ("new", 200, Some("2".to_owned())),
@@ -56,7 +57,7 @@ impl Feeds for Fake {
     }
 
     fn coin_name(&self, _: &str) -> Option<String> {
-        None
+        self.coin.clone()
     }
 
     fn alpaca_stamp(&self) -> Option<KeyStamp> {
@@ -127,14 +128,57 @@ fn a_list_without_alpaca_still_has_the_other_feeds() {
 }
 
 #[test]
-fn a_list_no_feed_could_fill_says_so() {
-    let host = NewsHost::new(Arc::new(Fake {
+fn a_list_no_feed_could_fill_says_so_signed_in_or_not() {
+    for signed_out in [false, true] {
+        let host = NewsHost::new(Arc::new(Fake {
+            broken: true,
+            signed_out,
+            ..Fake::default()
+        }));
+        let ctx = egui::Context::default();
+        // Signed out, Alpaca's login is not asked about, so the fake answers without failing.
+        let news = look_until(&host, &ctx, |news| !news.loading);
+        assert!(news.failed, "signed out: {signed_out}");
+    }
+}
+
+#[test]
+fn a_coins_name_is_learnt_though_the_search_for_it_fails() {
+    let fake = Fake {
         broken: true,
+        coin: Some("Bitcoin".to_owned()),
         ..Fake::default()
-    }));
-    let ctx = egui::Context::default();
-    let news = look_until(&host, &ctx, |news| !news.loading);
-    assert!(news.failed);
+    };
+    let ask = Ask::Yahoo(Subject::Coin {
+        ticker: "BTC".to_owned(),
+    });
+    let fetched = fetch(&fake, &ask, None);
+    assert!(fetched.answer.is_err());
+    assert_eq!(fetched.coin, Some(("BTC".to_owned(), "Bitcoin".to_owned())));
+}
+
+#[test]
+fn a_newest_page_that_reaches_nothing_held_starts_the_list_over() {
+    let page = |ids: &[(&str, i64)]| -> Vec<Article> {
+        ids.iter()
+            .map(|(id, at)| story(id, NewsFeed::Alpaca, *at))
+            .collect()
+    };
+    let held_ids =
+        |held: &Held| -> Vec<String> { held.articles.iter().map(|a| a.id.clone()).collect() };
+    let mut held = Held::default();
+    held.refresh(page(&[("b", 2), ("a", 1)]), Some("2".to_owned()));
+    held.paged = true;
+    held.next = Some("9".to_owned());
+    // It reaches `b`: what was paged for stays.
+    held.refresh(page(&[("c", 3), ("b", 2)]), Some("2".to_owned()));
+    assert_eq!(held_ids(&held), ["c", "b", "a"]);
+    assert_eq!(held.next.as_deref(), Some("9"));
+    // It reaches nothing: between it and `c` are stories only paging finds.
+    held.refresh(page(&[("z", 90), ("y", 80)]), Some("2".to_owned()));
+    assert_eq!(held_ids(&held), ["z", "y"]);
+    assert_eq!(held.next.as_deref(), Some("2"));
+    assert!(!held.paged);
 }
 
 #[test]

@@ -120,34 +120,63 @@ struct Answer {
     articles: Vec<Article>,
     /// The next older page, where the feed has pages.
     next: Option<String>,
-    /// A coin's ticker and name, learnt while asking.
-    coin: Option<(String, String)>,
     /// Whether Alpaca had a login to ask with; `None` from the other feeds.
     signed_in: Option<bool>,
+    /// Nobody was asked: no login, or a coin with no name to search for.
+    skipped: bool,
 }
 
-fn fetch(feeds: &dyn Feeds, ask: &Ask, page: Option<&str>) -> Result<Answer, Error> {
+/// What asking came to.
+struct Fetched {
+    /// A coin's ticker and name, learnt on the way, whatever became of the request.
+    coin: Option<(String, String)>,
+    answer: Result<Answer, Error>,
+}
+
+fn fetch(feeds: &dyn Feeds, ask: &Ask, page: Option<&str>) -> Fetched {
+    let coin = match ask {
+        Ask::Yahoo(Subject::Coin { ticker }) => {
+            feeds.coin_name(ticker).map(|name| (ticker.clone(), name))
+        }
+        _ => None,
+    };
+    let answer = request(
+        feeds,
+        ask,
+        coin.as_ref().map(|(_, name)| name.as_str()),
+        page,
+    );
+    Fetched { coin, answer }
+}
+
+fn request(
+    feeds: &dyn Feeds,
+    ask: &Ask,
+    coin: Option<&str>,
+    page: Option<&str>,
+) -> Result<Answer, Error> {
     let mut answer = Answer::default();
     match ask {
         Ask::Alpaca(tickers) => {
             let found = feeds.alpaca(tickers, page)?;
             answer.signed_in = Some(found.is_some());
+            answer.skipped = found.is_none();
             if let Some(found) = found {
                 answer.articles = found.articles;
                 answer.next = found.next;
             }
         }
-        Ask::Yahoo(subject) => {
-            let name = match subject {
-                Subject::Coin { ticker } => feeds.coin_name(ticker).inspect(|name| {
-                    answer.coin = Some((ticker.clone(), name.clone()));
-                }),
-                _ => None,
-            };
-            if let Some(term) = subject.search_term(name.as_deref()) {
+        Ask::Yahoo(subject) => match subject.search_term(coin) {
+            Some(term) => {
                 answer.articles = feeds.yahoo(&term)?;
+                if let Subject::Coin { ticker } = subject {
+                    answer
+                        .articles
+                        .retain(|article| feed::tags_coin(article, ticker));
+                }
             }
-        }
+            None => answer.skipped = true,
+        },
         Ask::Publication(feed) => answer.articles = feeds.publication(*feed)?,
     }
     Ok(answer)
@@ -162,18 +191,39 @@ struct Held {
     paged: bool,
     answered: bool,
     failed: bool,
+    /// The last answer came of asking nobody, so it says nothing about whether news can be had.
+    skipped: bool,
     /// Failures in a row, of the newest stories and of older pages.
     failures: u32,
     older_failures: u32,
     looked_ms: i64,
     due_ms: i64,
-    pending: Option<Pending<Result<Answer, Error>>>,
-    older: Option<Pending<Result<Answer, Error>>>,
+    pending: Option<Pending<Fetched>>,
+    older: Option<Pending<Fetched>>,
     /// Not before this is a failed older page asked for again.
     older_due_ms: i64,
 }
 
 impl Held {
+    /// Takes the newest stories. A page with more behind it that reaches none of the held ones
+    /// leaves a hole before them, so they are let go and paged for again.
+    fn refresh(&mut self, articles: Vec<Article>, next: Option<String>) {
+        let apart = !articles.is_empty()
+            && !self.articles.is_empty()
+            && !articles
+                .iter()
+                .any(|new| self.articles.iter().any(|held| held.id == new.id));
+        if next.is_some() && apart {
+            self.articles.clear();
+            self.paged = false;
+            self.older = None;
+        }
+        self.add(articles);
+        if !self.paged {
+            self.next = next;
+        }
+    }
+
     /// Adds `articles`, a newer copy of a story replacing the held one.
     fn add(&mut self, articles: Vec<Article>) {
         let new: HashSet<&str> = articles.iter().map(|article| article.id.as_str()).collect();
@@ -263,11 +313,7 @@ impl NewsHost {
             loading: asks
                 .iter()
                 .any(|ask| !held(ask).is_some_and(|h| h.answered)),
-            failed: articles.is_empty()
-                && !asks.is_empty()
-                && asks
-                    .iter()
-                    .all(|ask| held(ask).is_some_and(|h| h.answered && h.failed)),
+            failed: articles.is_empty() && all_failed(asks.iter().map(held)),
             more: alpaca.is_some_and(|held| held.next.is_some()),
             loading_more: alpaca.is_some_and(|held| held.older.is_some()),
             older_failed: alpaca.is_some_and(|held| held.older_failures > 0),
@@ -300,13 +346,18 @@ impl NewsHost {
     fn keep_fresh(&self, ctx: &egui::Context, state: &mut State, ask: &Ask, now: i64) -> i64 {
         let held = state.held.entry(ask.clone()).or_default();
         held.looked_ms = now;
-        let lost = || Err(Error("the request was lost".to_owned()));
-        if let Some(answer) = held.pending.as_mut().and_then(|p| p.poll_or(lost)) {
+        let lost = || Fetched {
+            coin: None,
+            answer: Err(Error("the request was lost".to_owned())),
+        };
+        if let Some(fetched) = held.pending.as_mut().and_then(|p| p.poll_or(lost)) {
             held.pending = None;
             held.answered = true;
-            held.failed = answer.is_err();
+            held.failed = fetched.answer.is_err();
+            held.skipped = fetched.answer.as_ref().is_ok_and(|answer| answer.skipped);
+            state.coins.extend(fetched.coin);
             state.generation += 1;
-            match answer {
+            match fetched.answer {
                 Ok(answer) => {
                     let fresh = match (ask, answer.signed_in) {
                         (_, Some(false)) => RETRY_MS,
@@ -315,11 +366,7 @@ impl NewsHost {
                     };
                     held.due_ms = now + fresh;
                     held.failures = 0;
-                    held.add(answer.articles);
-                    if !held.paged {
-                        held.next = answer.next;
-                    }
-                    state.coins.extend(answer.coin);
+                    held.refresh(answer.articles, answer.next);
                     state.signed_in = answer.signed_in.unwrap_or(state.signed_in);
                 }
                 Err(error) => {
@@ -329,10 +376,10 @@ impl NewsHost {
                 }
             }
         }
-        if let Some(answer) = held.older.as_mut().and_then(|p| p.poll_or(lost)) {
+        if let Some(fetched) = held.older.as_mut().and_then(|p| p.poll_or(lost)) {
             held.older = None;
             state.generation += 1;
-            match answer {
+            match fetched.answer {
                 Ok(answer) => {
                     held.paged = true;
                     held.older_failures = 0;
@@ -402,6 +449,19 @@ impl NewsHost {
             }
         })
     }
+}
+
+/// Whether every feed has answered and every one that was really asked failed.
+fn all_failed<'a>(held: impl Iterator<Item = Option<&'a Held>>) -> bool {
+    let mut any = false;
+    for held in held {
+        match held {
+            Some(held) if held.answered && held.skipped => {}
+            Some(held) if held.answered && held.failed => any = true,
+            _ => return false,
+        }
+    }
+    any
 }
 
 /// How long after a failure a feed is asked again: twice as long after each one more in a row.

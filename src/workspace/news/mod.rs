@@ -8,7 +8,7 @@ use super::ChartWorkspace;
 use crate::clock::now_ms;
 use crate::host::news::NewsHost;
 use crate::model::news::{NewsFilters, Query, Scope, Subject, feed};
-use crate::service::discovery::names::stock_company;
+use crate::service::news::subject_of as market_subject;
 use crate::ui::news::Mark;
 use crate::ui::news::panel::{self, Action, PanelState};
 use crate::ui::{self, ChartCard, NewsRequest};
@@ -17,8 +17,7 @@ use eframe::egui;
 
 /// What the feeds can be asked about `instrument`.
 fn subject_of(instrument: &InstrumentId) -> Option<Subject> {
-    let company = stock_company(instrument.source, &instrument.symbol);
-    crate::model::news::subject(instrument.source, &instrument.symbol, company.as_deref())
+    market_subject(instrument.source, &instrument.symbol)
 }
 
 /// Gives a card the story its news marker shows. A chart that marks none asks for none.

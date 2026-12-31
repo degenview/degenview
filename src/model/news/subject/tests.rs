@@ -1,5 +1,7 @@
 use super::*;
-use DataSource::{Alpaca, Binance, Oanda, Polymarket, Tiingo, Yahoo};
+use DataSource::{
+    Alpaca, Binance, CoinGecko, Deriv, Hyperliquid, MetaTrader, Oanda, Polymarket, Tiingo, Yahoo,
+};
 
 fn of(source: DataSource, symbol: &str) -> Option<Subject> {
     subject(source, symbol, None)
@@ -74,4 +76,37 @@ fn yahoo_is_asked_in_the_words_it_answers_to() {
     );
     assert_eq!(term(Binance, "BTCUSDT", None), None);
     assert_eq!(term(Oanda, "XAU_USD", None).as_deref(), Some("GC=F"));
+}
+
+#[test]
+fn a_symbol_is_not_taken_for_what_it_only_spells() {
+    assert_eq!(of(Yahoo, "JPY=X"), quoted("JPY=X"));
+    assert_eq!(of(Yahoo, "BTC-USD"), coin("BTC"));
+    assert_eq!(of(Yahoo, "SUI20947-USD"), coin("SUI"));
+    assert_eq!(of(Alpaca, "BTC/USD"), coin("BTC"));
+    // Coins that share an index's or a commodity's letters.
+    assert_eq!(of(Binance, "SPXUSDT"), coin("SPX"));
+    assert_eq!(of(Binance, "XAUUSDT"), quoted("GC=F"));
+    assert_eq!(of(Oanda, "DE30_EUR"), quoted("^GDAXI"));
+    assert_eq!(of(Oanda, "JP225_USD"), quoted("^N225"));
+    assert_eq!(of(Oanda, "CORN_USD"), None);
+    assert_eq!(of(MetaTrader, "EURUSD"), quoted("EURUSD=X"));
+    assert_eq!(of(Deriv, "frxEURUSD"), quoted("EURUSD=X"));
+    assert_eq!(of(Hyperliquid, "xyz:NVDA"), None);
+    // A CoinGecko symbol is an id, so its ticker has to be told.
+    assert_eq!(of(CoinGecko, "bitcoin"), None);
+    assert_eq!(subject(CoinGecko, "bitcoin", Some("btc")), coin("BTC"));
+}
+
+#[test]
+fn a_foreign_share_of_unknown_company_is_asked_for_only_with_an_exchange_suffix() {
+    let term = |symbol: &str| {
+        Subject::Listing {
+            symbol: symbol.to_owned(),
+            company: None,
+        }
+        .search_term(None)
+    };
+    assert_eq!(term("SIE.DE").as_deref(), Some("SIE.DE"));
+    assert_eq!(term("T"), None);
 }

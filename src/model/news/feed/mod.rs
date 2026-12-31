@@ -20,6 +20,12 @@ const NAMESAKES: [&str; 5] = [
     "Ethereum Name Service",
 ];
 
+/// Tickers that headlines write in capitals for something else.
+const WORDS: [&str; 16] = [
+    "ACT", "ALL", "API", "CEO", "CPI", "DAO", "ETF", "FED", "GAS", "GDP", "IPO", "NFT", "ONE",
+    "SEC", "USA", "USD",
+];
+
 /// The names feeds write a coin by, by its ticker.
 pub type CoinNames = HashMap<String, String>;
 
@@ -50,8 +56,10 @@ fn names_ticker(article: &Article, ticker: &str) -> bool {
         .any(|named| named.eq_ignore_ascii_case(ticker))
 }
 
-/// Whether a headline names a coin: its ticker as written (`LINK`, not `link`) or its name in any
-/// case, as a word of its own that does not begin another coin's name.
+/// Whether a headline names a coin: its name in any case, as a word of its own that does not
+/// begin another coin's name, or its ticker as written (`LINK`, not `link`). A ticker of one or two
+/// letters (`U.S.` would be the coins `U` and `S`), or one of [`WORDS`], counts only when marked as
+/// a ticker: `$S`, `(S)`.
 pub fn mentions(headline: &str, ticker: &str, name: Option<&String>) -> bool {
     let words = |text: &str| -> Vec<String> {
         text.split(|c: char| !c.is_alphanumeric())
@@ -59,8 +67,15 @@ pub fn mentions(headline: &str, ticker: &str, name: Option<&String>) -> bool {
             .map(str::to_owned)
             .collect()
     };
+    let marked = headline.contains(&format!("({ticker})"))
+        || headline.split_whitespace().any(|word| {
+            word.trim_end_matches(|c: char| !c.is_alphanumeric())
+                .strip_prefix('$')
+                == Some(ticker)
+        });
     let headline = words(headline);
-    if headline.iter().any(|word| word == ticker) {
+    let plain = ticker.len() > 2 && !WORDS.contains(&ticker) && ticker != "AI";
+    if marked || plain && headline.iter().any(|word| word == ticker) {
         return true;
     }
     let Some(name) = name else {
@@ -86,6 +101,17 @@ pub fn mentions(headline: &str, ticker: &str, name: Option<&String>) -> bool {
         })
 }
 
+/// Whether Yahoo tags `article` with the coin trading as `ticker` (`SUI-USD`, `SUI20947-USD`). Its
+/// search by a coin's name also answers a company of that name or ticker.
+pub fn tags_coin(article: &Article, ticker: &str) -> bool {
+    article.tickers.iter().any(|tag| {
+        tag.strip_suffix("-USD").is_some_and(|base| {
+            base.trim_end_matches(|c: char| c.is_ascii_digit())
+                .eq_ignore_ascii_case(ticker)
+        })
+    })
+}
+
 /// `articles` newest first, each once. A story two feeds carry is kept as the one with more of it,
 /// listed at the first of their publications.
 pub fn merge(articles: impl IntoIterator<Item = Article>) -> Vec<Article> {
@@ -98,7 +124,9 @@ pub fn merge(articles: impl IntoIterator<Item = Article>) -> Vec<Article> {
             .then_with(|| a.id.cmp(&b.id))
     });
     let mut ids = HashSet::new();
-    let mut headlines: HashMap<String, usize> = HashMap::new();
+    // By headline: where the story is kept, and when its newest copy appeared. The window is
+    // measured from that one, or a headline that comes back daily would be one story forever.
+    let mut headlines: HashMap<String, (usize, i64)> = HashMap::new();
     let mut kept: Vec<Article> = Vec::with_capacity(all.len());
     for article in all {
         if !ids.insert(article.id.clone()) {
@@ -111,9 +139,8 @@ pub fn merge(articles: impl IntoIterator<Item = Article>) -> Vec<Article> {
             .flat_map(char::to_lowercase)
             .collect();
         match headlines.get(&key).copied() {
-            Some(at)
-                if !key.is_empty()
-                    && kept[at].published_ms - article.published_ms <= SAME_STORY_MS =>
+            Some((at, newest))
+                if !key.is_empty() && newest - article.published_ms <= SAME_STORY_MS =>
             {
                 let mut other = article;
                 if other.body.len() > kept[at].body.len() {
@@ -125,7 +152,7 @@ pub fn merge(articles: impl IntoIterator<Item = Article>) -> Vec<Article> {
                 }
             }
             _ => {
-                headlines.insert(key, kept.len());
+                headlines.insert(key, (kept.len(), article.published_ms));
                 kept.push(article);
             }
         }

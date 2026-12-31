@@ -126,3 +126,47 @@ fn a_chart_marks_only_a_story_of_the_last_day() {
     assert!(latest(&stories, 1_001 + LATEST_MS).is_none());
     assert!(latest(&[], 0).is_none());
 }
+
+#[test]
+fn a_ticker_that_reads_as_something_else_counts_only_when_marked() {
+    assert!(!mentions("U.S. SEC delays a ruling", "S", None));
+    assert!(!mentions("S&P 500 hits A new high", "A", None));
+    assert!(!mentions("AI stocks rally", "AI", None));
+    assert!(!mentions("A spot ETF is filed", "ETF", None));
+    assert!(mentions("Sonic ($S) jumps", "S", None));
+    assert!(mentions("Sleepless AI (AI) listed", "AI", None));
+    assert!(mentions("XRP breaks out", "XRP", None));
+}
+
+#[test]
+fn a_company_is_not_tagged_as_the_coin_it_shares_a_ticker_with() {
+    let mut article = story(
+        "y",
+        NewsFeed::Yahoo,
+        "Sun Communities insider sold shares",
+        1,
+        "",
+    );
+    article.tickers = vec!["SUI".to_owned()];
+    assert!(!tags_coin(&article, "SUI"));
+    article.tickers = vec!["SUI20947-USD".to_owned()];
+    assert!(tags_coin(&article, "SUI"));
+    article.tickers = vec!["BTC-USD".to_owned()];
+    assert!(tags_coin(&article, "BTC"));
+}
+
+#[test]
+fn a_headline_that_comes_back_daily_stays_a_story_of_its_day() {
+    const HOUR: i64 = 3_600_000;
+    let all = [100, 80, 60].map(|hour| {
+        story(
+            &hour.to_string(),
+            NewsFeed::Alpaca,
+            "Daily wrap",
+            hour * HOUR,
+            "",
+        )
+    });
+    let kept = merge(all);
+    assert_eq!(kept.len(), 2);
+}
