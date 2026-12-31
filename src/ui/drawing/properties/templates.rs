@@ -174,7 +174,7 @@ impl DrawingProperties {
         }
         kit::menu_separator(ui);
         if kit::menu_item(ui, Icon::Check, &text.make_default, true, false) {
-            match templates.set_default(tool, &self.style()) {
+            match self.make_default(templates) {
                 Ok(()) => self.say(
                     tr!(
                         "New {tool} drawings start with this style",
@@ -212,6 +212,16 @@ impl DrawingProperties {
         template.apply_to(&mut self.draft);
     }
 
+    /// Makes the look on show the tool's default.
+    pub(super) fn make_default(
+        &mut self,
+        templates: &mut DrawingTemplateStore,
+    ) -> Result<(), String> {
+        templates.set_default(self.tool, &self.style())?;
+        self.default_chosen = true;
+        Ok(())
+    }
+
     /// Forgets the tool's default. The look on show stays on the drawing, and OK must not
     /// remember it again.
     pub(super) fn forget_default(
@@ -220,6 +230,7 @@ impl DrawingProperties {
     ) -> Result<(), String> {
         templates.reset_default(self.tool)?;
         self.look_baseline = self.draft.style().copied();
+        self.default_chosen = true;
         Ok(())
     }
 

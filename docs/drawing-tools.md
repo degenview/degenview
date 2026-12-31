@@ -634,11 +634,24 @@ in, on the Trendline and Ray). Picking 4 px in the floating toolbar, or in the S
 tab, makes the next trend line 4 px; the colour stuck the same way. It is per tool (a ray stayed at
 its own 2 px until its thickness was changed, then kept the 3 px picked), leaves drawings already on
 the chart as they are and survives a reload. Here `ChartWorkspace::remember_restyle` writes the
-restyled drawing's whole `DrawingStyle` as the tool's default: from the toolbar and Paste style
-(`DrawingCommand::Style`) and from the dialog on OK when its user chose a look there
-(`DrawingProperties::has_new_look`; moving an anchor or editing the text is none, and after Forget
-default only a later change counts). `DrawingTemplateStore::remember` compares with the stored
-defaults, not a tab's copy of them.
+restyled drawing's whole `DrawingStyle` as the tool's default. A restyle is a
+`DrawingCommand::Style`: from the toolbar, Paste style, and the dialog on OK when its user chose a
+look there (`DrawingProperties::has_new_look`; moving an anchor or editing the text is none, and
+after Forget default only a later change counts). A toolbar restyle of several selected drawings sets
+no default (`remember: false`). `DrawingTemplateStore::remember` compares with the stored defaults, not
+a tab's copy of them.
+
+**Taking a restyle back is a restyle too** (measured on TradingView's Trading Platform demo,
+2026-12-31, on a trend line). Undo gives the next line the look it puts back on the drawing, not the
+default from before: with a line at 4 px and the default at 1 px, set that line to 3 px and undo, and
+the next line is 4 px. Redo gives it 3 px again. So the undo step records which drawings got a
+chosen look (`DrawingPatch::restyling`), and stepping through it either way remembers what it puts
+on them; undoing a move, an add, a delete, a restyle of several or an edit that is no restyle (an MCP
+client's) changes no default. The dialog's Cancel does the same after a look was changed in it: with a 4 px line and a
+2 px default, pick 1 px and Cancel, and the next line is 4 px. Cancel without a change leaves the
+default alone, and so does Cancel after "Make default" or "Forget default" there
+(`DrawingProperties::cancel_restores_look`; those two have no TradingView twin and are not undone).
+
 **Inferred, not probed:** that every other style field
 (dash, extension, heads, text style) is kept the same way, which follows from TradingView saving the
 drawing's properties; Reset and Forget default in the dialog's template menu still work.
@@ -651,7 +664,7 @@ a 130 px outer width. A heading restores the card spacing it tightens for its su
 keeps the height of the tallest tab seen so switching tabs does not resize the dialog.
 
 A press outside the dialog closes it and keeps the edits, as OK does; Cancel and Escape discard
-them. As on TradingView (measured 2026-12-27, signed in, on Trendline: plain, Extend and Template
+them (see above for what that leaves the tool's default at). As on TradingView (measured 2026-12-27, signed in, on Trendline: plain, Extend and Template
 menus, colour picker, template name prompt), one press outside closes an open menu, picker,
 calendar or template question together with the dialog. A press on one of those is a press on the
 dialog. The calendar and the replace question were not measured there; they follow the same rule.

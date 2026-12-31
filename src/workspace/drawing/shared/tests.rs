@@ -1,7 +1,8 @@
 use super::*;
 use crate::model::drawings::groups::Item;
 use crate::model::drawings::synced::{FIRST_ID, Reach};
-use crate::model::{Drawing, DrawingCommand};
+use crate::model::drawings::template::style_for;
+use crate::model::{Drawing, DrawingCommand, Tool};
 use crate::workspace::PersistedWorkspace;
 use crate::workspace::test_support::{
     chart_with_drawings, drawing_ids, empty_workspace, rectangle,
@@ -119,6 +120,39 @@ fn an_edit_or_removal_on_one_chart_reaches_the_others() {
     workspace.apply_drawing_commands(second, vec![DrawingCommand::Remove(drawn)]);
     assert!(ids(&workspace, chart).is_empty());
     assert!(stored(&workspace).is_empty());
+}
+
+/// A shared drawing's restyle is a step like any other: taking it back takes the tool's default
+/// along, on whichever chart it was made.
+#[test]
+fn undoing_a_shared_drawings_restyle_takes_the_tools_default_along() {
+    let ctx = egui::Context::default();
+    let (mut workspace, chart) = sharing(Reach::Global, &[]);
+    let second = another_chart(&mut workspace);
+    let drawn = draw(&mut workspace, chart, 300);
+    let next_width = |workspace: &mut ChartWorkspace| {
+        let defaults = workspace.drawing_templates().defaults().clone();
+        style_for(Tool::Rectangle, &defaults).stroke.width
+    };
+    let before = next_width(&mut workspace);
+    let mut wide = workspace.chart_data(second).unwrap().drawings[0].clone();
+    let mut style = *wide.style().expect("style");
+    style.stroke.width = before + 4.0;
+    wide.set_style(style);
+    workspace.apply_drawing_commands(
+        second,
+        vec![DrawingCommand::Style {
+            id: drawn,
+            drawing: wide,
+            remember: true,
+        }],
+    );
+    assert_eq!(next_width(&mut workspace), before + 4.0);
+
+    workspace.undo(&ctx);
+    assert_eq!(next_width(&mut workspace), before);
+    workspace.redo(&ctx);
+    assert_eq!(next_width(&mut workspace), before + 4.0);
 }
 
 #[test]
