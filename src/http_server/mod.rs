@@ -15,6 +15,18 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
+/// Whether a server lets go of its port when stopped. `stop_one` starts one, stops it and says
+/// whether the port it had could be bound again; it is asked ten times, and half must succeed.
+///
+/// A port can be taken although the server closed it: the system gave it to another program, or a
+/// child process another test is starting holds a copy of the socket until it runs its own program
+/// (with processes started without pause, one try in seven). A server that keeps its port has it
+/// taken every time, and one that does not wait for it to close nearly every time.
+#[cfg(test)]
+pub fn port_is_freed(mut stop_one: impl FnMut() -> bool) -> bool {
+    (0..10).filter(|_| stop_one()).count() >= 5
+}
+
 /// Where a request came from, put in its extensions by [`serve_with`] for the bearer check. The
 /// TCP peer (and whether that is this machine), not anything the request says about itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
