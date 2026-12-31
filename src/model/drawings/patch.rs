@@ -366,6 +366,7 @@ mod tests {
                 time_ms: 1,
                 price: 2.0,
             },
+            pane: None,
         };
         drawings.push(ruler.clone());
         step.revert(&mut drawings).expect("undone");

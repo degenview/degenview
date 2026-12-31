@@ -322,8 +322,8 @@ impl PriceAlertDraft {
         unscheduled.then(|| {
             tr_n!(
                 maximum_age_secs(source) / 60,
-                "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Data Sources.",
-                "This series has no update schedule, so only a value from the last {count} minutes can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
+                "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Custom Sources.",
+                "This series has no update schedule, so only a value from the last {count} minutes can set off an alert. Set “New data expected every” in Settings ▸ Custom Sources."
             )
         })
     }

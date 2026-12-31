@@ -6,6 +6,14 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// The commit this build came from (`-dirty` when it had uncommitted changes), set by `build.rs`.
 /// Shown in Settings ▸ About and crash reports for bug reports; nothing else reads it.
 pub const BUILD_ID: &str = env!("DEGENVIEW_BUILD_ID");
+/// The window's application id (Wayland `app_id`, X11 class): what a Linux launcher or taskbar
+/// matches to the `.desktop` file, and so to its icon. Windows notifications use it as the
+/// AppUserModelID. Permanent; see `docs/flatpak.md`.
+pub const APP_ID: &str = "es.nico.degenview";
+/// The PNG of the app icon with its corners rounded, shared by the window icon and Windows
+/// notifications.
+#[cfg(not(target_os = "macos"))]
+pub const APP_ICON_PNG: &[u8] = include_bytes!("../assets/brand/DegenView-512-rounded.png");
 /// The CloudKit container iCloud Sync uses, as the signed entitlements name it.
 pub const ICLOUD_CONTAINER: &str = "iCloud.es.nico.degenview";
 

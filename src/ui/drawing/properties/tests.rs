@@ -71,6 +71,7 @@ fn a_ruler_and_an_unreadable_row_have_no_properties() {
             time_ms: 1,
             price: 2.0,
         },
+        pane: None,
     };
     assert!(DrawingProperties::new(1, &ruler).is_none());
     assert!(DrawingProperties::new(1, &Drawing::Unreadable(serde_json::Value::Null)).is_none());
@@ -188,6 +189,88 @@ fn escape_cancels_and_return_applies_the_working_copy() {
     };
     assert_eq!(applied.text(), "edited");
     assert_eq!(applied.id(), 1);
+}
+
+#[test]
+fn a_press_outside_the_dialog_applies_whatever_is_open_and_one_in_it_does_not() {
+    use crate::ui::render_tests::Clicker;
+    /// Opens something with `open`, then presses outside once.
+    fn check(
+        what: &str,
+        mut dialog: DrawingProperties,
+        mut store: DrawingTemplateStore,
+        open: impl FnOnce(&mut Clicker, &mut dyn FnMut(&mut egui::Ui)),
+    ) {
+        let mut screen = Clicker::new(eframe::egui::vec2(1200.0, 900.0));
+        let outcomes = std::cell::RefCell::new(Vec::new());
+        let mut body = |ui: &mut eframe::egui::Ui| {
+            // As the workspace does, the dialog is gone once it ends.
+            if outcomes.borrow().is_empty() {
+                match dialog.show(ui.ctx(), &mut store) {
+                    Outcome::Open => {}
+                    ended => outcomes.borrow_mut().push(ended),
+                }
+            }
+        };
+        screen.frame(Vec::new(), &mut body);
+        screen.frame(Vec::new(), &mut body);
+        open(&mut screen, &mut body);
+        assert!(
+            outcomes.borrow().is_empty(),
+            "{what}: pressed in the dialog"
+        );
+        screen.click_at(egui::pos2(20.0, 20.0), &mut body);
+        assert!(
+            matches!(outcomes.borrow().first(), Some(Outcome::Apply(_))),
+            "{what}: one press outside"
+        );
+        assert!(!screen.popup_open(), "{what}: nothing is left open");
+    }
+    let rectangle = || DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
+
+    check("nothing open", rectangle(), templates(), |_, _| {});
+
+    check(
+        "colour picker",
+        rectangle(),
+        templates(),
+        |screen, mut body| {
+            screen.click(tr!("Fill color"), &mut body);
+            assert!(screen.popup_open());
+            // On the picker itself, where it reaches past the dialog or not.
+            screen.click(tr!("Fill color"), &mut body);
+            screen.click(tr!("Fill color"), &mut body);
+        },
+    );
+
+    let mut dialog = rectangle();
+    dialog.tab = Tab::Coordinates;
+    check("calendar", dialog, templates(), |screen, mut body| {
+        let date = screen
+            .words()
+            .into_iter()
+            .find(|word| word.contains("2023"))
+            .expect("a date field");
+        screen.click_text(&date, &mut body);
+        screen.click_text("15", &mut body);
+    });
+
+    check(
+        "template menu",
+        rectangle(),
+        templates(),
+        |screen, mut body| {
+            screen.click(tr!("Template"), &mut body);
+            assert!(screen.popup_open());
+        },
+    );
+
+    let (dialog, store, _) = prompting("Zone");
+    check("replace question", dialog, store, |screen, mut body| {
+        screen.click(tr!("Save"), &mut body);
+        let title = tr!("Replace “{name}”?", name = "Zone");
+        screen.click_text(&title, &mut body);
+    });
 }
 
 #[test]

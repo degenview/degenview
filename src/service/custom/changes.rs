@@ -50,6 +50,14 @@ pub fn version(symbol: &str) -> Version {
 /// theirs together: it grows with a change to any of them. The default for a market that reads
 /// none.
 pub fn version_of(source: DataSource, symbol: &str) -> Version {
+    // Another broker clock makes every bar read from MetaTrader wrong.
+    if source == DataSource::MetaTrader {
+        let epoch = degenview_market_core::market::metatrader::epoch();
+        return Version {
+            any: epoch,
+            restated: epoch,
+        };
+    }
     source
         .own_series(symbol)
         .iter()

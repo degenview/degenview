@@ -237,11 +237,7 @@ fn the_toggle_counts_the_price_charts_rows_only_and_a_single_one_goes_unnumbered
     at(&mut harness, "Osc");
 
     harness.indicators.show_ema = true;
-    assert_eq!(
-        find(&mut harness, "Osc"),
-        None,
-        "folding hides the pane's row"
-    );
+    at(&mut harness, "Osc");
     for count in ["1", "2"] {
         assert_eq!(
             find(&mut harness, count),
@@ -259,13 +255,51 @@ fn the_toggle_counts_the_price_charts_rows_only_and_a_single_one_goes_unnumbered
 }
 
 #[test]
-fn removing_the_last_price_row_unfolds_the_panes() {
+fn folding_hides_the_price_rows_and_keeps_every_panes_row() {
+    let mut harness = with_ema();
+    let id = harness.card.add_pine_instance(None, "Saved name", PANE);
+    wait_for_run(&mut harness, id);
+    at(&mut harness, "EMA");
+    at(&mut harness, "Osc");
+    let toggle = harness.card.legend_toggle.expect("a toggle").center();
+    tap(&mut harness, toggle);
+    assert!(harness.card.legend_collapsed());
+    assert_eq!(find(&mut harness, "EMA"), None, "the price row is folded");
+    at(&mut harness, "Osc");
+    at(&mut harness, "14");
+
+    // The toggle unfolds it again.
+    let toggle = harness.card.legend_toggle.expect("a toggle").center();
+    tap(&mut harness, toggle);
+    assert!(!harness.card.legend_collapsed());
+    at(&mut harness, "EMA");
+    at(&mut harness, "Osc");
+}
+
+#[test]
+fn every_pane_writes_its_row_however_low_it_is() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let ids = [0; 4].map(|_| harness.card.add_pine_instance(None, "Saved name", PANE));
+    for id in ids {
+        wait_for_run(&mut harness, id);
+    }
+    // Charts as low as a grid's cells, where the panes are squeezed towards their title strips.
+    for height in 160..=320 {
+        harness.size.y = height as f32;
+        let (drawn, _) = harness.draw();
+        let rows = drawn.texts.iter().filter(|(_, text, _)| text == "Osc");
+        assert_eq!(rows.count(), 4, "on a chart {height} high");
+    }
+}
+
+#[test]
+fn removing_the_last_price_row_takes_the_toggle_away() {
     let mut harness = with_ema();
     let id = harness.card.add_pine_instance(None, "Saved name", PANE);
     wait_for_run(&mut harness, id);
     let toggle = harness.card.legend_toggle.expect("a toggle").center();
     tap(&mut harness, toggle);
-    assert_eq!(find(&mut harness, "Osc"), None);
+    at(&mut harness, "Osc");
 
     // No price row is left to hang a toggle on, so nothing may stay folded.
     harness.indicators.show_ema = false;
@@ -292,6 +326,72 @@ fn the_chart_under_the_legend_sees_no_pointer() {
             x += 3.0;
         }
     }
+}
+
+/// Presses at `from`, drags to `to` and lets go there; what the chart reported with the pointer at
+/// `to` and the button still down.
+fn drag(harness: &mut Harness, from: Pos2, to: Pos2) -> ChartPointer {
+    harness.pointer = Some(from);
+    harness.frame();
+    harness.button = Some(true);
+    harness.frame();
+    for step in 1..=6 {
+        harness.pointer = Some(from + (to - from) * (step as f32 / 6.0));
+        harness.frame();
+    }
+    let held = harness.frame().1;
+    harness.button = Some(false);
+    harness.frame();
+    harness.frame();
+    held
+}
+
+#[test]
+fn a_drawing_dragged_over_the_legend_is_finished() {
+    let mut harness = with_ema();
+    let row = at(&mut harness, "EMA");
+    let plot = row + Vec2::new(200.0, 160.0);
+    harness.tool = crate::model::Tool::TrendLine;
+    // Let go on a row.
+    let held = drag(&mut harness, plot, row);
+    assert_eq!(harness.commands.len(), 1, "the line ends on the row");
+    assert!(!held.on_control, "the chart still has the pointer");
+    assert!(held.crosshair(1).is_some());
+
+    // Across a row and out again, which draws another.
+    harness.pointer = Some(plot);
+    harness.frame();
+    harness.button = Some(true);
+    harness.frame();
+    for at in [row, row + Vec2::new(120.0, 90.0)] {
+        harness.pointer = Some(at);
+        harness.frame();
+        harness.frame();
+    }
+    harness.button = Some(false);
+    harness.frame();
+    assert_eq!(harness.commands.len(), 2);
+
+    // Placed by clicks: the second one lands on the row, and the row does not answer it.
+    tap(&mut harness, plot);
+    harness.pointer = Some(row);
+    for _ in 0..3 {
+        assert!(!harness.frame().1.on_control);
+    }
+    harness.tap = true;
+    let clicked = harness.frame().1;
+    assert_eq!(
+        harness.commands.len(),
+        3,
+        "the line ends where it was clicked"
+    );
+    assert!(clicked.overlay_action.is_none());
+    harness.draw();
+
+    // A press on a row is the row's, wherever it is let go.
+    let held = drag(&mut harness, row, plot);
+    assert!(held.on_control);
+    assert_eq!(harness.commands.len(), 3, "nothing is drawn from a row");
 }
 
 #[test]

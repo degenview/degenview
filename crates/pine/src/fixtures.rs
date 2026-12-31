@@ -9,7 +9,9 @@ use crate::compiler::{self, NoLibraries};
 use crate::runtime::session::Session;
 use crate::runtime::support::{SecurityDataProvider, SecurityKey};
 use crate::syntax::token::Limits;
+use crate::time::bucket;
 use degenview_market_core::Kline;
+use degenview_market_core::market::bucket::Grid;
 
 pub const START_MS: i64 = 1_700_000_000_000;
 pub const MINUTE_MS: i64 = 60_000;
@@ -41,7 +43,9 @@ pub fn bars(count: usize, spacing_ms: i64) -> Vec<Kline> {
         .collect()
 }
 
-/// Serves the requested symbol as a walk at the requested interval.
+/// Serves the requested symbol as a walk at the requested interval, its candles opening where an
+/// exchange opens them: months and weeks on the calendar, not every 30 or 7 days from the chart's
+/// first bar.
 struct WalkData {
     start_ms: i64,
     end_ms: i64,
@@ -49,15 +53,25 @@ struct WalkData {
 
 impl SecurityDataProvider for WalkData {
     fn candles(&self, key: &SecurityKey) -> Option<Vec<Kline>> {
-        let interval_ms = (key.interval * 1000.0) as i64;
-        if interval_ms <= 0 {
+        let seconds = key.interval;
+        if (seconds * 1000.0) as i64 <= 0 {
             return None;
         }
-        let count = ((self.end_ms - self.start_ms) / interval_ms + 2) as usize;
-        let mut walk = bars(count, interval_ms);
-        for bar in &mut walk {
-            bar.open_time -= START_MS - self.start_ms;
-            bar.close_time -= START_MS - self.start_ms;
+        let mut spans = Vec::new();
+        let mut open = bucket::start(Grid::Utc, self.start_ms, seconds);
+        loop {
+            let end = bucket::end(Grid::Utc, open, seconds);
+            spans.push((open, end));
+            // One candle past the chart's last bar.
+            if open > self.end_ms {
+                break;
+            }
+            open = end;
+        }
+        let mut walk = bars(spans.len(), MINUTE_MS);
+        for (bar, (open, end)) in walk.iter_mut().zip(spans) {
+            bar.open_time = open;
+            bar.close_time = end;
         }
         Some(walk)
     }

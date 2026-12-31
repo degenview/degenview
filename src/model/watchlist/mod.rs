@@ -2,6 +2,7 @@
 //! Pure data and invariants — no persistence, no UI. `WatchlistStore` (Stage 6a)
 //! wraps these and decides how they are saved.
 
+pub mod chart_price;
 pub mod daily_change;
 pub mod layout;
 pub mod quote;
@@ -10,7 +11,7 @@ pub mod text;
 use crate::clock::now_ms;
 use crate::i18n::{tr, tr_c};
 use degenview_market_core::market::asset_name::company_name;
-use degenview_market_core::market::{contract, crypto_cap, index, well_known};
+use degenview_market_core::market::{crypto_cap, well_known};
 use degenview_market_core::{DataSource, InstrumentId};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -443,13 +444,13 @@ impl WatchlistSection {
 /// What a stock's row is called: the company without the security its listing appends
 /// ("Apple Inc. Common Stock" is "Apple Inc."). A listing that is only the ticker takes the name
 /// of a well-known company, else stays the ticker.
-fn stock_name(listed: &str, ticker: &str) -> String {
+fn stock_name(source: DataSource, listed: &str, ticker: &str) -> String {
     // An index, a future or a currency pair is no company: it has one name, whatever the caller
     // read it from.
-    if let Some(index) = index::find(ticker) {
+    if let Some(index) = source.index(ticker) {
         return index.name.to_owned();
     }
-    if let Some(contract) = contract::find(ticker) {
+    if let Some(contract) = source.contract(ticker) {
         return contract.name.to_owned();
     }
     let listed = listed.trim();
@@ -522,13 +523,13 @@ impl WatchlistInstrument {
             (symbol.to_owned(), String::new(), Some(symbol.to_owned()))
         } else {
             match source {
-                source if source.lists_stocks() => {
+                source if source.is_named_by_listing(full_symbol) => {
                     let name = match symbol.split_once(" — ") {
                         Some((_, company)) => company.to_owned(),
                         None => symbol.to_owned(),
                     };
                     (
-                        stock_name(&name, full_symbol),
+                        stock_name(source, &name, full_symbol),
                         full_symbol.to_uppercase(),
                         None,
                     )
@@ -586,7 +587,10 @@ impl WatchlistInstrument {
     /// A stock whose name is only its ticker: it was saved before anything said the company.
     pub fn is_named_by_ticker(&self) -> bool {
         self.card.is_none()
-            && self.instrument.source.lists_stocks()
+            && self
+                .instrument
+                .source
+                .is_named_by_listing(&self.instrument.symbol)
             && self
                 .name
                 .trim()
@@ -762,7 +766,7 @@ impl Watchlist {
             if item.instrument.source != DataSource::Alpaca || item.card.is_some() {
                 continue;
             }
-            let name = stock_name(&item.name, &item.instrument.symbol);
+            let name = stock_name(item.instrument.source, &item.name, &item.instrument.symbol);
             if name != item.name {
                 item.name = name;
                 changed = true;
@@ -1826,6 +1830,10 @@ mod tests {
 
     #[test]
     fn hyperliquid_search_hit_splits_ticker_and_alias_preserving_case() {
+        // dxFeed's indices are named by its list, as its shares are.
+        let index =
+            WatchlistInstrument::from_market(DataSource::DxFeed, "SPX — S&P 500 Index", "SPX");
+        assert_eq!((&*index.name, &*index.label), ("S&P 500 Index", "SPX"));
         let spx = WatchlistInstrument::from_market(
             DataSource::Hyperliquid,
             "xyz:SP500 — S&P 500 (SPX)",

@@ -17,7 +17,9 @@ use crate::model::drawings::groups::{self, Item, Node, Place};
 use crate::model::drawings::synced::Reach;
 use crate::model::overlay::{OverlayId, OverlayList};
 use crate::model::pine::instance::PineInstance;
+use crate::model::timezone::bar_timestamp;
 use crate::model::{BuiltIn, IndicatorConfig, IndicatorKey, Tool};
+use degenview_market_core::market::bucket::Grid;
 use std::borrow::Cow;
 use std::collections::HashSet;
 
@@ -120,6 +122,8 @@ pub struct Inputs<'a> {
     pub drawings: &'a [Drawing],
     /// How the chart writes a price.
     pub price: PriceFormat,
+    /// The chart's grid when its bars are days or longer.
+    pub daily: Option<Grid>,
 }
 
 /// Every row, each written and each group summed up once. Every row of a group is listed whether
@@ -262,8 +266,11 @@ pub fn rows(inputs: &Inputs, filter: &str) -> Vec<Row> {
 /// What writing a drawing's row needs.
 struct Writer {
     price: PriceFormat,
+    daily: Option<Grid>,
     /// A drawing from a newer version is numbered among those, by id.
     unreadable: Vec<u64>,
+    /// The scripts, whose panes hold drawings: a drawing on one says whose.
+    scripts: Vec<(u64, String)>,
 }
 
 impl Writer {
@@ -277,7 +284,13 @@ impl Writer {
         unreadable.sort_unstable();
         Self {
             price: inputs.price,
+            daily: inputs.daily,
             unreadable,
+            scripts: inputs
+                .scripts
+                .iter()
+                .map(|script| (script.id, script.name.clone()))
+                .collect(),
         }
     }
 
@@ -298,7 +311,18 @@ impl Writer {
             });
         }
         let tool = drawing.tool().filter(|_| !drawing.is_ruler())?;
-        let (label, detail) = self.words(drawing, tool);
+        let (label, mut detail) = self.words(drawing, tool);
+        // A drawing on an indicator's pane says which: its values are the indicator's.
+        if let Some((_, name)) = drawing
+            .pane()
+            .and_then(|pane| self.scripts.iter().find(|(id, _)| *id == pane))
+        {
+            detail = if detail.is_empty() {
+                name.clone()
+            } else {
+                format!("{detail} · {name}")
+            };
+        }
         Some(Row {
             detail,
             name: drawing
@@ -350,18 +374,18 @@ impl Writer {
                 format!("{from} → {to}")
             }
         });
-        let time = crate::format::timestamp(first.time_ms);
+        let time = bar_timestamp(first.time_ms, self.daily);
         match (own, price) {
             (Some(own), price) => (own, price.unwrap_or(time)),
-            (None, Some(price)) => (price, date_of(first.time_ms)),
+            (None, Some(price)) => (price, date_of(first.time_ms, self.daily)),
             (None, None) => (time, String::new()),
         }
     }
 }
 
-/// `YYYY-MM-DD` in UTC, as the drawings' own time tags are.
-fn date_of(time_ms: i64) -> String {
-    let mut text = crate::format::timestamp(time_ms);
+/// `YYYY-MM-DD` of the bar, as the drawing's axis tag dates it.
+fn date_of(time_ms: i64, daily: Option<Grid>) -> String {
+    let mut text = bar_timestamp(time_ms, daily);
     text.truncate("YYYY-MM-DD".len());
     text
 }

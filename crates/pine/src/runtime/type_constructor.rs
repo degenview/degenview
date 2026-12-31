@@ -84,20 +84,18 @@ impl Session {
         Ok(Some(RuntimeValue::Ref(RefKind::Object, id)))
     }
 
-    /// Evaluates `expression` in `library`'s scope (a type's field default), or the script's when nil.
-    fn eval_in_library(
+    /// Evaluates `expression`, a default of a type's field or a function's parameter, in the scope
+    /// that declares it: `library`'s, or the script's when none.
+    pub(crate) fn eval_in_library(
         &mut self,
         expression: &Expression,
         library: Option<&str>,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
         let saved_scope = context.scope.clone();
-        let saved_locals = context.locals.clone();
         context.scope = library.map(str::to_owned);
-        context.locals = library.map(|_| Default::default());
         let result = self.eval(expression, context);
         context.scope = saved_scope;
-        context.locals = saved_locals;
         result
     }
 }

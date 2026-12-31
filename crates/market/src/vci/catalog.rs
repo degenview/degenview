@@ -1,6 +1,8 @@
 //! Vietcap's list of markets (the public listing endpoint) and the search over it: by ticker
 //! and by company name, since a Vietnamese company's name is not spelled by its ticker. The
-//! headline indices are not in the listing, so they are carried here and always found.
+//! indices and the index futures are not in the listing, so they are carried here and always
+//! found. They are added to the list as it is read, not to the cached copy, so a build that
+//! learns of one finds it at once.
 
 use super::wire::USER_AGENT;
 use super::{LISTING_URL, Vci};
@@ -11,6 +13,7 @@ use crate::venue::search::{
     Cut, Found, NAME_SEPARATOR, NamedAssets, SearchResult, StockListing, SymbolSearch,
 };
 use degenview_market_core::DataSource;
+use degenview_market_core::market::contract;
 use degenview_market_core::market::grammar;
 use degenview_market_core::market::grammar::vci;
 use degenview_market_core::market::search_text::normalize;
@@ -53,7 +56,7 @@ fn needle(query: &str) -> String {
     grammar::of(DataSource::Vci).listed_as(&normalize(query))
 }
 
-/// The headline indices, which the listing does not carry.
+/// The headline indices, with the names VCI's own lists give them.
 fn indices() -> Vec<Instrument> {
     vci::HEADLINE_INDICES
         .iter()
@@ -72,6 +75,26 @@ fn all_indices() -> Vec<Instrument> {
     listed
 }
 
+/// The markets the listing does not carry: every index and every index future.
+fn unlisted() -> Vec<Instrument> {
+    let mut unlisted = all_indices();
+    unlisted.extend(
+        contract::listed_by(DataSource::Vci)
+            .map(|future| Instrument::new(future.symbol, future.name)),
+    );
+    unlisted
+}
+
+/// [`unlisted`] without what `listed` already carries, so a market is found once.
+fn missing_from(listed: &[Instrument]) -> Vec<Instrument> {
+    let seen: std::collections::HashSet<String> =
+        listed.iter().map(|i| i.ticker.to_uppercase()).collect();
+    unlisted()
+        .into_iter()
+        .filter(|instrument| !seen.contains(&instrument.ticker.to_uppercase()))
+        .collect()
+}
+
 impl SymbolSearch for Vci {
     fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
         let needle = needle(query);
@@ -79,8 +102,10 @@ impl SymbolSearch for Vci {
             return Ok(Found::none());
         }
         let listed = self.catalog.get(|| self.download_instruments())?;
+        let unlisted = missing_from(&listed);
         let hits = listed
             .iter()
+            .chain(&unlisted)
             .filter(|instrument| instrument.matches(&needle))
             .map(Instrument::hit)
             .collect();
@@ -92,7 +117,7 @@ impl SymbolSearch for Vci {
         if needle.is_empty() {
             return Found::none();
         }
-        let hits = all_indices()
+        let hits = unlisted()
             .iter()
             .filter(|instrument| instrument.matches(&needle))
             .map(Instrument::hit)
@@ -106,8 +131,10 @@ impl NamedAssets for Vci {
         self.catalog
             .get(|| self.download_instruments())
             .map(|listed| {
+                let unlisted = missing_from(&listed);
                 listed
                     .iter()
+                    .chain(&unlisted)
                     .filter(|instrument| !instrument.name.is_empty())
                     .map(|instrument| (instrument.ticker.to_uppercase(), instrument.name.clone()))
                     .collect()
@@ -118,34 +145,32 @@ impl NamedAssets for Vci {
 
 impl Vci {
     /// What Vietcap lists `ticker` as, for a chart's header and a watchlist row saved by its
-    /// ticker alone: the company, from the same list the search reads. The listing names no
-    /// exchange. `None` for a ticker it does not list; a list that cannot be had is an error, so
-    /// the lookup is asked again.
+    /// ticker alone: the company, from the same list the search reads, or the name of an index or
+    /// future, which needs no list. The listing names no exchange. `None` for a ticker it does not
+    /// list; a list that cannot be had is an error, so the lookup is asked again.
     pub fn stock_listing(&self, ticker: &str) -> Result<Option<StockListing>, ProviderError> {
         let ticker = ticker.trim();
+        let named = |instruments: &[Instrument]| {
+            instruments
+                .iter()
+                .find(|instrument| instrument.ticker.eq_ignore_ascii_case(ticker))
+                .filter(|instrument| !instrument.name.is_empty())
+                .map(|instrument| StockListing {
+                    company: instrument.name.clone(),
+                    exchange: None,
+                })
+        };
+        if let Some(listing) = named(&unlisted()) {
+            return Ok(Some(listing));
+        }
         let listed = self.catalog.get(|| self.download_instruments())?;
-        Ok(listed
-            .iter()
-            .find(|instrument| instrument.ticker.eq_ignore_ascii_case(ticker))
-            .filter(|instrument| !instrument.name.is_empty())
-            .map(|instrument| StockListing {
-                company: instrument.name.clone(),
-                exchange: None,
-            }))
+        Ok(named(&listed))
     }
 
     fn download_instruments(&self) -> Result<Vec<Instrument>, ProviderError> {
         let request = Request::get(LISTING_URL).headers(&[("User-Agent", USER_AGENT)]);
         let body = self.http.fetch(DataSource::Vci, &request)?;
-        let mut listed = parse_instruments(&body)?;
-        let mut seen: std::collections::HashSet<String> =
-            listed.iter().map(|i| i.ticker.to_uppercase()).collect();
-        for index in all_indices() {
-            if seen.insert(index.ticker.to_uppercase()) {
-                listed.push(index);
-            }
-        }
-        Ok(listed)
+        parse_instruments(&body)
     }
 }
 

@@ -22,7 +22,7 @@ use crate::model::annotation::table::MAX_CELL_CHARS;
 use crate::model::drawings::style::{HorizontalAlign, TextStyle};
 use crate::model::{Caps, Drawing, DrawingCommand, Geometry};
 use crate::ui::{chart::series, kit, theme};
-use eframe::egui::{self, Align, Align2, Event, FontId, Id, Key, Margin, Order, Pos2, Stroke, Ui};
+use eframe::egui::{self, Align, Align2, Event, FontId, Id, Key, Margin, Pos2, Stroke, Ui};
 
 /// How close (px) a click must be to the text's box to be on it. Almost none: the text sits a few
 /// pixels from its line, and a click on the line itself is the line's (a double-click there opens
@@ -72,6 +72,12 @@ pub(super) struct TextEditing {
 }
 
 impl TextEditing {
+    /// The pane of the draft: `Some(pane)` when the text is not on the chart yet, `None` when it
+    /// is (its drawing says where it stands).
+    pub(super) fn draft_pane(&self) -> Option<Option<u64>> {
+        self.draft.as_ref().map(Drawing::pane)
+    }
+
     /// The draft as it looks with the text typed so far, so a box grows as it is typed into.
     /// `None` once the drawing is on the chart.
     pub(super) fn preview(&self) -> Option<Drawing> {
@@ -306,7 +312,7 @@ impl DrawingLayer {
             || frame.keys_blocked
             || self.menu.is_some()
             || ctx.text_edit_focused()
-            || egui::Popup::is_any_open(ctx)
+            || crate::ui::kit::focus::any_menu_open(ctx)
         {
             return;
         }
@@ -548,7 +554,7 @@ impl DrawingLayer {
             HorizontalAlign::Right => Align::RIGHT,
         };
         egui::Area::new(Id::unique("drawing-text-editor"))
-            .order(Order::Foreground)
+            .order(kit::CHART_FLOAT_ORDER)
             .pivot(Align2::CENTER_CENTER)
             .fixed_pos(editing.anchor)
             .constrain_to(proj.plot.shrink(4.0))

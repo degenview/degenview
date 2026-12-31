@@ -41,6 +41,17 @@ public func dv_sync_command(_ handle: UnsafeMutableRawPointer?, _ json: UnsafePo
     coordinator.submit(Data(bytes: json, count: length))
 }
 
+/// When CloudKit's server saved the version these system fields tag, in milliseconds; -1 when
+/// they say nothing. Reads the bytes only: no coordinator, no network.
+@_cdecl("dv_sync_server_modified")
+public func dv_sync_server_modified(_ fields: UnsafePointer<UInt8>?, _ length: Int) -> Int64 {
+    guard let fields, length > 0,
+        let record = Codec.record(fromSystemFields: Data(bytes: fields, count: length)),
+        let date = record.modificationDate
+    else { return -1 }
+    return Codec.milliseconds(date)
+}
+
 /// Stops the coordinator. After this returns no event callback fires, so Rust may free its side.
 @_cdecl("dv_sync_destroy")
 public func dv_sync_destroy(_ handle: UnsafeMutableRawPointer?) {

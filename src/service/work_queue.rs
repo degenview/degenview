@@ -14,7 +14,7 @@ use degenview_market_core::market::grammar::perpetual::split_market;
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::hash::Hash;
-use std::sync::{Arc, Mutex, OnceLock, mpsc};
+use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError, mpsc};
 
 type Job = Box<dyn FnOnce() + Send + 'static>;
 
@@ -103,6 +103,132 @@ impl WorkQueue {
         });
         Pending {
             state: State::Running(receiver),
+        }
+    }
+}
+
+/// What a job on a [`LatestQueue`] has left once the rest would wait for an allowance.
+pub type Later = Option<Job>;
+
+type FirstJob = Box<dyn FnOnce() -> Later + Send + 'static>;
+
+/// Fixed sets of workers that take the job asked for last. For work a view asks about on every
+/// frame it shows the thing ([`Self::ask_again`]): what is on screen is done before what has
+/// scrolled away, however much of that still waits.
+///
+/// A job may leave its slow part ([`Later`]) to workers of that part alone, so that nothing
+/// which can be answered at once waits behind it. It keeps its place in the order there.
+pub struct LatestQueue {
+    workers: usize,
+    later_workers: usize,
+    waiting: OnceLock<Arc<Waiting>>,
+}
+
+#[derive(Default)]
+struct Waiting {
+    asked: Mutex<Asked>,
+    arrived: Condvar,
+}
+
+/// Jobs that wait, each with the number of the last ask for it: the highest is the newest.
+#[derive(Default)]
+struct Asked {
+    first: HashMap<String, (u64, FirstJob)>,
+    later: HashMap<String, (u64, Job)>,
+    asks: u64,
+}
+
+impl Asked {
+    fn number(&mut self) -> u64 {
+        self.asks += 1;
+        self.asks
+    }
+}
+
+fn take_newest<T>(jobs: &mut HashMap<String, (u64, T)>) -> Option<(String, u64, T)> {
+    let newest = jobs.iter().max_by_key(|(_, (number, _))| *number)?;
+    let key = newest.0.clone();
+    jobs.remove_entry(&key)
+        .map(|(key, (number, job))| (key, number, job))
+}
+
+impl LatestQueue {
+    pub const fn new(workers: usize, later_workers: usize) -> Self {
+        Self {
+            workers,
+            later_workers,
+            waiting: OnceLock::new(),
+        }
+    }
+
+    /// Queues `job` under `key`, in place of one still waiting there.
+    pub fn submit(&self, key: String, job: impl FnOnce() -> Later + Send + 'static) {
+        let waiting = self.waiting.get_or_init(|| {
+            let waiting = Arc::new(Waiting::default());
+            for _ in 0..self.workers {
+                let waiting = waiting.clone();
+                std::thread::spawn(move || waiting.work_first());
+            }
+            for _ in 0..self.later_workers {
+                let waiting = waiting.clone();
+                std::thread::spawn(move || waiting.work_later());
+            }
+            waiting
+        });
+        let mut asked = lock(&waiting.asked);
+        let number = asked.number();
+        asked.later.remove(&key);
+        asked.first.insert(key, (number, Box::new(job)));
+        waiting.arrived.notify_all();
+    }
+
+    /// Puts the job waiting under `key` first; nothing to do once a worker has it.
+    pub fn ask_again(&self, key: &str) {
+        let Some(waiting) = self.waiting.get() else {
+            return;
+        };
+        let mut asked = lock(&waiting.asked);
+        let number = asked.number();
+        if let Some(job) = asked.first.get_mut(key) {
+            job.0 = number;
+        }
+        if let Some(job) = asked.later.get_mut(key) {
+            job.0 = number;
+        }
+    }
+}
+
+impl Waiting {
+    /// The next job `take` finds, waiting for one if need be.
+    fn next<T>(&self, take: impl Fn(&mut Asked) -> Option<T>) -> T {
+        let mut asked = lock(&self.asked);
+        loop {
+            if let Some(job) = take(&mut asked) {
+                return job;
+            }
+            asked = self
+                .arrived
+                .wait(asked)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+
+    fn work_first(&self) {
+        loop {
+            let (key, number, job) = self.next(|asked| take_newest(&mut asked.first));
+            // As on the other queues, a panicking job never takes its worker down.
+            let later = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job));
+            if let Ok(Some(later)) = later {
+                lock(&self.asked).later.insert(key, (number, later));
+                self.arrived.notify_all();
+            }
+        }
+    }
+
+    fn work_later(&self) {
+        loop {
+            let (_, _, job) = self.next(|asked| take_newest(&mut asked.later));
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job));
         }
     }
 }
@@ -314,6 +440,16 @@ impl<T> Pending<T> {
 /// chart's candles.
 pub static IMAGES: WorkQueue = WorkQueue::new(4);
 
+/// How many logos are looked up at once ([`ICONS`]).
+pub const ICON_LOOKUPS: usize = 8;
+/// How many of them may be waiting for CoinGecko, which answers one request every few seconds.
+const ICON_SEARCHES: usize = 2;
+
+/// Finding out which artwork a market has takes requests of its own, and a long list asks about
+/// thousands of markets: they wait here, apart from the downloads of what is already known, and
+/// the ones on screen go first.
+pub static ICONS: LatestQueue = LatestQueue::new(ICON_LOOKUPS, ICON_SEARCHES);
+
 /// Pictures for drawings are read and decoded on workers of their own, so a chart with a few large
 /// images never holds up a chart's candles.
 pub static ASSETS: WorkQueue = WorkQueue::new(2);
@@ -361,6 +497,13 @@ struct Lanes {
     /// Deriv's older pages, which may sleep up to a minute on the small allowance for old
     /// history: no chart's newest candles wait behind them.
     deriv_older: WorkQueue,
+    /// The user's MetaTrader terminal answers one question at a time, and a first download keeps
+    /// it for seconds.
+    metatrader: WorkQueue,
+    /// The user's Trader Workstation or IB Gateway keeps one connection and spaces its history
+    /// requests, and a call waits as long as the program takes to answer or to be found: no chart
+    /// of another provider waits behind it.
+    ibkr: WorkQueue,
     /// Alpaca's requests go at once while its budget has room, so as many as the general workers.
     /// The only workers that wait for it: elsewhere its requests are counted and go.
     alpaca: WorkQueue,
@@ -368,6 +511,9 @@ struct Lanes {
     /// holds up no spot chart.
     binance: WorkQueue,
     binance_futures: WorkQueue,
+    /// Twelve Data's: a few credits a minute, so a request waits its turn on the plan's budget
+    /// here and holds no worker anything else needs.
+    twelvedata: WorkQueue,
     /// A formula's candles wait on whatever its markets' venues keep to, so they take none of the
     /// workers above and may wait for a budget.
     formula: WorkQueue,
@@ -388,9 +534,12 @@ impl Lanes {
             crypto_cap: WorkQueue::new(1),
             deriv: WorkQueue::new(1),
             deriv_older: WorkQueue::new(1),
+            metatrader: WorkQueue::set_aside(2),
+            ibkr: WorkQueue::set_aside(2),
             alpaca: WorkQueue::set_aside(4),
             binance: WorkQueue::set_aside(4),
             binance_futures: WorkQueue::set_aside(4),
+            twelvedata: WorkQueue::set_aside(2),
             formula: WorkQueue::set_aside(4),
             paced_formula: WorkQueue::set_aside(2),
         }
@@ -402,6 +551,12 @@ impl Lanes {
         if source == DataSource::Formula {
             return &self.formula;
         }
+        if source == DataSource::MetaTrader {
+            return &self.metatrader;
+        }
+        if source == DataSource::Ibkr {
+            return &self.ibkr;
+        }
         match crate::service::for_source(source).info().pace {
             Some(Pace::CoinGecko) => &self.coingecko,
             Some(Pace::GeckoTerminal) => &self.geckoterminal,
@@ -410,8 +565,11 @@ impl Lanes {
             Some(Pace::CryptoCap) => &self.crypto_cap,
             Some(Pace::Deriv | Pace::DerivHistory) => &self.deriv,
             Some(Pace::Alpaca { .. }) => &self.alpaca,
-            Some(Pace::Binance { futures: true, .. }) => &self.binance_futures,
+            Some(Pace::Binance { futures: true, .. } | Pace::BinanceOpenInterest) => {
+                &self.binance_futures
+            }
             Some(Pace::Binance { .. }) => &self.binance,
+            Some(Pace::TwelveData { .. }) => &self.twelvedata,
             None => &self.general,
         }
     }
@@ -437,8 +595,14 @@ impl Lanes {
 
     /// The workers that suit a search of `source`'s provider: its lane where its host spaces
     /// requests, otherwise the search workers (a search never waits for a budget of candles).
+    /// Twelve Data's first search downloads its lists, seven requests of a budget of a few a
+    /// minute, which only its own lane's workers wait for.
     fn of_search(&self, source: DataSource) -> &WorkQueue {
-        if crate::service::is_paced(source) {
+        if crate::service::is_paced(source)
+            || source == DataSource::TwelveData
+            || source == DataSource::MetaTrader
+            || source == DataSource::Ibkr
+        {
             self.of(source)
         } else {
             &self.searches
@@ -636,6 +800,85 @@ mod tests {
         assert_eq!(all.poll(), None, "the answers are taken once");
     }
 
+    /// A job that stays with its worker until `release` is dropped, and says once it has it.
+    fn holding() -> (impl FnOnce() + Send, mpsc::Receiver<()>, mpsc::Sender<()>) {
+        let (started, is_held) = mpsc::channel();
+        let (release, held) = mpsc::channel::<()>();
+        let job = move || {
+            let _ = started.send(());
+            let _ = held.recv();
+        };
+        (job, is_held, release)
+    }
+
+    const SOON: Duration = Duration::from_secs(5);
+
+    #[test]
+    fn the_job_asked_for_last_runs_first() {
+        let queue = LatestQueue::new(1, 1);
+        let (ran, order) = mpsc::channel();
+        let (held, is_held, release) = holding();
+        queue.submit("held".into(), move || {
+            held();
+            None
+        });
+        is_held.recv_timeout(SOON).unwrap();
+
+        for name in ["a", "b", "c"] {
+            let ran = ran.clone();
+            queue.submit(name.into(), move || {
+                let _ = ran.send(name);
+                None
+            });
+        }
+        // Newest of all, and no end to the worker.
+        queue.submit("boom".into(), || panic!("a job that fails"));
+        // Shown again: ahead of everything that came after it.
+        queue.ask_again("a");
+        drop(release);
+
+        let order: Vec<_> = (0..3).map(|_| order.recv_timeout(SOON).unwrap()).collect();
+        assert_eq!(order, ["a", "c", "b"]);
+    }
+
+    #[test]
+    fn what_is_left_for_later_holds_up_no_other_job_and_keeps_its_place() {
+        let queue = LatestQueue::new(1, 1);
+        let (ran, order) = mpsc::channel();
+        let (held, is_held, release) = holding();
+        queue.submit("slow".into(), move || Some(Box::new(held)));
+        is_held.recv_timeout(SOON).unwrap();
+
+        // The worker for what comes first is free while the slow part is under way.
+        let (first_held, first_is_held, first_release) = holding();
+        queue.submit("first".into(), move || {
+            first_held();
+            None
+        });
+        first_is_held.recv_timeout(SOON).unwrap();
+
+        // Asked last, so run last: it says both others have left their slow parts behind.
+        let (handed, both_handed) = mpsc::channel();
+        queue.submit("marker".into(), move || {
+            let _ = handed.send(());
+            None
+        });
+        for name in ["older", "newer"] {
+            let ran = ran.clone();
+            queue.submit(name.into(), move || {
+                Some(Box::new(move || {
+                    let _ = ran.send(name);
+                }))
+            });
+        }
+        drop(first_release);
+        both_handed.recv_timeout(SOON).unwrap();
+        drop(release);
+
+        let order: Vec<_> = (0..2).map(|_| order.recv_timeout(SOON).unwrap()).collect();
+        assert_eq!(order, ["newer", "older"]);
+    }
+
     #[test]
     fn a_map_of_jobs_keeps_to_its_limit_and_reports_the_lost_ones() {
         let queue = WorkQueue::new(4);
@@ -773,8 +1016,13 @@ mod tests {
                 DataSource::DexScreener,
                 DataSource::Kraken,
                 DataSource::Tiingo,
+                DataSource::TwelveData,
                 DataSource::CryptoCap,
                 DataSource::Deriv,
+                // The terminal answers one question at a time.
+                DataSource::MetaTrader,
+                // So does the program, and a call waits for it to be started.
+                DataSource::Ibkr,
             ];
             let unlimited = !limited.contains(&source);
             assert_eq!(

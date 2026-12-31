@@ -482,14 +482,13 @@ fn value_field(ui: &mut egui::Ui, id: Id, label: &str, content: impl FnOnce(&mut
     // Clicking anywhere on the row, label included, focuses the field. The hit area is last
     // frame's row, registered before the contents so the currency menu still gets its clicks.
     let row_key = id.with("row");
-    if let Some(rect) = ui.data(|data| data.get_temp::<Rect>(row_key))
-        && ui
-            .interact(rect, row_key, Sense::click())
-            .on_hover_cursor(egui::CursorIcon::Text)
-            .clicked()
-    {
-        ui.memory_mut(|memory| memory.request_focus(id));
-    }
+    let row_clicked = ui
+        .data(|data| data.get_temp::<Rect>(row_key))
+        .is_some_and(|rect| {
+            ui.interact(rect, row_key, Sense::click())
+                .on_hover_cursor(egui::CursorIcon::Text)
+                .clicked()
+        });
     let response = kit::field_frame(focused)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -512,6 +511,11 @@ fn value_field(ui: &mut egui::Ui, id: Id, label: &str, content: impl FnOnce(&mut
         })
         .response;
     ui.data_mut(|data| data.insert_temp(row_key, response.rect));
+    // After the text box exists: its own press check gives up a focus taken before it, as the
+    // press was not on it.
+    if row_clicked {
+        ui.memory_mut(|memory| memory.request_focus(id));
+    }
 }
 
 fn value_section(ui: &mut egui::Ui, state: &mut PriceAlertEditorState) {
@@ -782,6 +786,23 @@ mod tests {
             sound_section(ui, &mut draft, &mut open)
         });
         assert!(draft.sound_enabled && open, "and the one after opens it");
+    }
+
+    /// A press anywhere on the row, past the typed number included, focuses the number.
+    #[test]
+    fn a_press_on_the_blank_part_of_the_value_row_focuses_the_number() {
+        use crate::ui::render_tests::Clicker;
+        let id = Id::unique("price-alert-focus-test");
+        let mut text = "65000".to_owned();
+        let mut body = |ui: &mut egui::Ui| {
+            value_field(ui, id, "Price", |ui, _| {
+                kit::plain_field(ui, id, &mut text, "0", 15.0, SEMIBOLD, 60.0);
+            });
+        };
+        let mut screen = Clicker::new(egui::vec2(480.0, 200.0));
+        screen.frame(Vec::new(), &mut body);
+        screen.click_at(egui::Pos2::new(420.0, 20.0), &mut body);
+        assert!(screen.context().memory(|memory| memory.has_focus(id)));
     }
 
     #[test]

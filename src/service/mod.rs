@@ -9,17 +9,21 @@ pub mod custom;
 pub mod depth;
 pub mod discovery;
 pub mod doji;
+pub mod dxfeed;
 pub mod editor_theme;
 pub mod fundamentals;
 pub mod fx;
+pub mod ibkr;
 pub mod image;
 pub mod keychain;
 pub mod liquidation;
 pub mod live;
 pub mod llm;
+pub mod metatrader;
 pub mod net;
 pub mod notify;
 pub mod portfolio;
+mod price_steps;
 pub mod provider_message;
 pub mod rate_wait;
 pub mod snapshot;
@@ -27,6 +31,7 @@ pub mod sound;
 pub mod stream;
 pub mod system;
 pub mod taker_flow;
+pub mod tastytrade;
 pub mod tradingview;
 pub mod update;
 pub mod watchlist_quotes;
@@ -46,6 +51,7 @@ use degenview_market_core::exchange::Exchange;
 use degenview_market_core::market::cmc::LatestReading;
 use degenview_market_core::market::oanda::OandaCredentials;
 use degenview_market_core::{DataSource, Kline, Listing, PmSeries, Timeframe, VenueSymbol};
+use std::time::Duration;
 
 /// The venue behind `source`.
 pub fn for_source(source: DataSource) -> &'static dyn Venue {
@@ -113,33 +119,44 @@ pub fn is_paced(source: DataSource) -> bool {
         .is_some_and(degenview_market::ports::http::Pace::spaces_requests)
 }
 
-/// Settings ▸ Alpaca ▸ Test Connection, with the keys typed on the page.
+/// Settings ▸ Market Data ▸ Alpaca ▸ Test Connection, with the keys typed on the page.
 pub fn alpaca_test_connection(key_id: &str, secret_key: &str) -> Result<(), ProviderError> {
     wiring::venues()
         .alpaca
         .test_connection(&AlpacaAuth::keys(key_id, secret_key))
 }
 
-/// Settings ▸ Alpaca ▸ Test Connection, with the token Alpaca's sign-in gave.
+/// Settings ▸ Market Data ▸ Alpaca ▸ Test Connection, with the token Alpaca's sign-in gave.
 pub fn alpaca_test_sign_in(access_token: &str) -> Result<(), ProviderError> {
     wiring::venues()
         .alpaca
         .test_connection(&AlpacaAuth::token(access_token))
 }
 
-/// Settings ▸ Oanda ▸ Test Connection, with the login typed on the page.
+/// Settings ▸ Market Data ▸ Oanda ▸ Test Connection, with the login typed on the page.
 pub fn oanda_test_connection(login: &OandaCredentials) -> Result<(), ProviderError> {
     wiring::venues().oanda.test_connection(login)
 }
 
-/// Settings ▸ CoinMarketCap ▸ Test Connection, with the key saved (or in the environment).
+/// Settings ▸ Market Data ▸ CoinMarketCap ▸ Test Connection, with the key saved (or in the environment).
 pub fn cmc_test_connection() -> Result<(), ProviderError> {
     wiring::venues().cmc.test_connection()
 }
 
-/// Settings ▸ Tiingo ▸ Test Connection, with the saved token.
+/// Settings ▸ Market Data ▸ Tiingo ▸ Test Connection, with the saved token.
 pub fn bitpanda_test_connection() -> Result<(), ProviderError> {
     wiring::venues().bitpanda.test_connection()
+}
+
+/// Settings ▸ Market Data ▸ Interactive Brokers ▸ Test Connection: whether Trader Workstation or IB Gateway
+/// answers where the saved connection says it listens.
+pub fn ibkr_test_connection() -> Result<(), ProviderError> {
+    wiring::venues().ibkr.test_connection()
+}
+
+/// Settings ▸ Market Data ▸ Twelve Data ▸ Test Connection, with the saved key.
+pub fn twelvedata_test_connection() -> Result<(), ProviderError> {
+    wiring::venues().twelvedata.test_connection()
 }
 
 pub fn tiingo_test_connection() -> Result<(), ProviderError> {
@@ -203,6 +220,10 @@ pub fn month_trends() -> &'static discovery::trend::TrendLoader {
 pub fn fetch_candles(request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
     let source = request.symbol.source();
     let venue = for_source(source);
+    // Not in unit tests: they share the published steps, and some ask for real markets' candles.
+    if !cfg!(test) {
+        price_steps::load(venue, request.symbol);
+    }
     // The user's own series are built whole from checked values, and may reach back before 1970,
     // which in a provider's answer is only ever a time left out.
     let fetch = |request: &CandleRequest<'_>| {
@@ -265,6 +286,13 @@ pub fn glance_klines(
     .map(normalize)
 }
 
+/// Whether a glance may ask for this market's price (`QuoteSource::glances`).
+pub fn glances_quote(source: DataSource, symbol: &str) -> bool {
+    for_source(source)
+        .quotes()
+        .is_none_or(|quotes| quotes.glances(symbol))
+}
+
 /// A chart's candles and, for a streamed source that folds its candles, the base candles the
 /// newest of them is made of.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -274,6 +302,8 @@ pub struct LiveCandles {
     /// length merge with bar by bar. Empty when the candles are native, the source has no feed or
     /// the request for them failed.
     pub bars: Vec<Kline>,
+    /// How long before this answer the provider gave the candles: zero unless they were held.
+    pub age: Duration,
 }
 
 impl From<Vec<Kline>> for LiveCandles {
@@ -281,6 +311,7 @@ impl From<Vec<Kline>> for LiveCandles {
         Self {
             candles,
             bars: Vec::new(),
+            age: Duration::ZERO,
         }
     }
 }
@@ -295,10 +326,17 @@ pub fn fetch_klines_live(
     limit: u32,
 ) -> Result<LiveCandles, ProviderError> {
     chart_series::fetch(symbol, timeframe, limit, || {
+        let asked = std::time::Instant::now();
         let candles = fetch_candles(&CandleRequest::latest(symbol, timeframe, limit as usize))?;
+        // A series that is not held was answered by this request.
+        let age = cache::age(symbol, timeframe).unwrap_or_else(|| asked.elapsed());
         let bars = symbol
             .plan(timeframe)
-            .filter(|plan| !plan.is_native() && streams_candles(symbol.listing()))
+            .filter(|plan| {
+                !plan.is_native()
+                    && streams_candles(symbol.listing())
+                    && symbol.source().streams_symbol(symbol.as_str())
+            })
             .and_then(|plan| {
                 let base = fetch_candles(&CandleRequest::latest(
                     symbol,
@@ -309,7 +347,7 @@ pub fn fetch_klines_live(
                 Some(plan.newest_bucket(&base))
             })
             .unwrap_or_default();
-        Ok(LiveCandles { candles, bars })
+        Ok(LiveCandles { candles, bars, age })
     })
 }
 
@@ -358,7 +396,7 @@ pub fn known_matches(source: DataSource, query: &str) -> Vec<SearchResult> {
 }
 
 /// What a stock source lists a stock as, company and exchange, for a chart's header. Alpaca's
-/// reads the asset list searches use, so it may download it; Yahoo's is a search and Vietcap's
+/// reads the asset list searches use, so it may download it, as Twelve Data's and dxFeed's do; Yahoo's is a search and Vietcap's
 /// and the Moscow Exchange's read the list their search uses. Never from a frame.
 pub fn stock_listing(
     source: DataSource,
@@ -369,6 +407,8 @@ pub fn stock_listing(
         DataSource::Yahoo => wiring::venues().yahoo.stock_listing(ticker),
         DataSource::Vci => wiring::venues().vci.stock_listing(ticker),
         DataSource::Moex => wiring::venues().moex.stock_listing(ticker),
+        DataSource::TwelveData => wiring::venues().twelvedata.stock_listing(ticker),
+        DataSource::DxFeed => wiring::venues().dxfeed.stock_listing(ticker),
         // No other source lists stocks: nothing is listed under its tickers.
         _ => Ok(None),
     }

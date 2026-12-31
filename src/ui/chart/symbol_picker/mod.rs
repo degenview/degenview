@@ -21,6 +21,7 @@ mod notice;
 mod offer;
 pub mod options;
 pub mod predictions;
+mod quotes;
 mod results;
 mod script;
 pub mod search;
@@ -52,12 +53,14 @@ use footer::Footer;
 use footer::market_label;
 use lookup::Lookup;
 use names::Names;
-use notice::{Notice, SettingsPage};
+use notice::Notice;
+pub(in crate::ui::chart) use notice::SettingsPage;
 use offer::{Offer, Overlay};
 use options::{Options, StrikeRow};
 use predictions::EventHead;
 use results::Rows;
 use search::{Backend, Listing, Scope, SymbolSearch};
+use std::sync::atomic::{AtomicU64, Ordering};
 use tabs::{Filter, FilterMenu};
 use watchlists::WatchlistGroup;
 
@@ -84,6 +87,7 @@ const DETAIL_MIN_WIDTH: f32 = 760.0;
 /// The search field asks for focus this many frames: the first only measures the modal.
 const FOCUS_FRAMES: u8 = 3;
 
+pub(crate) use quotes::install_quotes;
 pub(crate) use script::ScriptPick;
 
 /// What the picker asks the workspace to do.
@@ -112,6 +116,8 @@ pub enum Output {
     OpenTiingoSettings,
     /// Open Settings on the Bitpanda page; the picker stays open.
     OpenBitpandaSettings,
+    /// Open Settings on the Twelve Data page; the picker stays open.
+    OpenTwelveDataSettings,
 }
 
 /// What the picker was opened for.
@@ -216,8 +222,15 @@ pub fn quote_owner(tab: u64) -> u64 {
     (1 << 61) + tab
 }
 
+/// A quote-demand owner for each picker that prices a script's market: it has no tab of its own.
+fn next_script_quote_owner() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1 << 56);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
 pub struct SymbolPicker {
     store: SharedStore,
+    script_quote_owner: u64,
     backend: Backend,
     open: bool,
     mode: PickMode,
@@ -305,6 +318,7 @@ impl SymbolPicker {
     fn fresh(store: SharedStore, backend: Backend, caches: Caches) -> Self {
         Self {
             store,
+            script_quote_owner: next_script_quote_owner(),
             backend,
             open: false,
             mode: PickMode::Chart,
@@ -345,6 +359,13 @@ impl SymbolPicker {
     /// text selected so typing replaces it. `source` is that chart's, `None` with no chart.
     pub fn open(&mut self, current: &str, source: Option<DataSource>) {
         self.open_for(current, source, PickMode::Chart);
+    }
+
+    /// Opens the picker on what the person started typing over a chart: it is searched for at
+    /// once, and typing goes on after it.
+    pub fn open_typed(&mut self, typed: &str) {
+        self.open_for(typed, None, PickMode::Chart);
+        self.selection = Some(CCursorRange::one(CCursor::new(typed.chars().count())));
     }
 
     /// Opens the picker to add a chart: nothing is searched for at first (recent and popular
@@ -541,6 +562,7 @@ impl SymbolPicker {
                 SettingsPage::Oanda => Output::OpenOandaSettings,
                 SettingsPage::Tiingo => Output::OpenTiingoSettings,
                 SettingsPage::Bitpanda => Output::OpenBitpandaSettings,
+                SettingsPage::TwelveData => Output::OpenTwelveDataSettings,
             });
         }
         if keys.back {
@@ -714,6 +736,15 @@ impl SymbolPicker {
                 search::us_indices().into_iter().filter(in_scope).collect(),
                 Some(tr!("US indices")),
             );
+            let indian: Vec<SearchResult> = search::indian_indices()
+                .into_iter()
+                .filter(in_scope)
+                .collect();
+            if !indian.is_empty() {
+                rows.heads
+                    .push((rows.items.len(), tr!("Indian indices").to_owned()));
+                rows.items.extend(indian.into_iter().map(Item::Market));
+            }
             let caps: Vec<SearchResult> =
                 search::crypto_caps().into_iter().filter(in_scope).collect();
             if !caps.is_empty() {
@@ -748,18 +779,15 @@ impl SymbolPicker {
             .filter(in_scope)
             .collect();
         if recent.is_empty() && matches!(self.scope, Scope::Forex | Scope::Futures) {
-            // The popular markets are crypto and stocks: these tabs offer the markets Yahoo
-            // lists, which are few and all known.
+            // The popular markets are crypto and stocks: these tabs offer the futures and
+            // currency pairs of the fixed list, which are few and all known.
             let head = if self.scope == Scope::Futures {
                 tr!("Futures")
             } else {
                 tr!("Currency pairs")
             };
             Rows::of(
-                search::yahoo_contracts()
-                    .into_iter()
-                    .filter(in_scope)
-                    .collect(),
+                search::contracts().into_iter().filter(in_scope).collect(),
                 Some(head),
             )
         } else if recent.is_empty() {

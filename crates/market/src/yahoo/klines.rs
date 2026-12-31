@@ -46,9 +46,10 @@ use crate::error::{ErrorKind, ProviderError};
 use crate::venue::candles::{CandleRequest, CandleSource, Span};
 use degenview_market_core::market::bucket::{FoldPlan, Grid};
 use degenview_market_core::market::contract::ContractKind;
+use degenview_market_core::market::index::{self, IndexHours};
 use degenview_market_core::market::schedule::Schedule;
 use degenview_market_core::market::session::{self, forex};
-use degenview_market_core::market::yahoo_listing;
+use degenview_market_core::market::yahoo_listing::{self, ClosingPrint};
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
 use serde_json::Value;
 use std::ops::Range;
@@ -261,6 +262,7 @@ impl Yahoo {
         // Before the cut, which may take the day a copy was made of.
         if bar == Timeframe::DAY_1 {
             self.replace_copied_volume(symbol, &mut bars, now);
+            drop_unopened_days(symbol, &mut bars, now);
         }
         let excess = bars.len().saturating_sub(limit);
         bars.drain(..excess);
@@ -544,7 +546,7 @@ impl Yahoo {
             path_segment(symbol),
             token(bar),
             skip_weekend(grid, asked.start).div_euclid(1000),
-            (asked.end + 999).div_euclid(1000),
+            (period_end_ms(grid, asked.end) + 999).div_euclid(1000),
             grid == Grid::UsExtended,
         );
         let answer = self.send_answer(&url, Auth::Cookie)?;
@@ -563,10 +565,43 @@ impl Yahoo {
     }
 }
 
+/// Drops the days at the end whose session has not opened. Yahoo sends a day from the pre-open
+/// auction on, with the volume of the day before (seen 2026-12-28 on `RELIANCE.NS`, from 09:10
+/// for a 09:15 open).
+fn drop_unopened_days(symbol: &str, days: &mut Vec<Kline>, now: i64) {
+    let Some(schedule) = DataSource::Yahoo.schedule(symbol) else {
+        return;
+    };
+    while days
+        .last()
+        .is_some_and(|day| schedule.is_before_open(day.open_time, now))
+    {
+        days.pop();
+    }
+}
+
 /// Whether `symbol` is a share or ETF shown on its regular session, whose hours are Yahoo's own
 /// (`DataSource::own_natives`).
 fn is_session_share(symbol: &str, grid: Grid) -> bool {
     grid == Grid::UsEquities && DataSource::Yahoo.has_extended_hours(symbol)
+}
+
+/// The `period2` of a request up to `end_ms`. On a half day, a US share's request that ends at the
+/// 13:00 close or just after it, extended hours or not, has the prints after the close folded into
+/// its last bar (measured 2026-12-25, `BRK-B` of 12-24: the half hour from 12:30 says 576,350
+/// shares and a high of 588.50 for 118,316 and 587.83, at 1m, 5m, 30m and 1h alike; 12 of 40 large
+/// shares did, all listed on the NYSE). Fifteen minutes later they are bars of their own; half an
+/// hour is asked, which a regular-session grid drops and `until` keeps out of the rest.
+fn period_end_ms(grid: Grid, end_ms: i64) -> i64 {
+    const CLEAR_MS: i64 = 30 * 60_000;
+    let day = session::local_day(end_ms);
+    if matches!(grid, Grid::UsEquities | Grid::UsExtended) && session::is_early_close(day) {
+        let close = session::Exchanges::UnitedStates.close_ms(day);
+        if (close..close + CLEAR_MS).contains(&end_ms) {
+            return close + CLEAR_MS;
+        }
+    }
+    end_ms
 }
 
 /// Whether nothing traded in `bar` and its price did not move: a quiet minute, or one Yahoo made up.
@@ -617,6 +652,12 @@ fn open_ms(timeframe: Timeframe, grid: Grid, symbol: &str, stamp_ms: i64) -> i64
         // from 12:30: that is the bucket the close's own moment falls in (measured 2026-12-14,
         // five half days in two years of `AAPL` and `SPY`).
         grid.bucket_start_ms(timeframe, stamp_ms)
+    } else if let Grid::Zoned(zone) = grid
+        && zone.intraday_from_ms != 0
+        && timeframe.is_intraday()
+    {
+        // Cut from the session's open, not the clock hour.
+        grid.bucket_start_ms(timeframe, stamp_ms)
     } else if timeframe.is_intraday() {
         stamp_ms - stamp_ms.rem_euclid(timeframe.nominal_ms())
     } else if grid == Grid::WeekdayUtc {
@@ -659,8 +700,20 @@ fn take_closing_print(bars: &mut Vec<Kline>, length: Timeframe, grid: Grid) {
     *bars = kept;
 }
 
+/// What becomes of the price Yahoo stamps where a session of `symbol` shuts: its listing's rule,
+/// and an Indian index's is its shares'.
+fn closing_print(symbol: &str) -> ClosingPrint {
+    if let Some(listing) = yahoo_listing::find(symbol) {
+        return listing.closing_print;
+    }
+    match index::find(symbol).map(|index| index.hours) {
+        Some(IndexHours::Nse) => ClosingPrint::LeftOut,
+        _ => ClosingPrint::Absent,
+    }
+}
+
 /// Yahoo stamps one more price at the moment a session of `schedule` shuts
-/// ([`yahoo_listing::Listing::closing_print`]: a Saudi one, 15:00 in Riyadh), with no
+/// ([`ClosingPrint::Closes`]: a Saudi one, 15:00 in Riyadh), with no
 /// volume (measured 2026-12-15, `2222.SR`: 1m, 5m and 30m answers all end with one, a flat bar
 /// holding the closing price its daily bar closes at). No candle opens there, so it closes the
 /// session's last one, as for `^VIX`; where the answer holds no such candle it is left out.
@@ -735,6 +788,11 @@ fn parse_bars(body: &str, length: Timeframe, until: i64) -> Result<Vec<Kline>, P
     // none is drawn for them.
     let has_volume = DataSource::Yahoo.provides_volume(symbol, length);
     let grid = DataSource::Yahoo.market_grid(symbol);
+    // The exchange whose closing price Yahoo stamps as a row of its own, and what becomes of it.
+    let print = closing_print(symbol);
+    let prints_close = DataSource::Yahoo
+        .schedule(symbol)
+        .filter(|_| length.is_intraday() && print != ClosingPrint::Absent);
     let mut out = Vec::with_capacity(stamps.len());
     for (row, stamp) in stamps.iter().enumerate() {
         let (Some(stamp), Some(o), Some(h), Some(l), Some(c)) = (
@@ -746,7 +804,14 @@ fn parse_bars(body: &str, length: Timeframe, until: i64) -> Result<Vec<Kline>, P
         ) else {
             continue;
         };
-        let opened = open_ms(length, grid, symbol, stamp * 1000);
+        let stamped = stamp * 1000;
+        // Left where it is stamped, to be told apart below: a session that ends inside a bucket
+        // (India's 15:30, in the hour from 15:15) would otherwise take it for a trade.
+        let opened = if prints_close.is_some_and(|schedule| schedule.is_close(stamped)) {
+            stamped
+        } else {
+            open_ms(length, grid, symbol, stamped)
+        };
         if opened > until {
             continue;
         }
@@ -762,11 +827,14 @@ fn parse_bars(body: &str, length: Timeframe, until: i64) -> Result<Vec<Kline>, P
     }
     if length.is_intraday() {
         take_closing_print(&mut out, length, grid);
-        if let Some(listing) = yahoo_listing::find(symbol)
-            && listing.closing_print
-            && let Some(schedule) = listing.schedule
-        {
-            take_session_close_print(&mut out, length, schedule);
+        match (print, prints_close) {
+            (ClosingPrint::Closes, Some(schedule)) => {
+                take_session_close_print(&mut out, length, schedule);
+            }
+            (ClosingPrint::LeftOut, Some(schedule)) => {
+                out.retain(|bar| !schedule.is_close(bar.open_time));
+            }
+            _ => {}
         }
     }
     Ok(out)
@@ -783,6 +851,71 @@ mod tests {
 
     fn symbol(text: &str) -> VenueSymbol {
         VenueSymbol::new(DataSource::Yahoo, text)
+    }
+
+    /// As Yahoo answered `^NSEI` on 24 December 2026: hours stamped from 09:15 in Mumbai, and a
+    /// flat row at the 15:30 close that no candle takes: TradingView's hour from 15:15 closes at
+    /// the last trade, 25,263.65 that day where the row says 25,280.40.
+    #[test]
+    fn an_indian_hour_runs_from_the_open_and_leaves_the_closing_print_out() {
+        // 14:15, 15:15 and 15:30 in Mumbai.
+        let body = r#"{"chart":{"result":[{"meta":{"symbol":"^NSEI","exchangeName":"NSI",
+            "instrumentType":"INDEX","currency":"INR"},"timestamp":[1798101900,1798105500,1798106400],
+            "indicators":{"quote":[{"open":[10,11,13],"high":[12,12,13],"low":[9,10,13],
+            "close":[11,12,13],"volume":[0,0,0]}]}}],"error":null}}"#;
+        let bars = parse_bars(body, Timeframe::HOUR_1, i64::MAX).expect("bars");
+        let opens: Vec<i64> = bars.iter().map(|bar| bar.open_time).collect();
+        assert_eq!(opens, [1_798_101_900_000, 1_798_105_500_000]);
+        assert_eq!((bars[1].high, bars[1].close), (12.0, 12.0));
+    }
+
+    #[test]
+    fn the_price_now_of_an_indian_market_opens_no_candle_off_the_grid() {
+        // 11:15, then the price at 11:47:13 in Mumbai, which no row of Yahoo's has a candle for.
+        let body = r#"{"chart":{"result":[{"meta":{"symbol":"^NSEI","exchangeName":"NSI",
+            "instrumentType":"INDEX","currency":"INR"},"timestamp":[1798091100,1798093033],
+            "indicators":{"quote":[{"open":[10,14],"high":[12,14],"low":[9,14],
+            "close":[11,14],"volume":[0,0]}]}}],"error":null}}"#;
+        for (length, forming) in [
+            (Timeframe::MINUTE_5, 1_798_092_900_000_i64),
+            (Timeframe::MINUTE_30, 1_798_092_900_000),
+            // The same hour as 11:15's row, which the fetch keeps one of.
+            (Timeframe::HOUR_1, 1_798_091_100_000),
+        ] {
+            let bars = parse_bars(body, length, i64::MAX).expect("bars");
+            assert_eq!(bars[1].open_time, forming, "{length}");
+        }
+    }
+
+    #[test]
+    fn a_day_is_no_candle_before_its_session_opens() {
+        // Monday's and Tuesday's rows of an Indian share, each stamped at 09:15 in Mumbai. Yahoo
+        // sends Tuesday's from 09:00 on, with Monday's volume.
+        let monday = Rig::NOON - 12 * 3_600_000 + 225 * 60_000;
+        let tuesday = monday + DAY_MS;
+        let rows = [(monday, 1.0, 500), (tuesday, 1.0, 500)];
+        let body = answered("RELIANCE.NS", "NSI", "EQUITY", &rows).replace("USD", "INR");
+        for (before_open_min, days) in [(5, 1), (0, 2)] {
+            let rig = Rig::new();
+            let now = tuesday - before_open_min * 60_000;
+            rig.clock
+                .advance(std::time::Duration::from_millis((now - Rig::NOON) as u64));
+            rig.http.on("/v8/finance/chart/RELIANCE.NS?", &body);
+            let bars = venue(&rig).fetch_candles(&CandleRequest::between(
+                &symbol("RELIANCE.NS"),
+                Timeframe::DAY_1,
+                monday - DAY_MS,
+                tuesday + DAY_MS,
+                10,
+            ));
+            eprintln!("{:?}", rig.http.urls());
+            let bars = bars.expect("bars");
+            assert_eq!(
+                bars.len(),
+                days,
+                "{before_open_min} minutes before the open"
+            );
+        }
     }
 
     #[test]
@@ -2364,6 +2497,14 @@ mod tests {
             (last.open, last.high, last.low, last.close, last.volume),
             (358.02, 359.0, 357.46, 358.70, 300.0)
         );
+        // The half hours are asked past the close: a request that ends at it has the prints
+        // after it folded into the 12:30 half.
+        let urls = rig.http.urls();
+        let halves_url = urls.iter().find(|url| url.contains("interval=30m"));
+        assert!(
+            halves_url.is_some_and(|url| url.contains(&format!("period2={}&", day(13, 30)))),
+            "{urls:?}"
+        );
         // Its close is the session's, 13:00; the hours before it are as they came.
         assert_eq!(last.close_time + 1, day(13, 0) * 1000);
         assert_eq!(bars[0].volume, 10.0);
@@ -2374,6 +2515,24 @@ mod tests {
             false,
         );
         assert_eq!(&folded[0], last);
+    }
+
+    /// A request that ends at a half day's close, or soon after, asks half an hour past it, with
+    /// extended hours too; every other request ends where it was asked to.
+    #[test]
+    fn a_request_ending_at_a_half_days_close_reaches_past_it() {
+        // 2026-11-27, New York: 09:30, then 13:00.
+        let close = (1_795_789_800 + 210 * 60) * 1000;
+        let half_hour = 30 * 60_000;
+        for grid in [Grid::UsEquities, Grid::UsExtended] {
+            for end in [close, close + half_hour - 1] {
+                assert_eq!(period_end_ms(grid, end), close + half_hour);
+            }
+            for end in [close - 1, close + half_hour, close - 7 * DAY_MS] {
+                assert_eq!(period_end_ms(grid, end), end);
+            }
+        }
+        assert_eq!(period_end_ms(Grid::Globex, close), close);
     }
 
     /// The 2h and 4h of a half day end at the close with the price of the last half hour, not

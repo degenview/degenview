@@ -4,7 +4,7 @@
 
 use super::Vci;
 use super::catalog::parse_instruments;
-use super::wire::{parse_chart, parse_quotes};
+use super::wire::{BoardKey, parse_chart, parse_quotes};
 use crate::error::ErrorKind;
 use crate::ports::fakes::Rig;
 use crate::venue::candles::{CandleRequest, CandleSource};
@@ -70,7 +70,8 @@ fn a_missing_ohlc_field_falls_back_to_the_close() {
 const BARS: &str = r#"[{"t":["1796974980","1796975040","1796975100"],"o":["47750","47700","47600"],"h":["47850","47800","47600"],"l":["47700","47700","47600"],"c":["47700","47700","47600"],"v":["157100","91600","678500"]}]"#;
 
 fn sent_body(rig: &Rig) -> serde_json::Value {
-    serde_json::from_str(&rig.http.sent()[0].body.clone().expect("a body")).expect("json body")
+    let body = rig.http.sent().into_iter().find_map(|sent| sent.body);
+    serde_json::from_str(&body.expect("a body")).expect("json body")
 }
 
 #[test]
@@ -167,7 +168,7 @@ fn a_board_row_reads_match_and_reference_prices() {
         {"listingInfo":{"symbol":"FPT","refPrice":48000},"matchPrice":{"matchPrice":47700,"referencePrice":48000}},
         {"listingInfo":{"symbol":"VCB"},"matchPrice":51200}
     ]"#;
-    let quotes = parse_quotes(body).expect("quotes");
+    let quotes = parse_quotes(body, BoardKey::Symbol).expect("quotes");
     assert_eq!(quotes.get("FPT"), Some(&(47700.0, Some(48000.0))));
     assert_eq!(quotes.get("VCB"), Some(&(51200.0, None)));
 }
@@ -185,7 +186,7 @@ fn the_headline_indices_are_among_the_indices() {
 #[test]
 fn a_zero_reference_never_masks_the_fallback() {
     let body = r#"[{"listingInfo":{"symbol":"FPT","refPrice":0},"matchPrice":{"matchPrice":47700,"referencePrice":47600}}]"#;
-    let quotes = parse_quotes(body).expect("quotes");
+    let quotes = parse_quotes(body, BoardKey::Symbol).expect("quotes");
     assert_eq!(quotes.get("FPT"), Some(&(47700.0, Some(47600.0))));
 }
 
@@ -449,4 +450,101 @@ fn a_list_that_cannot_be_had_is_an_error_not_an_unlisted_ticker() {
     rig.http.on_raw("/get_all_tickers", 500, "broken", &[]);
     let error = venue(&rig).stock_listing("FPT").expect_err("no list");
     assert!(error.is_transient(), "{error:?}");
+}
+
+const FUTURE_CODES: &str = r#"[{"symbol":"41I1H1000"},{"symbol":"41I1H2000"}]"#;
+
+/// The board's answer for two contracts, as recorded 2026-12-19: the trade is on the contract's
+/// code, which names the rolling market it is now.
+const FUTURE_BOARD: &str = r#"[
+    {"listingInfo":{"symbol":"41I1H1000","mappingSymbol":"VN30F1M","refPrice":1747.7},
+     "matchPrice":{"symbol":"41I1H1000","matchPrice":1740,"referencePrice":1747.7}},
+    {"listingInfo":{"symbol":"41I1H2000","mappingSymbol":"VN30F2M","refPrice":1752.1},
+     "matchPrice":{"symbol":"41I1H2000","matchPrice":1739,"referencePrice":1752.1}}
+]"#;
+
+fn ask(symbols: &[&str]) -> Vec<QuoteRequest> {
+    symbols
+        .iter()
+        .map(|symbol| QuoteRequest::plain(DataSource::Vci, symbol))
+        .collect()
+}
+
+#[test]
+fn a_future_is_quoted_by_the_contract_its_rolling_name_means() {
+    let rig = Rig::new();
+    rig.http.on("/getByGroup?group=FU_INDEX", FUTURE_CODES);
+    rig.http.on("/getList", FUTURE_BOARD);
+    let fetched = venue(&rig)
+        .fetch_quotes(Market::Spot, &ask(&["VN30F1M", "VN30F2M", "VN100F1M"]))
+        .expect("quotes");
+    let quote = &fetched.outcome.quotes["VN30F2M"];
+    assert_eq!(
+        (quote.price, quote.previous_day_price),
+        (1739.0, Some(1752.1))
+    );
+    assert_eq!(fetched.outcome.quotes["VN30F1M"].price, 1740.0);
+    assert!(fetched.outcome.rejected.contains("VN100F1M"));
+    // The group is a GET: the board's is the only body sent.
+    assert_eq!(
+        sent_body(&rig),
+        serde_json::json!({ "symbols": ["41I1H1000", "41I1H2000"] })
+    );
+}
+
+#[test]
+fn a_share_asked_beside_a_future_keeps_its_own_request() {
+    let rig = Rig::new();
+    rig.http.on(
+        "/getList",
+        r#"[{"listingInfo":{"symbol":"FPT","refPrice":47750},"matchPrice":{"matchPrice":47050}}]"#,
+    );
+    rig.http.on("/getByGroup", FUTURE_CODES);
+    rig.http.on("/getList", FUTURE_BOARD);
+    let fetched = venue(&rig)
+        .fetch_quotes(Market::Spot, &ask(&["FPT", "VN30F1M"]))
+        .expect("quotes");
+    assert_eq!(fetched.outcome.quotes["FPT"].price, 47050.0);
+    assert_eq!(fetched.outcome.quotes["VN30F1M"].price, 1740.0);
+    assert_eq!(sent_body(&rig), serde_json::json!({ "symbols": ["FPT"] }));
+}
+
+#[test]
+fn an_empty_contract_group_fails_the_futures_and_rejects_none() {
+    let rig = Rig::new();
+    rig.http.on("/getByGroup", "[]");
+    let fetched = venue(&rig)
+        .fetch_quotes(Market::Spot, &ask(&["VN30F1M"]))
+        .expect("round");
+    assert!(fetched.outcome.rejected.is_empty());
+    assert_eq!(fetched.outcome.failed.len(), 1);
+    assert_eq!(rig.http.sent().len(), 1, "no board request without codes");
+}
+
+#[test]
+fn the_index_futures_are_found_and_named_though_the_listing_lacks_them() {
+    let rig = Rig::new();
+    rig.http.on("/get_all_tickers", LISTING);
+    let vci = venue(&rig);
+    let found = |query: &str| -> Vec<String> {
+        vci.search_tickers(query)
+            .expect("hits")
+            .hits
+            .into_iter()
+            .map(|hit| hit.full_symbol)
+            .collect()
+    };
+    assert_eq!(found("vn30f1m"), ["VN30F1M"]);
+    assert_eq!(found("VN100 futures").len(), 4);
+    assert_eq!(rig.http.sent().len(), 1);
+}
+
+#[test]
+fn a_future_is_known_and_named_without_the_listing() {
+    let rig = Rig::new();
+    let vci = venue(&rig);
+    assert_eq!(vci.known_tickers("vn30f").hits.len(), 4);
+    let listing = vci.stock_listing("VN30F2Q").expect("name").expect("listed");
+    assert_eq!(listing.company, "VN30 Futures, 2nd quarter");
+    assert!(rig.http.sent().is_empty());
 }

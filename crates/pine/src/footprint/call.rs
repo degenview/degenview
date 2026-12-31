@@ -260,7 +260,7 @@ impl Session {
             self.footprints.live = Some((bar.open_time, Instant::now()));
         }
         // The footprint cache above decides when its series is fetched again: no second policy.
-        let candles = self.series(key, false)?;
+        let candles = self.series(key, false, true)?;
         let found = inside(&candles);
         (!found.is_empty()).then_some((candles, found))
     }

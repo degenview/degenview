@@ -199,12 +199,16 @@ impl CandleArchiveStore {
         transaction.commit()
     }
 
-    /// Deletes every candle and span. What was requested and downloaded stays: the plan was spent
+    /// Deletes every candle and span of `source`. What was requested and downloaded stays: the plan was spent
     /// whether or not its answers are kept. The file keeps its size until [`Self::compact`].
-    pub fn delete_candles(&mut self) -> rusqlite::Result<()> {
+    pub fn delete_candles(&mut self, source: DataSource) -> rusqlite::Result<()> {
         let transaction = self.connection.transaction()?;
-        transaction.execute("DELETE FROM candle", [])?;
-        transaction.execute("DELETE FROM series", [])?;
+        let slug = source.watchlist_slug();
+        transaction.execute(
+            "DELETE FROM candle WHERE series IN (SELECT id FROM series WHERE source = ?1)",
+            [slug],
+        )?;
+        transaction.execute("DELETE FROM series WHERE source = ?1", [slug])?;
         transaction.commit()
     }
 

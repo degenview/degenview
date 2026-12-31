@@ -18,7 +18,9 @@ use crate::model::chart::moment_format;
 use crate::model::chart::price_scale::{PriceScaleMode, ScalePick};
 use crate::model::chart::sync::BarPeriod;
 use crate::model::chart::synthetic::{BarShape, Construction, SyntheticBar, SyntheticSeries};
-use crate::model::chart::viewport::{BarAxis, BarWidths, ChartViewport, PriceRange, SavedViewport};
+use crate::model::chart::viewport::{
+    BarAxis, BarWidths, ChartViewport, PriceRange, SavedViewport, VerticalViewport,
+};
 use crate::model::paper::PaperOrderSide;
 use crate::model::pine::instance::{PineInstance, VisualOrder};
 use crate::model::{
@@ -34,11 +36,11 @@ use crate::ui::chart::price_text;
 use crate::ui::chart::scale_menu;
 use crate::ui::chart::series::{self, SeriesFrame};
 use crate::ui::chart::session_menu;
-use crate::ui::drawing::layer::{DrawingFrame, DrawingLayer, Projection, TextMeasure};
+use crate::ui::drawing::layer::{DrawingFrame, DrawingLayer, Pass, Projection, TextMeasure};
 use crate::ui::drawing::render::TimeIndex;
 use crate::ui::paper::chart_trading::{self, PaperCardState};
 use crate::ui::pine::chart_render::{self, HoverTarget, PineLayer};
-use crate::ui::pine::geometry::{OverlayExtent, VisibleBars, overlay_extent, overlay_future_bars};
+use crate::ui::pine::geometry::{OverlayExtent, VisibleBars, overlay_extent, script_future_bars};
 use crate::ui::replay::overlay::{self, ReplayChartFrame};
 use crate::ui::theme;
 use degenview_market::error::ProviderError;
@@ -161,15 +163,23 @@ pub enum HoverLevel {
 use bar_colors::BarColors;
 pub use context::ContextRequest;
 use crosshair::{CrosshairBars, READOUT_MARGIN, READOUT_PAD, READOUT_ROW_GAP};
+pub use error_state::ErrorAction;
+#[cfg(test)]
+pub use error_state::has_settings_page;
 use legend_change::BarChange;
 use live_overlays::LiveOverlays;
 use overlays::TagBand;
 use paint::VolumeBars;
 pub use plot_map::PlotMap;
+pub use plus_button::{PlusButton, PlusSpot};
 pub use points::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
+use press_claim::PressClaim;
 use price_scale::tick_step;
 pub(in crate::ui) use price_scale::{AxisTicks, PriceScale};
-use scripts::{draw_script_pane, own_scale, pane_labels, pane_tag_label, readable_pane_scale};
+use scripts::{
+    draw_script_pane, own_scale, pane_labels, pane_price_format, pane_tag_label,
+    readable_pane_scale,
+};
 pub use snapshot::{FrozenOutputs, SnapshotError, SnapshotFrame, SnapshotGeometry, SnapshotInput};
 use time_axis::{TimeAxisCache, TimeLabel};
 #[cfg(test)]
@@ -195,6 +205,8 @@ pub struct ChartPointer {
     pub rect: Option<Rect>,
     /// What a control on the overlay card or the indicator legend asked for.
     pub overlay_action: Option<indicator_action::Action>,
+    /// What a button of the error card, shown where candles would be, asked for.
+    pub error_action: Option<ErrorAction>,
     /// The pointer is on a control drawn over the plot (a header button, the legend, the overlay
     /// card, the navigation or pane buttons), which takes it from the plot.
     pub on_control: bool,
@@ -353,6 +365,9 @@ pub struct ChartCard {
     quoted_decimals: Option<u8>,
     /// Whether the market last drawn is written in units (`DataSource::quoted_in_units`).
     quoted_in_units: bool,
+    /// What one point of the market last drawn is worth (`DataSource::money_point_value`), which
+    /// a position drawing sizes by.
+    money_point_value: f64,
     appearance: ChartAppearance,
     /// Where the plot area was drawn at the last frame, in window points: what a snapshot is the
     /// size of, and what Select portion maps a selection from.
@@ -379,6 +394,11 @@ pub struct ChartCard {
     header_controls: std::cell::RefCell<Vec<Rect>>,
     /// Where the navigation and pane buttons stand on the plot this frame.
     plot_controls: Vec<Rect>,
+    /// The plus button on the crosshair's level, as last painted.
+    plus: Option<PlusButton>,
+    /// The level of the plus button whose menu is up.
+    plus_held: Option<PlusSpot>,
+    plus_press: PressClaim,
     /// A human-readable title shown instead of an opaque provider id.
     title: Option<String>,
     /// The choices of a multi-choice prediction market; empty for every other chart.
@@ -401,6 +421,13 @@ pub struct ChartCard {
     release_countries: Vec<&'static str>,
     /// A marker's menu asked for the Events page of the settings.
     events_settings_requested: bool,
+    /// Whether this chart has the "Go to" button: the workspace's charts do, a preview does not.
+    offers_go_to: bool,
+    /// The "Go to" button was clicked, until the workspace reads it.
+    go_to_requested: bool,
+    /// A jump refitted a price scale the user had placed: the next frame places it again, on
+    /// what it then draws.
+    pin_prices: bool,
     /// The day a marker's popover asked to see the calendar at, until the workspace reads it.
     calendar_requested: Option<i64>,
     /// The event marker a click pinned open. View state, not saved.
@@ -408,8 +435,7 @@ pub struct ChartCard {
     /// Where the event markers were at the last frame: a press there is a marker's, not the
     /// chart's.
     event_hits: Vec<Rect>,
-    /// Whether the press being held was made on an event marker.
-    marker_press: Option<bool>,
+    marker_press: PressClaim,
     /// What an event popover's button asked the Financials window for, until the workspace takes
     /// it.
     financials_requested: Option<crate::ui::fundamentals::financials::Place>,
@@ -451,6 +477,10 @@ pub struct ChartCard {
     preview_inputs: HashMap<String, InputValue>,
     /// The instances' runs: the latest output, failure and logs of each, run in the background.
     pine: ChartRuns,
+    /// The last output each script pane drew while its script was shown, by instance id. A hidden
+    /// script does not run, but its pane keeps the scale its drawings are laid on, so they stay
+    /// where they were drawn (TradingView keeps drawing them).
+    pane_scales: HashMap<u64, Arc<VisualOutput>>,
     /// What a click on a candle is for while the chart is in "click a candle" mode.
     pick_kind: overlay::PickKind,
     /// The bars a price-based chart type constructed from the candles, kept until the candles or
@@ -550,6 +580,7 @@ pub struct ChartCard {
     /// indicator menu it asked for, and the script whose settings are up.
     legend_collapsed: bool,
     legend_covered: Vec<Rect>,
+    legend_press: PressClaim,
     #[cfg(test)]
     legend_toggle: Option<Rect>,
     /// The menu a row asked for: an indicator's, or the status line's.
@@ -600,6 +631,7 @@ impl Default for ChartCard {
         Self {
             quoted_decimals: None,
             quoted_in_units: false,
+            money_point_value: 1.0,
             appearance: ChartAppearance::default(),
             body_rect: Rect::ZERO,
             axis_width: 0.0,
@@ -611,6 +643,9 @@ impl Default for ChartCard {
             header_wraps: Default::default(),
             header_controls: Default::default(),
             plot_controls: Vec::new(),
+            plus: None,
+            plus_held: None,
+            plus_press: PressClaim::default(),
             title: None,
             series: Vec::new(),
             series_cutoff: None,
@@ -623,9 +658,12 @@ impl Default for ChartCard {
             releases: None,
             release_countries: Vec::new(),
             events_settings_requested: false,
+            offers_go_to: false,
+            go_to_requested: false,
+            pin_prices: false,
             calendar_requested: None,
             event_hits: Vec::new(),
-            marker_press: None,
+            marker_press: PressClaim::default(),
             financials_requested: None,
             overlay: overlays::OverlayState::default(),
             viewport: ChartViewport::default(),
@@ -644,6 +682,7 @@ impl Default for ChartCard {
             instances: Vec::new(),
             preview_inputs: HashMap::new(),
             pine: ChartRuns::default(),
+            pane_scales: HashMap::new(),
             pick_kind: overlay::PickKind::default(),
             constructed: None,
             timeframe: None,
@@ -688,6 +727,7 @@ impl Default for ChartCard {
             declarations: Declarations::default(),
             legend_collapsed: false,
             legend_covered: Vec::new(),
+            legend_press: PressClaim::default(),
             #[cfg(test)]
             legend_toggle: None,
             indicator_menu: None,
@@ -788,6 +828,13 @@ impl ChartCard {
         source.session_grid(symbol, self.session)
     }
 
+    /// The grid of bars that are days or longer, which are named by trading date.
+    pub fn daily_grid(&self, symbol: &str, source: DataSource) -> Option<Grid> {
+        self.timeframe
+            .filter(|timeframe| !timeframe.is_intraday())
+            .map(|_| self.grid(symbol, source))
+    }
+
     /// The corner's session button: only on an intraday chart of a market with a choice of hours.
     pub(super) fn session_button(
         &self,
@@ -838,7 +885,7 @@ impl ChartCard {
     /// market's own symbol.
     fn header_name(&self, symbol: &str, source: DataSource) -> String {
         match (&self.title, &self.listing) {
-            (None, Some(listing)) if source.lists_stocks() => listing.company.clone(),
+            (None, Some(listing)) if source.is_named_by_listing(symbol) => listing.company.clone(),
             _ => self.display_title(symbol, source),
         }
     }
@@ -857,7 +904,8 @@ impl ChartCard {
             .listing
             .as_ref()
             .and_then(|listing| listing.exchange.as_deref())
-            .filter(|_| source.trades_us_session());
+            // Only a share has a listing; Twelve Data's pairs and coins have none.
+            .filter(|_| source.trades_us_session() || source == DataSource::TwelveData);
         let mut contexts = Vec::new();
         if let Some(exchange) = exchange {
             contexts.push(tr!(
@@ -917,7 +965,33 @@ impl ChartCard {
 
     /// [`Self::reserved_slots`] for scripts that reach as far as `extent`.
     fn reserved_slots_with(&self, extent: &OverlayExtent) -> usize {
+        if self.viewport.margin_folded {
+            return 0;
+        }
+        self.margin_slots(extent)
+    }
+
+    /// The free slots of an unfolded view.
+    fn margin_slots(&self, extent: &OverlayExtent) -> usize {
         usize::from(self.appearance.canvas.margins.sanitized().right).max(extent.future_bars)
+    }
+
+    /// Puts a folded right margin back once the view is wide enough to hold it. A view on the
+    /// newest bar stays on it, with the margin beyond; any other keeps the bars it shows. Not in
+    /// the middle of a drag or an eased zoom, which count in the slots they started with.
+    fn unfold_margin(&mut self) {
+        if !self.viewport.margin_folded || self.gesture.is_some() || self.wheel_zoom.is_some() {
+            return;
+        }
+        let margin = self.margin_slots(&self.script_extent);
+        let view = &mut self.viewport.horizontal;
+        if view.visible >= crate::model::chart::viewport::MIN_ZOOM + margin {
+            self.viewport.margin_folded = false;
+            view.visible -= margin;
+            if !view.follows_latest() {
+                view.right_offset += margin as f64;
+            }
+        }
     }
 
     pub fn chart_style_mut(&mut self) -> &mut ChartStyle {
@@ -932,6 +1006,7 @@ impl ChartCard {
         // means nothing on it.
         if before != chart_type && (before.is_synthetic() || chart_type.is_synthetic()) {
             self.viewport.horizontal.right_offset = 0.0;
+            self.viewport.margin_folded = false;
             self.gesture = None;
             self.new_series();
         }
@@ -1129,8 +1204,10 @@ impl ChartCard {
     /// Restores the scroll-zoom candle count. `0` means "keep the default".
     pub fn set_visible_candles(&mut self, count: usize) {
         if count > 0 {
-            self.viewport.horizontal.visible =
-                count.clamp(5, crate::model::chart::viewport::MAX_RESTORED_VISIBLE);
+            self.viewport.horizontal.visible = count.clamp(
+                crate::model::chart::viewport::MIN_ZOOM,
+                crate::model::chart::viewport::MAX_RESTORED_VISIBLE,
+            );
         }
     }
 
@@ -1156,33 +1233,31 @@ pub fn supports_alerts(source: DataSource) -> bool {
     source != DataSource::CoinMarketCap && !source.is_prediction_market()
 }
 
-/// Whether a table's cell was selected on some chart in the last frame, and forgets it: while one
-/// is, the keyboard's Copy, Cut and Paste are the cell's and the workspace leaves them alone.
+/// Where the drawing layer notes that a table's cell is selected. Each window has its own: every
+/// window draws into one context, and one must not read, or forget, another's.
+fn table_cell_flag(ctx: &egui::Context) -> egui::Id {
+    egui::Id::unique(("drawing-table-cell-selected", ctx.viewport_id()))
+}
+
+/// What the drawing layer leaves each frame while a table's cell is selected.
+pub(crate) fn mark_table_cell_selected(ctx: &egui::Context) {
+    let flag = table_cell_flag(ctx);
+    ctx.data_mut(|data| data.insert_temp(flag, true));
+}
+
+/// Whether a table's cell was selected on some chart of this window in the last frame, and forgets
+/// it: while one is, the keyboard's Copy, Cut and Paste are the cell's and the workspace leaves
+/// them alone.
 pub fn take_table_cell_selected(ctx: &egui::Context) -> bool {
-    ctx.data_mut(|data| {
-        data.remove_temp::<bool>(egui::Id::unique(crate::ui::drawing::layer::TABLE_CELL_FLAG))
-            .unwrap_or(false)
-    })
+    let flag = table_cell_flag(ctx);
+    ctx.data_mut(|data| data.remove_temp::<bool>(flag).unwrap_or(false))
 }
 
 /// [`take_table_cell_selected`] without forgetting it, for what must ask before the clipboard does:
 /// a selected cell also takes the characters typed, so nothing else may start on them.
 pub fn table_cell_selected(ctx: &egui::Context) -> bool {
-    ctx.data(|data| {
-        data.get_temp::<bool>(egui::Id::unique(crate::ui::drawing::layer::TABLE_CELL_FLAG))
-            .unwrap_or(false)
-    })
-}
-
-/// What the drawing layer leaves while a table's cell is selected, for the workspace tests.
-#[cfg(test)]
-pub(crate) fn mark_table_cell_selected(ctx: &egui::Context) {
-    ctx.data_mut(|data| {
-        data.insert_temp(
-            egui::Id::unique(crate::ui::drawing::layer::TABLE_CELL_FLAG),
-            true,
-        );
-    });
+    let flag = table_cell_flag(ctx);
+    ctx.data(|data| data.get_temp::<bool>(flag).unwrap_or(false))
 }
 
 impl ChartCard {
@@ -1215,10 +1290,12 @@ mod context;
 mod crosshair;
 mod cursor;
 mod demonstration;
+mod error_state;
 mod events;
 #[cfg(test)]
 mod events_tests;
 mod frame;
+mod go_to;
 mod header;
 pub(in crate::ui) mod header_buttons;
 mod indicator_hit;
@@ -1231,7 +1308,9 @@ mod overlays;
 mod paint;
 mod pane_divider;
 mod plot_map;
+mod plus_button;
 mod points;
+mod press_claim;
 mod price_scale;
 mod scripts;
 mod session_shade;

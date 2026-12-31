@@ -64,7 +64,11 @@ const SIMPLE_STRINGS: &[&str] = &[
     "syminfo.basecurrency",
 ];
 
-const SIMPLE_FLOATS: &[&str] = &["syminfo.mintick", "syminfo.pointvalue"];
+const SIMPLE_FLOATS: &[&str] = &[
+    "syminfo.mintick",
+    "syminfo.pointvalue",
+    "syminfo.mincontract",
+];
 const SIMPLE_COLORS: &[&str] = &["chart.fg_color", "chart.bg_color"];
 
 const INT_CONSTANTS: &[&str] = &[
@@ -110,6 +114,9 @@ const STRING_CONSTANTS: &[&str] = &[
     "alert.freq_all",
     "alert.freq_once_per_bar",
     "alert.freq_once_per_bar_close",
+    "plot.linestyle_solid",
+    "plot.linestyle_dashed",
+    "plot.linestyle_dotted",
 ];
 
 const COLOR_CONSTANTS: &[&str] = &[
@@ -225,6 +232,22 @@ fn series_result(name: &str) -> Option<ValueType> {
     }
 }
 
+/// Whether this call of a series builtin gives an int (TradingView, `translate_light`, 2026-12-30):
+/// the ones that count bars always do, the ones that hand on or pick out a value of their source
+/// where that source is an int. `ta.highest`, `ta.sma`, `math.sum` and the like give a float even
+/// then.
+fn gives_int(name: &str, arguments: &[Argument], values: &[Inferred]) -> bool {
+    let source = match name {
+        "ta.barssince" | "ta.highestbars" | "ta.lowestbars" => return true,
+        "ta.valuewhen" => given(arguments, values, "source", 1),
+        "ta.change" | "ta.median" | "ta.mode" | "ta.range" | "fixnan" => {
+            given(arguments, values, "source", 0)
+        }
+        _ => None,
+    };
+    source.and_then(|value| value.kind()) == Some(ValueType::Int)
+}
+
 fn is_ta_float(name: &str) -> bool {
     matches!(
         name,
@@ -277,7 +300,7 @@ fn propagating_result(name: &str) -> Option<ValueType> {
         "bool" | "na" => Some(ValueType::Bool),
         "color.new" | "color.rgb" | "color.from_gradient" => Some(ValueType::Color),
         "color.r" | "color.g" | "color.b" | "color.t" => Some(ValueType::Float),
-        "str.length" => Some(ValueType::Int),
+        "str.length" | "str.pos" => Some(ValueType::Int),
         "str.tonumber" => Some(ValueType::Float),
         "math.floor" | "math.ceil" => Some(ValueType::Int),
         "str.tostring"
@@ -325,6 +348,9 @@ pub fn call(
     values: &[Inferred],
     qualifier: Option<Qualifier>,
 ) -> Inferred {
+    if gives_int(name, arguments, values) {
+        return Inferred::Known(ValueType::Int, Some(Qualifier::Series));
+    }
     if let Some(kind) = series_result(name) {
         return Inferred::Known(kind, Some(Qualifier::Series));
     }
@@ -341,7 +367,21 @@ pub fn call(
         return Inferred::Known(ValueType::Bool, Some(Qualifier::Series));
     }
     match name {
-        "nz" | "math.abs" => {
+        // Either of `nz`'s two may make it a float, in whichever order they are written
+        // (TradingView, measured 2026-12-27).
+        "nz" => {
+            let kind_of = |parameter, position| {
+                given(arguments, values, parameter, position).and_then(|value| value.kind())
+            };
+            match (kind_of("source", 0), kind_of("replacement", 1)) {
+                (Some(ValueType::Float), _) | (_, Some(ValueType::Float)) => {
+                    Inferred::Known(ValueType::Float, qualifier)
+                }
+                (Some(ValueType::Int), _) => Inferred::Known(ValueType::Int, qualifier),
+                _ => Inferred::Unknown,
+            }
+        }
+        "math.abs" => {
             if let Some(kind) = values.first().and_then(|value| value.kind())
                 && matches!(kind, ValueType::Int | ValueType::Float)
             {

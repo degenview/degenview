@@ -3,9 +3,10 @@
 //! touches the store. A port of `PineStrategyReportView` / `PineEquityCurveView` /
 //! `PineReportFormat`.
 
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_n};
+use crate::ui::pine::metric_help::{INFO_WIDTH, Metric};
 use crate::ui::theme;
-use degenview_pine::strategy::StrategyReport;
+use degenview_pine::strategy::{CommissionType, StrategyReport, StrategySettings};
 use eframe::egui::{self, Align2, Color32, FontId, RichText, Stroke};
 
 /// Number formatting for the strategy report, ported from the Swift `PineReportFormat`.
@@ -106,6 +107,28 @@ impl PineReportFormat {
     }
 }
 
+/// What each order was charged, as the script declared it.
+pub fn commission_text(settings: &StrategySettings) -> String {
+    let value = settings.commission_value;
+    if value == 0.0 {
+        return tr!("None").to_owned();
+    }
+    let amount = PineReportFormat::price(value);
+    match settings.commission_type {
+        CommissionType::Percent => format!("{amount}%"),
+        CommissionType::CashPerOrder => tr!("{amount} per order", amount = amount),
+        CommissionType::CashPerContract => tr!("{amount} per contract", amount = amount),
+    }
+}
+
+/// The slippage market and stop orders filled with, as the script declared it.
+pub fn slippage_text(settings: &StrategySettings) -> String {
+    match settings.slippage {
+        0 => tr!("None").to_owned(),
+        ticks => tr_n!(ticks, "{count} tick", "{count} ticks"),
+    }
+}
+
 /// Green above zero, red below, neutral at zero.
 pub(crate) fn tint(value: f64, neutral: Color32) -> Color32 {
     if value > 0.0 {
@@ -193,9 +216,9 @@ fn metric_grid(ui: &mut egui::Ui, report: &StrategyReport, neutral: Color32) {
         .average_trade()
         .map_or_else(|| "—".to_owned(), PineReportFormat::signed_money);
 
-    let metrics: [(&str, String, f64); 8] = [
+    let metrics: [(Metric, String, f64); 12] = [
         (
-            tr!("Net profit"),
+            Metric::NetProfit,
             format!(
                 "{}  {}",
                 PineReportFormat::signed_money(net),
@@ -203,11 +226,11 @@ fn metric_grid(ui: &mut egui::Ui, report: &StrategyReport, neutral: Color32) {
             ),
             net,
         ),
-        (tr!("Closed trades"), report.trades.len().to_string(), 0.0),
-        (tr!("Win rate"), win_rate, 0.0),
-        (tr!("Profit factor"), profit_factor, 0.0),
+        (Metric::ClosedTrades, report.trades.len().to_string(), 0.0),
+        (Metric::WinRate, win_rate, 0.0),
+        (Metric::ProfitFactor, profit_factor, 0.0),
         (
-            tr!("Max drawdown"),
+            Metric::MaxDrawdown,
             format!(
                 "{}  {}",
                 PineReportFormat::money(drawdown.0),
@@ -215,17 +238,33 @@ fn metric_grid(ui: &mut egui::Ui, report: &StrategyReport, neutral: Color32) {
             ),
             0.0,
         ),
-        (tr!("Avg trade"), avg_trade, 0.0),
+        (Metric::AverageTrade, avg_trade, 0.0),
         (
-            tr!("Open P&L"),
+            Metric::OpenProfit,
             PineReportFormat::signed_money(report.open_profit),
             report.open_profit,
         ),
         (
-            tr!("Final equity"),
+            Metric::FinalEquity,
             PineReportFormat::money(report.final_equity()),
             0.0,
         ),
+        (
+            Metric::BuyAndHold,
+            report
+                .buy_and_hold_return
+                .map_or_else(|| "—".to_owned(), |r| PineReportFormat::percent(r, true)),
+            report.buy_and_hold_return.unwrap_or(0.0),
+        ),
+        (
+            Metric::Sharpe,
+            report
+                .sharpe_ratio
+                .map_or_else(|| "—".to_owned(), PineReportFormat::ratio),
+            0.0,
+        ),
+        (Metric::Commission, commission_text(&report.settings), 0.0),
+        (Metric::Slippage, slippage_text(&report.settings), 0.0),
     ];
 
     // `LazyVGrid(.adaptive(minimum: 130), spacing: 8)`: as many columns as fit.
@@ -237,14 +276,21 @@ fn metric_grid(ui: &mut egui::Ui, report: &StrategyReport, neutral: Color32) {
         .spacing(egui::vec2(8.0, 8.0))
         .min_col_width(column_width)
         .show(ui, |ui| {
-            for (index, (title, value, tone)) in metrics.into_iter().enumerate() {
+            for (index, (metric, value, tone)) in metrics.into_iter().enumerate() {
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 1.0;
-                    ui.label(
-                        RichText::new(title)
-                            .size(9.0)
-                            .color(theme::text_secondary()),
-                    );
+                    let cell = ui.available_rect_before_wrap();
+                    let cell = cell.with_max_x(cell.left() + column_width);
+                    let name = ui
+                        .scope(|ui| {
+                            ui.set_max_width((column_width - INFO_WIDTH).max(1.0));
+                            let name = RichText::new(metric.label())
+                                .size(9.0)
+                                .color(theme::text_secondary());
+                            ui.add(egui::Label::new(name).truncate())
+                        })
+                        .inner;
+                    metric.info(ui, name.id, cell, name.rect.size());
                     ui.label(
                         RichText::new(value)
                             .size(10.0)
@@ -501,6 +547,9 @@ mod tests {
             open_trades: Vec::new(),
             equity: vec![1_000_000.0, 1_020_000.0, 1_010_000.0, 1_050_000.0],
             open_profit: 0.0,
+            sharpe_ratio: None,
+            buy_and_hold_return: None,
+            risk: Default::default(),
             chart: crate::model::ChartKind::Renko,
         };
         egui::__run_test_ui(|ui| {

@@ -11,9 +11,10 @@ use crate::ports::fakes::Rig;
 use crate::ports::http::Pace;
 use crate::venues::Venues;
 use DataSource::{
-    Alpaca, Binance, Biquote, Bitget, Bitpanda, Bitstamp, Bitvavo, Bybit, CoinGecko, CoinMarketCap,
-    Coinbase, CryptoCap, Custom, Deriv, DexScreener, Formula, Gate, Hyperliquid, Kalshi, Kraken,
-    KuCoin, Mexc, Moex, Oanda, Okx, Polymarket, Robinhood, Tiingo, Vci, Yahoo,
+    Alpaca, Binance, BingX, Biquote, Bitget, Bitpanda, Bitstamp, Bitvavo, Bybit, CoinGecko,
+    CoinMarketCap, Coinbase, CryptoCap, Custom, Deriv, DexScreener, DxFeed, Formula, Gate,
+    Hyperliquid, Ibkr, Kalshi, Kraken, KuCoin, MetaTrader, Mexc, Moex, Oanda, Okx, Polymarket,
+    Robinhood, Tiingo, TwelveData, Vci, Yahoo,
 };
 use degenview_market_core::exchange::{Exchange, ExchangeMarket, Market};
 use degenview_market_core::{DataSource, Listing, Timeframe};
@@ -42,7 +43,7 @@ fn every_source_has_the_venue_that_names_it() {
 }
 
 #[test]
-fn a_time_range_of_candles_is_asked_of_twenty_three_venues() {
+fn a_time_range_of_candles_is_asked_of_twenty_five_venues() {
     assert_eq!(
         having(|venue| venue.candles().serves_ranges()),
         [
@@ -53,6 +54,7 @@ fn a_time_range_of_candles_is_asked_of_twenty_three_venues() {
             Bybit,
             Bitget,
             KuCoin,
+            BingX,
             Gate,
             Mexc,
             Bitvavo,
@@ -63,9 +65,13 @@ fn a_time_range_of_candles_is_asked_of_twenty_three_venues() {
             DexScreener,
             Alpaca,
             Yahoo,
+            Ibkr,
             Oanda,
             Tiingo,
+            TwelveData,
+            DxFeed,
             Biquote,
+            MetaTrader,
             Deriv,
             Vci,
             Moex,
@@ -96,7 +102,7 @@ fn a_venue_without_a_time_range_refuses_one_asked_of_it_directly_and_makes_no_re
 }
 
 #[test]
-fn a_chart_takes_its_forming_candle_from_a_socket_on_fourteen_venues_and_eighteen_listings() {
+fn a_chart_takes_its_forming_candle_from_a_socket_on_sixteen_venues_and_twenty_one_listings() {
     assert_eq!(
         having(|venue| venue.candle_stream().is_some()),
         [
@@ -106,12 +112,14 @@ fn a_chart_takes_its_forming_candle_from_a_socket_on_fourteen_venues_and_eightee
             Bybit,
             Bitget,
             KuCoin,
+            BingX,
             Gate,
             Mexc,
             Bitvavo,
             Bitstamp,
             Hyperliquid,
             Tiingo,
+            DxFeed,
             Biquote,
             Deriv
         ]
@@ -133,6 +141,8 @@ fn a_chart_takes_its_forming_candle_from_a_socket_on_fourteen_venues_and_eightee
             Listing::spot(Bitget),
             Listing::BITGET_PERPETUAL,
             Listing::spot(KuCoin),
+            Listing::spot(BingX),
+            Listing::BINGX_PERPETUAL,
             Listing::spot(Gate),
             Listing::spot(Mexc),
             Listing::spot(Bitvavo),
@@ -140,6 +150,7 @@ fn a_chart_takes_its_forming_candle_from_a_socket_on_fourteen_venues_and_eightee
             Listing::spot(Hyperliquid),
             Listing::new(Hyperliquid, Market::Perpetual),
             Listing::spot(Tiingo),
+            Listing::spot(DxFeed),
             Listing::spot(Biquote),
             Listing::spot(Deriv),
         ]
@@ -147,7 +158,7 @@ fn a_chart_takes_its_forming_candle_from_a_socket_on_fourteen_venues_and_eightee
 }
 
 #[test]
-fn watchlist_prices_come_from_a_ticker_socket_on_fourteen_venues() {
+fn watchlist_prices_come_from_a_ticker_socket_on_sixteen_venues() {
     assert_eq!(
         having(|venue| venue.quote_stream().is_some()),
         [
@@ -157,12 +168,14 @@ fn watchlist_prices_come_from_a_ticker_socket_on_fourteen_venues() {
             Bybit,
             Bitget,
             KuCoin,
+            BingX,
             Gate,
             Bitvavo,
             Bitstamp,
             Hyperliquid,
             Alpaca,
             Tiingo,
+            DxFeed,
             Biquote,
             Deriv
         ]
@@ -170,8 +183,11 @@ fn watchlist_prices_come_from_a_ticker_socket_on_fourteen_venues() {
 }
 
 #[test]
-fn tiingo_and_the_users_series_answer_a_glance_from_what_is_kept() {
-    assert_eq!(having(|venue| venue.kept().is_some()), [Tiingo, Custom]);
+fn tiingo_metatrader_and_the_users_series_answer_a_glance_from_what_is_kept() {
+    assert_eq!(
+        having(|venue| venue.kept().is_some()),
+        [Tiingo, MetaTrader, Custom]
+    );
 }
 
 #[test]
@@ -196,6 +212,7 @@ fn each_venue_carries_as_many_markets_a_request_as_its_api_takes() {
         (Bybit, Some(2_000)),
         (Bitget, Some(5_000)),
         (KuCoin, Some(2_500)),
+        (BingX, Some(5_000)),
         (Gate, Some(2_500)),
         (Mexc, Some(2_500)),
         (Bitvavo, Some(2_500)),
@@ -207,9 +224,13 @@ fn each_venue_carries_as_many_markets_a_request_as_its_api_takes() {
         (DexScreener, Some(30)),
         (Alpaca, Some(200)),
         (Yahoo, Some(50)),
+        (Ibkr, Some(50)),
         (Oanda, Some(100)),
         (Tiingo, Some(100)),
+        (TwelveData, Some(30)),
+        (DxFeed, Some(50)),
         (Biquote, Some(50)),
+        (MetaTrader, Some(50)),
         (Deriv, Some(50)),
         (Vci, Some(500)),
         (Moex, Some(100)),
@@ -239,7 +260,7 @@ fn only_polymarket_ranks_its_busiest_markets() {
     assert_eq!(having(|venue| venue.trending().is_some()), [Polymarket]);
     assert_eq!(
         having(|venue| venue.option_chains().is_some()),
-        [Alpaca, Yahoo]
+        [Alpaca, Yahoo, Ibkr]
     );
 }
 
@@ -253,7 +274,7 @@ fn the_venues_that_name_the_assets_they_list() {
     assert_eq!(
         having(|venue| venue.asset_names().is_some()),
         [
-            KuCoin, Gate, Mexc, Bitvavo, Bitpanda, Robinhood, Biquote, Vci, Moex
+            KuCoin, Gate, Mexc, Bitvavo, Bitpanda, Robinhood, TwelveData, Biquote, Vci, Moex
         ]
     );
 }
@@ -279,6 +300,7 @@ fn a_request_to_a_host_with_a_schedule_waits_in_a_lane_of_its_own() {
             (DexScreener, Pace::GeckoTerminal),
             (Alpaca, Pace::Alpaca { waits: true }),
             (Tiingo, Pace::Tiingo),
+            (TwelveData, Pace::TwelveData { per_minute: 8 }),
             (Deriv, Pace::Deriv),
             (CryptoCap, Pace::CryptoCap),
         ]
@@ -291,6 +313,7 @@ fn the_sources_whose_candles_are_held_are_the_ones_that_were_hand_listed() {
     let always = |seconds| Caching::Always(Duration::from_secs(seconds));
     assert_eq!(held(CoinGecko), always(120));
     assert_eq!(held(DexScreener), always(30));
+    assert_eq!(held(TwelveData), always(30), "a credit a request");
     for source in [
         Coinbase,
         Okx,
@@ -299,6 +322,7 @@ fn the_sources_whose_candles_are_held_are_the_ones_that_were_hand_listed() {
         Hyperliquid,
         Alpaca,
         Yahoo,
+        Ibkr,
         Deriv,
     ] {
         assert_eq!(held(source), always(0), "{source:?}");
@@ -370,4 +394,205 @@ fn binance_serves_a_book_for_spot_and_for_its_perpetual() {
         spot.sessions("BTCUSDT").book.url,
         perpetual.sessions("BTCUSDT").book.url
     );
+}
+
+#[test]
+fn the_exchanges_publish_their_price_steps() {
+    assert_eq!(
+        having(|venue| venue.price_steps().is_some()),
+        [
+            Binance, Coinbase, Okx, Kraken, Bybit, Bitget, KuCoin, BingX, Gate, Mexc, Bitvavo,
+            Bitstamp, Bitpanda, Robinhood
+        ]
+    );
+}
+
+/// A source, its market, the answers to its list requests and the step they give.
+type Case = (
+    DataSource,
+    &'static str,
+    &'static [(&'static str, &'static str)],
+    f64,
+);
+
+#[test]
+fn a_price_step_is_read_from_each_exchanges_own_list() {
+    let cases: [Case; 17] = [
+        (
+            Binance,
+            "BTCUSDT",
+            &[(
+                "exchangeInfo",
+                r#"{"symbols":[{"symbol":"BTCUSDT","status":"TRADING","baseAsset":"BTC","quoteAsset":"USDT","filters":[{"filterType":"PRICE_FILTER","tickSize":"0.01000000"}]}]}"#,
+            )],
+            0.01,
+        ),
+        (
+            Binance,
+            "BTCUSDT.P",
+            &[(
+                "exchangeInfo",
+                r#"{"symbols":[{"symbol":"BTCUSDT","status":"TRADING","contractType":"PERPETUAL","baseAsset":"BTC","quoteAsset":"USDT","filters":[{"filterType":"PRICE_FILTER","tickSize":"0.10"}]}]}"#,
+            )],
+            0.1,
+        ),
+        (
+            Coinbase,
+            "PEPE-USD",
+            &[(
+                "/products",
+                r#"[{"id":"PEPE-USD","base_currency":"PEPE","quote_currency":"USD","status":"online","quote_increment":"0.0000000001"}]"#,
+            )],
+            1e-10,
+        ),
+        (
+            Okx,
+            "PEPE-USDT",
+            &[(
+                "instType=SPOT",
+                r#"{"code":"0","data":[{"instId":"PEPE-USDT","baseCcy":"PEPE","quoteCcy":"USDT","state":"live","tickSz":"0.000000001"}]}"#,
+            )],
+            1e-9,
+        ),
+        (
+            Kraken,
+            "BTC/USD",
+            &[(
+                "AssetPairs",
+                r#"{"error":[],"result":{"XXBTZUSD":{"wsname":"XBT/USD","status":"online","pair_decimals":1,"tick_size":"1.0"}}}"#,
+            )],
+            0.1,
+        ),
+        (
+            Bybit,
+            "BTCUSDT",
+            &[(
+                "category=spot",
+                r#"{"retCode":0,"result":{"list":[{"symbol":"BTCUSDT","status":"Trading","baseCoin":"BTC","quoteCoin":"USDT","priceFilter":{"tickSize":"0.5"}}]}}"#,
+            )],
+            0.5,
+        ),
+        (
+            Bitget,
+            "BTCUSDT",
+            &[(
+                "public/symbols",
+                r#"{"code":"00000","data":[{"symbol":"BTCUSDT","status":"online","baseCoin":"BTC","quoteCoin":"USDT","pricePrecision":"2"}]}"#,
+            )],
+            0.01,
+        ),
+        (
+            Bitget,
+            "BTCUSDT.P",
+            &[(
+                "contracts",
+                r#"{"code":"00000","data":[{"symbol":"BTCUSDT","symbolType":"perpetual","symbolStatus":"normal","baseCoin":"BTC","quoteCoin":"USDT","pricePlace":"1","priceEndStep":"5"}]}"#,
+            )],
+            0.5,
+        ),
+        (
+            KuCoin,
+            "BTC-USDT",
+            &[
+                (
+                    "v2/symbols",
+                    r#"{"code":"200000","data":[{"symbol":"BTC-USDT","baseCurrency":"BTC","quoteCurrency":"USDT","enableTrading":true,"priceIncrement":"0.1"}]}"#,
+                ),
+                ("v3/currencies", r#"{"code":"200000","data":[]}"#),
+            ],
+            0.1,
+        ),
+        (
+            BingX,
+            "BTCUSDT",
+            &[(
+                "common/symbols",
+                r#"{"code":0,"data":{"symbols":[{"symbol":"BTC-USDT","status":1,"tickSize":1e-06}]}}"#,
+            )],
+            1e-6,
+        ),
+        (
+            BingX,
+            "BTCUSDT.P",
+            &[(
+                "quote/contracts",
+                r#"{"code":0,"data":[{"symbol":"BTC-USDT","status":1,"pricePrecision":1}]}"#,
+            )],
+            0.1,
+        ),
+        (
+            Gate,
+            "BTC_USDT",
+            &[(
+                "currency_pairs",
+                r#"[{"id":"BTC_USDT","base":"BTC","quote":"USDT","trade_status":"tradable","precision":12}]"#,
+            )],
+            1e-12,
+        ),
+        (
+            Mexc,
+            "BTCUSDT",
+            &[(
+                "exchangeInfo",
+                r#"{"symbols":[{"symbol":"BTCUSDT","status":"1","isSpotTradingAllowed":true,"baseAsset":"BTC","quoteAsset":"USDT","quotePrecision":2}]}"#,
+            )],
+            0.01,
+        ),
+        (
+            Bitvavo,
+            "BTC-EUR",
+            &[
+                (
+                    "/markets",
+                    r#"[{"market":"BTC-EUR","status":"trading","base":"BTC","quote":"EUR","tickSize":"1.00"}]"#,
+                ),
+                ("/assets", "[]"),
+            ],
+            1.0,
+        ),
+        (
+            Bitstamp,
+            "BTCEUR",
+            &[(
+                "/markets/",
+                r#"[{"market_symbol":"btceur","base_currency":"BTC","counter_currency":"EUR","market_type":"SPOT","trading":"Enabled","counter_decimals":0}]"#,
+            )],
+            1.0,
+        ),
+        (
+            Bitpanda,
+            "BTC-EUR",
+            &[
+                (
+                    "/pairs",
+                    r#"[{"pair":"BTC-EUR","baseAsset":"BTC","quoteAsset":"EUR","tickSize":"0.01"}]"#,
+                ),
+                ("/assets", "[]"),
+            ],
+            0.01,
+        ),
+        (
+            Robinhood,
+            "BTC-USD",
+            &[(
+                "currency_pairs",
+                r#"{"next":null,"results":[{"symbol":"BTC-USD","tradability":"tradable","min_order_price_increment":"0.010000000000000000"}]}"#,
+            )],
+            0.01,
+        ),
+    ];
+    for (source, symbol, answers, step) in cases {
+        let rig = Rig::new();
+        rig.credentials.save_bitpanda("key");
+        for (fragment, body) in answers {
+            rig.http.on(fragment, body);
+        }
+        let venues = Venues::new(&rig.context());
+        let steps = venues.venue(source).price_steps().unwrap();
+        assert_eq!(
+            steps.price_step(symbol),
+            Ok(Some(step)),
+            "{source:?} {symbol}"
+        );
+    }
 }

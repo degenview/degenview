@@ -480,7 +480,7 @@ fn customize(
         },
     };
     if let Some(theme) = host.theme(id) {
-        state.mode = Mode::Editing(Box::new(Editing::new(theme)));
+        state.mode = Mode::Editing(Box::new(Editing::new(theme, &host.view())));
     }
 }
 
@@ -842,7 +842,8 @@ fn dialogs(ctx: &egui::Context, state: &mut PineStudioState, host: &EditorThemeH
                     match host.create(&name, sources[source.min(sources.len() - 1)].1) {
                         Ok(id) => {
                             if let Some(theme) = host.theme(id) {
-                                state.mode = Mode::Editing(Box::new(Editing::new(theme)));
+                                state.mode =
+                                    Mode::Editing(Box::new(Editing::new(theme, &host.view())));
                             }
                             None
                         }

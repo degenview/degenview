@@ -18,9 +18,14 @@
 //! something other than a coin, are kept out of every coin-oriented step: an absent logo must become a
 //! monogram, never a plausible but wrong crypto match. Polymarket artwork is looked up by
 //! token; the other prediction markets have none. Callers draw a monogram until `get_url` has an answer.
+//!
+//! Lookups run a few at a time (`work_queue::ICONS`): a list asks about thousands of markets, and
+//! a thread for each would run the process out of them. The markets on screen go first, and what
+//! only CoinGecko can answer waits apart, so it holds up no logo that is known at once.
 
 use crate::service::cache::lookup::{self, Hit, LookupCache};
 use crate::service::discovery::coin_index;
+use crate::service::work_queue;
 use degenview_market::venue::coins::CoinDirectory;
 use degenview_market_core::DataSource;
 use degenview_market_core::lock::lock;
@@ -138,6 +143,12 @@ pub fn get_url(source: DataSource, ticker: &str) -> Option<String> {
     entry.url.clone()
 }
 
+/// Whether anything has asked for this market's artwork: what was never drawn has not.
+#[cfg(test)]
+pub(crate) fn was_asked_for(source: DataSource, ticker: &str) -> bool {
+    lock(cache()).contains_key(&key(source, ticker))
+}
+
 /// Ensure an icon is resolving in the background; the URL appears via `get_url`. The base
 /// asset is read off the ticker (`SEIUSDT` → `sei`).
 pub fn request(source: DataSource, ticker: &str) {
@@ -152,6 +163,8 @@ pub fn request_with_base(source: DataSource, ticker: &str, base: &str) {
         let mut guard = lock(cache());
         let entry = guard.entry(cache_key.clone()).or_default();
         if entry.resolving {
+            // Asked every frame it is drawn, so what is on screen is looked up first.
+            work_queue::ICONS.ask_again(&cache_key);
             return;
         }
         if !entry.seeded {
@@ -174,14 +187,27 @@ pub fn request_with_base(source: DataSource, ticker: &str, base: &str) {
         .unwrap_or_else(|| base.to_owned())
         .to_lowercase();
     let ticker = ticker.to_owned();
-    std::thread::spawn(move || {
-        let (url, failed) = resolve(source, &ticker, &base);
-        if let Ok(mut guard) = cache().lock()
-            && let Some(entry) = guard.get_mut(&cache_key)
-        {
-            finish(entry, &cache_key, url, failed, lookup::shared());
+    look_up(cache_key, move || resolve(source, &ticker, &base));
+}
+
+/// Runs `resolve` for the entry under `cache_key` when an icon worker is free, and records what
+/// it found.
+fn look_up(cache_key: String, resolve: impl FnOnce() -> Chain + Send + 'static) {
+    work_queue::ICONS.submit(cache_key.clone(), move || match resolve() {
+        Chain::Ended(answer) => {
+            record(&cache_key, answer);
+            None
         }
+        Chain::AskCoinGecko(rest) => Some(Box::new(move || record(&cache_key, rest()))),
     });
+}
+
+fn record(cache_key: &str, (url, failed): Answer) {
+    if let Ok(mut guard) = cache().lock()
+        && let Some(entry) = guard.get_mut(cache_key)
+    {
+        finish(entry, cache_key, url, failed, lookup::shared());
+    }
 }
 
 /// Records what the chain found. An entry that is gone — the cache was cleared while the lookup
@@ -229,6 +255,7 @@ fn base_symbol(source: DataSource, symbol: &str) -> String {
         | DataSource::Bybit
         | DataSource::Bitget
         | DataSource::KuCoin
+        | DataSource::BingX
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
@@ -236,7 +263,10 @@ fn base_symbol(source: DataSource, symbol: &str) -> String {
         | DataSource::Bitpanda
         | DataSource::Robinhood
         | DataSource::Hyperliquid
-        | DataSource::Biquote => source.base_asset(symbol).to_lowercase(),
+        | DataSource::Biquote
+        | DataSource::TwelveData
+        | DataSource::DxFeed
+        | DataSource::MetaTrader => source.base_asset(symbol).to_lowercase(),
         _ => symbol.to_lowercase(),
     }
 }
@@ -250,15 +280,30 @@ fn has_no_artwork(source: DataSource, ticker: &str) -> bool {
 // MARK: Chain
 
 /// The artwork for a market and whether a step *failed* on the way (so the miss is not final).
-fn resolve(source: DataSource, ticker: &str, base: &str) -> (Option<String>, bool) {
+type Answer = (Option<String>, bool);
+
+/// How far the chain got on what answers at once.
+enum Chain {
+    Ended(Answer),
+    /// Only CoinGecko can still say, at a request every few seconds.
+    AskCoinGecko(Box<dyn FnOnce() -> Answer + Send>),
+}
+
+impl From<Answer> for Chain {
+    fn from(answer: Answer) -> Self {
+        Self::Ended(answer)
+    }
+}
+
+fn resolve(source: DataSource, ticker: &str, base: &str) -> Chain {
     // A Polymarket token names its own artwork; Kalshi has none.
     if source == DataSource::Polymarket {
         return match crate::service::wiring::venues()
             .polymarket
             .artwork_for_token(ticker)
         {
-            Ok(url) => (url, false),
-            Err(()) => (None, true),
+            Ok(url) => (url, false).into(),
+            Err(()) => (None, true).into(),
         };
     }
     // The other prediction markets have no coin behind them, a CoinMarketCap card is an index, and
@@ -266,7 +311,7 @@ fn resolve(source: DataSource, ticker: &str, base: &str) -> (Option<String>, boo
     if source.is_prediction_market()
         || matches!(source, DataSource::CoinMarketCap | DataSource::Formula)
     {
-        return (None, false);
+        return (None, false).into();
     }
     // A market cap has no artwork; a dominance is a share of one coin, whose artwork it wears.
     if source == DataSource::CryptoCap {
@@ -276,7 +321,7 @@ fn resolve(source: DataSource, ticker: &str, base: &str) -> (Option<String>, boo
                 &format!("{coin}USDT"),
                 &coin.to_lowercase(),
             ),
-            _ => (None, false),
+            _ => (None, false).into(),
         };
     }
     // A Vietnamese or a Russian share has no artwork service: a coin sharing its ticker would lend
@@ -286,23 +331,23 @@ fn resolve(source: DataSource, ticker: &str, base: &str) -> (Option<String>, boo
         source,
         DataSource::Vci | DataSource::Moex | DataSource::Deriv
     ) {
-        return (None, false);
+        return (None, false).into();
     }
     if has_no_artwork(source, ticker) {
-        return (None, false);
+        return (None, false).into();
     }
     if source.trades_us_session() {
-        return stock_icon(&company_ticker(source, ticker));
+        return stock_icon(&company_ticker(source, ticker)).into();
     }
-    match source.biquote_class(ticker) {
-        Some(Class::Stock) => return stock_icon(ticker),
+    match source.market_class(ticker) {
+        Some(Class::Stock) => return stock_icon(ticker).into(),
         // No coin and no company stands behind a currency pair or an index.
-        Some(Class::Forex | Class::Index) => return (None, false),
+        Some(Class::Forex | Class::Index) => return (None, false).into(),
         Some(Class::Crypto) | None => {}
     }
     // A share or a commodity under a coin's ticker would take that coin's artwork.
     if source.is_builder_market(ticker) {
-        return (None, false);
+        return (None, false).into();
     }
     // Nor does a perpetual its exchange lists as a stock, commodity or currency: only the listing
     // tells it from a coin's, and while that cannot be had neither picture is safe.
@@ -313,10 +358,11 @@ fn resolve(source: DataSource, ticker: &str, base: &str) -> (Option<String>, boo
             Ok(Some(asset)) => {
                 return asset
                     .us_ticker
-                    .map_or((None, false), |ticker| stock_icon(&ticker));
+                    .map_or((None, false), |ticker| stock_icon(&ticker))
+                    .into();
             }
             Ok(None) => {}
-            Err(_) => return (None, true),
+            Err(_) => return (None, true).into(),
         }
     }
     let mut symbol = base.to_owned();
@@ -330,20 +376,15 @@ fn resolve(source: DataSource, ticker: &str, base: &str) -> (Option<String>, boo
         _ => coins.by_symbol(&symbol),
     };
     if let Some(coin) = by_source {
-        return (Some(coin.image.clone()), false);
+        return (Some(coin.image.clone()), false).into();
     }
 
     // 2. Source-specific lookups.
-    match source {
-        DataSource::CoinGecko => match coingecko_icon_by_id(ticker) {
-            Ok(Some(url)) => return (Some(url), false),
-            Ok(None) => {}
-            Err(()) => failed = true,
-        },
-        DataSource::DexScreener => match dex_pair_icon(ticker) {
+    if source == DataSource::DexScreener {
+        match dex_pair_icon(ticker) {
             Ok(Some(pair)) => {
                 if let Some(url) = pair.image {
-                    return (Some(url), false);
+                    return (Some(url), false).into();
                 }
                 // The pair handed back a real ticker, so the symbol-keyed steps below have
                 // something usable instead of a contract address.
@@ -352,22 +393,34 @@ fn resolve(source: DataSource, ticker: &str, base: &str) -> (Option<String>, boo
                 {
                     symbol = resolved.to_lowercase();
                     if let Some(coin) = coins.by_symbol(&symbol) {
-                        return (Some(coin.image.clone()), false);
+                        return (Some(coin.image.clone()), false).into();
                     }
                 }
             }
             Ok(None) => {}
             Err(()) => failed = true,
-        },
-        _ => {}
+        }
     }
 
-    if !is_plausible_symbol(&symbol) {
-        return (None, failed);
+    let coin_id = (source == DataSource::CoinGecko).then(|| ticker.to_owned());
+    if coin_id.is_none() && !is_plausible_symbol(&symbol) {
+        return (None, failed).into();
     }
-    // 3 and 4 are shared by every market of the same base asset.
-    let (url, symbol_failed) = resolve_symbol(&symbol);
-    (url, failed || symbol_failed)
+    Chain::AskCoinGecko(Box::new(move || {
+        if let Some(id) = coin_id {
+            match coingecko_icon_by_id(&id) {
+                Ok(Some(url)) => return (Some(url), false),
+                Ok(None) => {}
+                Err(()) => failed = true,
+            }
+        }
+        if !is_plausible_symbol(&symbol) {
+            return (None, failed);
+        }
+        // 3 and 4 are shared by every market of the same base asset.
+        let (url, symbol_failed) = resolve_symbol(&symbol);
+        (url, failed || symbol_failed)
+    }))
 }
 
 /// Symbol-shaped enough to be worth spending a search on.
@@ -869,5 +922,26 @@ mod tests {
         for status in [Some(403), Some(429), Some(500), Some(503), None] {
             assert_eq!(verdict(status, url()), Err(()), "{status:?}");
         }
+    }
+
+    #[test]
+    fn lookups_for_a_long_list_share_a_few_threads() {
+        const MARKETS: usize = 200;
+        let (ran_on, threads) = std::sync::mpsc::channel();
+        for market in 0..MARKETS {
+            let ran_on = ran_on.clone();
+            // No entry under this key, so the answer is dropped and nothing is stored.
+            look_up(format!("test:{market}"), move || {
+                let _ = ran_on.send(std::thread::current().id());
+                (None, false).into()
+            });
+        }
+        drop(ran_on);
+        let threads: std::collections::HashSet<_> = threads.iter().collect();
+        assert!(
+            (1..=work_queue::ICON_LOOKUPS).contains(&threads.len()),
+            "{MARKETS} lookups ran on {} threads",
+            threads.len()
+        );
     }
 }

@@ -1,6 +1,7 @@
 //! Reading and settling the outbox: what is due, the live entity an entry uploads, the cloud's
 //! acknowledgements, retries, and the held large deletes the user confirms or drops.
 
+use super::CloudVersion;
 use crate::store::Store;
 use crate::sync::record::policy::EntityKind;
 use crate::sync::record::project::{
@@ -59,6 +60,9 @@ const SYNC_REFETCH: &str = "sync.refetch";
 /// The setting naming the portfolios (shared ids) an edit brought back while their transactions'
 /// deletes were queued. Kept until the fetch from the start has handed those over.
 const SYNC_REVIVED: &str = "sync.revived_portfolios";
+/// The transactions whose deletes were queued when one of those was brought back. Named rather
+/// than counted by queue position, which changes when a delete is sent again.
+const SYNC_REVIVED_DELETES: &str = "sync.revived_deletes";
 
 impl Store {
     /// Everything waiting to upload, oldest first.
@@ -230,14 +234,22 @@ impl Store {
         kind: EntityKind,
         sync_id: &str,
         sent_hash: &str,
-        system_fields: &[u8],
+        version: CloudVersion,
         now_ms: i64,
     ) -> rusqlite::Result<()> {
         self.in_transaction(|| {
             self.connection.execute(
-                "UPDATE sync_entity SET synced_hash = ?3, system_fields = ?4, cloud_modified_ms = ?5
+                "UPDATE sync_entity SET synced_hash = ?3, system_fields = ?4, cloud_modified_ms = ?5,
+                    server_modified_ms = ?6
                  WHERE entity_type = ?1 AND sync_id = ?2",
-                params![kind.prefix(), sync_id, sent_hash, system_fields, now_ms],
+                params![
+                    kind.prefix(),
+                    sync_id,
+                    sent_hash,
+                    version.system_fields,
+                    now_ms,
+                    version.server_modified_ms
+                ],
             )?;
             self.connection
                 .execute("DELETE FROM sync_outbox WHERE seq = ?1", [seq])?;
@@ -264,7 +276,8 @@ impl Store {
                 }
                 _ => {
                     self.connection.execute(
-                        "UPDATE sync_entity SET synced_hash = NULL, system_fields = NULL
+                        "UPDATE sync_entity SET synced_hash = NULL, system_fields = NULL,
+                            server_modified_ms = NULL
                          WHERE entity_type = ?1 AND sync_id = ?2",
                         params![kind.prefix(), sync_id],
                     )?;
@@ -328,7 +341,23 @@ impl Store {
                         let mut revived = self.revived_portfolios();
                         revived.push(sync_id.to_string());
                         self.set_setting(SYNC_REVIVED, &revived)?;
+                        let mut deletes: Vec<String> =
+                            self.setting(SYNC_REVIVED_DELETES).unwrap_or_default();
+                        let mut queued = self.connection.prepare(
+                            "SELECT sync_id FROM sync_outbox
+                             WHERE entity_type = ?1 AND op = 'delete'",
+                        )?;
+                        for id in queued.query_map([prefix], |row| row.get(0))? {
+                            deletes.push(id?);
+                        }
+                        self.set_setting(SYNC_REVIVED_DELETES, &deletes)?;
                         self.owe_refetch()?;
+                    }
+                }
+                EntityKind::PortfolioTransaction => {
+                    if let Some(mut deletes) = self.setting::<Vec<String>>(SYNC_REVIVED_DELETES) {
+                        deletes.retain(|id| id != sync_id);
+                        self.set_setting(SYNC_REVIVED_DELETES, &deletes)?;
                     }
                 }
                 _ => {}
@@ -339,6 +368,16 @@ impl Store {
 
     pub fn revived_portfolios(&self) -> Vec<String> {
         self.setting(SYNC_REVIVED).unwrap_or_default()
+    }
+
+    /// Whether the delete queued for a transaction of `portfolio` was waiting when the portfolio
+    /// was brought back, and so is taken back with it. One made afterwards is a delete like any
+    /// other. A revival recorded without its list covers them all.
+    pub fn revival_covers(&self, portfolio: &str, transaction: &str) -> bool {
+        self.revived_portfolios().iter().any(|id| id == portfolio)
+            && self
+                .setting::<Vec<String>>(SYNC_REVIVED_DELETES)
+                .is_none_or(|deletes| deletes.iter().any(|id| id == transaction))
     }
 
     /// How many times a fetch from the start has been asked for since one was last applied; zero
@@ -359,6 +398,7 @@ impl Store {
             if self.refetch_owed() == served {
                 self.remove_setting(SYNC_REFETCH)?;
                 self.remove_setting(SYNC_REVIVED)?;
+                self.remove_setting(SYNC_REVIVED_DELETES)?;
             }
             Ok(())
         })

@@ -224,18 +224,35 @@ pub fn signed_percent(ratio: f64) -> String {
     }
 }
 
-/// A price at the instrument's tick size.
+/// A price in the places its market is written in: a future's own, since its tick may have fewer
+/// (gold steps by 0.1 and is quoted `2650.10`, and an average entry falls between two steps), and
+/// any other market's from its tick size.
 pub fn price(value: f64, instrument: &PaperInstrument) -> String {
-    decimal(value, instrument.tick_size)
+    with_places(value, decimal_places(price_precision(instrument)))
+}
+
+/// One in the last place of [`price`].
+pub fn price_precision(instrument: &PaperInstrument) -> f64 {
+    instrument
+        .source
+        .contract(&instrument.symbol)
+        .map_or(instrument.tick_size, |contract| {
+            1.0 / 10f64.powi(i32::from(contract.decimals))
+        })
+}
+
+/// The instrument's tick size itself, in all its places.
+pub fn price_step(instrument: &PaperInstrument) -> String {
+    with_places(instrument.tick_size, decimal_places(instrument.tick_size))
 }
 
 /// A quantity at the instrument's quantity step.
 pub fn quantity(value: f64, instrument: &PaperInstrument) -> String {
-    decimal(value, instrument.quantity_increment)
+    with_places(value, decimal_places(instrument.quantity_increment))
 }
 
-fn decimal(value: f64, increment: f64) -> String {
-    let digits = decimal_places(increment).min(16);
+fn with_places(value: f64, places: usize) -> String {
+    let digits = places.min(16);
     let text = grouped(round_half_even(value.abs(), digits), digits);
     let rounds_to_zero = !text.chars().any(|c| c.is_ascii_digit() && c != '0');
     format!(
@@ -344,6 +361,22 @@ mod tests {
         ] {
             assert_eq!(decimal_places(increment), places, "{increment}");
         }
+    }
+
+    /// Gold steps by 0.1 and is quoted with two places, a Treasury by 1/64 with five.
+    #[test]
+    fn a_futures_price_is_written_in_its_own_places_and_its_step_in_full() {
+        let future = |symbol| PaperInstrument::chart(symbol, symbol, DataSource::Yahoo);
+        let gold = future("GC=F");
+        assert_eq!(price(2_650.1, &gold), "2,650.1");
+        assert_eq!(price(2_650.15, &gold), "2,650.15", "an average entry");
+        assert_eq!(price_step(&gold), "0.1");
+        assert_eq!(price(6_900.25, &future("ES=F")), "6,900.25");
+        assert_eq!(price(44_000.0, &future("YM=F")), "44,000");
+        let note = future("ZN=F");
+        assert_eq!(price(112.015_625, &note), "112.01562");
+        assert_eq!(price_step(&note), "0.015625");
+        assert_eq!(price(65_000.5, &instrument(0.01, 1.0)), "65,000.5");
     }
 
     #[test]

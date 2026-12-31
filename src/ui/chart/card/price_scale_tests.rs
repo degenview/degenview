@@ -636,7 +636,14 @@ fn a_click_on_the_axis_or_the_plot_hands_a_menu_the_real_price_in_every_mode() {
     for mode in PriceScaleMode::ALL {
         let view = view(&card, &candles, mode);
         let format = card.appearance.price_format();
-        let projection = view.projection(plot(), &candles, &candles, format, None, &ctx);
+        let projection = view.projection(
+            plot(),
+            &candles,
+            &candles,
+            format,
+            view::Clocks::default(),
+            &ctx,
+        );
         // 123.4 sits at some height; a click there is a price, never "+x%" or an index.
         let at = Pos2::new(plot().right() + 20.0, view.scale.y(123.4));
         let axis = request(at, Spot::PriceAxis, &projection, &view.scale, &[]);
@@ -652,4 +659,31 @@ fn a_click_on_the_axis_or_the_plot_hands_a_menu_the_real_price_in_every_mode() {
             "{mode:?}"
         );
     }
+}
+
+#[test]
+fn the_point_value_sizes_prices_and_not_a_script_panes_values() {
+    let (card, candles) = (ChartCard::default(), series(300));
+    let mut view = view(&card, &candles, PriceScaleMode::Regular);
+    view.point_value = 50.0;
+    let ctx = egui::Context::default();
+    let mut worth = [0.0; 2];
+    let mut output = ctx.run_ui(Default::default(), |ui| {
+        for (worth, pane) in worth.iter_mut().zip([None, Some(1)]) {
+            *worth = view
+                .projection_on(
+                    pane,
+                    plot(),
+                    &view.scale,
+                    PriceFormat::default(),
+                    &candles,
+                    &candles,
+                    view::Clocks::default(),
+                    ui.ctx(),
+                )
+                .point_value;
+        }
+    });
+    output.textures_delta.clear();
+    assert_eq!(worth, [50.0, 1.0]);
 }

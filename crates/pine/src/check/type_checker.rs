@@ -6,7 +6,8 @@ use std::collections::{HashMap, HashSet};
 use super::builtin_overloads;
 use super::builtin_types::{self, value_type_name};
 use super::callables::{Callables, Given, NoFit, Resolution};
-use super::types::{Ty, TyId, Types};
+use super::name_check;
+use super::types::{Ty, TyId, Types, qualifier_fits};
 use crate::compiler::{registry, symbol_catalog};
 use crate::outputs::visuals::FillForm;
 use crate::syntax::ast::{
@@ -75,6 +76,9 @@ pub struct Checked {
     /// The calls of a builtin function's name that only the values can give to the script's own
     /// function or to the builtin (see `builtin_overloads`).
     pub either: HashSet<usize>,
+    /// The calls the script's own function takes only with the builtin's parameter names read as
+    /// places: for each, the arguments in the order of those places.
+    pub by_place: HashMap<usize, Vec<usize>>,
     /// The names (by source offset) whose history is read while they hold a value of a user type,
     /// an object or an enum.
     pub user_type_histories: HashSet<usize>,
@@ -82,6 +86,8 @@ pub struct Checked {
     pub constant_fills: HashSet<usize>,
     /// The form of each `fill()` call site, which says what its positional arguments are.
     pub fill_forms: HashMap<usize, FillForm>,
+    /// The `nz()` call sites that give an int, also where there is nothing to give it from.
+    pub int_nz: HashSet<usize>,
     /// The structures and functions that give something other than `na` where their last line
     /// gives nothing, by the source offset they start at (see [`Blank`]).
     pub blanks: HashMap<usize, Blank>,
@@ -104,6 +110,9 @@ pub struct TypeChecker {
     enums: HashSet<String>,
     /// The fields of each user type the script declares, in order.
     udts: HashMap<String, Vec<(String, Ty)>>,
+    /// Where each type and enum is declared: above that line its name is still the builtin's
+    /// (`label.new`, `open`), if it is one.
+    declared_at: HashMap<String, usize>,
     callables: Callables,
     /// What each callable's body evaluates to, once the body has been checked.
     returns: Vec<Inferred>,
@@ -120,9 +129,11 @@ pub struct TypeChecker {
     candidates: HashMap<usize, Vec<usize>>,
     maybe_builtin: HashSet<usize>,
     either: HashSet<usize>,
+    by_place: HashMap<usize, Vec<usize>>,
     user_type_histories: HashSet<usize>,
     constant_fills: HashSet<usize>,
     fill_forms: HashMap<usize, FillForm>,
+    int_nz: HashSet<usize>,
     blanks: HashMap<usize, Blank>,
     request_blanks: HashMap<usize, Blank>,
     /// What each callable gives where its body's last line gives nothing, like `returns`.
@@ -170,6 +181,16 @@ impl TypeChecker {
                 _ => None,
             })
             .collect();
+        let declared_at = statements
+            .iter()
+            .filter_map(|statement| match statement {
+                Statement::TypeDeclaration { name, range, .. }
+                | Statement::EnumDeclaration { name, range, .. } => {
+                    Some((name.clone(), range.start.offset))
+                }
+                _ => None,
+            })
+            .collect();
         let callables = Callables::collect(statements, &enums);
         let callables_len = callables.len();
         let mut checker = Self {
@@ -184,6 +205,7 @@ impl TypeChecker {
             types: Types::default(),
             enums,
             udts,
+            declared_at,
             returns: vec![Inferred::Unknown; callables.len()],
             settled: vec![false; callables.len()],
             read_unsettled: false,
@@ -195,9 +217,11 @@ impl TypeChecker {
             candidates: HashMap::new(),
             maybe_builtin: HashSet::new(),
             either: HashSet::new(),
+            by_place: HashMap::new(),
             user_type_histories: HashSet::new(),
             constant_fills: HashSet::new(),
             fill_forms: HashMap::new(),
+            int_nz: HashSet::new(),
             blanks: HashMap::new(),
             request_blanks: HashMap::new(),
             returns_blank: vec![Blank::Na; callables_len],
@@ -229,9 +253,11 @@ impl TypeChecker {
             candidates: checker.candidates,
             maybe_builtin: checker.maybe_builtin,
             either: checker.either,
+            by_place: checker.by_place,
             user_type_histories: checker.user_type_histories,
             constant_fills: checker.constant_fills,
             fill_forms: checker.fill_forms,
+            int_nz: checker.int_nz,
             blanks: checker.blanks,
             request_blanks: checker.request_blanks,
         }
@@ -246,7 +272,9 @@ impl TypeChecker {
         self.candidates.clear();
         self.maybe_builtin.clear();
         self.either.clear();
+        self.by_place.clear();
         self.user_type_histories.clear();
+        self.int_nz.clear();
         self.blanks.clear();
         self.request_blanks.clear();
         self.bool_arguments.clear();
@@ -410,9 +438,11 @@ impl TypeChecker {
                     let mut taken = Blank::Na;
                     for arm in arms {
                         if let Some(condition) = &arm.condition {
-                            let value = self.infer(condition, scope);
                             if subject.is_none() {
+                                let value = self.infer(condition, scope);
                                 self.require_bool(value, "switch arm condition", condition.range());
+                            } else {
+                                self.infer(condition, scope);
                             }
                         }
                         self.block(&arm.body, scope);
@@ -600,7 +630,13 @@ impl TypeChecker {
         expression: &Expression,
         scope: &mut Scope,
     ) {
-        let value = self.infer(expression, scope);
+        // The runtime keeps a list a variable is given, so it is no error here.
+        let value = if matches!(expression, Expression::Tuple(..)) {
+            self.infer_result(expression, scope);
+            Inferred::Unknown
+        } else {
+            self.infer(expression, scope)
+        };
         // `var` and `varip` keep their value's qualifier: only a reassignment makes a variable
         // series, as TradingView's compiler has it.
         let series = self.reassigned.contains(name);
@@ -807,15 +843,17 @@ impl TypeChecker {
         let Inferred::Tuple(arity) = value else {
             return value;
         };
-        let names = ["a", "b", "c", "d"][..arity.min(4)].join(", ");
-        let callee = callee(expression);
-        self.error(
-            "PINE3069",
+        let message = if matches!(expression, Expression::Tuple(..)) {
+            "A tuple is no value: `[…]` can only end a block whose names a tuple declaration takes."
+                .to_owned()
+        } else {
+            let names = ["a", "b", "c", "d"][..arity.min(4)].join(", ");
+            let callee = callee(expression);
             format!(
                 "{callee} returns {arity} values, which one variable or operand cannot hold: bind them together, as in `[{names}] = {callee}(…)`."
-            ),
-            expression.range(),
-        );
+            )
+        };
+        self.error("PINE3069", message, expression.range());
         Inferred::Unknown
     }
 
@@ -832,11 +870,17 @@ impl TypeChecker {
                 Literal::Color(_) => Inferred::Known(ValueType::Color, Some(Qualifier::Constant)),
                 Literal::Na => Inferred::Na,
             },
-            Expression::Identifier(name, _) => {
+            Expression::Identifier(name, range) => {
                 if let Some(value) = scope.get(name) {
                     *value
                 } else if let Some(value) = self.field_path(name, scope) {
                     value
+                } else if self.is_type(name, *range) {
+                    self.inferred_of(&Ty::Udt(name.clone()), None)
+                } else if let Some((of, _)) = name.split_once('.')
+                    && self.is_enum(of, *range)
+                {
+                    self.inferred_of(&Ty::Enum(of.to_owned()), None)
                 } else {
                     self.builtin_identifier(name)
                 }
@@ -928,7 +972,7 @@ impl TypeChecker {
                 if blank != Blank::Na {
                     self.blanks.insert(range.start.offset, blank);
                 }
-                Inferred::Unknown
+                Inferred::Tuple(items.len())
             }
             Expression::Member { base, name, .. } => {
                 let base = self.infer(base, scope);
@@ -967,7 +1011,32 @@ impl TypeChecker {
 
     // MARK: Operators
 
+    /// The type of a value that is a user type's object, an enum's field or a collection: what no
+    /// condition takes, and no operator but an enum's `==` and `!=`.
+    fn structured(&self, value: Inferred) -> Option<Ty> {
+        let ty = match value {
+            Inferred::Typed { ty, .. } => self.types.get(ty).clone(),
+            Inferred::Known(ValueType::Array | ValueType::Matrix | ValueType::Map, _) => {
+                self.ty_of(value)
+            }
+            _ => return None,
+        };
+        matches!(
+            ty,
+            Ty::Udt(_) | Ty::Enum(_) | Ty::Array(_) | Ty::Matrix(_) | Ty::Map(..)
+        )
+        .then_some(ty)
+    }
+
     fn require_bool(&mut self, value: Inferred, what: &str, range: SourceRange) {
+        if let Some(ty) = self.structured(value) {
+            self.error(
+                "PINE3033",
+                format!("{what} must be bool, got {}.", ty.describe()),
+                range,
+            );
+            return;
+        }
         if let Inferred::Known(kind, _) = value
             && kind != ValueType::Bool
         {
@@ -984,6 +1053,22 @@ impl TypeChecker {
         if op == UnaryOperator::Not {
             self.require_bool(operand, "Operand of 'not'", range);
             return Inferred::Known(ValueType::Bool, operand.qualifier());
+        }
+        if let Some(ty) = self.structured(operand) {
+            let symbol = if op == UnaryOperator::Negate {
+                "-"
+            } else {
+                "+"
+            };
+            self.error(
+                "PINE3034",
+                format!(
+                    "Operator '{symbol}' cannot be applied to {}.",
+                    ty.describe()
+                ),
+                range,
+            );
+            return Inferred::Unknown;
         }
         let Some(kind) = operand.kind() else {
             return Inferred::Unknown;
@@ -1016,6 +1101,27 @@ impl TypeChecker {
         right: SourceRange,
         range: SourceRange,
     ) -> Inferred {
+        let equality = matches!(op, BinaryOperator::Equal | BinaryOperator::NotEqual);
+        let refused = [a, b].into_iter().find_map(|value| {
+            self.structured(value)
+                .filter(|ty| !(equality && matches!(ty, Ty::Enum(_))))
+        });
+        if let Some(ty) = refused {
+            self.error(
+                "PINE3034",
+                format!(
+                    "Operator '{}' cannot be applied to {}.",
+                    op.symbol(),
+                    ty.describe()
+                ),
+                range,
+            );
+            return if op.is_comparison() || matches!(op, BinaryOperator::And | BinaryOperator::Or) {
+                Inferred::Known(ValueType::Bool, None)
+            } else {
+                Inferred::Unknown
+            };
+        }
         if op.is_comparison() && (a == Inferred::Na || b == Inferred::Na) {
             return Inferred::Known(ValueType::Bool, Some(Qualifier::Series));
         }
@@ -1123,13 +1229,25 @@ impl TypeChecker {
             .iter()
             .enumerate()
             .map(|(position, argument)| {
-                if evaluates_expression(name, position, argument) {
+                // A list in brackets (`options = […]`) is an argument's own syntax.
+                if evaluates_expression(name, position, argument)
+                    || matches!(argument.value, Expression::Tuple(..))
+                {
                     self.infer_result(&argument.value, scope)
                 } else {
                     self.infer(&argument.value, scope)
                 }
             })
             .collect();
+        for argument in arguments {
+            if let Expression::Identifier(written, range) = &argument.value
+                && !scope.contains_key(written)
+                && self.is_type(written, *range)
+            {
+                let message = format!("'{written}' is a type, not a value to pass.");
+                self.error("PINE3033", message, *range);
+            }
+        }
         self.note_bool_arguments(site, None, arguments, &values);
         // `levels.push(x)` reads as one dotted name: a variable (or a builtin series) and a method.
         if let Some((path, member)) = name.rsplit_once('.') {
@@ -1137,7 +1255,12 @@ impl TypeChecker {
             // parameter) does not hide the namespace's function: a method it could be would have to
             // be declared by the script.
             let builtin = registry::is_function(name) && self.callables.declared(member).is_empty();
-            if !builtin && let Some(receiver) = self.receiver_value(path, member, scope) {
+            // `T.new` is the type's constructor even where a variable is called `T` too.
+            let constructs = matches!(member, "new" | "copy") && self.is_type(path, range);
+            if !builtin
+                && !constructs
+                && let Some(receiver) = self.receiver_value(path, member, scope)
+            {
                 let parameter = self.untyped_parameters.contains(path);
                 return self
                     .method_call(receiver, parameter, member, arguments, &values, site, range);
@@ -1157,8 +1280,9 @@ impl TypeChecker {
             }
         }
         if let Some(object) = name.strip_suffix(".new")
-            && self.udts.contains_key(object)
+            && self.is_type(object, range)
         {
+            self.check_constructor(object, arguments, range);
             let ty = Ty::Udt(object.to_owned());
             return self.inferred_of(&ty, Some(Qualifier::Series));
         }
@@ -1213,12 +1337,18 @@ impl TypeChecker {
             return self.inferred_of(&ty, Some(Qualifier::Series));
         }
         match name {
-            "plot" => return self.inferred_of(&Ty::Plot, Some(Qualifier::Series)),
+            "plot" => {
+                self.check_plot_linestyle(arguments, &values);
+                return self.inferred_of(&Ty::Plot, Some(Qualifier::Series));
+            }
             "hline" => return self.inferred_of(&Ty::Hline, Some(Qualifier::Series)),
             "fill" => self.check_fill(arguments, &values, site),
             _ => {}
         }
         let result = builtin_types::call(name, arguments, &values, qualifier);
+        if name == "nz" && result.kind() == Some(ValueType::Int) {
+            self.int_nz.insert(site);
+        }
         if let Some(member) = name.strip_prefix("map.")
             && let Some((map, written)) = values.split_first()
         {
@@ -1273,6 +1403,22 @@ impl TypeChecker {
             .iter()
             .find(|(candidate, _)| candidate == field)
             .map(|(_, ty)| ty.clone())
+    }
+
+    /// Whether `name` is the script's own type at `range`.
+    fn is_type(&self, name: &str, range: SourceRange) -> bool {
+        self.udts.contains_key(name) && self.is_declared(name, range)
+    }
+
+    /// Whether `name` is the script's own enum at `range`.
+    fn is_enum(&self, name: &str, range: SourceRange) -> bool {
+        self.enums.contains(name) && self.is_declared(name, range)
+    }
+
+    fn is_declared(&self, name: &str, range: SourceRange) -> bool {
+        self.declared_at
+            .get(name)
+            .is_some_and(|at| *at <= range.start.offset)
     }
 
     /// `zone.top`, `this.items`: a variable and the fields read through it. None when the head of
@@ -1439,7 +1585,8 @@ impl TypeChecker {
             && let Some(first) = values.first()
         {
             let receiver = self.ty_of(*first);
-            if let Some(typed) = self.collection_result(namespace, member, &receiver) {
+            if let Some(typed) = self.collection_result(namespace, member, &receiver, &values[1..])
+            {
                 return typed;
             }
         }
@@ -1460,7 +1607,14 @@ impl TypeChecker {
                 _ => Ty::Any,
             })
         } else if name == "array.from" {
-            values.first().map(|first| self.ty_of(*first))
+            // One float among numbers makes a float array.
+            let float = values
+                .iter()
+                .any(|value| value.kind() == Some(ValueType::Float));
+            values.first().map(|first| match self.ty_of(*first) {
+                Ty::Scalar(ValueType::Int) if float => Ty::Scalar(ValueType::Float),
+                first => first,
+            })
         } else if name == "str.split" {
             Some(Ty::Scalar(ValueType::String))
         } else {
@@ -1483,33 +1637,68 @@ impl TypeChecker {
         namespace: &str,
         member: &str,
         receiver: &Ty,
+        operands: &[Inferred],
     ) -> Option<Inferred> {
+        let int = Ty::Scalar(ValueType::Int);
         let ty = match (namespace, receiver, member) {
             // The same members as `builtin_types` names, called on the collection.
             ("array", Ty::Array(_), "includes" | "every" | "some")
             | ("map", Ty::Map(..), "contains") => Ty::Scalar(ValueType::Bool),
+            // Places in an array are ints, whatever it holds.
+            (
+                "array",
+                Ty::Array(_),
+                "indexof"
+                | "lastindexof"
+                | "binary_search"
+                | "binary_search_leftmost"
+                | "binary_search_rightmost",
+            ) => int,
+            // What is worked out from ints is an int to TradingView, an average too
+            // (`translate_light`, 2026-12-30).
+            (
+                "array",
+                Ty::Array(element),
+                "sum"
+                | "min"
+                | "max"
+                | "median"
+                | "mode"
+                | "range"
+                | "avg"
+                | "stdev"
+                | "variance"
+                | "percentile_nearest_rank"
+                | "percentile_linear_interpolation"
+                | "percentrank",
+            )
+            | (
+                "matrix",
+                Ty::Matrix(element),
+                "min" | "max" | "avg" | "median" | "mode" | "trace" | "det",
+            ) if **element == int => int,
+            ("array", Ty::Array(element), "abs" | "standardize") if **element == int => {
+                receiver.clone()
+            }
+            // With a second matrix, both must hold ints; a float scalar leaves an int matrix one.
+            ("matrix", Ty::Matrix(element), "sum" | "diff" | "mult" | "pow")
+                if **element == int =>
+            {
+                match self.ty_of(*operands.first()?) {
+                    Ty::Matrix(other) if *other == int => receiver.clone(),
+                    Ty::Scalar(ValueType::Int | ValueType::Float) => receiver.clone(),
+                    Ty::Array(other) if member == "mult" && *other == int => Ty::Array(other),
+                    _ => return None,
+                }
+            }
             ("matrix", Ty::Matrix(_), member) if member.starts_with("is_") => {
                 Ty::Scalar(ValueType::Bool)
             }
-            // A bool matrix gives bools back, singly or as arrays and matrices of them.
-            ("matrix", Ty::Matrix(element), "get") if **element == Ty::Scalar(ValueType::Bool) => {
-                (**element).clone()
-            }
-            ("matrix", Ty::Matrix(element), "row" | "col" | "remove_row" | "remove_col")
-                if **element == Ty::Scalar(ValueType::Bool) =>
-            {
+            // A matrix or map gives what it holds, singly or as arrays and matrices of it.
+            ("matrix", Ty::Matrix(element), "get")
+            | ("map", Ty::Map(_, element), "get" | "put" | "remove") => (**element).clone(),
+            ("matrix", Ty::Matrix(element), "row" | "col" | "remove_row" | "remove_col") => {
                 Ty::Array(element.clone())
-            }
-            ("matrix", Ty::Matrix(element), "submatrix" | "transpose")
-                if **element == Ty::Scalar(ValueType::Bool) =>
-            {
-                receiver.clone()
-            }
-            // A bool map gives bools back.
-            ("map", Ty::Map(_, element), "get" | "put" | "remove")
-                if **element == Ty::Scalar(ValueType::Bool) =>
-            {
-                (**element).clone()
             }
             (
                 "array",
@@ -1518,7 +1707,7 @@ impl TypeChecker {
             ) => (**element).clone(),
             ("array", Ty::Array(_), "copy" | "slice")
             | ("map", Ty::Map(..), "copy")
-            | ("matrix", Ty::Matrix(_), "copy") => receiver.clone(),
+            | ("matrix", Ty::Matrix(_), "copy" | "submatrix" | "transpose") => receiver.clone(),
             _ => return None,
         };
         Some(self.inferred_of(&ty, Some(Qualifier::Series)))
@@ -1561,6 +1750,24 @@ impl TypeChecker {
         }
     }
 
+    /// `T.new(…)` gives each field of `T` at most one value, by position or by name.
+    fn check_constructor(&mut self, object: &str, arguments: &[Argument], range: SourceRange) {
+        let fields = &self.udts[object];
+        let mut given = vec![false; fields.len()];
+        let fits = arguments.iter().enumerate().all(|(position, argument)| {
+            let slot = match &argument.name {
+                Some(label) => fields.iter().position(|(name, _)| name == label),
+                None => Some(position),
+            };
+            slot.and_then(|slot| given.get_mut(slot))
+                .is_some_and(|taken| !std::mem::replace(taken, true))
+        });
+        if !fits {
+            let message = format!("Wrong number or names of arguments for '{object}.new'.");
+            self.error("PINE3066", message, range);
+        }
+    }
+
     /// `name(a, b)` where `name` is declared by the script.
     fn plain_call(
         &mut self,
@@ -1593,7 +1800,14 @@ impl TypeChecker {
                     && reasons
                         .iter()
                         .all(|(id, _)| self.callables.get(*id).kind == FunctionKind::Method);
-                if only_methods {
+                // Arguments no declaration's parameters can hold are certain to be refused (a
+                // type the checker judged may not be), unless a builtin of the name (`time`, the
+                // cast `label`) may take them.
+                let shape = !name_check::is_builtin_call(name)
+                    && reasons
+                        .iter()
+                        .all(|(_, reason)| matches!(reason, NoFit::Arity | NoFit::Label(_)));
+                if only_methods || shape {
                     self.refused(name, &reasons, arguments, false, range);
                 } else {
                     // Not refused, so the run still calls one of them by name.
@@ -1608,6 +1822,10 @@ impl TypeChecker {
     /// `name(a, b)` where the script declares a function with a builtin function's name: one more
     /// overload of it. The script's runs when it takes the call; None leaves the call to the
     /// builtin. Where that rests on a value of a type nothing here can tell, the run decides.
+    ///
+    /// The builtin's parameter names reach the script's function too, each as the place it has in
+    /// the builtin: `nz(replacement = 2, source = 1)` calls an `nz(a, b)` with 1 and 2 (TradingView,
+    /// measured 2026-12-25).
     fn overload_of_builtin(
         &mut self,
         name: &str,
@@ -1617,8 +1835,25 @@ impl TypeChecker {
         range: SourceRange,
     ) -> Option<Inferred> {
         let ids = self.callables.above(name, range.start.offset, self.current);
-        let given = self.given(None, arguments, values);
-        let candidates = match self.callables.resolve_among(&ids, &given, false) {
+        let mut given = self.given(None, arguments, values);
+        let mut resolution = self.callables.resolve_among(&ids, &given, false);
+        if matches!(resolution, Resolution::NoFit(_))
+            && let Some(order) = builtin_overloads::places(name, arguments)
+        {
+            let mut written: Vec<Option<Given>> = given.into_iter().map(Some).collect();
+            given = (order.iter())
+                .filter_map(|&at| written[at].take())
+                .map(|given| Given {
+                    label: None,
+                    ..given
+                })
+                .collect();
+            resolution = self.callables.resolve_among(&ids, &given, false);
+            if !matches!(resolution, Resolution::NoFit(_)) {
+                self.by_place.insert(site, order);
+            }
+        }
+        let candidates = match resolution {
             Resolution::Selected(id) if self.callables.get(id).proves(&given) => {
                 return Some(self.select(id, site, range));
             }
@@ -1776,9 +2011,8 @@ impl TypeChecker {
         }
         self.builtin_methods
             .insert(site, format!("{namespace}.{member}"));
-        let _ = values;
         Some(
-            self.collection_result(namespace, member, receiver)
+            self.collection_result(namespace, member, receiver, values)
                 .unwrap_or(Inferred::Unknown),
         )
     }
@@ -2013,6 +2247,38 @@ impl TypeChecker {
         }
     }
 
+    /// `plot(linestyle =)` is fixed for the whole run: TradingView refuses one that is `simple` or
+    /// `series`, as a choice between the constants on a bar's prices is.
+    fn check_plot_linestyle(
+        &mut self,
+        arguments: &[crate::syntax::ast::Argument],
+        values: &[Inferred],
+    ) {
+        /// `linestyle` is the last of `plot()`'s parameters.
+        const POSITION: usize = 15;
+        let Some(index) = arguments
+            .iter()
+            .position(|argument| argument.name.as_deref() == Some("linestyle"))
+            .or_else(|| {
+                arguments
+                    .get(POSITION)
+                    .filter(|argument| argument.name.is_none())
+                    .map(|_| POSITION)
+            })
+        else {
+            return;
+        };
+        if !qualifier_fits(Some(Qualifier::Input), values[index].qualifier()) {
+            self.error(
+                "PINE3067",
+                "Argument 'linestyle' of 'plot' must be input or lower, but it changes from \
+                 bar to bar or with the symbol."
+                    .to_owned(),
+                arguments[index].value.range(),
+            );
+        }
+    }
+
     fn check_input_default(
         &mut self,
         name: &str,
@@ -2171,6 +2437,63 @@ mod tests {
             diagnostics.iter().any(|d| d.code == "PINE3033"),
             "{diagnostics:?}"
         );
+    }
+
+    #[test]
+    fn a_type_or_a_tuple_is_no_condition() {
+        // TradingView refuses `if` on both (CE10101, CE10156, and CE10074 for an enum's name, which
+        // the name check reports). `once [1]` reads a name `once`.
+        let types = "type foo\n    int a = 1\nenum kind\n    a\n";
+        for (test, code) in [
+            ("if foo\n    x = 1\n", "PINE3033"),
+            ("once foo\n    x = 1\n", "PINE3033"),
+            ("while foo\n    x = 1\n", "PINE3033"),
+            ("y = foo ? 1 : 2\n", "PINE3033"),
+            ("switch\n    foo => 1\n", "PINE3033"),
+            ("if [1]\n    x = 1\n", "PINE3069"),
+            ("if [true, false]\n    x = 1\n", "PINE3069"),
+        ] {
+            let found = messages(&format!("{types}{test}"));
+            assert_eq!(found.len(), 1, "{test}: {found:?}");
+            assert_eq!(found[0].0, code, "{test}");
+        }
+        // A variable of the type's name is what the condition reads, and a switch with a subject
+        // compares.
+        for test in [
+            "f(foo) =>\n    if foo\n        1\n    else\n        2\ny = f(true)\n",
+            "k = kind.a\ny = switch k\n    kind.a => 1\n",
+        ] {
+            let found = messages(&format!("{types}{test}"));
+            assert!(found.is_empty(), "{test}: {found:?}");
+        }
+    }
+
+    #[test]
+    fn a_function_takes_the_arguments_its_parameters_can_hold() {
+        let refused = |source: &str| {
+            let found = messages(source);
+            found.iter().filter(|(code, _)| code == "PINE3066").count()
+        };
+        // CE10115, CE10165, CE10120 and CE10072 on TradingView.
+        assert_eq!(refused("foo(a, b) => a\nx = foo(1)\n"), 1);
+        assert_eq!(refused("foo(a) => a\nx = foo(z = 1)\n"), 1);
+        assert_eq!(refused("foo(a) => a\nx = foo(1, 2)\n"), 1);
+        assert_eq!(refused("foo(a) => a\nx = foo(1, a = 2)\n"), 1);
+        assert_eq!(refused("foo() => 1\nx = foo(1)\n"), 1);
+        assert_eq!(
+            refused("foo(int a) => a\nfoo(string a, int b) => b\nx = foo(1, 2, 3)\n"),
+            1
+        );
+        // One of the overloads has the room, and a default may be given or left.
+        for source in [
+            "foo(int a) => a\nfoo(string a, int b) => b\nx = foo(\"a\", 2)\n",
+            "foo(a, b = 1) => a + b\nx = foo(1) + foo(1, 2)\n",
+            // The builtin's call, not the script's function.
+            "time(string s) => 1\nx = time(\"D\", \"0930-1600\")\n",
+            "label() => 1\nx = label(na)\n",
+        ] {
+            assert_eq!(refused(source), 0, "{source}");
+        }
     }
 
     #[test]

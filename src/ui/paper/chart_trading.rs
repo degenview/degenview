@@ -117,6 +117,7 @@ pub struct Pill {
     pub tint: Color32,
     pub text: String,
     pub pnl: Option<(String, Color32)>,
+    /// What the close mark does; empty for a marker that has none.
     pub close_label: String,
 }
 
@@ -367,8 +368,12 @@ fn layout_pill(
         .as_ref()
         .map(|(text, color)| painter.layout_no_wrap(text.clone(), FontId::monospace(10.5), *color));
     let tag_width = tag.size().x + 12.0;
-    let body_width =
-        text.size().x + pnl.as_ref().map_or(0.0, |pnl| pnl.size().x + 6.0) + 6.0 + 10.0 + 14.0;
+    let closable = !pill.close_label.is_empty();
+    let body_width = text.size().x
+        + pnl.as_ref().map_or(0.0, |pnl| pnl.size().x + 6.0)
+        + 6.0
+        + 10.0
+        + if closable { 14.0 } else { 0.0 };
     let width = tag_width + body_width;
     let rect = Rect::from_min_size(
         Pos2::new(plot.right() - PILL_MARGIN - width, y - PILL_HEIGHT / 2.0),
@@ -444,6 +449,9 @@ fn paint_pill(painter: &egui::Painter, layout: PillLayout, pill: &Pill, hot: boo
             pnl,
             Color32::WHITE,
         );
+    }
+    if pill.close_label.is_empty() {
+        return;
     }
     let alpha = if hot { 1.0 } else { 0.55 };
     painter.text(
@@ -523,7 +531,21 @@ pub(in crate::ui) fn marker(
     }
 }
 
-/// Draws the markers as they rest, with nothing to point at: what a snapshot shows.
+/// One marker as it rests, with nothing to point at.
+pub(in crate::ui) fn paint_resting_marker(
+    painter: &egui::Painter,
+    plot: Rect,
+    y: f32,
+    pill: &Pill,
+    text_color: Color32,
+) {
+    let layout = layout_pill(painter, plot, y, pill, text_color);
+    paint_rule(painter, plot, &layout, pill);
+    paint_pill(painter, layout, pill, false);
+}
+
+/// Draws the markers as they rest, with nothing to point at: what a snapshot shows, and the
+/// chart while a drawing is being placed.
 pub(in crate::ui) fn paint_markers(
     painter: &egui::Painter,
     plot: Rect,
@@ -534,18 +556,14 @@ pub(in crate::ui) fn paint_markers(
     for entry in input.positions {
         let pill = position_pill(entry.position, entry.unrealized_pnl, input.currency);
         let y = scale.y(entry.position.average_entry_price);
-        let layout = layout_pill(painter, plot, y, &pill, text_color);
-        paint_rule(painter, plot, &layout, &pill);
-        paint_pill(painter, layout, &pill, false);
+        paint_resting_marker(painter, plot, y, &pill, text_color);
     }
     for order in input.orders {
         let Some(price) = marker_price(order) else {
             continue;
         };
         let pill = order_pill(order, price);
-        let layout = layout_pill(painter, plot, scale.y(price), &pill, text_color);
-        paint_rule(painter, plot, &layout, &pill);
-        paint_pill(painter, layout, &pill, false);
+        paint_resting_marker(painter, plot, scale.y(price), &pill, text_color);
     }
 }
 

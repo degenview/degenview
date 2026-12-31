@@ -38,6 +38,8 @@ pub use state::SheetState;
 #[derive(Clone, Debug)]
 pub struct MarketFace {
     pub source: DataSource,
+    /// What the chart calls the market; its id may say nothing.
+    pub name: String,
     pub last: Option<f64>,
     pub change: Option<(f64, f64)>,
 }
@@ -192,7 +194,11 @@ fn body(
                 Icon::ArrowLeftRight,
                 theme::text_secondary(),
                 &tr!("{name} is not connected", name = info.name),
-                Some(tr!("Connect it in Settings to trade here.")),
+                Some(if backend.read_only() {
+                    tr!("Connect it in Settings to see your account here.")
+                } else {
+                    tr!("Connect it in Settings to trade here.")
+                }),
                 Some(tr!("Open Settings")),
             ) {
                 actions.push(SheetAction::OpenSettings);
@@ -273,7 +279,7 @@ fn hero(
     rules: Option<&MarketRules>,
     backend: &dyn TradingBackend,
 ) {
-    let increment = rules.map(|rules| rules.price_increment);
+    let precision = rules.map(|rules| rules.price_precision);
     let last = face
         .and_then(|face| face.last)
         .and_then(|last| Decimal::try_from(last).ok())
@@ -282,12 +288,13 @@ fn hero(
         ui,
         &Hero {
             symbol: &market.symbol,
+            name: face.map_or(&market.symbol, |face| &face.name),
             source: face.map(|face| face.source),
-            subtitle: rules.map(|rules| format!("{} / {}", rules.base_asset, rules.quote_asset)),
-            price: last.map(|last| figures::price_label(last, increment)),
+            subtitle: rules.map(|rules| format!("{} / {}", rules.base_asset, rules.price_unit)),
+            price: last.map(|last| figures::price_label(last, precision)),
             change: face.and_then(|face| face.change).map(|(delta, percent)| {
                 (
-                    figures::price_move_text(delta, percent, increment),
+                    figures::price_move_text(delta, percent, precision),
                     delta >= 0.0,
                 )
             }),

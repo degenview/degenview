@@ -2,8 +2,8 @@
 //! its own logo: the app icon in a circle and the name beside it, faint.
 //!
 //! It is part of the pane, not of the card: it is painted over the pane's grid, bars, indicators
-//! and scripts, and under what the person works with (drawings, the header, the legend, the
-//! crosshair), and it never takes a click. The icon, the ink and the
+//! and scripts, and in the price chart over the drawings and the event markers too (it never moves
+//! for them); the header, the legend and the crosshair stand over it. It never takes a click. The icon, the ink and the
 //! round picture are shared with the Styled snapshot's mark, which stands in its title strip.
 
 use crate::ui::chart::canvas::CanvasStyle;

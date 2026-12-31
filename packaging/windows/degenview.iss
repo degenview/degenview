@@ -57,6 +57,11 @@ RestartApplications=no
 OutputDir=..\..\dist
 OutputBaseFilename=DegenView-{#Tag}-windows-{#Arch}-setup
 ShowLanguageDialog=auto
+; Set by tools/windows-installer.sh, which names the `sign` tool. The uninstaller is signed too.
+#ifdef Sign
+SignTool=sign
+SignedUninstaller=yes
+#endif
 
 [Languages]
 ; English first: it is the fallback. With ShowLanguageDialog=auto the wizard asks for a language
@@ -90,6 +95,11 @@ Source: "..\..\assets\fonts\README.md"; DestDir: "{app}\licenses"; DestName: "FO
 [Icons]
 Name: "{autoprograms}\DegenView"; Filename: "{app}\degenview.exe"
 Name: "{autodesktop}\DegenView"; Filename: "{app}\degenview.exe"; Tasks: desktopicon
+
+[Registry]
+; The name and icon Windows notifications show under. The app rewrites both at each start
+; (`service::alert::macos_notifications`); uninstalling takes them away.
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\es.nico.degenview"; ValueType: string; ValueName: "DisplayName"; ValueData: "DegenView"; Flags: uninsdeletekey
 
 [Run]
 Filename: "{app}\degenview.exe"; Description: "{cm:LaunchProgram,DegenView}"; Flags: nowait postinstall skipifsilent

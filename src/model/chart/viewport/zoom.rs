@@ -175,7 +175,7 @@ fn centred_offset(
 }
 
 /// The bar count and offset that make `selection` fill the plot, over `total` bars with `reserved`
-/// free slots past the newest. `None` when the rectangle is too narrow or the geometry is unusable.
+/// free slots past the newest, on a view that now shows `shown` bars. `None` when the rectangle is too narrow or the geometry is unusable.
 ///
 /// The bar count is whole, so the edges land within half a bar of the rectangle's; a rectangle
 /// narrower than [`MIN_VISIBLE`](super::MIN_VISIBLE) bars grows about its centre. The result is
@@ -185,10 +185,15 @@ pub fn horizontal(
     slots: &Slots,
     total: usize,
     reserved: usize,
+    shown: usize,
 ) -> Option<HorizontalViewport> {
     let across = slots_across(selection, slots)?;
     let axis = BarAxis::new(total, reserved, slots.widths.as_deref());
-    let mut view = HorizontalViewport::default();
+    // How tight a view may go depends on how tight it already is.
+    let mut view = HorizontalViewport {
+        visible: shown,
+        ..HorizontalViewport::default()
+    };
     view.set_visible(bars_between(slots, across, reserved), axis);
     view.right_offset = centred_offset(slots, across, view.visible, total, reserved);
     view.clamp(axis);

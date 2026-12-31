@@ -68,6 +68,10 @@ impl DegenViewApp {
                     self.tabs.windows().cycle(false);
                 }
                 NativeCommand::OpenSettings => self.open_settings(ctx),
+                NativeCommand::CheckForUpdates => {
+                    self.open_settings_page(ctx, SettingsHost::open_about);
+                    self.updates.check_now(ctx);
+                }
                 NativeCommand::OpenPineStudio => self.open_pine(ctx),
                 NativeCommand::OpenPortfolio => self.open_portfolio(ctx),
                 NativeCommand::ToggleDoji => {
@@ -148,6 +152,9 @@ impl DegenViewApp {
                 }
                 AppAction::OpenBitpandaSettings => {
                     self.open_settings_page(ctx, SettingsHost::open_bitpanda);
+                }
+                AppAction::OpenTwelveDataSettings => {
+                    self.open_settings_page(ctx, SettingsHost::open_twelvedata);
                 }
                 AppAction::OpenTiingoSettings => {
                     self.open_settings_page(ctx, SettingsHost::open_tiingo);

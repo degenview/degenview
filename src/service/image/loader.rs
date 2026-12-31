@@ -16,6 +16,7 @@
 //! the whole session. Anything that is not `http(s)` falls through to egui's other loaders.
 
 use crate::service::cache::disk::{self, DiskCache, Kind, digest_name};
+use crate::service::notify::Notify;
 use crate::service::work_queue;
 use eframe::egui::{
     self,
@@ -208,7 +209,7 @@ impl Inner {
         // Read before the download: a `clear` while it runs makes the write below drop.
         let generation = self.disk.generation();
         let inner = Arc::clone(self);
-        let ctx = ctx.clone();
+        let done = Notify::from(ctx);
         let uri = uri.to_owned();
         (self.spawn)(Box::new(move || {
             let fetched = (inner.fetch)(&uri).and_then(|bytes| {
@@ -239,7 +240,7 @@ impl Inner {
                 }
                 Err(_) => {}
             }
-            ctx.request_repaint();
+            done.notify();
         }));
     }
 

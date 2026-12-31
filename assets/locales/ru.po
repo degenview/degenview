@@ -375,22 +375,6 @@ msgstr "«{key}» не является цветом раздела {section} в
 msgid "\"{section}\" is not an object, so none of it was read."
 msgstr "«{section}» не является объектом, поэтому ничего не было прочитано."
 
-#: src/model/liquidation/mod.rs
-msgid "$100K and up"
-msgstr "От $100K"
-
-#: src/model/liquidation/mod.rs
-msgid "$10K and up"
-msgstr "От $10K"
-
-#: src/model/liquidation/mod.rs
-msgid "$1K and up"
-msgstr "От $1K"
-
-#: src/model/liquidation/mod.rs
-msgid "$1M and up"
-msgstr "От $1M"
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "% of account"
 msgstr "% от счёта"
@@ -651,6 +635,10 @@ msgid ""
 "A day is a UTC date: the Colombian exchange trades from 09:30 to 16:00 in New "
 "York time."
 msgstr "День — это дата UTC: Колумбийская биржа торгует с 09:30 до 16:00 по времени Нью-Йорка."
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid "A day is a UTC date: India's National Stock Exchange trades from 09:15 to 15:30 in Mumbai."
+msgstr "День — это дата по UTC: Национальная фондовая биржа Индии торгует с 09:15 до 15:30 по Мумбаи."
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid ""
@@ -1297,6 +1285,10 @@ msgstr "Добавьте вручную или импортируйте сраз
 #: src/model/chart/context/mod.rs
 msgid "Add order on {symbol} at {price}…"
 msgstr "Разместить ордер по {symbol} на {price}…"
+
+#: src/model/chart/context/mod.rs
+msgid "Draw horizontal line at {price}"
+msgstr "Нарисовать горизонтальную линию на {price}"
 
 #: src/model/chart/context/mod.rs
 msgid "Add order on {symbol}…"
@@ -4180,6 +4172,14 @@ msgstr "Свернуть раздел"
 msgid "Colombian exchange days"
 msgstr "Биржевые дни Колумбии"
 
+#: src/model/session_stats/mod.rs
+msgid "Indian exchange days"
+msgstr "Дни индийской биржи"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Indian indices"
+msgstr "Индексы Индии"
+
 #: src/ui/drawing/properties/style.rs
 msgid "Color"
 msgstr "Цвет"
@@ -5756,14 +5756,8 @@ msgid "Deleted “{name}”."
 msgstr "Удалено: «{name}»."
 
 #: src/ui/settings/storage.rs
-msgid ""
-"Deletes downloaded logos and saved lookups. Your charts, watchlists, "
-"portfolios, alerts and scripts are not affected. Logos and lookups download "
-"again as needed."
-msgstr ""
-"Удаляет загруженные логотипы и сохранённые результаты поиска. Ваши графики, "
-"списки наблюдения, портфели, оповещения и скрипты не будут затронуты. "
-"Логотипы и справочные данные загрузятся повторно при необходимости."
+msgid "Deletes downloaded logos, saved lookups and kept candles. Your charts, watchlists, portfolios, alerts and scripts are not affected. They download again as needed."
+msgstr "Удаляет загруженные логотипы, сохранённые результаты поиска и сохранённые свечи. Ваши графики, списки наблюдения, портфели, оповещения и скрипты не затрагиваются. При необходимости всё загрузится снова."
 
 #: src/pine_studio/library/script_actions.rs src/ui/alert/center.rs
 #: src/ui/settings/pine_studio/mod.rs src/ui/settings/sync.rs
@@ -7939,12 +7933,8 @@ msgid "Hide Others"
 msgstr "Скрыть остальные"
 
 #: src/ui/workspace/tool_sidebar.rs
-msgid "Hide Paper Trading"
-msgstr "Скрыть демо-торговлю"
-
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Hide Paper Trading panel"
-msgstr "Скрыть панель демо-торговли"
+msgid "Hide trading panel"
+msgstr "Скрыть панель торговли"
 
 #: src/pine_studio/menu_bar/view.rs
 msgid "Hide Preview Chart"
@@ -8358,15 +8348,8 @@ msgid "Ichimoku Cloud"
 msgstr "Облако Ишимоку"
 
 #: src/model/pine/bundled/mod.rs
-msgid ""
-"Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between "
-"two leading spans shifted forward. Price above the cloud is bullish, below "
-"is bearish, inside is indecision. The lagging span is not drawn."
-msgstr ""
-"Ichimoku Kinko Hyo строит линии переворота и базы, а также облако между "
-"двумя опережающими линиями, сдвинутыми вперёд. Цена выше облака — бычий "
-"сигнал, ниже — медвежий, внутри — неопределённость. Запаздывающая линия не "
-"отображается."
+msgid "Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two leading spans shifted forward. Price above the cloud is bullish, below is bearish, inside is indecision. The lagging span is the close, drawn back by the same distance."
+msgstr "Ichimoku Kinko Hyo строит линии переворота и базы, а также облако между двумя опережающими линиями, сдвинутыми вперёд. Цена выше облака — бычий сигнал, ниже — медвежий, внутри — неопределённость. Запаздывающая линия — это цена закрытия, сдвинутая назад на то же расстояние."
 
 #: src/ui/settings/window.rs
 msgid ""
@@ -9051,7 +9034,7 @@ msgstr "Размещение метки"
 msgid "Label position"
 msgstr "Положение метки"
 
-#: src/ui/chart/settings/style.rs src/ui/drawing/layer/menu.rs
+#: src/model/chart/context/mod.rs src/ui/chart/settings/style.rs src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/fib_pages.rs src/ui/drawing/properties/levels.rs
 msgid "Labels"
 msgstr "Метки"
@@ -9120,6 +9103,14 @@ msgstr "Последняя минута: не наблюдалась, сокет
 msgid "Last price"
 msgstr "Последняя цена"
 
+#: src/model/chart/context/mod.rs src/ui/chart/settings/canvas.rs
+msgid "Last price label"
+msgstr "Метка последней цены"
+
+#: src/model/chart/context/mod.rs src/ui/chart/settings/canvas.rs
+msgid "Last price line"
+msgstr "Линия последней цены"
+
 #: src/ui/settings/data_sources/detail.rs
 msgid "Last reading"
 msgstr "Последнее чтение"
@@ -9181,8 +9172,8 @@ msgid "Layouts"
 msgstr "Макеты"
 
 #: src/ui/settings/data_sources/sheet.rs
-msgid "Leave empty to decide by the size of each value."
-msgstr "Оставьте пустым, чтобы определять по величине значения."
+msgid "Leave empty to follow the smallest price step, or the size of each value without one."
+msgstr "Оставьте пустым, чтобы использовать минимальный шаг цены, а без него — величину значения."
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Leave empty to keep the stored one."
@@ -9522,7 +9513,7 @@ msgstr "Строка {line}: {snippet}"
 msgid "Linear Regression Bands"
 msgstr "Полосы линейной регрессии"
 
-#: src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
+#: src/model/chart/context/mod.rs src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
 msgid "Lines"
 msgstr "Линии"
 
@@ -9735,10 +9726,6 @@ msgstr "Загрузка «{name}»…"
 #: src/ui/chart/settings/compare.rs
 msgid "Loading…"
 msgstr "Загрузка…"
-
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
-msgstr "Местное время"
 
 #: src/ui/settings/storage.rs
 msgid "Location"
@@ -10959,8 +10946,8 @@ msgid "No data arrived. The server's last message: {message}"
 msgstr "Данные не пришли. Последнее сообщение сервера: {message}"
 
 #: src/service/provider_message.rs
-msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
-msgstr "Нет данных по {symbol} в бесплатной ленте {feed} от Alpaca."
+msgid "No data is available for {symbol} on Alpaca's {feed} feed."
+msgstr "Нет данных по {symbol} в ленте {feed} от Alpaca."
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No data series yet"
@@ -12378,7 +12365,6 @@ msgstr "Разделители панелей"
 msgid "Panning one chart moves the others to the same point in time."
 msgstr "Перемещение одного графика сдвигает остальные к той же точке времени."
 
-#: src/ui/workspace/tool_sidebar.rs
 msgid "Paper Trading"
 msgstr "Демо-торговля"
 
@@ -12874,6 +12860,10 @@ msgstr "Ломаная линия"
 #: src/ui/chart/indicator_picker/sections.rs src/ui/chart/symbol_picker/mod.rs
 msgid "Popular"
 msgstr "Популярные"
+
+#: src/ui/portfolio/asset_picker.rs
+msgid "Popular US stocks and ETFs"
+msgstr "Популярные акции США и ETF"
 
 #: src/ui/portfolio/asset_picker.rs
 msgid "Popular US stocks and ETFs · free IEX feed"
@@ -13675,6 +13665,22 @@ msgid "Reconnect after seconds of silence"
 msgstr "Переподключаться после секунд тишины"
 
 #: src/ui/settings/data_sources/sheet/request.rs
+msgid "Reply to wait for"
+msgstr "Ответ, которого нужно ждать"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "For a server that must accept the sign-in before it takes a subscription, such as {example}. Empty sends every message at once."
+msgstr "Для сервера, который должен принять вход до подписки, например {example}. Если пусто, все сообщения отправляются сразу."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Messages to send after that reply, one a line"
+msgstr "Сообщения после этого ответа, по одному в строке"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Write the reply to wait for as a JSON Pointer, =, and a value, such as {example}, and the messages to send after it."
+msgstr "Запишите ответ, которого нужно ждать, как JSON Pointer, =, и значение, например {example}, а также сообщения, которые отправляются после него."
+
+#: src/ui/settings/data_sources/sheet/request.rs
 msgid "Message to send now and then"
 msgstr "Сообщение, которое отправляется время от времени"
 
@@ -13922,8 +13928,8 @@ msgid "Remove from watchlist"
 msgstr "Удалить из избранного"
 
 #: src/ui/settings/window.rs
-msgid "Data Sources"
-msgstr "Источники данных"
+msgid "Custom Sources"
+msgstr "Свои источники"
 
 #: src/ui/chart/card/header.rs
 msgid "Data is delayed"
@@ -15642,8 +15648,12 @@ msgid "Show Next Tab"
 msgstr "Показать следующую вкладку"
 
 #: src/ui/workspace/tool_sidebar.rs
-msgid "Show Paper Trading panel"
-msgstr "Показать панель демо-торговли"
+msgid "Show trading panel"
+msgstr "Показать панель торговли"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Trading panel"
+msgstr "Панель торговли"
 
 #: src/pine_studio/menu_bar/view.rs
 msgid "Show Preview Chart"
@@ -16089,6 +16099,10 @@ msgstr "Малая выборка"
 #: src/ui/replay/date_sheet.rs
 msgid "Snaps to the bar at {date} {time}"
 msgstr "Привязывается к бару {date} {time}"
+
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "Привязывается к бару {date}"
 
 #: src/ui/settings/window.rs
 msgid "Snapshots"
@@ -18702,11 +18716,11 @@ msgid "This sends a real order to {name}. Check every line."
 msgstr "Это отправит реальный ордер в {name}. Проверьте каждую строку."
 
 #: src/model/alert/draft/mod.rs
-msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
+msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Custom Sources."
 msgid_plural ""
-msgstr[0] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последнюю {count} минуту. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Источники данных."
-msgstr[1] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последние {count} минуты. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Источники данных."
-msgstr[2] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последние {count} минут. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Источники данных."
+msgstr[0] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последнюю {count} минуту. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Свои источники."
+msgstr[1] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последние {count} минуты. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Свои источники."
+msgstr[2] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последние {count} минут. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Свои источники."
 
 #: src/pine_studio/ai/mod.rs
 msgid "This server does not accept tools, so Doji answered without them."
@@ -18829,8 +18843,8 @@ msgid "Time levels"
 msgstr "Уровни времени"
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
-msgstr "Время курсора реплея в вашем часовом поясе"
+msgid "Time of the replay cursor"
+msgstr "Время курсора реплея"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Time range"
@@ -18887,18 +18901,12 @@ msgstr ""
 "{destination}."
 
 #: src/ui/drawing/content/sheet.rs
-msgid ""
-"To show its text and the author's picture, DegenView sends this post's link "
-"to {host}, asks X's embed service for the author's picture and downloads it "
-"from X's image server. The few lines and the picture it gets back are kept "
-"on the card. Nothing else is sent: no account, no cookies, nothing about "
-"your charts."
-msgstr ""
-"Чтобы показать текст и аватар автора, DegenView отправляет ссылку на этот "
-"пост на {host}, запрашивает аватар через сервис встраивания X и скачивает "
-"его с сервера изображений X. Эти несколько строк и полученное изображение "
-"сохраняются на карточке. Больше ничего не отправляется: ни аккаунт, ни "
-"cookies, ни данные о ваших графиках."
+msgid "To show its text and the author's picture, DegenView sends this post's link to {host} and the author's handle to {avatar_host}, a service not run by X. Both see your IP address. The few lines and the picture they send back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
+msgstr "Чтобы показать текст и фото автора, DegenView отправляет ссылку на эту публикацию на {host}, а имя пользователя автора — на {avatar_host}, сервис, не принадлежащий X. Оба видят ваш IP-адрес. Несколько строк и фото, которые они возвращают, сохраняются на карточке. Больше ничего не отправляется: ни учётная запись, ни cookie, ни сведения о ваших графиках."
+
+#: src/ui/drawing/content/sheet.rs
+msgid "Avatars provided by Unavatar"
+msgstr "Аватары предоставлены Unavatar"
 
 #: src/model/alert/feed.rs src/model/mcp/activity.rs
 msgid "Today"
@@ -21311,6 +21319,10 @@ msgstr "{allowed} из {total}"
 #: src/model/broker/ticket.rs src/ui/broker/panel.rs src/ui/trade/tables.rs
 msgid "{amount} (spend)"
 msgstr "{amount} (трата)"
+
+#: src/model/liquidation/mod.rs
+msgid "{amount} and up"
+msgstr "От {amount}"
 
 #: src/ui/chart/table_view.rs
 msgid "{amount} bar"
@@ -23774,6 +23786,16 @@ msgctxt "order side in a sentence"
 msgid "SELL"
 msgstr "ПРОДАЖА"
 
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "shares"
+msgstr "доли"
+
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "units"
+msgstr "ед."
+
 #: src/ui/trade/order_sheet/form.rs
 msgctxt "order size"
 msgid "Amount"
@@ -24650,8 +24672,8 @@ msgstr "Часовой пояс графика"
 msgid "Time zone of the data"
 msgstr "Часовой пояс данных"
 
-msgid "Time zone shown on chart scales and tooltips."
-msgstr "Часовой пояс на шкалах и подсказках графика."
+msgid "Time zone for charts, replay, order history and alerts."
+msgstr "Часовой пояс графиков, реплея, истории ордеров и оповещений."
 
 msgid "Same as system"
 msgstr "Как в системе"
@@ -24892,8 +24914,8 @@ msgid "{shares} shares per share"
 msgstr "{shares} акций на акцию"
 
 #: src/ui/fundamentals/message.rs
-msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
-msgstr "Укажите свой email в разделе Настройки ▸ SEC EDGAR, чтобы загружать отчётности и документы."
+msgid "Add your email under Settings ▸ Market Data ▸ SEC EDGAR to load earnings and filings."
+msgstr "Укажите свой email в разделе Настройки ▸ Рыночные данные ▸ SEC EDGAR, чтобы загружать отчётности и документы."
 
 #: src/ui/settings/sec_edgar.rs
 msgid "Address saved"
@@ -26101,8 +26123,8 @@ msgstr "Найдите акцию или ETF США, чтобы увидеть �
 msgid "Show options"
 msgstr "Показать опционы"
 
-msgid "Yahoo Finance lists no options on it."
-msgstr "В Yahoo Finance нет опционов на этот инструмент."
+msgid "{venue} lists no options on it."
+msgstr "В {venue} нет опционов на этот инструмент."
 
 msgctxt "market kind"
 msgid "Option"
@@ -26157,6 +26179,10 @@ msgstr "Объём"
 msgctxt "symbol picker tab"
 msgid "Options"
 msgstr "Опционы"
+
+#: src/ui/chart/session_menu.rs
+msgid "Intraday bars of this session may be 15 minutes late."
+msgstr "Внутридневные свечи этой сессии могут приходить с задержкой 15 минут."
 
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr "Ночь — данные Blue Ocean, одной из ночных площадок."
@@ -27694,35 +27720,8 @@ msgstr "API-секрет"
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 символа, из настроек API Bitvavo"
 
-msgid "A series called {code} already exists. Remove it first, or use another symbol."
-msgstr "Ряд с именем {code} уже существует. Сначала удалите его или возьмите другой символ."
-
-msgid "Add dxFeed"
-msgstr "Добавить dxFeed"
-
-msgid "Add dxFeed…"
-msgstr "Добавить dxFeed…"
-
-msgid "Candle length"
-msgstr "Длина свечи"
-
-msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
-msgstr "Свечи из рыночных данных dxFeed. Каждый символ становится рядом вида {example} — на графиках, в списках наблюдения, скриптах и оповещениях."
-
-msgid "Candles from dxFeed, the public demo or your own account."
-msgstr "Свечи dxFeed: из публичного демо или с вашего счёта."
-
-msgid "Days of history"
-msgstr "Дней истории"
-
 msgid "From your dxFeed welcome letter."
 msgstr "Указан в приветственном письме dxFeed."
-
-msgid "Hours of the market"
-msgstr "Часы работы рынка"
-
-msgid "How far back the first read goes. Empty takes the usual for the length."
-msgstr "Насколько далеко назад заходит первое чтение. Если пусто, берётся обычное значение для этой длины."
 
 msgid "My account"
 msgstr "Мой счёт"
@@ -27730,44 +27729,11 @@ msgstr "Мой счёт"
 msgid "Public demo"
 msgstr "Публичное демо"
 
-msgid "Separated by commas or spaces, as dxFeed writes them. One it does not know shows nothing."
-msgstr "Через запятую или пробел, как их пишет dxFeed. Неизвестный ему символ ничего не покажет."
-
-msgid "Symbols"
-msgstr "Символы"
-
-msgid "The public demo has US stocks and ETFs, about 15 minutes late. It needs no account."
-msgstr "В публичном демо есть акции США и ETF с задержкой около 15 минут. Счёт не нужен."
-
 msgid "Token"
 msgstr "Токен"
 
-msgid "Type at least one symbol, such as SPY."
-msgstr "Введите хотя бы один символ, например SPY."
-
-msgid "Type the days of history as a whole number from 1 to {max}."
-msgstr "Введите число дней истории — целое число от 1 до {max}."
-
-msgid "Type the token for your dxFeed account."
-msgstr "Введите токен вашего счёта dxFeed."
-
-msgid "US stocks"
-msgstr "Акции США"
-
-msgid "Use at most {count} symbols in one source."
-msgstr "Используйте в одном источнике не больше {count} символов."
-
 msgid "WebSocket address"
 msgstr "Адрес WebSocket"
-
-msgid "dxFeed"
-msgstr "dxFeed"
-
-msgid "{symbol} and another symbol would be the same series."
-msgstr "{symbol} и другой символ дали бы один и тот же ряд."
-
-msgid "{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ - only, up to 24 of them."
-msgstr "{symbol} нельзя использовать здесь как символ dxFeed: только буквы, цифры и / . : ^ - , не более 24 знаков."
 
 #: src/mcp/state.rs
 msgid "Doji"
@@ -27949,8 +27915,8 @@ msgid "Sign in to Claude Code: run `claude auth login`."
 msgstr "Войдите в Claude Code: выполните `claude auth login`."
 
 #: src/ui/doji/
-msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
-msgstr "Ваши сообщения и то, что Doji читает для ответа (цены, рисунки, скрипты и изображения графиков), отправляются в Anthropic программой Claude Code на этом компьютере с вашим собственным входом в Claude, который Doji никогда не видит и не хранит. Anthropic решает, для чего можно использовать подписку: если сомневаетесь, используйте ключ API."
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), go to whoever answers: your AI provider from Settings ▸ AI, or Anthropic through Claude Code under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key."
+msgstr "Ваши сообщения и всё, что Doji читает для ответа (цены, рисунки, скрипты и изображения графиков), получает тот, кто отвечает: ваш провайдер ИИ из Настройки ▸ ИИ или, через Claude Code под вашим собственным входом в Claude, который Doji не видит и не хранит, компания Anthropic. Anthropic решает, для чего можно использовать подписку: если сомневаетесь, используйте ключ API."
 
 #: src/ui/doji/transcript.rs
 msgid "Asked"
@@ -28063,6 +28029,10 @@ msgstr "Ответы от"
 msgid "Draw the trades from my CSV file on this chart"
 msgstr "Нанеси на этот график сделки из моего CSV-файла"
 
+#: src/ui/doji/transcript.rs
+msgid "Turn my trading strategy into a backtest"
+msgstr "Превратить мою торговую стратегию в бэктест"
+
 #: src/ui/settings/window.rs
 msgid "Choose the AI behind Doji, with your Claude subscription or your own key, and what it may do on its own."
 msgstr "Выберите ИИ для Doji, по подписке Claude или со своим ключом, и что он может делать самостоятельно."
@@ -28173,6 +28143,14 @@ msgstr[2] "Доступно {count} моделей."
 #: src/ui/doji/engine.rs
 msgid "Change model in Settings…"
 msgstr "Сменить модель в настройках…"
+
+#: src/model/paper/note.rs
+msgid "PAPER order for {symbol} canceled: it was not placed at the contract's size"
+msgstr "PAPER-ордер по {symbol} отменён: он выставлен без учёта размера контракта"
+
+#: src/model/paper/note.rs
+msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it was not opened at the contract's size"
+msgstr "PAPER-позиция {quantity} {symbol} удалена без прибыли и убытка: она открыта без учёта размера контракта"
 
 #: src/ui/settings/broker_words.rs
 msgid "Robinhood asks you for a public key and keeps only that. Generate an Ed25519 key pair with the script in Robinhood's API documentation (docs.robinhood.com/crypto/trading, \"Creating a key pair\")."
@@ -28829,6 +28807,179 @@ msgstr[0] "{count} секунда"
 msgstr[1] "{count} секунды"
 msgstr[2] "{count} секунд"
 
+#: src/ui/settings/metatrader.rs
+msgid "Automatic: {clock}"
+msgstr "Автоматически: {clock}"
+
+#: src/ui/settings/metatrader.rs
+msgid "Broker clock"
+msgstr "Часы брокера"
+
+#: src/ui/setup/words.rs
+msgid "Candles load as you open and scroll a chart"
+msgstr "Свечи загружаются, когда вы открываете и прокручиваете график"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Charts and prices of your broker's symbols, from the terminal running on this "
+"computer. DegenView only reads: it never signs in, starts the terminal or "
+"places orders."
+msgstr "Графики и цены инструментов вашего брокера из терминала, запущенного на этом компьютере. DegenView только читает: он не входит в аккаунт, не запускает терминал и не выставляет заявки."
+
+#: src/ui/settings/metatrader.rs
+msgid "Connected, but the terminal is not signed in to its broker"
+msgstr "Подключено, но терминал не вошёл в аккаунт у брокера"
+
+#: src/ui/settings/metatrader.rs
+msgid "Connected: {count} symbol"
+msgid_plural "Connected: {count} symbols"
+msgstr[0] "Подключено: {count} инструмент"
+msgstr[1] "Подключено: {count} инструмента"
+msgstr[2] "Подключено: {count} инструментов"
+
+#: src/ui/settings/metatrader.rs
+msgid "Data"
+msgstr "Данные"
+
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2/+3, EU summer"
+msgstr "GMT+2/+3, лето ЕС"
+
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2/+3, US summer"
+msgstr "GMT+2/+3, лето США"
+
+#: src/ui/settings/window.rs
+msgid "Live prices and history from MetaTrader 5 on this computer."
+msgstr "Текущие цены и история из MetaTrader 5 на этом компьютере."
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 did not answer: {error}"
+msgstr "MetaTrader 5 не ответил: {error}"
+
+#: src/service/provider_message.rs
+msgid "MetaTrader 5 is downloading this history. It shows in a moment"
+msgstr "MetaTrader 5 загружает эту историю. Она появится через мгновение"
+
+#: src/ui/setup/words.rs
+msgid ""
+"MetaTrader 5 is running on this computer. DegenView can chart your broker's "
+"symbols from it. It only reads: it never signs in or places orders."
+msgstr "На этом компьютере запущен MetaTrader 5. DegenView может строить графики инструментов вашего брокера по его данным. Он только читает: не входит в аккаунт и не выставляет заявки."
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 is still starting"
+msgstr "MetaTrader 5 ещё запускается"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 runs on Windows only"
+msgstr "MetaTrader 5 работает только в Windows"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"MetaTrader stamps its bars with the broker's own time. Change it only if "
+"candles show at the wrong hour."
+msgstr "MetaTrader помечает свечи временем брокера. Меняйте это, только если свечи отображаются не в тот час."
+
+#: src/model/watchlist/text.rs
+msgid "Not a MetaTrader 5 symbol like EURUSD"
+msgstr "Это не инструмент MetaTrader 5 вида EURUSD"
+
+#: src/model/watchlist/text.rs
+msgid "CoinGecko coins are written by their id, like bitcoin or wrapped-bitcoin"
+msgstr "Монеты CoinGecko записываются их идентификатором, например bitcoin или wrapped-bitcoin"
+
+#: src/model/watchlist/text.rs
+msgid "DEXScreener markets are written as a pool address, like solana/ADDRESS"
+msgstr "Рынки DEXScreener записываются адресом пула, например solana/АДРЕС"
+
+#: src/service/provider_message.rs
+#: src/ui/settings/metatrader.rs
+msgid "Open MetaTrader 5 and sign in to see its prices"
+msgstr "Откройте MetaTrader 5 и войдите в аккаунт, чтобы увидеть цены"
+
+#: src/ui/settings/metatrader.rs
+msgid "Read MetaTrader 5"
+msgstr "Читать MetaTrader 5"
+
+#: src/ui/settings/metatrader.rs
+msgid "Several terminals are running: choose one"
+msgstr "Запущено несколько терминалов: выберите один"
+
+#: src/ui/settings/metatrader.rs
+msgid "Terminal"
+msgstr "Терминал"
+
+#: src/ui/settings/metatrader.rs
+msgid "The broker's clock could not be found yet, so candle times may be off"
+msgstr "Часы брокера пока не удалось определить, поэтому время свечей может быть смещено"
+
+#: src/ui/settings/metatrader.rs
+msgid "The one running"
+msgstr "Запущенный"
+
+#: src/ui/settings/metatrader.rs
+msgid "Traded volume"
+msgstr "Торговый объём"
+
+#: src/service/provider_message.rs
+msgid "Turn on MetaTrader 5 in Settings to chart its symbols"
+msgstr "Включите MetaTrader 5 в настройках, чтобы строить графики его инструментов"
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Where the broker reports it. Otherwise, and for currencies, volume is the "
+"number of price changes."
+msgstr "Там, где брокер его сообщает. Иначе, а также для валют, объём — это число изменений цены."
+
+#: src/ui/settings/metatrader.rs
+msgid "Which terminal"
+msgstr "Какой терминал"
+
+#: src/ui/setup/words.rs
+msgid "Your broker's markets"
+msgstr "Рынки вашего брокера"
+
+#: src/ui/setup/words.rs
+msgid "Your broker's prices and history, under its own symbol names"
+msgstr "Цены и история вашего брокера под его названиями инструментов"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Broker"
+msgstr "Брокер"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "CFD"
+msgstr "CFD"
+
+#: src/workspace/chart/symbol_picker.rs
+msgid "Add it to see its price"
+msgstr "Добавьте, чтобы увидеть цену"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 is busy downloading history"
+msgstr "MetaTrader 5 занят загрузкой истории"
+
+#: src/ui/settings/metatrader.rs
+msgid "Advanced"
+msgstr "Дополнительно"
+
+#: src/ui/settings/metatrader.rs
+msgid "Show recent candles first"
+msgstr "Сначала показывать последние свечи"
+
+#: src/ui/settings/metatrader.rs
+msgid "A chart shows its newest candles at once, then loads the rest. MetaTrader may answer nothing else while it downloads them."
+msgstr "График сразу показывает самые новые свечи, а затем загружает остальные. Пока MetaTrader их скачивает, он может не отвечать ни на что другое."
+
+#: src/ui/settings/metatrader.rs
+msgid "Keep candles on this computer"
+msgstr "Хранить свечи на этом компьютере"
+
+#: src/ui/settings/metatrader.rs
+msgid "A chart you opened before shows at once, also while MetaTrader is busy or closed. Settings ▸ Storage removes them."
+msgstr "График, который вы уже открывали, появляется сразу, даже когда MetaTrader занят или закрыт. Удалить их можно в разделе Настройки ▸ Хранилище."
+
 msgid "Sign in to bybit.com and open Account > API. Only the global bybit.com works: accounts of Bybit's regional sites (such as the EU, Netherlands, Turkey or Kazakhstan sites) use other servers."
 msgstr "Войдите на bybit.com и откройте Account > API. Работает только глобальный bybit.com: аккаунты региональных сайтов Bybit (например, для ЕС, Нидерландов, Турции или Казахстана) используют другие серверы."
 
@@ -28849,3 +29000,768 @@ msgstr "Read-Only позволяет DegenView читать балансы и о
 
 msgid "Shown on the API page of your account"
 msgstr "Указан на странице API вашего аккаунта"
+
+#: src/ui/settings/ibkr.rs
+msgid "Your Interactive Brokers market data subscriptions do not include this data"
+msgstr "Ваши подписки на рыночные данные Interactive Brokers не включают эти данные"
+
+#: src/ui/settings/ibkr.rs
+msgid "Start Trader Workstation or IB Gateway and turn on its API to use Interactive Brokers charts"
+msgstr "Запустите Trader Workstation или IB Gateway и включите его API, чтобы использовать графики Interactive Brokers"
+
+#: src/ui/settings/ibkr.rs
+msgid "Trader Workstation or IB Gateway is not connected to Interactive Brokers: sign in there"
+msgstr "Trader Workstation или IB Gateway не подключён к Interactive Brokers: войдите там в учётную запись"
+
+#: src/ui/settings/ibkr.rs
+msgid "Enter a port number between 1 and 65535, or leave it empty."
+msgstr "Введите номер порта от 1 до 65535 или оставьте поле пустым."
+
+#: src/ui/settings/ibkr.rs
+msgid "Getting set up"
+msgstr "Настройка"
+
+#: src/ui/settings/ibkr.rs
+msgid "Start Trader Workstation or IB Gateway and sign in to your Interactive Brokers account."
+msgstr "Запустите Trader Workstation или IB Gateway и войдите в свою учётную запись Interactive Brokers."
+
+#: src/ui/settings/ibkr.rs
+msgid "In its settings, open API ▸ Settings and turn on Enable ActiveX and Socket Clients."
+msgstr "В его настройках откройте API ▸ Settings и включите Enable ActiveX and Socket Clients."
+
+#: src/ui/settings/ibkr.rs
+msgid "Leave Read-Only API on: DegenView only reads prices and never places orders."
+msgstr "Оставьте Read-Only API включённым: DegenView только читает цены и никогда не отправляет ордера."
+
+#: src/ui/settings/ibkr.rs
+msgid "The first time DegenView connects, the program may ask you to accept it."
+msgstr "При первом подключении программа может попросить вас принять DegenView."
+
+#: src/ui/settings/ibkr.rs
+msgid "Where the program listens"
+msgstr "Где слушает программа"
+
+#: src/ui/settings/ibkr.rs
+msgid "Computer"
+msgstr "Компьютер"
+
+#: src/ui/settings/ibkr.rs
+msgid "Leave empty for this computer."
+msgstr "Оставьте пустым для этого компьютера."
+
+#: src/ui/settings/ibkr.rs
+msgid "Leave empty to look on 7496, 7497, 4001 and 4002, the ports the two programs use."
+msgstr "Оставьте пустым, чтобы искать на портах 7496, 7497, 4001 и 4002, которые используют обе программы."
+
+#: src/ui/settings/ibkr.rs
+msgid "Charts and prices come from the program's market data: real-time where your Interactive Brokers account has the subscription, delayed otherwise. US shares and funds, regular session. DegenView holds no key or password for Interactive Brokers."
+msgstr "Графики и цены берутся из рыночных данных программы: в реальном времени там, где у вашей учётной записи Interactive Brokers есть подписка, иначе с задержкой. Акции и фонды США, основная сессия. DegenView не хранит ключ или пароль от Interactive Brokers."
+
+#: src/ui/settings/ibkr.rs
+msgid "Connected to Trader Workstation or IB Gateway."
+msgstr "Подключено к Trader Workstation или IB Gateway."
+
+#: src/ui/settings/ibkr.rs
+msgid "Chart US shares and funds from Trader Workstation or IB Gateway, with the prices your Interactive Brokers account has."
+msgstr "Стройте графики акций и фондов США из Trader Workstation или IB Gateway с ценами, которые есть у вашей учётной записи Interactive Brokers."
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} isn't set up"
+msgstr "{provider} не настроен"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Add your credentials in Settings to chart its markets."
+msgstr "Добавьте учётные данные в Настройках, чтобы открывать его рынки на графиках."
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} refused your credentials"
+msgstr "{provider} отклонил ваши учётные данные"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Check them in Settings, then try again."
+msgstr "Проверьте их в Настройках и повторите попытку."
+
+#: src/ui/chart/card/error_state.rs
+msgid "Not included in your plan"
+msgstr "Не входит в ваш тариф"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Too many requests"
+msgstr "Слишком много запросов"
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} turned this request away"
+msgstr "{provider} отклонил этот запрос"
+
+#: src/ui/chart/card/error_state.rs
+msgid "It is not available in every country, and it refuses a client that asks too often."
+msgstr "Он доступен не во всех странах и отклоняет клиента, который обращается слишком часто."
+
+#: src/ui/chart/card/error_state.rs
+msgid "Can't reach {provider}"
+msgstr "Не удаётся связаться с {provider}"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Couldn't load this chart"
+msgstr "Не удалось загрузить этот график"
+
+#: src/ui/chart/card/error_state.rs
+msgid "Market not found"
+msgstr "Рынок не найден"
+
+#: src/ui/chart/card/error_state.rs
+msgid "No data available"
+msgstr "Нет доступных данных"
+
+msgid "Twelve Data markets are written like AAPL, EUR/USD or BTC/USD"
+msgstr "Рынки Twelve Data записываются как AAPL, EUR/USD или BTC/USD"
+
+msgid "Connect a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
+msgstr "Подключите API-ключ Twelve Data, чтобы искать и строить графики акций и ETF США, валютных пар, металлов и монет. Достаточно бесплатного тарифа."
+
+msgid "Create a free Twelve Data account."
+msgstr "Создайте бесплатный аккаунт Twelve Data."
+
+msgid "Open the API keys page of your dashboard and copy your key."
+msgstr "Откройте в личном кабинете страницу API-ключей и скопируйте свой ключ."
+
+msgid "Open Twelve Data’s API keys page"
+msgstr "Открыть страницу API-ключей Twelve Data"
+
+msgid "Set up Twelve Data to search its markets"
+msgstr "Настройте Twelve Data, чтобы искать на его рынках"
+
+msgid "Add a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
+msgstr "Добавьте API-ключ Twelve Data, чтобы искать и строить графики акций и ETF США, валютных пар, металлов и монет. Достаточно бесплатного тарифа."
+
+msgid "Add your Twelve Data API key in Settings to see Twelve Data quotes"
+msgstr "Добавьте в настройках API-ключ Twelve Data, чтобы видеть котировки Twelve Data"
+
+msgid "Set up your Twelve Data API key in Settings before using Twelve Data charts."
+msgstr "Настройте в параметрах API-ключ Twelve Data, прежде чем пользоваться графиками Twelve Data."
+
+msgid "Sign in to bingx.com and open the API management page of your account (Account > API management)."
+msgstr "Войдите на bingx.com и откройте страницу управления API своего аккаунта (Account > API management)."
+
+msgid "Create a new API key. BingX makes a new key read-only: it can read balances and orders and nothing else."
+msgstr "Создайте новый API-ключ. BingX делает новый ключ только для чтения: он может читать балансы и ордера и ничего больше."
+
+msgid "To place orders from DegenView, also enable spot trading for the key. Leave futures trading off: DegenView trades spot only."
+msgstr "Чтобы выставлять ордера из DegenView, включите для ключа ещё и спотовую торговлю. Фьючерсную торговлю оставьте выключенной: DegenView торгует только на споте."
+
+msgid "Do not enable withdrawals, universal (account-to-account) transfers or internal transfers. DegenView never moves funds and does not need them."
+msgstr "Не включайте вывод средств, универсальные переводы (между аккаунтами) и внутренние переводы. DegenView никогда не двигает средства и они ему не нужны."
+
+msgid "Restrict the key to this computer's public IP address. BingX then refuses the key from anywhere else."
+msgstr "Ограничьте ключ публичным IP-адресом этого компьютера. Тогда BingX будет отклонять ключ с любого другого адреса."
+
+msgid "Read-only lets DegenView read balances and orders. Enabling spot trading lets it place and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "Права только на чтение позволяют DegenView читать балансы и ордера. Включённая спотовая торговля позволяет выставлять и отменять спотовые ордера. Права на вывод и переводы не нужны никогда."
+
+msgid "Shown on the API management page of your account"
+msgstr "Показан на странице управления API вашего аккаунта"
+
+msgid "Windows Notifications"
+msgstr "Уведомления Windows"
+
+msgid "Send alerts as Windows notifications while DegenView is open."
+msgstr "Отправлять оповещения как уведомления Windows, пока DegenView открыт."
+
+msgid "Alerts still fire and are logged here, but Windows will not show them. Turn on notifications for DegenView in Windows Settings."
+msgstr "Оповещения по-прежнему срабатывают и записываются здесь, но Windows не будет их показывать. Включите уведомления для DegenView в параметрах Windows."
+
+#: src/native_bridge.rs
+msgid "Check for Updates…"
+msgstr "Проверить обновления…"
+
+#: src/ui/settings/window.rs
+msgid "Market Data"
+msgstr "Рыночные данные"
+
+#: src/ui/settings/market_data.rs
+msgid "Crypto markets"
+msgstr "Криптовалютные рынки"
+
+#: src/ui/settings/market_data.rs
+msgid "US shares and funds"
+msgstr "Акции и фонды США"
+
+#: src/ui/settings/market_data.rs
+msgid "Stocks, forex, metals and coins"
+msgstr "Акции, форекс, металлы и монеты"
+
+#: src/ui/settings/window.rs
+msgid "Connect the services DegenView reads market data and company filings from."
+msgstr "Подключите сервисы, из которых DegenView получает рыночные данные и отчётность компаний."
+
+#: src/ui/settings/market_data.rs
+msgid "Recommended"
+msgstr "Рекомендуется"
+
+#: src/ui/settings/market_data.rs
+msgctxt "price"
+msgid "Free"
+msgstr "Бесплатно"
+
+#: src/ui/settings/market_data.rs
+msgid "Free demo"
+msgstr "Бесплатное демо"
+
+msgid "Kept in the system's password storage. Leave empty to keep the saved one."
+msgstr "Хранится в системном хранилище паролей. Оставьте пустым, чтобы сохранить прежний."
+
+msgid "Chart markets from dxFeed: its public demo, or the data your dxFeed or tastytrade account has."
+msgstr "Графики рынков из dxFeed: открытая демоверсия или данные вашего счёта dxFeed или tastytrade."
+
+msgid "Enter the whole address, starting with wss://"
+msgstr "Введите адрес целиком, начиная с wss://"
+
+msgid "Lists its markets in the symbol search. DXFEED: before a symbol searches it alone."
+msgstr "Показывает его рынки в поиске символов. DXFEED: перед символом ищет только в dxFeed."
+
+msgid "On"
+msgstr "Включено"
+
+msgid "The public demo has a few US stocks, ETFs and indices, about 15 minutes late. It needs no account."
+msgstr "В открытой демоверсии есть несколько акций, ETF и индексов США с задержкой около 15 минут. Учётная запись не нужна."
+
+msgid "Turn on dxFeed in Settings to use its charts"
+msgstr "Включите dxFeed в настройках, чтобы открывать его графики"
+
+msgid "US stocks, indices, forex and futures"
+msgstr "Акции США, индексы, форекс и фьючерсы"
+
+msgid "Use dxFeed"
+msgstr "Использовать dxFeed"
+
+msgid "dxFeed could not be reached"
+msgstr "Не удалось связаться с dxFeed"
+
+msgid "dxFeed symbols are written like AAPL, SPX or BTC/USD:CXDXF"
+msgstr "Символы dxFeed пишутся так: AAPL, SPX или BTC/USD:CXDXF"
+
+msgid "Add your dxFeed address and token in Settings"
+msgstr "Добавьте адрес и токен dxFeed в настройках"
+
+msgid "The token could not be saved: {error}"
+msgstr "Не удалось сохранить токен: {error}"
+
+msgid "dxFeed refused your token. Check it in Settings"
+msgstr "dxFeed отклонил ваш токен. Проверьте его в настройках"
+
+msgid "US stocks and indices"
+msgstr "Акции и индексы США"
+
+msgid "Live quotes and candles, searched with DXFEED: before a symbol"
+msgstr "Котировки и свечи в реальном времени, поиск с DXFEED: перед символом"
+
+msgid "No account needed for the demo, which runs about 15 minutes late"
+msgstr "Демо не требует аккаунта и отстаёт примерно на 15 минут"
+
+msgid "dxFeed's public demo charts a few US stocks, ETFs and indices without an account. With a dxFeed account of your own you get the markets it includes."
+msgstr "Открытое демо dxFeed без аккаунта показывает несколько акций, ETF и индексов США. С собственным аккаунтом dxFeed вы получаете входящие в него рынки."
+
+#: src/ui/settings/broker_words.rs
+msgid "Your Bitget account must be a Unified Trading Account. A Classic account can be upgraded on bitget.com."
+msgstr "Ваш аккаунт Bitget должен быть Unified Trading Account. Классический аккаунт можно обновить на bitget.com."
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to bitget.com and open API key management. Create a system-generated API key and choose a passphrase."
+msgstr "Войдите на bitget.com и откройте управление API-ключами. Создайте системный API-ключ и придумайте парольную фразу."
+
+#: src/ui/settings/broker_words.rs
+msgid "Give the key read-only access to Unified account management and Unified account trade. To place orders from DegenView, make Unified account trade read and write."
+msgstr "Дайте ключу доступ только на чтение к «Unified account management» и «Unified account trade». Чтобы отправлять ордера из DegenView, установите для «Unified account trade» чтение и запись."
+
+#: src/ui/settings/broker_words.rs
+msgid "Do not enable withdrawals or transfers. DegenView never moves funds and does not need them."
+msgstr "Не включайте вывод средств и переводы. DegenView никогда не перемещает средства, и они ему не нужны."
+
+#: src/ui/settings/broker_words.rs
+msgid "Bind the key to this computer's public IP address. Bitget then refuses the key from anywhere else."
+msgstr "Привяжите ключ к публичному IP-адресу этого компьютера. Тогда Bitget отклонит ключ из любого другого места."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key, the secret key (shown once) and your passphrase into the fields below."
+msgstr "Скопируйте API-ключ, секретный ключ (показывается один раз) и парольную фразу в поля ниже."
+
+#: src/ui/settings/broker_words.rs
+msgid "Read-only lets DegenView read balances and orders. Read and write trading lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgstr "Доступ только на чтение позволяет DegenView читать балансы и ордера. Торговля с чтением и записью позволяет создавать, изменять и отменять спотовые ордера. Права на вывод и переводы не нужны никогда."
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown on the API key management page of your account"
+msgstr "Отображается на странице управления API-ключами вашего аккаунта"
+
+#: src/ui/settings/broker_words.rs
+msgid "The one you chose when creating the key"
+msgstr "Та, что вы задали при создании ключа"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to bitget.com and switch to demo trading."
+msgstr "Войдите на bitget.com и переключитесь на демо-торговлю."
+
+#: src/ui/settings/broker_words.rs
+msgid "While in demo trading, open API key management and create a Demo API key with a passphrase. A demo key works only for demo trading; a live key is refused here."
+msgstr "В режиме демо-торговли откройте управление API-ключами и создайте демо-API-ключ с парольной фразой. Демо-ключ работает только для демо-торговли; реальный ключ здесь отклоняется."
+
+#: src/ui/settings/broker_words.rs
+msgid "Give the key read access to Unified account management, and read and write access to Unified account trade."
+msgstr "Дайте ключу доступ на чтение к «Unified account management» и на чтение и запись к «Unified account trade»."
+
+#: src/ui/settings/broker_words.rs
+msgid "Demo keys read and trade the demo account only. No real money is involved."
+msgstr "Демо-ключи читают и торгуют только на демо-счёте. Реальные деньги не участвуют."
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Buy & hold"
+msgstr "Купить и держать"
+
+#: src/ui/pine/metric_help.rs
+msgid "Profit of the closed trades after costs. The percentage also counts open positions."
+msgstr "Прибыль закрытых сделок после издержек. Процент учитывает и открытые позиции."
+
+#: src/ui/pine/metric_help.rs
+msgid "Share of the closed trades that made money. How large the wins and losses are matters as much."
+msgstr "Доля закрытых сделок с прибылью. Не менее важно, насколько велики выигрыши и убытки."
+
+#: src/ui/pine/metric_help.rs
+msgid "Total gains divided by total losses. Above 1 the trades made money, below 1 they lost it."
+msgstr "Сумма прибылей, делённая на сумму убытков. Выше 1 сделки заработали, ниже 1 потеряли."
+
+#: src/ui/pine/metric_help.rs
+msgid "The largest fall of the equity from a peak, in percent of that peak and in money. Smaller is better."
+msgstr "Самое большое падение капитала от пика, в процентах от этого пика и в деньгах. Чем меньше, тем лучше."
+
+#: src/ui/pine/metric_help.rs
+msgid "How many trades were closed. The fewer there are, the less the other figures prove. A partial exit counts as a trade of its own."
+msgstr "Сколько сделок закрыто. Чем их меньше, тем меньше доказывают остальные показатели. Частичный выход считается отдельной сделкой."
+
+#: src/ui/pine/metric_help.rs
+msgid "Net profit per closed trade. A small one can vanish with higher costs."
+msgstr "Чистая прибыль на одну закрытую сделку. Небольшая может исчезнуть при более высоких издержках."
+
+#: src/ui/pine/metric_help.rs
+msgid "Gain or loss of the positions still open at the last bar. It is not final until they close."
+msgstr "Прибыль или убыток позиций, ещё открытых на последнем баре. До их закрытия результат не окончательный."
+
+#: src/ui/pine/metric_help.rs
+msgid "The account at the last bar, open positions included."
+msgstr "Счёт на последнем баре вместе с открытыми позициями."
+
+#: src/ui/pine/metric_help.rs
+msgid "Return from buying at the first trade's entry price and holding to the last bar, without costs."
+msgstr "Доходность, если купить по цене входа первой сделки и держать до последнего бара, без издержек."
+
+#: src/ui/pine/metric_help.rs
+msgid "What each order is charged, as the script sets it. With none, the result leaves out fees a real account pays."
+msgstr "Сколько берётся с каждого ордера, как задано в скрипте. Если комиссии нет, результат не учитывает расходы, которые несёт реальный счёт."
+
+#: src/ui/pine/metric_help.rs
+msgid "How many ticks worse market and stop orders fill, as the script sets it. With none, the result assumes perfect fills."
+msgstr "На сколько тиков хуже исполняются рыночные и стоп-ордера, как задано в скрипте. Если проскальзывания нет, результат предполагает идеальное исполнение."
+
+#: src/ui/pine/metric_help.rs
+msgid "Average monthly return of the trades above the risk-free rate, divided by how much the returns vary. Runs under three months use daily returns. Needs at least two trades. Higher is better."
+msgstr "Средняя месячная доходность сделок сверх безрисковой ставки, делённая на разброс доходностей. Если прогон короче трёх месяцев, берутся дневные доходности. Нужны минимум две сделки. Чем выше, тем лучше."
+
+#: src/ui/pine/metric_help.rs
+msgid "Like the Sharpe ratio, but only returns below the risk-free rate count as risk. Higher is better."
+msgstr "Как коэффициент Шарпа, но риском считаются только доходности ниже безрисковой ставки. Чем выше, тем лучше."
+
+#: src/ui/pine/metric_help.rs
+msgid "Yearly growth divided by the deepest fall from a peak in percent. Above 1 a year's growth exceeds that fall, below 0 the account shrank."
+msgstr "Годовой рост, делённый на самое глубокое падение от пика в процентах. Выше 1 рост за год больше этого падения, ниже 0 счёт уменьшился."
+
+#: src/ui/pine/metric_help.rs
+msgid "Returns of the good days added up, divided by those of the bad days, open positions included. Above 1 the good days outweigh the bad. A bar longer than a day counts as one."
+msgstr "Сумма доходностей хороших дней, делённая на сумму доходностей плохих, с учётом открытых позиций. Выше 1 перевешивают хорошие дни. Бар длиннее дня считается за один день."
+
+#: src/ui/pine/metric_help.rs
+msgid "Growth of the account per year, compounded, over all the bars of the run, those before the first trade included."
+msgstr "Рост счёта за год с учётом сложного процента, по всем барам прогона, включая бары до первой сделки."
+
+#: src/ui/pine/metric_help.rs
+msgid "How much the daily returns vary, scaled to a year, open positions included. Lower means a steadier account. A bar longer than a day gives one return."
+msgstr "Насколько меняются дневные доходности, в пересчёте на год, с учётом открытых позиций. Чем меньше, тем ровнее счёт. Бар длиннее дня даёт одну доходность."
+
+#: src/ui/pine/metric_help.rs
+msgid "What the account made, divided by its largest drawdown in money. Above 1 it made more than that fall, below 0 it lost."
+msgstr "Сколько заработал счёт, делённое на его наибольшую просадку в деньгах. Выше 1 он заработал больше этого падения, ниже 0 потерял."
+
+#: src/ui/pine/metric_help.rs
+msgid "The average winning trade divided by the average losing one. Below 1 the strategy has to win more often than it loses."
+msgstr "Средняя прибыльная сделка, делённая на среднюю убыточную. Ниже 1 стратегии нужно выигрывать чаще, чем проигрывать."
+
+#: src/ui/pine/metric_help.rs
+msgid "The middle result of the simulation: half the runs ended above it, half below."
+msgstr "Середина результатов симуляции: половина прогонов закончилась выше, половина ниже."
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or worse."
+msgstr "Около 5% прогонов закончились таким результатом или хуже."
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or better."
+msgstr "Около 5% прогонов закончились таким результатом или лучше."
+
+#: src/ui/pine/metric_help.rs
+msgid "Share of the runs that ended with less than the starting capital. Zero does not rule out a loss in trading."
+msgstr "Доля прогонов, которые закончились с капиталом ниже начального. Ноль не исключает убытка в торговле."
+
+#: src/ui/pine/metric_help.rs
+msgid "The middle of the runs' largest drawdowns: half of them fell deeper."
+msgstr "Середина наибольших просадок по прогонам: половина падала глубже."
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs fell deeper than this at some point."
+msgstr "Около 5% прогонов в какой-то момент падали глубже."
+
+#: src/pine_studio/drawer/figures.rs
+msgid "CAGR and Calmar need a run of 30 days, Omega and annual volatility 30 daily returns."
+msgstr "Для CAGR и коэффициента Кальмара нужен прогон в 30 дней, для Омеги и волатильности за год — 30 дневных доходностей."
+
+#: src/ui/pine/metric_help.rs
+msgid "Annual volatility"
+msgstr "Волатильность за год"
+
+#: src/ui/pine/metric_help.rs
+msgid "Avg win / avg loss"
+msgstr "Ср. прибыль / ср. убыток"
+
+#: src/ui/pine/metric_help.rs
+msgid "CAGR"
+msgstr "CAGR"
+
+#: src/ui/pine/metric_help.rs
+msgid "Calmar"
+msgstr "Коэф. Кальмара"
+
+#: src/ui/pine/metric_help.rs
+msgid "Omega"
+msgstr "Коэф. Омега"
+
+#: src/ui/pine/metric_help.rs
+msgid "Recovery factor"
+msgstr "Фактор восстановления"
+
+#: src/pine_studio/drawer/figures.rs
+msgid "Risk and return"
+msgstr "Риск и доходность"
+
+#: src/ui/pine/metric_help.rs
+msgid "Sharpe"
+msgstr "Коэф. Шарпа"
+
+#: src/ui/pine/metric_help.rs
+msgid "Sortino"
+msgstr "Коэф. Сортино"
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Slippage"
+msgstr "Проскальзывание"
+
+#: src/ui/pine/report.rs
+msgid "{amount} per order"
+msgstr "{amount} за ордер"
+
+#: src/ui/pine/report.rs
+msgid "{amount} per contract"
+msgstr "{amount} за контракт"
+
+#: src/ui/pine/report.rs
+msgid "{count} tick"
+msgid_plural "{count} ticks"
+msgstr[0] "{count} тик"
+msgstr[1] "{count} тика"
+msgstr[2] "{count} тиков"
+
+#: src/trading/broker/backend.rs
+msgid "Available margin"
+msgstr "Доступная маржа"
+
+#: src/ui/settings/broker_words.rs
+msgid "Create a new API key, preferably on a sub-account: BingX uses the same key for its demo and for real trading."
+msgstr "Создайте новый API-ключ, лучше на субаккаунте: BingX использует один и тот же ключ для демо и для реальной торговли."
+
+#: src/ui/settings/broker_words.rs
+msgid "Create a new API key. BingX makes a new key read-only, and that is what DegenView needs: it only reads your futures account."
+msgstr "Создайте новый API-ключ. BingX создаёт новые ключи только для чтения, а DegenView больше и не нужно: он только читает ваш фьючерсный счёт."
+
+#: src/ui/settings/broker_words.rs
+msgid "DegenView only reads the demo account. The same key also reaches your real account and may trade there, so restrict it to your IP address and keep it private."
+msgstr "DegenView только читает демосчёт. Тот же ключ открывает и реальный счёт, и с ним там можно торговать, поэтому ограничьте его своим IP-адресом и держите в секрете."
+
+#: src/ui/settings/broker_words.rs
+msgid "DegenView only reads this account. Withdrawal and transfer permissions are never needed."
+msgstr "DegenView только читает этот счёт. Права на вывод и переводы никогда не нужны."
+
+#: src/trading/broker/backend.rs
+msgid "Experimental: reads your {broker} account. Orders are not placed from here."
+msgstr "Экспериментально: читает ваш счёт {broker}. Заявки отсюда не выставляются."
+
+#: src/trading/broker/backend.rs
+msgid "Free to open new positions"
+msgstr "Свободно для открытия новых позиций"
+
+#: src/trading/broker/backend.rs
+msgid "Held by open positions and orders"
+msgstr "Занято открытыми позициями и заявками"
+
+#: src/workspace/trade/broker.rs
+msgid "LIQUIDATION"
+msgstr "ЛИКВИДАЦИЯ"
+
+#: src/workspace/trade/broker.rs
+msgid "LIVE LONG"
+msgstr "РЕАЛ ЛОНГ"
+
+#: src/workspace/trade/broker.rs
+msgid "LIVE SHORT"
+msgstr "РЕАЛ ШОРТ"
+
+#: src/ui/settings/broker_words.rs
+msgid "Enable reading and perpetual futures trading, which BingX asks for on its demo. Leave withdrawals and every transfer permission off. DegenView only reads your demo account."
+msgstr "Включите чтение и торговлю бессрочными фьючерсами: этого BingX требует на демосчёте. Оставьте вывод и все права на переводы выключенными. DegenView только читает ваш демосчёт."
+
+#: src/ui/settings/broker_words.rs
+msgid "Leave trading, withdrawals and every transfer permission off. If BingX then refuses to show your futures account, enable perpetual futures trading for the key: BingX may require it even to read. DegenView still sends no order."
+msgstr "Оставьте торговлю, вывод и все права на переводы выключенными. Если тогда BingX не покажет фьючерсный счёт, включите для ключа торговлю бессрочными фьючерсами: BingX может требовать это даже для чтения. DegenView всё равно не отправляет заявки."
+
+#: src/ui/broker/positions.rs
+msgid "Liquidation"
+msgstr "Ликвидация"
+
+#: src/trading/broker/backend.rs
+msgid "Maker / taker"
+msgstr "Мейкер / тейкер"
+
+#: src/trading/broker/backend.rs
+msgid "Open positions"
+msgstr "Открытые позиции"
+
+#: src/ui/broker/positions.rs
+msgid "Positions not read yet"
+msgstr "Позиции ещё не прочитаны"
+
+#: src/ui/broker/positions.rs
+msgid "Positions opened at the broker show up here."
+msgstr "Здесь появляются позиции, открытые у брокера."
+
+#: src/trading/broker/backend.rs
+msgid "Positions were last read {count} second ago."
+msgid_plural "Positions were last read {count} seconds ago."
+msgstr[0] "Позиции прочитаны {count} секунду назад."
+msgstr[1] "Позиции прочитаны {count} секунды назад."
+msgstr[2] "Позиции прочитаны {count} секунд назад."
+
+#: src/trading/broker/backend.rs
+msgid "Profit or loss of the open positions at the mark price"
+msgstr "Прибыль или убыток открытых позиций по цене маркировки"
+
+#: src/model/broker/ticket.rs
+msgid "Stop-market"
+msgstr "Стоп-маркет"
+
+#: src/model/broker/ticket.rs
+msgid "Take-profit"
+msgstr "Тейк-профит"
+
+#: src/model/broker/ticket.rs
+msgid "Take-profit market"
+msgstr "Тейк-профит по рынку"
+
+#: src/ui/broker/positions.rs
+msgid "They show up once the broker answers."
+msgstr "Они появятся, когда брокер ответит."
+
+#: src/model/broker/chart.rs
+#: src/trading/broker/backend.rs
+msgid "This connection only reads. Orders are not placed from here."
+msgstr "Это подключение только читает данные. Заявки отсюда не выставляются."
+
+#: src/trading/broker/backend.rs
+msgid "Used margin"
+msgstr "Использованная маржа"
+
+#: src/workspace/trade/broker.rs
+msgid "{size} @ {price}"
+msgstr "{size} @ {price}"
+
+#: src/ui/broker/positions.rs
+msgctxt "margin mode"
+msgid "Cross"
+msgstr "Кросс"
+
+#: src/ui/broker/positions.rs
+msgctxt "margin mode"
+msgid "Isolated"
+msgstr "Изолированная"
+
+#: src/ui/broker/positions.rs
+msgctxt "position side"
+msgid "LONG"
+msgstr "ЛОНГ"
+
+#: src/ui/broker/positions.rs
+msgctxt "position side"
+msgid "SHORT"
+msgstr "ШОРТ"
+
+#: src/ui/settings/brokers.rs
+msgid "Add an API key to view your account"
+msgstr "Добавьте API-ключ, чтобы видеть свой счёт"
+
+msgid "{size} @ {price} · out of date"
+msgstr "{size} @ {price} · устарело"
+
+msgid "{asset} equity"
+msgstr "Средства в {asset}"
+
+msgid "Available {available}, used {used}"
+msgstr "Доступно {available}, использовано {used}"
+
+msgid "Reconnecting ({reason}). What is shown may be out of date."
+msgstr "Переподключение ({reason}). Показанные данные могли устареть."
+
+#: src/ui/broker/panel.rs
+msgid "Connect this broker in Settings ▸ Brokers to see your account here."
+msgstr "Подключите этого брокера в Настройки ▸ Брокеры, чтобы видеть здесь свой счёт."
+
+#: src/ui/trade/order_sheet/mod.rs
+msgid "Connect it in Settings to see your account here."
+msgstr "Подключите его в настройках, чтобы видеть здесь свой счёт."
+
+#: src/ui/settings/dxfeed.rs
+msgid "Create an OAuth application with the read scope at tastytrade (Manage ▸ My Profile ▸ API), then a grant for it. DegenView fetches the daily quote token itself."
+msgstr "Создайте в tastytrade OAuth-приложение с правом read (Manage ▸ My Profile ▸ API), затем grant для него. DegenView сам получает ежедневный токен котировок."
+
+#: src/ui/settings/dxfeed.rs
+msgid "Open tastytrade"
+msgstr "Открыть tastytrade"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Client secret"
+msgstr "Секрет клиента"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Refresh token"
+msgstr "Токен обновления"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Both are kept in the system's password storage. Leave empty to keep the saved ones."
+msgstr "Оба хранятся в системном хранилище паролей. Оставьте пустыми, чтобы сохранить прежние."
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signing in…"
+msgstr "Вход…"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signed in to tastytrade."
+msgstr "Выполнен вход в tastytrade."
+
+#: src/ui/settings/dxfeed.rs
+msgid "Remove credentials"
+msgstr "Удалить учётные данные"
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not accept the client secret or refresh token."
+msgstr "tastytrade не принял секрет клиента или токен обновления."
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade could not be reached. It will be tried again."
+msgstr "Не удалось связаться с tastytrade. Будет повторная попытка."
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not give a quote token."
+msgstr "tastytrade не выдал токен котировок."
+
+#: src/ui/settings/dxfeed.rs
+msgid "The saved credentials could not be read. Enter them again."
+msgstr "Не удалось прочитать сохранённые учётные данные. Введите их заново."
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be removed: {error}"
+msgstr "Не удалось удалить учётные данные: {error}"
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be saved: {error}"
+msgstr "Не удалось сохранить учётные данные: {error}"
+
+msgid "Go to date"
+msgstr "Перейти к дате"
+
+msgid "Go to date…"
+msgstr "Перейти к дате…"
+
+msgid "Go to"
+msgstr "Перейти"
+
+msgid "Custom range"
+msgstr "Свой период"
+
+msgid "Enter the date as YYYY-MM-DD."
+msgstr "Введите дату в формате ГГГГ-ММ-ДД."
+
+msgid "Enter the date as YYYY-MM-DD and the time as HH:MM."
+msgstr "Введите дату в формате ГГГГ-ММ-ДД, а время — ЧЧ:ММ."
+
+msgid "The start of the range is after its end."
+msgstr "Начало периода позже его конца."
+
+msgid "Loading older history…"
+msgstr "Загрузка более ранней истории…"
+
+msgid "Older history could not be loaded. Try again."
+msgstr "Не удалось загрузить более раннюю историю. Повторите попытку."
+
+msgid "This chart has no bars that far back, so it went to the oldest one."
+msgstr "У этого графика нет столь ранних свечей, поэтому он перешёл к самой старой."
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "Показать тепловой картой"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "Показать списком"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price labels"
+msgstr "Метки максимальной и минимальной цены"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price lines"
+msgstr "Линии максимальной и минимальной цены"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "High and low"
+msgstr "Максимум и минимум"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The newest price: its label on the price axis and its line across the chart. It takes the color of the price change."
+msgstr "Последняя цена: её метка на ценовой шкале и линия через весь график. Принимает цвет изменения цены."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The highest and lowest prices in view: their labels on the price axis and their lines across the chart."
+msgstr "Самая высокая и самая низкая цена в видимой области: их метки на ценовой шкале и линии через весь график."
+
+#: src/model/labels.rs
+msgctxt "highest price tag"
+msgid "High"
+msgstr "Макс"
+
+#: src/model/labels.rs
+msgctxt "lowest price tag"
+msgid "Low"
+msgstr "Мин"
+
+#: src/pine_studio/drawer/intro.rs
+msgid "An error stops the script from running."
+msgstr "Ошибка не даёт скрипту запуститься."
+
+#: src/pine_studio/drawer/intro.rs
+msgid "A warning lets it run."
+msgstr "С предупреждением он запускается."

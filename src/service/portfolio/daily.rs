@@ -73,7 +73,9 @@ pub(super) fn gap_of(error: &ProviderError) -> HistoryGap {
         | ErrorKind::NotOnFeed { .. }
         | ErrorKind::Unsupported { .. }
         | ErrorKind::NoTimeRange => HistoryGap::NotListed,
-        ErrorKind::Interrupted => HistoryGap::Unreachable,
+        ErrorKind::Interrupted | ErrorKind::NotListening | ErrorKind::SignedOut => {
+            HistoryGap::Unreachable
+        }
         _ if error.is_transient() => HistoryGap::Unreachable,
         _ => HistoryGap::Refused,
     }

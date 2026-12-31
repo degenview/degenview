@@ -28,6 +28,7 @@ fn session(market: Market, symbols: &[VenueSymbol], base: Timeframe) -> Session 
         host: endpoints.stream_host.to_owned(),
         port: 443,
         subscribe: Vec::new(),
+        after: None,
         max_data_silence: Duration::from_secs(60),
         keepalive: Keepalive::Frame,
     }

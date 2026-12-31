@@ -13,11 +13,12 @@
 //! would otherwise be read back differently.
 
 mod bars;
+mod hours;
 mod parse;
 #[cfg(test)]
 mod tests;
 
-pub use bars::{combine, lead_ms, leg_timeframe, opens_its_bucket, roll_up};
+pub use bars::Plan;
 pub use parse::{detect, parse};
 
 use crate::{DataSource, InstrumentId};

@@ -153,8 +153,14 @@ pub struct MarketRules {
     /// What the venue calls the market, for display (`BTC-USD`).
     pub name: String,
     pub base_asset: String,
+    /// The money an order's total, fee and spend are in.
     pub quote_asset: String,
+    /// What a price is written in: [`Self::quote_asset`], but for a market quoted in cents.
+    pub price_unit: String,
     pub price_increment: Decimal,
+    /// One in the last place prices are written in: the increment itself for most, but gold steps
+    /// by 0.1 and is written `2,650.10`, and a Treasury steps by 1/64 and is written to five.
+    pub price_precision: Decimal,
     pub size_increment: Decimal,
     pub min_size: Decimal,
     /// The smallest order value in the quote asset, where the venue has one.
@@ -247,6 +253,8 @@ pub struct Binding {
 /// The account line at the top of the sheet.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AccountStrip {
+    /// Tells one account from another, where two can share a label.
+    pub id: String,
     pub label: String,
     /// Total value including open positions, where the venue knows it.
     pub equity: Option<Amount>,
@@ -326,7 +334,10 @@ pub struct RowStatus {
 pub struct OrderRow {
     /// The venue's id, as a string; opaque to the interface, passed back to cancel or edit.
     pub id: String,
+    /// The market's id, which its logo is looked up by.
     pub market: String,
+    /// What the table writes for the market.
+    pub name: String,
     pub side: Side,
     pub kind: String,
     /// Whether it takes the market's price, so an unfilled one has no `price` of its own.
@@ -406,6 +417,45 @@ pub struct Note {
     pub error: bool,
 }
 
+/// One open position of a venue that reports them, in the venue's own figures. What it did not say
+/// is `None`, and shown as a dash: nothing here is worked out.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PositionRow {
+    pub market: String,
+    /// The market's data source, for its logo; none when the venue does not say.
+    pub source: Option<degenview_market_core::DataSource>,
+    pub long: bool,
+    /// In the base asset, above zero.
+    pub size: Decimal,
+    /// In the market's price step, as are `mark` and `liquidation`.
+    pub entry: String,
+    pub mark: Option<String>,
+    pub liquidation: Option<String>,
+    pub leverage: Option<Decimal>,
+    /// Whether the margin is this position's own (`Some(true)`) or shared by the account.
+    pub isolated: Option<bool>,
+    /// The margin held, already written with its currency.
+    pub margin: Option<String>,
+    /// Profit or loss at the mark price, already written with its currency, and its sign.
+    pub pnl: Option<(String, StatTone)>,
+}
+
+/// An open position as a chart draws it: its entry and, where the venue gives one, its liquidation
+/// price. Neither can be dragged or closed.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ChartPosition {
+    /// Unique among the market's positions.
+    pub id: String,
+    pub long: bool,
+    pub size_text: String,
+    pub entry: Decimal,
+    pub entry_text: String,
+    pub liquidation: Option<(Decimal, String)>,
+    pub pnl: Option<(String, StatTone)>,
+    /// The connection is down or the last read is old: the figures may no longer hold.
+    pub stale: bool,
+}
+
 /// A working order as a chart's line shows it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ChartOrder {
@@ -423,11 +473,13 @@ pub struct ChartOrder {
     pub can_cancel: bool,
 }
 
-/// What a chart draws for one market of a venue: the price step and the working orders.
+/// What a chart draws for one market of a venue: the price step, the working orders and the open
+/// positions.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ChartLines {
     pub price_increment: Option<Decimal>,
     pub orders: Vec<ChartOrder>,
+    pub positions: Vec<ChartPosition>,
 }
 
 #[cfg(test)]

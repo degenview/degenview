@@ -16,7 +16,7 @@ use super::ports::context::MarketContext;
 use super::ports::http::Http;
 use super::venue::Venue;
 use super::venue::candles::Candles;
-use super::venue::info::{Caching, VenueInfo};
+use super::venue::info::{Caching, OlderPages, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::{NamedAssets, SymbolSearch};
 use super::venue::streams::{CandleStream, QuoteStream};
@@ -51,6 +51,7 @@ impl Biquote {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Biquote,
     caching: Caching::Never,
+    older_pages: OlderPages::Reuse,
     pace: None,
 };
 

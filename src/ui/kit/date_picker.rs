@@ -249,31 +249,101 @@ pub fn show_popover(
     changed
 }
 
-/// A month's header with its chevrons, the weekday initials and its days, `selected` ones filled.
-/// `shown` is the (year, month) on view, which the chevrons and a pick move; returns the day
-/// clicked.
-fn month_view(
+/// How [`month_view`] draws a day.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DayMark {
+    /// Dimmed, and cannot be picked.
+    Off,
+    /// An ordinary day.
+    Open,
+    /// Between the two ends of a range: banded.
+    Within,
+    /// The first day of a range: filled, the band leaving it to the right.
+    Start,
+    /// The last day of a range: filled, the band reaching it from the left.
+    End,
+    /// Filled.
+    Selected,
+}
+
+/// What the calendar lists. A click on its title goes one step out: days, months, years.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+enum Level {
+    #[default]
+    Days,
+    Months,
+    Years,
+}
+
+/// The years a page of the year list holds.
+const YEARS: i64 = 20;
+/// The weekday initials and six weeks, which the month and year lists fill too, so that the
+/// calendar keeps its height.
+const LIST_HEIGHT: f32 = 20.0 + 6.0 * (CELL.y + 2.0);
+
+/// The level the calendar `key` is on: days again after a frame without it.
+fn level_of(ctx: &egui::Context, key: Id) -> Level {
+    let frame = ctx.cumulative_frame_nr();
+    ctx.data(|data| data.get_temp::<(u64, Level)>(key.with("level")))
+        .filter(|(last, _)| frame <= last + 1)
+        .map_or(Level::Days, |(_, level)| level)
+}
+
+/// A month's header with its chevrons, the weekday initials and its days, each drawn as `mark`
+/// says, `width` wide. `shown` is the (year, month) on view, which the chevrons and a pick move.
+/// The title leads to lists of months and years, where one whose first day is
+/// [`DayMark::Off`] cannot be picked. Returns the day clicked.
+pub fn month_view(
     ui: &mut Ui,
     month_key: Id,
     shown: &mut (i64, i64),
-    selected: impl Fn(Day) -> bool,
+    width: f32,
+    mark: impl Fn(Day) -> DayMark,
     today: Day,
 ) -> Option<Day> {
-    ui.set_width(POPOVER_WIDTH);
+    ui.set_width(width);
+    let column = width / 7.0;
     ui.spacing_mut().item_spacing = Vec2::ZERO;
     let mut picked = None;
     let (mut year, mut month) = *shown;
+    let mut level = level_of(ui.ctx(), month_key);
 
     // Month header: the name, and chevrons to either side of it.
-    let (header, _) = ui.allocate_exact_size(vec2(POPOVER_WIDTH, 26.0), Sense::hover());
+    let (header, _) = ui.allocate_exact_size(vec2(width, 26.0), Sense::hover());
+    let first_year = year - year.rem_euclid(YEARS);
+    let name = match level {
+        Level::Days => crate::i18n::datetime::month_year(year, month),
+        Level::Months => year.to_string(),
+        Level::Years => format!("{first_year} – {}", first_year + YEARS - 1),
+    };
     let title = kit::galley(
         ui,
-        &crate::i18n::datetime::month_year(year, month),
+        &name,
         kit::size::BODY,
         SEMIBOLD,
         theme::text_primary(),
-        POPOVER_WIDTH - 80.0,
+        width - 80.0,
     );
+    let plate = Rect::from_min_size(
+        pos2(header.left(), header.top() + 1.0),
+        vec2(title.size().x + 12.0, 24.0),
+    );
+    if level != Level::Years {
+        let mut response = ui
+            .interact(plate, month_key.with("title"), Sense::click())
+            .on_hover_cursor(CursorIcon::PointingHand);
+        response = accessibility::label(response, name.clone());
+        if response.hovered() {
+            ui.painter().rect_filled(plate, 6.0, theme::ink(18));
+        }
+        if response.clicked() {
+            level = if level == Level::Days {
+                Level::Months
+            } else {
+                Level::Years
+            };
+        }
+    }
     ui.painter().galley(
         pos2(
             header.left() + 6.0,
@@ -285,7 +355,7 @@ fn month_view(
     for (index, delta) in [-1_i64, 1].into_iter().enumerate() {
         let button = Rect::from_center_size(
             pos2(
-                header.right() - 52.0 + index as f32 * 28.0 + 14.0,
+                header.right() - 40.0 + index as f32 * 28.0,
                 header.center().y,
             ),
             Vec2::splat(24.0),
@@ -298,13 +368,56 @@ fn month_view(
         }
         paint_chevron(ui, button.center(), delta < 0, theme::text_secondary());
         if response.clicked() {
-            (year, month) = shift_month(year, month, delta);
+            match level {
+                Level::Days => (year, month) = shift_month(year, month, delta),
+                Level::Months => year += delta,
+                Level::Years => year += delta * YEARS,
+            }
         }
     }
     ui.add_space(6.0);
 
+    let pickable_from = |year, month| {
+        mark(Day {
+            year,
+            month,
+            day: 1,
+        }) != DayMark::Off
+    };
+    match level {
+        Level::Days => {}
+        Level::Months => {
+            let names: Vec<_> = (1..=12)
+                .map(|month| {
+                    let name = crate::i18n::datetime::month_short(month);
+                    (month, name, pickable_from(year, month))
+                })
+                .collect();
+            if let Some(chosen) = list(ui, month_key.with(year), 3, &names, month) {
+                month = chosen;
+                level = Level::Days;
+            }
+        }
+        Level::Years => {
+            let names: Vec<_> = (first_year..first_year + YEARS)
+                .map(|year| (year, year.to_string(), pickable_from(year, 1)))
+                .collect();
+            if let Some(chosen) = list(ui, month_key, 4, &names, year) {
+                year = chosen;
+                level = Level::Months;
+            }
+        }
+    }
+    let frame = ui.ctx().cumulative_frame_nr();
+    ui.ctx()
+        .data_mut(|data| data.insert_temp(month_key.with("level"), (frame, level)));
+    if level != Level::Days {
+        *shown = (year, month);
+        return None;
+    }
+
     // Weekday initials.
-    let (weekdays, _) = ui.allocate_exact_size(vec2(POPOVER_WIDTH, 20.0), Sense::hover());
+    let (weekdays, _) = ui.allocate_exact_size(vec2(width, 20.0), Sense::hover());
     for index in 0..7 {
         let initial = crate::i18n::datetime::weekday_initial(index);
         let galley = kit::galley(
@@ -313,11 +426,11 @@ fn month_view(
             kit::size::CAPTION,
             MEDIUM,
             theme::text_tertiary(),
-            CELL.x,
+            column,
         );
         ui.painter().galley(
             pos2(
-                weekdays.left() + (index as f32 + 0.5) * CELL.x - galley.size().x / 2.0,
+                weekdays.left() + (index as f32 + 0.5) * column - galley.size().x / 2.0,
                 weekdays.center().y - galley.size().y / 2.0,
             ),
             galley,
@@ -327,29 +440,43 @@ fn month_view(
 
     // The days.
     for week in month_grid(year, month) {
-        let (row, _) = ui.allocate_exact_size(vec2(POPOVER_WIDTH, CELL.y + 2.0), Sense::hover());
+        let (row, _) = ui.allocate_exact_size(vec2(width, CELL.y + 2.0), Sense::hover());
         for (index, (day, in_month)) in week.into_iter().enumerate() {
             let cell = Rect::from_center_size(
-                pos2(row.left() + (index as f32 + 0.5) * CELL.x, row.center().y),
+                pos2(row.left() + (index as f32 + 0.5) * column, row.center().y),
                 vec2(CELL.x - 2.0, CELL.y),
             );
-            let response = ui
-                .interact(
-                    cell,
-                    month_key.with((day.year, day.month, day.day)),
-                    Sense::click(),
-                )
-                .on_hover_cursor(CursorIcon::PointingHand);
-            let is_selected = selected(day);
-            let is_today = day == today;
-            let color = if is_selected {
-                theme::selected_plate()
-            } else {
-                Color32::TRANSPARENT
+            let mark = mark(day);
+            // Whole columns, so that neighbouring days join into one band.
+            let (middle, half) = (cell.center().x, column / 2.0);
+            let band = match mark {
+                DayMark::Within => Some((middle - half, middle + half)),
+                DayMark::Start => Some((middle, middle + half)),
+                DayMark::End => Some((middle - half, middle)),
+                DayMark::Off | DayMark::Open | DayMark::Selected => None,
             };
+            if let Some((left, right)) = band {
+                let band = Rect::from_x_y_ranges(left..=right, cell.y_range());
+                ui.painter().rect_filled(band, 0.0, theme::ink(14));
+            }
+            let pickable = mark != DayMark::Off;
+            let mut response = ui.interact(
+                cell,
+                month_key.with((day.year, day.month, day.day)),
+                if pickable {
+                    Sense::click()
+                } else {
+                    Sense::hover()
+                },
+            );
+            if pickable {
+                response = response.on_hover_cursor(CursorIcon::PointingHand);
+            }
+            let is_selected = matches!(mark, DayMark::Selected | DayMark::Start | DayMark::End);
+            let is_today = day == today;
             if is_selected {
-                ui.painter().rect_filled(cell, 7.0, color);
-            } else if response.hovered() {
+                ui.painter().rect_filled(cell, 7.0, theme::selected_plate());
+            } else if pickable && response.hovered() {
                 ui.painter().rect_filled(cell, 7.0, theme::ink(18));
             }
             if is_today && !is_selected {
@@ -362,6 +489,8 @@ fn month_view(
             }
             let text_color = if is_selected {
                 theme::on_selected_plate()
+            } else if !pickable {
+                theme::text_tertiary().gamma_multiply(0.5)
             } else if in_month {
                 theme::text_primary()
             } else {
@@ -377,7 +506,7 @@ fn month_view(
                     REGULAR
                 },
                 text_color,
-                CELL.x,
+                column,
             );
             ui.painter().galley(
                 cell.center() - galley.size() / 2.0,
@@ -392,6 +521,65 @@ fn month_view(
         }
     }
     *shown = (year, month);
+    picked
+}
+
+/// The months or years of the calendar in `columns`, filling the room the days take. Each is its
+/// value, its name and whether it can be picked; `on` is the one filled. Returns the one clicked.
+fn list(
+    ui: &mut Ui,
+    key: Id,
+    columns: usize,
+    items: &[(i64, String, bool)],
+    on: i64,
+) -> Option<i64> {
+    let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), LIST_HEIGHT), Sense::hover());
+    let cell = vec2(
+        area.width() / columns as f32,
+        area.height() / items.len().div_ceil(columns) as f32,
+    );
+    let mut picked = None;
+    for (index, &(value, ref name, pickable)) in items.iter().enumerate() {
+        let corner = area.min
+            + vec2(
+                (index % columns) as f32 * cell.x,
+                (index / columns) as f32 * cell.y,
+            );
+        let plate = Rect::from_min_size(corner, cell).shrink(3.0);
+        let sense = if pickable {
+            Sense::click()
+        } else {
+            Sense::hover()
+        };
+        let mut response = ui.interact(plate, key.with(value), sense);
+        if pickable {
+            response = response.on_hover_cursor(CursorIcon::PointingHand);
+            response = accessibility::label(response, name.clone());
+        }
+        let selected = value == on && pickable;
+        if selected {
+            ui.painter()
+                .rect_filled(plate, 7.0, theme::selected_plate());
+        } else if pickable && response.hovered() {
+            ui.painter().rect_filled(plate, 7.0, theme::ink(18));
+        }
+        let color = if selected {
+            theme::on_selected_plate()
+        } else if pickable {
+            theme::text_primary()
+        } else {
+            theme::text_tertiary().gamma_multiply(0.5)
+        };
+        let galley = kit::galley(ui, name, kit::size::BODY - 1.0, REGULAR, color, cell.x);
+        ui.painter().galley(
+            plate.center() - galley.size() / 2.0,
+            galley,
+            Color32::PLACEHOLDER,
+        );
+        if response.clicked() {
+            picked = Some(value);
+        }
+    }
     picked
 }
 
@@ -427,7 +615,11 @@ pub fn show_week_popover(
             let mut shown = ui
                 .data_mut(|data| data.get_temp::<(i64, i64)>(month_key))
                 .unwrap_or((monday.year, monday.month));
-            picked = month_view(ui, month_key, &mut shown, in_week, today);
+            let mark = |day| match in_week(day) {
+                true => DayMark::Selected,
+                false => DayMark::Open,
+            };
+            picked = month_view(ui, month_key, &mut shown, POPOVER_WIDTH, mark, today);
             ui.add_space(8.0);
             if kit::neutral_button(ui, tr!("Today"), false, true, false, POPOVER_WIDTH).clicked() {
                 picked = Some(today);
@@ -451,8 +643,18 @@ fn popover(
     let (selected, hour, minute) = fields(now, utc_offset_secs);
     let (today, ..) = fields(crate::clock::now_ms(), utc_offset_secs);
     let mut year_month = shown;
-    let mut picked = month_view(ui, month_key, &mut year_month, |day| day == selected, today)
-        .map(|day| instant(day, hour, minute, utc_offset_secs));
+    let mut picked = month_view(
+        ui,
+        month_key,
+        &mut year_month,
+        POPOVER_WIDTH,
+        |day| match day == selected {
+            true => DayMark::Selected,
+            false => DayMark::Open,
+        },
+        today,
+    )
+    .map(|day| instant(day, hour, minute, utc_offset_secs));
     let (mut year, mut month) = year_month;
     ui.add_space(8.0);
     let (rule, _) = ui.allocate_exact_size(vec2(POPOVER_WIDTH, 1.0), Sense::hover());

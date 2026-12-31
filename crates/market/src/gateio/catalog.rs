@@ -4,6 +4,7 @@ use super::wire::LIST_STATUSES;
 use super::{BASE_URL, Gate};
 use crate::catalog::search::{self, ListedMarket};
 use crate::error::ProviderError;
+use crate::venue::price_steps::PriceSteps;
 use crate::venue::search::{Found, NamedAssets, SymbolSearch};
 use degenview_market_core::DataSource;
 use serde::{Deserialize, Serialize};
@@ -31,6 +32,9 @@ pub(super) struct Pair {
     base_name: Option<String>,
     #[serde(default)]
     quote_name: Option<String>,
+    /// The smallest step its price moves in, as written.
+    #[serde(default)]
+    tick: Option<String>,
 }
 
 impl ListedMarket for Pair {
@@ -38,6 +42,10 @@ impl ListedMarket for Pair {
 
     fn id(&self) -> &str {
         &self.id
+    }
+
+    fn price_step(&self) -> Option<&str> {
+        self.tick.as_deref()
     }
 
     fn sides(&self) -> Option<(&str, &str)> {
@@ -71,9 +79,16 @@ fn parse_pairs(body: &str) -> Result<Vec<Pair>, ProviderError> {
                 quote: field("quote")?.to_owned(),
                 base_name: field("base_name").map(str::to_owned),
                 quote_name: field("quote_name").map(str::to_owned),
+                tick: search::step_of_places(row, "precision"),
             })
         })
         .collect())
+}
+
+impl PriceSteps for Gate {
+    fn price_step(&self, symbol: &str) -> Result<Option<f64>, ProviderError> {
+        search::price_step(&self.catalog, symbol, || self.download_pairs())
+    }
 }
 
 #[cfg(test)]
@@ -132,6 +147,7 @@ mod tests {
     fn a_pair_is_found_however_it_is_separated() {
         let pairs = vec![
             Pair {
+                tick: None,
                 id: "BTC_USDT".into(),
                 base: "BTC".into(),
                 quote: "USDT".into(),
@@ -139,6 +155,7 @@ mod tests {
                 quote_name: None,
             },
             Pair {
+                tick: None,
                 id: "ETH_BTC".into(),
                 base: "ETH".into(),
                 quote: "BTC".into(),

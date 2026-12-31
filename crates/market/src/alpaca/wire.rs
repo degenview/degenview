@@ -9,6 +9,19 @@ use degenview_market_core::DataSource;
 use degenview_market_core::market::feed::AlpacaFeed;
 
 impl Alpaca {
+    /// [`Self::auth`] with the login stamp it was read under, taken first: one replaced while
+    /// reading leaves the stamp behind, and what is learnt with it is not held.
+    pub(super) fn signed_in(&self) -> Result<(AlpacaAuth, u64), ProviderError> {
+        let stamp = self.credentials.alpaca_login_stamp();
+        let auth = self.auth()?;
+        if self.credentials.alpaca_login_stamp() == stamp {
+            return Ok((auth, stamp));
+        }
+        // The stamp moved under the read: the first read of a saved login is what finds it.
+        let stamp = self.credentials.alpaca_login_stamp();
+        Ok((self.auth()?, stamp))
+    }
+
     /// What signs a request: the saved sign-in, else the saved keys.
     pub(super) fn auth(&self) -> Result<AlpacaAuth, ProviderError> {
         self.credentials.alpaca().ok_or(ProviderError::new(
@@ -50,7 +63,7 @@ pub(super) const ACCOUNT_STATUSES: Statuses = &[
 ];
 
 impl Alpaca {
-    /// Settings ▸ Alpaca ▸ Test Connection: one bar of one stock, asked for with the given login
+    /// Settings ▸ Market Data ▸ Alpaca ▸ Test Connection: one bar of one stock, asked for with the given login
     /// (the keys typed in the fields, saved or not, or the sign-in), which is what stock charts
     /// need it for.
     pub fn test_connection(&self, auth: &AlpacaAuth) -> Result<(), ProviderError> {

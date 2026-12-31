@@ -90,7 +90,7 @@ impl NewestCandles for Kalshi {
 
         let thinned = downsample(&candles, limit as usize);
         Ok(match self.fetch_current_ask(market) {
-            Some(price) => replace_last_price(thinned, price),
+            Some(price) => replace_last_price(thinned, price, self.clock.now_ms()),
             None => thinned,
         })
     }

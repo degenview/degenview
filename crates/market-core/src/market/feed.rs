@@ -1,16 +1,21 @@
 //! Which Alpaca data feed serves bars of a timeframe, and what a chart says about it.
 //!
 //! IEX is a single venue: real time, but its volume is 2-4% of the consolidated one, which skews
-//! Volume, VWAP and every volume-based script. SIP carries every US venue, 15 minutes late on the
-//! free (Basic) plan. The delay is invisible on a daily bar, so bars of a day and longer come from
-//! SIP and intraday bars stay on IEX. The app does not know the account's plan.
+//! Volume, VWAP and every volume-based script. SIP carries every US venue: real time on the paid
+//! plan (Algo Trader Plus), 15 minutes late on the free one (Basic). A paid account takes every bar
+//! from SIP. On Basic the delay is invisible on a daily bar, so bars of a day and longer come from
+//! SIP. Intraday bars stay live on IEX: [`AlpacaFeed::for_bars`] names the feed of the newest one,
+//! and the venue fills the history behind it from SIP. Which plan the account has is found by the Alpaca venue and
+//! published here ([`AlpacaPlan::publish`]); until then it counts as Basic.
 //!
 //! IEX holds almost nothing outside the regular session, so a chart that shows more of the day
 //! ([`SessionMode`]) takes all of its bars from SIP, which has the exchanges' night too. The
 //! off-exchange night (Blue Ocean) is a feed of its own, which the 24 hour session adds.
 
+use super::contract::ContractKind;
 use crate::market::session::SessionMode;
 use crate::{DataSource, Timeframe};
+use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 use std::time::Duration;
 
 /// How long after the regular close a stock's bars may still change: a Basic account gets the
@@ -32,6 +37,60 @@ const METERED_STREAMING_POLL: Duration = Duration::from_secs(60);
 /// And while it does not: well under the 30 seconds after which paper trading refuses a price.
 const METERED_QUIET_POLL: Duration = Duration::from_secs(15);
 
+/// The market data plan of the Alpaca account in use. Alpaca states it nowhere, so the venue finds
+/// out by asking for SIP data.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum AlpacaPlan {
+    /// The free plan: IEX in real time, SIP 15 minutes late.
+    #[default]
+    Basic,
+    /// SIP in real time.
+    AlgoTraderPlus,
+}
+
+/// The plan last published ([`published`]); [`UNPUBLISHED`] until one is.
+static PLAN: AtomicU8 = AtomicU8::new(UNPUBLISHED);
+const UNPUBLISHED: u8 = 0;
+/// How often the published plan has changed, and with it which feeds Alpaca's bars come from
+/// ([`DataSource::feed_revision`]).
+static FEED_REVISION: AtomicU64 = AtomicU64::new(0);
+
+impl AlpacaPlan {
+    /// The plan last published; Basic until one is.
+    pub fn current() -> Self {
+        if PLAN.load(Ordering::Relaxed) == Self::AlgoTraderPlus.published() {
+            Self::AlgoTraderPlus
+        } else {
+            Self::Basic
+        }
+    }
+
+    /// Makes this the plan charts, labels and paper trading go by.
+    pub fn publish(self) {
+        let before = PLAN.swap(self.published(), Ordering::SeqCst);
+        if self.changes_feeds(before) {
+            FEED_REVISION.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    const fn published(self) -> u8 {
+        match self {
+            Self::Basic => 1,
+            Self::AlgoTraderPlus => 2,
+        }
+    }
+
+    /// Whether publishing this plan after `before` moves bars to other feeds. The first plan
+    /// found does not: every request for bars finds the plan first, so none came from another.
+    const fn changes_feeds(self, before: u8) -> bool {
+        before != UNPUBLISHED && before != self.published()
+    }
+
+    pub const fn is_paid(self) -> bool {
+        matches!(self, Self::AlgoTraderPlus)
+    }
+}
+
 /// An Alpaca stock data feed.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AlpacaFeed {
@@ -43,9 +102,9 @@ pub enum AlpacaFeed {
 
 impl AlpacaFeed {
     /// The feed bars of `bar` (the length asked of Alpaca, not a folded one) of a series showing
-    /// `session` come from.
-    pub const fn for_bars(bar: Timeframe, session: SessionMode) -> Self {
-        if bar.is_intraday() && matches!(session, SessionMode::Regular) {
+    /// `session` come from on `plan`.
+    pub const fn for_bars(bar: Timeframe, session: SessionMode, plan: AlpacaPlan) -> Self {
+        if !plan.is_paid() && bar.is_intraday() && matches!(session, SessionMode::Regular) {
             Self::Iex
         } else {
             Self::Sip
@@ -61,13 +120,44 @@ impl AlpacaFeed {
         }
     }
 
-    /// Whether the free plan serves this feed 15 minutes late.
-    pub const fn is_delayed(self) -> bool {
-        matches!(self, Self::Sip | Self::Boats)
+    /// Whether `plan` may get this feed 15 minutes late. Blue Ocean's counts as late on every
+    /// plan: Alpaca's docs do not say which plan has it in real time.
+    pub const fn is_delayed(self, plan: AlpacaPlan) -> bool {
+        match self {
+            Self::Iex => false,
+            Self::Sip => !plan.is_paid(),
+            Self::Boats => true,
+        }
     }
 }
 
+/// Whether Alpaca's bars of a share may be late on `plan`: those of a feed it delays, and on any
+/// plan the 24 hour chart's intraday bars, whose night is Blue Ocean's.
+fn alpaca_bars_late(timeframe: Timeframe, session: SessionMode, plan: AlpacaPlan) -> bool {
+    AlpacaFeed::for_bars(timeframe, session, plan).is_delayed(plan)
+        || session == SessionMode::Hours24 && timeframe.is_intraday()
+}
+
 impl DataSource {
+    /// Which feeds the candles of `symbol` come from, as a number that moves when they change (an
+    /// Alpaca account's plan; 0 for a market with one feed). Candles of two revisions are two
+    /// series and are never joined. Note it before asking for candles, so that an answer a change
+    /// overtook is not taken for one of the new feed.
+    pub fn feed_revision(self, symbol: &str) -> u64 {
+        let alpaca =
+            |source: Self, symbol: &str| source == Self::Alpaca && source.option(symbol).is_none();
+        let follows_the_plan = alpaca(self, symbol)
+            || self
+                .legs(symbol)
+                .iter()
+                .any(|leg| alpaca(leg.source, &leg.symbol));
+        if follows_the_plan {
+            FEED_REVISION.load(Ordering::SeqCst)
+        } else {
+            0
+        }
+    }
+
     /// How a chart of `symbol` at `timeframe` names where its bars come from: the exchange, and
     /// for Alpaca the feed that carries them. [`DataSource::display_name`] stays the venue's
     /// stable name; portfolio and paper keys are built from it. What a person reads is written in
@@ -79,11 +169,24 @@ impl DataSource {
         timeframe: Timeframe,
         session: SessionMode,
     ) -> &'static str {
+        self.chart_feed_label_on(symbol, timeframe, session, AlpacaPlan::current())
+    }
+
+    fn chart_feed_label_on(
+        self,
+        symbol: &str,
+        timeframe: Timeframe,
+        session: SessionMode,
+        plan: AlpacaPlan,
+    ) -> &'static str {
         if self == Self::Alpaca && self.option(symbol).is_some() {
             return "Alpaca (indicative · 15 min delay)";
         }
-        match (self, AlpacaFeed::for_bars(timeframe, session)) {
+        match (self, AlpacaFeed::for_bars(timeframe, session, plan)) {
+            (Self::Alpaca, AlpacaFeed::Sip) if plan.is_paid() => "Alpaca (SIP)",
             (Self::Alpaca, AlpacaFeed::Sip) => "Alpaca (SIP · 15 min delay on Basic)",
+            // SIP's history with IEX's newest bars.
+            (Self::Alpaca, AlpacaFeed::Iex) => "Alpaca (SIP · live IEX)",
             (source, _) => source.display_name(),
         }
     }
@@ -146,63 +249,95 @@ impl DataSource {
     /// Whether a watchlist polls this source's quotes although its socket carries its prices:
     /// Tiingo's poll is what downloads the history it keeps, biquote's socket says neither
     /// whether a market is open nor what its day's change is measured from, Bitstamp's,
-    /// Deriv's and KuCoin's carry the last price alone, and Alpaca's trades say nothing of the previous close,
-    /// the volume or the extended hours' price.
+    /// Deriv's, KuCoin's, BingX's and dxFeed's carry the last price alone, and Alpaca's trades say
+    /// nothing of the previous close, the volume or the extended hours' price.
     pub fn polls_beside_its_stream(self) -> bool {
         self.answers_from_kept_prices()
             || matches!(
                 self,
-                Self::Biquote | Self::Bitstamp | Self::Deriv | Self::KuCoin | Self::Alpaca
+                Self::Biquote
+                    | Self::Bitstamp
+                    | Self::Deriv
+                    | Self::KuCoin
+                    | Self::BingX
+                    | Self::Alpaca
+                    | Self::DxFeed
             )
     }
 
     /// Whether a tick of this source's socket is the last trade's price and nothing else: the
     /// day's figures beside it are the last poll's. True of the crypto exchanges whose sockets
-    /// send prices, of Deriv's ticks and of Alpaca's trades.
+    /// send prices, of Deriv's ticks, and of Alpaca's and dxFeed's trades.
     pub fn ticks_are_bare_trades(self) -> bool {
         matches!(
             self,
-            Self::Bitstamp | Self::Deriv | Self::KuCoin | Self::Alpaca
+            Self::Bitstamp | Self::Deriv | Self::KuCoin | Self::BingX | Self::Alpaca | Self::DxFeed
         )
     }
 
     /// Whether a tick of this source's socket does not say whether its market is open, so only
-    /// what a recent poll answered does: biquote's, which also sends a shut market's last quote.
+    /// what a recent poll answered does: biquote's and dxFeed's, which also send a shut market's
+    /// last price.
     pub fn ticks_lack_market_state(self) -> bool {
-        self == Self::Biquote
+        matches!(self, Self::Biquote | Self::DxFeed)
     }
 
     /// Whether a quote of this source is only as new as the tick it carries: Tiingo's kept prices,
-    /// and biquote, which answers a request with a tick that may be minutes old. Paper trading
+    /// biquote, which answers a request with a tick that may be minutes old, dxFeed, whose demo runs a
+    /// quarter hour late, and a terminal, whose last tick stands while its market is shut. Paper trading
     /// ages such a quote from its tick, not from when it was read.
     pub fn prices_age_from_their_tick(self) -> bool {
-        self.answers_with_kept_readings() || matches!(self, Self::Biquote | Self::Custom)
+        self.answers_with_kept_readings()
+            || matches!(
+                self,
+                Self::DxFeed | Self::Biquote | Self::MetaTrader | Self::Custom
+            )
     }
 
     /// Whether the last close of a chart of `symbol` at `timeframe` is the newest price there is
-    /// for it on every account. False for a share's Alpaca bars from SIP, which a Basic account
-    /// gets 15 minutes late (an option's bars are as new as its quotes, whatever their length),
-    /// for bars read from what is kept, which may end long ago, and for biquote, whose shut markets
-    /// answer with their last bars and say so only beside a quote.
+    /// for it on this account (a market published late is as late as its quote). False for a
+    /// share's Alpaca bars the account may get 15 minutes late ([`alpaca_bars_late`]; an option's bars
+    /// are as new as its quotes, whatever their length), for bars read from what is kept, which
+    /// may end long ago, for biquote and a terminal, whose shut markets answer with their last
+    /// bars and say so only beside a quote, and for the days of a Yahoo future, which around a roll
+    /// stay on the expiring month while its quote has moved to the next.
     pub fn bars_are_real_time(
         self,
         symbol: &str,
         timeframe: Timeframe,
         session: SessionMode,
     ) -> bool {
+        self.bars_are_real_time_on(symbol, timeframe, session, AlpacaPlan::current())
+    }
+
+    fn bars_are_real_time_on(
+        self,
+        symbol: &str,
+        timeframe: Timeframe,
+        session: SessionMode,
+        plan: AlpacaPlan,
+    ) -> bool {
         // A formula's bar is no newer than its oldest leg's.
         let legs = self.legs(symbol);
         if !legs.is_empty() {
             return legs.iter().all(|leg| {
                 leg.source
-                    .bars_are_real_time(&leg.symbol, timeframe, session)
+                    .bars_are_real_time_on(&leg.symbol, timeframe, session, plan)
             });
         }
+        let rolls_late = !timeframe.is_intraday()
+            && self
+                .contract(symbol)
+                .is_some_and(|contract| contract.kind == ContractKind::Future);
         !(self.answers_with_kept_readings()
-            || matches!(self, Self::Biquote | Self::Custom)
+            || matches!(
+                self,
+                Self::DxFeed | Self::Biquote | Self::MetaTrader | Self::Custom
+            )
             || self == Self::Alpaca
                 && self.option(symbol).is_none()
-                && AlpacaFeed::for_bars(timeframe, session).is_delayed())
+                && alpaca_bars_late(timeframe, session, plan)
+            || rolls_late)
     }
 }
 
@@ -210,6 +345,16 @@ impl DataSource {
 mod tests {
     use super::*;
     use crate::calendar::parse_iso8601;
+
+    #[test]
+    fn only_a_plan_that_replaces_another_moves_the_feeds() {
+        let (basic, paid) = (AlpacaPlan::Basic, AlpacaPlan::AlgoTraderPlus);
+        assert!(!paid.changes_feeds(UNPUBLISHED));
+        assert!(!basic.changes_feeds(UNPUBLISHED));
+        assert!(!paid.changes_feeds(paid.published()));
+        assert!(paid.changes_feeds(basic.published()));
+        assert!(basic.changes_feeds(paid.published()));
+    }
 
     #[test]
     fn a_vietnamese_shares_bars_settle_after_its_own_close_not_new_yorks() {
@@ -340,11 +485,43 @@ mod tests {
             SessionMode::Hours23,
         ] {
             assert_eq!(
-                AlpacaFeed::for_bars(Timeframe::HOUR_1, session).query(),
+                AlpacaFeed::for_bars(Timeframe::HOUR_1, session, AlpacaPlan::Basic).query(),
                 "sip"
             );
             assert!(!DataSource::Alpaca.bars_are_real_time("AAPL", Timeframe::HOUR_1, session));
         }
+    }
+
+    #[test]
+    fn a_paid_plan_takes_every_bar_from_sip_in_real_time() {
+        let paid = AlpacaPlan::AlgoTraderPlus;
+        let hour = Timeframe::HOUR_1;
+        for session in [
+            SessionMode::Regular,
+            SessionMode::Extended,
+            SessionMode::Hours23,
+        ] {
+            for timeframe in [hour, Timeframe::DAY_1] {
+                assert_eq!(
+                    AlpacaFeed::for_bars(timeframe, session, paid),
+                    AlpacaFeed::Sip
+                );
+                assert_eq!(
+                    DataSource::Alpaca.chart_feed_label_on("AAPL", timeframe, session, paid),
+                    "Alpaca (SIP)"
+                );
+                assert!(
+                    DataSource::Alpaca.bars_are_real_time_on("AAPL", timeframe, session, paid),
+                    "{session:?} {timeframe}"
+                );
+            }
+        }
+        // The 24 hour chart's night is Blue Ocean's, not known to be real time on any plan.
+        let real = |timeframe| {
+            DataSource::Alpaca.bars_are_real_time_on("AAPL", timeframe, SessionMode::Hours24, paid)
+        };
+        assert!(!real(hour));
+        assert!(real(Timeframe::DAY_1));
     }
 
     #[test]
@@ -361,13 +538,13 @@ mod tests {
     fn days_and_longer_come_from_sip_minutes_and_hours_from_iex() {
         for timeframe in [Timeframe::DAY_1, Timeframe::WEEK_1, Timeframe::MONTH_1] {
             assert_eq!(
-                AlpacaFeed::for_bars(timeframe, SessionMode::Regular).query(),
+                AlpacaFeed::for_bars(timeframe, SessionMode::Regular, AlpacaPlan::Basic).query(),
                 "sip"
             );
         }
         for timeframe in [Timeframe::MINUTE_1, Timeframe::HOUR_1] {
             assert_eq!(
-                AlpacaFeed::for_bars(timeframe, SessionMode::Regular).query(),
+                AlpacaFeed::for_bars(timeframe, SessionMode::Regular, AlpacaPlan::Basic).query(),
                 "iex"
             );
         }
@@ -383,8 +560,8 @@ mod tests {
                 continue;
             };
             assert_eq!(
-                AlpacaFeed::for_bars(timeframe, SessionMode::Regular),
-                AlpacaFeed::for_bars(plan.base(), SessionMode::Regular),
+                AlpacaFeed::for_bars(timeframe, SessionMode::Regular, AlpacaPlan::Basic),
+                AlpacaFeed::for_bars(plan.base(), SessionMode::Regular, AlpacaPlan::Basic),
                 "{timeframe}"
             );
         }
@@ -394,7 +571,7 @@ mod tests {
     fn a_chart_names_the_feed_that_carries_its_timeframe() {
         assert_eq!(
             DataSource::Alpaca.chart_feed_label("AAPL", Timeframe::HOUR_1, SessionMode::Regular),
-            "Alpaca (IEX)"
+            "Alpaca (SIP · live IEX)"
         );
         assert_eq!(
             DataSource::Alpaca.chart_feed_label("AAPL", Timeframe::DAY_1, SessionMode::Regular),
@@ -426,13 +603,13 @@ mod tests {
                 source.polls_beside_its_stream(),
                 matches!(
                     source,
-                    Tiingo | Biquote | Bitstamp | Deriv | KuCoin | Alpaca
+                    Tiingo | Biquote | Bitstamp | Deriv | KuCoin | BingX | Alpaca | DxFeed
                 ),
                 "{source:?}"
             );
             assert_eq!(
                 source.ticks_are_bare_trades(),
-                matches!(source, Bitstamp | Deriv | KuCoin | Alpaca),
+                matches!(source, Bitstamp | Deriv | KuCoin | BingX | Alpaca | DxFeed),
                 "{source:?}"
             );
         }
@@ -445,32 +622,20 @@ mod tests {
 
     #[test]
     fn only_alpaca_sip_bars_may_be_late() {
-        assert!(DataSource::Alpaca.bars_are_real_time(
-            "AAPL",
-            Timeframe::HOUR_1,
-            SessionMode::Regular
-        ));
-        assert!(!DataSource::Alpaca.bars_are_real_time(
-            "AAPL",
-            Timeframe::DAY_1,
-            SessionMode::Regular
-        ));
-        assert!(DataSource::Binance.bars_are_real_time(
-            "AAPL",
-            Timeframe::DAY_1,
-            SessionMode::Regular
-        ));
-        assert!(!DataSource::Tiingo.bars_are_real_time(
-            "AAPL",
-            Timeframe::HOUR_1,
-            SessionMode::Regular
-        ));
+        let real = |source: DataSource, symbol, timeframe| {
+            source.bars_are_real_time(symbol, timeframe, SessionMode::Regular)
+        };
+        assert!(real(DataSource::Alpaca, "AAPL", Timeframe::HOUR_1));
+        assert!(!real(DataSource::Alpaca, "AAPL", Timeframe::DAY_1));
+        assert!(real(DataSource::Binance, "BTCUSDT", Timeframe::DAY_1));
+        assert!(!real(DataSource::Tiingo, "AAPL", Timeframe::HOUR_1));
+        assert!(real(DataSource::Yahoo, "ZC=F", Timeframe::HOUR_1));
+        assert!(!real(DataSource::Yahoo, "ZC=F", Timeframe::DAY_1));
+        assert!(!real(DataSource::Yahoo, "ZC=F", Timeframe::WEEK_1));
+        assert!(real(DataSource::Yahoo, "EURUSD=X", Timeframe::DAY_1));
+        assert!(real(DataSource::Yahoo, "AAPL", Timeframe::DAY_1));
         // A cap's windows are kept too.
-        assert!(!DataSource::CryptoCap.bars_are_real_time(
-            "TOTAL",
-            Timeframe::HOUR_1,
-            SessionMode::Regular
-        ));
+        assert!(!real(DataSource::CryptoCap, "TOTAL", Timeframe::HOUR_1));
     }
 
     /// At 06:00 New York `^VIX` is being calculated and a stock is not; its candles settle twenty

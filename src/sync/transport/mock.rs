@@ -160,6 +160,8 @@ impl MockCloud {
         inner.next_tag += 1;
         let tag = inner.next_tag;
         raw.system_fields = tag.to_le_bytes().to_vec();
+        // The server's clock: it only moves forward, and says nothing about any Mac's.
+        raw.server_modified_ms = Some(tag as i64);
         inner
             .log
             .push(Change::Saved(raw.name.clone(), writer.to_string()));
@@ -190,6 +192,12 @@ pub struct MockTransport {
     /// CloudKit sends no state update for a fetch that found nothing new; only "fetch complete".
     pub quiet_empty_fetch: bool,
     pub commands: Vec<TransportCommand>,
+    /// Commands wait until [`Self::run_command`] carries them out one at a time, as the bridge
+    /// does: a fetch can still be out while the core asks for more.
+    pub manual: bool,
+    /// Nothing reaches the cloud.
+    pub offline: bool,
+    queued: VecDeque<TransportCommand>,
 }
 
 impl MockTransport {
@@ -204,7 +212,30 @@ impl MockTransport {
             echo_own: false,
             quiet_empty_fetch: false,
             commands: Vec::new(),
+            manual: false,
+            offline: false,
+            queued: VecDeque::new(),
         }
+    }
+
+    /// Carries out the oldest waiting command; `false` when none waits.
+    pub fn run_command(&mut self) -> bool {
+        match self.queued.pop_front() {
+            Some(command) => {
+                self.execute(command);
+                true
+            }
+            None => false,
+        }
+    }
+
+    pub fn has_queued(&self) -> bool {
+        !self.queued.is_empty()
+    }
+
+    /// The oldest event not yet delivered.
+    pub fn take_event(&mut self) -> Option<TransportEvent> {
+        self.events.pop_front()
     }
 
     pub fn take_events(&mut self) -> Vec<TransportEvent> {
@@ -345,6 +376,7 @@ impl MockTransport {
                         revision: record.revision,
                         origin_device: record.origin_device.clone(),
                         modified_ms: record.modified_ms,
+                        server_modified_ms: Some(tag as i64),
                         payload: record.payload.clone(),
                         system_fields: fields.clone(),
                     };
@@ -356,6 +388,7 @@ impl MockTransport {
                         outbox_seq: change.outbox_seq,
                         name,
                         system_fields: fields,
+                        server_modified_ms: Some(tag as i64),
                     });
                 }
             }
@@ -445,7 +478,31 @@ impl MockTransport {
 impl SyncTransport for MockTransport {
     fn send(&mut self, command: TransportCommand) {
         self.commands.push(command.clone());
+        if self.manual {
+            self.queued.push_back(command);
+        } else {
+            self.execute(command);
+        }
+    }
+
+    /// The mock's tag is its server time.
+    fn server_modified(&self, system_fields: &[u8]) -> Option<i64> {
+        let tag = u64::from_le_bytes(system_fields.try_into().ok()?);
+        i64::try_from(tag).ok()
+    }
+}
+
+impl MockTransport {
+    fn execute(&mut self, command: TransportCommand) {
         match command {
+            TransportCommand::Send if self.offline => self.fail_all(ErrorKind::Network, None),
+            TransportCommand::Fetch { id } if self.offline => {
+                self.events.push_back(TransportEvent::FetchFailed {
+                    id,
+                    kind: ErrorKind::Network,
+                    message: String::new(),
+                });
+            }
             TransportCommand::Start { engine_state, .. } => {
                 self.token = engine_state
                     .as_deref()

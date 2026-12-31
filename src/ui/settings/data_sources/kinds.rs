@@ -1,7 +1,7 @@
 //! The kinds of data source one can add, as cards on the page and as rows of the "Add a source" menu.
-//! Both come from [`Kind::ALL`], so a new kind is added once and cannot be missing from either.
+//! Both come from [`Kind::offered`], so a new kind is added once and cannot be missing from either.
 
-use super::{Action, DxFeedSheet, Sheet, State};
+use super::{Action, Sheet, State};
 use crate::i18n::tr;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, CARD_RADIUS, REGULAR, SEMIBOLD, size};
@@ -17,20 +17,27 @@ pub(super) enum Kind {
     Database,
     Push,
     MetaTrader,
-    DxFeed,
 }
 
 impl Kind {
     /// In the order the page and the menu list them: the sources one reads, then the ones that send.
-    pub(super) const ALL: [Kind; 7] = [
+    pub(super) const ALL: [Kind; 6] = [
         Kind::File,
         Kind::WebApi,
         Kind::Stream,
         Kind::Database,
         Kind::Push,
         Kind::MetaTrader,
-        Kind::DxFeed,
     ];
+
+    /// The kinds offered on this computer. Where the app reads MetaTrader 5 itself
+    /// (Settings ▸ MetaTrader 5), the bridge that pushes it is not offered.
+    pub(super) fn offered() -> Vec<Kind> {
+        Kind::ALL
+            .into_iter()
+            .filter(|kind| *kind != Kind::MetaTrader || !crate::platform::reads_metatrader())
+            .collect()
+    }
 
     pub(super) fn icon(self) -> Icon {
         match self {
@@ -40,7 +47,6 @@ impl Kind {
             Kind::Database => Icon::TableTool,
             Kind::Push => Icon::Download,
             Kind::MetaTrader => Icon::BarChart,
-            Kind::DxFeed => Icon::ChartUptrend,
         }
     }
 
@@ -53,7 +59,6 @@ impl Kind {
             Kind::Database => tr!("Add a database…"),
             Kind::Push => tr!("Add a push source…"),
             Kind::MetaTrader => tr!("Add MetaTrader 5…"),
-            Kind::DxFeed => tr!("Add dxFeed…"),
         }
     }
 
@@ -65,7 +70,6 @@ impl Kind {
             Kind::Database => tr!("Database"),
             Kind::Push => tr!("Push source"),
             Kind::MetaTrader => tr!("MetaTrader 5"),
-            Kind::DxFeed => tr!("dxFeed"),
         }
     }
 
@@ -81,7 +85,6 @@ impl Kind {
             Kind::MetaTrader => {
                 tr!("Live prices from your MetaTrader 5 account, through a small bridge app.")
             }
-            Kind::DxFeed => tr!("Candles from dxFeed, the public demo or your own account."),
         }
     }
 
@@ -94,7 +97,6 @@ impl Kind {
             Kind::Database => state.sheet = Some(Sheet::database()),
             Kind::Push => actions.push(Action::AddPush),
             Kind::MetaTrader => actions.push(Action::AddMetaTrader),
-            Kind::DxFeed => state.dxfeed = Some(DxFeedSheet::default()),
         }
     }
 }
@@ -128,7 +130,8 @@ pub(super) fn choices(ui: &mut Ui, state: &mut State, actions: &mut Vec<Action>)
     let text_width = card_width - 2.0 * PAD;
 
     // Every card is as tall as the tallest, so the rows line up in any language.
-    let heights = Kind::ALL.map(|kind| {
+    let offered = Kind::offered();
+    let heights = offered.iter().map(|&kind| {
         let title = kit::galley_rows(
             ui,
             kind.title(),
@@ -149,15 +152,15 @@ pub(super) fn choices(ui: &mut Ui, state: &mut State, actions: &mut Vec<Action>)
         );
         title.size().y + 4.0 + detail.size().y
     });
-    let text_height = heights.into_iter().fold(0.0_f32, f32::max);
+    let text_height = heights.fold(0.0_f32, f32::max);
     let card_height = PAD + ICON + 10.0 + text_height + PAD;
 
-    let rows = Kind::ALL.len().div_ceil(columns);
+    let rows = offered.len().div_ceil(columns);
     let (area, _) = ui.allocate_exact_size(
         vec2(width, rows as f32 * card_height + (rows as f32 - 1.0) * GAP),
         Sense::hover(),
     );
-    for (index, kind) in Kind::ALL.into_iter().enumerate() {
+    for (index, kind) in offered.into_iter().enumerate() {
         let (column, row) = (index % columns, index / columns);
         let rect = Rect::from_min_size(
             pos2(

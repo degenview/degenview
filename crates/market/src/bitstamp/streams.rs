@@ -41,6 +41,7 @@ fn session(symbols: &[VenueSymbol]) -> Session {
             })
             .collect(),
         // A thin market trades hours apart: the answers to the pings say the socket is alive.
+        after: None,
         max_data_silence: Duration::from_secs(600),
         keepalive: Keepalive::Frame,
     }

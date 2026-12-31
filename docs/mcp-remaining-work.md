@@ -102,9 +102,6 @@ permission; removing an instance asks the user (item 3), applying and changing i
 
 - Not exposed: style overrides, visual order, pane collapse and reordering. Add them if an agent
   needs them; `ChartCard::set_pine_instance_style` and `set_pine_visual_order` exist.
-- An instance keeps the source it was applied with, so a later `save_pine_script` does not change it.
-  `get_pine_instance` reports `script_status: changed`; the way to run the new version is remove and
-  apply again. A "refresh from saved script" call is possible if that proves clumsy.
 - Changing inputs or removing an instance is refused while a script alert is armed on it (the alert
   host would retarget or silence the alert, and alert changes wait for item 3). Lift this once script
   alerts can be managed over MCP.

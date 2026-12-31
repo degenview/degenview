@@ -2,11 +2,12 @@
 //! before its layout waits in the inbox until the layout exists.
 
 use super::{
-    EntityKind, EntityLink, InboxRecord, OutboxOp, Outcome, RecordName, RemoteRecord, Side, Stamp,
-    Work, canonical_json, merge, sha256_hex,
+    EntityKind, EntityLink, InboxRecord, ORPHAN, OutboxOp, Outcome, RecordName, RemoteRecord, Side,
+    Stamp, Work, canonical_json, merge, sha256_hex,
 };
+use crate::model::drawings::own;
 use crate::sync::engine::SyncError;
-use crate::sync::engine::merge::{next_drawing_id, renumber_drawing};
+use crate::sync::engine::merge::renumber_drawing;
 use crate::sync::record::project::drawing_id;
 use serde_json::Value;
 
@@ -61,7 +62,7 @@ impl Work<'_> {
         }
         let Some(spot) = self.locate_drawing(layout, chart, drawing_id_number)? else {
             // The layout or chart has not arrived yet; hold the drawing until it does.
-            return self.keep(record, "orphan");
+            return self.keep(record, ORPHAN);
         };
 
         let sync_id = name.id.clone();
@@ -91,18 +92,14 @@ impl Work<'_> {
                     .as_ref()
                     .is_none_or(|m| m.synced_hash.is_none() && !m.deleted);
                 if unchanged {
-                    if meta
-                        .as_ref()
-                        .is_some_and(|m| m.revision as u64 > record.record.revision)
-                    {
+                    if meta.as_ref().is_some_and(|m| m.holds_newer(&record.record)) {
                         self.report.kept_local += 1;
                         return Ok(());
                     }
                 } else if never_synced {
-                    // Two Macs gave different drawings the same per-chart id. Keep both: the
-                    // local one moves to a fresh id and uploads as a new drawing.
-                    let row = self.rows("saved_view")?[spot.row_index].clone();
-                    let fresh = next_drawing_id(&row, chart, &[drawing_id_number]);
+                    // Two builds that counted their ids gave different drawings the same one.
+                    // Keep both: the local one moves to a fresh id and uploads as a new drawing.
+                    let fresh = own::new_id();
                     let rows = self.rows("saved_view")?;
                     renumber_drawing(&mut rows[spot.row_index], chart, drawing_id_number, fresh);
                     self.dirty.insert("saved_view");
@@ -165,6 +162,7 @@ impl Work<'_> {
             local_id: sync_id,
             synced_hash: remote_hash,
             system_fields: record.system_fields.clone(),
+            server_modified_ms: record.record.server_modified_ms,
             base_payload: None,
             revision: record.record.revision as i64,
             origin_device: record.record.origin_device.clone(),
@@ -229,7 +227,7 @@ impl Work<'_> {
             .store
             .inbox()?
             .into_iter()
-            .filter(|r| r.reason == "orphan" && r.entity_type == EntityKind::LayoutDrawing.prefix())
+            .filter(|r| r.reason == ORPHAN && r.entity_type == EntityKind::LayoutDrawing.prefix())
             .collect();
         for entry in waiting {
             let Some(name) = RecordName::parse(&entry.record_name) else {
@@ -252,6 +250,7 @@ impl Work<'_> {
                     revision: entry.revision,
                     origin_device: entry.origin_device.clone(),
                     modified_ms: entry.modified_ms,
+                    server_modified_ms: entry.server_modified_ms,
                     payload: entry.payload.clone(),
                 },
                 value,

@@ -544,6 +544,29 @@ pub struct PineReportMetrics {
     pub max_drawdown_fraction: Option<f64>,
     pub open_profit: Option<f64>,
     pub open_trades: usize,
+    /// Returns above the script's risk-free rate over their deviation, not annualised: monthly,
+    /// or daily for a run under three months.
+    pub sharpe_ratio: Option<f64>,
+    /// The same returns above the risk-free rate over their downside deviation. Null when none fell
+    /// short of that rate.
+    pub sortino_ratio: Option<f64>,
+    /// `annualized_return` over the deepest fall from a peak as a fraction of that peak, which can
+    /// be another fall than `max_drawdown`, the largest in money.
+    pub calmar_ratio: Option<f64>,
+    /// The daily returns of the equity above zero, summed, over those below it. A bar longer than a
+    /// day gives one return. Null under 30 of them, as is `annualized_volatility`.
+    pub omega_ratio: Option<f64>,
+    /// Compound yearly growth of the equity over all the run's bars (0.1 = 10%). Null for a run
+    /// under 30 days.
+    pub annualized_return: Option<f64>,
+    /// Deviation of the daily returns of the equity, by the year (0.1 = 10%).
+    pub annualized_volatility: Option<f64>,
+    /// What the account made, the open position included, over `max_drawdown`.
+    pub recovery_factor: Option<f64>,
+    /// The average winning trade over the average losing one.
+    pub payoff_ratio: Option<f64>,
+    /// What holding the market from the first trade's entry would have returned (0.1 = 10%).
+    pub buy_and_hold_return: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
@@ -569,9 +592,12 @@ pub struct PineTradeInfo {
     pub direction: TradeDirection,
     pub quantity: f64,
     pub entry_bar: usize,
+    /// When the bar opens, as the script's `time` reads it, in UTC. A US or Canadian stock's
+    /// day, week or month opens with its first session, at 09:30 New York.
     pub entry_time: String,
     pub entry_price: f64,
     pub exit_bar: usize,
+    /// As `entry_time`.
     pub exit_time: String,
     pub exit_price: f64,
     pub commission: f64,
@@ -591,6 +617,8 @@ pub struct PineOpenTradeInfo {
     pub direction: TradeDirection,
     pub quantity: f64,
     pub entry_bar: usize,
+    /// When the bar opens, as the script's `time` reads it, in UTC. A US or Canadian stock's
+    /// day, week or month opens with its first session, at 09:30 New York.
     pub entry_time: String,
     pub entry_price: f64,
 }
@@ -887,8 +915,12 @@ pub struct DrawingInfo {
     /// `global` (every chart of the market, in every layout). A change or removal of a synced
     /// drawing reaches all of them.
     pub sync: DrawingSync,
-    /// Whether this server can change it: a tool `degenview_add_drawings` draws, not locked.
+    /// Whether this server can change it: a tool `degenview_add_drawings` draws, not locked, and
+    /// on the price chart.
     pub editable: bool,
+    /// The script (its instance id) whose pane the drawing is on; null on the price chart. A
+    /// pane's drawings are in that pane's own values, not prices, and this server only lists them.
+    pub pane: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]

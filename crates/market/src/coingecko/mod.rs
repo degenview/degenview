@@ -15,7 +15,7 @@ use super::ports::http::{Http, Pace};
 use super::venue::Venue;
 use super::venue::candles::Candles;
 use super::venue::coins::CoinDirectory;
-use super::venue::info::{Caching, VenueInfo};
+use super::venue::info::{Caching, OlderPages, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use degenview_market_core::DataSource;
@@ -39,6 +39,7 @@ impl CoinGecko {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::CoinGecko,
     caching: Caching::Always(Duration::from_secs(120)),
+    older_pages: OlderPages::Reuse,
     pace: Some(PACE),
 };
 

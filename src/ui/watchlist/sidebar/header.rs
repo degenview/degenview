@@ -12,7 +12,9 @@ use crate::model::watchlist::{
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
-use crate::ui::watchlist::style::{self as style, LEADING_INSET, TRAILING_INSET};
+use crate::ui::watchlist::style::{
+    self as style, HEADER_BUTTON, HEADER_BUTTON_GAP, LEADING_INSET, MIN_TITLE_WIDTH, TRAILING_INSET,
+};
 use eframe::egui::{self, Color32, Id, Pos2, Rect, Sense, Vec2};
 
 pub(super) fn header(
@@ -25,15 +27,18 @@ pub(super) fn header(
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 44.0), Sense::hover());
     let controls_right = rect.right() - TRAILING_INSET;
     let options_rect = Rect::from_center_size(
-        Pos2::new(controls_right - 12.0, rect.center().y),
-        Vec2::splat(24.0),
+        Pos2::new(controls_right - HEADER_BUTTON / 2.0, rect.center().y),
+        Vec2::splat(HEADER_BUTTON),
     );
-    let filter_rect = options_rect.translate(Vec2::new(-32.0, 0.0));
-    let add_rect = filter_rect.translate(Vec2::new(-32.0, 0.0));
+    let step = Vec2::new(-(HEADER_BUTTON + HEADER_BUTTON_GAP), 0.0);
+    let filter_rect = options_rect.translate(step);
+    let view_rect = filter_rect.translate(step);
+    let add_rect = view_rect.translate(step);
     let selector_rect = Rect::from_min_max(
         Pos2::new(rect.left() + LEADING_INSET, rect.center().y - 13.0),
         Pos2::new(
-            (add_rect.left() - 8.0).max(rect.left() + LEADING_INSET + 64.0),
+            (add_rect.left() - HEADER_BUTTON_GAP)
+                .max(rect.left() + LEADING_INSET + MIN_TITLE_WIDTH),
             rect.center().y + 13.0,
         ),
     );
@@ -82,6 +87,24 @@ pub(super) fn header(
         } else {
             state.clear_filter();
         }
+    }
+    // The button shows the view it leads to.
+    let (icon, words) = if state.heatmap {
+        (Icon::List, tr!("Show as list"))
+    } else {
+        (Icon::Heatmap, tr!("Show as heatmap"))
+    };
+    let view = kit::hover_button(
+        ui,
+        view_rect,
+        Id::unique("watchlist-view"),
+        icon,
+        words,
+        true,
+        enabled,
+    );
+    if view.clicked() {
+        state.set_shows_heatmap(!state.heatmap);
     }
     options_menu(ui, state, list, actions, options_rect, enabled);
 }
@@ -348,87 +371,92 @@ fn options_menu(
             },
         );
 
-        kit::menu_submenu(
-            ui,
-            row(Icon::SplitColumns, tr_c!("watchlist columns", "Columns")),
-            submenu,
-            |ui| {
-                for column in WatchlistColumn::ALL {
-                    let visible = list.display.columns.contains(&column);
-                    let toggle = kit::menu_row(
+        if !state.heatmap {
+            kit::menu_submenu(
+                ui,
+                row(Icon::SplitColumns, tr_c!("watchlist columns", "Columns")),
+                submenu,
+                |ui| {
+                    for column in WatchlistColumn::ALL {
+                        let visible = list.display.columns.contains(&column);
+                        let toggle = kit::menu_row(
+                            ui,
+                            kit::MenuRow {
+                                checked: visible,
+                                ..kit::MenuRow::new(column.accessibility_title())
+                            },
+                        );
+                        if toggle.clicked() {
+                            actions.push(WatchlistAction::SetColumn {
+                                list: list.id,
+                                column,
+                                visible: !visible,
+                            });
+                        }
+                    }
+                    kit::menu_separator(ui);
+                    let shows = list.display.shows_description;
+                    let subtitle = kit::menu_row(
                         ui,
                         kit::MenuRow {
-                            checked: visible,
-                            ..kit::MenuRow::new(column.accessibility_title())
+                            checked: shows,
+                            ..kit::MenuRow::new(tr!("Show Symbol Subtitle"))
                         },
                     );
-                    if toggle.clicked() {
-                        actions.push(WatchlistAction::SetColumn {
+                    if subtitle.clicked() {
+                        actions.push(WatchlistAction::SetShowsDescription {
                             list: list.id,
-                            column,
-                            visible: !visible,
+                            shows: !shows,
                         });
                     }
-                }
-                kit::menu_separator(ui);
-                let shows = list.display.shows_description;
-                let subtitle = kit::menu_row(
-                    ui,
-                    kit::MenuRow {
-                        checked: shows,
-                        ..kit::MenuRow::new(tr!("Show Symbol Subtitle"))
-                    },
-                );
-                if subtitle.clicked() {
-                    actions.push(WatchlistAction::SetShowsDescription {
-                        list: list.id,
-                        shows: !shows,
-                    });
-                }
-                let shows = list.display.shows_chart;
-                let chart = kit::menu_row(
-                    ui,
-                    kit::MenuRow {
-                        checked: shows,
-                        ..kit::MenuRow::new(tr!("Show 1M Chart"))
-                    },
-                );
-                if chart.clicked() {
-                    actions.push(WatchlistAction::SetShowsChart {
-                        list: list.id,
-                        shows: !shows,
-                    });
-                }
-            },
-        );
+                    let shows = list.display.shows_chart;
+                    let chart = kit::menu_row(
+                        ui,
+                        kit::MenuRow {
+                            checked: shows,
+                            ..kit::MenuRow::new(tr!("Show 1M Chart"))
+                        },
+                    );
+                    if chart.clicked() {
+                        actions.push(WatchlistAction::SetShowsChart {
+                            list: list.id,
+                            shows: !shows,
+                        });
+                    }
+                },
+            );
+        }
 
-        let symbol_display_rows: [(&str, Option<&str>); 2] =
-            WatchlistSymbolDisplay::ALL.map(|display| (display.title(), None));
-        let symbol_display_width = kit::menu_width_for_rows(ui, &symbol_display_rows, 0.0);
-        kit::menu_submenu(
-            ui,
-            row(Icon::TextFormat, tr!("Symbol Display")),
-            symbol_display_width,
-            |ui| {
-                let current = list.display.symbol_display;
-                for display in WatchlistSymbolDisplay::ALL {
-                    let chosen = kit::menu_row(
-                        ui,
-                        kit::MenuRow {
-                            checked: current == display,
-                            ..kit::MenuRow::new(display.title())
-                        },
-                    );
-                    if chosen.clicked() {
-                        actions.push(WatchlistAction::SetSymbolDisplay {
-                            list: list.id,
-                            display,
-                        });
-                        ui.close();
+        // Tiles always lead with the ticker.
+        if !state.heatmap {
+            let symbol_display_rows: [(&str, Option<&str>); 2] =
+                WatchlistSymbolDisplay::ALL.map(|display| (display.title(), None));
+            let symbol_display_width = kit::menu_width_for_rows(ui, &symbol_display_rows, 0.0);
+            kit::menu_submenu(
+                ui,
+                row(Icon::TextFormat, tr!("Symbol Display")),
+                symbol_display_width,
+                |ui| {
+                    let current = list.display.symbol_display;
+                    for display in WatchlistSymbolDisplay::ALL {
+                        let chosen = kit::menu_row(
+                            ui,
+                            kit::MenuRow {
+                                checked: current == display,
+                                ..kit::MenuRow::new(display.title())
+                            },
+                        );
+                        if chosen.clicked() {
+                            actions.push(WatchlistAction::SetSymbolDisplay {
+                                list: list.id,
+                                display,
+                            });
+                            ui.close();
+                        }
                     }
-                }
-            },
-        );
+                },
+            );
+        }
 
         kit::menu_submenu(ui, row(Icon::Tag, tr!("Filter by Flag")), submenu, |ui| {
             for flag in WatchlistFlag::ALL {

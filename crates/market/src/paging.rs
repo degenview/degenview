@@ -3,9 +3,19 @@
 //! the fold and the pager), which [`super::kline_endpoint`] puts to work.
 
 use crate::error::ProviderError;
-use degenview_market_core::Kline;
-use degenview_market_core::market::bucket::FoldPlan;
+use degenview_market_core::market::bucket::{FoldPlan, next_bucket_start_ms};
+use degenview_market_core::{Kline, Timeframe};
 use std::time::Duration;
+
+/// `end_ms`, or where the candle of `base` that is forming at `now_ms` ends if that is sooner.
+///
+/// For an exchange whose request spans a window counted back from its end: the part of a window
+/// that is still to come holds no candle, so the page comes short, which reads as the start of
+/// the market's history, or empty. A range's end is often still to come: a chart's is while its
+/// last bar forms.
+pub(crate) fn no_later_than_forming(base: Timeframe, end_ms: i64, now_ms: i64) -> i64 {
+    end_ms.min(next_bucket_start_ms(base, now_ms))
+}
 
 /// What a page says about the history behind it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -16,7 +26,7 @@ pub(crate) enum HistoryStart {
     /// saying when the market began: the oldest candle folded from it may be a fragment.
     Rolling,
     /// A page holds what lies in a window of its own, however many rows were asked, so a short
-    /// one says nothing. Only a page of the full size that holds nothing older ends the history.
+    /// one says nothing: the window can have a hole, or end before its newest row is written. Only a page of the full size that holds nothing older ends the history.
     EmptyPage,
     /// Both: a page holds what lies in a window of time, as [`Self::EmptyPage`], and the exchange
     /// keeps the newest of it only, as [`Self::Rolling`]. A market that shuts answers fewer rows

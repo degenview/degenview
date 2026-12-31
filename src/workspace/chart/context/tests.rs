@@ -80,6 +80,7 @@ impl Rig {
             time_ms,
             price,
             target: Target::Background,
+            button: None,
         }
     }
 
@@ -436,6 +437,35 @@ fn the_countdown_toggles_on_the_clicked_chart_only() {
     assert!(on(&mut rig, second), "another chart keeps its own setting");
     rig.run(context, Command::ToggleBarCountdown);
     assert!(on(&mut rig, first));
+}
+
+#[test]
+fn the_last_prices_label_and_line_toggle_apart_on_the_clicked_chart_only() {
+    let mut rig = Rig::new();
+    let first = rig.chart("BTCUSDT", 100.0);
+    let second = rig.chart("ETHUSDT", 50.0);
+    let shown = |rig: &mut Rig, id| {
+        let canvas = rig.chart_mut(id).chart.appearance().canvas;
+        (canvas.last_price_label, canvas.last_price_line)
+    };
+    let context = rig.open(first, 100.0);
+    rig.run(context.clone(), Command::ToggleLastPriceLabel);
+    assert_eq!(shown(&mut rig, first), (false, true));
+    rig.run(context.clone(), Command::ToggleLastPriceLine);
+    assert_eq!(shown(&mut rig, first), (false, false));
+    assert_eq!(shown(&mut rig, second), (true, true));
+    rig.run(context.clone(), Command::ToggleLastPriceLabel);
+    assert_eq!(shown(&mut rig, first), (true, false));
+
+    let high_low = |rig: &mut Rig, id| {
+        let canvas = rig.chart_mut(id).chart.appearance().canvas;
+        (canvas.high_low_label, canvas.high_low_line)
+    };
+    rig.run(context.clone(), Command::ToggleHighLowLabel);
+    assert_eq!(high_low(&mut rig, first), (true, false));
+    rig.run(context, Command::ToggleHighLowLine);
+    assert_eq!(high_low(&mut rig, first), (true, true));
+    assert_eq!(high_low(&mut rig, second), (false, false));
 }
 
 #[test]
@@ -814,6 +844,7 @@ fn facts_count_what_the_menu_will_remove() {
                     time_ms: 1,
                     price: 2.0,
                 },
+                pane: None,
             },
         ];
         BuiltIn::Ema.set_applied(&mut chart.indicators, true);
@@ -901,6 +932,7 @@ fn an_alert_deleted_while_its_menu_was_open_is_refused() {
             time_ms: None,
             price: None,
             target: Target::Alert { id: 5 },
+            button: None,
         },
     );
     let context = rig.workspace.context.menu.as_ref().unwrap().context.clone();
@@ -933,6 +965,7 @@ fn pausing_and_deleting_an_alert_go_out_as_app_actions() {
             time_ms: None,
             price: None,
             target: Target::Alert { id: 5 },
+            button: None,
         },
     );
     let context = rig.workspace.context.menu.as_ref().unwrap().context.clone();
@@ -1150,7 +1183,7 @@ fn the_menu_built_for_a_snapshot_matches_its_chart() {
         })
         .collect();
     assert_eq!(labels[0], "Reset chart view");
-    assert_eq!(labels[1], "Copy price 120.00");
+    assert_eq!(labels[2], "Copy price 120.00");
     assert!(
         labels
             .iter()
@@ -1187,6 +1220,7 @@ fn the_template_list_is_read_once_when_a_background_menu_opens() {
             time_ms: None,
             price: Some(1.0),
             target: Target::PriceAxis,
+            button: None,
         },
     );
     assert!(
@@ -2045,6 +2079,31 @@ fn a_fetched_preview_is_written_to_its_card_as_one_undo_step() {
 }
 
 #[test]
+fn a_picture_already_kept_stays_when_a_fetch_has_none() {
+    let mut rig = Rig::new();
+    let chart = rig.chart("BTCUSDT", 100.0);
+    let mut kept = fetched_meta("Developers");
+    kept.avatar = Some("a".repeat(64));
+    let mut drawing = card(Tool::Post, 1, POST_LINK);
+    if let Some(crate::model::Geometry::Card { card, .. }) = drawing.geometry_mut() {
+        card.meta = Some(kept.clone());
+    }
+    *rig.chart_mut(chart).drawings.shown_mut() = vec![drawing];
+    let (sender, receiver) = std::sync::mpsc::channel();
+    rig.workspace.content.links.inbox = Some(receiver);
+    sender
+        .send(crate::workspace::drawing::links::Fetched {
+            chart_id: chart,
+            drawing_id: 1,
+            link: crate::model::annotation::link_card::Link::parse(POST_LINK).unwrap(),
+            result: Ok(fetched_meta("Developers")),
+        })
+        .unwrap();
+    rig.workspace.take_fetched();
+    assert_eq!(card_of(&mut rig, chart, 1).meta, Some(kept));
+}
+
+#[test]
 fn a_preview_for_a_link_the_card_no_longer_has_is_dropped() {
     let mut rig = Rig::new();
     let chart = rig.chart("BTCUSDT", 100.0);
@@ -2127,4 +2186,103 @@ fn a_new_link_waits_for_a_click_and_arms_its_tool() {
     ));
     assert!(!rig.workspace.content.place_now, "a click places it");
     assert_eq!(rig.workspace.tools.active_tool(), Tool::Post);
+}
+
+fn plus_request(price: f64) -> ContextRequest {
+    let spot = crate::ui::PlusSpot {
+        pane: None,
+        value: price,
+        time_ms: 5 * 86_400_000,
+    };
+    ContextRequest {
+        at: pos2(300.0, 200.0),
+        time_ms: Some(spot.time_ms),
+        price: Some(price),
+        target: Target::PriceAdd { pane: None },
+        button: Some(crate::ui::PlusButton {
+            rect: egui::Rect::from_min_size(pos2(280.0, 190.0), egui::vec2(18.0, 18.0)),
+            spot,
+        }),
+    }
+}
+
+#[test]
+fn shift_t_over_a_price_is_the_order_key_not_the_start_of_a_search() {
+    let mut rig = Rig::new();
+    rig.chart("BTCUSDT", 100.0);
+    let mut time = 0.0;
+    let mut frame = |rig: &mut Rig, events: Vec<egui::Event>| {
+        time += 0.016;
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                vec2(1200.0, 800.0),
+            )),
+            time: Some(time),
+            events,
+            focused: true,
+            ..Default::default()
+        };
+        let mut output = rig.ctx.run_ui(raw, |ui| {
+            rig.workspace.handle_keyboard(ui);
+            let mut host = crate::host::paper::PaperHost::load(rig.workspace.store.clone());
+            egui::CentralPanel::default().show(ui, |ui| {
+                rig.workspace.render_grid(ui, &mut host, ui.max_rect());
+            });
+        });
+        output.textures_delta.clear();
+    };
+    frame(&mut rig, Vec::new());
+    let pointer = egui::Event::PointerMoved(pos2(1100.0, 400.0));
+    frame(&mut rig, vec![pointer]);
+    for _ in 0..3 {
+        frame(&mut rig, Vec::new());
+    }
+    assert!(
+        rig.workspace.charts[0].chart.plus_spot().is_some(),
+        "the pointer is on a price"
+    );
+    let t = egui::Event::Key {
+        key: egui::Key::T,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::SHIFT,
+    };
+    frame(
+        &mut rig,
+        vec![
+            egui::Event::ModifiersChanged(egui::Modifiers::SHIFT),
+            t,
+            egui::Event::Text("T".into()),
+        ],
+    );
+    assert!(!rig.workspace.symbol_picker.is_open());
+}
+
+#[test]
+fn a_second_click_on_the_plus_button_shuts_its_menu() {
+    let mut rig = Rig::new();
+    let chart = rig.chart("BTCUSDT", 100.0);
+    rig.workspace.open_context_menu(chart, plus_request(90.0));
+    assert!(rig.workspace.context_menu_open());
+    rig.workspace.open_context_menu(chart, plus_request(90.0));
+    assert!(!rig.workspace.context_menu_open());
+}
+
+#[test]
+fn the_plus_menu_draws_a_selected_horizontal_line_as_one_undo_step() {
+    let mut rig = Rig::new();
+    let chart = rig.chart("BTCUSDT", 100.0);
+    rig.workspace.open_context_menu(chart, plus_request(90.0));
+    let context = rig.workspace.context.menu.as_ref().unwrap().context.clone();
+    rig.run(context, Command::DrawHorizontalLine);
+    let ids = rig.drawing_ids(chart);
+    assert_eq!(ids.len(), 1);
+    let drawing = &rig.chart_mut(chart).drawings[0];
+    assert_eq!(drawing.tool(), Some(Tool::HorizontalLine));
+    assert_eq!(drawing.anchors()[0].price, 90.0);
+    assert_eq!(rig.workspace.tools.selection(), Some(&(chart, ids.clone())));
+    rig.workspace.undo(&rig.ctx);
+    assert!(rig.drawing_ids(chart).is_empty());
 }

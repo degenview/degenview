@@ -1,5 +1,5 @@
 //! Tiingo's forex API: currency pairs, metals and index CFDs, on the free plan (an API token,
-//! Settings ▸ Tiingo). The plan allows 50 requests an hour, 1,000 a day and 1 GB a month, so
+//! Settings ▸ Market Data ▸ Tiingo). The plan allows 50 requests an hour, 1,000 a day and 1 GB a month, so
 //! nothing is drawn straight from a request: every pair's half hours are kept for good in the
 //! archive (`ports::archive`), and charts of any length are folded from there on the forex trading
 //! day (`Grid::Forex`). How the archive is filled and kept current is `history`; the socket's
@@ -31,7 +31,7 @@ use super::ports::credentials::Credentials;
 use super::ports::http::Pace;
 use super::venue::Venue;
 use super::venue::candles::{Candles, KeptCandles};
-use super::venue::info::{Caching, VenueInfo};
+use super::venue::info::{Caching, OlderPages, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use super::venue::streams::{CandleStream, QuoteStream};
@@ -70,7 +70,7 @@ impl Tiingo {
         }
     }
 
-    /// Settings ▸ Tiingo ▸ Test Connection: the top of the book of EUR/USD, asked for with the
+    /// Settings ▸ Market Data ▸ Tiingo ▸ Test Connection: the top of the book of EUR/USD, asked for with the
     /// saved token (a key is saved as it is typed), within the plan's budget.
     pub fn test_connection(&self) -> Result<(), ProviderError> {
         self.history.test_connection(&self.token()?)
@@ -93,6 +93,8 @@ impl Tiingo {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Tiingo,
     caching: Caching::Always(Duration::from_secs(1)),
+    // Its archive on this computer already holds the past.
+    older_pages: OlderPages::Refetch,
     pace: Some(Pace::Tiingo),
 };
 

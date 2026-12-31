@@ -153,11 +153,13 @@ impl Session {
         range: SourceRange,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        if let Some(value) = self.working.variables.get(name) {
+        let sees = Self::sees(name, context);
+        if sees && let Some(value) = self.working.variables.get(name) {
             return Ok(value.clone());
         }
         // A variable, or a field of one, is found by the name the interpreter holds it under.
-        if name.contains('.')
+        if sees
+            && name.contains('.')
             && let Some(value) = self.field_path(name, range)?
         {
             return Ok(value);
@@ -176,7 +178,7 @@ impl Session {
                 return Ok(value);
             }
         }
-        if let Some(value) = self.security_globals.as_ref().and_then(|g| g.get(name)) {
+        if sees && let Some(value) = self.security_globals.as_ref().and_then(|g| g.get(name)) {
             return Ok(value.clone());
         }
         if let Some(value) = self.market(written, context) {
@@ -247,6 +249,22 @@ impl Session {
             "polyline.all" => handles(RefKind::Polyline, &self.working.polylines),
             _ => return None,
         };
+        Some(array::new_array(&mut self.working, items))
+    }
+
+    /// The drawing list `name` as it was `back` bars ago; None when `name` is no drawing list or
+    /// has no history that far back. Like `line.all`, every read is a new array, so a write to it
+    /// leaves what that bar ended with.
+    fn past_drawing_list(&mut self, name: &str, back: usize) -> Option<RuntimeValue> {
+        if !registry::DRAWING_COLLECTIONS.contains(&name) {
+            return None;
+        }
+        let history = self.working.histories.get(name)?;
+        let RuntimeValue::Ref(RefKind::Array, id) = history[history.len().checked_sub(back)?]
+        else {
+            return None;
+        };
+        let items = self.working.arrays.items(id)?.to_vec();
         Some(array::new_array(&mut self.working, items))
     }
 
@@ -345,16 +363,16 @@ impl Session {
             "hlcc4" => Some(RuntimeValue::Float(
                 (bar.high + bar.low + 2.0 * bar.close) / 4.0,
             )),
-            "time" => Some(RuntimeValue::Int(bar.open_time)),
+            "time" => Some(RuntimeValue::Int(context.time)),
             "time_close" => Some(RuntimeValue::Int(self.bar_end(bar))),
             "bar_index" => Some(RuntimeValue::Int(self.working.bar_index)),
             "last_bar_index" => Some(RuntimeValue::Int(self.last_bar_index)),
             "last_bar_time" => self
                 .last_bar_time
-                .map(RuntimeValue::Int)
+                .map(|open| RuntimeValue::Int(self.chart_opens(open)))
                 .or(Some(RuntimeValue::Na)),
             "year" | "month" | "dayofmonth" | "hour" | "minute" | "second" | "dayofweek"
-            | "weekofyear" => Some(crate::time::part(name, bar.open_time, 0)),
+            | "weekofyear" => Some(crate::time::part(name, context.time, 0)),
             _ => {
                 if let Some(value) = builtins::strategy_value(name, &self.working.broker, bar.close)
                 {
@@ -367,9 +385,11 @@ impl Session {
                         bar: &context.bar,
                         symbol: &self.symbol,
                         bar_seconds: self.bar_seconds,
-                        visible_range: self.visible_range,
-                        first_bar_time: self.first_bar_time,
-                        last_bar_time: self.last_bar_time,
+                        visible_range: self
+                            .visible_range
+                            .map(|(left, right)| (self.chart_opens(left), self.chart_opens(right))),
+                        first_bar_time: self.first_bar_time.map(|open| self.chart_opens(open)),
+                        last_bar_time: self.last_bar_time.map(|open| self.chart_opens(open)),
                         theme: self.theme,
                         chart_bar_seconds: self.chart_bar_seconds.unwrap_or(self.bar_seconds),
                         alert_mode: self.alert_mode,
@@ -385,16 +405,18 @@ impl Session {
     fn symbol_value(&self, name: &str) -> Option<RuntimeValue> {
         match name {
             "syminfo.mintick" => Some(RuntimeValue::Float(self.mintick)),
+            "syminfo.mincontract" => Some(
+                self.symbol
+                    .min_contract
+                    .map_or(RuntimeValue::Na, RuntimeValue::Float),
+            ),
             // The currency the results are in: the strategy's own, else the symbol's.
             "strategy.account_currency" => Some(RuntimeValue::String(
                 self.working
                     .broker
                     .settings
-                    .currency
-                    .as_deref()
-                    .map(|code| code.strip_prefix("currency.").unwrap_or(code))
-                    .filter(|code| !code.is_empty() && *code != "NONE")
-                    .map_or_else(|| self.symbol.currency.clone(), str::to_owned),
+                    .account_currency(&self.symbol.currency)
+                    .to_owned(),
             )),
             "syminfo.minmove" | "syminfo.pricescale" => Some(
                 price_scale(self.mintick)
@@ -411,7 +433,7 @@ impl Session {
             "syminfo.tickerid" => Some(RuntimeValue::String(self.symbol.ticker_id.clone())),
             "syminfo.currency" => Some(RuntimeValue::String(self.symbol.currency.clone())),
             "syminfo.root" => Some(RuntimeValue::String(self.symbol.ticker.clone())),
-            "syminfo.pointvalue" => Some(RuntimeValue::Float(1.0)),
+            "syminfo.pointvalue" => Some(RuntimeValue::Float(self.symbol.point_value)),
             "syminfo.type" => Some(RuntimeValue::String(self.symbol.kind.clone())),
             "syminfo.basecurrency" => self
                 .symbol
@@ -517,10 +539,23 @@ impl Session {
         if i == 0 {
             return self.eval(base, context);
         }
-        let key = match base {
+        // The variable whose own series `base` reads. A builtin's is the chart's, whoever reads it,
+        // unless the script declares the name for itself. Anything else, a library's constant
+        // included, keeps a series of the values this call site has seen.
+        let series = match base {
+            Expression::Identifier(name, _)
+                if Self::sees(name, context)
+                    || (crate::compiler::symbol_catalog::is_variable(name)
+                        && !self.working.variables.contains_key(name)) =>
+            {
+                Some(name)
+            }
+            _ => None,
+        };
+        let key = match series {
             // A local of the running function that the body reads a history of keeps one series per
             // call site, because the local itself is gone between calls.
-            Expression::Identifier(name, _)
+            Some(name)
                 if context
                     .history_locals
                     .as_ref()
@@ -528,8 +563,8 @@ impl Session {
             {
                 format!("fn:{}:{name}", context.site_prefix)
             }
-            Expression::Identifier(name, _) => name.clone(),
-            _ => {
+            Some(name) => name.clone(),
+            None => {
                 let key = format!(
                     "{INTERNAL_PREFIX}expr:{}",
                     self.site_key(range.start.offset, context)
@@ -541,6 +576,9 @@ impl Session {
             }
         };
         let i = i as usize;
+        if let Some(list) = self.past_drawing_list(&key, i) {
+            return Ok(list);
+        }
         let past = match self.working.histories.get(&key) {
             Some(history) if i <= history.len() => history[history.len() - i].clone(),
             _ => RuntimeValue::Na,
@@ -550,15 +588,15 @@ impl Session {
         }
         // Where a bool has no history it reads `false`: v6 has no `na` bool. What it holds now
         // says whether it is one.
-        let now = match base {
+        let now = match series {
             // Looked at, never worked out: a name not declared yet, or a field of an `na`
             // object, would fail where a history does not.
-            Expression::Identifier(name, _) => match self.working.variables.get(name) {
+            Some(name) => match self.working.variables.get(name) {
                 Some(value) => value.clone(),
                 None if registry::is_value(name) => self.eval(base, context)?,
                 None => RuntimeValue::Na,
             },
-            _ => self
+            None => self
                 .working
                 .expression_values
                 .get(&key)

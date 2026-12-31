@@ -2,9 +2,10 @@
 //! gas market, a stock index. No provider has a logo for one, so it is put together from marks:
 //! the flags of a pair's two currencies, a metal's symbol, an index's number beside its country.
 
-use super::crypto_cap::Art;
+use super::crypto_cap::{Art, Wheel};
 use super::grammar::biquote::{self, CURRENCIES};
 use crate::DataSource;
+use crate::market::metatrader::Kind;
 
 /// One disc of an [`Emblem`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -19,6 +20,8 @@ pub enum Mark {
     Energy,
     /// A stock index by the short text it goes by.
     Index(&'static str),
+    /// A crypto market cap: the market as a wheel, with what it counts lit.
+    Market(Wheel),
 }
 
 impl Mark {
@@ -30,7 +33,7 @@ impl Mark {
             Self::Currency("XOF") => return None,
             Self::Currency(code) => code.get(..2)?.to_ascii_lowercase(),
             Self::Country(code) => code.to_owned(),
-            Self::Metal(_) | Self::Energy | Self::Index(_) => return None,
+            Self::Metal(_) | Self::Energy | Self::Index(_) | Self::Market(_) => return None,
         };
         Some(country_flag(&country))
     }
@@ -68,11 +71,14 @@ const METALS: [(&str, &str); 9] = [
     ("XZN", "Zn"),
 ];
 
-/// Oil and gas, by the names biquote (`USOIL`, `XNG`) and Oanda (`WTICO`) give them.
-const ENERGIES: [&str; 6] = ["BCO", "NATGAS", "UKOIL", "USOIL", "WTICO", "XNG"];
+/// Oil and gas, by the names biquote (`USOIL`, `XNG`), Oanda (`WTICO`) and Twelve Data (`WTI`,
+/// `XBR`) give them.
+const ENERGIES: [&str; 8] = [
+    "BCO", "NATGAS", "UKOIL", "USOIL", "WTI", "WTICO", "XBR", "XNG",
+];
 
 /// The indices the sources quote: the name each gives it, its short text and its country.
-const INDICES: [(&str, &str, &str); 39] = [
+const INDICES: [(&str, &str, &str); 54] = [
     // biquote, and the index CFDs of Oanda and Tiingo.
     ("AU200", "200", "au"),
     ("AUS200", "200", "au"),
@@ -102,11 +108,27 @@ const INDICES: [(&str, &str, &str); 39] = [
     ("USTEC", "100", "us"),
     ("USTEC_X10", "100", "us"),
     ("USTEC_X100", "100", "us"),
+    // dxFeed's, by its ids without the venue.
+    ("DJX", "30", "us"),
+    ("GDAXI", "DAX", "de"),
+    ("HSI", "HSI", "hk"),
+    ("N100", "100", "eu"),
+    ("N225", "225", "jp"),
+    ("OEX", "OEX", "us"),
+    ("PX1", "40", "fr"),
+    ("RUI", "1000", "us"),
+    ("RUT", "2000", "us"),
+    ("SPX", "500", "us"),
+    ("STI", "STI", "sg"),
+    ("UKX", "100", "gb"),
+    ("VIX", "VIX", "us"),
     // Yahoo's.
     ("^DJI", "30", "us"),
     ("^GSPC", "500", "us"),
     ("^IXIC", "COMP", "us"),
     ("^MID", "400", "us"),
+    ("^NSEBANK", "BANK", "in"),
+    ("^NSEI", "50", "in"),
     ("^NDX", "100", "us"),
     ("^NYA", "NYA", "us"),
     ("^OEX", "OEX", "us"),
@@ -122,8 +144,8 @@ pub fn of(source: DataSource, symbol: &str) -> Option<Emblem> {
     // A market cap is a mark; a dominance wears its coin's artwork, which is not put together.
     if let Some(cap) = source.crypto_cap(symbol) {
         return match cap.art {
-            Art::Mark(text) => Some(Emblem {
-                front: Mark::Index(text),
+            Art::Mark(wheel) => Some(Emblem {
+                front: Mark::Market(wheel),
                 back: None,
             }),
             Art::Coin(_) => None,
@@ -141,7 +163,14 @@ pub fn of(source: DataSource, symbol: &str) -> Option<Emblem> {
             _ => source.base_asset(symbol).to_ascii_uppercase(),
         });
     }
-    if !source.is_forex() && source.biquote_class(symbol) != Some(biquote::Class::Forex) {
+    let pair = source.is_forex()
+        || source.market_class(symbol) == Some(biquote::Class::Forex)
+        || source.is_shutting_twelvedata_market(symbol)
+        || matches!(
+            source.terminal_kind(symbol),
+            Some(Kind::Forex | Kind::Commodity)
+        );
+    if !pair {
         return None;
     }
     let front = side(&source.base_asset(symbol))?;
@@ -234,6 +263,11 @@ mod tests {
         assert_eq!(of(Biquote, "US500"), sp);
         assert_eq!(of(Oanda, "SPX500_USD"), sp);
         assert_eq!(of(Yahoo, "^gspc"), sp);
+        assert_eq!(of(crate::DataSource::DxFeed, "SPX"), sp);
+        assert_eq!(
+            of(crate::DataSource::DxFeed, "N225:JP"),
+            emblem(Index("225"), Some(Country("jp")))
+        );
         assert_eq!(
             of(Tiingo, "jpn225jpy"),
             emblem(Index("225"), Some(Country("jp")))
@@ -243,8 +277,14 @@ mod tests {
     #[test]
     fn the_market_caps_are_marks_and_the_dominances_wear_their_coins() {
         use crate::DataSource::CryptoCap;
-        assert_eq!(of(CryptoCap, "TOTAL3"), emblem(Index("T3"), None));
-        assert_eq!(of(CryptoCap, "total"), emblem(Index("T"), None));
+        assert_eq!(
+            of(CryptoCap, "TOTAL3"),
+            emblem(Mark::Market(Wheel::OtherAltcoins), None)
+        );
+        assert_eq!(
+            of(CryptoCap, "total"),
+            emblem(Mark::Market(Wheel::Total), None)
+        );
         assert_eq!(of(CryptoCap, "BTC.D"), None);
         assert_eq!(of(CryptoCap, "ETH.D"), None);
     }

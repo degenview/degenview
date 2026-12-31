@@ -8,13 +8,14 @@ use crate::i18n::{tr, tr_c};
 use crate::model::chart::kind::LineDash;
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::drawings::synced::Reach;
-use crate::model::{Caps, Drawing, DrawingCommand, Geometry, MagnetMode, Tool};
+use crate::model::{Anchor, Caps, Drawing, DrawingCommand, Geometry, MagnetMode, Tool};
 use crate::ui::drawing::geometry as geo;
 use crate::ui::drawing::sync;
 use crate::ui::icons::{self, Icon};
 use crate::ui::{kit, shortcut, theme};
 use eframe::egui::{
-    self, Align2, Color32, Id, Order, Pos2, Rect, Stroke, Ui, color_picker::Alpha, pos2, vec2,
+    self, Align2, Color32, Id, LayerId, Order, Pos2, Rect, Stroke, Ui, color_picker::Alpha, pos2,
+    vec2,
 };
 
 /// The least width of the right-click menu.
@@ -30,6 +31,9 @@ const WIDTHS: [f32; 9] = [1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 20.0, 40.0];
 /// A right-click on empty chart belongs to the chart's own menu, not this one.
 pub(super) struct MenuState {
     at: Pos2,
+    /// Not shown yet: a press read now is the one that opened it, which a quick click or a
+    /// trackpad's tap brings together with its release.
+    opening: bool,
     target: Target,
 }
 
@@ -118,6 +122,7 @@ impl DrawingLayer {
         }
         self.menu = Some(MenuState {
             at: point,
+            opening: true,
             target: Target {
                 id: hit.id,
                 part: hit.part,
@@ -142,8 +147,34 @@ impl DrawingLayer {
         self.run(Action::Duplicate, &ids, None, frame, proj);
     }
 
+    /// The pane whose projection [`Self::overlay`] runs on: where the drawing the menu, the text
+    /// editor, a waiting copy or the selection is about stands. `None` is the price plot.
+    pub(in crate::ui) fn overlay_pane(&self, frame: &DrawingFrame) -> Option<u64> {
+        // A text that is not on the chart yet is a draft the editor holds.
+        if let Some(pane) = self
+            .text_edit
+            .as_ref()
+            .and_then(super::text_edit::TextEditing::draft_pane)
+        {
+            return pane;
+        }
+        let id = self
+            .menu
+            .as_ref()
+            .map(|menu| menu.target.id)
+            .or_else(|| self.text_edit.as_ref().map(|editing| editing.id))
+            .or_else(|| self.pending_clone.as_ref()?.first().copied())
+            .or_else(|| frame.selected.first().copied())?;
+        frame
+            .drawings
+            .iter()
+            .find(|drawing| drawing.id() == id)
+            .and_then(Drawing::pane)
+    }
+
     /// Draws what floats over the chart: the toolbar and the open menu.
     pub(in crate::ui) fn overlay(&mut self, ui: &Ui, proj: &Projection, frame: &mut DrawingFrame) {
+        frame.pane = proj.pane;
         // Asked for from outside the chart (the Object tree's Duplicate): the copies are set
         // beside their originals by this chart's scale, whatever the pointer holds.
         if let Some(ids) = self.pending_clone.take() {
@@ -216,8 +247,8 @@ impl DrawingLayer {
         let mut action: Option<Action> = None;
         let mut restyled: Option<Drawing> = None;
 
-        egui::Area::new(Id::unique("drawing-toolbar"))
-            .order(Order::Foreground)
+        egui::Area::new(toolbar_layer().id)
+            .order(toolbar_layer().order)
             .pivot(pivot)
             .fixed_pos(anchor)
             .constrain_to(proj.plot.shrink(4.0))
@@ -465,10 +496,14 @@ impl DrawingLayer {
             TableOp::DeleteRow => cell.is_some_and(|cell| table.delete_row(cell.0)),
             TableOp::DeleteColumn => cell.is_some_and(|cell| table.delete_column(cell.1)),
             TableOp::TogglePin => {
-                // Where the corner is now stays where it is: only what it is tied to changes.
+                // Pinned, the corner stays where it is on screen. Let loose, it keeps its height
+                // and goes to the middle of the bar it is over, where a table's point stands.
                 let corner = super::table_shapes::origin(table, proj);
                 if table.screen.is_some() {
-                    table.at = proj.anchor(corner);
+                    table.at = Anchor {
+                        time_ms: proj.bar_time(corner.x),
+                        ..proj.anchor(corner)
+                    };
                     table.screen = None;
                 } else {
                     table.screen = Some(super::table_shapes::pinned_at(corner, proj));
@@ -489,9 +524,10 @@ impl DrawingLayer {
     // MARK: Menu
 
     fn show_menu(&mut self, ui: &Ui, proj: &Projection, frame: &mut DrawingFrame) {
-        let Some(state) = self.menu.take() else {
+        let Some(mut state) = self.menu.take() else {
             return;
         };
+        let opening = std::mem::take(&mut state.opening);
         let ctx = ui.ctx();
         let (escape, pressed) = ctx.input(|input| {
             (
@@ -531,7 +567,7 @@ impl DrawingLayer {
                 });
             });
         ctx.data_mut(|data| data.insert_temp(widest_id, widest));
-        let outside = pressed.is_some_and(|point| !area.response.rect.contains(point));
+        let outside = !opening && pressed.is_some_and(|point| !area.response.rect.contains(point));
         if escape {
             frame.escape_consumed = true;
         }
@@ -821,7 +857,11 @@ impl DrawingLayer {
                 false,
                 Action::Hide,
             );
-            if drawings.iter().all(|drawing| drawing.filing().is_some()) {
+            // A script pane's drawings belong to their chart: there is nothing to share them with.
+            if drawings
+                .iter()
+                .all(|drawing| drawing.filing().is_some() && drawing.pane().is_none())
+            {
                 kit::menu_separator(ui);
                 for reach in sync::REACHES {
                     let current = drawings
@@ -1095,12 +1135,19 @@ impl DrawingLayer {
 
 /// The vertex limits of a path or polyline: its minimum and its current count.
 /// Whether the drawing marks one price: a horizontal line or ray, or a crossline. An alert needs
-/// a price that does not change with time, so a sloped line offers none.
+/// a price that does not change with time, so a sloped line offers none. On a script pane the
+/// line marks a value of the script, not a price.
+/// Where the floating toolbar lies.
+pub(in crate::ui) fn toolbar_layer() -> LayerId {
+    LayerId::new(kit::CHART_FLOAT_ORDER, Id::unique("drawing-toolbar"))
+}
+
 pub(super) fn is_price_line(drawing: &Drawing) -> bool {
-    matches!(
-        drawing.tool(),
-        Some(Tool::HorizontalLine | Tool::HorizontalRay | Tool::Crossline)
-    )
+    drawing.pane().is_none()
+        && matches!(
+            drawing.tool(),
+            Some(Tool::HorizontalLine | Tool::HorizontalRay | Tool::Crossline)
+        )
 }
 
 fn vertex_kind(drawing: &Drawing) -> Option<(usize, usize)> {

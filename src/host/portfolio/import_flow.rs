@@ -12,6 +12,7 @@ use crate::model::portfolio;
 use crate::model::portfolio::csv::{CmcPreview, CsvPreview, Mint};
 use crate::model::portfolio::{PortfolioAsset, PortfolioCurrency, PortfolioTransaction};
 use crate::model::watchlist::new_id;
+use crate::service::notify::Notify;
 use crate::service::portfolio::asset_auto_mapper;
 use crate::service::portfolio::quotes::PortfolioFxRates;
 use crate::service::system::file_dialog;
@@ -316,7 +317,7 @@ impl PortfolioImportFlow {
                 } => match inbox.poll() {
                     Some(Ok(Some(text))) => {
                         let preview = portfolio::csv::preview_coinmarketcap(&text);
-                        let repaint_ctx = ctx.clone();
+                        let resolved = Notify::from(ctx);
                         self.cmc = Some(CmcFlow::start(
                             preview,
                             &host.snapshot().transactions,
@@ -324,7 +325,7 @@ impl PortfolioImportFlow {
                             currency,
                             Arc::clone(&self.fx),
                             Arc::clone(&self.resolver),
-                            Arc::new(move || repaint_ctx.request_repaint()),
+                            Arc::new(move || resolved.notify()),
                         ));
                     }
                     Some(Ok(None)) => {}

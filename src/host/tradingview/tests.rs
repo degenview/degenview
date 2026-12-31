@@ -27,14 +27,14 @@ fn folder_of(scratch: &Scratch, documents: Vec<parse::Fetched>) -> PathBuf {
             Document::LayoutPage { html } => {
                 ("https://www.tradingview.com/chart/".to_owned(), html)
             }
-            Document::Sources { layout, json } => (
+            Document::Sources { layout, json, .. } => (
                 format!(
                     "https://charts-storage.tradingview.com/charts-storage/get/layout/{layout}\
                      /sources?n={index}"
                 ),
                 json,
             ),
-            Document::GlobalSources { json } => (
+            Document::GlobalSources { json, .. } => (
                 format!(
                     "https://charts-storage.tradingview.com/charts-storage/get/user/sources\
                      ?n={index}"
@@ -595,6 +595,7 @@ fn everything_imported_is_accepted_by_sync() {
             revision: 1,
             origin_device: "d".into(),
             modified_ms: 0,
+            server_modified_ms: None,
             payload: entity.payload,
         });
         assert!(

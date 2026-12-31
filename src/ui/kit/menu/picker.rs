@@ -24,17 +24,8 @@ pub fn menu_picker(
     menu_picker_hinted(ui, width, labels, selected, enabled, "")
 }
 
-/// `menu_picker` whose trigger is wide enough to show every choice whole, and never narrower than
-/// `min_width`: for a picker whose choices are words the app writes, which a translation can
-/// lengthen. A trigger of a fixed width suits a choice the user types, which is cut with an
-/// ellipsis there.
-pub fn menu_picker_fitted(
-    ui: &mut Ui,
-    min_width: f32,
-    labels: &[String],
-    selected: usize,
-    enabled: bool,
-) -> Option<usize> {
+/// The width of [`menu_picker_fitted`]'s trigger, for a row that must leave it room.
+pub fn fitted_picker_width(ui: &Ui, min_width: f32, labels: &[String]) -> f32 {
     let widest = labels
         .iter()
         .map(|label| {
@@ -50,13 +41,22 @@ pub fn menu_picker_fitted(
             .x
         })
         .fold(0.0_f32, f32::max);
-    menu_picker(
-        ui,
-        min_width.max(widest.ceil() + TRIGGER_INSET),
-        labels,
-        selected,
-        enabled,
-    )
+    min_width.max(widest.ceil() + TRIGGER_INSET)
+}
+
+/// `menu_picker` whose trigger is wide enough to show every choice whole, and never narrower than
+/// `min_width`: for a picker whose choices are words the app writes, which a translation can
+/// lengthen. A trigger of a fixed width suits a choice the user types, which is cut with an
+/// ellipsis there.
+pub fn menu_picker_fitted(
+    ui: &mut Ui,
+    min_width: f32,
+    labels: &[String],
+    selected: usize,
+    enabled: bool,
+) -> Option<usize> {
+    let width = fitted_picker_width(ui, min_width, labels);
+    menu_picker(ui, width, labels, selected, enabled)
 }
 
 /// The room a picker's trigger keeps beside its text: the left padding and the chevron.

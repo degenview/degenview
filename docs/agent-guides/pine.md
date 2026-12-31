@@ -29,6 +29,15 @@ workers that fetch candles.
 
 ## Runtime
 
+- A chart instance holds its own copy of a script's source. `ScriptStore::save` notes every save
+  that compiles without errors (`store::scripts::saved`), and the app's tick carries it to the open
+  charts and their undo history (`ChartWorkspace::script_saved`): never write script files around
+  `save`. A script that imports a library runs again when the library catalog changes. Alerts keep
+  their snapshot.
+  - Stored charts (layouts, session) are never rewritten: a chart loaded from one takes the
+    library's newest text that compiles (`saved::current`, `take_library_scripts`), published on
+    every read of the library. So a saved script's source and name are not part of a layout's
+    "(unsaved)" comparison (`ChartStudies`' `PartialEq`).
 - Pine engine stays in the `degenview-pine` crate (`crates/pine/src/`); it and Pine domain types in
   `model/` are pure (no egui types). The app's tests reach its fixtures and test-only accessors through
   the crate's `test-support` feature (`fixtures`, `profile::support`), never by a `cfg(test)` item the app
@@ -69,6 +78,10 @@ workers that fetch candles.
   - A debugging session frees nothing (`keep_everything`). Garbage made inside one bar (a loop
     allocating a million arrays) lives until the bar ends.
   - Check changes with the differential tests in `reclaim/tests.rs` (`collect_every_time`).
+- A request's expression that changes a collection or object also runs on the chart, at the call,
+  with the chart's values (`security_slice::changing_requests`, `Session::run_on_chart`), as
+  measured on TradingView: the value is dropped, `log.*()` writes nothing, `runtime.error()` still
+  stops the script. An expression that changes nothing runs only on the requested series.
 - `log.*()` goes to `Session.logs`, never `RuntimeState` (rollback would discard it). Opt-in
   (`ExecutionController::with_logs`); readers apply `LogBatch`es in order via `LogHistory`. Limits in
   `pine::logs`; read [Pine Logs](../pine-logs.md) before changing them.
@@ -107,6 +120,14 @@ workers that fetch candles.
   history (the look ahead) gives its draws back, as the candle is committed later. Without a seed (or with `0`) it draws from
   `Session::unseeded`, which `restart_state` seeds again so a replay draws the same values. The
   rules, na seed included, are in `builtins::random`.
+- `plot(linestyle =)`, measured on TradingView 2026-12-26. Takes the three `plot.linestyle_*`
+  constants only (`PINE4047` at run time here, a compile error there). Line, linebr, the step lines and
+  area outlines are dashed; dashed is 5 and 6 line widths, dotted 1 and 3 (`pine::geometry::plot_dashes`;
+  drawings keep `dash_pattern`). One unbroken line keeps one run of dashes across colour changes
+  (`canvas::dashed_from`), counted back from
+  its newest drawn point, which closes a whole dash (TradingView sets `lineDashOffset` so). A `simple` or `series` value is a compile error (`PINE3067`, measured 2026-12-28).
+  The checker calls every reassigned variable `series`, so one reassigned without a condition is
+  refused here where TradingView takes it.
 - `fill(plot1, plot2, ..., fillgaps = true)` draws over a bar where a plot is `na` as TradingView does:
   each plot is bridged on its own, straight between its nearest values, within a run of one fill colour;
   at a run's ends a plot with nothing to bridge to closes on the other one, and the edge of the view
@@ -297,6 +318,12 @@ workers that fetch candles.
     so `u` in a block that hides a global `u` is the block's.
   - New code that reads or writes a variable by name does so after the rename; a pass that runs before
     it (the compiler, the type checker) sees the names as written.
+- A library's code never reads the script's names. The variables, their histories and a request's
+  chart values are tables keyed by name, so `Session::sees` lets library code read only what
+  `rename` and the session's passes named (`#`, `SYNTHETIC`, `INTERNAL_PREFIX`). Any other name it
+  writes is a builtin or its own constant or enum (`library_identifier`), and `OFFSET[1]` of a
+  constant keeps a series per call site. `methods_in_sight` hides the script's methods from it, and a
+  parameter's default is evaluated in the declaring scope (`eval_in_library`).
 - `varip` (`Session::intrabar`): globals kept by name, user-function locals by call-site stash key
   (`invoke_with`'s `stash_key`, via `intrabar_key`). After an unconfirmed tick
   `capture_intrabar_objects` keeps what each `varip` variable and `varip` UDT field points at plus
@@ -326,7 +353,7 @@ workers that fetch candles.
     Matching needs the origin tracked (measured 2026-12-03).
   - Not matched (open): TradingView gives every `var` and object field its own copy of an array,
     map or matrix once a bar confirms, with no `varip` involved; we keep sharing one.
-- Builtin variables read with `[]` (`hlcc4[1]`, `ta.tr[1]`) are recorded by `read_history_builtins`
+- Builtin variables read with `[]` (`hlcc4[1]`, `ta.tr[1]`, `box.all[1]`) are recorded by `read_history_builtins`
   at each confirmed bar's end; names found once by `history_builtin_names`. Inside
   `request.security` the same call runs in the request's frame, before its candle is committed
   (`evaluate_higher_timeframe`), so `ta.tr[1]` reads the requested series' previous bar.
@@ -341,6 +368,10 @@ workers that fetch candles.
   and `strategy.long`/`strategy.short` are fine. Do not "fix" a quirk without compiling the case on
   TradingView first; a stricter rule breaks working scripts. When probing, compile every case with a
   fresh message timestamp: an earlier rule here was measured from stale ones and was wrong.
+- A drawing list's past (`line.all[1]`) is read like the list itself, a new array each time
+  (`past_drawing_list`): a write to it never reaches the history. TradingView runs
+  `array.clear(line.all[1])` to no effect and stops the same write through a variable
+  (RE10051, measured 2026-12-24); we allow both.
 - Number and list text (`builtins/number_format.rs`, TradingView-measured 2026-12-02). There are two
   formatters and they must not borrow from each other. Both read the pattern syntax of Java's
   `DecimalFormat` (`builtins/decimal_pattern.rs`: grouping, text affixes with `'` quoting, `%`, `E0`
@@ -557,6 +588,31 @@ workers that fetch candles.
   tooltip on a copy of the canvas response over the target (egui's delay and "only when still"
   apply). Repeated `table.cell` resets it. Unverified vs TradingView: delay, wrap width (320 pt
   here), crosshair hiding.
+- `offset` (`plot`, `plotshape`/`plotchar`, `plotarrow`, `bgcolor`): applied when the output is read.
+  The per-bar series stay one value per bar; what passes the last bar is in `ahead` (at most 500),
+  which only the drawing, the price scale, `future_bars` and `BarMap` read. `show_last` is applied before `offset` (it counts the bars
+  the script ran on, measured on TradingView). `fill()` colours move by
+  the smaller of its two plots' offsets; a future `abovebar`/`belowbar` marker hangs off the last
+  candle (both measured on TradingView). `plotcandle`/`plotbar` take no `offset`.
+- A named argument a built-in does not have is a compile error (`PINE3077`), as on TradingView.
+  `signatures::accepted` is what is allowed: `signatures.rs` and the family lists (`ta`, arrays,
+  matrices, maps, drawings), plus `OTHER_FORMS`. `lists_match_tradingview` holds them equal to
+  `compiler/tradingview_parameters.txt`, taken from TradingView's v6 reference; a new built-in needs
+  its line there. Signature help shows the forms of those lines (`signature_forms`): the first that
+  has every keyword written and takes every positional argument. An argument's kind is read from its
+  parsed expression, the script's declarations and `builtin_types`; `signature_forms::takes` says
+  which parameters refuse a kind, and an unknown one fits every form.
+- `show_last` on `plot()` and `fill()` hides bars without removing values (`PlotOutput::draws`,
+  `FillOutput::draws`, positions counting `values` and then `ahead`); the renderer, legend and data window ask them. Measured on TradingView:
+  - a plot counts the bars the values were computed on, then `offset` moves them;
+  - a fill counts chart bars and ignores its plots' `show_last` and `offset`, so it can show where
+    neither line does;
+  - the price scale still reaches the hidden values;
+  - only the flat fill between plots has the parameter.
+  `show_last = 0` is a compile error there (`CE10033`) and draws every bar here.
+- `plotshape`, `plotchar`, `plotarrow` and `bgcolor` follow the plot rule: `show_last`, then
+  `offset`. `barcolor` does not: TradingView shifts its colours and shows them on the chart's last
+  `show_last + offset` bars (`ColorOutput::finished_bar_colors`).
 - `plotarrow()` = `ArrowOutput` (per-bar value, both colours; `offset`/`show_last` applied by
   `ArrowOutput::finished` on read). Length `min_height`–`max_height` proportional to value vs the
   series' largest absolute value (inferred); up arrows under the low, down over the high.
@@ -637,6 +693,33 @@ workers that fetch candles.
   for alert subscriptions). `timeframe.main_period` uses `Session::chart_bar_seconds`, set by the
   security evaluator while `bar_seconds` is the requested timeframe's. `weekofyear`: Sunday–Saturday,
   week 1 holds January 1 (inferred; reference only says "week number of the year").
+- A stock's day or longer bar (`Grid::is_us_session`) is stamped with its date, and a script reads
+  when it trades: `time` is its first session's open and `time_close` its last session's close, on
+  the chart and in a request (`Session::bar_opens`, `bar_end`, from `Calendar::opens_at` and
+  `closes_at`). The running bar's `time` is `RuntimeContext::time`; every script read takes it from
+  there, never from `Kline::open_time`: `time`, its history, `time()`, the calendar variables and
+  argument-less calls, `chart.point.now`, `{{time}}` and a fill's time (`Broker::process`).
+  `last_bar_time` and `chart.*_visible_bar_time` are the chart's, also inside a request
+  (`Session::chart_opens`). The `Kline` keeps the date, which the chart matches bars by.
+- What is shown of a bar's time goes through `ui::pine::bar_time`, never through the stamp or a
+  plain format: a US or Canadian stock's day, week or month (`Grid::is_us_session`) is its trading
+  date (`Calendar::trading_date`), whatever the viewer's zone. A trade, an alert or a report's range
+  on a day or longer bar of any other market, or of a price-based chart, is that bar's date too
+  (`BarDates::daily`); everything else is the moment the bar opens. The engine hands the calendar
+  over with the times (`VisualOutput::calendar`, `LogEvent::calendar`, `BarContext::calendar`).
+  Trade hover, the report's alerts and dates, the logs' bar range and the debugger take it from
+  there. A log message on such a bar is written on the exchange's clock (`09:30 -05:00`), any other
+  in UTC. The MCP report gives the script's `time` as a UTC instant. What finds a bar
+  (`LogEvent::bar_time_ms`, `AlertEvent::time`, the debugger's stop) stays the stamp.
+- Another series' stock day, week or month: an intraday chart reads it only once its first session
+  has opened, `calc_bars_count` included (`Session::before_first_session`); a bar of a day or more
+  reads by date. A live tick without `lookahead_on` reads what there is now, so a bar the session
+  opens inside turns to the new day at that moment (BTC 1h and 4h at 14:30 UTC); with it, and on
+  every closed bar, the bar's open decides. A stock's daily bar takes the intrabars from its open to its close, so a crypto
+  series' night is left out. Measured on TradingView 2026-12-24 (`NASDAQ:AAPL`, `NASDAQ:MSFT`,
+  `BINANCE:BTCUSDT`): a half day closes at 13:00, a week opens on Tuesday after a Monday holiday.
+  Not copied: on an **intraday** chart its `time_close("W")` and `("M")` give the next period's
+  open; ours give the last close, as its own do on a 1D chart.
 - The chart's bar length (`timeframe.in_seconds()`, the window of a bar's intrabars) is told, not read off
   the gap between bars: a bucket cut short by midnight (the last of a `59s` day lasts 24 s) or a
   session's first bar after a night would give a length the chart does not have. The hosts pass the
@@ -674,7 +757,96 @@ workers that fetch candles.
   lists) except equity extremes, kept by `Broker` as bars arrive (`EquityExtremes`, rolled back with
   state) and merged with the running bar. Losses negative in averages (`avg_losing_trade`), positive
   in `grossloss`; drawdown from running peak (starting at initial capital), run-up from running
-  trough; percentages against those. `margin_liquidation_price` stays a warned `na` (no margin model).
+  trough; percentages against those.
+- Sizes and margin (`strategy/broker.rs`, measured on TradingView): quantities are cut to
+  `SymbolInfo::min_contract` (`DataSource::min_contract`, None for coins); an entry's size is fixed in
+  `Broker::place`, a price order's at where it can fill (`Broker::expected_price`). An entry is
+  checked against the account it was placed in (`Placement`), not against fills in between: two
+  orders can each be affordable and be margin called together. Only the order's own quantity is
+  checked (`Broker::affordable`): the part that reverses trades regardless. One affordable as placed and not at
+  its fill does nothing at all. One unaffordable as placed closes the other side and opens nothing;
+  what is worth placing is judged on what is open as the order is placed, never on pending orders
+  (`Broker::payable`): a `strategy.order`, market or price, has to afford what it opens past the
+  other side or it is not placed; a price `strategy.entry` from flat that can afford its own
+  quantity has to afford its reversal with it; a market one that can afford its own
+  quantity has to afford with it what it reverses of entries still waiting to fill, both as placed and at the fill price (reversing what is open is free), and one
+  with no side open or pending has to
+  afford its quantity. One never placed gives what fills before it no margin and nothing to close.
+  `margin_call` runs at the open, after every fill there (price orders the gap passed included), and
+  at high, low and close. Each fill at one price that leaves a shortfall sizes the call
+  (`Broker::note_shortfall`); a later fill there that covers it does not cancel it, and it closes
+  from whatever is then open, a reversed position included. Fixtures: `tests/margin.rs`.
+- An entry's reversal is fixed as it is placed (`Order::reversal`): the opposite position once the
+  pending market orders have filled (price orders not counted, one the account cannot afford not
+  counted). The order trades that plus its own quantity whatever the position is by its fill. An
+  entry placed again under the same id finds the first still pending and reverses nothing.
+- At one price, market orders fill before price orders, every buy before any sell, each group in
+  call order (`Broker::market_orders`; a close buys when it closes a short). Price orders reached at
+  one price, exits included, fill stops before limits, then buys before sells (`consider`). One
+  exception, at an open only and not at a `process_orders_on_close` close: a buy stop the open has
+  passed fills before the first market sell.
+- A `close` or `close_all` with `immediately=true` fills at the close of its bar, ahead of the
+  market orders pending there (`Broker::fill_immediate_closes`). It takes only what they will
+  leave of the position and is dropped if that is nothing (`Broker::push_close`).
+  `strategy.position_size` shows it from the next execution.
+- `pyramiding` and `max_position_size` are applied to an entry as it is placed and never at its fill
+  (`Broker::admit`), against the trades as they will be after the pending market orders
+  (`Broker::projected`, which the reversal quantity comes from too; pending price orders do not
+  count). A market entry placed again does not count itself; a price order replacing a market entry
+  does. A refused entry still removes the pending order of its id.
+  It counts the entries with contracts left for their own `close` and `exit` (`Broker::lots`), not
+  the open trades: `close("b")` takes the oldest trade but `b`'s contracts.
+- The broker sees prices on ticks (`on_tick`): a bar's go to the nearest, a half up
+  (`(price / mintick).round()`); a buy limit and sell stop go down, a sell limit and buy stop up;
+  slippage is added after. Scripts still read the bars as they are.
+- `commission_type=cash_per_order` is one fee per order, shared by size among every trade that order
+  closes and opens. Fixtures: `tests/fills.rs`.
+- `strategy.exit` fills each entry once (`OpenTrade::exits_filled`) and reserves its quantity on
+  every entry it covers in the order of their turns (`Order::sequence`, not the list's order;
+  `Broker::exit_quantity`); changing, narrowing or widening an exit keeps its turn, cancelling
+  frees it. `qty_percent` is of the opened size. It is ignored with no open or
+  pending entry to cover, waits while it has covered nothing, and ends once the trades it covered are
+  closed (`Order::covered_side`, `Broker::cull_exits`, run after every fill: an entry closed and
+  opened again between two fills of one bar does not inherit the exit). Exits are one per (id, `from_entry`): a call
+  for one entry takes that entry from an exit for every entry, and the reverse replaces all
+  (`Order::overridden`).
+- `process_orders_on_close` fills at the bar's close the market orders, then every price order the
+  close has already passed, entry or exit, `strategy.entry` or `strategy.order`
+  (`Broker::fill_orders_at_close`). One not passed waits for the next bar.
+- `strategy.close` and `close_all` take what is open as they are called: flat they are ignored. Two
+  `close` calls on one bar are two orders, each selling what it was placed with even where the
+  first has spent the entry; a second `close_all` waiting beside one is ignored.
+- `close_all` is not placed at all where the market orders waiting before it use up what some entry
+  order bought (`Broker::uses_up_an_entry`; a part of each entry is not enough), unless one adding
+  to the position waits (one cut to no whole contract adds nothing). Nor is it where waiting `close`
+  calls or a reversal on a position of several entries already take everything, whatever also waits
+  to buy, or a reversal of the one entry does with nothing bought back after it. Where it is placed,
+  its size is what the waiting sells leave of the position plus what waits to be bought, at most the
+  position (`Broker::close_all_size`; where only a `strategy.order` finishes it, the whole
+  position). Under the default close rule, where calls made before it already sell all but what a
+  call made after it bought, neither `close` nor `close_all` sells it (`close_trade`) (an order
+  placed again under its id counts from its first placing, a `close_all` from its latest call). A
+  `close` or `close_all` that what fills before it has left short of its size opens the other way
+  instead, as far as the entry orders called before it and still to fill will take it back
+  (`close_trade`, the same for the fill and for the projection later entries are sized with). With
+  its own side gone altogether, a `close` opens nothing after a reversing `strategy.entry`, and a
+  `close_all` nothing after an entry or order where the position had several entries. Only sells
+  fill after it, so this shows on a short. Under `close_entries_rule="ANY"` it instead takes all
+  that is held as it fills, a same-bar buy too. Not matched there: beside a `close` on one bar,
+  TradingView closes less than the position, by rules not worked out, and can leave contracts that
+  no later `close_all` sells.
+  An ignored `close_all` still cancels the pending exits of every entry the waiting orders leave
+  whole (`Lot::exits_cancelled`); one they partly spend keeps them, and a later `exit` call
+  covers any again.
+- A trade's comment read by a script is the order's ID where the order gave none or an empty one,
+  entry and exit side; the stored comment stays empty, so the report shows no comment line. An
+  empty `comment_profit` or `comment_loss` leaves `comment`. Not matched: a risk rule's closing
+  trade, which TradingView names after the rule in both `exit_id` and `exit_comment`.
+- Contracts and quantity are kept apart: `open_trades` is what is held, `Broker::lots` what each
+  entry can still be closed for under its id. `strategy.close`/`exit` take the oldest trades
+  (FIFO) and spend the named entry; with `close_entries_rule="ANY"` they take that entry's own.
+  Reductions naming no entry spend the oldest, as does what a close takes past its entry's own. Exit levels in ticks count from the named entry's
+  price. Fixtures: `tests/exits.rs`.
 - Trades carry order comments (`OpenTrade::entry_comment`, `Trade::{entry,exit}_comment`; exit
   `comment_profit` / `comment_loss` replace `comment` on limit / stop fill), shown in trade-list hover
   (`Trade::comments`) and MCP, and highest/lowest seen price for
@@ -749,10 +921,15 @@ workers that fetch candles.
   fits none. The run chooses among those only (`call_overload`), never again by name. Keep it that
   way: whatever reads a call by spelling may then trust a bare builtin name, and code that looks up
   the script's functions by a call's name goes through `builtin_overloads::split`.
-  Known gaps: which `nz` runs for `nz(source = 3)` beside a user `nz(x)` is unconfirmed, the
-  builtin here (#1091); a `na` of a type the checker cannot tell goes to the script's function
-  (#1092). `time`, `time_close`
-  and `max_bars_back` are not in the list, so a script's function of one takes every call of it,
+  The builtin's parameter names count for the script's function by their place in the builtin
+  (`nz(source = 3)` runs a user `nz(x)` with 3; measured 2026-12-25), and `mark` writes such a call
+  without them, in the builtin's order. The builtins that draw, alert, declare the script or make
+  an input keep such a call, as does `timestamp` (`plot`, `fill`, `alert`, `input` and the rest of
+  `KEEP_NAMED_CALLS`; measured 2026-12-27). TradingView does give a two-parameter user `alert`
+  `alert(message = "x", freq = …)`; here the builtin has it. A call that skips a parameter stays the builtin's (unmeasured).
+  Known gaps: a `na` of a type the checker cannot tell goes to the script's function (#1092).
+  `time`, `time_close` and `max_bars_back` are not in the list, so a script's function of one
+  takes every call of it,
   where TradingView gives the builtin a call that does not fit. TradingView also warns about a
   declaration with the builtin's own signature (`method nz(float x)`); DegenView does not.
 - A type's keyword (`int`, `float`, `string`) names a variable, a loop counter or element, a tuple
@@ -786,6 +963,15 @@ workers that fetch candles.
   `for` body whose condition variable turns series further down. Not measured: library functions
   (not warned). Tests keep bundled indicators, demos and the committed corpus scripts free of
   diagnostics. Bump `COMPILER_VERSION` when what a compile reports changes.
+- Indentation, as on TradingView (measured 2026-12-30). A block is exactly one level (four spaces
+  or a tab) under the line that opens it (`PINE2019`), and no other line is indented under one that
+  opens none (`PINE2018`). The first line of code may be indented by one to three
+  spaces, which count for nothing, and no further (`PINE1002`). Outside `()` and `[]` a
+  wrapped line takes any indentation but a multiple of four (`PINE1006`; inside them anything
+  goes). The one exception is a line after a comma between statements: at a multiple of four it is
+  a line of its own, otherwise a wrapped one. The lexer marks a too deep indent with `OverIndent`
+  after `Indent`, and the parser words it. The editor's Return indents a wrapped line by two
+  (`edit_ops::newline`).
 - Compile errors TradingView raises that the parser and checker mirror (measured 2026-11-30):
   `CE10025` (`syntax/parser.rs`: a collection inside the type template of `array`, `matrix` or `map`,
   with TradingView's own message per place, and `array[]`/`matrix[]`/`map[]`) and `CE10150`
@@ -821,6 +1007,17 @@ workers that fetch candles.
   `and`, `or` and `not` are bools whatever their operands are, known or not. Known gaps, left at
   `na`: a bool handed through a call chain (`g(f(true))` where `f` returns its parameter), through
   a tuple, by name (`h(x = true)`), or as a default value of the parameter.
+- An `na` has no type at run time either, so `nz()` of a missing int needs the checker: the calls
+  it types as int are listed in `CompiledProgram::int_nz` (a library's under the library, as
+  `request_blanks` are), and those give the int 0. A float gives the float 0, as does a source the
+  checker cannot type (an untyped parameter, a tuple element, `x = if …`, `request.security`).
+  What is int follows TradingView (`translate_light`, 2026-12-30): `ta.barssince`,
+  `ta.highestbars`, `ta.lowestbars` and places in strings and arrays always; `ta.valuewhen`,
+  `ta.change`, `ta.median`, `ta.mode`, `ta.range`, `fixnan` and the array and matrix statistics
+  where the source holds ints, an average too; `ta.highest`, `ta.sma`, `math.sum` and `math.avg`
+  never. A matrix `sum`, `diff`, `mult` or `pow` with a float *scalar* stays an int matrix, with a
+  float matrix or array not. Being int, these are refused as conditions. Many of them still give a
+  float at run time, so an `int` slot of a map takes a whole float (`Map::admit`).
 - `var x = for …` (also `while`, `for … in`, `varip`) stops at the first pass that reaches the end of
   its body, which fills the variable for good; until one does, the loop runs again on the next bar
   (`Session::run_loop_initializer`). Any reassignment before that fills it too, `x := na` included. A loop deeper in the initializer (`var x = if …` holding it)
@@ -873,6 +1070,16 @@ slug in `DataSource::watchlist_slug` and scripts have it.
 
 Known gap, unchanged: inside a `request.security` expression `syminfo.*` still describes the chart's
 symbol, not the requested one.
+
+### request.security state
+
+One call site reads many series when `symbol` or `timeframe` varies (a loop, a `series` argument).
+State is kept per `SiteId`: the call site and the series it asked for there (`RequestContext`:
+symbol, timeframe). Never key request state by call site alone. `gaps`, `lookahead` and
+`calc_bars_count` are `simple` on TradingView (CE10123, probed 2026-12-24): a site that changes one
+stops with PINE4046, at run time because the checker's qualifiers are not precise enough to refuse
+it at compile time. The `expression` is not part of the key: TradingView refuses one that depends on
+a loop's variables (CE10052), which this engine does not check yet.
 
 ### request.security slices
 
@@ -1136,11 +1343,25 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
 - Problems copy button copies all problems (errors first); right-click a row copies it or just its
   message.
 - `pine_report::show` / `report_content` (chart settings) keep the compact look. The drawer's Report
-  has its own: `drawer/figures.rs` (net profit large, key figures, quieter ones, aligned `grid`),
+  has its own: `drawer/figures.rs` (net profit large, key figures, quieter ones, aligned `grid`; the
+  Risk and return card under them),
   `drawer/plot.rs` (the equity and simulation charts: scale at the right edge with the capital,
   readout under the pointer), `drawer/trades.rs` (aligned columns; bars held gives way first when
   narrow). Pictures in both themes: `cargo test --lib gallery_of_the_report -- --ignored` with
   `DEGENVIEW_GALLERY_DIR`.
+- A report figure is a `ui::pine::metric_help::Metric`: its name and what it means, with the info icon
+  that says it, the same in both layouts. A new figure gets a variant, never a bare label.
+- Two bases, never mixed. The Sharpe and Sortino ratios (`pine::strategy::performance`) are
+  TradingView's: monthly returns of closed trades (daily under three months; an open position counts
+  in the last period only), not annualised. Yearly growth, volatility and Omega
+  (`pine::strategy::risk`) come from the equity after the last bar that ends on each UTC day, open
+  positions included (a stock's day or longer ends with its last session, not where it is stamped; an
+  account that ends owing has no yearly growth), kept as sums in the broker so a bar costs the same
+  however long the run is. Growth needs a run of 30 days, the other two 30 returns. A bar still
+  forming counts as far as the market has got (`Session::reached`).
+- A figure is never cut: a card's grids take their columns from `figures::card_columns`, none
+  narrower than the card's widest name, value or aside, and an aside (or the headline's return)
+  that does not fit beside its value goes under it.
 - Report's Simulation card (`drawer/simulation.rs`) shows `pine::strategy::monte_carlo`: closed
   trades redrawn with replacement (fixed seed, so a report always gives the same figures). Drawing
   with replacement is what spreads the final equity (a sum of the drawn profits, so order never
@@ -1199,7 +1420,11 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   every `"ns.member"` literal under `src/pine` in a closed namespace is registered or a known value
   (runtime ⊆ registry).
 - **Closed** namespace (`registry::CLOSED`): unregistered call is `PINE3053` error with "Did you
-  mean". **Value-closed** (`CLOSED_VALUES`): unknown variable read is `PINE3050`. A builtin *function* read without a call (`plot(ta.sma)`, `x = nz`) is `PINE3050` too, in any namespace, open or closed, unless a value has that name (`ta.tr`, `time`): TradingView calls it an undeclared identifier (`name_check::is_function_read`). Add a namespace only
+  mean". **Value-closed** (`CLOSED_VALUES`): unknown variable read is `PINE3050`. A builtin *function* read without a call (`plot(ta.sma)`, `x = nz`) is `PINE3050` too, in any namespace, open or closed, unless a value has that name (`ta.tr`, `time`): TradingView calls it an undeclared identifier (`name_check::is_function_read`). So is the script's own function read without a call, and a call of its own variable (`foo = 1`, `foo(1)`) is `PINE3051`: `name_check::Declared` keeps what each name is declared as. A bare name is callable only as a function, a builtin or a cast (`line(na)`): a namespace (`size`, `order`) or a type is not.
+- **Scope and order** are TradingView's (measured 2026-12-24, `tests/name_rules.rs`): a variable is there from its declaration to the end of its block (`scopes::Bindings::is_in_sight`), a function, method, type or enum only below its declaration (above it, `label.new` or `open` is still the builtin), so `x = nz(x[1])` and a call of a later function are errors.
+- A namespace (`size`, `color`) is no value; only a variable is, also one that names a namespace too (`dayofweek`). A variable wins a same-named type read bare, and `T.new` still constructs.
+- **Values that are no operands** (`type_checker::structured`): objects and collections take no operator and are no condition, an enum only `==`/`!=`. A type's name is a value of its type (`x = T` compiles, `not T` does not), an enum's name is none, and a tuple in brackets is an argument or the end of a block, never an operand.
+- Add a namespace only
   when both guards pass and the Pine corpus is unchanged. `request` stays open (own `PINE9003`);
   `syminfo`, `strategy`, `runtime` stay open for values (Pine adds variables; `syminfo.cftc_code`
   failed the corpus). A false error on a working script is worse than a missed typo.

@@ -77,6 +77,7 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
         DataSource::Coinbase
         | DataSource::Okx
         | DataSource::KuCoin
+        | DataSource::BingX
         | DataSource::Bitvavo
         | DataSource::Bitpanda
         | DataSource::Robinhood => symbol.split('-').next().unwrap_or(symbol).to_uppercase(),
@@ -84,9 +85,12 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
         DataSource::Gate | DataSource::Oanda => {
             symbol.split('_').next().unwrap_or(symbol).to_uppercase()
         }
-        source @ (DataSource::Tiingo | DataSource::Biquote | DataSource::Deriv) => {
-            source.base_asset(symbol)
-        }
+        source @ (DataSource::Tiingo
+        | DataSource::TwelveData
+        | DataSource::DxFeed
+        | DataSource::Biquote
+        | DataSource::MetaTrader
+        | DataSource::Deriv) => source.base_asset(symbol),
         source @ DataSource::Hyperliquid if !source.is_opaque(symbol) => source.base_asset(symbol),
         DataSource::CoinGecko | DataSource::DexScreener | DataSource::Hyperliquid => item
             .label
@@ -98,9 +102,11 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
             .display_name
             .clone()
             .unwrap_or_else(|| item.name.clone()),
-        DataSource::Alpaca | DataSource::Yahoo | DataSource::CryptoCap | DataSource::Custom => {
-            symbol.to_uppercase()
-        }
+        DataSource::Alpaca
+        | DataSource::Yahoo
+        | DataSource::Ibkr
+        | DataSource::CryptoCap
+        | DataSource::Custom => symbol.to_uppercase(),
         source @ (DataSource::Vci | DataSource::Moex) => source.display_symbol(symbol),
         DataSource::CoinMarketCap => "CMC".to_owned(),
         source @ DataSource::Formula => source.display_symbol(symbol),
@@ -108,7 +114,7 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
 }
 
 /// The contract an option's row is of.
-fn contract(item: &WatchlistInstrument) -> Option<OptionContract> {
+pub(super) fn contract(item: &WatchlistInstrument) -> Option<OptionContract> {
     item.card
         .is_none()
         .then(|| item.instrument.source.option(&item.instrument.symbol))
@@ -179,6 +185,11 @@ fn title_with<'a>(
         return ticker_title_with(item, coin_symbol);
     }
     Cow::Borrowed(item.shown_name())
+}
+
+/// The shortest name a market goes by here: its ticker where it has one.
+pub(super) fn ticker_name(item: &WatchlistInstrument) -> Cow<'_, str> {
+    title(item, WatchlistSymbolDisplay::Ticker)
 }
 
 fn title(item: &WatchlistInstrument, display: WatchlistSymbolDisplay) -> Cow<'_, str> {
@@ -375,6 +386,11 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
         Vec2::new(width, height + below.map_or(0.0, |_| EXTENDED_LINE_HEIGHT)),
         Sense::click_and_drag(),
     );
+    // A list holds thousands of markets: one scrolled out of sight keeps its room and its name,
+    // and lays out no text and asks for no logo.
+    if !ui.is_rect_visible(rect) {
+        return accessibility::label(response, spoken_name(item));
+    }
     // What every row has is laid out as on one without an extended price; the line goes under.
     let body = Rect::from_min_size(rect.min, Vec2::new(width, height));
     let dimmed = quote.is_some_and(|quote| quote.last.is_some() && !quote.freshness.is_current());
@@ -599,60 +615,8 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
             .map(|icon| (icon.expand(ICON_HOVER_SLACK), extended.session));
     }
 
-    let hover = match warning {
-        Some(note) => note,
-        None => {
-            let mut text = format!(
-                "{}\n{}:{}",
-                item.shown_name(),
-                item.instrument.source.watchlist_slug(),
-                item.instrument.symbol
-            );
-            if let Some(delay) = delay {
-                text.push('\n');
-                text.push_str(&crate::model::labels::data_delay(delay));
-            }
-            // Providers disagree on what a change is measured against, so say which.
-            if let Some(extended) = quote.and_then(|quote| quote.extended) {
-                let (_, percent) = extended.change();
-                let price = format.format(extended.price);
-                let percent = format!("{percent:+.2}%");
-                text.push('\n');
-                text.push_str(&match extended.session {
-                    ExtendedSession::Pre => tr!(
-                        "Pre-market {price} ({percent})",
-                        price = price,
-                        percent = percent
-                    ),
-                    ExtendedSession::Post => tr!(
-                        "Post-market {price} ({percent})",
-                        price = price,
-                        percent = percent
-                    ),
-                    ExtendedSession::Overnight => tr!(
-                        "Overnight {price} ({percent})",
-                        price = price,
-                        percent = percent
-                    ),
-                });
-            }
-            if let Some(basis) = quote.and_then(|quote| quote.change_basis) {
-                text.push('\n');
-                text.push_str(basis.label());
-            }
-            text
-        }
-    };
-    let spoken = if item.card.is_some() {
-        format!("{} {}", item.shown_name(), item.label)
-    } else {
-        format!(
-            "{} {}:{}",
-            item.shown_name(),
-            item.instrument.source.watchlist_slug(),
-            item.instrument.symbol
-        )
-    };
+    let hover = warning.unwrap_or_else(|| hover_text(item, quote));
+    let spoken = spoken_name(item);
     // The icon is a hover target of its own, so its tooltip hangs from it and not from the row.
     // It senses no click: one on the icon is still the row's.
     let on_mark = mark.is_some_and(|(rect, session)| {
@@ -667,6 +631,72 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
         response
     } else {
         response.on_hover_text(hover)
+    }
+}
+
+/// What a market says under the pointer: its names, a late feed, an extended-hours price and
+/// what its change is measured from.
+pub(super) fn hover_text(item: &WatchlistInstrument, quote: Option<&WatchlistQuote>) -> String {
+    let mut text = format!("{}\n{}", item.shown_name(), written_id(item));
+    let delay = item
+        .instrument
+        .source
+        .data_delay(&item.instrument.symbol)
+        .filter(|_| item.card.is_none());
+    if let Some(delay) = delay {
+        text.push('\n');
+        text.push_str(&crate::model::labels::data_delay(delay));
+    }
+    // Providers disagree on what a change is measured against, so say which.
+    if let Some(extended) = quote.and_then(|quote| quote.extended) {
+        let (_, percent) = extended.change();
+        let format = PriceFormat::quoted(item.instrument.source, &item.instrument.symbol);
+        let price = format.format(extended.price);
+        let percent = format!("{percent:+.2}%");
+        text.push('\n');
+        text.push_str(&match extended.session {
+            ExtendedSession::Pre => tr!(
+                "Pre-market {price} ({percent})",
+                price = price,
+                percent = percent
+            ),
+            ExtendedSession::Post => tr!(
+                "Post-market {price} ({percent})",
+                price = price,
+                percent = percent
+            ),
+            ExtendedSession::Overnight => tr!(
+                "Overnight {price} ({percent})",
+                price = price,
+                percent = percent
+            ),
+        });
+    }
+    if let Some(basis) = quote.and_then(|quote| quote.change_basis) {
+        text.push('\n');
+        text.push_str(basis.label());
+    }
+    text
+}
+
+/// What a screen reader calls a market.
+pub(super) fn spoken_name(item: &WatchlistInstrument) -> String {
+    if item.card.is_some() {
+        format!("{} {}", item.shown_name(), item.label)
+    } else {
+        format!("{} {}", item.shown_name(), written_id(item))
+    }
+}
+
+/// Which market a row is, as it is said to a person: `KRAKEN:BTC/USD`, or the venue alone where
+/// the id is a token or an address that says nothing.
+fn written_id(item: &WatchlistInstrument) -> String {
+    let source = item.instrument.source;
+    let symbol = &item.instrument.symbol;
+    if source.is_opaque(symbol) {
+        source.display_name().to_owned()
+    } else {
+        format!("{}:{symbol}", source.watchlist_slug())
     }
 }
 
@@ -993,6 +1023,19 @@ mod tests {
         let mut market = item(DataSource::Polymarket, "123", "Q", "123");
         market.display_name = Some("Will it rain?".to_owned());
         assert_eq!(icon_base_symbol(&market), "Will it rain?");
+    }
+
+    #[test]
+    fn a_market_is_said_with_its_id_only_where_the_id_names_it() {
+        let token = "55115078421062885512";
+        let polymarket = item(DataSource::Polymarket, token, "Will it rain?", "");
+        assert_eq!(hover_text(&polymarket, None), "Will it rain?\nPolymarket");
+        assert_eq!(spoken_name(&polymarket), "Will it rain? Polymarket");
+        let kalshi = item(DataSource::Kalshi, "KXFED/KXFED-26-T3.00", "Above 3%?", "");
+        assert_eq!(
+            hover_text(&kalshi, None),
+            "Above 3%?\nKALSHI:KXFED/KXFED-26-T3.00"
+        );
     }
 
     #[test]

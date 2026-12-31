@@ -6,6 +6,7 @@ use crate::service::image::icon;
 use degenview_market_core::DataSource;
 use degenview_market_core::market::emblem as marks;
 use degenview_market_core::market::grammar::biquote::Class;
+use degenview_market_core::market::metatrader::Kind;
 use eframe::egui::{self, Color32, CornerRadius, FontId, Painter, Rect, Ui, Vec2};
 
 /// A coin, company or market logo in a circle; a hue-seeded monogram until (or unless) the
@@ -38,6 +39,7 @@ pub fn ticker_icon(ui: &Ui, rect: Rect, market: &str, label: &str, source: DataS
         | DataSource::Bybit
         | DataSource::Bitget
         | DataSource::KuCoin
+        | DataSource::BingX
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
@@ -49,12 +51,20 @@ pub fn ticker_icon(ui: &Ui, rect: Rect, market: &str, label: &str, source: DataS
             let coin = source.multiple_of(market).unwrap_or_else(|| base.clone());
             Some((DataSource::Binance, format!("{coin}USDT")))
         }
-        DataSource::Alpaca | DataSource::Yahoo => Some((source, base.clone())),
-        DataSource::Biquote => match source.biquote_class(market) {
-            Some(Class::Crypto) => Some((DataSource::Binance, format!("{base}USDT"))),
-            Some(Class::Stock) => Some((source, base.clone())),
+        DataSource::Alpaca | DataSource::Yahoo | DataSource::Ibkr => Some((source, base.clone())),
+        DataSource::MetaTrader => match source.terminal_kind(market) {
+            Some(Kind::Crypto) => Some((DataSource::Binance, format!("{base}USDT"))),
+            // A broker's share by its ticker, as its listing has it.
+            Some(Kind::Stock | Kind::Fund) => Some((DataSource::Yahoo, base.clone())),
             _ => None,
         },
+        DataSource::Biquote | DataSource::TwelveData | DataSource::DxFeed => {
+            match source.market_class(market) {
+                Some(Class::Crypto) => Some((DataSource::Binance, format!("{base}USDT"))),
+                Some(Class::Stock) => Some((source, base.clone())),
+                _ => None,
+            }
+        }
         _ => None,
     };
     if let Some((source, found)) = &lookup
@@ -62,7 +72,17 @@ pub fn ticker_icon(ui: &Ui, rect: Rect, market: &str, label: &str, source: DataS
     {
         return;
     }
-    monogram(ui, rect, &base);
+    monogram(ui, rect, &monogram_text(source, market, label));
+}
+
+/// What a stand-in monogram spells: the asset `label` names, or the venue where all there is is an
+/// id that says nothing.
+pub fn monogram_text(source: DataSource, market: &str, label: &str) -> String {
+    if label == market && source.is_opaque(market) {
+        source.display_name().to_owned()
+    } else {
+        source.base_asset(label)
+    }
 }
 
 /// `ChartIconView`: the artwork for a chart's own market, resolved per (source, symbol) as the
@@ -89,7 +109,7 @@ pub fn chart_icon_with_label(
     }
     let base = source.base_asset(label);
     if !cached_logo(ui, rect, source, symbol, Some(&base), Color32::WHITE) {
-        monogram(ui, rect, &base);
+        monogram(ui, rect, &monogram_text(source, symbol, label));
     }
     if shows_source {
         source_badge(ui, rect, source);

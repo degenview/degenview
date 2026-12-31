@@ -70,7 +70,7 @@ pub static ALL: [BundledIndicator; 22] = [
         true,
         tr_noop!("Midline averages and a projected cloud that frames the trend."),
         tr_noop!(
-            "Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two leading spans shifted forward. Price above the cloud is bullish, below is bearish, inside is indecision. The lagging span is not drawn."
+            "Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two leading spans shifted forward. Price above the cloud is bullish, below is bearish, inside is indecision. The lagging span is the close, drawn back by the same distance."
         ),
         ["ichimoku kinko hyo", "kumo", "tenkan", "kijun"]
     ),
@@ -467,6 +467,9 @@ mod tests {
         assert_eq!(first_value(plotted[1]), Some(21));
         assert!(plotted[0][1..].iter().all(Option::is_some));
         assert!(plotted[1][21..].iter().all(Option::is_some));
+        // A running sum of volume, so its figures are written short, as on TradingView.
+        let declared = compiler::compile(obv.source, Limits::default(), &LibraryRegistry);
+        assert_eq!(declared.declaration.format.as_deref(), Some("volume"));
     }
 
     #[test]

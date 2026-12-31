@@ -4,6 +4,7 @@
 use crate::i18n::tr;
 use crate::model::watchlist::quote::WatchlistQuote;
 use crate::service::discovery::trend::{Fetch, TrendLoader};
+use crate::service::notify::Notify;
 use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::kit::{self, REGULAR, sparkline};
 use crate::ui::theme;
@@ -87,11 +88,11 @@ impl PreviewChart {
         if wait.is_zero() {
             let wanted = Arc::clone(&self.wanted);
             let asked = key.clone();
-            let ctx = ui.ctx().clone();
+            let done = Notify::from(ui.ctx());
             self.loader.request_if(
                 market,
                 move || wanted.lock().is_ok_and(|wanted| *wanted == asked),
-                Arc::new(move || ctx.request_repaint()),
+                Arc::new(move || done.notify()),
             );
         } else {
             ui.ctx().request_repaint_after(wait);
@@ -113,6 +114,8 @@ fn paint(ui: &Ui, rect: Rect, trend: Option<Trend>, quote: Option<&WatchlistQuot
             let color = if rising { theme::up() } else { theme::down() };
             sparkline::paint_area(ui.painter(), rect, &closes, color);
         }
+        // The price line says why there is nothing, so the chart's place stays empty.
+        Some(Trend::Unavailable) if quote.is_some_and(|quote| quote.note.is_some()) => {}
         Some(Trend::Unavailable) => {
             let galley = kit::galley(
                 ui,

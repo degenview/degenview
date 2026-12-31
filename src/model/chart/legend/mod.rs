@@ -171,7 +171,7 @@ pub fn script_values(
             .and_then(|slot| plot.colors.get(slot).copied().flatten())
             .unwrap_or(plot.color);
         values.push(Value {
-            text: format.text(slot.and_then(|slot| plot.values[slot])),
+            text: format.text(slot.and_then(|slot| plot.drawn_value(slot))),
             ink: Ink::Plot(color),
         });
     }

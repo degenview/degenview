@@ -3,7 +3,7 @@
 // On-Balance Volume: a running total that adds the bar's volume on an up close and subtracts it on
 // a down close. Rising OBV with flat price means buyers are accumulating. A moving average of it
 // is drawn as the signal.
-indicator("OBV", overlay = false)
+indicator("OBV", overlay = false, format = format.volume)
 
 signalLength = input.int(21, "Signal length", minval = 1)
 

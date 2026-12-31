@@ -24,6 +24,7 @@ fn session(products: &[VenueSymbol]) -> Session {
         host: HOST.to_owned(),
         port: 443,
         subscribe: vec![subscribe.to_string()],
+        after: None,
         max_data_silence: Duration::from_secs(30),
         keepalive: Keepalive::Frame,
     }

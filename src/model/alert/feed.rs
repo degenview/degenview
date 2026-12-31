@@ -4,6 +4,7 @@
 use crate::i18n::datetime::weekday_month_day;
 use crate::i18n::tr;
 use crate::model::alert::AlertDomainEvent;
+use crate::model::timezone::utc_from_local_ms;
 use degenview_market_core::calendar::civil_from_days;
 use std::collections::HashSet;
 
@@ -98,28 +99,29 @@ const DAY_MS: i64 = 86_400_000;
 
 /// Buckets time-stamped items under "Today", "Yesterday" and dated headings, newest day
 /// first. Items inside a day keep the newest-first order of the whole list; an empty input
-/// gives no sections. `utc_offset_secs` is the viewer's offset from UTC.
+/// gives no sections. `utc_offset` is the viewer's offset from UTC at an instant.
 pub fn day_sections<T>(
     items: Vec<T>,
     date_ms: impl Fn(&T) -> i64,
     now_ms: i64,
-    utc_offset_secs: i64,
+    utc_offset: fn(i64) -> i64,
 ) -> Vec<DaySection<T>> {
-    let offset_ms = utc_offset_secs * 1_000;
-    let day_start = |ms: i64| (ms + offset_ms).div_euclid(DAY_MS) * DAY_MS - offset_ms;
-    let today = day_start(now_ms);
+    // Days are counted on the viewer's calendar: one with a clock change is not 24 hours long.
+    let day_of = |ms: i64| (ms + utc_offset(ms) * 1_000).div_euclid(DAY_MS);
+    let today = day_of(now_ms);
 
     let mut ordered = items;
     ordered.sort_by_key(|item| std::cmp::Reverse(date_ms(item)));
 
     let mut sections: Vec<DaySection<T>> = Vec::new();
     for item in ordered {
-        let day = day_start(date_ms(&item));
+        let day = day_of(date_ms(&item));
+        let day_start_ms = utc_from_local_ms(day * DAY_MS, utc_offset);
         match sections.last_mut() {
-            Some(section) if section.day_start_ms == day => section.items.push(item),
+            Some(section) if section.day_start_ms == day_start_ms => section.items.push(item),
             _ => sections.push(DaySection {
-                day_start_ms: day,
-                title: day_title(day, today, offset_ms),
+                day_start_ms,
+                title: day_title(day, today),
                 items: vec![item],
             }),
         }
@@ -127,22 +129,23 @@ pub fn day_sections<T>(
     sections
 }
 
-fn day_title(day_start_ms: i64, today_start_ms: i64, offset_ms: i64) -> String {
-    if day_start_ms == today_start_ms {
+/// `days` and `today` count days since the epoch on the viewer's calendar.
+fn day_title(days: i64, today: i64) -> String {
+    if days == today {
         return tr!("Today").to_owned();
     }
-    if day_start_ms == today_start_ms - DAY_MS {
+    if days == today - 1 {
         return tr!("Yesterday").to_owned();
     }
-    let days = (day_start_ms + offset_ms).div_euclid(DAY_MS);
     let (year, month, day) = civil_from_days(days);
-    let (today_year, ..) = civil_from_days((today_start_ms + offset_ms).div_euclid(DAY_MS));
+    let (today_year, ..) = civil_from_days(today);
     weekday_month_day((year, month, day), year != today_year)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::timezone::ChartTimezone;
 
     fn price_event(id: u64, at_ms: i64) -> AlertDomainEvent {
         AlertDomainEvent::PriceAlertTriggered {
@@ -218,7 +221,7 @@ mod tests {
             ("today-late", NOW - 1_000),
             ("last-year", NOW - 400 * DAY_MS),
         ];
-        let sections = day_sections(items, |item| item.1, NOW, 0);
+        let sections = day_sections(items, |item| item.1, NOW, |_| 0);
         let titles: Vec<&str> = sections.iter().map(|s| s.title.as_str()).collect();
         assert_eq!(
             titles,
@@ -242,23 +245,33 @@ mod tests {
         // 23:30 UTC on Jan 16 is already Jan 17 in UTC+2.
         let late = NOW - 12 * 3_600_000 - 1_800_000;
         assert_eq!(
-            day_sections(vec![late], |ms| *ms, NOW, 0)[0].title,
+            day_sections(vec![late], |ms| *ms, NOW, |_| 0)[0].title,
             "Yesterday"
         );
         assert_eq!(
-            day_sections(vec![late], |ms| *ms, NOW, 2 * 3_600)[0].title,
+            day_sections(vec![late], |ms| *ms, NOW, |_| 2 * 3_600)[0].title,
             "Today"
         );
         assert_eq!(
-            day_sections(vec![late], |ms| *ms, NOW, -5 * 3_600)[0].title,
+            day_sections(vec![late], |ms| *ms, NOW, |_| -5 * 3_600)[0].title,
+            "Yesterday"
+        );
+
+        // Berlin, Monday 2024-04-01: the Sunday before had 23 hours.
+        fn berlin(ms: i64) -> i64 {
+            ChartTimezone::Frankfurt.offset_at(ms).unwrap()
+        }
+        let sunday = 1_711_886_400_000;
+        assert_eq!(
+            day_sections(vec![sunday], |ms| *ms, sunday + DAY_MS, berlin)[0].title,
             "Yesterday"
         );
     }
 
     #[test]
     fn empty_input_has_no_sections_and_days_before_the_epoch_work() {
-        assert!(day_sections(Vec::<i64>::new(), |ms| *ms, NOW, 0).is_empty());
-        let sections = day_sections(vec![-1_000_i64], |ms| *ms, 0, 0);
+        assert!(day_sections(Vec::<i64>::new(), |ms| *ms, NOW, |_| 0).is_empty());
+        let sections = day_sections(vec![-1_000_i64], |ms| *ms, 0, |_| 0);
         assert_eq!(sections[0].title, "Yesterday");
         assert_eq!(sections[0].day_start_ms, -DAY_MS);
     }

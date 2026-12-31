@@ -10,7 +10,7 @@
 //! here lists; the parse keeps the prefix so callers can say so.
 
 use crate::DataSource;
-use crate::market::{crypto_cap, formula, grammar, well_known, yahoo_listing};
+use crate::market::{crypto_cap, formula, grammar, index, well_known, yahoo_listing};
 
 /// The US stock exchanges, whose listings Alpaca and Yahoo Finance both serve.
 pub const US_EXCHANGES: [&str; 7] = [
@@ -76,13 +76,39 @@ fn suffixed_ticker(suffix: &str, ticker: &str) -> String {
     format!("{}.{suffix}", bare.replace('.', "-"))
 }
 
+/// The National Stock Exchange's tickers with a hyphen.
+const NSE_HYPHENATED: [&str; 7] = [
+    "BAJAJ-AUTO",
+    "BOSCH-HCIL",
+    "CAMLIN-RE1",
+    "HCL-INSYS",
+    "KLBRENG-B",
+    "MCCHRLS-B",
+    "NAM-INDIA",
+];
+
+/// An NSE ticker as the exchange writes it. TradingView puts `_` for both a hyphen
+/// (`BAJAJ_AUTO`) and an ampersand (`M_M`): the hyphenated ones are few and listed, every other
+/// `_` stands for `&`.
+fn nse_ticker(ticker: &str) -> String {
+    let name = ticker.split('.').next().unwrap_or(ticker);
+    let hyphenated = NSE_HYPHENATED
+        .iter()
+        .any(|listed| listed.replace('-', "_").eq_ignore_ascii_case(name));
+    ticker.replace('_', if hyphenated { "-" } else { "&" })
+}
+
 /// A ticker written after `prefix`, as the provider that prefix names lists it: a stock
 /// exchange's tickers are spelled for the source, any other venue's are kept as written.
 pub fn listed_ticker(prefix: &str, source: DataSource, ticker: &str) -> String {
     if is_us_exchange(prefix) {
         us_ticker(source, ticker)
     } else if let Some(suffix) = yahoo_listing::suffix_of(prefix) {
-        suffixed_ticker(suffix, ticker)
+        match index::nse_index(ticker).filter(|_| suffix == "NS") {
+            Some(index) => index.symbol.to_owned(),
+            None if suffix == "NS" => suffixed_ticker(suffix, &nse_ticker(ticker)),
+            None => suffixed_ticker(suffix, ticker),
+        }
     } else {
         ticker.to_owned()
     }
@@ -182,6 +208,14 @@ mod tests {
             ("TSXV:DEF", "DEF.V"),
             ("TSX:", ""),
             ("TADAWUL:2222", "2222.SR"),
+            ("NSE:RELIANCE", "RELIANCE.NS"),
+            ("NSE:M&M", "M&M.NS"),
+            ("NSE:NIFTY", "^NSEI"),
+            ("nse:banknifty", "^NSEBANK"),
+            ("NSE:M_M", "M&M.NS"),
+            ("NSE:J_KBANK", "J&KBANK.NS"),
+            ("NSE:BAJAJ_AUTO", "BAJAJ-AUTO.NS"),
+            ("nse:nam_india.ns", "nam-india.NS"),
             ("tadawul: 1120.SR", "1120.SR"),
             ("BVC:ECOPETROL", "ECOPETROL.CL"),
             (" bvc : ECOPETROL.CL ", "ECOPETROL.CL"),
@@ -215,6 +249,7 @@ mod tests {
             ("BYBIT", DataSource::Bybit),
             ("BITGET", DataSource::Bitget),
             ("KUCOIN", DataSource::KuCoin),
+            ("BINGX", DataSource::BingX),
             ("GATEIO", DataSource::Gate),
             ("MEXC", DataSource::Mexc),
             ("MOEX", DataSource::Moex),
@@ -228,6 +263,8 @@ mod tests {
             ("ALPACA", DataSource::Alpaca),
             ("OANDA", DataSource::Oanda),
             ("TIINGO", DataSource::Tiingo),
+            ("TWELVEDATA", DataSource::TwelveData),
+            ("DXFEED", DataSource::DxFeed),
             ("POLYMARKET", DataSource::Polymarket),
             ("KALSHI", DataSource::Kalshi),
             ("CMC", DataSource::CoinMarketCap),
@@ -313,6 +350,8 @@ mod tests {
         // A stored key is already written apart, and a venue that joins them keeps its own.
         resolved("COINBASE:BTC-USD", DataSource::Coinbase, "BTC-USD");
         resolved("BINANCE:BTCUSDT.P", DataSource::Binance, "BTCUSDT.P");
+        resolved("BYBIT:BTCUSDT.P_OI", DataSource::Bybit, "BTCUSDT.P_OI");
+        resolved("BTCUSDT.P_OI", DataSource::Binance, "BTCUSDT.P_OI");
         // A token on its own, though it ends like a pair.
         resolved("COINBASE:WBTC", DataSource::Coinbase, "WBTC");
         // A typed name is not a script's: the importer and the picker keep what was written.

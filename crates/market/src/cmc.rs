@@ -4,7 +4,7 @@ use super::ports::credentials::Credentials;
 use super::ports::http::{Http, Request};
 use super::venue::Venue;
 use super::venue::candles::{Candles, NewestCandles};
-use super::venue::info::{Caching, VenueInfo};
+use super::venue::info::{Caching, OlderPages, VenueInfo};
 use super::venue::search::{Found, SymbolSearch};
 use crate::candles::downsample;
 use crate::error::{ErrorKind, ProviderError, Statuses};
@@ -316,6 +316,7 @@ impl SymbolSearch for CoinMarketCap {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::CoinMarketCap,
     caching: Caching::Never,
+    older_pages: OlderPages::Reuse,
     pace: None,
 };
 
@@ -398,7 +399,7 @@ impl CoinMarketCap {
         Ok(points)
     }
 
-    /// Settings ▸ CoinMarketCap ▸ Test Connection: one cheap authenticated-if-configured request.
+    /// Settings ▸ Market Data ▸ CoinMarketCap ▸ Test Connection: one cheap authenticated-if-configured request.
     pub fn test_connection(&self) -> Result<(), ProviderError> {
         self.fetch("/v3/fear-and-greed/latest", self.api_key().as_deref())
             .map(|_| ())

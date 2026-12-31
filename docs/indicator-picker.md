@@ -43,6 +43,11 @@ a portfolio card is not a target) through `apply_indicator_action`, so undo is o
   prediction market or a CoinMarketCap gauge, `DataSource::takes_indicators`), is blocked with the
   reason shown; blocked entries are dimmed and Return does nothing. The toolbar's Indicators button
   is disabled on such a chart too.
+- **A bundled indicator's source is the app's.** A chart stores a copy with its inputs and style, and
+  takes the shipped source again each time it is loaded (`PineInstance::take_bundled`), as it does
+  for a saved script, so a change to a bundled script reaches the charts that have it. Neither counts
+  as a layout change.
+
 ## In Pine Studio
 
 The bar's script button (⌃⌘S / Ctrl+B) opens it with the open script badged "In editor", and selected

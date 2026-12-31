@@ -49,6 +49,7 @@ impl Work<'_> {
                 revision: entry.revision,
                 origin_device: entry.origin_device.clone(),
                 modified_ms: entry.modified_ms,
+                server_modified_ms: entry.server_modified_ms,
                 payload,
             };
             if let Verdict::Accept(value) = validate(&record) {

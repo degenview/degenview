@@ -52,6 +52,7 @@ impl QuoteStream for Plan {
             host: "127.0.0.1".to_owned(),
             port: 1,
             subscribe: Vec::new(),
+            after: None,
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Frame,
         };
@@ -654,18 +655,13 @@ fn the_chart_of_the_workspace_that_is_shown_beats_one_that_is_not_at_the_cap() {
             ..Policy::default()
         },
     );
+    rig.hub.clock.stop();
     let (row, left, right) = (rig.reader(), rig.reader(), rig.reader());
     row.want(wants(Want::Row, &["ROW"]));
     // Both tabs have a focused chart; the names would give the plan to AAA.
     let renew = |feed: &TradeFeed, name: &str| feed.want(wants(Want::FocusedChart, &[name]));
-    let keep_showing = |shown: &TradeFeed, name: &str, shown_for: u64| {
-        let until = Instant::now() + Duration::from_millis(shown_for);
-        while Instant::now() < until {
-            renew(shown, name);
-            rig.hub.sync();
-            std::thread::sleep(Duration::from_millis(40));
-        }
-    };
+    // Long enough for what is not renewed to count as hidden.
+    let later = || rig.hub.clock.advance(Duration::from_millis(400));
     renew(&left, "AAA");
     renew(&right, "ZZZ");
     rig.hub.sync();
@@ -676,22 +672,23 @@ fn the_chart_of_the_workspace_that_is_shown_beats_one_that_is_not_at_the_cap() {
     );
 
     // The right tab is the one on screen: the left one stops renewing.
-    keep_showing(&right, "ZZZ", 700);
+    later();
+    renew(&right, "ZZZ");
+    rig.hub.sync();
     assert_eq!(rig.carried(), ["ROW", "ZZZ"]);
     assert_eq!(rig.hub.status(SOURCE).beyond_allowance, 1);
 
     // The left tab is brought back and the right one hidden: its wants win again.
-    keep_showing(&left, "AAA", 700);
+    later();
+    renew(&left, "AAA");
+    rig.hub.sync();
     assert_eq!(rig.carried(), ["AAA", "ROW"]);
 
     // Both on screen (two windows): the name decides again.
-    let until = Instant::now() + Duration::from_millis(300);
-    while Instant::now() < until {
-        renew(&left, "AAA");
-        renew(&right, "ZZZ");
-        rig.hub.sync();
-        std::thread::sleep(Duration::from_millis(40));
-    }
+    later();
+    renew(&left, "AAA");
+    renew(&right, "ZZZ");
+    rig.hub.sync();
     assert_eq!(rig.carried(), ["AAA", "ROW"]);
 }
 
@@ -704,10 +701,11 @@ fn a_hidden_workspaces_markets_stay_subscribed_while_there_is_room() {
             ..Policy::default()
         },
     );
+    rig.hub.clock.stop();
     let (hidden, shown) = (rig.reader(), rig.reader());
     hidden.want(wants(Want::FocusedChart, &["HID"]));
     shown.want(wants(Want::FocusedChart, &["SHOWN"]));
-    std::thread::sleep(Duration::from_millis(400));
+    rig.hub.clock.advance(Duration::from_millis(400));
     shown.want(wants(Want::FocusedChart, &["SHOWN"]));
     rig.sync();
     assert_eq!(rig.carried(), ["HID", "SHOWN"]);
@@ -1207,6 +1205,7 @@ mod fake_alpaca {
                     r#"{"action":"auth","key":"k","secret":"s"}"#.to_owned(),
                     serde_json::json!({"action": "subscribe", "trades": names}).to_string(),
                 ],
+                after: None,
                 max_data_silence: Duration::from_secs(60),
                 keepalive: Keepalive::Frame,
             };

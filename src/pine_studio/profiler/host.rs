@@ -8,13 +8,13 @@ use eframe::egui;
 
 use super::ProfileKey;
 use super::ui::Action;
+use crate::host::main_window_notify;
 use crate::i18n::tr;
 use crate::model::pine::script::{CompileStatus, ScriptType};
 use crate::pine_studio::PineStudio;
 use crate::pine_studio::commands::Cmd;
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::shortcut;
-use crate::ui::theme;
 use degenview_pine::profile::ProfileConfig;
 
 impl From<Action> for Cmd {
@@ -32,11 +32,9 @@ impl PineStudio {
     /// What a profile of the open script would have to be of to be current, now.
     fn profiler_key(&self) -> Option<ProfileKey> {
         let open = self.open.as_ref()?;
-        let run = self.preview.run_identity(
-            &open.editor.source,
-            crate::clock::now_ms(),
-            theme::is_light(),
-        );
+        let run = self
+            .preview
+            .run_identity(&open.editor.source, crate::clock::now_ms());
         Some(ProfileKey::new(&open.id, &open.editor.source, run))
     }
 
@@ -116,10 +114,7 @@ impl PineStudio {
             return;
         }
         let source = open.editor.source.clone();
-        let Some(feed) = self
-            .preview
-            .debug_feed(crate::clock::now_ms(), theme::is_light())
-        else {
+        let Some(feed) = self.preview.debug_feed(crate::clock::now_ms()) else {
             self.profiler.wait(tr!(
                 "The preview chart has no bars yet. Wait for it to load."
             ));
@@ -134,8 +129,8 @@ impl PineStudio {
         config.security_data = Some(Box::new(
             crate::host::pine::KlineSecurityDataProvider::default(),
         ));
-        let ctx = ctx.clone();
-        let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || ctx.request_repaint());
+        let done = main_window_notify(ctx);
+        let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || done.notify());
         // A refusal to start is kept by the profiler and shown in its place.
         let _ = self.profiler.begin(key, &source, feed.label, config, wake);
     }

@@ -104,17 +104,19 @@ impl fmt::Display for TvSymbol {
 
 /// The exchanges a pair missing from its own venue is looked for on, in order: the ones that
 /// trade real currencies first for a pair priced in one.
-pub fn substitutes(quote: &str) -> [DataSource; 11] {
+pub fn substitutes(quote: &str) -> [DataSource; 12] {
     use DataSource::{
-        Binance, Bitget, Bitstamp, Bitvavo, Bybit, Coinbase, Gate, Kraken, KuCoin, Mexc, Okx,
+        Binance, BingX, Bitget, Bitstamp, Bitvavo, Bybit, Coinbase, Gate, Kraken, KuCoin, Mexc, Okx,
     };
     if matches!(quote, "USD" | "EUR" | "GBP" | "CHF" | "CAD" | "AUD" | "JPY") {
         [
-            Coinbase, Kraken, Bitstamp, Bitvavo, Binance, Okx, Bybit, Bitget, KuCoin, Gate, Mexc,
+            Coinbase, Kraken, Bitstamp, Bitvavo, Binance, Okx, Bybit, Bitget, KuCoin, BingX, Gate,
+            Mexc,
         ]
     } else {
         [
-            Binance, Coinbase, Okx, Kraken, Bybit, Bitget, KuCoin, Gate, Mexc, Bitstamp, Bitvavo,
+            Binance, Coinbase, Okx, Kraken, Bybit, Bitget, KuCoin, BingX, Gate, Mexc, Bitstamp,
+            Bitvavo,
         ]
     }
 }
@@ -131,7 +133,7 @@ pub fn native_name(symbol: &TvSymbol) -> Option<(DataSource, String)> {
     if source == DataSource::Hyperliquid {
         return None;
     }
-    // Binance, Bybit and Bitget write a perpetual here as TradingView does, `BTCUSDT.P`.
+    // Binance, Bybit, Bitget and BingX write a perpetual here as TradingView does, `BTCUSDT.P`.
     let ticker = symbol.ticker().to_uppercase();
     if grammar::of(source).market(&ticker) == Market::Perpetual {
         return Some((source, ticker));
@@ -278,6 +280,8 @@ mod tests {
             ("CRYPTOCAP:BTC.D", "BTC.D"),
             ("CRYPTOCAP:ETH.D", "ETH.D"),
             ("CRYPTOCAP:USDT.D", "USDT.D"),
+            ("CRYPTOCAP:OTHERS", "OTHERS"),
+            ("CRYPTOCAP:OTHERS.D", "OTHERS.D"),
         ] {
             let symbol = symbol(tv);
             assert_eq!(symbol.source(), Some(DataSource::CryptoCap), "{tv}");
@@ -289,11 +293,7 @@ mod tests {
             );
         }
         // Dominances of other coins and the indices TradingView has more of are not in the list.
-        for text in [
-            "CRYPTOCAP:USDC.D",
-            "CRYPTOCAP:TOTALDEFI",
-            "CRYPTOCAP:OTHERS",
-        ] {
+        for text in ["CRYPTOCAP:USDC.D", "CRYPTOCAP:TOTALDEFI"] {
             assert_eq!(symbol(text).source(), Some(DataSource::CryptoCap));
             assert_eq!(native_name(&symbol(text)), None, "{text}");
         }
@@ -338,6 +338,7 @@ mod tests {
             ("BINANCE:BTCUSDT.P", DataSource::Binance),
             ("BYBIT:BTCUSDT.P", DataSource::Bybit),
             ("BITGET:BTCUSDT.P", DataSource::Bitget),
+            ("BINGX:BTCUSDT.P", DataSource::BingX),
         ] {
             let perp = symbol(text);
             assert!(perp.is_derivative(), "{text}");

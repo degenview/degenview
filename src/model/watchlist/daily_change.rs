@@ -48,6 +48,7 @@ impl DailyChange {
             | DataSource::Bybit
             | DataSource::Bitget
             | DataSource::KuCoin
+            | DataSource::BingX
             | DataSource::Gate
             | DataSource::Mexc
             | DataSource::Bitvavo
@@ -94,8 +95,7 @@ pub fn day_of(grid: Grid, now_ms: i64) -> i64 {
 
 /// Which candles a market's reference is read from, and how many: two daily candles for a day
 /// that turns at UTC midnight, and for a currency pair the hours since the close before its day,
-/// because Oanda cuts its daily candles at UTC midnight and TradingView's day turns at 17:00 New
-/// York.
+/// which turns at 17:00 New York: only they say whether the source's prices reach past it.
 pub fn reference_candles(grid: Grid, now_ms: i64) -> (Timeframe, usize) {
     match grid {
         Grid::Forex => {
