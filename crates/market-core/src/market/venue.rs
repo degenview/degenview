@@ -3,7 +3,7 @@
 //! its market when typed and a script can ask for it.
 //!
 //! A prefix is a provider's watchlist slug ([`DataSource::watchlist_slug`]), a US stock exchange
-//! or a Toronto one (`TSX`, `TSXV`) or the Saudi Exchange (`TADAWUL`), which only Yahoo Finance lists. A US exchange names a
+//! or one of the exchanges outside the US that Yahoo Finance charts by suffix (`yahoo_listing`). A US exchange names a
 //! listing, not a provider: the caller says who the user's US stocks come from (`us_stocks`:
 //! Alpaca once its keys are saved, else Yahoo Finance, which needs none).
 //! Anything else (POLONIEX, BITFINEX, HKEX) names a venue no provider
@@ -46,10 +46,17 @@ pub fn source_for_prefix(prefix: &str, us_stocks: DataSource) -> Option<DataSour
     if is_us_exchange(prefix) {
         return Some(us_stocks);
     }
-    if yahoo_listing::suffix_of(prefix).is_some() {
+    if yahoo_listing::is_exchange(prefix) {
         return Some(DataSource::Yahoo);
     }
     DataSource::from_watchlist_slug(prefix.trim())
+}
+
+/// The provider that lists `ticker` of the venue `prefix` names: [`source_for_prefix`]'s, and none
+/// where the ticker is no listing there ([`yahoo_listing::names_no_listing`]).
+pub fn source_for_ticker(prefix: &str, ticker: &str, us_stocks: DataSource) -> Option<DataSource> {
+    source_for_prefix(prefix, us_stocks)
+        .filter(|_| !yahoo_listing::names_no_listing(prefix, ticker))
 }
 
 /// A US exchange's ticker as `source` writes it: Yahoo Finance puts a share class after a hyphen
@@ -99,11 +106,14 @@ fn nse_ticker(ticker: &str) -> String {
 }
 
 /// A ticker written after `prefix`, as the provider that prefix names lists it: a stock
-/// exchange's tickers are spelled for the source, any other venue's are kept as written.
+/// exchange's tickers are spelled for the source, any other venue's and a ticker the exchange
+/// does not list ([`source_for_ticker`]) are kept as written.
 pub fn listed_ticker(prefix: &str, source: DataSource, ticker: &str) -> String {
     if is_us_exchange(prefix) {
         us_ticker(source, ticker)
-    } else if let Some(suffix) = yahoo_listing::suffix_of(prefix) {
+    } else if yahoo_listing::is_index_ticker(prefix, ticker) {
+        ticker.to_owned()
+    } else if let Some(suffix) = yahoo_listing::suffix_for(prefix, ticker) {
         match index::nse_index(ticker).filter(|_| suffix == "NS") {
             Some(index) => index.symbol.to_owned(),
             None if suffix == "NS" => suffixed_ticker(suffix, &nse_ticker(ticker)),
@@ -137,7 +147,7 @@ pub fn parse(text: &str, us_stocks: DataSource) -> Option<VenueQuery> {
     let (prefix, symbol) = text.split_once(':')?;
     let symbol = symbol.trim();
     Some(VenueQuery {
-        source: source_for_prefix(prefix, us_stocks),
+        source: source_for_ticker(prefix, symbol, us_stocks),
         prefix: prefix.trim().to_uppercase(),
         symbol: listed_ticker(prefix, us_stocks, symbol),
     })
@@ -200,7 +210,7 @@ mod tests {
     }
 
     #[test]
-    fn a_toronto_exchange_is_yahoos_ticker_with_a_suffix() {
+    fn an_exchange_abroad_is_yahoos_ticker_with_a_suffix() {
         for (text, symbol) in [
             ("TSX:RY", "RY.TO"),
             ("tsx: RY.TO", "RY.TO"),
@@ -220,11 +230,53 @@ mod tests {
             ("BVC:ECOPETROL", "ECOPETROL.CL"),
             (" bvc : ECOPETROL.CL ", "ECOPETROL.CL"),
             ("bvc:ecopetrol.cl", "ecopetrol.CL"),
+            ("XETR:SAP", "SAP.DE"),
+            ("MIL:ENI", "ENI.MI"),
+            ("BME:SAN", "SAN.MC"),
+            ("VIE:VOE", "VOE.VI"),
+            ("six: nesn", "nesn.SW"),
         ] {
             let query = parse(text).expect(text);
             assert_eq!(query.source, Some(DataSource::Yahoo), "{text}");
             assert_eq!(query.symbol, symbol, "{text}");
         }
+        // An index TradingView lists beside the shares is no listing of the exchange.
+        for text in ["XETR:DAX", "xetr: mdax", "SIX:SMI", "VIE:ATX", "BME:IBC"] {
+            let query = parse(text).expect(text);
+            assert_eq!(query.source, None, "{text}");
+            assert!(!query.symbol.contains('.'), "{text}: {}", query.symbol);
+            assert_eq!(resolve(text), None, "{text}");
+        }
+        assert_eq!(
+            resolve("SIX:DAX"),
+            Some((DataSource::Yahoo, "DAX.SW".to_owned()))
+        );
+    }
+
+    #[test]
+    fn a_euronext_ticker_says_which_of_its_cities_it_trades_in() {
+        for (text, symbol) in [
+            ("EURONEXT:ASML", "ASML.AS"),
+            ("euronext: mc", "mc.PA"),
+            ("EURONEXT:ABI", "ABI.BR"),
+            // A fund is listed too, and a suffix already written stays.
+            ("EURONEXT:CW8", "CW8.PA"),
+            ("EURONEXT:ASML.AS", "ASML.AS"),
+        ] {
+            assert_eq!(
+                resolve(text),
+                Some((DataSource::Yahoo, symbol.to_owned())),
+                "{text}"
+            );
+        }
+        // A ticker the list does not have is not guessed at.
+        let unknown = parse("EURONEXT:NOSUCH").expect("a prefix");
+        assert_eq!((unknown.source, &*unknown.symbol), (None, "NOSUCH"));
+        assert_eq!(resolve("EURONEXT:NOSUCH"), None);
+        // Nor is a suffix with no ticker before it a symbol.
+        assert_eq!(resolve("EURONEXT:.AS"), None);
+        // The prefix alone, while the ticker is still being typed, is Yahoo's.
+        assert_eq!(source("EURONEXT:"), Some(DataSource::Yahoo));
     }
 
     #[test]

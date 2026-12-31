@@ -612,9 +612,10 @@ impl DataSource {
     }
 
     /// The candle lengths of the market `symbol` names where they are not its listing's
-    /// ([`Self::natives`]), as shown on `grid`: an option contract has fewer, a future or currency
-    /// pair on an around-the-clock grid has the hour besides, and so does a share on the regular
-    /// session. `None` where the listing's are the market's.
+    /// ([`Self::natives`]), as shown on `grid`: an option contract has fewer, and so has a
+    /// listing abroad that Yahoo cuts some of elsewhere; a future or currency pair on an
+    /// around-the-clock grid has the hour besides, and so does a share on the regular session.
+    /// `None` where the listing's are the market's.
     pub(crate) fn own_natives(self, symbol: &str, grid: Grid) -> Option<&'static [Timeframe]> {
         if self.open_interest_of(symbol).is_some() {
             return Some(match self {
@@ -632,6 +633,11 @@ impl DataSource {
         // Alpaca serves a contract every length it serves a share.
         if self.option(symbol).is_some() {
             return Some(YAHOO_OPTION.as_slice());
+        }
+        if let Some(natives) =
+            crate::market::yahoo_listing::find(symbol).and_then(|listing| listing.natives)
+        {
+            return Some(natives);
         }
         // Yahoo's hours of an Indian index run from its 09:15 open, as the grid's do. A share's
         // there carry no volume in the opening hour (measured 2026-12-25), so they are folded from
@@ -847,10 +853,11 @@ impl DataSource {
     }
 
     /// How late the prices of `symbol` are published; `None` where they are current. A provider
-    /// has a default and a market may say otherwise (the entry of a listed index, future or
-    /// currency pair is authoritative, as for its hours). Not what [`Self::bars_are_real_time`] answers: that is whether a chart's
-    /// last close can price an order, which Alpaca's daily bars cannot on a free plan. The app
-    /// marks no delay for those, not knowing the plan.
+    /// has a default and a market may say otherwise (the entry of a listed index, future,
+    /// currency pair or listing abroad is authoritative, as for its hours). Not what
+    /// [`Self::bars_are_real_time`] answers: that is whether a chart's last close can price an
+    /// order, which Alpaca's daily bars cannot on a free plan. The app marks no delay for those,
+    /// not knowing the plan.
     pub fn data_delay(self, symbol: &str) -> Option<Duration> {
         // A formula is as late as its latest leg.
         if self == Self::Formula {
@@ -866,6 +873,11 @@ impl DataSource {
         // Interactive Brokers' options are as late as its shares: as the account subscribes.
         if self != Self::Ibkr && self.option(symbol).is_some() {
             return Some(option::DELAY);
+        }
+        if self == Self::Yahoo
+            && let Some(listing) = crate::market::yahoo_listing::find(symbol)
+        {
+            return listing.delay;
         }
         match self.index(symbol) {
             Some(index) => index.delay,
@@ -1069,10 +1081,10 @@ impl DataSource {
 
     /// Whether the bars of the market `symbol` names close on a clock a countdown can follow: the
     /// source's ([`Self::counts_down_bars`]), a Yahoo future or currency pair, whose day is the
-    /// forex trading day and whose hours are known ([`Self::trades_at`]), or a share, ETF or index
-    /// on a US or Toronto session, whose hours and days off are known too. Not an option, which
-    /// trades on past the close for some, nor a European or Saudi listing, a Vietnamese or Russian
-    /// share, whose exchanges' hours are not kept here.
+    /// forex trading day and whose hours are known ([`Self::trades_at`]), a share, ETF or index
+    /// on a US or Toronto session, whose hours and days off are known too, or a Yahoo listing or
+    /// index on its own exchange's hours. Not an option, which trades on past the close for some,
+    /// nor a Vietnamese or Russian share.
     pub fn counts_down_bars_of(self, symbol: &str) -> bool {
         let legs = self.legs(symbol);
         // A formula counts down where every leg's bars close on the UTC clock, and no leg needs
@@ -1093,12 +1105,15 @@ impl DataSource {
             || self.counted_schedule(symbol).is_some()
     }
 
-    /// The hours a countdown follows on an exchange of its own clock: India's National Stock
-    /// Exchange. Its holidays are not kept, so such a market also waits for a candle of the day
-    /// ([`Self::counts_down_from_todays_candle`]).
+    /// The hours a countdown follows on an exchange of its own clock: those of a Yahoo listing or
+    /// index abroad ([`Self::schedule`]). Their holidays are not kept, so such a market also waits
+    /// for a candle of the day ([`Self::counts_down_from_todays_candle`]). Vietnam's and Moscow's
+    /// shares have hours too, and no countdown.
     fn counted_schedule(self, symbol: &str) -> Option<&'static Schedule> {
-        self.schedule(symbol)
-            .filter(|hours| **hours == schedule::NSE)
+        let (held, name) = self.hours_market(symbol);
+        (held == Self::Yahoo)
+            .then(|| held.schedule(&name))
+            .flatten()
     }
 
     /// Whether a countdown to a bar of a day or shorter needs a candle of the current trading

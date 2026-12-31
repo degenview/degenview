@@ -534,6 +534,25 @@ mod tests {
         assert!(!fires_on("^GSPC", 46));
     }
 
+    /// A European listing's price is a quarter of an hour old when it arrives, Zurich's half an
+    /// hour: share or ETF, its alert judges it then. Toronto's is current.
+    #[test]
+    fn an_alert_on_a_late_listing_abroad_judges_its_price() {
+        for symbol in [
+            "ASML.AS",
+            "SAP.DE",
+            "DCAM.PA",
+            "ENI.MI",
+            "NESN.SW",
+            "2222.SR",
+            "ECOPETROL.CL",
+        ] {
+            assert!(fires_on(symbol, 15 * 60), "{symbol}");
+            assert!(!fires_on(symbol, 961), "{symbol}");
+        }
+        assert!(!fires_on("RY.TO", 15 * 60));
+    }
+
     /// A formula's quote says nothing of when it traded: it is current when it arrives, so an
     /// alert judges it.
     #[test]

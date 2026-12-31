@@ -11,6 +11,7 @@ pub mod custom;
 pub mod deriv;
 pub mod dxfeed_futures;
 pub mod emblem;
+pub mod euronext;
 pub mod feed;
 pub mod formula;
 pub mod grammar;

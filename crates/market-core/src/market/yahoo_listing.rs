@@ -1,5 +1,5 @@
-//! Yahoo Finance listings outside the US, named by suffix: ETFs on supported central-European
-//! exchanges, shares and ETFs on the Toronto exchanges (`.TO` the TSX, `.V` TSX Venture), shares
+//! Yahoo Finance listings outside the US, named by suffix: shares and ETFs on supported
+//! central-European exchanges and on the Toronto ones (`.TO` the TSX, `.V` TSX Venture), shares
 //! and funds on the Saudi Exchange (`.SR`, Tadawul), shares and funds on the Bolsa de Valores
 //! de Colombia (`.CL`, `BVC`) and on the National Stock Exchange of India (`.NS`, `NSE`).
 //!
@@ -10,11 +10,15 @@
 //! 09:15 open. The Saudi Exchange cuts its buckets on the Riyadh clock (`Grid::Zoned`), the Colombian one on
 //! Bogotá's, though its hours are New York's ([`schedule::BVC`]). The Toronto exchanges
 //! keep New York's hours on their own calendar (`Grid::Toronto`), which says when they trade. The
-//! European ones do not use the New York session: we normalize Yahoo's local-midnight daily stamps
-//! to UTC dates and use a weekday UTC grid, and their intraday candles are cut on UTC.
+//! European ones do not use the New York session: we normalize Yahoo's daily stamps (the
+//! exchange's open) to UTC dates and use a weekday UTC grid, and their intraday candles are cut on
+//! UTC.
 
+use crate::Timeframe;
 use crate::market::bucket::{BOGOTA_ZONE, Grid, KOLKATA_ZONE, RIYADH_ZONE};
+use crate::market::euronext;
 use crate::market::schedule::{self, Clock, Schedule};
+use std::time::Duration;
 
 /// Which days a listing's session statistics count, and so what a screen says of them. Every
 /// row names one, so a new market cannot take another's words by default.
@@ -32,16 +36,17 @@ pub enum SessionDays {
     Kolkata,
 }
 
-/// What becomes of the one more price, with no volume, that Yahoo stamps at the moment a session
-/// shuts, in an intraday answer.
+/// What becomes of the one more price, with no volume, that Yahoo stamps where a session shuts, in
+/// an intraday answer.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ClosingPrint {
     /// None is stamped.
     Absent,
     /// It closes the session's last candle.
     Closes,
-    /// It is in no candle: an exchange's official closing price that TradingView's intraday
-    /// candles do not take either.
+    /// It is in no candle: the official closing price, which TradingView's intraday candles do
+    /// not take either, and which Yahoo has for the newest day alone. A row with volume after the
+    /// close is a trade and stays ([`Schedule::is_after_close`]).
     LeftOut,
 }
 
@@ -50,7 +55,8 @@ pub enum ClosingPrint {
 pub struct Listing {
     /// What its prices are in.
     pub currency: &'static str,
-    /// The exchange as TradingView names it, where the app knows it.
+    /// The exchange as TradingView names it, where the app knows it. One name can stand for
+    /// several rows (`EURONEXT`), and then the ticker says which ([`suffix_for`]).
     pub exchange: Option<&'static str>,
     /// Where its days, weeks and intraday buckets are cut.
     pub grid: Grid,
@@ -59,24 +65,69 @@ pub struct Listing {
     /// Whether its shares are charted, and not its ETFs alone.
     pub shares: bool,
     pub closing_print: ClosingPrint,
+    /// The candle lengths Yahoo cuts where [`Self::grid`] does, shortest first, where they are not
+    /// all it has (`DataSource::natives`).
+    pub natives: Option<&'static [Timeframe]>,
+    /// How late its prices are published (`DataSource::data_delay`); `None` where that was not
+    /// looked into, or they are current.
+    pub delay: Option<Duration>,
     /// What a day of it is in session statistics.
     pub days: SessionDays,
 }
 
-const EUROPE: Listing = Listing {
+const fn minutes(count: u64) -> Option<Duration> {
+    Some(Duration::from_secs(count * 60))
+}
+
+/// Paris, Amsterdam and Brussels, one exchange to TradingView.
+///
+/// Every European exchange here is 15 minutes late: its quotes were 900 to 946 s old at the least
+/// while open (2026-12-29 and 30). Yahoo's list of exchanges
+/// (<https://help.yahoo.com/kb/SLN2310.html>) says 20 for Milan and 30 for Zurich, which is not what
+/// arrives.
+const EURONEXT: Listing = Listing {
     currency: "EUR",
-    exchange: None,
+    exchange: Some("EURONEXT"),
     grid: Grid::WeekdayUtc,
     schedule: Some(&schedule::CENTRAL_EUROPE),
-    shares: false,
-    closing_print: ClosingPrint::Absent,
+    shares: true,
+    closing_print: ClosingPrint::LeftOut,
+    natives: None,
+    delay: minutes(15),
     days: SessionDays::CentralEurope,
+};
+
+const XETRA: Listing = Listing {
+    exchange: Some("XETR"),
+    ..EURONEXT
+};
+
+const MILAN: Listing = Listing {
+    exchange: Some("MIL"),
+    ..EURONEXT
+};
+
+const MADRID: Listing = Listing {
+    exchange: Some("BME"),
+    ..EURONEXT
+};
+
+const VIENNA: Listing = Listing {
+    exchange: Some("VIE"),
+    natives: Some(&VIENNA_NATIVES),
+    ..EURONEXT
 };
 
 const SWITZERLAND: Listing = Listing {
     currency: "CHF",
-    ..EUROPE
+    exchange: Some("SIX"),
+    ..EURONEXT
 };
+
+/// Yahoo counts Vienna's candles from 08:55, so its half hour stamped 08:55 holds 09:00 to 09:25
+/// and its quarter hours are as far off (measured 2026-12-27, `VOE.VI` and `EBS.VI`). Five minutes
+/// is the longest length whose cuts are the clock's; the longer ones fold from it.
+const VIENNA_NATIVES: [Timeframe; 3] = [Timeframe::MINUTE_1, Timeframe::MINUTE_5, Timeframe::DAY_1];
 
 const TSX: Listing = Listing {
     currency: "CAD",
@@ -85,6 +136,8 @@ const TSX: Listing = Listing {
     schedule: None,
     shares: true,
     closing_print: ClosingPrint::Absent,
+    natives: None,
+    delay: None,
     days: SessionDays::Toronto,
 };
 
@@ -100,6 +153,9 @@ const TADAWUL: Listing = Listing {
     schedule: Some(&schedule::TADAWUL),
     shares: true,
     closing_print: ClosingPrint::Closes,
+    natives: None,
+    // Its quotes arrived 901 s old at the least (`2222.SR`, `1120.SR` and `2010.SR`, 2026-12-30).
+    delay: minutes(15),
     days: SessionDays::Riyadh,
 };
 
@@ -110,6 +166,10 @@ const BVC: Listing = Listing {
     schedule: Some(&schedule::BVC),
     shares: true,
     closing_print: ClosingPrint::Absent,
+    natives: None,
+    // Yahoo's list says 20 minutes; its quotes arrived 918 s old at the least (`ECOPETROL.CL` and
+    // `GEB.CL`, 2026-12-29).
+    delay: minutes(15),
     days: SessionDays::Bogota,
 };
 
@@ -120,18 +180,20 @@ const NSE: Listing = Listing {
     schedule: Some(&schedule::NSE),
     shares: true,
     closing_print: ClosingPrint::LeftOut,
+    natives: None,
+    delay: None,
     days: SessionDays::Kolkata,
 };
 
 /// The supported suffixes and what each says of its market.
 const LISTINGS: [(&str, Listing); 13] = [
-    ("PA", EUROPE),
-    ("DE", EUROPE),
-    ("AS", EUROPE),
-    ("MI", EUROPE),
-    ("MC", EUROPE),
-    ("BR", EUROPE),
-    ("VI", EUROPE),
+    ("PA", EURONEXT),
+    ("DE", XETRA),
+    ("AS", EURONEXT),
+    ("MI", MILAN),
+    ("MC", MADRID),
+    ("BR", EURONEXT),
+    ("VI", VIENNA),
     ("SW", SWITZERLAND),
     ("TO", TSX),
     ("V", TSX_VENTURE),
@@ -140,17 +202,70 @@ const LISTINGS: [(&str, Listing); 13] = [
     ("NS", NSE),
 ];
 
-/// The suffix Yahoo writes after a ticker of `exchange`, an exchange as TradingView names it.
-pub fn suffix_of(exchange: &str) -> Option<&'static str> {
+/// Index tickers TradingView lists under the name of an exchange above, beside its shares: the DAX,
+/// MDAX, TecDAX and SDAX, the SMI, the ATX and the IBEX 35. With the suffix they name nothing.
+const INDEX_TICKERS: [(&str, &str); 7] = [
+    ("XETR", "DAX"),
+    ("XETR", "MDAX"),
+    ("XETR", "TDXP"),
+    ("XETR", "SDXP"),
+    ("SIX", "SMI"),
+    ("VIE", "ATX"),
+    ("BME", "IBC"),
+];
+
+/// Whether `ticker` is an index and no share on `exchange`, both as TradingView names them.
+pub fn is_index_ticker(exchange: &str, ticker: &str) -> bool {
+    INDEX_TICKERS.iter().any(|(listed_on, index)| {
+        listed_on.eq_ignore_ascii_case(exchange.trim()) && index.eq_ignore_ascii_case(ticker.trim())
+    })
+}
+
+/// Whether `exchange`, as TradingView names it, is one of the listings here.
+pub fn is_exchange(exchange: &str) -> bool {
+    is_shared_exchange(exchange) || suffix_of(exchange).is_some()
+}
+
+/// Whether the name stands for several suffixes, so that only the ticker says which: `EURONEXT`
+/// is Paris, Amsterdam and Brussels ([`euronext`]).
+pub fn is_shared_exchange(exchange: &str) -> bool {
+    EURONEXT
+        .exchange
+        .is_some_and(|name| name.eq_ignore_ascii_case(exchange.trim()))
+}
+
+/// Whether `ticker` names no listing of `exchange`: an index TradingView puts among its shares, or
+/// a Euronext ticker the app's list does not have, which is not guessed at. A prefix with nothing
+/// after it yet names none either way.
+pub fn names_no_listing(exchange: &str, ticker: &str) -> bool {
+    let unlisted = is_shared_exchange(exchange)
+        && !ticker.trim().is_empty()
+        && euronext::suffix(ticker).is_none();
+    unlisted || is_index_ticker(exchange, ticker)
+}
+
+/// The suffix Yahoo writes after `ticker` on `exchange`, an exchange as TradingView names it.
+pub fn suffix_for(exchange: &str, ticker: &str) -> Option<&'static str> {
+    if is_shared_exchange(exchange) {
+        euronext::suffix(ticker)
+    } else {
+        suffix_of(exchange)
+    }
+}
+
+/// The one suffix of `exchange`; `None` for a name several rows share.
+fn suffix_of(exchange: &str) -> Option<&'static str> {
     let exchange = exchange.trim();
-    LISTINGS
+    let mut suffixes = LISTINGS
         .iter()
-        .find(|(_, listing)| {
+        .filter(|(_, listing)| {
             listing
                 .exchange
                 .is_some_and(|name| name.eq_ignore_ascii_case(exchange))
         })
-        .map(|(suffix, _)| *suffix)
+        .map(|(suffix, _)| *suffix);
+    let suffix = suffixes.next()?;
+    suffixes.next().is_none().then_some(suffix)
 }
 
 /// The listing `symbol`'s suffix names; `None` for a US symbol, an unsupported suffix and no
@@ -191,7 +306,8 @@ pub fn currency(symbol: &str) -> Option<&'static str> {
 }
 
 /// The UTC midnight of the local trading date to which a European listing's daily candle belongs:
-/// Yahoo stamps it at its local midnight. `None` for any other symbol.
+/// Yahoo stamps it at the exchange's open (09:00, Vienna's 08:55, 08:00 on a few of Xetra's days).
+/// `None` for any other symbol.
 pub fn day_open_ms(symbol: &str, stamp_ms: i64) -> Option<i64> {
     find(symbol).filter(|listing| listing.grid == Grid::WeekdayUtc)?;
     Some(Clock::CentralEurope.local_ms(stamp_ms).div_euclid(DAY_MS) * DAY_MS)
@@ -201,7 +317,8 @@ const DAY_MS: i64 = 86_400_000;
 
 #[cfg(test)]
 mod tests {
-    use super::{BOGOTA_ZONE, Grid, RIYADH_ZONE, currency, schedule};
+    use super::{BOGOTA_ZONE, ClosingPrint, Grid, RIYADH_ZONE, currency, schedule};
+    use crate::Timeframe;
 
     const DAY_MS: i64 = 86_400_000;
     const HOUR_MS: i64 = 3_600_000;
@@ -218,6 +335,73 @@ mod tests {
         }
         assert_eq!(currency("SPY"), None);
         assert_eq!(currency("EWJ.T"), None);
+    }
+
+    #[test]
+    fn a_european_suffix_names_its_exchange_and_charts_its_shares() {
+        use super::{find, suffix_of};
+        for (symbol, exchange, currency, suffix) in [
+            ("ASML.AS", "EURONEXT", "EUR", None),
+            ("MC.PA", "EURONEXT", "EUR", None),
+            ("ABI.BR", "EURONEXT", "EUR", None),
+            ("SAP.DE", "XETR", "EUR", Some("DE")),
+            ("ENI.MI", "MIL", "EUR", Some("MI")),
+            ("SAN.MC", "BME", "EUR", Some("MC")),
+            ("VOE.VI", "VIE", "EUR", Some("VI")),
+            ("NESN.SW", "SIX", "CHF", Some("SW")),
+        ] {
+            let listing = find(symbol).expect(symbol);
+            assert!(listing.shares, "{symbol}");
+            assert_eq!(listing.exchange, Some(exchange), "{symbol}");
+            assert_eq!(listing.currency, currency, "{symbol}");
+            assert_eq!(listing.grid, Grid::WeekdayUtc, "{symbol}");
+            assert_eq!(
+                listing.schedule,
+                Some(&schedule::CENTRAL_EUROPE),
+                "{symbol}"
+            );
+            assert_eq!(listing.closing_print, ClosingPrint::LeftOut, "{symbol}");
+            assert_eq!(suffix_of(exchange), suffix, "{symbol}");
+        }
+        // Exchanges whose data was not checked stay out: London, Frankfurt's floor, Stockholm,
+        // Copenhagen, Helsinki, Lisbon, Dublin and Oslo.
+        for symbol in [
+            "VOD.L",
+            "SAP.F",
+            "VOLV-B.ST",
+            "NOVO-B.CO",
+            "NOKIA.HE",
+            "EDP.LS",
+            "RYA.IR",
+            "EQNR.OL",
+        ] {
+            assert_eq!(find(symbol), None, "{symbol}");
+        }
+    }
+
+    /// Lengths Yahoo cuts off the grid are asked of no exchange: Vienna's longer ones fold.
+    #[test]
+    fn vienna_folds_every_longer_candle_from_five_minutes() {
+        use crate::{DataSource, VenueSymbol};
+        let base = |symbol: &str, length| {
+            VenueSymbol::new(DataSource::Yahoo, symbol)
+                .plan(length)
+                .expect(symbol)
+                .base()
+        };
+        for length in [
+            Timeframe::MINUTE_15,
+            Timeframe::MINUTE_30,
+            Timeframe::HOUR_1,
+            Timeframe::HOUR_4,
+        ] {
+            assert_eq!(base("VOE.VI", length), Timeframe::MINUTE_5, "{length}");
+        }
+        for length in [Timeframe::MINUTE_1, Timeframe::MINUTE_5, Timeframe::DAY_1] {
+            assert_eq!(base("VOE.VI", length), length, "{length}");
+        }
+        assert_eq!(base("SAP.DE", Timeframe::MINUTE_30), Timeframe::MINUTE_30);
+        assert_eq!(base("SAP.DE", Timeframe::HOUR_1), Timeframe::MINUTE_30);
     }
 
     #[test]
@@ -280,7 +464,7 @@ mod tests {
         assert_eq!(listing.grid, Grid::Zoned(&RIYADH_ZONE));
         assert_eq!(listing.schedule, Some(&schedule::TADAWUL));
         assert!(listing.shares);
-        assert_eq!(listing.closing_print, super::ClosingPrint::Closes);
+        assert_eq!(listing.closing_print, ClosingPrint::Closes);
         assert_eq!(currency("1120.sr"), Some("SAR"));
         assert_eq!(suffix_of("tadawul"), Some("SR"));
         assert_eq!(find("2222"), None);
@@ -312,8 +496,8 @@ mod tests {
     #[test]
     fn a_daily_stamp_around_the_clock_changes_keeps_its_trading_date() {
         let day = crate::calendar::days_from_civil;
-        // Monday 30 March 2026, the day after summer time began: local midnight is 22:00 UTC the
-        // evening before, and the exchange's open 07:00 UTC.
+        // Monday 30 March 2026, the day after summer time began: the exchange's open is 07:00 UTC,
+        // and its midnight, the day's edge, 22:00 UTC the evening before.
         for stamp in [
             day(2026, 3, 30) * DAY_MS - 2 * HOUR_MS,
             day(2026, 3, 30) * DAY_MS + 7 * HOUR_MS,

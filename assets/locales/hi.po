@@ -11371,6 +11371,10 @@ msgstr "अनुमति नहीं"
 msgid "Not an index DegenView charts"
 msgstr "यह ऐसा इंडेक्स नहीं जिसका चार्ट DegenView दिखाता हो"
 
+#: src/model/watchlist/text.rs
+msgid "Not a Paris, Amsterdam or Brussels listing DegenView knows"
+msgstr "यह पेरिस, एम्स्टर्डम या ब्रसेल्स की ऐसी लिस्टिंग नहीं जिसे DegenView जानता हो"
+
 #: src/pine_studio/ai/host.rs
 msgid "Not applied automatically: {reason}"
 msgstr "अपने-आप लागू नहीं किया गया: {reason}"

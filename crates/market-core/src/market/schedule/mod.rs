@@ -88,23 +88,29 @@ impl Schedule {
             .is_some_and(|open| self.clock.local_ms(now_ms) < date * DAY_MS + open)
     }
 
-    /// The last session close after `from_ms` and no later than a session of a date before
-    /// `to_ms`: where the trading of a bar that runs from one to the other ends. `None` where no
-    /// session of those dates closes after `from_ms`.
+    /// The close of the last session that shuts after `from_ms` and opens before `to_ms`: where
+    /// the trading of a bar that runs from one to the other ends, or a later instant if that
+    /// session outlasts it. `None` where there is no such session.
     pub fn last_close_ms(&self, from_ms: i64, to_ms: i64) -> Option<i64> {
         let from = self.clock.local_ms(from_ms);
-        let last = self.clock.local_ms(to_ms - 1);
-        let close = (from.div_euclid(DAY_MS)..=last.div_euclid(DAY_MS))
+        // A bar cut on another clock can end early on the exchange's next date, before that
+        // date's session opens.
+        let to = self.clock.local_ms(to_ms);
+        let close = (from.div_euclid(DAY_MS)..=to.div_euclid(DAY_MS))
             .flat_map(|date| {
                 let day = 1 << (date + 3).rem_euclid(7);
                 self.windows
                     .iter()
-                    .filter(move |window| window.days & day != 0)
+                    .filter(move |window| {
+                        window.days & day != 0 && date * DAY_MS + window.open < to
+                    })
                     .map(move |window| date * DAY_MS + window.close)
             })
             .filter(|close| *close > from)
             .max()?;
-        Some(from_ms + (close - from))
+        // The clock may have been put forward or back since `from_ms`, as within a month.
+        let near = from_ms + (close - from);
+        Some(close - (self.clock.local_ms(near) - near))
     }
 
     /// How much of its week the exchange trades.
@@ -136,6 +142,15 @@ impl Schedule {
             .iter()
             .flat_map(|window| [window.open, window.close])
             .fold(clock, gcd)
+    }
+
+    /// Whether the date that holds `t_ms` has had a session shut by then and none trades. A day
+    /// the week does not name (a special weekend session) has none.
+    pub fn is_after_close(&self, t_ms: i64) -> bool {
+        !self.is_open(t_ms)
+            && self
+                .sessions_at(t_ms)
+                .any(|(window, into_day)| into_day >= window.close)
     }
 
     /// Whether a session shuts at the very moment `t_ms`.

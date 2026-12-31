@@ -14372,6 +14372,10 @@ msgstr ""
 msgid "Not an index DegenView charts"
 msgstr ""
 
+#: src/model/watchlist/text.rs
+msgid "Not a Paris, Amsterdam or Brussels listing DegenView knows"
+msgstr ""
+
 #: src/pine_studio/ai/host.rs
 msgid "Not applied automatically: {reason}"
 msgstr ""

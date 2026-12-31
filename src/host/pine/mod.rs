@@ -785,6 +785,9 @@ mod tests {
             settle_ms_of("YAHOO:^VIX@renko(traditional,1,false,close)"),
             Some(current + 15 * 60_000)
         );
+        assert_eq!(settle_ms_of("YAHOO:SAP.DE"), Some(current + 15 * 60_000));
+        assert_eq!(settle_ms_of("YAHOO:2222.SR"), Some(current + 15 * 60_000));
+        assert_eq!(settle_ms_of("YAHOO:RY.TO"), Some(current));
         assert_eq!(settle_ms_of("COINGECKO:bitcoin"), None);
     }
 
@@ -812,9 +815,11 @@ mod tests {
         // Five minutes after the last candle closed by the clock.
         let now = 7 * MINUTE;
         let late = construct(&renko("YAHOO:^VIX"), candles.clone(), now);
+        let share = construct(&renko("YAHOO:SAP.DE"), candles.clone(), now);
         let current = construct(&renko("YAHOO:^GSPC"), candles.clone(), now);
         let forming = construct(&renko("YAHOO:^GSPC"), candles, MINUTE + 1);
         assert_eq!(late, forming);
+        assert_eq!(share, forming);
         assert_ne!(late, current);
     }
 

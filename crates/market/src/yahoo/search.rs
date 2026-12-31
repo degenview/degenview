@@ -279,7 +279,7 @@ mod tests {
     }
 
     #[test]
-    fn a_recognized_foreign_etf_is_a_search_hit_but_a_foreign_share_is_not() {
+    fn a_listing_on_an_exchange_the_app_does_not_know_is_no_search_hit() {
         let body = r#"{"quotes":[
             {"symbol":"DCAM.PA","shortname":"Ducalion Capital Acquisition","quoteType":"ETF","exchange":"PAR","currency":"EUR"},
             {"symbol":"VOD.L","shortname":"Vodafone Group","quoteType":"EQUITY","exchange":"LSE","currency":"GBP"}]}"#;
@@ -308,6 +308,34 @@ mod tests {
         assert_eq!(kept, ["AAPL", "DCAM.PA"]);
         assert!(is_foreign_listing("DCAM.PA"));
         assert!(!is_foreign_listing("BRK.B"));
+    }
+
+    /// As Yahoo answered `asml`, `lvmh` and `nestle` on 2026-12-27: search names no currency, and a
+    /// company comes back once for every exchange that lists it.
+    #[test]
+    fn european_shares_are_hits_with_their_exchange() {
+        let body = r#"{"quotes":[
+            {"symbol":"ASML","longname":"ASML Holding N.V.","quoteType":"EQUITY","exchange":"NMS"},
+            {"symbol":"ASML.AS","longname":"ASML Holding N.V.","quoteType":"EQUITY","exchange":"AMS"},
+            {"symbol":"ASME.DE","longname":"ASML Holding N.V.","quoteType":"EQUITY","exchange":"GER"},
+            {"symbol":"MOH.F","shortname":"LVMH MOET HENNESSY VUITTON SE","quoteType":"EQUITY","exchange":"FRA"},
+            {"symbol":"MOH.MU","shortname":"LVMH MOET HENNESSY VUITTON SE","quoteType":"EQUITY","exchange":"MUN"},
+            {"symbol":"0QR4.IL","longname":"Nestlé S.A.","quoteType":"EQUITY","exchange":"IOB"},
+            {"symbol":"NESN.SW","longname":"Nestlé S.A.","quoteType":"EQUITY","exchange":"EBS"}]}"#;
+        let hits = parse_hits(body).expect("hits");
+        let symbols: Vec<_> = hits.iter().map(|hit| hit.full_symbol.as_str()).collect();
+        assert_eq!(symbols, ["ASML", "ASML.AS", "ASME.DE", "NESN.SW"]);
+        assert!(hits.iter().all(|hit| !hit.etf));
+        for (ticker, exchange) in [
+            ("ASML.AS", "EURONEXT"),
+            ("ASME.DE", "XETR"),
+            ("NESN.SW", "SIX"),
+        ] {
+            let listing = parse_listing(body, ticker)
+                .expect("answer")
+                .expect("listed");
+            assert_eq!(listing.exchange.as_deref(), Some(exchange), "{ticker}");
+        }
     }
 
     /// As Yahoo answered `RY.TO`, `VDY` and `RY` on 2026-12-10: search names no currency, and the
@@ -477,8 +505,8 @@ mod tests {
             .expect("answer")
             .expect("listed");
         assert_eq!(spy.exchange.as_deref(), Some("AMEX"));
-        // A London listing and an unknown ticker are no listing.
-        assert_eq!(parse_listing(SEARCH, "APC.DE").expect("answer"), None);
+        // A listing on Frankfurt's floor and an unknown ticker are no listing.
+        assert_eq!(parse_listing(SEARCH, "APC.F").expect("answer"), None);
         assert_eq!(parse_listing(SEARCH, "NOPE").expect("answer"), None);
 
         let paris = r#"{"quotes":[{"symbol":"DCAM.PA","longname":"Amundi ETF",
@@ -487,6 +515,6 @@ mod tests {
             .expect("answer")
             .expect("listed");
         assert_eq!(listing.company, "Amundi ETF");
-        assert_eq!(listing.exchange, None);
+        assert_eq!(listing.exchange.as_deref(), Some("EURONEXT"));
     }
 }

@@ -21,6 +21,8 @@ use std::time::Duration;
 /// How long after the regular close a stock's bars may still change: a Basic account gets the
 /// consolidated tape 15 minutes late, and late trades follow.
 const SETTLING_MS: i64 = 20 * 60_000;
+/// How long after a late market's last bar has arrived it may still change.
+const LATE_TRADES_MS: i64 = 5 * 60_000;
 
 /// How often a source is asked for candles that cannot change but for a late correction. Well
 /// under the 30 seconds after which paper trading refuses an order's price, the strictest of the
@@ -204,15 +206,20 @@ impl DataSource {
             return held.bars_are_settled(&name, shown, now_ms);
         }
         let grid = self.session_grid(symbol, shown);
+        // A market can be later than that: its last bars have yet to arrive.
+        let settling = self
+            .bars_delay(symbol, shown)
+            .map_or(0, |delay| delay.as_millis() as i64 + LATE_TRADES_MS)
+            .max(SETTLING_MS);
         // An exchange with hours of its own keeps those, not New York's.
         if let Some(schedule) = self.schedule(symbol) {
-            return !(schedule.is_open(now_ms) || schedule.is_open(now_ms - SETTLING_MS));
+            return !(schedule.is_open(now_ms) || schedule.is_open(now_ms - settling));
         }
         if !grid.is_us_session() {
             return false;
         }
         let day = grid.session_day(now_ms);
-        let moving = grid.day_open_ms(day)..grid.day_close_ms(day) + SETTLING_MS;
+        let moving = grid.day_open_ms(day)..grid.day_close_ms(day) + settling;
         !(grid.exchanges().is_trading_day(day) && moving.contains(&now_ms))
     }
 
@@ -445,6 +452,26 @@ mod tests {
         assert!(settled("2026-11-28T12:00:00Z"));
         // Summer time: the session is an hour earlier in UTC.
         assert!(!settled("2026-07-06T07:00:00Z"));
+    }
+
+    /// Zurich's last bars arrive half an hour after its close, 16:30 UTC in winter, Milan's twenty
+    /// minutes after.
+    #[test]
+    fn a_late_markets_bars_are_not_settled_before_they_have_arrived() {
+        for (symbol, moving, settled) in [
+            ("NESN.SW", "2026-11-30T16:49:59Z", "2026-11-30T16:50:00Z"),
+            ("ENI.MI", "2026-11-30T16:49:59Z", "2026-11-30T16:50:00Z"),
+        ] {
+            let is_settled = |text: &str| {
+                DataSource::Yahoo.bars_are_settled(
+                    symbol,
+                    SessionMode::Regular,
+                    parse_iso8601(text).unwrap(),
+                )
+            };
+            assert!(!is_settled(moving), "{symbol}");
+            assert!(is_settled(settled), "{symbol}");
+        }
     }
 
     #[test]

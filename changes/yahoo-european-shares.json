@@ -1,0 +1,44 @@
+[
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "Shares on European exchanges, such as ASML.AS, MC.PA, SAP.DE and NESN.SW, can be searched, charted and watched through Yahoo Finance with no key: Amsterdam, Paris, Brussels, Xetra, Milan, Madrid, Vienna and Zurich.",
+      "de": "Aktien an europäischen Börsen wie ASML.AS, MC.PA, SAP.DE und NESN.SW lassen sich über Yahoo Finance ohne Schlüssel suchen, darstellen und beobachten: Amsterdam, Paris, Brüssel, Xetra, Mailand, Madrid, Wien und Zürich.",
+      "es": "Las acciones de bolsas europeas, como ASML.AS, MC.PA, SAP.DE y NESN.SW, se pueden buscar, graficar y seguir mediante Yahoo Finance, sin clave: Ámsterdam, París, Bruselas, Xetra, Milán, Madrid, Viena y Zúrich.",
+      "hi": "यूरोपीय एक्सचेंजों के शेयर, जैसे ASML.AS, MC.PA, SAP.DE और NESN.SW, अब Yahoo Finance से बिना किसी कुंजी के खोजे, चार्ट किए और वॉच किए जा सकते हैं: एम्स्टर्डम, पेरिस, ब्रसेल्स, Xetra, मिलान, मैड्रिड, वियना और ज़्यूरिख।",
+      "pl": "Akcje z giełd europejskich, takie jak ASML.AS, MC.PA, SAP.DE i NESN.SW, można wyszukiwać, wyświetlać na wykresach i obserwować przez Yahoo Finance, bez klucza: Amsterdam, Paryż, Bruksela, Xetra, Mediolan, Madryt, Wiedeń i Zurych.",
+      "ru": "Акции европейских бирж, например ASML.AS, MC.PA, SAP.DE и NESN.SW, можно искать, открывать на графиках и отслеживать через Yahoo Finance без ключа: Амстердам, Париж, Брюссель, Xetra, Милан, Мадрид, Вена и Цюрих.",
+      "zh": "现在无需密钥即可通过 Yahoo Finance 搜索、查看图表并关注欧洲交易所的股票，例如 ASML.AS、MC.PA、SAP.DE 和 NESN.SW：阿姆斯特丹、巴黎、布鲁塞尔、Xetra、米兰、马德里、维也纳和苏黎世。",
+      "zh-Hant": "現在無需金鑰即可透過 Yahoo Finance 搜尋、查看圖表並關注歐洲交易所的股票，例如 ASML.AS、MC.PA、SAP.DE 和 NESN.SW：阿姆斯特丹、巴黎、布魯塞爾、Xetra、米蘭、馬德里、維也納和蘇黎世。"
+    }
+  },
+  {
+    "kind": "fixed-rc",
+    "rank": 2,
+    "text": {
+      "en": "Intraday charts of European ETFs from Yahoo Finance no longer end the newest day with an extra flat candle after the close.",
+      "de": "Intraday-Charts europäischer ETFs von Yahoo Finance enden am neuesten Tag nicht mehr mit einer zusätzlichen flachen Kerze nach Handelsschluss.",
+      "es": "Los gráficos intradía de los ETF europeos de Yahoo Finance ya no terminan el día más reciente con una vela plana de más tras el cierre.",
+      "hi": "Yahoo Finance के यूरोपीय ETF के इंट्राडे चार्ट में सबसे नए दिन के अंत में बाज़ार बंद होने के बाद अब कोई अतिरिक्त सपाट कैंडल नहीं आती।",
+      "pl": "Wykresy intraday europejskich ETF-ów z Yahoo Finance nie kończą już najnowszego dnia dodatkową płaską świecą po zamknięciu.",
+      "ru": "Внутридневные графики европейских ETF из Yahoo Finance больше не заканчивают последний день лишней плоской свечой после закрытия.",
+      "zh": "来自 Yahoo Finance 的欧洲 ETF 日内图表在最新一天收盘后不再多出一根持平的 K 线。",
+      "zh-Hant": "來自 Yahoo Finance 的歐洲 ETF 日內圖表在最新一天收盤後不再多出一根持平的 K 線。"
+    }
+  },
+  {
+    "kind": "fixed-rc",
+    "rank": 4,
+    "text": {
+      "en": "European ETFs from Yahoo Finance are now marked as delayed by 15 minutes, so price alerts on them can fire: before, late prices were taken as too old.",
+      "de": "Europäische ETFs von Yahoo Finance sind jetzt als um 15 Minuten verzögert gekennzeichnet, sodass Preisalarme darauf auslösen können: Bisher galten verspätete Kurse als zu alt.",
+      "es": "Los ETF europeos de Yahoo Finance ahora se marcan con un retraso de 15 minutos, así que sus alertas de precio pueden activarse: antes los precios retrasados se consideraban demasiado antiguos.",
+      "hi": "Yahoo Finance के यूरोपीय ETF पर अब 15 मिनट की देरी दिखाई जाती है, इसलिए उन पर लगे कीमत अलर्ट बज सकते हैं: पहले देर से आने वाले भाव बहुत पुराने मान लिए जाते थे।",
+      "pl": "Europejskie ETF-y z Yahoo Finance są teraz oznaczone jako opóźnione o 15 minut, więc alerty cenowe na nich mogą zadziałać: wcześniej opóźnione ceny uznawano za zbyt stare.",
+      "ru": "Европейские ETF из Yahoo Finance теперь отмечены как поступающие с задержкой 15 минут, поэтому ценовые оповещения по ним могут срабатывать: раньше запоздавшие цены считались слишком старыми.",
+      "zh": "来自 Yahoo Finance 的欧洲 ETF 现在会标明延迟 15 分钟，因此其价格提醒可以触发：此前延迟到达的价格被视为过旧。",
+      "zh-Hant": "來自 Yahoo Finance 的歐洲 ETF 現在會標明延遲 15 分鐘，因此其價格提醒可以觸發：先前延遲到達的價格被視為過舊。"
+    }
+  }
+]

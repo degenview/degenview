@@ -1418,6 +1418,30 @@ mod tests {
         }
     }
 
+    /// Its prices come late, so it reads shut until the open's have arrived and trading until the
+    /// close's have: 15 minutes in Paris, 30 in Zurich.
+    #[test]
+    fn a_european_listing_opens_and_shuts_when_its_prices_arrive() {
+        use degenview_market_core::calendar::parse_iso8601;
+        // Wednesday 2 December 2026: 09:00 to 17:30 in Central Europe is 08:00 to 16:30 UTC.
+        for (symbol, time, freshness) in [
+            ("MC.PA", "08:14", Freshness::MarketClosed),
+            ("MC.PA", "08:15", Freshness::Live),
+            ("MC.PA", "16:44", Freshness::Live),
+            ("MC.PA", "16:45", Freshness::MarketClosed),
+            ("NESN.SW", "08:14", Freshness::MarketClosed),
+            ("NESN.SW", "08:15", Freshness::Live),
+            ("NESN.SW", "16:45", Freshness::MarketClosed),
+        ] {
+            let at = parse_iso8601(&format!("2026-12-02T{time}:00Z")).unwrap();
+            assert_eq!(
+                evaluate_freshness((symbol, DataSource::Yahoo), at, at),
+                freshness,
+                "{symbol} {time}"
+            );
+        }
+    }
+
     /// A future is shut in the hours its exchange keeps between sessions, a currency pair is not,
     /// and the grains keep long ones.
     #[test]
