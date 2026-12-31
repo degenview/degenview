@@ -4,7 +4,7 @@
 use super::{INTERNAL_PREFIX, LOCAL_PREFIX, Session, VARIABLE_NAMESPACES};
 use crate::check::builtin_overloads;
 use crate::compiler::registry;
-use crate::runtime::collection_history::is_collection;
+use crate::runtime::collection_history::{self, is_collection};
 use crate::runtime::fast_hash::FastMap;
 use crate::runtime::operators;
 use crate::runtime::types::{Flow, RuntimeContext};
@@ -255,9 +255,10 @@ impl Session {
 
     /// The drawing list `name` as it was `back` bars ago; None when `name` is no drawing list or
     /// has no history that far back. Like `line.all`, every read is a new array, so a write to it
-    /// leaves what that bar ended with.
+    /// leaves what that bar ended with. It is kept no longer than any collection: further back the
+    /// read is refused like one of those, however much a sweep has freed by then.
     fn past_drawing_list(&mut self, name: &str, back: usize) -> Option<RuntimeValue> {
-        if !registry::DRAWING_COLLECTIONS.contains(&name) {
+        if !registry::DRAWING_COLLECTIONS.contains(&name) || back > collection_history::LONGEST {
             return None;
         }
         let history = self.working.histories.get(name)?;
@@ -606,7 +607,8 @@ impl Session {
                     "PINE4006",
                     DiagnosticCategory::Runtime,
                     format!(
-                        "The script reads no earlier value of {key}, so what it held then was not kept."
+                        "The script reads no earlier value of {}, so what it held then was not kept.",
+                        rename::display_text(&key)
                     ),
                     range,
                 ))

@@ -936,6 +936,25 @@ plot(va.size())
 }
 
 #[test]
+fn a_refused_watch_names_a_block_local_as_the_script_does() {
+    // Line 8 is `plot`, inside the block whose `unread` shadows the script's.
+    let body = "unread = 1
+if bar_index >= 0
+    var unread = array.new_int(0)
+    unread.push(bar_index)
+    kept = unread.size()
+    plot_me = kept
+plot(unread)
+";
+    let results = watches(body, 4, 8, 0, &["unread[1]"]);
+    assert!(
+        results[0].contains("reads no earlier value of unread,"),
+        "{}",
+        results[0]
+    );
+}
+
+#[test]
 fn a_functions_local_is_looked_back_at_in_its_own_series() {
     // Line 9 is `p.size() + before + unread`. The script has a `count` and an `unread` of its own.
     let body = "var count = array.new_int(0)

@@ -578,6 +578,23 @@ fn a_collection_is_kept_for_the_longest_history_buffer() {
     assert_eq!(out(early).as_deref(), Ok("true"));
 }
 
+/// A built-in drawing list's past is a collection too. Without the limit it was there or not by
+/// whether a sweep had freed it yet.
+#[test]
+fn a_drawing_list_is_kept_no_longer_than_any_collection() {
+    let body = format!(
+        "if bar_index == 0\n    line.new(0, 0, 1, 1)\n\
+         n = array.size(line.all[bar_index > {LONGEST} ? {LONGEST} + 1 : 0])"
+    );
+    let told = run(&body, &bars(LONGEST + 2, MINUTE_MS))
+        .err()
+        .expect("stops");
+    assert!(
+        told.starts_with("The requested historical offset (5001)"),
+        "{told}"
+    );
+}
+
 /// Against a record the script keeps itself: the text of every collection as each bar ended. Run
 /// over a history and live ticks, each with another price, with a sweep after every bar.
 #[test]
