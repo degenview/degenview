@@ -251,7 +251,7 @@ fn a_locked_drawing_shows_settings_but_disabled() {
 fn only_indicators_compared_markets_and_readable_drawings_have_settings() {
     use crate::model::chart::object_tree::{Inputs, every};
     use crate::model::drawings::Drawing;
-    use crate::model::drawings::filing::GroupRef;
+    use crate::model::drawings::filing::GroupTag;
     use crate::model::overlay::{OverlayId, OverlayList};
     use crate::model::pine::instance::PineInstance;
     use crate::model::{Anchor, BuiltIn, IndicatorConfig, PriceFormat};
@@ -266,7 +266,7 @@ fn only_indicators_compared_markets_and_readable_drawings_have_settings() {
         Drawing::build(tool, id, &[at(0), at(1)], tool.default_style()).expect("a trend line")
     };
     let mut grouped = line(1);
-    grouped.filing_mut().expect("filed").groups = vec![GroupRef {
+    grouped.filing_mut().expect("filed").groups = vec![GroupTag {
         id: 10,
         name: "Group".to_owned(),
         rev: 0,
@@ -279,7 +279,11 @@ fn only_indicators_compared_markets_and_readable_drawings_have_settings() {
     let mut config = IndicatorConfig::default();
     BuiltIn::Ema.set_applied(&mut config, true);
     let mut overlays = OverlayList::new();
-    overlays.add(InstrumentId::new(DataSource::Binance, "ETHUSDT"), None);
+    overlays.add(
+        &InstrumentId::new(DataSource::Binance, "BTCUSDT"),
+        InstrumentId::new(DataSource::Binance, "ETHUSDT"),
+        None,
+    );
     let every = every(&Inputs {
         title: "BTCUSDT",
         source: "Binance",
