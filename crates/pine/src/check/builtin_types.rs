@@ -353,6 +353,7 @@ fn rule(name: &str) -> Rule {
         | "str.replace_all"
         | "syminfo.prefix"
         | "syminfo.ticker"
+        | "timeframe.from_seconds"
         | "timeframe.in_seconds"
         | "timestamp" => Rule::Simple,
         "str.contains" | "str.startswith" | "str.endswith" | "str.length" | "str.pos"
@@ -389,7 +390,7 @@ pub fn call(
     values: &[Inferred],
     qualifier: Option<Qualifier>,
 ) -> Inferred {
-    if let Some(kind) = reference_result(name) {
+    if let Some(kind) = series_result(name) {
         return Inferred::Known(kind, Some(Qualifier::Series));
     }
     let kind_of = |parameter, position| {
@@ -403,11 +404,13 @@ pub fn call(
     let kind = match name {
         _ if gives_int(name, arguments, values) => Some(ValueType::Int),
         "ta.change" | "ta.valuewhen" if source == Some(ValueType::Bool) => source,
+        "ta.valuewhen" | "fixnan" if source == Some(ValueType::Color) => source,
         // Either of `nz`'s two may make it a float, in whichever order they are written
         // (TradingView, measured 2026-12-27).
         "nz" => match (kind_of("source", 0), kind_of("replacement", 1)) {
             (Some(ValueType::Float), _) | (_, Some(ValueType::Float)) => Some(ValueType::Float),
             (Some(ValueType::Int), _) => Some(ValueType::Int),
+            (Some(ValueType::Color), _) => Some(ValueType::Color),
             _ => None,
         },
         "ta.change" | "ta.valuewhen" | "ta.mode" | "fixnan" | "math.abs" => source
@@ -470,15 +473,62 @@ pub fn call(
     Inferred::Known(kind, qualifier)
 }
 
-/// What a builtin gives that is a reference: always `series`.
-fn reference_result(name: &str) -> Option<ValueType> {
+/// What a builtin gives that is `series` whatever it is given: a reference, or a value read from
+/// the bar, a drawing, a matrix or a strategy's trades.
+pub fn series_result(name: &str) -> Option<ValueType> {
+    if let Some(field) = name
+        .strip_prefix("strategy.closedtrades.")
+        .or_else(|| name.strip_prefix("strategy.opentrades."))
+    {
+        return Some(match field {
+            "entry_bar_index" | "exit_bar_index" | "entry_time" | "exit_time" => ValueType::Int,
+            "entry_id" | "entry_comment" | "exit_id" | "exit_comment" => ValueType::String,
+            _ => ValueType::Float,
+        });
+    }
     match name {
-        "line.new" => Some(ValueType::Line),
+        "line.new" | "linefill.get_line1" | "linefill.get_line2" => Some(ValueType::Line),
         "label.new" => Some(ValueType::Label),
         "box.new" => Some(ValueType::Box),
         "table.new" => Some(ValueType::Table),
         "linefill.new" => Some(ValueType::Linefill),
         "polyline.new" => Some(ValueType::Polyline),
+        "label.get_x"
+        | "line.get_x1"
+        | "line.get_x2"
+        | "box.get_left"
+        | "box.get_right"
+        | "matrix.rows"
+        | "matrix.columns"
+        | "matrix.elements_count" => Some(ValueType::Int),
+        "label.get_y"
+        | "line.get_y1"
+        | "line.get_y2"
+        | "line.get_price"
+        | "box.get_top"
+        | "box.get_bottom"
+        | "strategy.convert_to_account"
+        | "strategy.convert_to_symbol"
+        | "strategy.default_entry_qty"
+        | "request.currency_rate"
+        | "request.dividends"
+        | "request.earnings"
+        | "request.economic"
+        | "request.financial"
+        | "request.quandl"
+        | "request.splits"
+        | "footprint.buy_volume"
+        | "footprint.sell_volume"
+        | "footprint.total_volume"
+        | "footprint.delta"
+        | "volume_row.up_price"
+        | "volume_row.down_price"
+        | "volume_row.buy_volume"
+        | "volume_row.sell_volume"
+        | "volume_row.total_volume"
+        | "volume_row.delta" => Some(ValueType::Float),
+        "label.get_text" => Some(ValueType::String),
+        "volume_row.has_buy_imbalance" | "volume_row.has_sell_imbalance" => Some(ValueType::Bool),
         "map.contains" | "array.includes" | "array.every" | "array.some" => Some(ValueType::Bool),
         _ if name.starts_with("matrix.is_") => Some(ValueType::Bool),
         "array.from" | "array.copy" | "array.slice" | "str.split" | "ta.pivot_point_levels" => {
@@ -591,7 +641,6 @@ fn fixed_result(name: &str) -> Option<ValueType> {
         | "ta.correlation"
         | "ta.linreg"
         | "ta.rci"
-        | "ta.change"
         | "ta.cog"
         | "ta.mfi"
         | "ta.tsi"

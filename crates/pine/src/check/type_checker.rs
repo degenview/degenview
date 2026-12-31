@@ -2026,12 +2026,17 @@ impl TypeChecker {
         if !exists {
             return None;
         }
-        self.builtin_methods
-            .insert(site, format!("{namespace}.{member}"));
-        Some(
-            self.collection_result(namespace, member, receiver, values)
-                .unwrap_or(Inferred::Unknown),
-        )
+        let name = format!("{namespace}.{member}");
+        // Written as a method or as a function, a builtin gives the same.
+        let result = self
+            .collection_result(namespace, member, receiver, values)
+            .or_else(|| {
+                builtin_types::series_result(&name)
+                    .map(|kind| Inferred::Known(kind, Some(Qualifier::Series)))
+            })
+            .unwrap_or(Inferred::Unknown);
+        self.builtin_methods.insert(site, name);
+        Some(result)
     }
 
     /// A write to a map of known types (`put`, `put_all`) must bring what the map holds, as a script

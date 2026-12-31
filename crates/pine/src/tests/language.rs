@@ -5836,6 +5836,15 @@ fn builtin_values_have_the_qualifier_tradingview_gives_them() {
         linewidth("math.round(input(close))"),
         linewidth("math.round(1.5, bar_index)"),
         linewidth("math.round(ta.obv)"),
+        linewidth("int(request.financial(\"NASDAQ:AAPL\", \"TOTAL_REVENUE\", \"FQ\"))"),
+        linewidth("int(strategy.closedtrades.profit(0))"),
+        "l = label.new(0, 1)\nplot(close, linewidth = l.get_x())".to_owned(),
+        "m = matrix.new<int>(1, 1, 1)\nplot(close, linewidth = matrix.rows(m))".to_owned(),
+        // A colour handed on keeps changing as often as it did.
+        "hline(1, color = nz(close > open ? color.red : color.blue))".to_owned(),
+        "hline(1, color = fixnan(color.red))".to_owned(),
+        "hline(1, color = ta.valuewhen(close > open, color.red, 0))".to_owned(),
+        title("timeframe.from_seconds(60)"),
         // Never below `simple`.
         linewidth("timeframe.multiplier"),
         linewidth("syminfo.pricescale"),

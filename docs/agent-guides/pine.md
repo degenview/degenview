@@ -131,7 +131,7 @@ workers that fetch candles.
   (`PINE3067`). The table is `check::output_qualifiers`, measured parameter by parameter on
   TradingView (2026-12-28): add a parameter there, never as a branch in the checker. Builtin
   variables and functions carry TradingView's qualifier (`builtin_types::identifier` and
-  `rule`, measured 2026-12-28): a new builtin needs its row there, or it passes anything. The named
+  `rule`, measured 2026-12-28; `series_result` for what is `series` whatever it is given): a new builtin needs its row there, or it passes anything. The named
   choices (`plot.style_*`, `shape.*`, `location.*`, `size.*`) are `const` in `builtin_types`, so a
   choice between them on a bar's prices is seen as `series`. A value the checker has no qualifier for
   (a script function's result, an `if` or `switch` used as a value) passes. The checker calls every
