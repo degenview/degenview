@@ -182,9 +182,10 @@ pub struct TypeChecker {
     value_qualifier: Option<Qualifier>,
     /// Whether that value can only be `na`, which no condition makes more than `const`.
     value_is_na: bool,
-    /// The enum that value is one of. An `if` or `switch` gives the one any of its lines gives,
-    /// the others being `na`, and so stays of a type `:=` never raises.
-    value_enum: Option<Ty>,
+    /// The enum that value is one of, and the highest qualifier of the lines that give it. An
+    /// `if` or `switch` gives the enum any of its lines gives, the others being `na`, and so
+    /// stays of a type `:=` never raises.
+    value_enum: Option<(Ty, Option<Qualifier>)>,
     /// The parameters without a type of the function being checked.
     untyped_parameters: HashSet<String>,
     /// The names of the parameters of the function being checked, in order.
@@ -415,7 +416,7 @@ impl TypeChecker {
                     let first_is_na = self.value_is_na;
                     let first_enum = self.value_enum.take();
                     self.block(when_false, scope);
-                    given_enum = first_enum.or_else(|| self.value_enum.take());
+                    given_enum = either_enum(first_enum, self.value_enum.take());
                     self.conditions.pop();
                     qualifier = join_qualifiers(test, join_qualifiers(first, self.value_qualifier));
                     is_na = first_is_na && self.value_is_na;
@@ -578,7 +579,7 @@ impl TypeChecker {
                         taken = taken.join(std::mem::take(&mut self.gives));
                         arms_give = join_qualifiers(arms_give, self.value_qualifier);
                         arms_are_na &= self.value_is_na;
-                        given_enum = given_enum.or_else(|| self.value_enum.take());
+                        given_enum = either_enum(given_enum, self.value_enum.take());
                     }
                     qualifier = led_by(first.flatten(), join_qualifiers(decides, arms_give));
                     is_na = arms_are_na;
@@ -800,17 +801,28 @@ impl TypeChecker {
     /// Whether a builtin call in `expression` makes it `series`, also where the checker does not
     /// know the call's type (`int(math.random())`, `time("D")`).
     fn calls_a_varying_builtin(&self, expression: &Expression) -> bool {
-        // A tuple is several values, which this does not tell apart.
-        if matches!(expression, Expression::Tuple(..)) {
-            return false;
-        }
-        matches!(
-            expression,
+        match expression {
+            // A tuple is several values, which this does not tell apart.
+            Expression::Tuple(..) => return false,
+            // What the script's own function, or a library's, gives does not follow from what
+            // its arguments do.
             Expression::Call { name, .. }
-                if name != "request.security"
-                    && builtin_call_varies(name)
-                    && self.callables.declared(name).is_empty()
-        ) || children(expression)
+                if !self.callables.declared(name).is_empty()
+                    || !name_check::is_builtin_call(name) =>
+            {
+                return false;
+            }
+            Expression::MethodCall { name, .. } if !self.callables.declared(name).is_empty() => {
+                return false;
+            }
+            Expression::Call { name, .. }
+                if name != "request.security" && builtin_call_varies(name) =>
+            {
+                return true;
+            }
+            _ => {}
+        }
+        children(expression)
             .into_iter()
             .any(|child| self.calls_a_varying_builtin(child))
     }
@@ -1266,7 +1278,12 @@ impl TypeChecker {
             Expression::Statement(statement, _) => {
                 self.block(std::slice::from_ref(statement.as_ref()), scope);
                 // An enum stays one, so that `:=` cannot raise what it lands in.
-                if let Some(ty) = self.value_enum.take() {
+                if let Some((ty, lines)) = self.value_enum.take() {
+                    // Lines that are not all `const` say the qualifier alone: what decides
+                    // between them does not count (TradingView).
+                    if lines != Some(Qualifier::Constant) {
+                        self.value_qualifier = lines;
+                    }
                     return self.inferred_of(&ty, self.value_qualifier);
                 }
                 // Only a bool is named here: it is what changes how an empty value reads.
@@ -1589,7 +1606,11 @@ impl TypeChecker {
                 self.request_blanks.insert(site, blank);
             }
             if blank == Blank::False {
-                return Inferred::Known(ValueType::Bool, Some(Qualifier::Series));
+                let across = value.qualifier().map(|qualifier| match qualifier {
+                    Qualifier::Constant => qualifier,
+                    _ => Qualifier::Series,
+                });
+                return Inferred::Known(ValueType::Bool, across.or(Some(Qualifier::Series)));
             }
             // A `const` expression comes back `const`, anything else `series` (TradingView).
             if name == "request.security" && !matches!(value, Inferred::Tuple(_)) {
@@ -1731,12 +1752,12 @@ impl TypeChecker {
             .then(|| self.inferred_of(&Ty::Enum(name.to_owned()), Some(Qualifier::Constant)))
     }
 
-    /// The enum `value` is one of, if it is.
-    fn enum_of(&self, value: Inferred) -> Option<Ty> {
+    /// The enum `value` is one of, if it is, with its qualifier.
+    fn enum_of(&self, value: Inferred) -> Option<(Ty, Option<Qualifier>)> {
         match value {
-            Inferred::Typed { ty, .. } => Some(self.types.get(ty))
+            Inferred::Typed { ty, qualifier, .. } => Some(self.types.get(ty))
                 .filter(|ty| matches!(ty, Ty::Enum(_)))
-                .cloned(),
+                .map(|ty| (ty.clone(), qualifier)),
             _ => None,
         }
     }
@@ -2638,6 +2659,17 @@ fn is_numeric(kind: ValueType) -> bool {
 
 /// What a variable or a block's value is after both `a` and `b` reached it. An unknown one, as of
 /// an untyped parameter, stays unknown, unless the other already makes it `series`.
+/// The enum two lines of a structure give between them, as [`TypeChecker::value_enum`].
+fn either_enum(
+    first: Option<(Ty, Option<Qualifier>)>,
+    second: Option<(Ty, Option<Qualifier>)>,
+) -> Option<(Ty, Option<Qualifier>)> {
+    match (first, second) {
+        (Some((ty, a)), Some((_, b))) => Some((ty, join_qualifiers(a, b))),
+        (one, other) => one.or(other),
+    }
+}
+
 fn join_qualifiers(a: Option<Qualifier>, b: Option<Qualifier>) -> Option<Qualifier> {
     if a == Some(Qualifier::Series) || b == Some(Qualifier::Series) {
         Some(Qualifier::Series)

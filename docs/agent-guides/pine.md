@@ -149,7 +149,9 @@ workers that fetch candles.
   unless something `series` joins it, and nothing refuses an unknown one: functions are not checked
   once per call as TradingView does, so `x = a`, `x := 2` passes, and so does a `series` argument.
 - **An enum** (measured 2026-12-28): a member is `const`, a declaration keeps its value's qualifier
-  (`na` under the enum's name: `simple`), and `:=` never raises it. Reading its history does.
+  (`na` under the enum's name: `simple`), and `:=` never raises it. Reading its history does. An `if` or
+  `switch` whose lines are not all `const` takes theirs, whatever decides between them. TradingView
+  says `series` for some with three lines and a `series` condition; we do not.
 - **Constant types** (`check::constant_types`, `PINE3078`, measured 2026-12-28): `plot.style_*`,
   `plot.linestyle_*`, `hline.style_*`, `display.*`, `scale.*`, `barmerge.*` and the other builtin
   constants that TradingView types as more than a string or number have no empty value. `?:` and

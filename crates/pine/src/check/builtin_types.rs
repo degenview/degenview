@@ -38,8 +38,6 @@ const INT_SERIES: &[&str] = &[
     "last_bar_time",
     "timenow",
     "time_tradingday",
-    "chart.left_visible_bar_time",
-    "chart.right_visible_bar_time",
     "year",
     "month",
     "dayofmonth",
@@ -51,6 +49,12 @@ const INT_SERIES: &[&str] = &[
     "strategy.opentrades",
     "strategy.wintrades",
     "strategy.losstrades",
+];
+
+/// What the chart is scrolled to, which is as fixed for a run as an input.
+const INPUT_INTS: &[&str] = &[
+    "chart.left_visible_bar_time",
+    "chart.right_visible_bar_time",
 ];
 
 const SIMPLE_STRINGS: &[&str] = &[
@@ -157,6 +161,9 @@ pub fn identifier(name: &str) -> Inferred {
     }
     if INT_SERIES.contains(&name) {
         return Inferred::Known(ValueType::Int, Some(Qualifier::Series));
+    }
+    if INPUT_INTS.contains(&name) {
+        return Inferred::Known(ValueType::Int, Some(Qualifier::Input));
     }
     if SIMPLE_STRINGS.contains(&name) {
         return Inferred::Known(ValueType::String, Some(Qualifier::Simple));

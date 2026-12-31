@@ -2670,6 +2670,20 @@ fn a_typed_parameter_handed_to_a_call_may_be_simple() {
 }
 
 #[test]
+fn a_script_function_is_no_series_for_what_it_is_given() {
+    for body in [
+        "f(a) => 1\nsimple int x = f(ta.sma(close, 3))",
+        "f(float a) => 2\nx = 1\nx := f(ta.sma(close, 3))\nsimple int y = x",
+        "type T\n    int i\nmethod f(T this, float a) => 1\nk = T.new(1)\nsimple int x = k.f(ta.sma(close, 3))",
+        "x = chart.left_visible_bar_time\nsimple int y = x",
+        "simple bool x = request.security(syminfo.tickerid, \"D\", true)",
+    ] {
+        let found = error_messages(body, "PINE3031");
+        assert!(found.is_empty(), "{body}: {found:?}");
+    }
+}
+
+#[test]
 fn values_nested_in_values_are_checked_in_linear_time() {
     // Walking a block once more at every level would take hours here.
     let depth = 40;
@@ -9425,6 +9439,11 @@ fn a_constant_type_needs_a_value_on_every_path() {
         "for i = 0 to 1\n    if ib\n        plot.linestyle_solid",
         "[a, b] = if ib\n    [plot.linestyle_solid, 1]",
         "x = if ib\n    shape.cross",
+        // A name runs whichever overload takes the arguments, and an enum of the script's
+        // hides the builtins of its name.
+        "f(int a) => plot.style_line\nf(string a) => 1\ny = close > open ? f(\"a\") : na",
+        "enum scale\n    big\nw = close > open ? scale.big : na",
+        "enum display\n    big\nw = switch\n    close > open => display.big",
         "for i = 0 to 1\n    while ib\n        if ib\n            display.all",
         "while ib\n    while ib\n        display.all",
         // A loop's variable hides the builtins of its name.
@@ -9465,6 +9484,15 @@ fn an_enum_keeps_the_qualifier_of_its_declaration() {
             "input",
         ),
         ("x = ib ? E.a : E.b", "input"),
+        // Lines that are not all `const` say the qualifier without what decides between them.
+        (
+            "v = input.enum(E.a)\nx = switch\n    close > open => na\n    => v",
+            "input",
+        ),
+        (
+            "v = input.enum(E.a)\nx = if close > open\n    E.a\nelse\n    v",
+            "input",
+        ),
         // The enum comes from whichever line gives one.
         (
             "x = if ib\n    na\nelse\n    E.a\nif close > open\n    x := E.b",

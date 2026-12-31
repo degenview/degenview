@@ -171,7 +171,8 @@ impl Checker {
                 if let Some(last) = body.last() {
                     self.require_every_path(last);
                 }
-                *self.functions.entry(name.clone()).or_default() |= gives;
+                // A call by the name may run any of its overloads, so all of them have to.
+                *self.functions.entry(name.clone()).or_insert(gives) &= gives;
                 false
             }
             Statement::Conditional {
@@ -199,10 +200,12 @@ impl Checker {
             Statement::ForIn {
                 index, value, body, ..
             } => self.for_body(body, [index.as_ref(), Some(value)], names),
-            Statement::FieldAssignment { .. }
-            | Statement::LoopControl(..)
-            | Statement::TypeDeclaration { .. }
-            | Statement::EnumDeclaration { .. } => false,
+            // `scale.big` of the script's own `enum scale` is no builtin.
+            Statement::TypeDeclaration { name, .. } | Statement::EnumDeclaration { name, .. } => {
+                names.insert(name.clone(), false);
+                false
+            }
+            Statement::FieldAssignment { .. } | Statement::LoopControl(..) => false,
         }
     }
 
