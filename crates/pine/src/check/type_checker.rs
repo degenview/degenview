@@ -7,7 +7,7 @@ use super::builtin_overloads;
 use super::builtin_types::{self, value_type_name};
 use super::callables::{Callables, Given, NoFit, Resolution};
 use super::name_check;
-use super::output_qualifiers;
+use super::output_parameters;
 use super::types::{Ty, TyId, Types, qualifier_fits};
 use crate::compiler::{registry, signatures, symbol_catalog};
 use crate::outputs::visuals::FillForm;
@@ -1374,7 +1374,7 @@ impl TypeChecker {
         if name == "fill" {
             self.check_fill(arguments, &values, site);
         }
-        self.check_output_qualifiers(name, arguments, &values, site);
+        self.check_output_arguments(name, arguments, &values, site);
         match name {
             "plot" => return self.inferred_of(&Ty::Plot, Some(Qualifier::Series)),
             "hline" => return self.inferred_of(&Ty::Hline, Some(Qualifier::Series)),
@@ -2295,9 +2295,9 @@ impl TypeChecker {
         }
     }
 
-    /// Refuses an argument of an output function that changes more often than its parameter
-    /// allows ([`output_qualifiers`]).
-    fn check_output_qualifiers(
+    /// Refuses an argument of an output function whose type its parameter does not take, or that
+    /// changes more often than it allows ([`output_parameters`]).
+    fn check_output_arguments(
         &mut self,
         name: &str,
         arguments: &[crate::syntax::ast::Argument],
@@ -2317,10 +2317,9 @@ impl TypeChecker {
             }) else {
                 continue;
             };
-            let Some(required) = output_qualifiers::required(name, parameter) else {
-                continue;
-            };
-            if let Some(given) = value.qualifier()
+            // One error an argument: how often it changes is named before what it is.
+            if let Some(required) = output_parameters::required(name, parameter)
+                && let Some(given) = value.qualifier()
                 && !qualifier_fits(Some(required), Some(given))
             {
                 self.error(
@@ -2332,6 +2331,18 @@ impl TypeChecker {
                     ),
                     argument.value.range(),
                 );
+                continue;
+            }
+            if let Some(takes) = output_parameters::takes(name, parameter) {
+                let ty = self.ty_of(*value);
+                if !takes.admits(&ty) {
+                    let message = format!(
+                        "Argument '{parameter}' of '{name}' must be {}, but it is {}.",
+                        takes.describe(),
+                        ty.describe()
+                    );
+                    self.error("PINE3066", message, argument.value.range());
+                }
             }
         }
     }

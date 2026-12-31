@@ -5900,6 +5900,43 @@ fn builtin_values_have_the_qualifier_tradingview_gives_them() {
 /// `linestyle` is `plot()`'s last parameter: every argument before it keeps its place.
 // TradingView's compiler on each of these, measured 2026-12-28.
 #[test]
+fn output_arguments_take_one_type() {
+    for call in [
+        "plot(\"x\")",
+        "plot(close > open)",
+        "plot(close, title = 1)",
+        "plot(close, linewidth = 1.5)",
+        "plot(close, editable = 1)",
+        "plot(syminfo.ticker)",
+        "bgcolor(2)",
+        "hline(true)",
+        "plotshape(close > open, text = color.red)",
+        "alertcondition(close)",
+        "fill(1, 2, color.red)",
+        "l = label.new(0, 1)\nplot(l)",
+        "enum E\n    a\nplot(E.a)",
+    ] {
+        let codes = diagnostic_codes(call);
+        assert!(codes.contains(&"PINE3066".to_owned()), "{call}: {codes:?}");
+    }
+    for call in [
+        "plot(1)",
+        "plot(time)",
+        "plot(na)",
+        "plotshape(close > open)",
+        "plotshape(close)",
+        "bgcolor(na)",
+        "plot(close, color = close > open ? color.red : na)",
+        "plot(close, display = display.all - display.status_line)",
+        "plot(close, linewidth = math.max(1, 2), show_last = math.round(2.5))",
+        "p = plot(close)\nq = plot(open)\nfill(p, q, color.red)",
+    ] {
+        let codes = diagnostic_codes(call);
+        assert!(codes.is_empty(), "{call}: {codes:?}");
+    }
+}
+
+#[test]
 fn plot_linestyle_is_fixed_for_the_run() {
     let dashed = "plot.linestyle_dashed";
     let solid = "plot.linestyle_solid";
