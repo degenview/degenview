@@ -712,6 +712,7 @@ plot(close)
             "undefined_name + 1",
             "ta.sma(close, 3)",
             "plot(close)",
+            "syminfo.ticker(\"NYSE:IBM\")",
         ],
     );
     assert_eq!(results[0], "close - open => 1 (float)");
@@ -740,6 +741,10 @@ plot(close)
         results[11].contains("refused") && results[11].contains("draws"),
         "{}",
         results[11]
+    );
+    assert_eq!(
+        results[12],
+        "syminfo.ticker(\"NYSE:IBM\") => \"IBM\" (string)"
     );
 }
 
