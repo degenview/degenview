@@ -270,6 +270,7 @@ fn cleared_messages_stay_cleared_on_other_bars_until_the_script_changes() {
     );
     let logs = runs.logs(1).unwrap().history;
     assert_eq!(logs.len(), 1);
+    assert!(logs.cleared);
     assert!(
         logs.buffer()
             .iter()
@@ -288,6 +289,16 @@ fn cleared_messages_stay_cleared_on_other_bars_until_the_script_changes() {
     // Back on the live chart, what was cleared there is still cleared.
     let live = frame_in(&bars, &symbol, Timeframe::DAY_1);
     wait_for_logs(&mut runs, &live, &instances, 1);
+
+    // What is cleared only during a replay ends with it.
+    let mut instances_replayed = vec![PineInstance::new(2, None, "Logs", logging)];
+    let mut replay = frame_in(&bars[..10], &symbol, Timeframe::DAY_1);
+    replay.replaying = true;
+    wait(&mut runs, &replay, &instances_replayed, 2);
+    runs.clear_logs(2);
+    runs.update(&egui::Context::default(), &live, &instances_replayed);
+    assert!(!runs.logs(2).unwrap().history.cleared);
+    instances_replayed.clear();
 
     // An edited script writes all of its messages.
     instances[0].source = logging.replace("\"bar\"", "\"edited\"").into();

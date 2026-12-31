@@ -344,6 +344,8 @@ pub struct LogHistory {
     dropped: u64,
     /// A batch went missing, so the messages before it were thrown away.
     pub gap: bool,
+    /// The messages were cleared, so an empty history is not a script that has written nothing.
+    pub cleared: bool,
 }
 
 impl LogHistory {
@@ -365,6 +367,7 @@ impl LogHistory {
         self.buffer.clear();
         self.dropped = 0;
         self.gap = false;
+        self.cleared = true;
     }
 
     pub fn buffer(&self) -> &LogBuffer {

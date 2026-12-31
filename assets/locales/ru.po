@@ -29761,3 +29761,11 @@ msgstr "Ошибка не даёт скрипту запуститься."
 #: src/pine_studio/drawer/intro.rs
 msgid "A warning lets it run."
 msgstr "С предупреждением он запускается."
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Logs cleared"
+msgstr "Журналы очищены"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "New messages appear here as the script writes them."
+msgstr "Новые сообщения появляются здесь по мере того, как скрипт их пишет."

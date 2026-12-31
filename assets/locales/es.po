@@ -28077,3 +28077,11 @@ msgstr "Un error impide que el script se ejecute."
 #: src/pine_studio/drawer/intro.rs
 msgid "A warning lets it run."
 msgstr "Un aviso deja que se ejecute."
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Logs cleared"
+msgstr "Registros borrados"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "New messages appear here as the script writes them."
+msgstr "Los mensajes nuevos aparecen aquí a medida que el script los escribe."

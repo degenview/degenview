@@ -131,8 +131,8 @@ is hidden) on the right. The search field and the range pill are DegenView's lay
   recomputed only when messages, a filter, the script or the run change; new messages are scanned
   alone.
 - **Empty states**: no scripts on the chart; the "How to work with logs" steps when a script has
-  written nothing; "Logging is disabled" with a button; "No matching messages" with "Clear filters".
-  The copy of the last three is ours, not TradingView's.
+  written nothing; "Logs cleared" while nothing has been written since Clear logs; "Logging is disabled" with a button; "No matching messages" with "Clear filters".
+  The copy of the last four is ours, not TradingView's.
 - The level and search options are remembered per machine (`pineLogs.prefs`, never synced). The
   messages, the selected script and the pane's size and openness are not saved.
 

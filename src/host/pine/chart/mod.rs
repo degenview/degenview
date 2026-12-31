@@ -554,7 +554,8 @@ impl ChartRuns {
                     // What was cleared differs between the live chart and a replay, so a script
                     // with cleared messages writes its history again on going between them.
                     && (run.replaying == chart.replaying
-                        || !self.cleared.keys().any(|(id, _)| *id == instance.id))
+                        || !(run.logs.cleared
+                            || self.cleared.keys().any(|(id, _)| *id == instance.id)))
             });
             if !configured {
                 self.start(repaint, chart, instance);
@@ -665,6 +666,10 @@ impl ChartRuns {
             },
             repaint.clone(),
         );
+        let mut logs = LogHistory::default();
+        if self.cleared.contains_key(&(instance.id, chart.replaying)) {
+            logs.clear();
+        }
         self.runs.insert(
             instance.id,
             Run {
@@ -679,7 +684,7 @@ impl ChartRuns {
                 requested_bars: Arc::default(),
                 generation: 0,
                 epoch: self.epochs,
-                logs: LogHistory::default(),
+                logs,
                 replaying: chart.replaying,
                 declared,
                 styled: Arc::default(),
