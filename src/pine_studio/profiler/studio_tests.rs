@@ -374,40 +374,28 @@ fn stale_after(rig: &mut Rig, what: &str) {
 }
 
 #[test]
-fn a_changed_price_on_an_unchanged_timestamp_makes_the_profile_stale() {
+fn the_market_moving_on_leaves_a_profile_current() {
     let mut data = crate::pine_studio::debug::studio_tests::bars(45);
-    let mut rig = ready_on("profiler-ohlcv", data.clone());
-    data[10].close += 1.0;
-    rig.chart.candles = data;
-    stale_after(&mut rig, "a corrected close");
-}
-
-#[test]
-fn a_changed_close_time_or_volume_makes_the_profile_stale() {
-    let mut data = crate::pine_studio::debug::studio_tests::bars(45);
-    let mut rig = ready_on("profiler-close-time", data.clone());
+    let mut rig = ready_on("profiler-live", data.clone());
+    // A tick, the candle closing, and the next one.
+    data[44].close += 1.0;
+    data[44].volume += 5.0;
     data[44].close_time += 1;
     rig.chart.candles = data.clone();
-    stale_after(&mut rig, "a later close time");
-    rig.manager.cmds.push(Cmd::ProfilerRun);
-    until(&mut rig, "a new profile", |s| *s == Status::Ready);
-    data[44].volume += 5.0;
-    rig.chart.candles = data;
-    stale_after(&mut rig, "a changed volume");
+    rig.frame();
+    assert_eq!(status(&rig), Status::Ready, "a tick");
+    rig.chart.candles = crate::pine_studio::debug::studio_tests::bars(46);
+    rig.frame();
+    assert_eq!(status(&rig), Status::Ready, "a new candle");
 }
 
 #[test]
-fn a_forming_candle_that_closes_makes_the_profile_stale() {
-    let rig = Rig::new("profiler-closes");
-    let bars = rig.manager.run_bars().expect("the chart's bars");
-    let last_close = crate::pine_studio::debug::studio_tests::bars(40)
-        .last()
-        .unwrap()
-        .close_time;
-    let forming = bars.identity("", last_close - 1);
-    let closed = bars.identity("", last_close);
-    assert_ne!(forming, closed);
-    assert_eq!(forming, bars.identity("", last_close - 2));
+fn a_history_that_starts_elsewhere_makes_the_profile_stale() {
+    let data = crate::pine_studio::debug::studio_tests::bars(45);
+    let mut rig = ready_on("profiler-history", data[5..].to_vec());
+    // Older bars loaded in front.
+    rig.chart.candles = data.clone();
+    stale_after(&mut rig, "more history");
 }
 
 #[test]
@@ -419,7 +407,7 @@ fn the_theme_the_chart_is_drawn_on_is_part_of_what_a_profile_is_of() {
         rig.manager
             .run_bars()
             .expect("the chart's bars")
-            .identity(source, 0)
+            .identity(source)
     };
     let dark = identity(&mut rig, reads);
     let plain = identity(&mut rig, "");
@@ -514,7 +502,7 @@ fn panning_makes_only_a_script_that_reads_the_range_stale() {
         rig.manager
             .run_bars()
             .expect("the chart's bars")
-            .identity(source, 0)
+            .identity(source)
     };
     let before_reader = identity(&mut rig, READS_RANGE);
     let before_plain = identity(&mut rig, SOURCE);

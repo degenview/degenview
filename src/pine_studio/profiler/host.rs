@@ -32,9 +32,7 @@ impl PineStudio {
     /// What a profile of the open script would have to be of to be current, now.
     fn profiler_key(&self) -> Option<ProfileKey> {
         let open = self.open.as_ref()?;
-        let run = self
-            .run_bars()?
-            .identity(&open.editor.source, crate::clock::now_ms());
+        let run = self.run_bars()?.identity(&open.editor.source);
         Some(ProfileKey::new(&open.id, &open.editor.source, run))
     }
 

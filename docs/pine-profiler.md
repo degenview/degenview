@@ -19,13 +19,15 @@ is described exactly, so a number on screen has one meaning.
    script's time, a flame on the three hottest regions. Hover a line for the details; hover its
    column to highlight the code block it covers. The console's Profile tab ranks the hottest regions;
    click one to go to it.
-4. A profile belongs to the text, inputs, chart and bars it was made for. Edit the script and it is
-   **stale**: the column goes empty (its line numbers describe other text), and the tab keeps the old
-   figures, dimmed, with a banner. Change an input, the symbol, data source or timeframe, switch the
-   theme, let the live chart get a new candle, or have any candle's values change or the last one
-   close, and it is stale too, but the text is the same, so the marks stay on the column, faded, and
-   rows of the list still go to their lines. For a script that reads `chart.left_visible_bar_time` or
-   `chart.right_visible_bar_time`, panning or zooming the chart does the same. *Run again* replaces it.
+4. A profile belongs to the text, inputs, chart and history it was made for. Edit the script and
+   it is **stale**: the column goes empty (its line numbers describe other text), and the tab keeps
+   the old figures, dimmed, with a banner. Change an input, the symbol, data source, timeframe or
+   theme, or have the history start elsewhere (more bars loaded), and it is stale too, but the text
+   is the same, so the marks stay on the column, faded, and rows of the list still go to their
+   lines. For a script that reads `chart.left_visible_bar_time` or
+   `chart.right_visible_bar_time`, panning or zooming the chart does the same. The market moving on
+   does not: ticks, a candle closing and new candles leave a profile current, as they would
+   otherwise end it within a second of every run. *Run again* replaces it.
 
 ## What is measured
 
@@ -171,12 +173,11 @@ A profile is of the script **open in the Pine editor** on the **focused chart's*
 chart's scripts run over, cut at a replay), with that chart's symbol and timeframe and the inputs of
 the script's instance on it, else the declared defaults: the same scope as the debugger. It is not the
 run of the instance already applied to the chart, whose text can be different. Each profile records
-what the script could see when it ran: its text, the inputs, every field of every candle and whether
-the last one had closed, the symbol, data source and timeframe, the theme (`chart.bg_color`), and, for
-a script that reads it, the visible range (also what the run is given, so a branch on
-`chart.left_visible_bar_time` runs as it does on the chart). It is stale as soon as any of them
-changes. The candle part is `host::pine::chart::candles_fingerprint`, the one the chart's own runs
-use; the key is made of numbers (`ProfileKey` is `Copy`), so asking for it every frame while the
+what was chosen for the run: the text, the inputs, the symbol, data source and timeframe, where the
+history starts (its first candle), the theme (`chart.bg_color`) and, for a script that reads it, the
+visible range (also what the run is given, so a branch on `chart.left_visible_bar_time` runs as it
+does on the chart). It is stale as soon as any of them changes. Live data is deliberately not part
+of it. The key is made of numbers (`ProfileKey` is `Copy`), so asking for it every frame while the
 profiler is on allocates nothing. The script text is still hashed each frame, one pass over it.
 
 ## Performance
