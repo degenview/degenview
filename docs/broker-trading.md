@@ -95,14 +95,20 @@ order that has since ended): after 5, 10 and 20 seconds and then every 30, nine 
 four minutes. After that the sheet offers "Try again", which starts over, as does any change to the
 order. The refusal stays on screen until the next answer. Only the preview request is repeated, and an
 order is not asked about again while it is being sent or while the window cannot be seen. A preview that
-*failed* (a rejected key, a rate limit, no connection) is asked again only by "Try again". The Edit
-sheet's preview is the crate's (`edit_session`) and does not repeat a refusal.
+*failed* (a rejected key, a rate limit, no connection) is not repeated, only asked again by "Try again",
+and a broker whose preview never lists problems (OKX, Bybit, Bitget, BingX) has nothing to repeat. An
+order that is complete and incomplete by turns, as the price moves around what the account can pay, keeps
+its count of refusals and is asked about at most every 5 seconds. The Edit sheet's preview is the crate's
+(`edit_session`) and does not repeat a refusal.
 
 **The broker's preview is required.** Review is enabled only on a *fresh, accepting* preview of the
 order exactly as it stands (the crate's `model::preview::preview_gate`): no answer yet, a failed preview, a
-preview that lists problems, or one asked for more than a minute ago all leave it off. A failed preview says so
-and offers "Try again". The broker's create endpoint does not require a preview, so this is this
-application's rule, not Coinbase's. Orders are also paused while the record of unconfirmed orders
+preview that lists problems, or one asked for more than a minute ago all leave it off. The minute counts on
+the wall clock as well, since the steady clock stops while the computer sleeps, and a wall clock that was
+set back makes the answer stale. While the venue is not ready (reconnecting, paused, disconnected) the
+answer is dropped and an open review closes, so a connection that comes back is asked anew. A failed
+preview says so and offers "Try again". The broker's create endpoint does not require a preview, so this
+is this application's rule, not Coinbase's. Orders are also paused while the record of unconfirmed orders
 cannot be read (below).
 
 **An order goes to the account it was reviewed against.** The sheet reads the account and the

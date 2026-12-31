@@ -627,6 +627,59 @@ fn a_refused_order_is_checked_again_and_the_check_sends_nothing() {
     assert_eq!(rig.exchange.order_posts(), 0);
 }
 
+/// A connection that comes back is the same one to the order's key. What the broker said before it
+/// was lost is not: hours may have passed.
+#[test]
+fn a_reconnected_broker_is_asked_again_before_the_order_can_be_reviewed() {
+    let _restore = theme::RestoreDefaultTheme;
+    let rig = rig();
+    rig.connect_broker();
+    let venue = Some(TradingVenue::Broker(COINBASE));
+    let mut screen = Screen::new(Vec2::new(900.0, 900.0));
+    let mut state = SheetState::default();
+    limit_order(&mut state, "0.001", "90000.00");
+    rig.review(&mut screen, &mut state, venue);
+    let backend = rig
+        .hub
+        .backend(TradingVenue::Broker(COINBASE))
+        .expect("the broker");
+    let before = backend.binding();
+    let checks = || {
+        rig.exchange.rest.with_state(|s| {
+            let seen = s.requests_seen.iter();
+            seen.filter(|request| request.contains("/orders/preview"))
+                .count()
+        })
+    };
+    assert_eq!(checks(), 1);
+
+    // The connection is lost, and stays so while the exchange turns requests away.
+    rig.exchange
+        .rest
+        .with_state(|s| s.rate_limit_next = usize::MAX);
+    rig.exchange.stream.drop_connections();
+    wait("the sheet to notice", || {
+        rig.frames(&mut screen, &mut state, venue, 1);
+        state.button.is_none()
+    });
+    assert!(!state.is_reviewing(), "the review closed");
+
+    rig.exchange.rest.with_state(|s| s.rate_limit_next = 0);
+    wait("the form to come back", || {
+        rig.frames(&mut screen, &mut state, venue, 1);
+        state.button.is_some()
+    });
+    assert!(backend.binding() == before, "the same connection");
+    assert!(!state.is_reviewing(), "and does not open by itself");
+    assert!(
+        !state.button_enabled_for_test(),
+        "the answer from before the connection was lost does not count"
+    );
+    rig.until_sendable(&mut screen, &mut state, venue);
+    assert_eq!(checks(), 2);
+    assert_eq!(rig.exchange.order_posts(), 0);
+}
+
 #[test]
 fn an_unreadable_record_of_unconfirmed_orders_stops_new_orders_at_the_sheet() {
     let _restore = theme::RestoreDefaultTheme;

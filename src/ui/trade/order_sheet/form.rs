@@ -1,6 +1,6 @@
 //! The order form: side, type, prices, size, options, the summary and the button.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use degenview_brokers::{Decimal, MarketRef, Side};
 use eframe::egui::{self, vec2};
@@ -13,6 +13,7 @@ use crate::trading::backend::TradingBackend;
 use crate::trading::confirm;
 use crate::trading::draft::{DraftCheck, DraftField, floor_to_increment};
 use crate::trading::model::{BackendState, MarketRules, OrderClass, VenueInfo, VenueKind};
+use crate::trading::preview::Moment;
 use crate::ui::icons::{self, Icon};
 use crate::ui::trade::fields::{self, Edit, NumberInput};
 use crate::ui::trade::figures;
@@ -52,7 +53,7 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
         replay,
         confirm_resting,
     } = *context;
-    let now = Instant::now();
+    let now = Moment::now();
     state.draft.fit_to(&rules.caps);
     if state.snap_prices {
         state.snap_prices = false;
@@ -262,6 +263,9 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
     let seen = ui.input(|input| input.viewport().visible() != Some(false));
     let may_repeat = seen && !matches!(state.stage, Stage::Sending(_));
     let complete = check.is_complete() && ready;
+    if !ready {
+        state.preview.forget_answer();
+    }
     let waiting = {
         let draft = &state.draft;
         state
