@@ -395,7 +395,6 @@ mod tests {
             exit_price: 101_234.56,
             ..trade(1, true, 65.0)
         }];
-        let prices = prices(&report.trades[0]);
         let mut screen = Clicker::new(vec2(320.0, 200.0));
         let chosen = Cell::new(None);
         let mut body = |ui: &mut Ui| {
