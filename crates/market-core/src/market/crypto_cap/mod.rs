@@ -9,10 +9,12 @@
 //! caps are in US dollars as the reading has them, dominances are a percent.
 
 mod history;
+mod narrow;
 mod others;
 mod past;
 
-pub use history::{Month, TRADINGVIEW};
+pub use history::{History, Month, TRADINGVIEW};
+pub use narrow::{NARROW, Narrow};
 pub use past::{PAST_SHARES, PastShares};
 
 pub use others::{
@@ -34,8 +36,7 @@ pub const PERCENT_DECIMALS: u8 = 2;
 /// 2017-07-01, where TradingView's `ETH.D` begins: what is split by Ether is not charted before.
 const DETAILED_SINCE_MS: i64 = 1_498_867_200_000;
 
-/// The least share of the feed's altcoins that `TOTAL` counts, as a part of them: a tenth or two
-/// in 2014, nearly all today. Also the least Ether leaves of what is beside Bitcoin.
+/// The least Ether leaves of what is beside Bitcoin, as a part of it.
 const ALTS_KEPT: f64 = 0.1;
 
 /// What an index is measured in.
@@ -351,15 +352,16 @@ impl Reading {
     /// dominances × their factors, `TOTAL2 = TOTAL × (1 − BTC.D)` and `TOTAL3 = TOTAL × (1 − BTC.D
     /// − ETH.D)`. The factors are those of its own time: `history`'s for the past ([`Month`]),
     /// `factors` from the instant they were measured on, so that there every index is the
-    /// listing's figure. Tether's cap is its own, so its dominance divides it by the counted total.
+    /// listing's figure. Before TradingView widened its list only the altcoins are scaled
+    /// ([`Narrow`]). Tether's cap is its own, so its dominance divides it by the counted total.
     /// The one place the history becomes TradingView's figures.
-    pub fn counted(&self, factors: &Factors, history: &[Month]) -> Self {
-        let scale = history::scale_at(history, self.time_ms, factors);
+    pub fn counted(&self, factors: &Factors, history: &History) -> Self {
+        if let Some(day) = narrow::narrow_at(history.narrow, self.time_ms) {
+            return self.counted_narrowly(day);
+        }
+        let scale = history::scale_at(history.months, self.time_ms, factors);
         let total_cap = self.total_cap * scale.total;
-        // Scaled up, Bitcoin never takes the whole of what the feed has beside it: a factor held
-        // or read between two months would leave `TOTAL3` at zero in 2013 and 2014.
-        let most = 100.0 - (100.0 - self.btc_dominance) * ALTS_KEPT;
-        let btc_dominance = (self.btc_dominance * scale.bitcoin).min(most);
+        let btc_dominance = (self.btc_dominance * scale.bitcoin).min(100.0);
         // Parts of one whole: a factor read between two months may not make them more than it.
         let beside = (100.0 - btc_dominance).max(0.0);
         let eth_dominance = (self.eth_dominance * scale.ether).min(beside * (1.0 - ALTS_KEPT));
@@ -372,6 +374,24 @@ impl Reading {
             leaders_share: self
                 .leaders_share
                 .map(|share| (share * scale.leaders).min(rest)),
+            ..*self
+        }
+    }
+
+    /// Bitcoin's cap as the history has it, and `day`'s part of the altcoins beside it.
+    fn counted_narrowly(&self, day: Narrow) -> Self {
+        let bitcoin_cap = self.total_cap * self.btc_dominance / 100.0;
+        let altcoin_cap = (self.total_cap - bitcoin_cap) * day.alts;
+        let total_cap = bitcoin_cap + altcoin_cap;
+        let btc_dominance = bitcoin_cap / total_cap * 100.0;
+        let beside = 100.0 - btc_dominance;
+        Self {
+            total_cap,
+            altcoin_cap,
+            btc_dominance,
+            eth_dominance: (self.eth_dominance * day.ether).min(beside * (1.0 - ALTS_KEPT)),
+            // `OTHERS` leaves no other coin out here: TradingView's list barely had them.
+            leaders_share: self.leaders_share.map(|_| 0.0),
             ..*self
         }
     }
@@ -587,10 +607,12 @@ impl CryptoCap {
     }
 
     /// The readings as the `(time, value)` samples candles are folded from; a reading that has no
-    /// value is left out, and so is one before July 2017 of what is split by Ether.
+    /// value is left out, and so is one before July 2017 of what is split by Ether. `TOTAL3`
+    /// begins with TradingView's wider list, as it does there.
     pub fn samples(&self, readings: &[Reading]) -> Vec<(i64, f64)> {
         let since = match self.measure {
             Measure::EtherShare | Measure::Others | Measure::OthersShare => DETAILED_SINCE_MS,
+            Measure::OtherAltcoins => narrow::WIDENED_MS + 1,
             _ => i64::MIN,
         };
         readings
@@ -728,7 +750,7 @@ mod tests {
     }
 
     #[test]
-    fn what_is_split_by_ether_is_not_charted_before_july_2017_and_no_share_exceeds_the_whole() {
+    fn what_is_split_by_ether_is_not_charted_before_tradingview_has_it() {
         let reading = |time_ms: i64| Reading {
             time_ms,
             total_cap: 1e11,
@@ -745,7 +767,7 @@ mod tests {
                 bitcoin: 1.0,
                 ether: 1.0,
             },
-            &[],
+            &History::default(),
         );
         assert!((counted.eth_dominance - 9.0).abs() < 1e-9);
         assert!((counted.leaders_share.unwrap() - 1.0).abs() < 1e-9);
@@ -754,15 +776,44 @@ mod tests {
         for symbol in ["ETH.D", "OTHERS", "OTHERS.D"] {
             assert_eq!(count(symbol), 1, "{symbol}");
         }
-        assert_eq!(count("TOTAL3"), 2);
-        let all = Factors {
+        assert_eq!(count("TOTAL2"), 2);
+        let readings = [reading(narrow::WIDENED_MS), reading(narrow::WIDENED_MS + 1)];
+        let total3 = find("TOTAL3").unwrap().samples(&readings);
+        assert_eq!(total3.len(), 1);
+    }
+
+    #[test]
+    fn before_the_wider_list_only_the_altcoins_are_scaled() {
+        let factors = Factors {
             time_ms: 0,
-            total: 1.0,
+            total: 0.5,
             bitcoin: 1.2,
             ether: 1.0,
         };
-        // Bitcoin scaled past the whole still leaves a tenth of the feed's altcoins.
-        assert!((reading(1).counted(&all, &[]).btc_dominance - 99.0).abs() < 1e-9);
+        let history = History {
+            narrow: &[Narrow {
+                day: 100,
+                alts: 0.25,
+                ether: 0.5,
+            }],
+            months: &[],
+        };
+        let reading = Reading {
+            time_ms: 0,
+            total_cap: 100.0,
+            altcoin_cap: 20.0,
+            btc_dominance: 80.0,
+            eth_dominance: 6.0,
+            tether_cap: None,
+            leaders_share: Some(5.0),
+        };
+        let counted = reading.counted(&factors, &history);
+        // Bitcoin's 80 as it is, and a quarter of the other 20.
+        assert!((counted.total_cap - 85.0).abs() < 1e-9);
+        assert!((counted.altcoin_cap - 5.0).abs() < 1e-9);
+        assert!((counted.btc_dominance - 80.0 / 85.0 * 100.0).abs() < 1e-9);
+        assert!((counted.eth_dominance - 3.0).abs() < 1e-9);
+        assert_eq!(counted.leaders_share, Some(0.0));
     }
 
     #[test]
@@ -785,7 +836,7 @@ mod tests {
             tether_cap: MOMENT.tether_cap,
             leaders_share: Some(MOMENT.leaders_cap.unwrap() / total * 100.0),
         };
-        let counted = history_at.counted(&factors, &[]);
+        let counted = history_at.counted(&factors, &History::default());
         let newest = MOMENT.reading();
         for symbol in CRYPTO_CAPS.map(|cap| cap.symbol) {
             let cap = find(symbol).unwrap();

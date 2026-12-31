@@ -54,7 +54,7 @@ use super::venue::search::SymbolSearch;
 use crate::error::{ErrorKind, ProviderError};
 use degenview_market_core::market::crypto_cap::{
     self, BITCOIN_ID, Coin, CoinCap, Coins, Composition, CryptoCap as Index, ETHER_ID, HELD_FOR_MS,
-    Month, Needs, PAST_SHARES, PastShares, Reading, TETHER_ID, TRADINGVIEW, altcoin_shares,
+    History, Needs, PAST_SHARES, PastShares, Reading, TETHER_ID, TRADINGVIEW, altcoin_shares,
     lacks_ether, leaders, with_ether, with_others, with_tether,
 };
 use degenview_market_core::market::samples;
@@ -71,7 +71,7 @@ pub struct CryptoCap {
     clock: Arc<dyn Clock>,
     cache: Arc<dyn CacheStore>,
     /// What the past is scaled by ([`TRADINGVIEW`]).
-    history: &'static [Month],
+    history: History<'static>,
     /// The excluded coins' share of the days that need no request ([`PAST_SHARES`]).
     past: PastShares,
     /// Whether a round of prices has been asked for since the start.

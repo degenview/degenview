@@ -10,7 +10,7 @@ use degenview_market_core::calendar::iso8601;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::bucket::bucket_start_ms;
 use degenview_market_core::market::crypto_cap::{CRYPTO_CAPS, CoinCap, Composition, Factors, Unit};
-use degenview_market_core::market::crypto_cap::{Month, PastShares};
+use degenview_market_core::market::crypto_cap::{History, Month, PastShares};
 use std::time::Duration;
 
 const NOW: i64 = Rig::NOON;
@@ -26,7 +26,7 @@ fn symbol(text: &str) -> VenueSymbol {
 fn bare_venue(rig: &Rig) -> CryptoCap {
     let mut venue = CryptoCap::new(&rig.context());
     // A made-up market is scaled by what is measured of it, not by TradingView's months.
-    venue.history = &[];
+    venue.history = History::default();
     venue.past = PastShares::NONE;
     venue
 }
@@ -426,13 +426,16 @@ fn a_coins_share_is_the_same_on_every_timeframe() {
 }
 
 /// A month end ten days before [`NOW`] at which the history counted half of the global feed.
-const HALVED: &[Month] = &[Month {
-    day: NOW / DAY_MS - 10,
-    total: 0.5,
-    bitcoin: 1.0,
-    ether: 1.0,
-    leaders: 1.0,
-}];
+const HALVED: History = History {
+    narrow: &[],
+    months: &[Month {
+        day: NOW / DAY_MS - 10,
+        total: 0.5,
+        bitcoin: 1.0,
+        ether: 1.0,
+        leaders: 1.0,
+    }],
+};
 
 #[test]
 fn a_chart_of_the_past_is_scaled_by_the_table_of_month_ends() {
