@@ -396,6 +396,7 @@ struct Survey {
     named: Vec<Vec<String>>,
     /// Each name a `use` gives the module it stands in, as other files can write it, and what it
     /// stands for (`use trading::Hub as H;` in `crate::host` is `crate::host::H`, `trading::Hub`).
+    /// A glob is one too: `use trading::*;` there is `crate::host::*`, `trading::*`.
     aliases: Vec<(Vec<String>, Vec<String>)>,
 }
 
@@ -452,7 +453,10 @@ fn survey_code(source: &str, module: &[String], with_tests: bool) -> Survey {
     }
     let mut aliases = Vec::new();
     for (at, import) in imports.iter().enumerate() {
-        let Some(local) = &import.local else { continue };
+        let glob = import.path.last().filter(|last| *last == "*");
+        let Some(local) = import.local.as_ref().or(glob) else {
+            continue;
+        };
         let known_as: Vec<String> = import.module.iter().chain([local]).cloned().collect();
         for target in through_imports(&imports, import.path.clone(), &mut vec![at]) {
             aliases.push((known_as.clone(), target));
@@ -1710,8 +1714,7 @@ fn the_metatrader_terminal_is_only_read() {
 }
 
 /// What leads to a live broker: the crate, the hosts that hold it, the layer the order tickets
-/// stand on, and the keys. The workspace's side of it (`workspace/trade`) is visible to the
-/// workspace alone, so the compiler keeps the rest of the app from it.
+/// stand on, and the keys. The workspace's side of it is [`workspace_trading`].
 const BROKER_PATHS: &[&[&str]] = &[
     &["degenview_brokers"],
     &["crate", "host", "broker"],
@@ -1726,6 +1729,8 @@ const BROKER_PATHS: &[&[&str]] = &[
 const BROKER_NAMES: &[&str] = &[
     "BrokerCommands",
     "BrokerHost",
+    "BrokerOverlayAction",
+    "LiveOrderRequest",
     "TradingBackend",
     "TradingHub",
     "broker_host",
@@ -1768,6 +1773,9 @@ const KEPT_FROM_BROKERS: &[&str] = &[
     "pine_studio",
     "service/alert",
     "service/doji",
+    "service/keychain/ai_keys",
+    "service/keychain/mcp_seal",
+    "service/keychain/webhook_secrets",
     "service/llm",
     "service/webhook",
     "store/alert",
@@ -1781,6 +1789,7 @@ const KEPT_FROM_BROKERS: &[&str] = &[
     "ui/doji",
     "ui/mcp",
     "ui/pine",
+    "ui/settings/ai",
     "ui/settings/mcp",
     "ui/settings/pine_studio",
     "ui/webhook",
@@ -1788,29 +1797,54 @@ const KEPT_FROM_BROKERS: &[&str] = &[
     "workspace/pine",
 ];
 
+/// The ways to a broker that are read from the source, besides [`BROKER_PATHS`] and
+/// [`BROKER_NAMES`].
+#[derive(Default)]
+struct WaysToABroker {
+    /// The names other files can write for something under [`BROKER_PATHS`] ([`broker_aliases`]).
+    aliases: Vec<Vec<String>>,
+    /// What a chart workspace does with a live order ([`workspace_trading`]).
+    methods: BTreeSet<String>,
+}
+
+/// `module::path`, for a path that starts at a module beside the `use` (`use trading::Hub;`).
+fn beside(known_as: &[String], path: &[String]) -> Vec<String> {
+    let module = &known_as[..known_as.len() - 1];
+    module.iter().chain(path).cloned().collect()
+}
+
 /// The names other files can write for something under [`BROKER_PATHS`], because a `use` somewhere in
 /// the app brought it into its module (`pub use trading::TradingHub as Hub;` in `host/mod.rs` makes
-/// it `crate::host::Hub`), however many times it is passed on. `files` are `(path under src/, text)`.
+/// it `crate::host::Hub`), however many times it is passed on, by a glob as well. A glob of a broker
+/// path itself gives no names here; [`no_glob_hides_what_leads_to_a_broker`] forbids it. `files` are
+/// `(path under src/, text)`.
 fn broker_aliases(files: &[(String, String)]) -> Vec<Vec<String>> {
-    let aliases: Vec<(Vec<String>, Vec<String>)> = files
+    let (globs, aliases): (Vec<_>, Vec<_>) = files
         .iter()
         .flat_map(|(file, text)| survey(text, &module_of(file)).aliases)
-        .collect();
+        .partition(|(_, target)| target.last().is_some_and(|last| last == "*"));
     let mut found: Vec<Vec<String>> = Vec::new();
     loop {
-        let more: BTreeSet<Vec<String>> = aliases
+        let named = aliases
             .iter()
-            .filter(|(known_as, _)| !leads_to_a_broker(known_as, &found))
             .filter(|(known_as, target)| {
-                // `use trading::Hub;` can also start at a module beside it.
-                let beside: Vec<String> = known_as[..known_as.len() - 1]
-                    .iter()
-                    .chain(target)
-                    .cloned()
-                    .collect();
-                leads_to_a_broker(target, &found) || leads_to_a_broker(&beside, &found)
+                leads_to_a_broker(target, &found)
+                    || leads_to_a_broker(&beside(known_as, target), &found)
             })
-            .map(|(known_as, _)| known_as.clone())
+            .map(|(known_as, _)| known_as.clone());
+        let through_globs = globs.iter().flat_map(|(known_as, target)| {
+            let in_module = beside(known_as, target);
+            found
+                .iter()
+                .filter(move |alias| {
+                    is_brought_in(alias, target) || is_brought_in(alias, &in_module)
+                })
+                .filter_map(|alias| alias.last().cloned())
+                .map(|name| beside(known_as, &[name]))
+        });
+        let more: BTreeSet<Vec<String>> = named
+            .chain(through_globs)
+            .filter(|known_as| !leads_to_a_broker(known_as, &found))
             .collect();
         if more.is_empty() {
             return found;
@@ -1819,26 +1853,84 @@ fn broker_aliases(files: &[(String, String)]) -> Vec<Vec<String>> {
     }
 }
 
+/// Whether the glob `path` brings in the name `alias` stands for: a name of that very module.
+fn is_brought_in(alias: &[String], path: &[String]) -> bool {
+    path.last().is_some_and(|last| last == "*")
+        && alias.len() == path.len()
+        && alias[..alias.len() - 1] == path[..path.len() - 1]
+}
+
 /// Whether a resolved `path` names something under [`BROKER_PATHS`] or one of `aliases`.
 fn leads_to_a_broker(path: &[String], aliases: &[Vec<String>]) -> bool {
     BROKER_PATHS.iter().any(|door| reaches(path, door))
         || aliases
             .iter()
-            .any(|alias| path.len() >= alias.len() && path[..alias.len()] == alias[..])
+            .any(|alias| path.starts_with(alias) || is_brought_in(alias, path))
+}
+
+/// The methods `workspace/trade` gives a chart workspace, in the texts of its files. The alerts and
+/// the Pine side of a workspace are part of it, so the compiler lets them call these. Paper trading's
+/// (`paper.rs`) are no way to a broker.
+fn workspace_trading(files: &[(String, String)]) -> BTreeSet<String> {
+    let mut methods = BTreeSet::new();
+    for (_, text) in files
+        .iter()
+        .filter(|(file, _)| !file.ends_with("/paper.rs"))
+    {
+        let file = syn::parse_file(text).expect("source is Rust");
+        for item in file.items {
+            let syn::Item::Impl(block) = item else {
+                continue;
+            };
+            let syn::Type::Path(of) = &*block.self_ty else {
+                continue;
+            };
+            if !of.path.is_ident("ChartWorkspace") {
+                continue;
+            }
+            methods.extend(block.items.iter().filter_map(|item| match item {
+                syn::ImplItem::Fn(method) if !matches!(method.vis, syn::Visibility::Inherited) => {
+                    Some(method.sig.ident.to_string())
+                }
+                _ => None,
+            }));
+        }
+    }
+    methods
+}
+
+/// Every identifier in `tokens`, a macro's arguments included and comments and strings not.
+fn identifiers(tokens: TokenStream, found: &mut BTreeSet<String>) {
+    for tree in tokens {
+        match tree {
+            TokenTree::Group(group) => identifiers(group.stream(), found),
+            TokenTree::Ident(ident) => {
+                found.insert(ident.to_string());
+            }
+            _ => {}
+        }
+    }
 }
 
 /// What `source`, a file at `module`, names that leads to a live broker, its tests included.
-fn broker_named(source: &str, module: &[String], aliases: &[Vec<String>]) -> BTreeSet<String> {
+fn broker_named(source: &str, module: &[String], ways: &WaysToABroker) -> BTreeSet<String> {
     let paths = survey_with_tests(source, module)
         .named
         .into_iter()
-        .filter(|path| leads_to_a_broker(path, aliases))
+        .filter(|path| leads_to_a_broker(path, &ways.aliases))
         .map(|path| path.join("::"));
     let names = BROKER_NAMES
         .iter()
         .filter(|name| source.contains(*name))
         .map(|name| (*name).to_owned());
-    paths.chain(names).collect()
+    let mut written = BTreeSet::new();
+    identifiers(source.parse().expect("source is Rust"), &mut written);
+    // `self.trade`, the workspace's own trading state.
+    let in_workspace = module.get(1).is_some_and(|layer| layer == "workspace");
+    let methods = written
+        .into_iter()
+        .filter(|name| ways.methods.contains(name) || (in_workspace && name == "trade"));
+    paths.chain(names).chain(methods).collect()
 }
 
 fn app_sources() -> Vec<(String, String)> {
@@ -1853,7 +1945,14 @@ fn app_sources() -> Vec<(String, String)> {
 /// permission, not a side door through one of these.
 #[test]
 fn nothing_that_scripts_or_agents_reach_can_touch_a_broker() {
-    let aliases = broker_aliases(&app_sources());
+    let ways = WaysToABroker {
+        aliases: broker_aliases(&app_sources()),
+        methods: workspace_trading(&module_sources("workspace/trade")),
+    };
+    assert!(
+        ways.methods.contains("open_live_ticket"),
+        "the workspace's trading methods are not where they were"
+    );
     let mut offenders = Vec::new();
     for area in KEPT_FROM_BROKERS {
         let files = module_sources_with_tests(area);
@@ -1862,7 +1961,7 @@ fn nothing_that_scripts_or_agents_reach_can_touch_a_broker() {
             "{area} holds no source: where did it go?"
         );
         for (file, text) in files {
-            for name in broker_named(&text, &module_of(&file), &aliases) {
+            for name in broker_named(&text, &module_of(&file), &ways) {
                 offenders.push(format!("{file} names `{name}`"));
             }
         }
@@ -1874,7 +1973,7 @@ fn nothing_that_scripts_or_agents_reach_can_touch_a_broker() {
         "trading_hub",
     ];
     for (file, text) in module_sources("host/settings") {
-        for name in broker_named(&production_code(&text), &module_of(&file), &aliases) {
+        for name in broker_named(&production_code(&text), &module_of(&file), &ways) {
             if !THE_HUB.contains(&name.as_str()) {
                 offenders.push(format!("{file} names `{name}`"));
             }
@@ -1885,6 +1984,42 @@ fn nothing_that_scripts_or_agents_reach_can_touch_a_broker() {
         "live trading is out of reach of scripts and agents (docs/broker-trading.md):\n{}",
         offenders.join("\n")
     );
+}
+
+/// A glob of what leads to a broker gives its module names that are written nowhere, so nothing could
+/// tell what another module takes from it. Inside the trading modules themselves it hides nothing.
+#[test]
+fn no_glob_hides_what_leads_to_a_broker() {
+    let mut offenders = Vec::new();
+    for (file, text) in app_sources() {
+        let module = module_of(&file);
+        if BROKER_PATHS.iter().any(|door| is_within(&module, door)) {
+            continue;
+        }
+        for glob in broker_globs(&text, &module) {
+            offenders.push(format!("{file} has `use {glob}`"));
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "name what is used of the trading modules:\n{}",
+        offenders.join("\n")
+    );
+}
+
+/// The globs in `source`, a file at `module`, that take everything from inside [`BROKER_PATHS`].
+fn broker_globs(source: &str, module: &[String]) -> BTreeSet<String> {
+    survey(source, module)
+        .aliases
+        .into_iter()
+        .filter(|(_, target)| target.last().is_some_and(|last| last == "*"))
+        .filter(|(known_as, target)| {
+            [target.clone(), beside(known_as, target)]
+                .iter()
+                .any(|path| BROKER_PATHS.iter().any(|door| is_within(path, door)))
+        })
+        .map(|(_, target)| target.join("::"))
+        .collect()
 }
 
 /// A new directory or file that says by its name that scripts or agents reach it is guarded too.
@@ -1917,7 +2052,8 @@ fn every_place_scripts_or_agents_reach_is_kept_from_brokers() {
 #[test]
 fn a_way_to_a_broker_is_found_however_it_is_written() {
     let at = module_of("host/mcp/paper.rs");
-    let found = |source: &str| !broker_named(source, &at, &[]).is_empty();
+    let ways = WaysToABroker::default();
+    let found = |source: &str| !broker_named(source, &at, &ways).is_empty();
     for source in [
         "use degenview_brokers::Side;",
         "use crate::host::broker::Connection;",
@@ -1955,14 +2091,67 @@ fn a_way_to_a_broker_is_found_through_another_module() {
             "pub use crate::{workspace::{Desk as Table}, clock};",
         ),
         file("format.rs", "pub use crate::host::paper::PaperHost;"),
+        file("clock.rs", "pub use crate::host::*;"),
     ]);
-    let found =
-        |source: &str| !broker_named(source, &module_of("mcp/tools.rs"), &aliases).is_empty();
+    let ways = WaysToABroker {
+        aliases,
+        ..Default::default()
+    };
+    let found = |source: &str| !broker_named(source, &module_of("mcp/tools.rs"), &ways).is_empty();
     assert!(found("use crate::host::Desk;"));
     assert!(found("use crate::workspace::{ChartWorkspace, Desk as D};"));
     assert!(found("fn f() { crate::model::Table::open(); }"));
+    assert!(found("use crate::model::*;"));
+    assert!(found("use crate::clock::Desk;"));
     assert!(!found("use crate::format::PaperHost;"));
+    assert!(!found("use crate::format::*;"));
     assert!(!found("use crate::workspace::ChartWorkspace;"));
+}
+
+#[test]
+fn a_glob_of_the_trading_modules_is_found() {
+    let globs = |source: &str| !broker_globs(source, &module_of("host/mod.rs")).is_empty();
+    assert!(globs("pub use crate::trading::*;"));
+    assert!(globs("pub use trading::*;"));
+    assert!(globs("use crate::{clock, trading::model::*};"));
+    assert!(globs("use degenview_brokers as b;\nuse b::*;"));
+    assert!(!globs("use crate::trading::model::VenueInfo;"));
+    assert!(!globs("pub use tradingview::*;"));
+}
+
+#[test]
+fn the_workspaces_own_way_to_a_broker_is_found() {
+    let ways = WaysToABroker {
+        methods: workspace_trading(&[
+            (
+                "workspace/trade/broker.rs".to_owned(),
+                "impl ChartWorkspace {\n\
+                 pub(in crate::workspace) fn apply_broker_overlay_actions(&mut self) {}\n\
+                 fn active_broker(&self) {}\n}"
+                    .to_owned(),
+            ),
+            (
+                "workspace/trade/paper.rs".to_owned(),
+                "impl ChartWorkspace { pub(in crate::workspace) fn sync_paper_quotes(&self) {} }"
+                    .to_owned(),
+            ),
+        ]),
+        ..Default::default()
+    };
+    let named = |source: &str| {
+        broker_named(source, &module_of("workspace/pine/mod.rs"), &ways)
+            .into_iter()
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        named("fn f(w: &mut ChartWorkspace) { w.apply_broker_overlay_actions(all()); }"),
+        ["apply_broker_overlay_actions"]
+    );
+    assert_eq!(
+        named("impl ChartWorkspace { fn f(&mut self) { self.trade.open_panel(); } }"),
+        ["trade"]
+    );
+    assert!(named("// a trade\nfn f(w: &W) { w.sync_paper_quotes(\"trade\"); }").is_empty());
 }
 
 /// The screens never hold a broker's runtime: what a connected broker is asked goes through

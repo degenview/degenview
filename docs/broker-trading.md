@@ -27,9 +27,11 @@ Venues that hold positions on margin (BingX Futures, read only) are described in
 * **No side doors.** Pine scripts, alerts, webhooks, MCP and the assistant have no path to a broker:
   `layout_tests.rs` fails if anything they reach (`KEPT_FROM_BROKERS`: every directory and file named
   after one of them, tests included) names the crate, its host, the trading hub, `trading/` or the
-  broker keys, in a group, under an alias or through a re-export as well. The Settings
-  host only passes the hub on, for the choices about paper trading. A future automated-trading feature
-  needs its own design and its own permission.
+  broker keys, in a group, under an alias or through a re-export as well, or calls what
+  `workspace/trade` gives a chart workspace. It does not see a plain function elsewhere that wraps one
+  of these under another name: that is for review. The Settings host only passes the hub on, for the
+  choices about paper trading. A future automated-trading feature needs its own design and its own
+  permission.
 * **No funds movement.** The app asks for no permission that moves funds, and warns when a key has
   it.
 
