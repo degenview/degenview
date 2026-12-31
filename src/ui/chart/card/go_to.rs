@@ -53,7 +53,6 @@ impl ChartCard {
         }
         // The frame that draws next measures the move from here, so linked charts follow it.
         self.scroll_from.get_or_insert(self.viewport.horizontal);
-        self.fit_prices_to_jump();
         self.gesture = None;
         let asked = |moment: Moment| moment.bar(candles, grid, timeframe);
         match target {
@@ -68,6 +67,7 @@ impl ChartCard {
                 }
             }
             GoTo::Range { from, to } => {
+                self.fit_prices_to_jump();
                 let first = asked(from).map(|index| candles[index].open_time);
                 // A candle that built several bars has them all before the next one opens.
                 let end = asked(to).map_or(candles[0].open_time, |index| {

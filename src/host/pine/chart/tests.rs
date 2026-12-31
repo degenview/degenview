@@ -387,7 +387,15 @@ fn a_status_is_only_given_for_the_script_inputs_and_bars_it_was_computed_from() 
     runs.update(&ctx, &hours, std::slice::from_ref(&reconfigured));
     assert!(runs.status(1).is_some(), "still drawn");
     assert!(runs.status_of(&reconfigured, &hours.series).is_none());
-    assert!(runs.computed_of(&reconfigured, &hours.series).is_none());
+    let now = std::time::Instant::now();
+    assert!(
+        runs.outgoing(1, &hours.series, now).is_some(),
+        "may stay up, as old"
+    );
+    assert!(
+        runs.outgoing(1, &days.series, now).is_none(),
+        "never another timeframe's"
+    );
     wait_for_plots(&mut runs, &hours, std::slice::from_ref(&reconfigured));
     crate::service::work_queue::wait_until("the new inputs never ran", || {
         runs.update(&ctx, &hours, std::slice::from_ref(&reconfigured));

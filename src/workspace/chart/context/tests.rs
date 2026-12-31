@@ -2386,6 +2386,6 @@ fn a_strategys_legend_menu_opens_its_report() {
         context,
         Command::StrategyReport(strategy),
     );
-    assert_eq!(rig.workspace.context.report.chart, Some(chart));
-    assert_eq!(rig.workspace.context.report.instance, Some(strategy));
+    let target = rig.workspace.context.report.expect("the panel");
+    assert_eq!((target.chart, target.instance), (chart, strategy));
 }

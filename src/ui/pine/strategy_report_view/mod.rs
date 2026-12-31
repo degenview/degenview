@@ -2,24 +2,20 @@
 //! one strategy on one chart, so its figures stay in view while the person changes inputs and
 //! draws on the chart.
 //!
-//! A slim header (what the panel is, the chart's market and timeframe, the choice of strategy when
-//! the chart has several, close) over the drawer's own report, unchanged, or a line saying why
+//! A docked panel's header (what the panel is, the chart's market and timeframe, the choice of
+//! strategy when the chart has several, close) over the drawer's own report, or a word on why
 //! there is none to show. It owns nothing: the run's output is lent for the frame, and what the
 //! person asks for (a trade to show included) comes back as a [`ReportAction`].
 
 use crate::i18n::tr;
 use crate::pine_studio::drawer::{self, Coverage};
-use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
-use crate::ui::pine::logs_view::ScriptEntry;
+use crate::ui::pine::logs_view::{ScriptEntry, centered, script_picker};
 use crate::ui::theme;
 use degenview_market_core::market::bucket::Grid;
 use degenview_pine::compiler::program::VisualOutput;
-use eframe::egui::{self, Align, Layout, Ui, vec2};
+use eframe::egui::{self, Ui};
 
-const HEADER_HEIGHT: f32 = 36.0;
-const BUTTON: f32 = 26.0;
-const PAD: f32 = 16.0;
 /// The strategy picker's width: names are the user's, so a long one is cut, not the header.
 const PICKER_WIDTH: std::ops::RangeInclusive<f32> = 80.0..=220.0;
 
@@ -41,14 +37,23 @@ pub enum ReportAction {
     Select(u64),
     /// Take the chart to the bar of a trade's entry or exit chosen in the list.
     ShowTrade(i64),
+    /// Show the hidden strategy on its chart again, so it runs.
+    Unhide,
 }
 
 /// What the panel's body shows of the chosen strategy.
 #[derive(Clone, Copy)]
 pub enum Shown<'a> {
-    /// The current run's report, the bars it covers, and the chart's grid where its bars are days
-    /// or longer, so a trade is named by its date.
-    Report(&'a VisualOutput, Option<Coverage>, Option<Grid>),
+    Report {
+        visual: &'a VisualOutput,
+        /// The bars it covers.
+        coverage: Option<Coverage>,
+        /// The chart's grid where its bars are days or longer, so a trade is named by its date.
+        daily: Option<Grid>,
+        /// Whether it is the report of the strategy as it is applied now. Otherwise it is the one
+        /// being replaced, kept up faded and untouchable for the moment a quick run takes.
+        current: bool,
+    },
     /// The strategy is running over what the chart shows now; the last report was of something
     /// else (another market, timeframe or inputs).
     Running,
@@ -76,8 +81,20 @@ pub fn show(ui: &mut Ui, header: &Header, shown: Shown) -> Option<ReportAction> 
     kit::divider(ui);
     ui.spacing_mut().item_spacing.y = spacing;
     match shown {
-        Shown::Report(visual, coverage, daily) => {
-            if let Some(time_ms) = drawer::report(ui, Some(visual), coverage, daily) {
+        Shown::Report {
+            visual,
+            coverage,
+            daily,
+            current,
+        } => {
+            // A scope either way, so the report keeps its scroll as it turns current.
+            let chosen = ui.scope(|ui| {
+                if !current {
+                    ui.disable();
+                }
+                drawer::report(ui, Some(visual), coverage, daily)
+            });
+            if let Some(time_ms) = chosen.inner {
                 action = Some(ReportAction::ShowTrade(time_ms));
             }
         }
@@ -85,35 +102,44 @@ pub fn show(ui: &mut Ui, header: &Header, shown: Shown) -> Option<ReportAction> 
             let area = ui.available_rect_before_wrap();
             kit::loading::message(ui, area, tr!("Running the strategy…"));
         }
-        Shown::NoBars => note(ui, tr!("There are no candles to run the strategy on.")),
+        Shown::NoBars => note(
+            ui,
+            tr!("There are no candles to run the strategy on."),
+            |_| {},
+        ),
         Shown::Failed(error) => note(
             ui,
             &tr!("The strategy stopped with an error: {error}", error = error),
+            |_| {},
         ),
         Shown::Hidden => note(
             ui,
             tr!("This strategy is hidden: show it to see its report."),
+            |ui| {
+                ui.add_space(8.0);
+                if kit::push_button(ui, None, tr!("Show"), true).clicked() {
+                    action = Some(ReportAction::Unhide);
+                }
+            },
         ),
-        Shown::NotStrategy => note(ui, tr!("This script is no longer a strategy.")),
-        Shown::Removed => note(ui, tr!("This strategy is no longer on the chart.")),
+        Shown::NotStrategy => note(ui, tr!("This script is no longer a strategy."), |_| {}),
+        Shown::Removed => note(ui, tr!("This strategy is no longer on the chart."), |_| {}),
     }
     action
 }
 
-/// One line, centred in what is left of the panel, for a body with no report to show.
-fn note(ui: &mut Ui, text: &str) {
-    let area = ui.available_rect_before_wrap();
-    let galley = kit::galley_rows(
-        ui,
-        text,
-        kit::size::BODY,
-        kit::REGULAR,
-        theme::text_secondary(),
-        (area.width() - PAD * 2.0).max(40.0),
-        3,
-    );
-    let at = area.center() - galley.size() / 2.0;
-    ui.painter().galley(at, galley, theme::text_secondary());
+/// A body with no report to show: why, in the middle of what is left of the panel, scrolling when
+/// it is longer than that, and what can be done about it under it.
+fn note(ui: &mut Ui, text: &str, offer: impl FnOnce(&mut Ui)) {
+    centered(ui, |ui| {
+        ui.label(kit::text(
+            text,
+            kit::size::BODY,
+            kit::REGULAR,
+            theme::text_secondary(),
+        ));
+        offer(ui);
+    });
 }
 
 /// Whether the header offers a choice of strategy: when there is another to go to.
@@ -126,71 +152,31 @@ fn offers_choice(header: &Header) -> bool {
 }
 
 fn title(ui: &mut Ui, header: &Header, action: &mut Option<ReportAction>) {
-    let width = ui.available_width();
-    ui.allocate_ui_with_layout(
-        vec2(width, HEADER_HEIGHT),
-        Layout::right_to_left(Align::Center),
-        |ui| {
-            ui.spacing_mut().item_spacing = vec2(8.0, 0.0);
-            // The buttons keep their room; the title and market take what is left and are cut at
-            // its edge, however long the words are in the language in use.
-            ui.add_space(PAD - 6.0);
-            let close = icons::button(
-                ui,
-                Icon::Xmark,
-                BUTTON,
-                theme::text_secondary(),
-                tr!("Close strategy report"),
-            );
-            if close.clicked() {
-                *action = Some(ReportAction::Close);
-            }
-            if offers_choice(header) {
-                let labels: Vec<String> = header
-                    .strategies
-                    .iter()
-                    .map(|entry| entry.label.clone())
-                    .collect();
-                let current = header
-                    .strategies
-                    .iter()
-                    .position(|entry| Some(entry.id) == header.selected)
-                    .unwrap_or(usize::MAX);
-                let room =
-                    (ui.available_width() * 0.4).clamp(*PICKER_WIDTH.start(), *PICKER_WIDTH.end());
-                if let Some(chosen) = kit::menu_picker_hinted(
-                    ui,
-                    room,
-                    &labels,
-                    current,
-                    true,
-                    tr!("Choose a strategy…"),
-                ) && chosen != current
-                {
-                    *action = Some(ReportAction::Select(header.strategies[chosen].id));
-                }
-            }
-            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                ui.shrink_clip_rect(ui.max_rect());
-                ui.add_space(PAD);
-                ui.label(kit::text(
-                    tr!("Strategy report"),
-                    kit::size::HEADLINE,
-                    kit::SEMIBOLD,
-                    theme::text_primary(),
-                ));
-                ui.add(
-                    egui::Label::new(kit::text(
-                        header.market,
-                        kit::size::SUBHEADLINE,
-                        kit::REGULAR,
-                        theme::text_secondary(),
-                    ))
-                    .truncate(),
-                );
-            });
-        },
-    );
+    let mut chosen = None;
+    let choice = |ui: &mut Ui| {
+        if offers_choice(header) {
+            let room =
+                (ui.available_width() * 0.4).clamp(*PICKER_WIDTH.start(), *PICKER_WIDTH.end());
+            let hint = tr!("Choose a strategy\u{2026}");
+            chosen = script_picker(ui, room, header.strategies, header.selected, hint);
+        }
+    };
+    let market = |ui: &mut Ui| {
+        let market = kit::text(
+            header.market,
+            kit::size::SUBHEADLINE,
+            kit::REGULAR,
+            theme::text_secondary(),
+        );
+        ui.add(egui::Label::new(market).truncate());
+    };
+    let close_tip = tr!("Close strategy report");
+    if kit::panel_header(ui, tr!("Strategy report"), close_tip, choice, market) {
+        *action = Some(ReportAction::Close);
+    }
+    if let Some(id) = chosen {
+        *action = Some(ReportAction::Select(id));
+    }
 }
 
 #[cfg(test)]
