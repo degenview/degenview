@@ -154,6 +154,8 @@ icu_list = "2.4.0"
 # The trait ICU4X's pattern formatter writes through (a calendar's narrow weekday names).
 writeable = "0.6"
 jiff.workspace = true
+# The crypto publishers' RSS feeds (`service::news::rss`); already in the tree through `resvg`.
+roxmltree = "0.21.3"
 # Script names that differ only in how an accent is spelt are one file on APFS (`script_name::key`).
 icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
 hmac = "0.12.1"

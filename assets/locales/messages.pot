@@ -30575,6 +30575,117 @@ msgctxt "window button"
 msgid "Minimize"
 msgstr ""
 
+#: src/ui/chart/card/events.rs
+msgid "Hide news on chart"
+msgstr ""
+
+#: src/ui/chart/card/events.rs
+msgid "Latest news"
+msgstr ""
+
+#: src/ui/chart/settings/events.rs
+msgid "A lightning bolt on the newest bar when a story about the market is less than a day old."
+msgstr ""
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide News"
+msgstr ""
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show News"
+msgstr ""
+
+#: src/ui/news/mod.rs
+msgid "{time} · {publisher}"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for the markets of this watchlist."
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for this market."
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "{symbol} • News"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "News"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "Close news"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "Providers"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "All providers"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading older stories…"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading news…"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "News could not be loaded."
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories yet."
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories from the chosen providers."
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgctxt "news scope"
+msgid "All"
+msgstr ""
+
+#: src/ui/news/popover.rs
+msgid "Latest updates"
+msgstr ""
+
+#: src/ui/news/popover.rs
+msgid "See all news"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "Next story"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "Previous story"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "Back to the news"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "{date} · {length}"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "Read the full story at {publisher}"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "{count} min read"
+msgid_plural "{count} min read"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/drawing/layer/menu.rs
 msgid "Mixed"
 msgstr ""

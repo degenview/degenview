@@ -675,6 +675,27 @@ pub fn destructive_button(ui: &mut egui::Ui, label: &str) -> egui::Response {
         .galley(rect.center() - galley.size() / 2.0, galley, RED);
     response
 }
+/// A gray underlined text button: a link in this app is never blue.
+pub fn link(ui: &mut Ui, label: &str) -> egui::Response {
+    let color = theme::text_secondary();
+    // In a column a long one is cut short of the edge; in a line of widgets it takes what it needs.
+    let width = match ui.wrap_mode() {
+        egui::TextWrapMode::Wrap => ui.available_width(),
+        _ => f32::INFINITY,
+    };
+    let galley = galley(ui, label, size::SUBHEADLINE, REGULAR, color, width);
+    let (rect, response) = ui.allocate_exact_size(galley.size(), Sense::click());
+    let response = crate::ui::accessibility::label(response, label)
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    ui.painter().galley(rect.min, galley, color);
+    ui.painter().hline(
+        rect.left()..=rect.right(),
+        rect.bottom() - 1.0,
+        Stroke::new(1.0, color),
+    );
+    response
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

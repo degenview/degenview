@@ -8,7 +8,7 @@ mod preset;
 mod tests;
 
 use super::chart::displayed_candles;
-use super::{ChartWorkspace, events};
+use super::{ChartWorkspace, events, news};
 use crate::host::paper::PaperHost;
 use crate::model::cursor::CursorMode;
 use crate::model::watchlist::WatchlistError;
@@ -110,6 +110,12 @@ impl ChartWorkspace {
         // One reading of the clock for every chart of the frame, so the countdowns agree.
         let now_ms = crate::clock::now_ms();
         let replay_selecting = self.replay.is_selecting_start();
+        // Read once: every chart's news marker leaves out the same publishers.
+        let news_filters = self
+            .store
+            .lock()
+            .map(|store| store.news_filters())
+            .unwrap_or_default();
         // The logs pane's drag over bars: only its own chart takes it, and a replay's start wins
         // if both were somehow asked for.
         if replay_selecting {
@@ -401,6 +407,13 @@ impl ChartWorkspace {
                         ui.ctx(),
                         &mut chart.chart,
                         &instrument,
+                    );
+                    news::feed_latest(
+                        self.news.as_ref(),
+                        ui.ctx(),
+                        &mut chart.chart,
+                        &instrument,
+                        &news_filters,
                     );
                     let memberships: Vec<crate::ui::WatchlistMembership> = watchlist_memberships
                         .iter()

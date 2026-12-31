@@ -10,6 +10,7 @@ pub mod exchange;
 pub mod liquidation;
 pub mod lock;
 pub mod market;
+pub mod news;
 pub mod taker_flow;
 
 pub use market::grammar::symbol::VenueSymbol;

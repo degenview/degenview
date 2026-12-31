@@ -29762,6 +29762,118 @@ msgstr "Ошибка не даёт скрипту запуститься."
 msgid "A warning lets it run."
 msgstr "С предупреждением он запускается."
 
+#: src/ui/chart/card/events.rs
+msgid "Hide news on chart"
+msgstr "Скрыть новости на графике"
+
+#: src/ui/chart/card/events.rs
+msgid "Latest news"
+msgstr "Последние новости"
+
+#: src/ui/chart/settings/events.rs
+msgid "A lightning bolt on the newest bar when a story about the market is less than a day old."
+msgstr "Молния на последнем баре, когда есть новость о рынке, которой меньше суток."
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide News"
+msgstr "Скрыть новости"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show News"
+msgstr "Показать новости"
+
+#: src/ui/news/mod.rs
+msgid "{time} · {publisher}"
+msgstr "{time} · {publisher}"
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for the markets of this watchlist."
+msgstr "Нет новостей по рынкам этого списка наблюдения."
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for this market."
+msgstr "Нет новостей по этому рынку."
+
+#: src/ui/news/panel/mod.rs
+msgid "{symbol} • News"
+msgstr "{symbol} • Новости"
+
+#: src/ui/news/panel/mod.rs
+msgid "News"
+msgstr "Новости"
+
+#: src/ui/news/panel/mod.rs
+msgid "Close news"
+msgstr "Закрыть новости"
+
+#: src/ui/news/panel/mod.rs
+msgid "Providers"
+msgstr "Источники"
+
+#: src/ui/news/panel/mod.rs
+msgid "All providers"
+msgstr "Все источники"
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading older stories…"
+msgstr "Загрузка более ранних новостей…"
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading news…"
+msgstr "Загрузка новостей…"
+
+#: src/ui/news/panel/mod.rs
+msgid "News could not be loaded."
+msgstr "Не удалось загрузить новости."
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories yet."
+msgstr "Новостей пока нет."
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories from the chosen providers."
+msgstr "Нет новостей от выбранных источников."
+
+#: src/ui/news/panel/mod.rs
+msgctxt "news scope"
+msgid "All"
+msgstr "Все"
+
+#: src/ui/news/popover.rs
+msgid "Latest updates"
+msgstr "Последние обновления"
+
+#: src/ui/news/popover.rs
+msgid "See all news"
+msgstr "Все новости"
+
+#: src/ui/news/story.rs
+msgid "Next story"
+msgstr "Следующая новость"
+
+#: src/ui/news/story.rs
+msgid "Previous story"
+msgstr "Предыдущая новость"
+
+#: src/ui/news/story.rs
+msgid "Back to the news"
+msgstr "Назад к новостям"
+
+#: src/ui/news/story.rs
+msgid "{date} · {length}"
+msgstr "{date} · {length}"
+
+#: src/ui/news/story.rs
+msgid "Read the full story at {publisher}"
+msgstr "Читать полностью на {publisher}"
+
+#: src/ui/news/story.rs
+msgid "{count} min read"
+msgid_plural "{count} min read"
+msgstr[0] "{count} мин чтения"
+msgstr[1] "{count} мин чтения"
+msgstr[2] "{count} мин чтения"
+
 #: src/ui/chart/settings/templates/mod.rs
 msgid "A template with that name already exists. Replacing it gives it this chart's current look. Charts that already use it keep theirs."
 msgstr "Шаблон с таким именем уже существует. После замены он получит текущий вид этого графика. Графики, которые уже его используют, сохранят свой вид."

@@ -21,6 +21,7 @@ pub mod live;
 pub mod llm;
 pub mod metatrader;
 pub mod net;
+pub mod news;
 pub mod notify;
 pub mod portfolio;
 mod price_steps;

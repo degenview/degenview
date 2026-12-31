@@ -95,7 +95,7 @@ impl WatchlistPane {
         self.sidebar.restore_selected_list(id);
     }
 
-    #[cfg(test)]
+    /// The list the sidebar shows, or would.
     pub(super) fn shown_list<'a>(
         &self,
         lists: &'a [crate::model::watchlist::Watchlist],

@@ -436,6 +436,14 @@ pub fn event_split() -> Color32 {
     )
 }
 
+/// The bolt of the newest story, in TradingView's purple.
+pub fn event_news() -> Color32 {
+    pick(
+        Color32::from_rgb(171, 99, 214),
+        Color32::from_rgb(126, 34, 206),
+    )
+}
+
 /// The ring of an economic release marked as important, in TradingView's red.
 pub fn event_release() -> Color32 {
     pick(

@@ -30646,6 +30646,118 @@ msgstr "Błąd uniemożliwia uruchomienie skryptu."
 msgid "A warning lets it run."
 msgstr "Ostrzeżenie pozwala go uruchomić."
 
+#: src/ui/chart/card/events.rs
+msgid "Hide news on chart"
+msgstr "Ukryj wiadomości na wykresie"
+
+#: src/ui/chart/card/events.rs
+msgid "Latest news"
+msgstr "Najnowsze wiadomości"
+
+#: src/ui/chart/settings/events.rs
+msgid "A lightning bolt on the newest bar when a story about the market is less than a day old."
+msgstr "Błyskawica na najnowszej świecy, gdy wiadomość o rynku ma mniej niż dzień."
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide News"
+msgstr "Ukryj wiadomości"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show News"
+msgstr "Pokaż wiadomości"
+
+#: src/ui/news/mod.rs
+msgid "{time} · {publisher}"
+msgstr "{time} · {publisher}"
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for the markets of this watchlist."
+msgstr "Brak wiadomości o rynkach z tej listy obserwowanych."
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for this market."
+msgstr "Brak wiadomości o tym rynku."
+
+#: src/ui/news/panel/mod.rs
+msgid "{symbol} • News"
+msgstr "{symbol} • Wiadomości"
+
+#: src/ui/news/panel/mod.rs
+msgid "News"
+msgstr "Wiadomości"
+
+#: src/ui/news/panel/mod.rs
+msgid "Close news"
+msgstr "Zamknij wiadomości"
+
+#: src/ui/news/panel/mod.rs
+msgid "Providers"
+msgstr "Dostawcy"
+
+#: src/ui/news/panel/mod.rs
+msgid "All providers"
+msgstr "Wszyscy dostawcy"
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading older stories…"
+msgstr "Wczytywanie starszych wiadomości…"
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading news…"
+msgstr "Wczytywanie wiadomości…"
+
+#: src/ui/news/panel/mod.rs
+msgid "News could not be loaded."
+msgstr "Nie udało się wczytać wiadomości."
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories yet."
+msgstr "Nie ma jeszcze wiadomości."
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories from the chosen providers."
+msgstr "Brak wiadomości od wybranych dostawców."
+
+#: src/ui/news/panel/mod.rs
+msgctxt "news scope"
+msgid "All"
+msgstr "Wszystko"
+
+#: src/ui/news/popover.rs
+msgid "Latest updates"
+msgstr "Najnowsze informacje"
+
+#: src/ui/news/popover.rs
+msgid "See all news"
+msgstr "Zobacz wszystkie wiadomości"
+
+#: src/ui/news/story.rs
+msgid "Next story"
+msgstr "Następna wiadomość"
+
+#: src/ui/news/story.rs
+msgid "Previous story"
+msgstr "Poprzednia wiadomość"
+
+#: src/ui/news/story.rs
+msgid "Back to the news"
+msgstr "Wróć do wiadomości"
+
+#: src/ui/news/story.rs
+msgid "{date} · {length}"
+msgstr "{date} · {length}"
+
+#: src/ui/news/story.rs
+msgid "Read the full story at {publisher}"
+msgstr "Przeczytaj całość w serwisie {publisher}"
+
+#: src/ui/news/story.rs
+msgid "{count} min read"
+msgid_plural "{count} min read"
+msgstr[0] "{count} min czytania"
+msgstr[1] "{count} min czytania"
+msgstr[2] "{count} min czytania"
+
 #: src/ui/chart/settings/templates/mod.rs
 msgid "A template with that name already exists. Replacing it gives it this chart's current look. Charts that already use it keep theirs."
 msgstr "Szablon o takiej nazwie już istnieje. Po zamianie przyjmie obecny wygląd tego wykresu. Wykresy, które już go używają, zachowają swój wygląd."

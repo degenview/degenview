@@ -83,6 +83,17 @@ fn an_intraday_date_takes_the_first_bar_of_its_session() {
 }
 
 #[test]
+fn a_story_is_marked_on_the_newest_bar_whenever_it_was_written() {
+    let bars = daily();
+    let days = calendar(Timeframe::DAY_1);
+    for published in ["2024-08-07", "2024-08-17"] {
+        let published = days_from_civil(2024, 8, published[8..].parse().expect("a day")) * DAY_MS;
+        assert_eq!(bar_of_event(&news(published), &bars, days, true), Some(3));
+    }
+    assert_eq!(bar_of_event(&news(0), &[], days, true), None);
+}
+
+#[test]
 fn a_weekly_bar_takes_every_date_of_its_week() {
     let bars = vec![candle((2024, 7, 29), 0), candle((2024, 8, 5), 0)];
     let weeks = calendar(Timeframe::WEEK_1);
