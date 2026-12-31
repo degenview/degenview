@@ -12,6 +12,7 @@ pub mod database;
 pub mod import;
 pub mod stream;
 mod supervisor;
+mod sweep;
 pub mod web;
 
 use degenview_data_core::{ObservationStore, StoreError, SymbolDefinition};

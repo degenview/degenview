@@ -24,6 +24,13 @@ use std::time::Duration;
 /// covers a feed that writes one observation at a time between two of a reader's looks.
 const CHANGES_KEPT: u64 = 4_096;
 
+/// What a cleared series is called until its observations are swept, before its id. No
+/// [`SymbolCode`] is written like this, so nobody reads it.
+const CLEARED: &str = "cleared:";
+
+/// Observations a sweep removes at once: few enough that whoever writes meanwhile hardly waits.
+const SWEPT: usize = 5_000;
+
 /// Connections kept for the next scan.
 const SPARE_KEPT: usize = 4;
 
@@ -370,14 +377,53 @@ impl SqliteStore {
             return Ok(());
         };
         transaction.execute("DELETE FROM checkpoint WHERE series = ?1", [series.id])?;
-        let removed =
-            transaction.execute("DELETE FROM observation WHERE series = ?1", [series.id])?;
-        if removed > 0 {
-            // The row stays: its revision must keep growing, or a reader would miss the change.
-            recount(&transaction, series.id)?;
-            revise(&transaction, &series, i64::MIN)?;
+        let held: bool = transaction.query_row(
+            "SELECT EXISTS (SELECT 1 FROM observation WHERE series = ?1)",
+            [series.id],
+            |row| row.get(0),
+        )?;
+        if held {
+            // The observations stay with the old row, which gives up the code, and are swept
+            // later. The new row goes on from its revision, or a reader would miss the change.
+            transaction.execute(
+                "UPDATE series SET code = ?2 || id WHERE id = ?1",
+                params![series.id, CLEARED],
+            )?;
+            transaction.execute("INSERT INTO series (code) VALUES (?1)", [code.as_str()])?;
+            let emptied = Series {
+                id: transaction.last_insert_rowid(),
+                revision: series.revision,
+            };
+            revise(&transaction, &emptied, i64::MIN)?;
         }
         transaction.commit()
+    }
+
+    fn sweep_some(&self) -> rusqlite::Result<bool> {
+        let mut writer = locked(&self.writer);
+        // The series is looked up under the write lock: the alert agent may sweep the same file,
+        // and the id of a row it has removed can be another series' by now.
+        let transaction = writer.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let cleared: Option<i64> = transaction
+            .prepare_cached("SELECT id FROM series WHERE code GLOB ?1 || '*' LIMIT 1")?
+            .query_row([CLEARED], |row| row.get(0))
+            .optional()?;
+        let Some(series) = cleared else {
+            return Ok(false);
+        };
+        let removed = transaction
+            .prepare_cached(
+                "DELETE FROM observation WHERE (series, available_ms, event_ms, key) IN (
+                     SELECT series, available_ms, event_ms, key FROM observation
+                     WHERE series = ?1 LIMIT ?2)",
+            )?
+            .execute(params![series, SWEPT as i64])?;
+        if removed < SWEPT {
+            transaction.execute("DELETE FROM change WHERE series = ?1", [series])?;
+            transaction.execute("DELETE FROM series WHERE id = ?1", [series])?;
+        }
+        transaction.commit()?;
+        Ok(true)
     }
 
     fn read_checkpoint(&self, code: &SymbolCode) -> rusqlite::Result<Option<i64>> {
@@ -481,6 +527,10 @@ impl ObservationStore for SqliteStore {
 
     fn clear(&self, code: &SymbolCode) -> Result<(), StoreError> {
         self.clear_series(code).map_err(failed)
+    }
+
+    fn sweep(&self) -> Result<bool, StoreError> {
+        self.sweep_some().map_err(failed)
     }
 
     fn checkpoint(&self, code: &SymbolCode) -> Result<Option<i64>, StoreError> {

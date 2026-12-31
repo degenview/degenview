@@ -1,6 +1,6 @@
 //! How fast data gets in and out of the series file.
 //!
-//! `cargo run --release -p degenview-data-sqlite --example bench -- <import|ticks|push>`
+//! `cargo run --release -p degenview-data-sqlite --example bench -- <import|ticks|push|clear>`
 //! (run one part at a time under `/usr/bin/time -l` for its peak memory)
 
 use degenview_data::detect::detect;
@@ -169,14 +169,10 @@ fn live(
     Ok(())
 }
 
-/// Ten million ticks a tenth of a second apart, then what a chart asks of them.
-fn ticks() -> Result<(), Failure> {
-    const TICKS: i64 = 10_000_000;
+/// Writes `count` ticks a tenth of a second apart.
+fn write_ticks(store: &SqliteStore, code: &SymbolCode, count: i64) -> Result<(), Failure> {
     const BATCH: i64 = 10_000;
-    let definition = series("TICKS", DataKind::Ticks)?;
-    let (store, path) = store("ticks")?;
-    let started = Instant::now();
-    for first in (0..TICKS).step_by(BATCH as usize) {
+    for first in (0..count).step_by(BATCH as usize) {
         let batch: Vec<Observation> = (first..first + BATCH)
             .map(|index| {
                 let time = START_MS + index * 100;
@@ -191,8 +187,49 @@ fn ticks() -> Result<(), Failure> {
                 }
             })
             .collect();
-        store.write(&definition.code, &batch)?;
+        store.write(code, &batch)?;
     }
+    Ok(())
+}
+
+/// What a window waits for when a long series is cleared, and a writer while it is swept.
+fn clear() -> Result<(), Failure> {
+    const TICKS: i64 = 1_300_000;
+    let definition = series("CLEAR", DataKind::Ticks)?;
+    let (store, path) = store("clear")?;
+    write_ticks(&store, &definition.code, TICKS)?;
+    let started = Instant::now();
+    store.clear(&definition.code)?;
+    println!(
+        "clear {TICKS} ticks: {:.2} ms",
+        started.elapsed().as_secs_f64() * 1e3
+    );
+    let (mut all, mut longest) = (0.0_f64, 0.0_f64);
+    loop {
+        let started = Instant::now();
+        let more = store.sweep()?;
+        let took = started.elapsed().as_secs_f64();
+        all += took;
+        longest = longest.max(took);
+        if !more {
+            break;
+        }
+    }
+    println!(
+        "  swept in {all:.1} s, the longest part {:.1} ms",
+        longest * 1e3
+    );
+    remove(&path);
+    Ok(())
+}
+
+/// Ten million ticks a tenth of a second apart, then what a chart asks of them.
+fn ticks() -> Result<(), Failure> {
+    const TICKS: i64 = 10_000_000;
+    let definition = series("TICKS", DataKind::Ticks)?;
+    let (store, path) = store("ticks")?;
+    let started = Instant::now();
+    write_ticks(&store, &definition.code, TICKS)?;
     let took = started.elapsed().as_secs_f64();
     println!(
         "write {TICKS} ticks: {took:.1} s, {:.0} rows/s, file {:.0} MB",
@@ -282,6 +319,7 @@ fn main() -> Result<(), Failure> {
         }
         Some("ticks") => ticks(),
         Some("push") => push(),
-        _ => Err("name a part: import, ticks or push".into()),
+        Some("clear") => clear(),
+        _ => Err("name a part: import, ticks, push or clear".into()),
     }
 }

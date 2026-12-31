@@ -5,6 +5,7 @@
 //! screen are read again for both; what was computed from the past (a script's earlier bars) only
 //! has to be redone for the second.
 
+use super::sweep::Sweeper;
 use degenview_data_core::{
     Change, Coverage, Observation, ObservationStore, Range, Scanned, SeriesRef, StoreError,
     SymbolCode, WriteOutcome,
@@ -123,12 +124,17 @@ pub(crate) fn note_for_test(code: &SymbolCode, restated: bool) {
     note(code, restated);
 }
 
-/// `store`, saying what is changed through it.
+/// `store`, saying what is changed through it, and swept of what was cleared, now and before.
 pub(super) fn announcing(store: Arc<dyn ObservationStore>) -> Arc<dyn ObservationStore> {
-    Arc::new(Announcing(store))
+    let sweeper = Arc::<Sweeper>::default();
+    sweeper.start(&store);
+    Arc::new(Announcing { store, sweeper })
 }
 
-struct Announcing(Arc<dyn ObservationStore>);
+struct Announcing {
+    store: Arc<dyn ObservationStore>,
+    sweeper: Arc<Sweeper>,
+}
 
 impl ObservationStore for Announcing {
     fn write(&self, code: &SymbolCode, batch: &[Observation]) -> Result<WriteOutcome, StoreError> {
@@ -140,15 +146,15 @@ impl ObservationStore for Announcing {
             newest: Some(1),
         };
         let newest = self
-            .0
+            .store
             .read(code, known_now)
             .ok()
             .and_then(|found| found.last().map(|observation| observation.available_ms));
-        let revision = self.0.revision(code).ok();
-        let outcome = self.0.write(code, batch)?;
+        let revision = self.store.revision(code).ok();
+        let outcome = self.store.write(code, batch)?;
         if outcome.inserted + outcome.replaced > 0 {
             let from_ms = revision
-                .and_then(|revision| self.0.changed_since(code, revision).ok().flatten())
+                .and_then(|revision| self.store.changed_since(code, revision).ok().flatten())
                 .map_or(i64::MIN, |change| change.from_ms);
             // Adding after the newest, or changing the newest itself (a candle still forming, a
             // second trade of the same moment), leaves the past as it was read.
@@ -165,13 +171,13 @@ impl ObservationStore for Announcing {
         until_ms: i64,
         batch: &[Observation],
     ) -> Result<WriteOutcome, StoreError> {
-        let outcome = self.0.replace(code, from_ms, until_ms, batch)?;
+        let outcome = self.store.replace(code, from_ms, until_ms, batch)?;
         note(code, true);
         Ok(outcome)
     }
 
     fn read(&self, code: &SymbolCode, range: Range) -> Result<Vec<Observation>, StoreError> {
-        self.0.read(code, range)
+        self.store.read(code, range)
     }
 
     fn scan(
@@ -181,11 +187,11 @@ impl ObservationStore for Announcing {
         until_ms: Option<i64>,
         see: &mut dyn FnMut(Scanned),
     ) -> Result<(), StoreError> {
-        self.0.scan(code, from_ms, until_ms, see)
+        self.store.scan(code, from_ms, until_ms, see)
     }
 
     fn delete(&self, code: &SymbolCode, from_ms: i64, until_ms: i64) -> Result<usize, StoreError> {
-        let removed = self.0.delete(code, from_ms, until_ms)?;
+        let removed = self.store.delete(code, from_ms, until_ms)?;
         if removed > 0 {
             note(code, true);
         }
@@ -193,7 +199,7 @@ impl ObservationStore for Announcing {
     }
 
     fn trim(&self, code: &SymbolCode, before_ms: i64) -> Result<usize, StoreError> {
-        let removed = self.0.trim(code, before_ms)?;
+        let removed = self.store.trim(code, before_ms)?;
         if removed > 0 {
             note(code, false);
         }
@@ -201,26 +207,31 @@ impl ObservationStore for Announcing {
     }
 
     fn clear(&self, code: &SymbolCode) -> Result<(), StoreError> {
-        self.0.clear(code)?;
+        self.store.clear(code)?;
         note(code, true);
+        self.sweeper.start(&self.store);
         Ok(())
     }
 
+    fn sweep(&self) -> Result<bool, StoreError> {
+        self.store.sweep()
+    }
+
     fn checkpoint(&self, code: &SymbolCode) -> Result<Option<i64>, StoreError> {
-        self.0.checkpoint(code)
+        self.store.checkpoint(code)
     }
 
     // Says nothing of the data, so it is not announced.
     fn set_checkpoint(&self, code: &SymbolCode, event_ms: i64) -> Result<(), StoreError> {
-        self.0.set_checkpoint(code, event_ms)
+        self.store.set_checkpoint(code, event_ms)
     }
 
     fn coverage(&self, code: &SymbolCode) -> Result<Option<Coverage>, StoreError> {
-        self.0.coverage(code)
+        self.store.coverage(code)
     }
 
     fn revision(&self, code: &SymbolCode) -> Result<u64, StoreError> {
-        self.0.revision(code)
+        self.store.revision(code)
     }
 
     fn changed_since(
@@ -228,7 +239,7 @@ impl ObservationStore for Announcing {
         code: &SymbolCode,
         revision: u64,
     ) -> Result<Option<Change>, StoreError> {
-        self.0.changed_since(code, revision)
+        self.store.changed_since(code, revision)
     }
 }
 
