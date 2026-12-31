@@ -21,8 +21,9 @@ prior figures. The behaviour follows TradingView's, measured on its chart on 202
   currency only: its ticker may spell another (`NOK`).
 - Releases the provider rates `high`. With **Medium-importance releases** on, those rated
   `medium` too, ringed in amber; TradingView marks high ones only. A marker holding any high
-  release stays red. The longer list is asked for only while a chart marks it
-  (`CalendarHost::view`), the important one standing in until it has come.
+  release stays red. Once a chart has marked them, the one list the charts share is asked for from
+  medium up until the app quits (`CalendarHost::view`), the important ones already held standing in
+  until it has come.
 - A release is placed by its instant, on the bar that holds it; one made while the market is shut
   goes to the next bar to trade, never the one before. Yahoo stamps currency days by trading date,
   which is looked up as such. A release whose time is unknown is placed at noon UTC of its date and
