@@ -38,6 +38,30 @@ fn a_box_adds_what_it_touches_and_delete_takes_all_of_it_in_one_step() {
 }
 
 #[test]
+fn a_box_takes_every_kind_of_drawing() {
+    let mut missed = Vec::new();
+    for tool in Tool::GROUPED {
+        let mut rig = Rig::new();
+        rig.place(tool);
+        let id = rig.last().id();
+        rig.tool = Tool::Cursor;
+        rig.selected.clear();
+        rig.settle();
+        // A small box where a click would pick it, then one over the whole chart.
+        let at = rig.body(id);
+        let small = Rect::from_center_size(at, vec2(6.0, 6.0));
+        if !rig.screen_of(id).touches(small, false) {
+            missed.push(format!("{tool:?}: a small box at {at:?}"));
+        }
+        select_box(&mut rig, pos2(1.0, 1.0), pos2(999.0, 399.0));
+        if rig.selected != [id] {
+            missed.push(format!("{tool:?}: a box over the whole chart"));
+        }
+    }
+    assert!(missed.is_empty(), "{missed:#?}");
+}
+
+#[test]
 fn the_inside_of_a_shape_is_not_touched() {
     let (mut rig, ..) = two_rectangles();
     select_box(&mut rig, pos2(280.0, 215.0), pos2(320.0, 245.0));
