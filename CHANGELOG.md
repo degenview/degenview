@@ -4,6 +4,47 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.64 (2026-12-31)
+
+### New
+
+- News beside your charts: headlines for the symbol, your watchlist or the whole market, with a bolt on the chart when a story is new.
+- Hold Ctrl (⌘ on a Mac) and drag over empty chart to select every drawing the box touches, then move or delete them together.
+- With several drawings selected, the toolbar above them changes their colour, line width and line style all at once.
+- The floating toolbar of a selected drawing has a Templates button: apply one of the tool's saved templates, save the drawing's look as a new one, or reset it to the default style.
+- Economic releases of medium importance can be marked on charts too, in amber: switch them on under Chart settings ▸ Events.
+- Settings ▸ Custom Sources has a “Read all” button that asks every source that is switched on for new data at once. It sits above the list, next to “Add a source”.
+- The object tree has a Settings button on the rows of indicators, compared markets and drawings, and Settings for a script or a compared market now opens its own settings.
+- Saving a chart template under a name you already use now offers to replace it.
+
+### Fixed
+
+- Indicators and Pine scripts are back on the chart, with their settings, when you return to a market from a prediction market, the Fear & Greed index or another CoinMarketCap gauge.
+- Crypto market cap charts (TOTAL, TOTAL2, TOTAL3, BTC.D and the rest) now load older candles as you scroll back, instead of stopping after the first 500.
+- Picking a replay start after scrolling back now keeps the chart where you picked, instead of jumping far into the past.
+- The Alerts window now keeps its prices and statuses up to date by itself: a new script alert no longer stays on “Loading market data…” until you move the mouse over the window.
+- TOTAL2 and the other crypto market caps before mid-2017 now follow TradingView's values.
+- A chart tab in the background loads its candles when a linked tab or an AI assistant changes its market or timeframe, not only once you open it.
+- Settings ▸ Notifications and Settings ▸ MCP Server now update by themselves: new assistant activity and the alert service’s status no longer wait for the mouse to move over the window.
+- The bold prices and dates on a chart's axes are sharp on standard-resolution screens, where they looked smeared.
+- Removing an indicator pane while a drawing on it was half placed no longer stops the chart from answering the drawing tools.
+- "Reset to the default style" on a drawing now gives it the tool's built-in look. Before, it often changed nothing.
+- Holding Return no longer confirms a question the moment it opens.
+- Cleared Pine logs no longer come back when you switch the timeframe or market.
+- Undoing a drawing's style change no longer leaves the undone style on the next new drawing of that tool.
+- Symbol search: when nothing is found, the list names only the venues that answered, not ones without a key or whose program is not running.
+
+### Fixed in release candidates
+
+- DegenView starts again on older versions of Windows, instead of stopping with "Entry Point Not Found".
+- Yahoo Finance futures and currency pairs: the daily chart keeps the day that just finished after the evening session opens, and the new session gets a candle of its own.
+- Yahoo Finance futures: today's daily candle no longer drops to zero when Yahoo sends only a last price for the day.
+- USD/JPY, USD/CHF and USD/CAD charts no longer fail now and then as an unknown symbol.
+- Yahoo Finance futures no longer miss candles or volume when only a few days of them are loaded.
+- In the live order dialogs, long names and amounts no longer run into each other: the name wraps and the amount stays clear of it.
+- Volume profiles with many thin rows no longer show white slits and dark lines between the rows.
+- A theme you pick or change, or one iCloud Sync brings, shows in every open window at once, not only after you move the mouse over it.
+
 ## 0.6.0-rc.63 (2026-12-31)
 
 ### New
