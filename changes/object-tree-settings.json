@@ -1,16 +1,16 @@
 [
   {
     "kind": "new",
-    "rank": 4,
+    "rank": 3,
     "text": {
-      "en": "The object tree now opens an object's settings from its row, next to hide and lock.",
-      "de": "Der Objektbaum öffnet die Einstellungen eines Objekts nun aus dessen Zeile, neben Ausblenden und Sperren.",
-      "es": "El árbol de objetos ahora abre la configuración de un objeto desde su fila, junto a ocultar y bloquear.",
-      "hi": "ऑब्जेक्ट ट्री अब पंक्ति से किसी ऑब्जेक्ट की सेटिंग खोलता है, छिपाएँ और लॉक के बगल में।",
-      "pl": "Drzewo obiektów otwiera teraz ustawienia obiektu z jego wiersza, obok ukryj i zablokuj.",
-      "ru": "Дерево объектов теперь открывает настройки объекта из его строки, рядом с скрыть и заблокировать.",
-      "zh": "对象树现在可直接从对象行打开其设置，位于隐藏和锁定旁边。",
-      "zh-Hant": "物件樹現在可直接從物件行開啟其設定，位於隱藏和鎖定旁邊。"
+      "en": "The object tree has a Settings button on the rows of indicators, compared markets and drawings, and a script's Settings now opens that script's own settings.",
+      "de": "Der Objektbaum hat in den Zeilen von Indikatoren, Vergleichsmärkten und Zeichnungen eine Schaltfläche für die Einstellungen, und die Einstellungen eines Skripts öffnen nun direkt dessen eigene.",
+      "es": "El árbol de objetos tiene un botón de ajustes en las filas de indicadores, mercados comparados y dibujos, y los ajustes de un script abren ahora los de ese script.",
+      "hi": "ऑब्जेक्ट ट्री में इंडिकेटर, तुलना किए गए बाज़ार और ड्रॉइंग की पंक्तियों पर सेटिंग बटन है, और किसी स्क्रिप्ट की सेटिंग अब सीधे उसी स्क्रिप्ट की सेटिंग खोलती है।",
+      "pl": "Drzewo obiektów ma przycisk ustawień w wierszach wskaźników, porównywanych rynków i rysunków, a ustawienia skryptu otwierają teraz ustawienia właśnie tego skryptu.",
+      "ru": "В дереве объектов у строк индикаторов, сравниваемых рынков и рисунков появилась кнопка настроек, а настройки скрипта теперь открывают настройки именно этого скрипта.",
+      "zh": "对象树中指标、对比市场和绘图的行上新增了设置按钮；脚本的设置现在直接打开该脚本自己的设置。",
+      "zh-Hant": "物件樹中指標、比較市場和繪圖的列上新增了設定按鈕；腳本的設定現在直接開啟該腳本自己的設定。"
     }
   }
 ]

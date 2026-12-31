@@ -795,9 +795,9 @@ fn row_buttons(row: &Row) -> Vec<Btn> {
     if row.shown.is_some() {
         buttons.push(Btn::Show);
     }
-    // Only objects that carry their own settings panel get a Settings button: indicators, compared
-    // markets and drawings. Groups and the symbol have none, and a drawing from a newer version
-    // (no tool) can only be deleted, not configured.
+    // What the row's menu offers Settings… for: indicators, compared markets and drawings.
+    // Groups and the symbol have none, and a drawing from a newer version (no tool) can only be
+    // deleted, not configured.
     if matches!(
         row.key,
         Key::Indicator(_) | Key::Overlay(_) | Key::Drawing(_)
@@ -809,7 +809,6 @@ fn row_buttons(row: &Row) -> Vec<Btn> {
 }
 
 /// Whether a button shows without the pointer on the row: a lock that is on, an object hidden.
-/// Settings has no on/off state, so it only appears while the row is hovered, like Delete.
 fn shows_at_rest(row: &Row, button: Btn) -> bool {
     match button {
         Btn::Delete => false,
@@ -997,8 +996,12 @@ fn row_ui(
             Btn::Settings => (
                 Icon::Sliders,
                 tr!("Settings"),
-                theme::text_secondary(),
-                readable(row) && row.locked != Some(true),
+                if settings_open(row) {
+                    theme::text_secondary()
+                } else {
+                    theme::text_tertiary()
+                },
+                settings_open(row),
             ),
         };
         let sense = if enabled {
@@ -1271,7 +1274,7 @@ impl Entry {
 /// The menu of a row, in groups with a divider between them.
 fn menu_entries(row: &Row, view: &View) -> Vec<Vec<Entry>> {
     let settings = |key| Entry {
-        enabled: row.locked != Some(true) && readable(row),
+        enabled: settings_open(row),
         ..Entry::new(Icon::Sliders, tr!("Settings…"), TreeAction::Settings(key))
     };
     let delete = |action, enabled| Entry {
@@ -1445,6 +1448,11 @@ fn row_menu(
     if rename {
         start_renaming(state, row);
     }
+}
+
+/// Whether a row's settings can be opened: a locked drawing's cannot until it is unlocked.
+fn settings_open(row: &Row) -> bool {
+    row.locked != Some(true) && readable(row)
 }
 
 /// Whether a row can be changed: a drawing from a newer version (it has no tool) can only be deleted.

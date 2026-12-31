@@ -230,17 +230,6 @@ fn a_drawing_row_offers_settings_after_the_state_buttons() {
 }
 
 #[test]
-fn settings_only_appears_on_hover_not_at_rest() {
-    let drawing = row(Key::Drawing(7), "Line", Some(true), Some(false));
-    assert!(!shows_at_rest(&drawing, Btn::Settings));
-    assert!(!shows_at_rest(&drawing, Btn::Lock));
-    assert!(!shows_at_rest(&drawing, Btn::Delete));
-    let hidden = row(Key::Drawing(7), "Line", Some(false), None);
-    assert!(shows_at_rest(&hidden, Btn::Show));
-    assert!(!shows_at_rest(&hidden, Btn::Settings));
-}
-
-#[test]
 fn a_locked_drawing_shows_settings_but_disabled() {
     let mut rig = Rig::new();
     let key = Key::Drawing(8);
@@ -257,49 +246,76 @@ fn a_locked_drawing_shows_settings_but_disabled() {
     );
 }
 
+/// Over the rows the model makes of a chart, so their shape is the real one.
 #[test]
-fn an_unreadable_drawing_has_no_settings_button() {
-    let rows = vec![Row {
-        tool: None,
-        ..row(Key::Drawing(9), "Newer drawing", Some(true), None)
-    }];
-    let mut rig = Rig::with(rows);
-    let row = rig.row(Key::Drawing(9));
-    rig.move_to(row.center());
-    // Only delete and show: no settings slot at all.
-    rig.click(button_slot(row, 0).center());
-    assert!(
-        rig.actions
-            .iter()
-            .all(|action| !matches!(action, TreeAction::Settings(_))),
-        "{:?}",
-        rig.actions
-    );
-}
+fn only_indicators_compared_markets_and_readable_drawings_have_settings() {
+    use crate::model::chart::object_tree::{Inputs, every};
+    use crate::model::drawings::Drawing;
+    use crate::model::drawings::filing::GroupRef;
+    use crate::model::overlay::{OverlayId, OverlayList};
+    use crate::model::pine::instance::PineInstance;
+    use crate::model::{Anchor, BuiltIn, IndicatorConfig, PriceFormat};
+    use degenview_market_core::{DataSource, InstrumentId};
 
-#[test]
-fn symbol_and_group_rows_have_no_settings_button() {
-    let rows = vec![
-        row(Key::Symbol, "BTCUSDT", None, None),
-        Row {
-            key: Key::Group(10),
-            ..row(Key::Group(10), "Group", None, None)
-        },
-    ];
-    let mut rig = Rig::with(rows);
-    for key in [Key::Symbol, Key::Group(10)] {
-        let row = rig.row(key);
-        rig.move_to(row.center());
-        rig.click(button_slot(row, 0).center());
-        assert!(
-            rig.actions
-                .iter()
-                .all(|action| !matches!(action, TreeAction::Settings(_))),
-            "{key:?}: {:?}",
-            rig.actions
-        );
-        rig.actions.clear();
-    }
+    let line = |id: u64| {
+        let at = |time_ms| Anchor {
+            time_ms,
+            price: 1.0,
+        };
+        let tool = Tool::TrendLine;
+        Drawing::build(tool, id, &[at(0), at(1)], tool.default_style()).expect("a trend line")
+    };
+    let mut grouped = line(1);
+    grouped.filing_mut().expect("filed").groups = vec![GroupRef {
+        id: 10,
+        name: "Group".to_owned(),
+        rev: 0,
+    }];
+    let mut locked = line(2);
+    locked.set_locked(true);
+    let mut hidden = line(3);
+    hidden.set_hidden(true);
+    let newer = Drawing::Unreadable(serde_json::json!({"Spiral": {"id": 9}}));
+    let mut config = IndicatorConfig::default();
+    BuiltIn::Ema.set_applied(&mut config, true);
+    let mut overlays = OverlayList::new();
+    overlays.add(InstrumentId::new(DataSource::Binance, "ETHUSDT"), None);
+    let every = every(&Inputs {
+        title: "BTCUSDT",
+        source: "Binance",
+        indicators: &config,
+        scripts: &[PineInstance::new(3, None, "Script", "//@version=6")],
+        overlays: &overlays,
+        drawings: &[grouped, locked, hidden, newer],
+        price: PriceFormat::AUTO,
+        daily: None,
+    });
+
+    let with_settings: Vec<Key> = every
+        .iter()
+        .filter(|row| row_buttons(row).contains(&Btn::Settings))
+        .map(|row| row.key)
+        .collect();
+    assert_eq!(
+        with_settings,
+        [
+            Key::Overlay(OverlayId(1)),
+            Key::Indicator(IndicatorKey::BuiltIn(BuiltIn::Ema)),
+            Key::Indicator(IndicatorKey::Script(3)),
+            Key::Drawing(3),
+            Key::Drawing(2),
+            Key::Drawing(1),
+        ],
+        "none on headings, the symbol, the group or the drawing from a newer version"
+    );
+    // The locked drawing keeps the button's place, greyed, as its row menu greys Settings….
+    let enabled: Vec<Key> = every
+        .iter()
+        .filter(|row| with_settings.contains(&row.key) && settings_open(row))
+        .map(|row| row.key)
+        .collect();
+    assert!(!enabled.contains(&Key::Drawing(2)));
+    assert_eq!(enabled.len(), with_settings.len() - 1);
 }
 
 #[test]
@@ -461,6 +477,9 @@ fn a_compared_market_row_can_be_hidden_and_removed_but_not_locked() {
     assert_eq!(row_icon(&rows[1]), Icon::Compare);
     let mut rig = Rig::with(rows);
     let drawn = rig.row(key);
+    rig.click(button_slot(drawn, 2).center());
+    assert_eq!(rig.actions, [TreeAction::Settings(key)]);
+    rig.actions.clear();
     rig.click(button_slot(drawn, 1).center());
     assert_eq!(rig.actions, [TreeAction::ToggleShown(key)]);
     rig.actions.clear();

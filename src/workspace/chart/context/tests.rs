@@ -1306,10 +1306,9 @@ fn the_tree_hides_and_removes_a_compared_market_and_undo_restores_it() {
 }
 
 #[test]
-fn the_tree_opens_the_compare_page_for_a_compared_market_and_leaves_the_drawing_selection() {
+fn the_tree_opens_a_compared_markets_own_settings_and_leaves_the_drawing_selection() {
     use crate::model::chart::object_tree::Key as TreeKey;
     use crate::ui::chart::object_tree::TreeAction;
-    use crate::ui::chart::settings::Tab;
     let (mut rig, chart) = tree_rig();
     let id = compared(&mut rig, chart);
     rig.workspace.tools.select(chart, vec![2]);
@@ -1321,8 +1320,36 @@ fn the_tree_opens_the_compare_page_for_a_compared_market_and_leaves_the_drawing_
     );
     rig.workspace
         .apply_tree_action(&rig.ctx, chart, TreeAction::Settings(TreeKey::Overlay(id)));
-    assert_eq!(rig.workspace.settings_chart, Some(chart));
-    assert_eq!(rig.workspace.settings_state.tab, Tab::Overlays);
+    assert!(
+        rig.workspace
+            .overlay_popover
+            .as_ref()
+            .is_some_and(|popover| popover.is_for(chart, id))
+    );
+    assert_eq!(rig.workspace.settings_chart, None);
+}
+
+/// As from the legend row's gear: not the chart settings' list of scripts.
+#[test]
+fn the_tree_opens_a_scripts_own_settings() {
+    use crate::model::chart::object_tree::Key as TreeKey;
+    use crate::ui::chart::object_tree::TreeAction;
+    let (mut rig, chart) = tree_rig();
+    rig.workspace.add_script(
+        chart,
+        NewScript::new(None, "Len", "//@version=6\nindicator(\"Len\")\nplot(close)"),
+    );
+    let script = rig.chart_mut(chart).chart.pine_instances()[0].id;
+    let key = TreeKey::Indicator(IndicatorKey::Script(script));
+    rig.workspace
+        .apply_tree_action(&rig.ctx, chart, TreeAction::Settings(key));
+    assert!(
+        rig.workspace
+            .script_popover
+            .as_ref()
+            .is_some_and(|popover| popover.is_for(chart, script))
+    );
+    assert_eq!(rig.workspace.settings_chart, None);
 }
 
 #[test]
