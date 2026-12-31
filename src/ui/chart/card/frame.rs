@@ -394,7 +394,7 @@ impl ChartCard {
                         &bars[view.start..view.end],
                         height,
                         view.slot_width,
-                        spec.zoom,
+                        spec.scaling,
                         style,
                     ) {
                         widest = widest.max(measure_as(&label, true));
@@ -877,7 +877,7 @@ impl ChartCard {
             .enumerate()
         {
             let collapsed = layout.pane_specs[index].collapsed;
-            let zoom = layout.pane_specs[index].zoom;
+            let scaling = layout.pane_specs[index].scaling;
             let maximized = layout.maximized == Some(*id);
             if index > 0 || !layout.heights.main_collapsed || pane_rect.top() > rect.bottom() {
                 // The line between this pane and what lies above it.
@@ -935,7 +935,7 @@ impl ChartCard {
                     plot,
                     *pane_rect,
                     slot_width,
-                    zoom,
+                    scaling,
                 )
             {
                 let area = super::scripts::pane_plot(plot, *pane_rect);
@@ -951,7 +951,7 @@ impl ChartCard {
                     shown,
                     view.visible,
                     slot_width,
-                    zoom,
+                    scaling,
                     &x_for_index,
                     &width_for_index,
                     style,

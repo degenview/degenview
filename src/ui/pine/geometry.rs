@@ -4,7 +4,7 @@
 //! painter (`pine_chart_render`) and the tests share it. A port of `PineDrawingGeometry`,
 //! `PineLabelGeometry`, `PineSize+Drawing` and the layout halves of `PineChartLayer`.
 
-use crate::model::chart::canvas::Window;
+use crate::model::chart::canvas::{PaneFit, Window};
 use crate::model::chart::viewport::MIN_VISIBLE;
 use degenview_market_core::Kline;
 use degenview_pine::compiler::program::VisualOutput;
@@ -1451,15 +1451,37 @@ pub fn pane_value_range(pine: &VisualOutput, visible: VisibleBars, padding: f64)
     padded_range(&pane_values(pine, visible), padding)
 }
 
-/// Vertical domain for a script pane: [`pane_value_range`] of every value-anchored output in view
-/// (a pane is drawn across the whole plot, so the empty slots on screen count) and of the
-/// [`bar_anchors`] of the bars `shown`.
+/// The values a script plots in view, without the baselines, levels and drawings around them.
+fn plotted_values(pine: &VisualOutput, visible: VisibleBars) -> Vec<f64> {
+    let mut values = series_values_in_pane(pine, visible);
+    values.retain(|value| value.is_finite());
+    values
+}
+
+/// The fit a pane gets when it asks for `fit`: with nothing plotted in view there is no visible
+/// data to fit, so it fits everything.
+pub fn usable_fit(pine: &VisualOutput, visible: VisibleBars, fit: PaneFit) -> PaneFit {
+    if fit == PaneFit::Visible && plotted_values(pine, visible).is_empty() {
+        PaneFit::Everything
+    } else {
+        fit
+    }
+}
+
+/// Vertical domain for a script pane. Fitted to everything it is [`pane_value_range`] of every
+/// value-anchored output in view (a pane is drawn across the whole plot, so the empty slots on
+/// screen count) and of the [`bar_anchors`] of the bars `shown`; fitted to the visible data, the
+/// plotted values in view alone, while there are any.
 pub fn pane_domain(
     pine: &VisualOutput,
     visible: VisibleBars,
     shown: &[Kline],
+    fit: PaneFit,
     padding: f64,
 ) -> (f64, f64) {
+    if usable_fit(pine, visible, fit) == PaneFit::Visible {
+        return padded_range(&plotted_values(pine, visible), padding);
+    }
     let mut values = pane_values(pine, visible);
     values.extend(bar_anchors(pine, shown, visible.tail));
     padded_range(&values, padding)
@@ -2484,6 +2506,51 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_pane_fitted_to_the_visible_data_leaves_levels_and_baselines_out() {
+        let level = |value| HorizontalLine {
+            id: 0,
+            value,
+            color: 0,
+            title: None,
+            style: LineStyle::Dashed,
+            width: 1,
+            display: DISPLAY_PANE,
+            editable: true,
+        };
+        let domain =
+            |output: &VisualOutput, visible, fit| pane_domain(output, visible, &[], fit, 0.0);
+        let mut output = visual(6);
+        output.hlines.extend([level(20.0), level(70.0)]);
+        assert_eq!(
+            domain(&output, newest(4), PaneFit::Visible),
+            domain(&output, newest(4), PaneFit::Everything),
+            "with nothing plotted the levels are all there is"
+        );
+        output.plots.push(plot(
+            vec![
+                Some(80.0),
+                Some(75.0),
+                Some(40.0),
+                Some(30.0),
+                Some(50.0),
+                Some(45.0),
+            ],
+            PlotStyle::Histogram,
+        ));
+        assert_eq!(
+            domain(&output, newest(4), PaneFit::Everything),
+            (0.0, 70.0),
+            "the levels and the baseline count"
+        );
+        assert_eq!(domain(&output, newest(4), PaneFit::Visible), (30.0, 50.0));
+        assert_eq!(
+            domain(&output, scrolled(2, 4), PaneFit::Visible),
+            (75.0, 80.0),
+            "scrolled back it follows the bars on screen"
+        );
+    }
+
     fn output_with_line(x1: i64, y1: f64, x2: i64, y2: f64, extend: LineExtend) -> VisualOutput {
         let mut output = visual(300);
         output.lines.push(LineOutput {
@@ -3120,8 +3187,18 @@ mod tests {
         let output = pine(MarkerLocation::AboveBar);
         assert!(pane_has_scale(&output, visible, &shown));
         assert!(!pane_has_scale(&output, visible, &[]));
-        let (low, high) = pane_domain(&output, visible, &shown, 0.0);
+        let (low, high) = pane_domain(&output, visible, &shown, PaneFit::Everything, 0.0);
         assert!(low < 120.0 && high > 120.0, "{low} {high}");
+        // Fitted to the visible data, a plot far from the price is not flattened by it.
+        let mut plotted = output.clone();
+        plotted.plots.push(plot(
+            vec![Some(30.0), Some(50.0), Some(40.0)],
+            PlotStyle::Line,
+        ));
+        assert_eq!(
+            pane_domain(&plotted, visible, &shown, PaneFit::Visible, 0.0),
+            (30.0, 50.0)
+        );
         // The hidden scale of a `scale.none` overlay holds the script's own values only.
         assert_eq!(pane_value_range(&output, visible, 0.0), (0.0, 1.0));
         // An arrow hangs under a bar it rises from and over one it falls from.

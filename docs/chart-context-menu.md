@@ -13,7 +13,7 @@ A right-click is answered by exactly one menu, chosen by what is under the point
 | A drawing (Cursor tool, no gesture in progress) | The drawing menu (`ui::drawing::layer::menu`): Settings, Copy, Duplicate, style copy/paste, lock, hide, stacking order, vertices, Delete. |
 | A paper order or position tag | Cancel order / Close position, Show in Paper panel. |
 | A price alert's arrow or pill | Edit, Pause or Resume, Delete (the pause and play icons mark the toggle). |
-| A script's pane | Settings, Hide or Show, Visual order, Pine logs, Open Pine Studio, Remove from chart. |
+| A script's pane | Settings, Hide or Show, Fit to visible data (a check; [what a pane fits](price-scale.md#script-panes)), Visual order, Pine logs, Open Pine Studio, Remove from chart. |
 | The price axis | Auto (fits data to screen), Scale price chart only and Invert scale (checks; [what the range fits](price-scale.md#what-the-automatic-range-fits)), then the four [price scale modes](price-scale.md) (Regular, Percent, Indexed to 100, Logarithmic; the active one checked), then the *Labels* submenu (Last price label, High and low price labels, Countdown to bar close) and the *Lines* submenu (Last price line, High and low price lines), all checks; the countdown is greyed out where the chart's type or market has no bars that close on a clock, see [chart canvas](chart-canvas.md#countdown-to-bar-close)). |
 | The time axis | Reset chart view (⌥R / Alt+R). |
 | Empty plot | The background menu (below). |

@@ -224,7 +224,7 @@ impl ChartCard {
                     plot,
                     pane,
                     slot_width,
-                    pane_specs.get(index)?.zoom,
+                    pane_specs.get(index)?.scaling,
                 )?;
                 let y = scale.y(value);
                 pane.y_range().contains(y).then(|| {

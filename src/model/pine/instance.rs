@@ -105,8 +105,8 @@ pub struct PineInstance {
     pub pane: PaneLayout,
 }
 
-/// How a script's pane sits on its chart: folded or not, how high, and how far its scale is
-/// stretched. This is layout, not what is
+/// How a script's pane sits on its chart: folded or not, how high, what its scale is fitted to and
+/// how far that is stretched. This is layout, not what is
 /// on the chart: the script runs either way, and undo of a script change leaves it as it is.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
 pub struct PaneLayout {
@@ -121,6 +121,14 @@ pub struct PaneLayout {
     /// the pane has that range.
     #[serde(default, rename = "pane_zoom", skip_serializing_if = "Option::is_none")]
     pub zoom: Option<f64>,
+    /// The pane's scale is fitted to the plotted values in view alone, so levels and drawings far
+    /// from them do not flatten the plots.
+    #[serde(
+        default,
+        rename = "pane_fit_visible",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    pub fit_visible: bool,
 }
 
 impl PineInstance {
@@ -263,6 +271,7 @@ mod tests {
                 collapsed: true,
                 share: None,
                 zoom: None,
+                fit_visible: false,
             }
         );
         let minimal: PineInstance =
@@ -275,6 +284,15 @@ mod tests {
         assert_eq!(json["pane_collapsed"], false);
         assert_eq!(json["pane_share"], 0.25);
         assert!(json.get("pane").is_none(), "no nested object: {json}");
+        assert!(json.get("pane_fit_visible").is_none(), "written when on");
+        assert_eq!(
+            serde_json::from_value::<PineInstance>(json).unwrap(),
+            instance
+        );
+
+        instance.pane.fit_visible = true;
+        let json: serde_json::Value = serde_json::to_value(&instance).unwrap();
+        assert_eq!(json["pane_fit_visible"], true);
         assert_eq!(
             serde_json::from_value::<PineInstance>(json).unwrap(),
             instance

@@ -9692,6 +9692,9 @@ msgstr "Odwróć skalę"
 msgid "Auto (fits data to screen)"
 msgstr "Auto (dopasuj dane do ekranu)"
 
+msgid "Fit to visible data"
+msgstr "Dopasuj do widocznych danych"
+
 msgid "Scale price chart only"
 msgstr "Skaluj tylko wykres ceny"
 

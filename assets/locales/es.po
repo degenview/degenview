@@ -24579,6 +24579,9 @@ msgstr "Invertir escala"
 msgid "Auto (fits data to screen)"
 msgstr "Auto (ajustar datos a la pantalla)"
 
+msgid "Fit to visible data"
+msgstr "Ajustar a los datos visibles"
+
 msgid "Scale price chart only"
 msgstr "Escalar solo el gráfico de precios"
 

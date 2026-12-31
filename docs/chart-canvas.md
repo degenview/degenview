@@ -255,7 +255,9 @@ no candle to hang from, is not drawn and asks for nothing.
 In a script pane, what hangs off a bar (`abovebar` and `belowbar` markers, `yloc` labels,
 `plotarrow`) stands at the chart bar's high or low, read on the pane's own scale, and the scale
 stretches to hold those prices (`pane_domain`, `bar_anchors`), as on TradingView: an RSI pane with
-`belowbar` signals flattens its line. A label whose bar is not on screen is not drawn.
+`belowbar` signals flattens its line. A pane set to
+[Fit to visible data](price-scale.md#script-panes) leaves those prices, and the room they and the
+drawings ask for, out. A label whose bar is not on screen is not drawn.
 
 ### Overlays on `scale.none`
 
@@ -290,8 +292,8 @@ is inferred).
 
 Pane order is the order of the scripts on the chart (`PineInstance` list), so moving a pane
 reorders that list and there is no second representation. Collapse and dragged height are the
-instance's pane layout (`PineInstance::pane`, a `PaneLayout`, stored as its `pane_collapsed` and
-`pane_share` fields and saved with the chart; the script still runs). Maximize is view state and is
+instance's pane layout (`PineInstance::pane`, a `PaneLayout`, stored as its `pane_collapsed`,
+`pane_share`, `pane_zoom` and `pane_fit_visible` fields and saved with the chart; the script still runs). Maximize is view state and is
 not saved. Remove is the same removal as Scripts ▸ Remove from Chart. Layout is
 `model::chart::canvas::split_panes`: an expanded pane has the height it was dragged to
 (`PaneLayout::share`, a fraction of the chart's height), or else its

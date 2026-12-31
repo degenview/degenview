@@ -24641,6 +24641,9 @@ msgstr "Skala umkehren"
 msgid "Auto (fits data to screen)"
 msgstr "Auto (Daten an Bildschirm anpassen)"
 
+msgid "Fit to visible data"
+msgstr "An sichtbare Daten anpassen"
+
 msgid "Scale price chart only"
 msgstr "Nur Preischart skalieren"
 
