@@ -53,8 +53,9 @@ A story shows the text its feed gives and links to its publisher: Alpaca's `cont
    others every 3, a failure after 1, twice as long after each one more in a row (15 minutes at
    most). Requests run on `work_queue::NEWS`.
 3. `model::news::feed` keeps what is about the query (a publisher's feed names no markets, so a
-   coin is found in the headline by name, capitalised where the name is, or by a ticker of three
-   letters or more that is no common word; `$S` and `(S)` count), lists each story once, and orders them. A Yahoo answer to a
+   coin is found in the headline by name or by a ticker of three letters or more that is no common
+   word; `$S` and `(S)` count. A name is capitalised where the name is, and one of up to four
+   letters does not end a compound (`Quantum-Safe`); currencies named `…coin` are written small), lists each story once, and orders them. The host dates a story its feed puts in the future by when it was first had. A Yahoo answer to a
    coin's name is kept only where Yahoo tags it `<TICKER>-USD`: `sui` also finds Sun Communities.
 
 ## Limits

@@ -64,7 +64,7 @@ fn a_coin_is_found_by_ticker_as_written_or_by_name() {
     let sui = "Sui".to_owned();
     assert!(!mentions("Suit filed", "SUI", Some(&sui)));
     let two = "Internet Computer".to_owned();
-    assert!(mentions("Internet computer upgrade", "ICP", Some(&two)));
+    assert!(mentions("Internet Computer upgrade", "ICP", Some(&two)));
     // A fork's name begins with the coin's, and is another coin.
     let ether = "Ethereum".to_owned();
     assert!(!mentions("Ethereum Classic jumps", "ETH", Some(&ether)));
@@ -82,6 +82,25 @@ fn a_name_that_is_an_ordinary_word_counts_only_as_a_name() {
     let safe = "Safe".to_owned();
     assert!(mentions("Safe wallet adds recovery", "SAFE", Some(&safe)));
     assert!(!mentions("A quantum-safe switch", "SAFE", Some(&safe)));
+    assert!(!mentions("A Quantum-Safe Switch", "SAFE", Some(&safe)));
+    let graph = "The Graph".to_owned();
+    assert!(mentions("Why the Graph rallies", "GRT", Some(&graph)));
+    assert!(!mentions("The graph shows a rally", "GRT", Some(&graph)));
+    // A currency is written small, compounds and all.
+    let bitcoin = "Bitcoin".to_owned();
+    assert!(mentions(
+        "Strategy skips bitcoin purchases",
+        "BTC",
+        Some(&bitcoin)
+    ));
+    assert!(mentions(
+        "Spot-bitcoin funds see inflows",
+        "BTC",
+        Some(&bitcoin)
+    ));
+    // A longer name is found after a hyphen.
+    let solana = "Solana".to_owned();
+    assert!(mentions("Binance-Solana deal", "SOL", Some(&solana)));
     // A coin whose name is written small is found however a headline writes it.
     let hat = "dogwifhat".to_owned();
     assert!(mentions("Dogwifhat surges", "WIF", Some(&hat)));

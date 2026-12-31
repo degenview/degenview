@@ -58,50 +58,69 @@ fn names_ticker(article: &Article, ticker: &str) -> bool {
 }
 
 /// Whether a headline names a coin: its name, as a word of its own that does not begin another
-/// coin's name, written with a capital where the name has one (`Safe`, not `quantum-safe`), or
-/// its ticker as written (`LINK`, not `link`). A ticker of one or two
-/// letters (`U.S.` would be the coins `U` and `S`), or one of [`WORDS`], counts only when marked as
-/// a ticker: `$S`, `(S)`.
+/// coin's name, or its ticker as written (`LINK`, not `link`). A ticker of one or two letters
+/// (`U.S.` would be the coins `U` and `S`), or one of [`WORDS`], counts only when marked as a
+/// ticker: `$S`, `(S)`.
+///
+/// A name is written as a name, with its capital (`Graph`, not `the graph`), and a short one is not
+/// the end of a compound (`Quantum-Safe`). Publishers write the currencies named `…coin` small
+/// (`bitcoin`, `spot-bitcoin`), so those are asked for neither.
 pub fn mentions(headline: &str, ticker: &str, name: Option<&String>) -> bool {
-    let words = |text: &str| -> Vec<String> {
-        text.split(|c: char| !c.is_alphanumeric())
-            .filter(|word| !word.is_empty())
-            .map(str::to_owned)
-            .collect()
-    };
     let marked = headline.contains(&format!("({ticker})"))
         || headline
             .split(|c: char| !c.is_alphanumeric() && c != '$')
             .any(|word| word.strip_prefix('$') == Some(ticker));
-    let headline = words(headline);
+    let text = headline;
+    let headline = words(text);
     let plain = ticker.len() > 2 && !WORDS.contains(&ticker) && ticker != "AI";
-    if marked || plain && headline.iter().any(|word| word == ticker) {
+    if marked || plain && headline.iter().any(|&(_, word)| word == ticker) {
         return true;
     }
     let Some(name) = name else {
         return false;
     };
-    let name = words(name);
-    let begins = |text: &[String], phrase: &[String]| {
-        text.len() >= phrase.len()
-            && text
+    let name: Vec<&str> = words(name).into_iter().map(|(_, word)| word).collect();
+    let Some(&last) = name.last() else {
+        return false;
+    };
+    let begins = |at: usize, phrase: &[&str]| {
+        headline.len() - at >= phrase.len()
+            && headline[at..]
                 .iter()
                 .zip(phrase)
-                .all(|(a, b)| a.to_lowercase() == b.to_lowercase())
+                .all(|(&(_, a), b)| a.to_lowercase() == b.to_lowercase())
     };
-    let namesakes: Vec<Vec<String>> = NAMESAKES
+    let namesakes: Vec<Vec<&str>> = NAMESAKES
         .iter()
-        .map(|other| words(other))
-        .filter(|other| other.len() > name.len() && begins(other, &name))
-        .collect();
-    let capital = |word: &String| word.starts_with(char::is_uppercase);
-    !name.is_empty()
-        && (0..headline.len()).any(|at| {
-            let rest = &headline[at..];
-            begins(rest, &name)
-                && (capital(&headline[at]) || !capital(&name[0]))
-                && !namesakes.iter().any(|other| begins(rest, other))
+        .map(|other| words(other).into_iter().map(|(_, word)| word).collect())
+        .filter(|other: &Vec<&str>| {
+            other.len() > name.len()
+                && other
+                    .iter()
+                    .zip(&name)
+                    .all(|(a, b)| a.to_lowercase() == b.to_lowercase())
         })
+        .collect();
+    let currency = name
+        .iter()
+        .any(|word| word.to_lowercase().ends_with("coin"));
+    let capital = |word: &str| word.starts_with(char::is_uppercase);
+    let short = name.len() == 1 && last.chars().count() <= 4;
+    (0..headline.len()).any(|at| {
+        begins(at, &name)
+            && !namesakes.iter().any(|other| begins(at, other))
+            && (currency
+                || (capital(headline[at + name.len() - 1].1) || !capital(last))
+                    && !(short && text[..headline[at].0].ends_with(['-', '‐', '‑'])))
+    })
+}
+
+/// The words of `text`, each with where it begins.
+fn words(text: &str) -> Vec<(usize, &str)> {
+    text.split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .map(|word| (word.as_ptr() as usize - text.as_ptr() as usize, word))
+        .collect()
 }
 
 /// Whether Yahoo tags `article` with the coin trading as `ticker` (`SUI-USD`, `SUI20947-USD`). Its
