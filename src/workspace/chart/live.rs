@@ -3,10 +3,9 @@
 
 use crate::host::main_window_notify;
 use crate::service;
-use crate::service::live::LiveFeed;
 use crate::service::live::trades::{self, Want, Wants};
 use crate::workspace::ChartWorkspace;
-use crate::workspace::chart::Chart;
+use crate::workspace::chart::{Chart, requests};
 use degenview_market_core::market;
 use degenview_market_core::market::live::LiveMark;
 use degenview_market_core::{DataSource, InstrumentId, Kline, Listing, Timeframe, VenueSymbol};
@@ -106,11 +105,7 @@ impl ChartWorkspace {
             if !current {
                 // The new feed is asked for before the old one is dropped: the markets they
                 // share keep their sockets, so they see no gap.
-                let feed = service::for_source(listing.source)
-                    .candle_stream()
-                    .and_then(|stream| {
-                        LiveFeed::connect(stream, listing, symbols, base, main_window_notify(ctx))
-                    });
+                let feed = requests::stream(listing, symbols, base, main_window_notify(ctx));
                 match feed {
                     Some(feed) => {
                         self.live_feeds.insert(key, feed);
@@ -406,8 +401,7 @@ mod tests {
     /// A chart whose request has been answered with `answer`, which nothing has read yet.
     fn answered(answer: Result<Fetched, ProviderError>) -> ChartWorkspace {
         let mut workspace = empty_workspace(1);
-        // A source without a live stream or older pages. What a test makes it ask for again is only
-        // queued: no test waits for an answer.
+        // A source without a live stream or older pages.
         let mut chart = Chart::blank(1, "pair", DataSource::DexScreener);
         let (sender, receiver) = std::sync::mpsc::channel();
         sender.send(answer).expect("send");
