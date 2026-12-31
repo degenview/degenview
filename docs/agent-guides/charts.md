@@ -14,8 +14,10 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   touching axis labels, ticks, tags or the corner button. Axis-column tags: `PriceScale::tag_label`,
   not bare `PriceFormat`.
 - Every chart price (axes, tags, crosshair/OHLC, ruler/Fibonacci, high/low markers):
-  `ChartAppearance::price_format()` and `PriceFormat`. Everywhere else a market's price is written
-  with `PriceFormat::quoted(source, symbol)` (the places it is quoted in, `DataSource::quoted_decimals`,
+  `ChartCard::price_format()` and `PriceFormat`: the places pinned on the chart, else its market's
+  `PriceFormat::quoted`. A compared market's: `overlay_price_format`, its own `PriceFormat::quoted`
+  without the chart's pinned places. Everywhere else a market's price is written with
+  `PriceFormat::quoted(source, symbol)` (the places it is quoted in, `DataSource::quoted_decimals`,
   and units for a sum of trillions): watchlist rows and detail, the tab title, the Pine preview's
   price line (its card's), portfolio cards, and the symbol picker's rows, banner and detail through
   `watchlist::quote::market_price_text` / `market_change_text`. There is no other price formatter:

@@ -652,8 +652,7 @@ impl ChartCard {
             chart_id,
             waited,
         };
-        self.quoted_decimals = source.quoted_decimals(symbol);
-        self.quoted_in_units = source.quoted_in_units(symbol);
+        self.quoted = PriceFormat::quoted(source, symbol);
         self.money_point_value = source.money_point_value(symbol);
         let pointer = self.body_inner(ui, &args, drawing, replay);
         // A Duplicate asked for from outside is for this draw. One that could not make it (no

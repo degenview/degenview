@@ -15,7 +15,7 @@ use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::overlay::feed::OverlayStatus;
 use crate::model::overlay::{ChartOverlay, Move, OverlayCommand, OverlayId, OverlayScale};
 use crate::ui::chart::canvas;
-use crate::ui::chart::card::ChartCard;
+use crate::ui::chart::card::{ChartCard, overlay_price_format};
 use crate::ui::icons::{self, Icon};
 use crate::ui::{kit, settings::card, theme};
 use eframe::egui::{self, Align, Color32, Id, Layout, Rect, Sense, Stroke, Ui, Vec2, pos2, vec2};
@@ -573,7 +573,7 @@ fn subtitle_row(
             }
             _ => match input.card.overlay_last_price(overlay.id) {
                 Some(price) => {
-                    let format = input.card.appearance().price_format();
+                    let format = overlay_price_format(overlay, &input.card.appearance());
                     tr!(
                         "{exchange} · {price}",
                         exchange = exchange,
@@ -705,6 +705,41 @@ mod tests {
             output.textures_delta.clear();
         }
         found
+    }
+
+    /// A market's last price on its card is written as that market writes prices.
+    #[test]
+    fn a_market_caps_last_price_is_in_units() {
+        let main = InstrumentId::new(DataSource::Binance, "BTCUSDT");
+        let mut list = OverlayList::new();
+        list.add(
+            &main,
+            InstrumentId::new(DataSource::CryptoCap, "TOTAL3"),
+            None,
+        );
+        // The market cap source's reading of 2026-12-30.
+        let close = 595_158_127_824.0;
+        let candle = degenview_market_core::Kline {
+            open_time: 0,
+            close_time: 86_399_999,
+            open: close,
+            high: close,
+            low: close,
+            close,
+            volume: 0.0,
+        };
+        let feed = OverlayFeed {
+            candles: std::sync::Arc::new(vec![candle]),
+            revision: 1,
+            status: OverlayStatus::Ready,
+        };
+        let mut card = ChartCard::default();
+        card.set_overlays(list, vec![feed], 1, DataSource::Binance, "BTCUSDT");
+        let found = texts(&card, PriceScaleMode::Percent, &mut CompareState::default());
+        assert!(
+            found.iter().any(|text| text.ends_with("595.2B")),
+            "{found:?}"
+        );
     }
 
     #[test]

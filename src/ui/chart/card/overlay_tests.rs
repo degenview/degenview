@@ -837,3 +837,245 @@ fn a_point_placed_on_the_card_of_compared_markets_is_the_drawings() {
     assert!(!chart.card.layer.is_placing());
     assert_eq!(chart.commands.len(), 1);
 }
+
+/// `TOTAL2` and `TOTAL3` on twelve days, as the market cap source had them (2026-12-19 to 30).
+const TOTAL2: [f64; 12] = [
+    786_249_807_184.0,
+    786_731_571_119.0,
+    765_720_628_420.0,
+    760_080_758_728.0,
+    776_485_166_050.0,
+    797_239_960_105.0,
+    796_048_313_157.0,
+    796_261_357_876.0,
+    803_034_452_970.0,
+    782_088_840_466.0,
+    782_172_724_805.0,
+    785_553_070_139.0,
+];
+const TOTAL3: [f64; 12] = [
+    597_441_266_733.0,
+    597_524_159_086.0,
+    584_885_085_725.0,
+    581_501_678_783.0,
+    591_627_561_416.0,
+    604_989_363_739.0,
+    603_979_874_561.0,
+    603_377_093_714.0,
+    605_842_628_629.0,
+    593_396_026_763.0,
+    594_640_759_609.0,
+    595_158_127_824.0,
+];
+
+/// A chart of `main` with `compared` drawn over it, the crosshair on one of its bars. The closes
+/// repeat until bars fill the plot: the markets' card is up only over a bar.
+fn compared(
+    main: (DataSource, &'static str, &[f64]),
+    compared: &[(DataSource, &str, &[f64])],
+    scale: Option<ScaleChoice>,
+) -> Harness {
+    let candles = |closes: &[f64]| market(300, |n| closes[n % closes.len()]);
+    let mut chart = Harness::new(ChartCanvas::default());
+    (chart.source, chart.symbol) = (main.0, main.1);
+    chart.candles = candles(main.2);
+    let instrument = InstrumentId::new(main.0, main.1);
+    let mut list = OverlayList::new();
+    for (source, symbol, _) in compared {
+        list.add(&instrument, InstrumentId::new(*source, *symbol), None);
+    }
+    if let Some(scale) = scale {
+        let ids: Vec<_> = list.iter().map(|overlay| overlay.id).collect();
+        for id in ids {
+            list.set_scale(id, scale);
+        }
+    }
+    let feeds = compared.iter().map(|(.., v)| feed(candles(v))).collect();
+    chart.card.set_overlays(list, feeds, 1, main.0, main.1);
+    chart.crosshair = Some(crosshair_at(&chart, 0.7));
+    chart
+}
+
+/// What the compared markets' card says of the market called `name`: the text in its row.
+fn row_value(drawn: &super::canvas_tests::Drawn, name: &str) -> String {
+    let (at, ..) = drawn
+        .texts
+        .iter()
+        .find(|(_, text, _)| text == name)
+        .unwrap_or_else(|| panic!("no row of {name}: {:?}", drawn.texts));
+    drawn
+        .texts
+        .iter()
+        .filter(|(pos, ..)| (pos.y - at.y).abs() < 3.0 && pos.x > at.x)
+        .min_by(|a, b| a.0.x.total_cmp(&b.0.x))
+        .map(|(_, text, _)| text.clone())
+        .expect("a value beside the name")
+}
+
+/// Whether a last-value tag reads `wanted`: on the axis, or at the plot's right edge for a market on
+/// a scale of its own. The legend, at the left, does not count.
+fn tagged(drawn: &super::canvas_tests::Drawn, wanted: &str) -> bool {
+    drawn
+        .texts
+        .iter()
+        .any(|(pos, text, _)| pos.x > SIZE.x - 160.0 && text == wanted)
+}
+
+/// A compared market's prices are written by that market's rule, whatever the chart is of: a
+/// market cap in units, a currency pair to its five places, a coin by its size.
+#[test]
+fn a_compared_market_writes_its_prices_as_its_own_chart_would() {
+    let cap = DataSource::CryptoCap;
+    let total2 = (cap, "TOTAL2", TOTAL2.as_slice());
+    let total3 = (cap, "TOTAL3", TOTAL3.as_slice());
+    let coin = (DataSource::Binance, "DOGEUSDT", [0.1234f64; 12]);
+    let coin = (coin.0, coin.1, coin.2.as_slice());
+    let pair = (DataSource::Oanda, "EUR_USD", [1.08295f64; 12]);
+    let pair = (pair.0, pair.1, pair.2.as_slice());
+    let in_units = |text: &str| text.ends_with('B') && text.len() == "595.2B".len();
+    for scale in [None, Some(ScaleChoice::Own)] {
+        for main in [total2, coin] {
+            let mut chart = compared(main, &[total3, pair], scale);
+            let (drawn, _) = chart.draw();
+            let name = |n: usize| chart.card.overlay_list().as_slice()[n].name();
+            let legend = row_value(&drawn, &name(0));
+            assert!(in_units(&legend), "{} over {}: {legend}", name(0), main.1);
+            assert_eq!(row_value(&drawn, &name(1)), "1.08295");
+            assert!(tagged(&drawn, "595.2B"), "the tag: {:?}", drawn.texts);
+            assert!(tagged(&drawn, "1.08295"), "the tag: {:?}", drawn.texts);
+        }
+        // The units are not lent to a market that has none.
+        let mut chart = compared(total2, &[coin], scale);
+        let (drawn, _) = chart.draw();
+        let name = chart.card.overlay_list().as_slice()[0].name();
+        assert_eq!(row_value(&drawn, &name), "0.1234");
+        assert!(tagged(&drawn, "0.1234"), "the tag: {:?}", drawn.texts);
+    }
+}
+
+/// The places pinned on a chart are its own market's: a compared market keeps to its own rule.
+#[test]
+fn places_pinned_on_a_chart_do_not_reach_a_compared_market() {
+    let main = (DataSource::Oanda, "EUR_USD", [1.08295f64; 12]);
+    let main = (main.0, main.1, main.2.as_slice());
+    let total3 = (DataSource::CryptoCap, "TOTAL3", TOTAL3.as_slice());
+    let mut chart = compared(main, &[total3], None);
+    chart.card.appearance_mut().axis_decimals = Some(3);
+    let (drawn, _) = chart.draw();
+    assert!(tagged(&drawn, "1.083"), "its own: {:?}", drawn.texts);
+    assert!(tagged(&drawn, "595.2B"), "{:?}", drawn.texts);
+    let name = chart.card.overlay_list().as_slice()[0].name();
+    let legend = row_value(&drawn, &name);
+    assert!(legend.ends_with('B') && legend.len() == 6, "{legend}");
+}
+
+#[test]
+fn a_compared_market_cap_follows_the_languages_units() {
+    use crate::i18n::{Locale, with_locale};
+    let cap = DataSource::CryptoCap;
+    with_locale(Locale::from_tag("zh").unwrap(), || {
+        let mut chart = compared((cap, "TOTAL2", &TOTAL2), &[(cap, "TOTAL3", &TOTAL3)], None);
+        let (drawn, _) = chart.draw();
+        assert!(tagged(&drawn, "5,952亿"), "{:?}", drawn.texts);
+        let name = chart.card.overlay_list().as_slice()[0].name();
+        assert!(row_value(&drawn, &name).ends_with('亿'));
+    });
+}
+
+/// On the relative axes a compared market cap reads as its own change, not as a sum.
+#[test]
+fn a_compared_market_cap_is_a_change_on_the_relative_axes() {
+    let cap = DataSource::CryptoCap;
+    for (mode, sign) in [
+        (PriceScaleMode::Percent, true),
+        (PriceScaleMode::IndexedTo100, false),
+    ] {
+        let mut chart = compared((cap, "TOTAL2", &TOTAL2), &[(cap, "TOTAL3", &TOTAL3)], None);
+        chart.scale_mode = mode;
+        let (drawn, _) = chart.draw();
+        let name = chart.card.overlay_list().as_slice()[0].name();
+        let value = row_value(&drawn, &name);
+        assert_eq!(value.ends_with('%'), sign, "{value}");
+        assert!(!value.ends_with('B') && value.len() <= 7, "{value}");
+        let tag = if sign { "-0.38%" } else { "99.62" };
+        assert!(tagged(&drawn, tag), "{:?}", drawn.texts);
+    }
+}
+
+/// Pictures of compared market caps, to look at by hand:
+/// `DEGENVIEW_GALLERY_DIR=<dir> cargo test --lib gallery_of_compared_caps -- --ignored`.
+#[test]
+#[ignore = "writes pictures; run by hand"]
+fn gallery_of_compared_caps() {
+    use crate::i18n::{Locale, with_locale};
+    use crate::ui::render_tests::{Screen, gallery_dir};
+    if gallery_dir().is_none() {
+        return;
+    }
+    let _theme = crate::ui::theme::RestoreDefaultTheme;
+    let cap = DataSource::CryptoCap;
+    let doge = [
+        0.1291, 0.1304, 0.1268, 0.1243, 0.1277, 0.1312, 0.1306, 0.1299, 0.1321, 0.1262, 0.1258,
+        0.1234,
+    ];
+    let coin = (DataSource::Binance, "DOGEUSDT", doge.as_slice());
+    let total2 = (cap, "TOTAL2", TOTAL2.as_slice());
+    let total3 = (cap, "TOTAL3", TOTAL3.as_slice());
+    let (dark, light) = (
+        crate::ui::theme::AppTheme::Dark,
+        crate::ui::theme::AppTheme::Light,
+    );
+    let regular = PriceScaleMode::Regular;
+    let own = Some(ScaleChoice::Own);
+    for (file, theme, language, mode, main, over, scale) in [
+        ("caps-dark", dark, "en", regular, total2, total3, None),
+        ("caps-light", light, "en", regular, total2, total3, None),
+        ("caps-own", dark, "en", regular, total2, total3, own),
+        ("caps-zh", light, "zh", regular, total2, total3, None),
+        ("cap-on-coin", dark, "en", regular, coin, total3, None),
+        ("coin-on-cap", light, "en", regular, total2, coin, own),
+        (
+            "caps-percent",
+            dark,
+            "en",
+            PriceScaleMode::Percent,
+            total2,
+            total3,
+            None,
+        ),
+    ] {
+        let mut chart = compared(main, &[over], scale);
+        let mut screen = Screen::new(egui::vec2(720.0, 420.0));
+        crate::ui::theme::apply(&screen.ctx, theme);
+        with_locale(Locale::from_tag(language).unwrap(), || {
+            let mut last = None;
+            for _ in 0..5 {
+                last = Some(screen.run(Vec::new(), |ui| {
+                    let mut drawing = DrawingFrame::new(&[], crate::model::Tool::Cursor, None, 1)
+                        .with_view(Timeframe::HOUR_1, false);
+                    let mut replay = ReplayChartFrame {
+                        selecting: false,
+                        active: false,
+                        picked_ms: None,
+                        picked_range: None,
+                    };
+                    chart.card.body(
+                        ui,
+                        chart.symbol,
+                        &chart.candles,
+                        None,
+                        None,
+                        mode,
+                        chart.source,
+                        &chart.indicators,
+                        chart.crosshair.as_ref(),
+                        1,
+                        &mut drawing,
+                        &mut replay,
+                    );
+                }));
+            }
+            screen.save(file, last.expect("a frame"));
+        });
+    }
+}

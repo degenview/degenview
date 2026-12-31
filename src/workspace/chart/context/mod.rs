@@ -1406,7 +1406,7 @@ impl ChartWorkspace {
             scripts: chart.chart.pine_instances(),
             overlays: &chart.overlays,
             drawings: &chart.drawings,
-            price: chart.chart.appearance().price_format(),
+            price: chart.chart.price_format(),
             daily: (!chart.timeframe_in(self.shared_timeframe).is_intraday()).then(|| chart.grid()),
         };
         // The menu and the selection speak of every row, those the filter leaves out included.
