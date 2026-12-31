@@ -487,6 +487,15 @@ workers that fetch candles.
   and a subtraction. `once [x]` is never a block. A block wins over a function called `once`
   (`once(c)` with a block under it). `once c` with no block is still "Expected an indented block".
   Every other keyword the lexer has is refused as a name by TradingView too, except `na`.
+- **Size limits** (`runtime::size_limits`, `PINE4048`): 100,000 elements for an array and for a matrix's
+  rows × columns, 50,000 pairs for a map, from TradingView's documentation, as is the wording (it has
+  none for maps); what TradingView does at the limit is not measured. A call asks before it
+  allocates. Arrays grow only through `Table<Array>::insert_at` (a slice's write counts the array under
+  it) and maps through `Map::store`; a new builtin that sizes a collection by an argument or by
+  outside data uses `array::new_array`, `size_limits::array` or the matrix's `check_size`, while
+  `new_array_within_limits` is for what another collection holds. A matrix side of 0 counts as 1, so a matrix
+  without cells has at most 100,000 rows or columns (ours: functions walk them). Only one collection
+  is bounded, not how many a script keeps.
 - Map `for [key, value] in m` uses the map's insertion order and reads each value when its
   iteration starts. Replacing a value does not change the order; adding or removing a key during
   direct iteration raises `PINE4039`, including changes through aliases. This follows the documented

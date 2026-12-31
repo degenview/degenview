@@ -46,9 +46,9 @@ pub fn bars(count: usize, spacing_ms: i64) -> Vec<Kline> {
 /// Serves the requested symbol as a walk at the requested interval, its candles opening where an
 /// exchange opens them: months and weeks on the calendar, not every 30 or 7 days from the chart's
 /// first bar.
-struct WalkData {
-    start_ms: i64,
-    end_ms: i64,
+pub(crate) struct WalkData {
+    pub(crate) start_ms: i64,
+    pub(crate) end_ms: i64,
 }
 
 impl SecurityDataProvider for WalkData {
