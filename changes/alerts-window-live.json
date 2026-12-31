@@ -1,0 +1,30 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "The Alerts window now keeps its prices and statuses up to date by itself: a new script alert no longer stays on “Loading market data…” until you move the mouse over the window.",
+      "de": "Das Alarmfenster hält seine Preise und Status jetzt selbst aktuell: Ein neuer Skript-Alarm bleibt nicht mehr bei „Marktdaten werden geladen …“ stehen, bis man die Maus über das Fenster bewegt.",
+      "es": "La ventana Alertas ahora mantiene al día por sí sola sus precios y estados: una alerta de script nueva ya no se queda en «Cargando datos de mercado…» hasta que se mueve el ratón sobre la ventana.",
+      "hi": "अलर्ट विंडो अब अपनी कीमतें और स्थितियाँ खुद ताज़ा रखती है: नया स्क्रिप्ट अलर्ट अब विंडो पर माउस ले जाने तक “मार्केट डेटा लोड हो रहा है…” पर अटका नहीं रहता।",
+      "pl": "Okno Alarmy samo aktualizuje teraz ceny i stany: nowy alert skryptu nie pokazuje już „Ładowanie danych rynkowych…”, dopóki nie przesunie się myszy nad oknem.",
+      "ru": "Окно «Оповещения» теперь само обновляет цены и состояния: новое оповещение скрипта больше не остаётся на «Загрузка рыночных данных…», пока не проведёшь мышью над окном.",
+      "zh": "“提醒”窗口现在会自动更新价格和状态：新建的脚本提醒不再一直停在“正在加载市场数据…”，直到鼠标移到窗口上才更新。",
+      "zh-Hant": "「提醒」視窗現在會自動更新價格和狀態：新建立的腳本提醒不再一直停在「正在載入市場資料…」，直到滑鼠移到視窗上才更新。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Settings ▸ Notifications and Settings ▸ MCP Server now update by themselves: new assistant activity and the alert service’s status no longer wait for the mouse to move over the window.",
+      "de": "Einstellungen ▸ Mitteilungen und Einstellungen ▸ MCP-Server aktualisieren sich jetzt von selbst: Neue Assistentenaktivität und der Status des Alarmdienstes warten nicht mehr darauf, dass sich die Maus über das Fenster bewegt.",
+      "es": "Ajustes ▸ Notificaciones y Ajustes ▸ Servidor MCP ahora se actualizan solos: la actividad nueva de los asistentes y el estado del servicio de alertas ya no esperan a que el ratón se mueva sobre la ventana.",
+      "hi": "सेटिंग ▸ सूचनाएँ और सेटिंग ▸ MCP सर्वर अब अपने-आप ताज़ा होते हैं: सहायक की नई गतिविधि और अलर्ट सेवा की स्थिति अब विंडो पर माउस ले जाने का इंतज़ार नहीं करतीं।",
+      "pl": "Ustawienia ▸ Powiadomienia i Ustawienia ▸ Serwer MCP odświeżają się teraz same: nowa aktywność asystentów i stan usługi alarmów nie czekają już na ruch myszy nad oknem.",
+      "ru": "Настройки ▸ Уведомления и Настройки ▸ MCP Server теперь обновляются сами: новые действия ассистентов и состояние службы оповещений больше не ждут, пока мышь пройдёт над окном.",
+      "zh": "“设置 ▸ 通知”和“设置 ▸ MCP 服务器”现在会自动更新：助手的新活动和提醒服务的状态不再等鼠标移到窗口上才刷新。",
+      "zh-Hant": "「設定 ▸ 通知」和「設定 ▸ MCP 伺服器」現在會自動更新：助理的新活動和提醒服務的狀態不再等滑鼠移到視窗上才重新整理。"
+    }
+  }
+]
