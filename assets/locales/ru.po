@@ -29905,3 +29905,16 @@ msgstr "Публикации средней важности"
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
 msgstr "Отмечаются янтарным цветом, а важные — красным."
+
+#: src/ui/drawing/properties/mod.rs
+msgid "Pin window"
+msgstr "Закрепить окно"
+
+#: src/ui/drawing/properties/mod.rs
+#: src/ui/drawing/properties/mod.rs
+msgid "Keep open"
+msgstr "Оставить открытым"
+
+#: src/ui/drawing/properties/mod.rs
+msgid "Tap outside closes"
+msgstr "Закрыть при клике снаружи"

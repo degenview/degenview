@@ -28220,3 +28220,16 @@ msgstr "Publicaciones de importancia media"
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
 msgstr "Se marcan en ámbar; las importantes, en rojo."
+
+#: src/ui/drawing/properties/mod.rs
+msgid "Pin window"
+msgstr "Fijar ventana"
+
+#: src/ui/drawing/properties/mod.rs
+#: src/ui/drawing/properties/mod.rs
+msgid "Keep open"
+msgstr "Mantener abierto"
+
+#: src/ui/drawing/properties/mod.rs
+msgid "Tap outside closes"
+msgstr "Tocar fuera cierra"

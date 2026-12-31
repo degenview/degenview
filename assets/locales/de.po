@@ -28282,3 +28282,16 @@ msgstr "Ereignisse mittlerer Wichtigkeit"
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
 msgstr "In Bernstein markiert; die wichtigen sind rot."
+
+#: src/ui/drawing/properties/mod.rs
+msgid "Pin window"
+msgstr "Fenster fixieren"
+
+#: src/ui/drawing/properties/mod.rs
+#: src/ui/drawing/properties/mod.rs
+msgid "Keep open"
+msgstr "Offen halten"
+
+#: src/ui/drawing/properties/mod.rs
+msgid "Tap outside closes"
+msgstr "Außerhalb klicken schließt"

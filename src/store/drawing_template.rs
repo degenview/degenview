@@ -83,6 +83,10 @@ pub struct DrawingPrefs {
     /// unless said otherwise, as in TradingView.
     #[serde(deserialize_with = "sync_or_default")]
     pub sync: Option<Reach>,
+    /// Whether a drawing properties dialog stays open when the user clicks outside it; default
+    /// off, so clicking the canvas still applies and closes as before.
+    #[serde(deserialize_with = "keep_drawing_settings_open_or_default")]
+    pub keep_drawing_settings_open: bool,
 }
 
 /// `T` read from whatever the field holds, or `fallback` when this version cannot read it.
@@ -147,6 +151,15 @@ fn sync_or_default<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<
     field_or(deserializer, DrawingPrefs::default().sync)
 }
 
+fn keep_drawing_settings_open_or_default<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<bool, D::Error> {
+    field_or(
+        deserializer,
+        DrawingPrefs::default().keep_drawing_settings_open,
+    )
+}
+
 impl Default for DrawingPrefs {
     fn default() -> Self {
         Self {
@@ -162,6 +175,7 @@ impl Default for DrawingPrefs {
             values_tooltip: true,
             remove_locked: None,
             sync: Some(Reach::Layout),
+            keep_drawing_settings_open: false,
         }
     }
 }
@@ -709,6 +723,7 @@ mod tests {
             values_tooltip: false,
             remove_locked: None,
             sync: None,
+            keep_drawing_settings_open: false,
         };
         assert_eq!(templates.sync_prefs(&templates.prefs(), &chosen), chosen);
         assert_eq!(DrawingTemplateStore::new(store).prefs(), chosen);

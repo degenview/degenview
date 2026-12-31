@@ -227,13 +227,14 @@ impl ChartWorkspace {
         if self.tools.properties.is_some() {
             return;
         }
+        let pinned = self.drawing_templates().prefs().keep_drawing_settings_open;
         self.tools.properties = self
             .charts
             .iter()
             .find(|chart| chart.id == chart_id)
             .and_then(|chart| chart.drawings.iter().find(|d| d.id() == drawing_id))
             .filter(|drawing| !drawing.locked())
-            .and_then(|drawing| DrawingProperties::new(chart_id, drawing));
+            .and_then(|drawing| DrawingProperties::new(chart_id, drawing, pinned));
     }
 
     /// Removes a group or a selection of drawings as one undo step. When some of them are
@@ -427,13 +428,27 @@ impl ChartWorkspace {
         if !exists {
             return;
         }
-        let templates = self.drawing_templates();
-        let outcome = dialog.show(ctx, templates);
-        if dialog.take_replace_request() {
+        let outcome = {
+            let templates = self.drawing_templates();
+            dialog.show(ctx, templates)
+        };
+        let replace_requested = dialog.take_replace_request();
+        if replace_requested {
             self.replace_picture_request(ctx, chart_id, drawing_id);
         }
         match outcome {
-            properties::Outcome::Open => self.tools.properties = Some(dialog),
+            properties::Outcome::Open => {
+                // Remember the user's pin choice as the default for the next dialog.
+                let pinned = dialog.pinned();
+                let templates = self.drawing_templates();
+                let current = templates.prefs();
+                if current.keep_drawing_settings_open != pinned {
+                    let mut next = current;
+                    next.keep_drawing_settings_open = pinned;
+                    let _ = templates.sync_prefs(&current, &next);
+                }
+                self.tools.properties = Some(dialog);
+            }
             properties::Outcome::Cancel => {
                 if dialog.cancel_restores_look() {
                     self.remember_stored_look(chart_id, drawing_id);

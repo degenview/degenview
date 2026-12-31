@@ -73,14 +73,16 @@ fn a_ruler_and_an_unreadable_row_have_no_properties() {
         },
         pane: None,
     };
-    assert!(DrawingProperties::new(1, &ruler).is_none());
-    assert!(DrawingProperties::new(1, &Drawing::Unreadable(serde_json::Value::Null)).is_none());
+    assert!(DrawingProperties::new(1, &ruler, false).is_none());
+    assert!(
+        DrawingProperties::new(1, &Drawing::Unreadable(serde_json::Value::Null), false).is_none()
+    );
 }
 
 #[test]
 fn a_dialog_offers_only_the_pages_its_tool_supports() {
     for tool in Tool::GROUPED {
-        let dialog = DrawingProperties::new(1, &drawing(tool)).expect("dialog");
+        let dialog = DrawingProperties::new(1, &drawing(tool), false).expect("dialog");
         let tabs = dialog.tabs();
         let caps = tool.caps();
         assert_eq!(
@@ -121,7 +123,7 @@ fn every_page_of_every_tool_draws_and_leaves_the_style_as_it_was() {
     let ctx = egui::Context::default();
     let mut store = templates();
     for tool in Tool::GROUPED {
-        let mut dialog = DrawingProperties::new(1, &drawing(tool)).expect("dialog");
+        let mut dialog = DrawingProperties::new(1, &drawing(tool), false).expect("dialog");
         let mut style = dialog.style();
         style.stroke.color = [255, 0, 0, 255];
         style.text.color = [0, 255, 0, 255];
@@ -143,7 +145,7 @@ fn every_page_of_every_tool_draws_and_leaves_the_style_as_it_was() {
 #[test]
 fn an_image_has_a_picture_page_and_replacing_the_picture_changes_only_the_picture() {
     use crate::model::annotation::image_content::ImageContent;
-    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Image)).expect("dialog");
+    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Image), false).expect("dialog");
     assert_eq!(dialog.tabs()[0], Tab::Content, "it opens on the picture");
     assert!(!dialog.tabs().contains(&Tab::Text));
     let Some(Geometry::Image(before)) = dialog.draft().geometry().cloned() else {
@@ -174,13 +176,13 @@ fn an_image_has_a_picture_page_and_replacing_the_picture_changes_only_the_pictur
 fn escape_cancels_and_return_applies_the_working_copy() {
     let ctx = egui::Context::default();
     let mut store = templates();
-    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
+    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle), false).expect("dialog");
     frame(&ctx, &mut dialog, &mut store, Vec::new());
     assert_eq!(
         frame(&ctx, &mut dialog, &mut store, vec![key(Key::Escape)]),
         Outcome::Cancel
     );
-    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
+    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle), false).expect("dialog");
     dialog.draft.set_text("edited");
     frame(&ctx, &mut dialog, &mut store, Vec::new());
     let outcome = frame(&ctx, &mut dialog, &mut store, vec![key(Key::Enter)]);
@@ -226,7 +228,7 @@ fn a_press_outside_the_dialog_applies_whatever_is_open_and_one_in_it_does_not() 
         );
         assert!(!screen.popup_open(), "{what}: nothing is left open");
     }
-    let rectangle = || DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
+    let rectangle = || DrawingProperties::new(3, &drawing(Tool::Rectangle), false).expect("dialog");
 
     check("nothing open", rectangle(), templates(), |_, _| {});
 
@@ -275,7 +277,7 @@ fn a_press_outside_the_dialog_applies_whatever_is_open_and_one_in_it_does_not() 
 
 #[test]
 fn the_pitchfork_style_switches_the_construction_and_keeps_the_pivots_and_the_look() {
-    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Pitchfork)).expect("dialog");
+    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Pitchfork), false).expect("dialog");
     let pivots = dialog.draft().anchors();
     let mut style = dialog.style();
     style.pitchfork_levels[0].line.enabled = true;
@@ -299,7 +301,7 @@ fn the_pitchfork_style_switches_the_construction_and_keeps_the_pivots_and_the_lo
 
 #[test]
 fn the_levels_and_inputs_pages_edit_the_style_the_drawing_keeps() {
-    let mut fork = DrawingProperties::new(1, &drawing(Tool::Pitchfork)).expect("dialog");
+    let mut fork = DrawingProperties::new(1, &drawing(Tool::Pitchfork), false).expect("dialog");
     let mut style = fork.style();
     style.pitchfork_levels[1].line.enabled = true;
     style.pitchfork_levels[1].ratio = 0.7;
@@ -311,7 +313,7 @@ fn the_levels_and_inputs_pages_edit_the_style_the_drawing_keeps() {
     assert!(back.style().unwrap().use_one_color);
     // Absurd ratios and deviations are brought into range, never stored.
     let mut regression =
-        DrawingProperties::new(1, &drawing(Tool::RegressionTrend)).expect("dialog");
+        DrawingProperties::new(1, &drawing(Tool::RegressionTrend), false).expect("dialog");
     let mut style = regression.style();
     style.regression.upper_dev = f32::NAN;
     style.regression.lower_dev = -1.0e9;
@@ -337,7 +339,7 @@ fn the_coordinates_tab_leaves_out_what_an_anchor_does_not_read() {
         (Tool::HorizontalRay, true, true),
         (Tool::RegressionTrend, false, true),
     ] {
-        let dialog = DrawingProperties::new(1, &drawing(tool)).expect("dialog");
+        let dialog = DrawingProperties::new(1, &drawing(tool), false).expect("dialog");
         let geometry = dialog.draft().geometry().expect("a geometry");
         assert_eq!(geometry.reads(0), (time, price), "{tool:?}");
         let mut dialog = dialog;
@@ -355,7 +357,7 @@ fn the_coordinates_tab_leaves_out_what_an_anchor_does_not_read() {
 
 #[test]
 fn editing_a_coordinate_moves_that_anchor_and_refreshes_its_text() {
-    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Triangle)).expect("dialog");
+    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Triangle), false).expect("dialog");
     let before = dialog.draft().anchors();
     let moved = Anchor {
         time_ms: 1_800_000_000_000,
@@ -371,7 +373,8 @@ fn editing_a_coordinate_moves_that_anchor_and_refreshes_its_text() {
 
 #[test]
 fn a_position_stop_follows_a_target_time_edited_in_the_dialog() {
-    let mut dialog = DrawingProperties::new(1, &drawing(Tool::LongPosition)).expect("dialog");
+    let mut dialog =
+        DrawingProperties::new(1, &drawing(Tool::LongPosition), false).expect("dialog");
     let before = dialog.draft().anchors();
     let target = Anchor {
         time_ms: before[1].time_ms + 3_600_000,
@@ -397,7 +400,7 @@ fn a_picked_time_reads_back_as_the_same_utc_minute() {
 
 #[test]
 fn the_dialog_never_stores_an_out_of_range_style() {
-    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
+    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle), false).expect("dialog");
     let mut style = dialog.style();
     style.stroke.width = 1.0e9;
     style.text.size = f32::NAN;
@@ -408,7 +411,7 @@ fn the_dialog_never_stores_an_out_of_range_style() {
     // Text is capped, and a drawing without a text field refuses it.
     dialog.draft.set_text(&"x".repeat(10_000));
     assert!(dialog.draft().text().chars().count() <= dialog.draft().max_text());
-    let mut brush = DrawingProperties::new(1, &drawing(Tool::Brush)).expect("brush dialog");
+    let mut brush = DrawingProperties::new(1, &drawing(Tool::Brush), false).expect("brush dialog");
     brush.draft.set_text("ignored");
     assert_eq!(brush.draft().text(), "");
 }
@@ -416,7 +419,7 @@ fn the_dialog_never_stores_an_out_of_range_style() {
 #[test]
 fn a_saved_style_applies_to_the_draft_and_can_become_the_default() {
     let mut store = templates();
-    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
+    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle), false).expect("dialog");
     let mut thick = dialog.style();
     thick.stroke.width = 9.0;
     dialog.set_style(thick);
@@ -463,7 +466,8 @@ fn a_template_replaces_the_drawings_text_unless_it_saved_none() {
         (&plain, ""),
         (&before_text_was_saved, "My note"),
     ] {
-        let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
+        let mut dialog =
+            DrawingProperties::new(1, &drawing(Tool::Rectangle), false).expect("dialog");
         dialog.draft.set_text("My note");
         dialog.apply_template(template);
         assert_eq!(dialog.draft.text(), expected, "{}", template.name);
@@ -484,7 +488,7 @@ fn prompting(name: &str) -> (DrawingProperties, DrawingTemplateStore, u64) {
             Some("Support".to_owned()),
         )
         .unwrap();
-    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
+    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle), false).expect("dialog");
     let mut thick = dialog.style();
     thick.stroke.width = 9.0;
     dialog.set_style(thick);
@@ -677,7 +681,7 @@ fn gallery_of_the_new_pages() {
             Tab::Coordinates,
         ),
     ] {
-        let mut dialog = DrawingProperties::new(1, &drawing(tool)).expect("dialog");
+        let mut dialog = DrawingProperties::new(1, &drawing(tool), false).expect("dialog");
         dialog.tab = tab;
         let mut store = templates();
         let mut screen = Screen::new(vec2(640.0, 760.0));
@@ -728,7 +732,7 @@ fn the_dialog_draws_in_the_pseudo_locale() {
             ),
         ] {
             for (theme_name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
-                let mut dialog = DrawingProperties::new(1, &drawing(tool)).expect("dialog");
+                let mut dialog = DrawingProperties::new(1, &drawing(tool), false).expect("dialog");
                 dialog.tab = tab;
                 let mut store = templates();
                 let mut screen = Screen::new(vec2(900.0, 900.0));
@@ -766,7 +770,7 @@ fn escape_in_the_text_box_leaves_the_box_before_the_dialog() {
     use crate::ui::kit::focus::testing::type_into;
     let ctx = egui::Context::default();
     let mut store = templates();
-    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
+    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle), false).expect("dialog");
     dialog.tab = Tab::Text;
 
     type_into(&ctx, Id::unique("drawing-text"), Some("note"), |events| {
@@ -782,7 +786,7 @@ fn escape_in_a_number_field_leaves_the_field_before_the_dialog() {
     use crate::ui::kit::focus::testing::type_into;
     let ctx = egui::Context::default();
     let mut store = templates();
-    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
+    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle), false).expect("dialog");
     dialog.tab = Tab::Coordinates;
     let before = dialog.draft.anchors()[0].price;
     let edit = Id::unique(("drawing-price", dialog.draft.id(), 0_usize)).with("edit");
@@ -808,7 +812,7 @@ fn escape_in_a_number_field_leaves_the_field_before_the_dialog() {
 fn escape_closes_an_open_popup_before_the_dialog() {
     use crate::ui::render_tests::Clicker;
     let mut store = templates();
-    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
+    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle), false).expect("dialog");
     dialog.tab = Tab::Style;
     let mut screen = Clicker::new(eframe::egui::vec2(1200.0, 900.0));
     let mut outcomes = Vec::new();
@@ -830,7 +834,7 @@ fn escape_closes_an_open_popup_before_the_dialog() {
 
 #[test]
 fn only_a_look_chosen_in_the_dialog_is_new() {
-    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
+    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle), false).expect("dialog");
     dialog.draft.set_text("edited");
     assert!(!dialog.has_new_look(), "text is no look");
     let mut style = dialog.style();
@@ -842,7 +846,7 @@ fn only_a_look_chosen_in_the_dialog_is_new() {
 #[test]
 fn forgetting_the_default_is_not_undone_by_ok() {
     let mut store = templates();
-    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
+    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle), false).expect("dialog");
     let mut style = dialog.style();
     style.stroke.width = 4.0;
     dialog.set_style(style);
@@ -865,11 +869,61 @@ fn forgetting_the_default_is_not_undone_by_ok() {
 #[test]
 fn cancel_after_making_the_default_leaves_it() {
     let mut store = templates();
-    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
+    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle), false).expect("dialog");
     let mut style = dialog.style();
     style.stroke.width = 4.0;
     dialog.set_style(style);
     assert!(dialog.cancel_restores_look());
     dialog.make_default(&mut store).expect("set");
     assert!(!dialog.cancel_restores_look());
+}
+
+/// Clicking outside an un-pinned dialog applies and closes it.
+#[test]
+fn clicking_outside_applies_and_closes_when_not_pinned() {
+    let ctx = egui::Context::default();
+    let mut store = templates();
+    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle), false).expect("dialog");
+    assert!(!dialog.pinned);
+    frame(&ctx, &mut dialog, &mut store, Vec::new());
+    let pos = egui::pos2(20.0, 20.0);
+    let pressed = egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let released = egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let outcome = frame(&ctx, &mut dialog, &mut store, vec![pressed, released]);
+    assert!(matches!(outcome, Outcome::Apply(_)));
+}
+
+/// Clicking outside a pinned dialog leaves it open.
+#[test]
+fn clicking_outside_keeps_dialog_open_when_pinned() {
+    let ctx = egui::Context::default();
+    let mut store = templates();
+    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle), true).expect("dialog");
+    assert!(dialog.pinned);
+    frame(&ctx, &mut dialog, &mut store, Vec::new());
+    let pos = egui::pos2(20.0, 20.0);
+    let pressed = egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let released = egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let outcome = frame(&ctx, &mut dialog, &mut store, vec![pressed, released]);
+    assert_eq!(outcome, Outcome::Open);
 }

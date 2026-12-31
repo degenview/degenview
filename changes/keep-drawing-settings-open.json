@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "Drawing settings can be kept open when clicking outside the chart.",
+      "de": "Die Zeichnungseinstellungen bleiben geöffnet, wenn außerhalb des Charts geklickt wird.",
+      "es": "Los ajustes de dibujo pueden permanecer abiertos al hacer clic fuera del gráfico.",
+      "hi": "चार्ट के बाहर क्लिक करने पर ड्रॉइंग सेटिंग्स खुली रह सकती हैं।",
+      "pl": "Ustawienia rysunków mogą pozostać otwarte po kliknięciu poza wykres.",
+      "ru": "Настройки рисования можно оставить открытыми при клике вне графика.",
+      "zh": "图表外点击时可保持绘图设置打开。",
+      "zh-Hant": "圖表外點擊時可保持繪圖設定打開。"
+    }
+  }
+]
