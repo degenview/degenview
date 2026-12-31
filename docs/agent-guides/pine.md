@@ -20,8 +20,9 @@ as TradingView starts an untitled script.
 - The header has the script's menu, Add to chart (Update on chart once the focused chart runs the
   script; both save first), Save, `…` and ✕. The script menu and `…` (Edit, Theme, Strategy Report,
   Editor Settings) are `pine_studio::menus`.
-- Under the code is the status strip: the console button, changed lines, notices, and the problems
-  chip, which opens the console on Problems.
+- Under the code is the status strip: the console button, changed lines and notices. A clean script
+  shows nothing more. With a problem the console button carries a dot (red for errors, yellow for
+  warnings), says it on hover and opens a closed console on Problems (`dock::console_alert`).
 - The console (`dock_body`, `drawer::header`) has Problems and Logs, plus Profile while the profiler
   is on. Its height and tab are saved (`LayoutPrefs`).
 - The rail down its right edge (`rail`): assistant, profiler, debugger, Create Alert.
@@ -1433,7 +1434,7 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
 - Scripts can fail at run time after compiling (some names judged only when run).
   `pine_studio::drawer::problems` is the one problem list: compile diagnostics plus chart and profile
   failures, each only if its run was of the editor's current text, never beside a compile error.
-  Problems tab, badge, editor chip and red underline all read it; never handle a failure in one place
+  Problems tab, badge, console button dot and red underline all read it; never handle a failure in one place
   only. `ExecutionController` keeps `last_error`; a no-change update repeats it (else it reads as
   success).
 - **New builtins are registered in `pine::compiler::registry`**, which gathers module name lists

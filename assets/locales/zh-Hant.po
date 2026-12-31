@@ -4202,10 +4202,6 @@ msgstr "比較的標的"
 msgid "Compares the close with the high-low range of the last N bars, smoothed into %K and %D. Above the upper level is overbought and below the lower level is oversold."
 msgstr "把收盤價與最近 N 根 K 線的最高價到最低價區間比較，平滑成 %K 和 %D。高於上限為超買，低於下限為超賣。"
 
-#: src/pine_studio/editor/status.rs
-msgid "Compile status of the code in the editor"
-msgstr "編輯器中程式碼的編譯狀態"
-
 #: src/pine_studio/profiler/marks.rs
 msgid "Compiled in"
 msgstr "編譯耗時"
@@ -11841,10 +11837,6 @@ msgstr "多個圖表時無法使用"
 #: src/model/chart/context/mod.rs
 msgid "Not available in this market."
 msgstr "此市場無法使用。"
-
-#: src/pine_studio/editor/status.rs
-msgid "Not compiled"
-msgstr "未編譯"
 
 #: src/ui/settings/api_keys.rs src/ui/settings/sec_edgar.rs
 msgid "Not configured"

@@ -135,7 +135,7 @@ impl EditorState {
     }
 
     /// What differs from the saved script, computed once per change of either text (never while
-    /// painting) and shared by the gutter, the status chip, the preview and the revert.
+    /// painting) and shared by the gutter, the status strip, the preview and the revert.
     pub fn changes(&mut self) -> Arc<DiffSnapshot> {
         let key = (text_hash(&self.source), self.saved_key);
         if let Some((cached, snapshot)) = &self.diff
@@ -205,7 +205,6 @@ impl EditorState {
     }
 
     /// The runtime failures being shown with the compile diagnostics.
-    #[cfg(test)]
     pub fn runtime_problems(&self) -> &[Diagnostic] {
         &self.runtime_problems
     }

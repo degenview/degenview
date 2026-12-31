@@ -4020,10 +4020,6 @@ msgstr "तुलना वाले सिंबल"
 msgid "Compares the close with the high-low range of the last N bars, smoothed into %K and %D. Above the upper level is overbought and below the lower level is oversold."
 msgstr "क्लोज़ की तुलना पिछली N कैंडल की हाई-लो रेंज से करता है, जिसे %K और %D में स्मूद किया जाता है। ऊपरी लेवल से ऊपर ओवरबॉट और निचले लेवल से नीचे ओवरसोल्ड माना जाता है।"
 
-#: src/pine_studio/editor/status.rs
-msgid "Compile status of the code in the editor"
-msgstr "एडिटर में मौजूद कोड की कंपाइल स्थिति"
-
 #: src/pine_studio/profiler/marks.rs
 msgid "Compiled in"
 msgstr "कंपाइल का समय"
@@ -11290,10 +11286,6 @@ msgstr "कई चार्ट के लिए उपलब्ध नहीं"
 #: src/model/chart/context/mod.rs
 msgid "Not available in this market."
 msgstr "इस मार्केट में उपलब्ध नहीं।"
-
-#: src/pine_studio/editor/status.rs
-msgid "Not compiled"
-msgstr "कंपाइल नहीं हुआ"
 
 #: src/ui/settings/api_keys.rs src/ui/settings/sec_edgar.rs
 msgid "Not configured"

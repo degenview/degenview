@@ -2,7 +2,7 @@
 //! the console button under it, and the rail of the assistant, profiler and debugger beside it.
 
 use super::commands::Cmd;
-use super::editor::{self, status::Chip};
+use super::editor;
 use super::library::prefs::{ConsoleTab, LayoutPrefs};
 use super::menus::{self, FileState};
 use super::panes::{self, AiPane, Code};
@@ -20,8 +20,8 @@ use crate::ui::icons::Icon;
 use crate::ui::kit::bar::{self, Button, Item};
 use crate::ui::shortcut;
 use crate::ui::theme;
-use degenview_pine::syntax::token::Diagnostic;
-use eframe::egui::{self, Id, Rect, Sense, Ui, Vec2, pos2};
+use degenview_pine::syntax::token::{Diagnostic, DiagnosticSeverity};
+use eframe::egui::{self, Color32, Id, Rect, Sense, Ui, Vec2, pos2};
 use serde::{Deserialize, Serialize};
 use std::cell::{Cell, RefCell};
 
@@ -533,7 +533,7 @@ impl PineStudio {
             }
             return;
         }
-        // One list of problems for the chip, the list and the editor: what the compiler said plus
+        // One list of problems for the console button, the list and the editor: what the compiler said plus
         // how the script failed when it ran, on the chart or in the profile.
         let (problems, runtime) = match self.open.as_ref() {
             Some(open) => {
@@ -575,7 +575,7 @@ impl PineStudio {
         let script = &mut self.open;
         rail::show(ui, &rail, &cmds, |ui| {
             if let Some(open) = script.as_mut() {
-                status_strip(ui, id, open, console, &cmds);
+                status_strip(ui, id, open, console, &problems, &cmds);
             }
             if let Some(tab) = console {
                 let height = shared.borrow().0.console_height;
@@ -660,16 +660,17 @@ impl PineStudio {
 }
 
 /// The strip under the code and the console: the console's button at its left end, then what has
-/// changed, and the problems chip at the right, which opens the console on them.
+/// changed.
 fn status_strip(
     ui: &mut Ui,
     id: u64,
     open: &mut OpenScript,
     console: Option<ConsoleTab>,
+    problems: &[Diagnostic],
     cmds: &RefCell<Vec<Cmd>>,
 ) {
     let changes = open.editor.changes();
-    let chip = Chip::problems(&open.editor);
+    let alert = console_alert(problems, open.editor.runtime_problems());
     egui::Panel::bottom(Id::unique(("pine-dock-status", id)))
         .exact_size(drawer::bottom_bar::HEIGHT)
         .resizable(false)
@@ -677,37 +678,69 @@ fn status_strip(
         .frame(egui::Frame::NONE)
         .show(ui, |ui| {
             let bar = ui.max_rect();
-            let lead = CONSOLE_BUTTON + 8.0;
-            let responses = editor::status_bar(ui, bar, &open.editor, &changes, &[&chip], lead);
-            for response in responses {
-                let response = response
-                    .interact(Sense::click())
-                    .on_hover_cursor(egui::CursorIcon::PointingHand);
-                if response.clicked() {
-                    cmds.borrow_mut()
-                        .push(if console == Some(ConsoleTab::Problems) {
-                            Cmd::ToggleConsole
-                        } else {
-                            Cmd::SetConsoleTab(ConsoleTab::Problems)
-                        });
-                }
-            }
+            editor::status_bar(ui, bar, &open.editor, &changes, CONSOLE_BUTTON + 8.0);
             let rect = Rect::from_center_size(
                 pos2(bar.min.x + 8.0 + CONSOLE_BUTTON / 2.0, bar.center().y),
                 Vec2::splat(CONSOLE_BUTTON),
             );
-            if console_button(ui, rect, console.is_some()).clicked() {
-                cmds.borrow_mut().push(Cmd::ToggleConsole);
+            if console_button(ui, rect, console.is_some(), alert.as_ref()).clicked() {
+                // A closed console opens on what the button warns of.
+                cmds.borrow_mut()
+                    .push(if console.is_none() && alert.is_some() {
+                        Cmd::SetConsoleTab(ConsoleTab::Problems)
+                    } else {
+                        Cmd::ToggleConsole
+                    });
             }
         });
 }
 
-/// TradingView's console button: the prompt icon, tinted while the console is open.
-fn console_button(ui: &mut Ui, rect: Rect, open: bool) -> egui::Response {
+/// What the console button warns of: the colour of its dot and what hovering it says.
+pub(super) struct ConsoleAlert {
+    color: Color32,
+    pub(super) hover: String,
+}
+
+/// `None` while there is nothing wrong. `problems` is everything the Problems tab lists; `runtime`
+/// the part of it that failed when the script ran, whose message says more than a count.
+pub(super) fn console_alert(
+    problems: &[Diagnostic],
+    runtime: &[Diagnostic],
+) -> Option<ConsoleAlert> {
+    if problems.is_empty() {
+        return None;
+    }
+    let has_errors = problems
+        .iter()
+        .any(|d| d.severity == DiagnosticSeverity::Error);
+    Some(ConsoleAlert {
+        color: if has_errors {
+            theme::syntax::string()
+        } else {
+            theme::YELLOW
+        },
+        hover: match runtime.first() {
+            Some(failure) => tr!(
+                "The script failed when it ran: {message}",
+                message = failure.message
+            ),
+            None => drawer::problems_summary(problems),
+        },
+    })
+}
+
+/// TradingView's console button: the prompt icon, tinted while the console is open, with a dot
+/// while the script has problems.
+fn console_button(
+    ui: &mut Ui,
+    rect: Rect,
+    open: bool,
+    alert: Option<&ConsoleAlert>,
+) -> egui::Response {
     let response = ui
         .interact(rect, ui.scope_id().with("console-button"), Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text(tr!("Console"));
+        .on_hover_text(alert.map_or_else(|| tr!("Console"), |alert| alert.hover.as_str()));
     if open {
         ui.painter()
             .rect_filled(rect, 6.0, theme::selected_tint(false));
@@ -721,7 +754,15 @@ fn console_button(ui: &mut Ui, rect: Rect, open: bool) -> egui::Response {
     };
     let icon = Rect::from_center_size(rect.center(), Vec2::splat(15.0));
     crate::ui::icons::paint(ui.painter(), icon, Icon::Terminal, color);
-    crate::ui::accessibility::label(response, tr!("Console"))
+    if let Some(alert) = alert {
+        ui.painter()
+            .circle_filled(icon.right_top(), 3.5, alert.color);
+    }
+    let name = match alert {
+        Some(alert) => format!("{}, {}", tr!("Console"), alert.hover),
+        None => tr!("Console").to_owned(),
+    };
+    crate::ui::accessibility::label(response, name)
 }
 
 #[cfg(test)]

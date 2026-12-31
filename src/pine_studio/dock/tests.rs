@@ -179,14 +179,24 @@ fn the_console_button_opens_the_console_and_closes_it() {
 }
 
 #[test]
-fn clicking_the_problems_chip_opens_the_list() {
-    let rig = Rig::new("chip");
+fn a_console_button_with_a_warning_opens_the_problems() {
+    let rig = Rig::new("alert");
     let mut docked = rig.editor(1);
+    docked.fill_empty_panel();
     docked.prefs.console_tab = ConsoleTab::Logs;
+    type_into(&mut docked, "plot(missing)\n");
+    docked.open.as_mut().unwrap().editor.request_compile();
     let mut clicker = Clicker::new(vec2(600.0, 500.0));
     settle(&mut docked, &mut clicker);
+    let deadline = Instant::now() + Duration::from_secs(15);
+    while docked.open.as_ref().unwrap().editor.diagnostics.is_empty() {
+        assert!(Instant::now() < deadline, "the script was not checked");
+        std::thread::sleep(Duration::from_millis(5));
+        settle(&mut docked, &mut clicker);
+    }
+    // The check runs at a frame's end: the next one shows it.
     settle(&mut docked, &mut clicker);
-    clicker.click_text("No problems", &mut |ui: &mut egui::Ui| {
+    clicker.click("Console, 1 error", &mut |ui: &mut egui::Ui| {
         docked.dock_ui(ui, None, None);
     });
     assert!(docked.prefs.console_open);

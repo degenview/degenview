@@ -5100,10 +5100,6 @@ msgstr ""
 msgid "Compile scripts and read errors and warnings."
 msgstr ""
 
-#: src/pine_studio/editor/status.rs
-msgid "Compile status of the code in the editor"
-msgstr ""
-
 #: src/pine_studio/profiler/marks.rs
 msgid "Compiled in"
 msgstr ""
@@ -14287,10 +14283,6 @@ msgstr ""
 
 #: src/model/chart/context/mod.rs
 msgid "Not available in this market."
-msgstr ""
-
-#: src/pine_studio/editor/status.rs
-msgid "Not compiled"
 msgstr ""
 
 #: src/ui/settings/api_keys.rs

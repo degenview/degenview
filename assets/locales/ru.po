@@ -4288,10 +4288,6 @@ msgstr ""
 "сглаженным в %K и %D. Выше верхнего уровня — перекупленность, ниже нижнего — "
 "перепроданность."
 
-#: src/pine_studio/editor/status.rs
-msgid "Compile status of the code in the editor"
-msgstr "Статус компиляции кода в редакторе"
-
 #: src/pine_studio/profiler/marks.rs
 msgid "Compiled in"
 msgstr "Скомпилировано за"
@@ -11290,10 +11286,6 @@ msgstr "Недоступно для нескольких графиков"
 #: src/model/chart/context/mod.rs
 msgid "Not available in this market."
 msgstr "Недоступно на этом рынке."
-
-#: src/pine_studio/editor/status.rs
-msgid "Not compiled"
-msgstr "Не скомпилировано"
 
 #: src/ui/settings/api_keys.rs
 msgid "Not configured"

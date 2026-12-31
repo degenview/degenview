@@ -4028,10 +4028,6 @@ msgstr "Verglichene Symbole"
 msgid "Compares the close with the high-low range of the last N bars, smoothed into %K and %D. Above the upper level is overbought and below the lower level is oversold."
 msgstr "Vergleicht den Schlusskurs mit der Spanne zwischen Hoch und Tief der letzten N Balken, geglättet zu %K und %D. Über dem oberen Niveau gilt der Markt als überkauft, unter dem unteren als überverkauft."
 
-#: src/pine_studio/editor/status.rs
-msgid "Compile status of the code in the editor"
-msgstr "Kompilierstatus des Codes im Editor"
-
 #: src/pine_studio/profiler/marks.rs
 msgid "Compiled in"
 msgstr "Kompiliert in"
@@ -10616,10 +10612,6 @@ msgstr "Bei mehreren Charts nicht verfügbar"
 #: src/model/chart/context/mod.rs
 msgid "Not available in this market."
 msgstr "In diesem Markt nicht verfügbar."
-
-#: src/pine_studio/editor/status.rs
-msgid "Not compiled"
-msgstr "Nicht kompiliert"
 
 #: src/ui/settings/api_keys.rs
 msgid "Not configured"

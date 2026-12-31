@@ -229,7 +229,7 @@ impl PineStudio {
     }
 
     /// Shows an edit made from outside in the open editor (`saved`: it is also the saved source
-    /// now). Returns whether `id` was open. Recompiles, so the status chip and Problems follow.
+    /// now). Returns whether `id` was open. Recompiles, so the console button and Problems follow.
     pub(crate) fn adopt_external_text(&mut self, id: &str, text: &str, saved: bool) -> bool {
         let Some(open) = self.open.as_mut().filter(|open| open.id == id) else {
             return false;

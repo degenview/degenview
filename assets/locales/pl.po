@@ -4451,10 +4451,6 @@ msgstr ""
 "do %K i %D. Powyżej górnego poziomu rynek jest wykupiony, a poniżej dolnego "
 "przesprzedany."
 
-#: src/pine_studio/editor/status.rs
-msgid "Compile status of the code in the editor"
-msgstr "Status kompilacji kodu w edytorze"
-
 #: src/pine_studio/profiler/marks.rs
 msgid "Compiled in"
 msgstr "Czas kompilacji"
@@ -12494,10 +12490,6 @@ msgstr "Niedostępne dla kilku wykresów."
 #: src/model/chart/context/mod.rs
 msgid "Not available in this market."
 msgstr "Niedostępne na tym rynku."
-
-#: src/pine_studio/editor/status.rs
-msgid "Not compiled"
-msgstr "Nie skompilowano"
 
 #: src/ui/settings/api_keys.rs src/ui/settings/sec_edgar.rs
 msgid "Not configured"

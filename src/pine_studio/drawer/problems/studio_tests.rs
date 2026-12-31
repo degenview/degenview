@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use super::combined;
 use crate::pine_studio::debug::studio_tests::Rig;
-use crate::pine_studio::editor::status::status_chip_with_runtime;
+use crate::pine_studio::dock::console_alert;
 use crate::pine_studio::editor::syntax;
 use crate::pine_studio::*;
 use degenview_pine::syntax::token::DiagnosticSeverity;
@@ -91,14 +91,14 @@ fn a_failure_is_in_the_list_the_chip_and_the_editor() {
     let list = combined(&editor(&rig).diagnostics, &failures);
     assert_eq!(list.len(), 1);
 
-    // The editor was handed the failure this frame, and the chip counts it.
+    // The editor was handed the failure this frame, and the console button says it.
     assert_eq!(editor(&rig).runtime_problems().len(), 1);
-    let (_, _, text) = status_chip_with_runtime(
-        editor(&rig).status,
-        &editor(&rig).diagnostics,
-        editor(&rig).runtime_problems(),
+    let alert = console_alert(&list, editor(&rig).runtime_problems()).unwrap();
+    assert!(
+        alert.hover.contains(&failures[0].message),
+        "{}",
+        alert.hover
     );
-    assert_eq!(text, "1 error");
 }
 
 #[test]
@@ -123,12 +123,8 @@ fn editing_the_script_takes_the_failure_away() {
     });
     rig.frame();
     assert!(editor(&rig).runtime_problems().is_empty());
-    let (_, _, text) = status_chip_with_runtime(
-        editor(&rig).status,
-        &editor(&rig).diagnostics,
-        editor(&rig).runtime_problems(),
-    );
-    assert_eq!(text, "No problems");
+    let list = combined(&editor(&rig).diagnostics, &runtime(&rig));
+    assert!(console_alert(&list, editor(&rig).runtime_problems()).is_none());
 }
 
 #[test]
