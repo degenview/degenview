@@ -25802,6 +25802,38 @@ msgid "If you restrict the key to certain IP addresses, add the address of this 
 msgstr "如果将密钥限制在某些 IP 地址，请添加这台电脑的地址，否则 Bitvavo 会拒绝每个请求。"
 
 #: src/ui/settings/broker_words.rs
+msgid "Sign in to pionex.com and open Account, then API Management (pionex.com/my-account/api)."
+msgstr "登录 pionex.com，打开 Account，然后打开 API Management（pionex.com/my-account/api）。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Click Create API. Turn on Enable reading, which lets DegenView read balances and orders, and Enable trading, which lets it place and cancel spot orders."
+msgstr "点击 Create API。开启 Enable reading，让 DegenView 可以读取余额和订单；再开启 Enable trading，让它可以下达和撤销现货订单。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Leave Enable transfer and every bot, earn and institutional permission off. DegenView never moves funds and does not need them."
+msgstr "保持 Enable transfer 以及所有机器人、理财和机构权限关闭。DegenView 从不转移资金，也不需要这些权限。"
+
+#: src/ui/settings/broker_words.rs
+msgid "If you restrict the key to certain IP addresses, add this computer's public address, or Pionex refuses every request."
+msgstr "如果将密钥限制在某些 IP 地址，请添加这台电脑的公网地址，否则 Pionex 会拒绝每个请求。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key and the API secret into the fields below."
+msgstr "将 API 密钥和 API Secret 复制到下面的字段中。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Enable reading is needed to connect, and Enable trading to place and cancel spot orders. Pionex does not tell DegenView whether a key may trade, so a key without that permission is only noticed when an order is refused. Never turn on Enable transfer: DegenView does not use it."
+msgstr "连接需要 Enable reading，下达和撤销现货订单需要 Enable trading。Pionex 不会告诉 DegenView 密钥能否交易，因此只有在订单被拒绝时才会发现缺少该权限。切勿开启 Enable transfer：DegenView 不会使用它。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown on the API Management page of your account"
+msgstr "显示在你账户的 API Management 页面上"
+
+#: src/ui/settings/broker_words.rs
+msgid "Created together with the API key"
+msgstr "与 API 密钥一同创建"
+
+#: src/ui/settings/broker_words.rs
 msgid "Copy the API key and the API secret now. Bitvavo shows the secret only once."
 msgstr "现在复制 API 密钥和 API Secret。Bitvavo 只显示一次 Secret。"
 

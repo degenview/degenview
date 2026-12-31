@@ -5622,6 +5622,38 @@ msgid "Copy the API key Robinhood shows you."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
+msgid "Sign in to pionex.com and open Account, then API Management (pionex.com/my-account/api)."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Click Create API. Turn on Enable reading, which lets DegenView read balances and orders, and Enable trading, which lets it place and cancel spot orders."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Leave Enable transfer and every bot, earn and institutional permission off. DegenView never moves funds and does not need them."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "If you restrict the key to certain IP addresses, add this computer's public address, or Pionex refuses every request."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key and the API secret into the fields below."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Enable reading is needed to connect, and Enable trading to place and cancel spot orders. Pionex does not tell DegenView whether a key may trade, so a key without that permission is only noticed when an order is refused. Never turn on Enable transfer: DegenView does not use it."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown on the API Management page of your account"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Created together with the API key"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
 msgid ""
 "Copy the API key and the API secret now. Bitvavo shows the secret only once."
 msgstr ""

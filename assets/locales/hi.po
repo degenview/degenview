@@ -26126,6 +26126,38 @@ msgid "If you restrict the key to certain IP addresses, add the address of this 
 msgstr "यदि आप कुंजी को कुछ IP पतों तक सीमित करते हैं, तो इस कंप्यूटर का पता जोड़ें, वरना Bitvavo हर अनुरोध अस्वीकार कर देता है।"
 
 #: src/ui/settings/broker_words.rs
+msgid "Sign in to pionex.com and open Account, then API Management (pionex.com/my-account/api)."
+msgstr "pionex.com में साइन इन करें और Account, फिर API Management खोलें (pionex.com/my-account/api)।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Click Create API. Turn on Enable reading, which lets DegenView read balances and orders, and Enable trading, which lets it place and cancel spot orders."
+msgstr "Create API पर क्लिक करें। Enable reading चालू करें, जिससे DegenView बैलेंस और ऑर्डर पढ़ सकता है, और Enable trading, जिससे वह स्पॉट ऑर्डर दे और रद्द कर सकता है।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Leave Enable transfer and every bot, earn and institutional permission off. DegenView never moves funds and does not need them."
+msgstr "Enable transfer और बॉट, अर्न व संस्थागत की सभी अनुमतियाँ बंद रखें। DegenView कभी फ़ंड नहीं भेजता और उसे इनकी ज़रूरत नहीं है।"
+
+#: src/ui/settings/broker_words.rs
+msgid "If you restrict the key to certain IP addresses, add this computer's public address, or Pionex refuses every request."
+msgstr "यदि आप कुंजी को कुछ IP पतों तक सीमित करते हैं, तो इस कंप्यूटर का सार्वजनिक पता जोड़ें, वरना Pionex हर अनुरोध अस्वीकार कर देता है।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key and the API secret into the fields below."
+msgstr "API कुंजी और API सीक्रेट को नीचे के फ़ील्ड में कॉपी करें।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Enable reading is needed to connect, and Enable trading to place and cancel spot orders. Pionex does not tell DegenView whether a key may trade, so a key without that permission is only noticed when an order is refused. Never turn on Enable transfer: DegenView does not use it."
+msgstr "कनेक्ट करने के लिए Enable reading और स्पॉट ऑर्डर देने व रद्द करने के लिए Enable trading की ज़रूरत है। Pionex DegenView को नहीं बताता कि कुंजी ट्रेड कर सकती है या नहीं, इसलिए इस अनुमति की कमी तभी पता चलती है जब कोई ऑर्डर अस्वीकार होता है। Enable transfer कभी चालू न करें: DegenView इसका उपयोग नहीं करता।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown on the API Management page of your account"
+msgstr "आपके खाते के API Management पेज पर दिखती है"
+
+#: src/ui/settings/broker_words.rs
+msgid "Created together with the API key"
+msgstr "API कुंजी के साथ ही बनता है"
+
+#: src/ui/settings/broker_words.rs
 msgid "Copy the API key and the API secret now. Bitvavo shows the secret only once."
 msgstr "अभी API कुंजी और API सीक्रेट कॉपी करें। Bitvavo सीक्रेट केवल एक बार दिखाता है।"
 
