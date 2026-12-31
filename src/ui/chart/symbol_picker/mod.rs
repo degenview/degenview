@@ -49,8 +49,6 @@ use eframe::egui::{
     self, Color32, Context, Id, Key, Modifiers, Rect, Stroke, Ui, Vec2, pos2, vec2,
 };
 use footer::Footer;
-#[cfg(test)]
-use footer::market_label;
 use lookup::Lookup;
 use names::Names;
 use notice::Notice;
@@ -1297,17 +1295,17 @@ impl SymbolPicker {
     }
 
     /// What the footer says about the highlighted row.
-    fn footer(&self, env: &Env) -> Footer<'_> {
+    fn footer<'a>(&'a self, env: &Env<'a>) -> Footer<'a> {
         let offer = Offer::of(self.mode, self.highlighted.as_ref(), env);
         let count = predictions::ticked_count(self.ticked.as_ref());
         Footer {
             offer,
-            return_hint: footer::return_hint(
+            return_hint: footer::ReturnHint {
                 offer,
-                self.highlighted.as_ref(),
-                env.replacing,
-                &self.list_name,
-            ),
+                item: self.highlighted.as_ref(),
+                replacing: env.replacing,
+                list: &self.list_name,
+            },
             ticked: (count >= 1).then(|| self.ticked_label(count)),
             goes_back: self.in_chain(),
             added: self.added.as_deref(),

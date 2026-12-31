@@ -3,6 +3,7 @@
 
 use eframe::egui::{self, Color32, FontId, Galley, Painter, RichText, Ui, text::LayoutJob};
 use std::sync::Arc;
+use unicode_segmentation::UnicodeSegmentation as _;
 
 /// SF Pro weights on its `wght` axis.
 pub const REGULAR: f32 = 400.0;
@@ -37,6 +38,20 @@ pub fn galley(
     max_width: f32,
 ) -> Arc<Galley> {
     galley_on(ui.painter(), value, size, weight, color, max_width)
+}
+
+/// `value` as it reads when cut to `max_width` with an ellipsis: for a name that goes into a sentence,
+/// which must keep its own words. Text that fits is returned as it is.
+pub fn elided(ui: &Ui, value: &str, size: f32, weight: f32, max_width: f32) -> String {
+    let fits = |text: &str| !galley(ui, text, size, weight, Color32::PLACEHOLDER, max_width).elided;
+    if fits(value) {
+        return value.to_owned();
+    }
+    let cut = |end: usize| format!("{}…", value[..end].trim_end());
+    // Cut between whole characters as a person sees them, never inside an emoji or a syllable.
+    let ends: Vec<usize> = value.grapheme_indices(true).map(|(at, _)| at).collect();
+    let fitting = ends.partition_point(|&end| fits(&cut(end)));
+    cut(ends[fitting.saturating_sub(1)])
 }
 
 /// A one-line galley at `size`, or at the smaller size that makes all of it fit `max_width`: for a

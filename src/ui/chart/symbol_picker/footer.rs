@@ -15,8 +15,8 @@ use eframe::egui::{self, Color32, Rect, Ui, Vec2, pos2, vec2};
 pub(super) struct Footer<'a> {
     /// What the highlighted row offers.
     pub offer: Offer,
-    /// What Return does, in words.
-    pub return_hint: String,
+    /// What Return does.
+    pub return_hint: ReturnHint<'a>,
     /// The label of the button that charts the ticked choices together, once there are any.
     pub ticked: Option<String>,
     /// What the last pick added to a watchlist.
@@ -25,13 +25,24 @@ pub(super) struct Footer<'a> {
     pub goes_back: bool,
 }
 
+/// The size of the footer's words.
+const TEXT: f32 = 13.0;
+
 /// The keys that work here, and the button for ticked choices, whose press is returned. A narrow
-/// picker drops the least needed hints rather than run past its edge.
+/// picker cuts the names in the Return hint, then drops the least needed hints, rather than run past
+/// its edge.
 pub(super) fn show(ui: &mut Ui, area: Rect, footer: Footer) -> bool {
     let mut pressed = false;
     let mut hints = vec![
         Hint::new(&["↑", "↓"], tr!("Navigate")),
-        Hint::new(&["↵"], footer.return_hint),
+        Hint::shortening(
+            &["↵"],
+            NAME_WIDTHS.map(|width| {
+                footer
+                    .return_hint
+                    .text(|name| kit::elided(ui, name, TEXT, REGULAR, width))
+            }),
+        ),
     ];
     hints.extend(footer.offer.others().map(|kind| {
         if kind == PickKind::Overlay {
@@ -54,7 +65,7 @@ pub(super) fn show(ui: &mut Ui, area: Rect, footer: Footer) -> bool {
         let width = kit::galley(
             ui,
             &label,
-            13.0,
+            TEXT,
             MEDIUM,
             Color32::PLACEHOLDER,
             f32::INFINITY,
@@ -73,7 +84,7 @@ pub(super) fn show(ui: &mut Ui, area: Rect, footer: Footer) -> bool {
         let galley = kit::galley(
             ui,
             &tr!("Added {market}", market = added),
-            13.0,
+            TEXT,
             REGULAR,
             theme::text_secondary(),
             (area.width() * 0.4).max(80.0),
@@ -101,7 +112,7 @@ pub(super) fn show(ui: &mut Ui, area: Rect, footer: Footer) -> bool {
         ui,
         row,
         hints,
-        13.0,
+        TEXT,
         WIDE_HINT_GAP,
         &[
             tr!("Compare"),
@@ -113,53 +124,60 @@ pub(super) fn show(ui: &mut Ui, area: Rect, footer: Footer) -> bool {
     pressed
 }
 
-/// What Return does on the highlighted row, in the footer's words. `replacing` is the focused
-/// chart's market and `list` the watchlist being added to.
-pub(super) fn return_hint(
-    offer: Offer,
-    item: Option<&Item>,
-    replacing: Option<&str>,
-    list: &str,
-) -> String {
-    match offer.primary {
-        Primary::Fold { open: true } => tr!("Hide choices").to_owned(),
-        Primary::Fold { open: false } => tr!("Show choices").to_owned(),
-        Primary::Watch if !offer.enabled => tr!("Already in {list}", list = list),
-        Primary::Watch => match item.and_then(Item::market) {
-            Some(market) => tr!(
-                "Add {market} to {list}",
-                market = market_label(market),
-                list = list
+/// The widths a name in the Return hint is cut to, in points: the longest any name gets, then what it
+/// gives up before another hint is dropped for it. An ordinary ticker fits the last one whole.
+const NAME_WIDTHS: [f32; 6] = [200.0, 180.0, 160.0, 140.0, 120.0, 100.0];
+
+/// What Return does on the highlighted row, in the footer's words, and the names it says.
+pub(super) struct ReturnHint<'a> {
+    pub offer: Offer,
+    pub item: Option<&'a Item>,
+    /// The focused chart's market.
+    pub replacing: Option<&'a str>,
+    /// The watchlist being added to.
+    pub list: &'a str,
+}
+
+impl ReturnHint<'_> {
+    /// The hint with every name in it as `cut` leaves it. Names come from providers and people and
+    /// can be any length.
+    pub(super) fn text(&self, cut: impl Fn(&str) -> String) -> String {
+        let list = || cut(self.list);
+        match self.offer.primary {
+            Primary::Fold { open: true } => tr!("Hide choices").to_owned(),
+            Primary::Fold { open: false } => tr!("Show choices").to_owned(),
+            Primary::Watch if !self.offer.enabled => tr!("Already in {list}", list = list()),
+            Primary::Watch => match self.item.and_then(Item::market) {
+                Some(market) => tr!(
+                    "Add {market} to {list}",
+                    market = market_label(market, &cut),
+                    list = list()
+                ),
+                None => tr!("Add to {list}", list = list()),
+            },
+            Primary::Replace => tr!(
+                "Replace {market}",
+                market = cut(self.replacing.unwrap_or_default())
             ),
-            None => tr!("Add to {list}", list = list),
-        },
-        Primary::Replace => tr!("Replace {market}", market = replacing.unwrap_or_default()),
-        Primary::Compare => match replacing {
-            Some(current) => tr!("Compare with {market}", market = current),
-            None => tr!("Compare").to_owned(),
-        },
-        Primary::Select => tr!("Select").to_owned(),
-        Primary::AddChart => tr!("Add chart").to_owned(),
-        Primary::AddCard => tr!("Add card").to_owned(),
-        Primary::OpenChain => tr!("Show options").to_owned(),
+            Primary::Compare => match self.replacing {
+                Some(current) => tr!("Compare with {market}", market = cut(current)),
+                None => tr!("Compare").to_owned(),
+            },
+            Primary::Select => tr!("Select").to_owned(),
+            Primary::AddChart => tr!("Add chart").to_owned(),
+            Primary::AddCard => tr!("Add card").to_owned(),
+            Primary::OpenChain => tr!("Show options").to_owned(),
+        }
     }
 }
 
-/// The longest market name the footer's Return hint spells out; an event's title is longer.
-const HINT_NAME_CHARS: usize = 28;
-
-/// A market as the footer names it before it is picked: its venue and its name, as the row has them.
-pub(super) fn market_label(result: &SearchResult) -> String {
+/// A market as the footer names it before it is picked: its venue, whole, and its name as the row has
+/// it, as `cut` leaves it.
+fn market_label(result: &SearchResult, cut: impl Fn(&str) -> String) -> String {
     // A lone "Yes" says nothing: a prediction market is named by its event.
     let name = match &result.event {
-        Some(event) if !event.title.is_empty() => event.title.clone(),
-        _ => pick_name(result),
-    };
-    let name = if name.chars().count() > HINT_NAME_CHARS {
-        let cut: String = name.chars().take(HINT_NAME_CHARS - 1).collect();
-        format!("{}…", cut.trim_end())
-    } else {
-        name
+        Some(event) if !event.title.is_empty() => cut(&event.title),
+        _ => cut(&pick_name(result)),
     };
     format!("{} · {name}", super::lookup::short_name(result.source))
 }
