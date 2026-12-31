@@ -568,7 +568,8 @@ impl PineStudio {
             if let Some(tab) = drawer {
                 egui::Panel::bottom(Id::unique(("pine-dock-drawer", id)))
                     .resizable(true)
-                    .default_size(200.0)
+                    // The share of its pane Pine Studio's drawer takes.
+                    .default_size(ui.available_height() * 0.38)
                     .min_size(80.0)
                     .frame(egui::Frame::new().fill(theme::background()))
                     .show(ui, |ui| {
