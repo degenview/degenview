@@ -239,6 +239,8 @@ fn info_icon(ui: &mut Ui, hint: &str, words: impl IntoIterator<Item = egui::Resp
 /// The height of a [`sub_row`] with no hint, and of its text and control with one.
 const SUB_ROW_HEIGHT: f32 = 40.0;
 const SUB_ROW_TEXT_HEIGHT: f32 = 30.0;
+/// Above and below the text of a [`sub_row`] with a hint.
+const SUB_ROW_TEXT_PAD: f32 = 10.0;
 /// A card's badge and the gap after it: where its words start.
 const BADGE_AND_GAP: f32 = 30.0 + 14.0;
 
@@ -248,7 +250,7 @@ pub fn sub_row(ui: &mut Ui, title: &str, hint: Option<&str>, control: impl FnOnc
     crate::ui::kit::divider(ui);
     let height = match hint {
         Some(_) => {
-            ui.add_space(10.0);
+            ui.add_space(SUB_ROW_TEXT_PAD);
             SUB_ROW_TEXT_HEIGHT
         }
         None => SUB_ROW_HEIGHT,
@@ -282,6 +284,10 @@ pub fn sub_row(ui: &mut Ui, title: &str, hint: Option<&str>, control: impl FnOnc
         }
         ui.with_layout(Layout::right_to_left(Align::Center), control);
     });
+    // Or the hint would sit on the divider of the row that follows.
+    if hint.is_some() {
+        ui.add_space(SUB_ROW_TEXT_PAD);
+    }
 }
 
 /// The least height of a [`compact`] row: a switch or a field fits it.

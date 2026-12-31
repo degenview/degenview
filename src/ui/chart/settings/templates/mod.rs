@@ -43,6 +43,13 @@ enum Dialog {
         focus: bool,
         error: Option<String>,
     },
+    /// A saved template already has the name typed: save over it? Holds what was typed, to go
+    /// back to on Cancel.
+    Replace {
+        id: TemplateId,
+        name: String,
+        description: String,
+    },
     Manage(Manage),
     Update(TemplateId),
     Delete(TemplateId),
@@ -353,21 +360,29 @@ pub fn dialogs(
                 error.as_deref(),
             ) {
                 Some(Outcome::Confirm) => {
-                    let result =
-                        state
-                            .templates(store)
-                            .save(&name, &description, &card.appearance());
-                    match result {
+                    let templates = state.templates(store);
+                    match templates.save(&name, &description, &card.appearance()) {
                         Ok(_) => state.say(tr!("Saved the template “{name}”.", name = name.trim())),
-                        Err(message) => {
-                            error = Some(message);
-                            keep = Some(Dialog::Save {
-                                name,
-                                description,
-                                focus,
-                                error,
-                            });
-                        }
+                        // Asked after the save, which read the table afresh: a template made
+                        // in another window meanwhile is offered too.
+                        Err(message) => match templates.book().named(&name) {
+                            Some(existing) => {
+                                keep = Some(Dialog::Replace {
+                                    id: existing.id,
+                                    name,
+                                    description,
+                                });
+                            }
+                            None => {
+                                error = Some(message);
+                                keep = Some(Dialog::Save {
+                                    name,
+                                    description,
+                                    focus,
+                                    error,
+                                });
+                            }
+                        },
                     }
                 }
                 Some(Outcome::Cancel) => {}
@@ -379,6 +394,56 @@ pub fn dialogs(
                         error,
                     });
                 }
+            }
+        }
+        Dialog::Replace {
+            id,
+            name,
+            description,
+        } => {
+            let existing = state
+                .templates(store)
+                .book()
+                .entry(id)
+                .map(|entry| entry.name);
+            let back = |name, description, error| Dialog::Save {
+                name,
+                description,
+                focus: true,
+                error,
+            };
+            match existing {
+                // Deleted in another window while the question was open.
+                None => keep = Some(back(name, description, None)),
+                Some(existing) => match confirm(
+                    ctx,
+                    "chart-template-replace",
+                    Icon::Palette,
+                    &tr!("Replace “{name}”?", name = existing),
+                    tr!(
+                        "A template with that name already exists. Replacing it gives it this chart's current look. Charts that already use it keep theirs."
+                    ),
+                    tr!("Replace"),
+                ) {
+                    Some(Outcome::Confirm) => {
+                        let result =
+                            state
+                                .templates(store)
+                                .save_over(id, &description, &card.appearance());
+                        match result {
+                            Ok(()) => state.say(tr!("Replaced “{name}”.", name = existing)),
+                            Err(message) => keep = Some(back(name, description, Some(message))),
+                        }
+                    }
+                    Some(Outcome::Cancel) => keep = Some(back(name, description, None)),
+                    None => {
+                        keep = Some(Dialog::Replace {
+                            id,
+                            name,
+                            description,
+                        });
+                    }
+                },
             }
         }
         Dialog::Manage(mut manage) => match manage_dialog(ctx, state, store, card, &mut manage) {

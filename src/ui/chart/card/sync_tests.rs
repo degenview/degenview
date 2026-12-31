@@ -473,8 +473,10 @@ fn charts_of_different_timeframes_show_the_same_calendar_period() {
 #[test]
 fn vertical_dragging_stays_on_its_own_chart() {
     let mut linked = Linked::pair(BOTH);
+    linked.members[0].card.toggle_price_autoscale();
+    let placed = linked.members[0].card.viewport.vertical.manual;
     linked.drag(linked.in_plot(0), Vec2::new(0.0, 80.0));
-    assert!(!linked.vertical_is_default(0));
+    assert_ne!(linked.members[0].card.viewport.vertical.manual, placed);
     assert!(linked.vertical_is_default(1));
     assert_eq!(linked.view(1), HorizontalViewport::default());
 }
@@ -482,12 +484,14 @@ fn vertical_dragging_stays_on_its_own_chart() {
 #[test]
 fn a_diagonal_drag_carries_only_its_horizontal_part() {
     let mut linked = Linked::pair(BOTH);
+    linked.members[0].card.toggle_price_autoscale();
+    let placed = linked.members[0].card.viewport.vertical.manual;
     linked.drag(linked.in_plot(0), Vec2::new(120.0, 70.0));
     assert!(
         linked.view(1).right_offset > 0.0,
         "the horizontal part followed"
     );
-    assert!(!linked.vertical_is_default(0));
+    assert_ne!(linked.members[0].card.viewport.vertical.manual, placed);
     assert!(linked.vertical_is_default(1), "the vertical part did not");
 }
 
@@ -942,4 +946,35 @@ fn a_follower_eases_to_a_leaders_wheel_zoom_but_not_to_its_axis_drag() {
         "an axis drag moves the follower with it"
     );
     assert!(after_drag < after);
+}
+
+#[test]
+fn a_linked_chart_follows_a_tight_go_to_and_back() {
+    use crate::model::chart::go_to::{GoTo, Moment};
+    use degenview_market_core::market::bucket::Grid;
+
+    let mut linked = Linked::pair(BOTH);
+    let candles = linked.members[0].candles.clone();
+    let target = GoTo::Range {
+        from: Moment::At(T0 + 400 * HOUR),
+        to: Moment::At(T0 + 402 * HOUR),
+    };
+    linked.members[0]
+        .card
+        .go_to(target, &candles, Grid::Utc, Timeframe::HOUR_1);
+    linked.frames(20);
+    let span = (T0 + 400 * HOUR, T0 + 402 * HOUR);
+    assert_eq!(linked.members[0].card.shown_span(&candles), Some(span));
+    assert!(linked.view(1).visible < 20, "{:?}", linked.view(1));
+    let (first, last) = linked.members[1]
+        .card
+        .shown_span(&candles)
+        .expect("bars on screen");
+    assert!(first <= span.0 && last >= span.1, "{first}..{last}");
+
+    // Back to the newest bar, and the follower has its margin again with it.
+    linked.members[0].card.reset_view_for_user();
+    linked.frames(20);
+    assert!(linked.view(1).follows_latest(), "{:?}", linked.view(1));
+    assert!(linked.view(1).visible >= 20);
 }

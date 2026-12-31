@@ -6,11 +6,13 @@
 //! of its assets are ETFs, from the US listing directories), `wire` (the
 //! saved keys and what the statuses of each kind of request mean), `plan` (whether the account has
 //! the paid market data plan, which picks the feeds), `options` (chains), `quotes`
-//! (watchlist prices) and `quote_stream` (the trades of the stocks readers name, tick by tick).
+//! (watchlist prices), `quote_stream` (the trades of the stocks readers name, tick by tick) and
+//! `news` (headlines, paged and streamed).
 
 mod catalog;
 mod funds;
 mod klines;
+mod news;
 mod options;
 mod plan;
 mod quote_stream;
@@ -33,6 +35,7 @@ use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use super::venue::streams::QuoteStream;
 use degenview_market_core::{DataSource, Listing};
+pub use news::{NewsPage, news_of_message, news_refused};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;

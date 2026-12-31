@@ -144,12 +144,13 @@ pub(super) fn paint(
     let privacy = data.formatter.privacy;
     let spread = maximum - minimum;
     let ticks = tick_count(area.height() - TOP_MARGIN - BOTTOM_MARGIN);
+    let step = spread / (ticks - 1) as f64;
     let labels: Vec<String> = (0..ticks)
         .map(|tick| {
             let fraction = tick as f64 / (ticks - 1) as f64;
             data.formatter
                 .currency
-                .format_compact(minimum + spread * fraction)
+                .format_compact(minimum + spread * fraction, step)
         })
         .collect();
     let label_width = if privacy {
@@ -245,7 +246,10 @@ pub(super) fn paint(
                 plot.right(),
                 Stroke::new(1.0, live.gamma_multiply(0.45)),
             );
-            let text = data.formatter.currency.format_compact(points[last].value);
+            let text = data
+                .formatter
+                .currency
+                .format_compact(points[last].value, step);
             let galley = kit::galley(ui, &text, 10.0, kit::SEMIBOLD, Color32::WHITE, 80.0);
             let badge = Rect::from_min_size(
                 Pos2::new(

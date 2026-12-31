@@ -334,7 +334,10 @@ pub struct RowStatus {
 pub struct OrderRow {
     /// The venue's id, as a string; opaque to the interface, passed back to cancel or edit.
     pub id: String,
+    /// The market's id, which its logo is looked up by.
     pub market: String,
+    /// What the table writes for the market.
+    pub name: String,
     pub side: Side,
     pub kind: String,
     /// Whether it takes the market's price, so an unfilled one has no `price` of its own.

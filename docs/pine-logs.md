@@ -25,10 +25,10 @@ log.error("Bar {0}, volume {1,number,#.##}", bar_index, volume)
 ## What a message holds
 
 `pine::logs::LogEvent`: level, text, time, the bar's open time in the data (its key: navigation and
-the bar range go by it, it is not shown), the calendar the bar follows, the chart bar index, whether
-the bar was realtime and confirmed, the library it came from (if any), the call's position in that
-source (`SourceRange`, UTF-16 offset as the editor wants it), and the requested symbol and timeframe
-when written inside a request. `sequence` numbers every call of a run, including ones a limit
+the bar range go by it, it is not shown), the chart bar index, whether the bar was realtime and
+confirmed, the library it came from (if any), the call's position in that source (`SourceRange`,
+UTF-16 offset as the editor wants it), and the requested symbol and timeframe when written inside a
+request. `sequence` numbers every call of a run, including ones a limit
 dropped.
 
 The call site is the compiler's range of the call, never a search of the source text.
@@ -85,12 +85,20 @@ is hidden) on the right. The search field and the range pill are DegenView's lay
 
 - **Rows** list the messages oldest first, newest at the bottom: the time (ISO 8601 with
   milliseconds) above the text, which is gray for info, orange for a warning, red for an error. The
-  time is in UTC, except for a message on a US or Canadian stock's day, week or month: that is on
-  the exchange's clock, TradingView's default (`2026-12-22T09:30:00.000-05:00`, `ui::pine::bar_time`).
+  time is in the app's time zone (Settings ▸ Appearance ▸ Chart time zone) with the offset it had
+  then, `2026-10-24T20:00:00.000+08:00`, or `Z` on UTC (`ui::pine::bar_time::log_text`), as
+  TradingView's logs use the chart's time zone. A US or Canadian stock's day, week or month is no
+  exception: its message is stamped with the open of its session, so far enough east (Sydney) it
+  reads the next date, while the time axis names the bar by its trading date.
   Text is drawn as plain text; multi-line messages keep their lines and long tokens wrap. A
   right-click opens a narrow menu: Source code, Scroll to bar, Copy message, Copy with time, and
   **Clear logs**, which forgets every message kept for the script (the run goes on and what it
-  writes next is added; a restart or a rebuild brings the history back as it always did). Only the rows on screen are laid out;
+  writes next is added). Cleared messages stay cleared when the script runs again over the same
+  time (another timeframe or market, older history, a new background): historical messages of bars
+  that had opened by the clear are left out (`host::pine::chart::Cleared`). Editing the script or
+  its inputs, removing it or restarting the app brings them back. A clear holds for the chart it
+  was made on: a replay started afterwards writes its bars' messages, and a clear made during a
+  replay ends with it. Only the rows on screen are laid out;
   heights are estimated, then measured as rows come into view.
 - **Following.** The list sticks to the bottom while it is there; scrolling up stops it and a
   "Latest" button jumps back. Changing the script jumps to the latest message.
@@ -123,8 +131,8 @@ is hidden) on the right. The search field and the range pill are DegenView's lay
   recomputed only when messages, a filter, the script or the run change; new messages are scanned
   alone.
 - **Empty states**: no scripts on the chart; the "How to work with logs" steps when a script has
-  written nothing; "Logging is disabled" with a button; "No matching messages" with "Clear filters".
-  The copy of the last three is ours, not TradingView's.
+  written nothing; "Logs cleared" while nothing has been written since Clear logs; "Logging is disabled" with a button; "No matching messages" with "Clear filters".
+  The copy of the last four is ours, not TradingView's.
 - The level and search options are remembered per machine (`pineLogs.prefs`, never synced). The
   messages, the selected script and the pane's size and openness are not saved.
 

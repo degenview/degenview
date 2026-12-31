@@ -2,6 +2,7 @@
 //! indicator picker draws its previews from. Each result is handed over as it finishes, so a frame
 //! never waits for a script.
 
+use crate::service::notify::Notify;
 use degenview_market_core::Kline;
 use degenview_pine::compiler::program::{SymbolInfo, VisualOutput};
 use degenview_pine::syntax::token::Diagnostic;
@@ -32,6 +33,7 @@ impl<K: Send + 'static> BatchRun<K> {
         repaint: egui::Context,
     ) -> Self {
         let (sender, results) = channel();
+        let repaint = Notify::from(&repaint);
         crate::service::work_queue::SCRIPTS.submit(move || {
             // Held for the whole batch, so scripts that read the same series fetch it once.
             let hold = super::SeriesHold::default();
@@ -54,7 +56,7 @@ impl<K: Send + 'static> BatchRun<K> {
                 {
                     return;
                 }
-                repaint.request_repaint();
+                repaint.notify();
             }
         });
         Self { results }

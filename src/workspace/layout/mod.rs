@@ -28,7 +28,9 @@ impl ChartWorkspace {
             id: self.id,
             timeframe: self.shared_timeframe,
             watchlist_visible: self.watchlist_pane.is_visible(),
+            news_visible: self.news_panel.is_some(),
             watchlist_shows_detail: self.watchlist_pane.shows_detail(),
+            watchlist_heatmap: self.watchlist_pane.shows_heatmap(),
             watchlist_selected_list: self.watchlist_pane.selected_list_id(),
             charts: self.charts.iter().map(Chart::persisted).collect(),
             columns: self.columns.clone(),
@@ -608,7 +610,7 @@ impl ChartWorkspace {
 
     /// Drops everything that refers to a chart or its drawings by id. A layout's ids start over,
     /// so a selection, a pending question or an open dialog would land on another chart's.
-    fn forget_replaced_charts(&mut self) {
+    pub(super) fn forget_replaced_charts(&mut self) {
         self.tools.forget_charts();
         self.context.forget_charts();
         self.history.clear();
@@ -620,6 +622,7 @@ impl ChartWorkspace {
         self.removing_chart = None;
         self.applying_preset = None;
         self.grid_resize = None;
+        self.close_go_to();
     }
 
     /// Rebuilds the workspace's charts, grid and active-layout identity from `view`, without
@@ -951,6 +954,29 @@ mod tests {
             workspace.store.clone(),
             &eframe::egui::Context::default(),
         )
+    }
+
+    #[test]
+    fn a_bundled_indicator_updated_between_runs_leaves_no_unsaved_change() {
+        let obv = crate::model::pine::bundled::find("obv").expect("bundled");
+        let mut workspace = empty_workspace(8);
+        chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
+        workspace.charts[0].chart.add_pine_instance(
+            Some(crate::model::pine::bundled::script_id(obv)),
+            "OBV",
+            "an older release's OBV",
+        );
+        assert!(workspace.save_named("Nico".to_owned(), None));
+        // An unsaved edit, so the session keeps what was saved, old source and all.
+        workspace.charts[0].indicators.show_ema = true;
+
+        let mut restored = restart(&workspace);
+
+        let script = &restored.charts[0].chart.pine_instances()[0];
+        assert_eq!(script.source.as_ref(), obv.source);
+        assert!(restored.is_dirty(), "the edit is still unsaved");
+        restored.charts[0].indicators.show_ema = false;
+        assert!(!restored.is_dirty(), "the new source is no edit");
     }
 
     #[test]
@@ -1491,15 +1517,25 @@ mod tests {
     }
 
     #[test]
+    fn the_news_panel_is_open_again_after_a_restart() {
+        let mut workspace = empty_workspace(43);
+        assert!(!restart(&workspace).persisted().news_visible);
+        workspace.toggle_news_panel();
+        assert!(restart(&workspace).persisted().news_visible);
+    }
+
+    #[test]
     fn watchlist_shows_detail_persists_across_restart() {
         for shows_detail in [true, false] {
             let mut workspace = empty_workspace(42);
             workspace.watchlist_pane.set_visible(true);
             workspace.watchlist_pane.set_shows_detail(shows_detail);
+            workspace.watchlist_pane.set_shows_heatmap(!shows_detail);
 
             let restored = restart(&workspace);
 
             assert_eq!(restored.watchlist_pane.shows_detail(), shows_detail);
+            assert_eq!(restored.watchlist_pane.shows_heatmap(), !shows_detail);
             assert!(restored.watchlist_pane.is_visible());
         }
     }
@@ -1632,6 +1668,12 @@ mod tests {
         tab.charts[0]
             .chart
             .add_pine_instance(None, "My Script", "plot(close)");
+        let obv = crate::model::pine::bundled::find("obv").expect("bundled");
+        tab.charts[0].chart.add_pine_instance(
+            Some(crate::model::pine::bundled::script_id(obv)),
+            "OBV",
+            "an older release's OBV",
+        );
         assert!(tab.save_named("Swing".to_owned(), None));
         let swing_id = tab.layout.active_view_id.unwrap();
 
@@ -1650,7 +1692,13 @@ mod tests {
         assert_eq!(opened.charts.len(), 1);
         assert_eq!(opened.charts[0].symbol, "SOLUSDT");
         assert!(opened.charts[0].indicators.show_ema);
-        assert_eq!(opened.charts[0].chart.pine_instances().len(), 1);
+        let scripts = opened.charts[0].chart.pine_instances();
+        assert_eq!(scripts.len(), 2);
+        assert_eq!(
+            scripts[1].source.as_ref(),
+            obv.source,
+            "the app's, not the copy"
+        );
         assert!(!opened.is_dirty());
     }
 

@@ -23,6 +23,7 @@ mod loop_values;
 mod margin;
 #[cfg(test)]
 mod matrix_for_in;
+mod name_rules;
 #[cfg(test)]
 pub(crate) mod request_builtin_history;
 #[cfg(test)]

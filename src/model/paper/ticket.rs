@@ -5,7 +5,7 @@
 //! charged only for the part of an order that adds exposure, and quantities and prices must sit on
 //! the instrument's increments. The engine stays the authority; this only warns before submitting.
 
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_c};
 use crate::model::paper::format::{self as fmt, decimal_places};
 use crate::model::paper::{
     PaperCommissionConfiguration, PaperInstrument, PaperOrderRequest, PaperOrderSide,
@@ -183,14 +183,25 @@ pub fn rounded_to_increment(value: f64, tick: f64) -> f64 {
 }
 
 /// The asset being traded: `BTC` for `BTCUSDT`, `BTC-USD` or a DEX pair named `BTC/USDT`. A
-/// symbol that names no pair is the asset itself.
+/// symbol that names no pair is the asset itself; where it is an id that says nothing, this is
+/// the word for what is bought.
 pub fn base_symbol(instrument: &PaperInstrument) -> String {
+    let source = instrument.source;
+    let opaque = source.is_opaque(&instrument.symbol);
+    // A prediction market is named by a question, which may hold a slash of its own.
+    if opaque && source.is_prediction_market() {
+        return tr_c!("order unit", "shares").to_owned();
+    }
     if let Some((base, _)) = instrument.display_name.split_once('/')
         && !base.is_empty()
     {
         return base.to_uppercase();
     }
-    instrument.source.base_asset(&instrument.symbol)
+    let asset = source.base_asset(&instrument.symbol);
+    if opaque && asset.eq_ignore_ascii_case(&instrument.symbol) {
+        return tr_c!("order unit", "units").to_owned();
+    }
+    asset
 }
 
 /// Whole-unit instruments (stocks) start at one share; fractional ones start empty, where a
@@ -285,20 +296,26 @@ impl TicketDraft {
         self.parse(&self.quantity_text)
     }
 
+    /// The price typed as `text`, as the engine will take it
+    /// ([`PaperInstrument::typed_price`]).
+    fn price(&self, text: &str) -> Option<f64> {
+        Some(self.instrument.typed_price(self.parse(text)?))
+    }
+
     pub fn limit_price(&self) -> Option<f64> {
-        self.parse(&self.limit_price_text)
+        self.price(&self.limit_price_text)
     }
 
     pub fn stop_price(&self) -> Option<f64> {
-        self.parse(&self.stop_price_text)
+        self.price(&self.stop_price_text)
     }
 
     pub fn take_profit(&self) -> Option<f64> {
-        self.parse(&self.take_profit_text)
+        self.price(&self.take_profit_text)
     }
 
     pub fn stop_loss(&self) -> Option<f64> {
-        self.parse(&self.stop_loss_text)
+        self.price(&self.stop_loss_text)
     }
 
     pub fn uses_limit_price(&self) -> bool {
@@ -535,6 +552,19 @@ mod tests {
     }
 
     #[test]
+    fn an_id_that_says_nothing_is_never_the_unit_of_an_order() {
+        let token = "55115078421062885512";
+        let market = PaperInstrument::chart(token, "Will A/B happen?", DataSource::Polymarket);
+        assert_eq!(base_symbol(&market), "shares");
+        let pool = "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640";
+        let unnamed = PaperInstrument::chart(pool, pool, DataSource::DexScreener);
+        assert_eq!(base_symbol(&unnamed), "units");
+        let named = PaperInstrument::chart(pool, "WETH/USDC", DataSource::DexScreener);
+        assert_eq!(base_symbol(&named), "WETH");
+        assert_eq!(base_symbol(&btc()), "BTC");
+    }
+
+    #[test]
     fn a_pending_ticket_from_a_chart_click_has_no_price_complaint() {
         // The chart's own instrument: the default crypto tick of 0.00000001, and a clicked price
         // that is any float. The prefilled prices are rounded onto the tick and must validate.
@@ -653,6 +683,56 @@ mod tests {
         assert_eq!(rounded_down(1.234, 0.0), 1.234);
         assert_eq!(rounded_to_tick(100.004, &btc()), 100.0);
         assert_eq!(rounded_to_tick(100.006, &btc()), 100.01);
+    }
+
+    #[test]
+    fn a_price_can_be_typed_back_as_the_app_shows_it() {
+        // Every step of every Treasury, as the app's own printer writes it.
+        for symbol in ["ZT=F", "ZF=F", "ZN=F", "ZB=F"] {
+            let instrument = PaperInstrument::chart(symbol, symbol, DataSource::Yahoo);
+            let tick = instrument.tick_size;
+            let mut ticket = TicketDraft::new(instrument);
+            ticket.kind = PaperOrderType::Limit;
+            for step in 0..(1.0 / tick) as u32 {
+                let price = 112.0 + f64::from(step) * tick;
+                ticket.limit_price_text = fmt::price(price, &ticket.instrument);
+                assert_eq!(ticket.limit_price(), Some(price), "{symbol} {step}");
+                assert!(ticket.issues().is_empty(), "{symbol} {step}");
+            }
+        }
+
+        // 1/64 of a point has six places, and the market is written in five.
+        let note = PaperInstrument::chart("ZN=F", "ZN", DataSource::Yahoo);
+        let price = 112.015_625;
+        let shown = fmt::price(price, &note);
+        assert_eq!(shown, "112.01562");
+        let mut ticket = TicketDraft::new(note);
+        ticket.quantity_text = "1".into();
+        ticket.kind = PaperOrderType::StopLimit;
+        ticket.limit_price_text = shown.clone();
+        ticket.stop_price_text = shown;
+        ticket.take_profit_text = "112.51562".into();
+        ticket.stop_loss_text = "111.98438".into();
+        assert!(ticket.issues().is_empty(), "{:?}", ticket.issues());
+        // The order is at the step itself, which is what the engine takes.
+        let request = ticket.request(1).unwrap();
+        assert_eq!(request.limit_price, Some(price));
+        assert_eq!(request.stop_price, Some(price));
+        assert_eq!(request.take_profit, Some(112.515_625));
+        assert_eq!(request.stop_loss, Some(111.984_375));
+
+        // A price that is not how a step is written is still refused.
+        for text in ["112.0156", "112.01561", "112.02"] {
+            ticket.limit_price_text = text.into();
+            assert_eq!(
+                ticket
+                    .issues()
+                    .get(&TicketField::LimitPrice)
+                    .map(String::as_str),
+                Some("Must be a multiple of 0.015625."),
+                "{text}"
+            );
+        }
     }
 
     #[test]

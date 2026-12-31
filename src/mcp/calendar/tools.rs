@@ -47,7 +47,7 @@ pub struct EconomicEventsParams {
     /// of it marks them. Not with `countries`.
     pub source: Option<McpSource>,
     /// The market's symbol, as `degenview_search_symbols` or `degenview_list_charts` names it.
-    #[schemars(length(min = 1, max = 128))]
+    #[schemars(length(min = 1, max = degenview_market_core::market::formula::MAX_BYTES))]
     pub symbol: Option<String>,
     /// The least a release must be rated: `high` (default), `medium`, `low` or `all`.
     pub min_importance: Option<MinImportance>,

@@ -15,7 +15,6 @@ pub(crate) mod integration_tests;
 use std::collections::VecDeque;
 
 use super::SourceRange;
-use degenview_market_core::market::bucket::Calendar;
 
 /// The most messages of historical bars a script keeps (TradingView's documented limit).
 pub const HISTORICAL_LIMIT: usize = 10_000;
@@ -58,8 +57,6 @@ pub struct BarTimes {
     pub stamp_ms: i64,
     /// Its `time` as the script reads it: the same, except for a stock's day or longer.
     pub opens_ms: i64,
-    /// The calendar its series follows, if one does.
-    pub calendar: Option<Calendar>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -73,8 +70,6 @@ pub struct LogEvent {
     /// The open time in the data of the bar the call ran on (ms): the requested bar inside a
     /// request. It finds the bar and is not shown.
     pub bar_time_ms: i64,
-    /// The calendar that bar's series follows, by which `time_ms` is shown.
-    pub calendar: Option<Calendar>,
     /// The chart bar's index; None inside a request, whose bars are not the chart's.
     pub bar_index: Option<i64>,
     pub realtime: bool,
@@ -305,7 +300,6 @@ impl LogSink {
                 times.opens_ms
             },
             bar_time_ms: times.stamp_ms,
-            calendar: times.calendar,
             bar_index: active.is_none().then_some(bar.bar_index),
             realtime: bar.realtime,
             confirmed: bar.confirmed,
@@ -350,6 +344,8 @@ pub struct LogHistory {
     dropped: u64,
     /// A batch went missing, so the messages before it were thrown away.
     pub gap: bool,
+    /// The messages were cleared, so an empty history is not a script that has written nothing.
+    pub cleared: bool,
 }
 
 impl LogHistory {
@@ -371,6 +367,7 @@ impl LogHistory {
         self.buffer.clear();
         self.dropped = 0;
         self.gap = false;
+        self.cleared = true;
     }
 
     pub fn buffer(&self) -> &LogBuffer {
@@ -405,7 +402,6 @@ mod tests {
             message: format!("m{sequence}"),
             time_ms: sequence as i64,
             bar_time_ms: sequence as i64,
-            calendar: None,
             bar_index: Some(sequence as i64),
             realtime,
             confirmed: !realtime,
@@ -420,7 +416,6 @@ mod tests {
         BarTimes {
             stamp_ms,
             opens_ms: stamp_ms,
-            calendar: None,
         }
     }
 

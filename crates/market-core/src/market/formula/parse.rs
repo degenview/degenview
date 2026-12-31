@@ -111,6 +111,18 @@ fn word_len(text: &str) -> usize {
     text.find(|c| !is_symbol_char(c)).unwrap_or(text.len())
 }
 
+/// Whether a DEXScreener symbol ends in an exchange's own tag, as some name their pools (`pcs`,
+/// `near/refv1`), rather than in a pool's address: that is 32 characters or more, in base58 or
+/// after `0x`.
+fn is_pool_tag(symbol: &str) -> bool {
+    let tag = symbol.rsplit('/').next().unwrap_or(symbol);
+    tag.len() <= 16
+        && tag.starts_with(|c: char| c.is_ascii_lowercase())
+        && tag
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+}
+
 /// How many bytes of `rest`, which follows a symbol of `source` that already reads `symbol`,
 /// belong to it: a separator its venue writes and what comes after.
 fn continuation(source: DataSource, symbol: &str, rest: &str) -> usize {
@@ -122,10 +134,12 @@ fn continuation(source: DataSource, symbol: &str, rest: &str) -> usize {
     let length = word_len(tail);
     // dxFeed's pair, with the venue whose quotes they are: `BTC/USD:CXDXF`.
     if source == DataSource::DxFeed {
+        // And its own statistic of one market's shares: `$TOP10L/Q` is Nasdaq's.
+        let statistic = symbol.starts_with('$') && length == 1 && !tail[length..].starts_with(':');
         let pair = separator == '/'
             && !symbol.contains('/')
             && length > 0
-            && is_quote(&tail[..length].to_ascii_uppercase());
+            && (statistic || is_quote(&tail[..length].to_ascii_uppercase()));
         if !pair {
             return 0;
         }
@@ -142,8 +156,12 @@ fn continuation(source: DataSource, symbol: &str, rest: &str) -> usize {
     let taken = match source {
         // A coin's id is hyphenated any number of times.
         DataSource::CoinGecko => separator == '-',
-        // A pool may be written `chain/address`.
-        DataSource::DexScreener => separator == '/' && !symbol.contains('/'),
+        // A pool may be written `chain/address`, and some exchanges number theirs after a tag:
+        // `refv1-4512`.
+        DataSource::DexScreener if separator == '-' => {
+            is_pool_tag(symbol) && part.bytes().all(|b| b.is_ascii_digit())
+        }
+        DataSource::DexScreener => !symbol.contains('/'),
         // A swap's id says so after the pair: `BTC-USDT-SWAP`.
         DataSource::Okx if separator == '-' && part.eq_ignore_ascii_case("SWAP") => true,
         // A spot pair is `PURR/USDC`; a perpetual is its asset alone.

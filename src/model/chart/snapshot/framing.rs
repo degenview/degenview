@@ -449,6 +449,7 @@ impl Framing {
             .shifted(dy * base.span(base.price) / base.span(shown), log)
             .unwrap_or(shown);
         ChartViewport {
+            margin_folded: false,
             horizontal,
             vertical: VerticalViewport {
                 zoom: 1.0,

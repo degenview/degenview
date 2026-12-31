@@ -35,15 +35,13 @@ use crate::ui::window::update_sheet;
 use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-/// The Settings window's viewport (the same id `sync_settings_viewport` opens it under).
+pub(super) use crate::host::settings::viewport_id as settings_viewport_id;
+
 /// The viewport of the assistant's own window.
 pub(super) fn doji_viewport_id() -> egui::ViewportId {
     egui::ViewportId::from_hash_of("degenview-doji")
-}
-
-pub(super) fn settings_viewport_id() -> egui::ViewportId {
-    egui::ViewportId::from_hash_of("degenview-settings")
 }
 
 /// Brings an already-open Settings or Alerts window in front of the tab windows. Asking to open
@@ -52,6 +50,17 @@ pub(super) fn raise_viewport(ctx: &egui::Context, viewport: egui::ViewportId) {
     ctx.send_viewport_cmd_to(viewport, egui::ViewportCommand::Minimized(false));
     ctx.send_viewport_cmd_to(viewport, egui::ViewportCommand::Focus);
     ctx.request_repaint_of(viewport);
+}
+
+/// How often a window that shows live data draws, as a workspace does.
+const LIVE_FRAME_EVERY: Duration = Duration::from_millis(250);
+
+/// Asks for the next frame of a window whose content changes without the user: quotes, and what a
+/// worker thread reports. The app's own tick wakes only the root window, so a window that does not
+/// ask would show what was true when the pointer last moved over it. A window nobody sees is not
+/// drawn, and so stops asking.
+pub(super) fn keep_live(ctx: &egui::Context) {
+    ctx.request_repaint_after(LIVE_FRAME_EVERY);
 }
 
 /// Titles the window, but only when the title changed. Every viewport command asks egui for
@@ -84,6 +93,7 @@ pub(super) struct WindowEnv {
     pub(super) liquidations: crate::host::liquidation::LiquidationHost,
     pub(super) fundamentals: Option<crate::host::fundamentals::FundamentalsHost>,
     pub(super) calendar: crate::host::calendar::CalendarHost,
+    pub(super) news: crate::host::news::NewsHost,
     pub(super) taker_flow: crate::host::taker_flow::TakerFlowHost,
     pub(super) depth: crate::host::depth::DepthHost,
     pub(super) mcp_questions: McpQuestions,
@@ -434,6 +444,7 @@ impl DegenViewApp {
             liquidations: self.liquidations.clone(),
             fundamentals: self.fundamentals.clone(),
             calendar: self.calendar.clone(),
+            news: self.news.clone(),
             taker_flow: self.taker_flow.clone(),
             depth: self.depth.clone(),
             mcp_questions: self.mcp.questions().clone(),

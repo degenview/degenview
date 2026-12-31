@@ -15,6 +15,7 @@ use state::BigTrade;
 pub use state::BookViewState;
 
 use super::{MARGIN, footnote, footnote_height};
+use crate::i18n::number::{abbreviate, smallest_count_unit};
 use crate::i18n::tr;
 use crate::model::PriceFormat;
 use crate::model::SmallPrices;
@@ -137,28 +138,27 @@ fn footnote_text(feed: BookFeed<'_>) -> String {
 /// `340`, `12.3`, `0.283`. A coin worth millionths trades billions at a time.
 pub(super) fn size_text(size: f64) -> String {
     let size = size.abs();
-    if size >= 1_000_000_000.0 {
-        format!("{:.1}B", size / 1_000_000_000.0)
-    } else if size >= 100_000_000.0 {
-        // A decimal more and a signed figure outgrows the stack column.
-        format!("{:.0}M", size / 1_000_000.0)
-    } else if size >= 1_000_000.0 {
-        format!("{:.1}M", size / 1_000_000.0)
-    } else if size >= 10_000.0 {
-        format!("{:.0}K", size / 1_000.0)
-    } else if size >= 1_000.0 {
-        format!("{:.1}K", size / 1_000.0)
-    } else if size >= 100.0 {
-        format!("{size:.0}")
-    } else if size >= 10.0 {
-        format!("{size:.1}")
-    } else if size >= 1.0 {
-        format!("{size:.2}")
-    } else if size >= 0.001 {
-        format!("{size:.3}")
-    } else if size > 0.0 {
-        "<0.001".to_owned()
-    } else {
-        "0".to_owned()
+    if size.is_nan() || size == 0.0 {
+        return "0".to_owned();
     }
+    if size < 0.001 {
+        return "<0.001".to_owned();
+    }
+    let smallest = smallest_count_unit();
+    let (figure, unit) = abbreviate(size, |divisor, scaled| {
+        if divisor == 1.0 {
+            match scaled {
+                100.0.. => 0,
+                10.0.. => 1,
+                1.0.. => 2,
+                _ => 3,
+            }
+        } else if scaled >= 100.0 || (divisor == smallest && scaled >= 10.0) {
+            // A decimal more and a signed figure outgrows the stack column.
+            0
+        } else {
+            1
+        }
+    });
+    format!("{figure}{unit}")
 }

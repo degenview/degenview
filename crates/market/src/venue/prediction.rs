@@ -29,6 +29,9 @@ fn day_before(series: &[Kline]) -> Option<f64> {
 /// Overlay the executable YES ask on the final sample so the chart's endpoint,
 /// current-price line, and headline match the provider's market page. The point's close moves to
 /// `observed_ms`, when the ask was read: a line that ends without one keeps its sample's time.
+/// That close dates the price and is no length of a bar; what spaces a chart's slots tells a line
+/// by its oldest point (`degenview_market_core::market::line::is_points`), so only the newest is
+/// ever restamped.
 pub(crate) fn replace_last_price(
     mut candles: Vec<Kline>,
     price: f64,

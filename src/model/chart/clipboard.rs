@@ -120,6 +120,15 @@ impl DrawingClip {
             .flat_map(|drawing| drawing.anchors().to_vec())
     }
 
+    /// For each of [`Self::anchors`], whether it is a point on a bar
+    /// ([`Drawing::stands_on_bars`]).
+    pub fn on_bars(&self) -> Vec<bool> {
+        self.drawings
+            .iter()
+            .flat_map(|drawing| vec![drawing.stands_on_bars(); drawing.anchors().len()])
+            .collect()
+    }
+
     /// Where anchor `index` lay on the plot it was copied from, if the copy says.
     pub fn screen(&self, index: usize) -> Option<[f32; 2]> {
         let sound = self.screen.len() == self.anchors().count()
