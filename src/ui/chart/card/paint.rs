@@ -46,21 +46,6 @@ impl<'a> VolumeBars<'a> {
     }
 }
 
-/// How much of its colour a price label at `y` keeps beside the axis' `tags`: all of it from half a
-/// tag's own margin away, and none half a point closer. The step is soft, so a label does not blink
-/// while the live price ticks about the spot where it gives way, and short, so hardly any chart
-/// stands still with a label half gone.
-fn label_strength(y: f32, style: &CanvasStyle, tags: &[egui::Rangef]) -> f32 {
-    const STEP: f32 = 0.5;
-    let text = style.price_size / 2.0;
-    let near = (style.tag_half_height() - text) / 2.0;
-    tags.iter()
-        .map(|tag| (tag.min - y).max(y - tag.max) - text)
-        .map(|apart| 1.0 - (near - apart) / STEP)
-        .fold(1.0, f32::min)
-        .max(0.0)
-}
-
 impl ChartCard {
     /// The grid lines behind the series. The horizontal ones stand on the price axis' `ticks`,
     /// which its labels are written on too ([`Self::draw_price_labels`]), so a line is always on
@@ -93,6 +78,10 @@ impl ChartCard {
     /// The price labels, on the axis' `ticks`. A label is whole or not there: one that would hang
     /// over the plot's edge waits for the scale to move, and one that would show from behind one
     /// of the axis' `tags` (the heights each stands between) leaves its place to it.
+    ///
+    /// Returns the prices whose labels left theirs to a tag. Those in `hidden` had done so by the
+    /// last frame, and come back only with twice the room they left at, so that the live price
+    /// ticking about that spot makes none blink.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn draw_price_labels(
         &self,
@@ -103,24 +92,34 @@ impl ChartCard {
         style: &CanvasStyle,
         ticks: &AxisTicks,
         tags: &[egui::Rangef],
-    ) {
-        let half = style.tag_half_height();
+        hidden: &[f64],
+    ) -> Vec<f64> {
+        let (half, half_text) = (style.tag_half_height(), style.price_size / 2.0);
+        let least = (half - half_text) / 4.0;
+        let mut behind = Vec::new();
         for (price, bold) in ticks.prices.iter().zip(&ticks.bold) {
             let y = scale.y(*price);
-            let fits = y - half >= plot.top() && y + half <= plot.bottom();
-            let strength = label_strength(y, style, tags);
-            if !fits || strength <= 0.0 {
+            let room = if hidden.contains(price) {
+                2.0 * least
+            } else {
+                least
+            };
+            let taken = |tag: &egui::Rangef| (tag.min - y).max(y - tag.max) - half_text < room;
+            if tags.iter().any(taken) {
+                behind.push(*price);
                 continue;
             }
-            let text = scale.tick_label(self.price_format(), *price, ticks.step);
-            let font = price_text::label_font(painter, style.price_font(), *bold);
-            let ink = style.text_color.gamma_multiply(strength);
-            price_text::PriceText::new(painter, &text, font, ink).paint_on_axis(
-                painter,
-                (plot.right(), rect.right()),
-                y,
-            );
+            if y - half >= plot.top() && y + half <= plot.bottom() {
+                let text = scale.tick_label(self.price_format(), *price, ticks.step);
+                let font = price_text::label_font(painter, style.price_font(), *bold);
+                price_text::PriceText::new(painter, &text, font, style.text_color).paint_on_axis(
+                    painter,
+                    (plot.right(), rect.right()),
+                    y,
+                );
+            }
         }
+        behind
     }
 
     pub(super) fn draw_line(

@@ -133,6 +133,8 @@ pub(super) struct Decor<'a> {
     pub replay_active: bool,
     pub time_lock: bool,
     pub crosshair: Option<&'a CrosshairInfo>,
+    /// The prices whose labels the frame before this one left out ([`Written::hidden_labels`]).
+    pub hidden_labels: &'a [f64],
 }
 
 /// One script pane, as its overlay hook sees it.
@@ -157,6 +159,8 @@ pub(super) struct Written<'a> {
     pub brand_mark: Option<Rect>,
     /// How far down the status line and the legend reach.
     pub readouts_bottom: f32,
+    /// The prices whose labels left their place on the axis to a tag.
+    pub hidden_labels: &'a [f64],
 }
 
 /// What the live chart adds to a frame, in the places it adds it.
@@ -848,7 +852,16 @@ impl ChartCard {
                 &time_text,
             ));
         }
-        self.draw_price_labels(&main_painter, plot, rect, scale, style, &price_ticks, &tags);
+        let hidden_labels = self.draw_price_labels(
+            &main_painter,
+            plot,
+            rect,
+            scale,
+            style,
+            &price_ticks,
+            &tags,
+            decor.hidden_labels,
+        );
         // The bar under the crosshair, or else the last one: what the values line and the legend
         // name.
         let named_bar = decor
@@ -1183,6 +1196,7 @@ impl ChartCard {
                     tables: &tables,
                     brand_mark: mark,
                     readouts_bottom: status_bottom,
+                    hidden_labels: &hidden_labels,
                 },
             );
         }

@@ -808,33 +808,43 @@ fn a_price_label_is_drawn_whole_or_not_at_all_wherever_the_chart_is_panned() {
     assert!(labels > 100, "{labels}");
 }
 
-#[test]
-fn a_price_label_never_shows_from_behind_a_tag_on_the_axis() {
+/// A chart whose scale stands still while the live price falls, and how far one point of it is.
+fn chart_with_a_still_scale() -> (Harness, f64) {
     let mut harness = Harness::new(ChartCanvas::default());
     harness.draw();
     let at_rest = harness.card.probe.expect("drawn");
-    let last = harness.candles.last().expect("candles").close;
+    harness.card.viewport.vertical.manual = Some(PriceRange::new(at_rest.minimum, at_rest.maximum));
+    let point = (at_rest.maximum - at_rest.minimum) / f64::from(at_rest.plot.height());
+    (harness, point)
+}
+
+/// The chart with its live price `by` under the first one, and its tick labels without the tag's.
+fn with_the_price_down(harness: &mut Harness, by: f64) -> (Drawn, Vec<(f32, String)>) {
+    let close = series(300).last().expect("candles").close - by;
+    harness.candles.last_mut().expect("candles").close = close;
+    let (drawn, _) = harness.draw();
+    let own = format!("{close:.2}");
+    let mut labels = price_labels(&drawn);
+    labels.retain(|(_, text)| *text != own);
+    (drawn, labels)
+}
+
+#[test]
+fn a_price_label_never_shows_from_behind_a_tag_on_the_axis() {
+    let (mut harness, point) = chart_with_a_still_scale();
+    let plot = harness.card.probe.expect("drawn").plot;
     // Half of a label's text, a rounded pixel aside.
     let half = CanvasStyle::resolve(&ChartCanvas::default()).price_size / 2.0 - 1.0;
-    // The scale stands still while the live price falls past its labels.
-    harness.card.viewport.vertical.manual = Some(PriceRange::new(at_rest.minimum, at_rest.maximum));
     let (mut labels, mut behind) = (0, 0);
     for step in 0..40 {
-        let close = last - (at_rest.maximum - at_rest.minimum) * f64::from(step) / 200.0;
-        harness.candles.last_mut().expect("candles").close = close;
-        let (drawn, _) = harness.draw();
+        let (drawn, shown) = with_the_price_down(&mut harness, point * 2.0 * f64::from(step));
         let tag = drawn
             .rects
             .iter()
             .map(|(rect, _)| *rect)
-            .find(|rect| rect.left() > at_rest.plot.right())
+            .find(|rect| rect.left() > plot.right())
             .expect("the last price's tag");
         let covered = |y: f32| y + half > tag.top() && y - half < tag.bottom();
-        let own = format!("{close:.2}");
-        let shown: Vec<(f32, String)> = price_labels(&drawn)
-            .into_iter()
-            .filter(|(_, text)| *text != own)
-            .collect();
         assert!(
             !shown.iter().any(|(y, _)| covered(*y)),
             "{shown:?} with a tag at {tag:?}"
@@ -847,6 +857,24 @@ fn a_price_label_never_shows_from_behind_a_tag_on_the_axis() {
         labels > 100 && behind > 0,
         "{labels} labels, {behind} behind"
     );
+}
+
+#[test]
+fn a_price_that_ticks_back_and_forth_makes_no_label_blink() {
+    let (mut harness, point) = chart_with_a_still_scale();
+    // Past every spot from one label to the next, where one gives way to the tag and comes back.
+    let tick = point * 0.8;
+    let mut seen: Vec<Vec<(f32, String)>> = Vec::new();
+    for step in 0..80 {
+        let mut at = |ticks: i32| with_the_price_down(&mut harness, tick * f64::from(ticks)).1;
+        at(step);
+        let there = at(step + 1);
+        assert_eq!(at(step), there, "{step}");
+        if seen.last() != Some(&there) {
+            seen.push(there);
+        }
+    }
+    assert!(seen.len() > 2, "no label gave way: {seen:?}");
 }
 
 #[test]

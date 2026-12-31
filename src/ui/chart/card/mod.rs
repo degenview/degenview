@@ -389,6 +389,8 @@ pub struct ChartCard {
     preview: bool,
     /// How far down the last frame's status line and legend reached.
     readouts_bottom: std::cell::Cell<f32>,
+    /// The prices whose labels the last frame left out beside a tag on the axis.
+    hidden_labels: std::cell::RefCell<Vec<f64>>,
     /// Whether the header last drawn needed a second row.
     header_wraps: std::cell::Cell<bool>,
     /// Where the header's buttons stood when it was last drawn; it is drawn over the plot.
@@ -646,6 +648,7 @@ impl Default for ChartCard {
             closable: false,
             preview: false,
             readouts_bottom: Default::default(),
+            hidden_labels: Default::default(),
             header_wraps: Default::default(),
             header_controls: Default::default(),
             plot_controls: Vec::new(),

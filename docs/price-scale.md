@@ -63,8 +63,8 @@ TradingView does, so labels crowd toward the low prices.
 
 A label is whole or not there (`draw_price_labels`). One that would hang over the plot's top or
 bottom waits for the scale to move. One the axis' tags would cover (the last price's, a compared
-line's, a drawing's) leaves its place to the tag: it fades as the tag comes near and is gone
-before the tag reaches its text, so a live price passing it makes nothing blink. Its grid
+line's, a drawing's) leaves its place to the tag just before they touch, and comes back once there
+is twice that room, so a live price ticking about the spot makes nothing blink. Its grid
 line stays. The crosshair's tag passes over the labels.
 
 Labels: Percent carries its sign and never reads `-0%` (zero is `0%`); places follow the tick step
