@@ -546,6 +546,9 @@ pub fn show(
 fn centered_message(ui: &mut egui::Ui, icon: Icon, title: &str, detail: &str) {
     ui.add_space(((ui.available_height() - 170.0) / 2.0).max(24.0));
     ui.vertical_centered(|ui| {
+        // The margins, set before anything is added: a column cannot get narrower than what it holds.
+        // Not `add_sized` on the detail: that justifies its layout, which stretches wrapped lines.
+        ui.set_max_width(ui.available_width() - 36.0);
         let (rect, _) = ui.allocate_exact_size(Vec2::splat(34.0), Sense::hover());
         icons::paint(ui.painter(), rect, icon, theme::text_tertiary());
         ui.add_space(12.0);
@@ -556,8 +559,7 @@ fn centered_message(ui: &mut egui::Ui, icon: Icon, title: &str, detail: &str) {
                 .color(theme::text_primary()),
         );
         ui.add_space(5.0);
-        ui.add_sized(
-            [ui.available_width() - 36.0, 0.0],
+        ui.add(
             egui::Label::new(
                 RichText::new(detail)
                     .size(12.0)
