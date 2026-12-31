@@ -10453,6 +10453,42 @@ msgstr "सिग्नल और हिस्टोग्राम के स�
 msgid "Moving Average Ribbon"
 msgstr "मूविंग एवरेज रिबन"
 
+#: src/model/pine/bundled/mod.rs
+msgid "Moving Average"
+msgstr "मूविंग एवरेज"
+
+#: src/model/pine/bundled/mod.rs
+msgid "One moving average, with a choice of kind and length."
+msgstr "एक मूविंग एवरेज, जिसका प्रकार और लंबाई चुनी जा सकती है।"
+
+#: src/model/pine/bundled/mod.rs
+msgid "An SMA, EMA, WMA, HMA, VWMA or RMA over any source, with an optional offset. Add it more than once to compare lengths such as 50 and 200."
+msgstr "किसी भी स्रोत पर SMA, EMA, WMA, HMA, VWMA या RMA, वैकल्पिक ऑफ़सेट के साथ। 50 और 200 जैसी लंबाइयों की तुलना के लिए इसे एक से अधिक बार जोड़ें।"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Supertrend"
+msgstr "Supertrend"
+
+#: src/model/pine/bundled/mod.rs
+msgid "An ATR trailing line that changes side with the trend."
+msgstr "ATR पर आधारित ट्रेलिंग लाइन, जो ट्रेंड के साथ पक्ष बदलती है।"
+
+#: src/model/pine/bundled/mod.rs
+msgid "A line a multiple of the Average True Range from the middle of the bar: green under price in an uptrend, red above it in a downtrend. A close across it flips the side. It is often used as a trailing stop."
+msgstr "बार के मध्य से Average True Range के एक गुणज की दूरी पर बनी रेखा: अपट्रेंड में कीमत के नीचे हरी, डाउनट्रेंड में ऊपर लाल। इसके पार क्लोज़ होने पर पक्ष बदल जाता है। इसे अक्सर ट्रेलिंग स्टॉप की तरह उपयोग किया जाता है।"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Pivot Points Standard"
+msgstr "पिवट पॉइंट्स स्टैंडर्ड"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Support and resistance from the previous day, week, month or year."
+msgstr "पिछले दिन, सप्ताह, महीने या वर्ष से सपोर्ट और रेज़िस्टेंस।"
+
+#: src/model/pine/bundled/mod.rs
+msgid "A pivot with three resistance and three support levels, computed from the high, low and close of the previous period: traditional, classic, Fibonacci or Camarilla. Automatic picks the period from the chart timeframe. A level appears once a whole earlier period is loaded."
+msgstr "पिछली अवधि के हाई, लो और क्लोज़ से निकले तीन रेज़िस्टेंस और तीन सपोर्ट स्तरों वाला पिवट: पारंपरिक, क्लासिक, Fibonacci या Camarilla। स्वचालित विकल्प चार्ट के टाइमफ़्रेम से अवधि चुनता है। कोई स्तर तब दिखता है जब एक पूरी पिछली अवधि लोड हो।"
+
 #: src/ui/snapshot_studio/window/preview.rs
 msgid "Moving the picture is not available for several charts"
 msgstr "कई चार्ट होने पर तस्वीर खिसकाई नहीं जा सकती"
@@ -16978,6 +17014,10 @@ msgstr "सुपरसाइकल"
 msgid "Supertrend flip"
 msgstr "Supertrend फ़्लिप"
 
+#: src/ui/chart/card/table.rs
+msgid "Volume MA {period}"
+msgstr "वॉल्यूम MA {period}"
+
 #: src/ui/settings/about.rs
 msgid "Support DegenView"
 msgstr "DegenView को सपोर्ट करें"
@@ -20245,6 +20285,14 @@ msgstr "वॉल्यूम और फ़्लो"
 #: src/ui/chart/settings/indicators.rs
 msgid "Volume Bars"
 msgstr "वॉल्यूम बार"
+
+#: src/ui/chart/settings/indicators.rs
+msgid "Volume moving average"
+msgstr "वॉल्यूम मूविंग एवरेज"
+
+#: src/ui/chart/settings/indicators.rs
+msgid "A simple moving average of the volume, drawn over the volume bars."
+msgstr "वॉल्यूम का सिंपल मूविंग एवरेज, वॉल्यूम बार के ऊपर खींचा गया।"
 
 #: src/model/chart/kind.rs
 msgid "Volume Candles"

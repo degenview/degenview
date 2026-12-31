@@ -50,6 +50,13 @@ impl ChartCard {
         }
         let mut extras = Vec::new();
         let series = IndicatorSeries::compute(bars, &drawn);
+        if drawn.show_volume && drawn.show_volume_ma {
+            extras.push(Extra {
+                title: tr!("Volume MA {period}", period = drawn.volume_ma_period),
+                kind: ValueKind::Volume,
+                values: series.volume_ma.clone(),
+            });
+        }
         if drawn.show_ema {
             extras.push(Extra {
                 title: format!("EMA {}", drawn.ema_period),

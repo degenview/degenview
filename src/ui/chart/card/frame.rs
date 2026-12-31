@@ -641,6 +641,7 @@ impl ChartCard {
                         previous_close,
                         colors_at(plot.bottom()),
                         &drawn_indicators,
+                        &series.volume_ma,
                     ),
                 );
             });

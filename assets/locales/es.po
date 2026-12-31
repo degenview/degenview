@@ -9796,6 +9796,42 @@ msgstr "Moving Average Convergence Divergence con línea de señal e histograma.
 msgid "Moving Average Ribbon"
 msgstr "Cinta de medias móviles"
 
+#: src/model/pine/bundled/mod.rs
+msgid "Moving Average"
+msgstr "Media móvil"
+
+#: src/model/pine/bundled/mod.rs
+msgid "One moving average, with a choice of kind and length."
+msgstr "Una media móvil, con tipo y longitud a elegir."
+
+#: src/model/pine/bundled/mod.rs
+msgid "An SMA, EMA, WMA, HMA, VWMA or RMA over any source, with an optional offset. Add it more than once to compare lengths such as 50 and 200."
+msgstr "Una SMA, EMA, WMA, HMA, VWMA o RMA sobre cualquier fuente, con desplazamiento opcional. Añádela varias veces para comparar longitudes como 50 y 200."
+
+#: src/model/pine/bundled/mod.rs
+msgid "Supertrend"
+msgstr "Supertrend"
+
+#: src/model/pine/bundled/mod.rs
+msgid "An ATR trailing line that changes side with the trend."
+msgstr "Una línea de seguimiento por ATR que cambia de lado con la tendencia."
+
+#: src/model/pine/bundled/mod.rs
+msgid "A line a multiple of the Average True Range from the middle of the bar: green under price in an uptrend, red above it in a downtrend. A close across it flips the side. It is often used as a trailing stop."
+msgstr "Una línea situada a un múltiplo del Average True Range del centro de la vela: verde bajo el precio en tendencia alcista y roja sobre él en tendencia bajista. Un cierre al otro lado la cambia de lado. Se usa a menudo como stop dinámico."
+
+#: src/model/pine/bundled/mod.rs
+msgid "Pivot Points Standard"
+msgstr "Puntos pivote estándar"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Support and resistance from the previous day, week, month or year."
+msgstr "Soportes y resistencias del día, la semana, el mes o el año anterior."
+
+#: src/model/pine/bundled/mod.rs
+msgid "A pivot with three resistance and three support levels, computed from the high, low and close of the previous period: traditional, classic, Fibonacci or Camarilla. Automatic picks the period from the chart timeframe. A level appears once a whole earlier period is loaded."
+msgstr "Un pivote con tres resistencias y tres soportes, calculados con el máximo, el mínimo y el cierre del periodo anterior: tradicional, clásico, Fibonacci o Camarilla. Automático elige el periodo según la temporalidad del gráfico. Un nivel aparece cuando hay cargado un periodo anterior completo."
+
 #: src/ui/snapshot_studio/window/preview.rs
 msgid "Moving the picture is not available for several charts"
 msgstr "Mover la imagen no está disponible con varios gráficos"
@@ -15723,6 +15759,10 @@ msgstr "Superciclo"
 msgid "Supertrend flip"
 msgstr "Giro de Supertrend"
 
+#: src/ui/chart/card/table.rs
+msgid "Volume MA {period}"
+msgstr "MA de volumen {period}"
+
 #: src/ui/settings/about.rs
 msgid "Support DegenView"
 msgstr "Apoyar DegenView"
@@ -18760,6 +18800,14 @@ msgstr "Volumen y flujo"
 #: src/ui/chart/settings/indicators.rs
 msgid "Volume Bars"
 msgstr "Barras de volumen"
+
+#: src/ui/chart/settings/indicators.rs
+msgid "Volume moving average"
+msgstr "Media móvil del volumen"
+
+#: src/ui/chart/settings/indicators.rs
+msgid "A simple moving average of the volume, drawn over the volume bars."
+msgstr "Una media móvil simple del volumen, dibujada sobre las barras de volumen."
 
 #: src/model/chart/kind.rs
 msgid "Volume Candles"

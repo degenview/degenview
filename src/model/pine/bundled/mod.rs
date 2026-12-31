@@ -62,7 +62,49 @@ macro_rules! indicator {
 }
 
 /// Every bundled indicator: overlays first, then the ones with a pane of their own.
-pub static ALL: [BundledIndicator; 22] = [
+pub static ALL: [BundledIndicator; 25] = [
+    indicator!(
+        "moving-average",
+        tr_noop!("Moving Average"),
+        Trend,
+        true,
+        tr_noop!("One moving average, with a choice of kind and length."),
+        tr_noop!(
+            "An SMA, EMA, WMA, HMA, VWMA or RMA over any source, with an optional offset. Add it more than once to compare lengths such as 50 and 200."
+        ),
+        [
+            "sma",
+            "simple moving average",
+            "wma",
+            "hma",
+            "hull",
+            "vwma",
+            "rma",
+            "ema"
+        ]
+    ),
+    indicator!(
+        "supertrend",
+        tr_noop!("Supertrend"),
+        Trend,
+        true,
+        tr_noop!("An ATR trailing line that changes side with the trend."),
+        tr_noop!(
+            "A line a multiple of the Average True Range from the middle of the bar: green under price in an uptrend, red above it in a downtrend. A close across it flips the side. It is often used as a trailing stop."
+        ),
+        ["super trend", "atr trailing stop"]
+    ),
+    indicator!(
+        "pivot-points-standard",
+        tr_noop!("Pivot Points Standard"),
+        Structure,
+        true,
+        tr_noop!("Support and resistance from the previous day, week, month or year."),
+        tr_noop!(
+            "A pivot with three resistance and three support levels, computed from the high, low and close of the previous period: traditional, classic, Fibonacci or Camarilla. Automatic picks the period from the chart timeframe. A level appears once a whole earlier period is loaded."
+        ),
+        ["pivot", "pivots", "support resistance", "camarilla"]
+    ),
     indicator!(
         "ichimoku-cloud",
         tr_noop!("Ichimoku Cloud"),
@@ -470,6 +512,47 @@ mod tests {
         // A running sum of volume, so its figures are written short, as on TradingView.
         let declared = compiler::compile(obv.source, Limits::default(), &LibraryRegistry);
         assert_eq!(declared.declaration.format.as_deref(), Some("volume"));
+    }
+
+    #[test]
+    fn pivot_levels_come_from_the_previous_whole_day() {
+        const DAY: i64 = 86_400_000;
+        let source = find("pivot-points-standard")
+            .expect("the bundled pivots")
+            .source
+            .replace(
+                "\"Auto\", \"Pivots timeframe\"",
+                "\"Daily\", \"Pivots timeframe\"",
+            );
+        let series = bars(120);
+        let (output, failure) = crate::host::pine::run_script_checked(
+            &source,
+            &series,
+            &symbol(),
+            &std::collections::HashMap::new(),
+        );
+        assert!(failure.is_none(), "{failure:?}");
+        let pivot = &output
+            .plots
+            .iter()
+            .find(|plot| plot.title.as_deref() == Some("P"))
+            .expect("a P plot")
+            .values;
+        let day = |bar: &Kline| bar.open_time.div_euclid(DAY);
+        let first = day(&series[0]);
+        for (bar, value) in series.iter().zip(pivot) {
+            // The day the bars begin in may be a part of one, so it gives no levels.
+            if day(bar) <= first + 1 {
+                assert_eq!(*value, None);
+                continue;
+            }
+            let before: Vec<&Kline> = series.iter().filter(|b| day(b) == day(bar) - 1).collect();
+            let high = before.iter().map(|b| b.high).fold(f64::MIN, f64::max);
+            let low = before.iter().map(|b| b.low).fold(f64::MAX, f64::min);
+            let close = before.last().expect("a day before").close;
+            let expected = (high + low + close) / 3.0;
+            assert!((value.expect("a level") - expected).abs() < 1e-9);
+        }
     }
 
     #[test]

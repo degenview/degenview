@@ -453,6 +453,7 @@ pub fn event_break() -> Color32 {
 }
 
 pub const EMA: Color32 = Color32::from_rgb(255, 165, 0);
+pub const VOLUME_MA: Color32 = Color32::from_rgb(41, 98, 255);
 pub const BOLLINGER: Color32 = Color32::from_rgb(0, 200, 255);
 /// Marks a time-travelled chart: replay bar, plot border and badge.
 pub const REPLAY: Color32 = Color32::from_rgb(255, 149, 0);

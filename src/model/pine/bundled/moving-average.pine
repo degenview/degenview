@@ -1,0 +1,20 @@
+//@version=6
+// Built-in indicator bundled with DegenView. Original work, GPL-3.0-only.
+// One moving average of the chosen kind. Add it again for a second length.
+indicator("Moving Average", overlay = true)
+
+kind = input.string("SMA", "Type", options = ["SMA", "EMA", "WMA", "HMA", "VWMA", "RMA"])
+length = input.int(20, "Length", minval = 1)
+source = input.source(close, "Source")
+shift = input.int(0, "Offset", minval = -500, maxval = 500)
+
+// Every kind is computed on every bar, so that each keeps its own history.
+sma = ta.sma(source, length)
+ema = ta.ema(source, length)
+wma = ta.wma(source, length)
+hma = ta.hma(source, math.max(length, 2))
+vwma = ta.vwma(source, length)
+rma = ta.rma(source, length)
+average = kind == "EMA" ? ema : kind == "WMA" ? wma : kind == "HMA" ? hma : kind == "VWMA" ? vwma : kind == "RMA" ? rma : sma
+
+plot(average, "Moving average", color = color.blue, linewidth = 2, offset = shift)

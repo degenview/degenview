@@ -22,6 +22,8 @@ pub enum ValueKind {
     Plain,
     /// A trend flip: `1` bullish, `-1` bearish.
     Flip,
+    /// A volume: written short, as the Volume column is.
+    Volume,
 }
 
 /// One indicator or script plot, a value per bar (or none).
@@ -165,6 +167,7 @@ impl TableFeed {
                     Some(value) => match extra.kind {
                         ValueKind::Price => price.format(value),
                         ValueKind::Plain => plain_reading(value),
+                        ValueKind::Volume => compact_number(value),
                         ValueKind::Flip if value > 0.0 => tr!("Bullish").to_owned(),
                         ValueKind::Flip => tr!("Bearish").to_owned(),
                     },

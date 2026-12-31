@@ -19,6 +19,8 @@ pub(super) struct VolumeBars<'a> {
     up: Color32,
     down: Color32,
     by_previous_close: bool,
+    /// The average of the volume at each of `candles`; empty where none is drawn.
+    average: &'a [Option<f64>],
 }
 
 impl<'a> VolumeBars<'a> {
@@ -30,6 +32,7 @@ impl<'a> VolumeBars<'a> {
         previous_close: Option<f64>,
         colors: BarColors,
         indicators: &IndicatorConfig,
+        average: &'a [Option<f64>],
     ) -> Self {
         let follow = |bar_color: Color32| theme::with_alpha_byte(bar_color, VOLUME_FOLLOW_ALPHA);
         Self {
@@ -42,6 +45,7 @@ impl<'a> VolumeBars<'a> {
                 .volume_down
                 .map_or_else(|| follow(colors.down), series::color),
             by_previous_close: indicators.volume_by_previous_close,
+            average,
         }
     }
 }
@@ -195,10 +199,12 @@ impl ChartCard {
             up,
             down,
             by_previous_close,
+            average,
         } = bars;
         let peak = candles
             .iter()
             .map(|candle| candle.volume)
+            .chain(average.iter().flatten().copied())
             .fold(0.0, f64::max);
         if peak <= 0.0 {
             return;
@@ -240,6 +246,17 @@ impl ChartCard {
         }
         if let Some(last) = column {
             paint(last);
+        }
+        let stroke = Stroke::new(1.5, theme::VOLUME_MA);
+        let mut previous: Option<Pos2> = None;
+        for (index, value) in average.iter().enumerate() {
+            let Some(value) = value else { continue };
+            let height = pane_height * (value / peak) as f32;
+            let point = Pos2::new(x_for(index), pane_bottom - height);
+            if let Some(previous) = previous {
+                painter.line_segment([previous, point], stroke);
+            }
+            previous = Some(point);
         }
     }
 

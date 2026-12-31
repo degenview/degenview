@@ -77,6 +77,7 @@ impl Look {
         match ink {
             Ink::Plot(color) => crate::ui::pine::geometry::rgba(color),
             Ink::Ema => theme::EMA,
+            Ink::VolumeMa => theme::VOLUME_MA,
             Ink::Bollinger => theme::BOLLINGER,
             Ink::Up => self.up,
             Ink::Down => self.down,

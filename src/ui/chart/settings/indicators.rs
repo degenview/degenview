@@ -5,7 +5,7 @@ use super::style::{color_sub_row, switch_row};
 use crate::i18n::tr;
 use crate::model::{
     BOLLINGER_MULTIPLIER, BOLLINGER_PERIOD, EMA_PERIODS, SUPERTREND_MULTIPLIER, SUPERTREND_PERIOD,
-    VOLUME_FOLLOW_ALPHA,
+    VOLUME_FOLLOW_ALPHA, VOLUME_MA_PERIODS,
 };
 use crate::ui::icons::Icon;
 use crate::ui::kit;
@@ -79,6 +79,29 @@ pub(super) fn indicators_page(ui: &mut Ui, c: &mut ChartSettingsContext) {
                     "Colors a bar's volume by its close against the previous close, not against its own open."
                 ),
                 &mut config.volume_by_previous_close,
+            );
+            card::card(
+                ui,
+                Icon::ChartLine,
+                tr!("Volume moving average"),
+                Some(tr!(
+                    "A simple moving average of the volume, drawn over the volume bars."
+                )),
+                |ui| {
+                    card::switch(ui, &mut config.show_volume_ma);
+                    ui.add_space(4.0);
+                    let labels: Vec<String> =
+                        VOLUME_MA_PERIODS.iter().map(usize::to_string).collect();
+                    let selected = VOLUME_MA_PERIODS
+                        .iter()
+                        .position(|&period| period == config.volume_ma_period)
+                        .unwrap_or(0);
+                    if let Some(index) =
+                        kit::menu_picker_fitted(ui, 72.0, &labels, selected, config.show_volume_ma)
+                    {
+                        config.volume_ma_period = VOLUME_MA_PERIODS[index];
+                    }
+                },
             );
         }
     }

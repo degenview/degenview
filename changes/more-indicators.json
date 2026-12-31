@@ -1,0 +1,30 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "New bundled indicators: Moving Average (SMA, EMA, WMA, HMA, VWMA, RMA), Supertrend and Pivot Points Standard.",
+      "de": "Neue mitgelieferte Indikatoren: Gleitender Durchschnitt (SMA, EMA, WMA, HMA, VWMA, RMA), Supertrend und Pivot-Punkte Standard.",
+      "es": "Nuevos indicadores incluidos: Media móvil (SMA, EMA, WMA, HMA, VWMA, RMA), Supertrend y Puntos pivote estándar.",
+      "hi": "नए शामिल इंडिकेटर: मूविंग एवरेज (SMA, EMA, WMA, HMA, VWMA, RMA), Supertrend और पिवट पॉइंट्स स्टैंडर्ड।",
+      "pl": "Nowe wbudowane wskaźniki: Średnia ruchoma (SMA, EMA, WMA, HMA, VWMA, RMA), Supertrend i Punkty pivot standardowe.",
+      "ru": "Новые встроенные индикаторы: скользящая средняя (SMA, EMA, WMA, HMA, VWMA, RMA), Supertrend и стандартные точки пивот.",
+      "zh": "新增内置指标：移动平均线（SMA、EMA、WMA、HMA、VWMA、RMA）、超级趋势和标准枢轴点。",
+      "zh-Hant": "新增內建指標：移動平均線（SMA、EMA、WMA、HMA、VWMA、RMA）、超級趨勢和標準樞軸點。"
+    }
+  },
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "The Volume indicator can draw a moving average of the volume over its bars.",
+      "de": "Der Volumen-Indikator kann einen gleitenden Durchschnitt des Volumens über seine Balken zeichnen.",
+      "es": "El indicador de volumen puede dibujar una media móvil del volumen sobre sus barras.",
+      "hi": "वॉल्यूम इंडिकेटर अपने बार के ऊपर वॉल्यूम का मूविंग एवरेज दिखा सकता है।",
+      "pl": "Wskaźnik wolumenu może rysować na słupkach średnią ruchomą wolumenu.",
+      "ru": "Индикатор объёма может показывать скользящую среднюю объёма поверх столбцов.",
+      "zh": "成交量指标可以在成交量柱上绘制成交量移动平均线。",
+      "zh-Hant": "成交量指標可以在成交量柱上繪製成交量移動平均線。"
+    }
+  }
+]
