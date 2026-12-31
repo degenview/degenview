@@ -24,6 +24,8 @@ pub struct RunBars<'a> {
     /// Open times of the first and last candle the chart shows.
     pub visible_range: Option<(i64, i64)>,
     pub theme: ChartTheme,
+    /// The newest open time a replay lets the chart show, `None` outside one.
+    pub replay: Option<i64>,
 }
 
 /// What the tab hands the docked editor of its focused chart, every frame it asks.
@@ -36,6 +38,7 @@ pub struct ChartBars<'a> {
     pub candles: &'a [Kline],
     pub visible_range: Option<(i64, i64)>,
     pub theme: ChartTheme,
+    pub replay: Option<i64>,
 }
 
 /// [`ChartBars`] as the docked editor keeps them: the candles are copied only when they change.
@@ -50,6 +53,7 @@ pub(super) struct HeldBars {
     inputs: InputValues,
     visible_range: Option<(i64, i64)>,
     theme: ChartTheme,
+    replay: Option<i64>,
 }
 
 impl HeldBars {
@@ -70,6 +74,7 @@ impl HeldBars {
             inputs,
             visible_range: bars.visible_range,
             theme: bars.theme,
+            replay: bars.replay,
         }
     }
 
@@ -84,14 +89,15 @@ impl HeldBars {
             inputs: &self.inputs,
             visible_range: self.visible_range,
             theme: self.theme,
+            replay: self.replay,
         }
     }
 }
 
 /// What was chosen for a run, besides the script's text: the market and timeframe, how far back the
-/// history goes, the inputs and, for a script that reads them, the chart's colours and the visible
-/// range. The market moving on is not part of it: ticks, a candle closing and new candles leave a
-/// profile current. It is `Copy` and made without allocating, because the Pine editor asks for it
+/// history goes, where a replay has got to, the inputs and, for a script that reads them, the
+/// chart's colours and the visible range. The market moving on is not part of it: ticks, a candle
+/// closing and new candles leave a profile current. It is `Copy` and made without allocating, because the Pine editor asks for it
 /// every frame while the profiler is on.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RunIdentity {
@@ -100,6 +106,7 @@ pub struct RunIdentity {
     theme: Option<ChartTheme>,
     inputs: u64,
     visible_range: Option<(i64, i64)>,
+    replay: Option<i64>,
 }
 
 #[cfg(test)]
@@ -112,6 +119,7 @@ impl RunIdentity {
             theme: None,
             inputs: 0,
             visible_range: None,
+            replay: None,
         }
     }
 }
@@ -192,6 +200,7 @@ impl RunBars<'_> {
             visible_range: crate::host::pine::chart::reads_visible_range(source_text)
                 .then_some(self.visible_range)
                 .flatten(),
+            replay: self.replay,
         }
     }
 

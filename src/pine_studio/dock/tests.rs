@@ -225,6 +225,7 @@ fn chart_bars(candles: &[Kline]) -> ChartBars<'_> {
         candles,
         visible_range: None,
         theme: ChartTheme::DARK,
+        replay: None,
     }
 }
 

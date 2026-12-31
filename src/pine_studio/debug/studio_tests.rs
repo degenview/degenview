@@ -68,6 +68,7 @@ pub(in crate::pine_studio) struct TestChart {
     pub candles: Vec<Kline>,
     pub visible_range: Option<(i64, i64)>,
     pub theme: ChartTheme,
+    pub replay: Option<i64>,
     /// The scripts on it, and their runs.
     pub instances: Vec<PineInstance>,
     pub runs: ChartRuns,
@@ -80,6 +81,7 @@ impl TestChart {
             candles,
             visible_range: None,
             theme: ChartTheme::DARK,
+            replay: None,
             instances: Vec::new(),
             runs: ChartRuns::default(),
         }
@@ -123,6 +125,7 @@ impl TestChart {
             candles: &self.candles,
             visible_range: self.visible_range,
             theme: self.theme,
+            replay: self.replay,
         }
     }
 }

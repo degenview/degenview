@@ -511,6 +511,16 @@ fn panning_makes_only_a_script_that_reads_the_range_stale() {
     assert_eq!(before_plain, identity(&mut rig, SOURCE));
 }
 
+#[test]
+fn moving_a_replay_makes_a_profile_stale() {
+    let mut rig = Rig::new("profiler-replay");
+    rig.manager.cmds.push(Cmd::ProfilerToggle);
+    until(&mut rig, "a profile", |s| *s == Status::Ready);
+    let at = rig.chart.candles[rig.chart.candles.len() - 1].open_time;
+    rig.chart.replay = Some(at);
+    until(&mut rig, "a stale profile", |s| *s == Status::Stale);
+}
+
 // MARK: Failures and the data they happened on
 
 const INPUT_FAILS: &str = "//@version=6

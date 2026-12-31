@@ -22,7 +22,7 @@ is described exactly, so a number on screen has one meaning.
 4. A profile belongs to the text, inputs, chart and history it was made for. Edit the script and
    it is **stale**: the column goes empty (its line numbers describe other text), and the tab keeps
    the old figures, dimmed, with a banner. Change an input, the symbol, data source, timeframe or
-   theme, or have the history start elsewhere (more bars loaded), and it is stale too, but the text
+   theme, or have the history start elsewhere (more bars loaded), or move a bar replay, and it is stale too, but the text
    is the same, so the marks stay on the column, faded, and rows of the list still go to their
    lines. For a script that reads `chart.left_visible_bar_time` or
    `chart.right_visible_bar_time`, panning or zooming the chart does the same. The market moving on
@@ -174,7 +174,7 @@ chart's scripts run over, cut at a replay), with that chart's symbol and timefra
 the script's instance on it, else the declared defaults: the same scope as the debugger. It is not the
 run of the instance already applied to the chart, whose text can be different. Each profile records
 what was chosen for the run: the text, the inputs, the symbol, data source and timeframe, where the
-history starts (its first candle), the theme (`chart.bg_color`) and, for a script that reads it, the
+history starts (its first candle), where a replay has got to, the theme (`chart.bg_color`) and, for a script that reads it, the
 visible range (also what the run is given, so a branch on `chart.left_visible_bar_time` runs as it
 does on the chart). It is stale as soon as any of them changes. Live data is deliberately not part
 of it. The key is made of numbers (`ProfileKey` is `Copy`), so asking for it every frame while the

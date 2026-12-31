@@ -260,7 +260,6 @@ impl ChartWorkspace {
             return;
         }
         let focused = self.resolved_focused_id();
-        let cut = self.replay.cut_ms();
         let shared_timeframe = self.shared_timeframe;
         let Some(studio) = self.code_editor.studio.as_deref_mut() else {
             return;
@@ -274,7 +273,8 @@ impl ChartWorkspace {
             return;
         };
         let card = &chart.chart;
-        let candles = displayed_candles(&chart.candles, cut);
+        let replay = self.replay.cut_for(chart, shared_timeframe);
+        let candles = displayed_candles(&chart.candles, replay);
         card.with_script_bars(
             &chart.symbol,
             chart.source,
@@ -289,6 +289,7 @@ impl ChartWorkspace {
                     candles: bars,
                     visible_range: card.visible_open_range(bars),
                     theme: card.script_theme(),
+                    replay,
                 };
                 studio.set_chart_bars(Some(bars), card.pine_instances());
             },
