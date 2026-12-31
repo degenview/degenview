@@ -6516,7 +6516,7 @@ fn gross_loss_percent_is_the_losses_over_the_initial_capital() {
     assert!((value(&session, "pct").number().unwrap() - 4.0).abs() < 1e-9);
 }
 
-/// Runs a strategy `body` (after its declaration, 1 unit per entry) over bars at `prices`.
+/// Runs a strategy `body` after its `declaration`, which sets the order size, over bars at `prices`.
 fn run_priced_strategy(declaration: &str, body: &str, prices: &[f64]) -> Session {
     let source = format!("//@version=6\n{declaration}\n{body}");
     let program = compiler::compile(&source, Limits::default(), &NoLibraries);
