@@ -549,22 +549,10 @@ mod tests {
     use super::*;
     use crate::model::editor_theme::{Rgba, contrast::contrast_ratio};
     use crate::ui::render_tests::Screen;
-    use eframe::egui::{Color32, Shape, vec2};
+    use eframe::egui::{Color32, vec2};
 
     /// The colour the header writes `words` in.
     fn ink_of(card: &ChartCard, symbol: &str, source: DataSource, words: &str) -> Color32 {
-        fn find(shape: &Shape, words: &str) -> Option<Color32> {
-            match shape {
-                Shape::Vec(shapes) => shapes.iter().find_map(|shape| find(shape, words)),
-                Shape::Text(text) if text.galley.text() == words => {
-                    let own = text.galley.job.sections.first().map(|s| s.format.color);
-                    text.override_text_color
-                        .or(own.filter(|color| *color != Color32::PLACEHOLDER))
-                        .or(Some(text.fallback_color))
-                }
-                _ => None,
-            }
-        }
         let mut screen = Screen::new(vec2(800.0, 100.0));
         let mut draw = |ui: &mut egui::Ui| {
             card.header(
@@ -581,10 +569,7 @@ mod tests {
         };
         screen.run(Vec::new(), &mut draw);
         let output = screen.run(Vec::new(), &mut draw);
-        output
-            .shapes
-            .iter()
-            .find_map(|clipped| find(&clipped.shape, words))
+        super::super::canvas_tests::text_ink(&output.shapes, words)
             .unwrap_or_else(|| panic!("{words} is not written"))
     }
 
@@ -594,7 +579,9 @@ mod tests {
         let late = "AAPL270115C00200000";
         for background in [[255, 255, 255, 255], [0, 0, 0, 255], [128, 128, 128, 255]] {
             let mut card = ChartCard::default();
+            card.set_timeframe(Timeframe::HOUR_1);
             card.appearance_mut().canvas.background.solid = Some(background);
+            let context = card.header_contexts(DataSource::Binance).swap_remove(0);
             let rgba = |color: Color32| {
                 let [r, g, b, a] = color.to_srgba_unmultiplied();
                 Rgba::new(r, g, b, a)
@@ -603,6 +590,7 @@ mod tests {
             let fill = Rgba::new(r, g, b, a);
             for (symbol, source, words) in [
                 ("BTCUSDT", DataSource::Binance, "BTCUSDT"),
+                ("BTCUSDT", DataSource::Binance, context.as_str()),
                 (late, DataSource::Yahoo, "15 min delayed"),
             ] {
                 let ink = ink_of(&card, symbol, source, words);

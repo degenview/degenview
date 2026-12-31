@@ -169,8 +169,8 @@ here the row stays enabled and a pinned range survives a mode change, as the sec
 A small button sits where the price axis meets the time axis (`ui::chart::scale_menu`): the cell right of
 the plot and under it, centred, 20 pt (smaller in a tight cell, absent when the cell cannot hold it,
 the chart has no plot, or the card is a script preview). It is drawn in the primary text ink instead of the muted one when the
-mode is not Regular (a control, so no accent colour). At rest it has the axis labels' colour, and its strong ink and hover fill
-read on the chart's own background (`theme::ControlInk`), not on the app theme's; the session button beside it is the same. It opens a menu in the shared kit style (`kit::menu_popup`, `menu_scope`,
+mode is not Regular (a control, so no accent colour). At rest it has the axis labels' colour where that reads on the chart's own
+background, else a shade that does; its strong ink and hover fill read there too (`theme::ControlInk::beside`); the session button beside it is the same. It opens a menu in the shared kit style (`kit::menu_popup`, `menu_scope`,
 `menu_row` with the check and shortcut slots): one row checked, Percent `⌥P` and Logarithmic `⌥L`
 (`Alt+P` / `Alt+L` elsewhere) in the muted shortcut slot. A pick closes the menu, makes that chart
 the focused one and goes to `ChartWorkspace::set_scale_mode`, as do the shortcuts and the price-axis

@@ -360,11 +360,7 @@ impl Overlays for LiveOverlays<'_> {
                 layout.full_rect.y_range(),
             )
             .at(cell.center().y);
-            // At rest they are written as the axis labels beside them are.
-            let inks = theme::ControlInk {
-                quiet: layout.style.text_color,
-                ..theme::ControlInk::on(behind)
-            };
+            let inks = theme::ControlInk::beside(layout.style.text_color, behind);
             if let Some(button) = self.card.session_button(data.symbol, data.source) {
                 let width = session_menu::width(self.ui.painter(), &button);
                 let left = cell.left() + 2.0;
