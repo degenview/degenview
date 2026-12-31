@@ -40,7 +40,8 @@ Read [Architecture](../architecture.md) before changing module boundaries or dat
   In tests the requests a workspace makes for candles stay unanswered and open no socket
   (`workspace/chart/requests.rs`): a provider's answer would replace the test's own candles. Ask
   for candles in a workspace through that module only, and hand the chart an answer when a test
-  needs one.
+  needs one. `WatchlistQuoteCoordinator::new` asks for no quotes in tests either; a test about
+  quotes uses `with_provider`.
 - **Errors.** Each layer owns typed errors. Branch on variants and reserve string errors for
   display at the edge. Most `thiserror` messages are display text. Market venues classify HTTP
   statuses and response envelopes once, at the endpoint, as `ProviderError { venue, via, kind }`.
