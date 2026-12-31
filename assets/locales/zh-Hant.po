@@ -28012,6 +28012,14 @@ msgstr "有錯誤時腳本無法執行。"
 msgid "A warning lets it run."
 msgstr "只有警告時腳本仍可執行。"
 
+#: src/ui/chart/settings/templates/mod.rs
+msgid "A template with that name already exists. Replacing it gives it this chart's current look. Charts that already use it keep theirs."
+msgstr "已存在同名範本。取代後，它會採用此圖表目前的外觀。已使用該範本的圖表保持各自的外觀。"
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "Replaced “{name}”."
+msgstr "已取代「{name}」。"
+
 #: src/ui/drawing/layer/menu.rs
 msgid "Mixed"
 msgstr "混合"
