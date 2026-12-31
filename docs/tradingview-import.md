@@ -251,6 +251,20 @@ most of its drawings were made on.
   says so.
 - **Indicators**: Volume, one EMA at a length the app offers, and Bollinger are native; others map to bundled Pine ones or to the
   user's own script, with default settings.
+  A saved chart holds only an indicator's id, never its name (`metaInfo` is a bare string; seen in
+  the charts published script pages embed, December 2026). `parse::study_name` reads the name from it:
+
+  | Id | Named |
+  | --- | --- |
+  | `RSI@tv-basicstudies-274`, `CumulativeVolumeDelta@…` | The id, in words |
+  | `Script$STD;Ichimoku%1Cloud@tv-scripting-101[v.33.0]` | TradingView's own Pine: the id, with `%1`, `%` and `_` as spaces |
+  | `Script$USER;<hex>@…` | The account's own: its title from the saved list or its source, else "scripts of your own" |
+  | `Script$PUB;<hex>@…` | "Community scripts". Invite-only ones look the same |
+  | `Script$STD;Fund_…`, `Internal$STD;Fund_…`, `STD;CryptoFund_…`, `Script$EDGR;…` | "Financial metrics" (`EDGR` was not seen) |
+
+  Those without a name are counted by kind, each script once however many charts have it
+  (`LeftOut::UnnamedIndicators`), and no line of a layout's list repeats. Dividends, splits, earnings
+  and roll dates (source ids `ESD$TV_…`) are on every chart and are no indicators: they are not listed.
 - **Nothing is replaced.** A taken name gets a number.
 
 Everything left out is listed per item in the preview (`LeftOut`). So are drawings that come over

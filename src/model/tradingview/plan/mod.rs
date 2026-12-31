@@ -11,7 +11,7 @@ pub use drawings::{PlannedGlobal, PlannedShared};
 
 pub use mapping::{Mappings, Market, Match, Unmatched, Usage};
 
-use super::library::{Library, WatchRow};
+use super::library::{Library, StudyKind, WatchRow};
 use crate::model::ChartSyncSettings;
 use crate::model::pine::script_name;
 use crate::model::tradingview::TvSymbol;
@@ -290,12 +290,14 @@ pub enum LeftOut {
     /// Drawings whose text was cut to DegenView's limit.
     CutText(usize),
     Indicator(String),
+    /// Different indicators whose names are not known, by whose they are.
+    UnnamedIndicators(StudyKind, usize),
     /// An indicator is brought over with DegenView's settings, not TradingView's.
     IndicatorSettings(String),
     /// Charts TradingView keeps but its grid does not show.
     HiddenCharts(usize),
     /// A chart type DegenView does not draw.
-    ChartStyle(i64),
+    ChartStyle,
     /// An interval that is not a length of time (ticks, ranges).
     Interval(String),
     /// A watchlist's markets with no match.
@@ -342,7 +344,7 @@ impl LeftOut {
             Self::StandIn { .. }
             | Self::CutText(_)
             | Self::IndicatorSettings(_)
-            | Self::ChartStyle(_)
+            | Self::ChartStyle
             | Self::Interval(_)
             | Self::Unserved { .. }
             | Self::SameMarket(_)
@@ -364,6 +366,7 @@ impl LeftOut {
             | Self::PositionsWithoutPriceStep(_)
             | Self::BrokenDrawings(_)
             | Self::Indicator(_)
+            | Self::UnnamedIndicators(..)
             | Self::HiddenCharts(_)
             | Self::Markets(_)
             | Self::NoMarket

@@ -18528,6 +18528,30 @@ msgid "The {interval} interval isn’t a timeframe here"
 msgstr "{interval} इंटरवल यहाँ कोई टाइमफ़्रेम नहीं है"
 
 #: src/ui/tradingview/words.rs
+msgid "{count} script of your own"
+msgid_plural "{count} scripts of your own"
+msgstr[0] "आपकी अपनी {count} स्क्रिप्ट"
+msgstr[1] "आपकी अपनी {count} स्क्रिप्ट"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} community script"
+msgid_plural "{count} community scripts"
+msgstr[0] "{count} कम्युनिटी स्क्रिप्ट"
+msgstr[1] "{count} कम्युनिटी स्क्रिप्ट"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} financial metric"
+msgid_plural "{count} financial metrics"
+msgstr[0] "{count} वित्तीय आँकड़ा"
+msgstr[1] "{count} वित्तीय आँकड़े"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator whose name isn’t known"
+msgid_plural "{count} indicators whose names aren’t known"
+msgstr[0] "{count} इंडिकेटर, जिसका नाम पता नहीं है"
+msgstr[1] "{count} इंडिकेटर, जिनके नाम पता नहीं हैं"
+
+#: src/ui/tradingview/words.rs
 msgid "The {name} indicator"
 msgstr "{name} इंडिकेटर"
 

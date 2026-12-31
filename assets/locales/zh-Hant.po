@@ -19269,6 +19269,26 @@ msgid "The {interval} interval isn’t a timeframe here"
 msgstr "{interval} 週期在這裡不是可用的週期"
 
 #: src/ui/tradingview/words.rs
+msgid "{count} script of your own"
+msgid_plural "{count} scripts of your own"
+msgstr[0] "{count} 個你自己的腳本"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} community script"
+msgid_plural "{count} community scripts"
+msgstr[0] "{count} 個社群腳本"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} financial metric"
+msgid_plural "{count} financial metrics"
+msgstr[0] "{count} 個財務指標"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator whose name isn’t known"
+msgid_plural "{count} indicators whose names aren’t known"
+msgstr[0] "{count} 個名稱未知的指標"
+
+#: src/ui/tradingview/words.rs
 msgid "The {name} indicator"
 msgstr "{name} 指標"
 

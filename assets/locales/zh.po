@@ -22542,6 +22542,26 @@ msgstr "窗口时长必须是整数分钟。"
 msgid "The {interval} interval isn’t a timeframe here"
 msgstr "{interval} 周期在这里不是可用的时间周期"
 
+#: src/ui/tradingview/words.rs
+msgid "{count} script of your own"
+msgid_plural "{count} scripts of your own"
+msgstr[0] "{count} 个你自己的脚本"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} community script"
+msgid_plural "{count} community scripts"
+msgstr[0] "{count} 个社区脚本"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} financial metric"
+msgid_plural "{count} financial metrics"
+msgstr[0] "{count} 个财务指标"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator whose name isn’t known"
+msgid_plural "{count} indicators whose names aren’t known"
+msgstr[0] "{count} 个名称未知的指标"
+
 msgid "The {name} indicator"
 msgstr "{name} 指标"
 

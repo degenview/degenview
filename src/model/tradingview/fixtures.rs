@@ -110,6 +110,42 @@ fn main_series(symbol: &str, interval: &str) -> Value {
     })
 }
 
+/// An indicator as a saved chart holds it: its id is all that says which it is.
+pub fn study(id: &str) -> Value {
+    json!({
+        "type": "Study",
+        "id": "3dmk0v",
+        "zorder": -250000,
+        "ownFirstValue": null,
+        "metaInfo": id,
+        "state": {"inputs": {"in_0": 14, "__fast_calc": false}, "visible": true, "precision": "default"},
+    })
+}
+
+/// A layout of two charts side by side with these indicators.
+pub fn layout_with_studies(layout: &str, at_ms: i64, first: &[&str], second: &[&str]) -> Fetched {
+    let chart = |symbol, ids: &[&str]| {
+        let mut sources = vec![
+            main_series(symbol, "60"),
+            // TradingView keeps its own events on every chart as if they were indicators.
+            json!({"type": "study_BarSetContinuousRollDates", "id": "ESD$TV_ROLLDATES",
+                   "metaInfo": "BarSetContinuousRollDates@tv-corestudies-54",
+                   "state": {"inputs": {"currenttime": "now"}}}),
+            json!({"type": "study_Dividends", "id": "ESD$TV_DIVIDENDS",
+                   "metaInfo": "Dividends@tv-basicstudies-295",
+                   "state": {"inputs": {"currenttime": "now"}}}),
+        ];
+        sources.extend(ids.iter().map(|id| study(id)));
+        json!({"panes": [{"sources": sources}]})
+    };
+    let content = json!({
+        "name": "Scripts",
+        "layout": "2h",
+        "charts": [chart("BINANCE:BTCUSDT", first), chart("BITFINEX:ETHUSD", second)],
+    });
+    page_response(layout, at_ms, &content)
+}
+
 /// A two-column layout with a third, hidden chart.
 pub fn layout_page(layout: &str, at_ms: i64) -> Fetched {
     let content = json!({
@@ -127,6 +163,11 @@ pub fn layout_page(layout: &str, at_ms: i64) -> Fetched {
             {"panes": [{"sources": [main_series("NASDAQ:AAPL", "D")]}]},
         ],
     });
+    page_response(layout, at_ms, &content)
+}
+
+/// The page of a layout with this content.
+fn page_response(layout: &str, at_ms: i64, content: &Value) -> Fetched {
     Fetched {
         at_ms,
         folder: 0,

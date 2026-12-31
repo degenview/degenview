@@ -137,11 +137,40 @@ pub struct LayoutChart {
 /// An indicator on a chart.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Study {
-    /// TradingView's id without the version (`RSI@tv-basicstudies`), or a user script's id.
+    /// TradingView's id: a built-in's without the version (`RSI@tv-basicstudies`), a script's as
+    /// stored (`Script$USER;<hex>@tv-scripting-101[v.1.0]`).
     pub id: String,
-    pub name: String,
+    pub name: StudyName,
     /// Its `length` input, when it has one.
     pub length: Option<u32>,
+}
+
+impl Study {
+    /// The script it runs, as the script lists name it (`USER;<hex>`); a built-in's own id.
+    pub fn script_id(&self) -> &str {
+        let study = self.id.split('@').next().unwrap_or(&self.id);
+        study.split_once('$').map_or(study, |(_, script)| script)
+    }
+}
+
+/// What an indicator is called. A chart stores only its id, which names TradingView's own
+/// indicators and is a meaningless number for everybody else's.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum StudyName {
+    Known(String),
+    Unknown(StudyKind),
+}
+
+/// Whose indicator it is, for one whose name TradingView's data does not have.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum StudyKind {
+    /// The account's own script.
+    Own,
+    /// A published script, invite-only ones included: the id does not tell them apart.
+    Community,
+    /// A company's or coin's figure, such as its revenue.
+    Financial,
+    Other,
 }
 
 /// A watchlist: its markets under their section titles, in order.

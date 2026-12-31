@@ -701,3 +701,59 @@ fn a_drawing_that_changed_mode_is_where_it_was_seen_last() {
     assert!(back.global.drawings.is_empty());
     assert_eq!(back.layouts[0].drawings[0].reach, Some(Reach::Layout));
 }
+
+#[test]
+fn indicators_left_out_are_named_and_said_once() {
+    const TITLED: &str = "Script$USER;aaaa56789abcdef0123456789abcdef0@tv-scripting-101[v.4.0]";
+    const NEWER: &str = "Script$USER;aaaa56789abcdef0123456789abcdef0@tv-scripting-101[v.5.0]";
+    const UNTITLED: &str = "Script$USER;bbbb56789abcdef0123456789abcdef0@tv-scripting-101[v.1.0]";
+    const OTHER: &str = "Script$USER;cccc56789abcdef0123456789abcdef0@tv-scripting-101[v.1.0]";
+    const PUBLIC: &str = "Script$PUB;h2EL3ALo2d1FnVNCDruYNEJPGnQW1xGp@tv-scripting-101[v.3.0]";
+    const ICHIMOKU: &str = "Script$STD;Ichimoku%1Cloud@tv-scripting-101[v.33.0]";
+    let saved = serde_json::json!([
+        {"scriptIdPart": "USER;aaaa56789abcdef0123456789abcdef0", "scriptName": "Session levels"},
+    ]);
+    let library = parse::library(vec![
+        fixtures::layout_with_studies(
+            "Ab",
+            10,
+            &[TITLED, UNTITLED, UNTITLED, PUBLIC, ICHIMOKU],
+            &[UNTITLED, OTHER, NEWER, ICHIMOKU],
+        ),
+        parse::Fetched {
+            at_ms: 20,
+            folder: 0,
+            document: parse::Document::SavedScripts {
+                json: saved.to_string(),
+            },
+        },
+    ]);
+    assert_eq!(
+        first_layout(&library, &mapped()).left_out,
+        [
+            LeftOut::Indicator("Session levels".into()),
+            LeftOut::Indicator("Ichimoku Cloud".into()),
+            LeftOut::UnnamedIndicators(StudyKind::Own, 2),
+            LeftOut::UnnamedIndicators(StudyKind::Community, 1),
+        ]
+    );
+}
+
+#[test]
+fn an_own_script_added_to_two_charts_is_said_once() {
+    let mut documents = fixtures::documents();
+    documents.retain(|fetched| !matches!(fetched.document, parse::Document::LayoutPage { .. }));
+    let script = "Script$USER;abc@tv-scripting-101[v.12.0]";
+    documents.push(fixtures::layout_with_studies(
+        "Ab",
+        10,
+        &[script],
+        &[script],
+    ));
+    let layout = first_layout(&parse::library(documents), &mapped());
+    assert_eq!(layout.own_scripts.len(), 2, "one on each chart");
+    assert_eq!(
+        layout.left_out,
+        [LeftOut::IndicatorSettings("My bands".into())]
+    );
+}

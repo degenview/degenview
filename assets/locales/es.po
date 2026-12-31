@@ -22729,6 +22729,30 @@ msgstr "La ventana debe ser un número entero de minutos."
 msgid "The {interval} interval isn’t a timeframe here"
 msgstr "El intervalo {interval} no es una temporalidad aquí"
 
+#: src/ui/tradingview/words.rs
+msgid "{count} script of your own"
+msgid_plural "{count} scripts of your own"
+msgstr[0] "{count} script tuyo"
+msgstr[1] "{count} scripts tuyos"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} community script"
+msgid_plural "{count} community scripts"
+msgstr[0] "{count} script de la comunidad"
+msgstr[1] "{count} scripts de la comunidad"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} financial metric"
+msgid_plural "{count} financial metrics"
+msgstr[0] "{count} dato financiero"
+msgstr[1] "{count} datos financieros"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator whose name isn’t known"
+msgid_plural "{count} indicators whose names aren’t known"
+msgstr[0] "{count} indicador cuyo nombre no se conoce"
+msgstr[1] "{count} indicadores cuyos nombres no se conocen"
+
 msgid "The {name} indicator"
 msgstr "El indicador {name}"
 

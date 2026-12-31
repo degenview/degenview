@@ -20372,6 +20372,34 @@ msgid "The {interval} interval isn’t a timeframe here"
 msgstr "Ten {interval} nie jest interwałem tutaj"
 
 #: src/ui/tradingview/words.rs
+msgid "{count} script of your own"
+msgid_plural "{count} scripts of your own"
+msgstr[0] "{count} własny skrypt"
+msgstr[1] "{count} własne skrypty"
+msgstr[2] "{count} własnych skryptów"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} community script"
+msgid_plural "{count} community scripts"
+msgstr[0] "{count} skrypt społeczności"
+msgstr[1] "{count} skrypty społeczności"
+msgstr[2] "{count} skryptów społeczności"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} financial metric"
+msgid_plural "{count} financial metrics"
+msgstr[0] "{count} wskaźnik finansowy"
+msgstr[1] "{count} wskaźniki finansowe"
+msgstr[2] "{count} wskaźników finansowych"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator whose name isn’t known"
+msgid_plural "{count} indicators whose names aren’t known"
+msgstr[0] "{count} wskaźnik o nieznanej nazwie"
+msgstr[1] "{count} wskaźniki o nieznanych nazwach"
+msgstr[2] "{count} wskaźników o nieznanych nazwach"
+
+#: src/ui/tradingview/words.rs
 msgid "The {name} indicator"
 msgstr "Wskaźnik {name}"
 

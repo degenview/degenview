@@ -1,6 +1,7 @@
 //! What the TradingView import's sheets say. Pure, so the words are tested without drawing.
 
 use crate::i18n::{tr, tr_n};
+use crate::model::tradingview::library::StudyKind;
 use crate::model::tradingview::plan::{LeftOut, Unmatched, Usage};
 
 /// The things of a list as one line: `OKX \u{00B7} 3 drawings`.
@@ -139,6 +140,30 @@ pub fn left_out(entry: &LeftOut) -> String {
             "Text of {count} drawings is shortened"
         ),
         LeftOut::Indicator(name) => tr!("The {name} indicator", name = name.as_str()),
+        LeftOut::UnnamedIndicators(kind, count) => match kind {
+            StudyKind::Own => tr_n!(
+                *count,
+                "{count} script of your own",
+                "{count} scripts of your own"
+            ),
+            StudyKind::Community => {
+                tr_n!(
+                    *count,
+                    "{count} community script",
+                    "{count} community scripts"
+                )
+            }
+            StudyKind::Financial => tr_n!(
+                *count,
+                "{count} financial metric",
+                "{count} financial metrics"
+            ),
+            StudyKind::Other => tr_n!(
+                *count,
+                "{count} indicator whose name isn\u{2019}t known",
+                "{count} indicators whose names aren\u{2019}t known"
+            ),
+        },
         LeftOut::IndicatorSettings(name) => tr!(
             "{name} is added with its default settings",
             name = name.as_str()
@@ -148,7 +173,7 @@ pub fn left_out(entry: &LeftOut) -> String {
             "{count} chart TradingView keeps but doesn\u{2019}t show",
             "{count} charts TradingView keeps but doesn\u{2019}t show"
         ),
-        LeftOut::ChartStyle(_) => {
+        LeftOut::ChartStyle => {
             tr!("A chart type DegenView doesn\u{2019}t draw: your usual one is used").to_owned()
         }
         LeftOut::Unserved { source, timeframe } => tr!(

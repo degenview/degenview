@@ -57,7 +57,17 @@ fn frame(name: &str, view: &View<'_>) {
 #[test]
 #[ignore = "writes images for a person to look at"]
 fn tradingview_gallery() {
-    let library = parse::library(fixtures::documents());
+    let mut documents = fixtures::documents();
+    let own = "Script$USER;0da44afbdcd242d0b3322444912e3157@tv-scripting-101[v.4.0]";
+    let community = "Script$PUB;h2EL3ALo2d1FnVNCDruYNEJPGnQW1xGp@tv-scripting-101[v.3.0]";
+    let standard = "Script$STD;Ichimoku%1Cloud@tv-scripting-101[v.33.0]";
+    documents.push(fixtures::layout_with_studies(
+        "Cd",
+        90,
+        &[own, own, community, standard],
+        &[own, standard],
+    ));
+    let library = parse::library(documents);
     let selection = plan::Selection::all(&library);
     let mut mappings = plan::Mappings::default();
     let symbol = |text: &str| TvSymbol::read(text).unwrap();

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 2,
+    "text": {
+      "en": "Import from TradingView names the indicators it leaves out instead of showing internal codes, and lists each only once for a layout.",
+      "de": "Der Import aus TradingView nennt die Indikatoren, die er weglässt, beim Namen, statt interne Codes zu zeigen, und führt jeden pro Layout nur einmal auf.",
+      "es": "La importación desde TradingView llama por su nombre a los indicadores que deja fuera en lugar de mostrar códigos internos, y enumera cada uno una sola vez por diseño.",
+      "hi": "TradingView से इंपोर्ट अब छोड़े गए इंडिकेटर के नाम दिखाता है, अंदरूनी कोड नहीं, और हर लेआउट में हर इंडिकेटर को केवल एक बार गिनाता है।",
+      "pl": "Import z TradingView podaje nazwy pomijanych wskaźników zamiast wewnętrznych kodów i wymienia każdy z nich tylko raz w danym układzie.",
+      "ru": "Импорт из TradingView показывает названия пропущенных индикаторов вместо внутренних кодов и перечисляет каждый только один раз для макета.",
+      "zh": "从 TradingView 导入时，未导入的指标会显示名称而不是内部代码，并且每个布局中只列出一次。",
+      "zh-Hant": "從 TradingView 匯入時，未匯入的指標會顯示名稱而不是內部代碼，而且每個版面配置中只列出一次。"
+    }
+  }
+]
