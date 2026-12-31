@@ -38,6 +38,9 @@ pub struct SheetState {
     /// What the draft was worked out against in the last frame, for the chart. None while the venue
     /// takes no exits with an order or no order can be typed.
     pub(super) worked: Option<Worked>,
+    /// What an order that was placed left on the sheet ([`TradeDraft::key`]). Until something is
+    /// typed the chart draws no draft: it would lie on the placed order and pass for a part of it.
+    pub(super) left_over: Option<String>,
     pub(super) preview: PreviewSlot,
     pub(super) stage: Stage,
     pub(super) notice: Option<(String, bool, Instant)>,
@@ -61,6 +64,7 @@ impl Default for SheetState {
             snap_prices: false,
             level: 0,
             worked: None,
+            left_over: None,
             preview: PreviewSlot::default(),
             stage: Stage::Editing,
             notice: None,
@@ -90,6 +94,7 @@ impl SheetState {
         };
         self.draft.type_like(&typed_before);
         self.level = 0;
+        self.left_over = None;
         self.prefilled = price.is_some();
         // A clicked price is a raw float: it goes onto the market's tick once the market is known.
         self.snap_prices = price.is_some();
@@ -100,6 +105,11 @@ impl SheetState {
     #[cfg(test)]
     pub(crate) fn button_enabled_for_test(&self) -> bool {
         self.button_enabled
+    }
+
+    #[cfg(test)]
+    pub(crate) fn market_for_test(&self) -> Option<MarketRef> {
+        self.market.clone()
     }
 
     /// The prices are typed, so the sheet need not fill one in from the market.
@@ -165,6 +175,7 @@ impl SheetState {
             self.draft.clear_amounts();
             self.level = 0;
         }
+        self.left_over = None;
         self.market = Some(market.clone());
         self.venue = Some(venue);
         self.prefilled = false;
@@ -210,6 +221,7 @@ impl SheetState {
                 // The order is on its way: what was typed for it is done with, the side and prices stay.
                 self.draft.clear_amounts();
                 self.level = 0;
+                self.left_over = Some(self.draft.key());
                 self.say(tr!("Order placed."), false);
             }
             Err(text) => self.say(text, true),

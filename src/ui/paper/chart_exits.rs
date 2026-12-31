@@ -258,16 +258,15 @@ enum Moved {
     Back(Option<f64>),
 }
 
-/// Draws the order being typed and its exits, and returns what the user did to them.
-pub(super) fn show_draft(
-    ui: &mut Ui,
+/// The ways from the draft's entry to its exits, shaded: under every marker.
+pub(super) fn paint_draft_zones(
+    painter: &egui::Painter,
     plot: Rect,
     scale: &PriceScale,
     draft: &DraftOverlay,
-) -> Vec<DraftAction> {
-    let mut actions = Vec::new();
+) {
+    let painter = painter.with_clip_rect(plot);
     let entry_y = scale.y(draft.entry);
-    let painter = ui.painter().with_clip_rect(plot);
     for role in ROLES {
         // Levels overlap: the way to the farthest is shaded once.
         let farthest = draft
@@ -280,6 +279,18 @@ pub(super) fn show_draft(
             paint_zone(&painter, plot, entry_y, y, role);
         }
     }
+}
+
+/// Draws the order being typed and its exits, and returns what the user did to them and where the
+/// order's pill is.
+pub(super) fn show_draft(
+    ui: &mut Ui,
+    plot: Rect,
+    scale: &PriceScale,
+    draft: &DraftOverlay,
+) -> (Vec<DraftAction>, Rect) {
+    let mut actions = Vec::new();
+    let entry_y = scale.y(draft.entry);
 
     let id = Id::unique("paper-draft");
     let (side, tint) = if draft.is_buy {
@@ -306,48 +317,79 @@ pub(super) fn show_draft(
     for (level, exits) in draft.levels.iter().enumerate() {
         for role in ROLES {
             let id = Id::unique(("paper-draft-exit", level, role));
-            let exit = exits.exit(role);
-            let higher = is_higher(draft.is_buy, role);
-            let drag = if let Some(exit) = exit {
-                let pill = Pill {
-                    tag: role.badge_text().to_owned(),
-                    tint: role_tint(role),
-                    text: exit.size.clone(),
-                    pnl: exit.amount.clone().map(|text| (text, role_tint(role))),
-                    close_label: remove_label(role).to_owned(),
-                };
-                let result = marker(ui, plot, scale.y(exit.price), &pill, id, true);
-                if result.closed {
-                    actions.push(DraftAction::Exit {
-                        level,
-                        role,
-                        price: None,
-                    });
-                    continue;
-                }
-                result.drag
-            } else if level == draft.open_level {
-                let response = handle(ui, plot, result.rect, higher != scale.inverted, role, id);
-                if response.clicked() {
-                    actions.push(DraftAction::AddExit { level, role });
-                    continue;
-                }
-                drag_of(&response, plot)
-            } else {
+            let Some(exit) = exits.exit(role) else {
                 continue;
             };
-            let price = match draft_drag(ui, id, &drag, exit.map(|exit| exit.price)) {
-                Some(Moved::To(y)) => {
-                    Some(kept_beyond(draft.entry, scale.price(y), higher, draft.tick))
-                        .filter(|price| *price > 0.0)
-                }
-                Some(Moved::Back(price)) => price,
-                None => continue,
+            let pill = Pill {
+                tag: role.badge_text().to_owned(),
+                tint: role_tint(role),
+                text: exit.size.clone(),
+                pnl: exit.amount.clone().map(|text| (text, role_tint(role))),
+                close_label: remove_label(role).to_owned(),
             };
-            actions.push(DraftAction::Exit { level, role, price });
+            let line = marker(ui, plot, scale.y(exit.price), &pill, id, true);
+            if line.closed {
+                actions.push(DraftAction::Exit {
+                    level,
+                    role,
+                    price: None,
+                });
+            } else {
+                let set = (level, role, Some(exit.price));
+                actions.extend(drag_draft_exit(ui, scale, draft, set, id, &line.drag));
+            }
+        }
+    }
+    (actions, result.rect)
+}
+
+/// The handles for the exits the open level of the draft does not have.
+pub(super) fn show_draft_handles(
+    ui: &mut Ui,
+    plot: Rect,
+    scale: &PriceScale,
+    draft: &DraftOverlay,
+    pill: Rect,
+) -> Vec<DraftAction> {
+    let mut actions = Vec::new();
+    let level = draft.open_level;
+    let Some(exits) = draft.levels.get(level) else {
+        return actions;
+    };
+    for role in ROLES {
+        if exits.exit(role).is_some() {
+            continue;
+        }
+        let id = Id::unique(("paper-draft-exit", level, role));
+        let above = is_higher(draft.is_buy, role) != scale.inverted;
+        let response = handle(ui, plot, pill, above, role, id);
+        if response.clicked() {
+            actions.push(DraftAction::AddExit { level, role });
+        } else {
+            let drag = drag_of(&response, plot);
+            let set = (level, role, None);
+            actions.extend(drag_draft_exit(ui, scale, draft, set, id, &drag));
         }
     }
     actions
+}
+
+/// What a drag of the draft's exit under `id` sets it to; `price` is where it stands.
+fn drag_draft_exit(
+    ui: &Ui,
+    scale: &PriceScale,
+    draft: &DraftOverlay,
+    (level, role, price): (usize, PaperOrderRole, Option<f64>),
+    id: Id,
+    drag: &Drag,
+) -> Option<DraftAction> {
+    let higher = is_higher(draft.is_buy, role);
+    let price = match draft_drag(ui, id, drag, price)? {
+        Moved::To(y) => Some(kept_beyond(draft.entry, scale.price(y), higher, draft.tick))
+            .filter(|price| *price > 0.0),
+        Moved::Back(price) => price,
+    };
+    Some(DraftAction::Exit { level, role, price })
 }
 
 fn remove_label(role: PaperOrderRole) -> &'static str {
@@ -420,6 +462,16 @@ pub(super) fn exit_outcome(
     Some((entry.price, entry.amount(price, order.remaining_quantity())))
 }
 
+fn order_entry(order: &PaperOrder, currency: PaperCurrency) -> Option<Entry<'_>> {
+    let price = order.expected_price()?;
+    (order.role == PaperOrderRole::Entry).then_some(Entry {
+        price,
+        is_buy: order.side == PaperOrderSide::Buy,
+        instrument: &order.instrument,
+        currency,
+    })
+}
+
 fn position_entry(position: &PaperPosition, currency: PaperCurrency) -> Entry<'_> {
     Entry {
         price: position.average_entry_price,
@@ -429,28 +481,17 @@ fn position_entry(position: &PaperPosition, currency: PaperCurrency) -> Entry<'_
     }
 }
 
-/// The exits an order that has not filled carries. They are drawn as its lines, and one it does not
-/// have is a handle while the pointer is at its pill.
+/// The exits an order that has not filled carries. They are drawn as its lines.
 pub(super) fn show_order_exits(
     ui: &mut Ui,
     plot: Rect,
     scale: &PriceScale,
     order: &PaperOrder,
-    marker_at: &MarkerResult,
     input: &PaperOverlayInput,
 ) -> Vec<PaperOverlayAction> {
     let mut actions = Vec::new();
-    let Some(price) = order.expected_price() else {
+    let Some(entry) = order_entry(order, input.currency) else {
         return actions;
-    };
-    if order.role != PaperOrderRole::Entry {
-        return actions;
-    }
-    let entry = Entry {
-        price,
-        is_buy: order.side == PaperOrderSide::Buy,
-        instrument: &order.instrument,
-        currency: input.currency,
     };
     let set = |level, role, price| PaperOverlayAction::SetOrderExit {
         order_id: order.id,
@@ -480,6 +521,22 @@ pub(super) fn show_order_exits(
             }
         }
     }
+    actions
+}
+
+/// The handles of an order that waits, for the exits it does not have.
+pub(super) fn show_order_handles(
+    ui: &mut Ui,
+    plot: Rect,
+    scale: &PriceScale,
+    order: &PaperOrder,
+    pill: Rect,
+    input: &PaperOverlayInput,
+) -> Vec<PaperOverlayAction> {
+    let mut actions = Vec::new();
+    let Some(entry) = order_entry(order, input.currency) else {
+        return actions;
+    };
     for role in ROLES {
         let without: f64 = if order.exits.is_empty() {
             order.original_quantity
@@ -492,10 +549,14 @@ pub(super) fn show_order_exits(
         };
         let id = Id::unique(("paper-order-exit", order.id, usize::MAX, role));
         if without > 0.0
-            && let Some(price) =
-                missing_exit(ui, plot, scale, &entry, (role, without), marker_at.rect, id)
+            && let Some(price) = missing_exit(ui, plot, scale, &entry, (role, without), pill, id)
         {
-            actions.push(set(None, role, Some(price)));
+            actions.push(PaperOverlayAction::SetOrderExit {
+                order_id: order.id,
+                level: None,
+                role,
+                price: Some(price),
+            });
         }
     }
     actions
@@ -507,7 +568,7 @@ pub(super) fn show_position_handles(
     plot: Rect,
     scale: &PriceScale,
     position: &PaperPosition,
-    marker_at: &MarkerResult,
+    pill: Rect,
     input: &PaperOverlayInput,
 ) -> Vec<PaperOverlayAction> {
     let entry = position_entry(position, input.currency);
@@ -522,8 +583,7 @@ pub(super) fn show_position_handles(
             role,
         ));
         if open > 0.0
-            && let Some(price) =
-                missing_exit(ui, plot, scale, &entry, (role, open), marker_at.rect, id)
+            && let Some(price) = missing_exit(ui, plot, scale, &entry, (role, open), pill, id)
         {
             actions.push(PaperOverlayAction::ProtectPosition {
                 account_id: position.account_id,
@@ -738,8 +798,9 @@ mod tests {
             match action {
                 DraftAction::Entry(price) => draft.entry = *price,
                 DraftAction::Exit { level, role, price } => {
+                    // The sheet puts it on the tick.
                     let exit = price.map(|price| DraftExit {
-                        price,
+                        price: (price / draft.tick).round() * draft.tick,
                         size: "2".to_owned(),
                         amount: Some("+$1.00".to_owned()),
                     });
@@ -882,6 +943,13 @@ mod tests {
                 price: 140.0
             }]
         );
+
+        // Another order's pill right below the position's does not cover the handle.
+        let mut other = order(PaperOrderRole::Entry, Vec::new());
+        other.side = PaperOrderSide::Sell;
+        other.limit_price = Some(112.0);
+        state.orders = vec![other];
+        assert_eq!(drag_placed(&state, id, 120.0).len(), 1);
 
         let mut stop = order(role, Vec::new());
         stop.kind = PaperOrderType::Stop;

@@ -34,10 +34,14 @@ fn kind_of(role: PaperOrderRole) -> Option<ExitKind> {
 
 impl SheetState {
     /// The order being typed, for the chart of `market`. None while the sheet is about another
-    /// market, has no price to draw at, or its order is already on its way.
+    /// market, has no price to draw at, its order is already on its way, or
+    /// nothing was typed since the last one was placed.
     pub fn chart_draft(&self, market: &MarketRef) -> Option<DraftOverlay> {
         let Worked { basis, currency } = self.worked.as_ref()?;
         if self.market.as_ref() != Some(market) || !matches!(self.stage, Stage::Editing) {
+            return None;
+        }
+        if self.left_over.as_ref() == Some(&self.draft.key()) {
             return None;
         }
         let entry = basis.entry?;

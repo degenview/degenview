@@ -283,7 +283,7 @@ mod tests {
             limit_price: limit,
             stop_price: None,
             time_in_force: PaperTimeInForce::GoodTilCanceled,
-            exits: PaperExitLevel::whole(1.0, Some(120.0), Some(50.0)),
+            exits: PaperExitLevel::whole(1.0, Some(120.0), Some(5.0)),
         };
         engine
             .submit(request(PaperOrderType::Market, None))

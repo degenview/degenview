@@ -287,6 +287,7 @@ pub(in crate::ui) fn show(
 ) -> (Vec<PaperOverlayAction>, Option<MarkerMenu>) {
     let mut actions = Vec::new();
     let mut menu = None;
+    let (mut position_pills, mut order_pills) = (Vec::new(), Vec::new());
     for entry in input.positions {
         let pill = position_pill(entry.position, entry.unrealized_pnl, input.currency);
         let y = scale.y(entry.position.average_entry_price);
@@ -310,11 +311,7 @@ pub(in crate::ui) fn show(
                 instrument_key: entry.position.instrument.key.clone(),
             });
         }
-        if input.shows_orders {
-            let set =
-                chart_exits::show_position_handles(ui, plot, scale, entry.position, &result, input);
-            actions.extend(set);
-        }
+        position_pills.push((entry.position, result.rect));
     }
     for order in input.orders {
         let Some(price) = marker_price(order) else {
@@ -357,9 +354,19 @@ pub(in crate::ui) fn show(
                 price,
             });
         }
-        actions.extend(chart_exits::show_order_exits(
-            ui, plot, scale, order, &result, input,
-        ));
+        actions.extend(chart_exits::show_order_exits(ui, plot, scale, order, input));
+        order_pills.push((order, result.rect));
+    }
+    // Handles last: at a pill with another right beside it they would lie under that one.
+    if input.shows_orders {
+        for (position, pill) in position_pills {
+            let set = chart_exits::show_position_handles(ui, plot, scale, position, pill, input);
+            actions.extend(set);
+        }
+    }
+    for (order, pill) in order_pills {
+        let set = chart_exits::show_order_handles(ui, plot, scale, order, pill, input);
+        actions.extend(set);
     }
     (actions, menu)
 }
@@ -664,35 +671,37 @@ impl PaperCardState {
         plot: Rect,
         scale: &PriceScale,
     ) -> PaperTouches {
-        let draft = self.draft.as_ref().map_or_else(Vec::new, |draft| {
-            chart_exits::show_draft(ui, plot, scale, draft)
-        });
-        if !self.show_markers || (self.positions.is_empty() && self.orders.is_empty()) {
-            return PaperTouches {
-                draft,
-                ..PaperTouches::default()
+        let mut touches = PaperTouches::default();
+        let mut draft_pill = None;
+        if let Some(draft) = &self.draft {
+            chart_exits::paint_draft_zones(ui.painter(), plot, scale, draft);
+            let (actions, pill) = chart_exits::show_draft(ui, plot, scale, draft);
+            touches.draft = actions;
+            draft_pill = Some((draft, pill));
+        }
+        if self.show_markers && !(self.positions.is_empty() && self.orders.is_empty()) {
+            let positions: Vec<OverlayPosition> = self
+                .positions
+                .iter()
+                .map(|(position, unrealized_pnl)| OverlayPosition {
+                    position,
+                    unrealized_pnl: *unrealized_pnl,
+                })
+                .collect();
+            let input = PaperOverlayInput {
+                positions: &positions,
+                orders: &self.orders,
+                currency: self.currency,
+                shows_orders: self.shows_orders,
             };
+            (touches.actions, touches.menu) = show(ui, plot, scale, &input);
         }
-        let positions: Vec<OverlayPosition> = self
-            .positions
-            .iter()
-            .map(|(position, unrealized_pnl)| OverlayPosition {
-                position,
-                unrealized_pnl: *unrealized_pnl,
-            })
-            .collect();
-        let input = PaperOverlayInput {
-            positions: &positions,
-            orders: &self.orders,
-            currency: self.currency,
-            shows_orders: self.shows_orders,
-        };
-        let (actions, menu) = show(ui, plot, scale, &input);
-        PaperTouches {
-            actions,
-            menu,
-            draft,
+        // The draft lies under what is placed, so it never hides a close mark; its handles do not.
+        if let Some((draft, pill)) = draft_pill {
+            let set = chart_exits::show_draft_handles(ui, plot, scale, draft, pill);
+            touches.draft.extend(set);
         }
+        touches
     }
 
     /// What a snapshot of the chart shows of the account: the markers, when the chart shows them.

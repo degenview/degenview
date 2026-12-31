@@ -851,6 +851,13 @@ fn a_size_by_risk_and_two_exit_levels_reach_the_account() {
         });
         assert!(!state.draft.exits.any_on());
         assert_eq!(state.draft.size.mode, SizeMode::RiskPercent);
+        // The chart shows the placed order alone until the next one is typed.
+        let market = state.market_for_test().expect("a market");
+        rig.frames(&mut screen, &mut state, venue, 2);
+        assert!(state.chart_draft(&market).is_none());
+        state.draft.price_text = "89000".to_owned();
+        rig.frames(&mut screen, &mut state, venue, 2);
+        assert!(state.chart_draft(&market).is_some());
         let host = rig.paper.lock().unwrap();
         let order = &host.snapshot().orders[0];
         assert!((order.original_quantity * 900.0 - 1_000.0).abs() < 0.01);
