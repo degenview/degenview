@@ -361,22 +361,6 @@ msgstr "\"{key}\" no es un color de {section} reconocido por esta versión."
 msgid "\"{section}\" is not an object, so none of it was read."
 msgstr "\"{section}\" no es un objeto, así que no se ha leído nada de él."
 
-#: src/model/liquidation/mod.rs
-msgid "$100K and up"
-msgstr "$100K o más"
-
-#: src/model/liquidation/mod.rs
-msgid "$10K and up"
-msgstr "$10K o más"
-
-#: src/model/liquidation/mod.rs
-msgid "$1K and up"
-msgstr "$1K o más"
-
-#: src/model/liquidation/mod.rs
-msgid "$1M and up"
-msgstr "$1M o más"
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "% of account"
 msgstr "% de la cuenta"
@@ -623,6 +607,10 @@ msgid ""
 "A day is a UTC date: the Colombian exchange trades from 09:30 to 16:00 in New "
 "York time."
 msgstr "Un día es una fecha UTC: la bolsa colombiana opera de 09:30 a 16:00 en hora de Nueva York."
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid "A day is a UTC date: India's National Stock Exchange trades from 09:15 to 15:30 in Mumbai."
+msgstr "Un día es una fecha UTC: la Bolsa Nacional de la India opera de 09:15 a 15:30 en Bombay."
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid ""
@@ -3922,6 +3910,14 @@ msgstr "Contraer sección"
 #: src/model/session_stats/mod.rs
 msgid "Colombian exchange days"
 msgstr "Días de la bolsa colombiana"
+
+#: src/model/session_stats/mod.rs
+msgid "Indian exchange days"
+msgstr "Días de la bolsa india"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Indian indices"
+msgstr "Índices de la India"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Color"
@@ -9131,10 +9127,6 @@ msgstr "Cargando “{name}”…"
 msgid "Loading…"
 msgstr "Cargando…"
 
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
-msgstr "Hora local"
-
 #: src/ui/settings/storage.rs
 msgid "Location"
 msgstr "Ubicación"
@@ -10295,8 +10287,8 @@ msgid "No data arrived. The server's last message: {message}"
 msgstr "No llegaron datos. Último mensaje del servidor: {message}"
 
 #: src/service/provider_message.rs
-msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
-msgstr "No hay datos de {symbol} en el feed {feed} gratuito de Alpaca."
+msgid "No data is available for {symbol} on Alpaca's {feed} feed."
+msgstr "No hay datos de {symbol} en el feed {feed} de Alpaca."
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No data series yet"
@@ -12098,6 +12090,10 @@ msgstr "Polilínea"
 #: src/ui/chart/indicator_picker/sections.rs src/ui/chart/symbol_picker/mod.rs
 msgid "Popular"
 msgstr "Populares"
+
+#: src/ui/portfolio/asset_picker.rs
+msgid "Popular US stocks and ETFs"
+msgstr "Acciones y ETF populares de EE. UU."
 
 #: src/ui/portfolio/asset_picker.rs
 msgid "Popular US stocks and ETFs · free IEX feed"
@@ -15176,6 +15172,10 @@ msgstr "Muestra pequeña"
 msgid "Snaps to the bar at {date} {time}"
 msgstr "Se ajusta a la barra de {date} {time}"
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "Se ajusta a la barra del {date}"
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr "Capturas"
@@ -16643,14 +16643,6 @@ msgstr "No se ha podido escribir el último autoguardado. Elige Guardar diseño.
 msgid "The last price's tag shows the price alone."
 msgstr "La etiqueta del último precio muestra solo el precio."
 
-#: src/ui/chart/settings/canvas.rs
-msgid "The dotted line across the chart at the last price."
-msgstr "La línea punteada que cruza el gráfico en el último precio."
-
-#: src/ui/chart/settings/canvas.rs
-msgid "The last price's tag on the price axis."
-msgstr "La etiqueta del último precio en el eje de precios."
-
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."
 msgstr "La recta de mínimos cuadrados de los cierres recientes con bandas de desviación."
@@ -17636,8 +17628,8 @@ msgid "Time levels"
 msgstr "Niveles de tiempo"
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
-msgstr "Hora del cursor de repetición, en tu zona horaria"
+msgid "Time of the replay cursor"
+msgstr "Hora del cursor de repetición"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Time range"
@@ -17692,8 +17684,12 @@ msgid "To share this chart, DegenView uploads its image to {destination}."
 msgstr "Para compartir este gráfico, DegenView sube su imagen a {destination}."
 
 #: src/ui/drawing/content/sheet.rs
-msgid "To show its text and the author's picture, DegenView sends this post's link to {host}, asks X's embed service for the author's picture and downloads it from X's image server. The few lines and the picture it gets back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
-msgstr "Para mostrar su texto y la foto del autor, DegenView envía el enlace de esta publicación a {host}, pide al servicio de incrustación de X la foto del autor y la descarga del servidor de imágenes de X. Las pocas líneas y la imagen que recibe se guardan en la tarjeta. No se envía nada más: ni cuenta, ni cookies, ni nada sobre tus gráficos."
+msgid "To show its text and the author's picture, DegenView sends this post's link to {host} and the author's handle to {avatar_host}, a service not run by X. Both see your IP address. The few lines and the picture they send back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
+msgstr "Para mostrar su texto y la foto del autor, DegenView envía el enlace de esta publicación a {host} y el nombre de usuario del autor a {avatar_host}, un servicio que no es de X. Ambos ven tu dirección IP. Las pocas líneas y la foto que devuelven se guardan en la tarjeta. No se envía nada más: ni cuenta, ni cookies, ni nada sobre tus gráficos."
+
+#: src/ui/drawing/content/sheet.rs
+msgid "Avatars provided by Unavatar"
+msgstr "Avatares proporcionados por Unavatar"
 
 #: src/model/alert/feed.rs src/model/mcp/activity.rs
 msgid "Today"
@@ -19990,6 +19986,10 @@ msgstr "{allowed} de {total}"
 msgid "{amount} (spend)"
 msgstr "{amount} (a gastar)"
 
+#: src/model/liquidation/mod.rs
+msgid "{amount} and up"
+msgstr "{amount} o más"
+
 #: src/ui/chart/table_view.rs
 msgid "{amount} bar"
 msgid_plural "{amount} bars"
@@ -22218,6 +22218,16 @@ msgctxt "order side in a sentence"
 msgid "SELL"
 msgstr "VENTA"
 
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "shares"
+msgstr "participaciones"
+
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "units"
+msgstr "unidades"
+
 #: src/ui/trade/order_sheet/form.rs
 msgctxt "order size"
 msgid "Amount"
@@ -22992,8 +23002,8 @@ msgstr "Zona horaria del gráfico"
 msgid "Time zone of the data"
 msgstr "Zona horaria de los datos"
 
-msgid "Time zone shown on chart scales and tooltips."
-msgstr "Zona horaria que se muestra en las escalas y leyendas del gráfico."
+msgid "Time zone for charts, replay, order history and alerts."
+msgstr "Zona horaria de los gráficos, la repetición, el historial de órdenes y las alertas."
 
 msgid "Same as system"
 msgstr "Igual que el sistema"
@@ -24494,6 +24504,10 @@ msgstr "Volumen"
 msgctxt "symbol picker tab"
 msgid "Options"
 msgstr "Opciones"
+
+#: src/ui/chart/session_menu.rs
+msgid "Intraday bars of this session may be 15 minutes late."
+msgstr "Las velas intradía de esta sesión pueden llegar con 15 minutos de retraso."
 
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr "La noche procede de Blue Ocean, un mercado nocturno."
@@ -26219,8 +26233,8 @@ msgid "Sign in to Claude Code: run `claude auth login`."
 msgstr "Inicia sesión en Claude Code: ejecuta `claude auth login`."
 
 #: src/ui/doji/
-msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
-msgstr "Tus mensajes y lo que Doji lee para responderlos (precios, dibujos, scripts e imágenes de gráficos) los envía a Anthropic el Claude Code de este equipo, con tu propia sesión de Claude, que Doji nunca ve ni guarda. Anthropic decide para qué puede usarse una suscripción: si tienes dudas, usa una clave de API."
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), go to whoever answers: your AI provider from Settings ▸ AI, or Anthropic through Claude Code under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key."
+msgstr "Tus mensajes, y lo que Doji lee para responderlos (precios, dibujos, scripts e imágenes de gráficos), van a quien responde: tu proveedor de IA de Ajustes ▸ IA, o Anthropic a través de Claude Code con tu propio inicio de sesión de Claude, que Doji nunca ve ni guarda. Anthropic decide para qué puede usarse una suscripción: en caso de duda, usa una clave de API."
 
 #: src/ui/doji/transcript.rs
 msgid "Asked"
@@ -27185,6 +27199,14 @@ msgstr "MetaTrader fecha sus velas con la hora del bróker. Cámbialo solo si la
 msgid "Not a MetaTrader 5 symbol like EURUSD"
 msgstr "No es un símbolo de MetaTrader 5 como EURUSD"
 
+#: src/model/watchlist/text.rs
+msgid "CoinGecko coins are written by their id, like bitcoin or wrapped-bitcoin"
+msgstr "Las monedas de CoinGecko se escriben con su identificador, como bitcoin o wrapped-bitcoin"
+
+#: src/model/watchlist/text.rs
+msgid "DEXScreener markets are written as a pool address, like solana/ADDRESS"
+msgstr "Los mercados de DEXScreener se escriben como la dirección de un pool, como solana/DIRECCIÓN"
+
 #: src/service/provider_message.rs
 #: src/ui/settings/metatrader.rs
 msgid "Open MetaTrader 5 and sign in to see its prices"
@@ -27502,8 +27524,8 @@ msgstr "Demo gratis"
 msgid "Kept in the system's password storage. Leave empty to keep the saved one."
 msgstr "Se guarda en el almacén de contraseñas del sistema. Déjalo vacío para conservar el guardado."
 
-msgid "Chart markets from dxFeed: its public demo, or the data your own dxFeed account has."
-msgstr "Gráficos de mercados de dxFeed: su demo pública o los datos de tu propia cuenta de dxFeed."
+msgid "Chart markets from dxFeed: its public demo, or the data your dxFeed or tastytrade account has."
+msgstr "Gráficos de mercados de dxFeed: su demo pública o los datos de tu cuenta de dxFeed o de tastytrade."
 
 msgid "Enter the whole address, starting with wss://"
 msgstr "Escribe la dirección completa, empezando por wss://"
@@ -27604,3 +27626,585 @@ msgstr "Da a la clave acceso de lectura a «Unified account management» y acces
 #: src/ui/settings/broker_words.rs
 msgid "Demo keys read and trade the demo account only. No real money is involved."
 msgstr "Las claves demo leen y operan solo la cuenta demo. No interviene dinero real."
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Buy & hold"
+msgstr "Comprar y mantener"
+
+#: src/ui/pine/metric_help.rs
+msgid "Profit of the closed trades after costs. The percentage also counts open positions."
+msgstr "Beneficio de las operaciones cerradas después de costes. El porcentaje incluye también las posiciones abiertas."
+
+#: src/ui/pine/metric_help.rs
+msgid "Share of the closed trades that made money. How large the wins and losses are matters as much."
+msgstr "Proporción de las operaciones cerradas que ganaron dinero. Importa igual lo grandes que son las ganancias y las pérdidas."
+
+#: src/ui/pine/metric_help.rs
+msgid "Total gains divided by total losses. Above 1 the trades made money, below 1 they lost it."
+msgstr "Ganancias totales divididas entre pérdidas totales. Por encima de 1 las operaciones ganaron dinero, por debajo de 1 lo perdieron."
+
+#: src/ui/pine/metric_help.rs
+msgid "The largest fall of the equity from a peak, in percent of that peak and in money. Smaller is better."
+msgstr "La mayor caída del patrimonio desde un máximo, en porcentaje de ese máximo y en dinero. Cuanto menor, mejor."
+
+#: src/ui/pine/metric_help.rs
+msgid "How many trades were closed. The fewer there are, the less the other figures prove. A partial exit counts as a trade of its own."
+msgstr "Cuántas operaciones se cerraron. Cuantas menos hay, menos demuestran las demás cifras. Una salida parcial cuenta como operación aparte."
+
+#: src/ui/pine/metric_help.rs
+msgid "Net profit per closed trade. A small one can vanish with higher costs."
+msgstr "Beneficio neto por operación cerrada. Si es pequeño, unos costes mayores pueden borrarlo."
+
+#: src/ui/pine/metric_help.rs
+msgid "Gain or loss of the positions still open at the last bar. It is not final until they close."
+msgstr "Ganancia o pérdida de las posiciones que siguen abiertas en la última barra. No es definitiva hasta que se cierran."
+
+#: src/ui/pine/metric_help.rs
+msgid "The account at the last bar, open positions included."
+msgstr "La cuenta en la última barra, con las posiciones abiertas incluidas."
+
+#: src/ui/pine/metric_help.rs
+msgid "Return from buying at the first trade's entry price and holding to the last bar, without costs."
+msgstr "Rentabilidad de comprar al precio de entrada de la primera operación y mantener hasta la última barra, sin costes."
+
+#: src/ui/pine/metric_help.rs
+msgid "What each order is charged, as the script sets it. With none, the result leaves out fees a real account pays."
+msgstr "Lo que se cobra por cada orden, según el script. Si no hay, el resultado omite comisiones que una cuenta real sí paga."
+
+#: src/ui/pine/metric_help.rs
+msgid "How many ticks worse market and stop orders fill, as the script sets it. With none, the result assumes perfect fills."
+msgstr "Cuántos ticks peor se ejecutan las órdenes de mercado y stop, según el script. Si no hay, el resultado supone ejecuciones perfectas."
+
+#: src/ui/pine/metric_help.rs
+msgid "Average monthly return of the trades above the risk-free rate, divided by how much the returns vary. Runs under three months use daily returns. Needs at least two trades. Higher is better."
+msgstr "Rentabilidad mensual media de las operaciones por encima de la tasa libre de riesgo, dividida entre la variación de las rentabilidades. Con menos de tres meses se usan rentabilidades diarias. Requiere al menos dos operaciones. Cuanto más alta, mejor."
+
+#: src/ui/pine/metric_help.rs
+msgid "Like the Sharpe ratio, but only returns below the risk-free rate count as risk. Higher is better."
+msgstr "Como el ratio de Sharpe, pero solo cuentan como riesgo las rentabilidades inferiores a la tasa libre de riesgo. Cuanto más alto, mejor."
+
+#: src/ui/pine/metric_help.rs
+msgid "Yearly growth divided by the deepest fall from a peak in percent. Above 1 a year's growth exceeds that fall, below 0 the account shrank."
+msgstr "Crecimiento anual dividido entre la caída más profunda desde un máximo, en porcentaje. Por encima de 1 el crecimiento de un año supera esa caída, por debajo de 0 la cuenta se redujo."
+
+#: src/ui/pine/metric_help.rs
+msgid "Returns of the good days added up, divided by those of the bad days, open positions included. Above 1 the good days outweigh the bad. A bar longer than a day counts as one."
+msgstr "Suma de las rentabilidades de los días buenos dividida entre la de los malos, con las posiciones abiertas incluidas. Por encima de 1 pesan más los días buenos. Una barra de más de un día cuenta como uno."
+
+#: src/ui/pine/metric_help.rs
+msgid "Growth of the account per year, compounded, over all the bars of the run, those before the first trade included."
+msgstr "Crecimiento de la cuenta por año, compuesto, en todas las barras de la ejecución, también las anteriores a la primera operación."
+
+#: src/ui/pine/metric_help.rs
+msgid "How much the daily returns vary, scaled to a year, open positions included. Lower means a steadier account. A bar longer than a day gives one return."
+msgstr "Cuánto varían las rentabilidades diarias, llevado a un año, con las posiciones abiertas incluidas. Cuanto menor, más estable es la cuenta. Una barra de más de un día da una sola rentabilidad."
+
+#: src/ui/pine/metric_help.rs
+msgid "What the account made, divided by its largest drawdown in money. Above 1 it made more than that fall, below 0 it lost."
+msgstr "Lo que ganó la cuenta dividido entre su mayor drawdown en dinero. Por encima de 1 ganó más que esa caída, por debajo de 0 perdió."
+
+#: src/ui/pine/metric_help.rs
+msgid "The average winning trade divided by the average losing one. Below 1 the strategy has to win more often than it loses."
+msgstr "La operación ganadora media dividida entre la perdedora media. Por debajo de 1 la estrategia tiene que ganar más veces de las que pierde."
+
+#: src/ui/pine/metric_help.rs
+msgid "The middle result of the simulation: half the runs ended above it, half below."
+msgstr "El resultado central de la simulación: la mitad de las ejecuciones acabó por encima y la otra mitad por debajo."
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or worse."
+msgstr "Cerca del 5 % de las ejecuciones acabó con este resultado o uno peor."
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or better."
+msgstr "Cerca del 5 % de las ejecuciones acabó con este resultado o uno mejor."
+
+#: src/ui/pine/metric_help.rs
+msgid "Share of the runs that ended with less than the starting capital. Zero does not rule out a loss in trading."
+msgstr "Proporción de las ejecuciones que acabaron con menos del capital inicial. Un cero no descarta perder al operar."
+
+#: src/ui/pine/metric_help.rs
+msgid "The middle of the runs' largest drawdowns: half of them fell deeper."
+msgstr "El valor central de los mayores drawdowns de las ejecuciones: la mitad cayó más."
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs fell deeper than this at some point."
+msgstr "Cerca del 5 % de las ejecuciones cayó más que esto en algún momento."
+
+#: src/pine_studio/drawer/figures.rs
+msgid "CAGR and Calmar need a run of 30 days, Omega and annual volatility 30 daily returns."
+msgstr "CAGR y Calmar necesitan una ejecución de 30 días; Omega y la volatilidad anual, 30 rentabilidades diarias."
+
+#: src/ui/pine/metric_help.rs
+msgid "Annual volatility"
+msgstr "Volatilidad anual"
+
+#: src/ui/pine/metric_help.rs
+msgid "Avg win / avg loss"
+msgstr "Ganancia / pérdida media"
+
+#: src/ui/pine/metric_help.rs
+msgid "CAGR"
+msgstr "CAGR"
+
+#: src/ui/pine/metric_help.rs
+msgid "Calmar"
+msgstr "Calmar"
+
+#: src/ui/pine/metric_help.rs
+msgid "Omega"
+msgstr "Omega"
+
+#: src/ui/pine/metric_help.rs
+msgid "Recovery factor"
+msgstr "Factor de recuperación"
+
+#: src/pine_studio/drawer/figures.rs
+msgid "Risk and return"
+msgstr "Riesgo y rentabilidad"
+
+#: src/ui/pine/metric_help.rs
+msgid "Sharpe"
+msgstr "Sharpe"
+
+#: src/ui/pine/metric_help.rs
+msgid "Sortino"
+msgstr "Sortino"
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Slippage"
+msgstr "Deslizamiento"
+
+#: src/ui/pine/report.rs
+msgid "{amount} per order"
+msgstr "{amount} por orden"
+
+#: src/ui/pine/report.rs
+msgid "{amount} per contract"
+msgstr "{amount} por contrato"
+
+#: src/ui/pine/report.rs
+msgid "{count} tick"
+msgid_plural "{count} ticks"
+msgstr[0] "{count} tick"
+msgstr[1] "{count} ticks"
+
+#: src/trading/broker/backend.rs
+msgid "Available margin"
+msgstr "Margen disponible"
+
+#: src/ui/settings/broker_words.rs
+msgid "Create a new API key, preferably on a sub-account: BingX uses the same key for its demo and for real trading."
+msgstr "Crea una clave API nueva, preferiblemente en una subcuenta: BingX usa la misma clave para la demo y para operar con dinero real."
+
+#: src/ui/settings/broker_words.rs
+msgid "Create a new API key. BingX makes a new key read-only, and that is what DegenView needs: it only reads your futures account."
+msgstr "Crea una clave API nueva. BingX crea las claves nuevas solo de lectura, y eso es lo que DegenView necesita: solo lee tu cuenta de futuros."
+
+#: src/ui/settings/broker_words.rs
+msgid "DegenView only reads the demo account. The same key also reaches your real account and may trade there, so restrict it to your IP address and keep it private."
+msgstr "DegenView solo lee la cuenta demo. La misma clave también accede a tu cuenta real y puede operar en ella: restríngela a tu dirección IP y mantenla en secreto."
+
+#: src/ui/settings/broker_words.rs
+msgid "DegenView only reads this account. Withdrawal and transfer permissions are never needed."
+msgstr "DegenView solo lee esta cuenta. Nunca se necesitan permisos de retiro ni de transferencia."
+
+#: src/trading/broker/backend.rs
+msgid "Experimental: reads your {broker} account. Orders are not placed from here."
+msgstr "Experimental: lee tu cuenta de {broker}. Desde aquí no se envían órdenes."
+
+#: src/trading/broker/backend.rs
+msgid "Free to open new positions"
+msgstr "Libre para abrir posiciones nuevas"
+
+#: src/trading/broker/backend.rs
+msgid "Held by open positions and orders"
+msgstr "Retenido por posiciones y órdenes abiertas"
+
+#: src/workspace/trade/broker.rs
+msgid "LIQUIDATION"
+msgstr "LIQUIDACIÓN"
+
+#: src/workspace/trade/broker.rs
+msgid "LIVE LONG"
+msgstr "REAL LARGO"
+
+#: src/workspace/trade/broker.rs
+msgid "LIVE SHORT"
+msgstr "REAL CORTO"
+
+#: src/ui/settings/broker_words.rs
+msgid "Enable reading and perpetual futures trading, which BingX asks for on its demo. Leave withdrawals and every transfer permission off. DegenView only reads your demo account."
+msgstr "Activa la lectura y el trading de futuros perpetuos, que BingX pide en su demo. Deja desactivados los retiros y todos los permisos de transferencia. DegenView solo lee tu cuenta demo."
+
+#: src/ui/settings/broker_words.rs
+msgid "Leave trading, withdrawals and every transfer permission off. If BingX then refuses to show your futures account, enable perpetual futures trading for the key: BingX may require it even to read. DegenView still sends no order."
+msgstr "Deja desactivados el trading, los retiros y todos los permisos de transferencia. Si entonces BingX no muestra tu cuenta de futuros, activa para la clave el trading de futuros perpetuos: puede que BingX lo exija incluso para leer. DegenView sigue sin enviar órdenes."
+
+#: src/ui/broker/positions.rs
+msgid "Liquidation"
+msgstr "Liquidación"
+
+#: src/trading/broker/backend.rs
+msgid "Maker / taker"
+msgstr "Maker / taker"
+
+#: src/trading/broker/backend.rs
+msgid "Open positions"
+msgstr "Posiciones abiertas"
+
+#: src/ui/broker/positions.rs
+msgid "Positions not read yet"
+msgstr "Posiciones aún no leídas"
+
+#: src/ui/broker/positions.rs
+msgid "Positions opened at the broker show up here."
+msgstr "Las posiciones abiertas en el bróker aparecen aquí."
+
+#: src/trading/broker/backend.rs
+msgid "Positions were last read {count} second ago."
+msgid_plural "Positions were last read {count} seconds ago."
+msgstr[0] "Las posiciones se leyeron por última vez hace {count} segundo."
+msgstr[1] "Las posiciones se leyeron por última vez hace {count} segundos."
+
+#: src/trading/broker/backend.rs
+msgid "Profit or loss of the open positions at the mark price"
+msgstr "Ganancia o pérdida de las posiciones abiertas al precio de marca"
+
+#: src/model/broker/ticket.rs
+msgid "Stop-market"
+msgstr "Stop de mercado"
+
+#: src/model/broker/ticket.rs
+msgid "Take-profit"
+msgstr "Toma de ganancias"
+
+#: src/model/broker/ticket.rs
+msgid "Take-profit market"
+msgstr "Toma de ganancias a mercado"
+
+#: src/ui/broker/positions.rs
+msgid "They show up once the broker answers."
+msgstr "Aparecerán en cuanto responda el bróker."
+
+#: src/model/broker/chart.rs
+#: src/trading/broker/backend.rs
+msgid "This connection only reads. Orders are not placed from here."
+msgstr "Esta conexión solo lee. Desde aquí no se envían órdenes."
+
+#: src/trading/broker/backend.rs
+msgid "Used margin"
+msgstr "Margen usado"
+
+#: src/workspace/trade/broker.rs
+msgid "{size} @ {price}"
+msgstr "{size} @ {price}"
+
+#: src/ui/broker/positions.rs
+msgctxt "margin mode"
+msgid "Cross"
+msgstr "Cruzado"
+
+#: src/ui/broker/positions.rs
+msgctxt "margin mode"
+msgid "Isolated"
+msgstr "Aislado"
+
+#: src/ui/broker/positions.rs
+msgctxt "position side"
+msgid "LONG"
+msgstr "LARGO"
+
+#: src/ui/broker/positions.rs
+msgctxt "position side"
+msgid "SHORT"
+msgstr "CORTO"
+
+#: src/ui/settings/brokers.rs
+msgid "Add an API key to view your account"
+msgstr "Añade una clave API para ver tu cuenta"
+
+msgid "{size} @ {price} · out of date"
+msgstr "{size} @ {price} · desactualizado"
+
+msgid "{asset} equity"
+msgstr "Patrimonio en {asset}"
+
+msgid "Available {available}, used {used}"
+msgstr "Disponible {available}, usado {used}"
+
+msgid "Reconnecting ({reason}). What is shown may be out of date."
+msgstr "Reconectando ({reason}). Lo que se muestra puede estar desactualizado."
+
+#: src/ui/broker/panel.rs
+msgid "Connect this broker in Settings ▸ Brokers to see your account here."
+msgstr "Conecta este bróker en Ajustes ▸ Brókers para ver aquí tu cuenta."
+
+#: src/ui/trade/order_sheet/mod.rs
+msgid "Connect it in Settings to see your account here."
+msgstr "Conéctalo en Ajustes para ver aquí tu cuenta."
+
+#: src/ui/settings/dxfeed.rs
+msgid "Create an OAuth application with the read scope at tastytrade (Manage ▸ My Profile ▸ API), then a grant for it. DegenView fetches the daily quote token itself."
+msgstr "Crea en tastytrade una aplicación OAuth con el permiso read (Manage ▸ My Profile ▸ API) y después un grant para ella. DegenView obtiene el token de cotizaciones diario por sí solo."
+
+#: src/ui/settings/dxfeed.rs
+msgid "Open tastytrade"
+msgstr "Abrir tastytrade"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Client secret"
+msgstr "Secreto del cliente"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Refresh token"
+msgstr "Token de actualización"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Both are kept in the system's password storage. Leave empty to keep the saved ones."
+msgstr "Ambos se guardan en el almacén de contraseñas del sistema. Déjalos vacíos para conservar los guardados."
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signing in…"
+msgstr "Iniciando sesión…"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signed in to tastytrade."
+msgstr "Sesión iniciada en tastytrade."
+
+#: src/ui/settings/dxfeed.rs
+msgid "Remove credentials"
+msgstr "Eliminar credenciales"
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not accept the client secret or refresh token."
+msgstr "tastytrade no aceptó el secreto del cliente o el token de actualización."
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade could not be reached. It will be tried again."
+msgstr "No se pudo conectar con tastytrade. Se volverá a intentar."
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not give a quote token."
+msgstr "tastytrade no entregó un token de cotizaciones."
+
+#: src/ui/settings/dxfeed.rs
+msgid "The saved credentials could not be read. Enter them again."
+msgstr "No se pudieron leer las credenciales guardadas. Introdúcelas de nuevo."
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be removed: {error}"
+msgstr "No se pudieron eliminar las credenciales: {error}"
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be saved: {error}"
+msgstr "No se pudieron guardar las credenciales: {error}"
+
+msgid "Go to date"
+msgstr "Ir a la fecha"
+
+msgid "Go to date…"
+msgstr "Ir a la fecha…"
+
+msgid "Go to"
+msgstr "Ir a"
+
+msgid "Custom range"
+msgstr "Intervalo"
+
+msgid "Enter the date as YYYY-MM-DD."
+msgstr "Introduce la fecha como AAAA-MM-DD."
+
+msgid "Enter the date as YYYY-MM-DD and the time as HH:MM."
+msgstr "Introduce la fecha como AAAA-MM-DD y la hora como HH:MM."
+
+msgid "The start of the range is after its end."
+msgstr "El inicio del intervalo es posterior a su final."
+
+msgid "Loading older history…"
+msgstr "Cargando historial anterior…"
+
+msgid "Older history could not be loaded. Try again."
+msgstr "No se pudo cargar el historial anterior. Inténtalo de nuevo."
+
+msgid "This chart has no bars that far back, so it went to the oldest one."
+msgstr "Este gráfico no tiene velas tan antiguas, así que ha ido a la más antigua."
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "Mostrar como mapa de calor"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "Mostrar como lista"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price labels"
+msgstr "Etiquetas de precio máximo y mínimo"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price lines"
+msgstr "Líneas de precio máximo y mínimo"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "High and low"
+msgstr "Máximo y mínimo"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The newest price: its label on the price axis and its line across the chart. It takes the color of the price change."
+msgstr "El precio más reciente: su etiqueta en el eje de precios y su línea a lo ancho del gráfico. Toma el color del cambio de precio."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The highest and lowest prices in view: their labels on the price axis and their lines across the chart."
+msgstr "Los precios más alto y más bajo a la vista: sus etiquetas en el eje de precios y sus líneas a lo ancho del gráfico."
+
+#: src/model/labels.rs
+msgctxt "highest price tag"
+msgid "High"
+msgstr "Máx."
+
+#: src/model/labels.rs
+msgctxt "lowest price tag"
+msgid "Low"
+msgstr "Mín."
+
+#: src/pine_studio/drawer/intro.rs
+msgid "An error stops the script from running."
+msgstr "Un error impide que el script se ejecute."
+
+#: src/pine_studio/drawer/intro.rs
+msgid "A warning lets it run."
+msgstr "Un aviso deja que se ejecute."
+
+#: src/ui/chart/card/events.rs
+msgid "Hide news on chart"
+msgstr "Ocultar noticias en el gráfico"
+
+#: src/ui/chart/card/events.rs
+msgid "Latest news"
+msgstr "Últimas noticias"
+
+#: src/ui/chart/settings/events.rs
+msgid "A lightning bolt on the newest bar when a story about the market is less than a day old."
+msgstr "Un rayo en la barra más reciente cuando hay una noticia sobre el mercado de menos de un día."
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide News"
+msgstr "Ocultar noticias"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show News"
+msgstr "Mostrar noticias"
+
+#: src/ui/news/mod.rs
+msgid "{time} · {publisher}"
+msgstr "{time} · {publisher}"
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for the markets of this watchlist."
+msgstr "No hay noticias sobre los mercados de esta lista de seguimiento."
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for this market."
+msgstr "No hay noticias sobre este mercado."
+
+#: src/ui/news/panel/mod.rs
+msgid "{symbol} • News"
+msgstr "{symbol} • Noticias"
+
+#: src/ui/news/panel/mod.rs
+msgid "News"
+msgstr "Noticias"
+
+#: src/ui/news/panel/mod.rs
+msgid "Close news"
+msgstr "Cerrar noticias"
+
+#: src/ui/news/panel/mod.rs
+msgid "Providers"
+msgstr "Proveedores"
+
+#: src/ui/news/panel/mod.rs
+msgid "All providers"
+msgstr "Todos los proveedores"
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading older stories…"
+msgstr "Cargando noticias anteriores…"
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading news…"
+msgstr "Cargando noticias…"
+
+#: src/ui/news/panel/mod.rs
+msgid "News could not be loaded."
+msgstr "No se pudieron cargar las noticias."
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories yet."
+msgstr "Todavía no hay noticias."
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories from the chosen providers."
+msgstr "No hay noticias de los proveedores elegidos."
+
+#: src/ui/news/panel/mod.rs
+msgctxt "news scope"
+msgid "All"
+msgstr "Todo"
+
+#: src/ui/news/popover.rs
+msgid "Latest updates"
+msgstr "Últimas novedades"
+
+#: src/ui/news/popover.rs
+msgid "See all news"
+msgstr "Ver todas las noticias"
+
+#: src/ui/news/story.rs
+msgid "Next story"
+msgstr "Noticia siguiente"
+
+#: src/ui/news/story.rs
+msgid "Previous story"
+msgstr "Noticia anterior"
+
+#: src/ui/news/story.rs
+msgid "Back to the news"
+msgstr "Volver a las noticias"
+
+#: src/ui/news/story.rs
+msgid "{date} · {length}"
+msgstr "{date} · {length}"
+
+#: src/ui/news/story.rs
+msgid "Read the full story at {publisher}"
+msgstr "Leer la noticia completa en {publisher}"
+
+#: src/ui/news/story.rs
+msgid "{count} min read"
+msgid_plural "{count} min read"
+msgstr[0] "{count} min de lectura"
+msgstr[1] "{count} min de lectura"
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "A template with that name already exists. Replacing it gives it this chart's current look. Charts that already use it keep theirs."
+msgstr "Ya existe una plantilla con ese nombre. Al sustituirla, toma el aspecto actual de este gráfico. Los gráficos que ya la usan conservan el suyo."
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "Replaced “{name}”."
+msgstr "Sustituida “{name}”."
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Mixed"
+msgstr "Varios"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Logs cleared"
+msgstr "Registros borrados"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "New messages appear here as the script writes them."
+msgstr "Los mensajes nuevos aparecen aquí a medida que el script los escribe."

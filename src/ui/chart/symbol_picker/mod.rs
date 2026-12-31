@@ -361,6 +361,13 @@ impl SymbolPicker {
         self.open_for(current, source, PickMode::Chart);
     }
 
+    /// Opens the picker on what the person started typing over a chart: it is searched for at
+    /// once, and typing goes on after it.
+    pub fn open_typed(&mut self, typed: &str) {
+        self.open_for(typed, None, PickMode::Chart);
+        self.selection = Some(CCursorRange::one(CCursor::new(typed.chars().count())));
+    }
+
     /// Opens the picker to add a chart: nothing is searched for at first (recent and popular
     /// markets show), and a pick adds a chart rather than replacing one.
     pub fn open_add(&mut self) {
@@ -729,6 +736,15 @@ impl SymbolPicker {
                 search::us_indices().into_iter().filter(in_scope).collect(),
                 Some(tr!("US indices")),
             );
+            let indian: Vec<SearchResult> = search::indian_indices()
+                .into_iter()
+                .filter(in_scope)
+                .collect();
+            if !indian.is_empty() {
+                rows.heads
+                    .push((rows.items.len(), tr!("Indian indices").to_owned()));
+                rows.items.extend(indian.into_iter().map(Item::Market));
+            }
             let caps: Vec<SearchResult> =
                 search::crypto_caps().into_iter().filter(in_scope).collect();
             if !caps.is_empty() {

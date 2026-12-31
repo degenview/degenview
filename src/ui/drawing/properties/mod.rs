@@ -10,6 +10,7 @@ use crate::model::drawings::style::DrawingStyle;
 use crate::model::{Caps, Drawing, Geometry, Tool};
 use crate::store::drawing_template::DrawingTemplateStore;
 use crate::ui::chart::settings::style::{number_field, picker_row};
+use crate::ui::drawing::template_save::replace_question_id;
 use crate::ui::icons::Icon;
 use crate::ui::kit::date_picker;
 use crate::ui::workspace::tool_sidebar::tool_icon;
@@ -310,6 +311,9 @@ impl DrawingProperties {
             !self.asking_to_replace() && ctx.memory(|memory| memory.top_modal_layer().is_some());
         let window = egui::Window::new(tr!("Drawing properties"))
             .id(Id::unique(("drawing-properties", self.draft.id())))
+            // A dialog: over the chart's floating bars, the toolbar of the drawing it edits
+            // among them.
+            .order(egui::Order::Foreground)
             .title_bar(false)
             .resizable(false)
             .collapsible(false)
@@ -373,7 +377,7 @@ impl DrawingProperties {
         if self.asking_to_replace() {
             // The question's backdrop shares its layer, so only its own rect tells them apart.
             return ctx
-                .memory(|memory| memory.area_rect(templates::replace_question_id()))
+                .memory(|memory| memory.area_rect(replace_question_id()))
                 .is_some_and(|question| !question.contains(pos));
         }
         let above = ctx

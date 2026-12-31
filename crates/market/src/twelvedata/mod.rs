@@ -21,7 +21,7 @@ use super::ports::credentials::Credentials;
 use super::ports::http::Pace;
 use super::venue::Venue;
 use super::venue::candles::Candles;
-use super::venue::info::{Caching, VenueInfo};
+use super::venue::info::{Caching, OlderPages, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::{NamedAssets, SymbolSearch};
 use crate::error::ProviderError;
@@ -69,6 +69,7 @@ static INFO: VenueInfo = VenueInfo {
     id: DataSource::TwelveData,
     // A series is asked for again only when a chart needs newer bars: every request is a credit.
     caching: Caching::Always(Duration::from_secs(30)),
+    older_pages: OlderPages::Reuse,
     pace: Some(Pace::TwelveData {
         per_minute: FREE_PER_MINUTE,
     }),

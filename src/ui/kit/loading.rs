@@ -274,14 +274,12 @@ const MESSAGE_GAP: f32 = 10.0;
 /// A large indicator with `text` under it, both centred in `area`: the loading state of a pane
 /// that has nothing else to show yet. Painted, so it takes no room from the layout.
 pub fn message(ui: &Ui, area: Rect, text: &str) {
-    let label = kit::galley(
-        ui,
-        text,
-        12.0,
-        REGULAR,
-        theme::text_secondary(),
-        area.width(),
-    );
+    message_in(ui, area, text, theme::text_secondary());
+}
+
+/// [`message`] with its text in `ink`, for a pane whose background is not the app's.
+pub fn message_in(ui: &Ui, area: Rect, text: &str, ink: Color32) {
+    let label = kit::galley(ui, text, 12.0, REGULAR, ink, area.width());
     let top = area.center().y - (MESSAGE_INDICATOR + MESSAGE_GAP + label.size().y) / 2.0;
     LoadingIndicator::new().size(MESSAGE_INDICATOR).paint_at(
         ui,

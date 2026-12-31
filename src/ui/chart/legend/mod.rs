@@ -41,15 +41,12 @@ pub struct Stack {
     /// Where the rows may stand: its top is the first row's, its bottom the last one's limit.
     pub area: Rect,
     pub rows: Vec<Row>,
-    /// A pane folded to its title strip: one compact row naming it, kept while the legend is
-    /// folded, since the strip has nothing else to say what it is.
-    pub strip: bool,
 }
 
 /// A chart's legend for one frame.
 pub struct Plan {
     pub stacks: Vec<Stack>,
-    /// The toggle under the price chart's rows has folded every row away, on every pane.
+    /// The toggle under the price chart's rows has folded those rows away; every pane keeps its own.
     pub collapsed: bool,
 }
 
@@ -146,25 +143,18 @@ fn set(painter: &egui::Painter, row: &Row, room: f32, look: Look) -> Set {
     set
 }
 
-/// Where each row of `stack` stands, in order; rows with no room left are not listed. `toggle`
-/// keeps room under them for the folding toggle.
+/// Where each row of `stack` stands, in order. The price chart's rows with no room left are not
+/// listed, and `toggle` keeps room under them for the folding toggle. A pane's one row is all that
+/// names it, so it always stands, as low as the pane if need be.
 fn places(stack: &Stack, toggle: bool) -> Vec<Rect> {
     let area = stack.area;
-    if stack.strip {
-        return stack
-            .rows
-            .iter()
-            .take(1)
-            .map(|_| {
-                Rect::from_min_size(
-                    pos2(area.left() + LEFT - PAD, area.top()),
-                    vec2(area.width() - LEFT, area.height()),
-                )
-            })
-            .collect();
-    }
-    let reserve = if toggle { TOGGLE.y + 4.0 } else { 0.0 };
-    let fit = ((area.height() - reserve) / ROW_HEIGHT).floor().max(0.0) as usize;
+    let (fit, height) = if stack.pane.is_some() {
+        (1, area.height().min(ROW_HEIGHT))
+    } else {
+        let reserve = if toggle { TOGGLE.y + 4.0 } else { 0.0 };
+        let fit = ((area.height() - reserve) / ROW_HEIGHT).floor().max(0.0);
+        (fit as usize, ROW_HEIGHT)
+    };
     (0..stack.rows.len().min(fit))
         .map(|at| {
             Rect::from_min_size(
@@ -172,7 +162,7 @@ fn places(stack: &Stack, toggle: bool) -> Vec<Rect> {
                     area.left() + LEFT - PAD,
                     area.top() + at as f32 * ROW_HEIGHT,
                 ),
-                vec2((area.width() - LEFT).max(0.0), ROW_HEIGHT),
+                vec2((area.width() - LEFT).max(0.0), height),
             )
         })
         .collect()
@@ -265,11 +255,12 @@ fn paint_resting(
     }
 }
 
-/// The stacks that show rows: all of them, or with the legend folded only the strips.
+/// The stacks that show rows: all of them, or with the legend folded the panes', whose single
+/// row is all that says what a pane is. The price chart's rows give way to the toggle's count.
 fn shown(plan: &Plan) -> impl Iterator<Item = &Stack> {
     plan.stacks
         .iter()
-        .filter(|stack| !plan.collapsed || stack.strip)
+        .filter(|stack| !plan.collapsed || stack.pane.is_some())
 }
 
 /// How far down the price chart's rows and toggle reach, for what stands under them.
@@ -606,8 +597,8 @@ fn show_button(
     }
 }
 
-/// The toggle under the price chart's rows: folds every row on every pane away, and brings them
-/// back. Folded it also says how many rows the price chart has, where that is more than one.
+/// The toggle under the price chart's rows: folds those rows away, and brings them back. Folded it
+/// also says how many there are, where that is more than one.
 fn show_toggle(
     ui: &mut Ui,
     painter: &egui::Painter,

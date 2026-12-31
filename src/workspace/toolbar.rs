@@ -79,6 +79,7 @@ impl ChartWorkspace {
             layouts,
             active_layout: active_view_id,
             watchlist_visible: self.watchlist_pane.is_visible(),
+            news_visible: self.news_panel.is_some(),
             doji_visible: self
                 .doji
                 .as_ref()
@@ -148,6 +149,7 @@ impl ChartWorkspace {
                 ToolbarAction::ToggleWatchlist => {
                     self.watchlist_pane.toggle();
                 }
+                ToolbarAction::ToggleNews => self.toggle_news_panel(),
                 ToolbarAction::ToggleDoji => {
                     if let Some(mut doji) = self.doji.as_ref().and_then(|doji| doji.lock().ok()) {
                         doji.toggle();

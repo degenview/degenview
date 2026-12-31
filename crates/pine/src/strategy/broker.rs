@@ -1,7 +1,7 @@
 //! Backtest broker for `strategy()` scripts, ported from `PineBrokerEmulator*.swift`. A plain
 //! value type the runtime keeps inside its per-bar state.
 
-use super::{OpenTrade, StrategyReport, StrategySettings, Trade};
+use super::{OpenTrade, StrategyReport, StrategySettings, Trade, total};
 use crate::runtime::rewind::Log;
 use degenview_market_core::Kline;
 use degenview_market_core::market::bucket::Grid;
@@ -514,10 +514,12 @@ pub struct Broker {
     /// One per open entry, oldest first.
     lots: Vec<Lot>,
     pub closed_trades: Log<Trade>,
-    pub net_profit: f64,
+    /// The profit of the closed trades.
+    realized: f64,
     pub orders: Vec<Order>,
     equity_curve: Log<f64>,
     extremes: super::EquityExtremes,
+    daily: super::risk::DailyEquity,
     last_close: f64,
     /// The close of the bar being run: what an order placed on it is sized and checked against.
     mark: f64,
@@ -539,6 +541,7 @@ pub struct Broker {
 impl Broker {
     pub fn new(settings: StrategySettings) -> Self {
         let extremes = super::EquityExtremes::starting_at(settings.initial_capital);
+        let daily = super::risk::DailyEquity::starting_at(settings.initial_capital);
         Self {
             settings,
             point_value: 1.0,
@@ -546,10 +549,11 @@ impl Broker {
             open_trades: Vec::new(),
             lots: Vec::new(),
             closed_trades: Log::default(),
-            net_profit: 0.0,
+            realized: 0.0,
             orders: Vec::new(),
             equity_curve: Log::default(),
             extremes,
+            daily,
             last_close: 0.0,
             mark: 0.0,
             mintick: 0.0,
@@ -598,16 +602,13 @@ impl Broker {
 
     /// Signed contracts: positive long, negative short.
     pub fn position_size(&self) -> f64 {
-        self.open_trades
-            .iter()
-            .map(|trade| {
-                if trade.is_long {
-                    trade.quantity
-                } else {
-                    -trade.quantity
-                }
-            })
-            .sum()
+        total(self.open_trades.iter().map(|trade| {
+            if trade.is_long {
+                trade.quantity
+            } else {
+                -trade.quantity
+            }
+        }))
     }
 
     pub fn average_price(&self) -> f64 {
@@ -623,34 +624,57 @@ impl Broker {
     }
 
     fn open_entry_commission(&self) -> f64 {
-        self.open_trades
-            .iter()
-            .map(|trade| trade.entry_commission)
-            .sum()
+        total(self.open_trades.iter().map(|trade| trade.entry_commission))
     }
 
     /// Gross unrealized P&L of the open trades at `price`.
     pub fn open_profit(&self, price: f64) -> f64 {
-        self.open_trades
+        total(self.open_trades.iter().map(|trade| {
+            let direction = if trade.is_long { 1.0 } else { -1.0 };
+            direction * (price - trade.entry_price) * trade.quantity * self.point_value
+        }))
+    }
+
+    /// `strategy.netprofit`: the profit of the closed trades, less what the open ones paid to get
+    /// in.
+    pub fn net_profit(&self) -> f64 {
+        self.realized - self.open_entry_commission()
+    }
+
+    /// `strategy.grossprofit`: what the winning trades made.
+    pub fn gross_profit(&self) -> f64 {
+        total(
+            self.closed_trades
+                .iter()
+                .map(|trade| trade.profit)
+                .filter(|&profit| profit > 0.0),
+        )
+    }
+
+    /// `strategy.grossloss`: what the losing trades lost, and what the open ones paid to get in,
+    /// which is where TradingView counts it: net profit stays gross profit less gross loss.
+    pub fn gross_loss(&self) -> f64 {
+        let closed: f64 = self
+            .closed_trades
             .iter()
-            .map(|trade| {
-                let direction = if trade.is_long { 1.0 } else { -1.0 };
-                direction * (price - trade.entry_price) * trade.quantity * self.point_value
-            })
-            .sum()
+            .filter(|trade| trade.profit < 0.0)
+            .map(|trade| trade.profit)
+            .sum();
+        self.open_entry_commission() - closed
     }
 
     pub fn equity(&self, price: f64) -> f64 {
-        self.settings.initial_capital + self.net_profit + self.open_profit(price)
-            - self.open_entry_commission()
+        self.settings.initial_capital + self.net_profit() + self.open_profit(price)
     }
 
-    pub fn record_equity(&mut self, close: f64) {
+    /// Records the equity at the bar's `close`; `until` is when that bar ends, or how far it has got.
+    pub fn record_equity(&mut self, close: f64, until: i64) {
         let close = on_tick(close, self.mintick, Tick::Nearest);
         self.last_close = close;
         let equity = self.equity(close);
         self.equity_curve.push(equity);
         self.extremes.include(equity);
+        self.daily.include(self.bar_time, until, equity);
     }
 
     /// The equity curve's extremes up to the bar being run, whose equity at `price` is not recorded
@@ -662,12 +686,27 @@ impl Broker {
     }
 
     pub fn report(&self) -> StrategyReport {
+        let gross_open_profit = self.open_profit(self.last_close);
+        let open_profit = gross_open_profit - self.open_entry_commission();
+        let first_entry =
+            super::performance::first_entry(self.closed_trades.iter(), &self.open_trades);
+        let ratios = super::performance::return_ratios(
+            &self.settings,
+            self.closed_trades.iter(),
+            &self.open_trades,
+            gross_open_profit,
+            self.bar_time,
+        );
         StrategyReport {
             settings: self.settings.clone(),
             trades: self.closed_trades.to_vec(),
             open_trades: self.open_trades.clone(),
             equity: self.equity_curve.to_vec(),
-            open_profit: self.open_profit(self.last_close) - self.open_entry_commission(),
+            open_profit,
+            sharpe_ratio: ratios.sharpe,
+            risk: self.daily.figures(ratios.sortino),
+            buy_and_hold_return: first_entry
+                .and_then(|(_, price)| (price > 0.0).then(|| self.last_close / price - 1.0)),
             chart: degenview_bars::ChartKind::Standard,
         }
     }
@@ -2019,7 +2058,7 @@ impl Broker {
                 commission: entry_share + exit_commission,
                 profit,
             });
-            self.net_profit += profit;
+            self.realized += profit;
             remaining -= quantity_closed;
             spent += quantity_closed;
             if quantity_closed >= trade.quantity - EPSILON {
@@ -2498,7 +2537,7 @@ mod tests {
         assert!(broker.open_trades.is_empty());
         assert_eq!(broker.closed_trades.len(), 1);
         assert!((broker.closed_trades[0].profit - 40.0).abs() < 1e-9);
-        assert!((broker.net_profit - 40.0).abs() < 1e-9);
+        assert!((broker.net_profit() - 40.0).abs() < 1e-9);
     }
 
     /// First in, first out: the contracts are the oldest trade's, the level the named entry's.
@@ -2642,7 +2681,7 @@ mod tests {
 
         broker.place(order(OrderKind::CloseAll, "close", false, None));
         broker.process(bar(80.0, 85.0, 75.0, 78.0), 0, 1, 0.01);
-        assert!((broker.net_profit - 20.0).abs() < 1e-9); // (100 - 80) * 1
+        assert!((broker.net_profit() - 20.0).abs() < 1e-9); // (100 - 80) * 1
     }
 
     #[test]
@@ -2759,7 +2798,7 @@ mod tests {
     /// One bar the way a strategy run does it: orders fill, the equity is recorded, the rules are checked.
     fn step(broker: &mut Broker, bar: Kline, index: usize) {
         broker.process(bar.clone(), bar.open_time, index, 0.01);
-        broker.record_equity(bar.close);
+        broker.record_equity(bar.close, bar.close_time);
         broker.check_risk(&bar, index, 0.01);
     }
 

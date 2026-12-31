@@ -20,6 +20,7 @@ use crate::service::keychain::ai_keys::{self, AiKeyStore};
 use crate::service::llm::models::ModelList;
 use crate::service::llm::prefs::{AiMissing, AiPrefs};
 use crate::service::llm::{ChatRequest, HttpProvider, LlmProvider, ProviderKind};
+use crate::service::notify::Notify;
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::doji::{claude_models, problem_text};
 use degenview_pine::compiler;
@@ -373,8 +374,8 @@ impl PineStudio {
         let tools = ToolBox::new(mode, &source, diagnostics_of).with_bars(feed);
         let messages = prompt::build_messages(&self.ai.turns, &source, &typed, &diagnostics);
         let system = prompt::agent_system_prompt(mode);
-        let repaint = ctx.clone();
-        let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || repaint.request_repaint());
+        let done = Notify::from(ctx);
+        let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || done.notify());
         match answered_by {
             AnsweredBy::Claude(path) => {
                 let Some(link) = self.ai.claude.clone() else {

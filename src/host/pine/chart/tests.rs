@@ -56,6 +56,7 @@ fn frame<'a>(bars: &'a [Kline], symbol: &SymbolInfo) -> ChartFrame<'a> {
         },
         theme: ChartTheme::DARK,
         visible_range: None,
+        replaying: false,
     }
 }
 
@@ -239,6 +240,83 @@ fn a_restart_is_a_new_epoch_and_keeps_the_last_valid_output_up() {
         "the old output stays while the new run goes"
     );
     assert!(runs.logs(1).unwrap().epoch > epoch);
+}
+
+#[test]
+fn cleared_messages_stay_cleared_on_other_bars_until_the_script_changes() {
+    let symbol = symbol();
+    let mut runs = ChartRuns::default();
+    let logging =
+        "//@version=6\nindicator(\"Logs\", overlay = true)\nlog.info(\"bar\")\nplot(close)\n";
+    let mut instances = vec![PineInstance::new(1, None, "Logs", logging)];
+    let bars = hourly(30);
+    wait(
+        &mut runs,
+        &frame_in(&bars, &symbol, Timeframe::HOUR_1),
+        &instances,
+        1,
+    );
+    assert_eq!(runs.logs(1).unwrap().history.len(), 30);
+    runs.clear_logs(1);
+
+    // Another timeframe runs the script again over the same stretch: nothing comes back, and a
+    // bar after the cleared stretch is written.
+    let bars = hourly(31);
+    wait(
+        &mut runs,
+        &frame_in(&bars, &symbol, Timeframe::DAY_1),
+        &instances,
+        1,
+    );
+    let logs = runs.logs(1).unwrap().history;
+    assert_eq!(logs.len(), 1);
+    assert!(logs.cleared);
+    assert!(
+        logs.buffer()
+            .iter()
+            .all(|event| event.bar_time_ms == bars[30].open_time)
+    );
+
+    // A replay writes the bars it shows again, cleared live or not.
+    let mut replay = frame_in(&bars[..10], &symbol, Timeframe::DAY_1);
+    replay.replaying = true;
+    wait_for_logs(&mut runs, &replay, &instances, 10);
+    // Cleared there, they stay cleared there, and the next bar replayed is written.
+    runs.clear_logs(1);
+    let mut replay = frame_in(&bars[..11], &symbol, Timeframe::DAY_1);
+    replay.replaying = true;
+    wait_for_logs(&mut runs, &replay, &instances, 1);
+    // Back on the live chart, what was cleared there is still cleared.
+    let live = frame_in(&bars, &symbol, Timeframe::DAY_1);
+    wait_for_logs(&mut runs, &live, &instances, 1);
+
+    // What is cleared only during a replay ends with it.
+    let mut instances_replayed = vec![PineInstance::new(2, None, "Logs", logging)];
+    let mut replay = frame_in(&bars[..10], &symbol, Timeframe::DAY_1);
+    replay.replaying = true;
+    wait(&mut runs, &replay, &instances_replayed, 2);
+    runs.clear_logs(2);
+    runs.update(&egui::Context::default(), &live, &instances_replayed);
+    assert!(!runs.logs(2).unwrap().history.cleared);
+    instances_replayed.clear();
+
+    // An edited script writes all of its messages.
+    instances[0].source = logging.replace("\"bar\"", "\"edited\"").into();
+    wait_for_logs(&mut runs, &live, &instances, 31);
+}
+
+/// Updates until the first instance's run holds `count` messages.
+fn wait_for_logs(
+    runs: &mut ChartRuns,
+    chart: &ChartFrame<'_>,
+    instances: &[PineInstance],
+    count: usize,
+) {
+    let ctx = egui::Context::default();
+    wait_until(&format!("the script never held {count} messages"), || {
+        runs.update(&ctx, chart, instances);
+        runs.logs(1).unwrap().history.len() == count
+    });
 }
 
 #[test]

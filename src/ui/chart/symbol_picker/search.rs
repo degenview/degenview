@@ -333,10 +333,21 @@ impl Scope {
     }
 }
 
-/// Every index Yahoo charts here: what the Indices tab lists before anything is typed.
+/// The US indices Yahoo charts here: what the Indices tab lists first before anything is typed.
 pub fn us_indices() -> Vec<SearchResult> {
+    yahoo_indices("USD")
+}
+
+/// The Indian indices Yahoo charts here: what the Indices tab lists after the US ones.
+pub fn indian_indices() -> Vec<SearchResult> {
+    yahoo_indices("INR")
+}
+
+/// Yahoo's listed indices whose level is in `currency`.
+fn yahoo_indices(currency: &str) -> Vec<SearchResult> {
     index::STOCK_INDICES
         .iter()
+        .filter(|index| index.currency() == currency)
         .map(|index| {
             SearchResult::new(
                 DataSource::Yahoo,
@@ -347,7 +358,7 @@ pub fn us_indices() -> Vec<SearchResult> {
         .collect()
 }
 
-/// Every crypto market cap and dominance: what the Indices tab lists after the US indices before
+/// Every crypto market cap and dominance: what the Indices tab lists after Yahoo's indices before
 /// anything is typed.
 pub fn crypto_caps() -> Vec<SearchResult> {
     crypto_cap::CRYPTO_CAPS
@@ -1061,7 +1072,9 @@ mod tests {
         // The Forex tab keeps the CFDs it always listed.
         assert!(Scope::Forex.shows(&cfd) && Scope::Forex.shows(&pair));
         assert_eq!(us_indices().len(), 11);
-        assert!(us_indices().iter().all(|hit| Scope::Indices.shows(hit)));
+        assert_eq!(indian_indices().len(), 2);
+        let mut listed = us_indices().into_iter().chain(indian_indices());
+        assert!(listed.all(|hit| Scope::Indices.shows(&hit)));
         let synthetic = synthetic_indices();
         assert_eq!(synthetic.len(), 52);
         assert!(synthetic.iter().all(|hit| Scope::Indices.shows(hit)));

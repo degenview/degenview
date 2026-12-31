@@ -54,10 +54,14 @@ zip = { version = "9.2.2", default-features = false, features = ["deflate-flate2
 # Linux self-update unpacks the release tarball in-process (`update::archive::extract_tar_gz_binary`).
 # No xattr support: nothing but the one binary is ever written.
 tar = { version = "0.4.46", default-features = false }
+# Checksums of downloads: the app's, and the market crate's of an exchange's history files.
+sha2 = "0.10.9"
+# The zlib behind `zip`, which leaves the choice to whoever builds with it.
+flate2 = "1"
 
 [package]
 name = "degenview"
-version = "0.6.0-rc.61"
+version = "0.6.0-rc.63"
 edition.workspace = true
 rust-version.workspace = true
 description = "A native macOS market dashboard, rewritten in Rust"
@@ -127,13 +131,13 @@ egui_extras = { version = "0.37.0", features = ["file", "image", "svg", "gif", "
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 # Oversize sync payloads (a long paper-trading history) are deflated to fit one CloudKit record.
 # Already in the tree through the image crates.
-flate2 = "1"
+flate2.workspace = true
 # TradingView import: the app's HTTP cache holds brotli and zstd bodies beside gzip.
 brotli-decompressor = "~6.3.1"
 ruzstd = "0.9.1"
 serde.workspace = true
 serde_json.workspace = true
-sha2 = "0.10.9"
+sha2.workspace = true
 thiserror.workspace = true
 # Interface languages (`i18n`, docs/localization.md): gettext `.po` catalogs (a parser that follows gettext's grammar), the languages the
 # system is set to, CLDR locale fallback, and dates and lists written the way a language writes them. ICU4X
@@ -150,6 +154,8 @@ icu_list = "2.4.0"
 # The trait ICU4X's pattern formatter writes through (a calendar's narrow weekday names).
 writeable = "0.6"
 jiff.workspace = true
+# The crypto publishers' RSS feeds (`service::news::rss`); already in the tree through `resvg`.
+roxmltree = "0.21.3"
 # Script names that differ only in how an accent is spelt are one file on APFS (`script_name::key`).
 icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
 hmac = "0.12.1"
@@ -185,7 +191,7 @@ rustls-webpki = { version = "0.103", default-features = false, features = ["ring
 # account in sync, in their own repository (degenview/brokers) and published to crates.io. Pinned to
 # one exact version; no UI, database or async runtime lives in it. DegenView supplies the secret
 # store, the pending-order journal and everything on screen. docs/broker-trading.md.
-degenview-brokers = { version = "=0.14.0", features = ["coinbase", "binance", "kraken", "okx", "alpaca", "bitvavo", "robinhood", "bitpanda", "bybit", "bingx", "bitget"] }
+degenview-brokers = { version = "=0.15.1", features = ["coinbase", "binance", "kraken", "okx", "alpaca", "bitvavo", "robinhood", "bitpanda", "bybit", "bingx", "bitget"] }
 # The market's own crates: its pure types, and the venues that serve them behind ports the app
 # implements (the network, the clock, the credentials, the cache).
 degenview-data = { workspace = true, features = ["parquet"] }
@@ -327,6 +333,6 @@ syn = { version = "3", features = ["full", "visit"] }
 proc-macro2 = { version = "1", features = ["span-locations"] }
 icu_plurals = "2.4.0"
 # The crate's loopback mock exchange, for tests of the live-trading host.
-degenview-brokers = { version = "=0.14.0", features = ["testing"] }
+degenview-brokers = { version = "=0.15.1", features = ["testing"] }
 degenview-fundamentals = { version = "=0.1.2", default-features = false, features = ["testing"] }
 parquet = { version = "60.2.0", default-features = false }

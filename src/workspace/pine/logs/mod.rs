@@ -132,7 +132,8 @@ impl ChartWorkspace {
         let Some(index) = self.chart_index(chart_id) else {
             return;
         };
-        let card = &self.charts[index].chart;
+        let chart = &self.charts[index];
+        let card = &chart.chart;
         let scripts = script_entries(card.pine_instances());
         self.context.logs.view.select_valid(&scripts);
         let selected = self.context.logs.view.selected;
@@ -151,6 +152,7 @@ impl ChartWorkspace {
             },
         });
         self.context.logs.view.picking = self.context.logs.picking;
+        self.context.logs.view.calendar = card.calendar((chart.symbol.as_str(), chart.source));
         let actions = logs_view::show(ui, &mut self.context.logs.view, &scripts, feed);
         for action in actions {
             self.apply_logs_action(chart_id, action);

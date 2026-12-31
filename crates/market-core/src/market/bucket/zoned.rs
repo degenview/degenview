@@ -24,6 +24,9 @@ pub struct ZoneRules {
     /// Whether the zone's weeks open on Sunday rather than Monday: a market whose weekend is
     /// Friday and Saturday trades its week from Sunday to Thursday.
     pub week_starts_sunday: bool,
+    /// Where intraday buckets are counted from, into the zone's day: 0 for midnight, else the
+    /// open of the session they are cut from.
+    pub intraday_from_ms: i64,
 }
 
 impl ZoneRules {
@@ -64,12 +67,15 @@ impl ZoneRules {
             .filter(|(at, _)| *at > 0)
             .map(|(_, offset)| *offset)
             .chain([self.offset_ms(0)])
-            .fold(HOUR_MS, |step, offset| gcd(step, offset.abs()))
+            .fold(gcd(HOUR_MS, self.intraday_from_ms), |step, offset| {
+                gcd(step, offset.abs())
+            })
     }
 
     /// The open of the bucket of `timeframe` that holds `t_ms`, and the open of the one after it.
     ///
-    /// Intraday buckets count real time from the zone's midnight, so a day that a clock change
+    /// Intraday buckets count real time from the zone's midnight, or from
+    /// [`Self::intraday_from_ms`], so a day that a clock change
     /// makes shorter or longer has fewer or more of them. Longer ones are the calendar's days,
     /// weeks and months, each opening at the zone's midnight.
     pub(super) fn bucket(&self, timeframe: Timeframe, t_ms: i64) -> (i64, i64) {
@@ -83,9 +89,9 @@ impl ZoneRules {
         }
         if timeframe.is_intraday() {
             let today = local.div_euclid(DAY_MS) * DAY_MS;
-            let midnight = self.utc_ms(today);
+            let anchor = self.utc_ms(today + self.intraday_from_ms);
             let length = timeframe.nominal_ms();
-            let start = midnight + (t_ms - midnight).div_euclid(length) * length;
+            let start = anchor + (t_ms - anchor).div_euclid(length) * length;
             let next = (start + length).min(self.utc_ms(today + DAY_MS));
             return (start, next);
         }
@@ -103,6 +109,7 @@ pub static VIETNAM_ZONE: ZoneRules = ZoneRules {
     first_offset_ms: 7 * 60 * 60_000,
     changes: &[],
     week_starts_sunday: false,
+    intraday_from_ms: 0,
 };
 
 /// Riyadh: UTC+3 all year. Saudi Arabia has kept it since 1 January 1962 and has no summer time.
@@ -114,6 +121,7 @@ pub static RIYADH_ZONE: ZoneRules = ZoneRules {
     first_offset_ms: 3 * 3_600_000,
     changes: &[],
     week_starts_sunday: true,
+    intraday_from_ms: 0,
 };
 
 /// Bogotá: UTC-5 all year. Colombia has kept UTC-5 without summer time since 1993, and the Bolsa
@@ -123,6 +131,18 @@ pub static BOGOTA_ZONE: ZoneRules = ZoneRules {
     first_offset_ms: -5 * 3_600_000,
     changes: &[],
     week_starts_sunday: false,
+    intraday_from_ms: 0,
+};
+
+/// India: UTC+5:30 all year. Intraday buckets are counted from 09:15, where the National Stock
+/// Exchange's session opens and Yahoo Finance's hours begin (measured 2026-12-25, `RELIANCE.NS`
+/// and `^NSEI`: 09:15, 10:15, to a last quarter hour from 15:15).
+pub static KOLKATA_ZONE: ZoneRules = ZoneRules {
+    name: "Asia/Kolkata",
+    first_offset_ms: 19_800_000,
+    changes: &[],
+    week_starts_sunday: false,
+    intraday_from_ms: 33_300_000,
 };
 
 /// Moscow: UTC+3 since 26 October 2014. From 27 March 2011 to then it kept UTC+4 all year, and the
@@ -144,6 +164,7 @@ pub static MOSCOW_ZONE: ZoneRules = ZoneRules {
         (1_414_274_400_000, 3 * 3_600_000), // 2014-10-26: winter time for good
     ],
     week_starts_sunday: false,
+    intraday_from_ms: 0,
 };
 
 #[cfg(test)]
@@ -169,6 +190,7 @@ mod tests {
             first_offset_ms: HOUR_MS,
             changes,
             week_starts_sunday: false,
+            intraday_from_ms: 0,
         }))
     }
 
@@ -205,6 +227,31 @@ mod tests {
         // The instants are the changes' own: 02:00 and 03:00 on the clock the zone leaves.
         assert_eq!(MOSCOW_ZONE.changes[0].0, at(2007, 3, 24, 23));
         assert_eq!(MOSCOW_ZONE.changes[9].0, at(2014, 10, 25, 22));
+    }
+
+    #[test]
+    fn indian_hours_are_cut_from_the_open() {
+        let grid = Grid::Zoned(&KOLKATA_ZONE);
+        // 09:15 in Mumbai is 03:45 UTC.
+        let open = utc(2026, 12, 24, 3) + 45 * 60_000;
+        for (timeframe, after, start, next) in [
+            (Timeframe::HOUR_1, 0, 0, 60),
+            (Timeframe::HOUR_1, 374, 360, 420),
+            (Timeframe::MINUTE_30, 44, 30, 60),
+            (Timeframe::HOUR_4, 250, 240, 480),
+        ] {
+            let at = open + after * 60_000;
+            assert_eq!(grid.bucket_start_ms(timeframe, at), open + start * 60_000);
+            assert_eq!(
+                grid.next_bucket_start_ms(timeframe, at),
+                open + next * 60_000
+            );
+        }
+        // Its days still open at midnight there.
+        assert_eq!(
+            grid.bucket_start_ms(Timeframe::DAY_1, open),
+            utc(2026, 12, 23, 18) + 30 * 60_000
+        );
     }
 
     #[test]

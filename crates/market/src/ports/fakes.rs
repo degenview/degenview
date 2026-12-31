@@ -27,7 +27,7 @@ use degenview_market_core::market::quote::SourceQuote;
 use degenview_market_core::{DataSource, Kline, Timeframe};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
-use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -57,6 +57,8 @@ pub struct FakeHttp {
     sent: Mutex<Vec<Sent>>,
     /// How many threads ran what [`Http::inherit`] gave them.
     inherited: Arc<AtomicUsize>,
+    /// The files [`Http::get_bytes`] finds, by a fragment of their address.
+    files: Mutex<Vec<(String, Vec<u8>)>>,
 }
 
 impl FakeHttp {
@@ -82,6 +84,11 @@ impl FakeHttp {
         )
     }
 
+    /// Drops every reply still recorded, so that each later request goes unanswered.
+    pub fn forget(&self) {
+        lock(&self.routes).clear();
+    }
+
     /// The next request whose address contains `fragment` fails with `error`.
     pub fn fail(&self, fragment: &str, error: Error) -> &Self {
         self.reply(fragment, Err(error))
@@ -96,6 +103,12 @@ impl FakeHttp {
                 replies: VecDeque::from([reply]),
             }),
         }
+        self
+    }
+
+    /// Every file whose address ends in `name` is `bytes`; any other is not there.
+    pub fn file(&self, name: &str, bytes: Vec<u8>) -> &Self {
+        lock(&self.files).push((name.to_owned(), bytes));
         self
     }
 
@@ -148,6 +161,22 @@ impl Http for FakeHttp {
         }
     }
 
+    fn get_bytes(&self, request: &Request<'_>) -> Result<Vec<u8>, Error> {
+        lock(&self.sent).push(Sent {
+            url: request.url.to_owned(),
+            headers: Vec::new(),
+            retry: request.retry,
+            max_body_bytes: request.max_body_bytes,
+            pace: request.pace,
+            body: None,
+        });
+        lock(&self.files)
+            .iter()
+            .find(|(name, _)| request.url.ends_with(name))
+            .map(|(_, bytes)| bytes.clone())
+            .ok_or(Error::Status(404))
+    }
+
     fn get_raw(&self, request: &Request<'_>) -> Result<Answer, Error> {
         self.answer(request, None)
     }
@@ -194,6 +223,7 @@ pub struct FakeCredentials {
     bitpanda: Mutex<Option<String>>,
     alpaca_lookups: AtomicUsize,
     alpaca_changes: AtomicUsize,
+    alpaca_found_by_reading: AtomicBool,
     oanda_lookups: AtomicUsize,
     cmc_lookups: AtomicUsize,
 }
@@ -202,6 +232,11 @@ impl FakeCredentials {
     pub fn save_alpaca(&self, key_id: &str, secret_key: &str) {
         *lock(&self.alpaca) = Some(AlpacaAuth::keys(key_id, secret_key));
         self.alpaca_changes.fetch_add(1, Ordering::SeqCst);
+    }
+
+    /// The saved login moves the stamp when first read, as the app's does.
+    pub fn find_alpaca_by_reading(&self) {
+        self.alpaca_found_by_reading.store(true, Ordering::SeqCst);
     }
 
     /// The user signed in with Alpaca instead of saving keys.
@@ -261,7 +296,9 @@ impl Credentials for FakeCredentials {
     }
 
     fn alpaca_login_stamp(&self) -> u64 {
-        self.alpaca_changes.load(Ordering::SeqCst) as u64
+        let found = self.alpaca_found_by_reading.load(Ordering::SeqCst)
+            && self.alpaca_lookups.load(Ordering::SeqCst) > 0;
+        self.alpaca_changes.load(Ordering::SeqCst) as u64 + u64::from(found)
     }
 
     fn oanda(&self) -> Option<OandaCredentials> {

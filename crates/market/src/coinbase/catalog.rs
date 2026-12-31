@@ -4,6 +4,7 @@ use super::{BASE_URL, Coinbase};
 use crate::catalog::search::{self, ListedMarket};
 use crate::error::ProviderError;
 use crate::ports::http::Request;
+use crate::venue::price_steps::PriceSteps;
 use crate::venue::search::{Found, SymbolSearch};
 use degenview_market_core::DataSource;
 use serde::{Deserialize, Serialize};
@@ -21,6 +22,9 @@ pub(super) struct Product {
     id: String,
     base: String,
     quote: String,
+    /// The smallest step its price moves in, as written.
+    #[serde(default)]
+    tick: Option<String>,
 }
 
 impl ListedMarket for Product {
@@ -28,6 +32,10 @@ impl ListedMarket for Product {
 
     fn id(&self) -> &str {
         &self.id
+    }
+
+    fn price_step(&self) -> Option<&str> {
+        self.tick.as_deref()
     }
 
     fn sides(&self) -> Option<(&str, &str)> {
@@ -60,9 +68,16 @@ fn parse_products(body: &str) -> Result<Vec<Product>, ProviderError> {
                 id: product.get("id")?.as_str()?.to_owned(),
                 base: product.get("base_currency")?.as_str()?.to_owned(),
                 quote: product.get("quote_currency")?.as_str()?.to_owned(),
+                tick: search::step_field(product, "quote_increment"),
             })
         })
         .collect())
+}
+
+impl PriceSteps for Coinbase {
+    fn price_step(&self, symbol: &str) -> Result<Option<f64>, ProviderError> {
+        search::price_step(&self.catalog, symbol, || self.download_products())
+    }
 }
 
 #[cfg(test)]
@@ -117,11 +132,13 @@ mod tests {
     fn a_product_is_found_however_it_is_separated() {
         let products = vec![
             Product {
+                tick: None,
                 id: "BTC-USDT".into(),
                 base: "BTC".into(),
                 quote: "USDT".into(),
             },
             Product {
+                tick: None,
                 id: "ETH-BTC".into(),
                 base: "ETH".into(),
                 quote: "BTC".into(),

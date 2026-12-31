@@ -4,6 +4,7 @@
 
 pub mod program;
 pub mod registry;
+pub mod signature_forms;
 pub mod signatures;
 pub mod symbol_catalog;
 
@@ -135,6 +136,7 @@ fn compile_internal(
     let mut constant_fills = HashSet::new();
     let mut blanks = HashMap::new();
     let mut request_blanks = HashMap::new();
+    let mut int_nz = HashSet::new();
     if !has_early_error {
         let mut checked = super::check::type_checker::TypeChecker::check_program(
             &statements,
@@ -164,6 +166,7 @@ fn compile_internal(
         constant_fills = checked.constant_fills;
         blanks = checked.blanks;
         request_blanks = checked.request_blanks;
+        int_nz = checked.int_nz;
         diagnostics.extend(super::check::constant_division::validate(&statements));
         diagnostics.extend(super::check::name_check::validate(
             &statements,
@@ -181,7 +184,6 @@ fn compile_internal(
             *blank = *known;
         }
     });
-
     CompiledProgram {
         source: normalized,
         statements,
@@ -193,6 +195,7 @@ fn compile_internal(
         resolutions,
         overload_calls,
         constant_fills,
+        int_nz,
         request_blanks,
         exported_names: parser.exported_names().clone(),
         imports: linked.imports,
@@ -493,6 +496,11 @@ fn apply_strategy_setting(name: &str, value: RuntimeValue, metadata: &mut Declar
         ("commission_value", _) => {
             if let Some(n) = value.number().filter(|n| *n >= 0.0) {
                 settings.commission_value = n;
+            }
+        }
+        ("risk_free_rate", _) => {
+            if let Some(n) = value.number().filter(|n| n.is_finite()) {
+                settings.risk_free_rate = n;
             }
         }
         ("slippage", _) => {

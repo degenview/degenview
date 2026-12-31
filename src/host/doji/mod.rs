@@ -100,7 +100,6 @@ pub struct DojiHost {
     tools: Option<Arc<dyn AssistantTools>>,
     mode: Mode,
     disclosed: bool,
-    claude_disclosed: bool,
     /// Settings ▸ AI's choices, which say who answers; read again only after a write.
     ai_prefs: ChangeCached<AiPrefs>,
     /// How to reach Claude Code; none where it cannot be used.
@@ -156,7 +155,6 @@ impl DojiHost {
             tools: None,
             mode: prefs.mode,
             disclosed: prefs.disclosed,
-            claude_disclosed: prefs.claude_disclosed,
             ai_prefs: ChangeCached::default(),
             claude: None,
             process: Arc::default(),
@@ -229,12 +227,10 @@ impl DojiHost {
         self.mode
     }
 
-    /// The user has read where this source sends what they type.
+    /// The user has read where Doji sends what they type. Asked once: the words name every source
+    /// that can be chosen.
     pub fn disclosed(&self) -> bool {
-        match self.source() {
-            Source::Api => self.disclosed,
-            Source::ClaudeCode => self.claude_disclosed,
-        }
+        self.disclosed
     }
 
     fn ai_prefs(&self) -> Arc<AiPrefs> {
@@ -529,10 +525,7 @@ impl DojiHost {
 
     /// The user has read what a question to Doji sends and to whom.
     pub fn set_disclosed(&mut self) {
-        match self.source() {
-            Source::Api => self.disclosed = true,
-            Source::ClaudeCode => self.claude_disclosed = true,
-        }
+        self.disclosed = true;
         self.save_prefs();
     }
 
@@ -541,7 +534,7 @@ impl DojiHost {
             let _ = store.set_doji_prefs(&crate::model::doji::DojiPrefs {
                 mode: self.mode,
                 disclosed: self.disclosed,
-                claude_disclosed: self.claude_disclosed,
+                ..Default::default()
             });
         }
     }

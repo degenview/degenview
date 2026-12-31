@@ -36,14 +36,11 @@ use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::sync::{Arc, Mutex};
 
-/// The Settings window's viewport (the same id `sync_settings_viewport` opens it under).
+pub(super) use crate::host::settings::viewport_id as settings_viewport_id;
+
 /// The viewport of the assistant's own window.
 pub(super) fn doji_viewport_id() -> egui::ViewportId {
     egui::ViewportId::from_hash_of("degenview-doji")
-}
-
-pub(super) fn settings_viewport_id() -> egui::ViewportId {
-    egui::ViewportId::from_hash_of("degenview-settings")
 }
 
 /// Brings an already-open Settings or Alerts window in front of the tab windows. Asking to open
@@ -84,6 +81,7 @@ pub(super) struct WindowEnv {
     pub(super) liquidations: crate::host::liquidation::LiquidationHost,
     pub(super) fundamentals: Option<crate::host::fundamentals::FundamentalsHost>,
     pub(super) calendar: crate::host::calendar::CalendarHost,
+    pub(super) news: crate::host::news::NewsHost,
     pub(super) taker_flow: crate::host::taker_flow::TakerFlowHost,
     pub(super) depth: crate::host::depth::DepthHost,
     pub(super) mcp_questions: McpQuestions,
@@ -434,6 +432,7 @@ impl DegenViewApp {
             liquidations: self.liquidations.clone(),
             fundamentals: self.fundamentals.clone(),
             calendar: self.calendar.clone(),
+            news: self.news.clone(),
             taker_flow: self.taker_flow.clone(),
             depth: self.depth.clone(),
             mcp_questions: self.mcp.questions().clone(),
@@ -612,7 +611,7 @@ impl DegenViewApp {
                     activity_unreadable: mcp.9,
                     tls_fingerprint: mcp.10.as_deref(),
                     now_ms: now,
-                    utc_offset_secs: crate::service::system::timezone::local_utc_offset_secs(now),
+                    utc_offset: crate::model::timezone::effective_offset_secs,
                 };
                 let ctx = ui.ctx().clone();
                 let actions = host.show(

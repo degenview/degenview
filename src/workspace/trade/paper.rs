@@ -27,6 +27,8 @@ impl ChartWorkspace {
             }
             let timeframe = chart.timeframe_in(shared_timeframe);
             let instrument = Self::paper_instrument(chart);
+            // The order sheet sends a market by its id alone.
+            host.name_instrument(&instrument);
             if !self.trade.panel_visible && !host.tracks(&instrument.key) {
                 continue;
             }
@@ -40,7 +42,7 @@ impl ChartWorkspace {
             {
                 let close = chart
                     .market_close()
-                    .filter(|_| !chart.candles_aged_out(wall_clock));
+                    .filter(|_| !chart.candles_aged_out(wall_clock) && !chart.of_another_feed());
                 close.and_then(|close| {
                     paper_quote(
                         instrument.key,
@@ -133,11 +135,7 @@ impl ChartWorkspace {
     }
 
     pub(in crate::workspace) fn paper_instrument(chart: &Chart) -> PaperInstrument {
-        PaperInstrument::chart(
-            &chart.symbol,
-            chart.source.display_symbol(&chart.symbol),
-            chart.source,
-        )
+        PaperInstrument::chart(&chart.symbol, chart.market_name(), chart.source)
     }
 
     /// Runs what the chart overlay asked for and returns why any of it failed, for the panel to
@@ -395,6 +393,62 @@ mod tests {
             .quotes
             .get(&key)
             .and_then(|quote| quote.last)
+    }
+
+    #[test]
+    fn a_prediction_market_ordered_from_the_sheet_goes_by_its_question() {
+        use crate::trading::backend::TradingBackend;
+        use crate::trading::draft::TradeDraft;
+        use crate::trading::model::{MarketAccess, OrderClass};
+        use crate::trading::paper::backend::{PaperBackend, order_row};
+        use degenview_brokers::{MarketRef, Side};
+        use std::sync::{Arc, Mutex};
+        let token = "55115078421062885512";
+        let mut workspace = empty_workspace(7);
+        let ctx = egui::Context::default();
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Polymarket, token), &ctx);
+        let chart = workspace.charts.last_mut().expect("chart");
+        chart.set_prediction("Will it rain?".to_owned(), Vec::new());
+
+        let host = Arc::new(Mutex::new(PaperHost::load(workspace.store.clone())));
+        {
+            let mut host = host.lock().unwrap();
+            host.ensure_default_account().expect("account");
+            workspace.sync_paper_quotes(&mut host);
+        }
+        // The sheet names the market by source and id alone.
+        let backend = PaperBackend::new(Arc::clone(&host));
+        let market = MarketRef {
+            source: "polymarket".to_owned(),
+            symbol: token.to_owned(),
+        };
+        let mut draft = TradeDraft::new(Side::Buy);
+        draft.class = OrderClass::Limit;
+        draft.price_text = "0.4".to_owned();
+        draft.size_text = "10".to_owned();
+        let binding = backend.binding();
+        let _ = backend.submit(&market, &draft, &binding);
+
+        // The order sheet's words for the market: its question, and shares of it.
+        let MarketAccess::Ready(rules) = backend.market(&market) else {
+            panic!("a prediction market can be paper traded");
+        };
+        assert_eq!(rules.name, "Will it rain?");
+        assert_eq!(rules.base_asset, "shares");
+
+        let host = host.lock().unwrap();
+        let order = &host.snapshot().orders[0];
+        assert_eq!(order_row(order).name, "Will it rain?");
+        assert_eq!(order_row(order).market, token);
+        // And so is the chart in a question an MCP client's change asks.
+        let chart = workspace.charts[0].id;
+        let question = crate::host::mcp::confirmation::remove_chart(&workspace, chart)
+            .expect("a chart to remove");
+        assert!(
+            question.target.starts_with("Will it rain?"),
+            "{}",
+            question.target
+        );
     }
 
     fn workspace_with_alpaca_chart(timeframe: Timeframe, close: f64) -> ChartWorkspace {

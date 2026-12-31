@@ -271,9 +271,8 @@ impl PaperInstrument {
         source: DataSource,
     ) -> Self {
         let symbol = symbol.into();
-        let contract = source.contract(&symbol);
         // Shares and contracts are whole; a currency pair is traded in any amount.
-        let kind = contract.map(|contract| contract.kind);
+        let kind = source.contract_kind(&symbol);
         let whole_units = kind.map_or(source.trades_whole_units(&symbol), |kind| {
             kind == ContractKind::Future
         });
@@ -284,7 +283,7 @@ impl PaperInstrument {
             None if source.is_prediction_market() => PaperAssetClass::Prediction,
             None => PaperAssetClass::Crypto,
         };
-        // A future or a pair is counted in its tick, and a market whose quoted places are known in
+        // A market whose tick is known is counted in it, one whose quoted places are known in
         // them; any other has no tick of its own here, and is counted finely enough for any price.
         // A premium is quoted for one share of the hundred a contract is on, and the contract ends
         // with the session of its expiry date.
@@ -295,8 +294,7 @@ impl PaperInstrument {
             DataSource::Polymarket => 0.001,
             DataSource::Kalshi => 0.01,
             _ => source
-                .contract(&symbol)
-                .map(|contract| contract.tick)
+                .min_tick(&symbol)
                 .or_else(|| {
                     source
                         .quoted_decimals(&symbol)
@@ -332,9 +330,18 @@ impl PaperInstrument {
     }
 
     /// The market's name as it is shown: `EURUSD` for the `eurusd` Tiingo files it under. The
-    /// raw `symbol` is the id, which is not always how a name is written.
+    /// raw `symbol` is the id, which is not always how a name is written, and where it says
+    /// nothing at all the market goes by [`Self::display_name`].
     pub fn written(&self) -> String {
-        self.source.display_symbol(&self.symbol)
+        match self.given_name() {
+            Some(name) if self.source.is_opaque(&self.symbol) => name.to_owned(),
+            _ => self.source.readable_symbol(&self.symbol),
+        }
+    }
+
+    /// [`Self::display_name`], where it is more than the id over again.
+    pub fn given_name(&self) -> Option<&str> {
+        Some(self.display_name.as_str()).filter(|name| !name.is_empty() && *name != self.symbol)
     }
 
     /// What the market's prices are written in. Read from the market every time and never
@@ -347,6 +354,16 @@ impl PaperInstrument {
     /// in cents.
     pub fn money_currency(&self) -> String {
         self.source.money_currency(&self.symbol)
+    }
+
+    /// The price a given one means. A step written in fewer places than it has (a Treasury's,
+    /// [`Contract::typed`]) is that step, so a price can be given as the app shows it.
+    ///
+    /// [`Contract::typed`]: degenview_market_core::market::contract::Contract::typed
+    pub fn typed_price(&self, value: f64) -> f64 {
+        self.source
+            .contract(&self.symbol)
+            .map_or(value, |contract| contract.typed(value))
     }
 }
 
@@ -786,9 +803,19 @@ impl PaperTradingError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use degenview_market_core::market::price_step;
 
     fn instrument(source: DataSource) -> PaperInstrument {
         PaperInstrument::chart("BTCUSDT", "Bitcoin", source)
+    }
+
+    #[test]
+    fn a_market_is_counted_in_the_tick_its_exchange_publishes() {
+        let chart =
+            || PaperInstrument::chart("PAPERSTEPUSDT", "PAPERSTEPUSDT", DataSource::Binance);
+        assert_eq!(chart().tick_size, 0.000_000_01);
+        price_step::publish(DataSource::Binance, "PAPERSTEPUSDT", 0.5);
+        assert_eq!(chart().tick_size, 0.5);
     }
 
     #[test]
@@ -861,6 +888,20 @@ mod tests {
         }
         let corn = PaperInstrument::chart("ZC=F", "Corn", DataSource::Yahoo);
         assert_eq!(corn.price_unit(), "USX");
+    }
+
+    #[test]
+    fn a_dxfeed_future_is_whole_contracts_of_its_size() {
+        let chart = |symbol| PaperInstrument::chart(symbol, symbol, DataSource::DxFeed);
+        let micro = chart("/MNQH27:XCME");
+        assert_eq!(micro.asset_class, PaperAssetClass::Futures);
+        assert_eq!((micro.tick_size, micro.minimum_quantity), (0.25, 1.0));
+        assert_eq!((micro.contract_multiplier, micro.point_value), (2.0, 2.0));
+        let corn = chart("/ZCH27:XCBT");
+        assert_eq!(
+            (corn.point_value, corn.money_currency().as_str()),
+            (50.0, "USD")
+        );
     }
 
     #[test]

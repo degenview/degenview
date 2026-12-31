@@ -1,5 +1,5 @@
 //! The small painted parts of the Session statistics panel: section headings, label/value rows,
-//! a bar for a share, the interval bar, and a gray link. They own no state and read no model; the
+//! a bar for a share and the interval bar. They own no state and read no model; the
 //! panel and its result cards compose them.
 
 use crate::i18n::tr;
@@ -69,29 +69,6 @@ pub fn centered_row(ui: &mut Ui, height: f32, contents: impl FnOnce(&mut Ui)) {
         Layout::left_to_right(Align::Center),
         contents,
     );
-}
-
-/// A gray underlined text button: a link in this app is never blue.
-pub fn link(ui: &mut Ui, label: &str) -> egui::Response {
-    let color = theme::text_secondary();
-    let galley = kit::galley(
-        ui,
-        label,
-        kit::size::SUBHEADLINE,
-        kit::REGULAR,
-        color,
-        f32::INFINITY,
-    );
-    let (rect, response) = ui.allocate_exact_size(galley.size(), Sense::click());
-    let response =
-        accessibility::label(response, label).on_hover_cursor(egui::CursorIcon::PointingHand);
-    ui.painter().galley(rect.min, galley, color);
-    ui.painter().hline(
-        rect.left()..=rect.right(),
-        rect.bottom() - 1.0,
-        Stroke::new(1.0, color),
-    );
-    response
 }
 
 /// A label at the left and its value at the right of one line.

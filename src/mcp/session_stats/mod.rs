@@ -9,6 +9,7 @@ use crate::model::session_stats::{
     self, Estimate, Filter, MarketHours, Outcome, Stats, Unavailable,
 };
 use degenview_market_core::Kline;
+use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::session::SessionMode;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -30,6 +31,8 @@ pub struct Meta {
     /// The hours the chart's candles cover.
     pub session: SessionMode,
     pub hours: MarketHours,
+    /// The market's grid, which dates a day's bar.
+    pub grid: Grid,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
@@ -175,6 +178,7 @@ pub fn session_stats(
         candles,
         meta.bar_ms,
         meta.hours,
+        meta.grid,
         meta.session,
         query.outcome,
         &query.filter,
@@ -204,6 +208,7 @@ mod tests {
             bar_ms,
             session: SessionMode::Regular,
             hours: MarketHours::Continuous,
+            grid: Grid::Utc,
         }
     }
 

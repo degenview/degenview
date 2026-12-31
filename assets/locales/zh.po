@@ -360,22 +360,6 @@ msgstr "“{key}”不是此版本支持的 {section} 颜色。"
 msgid "\"{section}\" is not an object, so none of it was read."
 msgstr "“{section}”不是对象，因此没有读取其中任何内容。"
 
-#: src/model/liquidation/mod.rs
-msgid "$100K and up"
-msgstr "$100K 及以上"
-
-#: src/model/liquidation/mod.rs
-msgid "$10K and up"
-msgstr "$10K 及以上"
-
-#: src/model/liquidation/mod.rs
-msgid "$1K and up"
-msgstr "$1K 及以上"
-
-#: src/model/liquidation/mod.rs
-msgid "$1M and up"
-msgstr "$1M 及以上"
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "% of account"
 msgstr "占账户 %"
@@ -619,6 +603,10 @@ msgid ""
 "A day is a UTC date: the Colombian exchange trades from 09:30 to 16:00 in New "
 "York time."
 msgstr "一天即一个 UTC 日期：哥伦比亚交易所在纽约时间 09:30 至 16:00 交易。"
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid "A day is a UTC date: India's National Stock Exchange trades from 09:15 to 15:30 in Mumbai."
+msgstr "一天是一个 UTC 日期：印度国家证券交易所在孟买时间 09:15 至 15:30 交易。"
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid ""
@@ -3893,6 +3881,14 @@ msgstr "折叠分组"
 #: src/model/session_stats/mod.rs
 msgid "Colombian exchange days"
 msgstr "哥伦比亚交易所交易日"
+
+#: src/model/session_stats/mod.rs
+msgid "Indian exchange days"
+msgstr "印度交易所交易日"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Indian indices"
+msgstr "印度指数"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Color"
@@ -9095,10 +9091,6 @@ msgstr "正在加载“{name}”…"
 msgid "Loading…"
 msgstr "正在加载…"
 
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
-msgstr "本地时间"
-
 #: src/ui/settings/storage.rs
 msgid "Location"
 msgstr "位置"
@@ -10259,8 +10251,8 @@ msgid "No data arrived. The server's last message: {message}"
 msgstr "没有收到数据。服务器的最后一条消息：{message}"
 
 #: src/service/provider_message.rs
-msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
-msgstr "Alpaca 免费的 {feed} 数据源中没有 {symbol} 的数据。"
+msgid "No data is available for {symbol} on Alpaca's {feed} feed."
+msgstr "Alpaca 的 {feed} 数据源中没有 {symbol} 的数据。"
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No data series yet"
@@ -12055,6 +12047,10 @@ msgstr "多段线"
 #: src/ui/chart/indicator_picker/sections.rs src/ui/chart/symbol_picker/mod.rs
 msgid "Popular"
 msgstr "热门"
+
+#: src/ui/portfolio/asset_picker.rs
+msgid "Popular US stocks and ETFs"
+msgstr "热门美股和 ETF"
 
 #: src/ui/portfolio/asset_picker.rs
 msgid "Popular US stocks and ETFs · free IEX feed"
@@ -15125,6 +15121,10 @@ msgstr "样本较小"
 msgid "Snaps to the bar at {date} {time}"
 msgstr "对齐到 {date} {time} 的K线"
 
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "对齐到 {date} 的K线"
+
 #: src/ui/settings/window.rs
 msgid "Snapshots"
 msgstr "快照"
@@ -16590,14 +16590,6 @@ msgstr "上次自动保存写入失败。选择“保存布局”。"
 msgid "The last price's tag shows the price alone."
 msgstr "最新价标签仅显示价格。"
 
-#: src/ui/chart/settings/canvas.rs
-msgid "The dotted line across the chart at the last price."
-msgstr "图表上最新价位置的横向点线。"
-
-#: src/ui/chart/settings/canvas.rs
-msgid "The last price's tag on the price axis."
-msgstr "价格轴上的最新价标签。"
-
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."
 msgstr "近期收盘价的最小二乘直线，带有偏差通道带。"
@@ -17583,8 +17575,8 @@ msgid "Time levels"
 msgstr "时间级别"
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
-msgstr "回放光标所在时间（你的时区）"
+msgid "Time of the replay cursor"
+msgstr "回放光标所在时间"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Time range"
@@ -17639,8 +17631,12 @@ msgid "To share this chart, DegenView uploads its image to {destination}."
 msgstr "要分享此图表，DegenView 会把它的图片上传到 {destination}。"
 
 #: src/ui/drawing/content/sheet.rs
-msgid "To show its text and the author's picture, DegenView sends this post's link to {host}, asks X's embed service for the author's picture and downloads it from X's image server. The few lines and the picture it gets back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
-msgstr "为了显示帖子文字和作者头像，DegenView 会把此帖子的链接发送到 {host}，向 X 的嵌入服务请求作者头像，并从 X 的图片服务器下载。获取到的几行文字和头像会保存在卡片上。除此之外不会发送任何内容：没有账户、没有 Cookie，也不涉及你的图表。"
+msgid "To show its text and the author's picture, DegenView sends this post's link to {host} and the author's handle to {avatar_host}, a service not run by X. Both see your IP address. The few lines and the picture they send back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
+msgstr "为了显示帖子文字和作者头像，DegenView 会把此帖子的链接发送到 {host}，并把作者的用户名发送到 {avatar_host}（并非由 X 运营的服务）。两者都能看到你的 IP 地址。返回的几行文字和头像会保存在卡片上。除此之外不会发送任何内容：没有账户、没有 Cookie，也没有任何与你的图表有关的信息。"
+
+#: src/ui/drawing/content/sheet.rs
+msgid "Avatars provided by Unavatar"
+msgstr "头像由 Unavatar 提供"
 
 #: src/model/alert/feed.rs src/model/mcp/activity.rs
 msgid "Today"
@@ -19925,6 +19921,10 @@ msgstr "{allowed} / {total}"
 msgid "{amount} (spend)"
 msgstr "{amount}（花费）"
 
+#: src/model/liquidation/mod.rs
+msgid "{amount} and up"
+msgstr "{amount} 及以上"
+
 #: src/ui/chart/table_view.rs
 msgid "{amount} bar"
 msgid_plural "{amount} bars"
@@ -22032,6 +22032,16 @@ msgctxt "order side in a sentence"
 msgid "SELL"
 msgstr "卖出"
 
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "shares"
+msgstr "份"
+
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "units"
+msgstr "单位"
+
 #: src/ui/trade/order_sheet/form.rs
 msgctxt "order size"
 msgid "Amount"
@@ -22780,8 +22790,8 @@ msgstr "图表时区"
 msgid "Time zone of the data"
 msgstr "数据的时区"
 
-msgid "Time zone shown on chart scales and tooltips."
-msgstr "图表刻度和提示信息中显示的时区。"
+msgid "Time zone for charts, replay, order history and alerts."
+msgstr "图表、回放、订单历史和提醒使用的时区。"
 
 msgid "Same as system"
 msgstr "与系统相同"
@@ -24277,6 +24287,10 @@ msgstr "成交量"
 msgctxt "symbol picker tab"
 msgid "Options"
 msgstr "期权"
+
+#: src/ui/chart/session_menu.rs
+msgid "Intraday bars of this session may be 15 minutes late."
+msgstr "本时段的日内 K 线可能延迟 15 分钟。"
 
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr "夜间数据来自夜盘交易场所 Blue Ocean。"
@@ -25992,8 +26006,8 @@ msgid "Sign in to Claude Code: run `claude auth login`."
 msgstr "请登录 Claude Code：运行 `claude auth login`。"
 
 #: src/ui/doji/
-msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
-msgstr "你的消息以及 Doji 为回答而读取的内容（价格、绘图、脚本和图表图片）会由这台电脑上的 Claude Code 使用你自己的 Claude 登录发送给 Anthropic，Doji 不会看到也不会保存该登录。订阅可用于什么由 Anthropic 决定：如有疑问，请改用 API 密钥。"
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), go to whoever answers: your AI provider from Settings ▸ AI, or Anthropic through Claude Code under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key."
+msgstr "您的消息，以及 Doji 为回答而读取的内容（价格、绘图、脚本和图表图片），会发给回答方：设置 ▸ AI 中的 AI 提供商，或通过 Claude Code、以您自己的 Claude 登录发给 Anthropic；Doji 从不查看或保存该登录信息。订阅可用于什么由 Anthropic 决定：如有疑问，请使用 API 密钥。"
 
 #: src/ui/doji/transcript.rs
 msgid "Asked"
@@ -26954,6 +26968,14 @@ msgstr "MetaTrader 使用券商时间标记 K 线。仅当 K 线显示在错误�
 msgid "Not a MetaTrader 5 symbol like EURUSD"
 msgstr "不是 EURUSD 这样的 MetaTrader 5 标的"
 
+#: src/model/watchlist/text.rs
+msgid "CoinGecko coins are written by their id, like bitcoin or wrapped-bitcoin"
+msgstr "CoinGecko 币种按其 ID 书写，例如 bitcoin 或 wrapped-bitcoin"
+
+#: src/model/watchlist/text.rs
+msgid "DEXScreener markets are written as a pool address, like solana/ADDRESS"
+msgstr "DEXScreener 市场按资金池地址书写，例如 solana/地址"
+
 #: src/service/provider_message.rs
 #: src/ui/settings/metatrader.rs
 msgid "Open MetaTrader 5 and sign in to see its prices"
@@ -27271,8 +27293,8 @@ msgstr "免费演示"
 msgid "Kept in the system's password storage. Leave empty to keep the saved one."
 msgstr "保存在系统的密码存储中。留空则保留已保存的令牌。"
 
-msgid "Chart markets from dxFeed: its public demo, or the data your own dxFeed account has."
-msgstr "查看 dxFeed 的市场图表：使用其公开演示，或你自己的 dxFeed 账户数据。"
+msgid "Chart markets from dxFeed: its public demo, or the data your dxFeed or tastytrade account has."
+msgstr "查看 dxFeed 的市场图表：使用其公开演示，或你的 dxFeed 或 tastytrade 账户数据。"
 
 msgid "Enter the whole address, starting with wss://"
 msgstr "请输入以 wss:// 开头的完整地址"
@@ -27373,3 +27395,582 @@ msgstr "为密钥授予“Unified account management”的读取权限，以及�
 #: src/ui/settings/broker_words.rs
 msgid "Demo keys read and trade the demo account only. No real money is involved."
 msgstr "模拟密钥只读取和交易模拟账户。不涉及真实资金。"
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Buy & hold"
+msgstr "买入并持有"
+
+#: src/ui/pine/metric_help.rs
+msgid "Profit of the closed trades after costs. The percentage also counts open positions."
+msgstr "已平仓交易扣除成本后的利润。百分比还计入未平仓持仓。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Share of the closed trades that made money. How large the wins and losses are matters as much."
+msgstr "已平仓交易中盈利交易的占比。盈利和亏损的大小同样重要。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Total gains divided by total losses. Above 1 the trades made money, below 1 they lost it."
+msgstr "总盈利除以总亏损。大于 1 表示交易赚钱，小于 1 表示亏钱。"
+
+#: src/ui/pine/metric_help.rs
+msgid "The largest fall of the equity from a peak, in percent of that peak and in money. Smaller is better."
+msgstr "权益从峰值的最大跌幅，以该峰值的百分比和金额表示。越小越好。"
+
+#: src/ui/pine/metric_help.rs
+msgid "How many trades were closed. The fewer there are, the less the other figures prove. A partial exit counts as a trade of its own."
+msgstr "已平仓的交易数量。数量越少，其他数据的说服力越弱。部分平仓算作单独一笔交易。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Net profit per closed trade. A small one can vanish with higher costs."
+msgstr "每笔已平仓交易的净利润。数额较小时，成本一高就可能消失。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Gain or loss of the positions still open at the last bar. It is not final until they close."
+msgstr "最后一根K线时仍未平仓的持仓盈亏。平仓之前并非最终结果。"
+
+#: src/ui/pine/metric_help.rs
+msgid "The account at the last bar, open positions included."
+msgstr "最后一根K线时的账户权益，包含未平仓持仓。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Return from buying at the first trade's entry price and holding to the last bar, without costs."
+msgstr "按首笔交易的入场价买入并持有到最后一根K线的收益，不计成本。"
+
+#: src/ui/pine/metric_help.rs
+msgid "What each order is charged, as the script sets it. With none, the result leaves out fees a real account pays."
+msgstr "脚本设定的每笔订单费用。若为无，结果未计入真实账户要支付的费用。"
+
+#: src/ui/pine/metric_help.rs
+msgid "How many ticks worse market and stop orders fill, as the script sets it. With none, the result assumes perfect fills."
+msgstr "脚本设定的市价单和止损单成交价变差的跳数。若为无，结果假设成交价完全理想。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Average monthly return of the trades above the risk-free rate, divided by how much the returns vary. Runs under three months use daily returns. Needs at least two trades. Higher is better."
+msgstr "交易的月均收益率超出无风险利率的部分，除以收益率的波动。运行不足三个月时使用日收益率。至少需要两笔交易。越高越好。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Like the Sharpe ratio, but only returns below the risk-free rate count as risk. Higher is better."
+msgstr "与夏普比率类似，但只有低于无风险利率的收益率才算作风险。越高越好。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Yearly growth divided by the deepest fall from a peak in percent. Above 1 a year's growth exceeds that fall, below 0 the account shrank."
+msgstr "年增长率除以从峰值的最深百分比跌幅。大于 1 表示一年的增长超过该跌幅，小于 0 表示账户缩水。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Returns of the good days added up, divided by those of the bad days, open positions included. Above 1 the good days outweigh the bad. A bar longer than a day counts as one."
+msgstr "盈利日的收益率之和除以亏损日的收益率之和，包含未平仓持仓。大于 1 表示盈利日占优。长于一天的K线按一天计算。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Growth of the account per year, compounded, over all the bars of the run, those before the first trade included."
+msgstr "账户每年的复合增长率，按运行的全部K线计算，包括首笔交易之前的K线。"
+
+#: src/ui/pine/metric_help.rs
+msgid "How much the daily returns vary, scaled to a year, open positions included. Lower means a steadier account. A bar longer than a day gives one return."
+msgstr "日收益率的波动幅度，折算为全年，包含未平仓持仓。越低表示账户越平稳。长于一天的K线产生一个收益率。"
+
+#: src/ui/pine/metric_help.rs
+msgid "What the account made, divided by its largest drawdown in money. Above 1 it made more than that fall, below 0 it lost."
+msgstr "账户的盈利除以其最大回撤金额。大于 1 表示盈利超过该跌幅，小于 0 表示亏损。"
+
+#: src/ui/pine/metric_help.rs
+msgid "The average winning trade divided by the average losing one. Below 1 the strategy has to win more often than it loses."
+msgstr "平均盈利交易除以平均亏损交易。小于 1 时，策略赢的次数必须多于输的次数。"
+
+#: src/ui/pine/metric_help.rs
+msgid "The middle result of the simulation: half the runs ended above it, half below."
+msgstr "模拟的中位结果：一半的模拟高于它，一半低于它。"
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or worse."
+msgstr "约 5% 的模拟以此结果或更差的结果结束。"
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or better."
+msgstr "约 5% 的模拟以此结果或更好的结果结束。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Share of the runs that ended with less than the starting capital. Zero does not rule out a loss in trading."
+msgstr "结束时低于初始资金的模拟占比。为零也不能排除实际交易亏损。"
+
+#: src/ui/pine/metric_help.rs
+msgid "The middle of the runs' largest drawdowns: half of them fell deeper."
+msgstr "各次模拟最大回撤的中位数：一半的模拟跌得更深。"
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs fell deeper than this at some point."
+msgstr "约 5% 的模拟曾跌得比这更深。"
+
+#: src/pine_studio/drawer/figures.rs
+msgid "CAGR and Calmar need a run of 30 days, Omega and annual volatility 30 daily returns."
+msgstr "复合年增长率和卡玛比率需要 30 天的运行，欧米伽比率和年化波动率需要 30 个日收益率。"
+
+#: src/ui/pine/metric_help.rs
+msgid "Annual volatility"
+msgstr "年化波动率"
+
+#: src/ui/pine/metric_help.rs
+msgid "Avg win / avg loss"
+msgstr "平均盈利 / 平均亏损"
+
+#: src/ui/pine/metric_help.rs
+msgid "CAGR"
+msgstr "复合年增长率"
+
+#: src/ui/pine/metric_help.rs
+msgid "Calmar"
+msgstr "卡玛比率"
+
+#: src/ui/pine/metric_help.rs
+msgid "Omega"
+msgstr "欧米伽比率"
+
+#: src/ui/pine/metric_help.rs
+msgid "Recovery factor"
+msgstr "恢复因子"
+
+#: src/pine_studio/drawer/figures.rs
+msgid "Risk and return"
+msgstr "风险与收益"
+
+#: src/ui/pine/metric_help.rs
+msgid "Sharpe"
+msgstr "夏普比率"
+
+#: src/ui/pine/metric_help.rs
+msgid "Sortino"
+msgstr "索提诺比率"
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Slippage"
+msgstr "滑点"
+
+#: src/ui/pine/report.rs
+msgid "{amount} per order"
+msgstr "每笔订单 {amount}"
+
+#: src/ui/pine/report.rs
+msgid "{amount} per contract"
+msgstr "每份合约 {amount}"
+
+#: src/ui/pine/report.rs
+msgid "{count} tick"
+msgid_plural "{count} ticks"
+msgstr[0] "{count} 个最小变动价位"
+
+#: src/trading/broker/backend.rs
+msgid "Available margin"
+msgstr "可用保证金"
+
+#: src/ui/settings/broker_words.rs
+msgid "Create a new API key, preferably on a sub-account: BingX uses the same key for its demo and for real trading."
+msgstr "创建一个新的 API 密钥，最好在子账户上创建：BingX 的模拟交易和真实交易使用同一个密钥。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Create a new API key. BingX makes a new key read-only, and that is what DegenView needs: it only reads your futures account."
+msgstr "创建一个新的 API 密钥。BingX 新建的密钥默认只读，而这正是 DegenView 所需要的：它只读取你的合约账户。"
+
+#: src/ui/settings/broker_words.rs
+msgid "DegenView only reads the demo account. The same key also reaches your real account and may trade there, so restrict it to your IP address and keep it private."
+msgstr "DegenView 只读取模拟账户。同一密钥也能访问你的真实账户并可能在那里交易，因此请将其限制为你的 IP 地址并妥善保密。"
+
+#: src/ui/settings/broker_words.rs
+msgid "DegenView only reads this account. Withdrawal and transfer permissions are never needed."
+msgstr "DegenView 只读取此账户。永远不需要提现和划转权限。"
+
+#: src/trading/broker/backend.rs
+msgid "Experimental: reads your {broker} account. Orders are not placed from here."
+msgstr "实验性功能：读取你的 {broker} 账户。此处不下单。"
+
+#: src/trading/broker/backend.rs
+msgid "Free to open new positions"
+msgstr "可用于开立新仓位"
+
+#: src/trading/broker/backend.rs
+msgid "Held by open positions and orders"
+msgstr "被持仓和挂单占用"
+
+#: src/workspace/trade/broker.rs
+msgid "LIQUIDATION"
+msgstr "强平"
+
+#: src/workspace/trade/broker.rs
+msgid "LIVE LONG"
+msgstr "实盘多"
+
+#: src/workspace/trade/broker.rs
+msgid "LIVE SHORT"
+msgstr "实盘空"
+
+#: src/ui/settings/broker_words.rs
+msgid "Enable reading and perpetual futures trading, which BingX asks for on its demo. Leave withdrawals and every transfer permission off. DegenView only reads your demo account."
+msgstr "请开启读取和永续合约交易权限，BingX 的模拟账户要求此权限。请保持提现和所有划转权限关闭。DegenView 只读取你的模拟账户。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Leave trading, withdrawals and every transfer permission off. If BingX then refuses to show your futures account, enable perpetual futures trading for the key: BingX may require it even to read. DegenView still sends no order."
+msgstr "请保持交易、提现和所有划转权限关闭。如果 BingX 因此不显示你的合约账户，请为该密钥开启永续合约交易权限：BingX 可能连读取也要求此权限。DegenView 仍然不会下任何订单。"
+
+#: src/ui/broker/positions.rs
+msgid "Liquidation"
+msgstr "强平价"
+
+#: src/trading/broker/backend.rs
+msgid "Maker / taker"
+msgstr "挂单 / 吃单"
+
+#: src/trading/broker/backend.rs
+msgid "Open positions"
+msgstr "持仓"
+
+#: src/ui/broker/positions.rs
+msgid "Positions not read yet"
+msgstr "尚未读取仓位"
+
+#: src/ui/broker/positions.rs
+msgid "Positions opened at the broker show up here."
+msgstr "在券商处开立的仓位会显示在这里。"
+
+#: src/trading/broker/backend.rs
+msgid "Positions were last read {count} second ago."
+msgid_plural "Positions were last read {count} seconds ago."
+msgstr[0] "仓位上次读取于 {count} 秒前。"
+
+#: src/trading/broker/backend.rs
+msgid "Profit or loss of the open positions at the mark price"
+msgstr "按标记价格计算的持仓盈亏"
+
+#: src/model/broker/ticket.rs
+msgid "Stop-market"
+msgstr "止损市价"
+
+#: src/model/broker/ticket.rs
+msgid "Take-profit"
+msgstr "止盈"
+
+#: src/model/broker/ticket.rs
+msgid "Take-profit market"
+msgstr "止盈市价"
+
+#: src/ui/broker/positions.rs
+msgid "They show up once the broker answers."
+msgstr "券商回应后即会显示。"
+
+#: src/model/broker/chart.rs
+#: src/trading/broker/backend.rs
+msgid "This connection only reads. Orders are not placed from here."
+msgstr "此连接为只读。此处不下单。"
+
+#: src/trading/broker/backend.rs
+msgid "Used margin"
+msgstr "已用保证金"
+
+#: src/workspace/trade/broker.rs
+msgid "{size} @ {price}"
+msgstr "{size} @ {price}"
+
+#: src/ui/broker/positions.rs
+msgctxt "margin mode"
+msgid "Cross"
+msgstr "全仓"
+
+#: src/ui/broker/positions.rs
+msgctxt "margin mode"
+msgid "Isolated"
+msgstr "逐仓"
+
+#: src/ui/broker/positions.rs
+msgctxt "position side"
+msgid "LONG"
+msgstr "多"
+
+#: src/ui/broker/positions.rs
+msgctxt "position side"
+msgid "SHORT"
+msgstr "空"
+
+#: src/ui/settings/brokers.rs
+msgid "Add an API key to view your account"
+msgstr "添加 API 密钥以查看你的账户"
+
+msgid "{size} @ {price} · out of date"
+msgstr "{size} @ {price} · 已过时"
+
+msgid "{asset} equity"
+msgstr "{asset} 权益"
+
+msgid "Available {available}, used {used}"
+msgstr "可用 {available}，已用 {used}"
+
+msgid "Reconnecting ({reason}). What is shown may be out of date."
+msgstr "正在重新连接（{reason}）。显示的内容可能已过时。"
+
+#: src/ui/broker/panel.rs
+msgid "Connect this broker in Settings ▸ Brokers to see your account here."
+msgstr "在“设置 ▸ 券商”中连接此券商，即可在此查看账户。"
+
+#: src/ui/trade/order_sheet/mod.rs
+msgid "Connect it in Settings to see your account here."
+msgstr "在设置中连接后，即可在此查看账户。"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Create an OAuth application with the read scope at tastytrade (Manage ▸ My Profile ▸ API), then a grant for it. DegenView fetches the daily quote token itself."
+msgstr "在 tastytrade 创建一个 read 权限的 OAuth 应用（Manage ▸ My Profile ▸ API），再为它创建一个 grant。DegenView 会自行获取每日行情令牌。"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Open tastytrade"
+msgstr "打开 tastytrade"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Client secret"
+msgstr "客户端密钥"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Refresh token"
+msgstr "刷新令牌"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Both are kept in the system's password storage. Leave empty to keep the saved ones."
+msgstr "两者都保存在系统的密码存储中。留空则保留已保存的内容。"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signing in…"
+msgstr "正在登录…"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signed in to tastytrade."
+msgstr "已登录 tastytrade。"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Remove credentials"
+msgstr "移除凭据"
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not accept the client secret or refresh token."
+msgstr "tastytrade 未接受客户端密钥或刷新令牌。"
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade could not be reached. It will be tried again."
+msgstr "无法连接 tastytrade，将会重试。"
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not give a quote token."
+msgstr "tastytrade 未提供行情令牌。"
+
+#: src/ui/settings/dxfeed.rs
+msgid "The saved credentials could not be read. Enter them again."
+msgstr "无法读取已保存的凭据，请重新输入。"
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be removed: {error}"
+msgstr "无法移除凭据：{error}"
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be saved: {error}"
+msgstr "无法保存凭据：{error}"
+
+msgid "Go to date"
+msgstr "跳转到日期"
+
+msgid "Go to date…"
+msgstr "跳转到日期…"
+
+msgid "Go to"
+msgstr "跳转"
+
+msgid "Custom range"
+msgstr "自定义范围"
+
+msgid "Enter the date as YYYY-MM-DD."
+msgstr "请按 YYYY-MM-DD 格式输入日期。"
+
+msgid "Enter the date as YYYY-MM-DD and the time as HH:MM."
+msgstr "请按 YYYY-MM-DD 格式输入日期，按 HH:MM 格式输入时间。"
+
+msgid "The start of the range is after its end."
+msgstr "范围的开始时间晚于结束时间。"
+
+msgid "Loading older history…"
+msgstr "正在加载更早的历史数据…"
+
+msgid "Older history could not be loaded. Try again."
+msgstr "无法加载更早的历史数据。请重试。"
+
+msgid "This chart has no bars that far back, so it went to the oldest one."
+msgstr "此图表没有那么早的 K 线，因此已跳到最早的一根。"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "以热力图显示"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "以列表显示"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price labels"
+msgstr "最高价和最低价标签"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price lines"
+msgstr "最高价和最低价线"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "High and low"
+msgstr "最高价和最低价"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The newest price: its label on the price axis and its line across the chart. It takes the color of the price change."
+msgstr "最新价：价格轴上的标签和横贯图表的线。颜色随价格涨跌变化。"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The highest and lowest prices in view: their labels on the price axis and their lines across the chart."
+msgstr "可见范围内的最高价和最低价：价格轴上的标签和横贯图表的线。"
+
+#: src/model/labels.rs
+msgctxt "highest price tag"
+msgid "High"
+msgstr "高"
+
+#: src/model/labels.rs
+msgctxt "lowest price tag"
+msgid "Low"
+msgstr "低"
+
+#: src/pine_studio/drawer/intro.rs
+msgid "An error stops the script from running."
+msgstr "有错误时脚本无法运行。"
+
+#: src/pine_studio/drawer/intro.rs
+msgid "A warning lets it run."
+msgstr "只有警告时脚本仍可运行。"
+
+#: src/ui/chart/card/events.rs
+msgid "Hide news on chart"
+msgstr "在图表上隐藏新闻"
+
+#: src/ui/chart/card/events.rs
+msgid "Latest news"
+msgstr "最新资讯"
+
+#: src/ui/chart/settings/events.rs
+msgid "A lightning bolt on the newest bar when a story about the market is less than a day old."
+msgstr "当有不到一天的市场相关新闻时，最新的 K 线上会显示闪电图标。"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide News"
+msgstr "隐藏新闻"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show News"
+msgstr "显示新闻"
+
+#: src/ui/news/mod.rs
+msgid "{time} · {publisher}"
+msgstr "{time} · {publisher}"
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for the markets of this watchlist."
+msgstr "此自选列表中的市场没有新闻。"
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for this market."
+msgstr "此市场没有新闻。"
+
+#: src/ui/news/panel/mod.rs
+msgid "{symbol} • News"
+msgstr "{symbol} • 新闻"
+
+#: src/ui/news/panel/mod.rs
+msgid "News"
+msgstr "新闻"
+
+#: src/ui/news/panel/mod.rs
+msgid "Close news"
+msgstr "关闭新闻"
+
+#: src/ui/news/panel/mod.rs
+msgid "Providers"
+msgstr "来源"
+
+#: src/ui/news/panel/mod.rs
+msgid "All providers"
+msgstr "所有来源"
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading older stories…"
+msgstr "正在加载更早的新闻…"
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading news…"
+msgstr "正在加载新闻…"
+
+#: src/ui/news/panel/mod.rs
+msgid "News could not be loaded."
+msgstr "无法加载新闻。"
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories yet."
+msgstr "暂无新闻。"
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories from the chosen providers."
+msgstr "所选来源没有新闻。"
+
+#: src/ui/news/panel/mod.rs
+msgctxt "news scope"
+msgid "All"
+msgstr "全部"
+
+#: src/ui/news/popover.rs
+msgid "Latest updates"
+msgstr "最新动态"
+
+#: src/ui/news/popover.rs
+msgid "See all news"
+msgstr "查看所有新闻"
+
+#: src/ui/news/story.rs
+msgid "Next story"
+msgstr "下一条新闻"
+
+#: src/ui/news/story.rs
+msgid "Previous story"
+msgstr "上一条新闻"
+
+#: src/ui/news/story.rs
+msgid "Back to the news"
+msgstr "返回新闻"
+
+#: src/ui/news/story.rs
+msgid "{date} · {length}"
+msgstr "{date} · {length}"
+
+#: src/ui/news/story.rs
+msgid "Read the full story at {publisher}"
+msgstr "到 {publisher} 阅读全文"
+
+#: src/ui/news/story.rs
+msgid "{count} min read"
+msgid_plural "{count} min read"
+msgstr[0] "阅读时间 {count} 分钟"
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "A template with that name already exists. Replacing it gives it this chart's current look. Charts that already use it keep theirs."
+msgstr "已存在同名模板。替换后，它会采用此图表当前的外观。已使用该模板的图表保持各自的外观。"
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "Replaced “{name}”."
+msgstr "已替换“{name}”。"
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Mixed"
+msgstr "混合"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Logs cleared"
+msgstr "日志已清除"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "New messages appear here as the script writes them."
+msgstr "脚本写入新消息后，会显示在这里。"

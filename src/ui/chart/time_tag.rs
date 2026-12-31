@@ -5,6 +5,7 @@
 use crate::i18n::tr;
 use crate::model::MomentFormat;
 use crate::ui::chart::canvas::CanvasStyle;
+use crate::ui::chart::price_text::on_color;
 use crate::ui::kit::fit::keep_within;
 use degenview_market_core::Timeframe;
 use degenview_market_core::calendar::civil_from_days;
@@ -60,12 +61,7 @@ pub(in crate::ui) fn span(
 /// that day began.
 fn moment(epoch_ms: i64, timeframe: Option<Timeframe>, grid: Grid) -> (i64, Option<u32>) {
     let calendar = timeframe.is_some_and(|timeframe| !timeframe.is_intraday());
-    let local_ms = if calendar {
-        grid.dated_ms(epoch_ms)
-    } else {
-        let offset_secs = crate::model::timezone::effective_offset_secs(epoch_ms);
-        epoch_ms.saturating_add(offset_secs.saturating_mul(1_000))
-    };
+    let local_ms = crate::model::timezone::bar_local_ms(epoch_ms, calendar.then_some(grid));
     let seconds = local_ms.div_euclid(1_000);
     let of_day = (!calendar).then(|| seconds.rem_euclid(86_400) as u32);
     (seconds.div_euclid(86_400), of_day)
@@ -90,7 +86,8 @@ pub(in crate::ui) fn paint(
     fill: Color32,
     style: &CanvasStyle,
 ) {
-    let words = painter.layout_no_wrap(text, style.time_font(), Color32::WHITE);
+    let ink = on_color(fill);
+    let words = painter.layout_no_wrap(text, style.time_font(), ink);
     let width = words.size().x + 2.0 * PADDING;
     let x = keep_within(x, plot.left() + width / 2.0, plot.right() - width / 2.0);
     let tag = Rect::from_center_size(
@@ -98,7 +95,7 @@ pub(in crate::ui) fn paint(
         Vec2::new(width, style.time_axis_height() - 6.0),
     );
     painter.rect_filled(tag, 3.0, fill);
-    painter.galley(tag.center() - words.size() / 2.0, words, Color32::WHITE);
+    painter.galley(tag.center() - words.size() / 2.0, words, ink);
 }
 
 #[cfg(test)]

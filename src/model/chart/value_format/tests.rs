@@ -38,6 +38,7 @@ fn a_scale_label_follows_the_declared_format() {
     assert_eq!(tick(Some("percent"), None, 0.0, 10.0), "0.00%");
     assert_eq!(tick(Some("percent"), Some(0), -10.0, 10.0), "-10%");
     assert_eq!(tick(Some("volume"), Some(4), 125_000.0, 25_000.0), "125K");
+    assert_eq!(tick(Some("volume"), None, f64::NAN, 1.0), NO_VALUE);
     assert_eq!(tick(None, Some(3), 40.0, 20.0), "40.000");
     assert_eq!(
         tick(None, None, 40.0, 20.0),

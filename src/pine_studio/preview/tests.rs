@@ -501,6 +501,24 @@ fn the_report_covers_the_bars_of_the_run_it_shows() {
 }
 
 #[test]
+fn an_indicator_has_no_coverage_and_its_bars_are_still_days() {
+    let mut preview = state();
+    let mut screen = Screen::new(egui::vec2(800.0, 600.0));
+    preview.script_changed("s1");
+    preview.take_newest(days(10_000, 300));
+    let indicator = input("//@version=6\nindicator(\"i\")\nplot(close)\n", false);
+    let cmds = RefCell::new(Vec::new());
+    crate::service::work_queue::wait_until("the indicator did not run", || {
+        screen.run(Vec::new(), |ui| {
+            chart::chart(ui, &mut preview, &indicator, &cmds)
+        });
+        preview.visual().is_some()
+    });
+    assert!(preview.coverage().is_none());
+    assert!(preview.daily_grid().is_some());
+}
+
+#[test]
 fn a_script_that_stopped_covers_only_the_bars_it_got_through() {
     let mut preview = state();
     let mut screen = Screen::new(egui::vec2(800.0, 600.0));
@@ -669,4 +687,31 @@ fn the_crosshair_is_held_while_the_pointer_is_on_the_legend() {
     to(&mut preview, egui::pos2(300.0, 300.0));
     let held = to(&mut preview, icon).expect("held on the header");
     assert!(held.frozen);
+}
+
+#[test]
+fn candles_of_another_feed_start_the_previews_history_over() {
+    let mut preview = long_state();
+    preview.take_newest(days(10_000, 500));
+    load_history(&mut preview, 0, 1_000);
+    assert_eq!(preview.candles.len(), 5_000);
+    preview.candles_feed = Some(u64::MAX);
+    assert_eq!(
+        preview.next_page(Instant::now()),
+        None,
+        "nothing older is asked before the candles are replaced"
+    );
+    preview.take_newest(days(10_000, 500));
+    assert_eq!(preview.candles.len(), 500);
+}
+
+#[test]
+fn a_page_of_another_feed_is_not_put_before_the_previews_candles() {
+    let mut preview = long_state();
+    preview.take_newest(days(10_000, 500));
+    preview.next_page(Instant::now());
+    preview.backfill.as_mut().expect("asked").feed = u64::MAX;
+    preview.take_page(Ok(days(9_500, 5_000)));
+    assert_eq!(preview.candles.len(), 500);
+    assert!(preview.backfill.is_none());
 }

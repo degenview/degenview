@@ -1,26 +1,24 @@
 //! The preview of a Post card, fetched when a card is placed or the user asks again.
 //!
-//! Requests go only to X's own hosts, over https, with no redirects, no cookies and no
-//! credentials, a short timeout and a cap on how much of each answer is read: `publish.x.com` for
-//! the post's name, handle and text (oEmbed), `cdn.syndication.twimg.com` for the author's picture
-//! address (the endpoint X's own embeds use), and `pbs.twimg.com` for the picture itself. Answers
-//! are parsed as data: nothing in them is run, and only a name, a handle, the post's text and a
-//! picture are kept, cut to the card's limits and the picture checked and re-encoded like any
-//! other. What X does not say stays empty; nothing is filled in. The picture is best effort: the
-//! text is the preview, and a missing picture is not a failure.
+//! Requests go only to two hosts, over https, with no redirects, no cookies and no credentials, a
+//! short timeout and a cap on how much of each answer is read: `publish.x.com` for the post's name,
+//! handle and text (oEmbed), and `unavatar.io`, a service not run by X, for the picture of that
+//! handle. X gives no picture to anyone but its own embeds. Answers are parsed as data: nothing in
+//! them is run, and only a name, a handle, the post's text and a picture are kept, cut to the
+//! card's limits and the picture checked, scaled down and re-encoded like any other. What a
+//! service does not say stays empty; nothing is filled in. The picture is best effort: the text is
+//! the preview, and a missing picture is not a failure.
 
 use crate::i18n::tr;
-use crate::model::annotation::link_card::{FETCH_HOST, Link, LinkMeta};
+use crate::model::annotation::link_card::{AVATAR_HOST, FETCH_HOST, Link, LinkMeta};
 use crate::service::annotation::ingest::{self, Ingested};
 use std::io::Read;
 use std::time::Duration;
 
-/// The host the author's picture address is asked of.
-const SYNDICATION_HOST: &str = "cdn.syndication.twimg.com";
-/// The only host a picture is downloaded from.
-const AVATAR_HOST: &str = "pbs.twimg.com";
-/// A picture larger than this is not read (a profile picture is a few kilobytes).
+/// A picture larger than this is not read (a profile picture is tens of kilobytes).
 const MAX_AVATAR_BYTES: u64 = 1024 * 1024;
+/// The side a kept picture is scaled down to: three pixels for each of the card's.
+const AVATAR_SIDE: u32 = 96;
 
 /// How long the whole request may take.
 const TIMEOUT: Duration = Duration::from_secs(12);
@@ -91,7 +89,7 @@ fn agent(url: &str) -> ureq::Agent {
 pub fn fetch(link: &Link, now_ms: i64) -> Result<Preview, FetchError> {
     let agent = agent(&request_url(link));
     let meta = fetch_text(&agent, link, now_ms)?;
-    let avatar = avatar_url(&agent, link).and_then(|url| download_avatar(&agent, &url));
+    let avatar = avatar_url(&meta.author).and_then(|url| download_avatar(&url));
     Ok(Preview { meta, avatar })
 }
 
@@ -121,80 +119,21 @@ fn fetch_text(agent: &ureq::Agent, link: &Link, now_ms: i64) -> Result<LinkMeta,
         .ok_or(FetchError::Unreadable)
 }
 
-/// The token X's embed endpoint expects with a post id: the id over 10^15 times pi, in base 36,
-/// with the dots and zeros taken out. It is not a secret, only what the endpoint asks for.
-fn syndication_token(id: u64) -> String {
-    const DIGITS: &[u8; 36] = b"0123456789abcdefghijklmnopqrstuvwxyz";
-    let value = id as f64 / 1e15 * std::f64::consts::PI;
-    let mut whole = value.trunc() as u64;
-    let mut fraction = value.fract();
-    let mut head = Vec::new();
-    while whole > 0 {
-        head.push(DIGITS[(whole % 36) as usize]);
-        whole /= 36;
-    }
-    head.reverse();
-    let mut text: Vec<u8> = head;
-    for _ in 0..12 {
-        fraction *= 36.0;
-        let digit = fraction.trunc();
-        text.push(DIGITS[digit as usize]);
-        fraction -= digit;
-    }
-    text.retain(|byte| *byte != b'0');
-    String::from_utf8(text).unwrap_or_default()
-}
-
-/// The address X's embed endpoint is asked for a post's author. Always `https` and on its own host.
-pub fn syndication_url(link: &Link) -> String {
-    format!(
-        "https://{SYNDICATION_HOST}/tweet-result?id={}&lang=en&token={}",
-        link.id,
-        syndication_token(link.id)
-    )
-}
-
-/// The address of the author's picture in an embed answer, if it is one this app will download:
-/// `https` on X's own image host, under its profile pictures, with no user info or port. The
-/// small size X names (`_normal`, 48 px) is swapped for the one a card draws (`_bigger`, 73 px).
-pub fn parse_avatar_url(body: &str) -> Option<String> {
-    let value: serde_json::Value = serde_json::from_str(body).ok()?;
-    let url = value
-        .get("user")?
-        .get("profile_image_url_https")?
-        .as_str()?;
-    let rest = url.strip_prefix(&format!("https://{AVATAR_HOST}/profile_images/"))?;
-    let well_formed = !rest.is_empty()
-        && rest.len() <= 200
-        && rest
+/// The address asked for the picture of the author `@handle`, or none for anything that is not a
+/// handle X allows. `fallback=false` asks for nothing rather than a stand-in picture.
+pub fn avatar_url(author: &str) -> Option<String> {
+    let handle = author.strip_prefix('@')?;
+    let well_formed = (1..=15).contains(&handle.len())
+        && handle
             .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'_' | b'-' | b'.'))
-        && !rest.contains("..");
-    well_formed.then(|| {
-        format!(
-            "https://{AVATAR_HOST}/profile_images/{}",
-            rest.replacen("_normal.", "_bigger.", 1)
-        )
-    })
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_');
+    well_formed.then(|| format!("https://{AVATAR_HOST}/x/{handle}?fallback=false"))
 }
 
-fn avatar_url(agent: &ureq::Agent, link: &Link) -> Option<String> {
-    let mut response = agent.get(syndication_url(link)).call().ok()?;
-    if response.status().as_u16() != 200 {
-        return None;
-    }
-    let mut bytes = Vec::new();
-    response
-        .body_mut()
-        .as_reader()
-        .take(MAX_BODY_BYTES)
-        .read_to_end(&mut bytes)
-        .ok()?;
-    parse_avatar_url(&String::from_utf8_lossy(&bytes))
-}
-
-fn download_avatar(agent: &ureq::Agent, url: &str) -> Option<Ingested> {
-    let mut response = agent.get(url).call().ok()?;
+/// The picture at `url`, if the service gives one. It allows few requests a day without a key, so
+/// a refusal is as ordinary as an author with no picture.
+fn download_avatar(url: &str) -> Option<Ingested> {
+    let mut response = agent(url).get(url).call().ok()?;
     if response.status().as_u16() != 200 {
         return None;
     }
@@ -206,7 +145,7 @@ fn download_avatar(agent: &ureq::Agent, url: &str) -> Option<Ingested> {
         .read_to_end(&mut bytes)
         .ok()?;
     // Checked, scaled and re-encoded like every picture: whatever the host sent is not kept as is.
-    ingest::ingest(&bytes).ok()
+    ingest::ingest_within(&bytes, AVATAR_SIDE).ok()
 }
 
 /// What X's oEmbed answer says: the author's name, their handle, and the post's own words.
@@ -395,62 +334,22 @@ mod tests {
     }
 
     #[test]
-    fn the_embed_token_is_base_36_without_dots_or_zeros() {
-        for id in [
-            20,
-            463_440_424_141_459_456,
-            1_750_000_000_000_000_000,
-            u64::MAX,
-        ] {
-            let token = syndication_token(id);
-            assert!(
-                !token.is_empty()
-                    && token
-                        .bytes()
-                        .all(|b| b.is_ascii_digit() || b.is_ascii_lowercase()),
-                "{id}: {token}"
-            );
-            assert!(!token.contains('0'));
-        }
+    fn only_a_handle_x_allows_is_asked_for_a_picture() {
         assert_eq!(
-            syndication_token(463_440_424_141_459_456),
-            "14fxvks611f263w"
-        );
-    }
-
-    #[test]
-    fn the_embed_request_goes_to_xs_own_host() {
-        let url = syndication_url(&post());
-        assert!(
-            url.starts_with(
-                "https://cdn.syndication.twimg.com/tweet-result?id=1750000000000000000&"
-            )
-        );
-    }
-
-    #[test]
-    fn only_a_profile_picture_on_xs_image_host_is_downloaded() {
-        let answer = |url: &str| format!(r#"{{"user":{{"profile_image_url_https":"{url}"}}}}"#);
-        assert_eq!(
-            parse_avatar_url(&answer(
-                "https://pbs.twimg.com/profile_images/432081479/DOI_LOGO_normal.jpg"
-            )),
-            Some("https://pbs.twimg.com/profile_images/432081479/DOI_LOGO_bigger.jpg".to_owned())
+            avatar_url("@XDevelopers").as_deref(),
+            Some("https://unavatar.io/x/XDevelopers?fallback=false")
         );
         for refused in [
-            "http://pbs.twimg.com/profile_images/1/a_normal.jpg",
-            "https://evil.com/profile_images/1/a_normal.jpg",
-            "https://pbs.twimg.com.evil.com/profile_images/1/a_normal.jpg",
-            "https://pbs.twimg.com@evil.com/profile_images/1/a_normal.jpg",
-            "https://pbs.twimg.com/media/1/a_normal.jpg",
-            "https://pbs.twimg.com/profile_images/../media/a.jpg",
-            "https://pbs.twimg.com/profile_images/1/a b.jpg",
-            "https://pbs.twimg.com/profile_images/",
             "",
+            "@",
+            "XDevelopers",
+            "@a/../b",
+            "@a?x=1",
+            "@a b",
+            "@sixteen_letters_",
+            "@né",
         ] {
-            assert_eq!(parse_avatar_url(&answer(refused)), None, "{refused:?}");
+            assert_eq!(avatar_url(refused), None, "{refused:?}");
         }
-        assert_eq!(parse_avatar_url("not json"), None);
-        assert_eq!(parse_avatar_url("{}"), None);
     }
 }

@@ -22,6 +22,11 @@ pub const MAX_WINDOWS: usize = 4;
 /// How long after a window ends its readings can still be revised.
 const SETTLE_MS: i64 = DAY_MS;
 
+/// The longest step, in spacings, a coin's history is taken to have when whole. The website thins
+/// it to a point every two or three spacings; 2026-12-28, none of nine coins' answers stepped
+/// more than six.
+const COIN_STEPS: i64 = 8;
+
 /// The spacing of the readings.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Interval {
@@ -57,6 +62,34 @@ impl Interval {
             Self::Hour1 => 3_600_000,
             Self::Day1 => DAY_MS,
         }
+    }
+
+    /// Whether readings at `times` (oldest first) lack too many of the steps between the first and
+    /// the last to be the whole answer. The website has answered a request for 2,000 readings
+    /// with hundreds missing all through it (seen 2026-12-28, in the compressed answer its CDN
+    /// held for some minutes), where the history itself lacks two.
+    pub fn holed(self, times: impl IntoIterator<Item = i64>) -> bool {
+        let spacing = self.spacing_ms();
+        let (mut had, mut missing, mut last) = (0_i64, 0_i64, None::<i64>);
+        for time in times {
+            if let Some(last) = last {
+                missing += ((time - last + spacing / 2) / spacing - 1).max(0);
+            }
+            had += 1;
+            last = Some(time);
+        }
+        missing > 5 && missing * 100 > had
+    }
+
+    /// The same of one coin's points. They are thinned, so how many there should be is not
+    /// known: a step longer than thinning ever leaves is what tells. A real gap in a coin's
+    /// history reads the same, and costs only asking again.
+    pub fn coin_holed(self, times: impl IntoIterator<Item = i64>) -> bool {
+        let longest = COIN_STEPS * self.spacing_ms();
+        let mut last = None::<i64>;
+        times
+            .into_iter()
+            .any(|time| last.replace(time).is_some_and(|last| time - last > longest))
     }
 
     /// How long one window is: the readings of a request, two thousand spacings.

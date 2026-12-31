@@ -1,6 +1,7 @@
 //! Keeping the charts' candles current: fetches, and the live candle feeds, one per streamed
 //! source on the workspace, folding its candles into the charts.
 
+use crate::host::main_window_notify;
 use crate::service;
 use crate::service::live::LiveFeed;
 use crate::service::live::trades::{self, Want, Wants};
@@ -69,7 +70,7 @@ impl ChartWorkspace {
                 let feed = service::for_source(listing.source)
                     .candle_stream()
                     .and_then(|stream| {
-                        LiveFeed::connect(stream, listing, symbols, base, ctx.into())
+                        LiveFeed::connect(stream, listing, symbols, base, main_window_notify(ctx))
                     });
                 match feed {
                     Some(feed) => {
@@ -247,7 +248,7 @@ impl ChartWorkspace {
             .retain(|source, _| wants.contains_key(source));
         for (source, wants) in wants {
             if !self.trade_feeds.contains_key(&source)
-                && let Some(feed) = trades::feed(source, ctx.into())
+                && let Some(feed) = trades::feed(source, main_window_notify(ctx))
             {
                 self.trade_feeds.insert(source, feed);
             }
@@ -258,9 +259,10 @@ impl ChartWorkspace {
     }
 
     /// Extends the forming candle of each chart from the trades of its market, where the bar is one
-    /// the venue gives in real time: a stock's IEX bar inside its regular session, never Alpaca's
-    /// days, extended hours or options, whose SIP bars are delayed on a Basic account and stay
-    /// with the poll. A market whose connection broke may have missed trades, so its chart is
+    /// the venue gives in real time. For Alpaca that is, on a Basic account, a stock's IEX bar
+    /// inside its regular session (its days and extended hours are SIP, delayed there, and stay
+    /// with the poll) and, on a paid one, every intraday bar but the 24 hour session's. Never
+    /// options. A market whose connection broke may have missed trades, so its chart is
     /// fetched again before its candles are trusted.
     fn apply_trades(&mut self) {
         let shared = self.shared_timeframe;
@@ -296,8 +298,10 @@ impl ChartWorkspace {
                     volume: 0.0,
                 };
                 for chart in &mut self.charts {
+                    // A trade of the feed now served does not extend a candle of another.
                     if chart.source != source
                         || !chart.follows_trades(shared)
+                        || chart.of_another_feed()
                         || !source.same_id(
                             &InstrumentId::new(source, chart.symbol.as_str()).canonical_symbol(),
                             &trade.product_id,
@@ -929,6 +933,17 @@ mod tests {
     }
 
     #[test]
+    fn a_trade_does_not_extend_a_candle_of_another_feed() {
+        let mut workspace = empty_workspace(1);
+        let now = stock_chart(&mut workspace, "TRDF", Timeframe::MINUTE_1);
+        workspace.charts[0].candles_feed = Some(u64::MAX);
+
+        trades_arrive(&mut workspace, trade("TRDF", 105.0, now));
+
+        assert_eq!(workspace.charts[0].candles[0].close, 100.0);
+    }
+
+    #[test]
     fn every_trade_since_the_last_frame_counts_not_only_the_newest() {
         let mut workspace = empty_workspace(1);
         let now = stock_chart(&mut workspace, "TRDB", Timeframe::MINUTE_1);
@@ -1107,6 +1122,24 @@ mod tests {
             workspace.trade_feeds.is_empty(),
             "the last chart gone, the workspace leaves the socket"
         );
+    }
+
+    #[test]
+    fn a_trade_feed_opened_in_a_second_window_wakes_only_the_main_one() {
+        use crate::host::testing::{asked, frame, rest, second, two_windows};
+
+        let ctx = two_windows();
+        let workspace = std::cell::RefCell::new(empty_workspace(1));
+        stock_chart(&mut workspace.borrow_mut(), "TRDM", Timeframe::MINUTE_1);
+        frame(&ctx, second(), true, |ctx| {
+            workspace.borrow_mut().update_trade_feeds(ctx);
+        });
+        rest(&ctx, true);
+
+        // The tab may be in another window by now: the timer of that one redraws it.
+        workspace.borrow().trade_feeds[&DataSource::Alpaca].wake_for_test();
+
+        assert_eq!(asked(&ctx), [true, false]);
     }
 
     #[test]

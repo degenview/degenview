@@ -212,9 +212,9 @@ fn gmt(offset_secs: i64) -> String {
     }
 }
 
-/// "Last update at …" in the local zone.
+/// "Last update at …" in the app's time zone.
 fn updated(ui: &egui::Ui, at: Pos2, width: f32, timestamp_ms: i64) {
-    let offset = crate::service::system::timezone::local_utc_offset_secs(timestamp_ms);
+    let offset = crate::model::timezone::effective_offset_secs(timestamp_ms);
     let time = format!(
         "{} {}",
         crate::model::paper::format::timestamp(timestamp_ms, offset),
@@ -454,11 +454,7 @@ pub(super) fn detail_panel(
     let moved = if direction == Direction::Flat {
         quote::percent_text(shown, Some(source))
     } else {
-        format!(
-            "{} {}",
-            quote::change_text(shown, Some(source), format),
-            quote::percent_text(shown, Some(source))
-        )
+        quote::move_figures(shown, Some(source), format).join(" ")
     };
     let galley = kit::galley(
         ui,

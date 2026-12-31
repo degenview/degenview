@@ -565,6 +565,15 @@ impl Geometry {
         }
     }
 
+    /// Whether its anchors are points on bars. The corner of a picture or a post's card is wherever
+    /// its size puts it, and strokes from before `smooth` were thinned between bars.
+    pub fn stands_on_bars(&self) -> bool {
+        !matches!(
+            self,
+            Self::Highlighter { smooth: false, .. } | Self::Image(_) | Self::Card { .. }
+        )
+    }
+
     /// Every anchor, in the order they were placed.
     pub fn anchors(&self) -> Vec<Anchor> {
         match self {
@@ -1380,6 +1389,8 @@ impl Drawing {
                 at,
                 from_ms: anchors[0].time_ms,
                 to_ms: anchors[0].time_ms + 4 * 60_000,
+                days: None,
+                intraday: true,
                 bars,
                 mode: Default::default(),
                 mirrored: false,
@@ -1506,6 +1517,14 @@ impl Drawing {
         } = self
         {
             *smooth = true;
+        }
+    }
+
+    /// [`Geometry::stands_on_bars`] for any drawing.
+    pub fn stands_on_bars(&self) -> bool {
+        match self {
+            Self::Brush { smooth, .. } => *smooth,
+            _ => self.geometry().is_none_or(Geometry::stands_on_bars),
         }
     }
 
@@ -1689,6 +1708,32 @@ impl Drawing {
         }
     }
 
+    /// The times and prices its points name, which a selected drawing marks on the axes. A
+    /// coordinate its shape does not use is left out, and so is a freehand stroke, which has
+    /// no points anyone placed.
+    pub fn axis_values(&self) -> (Vec<i64>, Vec<f64>) {
+        let anchors = self.anchors();
+        let times = || anchors.iter().map(|anchor| anchor.time_ms);
+        let prices = || anchors.iter().map(|anchor| anchor.price);
+        match self.geometry() {
+            _ if matches!(self, Self::Brush { .. }) => (Vec::new(), Vec::new()),
+            Some(Geometry::Highlighter { .. }) => (Vec::new(), Vec::new()),
+            Some(Geometry::HorizontalLine { .. }) => (Vec::new(), prices().collect()),
+            Some(Geometry::VerticalLine { .. }) => (times().collect(), Vec::new()),
+            // The level edge's handle stands mid-way along the sloped one.
+            Some(Geometry::FlatChannel { .. }) => (times().take(2).collect(), prices().collect()),
+            // The third point only says how wide the box is, and no corner stands on it.
+            Some(Geometry::RotatedRectangle { .. }) => {
+                (times().take(2).collect(), prices().take(2).collect())
+            }
+            // The plate's height is where it was put to be read.
+            Some(Geometry::Signpost { .. }) => {
+                (times().take(1).collect(), prices().take(1).collect())
+            }
+            _ => (times().collect(), prices().collect()),
+        }
+    }
+
     /// Mutable access to every anchor in placement order, to move or edit them.
     pub fn anchors_mut(&mut self) -> Vec<&mut Anchor> {
         match self {
@@ -1756,6 +1801,9 @@ pub enum DrawingCommand {
     Style {
         id: u64,
         drawing: Drawing,
+        /// The tool's next drawing starts with this look. Not for a restyle of several at once,
+        /// however many of them the control reached.
+        remember: bool,
     },
     Remove(u64),
     /// Moves a drawing in the stacking order: positive steps bring it forward (later, drawn
@@ -1832,7 +1880,9 @@ pub fn apply_commands(drawings: &mut Vec<Drawing>, commands: Vec<DrawingCommand>
                 }
             }
             DrawingCommand::Replace { id, mut drawing }
-            | DrawingCommand::Style { id, mut drawing } => {
+            | DrawingCommand::Style {
+                id, mut drawing, ..
+            } => {
                 let Some(slot) = drawings.iter_mut().find(|d| d.id() == id) else {
                     continue;
                 };

@@ -118,7 +118,7 @@ pivot as it is dragged. The label of the first pivot (where the first wave start
 ## Cycles
 
 **A cycle is counted in bars, not in clock time.** Its period is the distance between its two
-anchors in the chart's bar index (`TimeIndex::index_of`, fractional between bars). TradingView's three
+anchors in the chart's bar index (`TimeIndex::index_of`). TradingView's three
 cycle pages position every anchor by a *bar number* (**doc**) and describe the spacing as "set two
 vertical lines a specified distance apart"; they do not say whether that is bars or time (**inferred**:
 bars). It is also what is useful: a market that is shut at weekends has no bars there, so a cycle of

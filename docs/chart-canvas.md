@@ -141,6 +141,20 @@ those colours writes.
   axis's width, and an extended-hours price keeps its own tag and line. Per chart, in the Scales
   section of this page and in the price axis' right-click menu, under *Labels* and *Lines* as in
   TradingView. On by default; written only when off.
+- **High and low.** The highest and lowest prices of the bars in view, as TradingView's *High and
+  low price labels* and *High and low price lines*: a tag on the price axis for each, with *High* or
+  *Low* beside it, and a dotted line across the plot (`high_low_label`, `high_low_line`). The tags
+  are placed with the other axis tags, clear of the last price's. In the price axis' right-click
+  menu under *Labels* and *Lines*, and in the Scales section of this page. Off by default.
+  They are the bars' wick prices on every chart type, as measured on TradingView's Line chart, and
+  the automatic scale takes them in while either switch is on (`ChartCard::high_low`). A chart of
+  several outcomes marks the highest and lowest across its lines.
+- **Color and thickness of a price mark.** The last price and the high and low each have one colour,
+  for line and tag alike as on TradingView, and a line thickness of 1–4 pt (`last_price_style`,
+  `high_low_style`). Unpicked, the last price follows the price change (its swatch is split between
+  the rising and falling colours) and the high and low are gray; TradingView's default for those is
+  blue, which the app does not use. The styles are saved apart from the switches, which stay plain
+  booleans that older builds read; written only when changed.
 - **Countdown to bar close.** On/off for the time the forming bar has left, a second row inside the
   main series' last-price tag (the only row where the label is off) on the price axis ([the countdown](#countdown-to-bar-close) below).
   Per chart, in the Scales section of this page and in the price axis' right-click menu. On by
@@ -408,14 +422,18 @@ at the foot whatever markers stand there, and are painted over them.
   `Us24h`, `Us23h`, `Toronto`, `CboeFull`), the last one of a session ends at its close (13:00 on a
   half day, 17:00 in the post market of one), a day ends at the close and a week or month at the close
   of its last trading day (Thursday's in a week with Good Friday: `Grid::session_end_ms`). Not
-  measured against TradingView.
+  measured against TradingView. An Indian share or index (`schedule::NSE`) counts to the close of its
+  bar or 15:30 in Mumbai, whichever comes first (`Schedule::last_close_ms`), a week or month to the
+  last weekday close in it. Its holidays are not kept, so for a bar of a day or shorter the newest
+  candle must be of the current trading day (`counts_down_from_todays_candle`); Yahoo sends none on a
+  holiday.
 - **When it is hidden**, rather than mislead: the setting is off; the type is price-based (Renko,
   Kagi, Line Break, Point & Figure, Range: `ChartType::is_time_based`; Heikin Ashi counts down with
   its candle); the market has no clock-cut bars (`DataSource::counts_down_bars_of`: not line charts,
   CoinGecko, nor a stock whose exchange's hours are not kept (a European or Saudi listing, a
   Vietnamese or Russian share), an option, nor a formula of stocks; a Yahoo future or currency pair,
   and a share, ETF or index of the US and Toronto exchanges, are the exceptions, their hours being
-  known); the source publishes no hours and its latest quote does not say the
+  known, as are India's); the source publishes no hours and its latest quote does not say the
   market is trading (`DataSource::counts_down_only_while_said_open`: biquote;
   `workspace::chart::market_state` asks those charts' quotes, and only one that reads `Live`
   counts, so a closed or unanswered market has no countdown, from the poll after it shuts); the
@@ -472,6 +490,9 @@ market, not the look.
 - **Menu** (chart settings, beside the Reset button of Appearance and Canvas): Save current settings as template…, the apply scope
   (*Apply appearance and canvas* / *Apply colors and canvas only*), My templates, Presets,
   Manage Templates…, Apply current settings to all charts…, Reset chart appearance to defaults….
+- **Saving under a saved template's name** (ignoring case) asks whether to replace it. Replace keeps
+  its id and name, so new charts that start from it follow, takes the chart's look, and takes the
+  description only if one was typed. A preset's name is refused.
 - **Colors and canvas only** is DegenView's own addition. It keeps the target's chart type and
   what its bars are built from (brick/reversal/range sizes and sources, line count), checked
   against `Construction::of` for every type, so its data does not move.

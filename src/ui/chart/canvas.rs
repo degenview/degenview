@@ -9,12 +9,14 @@
 
 use crate::model::ChartCanvas;
 use crate::model::app_theme::AppColor;
-use crate::model::chart::canvas::{BackgroundMode, ButtonVisibility, LineAppearance};
+use crate::model::chart::canvas::{
+    BackgroundMode, ButtonVisibility, LineAppearance, PriceMarkStyle,
+};
 use crate::model::chart::kind::{LineDash, Rgba};
 use crate::model::editor_theme::{Rgba as AppRgba, contrast::contrast_ratio};
 use crate::ui::theme;
 use degenview_pine::compiler::program::ChartTheme;
-use eframe::egui::{Color32, FontId, Mesh, Painter, Pos2, Rect, Shape, Stroke};
+use eframe::egui::{Color32, FontId, Mesh, Painter, Pos2, Rangef, Rect, Shape, Stroke};
 
 /// How the chart's backdrop is filled.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -31,7 +33,17 @@ impl Fill {
     /// The one colour that stands for the whole backdrop on `surface`, what the chart lies on: a
     /// gradient's is its middle, and a translucent colour is what it makes of the surface.
     pub fn middle(self, surface: Color32) -> Color32 {
-        mix(surface.blend(self.head()), surface.blend(self.foot()), 0.5)
+        self.at(surface, 0.5)
+    }
+
+    /// The colour the backdrop on `surface` shows `down` of the way from its top (0) to its
+    /// bottom (1).
+    fn at(self, surface: Color32, down: f32) -> Color32 {
+        mix(
+            surface.blend(self.head()),
+            surface.blend(self.foot()),
+            down.clamp(0.0, 1.0),
+        )
     }
 
     /// What `chart.bg_color` and `chart.fg_color` give a script on this backdrop, as TradingView
@@ -74,6 +86,40 @@ impl Fill {
     }
 }
 
+/// The backdrop where it is painted, for a mark that has to match what lies under it.
+#[derive(Clone, Copy, Debug)]
+pub struct Backdrop {
+    fill: Fill,
+    surface: Color32,
+    /// The heights a gradient runs between: the chart's top and bottom.
+    span: Rangef,
+}
+
+impl Backdrop {
+    pub fn new(fill: Fill, surface: Color32, span: Rangef) -> Self {
+        Self {
+            fill,
+            surface,
+            span,
+        }
+    }
+
+    /// One colour from top to bottom.
+    pub fn flat(color: Color32) -> Self {
+        Self::new(Fill::Solid(color), color, Rangef::new(0.0, 0.0))
+    }
+
+    /// The colour under a mark at height `y`.
+    pub fn at(self, y: f32) -> Color32 {
+        let down = if self.span.span() > 0.0 {
+            (y - self.span.min) / self.span.span()
+        } else {
+            0.0
+        };
+        self.fill.at(self.surface, down)
+    }
+}
+
 /// One kind of line, resolved: its stroke and how it is broken up.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LineStyle {
@@ -109,6 +155,11 @@ pub struct CanvasStyle {
     /// Whether the last price has its tag on the axis and its line across the plot.
     pub last_price_label: bool,
     pub last_price_line: bool,
+    pub last_price_style: PriceMarkStyle,
+    /// The same for the highest and lowest prices in view.
+    pub high_low_label: bool,
+    pub high_low_line: bool,
+    pub high_low_style: PriceMarkStyle,
 }
 
 /// What a picture of the chart changes in its canvas without touching the chart's settings.
@@ -247,6 +298,10 @@ impl CanvasStyle {
             bar_countdown: canvas.bar_countdown,
             last_price_label: canvas.last_price_label,
             last_price_line: canvas.last_price_line,
+            last_price_style: canvas.last_price_style,
+            high_low_label: canvas.high_low_label,
+            high_low_line: canvas.high_low_line,
+            high_low_style: canvas.high_low_style,
         }
     }
 
@@ -350,6 +405,19 @@ pub fn dashed(
     dash: f32,
     gap: f32,
 ) -> impl Iterator<Item = Shape> {
+    dashed_from(path, clip, stroke, dash, gap, 0.0)
+}
+
+/// [`dashed`] for a path that carries on a line `phase` points long already, so one line drawn as
+/// several paths (a colour each) keeps one run of dashes.
+pub fn dashed_from(
+    path: &[Pos2],
+    clip: Rect,
+    stroke: Stroke,
+    dash: f32,
+    gap: f32,
+    phase: f32,
+) -> impl Iterator<Item = Shape> {
     let period = dash + gap;
     let region = clip.expand(stroke.width + period);
     let mut shapes = Vec::new();
@@ -359,21 +427,25 @@ pub fn dashed(
         && region.is_finite()
     {
         let mut along = Vec::with_capacity(path.len());
-        along.push(0.0_f32);
+        // Distances along the whole line, of which this path starts within the first period.
+        let start = phase.rem_euclid(period);
+        along.push(start);
         for pair in path.windows(2) {
             along.push(along[along.len() - 1] + (pair[1] - pair[0]).length());
         }
         for (from, to) in shown_runs(path, &along, region) {
             // From the start of the pattern period the run begins in, so its dashes are the line's.
-            let from = (from / period).floor() * period;
-            let piece = path_between(path, &along, from, to);
-            shapes.extend(Shape::dashed_line(&piece, stroke, dash, gap));
+            let mut at = (from / period).floor() * period;
+            while at < to {
+                let (on, off) = (at.max(start), (at + dash).min(to));
+                if off > on {
+                    shapes.push(Shape::line(path_between(path, &along, on, off), stroke));
+                }
+                at += period;
+            }
         }
     }
-    shapes.into_iter().map(|piece| match piece {
-        Shape::LineSegment { points, stroke } => Shape::line(points.to_vec(), stroke),
-        other => other,
-    })
+    shapes.into_iter()
 }
 
 /// The stretches of `path`, as distances along it, that lie within `region`. `along` holds the

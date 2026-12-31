@@ -40,7 +40,7 @@ impl CandleStream for DxFeed {
         if !DataSource::DxFeed.natives().contains(&base) {
             return None;
         }
-        let connection = self.link.connection().ok()?;
+        let connection = self.link.connection_at_hand().ok()?;
         let length = base.nominal_ms();
         let from = self.clock.now_ms().saturating_sub(2 * length).max(0);
         let asks = symbols

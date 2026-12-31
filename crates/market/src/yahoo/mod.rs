@@ -3,11 +3,13 @@
 //!
 //! Its concerns are beside this file: `auth` (the cookie and crumb Yahoo asks of some requests,
 //! and the one place every request is sent through), `wire` (the answers' shapes), `klines`
-//! (candles), `search` (symbol search), `quotes` (watchlist prices) and `options` (option
-//! chains). The request flow and wire formats are adapted from yfinance-rs (MIT), see `NOTICE.md`.
+//! (candles), `search` (symbol search), `quotes` (watchlist prices), `options` (option
+//! chains) and `news` (headlines). The request flow and wire formats are adapted from
+//! yfinance-rs (MIT), see `NOTICE.md`.
 
 mod auth;
 mod klines;
+mod news;
 mod options;
 mod quotes;
 mod search;
@@ -20,7 +22,7 @@ use super::ports::context::MarketContext;
 use super::ports::http::Http;
 use super::venue::Venue;
 use super::venue::candles::Candles;
-use super::venue::info::{Caching, VenueInfo};
+use super::venue::info::{Caching, OlderPages, VenueInfo};
 use super::venue::options::OptionChains;
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
@@ -56,6 +58,9 @@ impl Yahoo {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Yahoo,
     caching: Caching::Always(Duration::ZERO),
+    // shortcut: an intraday range that ends before a split comes back unadjusted, so a kept page
+    // would disagree with the newest window; reuse them once pages are checked for that.
+    older_pages: OlderPages::Refetch,
     pace: None,
 };
 

@@ -443,8 +443,8 @@ fn collect_text(shape: &Shape, out: &mut Vec<(Rect, String)>) {
 /// picture carries a crosshair, so only a live frame can show it.
 #[test]
 fn the_readout_and_the_tooltip_take_the_drawn_types_colours() {
-    const UP: [u8; 4] = [10, 20, 30, 255];
-    let up = Color32::from_rgb(10, 20, 30);
+    const UP: [u8; 4] = [200, 100, 50, 255];
+    let up = Color32::from_rgb(200, 100, 50);
     for chart_type in [ChartType::Bars, ChartType::Kagi] {
         let mut harness = hovering();
         harness.card.set_chart_type(chart_type);

@@ -35,6 +35,8 @@ pub struct EventMarkers {
     pub economic_only_future: bool,
     /// A line down the plot at each marked release.
     pub economic_breaks: LineAppearance,
+    /// The newest story about the market, on the newest bar.
+    pub latest_news: bool,
 }
 
 impl Default for EventMarkers {
@@ -53,6 +55,7 @@ impl Default for EventMarkers {
                 dash: LineDash::Dashed,
                 width: 1,
             },
+            latest_news: true,
         }
     }
 }
@@ -79,6 +82,7 @@ impl EventMarkers {
 
     pub fn shows(self, kind: EventKind) -> bool {
         match kind {
+            EventKind::News => self.latest_news,
             EventKind::Earnings => self.earnings,
             EventKind::Dividend => self.dividends,
             EventKind::Split => self.splits,
@@ -90,6 +94,8 @@ impl EventMarkers {
 /// The kinds of event, in the order markers of one bar stack from the bottom.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum EventKind {
+    /// The newest story, on the newest bar.
+    News,
     Earnings,
     Dividend,
     Split,
@@ -155,6 +161,16 @@ pub fn events(
         .collect()
 }
 
+/// The marker of a story published at `published_ms`.
+pub fn news(published_ms: i64) -> EventRef {
+    EventRef {
+        kind: EventKind::News,
+        day: new_york(published_ms).0,
+        public_ms: Some(published_ms),
+        index: 0,
+    }
+}
+
 /// The releases of `countries` that `shown` asks for, `now_ms` being the moment the chart stands
 /// at. `index` is the place in `releases`.
 pub fn releases(
@@ -197,6 +213,10 @@ pub fn bar_of_event(
     calendar: Calendar,
     future: bool,
 ) -> Option<usize> {
+    // However old the story, it is the newest thing said: the newest bar carries it.
+    if event.kind == EventKind::News {
+        return candles.len().checked_sub(1);
+    }
     // A release has an instant of its own, whatever the market's hours.
     if let (EventKind::Economic, Some(at)) = (event.kind, event.public_ms) {
         return bar_of_instant(at, candles, calendar, future);

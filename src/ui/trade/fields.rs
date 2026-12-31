@@ -45,7 +45,9 @@ pub fn on_tint(tint: Color32) -> Color32 {
 
 /// What the top of the sheet says about the market in focus.
 pub struct Hero<'a> {
+    /// The market's id, which its logo is looked up by.
     pub symbol: &'a str,
+    pub name: &'a str,
     /// Where the market's logo is looked up; none draws no logo.
     pub source: Option<DataSource>,
     /// `BASE / QUOTE`, once the venue has said what the market is.
@@ -111,14 +113,9 @@ pub fn market_hero(ui: &mut Ui, hero: &Hero) {
         }
     }
     let room = (rect.right() - left - right_width - 10.0).max(40.0);
-    // `symbol` is the market's id; its name is how the source writes it.
-    let name = hero.source.map_or_else(
-        || hero.symbol.to_owned(),
-        |source| source.display_symbol(hero.symbol),
-    );
     let symbol = kit::galley(
         ui,
-        &name,
+        hero.name,
         kit::size::BODY + 1.0,
         kit::SEMIBOLD,
         theme::text_primary(),

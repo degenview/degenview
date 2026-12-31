@@ -166,10 +166,13 @@ fn form(
     }
     match step {
         StepKey::DxFeed => {
-            if let Some((settings, token)) =
-                crate::ui::settings::dxfeed::body(ui, &mut forms.dxfeed, &view.inputs.dxfeed)
-            {
-                actions.push(SetupAction::Form(FormAction::SetDxFeed(settings, token)));
+            if let Some(save) = crate::ui::settings::dxfeed::body(
+                ui,
+                &mut forms.dxfeed,
+                &view.inputs.dxfeed,
+                view.inputs.dxfeed_sign_in,
+            ) {
+                actions.push(SetupAction::Form(FormAction::SetDxFeed(save)));
             }
         }
         StepKey::MetaTrader => {

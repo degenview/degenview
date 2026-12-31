@@ -197,14 +197,16 @@ impl ChartWorkspace {
     /// The plus button's shortcuts, at the level it stands on under the pointer. Each runs what
     /// the button's own menu offers, so a key does nothing where the row would be greyed out or
     /// missing, and none of them places an order by itself.
-    pub(in crate::workspace) fn handle_plus_keys(&mut self, ui: &egui::Ui) {
+    /// Returns whether it took one.
+    pub(in crate::workspace) fn handle_plus_keys(&mut self, ui: &egui::Ui) -> bool {
         let Some((chart_id, spot)) = self
             .charts
             .iter()
             .find_map(|chart| chart.chart.plus_spot().map(|spot| (chart.id, spot.clone())))
         else {
-            return;
+            return false;
         };
+        let mut taken = false;
         for (hint, shortcut) in [
             (Hint::AddAlert, shortcut::ADD_ALERT),
             (Hint::BuyLimit, shortcut::BUY_LIMIT),
@@ -214,8 +216,10 @@ impl ChartWorkspace {
         ] {
             if ui.input_mut(|input| shortcut.consume(input)) {
                 self.context.plus_key = Some((chart_id, spot.clone(), hint));
+                taken = true;
             }
         }
+        taken
     }
 
     /// Runs the key [`Self::handle_plus_keys`] took, now that the paper account is at hand.
@@ -351,7 +355,7 @@ impl ChartWorkspace {
 
     /// Whether the chart can trade on paper at all. Having no account yet does not count against
     /// it: choosing an order entry creates the default account, as opening the paper panel does.
-    fn paper_access(chart: &Chart) -> PaperAccess {
+    pub(in crate::workspace) fn paper_access(chart: &Chart) -> PaperAccess {
         if !chart.is_market() || !chart.source.has_tradable_price_of(&chart.symbol) {
             PaperAccess::Unsupported
         } else {
@@ -373,12 +377,7 @@ impl ChartWorkspace {
             .map(|candle| candle.close);
         let instrument = Self::paper_instrument(chart);
         let live = self.live_facts(chart);
-        // On a live venue the menu offers live orders, not paper ones.
-        let paper = if live.is_some() {
-            PaperAccess::Unsupported
-        } else {
-            Self::paper_access(chart)
-        };
+        let paper = self.menu_paper_access(chart);
         let quantity = if paper == PaperAccess::Unsupported {
             String::new()
         } else {
@@ -744,12 +743,21 @@ impl ChartWorkspace {
                 let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
                 canvas.last_price_line = !canvas.last_price_line;
             }
+            Command::ToggleHighLowLabel => {
+                let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
+                canvas.high_low_label = !canvas.high_low_label;
+            }
+            Command::ToggleHighLowLine => {
+                let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
+                canvas.high_low_line = !canvas.high_low_line;
+            }
             Command::OpenFinancials => {
                 let chart = &self.charts[index];
                 let instrument = InstrumentId::new(chart.source, &chart.symbol);
                 return vec![WorkspaceAction::OpenFinancials(instrument, None)];
             }
             Command::ResetChartView => self.charts[index].chart.reset_view_for_user(),
+            Command::GoTo => self.open_go_to(chart_id),
             Command::PaneSettings(_) => {
                 self.settings_state = ChartSettingsState::default();
                 self.settings_state.tab = chart_settings::Tab::Scripts;
@@ -989,7 +997,10 @@ impl ChartWorkspace {
             chart: chart_id,
         };
         let screen = self.plot_map(chart).map_or_else(Vec::new, |map| {
-            clip.anchors().map(|anchor| map.fraction(anchor)).collect()
+            clip.anchors()
+                .zip(clip.on_bars())
+                .map(|(anchor, on_bar)| map.fraction(anchor, on_bar))
+                .collect()
         });
         let clip = clip.taken_from(from, screen);
         let count = clip.count();
@@ -1080,12 +1091,13 @@ impl ChartWorkspace {
         let map = (!same_market || same_chart)
             .then(|| self.plot_map(chart))
             .flatten();
+        let on_bars = clip.on_bars();
         let position = |index: usize, anchor: Anchor| {
             let Some((map, [x, y])) = map.as_ref().zip(clip.screen(index)) else {
                 return anchor;
             };
             Anchor {
-                time_ms: map.time_at(x),
+                time_ms: map.time_at(x, anchor.time_ms, on_bars[index]),
                 price: if same_market {
                     map.lifted(anchor.price, PASTE_LIFT)
                 } else {
@@ -1207,11 +1219,7 @@ impl ChartWorkspace {
                 let last = displayed_candles(&chart.candles, cut)
                     .last()
                     .map(|candle| candle.close);
-                // A series of the user's own has the step it says it has.
-                let tick = chart
-                    .source
-                    .min_tick(&chart.symbol)
-                    .unwrap_or_else(|| Self::paper_instrument(chart).tick_size);
+                let tick = Self::paper_instrument(chart).tick_size;
                 chart.chart.set_alert_market(
                     last,
                     tick,
@@ -1362,6 +1370,9 @@ impl ChartWorkspace {
             self.charts[index].source,
             &self.charts[index].symbol,
         );
+        let grid = self.charts[index]
+            .source
+            .market_grid(&self.charts[index].symbol);
         let bar_ms = timeframe.nominal_ms();
         // The chart data borrows the workspace, so the panel's state is lent out for the frame.
         let mut state = std::mem::take(&mut self.context.stats);
@@ -1372,6 +1383,7 @@ impl ChartWorkspace {
                 bars: data.candles,
                 bar_ms,
                 hours,
+                grid,
                 session: data.session,
                 replay: data.replay_ms.is_some(),
             });
@@ -1402,6 +1414,7 @@ impl ChartWorkspace {
             overlays: &chart.overlays,
             drawings: &chart.drawings,
             price: chart.chart.appearance().price_format(),
+            daily: (!chart.timeframe_in(self.shared_timeframe).is_intraday()).then(|| chart.grid()),
         };
         // The menu and the selection speak of every row, those the filter leaves out included.
         let every = chart::object_tree::every(&inputs);

@@ -9,8 +9,8 @@
 //! has it. A request is one credit, however many rows it holds.
 
 use super::TwelveData;
-use super::wire::{Api, MARKET_STATUSES, symbol};
-use crate::error::ProviderError;
+use super::wire::{Api, DATED_STATUSES, MARKET_STATUSES, symbol};
+use crate::error::{ErrorKind, ProviderError};
 use crate::kline_endpoint::{self, KlineEndpoint};
 use crate::paging::{HistoryStart, Paging};
 use crate::ports::http::Retry;
@@ -108,12 +108,17 @@ impl KlineEndpoint for Klines<'_> {
             symbol(id)?,
             limit.clamp(1, MAX_PER_REQUEST),
         );
-        if let Some(before) = before {
-            path.push_str(&format!("&end_date={}", end_date(base, before)));
-        }
-        let body = self
-            .api
-            .get(self.key, &path, MARKET_STATUSES, Retry::Transient)?;
+        let statuses = match before {
+            Some(before) => {
+                path.push_str(&format!("&end_date={}", end_date(base, before)));
+                DATED_STATUSES
+            }
+            None => MARKET_STATUSES,
+        };
+        let body = match self.api.get(self.key, &path, statuses, Retry::Transient) {
+            Err(error) if error.kind == ErrorKind::NoData => return Ok(Vec::new()),
+            answer => answer?,
+        };
         let mut candles = parse(&body, base)?;
         candles.retain(|candle| before.is_none_or(|before| candle.open_time < before));
         Ok(candles)
@@ -191,7 +196,6 @@ fn parse(body: &str, bar: Timeframe) -> Result<Vec<Kline>, ProviderError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::error::ErrorKind;
     use crate::ports::fakes::Rig;
     use degenview_market_core::VenueSymbol;
 
@@ -276,6 +280,31 @@ mod tests {
         let error = venue
             .fetch_candles(&CandleRequest::latest(&bad, Timeframe::DAY_1, 1))
             .expect_err("no market");
+        assert_eq!(error.kind, ErrorKind::UnknownSymbol);
+    }
+
+    #[test]
+    fn nothing_older_than_the_first_candle_is_an_empty_page_not_an_unknown_market() {
+        const NOTHING: &str = r#"{"code":404,"message":"Data not found","status":"error"}"#;
+        let rig = Rig::new();
+        let venue = venue(&rig);
+        let symbol = VenueSymbol::new(DataSource::TwelveData, "BTC/USD");
+        rig.http.on_raw("/time_series", 404, NOTHING, &[]);
+        let older = venue
+            .fetch_candles(&CandleRequest::between(
+                &symbol,
+                Timeframe::WEEK_1,
+                0,
+                946_684_800_000,
+                500,
+            ))
+            .expect("the end of history");
+        assert!(older.is_empty());
+
+        rig.http.on_raw("/time_series", 404, NOTHING, &[]);
+        let error = venue
+            .fetch_candles(&CandleRequest::latest(&symbol, Timeframe::WEEK_1, 500))
+            .expect_err("no candles at all");
         assert_eq!(error.kind, ErrorKind::UnknownSymbol);
     }
 }

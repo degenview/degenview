@@ -21,7 +21,6 @@ use crate::app::session::next_tab_id;
 use crate::app::tabs::TabContent;
 use crate::app::tabs::TabSlot;
 use crate::app::tabs::TabState;
-use crate::app::window::settings_viewport_id;
 use crate::clock::now_ms;
 use crate::host::alert::AlertHost;
 use crate::host::app_theme::AppThemeHost;
@@ -39,6 +38,7 @@ use crate::host::tab::title::TabTitleHost;
 use crate::host::tab::window::Placement;
 use crate::host::update::UpdateHost;
 use crate::model::alert::AlertState;
+use crate::service::notify::Notify;
 
 use crate::model::tab::saved_window::{self, SavedWindow};
 use crate::model::watchlist::WatchlistInstrument;
@@ -164,6 +164,7 @@ pub struct DegenViewApp {
     fundamentals: Option<crate::host::fundamentals::FundamentalsHost>,
     /// Economic releases for every window's charts.
     calendar: crate::host::calendar::CalendarHost,
+    news: crate::host::news::NewsHost,
     /// The taker-flow feed every window's panel reads.
     taker_flow: crate::host::taker_flow::TakerFlowHost,
     /// The order-book feeds, one per market a panel is looking at.
@@ -241,11 +242,9 @@ impl DegenViewApp {
 
         let watchlist = Arc::new(Mutex::new(WatchlistStore::new(store.clone())));
         let quote_book = WatchlistQuoteBook::default();
-        let repaint_ctx = creation.egui_ctx.clone();
-        let quote_coordinator = WatchlistQuoteCoordinator::new(
-            quote_book.clone(),
-            Arc::new(move || repaint_ctx.request_repaint()),
-        );
+        let quoted = Notify::from(&creation.egui_ctx);
+        let quote_coordinator =
+            WatchlistQuoteCoordinator::new(quote_book.clone(), Arc::new(move || quoted.notify()));
         crate::ui::chart::symbol_picker::install_quotes(
             &creation.egui_ctx,
             crate::service::watchlist_quotes::QuoteAccess {
@@ -256,12 +255,12 @@ impl DegenViewApp {
         let fx_rates = Arc::new(FxRateService::live(
             crate::service::cache::disk::global().directory(crate::service::cache::disk::Kind::Fx),
         ));
-        let portfolio_repaint = creation.egui_ctx.clone();
+        let priced = Notify::from(&creation.egui_ctx);
         let portfolio_quotes = PortfolioQuoteFeed::new(
             quote_book.clone(),
             quote_coordinator.clone(),
             fx_rates.clone(),
-            Arc::new(move || portfolio_repaint.request_repaint()),
+            Arc::new(move || priced.notify()),
         );
 
         let portfolio = Arc::new(Mutex::new(PortfolioHost::load(store.clone())));
@@ -281,19 +280,19 @@ impl DegenViewApp {
         {
             // The secure storage is asked off the window's thread; a window that showed "checking"
             // is drawn again when it answers.
-            let repaint = creation.egui_ctx.clone();
+            let checked = crate::host::settings::notify(&creation.egui_ctx);
             snapshots
                 .secrets()
-                .set_on_ready(Arc::new(move || repaint.request_repaint()));
+                .set_on_ready(Arc::new(move || checked.notify()));
         }
         let tab_title_host = TabTitleHost::load(store.clone());
         let tab_link_host = TabLinkHost::load(store.clone());
         let editor_themes = {
             let loaded = lock(&store).load_editor_themes();
-            let repaint = creation.egui_ctx.clone();
+            let listed = crate::host::settings::notify(&creation.egui_ctx);
             let catalog = crate::service::editor_theme::fonts::FontCatalog::start(
                 crate::service::editor_theme::fonts::system_font_dirs(),
-                move || repaint.request_repaint(),
+                move || listed.notify(),
             );
             let host = EditorThemeHost::new(loaded, catalog);
             host.attach(&creation.egui_ctx);
@@ -326,10 +325,10 @@ impl DegenViewApp {
             }
         }
         let mcp = {
-            let ctx = creation.egui_ctx.clone();
+            let asked = Notify::from(&creation.egui_ctx);
             McpState::load(
                 store.clone(),
-                Arc::new(move || ctx.request_repaint()),
+                Arc::new(move || asked.notify()),
                 crate::mcp::state::QuoteAccess {
                     book: quote_book.clone(),
                     coordinator: quote_coordinator.clone(),
@@ -345,7 +344,7 @@ impl DegenViewApp {
             PineSubscriptionHost::load(&store)
         }));
         let sync = {
-            let ctx = creation.egui_ctx.clone();
+            let synced = crate::host::settings::notify(&creation.egui_ctx);
             let backups = crate::paths::data_dir()
                 .map(|dir| dir.join("SyncBackups"))
                 .unwrap_or_else(|| std::env::temp_dir().join("DegenViewSyncBackups"));
@@ -354,12 +353,7 @@ impl DegenViewApp {
                 sync_factory,
                 crate::store::scripts::ScriptStore::default_location(),
                 backups,
-                // The sync page lives in the Settings window, a viewport of its own: waking only the
-                // root one leaves that page showing stale state until the mouse moves.
-                Arc::new(move || {
-                    ctx.request_repaint();
-                    ctx.request_repaint_of(settings_viewport_id());
-                }),
+                Arc::new(move || synced.notify()),
             )
         };
         let setup = SetupAssistant::new(store.clone(), forms, sync.clone(), &creation.egui_ctx);
@@ -492,6 +486,7 @@ impl DegenViewApp {
             liquidations: crate::host::liquidation::LiquidationHost::default(),
             fundamentals,
             calendar: Default::default(),
+            news: Default::default(),
             financials: Default::default(),
             taker_flow: crate::host::taker_flow::TakerFlowHost::new(
                 crate::service::taker_flow::euro_rate(fx_rates),

@@ -47,7 +47,13 @@ impl Listing {
 
     /// As [`DataSource::plan`].
     pub fn plan(self, timeframe: Timeframe) -> Option<FoldPlan> {
-        FoldPlan::in_grid(self.source.grid(), timeframe, self.natives())
+        let grid = self.source.grid();
+        FoldPlan::in_grid_cut(
+            grid,
+            timeframe,
+            self.natives(),
+            self.source.session_cut_natives("", grid),
+        )
     }
 
     /// As [`DataSource::serves`].

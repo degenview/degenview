@@ -3,6 +3,7 @@
 //! without blocking or recomputing it when nothing changed.
 
 use crate::clock::now_ms;
+use crate::host::main_window_notify;
 use crate::service::liquidation::{Lease, LiquidationFeed};
 use degenview_market_core::liquidation::{MinSize, Snapshot, Tape};
 use degenview_market_core::lock::lock;
@@ -58,8 +59,11 @@ impl LiquidationHost {
         inner.lease.renew(LEASE);
         if inner.feed.as_ref().is_none_or(|feed| !feed.is_running()) {
             lock(&inner.tape).clear();
-            let feed =
-                LiquidationFeed::start(Arc::clone(&inner.tape), inner.lease.clone(), ctx.into());
+            let feed = LiquidationFeed::start(
+                Arc::clone(&inner.tape),
+                inner.lease.clone(),
+                main_window_notify(ctx),
+            );
             inner.feed = Some(feed);
         }
         ctx.request_repaint_after(REFRESH);
