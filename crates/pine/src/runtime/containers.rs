@@ -34,8 +34,8 @@ impl MapKey {
     /// None for a value that cannot be a key (handles, tuples).
     pub fn from_value(value: &RuntimeValue) -> Option<Self> {
         match value {
-            RuntimeValue::Na => Some(Self::Na),
-            RuntimeValue::Float(x) if x.is_nan() => Some(Self::Na),
+            // An infinity is `na` too (`RuntimeValue::is_na`), so it is the same key.
+            value if value.is_na() => Some(Self::Na),
             RuntimeValue::Int(x) => Some(Self::Int(*x)),
             RuntimeValue::Float(x) => {
                 if *x == x.round() && x.abs() < 9_007_199_254_740_992.0 {

@@ -6,7 +6,7 @@
 
 pub mod linalg;
 
-use super::array::{self, Bound, new_array};
+use super::array::{self, Bound, new_array, whole};
 use crate::runtime::containers::Matrix;
 use crate::runtime::operators;
 use crate::runtime::rewind::Lent;
@@ -125,7 +125,11 @@ fn cell(
     range: SourceRange,
 ) -> Result<Option<(usize, usize)>, Diagnostic> {
     // A `na` row or column names no cell, whatever the other one says.
-    let (Some(row), Some(column)) = (whole(bound, "row"), whole(bound, "column")) else {
+    let (row, column) = (
+        whole(name, bound.get("row"), range)?,
+        whole(name, bound.get("column"), range)?,
+    );
+    let (Some(row), Some(column)) = (row, column) else {
         return Ok(None);
     };
     if row >= 0 && column >= 0 && matrix.contains(row as usize, column as usize) {
@@ -140,11 +144,6 @@ fn cell(
         ),
         range,
     ))
-}
-
-/// The whole number bound to `key`, none when it is left out or `na`.
-fn whole(bound: &Bound, key: &str) -> Option<i64> {
-    bound.get(key).and_then(RuntimeValue::int_value)
 }
 
 fn bounds(
@@ -174,7 +173,7 @@ fn index(
     name: &str,
     range: SourceRange,
 ) -> Result<usize, Diagnostic> {
-    let Some(value) = value.filter(|value| **value != RuntimeValue::Na) else {
+    let Some(index) = whole(name, value, range)? else {
         return match default {
             Some(default) => Ok(default),
             None if allow_end => Ok(count),
@@ -182,9 +181,9 @@ fn index(
         };
     };
     let limit = count + usize::from(allow_end);
-    match value.int_value() {
-        Some(index) if index >= 0 && (index as usize) < limit => Ok(index as usize),
-        other => Err(bounds(name, "index", other, count, range)),
+    match usize::try_from(index) {
+        Ok(at) if at < limit => Ok(at),
+        _ => Err(bounds(name, "index", Some(index), count, range)),
     }
 }
 
@@ -251,10 +250,7 @@ pub fn call(
     let member = name.strip_prefix("matrix.").unwrap_or(name);
     if member == "new" {
         let dimension = |key: &str| {
-            let size = bound
-                .get(key)
-                .and_then(RuntimeValue::int_value)
-                .unwrap_or(0);
+            let size = whole(name, bound.get(key), range)?.unwrap_or(0);
             usize::try_from(size)
                 .map_err(|_| dimensions(name, &format!("cannot create {size} {key}"), range))
         };
@@ -326,6 +322,8 @@ fn apply(
         range,
         ..
     } = *call;
+    // The whole number bound to `key`, none when it is left out or `na`.
+    let given = |key: &str| whole(name, bound.get(key), range);
     let result = match member {
         "get" => match cell(bound, matrix, name, range)? {
             Some((row, column)) => matrix.get(row, column).clone(),
@@ -345,8 +343,8 @@ fn apply(
         "columns" => RuntimeValue::Int(matrix.columns() as i64),
         "elements_count" => RuntimeValue::Int(matrix.count() as i64),
         // A `na` index gives a `na` array.
-        "row" if whole(bound, "row").is_none() => RuntimeValue::Na,
-        "col" if whole(bound, "column").is_none() => RuntimeValue::Na,
+        "row" if given("row")?.is_none() => RuntimeValue::Na,
+        "col" if given("column")?.is_none() => RuntimeValue::Na,
         "row" => {
             let at = index(bound.get("row"), matrix.rows(), false, None, name, range)?;
             return Ok(new_array(state, matrix.row(at)));
@@ -474,12 +472,8 @@ fn apply(
             RuntimeValue::Void
         }
         // A `na` index swaps nothing, and the other one is not looked at.
-        "swap_rows" if whole(bound, "row1").is_none() || whole(bound, "row2").is_none() => {
-            RuntimeValue::Void
-        }
-        "swap_columns"
-            if whole(bound, "column1").is_none() || whole(bound, "column2").is_none() =>
-        {
+        "swap_rows" if given("row1")?.is_none() || given("row2")?.is_none() => RuntimeValue::Void,
+        "swap_columns" if given("column1")?.is_none() || given("column2")?.is_none() => {
             RuntimeValue::Void
         }
         "swap_rows" => {
@@ -531,8 +525,7 @@ fn apply(
             RuntimeValue::Void
         }
         "reshape" => {
-            let dimension = |key: &str| bound.get(key).and_then(RuntimeValue::int_value);
-            let (Some(rows), Some(columns)) = (dimension("rows"), dimension("columns")) else {
+            let (Some(rows), Some(columns)) = (given("rows")?, given("columns")?) else {
                 return Err(dimensions(
                     name,
                     "reshape needs a number of rows and columns",
@@ -586,7 +579,7 @@ fn span(
     what: &str,
 ) -> Result<std::ops::Range<usize>, Diagnostic> {
     let end = |key: &str, default: usize| {
-        let index = whole(call.bound, key).unwrap_or(default as i64);
+        let index = whole(call.name, call.bound.get(key), call.range)?.unwrap_or(default as i64);
         usize::try_from(index)
             .ok()
             .filter(|index| *index <= count)
@@ -670,7 +663,7 @@ fn power(call: &Call, matrix: &Matrix) -> Result<Matrix, Diagnostic> {
         ));
     }
     // A `na` power is 1.
-    let exponent = whole(call.bound, "power").unwrap_or(1);
+    let exponent = whole(call.name, call.bound.get("power"), call.range)?.unwrap_or(1);
     let Ok(exponent) = u64::try_from(exponent) else {
         return Err(dimensions(
             call.name,

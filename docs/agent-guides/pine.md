@@ -242,6 +242,8 @@ workers that fetch candles.
       Matrices: `get` gives `na`, `set` and the swaps do nothing, also when the other index is out of
       range; `row` and `col` give a `na` array; `add_row`/`add_col` append and
       `remove_row`/`remove_col` take the last one.
+    - A fraction is not `na`: as an index, `nth`, size or shape it stops the script (TradingView
+      does not compile one).
     - `na` is a map key like any other; in a `string` map it is the key `""`.
     - Any other index out of range stops the script. `array.max/min`'s `nth` must be below the
       size; past the last number it gives that number. A slice does not check `nth` (negative is 0)

@@ -425,7 +425,17 @@ mod tests {
             };
             assert_eq!(state.arrays.items(keys), Some(&[Na][..]));
             assert_eq!(ok(&mut state, "map.remove", &[map.clone(), Na]), Int(2));
-            assert_eq!(ok(&mut state, "map.size", &[map]), Int(0));
+            assert_eq!(
+                ok(&mut state, "map.size", std::slice::from_ref(&map)),
+                Int(0)
+            );
+            // What a division by zero gives is `na` too.
+            ok(
+                &mut state,
+                "map.put",
+                &[map.clone(), Float(f64::INFINITY), Int(3)],
+            );
+            assert_eq!(ok(&mut state, "map.get", &[map, Na]), Int(3));
         }
         let mut state = RuntimeState::default();
         let map = construct(&mut state, [ValueType::String, ValueType::Int]);

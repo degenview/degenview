@@ -319,6 +319,29 @@ fn not_an_array(name: &str, range: SourceRange) -> Diagnostic {
     )
 }
 
+/// The whole number an argument means: none when it is left out or `na`. A fraction means no
+/// element or size (TradingView does not compile one), so it stops the script rather than pass
+/// for `na`.
+pub(crate) fn whole(
+    name: &str,
+    value: Option<&RuntimeValue>,
+    range: SourceRange,
+) -> Result<Option<i64>, Diagnostic> {
+    let Some(value) = value.filter(|value| !value.is_na()) else {
+        return Ok(None);
+    };
+    value.int_value().map(Some).ok_or_else(|| {
+        let shown = value
+            .number()
+            .map_or_else(String::new, |n| format!(" ({n})"));
+        runtime_error(
+            "PINE4010",
+            format!("{name} needs a whole number, not a fraction{shown}."),
+            range,
+        )
+    })
+}
+
 /// The element `get`, `set`, `insert` and `remove` mean by `index`: a negative one counts from the
 /// end (-1 is the last), and a `na` one names none, which is not an error. `allow_end` admits the
 /// place after the last element (`insert`).
@@ -329,7 +352,7 @@ fn position(
     allow_end: bool,
     range: SourceRange,
 ) -> Result<Option<usize>, Diagnostic> {
-    let Some(index) = value.and_then(RuntimeValue::int_value) else {
+    let Some(index) = whole(name, value, range)? else {
         return Ok(None);
     };
     let from_start = if index < 0 {
@@ -393,10 +416,7 @@ pub fn call(
     range: SourceRange,
 ) -> Result<RuntimeValue, Diagnostic> {
     if name.starts_with("array.new_") {
-        let size = bound
-            .get("size")
-            .and_then(RuntimeValue::int_value)
-            .unwrap_or(0);
+        let size = whole(name, bound.get("size"), range)?.unwrap_or(0);
         let size = usize::try_from(size).map_err(|_| {
             runtime_error(
                 "PINE4010",
@@ -503,9 +523,9 @@ impl Context<'_> {
         )
     }
 
-    /// The whole number bound to `key`, none when it is left out or `na`.
-    fn whole(&self, key: &str) -> Option<i64> {
-        self.bound.get(key).and_then(RuntimeValue::int_value)
+    /// The [`whole`] number bound to `key`.
+    fn whole(&self, key: &str) -> Result<Option<i64>, Diagnostic> {
+        whole(self.name, self.bound.get(key), self.range)
     }
 
     fn require_array(
@@ -580,10 +600,13 @@ impl Context<'_> {
             // `index_from` has to name an element, so an empty array cannot be filled; an
             // `index_to` at or before it fills nothing.
             "array.fill" => {
-                let from = self.whole("index_from").unwrap_or(0);
+                let from = self.whole("index_from")?.unwrap_or(0);
                 let from = element_index(self.name, from, size, self.range)?;
-                let to = self.whole("index_to").unwrap_or(size as i64);
-                let to = element_index(self.name, to, size + 1, self.range)?;
+                let to = self.whole("index_to")?.unwrap_or(size as i64);
+                let to = usize::try_from(to)
+                    .ok()
+                    .filter(|to| *to <= size)
+                    .ok_or_else(|| out_of_bounds(self.name, &to.to_string(), size, self.range))?;
                 if to > from {
                     if let Some(items) = state.arrays.items_mut(id) {
                         items[from..to].fill(self.value());
@@ -604,7 +627,7 @@ impl Context<'_> {
                 }
             }
             "array.concat" => {
-                let mut added = self.require_array(state, self.bound.get("id2"))?;
+                let added = self.require_array(state, self.bound.get("id2"))?;
                 let Some(&RuntimeValue::Ref(_, other)) = self.bound.get("id2") else {
                     return Ok(None);
                 };
@@ -621,9 +644,9 @@ impl Context<'_> {
                         else {
                             break;
                         };
-                        added = vec![item.clone()];
+                        let item = item.clone();
                         let end = state.arrays.end(id);
-                        state.arrays.insert_at(id, end, added).map_err(refused)?;
+                        state.arrays.insert_at(id, end, [item]).map_err(refused)?;
                     }
                 }
                 return Ok(Some(RuntimeValue::Ref(RefKind::Array, id)));
@@ -753,7 +776,7 @@ impl Context<'_> {
     /// are left out, so an `nth` past the last number gives that number. `na` when there is none.
     /// A slice checks nothing (TradingView): a negative `nth` is 0, one past the end the last.
     fn extreme(&self, items: &[RuntimeValue]) -> Result<RuntimeValue, Diagnostic> {
-        let nth = self.whole("nth").unwrap_or(0);
+        let nth = self.whole("nth")?.unwrap_or(0);
         let nth = if self.sliced || items.is_empty() {
             usize::try_from(nth).unwrap_or(0)
         } else {
@@ -824,9 +847,9 @@ impl Context<'_> {
     /// `array.slice(id, index_from, index_to)`: a window onto the array. `index_from` has to name
     /// an element, so an empty array cannot be sliced.
     fn slice(&self, state: &mut RuntimeState, size: usize) -> Result<RuntimeValue, Diagnostic> {
-        let from = self.whole("index_from").unwrap_or(0);
+        let from = self.whole("index_from")?.unwrap_or(0);
         let from = element_index(self.name, from, size, self.range)?;
-        let to = self.whole("index_to").unwrap_or(size as i64);
+        let to = self.whole("index_to")?.unwrap_or(size as i64);
         if to < from as i64 {
             return Err(runtime_error(
                 "PINE4010",
@@ -862,7 +885,7 @@ impl Context<'_> {
             return Ok(RuntimeValue::Na);
         }
         // TradingView gives 0 for a `na` index.
-        let Some(index) = self.whole("index") else {
+        let Some(index) = self.whole("index")? else {
             return Ok(RuntimeValue::Float(0.0));
         };
         let index = element_index(self.name, index, items.len(), self.range)?;
@@ -1483,6 +1506,12 @@ mod tests {
         assert_eq!(f.ok("array.sum", std::slice::from_ref(&a)), Int(0));
         let past = f.run("array.fill", &[a.clone(), Int(8), Int(5)]);
         assert_eq!(past.unwrap_err().code, "PINE4010");
+        let end = f.run("array.fill", &[a.clone(), Int(8), Int(0), Int(9)]);
+        assert!(
+            end.unwrap_err()
+                .message
+                .contains("index 9 is out of bounds (size 5)")
+        );
         let empty = f.array(&[]);
         let nothing = f.run("array.fill", &[empty, Int(8)]);
         assert_eq!(nothing.unwrap_err().code, "PINE4010");
