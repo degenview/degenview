@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "Pine: the body of a loop can declare a variable with the name of the loop's counter, as on TradingView.",
+      "de": "Pine: Der Rumpf einer Schleife kann wie bei TradingView eine Variable mit dem Namen des Schleifenzählers deklarieren.",
+      "es": "Pine: el cuerpo de un bucle puede declarar una variable con el nombre del contador del bucle, como en TradingView.",
+      "hi": "Pine: लूप के भीतर अब TradingView की तरह लूप के काउंटर के नाम से वेरिएबल बनाया जा सकता है।",
+      "pl": "Pine: wewnątrz pętli można zadeklarować zmienną o nazwie licznika tej pętli, tak jak w TradingView.",
+      "ru": "Pine: в теле цикла можно объявить переменную с именем счётчика этого цикла, как на TradingView.",
+      "zh": "Pine：循环体内可以声明与循环计数器同名的变量，与 TradingView 一致。",
+      "zh-Hant": "Pine：迴圈主體內可以宣告與迴圈計數器同名的變數，與 TradingView 一致。"
+    }
+  }
+]

@@ -1,6 +1,7 @@
 //! Scope and structure rules that need no type information, ported from
 //! `PineStructureValidator.swift`: duplicate declarations, undeclared reassignment, `break`/`continue`
-//! placement, duplicate functions, dangling expression statements, and unsupported `request.*` calls.
+//! placement, what a loop's variable and a parameter may not be, duplicate functions, dangling
+//! expression statements, and unsupported `request.*` calls.
 //! Name rules (`CE10090`, `CE10190`) come from [`super::identifier_rules`].
 
 use std::collections::{HashMap, HashSet};
@@ -9,7 +10,9 @@ use super::identifier_rules;
 use crate::compiler::symbol_catalog;
 use crate::syntax::ast::{Expression, Literal, Parameter, Statement};
 use crate::syntax::scopes::{self, Binding, span};
-use crate::syntax::traversal::{for_each_call, for_each_identifier, nested_blocks, value_blocks};
+use crate::syntax::traversal::{
+    children, expressions, for_each_call, for_each_identifier, nested_blocks, value_blocks,
+};
 use crate::{Diagnostic, DiagnosticCategory, DiagnosticSeverity, SourceRange, ValueType};
 
 /// Validates `statements`. `methods` is the set of names declared with `method`, which may be
@@ -29,7 +32,7 @@ pub fn validate(
         statements,
         &HashSet::new(),
         &HashSet::new(),
-        &HashSet::new(),
+        &HashMap::new(),
         false,
         false,
     );
@@ -51,6 +54,14 @@ pub fn validate(
         }
     });
     validator.diagnostics
+}
+
+/// Why a name in sight cannot be assigned.
+#[derive(Clone, Copy, PartialEq)]
+enum Fixed {
+    /// A `for` loop's counter or element. It has no history either.
+    Loop,
+    Parameter,
 }
 
 struct Validator<'a> {
@@ -107,15 +118,16 @@ fn read_offsets(statement: &Statement) -> HashSet<usize> {
 
 impl Validator<'_> {
     /// `inherited` are the names visible from the enclosing scopes; `own` the ones that belong to
-    /// this scope already (a function's parameters, a loop's counter). A name declared again in
-    /// this scope is an error; one that only an enclosing scope has is shadowed, as in Pine.
-    /// `fixed` are the names that are a `for ... in` loop's here: they cannot be assigned.
+    /// this scope already (a function's parameters). A name declared again in this scope is an
+    /// error; one that only an enclosing scope has is shadowed, as in Pine. A loop's variables are
+    /// around its body, not in it (TradingView, measured 2026-12-25).
+    /// `fixed` are the names that mean a loop's variable or a parameter here.
     fn validate(
         &mut self,
         statements: &[Statement],
         inherited: &HashSet<String>,
         own: &HashSet<String>,
-        fixed: &HashSet<String>,
+        fixed: &HashMap<String, Fixed>,
         in_loop: bool,
         is_nested: bool,
     ) {
@@ -127,6 +139,9 @@ impl Validator<'_> {
             // They run before the statement declares anything.
             for block in value_blocks(statement) {
                 self.validate(block, &declared, &HashSet::new(), &fixed, in_loop, true);
+            }
+            for expression in expressions(statement) {
+                self.check_history(expression, &fixed);
             }
             // What a declaration's own value reads is read before the name is the script's.
             let own_reads = match statement {
@@ -165,13 +180,17 @@ impl Validator<'_> {
                             format!("Cannot reassign undeclared variable '{name}'."),
                             *range,
                         );
-                    } else if fixed.contains(name) {
-                        self.report(
-                            "PINE3075",
-                            DiagnosticCategory::Semantic,
-                            format!("Variable '{name}' cannot be mutable."),
-                            *range,
-                        );
+                    } else if let Some(fixed) = fixed.get(name) {
+                        let (code, message) = match fixed {
+                            Fixed::Loop => {
+                                ("PINE3075", format!("Variable '{name}' cannot be mutable."))
+                            }
+                            Fixed::Parameter => (
+                                "CE10175",
+                                format!("Function arguments cannot be mutable (\"{name}\")."),
+                            ),
+                        };
+                        self.report(code, DiagnosticCategory::Semantic, message, *range);
                     }
                 }
                 Statement::TupleDeclaration { names, range, .. } => {
@@ -261,28 +280,30 @@ impl Validator<'_> {
             .iter()
             .map(|parameter| parameter.name.clone())
             .collect();
-        self.validate(body, &parameters, &parameters, &HashSet::new(), false, true);
+        let fixed = parameters
+            .iter()
+            .map(|name| (name.clone(), Fixed::Parameter))
+            .collect();
+        self.validate(body, &parameters, &parameters, &fixed, false, true);
     }
 
     fn validate_nested(
         &mut self,
         statement: &Statement,
         declared: &HashSet<String>,
-        fixed: &HashSet<String>,
+        fixed: &HashMap<String, Fixed>,
         in_loop: bool,
     ) {
         let mut inherited = declared.clone();
         let mut fixed = fixed.clone();
-        let mut own: HashSet<String> = HashSet::new();
         let mut looped = in_loop;
         match statement {
             Statement::ForRange {
                 variable, range, ..
             } => {
                 self.check_name(variable, *range, Some(&HashSet::new()));
-                fixed.remove(variable);
+                fixed.insert(variable.clone(), Fixed::Loop);
                 inherited.insert(variable.clone());
-                own.insert(variable.clone());
                 looped = true;
             }
             Statement::ForIn {
@@ -295,22 +316,50 @@ impl Validator<'_> {
                     // The collection counts as read above the loop's names, unlike the bounds
                     // of a `for ... to` above its counter.
                     self.check_name(name, *range, Some(&read_offsets(statement)));
+                    fixed.insert(name.clone(), Fixed::Loop);
+                    inherited.insert(name.clone());
                 }
-                if let Some(index) = index {
-                    inherited.insert(index.clone());
-                    own.insert(index.clone());
-                }
-                inherited.insert(value.clone());
-                own.insert(value.clone());
-                fixed.extend(index.iter().cloned());
-                fixed.insert(value.clone());
                 looped = true;
             }
             Statement::WhileLoop { .. } => looped = true,
             _ => {}
         }
         for block in nested_blocks(statement) {
-            self.validate(block, &inherited, &own, &fixed, looped, true);
+            self.validate(block, &inherited, &HashSet::new(), &fixed, looped, true);
+        }
+    }
+
+    /// Refuses the history of a loop's variable, alone (`i[1]`) or in what `[]` reads
+    /// (`(close + i)[1]`). A call's result has a history of its own, whatever it is given, and so
+    /// has a variable the script assigns the counter to (TradingView, measured 2026-12-25).
+    fn check_history(&mut self, expression: &Expression, fixed: &HashMap<String, Fixed>) {
+        if let Expression::History { base, .. } = expression {
+            self.check_past_of(base, fixed);
+        }
+        for child in children(expression) {
+            self.check_history(child, fixed);
+        }
+    }
+
+    /// Refuses the loop's variables that `base`, whose past is read, holds outside a call.
+    fn check_past_of(&mut self, base: &Expression, fixed: &HashMap<String, Fixed>) {
+        match base {
+            Expression::Identifier(name, range) if fixed.get(name) == Some(&Fixed::Loop) => {
+                self.report(
+                    "CE10070",
+                    DiagnosticCategory::Semantic,
+                    format!("Variable \"{name}\" doesn't have history values."),
+                    *range,
+                );
+            }
+            Expression::Call { .. } | Expression::MethodCall { .. } => {}
+            // What this one reads the past of is looked at on its own.
+            Expression::History { offset, .. } => self.check_past_of(offset, fixed),
+            _ => {
+                for child in children(base) {
+                    self.check_past_of(child, fixed);
+                }
+            }
         }
     }
 
