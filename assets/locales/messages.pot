@@ -20506,6 +20506,10 @@ msgstr ""
 msgid "Sort By"
 msgstr ""
 
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Sort Watchlists by Name"
+msgstr ""
+
 #: src/ui/pine/metric_help.rs
 msgid "Sortino"
 msgstr ""
