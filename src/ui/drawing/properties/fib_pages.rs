@@ -16,6 +16,7 @@ use crate::model::drawings::style::{
 use crate::model::fib;
 use crate::model::fib::Caption;
 use crate::model::fib::style::{FibLevel, FibStyle, LevelSet};
+use crate::ui::chart::settings::style::number_card;
 use crate::ui::{icons, kit, theme};
 use eframe::egui::{self, Align, Layout};
 
@@ -130,21 +131,16 @@ impl DrawingProperties {
         }
         if features.scale {
             let max = f64::from(crate::model::fib::style::MAX_SCALE);
-            if let Some(scale) = card::card(
+            if let Some(scale) = number_card(
                 ui,
+                Id::unique("fib-scale"),
                 Icon::Ruler,
                 tr!("Price per bar"),
                 Some(tr!("Zero takes it from the two anchors.")),
-                |ui| {
-                    number_field(
-                        ui,
-                        Id::unique("fib-scale"),
-                        f64::from(fib.scale),
-                        0.1,
-                        0.0..=max,
-                        4,
-                    )
-                },
+                f64::from(fib.scale),
+                0.1,
+                0.0..=max,
+                4,
             ) {
                 fib.scale = scale as f32;
             }

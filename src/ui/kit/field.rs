@@ -112,7 +112,8 @@ pub fn plain_field(
     weight: f32,
     width: f32,
 ) -> egui::Response {
-    let mut layouter = |ui: &Ui, buffer: &dyn egui::TextBuffer, wrap_width: f32| {
+    // One line however long: what does not fit is reached with the caret, not on a second line.
+    let mut layouter = |ui: &Ui, buffer: &dyn egui::TextBuffer, _wrap_width: f32| {
         let mut job = LayoutJob::default();
         job.append(
             buffer.as_str(),
@@ -124,7 +125,7 @@ pub fn plain_field(
                 ..Default::default()
             },
         );
-        job.wrap.max_width = wrap_width;
+        job.break_on_newline = false;
         ui.fonts_mut(|fonts| fonts.layout_job(job))
     };
     ui.add(
@@ -293,5 +294,52 @@ mod tests {
         frame(&mut screen, Locale::ENGLISH, salts, ["Name", "Name"]);
         frame(&mut screen, Locale::ENGLISH, salts, ["Name", "Name"]);
         assert!(focused(&screen, "password") && !focused(&screen, "user"));
+    }
+
+    /// A text longer than its field stays on one line, clipped to the field: from its start while
+    /// nobody types in it, and with the caret in view while somebody does.
+    #[test]
+    fn a_long_text_stays_on_one_line_and_scrolls_with_the_caret() {
+        use crate::ui::kit::focus::testing::key;
+        use egui::{Key, Modifiers};
+        const WIDTH: f32 = 60.0;
+        let mut screen = Screen::new(vec2(400.0, 100.0));
+        let id = Id::unique("long");
+        let mut value = "1000".to_owned();
+        // Where the text starts and ends beside the field's left edge, after it was drawn.
+        let mut frame = |events| {
+            let mut left = 0.0;
+            let output = screen.run(events, |ui| {
+                left = plain_field(ui, id, &mut value, "", 12.0, REGULAR, WIDTH)
+                    .rect
+                    .left();
+                if ui.input(|input| input.time) < 0.15 {
+                    ui.memory_mut(|memory| memory.request_focus(id));
+                }
+            });
+            let painted = output
+                .shapes
+                .iter()
+                .find_map(|clipped| match &clipped.shape {
+                    egui::Shape::Text(text) => Some((text, clipped.clip_rect)),
+                    _ => None,
+                });
+            let (text, clip) = painted.expect("the field's text");
+            assert_eq!(text.galley.rows.len(), 1, "{:?}", text.galley.text());
+            assert!(clip.width() <= WIDTH + 2.0, "clipped to the field");
+            let start = text.pos.x - left;
+            (start, start + text.galley.size().x)
+        };
+        frame(Vec::new());
+        frame(vec![key(Key::End, Modifiers::NONE)]);
+        frame(vec![egui::Event::Paste("0000000000\n0000000000.00".into())]);
+        let (start, end) = frame(Vec::new());
+        assert!(start < 0.0 && end <= WIDTH, "at the end: {start} to {end}");
+        frame(vec![key(Key::Home, Modifiers::NONE)]);
+        let (start, end) = frame(Vec::new());
+        assert!(
+            start >= 0.0 && end > WIDTH,
+            "at the start: {start} to {end}"
+        );
     }
 }

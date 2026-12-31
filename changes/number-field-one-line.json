@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 1,
+    "text": {
+      "en": "Text fields: a long name or number, such as the name of a template, stays on one line instead of being broken across two.",
+      "de": "Eingabefelder: Ein langer Name oder eine lange Zahl, etwa der Name einer Vorlage, bleibt in einer Zeile, statt auf zwei umgebrochen zu werden.",
+      "es": "Campos de texto: un nombre o un número largo, como el nombre de una plantilla, se queda en una línea en lugar de partirse en dos.",
+      "hi": "टेक्स्ट फ़ील्ड: लंबा नाम या लंबी संख्या, जैसे किसी टेम्पलेट का नाम, अब दो पंक्तियों में टूटने के बजाय एक ही पंक्ति में रहती है।",
+      "pl": "Pola tekstowe: długa nazwa lub liczba, na przykład nazwa szablonu, pozostaje w jednym wierszu, zamiast dzielić się na dwa.",
+      "ru": "Текстовые поля: длинное название или число, например название шаблона, остаётся в одной строке, а не разбивается на две.",
+      "zh": "文本框：较长的名称或数字（例如模板名称）现在保持在一行内，不再断成两行。",
+      "zh-Hant": "文字欄位：較長的名稱或數字（例如範本名稱）現在保持在一行內，不再斷成兩行。"
+    }
+  }
+]

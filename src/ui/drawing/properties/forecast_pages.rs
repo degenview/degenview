@@ -6,7 +6,7 @@
 //! arithmetic ignores.
 
 use super::rows::{Page, color_card, color_well, dash_card, toggle_row};
-use super::{DrawingProperties, Icon, Id, Ui, card, number_field, picker_row};
+use super::{DrawingProperties, Icon, Id, Ui, card, picker_row};
 use crate::i18n::{tr, tr_c, tr_n};
 use crate::model::chart::kind::PriceSource;
 use crate::model::forecast::style::{
@@ -16,6 +16,7 @@ use crate::model::forecast::volume_profile::MAX_ROWS;
 use crate::model::pattern::bars::BarsMode;
 use crate::model::timezone::{bar_timestamp, chart_timestamp};
 use crate::model::{Caps, Geometry};
+use crate::ui::chart::settings::style;
 use degenview_market_core::market::bucket::Grid;
 
 /// A card with a number in it. `Some` is the new value when it was edited.
@@ -31,9 +32,8 @@ fn number_card(
     range: std::ops::RangeInclusive<f64>,
     decimals: usize,
 ) -> Option<f64> {
-    card::card(ui, icon, title, hint, |ui| {
-        number_field(ui, Id::unique(id), value, step, range, decimals)
-    })
+    let id = Id::unique(id);
+    style::number_card(ui, id, icon, title, hint, value, step, range, decimals)
 }
 
 impl DrawingProperties {
