@@ -782,7 +782,14 @@ workers that fetch candles.
   entry placed again under the same id finds the first still pending and reverses nothing.
 - At one price, market orders fill before price orders, every buy before any sell, each group in
   call order (`Broker::market_orders`; a close buys when it closes a short). Price orders reached at
-  one price, exits included, fill stops before limits, then buys before sells (`consider`). One
+  one price, exits included, fill stops before limits, then buys before sells, then the level an
+  open is least far past, then in call order (`Trigger::rank`); an entry or exit called again
+  counts from that call if it changed the level or the quantity (`Order::same_terms`). A stop
+  reached is a market order: an exit's stop reached together with an entry's sells all it was to close even if the entry
+  has closed the position (under `ANY` its own entry's trades first, then the others'), and opens the
+  rest the other way under its own id (`Broker::stops_beside`). A limit gets only what is left. An
+  exit for several entries fills on each by itself, in the order TradingView's table of entry ids
+  has them (`strategy::entry_ids`); on one that opened after the call, after those. One
   exception, at an open only and not at a `process_orders_on_close` close: a buy stop the open has
   passed fills before the first market sell.
 - A `close` or `close_all` with `immediately=true` fills at the close of its bar, ahead of the
@@ -864,7 +871,9 @@ workers that fetch candles.
   ignores orders: `max_drawdown` (from peak equity, cash or %) and `max_cons_loss_days` for good;
   `max_intraday_loss` (from the day's best equity) and `max_intraday_filled_orders` (per filled
   order, reversal counts once) until next day.
-  `allow_entry_in` and `max_position_size` act on `strategy.entry` only. Checked at bar closes, so a
+  `allow_entry_in` and `max_position_size` act on `strategy.entry` only. An entry the first forbids
+  opens nothing of its own but still trades its reversal, so where a stop exit has closed the
+  position at the same price it opens the other side by that much, as on TradingView. Checked at bar closes, so a
   limit can be passed intrabar unseen. OCA (`oca_name` with `oca_type` cancel or reduce) applies to
   entries and orders; an exit's own `oca_name` is still ignored.
 - `input.*` arguments matched by name or position in `pine::inputs::arguments` (per-function order;

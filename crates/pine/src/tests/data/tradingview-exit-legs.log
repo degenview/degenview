@@ -1,0 +1,178 @@
+called 0: 5 7 11 17
+called 1: 5 6 1 6 5 17
+called 2: 5 6 1 11 5 5 7
+called 3: 5 7 4 7 10 7
+called 4: 5 6 1 6 5 17
+called 5: 5 7 5 6 5 5 7
+called 6: 5 7 11 17
+called 7: 5 6 1 6 5 17
+called 8: 5 7 11 17
+called 9: 5 7 4 7 17
+called 10: 5 7 5 6 5 7 5
+called 11: 5 2 5 11 6 11
+called 12: 5 7 5 6 1 5 11
+called 13: 5 2 5 11 17
+called 14: 5 6 1 4 7 10 7
+called 15: 5 7 4 7 17
+called 16: 5 2 5 6 5 17
+called 17: 5 7 5 6 5 7 5
+called 18: 5 2 5 11 1 11 5
+called 19: 5 6 1 4 7 10 7
+called 20: 5 2 5 11 17
+called 21: 5 7 5 6 5 7 5
+called 22: 5 7 10 1 6 11
+called 23: 5 2 5 6 5 12 5
+called 24: 5 7 5 6 1 11 5
+called 25: 5 7 11 17
+called 26: 5 7 10 1 10 7
+called 27: 5 6 1 4 7 10 7
+called 28: 5 7 4 7 10 7
+called 29: 5 6 1 11 5 7 5
+called 30: 5 6 1 11 5 7 5
+called 31: 5 2 5 11 1 5 11
+called 32: 5 7 5 6 5 7 5
+called 33: 5 6 1 6 5 12 5
+called 34: 5 7 4 7 17
+called 35: 5 6 1 11 5 5 7
+called 36: 5 2 5 11 17
+called 37: 5 6 1 6 5 12 5
+called 38: 5 6 1 4 7 17
+called 39: 5 7 11 17
+called 40: 5 7 10 1 10 7
+called 41: 5 7 11 6 11
+called 42: 5 2 5 11 6 11
+called 43: 5 7 11 17
+called 44: 5 2 5 6 5 12 5
+called 45: 5 6 1 6 5 17
+called 46: 5 6 1 6 5 12 5
+called 47: 5 6 1 6 5 17
+standing 1: 5 6 1 6 5 17
+standing 8: 5 7 11 17
+standing 16: 5 7 11 17
+standing 20: 5 7 11 17
+standing 24: 5 7 11 17
+standing 27: 5 7 11 17
+standing 28: 5 7 11 17
+standing 30: 5 6 1 11 5 7 5
+standing 40: 5 7 11 17
+standing 45: 5 6 1 6 5 17
+standing 47: 5 2 5 11 17
+standing 53: 5 7 11 17
+standing 57: 5 7 10 1 10 7
+standing 58: 5 7 5 6 5 7 5
+standing 61: 5 7 11 6 11
+standing 62: 5 7 10 1 10 7
+standing 74: 5 7 4 7 17
+standing 83: 5 7 11 17
+standing 85: 5 6 1 4 7 17
+standing 87: 5 2 5 11 17
+standing 91: 5 2 5 11 17
+standing 99: 5 7 11 17
+standing 109: 5 7 5 6 1 5 11
+standing 117: 5 7 10 1 10 7
+standing 118: 5 7 5 6 5 7 5
+standing 130: 5 7 5 6 5 7 5
+standing 144: 5 7 11 17
+standing 153: 5 6 1 6 5 12 5
+standing 162: 5 2 5 11 6 11
+standing 163: 5 2 5 11 17
+standing 167: 5 2 5 11 17
+standing 173: 5 7 11 17
+standing 178: 5 7 5 6 5 7 5
+standing 180: 5 7 11 17
+standing 181: 5 7 11 6 11
+standing 183: 5 7 11 17
+standing 184: 5 7 11 17
+standing 186: 5 6 1 4 7 17
+standing 188: 5 7 11 17
+standing 201: 5 7 5 5 1 10 7
+standing 205: 5 6 1 4 7 17
+standing 208: 5 7 11 17
+standing 213: 5 6 1 6 5 12 5
+standing 223: 5 2 5 11 17
+standing 224: 5 7 11 17
+standing 228: 5 7 11 17
+standing 230: 5 7 5 6 5 7 5
+standing 245: 5 2 5 6 5 12 5
+standing 247: 5 2 5 11 17
+standing 255: 5 2 5 11 17
+standing 256: 5 7 11 17
+standing 258: 5 2 5 6 5 17
+standing 260: 5 7 11 17
+standing 272: 5 7 11 17
+standing 276: 5 7 11 17
+standing 277: 5 6 1 6 5 12 5
+standing 281: 5 7 5 6 5 5 7
+standing 286: 5 7 4 7 10 7
+standing 289: 5 7 5 6 1 5 11
+standing 290: 5 7 5 6 5 7 5
+standing 294: 5 7 5 6 5 5 7
+standing 302: 5 7 10 1 10 7
+standing 306: 5 6 1 4 7 17
+standing 313: 5 7 5 5 1 6 11
+standing 321: 5 7 5 5 1 10 7
+standing 322: 5 7 5 6 5 7 5
+standing 330: 5 6 1 11 5 7 5
+standing 331: 5 2 5 11 17
+standing 333: 5 6 1 6 5 12 5
+standing 335: 5 2 5 11 17
+repeated 0: 5 7 11 17
+repeated 1: 5 7 5 5 1 10 7 2
+repeated 2: 5 6 1 6 5 17
+repeated 3: 5 7 10 1 6 11 2
+repeated 4: 5 7 11 17
+repeated 5: 5 7 4 7 17 2
+repeated 6: 5 7 5 5 1 6 11
+repeated 7: 5 7 4 7 17 2
+repeated 8: 5 6 1 6 5 17
+repeated 9: 5 2 5 6 2 3 2 15 2
+repeated 10: 5 7 5 5 1 6 11
+repeated 11: 5 7 4 7 17 2
+repeated 12: 5 6 1 4 7 17
+repeated 13: 5 7 5 6 1 5 11 2
+repeated 14: 5 7 10 1 10 7
+repeated 15: 5 7 10 1 1 7 9 2
+repeated 16: 5 7 11 17
+repeated 17: 5 7 4 2 5 2 15 2
+repeated 18: 5 6 1 11 5 5 7
+repeated 19: 5 7 4 2 5 12 5 2
+repeated 20: 5 7 10 1 6 11
+repeated 21: 5 2 5 6 5 17 2
+repeated 22: 5 7 5 5 1 6 11
+repeated 23: 5 7 4 7 17 2
+repeated 24: 5 7 11 6 11
+repeated 25: 5 2 5 11 1 5 11 2
+repeated 26: 5 6 1 4 7 10 7
+repeated 27: 5 2 5 6 5 17 2
+repeated 28: 5 7 5 5 1 6 11
+repeated 29: 5 2 5 11 1 2 5 9 2
+repeated 30: 5 6 1 4 7 17
+repeated 31: 5 2 5 11 17 2
+repeated 32: 5 2 5 11 6 11
+repeated 33: 5 7 10 1 6 11 2
+repeated 34: 5 7 11 17
+repeated 35: 5 7 4 2 5 2 15 2
+repeated 36: 5 7 5 5 1 6 11
+repeated 37: 5 2 2 3 2 9 2 15 2
+repeated 38: 5 2 5 6 5 17
+repeated 39: 5 2 5 6 2 3 2 15 2
+repeated 40: 5 7 11 17
+repeated 41: 5 2 5 11 1 5 11 2
+repeated 42: 5 7 5 6 5 5 7
+repeated 43: 5 7 5 6 1 5 11 2
+repeated 44: 5 7 10 1 10 7
+repeated 45: 5 7 10 1 6 11 2
+repeated 46: 5 7 11 17
+repeated 47: 5 2 5 11 1 5 11 2
+repeated 48: 5 7 5 6 5 5 7
+repeated 49: 5 7 5 5 1 10 2 5 2
+repeated 50: 5 2 5 11 6 11
+repeated 51: 5 7 10 1 6 11 2
+repeated 52: 5 7 5 5 1 6 11
+repeated 53: 5 7 4 7 17 2
+repeated 54: 5 7 11 6 11
+repeated 55: 5 2 5 11 1 2 5 9 2
+repeated 56: 5 6 1 4 7 10 7
+repeated 57: 5 7 10 1 1 7 9 2
+repeated 58: 5 7 5 5 1 6 11
+repeated 59: 5 2 5 11 1 2 5 9 2

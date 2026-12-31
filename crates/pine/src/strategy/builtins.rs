@@ -477,6 +477,7 @@ fn order(kind: OrderKind, id: String) -> Order {
         covered_side: None,
         overridden: Vec::new(),
         immediately: false,
+        legs: Vec::new(),
     }
 }
 

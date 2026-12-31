@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Pine strategies: an exit for several entries at one price now closes them in TradingView's order, so the sizes in the list of trades match.",
+      "de": "Pine-Strategien: Ein Ausstieg für mehrere Einstiege zum selben Preis schließt sie jetzt in der Reihenfolge von TradingView. Die Größen in der Trade-Liste stimmen damit überein.",
+      "es": "Estrategias de Pine: una salida para varias entradas al mismo precio las cierra ahora en el orden de TradingView, y los tamaños de la lista de operaciones coinciden.",
+      "hi": "Pine रणनीतियाँ: एक ही कीमत पर कई एंट्री का एग्ज़िट अब उन्हें TradingView के क्रम में बंद करता है, इसलिए ट्रेड सूची के आकार मेल खाते हैं।",
+      "pl": "Strategie Pine: wyjście dla kilku wejść po jednej cenie zamyka je teraz w kolejności TradingView, więc wielkości na liście transakcji się zgadzają.",
+      "ru": "Стратегии Pine: выход сразу из нескольких входов по одной цене теперь закрывает их в том же порядке, что и TradingView, поэтому размеры в списке сделок совпадают.",
+      "zh": "Pine 策略：同一价格平掉多个入场的出场，现在按 TradingView 的顺序平仓，因此交易列表中的数量一致。",
+      "zh-Hant": "Pine 策略：同一價格平掉多個進場的出場，現在會依 TradingView 的順序平倉，因此交易清單中的數量一致。"
+    }
+  }
+]
