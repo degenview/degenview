@@ -121,7 +121,7 @@ fn window_of(window: isize) -> Option<Rc<Window>> {
     let made = match Window::new(handle(window)) {
         Ok(made) => Some(Rc::new(made)),
         Err(error) => {
-            log::warn!("touchpad coasting is off for a window: {error}");
+            eprintln!("touchpad coasting is off for a window: {error}");
             None
         }
     };

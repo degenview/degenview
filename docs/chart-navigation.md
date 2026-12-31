@@ -143,7 +143,7 @@ do, `ui::window::touchpad` takes a precision touchpad's contacts into DirectMani
 coasts, and `Event::Zoom` for a pinch. The whole app gets them, not only charts, since Windows
 sends no wheel messages for a contact DirectManipulation holds. A mouse wheel, a touch screen and
 a touchpad without precision support keep the wheel messages, as does a window where
-DirectManipulation cannot be set up (logged as a warning).
+DirectManipulation cannot be set up (printed to stderr).
 
 ## Wheel transition
 
