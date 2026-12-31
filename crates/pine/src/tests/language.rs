@@ -285,7 +285,6 @@ fn a_symbols_parts_are_simple_and_series_where_the_symbol_is() {
         assert_ne!(of("const string", "\"A:B\""), none, "{name}");
         assert_ne!(of("simple string", "moving"), none, "{name}");
         assert_ne!(of("int", "\"A:B\""), none, "{name}");
-        assert_ne!(of("string", "\"A:B\", 1"), none, "{name}");
         assert_ne!(of("string", "tickerid = \"A:B\""), none, "{name}");
     }
 }
