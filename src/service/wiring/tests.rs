@@ -497,4 +497,23 @@ mod credentials {
         );
         assert_eq!(credentials.cmc().as_deref(), Some("env-cmc"));
     }
+
+    #[test]
+    fn alpaca_is_configured_by_the_stores_and_environment_it_is_signed_from() {
+        fn env(name: &str) -> Option<String> {
+            name.starts_with("DEGENVIEW_ALPACA_")
+                .then(|| "from-env".to_owned())
+        }
+        let stores = stores();
+        assert!(!over(&stores, no_env).alpaca_configured());
+        assert!(over(&stores, env).alpaca_configured());
+        stores
+            .alpaca_sign_in
+            .save(&AlpacaSignIn {
+                access_token: "alpaca-token".to_owned(),
+                scope: "data".to_owned(),
+            })
+            .unwrap();
+        assert!(over(&stores, no_env).alpaca_configured());
+    }
 }

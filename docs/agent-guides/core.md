@@ -81,6 +81,7 @@ Finder-launchable app: `./tools/bundle.sh`, then open `target/DegenView.app`. Bi
 - Optional cache override: `DEGENVIEW_CACHE_DIR=<scratch-dir>`.
 - `DEGENVIEW_LOCALE=<tag>` names the interface language for one run (`en-XA` is the pseudo-locale that shows clipped and untranslated text); see [Localization](../localization.md).
 - Live provider tests need `DEGENVIEW_ALPACA_KEY_ID`, `DEGENVIEW_ALPACA_SECRET_KEY`, or `DEGENVIEW_CMC_API_KEY`.
+  A test that expects no key holds `SharedStores` (`service::keychain`), which hides the exported ones too.
 
 ## Naming
 

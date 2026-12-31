@@ -9,7 +9,7 @@ use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::pine::script::ScriptType;
 use crate::pine_studio::commands::Cmd;
 use crate::pine_studio::workspace::PreviewInput;
-use crate::service::keychain::api_keys::alpaca_configured;
+use crate::service::keychain::api_keys::alpaca_known_missing;
 use crate::service::provider_message;
 use crate::ui::icons::{self, Icon};
 use crate::ui::{DrawingFrame, ReplayChartFrame, theme};
@@ -50,7 +50,12 @@ pub fn chart(
         );
         return;
     }
-    if preview.market.source == DataSource::Alpaca && !alpaca_configured() {
+    // Before anything has looked for a login the fetch goes ahead: its worker looks, and its failure
+    // brings the message.
+    if preview.market.source == DataSource::Alpaca && alpaca_known_missing() {
+        // Keys that come later are fetched with at once.
+        preview.fetched_for = None;
+        preview.error = None;
         message(
             ui,
             area,
