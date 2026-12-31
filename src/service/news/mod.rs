@@ -3,11 +3,12 @@
 
 pub mod rss;
 pub mod stream;
+#[cfg(test)]
+mod tests;
 
-use crate::service::keychain::api_keys;
 use crate::service::net::http::{self, Retry};
 use degenview_market::alpaca::NewsPage;
-use degenview_market::error::ProviderError;
+use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market_core::market::well_known;
 use degenview_market_core::news::{Article, NewsFeed};
 
@@ -34,14 +35,17 @@ pub struct Error(pub String);
 
 /// A page of Alpaca's news about `symbols` (all of it for none); `None` with nobody signed in.
 pub fn alpaca(symbols: &[String], page: Option<&str>) -> Result<Option<NewsPage>, Error> {
-    if !api_keys::alpaca_configured() {
-        return Ok(None);
+    signed_in(crate::service::wiring::venues().alpaca.news(symbols, page))
+}
+
+/// Whether anybody is signed in is the venue's to say: it takes the keys and sign-ins that charts
+/// use, the environment's too.
+fn signed_in<T>(answer: Result<T, ProviderError>) -> Result<Option<T>, Error> {
+    match answer {
+        Ok(answer) => Ok(Some(answer)),
+        Err(error) if error.kind == ErrorKind::MissingKey => Ok(None),
+        Err(error) => Err(failure(error)),
     }
-    crate::service::wiring::venues()
-        .alpaca
-        .news(symbols, page)
-        .map(Some)
-        .map_err(failure)
 }
 
 /// What Yahoo's search finds written about `query`.
