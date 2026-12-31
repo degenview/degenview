@@ -118,12 +118,24 @@ impl ProblemsChip {
     }
 }
 
-/// The changed-line counts and the latest notice.
-pub(super) fn status_bar(ui: &mut Ui, bar: Rect, state: &EditorState, changes: &DiffSnapshot) {
+/// The changed-line counts and the latest notice, with `problems` at the right end where the
+/// editor has no menu strip to carry it. Returns the chip's response.
+pub(in crate::pine_studio) fn status_bar(
+    ui: &mut Ui,
+    bar: Rect,
+    state: &EditorState,
+    changes: &DiffSnapshot,
+    problems: Option<&ProblemsChip>,
+) -> Option<Response> {
     crate::pine_studio::drawer::bottom_bar::paint(ui, bar);
+    let mut room = bar.shrink2(Vec2::new(12.0, 0.0));
+    let chip = problems.map(|chip| chip.show(ui, room.min.x, room.max.x, room.center().y));
+    if let Some(chip) = &chip {
+        room.max.x = chip.rect.min.x - 12.0;
+    }
     let mut inner = ui.new_child(
         UiBuilder::new()
-            .max_rect(bar.shrink2(Vec2::new(12.0, 0.0)))
+            .max_rect(room)
             .layout(egui::Layout::left_to_right(Align::Center)),
     );
     inner.spacing_mut().item_spacing.x = 5.0;
@@ -167,4 +179,5 @@ pub(super) fn status_bar(ui: &mut Ui, bar: Rect, state: &EditorState, changes: &
         );
         inner.ctx().request_repaint_after(left);
     }
+    chip
 }

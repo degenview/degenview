@@ -4,7 +4,7 @@
 //! Studio tab, which the `…` menu moves the editor to.
 
 use super::commands::Cmd;
-use super::editor::status::ProblemsChip;
+use super::editor::{self, status::ProblemsChip};
 use super::library::prefs::LayoutPrefs;
 use super::{ChartInfo, PineStudio, PineStudioAction, drawer, workspace};
 use crate::host::editor_theme::EditorThemeHost;
@@ -430,15 +430,22 @@ impl PineStudio {
         let id = self.id;
         if let Some(open) = self.open.as_mut() {
             let chip = ProblemsChip::of(&open.editor);
-            egui::Panel::bottom(Id::unique(("pine-dock-strip", id)))
-                .exact_size(crate::pine_studio::menu_bar::HEIGHT)
+            let changes = open.editor.changes();
+            egui::Panel::bottom(Id::unique(("pine-dock-status", id)))
+                .exact_size(drawer::bottom_bar::HEIGHT)
                 .resizable(false)
-                .frame(egui::Frame::new().fill(theme::chrome()))
+                .show_separator_line(false)
+                .frame(egui::Frame::NONE)
                 .show(ui, |ui| {
-                    let rect = ui.max_rect();
-                    let response =
-                        chip.show(ui, rect.min.x + 10.0, rect.max.x - 10.0, rect.center().y);
-                    toggle = response.clicked();
+                    let bar = ui.max_rect();
+                    // The chip opens the list here; Pine Studio's preview has a tab for it.
+                    toggle = editor::status_bar(ui, bar, &open.editor, &changes, Some(&chip))
+                        .is_some_and(|response| {
+                            response
+                                .interact(egui::Sense::click())
+                                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                .clicked()
+                        });
                 });
             if problems_open {
                 let problems = open.editor.diagnostics.clone();
@@ -458,7 +465,7 @@ impl PineStudio {
             egui::CentralPanel::default()
                 .frame(egui::Frame::new().fill(theme::background()))
                 .show(ui, |ui| {
-                    workspace::editor_with_banner(ui, open, &cmds, &changed);
+                    workspace::editor_with_banner(ui, open, &cmds, &changed, editor::show_text);
                 });
         }
         if toggle && let Some(dock) = self.dock.as_mut() {

@@ -328,7 +328,7 @@ fn editor_and_debug(
     };
     let open = RefCell::new(open);
     let draw_editor = |ui: &mut Ui| {
-        editor_with_banner(ui, &mut open.borrow_mut(), cmds, changed);
+        editor_with_banner(ui, &mut open.borrow_mut(), cmds, changed, editor::show);
     };
     if !shown {
         draw_editor(ui);
@@ -371,6 +371,7 @@ pub(super) fn editor_with_banner(
     open: &mut OpenScript,
     cmds: &RefCell<Vec<Cmd>>,
     changed: &Cell<bool>,
+    show: fn(&mut Ui, &mut editor::EditorState) -> editor::EditorOutput,
 ) {
     if open.watch.conflict.is_some() {
         match super::library::disk_banner::show(ui, &open.name) {
@@ -383,7 +384,7 @@ pub(super) fn editor_with_banner(
             None => {}
         }
     }
-    let output = editor::show(ui, &mut open.editor);
+    let output = show(ui, &mut open.editor);
     if output.changed {
         changed.set(true);
     }

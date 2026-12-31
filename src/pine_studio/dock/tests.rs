@@ -1,7 +1,7 @@
 use super::*;
 use crate::pine_studio::ExitReason;
 use crate::store::Store;
-use crate::ui::render_tests::Screen;
+use crate::ui::render_tests::{Clicker, Screen};
 use eframe::egui::vec2;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -217,4 +217,18 @@ fn a_panel_with_nothing_to_show_starts_a_script_and_comes_back_to_it() {
 
     assert_eq!(docked.open_script_id(), Some(id.as_str()));
     assert_eq!(docked.scripts.len(), scripts);
+}
+
+#[test]
+fn clicking_the_problems_chip_opens_the_list() {
+    let rig = Rig::new("chip");
+    let mut docked = rig.docked(1);
+    let mut clicker = Clicker::new(vec2(600.0, 500.0));
+    let mut body = |ui: &mut egui::Ui| {
+        docked.dock_ui(ui, None);
+    };
+    clicker.frame(Vec::new(), &mut body);
+    clicker.frame(Vec::new(), &mut body);
+    clicker.click_text("No problems", &mut body);
+    assert!(docked.dock.as_ref().unwrap().prefs.problems_open);
 }
