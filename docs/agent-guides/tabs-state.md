@@ -145,7 +145,9 @@
   return (`publish_view` reports the window without it). A window left fullscreen is created
   ordinary at its saved place (fullscreen from creation opens on the main display on macOS,
   whatever the position), then switched into the mode after its first frame (`Opening`); so is a
-  maximized one the window manager showed ordinary. The mode is read from `publish_view`, which
+  maximized one the window manager showed ordinary. Full screen entered from a maximized window is
+  its own mode (`fullscreen_over_maximized`): built maximized, then switched, so leaving it goes back
+  to maximized. The mode is read from `publish_view`, which
   Wayland reports too. No frame is sent when the user leaves
   the mode: the OS keeps the one to go back to, and a snap or a drag stays. Each window keeps its own last ordinary frame; Quit samples the windows again
   (`note_views`). Restore keeps the size on unchanged displays and leaves the tab's minimum to

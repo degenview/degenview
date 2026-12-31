@@ -20,6 +20,28 @@ pub enum WindowMode {
     Normal,
     Maximized,
     Fullscreen,
+    /// Full screen entered from a maximized window, which leaving it goes back to.
+    FullscreenOverMaximized,
+}
+
+impl WindowMode {
+    /// Whether the window is maximized, on screen or beneath full screen.
+    pub fn is_maximized(self) -> bool {
+        matches!(self, Self::Maximized | Self::FullscreenOverMaximized)
+    }
+
+    pub fn is_fullscreen(self) -> bool {
+        matches!(self, Self::Fullscreen | Self::FullscreenOverMaximized)
+    }
+
+    /// This mode for a window that was last maximized before it: only full screen keeps what is
+    /// beneath it.
+    pub fn over_maximized(self) -> Self {
+        match self {
+            Self::Fullscreen => Self::FullscreenOverMaximized,
+            other => other,
+        }
+    }
 }
 
 /// What a window reports about how it is shown.

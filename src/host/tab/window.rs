@@ -66,7 +66,7 @@ impl Placement {
         if let Some(position) = self.position {
             builder = builder.with_position(position);
         }
-        if self.mode == WindowMode::Maximized {
+        if self.mode.is_maximized() {
             builder = builder.with_maximized(true);
         }
         builder
@@ -201,6 +201,8 @@ struct View {
     /// The content's size.
     size: Vec2,
     state: WindowState,
+    /// Whether it was maximized when last neither fullscreen nor minimized.
+    maximized: bool,
 }
 
 /// A window opened maximized or fullscreen, until it is seen in the mode. A maximized one is built
@@ -327,11 +329,14 @@ impl State {
             view.position.map(<[f32; 2]>::from),
             <[f32; 2]>::from(view.size),
         );
-        let Some(saved) =
+        let Some(mut saved) =
             SavedWindow::observe(self.ordinary.get(&window), view.state, frame, screens)
         else {
             return;
         };
+        if view.maximized {
+            saved.mode = saved.mode.over_maximized();
+        }
         if saved.mode == WindowMode::Normal {
             self.ordinary.insert(window, saved.clone());
         }
@@ -643,12 +648,20 @@ impl TabWindowHost {
         {
             host.opening = None;
         }
+        let maximized = match state {
+            WindowState::Maximized => true,
+            WindowState::Normal => false,
+            WindowState::Fullscreen | WindowState::Minimized => {
+                host.views.get(&window).is_some_and(|view| view.maximized)
+            }
+        };
         host.views.insert(
             window,
             View {
                 position,
                 size,
                 state,
+                maximized,
             },
         );
     }
@@ -719,13 +732,13 @@ impl TabWindowHost {
         }
         if let Some((window, mode)) = entering {
             let viewport = Self::viewport_id(window);
-            ctx.send_viewport_cmd_to(
-                viewport,
-                match mode {
-                    WindowMode::Fullscreen => ViewportCommand::Fullscreen(true),
-                    _ => ViewportCommand::Maximized(true),
-                },
-            );
+            // Maximized first, so it is what leaving full screen goes back to.
+            if mode.is_maximized() {
+                ctx.send_viewport_cmd_to(viewport, ViewportCommand::Maximized(true));
+            }
+            if mode.is_fullscreen() {
+                ctx.send_viewport_cmd_to(viewport, ViewportCommand::Fullscreen(true));
+            }
             ctx.request_repaint_of(viewport);
         }
         for (window, frame) in moves {
@@ -1473,6 +1486,13 @@ mod tests {
         let saved = host.unsaved_frame(10_250, 0).expect("changed");
         assert_eq!(saved.mode, WindowMode::Fullscreen);
         assert_eq!(saved.position, Some([100.0, 100.0]));
+        // From a maximized window, that is kept as well.
+        show(&host, window, 0.0, WindowState::Normal);
+        show(&host, window, 0.0, WindowState::Maximized);
+        show(&host, window, 0.0, WindowState::Fullscreen);
+        tick(&host, 10_500);
+        let saved = host.unsaved_frame(10_500, 0).expect("changed");
+        assert_eq!(saved.mode, WindowMode::FullscreenOverMaximized);
     }
 
     #[test]
@@ -1554,6 +1574,9 @@ mod tests {
         assert_eq!(build(WindowMode::Normal).maximized, None);
         assert_eq!(build(WindowMode::Fullscreen).maximized, None);
         assert_eq!(build(WindowMode::Fullscreen).fullscreen, None);
+        let beneath = build(WindowMode::FullscreenOverMaximized);
+        assert_eq!(beneath.maximized, Some(true));
+        assert_eq!(beneath.fullscreen, None);
     }
 
     #[test]
@@ -1596,6 +1619,16 @@ mod tests {
             Some((window, WindowMode::Fullscreen))
         );
         assert_eq!(host.lock().entering(1_500), None, "only once");
+    }
+
+    #[test]
+    fn full_screen_over_maximized_is_entered_from_the_maximized_window_it_is_built_as() {
+        let (host, window) = opening_host(WindowMode::FullscreenOverMaximized);
+        show(&host, window, 0.0, WindowState::Maximized);
+        assert_eq!(
+            host.lock().entering(1_000),
+            Some((window, WindowMode::FullscreenOverMaximized))
+        );
     }
 
     #[test]
