@@ -1,5 +1,5 @@
 //! How big a browser takes one line of the mouse wheel to be, which depends on the system and, on
-//! Windows, on a setting the windowing library does not apply.
+//! Windows, on two settings the windowing library does not apply.
 
 /// The browser pixels of one line, as a wheel event that counts in lines reports it. On macOS a
 /// slow notch is a tenth of a line and arrives as 4 pixels. On Linux a notch is one line, past
@@ -20,6 +20,19 @@ pub fn wheel_line_pixels() -> f32 {
     }
 }
 
+/// The same for a sideways wheel or touchpad swipe. Windows has a setting of its own for it, the
+/// "characters to scroll at a time", which Chromium reads in place of the lines.
+pub fn wheel_char_pixels() -> f32 {
+    #[cfg(windows)]
+    {
+        windows_line_pixels(platform::wheel_scroll_chars())
+    }
+    #[cfg(not(windows))]
+    {
+        wheel_line_pixels()
+    }
+}
+
 /// Chromium on Windows, measured: 100 pixels for the default three lines, in proportion for other
 /// settings (none for 0), and one page, 120 pixels, for "one screen at a time".
 #[cfg(any(windows, test))]
@@ -34,18 +47,24 @@ fn windows_line_pixels(lines: u32) -> f32 {
 #[cfg(windows)]
 mod platform {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        SPI_GETWHEELSCROLLLINES, SystemParametersInfoW,
+        SPI_GETWHEELSCROLLCHARS, SPI_GETWHEELSCROLLLINES, SystemParametersInfoW,
     };
 
     /// The setting now, so a change takes effect without a restart. The default if it cannot be
     /// read.
     pub fn wheel_scroll_lines() -> u32 {
-        let mut lines = 3u32;
-        // SAFETY: for this action the pointer is to a UINT the call writes, which `lines` is.
-        let read = unsafe {
-            SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, (&raw mut lines).cast(), 0)
-        };
-        if read == 0 { 3 } else { lines }
+        setting(SPI_GETWHEELSCROLLLINES)
+    }
+
+    pub fn wheel_scroll_chars() -> u32 {
+        setting(SPI_GETWHEELSCROLLCHARS)
+    }
+
+    fn setting(action: u32) -> u32 {
+        let mut value = 3u32;
+        // SAFETY: for both actions the pointer is to a UINT the call writes, which `value` is.
+        let read = unsafe { SystemParametersInfoW(action, 0, (&raw mut value).cast(), 0) };
+        if read == 0 { 3 } else { value }
     }
 }
 
