@@ -282,10 +282,13 @@ impl Yahoo {
             // Rows with a price alone wait while Yahoo's own days are told apart: they hold none.
             let (priceless, priced) = bars.into_iter().partition(is_priceless);
             bars = priced;
-            if self.part_the_evening_session(symbol, plan.grid(), &mut bars, now) {
+            let told = self.part_the_evening_session(symbol, plan.grid(), &mut bars, now);
+            // A row that may hold either of two days names none to make another beside. Rows
+            // with a price alone that are all dated after it are other days', made either way.
+            let newest = bars.last().map(|day| day.open_time);
+            if told || priceless.iter().all(|row| Some(row.open_time) > newest) {
                 self.price_the_latest_days(symbol, plan.grid(), &mut bars, priceless, now);
             } else {
-                // A row that may hold either of two days names none to make another beside.
                 bars.extend(priceless);
                 bars.sort_by_key(|candle| candle.open_time);
             }
@@ -1689,6 +1692,24 @@ mod tests {
             .expect("days");
         let got: Vec<_> = bars.iter().map(|day| (day.low, day.high)).collect();
         assert_eq!(got, [(3607.3, 3607.3), (3581.6, 3642.2)]);
+    }
+
+    /// A thin future's finished row can be a flat price that is neither day's. A price-only row
+    /// for the day after it is still made from its half hours.
+    #[test]
+    fn a_priceless_day_after_a_row_that_cannot_be_told_is_still_made() {
+        let tuesday = (1_797_915_600, [3601.0, 3620.0, 3590.0, 3607.3], 90_000);
+        let flat = (1_798_002_000, [3700.0; 4], 8);
+        let evening = 1_798_066_800;
+        let priceless = (evening + 2_300, [0.0, 0.0, 0.0, 3640.7], 0);
+        let halves = [
+            (evening - 5_400, [3615.0, 3642.2, 3581.6, 3641.4], 70_000),
+            (evening, [3641.6, 3644.3, 3635.8, 3640.7], 1_198),
+        ];
+        let rows = [tuesday, flat, priceless];
+        let (got, _) = evening_days(GOLD, evening + 2_400, &rows, Some(&halves[..]));
+        let prices: Vec<_> = got.iter().map(|day| day.1).collect();
+        assert_eq!(prices, [tuesday.1, flat.1, halves[1].1]);
     }
 
     /// Yahoo stamps the finished day's row with the new session's last trade, which dates it past
