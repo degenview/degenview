@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "Two bundled indicators by Slexo: CVD PRO v4 for estimated cumulative volume delta and Hybrid SVP for daily and weekly volume profiles.",
+      "de": "Zwei integrierte Indikatoren von Slexo: CVD PRO v4 für das geschätzte kumulative Volumendelta und Hybrid SVP für tägliche und wöchentliche Volumenprofile.",
+      "es": "Dos indicadores incluidos de Slexo: CVD PRO v4 para el delta de volumen acumulado estimado y Hybrid SVP para perfiles de volumen diarios y semanales.",
+      "hi": "Slexo के दो शामिल इंडिकेटर: अनुमानित संचयी वॉल्यूम डेल्टा के लिए CVD PRO v4 और दैनिक व साप्ताहिक वॉल्यूम प्रोफाइल के लिए Hybrid SVP।",
+      "pl": "Dwa wbudowane wskaźniki autorstwa Slexo: CVD PRO v4 do szacowania skumulowanej delty wolumenu i Hybrid SVP do dziennych i tygodniowych profili wolumenu.",
+      "ru": "Два встроенных индикатора от Slexo: CVD PRO v4 для оценочной кумулятивной дельты объёма и Hybrid SVP для дневных и недельных профилей объёма.",
+      "zh": "新增 Slexo 的两个内置指标：用于估算累计成交量差的 CVD PRO v4，以及用于日度和周度成交量分布的 Hybrid SVP。",
+      "zh-Hant": "新增 Slexo 的兩個內建指標：用於估算累積成交量差的 CVD PRO v4，以及用於每日與每週成交量分布的 Hybrid SVP。"
+    }
+  }
+]

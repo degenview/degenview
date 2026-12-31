@@ -1,0 +1,377 @@
+//@version=6
+// Built-in indicator bundled with DegenView.
+// Author: Slexo
+// SPDX-License-Identifier: GPL-3.0-only
+indicator("CVD PRO v4 by Slexo", shorttitle = "CVD PRO v4", overlay = false, format = format.volume, max_bars_back = 1000)
+
+// XAUUSD • M1 / M5 / M15 • standard time-based candles
+// Volume direction is estimated from OHLCV. Scores are heuristics, not probabilities.
+// All calculations use the current chart. No external feeds or alerts.
+
+const string G_DAY = "01  •  Session"
+const string G_D = "02  •  Delta"
+const string G_W = "03  •  Confidence weights"
+const string G_E = "04  •  CVD & EMA"
+const string G_P = "05  •  Pressure & exhaustion"
+const string G_L = "06  •  Activity & divergence"
+const string G_T = "07  •  Dashboard"
+
+resetDaily = input.bool(true, "Daily reset at 00:00", group = G_DAY, tooltip = "The first available candle of the new local day opens CVD at zero.")
+dayZone = input.string("Europe/Bratislava", "Daily time zone (IANA)", group = G_DAY)
+deltaMode = input.string("Confidence", "Delta model", options = ["Classic", "Confidence"], group = G_D)
+smoothDelta = input.bool(true, "Smooth delta", group = G_D)
+smoothLength = input.int(3, "Delta SMA", minval = 1, maxval = 200, group = G_D)
+enableConfidence = input.bool(true, "Weight delta by confidence", group = G_D, tooltip = "In Confidence mode, multiplies delta by the score. The separate score remains visible even when disabled.")
+atrLength = input.int(14, "ATR length", minval = 1, maxval = 200, group = G_D)
+adaptiveStrength = input.bool(true, "Adaptive confidence (ATR)", group = G_D)
+
+bodyWeight = input.float(0.25, "Body", minval = 0, maxval = 1, step = 0.05, group = G_W)
+closeWeight = input.float(0.25, "Close position", minval = 0, maxval = 1, step = 0.05, group = G_W)
+wickWeight = input.float(0.20, "Wick", minval = 0, maxval = 1, step = 0.05, group = G_W)
+atrWeight = input.float(0.15, "ATR", minval = 0, maxval = 1, step = 0.05, group = G_W)
+volumeWeight = input.float(0.10, "Volume", minval = 0, maxval = 1, step = 0.05, group = G_W)
+directionWeight = input.float(0.05, "Direction", minval = 0, maxval = 1, step = 0.05, group = G_W, tooltip = "Agreement between the candle body direction and the close change from the previous candle. Agreement is 1, opposition is 0, a tie is 0.5.")
+
+showEMA20 = input.bool(true, "Fast", group = G_E, inline = "a")
+ema20Length = input.int(20, "Length", minval = 1, maxval = 500, group = G_E, inline = "a")
+showEMA50 = input.bool(true, "Mid", group = G_E, inline = "b")
+ema50Length = input.int(50, "Length", minval = 1, maxval = 500, group = G_E, inline = "b")
+showEMA200 = input.bool(false, "Slow", group = G_E, inline = "c")
+ema200Length = input.int(200, "Length", minval = 1, maxval = 500, group = G_E, inline = "c")
+wickMultiplier = input.float(0.15, "Synthetic wick multiplier", minval = 0, maxval = 1, step = 0.05, group = G_E, tooltip = "Visual only. Set to 0 for candle bodies without synthetic wicks. Wicks do not enter any metric.")
+
+pressureLength = input.int(20, "Pressure length", minval = 5, maxval = 200, group = G_P)
+pressureLookback = input.int(5, "Velocity lookback", minval = 1, maxval = 100, group = G_P)
+exhaustionLength = input.int(20, "Exhaustion length", minval = 5, maxval = 200, group = G_P)
+edgeFrac = input.float(2.0, "CVD edge band (%)", minval = 0, maxval = 40, step = 0.5, group = G_P) / 100.0
+baseLen = input.int(20, "Prior activity baseline", minval = 5, maxval = 200, group = G_L)
+pivotLeft = input.int(3, "Pivot left", minval = 1, maxval = 30, group = G_L)
+pivotRight = input.int(3, "Pivot right", minval = 1, maxval = 30, group = G_L, tooltip = "Divergence appears only after this many candles have closed after the pivot.")
+showDiv = input.bool(true, "Mark confirmed divergences on CVD", group = G_L)
+
+showDashboard = input.bool(true, "Show dashboard", group = G_T)
+mainChart = input.bool(true, "Dashboard on price chart", group = G_T)
+dashboardPosition = input.string("Top Right", "Position", options = ["Top Right", "Top Left", "Bottom Right", "Bottom Left"], group = G_T)
+fontOpt = input.string("Small", "Text", options = ["Tiny", "Small", "Normal"], group = G_T)
+details = input.bool(false, "Show 8 extra fields", group = G_T, tooltip = "Delta, CVD, ATR Factor, Rel Volume, Reset, Model, TF and session date.")
+showBars = input.bool(true, "Score bars", group = G_T)
+
+// 1. Day based on the bar's local opening date. Gaps across midnight do not skip the reset.
+int dateKey = year(time, dayZone) * 10000 + month(time, dayZone) * 100 + dayofmonth(time, dayZone)
+bool reset = resetDaily and not barstate.isfirst and dateKey != dateKey[1]
+bool fresh = barstate.isfirst or reset
+var int age = 0
+age := fresh ? 1 : age + 1
+bool hasVol = not na(volume) and volume > 0
+float vol = math.max(0.0, nz(volume))
+var float seenVol = 0.0
+seenVol += vol
+if barstate.islast and seenVol == 0
+    runtime.error("The chart has no volume. Check the data source.")
+if barstate.isfirst and not timeframe.isintraday
+    runtime.error("Use an intraday time-based chart, for example M1, M5 or M15.")
+
+unit(float x) =>
+    math.max(0.0, math.min(1.0, x))
+
+// 2. Continuous price and volume context. CVD and its derived windows reset separately.
+float atr = ta.atr(atrLength)
+float atrAvg = ta.sma(atr, 50)
+float rawATR = atrAvg > 0 ? atr / atrAvg : na
+float volatilityFactor = math.max(0.50, math.min(2.0, nz(rawATR, 1.0)))
+float avgVolume = ta.sma(vol, 20)
+float rawRV = avgVolume > 0 ? vol / avgVolume : na
+float relativeVolume = math.min(nz(rawRV, 1.0), 2.0)
+float priceRange = math.max(high - low, syminfo.mintick)
+float body = math.abs(close - open)
+float side = math.sign(close - open)
+float bodyScore = unit(body / priceRange)
+float pos = unit((close - low) / priceRange)
+float closeScore = side > 0 ? pos : side < 0 ? 1.0 - pos : 0.5
+float upper = high - math.max(open, close)
+float lower = math.min(open, close) - low
+float wickScore = unit(1.0 - (upper + lower) / (2.0 * priceRange))
+float dirScore = fresh ? 0.5 : 0.5 + 0.5 * side * math.sign(close - close[1])
+float atrScore = adaptiveStrength ? unit(1.0 / volatilityFactor) : 1.0
+float volumeScore = relativeVolume / 2.0
+float wSum = bodyWeight + closeWeight + wickWeight + atrWeight + volumeWeight + directionWeight
+if barstate.isfirst and wSum <= 0
+    runtime.error("At least one Confidence weight must be positive.")
+float weighted = bodyScore * bodyWeight + closeScore * closeWeight + wickScore * wickWeight + atrScore * atrWeight + volumeScore * volumeWeight + dirScore * directionWeight
+float adaptiveFactor = adaptiveStrength ? math.sqrt(volatilityFactor) : 1.0
+float confidence = hasVol and side != 0 ? unit(weighted / math.max(wSum, 0.000001) / adaptiveFactor) : 0.0
+float confPct = 100.0 * confidence
+bool weightedDelta = deltaMode == "Confidence" and enableConfidence
+float factor = deltaMode == "Classic" ? 1.0 : closeScore * (weightedDelta ? confidence : 1.0)
+float delta = side * vol * factor
+
+// 3. Shortened SMA at startup. No samples from the previous day or initial na values.
+int smoothN = math.min(age, smoothLength)
+float deltaAvg = ta.sma(delta, smoothN)
+float deltaSeries = hasVol ? (smoothDelta ? nz(deltaAvg, delta) : delta) : 0.0
+var float cvdClose = 0.0
+float cvdOpen = fresh ? 0.0 : nz(cvdClose[1])
+cvdClose := cvdOpen + deltaSeries
+float wickSize = math.abs(deltaSeries) * wickMultiplier
+float cvdHigh = math.max(cvdOpen, cvdClose) + wickSize
+float cvdLow = math.min(cvdOpen, cvdClose) - wickSize
+
+// Each call has a separate history. EMA starts from the first CVD close.
+dailyEma(float src, int n, bool restart) =>
+    var float e = na
+    e := restart or na(e[1]) ? src : e[1] + 2.0 / (n + 1.0) * (src - e[1])
+    e
+
+float ema20 = dailyEma(cvdClose, ema20Length, fresh)
+float ema50 = dailyEma(cvdClose, ema50Length, fresh)
+float ema200 = dailyEma(cvdClose, ema200Length, fresh)
+bool bull = ema20 > ema50
+bool bear = ema20 < ema50
+color trendColor = bull ? (ema50 > ema200 ? color.lime : color.green) : bear ? (ema50 < ema200 ? color.red : color.orange) : color.gray
+
+// 4. EMA ordering without distance weighting. Ties give each side half weight.
+cmp(float a, float b) =>
+    a > b ? 1.0 : a < b ? 0.0 : 0.5
+
+float trendScore = fresh ? 50.0 : 40.0 * cmp(ema20, ema50) + 30.0 * cmp(ema50, ema200) + 20.0 * cmp(ema20, ema20[1]) + 10.0 * cmp(cvdClose, ema20)
+string trendRating = trendScore >= 90 ? "EXTREME BULL" : trendScore >= 75 ? "STRONG BULL" : trendScore >= 60 ? "BULL" : trendScore <= 10 ? "EXTREME BEAR" : trendScore <= 25 ? "STRONG BEAR" : trendScore <= 40 ? "BEAR" : "NEUTRAL"
+string tradeSignal = "WAIT"
+if hasVol and not fresh and confPct >= 60
+    if trendScore >= 60
+        tradeSignal := trendScore >= 80 and confPct >= 80 ? "STRONG BUY" : "BUY"
+    else if trendScore <= 40
+        tradeSignal := trendScore <= 20 and confPct >= 80 ? "STRONG SELL" : "SELL"
+
+// 5. Pressure from the last N candles. Confidence is not multiplied again when delta is weighted.
+// Bonus only for delta aligned with the EMA direction. Mirroring swaps BUY and SELL.
+float weightConf = enableConfidence and not weightedDelta ? confidence : 1.0
+float alignment = math.sign(deltaSeries) * math.sign(ema20 - ema50)
+float effortBar = math.abs(deltaSeries) * weightConf * relativeVolume * (1.0 + 0.10 * alignment)
+float buyRaw = 0.0
+float sellRaw = 0.0
+int pressureN = math.min(age, pressureLength)
+for i = 0 to pressureN - 1
+    float amount = effortBar[i] * (1.0 - float(i) / pressureLength)
+    if deltaSeries[i] > 0
+        buyRaw += amount
+    else if deltaSeries[i] < 0
+        sellRaw += amount
+float totalPressure = buyRaw + sellRaw
+float buyPressure = totalPressure > 0 ? 100.0 * buyRaw / totalPressure : na
+float sellPressure = 100.0 - buyPressure
+float pressureVelocity = age > pressureLookback ? buyPressure - buyPressure[pressureLookback] : na
+float pressureAcceleration = age > pressureLookback + 1 ? pressureVelocity - pressureVelocity[1] : na
+
+// 6. Exhaustion near the range edge. The comparison also works below zero.
+// Equal weights, opposite directions. Lower volume with weakening delta adds 10 points.
+float cvdMax = ta.highest(cvdClose, exhaustionLength)
+float cvdMin = ta.lowest(cvdClose, exhaustionLength)
+float spanCVD = cvdMax - cvdMin
+bool nearHigh = spanCVD > 0 and cvdMax - cvdClose <= spanCVD * edgeFrac
+bool nearLow = spanCVD > 0 and cvdClose - cvdMin <= spanCVD * edgeFrac
+bool fadingBuy = deltaSeries[1] > 0 and deltaSeries < deltaSeries[1]
+bool fadingSell = deltaSeries[1] < 0 and deltaSeries > deltaSeries[1]
+bool fadingConf = confidence < confidence[1]
+bool fadingVol = vol < vol[1]
+bool readyExh = hasVol and age >= exhaustionLength and not na(pressureAcceleration)
+bool buyContext = nearHigh and (buyPressure > 50 or deltaSeries[1] > 0)
+bool sellContext = nearLow and (sellPressure > 50 or deltaSeries[1] < 0)
+exhPoints(bool activeSide, bool losing, bool lessConf, bool lessVol, float vel, float acc) =>
+    float pts = (losing ? 35.0 : 0.0) + (losing and lessConf ? 15.0 : 0.0) + (losing and lessVol ? 10.0 : 0.0)
+    pts += (vel < 0 ? 25.0 : 0.0) + (acc < 0 ? 15.0 : 0.0)
+    activeSide ? pts : 0.0
+
+float buyExhaustion = readyExh ? exhPoints(buyContext, fadingBuy, fadingConf, fadingVol, pressureVelocity, pressureAcceleration) : na
+float sellExhaustion = readyExh ? exhPoints(sellContext, fadingSell, fadingConf, fadingVol, -pressureVelocity, -pressureAcceleration) : na
+
+// 7. The original Flow Score is BUY-oriented. A mirrored SELL side is added.
+// Velocity is the change in percentage points over K candles; acceleration is its change over 1 bar.
+flowPoints(float tr, float pr, float exh, float vel, float acc, float conf, float rv) =>
+    float base = conf * 0.20 + tr * 0.20 + pr * 0.20 + (100.0 - exh) * 0.15
+    base + 10.0 * unit(vel / 100.0) + 5.0 * unit(acc / 200.0) + 10.0 * unit(rv / 2.0)
+
+float flowScore = flowPoints(trendScore, buyPressure, buyExhaustion, pressureVelocity, pressureAcceleration, confPct, relativeVolume)
+float sellFlow = flowPoints(100.0 - trendScore, sellPressure, sellExhaustion, -pressureVelocity, -pressureAcceleration, confPct, relativeVolume)
+float buyHeat = buyPressure * 0.35 + trendScore * 0.25 + confPct * 0.20 + (100.0 - buyExhaustion) * 0.20
+float sellHeat = sellPressure * 0.35 + (100.0 - trendScore) * 0.25 + confPct * 0.20 + (100.0 - sellExhaustion) * 0.20
+
+// 8. V4 | Activity and price response. References are previously closed bars.
+// Price, volume and unsmoothed delta references remain continuous across midnight.
+// High volume with a small candle body can have many causes. The score does not prove absorption.
+float meanVol = ta.sma(vol, baseLen)[1]
+float meanBody = ta.sma(body, baseLen)[1]
+float meanRange = ta.sma(high - low, baseLen)[1]
+float meanDelta = ta.sma(math.abs(delta), baseLen)[1]
+bool readyAct = hasVol and meanVol > 0 and meanBody > 0 and meanRange > 0 and meanDelta > 0
+float vRatio = readyAct ? vol / meanVol : na
+float dRatio = readyAct ? math.abs(delta) / meanDelta : na
+float bRatio = readyAct ? body / meanBody : na
+float rRatio = readyAct ? (high - low) / meanRange : na
+float activity = 0.5 * (vRatio + dRatio)
+// 50 points for equal relative changes in candle body and activity. Smooth bounding.
+float efficiency = readyAct ? 100.0 * bRatio / (bRatio + activity) : na
+float expansion = readyAct ? 100.0 * unit(math.pow(rRatio * vRatio * dRatio, 1.0 / 3.0) / 2.0) : na
+// Both volume and absolute delta must exceed their averages. A doji has no assigned side.
+float absorption = readyAct ? 100.0 * unit(vRatio - 1.0) * unit(dRatio - 1.0) * unit(1.0 - bRatio) : na
+float buyAbsorption = readyAct ? (delta > 0 ? absorption : 0.0) : na
+float sellAbsorption = readyAct ? (delta < 0 ? absorption : 0.0) : na
+// Summary of the relative response. It measures neither spread nor order book depth.
+float liquidityScore = efficiency * 0.45 + expansion * 0.30 + (100.0 - absorption) * 0.25
+float compression = readyAct ? 100.0 * (0.40 * unit(1.0 - rRatio) + 0.30 * unit(1.0 - dRatio) + 0.30 * unit(1.0 - vRatio)) : na
+// Agreement of trend with pressure dominance, symmetrical for both directions.
+float trendAxis = (trendScore - 50.0) / 50.0
+float pressureAxis = (buyPressure - 50.0) / 50.0
+float agreement = 100.0 * unit(trendAxis * pressureAxis)
+float flowQuality = 0.30 * agreement + 0.25 * confPct + 0.25 * efficiency + 0.20 * (100.0 - absorption)
+
+// 9. Two consecutive confirmed price pivots on the same side.
+// Compare CVD close at price pivots, never a synthetic wick.
+// The marker appears on the confirming bar, without shifting it into the past.
+float pLo = ta.pivotlow(low, pivotLeft, pivotRight)
+float pHi = ta.pivothigh(high, pivotLeft, pivotRight)
+var float prevPriceLo = na
+var float prevPriceHi = na
+var float prevCvdLo = na
+var float prevCvdHi = na
+var int lastBull = na
+var int lastBear = na
+if fresh
+    prevPriceLo := na
+    prevPriceHi := na
+    prevCvdLo := na
+    prevCvdHi := na
+    lastBull := na
+    lastBear := na
+bool bullDiv = false
+bool bearDiv = false
+bool pivotOK = barstate.isconfirmed and age > pivotLeft + pivotRight and hasVol[pivotRight]
+if pivotOK and not na(pLo)
+    bullDiv := not na(prevPriceLo) and pLo < prevPriceLo and cvdClose[pivotRight] > prevCvdLo
+    prevPriceLo := pLo
+    prevCvdLo := cvdClose[pivotRight]
+    if bullDiv
+        lastBull := bar_index
+if pivotOK and not na(pHi)
+    bearDiv := not na(prevPriceHi) and pHi > prevPriceHi and cvdClose[pivotRight] < prevCvdHi
+    prevPriceHi := pHi
+    prevCvdHi := cvdClose[pivotRight]
+    if bearDiv
+        lastBear := bar_index
+
+// 10. CVD stays in a separate pane. At the start of the day, do not connect EMA to yesterday.
+color candleColor = cvdClose > cvdOpen ? color.lime : cvdClose < cvdOpen ? color.red : color.gray
+plotcandle(cvdOpen, cvdHigh, cvdLow, cvdClose, title = "Smart CVD", color = candleColor, bordercolor = candleColor, wickcolor = candleColor)
+plot(showEMA20 ? ema20 : na, "EMA fast", color = reset ? na : trendColor, linewidth = 2)
+plot(showEMA50 ? ema50 : na, "EMA mid", color = reset ? na : color.new(trendColor, 25), linewidth = 2)
+plot(showEMA200 ? ema200 : na, "EMA slow", color = reset ? na : color.new(trendColor, 50), linewidth = 2)
+hline(0, "Zero", color = color.gray)
+plotshape(showDiv and bullDiv, title = "Bull divergence confirmed", style = shape.triangleup, location = location.bottom, color = color.aqua, size = size.tiny)
+plotshape(showDiv and bearDiv, title = "Bear divergence confirmed", style = shape.triangledown, location = location.top, color = color.orange, size = size.tiny)
+
+// Historical values under the cursor without changing the chart scale.
+plot(deltaSeries, "Delta", display = display.data_window)
+plot(confPct, "Confidence", display = display.data_window)
+plot(trendScore, "Trend score", display = display.data_window)
+plot(buyPressure, "Buy pressure", display = display.data_window)
+plot(sellPressure, "Sell pressure", display = display.data_window)
+plot(pressureVelocity, "Velocity", display = display.data_window)
+plot(pressureAcceleration, "Acceleration", display = display.data_window)
+plot(buyExhaustion, "Buy exhaustion", display = display.data_window)
+plot(sellExhaustion, "Sell exhaustion", display = display.data_window)
+plot(flowScore, "Flow score BUY", display = display.data_window)
+plot(sellFlow, "Flow score SELL", display = display.data_window)
+plot(buyHeat, "Buy heat", display = display.data_window)
+plot(sellHeat, "Sell heat", display = display.data_window)
+plot(efficiency, "Efficiency", display = display.data_window)
+plot(expansion, "Expansion", display = display.data_window)
+plot(compression, "Compression", display = display.data_window)
+plot(buyAbsorption, "Buy absorption", display = display.data_window)
+plot(sellAbsorption, "Sell absorption", display = display.data_window)
+plot(liquidityScore, "Liquidity proxy", display = display.data_window)
+plot(flowQuality, "Flow quality", display = display.data_window)
+plot(reset ? 1 : 0, "Daily reset", display = display.data_window)
+
+// 11. Two label/value pairs. All active fields from the original panel are visible.
+color mint = #52E1B1
+color rose = #FF8592
+color ice = #83CEFF
+color amber = #FFCE76
+color ink = #E4EDF7
+color quiet = #9BAEC5
+color head = #203449
+color panel = #101C2B
+color stripe = #152335
+string fontSize = fontOpt == "Tiny" ? size.tiny : fontOpt == "Normal" ? size.normal : size.small
+string tablePos = dashboardPosition == "Top Right" ? position.top_right : dashboardPosition == "Top Left" ? position.top_left : dashboardPosition == "Bottom Right" ? position.bottom_right : position.bottom_left
+int rows = details ? 17 : 13
+var table dashboard = na
+if barstate.isfirst
+    if mainChart
+        dashboard := table.new(tablePos, 4, rows, frame_color = head, frame_width = 1, force_overlay = true)
+    else
+        dashboard := table.new(tablePos, 4, rows, frame_color = head, frame_width = 1, force_overlay = false)
+
+gauge(float v) =>
+    string out = "—"
+    if not na(v)
+        int n = int(math.round(unit(v / 100.0) * 8))
+        string meter = showBars ? str.repeat("▰", n) + str.repeat("▱", 8 - n) + "  " : ""
+        out := meter + str.tostring(math.round(v))
+    out
+
+signedNum(float v) =>
+    na(v) ? "—" : (v > 0 ? "+" : "") + str.tostring(v, "0.0")
+
+ratioText(float v) =>
+    na(v) ? "—" : str.tostring(v, "0.00") + "×"
+
+divAge(int last) =>
+    na(last) ? "—" : str.tostring(bar_index - last) + " bars"
+
+tone(float v) =>
+    v > 0 ? mint : v < 0 ? rose : quiet
+
+field(table t, int c, int r, string key, string val, color hue, string hint) =>
+    color bg = r == 0 ? head : r % 2 == 1 ? panel : stripe
+    table.cell(t, c, r, key, text_color = r == 0 ? ink : quiet, text_halign = text.align_left, text_size = fontSize, bgcolor = bg, tooltip = hint)
+    table.cell(t, c + 1, r, val, text_color = val == "—" ? quiet : hue, text_halign = text.align_right, text_size = fontSize, bgcolor = bg, tooltip = hint)
+
+if barstate.islast and showDashboard
+    string tf = timeframe.isminutes ? "M" + str.tostring(timeframe.multiplier) : timeframe.period
+    string status = not hasVol ? "NO VOL" : barstate.isconfirmed ? "CLOSED" : "LIVE"
+    color tc = trendScore >= 60 ? mint : trendScore <= 40 ? rose : quiet
+    field(dashboard, 0, 0, "CVD PRO  v4", tf, ice, "Standard time-based candles on the current chart.")
+    field(dashboard, 2, 0, "FLOW RADAR", status, hasVol ? ice : amber, "LIVE changes until the bar closes. A dash means an unavailable value.")
+    field(dashboard, 0, 1, "Confidence", gauge(confPct), ice, "Current candle score, 0–100.")
+    field(dashboard, 2, 1, "Trend", trendRating, tc, "Category based on the CVD Trend Score.")
+    field(dashboard, 0, 2, "Trend Score", gauge(trendScore), tc, "40 / 30 / 20 / 10. Ties have half weight.")
+    field(dashboard, 2, 2, "Signal", tradeSignal, tradeSignal == "WAIT" ? amber : tc, "Original Confidence and Trend Score thresholds. No order execution.")
+    field(dashboard, 0, 3, "Buy Pressure", gauge(buyPressure), mint, "Share of weighted positive delta, as a percentage.")
+    field(dashboard, 2, 3, "Sell Pressure", gauge(sellPressure), rose, "Share of weighted negative delta, as a percentage.")
+    field(dashboard, 0, 4, "Velocity", signedNum(pressureVelocity), tone(pressureVelocity), "Change in Buy Pressure in percentage points over the selected interval.")
+    field(dashboard, 2, 4, "Acceleration", signedNum(pressureAcceleration), tone(pressureAcceleration), "Change in Velocity from the previous bar.")
+    field(dashboard, 0, 5, "Buy Exhaust", gauge(buyExhaustion), amber, "Weakening near the upper edge of the CVD range.")
+    field(dashboard, 2, 5, "Sell Exhaust", gauge(sellExhaustion), amber, "Weakening near the lower edge of the CVD range.")
+    field(dashboard, 0, 6, "Flow Score B", gauge(flowScore), mint, "Original BUY direction. The two scores are separate.")
+    field(dashboard, 2, 6, "Flow Score S", gauge(sellFlow), rose, "Mirrored SELL direction.")
+    field(dashboard, 0, 7, "Buy Heat", gauge(buyHeat), mint, "Pressure, trend, Confidence and remaining points to 100 for Buy Exhaust.")
+    field(dashboard, 2, 7, "Sell Heat", gauge(sellHeat), rose, "Pressure, trend, Confidence and remaining points to 100 for Sell Exhaust.")
+    field(dashboard, 0, 8, "Buy Absorb", gauge(buyAbsorption), amber, "Estimated absorption of positive delta. The side indicates the pressure being absorbed.")
+    field(dashboard, 2, 8, "Sell Absorb", gauge(sellAbsorption), amber, "Estimated absorption of negative delta. The side indicates the pressure being absorbed.")
+    field(dashboard, 0, 9, "Liquidity", gauge(liquidityScore), ice, "Price-response model, 0–100. No market-depth data.")
+    field(dashboard, 2, 9, "Efficiency", gauge(efficiency), ice, "Relative price candle body against activity. A tie is 50.")
+    field(dashboard, 0, 10, "Expansion", gauge(expansion), ice, "Geometric mean of relative range, volume and absolute delta. 1× = 50.")
+    field(dashboard, 2, 10, "Compression", gauge(compression), ice, "Decline in range, volume and absolute delta below their averages.")
+    field(dashboard, 0, 11, "Bull Div", divAge(lastBull), mint, "Bars since confirmation of a lower price low with higher CVD.")
+    field(dashboard, 2, 11, "Bear Div", divAge(lastBear), rose, "Bars since confirmation of a higher price high with lower CVD.")
+    field(dashboard, 0, 12, "Adaptive", adaptiveStrength ? "ON" : "OFF", adaptiveStrength ? ice : quiet, "ATR adaptation of Confidence.")
+    field(dashboard, 2, 12, "Flow Quality", gauge(flowQuality), ice, "Agreement between pressure and trend, Confidence, Efficiency and low absorption.")
+    if details
+        field(dashboard, 0, 13, "Delta", signedNum(deltaSeries), tone(deltaSeries), "CVD increment.")
+        field(dashboard, 2, 13, "CVD", signedNum(cvdClose), tone(cvdClose), "Cumulative delta.")
+        field(dashboard, 0, 14, "ATR Factor", ratioText(rawATR), ink, "Ratio before clamping for the weight calculation.")
+        field(dashboard, 2, 14, "Rel Volume", ratioText(rawRV), ink, "Volume / SMA 20 before clamping.")
+        field(dashboard, 0, 15, "Reset", not resetDaily ? "OFF" : reset ? "YES" : "NO", reset ? amber : ink, "Daily reset on this candle.")
+        field(dashboard, 2, 15, "Model", deltaMode == "Classic" ? "Classic" : weightedDelta ? "Confidence" : "Close only", ink, "Delta model.")
+        field(dashboard, 0, 16, "TF", tf, ink, "Chart timeframe.")
+        field(dashboard, 2, 16, "Session", resetDaily ? str.format_time(time, "dd.MM.yyyy", dayZone) : "Continuous", ink, dayZone)
