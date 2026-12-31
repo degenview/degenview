@@ -106,6 +106,38 @@ fn a_press_on_a_button_counts_once_it_can_be_seen() {
 }
 
 #[test]
+fn the_trade_pills_and_the_group_each_take_their_own_presses() {
+    use degenview_brokers::Side;
+
+    let mut harness = card(vec2(520.0, 400.0));
+    let live = &mut harness.card.live;
+    live.order_entry = Some(Ok(()));
+    live.broker_name = "Coinbase".to_owned();
+    live.bid = Some("74,380.32".to_owned());
+    live.ask = Some("74,396.74".to_owned());
+    harness.pointer = Some(harness.card.body_rect.center());
+    settle(&mut harness);
+    let row = group(&harness).center().y;
+    // What a press does along the header's first row, from its left end.
+    let mut found = Vec::new();
+    for x in (4..516).step_by(4) {
+        harness.asked = ChartCardAction::default();
+        tap(&mut harness, Pos2::new(x as f32, row));
+        let did = match harness.asked.live_trade {
+            Some(Side::Sell) => "sell",
+            Some(Side::Buy) => "buy",
+            None if harness.asked.toggle_favorite => "star",
+            None if harness.asked.remove_requested => "cross",
+            None => continue,
+        };
+        if found.last() != Some(&did) {
+            found.push(did);
+        }
+    }
+    assert_eq!(found, ["sell", "buy", "star", "cross"]);
+}
+
+#[test]
 fn the_group_stays_while_the_stars_menu_is_open() {
     let mut harness = card(vec2(640.0, 400.0));
     harness.pointer = Some(star(&harness));
