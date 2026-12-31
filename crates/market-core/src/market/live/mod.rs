@@ -229,8 +229,28 @@ impl LiveFold {
     /// kline of a bucket older than the newest candle is ignored, so the series stays ascending.
     /// Returns the open time of the bucket that changed, or `None` when nothing did.
     ///
+    /// It continues a series and never begins one, like [`extend_live`]: a socket knows nothing of
+    /// the past, and a series of its bar alone would pass for the history that is still being
+    /// asked for, or that failed to load. Until an answer brings candles the kline is dropped; the
+    /// socket sends the bar again.
+    ///
     /// When `base` is the target, the kline is the candle itself and replaces it as it is.
     pub fn apply(
+        &mut self,
+        grid: Grid,
+        target: Timeframe,
+        base: Timeframe,
+        candles: &mut Vec<Kline>,
+        kline: Kline,
+    ) -> Option<i64> {
+        if candles.is_empty() {
+            return None;
+        }
+        self.fold(grid, target, base, candles, kline)
+    }
+
+    /// [`Self::apply`] whatever `candles` holds: how a kline folds.
+    fn fold(
         &mut self,
         grid: Grid,
         target: Timeframe,

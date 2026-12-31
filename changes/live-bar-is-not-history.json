@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "A chart whose history is slow to load, or fails, no longer shows the newest candle alone: it says it is loading, or what went wrong, and tries again.",
+      "de": "Ein Chart, dessen Verlauf langsam oder gar nicht lädt, zeigt nicht mehr nur die neueste Kerze: Er sagt, dass er lädt oder was schiefging, und versucht es erneut.",
+      "es": "Un gráfico cuyo historial tarda en cargar o falla ya no muestra solo la última vela: indica que está cargando o qué ha fallado, y vuelve a intentarlo.",
+      "hi": "जिस चार्ट का इतिहास धीरे लोड होता है या लोड नहीं हो पाता, वह अब केवल सबसे नई कैंडल नहीं दिखाता: वह बताता है कि लोड हो रहा है या क्या गड़बड़ हुई, और फिर से कोशिश करता है।",
+      "pl": "Wykres, którego historia wczytuje się powoli albo wcale, nie pokazuje już samej najnowszej świecy: informuje, że trwa wczytywanie lub co poszło nie tak, i próbuje ponownie.",
+      "ru": "График, история которого загружается медленно или не загружается, больше не показывает одну лишь последнюю свечу: он сообщает, что идёт загрузка или что пошло не так, и пробует снова.",
+      "zh": "历史数据加载缓慢或失败时，图表不再只显示最新的一根K线，而是提示正在加载或出错原因，并会重试。",
+      "zh-Hant": "歷史資料載入緩慢或失敗時，圖表不再只顯示最新的一根K線，而是提示正在載入或出錯原因，並會重試。"
+    }
+  }
+]
